@@ -1,0 +1,8 @@
+# SHA256SUMS — CU-024-cardano-foundation-template-lottery-scal × cardalog, W2 review round 1
+# Reviewer: moonshot-kimi/k3 (fresh context, reasoning max), 2026-09-26
+# All hashes recomputed by the reviewer with `shasum -a 256` this session.
+ec0da089e648ec009954c6c3de4ef558eed508df4e54989261993af3447377b1  examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.clog
+b3c7cf6699fad9ab7a528c30fab99cedba230074d05a74ec2492142f45ef13a0  examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/SOURCE.md
+9220212b1d8c6d21e3a26d664a10f9b6e9815eb4f328e33fa64cb6d7453024dd  examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/LIMITATIONS.md
+f19c40ee6ad0d6bfe1bab55cc724bdf343701e09fb48c4c50ac381b46cfcc887  examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/VERIFICATION.md
+11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/lottery/fullstack/scalus/LotteryValidator.scala

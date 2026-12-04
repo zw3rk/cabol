@@ -1,0 +1,20 @@
+(library
+ (name cabol_kernel)
+ (public_name cabol.kernel)
+ (modules
+  kernel
+  types
+  rejection
+  value
+  script_context
+  spending
+  purpose_view
+  sc_fixture
+  plutus_data_cbor
+  data_project
+  sc_predicates
+  interval
+  bounds
+  credential
+  schema)
+ (libraries zarith cabol.common cabol.uplc))

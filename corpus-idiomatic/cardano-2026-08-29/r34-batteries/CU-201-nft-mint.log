@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-201-nft-mint.log
+unit: CU-201-nft-mint  corpus-row: CC-0201
+oracle: {"blob_sha": "dc8d0ee250af6a911e4afff6c501702c639532b4", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "standing refusal at check; source at pinned path (see oracle)", "path": "nft/contracts/nft.hl", "repo": "lley154/helios-examples", "sha256": "aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2800 line 66, column 37-line 66, column 37: only \" and \\ escapes are supported
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2800 line 66, column 37-line 66, column 37: only \" and \\ escapes are supported
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

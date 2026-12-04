@@ -1,0 +1,17 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-111-opshin-example-simple-script.log
+unit: CU-111-opshin-example-simple-script  corpus-row: CC-0111
+oracle: {"blob_sha": "3c397221ee25a2d86aafd9098dc292d5707e3560", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "spending validator(script, context) (simple_script.py:113-116); RequireSignature leaf exact (script.vkeyhash in signatories) (simple_script.py:60-61; simple_script.py:5-8); other five Script constructors (simple_script.py:44-51) recorded gaps, reject at the combinator datum-type check", "path": "examples/smart_contracts/simple_script.py", "repo": "OpShin/opshin", "sha256": "768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-required-signature-member  expect=accept
+  why: source accepts: RequireSignature leaf holds, vkeyhash among signatories (validate_script base case, simple_script.py:60-61); artifact membership guard passes
+  default=accept o1=accept OK
+row reject-required-signature-nonmember  expect=reject
+  why: source rejects: vkeyhash not among signatories (assert fails) (simple_script.py:60-61); artifact rejects: membership fails
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=1 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

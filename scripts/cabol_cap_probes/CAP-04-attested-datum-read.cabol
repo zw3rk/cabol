@@ -1,0 +1,49 @@
+      * probe-id: CAP-04
+      * unit: CU-212-pebble-two-party-escrow
+      * battery: accept-shaped
+      * capability: attested datum read
+      * missing-builtin: read-attested-datum-field-int
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: reading a datum attested by an inline
+      * TxOutRef tag is missing on the locked surface, so this
+      * program must be refused. A compiling probe falsifies the
+      * CU-212 accept-shaped gap claim. Honest narrowing (r5): the
+      * script-hash-keyed reads
+      * CALL "read-input-datum-field-int" and
+      * CALL "read-reference-input-datum-field-int" EXIST and
+      * compile, so the broad "no attested read" claim is false;
+      * what is actually missing is the by-outref attested read,
+      * the natural sibling keyed by TxOutRef instead of script
+      * hash (src/cps/transform.ml dispatch table). Valid CALL
+      * syntax reaches builtin resolution.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-04-ATTESTED-DATUM-READ.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-OUTREF PIC X(32).
+       01 WS-FIELD PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-INTVAL PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the attested datum read
+      * has no builtin spelling; resolution must fail with
+      * Unknown function (would pass if shipped).
+           CALL "read-attested-datum-field-int"
+              USING WS-OUTREF WS-FIELD
+                 RETURNING WS-INTVAL
+           IF WS-PROBE-FLAG = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "attested datum read inexpressible"
+           END-IF.
+       END CONTRACT CAP-04-ATTESTED-DATUM-READ.

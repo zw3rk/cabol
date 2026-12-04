@@ -1,0 +1,385 @@
+      * unit-id: CU-046-sundaeswap-yield-farming-v2-freezer
+      * corpus-row: CC-0046
+      * source-repo: https://github.com/SundaeSwap-finance/sundae-yield-v2
+      * source-commit: 2c17e3005eab4a81a70cc91946f0339e38959eb4
+      * source-path: contracts/freezer/validators/freezer.ak
+      * source-sha256: 572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d
+      * license: unknown
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0046-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-046-SUNDAESWAP-YIELD-FARMING-V2-FREEZER.
+       AUTHOR. "W7-CU-0046-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the SundaeSwap Yield Farming v2
+      * freezer stake validator (validators/freezer.ak, validator
+      * can_unlock, 21-33): a SPENDING script guarding the frozen
+      * stake UTxO. The ENTIRE policy delegates to
+      * sundae/multisig.satisfied over the datum-borne owner
+      * MultisigScript tree, tested against the transaction's
+      * extra signatories and validity range (27-31). The
+      * redeemer is Void and unused (_r, 24); the datum's second
+      * field (data) is opaque and has NO on-chain consumer — the
+      * source documents the intended Delegation record
+      * (program/pool_ident/weight, 14-19) as a comment only.
+      * The row's license is recorded unknown per the corpus row
+      * (the pinned snapshot's compiled blueprint preamble,
+      * contracts/freezer/plutus.json, carries Apache-2.0; the
+      * row value stands as instructed). The pinned source
+      * sha256 was re-verified at translation time (shasum -a
+      * 256, exact match).
+      *
+      * Purpose (CBL-04): spending — the Aiken
+      * datum/redeemer/ScriptContext signature and the blueprint
+      * title freezer.stake; the source compiles to a Plutus-V2
+      * spending script (plutus.json preamble plutusVersion v2)
+      * and this artifact speaks the locked V3 boundary shapes;
+      * the policy mapping is unchanged. Per LD-C3/CBL-04 the
+      * tagged LINKAGE carries no SCRIPT-PURPOSE; TAG 1 on
+      * SPENDING-INFO is the one purpose declaration and this
+      * banner carries the purpose.
+      *
+      * Source shapes, pinned by the freezer's own compiled
+      * blueprint (plutus.json definitions — the compile-time
+      * wire view of the aicone "main" revision the freezer
+      * actually built against; its aiken.lock pins aicone
+      * version "main", floating):
+      *   - StakeDatum (freezer.ak:9-12) = Constr 0 with two
+      *     fields: owner (MultisigScript), data (opaque Data).
+      *   - MultisigScript = SIX constructors, no withdrawals
+      *     arm: 0 Signature(key_hash: ByteArray), 1
+      *     AllOf(scripts), 2 AnyOf(scripts), 3
+      *     AtLeast(required: Int, scripts), 4 Before(time:
+      *     Int), 5 After(time: Int) — consistent with the
+      *     3-arg satisfied call (owner, extra_signatories,
+      *     validity_range) at freezer.ak:27-31. The
+      *     corpus-vendored SundaeSwap-finance/aicone
+      *     (753436d6caea, lib/sundae/multisig.ak) is a LATER
+      *     7-constructor/4-arg revision; its first five
+      *     constructors match the blueprint indices exactly,
+      *     and it is used only as the semantics reference for
+      *     those arms (satisfied, multisig.ak:21-63): the
+      *     Signature leaf is list.has(signatories, key_hash)
+      *     (28); Before/After compare the validity range's
+      *     upper/lower bound with the non-finite arm False
+      *     (44-59). ctx.transaction.extra_signatories is the
+      *     V3 TxInfo signatories (field 8) and
+      *     ctx.transaction.validity_range is field 7.
+      *
+      * Translated subset (CBL-28(a)), dispatching on the owner
+      * tree's constructor (EVALUATE MATCHING with a qualified
+      * operand, the CU-006:195/CU-024:269/CU-157:332 shape; arm
+      * field binds the FC05 pattern):
+      *   - Signature (0): membership of the datum's key hash in
+      *     the tx signatories — VALIDATE SIGNATURE OF
+      *     WS-OWNER-KEY USING TX-INFO OF SCRIPT-CONTEXT
+      *     (CBL-17; the LOCK:48/CU-157:336 spelling; LD-C3:
+      *     the verb tests list membership, no crypto). Exact.
+      *   - After (5): the range must start at or after the
+      *     datum time — multisig.ak:52-59: closed lower lo >=
+      *     t, open lower lo > t, non-finite False. Spelled as
+      *     an explicit closure-aware read of the validity
+      *     interval (CHECK-AFTER): the raw finite endpoint and
+      *     the closure bit are read with the data-constr
+      *     probes (CBL-41/CBL-67) and compared against the
+      *     fence time — exact on every corner, closed and
+      *     open.
+      *   - Before (4): the range must end before the datum time
+      *     — multisig.ak:44-51: closed upper hi <= t, open
+      *     upper hi < t, non-finite False. Spelled as the
+      *     upper-bound mirror read (CHECK-BEFORE) — exact on
+      *     every corner, closed and open.
+      *   - AllOf (1) / AnyOf (2) / AtLeast (3): recursive tree
+      *     walks over List<MultisigScript> — the locked surface
+      *     has no recursion and no tree-list enumeration
+      *     (CBL-25; the CU-043 banner already recorded
+      *     sundae/multisig.satisfied over MultisigScript trees
+      *     as inexpressible for this same helper) — so these
+      *     arms FAIL CLOSED: keyed REJECT (CBL-28(b));
+      *     accepting without evaluating the tree would
+      *     authorize unlocks the owner's policy never allowed.
+      *   - WHEN OTHER: keyed reject (CBL-14).
+      *
+      * Time-fence mapping note (lane 53 r2): the source arms
+      * branch on the closure bit, so no single effective-bound
+      * verb (IS AFTER / IS AT OR AFTER / IS BEFORE /
+      * IS AT OR BEFORE) is exact — each is fail-open or
+      * fail-closed on some corner (the round-1 corner deltas
+      * are removed by this spelling). The CHECK paragraphs read
+      * the raw finite endpoint and the closure tag directly
+      * with the data-constr probes:
+      *   - After, closed lower: lo >= t — exact.
+      *   - After, open lower: lo > t — exact.
+      *   - Before, closed upper: hi <= t — exact.
+      *   - Before, open upper: hi < t — exact.
+      *   - Non-finite bounds: the source arm is False; a
+      *     non-Finite extended point rejects — same verdict.
+      *   - Malformed interval shapes (non-Constr, short field
+      *     lists, non-Bool closure): the probes trap and the
+      *     arm rejects where the source's decode fails — same
+      *     verdict.
+      *
+      * Recorded gaps and disclosed deviations (CBL-26/CBL-28):
+      *   - AllOf/AnyOf/AtLeast arms fail closed (strictly
+      *     stronger): e.g. a plain AllOf[Signature] owner
+      *     unlocks in the source when its key signs and rejects
+      *     here; every tree-owned freezer is unspendable under
+      *     this artifact alone.
+      *   - Redeemer: bound opaque (LOCK:31) — any Data passes
+      *     where the source's Void typecheck rejects non-Void
+      *     redeemers (weaker corner; the locked boundary's
+      *     unused-redeemer convention, Phase 8 common profile).
+      *   - Datum presence: the OPTIONAL boundary decode covers
+      *     the INLINE datum; a hash-witnessed spending datum is
+      *     IS OMITTED here and rejects where Aiken passes the
+      *     witnessed datum (weaker; the CU-157 disclosure).
+      *     An absent datum fails the source's decode and IS
+      *     OMITTED rejects — same verdict.
+      *   - Datum arity: FREEZER-DATUM TAG 0 fixes exactly two
+      *     children; extra/missing fields reject at the
+      *     boundary as the source's StakeDatum decode does —
+      *     same verdict.
+      *   - Signature key width: WS-OWNER-KEY is PIC X(28)
+      *     (CBL-22; multisig keys are blake2b_224 hashes,
+      *     multisig.ak:78); a non-28-byte key_hash rejects at
+      *     bind where the source's list.has compares the raw
+      *     bytes — such an arm can never match a 28-byte
+      *     signatory, so the verdicts coincide (same verdict).
+      *   - The datum's data field stays opaque (no on-chain
+      *     consumer, 13); the Delegation documentation type
+      *     (14-19) and the source's disabled test — commented
+      *     out for aiken issue 591, returning True (35-69) —
+      *     are non-policy annotations, not rendered.
+      *   - Arithmetic width: the fence bind is PIC S9(18)
+      *     COMP-5 (CBL-22, the FC05 TL-UNLOCK-TIME pattern)
+      *     against the source's unbounded Int — only absurd
+      *     >18-digit ms times are out-of-spec (recorded).
+      *
+      * Net acceptance relation (CBL-28): the Signature arm is
+      * exact; After and Before are exact on every bound corner
+      * (closed, open, non-finite); AllOf/AnyOf/AtLeast are
+      * strictly stronger (reject-all). Neither uniformly weaker
+      * nor stronger than the source.
+      *
+      * Flagged for review (unexercised compositions):
+      * EVALUATE MATCHING over a datum-borne field of an
+      * OPTIONAL spending datum with WS bind targets (the
+      * CU-157:332 shape, applied to the owner tree itself
+      * rather than inside a walk); the closure-aware bound
+      * reads via the data-constr probes on a DATA-declared
+      * validity interval (the CU-157 data-equals probing idiom
+      * and the CU-028 walk idiom, applied to the range).
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran
+      * no builds, parsers, or compilers — the controller
+      * verifies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Per-arm bind targets (the FC05 WS-BIND pattern): the
+      *    Signature key hash and the Before/After fence time.
+       01 WS-OWNER-BINDS.
+          05 WS-OWNER-KEY       PIC X(28).
+       01 WS-FENCE-BINDS.
+          05 WS-FENCE-TIME      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Closure-aware bound reads (CHECK-BEFORE /
+      *    CHECK-AFTER): the navigated bound, its extended
+      *    point, its closure bit, and the two constr tags.
+       01 WS-RANGE-BINDS.
+          05 WS-BOUND           USAGE DATA.
+          05 WS-EXTENDED        USAGE DATA.
+          05 WS-CLOSURE         USAGE DATA.
+          05 WS-EXT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CLO-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BOUND-END       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-ATLEAST-BINDS.
+          05 WS-ATLEAST-NEED    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ATLEAST-TREES   USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+      *    The validity interval is bound raw (no
+      *    POSIX-TIME-RANGE pre-decomposition): CHECK-BEFORE
+      *    and CHECK-AFTER read the endpoint and the closure
+      *    bit explicitly with the data-constr probes.
+             03 RANGE-DATA       USAGE DATA.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The unused Void redeemer binds opaque (LOCK:31; the
+      *    weaker corner is recorded in the banner).
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * tag on this group is the one purpose declaration (LD-C3)
+      * and the banner carries the purpose (CBL-04).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      *    OPTIONAL = Nothing | Just StakeDatum (Constr 0, two
+      *    fields, the compile-time blueprint pin). OWNER stays
+      *    opaque (a MultisigScript tree; destructured by
+      *    EVALUATE MATCHING in the procedure); STAKE-DATA is
+      *    the source's data field — opaque, unused on-chain
+      *    (freezer.ak:13).
+             03 FREEZER-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 OWNER       USAGE DATA. *> MultisigScript tree
+                04 STAKE-DATA  USAGE DATA. *> opaque; unused
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       CAN-UNLOCK.
+      *
+      *    can_unlock (freezer.ak:21-33): a spending datum is
+      *    required (an absent datum fails the source's decode —
+      *    same verdict), then the owner tree is the whole
+      *    policy. Constructor tags are the blueprint pin
+      *    (banner): 0 Signature, 1 AllOf, 2 AnyOf, 3 AtLeast,
+      *    4 Before, 5 After.
+      *
+           IF FREEZER-DATUM IS NOT OMITTED
+               EVALUATE MATCHING OWNER OF FREEZER-DATUM
+                   WHEN CONSTR 0 (WS-OWNER-KEY)
+      *    Signature (multisig.ak:28): the tree's key hash must
+      *    appear among the tx's extra signatories (V3 field 8;
+      *    LD-C3 membership test).
+                       VALIDATE SIGNATURE OF WS-OWNER-KEY
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                   WHEN CONSTR 1 ()
+      *    AllOf (multisig.ak:29-33): recursive — fail closed
+      *    (CBL-28(b); banner).
+                       REJECT BECAUSE
+                          "ALLOF OWNER POLICY NOT EVALUABLE HERE"
+                   WHEN CONSTR 2 ()
+      *    AnyOf (multisig.ak:34-38): recursive — fail closed.
+                       REJECT BECAUSE
+                          "ANYOF OWNER POLICY NOT EVALUABLE HERE"
+                   WHEN CONSTR 3 (WS-ATLEAST-NEED, WS-ATLEAST-TREES)
+      *    AtLeast (multisig.ak:39-43): recursive — fail
+      *    closed; the arity-exact bind (required, scripts) is
+      *    unused on this path.
+                       REJECT BECAUSE
+                          "ATLEAST OWNER POLICY NOT EVALUABLE HERE"
+                   WHEN CONSTR 4 (WS-FENCE-TIME)
+      *    Before (multisig.ak:44-51): the range must END before
+      *    the datum time — closure-aware upper-bound read.
+                       PERFORM CHECK-BEFORE
+                   WHEN CONSTR 5 (WS-FENCE-TIME)
+      *    After (multisig.ak:52-59): the range must START at or
+      *    after the datum time — closure-aware lower-bound
+      *    read.
+                       PERFORM CHECK-AFTER
+                   WHEN OTHER
+      *    Other owner shapes fail the source's type decode
+      *    (Aiken pmatch; the blueprint pins six constructors).
+                       REJECT BECAUSE
+                          "OWNER POLICY SHAPE NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CHECK-BEFORE.
+      *
+      *    Before (multisig.ak:44-51): the upper bound must be
+      *    Finite(hi) — closed accepts iff hi <= the fence
+      *    time, open accepts iff hi < the fence time; a
+      *    non-finite upper bound is False. Field 1 of the
+      *    interval is the upper bound; field 0 of a bound is
+      *    the extended point, field 1 the closure bit.
+      *
+           CALL "data-constr-field-data"
+               USING RANGE-DATA 1 RETURNING WS-BOUND
+           CALL "data-constr-field-data"
+               USING WS-BOUND 0 RETURNING WS-EXTENDED
+           CALL "data-constr-tag"
+               USING WS-EXTENDED RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "BEFORE NEEDS FINITE UPPER BOUND"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-EXTENDED 0 RETURNING WS-BOUND-END
+           CALL "data-constr-field-data"
+               USING WS-BOUND 1 RETURNING WS-CLOSURE
+           CALL "data-constr-tag"
+               USING WS-CLOSURE RETURNING WS-CLO-TAG
+           IF WS-CLO-TAG IS EQUAL TO 1
+               IF WS-BOUND-END IS GREATER THAN WS-FENCE-TIME
+                   REJECT BECAUSE "RANGE ENDS AFTER FENCE"
+               END-IF
+           ELSIF WS-CLO-TAG IS EQUAL TO 0
+               IF WS-BOUND-END IS NOT LESS THAN WS-FENCE-TIME
+                   REJECT BECAUSE "RANGE ENDS AT OR AFTER FENCE"
+               END-IF
+           ELSE
+               REJECT BECAUSE "BOUND CLOSURE NOT A BOOL"
+           END-IF.
+      *
+       CHECK-AFTER.
+      *
+      *    After (multisig.ak:52-59): the lower bound must be
+      *    Finite(lo) — closed accepts iff lo >= the fence
+      *    time, open accepts iff lo > the fence time; a
+      *    non-finite lower bound is False. Field 0 of the
+      *    interval is the lower bound.
+      *
+           CALL "data-constr-field-data"
+               USING RANGE-DATA 0 RETURNING WS-BOUND
+           CALL "data-constr-field-data"
+               USING WS-BOUND 0 RETURNING WS-EXTENDED
+           CALL "data-constr-tag"
+               USING WS-EXTENDED RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "AFTER NEEDS FINITE LOWER BOUND"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-EXTENDED 0 RETURNING WS-BOUND-END
+           CALL "data-constr-field-data"
+               USING WS-BOUND 1 RETURNING WS-CLOSURE
+           CALL "data-constr-tag"
+               USING WS-CLOSURE RETURNING WS-CLO-TAG
+           IF WS-CLO-TAG IS EQUAL TO 1
+               IF WS-BOUND-END IS LESS THAN WS-FENCE-TIME
+                   REJECT BECAUSE "RANGE STARTS BEFORE FENCE"
+               END-IF
+           ELSIF WS-CLO-TAG IS EQUAL TO 0
+               IF WS-BOUND-END IS NOT GREATER THAN WS-FENCE-TIME
+                   REJECT BECAUSE "RANGE STARTS AT OR BEFORE FENCE"
+               END-IF
+           ELSE
+               REJECT BECAUSE "BOUND CLOSURE NOT A BOOL"
+           END-IF.
+      *
+       END CONTRACT CU-046-SUNDAESWAP-YIELD-FARMING-V2-FREEZER.

@@ -1,0 +1,101 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MULTI-ASSET-TREASURY.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-02-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Multi-Asset DAO Treasury Contract
+      *
+      * Two modes:
+      *   WITHDRAW (action=0) - Authorized signer withdraws up to
+      *                         daily limit
+      *   APPROVE  (action=1) - M-of-N multi-sig approval for large
+      *                         withdrawals (≥ APPROVAL-THRESHOLD
+      *                         authorized signers must sign)
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TREASURY-VARS.
+          05 WS-APPROVAL-COUNT   PIC 9(2) VALUE 0.
+          05 WS-AUTH-COUNT       PIC 9(2) VALUE 0.
+          05 WS-SIGNER-IDX       PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * DATUM: 5 authorized signer PKHs + limits + threshold.
+       01 TREASURY-DATUM.
+          05 AUTH-SIGNER-PKH     PIC X(28) OCCURS 5 TIMES.
+          05 DAILY-LIMIT         PIC S9(18) USAGE COMP-5.
+          05 APPROVAL-THRESHOLD  PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: Single-byte action tag + amount + requester PKH.
+       01 TREASURY-REDEEMER.
+          05 ACTION              PIC 9(1).
+             88 WITHDRAW         VALUE 0.
+             88 APPROVE          VALUE 1.
+          05 AMOUNT              PIC S9(18) USAGE COMP-5.
+          05 REQUESTER-PKH       PIC X(28).
+      *
+      * SCRIPT CONTEXT — V3 signatories at txInfo field 8.
+       01 SCRIPT-CONTEXT.
+          05 SIGNATORIES FIELD-INDEX SIGNATORIES
+                         PIC X(28) OCCURS 10 TIMES.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-TREASURY.
+      *
+      * Verify the requester is one of the 5 authorized signers.
+           PERFORM VARYING WS-SIGNER-IDX FROM 1 BY 1
+                   UNTIL WS-SIGNER-IDX > 5
+              IF AUTH-SIGNER-PKH(WS-SIGNER-IDX) = REQUESTER-PKH
+                 ADD 1 TO WS-AUTH-COUNT
+              END-IF
+           END-PERFORM.
+           PERFORM CHECK-REQUESTER-AUTH.
+
+       CHECK-REQUESTER-AUTH.
+           IF WS-AUTH-COUNT < 1
+              REJECT BECAUSE "Requester is not authorized"
+           END-IF.
+      *
+      * The requester must have signed the tx.
+           VALIDATE SIGNATURE OF REQUESTER-PKH.
+      *
+           EVALUATE TRUE
+              WHEN WITHDRAW
+      * Small withdrawals: single authorized signer up to limit.
+                 IF AMOUNT < 1
+                    REJECT BECAUSE "Amount must be positive"
+                 END-IF
+                 IF AMOUNT > DAILY-LIMIT
+                    REJECT BECAUSE "Amount exceeds daily limit"
+                 END-IF
+
+              WHEN APPROVE
+      * Large withdrawals require ≥ APPROVAL-THRESHOLD authorized
+      * signers present in tx signatories.
+                 PERFORM VARYING WS-SIGNER-IDX FROM 1 BY 1
+                    UNTIL WS-SIGNER-IDX > 5
+                    IF SIGNATORIES CONTAINS
+                       AUTH-SIGNER-PKH(WS-SIGNER-IDX)
+                       ADD 1 TO WS-APPROVAL-COUNT
+                    END-IF
+                 END-PERFORM
+                 PERFORM CHECK-THRESHOLD
+
+              WHEN OTHER
+                 REJECT BECAUSE "Invalid treasury action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+
+       CHECK-THRESHOLD.
+           IF WS-APPROVAL-COUNT < APPROVAL-THRESHOLD
+              REJECT BECAUSE "Insufficient approvals"
+           END-IF.
+
+       END CONTRACT MULTI-ASSET-TREASURY.

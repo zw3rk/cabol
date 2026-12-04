@@ -1,0 +1,26 @@
+% Lane 94 r31 agent-b6 replacement unit for CU-092-mesh-gift-card (spend leg).
+% Source: MeshJS/mesh @ bb18f61 oneshot.ak, redeem validator (:10-23). The
+% paired-burn check is the whole body: exactly one token-name entry under the
+% deployed policy with amount -1; datum (Option<Data>) and redeemer (Data)
+% ignored (:11); other purposes fail (:20-22). gift_policy/1 +
+% gift_token_name/1 are :- param binders supplied by the
+% CU-092-mesh-gift-card.params.json sidecar (SUB-PARAM-1). Battery
+% CU-092-mesh-gift-card_battery.py: 10/10 rows match, default and -O1.
+% The gift_card mint validator (:30-50) is NOT implemented (no
+% minting-purpose head on the locked surface) — located gap, see
+% LIMITATIONS.md.
+:- module(cu092_rw, [redeem/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(redeem/1).
+:- param(gift_policy/1).
+:- argument(gift_policy/1, 1, currency_symbol, out).
+:- param(gift_token_name/1).
+:- argument(gift_token_name/1, 1, token_name, in).
+redeem(script_context(_TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-
+    gift_policy(Policy),
+    count(tx_mint_asset(Policy, _, _), N),
+    N = 1,
+    tx_mint_asset(Policy, Name, Qty),
+    Qty = -1,
+    gift_token_name(Name).

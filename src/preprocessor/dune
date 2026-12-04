@@ -1,0 +1,5 @@
+(library
+ (name cabol_preprocessor)
+ (public_name cabol.preprocessor)
+ (libraries str unix)
+ (modules preprocessor preprocessor_cache))

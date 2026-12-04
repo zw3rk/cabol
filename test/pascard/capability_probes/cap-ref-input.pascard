@@ -1,0 +1,15 @@
+program CapRefInput;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(HasReferenceInput(ctx.TxInfo));
+  accept
+end.

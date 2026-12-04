@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-210-helios-escrow.log
+unit: CU-210-helios-escrow  corpus-row: CC-0210
+oracle: {"blob_sha": "c9fdce19b3c0cc1b0e528d84beae63728e842176", "commit": "e037ac7ea8543eae147bdcb7aedf35d3350062a7", "note": "Cancel/Complete/Recycle paths (EscrowContract.hl:77-132) over redeemer-located inputs, value-sent legs and fee/expiry arithmetic, none expressible on the locked surface; converted form refuses instead of shipping the gap", "path": "src/Escrow/helios/EscrowContract.hl", "repo": "PiotrNap/escrow-smart-contract", "sha256": "446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 150, column 5-line 150, column 28: unknown function `EscrowPathValueLegsHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 150, column 5-line 150, column 28: unknown function `EscrowPathValueLegsHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

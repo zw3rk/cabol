@@ -1,0 +1,11 @@
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+
+
+export pure circuit commit(passing_secret: Bytes<32>): Bytes<32> {
+  const domain_separator: Bytes<10> = pad(10, "cabol:zk:v");
+  const derived_key: Bytes<32> = persistentHash<[Bytes<10>, Bytes<32>]>([domain_separator, passing_secret]);
+  return derived_key;
+}

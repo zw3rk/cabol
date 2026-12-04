@@ -1,0 +1,889 @@
+      * unit-id: CU-153-plutus-apps-use-case-uniswap
+      * corpus-row: CC-0153
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
+      * source-sha256: 4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2
+      * license: Apache-2.0
+      * purpose: spending/minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0153-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-153-UNISWAP.
+       AUTHOR. "W4-CU-0153-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the plutus-apps Uniswap use case
+      * (Uniswap/OnChain.hs): the on-chain half of the
+      * constant-product AMM demo (registry row CC-0153
+      * "Spending + minting"). Two datum shapes share one
+      * validator: Factory [LiquidityPool] (the pool registry
+      * UTxO, anchored by the Uniswap coin) and Pool
+      * LiquidityPool (Amount Liquidity) (one pool UTxO,
+      * anchored by a singleton pool-state coin). The redeemer
+      * picks the transition and mkUniswapValidator dispatches
+      * on the (datum, redeemer) pair (290-303); every other
+      * pair is False (303).
+      *
+      * Datum UniswapDatum (Types.hs 136-143): Constr 0 Factory
+      * [LiquidityPool] | Constr 1 Pool (LiquidityPool, Amount).
+      * Redeemer UniswapAction (Types.hs 126-133): Constr 0
+      * Create LiquidityPool | Constr 1 Close | Constr 2 Swap |
+      * Constr 3 Remove | Constr 4 Add. LiquidityPool = Constr 0
+      * [Coin A, Coin B]; Coin = Constr 0 [AssetClass];
+      * AssetClass = the (CurrencySymbol, TokenName) pair
+      * (Types.hs 68-72, 112-118). Amount is a newtype with a
+      * makeIsDataIndexed instance (Types.hs 76-81), so its
+      * wire shape is Constr 0 [Integer] — NOT a bare integer.
+      * Every Amount read therefore binds the wrapper as Data
+      * and unwraps it with data-constr-field-int field 0
+      * before any arithmetic (both the dispatch bind and the
+      * continuing-output reads).
+      *
+      * Multipurpose source (the CU-012 precedent): the file
+      * also carries validateLiquidityMinting (305-318), the
+      * minting policy gating pool-state/LP tokens (its census
+      * accepts one or two tx inputs holding unity of the
+      * Uniswap coin or of (ownSymbol, tn)). One LINKAGE
+      * boundary declares exactly one ScriptInfo constructor
+      * (LD-C3: TAG 1 on SPENDING-INFO is the one purpose
+      * declaration), so the whole minting surface cannot share
+      * this entry and every minting invocation rejects at the
+      * boundary decode; it is a recorded capability gap
+      * (CBL-26), not a silent drop. No SCRIPT-PURPOSE
+      * accompanies the tagged LINKAGE (CBL-04).
+      *
+      * Validator parameters (CBL-30(3)): mkUniswapValidator
+      * takes the Uniswap record's usCoin and the pool-state
+      * coin c (291-302) — AssetClass (policy, name) pairs
+      * applied at deployment — and the probes key on this
+      * validator's own script hash (the address both datum
+      * shapes live at). A spending validator has no datum slot
+      * to relocate them to (the datum is the machine state),
+      * so they take the disclosed-placeholder spelling below;
+      * VALUE SPACES defers initialization, and while
+      * unresolved every probe reads 0 or absent, so every arm
+      * rejects (fail-closed; the CU-110/CU-146 note, both
+      * W4-queued).
+      *
+      * Citation provenance: CU-110, CU-103, CU-145 and CU-146
+      * are W4 sibling artifacts still queued for senior review
+      * (tagged W4-queued at each citation); every form they
+      * anchor is independently sanctioned at the base pin —
+      * accepted anchors for the same forms: CU-104 (typed
+      * mint view, census), CU-010 (multi-operand CALL),
+      * CU-135/CU-149 (OPTIONAL payload, nested/empty-arm
+      * EVALUATE MATCHING binds).
+      *
+      * Surface mapping. own input / continuing outputs /
+      * own-hash output matching (36, 58-64, 123-126, 155-161,
+      * 203-209, 247-256) are the CU-110/CU-146 census-then-
+      * probe idiom (both W4-queued): count-tx-inputs/
+      * -outputs-at-script pin the
+      * custody folds (sum-input/sum-output-value-at-script)
+      * and the first-at-script datum reads
+      * (read-output-datum-field-*). Coin identities are
+      * destructured with data-constr-field-* and compared with
+      * data-equals; isUnity/amountOf (Types.hs 92-98) are the
+      * custody probes at 1 (integral amounts make a spent sum
+      * of 1 exactly one unity holder). checkSwap (Pool.hs
+      * 64-90) is the CHECK-SWAP-MATH paragraph (COMPUTE, fee
+      * 3/1000); calculateRemoval (Pool.hs 50-62) is spelled
+      * with QUOTIENT-INTEGER (grammar §6 catalogue; equal to
+      * the source's Euclidean divide on this leg's
+      * non-negative-dividend, positive-divisor domain).
+      * noUniswapMinting (78-84) is the CU-104 top-level mint
+      * census over the typed MINT-VALUE view; the exact
+      * per-entry quantities are value-of-mint-asset probes.
+      * The dispatch is nested EVALUATE MATCHING (CBL-15/
+      * CBL-14; the CU-145/CU-146 spelling, both W4-queued)
+      * with WHEN OTHER standing for the source's False
+      * fall-through (303).
+      *
+      * Expressibility basis (the CU-040 round-1 F-1 form, as
+      * applied by CU-110/CU-146, both W4-queued): the shipped
+      * V3 ScriptContext
+      * probe CALL table (src/cps/transform.ml dispatch table
+      * at the base pin) plus the grammar §6 FUNCTION
+      * catalogue. Recorded gaps on the locked surface
+      * (CBL-26; unit limitations, never silenced):
+      *   - lpTicker (Pool.hs 96-108): the derivation needs the
+      *     AssetClass ordering cA < cB to pick which operands
+      *     hash first; the catalogue has EQUALS-BYTES but no
+      *     byte-ordering relational (CBL-25), so the LP token
+      *     name is uncomputable even though SHA2-256 and
+      *     APPEND-BYTES exist. Gapped everywhere it keys an
+      *     exact check: create cond-6 (114, 136), close-factory
+      *     mint leg (143, 172), remove mint leg (196, 224),
+      *     add mint leg (242, 280).
+      *   - calculateInitialLiquidity (Pool.hs 19-28, isqrt
+      *     ceil sqrt(x*y)) and calculateAdditionalLiquidity
+      *     (Pool.hs 30-48, rsqrt of a Ratio): no square-root
+      *     or rational intrinsic (CBL-25 integers only).
+      *     Gapped: create cond-6, add cond-5 (241).
+      *   - Whole-Value mint equalities (close-factory 143,
+      *     remove 196, add 242): txInfoMint must EQUAL a
+      *     single-asset value; the typed view and per-entry
+      *     probes cannot prove absence of other minted
+      *     entries nor enumerate an inner token map (the
+      *     CU-104 inner-map gap). Only the expressible
+      *     entries are probed (close-factory: the -1 c burn).
+      *   - Datum-construction legs: mustPayToTheScript-
+      *     WithDatumInTx with Factory (lp : lps) (107-109),
+      *     Factory (filter ...) (146-148) and Pool lp
+      *     liquidity (118-120): expected datums embed
+      *     redeemer-carried pools, list construction/filter
+      *     and computed liquidity; no probe constructs an
+      *     expected datum or returns an output's whole
+      *     inline datum (read-output-datum-field-* reads a
+      *     FIELD — the CU-146 keyed-gap form, W4-queued).
+      *     Value halves spelled via the custody folds; datum
+      *     halves gapped.
+      *   - notElem lp lps (112): Data-list membership has no
+      *     traversal spelling (the CU-104/CU-103 list gap;
+      *     CU-103 W4-queued).
+      *   - validateLiquidityMinting (305-318): the minting
+      *     boundary gap above (LD-C3; CU-012 precedent).
+      *
+      * Recorded strengthenings / deviations (CBL-26/
+      * CBL-28, disclosed, none silent):
+      *   - Census pinnings: create in == 1 / out == 2, swap
+      *     and add in == 1 / out == 1, remove in == 1 (its
+      *     out == 1 is exact — the source requires exactly
+      *     one continuing output, 207-209). Extra script
+      *     inputs/outputs in one transaction reject here
+      *     where the source scans past them (the CU-110
+      *     custody-fold isolation; W4-queued).
+      *   - Swap's own output is matched by the source against
+      *     the own datum HASH (58-64) and remove/add resolve
+      *     hash datums via findDatum (216-221, 258-264); the
+      *     artifact restates by decoded content over INLINE
+      *     datums only, so hash-witnessed continuations
+      *     reject (the CU-110 weaker corner; W4-queued).
+      *   - S9(18) arithmetic width: fee_den^2 * oldA * oldB
+      *     and the removal products exceed 18 digits on
+      *     large pools where the source's Integers stay
+      *     exact (the CU-110 width disclosure; W4-queued).
+      *   - Rejection precedence (diagnostic only): census and
+      *     identification legs run first; each gapped leg is
+      *     spelled as its arm's terminal reject with its
+      *     expressible prefix run before it (the CU-103
+      *     note; W4-queued). Acceptance is unaffected.
+      *   - Close-pool is translated at the source's own
+      *     on-chain weakness: validateClosePool (174-185)
+      *     checks ONLY that the spent value holds the Uniswap
+      *     coin at unity — no burn, no datum leg. The burn
+      *     legs live in the off-chain driver the source
+      *     cites (138, 174); per A2 they are not
+      *     strengthened here.
+      *
+      * Net acceptance relation (CBL-28, re-derived on the
+      * corrected Amount-wrapper decode above): swap accepts
+      * exactly the source's well-formed Pool swaps up to the
+      * census pinnings (stronger) and the hash-witnessed-
+      * continuation corner (weaker) — neither uniformly
+      * weaker nor stronger on that arm; close-pool is
+      * decision-identical; create, close-factory, add and
+      * remove accept nothing where the source conditionally
+      * accepts (strictly stronger, fail-closed keyed to the
+      * gapped legs);
+      * every minting invocation rejects at the TAG 1 boundary
+      * where the source conditionally accepts (strictly
+      * stronger); unknown datum/redeemer shapes and
+      * non-spending purposes reject as the source's False
+      * (303) and the boundary decode do; with the placeholders
+      * unresolved the artifact is total (reject).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Validator parameters and probe key (banner,
+      *    Instantiation): this validator's own script hash and
+      *    the two AssetClass coins — deployment placeholders
+      *    (CBL-30(3)); VALUE SPACES defers initialization and
+      *    unresolved placeholders reject everything
+      *    (fail-closed).
+       01 WS-PARAMETERS.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+          05 WS-US-SYM          PIC X(28) VALUE SPACES.
+          05 WS-US-NAME         PIC X(32) VALUE SPACES.
+          05 WS-PS-SYM          PIC X(28) VALUE SPACES.
+          05 WS-PS-NAME         PIC X(32) VALUE SPACES.
+      *
+      *    Source constants: the 0.3% fee scaled by 1000
+      *    (Pool.hs 85-90) and its square (Pool.hs 74-75).
+       01 WS-FEE.
+          05 WS-FEE-NUM         PIC S9(18) USAGE COMP-5 VALUE 3.
+          05 WS-FEE-DEN         PIC S9(18) USAGE COMP-5 VALUE 1000.
+          05 WS-FEE-DEN-SQ      PIC S9(18) USAGE COMP-5 VALUE 1000000.
+      *
+      *    Census counters (count-tx-inputs/-outputs-at-script).
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Coin destructures (data-constr-field-*): the datum's
+      *    LiquidityPool descends Coin -> AssetClass ->
+      *    policy/name probe operands.
+       01 WS-COINS.
+          05 WS-COIN-A          USAGE DATA.
+          05 WS-COIN-B          USAGE DATA.
+          05 WS-CLASS-A         USAGE DATA.
+          05 WS-CLASS-B         USAGE DATA.
+          05 WS-SYM-A           PIC X(28).
+          05 WS-NAME-A          PIC X(32).
+          05 WS-SYM-B           PIC X(28).
+          05 WS-NAME-B          PIC X(32).
+      *
+      *    Custody and mint probe reads (banner, Surface
+      *    mapping): unity is 1; create's fresh reserves are
+      *    NEW-A/NEW-B; swap's reserves are OLD-A/OLD-B against
+      *    NEW-A/NEW-B; remove/add read IN-A/IN-B and
+      *    OUT-A/OUT-B.
+       01 WS-PROBES.
+          05 WS-IN-US           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-US          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-PS           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-PS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SPENT-US        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SPENT-PS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-PS         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OLD-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OLD-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-A            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-B            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Continuation-datum reads and equality terms
+      *    (data-equals returns 1/0; the CU-110 form,
+      *    W4-queued). The Amount wrapper rides as Data
+      *    (Constr 0 [Integer], banner) and is unwrapped
+      *    into WS-OUT-AMT.
+       01 WS-DATUM-READS.
+          05 WS-OUT-LP          USAGE DATA.
+          05 WS-OUT-AMT-DATA    USAGE DATA.
+          05 WS-OUT-AMT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ-LP           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ-COINS        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Mint census scratch (the CU-104 form): top-level
+      *    policy entries of the mint Value and the hit counter
+      *    (one leg runs per invocation, no reset needed).
+       01 WS-MINT-CHECK.
+          05 WS-MINT-POLICY     PIC X(28).
+          05 WS-POLICY-TOKENS   USAGE DATA.
+          05 WS-MINT-POLICY-HITS PIC 9(2) VALUE 0.
+      *
+      *    check_swap arithmetic (Pool.hs 64-90); the in-legs
+      *    are max(0, new - old), inlined twice (no
+      *    parameterized subroutines, CBL-25).
+       01 WS-SWAP-ARITH.
+          05 WS-SWAP-IN-A       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SWAP-IN-B       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TERM-A          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUB-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEG-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TERM-B          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUB-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEG-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PROD-LHS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PROD-RHS        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    calculateRemoval arithmetic (Pool.hs 50-62).
+       01 WS-REMOVE-ARITH.
+          05 WS-RM-DIFF         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RM-NUM-A        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RM-A            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RM-NUM-B        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RM-B            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Add-leg deltas (272-274).
+       01 WS-ADD-DELTAS.
+          05 WS-DEL-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEL-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEL-L           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Per-arm bind targets (the FC05/CU-103 pattern;
+      *    CU-103 W4-queued): the Factory list is opaque
+      *    (membership/construction gaps, banner); the Pool arm
+      *    binds its two fields — the Amount wrapper as Data
+      *    (Constr 0 [Integer], banner) plus the integer
+      *    WS-POOL-AMOUNT derived from it per Pool arm.
+       01 WS-BIND-FACTORY.
+          05 WS-FACTORY-POOLS   USAGE DATA.
+       01 WS-BIND-CREATE.
+          05 WS-CR-LP           USAGE DATA.
+       01 WS-BIND-POOL.
+          05 WS-POOL-LP         USAGE DATA.
+          05 WS-POOL-AMOUNT-DATA USAGE DATA.
+          05 WS-POOL-AMOUNT     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census, folds)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census, probes)
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    policy id to the per-asset token map of that policy
+      *    (the CU-104 typed view; read by the noUniswapMinting
+      *    census below; quantities via value-of-mint-asset).
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; no signer leg
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * UniswapAction = Constr 0 Create lp | 1 Close | 2 Swap |
+      *   3 Remove | 4 Add (Types.hs 126-133)
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe UniswapDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just UniswapDatum; the payload is
+      * itself a sum (Factory = Constr 0 | Pool = Constr 1), so
+      * no TAG is stated here and EVALUATE MATCHING dispatches
+      * the arm (the CU-145/CU-146 spelling; both W4-queued).
+             03 SPENDING-DATUM USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-UNISWAP.
+      *
+      *    The pool datum selects the arm, the redeemer the
+      *    transition (mkUniswapValidator 290-303); every
+      *    (datum, redeemer) pair the source does not name
+      *    rejects (303).
+      *
+           IF SPENDING-DATUM IS NOT OMITTED
+               EVALUATE MATCHING SPENDING-DATUM
+                   WHEN CONSTR 0 (WS-FACTORY-POOLS)
+      *    Factory lps: only Create and Close are named
+      *    (297, 299).
+                       EVALUATE MATCHING REDEEMER
+                          WHEN CONSTR 0 (WS-CR-LP)
+                             PERFORM VALIDATE-CREATE
+                          WHEN CONSTR 1 ()
+                             PERFORM VALIDATE-CLOSE-FACTORY
+                          WHEN OTHER
+                             REJECT BECAUSE
+                                "FACTORY ACTION NOT RECOGNISED"
+                       END-EVALUATE
+                   WHEN CONSTR 1 (WS-POOL-LP, WS-POOL-AMOUNT-DATA)
+      *    Pool lp a: Swap, Close, Remove and Add are named
+      *    (298, 300-302); each arm first unwraps the Amount
+      *    wrapper into WS-POOL-AMOUNT.
+                       EVALUATE MATCHING REDEEMER
+                          WHEN CONSTR 2 ()
+                             PERFORM VALIDATE-SWAP
+                          WHEN CONSTR 1 ()
+                             PERFORM VALIDATE-CLOSE-POOL
+                          WHEN CONSTR 3 ()
+                             PERFORM VALIDATE-REMOVE
+                          WHEN CONSTR 4 ()
+                             PERFORM VALIDATE-ADD
+                          WHEN OTHER
+                             REJECT BECAUSE
+                                "POOL ACTION NOT RECOGNISED"
+                       END-EVALUATE
+                   WHEN OTHER
+                       REJECT BECAUSE "UNISWAP DATUM NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-CREATE.
+      *
+      *    validateCreate (86-121). Conditions, source order:
+      *    1 the factory input holds the Uniswap coin (105);
+      *    2 the factory continues with the pool registered
+      *    (106-110); 3 the pool coins differ (111); 4 the pool
+      *    is new (112); 5 exactly one pool-state token is
+      *    minted (113); 6 the initial LP is minted per the
+      *    formula (114); 7,8 both reserves positive (115-116);
+      *    9 the pool output carries the new pool (117-121).
+      *    Identification legs run first (precedence note,
+      *    banner). Conditions 2 and 9 are spelled on their
+      *    value halves only; the datum halves, condition 4 and
+      *    condition 6 are the recorded gaps (banner), so the
+      *    arm fails closed.
+      *
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE "FACTORY INPUT NOT ISOLATED"
+               END-IF
+               CALL "count-tx-outputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+               IF WS-OUT-COUNT IS NOT EQUAL TO 2
+                  REJECT BECAUSE
+                     "FACTORY AND POOL OUTPUTS EXPECTED"
+               END-IF
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-US-SYM WS-US-NAME
+                     RETURNING WS-IN-US
+               IF WS-IN-US IS NOT EQUAL TO 1
+                  REJECT BECAUSE "UNISWAP COIN NOT PRESENT"
+               END-IF
+               CALL "data-constr-field-data"
+                  USING WS-CR-LP 0 RETURNING WS-COIN-A
+               CALL "data-constr-field-data"
+                  USING WS-CR-LP 1 RETURNING WS-COIN-B
+               PERFORM DESTRUCT-COINS
+               CALL "data-equals"
+                  USING WS-COIN-A WS-COIN-B RETURNING WS-EQ-COINS
+               IF WS-EQ-COINS IS NOT EQUAL TO 0
+                  REJECT BECAUSE "POOL COINS MUST DIFFER"
+               END-IF
+               CALL "value-of-mint-asset"
+                  USING WS-PS-SYM WS-PS-NAME RETURNING WS-MINT-PS
+               IF WS-MINT-PS IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "POOL STATE TOKEN MUST BE MINTED ONCE"
+               END-IF
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-A WS-NAME-A
+                     RETURNING WS-NEW-A
+               IF WS-NEW-A IS NOT GREATER THAN 0
+                  REJECT BECAUSE "COIN A RESERVE MUST BE POSITIVE"
+               END-IF
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-B WS-NAME-B
+                     RETURNING WS-NEW-B
+               IF WS-NEW-B IS NOT GREATER THAN 0
+                  REJECT BECAUSE "COIN B RESERVE MUST BE POSITIVE"
+               END-IF
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-PS-SYM WS-PS-NAME
+                     RETURNING WS-OUT-PS
+               IF WS-OUT-PS IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "POOL STATE TOKEN MISSING FROM OUTPUT"
+               END-IF
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-US-SYM WS-US-NAME
+                     RETURNING WS-OUT-US
+               IF WS-OUT-US IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "FACTORY OUTPUT MUST KEEP THE UNISWAP COIN"
+               END-IF
+               REJECT BECAUSE
+                  "CREATE DATUM AND LP PROOFS NOT EXPRESSIBLE".
+      *
+       VALIDATE-CLOSE-FACTORY.
+      *
+      *    validateCloseFactory (138-150): the factory input
+      *    holds the Uniswap coin (142), the mint is exactly
+      *    the negative of one pool-state token plus the pool's
+      *    liquidity (143), and the factory continues without
+      *    the closed pool (144-150). The -1 c entry probe is
+      *    the expressible slice of the mint equality; the lC
+      *    entry (the lpTicker name) and the whole-Value
+      *    equality are gapped, as is the filter-datum
+      *    restatement (banner), so the arm fails closed.
+      *
+               CALL "value-spent-of-asset"
+                  USING WS-US-SYM WS-US-NAME RETURNING WS-SPENT-US
+               IF WS-SPENT-US IS NOT EQUAL TO 1
+                  REJECT BECAUSE "UNISWAP COIN NOT PRESENT"
+               END-IF
+               CALL "value-spent-of-asset"
+                  USING WS-PS-SYM WS-PS-NAME RETURNING WS-SPENT-PS
+               IF WS-SPENT-PS IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "EXPECTED EXACTLY ONE POOL INPUT"
+               END-IF
+               CALL "value-of-mint-asset"
+                  USING WS-PS-SYM WS-PS-NAME RETURNING WS-MINT-PS
+               IF WS-MINT-PS IS NOT EQUAL TO -1
+                  REJECT BECAUSE "WRONG MINT VALUE"
+               END-IF
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-US-SYM WS-US-NAME
+                     RETURNING WS-OUT-US
+               IF WS-OUT-US IS NOT EQUAL TO 1
+                  REJECT BECAUSE "FACTORY OUTPUT WRONG"
+               END-IF
+               REJECT BECAUSE
+                  "CLOSE FACTORY PROOFS NOT EXPRESSIBLE".
+      *
+       VALIDATE-CLOSE-POOL.
+      *
+      *    validateClosePool (174-185): the whole on-chain
+      *    check is that the value spent by the transaction
+      *    holds the Uniswap coin at unity (182-185) — the
+      *    factory UTxO must be consumed in the same
+      *    transaction. value-spent-of-asset is exact here:
+      *    amounts are integral, so a spent sum of 1 means
+      *    exactly one input carries the coin once. The source
+      *    has no further leg (banner; A2 — not strengthened).
+      *
+           CALL "data-constr-field-int"
+              USING WS-POOL-AMOUNT-DATA 0 RETURNING WS-POOL-AMOUNT
+           CALL "value-spent-of-asset"
+              USING WS-US-SYM WS-US-NAME RETURNING WS-SPENT-US
+           IF WS-SPENT-US IS NOT EQUAL TO 1
+              REJECT BECAUSE "UNISWAP FACTORY INPUT EXPECTED"
+           END-IF.
+      *
+       VALIDATE-SWAP.
+      *
+      *    validateSwap (42-84): checkSwap over the reserves
+      *    (47), the pool-state token at unity in the pool
+      *    input (48) and the pool output (49), and nothing
+      *    minted under the pool-state policy (50, 78-84). The
+      *    own output is the source's own-hash-matched
+      *    continuing output (58-64); the artifact pins it by
+      *    census and restates the datum by content (deviation,
+      *    banner). This is the artifact's accepting swap path.
+      *
+               CALL "data-constr-field-int"
+                  USING WS-POOL-AMOUNT-DATA 0 RETURNING WS-POOL-AMOUNT
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE "POOL INPUT NOT ISOLATED"
+               END-IF
+               CALL "count-tx-outputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+               IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "EXPECTED EXACTLY ONE OUTPUT TO THE POOL"
+               END-IF
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-PS-SYM WS-PS-NAME
+                     RETURNING WS-IN-PS
+               IF WS-IN-PS IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "EXPECTED POOL STATE TOKEN TO BE PRESENT IN INPUT"
+               END-IF
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-PS-SYM WS-PS-NAME
+                     RETURNING WS-OUT-PS
+               IF WS-OUT-PS IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "EXPECTED POOL STATE TOKEN PRESENT IN OUTPUT"
+               END-IF
+               PERFORM CHECK-NO-POOL-SYMBOL-MINT
+               PERFORM READ-POOL-COINS
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-A WS-NAME-A
+                     RETURNING WS-OLD-A
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-B WS-NAME-B
+                     RETURNING WS-OLD-B
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-A WS-NAME-A
+                     RETURNING WS-NEW-A
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-B WS-NAME-B
+                     RETURNING WS-NEW-B
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 0 RETURNING WS-OUT-LP
+               CALL "data-equals"
+                  USING WS-POOL-LP WS-OUT-LP RETURNING WS-EQ-LP
+               IF WS-EQ-LP IS NOT EQUAL TO 1
+                  REJECT BECAUSE "POOL OUTPUT DATUM MUST RESTATE LP"
+               END-IF
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 1 RETURNING WS-OUT-AMT-DATA
+               CALL "data-constr-field-int"
+                  USING WS-OUT-AMT-DATA 0 RETURNING WS-OUT-AMT
+               IF WS-OUT-AMT IS NOT EQUAL TO WS-POOL-AMOUNT
+                  REJECT BECAUSE
+                     "POOL OUTPUT DATUM MUST RESTATE AMOUNT"
+               END-IF
+               PERFORM CHECK-SWAP-MATH.
+      *
+       VALIDATE-REMOVE.
+      *
+      *    validateRemove (187-231), source order: the removal
+      *    diff = liquidity - output amount is positive (191)
+      *    and smaller than the liquidity (192); the pool-state
+      *    token at unity in the pool input (193) and the pool
+      *    output (195); the output datum restates the pool
+      *    (194, 215-221); the mint is exactly the LP burn
+      *    (196); the computed removal is positive (197) and
+      *    matches the output reserves (198, 226-231). The mint
+      *    leg is the recorded gap (lpTicker name + whole-Value
+      *    equality, banner), so after its expressible prefix
+      *    the arm fails closed.
+      *
+               CALL "data-constr-field-int"
+                  USING WS-POOL-AMOUNT-DATA 0 RETURNING WS-POOL-AMOUNT
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE "POOL INPUT NOT ISOLATED"
+               END-IF
+               CALL "count-tx-outputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+               IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "EXPECTED EXACTLY ONE UNISWAP OUTPUT"
+               END-IF
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 0 RETURNING WS-OUT-LP
+               CALL "data-equals"
+                  USING WS-POOL-LP WS-OUT-LP RETURNING WS-EQ-LP
+               IF WS-EQ-LP IS NOT EQUAL TO 1
+                  REJECT BECAUSE "WRONG LIQUIDITY POOL OUTPUT"
+               END-IF
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 1 RETURNING WS-OUT-AMT-DATA
+               CALL "data-constr-field-int"
+                  USING WS-OUT-AMT-DATA 0 RETURNING WS-OUT-AMT
+               IF WS-OUT-AMT IS NOT LESS THAN WS-POOL-AMOUNT
+                  REJECT BECAUSE "ZERO REMOVAL"
+               END-IF
+               IF WS-OUT-AMT IS NOT GREATER THAN 0
+                  REJECT BECAUSE
+                     "REMOVAL OF TOO MUCH LIQUIDITY"
+               END-IF
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-PS-SYM WS-PS-NAME
+                     RETURNING WS-IN-PS
+               IF WS-IN-PS IS NOT EQUAL TO 1
+                  REJECT BECAUSE "POOL STATE COIN MISSING"
+               END-IF
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-PS-SYM WS-PS-NAME
+                     RETURNING WS-OUT-PS
+               IF WS-OUT-PS IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "POOL STATE COIN MISSING FROM OUTPUT"
+               END-IF
+               PERFORM READ-POOL-COINS
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-A WS-NAME-A
+                     RETURNING WS-IN-A
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-B WS-NAME-B
+                     RETURNING WS-IN-B
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-A WS-NAME-A
+                     RETURNING WS-OUT-A
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-B WS-NAME-B
+                     RETURNING WS-OUT-B
+               PERFORM CHECK-REMOVAL-MATH
+               REJECT BECAUSE "LP BURN PROOF NOT EXPRESSIBLE".
+      *
+       VALIDATE-ADD.
+      *
+      *    validateAdd (233-280), source order: the pool-state
+      *    token at unity in the pool input (237); the output
+      *    datum restates the pool (238, 258-264); the reserve
+      *    deltas are non-negative (239); the liquidity delta
+      *    is non-negative (240); the delta equals
+      *    calculateAdditionalLiquidity (241); the mint is
+      *    exactly the LP mint (242). Conditions 5 and 6 are
+      *    the recorded gaps (rsqrt and lpTicker, banner), so
+      *    after its expressible prefix the arm fails closed —
+      *    accepting would let the LP supply move without the
+      *    mint correlation.
+      *
+               CALL "data-constr-field-int"
+                  USING WS-POOL-AMOUNT-DATA 0 RETURNING WS-POOL-AMOUNT
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE "POOL INPUT NOT ISOLATED"
+               END-IF
+               CALL "count-tx-outputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+               IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "EXPECTED EXACTLY ONE POOL OUTPUT"
+               END-IF
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-PS-SYM WS-PS-NAME
+                     RETURNING WS-IN-PS
+               IF WS-IN-PS IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "POOL STAKE TOKEN MISSING FROM INPUT"
+               END-IF
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 0 RETURNING WS-OUT-LP
+               CALL "data-equals"
+                  USING WS-POOL-LP WS-OUT-LP RETURNING WS-EQ-LP
+               IF WS-EQ-LP IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "OUTPUT POOL FOR SAME LIQUIDITY PAIR EXPECTED"
+               END-IF
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 1 RETURNING WS-OUT-AMT-DATA
+               CALL "data-constr-field-int"
+                  USING WS-OUT-AMT-DATA 0 RETURNING WS-OUT-AMT
+               PERFORM READ-POOL-COINS
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-A WS-NAME-A
+                     RETURNING WS-IN-A
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-B WS-NAME-B
+                     RETURNING WS-IN-B
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-A WS-NAME-A
+                     RETURNING WS-OUT-A
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-SYM-B WS-NAME-B
+                     RETURNING WS-OUT-B
+               COMPUTE WS-DEL-A = WS-OUT-A - WS-IN-A
+               COMPUTE WS-DEL-B = WS-OUT-B - WS-IN-B
+               COMPUTE WS-DEL-L = WS-OUT-AMT - WS-POOL-AMOUNT
+               IF WS-DEL-A IS LESS THAN 0
+                  OR WS-DEL-B IS LESS THAN 0
+                  REJECT BECAUSE "MUST NOT REMOVE TOKENS"
+               END-IF
+               IF WS-DEL-L IS LESS THAN 0
+                  REJECT BECAUSE "INSUFFICIENT LIQUIDITY"
+               END-IF
+               REJECT BECAUSE
+                  "LP MINT PROOFS NOT EXPRESSIBLE".
+      *
+       READ-POOL-COINS.
+      *
+      *    Destructure the datum's LiquidityPool into probe
+      *    operands (LiquidityPool = Constr 0 [Coin A, Coin B],
+      *    banner); DESTRUCT-COINS finishes the descent. A
+      *    malformed shape fails a probe and rejects
+      *    (fail-closed decode; the CU-110 note, W4-queued).
+      *
+           CALL "data-constr-field-data"
+              USING WS-POOL-LP 0 RETURNING WS-COIN-A
+           CALL "data-constr-field-data"
+              USING WS-POOL-LP 1 RETURNING WS-COIN-B
+           PERFORM DESTRUCT-COINS.
+      *
+       DESTRUCT-COINS.
+      *
+      *    Coin -> AssetClass -> (policy, name), shared by the
+      *    create and pool arms (no parameterized subroutines,
+      *    CBL-25; the entry paragraphs extract WS-COIN-A/
+      *    WS-COIN-B first).
+      *
+           CALL "data-constr-field-data"
+              USING WS-COIN-A 0 RETURNING WS-CLASS-A
+           CALL "data-constr-field-bytes"
+              USING WS-CLASS-A 0 RETURNING WS-SYM-A
+           CALL "data-constr-field-bytes"
+              USING WS-CLASS-A 1 RETURNING WS-NAME-A
+           CALL "data-constr-field-data"
+              USING WS-COIN-B 0 RETURNING WS-CLASS-B
+           CALL "data-constr-field-bytes"
+              USING WS-CLASS-B 0 RETURNING WS-SYM-B
+           CALL "data-constr-field-bytes"
+              USING WS-CLASS-B 1 RETURNING WS-NAME-B.
+      *
+       CHECK-NO-POOL-SYMBOL-MINT.
+      *
+      *    noUniswapMinting (78-84): the pool-state coin's
+      *    policy must not appear among the minted policies
+      *    (symbols of txInfoMint). The top-level census is the
+      *    CU-104 mint-map view.
+      *
+           PERFORM VARYING WS-MINT-POLICY, WS-POLICY-TOKENS IN MINT-VALUE
+              IF WS-MINT-POLICY IS EQUAL TO WS-PS-SYM
+                 ADD 1 TO WS-MINT-POLICY-HITS
+              END-IF
+           END-PERFORM
+           IF WS-MINT-POLICY-HITS IS NOT EQUAL TO 0
+              REJECT BECAUSE "DID NOT EXPECT UNISWAP MINTING"
+           END-IF.
+      *
+       CHECK-SWAP-MATH.
+      *
+      *    checkSwap (Pool.hs 64-90): positive old and new
+      *    reserves (69-72) and the fee product invariant
+      *    (73-75):
+      *      ((newA*1000 - inA*3) * (newB*1000 - inB*3))
+      *        >= 1000*1000*oldA*oldB
+      *      with inA = max(0, newA - oldA), inB likewise
+      *      (83-84), inlined twice (banner).
+      *
+           IF WS-OLD-A IS NOT GREATER THAN 0
+              REJECT BECAUSE "EXPECTED POSITIVE OLD A"
+           END-IF
+           IF WS-OLD-B IS NOT GREATER THAN 0
+              REJECT BECAUSE "EXPECTED POSITIVE OLD B"
+           END-IF
+           IF WS-NEW-A IS NOT GREATER THAN 0
+              REJECT BECAUSE "EXPECTED POSITIVE NEW A"
+           END-IF
+           IF WS-NEW-B IS NOT GREATER THAN 0
+              REJECT BECAUSE "EXPECTED POSITIVE NEW B"
+           END-IF
+           IF WS-NEW-A IS GREATER THAN WS-OLD-A
+              COMPUTE WS-SWAP-IN-A = WS-NEW-A - WS-OLD-A
+           ELSE
+              MOVE 0 TO WS-SWAP-IN-A
+           END-IF
+           IF WS-NEW-B IS GREATER THAN WS-OLD-B
+              COMPUTE WS-SWAP-IN-B = WS-NEW-B - WS-OLD-B
+           ELSE
+              MOVE 0 TO WS-SWAP-IN-B
+           END-IF
+           COMPUTE WS-TERM-A = WS-NEW-A * WS-FEE-DEN
+           COMPUTE WS-SUB-A = WS-SWAP-IN-A * WS-FEE-NUM
+           COMPUTE WS-LEG-A = WS-TERM-A - WS-SUB-A
+           COMPUTE WS-TERM-B = WS-NEW-B * WS-FEE-DEN
+           COMPUTE WS-SUB-B = WS-SWAP-IN-B * WS-FEE-NUM
+           COMPUTE WS-LEG-B = WS-TERM-B - WS-SUB-B
+           COMPUTE WS-PROD-LHS = WS-LEG-A * WS-LEG-B
+           COMPUTE WS-PROD-RHS =
+               WS-FEE-DEN-SQ * WS-OLD-A * WS-OLD-B
+           IF WS-PROD-LHS IS LESS THAN WS-PROD-RHS
+              REJECT BECAUSE "SWAP PRODUCT MUST INCREASE UNDER FEE"
+           END-IF.
+      *
+       CHECK-REMOVAL-MATH.
+      *
+      *    calculateRemoval (Pool.hs 50-62): out = in -
+      *    (in * diff) / liquidity, with diff = the datum
+      *    liquidity minus the output amount (226), spelled
+      *    with QUOTIENT-INTEGER (grammar §6): equal to the
+      *    source's Euclidean divide on this leg's domain
+      *    (non-negative dividend, positive divisor; banner).
+      *    Legs 197-198: both computed removals positive
+      *    (197) and equal to the output reserves (198).
+      *
+           COMPUTE WS-RM-DIFF =
+               WS-POOL-AMOUNT - WS-OUT-AMT
+           COMPUTE WS-RM-NUM-A = WS-IN-A * WS-RM-DIFF
+           COMPUTE WS-RM-A = WS-IN-A -
+               FUNCTION QUOTIENT-INTEGER(WS-RM-NUM-A,
+                  WS-POOL-AMOUNT)
+           COMPUTE WS-RM-NUM-B = WS-IN-B * WS-RM-DIFF
+           COMPUTE WS-RM-B = WS-IN-B -
+               FUNCTION QUOTIENT-INTEGER(WS-RM-NUM-B,
+                  WS-POOL-AMOUNT)
+           IF WS-RM-A IS NOT GREATER THAN 0
+              OR WS-RM-B IS NOT GREATER THAN 0
+              REJECT BECAUSE "NON-POSITIVE LIQUIDITY REMOVAL"
+           END-IF
+           IF WS-OUT-A IS NOT EQUAL TO WS-RM-A
+              OR WS-OUT-B IS NOT EQUAL TO WS-RM-B
+              REJECT BECAUSE "REMOVAL OF INVALID AMOUNT OF TOKENS"
+           END-IF.
+      *
+       END CONTRACT CU-153-UNISWAP.

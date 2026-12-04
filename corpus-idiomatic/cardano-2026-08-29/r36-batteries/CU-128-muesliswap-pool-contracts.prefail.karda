@@ -1,0 +1,247 @@
+/ unit-id: CU-128-muesliswap-pool-contracts
+/ corpus-row: CC-0128
+/ source-repo: MuesliSwapTeam/muesliswap-cardano-pool-contracts
+/ source-commit: 19f5418d385f698b5caa758b5dc9804d52e89aed
+/ source-path: dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs
+/ source-sha256: 7879dad21ac9261398fd5c932ed511f07db67eb07037310023e5ad1aadcfcbe7
+/ license: GPL-3.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0128-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ MuesliSwap constant-product pool validator (dex/src/MuesliSwapPools/
+/ ConstantProductPool/OnChain.hs), translated onto the locked Karda
+/ surface (locked FC01 fixture layer: slash comments and q-shaped
+/ bindings). A Plutus V2 spending validator parameterized by PoolParams
+/ lifted at compile time (OnChain.hs:97-103): ppNftSymbol = mkNFTSymbol,
+/ ppLiquiditySymbol = mkLiquiditySymbol, ppFactoryCoin = mkFactoryCoin,
+/ ppBatcherLicenseSymbol = mkBatcherLicenseSymbol, and
+/ ppSwapperLicenseSymbol = mkSwapperLicenseSymbol -- five currency-
+/ symbol/coin constants each defined by a separate minting script of
+/ the same repo (ConstantProductPoolNFT, ConstantProductLiquidity,
+/ ConstantProductFactory). The pool datum is PoolDatum, constructor
+/ tag 0 with four fields (ConstantProductPool/Types.hs:24-32):
+/ pdCoinA and pdCoinB, each (CurrencySymbol, TokenName), and
+/ pdTotalLiquidity and pdSwapFee, integers. The redeemer is
+/ PoolRedeemer = ApplyPool{apBatcherAddress :: Address,
+/ apLicenseIndex :: Integer} tag 0 | DirectSwap{dsLicenseIndex ::
+/ Integer} tag 1 (Types.hs:41-51); mkPoolValidator dispatches the two
+/ legs on it (OnChain.hs:112-119).
+/
+/ Purpose: spending -- the source's only entry is a Validator
+/ (OnChain.hs:89-103); the NFT, LP, factory, and license policies it
+/ reads are separate scripts imported as parameters, so this artifact
+/ states the spending face only and no minting entry exists or is
+/ needed.
+/
+/ DirectSwap obligations (validateDirectSwap, OnChain.hs:147-238, ten
+/ conjuncts at 229-238): the pool output's value has the exact
+/ flattened asset shape assertPoolValue requires (OnChainUtils.hs:29-43
+/ -- length 4/5/6 by LP presence and whether one side is ADA); the
+/ pool NFT asset class (poolNFTOf: the unique quantity-1 token under
+/ the NFT symbol, ConstantProductPoolNFT/Utils.hs, else error) is the
+/ same on the pool input and output; the factory coin counts exactly 1
+/ on both sides; the LP coin (liquidity symbol, NFT token name) counts
+/ the same on both sides; nothing is minted (txInfoMint == mempty); the
+/ constant-product fee inequality holds (checkSwap 207-224: all four
+/ reserves positive, and ((newA*feeDen - inA*feeNum) * (newB*feeDen -
+/ inB*feeNum)) >= feeDen*feeDen*oldA*oldB with inA/inB = the clamped
+/ reserve increases max 0 (new-old), feeNum = swapFee, feeDen = 10000,
+/ the Uniswap Eq (11) fee the source cites); the output's script datum
+/ (mustFindScriptDatum, OnChainUtils.hs:56-63, inline or hash-
+/ resolved) equals the input datum unchanged; the swapper-license
+/ deadline (after 237; the deadline is bsToInteger,
+/ OnChainUtils.hs:79-86, of the token name of the single token under
+/ the swapper-license symbol on the input at redeemer index
+/ licenseIndex, licenseDeadline OnChainUtils.hs:88-97) is strictly
+/ later than the end of the validity range -- the whole validity
+/ window lies strictly before the deadline, so the license is
+/ unexpired throughout; and no transaction input is a batcher order
+/ (hasNoInputFromBatcher,
+/ ConstantProductPool/Utils.hs:76-86: no input whose inline datum
+/ decodes to an OrderDatum with odScriptVersion == "MuesliSwap_AMM",
+/ BatchOrder/Types.hs:60-62).
+/
+/ ApplyPool obligations (validateApplyPool, OnChain.hs:254-390, nine
+/ conjuncts at 382-390): the same assertPoolValue shape; the batcher
+/ address carried by the redeemer is a key-hash address that signs the
+/ transaction (toPubKeyHash at 334-336, else error; elem signatories);
+/ the batcher-license deadline is strictly later than the end of the
+/ validity range -- the whole validity window lies strictly before
+/ the deadline, so the license is unexpired throughout (same
+/ licenseDeadline scheme); NFT equal, factory 1/1 as above; the
+/ minted LP quantity equals the liquidity delta
+/ totalLiquidityOut - totalLiquidityIn between the datums (326, 388);
+/ the folded order application reproduces the observed transition
+/ (applyOrders 359-376: pair the user inputs -- inputs other than the
+/ pool input and not from the batcher address, 347-350 -- with the
+/ user outputs, 352-355, fold applyStep from
+/ (amountAIn, amountBIn, totalLiquidityIn, liquidityShareIn), and
+/ require the final state to equal
+/ (amountAOut, amountBOut, totalLiquidityOut, liquidityShareOut);
+/ unequal list lengths error); and the output datum preserves coinA,
+/ coinB, and swapFee (untamperedDatum 378-380).
+/ applyStep (393-427) errors unless odBatcherFee > 0, odOutputADA > 0,
+/ and the LP token name equals odPoolNftTokenName, then dispatches
+/ OrderStep (BatchOrder/Types.hs:25-44, tags 0/1/2):
+/ validateDeposit (441-530) nets the ADA batcher fee and output ADA
+/ off the deposited side, re-derives (deltaA', deltaB', deltaLiquidity)
+/ via calculateDepositAmount (ConstantProductPool/Utils.hs:57-74),
+/ checks the refund legs against the receiver output
+/ (odReceiver address, validOutDatum datum-hash match, Utils.hs:126-130)
+/ and deltaLiquidity >= minimumLP, and advances the state;
+/ validateWithdraw (540-610) pays deltaA/deltaB pro rata
+/ (deltaLiquidity*reserve `divide` totalLiquidity) with the ADA-side
+/ odOutputADA legs, requires deltaA >= minimumCoinA and
+/ deltaB >= minimumCoinB, and retires the liquidity;
+/ validateOneSideDeposit (625-698) swaps deltaSwapIn =
+/ calculateSwapAmount (square-root formula, Utils.hs:106-115) of the
+/ offered side, prices deltaDepositOut = getAmountOut
+/ (Utils.hs:117-124), mints deltaLiquidity =
+/ deltaDepositOut*totalLiquidity `divide` (reserveOut - deltaDepositOut)
+/ subject to minimumLP, and adds deltaIn to the offered reserve.
+/
+/ Mapping: the spendingValidator combinator owns the boundary -- the
+/ spending purpose stated at the call site, the spent-input identity
+/ the source recovers through findOwnInputV2
+/ (ConstantProductPool/Utils.hs:94-102), and the required-Just PoolDatum
+/ decode matching the source's unsafeFromBuiltinData at 121. The
+/ redeemer is boundary-invisible: no redeemer reaches the policy
+/ (KRD-15(4), (6)), so both legs are unreachable, and a redeemer-blind
+/ policy is sound only if it holds for every redeemer the transaction
+/ could carry. The two legs share the value-shape, NFT-continuity and
+/ factory-1/1 conjuncts, and every such shared conjunct needs the
+/ unsanctioned input/output/value-traversal views (KRD-15(5)); beyond
+/ them the legs' obligations are disjoint, and every leg needs
+/ unsanctioned views end to end: the input/output/value traversals,
+/ per-asset quantity reads, the flattened value-shape census, the own-
+/ output scan, and the output-datum reads (KRD-15(5)); the tx mint
+/ view (KRD-15(6)); input indexing by the redeemer-carried
+/ licenseIndex and the license token-name map read with its big-endian
+/ bsToInteger decode; the redeemer-carried batcher address for the
+/ signer gate; and the scalar multiplication, subtraction, integer
+/ division, max-0 clamps, and integer square root of the constant-
+/ product and order arithmetic, which the corpus code record does not
+/ attest (comparisons, scalar +, and the +/ &/ reductions only). The
+/ datum-side integers swapFee and totalLiquidity appear only inside
+/ those arithmetic legs; no expressible [tx;datum] leg states any of
+/ the source's rules. Per the KRD-17 ladder the policy therefore
+/ states no rule and fails closed: a 0b result rejects every spend
+/ (the CU-110/CU-103 pool posture, as in CU-019/CU-056). The
+/ obligation each leg owes is stated in the policy comments below and
+/ in the lane limitations, not approximated by a surrogate.
+/
+/ Net acceptance relation: strictly stronger than the source -- the
+/ artifact admits no spend, while the source admits license-valid,
+/ invariant-satisfying direct swaps and batcher-signed batch
+/ applications (deposit, withdraw, one-side deposit) over a pool UTxO
+/ holding its NFT.
+/
+/ PoolDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares PoolDatum as
+/ constrType tag 0 with the four source components in source order
+/ (Types.hs:24-32): coinA and coinB (nested CurrencySymbol/TokenName
+/ pairs), totalLiquidity (integer), and swapFee (integer). Only
+/ PubKeyHash and POSIXTime field spellings are attested on the locked
+/ contract, and PoolDatum carries neither: the asset-class-pair and
+/ integer spellings are owned by the module record and the gaps are
+/ recorded in the lane limitations (the adjudicated CU-019/CU-103/CU-144
+/ module convention; the CU-110 sibling unit, same datum name). No
+/ expressible leg reads any field, so they are declared for
+/ datum-shape fidelity only -- faithful shape matters because the
+/ DirectSwap leg requires the continuation output to carry this datum
+/ unchanged.
+/
+/ The five PoolParams parameters have no locked statement: the locked
+/ combinator takes no validator parameter, and the KRD-19(3) default
+/ relocation into the datum record would reshape PoolDatum away from
+/ the source's four-field datum that continuation outputs must carry
+/ exactly, while every parameter consumer (NFT/LP/factory/license
+/ symbol lookups) sits in the inexpressible legs. No placeholder
+/ identity or byte-string literals exist on this surface (KRD-12,
+/ KRD-15(1), open decision). The parameters are recorded here as a
+/ gap -- not relocated, not instantiated, not left unresolved symbols
+/ (the CU-010 PoolParams posture).
+
+imports:`PlutusV3`PoolDatumV1;
+
+/ Pure business logic receives checked TxInfo and PoolDatum values.
+/ The source's two redeemer legs share the value-shape, NFT-
+/ continuity and factory-1/1 conjuncts, and every such shared
+/ conjunct needs the unsanctioned input/output/value-traversal views
+/ (KRD-15(5)); beyond them the legs' obligations are disjoint, and no
+/ expressible [tx;datum] leg states any of the source's rules, so no
+/ rule is stated and every spend rejects.
+poolLogic:{[tx;datum]
+  / DirectSwap obligations (OnChain.hs:229-238): the pool output's
+  / value has the exact flattened shape assertPoolValue requires,
+  / length 4/5/6 by LP presence and ADA-sidedness (OnChainUtils.hs:29-43);
+  / the pool NFT (the unique quantity-1 token under the NFT symbol,
+  / else error) is the same on input and output; the factory coin
+  / counts exactly 1 on both sides; the LP coin (liquidity symbol,
+  / NFT token name) counts the same on both sides; nothing is minted;
+  / the fee invariant ((newA*feeDen - inA*feeNum) * (newB*feeDen -
+  / inB*feeNum)) >= feeDen^2 * oldA * oldB holds with all four
+  / reserves positive, inA/inB the clamped increases max 0 (new-old),
+  / feeNum = swapFee, feeDen = 10000 (207-224); the output's script
+  / datum equals the input datum unchanged (mustFindScriptDatum,
+  / OnChainUtils.hs:56-63); the swapper-license deadline -- the
+  / big-endian integer decoded from the token name of the single
+  / token under the swapper-license symbol on the input at redeemer
+  / index licenseIndex (licenseDeadline + bsToInteger,
+  / OnChainUtils.hs:88-97, 79-86) -- is strictly later than the end
+  / of the validity range; the whole validity window lies strictly
+  / before the deadline, so the license is unexpired throughout (the
+  / source's `after` fence is strict --
+  / PlutusLedgerApi/V1/Interval.hs:429-431); and no input is a
+  / batcher order (hasNoInputFromBatcher: no OrderDatum input with
+  / odScriptVersion == "MuesliSwap_AMM", Utils.hs:76-86).
+  / ApplyPool obligations (OnChain.hs:382-390): the same value shape;
+  / the redeemer-carried batcher address is a key hash that signs the
+  / transaction (334-336); the batcher-license deadline is strictly
+  / later than the end of the validity range -- the whole validity
+  / window lies strictly before the deadline, so the license is
+  / unexpired throughout (same scheme); NFT equal, factory 1/1;
+  / the minted LP quantity equals totalLiquidityOut - totalLiquidityIn
+  / (326, 388); the folded order application reproduces the observed
+  / transition -- pair user inputs (not the pool input, not from the
+  / batcher address, 347-350) with user outputs (352-355), apply
+  / applyStep per order, and end at (amountAOut, amountBOut,
+  / totalLiquidityOut, liquidityShareOut), unequal lengths error
+  / (359-376); and the output datum preserves coinA, coinB, and
+  / swapFee (378-380).
+  / applyStep (393-427) requires odBatcherFee > 0, odOutputADA > 0,
+  / and the LP token name == odPoolNftTokenName, then per OrderStep:
+  / Deposit (441-530) re-derives deltaA'/deltaB'/deltaLiquidity via
+  / calculateDepositAmount (Utils.hs:57-74), pays the refund and LP to
+  / odReceiver with a valid output datum, deltaLiquidity >= minimumLP;
+  / Withdraw (540-610) pays pro-rata deltaA/deltaB (divide by
+  / totalLiquidity) with the ADA-side odOutputADA legs,
+  / deltaA >= minimumCoinA, deltaB >= minimumCoinB; OneSideDeposit
+  / (625-698) swaps deltaSwapIn (sqrt formula, Utils.hs:106-115),
+  / prices deltaDepositOut (getAmountOut, Utils.hs:117-124), mints
+  / deltaLiquidity = deltaDepositOut*totalLiquidity divide
+  / (reserveOut - deltaDepositOut), deltaLiquidity >= minimumLP.
+  / The redeemer itself, the mint view, the input/output/value
+  / traversals, the output-datum reads, the license token-name
+  / decode, the batcher address, and the scalar arithmetic are all
+  / outside the locked contract (recorded gaps); a surrogate condition
+  / would state a rule the source does not make, so the policy states
+  / none.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's unsafeFromBuiltinData datum decode
+/ (OnChain.hs:121) matches the required-Just decode; the spent-input
+/ identity the source recovers through findOwnInputV2
+/ (Utils.hs:94-102) is boundary work.
+compiledValidator:PlutusV3.spendingValidator[
+  PoolDatumV1.PoolDatum;
+  poolLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

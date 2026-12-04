@@ -1,0 +1,40 @@
+{
+ "unit": "CU-147-plutus-apps-use-case-prism",
+ "corpus_row": "CC-0147",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.karda",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs",
+  "note": "spending credential-state machine (transition :62-77); redeemer dispatch, burn check, state/continuation legs inexpressible, policy fails closed (0b); datum carries relocated holder+authority; PRE-GAP form battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-revoked-state-action",
+   "expect": "reject",
+   "why": "source rejects: (Revoked, _) returns Nothing, isFinal Revoked (StateMachine.hs:77,84-85); artifact rejects: 0b body admits nothing",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #33333333333333333333333333333333333333333333333333333333)])])])]))"
+  },
+  {
+   "name": "reject-present-unsigned",
+   "expect": "reject",
+   "why": "source PresentCredential rejects: holder must sign (mustBeSignedBy ucAddress, StateMachine.hs:68); artifact rejects: 0b body admits nothing",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #33333333333333333333333333333333333333333333333333333333)])])])]))"
+  },
+  {
+   "name": "reject-revoke-no-burn",
+   "expect": "reject",
+   "why": "source RevokeCredential rejects: authority must sign and the token must burn (mustMintValue inv ucToken, StateMachine.hs:73-74); artifact rejects: 0b body admits nothing",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #33333333333333333333333333333333333333333333333333333333)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #33333333333333333333333333333333333333333333333333333333)])])])]))"
+  },
+  {
+   "name": "accept-present",
+   "expect": "accept",
+   "why": "source accepts PresentCredential when the holder signs (mustBeSignedBy ucAddress, StateMachine.hs:68); the arg carries the holder (11..11) signature; artifact rejects: 0b",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #33333333333333333333333333333333333333333333333333333333)])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as reject-all conversion evidence"
+}

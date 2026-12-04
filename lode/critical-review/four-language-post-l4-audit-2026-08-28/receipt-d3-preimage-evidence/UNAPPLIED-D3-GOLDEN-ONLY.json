@@ -1,0 +1,18 @@
+{
+  "status": "UNAPPLIED; exact golden edit requires delegated supervisor review",
+  "base": "f7c6e047e6c42c86daef2795158a3109ce7a8f8e",
+  "path": "test/family/receipt_d3_input_test_seam.ml.inc",
+  "old_root": "186ef488c04065e684ad29b085a25712e73e69f3cfc6bcec7cfa5099a9108a50",
+  "new_root": "7c7c71fe8d37193f639aecf4fbf4efd29a72a18483048fb72f6d4c4c0e3599e0",
+  "current_source_sha256": "13aeca22841f1ec6cde92cee4a72a7a2b9a510f31c18543e8649fd2a166d51de",
+  "proposed_source_sha256": "cc5c64d51bf1fd98a3355ba4df7b51a64ac98de5e187c7369052ac162d6b6d42",
+  "patch_sha256": "ae326ba23d87e1071d3df1bbae5e656eba1e83694b267abe544cbe76c3a5c5f3",
+  "verification_json_sha256": "3bc501f8207aff4c46a414ba412eae578f3568e251268c3926a39dfbc184b716",
+  "git_apply_check_exit": 0,
+  "changes": {
+    "files": 1,
+    "removed_lines": 1,
+    "added_lines": 1
+  },
+  "tests_executed_on_proposal": false
+}

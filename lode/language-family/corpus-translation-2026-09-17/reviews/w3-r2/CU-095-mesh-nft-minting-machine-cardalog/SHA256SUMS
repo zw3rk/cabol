@@ -1,0 +1,7 @@
+# Inputs pinned by this review (computed this session, repo-root-relative unless noted)
+8648c89a8ee400847c24feceb8f7a3c55f7a6bfa4988f6fb8bec7bc5c4b67ec2  examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.clog
+bd87598cd4781a50a679e81acb649b14a172aa6e14d519e31fdeec6607282369  examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/SOURCE.md
+0a4f2f8e5d195539f4ad314f0d2a86b84679338ca01301da05975fbc823a7631  examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/LIMITATIONS.md
+dbb459c3d7dd3eeca7b2625deecc935d2cdc33d2da64abc00b425ceff9cb08e0  examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/VERIFICATION.md
+b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/MeshJS/mesh/bb18f6138413/packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog

@@ -1,0 +1,334 @@
+/ unit-id: CU-043-sundaeswap-v3-contracts
+/ corpus-row: CC-0043
+/ source-repo: https://github.com/SundaeSwap-finance/sundae-contracts
+/ source-commit: be33466b7dbe0f8e6c0e0f46ff23737897f45835
+/ source-path: validators/pool.ak
+/ source-sha256: ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a
+/ license: unknown
+/ purpose: spending/minting (dual-purpose pool script: the spend endpoint guards the pool UTxO and scooped order batches, the mint endpoint gates pool creation, LP minting and pool-NFT burning; a second manage validator in the same file serves the withdrawal purpose; only the spending endpoint has a locked combinator -- the mint and manage endpoints record the gap and register no entry)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0043-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ SundaeSwap v3 pooled-AMM core (SundaeSwap-finance/sundae-contracts,
+/ validators/pool.ak), translated onto the locked Karda surface
+/ (locked FC01 fixture layer: slash comments and q-shaped bindings).
+/ The file carries two validators. pool (lines 51-561) is
+/ parameterized by manage_stake_script_hash and settings_policy_id
+/ and serves two purposes from the same compiled bytes: spend (lines
+/ 55-335) guards the pool UTxO -- a PoolScoop redeemer lets an
+/ authorized scooper settle a batch of orders against the AMM
+/ reserves and re-lock the pool with the post-batch state, and a
+/ Manage redeemer defers to a withdrawal invocation of the manage
+/ stake script; mint (lines 337-556) gates pool creation
+/ (CreatePool), LP minting (MintLP) and pool-NFT burning (BurnPool).
+/ manage (lines 703-871) is a separate validator reached by the
+/ withdraw-zero trick (its own comment, lines 700-702, names the
+/ trick; the CU-083 sibling row records the same pattern): the
+/ treasury administrator withdraws earned fees (WithdrawFees, lines
+/ 723-815) and the fee manager updates the pool fee basis points
+/ (UpdatePoolFees, lines 817-869). Any other purpose fails (lines
+/ 558-560).
+/
+/ Purpose mapping: the frozen locked extension list is exactly
+/ module, imports:, constrType, cast, spendingValidator,
+/ exportValidator (PHASE8 authority lines 1266-1270; KRD-15(2)) -- no
+/ minting or withdrawal combinator exists. The spend endpoint takes
+/ the spendingValidator entry, purpose stated at the call site (the
+/ CU-164/CU-165 posture); the mint endpoint registers no entry --
+/ registering a spendingValidator for it would swap its purpose while
+/ fabricating a required-Just spent datum it does not have (the
+/ CU-165/CU-161 wording) -- and states its decision cores as kernels;
+/ the manage validator, a withdrawal-purpose script, takes the same
+/ no-entry disposition (the CU-083/CU-115 record). The ScriptContext
+/ destructures (lines 66-76, 707-716), the spent_output fetch (line
+/ 79; lib/shared.ak lines 56-62), the Script(...) credential
+/ narrowings (lines 83, 118, 733, 796) and the expect-casts of inline
+/ datums (lines 61, 348-349, 570-571, 731-732) are boundary machinery
+/ the combinator and adapter own.
+/
+/ PoolDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares PoolDatum as
+/ constrType tag 0 with the eight source fields in order
+/ (types/pool.ak lines 6-34, same pinned commit): identifier (the
+/ ByteArray pool id), assets (the ordered (policy, name) pair of the
+/ two traded asset classes), circulatingLp, bidFeesPer10Thousand and
+/ askFeesPer10Thousand (integer basis points), feeManager (an Option
+/ of the seven-leaf MultisigScript tree, lib/sundae/multisig.ak lines
+/ 11-19 in the corpus's aicone dependency snapshot), marketOpen
+/ (POSIXTime -- the source's UNIX millisecond open timestamp,
+/ types/pool.ak line 26) and protocolFees (integer lovelace). The
+/ fixture module form attests only the PubKeyHash and POSIXTime field
+/ types, so the byte-array, pair and option field spellings are the
+/ product datum library's implementation contract (the CU-164/CU-165
+/ datum note); the gap is recorded. The redeemers (PoolScoop/Manage,
+/ PoolMintRedeemer, ManageRedeemer; types/pool.ak lines 37-96) have
+/ no carrier: no redeemer reaches a locked policy (KRD-15(4)).
+/
+/ Validator parameters (KRD-19(3)): manage_stake_script_hash (line
+/ 52) and settings_policy_id (line 53) are 28/32-byte identity hashes
+/ with no frozen literal spelling (KRD-12; KRD-15(1)). Relocating
+/ them into the datum module's constrType record would change the
+/ policy -- they are deploy-time constants of the script bytes, not
+/ pool state (the pool datum is minted by the very CreatePool arm the
+/ same script gates) -- and the locked combinator takes no parameter,
+/ so both remain named contract parameters only (the
+/ CU-104/CU-115/CU-165 bootUtxo disposition), consumed by the
+/ Manage-arm contract recorded below and the settings-fetch gap.
+/
+/ Time mapping (KRD-16, by-helper pin): the spend endpoint's only
+/ time fence is interval.is_entirely_after(validity_range,
+/ datum.market_open) (line 261). The pinned dependency is
+/ aiken-lang/stdlib v2 (aiken.lock); is_entirely_after in both
+/ vendored v2 copies (2.1.0 and 2.2.0, lib/aiken/interval.ak lines
+/ 389-399) is finite-lower-bound only: inclusive -> point < low,
+/ exclusive -> point <= low, non-finite -> False. Over the documented
+/ effective finite lower bound (closed t -> t, open t -> t + 1 ms;
+/ authority lines 977-981) both arms reduce to the strict F > point,
+/ so the leg spells > (the CU-041 vodka-valid_after shape); a
+/ non-finite bound rejects on view access instead of returning False
+/ -- the transaction rejects either way.
+/
+/ Inexpressible legs of the spend endpoint's PoolScoop arm, recorded
+/ not silenced: the settings fetch (find_settings_datum over
+/ reference inputs, line 89; types/settings.ak lines 88-101 -- head
+/ reference input, the settings-NFT policy/name/quantity checks,
+/ inline datum and cast) needs the reference-inputs view, unsanctioned
+/ (KRD-15(6)); the pool output fetch (find_pool_output, lines 98-110
+/ and 563-573 -- head output, inline datum, cast) and the
+/ payment-credential and stake-credential comparisons (lines 117-118,
+/ 295-303) need the outputs, address and credential views,
+/ unsanctioned (KRD-15(5)-(6)); the pool state walk
+/ (pool_input_to_state, line 161, and process_orders, lines 173-217,
+/ lib/calculation/process.ak) is a recursion over the inputs, witness
+/ datums, withdrawals and the scooper's input_order with per-order
+/ swap/deposit/withdrawal arithmetic -- recursion, arithmetic and all
+/ those views are outside the locked contract (KRD-15; the CU-105
+/ scalar-arithmetic record), including the amortized base-fee ceiling
+/ division (lines 137-140), the order-count reconciliation (line
+/ 221), the fee accrual identities (lines 226-231, 290-292) and the
+/ circulating-LP carry (line 288); the mint reconciliation
+/ (minted_correct_pool_tokens, lines 236-237, 577-599) and the pool
+/ value check (has_expected_pool_value, lines 269-282, 603-681) need
+/ the mint view and a value flatten/fold with per-token dispatch,
+/ unsanctioned; and the Manage arm (lines 305-333) folds
+/ transaction.redeemers for a Withdraw(Script(manage_stake_script_hash))
+/ invocation whose ManageRedeemer must name this pool input's index
+/ (lines 317-324) -- the redeemers view and purpose construction are
+/ unsanctioned (KRD-15(6)) and the Script(...) wrapper has no locked
+/ spelling (the CU-083 record). No partial posture overstates any of
+/ these: the policy below states the one directly expressible leg and
+/ fails closed.
+/
+/ Mint endpoint (lines 343-556), decision cores only: CreatePool's
+/ canonical asset ordering (compare_asset_class, lines 359-361,
+/ 684-692) is byte-array ordering, with no locked comparison over
+/ byte-string parameters (only equality is attested, the CU-165
+/ entryCs shape); the pool-id derivation (lines 365-391 -- first
+/ input reference, int_to_ident, blake2b_256, bytearray concat/drop)
+/ needs the inputs view and crypto and byte-array intrinsics this
+/ surface does not sanction; the initial-reserve reads (lines
+/ 406-409), the creation-fee and ada-sans-fees adjustments (lines
+/ 412-422), the expected-mint value build and full-value equality
+/ (lines 435-443 -- note it compares the whole transaction mint, so
+/ even other-policy tokens are forbidden here, unlike the scoop arm's
+/ own-policy-only mint check), the pool-value check (lines 446-459),
+/ the metadata-output checks (lines 464-479), the datum
+/ initialization record (lines 489-499) and the pool-address and
+/ staking checks (lines 503-508) need the outputs view, value
+/ construction and merge, and arithmetic, unsanctioned; the kernels
+/ below state the per-entry mint identity, the is_sqrt comparison and
+/ the legal-fee range. MintLP (lines 533-546) and BurnPool (lines
+/ 547-554) reduce to head-output and mint quantity identities,
+/ stated below with their fetches recorded.
+/
+/ Manage validator (lines 703-871), decision cores only: WithdrawFees
+/ checks amount <= initial_protocol_fees (line 741), the
+/ treasury-admin multisig (lines 744-750), the allowance split
+/ amount * numerator / denominator (lines 758-760 -- multiplication
+/ and division, unspellable), the treasury output's address, void
+/ datum and lovelace floor (lines 766-775 -- outputs and address
+/ views), and then either the empty-pool burn identity (lines 777-785
+/ -- mint equals the negated lovelace-stripped input value) or the
+/ fees-only datum and value carry plus the authorized staking keys
+/ (lines 787-812) -- their operand fetches are beyond the
+/ sanctioned views; the comparisons themselves are
+/ kernel-recordable but unstated; UpdatePoolFees (lines 817-869)
+/ re-checks fees_in_legal_range (stated below), the fee-manager
+/ multisig (leaf kernels below) and the same-address and same-value
+/ carry (lines 864-867), and its fees/fee-manager-only datum carry
+/ (lines 833-851, with the Some(fee_manager) unwrap at line 854
+/ gating the multisig): the output datum must equal the input datum
+/ with only bid_fees_per_10_thousand, ask_fees_per_10_thousand and
+/ fee_manager replaced -- equality over relocated operands,
+/ kernel-recordable like countSatisfies; recorded, not rendered. The
+/ multisig walk itself
+/ (multisig.satisfied, lib/sundae/multisig.ak lines 21-63 in the
+/ corpus's aicone snapshot: Signature membership, AllOf, AnyOf,
+/ AtLeast counting, Before and After bounds, and a Script leaf keyed
+/ on withdrawals) is the same walk the CU-165 settings record
+/ rendered; its Signature, AllOf, AnyOf and AtLeast leaves are stated
+/ below, its Before and After leaves need the validity upper bound
+/ and its Script leaf the withdrawals view -- both unsanctioned
+/ (KRD-15(6)) -- and the trees themselves sit on the settings datum
+/ and the pool datum's feeManager option, unreachable without
+/ constructor dispatch (KRD-15(4)), so every leaf operand arrives by
+/ parameter.
+
+imports:`PlutusV3`PoolDatumV1;
+
+/ What the surface does express: the decision cores of the three
+/ endpoints, rendered as pure Boolean kernels over relocated operands
+/ (the CU-165 wave convention; the CU-083 device -- every operand
+/ arrives in an already-comparable spelling by parameter, because
+/ this surface fetches none of them from wire data). The kernels are
+/ contract records, not entries: the exported policy below is
+/ self-contained and touches only its checked tx and datum.
+
+/ scooperSigns: the PoolScoop authorization decision (lines 243-255):
+/ the scooper processing the batch must be on the settings datum's
+/ authorized_scoopers list and must have signed the transaction (the
+/ source's signatory_index and scooper_index fast path is
+/ index-selection machinery; the decision content is this
+/ conjunction). Both lists arrive by parameter -- the settings datum
+/ is unreachable (reference inputs, KRD-15(6)) and no extra
+/ signatories view is documented -- in already-comparable spellings.
+/ The source's None-authorized branch (line 254, anyone may scoop) is
+/ a conditional this surface does not spell (KRD-07); recorded. 1b:
+/ the scooper is authorized and signed; 0b: it is not.
+scooperSigns:{[scooperKey;authorizedScoopers;signatories]
+  inAuth:scooperKey in authorizedScoopers;
+  signed:scooperKey in signatories;
+  ok:inAuth&signed;
+  ok };
+
+/ keySigns: multisig.satisfied's Signature leaf (multisig.ak line 28,
+/ list.has over the complete list): the leaf key hash is among the
+/ transaction's signatories (KRD-10). 1b: the key signed; 0b: it did
+/ not.
+keySigns:{[key;signatories]
+  signed:key in signatories;
+  signed };
+
+/ allHold: the AllOf leaf (lines 29-33): every sub-policy holds -- a
+/ universal over the already-resolved sub-satisfaction flags (&/, the
+/ CU-162/CU-165 shape). The source's list.all on an empty list is
+/ True; the behavior of &/ on an empty vector is unattested on this
+/ surface, so the empty case is recorded, not claimed.
+allHold:{[subSatisfied]
+  hold:&/subSatisfied;
+  hold };
+
+/ anyHold: the AnyOf leaf (lines 34-38): at least one sub-policy
+/ holds, counted with the threshold reduction idiom (KRD-08). An
+/ empty vector counts 0 and rejects, matching the source's list.any
+/ empty base False.
+anyHold:{[subSatisfied]
+  count:+/subSatisfied;
+  found:count>=1;
+  found };
+
+/ countSatisfies: the AtLeast leaf (lines 39-43): the required count
+/ is at most the number of satisfied sub-policies, in the source's
+/ own operand order required <= count. The tree walk producing the
+/ flags is the recorded recursion gap above.
+countSatisfies:{[required;flags]
+  count:+/flags;
+  enough:required<=count;
+  enough };
+
+/ feesInLegalRange: fees_in_legal_range (lib/shared.ak lines 309-314):
+/ a fee in basis points must be at least 0 and at most 10000 -- the
+/ datum-initialization check of CreatePool (lines 493-498) and the
+/ UpdatePoolFees guard (lines 841-842). Both comparisons and the
+/ scalar & are the attested idiom. 1b: the fee is in range; 0b: it is
+/ not.
+feesInLegalRange:{[fees]
+  loOk:0<=fees;
+  hiOk:fees<=10000;
+  ok:loOk&hiOk;
+  ok };
+
+/ entryMinted: the per-entry mint identity shared by CreatePool's
+/ expected mint (lines 435-443: the CIP-68 (100) reference token and
+/ the (222) pool NFT at 1 each, plus the (333) LP token at
+/ initial_lq, all under the own policy; names from pool_token_names,
+/ lib/shared.ak lines 217-241), MintLP's held-versus-minted NFT pair
+/ (lines 536-545: the head output holds the pool NFT at 1 while the
+/ mint carries it at 0 -- a resolved absent entry) and BurnPool's
+/ exact burn (lines 551-553: a single entry at quantity -1). The
+/ expected and resolved entries arrive by parameter (byte literals
+/ have no frozen spelling, KRD-12; the mint and outputs views are
+/ unsanctioned, KRD-15(6)); the exactly-one and nothing-else walks
+/ around each comparison are value machinery, recorded above. 1b: the
+/ entry is the expected token at the expected quantity; 0b: it is
+/ not.
+entryMinted:{[entryCs;entryTn;entryQty;expectedCs;expectedTn;expectedQty]
+  csMatches:entryCs=expectedCs;
+  tnMatches:entryTn=expectedTn;
+  qtyMatches:entryQty=expectedQty;
+  csTn:csMatches&tnMatches;
+  ok:csTn&qtyMatches;
+  ok };
+
+/ sqrtInRange: the is_sqrt comparison core (lib/shared.ak lines
+/ 162-164, the unmerged stdlib PR #73 form x*x <= s && (x+1)*(x+1) >
+/ s) applied by CreatePool's initial-LP check (lines 430-432): the
+/ minted LP quantity must square around the product of the initial
+/ reserves. Multiplication is unspellable here (the CU-164 record),
+/ so the product and the two bounding squares arrive by parameter and
+/ the kernel keeps the source's own comparisons. 1b: the LP quantity
+/ is the integer square-root band of the product; 0b: it is not.
+sqrtInRange:{[product;loSquare;hiSquare]
+  loOk:loSquare<=product;
+  hiOk:product<hiSquare;
+  ok:loOk&hiOk;
+  ok };
+
+/ Pure business logic receives checked TxInfo and PoolDatum values.
+/ The market-open require is the PoolScoop arm's directly expressible
+/ subset; every other acceptance leg of all three endpoints lives in
+/ the mapping comments above, and the 0b below fails closed on every
+/ spend. The Manage redeemer arm and the whole mint endpoint have no
+/ carrier under the spending combinator and register no entry.
+poolScoopLogic:{[tx;datum]
+  / pool.ak line 261 -- interval.is_entirely_after(validity_range,
+  / datum.market_open): the market must have opened; strict > over
+  / the effective finite lower bound (the KRD-16 by-helper pin
+  / above).
+  require["market not open";tx[`validity;`from]>datum`marketOpen];
+  / pool.ak lines 96-303 -- the settings fetch, the pool-output and
+  / credential checks, the order-batch state walk, the fee, mint and
+  / value reconciliations and the Manage arm are unspellable on this
+  / surface; tx and datum carry the combinator's checked types. Fail
+  / closed: a 0b result rejects every spend of the pool UTxO.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The mint endpoint of the dual-purpose script and
+/ the file's withdrawal-purpose manage validator register no entry
+/ (the purpose-mapping comment above); this spending entry is the one
+/ locked statement the artifact makes on-chain.
+compiledValidator:PlutusV3.spendingValidator[
+  PoolDatumV1.PoolDatum;
+  poolScoopLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+
+/ Net acceptance relation: the spending entry rejects every spend --
+/ strictly stronger than the source's spending endpoint, which admits
+/ scoops and manage delegations passing all the legs recorded above
+/ (the market-open require preserves the source's own rejection of
+/ pre-open scoops on the same condition, line 261). The mint endpoint
+/ and the manage validator deploy nothing -- they accept nothing and
+/ reject nothing -- so against the whole source the artifact is
+/ strictly stronger, never weaker. Locked-form artifact:
+/ accepted-pending-route per A6 (the locked fixture itself fails the
+/ campaign-base check route; style-guide verification note
+/ 2026-09-22); this lane ran no route check (the work order forbids
+/ running the compiler), and the controller verifies the route at the
+/ integration gate.

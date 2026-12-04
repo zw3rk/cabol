@@ -1,0 +1,174 @@
+' unit-id: CU-082-wingriders-parsing-comparison
+' corpus-row: CC-0082
+' source-repo: https://github.com/WingRiders/parsing-education
+' source-commit: 017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f
+' source-path: aiken/validators/pool.ak
+' source-sha256: a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e7464425b4caddf3d327a5353dd
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0082-adabasic
+' reviewer: queued
+
+' WingRiders pool evolve validator (WingRiders/parsing-education,
+' validators/pool.ak; "(:N)" below is that pinned file unless another
+' path is given). The pool is a parameterized spending validator
+' (:19-37) over the compile-time PoolConfig (types.ak:6-15:
+' validity_policy_id, staking_rewards_policy_id,
+' enforced_script_output_datum_hash, treasury_holder_script_hash)
+' and the spent PoolDatum (types.ak:23-36: request_hash, a_policy_id,
+' a_asset_name, b_policy_id, b_asset_name). An Evolve redeemer
+' carries request_indices (types.ak:18-20, destructured :30). The
+' pool scans the request inputs named by those indices, parses each
+' request, and requires every compensation output to satisfy the
+' request's terms (:39-41).
+'
+' Owed policy (validate_pool_evolve :42-94):
+'
+' - Share identity (:48-55): the share policy id is
+'   config.validity_policy_id; the share asset name is
+'   share_class_asset_name over the pool datum's A/B pairs --
+'   sha3_256(sha3_256(a_policy) <> sha3_256(a_name)) concatenated
+'   with the B half, hashed again (utils.ak:155-171).
+' - Validity end (:57-58): both tx validity bounds must be finite
+'   (else fail) and the END timestamp is taken
+'   (finite_tx_validity_range_timestamps, utils.ak:135-148).
+' - Index hygiene (:60; utils.ak:119-133): no request index may be
+'   duplicated by the agent, otherwise funds can be stolen.
+' - Pairing (:62-71): ordered_inputs are the transaction inputs at
+'   the redeemer's indices (expect Some); ordered_outputs are the
+'   outputs after the first -- the first output is the pool, the
+'   rest are compensations (tail_list).
+' - Per request (parse_requests_and_validate_metadata :96-195,
+'   zipped with its compensation output :111; utils.ak:80-91 fails
+'   when requests outnumber compensations):
+'   - the request datum resolves from the request input's output --
+'   inline, else by hash from the transaction datums dict, else fail
+'   (:113, :222-238) -- typed as RequestDatum (types.ak:70-89:
+'   beneficiary, owner_address, deadline, A/B policy and asset name,
+'   action);
+'   - oil/fee accounting (:114-135; constants.ak:2,5): the request
+'   value carries oil request_oil_ada + agent_fee_ada = 2000000 +
+'   2000000 lovelace, the compensation carries request_oil_ada; the
+'   A quantity is lovelace minus oil, requiring >= 0 when A is ADA
+'   and exactly 0 lovelace beyond oil when A is not ADA, else fail
+'   (utils.ak:36-63);
+'   - the expected compensation datum is
+'   DatumHash(config.enforced_script_output_datum_hash) when the
+'   beneficiary is a script address, NoDatum for a pub key (:139-146;
+'   utils.ak:70-75);
+'   - action authorization (:148-163): ExtractTreasury requires the
+'   beneficiary's script hash to equal
+'   config.treasury_holder_script_hash (:152); AddStakingRewards
+'   requires an ADA <> token pool (ada policy == a_policy_id) and
+'   exactly one staking-rewards token (policy
+'   config.staking_rewards_policy_id, token name = share asset name)
+'   in the request value and exactly one returned in the
+'   compensation (:153-161, :201-220); the swap/liquidity actions
+'   are unconditionally allowed (:162);
+'   - nine conjuncts (:165-184): output address == beneficiary
+'   (:167); validity end strictly < deadline (:169); the request
+'   input's payment credential is a script whose hash equals the
+'   datum's stored PoolState.RequestHash (:137, :171); the request
+'   datum's A/B policy and asset names equal the pool datum's
+'   (:173-179); the output datum equals the expected one (:181); the
+'   action is allowed (:183). Any miss fails the whole spend
+'   (:190-192).
+' - Finally no duplicated indices and at least one parsed request
+'   (:88-93).
+'
+' The expressible shell is the spending boundary, the typed datum
+' decode and bare redeemer constructor selection. None of the policy
+' is expressible on this surface: no transaction input, output,
+' value or tx-datums access, no address or payment-credential
+' inspection, no per-output quantity lookup (asset predicates
+' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) and Int
+' arithmetic spell, probes ABA-20-value-predicate.abas and
+' ABA-20-let-arith.abas, but not exact per-output pins) for the oil
+' and fee legs, no sha3_256 for the share class name, no hash or
+' datum-variant equality (DatumHash/NoDatum: no such values on the surface;
+' SHA2_256 spells, probe ABA-20-sha2-ok.abas, but not the datum-variant
+' test), no boolean AND chains over readable operands (AND/OR spell, probe
+' ABA-20-or-and.abas, but the conjuncts read iterated inputs/datums), no
+' general iteration over the request indices or zip of inputs with outputs
+' (bounded sanctioned-body scans spell, probe ABA-13-foreach-ok.abas, but
+' not this decomposition), and no helpers over these shapes (named scalar
+' FUNCTIONs spell, probe ABA-20-function-ok.abas). Beyond Ctx.Signers and
+' Ctx.ValidityStart the surface reads datum/redeemer views and fenced
+' bounds (probes ABA-08-redeemer-key-view.abas, ABA-21-validity-end-fence.abas),
+' not the inputs/outputs this policy needs (ABA-08); the gap table is
+' ABA-20. The deadline gate
+' reads the validity END (:57-58, :169); the fence direction spells this
+' gate (REQUIRE Ctx.ValidityEnd < bound, probe
+' ABA-21-validity-end-fence.abas) -- comparing the deadline against
+' ValidityStart would swap the bound, so the fence reads END, not START.
+' No deadline REQUIRE is written here because the arm is fail-closed at
+' dispatch on the input/output/iteration legs above. Scalar redeemer views spell in REQUIRE
+' positions (probe ABA-08-redeemer-key-view.abas) but record payloads do
+' not, so the request_indices payload cannot be read (ABA-12, ABA-20).
+'
+' The four PoolConfig parameters cannot be carried: CONST literals
+' spell (probes ABA-16-const-bytes.abas, ABA-20-keyhash-eq.abas) but
+' baking instance config into them is a trust-model change (ABA-16,
+' FAM-2), and every
+' consuming leg needs the missing machinery above, so relocating
+' them into the datum would only distort the datum shape and the
+' trust model (ABA-24(3), the CU-044/CU-128 posture).
+'
+' Posture: fail-closed (ABA-22 rung b) -- the pool pays out to
+' request beneficiaries, so accepting without the compensation proof
+' would authorize unverified fund movement. The ladder keeps the
+' source's redeemer discrimination.
+'
+' Net relation (unreached: refuses with [ABAS-E2288] at :149:22, so no
+' artifact ships): as written, the text would accept nothing --
+' strictly stronger
+' (accepts strictly fewer transactions) than the source, which
+' accepts a spending execution exactly when the decodes succeed, the
+' indices are unique, at least one request is processed, and every
+' request/compensation pair passes the nine conjuncts above. This
+' validator must not be deployed in the source's place.
+'
+' Schema note: USES PoolDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base), named for the source record PoolDatum -- fields
+' RequestHash, APolicyId, AAssetName, BPolicyId, BAssetName (source
+' request_hash, a_policy_id, a_asset_name, b_policy_id, b_asset_name;
+' types.ak:23-36).
+
+CONTRACT FamilyWingridersPool
+TARGET PlutusV3
+USES PoolDatumV1
+
+VALIDATOR Pool
+    SPENDING CONTEXT Ctx
+    ' Decode the spent pool datum once, as the source's expect Some
+    ' plus typed PoolDatum decode does (:27-28); a missing or
+    ' malformed datum rejects here, in every action.
+    DIM PoolState AS PoolDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Evolve
+            ' Owed (:42-94): share class identity via sha3_256
+            ' (utils.ak:155-171), finite validity END (:57-58), no
+            ' duplicate request indices (:60), inputs at those
+            ' indices zipped with the outputs after the first
+            ' (:62-71), and per pair the nine conjuncts -- address,
+            ' deadline against the validity end, PoolState.RequestHash
+            ' pin (:171), A/B asset pins, expected output datum
+            ' (:181), action authorization (:148-163) -- plus the
+            ' oil/fee accounting (:114-135, utils.ak:36-63) and the
+            ' at-least-one-request rule (:88-93). Every operand
+            ' comes from input, output, value, datums-dict or
+            ' interval access this surface does not expose, so the
+            ' evolve cannot be verified.
+            REJECT "pool evolve cannot be verified"
+        CASE ELSE
+            ' PoolRedeemer has one variant, Evolve (types.ak:18-20);
+            ' this arm covers the typed redeemer decode failure
+            ' (:29).
+            REJECT "invalid redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

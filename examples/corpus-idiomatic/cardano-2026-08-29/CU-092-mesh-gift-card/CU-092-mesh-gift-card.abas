@@ -1,0 +1,98 @@
+' RECORDED GAP (lane 99 r24): redeem leg needs tx.mint inspection amount==-1 (oneshot.ak:11-18); the surface refuses the projection below.
+' unit-id: CU-092-mesh-gift-card
+' corpus-row: CC-0092
+' source-repo: MeshJS/mesh
+' source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+' source-path: packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
+' source-sha256: 59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9
+' license: Apache-2.0
+' purpose: spending/minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0092-adabasic
+' reviewer: queued
+
+' Mesh gift card (MeshJS mesh, packages/mesh-contract
+' giftcard/aiken-workspace-v2, validators oneshot.ak). Two
+' independently parameterized validators compose into one gift-card
+' lifecycle: the minting policy gift_card (oneshot.ak:30-50) issues
+' and retires the card, and the spending validator redeem
+' (oneshot.ak:10-23) releases its UTxO only when the same
+' transaction burns the card.
+'
+' gift_card (MINT purpose; no boundary on this surface): parameters
+' are the card's token_name and a seed utxo_ref; the policy id is
+' the script's own (oneshot.ak:31). A shared expect
+' (oneshot.ak:33-36) requires the transaction's mint value to hold
+' exactly one token entry under the own policy. Redeemer arm Mint
+' (oneshot.ak:38-42) additionally requires the parameter utxo_ref to
+' be consumed (list.find over the transaction inputs, expect Some)
+' and exactly one token minted (amount 1) named token_name: the
+' one-shot UTxO-bound issuance. Redeemer arm Burn (oneshot.ak:43)
+' requires exactly one token burned (amount -1) named token_name.
+' The redeemer type Action = Mint | Burn is declared in-file
+' (oneshot.ak:25-28); else(_) fails (oneshot.ak:47-49).
+'
+' redeem (SPEND purpose): parameters are the card's token_name and
+' policy_id; the datum (Option<Data>), redeemer, and spent input are
+' ignored (oneshot.ak:11). The same exact-one-token expect
+' (oneshot.ak:13-16) runs under the parameter policy, and the spend
+' accepts only when the amount is -1 and the asset name equals
+' token_name (oneshot.ak:17): spending the script UTxO requires
+' burning the card. else(_) fails (oneshot.ak:20-22). The source's
+' success_redeem test (oneshot.ak:121-134) confirms the composition:
+' one transaction spends the redeem UTxO while gift_card's Burn arm
+' burns the card.
+'
+' None of that policy is expressible on this surface: no
+' minted-value or token-dict access, no exactly-one-pair projection,
+' no ByteArray literal or token-name equality, no reachable operand
+' for the mint-amount comparisons, no transaction-input access, no (probe ABA-08-ctx-inputs.abas)
+' iteration (list.find), no output-reference type or equality, and
+' no in-file type declarations (ABA-08, ABA-13, ABA-20). Only
+' SPENDING vehicle is rendered here (MINTING CONTEXT spells per probe ABA-20-minting-own.abas but carries no leg here), so the gift_card mint policy
+' cannot be written from MINTING CONTEXT pins alone (MINTING CONTEXT spells per probe ABA-20-minting-own.abas, but the coupled mint leg is missing) and stays a recorded capability gap
+' (ABA-20); only the redeem entry has a boundary, and every one of
+' its legs consumes the missing mint inspection. The parameters
+' token_name, policy_id, and utxo_ref are pinned at script-hash time
+' (applied validators) and are deliberately NOT relocated into a
+' datum: the source datum is an ignored Option<Data>, no datum
+' schema exists, and letting the datum name its own authorization
+' policy would change the trust model (ABA-24(3), CU-020 precedent).
+'
+' The six mocktail tests and their builders (oneshot.ak:52-164) are
+' off-chain test scaffolding, not on-chain policy, and are not
+' translated.
+'
+' The source accepts redeem spends that burn exactly one card
+' (oneshot.ak:13-17) and gift_card mints/burns satisfying the arms
+' above (oneshot.ak:33-44) (recorded source policy, not shipped
+' behavior; prior strictly-stronger/accepts-nothing claims withdrawn).
+
+CONTRACT FamilyMeshGiftCard
+TARGET PlutusV3
+
+VALIDATOR Redeem
+    SPENDING CONTEXT Ctx
+    DIM BurnedMintValue AS Integer = Ctx.Mint
+
+    ' The source's spend endpoint ignores its datum, redeemer, and
+    ' spent input (oneshot.ak:11); the source carries no datum
+    ' schema, so no USES module or DIM decode appears here (CU-084
+    ' precedent).
+    '
+    ' The whole policy is one mint-coupled burn proof: the mint value
+    ' under the parameter policy_id must reduce to exactly one token
+    ' (oneshot.ak:13-16) whose amount is -1 and whose name equals
+    ' token_name (oneshot.ak:17) (recorded source policy, not shipped).
+    ' Mint inspection, the exact-one projection, and the name/amount
+' comparisons exceed per-asset exact pins (probe ABA-20-spend-mint-watch.abas) and are all inexpressible here (recorded gap).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 77. Needs
+    ' source guard per line-1 comment: tx.mint inspection with amount
+    ' == -1 remains unproven here, so no spend is authorized. The REJECT
+    ' below is unreached; check refuses first.
+    REJECT "gift card burn cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

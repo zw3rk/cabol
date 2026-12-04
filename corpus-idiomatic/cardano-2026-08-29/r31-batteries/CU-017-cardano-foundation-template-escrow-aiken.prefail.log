@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-017-cardano-foundation-template-escrow-aiken.prefail.json
+unit: CU-017-cardano-foundation-template-escrow-aiken  corpus-row: CC-0017
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/onchain/aiken/validators/escrow.ak", "note": "spend RecipientDeposit/CancelTrade/CompleteTrade; CancelTrade on an Initiation datum needs the initiator signature alone, ActiveEscrow unwind repays both sides (karda header mapping); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_8394
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-cancel-initiation  expect=accept
+  why: source CancelTrade on an Initiation datum accepts on the initiator signature alone (karda :42-44 mapping escrow.ak; CancelTrade redeemer Constr 1 no fields, CU-017 cabol :42-43); initiator signs here; artifact fails closed (0b) so it rejects
+  default=reject o1=reject MISMATCH
+row reject-cancel-stranger  expect=reject
+  why: source rejects: stranger is not the initiator and the teaching outputs repay nothing (CancelTrade needs initiator on Initiation, both-side repay on ActiveEscrow); artifact rejects (0b)
+  default=reject o1=reject OK
+row reject-active-unpaid  expect=reject
+  why: source rejects: ActiveEscrow unwind without repaying both sides (karda :44-48); teaching outputs pay 5 lovelace to bb, not the parties; artifact rejects (0b)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-cancel-initiation mismatch (default=reject o1=reject)

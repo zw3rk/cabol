@@ -1,0 +1,106 @@
+' unit-id: CU-057-fluidswaps
+' corpus-row: CC-0057
+' source-repo: https://github.com/FluidTokens/ft-cardano-fluidswaps-sc
+' source-commit: cf50edf86ffce037a2337ea834bc7d11a7079b56
+' source-path: validators/swap.ak
+' source-sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02
+' license: unknown
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0057-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' FluidSwaps cross-chain swap escrow (FluidTokens
+' ft-cardano-fluidswaps-sc, validator swap, validators/swap.ak:12-55).
+' Ada locked at a swap address can go two ways: the external
+' Bitcoin/Ethereum-side user claims it by revealing the secret preimage
+' (redeemer Claim, lib/redeemer.ak:16-17), or the Cardano owner cancels
+' the expired swap (redeemer Cancel, redeemer.ak:18). The Claim arm
+' digests the preimage two ways: the BTC framing sha2_256 twice over
+' #"18" ++ "Bitcoin Signed Message:\n" ++ a 1-byte big-endian length ++
+' the preimage (swap.ak:65-81, lib/constants.ak:1-2), and the ETH
+' framing keccak_256 over #"19" ++ "Ethereum Signed Message:\n" ++ the
+' length as decimal ASCII ++ the preimage (swap.ak:83-97,
+' lib/constants.ak:4-5). It then requires sha2_256(preimage) ==
+' hashed_password (swap.ak:29) and one of two ECDSA secp256k1
+' verifications of the signature over either digest against
+' external_user_chain_pubkey (swap.ak:30-41, 99-101). The Cancel arm
+' requires a validity lower bound Finite(begin) with begin > deadline
+' (swap.ak:57-63) and the owner's key hash among the tx extra
+' signatories (swap.ak:47). Every other purpose fails (swap.ak:52-54).
+'
+' The owner and deadline are typed PARAMETERs (lane 99 r30 B3 rewrite
+' of the r27 datum relocation): the instance keys travel in the
+' --params deployment sidecar, never in source text and never in the
+' datum. The r27 four-field datum relocation is withdrawn: the datum
+' is ignored again, as the source ignores it (swap.ak:20 _datum:
+' Option<Data>). The WITH DATUM nest below is a surface formality
+' over a single-bytes record the arms never read. Datum-less spends
+' and non-bytes datums reject at the gate (disclosed; datum-absent
+' is the decided family behaviour, wrong-shape is strictness). The
+' hashed password, external chain pubkey, and fifth parameter travel
+' nowhere: they are consumed only by the inexpressible Claim arm. (probe ABA-20-crypto-sha3.abas)
+'
+' Net acceptance relation: PARTIAL. Cancel matches the source wherever
+' a datum is present (owner signature plus the strictly-past-deadline
+' fence, swap.ak:45-48,59-60, incl. the open-bound corners). Claim
+' always rejects (sha2/keccak framing, ECDSA secp256k1, and boolean-or
+' legs inexpressible). Tag 2+ redeemers reject as the source's (probe ABA-20-crypto-sha3.abas)
+' two-variant match does. Fields on nullary redeemer arms reject
+' (Aiken-strict arity, proven by battery). Cancel accepts the
+' open-bound-at-deadline tick the source rejects (decided LD-A3
+' corner, disclosed). The file's trailing test fixture
+' (swap.ak:103-130, sample constants plus test validation) is an
+' off-chain Aiken property test with no on-chain policy content and no
+' locked test construct; it is not translated.
+
+CONTRACT FamilyFluidSwaps
+TARGET PlutusV3
+
+' Redeemer tags from lib/redeemer.ak:16-18 (Claim = Constr 0
+' [preimage, signature], Cancel = Constr 1 []). The Claim field
+' binds are declared and ignored: the arm fails closed.
+TYPE Claim AS CONSTR 0 (preimage AS ByteString, signature AS ByteString)
+TYPE Cancel AS CONSTR 1 ()
+
+' Formality record: the source ignores its datum, but the CONTEXT
+' route requires a WITH DATUM nest. A single-bytes Constr 0 passes
+' the gate; the arms never read the marker.
+TYPE SwapIgnoredDatum AS RECORD
+  marker AS ByteString
+END TYPE
+
+VALIDATOR Swap
+    SPENDING CONTEXT Ctx
+    PARAMETER Owner AS PaymentKeyHash
+    PARAMETER Deadline AS PosixTime
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS SwapIgnoredDatum
+            MATCH Ctx.REDEEMER
+                WHEN AS Cancel
+                    ' Owner refund after the deadline (swap.ak:45-48).
+                    ' The source requires a Finite lower bound with
+                    ' begin > deadline (swap.ak:59-61). Keys from the
+                    ' sidecar.
+                    REQUIRE TRANSACTION_SIGNED_BY(Owner)
+                    REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(Deadline)
+                    ACCEPT
+                WHEN OTHER
+                    ' Tag 0 (Claim: preimage reveal plus secp256k1 ECDSA
+                    ' over the BTC-/ETH-framed digest, swap.ak:26-44)
+                    ' is deliberately unrouted: the digest/framing
+                    ' algebra, byte equality, ECDSA verification and
+                    ' boolean-or are unsanctioned, and MATCH arms must
+                    ' end with ACCEPT, so no honest WHEN AS Claim arm
+                    ' exists. Do not add one. Tag-0 spends reject
+                    ' here rather than authorize an unproven takeover
+                    ' (ABA-22 rung b). Tags 2+ are unreachable in the
+                    ' source (redeemer.ak:16-19); kept for explicit
+                    ' totality (LD-A4).
+                    REJECT "unverifiable spend"
+            END MATCH
+        END WITH
+    END WITH
+END VALIDATOR
+END CONTRACT

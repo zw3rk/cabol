@@ -1,0 +1,111 @@
+' RECORDED GAP (lane 99 r24): withdraw needs state-NFT reference lookup, credential binding + message verification (pyth_price.ak:23-39); the surface refuses the projection below.
+' unit-id: CU-060-pyth-crosschain-cardano-components
+' corpus-row: CC-0060
+' source-repo: pyth-network/pyth-crosschain
+' source-commit: 465e8dcb5592c57b4909a6cb933d58d6d6b50a43
+' source-path: lazer/contracts/cardano/validators/pyth_price.ak
+' source-sha256: e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9
+' license: Apache-2.0
+' purpose: certifying/rewarding (the source validator invokes non-spending endpoints; the spending shell below is unreached - check refuses first, and the unit ships nothing)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-0060-adabasic
+' reviewer: queued
+
+' Pyth Lazer crosschain price feed for Cardano
+' (pyth-network/pyth-crosschain, validators/pyth_price.ak). One
+' validator, parameterized by pyth_id: StateId - the state-NFT mint
+' policy id (state.ak:14-15) - with a publish leg for the
+' certificate purpose, a withdraw leg for the rewarding purpose,
+' and every other purpose failing (pyth_price.ak:42-44).
+'
+' Publish leg (pyth_price.ak:17-20): the invoking certificate must
+' be a stake-credential registration (expect RegisterCredential);
+' the leg's redeemer type is Aiken's Never, an uninhabited type.
+'
+' Withdraw leg (pyth_price.ak:22-39): the redeemer is a list of
+' Wormhole-framed Pyth Lazer price-update messages. The policy owes:
+' - State lookup (pyth_price.ak:23-24): a reference input whose
+'   value carries the state NFT strictly (policy pyth_id, asset
+'   name "Pyth State", pyth_state.ak:16-17), whose payment
+'   credential is a script, and whose datum is inline; state.find
+'   (state.ak:17-33) aborts when no input matches. The resolved
+'   Pyth state record is {governance, trusted_signers,
+'   deprecated_withdraw_scripts, withdraw_script}
+'   (pyth-lazer-cardano lib/pyth.ak:31-36).
+' - Self-credential check (pyth_price.ak:25-26, :47-58): the
+'   withdrawn staking credential must be a script credential whose
+'   hash equals the state's active withdraw_script, or equals a
+'   deprecated_withdraw_scripts entry whose recorded validity range
+'   includes the transaction's validity range (interval.includes,
+'   pyth_price.ak:55).
+' - Message verification (pyth_price.ak:27-38): every redeemer
+'   message must parse against the Wormhole framing - 4-byte
+'   Solana-format magic, 64-byte ed25519 signature, 32-byte
+'   verification key, u16-le payload length, payload
+'   (pyth-lazer-cardano lib/pyth/message.ak:63-72) - carry an
+'   ed25519 signature verifying over the payload (:49-54), and be
+'   signed by a key in the state's trusted_signers whose own
+'   validity window includes the transaction's validity range
+'   (is_trusted, :15-23). Any failing message aborts the
+'   withdrawal.
+'
+' None of that is expressible on this surface. Only SPENDING
+' CONTEXT is sanctioned and neither source purpose is spending
+' (ABA-20), so this contract is an unreached record of the owed
+' policy, not deployable in the source's place. There
+' is no reference-input access (probe ABA-08-ctx-inputs.abas) or credential
+' inspection or script-hash equality, no iteration over the update (probe ABA-13-foreach.abas)
+' list or the deprecated-script list (ABA-13), no byte-array
+' values, framing parse, or byte-array literal spelling, no ed25519
+' verification (crypto predicates are pre-lock), and of the
+' validity range only Ctx.ValidityStart is exposed - the
+' deprecated-script window and the trusted-signer window both need
+' full-range inclusion (ABA-08, ABA-20).
+'
+' USES is omitted: the source keeps its Pyth state in a reference input, outside any spending datum (it
+' invokes non-spending endpoints), and the Pyth state record lives in a
+' reference input this surface cannot reach. A stand-in datum
+' module would fabricate a construct with no source counterpart
+' (ABA-03), per the CU-085/CU-086/CU-087 posture. The pyth_id
+' parameter is deployment-time configuration: the CONTEXT surface offers no parameter form (legacy PARAMETER spells per probe ABA-13-foreach-ok.abas); no
+' datum slot receives trusted configuration and pyth_id needs no new literal form (ByteString CONSTs spell per probe ABA-16-const-bytes.abas); recorded, not relocated
+' (FAM-2, ABA-16), and relocating it into a spender-supplied datum
+' would move trusted state-NFT selection into transaction data,
+' changing the policy (ABA-24); it is recorded, not relocated
+' (CU-227 precedent).
+'
+' The source's checks are expect-based gates: they abort the
+' certificate or withdrawal when the registration shape, the
+' self-credential binding, or any message verification fails. No
+' accept without those verifications is spelled here: the validator
+' keeps its REJECT below (unreached — check refuses at line 100).
+'
+' Recorded gap: the unit ships no artifact, so nothing is accepted,
+' rejected, or fail-closed by it. The source accepts a certificate
+' invocation when it carries a stake-credential registration of this
+' script, and accepts a withdrawal when the withdrawn credential is
+' the active or validity-covered deprecated withdraw script of the
+' state-NFT'd reference datum and every redeemer message passes
+' framing, signature, and trusted-signer verification within the
+' transaction's validity range.
+' The purposes here (certifying and withdrawing) exceed the REWARDING pins (probe ABA-20-rewarding.abas) and have no SPENDING
+' counterpart in this file.
+
+CONTRACT FamilyPythPrice
+TARGET PlutusV3
+
+VALIDATOR PriceFeed
+    SPENDING CONTEXT Ctx
+    DIM PriceInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 100 above;
+    ' the state-NFT reference-lookup, credential-binding and
+    ' message-verification gaps need a source guard per the line-1 comment.
+
+    ' Both source purposes (publish, withdraw) and every policy leg
+    ' documented above are unspellable here; nothing is authorized
+    ' without them.
+    REJECT "pyth price update cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,83 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BLS-AGGREGATE-SIG.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * BLS12-381 aggregate signature verifier (eth2-style).
+      *
+      * Three pubkeys (G1, 48-byte compressed) sign the same
+      * message; their signatures are aggregated into a single
+      * 96-byte G2 point. Verification:
+      *
+      *   e(G1_gen, agg_sig) == e(agg_pk, H_to_G2(msg))
+      *
+      * where agg_pk = Σ pks and H_to_G2 hashes the message into
+      * G2 using the eth2 G2ProofOfPossession DST. Plutus V3's
+      * bls12_381_G2_hashToGroup implements RFC 9380's
+      * BLS12381G2_XMD:SHA-256_SSWU_RO_ suite (CIP-381) so as
+      * long as we hand it the same DST string py_ecc uses, the
+      * two should agree on the curve point.
+      *
+      * Test vectors generated via py_ecc.bls.G2ProofOfPossession
+      * from seeds 0x0a..0a, 0x0b..0b, 0x0c..0c with message =
+      * sha256("BLS aggregate test"). Aggregate signature was
+      * verified to pass py_ecc's FastAggregateVerify before
+      * being baked into the test fixture.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    BLS12-381 G1 generator (compressed, 48 bytes).
+       01 WS-G1-GEN PIC X(48) VALUE
+           x"97f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a1
+             4e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb".
+      *    eth2 G2ProofOfPossession DST string — 43 ASCII bytes.
+      *    "BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_"
+       01 WS-DST PIC X(43) VALUE
+           "BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_".
+      *    Three pubkeys from seeds 0x0a..0a, 0x0b..0b, 0x0c..0c.
+       01 WS-PK-0 PIC X(48) VALUE
+           x"9560b19e72ba4cfbfbd70f9f0520266e56b66867cc121e717f
+             9bb7c948d70f4b5ff2f887723c8cfeaad848484ff6a630".
+       01 WS-PK-1 PIC X(48) VALUE
+           x"957467ef01661798515186269581fd323fc8fd8fb05215d694
+             4b2f2e742400c92778fe84fd1347b97f4159be4451966b".
+       01 WS-PK-2 PIC X(48) VALUE
+           x"b5c232890a833355c7f53d6189ba790c5bf90cc1ba28b5c5e2
+             1c83b66dea2581d5c4f28ddd40ef4d57da5fdb8d0e60c4".
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 BLS-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 BLS-REDEEMER.
+           10 MSG       PIC X(32).
+           10 AGG-SIG   PIC X(96).
+       05 SCRIPT-INFO.
+
+       10 BLS-DATUM.
+           15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VERIFY-AGG.
+           IF FUNCTION BLS12-381-FINALVERIFY(
+                 FUNCTION BLS12-381-MILLERLOOP(
+                    FUNCTION BLS12-381-G1-UNCOMPRESS(WS-G1-GEN),
+                    FUNCTION BLS12-381-G2-UNCOMPRESS(AGG-SIG)),
+                 FUNCTION BLS12-381-MILLERLOOP(
+                    FUNCTION BLS12-381-G1-ADD(
+                       FUNCTION BLS12-381-G1-ADD(
+                          FUNCTION BLS12-381-G1-UNCOMPRESS(WS-PK-0),
+                          FUNCTION BLS12-381-G1-UNCOMPRESS(WS-PK-1)),
+                       FUNCTION BLS12-381-G1-UNCOMPRESS(WS-PK-2)),
+                    FUNCTION BLS12-381-G2-HASHTOGROUP(MSG, WS-DST)))
+              IS EQUAL TO FALSE
+              REJECT BECAUSE "BLS aggregate signature invalid"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT BLS-AGGREGATE-SIG.

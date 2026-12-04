@@ -1,0 +1,9 @@
+dbd09d8850f7a590f80c1b50342841b13c70b31350e249c8fa7ad75ca0ac3848  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.karda
+bf77068ca5ae9fd9069a2ca2a071c668c0baf8d0d0a1d84be5178b5b19d0a88b  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/SOURCE.md
+4bd26d282b3f74b4f6a02e7c3e0aa71244f0868a6cc7b2052ac39cc46566ccdc  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/LIMITATIONS.md
+08569fd7b6dc8a7702f19eab744a08469a6aa1aa7a82f9d17f9809ccaea94f13  examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+6e95be23b63aada5eeb4b7f498d1a93752a69aa167c39a19c696e593e93f0c48  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-tx-constraints/src/Ledger/Tx/Constraints/ValidityInterval.hs
+9e3da7bcb27794ea9ae0da12b3922b0ef0c31b3614298f4c812a20b4aab69b35  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs

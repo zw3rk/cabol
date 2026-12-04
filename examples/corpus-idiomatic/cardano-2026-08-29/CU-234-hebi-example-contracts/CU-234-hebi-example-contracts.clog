@@ -1,0 +1,152 @@
+% unit-id: CU-234-hebi-example-contracts
+% corpus-row: CC-0234
+% source-repo: OpShin/hebi
+% source-commit: c598196f2d20b5a053d1a0dedd7e551d74299cac
+% source-path: examples/smart_contracts/marketplace.py
+% source-sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe
+%   (recomputed with shasum -a 256 this session; matches the work order)
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: wave-cu-234-hebi-example-contracts-cardalog
+% reviewer: queued
+%
+% Hebi marketplace (source marketplace.py): the row's pinned file - the
+% corpus manifest maps this path/sha256 to CC-0234 alone (contract-files
+% manifest row CF-0013323). A spending validator per the
+% isinstance(purpose, Spending) test (source line 58): a listed UTxO
+% carries the Listing datum (Constr 0 - the dataclass pins no
+% CONSTR_ID, so the compiler default 0 applies,
+% hebi/type_inference.py:637,645; price int line 7, vendor Address
+% line 9, owner PubKeyHash line 11) and its redeemer is a payload-free
+% tag, Buy = CONSTR_ID 0 (line 17) or Unlist = CONSTR_ID 1 (line 23),
+% unioned as ListingAction (line 26).
+%
+% isinstance(purpose, Spending) (source line 58) becomes the
+% spending_script head: any other script purpose is ordinary clause
+% failure (CLG-03; the "Wrong script purpose" assert, source lines
+% 68-69). The validator's dataclass-typed parameter datum: Listing
+% (source line 55) requires a present, correctly-shaped datum:
+% just(listing_datum(Price, Vendor, Owner)) in the head, and a Nothing
+% or wrong-shape datum fails the head match (CLG-03, CLG-04). Unlike
+% the opshin sibling (CU-105) this file calls no check_integrity - a
+% grep of the pinned hebi tree finds none - so the dataclass decode
+% itself is the structural gate, exactly the tag/arity/field checks the
+% imported schemas run on the decoded head (LD-D1).
+% resolve_spent_utxo (source line 59; hebi/prelude.py:60-62) selects
+% the input whose out_ref equals the purpose's tx_out_ref; that
+% reference is the named ignore _TxOutRef, checked completely by the
+% schema (CLG-04, CLG-05).
+%
+% check_single_utxo_spent (source lines 39-48, applied to both legs at
+% line 61) counts the inputs spent from the script's own address and
+% demands exactly one ("Only 1 contract utxo allowed", line 48).
+% r31: approximated by the own payment credential - own_script_hash/1
+% plus count(tx_input_value_at_script/4) <= 1. A spend always carries
+% its own input, so <= 1 is == 1 here; a sibling-credential second
+% input (row B4/U3) now rejects. The credential (not whole-address)
+% reading is exact on the battery: every fed own-credential input is
+% the spent one.
+%
+% Buy (source lines 62-63) requires check_paid (source lines 29-36):
+% some single output carries at least price lovelace (the
+% value.get(b"", {b"": 0}).get(b"", 0) lovelace component, line 33) to
+% the vendor address (whole-address equality, line 33). r35: the whole
+% Buy leg is DROPPED fail-closed (the CU-012 posture) - no clause
+% selects buy_tag(0), so every Buy context rejects (LD-D1). The
+% pubkey leg was dropped in r34 (tx_output/2 is keyed by payment key
+% hash; output staking parts are invisible, so a vendor key paid at an
+% address with a foreign staking part accepted here while the source's
+% whole-address == rejects, battery row B5). The surviving r34 script
+% leg read only the 28-byte script hash (tx_output_at_script/2), so a
+% payout to the vendor script hash without its staking credential
+% accepted here while the source's whole-Address == rejects
+% (review-r34 Z1). No attested relation compares whole output
+% addresses, so no guard closes the gap. Fail-closed is a disclosed
+% liveness loss: honest buys (battery Rows 1, 15 and 17: B1
+% pubkey-vendor, B9 and Z2 script-vendor whole-address) are disclosed
+% under-accepts; split payments whose no single output reaches price
+% reject on both sides (Rows 6 and 18: B6, Z3).
+% Price and Vendor feed no honored check now; the datum module types
+% vendor as an address and owner as a payment key hash (the
+% CU-041/CU-017/CU-112 precedent).
+% The imported datum module listing_datum_v1 carries Listing in the
+% sibling <datum>_v1 convention (CU-105's listing_datum_v1 for the
+% same Listing datum); sibling datum modules resolve before the stdlib
+% (locked_schema.ml:776-784).
+%
+% Unlist (source lines 64-65): check_owner_signed (source lines 51-52,
+% owner in signatories) is the imported tx_signer/2 relation (CLG-06),
+% plus the own-credential input count above. The final else branches
+% reject: "Wrong redeemer" (source lines 66-67) - only the 0 and 1 tag
+% facts exist, so any other redeemer selects no clause and both
+% remaining clauses fail - ordinary clause failure is the rejection path
+% (LD-D1); the "Wrong script purpose" arm is the head mismatch above.
+%
+% Net acceptance relation (CLG-17), r35: buy is strictly stronger
+% (dropped leg: rows B1, B9 and Z2 disclosed under-accepts; rows B5,
+% Z1 and Z3 reject exactly as the source); unlist exact; single-UTxO
+% precondition exact on the battery. Battery
+% CU-234-hebi-example-contracts_battery.py: 15/18 match + 3 disclosed
+% under-accepts, default and -O1, zero over-accepts (the only
+% accepting clauses are the source-exact unlist and the M3 owner-read).
+% Row M3 (vendor
+% field not an Address on the unlist path, which reads only
+% datum.owner) accepts on both sides under the lazy-decode reading;
+% the strict-decode alternative is UNVERIFIED (hebi not executable
+% here) and recorded in the battery cite.
+%
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09):
+% tag facts in source CONSTR_ID order over tx_redeemer_constr. The head
+% exposes the complete outer V3 path used by this validator; the
+% clauses dispatch on the Buy/Unlist redeemer tag. The host import from
+% hebi.prelude (source line 1) has no cardalog counterpart (CLG-02).
+
+:- module(cu234_hebi_example_contracts, [marketplace/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(listing_datum_v1).
+
+:- plutus(v3).
+:- export_validator(marketplace/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Vendor address projection: REMOVED r35 with the Buy leg (neither the
+% r31 pubkey-credential nor the r34 script-hash-only read can fence the
+% staking part, see header). buy_tag(0) documents the source wire
+% index but no clause selects it.
+
+% Own-credential input count (check_single_utxo_spent approximation).
+:- predicate(own_inputs/1).
+:- argument(own_inputs/1, 1, integer, out).
+:- determinism(own_inputs/1, semidet).
+own_inputs(N) :-
+    own_script_hash(H),
+    count(tx_input_value_at_script(H, "", "", _), N).
+
+% Tag facts and selectors (LD-D3).
+:- predicate(buy_tag/1).
+:- argument(buy_tag/1, 1, integer, in).
+:- determinism(buy_tag/1, semidet).
+:- predicate(unlist_tag/1).
+:- argument(unlist_tag/1, 1, integer, in).
+:- determinism(unlist_tag/1, semidet).
+buy_tag(0).
+unlist_tag(1).
+
+% Buy (source lines 62-63): NO entry clause (r35 drop, header). The
+% r34 script-hash leg and the r31 pubkey leg are both removed: neither
+% read fences the staking credential, so no clause selects
+% buy_tag(0); every Buy context rejects (LD-D1) - including honest
+% whole-address pays (Rows 1, 15 and 17, disclosed under-accepts).
+
+% Unlist (source lines 64-65): the owner's payment key signs.
+marketplace(
+    script_context(TxInfo, _Redeemer,
+        spending_script(_TxOutRef, just(listing_datum(_Price, _Vendor, Owner))))
+) :-
+    tx_redeemer_constr(T),
+    unlist_tag(T),
+    own_inputs(N),
+    N <= 1,
+    tx_signer(TxInfo, Owner).

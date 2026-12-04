@@ -1,0 +1,35 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-106.json
+unit: CU-106-opshin-example-micropayments  corpus-row: CC-0106
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/micropayments.py", "note": "fetched at pinned commit 2026-11-24, sha256 match; TearDown :85-107, Micropayments :108-173"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleMicropayments
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x62 (post-opt x35, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 12 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row teardown-both                              expect=accept default=accept o1=accept OK
+  why: source ACCEPTS either-signer teardown with full floors (:85-107); artifact accepts (both signed, floors met)
+row teardown-both-extra                        expect=accept default=accept o1=accept OK
+  why: source ACCEPTS overpaid teardown (:92-106 at-least floors); artifact accepts
+row teardown-nosig                             expect=reject default=reject o1=reject OK
+  why: source REJECTS unsigned teardown (:87-90); artifact rejects
+row teardown-underpaid                         expect=reject default=reject o1=reject OK
+  why: source REJECTS alice-underpaid teardown (:101-103); artifact rejects (ValuePaidToAtLeast)
+row bad-redeemer                               expect=reject default=reject o1=reject OK
+  why: source REJECTS unknown redeemer (:174-176); artifact rejects (no arm)
+row no-datum                                   expect=reject default=reject o1=reject OK
+  why: source REJECTS missing datum (own_datum_unsafe fails :74-75); artifact rejects at the datum binding
+rows_tested=6 accepts_matched=2 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED PARTIAL

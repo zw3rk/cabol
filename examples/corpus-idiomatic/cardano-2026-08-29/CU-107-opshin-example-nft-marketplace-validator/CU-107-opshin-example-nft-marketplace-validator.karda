@@ -1,0 +1,120 @@
+/ unit-id: CU-107-opshin-example-nft-marketplace-validator
+/ corpus-row: CC-0107
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/nft_marketplace_validator.py
+/ source-sha256: fe7c23baefdea5f90a5f935f8f0c64d47d0ede1591c01f334d353fbab30d31e4
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0107-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the Buy payment leg below is
+/ guard-free on the source's has_valid_payment check (an output to the
+/ seller address carrying exactly the price with an inline datum equal to
+/ the spent input's outref, nft_marketplace_validator.py:14-26, applied
+/ :42), so the pre-gap form ACCEPTED a Buy-redeemer spend signed by the
+/ cancel key that the source REJECTS (value-proven: r31 battery
+/ CU-107-opshin-example-nft-marketplace-validator.prefail,
+/ CLAIM-NOT-VERIFIED, default and -O1). The leg cannot be restored on
+/ the locked surface (no redeemer view KRD-15(4), no output/value/datum
+/ traversal KRD-15(5)/(6)), so the unit refuses instead of shipping: the
+/ honest guard below spells the source check, but the operand is
+/ inexpressible, so `karda check` and `karda compile` (default and -O1)
+/ refuse with the located KARD-E2905 unknown-function diagnostic and no
+/ artifact is written. Battery refs: r31 battery
+/ CU-107-opshin-example-nft-marketplace-validator.prefail (gap proof vs
+/ the pre-gap form) and CU-107-opshin-example-nft-marketplace-validator.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ NFT marketplace listing (OpShin example smart contract,
+/ nft_marketplace_validator.py), translated onto the locked Karda
+/ surface. One contract UTxO holds one NftMarketplaceDatum -- the
+/ sale price as a Value, the seller Address that must be paid, and
+/ the cancel_key PubKeyHash allowed to cancel the listing (the
+/ datum Tuple at nft_marketplace_validator.py:11, unpacked at :39).
+/ The integer redeemer (NftMarketplaceRedeemer = int, :7) selects
+/ Buy -- NftMarketplaceRedeemerBuy = 0 (:8) -- some output pays the
+/ seller address the exact price with an inline datum equal to the
+/ spent input's outref (has_valid_payment, :14-26, applied :42);
+/ or Cancel -- NftMarketplaceRedeemerCancel = 1 (:9) -- the cancel
+/ key signs (:43-45).
+/
+/ Mapping: the spendingValidator combinator owns the purpose
+/ assertion (the source's isinstance(purpose, Spending) with the
+/ "Invalid purpose" abort, :32-35; purpose stated at the call
+/ site) and the required-datum decode (the source's
+/ own_datum_unsafe, :37 -- opshin/prelude.py:164-172 raises when
+/ no datum is attached, so a missing datum rejects in both, the
+/ combinator's required-Just decode).
+/
+/ The combinator passes no redeemer (KRD-15(4)), so the
+/ Buy/Cancel dispatch (:41-45) and the trailing "Invalid redeemer"
+/ else (:46-47) are inexpressible; this artifact states the Cancel
+/ path's expressible signer guard as the redeemer-blind policy --
+/ the CU-021/CU-011/CU-105 disposition. The choice is sound
+/ redeemer-blind: the Cancel arm's only condition is the cancel
+/ key's signature (:44-45), the policy reads only a datum field,
+/ and apart from the dropped redeemer distinction every admitted
+/ spend is source-admissible via the Cancel redeemer, so the blind
+/ guard fabricates no acceptance class of its own.
+/
+/ Dropped leg, outside the locked contract: has_valid_payment
+/ (:14-26) needs the tx.outputs traversal, an output-address
+/ equality, equals_data equality of the output value against the
+/ datum price (:20; opshin/std/builtins.py:194-196, raw Data
+/ equality), SomeOutputDatum inline-datum inspection (:22-24;
+/ opshin/ledger/api_v3.py:271-278, CONSTR_ID 2 "inlined"), and
+/ equals_data equality of that inline datum against the spent
+/ input's outref -- unsanctioned ledger traversal views and a
+/ raw-Data equality surface this locked contract does not carry
+/ (KRD-15(5)/(6)). Its contract is kept as comment, not code: "an
+/ output to the seller address carries exactly the price value and
+/ an inline datum equal to the spent input's outref".
+/
+/ Net acceptance relation against the source: neither weaker nor
+/ stronger. Weaker: a cancel_key-signed transaction is admitted
+/ regardless of its redeemer -- a Buy-redeemer spend failing
+/ has_valid_payment, or any redeemer outside {0, 1} (the "Invalid
+/ redeemer" else, :46-47), is source-rejected but admitted here
+/ (the dropped redeemer view and dropped payment leg). Stronger:
+/ every source-valid Buy whose transaction does not carry the
+/ cancel key's signature rejects here -- the payment leg has no
+/ render and the stated guard demands the signature.
+/
+/ NftMarketplaceDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1; the
+/ CU-105 module-record convention) declares NftMarketplaceDatum
+/ with the three source fields in source order (:11, unpack :39):
+/ price (the source's Value -- no single constrType spelling on
+/ this surface; module-record gap), address (the source's Address,
+/ a payment-credential constructor union -- module-record gap),
+/ and cancel_key (the attested PubKeyHash spelling). Only
+/ cancel_key is read in-policy; price and address back the dropped
+/ Buy leg and are declared for datum-shape fidelity (the CU-011
+/ convention). The source's asserts carry no message (:42, :45);
+/ the require text below is lane-chosen diagnostic, not policy.
+
+imports:`PlutusV3`NftMarketplaceDatumV1;
+
+/ Pure business logic receives checked TxInfo and NftMarketplaceDatum values.
+nftMarketplaceLogic:{[tx;datum]
+  / Cancel conjunct: the listing's cancel key signs (source :44-45).
+  / Buy (:41-42) has no render on this surface -- recorded gap.
+  require["cancel key did not sign";(datum`cancel_key) in tx`signatories];
+  require["a buy output pays the seller the exact price with the spent input's outref as inline datum (recorded gap: no output traversal)";
+    HasValidPayment[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the spent-input identification and the
+/ required-datum decode the source performs via own_datum_unsafe (:37).
+compiledValidator:PlutusV3.spendingValidator[
+  NftMarketplaceDatumV1.NftMarketplaceDatum;
+  nftMarketplaceLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

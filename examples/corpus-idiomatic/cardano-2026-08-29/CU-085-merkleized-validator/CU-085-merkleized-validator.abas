@@ -1,0 +1,92 @@
+' RECORDED GAP (lane 99 r24): delegated validation needs Withdraw-purpose redeemer lookup (merkelized-validator.ak:48-76); the surface refuses the projection below.
+' unit-id: CU-085-merkleized-validator
+' corpus-row: CC-0085
+' source-repo: Anastasia-Labs/aiken-design-patterns
+' source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+' source-path: lib/aiken-design-patterns/merkelized-validator.ak
+' source-sha256: 249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4
+' license: MIT
+' purpose: spending (source: library module, no script purpose of its own; the pattern's delegated leg is a withdrawal staking validator)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0085-adabasic
+' reviewer: queued
+
+' Delegated ("merkelized") validation (Anastasia Labs
+' aiken-design-patterns). The source is a library, not a validator:
+' because transaction size is limited (:1-17), it off-loads parts of
+' a spending validator's work into an external observer/withdrawal
+' ("computation staking") validator, so that the scripts themselves
+' stay within the Cardano size limits. This validator is the
+' spending-side integration point the pattern's consumers occupy;
+' the withdrawal half of the coupling exceeds REWARDING pins (probe ABA-20-rewarding.abas) and has no projectable legs here
+' (SPENDING is the chosen vehicle -- MINTING/REWARDING spell, probes
+' ABA-20-minting-own.abas, ABA-20-rewarding.abas, but the endpoint's
+' redeemer-pair legs do not).
+'
+' The library owes, per function:
+' - delegated_compute (:53-77) and delegated_validation (:81-99):
+'   fetch the redeemer pair at redeemer_index with
+'   get_withdraw_scripts_redeemer_at (utils.ak:18-26; expect Some --
+'   fail when the index is out of range); expect that pair's script
+'   purpose to equal Withdraw(Script(staking_validator)), i.e. the
+'   staking validator must actually run in this transaction; coerce
+'   the redeemer's input_arg through input_data_coercer and expect
+'   it to equal the caller's function_input -- the given input
+'   argument must be identical to the one provided to the withdrawal
+'   validator -- then return the coerced result (compute variant) or
+'   yield the equality (validation variant).
+' - computation_withdrawal_wrapper (:104-111): on the staking side,
+'   run the caller-supplied function over input_arg and expect the
+'   recorded result to equal the computed result.
+' - validation_withdrawal_wrapper (:116-121): run the caller-supplied
+'   validation over the redeemer's input_arg.
+' - ComputationRedeemer<a, b> (:37-40) and ValidationRedeemer<a>
+'   (:45-47) are the generic record shapes carried by the two
+'   redeemer legs.
+'
+' None of that policy is expressible on this surface. There is no
+' redeemers list or indexed pair lookup, no script-purpose value or
+' equality test, no spelling for Withdraw(Script(hash)) (probe ABA-20-rewarding.abas), and no
+' higher-order callbacks (named non-recursive FUNCTIONs spell, probe
+' ABA-20-function-ok.abas) -- the delegated computation,
+' the coercers and the validations are all caller-supplied (ABA-20).
+' The redeemer shapes are generic record declarations; generics are
+' unsanctioned (simple in-file TYPEs spell, probe ABA-20-infile-type.abas)
+' and record-typed redeemer access beyond bare SELECT CASE REDEEMER
+' selection does not exist in this SPENDING CONTEXT shape (record fields
+' bind only under MATCH Ctx.REDEEMER WHEN AS, probe ABA-20-sha2-ok.abas;
+' scalar views spell in REQUIRE positions, probe
+' ABA-08-redeemer-key-view.abas; ABA-20). The source
+' carries no datum, so no USES schema is declared -- a stand-in
+' would fabricate a construct with no source counterpart (ABA-03;
+' CU-086 posture).
+'
+' The source's delegation checks are expect-based: they fail the transaction
+' when the consumer/staker coupling does not hold (recorded source policy).
+' The source accepts an execution exactly when the withdrawal redeemer at the
+' given index carries the Withdraw purpose of the staking validator and the
+' coerced input_arg equals the caller's input (plus the recorded result
+' equality on the staking side) (recorded source policy, not shipped).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 81. Needs
+' source guard per line-1 comment: the Withdraw-purpose redeemer lookup
+' and input-identity binding remain unproven here, so no spend is authorized.
+' The REJECT below is unreached; check refuses first. Earlier drafts
+' described a compiled artifact that no longer ships; those descriptions
+' are withdrawn.
+
+CONTRACT FamilyMerkelizedValidator
+TARGET PlutusV3
+
+VALIDATOR DelegatedValidation
+    SPENDING CONTEXT Ctx
+    DIM DelegatedWithdrawPurpose AS Integer = Ctx.Withdrawals
+
+    ' The consumer/staker coupling -- the withdrawal redeemer lookup,
+    ' the Withdraw purpose match and the input-identity binding --
+    ' has no locked-surface reading (probe ABA-08-ctx-inputs.abas); nothing is authorized without
+    ' it.
+    REJECT "delegated validation cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

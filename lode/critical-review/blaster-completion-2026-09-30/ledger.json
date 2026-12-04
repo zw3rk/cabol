@@ -1,0 +1,480 @@
+{
+  "campaign": "blaster-completion-2026-09-30",
+  "goalFile": "lode/GOAL-BLASTER-COMPLETION-GLM-WORKFLOW-2026-09-30.goal",
+  "plan": "lode/BLASTER_NEXT.md",
+  "authority": {
+    "supervisor": "account:zai-individual-coding-plan/GLM-5.3",
+    "worker": "account:zai-individual-coding-plan/GLM-5.3-Flash",
+    "gateReviewer": "muse-1.4.0-max-reasoning"
+  },
+  "baselineRevision": "bbb008a4a669f4477c9a4f4ab2e53aa45c547d11",
+  "baselineBranch": "integration/corpus-idiomatic-translation-20260917",
+  "baselineProductClosed": "0/24",
+  "proofRevision": "5da5f524c8c7e27f073639ccbe8bf21c9cc6db79",
+  "productClosedNow": "0/24",
+  "interfacesFrozen": "interfaces-freeze.md v1.1 (2026-09-30)",
+  "gates": {
+    "G1-dag-interfaces": {
+      "status": "ACCEPT (r2, muse 1.4.0 max, worktree at b470f4a9a; 6 P3 polish applied post-acceptance)"
+    },
+    "G2-evidence": {
+      "status": "ACCEPT (r3, after C-INT5; muse max)"
+    },
+    "G3-theorem-semantics": {
+      "status": "ACCEPT (r2, after D-INT; muse max)"
+    },
+    "G4-driver": {
+      "status": "REVISE (r1; 2 P2 driver fixes -> F-INT2 running)"
+    },
+    "G5-identity-repin": {
+      "status": "ACCEPT (r3, after P1-1 prose fix; anchored repin executed: 24/24 anchors, identity 2x green)"
+    },
+    "G6-final-claim": {
+      "status": "pending"
+    }
+  },
+  "tasks": {
+    "B-SEL": {
+      "wo": "WO-B-SEL.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bsel-20260930",
+      "worktree": "cabol-blaster-bsel-20260930",
+      "acl": [
+        "scripts/test_blaster_ctf_strict.sh",
+        "scripts/test_blaster_ctf_strict_driver.sh"
+      ],
+      "status": "integrated",
+      "resultCommit": "8f04507e2ef1fd6b4147539f1c238a18901ccf0c",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "cc7080f7d"
+    },
+    "B-ENV": {
+      "wo": "WO-B-ENV.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/benv-20260930",
+      "worktree": "cabol-blaster-benv-20260930",
+      "acl": [
+        "test/blaster_prep_cek/run_ctf_matrix.sh",
+        "scripts/test_blaster_ctf_prep_cek_matrix_unit.sh",
+        "test/blaster_prep_cek/fake_ctf_driver.sh"
+      ],
+      "status": "integrated",
+      "resultCommit": "3718563c61f1f7912ef7e12d3f79a8eea0617cee",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "566c0566e"
+    },
+    "B-HB": {
+      "wo": "WO-B-HB.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bhb-20260930",
+      "worktree": "cabol-blaster-bhb-20260930",
+      "acl": [
+        "scripts/test_blaster_product_integrity_structural.sh",
+        "flake.nix"
+      ],
+      "status": "integrated",
+      "resultCommit": "8db00a7d5353f94ecf81a60fb72202a0eca3fcf6",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "6e6e8e254"
+    },
+    "B-CAP": {
+      "wo": "WO-B-CAP.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bcap-20260930",
+      "worktree": "cabol-blaster-bcap-20260930",
+      "acl": [
+        "scripts/test_blaster_direct_matrix.sh",
+        "scripts/test_blaster_direct_matrix_caps.sh"
+      ],
+      "status": "integrated",
+      "resultCommit": "068357d54",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "fac90154b"
+    },
+    "B-ID": {
+      "wo": null,
+      "model": "GLM-5.3-Flash",
+      "base": "fac90154b",
+      "branch": "blaster/bid-20260930",
+      "worktree": "cabol-blaster-bid-20260930",
+      "acl": [
+        "scripts/test_blaster_generator_identity.py",
+        "scripts/test_blaster_generator_identity_unit.py"
+      ],
+      "status": "integrated-pending-cint",
+      "resultCommit": "07e4095170d2338489aed3314b156227a7dbd530",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "d85ce9e20"
+    },
+    "B-FAST": {
+      "wo": "WO-B-FAST.md",
+      "model": "GLM-5.3-Flash",
+      "base": "63d748531",
+      "branch": "blaster/bfast-20260930",
+      "worktree": "cabol-blaster-bfast-20260930",
+      "acl": [
+        "Makefile",
+        ".github/workflows/ci.yml"
+      ],
+      "status": "integrated",
+      "resultCommit": "c600838e2f0d98686edabb45698cf9a7da83e534",
+      "verdict": "ACCEPT (supervisor diff review + reproduction; union checks green)",
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d",
+      "integratedCommit": "ee3ac433f"
+    },
+    "C1": {
+      "wo": null,
+      "base": "fac90154b",
+      "branch": "blaster/c1-20260930",
+      "acl": [
+        "scripts/blaster_provenance.py",
+        "scripts/run_blaster_manifest.sh",
+        "scripts/write_blaster_evidence_receipt.py"
+      ],
+      "status": "integrated-pending-cint",
+      "resultCommit": "25c7568e06141ab5ed2e3aa0a940c833f0d39ffe",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "0ad7d7d1f"
+    },
+    "C2": {
+      "wo": null,
+      "base": "fac90154b",
+      "branch": "blaster/c2-20260930",
+      "acl": [
+        "scripts/blaster_status.py",
+        "scripts/rebuild_blaster_universal_lift.sh"
+      ],
+      "status": "integrated-pending-cint",
+      "resultCommit": "f0d7ccb21dddd9b05ee5d4239408d69cdd5f9231 + a63a5d14ecec8569e44dae67f3a9f041a7aa1a53 (worker-reported full SHAs were wrong beyond prefix; resolved via rev-parse)",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "a7c809a84 + ac27417d0"
+    },
+    "C3": {
+      "wo": null,
+      "base": "fac90154b",
+      "branch": "blaster/c3-20260930",
+      "acl": [
+        "scripts/check_blaster_axiom_allowlist.py",
+        "scripts/blaster_axiom_policy.json",
+        "scripts/print_blaster_product_axioms.sh"
+      ],
+      "status": "integrated-pending-cint",
+      "resultCommit": "d85e603115a7ba25f0d04d2d4212a4a10ba57e63 + 385ea0cce2633b2829df6aa7a4d8521fbbfe4489",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "7782cde34 + 774387828"
+    },
+    "C4": {
+      "wo": "WO-C4.md",
+      "base": "63d748531",
+      "branch": "blaster/c4-20260930",
+      "acl": [
+        "scripts/test_blaster_evidence_mutation.py"
+      ],
+      "status": "integrated",
+      "resultCommit": "aaa4f74f0cce80be4b0abbb260c14d258b9c8642 + aa19ae9d28830b6c37a9888c85844a7c7d09ebe9",
+      "verdict": "ACCEPT (supervisor diff review + reproduction; union checks green)",
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d",
+      "integratedCommit": "19171d2e6 + 8b0672df1"
+    },
+    "D1": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/d1-20260930",
+      "status": "integrated",
+      "resultCommit": "c3bfa01ec + def93d36f",
+      "verdict": "ACCEPT (no lowering change needed; semantics pinned incl. differentials)",
+      "integratedCommit": "via cherry-picks"
+    },
+    "D2": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/d2-20260930",
+      "status": "integrated",
+      "resultCommit": "2846e856d (census+differentials only)",
+      "verdict": "PARTIAL-ACCEPT (step 3 deferred to D2b after escalation/integrity-gate seam)",
+      "integratedCommit": "91daa8fbb"
+    },
+    "D3": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/d3-20260930",
+      "status": "integrated",
+      "resultCommit": "c0ffa43fc",
+      "verdict": "ACCEPT (plan-conforming validation-error fallback after escalation/integrity-gate seam; controller accepted fallback over authorized scaffold edit)",
+      "integratedCommit": "via cherry-picks"
+    },
+    "E": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/e-identity-20260930",
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "F": {
+      "wo": "WO-F.md",
+      "base": "63d748531",
+      "branch": "blaster/f-driver-20260930",
+      "status": "integrated",
+      "resultCommit": "29425baaad7289058b572ba45b0d1381b0ea43f9 + 249687b3ed447ecc0486d86c9a52ef17d54a6218",
+      "verdict": "ACCEPT (supervisor diff review + reproduction; union checks green)",
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d",
+      "integratedCommit": "bde622baa + 19aa471b9"
+    },
+    "C-INT": {
+      "wo": "WO-C-INT.md",
+      "model": "GLM-5.3-Flash",
+      "base": "2fec74bd7",
+      "branch": "blaster/cint-20260930",
+      "worktree": "cabol-blaster-cint-20260930",
+      "acl": [
+        "scripts/test_blaster_status_fixtures/",
+        "scripts/test_blaster_status_v3_unit.py",
+        "scripts/blaster_status.py",
+        "scripts/blaster_provenance.py"
+      ],
+      "status": "integrated",
+      "resultCommit": "e5fe02213b7f39b90a01e26e6a4f41a6fda94524",
+      "verdict": "ACCEPT (union battery green post-integration; registry regenerated honestly 0/24)",
+      "integratedCommit": "945afa34a"
+    },
+    "C-INT2": {
+      "wo": "WO-C-INT2.md",
+      "model": "GLM-5.3-Flash",
+      "base": "21c31f020",
+      "branch": "blaster/cint2-20260930",
+      "worktree": "cabol-blaster-cint2-20260930",
+      "acl": [
+        "scripts/blaster_provenance.py",
+        "scripts/blaster_status.py",
+        "scripts/test_blaster_evidence_mutation.py",
+        "scripts/test_blaster_provenance_v2_unit.py",
+        "scripts/test_blaster_status_v3_unit.py",
+        "scripts/test_blaster_status_fixtures/"
+      ],
+      "status": "integrated",
+      "workflowRun": "dwfrun-1a21c583-4e4d-4e5f-94e5-160a30e00f3e",
+      "resultCommit": null,
+      "verdict": "ACCEPT (union battery green; formula unified writer=classifier)",
+      "integratedCommit": "c053b6dec"
+    },
+    "C-INT4": {
+      "wo": "WO-G2FIX.md (Lane A)",
+      "model": "GLM-5.3-Flash",
+      "base": "bf3f860b3",
+      "branch": "blaster/g2fix-a-20260930",
+      "status": "integrated",
+      "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
+      "resultCommit": "72ff7a639a9dccf85e3a6244f0f7913c7e663b82 + 8576721f6b8b2c3961c957a56c12cbc6a9cb5faa",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
+      "integratedCommit": "939ba9657 + 79b989614"
+    },
+    "F-INT": {
+      "wo": "WO-G2FIX.md (Lane B)",
+      "model": "GLM-5.3-Flash",
+      "base": "bf3f860b3",
+      "branch": "blaster/g2fix-b-20260930",
+      "status": "integrated",
+      "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
+      "resultCommit": "b6d8e1f2452bf9b8010fae0d90239e35bf3c6ffe",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
+      "integratedCommit": "1c3e19c26"
+    },
+    "C-FRESH": {
+      "wo": "WO-G2FIX.md (Lane C)",
+      "model": "GLM-5.3-Flash",
+      "base": "bf3f860b3",
+      "branch": "blaster/g2fix-c-20260930",
+      "status": "integrated",
+      "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
+      "resultCommit": "e0b4c33401a78ce683def68340750de2a501d72b",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
+      "integratedCommit": "d02aef2a9"
+    },
+    "D2b": {
+      "wo": "WO-D2b.md",
+      "model": "GLM-5.3-Flash",
+      "base": "ea54f6dde",
+      "branch": "blaster/d2b-20260930",
+      "worktree": "cabol-blaster-d2b-20260930",
+      "status": "integrated",
+      "workflowRun": "dwfrun-d4dbf17e-1294-46e3-85a2-c997dba883b8",
+      "resultCommit": "d7a3a3690",
+      "integratedCommit": "516aab5aa",
+      "verdict": "ACCEPT (gate + supervisor semantic review + G3-r2)"
+    },
+    "F-INT2": {
+      "wo": "WO-F-INT2.md",
+      "model": "GLM-5.3-Flash",
+      "base": "1aa91d51f",
+      "branch": "blaster/f-int2-20260930",
+      "worktree": "cabol-blaster-f-int2-20260930",
+      "status": "running",
+      "workflowRun": "dwfrun-888c4d4c-9b34-4492-afb0-e5676abbbd4c"
+    },
+    "D-INT": {
+      "wo": "WO-D-INT.md",
+      "base": "d10cb9b9b",
+      "branch": "blaster/d-int-20260930",
+      "status": "integrated",
+      "resultCommit": "2e88dc4a7",
+      "integratedCommit": "5ac30416d",
+      "verdict": "ACCEPT (one authorized pin escalation dwfq-e8aa206b-1)"
+    }
+  },
+  "rows": [
+    {
+      "row": "ctf-01-sell-nft",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-02-vesting",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-03-multisig-treasury",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-04-tipjar",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-05-purchase-offer",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-06-tipjar-v2",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-07-multisig-treasury-v2",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-08-lending",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-09-multisig-treasury-v3",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "ctf-10-king-of-cardano",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-00-core-invariant",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-02-mutual-exclusion",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-03-increase-balance",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-06-free-mint",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-11-cheques",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-12-free-pass",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-13-almost-there",
+      "path": "direct",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-01-deposit",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-04-lifecycle",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-05-misconfiguration",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-07-no-mint-no-problem",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-08-self-collision",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-09-twin-bank",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    },
+    {
+      "row": "bank-10-transfer",
+      "path": "refinement",
+      "status": "open",
+      "attempts": []
+    }
+  ],
+  "dispatchBase": "81e95a325"
+}

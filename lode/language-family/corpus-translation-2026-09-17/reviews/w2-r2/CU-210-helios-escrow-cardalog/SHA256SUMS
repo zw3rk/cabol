@@ -1,0 +1,25 @@
+# SHA256SUMS — CU-210-helios-escrow × cardalog (W2 round 2 re-review, final)
+# Reviewer: moonshot-kimi/k3 (fresh context, reasoning max), 2026-09-26.
+# All digests computed by the reviewer this session with `shasum -a 256`.
+
+## Artifact under review (equals dispatch value and coverage.jsonl:283 artifact_sha256)
+7b083cc0e15bd672f6cdcb1905e6738564256d5ef9499e1ae0893869b5f69595  examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.clog
+
+## Round-1 as-reviewed bytes (pinned by w2-r1 SHA256SUMS:6; = blob at 908fdbacc, diffed via git)
+180febfac7d35eb9a8608d076b8b7eabdfcfb21841588645edafc8b3fbd3eb3a  examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.clog (w2-r1)
+
+## Unit companions (controller-assembled; audited, not credited as proof)
+08ca3655db9d01e8d8b73f9cd67ed03edd7512cd82d40b52d7b9fc7452747c45  examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/SOURCE.md
+4fd07d66a95b424583ed52c6c0f2edb051b47de460b000dd3748ef3e7a0b9f70  examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/LIMITATIONS.md
+07492e761f5cfdc200c1349102a852a532087f531397c298a5aaa0c27fabb1a8  examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/VERIFICATION.md
+
+## Corpus source of record (equals header :6 / SOURCE.md:9; read and hashed only, never executed)
+446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/PiotrNap/escrow-smart-contract/e037ac7ea854/src/Escrow/helios/EscrowContract.hl
+
+## Style authorities
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+
+## Controller records read (read-only) for the F-2/F-3 verification
+a2c67859f3c6af263f4a4a829c9c01c6c63d2907dded5244e97065da944f98dc  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl

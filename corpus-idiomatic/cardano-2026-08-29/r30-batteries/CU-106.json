@@ -1,0 +1,19 @@
+{
+ "unit": "CU-106-opshin-example-micropayments",
+ "corpus_row": "CC-0106",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/micropayments.py",
+  "fetched_blob_sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3",
+  "note": "fetched at pinned commit (r30/fetch/ORIGINALS.md, sha256 == SOURCE.md); TearDown if/elif per-key crediting (micropayments.py:94-106): same-key positive-bob-balance teardowns rejected by source"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'KeysDiffer'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "disclosure": "unit header + LIMITATIONS.md pascard section: same-key TearDown (no key inequality on surface, PAS-15(11)); retired r27 both-signed form wrong-accepted same-key teardowns",
+ "reason": "same-key wire-wrong retired artifact (accepts TearDowns the source rejects, r30 same-key probes both levels); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-106.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

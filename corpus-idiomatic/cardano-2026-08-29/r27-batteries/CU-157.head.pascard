@@ -1,0 +1,171 @@
+(**
+   Anastasia Labs yield farming (src/YieldFarming.hs) under the locked
+   PasCard surface, spending purpose, shell 2 of style-guide PAS-17
+   (params before purpose, no era clause; the CU-103/CU-106 sibling
+   shape: const + datum record + action enum + case dispatch). The
+   source is a Liqwid-style yield-farming spending validator
+   parameterized by a batcher currency symbol and token name
+   (pvalidateYieldFarmW :183-189), over datum YieldFarmingDatum
+   [owner Address, lpCS, lpTN] (:49-53) and redeemer Terminate |
+   HarvestRewards ownIndex | AddRewards ownIndex authIndex (:80-91).
+
+   Purpose: both reachable branches match PSpending (:142, :166); the
+   declared `purpose spending` clause is this surface's structural
+   form of that leg - a non-spending invocation never reaches a
+   purpose-spending program. The source has one purpose and none is
+   swapped.
+
+   Redeemer ABI: the source pins explicit indices - Terminate = 0,
+   HarvestRewards = 1, AddRewards = 2 (makeIsDataIndexed :86-91) -
+   and the enum keeps the source declaration order (Terminate,
+   HarvestRewards, AddRewards), so this surface's
+   first-declared-is-Constr-0 binding (PAS-18) lands every
+   constructor on its source wire position: no shift, no drop. The
+   per-branch payloads ownIndex/authIndex are Integers with no
+   constructor-payload form (PAS-15(3); PAS-13) and carry no
+   operands into the policy.
+
+   Datum ABI: owner is an Address whose on-chain use is exactly the
+   pubkey-credential hash - PPubKeyCredential gives its pkh for the
+   signatory membership, PScriptCredential is perror (:133-134,
+   :150-152) - so it is declared owner: PaymentKeyHash, the CU-145
+   nominal coarsening of an Address field; for every datum this
+   surface can carry (a key hash) the script-credential perror leg
+   has no carrier and the signature semantics coincide. lpCS/lpTN
+   (CurrencySymbol/TokenName, :51-52) have no declarable field type
+   (PAS-15(10)) and - checked against the whole module - are never
+   read on-chain (field-bound at :146, never dereferenced), so the
+   record keeps only owner and no policy leg loses its operand;
+   nothing is fabricated for them. The source's punsafeCoerce datum
+   argument (:186) is the spending boundary's typed datum binding on
+   this surface; a missing or malformed datum rejects at the
+   binding (the resolve_datum_unsafe reading of CU-112).
+
+   Validator parameters: batcherCS/batcherTN (the wrapper's
+   PAsData PCurrencySymbol/PTokenName arguments, :183-189, applied
+   before the datum) have no form on this surface - no
+   parameterized validator exists in either evidence register (the
+   CU-152 finding) - and datum relocation is impossible because no
+   currency-symbol or token-name datum field type is declarable
+   (PAS-15(10)); per the CU-152 rule they are neither fabricated as
+   hex literals nor misrepresented as PaymentKeyHash, but dropped
+   and recorded here and in the unit limitations. They feed only
+   the AddRewards auth-token leg, which dies with that branch
+   (below).
+
+   Per-branch rendering (PAS-19 rung cited per branch):
+   - Terminate (:129-134): faithful expressible subset - the source
+     accepts iff the owner credential's key hash is in the
+     signatories; spelled require Context.Tx.SignedBy(Datum.owner)
+     (PAS-08), PAS-19(a).
+   - HarvestRewards (:136-154): the signedByOwner conjunct
+     (:149-152) is the same expressible leg, spelled identically -
+     PAS-19(a). The correctOutput conjunct (:144-145, :153) is
+     inexpressible: ownOutput is the tx outputs at the
+     redeemer-carried ownIndex (no output-by-index accessor once
+     the payload is dropped, PAS-13; no output scan, PAS-12/
+     PAS-15(6)/(8)) and the demanded evidence is equality of the
+     continuing output's address and datum with the
+     purpose-selected own input - no cross-output address or datum
+     equality form exists on this surface. The branch is therefore
+     residual fail-open on exactly those gaps: it admits an
+     owner-signed spend of the farm input that fails to continue it
+     unchanged. The loosened class is bounded - it is the same
+     signer admitting the class the source's own Terminate branch
+     already admits (the owner signature is terminate's only
+     demand, :129-134) - but against source-Harvest(1) tags it is a
+     recorded weakening, not a silence.
+   - AddRewards (:156-175): every conjunct is inexpressible -
+     correctIdx ownRef == inputs[ownIndex].outRef (:164, :171: no
+     input-by-index access, no TxOutRef equality form); hasAuth
+     valueOf(inputs[authTokenIndex], batcherCS, batcherTN) == 1
+     (:173: no token-membership predicate, PAS-15(12); authIndex
+     payload and the validator parameters dropped above); datum
+     equality (:172); strict whole-Value growth input < output
+     (:172, PAS-15(11)/(12)); and countOfUniqueTokens <= 5 (:172,
+     :37-47, PAS-15(11)/(12)). The branch is load-bearing - it is
+     the farm UTxO's only guard (the source states no signer here;
+     authorization is entirely the batcher auth token), so
+     documented fail-open is barred (PAS-19(c)) and the branch
+     fails closed per PAS-19(b) with the CU-103/CU-106 mechanism:
+     it requires the signature of the 56-zero const nobody (PAS-
+     21(3) instantiation placeholder, not a source value), which no
+     real key satisfies.
+
+   Not translated: pcountOfUniqueTokens (:37-47) and ptryOwnInput
+   (:109-118) are helper plumbing whose every use sits in dropped
+   legs (PAS-15(7)); pheadSingleton (:124-127) is defined but never
+   used - dead source code; the txInfo validRange/referenceInputs
+   binding (:161) is never read, so the source states no validity
+   fence and none is invented (PAS-10); punsafeCoerce in the
+   wrapper (:186-188) is absorbed into the typed datum and redeemer
+   bindings; assert/perror failure strings are dropped (a failed
+   require aborts; no reject channel, PAS-07/PAS-15(4)). The
+   source has no deadlines, no mint, no output payments, and no
+   hash or identity literals, and none is added.
+
+   Net acceptance relation against the source, on the artifact's
+   redeemer ABI: neither weaker nor stronger - the directions are
+   mixed per branch. Terminate is equal on the surface's datum
+   domain. HarvestRewards is weaker than the source exactly by the
+   dropped continuing-output equality (bounded by the
+   Terminate-class note above). AddRewards is strictly stronger:
+   it rejects every transaction while the source admits correctly
+   authorized, value-growing reward adds - a disclosed liveness
+   loss for depositors. A redeemer outside the three declared
+   constructors matches no case branch and rejects, as the
+   source's match fails on any other constructor.
+
+   unit-id: CU-157-anastasia-yield-farming
+   corpus-row: CC-0157
+   source-repo: Anastasia-Labs/yieldfarming
+   source-commit: ec10ce6bbf1c20338c6b786555319aa51fb042e4
+   source-path: src/YieldFarming.hs
+   source-sha256: e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0157-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program AnastasiaYieldFarming;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  YieldFarmingDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: YieldFarmingDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as YieldFarmingDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
+end.

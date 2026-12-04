@@ -1,0 +1,135 @@
+% unit-id: CU-087-utxo-indexer
+% corpus-row: CC-0087
+% source-repo: Anastasia-Labs/aiken-design-patterns
+% source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+% source-path: lib/aiken-design-patterns/multi-utxo-indexer.ak
+% source-sha256: 1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0087-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% UTxO indexer (source multi-utxo-indexer.ak, section "One-to-One",
+% source line 7): a design-pattern LIBRARY, not a validator — two
+% spending-validation helpers that couple every UTxO spent from one
+% script to a corresponding output. one_to_one_no_redeemer (source lines
+% 18-56) walks the transaction inputs in order; each input whose payment
+% credential equals Script(spending_script_hash) (source lines 25,34)
+% consumes the next (input, output) index pair from the caller-supplied
+% indices list and requires it to sit exactly at the current input
+% position with both indices strictly ascending against the previously
+% processed pair (source line 38: i == in1 && in1 > in0 && out1 > out0 —
+% the ascending discipline also disallows duplicates), fetches
+% outputs[out1] (source line 39), and delegates the per-pair check to the
+% caller's validation_logic callback (source lines 23,40); a spent script
+% UTxO with no remaining pair aborts (source line 36, "More UTxOs of the
+% script are spent than specified") and leftover pairs abort (source line
+% 54). one_to_one_with_redeemer (source lines 68-132) adds a withdraw-0
+% staking script as coupling element: the transaction redeemers are
+% filtered to Spend(_) purposes (source line 87), passed through a caller
+% coercer returning (redeemer, staking_credential) (source lines
+% 75-76,88-90), and kept only when that credential equals
+% Script(stake_script_hash) (source lines 80,91); the surviving redeemer
+% sequence is consumed one per index pair under the same ascending
+% discipline (source line 112), with an expect of the spending credential
+% on each spent input (source lines 115-116) and callback validation
+% (source line 117); too many pairs abort (source line 109, "Too many
+% indices specified") and leftover redeemers abort (source line 130).
+%
+% purpose is spending and is not swapped: both helpers exist to validate
+% the spending of multiple UTxOs of one script (source docstrings, lines
+% 9-11 and 58-59), so the exported entry carries the spending boundary —
+% the only script purpose the library touches. The module is rendered as
+% one entry program (this surface has no library/module-of-functions
+% form); the entry is named one_to_one/1 for the source's own section
+% heading, the pairing policy both helpers implement, and neither helper
+% is individually exported. This is the same one-entry shell posture the
+% unit's pascard and abas siblings take, and the recorded disposition of
+% the same-repo library rows CU-084, CU-086 and CU-089.
+%
+% Locked-surface expressibility: every body construct of both helpers is
+% gapped (CLG-15), never silenced:
+% - The transaction-level inputs/outputs walk with positional list.at
+%   lookups (source lines 39,113-114) has no attested relation — the
+%   locked surface's imported relations decode only the TxInfo fields
+%   they use, and only tx_signer/2 and tx_validity_start/2 are attested
+%   on it (LD-D1, CLG-06, CLG-07).
+% - The payment-credential equality Script(spending_script_hash)
+%   (source lines 25,34) and the per-spent-input expect of the spending
+%   credential (source lines 115-116) read address internals no attested
+%   relation reaches.
+% - The ScriptPurpose Spend(_) filtering with stake-credential matching
+%   (source lines 80-98) has no redeemer-access relation on the locked
+%   surface (tx_redeemer_constr/1 is pre-lock and yields only the
+%   current script's own tag).
+% - The higher-order validation_logic and coercer callbacks (source
+%   lines 23,40,75-77,88-90) have no Horn spelling (call/1 excluded,
+%   CLG-15; CU-086's recorded disposition for validator_function).
+% - The caller-supplied indices (generic Pairs<Int, Int>, source lines
+%   19,69) are a source parameter with no declarable form, and the
+%   ascending-pair discipline over them (source line 38,112) needs index
+%   arithmetic and comparisons before variables any relation could bind
+%   (CLG-07: comparisons only over ground values).
+% - The completeness aborts (more script UTxOs than pairs, source line
+%   36; leftover pairs, source line 54; too many indices, source line
+%   109; leftover redeemers, source line 130) have no countable relation
+%   over inputs or redeemers.
+% Those are the whole bodies of both source functions, so no clause
+% carries an expressible subset: any spending-purpose boundary head
+% with the datum left polymorphic (the former one-entry shell shape)
+% would accept every well-formed spending-purpose context, including
+% the datum-shape spends the pairing discipline would reject.
+%
+% Parameters (CLG-19, CLG-10): spending_script_hash, stake_script_hash,
+% indices, redeemers, spend_redeemer_coercer_and_stake_credential_extractor
+% and validation_logic are source parameters with no locked construct
+% and, in this unit, no expressible call site at all (they feed only
+% gapped checks), so none is relocated to a datum (the library is
+% datum-agnostic — the CLG-19.3 default has nothing to relocate into)
+% and no constant is fabricated, exactly as CU-084 recorded
+% mint_script_hash and mint_validator and CU-086 recorded its
+% parameter families.
+%
+% Skeleton notes (CLG-02): no datum module is imported because the
+% library is datum-agnostic — _Datum is a named ignore at the option
+% position and matches both just(...) and nothing while its enclosing
+% schema still checks the position completely (LD-D1, CLG-04, CLG-05);
+% no traversal_bound is declared because no clause enumerates
+% signatories, and unused bounds are located errors (LD-D2, CLG-13).
+% The 6/7-argument source functions map onto the one ground context
+% argument of export_validator/1 (LD-D1): inputs, outputs and redeemers
+% ride in the context, the script hashes and callbacks remain documented
+% parameters, and the arity change is nominal, not semantic.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all — export_validator
+% declares the entry and NO clause is given, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the
+% CU-010/CU-016 whole-policy precedents). A bare-accept shell clause is
+% refused: it would accept every well-formed spending-purpose context,
+% including the datum-shape spends the helpers' pairing, ordering,
+% credential, and callback conditions reject. Net acceptance relation
+% (CLG-17): against the module itself (library functions, no validator)
+% there is no acceptance relation to compare; against any consumer
+% spending validator built on these helpers the entry accepts nothing
+% — strictly stronger, fail-closed against the inexpressible pairing
+% discipline (CLG-15), never a silent drop (A2). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails
+% today's check route; HARNESS.md baseline 2026-09-22; route not
+% exercised in-lane — the controller verifies).
+
+:- module(cu087_utxo_indexer, [one_to_one/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(one_to_one/1).
+
+% No clause is given for one_to_one/1: the pairing shell is fail-closed
+% (see header) — the positional input/output walks, credential reads,
+% and callbacks both helpers require have no locked-surface spelling —
+% so the entry must have no solution for any context (LD-D1: no
+% solution rejects; the CU-010/CU-016 clauseless reject-all form). A
+% clause here would be a policy change: even a spending-purpose boundary
+% head alone would accept the datum-shape spends the helpers' pairing
+% discipline rejects.

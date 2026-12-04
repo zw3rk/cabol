@@ -1,0 +1,135 @@
+(** Family CU-051 ENCOINS core: Aiken minting policy encoinsPolicyCheck
+    (encryptedcoins/encoins-core-aiken, validators/encoins.ak) under the
+    locked PasCard surface, route-register shell 2 per PAS-17 - the FC04
+    minting shape (program / params / purpose / const / begin; the CU-019
+    placeholder-const shape), guards from the route register only, in the
+    source's own conjunct order (encoins.ak:164). Source pattern: a
+    privacy/tokenization protocol whose minting policy authorizes ENCS
+    mint/burn under an off-chain verifier's ed25519 signature over the
+    redeemer hash and a seven-condition conjunction: the minted token list
+    equals the redeemer-declared list and only this policy mints (cond0,
+    :84-85), the verifier signature verifies (cond1, :88), a reference
+    input at the Ledger address holds the beacon token (cond2, :91-100),
+    Wallet/Ledger-mode value conservation at the Ledger address (cond3/4,
+    :127/:130), the produced ledger outputs' shape - one main output
+    >= minMaxAdaTxOutInLedger with <= 2 assets, then 2-asset 4-ADA
+    deposit outputs (cond5, :45-63/:132), fees plus Ledger-mode deposits
+    paid to the change address (cond6, :135-151), and every minted
+    quantity |1| (cond7, :154-161).
+
+    Dual-purpose source: the same file also defines the companion spending
+    validator ledgerValidatorCheck (:168-184) whose only policy is
+    has_key(rdmrs, Mint(policyId)) (:180-182) - the Ledger UTxOs may move
+    only in a transaction that also runs this policy. Purpose preservation:
+    this single-purpose artifact renders the minting leg - the file's
+    substantive policy (signers, hashes, amounts, mint logic) - and drops
+    ledgerValidatorCheck as the disclosed alternative; the one-artifact
+    lane law (I-6) rules out the FC01/FC05 role-named sibling split
+    (PAS-01), following the dual-purpose precedents CU-020/CU-050. The
+    spending leg is also the weaker candidate: it has no redeemer-list or
+    purpose-membership form on this surface (PAS-13, PAS-11), so its
+    expressible content is nil and a rendering would be a bare fail-open
+    accept.
+
+    Expressed subset, both guards fail closed: the one-shot mint guard
+    Context.Tx.MintsExactlyOne() (FC04 idiom; the CU-020 reading - the
+    guard reads the script context's own CurrencySymbol and demands
+    exactly one token name at quantity exactly 1 under it) carries
+    cond0's own-policy fragment and folds cond7's |quantity| = 1 for the
+    single asset; the verifier gate Context.Tx.SignedBy(verifier) carries
+    cond1 (:88) fail-closed - every accepting path demands verifier
+    evidence - but the evidence is weaker than the source's: a
+    transaction-level witness by the verifier key, not the source's
+    ed25519 signature over sha2_256(serialise_data((params, input,
+    proofHash))) bound to the exact redeemer contents (hashRedeemer,
+    :40-43; serialise_data has no surface form, PAS-13). verifier is the
+    PAS-21(3) typed 56-zero instantiation placeholder, not a source
+    value: the source's verifierPKH is a validator parameter
+    (EncoinsPolicyParams, :21-22) with no literal anywhere in the file
+    and no parameterization form on this surface; its ByteArray type is
+    nominally coarsened to PaymentKeyHash (no ByteArray identity type,
+    PAS-15(10), the CU-050 coarsening).
+
+    Dropped legs, every one below the surface: cond0's
+    actual == inputs - the minted list must equal the redeemer-declared
+    (asset, quantity) list (:84-85) - no list equality or redeemer-payload
+    binding (PAS-13, PAS-15(11)); cond2's beacon-in-reference-input
+    (:91-100) - no reference-input access, address comparison, or Value
+    arithmetic (PAS-15(11)/(12)); cond3/cond4 conservation - vIn ==
+    vOut + val, plus vMint and deposits*minAda in Ledger mode
+    (:103-130) - no input/output scanning (PAS-12), no merge/negate/
+    from_lovelace or value equality, and the deposits fold (:79) plus
+    the ADA multiplier (:77-78) are loops/arithmetic (PAS-15(6)/(11));
+    cond5's output-shape recursion (:45-63) - functions and recursion
+    (PAS-15(7)); cond6's fees-and-deposits payment to the change address
+    (:135-151) - the amounts are redeemer payload (feesWithSign, :75-76)
+    with abs/arithmetic (PAS-15(11)) and an if/else arm (PAS-15(5)) and
+    no output scan (PAS-12); the own-policy symbol equality
+    expect Mint(encoinsSymb) = context.purpose (:73) - no OwnPolicyId
+    form (PAS-11) and the policy's own symbol is a validator parameter
+    with no surface parameterization. The redeemer EncoinsRedeemerOnChain
+    is a 4-tuple, not an enum, so there is no constructor order to
+    preserve (PAS-18 does not apply); its payload has no binding form,
+    so no redeemer declaration or dispatch is emitted and acceptance is
+    redeemer-independent (the CU-019/CU-020/CU-201 posture). The minting
+    purpose has no datum; none is declared. Source constants
+    minAdaTxOutInLedger = 4000000 and minMaxAdaTxOutInLedger = 1000000000
+    lovelace (:16/:18) are recorded here, not instantiated: the dropped
+    legs are their only uses (the CU-048 precedent).
+
+    Net acceptance relation vs the source minting policy, on the
+    artifact's re-spelled evidence: neither weaker nor stronger. Weaker
+    corners: a transaction minting exactly one token at quantity 1 under
+    the policy, witnessed by the verifier key, passes without the
+    redeemer-list match, the beacon evidence, both conservation modes,
+    the ledger output shapes, or the fees/deposit payment, and any
+    redeemer value is accepted. Stronger corners: every source-valid
+    burn (MintsExactlyOne demands quantity +1, the CU-020 attestation)
+    and every multi-asset source-valid mint (:154-161 allows N tokens
+    each |1|) is rejected - liveness loss, disclosed - and the artifact
+    demands a tx-level verifier witness the source does not. Source
+    note: at the pinned commit the policy body's encoinsSymb (:73/:85)
+    is declared only on the sibling validator (:172), so the symbol is
+    read here as the policy's own id by intent. The source's error
+    strings are dropped: a failed require aborts silently (no reject
+    channel, PAS-07).
+
+    unit-id: CU-051-encoins-core-aiken
+    corpus-row: CC-0051
+    source-repo: encryptedcoins/encoins-core-aiken
+    source-commit: 76f05275cf4bf9aae78916ce74a4f9826acabe0a
+    source-path: validators/encoins.ak
+    source-sha256: a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb
+    license: MIT
+    purpose: minting/spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0051-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): cond1 ed25519-over-sha2_256(serialise) replaced by a tx-witness stand-in plus an unsatisfiable zero-key (vacuous: rejects every source-shaped input). The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(EncoinsProofSignatureValid) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic naming 'EncoinsProofSignatureValid' (measured line:col recorded
+   in CU-051.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-051.json (refusal) + CU-051.prefail.json (conversion evidence).
+*)
+program EncoinsCoreAiken;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  require(EncoinsProofSignatureValid(ctx.TxInfo));
+  accept;
+end.

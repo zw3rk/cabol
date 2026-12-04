@@ -1,0 +1,74 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. OPSHIN-ORACLE.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * OpShin-flavored signature-authority oracle.
+      *
+      * Two actions:
+      *   UPDATE (action=0): the configured ORACLE-OWNER must sign,
+      *                      the new timestamp must strictly exceed
+      *                      the previous one, and at least
+      *                      MIN-UPDATE-GAP must have elapsed since
+      *                      LAST-UPDATED (rate limit).
+      *   READ   (action=1): anyone may consume the oracle datum.
+      *
+      * NB: the original example checked an oracle NFT among the
+      * input values; that requires a value-of-input-asset
+      * primitive which CABOL doesn't expose today. The
+      * signature-authority model gives equivalent security for a
+      * single-key oracle and exercises canonical CABOL primitives.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ORACLE.
+          05 WS-EARLIEST-NEXT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 ORACLE-DATUM.
+          05 ORACLE-OWNER      PIC X(28).
+          05 CURRENT-VALUE     PIC S9(18) USAGE COMP-5.
+          05 LAST-UPDATED      PIC S9(18) USAGE COMP-5.
+          05 MIN-UPDATE-GAP    PIC S9(18) USAGE COMP-5.
+      *
+       01 ORACLE-REDEEMER.
+          05 ACTION            PIC 9(1).
+             88 UPDATE-VALUE   VALUE 0.
+             88 READ-VALUE     VALUE 1.
+          05 NEW-VALUE         PIC S9(18) USAGE COMP-5.
+          05 NEW-TIMESTAMP     PIC S9(18) USAGE COMP-5.
+      *
+       01 SCRIPT-CONTEXT.
+          05 FILLER            PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-ORACLE.
+      *
+           EVALUATE TRUE
+              WHEN UPDATE-VALUE
+                 VALIDATE SIGNATURE OF ORACLE-OWNER
+                 IF NEW-TIMESTAMP <= LAST-UPDATED
+                    REJECT BECAUSE "Timestamp must increase"
+                 END-IF
+                 COMPUTE WS-EARLIEST-NEXT =
+                    LAST-UPDATED + MIN-UPDATE-GAP
+                 IF NEW-TIMESTAMP < WS-EARLIEST-NEXT
+                    REJECT BECAUSE "Update too frequent"
+                 END-IF
+
+              WHEN READ-VALUE
+                 CONTINUE
+
+              WHEN OTHER
+                 REJECT BECAUSE "Unknown oracle action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+
+       END CONTRACT OPSHIN-ORACLE.

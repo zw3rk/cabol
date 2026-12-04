@@ -1,0 +1,84 @@
+' RECORDED GAP (lane 99 r30 B3): anti-batching/value legs inexpressible (probe ABA-08-ctx-outputs.abas); strict unit economics.
+' unit-id: CU-035-cardano-foundation-template-token-transf
+' corpus-row: CC-0035
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: token-transfer/onchain/aiken/validators/token-transfer.ak
+' source-sha256: b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0035-adabasic
+' reviewer: queued
+
+' The source datum is ignored (spend takes Option<Data> and
+' ignores it, token-transfer.ak:26-27); the substantive deficit is
+' the value layer: the asset-presence test, target-asset-name check,
+' and anti-batching scan over the outputs need value inspection
+' and iteration, none sanctioned (ABA-13/ABA-20). A signer-only
+' template would accept the 4 anti-batching classes the source
+' rejects (class (c)), so no rewrite closes the gap. The
+' source-declared record plus DIM below is the record's located
+' anchor, refused with [ABAS-E2279] at the DIM line (CU-208
+' pattern); do not "fix" it by re-adding a USES DIM (that decodes
+' datums the source ignores while the value legs stay
+' inexpressible beyond the threshold predicates that spell per probe ABA-20-value-predicate.abas).
+
+CONTRACT FamilyTokenTransfer
+TARGET PlutusV3
+USES TokenTransferDatumV1
+
+TYPE TokenTransferDatum AS RECORD
+  receiver AS PaymentKeyHash
+  policy AS ByteString
+  assetName AS ByteString
+END TYPE
+
+VALIDATOR TokenTransfer
+    SPENDING CONTEXT Ctx
+    DIM TransferDatum AS TokenTransferDatum = Ctx.Datum
+
+    ' Single-asset receiver script (token-transfer.ak). The Aiken
+    ' validator is parameterised on (receiver, policy, assetName) so
+    ' each script address corresponds to one specific token. Validator
+    ' PARAMETERs exist (probe ABA-13-foreach-ok.abas binds three and
+    ' compiles), so every construct in the record is spelled; the triple
+    ' travels in the decoded datum instead (ABA-24
+    ' relocation; instance/trust-model change: parameter selection
+    ' moves to output-datum configuration).
+    '
+    ' Source spend policy: when the spent UTxO holds a token of the
+    ' expected policy, only the receiver may spend it, no output
+    ' leaving the script address may carry foreign policies or
+    ' unexpected asset names of the policy (anti-batching), and the
+    ' spent UTxO must actually hold the target asset name; UTxOs
+    ' lacking the expected policy are spendable by anyone (dust
+    ' escape hatch).
+    '
+    ' Value inspection is limited to the sanctioned asset predicates
+    ' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
+    ' (probe ABA-20-value-predicate.abas) and iteration to
+    ' bounded sanctioned-body scans (probe ABA-13-foreach-ok.abas; ABA-13
+    ' supports no general per-output scan), so the asset-presence test,
+    ' the target-asset-name check, and the anti-batching scan over the
+    ' outputs are inexpressible here (probe ABA-08-ctx-outputs.abas).
+    ' The Policy and AssetName datum fields record the instance
+' configuration, but no consuming leg can use them without the output/value machinery above (probe ABA-08-ctx-outputs.abas).
+    '
+    ' Posture (ABA-22 rung b, unreached — the DIM above refuses):
+    ' the receiver-signature leg is kept as the policy attempt;
+    ' what it owes (the value layer: asset-presence, target name,
+    ' anti-batching scan) is stated in the comments and in the lane
+    ' limitations. Net acceptance relation: RECORDED GAP — this
+    ' unit ships no artifact and claims no acceptance. The r29
+    ' relocation is withdrawn.
+    '
+    ' The source ignores its redeemer, so no CASE is needed, and the
+    ' catch-all else(_) fail for non-spend purposes rejects at the
+    ' SPENDING purpose constraint above.
+    REQUIRE TransferDatum.Receiver IN Ctx.Signers
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

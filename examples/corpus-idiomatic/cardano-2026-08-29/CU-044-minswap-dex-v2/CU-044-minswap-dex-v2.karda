@@ -1,0 +1,258 @@
+/ unit-id: CU-044-minswap-dex-v2
+/ corpus-row: CC-0044
+/ source-repo: https://github.com/minswap/minswap-dex-v2
+/ source-commit: c3293ad435792ba502f5a2b1691c6736e5f167e6
+/ source-path: validators/pool_validator.ak
+/ source-sha256: f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4
+/ license: GPL-3.0-only
+/ purpose: spending/withdrawing (two validators in one source file: the spending validate_pool over the Batching / UpdatePoolParameters / WithdrawFeeSharing redeemers, and the WithdrawFrom validate_pool_batching; only the spending endpoint has a locked combinator -- the withdrawing endpoint records the gap and registers no entry)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0044-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): every Batching/UpdatePoolParameters/WithdrawFeeSharing leg needs withdrawals, mint, input and output traversal with no locked form, so the pre-gap form rejected every source-shaped input including the credential-carrying Batching spend the source accepts (value-proven: r34 battery CU-044-minswap-dex-v2.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no withdrawals, mint or output views), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-044-minswap-dex-v2.prefail (gap proof vs
+/ the pre-gap form) and CU-044-minswap-dex-v2.json (refusal, CLAIM-VERIFIED).
+
+/ Minswap DEX V2 pool validators (validators/pool_validator.ak),
+/ translated onto the locked Karda surface (locked FC01 fixture
+/ layer: slash comments and q-shaped bindings). The source file
+/ declares two parameterized validators. validate_pool (22-138) is
+/ the pool-UTxO spending face, parameterized by the Authen minting
+/ policy id (24): it binds the spent input's ref from the Spend
+/ purpose (31-32) and dispatches a three-variant PoolRedeemer
+/ (types.ak:58-62). validate_pool_batching (141-391) is the batching
+/ stake face, parameterized by the same authen policy id and the
+/ pool payment credential (143-145): its purpose is WithdrawFrom of
+/ the pool's batching stake credential (151-154) and its redeemer is
+/ the record PoolBatchingRedeemer (types.ak:64-75: batcher_index,
+/ orders_fee, input_indexes, pool_input_indexes_opt, vol_fees); it
+/ takes no datum.
+/
+/ Spending endpoint, shared shape: every leg reads the transaction
+/ body and module helpers over amm_dex_v2/types, utils, and
+/ pool_validation. PoolDatum (types.ak:28-50) carries the batching
+/ stake credential, the two Asset records (policy id + asset name),
+/ total liquidity, both datum reserves, both base-fee numerators,
+/ the optional fee-sharing numerator, and the allow_dynamic_fee
+/ flag.
+/
+/ Arm obligations, stated here because none is expressible below.
+/ Batching (34-38): the transaction's withdrawals dict has the
+/ datum's pool_batching_stake_credential as a key (37) -- nothing
+/ else.
+/ UpdatePoolParameters(action) (39-93): the pool input is found by
+/ the purpose's ref (49); its address fixes the pool address
+/ (50-51); the GlobalSetting oracle is read from the reference
+/ inputs (52-56; pool_validation.ak:19-56: the reference input paid
+/ by ScriptCredential(authen_policy_id), holding exactly 1 of
+/ authen_policy_id / global_setting_asset_name #"4d534753"
+/ (utils.ak:29), with an inline GlobalSetting datum
+/ types.ak:329-343); the authorizer is picked by action (63-68:
+/ UpdatePoolFee -> pool_fee_updater, UpdateDynamicFee ->
+/ pool_dynamic_fee_updater, UpdatePoolStakeCredential ->
+/ pool_stake_key_updater); then four conjuncts (69-92):
+/ authorize_pool_license (utils.ak:518-547: PAMSignature -> the pkh
+/ is in extra_signatories; PAMSpendScript -> some input pays
+/ ScriptCredential(sh); PAMWithdrawScript -> withdrawals has_key
+/ Inline(ScriptCredential(sh))), has_only_pool_and_author
+/ (pool_validation.ak:536-576: exactly one pool-address input, and
+/ every input is key-witnessed, the pool, or the author's script),
+/ the mint is zero (84), and validate_update_pool_parameters
+/ (pool_validation.ak:219-334): a single pool output
+/ (get_single_pool_output 438-452), the pool input carries exactly
+/ 1 pool NFT #"4d5350" (utils.ak:23) and the pool value is unchanged
+/ (243-252), the output datum is an inline PoolDatum, and per action
+/ -- UpdatePoolFee (280-317): stake credential, both assets, total
+/ liquidity, both reserves, and allow_dynamic_fee unchanged, address
+/ unchanged, both new base-fee numerators in [5, 2000]
+/ (utils.ak:37,40), fee sharing None or in [1666, 5000]
+/ (utils.ak:58,61); UpdateDynamicFee (318-331): every datum field
+/ and the address unchanged (the dynamic fee rides the redeemer at
+/ batching time, not the datum); UpdatePoolStakeCredential (332):
+/ input datum == output datum verbatim.
+/ WithdrawFeeSharing (94-136): the same shape with the authorizer
+/ fee_sharing_taker (112), the same license / only-pool-and-author /
+/ zero-mint conjuncts (113-128), and validate_withdraw_fee_sharing
+/ (pool_validation.ak:349-422): single pool output, address and
+/ datum unchanged, pool input carries exactly 1 pool NFT
+/ (374-384), and the pool output value equals the pool input value
+/ plus the earned sharing on each side -- datum reserve minus value
+/ reserve, the ADA side netting out min_pool_ada 4500000
+/ (utils.ak:63) (396-421).
+/
+/ Withdrawing endpoint (141-391), unspellable face, obligations for
+/ the record: the global setting from the reference inputs
+/ (173-177) yields the authorized batchers list (178); the current
+/ time approximation demands both validity bounds finite with span
+/ <= 10*60*1000 ms and takes the midpoint, else fails (179-180;
+/ utils.ak:482-494); batcher_address = batchers[batcher_index]
+/ (184; utils.ak:190-209). Expect-and (185-197): the batcher is
+/ authorized (authorize_pool_license as above), input_indexes is
+/ non-empty with all bytes unique (utils.ak:405-412), and the mint
+/ is zero. Pool inputs/outputs are the inputs/outputs paying
+/ pool_payment_cred (199-216); order inputs are the rest, excluding
+/ the batcher's own credential by PAM kind (221-238); the redeemer's
+/ input_indexes order the order inputs (243-248); index count ==
+/ order-input count and pool-input count == pool-output count
+/ (250-255). Single-pool arm (258-295): every order type except
+/ SwapMultiRouting; vol_fees is a singleton; get_batching_pool
+/ (pool_validation.ak:58-217: inline PoolDatum both sides;
+/ total-liquidity pin optional here; stake credentials equal each
+/ other and the WithdrawFrom credential; address, assets, base
+/ fees, fee-sharing option, dynamic-fee flag equal; lp asset name =
+/ sha3_256 of the concatenated sha3_256 idents (utils.ak:95-107);
+/ both pool values reconstruct exactly as 1 pool NFT + reserves
+/ (ADA side minus min_pool_ada) + LP supply + min_pool_ada ADA;
+/ LP-supply delta == total-liquidity delta; trading-fee numerators
+/ = base + vol fee when allow_dynamic_fee and Some, vol in
+/ [0, 200], total in [5, 2000] (454-484)); and pool_state_out ==
+/ apply_orders (order_validation.ak:1268-1710: per order,
+/ max_batcher_fee > 0, 0 < used fee <= max, order lp asset == pool
+/ lp asset, and the expiry fence current_time_approximation <=
+/ expired_time when set (1308-1321), then a dispatch over the ten
+/ OrderStep variants plus Donation (types.ak:112-234), each
+/ validating the order outputs against the constant-product state
+/ transition with trading-fee and fee-sharing splits, consuming
+/ outputs in order). No pool input rejects (296). Multi-pool arm
+/ (297-388): exactly one order, and its step is SwapMultiRouting;
+/ the order datum is resolved from the tx datums (311-312;
+/ utils.ak:132-140); expect-and (327-355): max_batcher_fee > 0,
+/ 0 < order_fee <= max_batcher_fee, validate_order_receiver
+/ (order_validation.ak:1196-1215: output address == success_receiver;
+/ a script receiver additionally matches its ExtraOrderDatum via
+/ NoDatum/DatumHash/inline blake2b_256 (1185-1194)), the expiry
+/ fence, order lp asset == first routing's lp asset (324-325),
+/ minimum_receive > 0, pool-input count == routings count,
+/ pool_input_indexes unique, and at most 3 pools; the sorted pool
+/ inputs pair with pool outputs and vol_fees through
+/ get_batching_pool with the total-liquidity pin REQUIRED (356-378);
+/ and validate_swap_multi_routing_order (order_validation.ak:
+/ 1109-1183: asset in/out from the first/last routing directions;
+/ swap amount specific or all-minus-deducted with deducted >= 0;
+/ swap amount > 0; the amount chains through the pools
+/ (1019-1107); amount_out >= minimum_receive and the expected out
+/ value -- order in value minus batcher fee ADA minus swap amount
+/ plus amount_out -- equals order_out_value).
+/
+/ Mapping: the spendingValidator combinator owns the boundary -- the
+/ spending purpose stated at the call site, the spent-input identity
+/ the source recovers through the Spend purpose's ref (31-32, 49),
+/ and the required-Just decode of the spent PoolDatum matching the
+/ source's typed datum parameter (26-30). The redeemer is
+/ boundary-invisible: no redeemer reaches the policy (KRD-15(4)),
+/ so the three legs are unreachable, and a redeemer-blind policy is
+/ sound only if it holds for every redeemer the transaction could
+/ carry. No leg is expressible from [tx;datum]: Batching needs the
+/ withdrawals view (37), unsanctioned (KRD-15(6)); UpdatePoolParameters
+/ and WithdrawFeeSharing need input/reference-input/output
+/ traversal, find-input-by-ref, per-input payment-credential
+/ projections, output datums and values, and the mint view (49-51,
+/ 52-56, 84, 128), all unsanctioned (KRD-15(5)-(6)). The one
+/ nominally expressible form, authorize_pool_license's PAMSignature
+/ membership arm over extra_signatories (utils.ak:526), has its pkh
+/ operand read from the GlobalSetting datum carried by a reference
+/ script input -- unreachable -- so no sound accepting subset
+/ exists and no surrogate may state a rule the source does not make
+/ (the CU-214 rule). The legs share no expressible conjunct. Per
+/ the KRD-17 ladder the policy therefore states no rule and fails
+/ closed: a 0b result rejects every spend (the CU-110/CU-103
+/ posture). The obligation each leg owes is stated in the mapping
+/ comments above and in the lane limitations, not approximated.
+/
+/ Validator parameter: the locked combinator takes none and this
+/ surface has no sanctioned identity-literal spelling (KRD-12,
+/ KRD-19(3)), so authen_policy_id relocates into the datum module's
+/ constrType record as the appended field authenPolicyId -- an
+/ instance/trust-model change: parameter selection moves to
+/ output-datum configuration. No expressible leg reads it (it gates
+/ the global-setting reference input's script credential and the
+/ LP/pool-asset policy ids), so it rides the record for shape
+/ fidelity; the appended 11th field makes the required-Just decode
+/ fail on real 10-field Minswap pool datums -- a consequence of the
+/ relocation, recorded (the CU-214 precedent), moot under the
+/ fail-closed posture.
+/
+/ PoolDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares PoolDatum
+/ as constrType tag 0 with the ten source fields in source order
+/ (types.ak:28-50) -- poolBatchingStakeCredential (the
+/ StakeCredential sum, carried opaque), assetA and assetB (nested
+/ Asset records: policyId + assetName), totalLiquidity, reserveA,
+/ reserveB, baseFeeANumerator, baseFeeBNumerator (integers),
+/ feeSharingNumeratorOpt (optional integer), allowDynamicFee
+/ (boolean) -- plus the relocated authenPolicyId (byte string)
+/ appended last. Only PubKeyHash and POSIXTime field spellings are
+/ attested on the locked contract, and PoolDatum carries neither:
+/ the sum, nested-record, integer, option, boolean, and byte-string
+/ spellings are owned by the module record and the gaps are
+/ recorded in the lane limitations (the adjudicated
+/ CU-011/CU-019/CU-103/CU-144 module convention). No policy leg
+/ reads any field, so they are declared for datum-shape fidelity
+/ only.
+/
+/ Net acceptance relation: strictly stronger than the source -- the
+/ artifact admits no spend (empty acceptance set, liveness loss
+/ only), while the source admits Batching spends whose transaction
+/ carries a withdrawal at the pool's batching stake credential,
+/ authorized UpdatePoolParameters and WithdrawFeeSharing spends
+/ meeting the parameter-validation invariants above, and (on the
+/ withdrawing endpoint, which has no face here at all) batcher-
+/ executed order batches. The required-Just decode also adds a
+/ well-formed-datum requirement on the spending face the source
+/ shares via its typed datum argument (the CU-212 precedent), and
+/ the relocated field narrows the decode further as recorded above.
+
+imports:`PlutusV3`PoolDatumV1;
+
+/ Pure business logic receives checked TxInfo and PoolDatum values.
+/ The source's three redeemer legs have disjoint obligations and
+/ every leg needs unsanctioned views end to end, so no rule is
+/ stated and every spend rejects.
+poolLogic:{[tx;datum]
+  / Batching (34-38): the withdrawals dict must carry the datum's
+  / pool_batching_stake_credential -- the withdrawals view is
+  / outside the locked contract.
+  / UpdatePoolParameters (39-93): pool input by purpose ref (49);
+  / GlobalSetting oracle from a reference script input paid by the
+  / authen policy and holding its #"4d534753" token (52-56);
+  / authorizer by action (63-68); license authorization
+  / (utils.ak:518-547); only-pool-and-author inputs
+  / (pool_validation.ak:536-576); zero mint (84); and the
+  / parameter-validation invariants (pool_validation.ak:219-334)
+  / over the single pool output's inline datum.
+  / WithdrawFeeSharing (94-136): the same conjuncts with the
+  / fee_sharing_taker authorizer (112) and the earned-sharing
+  / value equation (pool_validation.ak:349-422).
+  / The redeemer, the withdrawals/mint views, the input and
+  / reference-input and output traversals, the output-datum reads,
+  / and the address-credential projections are all outside the
+  / locked contract (recorded gaps); a surrogate condition would
+  / state a rule the source does not make, so the policy states
+  / none. Fail closed: a 0b result rejects every spend of the pool
+  / UTxO.
+  require["the withdrawals dict carries the pool batching credential and the pool output value is preserved (recorded gap: no withdrawals/output views)";
+    BatchingWithdrawalAndValuePreserved[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's typed datum parameter (26-30)
+/ matches the required-Just decode; the spent-input identity it
+/ recovers through the Spend purpose's ref (31-32, 49) is boundary
+/ work. The withdrawing endpoint (141-391) has no locked combinator
+/ (KRD-15(2)): no entry is registered for it -- the no-export
+/ posture (KRD-17, the CU-084/CU-060/CU-089 precedent) -- and its
+/ obligations live in the mapping comments above.
+compiledValidator:PlutusV3.spendingValidator[
+  PoolDatumV1.PoolDatum;
+  poolLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

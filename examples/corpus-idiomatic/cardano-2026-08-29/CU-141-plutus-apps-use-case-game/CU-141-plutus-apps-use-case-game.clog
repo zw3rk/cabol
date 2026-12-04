@@ -1,0 +1,128 @@
+% unit-id: CU-141-plutus-apps-use-case-game
+% corpus-row: CC-0141
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs
+% source-sha256: 7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0141-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Guessing game, the Alonzo version (source module doc Alonzo.hs:21-29):
+% a guessing game that avoids the state-machine library. The locker pays
+% an arbitrary value to the script address with a datum carrying the
+% sha2_256 digest of a secret string (lock endpoint Alonzo.hs:166-171,
+% mustPayToTheScriptWithDatumInTx at 170); the digest itself is computed
+% off-chain by hashString (135-136), so the on-chain datum is the
+% precomputed digest. The guesser spends that output presenting the clear
+% secret as the redeemer (guess endpoint 174-186, spendUtxosFromTheScript
+% redeemer 183, clearString 140-141). The typed validator (gameInstance
+% 109-113) fixes DatumType = HashedString and RedeemerType = ClearString
+% (ValidatorTypes Game, 96-99); both are bare newtypes over
+% BuiltinByteString (82-83, 87-88), i.e. plain on-chain bytestrings with
+% no constructor structure.
+%
+% purpose: spending - the only on-chain script this file defines is the
+% game spending validator (gameInstance 109-113 via
+% V2.mkTypedValidatorParam; the redeemer-consuming spend is
+% spendUtxosFromTheScript, 183); a full read of the pinned file found no
+% minting policy. Any non-spending purpose is ordinary clause failure of
+% the spending_script head (LD-D1, CLG-03).
+%
+% The entire on-chain policy is mkValidator (119-121) = isGoodGuess
+% (123-125): accept iff sha2_256 of the ClearString guess equals the
+% HashedString digest. Both halves of that check are inexpressible on
+% the locked surface, and neither may be silenced (CLG-15): the hash
+% equality has no locked relation (sha256_eq/2 is pre-lock FC06 surface
+% only, FC06 dispatch.clog:12,23 - the locked surface attests no
+% sha2_256 or byte-equality relation), and the redeemer payload has no
+% binding form (CLG-15 redeemer-payload gap). ClearString being a bare
+% bytestring, there is not even a constructor tag for tx_redeemer_constr
+% tag dispatch, so no tag fact is fabricated (the FC06 preimage and the
+% CU-021 GUESS shapes both ride a Constr tag this source lacks). The
+% digest operand is likewise unreachable as a typed value: HashedString
+% is a bare newtype bytestring and datum schemas come only from imported
+% datum modules with constructor compounds (CLG-15), so no datum module
+% is imported (the CU-148 convention) and the datum slot rides as the
+% named ignore _Datum, schema-checked completely (LD-D1, CLG-05).
+%
+% Posture (CLG-17, whole-policy rung (b)): fail-closed. A clause that
+% accepted without the guess check would authorize spending the locked
+% value (lockArgsValue, 151) with no secret knowledge - a drain - so
+% documented fail-open (rung (c)) is unavailable: the source conditions
+% acceptance on preimage knowledge, it is not a no-op-ish accept. The
+% spending purpose is still spelled structurally in the clause head (the
+% spending narrowing IS attested on this surface, unlike CU-137's
+% unattested minting), gated by the declared-without-clauses carrier
+% guess_verified/1 (the CU-135/CU-123 fail-closed carrier pattern), which
+% yields no solutions, so no admissible context matches and the exported
+% entry rejects every transaction (a solution accepts, no solution
+% rejects, LD-D1). Net acceptance relation against the source (CLG-17):
+% strictly stronger than the source - every context rejects here,
+% including every spend the source conditionally accepts (one whose
+% clear redeemer hashes to the datum digest), and nothing is accepted
+% where the source rejects; fail-closed, never a manufactured accept.
+%
+% Validator parameter (CLG-19.3): GameParam (72-77, lifted 80) carries
+% gameParamPayeePkh and gameParamStartTime, but the validator ignores it
+% (mkValidator _ hs cs _, 121) and the source documents it as
+% script-address parameterization only (115-118, gameAddress 102-103):
+% it has no on-chain policy content to relocate, so no deployment fact,
+% no literal, and no extra datum fields are fabricated (CLG-10,
+% CLG-19.3; the same reading as the CU-141 pascard/adabasic siblings).
+% The on-chain policy carries no signer, validity-interval, value,
+% output, or mint constraint; none is added. No traversal_bound is
+% declared because no clause enumerates signatories - unused bounds are
+% located errors (LD-D2, CLG-13; the CU-123/CU-137 precedent).
+%
+% Off-chain remainder: LockArgs/GuessArgs (144-163), the lock and guess
+% endpoints with their yieldUnbalancedTx balancing/submission and the
+% fundsAtAddressGeq wait (166-186), findSecretWordValue/secretWordValue
+% (189-197), the recursive selectList contract loop (199-202), covIdx
+% (129-131), and the address/instance helpers (101-113) are wallet/PAB
+% client logic with no on-chain locked-surface counterpart (the CU-148
+% convention); the clause below is the complete on-chain translation.
+%
+% Skeleton notes (CLG-02): no datum module is imported (bare-newtype
+% bytestring datum, no compound form on this surface; the carrier spells
+% no datum decode); no traversal_bound (no signer enumeration); the one
+% helper carries LD-D3 directive declarations (CLG-12:
+% authority-sanctioned supplemental forms, not fixture-attested).
+% Locked-form artifact: accepted-pending-route per A6 - today's check
+% route still rejects the locked fixture surface (style guide read-first
+% item 1, HARNESS.md baseline 2026-09-22); per the work order this lane
+% ran no builds, parsers, or compilers - the controller verifies.
+
+:- module(cu141_plutus_apps_use_case_game, [game_guess/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(game_guess/1).
+
+% Carrier for the gapped guess check (sha2_256 of the clear redeemer
+% equals the datum digest - see header): declared, never defined, the
+% CU-135/CU-123 fail-closed carrier. Its real operands (the redeemer
+% payload bytes and the bare-bytestring datum digest) have no typed
+% carrier position on this surface; it consumes the tx info as its
+% context operand (LD-D3). semidet is consistent with a relation that
+% yields no solutions.
+:- predicate(guess_verified/1).
+:- argument(guess_verified/1, 1, tx_info, in).
+:- determinism(guess_verified/1, semidet).
+
+% The head exposes the complete outer V3 path used by this validator
+% (CLG-04): spending purpose, with _Redeemer and _Datum as named ignores
+% (the source pattern-matches neither on-chain - mkValidator _ hs cs _,
+% 121; the schema still validates those positions completely, LD-D1,
+% CLG-05). With guess_verified/1 yielding no solutions, this clause
+% matches no admissible context: the exported entry rejects everything
+% (LD-D1; net relation in the header).
+game_guess(
+    script_context(TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef, _Datum))
+) :-
+    guess_verified(TxInfo).

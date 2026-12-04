@@ -1,0 +1,35 @@
+battery: /tmp/CU-030.prefail.json
+unit: CU-030-cardano-foundation-template-simple-trans  corpus-row: CC-030
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala", "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateSimpleTransfer
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-030.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x24, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 6 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-Deposit-valid                       expect=accept default=reject o1=reject MISMATCH
+  why: source accepts: owner-signed Deposit(amount) with positive amount, exactly one own input/output, value and datum preserved (SimpleTransferValidator.scala:64-78); artifact rejects payload-bearing redeemers at dispatch (exact arity 0)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-030.prefail/prog-default.uplc:79:149: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-030.prefail/prog-o1.uplc:186:385: Evaluation error: Encountered error term
+row reject-payloadless-Deposit                 expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: payload-less Constr 0 [] fails Action decode (Deposit needs amount); artifact accepts owner-signed
+  default exit=0 tail: ({cpu: 7671290 | mem: 36463})
+  o1 exit=0 tail: ({cpu: 39212310 | mem: 156814})
+row reject-Withdraw-wrong-signer               expect=reject default=reject o1=reject OK
+  why: source rejects: payload-less redeemer fails decode; artifact rejects: recipient did not sign
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-Deposit-valid mismatch (default=reject o1=reject)
+  - row reject-payloadless-Deposit mismatch (default=accept o1=accept)

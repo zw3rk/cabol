@@ -1,0 +1,76 @@
+' RECORDED GAP (lane 99 r24): mint policy needs tx.mint lookup, single-token match and upper-bound deadline (MintingPolicy.scala:81-97); the surface refuses the projection below.
+' unit-id: CU-227-scalus-starter-hello-cardano
+' corpus-row: CC-0227
+' source-repo: scalus3/scalus-starter
+' source-commit: 8b2a87ea971a12155c55b54ef99d6a785b64e420
+' source-path: src/main/scala/starter/MintingPolicy.scala
+' source-sha256: 73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a
+' license: unknown
+' purpose: minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0227-adabasic
+' reviewer: queued
+CONTRACT FamilyScalusHelloMinting
+TARGET PlutusV3
+
+VALIDATOR MintHelloToken
+    SPENDING CONTEXT Ctx
+    DIM MintedTokens AS Integer = Ctx.Mint
+
+    ' Parameterized "Hello Cardano" minting policy (Scalus starter,
+    ' MintingPolicy.scala). Configuration arrives as a
+    ' MintingConfig(adminPubKeyHash, tokenName) script parameter
+    ' baked in at deployment (:24-28, decoded at :120-121), so it is
+    ' part of the script hash: the policy id of the minted tokens.
+    ' The mint endpoint (:73-98) requires, for every mint or burn:
+    ' - the mint under the policy's own id carries exactly one
+    '   token-name entry (:81, :85-94; anything else fails with
+    '   "Multiple tokens found");
+    ' - that entry's name equals the configured tokenName
+    '   ("Token name not found", :87);
+    ' - when the amount is positive -- a mint -- the transaction
+    '   validity range carries a finite upper bound ("Must have
+    '   finite upper bound", :91) at or before mintDeadline
+    '   1893456000000 POSIX milliseconds, 2030-01-01 00:00:00 UTC
+    '   ("Minting deadline passed", :50, :92); a burn (negative
+    '   amount) is allowed at any time (:88-89); and
+    ' - the transaction is signed by the configured admin key
+    '   ("Not signed by admin", :97).
+    ' The redeemer is accepted but unused (:114-119).
+    '
+    ' None of that policy is expressible on this surface. Only the
+    ' SPENDING CONTEXT boundary exists here; the minting purpose is
+    ' the first gap. RECORDED GAP (lane 99 r27): this unit ships no
+    ' artifact. Check and compile (default and -O1) refuse with
+    ' [ABAS-E2279] at line 19 ("initialized DIM has no checked (probe ABA-03-bare-datum.abas)
+    ' lowering for this shape"): the Ctx.Mint projection at line 19
+    ' (DIM MintedTokens AS Integer = Ctx.Mint) has no checked (probe ABA-03-bare-datum.abas)
+    ' lowering. Per the line-1 guard, the mint policy still needs
+    ' the tx.mint lookup, the single-token match, and the
+    ' upper-bound deadline; the source guard stands. There is no
+    ' mint-value access, no projection of the script's own policy
+    ' id, no list decomposition to enforce the single-entry shape,
+    ' and no quantity comparison for the mint/burn split. The
+    ' deadline leg reads the validity range's upper bound
+' (tx.validRange.to), which has no spelling on this surface beyond the attested ValidityEnd<bound fence (ABA-21-validity-end-fence.abas)
+    ' (ABA-20): Ctx.ValidityStart is the lower bound, which the
+    ' source never reads, so the deadline cannot be restated on the
+' bound this surface exposes, and no sanctioned constant-literal spelling beyond legacy-body integer literals (ABA-20-let-arith.abas, FAM-2)
+    ' exists for 1893456000000 either (FAM-2). MintingConfig is a
+    ' deployment-time parameter, not a datum: the locked surface
+' has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas, and relocating it into a
+    ' spender-supplied datum would move baked-in configuration into
+    ' transaction data, changing the policy (ABA-24), so it is not
+    ' relocated and no USES/DIM appears; with the admin key thus
+    ' unavailable, the one signer leg (isSignedBy, which would
+    ' otherwise spell as IN Ctx.Signers, ABA-15) is unreachable.
+    '
+    ' Net relation: the source accepts a mint or burn only when
+    ' exactly the configured token moves under its own policy id,
+    ' mints stay before the 2030 deadline via the validity interval,
+    ' and the admin has signed; this unit ships no artifact (see the
+    ' RECORDED GAP note above), so no acceptance is claimed here.
+    REJECT "hello cardano mint policy cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

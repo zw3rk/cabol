@@ -1,0 +1,24 @@
+program FamilyGiftSimple;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  GiftDatum = record
+    beneficiary: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: GiftDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as GiftDatum;
+
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  accept
+end.

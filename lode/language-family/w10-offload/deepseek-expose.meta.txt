@@ -1,0 +1,3 @@
+out=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//model-fleet-501/deepseek-20260808-114503/response.md
+meta=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//model-fleet-501/deepseek-20260808-114503/meta.env
+logdir=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//model-fleet-501/deepseek-20260808-114503

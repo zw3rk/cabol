@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-09/CU-166.json
+unit: CU-166-plinth-plutarch-comparison-certifying-vo  corpus-row: CC-0166
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Certifying/Contracts/Certifying.hs", "note": "sole certifying endpoint (Certifying.hs); no locked certifying combinator exists, so no entry is registered (KRD-15(2), KRD-17 no-export posture)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

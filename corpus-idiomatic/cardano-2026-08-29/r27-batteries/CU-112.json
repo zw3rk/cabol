@@ -1,0 +1,67 @@
+{
+ "unit": "CU-112-opshin-example-vesting",
+ "corpus_row": "CC-0112",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/vesting.py",
+  "note": "fetched at pinned commit; validator: beneficiary sig + deadline_reached (contains(make_from(deadline), range))",
+  "fetched_blob_sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-after-closed",
+   "expect": "accept",
+   "why": "source accepts: beneficiary sig, deadline<=from (vesting.py deadline_reached via contains(make_from(deadline)))",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))"
+  },
+  {
+   "name": "accept-at-closed",
+   "expect": "accept",
+   "why": "source accepts: tick-exact deadline<=from(T==T); unit StartsAtOrAfter inclusive",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))"
+  },
+  {
+   "name": "accept-open-at",
+   "expect": "accept",
+   "why": "source accepts: open lower T reads contained (from.lo closed <= valid.lo open); unit agrees (measured)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))"
+  },
+  {
+   "name": "reject-before",
+   "expect": "reject",
+   "why": "source rejects: deadline>from; owner arm absent (single-purpose spending)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))"
+  },
+  {
+   "name": "reject-nosig",
+   "expect": "reject",
+   "why": "source rejects: beneficiary signature missing",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))"
+  },
+  {
+   "name": "reject-no-datum",
+   "expect": "reject",
+   "why": "source rejects: resolve_datum_unsafe fails; unit datum binding fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-bad-datum-tag",
+   "expect": "reject",
+   "why": "source rejects: datum decode fails on Constr 1; unit cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [B #42424242424242424242424242424242424242424242424242424242, I 1000]]]]))"
+  },
+  {
+   "name": "reject-minting-purpose",
+   "expect": "reject",
+   "why": "source rejects: asserts Spending; unit Spending cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "PARTIAL",
+ "disclosure": "unit header + LIMITATIONS.md pascard section: open-lower-bound one-tick grain (route reads open b as b+1; open deadline-1 accepted here, rejected by source); matched subset = closed bounds exact + open b>=deadline + datum/purpose rejections",
+ "reason": "8/8 subset rows match at default and -O1; one-tick open-bound divergence disclosed, outside battery",
+ "superseded_by": "r31-batteries/CU-112.json (lane 88 r31 review-r30 B1: rebuilt against the OpShin hash-tag datum (record constr 1441327542); this r27 battery covered the tag-0 artifact datum shape only and mis-scored the off-tag row)"
+}

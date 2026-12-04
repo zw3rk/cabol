@@ -1,0 +1,8 @@
+=== START test-golden-sourcemaps: make test-golden-sourcemaps ===
+Testing sourcemap generation against golden files...
+[0;34mRunning Sourcemap Golden Tests[0m
+==================================
+[0;34mBuilding compiler...[0m
+[0;31mFailed to build compiler[0m
+make: *** [Makefile:186: test-golden-sourcemaps] Error 1
+RESULT test-golden-sourcemaps FAIL rc=2 dur=1s

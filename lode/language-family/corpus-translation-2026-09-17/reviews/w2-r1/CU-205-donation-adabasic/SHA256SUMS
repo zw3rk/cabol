@@ -1,0 +1,46 @@
+# SHA256SUMS — W2 review round 1, cell CU-205-donation x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; ask-pinned review date 2026-09-22
+#   (review provider per the user's 2026-09-24 third substitution, CLAUDE.md)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc72c54f25a4438a6d71754546eabaf98
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Campaign ledgers (campaign.lock.json, catalogue-map.jsonl, units.jsonl, coverage.jsonl, review-log.jsonl, STATUS.md) were
+# NOT read, NOT hashed, NOT written — the ask's no-touch law; lane-id/date reconciliations (REVIEW.md O-1/O-2) stay with the controller.
+# Parse route reproduced this session: _build/install/default/bin/adabasic parse <artifact> -> exit 1,
+#   <artifact>:60:1: [ABAS-E2101] TARGET requires a dotted target name  (byte-identical to VERIFICATION.md adabasic entry);
+#   control run on the locked fixture: -> exit 1, fixture:2:1 same diagnostic (route rejects the locked surface itself).
+#
+# --- artifact and unit companions (this cell; read-only, unmodified) ---
+78b1972030e4e0100853927480c2e267a21b6ffae823b2d22c1835cc9adfbb1c  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.abas
+61f5bfc501b80e9ce6edf723d855ea2b9a4ba403aa7a18119a3dd9e0ad190462  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/SOURCE.md
+814214a5db9645d78e006c2df5ddf7261e3fa43e239529af22dfe219ec8f07ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/LIMITATIONS.md
+3a0828963174cc354f2c99a2f27754fff3ec86d1b203d9933e9f8c53e7f447ad  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/VERIFICATION.md
+#
+# --- sibling artifacts of the same unit (other lanes' work; pinned as read, not reviewed here) ---
+c05e492e5f480cc3290535c123ab446a22e20a3ac46a9c1590f4e853601bc81c  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.cabol
+ac82fed8dbaa7ae4e02c56c89276a3ce7a95e668fba754e55be33aa697e4ec3e  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.clog
+e9e11096e1dccfdc77b94fd10a33cdb236975a0ffc3a1d7cdf9dac037c3def79  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.karda
+7460aef28d120e72de4c6a815e9fc7d4aa11c08fb00b9e3f9fd2eb8c5e8c8890  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.pascard
+#
+# --- accepted reject-all precedent cited in REVIEW.md (posture convention; current bytes as read this session) ---
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+#
+# --- locked surface / language / campaign authority ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# locked fixture hash == the pin recorded in sections/adabasic.md:9 (fixture unmodified)
+#
+# --- pre-lock canonical examples (DON'T-form comparison only; naming/layout authority) ---
+d0811d5d296e3773205a3b6ea461c1974bf0705821ef684be783310ba8583a90  examples/family/contracts/FC00-always-accept/adabasic/port.abas
+ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc  examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+#
+# --- parse executable used for the reproduced gate (symlink _build/install/default/bin/adabasic -> this exe; exe mtime Sep 14 08:45 postdates the newest src/adabasic commit a9e0cadcf 2026-09-13 14:35) ---
+311857eb53c5e4926548cc64a4a1b4269e80c494dda03c6cda89be40572a79af  _build/default/src/adabasic/adabasic_main.exe
+#
+# --- corpus source of record (read + hashed only, never executed; under the campaign corpus_root) ---
+51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/donation/contracts/donation.hl
+f596b93e2d51108bb2f6a7a66ca32ab5d37822a38bf25504dde7fe94a6c3868a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/LICENSE
+# donation.hl sha256 51c0f129... == artifact header :6 == SOURCE.md:9 == the review ask's stated pin; LICENSE is MIT (A8 clean)

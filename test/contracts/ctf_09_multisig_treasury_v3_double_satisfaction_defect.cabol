@@ -1,0 +1,107 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-09-MULTISIG-TREASURY-V3-DOUBLE-SATISFACTION-DEFECT.
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * 09_multisig_treasury_v3/validators/validation_token.ak.
+      *
+      * The v3 multisig requires the validation token to be burned in
+      * the Use branch, fixing the token-escape path from v2. The
+      * validation-token minting policy still has a double-satisfaction
+      * bug: when minting one token, it checks that some multisig script
+      * output contains a validation token and has a signer-valid datum.
+      * It does not prove that this token is the newly minted token.
+      * A Sign transaction can preserve the existing validation token in
+      * the continuing multisig output while sending the newly minted
+      * token to an attacker-controlled address.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT MULTISIG-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-MINTED-TOKEN        PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-MULTISIG-OUTPUTS    PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-MULTISIG-TOKEN      PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-ATTACKER-TOKEN      PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TOKEN-TRANSACTION.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+          10 SCR-MINT-VALUE-POLICIES OCCURS 1 TIMES.
+          10 SCR-MINT-VALUE-TOKENS OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+      *
+
+       05 TOKEN-REDEEMER.
+          10 VALIDATION-TOKEN-NAME PIC X(56) USAGE ASSET-NAME.
+          10 UPDATED-SIGNED-USERS USAGE DATA.
+          10 ATTACKER-ADDRESS     USAGE DATA.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM VALIDATION-TOKEN-MINT-CAN-BE-STOLEN.
+          FOR MINTING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF MINT CONTAINING ASSET CURRENT-POLICY-ID
+                    VALIDATION-TOKEN-NAME OF TOKEN-REDEEMER
+                 TOTAL-QUANTITY 1
+             AND OUTPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+                WITH DATUM-FIELD 3 EQUAL TO
+                     UPDATED-SIGNED-USERS OF TOKEN-REDEEMER
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+                CONTAINING ASSET CURRENT-POLICY-ID
+                                 VALIDATION-TOKEN-NAME OF TOKEN-REDEEMER
+                TOTAL-QUANTITY 1
+             AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF TOKEN-REDEEMER
+                CONTAINING ASSET CURRENT-POLICY-ID
+                                 VALIDATION-TOKEN-NAME OF TOKEN-REDEEMER
+                TOTAL-QUANTITY 1
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           MOVE FUNCTION VALUE-OF-MINT-ASSET
+                (CURRENT-POLICY-ID, VALIDATION-TOKEN-NAME)
+                TO WS-MINTED-TOKEN.
+           IF WS-MINTED-TOKEN IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one minted validation token"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING MULTISIG-SCRIPT
+                RETURNING WS-MULTISIG-OUTPUTS.
+           IF WS-MULTISIG-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one multisig continuation"
+           END-IF.
+
+           CALL "sum-output-value-at-script"
+                USING MULTISIG-SCRIPT
+                      CURRENT-POLICY-ID
+                      VALIDATION-TOKEN-NAME
+                RETURNING WS-MULTISIG-TOKEN.
+           IF WS-MULTISIG-TOKEN IS NOT EQUAL TO 1
+              REJECT BECAUSE "multisig continuation lacks validation token"
+           END-IF.
+
+           CALL "sum-output-value-at-address"
+                USING ATTACKER-ADDRESS
+                      CURRENT-POLICY-ID
+                      VALIDATION-TOKEN-NAME
+                RETURNING WS-ATTACKER-TOKEN.
+           IF WS-ATTACKER-TOKEN IS NOT EQUAL TO 1
+              REJECT BECAUSE "new validation token was not stolen"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT CTF-09-MULTISIG-TREASURY-V3-DOUBLE-SATISFACTION-DEFECT.

@@ -1,0 +1,106 @@
+% unit-id: CU-095-mesh-nft-minting-machine
+% corpus-row: CC-0095
+% source-repo: MeshJS/mesh
+% source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+% source-path: packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak
+% source-sha256: b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021
+% license: Apache-2.0
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0095-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Mesh plutus-NFT minting machine (source plutus_nft.ak): a pure minting
+% policy parameterized by collection_name (ByteArray) and oracle_nft
+% (PolicyId) with one mint handler and else(_) { fail } (source lines
+% 18-19, 38-40) - any non-minting purpose fails. RMint arm (source lines
+% 21-32): the transaction must carry EXACTLY ONE input holding an asset
+% under the oracle_nft policy (expect [auth_input] =
+% inputs_with_policy(inputs, oracle_nft), source line 23); that input's
+% output datum must be inline (expect InlineDatum(input_datum), source
+% line 24) and decode as the oracle's OracleDatum (count, lovelace_price,
+% fee_address - oracle.ak:21-25, same workspace), taking its count (source
+% line 25); the minted asset name is the parameter collection_name
+% concatenated with " (", the decimal bytes of count, and ")" (source
+% lines 26-30, vodka_converter.convert_int_to_bytes); and the tx mint must
+% be exactly that single token at quantity 1 (only_minted_token(mint,
+% policy_id, asset_name, 1), source line 31) - fail_mint_with_mix (source
+% lines 89-111) pins that one extra mint under a DIFFERENT policy also
+% fails, so the helper constrains the whole mint field, not just this
+% policy. RBurn arm (source line 34): check_policy_only_burn(tx.mint,
+% policy_id) - the source's burn tests pin that every asset quantity under
+% the policy must be negative (success_burn lines 113-123,
+% success_burn_with_other_minting lines 125-135 - which mints the same
+% mock policy twice, both -1 - fail_burn_with_mint lines 137-147,
+% fail_burn_with_mix lines 149-160); no test in this file pins the
+% cross-policy behavior, so none is claimed here. The helper semantics
+% above are reconstructed from the pinned tests inside the hashed source:
+% the vodka/mocktail helper modules ride in the sidan-lab/vodka 0.1.1-beta
+% dependency (aiken.toml/aiken.lock) and are not vendored in the corpus
+% body.
+%
+% purpose is minting and is preserved. The locked head schema attests only
+% spending_script (fixture family_vesting_claim.clog:14); a minting-purpose
+% constructor (a would-be minting_script/1) is unattested in every
+% canonical .clog (the CU-005/CU-084/CU-016/CU-050/CU-201/CU-052 recorded
+% disposition), and giving the entry a spending_script head would swap the
+% purpose and fail-open under a purpose this validator never runs - so the
+% entry declares no purpose-bearing head at all: no clause exists, hence
+% no ScriptInfo position appears; the purpose is preserved in this header
+% and never swapped to spending_script (the CU-052 disposition).
+%
+% Locked-surface expressibility (CLG-15): the whole mint body rides on
+% context relations with no attested locked form - the tx-input value scan
+% for the single oracle-policy asset, the inline-datum read of another
+% input's output, the foreign-input OracleDatum decode, the byte-array
+% concatenation and int-to-decimal-bytes conversion that builds the asset
+% name, and the tx mint field itself (unexposed - the CU-084/CU-201
+% recorded gap). No leg of either arm is expressible, so the posture is
+% the CLG-17 whole-policy rung (b): reject-all - export_validator declares
+% the entry, both redeemer tag facts are kept, and NO clause selects
+% either (the CU-017 inexpressible-leg pattern; CU-052 whole-policy
+% precedent); a solution accepts, no solution rejects (LD-D1). Net
+% acceptance relation (CLG-17): strictly stronger than the source - every
+% context rejects where the source conditionally accepts (the
+% oracle-authenticated one-token mint and the policy-scoped pure burn),
+% and nothing is accepted where the source rejects. Fail-closed is the
+% faithful posture: accepting without the gapped oracle-authentication,
+% exact-name and exact-mint checks would authorize unverified NFT
+% issuance.
+%
+% Parameters (CLG-19.3): collection_name (ByteArray) and oracle_nft
+% (PolicyId) are deployment-applied validator parameters; every leg that
+% would consume them is a recorded gap, so they have no cardalog call site
+% here - values are fixed at deployment and no literal is fabricated
+% (CLG-10, CLG-19.3).
+%
+% Skeleton notes (CLG-02): no datum module is imported because the policy
+% reads a foreign input's datum, not a spent datum, and no clause consumes
+% a datum schema (CU-084/CU-052 precedent); no traversal_bound is declared
+% because no clause enumerates signatories - unused bounds are located
+% errors (LD-D2, CLG-13); the source has no signer or validity-interval
+% constraint and none is added. The redeemer tags carry LD-D3 directive
+% declarations (CLG-12 authority-sanctioned supplemental forms, unattested
+% in the canonical .clog sources - noted). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22).
+
+:- module(cu095_mesh_nft_minting_machine, [plutus_nft_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(plutus_nft_mint/1).
+
+% MintPolarity constructor tags follow declaration order (source lines
+% 13-16): RMint = Constr 0, RBurn = Constr 1. The tag facts are kept per
+% the CLG-17 reject-all posture; no clause selects either.
+:- predicate(rmint_tag/1).
+:- argument(rmint_tag/1, 1, integer, in).
+:- determinism(rmint_tag/1, semidet).
+:- predicate(rburn_tag/1).
+:- argument(rburn_tag/1, 1, integer, in).
+:- determinism(rburn_tag/1, semidet).
+
+rmint_tag(0).
+rburn_tag(1).

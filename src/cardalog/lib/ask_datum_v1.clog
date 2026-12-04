@@ -1,0 +1,1 @@
+:- constructor(ask_datum, 0, ask_datum(list(datum), payment_key_hash)).

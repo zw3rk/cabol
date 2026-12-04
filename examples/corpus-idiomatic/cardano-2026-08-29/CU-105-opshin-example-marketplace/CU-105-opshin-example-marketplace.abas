@@ -1,0 +1,89 @@
+' unit-id: CU-105-opshin-example-marketplace
+' corpus-row: CC-0105
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/marketplace.py
+' source-sha256: 3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-105-adabasic
+' reviewer: queued
+
+' OpShin marketplace (examples/smart_contracts/marketplace.py, spending
+' validator): one listed UTxO whose datum is a Listing of the price in
+' lovelace, the vendor Address, and the owner PubKeyHash (Listing,
+' :6-14); the redeemer is Buy or Unlist (ListingAction, :17-29). Every
+' spend must consume exactly one UTxO at the contract's own address
+' (check_single_utxo_spent, :41-47, applied at :68) - the guard against
+' unlocking two listings in one transaction. Buy must pay the vendor at
+' least the listed price in lovelace (check_paid, :32-38, applied at
+' :71); Unlist requires the owner's signature (check_owner_signed,
+' :50-53, applied at :73).
+
+' Expressible subset, mapped: the Spending-purpose assert (:64) and
+' resolve_spent_utxo (:65) are the SPENDING CONTEXT line (LD-A3 binds
+' the spent UTxO and rejects a non-Spending purpose there);
+' own_datum_unsafe plus check_integrity(datum) (:58-59) is the typed
+' DIM (a missing or malformed datum rejects at the DIM, CU-112
+' mapping). The owner-signature leg is the sanctioned typed membership
+' (ABA-15): Owner is a PubKeyHash, so no address-to-key resolution is
+' needed (unlike the mesh marketplace's Address-typed seller, CU-094).
+'
+' Fail-closed leg (ABA-22(b)): check_paid needs output iteration, a
+' lovelace-amount predicate, and vendor-address comparison (ABA-13,
+' ABA-20); none exists on this surface, and accepting an unverified
+' buy would let the listing be consumed without payment, so Buy
+' rejects. check_single_utxo_spent needs input iteration and counting
+' (ABA-13) plus an own-address projection (ABA-08); it is a recorded
+' gap on both legs. check_integrity(redeemer) (:61) has no equivalent; (probe ABA-20-recursion.abas)
+' constructor dispatch (CASE ELSE) rejects malformed redeemers instead.
+'
+' Schema note: USES ListingDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at this
+' base). Shape mirrors the source datum (Listing, :6-14): Price Int,
+' Vendor Address, Owner PubKeyHash. Price and Vendor stay in the datum
+' type (they are the source's fields) but are never read here: their
+' only consumer, check_paid, is the fail-closed leg.
+'
+' Net acceptance relation (unreached: refuses with [ABAS-E2287] at
+' :69:20, so no artifact ships; neither weaker nor stronger overall
+' as written). The Buy leg would be strictly stronger (the text
+' rejects all buys; the source accepts correctly paid ones, :32-38,
+' :70-71). The Unlist leg
+' cannot ship: the single-contract-UTxO guard (:41-47 and :68)
+' and redeemer integrity (:61) the source enforces are inexpressible, (probe ABA-20-recursion.abas)
+' so the Unlist projection stays refused; no artifact ships. CASE ELSE mirrors the source's assert False "Wrong redeemer"
+' (:74-75) for redeemers outside the two-variant union.
+
+CONTRACT FamilyOpshinMarketplace
+TARGET PlutusV3
+USES ListingDatumV1
+
+VALIDATOR Marketplace
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the listing datum mirrors the source's
+    ' typed decode and datum integrity check (:58-59); a missing or
+    ' malformed datum rejects here, before any redeemer arm.
+    DIM Listing AS ListingDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Buy
+            ' check_paid (:32-38, :71) needs output scanning, a
+            ' lovelace-amount predicate, and vendor-address
+            ' comparison; fail closed rather than authorize the
+            ' unverified sale of the listing.
+            REJECT "buy payment cannot be verified"
+        CASE Unlist
+            ' The owner must sign (check_owner_signed, :50-53,
+            ' applied at :73).
+            REQUIRE Listing.Owner IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' The source's own else-arm (:74-75) fails unknown
+            ' redeemers.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

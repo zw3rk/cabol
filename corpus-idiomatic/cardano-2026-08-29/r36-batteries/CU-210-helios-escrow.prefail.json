@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-210-helios-escrow.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0210",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "c9fdce19b3c0cc1b0e528d84beae63728e842176",
+  "commit": "e037ac7ea8543eae147bdcb7aedf35d3350062a7",
+  "note": "spend escrow_contract (EscrowContract.hl:1) with now = time_range.start (EscrowContract.hl:70): Cancel needs the window fence (EscrowContract.hl:84) plus benefactor/beneficiary value legs (EscrowContract.hl:77-106); Complete needs beneficiary sig (EscrowContract.hl:118), now > releaseDate strictly (EscrowContract.hl:120), value to beneficiary >= escrowed (EscrowContract.hl:122) and the exact treasury fee (EscrowContract.hl:125, zero with a beta-tester token input, EscrowContract.hl:51-53); Recycle needs treasury sig plus now > createdAt + one year (EscrowContract.hl:128-132); PRE-GAP battery",
+  "path": "src/Escrow/helios/EscrowContract.hl",
+  "repo": "PiotrNap/escrow-smart-contract",
+  "sha256": "446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as gap-conversion evidence (artifact rejects a source-accepted scenario and/or accepts a source-rejected one)",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 1 [])])]), (Constr 0 [(Constr 0 [(B #62657461), (I 1)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #33333333333333333333333333333333333333333333333333333333)]), (Constr 1 [])]), (Map [((B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb), (Map [((B #425441), (I 1))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 6000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 [(List [(Constr 0 [(B #696e5f7478), (I 0)])])]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (I 5000), (I 1000), (I 4000), (I 500), (I 2), (B #7b7d)])])])]))",
+   "expect": "accept",
+   "name": "accept-complete-beneficiary-paid",
+   "why": "source accepts: Complete with beneficiary signature (EscrowContract.hl:118), now 6000 strictly after releaseDate 5000 (EscrowContract.hl:120), full 10M lovelace to the beneficiary (EscrowContract.hl:122) and zero service fee covered by the beta-tester token input (EscrowContract.hl:51-53, EscrowContract.hl:125); artifact rejects (fail-closed 0b), proving the gap"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 [(List [(Constr 0 [(B #696e5f7478), (I 0)])])]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (I 5000), (I 1000), (I 4000), (I 500), (I 2), (B #7b7d)])])])]))",
+   "expect": "reject",
+   "name": "reject-complete-too-early",
+   "why": "source rejects: now 3000 is not strictly after releaseDate 5000 (EscrowContract.hl:120); artifact rejects: 0b"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 6000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #33333333333333333333333333333333333333333333333333333333)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 [(List [(Constr 0 [(B #696e5f7478), (I 0)])])]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (I 5000), (I 1000), (I 4000), (I 500), (I 2), (B #7b7d)])])])]))",
+   "expect": "reject",
+   "name": "reject-complete-unsigned",
+   "why": "source rejects: beneficiary signature missing (EscrowContract.hl:118); artifact rejects: 0b"
+  }
+ ],
+ "unit": "CU-210-helios-escrow"
+}

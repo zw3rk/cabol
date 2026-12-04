@@ -1,0 +1,43 @@
+/ FC05 vault claim — locked rewrite (lane 90 r2 item 4, lane 90 r33 B3).
+/
+/ Teaching fragment, kept exactly: the ben key
+/ 0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3 signed,
+/ validity lower bound 1000, at least 40 lovelace paid to the ben key.
+/ The retired legs (quoted verbatim from the array route):
+/   authorized: ["ben"]
+/   signed: authorized in tx`signatories
+/   flags: int' signed
+/   count: +/ flags
+/   signer_ok: count >= 1
+/   unlocked: tx`validity`from >= 1000
+/   credentials: credential' tx`outputs`address
+/   matches: credentials = "ben"
+/   selected: tx`outputs`value where matches
+/   paid: +/ selected
+/   paid_lovelace: lovelace' paid
+/   paid_ok: paid_lovelace >= 40
+/   ok: signer_ok & unlocked & paid_ok
+/   require["FC05 claim"] ok
+/ The locked form spells the same legs with shipped prims: the "ben"
+/ string list becomes the 0x ben key list (FAM-2: a quoted string is
+/ bytes, never a key), the paid leg is the paid_to view with the 0x ben
+/ key filter, bounds stay literal. No datum read: every leg reads the
+/ transaction, and the Spending narrow keeps the retired envelope's
+/ S-02 purpose gate (a non-Spending context rejects).
+imports:`PlutusV3;
+claimLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: [0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  signer_ok: count >= 1;
+  unlocked: ctx`tx[`validity;`from] >= 1000;
+  paid: ctx`tx[`outputs;`paid_to(0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3)];
+  paid_ok: paid >= 40;
+  ok: signer_ok & unlocked & paid_ok;
+  require["FC05 claim"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[claimLogic];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

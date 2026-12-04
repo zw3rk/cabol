@@ -1,0 +1,7 @@
+{
+  "actual_integrated_source": "16ead07a250f02c64a6570ae4c6bca1e3d1c1675",
+  "patch_sha256": "a4bb9a5bcce3346fd77e5d8ec1476cd60ae2978c73a70deeedf4f5dfb2b06835",
+  "positive_occurrences": 40,
+  "negative_wrong_owner_controls": 44,
+  "scope": "Original R1-R4 plus declaration/use invariants on actual default-config compact/pretty proposal files; uses independent prior source-derived assertions, no compiler execution."
+}

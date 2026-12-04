@@ -1,0 +1,209 @@
+      * unit-id: CU-235-imperator-proof-of-concept-contracts
+      * corpus-row: CC-0235
+      * source-repo: OpShin/imperator
+      * source-commit: d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2
+      * source-path: examples/validator/validator.pluto
+      * source-sha256: 177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073
+      * license: unknown
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0235-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the OpShin/imperator proof-of-concept
+      * validator (examples/validator/validator.pluto, the pinned
+      * sha-verified subject of the multi-program CU-235 row).
+      * Imperator is a proof-of-concept imperative language compiled
+      * to Pluto/UPLC (README.md:4-14); validator.pluto is its
+      * compiled output, and the readable twin it compiles from sits
+      * beside it in the same commit (validator.imp). The row's other
+      * examples (showcase.imp, fibonacci.imp, fibonacci_rec.imp)
+      * are non-contract arithmetic demos with no on-chain policy;
+      * the subject is pinned by source-path, not selected (CBL-29
+      * not triggered).
+      *
+      * Source policy (validator.imp:1-17; the compiled term is
+      * validator.pluto:1): main := function(pkh, _, ctx) — the
+      * first applied argument carries the beneficiary key hash, the
+      * second (redeemer) is ignored, the third is the
+      * ScriptContext. The term dispatches on the applied name
+      * "main" (0x6d61696e, ==b) and traces "VNI" + Error otherwise
+      * (name-dispatch plumbing, not a policy leg). tx_info :=
+      * fields(ctx)[0] (validator.imp:2; UnConstrData + SndPair,
+      * field 0 of the V1 ScriptContext) and tx_sigs :=
+      * fields(tx_info)[7] (validator.imp:3) — Plutus V1 TxInfo
+      * position 7 is txInfoSignatories. valid_sigs := 0; each
+      * signatory is compared sig =d pkh (Data equality) and
+      * counted (validator.imp:5-12); the script Errors when
+      * valid_sigs <i 1, after tracing "beneficiary sig missing"
+      * (validator.imp:13-16), else returns () (validator.imp:17).
+      * Count >= 1 over a list of equality tests is exactly the
+      * membership predicate: the beneficiary key appears among the
+      * transaction signatories.
+      *
+      * Leg mapping:
+      *   - the counted signatory scan (validator.imp:5-12; the
+      *     pluto fix/loop term) collapses to the locked surface's
+      *     declarative signatory list (SIGNATORY ... OCCURS
+      *     DYNAMIC, LOCK:20-22) plus VALIDATE SIGNATURE, whose
+      *     defined semantics are exactly the source's predicate —
+      *     it "tests whether the full beneficiary key hash is in
+      *     that signatory list" and performs no new cryptographic
+      *     signature operation (PHASE8 AUTH, LD-C3). CBL-17 forbids
+      *     hand-rolling a membership scan where one VALIDATE
+      *     applies; the CU-231 cell maps the same pluto
+      *     sample-validator policy this way.
+      *   - context field plumbing (UnConstrData/SndPair field
+      *     reads, the atIndex helpers and their "OOB" Error arm,
+      *     validator.pluto:1) is subsumed by the tagged positional
+      *     LINKAGE (LD-C3: direct subordinate items consume
+      *     successive fields in source order; missing and extra
+      *     fields reject). The OOB arm is unreachable for a
+      *     well-formed context; malformed contexts reject at the
+      *     boundary decode.
+      *   - the name dispatch ("main" selector, "VNI" error arm)
+      *     has no locked counterpart: the entry ABI is declared by
+      *     PROCEDURE DIVISION USING SCRIPT-CONTEXT and the
+      *     compiler never derives entry or purpose from a name
+      *     (PHASE8 AUTH language contract).
+      *   - failure arm (validator.imp:13-16): the source's
+      *     "beneficiary sig missing" trace cannot attach to the
+      *     VALIDATE statement (no ON-failure phrase exists on the
+      *     locked surface; AUTH forbids borrowing ON INVALID), so
+      *     the literal is preserved here in the banner and the
+      *     signature failure is carried by VALIDATE SIGNATURE
+      *     itself (the LOCK:48 / CU-231 posture). The
+      *     datum-absence branch takes a distinct reason literal
+      *     per CBL-07.
+      *   - debug traces ("found sigs" validator.imp:4, "checking
+      *     sig"/"sig valid" validator.imp:7,9, "VNI"/"OOB" in the
+      *     term) are observational only and dropped; they have no
+      *     acceptance effect.
+      *
+      * Parameters (CBL-30(3)): the beneficiary key occupies the
+      * datum position of the spending ABI (validator.imp:1; the
+      * deployed PlutusScriptV1 binds datum, redeemer, context),
+      * so it is decoded from the spending datum — no parameter
+      * relocation is needed and none is performed. Encoding
+      * delta (disclosed, the CU-231 precedent): the source datum
+      * is a bare key-hash bytestring while the locked OPTIONAL
+      * spells the present arm as Just = Constr 0 [payload]
+      * (PHASE8 AUTH, LD-C3), so deployments wrap the key as
+      * Constr 0 [key hash]; a bare-bytestring datum that the
+      * source accepts rejects at the boundary decode here —
+      * fail-closed at the encoding, not a policy branch.
+      *
+      * Purpose (A9): spending — validator.addr is a deployed
+      * testnet script address and validator.plutus declares
+      * "PlutusScriptV1" (validator.addr:1, validator.plutus:1); a
+      * script installed at an address is exercised by the
+      * spending purpose. On the locked tagged LINKAGE,
+      * SPENDING-INFO TAG 1 is the one purpose declaration
+      * (LD-C3); SCRIPT-PURPOSE cannot accompany it (CBL-04).
+      *
+      * Era note: the source reads V1 TxInfo position 7 for
+      * signatories; the locked LINKAGE declares the V3
+      * sixteen-field layout (LOCK:10-29), the CU-031:56-59 and
+      * CU-231:95-98 precedent for reading a V1-era signer check
+      * through it. License note: the CU-235 row carries no corpus
+      * license record (W7 user-ruling promotion); the license is
+      * recorded verbatim as given and never invented.
+      *
+      * Net acceptance relation (CBL-28): neither weaker nor
+      * stronger as a policy relation — accept iff a spending
+      * datum is present and the beneficiary key it carries is
+      * among the transaction signatories, which is exactly the
+      * source's count >= 1 outcome for the same datum payload.
+      * An absent datum fails closed here (the IS NOT OMITTED
+      * guard rejects); the source's V1 spending ABI always binds
+      * a datum, so absence is unreachable on-chain and the
+      * branch is the surface's explicit absence path (CBL-07).
+      * The one disclosed encoding delta (bare-bytestring datums)
+      * is fail-closed at the boundary decode, not a policy
+      * branch.
+      *
+      * Surface flags for review: none beyond LOCK forms — tagged
+      * positional LINKAGE, OPTIONAL with IS NOT OMITTED,
+      * VALIDATE SIGNATURE OF ... USING TX-INFO OF SCRIPT-CONTEXT
+      * are all LOCK:10-51 forms. Locked-surface forms are
+      * expected to be rejected by today's pre-lock route
+      * (style-guide A6 caveat); this lane ran no parser or build
+      * (lane interlock) — the controller verifies.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-235-IMPERATOR-VALIDATOR.
+       AUTHOR. "W7-CU-0235-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * The redeemer is ignored by the source (the second binder of
+      * main := function(pkh, _, ctx), validator.imp:1) — it stays
+      * opaque, so any redeemer is accepted exactly as in the
+      * source.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      * The beneficiary key (the source's first applied argument,
+      * validator.imp:1 — the datum position of the spending ABI)
+      * decoded as the spending datum per CBL-30(3). OPTIONAL =
+      * Nothing | Just SPENDING-DATUM; deployments wrap the
+      * source's bare key-hash bytestring as Constr 0 [key hash]
+      * (banner, encoding delta).
+             03 SPENDING-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BENEFICIARY.
+      *
+      *    1. A spending datum carrying the beneficiary key is
+      *       required (the source binds it as the first validator
+      *       argument, validator.imp:1).
+      *    2. The transaction must be signed by that beneficiary
+      *       (validator.imp:5-16: the counted sig =d pkh scan with
+      *       valid_sigs <i 1 Erroring after "beneficiary sig
+      *       missing"; the locked VALIDATE SIGNATURE is defined as
+      *       the same membership test, PHASE8 LD-C3).
+      *
+           IF SPENDING-DATUM IS NOT OMITTED
+               VALIDATE SIGNATURE OF BENEFICIARY OF SPENDING-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "BENEFICIARY KEY DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-235-IMPERATOR-VALIDATOR.

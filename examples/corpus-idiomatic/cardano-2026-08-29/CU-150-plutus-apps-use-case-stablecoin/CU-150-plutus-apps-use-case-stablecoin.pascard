@@ -1,0 +1,70 @@
+(**
+   unit-id: CU-150-plutus-apps-use-case-stablecoin
+   corpus-row: CC-0150
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs
+   source-sha256: 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c
+   license: Apache-2.0
+   purpose: spending/minting
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-150-pascard
+   reviewer: queued
+
+   Stablecoin bank (plutus-apps use case, Plutus.Contracts.Stablecoin) under
+   the locked PasCard surface, shell 2 of style-guide PAS-17 (params before
+   purpose, no era clause; the CU-117/CU-137 shape; the spending clause pins
+   the half of the source's dual purpose this artifact renders). The source
+   pairs two on-chain components: a spending state-machine validator
+   (typedValidator, Stablecoin.hs:367-372, wrapping SM.mkValidator over
+   stablecoinStateMachine :361-365) whose transition chain (transition
+   :278-282 -> step :309-314 -> applyInput :288-306) carries the entire
+   policy, and the forwarding minting policy over it (the state's
+   bsMintingPolicyScript = V2.forwardingMintingPolicyHash typedValidator,
+   :149,161) that adds no policy content of its own - the stablecoin's and
+   reservecoin's mint/burn is authorized exactly when the spending validator
+   approves the same tx. The transition policy is what this single-program
+   artifact renders (one (**
+   RECORDED GAP (lane 88 r27 batch E2): both arms are bare accepts: they admit oracle-less and undercollateralized mints that the source step rejects (verifySignedMessageConstraints on the oracle-signed conversion rate, mustMintCurrency legs and isValidState reserve checks, Stablecoin.hs:283-335). The honest guards spell the oracle-rate verification plus the peg/reserve math and mint constraints, which have no surface form (no signature-message check, no mint field, no arithmetic/Value ops).
+   Value-proven fail-open on both arms on source-shaped scenarios at default and -O1
+   (r27 battery CU-150.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-150.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-150.json (refusal, CLAIM-VERIFIED).
+*)
+program PlutusAppsUseCaseStablecoin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  BankState = record
+    reserves: Integer;
+    stablecoins: Integer;
+    reservecoins: Integer;
+    mintingPolicyScript: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: BankState;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as BankState;
+  case ctx.Redeemer of
+    constr 0:
+      require(MintStablecoinKeepsPegWithOracleRate(ctx.TxInfo, D.reserves));
+      accept;
+    constr 1:
+      require(MintReserveCoinKeepsPegWithOracleRate(ctx.TxInfo, D.reserves));
+      accept;
+  end;
+end.

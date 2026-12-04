@@ -1,0 +1,8 @@
+replay-member-transcript-vs-absent-state(empty map) : replay OK
+replay-member-transcript-vs-state-containing-k2 : replay THREW: Error: mismatch between expected (<[-]: b1>) and actual (<[01]: b1>) read
+replay-FULL-transcript-vs-state-containing-k2 : replay THREW: Error: mismatch between expected (<[-]: b1>) and actual (<[01]: b1>) read
+// extra observation (outside the demanded controls): the full guarded_insert transcript
+// replayed against the absent state at gas=gasCost runs out of budget; at 10x gasCost it replays OK
+// (see scenarios/probe-gas.mjs; the read-only transcripts in s1/s2 replay fine at 1x gasCost):
+replay-FULL-transcript-vs-absent-state(empty map) at gas=gasCost(x1) : replay THREW: Error: ran out of gas budget
+replay-FULL-transcript-vs-absent-state(empty map) at gas=gasCost(x10) : replay OK

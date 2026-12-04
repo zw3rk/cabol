@@ -1,0 +1,145 @@
+      * unit-id: CU-154-plutus-apps-use-case-vesting
+      * corpus-row: CC-0154
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/Vesting.hs
+      * source-sha256: fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-154-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the plutus-apps Vesting use case
+      * (Plutus/Contracts/Vesting.hs): money is locked under two
+      * tranches; each tranche (date, Value amount) releases its
+      * amount once the transaction validity range lies after the
+      * tranche date, and the owner may withdraw anything up to
+      * the total released so far, leaving the rest locked at the
+      * script.
+      *
+      * Only the on-chain validator `validate` is translated (a
+      * Plutus V2 spending validator; its datum and redeemer are
+      * unit). It accepts iff the value locked by the script
+      * covers the not-yet-released tranche amounts
+      * (remainingActual `geq` remainingExpected) and the vesting
+      * owner signed the transaction (V2.txSignedBy). The
+      * vest/retrieve endpoints are off-chain wallet tx assembly
+      * with no on-chain expression.
+      *
+      * Recorded surface limits (per CBL-26, not silenced):
+      *    1. VestingParams{vestingTranche1, vestingTranche2,
+      *       vestingOwner} are makeLift validator parameters; the
+      *       locked entry consumes one raw ScriptContext argument
+      *       (LD-C3) and has no validator-parameter construct, so
+      *       the parameters are carried in the spending datum
+      *       (Constr 0 [POSIXTime d1, Value a1, POSIXTime d2,
+      *       Value a2, PubKeyHash owner]). Instance/trust-model
+      *       change per CBL-30(3): parameter selection moves to
+      *       output-datum configuration.
+      *    2. No Value type, no valueLockedBy/ownHash intrinsic
+      *       and no Value geq/arithmetic exist on the locked
+      *       surface, so the value-accounting leg is
+      *       inexpressible. Its per-tranche time sub-leg is
+      *       expressible and pinned by CBL-27: Interval.from d
+      *       contains the validity range iff the range effective
+      *       lower bound is at or after d, spelled IS AT OR
+      *       AFTER.
+      *    3. The time sub-legs therefore stand alone as hard
+      *       gates (CBL-28 posture (b), fail-closed): the
+      *       artifact accepts exactly the owner-signed spends
+      *       whose validity range starts at or after BOTH
+      *       tranche dates, the fully vested region where the
+      *       source remainingExpected is zero and its value leg
+      *       is vacuous. Net acceptance relation: strictly
+      *       stronger (a subset of the source). The
+      *       source-permitted partial withdrawals between the
+      *       tranche dates and the pre-vest full re-locks reject
+      *       here; no input is accepted that the source rejects.
+      *    4. Tranche amounts are Plutus Values (multi-asset);
+      *       they are carried in the datum as opaque Data
+      *       positions because no Value representation exists
+      *       to type them (CBL-25).
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-154-VESTING.
+       AUTHOR. "W1-CU-0154-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just the VestingParams datum
+             03 VESTING-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 TRANCHE-1-DATE USAGE POSIX-TIME.
+                04 FILLER         USAGE DATA. *> tranche-1 amount (Value)
+                04 TRANCHE-2-DATE USAGE POSIX-TIME.
+                04 FILLER         USAGE DATA. *> tranche-2 amount (Value)
+                04 VESTING-OWNER
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VESTING.
+      *
+      *    1. A spending datum carrying the vesting parameters is
+      *       required (see banner: the source fixes them as
+      *       validator parameters).
+      *
+           IF VESTING-DATUM IS NOT OMITTED
+      *
+      *    2. Both tranches must be fully released: the validity
+      *       range must start at or after each tranche date
+      *       (validate: availableFrom releases a tranche only
+      *       when Interval.from its date contains the validity
+      *       range; see banner for the value leg this stands
+      *       for).
+      *
+               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                   IS AT OR AFTER TRANCHE-1-DATE OF VESTING-DATUM
+               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                   IS AT OR AFTER TRANCHE-2-DATE OF VESTING-DATUM
+      *
+      *    3. The vesting owner controls the funds (validate:
+      *       txSignedBy txInfo vestingOwner -- "vestingOwner can
+      *       do with the funds what they want").
+      *
+               VALIDATE SIGNATURE OF VESTING-OWNER OF VESTING-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "VESTING DATUM IS REQUIRED"
+           END-IF.
+      *
+       END CONTRACT CU-154-VESTING.

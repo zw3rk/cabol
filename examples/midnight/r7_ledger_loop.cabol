@@ -1,0 +1,81 @@
+      *> First Midnight COBOL PERFORM loop family WITH ledger effects.
+      *> Stateless R7 loop contracts (r7_dyn_varying, r7_dyn_until) are
+      *> pure circuits, so the pure-circuit gate marks them
+      *> officialIrSourceJsonCandidateReady = false. This contract runs the
+      *> same bounded PERFORM VARYING / UNTIL iteration but writes the
+      *> accumulated result to disclosed ledger cells. The stateful loop
+      *> example lowers with zero diagnostics and emits candidate-ready
+      *> ZKIR across v2.0, v2.1, and v3
+      *> (officialIrSourceJsonCandidateReady = true,
+      *> officialIrSourceJsonCandidateBlockers = []), verified by
+      *> value-level execution and proof-output validation tests in
+      *> test/test_midnight_ledger_loop.ml. End-to-end native zkir
+      *> proving and on-chain deployment qualification remain separate
+      *> from candidate-readiness and executor tests.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID.                R7-LEDGER-LOOP.
+
+      *> Select the Midnight zero-knowledge backend.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET.            MIDNIGHT-ZKIR-V1.
+
+       DATA DIVISION.
+
+      *> Loop counters, the running total, and the executed-iteration count.
+       WORKING-STORAGE SECTION.
+       01  IDX                     PIC 9 VALUE 0.
+       01  ACC                     PIC 9(16) COMP-5 VALUE 0.
+       01  CNT                     PIC 9(16) COMP-5 VALUE 0.
+
+      *> Disclosed ledger state: scalar total and iteration count, plus
+      *> a keyed balance map.
+       LEDGER-STORAGE SECTION.
+       01  ACCUMULATED-TOTAL       PIC 9(16) COMP-5 VALUE 0.
+       01  ITERATION-COUNT         PIC 9(16) COMP-5 VALUE 0.
+       01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+      *> Public loop bounds and map keys supplied by the caller.
+       LINKAGE SECTION.
+       01  RUN-INPUTS.
+           05  START-VALUE         PIC 9.
+           05  STEP-VALUE          PIC 9.
+           05  LIMIT-VALUE         PIC 9.
+           05  FIRST-KEY           OCTET-VECTOR LENGTH 32.
+           05  SECOND-KEY          OCTET-VECTOR LENGTH 32.
+
+       PROCEDURE DIVISION.
+
+      *> Scalar loop family with disclosed ledger writes: accumulate
+      *> START-VALUE, START-VALUE + STEP-VALUE, ... up to LIMIT-VALUE
+      *> into ACC while counting executed iterations in CNT, then publish
+      *> the total and the count on the ledger.
+       ENTRY-POINT ACCUMULATE-RANGE USING START-VALUE STEP-VALUE
+           LIMIT-VALUE.
+           PERFORM VARYING IDX FROM START-VALUE BY STEP-VALUE
+               UNTIL IDX > LIMIT-VALUE
+               ADD IDX TO ACC
+               ADD 1 TO CNT
+           END-PERFORM.
+           MOVE ACC TO ACCUMULATED-TOTAL WITH DISCLOSURE.
+           MOVE CNT TO ITERATION-COUNT WITH DISCLOSURE.
+           EXIT-CIRCUIT.
+
+      *> Map loop family: same accumulation, then publish the total both
+      *> as scalar cells and under two distinct caller-supplied keys.
+      *> The map inserts are straight-line disclosed writes after the
+      *> loop body computes the total.
+       ENTRY-POINT BATCH-ACCUMULATE USING START-VALUE STEP-VALUE
+           LIMIT-VALUE FIRST-KEY SECOND-KEY.
+           PERFORM VARYING IDX FROM START-VALUE BY STEP-VALUE
+               UNTIL IDX > LIMIT-VALUE
+               ADD IDX TO ACC
+               ADD 1 TO CNT
+           END-PERFORM.
+           MOVE ACC TO ACCUMULATED-TOTAL WITH DISCLOSURE.
+           MOVE CNT TO ITERATION-COUNT WITH DISCLOSURE.
+           MOVE ACC TO BALANCES(FIRST-KEY) WITH DISCLOSURE.
+           MOVE ACC TO BALANCES(SECOND-KEY) WITH DISCLOSURE.
+           EXIT-CIRCUIT.
+
+       END CONTRACT R7-LEDGER-LOOP.

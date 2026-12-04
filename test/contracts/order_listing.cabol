@@ -1,0 +1,90 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ORDER-LISTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-22".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 3 — order-listing spending validator.
+      *
+      * An order UTxO sits at this script address, locking some
+      * amount of an OFFER asset in exchange for a minimum amount
+      * of a WANT asset to be paid to the owner. A batcher consumes
+      * the order in a tx that also consumes the pool UTxO and
+      * produces matched outputs. The owner can cancel at any time.
+      *
+      * Two redeemer paths:
+      *   0 — CANCEL : owner-signed; the order's locked OFFER value
+      *                returns to the owner via the tx outputs.
+      *   1 — MATCH  : the same tx must also consume a UTxO at the
+      *                pool script. Validator checks that
+      *                cross-script coordination is happening, plus
+      *                the deadline has not passed.
+      *
+      * v2: the MATCH path also enforces that OWNER-PKH receives
+      * at least MIN-WANT of (WANT-POLICY, WANT-NAME) summed across
+      * all tx outputs going to that owner. Uses the
+      * value-paid-to-pubkey primitive (Phase 3 v2).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababababababab".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PAYOUT.
+           05 WS-PAID-AMOUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 ORDER-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 ORDER-REDEEMER.
+           10 ACTION-TAG      PIC 9(1).
+              88 ACTION-CANCEL    VALUE 0.
+              88 ACTION-MATCH     VALUE 1.
+      *
+       05 SCRIPT-INFO.
+
+       10 ORDER-DATUM.
+           15 OWNER-PKH       PIC X(28).
+           15 OFFER-POLICY    PIC X(28).
+           15 OFFER-NAME      PIC X(32).
+           15 OFFER-AMOUNT    PIC S9(18) USAGE COMP-5.
+           15 WANT-POLICY     PIC X(28).
+           15 WANT-NAME       PIC X(32).
+           15 MIN-WANT        PIC S9(18) USAGE COMP-5.
+           15 DEADLINE        PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       DISPATCH.
+           EVALUATE TRUE
+              WHEN ACTION-CANCEL    PERFORM HANDLE-CANCEL
+              WHEN ACTION-MATCH     PERFORM HANDLE-MATCH
+              WHEN OTHER REJECT BECAUSE "unknown order action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      * --- CANCEL ----------------------------------------------------
+       HANDLE-CANCEL.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+      *
+      * --- MATCH -----------------------------------------------------
+       HANDLE-MATCH.
+           VALIDATE TIME-RANGE IS BEFORE DEADLINE.
+           ASSERT TX-INPUT AT SCRIPT-HASH POOL-SCRIPT.
+      *    Enforce the orderer's payout: outputs paying OWNER-PKH
+      *    must carry at least MIN-WANT of (WANT-POLICY, WANT-NAME).
+           CALL "value-paid-to-pubkey"
+              USING OWNER-PKH WANT-POLICY WANT-NAME
+              RETURNING WS-PAID-AMOUNT.
+           IF WS-PAID-AMOUNT IS LESS THAN MIN-WANT
+              REJECT BECAUSE "owner not paid at least MIN-WANT"
+           END-IF.
+
+       END CONTRACT ORDER-LISTING.

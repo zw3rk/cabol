@@ -1,0 +1,109 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. JOINT-ESCROW.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-02".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Two-party joint-custody escrow with timeout fallback.
+      * The escrow UTxO holds lovelace that can be released in
+      * exactly one of two ways:
+      *
+      *   JOINT-RELEASE (0):
+      *     BOTH parties sign. RECEIVER is paid the entire
+      *     locked balance. This is the cooperative path —
+      *     normal happy-path completion.
+      *
+      *   TIMEOUT-REFUND (1):
+      *     The contestation window has elapsed
+      *     (tx-valid-from >= TIMEOUT). SENDER signs and is
+      *     refunded the entire balance. This is the safety
+      *     valve — if RECEIVER never signs the release the
+      *     funds aren't stuck forever.
+      *
+      * Distinct from existing escrow patterns:
+      *   - escrow_arbitration uses a 3-party trusted arbiter.
+      *   - htlc_swap is hash-locked rather than signature-
+      *     locked.
+      *   - This contract is symmetric in both parties' agency
+      *     during the active window, then becomes asymmetric
+      *     (sender-only) after TIMEOUT.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS.
+          05 WS-NOW              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 ESCROW-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 ESCROW-REDEEMER.
+          10 ACTION              PIC 9(1).
+             88 ACT-RELEASE      VALUE 0.
+             88 ACT-TIMEOUT      VALUE 1.
+      *
+       05 SCRIPT-INFO.
+
+       10 ESCROW-DATUM.
+          15 SENDER-PKH          PIC X(28).
+          15 RECEIVER-PKH        PIC X(28).
+          15 LOCKED-AMOUNT       PIC S9(18) USAGE COMP-5.
+          15 TIMEOUT             PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-ESCROW.
+           EVALUATE TRUE
+              WHEN ACT-RELEASE
+                 PERFORM HANDLE-RELEASE
+              WHEN ACT-TIMEOUT
+                 PERFORM HANDLE-TIMEOUT
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      *    =============== JOINT-RELEASE ===============
+       HANDLE-RELEASE.
+      *    Both parties must sign for the cooperative path.
+           VALIDATE SIGNATURE OF SENDER-PKH.
+           VALIDATE SIGNATURE OF RECEIVER-PKH.
+      *
+      *    RECEIVER must be paid LOCKED-AMOUNT lovelace.
+           CALL "value-paid-to-pubkey"
+              USING RECEIVER-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID.
+           IF WS-PAID < LOCKED-AMOUNT
+              REJECT BECAUSE
+                 "RECEIVER underpaid on JOINT-RELEASE"
+           END-IF.
+      *
+      *    =============== TIMEOUT-REFUND ===============
+       HANDLE-TIMEOUT.
+      *    Conservative time check: the tx must start at or after
+      *    TIMEOUT so RECEIVER never had a window to claim.
+           CALL "tx-valid-from" RETURNING WS-NOW.
+           IF WS-NOW < TIMEOUT
+              REJECT BECAUSE
+                 "TIMEOUT not yet reached (tx-valid-from < TIMEOUT)"
+           END-IF.
+      *
+      *    SENDER signs and is refunded.
+           VALIDATE SIGNATURE OF SENDER-PKH.
+           CALL "value-paid-to-pubkey"
+              USING SENDER-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID.
+           IF WS-PAID < LOCKED-AMOUNT
+              REJECT BECAUSE
+                 "SENDER underpaid on TIMEOUT-REFUND"
+           END-IF.
+      *
+       END CONTRACT JOINT-ESCROW.

@@ -1,0 +1,108 @@
+{
+  "format": "cabol-midnight-installed-source-checks",
+  "version": 1,
+  "sourceCommit": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+  "installedCli": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+  "installedCliSha256": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413",
+  "checks": [
+    {
+      "family": "board",
+      "command": [
+        "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/examples/midnight/privacy_bulletin_board.cabol",
+        "--profile",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/devnet.json",
+        "--network",
+        "devnet",
+        "--state-dir",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/state/combined-devnet",
+        "--witness-config",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/unavailable-witness",
+        "--json"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 1.714,
+      "sourceSha256": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+      "result": {
+        "format": "cabol-source-check",
+        "version": 1,
+        "kind": "source",
+        "target": "MIDNIGHT-ZKIR-V1",
+        "sourceChecked": true,
+        "compileSucceeded": false,
+        "artifactReady": false,
+        "deploymentReady": false,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "POST-MESSAGE",
+            "compactName": "post_message",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/post_message.bzkir",
+              "keys/post_message.prover",
+              "keys/post_message.verifier"
+            ]
+          },
+          {
+            "sourceName": "CLEAR-MESSAGE",
+            "compactName": "clear_message",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/clear_message.bzkir",
+              "keys/clear_message.prover",
+              "keys/clear_message.verifier"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "family": "scalar",
+      "command": [
+        "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+        "check",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol",
+        "--profile",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/devnet.json",
+        "--network",
+        "devnet",
+        "--state-dir",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/state/combined-devnet",
+        "--witness-config",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/unavailable-witness",
+        "--json"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.035,
+      "sourceSha256": "0bdabe57c1fd9597ec47e7cc621766c721a07a77a630fd60c279e3d25b2256dc",
+      "result": {
+        "format": "cabol-source-check",
+        "version": 1,
+        "kind": "source",
+        "target": "MIDNIGHT-ZKIR-V1",
+        "sourceChecked": true,
+        "compileSucceeded": false,
+        "artifactReady": false,
+        "deploymentReady": false,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "SET-COUNTER",
+            "compactName": "set_counter",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/set_counter.bzkir",
+              "keys/set_counter.prover",
+              "keys/set_counter.verifier"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "scope": "Source check only; no build/keygen/proof/wallet/network. Not the complete installed12 gate."
+}

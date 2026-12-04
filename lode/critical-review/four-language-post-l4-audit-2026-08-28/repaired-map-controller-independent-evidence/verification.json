@@ -1,0 +1,167 @@
+{
+  "manifest_entries_verified": 0,
+  "delta_rows_verified": 510,
+  "changed_paths_verified": 251,
+  "A_B_exact_pairs": 338,
+  "UPLC_exact_baseline": 169,
+  "map_positions_verified": 169,
+  "changed_map_field_classes": {
+    "mappings": 134,
+    "mappings,names": 117
+  },
+  "changed_occurrences_unique_candidates": 74288,
+  "name_changes": [
+    {
+      "old": "WS-COUNT",
+      "new": "0",
+      "count": 54
+    },
+    {
+      "old": "COMPUTE",
+      "new": null,
+      "count": 2171
+    },
+    {
+      "old": "WS-NEW-PHASE",
+      "new": "1",
+      "count": 16
+    },
+    {
+      "old": "WS-NEW-OUTCOME",
+      "new": "2",
+      "count": 4
+    },
+    {
+      "old": "WS-PAID",
+      "new": "0",
+      "count": 12
+    },
+    {
+      "old": "WS-SIG-COUNT",
+      "new": "0",
+      "count": 4
+    },
+    {
+      "old": "VAL-X",
+      "new": "1",
+      "count": 2
+    },
+    {
+      "old": "upd_newd_24",
+      "new": "99",
+      "count": 4
+    },
+    {
+      "old": "WS-IDX",
+      "new": "2",
+      "count": 4
+    },
+    {
+      "old": "lu_acc_24",
+      "new": "42",
+      "count": 4
+    },
+    {
+      "old": "INDEX",
+      "new": "1",
+      "count": 12
+    },
+    {
+      "old": "RESULT",
+      "new": "0",
+      "count": 8
+    },
+    {
+      "old": "RESULT",
+      "new": "1",
+      "count": 2
+    },
+    {
+      "old": "lu_acc_32",
+      "new": "7",
+      "count": 8
+    },
+    {
+      "old": "lu_acc_77",
+      "new": "5",
+      "count": 2
+    },
+    {
+      "old": "lu_head_37",
+      "new": "11",
+      "count": 2
+    },
+    {
+      "old": "WS-MINTED-ASSET-COUNT",
+      "new": "0",
+      "count": 14
+    },
+    {
+      "old": "WS-TOTAL",
+      "new": "0",
+      "count": 14
+    },
+    {
+      "old": "COUNTER",
+      "new": "0",
+      "count": 16
+    },
+    {
+      "old": "lu_suffix_50",
+      "new": "15",
+      "count": 10
+    },
+    {
+      "old": "WS-FOUND",
+      "new": "1",
+      "count": 76
+    },
+    {
+      "old": "WS-FOUND",
+      "new": "0",
+      "count": 36
+    },
+    {
+      "old": "lst_64",
+      "new": "20",
+      "count": 2
+    },
+    {
+      "old": "lu_head_33",
+      "new": "10",
+      "count": 2
+    },
+    {
+      "old": "lu_newd_27",
+      "new": "5",
+      "count": 2
+    },
+    {
+      "old": "lu_suffix_50",
+      "new": "13",
+      "count": 10
+    },
+    {
+      "old": "lst_64",
+      "new": "17",
+      "count": 2
+    },
+    {
+      "old": "lu_head_33",
+      "new": "11",
+      "count": 2
+    },
+    {
+      "old": "lu_newd_27",
+      "new": "7",
+      "count": 2
+    },
+    {
+      "old": "WS-TEST-VALUE",
+      "new": "12345",
+      "count": 4
+    }
+  ],
+  "tracked_bytes_old": 3425127,
+  "tracked_bytes_new": 3413792
+}

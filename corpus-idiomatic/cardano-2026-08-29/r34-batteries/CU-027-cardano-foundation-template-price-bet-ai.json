@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0027",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "bffb8523287ec1fa17ec305aa52d244b9b0cbff0",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend Join/Win/Timeout (bet.ak via lib/price_bet.ak validate_bet); Timeout needs validity start past the deadline plus owner signature plus the pot payout to the owner (price_bet.ak:144-158); datum in source declaration order (cabol :30-38); converted form refuses instead of shipping the guard-free Timeout settlement path",
+  "path": "pricebet/onchain/aiken/validators/bet.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3"
+ },
+ "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `BetTimeoutPaysOwnerPot.",
+ "rows": [],
+ "unit": "CU-027-cardano-foundation-template-price-bet-ai"
+}

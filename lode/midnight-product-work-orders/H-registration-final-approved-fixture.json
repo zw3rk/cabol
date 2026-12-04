@@ -1,0 +1,28 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Apply explicitly approved two-selection correction and qualify complete33source registration guards",
+  "base": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-registration-final-approved-20261004",
+  "branch": "midnight/registration-final-approved-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "high",
+  "acl": [
+    "test/adabasic/test_dune_registration_quoted_names.py",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-registration-final-approved-fixture.json"
+  ],
+  "approval": {
+    "answer": "Approve the two selection changes",
+    "questionItemId": "[\"request_user_input_async\",\"call_NpSWfPDfOlg5aighlHWIWz7G\",0]",
+    "proposal": "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "sha256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
+    "scope": "ONLYexacttwo selectionchanges. All oldassertions/deletion/duplicate/mutationcontrols/24methods/76pins unchanged. No otherexistingtestpermission."
+  },
+  "required": [
+    "Apply EXACT approvedpatchfromroot path andverifygitdiff equalsapprovedbytes. No othercode/test/Dune/fixturechanges; preserveall source737 andwhole78stanzaunion andnew9guardbyteidentities.",
+    "Record allold24testmethodAST exceptapproved2assignmentexpressions, assertionscontrolflowand76pins unchanged; unchangedotherfiles mode/blobs.",
+    "One ROOTschedulergranted fresh5min<40 env-i/PATH/python-B timeout30+5 alltest_dune_registration_*.py ->expected33pass/0fail/error/skip. Do notrununtilgrant; preservefullactualcounts/PID/group/logs.",
+    "Commitexactpatch beforegate then NEWresult withapprovedscope and actualoutcome. Freshindependent nonauthorAstraxhigh finalfixture/source review before rootintegration/freshnativegates. No original/FEprogramsource/privateprofile/seed/capture/cache/nativestderr/build/network/push."
+  ]
+}

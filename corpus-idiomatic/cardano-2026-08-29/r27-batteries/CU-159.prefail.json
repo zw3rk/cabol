@@ -1,0 +1,53 @@
+{
+ "unit": "CU-159-cardano-open-oracle-protocol",
+ "corpus_row": "CC-0159",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.pascard",
+ "artifact_sha256": "0dc4cd29a33be519a21ea4464ca4be056ca3fc49b0f6dfcc929b66114625ba1c",
+ "oracle": {
+  "repo": "mlabs-haskell/cardano-open-oracle-protocol",
+  "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf",
+  "path": "coop-plutus/src/Coop/Plutus.hs",
+  "note": "fetched at pinned commit 2026-11-24; FsV spending delegates to FsMp mint/burn gates: submitter sig, time, mint currency, auth inputs (Coop/Plutus.hs:39-138); CertV spending with AA-token/cert gates (396-530)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-fs-spend-valid",
+   "expect": "accept",
+   "why": "source accepts: FsV spend with submitter sig + time + auth inputs (Coop/Plutus.hs:60-138); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-cert-spend-valid",
+   "expect": "accept",
+   "why": "source accepts: CertV spend with AA-token/cert gates (:396-530); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-spend-unsigned",
+   "expect": "reject",
+   "why": "source rejects: mustBeSignedBy submitter fails (:82); artifact ACCEPTS (FAIL-OPEN row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-spend-early",
+   "expect": "reject",
+   "why": "source rejects: time validation fails (:86); artifact ACCEPTS (FAIL-OPEN row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-spend-no-auth-token",
+   "expect": "reject",
+   "why": "source rejects: validateAuthInputs finds no $AUTH+$CERT (:233+); artifact ACCEPTS (FAIL-OPEN row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-mint-purpose-twin",
+   "expect": "reject",
+   "why": "source spending entries reject minting purpose structurally; artifact cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
+}

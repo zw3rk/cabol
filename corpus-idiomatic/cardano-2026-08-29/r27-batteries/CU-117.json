@@ -1,0 +1,17 @@
+{
+ "unit": "CU-117-vesting-permissioned-oracle",
+ "corpus_row": "CC-0117",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.pascard",
+ "oracle": {
+  "repo": "cardano-apexpool/opshin-smart-contract-examples",
+  "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce",
+  "path": "vesting_oracle_fee/vesting/contract.py",
+  "note": "spend Claim(beneficiary sig :61-63 + deadline fence contains(make_from) :64-66 + fee output scan :70-78 + oracle ref-input info>limit :82-91)/Refund(source sig :92-93)/else assert False (:94-95)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'OracleReferenceInputExceedsLimit'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (Claim accepts beneficiary-signed/deadline-passed/fee-paid claims with no oracle input satisfying info > limit); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-117.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

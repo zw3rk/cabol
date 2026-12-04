@@ -1,0 +1,74 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CONDBOOL-SURFACE-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-24".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Regression for #123 — bare FUNCTION-call as condition.
+      * Exercises the new grammar branch in three positions:
+      *
+      *   1.  IF FUNCTION VERIFY-…(…)           — bare condition
+      *   2.  IF NOT FUNCTION VERIFY-…(…)       — negated form
+      *   3.  IF FUNCTION VERIFY-…(…)
+      *       IS EQUAL TO TRUE/FALSE            — legacy form still parses
+      *
+      * The legacy form (case 3) must keep working so existing
+      * contracts written against the older surface don't break.
+      * The new forms (cases 1, 2) are the sugar that drops the
+      * IS EQUAL TO TRUE/FALSE wart.
+      *
+      * The grammar resolves the ambiguity via file-order rule
+      * preference — the new condition_term branch (FUNCTION ...)
+      * is positioned to be picked when the lookahead is a
+      * statement-terminator (REJECT, ACCEPT, END-IF, …) and
+      * the existing arithmetic_expression → CondCompare path
+      * is picked when the lookahead is a comparison_op.
+      *
+      * Test fixture supplies a deterministic ed25519 keypair
+      * (PyNaCl seed 0x40 × 32) plus the matching signature
+      * over MSG so the positive path passes pluc; the
+      * negative-path fixtures swap in a garbage signature.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PK PIC X(32) VALUE
+           x"677a74d964e4a84ffa5025a8b5537b5c4a37ad6d146e854783
+             ac734684a207c4".
+       01 WS-OK PIC X(1) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 D-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 D-REDEEMER.
+           10 MSG PIC X(32).
+           10 SIG PIC X(64).
+       05 SCRIPT-INFO.
+
+       10 D-DATUM.
+           15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VERIFY-ALL.
+      *    Case 1: bare FUNCTION-call as condition.
+           IF FUNCTION VERIFY-ED25519-SIGNATURE(WS-PK, MSG, SIG)
+              CONTINUE
+           ELSE
+              REJECT BECAUSE "bare-form verification failed"
+           END-IF.
+      *    Case 2: negated bare form.
+           IF NOT FUNCTION VERIFY-ED25519-SIGNATURE(WS-PK, MSG, SIG)
+              REJECT BECAUSE "NOT-form verification mismatch"
+           END-IF.
+      *    Case 3: legacy form still parses.
+           IF FUNCTION VERIFY-ED25519-SIGNATURE(WS-PK, MSG, SIG)
+                  IS EQUAL TO FALSE
+              REJECT BECAUSE "legacy IS EQUAL TO FALSE mismatch"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT CONDBOOL-SURFACE-TEST.

@@ -1,0 +1,103 @@
+(** Family CU-113 OpShin wrapped token: a parameterized dual-purpose
+    validator. token_policy_id token_name wrapping_factor validator
+    (wrapped_token.py:67-72; compile-time parameters token_policy_id:
+    bytes, token_name: bytes, wrapping_factor: int plus ctx,
+    --force-three-params) whose single invariant spans the spend and
+    mint endpoints: the quantity of b"w" + token_name minted under the
+    own policy must equal the change in base tokens held at the own
+    contract address times the wrapping factor, i.e.
+    (all_locked - all_unlocked) * wrapping_factor == all_minted
+    (:96-98). Wrap transactions mint (locked change positive); unwrap
+    transactions burn through the same equation (locked change negative).
+    Purpose stays as built: the source's own compilation command is
+    `opshin build spending ... --force-three-params` (:60-66), so this
+    artifact renders the Spending leg and never swaps the purpose.
+
+    Expressible subset - the spending boundary alone. The source's
+    purpose dispatch (:73-84) narrows structurally: the declared
+    `purpose spending` clause is this surface's form of the
+    isinstance-Spending arm (:78-82), a non-spending invocation never
+    reaches a purpose-spending program, and the own_spent_utxo
+    resolution (the input at purpose.tx_out_ref, :24-30) is the spending
+    boundary itself; the isinstance-else assert False "Incorrect purpose
+    given" (:83-84) is held structurally the same way.
+
+    The wrapping invariant - the whole policy - is wholly below the
+    expressive subset: the per-input and per-output token-quantity scans
+    all_tokens_unlocked_from_contract_address (:11-21) and
+    all_tokens_locked_at_contract_address (:46-57) (PAS-15(6) collection
+    iteration; PAS-15(7) helper functions), the value and mint
+    dictionary lookups value[...][...] and
+    mint[own_pid][b"w" + token_name] (:18, :52, :92) (PAS-15(12) Value
+    operations; PAS-11 forbids invented mint accessors and OwnPolicyId),
+    the arithmetic (all_locked - all_unlocked) * wrapping_factor
+    (:96-98) and the b"w" + token_name wrapped-name construction (:92)
+    (PAS-15(11): comparison covers >= and =, CU-022/CU-058; arithmetic
+    beyond that unreached), the inline-datum assertion
+    txo.datum == SomeOutputDatum(b"") (:54-56) (PAS-15(8) Option/Some;
+    no output-datum access form), the credential inspection and address
+    construction own_policy_id / own_address (:33-43) (no credential or
+    Address form; PAS-15(10)), and the print diagnostics (:93-95)
+    (PAS-15(14) forbids I/O). Assert message strings are dropped (no
+    reject channel, PAS-07). The evidenced mint guards are deliberately
+    not reused: MintsExactlyOne() would fabricate a quantity condition
+    the source never states (wrap mints are arbitrarily large, unwrap
+    burns are negative mints) and AuthoritySpent pins a concrete (txid,
+    index) the source never pins (CU-104 precedent). The three
+    parameters have no surface form to relocate to: the invariant they
+    feed is inexpressible, so no datum field or const could consume them
+    - per PAS-21(3) nothing is fabricated; they remain unconsumed and no
+    policy id, token name, or factor constant is invented.
+
+    RECORDED GAP (lane 88 r27, ADDENDUM 13(3)): the unit ships no
+    artifact. The r22 bare-accept spending shell is fail-OPEN:
+    source-rejected spending transactions pass — wrapped mints and
+    burns of the wrong amount against the locked-token change, locked
+    outputs without the inline empty-bytes datum, and
+    pubkey-credential contract addresses (source own_policy_id raises,
+    :33-39) — value-proven on source-shaped data at default and -O1
+    (r27 battery CU-113.prefail: 2 accept-of-reject rows). The guard
+    cannot be restored on the locked surface, and the source's policy
+    genuinely spans both purposes (the same script validates minting
+    invocations with own_pid = purpose.policy_id, :74-77), so one file
+    cannot host it (PAS-01: one program per file): the unit declares
+    both honest casts and `pascard check` and `pascard compile`
+    (default and -O1) refuse with the located conflicting-purpose
+    diagnostic and no artifact is written. The source has no signers,
+    deadlines, or redeemer; none is added.
+
+    unit-id: CU-113-opshin-example-wrapped-token
+    corpus-row: CC-0113
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/wrapped_token.py
+    source-sha256: e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0113-pascard
+    reviewer: queued (a senior review is pending; you never self-accept
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-113-opshin-example-wrapped-token
+    (pinned pluc, default and -O1).
+*)
+program OpshinExampleWrappedToken;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  MintScript: PlutusV3.MintingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+
+  accept
+end.

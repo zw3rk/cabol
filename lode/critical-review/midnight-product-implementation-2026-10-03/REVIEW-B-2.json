@@ -1,0 +1,267 @@
+{
+  "format": "cabol-independent-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "independent": true,
+    "author": false
+  },
+  "verdict": "REVISE",
+  "reviewedCommit": "a4f53f07fcb984bdd99232c85876e4fa45724c2c",
+  "observedHeadAtClose": "ed9fb3d85dde39db29018ff91f15c5cc21d3dc5d",
+  "scope": {
+    "lane": "B lifecycle, authoritative offline package validation, executor regeneration; controller ABI and ordinary compile/check integration",
+    "files": [
+      "src/midnight/direct_lifecycle.ml",
+      "src/midnight/direct_lifecycle.mli",
+      "src/midnight/direct_package_check.ml",
+      "src/midnight/direct_package_check.mli",
+      "src/midnight/direct_executor_template.ml",
+      "src/midnight/direct_executor_template.mli",
+      "src/midnight/midnight_js_package.ml",
+      "src/midnight/backend.ml",
+      "src/midnight_product_commands.ml",
+      "src/midnight/direct_zkir_emit.ml",
+      "test/midnight_product/lifecycle/test_lifecycle.ml",
+      "test/midnight_product/lifecycle/test_package_check.ml"
+    ],
+    "authorityRead": [
+      "CLAUDE.md (AGENTS.md adapter)",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "test/midnight_product/fixtures/protocol-v1.json at reviewedCommit",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-A-C-1.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-D-C2-1.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-E-F-1.json"
+    ],
+    "contextFiles": "No CONTEXT.md found in repository ancestry or applicable source/test/lode paths.",
+    "excluded": [
+      "Dirty shared protocol-v1.json additions observed at review start; custom probe used git-show bytes from reviewedCommit.",
+      "Later commits outside the pinned source set; source digest comparisons below establish the reviewed content.",
+      "Runtime E/F/H acceptance, live network/chain, wallet secrets, native key generation, proof cryptographic correctness and installed closure certification.",
+      "src/midnight_product_commands.ml changed during report writing; its a4f53f07f content was reviewed, and its later dirty edits were not."
+    ],
+    "sourcePins": [
+      {
+        "path": "src/midnight/direct_lifecycle.ml",
+        "sha256": "347787178282e1cc30f0e87925eaea14cab2e6d419c132a8353966309b87528a",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "src/midnight/direct_lifecycle.mli",
+        "sha256": "ef2bc20e165f78cd78d62f039df47bc48bbea992ba5ae0afbfe8292e10a25f8a",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "src/midnight/direct_package_check.ml",
+        "sha256": "cedd6ca7f3ea3d98ce32103d1ead156cc12a57d9896018cce09343bea1414b52",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "src/midnight/direct_package_check.mli",
+        "sha256": "08cb54dd788037d4c994aec88372e26e7d7beab1fd1fe9b81480c1582aa180fd",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "src/midnight/direct_executor_template.ml",
+        "sha256": "c93e9037768d073bb7fc5e828796b0dd88e47360c48af5a8df2792bc8f3afbfe",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "src/midnight/direct_executor_template.mli",
+        "sha256": "a898030aae64c80e507fb20fb2de5356b572ba2071724b09fe3df6f5e363783c",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "src/midnight/midnight_js_package.ml",
+        "sha256": "deb20a0c6216eddde6729091d5775cb1635a959b5bc8cf76f354264bf136787a",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "src/midnight/backend.ml",
+        "sha256": "5c3623edd2ddf3f9fcb13ae13d3ec5bf3b4f5580a4f9c6c7161949e925be35fb",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "src/midnight_product_commands.ml",
+        "sha256": "4dd047bd0269f30df24c3c25e711dafad0e0d0b2e85dca421993f15a10eea32f",
+        "workingTreeMatches": false
+      },
+      {
+        "path": "src/midnight/direct_zkir_emit.ml",
+        "sha256": "e6ae831e6cad12ff8f8d50281ff500ce09d20219c261cba2ba4616dade8984bb",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "test/midnight_product/lifecycle/test_lifecycle.ml",
+        "sha256": "7428174948e93715630b6ec3ed73a9832eaaeed81833c7c6ea5d1d4c1338d596",
+        "workingTreeMatches": true
+      },
+      {
+        "path": "test/midnight_product/lifecycle/test_package_check.ml",
+        "sha256": "dbe376a9805832f39793d60cdc3c8671621fcafa9cae598662286fcd20c06081",
+        "workingTreeMatches": true
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "B-01",
+      "priority": "P2",
+      "title": "Validate the execution IR runtime against the supported profile before accepting a package",
+      "primaryReference": "src/midnight/direct_executor_template.ml:72",
+      "supportingReferences": [
+        "src/midnight/direct_package_check.ml:82",
+        "src/midnight/direct_package_check.ml:91",
+        "src/midnight/midnight_js_package.ml:420",
+        "src/midnight/direct_toolchain.ml:55"
+      ],
+      "finding": "The authoritative validator checks execution format/version but never checks costModel.runtime. The public manifest profile is pinned to compact-runtime 0.16.0, yet a missing runtime field or runtime=\"unsupported\" in the execution IR is accepted, canonically regenerated, published and accepted again by cabol check. The generated loadExecIr rejects either package before reaching any SDK version check.",
+      "impact": "Offline check reports compileSucceeded=true and artifactReady=true for a package whose generated executor cannot load. Version/profile consistency promised by the package contract is incomplete.",
+      "reproduction": {
+        "input": "Existing scalar ABI/exec fixture. Controls retain costModel.runtime=@midnight-ntwrk/compact-runtime@0.16.0. Negative cases replace costModel with {} or only runtime with unsupported. Canonical package generation and hashes use production lifecycle code; no native sources or tools are needed.",
+        "observed": {
+          "control": {
+            "validate": "accepted",
+            "lifecycle": "accepted",
+            "checker": "accepted",
+            "generatedLoad": "loaded; runtime check called with 0.16.0"
+          },
+          "missing-runtime": {
+            "validate": "accepted",
+            "lifecycle": "accepted",
+            "checker": "accepted",
+            "generatedLoad": "cabol-compact-executor: costModel.runtime '' carries no version"
+          },
+          "malformed-runtime": {
+            "validate": "accepted",
+            "lifecycle": "accepted",
+            "checker": "accepted",
+            "generatedLoad": "cabol-compact-executor: costModel.runtime 'unsupported' carries no version"
+          },
+          "cliMissingRuntime": {
+            "exitCode": 0,
+            "compileSucceeded": true,
+            "artifactReady": true,
+            "deploymentReady": false,
+            "proofVerified": "not-requested",
+            "packageDigest": "c2454565d12a2c7f3e66d189bd890f72b8c9589337fe7864ad65a0199743cfd3"
+          }
+        }
+      },
+      "requiredChange": "Require well-formed supported execution runtime metadata and consistency with the selected public profile during authoritative validation. Keep the runtime-side version check.",
+      "requiredTests": [
+        "Positive pinned 0.16.0 package and generated load.",
+        "Negative missing, malformed and mismatched runtime metadata, including fully regenerated executor/metadata/manifest hashes; fail before publication and on offline check."
+      ]
+    },
+    {
+      "id": "B-02",
+      "priority": "P2",
+      "title": "Reject unit circuit paths that fall off the end without a return",
+      "primaryReference": "src/midnight/direct_executor_template.ml:223",
+      "supportingReferences": [
+        "src/midnight/direct_executor_template.ml:205",
+        "src/midnight/midnight_js_package.ml:380"
+      ],
+      "finding": "Definite-assignment flow computes termination for every circuit, but the final rejection is conditional on return_type<>\"[]\". The generated runCircuitBody requires an explicit terminating return for unit circuits too. A scalar fixture consistently changed to a unit return with an empty body is accepted and published; invoking the actual generated runner source throws body fell off the end without a return step.",
+      "impact": "The authoritative checker accepts an execution shape guaranteed to fail its generated interpreter, and cabol check reports artifactReady=true. This does not demonstrate a compiler-produced source regression; it is a required arbitrary-input package-validation gap.",
+      "reproduction": {
+        "input": "Change declarationAbi.entries[*].returnType and execution circuits[*].returnType to [], returnDescriptor to null. Positive control body is [{step:return,wire:null}]; negative body is []. Keep scalar argument/wire metadata unchanged.",
+        "observed": {
+          "unit-control": {
+            "validate": "accepted",
+            "lifecycle": "accepted",
+            "checker": "accepted",
+            "generatedRun": "returned []"
+          },
+          "unit-fallthrough": {
+            "validate": "accepted",
+            "lifecycle": "accepted",
+            "checker": "accepted",
+            "generatedRun": "cabol-compact-executor: circuit identity: body fell off the end without a return step"
+          },
+          "cliUnitFallthrough": {
+            "exitCode": 0,
+            "compileSucceeded": true,
+            "artifactReady": true,
+            "deploymentReady": false,
+            "proofVerified": "not-requested",
+            "packageDigest": "918d287b08e0b46193c419f473388443a693eb48f1f702f0cd75ee0cb510a2df"
+          }
+        }
+      },
+      "requiredChange": "Require every supported circuit path to terminate consistently with runCircuitBody, including unit return types. Preserve explicit failing contract branches as valid termination.",
+      "requiredTests": [
+        "Positive explicit unit return and branches with valid termination.",
+        "Negative empty unit body and a unit conditional with one falling-through arm, both at template validation and rehashed package check."
+      ]
+    }
+  ],
+  "acceptedEvidence": [
+    "The canonical parsed-JSON rendering fix is present. Harmless comment/format tests reject raw-token generated JS with recomputed hashes and accept canonical regenerated bytes. Offline checking does not import JavaScript.",
+    "Required files are exact and digest-bound. Internal file/directory symlinks and escaping paths are rejected; top-level output symlink is resolved once. Generated directories reject stale or extra assets; unrelated root README does not change identity.",
+    "Classification is derived from supported execution steps and cross-checked with ABI proof surfaces. Pure and witness-only packages have no proving assets. Mixed bundles require only provable-circuit assets. Unsupported expressions/types/statuses are rejected rather than promoted.",
+    "Native serialization/key generation is limited to provable circuits. Per-circuit results bind paths, size, digests and producer identity. Failed/missing/empty mock key outputs preserve the old output.",
+    "Fresh stages and one symlink rename form the publication path. Existing tests pass for deterministic repeat, removed circuits, physical/foreign destination refusal, inter-process destination locking and SIGTERM during a mock child tool.",
+    "Readiness fix 99a8d5d0f is present: Direct_lifecycle deployment_ready is provable<>[]. Pure/witness-only controls report false; mixed/provable controls report true. CLI uses the same existence-of-provable rule.",
+    "Ordinary compile/check does not claim proof success: proofVerified remains not-requested. Immutable manifest identity excludes mutable evidence/readiness/chain observations. Product ABI removes legacy compile/proof observations and names the actual package assets.",
+    "Explicit emitter IR minor controls pass independently of ambient configuration. Serializer unit coverage accepts minors 0 and 1; public tool profile remains deliberately minor 0 only."
+  ],
+  "checks": [
+    {
+      "command": "cd test/midnight_product/lifecycle && env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 90 ../../../_build/default/test/midnight_product/lifecycle/test_package_check.exe",
+      "result": "PASS, exit 0, approximately 5.1 seconds; all printed package/schema/canonical-regeneration controls passed."
+    },
+    {
+      "command": "cd test/midnight_product/lifecycle && env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 90 ../../../_build/default/test/midnight_product/lifecycle/test_lifecycle.exe",
+      "result": "PASS, exit 0, approximately 7.4 seconds; fake test key generators only."
+    },
+    {
+      "command": "cd /tmp && env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" CABOL_MIDNIGHT_IR_MINOR=1 CABOL_BOARD_SOURCE=<controller>/examples/midnight/privacy_bulletin_board.cabol timeout --kill-after=5s 90 <controller>/_build/default/test/midnight_product/cli/test_product_emitter.exe -runner sequential",
+      "result": "PASS, 5/5. An initial manual invocation omitted the documented CABOL_MIDNIGHT_IR_MINOR=1 fixture and failed OUnit environment-restoration checking because the test adds an empty variable; corrected invocation above passed. This was invocation error, not an emitter defect."
+    },
+    {
+      "command": "cd /tmp && env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" CABOL_BOARD_SOURCE=<controller>/examples/midnight/privacy_bulletin_board.cabol timeout --kill-after=5s 90 <controller>/_build/default/test/midnight_product/cli/test_product_source.exe -runner sequential",
+      "result": "PASS, 3/3; valid board checked without tools/providers, missing and invalid source rejected."
+    },
+    {
+      "command": "Compile the included public probe.ml with timeout --kill-after=5s 90 ocamlfind ocamlopt -package unix,str,yojson,zarith,digestif.ocaml -linkpkg, linking existing common/preprocessor/parser/validation/midnight .cmxa outputs and their existing include directories; execute under env -i PATH/CAML_LD_LIBRARY_PATH and the same 90-second timeout.",
+      "result": "All five cases reported validate=accepted, lifecycle=accepted, checker=accepted. The resolved pure-only placeholder executable was never called. Initial link attempt correctly failed to construct private Direct_toolchain.resolved; the retained harness uses the public resolve function."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 90 node --input-type=module; execute embedded contract.mjs and runner.mjs with import/export declarations removed, in separate vm contexts with a 1-second timeout and inert RT stubs.",
+      "result": "Control load called checkRuntimeVersion(0.16.0). Missing/malformed runtime rejected before that call. Explicit unit return returned []; unit fallthrough threw the recorded error. No SDK was imported."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 90 _build/default/src/cabol.exe check <temporary-case-package> --json",
+      "result": "Both missing-runtime and unit-fallthrough returned exit 0 and the readiness observations listed in B-01/B-02."
+    }
+  ],
+  "limits": [
+    "This is defensive package consistency validation. No custom cryptography, exploit payload, exfiltration, real secret, wallet, network, proof server or chain call was used.",
+    "Native key headers and SHA256 binding do not prove native artifact/executor semantic equivalence, key validity, or cryptographic proof soundness. Existing lifecycle tests deliberately use fake test key payloads; no native acceptance claim is made.",
+    "The sourceDigestSha256 is syntax-checked and bound to immutable identity; no external source provenance is authenticated by offline checking.",
+    "The custom runtime probe executes actual embedded interpreter source with inert SDK substitutions. It proves the stated pre-SDK version failure and unit fallthrough branch, not installed SDK integration.",
+    "Existing interruption coverage is SIGTERM during a mock tool. SIGKILL/power-loss durability and every publication instant were not exercised. Publication masks SIGINT/SIGTERM, while the CLI deadline uses a raising SIGALRM; atomicity at that additional signal boundary remains unverified in this review.",
+    "No Dune/Nix build or heavyweight gate was run. Only existing executables and a bounded tiny harness linked from existing libraries were used.",
+    "Later controller commits and dirty shared fixture additions are outside this pinned verdict. All scoped files matched a4f53f07f at the last pre-report comparison; while the report was written, src/midnight_product_commands.ml changed. Its later change is excluded. Core Lane B source pins still matched at report write."
+  ],
+  "publicReproduction": {
+    "ocamlSource": "open Cabol_midnight\nlet obj = function `Assoc x -> x | _ -> failwith \"obj\"\nlet get k j = List.assoc k (obj j)\nlet set k v j = `Assoc ((k,v)::List.remove_assoc k (obj j))\nlet list = function `List x -> x | _ -> failwith \"list\"\nlet read p = let c=open_in_bin p in Fun.protect ~finally:(fun()->close_in c)(fun()->really_input_string c(in_channel_length c))\nlet write p s = let c=open_out_bin p in output_string c s;close_out c\nlet load p = Yojson.Safe.from_string(read p)\nlet map k f j = set k (`List(List.map f(list(get k j)))) j\nlet () =\n let root=Sys.argv.(1) in\n let abi=load \"test/midnight_product/lifecycle/fixtures/scalar.abi.json\" |> set \"backendMode\" (`String \"direct-zkir\") in\n let exec=load \"test/midnight_product/lifecycle/fixtures/scalar.exec.json\" in\n let fixture=load (Filename.concat root \"protocol.json\") in\n let profile=match Direct_toolchain.profile_of_json(get \"profile\" fixture) with Ok p->p | Error _->failwith \"profile\" in\n let toolchain=(match Direct_toolchain.resolve ~cli:Direct_toolchain.{empty_overrides with tool_path=Some \"/unused-pure-package-tool\";tool_sha256=Some(Cabol_common.Sha256.hex_string \"no native tool needed\")} profile with Ok x->x | Error _->failwith \"resolve\") in\n let unit_abi = set \"declarationAbi\" (map \"entries\" (set \"returnType\" (`String \"[]\")) (get \"declarationAbi\" abi)) abi in\n let unit_exec body = map \"circuits\" (fun c->c |> set \"returnType\" (`String \"[]\") |> set \"returnDescriptor\" `Null |> set \"body\" (`List body)) exec in\n let cases=[\"control\",abi,exec;\n \"missing-runtime\",abi,set \"costModel\" (`Assoc[]) exec;\n \"malformed-runtime\",abi,set \"costModel\" (set \"runtime\" (`String \"unsupported\") (get \"costModel\" exec)) exec;\n \"unit-control\",unit_abi,unit_exec [`Assoc[\"step\",`String \"return\";\"wire\",`Null]];\n \"unit-fallthrough\",unit_abi,unit_exec []] in\n List.iter(fun(name,abi,exec)->\n  let validate=match Direct_executor_template.validate ~abi ~exec with Ok _->\"accepted\" | Error e->\"rejected:\"^e.detail in\n  let result=Direct_lifecycle.publish_prepared ~abi_text:(Yojson.Safe.to_string abi) ~exec_ir_text:(Yojson.Safe.to_string exec) ~ir_sources:[] ~toolchain ~source_digest:(Cabol_common.Sha256.hex_string \"public review scalar\") ~output_dir:(Filename.concat root name) () in\n  let lifecycle,checker=match result with\n  | Error e -> \"rejected:\"^e.detail,\"not-run\"\n  | Ok _ -> \"accepted\",(match Direct_package_check.check ~root:(Filename.concat root name) with Ok _->\"accepted\"|Error e->\"rejected:\"^e.detail) in\n  Printf.printf \"%s\\n%!\" (Yojson.Safe.to_string(`Assoc[\"case\",`String name;\"validate\",`String validate;\"lifecycle\",`String lifecycle;\"checker\",`String checker])))cases;\n List.iter(fun(n,s)->write(Filename.concat root n)s) Midnight_js_package.executor_sources\n",
+    "runtimeMethod": "Load emitted embedded contract.mjs and runner.mjs from executor_sources. Strip import lines and export function prefixes. For loadExecIr provide RT.CompactError, a checkRuntimeVersion recorder, buildDescriptorMap()=>new Map(), and pure identity flags. Call loadExecIr for control/missing-runtime/malformed-runtime. For runner provide RT.CompactError and a constantValue guard; call runCircuitBody(circuit,[1n],{partialProofData:{}}) on unit-control/unit-fallthrough. No mutation of embedded logic."
+  },
+  "reviewSafety": {
+    "repositorySourceEdits": false,
+    "repositoryTestEdits": false,
+    "onlyRepositoryWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-B-2.json",
+    "temporaryPublicFixtures": true,
+    "actualNativeKeygen": false,
+    "SDKImports": false,
+    "network": false,
+    "credentials": false,
+    "nestedAgents": false,
+    "providerDispatches": false
+  }
+}

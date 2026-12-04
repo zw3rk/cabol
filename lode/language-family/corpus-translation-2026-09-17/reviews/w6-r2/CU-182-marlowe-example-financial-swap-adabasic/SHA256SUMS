@@ -1,0 +1,6 @@
+212445213db25d9289184e2fed7cbe21b6652f2d0f0b9b2abef818a971346351  examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.abas
+fe203d8f518f7c5cd82640bad7cdbe326d0ecc0a60709d7cc5f8964c91181c81  examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/SOURCE.md
+addb3019a09a0752ae146e6870ad5d7c4a05383c89410f6a5e3b38e94c41befe  examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/LIMITATIONS.md
+14cfb172f1a2e2833f88a4ed29db0f0784cd31f872168c5366ff44e903fd84ec  examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/VERIFICATION.md
+01153ef6a1215633de66b4bc5c4b7d87e4ad8261e759afb805e9d2fb6382095b  repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml (corpus root, read-only)
+99ddd1e20086530467df93577ee1de3ce9c0d9b944bba60b6360849ae60e6637  pre-fix artifact bytes (git show 7f29d5d56:…abas, matches r1 review record)

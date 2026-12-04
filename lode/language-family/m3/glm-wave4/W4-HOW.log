@@ -1,0 +1,14 @@
+Done. Summary of what I found and did:
+
+**Finding:** `purpose` is **still** `string option` in `backend_input.mli` (line 42, comment "free-form metadata for now, kernel types later"). The typed `Script_context.purpose` ADT already exists in `script_context.mli` (six constructors + `purpose_to_string` canonical printer + case-insensitive `purpose_of_string`), but is **not yet wired** into `Backend_input`.
+
+**Per instructions** (purpose still string option → document both current and target), I updated FE-HOWTO only:
+
+- **§1 table** — `purpose` row now flags it as currently free-form with a pointer to a new subsection.
+- **§1 new "On `purpose`" subsection** — documents:
+  - *Current:* canonical string via `Script_context.purpose_to_string` (`"Spending"`/`"Minting"`/...).
+  - *Target:* the `Script_context.purpose` ADT with `script_info_tag` and `purpose_of_string` bridge.
+  - A bridge code pattern so frontends that stringify at the boundary survive the upcoming typed-purpose cutover as a no-op.
+- **§5 pseudocode** — replaced the bare `Some "spending"` with `Some (Script_context.purpose_to_string my_purpose)` and an inline note pointing to §1.
+
+Committed as `f5e3542f`. No push. Stopping here.

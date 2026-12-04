@@ -1,0 +1,164 @@
+% unit-id: CU-081-cardano-ctf-aiken-challenges
+% corpus-row: CC-0081
+% source-repo: https://github.com/Invariant-0/cardano-ctf
+% source-commit: 43de1e4186674f10563f30b29cc2bc1f743cf30d
+% source-path: bank_10_transfer/validators/bank.ak
+% source-sha256: 682a8305b27be887940bf44fc5f36f1623ffb4f92858f0d4af433ac0938dea76
+% license: GPL-3.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0081-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Cardano CTF bank validator (source bank.ak, spend validator parameterized
+% by config_policy_id: PolicyId, source :14): "The bank is a UTxO that holds
+% all bank funds" (source :11-13). Its spend leg ignores its own datum and
+% redeemer (_datum: Option<Data>, _redeemer: Void, source :16-17) and
+% enforces, with no signer and no validity-interval read anywhere: the
+% account script credential is decoded from a ConfigDatum
+% {bank_script_credential, account_script_credential} (types.ak:3-6) found
+% on a reference input carrying exactly one CONFIG token under the config
+% policy (source :23-24; get_config_datum, utils.ak:12-26); the own input is
+% re-found by output reference and its payment credential must be a Script
+% credential (source :25-27); exactly one bank script input and one bank
+% script output must exist under that credential (source :29-35,
+% find_script_outputs); account UTxOs are the inputs and outputs at the
+% account credential (source :40-58), the first account output always
+% exists - "We don't allow closing accounts" (source :49-50) - and its
+% AccountDatum {balance: Int, owner: ByteArray} (types.ak:9-13) is read
+% from the output's inline datum (source :59; get_account_datum,
+% utils.ak:6-10); fund_difference is the lovelace difference output -
+% input (source :37-38, :63) - positive on deposit, negative on withdrawal
+% (source :61-62); and the mint under the account policy is taken as token
+% pairs (source :65-66). Dispatch is over the account-INPUT LIST SHAPE,
+% never the redeemer (source :71-155). Two account inputs - the transfer
+% flow: exactly one second account output (source :74), no account tokens
+% minted (source :82), all four participating UTxOs carry the "A" account
+% token (types.ak:22; source :84-104), the summed input balances equal the
+% summed output balances (source :106), and fund_difference == 0 - "no
+% deposits / withdrawals allowed here" (source :108). One account input -
+% deposit or withdrawal: no second account output (source :115), no mint
+% (source :117), input and output carry the token (source :119-129), and
+% account_output_datum.balance == account_input_datum.balance +
+% fund_difference (source :131). Zero account inputs - account opening:
+% exactly one minted token pair (source :135-136), no second account output
+% (source :139), its name is "A" and its quantity 1 (source :141-142), the
+% token reaches the account output (source :144-148), "only deposit is
+% okay" so fund_difference >= 0 and balance == fund_difference (source
+% :150-151). More than two account inputs fail with "more than two account
+% inputs not supported for safety" (source :154). Finally, in every arm,
+% account_output_datum.balance >= 0 - the balance "can't go below 0"
+% (source :157-161). The Aiken else(_) arm fails every other purpose
+% (source :164-166).
+%
+% The script purpose spending is preserved, never swapped - the source
+% defines only
+% the spend arm; every other purpose hits the else(_) fail, which on this
+% surface is ordinary clause failure of the spending_script head (CLG-03).
+%
+% Locked-surface expressibility (CLG-15) - every policy leg rides on
+% unattested forms; each is recorded, none silenced. 1. The reference-input
+% scan with the CONFIG-token filter and the ConfigDatum inline-datum decode
+% (source :23-24, utils.ak:16-24): reference inputs have no attested
+% relation, and output datums have no attested relations (the CU-018/CU-050
+% sweeps recorded on CU-110 leg 5). 2. The own-input re-find by output
+% reference and the Script-payment-credential expect (source :25-27): no
+% tx-input relation exists (the CU-152 recorded input-reading grep - zero
+% matches campaign-wide) and address internals are unexposed (the CU-088
+% recorded reading). 3. find_script_outputs' exactly-one scans over the
+% tx inputs and outputs by script credential (source :29-35, :40-58): no
+% attested relation exposes script outputs; the pre-lock tx_output/2
+% yields only a payment-key-hash payee and a lovelace integer (FC05
+% dispatch.clog:22 idiom; CU-110 leg 2) and can neither select
+% script-credential outputs nor count them nor reach inputs at all. 4. The
+% lovelace reads and the fund_difference subtraction (source :37-38, :63):
+% the value algebra has no form and arithmetic construction beyond ground
+% comparisons is unattested (the CU-050/CU-026 value census; CU-110 legs
+% 4/7). 5. The mint read under the account policy and the no-mint legs
+% (source :65-66, :82, :117): the tx mint field is unexposed (the
+% CU-084/CU-104/CU-108/CU-113 recorded disposition). 6. The minted-token
+% name/quantity equalities (source :141-142) ride leg 5's unexposed mint.
+% 7. The quantity_of token-presence checks (source :84-104, :119-129,
+% :144-148): no value-quantity predicate exists (the CU-050/CU-026 value
+% census). 8. The account datum reads (source :59, :75, :77-78) sit on
+% OTHER outputs' inline datums, not the spent datum - leg 1's gap. 9. The
+% balance equations (source :106, :131, :151, :160) combine legs 4 and 8.
+% 10. The list-shape dispatch over the account inputs (source :71-155):
+% there is no list-pattern or list-length dispatch; the locked fixture
+% exposes no input list at all, and the exact-one/exact-two input state
+% machine is the shape CU-088 recorded gapped.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all. export_validator
+% declares the entry and NO clause satisfies it, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the CU-033
+% clauseless pattern and the CU-103/CU-110 whole-policy precedents). The
+% spending-shell clause (purpose + ignored-datum head alone) is refused
+% exactly as CU-103 (:90-95) and CU-110 refused it: it would accept every
+% spending context at the bank address while the source rejects every
+% accounting violation - withdrawal without debit, deposit without credit,
+% unbacked account mints, balance corruption, account closure - and this
+% policy is the opposite of a no-op-ish accept: accepting without the
+% conservation, mint and balance checks would authorize unverified bank
+% drainage, the CLG-17(b) harm. No tag-fact ladder either: the source's
+% redeemer is Void (source :17) and carries no constants, the flows are
+% selected by transaction shape, not by the redeemer, so declaring flow
+% tags would fabricate a redeemer ABI the source does not have (CU-110's
+% ladder needed the source's own integer constants). Net acceptance
+% relation (CLG-17): strictly stronger than the source - every context
+% rejects where the source conditionally accepts a deposit, a withdrawal,
+% a transfer, or an account opening, and nothing is accepted where the
+% source rejects. (Recorded cross-language note: this unit's pascard
+% sibling rendered the spending shell as a fail-open accept under its
+% PAS-19 license; cardalog law CLG-17(b) with the CU-103/CU-110 precedent
+% directs the fail-closed posture here - same subject, per-language
+% posture law, disclosed not hidden.)
+%
+% Parameters (CLG-19.3, CLG-10): config_policy_id is a source validator
+% parameter (source :14) with no locked construct; it feeds only the gapped
+% config-scan leg, so it has no cardalog call site; relocating it into the
+% clause-head datum pattern would change the trust model and the source's
+% datum shape - the bank's own spend datum is Option<Data> and the source
+% ignores it (source :16) - and no policy-id literal is fabricated (the
+% source pins none; the CU-152 recorded disposition). The source constants
+% account_token_name = "A" and config_token_name = "CONFIG" (types.ak:22,
+% types.ak:25) feed only gapped checks and are recorded in this header, not
+% fabricated into checks.
+%
+% Skeleton notes (CLG-02): no datum module is imported because no clause
+% references a datum shape (the CU-110/CU-104/CU-113 skeleton precedent);
+% the ConfigDatum and AccountDatum contracts are recorded in this header
+% (types.ak:3-6, types.ak:9-13). No traversal_bound is declared: the source
+% reads no signatories and no validity interval anywhere and no clause
+% enumerates any - an unused bound is a located error (LD-D2, CLG-13). No
+% LD-D3 directives are declared: there are no user-defined relations, not
+% even tag facts. The four-argument spend signature (source :15-19) maps
+% onto the one ground context argument of export_validator/1 (LD-D1):
+% datum, redeemer, own_ref and tx ride in the context, and the arity
+% change is nominal, not semantic. The fail diagnostics (source :154,
+% :165) have no representation on this surface; rejection is message-less
+% ordinary failure - a presentation deviation only (the CU-033 recorded
+% reading). Locked-form artifact: accepted-pending-route per A6 - today's
+% check route still speaks the pre-lock surface and rejects the locked
+% fixture itself (style guide read-first item 1; HARNESS.md baseline
+% 2026-09-22); the route is not exercised in-lane - the controller
+% verifies.
+
+:- module(cu081_cardano_ctf_aiken_challenges, [bank/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(bank/1).
+
+% Reject-all posture (see header): bank/1 is intentionally given no
+% clause - the exported entry has no solution in any context, and no
+% solution rejects (LD-D1). A clause here - even the bare spending-purpose
+% head - would be a policy change: it would let every spend at the bank
+% address succeed where the source demands the config decode, the
+% exactly-one bank continuation, the conservation, mint and token checks
+% and the non-negative balance. Nothing is invented to close the gapped
+% legs (CLG-15): the reference-input config scan, the own-input/credential
+% checks, the exactly-one bank and account scans, the lovelace arithmetic,
+% the mint and token-quantity reads, the account-datum decodes, the
+% list-shape dispatch and the balance equations are recorded capability
+% gaps, never silent drops (A2).

@@ -1,0 +1,6 @@
+{"t":"2026-10-02T05:59:47.752Z","step":"attach","contractAddress":"047eb5d957df641d7d064942c751b528ec3dce452eca9ab7dd466d075702f715","ok":true}
+{"t":"2026-10-02T05:59:48.013Z","step":"proof-check","op":"check","keyLocation":"set_counter","ms":12,"preimageBytes":123,"preimageSha":"60925ed307faec9d62ab4a60cf938b5b4fddfa8fd766deefc45eaeeeb4f4749f","resultJson":"[null,null,null]"}
+{"t":"2026-10-02T05:59:48.167Z","step":"proof-prove","op":"prove","keyLocation":"set_counter","ms":153,"preimageBytes":123,"preimageSha":"60925ed307faec9d62ab4a60cf938b5b4fddfa8fd766deefc45eaeeeb4f4749f","resultBytes":2940,"resultSha":"44225e7b9fda2c6e1457f3279a9c5e2628e71b46813ceb4124f4251280b27518","resultMagic":"midnight:proof-versioned"}
+{"t":"2026-10-02T06:00:08.697Z","step":"set-recheck-attempt","attempt":1,"ok":true}
+{"t":"2026-10-02T06:00:08.698Z","step":"set-recheck-tx","txId":"0037dff6cc04b5fb81697ed8af8f000da587f6a64d34a088fd588a533c8b7d83c3","blockHeight":73,"status":"SucceedEntirely","fees":"{\"paidFees\":\"12998000001\",\"estimatedFees\":\"12998000001\"}","setCounterProves":1,"proofBytes":2940}
+{"t":"2026-10-02T06:00:08.707Z","step":"readback-recheck","counter":"100"}

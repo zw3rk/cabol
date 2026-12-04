@@ -1,0 +1,20 @@
+{
+  "head": "634bd36de5029b98cbe6b075ee955a8afb0507e2",
+  "command": [
+    "timeout",
+    "--kill-after=30s",
+    "3300s",
+    "make",
+    "test-live-d123-composition"
+  ],
+  "environment": {
+    "CABOL_D123_KEEP_OUTPUTS": "1"
+  },
+  "started_at": "2026-09-08T02:54:27.905530+00:00",
+  "log": "/private/tmp/cabol-completion-20260908/rp01-final-full40.log",
+  "status": "finished",
+  "scope": "Full32registered including40-route census; Make internal1200install+1800suite unchanged, Dune-j1 sequentialOUnit, intentional R5jobpairs preserved.",
+  "exit": 2,
+  "elapsed": 89.20797945791855,
+  "sha256": "a18a8b03b61ca206aae3bf593ddef8c49925f00acaa20f6d26891ee32b47163a"
+}

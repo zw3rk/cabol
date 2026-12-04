@@ -1,0 +1,12 @@
+% Karda example — reject case (sum < threshold).
+%
+% The residual fold is emitted exactly as in the accept case; the on-chain
+% walk computes sum = 1 and reaches `PLte 100 1` = false, so the residual
+% errors (`karda: reject_table below threshold`) and the script fails.
+%
+%   karda compile examples/karda/table_reject.karda -o /tmp/reject.uplc
+%   karda eval   examples/karda/table_reject.karda            # -> Failure
+
+TABLE reject_table
+ROW alice 1
+THRESHOLD 100

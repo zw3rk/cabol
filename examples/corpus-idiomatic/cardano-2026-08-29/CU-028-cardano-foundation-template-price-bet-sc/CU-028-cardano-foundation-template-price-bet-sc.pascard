@@ -1,0 +1,183 @@
+(**
+   unit-id: CU-028-cardano-foundation-template-price-bet-sc
+   corpus-row: CC-0028
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: pricebet/fullstack/scalus/PricebetValidator.scala
+   source-sha256: 30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-29
+   lane: w5-cu-028-pascard
+   reviewer: queued
+
+   Family CU-028 price bet: oracle-resolved exchange-rate wager (Cardano
+   Foundation Scalus template, PricebetValidator.scala) under the locked
+   PasCard surface, route-register shell 2 of style-guide PAS-17 (the
+   CU-008 same-repo sibling shape). Source lifecycle: the owner stakes a
+   bet; a player joins by doubling it; the player wins if a beacon-
+   authenticated oracle reference input reports an exchange rate strictly
+   above the target rate before the deadline; otherwise the owner reclaims
+   after the deadline. The source is a single spending entry
+   (DataParameterizedValidator.spend, :47-53); no minting entry exists,
+   so purpose preservation is exact.
+
+   Redeemer ABI: the source enum Action (:39-42) declares Join /
+   Win(oracleOut) / Timeout in that order; the artifact keeps all three
+   constructors in source order as wire positions 0/1/2 (PAS-18) and
+   drops only Win's payload (oracle input index): fields bind via
+   constr (CU-022 precedent); the index use needs reference-input
+   reads [CAP:REF-INPUT].
+
+   The PricebetDatum record preserves the source PricebetState field
+   order (:30-36): owner/player/deadline/exchange_rate. PubKeyHash maps
+   to PaymentKeyHash (recorded nominal coarsening; CU-008/CU-029/CU-037
+   precedent), PosixTime to Integer (PAS-15(10), no unit conversion), and
+   Rational to Integer (no Rational type on this surface; the evidenced
+   field-type register is PaymentKeyHash and Integer only, PAS-15(10));
+   exchange_rate is declared but never dereferenced here - its only
+   source uses are the Join unchanged-field equality (:95-99) and the Win
+   cross-multiplied comparison (:140-145), both inexpressible. The
+   Option[PubKeyHash] player field is flattened to a plain PaymentKeyHash
+   (PAS-15(8); CU-006 highestBidder precedent): a disclosed datum-ABI
+   change - Some unwraps to the bare key, None becomes unrepresentable -
+   so the retired form's acceptance class was datums carrying a concrete
+   player key, not the source's Option wire shape (a source-shaped Constr
+   payload at that position fails the typed decode, per the Phase 8
+   wrong-type rule). Per-branch decode consequences are stated below.
+   The source's Option[BuiltinData] datum envelope and its getOrFail
+   (:54) are absorbed into the typed Datum binding: a missing or
+   malformed datum rejects at the boundary (CU-008/CU-040 record); the
+   inline-vs-hashed distinction is not expressible (CU-040 record). The
+   source's require(<msg>) error strings (inline and :161-164) are
+   dropped - a failed require aborts silently; no reject channel
+   (PAS-07). OracleBeaconName (:159) and the inline error vals are
+   unrendered helpers (no function declarations, PAS-15(7)).
+
+   Join fails closed (PAS-19(b); CU-007/CU-008 precedent): its policy
+   authorizes the pot-doubling datum rewrite and the player-identity
+   set, so documented fail-open is barred, yet no leg is expressible -
+   the not-yet-joined Option test (:62), the exactly-one continuation
+   output to the own address (:65-70; no output scan, PAS-12/PAS-15(6)),
+   the exact doubling of the spent lovelace (:72-79; no value or
+   arithmetic operations, PAS-15(11)/(12)), the continuing output's
+   inline new-datum read (:82-85), the joiner signature - which reads
+   the CONTINUING output's datum; SignedBy(Datum.player) would name the
+   spent datum and fail decode on unjoined bets, so it is not a guard
+   (CU-008 adjudication) - and the unchanged
+   owner/deadline/exchange-rate equalities (:93-99; equality itself
+   spells with =, CU-022 precedent, but the operands live in the
+   continuing-output datum outside surface addressing, PAS-15(6)/(8)).
+   The branch requires the 56-zero const nobody
+   to have signed (PAS-21(3) instantiation placeholder, not a source
+   value), which no real key satisfies; the typed decode of an unjoined
+   (None-shaped) datum rejects independently. Net acceptance relation
+   for this branch: strictly stronger than the source - it rejects
+   every join, including source-valid ones (a liveness loss,
+   disclosed).
+
+   Win keeps one expressible leg: the player signature (:103-105)
+   spelled Context.Tx.SignedBy(Datum.player); under the flattened datum
+   ABI the player-isDefined guard (:103) is carried by the typed decode
+   itself (a datum with no decodable player key rejects at the
+   boundary, which is what the source's isDefined demands). Dropped
+   legs: the deadline fence - the negated lower-bound helper
+   !validRange.isEntirelyAfter(deadline) (:108), whose needed predicate
+   is effective-lower-bound <= deadline; the surface has only the
+   strict/inclusive lower-bound spellings StartsAfter / StartsAtOrAfter,
+   no negation operator (PAS-15(11)), and no negated or upper-bound
+   validity spelling exists in any pascard artifact (the CU-008
+   isEntirelyBefore and CU-227 upper-bound records) - a capability gap
+   beyond the PAS-15 register; and the oracle evidence chain entirely:
+   tx.referenceInputs.at(oracleOut) (:110) has no reference-input view
+   on this surface (a gap beyond the PAS-15 register; CU-014/CU-051/
+   CU-117 records in the sibling languages), the credential-must-be-
+   the-configured-script check (:111-115) needs input-credential
+   inspection and equality (PAS-15(11)), the beacon-NFT
+   quantityOf(oracleScriptHash, OracleBeaconName) === 1 authentication
+   (:117-126) needs token inspection and an own-policy accessor
+   (PAS-15(12); the beacon name is an untypeable ByteString literal),
+   the oracle's inline OracleState datum (:128-131) is unreadable
+   (PAS-15(8)/(6)), and with it the oracle-timestamp fence (:134-138;
+   would have been StartsAfter per the pin below) and the
+   cross-multiplied rate comparison oracleState.exchangeRate >
+   rateToBeat (:140-145; no arithmetic, PAS-15(11)). The validator
+   parameter PricebetConfig(oracleScriptHash) (:14-17) is unmapped:
+   both its consumption sites sit in the dropped oracle chain, so
+   neither the PAS-21(3) datum relocation nor the 56-zero placeholder
+   has any expressible use. Net acceptance relation for this branch:
+   strictly weaker than the source on the artifact-ABI datum class -
+   any player-signed transaction is accepted at any time with no oracle
+   evidence; against source-wire Option-shaped datums the typed decode
+   rejects where the source accepts (the disclosed ABI change above).
+
+   Timeout keeps the expressible subset exactly (:147-152): the owner
+   signature (:149) spelled Context.Tx.SignedBy(Datum.owner), then the
+   expiry fence validRange.isEntirelyAfter(deadline) (:152) spelled
+   Context.Validity.StartsAfter(Datum.deadline) - STRICT per the
+   by-helper rule (PAS-16), grounded in the corpus-pinned Scalus source
+   (scalus3/scalus ea3f939bdc3b, v1, isEntirelyAfter fromTime boundType
+   Finite inclusive, Contexts.scala:253-259, read by
+   this lane: an inclusive from-bound evaluates time < fromTime, an
+   exclusive one evaluates time <= fromTime i.e. fromTime + 1 > time,
+   non-finite bounds are false; every finite arm reduces to
+   effective-lower-bound > deadline, the same reduction CU-008/CU-040
+   pinned, and the surface validity view fails closed on infinite
+   bounds exactly as Scalus does). Net acceptance relation for this
+   branch: neither weaker nor stronger on joined datums - exactly the
+   two source legs in source order; strictly stronger on unjoined
+   datums, whose None-shaped player field fails the typed decode,
+   killing the owner's unjoined timeout reclaim that the source accepts
+   (a liveness loss, disclosed).
+
+   Across the whole spend entry the artifact is neither weaker nor
+   stronger than the source: stronger on Join and on the unjoined
+   decode classes, weaker on Win. Off-chain code: none in the source
+   file. Parse gate not run by this lane (lane law L-4: lanes do not
+   run builds or parsers; the controller verifies).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplatePriceBetSc;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; oracleScriptHash: ByteString;
+
+type
+  PricebetDatum = record
+    owner: PaymentKeyHash;
+    player: PaymentKeyHash;
+    deadline: Integer;
+    exchange_rate: Integer;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: PricebetDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as PricebetDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.player));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      require(StartsAfter(ctx.TxInfo.Validity, D.deadline));
+      accept;
+  end;
+end.

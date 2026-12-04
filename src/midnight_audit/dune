@@ -1,0 +1,4 @@
+(executable
+ (name midnight_official_audit)
+ (modules midnight_official_audit)
+ (libraries cabol.parser cabol.common cabol.midnight yojson))

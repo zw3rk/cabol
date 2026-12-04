@@ -1,0 +1,36 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-236-pyscc-prototype-example/CU-236-pyscc-prototype-example.karda",
+ "claim": "PARTIAL",
+ "corpus_row": "CC-0236",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "d6b0c8ef10154931797cc946ec63916ddd0f2b4b",
+  "commit": "252a1e091b03785ac0d8240fabcdf6bee8020246",
+  "note": "signature-gated spend (real_sc.py:13-14); well-formed empty-CancelRedeemer subset battery",
+  "path": "examples/real_sc.py",
+  "repo": "OpShin/pyscc",
+  "sha256": "117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2"
+ },
+ "reason": "stated subset (well-formed empty CancelRedeemer): membership exact; redeemer-shape dimension disclosed, never accepts a source-reject",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "accept",
+   "name": "accept-signer-present",
+   "why": "source accepts: signatory 11.. equals datum pubkeyhash (real_sc.py:13-14 any() True); artifact accepts: membership holds; redeemer is the well-formed empty CancelRedeemer"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "reject-no-signer",
+   "why": "source rejects: no signatory equals datum pubkeyhash (real_sc.py:13-14 any() False); artifact rejects: membership fails"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "reject-empty-signatories",
+   "why": "source rejects: empty signatory list (real_sc.py:13-14 any() False); artifact rejects: membership over empty list fails"
+  }
+ ],
+ "unit": "CU-236-pyscc-prototype-example"
+}

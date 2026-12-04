@@ -1,0 +1,140 @@
+(** Family CU-061 Aiken upgradable multisig (Anastasia-Labs, validator
+    multisig, validators/multisig.ak) under the locked PasCard surface,
+    params-before-purpose shell, spending purpose. The source is one
+    dual-purpose Aiken validator: a mint handler (MintMultisig redeemer:
+    InitMultiSig mints exactly one state token named
+    blake2b_256(cbor(inputs[input_index].output_reference)) at the
+    redeemer-pointed input (validation.ak:22-23, utils.ak:90-98), locks
+    it in the output at output_index at the script address with an
+    inline MultisigDatum whose signer set and threshold are validated
+    against the tx signatories (validation.ak:25-42, utils.ak:23-54);
+    EndMultiSig burns every policy token at quantity -1,
+    validate_end (validation.ak:52-57)) and a spend handler (MultisigRedeemer
+    Sign / Update / Remove, multisig.ak:21-36, validation.ak:59-223).
+    Purpose preservation: this single-purpose artifact renders the
+    spending leg (Sign, Update, Remove in source constructor order)
+    and drops the minting leg as the disclosed alternative; the
+    one-artifact lane law (I-6) rules out the FC01/FC05-style
+    role-named sibling split a two-leg source would otherwise take
+    (PAS-01), following the CU-005 dual-purpose precedent (pilot-r2
+    ACCEPT); CU-001 and CU-037 are same-wave siblings of like shape
+    (unreviewed).
+
+    What survives of the spend leg: only the constructor-tag dispatch.
+    The threshold signer discipline signed_within_threshold(datum,
+    tx.extra_signatories) (utils.ak:76-81), which requires
+    threshold-many of the datum's signers to have signed, is
+    inexpressible: a datum-carried signer set has no sanctioned form
+    (no set-typed record field, PAS-15(10); Phase 8 LD-P2 confines
+    Pascal sets to ordinal element types) and the FC03 count idiom
+    admits only a const configured set with an integer literal, never
+    CountUnique over Datum operands. Accepting without the threshold
+    would let an unthresholded Sign authorize unverified fund
+    extraction (the spending limit is likewise unenforceable), so
+    documented fail-open is barred and every branch fails closed
+    (PAS-19(b)): each requires the 56-zero const nobody to have
+    signed (PAS-21(3) instantiation placeholder, not a source value),
+    which no real key satisfies. Everything else is below the
+    expressive subset and recorded, not silenced. The
+    singular_utxo_indexer anchoring that reads which input/output is
+    "own" from the redeemer payloads input_index/output_index
+    (validation.ak:66-115, 126-180) has no form here (redeemer
+    operands ride only through predicate checks, PAS-13), so the
+    own-input / own-output Script(own_policy) credential equality, the
+    continuing output's inline datum, and its multisig-token quantity
+    are all unenforceable. Value arithmetic and token inspection do
+    not exist on this surface (PAS-15(11)/(12)), so Sign's spending
+    limit in_funds - out_funds <= spending_limit (validation.ak:96-100),
+    updated_datum's frozen fund identity + fully-resigned new signer set +
+    unchanged non-ADA value + non-decreasing ADA (validation.ak:149-170),
+    and Remove's own-ref identity, in-token quantity 1 and burn amount
+    -1 (token_destroyed, validation.ak:195-215) are unenforceable. The redeemer payload
+    indices are dropped; only the constructor tag dispatches
+    (MultisigAction = (Sign, Update, Remove) keeps source wire order,
+    PAS-18; the source type name MultisigRedeemer is renamed
+    MultisigAction after the CU-037 ProxySpendAction precedent). The
+    source signer list is unbounded and duplicate-sensitive
+    (has_enough_signers decrements per matched position,
+    utils.ak:56-74); with no datum-carried signer set and no count
+    over datum operands, none of that discipline renders here.
+    The datum record types the four expressible scalar fields including threshold in
+    source field order (types.ak:7-13, minus the dropped signer
+    set); the source field threshold is renamed min_signatures
+    because threshold is a reserved word on this surface;
+    fund_policy_id/fund_asset_name are typed PaymentKeyHash, a
+    recorded nominal coarsening (only PaymentKeyHash and Integer are
+    evidenced field types, PAS-15(10)); all four retained fields are
+    declared but not dereferenced on this surface (the CU-037
+    script_pointer pattern, same-wave sibling). The source's
+    expect Some(d) = datum_option (multisig.ak:27) becomes the
+    surface's typed datum decode; a missing datum rejects at decode.
+    The source's else(_) { fail } (multisig.ak:38-40) is implicit: a
+    single-purpose spending program never runs at other purposes on
+    this surface. Net acceptance relation per rendered branch:
+    strictly stronger than the source in every rendered branch
+    (every gate rejects, so source-valid Sign/Update/Remove spends
+    are rejected too; a liveness loss, disclosed); the minting leg
+    is unrendered. Posture: PAS-19(b) fail-closed, per the round-1
+    senior review; rung (a) is unavailable because the threshold
+    leg's only attempted spelling was unsanctioned, and rung (c)
+    documented fail-open is barred because the source's threshold
+    legs are load-bearing.
+
+    unit-id: CU-061-aiken-upgradable-multisig
+    corpus-row: CC-0061
+    source-repo: Anastasia-Labs/aiken-upgradable-multisig
+    source-commit: 7cfc472dd01116ad36526ba92ad5d40ff1474458
+    source-path: validators/multisig.ak
+    source-sha256: 45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667
+    license: Apache-2.0
+    purpose: spending/minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-061-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): all three multisig arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); m-of-n threshold evaluation over signatories inexpressible. The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(MultisigSignThresholdMet / MultisigUpdateThresholdMet / MultisigRemoveThresholdMet) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
+   in CU-061.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-061.json (refusal) + CU-061.prefail.json (conversion evidence).
+*)
+program AikenUpgradableMultisig;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  MultisigDatum = record
+    min_signatures: Integer;
+    fund_policy_id: PaymentKeyHash;
+    fund_asset_name: PaymentKeyHash;
+    spending_limit: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: MultisigDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as MultisigDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(MultisigSignThresholdMet(ctx.TxInfo, D.min_signatures));
+      accept;
+    constr 1:
+      require(MultisigUpdateThresholdMet(ctx.TxInfo, D.min_signatures));
+      accept;
+    constr 2:
+      require(MultisigRemoveThresholdMet(ctx.TxInfo, D.min_signatures));
+      accept;
+  end;
+end.

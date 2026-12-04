@@ -1,0 +1,95 @@
+' unit-id: CU-011-cardano-foundation-template-crowdfund-ai
+' corpus-row: CC-0011
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: crowdfund/onchain/aiken/validators/crowdfund.ak
+' source-sha256: a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-011-adabasic
+' reviewer: queued
+
+' All-or-nothing crowdfund (Cardano Foundation template, Aiken) under
+' the locked AdaBasic surface, spending purpose. Donors accumulate
+' ada into one script UTxO whose datum is a per-donor contribution
+' ledger (a map of payment-key hash to lovelace; the source's
+' CrowdfundDatum carries that wallets field alone). After the
+' deadline the beneficiary withdraws the pot only if the goal was
+' reached; otherwise each donor reclaims exactly their stake. The
+' campaign parameters beneficiary, goal, and deadline are validator
+' parameters pinned at script-hash time (crowdfund.ak:27-31); this
+' surface has no faithful deployment-time pinning for them (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas), and
+' relocating them into the datum would put the pins inside the
+' donor-authored continuation datum (the Donate arm lets the donor
+' rebuild it), so they are recorded as capability gaps, not
+' relocated.
+'
+' The locked surface exposes no transaction input or output
+' inspection, no address lookup, no continuation inline-datum
+' decode and no ledger-map iteration; minimum-amount value predicates spell (probe ABA-20-value-predicate.abas) though exact pins do not, and lovelace
+' comparison, so no arm's decisive gate is expressible. The whole
+' policy fails closed: one REJECT per arm, and the artifact rejects every spend, whether the source
+' accepts or forbids it (strictly stronger than the source). The two expressible WITHDRAW legs
+' (strict post-deadline, beneficiary signature) are described in the
+' case comments but cannot substitute for the goal gate, which is
+' the arm's ownership-transfer condition.
+'
+' The source unlocks datum-less UTxOs unconditionally (mistaken dust
+' recovery, crowdfund.ak:121); this surface rejects a missing or
+' malformed datum at the typed decode, so that input class flips
+' from accepted to rejected. The source's catch-all else(_) fail is
+' covered by the SPENDING purpose constraint and by CASE ELSE.
+
+CONTRACT FamilyCrowdfund
+TARGET PlutusV3
+USES CrowdfundDatumV1
+
+VALIDATOR Crowdfund
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the ledger datum mirrors the source's
+    ' typed decode: a missing or malformed datum rejects at this
+    ' decode, which also denies the source's unconditional
+    ' datum-less dust recovery.
+    DIM CrowdfundState AS CrowdfundDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Donate
+            ' Source: a continuing output at the script's own
+            ' address must hold the grown pot (input lovelace below
+            ' output lovelace) with an inline datum whose ledger
+            ' sums exactly to the new balance; the source sets no
+            ' deadline on donations. Needs output lookup by
+            ' address, continuation inline decode, ledger-map
+            ' summation, and lovelace compares; none expressible.
+            REJECT "donation cannot be verified"
+        CASE Withdraw
+            ' Source: strictly after the deadline (the pinned vodka
+            ' valid_after is strict, crowdfund.ak:47), the spent pot
+            ' must reach the goal, and the beneficiary must have
+            ' signed; the beneficiary is a script-hash-time
+' parameter, a deployment-time pin with no faithful spelling (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas).
+            ' The deadline and signature legs are expressible, but
+            ' the goal compare is the ownership-transfer gate;
+            ' accepting without it would authorize draining the pot
+            ' even in the goal-failed regime, where the source
+            ' allows donors only. Fails closed.
+            REJECT "withdraw cannot be verified"
+        CASE Reclaim
+            ' Source: when the signers' ledger entries sum to the
+            ' whole pot, the UTxO may be drained (strictly after
+            ' the deadline, pot at most the goal, no continuing
+            ' output); otherwise a continuing script output must
+            ' rebuild the ledger with every reclaiming signer
+            ' deleted (anti-replay) and keep at least the input
+            ' pot minus the signers' total, strictly after the
+            ' deadline with the pot below the goal. Needs output
+            ' lookup, ledger-map filter, sum, and delete, and
+            ' lovelace arithmetic; none expressible.
+            REJECT "reclaim cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

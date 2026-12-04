@@ -1,0 +1,140 @@
+' RECORDED GAP (lane 99 r24): stage/state + 50000000-ada flows need Marlowe-state datum + value legs (escrow.yaml:41-128); the surface refuses the projection below.
+' unit-id: CU-170-marlowe-example-escrow
+' corpus-row: CC-0170
+' source-repo: marlowe-lang/marlowe-cardano
+' source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+' source-path: marlowe-cli/test/inline/role-based/cli/escrow.yaml
+' source-sha256: 5efa64317554370e4d55758ca2d91406f2fa074d123978d5fa42541067cfdcfc
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w6-cu-0170-adabasic
+' reviewer: queued
+
+' Marlowe Playground escrow, exercised by a marlowe-cli inline scenario
+' (escrow.yaml). The mediator mints one role token each for the buyer,
+' the seller, and themself and distributes them (:25-32), then creates
+' the contract downloaded from the Playground with a 50 ada purchase
+' price (:36-136). The scenario drive deposits the price (:164-177),
+' the buyer reports "Everything is alright" (:191-201), and the seller
+' redeems the purchase from the role-payout script (:223); wallet
+' creation (:7-21), the balance checks (:142-231), and AutoRun are
+' marlowe-cli scenario plumbing with no on-chain counterpart.
+'
+' The on-chain policy is the contract definition (:41-136): a
+' four-stage nested when tree whose stages all close on timeout
+' (:135, :133, :131, :129). Stage 1 waits for the buyer's role to
+' deposit 50000000 lovelace of the ada token pair "" "" into the
+' seller's role account (:42-50). Stage 2 lets the buyer choose
+' "Everything is alright" pinned to 0 by its bounds (:53-61) --
+' close, so the seller later redeems the price -- or "Report
+' problem" pinned to 1 (:62-69), which pays 50000000 from the
+' seller's role account back to the buyer's account (:71-79).
+' Stage 3 lets the seller confirm the problem pinned to 1 (:82-90)
+' or dispute it pinned to 0 (:91-98). Stage 4 gives the mediator
+' the arbiter choice: dismiss the claim pinned to 0, paying
+' 50000000 from the buyer's account to the seller party (:101-119),
+' or confirm the problem pinned to 1 (:120-128). Every choice value
+' is pinned to a single number by its bound, and every party and
+' account in the contract is a role token.
+'
+' The pinned semantics modules fix the on-chain algebra (the Plutus
+' validator wrapper itself is outside this snapshot; the row's
+' policy is the contract definition): InputContent = IDeposit
+' AccountId Party Token Integer | IChoice ChoiceId ChosenNum |
+' INotify (marlowe/src/Language/Marlowe/Core/V1/Semantics/
+' Types.hs:337-342); ChoiceId carries the choice name and the
+' owning Party (:162); Party = Address | Role TokenName (:122-127);
+' Timeout = POSIXTime (:143). The redeemer is MarloweInput =
+' [MarloweTxInput] with MarloweTxInput = Input InputContent |
+' MerkleizedTxInput InputContent BuiltinByteString and constructor
+' indices 0/1 (marlowe/src/Language/Marlowe/Scripts/Types.hs:85-89,
+' :112). An input applies only against a When arm (Semantics.hs:
+' 736-738); a non-When contract or an unmatched input is
+' ApplyAllNoMatchError (:793). The When reduction gate is: interval
+' end < timeout -- wait for cases; timeout <= interval start --
+' take the continuation; a timeout strictly inside the interval is
+' an ambiguity error (:620-629).
+'
+' Leg records (ABA-22): every leg below is a REJECT record -- the CU-145
+' reject-all record. The stage that selects each source leg lives
+' in the Marlowe state datum (accounts, choices, bounds); no schema
+' module resolves for the generic Marlowe state at this base
+' (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no module carries this state), and the
+' artifact therefore carries neither USES nor DIM (Marlowe-state schema unresolvable; USES decodes attest only for known schemas per ABA-03-zero-field-datum.abas), so stage discrimination
+' is unobservable (CU-141/CU-142/CU-145/CU-146 precedent). Redeemer
+' payload binding beyond constructor selection is unattested (ABA-20;
+' LD-A4 sanctions bare REDEEMER selection only): the choice name,
+' its pinned number, the deposit token and amount, and the account
+' ids all ride the payload. Every party is a role token and no
+' PaymentKeyHash appears anywhere in the row, so a Ctx.Signers gate
+' would both swap the source's role-token authorization for
+' signatures and require an invented identity (FAM-2, ABA-16); none
+' is added (CU-146 rule). The four timeout fences are
+' interval-end/interval-start conditions against POSIX-millisecond
+' contract constants; only Ctx.ValidityStart is exposed (LD-A3),
+' the full validity interval has no locked spelling (ABA-20), and no
+' sanctioned constant-literal spelling exists for the constants
+' (ABA-16/FAM-2 open decision; no corpus artifact compares
+' ValidityStart against a literal), so the fences are recorded gaps,
+' not partial guards. Value movement -- the deposit credit and both
+' 50000000-lovelace pays -- needs value predicates (ABA-20 gap).
+' The redeemer's list-and-merkleization wrapper (MarloweInput,
+' MerkleizedTxInput, beyond the scalar key view (ABA-08-redeemer-key-view.abas)) has no spelling here; the arms below
+' discriminate the InputContent algebra, the level the contract's
+' own case arms match.
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 111
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM EscrowInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, stage/state and (probe ABA-03-bare-datum.abas)
+' the 50000000-ada flows still need Marlowe-state datum and value
+' legs; the source guard stands. The source conditionally accepts
+' the scenario's input events at their stages; no acceptance is
+' claimed here.
+
+CONTRACT FamilyMarloweEscrow
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0 IDeposit, Constr 1 IChoice,
+' Constr 2 timeout close); the CASE labels are the InputContent
+' constructor names (CU-170 precedent). Arm bodies unchanged.
+TYPE IDeposit AS CONSTR 0 ()
+TYPE IChoice AS CONSTR 1 ()
+TYPE INotify AS CONSTR 2 ()
+
+VALIDATOR Escrow
+    SPENDING CONTEXT Ctx
+    DIM EscrowInputs AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE IDeposit
+            ' The stage-1 deposit (:42-50) needs the stage check, the
+            ' buyer role's authorization, and the 50000000-ada credit
+            ' into the seller's account; none is spellable here (see
+            ' the provenance notes).
+            REJECT "escrow deposit cannot be verified"
+        CASE IChoice
+            ' The buyer/seller/mediator choice legs (:53-128) need
+            ' the stage check, the choice name and pinned number, and
+            ' the role authorization; the report and dismiss legs
+            ' also move 50000000 lovelace. None is spellable here
+            ' (see the provenance notes).
+            REJECT "escrow choice cannot be verified"
+        CASE INotify
+            ' Notify only drives the when reductions and timeout
+            ' continuations (Semantics.hs:620-629); the stage state
+            ' is unobservable, so even the close path cannot be
+            ' verified (see the provenance notes).
+            REJECT "escrow notification cannot be verified"
+        CASE ELSE
+' InputContent's constructor list ends here
+            ' (Semantics/Types.hs:337-342); this covers the
+            ' redeemer-shape class the typed decode rejects.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

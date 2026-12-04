@@ -1,0 +1,26 @@
+# SHA256SUMS — W2 round-1 senior review, cell CU-007-cardano-foundation-template-bet-aiken x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; dispatch date 2026-09-22 (session ran 2026-09-26 host time)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc72c54f25a4438a6d71754546eabaf98
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl is pinned as READ ONLY (audited for header<->ledger consistency per ABA-24(2) and the W1-r1 precedent); integration may rewrite it after this review (expected drift).
+#
+# --- artifact under review (verdict REVISE; corrections are comment-line-only on lines 10-11, so a corrected re-gate will change this hash) ---
+88d745d80007087cc9272a184d213660f5d04eb295b3aadac7b75c0e1858366c  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md) ---
+fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/bet/onchain/aiken/validators/bet.ak
+# --- unit companions as reviewed ---
+1c35e35286e70e8da19342c0d9567425dcbeb157a62ef55d4ff11def2bfd6937  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/SOURCE.md
+20337a57e37e200fbd6dfbab81c036b387a00f0fe0c357554878449928fb02a3  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/LIMITATIONS.md
+d0618c39a39ffcd1affb61c9ca3b5951b8aae6bfa4d73ba5075fccd48472cf0c  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited (CU-005 rung-(a) Settle / strict-'>' r1-ACCEPT precedent; CU-038 W1-r2 corrected-header convention) ---
+ee5b3261aa25262a231782ad5b823b4e0b57282c9979a911d4127ac523a00791  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.abas
+d28c82de4a35db05fc5088f677211a4ed37b82e65c602aa189f3dd803fa70f34  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.abas
+# --- campaign ledger as read (READ ONLY) ---
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+# --- this dossier ---
+e270c670d162079411380c0a03791c0cf8b6a9d8ef6ea893981973a2e8a34b1d  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-007-cardano-foundation-template-bet-aiken-adabasic/REVIEW.md

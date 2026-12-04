@@ -1,0 +1,18 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-053.json
+unit: CU-053-cip-113-programmable-tokens-platform  corpus-row: CC-0053
+oracle: {"repo": "cardano-foundation/cip113-programmable-tokens-platform", "commit": "e63fa0af433ee39b2069521c2dd7579e1c919f89", "path": "src/substandards/freeze-and-seize/validators/blacklist_mint.ak", "note": "pinned commit unfetchable from GitHub (404); oracle from LIMITATIONS.md pascard quotes (blacklist_mint.ak:28-130, linked_list.ak)"}
+claim: RECORDED-GAP
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Cip113BlacklistMint
+check exit=1
+  fail: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.pascard
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.pascard:99:15: error: [PASC-EP-E008] unknown predicate 'BlacklistInitNodeValid': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile default exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.pascard:99:15: error: [PASC-EP-E008] unknown predicate 'BlacklistInitNodeValid': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile -O1 exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.pascard:99:15: error: [PASC-EP-E008] unknown predicate 'BlacklistInitNodeValid': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+rows_tested=0 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED RECORDED-GAP

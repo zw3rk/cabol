@@ -1,0 +1,141 @@
+(**
+    unit-id: CU-163-plinth-plutarch-comparison-crowdfund-spe
+    corpus-row: CC-0163
+    source-repo: seungheonoh/plinth-plutarch-comparison
+    source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+    source-path: src/Crowdfund/Contracts/Crowdfund.hs
+    source-sha256: d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f
+    license: BSD-3-Clause
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0163-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+Family CU-163 Crowdfund: the seungheonoh/plinth-plutarch-comparison
+    Crowdfund spending validator (src/Crowdfund/Contracts/Crowdfund.hs, the
+    Plutarch half of the Plinth-Plutarch comparison) under the locked PasCard
+    surface, spending purpose, shell 2 of style-guide PAS-17 (params before
+    purpose, no era clause; the same-subject CU-011 crowdfund shape: datum
+    record + action enum + case dispatch).
+
+    Subject: the file's single export mkCrowdfundValidator (:361-372), a
+    spending validator whose ScriptInfo must be PSpendingScript — its
+    PDNothing -> perror (:371) makes datum-less spends fail, a leg this
+    surface carries structurally: the implicit datum binding rejects a
+    missing or malformed datum at the binding (the CU-112 reading). Datum
+    PCrowdfundDatum and redeemer PCrowdfundRedeemer live in the sibling
+    types file src/Crowdfund/Types/CrowdfundState.hs, cited for ABI facts
+    only (off the pinned path and hash, the CU-161 same-repo precedent):
+    datum field order recipient/goal/deadline/wallets (:91-96; lifted twin
+    :29-34) and redeemer Donate(amount, donor)=0 / Withdraw=1 / Reclaim=2
+    pinned by explicit makeIsDataIndexed (:50-55), so the artifact enum
+    keeps the source constructor order and wire positions (PAS-18).
+
+    Datum ABI: the record keeps the three expressible fields in source
+    order — recipient: PaymentKeyHash, goal and deadline: Integer (the
+    source POSIX-time deadline stays an Integer field, no unit conversion;
+    no PosixTime type, PAS-15(10)). The per-donor ledger field wallets
+    (Map PubKeyHash Integer) has no surface type (no map/list-of-pairs
+    field types, PAS-15(9); evidenced field types are PaymentKeyHash and
+    Integer only, PAS-04) and drops with the legs that read it. goal is
+    declared in source order to preserve the datum shape but is unread —
+    its only use, the contractAmount >= goal gate (:259-260), needs the
+    ledger sum as its left operand and no map-sum or lovelace accessor
+    exists (PAS-15(11)/(12); the CU-041 unread-owner precedent).
+
+    Expressed subset. Withdraw (:248-260): the recipient signature and the
+    deadline fence — SignedBy(Datum.recipient) and
+    StartsAtOrAfter(Datum.deadline). Reclaim (:266-316): the same deadline
+    fence. The fence is pnot(pmustStartBeforeTimeout validRange deadline)
+    (:257-258, :285-286) where mustStartBeforeTimeout (:118-124) holds iff
+    the validity lower bound is finite and t < deadline — strictly BEFORE —
+    so its negation is the inclusive t >= deadline and spells
+    StartsAtOrAfter (PAS-16: the source helper composition decides; the
+    same-subject CU-011 Aiken template spelled StartsAfter because its
+    vodka valid_after is strict — different helper, different fence). Two
+    corners recorded: a non-finite validity lower bound makes
+    mustStartBeforeTimeout False and the source PASSES Withdraw/Reclaim,
+    while this surface's StartsAtOrAfter rejects non-finite lower bounds —
+    on that corner the artifact is stricter than the source. Open
+    validity lower bound: the source helper reads the raw Finite limit t
+    closure-blind (Crowdfund.hs:118-124), so Withdraw/Reclaim accept iff
+    t >= deadline; this surface's StartsAtOrAfter uses the effective
+    endpoint (open t → t+1, kernel interval semantics), so at an open
+    lower bound with limit exactly deadline-1 the artifact accepts where
+    the source rejects — fail-open by one tick on the open-bound class
+    (the CU-112 pascard corner). Exact for closed finite lower bounds.
+
+    Dropped as capability gaps. Donate (:182-242): every leg is below the
+    surface — the exactly-one-contract-output and continuing-output scan
+    (pgetOutputsByAddress :69-81; no output scans, PAS-12/PAS-15(8)); the
+    continuing output's datum equality (recipient/goal/deadline preserved,
+    :234-239, via pgetOutputDatum :170-176); walletsUnchanged and
+    donorAmountCorrect (:214-223 — filterOutKey/plookup map legs with
+    Option, PAS-15(8)/(9)/(11)); the strict-before validity fence
+    (:224-226 — this surface spells no before-direction lower-bound
+    comparison, PAS-10); the donor signature (:227-229 — donor is a
+    redeemer payload and constructor payload binding has no form,
+    PAS-13/PAS-15(3)); and the ADA conservation leg (:230-233 — no Value
+    operations). Donate is therefore a documented fail-open bare accept
+    (PAS-19(c); the CU-005 Bid / CU-011 Donate posture). Reclaim's
+    signer-must-be-a-donor gate (:281-283, PNothing -> False) is
+    fail-closed in the source and drops (fail-open past the fence), and
+    its two arms (:288-316 — one output carrying the
+    filterOutKey-updated ledger and outADA == inADA - withdrawAmount, or
+    zero outputs) are inexpressible whole. The validator preamble's
+    integrity check ledger-sum == ADA-in-contract-inputs (:335-339) and
+    its own-input/address resolution (:37-52) have no surface form; the
+    purpose spending clause is this surface's structural own-spend binding
+    (the CU-112/CU-114 reading). The punsafeCoerce datum/redeemer plumbing
+    (:368-369) is boundary plumbing, not policy.
+
+    Net acceptance relation against the source: strictly weaker (fail-open
+    on its own datum ABI). Any Donate-labeled spend is accepted where the
+    source demands the eight legs above; Withdraw keeps two of its three
+    legs; Reclaim keeps only the deadline fence and loses the
+    donor-membership gate, so past the fence any Reclaim-labeled spend
+    passes. The guards that remain are fail-closed: a spend missing the
+    recipient signature (Withdraw) or starting before the deadline on a
+    closed lower bound (Withdraw/Reclaim) aborts. The comparison-harness
+    and off-chain plumbing around the pinned file are host-side effects,
+    not on-chain policy — not translated (A7).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program PlinthPlutarchComparisonCrowdfund;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  CrowdfundDatum = record
+    recipient: PaymentKeyHash;
+    goal: Integer;
+    deadline: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: CrowdfundDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as CrowdfundDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.recipient));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      accept;
+    constr 2:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      accept;
+  end;
+end.

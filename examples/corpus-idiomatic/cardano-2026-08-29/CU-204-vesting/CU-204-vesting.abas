@@ -1,0 +1,108 @@
+' unit-id: CU-204-vesting
+' corpus-row: CC-0204
+' source-repo: lley154/helios-examples
+' source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+' source-path: vesting/contracts/vesting.hl
+' source-sha256: 035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-204-adabasic
+' reviewer: queued
+
+' Time-locked two-party vesting of the lley154/helios-examples repo
+' (script `vesting`, vesting.hl:1). The creator locks funds at the
+' script address; before the deadline only the creator may Cancel
+' (recover the lock), after it only the beneficiary may Claim. Both
+' redeemer arms were translated with the source's own conditions in
+' the source's order (posture ladder rung a, ABA-22); no leg was
+' dropped from the attempt. The unit nevertheless stays refused —
+' the three-field struct Datum decodes on-chain as a Helios List
+' (unListData getters, vesting.hl:3-7), not a Constr record, so no
+' USES module spelling decodes it ([ABAS-E2218] at :94:34, ledger
+' diagnostic) — and ships no artifact; the text below is the
+' unreached policy attempt, not a shipped validator.
+'
+' The source reads now as the transaction validity range's raw
+' start (vesting.hl:16; the pinned vendored helios.js reads
+' __helios__timerange__start as the raw bound field, sibling
+' cardalog/pascard sections); Ctx.ValidityStart is the locked
+' projection of the same bound with LD-A3 normalization
+' (ABA-08/ABA-14: closed t stays t, open t reads t+1). The source
+' spells both boundary comparisons itself -- strict < in the
+' Cancel arm (vesting.hl:21) and strict > in the Claim arm
+' (vesting.hl:28) -- and no validity-range helper intervenes, so
+' the operators carry over as written (ABA-21: the source decides;
+' a fixture's own inclusive deadline is not a license to read
+' every fence inclusively). At exactly the deadline neither arm
+' accepts; that boundary tick is the source's own. On a finite
+' open bound the two readings differ by one tick per arm: Cancel
+' is one tick stricter (open deadline-1 accepted by the source's
+' raw start, rejected here) and Claim is one tick wider (open
+' deadline rejected by the source, accepted here). In short: for
+' a finite open lower bound, which the ledger does not produce,
+' this translation reads t+1 per LD-A3 where the source reads t;
+' for every ledger-built (closed) lower bound the fences agree.
+' This deliberately differs from the locked FC01 fixture's
+' inclusive >= (family_vesting_claim.abas:11), whose own source
+' policy was inclusive. The pinned repo's off-chain drivers set no
+' validity range at all, so the on-chain operators are the only
+' ground for the boundary here.
+'
+' The source's .trace("VS…") labels are Helios debug annotations
+' wrapped around the same booleans, not on-chain policy; they are
+' not translated. Its enum Redeemer has exactly two variants
+' (vesting.hl:9-12); CASE ELSE is the sanctioned totality spelling
+' (LD-A4) and is unreachable for the source's own redeemer type.
+'
+' Net acceptance relation: RECORDED GAP — no artifact ships (the
+' file refuses at :94:34, above). As written (unreached) the attempt
+' would track the source on every ledger-built (closed) lower bound
+' -- Cancel iff the validity-range start is strictly before the
+' deadline and the creator signed; Claim iff it is strictly after the
+' deadline and the beneficiary signed; anything else rejects. On the
+' finite open-bound class Cancel would read one tick stricter and
+' Claim one tick wider (recorded above). Neither weaker nor stronger
+' as text; nothing here executes.
+'
+' Schema note: USES VestingDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). Shape: Creator, Beneficiary PaymentKeyHash
+' (the source's PubKeyHash) and Deadline PosixTime (the source's
+' Time) -- the three-field struct Datum (vesting.hl:3-7), fields
+' PascalCased per house style.
+
+CONTRACT FamilyHeliosVesting
+TARGET PlutusV3
+USES VestingDatumV1
+
+VALIDATOR Vesting
+    SPENDING CONTEXT Ctx
+    ' Decode the spent datum once; a missing or malformed datum
+    ' rejects here, before any policy statement runs.
+    DIM VestingState AS VestingDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Cancel
+            ' The source requires the deadline unpassed and the
+            ' creator's signature (vesting.hl:20-24, VS1/VS2) —
+            ' unreached intent (the unit refuses with [ABAS-E2218]
+            ' at line 94, so no artifact ships); intended record,
+            ' unshipped.
+            REQUIRE Ctx.ValidityStart < VestingState.Deadline
+            REQUIRE VestingState.Creator IN Ctx.Signers
+            ACCEPT
+        CASE Claim
+            ' Deadline must have passed, and the beneficiary must
+            ' sign (vesting.hl:27-31, VS3/VS4).
+            REQUIRE Ctx.ValidityStart > VestingState.Deadline
+            REQUIRE VestingState.Beneficiary IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' Source Redeemer has exactly two variants
+            ' (vesting.hl:9-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,221 @@
+{
+  "contract": "BLASTER-EXTERNAL-PARAMETERS-THEOREM-TEST",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "/Users/angerman/Projects/zw3rk/cabol-btriage/test/contracts/blaster_external_parameters_theorem_test.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/blaster_external_parameters_theorem_test.uplc",
+    "flat": "artifacts/blaster_external_parameters_theorem_test.flat",
+    "singleCborHex": "artifacts/blaster_external_parameters_theorem_test.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 3
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": false,
+    "recursiveListWalker": false,
+    "preparedPhase": "nonrecursive",
+    "uplcTextBytes": 12604,
+    "uplcTextLines": 181,
+    "uplcBuiltinCount": 21
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["EXTERNAL-PARAMETERS-IMPLY-ACCEPTS"],
+  "theoremParameters": [{
+        "name": "EXPECTED-SIGNER",
+        "usage": "PUBKEY-HASH",
+        "leanName": "cabolPubKeyHash_expected_signer",
+        "leanType": "PubKeyHash"
+      },
+    {
+        "name": "MIN-FEE",
+        "usage": "INTEGER",
+        "leanName": "cabolInteger_min_fee",
+        "leanType": "Integer"
+      },
+    {
+        "name": "POOL-SCRIPT",
+        "usage": "SCRIPT-HASH",
+        "leanName": "cabolScriptHash_pool_script",
+        "leanType": "ScriptHash"
+      },
+    {
+        "name": "EXPECTED-DATUM",
+        "usage": "DATA",
+        "leanName": "cabolData_expected_datum",
+        "leanType": "Data"
+      },
+    {
+        "name": "EXPECTED-DATUM-HASH",
+        "usage": "DATUM-HASH",
+        "leanName": "cabolDatumHash_expected_datum_hash",
+        "leanType": "DatumHash"
+      },
+    {
+        "name": "BENEFICIARY-ADDRESS",
+        "usage": "ADDRESS",
+        "leanName": "cabolData_beneficiary_address",
+        "leanType": "Data"
+      },
+    {
+        "name": "ASSET-POLICY",
+        "usage": "BYTESTRING",
+        "leanName": "cabolBytes_asset_policy",
+        "leanType": "CurrencySymbol"
+      },
+    {
+        "name": "ASSET-NAME",
+        "usage": "TOKEN-NAME",
+        "leanName": "cabolTokenName_asset_name",
+        "leanType": "TokenName"
+      },
+    {
+        "name": "EXPECTED-UTXO",
+        "usage": "UTXO-REFERENCE",
+        "leanName": "cabolUtxoRef_expected_utxo",
+        "leanType": "TxOutRef"
+      }],
+  "sourceTheorems": [{
+      "theorem": "EXTERNAL-PARAMETERS-IMPLY-ACCEPTS",
+      "leanName": "external_parameters_imply_accepts",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "external_parameters_imply_accepts"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_external_parameters_imply_accepts_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_external_parameters_imply_accepts_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_external_parameters_imply_accepts_hypotheses",
+        "goal": "cabolBlasterDiagnostic_external_parameters_imply_accepts_goal",
+        "obligation": "cabolBlasterDiagnostic_external_parameters_imply_accepts_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "/Users/angerman/Projects/zw3rk/cabol-btriage/test/contracts/blaster_external_parameters_theorem_test.cabol",
+        "lineStart": 15,
+        "lineEnd": 35,
+        "columnStart": 0,
+        "columnEnd": 12
+      },
+      "assumeValidLedgerContext": false,
+      "assumptions": [],
+      "parameters": [{
+        "name": "EXPECTED-SIGNER",
+        "usage": "PUBKEY-HASH",
+        "leanName": "cabolPubKeyHash_expected_signer",
+        "leanType": "PubKeyHash"
+      }, {
+        "name": "MIN-FEE",
+        "usage": "INTEGER",
+        "leanName": "cabolInteger_min_fee",
+        "leanType": "Integer"
+      }, {
+        "name": "POOL-SCRIPT",
+        "usage": "SCRIPT-HASH",
+        "leanName": "cabolScriptHash_pool_script",
+        "leanType": "ScriptHash"
+      }, {
+        "name": "EXPECTED-DATUM",
+        "usage": "DATA",
+        "leanName": "cabolData_expected_datum",
+        "leanType": "Data"
+      }, {
+        "name": "EXPECTED-DATUM-HASH",
+        "usage": "DATUM-HASH",
+        "leanName": "cabolDatumHash_expected_datum_hash",
+        "leanType": "DatumHash"
+      }, {
+        "name": "BENEFICIARY-ADDRESS",
+        "usage": "ADDRESS",
+        "leanName": "cabolData_beneficiary_address",
+        "leanType": "Data"
+      }, {
+        "name": "ASSET-POLICY",
+        "usage": "BYTESTRING",
+        "leanName": "cabolBytes_asset_policy",
+        "leanType": "CurrencySymbol"
+      }, {
+        "name": "ASSET-NAME",
+        "usage": "TOKEN-NAME",
+        "leanName": "cabolTokenName_asset_name",
+        "leanType": "TokenName"
+      }, {
+        "name": "EXPECTED-UTXO",
+        "usage": "UTXO-REFERENCE",
+        "leanName": "cabolUtxoRef_expected_utxo",
+        "leanType": "TxOutRef"
+      }],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "TRANSACTION SIGNED BY EXPECTED-SIGNER AND TRANSACTION FEE IS NOT LESS THAN MIN-FEE AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-DATUM COUNT 1 AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1 AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET ASSET-POLICY ASSET-NAME COUNT 1 AND OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS COUNT 1 AND CURRENT-REDEEMER IS BENEFICIARY-ADDRESS AND INPUTS CONTAIN EXPECTED-UTXO COUNT 1 THEN SCRIPT ACCEPTS",
+      "predicates": ["TRANSACTION SIGNED BY EXPECTED-SIGNER", "TRANSACTION FEE IS NOT LESS THAN MIN-FEE", "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-DATUM COUNT 1", "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH COUNT 1", "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET ASSET-POLICY ASSET-NAME COUNT 1", "OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS COUNT 1", "CURRENT-REDEEMER IS BENEFICIARY-ADDRESS", "INPUTS CONTAIN EXPECTED-UTXO COUNT 1"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "EXTERNAL-PARAMETERS-IMPLY-ACCEPTS",
+      "sourceLocation": {
+        "filename": "/Users/angerman/Projects/zw3rk/cabol-btriage/test/contracts/blaster_external_parameters_theorem_test.cabol",
+        "lineStart": 15,
+        "lineEnd": 35,
+        "columnStart": 0,
+        "columnEnd": 12
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "external_parameters_imply_accepts",
+      "leanName": "external_parameters_imply_accepts"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "EXTERNAL-PARAMETERS-IMPLY-ACCEPTS",
+      "sourceLocation": {
+        "filename": "/Users/angerman/Projects/zw3rk/cabol-btriage/test/contracts/blaster_external_parameters_theorem_test.cabol",
+        "lineStart": 15,
+        "lineEnd": 35,
+        "columnStart": 0,
+        "columnEnd": 12
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_external_parameters_imply_accepts_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_external_parameters_imply_accepts_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_external_parameters_imply_accepts_hypotheses",
+      "goal": "cabolBlasterDiagnostic_external_parameters_imply_accepts_goal",
+      "obligation": "cabolBlasterDiagnostic_external_parameters_imply_accepts_obligation"
+    }]
+}

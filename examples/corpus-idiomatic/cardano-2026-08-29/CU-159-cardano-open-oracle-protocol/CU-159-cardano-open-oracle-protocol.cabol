@@ -1,0 +1,440 @@
+      * unit-id: CU-159-cardano-open-oracle-protocol
+      * corpus-row: CC-0159
+      * source-repo: mlabs-haskell/cardano-open-oracle-protocol
+      * source-commit: 5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf
+      * source-path: coop-plutus/src/Coop/Plutus.hs
+      * source-sha256: 48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344
+      * license: Apache-2.0
+      * purpose: minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-159-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-159-FS-MINTING-POLICY.
+       AUTHOR. "W5-CU-0159-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the Cardano Open Oracle Protocol
+      * (COOP) $FS Fact-Statement token policy (Coop/Plutus.hs,
+      * mkFsMp 45-53): a parameterized minting policy with a
+      * two-arm redeemer — FsMpBurn validates burning of spent
+      * $FS tokens (fsMpBurn 66-97), FsMpMint validates minting
+      * of new $FS authenticated by the protocol's $AUTH/$CERT
+      * certificate chain (fsMpMint 105-139 over the helpers
+      * 148-368). The own currency symbol is read from the
+      * script purpose (pownCurrencySymbol, Plutus.hs 70/112;
+      * Aux.hs 119-125) and arrives here as the preamble-bound
+      * CURRENT-POLICY-ID.
+      *
+      * Subject selection (one LINKAGE boundary per artifact,
+      * LD-C3). The pinned module renders seven on-chain
+      * scripts: @FsV (39-43) and @CertV (396-400) are
+      * burn-own-singleton spending validators
+      * (pmustBurnOwnSingletonValue, Aux.hs 419-453) whose
+      * whole-value decomposition has no locked spelling (the
+      * CU-137/CU-040 map-decomposition gap class) and whose
+      * spending purpose cannot share this MINTING-INFO
+      * boundary; mkCertMp (403-504) gates $CERT mint/burn on
+      * $AA spending and a $CERT-RDMR input with the AA-derived
+      * token name built by pmustSpendAtLeastAa (562-592 — a
+      * fold accumulating pconsBS-concatenated input refs,
+      * hashed with blake2b_256 at 591); mkAuthMp (507-555)
+      * reuses the same AA accumulator and checks the minted
+      * quantity of that runtime-derived name (533-536);
+      * exampleConsumer (608-682) authenticates a Fact
+      * Statement reference input by the trusted oracle's
+      * CurrencySymbol — no CS-keyed reference-input probe
+      * exists — and asserts fixed literals inside the Fact
+      * Statement map (no map-lookup probe); pmustSpendAtLeastAa
+      * is the shared helper behind certMp/authMp and leaves
+      * with them. The $FS policy is the declared subject: the
+      * protocol's publication gate — the arm every downstream
+      * consumer of an oracle Fact Statement trusts — and the
+      * only script whose redeemer dispatch, signer check,
+      * time-fence check and authentication tie are partly
+      * expressible. The source's own TODO (37-38, 394) flags an
+      * untested other-mint-redeemer vulnerability in
+      * fsV/certV — recorded, outside this subject.
+      *
+      * Shapes (sibling files Coop/Plutus/Types.hs and
+      * Coop/Plutus/Aux.hs read at the same pinned commit for
+      * type shapes and helper bodies — the CU-048/CU-142
+      * convention; only Plutus.hs is hash-pinned).
+      * FsDatum = Constr 0 (44-55): 0 fd'fs Data (the Fact
+      * Statement payload), 1 fd'fsId ByteString, 2 fd'gcAfter
+      * Extended POSIXTime, 3 fd'submitter PubKeyHash.
+      * FsMpRedeemer (64-66): Burn declared first = Constr 0 [],
+      * Mint = Constr 1 []. FsMpParams (75-85): Constr 0: 0
+      * fmp'coopAc (CurrencySymbol, TokenName), 1 fmp'fsVAddress
+      * Address, 2 fmp'authParams AuthParams; AuthParams
+      * (94-103): Constr 0: 0 ap'authTokenCs, 1 ap'certTokenCs
+      * (both CurrencySymbol). CertDatum (112-122): Constr 0: 0
+      * cert'id ByteString, 1 cert'validity POSIXTimeRange, 2
+      * cert'redeemerAc (CurrencySymbol, TokenName). Extended
+      * constructor tags: NegInf 0 / Finite 1 / PosInf 2
+      * (PlutusLedgerApi.V1.Interval.hs 460, corpus mirror
+      * IntersectMBO/plutus c3077e3665ff).
+      *
+      * Helper groundings (CBL-27, pinned by the helper).
+      * pmustValidateAfter (Aux.hs 258-265) contains the tx
+      * range in [LowerBound(after, open), +Inf] — plowerBound
+      * (289-290) pins the lower bound's closed flag to False —
+      * so the effective tx lower bound must be strictly after
+      * the fence: spelled IS AFTER (the strict family).
+      * pdatumFromTxOut (230-256) accepts inline datums AND
+      * hash-resolved ones (the probes below read inline only —
+      * recorded narrowing). pmustMintCurrency (246-256) is an
+      * exact mint equality under the currency symbol, and its
+      * pcurrencyValue (70-77) ERRORS when the symbol is absent
+      * from the mint — so a burn-arm invocation with no mint
+      * entry under the own symbol rejects in the source, and
+      * the presence check below is decision-exact against that
+      * error. pmustBeSignedBy (295-305) is membership of the
+      * pkh in txInfo.signatories — VALIDATE SIGNATURE.
+      * pmustSpendAtLeast (399-402) sums (cs, tn) over the
+      * spent inputs — value-spent-of-asset.
+      *
+      * Translated subset (CBL-28(a)), BURN arm (66-97): the
+      * own-symbol presence check (decision-exact, above); the
+      * first FsV-keyed input's inline FsDatum — fd'submitter
+      * (field 3) must sign (82) and fd'gcAfter (field 2) fence
+      * the range strictly (85): PosInf rejects (the source's
+      * pcontains fails against a +Inf fence, Aux.hs 258-265),
+      * Finite projects the bound and applies IS AFTER, NegInf
+      * falls through unfenced exactly as the source's
+      * open-infinite lower bound contains every range;
+      * fd'fsId (field 1) read proves the datum shape. The
+      * $FS tokens are locked at @FsV (module docstring
+      * 370-388), so the FsV-keyed probes reach the population
+      * the source's fold scans.
+      *
+      * Translated subset, MINT arm (105-139 with 148-368): the
+      * first CertV-keyed reference input's inline CertDatum
+      * cert'id (field 0) — the $AUTH token name IS the
+      * certificate id (291-296); at least one $AUTH of the
+      * validated name is spent (parseInputWithAuth 294: 0 <
+      * quantity) and burned on the same name (262 with 307 —
+      * the burn accumulates -1 per validated input; spelled <
+      * 0 here); at least one output at the FsV key (167-172)
+      * whose inline FsDatum reads across all four fields
+      * (164) — the parse the source requires; the probe's
+      * script-credential match substitutes the source's
+      * full-address equality.
+      *
+      * Parameters and introduced keys (CBL-30(3)); a minting
+      * policy has no datum to relocate parameters to, so the
+      * disclosed-placeholder spelling carries them: WS-AUTH-
+      * TOKEN-CS is ap'authTokenCs; WS-FSV-SCRIPT-HASH is the
+      * payment credential of fmp'fsVAddress (the probes match
+      * the script credential only — the staking credential of
+      * the source's full-Address comparison is ignored, the
+      * CU-142 value-paid-to-pubkey class); WS-CERT-V-HASH is
+      * an artifact-introduced key, NOT a source parameter: the
+      * source scans reference inputs by ap'certTokenCs (320),
+      * the probes key on a script hash, and $CERT is locked at
+      * @CertV (370-388), so the deployer supplies the @CertV
+      * payment credential; if unresolved the probes read
+      * nothing and the arms reject. fmp'coopAc and
+      * ap'certTokenCs have no live consumer in the expressible
+      * subset and are not relocated (the CU-060 pyth_id
+      * convention; no policy-id literal is fabricated).
+      *
+      * Recorded gaps (CBL-25/26), keyed, never silenced.
+      * BURN: the per-input fold (72-91) — only the first
+      * FsV-keyed input is probe-readable, and inputs holding
+      * own tokens at non-FsV addresses are unreachable; the
+      * exact burn equality mint == -(total own spent) (88-89,
+      * 96) — the own tokens' names and the mint entry's sign
+      * are not enumerable on this surface (no Value
+      * decomposition, the CU-137 map-decomposition gap class);
+      * the datum-hash route of pdatumFromTxOut (Aux.hs
+      * 233-240) — probes read inline datums only.
+      * MINT: the CERT-token presence and token-name match in
+      * the reference value (324-328, 353-361) — no
+      * reference-input value probe; the cert-validity
+      * containment pcontains (363-366) — no interval-field
+      * projection; the per-AUTH-input scan with its per-input
+      * rejection (245-252, 301-303) — value-spent-of-asset is
+      * an aggregate, incomparable with the per-input form (the
+      * CU-104 A2 honesty rule, disclosed); the exact AUTH burn
+      * equality -(number of validated inputs) (307, 262) —
+      * spelled as < 0 on the validated name; the output fold
+      * keyed on phasCurrency (114-121) — outputs are reached
+      * via the FsV credential key; the singleton output value
+      * ownValue == (ownCs, fsTn, 1) (174-185); the FS token
+      * name == blake2b_256(consBS idx txId) of a matching
+      * unused $AUTH input (183, 208-220) with the
+      * all-AUTH-inputs-used tail (131-136) and the exact mint
+      * equality (138) — cons-bytestring and blake2b_256 exist
+      * as CALL builtins, but the input-ref enumeration and the
+      * per-output name matching do not.
+      *
+      * Net acceptance relation (CBL-28): both arms enforce
+      * their expressible prefixes and then reject on the keyed
+      * gaps, so the artifact accepts nothing — strictly
+      * stronger than the source, which accepts authenticated
+      * $FS burns and mints whose every leg holds. Fail-closed
+      * is the posture (rung b): accepting after the prefix
+      * would authorise unauthenticated Fact Statement
+      * publication and unverified burns — precisely the
+      * transitions the policy exists to gate. No ACCEPT path
+      * exists by policy (the CU-104/CU-051 shape).
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran
+      * no builds, parsers, or compilers — the controller
+      * verifies.
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    FsMp parameters and introduced keys (CBL-30(3);
+      *    banner). VALUE SPACES defers initialization: the
+      *    compiler rejects a VALUE literal narrower than the
+      *    PIC X(28) width (CU-084 spelling). Policy ids,
+      *    credential hashes: 28 bytes (CBL-22).
+       01 WS-FSMP-PARAMS.
+          05 WS-AUTH-TOKEN-CS   PIC X(28) VALUE SPACES.
+          05 WS-CERT-V-HASH     PIC X(28) VALUE SPACES.
+          05 WS-FSV-SCRIPT-HASH PIC X(28) VALUE SPACES.
+      *    The mint walk over TxInfo mint (position 4): the
+      *    policy-entry presence check (CU-104 idiom).
+       01 WS-MINT-WALK.
+          05 WS-MINT-POLICY     PIC X(28).
+          05 WS-POLICY-TOKENS   USAGE DATA.
+          05 WS-POLICY-HITS     PIC 9(2) VALUE 0.
+      *    Per-arm scratch. WS-CERT-ID / WS-FS-ID /
+      *    WS-OUT-FS-ID bind arbitrary-length token names and
+      *    ids: the nominal X(64) selects the unwrap only — the
+      *    bind keeps the full bytestring (CU-142 convention).
+      *    WS-GC-EXT / WS-OUT-GC-EXT / WS-OUT-FS hold raw Data
+      *    (the Extended fence and the Fact Statement payload).
+       01 WS-BURN-SCRATCH.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FS-ID           PIC X(64).
+          05 WS-SUBMITTER       PIC X(28).
+          05 WS-GC-EXT          USAGE DATA.
+          05 WS-GC-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GC-AFTER        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-MINT-SCRATCH.
+          05 WS-CERT-ID         PIC X(64).
+          05 WS-AUTH-SPENT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AUTH-MINT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-FS          USAGE DATA.
+          05 WS-OUT-FS-ID       PIC X(64).
+          05 WS-OUT-GC-EXT      USAGE DATA.
+          05 WS-OUT-SUBMITTER   PIC X(28).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (FsV-keyed probes)
+             03 FILLER         USAGE DATA. *> reference inputs (CertV key)
+             03 FILLER         USAGE DATA. *> outputs (FsV-keyed probes)
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map
+      *    from policy id to the per-asset token map of that
+      *    policy; walked for the presence check.
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories (VALIDATE SIGNATURE)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    FsMpRedeemer (Types.hs 64-66): Burn = Constr 0 [],
+      *    Mint = Constr 1 [] (declaration order); dispatched
+      *    in the procedure.
+          02 REDEEMER          USAGE DATA.
+      *
+      * ScriptPurpose Mint = Constr 0 [PolicyId]; the tag on
+      * this group is the one purpose declaration (LD-C3) and
+      * binds the policy's own currency symbol — the source's
+      * pownCurrencySymbol (Aux.hs 119-125) — as POLICY-SYMBOL
+      * here and CURRENT-POLICY-ID in the preamble.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-FS-POLICY.
+      *
+      *    The redeemer selects the arm (mkFsMp 51-53). Any
+      *    other shape rejects.
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 ()
+                  PERFORM VALIDATE-FS-BURN
+              WHEN CONSTR 1 ()
+                  PERFORM VALIDATE-FS-MINT
+              WHEN OTHER
+                  REJECT BECAUSE "FS POLICY REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-FS-BURN.
+      *
+      *    1. The burn arm validates burning of spent $FS
+      *       tokens (55-65). pmustMintCurrency (96; Aux.hs
+      *       246-256) errors when the mint carries no entry
+      *       under the own symbol (pcurrencyValue, Aux.hs
+      *       70-77), so this presence check is decision-exact
+      *       against the source (serializers emit no empty
+      *       token maps, the CU-084 precedent).
+      *
+           PERFORM VARYING WS-MINT-POLICY, WS-POLICY-TOKENS IN MINT-VALUE
+              IF WS-MINT-POLICY IS EQUAL TO CURRENT-POLICY-ID
+                  ADD 1 TO WS-POLICY-HITS
+              END-IF
+           END-PERFORM
+           IF WS-POLICY-HITS IS LESS THAN 1
+               REJECT BECAUSE "NO MINT ENTRY UNDER THIS POLICY ID"
+           END-IF
+      *
+      *    2. The per-input fold (72-91) demands, for every
+      *       input holding an own token, a valid FsDatum, the
+      *       submitter's signature (82) and a validation time
+      *       strictly after fd'gcAfter (85). The $FS tokens
+      *       are locked at @FsV (370-388), so the first
+      *       spending input at the disclosed WS-FSV-SCRIPT-HASH
+      *       key carries one; the fold itself is the recorded
+      *       gap (banner).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-FSV-SCRIPT-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS LESS THAN 1
+               REJECT BECAUSE "NO FS INPUT AT THE FSV KEY"
+           END-IF
+           CALL "read-input-datum-field-bytes"
+              USING WS-FSV-SCRIPT-HASH 1 RETURNING WS-FS-ID
+           CALL "read-input-datum-field-bytes"
+              USING WS-FSV-SCRIPT-HASH 3 RETURNING WS-SUBMITTER
+           VALIDATE SIGNATURE OF WS-SUBMITTER
+      *
+      *    3. fd'gcAfter (field 2) is an Extended POSIXTime
+      *       (Types.hs 51; NegInf 0 / Finite 1 / PosInf 2,
+      *       PlutusLedgerApi V1 Interval.hs 460). PosInf
+      *       rejects — the source's pcontains fails against a
+      *       +Inf fence (Aux.hs 258-265); Finite projects the
+      *       bound and checks the range strictly after it (IS
+      *       AFTER — the open lower-bound flag, Aux.hs
+      *       289-290, per CBL-27); NegInf falls through
+      *       unfenced, as the source's open-infinite lower
+      *       bound contains every range.
+      *
+           CALL "read-input-datum-field-data"
+              USING WS-FSV-SCRIPT-HASH 2 RETURNING WS-GC-EXT
+           CALL "data-constr-tag"
+              USING WS-GC-EXT RETURNING WS-GC-TAG
+           IF WS-GC-TAG IS EQUAL TO 2
+               REJECT BECAUSE "GC-AFTER IS POSITIVE INFINITY"
+           END-IF
+           IF WS-GC-TAG IS EQUAL TO 1
+               CALL "data-constr-field-int"
+                  USING WS-GC-EXT 0 RETURNING WS-GC-AFTER
+               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                   IS AFTER WS-GC-AFTER
+           END-IF
+      *
+      *    4. The verdict. The remainder of the burn arm — the
+      *       fold over EVERY own-token input (72-91), the
+      *       exact burn equality mint == -(total own spent)
+      *       (88-89, 96) and the datum-hash route of
+      *       pdatumFromTxOut (Aux.hs 233-240) — has no locked
+      *       spelling (banner gaps). Accepting here would
+      *       authorise an unverified burn; the arm fails
+      *       closed (CBL-28(b)). No ACCEPT path exists by
+      *       policy (the CU-104 shape).
+      *
+           REJECT BECAUSE
+               "FS BURN FOLD AND EXACT BURN EQUALITY NOT VERIFIABLE".
+      *
+       VALIDATE-FS-MINT.
+      *
+      *    1. validateAuthInputs (222-263): the $AUTH inputs
+      *       are validated against $CERT reference inputs
+      *       locked at @CertV. The first reference input at
+      *       the disclosed WS-CERT-V-HASH key must carry an
+      *       inline CertDatum whose cert'id (field 0) names
+      *       the validated $AUTH (291-296: the $AUTH token
+      *       name IS the certificate id).
+      *
+           CALL "read-reference-input-datum-field-bytes"
+              USING WS-CERT-V-HASH 0 RETURNING WS-CERT-ID
+      *
+      *    2. At least one $AUTH of the validated name is spent
+      *       (parseInputWithAuth 294: 0 < quantity; the
+      *       aggregate probe stands in for the per-input scan,
+      *       recorded — banner) and is burned on the same name
+      *       (262 with 307: the burn accumulates -1 per
+      *       validated input; spelled below zero here).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-AUTH-TOKEN-CS WS-CERT-ID
+                 RETURNING WS-AUTH-SPENT
+           IF WS-AUTH-SPENT IS LESS THAN 1
+               REJECT BECAUSE
+                   "NO AUTH TOKEN OF THE VALIDATED CERT IS SPENT"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING WS-AUTH-TOKEN-CS WS-CERT-ID
+                 RETURNING WS-AUTH-MINT
+           IF WS-AUTH-MINT IS GREATER THAN OR EQUAL TO 0
+               REJECT BECAUSE "VALIDATED AUTH TOKENS MUST BE BURNED"
+           END-IF
+      *
+      *    3. The output fold (114-128): every own-token output
+      *       goes to @FsV (167-172) carrying a valid FsDatum
+      *       (164). At least one output must sit at the FsV
+      *       key and the first such output's inline FsDatum
+      *       must read across all four fields — the parse the
+      *       source requires; the probe's script-credential
+      *       key substitutes the full-address equality
+      *       (banner).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-FSV-SCRIPT-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "NO FS OUTPUT AT THE FSV KEY"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-FSV-SCRIPT-HASH 0 RETURNING WS-OUT-FS
+           CALL "read-output-datum-field-bytes"
+              USING WS-FSV-SCRIPT-HASH 1 RETURNING WS-OUT-FS-ID
+           CALL "read-output-datum-field-data"
+              USING WS-FSV-SCRIPT-HASH 2 RETURNING WS-OUT-GC-EXT
+           CALL "read-output-datum-field-bytes"
+              USING WS-FSV-SCRIPT-HASH 3 RETURNING WS-OUT-SUBMITTER
+      *
+      *    4. The verdict. The remainder of the mint arm — the
+      *       CERT presence and token-name match in the
+      *       reference value (324-328, 353-361), the
+      *       cert-validity containment (363-366), the
+      *       per-AUTH-input rejection (301-303), the
+      *       singleton output value (174-185), the FS token
+      *       name == blake2b_256 of the matching $AUTH input
+      *       ref (183, 208-220) with the all-AUTH-used tail
+      *       (131-136) and the exact mint equality (138) —
+      *       has no locked spelling (banner gaps). Accepting
+      *       here would mint unauthenticated Fact Statements;
+      *       the arm fails closed (CBL-28(b)). No ACCEPT path
+      *       exists by policy.
+      *
+           REJECT BECAUSE
+               "FS MINT AUTHENTICATION AND MINT EQUALITY NOT VERIFIABLE".
+      *
+       END CONTRACT CU-159-FS-MINTING-POLICY.

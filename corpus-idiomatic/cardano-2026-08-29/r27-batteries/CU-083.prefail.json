@@ -1,0 +1,35 @@
+{
+ "unit": "CU-083-withdraw-zero-stake-validator",
+ "corpus_row": "CC-0083",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.pascard",
+ "artifact_sha256": "ed455099f9182a6b55c0abf8340fc62be0cbe8ee4c85ed9b2352dd0d630e8dfe",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/stake-validator.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 964a8ce3. helpers: validate_withdraw (:27-39) delegates to withdrawal validator on Withdraw-purpose redeemer; validate_withdraw_with_amount (:44-64) adds Script-credential + amount checks; validate_withdraw_minimal (:69-77) requires withdrawals entry at index to carry Script(withdraw_script_hash)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-withdraw-delegation",
+   "expect": "accept",
+   "why": "consumer-level: tx carries a withdrawals entry for a script credential, so a consumer built on validate_withdraw_minimal passes (stake-validator.ak:69-77); artifact accepts every spend",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #73737373737373737373737373737373737373737373737373737373], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-no-withdrawals",
+   "expect": "reject",
+   "why": "consumer-level: empty withdrawals map fails expect Some(withdrawal_pair) (stake-validator.ak:74), so the consumer rejects; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-key-credential-withdrawal",
+   "expect": "reject",
+   "why": "consumer-level: withdrawals entry carries a key credential, failing withdrawal_pair.1st == Script(withdraw_script_hash) (stake-validator.ak:76); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use"
+}

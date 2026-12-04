@@ -1,0 +1,81 @@
+' PARTIAL (lane 99 r34 B2, Pinged-slice rewrite): the source is a two-role state machine over Pinged/Ponged/Stopped with Stop/Ping/Pong inputs; this file renders the Pinged-datum slice (tag-0 nullary DIM through the mined USES module PingPongStateV1), dispatches the three input tags, accepts Stop (the runner's S3/S4 checks are vacuous for the emptied final state), and rejects everything else.
+' unit-id: CU-146-plutus-apps-use-case-ping-pong
+' corpus-row: CC-0146
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/PingPong.hs
+' source-sha256: 8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0146-adabasic
+' reviewer: queued
+' Ping-pong state machine (plutus-apps use case; module doc
+' PingPong.hs:17: a state machine with two roles that take turns).
+' The transition table (PingPong.hs:89-94): (_, Stop) closes the
+' machine to Stopped with an emptied value; (Pinged, Pong) keeps the
+' value and moves to Ponged; (Ponged, Ping) keeps it and moves back
+' to Pinged; every other pair is Nothing (:94). The runner
+' (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs,
+' mkValidator :114-141): a Nothing step rejects (S6, :140); a final
+' step checks only that the new value is zero (S3, :130) and that
+' the (here empty) extra constraints hold (S4, :131); a non-final
+' step needs a continuing script output carrying inline datum
+' newData with the preserved value (S5, :132-139) -- inexpressible (probe ABA-08-ctx-outputs.abas)
+' on the locked surface (no output projection, ABA-08), so turns
+' reject here even where the source accepts (stricter, disclosed).
+' The final step's checks are vacuous for this machine (newValue is
+' mempty, no extra constraints), so Stop from a decoded datum
+' is accepted, matching the source (the final step is unconditional in the source too).
+'
+' Only the nullary tag-0 datum (Pinged) decodes through the mined
+' USES module; Ponged/Stopped datums fail the DIM although the source
+' accepts Stop from any state (PingPong.hs:89-94), and a tag-0 datum
+' carrying fields fails the DIM although the source's index-only
+' nullary decode (mkUntypedValidator, PingPong.hs:111; the TH
+' unsafeReconstructCase tests the constructor index only) still
+' decodes it to Pinged: three stricter-datum rows (disclosed). The
+' redeemer dispatches on constructor tag (lane 99 r27 B3); tag-only
+' matching accepts an arity-1 Stop redeemer, which the source's
+' index-only decode accepts too (no difference). Turns reject: the S5
+' continuing-output check (OnChain.hs:132-139) is inexpressible here,
+' so the two continuing-output turn rows the source accepts are
+' disclosed differences.
+'
+' Battery: test/adabasic/corpus_batteries/CU-146-plutus-apps-use-case-ping-pong_battery.py
+' (20 original-shaped rows; 15 agree, 5 disclosed differences: 3
+' stricter-datum Stop rows (Ponged/Stopped datums + field-carrying
+' Pinged datum) + 2 continuing-output turn rows).
+CONTRACT PingPongSlice
+TARGET PlutusV3
+USES PingPongStateV1
+
+' Unit inputs (the source's Input redeemer, PingPong.hs:62).
+TYPE PingR AS CONSTR 0 ()
+TYPE PongR AS CONSTR 1 ()
+TYPE StopR AS CONSTR 2 ()
+
+VALIDATOR PingPong
+    SPENDING CONTEXT Ctx
+    DIM StateDatum AS pinged = Ctx.Datum
+    SELECT CASE REDEEMER
+        CASE StopR
+            ' Source: (_, Stop) closes to Stopped with emptied value
+            ' (PingPong.hs:91); S3/S4 vacuous (OnChain.hs:130-131).
+            ACCEPT
+        CASE PongR
+            ' Source turn (Pinged, Pong) needs the S5 continuing
+            ' output (OnChain.hs:132-139), inexpressible here (probe ABA-08-ctx-outputs.abas):
+            ' fail closed (disclosed stricter row).
+            REJECT "pong turn needs S5 output"
+        CASE PingR
+            ' No (Pinged, Ping) transition (PingPong.hs:94 S6).
+            REJECT "no such transition"
+        CASE ELSE
+            ' Not a unit input: the source fails its strict ()
+            ' decode, so this arm rejects.
+            REJECT "non-unit redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

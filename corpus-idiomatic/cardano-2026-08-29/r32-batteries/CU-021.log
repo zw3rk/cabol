@@ -1,0 +1,44 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-021.json
+unit: CU-021-cardano-foundation-template-htlc-aiken  corpus-row: CC-0021
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/onchain/aiken/validators/htlc.ak", "note": "r32 FAITHFUL: Guess leg live (answer binds from the redeemer payload; digest literal is the instance secret); rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateHtlc
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-021.params.json
+params sha256: c95e43cecdc166d0ddecb784be1d141f1ed418ef23a038d8dc8f41347937bbf0
+params body: {"params": [{"data": "1903e8", "name": "expiration"}, {"data": "581c11111111111111111111111111111111111111111111111111111111", "name": "owner"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x63 (post-opt x31, pre-opt x32); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 16 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x442 (post-opt x218, pre-opt x224); rerun with --verbose for the full list
+row accept-guess-correct                     expect=accept default=accept o1=accept OK
+  why: original=accept (htlc.ak:29 correct preimage, anyone may claim); artifact=accept
+row accept-guess-correct-nodatum             expect=accept default=accept o1=accept OK
+  why: original=accept (htlc.ak:19,29 datum unread); artifact=accept
+row reject-guess-wrong                       expect=reject default=reject o1=reject OK
+  why: original=reject (htlc.ak:29 wrong preimage); artifact=reject
+row reject-guess-nofield                     expect=reject default=reject o1=reject OK
+  why: original=reject (htlc.ak:13 GUESS needs answer payload); artifact=reject
+row accept-withdraw                          expect=accept default=accept o1=accept OK
+  why: original=accept (htlc.ak:33-35 owner refund strictly after expiry); artifact=accept
+row reject-withdraw-at                       expect=reject default=reject o1=reject OK
+  why: original=reject (htlc.ak:34 strict: at expiry not after); artifact=reject
+row reject-withdraw-unsigned                 expect=reject default=reject o1=reject OK
+  why: original=reject (htlc.ak:35 owner signature missing); artifact=reject
+row reject-mint                              expect=reject default=reject o1=reject OK
+  why: original=reject (htlc.ak:40-42 spending validator only); artifact=reject
+
+rows_tested=8 accepts_matched=3 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -1,0 +1,35 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-136.json
+unit: CU-136-plutus-apps-use-case-crowdfunding  corpus-row: CC-136
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs", "note": "Collect window [deadline, collectionDeadline) + owner sig (Crowdfunding.hs validCollection :155); Refund from collectionDeadline + contributor sig (validRefund :147-150); verified at pinned commit this session"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseCrowdfunding
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x46 (post-opt x31, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 15 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-collect-in-window                   expect=accept default=accept o1=accept OK
+  why: source accepts: validity [1500,1600) inside [1000,2000), owner-signed (Crowdfunding.hs:155)
+row reject-collect-past-upper                  expect=reject default=reject o1=reject OK
+  why: source rejects: validity upper infinite past collectionDeadline 2000 (Crowdfunding.hs:127 validCollection containment); artifact rejects: EndsBefore fence fails
+row accept-refund                              expect=accept default=accept o1=accept OK
+  why: source accepts: validity from 2500, contributor-signed (Crowdfunding.hs:147-150)
+row reject-refund-early                        expect=reject default=reject o1=reject OK
+  why: source rejects: validity [1500,1600) before collectionDeadline 2000; artifact rejects: StartsAtOrAfter fails
+row reject-collect-unsigned                    expect=reject default=reject o1=reject OK
+  why: source rejects: owner signature missing; artifact rejects: SignedBy fails
+row reject-collect-closed-upper-at-deadline    expect=reject default=reject o1=reject OK
+  why: source rejects: closed upper exactly == collectionDeadline 2000 not contained in [1000,2000) (Crowdfunding.hs:127 interval open above); artifact rejects: EndsBefore tick-exact fence
+rows_tested=6 accepts_matched=2 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED PARTIAL

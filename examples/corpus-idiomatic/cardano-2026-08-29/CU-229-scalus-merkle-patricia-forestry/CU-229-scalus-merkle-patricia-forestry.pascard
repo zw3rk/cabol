@@ -1,0 +1,141 @@
+(** Family CU-229 Scalus Merkle Patricia Forestry: radix-16 (nibble-addressed)
+    Merkle-Patricia trie library with full nibble prefix encoding - the
+    Aiken-compatible variant that encodes the full nibble values in branch
+    prefix hashes (source :8-12) - under the locked PasCard surface. The
+    source is a @Compile object library (scalus3/scalus, :15-16) over a
+    one-field case-class wrapper MerklePatriciaForestry(root: ByteString)
+    (:13): it declares no validator, no datum, and no redeemer, and its
+    exports are purpose-agnostic trie operations. Proof payload types:
+    Neighbor(nibble, prefix, root) (:23-28) and the three-variant enum
+    ProofStep - Branch(skip, neighbors), Fork(skip, neighbor),
+    Leaf(skip, key, value) (:33-36) - with Proof = List[ProofStep] (:41).
+    Exports: isEmpty (:48), has (:51-52), verifyMembership (:55-59),
+    verifyNonMembership (:62-66), insert (:71-78), delete (:83-90), and
+    update (:94-104); internals: apply(root) with its 32-byte length gate
+    (:111-113), including/doIncluding (:116-148), doBranch (:150-170),
+    doFork (:172-192), and the single-pass combined family
+    doCombined/doBranch2/doFork2 (:201-308) that parses each proof step once
+    and computes the excluding and including roots simultaneously, returning
+    a 64-byte excl[32] || incl[32] string (:194-195). All hashing is
+    blake2b_256 routed through the sibling Merkling helpers
+    combine/nibble/nibbles/suffix/merkle16/sparseMerkle16 imported at :17;
+    that dependency lies outside the pinned source path and is not
+    translated (the CU-085 utils.ak precedent). NullHash ByteString
+    (Merkling.scala:13). The NullHash 64-hex-zero empty-trie convention
+    is recorded here, not instantiated. NullHash2 NullHash4 NullHash8
+    ByteString (Merkling.scala:17-22). The precomputed literals are
+    recorded here, not instantiated.
+
+    Subject choice for a library row (PAS-20): the source is a compiled
+    library object, not a validator - it declares no script purpose, no
+    datum, and no redeemer, and its single family of exports is
+    purpose-agnostic (usable from a spending validator, a minting policy,
+    or any other script), so no purpose clause is written: clauseless
+    shell 1 (PAS-17(1)), the CU-228/CU-085 same-repo disposition for
+    purpose-less library rows (CU-084/CU-086 took purpose spending only
+    where the source itself named spending validators, which
+    MerklePatriciaForestry does not). The artifact is the one entry-program
+    skeleton alone. The alternative reading - instantiating a
+    membership/non-membership verifier with the trie root relocated to
+    datum and key/value/proof to redeemer (PAS-21(3)) - was dropped for the
+    CU-228 reason: relocation is for parameters whose policy survives the
+    move, and here every leg of every trie check is below the expressive
+    subset regardless of where the operands live, so the instantiation
+    would fabricate an acceptance relation the subset cannot enforce.
+    Sibling-language lanes pick their own subject; the controller
+    reconciles per unit (PAS-20).
+
+    Every policy leg is below the locked surface's expressive subset: the
+    whole library is parameterized over ByteString (root, key, value,
+    prefixes, neighbor slices), and the surface has no ByteString type or
+    byte-builtin form - appendByteString, sliceByteString, consByteString,
+    indexByteString, and lengthOfByteString have no spelling (PAS-15(10):
+    evidenced field types are PaymentKeyHash and Integer only; the CU-086
+    ByteArray-const-in-prose precedent); the path/value/leaf hashing is
+    blake2b_256 (:63, :72, :84, :116-117, via Merkling combine
+    Merkling.scala:25-26) outside the one evidenced hash family (PAS-13:
+    only Context.Redeemer.Sha256 is evidenced; blake appears in prior-wave
+    pascard artifacts only in header prose, never in a require); every
+    traversal is recursion over the proof list with a nested enum pattern
+    match and constructor-payload binding (doIncluding :124-148,
+    doCombined :206-268; PAS-15(7) functions/recursion, (3) data variant
+    with constructor payloads, (6) list iteration); the last-step arms
+    branch on skip == BigInt(0) with if/then/else expressions (:223-235;
+    PAS-15(5)); the cursor arithmetic cursor + 1 + skip and nextCursor - 1
+    and the nibble-index math (:131-133, :144, :157, :179) have no
+    arithmetic operator surface (PAS-15(11): only comparison >= is
+    evidenced); the verifier contracts are equality/inequality over
+    computed roots - self.root == NullHash (:48), including(...) ==
+    self.root (:52, :57, :101), exclRoot == self.root (:66, :77), inclRoot
+    == self.root (:89) - and branch != neighbor.nibble (:182, :303)
+    (PAS-15(11)); the constructor gate lengthOfByteString(root) ==
+    Blake2b256DigestSize (:112) combines the byte-length and equality
+    gaps; the Scalus require(condition, message) calls (:56-59, :66, :77,
+    :89, :100-103, :112) carry message strings, and the message channel
+    has no form here - a failed require aborts silently (PAS-07; the
+    CU-227 error-string-drop precedent); and the Neighbor/ProofStep/Proof
+    payload types are not declarable (ByteString fields, PAS-15(10);
+    constructor payloads, PAS-15(3); list-of-T, PAS-15(9) - only
+    set-of-T-max-N is evidenced). No leg survives, so the whole policy is
+    inexpressible.
+
+    PAS-18 has no redeemer ABI to preserve: the ProofStep enum (Branch,
+    Fork, Leaf in declaration order :33-36) and Neighbor are library
+    function-parameter types wire-encoded for the library's callers
+    (derives FromData, ToData :27-28, :33-36), not the artifact's
+    redeemer - the artifact declares no redeemer, so no constructor order
+    is carried and none is dropped.
+
+    Posture: bare accept, documented fail-open (PAS-19(c), the CU-228/
+    CU-085 same-repo precedent) - a recorded deviation, not a silence; no
+    fail-closed spelling exists (no reject channel, PAS-15(4)) and no leg
+    has an expressible guard. Net acceptance relation: the source module
+    defines no acceptance relation of its own (it is a function library,
+    never a transaction gate), so the artifact is neither stronger nor
+    weaker against the module itself, and strictly weaker (accepts a
+    strict superset) against any validator built on these helpers - a
+    forestry-backed state or mint gate - whose membership,
+    non-membership, insert, delete, and update proofs pass here with no
+    trie check at all. The source has no signers, deadlines, amounts, or
+    mint logic, and no hash literals in the pinned file - the 32-byte
+    root, key, value, and D-step proof are function parameters with no
+    literal values in the source, recorded here and not instantiated (A7;
+    no ByteString or hex-root-literal form exists on this surface, the
+    CU-086 ByteArray-const-in-prose precedent). The only literal bytes -
+    Merkling's NullHash (64 hex zeros) and precomputed NullHash2/4/8 -
+    live in the un-translated dependency above.
+
+    unit-id: CU-229-scalus-merkle-patricia-forestry
+    corpus-row: CC-0229
+    source-repo: scalus3/scalus
+    source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+    source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala
+    source-sha256: 56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3
+    license: Apache-2.0
+    purpose: none (library module - no validator or script purpose declared in source; every export is a purpose-agnostic trie operation, so no purpose clause is written)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: wave-cu-0229-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-229-scalus-merkle-patricia-forestry
+    (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the artifact bare-accepts every well-formed spending context while the source aborts via require on the root/length/proof gates (MerklePatriciaForestry.scala:56-59, :66, :77, :89, :100-103, :112); value-proven fail-open at default and -O1 (r27 battery CU-229.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-229.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-229.json (refusal, CLAIM-VERIFIED).
+
+*)
+program ScalusMerklePatriciaForestry;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(ForestryProofVerifiesAgainstRoot(ctx.TxInfo));
+  accept
+end.

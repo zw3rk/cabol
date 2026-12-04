@@ -1,0 +1,136 @@
+[run_lake_timeout] wall=600s cmd: /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake build CabolBlaster.PrintAxiomsLive
+warning: Blaster: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-03-increase-balance/attempt-1/workspace/bank-03-increase-balance.blaster/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-03-increase-balance/attempt-1/workspace/bank-03-increase-balance.blaster/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-03-increase-balance/attempt-1/workspace/bank-03-increase-balance.blaster/.lake/packages/PlutusCore' has local changes
+⚠ [180/306] Replayed PlutusCore.Data.Lemmas
+warning: PlutusCore/Data/Lemmas.lean:146:24: This simp argument is unused:
+  Data.beq_iff_eq
+
+Hint: Omit it from the simp argument list.
+  simp [equalsData_rfl,̵ ̵D̵a̵t̵a̵.̵b̵e̵q̵_̵i̵f̵f̵_̵e̵q̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:149:8: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:152:11: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [259/306] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:331:4: declaration uses 'sorry'
+warning: PlutusCore/UPLC/CekMachine.lean:926:8: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵h̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [283/306] Replayed CardanoLedgerApi.IsData.Class
+warning: CardanoLedgerApi/IsData/Class.lean:82:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CardanoLedgerApi/IsData/Class.lean:90:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ℹ [303/306] Replayed CabolBlaster.Prepared
+info: CabolBlaster/Prepared.lean:16:0: Successfully decoded single CBOR hex 'artifacts/bank_03_increase_balance_without_deposit_defect.single-cbor.hex'
+info: CabolBlaster/Prepared.lean:23:0: [cabol-prep-cek] specialized fuel=10000
+⚠ [305/306] Replayed CabolBlaster.Theorems
+info: CabolBlaster/Theorems.lean:304:4: ✅ Valid
+warning: CabolBlaster/Theorems.lean:304:4: declaration uses 'blasterProven' (SMT-verified, no proof term)
+info: CabolBlaster/Theorems.lean:304:4: ✅ Valid
+warning: CabolBlaster/Theorems.lean:304:4: declaration uses 'blasterProven' (SMT-verified, no proof term)
+info: CabolBlaster/Theorems.lean:304:4: ✅ Valid
+warning: CabolBlaster/Theorems.lean:304:4: declaration uses 'blasterProven' (SMT-verified, no proof term)
+warning: CabolBlaster/Theorems.lean:238:16: This simp argument is unused:
+  cabolHasScriptAddress
+
+Hint: Omit it from the simp argument list.
+  simp [cabolH̵a̵s̵ScriptA̵d̵d̵r̵e̵s̵s̵,̵ ̵c̵a̵b̵o̵l̵S̵c̵r̵i̵p̵t̵CredentialMatches] at hSource10 hSource2 hSource3 hSource4 hSource5
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource6 hSource7 hSource8 hSource9Eq hValidContext10 hValidContext11 hValidContext12
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext15 hValidContext16 hValidContext20 hValidContext3 hValidContext5
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext6 hValidContext7 hValidContext8 hValidContext9 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:238:39: This simp argument is unused:
+  cabolScriptCredentialMatches
+
+Hint: Omit it from the simp argument list.
+  simp [cabolHasScriptAddress,̵ ̵c̵a̵b̵o̵l̵S̵c̵r̵i̵p̵t̵C̵r̵e̵d̵e̵n̵t̵i̵a̵l̵M̵a̵t̵c̵h̵e̵s̵] at hSource10 hSource2 hSource3 hSource4 hSource5 hSource6
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource7 hSource8 hSource9Eq hValidContext10 hValidContext11 hValidContext12
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext15 hValidContext16 hValidContext20 hValidContext3 hValidContext5
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext6 hValidContext7 hValidContext8 hValidContext9 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:249:16: This simp argument is unused:
+  cabolOutputInlineDatumFieldEquals
+
+Hint: Omit it from the simp argument list.
+  simp [̵c̵a̵b̵o̵l̵O̵u̵t̵p̵u̵t̵I̵n̵l̵i̵n̵e̵D̵a̵t̵u̵m̵F̵i̵e̵l̵d̵E̵q̵u̵a̵l̵s̵]̵ ̵at hSource10 hSource2 hSource3 hSource4 hSource5 hSource6 hSource7 hSource8
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource9Eq hValidContext10 hValidContext11 hValidContext12 hValidContext15 hValidContext16
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext20 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext9 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:282:14: This simp argument is unused:
+  cabolDataPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolD̵a̵t̵a̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵c̵a̵b̵o̵l̵RedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource1 hValidContext12 hValidContext4 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:282:34: This simp argument is unused:
+  cabolRedeemerBytesPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵B̵y̵t̵e̵s̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵cabolRedeemerIntegerPathField, cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource1 hValidContext12 hValidContext4 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:282:63: This simp argument is unused:
+  cabolRedeemerIntegerPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolRedeemerBytesPathField, c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵I̵n̵t̵e̵g̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource1 hValidContext12 hValidContext4 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:282:94: This simp argument is unused:
+  cabolRedeemerPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField,
+  ̲ c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵  ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource1 hValidContext12 hValidContext4 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:282:118: This simp argument is unused:
+  cabolRedeemerTxOutRefPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵T̵x̵O̵u̵t̵R̵e̵f̵P̵a̵t̵h̵F̵i̵e̵l̵d̵]̵c̲a̲b̲o̲l̲R̲e̲d̲e̲e̲m̲e̲r̲P̲a̲t̲h̲F̲i̲e̲l̲d̲]̲ at hSource1 hValidContext12 hValidContext4 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ℹ [306/306] Built CabolBlaster.PrintAxiomsLive (1.0s)
+info: CabolBlaster/PrintAxiomsLive.lean:4:0: 'increase_branch_can_mint_account_balance' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ Blaster.Tactic.blasterProven]
+Build completed successfully (306 jobs).

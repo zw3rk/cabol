@@ -1,0 +1,304 @@
+      * unit-id: CU-210-helios-escrow
+      * corpus-row: CC-0210
+      * source-repo: PiotrNap/escrow-smart-contract
+      * source-commit: e037ac7ea8543eae147bdcb7aedf35d3350062a7
+      * source-path: src/Escrow/helios/EscrowContract.hl
+      * source-sha256: 446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65
+      * license: BSD-3-Clause
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-210-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-210-HELIOS-ESCROW.
+       AUTHOR. "W2-CU-210-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the PiotrNap Helios escrow
+      * (EscrowContract.hl, spending validator "escrow_contract"):
+      * a benefactor/beneficiary escrow with a cancel window, a
+      * release-date completion leg, and a treasury recycle leg
+      * for UTxOs older than one year.
+      *
+      * Source datum (Helios struct Datum = Constr 0, eight
+      * positional fields, EscrowContract.hl:5-14):
+      *   0 beneficiaryPkh     PubKeyHash
+      *   1 benefactorPkh      PubKeyHash
+      *   2 releaseDate        Time (POSIX ms)
+      *   3 cancelFee          Int (percent of escrowed lovelace)
+      *   4 cancelWindowStart  Time
+      *   5 cancelWindowEnd    Time
+      *   6 createdAt          Time
+      *   7 paymentTokens      String (event-cost schema; declared
+      *     but never read by the policy)
+      *
+      * Source redeemer (Helios enum Redeemer, :21-30;
+      * constructor indices confirmed by the repo's own
+      * output/redeemers/*.json: Cancel 0, Complete 1, Recycle 2):
+      *   Cancel{txId, utxoIdx}  = Constr 0
+      *   Complete{txOutIds}     = Constr 1 ([]TxOutId list)
+      *   Recycle                = Constr 2
+      *
+      * Source constants (:32-39): treasury payment key hash
+      * #acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5
+      * (WS-TREASURY-PKH below); beta-tester minting policy hash
+      * #481146d15d0c9bacc880254f88f944f6a88dba2e917d35fcbf92aa24
+      * (feeds only the input-scan leg, a gap below);
+      * minServiceFeePercent 3; minServiceFeeLovelace 3000000.
+      *
+      * Source policy (main, :67-134; the Helios trace labels
+      * "1".."12" are kept as the comment markers of the legs):
+      *   Cancel: the input named by the redeemer is resolved
+      *     first (list find errors "not found" when absent);
+      *     cancelWindowEnd > now ("1"); inside the window
+      *     (TimeRange::new is inclusive-inclusive in the Helios
+      *     IR, so contains(now) is start <= now <= end): the
+      *     benefactor-signed path must refund the full input
+      *     value to the benefactor ("2") and pay the
+      *     beneficiary at least max(cancelFee% of it, 2000000)
+      *     lovelace ("3"/"4"); the beneficiary-signed path must
+      *     refund the full input value to the benefactor ("5");
+      *     neither signature rejects. Outside the window only
+      *     the refund-to-benefactor leg ("6") gates the spend,
+      *     with no signature requirement.
+      *   Complete: beneficiary-signed ("7"); now > releaseDate
+      *     ("8"); the summed values of the referenced inputs
+      *     must reach the beneficiary ("9"); the treasury must
+      *     receive exactly the service fee ("10").
+      *   Recycle: treasury-signed ("11"); now > createdAt +
+      *     Duration::new(1000*60*60*24*365) ("12"), one year =
+      *     31536000000 ms.
+      *   Service fee (getServiceFeeAmnt, :41-49): 0 when any
+      *     input carries the beta-tester policy; else
+      *     minServiceFeeLovelace while payout/100 < 3000000
+      *     (payout is a summed lovelace amount, non-negative in
+      *     practice); else payout * (3/100). Helios Int division
+      *     lowers to the Plutus divideInteger builtin, so the
+      *     else-branch factor 3/100 is 0 and that branch's fee
+      *     is 0 — kept as written through the gap record, not
+      *     "fixed".
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * transaction inputs and outputs (TxInfo fields 0 and 2)
+      * stay opaque: the locked surface has no spelling for a
+      * dynamic list of structured input records, no input
+      * lookup by tx id and index, no value introspection or
+      * lovelace extraction, no per-address value-sent sum, no
+      * policy-membership scan of an input value, and no
+      * multi-asset Value comparison (CBL-25). Every value leg
+      * ("2", "3", "4", "5", "6", "9", "10") and the beta-token
+      * scan feeding getServiceFeeAmnt therefore cannot be
+      * restated.
+      *
+      * Posture (CBL-28 rung b): every expressed Cancel and
+      * Complete path ends in a REJECT at its first inexpressible
+      * value leg — accepting on signature and time gates alone
+      * would authorize unverified fund flows (the window-else
+      * path "6" has no signature gate at all in the source).
+      * Recycle is fully expressed (treasury signature + one-year
+      * fence). Net acceptance relation: on Cancel and Complete
+      * strictly stronger than the source (everything the source
+      * would accept through those redeemers rejects here); on
+      * Recycle equal on closed validity lower bounds, one tick
+      * weaker exactly at an open lower bound b equal to
+      * createdAt + 31536000000 (WS-NOW reads the effective
+      * bound b + 1 ms where the source's raw
+      * tx.time_range.start reads b), and equal on unbounded or
+      * malformed lower bounds (both reject: the source errors
+      * evaluating .start of an infinite bound, tx-valid-from
+      * errors on one).
+      *
+      * Time mapping: now = tx.time_range.start is the raw
+      * validity lower bound (the Helios IR extracts the bound
+      * Time with no inclusion normalization); this artifact
+      * binds WS-NOW once with CALL "tx-valid-from", the locked
+      * surface's effective-lower-bound reading (closed b, open
+      * b + 1 ms), and compares it with word relationals in all
+      * three arms. The repo pins no @hyperionbt/helios version
+      * (imported only by utils/helios.js; absent from
+      * package.json and yarn.lock — verified), and the source
+      * compares raw start values without is_after/valid_after,
+      * so no CBL-27 helper mapping applies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TIMING.
+          05 WS-NOW            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RECYCLE-AT     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Treasury identity (source const TREASURY_PKH,
+      *    EscrowContract.hl:32-33; 28 bytes).
+       01 WS-TREASURY.
+          05 WS-TREASURY-PKH   PIC X(28) USAGE BYTE-STRING
+              VALUE x"acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5".
+      *
+      *    Per-arm redeemer bind targets (FC05 pattern). The
+      *    Cancel input lookup and the Complete list-sum are
+      *    gaps (see banner); the binds keep the positional
+      *    decode explicit.
+       01 WS-BIND-CANCEL.
+          05 CANCEL-TX-ID      PIC X(32).
+          05 CANCEL-UTXO-IDX   PIC S9(18) USAGE COMP-5.
+       01 WS-BIND-COMPLETE.
+          05 COMPLETE-OUT-IDS  USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (value legs; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (value legs; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just EscrowDatum (Constr 0, eight
+      * positional fields; see banner)
+             03 ESCROW-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 BENEFICIARY-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 BENEFACTOR-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 RELEASE-DATE  USAGE POSIX-TIME.
+                04 CANCEL-FEE-PCT
+                   USAGE INTEGER.
+                04 CANCEL-WINDOW-START
+                   USAGE POSIX-TIME.
+                04 CANCEL-WINDOW-END
+                   USAGE POSIX-TIME.
+                04 CREATED-AT    USAGE POSIX-TIME.
+                04 FILLER        USAGE DATA. *> paymentTokens (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ESCROW.
+      *
+      *    A spending datum is required (Helios decodes the typed
+      *    datum before the body; a missing or malformed datum
+      *    aborts evaluation). now is bound once, then the
+      *    redeemer constructor dispatches the arm.
+           IF ESCROW-DATUM IS NOT OMITTED
+               CALL "tx-valid-from" RETURNING WS-NOW
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (CANCEL-TX-ID, CANCEL-UTXO-IDX)
+                       PERFORM VALIDATE-CANCEL
+                   WHEN CONSTR 1 (COMPLETE-OUT-IDS)
+                       PERFORM VALIDATE-COMPLETE
+                   WHEN CONSTR 2 ()
+                       PERFORM VALIDATE-RECYCLE
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "ESCROW REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-CANCEL.
+      *
+      *    Helios resolves the input named by the redeemer first
+      *    (list find errors "not found" when absent); its value
+      *    feeds every Cancel leg below and is a gap here.
+      *
+      *    "1": cancelWindowEnd > now.
+           IF CANCEL-WINDOW-END OF ESCROW-DATUM IS GREATER THAN
+                   WS-NOW
+      *>        Window membership: TimeRange::new is
+      *>        inclusive-inclusive in the Helios IR, so
+      *>        contains(now) is start <= now <= end; given the
+      *>        "1" fence it reduces here to now >= start.
+               IF WS-NOW IS GREATER THAN OR EQUAL TO
+                       CANCEL-WINDOW-START OF ESCROW-DATUM
+      *>            In the window the source dispatches on the
+      *>            signer: benefactor-signed refunds the full
+      *>            input value and pays the cancel fee ("2" and
+      *>            "3"/"4"); beneficiary-signed refunds it to the
+      *>            benefactor ("5"); neither signature rejects.
+      *>            The refund/fee value legs are gaps: fail
+      *>            closed under the matching signature test.
+                   IF SIGNATORY CONTAINS
+                           BENEFACTOR-PKH OF ESCROW-DATUM
+                       REJECT BECAUSE
+      *                "2"/"3"/"4"
+                           "CANCEL REFUND/FEE LEGS NOT EXPRESSIBLE"
+                   ELSE
+                       IF SIGNATORY CONTAINS
+                               BENEFICIARY-PKH OF ESCROW-DATUM
+                           REJECT BECAUSE
+      *                    "5"
+                               "CANCEL REFUND LEG NOT EXPRESSIBLE"
+                       ELSE
+                           REJECT BECAUSE
+                               "CANCEL REQUIRES A PARTY SIGNATURE"
+                       END-IF
+                   END-IF
+               ELSE
+      *            Outside the window ("6"): the source gates
+      *            only on the refund-to-benefactor value leg,
+      *            with no signature requirement — a gap, and an
+      *            unsigned accept would be unbounded: fail
+      *            closed.
+                   REJECT BECAUSE
+                       "CANCEL REFUND VALUE CHECK NOT EXPRESSIBLE"
+               END-IF
+           ELSE
+               REJECT BECAUSE "CANCEL WINDOW HAS CLOSED"
+           END-IF.
+      *
+       VALIDATE-COMPLETE.
+      *
+      *    "7": the beneficiary must have signed.
+           VALIDATE SIGNATURE OF BENEFICIARY-PKH OF ESCROW-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+      *
+      *    "8": now > releaseDate.
+           IF WS-NOW IS GREATER THAN RELEASE-DATE OF ESCROW-DATUM
+      *>        "9"/"10": the summed referenced inputs must reach
+      *>        the beneficiary and the treasury must receive the
+      *>        exact service fee — value legs; fail closed.
+               REJECT BECAUSE
+                   "PAYOUT/SERVICE-FEE LEGS NOT EXPRESSIBLE"
+           ELSE
+               REJECT BECAUSE "RELEASE DATE NOT REACHED"
+           END-IF.
+      *
+       VALIDATE-RECYCLE.
+      *
+      *    "11": the treasury must have signed.
+           VALIDATE SIGNATURE OF WS-TREASURY-PKH
+               USING TX-INFO OF SCRIPT-CONTEXT
+      *
+      *    "12": now > createdAt + one year (31536000000 ms).
+           COMPUTE WS-RECYCLE-AT =
+               CREATED-AT OF ESCROW-DATUM + 31536000000
+           IF WS-NOW IS GREATER THAN WS-RECYCLE-AT
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "RECYCLE DEADLINE NOT REACHED"
+           END-IF.
+      *
+       END CONTRACT CU-210-HELIOS-ESCROW.

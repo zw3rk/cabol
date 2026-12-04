@@ -1,0 +1,58 @@
+# SHA256SUMS — W1 round-1 senior review, cell CU-208-helios-time-lock x adabasic
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; date 2026-09-22 (lane-side convention; host clock 2026-09-23 KST)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger files (coverage.jsonl, units.jsonl, review-log.jsonl, STATUS.md, campaign.lock.json) are pinned as READ; integration may rewrite them after this review (expected drift).
+#
+# --- external fetch (annotation, not a repo path; read-only dependency source, never executed) ---
+# https://raw.githubusercontent.com/Hyperion-BT/Helios/v0.10.6/src/ir-defs.js  (my curl -sL this session -> /tmp/helios-0.10.6-ir-defs.js, 3750 lines)
+836762fc40c2212585d7cab6bc908e69394477d55ed6a4ef565be84a8355c83a  /tmp/helios-0.10.6-ir-defs.js
+#   line 3103 = add(new RawFunc("__helios__timerange__is_after",...  (the artifact's cited line, exact)
+#   arms verified: NegInf->false (:3110-3111); PosInf->true (:3114-3115); finite closed -> t<b (:3118); finite open -> t<=b (:3119)
+#
+# --- artifact and unit companions (this cell) ---
+c27e6da2eaf72cc3db3c8b52bf622cec242b7768e3236ff067db9bbbc8dc5822  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.abas
+acaae84dedbc2631ab8389343289c241b975e8cb5f35e81fb263c530f6d244ea  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/SOURCE.md
+4042d6976c6745162307d1b7ec5c75ec6098a8984a90b023d2cbda738bbd648c  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/LIMITATIONS.md
+b574fd6c7ea35999f1c366e666cc4b0a5e1dcf047af932631a472b072e634fad  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/VERIFICATION.md
+#
+# --- sibling artifacts of the same unit (context only: cross-cell fence consistency; NOT scored in this review) ---
+689adcf2429769d88605fa8003e8f514ce5bebd3e1ae26ecbc9ce199d3ea8ac0  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.cabol
+07936be231b694795d80d5600d545b8c3e405147367d6477754cd1d04b8906f5  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.clog
+767ae4325e2157e16bd4a878dc2ea3cba30456016337ce7e116380860d907f06  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.karda
+f5390255011a06210b4a5a98e56719ce8aead418f6106942940991762deea9cb  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.pascard
+#
+# --- precedent cells (accepted: CU-041 schema+strict fence; CU-112 helper inlining) ---
+6984daa0f5f867578a4749594d8db18f2f7ebf90218025a636acf58faf6e6b20  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.abas
+1dafbe1919606d0e0be5de91047ed5e90928fadacb85dfa0c64117bd38b70320  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.abas
+e0b14cc1e137f10ad70cf26eb232e3caa6056fd873abc9e5416cb23b245633e3  lode/language-family/corpus-translation-2026-09-17/reviews/t17-r3/CU-041-cardano-foundation-template-vesting-aike-adabasic/REVIEW.md
+c77efdee45600783e9355f829372a06885baf9cd94de378f120187a0f3be30c8  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r2/CU-112-opshin-example-vesting-adabasic/REVIEW.md
+#
+# --- locked surface / language authority ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+332b75c1c1b6d885e0683705e3e56f82552af226a379e5c19cbbb83fd09c5b96  examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+e3a265d59c4bfdfb68c7238d8696af4776a49192362209c3d976ec9fbb7aa9be  lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json
+a333b1130eb004c8d3b171b3f3f0c564fddedb4e52eab70e2f8dc978802dda67  src/adabasic/syntax_ast.ml
+53abcdcd6d9f9a7460b17c9aa37231269af759c709d4eb529af1bfcf8ff0f143  src/adabasic/syntax_expression_parser.ml
+5ab55dad74752a50c8dff86bc5ba90af87580e709c5ca2c8b7fdf36f82c4948d  src/adabasic/basic_check.ml
+# test/family/locked_fc01/family_vesting_claim.abas == campaign.lock.json locked_fixture_digests pin == sections/adabasic.md:9 pin (fixture unmodified)
+# fixture parse (my run): exit 1, family_vesting_claim.abas:2:1: [ABAS-E2101] TARGET requires a dotted target name  => artifact rejection is the A6 class
+#
+# --- campaign registries (READ only; drift expected after integration) ---
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+7fde689d436e9f39f5f163157dd2b9836f8bd52d1ca6067e4cfea94bee07e459  corpus-idiomatic/cardano-2026-08-29/STATUS.md
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+#
+# --- corpus source of record (read + hashed only, never executed; absolute paths under campaign.lock.json corpus_root) ---
+6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/validator.hl
+9d3159e8420f795060c26476edc0e7e047302cdc9d30b41bd4850e1d07efbf3e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/package.json
+f4e7c619b4e5d51a74832ddd73a5316ddb6578d63cfbdaddc7758ccbb8c0652a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/package-lock.json
+97cb5147760783005fdde6ff333a517f391d84bc434fd8430940af70f0a838b3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/validator.js
+e662903fa5d7120a4ed6ec49975eb4df3257b4586b4d283593f6ed6ff03a2922  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/.corpus-provenance.json
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl
+# validator.hl sha256 6c604429... == artifact header :6 == SOURCE.md:9 == units.jsonl source_sha256 == the review ask's stated pin

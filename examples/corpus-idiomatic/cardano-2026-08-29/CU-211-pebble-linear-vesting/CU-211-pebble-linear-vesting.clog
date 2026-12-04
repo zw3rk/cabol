@@ -1,0 +1,147 @@
+% unit-id: CU-211-pebble-linear-vesting
+% corpus-row: CC-0211
+% source-repo: HarmonicLabs/pebble
+% source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
+% source-path: examples/linear-vesting/src/index.pebble
+% source-sha256: 8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-211-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Pebble linear vesting (source index.pebble): funds vest CONTINUOUSLY
+% between start and end rather than unlocking in one step. The Vesting
+% state (source lines 34-39) = beneficiary PubKeyHash, start int, end
+% int (POSIX milliseconds), total int, claimed int (lovelace), riding
+% as the spent output's datum (context.state destructure, source line
+% 43). The single spend action claim(amount) (source lines 42-43)
+% succeeds iff the beneficiary signs (line 45), amount is positive
+% (line 46), and amount is at most vested(t) - claimed (line 61),
+% where vested(t) = total * (t - start) / (end - start) clamped to
+% [0, total] with truncating integer division rounding vesting down
+% (lines 55-59 and the source's own comment, lines 28-30); t is the
+% transaction's validity lower bound read through a Finite destructure
+% that rejects infinite bounds and takes a finite bound's raw n,
+% ignoring isInclusive (line 52; pin preludeTypesSrc.ts:220-228).
+% A withdrawal leaving anything unvested must return the remainder
+% under the same schedule with claimed advanced by exactly amount
+% (lines 75-101): one continuation output at the own address carrying
+% lovelace >= remaining (lines 82-83), an inline datum decoded back
+% into Vesting and equal field-for-field except claimed = claimed +
+% amount (lines 85-98), and no second output targeting the script
+% (line 101); exactly one script input counted by payment credential
+% guards double satisfaction (lines 68-73).
+%
+% Expressible subset, in source order (CLG-17 rung (a), CU-042
+% posture): the spending purpose (spend, source line 42) is the
+% spending_script head — any other script purpose is ordinary clause
+% failure (CLG-03, LD-D1); the state datum's presence is the just(...)
+% head, so a missing datum fails the head match (CLG-03); the
+% beneficiary signature (line 45) is the imported tx_signer/2 relation
+% (CLG-06); the Finite lower-bound read (line 52) is tx_validity_start/2,
+% which fails on an infinite or malformed lower bound and supplies no
+% sentinel, exactly as the destructuring rejects Infinite (LD-D1).
+%
+% Derived strict time gate: at t <= start the clamp yields vested = 0
+% (source line 57, first arm), so with amount > 0 (line 46) and
+% claimed >= 0 — the invariant the source's own continuation leg
+% preserves (c2 == claimed + amount, line 98, with amount > 0 claimed
+% only ever rises; line 39 declares claimed as "lovelace already
+% withdrawn") — no positive withdrawal is available at or before
+% start. The clause therefore requires From > Start, strict, over
+% tx_validity_start/2, which yields the finite effective lower bound
+% (closed t, open t + 1 ms; LD-D1); the derivation is CU-042's
+% (CU-042 .clog:33-45) and the strict spelling CU-041's precedent
+% (CU-041 .clog:92-93). Caveat, mirroring CU-042's surplus corner: on
+% an anomalous deployment datum with claimed < 0 the source can accept
+% a withdrawal at t <= start (vested - claimed > 0); this artifact
+% rejects every t <= start.
+%
+% Recorded capability gaps (the expressible subset is translated;
+% syntax is never invented, CLG-15): the redeemer payload decode
+% claim(amount) (source lines 42-46) has no locked-surface form — a
+% redeemer-pattern clause head is unattested (CLG-09, CLG-15) — so
+% _Redeemer is a named ignore whose position the schema still checks
+% completely (LD-D1); amount > 0 (line 46) and the entitlement cap
+% amount <= vested - claimed (line 61) need that decode plus the
+% clamped multiply/divide arithmetic (lines 55-59), none attested —
+% the only arithmetic in any canonical or accepted cardalog artifact is
+% CU-039's single infix + inside a comparison (CU-039 .clog:178); the
+% spent input's lovelace lockedNow (lines 64-66) needs input
+% resolution by ref and value extraction — no input relation is
+% attested anywhere (tx_output/2 is outputs-only and pre-lock,
+% CLG-11); the exactly-one-script-input guard by payment credential
+% (lines 68-73) needs input enumeration by credential plus counting;
+% the continuation legs (lines 75-101) — remaining = lockedNow -
+% amount (line 75), the own-address output with lovelace >= remaining
+% (lines 82-83), the inline-datum decode (lines 85-92), the five field
+% equalities with claimed = claimed + amount (lines 94-98), and the
+% exactly-one-output count (line 101) — need output scanning at a
+% script address, output-datum decoding, and the same missing
+% arithmetic. End, total and claimed feed only those gapped legs and
+% are named ignores (_End, _Total, _Claimed, CLG-05); their schema
+% positions are still checked.
+%
+% Boundary slack: tx_validity_start/2 maps an open validity lower
+% bound L to L + 1 ms (LD-D1). For a closed bound the From > Start
+% gate is exact; the source's Finite destructure rejects infinite
+% (NegInf/PosInf) bounds and, for a finite lower bound, reads the raw
+% n while ignoring the sibling isInclusive (source line 52, with the
+% pin's preludeTypesSrc.ts:220-228 ExtendedInteger/IntervalBoundary),
+% gating on vested(L): a finite open bound L >= Start passes here with
+% From = L + 1 and the source rejects at L = Start (vested 0) — the
+% same 1 ms fail-open boundary-slack class CU-112 and CU-204 record;
+% infinite bounds are rejected on both sides (the relation fails with
+% no sentinel, LD-D1, as recorded above); the locked surface exposes
+% no closed/open distinction (CLG-07, CLG-15).
+%
+% Net acceptance relation vs the source (CLG-17): neither weaker nor
+% stronger. Weaker on the post-start class: any beneficiary-signed
+% spend with validity start after start is accepted where the source
+% additionally caps the amount at vested - claimed, guards the single
+% script input, and — for partial withdrawals — pins the continuation
+% output, its lovelace, its inline datum, and the advanced claimed;
+% and, by a 1 ms tick, finite open lower bounds at exactly start
+% (boundary-slack paragraph above). Stronger on one class the source
+% can accept: the negative-claimed deployment-datum corner above.
+% Every accepting path still requires the beneficiary's signature and
+% a present, well-shaped five-field Vesting datum, so unauthenticated
+% parties cannot move funds.
+%
+% The imported datum module vesting_v1 carries this contract's Vesting
+% state in source field order (beneficiary, start, end, total, claimed;
+% source lines 34-39) under the <datum-type>_v1 sibling convention
+% (CU-112's vesting_params_v1); the schema types the key-hash
+% beneficiary as a payment key hash (it is only ever compared against
+% signatories, as CU-041/CU-112/CU-042 type their key-hash bytes) and
+% keeps the four integers as integers. Datum schema modules are not yet
+% resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15). Locked-form artifact: accepted-pending-route per A6 —
+% today's check route still rejects the locked fixture surface (style
+% guide read-first item 1, HARNESS.md baseline 2026-09-22). The
+% source's leading comment block (source lines 1-30) is documentation,
+% not policy.
+
+:- module(cu211_pebble_linear_vesting, [linear_vesting_claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_v1).
+
+:- plutus(v3).
+:- export_validator(linear_vesting_claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator
+% (locked fixture:10-17): Spending purpose, present Vesting datum.
+linear_vesting_claim(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting(Beneficiary, Start,
+                                     _End, _Total, _Claimed))))
+) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_validity_start(TxInfo, From),
+    From > Start.

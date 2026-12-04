@@ -1,0 +1,21 @@
+lifecycle test diagnostics: PASS
+kept diagnostic test workdir: /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-diagnostics.NqJbLd
+lifecycle test diagnostics: PASS
+kept diagnostic test workdir: /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-diagnostics.guk6rr
+registration race exit=0
+registration live exit=0
+registration unreadable exit=1
+test cleanup registration: PASS
+kept registration test workdir: /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-registration.9kn1m2
+released exit=0 expected=0
+stalled exit=124 expected=124
+post-mock normal EXIT cleanup: PASS
+kept post-mock test workdir: /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-post-mock.3lxcZF
+mode=empty caller_exit=0 expected=0
+mode=unreadable1 caller_exit=1 expected=1
+mode=unreadable2 caller_exit=1 expected=1
+mode=transient caller_exit=1 expected=1
+cleanup observation and workdir retention: PASS
+kept cleanup observation workdir: /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-cleanup-observation.gUGPt9
+four-lane bounded launchers: PASS
+kept launcher test workdir: /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//glm-four-launchers.7XtLH2

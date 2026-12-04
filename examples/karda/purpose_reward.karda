@@ -1,0 +1,23 @@
+/ purpose_reward.karda — locked Karda module form (FAM-1 forward surface).
+/ Rewarding-purpose release evidence (ADDENDUM 12(4)): the rewarding
+/ credential must be the script credential it was issued for, here the
+/ 28-byte script hash 0xcccc...cc (28 0xcc bytes). The credential is a
+/ real Plutus V3 ScriptCredential (Constr 1 [key hash]) — a key
+/ credential (Constr tag 0, needing a key witness a script never has)
+/ fails the declared-shape tag check fail-closed. The declared record
+/ ZcbDelayedStateV1.zcb_state_awaiting_repayment is the same shape
+/ (Constr tag 1, one unchecked field); the Zcb name is incidental —
+/ only the tag, arity and unchecked field matter — and `repay_timeout
+/ reads the credential key hash.
+imports:`PlutusV3`ZcbDelayedStateV1;
+claimReward:{[tx;cred]
+  require["wrong script"; cred`repay_timeout = 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccc];
+  1b
+ };
+/ The combinator fixes the rewarding purpose and the declared credential record.
+compiledValidator:PlutusV3.rewardingValidator[
+  ZcbDelayedStateV1.zcb_state_awaiting_repayment;
+  claimReward
+ ];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

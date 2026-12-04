@@ -1,0 +1,18 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n03-const-empty-bytes.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. ByteString CONST literals (empty and non-empty) and scalar = compile.
+' r31 probe: const ByteArray literal (claim: CU-207 LIM:16)
+CONTRACT N03
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Sym AS ByteString = ""
+    CONST Tok AS ByteString = "faucet"
+    IF Sym = Tok THEN
+        REJECT "no"
+    ELSE
+        ACCEPT
+    END IF
+END VALIDATOR
+END CONTRACT

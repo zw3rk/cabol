@@ -1,0 +1,125 @@
+' unit-id: CU-056-cardano-swaps
+' corpus-row: CC-0056
+' source-repo: fallen-icarus/cardano-swaps
+' source-commit: 5657d09c2f85dec74b28f57ec6e71cfd283620e9
+' source-path: aiken/validators/two_way_swap.ak
+' source-sha256: f3e6965eb4817d44d2ba2055c4f5d5c4e7c5344f9fa22f5374b1edcbf553c9f8
+' license: Apache-2.0
+' purpose: spending/minting/certifying/rewarding (multi-purpose; spending leg rendered as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0056-adabasic
+' reviewer: queued
+
+' Cardano Swaps two-way swap order book (aiken/validators/
+' two_way_swap.ak). The file declares two validators. swap_script
+' is the spending entry: it dispatches on the four-variant
+' SwapRedeemer (SpendWithMint, SpendWithStake, TakeAsset1,
+' TakeAsset2; two_way_swap/types.ak:22-27) and requires the typed
+' SwapDatum with expect-Some before any branch (:28,50,94-107,
+' 160-173). beacon_script is a parameterized (dapp_hash:
+' ScriptHash) non-spending validator: publish accepts only a
+' RegisterCredential certificate and errors otherwise (:201-209);
+' mint runs beacon_destination_check (:212-253); withdraw derives
+' the policy id from a Script account credential, erroring on a
+' key credential (:291-294), before the same check (:296-301).
+' Purpose mapping: publish = certifying (stake credential
+' registration certificate), mint = minting, withdraw =
+' rewarding.
+'
+' SpendWithMint and SpendWithStake owe (two_way_swap.ak:21-41,
+' 43-63): (1) the swap address's staking credential approves --
+' an address with no staking credential passes, an inline staking
+' key must be among the tx signatories, an inline staking script
+' must appear among the withdrawal credentials, and a pointer
+' credential fails (common/utils.ak:36-59); and (2) the beacon
+' script was executed as a minting policy -- the mint value under
+' the datum's beacon_id is non-empty (common/utils.ak:71-76) --
+' or as a staking script -- withdrawals keyed by Script(beacon_id)
+' (common/utils.ak:78-86).
+'
+' TakeAsset1 and TakeAsset2 owe valid_swap with taking_asset2
+' False/True (two_way_swap.ak:110-128,176-194; two_way_swap/
+' utils.ak:480-592): the input value carries exactly the pair,
+' offer, and ask beacons, one each, and no extraneous assets
+' (extract_ask_and_offer_quantity, utils.ak:79-212); a
+' corresponding output exists at the same swap address whose
+' inline datum equals the input's except prev_input =
+' Some(input_ref) (swap_output_value, utils.ak:401-477); when an
+' expiration is set, the tx validity upper bound is <= it and it
+' falls on a 1-minute boundary, and a set expiration requires an
+' upper bound at all (utils.ak:517-522; 256-262); ada may only be
+' deposited when it is not a pair asset (utils.ak:569-577); the
+' taken offer times its price numerator is <= the given ask times
+' the price denominator (utils.ak:582-585); and the ask asset is
+' never taken, ask flux >= 0 (utils.ak:588-591). The upper bound
+' is the validity range's finite upper bound (get_upper_bound,
+' utils.ak:43-48).
+'
+' None of that policy is expressible on this surface: there is no
+' transaction input, output, value, address, mint, or withdrawal
+' access (ABA-08); no iteration over outputs or value entries
+' (ABA-13); no sha2_256 or bytestring concatenation for the
+' beacon derivations (ABA-20); no integer multiplication, modulo,
+' or rational field arithmetic (ABA-20); no Option matching on
+' datum fields; and no validity upper bound -- only the lower
+' bound Ctx.ValidityStart is exposed and the source never checks
+' it in the spend leg (ABA-08/ABA-20). No REQUIRE can stand in
+' for any owed leg, so all four arms fail closed (ABA-22(b)),
+' one REJECT per leg, the redeemer ladder form.
+'
+' beacon_script is a minting policy with no spending entry point here (MINTING CONTEXT spells per probe ABA-20-minting-own.abas, but the beacon output-scan legs exceed it;
+' re-heading it as spending would swap its purpose). Its policy
+' is additionally an output scan (beacon_destination_check,
+' utils.ak:322-396: outputs holding beacons must carry exactly
+' three beacons, sit at the dapp_hash script address with a
+' staking credential, and satisfy valid_swap_output's inline
+' datum, beacon identity, sorted-pair, price, and expiration
+' checks), inexpressible for the same reasons. It is disclosed (probe ABA-08-ctx-outputs.abas)
+' here rather than rendered as a spending shell. The dapp_hash
+' validator parameter has no locked spelling (ABA-24(3));
+' relocation into the datum is moot because no leg it serves is (probe ABA-08-ctx-outputs.abas)
+' expressible.
+'
+' The DIM mirrors the source's expect-Some typed datum decode: a
+' missing or malformed datum rejects before any branch. The
+' CASE ELSE arm is unreachable in the source, whose four-variant
+' match is total; kept for explicit totality.
+'
+' Net acceptance relation: strictly stronger than the source.
+' This validator accepts nothing; the source accepts spending
+' executions whose owed legs pass. It must not be deployed in
+' the source's place.
+
+CONTRACT FamilyCardanoSwaps
+TARGET PlutusV3
+USES SwapDatumV1
+
+VALIDATOR Swap
+    SPENDING CONTEXT Ctx
+    ' The source requires the typed datum before any redeemer
+    ' branch (expect Some(SwapDatum{..})).
+    DIM SwapOrder AS SwapDatum = Ctx.Datum
+
+    ' Arms follow the source's match order.
+    SELECT CASE REDEEMER
+        CASE SpendWithMint
+            ' Owes staking-credential approval and a beacon mint
+            ' execution; both unverifiable here (see header).
+            REJECT "beacon mint spending cannot be verified"
+        CASE SpendWithStake
+            ' Owes staking-credential approval and a beacon
+            ' staking execution; both unverifiable here.
+            REJECT "beacon staking spending cannot be verified"
+        CASE TakeAsset1
+            ' Owes the full take-asset1 valid_swap policy.
+            REJECT "take asset1 swap cannot be verified"
+        CASE TakeAsset2
+            ' Owes the full take-asset2 valid_swap policy.
+            REJECT "take asset2 swap cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source; kept for explicit totality.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

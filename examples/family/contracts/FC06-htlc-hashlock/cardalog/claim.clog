@@ -1,0 +1,45 @@
+% FC06 HTLC claim — locked module (lane 94 r27 B2 faithful port of the
+% older-route FC06 claim
+% examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog).
+% Spending-only program over the RAW redeemer bytes (redeemer_as_bytes/2,
+% the locked twin of the older route's bare-bytes redeemer read): the
+% spender supplies the preimage, sha256 over the live bytes must equal
+% the deployed hashlock, and the enrolled buyer must sign. No datum
+% check, as in the original (it accepts with no datum, with a Just
+% datum, and with the HTLC datum present).
+% The buyer is enrolled in source (frozen pkh/1 key literal, the spelling
+% the locked surface gives keys); the 32-byte hashlock digest has no
+% locked bytes literal (string escapes are unsupported), so it arrives
+% as the declared deployment parameter hashlock/1 from the deployment
+% sidecar (SUB-PARAM-1: claim.params.json pins the deployed
+% sha256("open-sesame") value the original froze, d7ecdf25…). Without a
+% sidecar the compile serves the curried audit form (BE-PARAM-AUDIT,
+% not deployable). Verdict-identical to the BASE-compiled original on
+% original-shaped data at default and -O1 (cells in
+% test/cardalog/test_fc06_claim_faithful.ml).
+:- module(fc06_htlc_claim, [claim/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(buyer/1).
+:- argument(buyer/1, 1, payment_key_hash, out).
+:- determinism(buyer/1, semidet).
+:- param(hashlock/1).
+:- argument(hashlock/1, 1, string, out).
+
+buyer(pkh('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b')).
+
+claim(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_, _)
+    )
+) :-
+    redeemer_as_bytes(Redeemer, Preimage),
+    hashlock(Digest),
+    sha256_eq(Preimage, Digest),
+    buyer(Buyer),
+    tx_signer(TxInfo, Buyer).

@@ -1,0 +1,100 @@
+{
+  "title": "Explicit purpose — implementation lanes",
+  "repo": "/Users/angerman/Projects/zw3rk/cabol",
+  "integration_branch": "integration/corpus-idiomatic-translation-20260917",
+  "report_dir": "lode/language-family/explicit-purpose-2026-10-12/lanes",
+  "lanes": [
+    {
+      "name": "CardaLog",
+      "slug": "ep-f1",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-ep-cardalog-lib",
+      "branch": "family/ep-cardalog-lib",
+      "base": "4bbc28bd5",
+      "report": "EP-F1-REPORT.md",
+      "work_order": "WO-EP-F1-CARDALOG-LIBRARY.md",
+      "log": "muse-ep-f1.log",
+      "phase": "merged",
+      "review": "Merged and on the integration branch since 2026-10-13. Locked modules compile through the library text. A locked module that declares a deployment parameter is still refused at compile.",
+      "milestones": [
+        "Library files and declarations",
+        "General lowering: the fixture compiles",
+        "Relation meanings move into the library",
+        "Completeness: aggregates, negation, library hash"
+      ]
+    },
+    {
+      "name": "Karda",
+      "slug": "ep-karda",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-ep-karda",
+      "branch": "family/ep-karda",
+      "base": "5fe1d6bcd",
+      "report": "EP-KARDA-REPORT.md",
+      "work_order": "WO-EP-KARDA.md",
+      "log": "muse-ep-karda.log",
+      "phase": "merged",
+      "review": "Merged and on the integration branch since 2026-10-13. The library lambdas run for all eight combinators.",
+      "milestones": [
+        "The two missing purpose forms",
+        "Lambdas that can be called, and smaller modules",
+        "Modules in source and constrType",
+        "The PlutusV3 adapter in Karda"
+      ]
+    },
+    {
+      "name": "CABOL",
+      "slug": "ep-cabol",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-ep-cabol",
+      "branch": "family/ep-cabol",
+      "base": "5fe1d6bcd",
+      "report": "EP-CABOL-REPORT.md",
+      "work_order": "WO-EP-CABOL.md",
+      "log": "muse-ep-cabol.log",
+      "milestones": [
+        "Named purpose on the locked text",
+        "No purpose and any purpose",
+        "Migration of 214 files",
+        "The declared LINKAGE record is the schema",
+        "COPY resolution as the design says"
+      ],
+      "review": "Merged and on the integration branch since 2026-10-13. The locked fixture is regenerated with the purpose paragraph and TAG SPENDING. The full gate found one break in shared code that the lane suite could not see; it is fixed.",
+      "phase": "merged"
+    },
+    {
+      "name": "AdaBasic",
+      "slug": "ep-adabasic",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-ep-adabasic",
+      "branch": "family/ep-adabasic",
+      "base": "eb5d97d07",
+      "report": "EP-ADABASIC-REPORT.md",
+      "work_order": "WO-EP-ADABASIC.md",
+      "log": "muse-ep-adabasic.log",
+      "milestones": [
+        "The purpose is a checked property",
+        "One general lowering; the fixture compiles",
+        "Modules as files",
+        "PlutusV3 as a source module",
+        "format keeps what the author wrote"
+      ],
+      "review": "Merged and on the integration branch since 2026-10-13. The general lowering serves all six purposes; the library file drives the compiler.",
+      "phase": "merged"
+    },
+    {
+      "name": "PasCard",
+      "slug": "ep-pascard",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-ep-pascard",
+      "branch": "family/ep-pascard",
+      "base": "02e4005a3",
+      "report": "EP-PASCARD-REPORT.md",
+      "work_order": "WO-EP-PASCARD.md",
+      "log": "muse-ep-pascard.log",
+      "milestones": [
+        "The locked fixture compiles, with real casts",
+        "The three purpose forms, and expressions",
+        "Functions, procedures and units in source",
+        "PlutusV3 as a PasCard unit"
+      ],
+      "phase": "merged",
+      "review": "Merged and on the integration branch since 2026-10-13. The old state machine is deleted; the script parameters run on the new compiler. Rulings of 2026-10-13 are in DECISION.md. Cost follow-up: DEBT-EP-PASCARD-COST and the cost auto-research plan."
+    }
+  ]
+}

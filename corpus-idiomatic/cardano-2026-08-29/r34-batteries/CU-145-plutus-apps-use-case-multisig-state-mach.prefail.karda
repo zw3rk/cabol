@@ -1,0 +1,219 @@
+/ unit-id: CU-145-plutus-apps-use-case-multisig-state-mach
+/ corpus-row: CC-0145
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs
+/ source-sha256: 880bd40f879da21d39881f5ff9152ff61f2f462a7ed75d74673b54a9e6c76b85
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0145-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ plutus-apps use-case n-out-of-m multisig written as a state machine
+/ (module docstring :56-68: a joint account of m people needing n
+/ consents, a proposal system that collects signatures over separate
+/ transactions with all contract state on chain), spending side. The
+/ file's only on-chain subject is the state machine transition
+/ (:194-238), compiled into the spending validator mkValidator
+/ (:248-250) through machine (:242-246) and deployed by typedValidator
+/ (:252-257); the lock, propose-payment, add-signature, cancel-payment
+/ and pay endpoints (contract :262-275), the state-machine client
+/ (:259-260) and the MultiSigSchema selectList (:144-149) are
+/ off-chain Contract-monad host code, not policy - translated onto the
+/ locked Karda surface in the CU-138/CU-142/CU-149 sense: the on-chain
+/ validator subset is what is translated. machine builds
+/ SM.mkStateMachine Nothing (:244): the machinery's thread-token
+/ parameter is Nothing, whose threadTokenValueInner is const mempty
+/ (StateMachine/OnChain.hs:73-75, the pinned library copy at
+/ plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs), so the
+/ machinery adds no thread token of its own and the instance is
+/ identified by its script address alone.
+
+/ The instance is parameterized by Params (:87-92): mspSignatories,
+/ the payment-key hashes allowed to authorise payments (:88), and
+/ mspRequiredSigs, how many signatures a payment requires (:91). A
+/ proposed Payment (:71-78) carries paymentAmount, a whole multi-asset
+/ Value (:72), paymentRecipient, a full Address (:74), and
+/ paymentDeadline, a POSIXTime (:76). The spent datum is the machine
+/ state MSState (:95-103), a three-constructor sum Holding /
+/ CollectingSignatures Payment [PaymentPubKeyHash] / Finished; the
+/ redeemer is Input (:114-127) = ProposePayment Payment |
+/ AddSignature PaymentPubKeyHash | Cancel | Pay (the state machine's
+/ DatumType/RedeemerType wiring, StateMachine/OnChain.hs:98-100). The
+/ lock endpoint seeds Holding (SM.runInitialise theClient Holding,
+/ :274); Finished is the machine's final state (isFinal, :245-246).
+
+/ Source transitions, transition (:194-238); every other state and
+/ input combination is rejected (:238, the `_ -> Nothing` arm, the
+/ machinery's "S6" state-transition-invalid rejection,
+/ StateMachine/OnChain.hs:140):
+/ ProposePayment pmt, only from Holding and only when the proposal is
+/   valid against the machine's tracked value (isValidProposal, :198;
+/   paymentAmount `Value.leq` currentValue, :164-165): the state
+/   becomes CollectingSignatures pmt [] with the value unchanged
+/   (:199-204).
+/ AddSignature pk, only from CollectingSignatures, only when pk is a
+/   configured signatory (isSignatory, :153-154) and has not already
+/   signed (containsPk, :158-159, guard :206): the transaction must be
+/   signed by pk (Constraints.mustBeSignedBy, :207) and the signature
+/   joins the collected list (:208-213).
+/ Cancel, from CollectingSignatures with no further guard on the
+/   state (:214): the transaction must validate in a range starting at
+/   the proposal's deadline (mustValidateInTimeRange over
+/   ValidityInterval.from paymentDeadline, :215 - the inclusive
+/   Interval.from family) and the state returns to Holding with the
+/   value unchanged (:216-221).
+/ Pay, only from CollectingSignatures and only when the proposal is
+/   accepted (proposalAccepted, :176-179 - enough configured
+/   signatories appear in the collected list, counted against
+/   mspRequiredSigs): the transaction must validate strictly before
+/   deadline - 1 (ValidityInterval.lessThan, :225) and pay exactly
+/   paymentAmount to paymentRecipient (mustPayToAddress, :228); the
+/   machine value drops the amount (:229) and the state finishes when
+/   the remaining value's Ada part is zero (Value.isZero over
+/   Ada.toValue . Ada.fromValue, :232-234), returning to Holding
+/   otherwise. The machinery re-locks a non-final next state at the
+/   script address with inline datum and runs the transition's
+/   constraints (StateMachine/OnChain.hs:137-139) and admits a final
+/   next state only at value zero (:129-130).
+
+/ Dead source helpers, recorded: proposalExpired (:167-171),
+/ valuePreserved (:181-186) and valuePaid (:188-192) are module-local
+/ helpers that no module code calls and the export list (:20-30) does
+/ not ship (verified by search over the pinned repo copy); their
+/ obligations are enforced by the machinery instead (value
+/ preservation by the re-lock, StateMachine/OnChain.hs:137-139) or
+/ not at all. Dead code is translated nowhere.
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just decode
+/ of the spent datum - the state machine's Data unwrapping, its
+/ transition-constraint enforcement and next-state re-locking
+/ (StateMachine/OnChain.hs:127-141), and the untyped-wrapper plumbing
+/ (Scripts.mkUntypedValidator :257, V2.mkTypedValidatorParam :253)
+/ are boundary machinery the combinator replaces. The locked policy
+/ receives only the checked TxInfo and the decoded datum; no redeemer
+/ reaches it, so the four-input dispatch and the redeemer-carried
+/ Payment payload and signer key have no carrier here (KRD-15(4),
+/ KRD-15(6); the CU-135/CU-138/CU-142/CU-149 same-family precedent).
+/ One body serves all inputs, and a redeemer-blind policy is sound
+/ only if it holds for every redeemer the transaction could carry.
+
+/ Inexpressible legs, recorded not silenced: the two deadline fences
+/ contradict outright - Cancel requires validity from the deadline (an
+/ inclusive lower-bound fence, :215) while Pay requires validity
+/ strictly before deadline - 1 (an exclusive upper-bound fence, :225)
+/ - over the same CollectingSignatures state, so no validity range
+/ satisfies both and whichever fence the policy held, an adversary
+/ attaching the other redeemer gets a spend the source refuses (an
+/ early pay, or a cancel before expiry). The Pay fence is
+/ additionally an upper-bound fence, and only the effective lower
+/ bound tx[`validity;`from] is a documented checked view (KRD-15(5),
+/ KRD-15(6)); the Cancel fence would spell as the inclusive >= over
+/ that view (the Interval.from family's own reading, KRD-16; the
+/ CU-135 reading), but the deadline sits inside the datum's
+/ CollectingSignatures payload, behind the three-constructor sum the
+/ datum module owns (below) - no policy carrier. The ProposePayment
+/ guard compares the redeemer-carried amount against the machine's
+/ tracked value (:164-165), a value-locked-at-own-address view this
+/ surface does not sanction (KRD-15(5)): doubly out of reach. The
+/ AddSignature signer leg is expressible in form (the KRD-10
+/ membership idiom over the datum's collected list) but is
+/ redeemer-carried and arm-specific: spelled alone it is unsound - a
+/ transaction satisfying it while carrying the Cancel or Pay redeemer
+/ without that arm's fence or payout is refused by the source (the
+/ CU-138 refund-signer finding). The Pay threshold leg
+/ (proposalAccepted, :176-179) is a pure datum-over-params count, but
+/ the Params configuration has no locked carrier (below) and spelled
+/ alone it is unsound the same way - a threshold-met datum under the
+/ Cancel redeemer with a pre-deadline range is source-refused while
+/ the leg holds. The Pay payout legs (mustPayToAddress :228, the
+/ value drop :229) are output and value obligations - traversal this
+/ surface does not sanction (KRD-15(5)). Posture (KRD-17(b)): fail
+/ closed.
+
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Datum module: MSStateV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1; named for
+/ the source's own datum type) declares MSState as constrType tag 0
+/ with the payload-bearing CollectingSignatures state's fields
+/ paymentAmount, paymentRecipient, paymentDeadline and
+/ collectedSignatures in the source field order (:71-78, :99; the
+/ last name is coined for the constructor's positional
+/ [PaymentPubKeyHash] list, as the CU-149 sealedBids coinage). The
+/ seed state Holding (:96-97) is payload-free, so the record mirrors
+/ the payload-bearing state instead (the CU-135 HighestBid
+/ disposition). The source's three-constructor sum (:95-103) has no
+/ single-tag constrType spelling; the module owns the
+/ Holding/CollectingSignatures/Finished tag distinction and the policy
+/ reads no datum field (the CU-135/CU-142/CU-149 precedent).
+/ paymentDeadline is the attested PlutusV3.POSIXTime; paymentAmount
+/ mirrors a whole multi-asset Value, paymentRecipient a full
+/ credential Address rather than a 28-byte payment-key hash, and
+/ collectedSignatures a list of payment-key hashes - none of these
+/ has an attested locked field spelling (only PubKeyHash and
+/ POSIXTime are attested; the CU-144 list-typed and CU-135 Address
+/ precedents), the field types are the product datum library's
+/ implementation contract, and the gaps are recorded. A spend here
+/ additionally requires the declared constructor-wrapped record where
+/ the source's datum was a three-constructor sum - a recorded
+/ deviation forced by the module boundary (the CU-142 disposition).
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ Params (:87-92) has no locked construct: mspSignatories is a list
+/ of 28-byte payment-key hashes and mspRequiredSigs a bare integer,
+/ and their consumers sit in arm-specific legs that are unsound
+/ redeemer-blind (above). Relocating the pair into the datum record
+/ would reshape the source's MSState - whose CollectingSignatures
+/ payload carries the proposed payment and the collected signatures,
+/ not the configuration - and move instance selection to output-datum
+/ configuration while buying no enforceable check (the CU-135/CU-138/
+/ CU-149 disposition, not the CU-144 relocation, whose source datum
+/ was () and whose threshold check was expressible over the tx
+/ signatories). The parameter record is a recorded gap - not
+/ relocated and not left an unresolved symbol.
+
+/ The source module also ships the client machinery - the five
+/ endpoints (lock :274 seeding Holding, propose-payment :271,
+/ add-signature :273 over ownFirstPaymentPubKeyHash, cancel-payment
+/ :272, pay :275), the state-machine client (:259-260) and the
+/ MultiSigSchema selectList (:144-149). The locked surface expresses
+/ on-chain validators only, so that machinery has no representation
+/ here; the on-chain validator subset is translated faithfully.
+
+imports:`PlutusV3`MSStateV1;
+
+/ Pure business logic receives checked TxInfo and MSState values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+multiSigStateMachineLogic:{[tx;datum]
+  / ProposePayment from Holding - the proposed amount within the
+  / machine value, the state becomes CollectingSignatures with an
+  / empty list. AddSignature - the key a fresh configured signatory
+  / and the transaction signed by it. Cancel - validity from the
+  / deadline, back to Holding. Pay - the threshold met over the
+  / collected list, validity strictly before deadline - 1, the amount
+  / paid to the recipient, the value dropped, Finished when the
+  / remaining Ada part is zero. Redeemer dispatch, the redeemer
+  / carried payment and signer key, the contradicting deadline
+  / fences, the upper-bound view, the machine-value and output
+  / traversal, and the Params configuration are all outside the
+  / sanctioned surface - fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  MSStateV1.MSState;
+  multiSigStateMachineLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,110 @@
+/ unit-id: CU-236-pyscc-prototype-example
+/ corpus-row: CC-0236
+/ source-repo: OpShin/pyscc
+/ source-commit: 252a1e091b03785ac0d8240fabcdf6bee8020246
+/ source-path: examples/real_sc.py
+/ source-sha256: 117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0236-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ PARTIAL (lane 90 r36): this artifact states the source's signatory
+/ membership check exactly (real_sc.py:13-14: admit iff some transaction
+/ signatory equals datum pubkeyhash), proved on the six well-formed rows
+/ (well-formed Constr 0 [bytes] datum with the empty Constr 0 [] redeemer)
+/ of the r36 battery (spec.json rows wellformed-*, datum-int-field,
+/ datum-short-bytes-not-signer): all six match at default and -O1
+/ (verified this session with the pinned karda exe and pluc). Caveat: pyscc
+/ at the pinned commit cannot compile real_sc.py
+/ (rewrite_dataclass.py:14-16 ImportFrom restriction; real_sc.py:1 is
+/ `from pyscc.prelude import *`; classes lack @dataclass(frozen=True),
+/ real_sc.py:33-35; no GeneratorExp / `any` support; visit_Module never
+/ passes datum/redeemer/ctx, compiler.py:615-617,641), so no on-chain
+/ original exists: orig verdicts are the Python reading of real_sc.py:13-14,
+/ disclosed here and in LIMITATIONS. The source's empty CancelRedeemer
+/ carries no policy payload and is boundary ABI work, but a spend
+/ presenting a redeemer the source's decode rejects can pass here while
+/ the source refuses (header net-acceptance note); that redeemer-shape
+/ dimension is unmodeled and disclosed, never a match claim. The datum
+/ tag/extra-field dimensions are fail-closed here (artifact rejects). No
+/ other source check exists (no validity, value, output, or mint
+/ constraint), and none is added. Battery: 6 rows, 6 MATCH + 0 disclosed DIFFs
+/ (2 original accepts, 4 original rejects) at default and -O1 (pinned pluc).
+/ Battery ref: r36 battery spec.json. Claim: PARTIAL (no-on-chain-original caveat).
+
+/ Signature-gated spending validator from OpShin/pyscc, the Python
+/ Smart Contracts for Cardano prototype compiler ("a PoC and not
+/ ready for use", README.md:8), sha256 verified this session,
+/ translated onto the locked Karda surface (locked FC01 fixture
+/ layer: slash comments, q-shaped bindings, the
+/ spendingValidator/exportValidator pair). The whole source contract
+/ is real_sc.py: CancelDatum (CONSTR_ID 0, one field pubkeyhash:
+/ bytes, real_sc.py:4-6), CancelRedeemer (CONSTR_ID 0, no fields,
+/ real_sc.py:9-11), and validator(datum, redeemer, context) =
+/ any(datum.pubkeyhash == s.value for s in
+/ context.tx_info.signatories) (real_sc.py:13-14): the spend is
+/ admitted iff some transaction signatory equals the datum's
+/ pubkeyhash bytes. The three-argument validator(datum, redeemer,
+/ context) entry is the spending-validator ABI of the opshin/pyscc
+/ family (the compiler applies the module's validator function as
+/ the script entry, compiler.py:613-636; a minting policy takes no
+/ datum), so the purpose stays spending -- the CU-236 pascard
+/ sibling's verdict.
+/
+/ Mapping: signatories are TxInfo.signatories: List[PubKeyHash]
+/ (prelude.py:185), so s.value is a key hash and the source's
+/ any() over the signatories is the checked membership guard below;
+/ membership traverses the complete decoded signatory list, which
+/ is result-equivalent to any() on the source's typed list. The
+/ raw ScriptContext decode, the required-Just datum handling, and
+/ the Boolean-to-Unit conversion of the returned Bool are
+/ combinator boundary work.
+/
+/ CancelDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ CancelDatum as constrType tag 0 -- the source's CONSTR_ID -- with
+/ the single field pubkeyhash of type PlutusV3.PubKeyHash: the
+/ source's raw-bytes field carries a key hash in role (it is only
+/ ever compared against signatory key hashes, and the check passes
+/ only when the bytes equal a real signatory's key hash), so the
+/ nominal key-hash typing leaves the acceptance relation unchanged
+/ (the CU-236 pascard sibling's same move). The field name is kept
+/ verbatim. The source has no validator parameter and the datum
+/ carries the signer key natively, so no key hash is invented.
+/
+/ The locked policy shape receives no redeemer, and the source's
+/ empty CancelRedeemer carries no policy payload -- the validator
+/ reads neither it nor any context field beyond signatories -- so
+/ its exact constr-0 shape stays boundary ABI work. Net acceptance
+/ relation against the source: weaker by exactly the redeemer-shape
+/ dimension (a spend presenting a redeemer that the source's decode
+/ rejects can pass here); on admissible redeemer data the two
+/ agree, accept iff some signatory equals datum.pubkeyhash. The
+/ source states no validity, value, output, or mint constraint;
+/ none is added. The require message is an addition: the source's
+/ rejection is a bare False return with no diagnostic, and require
+/ mandates one; "unauthorized" is the fixture's signature-gate
+/ message and has no acceptance effect.
+
+imports:`PlutusV3`CancelDatumV1;
+
+/ Pure business logic receives checked TxInfo and CancelDatum values.
+cancelLogic:{[tx;datum]
+  / The datum's key hash must be among the transaction signatories.
+  require["unauthorized";(datum`pubkeyhash) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The empty CancelRedeemer carries no policy
+/ payload and stays at the boundary.
+compiledValidator:PlutusV3.spendingValidator[
+  CancelDatumV1.CancelDatum;
+  cancelLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-04/CU-205-donation.json
+unit: CU-205-donation  corpus-row: CC-0205
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "donation/contracts/donation.hl", "note": "converted form refuses instead of shipping the payment-free admin-signature path (dropped exact-payment legs, donation.hl:63-73)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 111, column 5-line 111, column 27: unknown function `ExactSplitPaymentsMade`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

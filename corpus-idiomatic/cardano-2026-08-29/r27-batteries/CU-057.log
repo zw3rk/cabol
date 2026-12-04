@@ -1,0 +1,37 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-057.json
+unit: CU-057-fluidswaps  corpus-row: CC-0057
+oracle: {"repo": "FluidTokens/ft-cardano-fluidswaps-sc", "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56", "path": "validators/swap.ak", "note": "pinned commit unfetchable from GitHub (404 on raw + commit ref); logic confirmed against HEAD 2026-11-24 (claim preimage+ECDSA arms, validate_swap_expired strict begin>deeline) + LIMITATIONS.md pascard quotes (swap.ak:30-57,99-101) + aiken test validation() vectors r30: pinned commit fetches fine (HTTP 200, 3757 bytes, sha256 == SOURCE.md, r30/fetch/KEEPERS.md); the r27 404 does not reproduce.", "fetched_blob_sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Fluidswaps
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x47 (post-opt x31, pre-opt x16); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 9 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-cancel-valid                        expect=accept default=accept o1=accept OK
+  why: source accepts: begin 1001 > deadline 1000 (validate_swap_expired, swap.ak:49-57) and owner sig present (swap.ak:44-47)
+row reject-cancel-at-deadline                  expect=reject default=reject o1=reject OK
+  why: source rejects: begin 1000 > deadline 1000 is False, strict (swap.ak:49-57); artifact strict StartsAfter matches
+row reject-cancel-early                        expect=reject default=reject o1=reject OK
+  why: source rejects: begin 500 > deadline 1000 is False (swap.ak:49-57)
+row reject-cancel-no-sig                       expect=reject default=reject o1=reject OK
+  why: source rejects: owner signature missing (swap.ak:44-47)
+row reject-cancel-wrong-sig                    expect=reject default=reject o1=reject OK
+  why: source rejects: signer is not owner_ada_pubkey_hash (swap.ak:44-47)
+row reject-claim-fail-closed-narrowing         expect=reject default=reject o1=reject OK
+  why: DISCLOSED DIFFERENCE (not a verdict match): source accepts a Claim with valid preimage+ECDSA sig (swap.ak test validation()); artifact rejects every Claim — zero-placeholder digest unsatisfiable; fail-closed narrowing, see disclosure
+row reject-malformed-datum                     expect=reject default=reject o1=reject OK
+  why: source rejects: datum shape unusable (deadline not an Int); artifact as-cast fails
+rows_tested=7 accepts_matched=1 rejects_matched=6
+
+RESULT: CLAIM-VERIFIED PARTIAL

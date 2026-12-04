@@ -1,0 +1,15 @@
+# SHA256SUMS — CU-052-cip-113-programmable-tokens-core x cabol, W3 review round 1, 2026-09-27
+# Reviewer: GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context, reasoning max.
+# All hashes recomputed this session with `shasum -a 256`.
+# Paths are relative to /Users/angerman/Projects/zw3rk/cabol unless absolute.
+
+f937b4ca0a2a7152068325596b5059499cb47947a3f1597d1fa17796eca8224e  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.cabol
+b61a189d004ccbf8769c38077ab48dabae973b7cecf5c68f50630e1963a384c4  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/SOURCE.md
+1166aad10a2f635cb7afd389c458f4b83628bf5b19778cdd3873fc067c8a2905  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/LIMITATIONS.md
+b98e006b794a05bb47416e960bd89abe66aceed26b45a0dea06038bf2298583b  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens/9db7e0629a15/validators/issuance_mint.ak
+0fbfe9ba710d8662050afbb3a90ee9189cc52aafa4966593273aa9727a0d1f5a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens/9db7e0629a15/lib/types.ak
+5e8efae670af4d20f956d5ed11a034167f46408ee3344f3f8e0e90e5ff12c9a4  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens/9db7e0629a15/validators/programmable_logic/params.ak
+39f1e555cd8fdd117793908f4d569991a8ba723cd17f558ce7dbaf58d6fe696e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens/9db7e0629a15/lib/registry_node.ak
+c038cf403cd8244ee45bc9f5eae98c1ae6583c7c71d43747eadead028c0f7a34  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens/9db7e0629a15/lib/assets.ak

@@ -1,0 +1,23 @@
+# SHA256SUMS — W2 round-2 (FINAL) senior review, cell CU-007-cardano-foundation-template-bet-aiken x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; date 2026-09-26
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 811403f2302c007aac0c33f40d6bf8dfb0af1e23
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl is pinned as READ ONLY (audited for header<->ledger consistency per ABA-24(2)); integration may rewrite it after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT, W2 round 2 FINAL; coverage accepted-pending-route) ---
+204e1164cf5de745a69d0691dc8e0dfbc32e81948616447eab2ebfb2024259d2  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md) ---
+fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/bet/onchain/aiken/validators/bet.ak
+# --- unit companions as reviewed (LIMITATIONS.md + VERIFICATION.md updated by the revise; SOURCE.md unchanged from round 1) ---
+1c35e35286e70e8da19342c0d9567425dcbeb157a62ef55d4ff11def2bfd6937  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/SOURCE.md
+552be489d1fb9146effdd83178753377e5c64e21c536bb9e70c14222ef1c9c9e  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/LIMITATIONS.md
+eda2f5212985f3d75661e9f37c4e91ec8482dc5a414800f566a039b581c39c97  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- campaign ledger as read (READ ONLY) ---
+a2c67859f3c6af263f4a4a829c9c01c6c63d2907dded5244e97065da944f98dc  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+# --- round-1 dossier audited (its SHA256SUMS pin the as-then-reviewed bytes 88d745d8...8366c) ---
+e270c670d162079411380c0a03791c0cf8b6a9d8ef6ea893981973a2e8a34b1d  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-007-cardano-foundation-template-bet-aiken-adabasic/REVIEW.md

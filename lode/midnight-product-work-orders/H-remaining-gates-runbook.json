@@ -1,0 +1,374 @@
+{
+  "format": "cabol-midnight-remaining-gates-runbook",
+  "version": 1,
+  "status": "prepared-not-executed",
+  "date": "2026-10-03",
+  "authoring": {
+    "baseCommit": "1c1763bd04d7d36044712590abba5ad7eaeded0f",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-remaining-gates-20261003",
+    "branch": "midnight/product-remaining-gates-20261003",
+    "writeAcl": [
+      "lode/midnight-product-work-orders/H-remaining-gates-runbook.json"
+    ],
+    "actions": "Read committed public source/reports; static AST/OUnit registration counts; one runbook. No test, build, Nix, network, wallet, provider, private-state or environment inspection. No original worktree edits, nested agents or push."
+  },
+  "executionPin": {
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "head": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "originalCaptured": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+    "preflightCommand": "git rev-parse HEAD",
+    "requirement": "Run only after controller verifies this exact candidate or records identical relevant source scope at a later docs-only commit. Execute in this candidate, never this runbook writer worktree."
+  },
+  "rules": [
+    "Controller schedules one heavy gate at a time, only when the five-minute load is below40. No other worker starts a build. No unrelated-process signals.",
+    "Use Dune -j1, make -j1 and OUNIT_RUNNER=sequential. Every heavy command has outer900s plus30s kill grace. Preserve tighter existing helper/test bounds; do not override protected deadlines.",
+    "Commands below are alternatives where explicitly labeled; do not run both aggregate and expanded forms. Stop on nonzero exit, timeout, selected skip or mismatch. Preserve raw output and source identity, and classify timeout as inconclusive.",
+    "Use a new public log name per invocation. Capture all stdout/stderr with pipefail and tee; retain the command exit. Never pipe only to tail. Never dump ambient environment or private files.",
+    "Do not edit existing assertions, tests, golden files, skips, cleanup rules or exit policy to obtain green. Investigate failures separately.",
+    "Fresh native/source acceptance must not be attributed to the retained old native symlink. All source/mock gates below are separate from installed SDK, proof, network and final release qualification."
+  ],
+  "publicEnvironment": {
+    "pattern": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential",
+    "provenance": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-B-CONTROLLER-4.json verdict ACCEPT; verification commands preserve PATH/OCAMLPATH/CAML_LD_LIBRARY_PATH",
+      "Makefile:128-131 public compatibility recipes",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json unitExecution.command"
+    ],
+    "resolution": "Use the controller already initialized public Nix development-tool paths. Do not read or print env/private configuration. No Nix invocation is needed just to inherit these public variables. If Dune/library paths are absent, stop for controller environment provisioning rather than substitute a different compiler.",
+    "acceptedPinnedTools": {
+      "python3": "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3",
+      "timeout": "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+      "provenance": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LOCAL-OUTCOME-1.json verdict ACCEPT; also REVIEW-G-2/REVIEW-PUBLICATION-FINAL-1 for Python"
+    },
+    "noGuessedDuneClosure": "Accepted reports use dune through the public PATH and public OCaml variables. This runbook does not invent an OCAMLPATH/CAML_LD_LIBRARY_PATH value or claim a new pinned Dune environment was qualified."
+  },
+  "nativeArtifactLimit": {
+    "currentBuildStatus": "Current candidate native build hit900s timeout, exit124. No current compiler output qualified.",
+    "currentDerivation": "/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "currentSource": "/nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source",
+    "retainedOldLink": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "oldBuiltSource": "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+    "buildFileset": "nix/cabol.nix includes src, dune-project and cabol.opam; builds only src/cabol.exe; doCheck=false; installs compiler/wrapper, no test executables.",
+    "consequence": "A successful current native build would still not supply test_midnight.exe, property executable, C07, OX-D03, integration or LSP tests. Those require Dune. Acceptance mocks use Python and marked subprocess fixtures without a production CLI. Tokens alone supports CABOL_BIN, but its Make target still builds _build_midnight; unlowered hardcodes that Dune path. Do not symlink an installed compiler into _build_midnight or treat native build as these test gates.",
+    "records": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-timeout.log",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json combinedCompilerCurrent",
+      "nix/cabol.nix"
+    ]
+  },
+  "serialGates": [
+    {
+      "id": "acceptance78",
+      "requiresDune": false,
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'",
+      "expected": {
+        "methods": 78,
+        "byFile": {
+          "test_compatibility_gate.py": 19,
+          "test_driver.py": 22,
+          "test_driver_publication.py": 4,
+          "test_driver_signals.py": 8,
+          "test_make_targets.py": 6,
+          "test_make_wallet_metrics.py": 4,
+          "test_pid_publication.py": 2,
+          "test_sdk_gate.py": 13
+        },
+        "failures": 0,
+        "errors": 0,
+        "skips": 0
+      },
+      "whyDirect": "Preserves the accepted full-suite180+5 bound from REVIEW-PID-FINAL-1. Make target test-midnight-product-acceptance-driver executes identical discovery with default180+10; do not broaden the stricter reviewed bound here. Run full78 once; focused historical74 or Make-only10 do not replace it.",
+      "scope": "Mock subprocess orchestration, publication, PID publication, TERM/INT/timeout cleanup, compatibility result validation, SDK gate checks and Make transport; not actual SDK or chain evidence."
+    },
+    {
+      "id": "source-regression-build",
+      "requiresDune": true,
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune build -j1 src/cabol.exe test/reg_C07_lexer_columns.exe test/test_ox_d03_type_errors.exe",
+      "scope": "Small common build for the next two suites. Test dependencies and OX-D03 CLI compiled from candidate source. No entire @runtest."
+    },
+    {
+      "id": "source-C07",
+      "requiresDune": true,
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 _build/default/test/reg_C07_lexer_columns.exe -runner sequential",
+      "expected": {
+        "cases": 15,
+        "skips": 0,
+        "failures": 0,
+        "errors": 0
+      },
+      "pairedCoverage": "New shorthand OCTET-VECTOR/ZK-FIELD-ELEMENT OCCURS cases reject with PARSE-038 at OCCURS; scalar shorthands and general PIC/USAGE OCCURS remain accepted. Also retains lexer location and UPLC/Midnight multiplication pins."
+    },
+    {
+      "id": "source-OX-D03",
+      "requiresDune": true,
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential CABOL_OX_D03_CLI=\"$PWD/_build/default/src/cabol.exe\" timeout --kill-after=30s 900 _build/default/test/test_ox_d03_type_errors.exe -runner sequential",
+      "expected": {
+        "cases": 10,
+        "skips": 0,
+        "failures": 0,
+        "errors": 0
+      },
+      "pairedCoverage": "Retains seven unsafe/positive/type/CPS/public-CLI boundaries, LSP and nonblocking warnings. MAP-OF positive and mismatch cases, managed working OCCURS refusal with exact location/no output, scalarized table success with conditional emitted. These suites contain multiple assertions/subcases per OUnit leaf; do not relabel them as10 assertions.",
+      "smallestMakeAlternative": "test-ox-d03 has1200s internal bounds; the direct already-built executable above gives requested900+30 without altering Makefile or tests."
+    },
+    {
+      "id": "production-compatibility",
+      "requiresDune": true,
+      "aggregateCommand": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-product-compatibility",
+      "smallestResumableSerialExpansion": [
+        "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune build -j1 test/test_midnight.exe",
+        "env -i PATH=\"$PATH\" timeout --kill-after=10s 900 python3 scripts/test/midnight_product_compatibility.py --timeout 900",
+        "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune runtest -j1 --force test/integration test/lsp"
+      ],
+      "expansionNote": "These are the exact three target recipes with fixed defaults. Prefer expanded phases if controller needs distinct build/run records; execute sequentially and report the composite gate only after all three pass. Helper retains its existing900+10 outer bound and900 internal deadline; owned cleanup may need six extra seconds. Aggregate form additionally bounds total elapsed900+30. Neither runs the whole monolithic suite.",
+      "expectedMidnight": {
+        "explicitLeafPaths": [
+          [
+            "flip default direct",
+            "FLIP managed stays selectable"
+          ],
+          [
+            "backend mode selection is explicit"
+          ],
+          [
+            "artifacts are written"
+          ],
+          [
+            "managed route pure circuit compactc parity"
+          ],
+          [
+            "pure compact toolchain success without proof artifacts"
+          ],
+          [
+            "pure compact toolchain requires managed artifacts"
+          ],
+          [
+            "compact toolchain requires zkir circuit artifact"
+          ],
+          [
+            "compact toolchain requires contract-info metadata"
+          ],
+          [
+            "compact toolchain rejects empty required artifacts"
+          ],
+          [
+            "compact toolchain success without artifacts is error"
+          ],
+          [
+            "compact toolchain rejects stale language version"
+          ],
+          [
+            "compactc toolchain rejects stale language version"
+          ],
+          [
+            "official direct artifact lifecycle flags stale outputs"
+          ],
+          [
+            "single-circuit bulletin board verified official replay is coverage gated"
+          ],
+          [
+            "ocaml bzkir serializer matches golden"
+          ],
+          [
+            "ocaml bzkir serializer fails closed"
+          ]
+        ],
+        "groups": [
+          {
+            "name": "replay/verifier schema freeze (MZK-J-01)",
+            "sourceList": "midnight_replay_schema_freeze_tests",
+            "leafCount": 5
+          },
+          {
+            "name": "machine failure surface inventory (MZK-N)",
+            "sourceList": "midnight_failure_surface_inventory_tests",
+            "leafCount": 1
+          },
+          {
+            "name": "machine failure schema pins (MZK-N)",
+            "sourceList": "midnight_mzk_n_machine_schema_tests",
+            "leafCount": 12
+          },
+          {
+            "name": "machine failure replay pins (MZK-N)",
+            "sourceList": "midnight_mzk_n_replay_tests",
+            "leafCount": 7
+          }
+        ],
+        "selectedSuccessful": 41,
+        "registeredSourceLeaves": 759,
+        "expectedDeselected": 718,
+        "runtimeAuthority": "The helper must freshly resolve -list-test against this candidate binary. Source-derived counts are expectations, not execution evidence. If inventory differs, record/reconcile the actual paths; never count all759 Tried/Ran as passes.",
+        "resultContract": "Exactly41 selected leaf successes;718 deselected RSkip(Test disabled); no selected skips/errors/failures/todo/timeouts; exact identities/totals. OUnit JUnit loses skip status, so retain the helper verbose-summary validator. Human success line must name selected41 and deselected718."
+      },
+      "expectedCardano": {
+        "suiteLeaves": {
+          "test_compilation": 22,
+          "test_basic_compilation": 5
+        },
+        "total": 27,
+        "skips": 0
+      },
+      "expectedLsp": {
+        "suiteLeaves": {
+          "test_diagnostics_parity": 2,
+          "test_compile_helper": 8,
+          "test_inlay_hints": 2,
+          "test_rename": 4,
+          "test_semantic_tokens": 2,
+          "test_code_actions": 3,
+          "test_pretty_sourcemap": 2,
+          "test_workspace_symbols": 4,
+          "test_settings_toggle": 5,
+          "test_workspace_cache": 3,
+          "test_document_sync": 7,
+          "test_symbol_locations": 4
+        },
+        "total": 46,
+        "skips": 0
+      },
+      "totalExpectedExecutedLeaves": 114,
+      "exclusions": [
+        "test/integration/test_compilation_simple is build-only",
+        "12 legacy LSP smoke executables are build-only",
+        "Deselected monolithic leaves are not verified by this focused gate"
+      ]
+    },
+    {
+      "id": "legacy-cli-tokens",
+      "requiresDune": true,
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-cli-tokens",
+      "expected": {
+        "shellLegs": 6,
+        "summary": "GUARD RESULT: PASS (6 legs: OUTPUT-001, SERIALIZER-PIN-001, SUMMARY-001, diagnostic tokens, parse-error code token, summary navigation)",
+        "exitCode": 0
+      },
+      "scope": "Build _build_midnight/default/src/cabol.exe at-j1 and execute scripts/test/midnight_cli_machine_tokens.sh. CABOL_BIN override exists in script, but canonical Make gate builds first; no qualified current installed CLI exists to bypass that work. No59-test claim."
+    },
+    {
+      "id": "legacy-unlowered",
+      "requiresDune": true,
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-unlowered-guard",
+      "expected": {
+        "sourceInvocations": 21,
+        "examples": 6,
+        "goldenFixtures": 15,
+        "optionalProbeFilesAtPin": 0,
+        "exitCode": 0,
+        "summary": "GUARD RESULT: PASS (21 sources swept, no producers, no retired tokens)"
+      },
+      "scope": "Checks retired producers, compiles every collected source (negative exits deliberately tolerated), sweeps partial/full artifact outputs for retired tokens. Does not assert every compile succeeds. Multiple sources share basenames;21 means invocations, not21 unique directories. No9-test claim."
+    },
+    {
+      "id": "properties",
+      "requiresDune": true,
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 make --no-print-directory -j1 test-property-midnight PROPERTY_REPLAY_DIR=\"$PWD/_build/property-replays/midnight-remaining-cd9c65c6-first\"",
+      "precondition": "Use this exact task-owned replay path only if not already present; if occupied, preserve it and choose a new attempt suffix. Make removes three named child directories, so never reuse prior evidence. Do not override generator counts/target/backend.",
+      "defaults": {
+        "seed": "0xCAB0",
+        "proofWindow": 59,
+        "directWindow": 9,
+        "invalidWindow": 56,
+        "target": "MIDNIGHT-ZKIR-V1",
+        "backend": "official-direct-zkir",
+        "shrinkLimit": 0
+      },
+      "recipePhases": [
+        "generate proof-runner schema cases",
+        "validate proof-runner replay files",
+        "CLI replay proof-runner directory",
+        "generate direct-comparison machine-schema cases",
+        "validate direct-comparison replay files",
+        "CLI replay direct-comparison directory",
+        "generate invalid replay cases",
+        "validate invalid replay files",
+        "CLI replay invalid directory"
+      ],
+      "countQualification": "59+9+56=124 requested generation windows, not124 total checks or replay files. Proof generator runs Static_readiness outside59 and map/structured guards. Invalid generator appends invalid_replay_coverage_cases beyond56; direct writer emits raw+wrapped JSON. Runtime replay summaries must report actual exact/generic/skipped counts. Require no filter-mismatch/skipped required work and all nine phases succeed; retain replay artifacts. No real cryptographic proof or live transaction claim."
+    }
+  ],
+  "sourceScopes": {
+    "compiler": {
+      "definition": "nix/cabol.nix:7-9 includes src, dune-project and cabol.opam; :21 builds only src/cabol.exe with -j 1",
+      "changesSincePreviousTarget": [
+        "src/adabasic/adabasic_canonical_cli.ml",
+        "src/adabasic/basic_check_intrinsic.ml",
+        "src/adabasic/basic_core.ml",
+        "src/adabasic/basic_core.mli",
+        "src/adabasic/basic_core_explain.ml",
+        "src/adabasic/basic_core_residual.ml",
+        "src/adabasic/basic_eval.ml",
+        "src/adabasic/basic_eval_validation.ml",
+        "src/adabasic/basic_function_graph.ml",
+        "src/adabasic/basic_signer_runtime.ml",
+        "src/adabasic/basic_value_residual.ml",
+        "src/adabasic/dune",
+        "src/midnight/compact_gen.ml",
+        "src/parser/parser.mly"
+      ],
+      "finding": "Fourteen source-fileset paths change: parser.mly, compact_gen.ml, and twelve AdaBasic paths including src/adabasic/dune and the new basic_value_residual.ml. All enter the Nix compiler source identity. src/dune:33-43 does not link cabol.adabasic into cabol.exe; distinguish source identity from linked behavior. Parser and Compact generation are linked and change CABOL behavior."
+    },
+    "runtime": {
+      "inputs": [
+        "runtime/midnight",
+        "nix/midnight-runtime.nix"
+      ],
+      "changesSincePreviousTarget": [],
+      "productChangesSincePriorCandidateCommonBase": [],
+      "finding": "Runtime source and package/lock native dependency inputs are unchanged by this refresh. No new runtime/native build or execution is asserted."
+    },
+    "zkirTools": {
+      "inputs": [
+        "nix/midnight-tools.nix",
+        "test/midnight_product/fixtures/protocol-v1.json"
+      ],
+      "changesSincePreviousTarget": [],
+      "finding": "Tool provisioning and frozen protocol profile fixture are unchanged."
+    },
+    "buildAndGateDefinitions": {
+      "inputs": [
+        "nix/cabol.nix",
+        "flake.nix",
+        "flake.lock",
+        "Makefile",
+        "dune-project",
+        "cabol.opam",
+        "scripts/test/midnight_product_acceptance.py",
+        "scripts/test/midnight_product_compatibility.py"
+      ],
+      "changesSincePreviousTarget": [],
+      "note": "src/adabasic/dune is a changed source-fileset build definition; test/adabasic/dune adds the paired predicate suite. Family campaign lane-merge.sh changes contention retry/root/verdict handling but is outside compiler/runtime/tool product filesets."
+    },
+    "previousMapTypeFix": {
+      "source": "src/validation/type_checker.ml",
+      "changedAgainSincePreviousTarget": [],
+      "note": "The previous target MAP-OF classifier change remains in the combined source; it has not changed again. Retain its positive/negative checker cases."
+    }
+  },
+  "familyScopeBoundary": "The14 changed compiler-fileset paths include12 AdaBasic paths. C07/OX-D03/compatibility do not qualify AdaBasic behavior. The integration refresh report assigns its value-predicate paired suite, regression and installed-API gates to the family owner/controller. No family source/test changes or executions belong to this runbook task.",
+  "protectedState": "No source, tests, goldens, Makefile, native symlinks or original worktree modified. No reblessing. Source run results still pending.",
+  "instructionsRead": [
+    "CLAUDE.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+    "lode/midnight-product-work-orders/H-compatibility-result.json",
+    "lode/midnight-product-work-orders/H-integration-refresh-result.json"
+  ],
+  "contextDiscovery": "No applicable CONTEXT.md or additional AGENTS.md found under root/lode/test/scripts/src using repository file discovery.",
+  "provenance": {
+    "inventoryMethod": "Read-only Python AST of test_*.py methods; count OUnit leaf constructors in the registered suite plus each referenced literal group list. No test module imports or executables invoked. Read actual Make recipes and scripts. Counts must be confirmed from runtime output when root runs gates.",
+    "candidateSourceSha256": {
+      "Makefile": "7756865af75f9750f58b344ce6595bc21ddba92b41e3b7ae573d411636e6e18c",
+      "scripts/test/midnight_product_compatibility.py": "7f6c8bed9dd05c9af59decde3fd29ae8750f5df80f2d5f143cc3ce56e3ec9f25",
+      "scripts/test/midnight_cli_machine_tokens.sh": "c120873351a0a8bd9870294de66f11ac4f6568f333440897b9117364135d5670",
+      "scripts/test/midnight_unlowered_guard.sh": "8eebc3d779ee59d99d7c5a9d95dfb4b41612c6b4b602c210afe1383b76af49e7",
+      "test/test_midnight.ml": "31477560fb7172bec7cde5db4631a3fe0f02db3a461c9e207f1105a4e3aba272",
+      "test/property/test_generated_properties.ml": "7fe984e45849794aacc738aca6fff2d723e828e0d97ee40f1f0686eef70fe57e",
+      "test/reg_C07_lexer_columns.ml": "9dbe46d3282247d1738cb89d68d8a92c60e3a01bfa77d9019b984aac1890f298",
+      "test/test_ox_d03_type_errors.ml": "7db09fc807978c511396fbc452fbbd2b5228bac548dd71b96e5b7ebc52f59122",
+      "test/integration/dune": "ee8af7913d3439b1b967209b15b7ec76ae478442dd62ec8ecbdaee346b0b7b5c",
+      "test/lsp/dune": "16f16e36c704446c657437f23165859234f2d2c89fb82ddaf47ec9f7456ab05f",
+      "nix/cabol.nix": "53e92ab256c96990f4cf18813256c8cc5ca4294c5c5ee64b19416a3a7b0529c7"
+    }
+  }
+}

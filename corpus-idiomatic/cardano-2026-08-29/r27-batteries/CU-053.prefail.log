@@ -1,0 +1,35 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-053.prefail.json
+unit: CU-053-cip-113-programmable-tokens-platform  corpus-row: CC-0053
+oracle: {"repo": "cardano-foundation/cip113-programmable-tokens-platform", "commit": "e63fa0af433ee39b2069521c2dd7579e1c919f89", "path": "src/substandards/freeze-and-seize/validators/blacklist_mint.ak", "note": "pinned commit unfetchable from GitHub (404 on raw; repo path absent at HEAD too); oracle from SOURCE.md + LIMITATIONS.md pascard quotes: Init one-shot/node-shape legs (blacklist_mint.ak:28-43, linked_list.ak:136-155), Insert length/order/single-mint legs (:51,77-84), Remove burn/merge legs (:108-130), manager-signer legs (:39-43,92-96)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Cip113BlacklistMint
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-053.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x25 (post-opt x23, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 19 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-init-valid                          expect=accept default=reject o1=reject MISMATCH
+  why: PROBE for mismatch: source accepts a well-formed one-shot Init mint (utxo_ref spent, origin node, has_nft); artifact rejects (zero-key)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-053/prog-default.uplc:96:561: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-053/prog-o1.uplc:215:281: Evaluation error: Encountered error term
+row accept-insert-valid                        expect=accept default=reject o1=reject MISMATCH
+  why: PROBE for mismatch: source accepts a manager-signed Insert with ordered nodes + single key mint (blacklist_mint.ak:77-96); artifact rejects (zero-key)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-053/prog-default.uplc:89:247: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-053/prog-o1.uplc:392:291: Evaluation error: Encountered error term
+row reject-remove-no-sig                       expect=reject default=reject o1=reject OK
+  why: source rejects: manager signature missing on Remove (blacklist_mint.ak:92-96); artifact rejects
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-init-valid mismatch (default=reject o1=reject)
+  - row accept-insert-valid mismatch (default=reject o1=reject)

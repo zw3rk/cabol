@@ -1,0 +1,107 @@
+' unit-id: CU-135-plutus-apps-use-case-auction
+' corpus-row: CC-0135
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Auction.hs
+' source-sha256: 3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-135-adabasic
+' reviewer: queued
+
+' English-auction state machine (plutus-apps use case Auction.hs). The
+' on-chain validator is SM.mkValidator over auctionStateMachine
+' (Auction.hs:158-167): datum AuctionState = Ongoing | Finished over
+' HighestBid {highestBid :: Ada, highestBidder :: Address} (:69-84),
+' redeemer AuctionInput = Bid {newBid, newBidder} | Payout
+' (:111-117), and auctionTransition (:123-154) as the step function.
+'
+' The validator is parameterized by (ThreadToken, AuctionParams
+' {apOwner, apAsset, apEndTime}) (:57-66, :158, :166-174), lifted in
+' as script constants. This translation relocates the two scalars --
+' the proceeds recipient apOwner and the bidding deadline apEndTime
+' -- into the decoded datum (campaign default, ABA-24(3), CU-154
+' pattern). initialState seeds the highest bidder with the seller
+' self address (:105-106); that field is datum-carried too, so an
+' unbid auction still returns the asset to the seller exactly as in
+' the source. apAsset is a multi-asset Value and the ThreadToken is
+' the state-machine NFT; neither has a locked-surface type (ABA-20),
+' they feed only the gapped output and continuity legs, and are not
+' carried.
+'
+' BID (:131-142) is inexpressible: the guard newBid > highestBid needs the payload read this surface lacks (probe ABA-20-redeemer-payload.abas),
+' (:131) reads the redeemer payload, and redeemer binding beyond
+' constructor selection is unattested (ABA-20), so the bid amount and
+' bidder are unreadable. The refund of the previous highest bid --
+' conditional on highestBid == 0 (:132; no equality or numeric
+' literal has a locked-surface instance) -- the validity fence
+' Interval.lessThan (1 + apEndTime) (:134, an upper-bound constraint;
+' LD-A3 exposes only Ctx.ValidityStart, and the separately exposed
+' full validity interval has no locked spelling, ABA-20), the ADA
+' escrow accounting noAdaValue / - highestBid / + newBid (:138-140)
+' and the refund and re-lock outputs all need output, value and
+' upper-bound access (ABA-08/ABA-13/ABA-20). Accepting an
+' unverifiable Bid would let a transaction reset the escrow and the
+' auction state without proof, so BID fails closed (ABA-22 rung b).
+'
+' PAYOUT (:144-150) keeps its one expressible leg: the source fence
+' mustValidateInTimeRange (Interval.from apEndTime) (:146) is a
+' closed lower bound at the deadline, which LD-A3 normalizes to
+' Ctx.ValidityStart >= t (CU-112/CU-154 inclusive >= precedent). The
+' payout itself -- pay apOwner the highest bid (:147), pay the
+' highest bidder the asset (:148), finish with an empty script value
+' (:149) -- needs output and value access and is unenforceable, so
+' the leg still fails closed after the time gate (ABA-22 rung b;
+' CU-005/CU-006 Settle posture). The source Payout constraints
+' require no signature, so none is added. isFinal Finished
+' (:162-163) and the transition catch-all (:152-154) reject every
+' input on a Finished datum; every artifact leg rejects
+' unconditionally, so that class is covered by the net relation.
+'
+' The seller and buyer clients (auctionSeller :218-238, auctionBuyer
+' :351-368, with the bid endpoint, the waitForUpdate/selectList
+' promise loop and the runStep drivers) are off-chain contract code
+' with no on-chain counterpart on this surface.
+'
+' Net acceptance relation: the artifact rejects every spend,
+' while the source accepts correctly formed higher-bid transitions
+' inside the deadline and payouts at or after it, so the artifact is
+' strictly stronger than the source.
+'
+' Schema note: USES AuctionStateV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base), named for the source data type AuctionState
+' and deliberately distinct from sibling CU-005's AuctionDatumV1 and
+' CU-006's DatumV1. The flat record carries HighestBid (lovelace),
+' HighestBidder, and the relocated Owner and EndTime; the source's
+' Ongoing/Finished constructors are flattened into that record (no
+' in-file type declarations on this surface, ABA-20).
+
+CONTRACT FamilyPlutusAppsAuction
+TARGET PlutusV3
+USES AuctionStateV1
+
+VALIDATOR Auction
+    SPENDING CONTEXT Ctx
+    DIM AuctionDatum AS AuctionState = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Bid
+            ' The bid guard, the conditional refund, the deadline
+            ' upper bound and the escrow accounting are all
+            ' unreadable on this surface (see the provenance notes).
+            REJECT "bid policy is not enforceable on this surface"
+        CASE Payout
+            ' Source Interval.from apEndTime (Auction.hs:146): closed
+            ' lower bound at the deadline, the inclusive >= family.
+            REQUIRE Ctx.ValidityStart >= AuctionDatum.EndTime
+            ' The owner and winner payout legs are unenforceable, so
+            ' still fail closed.
+            REJECT "auction payout cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

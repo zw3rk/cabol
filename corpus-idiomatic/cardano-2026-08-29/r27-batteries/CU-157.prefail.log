@@ -1,0 +1,41 @@
+battery: /tmp/CU-157.prefail.json
+unit: CU-157-anastasia-yield-farming  corpus-row: CC-0157
+oracle: {"repo": "Anastasia-Labs/yieldfarming", "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4", "path": "src/YieldFarming.hs", "note": "fetched at pinned commit 2026-11-24; Plutarch spending validator: Terminate = owner sig, HarvestRewards = owner sig + output continuation, AddRewards = ownIndex/authIndex/value/token-count gates (YieldFarming.hs:146-175,177-192); redeemer tags Terminate 0 / HarvestRewards 1 / AddRewards 2 (86-92)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: AnastasiaYieldFarming
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-157.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x29 (post-opt x26, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-terminate-owner                     expect=accept default=accept o1=accept OK
+  why: source accepts: Terminate + owner signature (pterminateYieldFarming, YieldFarming.hs:177-192); artifact accepts
+row accept-harvest-valid                       expect=accept default=accept o1=accept OK
+  why: source accepts: HarvestRewards + owner sig + output continues address+datum (pharvestYieldFarm :146-155); artifact accepts
+row accept-addrewards-valid                    expect=accept default=reject o1=reject MISMATCH
+  why: source accepts: valid AddRewards with auth token + value growth (paddYieldFarmRewards :158-175); artifact REJECTS: zero-key placeholder (liveness-loss row)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-157.prefail/prog-default.uplc:84:275: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-157.prefail/prog-o1.uplc:275:495: Evaluation error: Encountered error term
+row reject-harvest-redirected                  expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: output pays attacker, correctOutput fails (:153); artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 7755623 | mem: 36664})
+  o1 exit=0 tail: ({cpu: 39028547 | mem: 156251})
+row reject-terminate-unsigned                  expect=reject default=reject o1=reject OK
+  why: source rejects: owner not a signatory; artifact rejects
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source validator is spending-only (batcher params lifted); artifact cast fails
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-addrewards-valid mismatch (default=reject o1=reject)
+  - row reject-harvest-redirected mismatch (default=accept o1=accept)

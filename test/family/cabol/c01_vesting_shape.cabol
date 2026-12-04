@@ -1,0 +1,44 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. FAMILY-C01-VESTING-SHAPE.
+       AUTHOR. "CABOL-FAMILY-FIXTURES".
+       DATE-WRITTEN. "2026-08-06".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * FAMILY C01: vesting-shaped teaching body.
+      * Host constants stand in for deadline/lovelace until full
+      * ScriptContext port lands. Accept path when 500 < 1000 and
+      * lovelace need 5 ≤ have 10 (mirrors PasCard c01_sc_vesting host
+      * folds). Not full SC decode — structural agreement only.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 DEADLINE-MS        PIC 9(9) VALUE 1000.
+       01 NOW-MS             PIC 9(9) VALUE 500.
+       01 LOVELACE-NEED      PIC 9(9) VALUE 5.
+       01 LOVELACE-HAVE      PIC 9(9) VALUE 10.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 CONTRACT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 CONTRACT-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 CONTRACT-DATUM.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           IF NOT NOW-MS < DEADLINE-MS
+              REJECT BECAUSE "before-deadline"
+           END-IF.
+           IF NOT LOVELACE-NEED <= LOVELACE-HAVE
+              REJECT BECAUSE "lovelace-insufficient"
+           END-IF.
+           ACCEPT.
+      *
+       END CONTRACT FAMILY-C01-VESTING-SHAPE.

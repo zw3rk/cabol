@@ -1,0 +1,246 @@
+/ unit-id: CU-183-marlowe-example-zero-coupon-bond-variant
+/ corpus-row: CC-0183
+/ source-repo: marlowe-lang/marlowe-cardano
+/ source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+/ source-path: marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml
+/ source-sha256: 0c35e640030c169cdbba9276e763bc204a6cda57afdbd72b62f0c274572dec1f
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w6-cu-183-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the timeout close the scenario drives to success
+/ (value-proven: r34 battery CU-183-marlowe-example-zero-coupon-bond-variant.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface: the Marlowe input/timeout interpreter (When reduction, Close refunds) has no
+/ sanctioned spelling, so the unit refuses instead of shipping: the honest
+/ guard below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-183-marlowe-example-zero-coupon-bond-variant.prefail (gap proof vs the pre-gap form) and
+/ CU-183-marlowe-example-zero-coupon-bond-variant.json (refusal, CLAIM-VERIFIED).
+
+/ Marlowe example zero-coupon bond variant (marlowe-cli inline role-based
+/ test scenario, testName "Zero-Coupon Bond with Delayed Timeout",
+/ yaml:1), translated onto the locked Karda surface. The row is a driver
+/ script of off-chain CLI operations - wallet creation (Lender 80 ADA
+/ yaml:9-11, Borrower 10 ADA yaml:15-17), the role-token mint (issuer
+/ Lender, one LenderRoleToken and one BorrowerRoleToken, yaml:21-27),
+/ Initialize with the inline contract source (yaml:31-87), then
+/ AutoRun/Prepare/Withdraw/CheckBalance steps (yaml:89-202) - plus the
+/ one on-chain subject: the Marlowe zero-coupon-bond contract AST
+/ embedded in Initialize (yaml:36-87) and applied by the pinned Marlowe
+/ core semantics (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs).
+/ The variant's scenario exercises the timeout path - "This test case
+/ closes the contract after the first deposit by awaiting for a
+/ timeout" (yaml:5): after the lender's deposit the borrower never
+/ repays; an empty-input close before the timeout fails (ShouldFail,
+/ yaml:164-170), a Sleep 240 (yaml:175) lets the clock pass it, and the
+/ same empty-input close then succeeds (yaml:179-186). The lender
+/ deposits the 50 ADA loan (50000000 lovelace; the ada token is spelled
+/ as the empty currency symbol and empty token name, yaml:41-43, 48-50,
+/ 64-66, 73-75; Token CurrencySymbol TokenName, Types.hs:170), the
+/ contract pays it to the borrower's role (yaml:47-55), the borrower
+/ repays 53 ADA (deposits add 50000000 and 3000000 = 53000000 lovelace,
+/ i.e. loan plus 3 ADA interest, yaml:61-63) which is paid back to the
+/ lender's role (yaml:70-80), and both whens close on their timeouts
+/ (yaml:82-87). Every party is a role token, not a payment key (party
+/ role_token ..., yaml:38-39, 44-45, 51-52, 54-55, 59-60, 67-68, 76-77,
+/ 79-80; Party = Address | Role TokenName, Types.hs:122-127).
+
+/ Delayed timeouts. Unlike the sibling zero-coupon-bond row (CC-0169),
+/ whose source freezes literal absolute POSIXTimes, both whens here are
+/ spelled relative: relative 240 (inner yaml:82-83, outer yaml:85-86).
+/ The scenario driver resolves a relative timeout at initialization
+/ time: rewriteTimeouts rewrites each {"relative": n} object to
+/ nominalDiffTimeToMilliseconds (n + diff) - n the single getPOSIXTime
+/ Now captured for the whole rewrite, diff the duration number read as
+/ seconds (240 becomes 240000000 microseconds, :157) - so the absolute
+/ milliseconds travel inside the contract AST exactly as the sibling's
+/ literal absolute timeouts do (marlowe-cli/cli-test/Language/Marlowe/
+/ CLI/Test/Contract/ParametrizedMarloweJSON.hs:152-168, 315-325). One
+/ Now serves the whole rewrite, so both fences resolve to the same
+/ instant, now + 240 seconds, and the resolved values sit in the datum
+/ like any absolute timeout: deployment-time configuration, not
+/ on-chain policy content. The ShouldFail/Sleep/Prepare triple
+/ (yaml:164-175, 179-186) is the scenario's own demonstration of the
+/ close-arm fence: an empty-input close is refused while the interval
+/ certainly ends before the fence and applies once it certainly starts
+/ at/after it (Semantics.hs:623, 627).
+
+/ The pinned repo copy carries the applied semantics. The spent datum
+/ is MarloweData, "a content of a contract's /Datum/" (Semantics.hs:
+/ 420-425) - a single-constructor record of marloweParams, marloweState
+/ and marloweContract (ToData tag 0, Semantics.hs:1040) - so the
+/ contract AST itself travels in the datum and the bond's amounts,
+/ roles and resolved timeouts are datum configuration in the source
+/ deployment. The interpreter applies one input to the current When: a
+/ deposit case matches only on exact account, party, token and amount
+/ equality (applyAction, Semantics.hs:683-694, the conjunction at 685),
+/ the first matching case wins (applyCases, Semantics.hs:720-733), and
+/ only a When accepts inputs at all (Semantics.hs:737-738,
+/ ApplyNoMatchError otherwise). The When reduces on time: a case is
+/ choosable only while the tx interval certainly ends before the
+/ timeout (endTime < timeout, Semantics.hs:623), the timeout
+/ continuation applies once the interval certainly starts at/after the
+/ timeout (timeout <= startTime, Semantics.hs:627), and an interval
+/ straddling the timeout is the ambiguity error (Semantics.hs:630).
+/ Deposits by Role r are authorized by role-token presence: the
+/ required roles are collected from the inputs (inputsRequiredRoles,
+/ Safety/Transaction.hs:241-247) and the transaction must carry those
+/ tokens of the roles currency (Safety/Transaction.hs:167-171).
+/ Payments to Party (Role r) become role-payout outputs that the
+/ scenario's Withdraw step redeems (Safety/Transaction.hs:147-155;
+/ yaml:144), and a Close refunds the remaining accounts to their
+/ parties (refundOne, Semantics.hs:527-539, applied by the Close branch
+/ at Semantics.hs:594).
+
+/ Source arms. Lender deposit (outer When case, yaml:37-46): an
+/ IDeposit of 50000000 ada by Role LenderRoleToken into the
+/ LenderRoleToken account, choosable only while the interval certainly
+/ ends before the outer when's timeout (relative 240, resolved at
+/ initialization), then the Pay of the loan to Party (Role
+/ BorrowerRoleToken) (yaml:47-55) and the inner When (yaml:57-84).
+/ Borrower repay (inner When case, yaml:58-69): an IDeposit of 53000000
+/ ada by Role BorrowerRoleToken into the BorrowerRoleToken account,
+/ then the Pay of loan plus interest back to Party (Role
+/ LenderRoleToken) (yaml:70-80) and Close (yaml:81). Timeout closes:
+/ the inner when closes at/after the resolved fence (yaml:82-84) and
+/ the outer when at/after the same fence (yaml:85-87), refunding any
+/ remaining accounts. The scenario drives the deposit, the loan
+/ redemption and the timeout close (yaml:109-124, 144, 179-186) and
+/ never the repay arm - the variant's point is the delayed close.
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just decode
+/ of the spent datum - the Marlowe V1 untyped wrapper, the State and
+/ Contract Data decoding, and the input-application pipeline
+/ (reduceContractUntilQuiescent, Semantics.hs:657-674; applyAllInputs,
+/ Semantics.hs:758+) are boundary machinery the combinator replaces.
+/ The source's datum is required content of the script output
+/ (Semantics.hs:420), so the required-Just decode adds no requirement
+/ the source does not make. No redeemer reaches the locked policy
+/ (KRD-15(4); the CU-135/CU-138/CU-142/CU-145/CU-169/CU-170/CU-172
+/ same-family precedent) - the IDeposit/IChoice/INotify input dispatch
+/ (Types.hs:337-341, ToData tags Types.hs:1118) has no carrier here, so
+/ one body serves all arms, and a redeemer-blind policy is sound only
+/ if it holds for every input the transaction could carry (the CU-138
+/ soundness rule).
+
+/ Inexpressible legs, recorded not silenced. The time fences
+/ contradict across arms: the two deposit arms are choosable only while
+/ the whole interval certainly ends before their when's timeout
+/ (upper-bound fences, Semantics.hs:623), while the two timeout closes
+/ apply only once the interval certainly starts at/after them
+/ (inclusive lower-bound fences, Semantics.hs:627 - the KRD-16
+/ inclusive >= reading if spelled), and an interval straddling a
+/ timeout is the ambiguity error (Semantics.hs:630). Whichever fence
+/ the policy enforced, an adversary attaching the other input gets a
+/ spend the source refuses - a deposit after its timeout, or a close
+/ before it (the CU-135/CU-145 contradicting-fences pattern; the row's
+/ own ShouldFail step, yaml:164-170, is the source refusing the close
+/ before the fence). The deposit fences are additionally upper-bound
+/ fences, and only the effective lower bound tx[`validity;`from] is a
+/ documented checked view (KRD-15(5), KRD-15(6)). Both timeouts sit
+/ inside the datum's contract AST - spelled relative 240 in the source
+/ (yaml:82-83, 85-86) and resolved into absolute POSIXTimes at
+/ initialization (ParametrizedMarloweJSON.hs:152-168) - datum
+/ configuration exactly like the sibling row's literal absolute
+/ timeouts, with no policy carrier here; the relative spelling changes
+/ no locked-surface fact. Role authorization reads the transaction's
+/ value and mint (Safety/Transaction.hs:167-171) - unsanctioned
+/ traversal (KRD-15(5), KRD-15(6)). The deposit arms' exact-match
+/ equality, account updates, role-payout payments and continuation
+/ re-lock (Semantics.hs:683-694; Safety/Transaction.hs:147-155) are
+/ interpreter machinery over the datum AST and the outputs - also
+/ unsanctioned. The source states no signature anywhere - parties are
+/ role tokens (Types.hs:122-127), not payment keys - so no signer leg
+/ exists to state and no expressible guard is sound redeemer-blind (the
+/ CU-135 no-signature finding; no CU-212-style partial body exists).
+/ Posture (KRD-17(b)): fail closed.
+
+/ Net acceptance relation against the source: strictly stronger - this
+/ artifact rejects every transaction; it accepts nothing the source
+/ accepts and nothing it rejects.
+
+/ Datum module: MarloweDataV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named for
+/ the source's own datum type) declares MarloweData as constrType tag 0
+/ - the source's own ToData tag (Semantics.hs:1040) - with the fields
+/ marloweParams, marloweState, marloweContract in the source field
+/ order (Semantics.hs:422-424). The source datum is itself a
+/ single-constructor record, so the mirror is faithful in shape
+/ (unlike the CU-135/CU-145 sum dispositions). marloweParams carries
+/ the roles-currency CurrencySymbol (a 28-byte currency symbol, an
+/ identity with no sanctioned constant-literal spelling, KRD-12,
+/ KRD-15(1)); marloweState mirrors the State record of accounts,
+/ choices, boundValues and minTime (Types.hs:311-316); marloweContract
+/ mirrors the Contract AST (Types.hs:298-305). None of the three field
+/ types has an attested locked spelling (only PubKeyHash and POSIXTime
+/ are attested, the CU-145 note); the field types are the product datum
+/ library's implementation contract, and the gaps are recorded. The
+/ policy reads no datum field.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ In the source deployment the Marlowe V1 spending validator is
+/ parameterized by the roles currency (MarloweParams, Semantics.hs:430)
+/ - a CurrencySymbol identity literal with no locked construct. The
+/ datum mirror already carries the same record as its marloweParams
+/ field (Semantics.hs:422), exactly as the source's datum does, so
+/ nothing is relocated; the validator-parameter application itself has
+/ no locked spelling and buys no enforceable check (every role-token
+/ leg is unverifiable here regardless), so it is a recorded gap - not
+/ relocated and not left an unresolved symbol.
+
+/ The scenario's driver operations have no on-chain representation on
+/ this surface: wallet creation and the balance assertions are CLI host
+/ steps (yaml:9-17, 93-105, 128-140, 148-160, 190-202); the role-token
+/ mint is a minting purpose and no minting combinator exists on the
+/ locked surface (KRD-15(2); the CU-084/CU-201 posture; yaml:21-27);
+/ the Prepare inputs and AutoRuns are off-chain transaction builders
+/ (yaml:109-124, 164-170, 179-186; the prepare time bounds
+/ minimumTime/maximumTime relative -15/120 are driver-side
+/ validity-range settings, yaml:119-122, 167-170); the Withdraw step
+/ redeems Marlowe's separate role-payout validator, generic machinery
+/ outside the row's policy (yaml:144); and the ShouldFail (yaml:164-170)
+/ and Sleep 240 (yaml:175) are scenario host steps - the ShouldFail
+/ asserts the driver-level fence behavior recorded above, and the Sleep
+/ advances the host clock past the resolved fence. The locked surface
+/ expresses on-chain validators only, so the row's on-chain subset -
+/ the zero-coupon-bond contract - is what is translated, in the
+/ CU-138/CU-142/CU-145/CU-169/CU-170/CU-172 sense.
+
+imports:`PlutusV3`MarloweDataV1;
+
+/ Pure business logic receives checked TxInfo and MarloweData values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+zeroCouponBondLogic:{[tx;datum]
+  / Lender deposit - 50000000 ada by Role LenderRoleToken into the
+  / LenderRoleToken account, before the outer when's timeout, the loan
+  / paid to Role BorrowerRoleToken. Borrower repay - 53000000 ada
+  / (loan plus 3 ADA interest) by Role BorrowerRoleToken into the
+  / BorrowerRoleToken account, before the inner when's timeout, loan
+  / plus interest paid back to Role LenderRoleToken. Both when-timeouts
+  / are spelled relative 240 and resolve to one absolute POSIXTime at
+  / initialization; each timeout closes, refunding the remaining
+  / accounts. Input dispatch, the contradicting time fences, the
+  / upper-bound view, role-token presence, and the interpreter's
+  / equality, payout and re-lock machinery are all outside the
+  / sanctioned surface - fail closed.
+  require["timeout close refunds accounts (recorded gap: input/timeout interpreter)";
+    MarloweTimeoutClose[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  MarloweDataV1.MarloweData;
+  zeroCouponBondLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

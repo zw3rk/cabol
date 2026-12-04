@@ -1,0 +1,124 @@
+      * unit-id: CU-058-adasouls-cardano-evm-bridge
+      * corpus-row: CC-0058
+      * source-repo: https://github.com/AdaSouls/cardano-evm-bridge
+      * source-commit: ade81ee7a9215f7aa09b32a56c8e934ff16eed98
+      * source-path: validators/bridge.ak
+      * source-sha256: 866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80
+      * license: unknown
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0058-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-058-BRIDGE.
+       AUTHOR. "W7-CU-0058-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the AdaSouls cardano-evm-bridge
+      * Aiken validator (bridge.ak, validator bridge, spend purpose):
+      * the Cardano-side owner gate for a bridged UTxO. The owner
+      * recorded in the spending datum must both match the owner
+      * hash the redeemer re-provides and have signed the spending
+      * transaction.
+      *
+      * Datum: Option<BridgeDatum>; BridgeDatum (lib/bridge/types.ak
+      * 3-5) is a single-constructor record (Constr 0) whose one
+      * field owner is a VerificationKeyHash (28 bytes).
+      * Redeemer: SpendRedeemer (lib/bridge/types.ak 8-10), also a
+      * single-constructor record (Constr 0) whose one field
+      * provided_owner_hash is a VerificationKeyHash.
+      *
+      * Policy (bridge.ak 13-25): the spending datum must be Some
+      * (expect, bridge.ak 13); the redeemer's provided_owner_hash
+      * must equal the datum owner (bridge.ak 20, left conjunct);
+      * and the transaction must be signed by the owner (bridge.ak
+      * 17, via must_be_signed_by = list.has over
+      * transaction.extra_signatories, bridge.ak 28-30, spelled
+      * VALIDATE SIGNATURE OF per STYLE-GUIDE CBL-17, the
+      * LOCK/CU-021 mapping). Both conjuncts are required.
+      *
+      * Recorded surface notes (unit limitations): the source's
+      * else(_) fail arm (bridge.ak 23-25) and every non-spending
+      * purpose reject at the tagged LINKAGE boundary
+      * (SPENDING-INFO TAG 1), the locked surface's spelling. The
+      * redeemer destructure `let SpendRedeemer { ... } = redeemer`
+      * rejects non-Constr-0 redeemers here via WHEN OTHER, same
+      * net effect. VerificationKeyHash is exactly 28 bytes, so the
+      * PIC X(28) leaves are width-exact; no expressibility gap
+      * remains, and the translated acceptance relation is neither
+      * weaker nor stronger than the source.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind target (FC05/CU-021 pattern).
+       01 WS-BIND-SPEND.
+          05 SR-PROVIDED-HASH   PIC X(28).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just BridgeDatum
+             03 BRIDGE-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 OWNER-PKH   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BRIDGE.
+      *
+      *    1. A spending datum is required: the source's
+      *       expect Some(BridgeDatum { owner }) = datum
+      *       (bridge.ak 13).
+      *    2. The redeemer's provided_owner_hash must equal the
+      *       datum owner (bridge.ak 20, left conjunct).
+      *    3. The transaction must be signed by the owner
+      *       (bridge.ak 17, must_be_signed_by, bridge.ak 28-30).
+      *
+           IF BRIDGE-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (SR-PROVIDED-HASH)
+                       IF SR-PROVIDED-HASH IS NOT EQUAL TO
+                               OWNER-PKH OF BRIDGE-DATUM
+                           REJECT BECAUSE
+                               "PROVIDED OWNER HASH DOES NOT MATCH DATUM OWNER"
+                       END-IF
+                       VALIDATE SIGNATURE OF OWNER-PKH OF BRIDGE-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "SPEND REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-058-BRIDGE.

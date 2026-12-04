@@ -1,0 +1,370 @@
+      * unit-id: CU-103-opshin-example-liquidity-pool
+      * corpus-row: CC-0103
+      * source-repo: OpShin/opshin
+      * source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+      * source-path: examples/smart_contracts/liquidity_pool.py
+      * source-sha256: 5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0103-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-103-LIQUIDITY-POOL.
+       AUTHOR. "W4-CU-0103-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the OpShin liquidity pool example
+      * (examples/smart_contracts/liquidity_pool.py, validator
+      * 610-643): an AMM pool spending validator gated by a
+      * time-encoded license NFT, with add/remove liquidity,
+      * constant-product swaps and tally-driven pool upgrades (the
+      * source's own disclaimer, 1-3 and 613: a simple example
+      * demonstrating onchain contract upgradeability, not for
+      * production). A non-Spending purpose fails the source's
+      * isinstance assert (get_spending_purpose, 604-607); the
+      * source's get_minting_purpose helper (598-601) is dead code,
+      * never called. TAG 1 on SPENDING-INFO is the one purpose
+      * declaration (LD-C3; no SCRIPT-PURPOSE on the locked tagged
+      * LINKAGE, CBL-04).
+      *
+      * Datum PoolState = Constr 0 (182-187):
+      *   0 im_pool_params ImmutablePoolParams = Constr 0 (164-170):
+      *     token_a, token_b, pool_nft, pool_lp_token — each
+      *     Token = Constr 0 [policy_id, token_name]
+      *   1 up_pool_params UpgradeablePoolParams = Constr 0
+      *     (172-179): fee (opshin std Fraction = Constr 1
+      *     [numerator, denominator], std/fractions.py 31-34),
+      *     auth_nft (Token), license_policy_id,
+      *     last_applied_proposal_id
+      *   2 global_liquidity_tokens int
+      *   3 spent_for Union[TxOutRef, Nothing]
+      * Redeemer PoolAction = Union (287-323), opshin CONSTR_IDs:
+      *   Constr 1 SwapAsset(license_input_index, pool_input_index,
+      *     pool_output_index, swap_token, swap_token_amount)
+      *   Constr 2 AddLiquidity(license_input_index,
+      *     pool_input_index, pool_output_index, deposit_token_a)
+      *   Constr 3 RemoveLiquidity(license_input_index,
+      *     pool_input_index, pool_output_index, burn_liquidity_token)
+      *   Constr 4 PoolUpgrade(pool_input_index, pool_output_index,
+      *     tally_ref_index)
+      * check_integrity calls (617, 619, 553) are structural
+      * self-checks of the redeemer/datum shapes; the tagged
+      * boundary decode enforces those shapes here. The validator
+      * has no signer gate and no validator parameters (opshin V3
+      * validators take only the context; every pool identity rides
+      * in the datum — no CBL-30(3) placeholders arise).
+      *
+      * Source policy. The validator dispatches on the PoolAction
+      * (626-643); a non-union redeemer asserts "Unknown redeemer"
+      * (642-643). The own input is pinned by
+      * inputs[redeemer.pool_input_index].out_ref ==
+      * purpose.tx_out_ref (620-623) — the identity the
+      * SPENDING-REF boundary decode binds by construction
+      * (LD-C3). Add and Remove share check_change_liquidity
+      * (348-437): license check, sign guard on the delta (364,
+      * 383), x-y-k math over opshin Fractions (362-398), an LP
+      * mint of exactly expected_minted_lp_tokens and nothing else
+      * under the LP policy (35-43, 404-409), value addition and
+      * greater-or-equal check (24-32, 58-134, 411-424), unchanged
+      * address and restated output datum (427-437). Swap (440-524):
+      * license check, positive amount (454), fee curve (462-489),
+      * no token of the LP name minted (46-55, 492-496), value and
+      * datum restatement (498-524). Upgrade (527-595): no token of
+      * the LP name minted (538-542), a tally result resolved by
+      * winning_tally_result — the source's own dummy (203-221)
+      * returning an all-Nothing PoolUpgradeParams (CONSTR 106,
+      * 191-200) with proposal_id = last_applied + 1 — an optional
+      * old_pool_nft match (556-562), parameter/address
+      * restatement (565-592) and a value non-decrease check
+      * (593-595, where the source's assert is missing and its
+      * message is inert; the helper's internal asserts at 24-32
+      * still enforce the check). The license gate (333-345, with
+      * license_validity_from_name 326-330) decodes the expiry
+      * from bytes 16:32 of the first token name under
+      * license_policy_id on the input at license_input_index and
+      * requires the whole validity range before it (before_ext,
+      * 264-269).
+      *
+      * Surface mapping. own_datum_unsafe (618) is the OPTIONAL +
+      * IS OMITTED reject branch (CBL-09); the PoolAction union
+      * dispatches with EVALUATE MATCHING / WHEN CONSTR / WHEN
+      * OTHER (CBL-15, CBL-14), binding every arm's fields (the
+      * CU-012 idiom); the sign guards are COMP-5 IF guards
+      * (CBL-13, CBL-22); the LP mint-nothing check is the
+      * CALL "value-of-mint-asset" probe (LD-C4; the CU-012
+      * spending-side idiom); the add/remove mint-presence
+      * KeyError guard (42) is the CU-104 top-level mint-map
+      * census over the typed MINT-VALUE view. LP-POLICY and
+      * LP-NAME are uniquely named and referenced bare (the
+      * CU-012 DONATION-POLICY idiom).
+      *
+      * Expressibility basis (CU-040 round-1 F-1 form): the
+      * shipped V3 ScriptContext probe CALL table (src/cps/
+      * transform.ml dispatch table at the base pin). Recorded
+      * gaps on the locked surface (CBL-26; unit limitations,
+      * never silenced):
+      *   - License gate (333-345): all four steps are gapped —
+      *     the input index is redeemer-driven and
+      *     value-of-input-asset N must be an integer literal
+      *     (transform.ml 2645-2648); the first token name of an
+      *     input's policy map has no enumeration spelling (the
+      *     CU-104 inner-map gap); bytes 16:32 of a name have no
+      *     slice spelling in the locked catalogue (CBL-25), so
+      *     bytestring-to-integer stays unreachable; the
+      *     before_ext relation is spellable (VALIDATE TIME-RANGE
+      *     ... IS BEFORE, CBL-27) but has no computable operand.
+      *     Add, Remove and Swap fail closed on this gate
+      *     (CBL-28(b)): accepting without it would authorise
+      *     unlicensed pool state transitions.
+      *   - x-y-k and fee math (362-398, 462-489): the reserves
+      *     are the own input's token amounts (156-160) and no
+      *     probe reads an asset amount at a redeemer-driven
+      *     index; decimals/floating point are banned (CBL-25);
+      *     integer arithmetic incl. division is grammatical
+      *     but has no reachable operands here; whole-Value
+      *     add/subtract/compare (58-134, 24-32) has no Value
+      *     arithmetic (the CU-104 A2 refusal of the sum
+      *     substitute applies). Not restated.
+      *   - LP mint exact-n and single-token arity (35-43): the
+      *     quantity depends on the uncomputable reserves; the
+      *     per-policy token count is the inner-map enumeration
+      *     gap. Only the top-level presence guard is restated.
+      *   - Output restatement (427-437, 513-524, 584-592): the
+      *     pool output sits at a redeemer-driven index; address
+      *     equality, inline SomeOutputDatum tests and whole-
+      *     record datum equality are locked-surface gaps
+      *     (CBL-25; the CU-107 disclosure). Not restated.
+      *   - Upgrade tally (203-221, 527-595): the tally reference
+      *     sits at a redeemer-driven index, and the
+      *     PoolUpgradeParams (CONSTR 106) outcome, parameter
+      *     restatement and value non-decrease fold into the
+      *     output/value gaps above. Upgrade fails closed
+      *     (CBL-28(b)): accepting would authorise an unverified
+      *     governance transition.
+      *   - Index plumbing: license_input_index,
+      *     pool_input_index, pool_output_index and
+      *     tally_ref_index are bound but never validated; the
+      *     source's index-identity assert (620-623) is boundary-
+      *     subsumed and the remaining indexes are subsumed by
+      *     the total rejection.
+      *   - Surface-bound guards: bind targets are S9(18) COMP-5
+      *     where the source uses unbounded ints (CBL-22); the
+      *     guards are sign comparisons only.
+      *   - Zero-entry corner (diagnostic only): the source's
+      *     check_mint_exactly_nothing tests name PRESENCE and
+      *     rejects a hand-crafted mint map carrying the LP name
+      *     with quantity 0; value-of-mint-asset reads 0 for
+      *     absent and zero alike. Every affected leg still
+      *     rejects, so the net relation is unchanged.
+      *   - Rejection precedence (diagnostic only): the source
+      *     runs the license gate before the per-leg sign
+      *     guards; this artifact runs the expressible guards
+      *     first (the CU-012 idiom). Acceptance is empty either
+      *     way.
+      *
+      * Net acceptance relation (CBL-28): the artifact accepts
+      * nothing — total on the spending subject, strictly
+      * stronger than the source, which accepts correctly
+      * licensed add/remove/swap actions and dummy upgrades.
+      * Every rejection here is a source rejection or a
+      * fail-closed stand-in for a gapped source check; no
+      * source-accepted transaction is accepted here and none is
+      * invented. No ACCEPT path exists by policy (the CU-104
+      * shape).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm redeemer bind targets (the FC05/CU-012
+      *    pattern); index and amount fields bind as COMP-5
+      *    integers, the swap token as opaque Data (Token =
+      *    Constr 0 [policy_id, token_name]).
+       01 WS-BIND-SWAP.
+          05 SW-LICENSE-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 SW-POOL-IN-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 SW-POOL-OUT-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 SW-TOKEN          USAGE DATA.
+          05 SW-AMOUNT         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-ADD.
+          05 AD-LICENSE-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 AD-POOL-IN-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 AD-POOL-OUT-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 AD-DEPOSIT-A      PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-REMOVE.
+          05 RM-LICENSE-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 RM-POOL-IN-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 RM-POOL-OUT-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 RM-BURN-LP        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-UPGRADE.
+          05 UP-POOL-IN-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 UP-POOL-OUT-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 UP-TALLY-REF-IDX  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Mint census scratch (the CU-104 form): top-level
+      *    policy entries of the mint Value, the hit counter
+      *    (one leg runs per invocation, no reset needed) and
+      *    the LP-minted quantity probe.
+       01 WS-MINT-CHECK.
+          05 WS-MINT-POLICY    PIC X(28).
+          05 WS-POLICY-TOKENS  USAGE DATA.
+          05 WS-POLICY-HITS    PIC 9(2) VALUE 0.
+          05 WS-LP-MINTED      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs (index scan; gap)
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs (pool output; gap)
+             10 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    policy id to the per-asset token map of that policy
+      *    (the CU-104 typed view; read by the census and the
+      *    probe below).
+             10 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 FILLER         USAGE DATA. *> validity range (gap)
+             10 FILLER         USAGE DATA. *> signatories; unused
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
+      * PoolAction = Constr 1 SwapAsset | Constr 2 AddLiquidity |
+      *   Constr 3 RemoveLiquidity | Constr 4 PoolUpgrade
+      *   (opshin CONSTR_IDs 287-323)
+          05 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe PoolState]
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just PoolState (Constr 0);
+      * ImmutablePoolParams = Constr 0, UpgradeablePoolParams =
+      * Constr 0, Token = Constr 0 [policy, name], opshin
+      * Fraction = Constr 1 [numerator, denominator].
+             10 POOL-DATUM     USAGE DATA TAG 0 OPTIONAL.
+                15 IM-POOL-PARAMS USAGE DATA TAG 0.
+                 20 TOKEN-A     USAGE DATA. *> opaque (reserves gap)
+                 20 TOKEN-B     USAGE DATA. *> opaque
+                 20 POOL-NFT    USAGE DATA. *> opaque
+                 20 POOL-LP-TOKEN USAGE DATA TAG 0.
+                   25 LP-POLICY PIC X(28) USAGE BYTE-STRING.
+                   25 LP-NAME   USAGE DATA. *> variable-length name
+                15 UP-POOL-PARAMS USAGE DATA TAG 0.
+                 20 FEE         USAGE DATA. *> Fraction; math gap
+                 20 AUTH-NFT    USAGE DATA. *> opaque
+                 20 LICENSE-POLICY-ID USAGE DATA. *> opaque; gate gap
+                 20 LAST-APPLIED-PROPOSAL-ID USAGE INTEGER.
+                15 GLOBAL-LP-TOKENS USAGE INTEGER. *> LP math gap
+                15 SPENT-FOR    USAGE DATA. *> TxOutRef | Nothing
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-POOL-ACTION.
+      *
+      *    1. A spending datum is required (own_datum_unsafe,
+      *       liquidity_pool.py:618).
+      *    2. Dispatch on the PoolAction (626-643); each leg
+      *       runs its expressible guards, then fails closed on
+      *       the license gate (add/remove/swap) or the tally
+      *       core (upgrade) — banner; CBL-28(b). No ACCEPT
+      *       path exists by policy.
+      *
+           IF POOL-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 2 (AD-LICENSE-IDX, AD-POOL-IN-IDX,
+                          AD-POOL-OUT-IDX, AD-DEPOSIT-A)
+      *    AddLiquidity (check_change_liquidity 348-437). The
+      *    sign guard (364) and the mint-presence KeyError
+      *    guard (42, 404-409) are expressible; the license
+      *    gate (source-order first, 626-631) and the exact-n
+      *    LP mint are gapped (banner).
+                       IF AD-DEPOSIT-A IS NOT GREATER THAN 0
+                           REJECT BECAUSE
+                              "LIQUIDITY CHANGE MUST BE POSITIVE"
+                       END-IF
+                       PERFORM CHECK-LP-MINT-PRESENT
+                       REJECT BECAUSE
+                          "ADD LICENSE PROOF NOT EXPRESSIBLE"
+                   WHEN CONSTR 3 (RM-LICENSE-IDX, RM-POOL-IN-IDX,
+                          RM-POOL-OUT-IDX, RM-BURN-LP)
+      *    RemoveLiquidity (check_change_liquidity 348-437).
+      *    Sign guard (383): the burn amount must be negative.
+                       IF RM-BURN-LP IS NOT LESS THAN 0
+                           REJECT BECAUSE
+                              "LIQUIDITY CHANGE MUST BE NEGATIVE"
+                       END-IF
+                       PERFORM CHECK-LP-MINT-PRESENT
+                       REJECT BECAUSE
+                          "REMOVE LICENSE PROOF NOT EXPRESSIBLE"
+                   WHEN CONSTR 1 (SW-LICENSE-IDX, SW-POOL-IN-IDX,
+                          SW-POOL-OUT-IDX, SW-TOKEN, SW-AMOUNT)
+      *    SwapAsset (check_swap 440-524). The sign guard
+      *    (454) and the LP mint-nothing probe (492-496) are
+      *    expressible; the license gate (633-638), the fee
+      *    curve and the datum restatement are gapped (banner).
+                       IF SW-AMOUNT IS NOT GREATER THAN 0
+                           REJECT BECAUSE
+                              "SWAP AMOUNT MUST BE POSITIVE"
+                       END-IF
+                       PERFORM CHECK-LP-NOT-MINTED
+                       REJECT BECAUSE
+                          "SWAP LICENSE PROOF NOT EXPRESSIBLE"
+                   WHEN CONSTR 4 (UP-POOL-IN-IDX, UP-POOL-OUT-IDX,
+                          UP-TALLY-REF-IDX)
+      *    PoolUpgrade (check_upgrade 527-595). The LP
+      *    mint-nothing probe (538-542) is expressible; the
+      *    tally resolution and the parameter/address/value
+      *    restatement are gapped (banner).
+                       PERFORM CHECK-LP-NOT-MINTED
+                       REJECT BECAUSE
+                          "UPGRADE TALLY PROOF NOT EXPRESSIBLE"
+                   WHEN OTHER
+      *    The source asserts "Unknown redeemer" (642-643).
+                       REJECT BECAUSE "UNKNOWN REDEEMER"
+               END-EVALUATE
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CHECK-LP-MINT-PRESENT.
+      *
+      *    check_mint_exactly_n_with_name (35-43) requires a
+      *    mint entry under the LP policy at all (its
+      *    mint[policy] lookup raises KeyError otherwise). The
+      *    exact quantity and the single-token arity are gapped
+      *    (banner); presence is the CU-104 top-level census.
+      *
+           PERFORM VARYING WS-MINT-POLICY, WS-POLICY-TOKENS IN MINT-VALUE
+              IF WS-MINT-POLICY IS EQUAL TO LP-POLICY
+                 ADD 1 TO WS-POLICY-HITS
+              END-IF
+           END-PERFORM
+           IF WS-POLICY-HITS IS LESS THAN 1
+              REJECT BECAUSE "NO MINT ENTRY UNDER THE LP POLICY"
+           END-IF.
+      *
+       CHECK-LP-NOT-MINTED.
+      *
+      *    check_mint_exactly_nothing (46-55): no token of the
+      *    LP name may be minted under the LP policy. The
+      *    quantity probe reads the mint Value (the zero-entry
+      *    corner is banner-disclosed).
+      *
+           CALL "value-of-mint-asset"
+              USING LP-POLICY LP-NAME RETURNING WS-LP-MINTED
+           IF WS-LP-MINTED IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "LP TOKEN OF THIS NAME MUST NOT BE MINTED"
+           END-IF.
+      *
+       END CONTRACT CU-103-LIQUIDITY-POOL.

@@ -1,0 +1,36 @@
+battery: /tmp/CU-169.prefail.json
+unit: CU-169-marlowe-example-zero-coupon-bond  corpus-row: CC-0169
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml", "note": "spend LenderDeposit/BorrowerRepay (50M deposit, 53M repay, timeouts 1929587625000/1961123625000)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleZeroCouponBond
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-169.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x59 (post-opt x32, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-repay-without-deposit               expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source outer When has no LenderDeposit case match, so BorrowerRepay with no prior deposit is rejected (zero-coupon-bond.yaml:29-56); artifact arm 1 accepts on borrower sig + 53M payment
+  default exit=0 tail: ({cpu: 17730638 | mem: 78002})
+  o1 exit=0 tail: ({cpu: 64736600 | mem: 260643})
+row accept-repay-past-timeout                  expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source inner timeout 1961123625000 closes the contract (yaml:77); the artifact has no upper-bound fence and accepts past it
+  default exit=0 tail: ({cpu: 17730638 | mem: 78002})
+  o1 exit=0 tail: ({cpu: 64736600 | mem: 260643})
+row reject-deposit-unsigned                    expect=reject default=reject o1=reject OK
+  why: both reject an unsigned deposit (source: lender role-token presentation; artifact: lender sig)
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-repay-without-deposit mismatch (default=accept o1=accept)
+  - row accept-repay-past-timeout mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

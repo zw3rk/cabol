@@ -1,0 +1,334 @@
+      * unit-id: CU-012-cardano-foundation-template-crowdfund-sc
+      * corpus-row: CC-0012
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: crowdfund/fullstack/scalus/Crowdfunding.scala
+      * source-sha256: b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1
+      * license: MIT
+      * purpose: spending/minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-012-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-012-CROWDFUND.
+       AUTHOR. "W2-CU-012-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus
+      * crowdfund template (Crowdfunding.scala): all-or-nothing
+      * goal crowdfunding. A campaign NFT (policyId = the spending
+      * validator's own script hash, 303) anchors the campaign
+      * UTxO; each donation mints one empty-name donation token
+      * under the campaign's declared donation policy into a
+      * separate donation UTxO at the script address (404). After
+      * the deadline the recipient withdraws iff the goal was met;
+      * below goal each donor is refunded the exact lovelace of
+      * the donation UTxO carrying their token.
+      *
+      * Datum (CampaignDatum, Constr 0, six positional fields,
+      * 33-41): totalSum, goal, recipient, deadline, withdrawn,
+      * donationPolicyId. Donation UTxOs carry the 2-field
+      * DonationDatum (donor, amount, 60-64) — boundary note
+      * below.
+      *
+      * Redeemer (Action, Scalus enum declaration order 76-129):
+      *   Constr 0 CREATE (goal, recipient, deadline)
+      *   Constr 1 DONATE (amount, campaignInputIdx,
+      *                    campaignOutputIdx, donationOutputIdx)
+      *   Constr 2 WITHDRAW (campaignInputIdx, campaignOutputIdx,
+      *                      recipientOutputIdx,
+      *                      donationInputIndices: list)
+      *   Constr 3 RECLAIM (campaignInputIdx, campaignOutputIdx,
+      *                     donationInputIndices: list,
+      *                     reclaimerOutputIndices: list)
+      *
+      * Multipurpose source (CU-008 precedent): the file holds
+      * the CrowdfundingValidator spend entry (255-364) plus a
+      * mint entry (674-684: the campaign-NFT Create flow,
+      * 686-766 — recipient-signed, positive goal, future
+      * deadline, blake2b_256 campaign id over the serialized
+      * first input ref (713-716), one-NFT and one-type mint
+      * censuses, initial-datum checks — and a burn arm,
+      * 768-776) and the separate parameterized
+      * DonationMintingPolicy (144-245). One LINKAGE boundary
+      * declares exactly one ScriptInfo constructor (LD-C3: TAG 1
+      * is the one purpose declaration), so the whole minting
+      * surface cannot share this entry and every minting
+      * invocation rejects at the boundary decode; it is a
+      * recorded capability gap (CBL-26), not a silent drop.
+      * Under this artifact alone no campaign can be created and
+      * no donation token can be minted or burned.
+      *
+      * Time fences: the Scalus Interval.isEntirelyBefore /
+      * isEntirelyAfter helpers are strict on the effective
+      * finite bounds (vendored scalus ea3f939bdc3b, v1
+      * Contexts.scala 253-268: closed from -> time < from, open
+      * -> time <= from; closed to -> to < time, open -> to <=
+      * time; non-finite -> false), so DONATE spells IS BEFORE
+      * (376-378) and WITHDRAW/RECLAIM spell IS AFTER (443-445,
+      * 517-519) per STYLE-GUIDE CBL-27 (CU-008 grounding, same
+      * template family).
+      *
+      * Expressibility basis (CU-040 round-1 F-1): the shipped
+      * "V3 ScriptContext probes" CALL table (compiler sources,
+      * src/cps/transform.ml dispatch table at the base pin) is
+      * the shipped intrinsic catalogue. The per-index probes
+      * take a compile-time integer literal index (transform.ml
+      * 2610, 2645), so the source's redeemer-index-driven
+      * input/output access (the txInfo.inputs.at(idx) /
+      * outputs.at(idx) pattern, 183, 228, 263, 291, 330, 385,
+      * 402, 465, 470, 554, 566, 590) is inexpressible, as is
+      * every fold over the redeemer's index lists (CBL-25: no
+      * list-length intrinsic, no list fold). The mint probe
+      * value-of-mint-asset (transform.ml 2672) is exact for the
+      * quantityOf leg (414-416): keyed to the datum's
+      * donationPolicyId with the empty token name.
+      *
+      * Boundary/instance note: this validator runs once per
+      * script input spent. Donation UTxOs sit at the same
+      * script address (404) carrying the 2-field DonationDatum;
+      * against the six-field CAMPAIGN-DATUM decode they reject
+      * at the boundary (Phase 8 checked-decode law: extra/
+      * wrong-type shapes reject). The source's donation-
+      * instance branch (317-322, 356-361: accept iff the spent
+      * input is listed in donationInputIndices) therefore fails
+      * closed here — the membership test itself is a list
+      * traversal (CBL-25) and the redeemer-index to ownRef
+      * agreement (264, 294, 333) needs dynamic input access.
+      * The campaign instance is identified by the boundary
+      * itself: its inline datum is the one that decodes.
+      *
+      * Posture (CBL-28):
+      *   - CREATE in the spend entry: exact reject ("Create
+      *     action is only valid for minting", 363-364).
+      *   - DONATE fails closed (CBL-28(b), CU-040 DEPOSIT
+      *     shape): the continuing campaign output carrying the
+      *     totalSum+amount datum (385-399, whole-record
+      *     equality over six fields) and the donation-output
+      *     legs (402-431: script address, lovelace >= amount,
+      *     token in output, inline DonationDatum equality) are
+      *     all index-driven; without them the time+amount+mint
+      *     residue would let anyone consume the campaign UTxO
+      *     with no continuation, so the arm rejects after
+      *     spelling its expressible diagnostics (time fence,
+      *     amount > 0, mint == 1).
+      *   - WITHDRAW expresses its authorization core: after
+      *     the deadline (443-445), goal reached (449-451), the
+      *     recipient's signature (455-457). Gapped (CBL-25/
+      *     CBL-26): the strictly-ascending index guard (461),
+      *     the per-input lovelace fold (464-467), the exact
+      *     burn count (652-672), the recipient payout output
+      *     address/amount legs (470-477), the campaign-NFT
+      *     presence legs (304, 612-618) and the withdrawn-
+      *     field continuation (484-505). Donation inputs
+      *     cannot be consumed under this artifact anyway
+      *     (boundary note), so the released value is the
+      *     campaign UTxO alone.
+      *   - RECLAIM fails closed (CBL-28(b); the CU-011 RECLAIM
+      *     posture): the source has no signer gate — the
+      *     anti-theft property lives entirely in the per-
+      *     donation fold (551-578: donor read from the
+      *     DonationDatum, exact UTxO lovelace match, V009),
+      *     the list length/distinctness guards (544-548) and
+      *     the continuation legs (584-605), all inexpressible;
+      *     time + goal-not-reached alone would let anyone
+      *     drain every donation UTxO, so the arm rejects after
+      *     its two expressible diagnostics (517-519, 523-525).
+      *
+      * WS-DON-NAME is the empty bytestring standing for
+      * donationTokenName = ByteString.empty (151); empty x""
+      * literals select the empty asset name (CU-040 idiom).
+      * The donation policy id is read from the datum
+      * (donationPolicyId, field 5) — no leg here needs the
+      * validator's own hash, so there is no self-hash
+      * placeholder.
+      *
+      * Net acceptance relation (CBL-28): CREATE-in-spend
+      * accepts nothing, exactly as the source; DONATE and
+      * RECLAIM accept nothing where the source conditionally
+      * accepts compliant donations/reclaims (strictly
+      * stronger); WITHDRAW accepts exactly the campaign
+      * instance's time+goal+recipient-signature conjunction,
+      * weaker than the source on the gapped accounting/burn/
+      * payout legs and strictly stronger on donation-instance
+      * spends (boundary-rejected); every minting invocation
+      * rejects at the TAG 1 boundary where the source
+      * conditionally accepts (campaign creation, donation
+      * mint/burn); unknown redeemer tags, non-campaign datums
+      * and non-spending purposes reject.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind targets (FC05/CU-008 pattern), bound
+      *    positionally for arm-arity parity; list-typed
+      *    redeemer fields bind as opaque Data leaves (no list
+      *    traversal exists — CBL-25; CU-017 ASSETS precedent).
+       01 WS-BIND-CREATE.
+          05 CR-GOAL            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 CR-RECIPIENT       PIC X(28).
+          05 CR-DEADLINE        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-DONATE.
+          05 DN-AMOUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 DN-CAMP-IN-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 DN-CAMP-OUT-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 DN-DON-OUT-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-WITHDRAW.
+          05 WD-CAMP-IN-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WD-CAMP-OUT-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WD-RECIP-OUT-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WD-DON-INDICES     USAGE DATA.
+       01 WS-BIND-RECLAIM.
+          05 RC-CAMP-IN-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 RC-CAMP-OUT-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 RC-DON-INDICES     USAGE DATA.
+          05 RC-RECL-INDICES    USAGE DATA.
+       01 WS-TOKEN.
+      *    donationTokenName = ByteString.empty (source 151).
+          05 WS-DON-NAME        PIC X(1) VALUE x"".
+       01 WS-MINT.
+          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (probe read)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Action = Constr 0 CREATE | 1 DONATE | 2 WITHDRAW |
+      * 3 RECLAIM (Scalus enum order 76-129); fields as banner.
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe CampaignDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just CampaignDatum; donation UTxOs
+      * carry the 2-field DonationDatum and reject this decode.
+             03 CAMPAIGN-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 TOTAL-SUM   USAGE INTEGER.
+                04 GOAL        USAGE INTEGER.
+                04 RECIPIENT   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 DEADLINE    USAGE POSIX-TIME.
+                04 WITHDRAWN   USAGE INTEGER.
+                04 DONATION-POLICY
+                   PIC X(28) USAGE BYTE-STRING.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-CROWDFUND.
+      *
+      *    1. The campaign datum is required: the source decodes
+      *       the spent campaign input's inline datum and fails
+      *       otherwise ("Campaign input must have script
+      *       credential and inline datum", 274).
+      *    2. CREATE (Constr 0): mint-only action, exact reject.
+      *    3. DONATE (Constr 1): expressible diagnostics, then
+      *       fail-closed keyed to the index-driven continuation
+      *       legs (banner).
+      *    4. WITHDRAW (Constr 2): after the deadline, goal
+      *       reached, recipient signed.
+      *    5. RECLAIM (Constr 3): expressible diagnostics, then
+      *       fail-closed keyed to the donor-refund fold
+      *       (banner).
+      *
+           IF CAMPAIGN-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (CR-GOAL, CR-RECIPIENT,
+                          CR-DEADLINE)
+                       REJECT BECAUSE
+                          "CREATE ACTION IS ONLY VALID FOR MINTING"
+                   WHEN CONSTR 1 (DN-AMOUNT, DN-CAMP-IN-IDX,
+                          DN-CAMP-OUT-IDX, DN-DON-OUT-IDX)
+      *    DONATE (handleDonateSpend, 367-431). Expressible
+      *    diagnostics: the validity range ends before the
+      *    deadline (376-378, strict), the amount is positive
+      *    (381-382), and exactly one empty-name donation token
+      *    is minted under the campaign's declared policy
+      *    (414-416). The continuation legs (385-431) are
+      *    index-driven and gapped; accepting without them
+      *    would let anyone consume the campaign UTxO with no
+      *    continuing output (CBL-28(b)).
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS BEFORE DEADLINE OF CAMPAIGN-DATUM
+                       IF DN-AMOUNT IS NOT GREATER THAN 0
+                           REJECT BECAUSE
+                              "DONATION AMOUNT MUST BE POSITIVE"
+                       END-IF
+                       CALL "value-of-mint-asset"
+                          USING DONATION-POLICY WS-DON-NAME
+                             RETURNING WS-MINT-QTY
+                       IF WS-MINT-QTY IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "DONATION TOKEN MUST BE MINTED"
+                       END-IF
+                       REJECT BECAUSE
+                          "DONATION CONTINUATION NOT EXPRESSIBLE"
+                   WHEN CONSTR 2 (WD-CAMP-IN-IDX, WD-CAMP-OUT-IDX,
+                          WD-RECIP-OUT-IDX, WD-DON-INDICES)
+      *    WITHDRAW (handleWithdrawSpend, 434-505). Expressible
+      *    core: the validity range starts after the deadline
+      *    (443-445, strict), the goal is reached (449-451),
+      *    and the recipient signed (455-457). The index
+      *    uniqueness, lovelace fold, burn count, payout
+      *    output, NFT-presence and withdrawn-continuation legs
+      *    (461-505, 612-618, 652-672) are gapped (banner);
+      *    donation inputs cannot be consumed under this
+      *    artifact anyway (boundary note).
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER DEADLINE OF CAMPAIGN-DATUM
+                       IF TOTAL-SUM OF CAMPAIGN-DATUM IS LESS THAN
+                              GOAL OF CAMPAIGN-DATUM
+                           REJECT BECAUSE "FUNDING GOAL NOT REACHED"
+                       END-IF
+                       VALIDATE SIGNATURE OF RECIPIENT
+                           OF CAMPAIGN-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                   WHEN CONSTR 3 (RC-CAMP-IN-IDX, RC-CAMP-OUT-IDX,
+                          RC-DON-INDICES, RC-RECL-INDICES)
+      *    RECLAIM (handleReclaimSpend, 508-605). Expressible
+      *    diagnostics: the validity range starts after the
+      *    deadline (517-519, strict) and the goal was not
+      *    reached (523-525). The donor-refund fold, list
+      *    guards and continuation legs (529-605) are gapped;
+      *    the source has no signer gate, so the residue would
+      *    let anyone drain every donation UTxO (CBL-28(b)).
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER DEADLINE OF CAMPAIGN-DATUM
+                       IF TOTAL-SUM OF CAMPAIGN-DATUM IS GREATER
+                              THAN OR EQUAL TO GOAL OF
+                              CAMPAIGN-DATUM
+                           REJECT BECAUSE
+                              "CANNOT RECLAIM IF GOAL WAS REACHED"
+                       END-IF
+                       REJECT BECAUSE
+                          "RECLAIM LEDGER POLICY NOT EXPRESSIBLE"
+                   WHEN OTHER
+                       REJECT BECAUSE
+                          "CROWDFUND ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "CAMPAIGN MUST HAVE INLINE DATUM"
+           END-IF.
+       END CONTRACT CU-012-CROWDFUND.

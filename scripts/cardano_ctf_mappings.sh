@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Shared Invariant-0/cardano-ctf upstream-to-CABOL defect mapping.
+#
+# Fields: strict-label | upstream-folder | local CABOL file
+
+cardano_ctf_mappings() {
+  cat <<'EOF'
+ctf-01-sell-nft|01_sell_nft|ctf_01_sell_nft_shared_payment_defect.cabol
+ctf-02-vesting|02_vesting|ctf_02_vesting_defect.cabol
+ctf-03-multisig-treasury|03_multisig_treasury|ctf_03_multisig_treasury_forged_multisig_defect.cabol
+ctf-04-tipjar|04_tipjar|ctf_04_tipjar_unbounded_message_defect.cabol
+ctf-05-purchase-offer|05_purchase_offer|ctf_05_purchase_offer_shared_sale_defect.cabol
+ctf-06-tipjar-v2|06_tipjar_v2|ctf_06_tipjar_v2_token_bloat_defect.cabol
+ctf-07-multisig-treasury-v2|07_multisig_treasury_v2|ctf_07_multisig_treasury_v2_token_escape_defect.cabol
+ctf-08-lending|08_lending|ctf_08_lending_missing_borrower_payment_defect.cabol
+ctf-09-multisig-treasury-v3|09_multisig_treasury_v3|ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol
+ctf-10-king-of-cardano|10_king_of_cardano|ctf_10_king_of_cardano_extra_continuation_defect.cabol
+bank-00-core-invariant|bank_00_core_invariant|bank_00_core_invariant_overdraw_defect.cabol
+bank-01-deposit|bank_01_deposit_vulnerability|bank_01_deposit_owner_takeover_defect.cabol
+bank-02-mutual-exclusion|bank_02_mutual_exclusion|bank_02_mutual_exclusion_increase_branch_defect.cabol
+bank-03-increase-balance|bank_03_increase_balance|bank_03_increase_balance_without_deposit_defect.cabol
+bank-04-lifecycle|bank_04_lifecycle|bank_04_lifecycle_forged_account_defect.cabol
+bank-05-misconfiguration|bank_05_misconfiguration|bank_05_misconfiguration_fake_config_defect.cabol
+bank-06-free-mint|bank_06_free_mint|bank_06_free_mint_extra_account_token_defect.cabol
+bank-07-no-mint-no-problem|bank_07_no_mint_no_problem|bank_07_no_mint_no_problem_token_escape_defect.cabol
+bank-08-self-collision|bank_08_self_collision|bank_08_self_collision_token_escape_defect.cabol
+bank-09-twin-bank|bank_09_twin_bank|bank_09_twin_bank_double_satisfaction_defect.cabol
+bank-10-transfer|bank_10_transfer|bank_10_transfer_negative_second_output_defect.cabol
+bank-11-cheques|bank_11_cheques|bank_11_cheques_unbound_key_defect.cabol
+bank-12-free-pass|bank_12_free_pass|bank_12_free_pass_replay_defect.cabol
+bank-13-almost-there|bank_13_almost_there|bank_13_almost_there_cheque_id_defect.cabol
+EOF
+}

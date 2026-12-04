@@ -1,0 +1,79 @@
+' RECORDED GAP (lane 99 r24): one-shot mint equality C0 needs mint-value projection Ctx.Mint (Currency.hs:92-99); the surface refuses the projection below.
+' unit-id: CU-137-plutus-apps-use-case-currency
+' corpus-row: CC-0137
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Currency.hs
+' source-sha256: 8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28
+' license: Apache-2.0
+' purpose: minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0137-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 26 (`DIM ExpectedMint AS Integer = Ctx.Mint`);
+' the one-shot mint equality named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+CONTRACT FamilyPlutusAppsCurrency
+TARGET PlutusV3
+
+VALIDATOR MintCurrency
+    SPENDING CONTEXT Ctx
+    DIM ExpectedMint AS Integer = Ctx.Mint
+
+    ' One-shot custom-currency minting policy (plutus-apps use case
+    ' "Currency"; module doc Currency.hs:14-15). The policy parameter
+    ' OneShotCurrency (Currency.hs:60-67) fixes (a) a reference
+    ' transaction output, a TxId plus output index, and (b) a map
+    ' from token name to integer amount. curPolicy (Currency.hs:109-113)
+    ' compiles checkPolicy (Currency.hs:86-107) with that parameter
+    ' lifted into the script. Applied to the unit redeemer, the policy
+    ' reads its own currency symbol (Currency.hs:90), folds
+    ' Value.singleton over the amounts map under that symbol
+    ' (currencyValue, Currency.hs:73-77), and requires:
+    ' - C0: the transaction's mint equals that expected value exactly
+    '   (traceIfFalse "C0", Currency.hs:92-99); and
+    ' - C1: the transaction spends the designated reference output
+    '   (spendsOutput, traceIfFalse "C1", Currency.hs:101-105).
+    ' Both legs are conjuncts (Currency.hs:107). Lifting the reference
+    ' output into the script makes the policy one-shot: once that
+    ' output is spent it can never be spent again, so no later
+    ' transaction can satisfy C1 and no more units of the currency
+    ' can ever be minted (Currency.hs:148-152).
+    '
+    ' None of that policy is expressible on this surface. Only the
+    ' SPENDING CONTEXT boundary exists here; the minting purpose is
+    ' the first gap, so this file records the owed policy as unshipped
+    ' REJECT records, not a rewrite of it -- record only; nothing
+    ' ships (see the lane-99-r27 note above). There is no mint-value
+    ' access, no own-symbol projection, no singleton value
+    ' construction or value equality, no map iteration over the amounts (MINTING CONTEXT spells own-policy at-least inspection per probe ABA-20-minting-own.abas, but these constructions do not);
+    ' no transaction-input or spendsOutput access, no (probe ABA-08-ctx-inputs.abas)
+    ' output-reference literals or field access, no parameter
+    ' construct for the lifted OneShotCurrency (PARAMETER in SPENDING
+    ' CONTEXT bodies refuses per refusing probe
+    ' ABA-20-param-select.abas), and no conjunction of two legs
+    ' (AND/OR spell per probe ABA-20-or-and.abas but the
+    ' mintOK/txOutputSpent operands are unreadable here). The
+    ' parameter cannot be relocated into a datum either: no USES
+    ' schema for OneShotCurrency exists and in-file record
+    ' declarations spell (probe ABA-20-infile-type.abas) but carry
+    ' no schema for this shape, and even with the
+    ' amounts and reference output in a datum both legs would still
+    ' need the missing mint and input machinery. The trace labels
+    ' "C0"/"C1" ride along by name only (diagnostics with no policy
+    ' effect); trace emission is unmanifested. The off-chain driver (mintContract,
+    ' mintCurrency, SimpleMPS, Currency.hs:148-193) is wallet code,
+    ' out of scope for an on-chain artifact.
+    '
+    ' Net relation (intended record; nothing ships -- see the lane-99-r27
+    ' note above). The source accepts a mint only when the minted value
+    ' exactly equals the parameter's amounts under its own symbol and
+    ' the designated reference output is spent.
+    REJECT "currency mint policy cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

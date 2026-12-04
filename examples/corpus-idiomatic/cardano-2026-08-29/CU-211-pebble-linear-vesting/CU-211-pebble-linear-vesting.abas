@@ -1,0 +1,109 @@
+' RECORDED GAP (lane 99 r24): claim amount/schedule/continuation legs need Ctx.TxOutputs (index.pebble:42-101); the surface refuses the projection below.
+' unit-id: CU-211-pebble-linear-vesting
+' corpus-row: CC-0211
+' source-repo: HarmonicLabs/pebble
+' source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
+' source-path: examples/linear-vesting/src/index.pebble
+' source-sha256: 8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-211-adabasic
+' reviewer: queued
+
+' Linear vesting of the HarmonicLabs/pebble repo (contract
+' LinearVesting, state Vesting, spend action claim). Funds vest
+' CONTINUOUSLY between start and end rather than unlocking at one
+' deadline: vested(t) = total * (t - start) / (end - start),
+' clamped to [0, total] and rounded down by truncating division.
+' The beneficiary may withdraw vested(t) - claimed, where t is the
+' transaction validity range's finite lower bound and claimed
+' lives in the datum, not the balance. A partial claim must return
+' the remainder to the script under the same schedule with claimed
+' advanced by exactly the amount taken, and exactly one script
+' input may share a continuing output (double-satisfaction guard,
+' counted by payment credential).
+'
+' The locked AdaBasic surface exposes no redeemer access beyond the scalar key views that spell per probe ABA-08-redeemer-key-view.abas
+' bare SELECT CASE variant selection (the claim amount rides in
+' the redeemer), no transaction input/output inspection (ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas) (the
+' own-input lookup, the payment-credential script-input count, the
+' continuation-output search and its exactly-one count), no value
+' or lovelace predicates beyond the attested threshold shapes that spell per probe ABA-20-value-predicate.abas, no integer arithmetic beyond the legacy SELECT bodies that spell per probe ABA-20-let-arith.abas, or clamped
+' division for vested(t), and no inline-datum decode of a
+' continuation output. The entitlement and re-lock legs are the
+' contract's whole point; a signature-only claim would let the
+' beneficiary drain the full UTxO ahead of the schedule, which is
+' an unverified state transition, so the claim arm below is a REJECT
+' record and no partial policy is rendered (ABA-22 rung b record;
+' CU-017 posture).
+'
+' Expressible legs recorded, not rendered: signer membership
+' (ABA-15) and the validity lower-bound projection
+' Ctx.ValidityStart (LD-A3) are exposed, but without the redeemer
+' amount they bound nothing. The source's Finite destructuring
+' rejects an open lower bound (index.pebble:49-52); the locked
+' projection instead maps a finite open bound to t + 1 ms and
+' rejects only infinite or malformed bounds (LD-A3) -- moot now that
+' the unit ships no artifact, recorded as a deviation.
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 82
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.TxOutputs projection (DIM VestingOutputs AS Integer =
+' Ctx.TxOutputs) has no checked lowering. Per the line-1 guard, (probe ABA-08-ctx-outputs.abas)
+' the claim amount/schedule/continuation legs still need
+' Ctx.TxOutputs; the source guard stands. The source accepts a
+' non-empty subset of transactions; no acceptance is claimed
+' here.
+'
+' Schema note: USES VestingDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). Shape: Beneficiary PaymentKeyHash (the
+' source's PubKeyHash); Start and End PosixTime (the source's
+' POSIX-millisecond ints); Total and Claimed Int (lovelace) -- the
+' five-field state Vesting (index.pebble:34-39), fields PascalCased
+' per house style. Requiring and decoding the datum mirrors the
+' source's typed decode: a missing or malformed datum rejects at
+' the DIM, before any policy statement runs.
+
+CONTRACT FamilyPebbleLinearVesting
+TARGET PlutusV3
+USES VestingDatumV1
+
+' Redeemer tag mined from the CABOL translation of this CU
+' (Claim = Constr 0 (WS-AMOUNT)). Arm bodies unchanged.
+TYPE Claim AS CONSTR 0 ()
+
+VALIDATOR LinearVesting
+    SPENDING CONTEXT Ctx
+    DIM VestingState AS VestingDatum = Ctx.Datum
+    DIM VestingOutputs AS Integer = Ctx.TxOutputs
+
+    SELECT CASE REDEEMER
+        CASE Claim
+            ' The source owes this arm: the beneficiary must sign
+            ' (index.pebble:45); amount > 0 (index.pebble:46); the
+            ' validity range's lower bound must be finite
+            ' (index.pebble:52); amount must not exceed
+            ' vested(txEarliest) - claimed, with vested(t) = total *
+            ' (t - start) / (end - start) clamped to [0, total]
+            ' (index.pebble:55-61); exactly one script input may
+            ' share the payment credential (index.pebble:72-73);
+            ' and when anything remains, one continuation output at
+            ' the script address must carry an inline datum equal
+            ' to this state with claimed advanced by exactly amount
+            ' (index.pebble:81-101). Redeemer amount, arithmetic,
+            ' output/value, and continuation-datum access are all
+            ' unexposed, so the arm cannot be enforced.
+            REJECT "claim cannot be verified"
+        CASE ELSE
+            ' The source redeemer has exactly one variant, claim
+            ' (index.pebble:42); CASE ELSE is the sanctioned
+            ' totality spelling (LD-A4) and is unreachable for the
+            ' source's own redeemer type.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

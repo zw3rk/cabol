@@ -1,0 +1,47 @@
+{
+  "format": "cabol-build-log-provenance",
+  "version": 1,
+  "logs": [
+    {
+      "file": "H-build-node-source.log",
+      "source": "/nix/var/log/nix/drvs/z8/dnhnmv3ck6fgc0s10rxg903pimpdj1-nodejs-24.1.0-source.drv.bz2",
+      "derivation": "/nix/store/z8dnhnmv3ck6fgc0s10rxg903pimpdj1-nodejs-24.1.0-source.drv",
+      "bytes": 3138,
+      "sha256": "986ecdf58634d7beb58efa128ba3facc5b04e810d76ee9d82a928002e6e9ba85",
+      "redactions": 0
+    },
+    {
+      "file": "H-build-node-install-executables.log",
+      "source": "/nix/var/log/nix/drvs/cn/cxwib9vy0wr1x61zvlanpj00f6gfmg-nodejs-install-executables.drv.bz2",
+      "derivation": "/nix/store/cncxwib9vy0wr1x61zvlanpj00f6gfmg-nodejs-install-executables.drv",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redactions": 0
+    },
+    {
+      "file": "H-build-monolithic-timeout.log",
+      "source": "/nix/var/log/nix/drvs/j6/csdb8nhxvs4cn61h8d7fc9xwrngchw-cabol-midnight-runtime-1.0.0.drv.bz2",
+      "derivation": "/nix/store/j6csdb8nhxvs4cn61h8d7fc9xwrngchw-cabol-midnight-runtime-1.0.0.drv",
+      "bytes": 4717,
+      "sha256": "bcea4540486c02d9a02bd3651f1f64228a82e3b1b490d5cc4af982677ac65cc6",
+      "redactions": 0
+    },
+    {
+      "file": "H-build-monolithic-pass.log",
+      "source": "/nix/var/log/nix/drvs/4x/rxxif7ca1449dvd9555xpy5amgs06s-cabol-midnight-runtime-1.0.0.drv.bz2",
+      "derivation": "/nix/store/4xrxxif7ca1449dvd9555xpy5amgs06s-cabol-midnight-runtime-1.0.0.drv",
+      "bytes": 5895,
+      "sha256": "5735959e9ab613f827cac26efaa5b6ffee9b4c09b56d1bb1851439acb1e28334",
+      "redactions": 0
+    },
+    {
+      "file": "H-build-split-timeout.log",
+      "source": "/nix/var/log/nix/drvs/6k/b7j9rm8x30cvcpm7n0klrxb521773h-cabol-midnight-runtime-dependencies-1.0.0.drv.bz2",
+      "derivation": "/nix/store/6kb7j9rm8x30cvcpm7n0klrxb521773h-cabol-midnight-runtime-dependencies-1.0.0.drv",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "redactions": 0
+    }
+  ],
+  "scan": "No secret-bearing diagnostics found; raw decompressed Nix logs preserved without edits. Empty logs are recorded as empty rather than reconstructed."
+}

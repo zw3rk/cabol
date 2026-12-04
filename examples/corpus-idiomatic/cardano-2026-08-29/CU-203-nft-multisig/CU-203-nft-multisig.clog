@@ -1,0 +1,123 @@
+% unit-id: CU-203-nft-multisig
+% corpus-row: CC-0203
+% source-repo: lley154/helios-examples
+% source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+% source-path: nft-multisig/pages/index.tsx
+% source-sha256: a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758
+% license: MIT
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0203-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% NFT multisig mint - the Helios `minting nft` policy embedded at source
+% lines 168-196, compiled and attached as the tx witness at lines 201-204:
+% a one-shot, three-of-three multisig-gated single-NFT mint. Policy
+% constants are baked into the script text at mint time: TX_ID and the
+% output index come from the picked wallet UTXO (lines 170-172) and form
+% outputId = TxOutputId(txId, idx); BUYER and SELLER are derived from the
+% mint form's bech32 addresses (lines 142-143); ADMIN is the fixed
+% b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682 (line 144); the
+% token name is the form's `name`, UTF-8-encoded into the asset class
+% (lines 181-184). The conjunctive policy body (lines 177-196): NFT1 the
+% tx mints exactly Value(assetclass(current policy hash, name), 1)
+% (line 188); NFT2 some tx input spends outputId (lines 189-191); NFT3,
+% NFT4, NFT5 the tx is signed by BUYER, SELLER, and ADMIN (lines 192-194).
+% main never reads the redeemer. The surrounding Next.js flow (wallet
+% UTXO pick, min-Ada output, collateral, CIP-721 metadata, buyer/seller/
+% back-end signing, submission; lines 130-307) is off-chain tx
+% construction and adds no further on-chain policy leg.
+%
+% purpose is minting and is preserved.
+%
+% Locked-surface expressibility (r32 rewrite; the r29 CLG-15 gaps are
+% closed by since-attested relations, disposition as in CU-201): 1. Purpose -
+% the minting head minting_script/1 (G8 idiom) narrows to the minting
+% purpose exactly (V3 Minting = Constr 0 [CurrencySymbol]) - non-minting
+% purposes fail the head. 2. NFT1 - tx_info_mint/2, mints_exactly_one/2
+% (G8), tx_mint_asset/3 and the count(tx_mint/3) <= 1 census pin the
+% exact-one (own policy hash, deployed name) check, with the token name as
+% a `:- param` (deployment data, the form's `name`). 3. NFT2 -
+% tx_info_inputs/2 plus input_authority_spent/3 pin the own-outputId
+% consumption check, with the outref as `:- param` deployment relations
+% (mint-time baked constants, lines 170-172).
+%
+% Posture (CLG-17): exact translation. BUYER and SELLER are mint-time
+% parameters: the clauseless deployment relations buyer/1 and seller/1
+% (the CU-019 factory_owner/1 precedent; values fixed at mint time, bound
+% from the sidecar, SUB-PARAM-1); ADMIN is the source constant LD-D4 fact
+% admin/1 with its real 56-hex literal. The token name and the own outref
+% are likewise `:- param` deployment relations (r32). Net acceptance
+% relation (CLG-17): exact on every reachable context - all six battery
+% rows match. Residual: input_authority_spent/3 succeeds on exactly one
+% matching input while the source asks for some input (a ledger-impossible
+% double-spend of the same outref would under-accept here).
+%
+% Skeleton notes (CLG-02): no datum module is imported - a minting policy
+% receives no spent datum and the source declares none (the
+% CU-104/CU-201/CU-084 precedent); the traversal bound is declared because
+% the clause enumerates signatories through tx_signer/2 (CLG-13, fixture
+% line 7). Locked-form artifact: accepted-pending-route per A6.
+
+:- module(cu203_nft_multisig, [nft_multisig_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(nft_multisig_mint/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Signer-test relations consume a key: in and semidet (LD-D3). Deployment
+% relations (out) are bound from the sidecar (SUB-PARAM-1); the outref and
+% token name are the mint-time baked constants (source lines 170-172, 181-184).
+:- predicate(admin/1).
+:- argument(admin/1, 1, payment_key_hash, in).
+:- determinism(admin/1, semidet).
+:- param(buyer/1).
+:- argument(buyer/1, 1, payment_key_hash, in).
+:- param(seller/1).
+:- argument(seller/1, 1, payment_key_hash, in).
+:- param(nft_name/1).
+:- argument(nft_name/1, 1, token_name, out).
+:- param(own_txid/1).
+:- argument(own_txid/1, 1, tx_out_id, out).
+:- param(own_idx/1).
+:- argument(own_idx/1, 1, integer, out).
+
+% r9 (lane 91, :- param): BUYER and SELLER are derived from the off-chain
+% mint form; their values arrive from the deployment sidecar (SUB-PARAM-1)
+% — no literals are fabricated in source (CLG-19.3). The gated legs enforce
+% the applied keys.
+
+% ADMIN is fixed in the source (line 144); pkh/1 validates the 56-hex
+% literal and stores the decoded 28-byte value (LD-D4). buyer/1 and
+% seller/1 are intentionally clauseless deployment relations (see header):
+% no hex literal is fabricated for them.
+admin(pkh('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682')).
+
+% The head exposes the complete outer V3 path: the minting head pins the
+% running policy (source line 188 assetclass under the current policy hash)
+% and fails non-minting purposes; TxInfo grounds the mint, input and signer
+% relations; the never-read redeemer rides as the named ignore _Redeemer
+% (source line 179 takes no datum and main ignores it, CLG-05).
+nft_multisig_mint(
+    script_context(TxInfo,
+                   _Redeemer,
+                   minting_script(Policy))
+) :-
+    tx_info_mint(TxInfo, Mint),
+    mints_exactly_one(Policy, Mint),
+    nft_name(Name),
+    tx_mint_asset(Policy, Name, 1),
+    count(tx_mint(_, _, _), MintEntries),
+    MintEntries <= 1,
+    tx_info_inputs(TxInfo, Ins),
+    own_txid(Txid),
+    own_idx(Idx),
+    input_authority_spent(Ins, Txid, Idx),
+    tx_signer(TxInfo, Buyer),
+    buyer(Buyer),
+    tx_signer(TxInfo, Seller),
+    seller(Seller),
+    tx_signer(TxInfo, Admin),
+    admin(Admin).

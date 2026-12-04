@@ -1,0 +1,83 @@
+(** CU-117 vesting + permissioned oracle (cardano-apexpool
+    opshin-smart-contract-examples, opshin spending validator).
+    The "validator" function
+    (vesting_oracle_fee/vesting/contract.py:51-95). The artifact runs
+    under the locked PasCard surface. PARTIAL: Refund arm exact
+    (contract.py:92-93 datum.source in signatories) over the 6-field
+    VestingParams datum in the opshin 0.14.0 / pycardano 0.9 wire shape
+    (CONSTR_ID default 0; contract.py:4-22); Claim arm
+    with its signatories and fee checks
+    (contract.py:56-91) dropped fail-closed — no case branch for
+    constr 0, so every Claim rejects, including the source-accepted
+    full-valid claim (beneficiary-signed, after deadline, fee paid,
+    oracle info 100 > 50). Datum strictness disclosed: the typed
+    decode rejects the 7-field datum the source accepts by index
+    (source reads datum.source without an arity check, :93). A
+    redeemer outside the declared constructors matches no case branch
+    and rejects, as the source assert False (contract.py:94-95).
+    Battery rows (r32-batteries/CU-117.json, 9 rows): Refund
+    acc-refund-source-signed, acc-refund-source-among-signers accept
+    and rej-refund-beneficiary-signed, rej-refund-unsigned reject,
+    all agreeing with the source; Claim rej-claim-no-oracle and
+    FAILCLOSED-claim-full-valid both reject; redeemer
+    rej-redeemer-constr2 rejects as source.
+
+    unit-id: CU-117-vesting-permissioned-oracle
+    corpus-row: CC-0117
+    source-repo: cardano-apexpool/opshin-smart-contract-examples
+    source-commit: 686fa1a8fa2bb895400044f5a03e1df07d7022ce
+    source-path: vesting_oracle_fee/vesting/contract.py
+    source-sha256: d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61
+    license: unknown
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-117-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
+    ADDENDUM 16) — Refund arm exact; Claim arm dropped fail-closed;
+    compiles and value-matches the source on all 7 non-Claim rows
+    plus 2 FAILCLOSED rows (source-accept full-valid Claim,
+    7-field-datum strictness) (r32-batteries/CU-117.json, pinned pluc,
+    default and -O1: rows acc-refund-source-signed,
+    acc-refund-source-among-signers, rej-refund-beneficiary-signed,
+    rej-refund-unsigned, rej-redeemer-constr2,
+    FAILCLOSED-strict-decode-refund-7field-datum,
+    rej-mint-purpose-twin, FAILCLOSED-claim-full-valid,
+    rej-claim-no-oracle).
+*)
+program VestingPermissionedOracle;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingParams = record
+    source: PaymentKeyHash;
+    beneficiary: PaymentKeyHash;
+    fee_address: Bytes;
+    fee: Integer;
+    deadline: Integer;
+    limit: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingParams;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingParams;
+  case ctx.Redeemer of
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.source));
+      accept;
+  end;
+end.

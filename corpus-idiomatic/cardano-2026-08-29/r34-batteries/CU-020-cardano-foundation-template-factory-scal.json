@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0020",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "9d64adee0f21166d5258eaf2f3e846fa3fee650d",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "converted form refuses instead of shipping the guard-free path",
+  "path": "factory/fullstack/scalus/Factory.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846"
+ },
+ "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .SpentInputHoldsFactoryToken.",
+ "rows": [],
+ "unit": "CU-020-cardano-foundation-template-factory-scal"
+}

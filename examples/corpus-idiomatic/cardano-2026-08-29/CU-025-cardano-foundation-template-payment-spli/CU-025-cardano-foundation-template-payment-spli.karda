@@ -1,0 +1,99 @@
+/ unit-id: CU-025-cardano-foundation-template-payment-spli
+/ corpus-row: CC-0025
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: payment-splitter/onchain/aiken/validators/payment-splitter.ak
+/ source-sha256: e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-025-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the split_payment path below is guard-free on the source's payout
+/ checks (the closed payee set, the equal fee-corrected nets per
+/ payee), so
+/ the pre-gap form REJECTED source-shaped split_payment spends the source ACCEPTS
+/ (value-proven: r34 battery CU-025-cardano-foundation-template-payment-spli.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no output-credential, value-sum or equality traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source split_payment check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-025-cardano-foundation-template-payment-spli.prefail (gap proof vs the pre-gap form) and CU-025-cardano-foundation-template-payment-spli.json (refusal, CLAIM-VERIFIED).
+
+
+
+/ Payment splitter (Cardano Foundation Aiken template, validator
+/ split_payment/spend), translated onto the locked Karda surface.
+/ A shared UTxO pays an equal share of its lovelace to a fixed
+/ payee set; any payee can trigger settlement. The payees list is
+/ a script parameter, so each splitter group has its own script
+/ hash. The spend entry accepts iff both legs hold: every distinct
+/ output payment credential is a payee (closed set, no skimming),
+/ and every payee's fee-corrected net lovelace is equal.
+
+/ Mapping: the locked Karda policy sees only the checked TxInfo and
+/ the decoded spending datum; no sanctioned TxInfo view exposes
+/ transaction inputs, outputs, values, or fee, so neither the
+/ closed-set credential rule (payment-splitter.ak 38-41) nor the
+/ per-payee lovelace sums with fee correction (43-86) nor the
+/ equality of the computed nets (87-94) can be verified in-policy.
+/ The source's declared datum (owner key hash) and redeemer
+/ (message bytes) are themselves never consulted (_datum,
+/ _redeemer), and the source deliberately requires no signature,
+/ so no expressible surrogate guard may be fabricated. The policy
+/ therefore fails closed: the artifact rejects every spend. Net
+/ acceptance relation: strictly STRONGER than the source -- it
+/ accepts nothing where the source conditionally accepts compliant
+/ equal-split transactions, and it accepts no input the source
+/ would reject. Non-spending purposes reject at the combinator's
+/ script-info boundary, realizing the source's else(_) fail
+/ (payment-splitter.ak 102-104). The script_hashes payee parameter
+/ (List<VerificationKeyHash>) has no locked-surface home: the
+/ KRD-19(3) default relocation into the datum module would need a
+/ list-typed constrType field, which is unattested on this
+/ surface, and would move payee selection from script
+/ instantiation to output-datum configuration (a trust-model
+/ change); it is recorded as a capability gap, never fabricated.
+/ The source's two Aiken tests are host-side test code with no
+/ locked-surface counterpart.
+
+imports:`PlutusV3`SplitDatumV1;
+
+/ Pure business logic receives checked TxInfo and SplitDatum values.
+splitLogic:{[tx;datum]
+  / Leg 1 -- closed payee set (payment-splitter.ak 38-41): every
+  / distinct output payment credential must be one of the payees.
+  / Output traversal, payment-credential projection, and the
+  / unique/difference membership test are unavailable on this
+  / surface.
+  / Leg 2 -- equal fee-corrected split (payment-splitter.ak 43-94):
+  / per payee, output lovelace minus (input lovelace minus fee,
+  / when that payee funds the transaction), with every payee's net
+  / equal. Value sums over filtered outputs and inputs, the fee
+  / read, and equality over the computed nets are unavailable for
+  / the same reason.
+  / tx and datum carry the combinator's checked types. Fail closed:
+  / a 0b result rejects every spend of the pooled UTxO.
+  require["split pays equal fee-corrected nets to the closed payee set (recorded gap: no output/value traversal)";
+    SplitPaymentPaysEqualNets[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's spend handler ignores the spent
+/ datum (_datum: Option<Datum>), but the locked combinator always
+/ requires a Just datum of the stated type, so a spend here must
+/ carry a decodable SplitDatum on the spent UTxO -- a recorded
+/ deviation forced by the surface.
+compiledValidator:PlutusV3.spendingValidator[
+  SplitDatumV1.SplitDatum;
+  splitLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

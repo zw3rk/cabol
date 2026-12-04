@@ -1,0 +1,17 @@
+{
+ "unit": "CU-146-plutus-apps-use-case-ping-pong",
+ "corpus_row": "CC-0146",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/PingPong.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending state-machine validator (PingPong.hs:102-104); transition Pinged/Ponged/Stopped x Ping/Pong/Stop (PingPong.hs:88-94); smCheck trivially true, no thread token"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'PingFollowsPongedWithContinuedValue'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare accepts admit wrong-state turns and malformed-datum spends); state gates inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-146.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

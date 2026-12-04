@@ -1,0 +1,111 @@
+(**
+   unit-id: CU-053-cip-113-programmable-tokens-platform
+   corpus-row: CC-0053
+   source-repo: cardano-foundation/cip113-programmable-tokens-platform
+   source-commit: e63fa0af433ee39b2069521c2dd7579e1c919f89
+   source-path: src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+   source-sha256: 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327
+   license: Apache-2.0
+   purpose: minting
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0053-pascard
+   reviewer: queued
+
+   CIP-113 programmable tokens freeze-and-seize blacklist minting policy
+   (validator blacklist_mint, Aiken) under the locked PasCard surface,
+   minting purpose (source `mint` branch, never swapped; the Aiken
+   else(_) fail that rejects every other purpose is pinned by the purpose
+   clause). The source manages a linked list of sanctioned 28-byte key
+   hashes through the BlacklistRedeemer constructors BlacklistInit,
+   BlacklistInsert{key}, BlacklistRemove{key}; this artifact preserves
+   the constructor order BlacklistInit/BlacklistInsert/BlacklistRemove
+   as the wire ABI (source types.ak order 0/1/2). Each branch keeps its
+   expressible guards but fails closed (round 6, PAS-19 rung b — see
+   below). Init: the one-shot spent output reference (source expect
+   list.any(self.inputs, .. == utxo_ref) spelled as the canonical
+   Context.Tx.AuthoritySpent) and the exactly-one origin-token mint
+   (source assets.has_nft(mint, policy, "") on the empty token name,
+   mapped per the CU-201 precedent to Context.Tx.MintsExactlyOne).
+   Insert: the manager signature (source extra_signatories contains
+   manager_pkh) and the exactly-one node-token mint (has_nft on the
+   redeemer key). Remove: the manager signature. The redeemer payload
+   key has no operand channel on this locked surface (PAS-13/PAS-15(3)),
+   and the state-output legs are inexpressible in case arms: the
+   28-byte key length check, the bytearray_lt covering-node order
+   (covering.key < key < covering.next), the exactly-two validated node
+   outputs with updated/inserted datum identities, the remove-side
+   exactly-two node inputs, the single merged output datum, and the
+   burn-exactly-one check (quantity_of == -1; no burn or negative-mint
+   guard is evidenced, PAS-11), plus the init-side origin-node datum and
+   value structure (validate_blacklist_init / validate_blacklist_node_
+   output: empty key, 30-byte 0xff next, ordered node, token name/qty)
+   and the collect_node_ios node input/output collection scan with its
+   address-uniformity expect. Output-datum reads refuse under case
+   dispatch (PAS-30 DON'T), feed only signer/deadline slots (never
+   datum-content or value equality), pin an output index the source
+   never fixes (FindOutput-style search stays closed, PAS-15(8)), and
+   output value structure needs Value access (PAS-15(12)) — so none of
+   these legs can be spelled here. Because the dropped conjuncts feed
+   security (state output: the origin/node outputs the source
+   validates) and a well-formed mint without those outputs is not
+   malformed unread data, the decoding-strictness decision does not
+   cover them (r6 ruling). Every branch therefore carries require
+   Context.Tx.SignedBy(nobody), where nobody is the all-zero 28-byte
+   key hash const — satisfying it needs a key whose blake2b-224 hash
+   is all zeros, which is computationally infeasible — with the
+   PasCard fail-closed idiom, so every mint rejects, including
+   source-valid ones (disclosed). utxo_ref and manager_pkh are validator
+   parameters with no literal anywhere in the source; the literals
+   below are therefore all-zero instantiation placeholders (56-zero
+   manager and nobody consts, 64-zero AuthoritySpent tx id with index
+   0), not source values. Net acceptance relation: strictly stronger
+   than the source on all three branches (fail-closed where the source
+   accepts valid init/insert/remove mints); the single added strictness
+   (transaction-global MintsExactlyOne versus the source per-token-name
+   quantity checks) is not comparable to any dropped leg. A recorded
+   deviation, never a silence.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): all three blacklist arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); node-shape/order/merge checks inexpressible. The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(BlacklistInitNodeValid / BlacklistInsertNodeValid / BlacklistRemoveMergeValid) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic naming 'BlacklistInitNodeValid / BlacklistInsertNodeValid / BlacklistRemoveMergeValid' (measured line:col recorded
+   in CU-053.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-053.json (refusal) + CU-053.prefail.json (conversion evidence).
+*)
+program Cip113BlacklistMint;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  manager: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
+      require(MintsExactlyOne(ctx.TxInfo));
+      require(BlacklistInitNodeValid(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, manager));
+      require(MintsExactlyOne(ctx.TxInfo));
+      require(BlacklistInsertNodeValid(ctx.TxInfo));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, manager));
+      require(BlacklistRemoveMergeValid(ctx.TxInfo));
+      accept;
+  end;
+end.

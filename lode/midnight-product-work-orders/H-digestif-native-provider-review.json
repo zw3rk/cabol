@@ -1,0 +1,49 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-native-provider-review",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "role": "Fresh independent nonauthor provider-selection and guard reviewer",
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+  "sourcePin": "2215b8144cbfed9a8600eb9616875092edacfc29",
+  "base": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "preservation": "Completedauthor worktree reused exclusively for freshreview; original2215 immutablepartial retained, no writer/executor active here. Staticonly until controllergrant; separatebaselinewarmup running in candidate66cwd.",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-NATIVE-PROVIDER-1.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "src/common/**",
+    "src/midnight/backend.ml",
+    "src/midnight/backend.mli",
+    "src/midnight/dune",
+    "src/dune",
+    "**/dune",
+    "dune-project",
+    "dune-workspace",
+    "cabol.opam",
+    "nix/cabol.nix",
+    "flake.nix",
+    "Makefile",
+    "test/midnight_product/digest_provider/**",
+    "lode/midnight-product-work-orders/H-digestif-native-provider-result.json"
+  ],
+  "additionalControllerReadAllowlist": [
+    "lode/midnight-product-work-orders/H-digestif-native-provider.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SUMMARY-DIGEST-MEASUREMENT-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-summary-digest-fb14-large-public-measurement.json"
+  ],
+  "publicDependencyReadAllowance": "ExactinstalledDigestif1.3.0 metadata/publicfiles within /nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/digestif and immutableofficialprimarysource/docs. Metadataocamlfind queries allowed; no executableimports/build/tests.",
+  "requirements": [
+    "Review exact4authorfiles: provider firstdependencyOCaml->C plus comment only, all7existingcommonAPI independentknownvectors/publicPythonhashlib provenance, string/bytes/block-boundary/largeinput/wrongdigest/mutation controls; actualBackend regular/missing/nonregular status fields/legacyMD5 unchanged. No existingtests/algorithms/functions/manifest/readiness/fuel/outputschemas/newC/newdeps/flake change.",
+    "Assess virtualDigestif provider/link-order/bytecode+native/actualconsumer portability constraints. Common alreadyC/Unix; no actualtrackedJS consumer found byauthor, verify boundedconfigevidence. Providerselectaffects allcommon digests/consumers, do notmisstate asMidnight-only orhandoverdigest outputs withoutactualchecks. No handrolledcrypto, onlyexistinglibraryprovider.",
+    "VerdictACCEPT|REVISE|REJECT with scope static-only/native-tests/link verification/timings pending. Characterizationguards are notexpected semanticRED because originaldigestswerecorrect; performanceRED existingall21/900 timeout. Author onlyconstantgeneration allowed, nobuild/runtimeimports/tests yet. Source/guard acceptance can be conditional on separatelygranted samepin paired actualruns; neverclaimspeedup/currentnative/21guard/integration.",
+    "Only NEWassignedJSON write/commit, no sourcechanges/test/build/Node/inspector/SDK/installedSDK/privateprofiles/seeds/state/nativewalletstderr/rawcaptures/cache/network/wallet/proof access, no nestedagents/providerfallback/push/unrelatedsignals. Commitreportonly."
+  ]
+}

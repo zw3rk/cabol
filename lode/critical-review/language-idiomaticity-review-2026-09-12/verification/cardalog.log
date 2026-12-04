@@ -1,0 +1,74 @@
+=== C1-version: cardalog version
+exit=0
+cardalog 0.0.0 (language_id=cardalog)
+
+=== C2-bounded-auth: cardalog compile examples/cardalog/bounded_auth.clog -o /tmp/c2.uplc
+exit=0
+stamp=[RESIDUAL-SC] ok
+
+=== C3-bounded-auth-check: cardalog check examples/cardalog/bounded_auth.clog
+exit=0
+{"schema":"cardalog.lc1a.manifest.v1","route":"bounded-auth","input_file":"examples/cardalog/bounded_auth.clog","source_bytes":639,"source_fingerprint":"65255b7cace3db7e0d70b9844d628269","backend_build_fingerprint":"ba4f4fdc0eb6c7a70e8df281e64829bd","residual_mode":"residual","artifacts":{"pretty_uplc_bytes":61028,"compact_uplc_bytes":40628,"source_map_bytes":21056,"map_digest":"48ee113a24b65f1b0482a53438b7fbeb","map_digest_algorithm":"ocaml-digest","source_count":1,"source_names":["examples/cardalog/bounded_auth.clog"]},"checked_program":{"declarations":[{"name":"tx_signatory","arguments":[{"type":{"kind":"named","name":"payment_key_hash"},"mode":"out"}],"determinism":"nondet","multiplicity
+=== C4-bounded-auth-plan: cardalog plan examples/cardalog/bounded_auth.clog
+exit=0
+{"schema":"cardalog.lc1a.plan.v1","route":"bounded-auth","input_file":"examples/cardalog/bounded_auth.clog","relations":{"allow":"allow_member","deny":"blocked_member","derived":"authorized_now","tx_signatory":"tx_signatory"},"bounds":{"allow":8,"deny":8,"derived":8,"signatories":8},"eligible_keys":["alice","carol"],"scheduled_goals":[{"order":0,"source_index":0,"predicate":"tx_signatory","negated":false,"stratum":0,"binding_before":[],"binding_after":["Key"],"span":{"start":{"filename":"examples/cardalog/bounded_auth.clog","line":16,"column":24},"end":{"filename":"examples/cardalog/bounded_auth.clog","line":16,"column":41}}},{"order":1,"source_index":1,"predicate":"allow_member","negated":f
+=== C5-eval-alice: cardalog eval examples/cardalog/bounded_auth.clog --tx-signer alice
+exit=0
+{"schema":"cardalog.lc1a.eval.v1","route":"bounded-auth","signers":["alice"],"runtime":{"status":"Accept","detail":null}}
+
+=== C6-eval-bob: cardalog eval examples/cardalog/bounded_auth.clog --tx-signer bob
+exit=2
+{"schema":"cardalog.lc1a.eval.v1","route":"bounded-auth","signers":["bob"],"runtime":{"status":"Reject","detail":"error term"}}
+
+=== C7-cost: cardalog cost examples/cardalog/bounded_auth.clog --tx-signer alice
+exit=0
+{"schema":"cardalog.lc1a.cost.v1","route":"bounded-auth","signers":["alice"],"runtime":{"status":"Accept","detail":null},"cost_status":"Uncosted","cpu":null,"memory":null,"reason":"the in-tree evaluator is unmetered; no Cardano execution-unit meter was run","artifacts":{"pretty_uplc_bytes":61028,"compact_uplc_bytes":40628,"source_map_bytes":21056}}
+
+=== C8-legacy: cardalog compile examples/cardalog/legacy/payment_threshold.clog -o /tmp/c8.uplc
+exit=1
+cardalog compile: CLOG-LC2-E-LEGACY: examples/cardalog/legacy/payment_threshold.clog:1:1-1:1: legacy line-oriented surface is not reachable on the default route (use cardalog compile with --flagship or a typed/residual family port)
+
+=== C9-anti-recursion: cardalog compile SCRATCH/langreview/cardalog_anti_recursion.clog
+exit=1
+cardalog compile: CLOG-E2815: SCRATCH/langreview/cardalog_anti_recursion.clog:1:1-1:35: positive recursion on `path` is planned as deferred and is not admitted on the public retained compiler/evaluator route (no unbounded DFS / on-chain Prolog resolution)
+
+=== C10-anti-query: cardalog compile SCRATCH/langreview/cardalog_anti_query.clog
+exit=1
+cardalog compile: CLOG-LC2-E-SHAPE: SCRATCH/langreview/cardalog_anti_query.clog:10:1-10:24: bounded-auth selects its derived authorization rule; source queries are outside this finite route
+
+=== C11-FC03-plan: cardalog plan examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+exit=0
+file=examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+route=general
+stamp=[RESIDUAL-SC]
+
+=== C12-FC03-compile: cardalog compile examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog -o /tmp/c12.uplc
+exit=0
+stamp=[RESIDUAL-SC] ok
+
+=== C13-FC01-narrowing: cardalog compile examples/family/contracts/FC01-vesting/cardalog/port.clog -o /tmp/c13.uplc
+exit=1
+cardalog compile: CLOG-LC2-E-SHAPE: examples/family/contracts/FC01-vesting/cardalog/port.clog:2:1-2:15: bounded-auth selects its derived authorization rule; source queries are outside this finite route
+
+=== C14-FC07-narrowing: cardalog compile examples/family/contracts/FC07-gift-simple/cardalog/port.clog -o /tmp/c14.uplc
+exit=1
+cardalog compile: CLOG-LC2-E-SHAPE: examples/family/contracts/FC07-gift-simple/cardalog/port.clog:2:1-2:15: bounded-auth selects its derived authorization rule; source queries are outside this finite route
+
+=== C15-FC05-dispatch: cardalog compile examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog -o /tmp/c15.uplc
+exit=0
+stamp=[RESIDUAL-SC] ok
+CPS optimizations: 1 substitutions
+
+=== C16-demo-vault: cardalog compile SCRATCH/langreview/cardalog_demo_vault.clog -o /tmp/c16.uplc
+exit=0
+stamp=[RESIDUAL-SC] ok
+CPS optimizations: 1 substitutions
+
+=== C17-flagship-plan-mismatch: cardalog plan --flagship fc01 examples/cardalog/bounded_auth.clog
+exit=1
+cardalog plan: examples/cardalog/bounded_auth.clog:1:1: canonical-source mismatch: the --flagship fc01 route accepts ONLY the retained canonical source fc01_live.clog: this route's plan and lowering are pinned to that exact program, so any edited source cannot take it. To compile a modified policy, use the general route: cardalog compile FILE (no --flagship) First difference from fc01_live.clog is at line 1: "% bounded_auth.clog \226\128\148 native typed bounded-auth authorization (default compile route)."
+
+=== C18-native-retired: cardalog compile examples/cardalog/bounded_auth.clog --native
+exit=1
+cardalog compile: retired option --native (bounded-auth is the default route)
+

@@ -1,0 +1,48 @@
+' FAITHFUL (lane 99 r34 B1, TimeLockDatumV1 rewrite): parameterless
+' vesting over VestingDatum decoded through the mined module.
+' unit-id: CU-041-cardano-foundation-template-vesting-aike
+' corpus-row: CC-0041
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: vesting/onchain/aiken/validators/vesting.ak
+' source-sha256: 88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cc-0041-adabasic
+' reviewer: queued
+'
+' Vesting (Aiken, cardano-templates): the validator takes no
+' parameter and reads VestingDatum (lock_until, owner, beneficiary;
+' vesting.ak:13-20) from the spent UTxO datum, ignoring the redeemer
+' (vesting.ak:25). The spend is accepted exactly when the datum's
+' owner signed, or the datum's beneficiary signed once the validity
+' start passes the datum's lock (vesting.ak:32-38; strict
+' ValidityStart > lock_until per sidan-lab/vodka valid_after). A
+' single script address can host many independent vesting schedules
+' (vesting.ak:9-11), so other-owner, other-beneficiary and
+' other-deadline datums read their own schedule here, as in the
+' source. The mined module TimeLockDatumV1 carries the source wire
+' shape field for field (tag 0: lockUntil PosixTime, owner
+' PaymentKeyHash, beneficiary PaymentKeyHash); the source OR is
+' spelled as IF/ELSE. A missing or malformed datum fails the DIM,
+' matching the source's expect Some and datum cast (vesting.ak:29).
+'
+' Battery: test/adabasic/corpus_batteries/CU-041-cardano-foundation-template-vesting-aike_battery.py
+' (44 original-shaped rows; 44 agree, 0 disclosed).
+CONTRACT VestingSlice
+TARGET PlutusV3
+USES TimeLockDatumV1
+VALIDATOR Spend
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS TimeLockDatum = Ctx.Datum
+    IF ClaimDatum.Owner IN Ctx.Signers THEN
+        ACCEPT
+    ELSE
+        REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+        REQUIRE Ctx.ValidityStart > ClaimDatum.LockUntil
+        ACCEPT
+    END IF
+END VALIDATOR
+END CONTRACT

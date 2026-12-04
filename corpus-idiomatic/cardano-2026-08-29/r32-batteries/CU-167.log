@@ -1,0 +1,46 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-167.json
+unit: CU-167-plinth-plutarch-comparison-voting-hot-co  corpus-row: CC-0167
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Voting/Contracts/Voting.hs", "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlinthPlutarchComparisonVotingHotCo
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.pascar
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-167.params.json
+params sha256: 6b46a9ac249f454ce5f1cb146010274ebad6e0f000eb8a32c7bdfdf45ae3a3d3
+params body: {"params": [{"name": "cs", "data": "581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x5 (post-opt x3, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 5 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x51 (post-opt x25, pre-opt x26); rerun with --verbose for the full list
+row acc-input-holds-nft                      expect=accept default=accept o1=accept OK
+  why: original=accept (input value has (cs,tn)==1 (Voting.hs pfindTNEntry ==1, pvotingValidator)); artifact=accept
+row acc-nft-second-input                     expect=accept default=accept o1=accept OK
+  why: original=accept (panyInputHasNFT over all inputs (Voting.hs panyInputHasNFT)); artifact=accept
+row rej-no-nft                               expect=reject default=reject o1=reject OK
+  why: original=reject (no input has the NFT -> pcheck False -> perror); artifact=reject
+row rej-qty-2                                expect=reject default=reject o1=reject OK
+  why: original=reject (pfindTNEntry demands quantity == 1; 2 fails); artifact=reject
+row rej-wrong-tn                             expect=reject default=reject o1=reject OK
+  why: original=reject (token name differs (pfindTNEntry tn match)); artifact=reject
+row rej-wrong-cs                             expect=reject default=reject o1=reject OK
+  why: original=reject (currency symbol differs (pfindCSEntry)); artifact=reject
+row FAILCLOSED-two-inputs-1-and-5            expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept (source accepts: first input holds exactly 1 (panyInputHasNFT); probe sum is 6 -> rejects (narrowing)); artifact=reject
+row rej-spend-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: original=reject (non-PVotingScript ScriptInfo -> perror (mkVotingValidator _ -> perror)); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (PMintingScript -> perror); artifact=reject
+
+rows_tested=9 accepts_matched=2 rejects_matched=6
+
+RESULT: CLAIM-VERIFIED PARTIAL

@@ -1,0 +1,11 @@
+/ VestingDatumV1.q
+module VestingDatumV1;
+imports:`PlutusV3;
+
+VestingDatum:PlutusV3.constrType[
+  0;
+  `beneficiary`deadline!(
+    PlutusV3.PubKeyHash;
+    PlutusV3.POSIXTime
+   )
+ ];

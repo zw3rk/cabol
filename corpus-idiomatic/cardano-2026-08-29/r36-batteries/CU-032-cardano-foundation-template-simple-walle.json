@@ -1,0 +1,97 @@
+{
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0032",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "3a83e6ce5df2dff0f1f98340266cf6162fdb6744  # r37: was stale, pin fetched",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
+    "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359",
+    "source_lines": {
+      "SimpleWalletTransactions.scala": 88
+    }
+  },
+  "purpose": "spending",
+  "reason": "Datumless anyValidator owner-signature spend matches the source authorization model (SimpleWalletTransactions.scala:35) on original-shaped datum-less inputs; owner pinned as instance 0x literal; 0 wrong-accepts",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
+      "artifact": "accept",
+      "encoder": "no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13); datum None = the only source-compatible shape; def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)",
+      "expect": "accept",
+      "name": "owner-spends",
+      "why": "source model accepts: owner-signed transfer/withdrawAll; owner's signature is the only authorization (SimpleWalletTransactions.scala:35)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 1 [I 9600], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
+      "artifact": "accept",
+      "encoder": "no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape; SimpleWalletTransactions.scala:21-33; def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)",
+      "expect": "accept",
+      "name": "owner-spends-late",
+      "why": "source model accepts: same owner authorization, later validity window; no time policy in source"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [B #78])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #78], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
+      "artifact": "accept",
+      "encoder": "no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (owner-spends-constr-redeemer); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)",
+      "expect": "accept",
+      "name": "owner-spends-constr-redeemer",
+      "why": "source model accepts: no on-chain redeemer exists (SimpleWalletTransactions.scala:11-13); policy ignores redeemer shape"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 []]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [],
+        "tag": 0
+      },
+      "encoder": "no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (owner-spends-with-datum); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)",
+      "expect": "accept",
+      "name": "owner-spends-with-datum",
+      "why": "source model accepts: owner-signed; policy never reads datum (datumless form)",
+      "non_wire": "unwired-probe; SimpleWalletTransactions.scala:7-14"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape; no datum/redeemer schema exists (SimpleWalletTransactions.scala:11-13); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)",
+      "expect": "reject",
+      "name": "stranger-spends",
+      "why": "source model rejects: stranger cannot spend the owner's UTxOs (owner's signature is the only authorization, SimpleWalletTransactions.scala:35)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (unsigned-spends); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)",
+      "expect": "reject",
+      "name": "unsigned-spends",
+      "why": "source model rejects: no owner signature (SimpleWalletTransactions.scala:35)"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 0], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 19000000)]), (B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #78, I 1)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #78, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], I 0)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "artifact": "reject",
+      "encoder": "no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (minting-purpose); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)",
+      "expect": "reject",
+      "name": "minting-purpose",
+      "purpose": "minting",
+      "why": "source defines no minting path (off-chain TxBuilder only, SimpleWalletTransactions.scala:11-13,21-44); artifact pins spending purpose"
+    },
+    {
+      "name": "source-built-no-required-signers",
+      "expect": "accept",
+      "artifact": "reject",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000000], Constr 1 []], Constr 0 [Constr 1 [I 1760000600000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))\n",
+      "datum_shape": null,
+      "encoder": "no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13); empty required-signers is the source-built shape, authorization by witness .sign (SimpleWalletTransactions.scala:31,45); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)",
+      "why": "DISCLOSED DIFF: source-built spends are witness-signed with empty required-signers (.sign, SimpleWalletTransactions.scala:31,45); the witness never appears in txInfo.signatories, so the artifact owner-in-signatories gate (artifact line 54) rejects them. Accept rows populate signatories to exercise the gate."
+    }
+  ],
+  "unit": "CU-032-cardano-foundation-template-simple-walle",
+  "wire": {
+    "cite": "SimpleWalletTransactions.scala:7-14",
+    "shapes": []
+  }
+}

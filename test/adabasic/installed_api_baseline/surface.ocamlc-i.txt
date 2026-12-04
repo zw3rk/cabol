@@ -1,0 +1,143 @@
+type parse_error = { line : int; message : string; }
+val err : int -> string -> ('a, parse_error) result
+val trim : string -> string
+val parse_int : string -> (int, string) result
+val tokens : string -> string list
+val parse_call_expr : string -> (Basic_ir.expr, string) result
+val is_bool_literal : string -> bool
+val parse_dim : string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val parse_type_enum :
+  string ->
+  (Basic_types.type_table -> (Basic_types.type_table, string) result, string)
+  result
+val parse_dim_enum :
+  line_no:int ->
+  string ->
+  Basic_types.type_table ->
+  (Basic_ir.stmt -> Basic_ir.stmt, parse_error) result
+val is_let_assign : string -> bool
+val parse_let_assign :
+  string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val parse_rhs : string -> (Basic_ir.expr, string) result
+val require_of :
+  op:string ->
+  mk_cond:(Basic_ir.expr -> Basic_ir.expr -> Basic_ir.expr) ->
+  lhs:Basic_ir.expr ->
+  rhs:Basic_ir.expr -> cont:Basic_ir.stmt -> Basic_ir.stmt
+val is_datum_ref : string -> bool
+val parse_require :
+  line_no:int -> string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val parse_accept_or_reject :
+  line_no:int -> string -> (Basic_ir.stmt, parse_error) result
+val parse_if_head : string -> (Basic_ir.expr * string list, string) result
+val parse_if_line : string -> (Basic_ir.stmt, string) result
+val is_end_if : string -> bool
+val parse_multiline_if :
+  cond:Basic_ir.expr ->
+  line_no:int ->
+  (int * string) list ->
+  (Basic_ir.stmt * (int * string) list, parse_error) result
+val parse_when_literal : string -> (Basic_ir.expr, string) result
+val parse_terminal_body :
+  (int * string) list ->
+  (Basic_ir.stmt * (int * string) list, parse_error) result
+val parse_evaluate :
+  scrutinee:Basic_ir.expr ->
+  line_no:int ->
+  (int * string) list ->
+  (Basic_ir.stmt * (int * string) list, parse_error) result
+val parse_case_literal : string -> (Basic_ir.expr, string) result
+val parse_select_case :
+  scrutinee:Basic_ir.expr ->
+  line_no:int ->
+  (int * string) list ->
+  (Basic_ir.stmt * (int * string) list, parse_error) result
+val parse_function_def : string -> (Basic_ir.func_def, string) result
+val parse_const : string -> (string * int, string) result
+val parse_for_head :
+  string -> (string * Basic_ir.expr * Basic_ir.expr * int, string) result
+val is_residual_for_opener : string -> bool
+val is_for_opener : string -> bool
+val is_residual_sum_require : string -> bool
+val parse_residual_for :
+  string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val parse_int_list_literal :
+  what:string -> string -> (int list, string) result
+val parse_residual_sum :
+  string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val is_map_dim : string -> bool
+val parse_map_entries : string -> ((string * int) list, string) result
+val parse_map_dim :
+  string ->
+  (Basic_ir.map_decl * (Basic_ir.stmt -> Basic_ir.stmt), string) result
+val is_residual_map_sum_require : string -> bool
+val is_map_lookup_require : string -> bool
+val parse_map_lookup_require :
+  maps:Basic_ir.map_decl list ->
+  string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val parse_residual_map_sum :
+  string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val is_residual_map_for_opener : string -> bool
+val parse_residual_map_for :
+  string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val is_tx_output_dim : string -> bool
+val parse_tx_output_dim :
+  string ->
+  (Basic_ir.tx_output_decl * (Basic_ir.stmt -> Basic_ir.stmt), string) result
+val is_residual_tx_output_sum_require : string -> bool
+val is_residual_sc_outputs_sum_require : string -> bool
+val parse_residual_sc_outputs_sum :
+  string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val parse_residual_tx_output_sum :
+  string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val is_sc_outputs_container : string -> bool
+val parse_residual_for_each_in :
+  maps:Basic_ir.map_decl list ->
+  tx_outputs:Basic_ir.tx_output_decl list ->
+  string -> (Basic_ir.stmt -> Basic_ir.stmt, string) result
+val is_for_each_in_sc_outputs : string -> bool
+val parse_for_each_sc_outputs_head :
+  string -> (int option * (Basic_ir.stmt -> Basic_ir.stmt), string) result
+val take_for_each_in_body :
+  for_var:string ->
+  for_line_no:int ->
+  (int * string) list ->
+  ((int * string) list * (int * string) list, parse_error) result
+val validate_sc_outputs_foreach_body :
+  (int * string) list -> (unit, parse_error) result
+val parse_deferred_total_require : string -> (int, string) result
+val take_for_body :
+  for_line_no:int ->
+  (int * string) list ->
+  ((int * string) list * (int * string) list, parse_error) result
+val build_for_body :
+  (int * string) list -> line_no:int -> (Basic_ir.stmt, parse_error) result
+val parse_program : string -> (Basic_ir.program, parse_error) result
+val pp_operand : Basic_ir.expr -> string
+val pp_cond : Basic_ir.expr -> string
+val pp_stmt : Basic_ir.stmt -> string
+val pp_type_table : Basic_types.type_table -> string
+val pp_functions : Basic_ir.func_def list -> string
+val pp_purpose : Cabol_kernel.Script_context.purpose option -> string
+val pp_consts : (string * int) list -> string
+val pretty : Basic_ir.program -> string
+val legacy_program_outcome :
+  line:int -> message:string -> Cabol_backend.Compile.compile_outcome
+val legacy_surface_retired :
+  filename:string -> string -> Cabol_backend.Compile.compile_outcome
+val parse_and_compile_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  string -> Cabol_backend.Compile.compile_outcome
+val parse_and_compile : string -> Cabol_backend.Compile.compile_outcome
+type eval_context = {
+  eval_signatories : string list;
+  eval_validity_lower : int;
+}
+val default_eval_context : eval_context
+val eval_context_data : eval_context -> Cabol_uplc.Uplc_ast.data
+val parse_and_eval_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?context:eval_context -> string -> Cabol_backend.Eval_reference.t
+val parse_and_eval :
+  ?context:eval_context -> string -> Cabol_backend.Eval_reference.t
+val c01_from_sc_fixture : Cabol_kernel.Sc_fixture.t -> Basic_ir.program

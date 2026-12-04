@@ -1,0 +1,8 @@
+# verify from repo root: shasum -a 256 -c <this file>
+# (paths relative to /Users/angerman/Projects/zw3rk/cabol; corpus source given absolute)
+751a6f5ec52427bf6944fe33cb3d1297f31ce9d2b525cd38e3fdbcbd8febbc05  examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.cabol
+39580743a84f294a3a8bdebfe6fef6a7d353aaefec9351fc97e701f33129f232  examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/SOURCE.md
+25e7f5efe41e2a08ca8905b6b28d01601d4aaf24fbc9a6f9cf7e813cac5fcd3f  examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/LIMITATIONS.md
+9f916e829e7d7648ab4b6710fe736e813c379c23feb296f5a158074098520432  examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/VERIFICATION.md
+7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs
+57f3d364ee91530cb20096bcc09e0ca98c0ef73223f838863677a4c309851879  lode/language-family/corpus-translation-2026-09-17/reviews/w4-r1/CU-141-plutus-apps-use-case-game-cabol/REVIEW.md

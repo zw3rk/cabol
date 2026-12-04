@@ -1,0 +1,35 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-059.prefail.json
+unit: CU-059-charli3-pull-oracle-contracts  corpus-row: CC-0059
+oracle: {"repo": "Charli3-Official/charli3-pull-oracle-contracts", "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335", "path": "validators/oracle.ak", "note": "pinned commit unfetchable from GitHub (404); logic confirmed against HEAD main 2026-11-24 (oracle_manager six arms oracle.ak:252-541: OdvAggregateMsg/AggState, OdvAggregate/RewardAccount, RedeemRewards/RewardAccount, ManageSettings/OracleSettings, ScaleDown x2) + LIMITATIONS.md pascard quotes"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Charli3PullOracleContracts
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-059.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x23, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 16 substitutions
+  CPS optimizations: 28 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-aggregate-msg                       expect=accept default=reject o1=reject MISMATCH
+  why: source accepts (OdvAggregateMsg, AggState) with expired price data + conserved value + account-UTxO spend (oracle.ak:252-264, HEAD main); artifact rejects (zero-key) — MISMATCH proves vacuous
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-059/prog-default.uplc:61:135: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-059/prog-o1.uplc:352:189: Evaluation error: Encountered error term
+row accept-manage-settings                     expect=accept default=reject o1=reject MISMATCH
+  why: source accepts (ManageSettings, OracleSettings) governance actions (oracle.ak:399-474); artifact rejects (zero-key) — MISMATCH proves vacuous
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-059/prog-default.uplc:61:135: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-059/prog-o1.uplc:511:203: Evaluation error: Encountered error term
+row reject-no-evidence                         expect=reject default=reject o1=reject OK
+  why: source rejects: node multisig + median + fee evidence missing (oracle.ak:266-397); artifact rejects
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-aggregate-msg mismatch (default=reject o1=reject)
+  - row accept-manage-settings mismatch (default=reject o1=reject)

@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-154-plutus-apps-use-case-vesting.log
+unit: CU-154-plutus-apps-use-case-vesting  corpus-row: CC-0154
+oracle: {"blob_sha": "80c47c6fa214bd44af86dfaa5923acb013d78725", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "standing refusal at check/compile; the artifact reads datum field `owner`, but VestingDatum declares no such field (karda :108)", "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2826 line 108, column 46-line 108, column 52: unknown datum key `owner`: the declared datum type VestingDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2826 line 108, column 46-line 108, column 52: unknown datum key `owner`: the declared datum type VestingDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,153 @@
+' unit-id: CU-115-teddyswap-uada
+' corpus-row: CC-0115
+' source-repo: teddy-swap/uada-contracts
+' source-commit: b961f5e9b2516d8aff3956af0bdb610c6e33a5a8
+' source-path: uada/onchain/uada.py
+' source-sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a
+' license: unknown
+' purpose: minting/spending/rewarding (multi-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0115-adabasic
+' reviewer: queued
+
+' TeddySwap uADA -- wrapped-ADA staking validator (teddy-swap/
+' uada-contracts, uada/onchain/uada.py). The script is parameterized
+' by a parameter_auth_nft_policy_id and runs under three purposes
+' against one on-chain invariant: the lovelace locked at the
+' script's own credential always backs the "uADA" supply minted
+' under that same script hash, and every mint or burn is coupled to
+' a withdrawal invocation of the script's own staking credential --
+' a staking script runs at most once per transaction, so the supply
+' is updated exactly once (source comments at uada.py:139-141 and
+' :152-153). Fee parameters are read from an authenticated
+' reference input and any charged fee is paid to the configured
+' treasury.
+'
+' Owed policy, by source branch:
+'
+' - Minting (uada.py:138-145): check_withdrawal_invoked
+'   (uada.py:70-80) -- the script's own credential wrapped as a
+'   StakingHash must be a key of tx_info.wdrl, i.e. this very
+'   script must also run as a withdrawal in the same transaction;
+'   that withdrawal leg carries the circulating supply invariant.
+'   Nothing else is checked.
+'
+' - Spending of a UAdaStakingPosition datum with a
+'   WithdrawUAdaStakingPosition redeemer (uada.py:147-162): the
+'   same withdrawal coupling, plus the NFT named by the datum
+'   (UAdaStakingPosition = policy_id + token_name, the token able
+'   to unlock the position; uada/onchain/util.py:37-45) must be
+'   present -- amount > 0, token_present_in_output,
+'   util.py:158-167 -- in the resolved output of the transaction
+'   input at the redeemer's unique_nft_input_index.
+'
+' - Rewarding with a ContractInteractionRedeemer (uada.py:163-213):
+'   own script hash = the staking credential's hash
+'   (get_script_hash, util.py:21-33). Sum the lovelace unlocked
+'   from the script (inputs at the own script credential,
+'   uada.py:37-51) and locked in it (outputs at that credential,
+'   uada.py:54-67); expected_diff = locked - unlocked
+'   (uada.py:178). The mint must carry exactly expected_diff of
+'   token name "uADA" under the own script hash as policy and no
+'   other token name under that policy
+'   (check_mint_exactly_n_with_name, util.py:137-145; a missing
+'   mint entry raises). Then the fee leg: the reference input at
+'   the redeemer's parameter_auth_nft_ref_utxo_index must hold the
+'   parameter auth NFT (Token(parameter_auth_nft_policy_id, b""))
+'   and its datum resolves to UAdaFeeParams (uada.py:18-31:
+'   mint_fee_min, mint_fee_percent Fraction|Nothing,
+'   withdrawal_fee_min, withdrawal_fee_percent, treasury_address,
+'   treasury_out_datum). On burn (expected_diff < 0) the fee is
+'   computed on -expected_diff from the withdrawal fee params,
+'   otherwise on expected_diff from the mint fee params
+'   (uada.py:194-213); compute_fee (uada.py:83-96) takes
+'   max(min_fee, ceil_fraction(percent * volume)), the minimum
+'   alone when the percent is Nothing. Only when the expected fee
+'   reaches 1_000_000 lovelace must the output at the redeemer's
+'   treasury_payout_tx_out_index pay the treasury_address with a
+'   datum equal to treasury_out_datum and at least the expected
+'   fee in lovelace (uada.py:99-116) -- smaller fees are waived.
+'
+' - Every other purpose, datum or redeemer combination asserts
+'   False (uada.py:214-215).
+'
+' None of that policy is expressible on this surface. Only the
+' SPENDING CONTEXT boundary carries this file (ABA-20); the Minting and Rewarding
+' branches stay unrendered -- their withdrawal-coupling, fee and supply-invariant
+' legs exceed the boundary (ABA-20-minting-own.abas), including the withdrawal-map projection, no
+' transaction input, output or reference-input access and no
+' indexed lookup (value predicates are at-least-only, ABA-20-value-predicate.abas); no exact value reads by policy id and token
+' name, no own-script-hash or payment-credential projection
+' (get_script_hash spans all three purposes), no address or
+' output-datum equality, no datum-variant discrimination (the
+' source datum is Union[UAdaStakingPosition, Nothing]), no
+' volume-derived fraction and ceiling quotients, and quantity subtraction, negation
+' and comparison over unreadable value operands; integer arithmetic spells over
+' readable operands only (ABA-20-let-arith.abas); the redeemer
+' variants carry the indices the policy indexes by, and redeemer
+' access is limited to bare SELECT CASE REDEEMER selection
+' (ABA-12, ABA-20), so no field of it can be read. The source
+' defines its datum types in-file (UAdaStakingPosition in
+' util.py, UAdaFeeParams in uada.py); no schema module exists for
+' them on this surface and a stand-in module would fabricate a
+' construct with no source counterpart (ABA-03), so there is no
+' USES and no DIM (the CU-083/CU-104/CU-113 precedent). The
+' parameter_auth_nft_policy_id parameter cannot be carried either:
+' this surface has no sanctioned constant-literal spelling (probe ABA-16-const-key.abas)
+' (ABA-16, ABA-24) and there is no datum record to relocate it
+' into (ABA-24).
+'
+' Recorded gap (ABA-22 rung b): nothing ships — check refuses first (see
+' the gap note), so no fail-closed posture is deployed by this file.
+' The ladder below keeps the source's redeemer discrimination for the one
+' leg this boundary could host: under Spending the source acts only on
+' WithdrawUAdaStakingPosition; spending with any other redeemer (Nothing
+' or ContractInteractionRedeemer) is one of the invalid combinations the
+' source asserts False on (recorded source policy, not shipped behavior).
+' The source accepts (i) a mint exactly when its own staking credential
+' withdraws in the same transaction, (ii) a position spend exactly when that
+' withdrawal coupling holds and the datum-named NFT is present in the indexed
+' spent input, and (iii) a reward invocation exactly when the uADA mint equals
+' the lovelace delta at the script and the owed fee (if 1 ADA or more) reaches
+' the treasury (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2218] at line 135. Needs
+' source guard per the in-body RECORDED GAP comment (lines 131-134):
+' the own-staking-credential withdrawal coupling stays unproven, so no
+' supply or fee transition is authorized. REQUIRE (OwnWithdrawalCount)
+' below names it and is refused; prior accepts-nothing claims withdrawn.
+CONTRACT FamilyTeddySwapUAda
+TARGET PlutusV3
+
+' Redeemer tag mined from the CABOL translation of this CU
+' (ContractInteractionRedeemer = CONSTR 2). The source is
+' rewarding; this shell is spending (see header). Arm bodies
+' unchanged.
+TYPE WithdrawUAdaStakingPosition AS CONSTR 2 ()
+
+VALIDATOR UAda
+    SPENDING CONTEXT Ctx
+
+    ' RECORDED GAP (lane 99 r24): every source arm couples to the
+    ' withdrawal of the script's own staking credential
+    ' (check_withdrawal_invoked, uada.py:70-80). No withdrawal-map
+    ' projection exists on this surface.
+    REQUIRE Ctx.OwnWithdrawalCount >= 1
+    SELECT CASE REDEEMER
+        CASE WithdrawUAdaStakingPosition
+            ' Spending leg (uada.py:147-162). Owed and unverifiable
+            ' here: the withdrawal coupling of the own staking
+            ' credential, the datum decoding as UAdaStakingPosition
+            ' rather than Nothing, and the datum-named NFT
+            ' (policy_id, token_name) present in the spent input at
+            ' the redeemer's unique_nft_input_index.
+            REJECT "staking position withdrawal cannot be verified on this surface"
+        CASE ELSE
+            ' Spending with any other redeemer is one of the
+            ' combinations the source asserts False on
+            ' (uada.py:214-215).
+            REJECT "invalid purpose, datum or redeemer combination"
+    END SELECT
+END VALIDATOR
+END CONTRACT

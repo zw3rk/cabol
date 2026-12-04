@@ -1,0 +1,432 @@
+{
+  "format": "cabol-midnight-final-installed-execution-plan",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "PREPARED_NOT_RELEASED_NOT_EXECUTED",
+  "task": "One final native compiler and fresh installed/offline/SDK/replay/devnet qualification",
+  "authoring": {
+    "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "controllerBase": "b68580d86",
+    "writeAcl": [
+      "lode/midnight-product-work-orders/H-final-installed-execution-plan.json"
+    ],
+    "actions": "Static tracked source/public report reads and this new JSON only. No builds, tests, Nix, Docker, network, wallet, provider or native execution. No original checkout edits, private/cache/live-log/binary reads, nested agents or push. Root granted exact-document Git commit after its status commit0a26 and this plan JSON/diff check."
+  },
+  "sourceIdentity": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+    "frozenHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "compilerFileset": {
+      "src": "dddb6be00e45ccb201c99f15bad6c17c835eb429",
+      "dune-project": "c764da44f8c3028a13eb2db08c6f920eb9f856db",
+      "cabol.opam": "9510749c9145a94985fb31a0641a02bf08f42f21"
+    },
+    "evaluatedDerivation": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "evaluationStatus": "Reported read-only evaluation only; build NOT RUN at plan preparation.",
+    "nativeOutput": null,
+    "identityRule": "Record actual launch HEAD. Later documentation or approved test-only Ast_printer consumer changes do not require a second native build if src/dune-project/cabol.opam, Nix recipes, flake and lock remain identical. Require exact relevant input equality, not an unnecessarily fixed documentation HEAD. Any compiler/build input change requires reevaluation and amended plan; never relabel old receipts."
+  },
+  "releaseDependencies": [
+    "Root reviews and releases concrete controller execution controls; this plan grants no execution.",
+    "Current all21 job session51270/PID11968 must be terminal and its owned group independently absent before any heavy work. Do not inspect its live files or interfere with it. Root owns result and scheduling.",
+    "Root records disposition of all21 and installed-common correction/gate. These remain independent mandatory closeout requirements; this plan does not declare them passed or waive them.",
+    "Verify relevant source/build/driver/fixture pins before launch and again after terminal. Read metadata only for unknown/untracked files.",
+    "Fresh five-minute load below40 immediately before each heavy gate and before opening its logs; one root-owned heavy process only.",
+    "Root binds public PATH, Nix client HOME reference, exact final native output, and established input reference names; reject unfilled placeholders. Existing acceptance profile and witnesses are driver-only reads.",
+    "Before replay/devnet root confirms previously authorized local prover/services remain available using its permitted scope; do not start Docker, reconfigure services, fund wallets or invent transactions in this plan. Devnet release is limited to the existing production42-step workflow."
+  ],
+  "paths": {
+    "attemptRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first",
+    "newCompilerOutLink": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004/build/midnight-product-final-130-first-cabol",
+    "publicLogs": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs",
+    "publicEvidence": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-evidence",
+    "privateState": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/private-state",
+    "allocation": "Root must require the new attempt root and out-link absent, then create owned public directories and private-state0700. These paths were not inspected or created by the plan author. If occupied, preserve them and amend to a new attempt suffix; never remove/reuse evidence. All gates share this new state root so SDK can find the exact fresh offline runId bundles. Each acceptance run still creates its own fresh UUID workspace.",
+    "privateBoundary": "Model never lists, reads, hashes or copies private-state, profiles, seed/password/witness/scenario contents, SDK raw output, encrypted proofs, or public-tool-cache. Existing driver may consume these references internally. No generated key or private artifact is moved into lode."
+  },
+  "acceptancePublicEnvironment": {
+    "PATH": "<ROOT_BOUND_PUBLIC_TOOL_PATH>",
+    "MIDNIGHT_RUNTIME_OUTPUT": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "MIDNIGHT_ACCEPTANCE_INSTALLED_CLI": "<FINAL_NATIVE_STORE_OUTPUT>/bin/cabol",
+    "MIDNIGHT_ACCEPTANCE_NETWORK": "devnet",
+    "MIDNIGHT_ACCEPTANCE_PROFILE": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/devnet.json",
+    "MIDNIGHT_ACCEPTANCE_STATE_DIR": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/private-state",
+    "MIDNIGHT_ACCEPTANCE_PUBLIC_TOOL_CACHE": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-tool-cache",
+    "MIDNIGHT_ACCEPTANCE_BOARD_SOURCE": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004/examples/midnight/privacy_bulletin_board.cabol",
+    "MIDNIGHT_ACCEPTANCE_SCALAR_SOURCE": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004/test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol",
+    "MIDNIGHT_ACCEPTANCE_OUTPUT_DIR": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-evidence",
+    "MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-evidence/offline.json",
+    "MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-evidence/replay.json"
+  },
+  "referenceAuthority": {
+    "source": "Root message: existing path names verified from taskroot metadata only; established prior-authorized references.",
+    "privateDriverInputs": [
+      "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/witness.json",
+      "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/scenarios/board.json",
+      "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/scenarios/scalar.json",
+      "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/devnet.json",
+      "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/wrong-witness.json"
+    ],
+    "publicToolCache": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-tool-cache",
+    "cacheRule": "Pass --public-tool-cache through existing Make export only. No cache inspection, hashing, copying or default ambient XDG inheritance.",
+    "publicToolProfile": "Installed wrapper uses unchanged Nix tools2i04; explicit devnet profile selects devnet. Do not substitute the wrapper default preprod profile.",
+    "toolManifest": "/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/tools.json",
+    "toolManifestSha256": "d9b2bd5846c58a142f3a8ec365ea5b11074c0e1bfc88f402f63df96f9a065e85",
+    "toolPinSource": "H-final-configured-source-execution.json publicPins; no tool binary/profile contents read in this task."
+  },
+  "commands": [
+    {
+      "id": "native",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+      "dependsOn": [
+        "controller-release",
+        "prior-owned-job-terminal-and-group-absent",
+        "source-and-build-pins-match"
+      ],
+      "argv": [
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "build-midnight-product",
+        "MIDNIGHT_COMPILER_OUTPUT=build/midnight-product-final-130-first-cabol"
+      ],
+      "environment": {
+        "PATH": "<ROOT_BOUND_PUBLIC_TOOL_PATH>",
+        "HOME": "<EXISTING_NIX_CLIENT_HOME_REFERENCE>"
+      },
+      "bounds": {
+        "existingRecipeSeconds": 900,
+        "killGraceSeconds": 30,
+        "controllerSeconds": 940,
+        "nixMaxJobs": 1,
+        "nixCores": 1,
+        "duneJobs": 1
+      },
+      "recipeArgv": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "nix",
+        "build",
+        "--max-jobs",
+        "1",
+        "--cores",
+        "1",
+        ".#cabol",
+        "--out-link",
+        "build/midnight-product-final-130-first-cabol"
+      ],
+      "logs": {
+        "stdout": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/native.stdout",
+        "stderr": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/native.stderr"
+      },
+      "outputBinding": "Root records actual derivation/output/wrapper and real compiler identities after terminal and independently absent group. Require expected derivation912 and runtimevi0 closure. Set FINAL_NATIVE_STORE_OUTPUT from this result; never from an older symlink/report. No output store path is inferred here."
+    },
+    {
+      "id": "installed-offline",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+      "dependsOn": [
+        "native"
+      ],
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-install"
+      ],
+      "environmentBase": "acceptancePublicEnvironment",
+      "environmentAdditions": {
+        "MIDNIGHT_ACCEPTANCE_OUTPUT": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-evidence/offline.json"
+      },
+      "controllerSeconds": 940,
+      "logs": {
+        "stdout": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/installed-offline.stdout",
+        "stderr": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/installed-offline.stderr"
+      },
+      "childPrivacy": "Capture only unchanged Make/driver public output. CLI/SDK raw output remains private inside production driver. Never read generated private-state files."
+    },
+    {
+      "id": "sdk",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+      "dependsOn": [
+        "installed-offline"
+      ],
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "180",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-sdk"
+      ],
+      "environmentBase": "acceptancePublicEnvironment",
+      "environmentAdditions": {},
+      "controllerSeconds": 200,
+      "logs": {
+        "stdout": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/sdk.stdout",
+        "stderr": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/sdk.stderr"
+      },
+      "childPrivacy": "Capture only unchanged Make/driver public output. CLI/SDK raw output remains private inside production driver. Never read generated private-state files."
+    },
+    {
+      "id": "replay",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+      "dependsOn": [
+        "installed-offline",
+        "sdk"
+      ],
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-replay"
+      ],
+      "environmentBase": "acceptancePublicEnvironment",
+      "environmentAdditions": {
+        "MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/witness.json",
+        "MIDNIGHT_ACCEPTANCE_SCENARIOS": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/scenarios/board.json",
+        "MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/scenarios/scalar.json",
+        "MIDNIGHT_ACCEPTANCE_OUTPUT": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-evidence/replay.json"
+      },
+      "controllerSeconds": 940,
+      "logs": {
+        "stdout": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/replay.stdout",
+        "stderr": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/replay.stderr"
+      },
+      "childPrivacy": "Capture only unchanged Make/driver public output. CLI/SDK raw output remains private inside production driver. Never read generated private-state files."
+    },
+    {
+      "id": "devnet",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+      "dependsOn": [
+        "installed-offline",
+        "sdk",
+        "replay",
+        "controller-live-devnet-release"
+      ],
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-devnet"
+      ],
+      "environmentBase": "acceptancePublicEnvironment",
+      "environmentAdditions": {
+        "MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/witness.json",
+        "MIDNIGHT_ACCEPTANCE_SCENARIOS": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/scenarios/board.json",
+        "MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/scenarios/scalar.json",
+        "MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/profiles/wrong-witness.json",
+        "MIDNIGHT_ACCEPTANCE_OUTPUT": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-evidence/devnet.json"
+      },
+      "controllerSeconds": 940,
+      "logs": {
+        "stdout": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/devnet.stdout",
+        "stderr": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/final-installed-130-first/public-logs/devnet.stderr"
+      },
+      "childPrivacy": "Capture only unchanged Make/driver public output. CLI/SDK raw output remains private inside production driver. Never read generated private-state files."
+    }
+  ],
+  "preservedDefaults": {
+    "MIDNIGHT_BUILD_TIMEOUT_SECONDS": 900,
+    "MIDNIGHT_TEST_TIMEOUT_SECONDS": 180,
+    "MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS": 1800,
+    "MIDNIGHT_ACCEPTANCE_TOTAL_TIMEOUT_SECONDS": 14400,
+    "maxEvidenceAgeSeconds": 86400,
+    "explanation": "Use the accepted external900+30 envelope for install/replay/devnet. Preserve production inner1800 command /14400 total request defaults and tighter installed/SDK180+10 bounds. No fixture/assertion/corpus/deadline changes; timeout is inconclusive, never PASS. Native recipe already has900+30; controller940 cap owns the wrapper. No inherited MAKEFLAGS/test filters/NODE_OPTIONS/NODE_PATH/credentials."
+  },
+  "controlRequirements": [
+    "Controller launches with a constructed allowlist environment and explicit argv, stdin closed, new session/process group, owned PID recorded before waiting. Never dump ambient environment.",
+    "Track each child/owned group and wall-clock elapsed time. Preserve complete public stdout/stderr in new files; stream public progress instead of tail-only logs. Never save raw private CLI/SDK output.",
+    "After terminal, root independently checks owned group absence before reading completed public logs/reports. On timeout/error preserve evidence and stop dependent commands; only terminate explicitly owned descendants. Never signal unrelated processes or services.",
+    "Controller validation must use unchanged production validate_gate_report, confirm required exact row sets/pins and expected failures, and preserve raw public reports and their digests. Do not replace failed output with edited success.",
+    "Use structured environments; placeholder expansion is a controller data binding operation, not shell evaluation. No aggregate shell argument strings from profile content."
+  ],
+  "expectedQualification": {
+    "installed-offline": {
+      "installedTests": 11,
+      "installedFailures": 0,
+      "installedSkips": 0,
+      "singleton": "PASS",
+      "pollingCleanup": "PASS",
+      "offlineSteps": 12,
+      "offlineProofs": 0,
+      "offlineTransactions": 0,
+      "note": "Single existing test-midnight-product-install target includes runtime11 prerequisite. No separate duplicate runtime invocation. Complete automatic serializer/keygen and integrity/relocation/failed-rebuild controls retain production expected exits."
+    },
+    "sdk": {
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "note": "Production helper rechecks both exact fresh offline bundles with current installed CLI and verifies pinned runtime files. Public stdout is helper result, not raw Node TAP. No wallet/proof/submission."
+    },
+    "replay": {
+      "steps": 18,
+      "realVerifiedProofs": 3,
+      "transactions": 0,
+      "prerequisites": [
+        "new offline.json"
+      ],
+      "note": "Require bound board/scalar scenarios, all positive and negative cases, and proof attestations from this run. Never promote older proofs."
+    },
+    "devnet": {
+      "steps": 42,
+      "distinctConfirmedTransactions": 5,
+      "reads": 9,
+      "laterStatusResumeObservations": 3,
+      "prerequisites": [
+        "new offline.json",
+        "new replay.json"
+      ],
+      "note": "Production driver supplies --live and carries existing deploy/post/clear/scalar-set/rejection/recovery workflow. All row identities, expected exits, pass flags, owned-group cleanup and current source/CLI/tool pins must validate. No ad hoc transaction logic."
+    }
+  },
+  "runtimeCarryForward": {
+    "decision": "Retain independently accepted runtime195 at exact unchanged vi0; no runtime rebuild or195 rerun. Install target repeats11 as its existing prerequisite for this fresh chain. SDK6 is bundle-dependent and must rerun.",
+    "output": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "dependencies": "/nix/store/hrixkm201w4ykz24lc939fj1rxxmk8ky-cabol-midnight-runtime-dependencies-1.0.0",
+    "acceptedRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+    "closureGitPins": {
+      "runtime/midnight": "8a4497529d08d3898f0fa3d2dae774880d17b7c3",
+      "nix/midnight-runtime.nix": "ce45af9fe9ae3a1dfd33cd9e69a696a72a13afa8",
+      "flake.nix": "60d5a37cfdbe19ecb3e251ed74a8128251614576",
+      "flake.lock": "1cb5920f39c97062d434fb363871461c2282ab46"
+    },
+    "makeRecipeSha256": {
+      "test-midnight-product-node": "2d260018d1ba3ac62cc5149c3d0b6f486ec7da07b7be7b2f405134472af0f427",
+      "test-midnight-product-installed": "713cd58cf2304b7e384fa6e5d89b67a43141f17bf095a4877346ba71c3f0b463"
+    },
+    "sourceTreePins": {
+      "runtime/midnight": "8a4497529d08d3898f0fa3d2dae774880d17b7c3",
+      "test/midnight_product/abi": "435e7dab58c88607e25da8d3c5ac1cb159607ee9",
+      "test/midnight_product/runtime": "49dd99eba66beffa8393f2ff5e2930d20214221b",
+      "test/midnight_product/deploy": "25a245fdf6f375119f2f95ef1fd205871257a75a",
+      "test/midnight_product/contract-ops": "2a82e80165a9ed392685d318f8982d48ce4b6d08",
+      "test/midnight_product/installed": "55a0deb7de4c3939440d17dad85d5ab977c97bf3",
+      "test/midnight_product/fixtures": "c542c9f011a0bdb2a2ce8e00cb4be37a7e049d9c"
+    },
+    "limit": "Root must bind final compiler wrapper to exactvi0/platform/closure. Any changed runtime/dependency/loader/fixture/selected recipe invalidates scoped carry until reviewed."
+  },
+  "publicPins": {
+    "src": {
+      "gitObject": "dddb6be00e45ccb201c99f15bad6c17c835eb429"
+    },
+    "dune-project": {
+      "gitObject": "c764da44f8c3028a13eb2db08c6f920eb9f856db",
+      "sha256": "9a6558f53bc4714e3427d6df4a6b0e80cb635bf3013df665463ae07a56344526"
+    },
+    "cabol.opam": {
+      "gitObject": "9510749c9145a94985fb31a0641a02bf08f42f21",
+      "sha256": "8bc9441c926895c6355087f7a702132264c027dbe287aec7aa1a1bfd397df0d9"
+    },
+    "runtime/midnight": {
+      "gitObject": "8a4497529d08d3898f0fa3d2dae774880d17b7c3"
+    },
+    "nix/cabol.nix": {
+      "gitObject": "929d95364f5404e25351d42399f6267b095cf830",
+      "sha256": "53e92ab256c96990f4cf18813256c8cc5ca4294c5c5ee64b19416a3a7b0529c7"
+    },
+    "nix/midnight-runtime.nix": {
+      "gitObject": "ce45af9fe9ae3a1dfd33cd9e69a696a72a13afa8",
+      "sha256": "626db32d8e725b9543ade456f9ab17a5c0c19191b6f6be20aaaea635453cf55b"
+    },
+    "nix/midnight-tools.nix": {
+      "gitObject": "30b2a8b9d41b3863e3f9a6cd9deabaeb47b76407",
+      "sha256": "0a79f17978229eab9d88ee47ada24da8895cd6993c6d135ea65a265a58f9b733"
+    },
+    "flake.nix": {
+      "gitObject": "60d5a37cfdbe19ecb3e251ed74a8128251614576",
+      "sha256": "ee5769caf5d45d41c9baa5491f85dfb3dcd7445a492fe3a75caa3de5d5ec5545"
+    },
+    "flake.lock": {
+      "gitObject": "1cb5920f39c97062d434fb363871461c2282ab46",
+      "sha256": "3c3474aa2edb187a0af6d462287c66efa4392ae8730716a6c037e86a3cc7e926"
+    },
+    "Makefile": {
+      "gitObject": "8a8a4925f67b23fcc9a65ba50c9f424d3e8376c7",
+      "sha256": "72d7617d9c4560c19c2f67fcbe7ffce558f17dec7d9998f932db67813f1f3021"
+    },
+    "scripts/test/midnight_product_acceptance.py": {
+      "gitObject": "942eb82d85a7ff278616dcdc47db95fcafdac0ad",
+      "sha256": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201"
+    },
+    "scripts/test/midnight_product_sdk.py": {
+      "gitObject": "571e40b83f2c146b27ee885793caf1a17a09d9a6",
+      "sha256": "f117d2f6edc54c80095b09e60207a2e34167e111b578391c9a4d51b812ffd8d0"
+    },
+    "scripts/test/midnight_product_installed.sh": {
+      "gitObject": "ee115cd7daeca5d1aca8483d802056c204baf0f7",
+      "sha256": "9d608a5968357c98ba1e1080a1192f70c0207bb6c0527e52313835496f90fa5b"
+    },
+    "test/midnight_product/installed": {
+      "gitObject": "55a0deb7de4c3939440d17dad85d5ab977c97bf3"
+    },
+    "test/midnight_product/deploy/sdk-prepare.test.mjs": {
+      "gitObject": "678c4ddeb4070ef33b7f3feb7d04f0d420dbb749",
+      "sha256": "7dfc7aca56b2d3d4604ac1aa5c694a5e71e173fa0d14ca098ddbca9ab13511ab"
+    },
+    "test/midnight_product/contract-ops/sdk-offline.test.mjs": {
+      "gitObject": "7e0215b1c20287eb3af2027d5001a272d1f12fcf",
+      "sha256": "7bc47540050109e97932a988884fd3a071838bf6ed4f125f61db5151fcf686fe"
+    },
+    "test/midnight_product/runtime/sdk-local-outcome.test.mjs": {
+      "gitObject": "266fb25fcfc115a27e4cfc642768cb96166742fc",
+      "sha256": "57307a88f20eba24b769ed316e999871fb68d275d6accf9312802ca49e95119b"
+    },
+    "test/midnight_product/runtime/test-lock-loader.mjs": {
+      "gitObject": "d664ba45cc3c995000b6bb94730971a4c9c60cef",
+      "sha256": "1d1b50d6af514887c33489d9af231b98902e54485c253ff2b9fabc80f2cf64b6"
+    },
+    "examples/midnight/privacy_bulletin_board.cabol": {
+      "gitObject": "7e7d3af40c81c3b3c024df51a61f7e2cfe316bd9",
+      "sha256": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f"
+    },
+    "test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol": {
+      "gitObject": "262836a9a770b993e6a7543d409f585146c58cac",
+      "sha256": "0bdabe57c1fd9597ec47e7cc621766c721a07a77a630fd60c279e3d25b2256dc"
+    },
+    "test/midnight_product/fixtures/protocol-v1.json": {
+      "gitObject": "4dcf82c874c3a566aafaaf339db316fe7dd5c123",
+      "sha256": "1b04cab0f2ebb0cf6cc7bc3dfb6e2bc827d4561fe97e3d63807b9bdc0090a44b"
+    }
+  },
+  "historicalPatternOnly": {
+    "native": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-native-build.json",
+    "installedProof": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-installed-proof-qualification.json",
+    "devnet": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-devnet-qualification.json",
+    "independentAcceptance": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CAPTURED678-PREREQUISITES-1.json",
+    "scope": "These accepted wq/vi0/a83 results justify existing driver choices and counts only. No old report is a prerequisite for this new compiler. Fresh reports must bind actual new immutable CLI, current source digests and exact protocol pins."
+  },
+  "nonClaims": [
+    "No execution released or performed by this plan.",
+    "No final installed-common or all21 qualification implied.",
+    "No preprod readiness, funding, smoke, mainnet support or visual QA claimed. Preprod is separately conditional and uses its own new offline/SDK/replay chain.",
+    "No cryptographic implementation, new private fixture, compiler/test assertion change, provider dispatch, original checkout integration or push."
+  ],
+  "staticVerification": {
+    "instructionsRead": [
+      "AGENTS.md",
+      "USAGE.md",
+      "lode/STATE.md",
+      "lode/GAPS.md",
+      "lode/ROADMAP.md",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+      "lode/midnight-product-work-orders/H-remaining-gates-current.json",
+      "lode/midnight-product-work-orders/H-remaining-gates-runbook.json"
+    ],
+    "contextDiscovery": "Tracked repository inventory lists root AGENTS.md and no CONTEXT.md or deeper applicable instructions; prior accepted audit confirms same.",
+    "method": "Read tracked public Make/Nix/Python/shell source, historical public JSON qualifications, and Git tree/blob metadata. Compared frozen source Makefile and three production drivers plus nix/cabol.nix against working public text: all match. No scripts imported or executed."
+  }
+}

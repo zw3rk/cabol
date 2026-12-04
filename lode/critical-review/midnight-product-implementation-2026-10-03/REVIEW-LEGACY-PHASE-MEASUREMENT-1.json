@@ -1,0 +1,327 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-phase-measurement-review",
+  "reviewer": {
+    "provider": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "role": "Independent nonauthor reviewer"
+  },
+  "verdict": "ACCEPT",
+  "scope": "Accept the bounded public wholecompiler off/on characterization evidence and one completed inclusive elapsed sample. This is not an optimization, root-cause finding, readiness/proof pass, or new source/SDK/native/live gate qualification.",
+  "sourcePin": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+  "reviewHeadBeforeReport": "714d972812f1256ff763084ca322607a5a4e7306",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-measurement-review-20261004",
+  "branch": "midnight/legacy-phase-measurement-review-20261004",
+  "workOrder": "lode/midnight-product-work-orders/H-legacy-phase-measurement-review.json",
+  "blockingFindings": [],
+  "verificationMode": {
+    "instructions": "Read exact work order and root CLAUDE.md; AGENTS.md is its symlink. No CONTEXT.md or nested instructions found in the checked working-path ancestry. The bounded allowlist excludes broader project snapshots.",
+    "independent": "Read-only Git identity checks; Python standard-library analysis of allowlisted repository JSON, archived public fixed-fixture compiler stdout/stderr, and source. Decimal arithmetic uses the six-decimal printed rows. No project code or test module was imported or run.",
+    "reportedOnly": "Compiler binary SHA256, process exit codes, command wall clock, artifact file hashes/sizes and owned-group absence are controller-recorded facts. The reviewer independently compared their recorded inventories and recomputed numeric totals, but did not read the outside artifact trees, executable, original failed-attempt logs, or process table.",
+    "inspectedSourceBlobsEqualSourcePin": {
+      "src/cabol.ml": "f7a80cc6b5e4fc1e8060f76c41d51d7ddb55a792",
+      "src/midnight/backend.ml": "76e72dad2e921dabb1c974b4871d3c11e787a0e2",
+      "src/midnight/phase_timings.ml": "72b87b9e5609abfa6e5d3d56b2a83b676d297376",
+      "src/midnight/phase_timings.mli": "30fa6134b41debb041fea46be2415474f5761b27",
+      "src/midnight/midnight_js_package.ml": "415cb97c658f5a93f9f1a9134fd7c27589186d3f",
+      "src/common/sha256.ml": "e812a196e3ee38d341764d627b78479374fd8979",
+      "scripts/test/midnight_product_acceptance.py": "942eb82d85a7ff278616dcdc47db95fcafdac0ad",
+      "examples/midnight/r7_dyn_if_defer.cabol": "40d52f62f7bd5a56a6bba664fa98630f224c9196",
+      "test/golden/midnight/map_insert_abi/map_insert_abi.cabol": "f3105c8327c4876c1e5c8379c20e71b02532553a"
+    },
+    "controllerRecordedCompilerSha256": "91485f3efef2c2d01cc9a28d6c0d309780fdd181cde5740170352465c907003e",
+    "sourceSha256": {
+      "tiny": "9fde8d05563ed073f375fef6cba6e9adebe98c21bc03e6c8ae15b9f25b0fb884",
+      "large": "e52d28f26e13fe78f37bf2132bcf0a1bba4c68adac9148879e68568fece6471a"
+    }
+  },
+  "archivedPublicLogs": {
+    "characterization-off": {
+      "stdoutBytes": 148487,
+      "stderrBytes": 733,
+      "stdoutSha256": "7cb9dd1eeb929a75ae9ee19e630204fb2f2e7c57df782574ffa599af564aa32d",
+      "stderrSha256": "83ee6bfa62f17ce89490573d0bdddef99c1900f1da47c20a36dc88a588331a8f",
+      "stderrWithoutTimingsSha256": "83ee6bfa62f17ce89490573d0bdddef99c1900f1da47c20a36dc88a588331a8f",
+      "timingRows": 0,
+      "timingStatuses": {}
+    },
+    "characterization-on": {
+      "stdoutBytes": 148487,
+      "stderrBytes": 3020,
+      "stdoutSha256": "7cb9dd1eeb929a75ae9ee19e630204fb2f2e7c57df782574ffa599af564aa32d",
+      "stderrSha256": "3ae7c5c5edf5282db2257fb0a86e0bd425a57a29922d3583f1383f354ab32afe",
+      "stderrWithoutTimingsSha256": "83ee6bfa62f17ce89490573d0bdddef99c1900f1da47c20a36dc88a588331a8f",
+      "timingRows": 56,
+      "timingStatuses": {
+        "ok": 56
+      }
+    },
+    "legacy-measurement": {
+      "stdoutBytes": 139926,
+      "stderrBytes": 3033,
+      "stdoutSha256": "c33d9ab4239abefb465d239b1dffe2a0401f586a6c38f57b7a547572870dc9cd",
+      "stderrSha256": "6acf7ebfe9ef034c637369164455d06f80a88890c871854a2b5b7926757685d2",
+      "stderrWithoutTimingsSha256": "a7925b36b54b7699d20d81064e477998ad5fccaa7f6dd27463aabb8c5386d19e",
+      "timingRows": 56,
+      "timingStatuses": {
+        "ok": 56
+      }
+    }
+  },
+  "characterization": {
+    "source": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+    "route": [
+      "compile",
+      "--midnight-summary-json",
+      "-o",
+      "<same canonical public output>",
+      "<public fixture>"
+    ],
+    "timingDisabledThenEnabled": true,
+    "exitCodes": [
+      1,
+      1
+    ],
+    "expectedExitCode": 1,
+    "artifactInventoryCount": 35,
+    "artifactInventoryBytesEach": 1547105,
+    "artifactIdentity": "Both complete recorded relative-path -> (bytes, SHA256) maps are identical, supporting the controller wholecompiler byte-identity result. The outside artifact bytes were not independently read.",
+    "stdoutIdentity": "The two archived stdout byte strings are exactly equal.",
+    "nonTimingStderrIdentity": "The two archived stderr byte strings are exactly equal after removing only full valid timing lines. Every label belongs to the fixed source label set. Disabled output has zero rows; enabled output has 56 finite nonnegative rows.",
+    "repeatedLabels": {
+      "artifact-parse": 12,
+      "package-executor-sha256": 2
+    },
+    "scopeLimit": "One tiny offline legacy fixture at one instrumented source pin; no separately executed pre-instrumentation baseline and no large-fixture off/on identity pair."
+  },
+  "preservedFirstControllerAttempt": {
+    "provenance": "priorControllerAttempt in the allowlisted characterization record; the first-attempt logs are outside this review allowlist.",
+    "controllerExitCode": 1,
+    "offExitCode": 1,
+    "offArtifacts": 35,
+    "offTimingRows": 0,
+    "onTimingRowsRecorded": 56,
+    "failure": "The first diagnostic parser excluded digits from fixed labels and rejected the four sha256-labelled rows. The controller corrected the parser and reran the pair at new exclusive paths, preserving the first outputs.",
+    "onExitCode": null,
+    "limit": "The runner failed before recording the first on child exit. It remains unknown. No compiler defect or successful first pair is inferred.",
+    "ownedGroups": [
+      68672,
+      68699
+    ],
+    "recordedIndependentGroupsAbsent": true
+  },
+  "largeRun": {
+    "source": "examples/midnight/r7_dyn_if_defer.cabol",
+    "status": "completed-failclosed",
+    "exitCode": 1,
+    "expectedExitCode": 1,
+    "commandWallSeconds": "289.912389",
+    "commandWallProvenance": "Controller record describes a monotonic whole-command duration excluding subsequent artifact hashing. The reviewer did not rerun or independently time this command.",
+    "timeoutSeconds": 900,
+    "killGraceSeconds": 30,
+    "timingRowCount": 56,
+    "allRowStatuses": "ok",
+    "repeatedLabels": {
+      "artifact-parse": 12,
+      "package-executor-sha256": 2
+    },
+    "artifactInventoryCount": 33,
+    "artifactInventoryTotalBytes": 783017571,
+    "fiveMinuteLoadAtStart": "23.5341796875",
+    "fiveMinuteLoadAtEnd": "18.89892578125",
+    "cleanup": {
+      "ownedGroup": 78687,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "independentPostTerminalGroupAbsent": true,
+      "provenance": "Author/controller record only; reviewer did not inspect or signal processes."
+    },
+    "failClosedEvidence": {
+      "stdoutOfficialZkir": false,
+      "stdoutRawZkirEmitted": false,
+      "stdoutOfficialDirectAvailable": false,
+      "stdoutProofRunnerSuccessTrusted": false,
+      "stdoutReadinessStatus": "blocked-after-official-text-candidate",
+      "stdoutProofRunnerStatus": "blocked-before-proof-artifacts",
+      "stdoutDiagnostics": {
+        "errors": 1,
+        "warnings": 0,
+        "infos": 1
+      },
+      "stderrError": "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED"
+    },
+    "statusMeaning": "phase_timings.ml marks an ordinary returned OCaml value ok, including returned error-bearing records, and marks raised exceptions error. Backend.has_errors runs after the compile scope in src/cabol.ml and exits 1 here. Timing .ok is not semantic success, trust, proof, or readiness."
+  },
+  "elapsedAccounting": {
+    "unit": "seconds; exact arithmetic on recorded six-decimal elapsed rows",
+    "principle": "Subtract only immediate timed children once. Nested parents remain inclusive. Remainders include unwrapped work, timing emission/overhead, rounding and possible clock distortion; they are not CPU time.",
+    "command": {
+      "total": "289.912389",
+      "compile": "244.070924",
+      "unmeasuredOutsideCompile": "45.841465",
+      "unmeasuredFractionPercent": "15.812179"
+    },
+    "compile": {
+      "total": "244.070924",
+      "frontend-validation": "0.000088",
+      "lower": "0.012484",
+      "compile-ir": "244.058078",
+      "remainder": "0.000274"
+    },
+    "compileIr": {
+      "total": "244.058078",
+      "renderLabels": [
+        "compact",
+        "abi",
+        "plan",
+        "boundary",
+        "draft",
+        "wire-program",
+        "encoder-input",
+        "emitter",
+        "emitter-map",
+        "official-text",
+        "raw-preview",
+        "raw-encoder",
+        "raw-text",
+        "raw-artifact"
+      ],
+      "renderTotal": "130.929882",
+      "renderFractionPercent": "53.647018",
+      "artifactParseInvocations": [
+        "0.497614",
+        "0.000107",
+        "0.790408",
+        "0.782367",
+        "0.379390",
+        "0.826678",
+        "0.310397",
+        "1.472769",
+        "0.578356",
+        "0.461554",
+        "0.494386",
+        "0.591476"
+      ],
+      "artifactParseTotal": "7.185502",
+      "otherImmediateChildren": {
+        "sidecars": "6.194686",
+        "initial-writes": "6.304686",
+        "toolchain": "0.000001",
+        "serializer-validation": "0.000330",
+        "serializer-promotion": "0.000004",
+        "proof-lifecycle": "0.000000",
+        "proof-preflight": "0.000910",
+        "proof-replay": "0.000001",
+        "digest-binding": "0.000152",
+        "final-writes": "0.214346",
+        "comparison": "10.928276",
+        "comparison-write": "0.282002",
+        "manifest": "26.590583",
+        "proof-index": "48.183306",
+        "manifest-writes": "0.003610",
+        "package-prepare": "7.145325"
+      },
+      "allImmediateChildrenTotal": "243.963602",
+      "remainder": "0.094476"
+    },
+    "packagePrepare": {
+      "total": "7.145325",
+      "exec-ir": "6.281622",
+      "package": "0.857718",
+      "remainder": "0.005985"
+    },
+    "package": {
+      "total": "0.857718",
+      "immediateChildren": {
+        "package-exec-sha256": "0.399859",
+        "package-assemble": "0.068520",
+        "package-index-write": "0.004702",
+        "package-index-sha256": "0.381650",
+        "package-executor-sha256": "0.001750",
+        "package-assets": "0.000004",
+        "package-metadata-write": "0.000416"
+      },
+      "executorSiblingOccurrence": 2,
+      "remainder": "0.000817",
+      "assemble": {
+        "total": "0.068520",
+        "firstExecutorSha256": "0.001671",
+        "remainder": "0.066849"
+      }
+    },
+    "noDoubleCount": "The first executor SHA256 row is inside package-assemble; only the second is an immediate package child. Both package and exec-ir are inside package-prepare, which is inside compile-ir. No provisional proof-index row occurs in this run. Fourteen render rows, twelve parse rows and other immediate compile-ir children sum to 243.963602, leaving 0.094476.",
+    "finding": "For this elapsed sample, the fourteen render scopes total 130.929882; proof-index is 48.183306 and manifest is 26.590583. Package is 0.857718 within package-prepare 7.145325. This identifies measured elapsed regions without attributing their internal cost or recommending a fix."
+  },
+  "sourceOnlyUnmeasuredBoundaries": [
+    {
+      "reference": "src/cabol.ml:868",
+      "boundary": "main performs product CLI parsing and ordinary argument parsing before compile_command. Process startup, wrapper work and termination are outside the backend scope. No measured cost is assigned."
+    },
+    {
+      "reference": "src/cabol.ml:364",
+      "boundary": "Parse.parse_file, Validator.validate_program and require_type_safe run before compile_midnight_command and the backend Compile scope. The timed backend Frontend_validation is a different inner call. No measured cost is assigned."
+    },
+    {
+      "reference": "src/cabol.ml:211",
+      "boundary": "Serializer-pin loading, route selection and profile-selection predicates run before legacy backend invocation. Legacy output selection and serializer-pin loading at lines 172-193 also precede Compile. Only source was inspected; no profile contents or runtime state were read."
+    },
+    {
+      "reference": "src/midnight/backend.ml:16975",
+      "boundary": "The optional proof-tool, proof-runner and serializer config defaults execute before the body creates its context and enters Compile. The compile_ir defaults similarly precede Compile_ir, but compile_to_directory forwards all three configs explicitly in this path. No measured cost is assigned."
+    },
+    {
+      "reference": "src/cabol.ml:200",
+      "boundary": "After Backend.compile_to_directory returns, diagnostic printing and the artifact-path message precede the conditional summary. Line 203 constructs Cabol_midnight.Cli_summary.to_string result and prints/flushes it; line 204 applies has_errors and exits. All are outside Compile. Summary internals are not in this read allowlist and were not inspected."
+    },
+    {
+      "reference": "scripts/test/midnight_product_acceptance.py:475",
+      "boundary": "The separate installed acceptance wrapper times process launch, output handling, decode and cleanup. It is not the archived legacy measurement runner argv and cannot assign this sample remainder to any of those activities."
+    }
+  ],
+  "nextInstrument": {
+    "proposal": "Add one fixed Cli_summary phase and cli-summary label to the existing helper, then wrap the complete existing conditional summary expression at src/cabol.ml:203: construction of Cli_summary.to_string result plus the existing Printf.printf and flush. Keep the exit decision outside the scope so normal exit does not bypass its completion record.",
+    "whySmallest": "This measures one exact currently unwrapped boundary using the existing default-off mechanism. It requires no summary-internal change, argument reordering, extra artifact access, new clock policy, or compiler semantics change. It does not assume that this boundary explains any of the 45.841465 seconds.",
+    "contract": "Enable only with CABOL_MIDNIGHT_PHASE_TIMINGS=1; fixed label and numeric elapsed/status only. Preserve the same conditional, expression, output bytes, values and exception behavior. Keep crypto, audit artifacts, 512 fuel, trust gates and deadlines intact.",
+    "pairedChecksBeforeMeasurement": "Commit the instrument and its paired guardrail first. At the new exact pin, the disabled tiny wholecompiler run must emit no timing rows, and the enabled run must add exactly one correctly placed cli-summary row. Compare all artifact names/bytes/digests, stdout bytes, stderr with only valid timing rows removed, and expected exit 1. Retain the existing helper success/exception-preservation checks. The timing parser must continue accepting digits in fixed sha256 labels and rejecting malformed/nonfixed timing rows.",
+    "subsequentMeasurement": "After that pair and required source checks pass, run the same bounded public large fixture serially and preserve all terminal evidence. Compare the newly measured summary region with the remaining command remainder. If material time remains unassigned, instrument one further boundary before proposing a causal fix; do not turn call counts or source inspection into a performance finding.",
+    "notImplementedInThisReview": true
+  },
+  "limits": [
+    "Unix.gettimeofday is not monotonic; negative deltas clamp to zero. Completion rows alone cannot prove that the wall clock was stable. Reported decimal precision does not imply equivalent measurement accuracy.",
+    "The controller monotonic command total and backend wall-clock totals use different clocks and scopes. Their subtraction is an accounting remainder, not a separately measured phase.",
+    "Command startup/wrapper/output handling/termination and all other unwrapped boundaries remain unmeasured possibilities. No part of 45.841465 seconds is attributed to summary, hashing, CPU, allocation, GC, I/O or another cause.",
+    "No CPU, allocation, heap or exclusive-function profile was collected. This single run under the recorded host load cannot establish a general bottleneck or scalable cost model.",
+    "No comparison with the earlier approximately seven-minute run is valid here: source, host, cache/warm-up and other conditions differ. No improvement claim is made.",
+    "All supplied body .ok rows coexist with expected fail-closed exit 1 and explicit false trust/readiness fields. There is no actual 21-source guard, installed/native/SDK, proof, devnet, live or original-worktree integration qualification in this review.",
+    "The tiny pair validates only this fixture at this source pin. Large artifact inventories and cleanup are accepted as explicitly attributed controller evidence; their outside files/processes were not independently inspected.",
+    "A completed parent sample is present here. For a killed process the helper would not guarantee completed parent or child rows; that limitation is not relaxed."
+  ],
+  "commandsAndOutcomes": [
+    {
+      "command": "git status --short --branch; git rev-parse HEAD; git rev-parse HEAD:<each allowlisted source>; git rev-parse 123a3d35bd4250c66d3305d18e423a643e07b73f:<same source>",
+      "outcome": "Clean assigned branch at 714d972812f1256ff763084ca322607a5a4e7306. All nine inspected source blobs match the measured pin."
+    },
+    {
+      "command": "python3 -B - (inline standard-library JSON, full-line regex, SHA256, byte equality and Decimal analysis of the named files)",
+      "outcome": "Exit 0. Source/log hashes match; off/on row counts 0/56; both enabled logs match every recorded ordered row; 12 parse and 2 executor-hash invocations; 35 tiny metadata entries identical; 33 large entries total 783017571; parent accounting reconciles."
+    },
+    {
+      "command": "rg -n and sed -n on the named allowlisted source files",
+      "outcome": "Read exact scope nesting, default argument evaluation boundaries, CLI pre/post-backend flow and existing Digestif.SHA256 delegation. No code executed."
+    }
+  ],
+  "boundaries": {
+    "writes": "Only this new review JSON and its Git commit metadata.",
+    "sourceOrExistingTestsEdited": false,
+    "testsBuildsCompilerProfilerSDKRuntimeWalletServiceOrNetworkExecuted": false,
+    "privateProfilesSeedsNativeStderrRawWalletCapturesOrCacheContentsRead": false,
+    "outsideArtifactTreesReadHashedOrCopied": false,
+    "broadArchivedCaptureSearch": false,
+    "nestedAgents": false,
+    "signals": false,
+    "push": false
+  }
+}

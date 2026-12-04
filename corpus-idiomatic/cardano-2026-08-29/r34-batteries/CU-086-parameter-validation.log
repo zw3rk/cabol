@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-086-parameter-validation.log
+unit: CU-086-parameter-validation  corpus-row: CC-0086
+oracle: {"blob_sha": "1c75a0e7d84c8672917ee9cfaa56ee0cbaed195d", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "wrapper family on-chain leg (parameter-validation.ak:179-299); the checker refuses the blake2b_224 preimage call (KRD-06)", "path": "lib/aiken-design-patterns/parameter-validation.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 110, column 11-line 110, column 22: unknown function `blake2b_224`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 110, column 11-line 110, column 22: unknown function `blake2b_224`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

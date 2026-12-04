@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardaLog — CABOL Family</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html">CABOL <span>λ</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="index.html">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="cardalog.html" class="active">CardaLog</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Prototype residual.</strong> Finite facts/rules host-side; residual UPLC decides accept/reject. SC <em>outputs-list</em> residual is product-hard (not redeemer-only). No FE LSP.
+  </section>
+
+  <section class="page-hero">
+    <h1>CardaLog <span class="badge proto">Prototype residual</span></h1>
+    <p class="tagline">Finite Datalog/Horn surface for Cardano policies: FACT bags, THRESHOLD residual sum, RULE derivation → residual, FORBID NAF stand-in, explain tree, SC outputs lovelace SUM.</p>
+    <nav class="lang-subnav">
+      <a href="pascard.html">PasCard</a>
+      <a href="adabasic.html">AdaBasic</a>
+      <a href="karda.html">Karda</a>
+      <a href="cardalog.html" class="active">CardaLog</a>
+    </nav>
+  </section>
+
+  <section class="section">
+    <h2>CLI</h2>
+    <div class="cli-box">
+      cardalog check FILE<br>
+      cardalog compile FILE [-o OUT.uplc] [--source-map]<br>
+      cardalog eval FILE --tx-signer 'alice_______________________'<br>
+      cardalog cost FILE --tx-signer 'alice_______________________'<br>
+      cardalog map FILE<br>
+      cardalog version
+    </div>
+    <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">
+      Suite ~121 OK · residual compiles often use emit_source_map=false (honest None)
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Surface highlights</h2>
+    <ul class="fact-list">
+      <li>✅ FACT pred(ints). · THRESHOLD · residual sum fold</li>
+      <li>✅ RULE head(V) :- body(V). → host derive + residual on derived column</li>
+      <li>✅ FORBID pred. → residual NAF stand-in (allow sum ∧ empty forbid bag)</li>
+      <li>✅ residual SC outputs-list lovelace SUM (DEF-003 product-hard)</li>
+      <li>✅ N&gt;8 recursive fold (DEF-009 / X6)</li>
+      <li>✅ explain planner tree (host)</li>
+      <li>✅ locked <code>sha256_eq/2</code> hashlock test (FAM-1 G5: bound preimage hashes, digest compares equal)</li>
+      <li>✅ locked <code>redeemer_as_bytes/2</code> raw-bytes redeemer read (FAM-1 G1: FC02 hello message as bytes)</li>
+      <li>✅ locked head-spelled redeemer literal (FAM-1 G2 capability; the shipped FC02 port reads the message explicitly via G1 for the -O1 fee cap)</li>
+      <li>✅ locked 64-hex <code>tx_out_id</code> literal (FAM-1 G3: FC04 authority txid as 32 bytes)</li>
+      <li>✅ locked <code>input_authority_spent/3</code> exactly-once authority check (FAM-1 G4: FC04 one-shot mint; twin verdicts identical)</li>
+      <li>✅ locked <code>Left = Right</code> equality goals (FAM-1 G6: bytes/integer tests and Data-carried-bytes tests; twin verdicts identical)</li>
+      <li>✅ program-level <code>:- primitive</code> wirings (FAM-1 G7: user relations wired to builtins, e.g. bytes_identity; twin verdicts identical)</li>
+      <li>✅ locked <code>mints_exactly_one/2</code> one-shot mint-leg check (FAM-1 G8: FC04 policy entry exactly one token name at quantity one; twin verdicts identical)</li>
+      <li>✅ locked <code>htlc_datum/4</code> typed HTLC datum match (FAM-1 G9: seller/buyer keys, hashlock digest, deadline; twin verdicts identical)</li>
+      <li>✅ locked <code>redeemer_field_bytes/3</code> redeemer payload as bytes (FAM-1 G9b: FC06 claim-leg preimage read; twin verdicts identical)</li>
+      <li>✅ locked FC06 HTLC dispatch module (FAM-1 Item-4: claim/refund legs over <code>htlc_datum_v1</code>; verdicts preserved; parity fee condition holds at both levels, r7; retirement stays OFF on the FC04 residue)</li>
+      <li>⬜ unbounded Prolog in UPLC · FE LSP · thin examples/cardalog/</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Forward surface (LD-D1/D2)</h2>
+    <p>
+      CardaLog on the forward surface is a bounded typed policy Horn subset of
+      Prolog (LD-D1): a locked module (<code>:- module</code>,
+      <code>:- use_module</code>, <code>:- plutus(v3).</code>,
+      <code>:- export_validator/1</code>) with schema-scoped compound-term heads,
+      separate <code>:- argument/4</code> modes (<code>in</code>/<code>out</code>) and
+      <code>:- determinism/2</code> (<code>det</code>/<code>semidet</code>/<code>multi</code>/<code>nondet</code>)
+      directives (no Mercury <code>pred … is …</code> declarations),
+      <code>:- traversal_bound/2</code> bounded traversals, and fail-closed rejection.
+      Plan and compile share one checked canonical plan (LD-D2):
+      <code>cardalog plan FILE</code> shares compile ownership, so on a locked
+      module it refuses with <code>CLOG-LOCKED-ROUTE</code> (the locked route is
+      <code>check</code>, <code>compile</code>, <code>cost</code>, <code>map</code>);
+      the rendered plan carries only artifact metadata (route, stamp, byte sizes,
+      fingerprint) and never atoms.
+    </p>
+    <p>
+      The three samples embedded below are the older <code>pred … is …</code>
+      idiom (family-port fallthrough, not the locked surface), kept for
+      coverage comparison. The locked <code>:- module</code> programs live
+      under <code>examples/cardalog/</code> and the FC ports under
+      <code>examples/family/contracts/*/cardalog/</code>.
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Example contracts</h2>
+    <div class="example-stack">
+      <div>
+        <div class="example-caption">src/cardalog/fc03_live_plan.ml</div>
+        <pre><code class="language-cardalog">pred tx_signatory(payment_key_hash::out) is nondet.
+pred authorized_signer(payment_key_hash::in) is semidet.
+pred present(payment_key_hash::out) is nondet.
+pred threshold_met(integer::out) is semidet.
+authorized_signer(
+alice
+).
+authorized_signer(
+bob
+).
+authorized_signer(
+carol
+).
+present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
+threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">src/cardalog/fc01_live_plan.ml</div>
+        <pre><code class="language-cardalog">pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_validity_lower(integer::out) is semidet.
+pred tx_output(payment_key_hash::out, integer::out) is nondet.
+pred fc01_vested(integer::out, integer::out) is semidet.
+fc01_vested(Paid, Lower) :- sum(tx_output(&quot;
+&quot;, Amount), Amount, Paid), Paid &gt;= 5, tx_validity_lower(Lower), Lower &gt;= 100.</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">src/cardalog/fc05_dispatch_plan.ml</div>
+        <pre><code class="language-cardalog">pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_redeemer_int(integer::out) is semidet.
+pred claim_tag(integer::in) is semidet.
+pred cancel_tag(integer::in) is semidet.
+pred selected_claim(integer::out) is semidet.
+pred selected_cancel(integer::out) is semidet.
+claim_tag(0).
+cancel_tag(1).
+selected_claim(Action) :- tx_redeemer_int(Action), claim_tag(Action).
+selected_cancel(Action) :- tx_redeemer_int(Action), cancel_tag(Action).</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Honesty</h2>
+    <p class="tagline">Host resolves finite facts/rules; residual UPLC owns the on-chain accept/reject. This is not ISO Datalog and not unbounded resolution on-chain. Redeemer-only residual is obsolete for SC claims — outputs-list residual is the product path.</p>
+    <p><a class="button" href="matrix.html">Feature matrix →</a></p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>CardaLog · CABOL language family · residual product-hard bar 2026-08-07</p>
+  </div>
+</footer>
+</body>
+</html>

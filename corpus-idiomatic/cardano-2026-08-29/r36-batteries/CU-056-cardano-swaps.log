@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-056-cardano-swaps.log
+unit: CU-056-cardano-swaps  corpus-row: CC-0056
+oracle: {"blob_sha": "d2f0651341335b954928294310266e67806bd26f", "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9", "note": "spending swap_script over SpendWithMint/SpendWithStake/TakeAsset1/TakeAsset2 (two_way_swap.ak:18-198) + beacon_script faces (no minting/certifying/rewarding combinator, no entry); every arm needs staking-approval subject, mint/withdrawal views, output/value traversal, price arithmetic; PARTIAL subset: rejection only (fail-closed 0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-056-cardano-swaps.prefail.karda", "path": "aiken/validators/two_way_swap.ak", "repo": "fallen-icarus/cardano-swaps", "sha256": "f3e6965eb4817d44d2ba2055c4f5d5c4e7c5344f9fa22f5374b1edcbf553c9f8"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 170, column 5-line 170, column 42: unknown function `TakeAssetSettlesBeaconsToContinuation`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 170, column 5-line 170, column 42: unknown function `TakeAssetSettlesBeaconsToContinuation`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,35 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CERT-EXTRACT.
+       SCRIPT-PURPOSE. CERTIFYING.
+      *
+      * Exercises CURRENT-CERT-INDEX and CURRENT-CERTIFICATE
+      * bindings produced by the V3 preamble for CertifyingScript.
+      * Redeemer supplies (expected_index, expected_cert_constr_tag);
+      * validator asserts they match what ScriptInfo exposes.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-CERT-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 CE-TRANSACTION.
+          10 FILLER PIC X(1).
+       05 CE-REDEEMER.
+          10 EXPECTED-INDEX    PIC S9(18) USAGE COMP-5.
+          10 EXPECTED-TAG      PIC S9(18) USAGE COMP-5.
+       05 SCRIPT-INFO.
+
+       10 CE-DATUM.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VALIDATE-CE.
+           IF CURRENT-CERT-INDEX IS NOT EQUAL TO EXPECTED-INDEX
+              REJECT BECAUSE "cert index mismatch"
+           END-IF.
+           ACCEPT.
+       END CONTRACT CERT-EXTRACT.

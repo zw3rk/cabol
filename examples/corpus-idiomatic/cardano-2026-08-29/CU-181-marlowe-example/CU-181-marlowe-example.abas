@@ -1,0 +1,251 @@
+' RECORDED GAP (lane 99 r24): bond purchase/redemption and barrier observation need pay/auth scan Ctx.Inputs (StructuredProducts.hs); the surface refuses the projection below.
+' unit-id: CU-181-marlowe-example
+' corpus-row: CC-0181
+' source-repo: https://github.com/marlowe-lang/marlowe-cardano
+' source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+' source-path: marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs
+' source-sha256: 3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7
+' license: Apache-2.0
+' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is a second spending validator (the role-payout script) and a recorded gap)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0181-adabasic
+' reviewer: queued
+
+' Marlowe structured products (marlowe-contracts contract-constructor
+' module, StructuredProducts.hs:1-175). The module defines two
+' parameterized contract constructors, not a concrete instance:
+' reverseConvertible (:71-117) and barrierReverseConvertible
+' (:120-175), each built as a zero-coupon bond leg `both`-composed
+' with a short put option leg (:95, :148; Common.hs both :9-23). The
+' module documentation (:12-70) fixes the economics: the investor pays
+' the issue price at the initial fixing and holds a bond whose face
+' value equals the option strike, so the short put is collateralized
+' by the bond face; at maturity the investor collects the face value
+' when the put is unexercised, or is delivered the underlying against
+' the strike when it is exercised. barrierReverseConvertible is
+' "constructed from a Bond in combination with a Down-And-In Put
+' barrier option" (:119).
+'
+' Bond leg (both constructors): zeroCouponBond' investor
+' (Role "BondProvider") fixing maturity issuePrice strike currency
+' Close (:97-106, :150-159; ZeroCouponBond.hs:41-68). At the fixing
+' the investor deposits issuePrice of currency into their own account
+' and the amount pays out to the BondProvider role (transfer = deposit
+' + pay, Common.hs:115-133, pay :71-87); at maturity the BondProvider
+' role deposits the face value -- strike of currency -- into the
+' investor's account (deposit, Common.hs:105-112); every fence times
+' out to Close.
+'
+' Put leg of reverseConvertible (:107-117): option European Put with
+' buyer Role "OptionCounterparty", seller investor, price feed,
+' underlying (underlying, ratio), strike (currency, strike), expiry
+' maturity, settlement settlement (Options.hs:88-97) -- the investor
+' is the option SELLER. European exercise waits until maturity, then
+' offers one decision (exercise, Options.hs:101-132): with a price
+' feed, an oracle choice bounded [0,100_000_000_000] (chooseOracle,
+' Options.hs:186-189) closes the contract when the observed price is
+' greater than the strike (put out of the money) and otherwise
+' exercises at settlement via depositAndPay (Options.hs:148-155): the
+' OptionCounterparty deposits ratio units of underlying into their own
+' account, the investor's account pays the strike in currency to the
+' OptionCounterparty, and the OptionCounterparty pays the underlying
+' ratio to the investor. Without a price feed the buyer's own
+' "Exercise Put" choice bounded [0,1] decides (choose,
+' Options.hs:167-170, exercise' :128-129).
+'
+' Put leg of barrierReverseConvertible (:160-175): barrierOption
+' European Put DownAndIn with the same buyer, seller, feed, asset, and
+' strike plus the constructor's barrier and observationDates
+' (Options.hs:310-366). DownAndIn starts from Close (:349-354) and
+' folds one barrier-decision When per observation date (:342, :358-366,
+' foldl nesting): with a price feed, an oracle choice bounded
+' [0,100_000_000_000] continues the observation schedule while the
+' observed price is greater than the barrier and knocks the option in
+' when it is not; without a feed the issuer role's "Barrier Breach"
+' choice bounded [0,1] decides (:366). Once knocked in, the option
+' runs as the European put above.
+'
+' W7 model-translation track: the source is a Marlowe contract
+' definition, not a hand-written Plutus validator. The artifact renders
+' the constructors' on-chain policy as a locked-surface spending
+' stand-in: Marlowe applies inputs by spending the contract UTxO, so
+' the artifact is built spending. Payouts to the role payees (Role
+' "BondProvider", Role "OptionCounterparty") and role-account refunds
+' run on the separate role-payout spending validator (the role-payout
+' script) and are a recorded second-script gap (ABA-20: no value
+' access, no pair-datum schema). The module mints nothing -- both role
+' parties are constructor-supplied -- so unlike the marlowe-cli
+' lifecycle rows there is no minting boundary here.
+'
+' No USES and no DIM: the on-chain datum of a Marlowe instance is the
+' Marlowe state -- accounts, bound values, choices, minTime -- plus the
+' merkleized remaining contract; no locked-surface schema or in-file
+' record can carry a continuation contract; every leg below is REJECT,
+' so nothing reads a typed datum (CU-142 precedent;
+' CU-169/CU-175/CU-182 same-module posture). Every policy quantity is
+' a constructor parameter -- the investor party, the priceFeed
+' ChoiceId, the currency and underlying tokens, strike, ratio,
+' issuePrice, barrier, the fixing/maturity/settlement timeouts, and
+' the observationDates list -- so the module pins no amount or fence
+' literal at all; its only literals are the two role names and the
+' exercise configuration. There is accordingly nothing to relocate
+' into a datum (ABA-24(3) not triggered: no leg reads a datum) and no
+' constant-literal spelling exists to render the parameters with
+' (ABA-16/FAM-2 open decision).
+'
+' All input classes are unshipped REJECT records (posture ladder rung b,
+' ABA-22; CU-017/CU-142 posture, CU-169/CU-175/CU-182 same-family posture).
+' What each Marlowe input owes, per the pinned V1 semantics: the
+' deposit applies only on an exact account/party/token/amount match
+' (Semantics.hs:684-696); the fixed parties are role tokens whose
+' holding authorizes the input (the investor party's very form is a
+' constructor parameter), and the surface has no role construct -- its nearest spellable legs are signer-membership OR/AND (probe ABA-20-or-and.abas),
+' but signer membership (ABA-15) is not rendered (a
+' Ctx.Signers gate would swap the source's role authorization for
+' signatures and require an invented identity: FAM-2, ABA-16; CU-146
+' rule). The stage that selects each leg lives in the Marlowe state
+' (accounts and the merkleized remaining contract), so stage
+' discrimination is unobservable without the datum; redeemer payload
+' binding beyond LD-A4's bare REDEEMER selection is unattested
+' (ABA-20), and every discriminator here -- deposit account, party,
+' token, amount, the choice bounds [0,1] and [0,100_000_000_000], and
+' the chosen value -- rides the payload. The choice-value comparisons
+' (observed price against strike, observed price against barrier) and
+' the four pays (issue price to the BondProvider role, face value into
+' the investor's account, strike to the OptionCounterparty role,
+' underlying ratio to the investor) need value/output access the
+' surface does not expose (ABA-08, ABA-20), and so does the
+' continuation advance. The timeout windows are the one expressible
+' family: the V1 semantics keeps a When case live only while the
+' validity lower bound is strictly before the timeout -- timeout <=
+' startTime already reduces to the timeout continuation
+' (Semantics.hs:620-630), i.e. REQUIRE Ctx.ValidityStart < fence,
+' strictly -- but every fence is a constructor parameter with no
+' sanctioned literal spelling, so the gates are documented here and in
+' the lane limitations rather than rendered as dead REQUIREs ahead of
+' an unconditional reject (CU-169 rule; ABA-16/FAM-2).
+'
+' Redeemer stand-in naming: Marlowe inputs are IDeposit/IChoice
+' records, not named actions; the five CASE labels name the input
+' classes the two constructors offer, in temporal order (PascalCase
+' per house style; CU-169 Lend/Repay and CU-175/CU-182 class-naming
+' precedent, CU-212 endpoint renaming): BondPurchase (the investor's
+' issue-price deposit at fixing), BondRedemption (the BondProvider
+' role's face-value deposit at maturity), BarrierObservation (the
+' barrier-decision choices, offered only by barrierReverseConvertible),
+' ExerciseChoice (the put's exercise decision at maturity), and
+' UnderlyingDelivery (the OptionCounterparty's settlement deposit).
+' CASE ELSE covers every other input class: INotify matches no arm of
+' either constructor (neither uses Notify; applyCases exhausts to
+' ApplyNoMatchError, Semantics.hs:720-733, wrapped as
+' ApplyAllNoMatchError at :793), and the timeout-close refunds at
+' every fence (Semantics.hs:594-598 refundOne on Close) are value
+' movements this surface cannot verify.
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 175
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM BondDeposits AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, bond (probe ABA-03-bare-datum.abas)
+' purchase/redemption and barrier observation still need the
+' pay/auth scan; the source guard stands. The source
+' conditionally accepts the purchase, redemption, observation,
+' exercise, and delivery classes per constructor; no acceptance
+' is claimed here.
+
+CONTRACT FamilyMarloweStructuredProducts
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0 premium IDeposit, Constr 1
+' repayment IDeposit, Constr 2 price-feed IChoice, Constr 3
+' exercise IDeposit, Constr 4 timeout close). The exercise decision
+' and the barrier observation SHARE model tag 2 (the state selects
+' the leg, which tag dispatch cannot express), so both classes
+' fold into the single CASE BarrierObservation arm below — both
+' rejected, policy unchanged. Arm bodies otherwise unchanged.
+TYPE BondPurchase AS CONSTR 0 ()
+TYPE BondRedemption AS CONSTR 1 ()
+TYPE BarrierObservation AS CONSTR 2 ()
+TYPE UnderlyingDelivery AS CONSTR 3 ()
+
+VALIDATOR ReverseConvertible
+    SPENDING CONTEXT Ctx
+    DIM BondDeposits AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE BondPurchase
+            ' The investor's bond purchase (the zeroCouponBond'
+            ' transfer leg, StructuredProducts.hs:97-106 with
+            ' ZeroCouponBond.hs:60-68 and Common.hs:115-133): an
+            ' exact match of issuePrice of currency deposited by the
+            ' investor into their own account while the validity
+            ' lower bound is strictly before the fixing fence, then
+            ' the amount pays out to the Role "BondProvider"
+            ' (Semantics.hs:684-696, :599-616). The match, the role
+            ' authorization, the fence, and the payout are all
+            ' unverifiable here (see the provenance notes).
+            REJECT "bond purchase deposit cannot be verified"
+        CASE BondRedemption
+            ' The bond's face-value redemption (zeroCouponBond'
+            ' maturity deposit, StructuredProducts.hs:97-106 with
+            ' ZeroCouponBond.hs:61-68): an exact match of strike of
+            ' currency deposited by the Role "BondProvider" into the
+            ' investor's account while the validity lower bound is
+            ' strictly before the maturity fence
+            ' (Semantics.hs:684-696). The match, the role
+            ' authorization, the fence, and the account credit are
+            ' all unverifiable here (see the provenance notes).
+            REJECT "bond redemption deposit cannot be verified"
+        CASE BarrierObservation
+            ' The barrier decision of barrierReverseConvertible
+            ' (StructuredProducts.hs:160-175 with Options.hs:342,
+            ' :358-366): a choice on the price feed bounded
+            ' [0,100_000_000_000] -- price greater than the barrier
+            ' continues the observation schedule, otherwise the put
+            ' knocks in -- or, without a feed, the Role
+            ' "OptionCounterparty"'s "Barrier Breach" choice bounded
+            ' [0,1]. Offered only by the barrier variant. The choice
+            ' match, the bounds, the chosen value against the
+            ' barrier parameter, the role authorization, and the
+            ' knock-in continuation are all unverifiable here (see
+            ' the provenance notes).
+            ' Folded into this arm: the European put's exercise
+            ' decision at maturity (StructuredProducts.hs:107-117
+            ' with Options.hs:88-132) — with a price feed, a choice
+            ' bounded [0,100_000_000_000] closes the contract when
+            ' the observed price is greater than the strike and
+            ' otherwise exercises; without a feed, the Role
+            ' "OptionCounterparty"'s "Exercise Put" choice bounded
+            ' [0,1] decides. It shares model tag 2 with the barrier
+            ' observation (the state selects the leg), so tag
+            ' dispatch cannot name it separately; it rejected here
+            ' exactly as its own arm did.
+            REJECT "price-feed choice (barrier observation or put exercise decision) cannot be verified"
+        CASE UnderlyingDelivery
+            ' The exercised put's settlement (depositAndPay,
+            ' Options.hs:148-155): an exact match of ratio units of
+            ' underlying deposited by the Role "OptionCounterparty"
+            ' into their own account while the validity lower bound
+            ' is strictly before the settlement fence, then the
+            ' investor's account pays the strike in currency to the
+            ' OptionCounterparty and the OptionCounterparty pays the
+            ' underlying ratio to the investor
+            ' (Semantics.hs:684-696, :599-616, giveMoney :576-582).
+            ' The match, the role authorization, the fence, and both
+            ' payouts are all unverifiable here (see the provenance
+            ' notes).
+            REJECT "underlying delivery cannot be verified"
+        CASE ELSE
+            ' Every other Marlowe input class fails the source's own
+            ' case match -- neither constructor uses Notify
+            ' (Semantics.hs:720-733 applyCases exhausting to
+            ' ApplyNoMatchError, wrapped as ApplyAllNoMatchError at
+            ' :793) -- and the timeout-close refunds at every fence
+            ' (Semantics.hs:594-598 refundOne on Close) are value
+            ' movements this surface cannot verify either.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

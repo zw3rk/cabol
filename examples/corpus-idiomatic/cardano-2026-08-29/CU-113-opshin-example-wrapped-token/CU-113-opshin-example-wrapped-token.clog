@@ -1,0 +1,128 @@
+% unit-id: CU-113-opshin-example-wrapped-token
+% corpus-row: CC-0113
+% source-repo: OpShin/opshin
+% source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+% source-path: examples/smart_contracts/wrapped_token.py
+% source-sha256: e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0113-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% OpShin wrapped token (source wrapped_token.py): a parameterized
+% DUAL-PURPOSE validator - the same script validates both the minting and
+% the spending endpoint of a wrapped-token wrapper. The first three
+% arguments are compile-time parameters "controlling which token is to be
+% wrapped and how many decimal places to add" (source lines 60-66: built
+% with `opshin build spending ... '{"bytes": ...}' '{"bytes": ...}'
+% '{"int": ...}' --force-three-params). Purpose dispatch (source lines
+% 73-84): under Minting, own_pid = purpose.policy_id and own_addr is the
+% derived script address Address(ScriptCredential(own_pid),
+% NoStakingCredential()) (own_address, source lines 42-43); under
+% Spending, own_utxo is the resolved input whose out_ref equals the
+% purpose's tx_out_ref (own_spent_utxo, source lines 24-30), own_pid is
+% that utxo's script-credential hash (own_policy_id, source lines 33-39)
+% and own_addr is the utxo's own address; any other purpose hits
+% assert False, "Incorrect purpose given" (source lines 83-84).
+%
+% Body (source lines 85-98): token = Token(token_policy_id, token_name);
+% all_locked sums, over the transaction OUTPUTS at own_addr, the quantity
+% of that underlying token (all_tokens_locked_at_contract_address, source
+% lines 46-57) and asserts on every such output an INLINE datum of
+% SomeOutputDatum(b"") (source lines 54-56); all_unlocked sums the same
+% quantity over the transaction INPUTS at own_addr
+% (all_tokens_unlocked_from_contract_address, source lines 11-21);
+% all_minted reads the mint field's quantity under own_pid for the token
+% name b"w" + token_name (source line 92). The acceptance condition is
+% the wrapping equation ((all_locked - all_unlocked) * wrapping_factor)
+% == all_minted (source lines 96-98): every net underlying token locked
+% at the contract must mint exactly wrapping_factor wrapped "w"-named
+% tokens, and every unlock must burn proportionally. The three print
+% calls (source lines 93-95) are trace instrumentation with no acceptance
+% effect. The Empty datum class (source lines 5-8) is declared but never
+% referenced by the validator.
+%
+% purpose is minting+spending (the CU-084/CU-050 header convention) and
+% is preserved: both endpoints are recorded here, and neither is swapped.
+%
+% Locked-surface expressibility (CLG-15) - every policy leg rides on
+% unattested forms. 1. Purpose - the locked head schema attests only
+% spending_script (fixture family_vesting_claim.clog:14); a
+% minting-purpose constructor (a would-be minting_script/1) is unattested
+% in every canonical .clog (the CU-201/CU-084/CU-052/CU-095/CU-104/
+% CU-108/CU-050 recorded disposition). 2. Spending-branch internals -
+% own_spent_utxo reads the tx inputs field: no attested relation reads
+% inputs at all (the repo-wide census, CU-026 header), and the
+% payment-credential extraction and script-address construction of
+% own_policy_id/own_address are unexposed (addresses/credentials have no
+% attested relations; CU-018/CU-050 recorded sweeps). 3. all_locked - the
+% outputs walk needs per-output ADDRESS filtering, the (policy_id,
+% token_name) TOKEN QUANTITY of the output value, and the per-output
+% INLINE-DATUM check; the pre-lock tx_output/2 yields only a
+% payment-key-hash payee and a lovelace integer (FC05 dispatch.clog:22
+% idiom; CU-205's disclosed semantics), so a script-address payee, a
+% native-token quantity, and the SomeOutputDatum(b"") assertion are all
+% outside its shape (the value algebra has no form; CU-050/CU-026). 4.
+% all_unlocked - the inputs walk (source lines 11-21) is gapped by the
+% same no-inputs-relation census. 5. all_minted - the tx mint field is
+% unexposed (the CU-084/CU-050 recorded disposition) and the token-name
+% construction b"w" + token_name needs byte concatenation, for which no
+% construct exists on the surface (the CU-108 name-derivation gap). 6.
+% The wrapping equation consumes the three gapped aggregates and needs
+% subtraction and multiplication over computed values - arithmetic
+% construction beyond ground comparisons is unattested (the CU-025/
+% CU-026/CU-205 wave census). No leg is expressible, so there is no
+% expressible subset beyond the entry declaration.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all - export_validator
+% declares the entry and NO clause is given, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the CU-104/
+% CU-108 sibling-policy precedents and the CU-026 whole-policy
+% precedent). Because no clause exists, the unattested minting narrowing
+% is never approximated and the purpose is never swapped to
+% spending_script; a spending-shell clause (the boundary head alone) is
+% equally refused: it would accept every spending-purpose context and
+% authorize exactly the unverified unlocks and unbacked mints the
+% wrapping equation exists to prevent (rung (c) fail-open is reserved for
+% no-op-ish source accepts, which this policy is not). Net acceptance
+% relation (CLG-17): strictly stronger than the source - every context
+% rejects where the source conditionally accepts a wrapping-conformant
+% mint or unlock under either purpose (including the source's degenerate
+% all-zero accept), and nothing is accepted where the source rejects.
+% Fail-closed is the faithful posture: accepting without the equation
+% would authorize unverified wrapped-token issuance and contract
+% drainage against the policy.
+%
+% Parameters (CLG-19.3): token_policy_id (bytes), token_name (bytes) and
+% wrapping_factor (int) are deployment-applied compile-time parameters
+% (source lines 60-66); every leg that would consume them is a recorded
+% gap, so they have no cardalog call site here - values are fixed at
+% deployment and no hex literal is fabricated (CLG-10; the CU-019/
+% CU-095/CU-104 parameter disposition).
+%
+% Skeleton notes (CLG-02): no datum module is imported because the entry
+% reads no spent datum - own_spent_utxo consumes only the utxo's address
+% and credential, the inline-datum assertion lives on the OUTPUTS, and
+% the source declares no datum class for the entry (the Empty class is
+% dead code); no traversal_bound is declared because no clause enumerates
+% signatories - unused bounds are located errors (LD-D2, CLG-13); no
+% LD-D3 directives are declared because there are no user-defined
+% relations. The source has no signer or validity-interval constraint;
+% none is added. Locked-form artifact: accepted-pending-route per A6 (the
+% locked fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22; the controller verifies the route).
+
+:- module(cu113_opshin_example_wrapped_token, [wrapped_token/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(wrapped_token/1).
+
+% Reject-all posture (see header): wrapped_token/1 is intentionally given
+% no clause - the exported entry has no solution in any context, and no
+% solution rejects (LD-D1). Nothing is invented to close the gapped legs
+% (CLG-15): the minting endpoint, the inputs/outputs value walks, the
+% mint-field read, the inline-datum enforcement and the wrapping equation
+% are recorded capability gaps, never silent drops (A2).

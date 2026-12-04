@@ -1,0 +1,136 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MARKETPLACE-LISTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 6 v1 — JPG-style NFT marketplace listing validator.
+      *
+      * A listing UTxO at this script locks an NFT alongside a
+      * datum specifying price, payment token, royalty terms, and
+      * marketplace fee terms. A buyer consumes the listing in a
+      * tx that pays each recipient their share of the price; the
+      * NFT flows to the buyer via the tx outputs they construct.
+      *
+      * Two redeemer paths:
+      *   0 — BUY     : anyone-callable; the tx must pay
+      *                 (in PAY-POLICY/PAY-NAME):
+      *                   - SELLER-PKH        ≥ seller proceeds
+      *                   - ROYALTY-PKH       ≥ royalty share
+      *                   - MARKET-FEE-PKH    ≥ marketplace fee
+      *                 Shares are computed in basis points off
+      *                 PRICE; seller gets the remainder.
+      *   1 — CANCEL  : seller-signed; the NFT returns via the
+      *                 tx outputs they construct.
+      *
+      * v1 simplifications (deferred to v2):
+      *   - Royalty info is recorded in the listing datum itself.
+      *     CIP-68 designs put it in a reference NFT so a single
+      *     metadata UTxO is shared across all listings of the
+      *     same collection. v2 reads ROYALTY-PKH / ROYALTY-BPS
+      *     from a SELECT REFERENCE-INPUT.
+      *   - Payment is in a fungible token specified by PAY-POLICY
+      *     / PAY-NAME; ADA-as-payment would require empty-
+      *     bytestring policy/name keys (CABOL has no compact
+      *     surface for that yet; tracked as v3).
+      *   - The validator does NOT enforce the NFT flows to the
+      *     buyer — production version would assert the buyer
+      *     receives exactly 1 of NFT-POLICY/NFT-NAME via the
+      *     value-paid-to-pubkey primitive once we know the
+      *     buyer's PKH (e.g. via redeemer).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+           05 WS-BPS-DENOM     PIC S9(18) USAGE COMP-5 VALUE 10000.
+       01 WS-CACHE.
+           05 WS-PRICE-CACHE   PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-ROY-BPS-CACHE PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-MKT-BPS-CACHE PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-AMOUNTS.
+           05 WS-ROYALTY-AMT   PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-MARKET-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-SELLER-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-PAID-CHECK    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 LISTING-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 LISTING-REDEEMER.
+           10 ACTION-TAG       PIC 9(1).
+              88 ACTION-BUY       VALUE 0.
+              88 ACTION-CANCEL    VALUE 1.
+      *
+       05 SCRIPT-INFO.
+
+       10 LISTING-DATUM.
+           15 SELLER-PKH       PIC X(28).
+           15 PRICE            PIC S9(18) USAGE COMP-5.
+           15 PAY-POLICY       PIC X(28).
+           15 PAY-NAME         PIC X(32).
+           15 ROYALTY-PKH      PIC X(28).
+           15 ROYALTY-BPS      PIC S9(18) USAGE COMP-5.
+           15 MARKET-FEE-BPS   PIC S9(18) USAGE COMP-5.
+           15 MARKET-FEE-PKH   PIC X(28).
+      *
+       PROCEDURE DIVISION.
+       DISPATCH.
+           EVALUATE TRUE
+              WHEN ACTION-BUY      PERFORM HANDLE-BUY
+              WHEN ACTION-CANCEL   PERFORM HANDLE-CANCEL
+              WHEN OTHER REJECT BECAUSE "unknown listing action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      * --- CANCEL ----------------------------------------------------
+       HANDLE-CANCEL.
+           VALIDATE SIGNATURE OF SELLER-PKH.
+      *
+      * --- BUY -------------------------------------------------------
+       HANDLE-BUY.
+      *    Cache LINKAGE integers as native ints for arithmetic.
+           MOVE PRICE          TO WS-PRICE-CACHE.
+           MOVE ROYALTY-BPS    TO WS-ROY-BPS-CACHE.
+           MOVE MARKET-FEE-BPS TO WS-MKT-BPS-CACHE.
+      *
+      *    Royalty = PRICE × ROYALTY-BPS / 10000  (S9(36) intermediate)
+           COMPUTE WS-ROYALTY-AMT =
+              (WS-PRICE-CACHE * WS-ROY-BPS-CACHE) / WS-BPS-DENOM.
+      *    Market fee = PRICE × MARKET-FEE-BPS / 10000
+           COMPUTE WS-MARKET-AMT =
+              (WS-PRICE-CACHE * WS-MKT-BPS-CACHE) / WS-BPS-DENOM.
+      *    Seller gets the remainder.
+           COMPUTE WS-SELLER-AMT =
+              WS-PRICE-CACHE - WS-ROYALTY-AMT - WS-MARKET-AMT.
+      *
+      *    Seller payout check.
+           CALL "value-paid-to-pubkey"
+              USING SELLER-PKH PAY-POLICY PAY-NAME
+              RETURNING WS-PAID-CHECK.
+           IF WS-PAID-CHECK IS LESS THAN WS-SELLER-AMT
+              REJECT BECAUSE "seller underpaid"
+           END-IF.
+      *
+      *    Royalty payout check.
+           CALL "value-paid-to-pubkey"
+              USING ROYALTY-PKH PAY-POLICY PAY-NAME
+              RETURNING WS-PAID-CHECK.
+           IF WS-PAID-CHECK IS LESS THAN WS-ROYALTY-AMT
+              REJECT BECAUSE "royalty recipient underpaid"
+           END-IF.
+      *
+      *    Marketplace fee payout check.
+           CALL "value-paid-to-pubkey"
+              USING MARKET-FEE-PKH PAY-POLICY PAY-NAME
+              RETURNING WS-PAID-CHECK.
+           IF WS-PAID-CHECK IS LESS THAN WS-MARKET-AMT
+              REJECT BECAUSE "marketplace fee underpaid"
+           END-IF.
+
+       END CONTRACT MARKETPLACE-LISTING.

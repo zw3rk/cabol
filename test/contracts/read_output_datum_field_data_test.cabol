@@ -1,0 +1,62 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. READ-OUTPUT-DATUM-FIELD-DATA-TEST.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Exercises CALL "read-output-datum-field-data": read a raw
+      * Data field from a coupled script output, then inspect that
+      * field with the generic Data Constr helpers.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT PARTNER-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "cacacacacacacacacacacacacacacacacacacacacacacacacacacaca".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-FIELD-DATA USAGE DATA.
+       77 WS-FIELD-TAG  PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-CHILD      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-SAME       PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TEST-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 TEST-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 TEST-DATUM.
+          15 EXPECTED-DATA USAGE DATA.
+          15 EXPECTED-TAG PIC S9(18) USAGE COMP-5.
+          15 EXPECTED-CHILD PIC S9(18) USAGE COMP-5.
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "read-output-datum-field-data"
+              USING PARTNER-SCRIPT 0
+              RETURNING WS-FIELD-DATA.
+           CALL "data-equals"
+              USING WS-FIELD-DATA EXPECTED-DATA
+              RETURNING WS-SAME.
+           IF WS-SAME IS NOT EQUAL TO 1
+              REJECT BECAUSE "wrong output field data"
+           END-IF.
+           CALL "data-constr-tag"
+              USING WS-FIELD-DATA
+              RETURNING WS-FIELD-TAG.
+           IF WS-FIELD-TAG IS NOT EQUAL TO EXPECTED-TAG
+              REJECT BECAUSE "wrong output field tag"
+           END-IF.
+           CALL "data-constr-field-int"
+              USING WS-FIELD-DATA 0
+              RETURNING WS-CHILD.
+           IF WS-CHILD IS NOT EQUAL TO EXPECTED-CHILD
+              REJECT BECAUSE "wrong output child value"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT READ-OUTPUT-DATUM-FIELD-DATA-TEST.

@@ -1,0 +1,18 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-056.json
+unit: CU-056-cardano-swaps  corpus-row: CC-0056
+oracle: {"repo": "fallen-icarus/cardano-swaps", "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9", "path": "aiken/validators/two_way_swap.ak", "note": "pinned commit unfetchable from GitHub (404); logic per HEAD 2026-11-24 + LIMITATIONS.md pascard quotes (two_way_swap.ak:20-196)"}
+claim: RECORDED-GAP
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoSwaps
+check exit=1
+  fail: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.pascard
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.pascard:132:15: error: [PASC-EP-E008] unknown predicate 'SwapStakingMintApproved': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile default exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.pascard:132:15: error: [PASC-EP-E008] unknown predicate 'SwapStakingMintApproved': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile -O1 exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.pascard:132:15: error: [PASC-EP-E008] unknown predicate 'SwapStakingMintApproved': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+rows_tested=0 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED RECORDED-GAP

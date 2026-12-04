@@ -1,0 +1,13 @@
+/ FC00 always accept — locked rewrite (lane 90 r2 item 4).
+/
+/ Policy: no condition of its own. The Spending narrow keeps the S-02
+/ purpose gate (a non-Spending ScriptInfo rejects); every Spending
+/ context is accepted unconditionally.
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,679 @@
+      * unit-id: CU-170-marlowe-example-escrow
+      * corpus-row: CC-0170
+      * source-repo: marlowe-lang/marlowe-cardano
+      * source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+      * source-path: marlowe-cli/test/inline/role-based/cli/escrow.yaml
+      * source-sha256: 5efa64317554370e4d55758ca2d91406f2fa074d123978d5fa42541067cfdcfc
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w6-cu-0170-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-170-MARLOWE-ESCROW.
+       AUTHOR. "W6-CU-0170-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the Marlowe example escrow
+      * (marlowe-cli/test/inline/role-based/cli/escrow.yaml): the
+      * classic Marlowe Playground escrow driven by marlowe-cli
+      * over three wallets. The mediator mints one role token each
+      * for the buyer, the seller and themselves (Mint, 25-32),
+      * creates the escrow contract (Initialize, 36-136) with a 50
+      * ADA purchase price, and the file scripts the choreography:
+      * the buyer deposits 50 ADA (Prepare, 164-177), the buyer
+      * answers "Everything is alright" (191-201), the seller
+      * withdraws the price from the role payout (Withdraw, 223).
+      *
+      * Subject (CBL-29): the on-chain policy the row contains is
+      * the Marlowe contract term embedded in the Initialize
+      * source (36-136); the CreateWallet/Mint/CheckBalance/
+      * Prepare/AutoRun/Withdraw operations are marlowe-cli wallet
+      * driver choreography with no on-chain form and are dropped,
+      * disclosed (see the off-chain scope note). The Mint
+      * operation carries no policy definition in the source - the
+      * role currency is a contract parameter (MarloweParams,
+      * rolesCurrency, Semantics.hs 430) - so the spending
+      * validator is the subject and no minting policy is
+      * rendered.
+      *
+      * The contract term (Initialize source, 36-136) is four
+      * nested When fences, every continuation Close, on the ADA
+      * token (currency_symbol "", token_name "") for 50000000
+      * lovelace:
+      *   When [buyer deposits 50 ADA into the SellerRoleToken
+      *     account] timeout 1929587625000 (2031-02-23):
+      *     When [buyer "Everything is alright" [0..0] -> Close;
+      *       buyer "Report problem" [1..1] -> pay 50 ADA from
+      *       the SellerRoleToken account to the BuyerRoleToken
+      *       account] timeout 1961123625000 (2032-02-23):
+      *       When [seller "Confirm problem" [1..1] -> Close;
+      *         seller "Dispute problem" [0..0]]
+      *         timeout 1992659625000 (2033-02-22):
+      *         When [mediator "Dismiss claim" [0..0] -> pay 50
+      *           ADA from the BuyerRoleToken account to party
+      *           SellerRoleToken, then Close;
+      *           mediator "Confirm problem" [1..1] -> Close]
+      *         timeout 2024195625000 (2034-02-22).
+      *
+      * On-chain basis (pinned repo, this commit; Marlowe V1 core
+      * semantics, marlowe/src/Language/Marlowe/Core/V1/
+      * Semantics.hs):
+      *   When reduction (620-631): with (startTime, endTime) the
+      *   tx validity range, the cases are applicable only while
+      *   endTime < timeout (NotReduced); when timeout <=
+      *   startTime the When reduces to its continuation; a range
+      *   straddling the timeout is
+      *   AmbiguousTimeIntervalReductionError (reject).
+      *   applyAction (684-705): an IDeposit fires a Deposit
+      *   observation iff account, party and token match and the
+      *   input amount EQUALS the observation's value; an IChoice
+      *   fires iff the choice id matches and the chosen number
+      *   is in the observation's bounds.
+      *   giveMoney (576-581): a Pay to an Account is internal
+      *   bookkeeping; a Pay to a Party is an external payment.
+      *   Close refunds every account balance to its owner
+      *   (refundOne, 527-539); the contract's locked value is
+      *   totalBalance of the accounts (885-889). In role mode
+      *   the payouts land at the role-payout validator
+      *   (marlowe/scripts/marlowe-rolepayout.plutus, read by
+      *   Scripts.hs 13) and are claimed by presenting the role
+      *   token - the yaml's own Withdraw step (223) and balance
+      *   trail (225-231: seller 17 -> 67 ADA) show the flow.
+      *   The chain-level role coverage and locked-value
+      *   comparisons live inside the compiled aiken blobs
+      *   (marlowe/scripts/*.plutus) and are NOT readable in this
+      *   pin; the artifact's legs below are the readable
+      *   semantics plus the choreography's own token circulation.
+      *
+      * Encodings (disclosed; the source has no Plutus datum/
+      * redeemer type - the Marlowe Input list and (State,
+      * Contract) pair are the on-chain shapes):
+      *   Datum = Constr 0 (stage): the escrow's four reachable
+      *     (state, continuation) pairs, numbered in fence order.
+      *     Stage 1 = the outer When, accounts empty; stage 2 =
+      *     the notice When, 50 ADA in the SellerRoleToken
+      *     account; stage 3 = the seller-response When, 50 ADA
+      *     in the BuyerRoleToken account (the report Pay moved
+      *     it internally, giveMoney Account); stage 4 = the
+      *     mediation When, accounts unchanged. After every fence
+      *     the continuation is Close (refund, above).
+      *   Redeemer = one Marlowe input per transaction, exactly
+      *     as the choreography applies them (each Prepare block
+      *     carries a single input, 164-177 and 191-201):
+      *     Constr 0 (amount) = IDeposit into the SellerRoleToken
+      *       account from party BuyerRoleToken (the term's only
+      *       deposit; account/party/token are fixed by the term,
+      *       the amount is carried);
+      *     Constr 1 (choice-id, chosen-num) = IChoice. Choice
+      *       ids (the Marlowe ChoiceId is name+owner; owner's
+      *       role token authorizes):
+      *       1 "Everything is alright" BuyerRoleToken bound
+      *         [0..0]; 2 "Report problem" BuyerRoleToken
+      *         [1..1]; 3 "Confirm problem" SellerRoleToken
+      *         [1..1]; 4 "Dispute problem" SellerRoleToken
+      *         [0..0]; 5 "Dismiss claim" MediatorRoleToken
+      *         [0..0]; 6 "Confirm problem" MediatorRoleToken
+      *         [1..1];
+      *     Constr 2 () = no case input: the timeout reduction to
+      *       the stage's Close continuation.
+      *
+      * Deployment placeholders (CBL-30(3), CU-084/CU-146
+      * convention; VALUE SPACES defers initialisation because
+      * the compiler rejects a VALUE literal narrower than the
+      * PIC width):
+      *   WS-OWN-HASH - the marlowe semantics script hash for
+      *     this deployment (derived from MarloweParams).
+      *   WS-ROLE-POLICY - MarloweParams.rolesCurrency
+      *     (Semantics.hs 430), the role token currency the
+      *     mediator mints (yaml 25-32).
+      *   WS-PAYOUT-ADDR - the role-payout script address for
+      *     this deployment (full address bytes; X(57) covers
+      *     both payment-credential forms).
+      *   As shipped (SPACES) every census/value probe reads 0
+      *   and every arm rejects: the fail-closed shipping
+      *   posture (CU-146 note). With the constants substituted
+      *   the legs below are exact (see the net acceptance
+      *   relation).
+      *
+      * Expressibility basis (accepted CU-040 round-1 F-1 ruling,
+      * as applied by CU-142/CU-146): the shipped V3 ScriptContext
+      * probe CALL table (src/cps/transform.ml dispatch table at the
+      * base pin, probes ~3571-3583, table ends ~3614) is the expressible catalogue.
+      * Legs used here, each decision-exact on its own comparison:
+      *   role authorization - value-spent-of-asset(policy, role
+      *     token) >= 1: the acting party's role token must be
+      *     among the spent inputs (the CU-035/CU-050 authority-
+      *     token idiom; the yaml's balance trail shows each
+      *     acting wallet's token circulating through its
+      *     transactions, 140-160 and 205-231). The chain check
+      *     credits spent-or-minted tokens; during this
+      *     contract's life no role token is minted after
+      *     creation, so the spend-side reading coincides
+      *     (disclosed).
+      *   time fences - CALL "tx-valid-from"/"tx-valid-to" (the
+      *     CU-135/CU-089 upper/lower-bound idiom, exact under
+      *     both bound moods): case arms require the effective
+      *     upper bound < the stage timeout (endTime < timeout,
+      *     Semantics.hs 623); timeout arms require timeout <=
+      *     the effective lower bound (timeout <= startTime,
+      *     627); a straddling range matches neither arm and
+      *     rejects (631 ambiguity).
+      *   census - count-tx-inputs-at-script == 1 scopes the
+      *     probes to the single state UTxO (the recorded CU-146
+      *     strengthening; the source reads findOwnInput per
+      *     input).
+      *   continuation - count-tx-outputs-at-script >= 1 plus
+      *     read-output-datum-field-int(hash, 0) = the expected
+      *     next stage: the state UTxO is recreated with the
+      *     successor stage in its inline datum (the datum's
+      *     Constr-0 payload field is the integer stage, so the
+      *     continuation restatement IS readable here - unlike
+      *     the nullary-tag case of CU-146's keyed gap).
+      *   locked value - sum-output-value-at-script(hash, ADA)
+      *     >= 50000000 while stepping (the 50 ADA stay at the
+      *     escrow; the report Pay is internal bookkeeping);
+      *   close distribution - count-tx-outputs-at-script == 0
+      *     (Close does not continue) plus, on funded closes,
+      *     sum-output-value-at-address(payout, ADA) >= 50000000
+      *     and sum-output-value-at-address(payout, policy, payee
+      *     role token) >= 1 (the 50 ADA reach the role-payout
+      *     address locked with the payee's role token); stage 1's
+      *     timeout close has empty accounts, so only census legs
+      *     apply there.
+      *
+      * Recorded surface limits (CBL-26/CBL-28; disclosed, none
+      * silent):
+      *   - The locked-value legs are one-directional (>=); the
+      *     source's chain-level conservation comparison is not
+      *     readable in this pin (compiled blobs, above), so
+      *     over-locking continuations that the source (if
+      *     equality) rejects may pass here.
+      *   - Payout attribution: the role-payout address is shared
+      *     by the roles, so the ADA leg sums all payouts there;
+      *     the payee leg pins the payee's role token at the
+      *     address. Every close in this contract pays exactly
+      *     one role, so the two legs coincide with a per-payee
+      *     check under the choreography.
+      *   - The redeemer encoding carries ONE input per tx; a
+      *     batched multi-input Marlowe transaction (deposit plus
+      *     choice in one tx) is not representable and rejects
+      *     (the choreography never batches; disclosed).
+      *   - The state UTxO's own min-ADA overhead (the 2 ADA
+      *     creation deposit, yaml 140) is not an account
+      *     balance and is not asserted; the value legs cover the
+      *     50 ADA account flows only.
+      *   - Choice identities are numbered 1..6 by the disclosed
+      *     table; the redeemer carries no textual names.
+      *
+      * Net acceptance relation (CBL-28): as shipped (placeholder
+      * SPACES) every arm rejects - strictly stronger overall.
+      * With the deployment constants substituted: every case arm
+      * enforces fence, input-match equality, bound equality
+      * (the term's bounds are singletons), role presence and the
+      * continuation legs decision-for-decision; every timeout arm
+      * enforces the fence and the close distribution with no
+      * role leg (faithful - a timeout reduction needs no party
+      * authorization); batched multi-input transactions reject
+      * here where the source accepts them (stronger there); the
+      * only potentially weaker leg is the one-directional locked
+      * value against the source's unreadable chain comparison.
+      * The artifact is therefore neither weaker nor stronger on
+      * every expressed comparison, strictly stronger on batched
+      * inputs and as shipped, and weaker only where the source's
+      * exactness is not readable in this pin.
+      *
+      * Off-chain scope note (CBL-29): the wallet creation and
+      * funding (7-21), the role-token Mint (25-32), the
+      * CheckBalance assertions (142-231), the Prepare/AutoRun
+      * submissions and the Withdraw (164-223) are marlowe-cli
+      * driver choreography with no on-chain form; dropped, not
+      * silenced.
+      *
+      * Surface compositions flagged for review: the OPTIONAL
+      * datum carries an integer payload field (Constr 0 (stage)),
+      * bound by EVALUATE MATCHING and compared with COBOL word
+      * relationals (FC05 bind shape with an integer field);
+      * the per-arm expected stage is set with MOVE and consumed
+      * by a shared PERFORM paragraph (the FC03 set-then-PERFORM
+      * shape); the typed TIME-RANGE is declared on the LINKAGE
+      * while the fences read it through the tx-valid-from/
+      * tx-valid-to probes (the CU-138 dual declaration); the
+      * redeemer is dispatched by EVALUATE MATCHING with
+      * per-arm field binds (FC05), including the nullary
+      * Constr 2 arm (the CU-146 () spelling).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Deployment placeholders (CBL-30(3)); see banner.
+       01 WS-ESCROW-PARAMS.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+          05 WS-ROLE-POLICY     PIC X(28) VALUE SPACES.
+          05 WS-PAYOUT-ADDR     PIC X(57) VALUE SPACES.
+      *    The four When fences, POSIX ms (yaml 135, 133, 131, 129).
+       01 WS-TIMEOUTS.
+          05 WS-T1              PIC S9(18) USAGE COMP-5
+                                VALUE 1929587625000.
+          05 WS-T2              PIC S9(18) USAGE COMP-5
+                                VALUE 1961123625000.
+          05 WS-T3              PIC S9(18) USAGE COMP-5
+                                VALUE 1992659625000.
+          05 WS-T4              PIC S9(18) USAGE COMP-5
+                                VALUE 2024195625000.
+      *    The purchase price (yaml 45, 71, 110): 50 ADA in
+      *    lovelace, of the ADA token.
+       01 WS-AMOUNTS.
+          05 WS-PRICE           PIC S9(18) USAGE COMP-5
+                                VALUE 50000000.
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Role token names (yaml 30-32).
+       01 WS-TOKEN-NAMES.
+          05 WS-BUYER-TOKEN     PIC X(14) VALUE "BuyerRoleToken".
+          05 WS-SELLER-TOKEN    PIC X(15) VALUE "SellerRoleToken".
+          05 WS-MEDIATOR-TOKEN  PIC X(17) VALUE "MediatorRoleToken".
+      *    Probe receivers and scratch (CBL-21).
+       01 WS-PROBES.
+          05 WS-TOKEN-SEEN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VALID-FROM      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VALID-TO        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOCKED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEXT-STAGE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-NEXT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID-ADA        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID-TOKEN      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05:43-45); each WHEN CONSTR
+      *    clause rebinds only the subset it uses.
+       01 WS-BIND-DATUM.
+          05 WS-STAGE           PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-INPUT.
+          05 DEP-AMOUNT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 CH-ID              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 CH-NUM             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (state UTxO)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories (roles, not keys)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer (disclosed encoding; banner): the acting Marlowe
+      * input - Constr 0 (amount) = IDeposit from BuyerRoleToken
+      * into the SellerRoleToken account; Constr 1 (choice-id,
+      * chosen-num) = IChoice per the banner table; Constr 2 () =
+      * no case input (timeout reduction to Close).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just (Constr 0 (stage)); the stage
+      * integer selects the arm (banner encoding; the CU-146
+      * untagged-OPTIONAL spelling).
+             03 ESCROW-STATE   USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ESCROW.
+      *
+      *    The escrow state is required (the spending datum must
+      *    decode; an omission rejects exactly as the source's
+      *    decode failure does). The stage integer selects the
+      *    fence, the redeemer the Marlowe input.
+      *
+           IF ESCROW-STATE IS OMITTED
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           EVALUATE MATCHING ESCROW-STATE
+              WHEN CONSTR 0 (WS-STAGE)
+                 IF WS-STAGE IS EQUAL TO 1
+                     PERFORM CHECK-STAGE-1
+                 ELSE
+                     IF WS-STAGE IS EQUAL TO 2
+                         PERFORM CHECK-STAGE-2
+                     ELSE
+                         IF WS-STAGE IS EQUAL TO 3
+                             PERFORM CHECK-STAGE-3
+                         ELSE
+                             IF WS-STAGE IS EQUAL TO 4
+                                 PERFORM CHECK-STAGE-4
+                             ELSE
+                                 REJECT BECAUSE
+                                     "ESCROW STAGE NOT RECOGNISED"
+                             END-IF
+                         END-IF
+                     END-IF
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "ESCROW STATE SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-STAGE-1.
+      *
+      *    Stage 1 (yaml 41-51): the buyer's 50 ADA deposit into
+      *    the SellerRoleToken account; fence T1 (135).
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (DEP-AMOUNT)
+                 CALL "tx-valid-to" RETURNING WS-VALID-TO
+                 IF WS-VALID-TO IS NOT LESS THAN WS-T1
+                     REJECT BECAUSE "DEPOSIT WINDOW CLOSED"
+                 END-IF
+                 PERFORM CHECK-ROLE-BUYER
+                 IF DEP-AMOUNT IS NOT EQUAL TO WS-PRICE
+                     REJECT BECAUSE "DEPOSIT AMOUNT MISMATCH"
+                 END-IF
+                 MOVE 2 TO WS-EXPECTED-NEXT
+                 PERFORM CHECK-STEP
+              WHEN CONSTR 2 ()
+                 PERFORM CHECK-TIMEOUT-1
+              WHEN OTHER
+                 REJECT BECAUSE "INPUT NOT APPLICABLE AT STAGE 1"
+           END-EVALUATE.
+      *
+       CHECK-TIMEOUT-1.
+      *
+      *    The stage-1 fence passed (yaml 135-136 -> Close): the
+      *    reduction requires timeout <= startTime (Semantics.hs
+      *    627) and consumes the single state UTxO; the accounts
+      *    are empty, so the close pays no account balances and
+      *    the legs are the state-UTxO input census and the
+      *    no-continuation census (the state UTxO's own min-ADA
+      *    residue is not an account balance; banner).
+      *
+           CALL "tx-valid-from" RETURNING WS-VALID-FROM
+           IF WS-VALID-FROM IS LESS THAN WS-T1
+               REJECT BECAUSE "ESCROW NOT PAST FENCE 1"
+           END-IF
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT CONTINUE THE ESCROW"
+           END-IF.
+      *
+       CHECK-STAGE-2.
+      *
+      *    Stage 2 (yaml 52-134): the buyer's notification; fence
+      *    T2 (133) for the case arms, T2 <= startTime for the
+      *    timeout arm. "Everything is alright" closes (seller
+      *    keeps); "Report problem" pays the price to the buyer's
+      *    account internally and continues.
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 1 (CH-ID, CH-NUM)
+                 CALL "tx-valid-to" RETURNING WS-VALID-TO
+                 IF WS-VALID-TO IS NOT LESS THAN WS-T2
+                     REJECT BECAUSE "NOTIFY WINDOW CLOSED"
+                 END-IF
+                 IF CH-ID IS EQUAL TO 1
+                     IF CH-NUM IS NOT EQUAL TO 0
+                         REJECT BECAUSE "CHOICE 1 OUT OF BOUNDS"
+                     END-IF
+                     PERFORM CHECK-ROLE-BUYER
+                     PERFORM CHECK-CLOSE-SELLER
+                 ELSE
+                     IF CH-ID IS EQUAL TO 2
+                         IF CH-NUM IS NOT EQUAL TO 1
+                             REJECT BECAUSE "CHOICE 2 OUT OF BOUNDS"
+                         END-IF
+                         PERFORM CHECK-ROLE-BUYER
+                         MOVE 3 TO WS-EXPECTED-NEXT
+                         PERFORM CHECK-STEP
+                     ELSE
+                         REJECT BECAUSE
+                             "CHOICE NOT APPLICABLE AT STAGE 2"
+                     END-IF
+                 END-IF
+              WHEN CONSTR 2 ()
+                 PERFORM CHECK-TIMEOUT-2
+              WHEN OTHER
+                 REJECT BECAUSE "INPUT NOT APPLICABLE AT STAGE 2"
+           END-EVALUATE.
+      *
+       CHECK-STAGE-3.
+      *
+      *    Stage 3 (yaml 81-132): the seller's response; fence T3
+      *    (131). "Confirm problem" closes (the price is already
+      *    in the buyer's account); "Dispute problem" continues to
+      *    mediation (no payment).
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 1 (CH-ID, CH-NUM)
+                 CALL "tx-valid-to" RETURNING WS-VALID-TO
+                 IF WS-VALID-TO IS NOT LESS THAN WS-T3
+                     REJECT BECAUSE "RESPONSE WINDOW CLOSED"
+                 END-IF
+                 IF CH-ID IS EQUAL TO 3
+                     IF CH-NUM IS NOT EQUAL TO 1
+                         REJECT BECAUSE "CHOICE 3 OUT OF BOUNDS"
+                     END-IF
+                     PERFORM CHECK-ROLE-SELLER
+                     PERFORM CHECK-CLOSE-BUYER
+                 ELSE
+                     IF CH-ID IS EQUAL TO 4
+                         IF CH-NUM IS NOT EQUAL TO 0
+                             REJECT BECAUSE "CHOICE 4 OUT OF BOUNDS"
+                         END-IF
+                         PERFORM CHECK-ROLE-SELLER
+                         MOVE 4 TO WS-EXPECTED-NEXT
+                         PERFORM CHECK-STEP
+                     ELSE
+                         REJECT BECAUSE
+                             "CHOICE NOT APPLICABLE AT STAGE 3"
+                     END-IF
+                 END-IF
+              WHEN CONSTR 2 ()
+                 PERFORM CHECK-TIMEOUT-3
+              WHEN OTHER
+                 REJECT BECAUSE "INPUT NOT APPLICABLE AT STAGE 3"
+           END-EVALUATE.
+      *
+       CHECK-STAGE-4.
+      *
+      *    Stage 4 (yaml 100-130): the mediator's resolution;
+      *    fence T4 (129). "Dismiss claim" pays the price from the
+      *    buyer's account to party SellerRoleToken and closes;
+      *    "Confirm problem" closes (buyer keeps).
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 1 (CH-ID, CH-NUM)
+                 CALL "tx-valid-to" RETURNING WS-VALID-TO
+                 IF WS-VALID-TO IS NOT LESS THAN WS-T4
+                     REJECT BECAUSE "MEDIATION WINDOW CLOSED"
+                 END-IF
+                 IF CH-ID IS EQUAL TO 5
+                     IF CH-NUM IS NOT EQUAL TO 0
+                         REJECT BECAUSE "CHOICE 5 OUT OF BOUNDS"
+                     END-IF
+                     PERFORM CHECK-ROLE-MEDIATOR
+                     PERFORM CHECK-CLOSE-SELLER
+                 ELSE
+                     IF CH-ID IS EQUAL TO 6
+                         IF CH-NUM IS NOT EQUAL TO 1
+                             REJECT BECAUSE "CHOICE 6 OUT OF BOUNDS"
+                         END-IF
+                         PERFORM CHECK-ROLE-MEDIATOR
+                         PERFORM CHECK-CLOSE-BUYER
+                     ELSE
+                         REJECT BECAUSE
+                             "CHOICE NOT APPLICABLE AT STAGE 4"
+                     END-IF
+                 END-IF
+              WHEN CONSTR 2 ()
+                 PERFORM CHECK-TIMEOUT-4
+              WHEN OTHER
+                 REJECT BECAUSE "INPUT NOT APPLICABLE AT STAGE 4"
+           END-EVALUATE.
+      *
+       CHECK-TIMEOUT-2.
+      *
+      *    The stage-2 fence passed (yaml 133 -> Close): the
+      *    reduction requires timeout <= startTime (Semantics.hs
+      *    627) and closes with the price in the seller's account.
+      *
+           CALL "tx-valid-from" RETURNING WS-VALID-FROM
+           IF WS-VALID-FROM IS LESS THAN WS-T2
+               REJECT BECAUSE "ESCROW NOT PAST FENCE 2"
+           END-IF
+           PERFORM CHECK-CLOSE-SELLER.
+      *
+       CHECK-TIMEOUT-3.
+      *
+      *    The stage-3 fence passed (yaml 131 -> Close): the price
+      *    is in the buyer's account.
+      *
+           CALL "tx-valid-from" RETURNING WS-VALID-FROM
+           IF WS-VALID-FROM IS LESS THAN WS-T3
+               REJECT BECAUSE "ESCROW NOT PAST FENCE 3"
+           END-IF
+           PERFORM CHECK-CLOSE-BUYER.
+      *
+       CHECK-TIMEOUT-4.
+      *
+      *    The stage-4 fence passed (yaml 129 -> Close): the price
+      *    is in the buyer's account. A timeout reduction needs no
+      *    party authorization (faithful; no role leg).
+      *
+           CALL "tx-valid-from" RETURNING WS-VALID-FROM
+           IF WS-VALID-FROM IS LESS THAN WS-T4
+               REJECT BECAUSE "ESCROW NOT PAST FENCE 4"
+           END-IF
+           PERFORM CHECK-CLOSE-BUYER.
+      *
+       CHECK-ROLE-BUYER.
+      *
+      *    The acting party's role token must be among the spent
+      *    inputs (banner role-authorization leg).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-POLICY WS-BUYER-TOKEN
+                 RETURNING WS-TOKEN-SEEN
+           IF WS-TOKEN-SEEN IS LESS THAN 1
+               REJECT BECAUSE "BUYER ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       CHECK-ROLE-SELLER.
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-POLICY WS-SELLER-TOKEN
+                 RETURNING WS-TOKEN-SEEN
+           IF WS-TOKEN-SEEN IS LESS THAN 1
+               REJECT BECAUSE "SELLER ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       CHECK-ROLE-MEDIATOR.
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-POLICY WS-MEDIATOR-TOKEN
+                 RETURNING WS-TOKEN-SEEN
+           IF WS-TOKEN-SEEN IS LESS THAN 1
+               REJECT BECAUSE "MEDIATOR ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       CHECK-STEP.
+      *
+      *    The shared stepping legs (deposit 1->2, report 2->3,
+      *    dispute 3->4; WS-EXPECTED-NEXT set by the caller):
+      *    the state UTxO is the single escrow input, the
+      *    continuation UTxO restates the successor stage, and
+      *    the price stays locked at the escrow (the report Pay
+      *    is internal bookkeeping, giveMoney Account).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-LOCKED
+           IF WS-LOCKED IS LESS THAN WS-PRICE
+               REJECT BECAUSE "ESCROW MUST KEEP THE PURCHASE PRICE"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-NEXT-STAGE
+           IF WS-NEXT-STAGE IS NOT EQUAL TO WS-EXPECTED-NEXT
+               REJECT BECAUSE "CONTINUATION STAGE MISMATCH"
+           END-IF.
+      *
+       CHECK-CLOSE-SELLER.
+      *
+      *    Close with the price in the seller's account (alright,
+      *    dismiss-claim, and their fences): no continuation at
+      *    the escrow, and the price reaches the role-payout
+      *    address locked with the seller's role token.
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT CONTINUE THE ESCROW"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAID-ADA
+           IF WS-PAID-ADA IS LESS THAN WS-PRICE
+               REJECT BECAUSE "SELLER PAYOUT AMOUNT SHORT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-POLICY WS-SELLER-TOKEN
+                 RETURNING WS-PAID-TOKEN
+           IF WS-PAID-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "SELLER ROLE TOKEN NOT AT PAYOUT"
+           END-IF.
+      *
+       CHECK-CLOSE-BUYER.
+      *
+      *    Close with the price in the buyer's account (confirm
+      *    arms, dispute timeout, and their fences).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT CONTINUE THE ESCROW"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAID-ADA
+           IF WS-PAID-ADA IS LESS THAN WS-PRICE
+               REJECT BECAUSE "BUYER PAYOUT AMOUNT SHORT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-POLICY WS-BUYER-TOKEN
+                 RETURNING WS-PAID-TOKEN
+           IF WS-PAID-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "BUYER ROLE TOKEN NOT AT PAYOUT"
+           END-IF.
+      *
+       END CONTRACT CU-170-MARLOWE-ESCROW.

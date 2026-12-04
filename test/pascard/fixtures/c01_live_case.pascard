@@ -1,0 +1,14 @@
+# PASC-3 live SC case on fixture redeemer_tag + residual lovelace/deadline.
+program C01LiveCase
+params ctx
+purpose spending
+case redeemer_tag
+when 0
+  require-lt 500 deadline_ms
+  require-le lovelace_need lovelace_have
+  accept
+when 1
+  reject refund
+otherwise
+  reject bad-redeemer
+end-case

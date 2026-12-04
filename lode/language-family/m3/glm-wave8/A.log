@@ -1,0 +1,12 @@
+Done. Committed `73dacbd6` on `audit/2026-06-17-findings` (no push, no Co-authored-by trailer).
+
+`lode/language-family/m3/glm-wave8/TRACK-adabasic.md` written with:
+- **Slogan:** *AdaBasic teaches.* — framed as **prototype, not product**; cannot reach product-track before the M3/M4 portfolio gate (ADR-030), and only as a *teaching dialect / docs generator over PasCore*.
+- **3 milestones** with named tests:
+  - **M1** (Gate 4, done): smoke through substrate — `compile_smoke → artifacts Some, no Error`, `smoke_program name/params`.
+  - **M2**: teaching C01 surface (`TYPE/DIM/CONST/IF/SELECT CASE/REQUIRE`, ADR-020, no implicits) + `explain` — `compile C01 vesting`, `explain C01`, `REQUIRE false`, `implicit coercion rejected`.
+  - **M3**: bounded `FOR EACH…NEXT` + C04 + portfolio gate decision — `FOR EACH bounded`, `unbounded loop rejected`, `C04 teaching policy`.
+- **Write ACL path** (Pane A owns only `src/adabasic/`, `test/adabasic/`, `lode/language-family/adabasic/`; substrate read-only; own worktree; no `main` merge).
+- **First command:** `make test-adabasic` (then branch for the M2 spike).
+
+One grounding note worth flagging: the Gate-4 skeleton is *already* live (`src/adabasic/{smoke.ml,dune}`, `test/adabasic/test_adabasic.ml`, `make test-adabasic`), so M1 is marked DONE, not a planned step — that's reflected in the track.

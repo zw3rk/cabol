@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-176-marlowe-example-cfd-with-oracle.prefail.log
+unit: CU-176-marlowe-example-cfd-with-oracle  corpus-row: CC-0176
+oracle: {"blob_sha": "d73f3a5c79a4105c65c687468beb803e4eebfbd1", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "Marlowe V1 applied to the CFD contract: party deposits the 20 ADA margin (contract-for-differences-with-oracle.yaml:51-60), counterparty the 30 ADA margin (contract-for-differences-with-oracle.yaml:62-72), oracle reports ADA/USD then USD/ADA by IChoice (contract-for-differences-with-oracle.yaml:78-98), settlement pays the capped price move (contract-for-differences-with-oracle.yaml:118-182), close redeems margins plus profit (contract-for-differences-with-oracle.yaml:321-343); spent datum is MarloweData, ToData tag 0 (Semantics.hs:419-424, Semantics.hs:1039); PRE-GAP battery (accept row is scenario-level: the yaml-trace deposit the Marlowe semantics accepts cannot be byte-exhibited through the opaque State/Contract records, so the row documents the divergence at scenario level while reject rows are byte-exact)", "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml", "repo": "marlowe-lang/marlowe-cardano", "sha256": "b9d709ddef4d11ed03f0fed5e66951ec918f167cc66d2a321eb7d295776ce956"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-party-margin-deposit  expect=accept
+  why: source accepts (scenario-level): the party's 20 ADA margin deposit into their role account, the first yaml-trace step the applied Marlowe semantics admits (contract-for-differences-with-oracle.yaml:51-60, contract-for-differences-with-oracle.yaml:238-244); the teaching context carries the locked-shape MarloweData with placeholder State/Contract records; artifact rejects every ctx (fail-closed 0b), proving the gap
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-garbled-input  expect=reject
+  why: source rejects: a malformed contract input applies no Marlowe transition (Semantics.hs applyInput; contract-for-differences-with-oracle.yaml:41-191); artifact rejects: 0b
+  default=reject o1=reject OK
+  encode: 
+row reject-wrong-party-signed  expect=reject
+  why: source rejects: role-token Spend by a party holding no role token fails the Marlowe role check (Types.hs:122-125; contract-for-differences-with-oracle.yaml:51-72); artifact rejects: 0b
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-party-margin-deposit mismatch (default=reject o1=reject)

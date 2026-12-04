@@ -1,0 +1,16 @@
+{
+ "unit": "CU-030-cardano-foundation-template-simple-trans",
+ "corpus_row": "CC-030",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala",
+  "note": "spend entry over Parties/Action; source Deposit/Withdraw carry Value payloads with conservation and datum-preservation guards (SimpleTransferValidator.scala:42-98); vacuity plus fail-open proven by CU-030.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*redeemer field 'amount' takes type Bytes or Integer, not 'Value'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "disjoint wire ABI: source-shaped payload redeemers rejected at dispatch (vacuous on source accepts) while payload-less spends the source rejects are accepted; located refusal, no artifact ships"
+}

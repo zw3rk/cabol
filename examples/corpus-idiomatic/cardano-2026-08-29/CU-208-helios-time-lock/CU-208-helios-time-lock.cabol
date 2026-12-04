@@ -1,0 +1,149 @@
+      * unit-id: CU-208-helios-time-lock
+      * corpus-row: CC-0208
+      * source-repo: wowica/helios-time-lock
+      * source-commit: 877a24b54b6dc087bcc8487e592090e59d8f8973
+      * source-path: validator.hl
+      * source-sha256: 6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893
+      * license: unknown
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-208-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-208-HELIOS-TIME-LOCK.
+       AUTHOR. "W1-CU-0208-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the wowica Helios time lock
+      * (validator.hl, spending validator "time_lock"). A two-sided
+      * time-locked spend: before the fence the owner's signature
+      * alone moves the funds; from the fence on, only the
+      * beneficiary may spend.
+      *
+      * Source datum (Helios struct Datum, Constr 0, three fields):
+      *   lockUntil     Time (POSIX ms)
+      *   owner         PubKeyHash
+      *   beneficiary   PubKeyHash
+      *
+      * Source policy (Helios trace labels preserved): the fence is
+      * tx.time_range.is_after(datum.lockUntil) on the tx validity
+      * range (TxInfo field 7). After the fence the beneficiary must
+      * have signed — Helios trace "After time-lock but not signed
+      * by beneficiary". Before the fence the owner must have
+      * signed — Helios trace "Before time-lock but not signed by
+      * owner". The redeemer is not examined. The source's
+      * traceIfFalse helper only prints before failing; printing has
+      * no acceptance effect and no attested cabol construct, so the
+      * labels are preserved in this banner and the branch comments.
+      *
+      * Time-fence mapping (CBL-27, pinned by helper): package.json
+      * pins @hyperionbt/helios ^0.10 (lockfile resolves 0.10.6);
+      * the is_after lowering is byte-identical at both pinned-range
+      * endpoints (v0.10.6 and v0.10.15 IR): is_after(t) is FALSE
+      * for an unbounded lower end, t < b for a closed bound and
+      * t <= b for an open bound — every finite arm reduces to the
+      * effective lower bound being STRICTLY after t. Same reading
+      * as vodka valid_after (CU-005/CU-041 precedent). The time
+      * relational is statement-only (grammar §5; CBL-27), so the
+      * branch uses the FC05 idiom: CALL "tx-valid-from" (CBL-25)
+      * + IF WS-FENCE-START IS GREATER THAN the lock time.
+      *
+      * Deployment parameters: the source's TIME_LOCK, OWNER and
+      * BENEFICIARY module constants (empty "#" placeholders in
+      * validator.hl) feed only the sample const DATUM that
+      * validator.js materialises into dist/datum.json at
+      * deployment; on-chain the same values arrive in the spent
+      * datum, which is where this artifact reads them. No value is
+      * fabricated.
+      *
+      * Capability gaps on the locked surface: none. Net acceptance
+      * relation: neither weaker nor stronger than the source on
+      * every finite validity lower bound, closed or open, at every
+      * boundary tick (source is_after and the cabol fence both
+      * reduce to effective-lower-bound > lockUntil). On
+      * transactions with an infinite or malformed lower bound the
+      * translation is strictly stronger: the locked surface
+      * rejects (Phase 8 FC01 rule; tx-valid-from errors at runtime
+      * on NegInf/PosInf, src/cps/transform.ml:2690-2703), while
+      * the source routes is_after to false (owner branch) and
+      * accepts an owner-signed spend. Same datum requirement (NOT
+      * OMITTED), same signer membership checks, redeemer ignored
+      * on both sides.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TIMING.
+          05 WS-FENCE-START    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just TimeLockDatum (Constr 0:
+      *   lock_until POSIX ms, owner pkh, beneficiary pkh)
+             03 TIME-LOCK-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 LOCK-UNTIL  USAGE POSIX-TIME.
+                04 OWNER-PKH   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-TIME-LOCK.
+      *
+      *    1. A spending datum is required (Helios decodes the
+      *       typed datum; a malformed datum aborts evaluation).
+      *    2. Fence: tx.time_range.is_after(datum.lockUntil) —
+      *       STRICT after the effective lower bound (see banner),
+      *       so WS-FENCE-START (from CALL "tx-valid-from") must
+      *       be strictly greater than the lock (IS GREATER THAN).
+      *    3. After the fence the beneficiary must have signed —
+      *       "After time-lock but not signed by beneficiary".
+      *    4. Before the fence the owner must have signed —
+      *       "Before time-lock but not signed by owner".
+      *
+           IF TIME-LOCK-DATUM IS NOT OMITTED
+               CALL "tx-valid-from" RETURNING WS-FENCE-START
+               IF WS-FENCE-START IS GREATER THAN
+                       LOCK-UNTIL OF TIME-LOCK-DATUM
+      *>        Beneficiary path: fence passed.
+                   VALIDATE SIGNATURE OF BENEFICIARY OF TIME-LOCK-DATUM
+                       USING TX-INFO OF SCRIPT-CONTEXT
+               ELSE
+      *        Owner path: fence not yet passed.
+                   VALIDATE SIGNATURE OF OWNER-PKH OF TIME-LOCK-DATUM
+                       USING TX-INFO OF SCRIPT-CONTEXT
+               END-IF
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-208-HELIOS-TIME-LOCK.

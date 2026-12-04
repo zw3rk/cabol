@@ -1,0 +1,35 @@
+{
+ "unit": "CU-032-cardano-foundation-template-simple-walle",
+ "corpus_row": "CC-032",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard",
+ "artifact_sha256": "842a35ee9717fb18b77cb8cd782477a7d548d0885826bf162bb84038891c420e",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala",
+  "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-owner-spend",
+   "expect": "accept",
+   "why": "source accepts: owner signature authorizes every spend from the pubkey address (SimpleWalletTransactions transfer/withdrawAll); datum does not exist natively",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]]]))"
+  },
+  {
+   "name": "reject-attacker-datum",
+   "expect": "reject",
+   "why": "source rejects: attacker signature is not the owner authorization the wallet policy demands; artifact accepts datum-carried A with A signature",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c]]]]))"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "why": "source rejects: non-owner signature; artifact rejects: datum owner did not sign",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open/vacuity of the pre-conversion form"
+}

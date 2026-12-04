@@ -1,0 +1,212 @@
+      * unit-id: CU-086-parameter-validation
+      * corpus-row: CC-0086
+      * source-repo: Anastasia-Labs/aiken-design-patterns
+      * source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+      * source-path: lib/aiken-design-patterns/parameter-validation.ak
+      * source-sha256: 5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-086-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-086-PARAMETER-VALIDATION.
+       AUTHOR. "W1-CU-0086-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Anastasia Labs parameter
+      * validation pattern (lib/aiken-design-patterns/
+      * parameter-validation.ak). The source is a library, not a
+      * validator: it ships two sets of helpers. The apply_param /
+      * apply_prehashed_param family (one to three parameters,
+      * source lines 73-168) recomputes a parameterized script
+      * instance's script hash from its parameters for dependent
+      * scripts; the wrapper family (source lines 179-299) is the
+      * parameterized script's own authorization hygiene.
+      *
+      * Subject selection (CBL-29): the row's strongest on-chain
+      * policy is the wrapper gate, rendered here for the general
+      * single-parameter with-redeemer form (source wrapper, lines
+      * 179-188; its redeemer record ParameterizedRedeemer is a
+      * single-constructor Aiken record, Constr 0 [param,
+      * redeemer]). One LINKAGE boundary declares exactly one
+      * ScriptInfo constructor (LD-C3: SPENDING-INFO TAG 1 is the
+      * one purpose declaration), so the artifact renders the
+      * spending entry of a parameterized script instance — the
+      * doc's lead example, a spending script parameterized by
+      * users' wallets (doc lines 4-6). Not separately rendered,
+      * recorded not silenced:
+      *   - wrapper_2 / wrapper_3 (lines 196-236): the same hash
+      *     gate repeated for parameters 1 and 2.
+      *   - wrapper_no_redeemer / _2 / _3 (lines 244-299): the
+      *     same gate with the inner redeemer field dropped.
+      *   - apply_param / apply_prehashed_param / _2 / _3 (lines
+      *     73-168): instance-hash computation (version byte,
+      *     prefix, param_header_28_bytes and postfix
+      *     concatenations under blake2b_224). Its motivating
+      *     consumer — a dependent minting script checking that
+      *     token destinations are instances — needs output
+      *     introspection with no attested locked construct
+      *     (CBL-25), and outside that consumer the computation
+      *     authorizes nothing, so it is not restated as policy
+      *     here. The prefix value itself is generated off-chain
+      *     from dummy-data instances (doc lines 29-32) and is
+      *     likewise not translated.
+      *
+      * Rendered policy (wrapper, expect at source line 186): the
+      * outer redeemer must be ParameterizedRedeemer, and the
+      * resolved parameter it carries must hash (blake2b_224) to
+      * the parameter hash baked into this script instance at
+      * apply time.
+      *
+      * Instantiations on the locked surface (CBL-30):
+      *   - parameter_serialiser (a caller-supplied fn(p) ->
+      *     ByteArray) is instantiated as FUNCTION SERIALISE-DATA:
+      *     the CBOR serialisation of the parameter Data (doc
+      *     restrictions 1-2: parameters have constant lengths
+      *     because they are hashed, and the resolved parameter is
+      *     provided through the redeemer "serialised before
+      *     getting passed here", doc lines 15-23, 67-69).
+      *   - hashed_parameter (the baked-in constant) has no
+      *     validator-parameter construct; relocation to the datum
+      *     would change the policy (the gate exists precisely to
+      *     keep the parameter out of attacker-reachable data), so
+      *     the disclosed-placeholder spelling applies (CBL-30(3),
+      *     CU-084 convention): WS-PARAM-HASH PIC X(28) VALUE
+      *     SPACES. The deployer substitutes the instance's
+      *     28-byte blake2b_224 digest at deployment; until then
+      *     no invocation matches and the entry rejects all.
+      *   - The parameter and inner redeemer are carried opaque
+      *     (USAGE DATA bind targets, CU-019 spelling) and the
+      *     parameter is serialised whole, so any Data-typed
+      *     parameter works. The WS-PARAM-CBOR carrier is fixed at
+      *     30 bytes = CBOR of the doc's lead 28-byte wallet
+      *     parameter; no variable-length PIC exists (CBL-25).
+      *
+      * validator_function (the inner validator the wrapper
+      * delegates to, source line 187) is a parameter of the
+      * library, not policy of this row; user-defined functions do
+      * not exist on this surface (CBL-25). The artifact's verdict
+      * is the wrapper's own hash gate.
+      *
+      * Spelling note: blake2b_224 is spelled CALL "blake2b_224"
+      * (LD-C4: CALL strings are exact values). The GRAMMAR
+      * section 6 FUNCTION catalogue lists BLAKE2B-256 only;
+      * BLAKE2B-224 is the registry spelling exercised by the repo
+      * fixture test/contracts/crypto_call_test.cabol:42. Flagged
+      * for review, as is the MOVE FUNCTION SERIALISE-DATA chain
+      * (grammar-catalogued, exercised by
+      * test/contracts/bank_11_cheques_unbound_key_defect.cabol:129,
+      * not by the canonical FC set or LOCK).
+      *
+      * Net acceptance relation (CBL-28): against the library row
+      * itself the artifact is neither weaker nor stronger — the
+      * wrapper family's fixed policy is exactly this parameter-
+      * hash gate, and validator_function is delegated caller
+      * policy. Against any concrete deployment instantiation
+      * (wrapper plus a real inner validator) it is weaker: the
+      * inner validator's legs are not rendered. As shipped
+      * (WS-PARAM-HASH = SPACES) it accepts nothing.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    The parameter hash baked into this script instance at
+      *    apply time (source hashed_parameter). Deployment
+      *    placeholder per CBL-30(3): VALUE SPACES defers
+      *    initialization (the compiler rejects a VALUE literal
+      *    narrower than the PIC X(28) width), and the deployer
+      *    substitutes the instance's 28-byte blake2b_224 digest.
+       01 WS-PARAM-VALIDATION.
+          05 WS-PARAM-HASH     PIC X(28) VALUE SPACES.
+      *
+      *    Per-arm bind targets (FC05 pattern; CU-019 spelling).
+      *    ParameterizedRedeemer = Constr 0 [param, redeemer]; the
+      *    resolved parameter and the inner redeemer stay opaque
+      *    Data (source types p and redeemer are generic).
+       01 WS-BIND-CHECK.
+          05 WS-PARAM          USAGE DATA.
+          05 WS-INNER-REDEEMER USAGE DATA.
+      *
+       01 WS-WORK.
+          05 WS-PARAM-CBOR     PIC X(30) VALUE SPACES.
+          05 WS-COMPUTED-HASH  PIC X(28) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (apply-side scan; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The outer redeemer (source outer_redeemer:
+      *    ParameterizedRedeemer = Constr 0 [param, redeemer]) is
+      *    destructured in the procedure.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *    The parameterized script's own datum is inner-policy
+      *    business (the source wrapper reads no datum); carried
+      *    opaque exactly as CU-084 carries its ignored datum slot.
+             03 SPENDING-DATUM USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-PARAMETER.
+      *
+      *    1. The outer redeemer must be the ParameterizedRedeemer
+      *       record: Constr 0 [param, redeemer] (single-
+      *       constructor Aiken record). Any other shape rejects —
+      *       the source's expect-style failure.
+      *    2. The resolved parameter is serialised (source
+      *       parameter_serialiser, instantiated as CBOR
+      *       serialisation of the parameter Data) and hashed
+      *       (source blake2b_224); the digest must equal the
+      *       parameter hash baked into this instance (source
+      *       expect, parameter-validation.ak line 186).
+      *    3. The inner validator_function (parameter-validation.ak
+      *       line 187) is delegated caller policy with no
+      *       construct on this surface (CBL-25); the wrapper's
+      *       own gate above is this row's whole fixed policy.
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (WS-PARAM, WS-INNER-REDEEMER)
+                 MOVE FUNCTION SERIALISE-DATA(WS-PARAM)
+                     TO WS-PARAM-CBOR
+                 CALL "blake2b_224" USING WS-PARAM-CBOR
+                     RETURNING WS-COMPUTED-HASH
+                 IF WS-COMPUTED-HASH IS NOT EQUAL TO WS-PARAM-HASH
+                     REJECT BECAUSE
+                         "PARAMETER DOES NOT MATCH THE SCRIPT INSTANCE"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "PARAMETERIZED REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-086-PARAMETER-VALIDATION.

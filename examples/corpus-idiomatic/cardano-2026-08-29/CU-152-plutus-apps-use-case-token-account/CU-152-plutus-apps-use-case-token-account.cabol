@@ -1,0 +1,138 @@
+      * unit-id: CU-152-plutus-apps-use-case-token-account
+      * corpus-row: CC-0152
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
+      * source-sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-152-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the plutus-apps TokenAccount use
+      * case (Plutus/Contracts/TokenAccount.hs): an account that
+      * can be unlocked with a token — whoever owns the token can
+      * spend the outputs locked by the contract (13-16).
+      *
+      * Only the on-chain validator `validate` is translated
+      * (128-129, a Plutus V2 spending validator whose datum and
+      * redeemer are both unit, 76-78). It accepts iff the value
+      * spent by the transaction is at least accountToken
+      * account = assetClassValue currency 1 (124-129). The
+      * redeem/pay/new-account endpoints and the balance query
+      * (106-121, 145-228) are off-chain wallet tx assembly with
+      * no on-chain expression (newAccount mints the gating
+      * token via the Currency contract, 217-228).
+      *
+      * Parameter relocation (CBL-30(3), the CU-154/CU-123
+      * default): the Account newtype's AssetClass (69) is a
+      * makeLift validator parameter; the locked entry consumes
+      * one raw ScriptContext argument (LD-C3) and has no
+      * validator-parameter construct, so the asset class is
+      * carried in the spending datum — Constr 0
+      * [currencySymbol, tokenName]. Disclosed
+      * instance/trust-model change: parameter selection moves
+      * to output-datum configuration, and a source-shaped unit
+      * datum (Constr 0 []) rejects at the boundary decode
+      * (missing fields).
+      *
+      * Policy leg (source 129): V2.valueSpent `geq`
+      * assetClassValue currency 1 holds iff the spent amount of
+      * the single (currencySymbol, tokenName) asset is >= 1,
+      * because assetClassValue carries only that asset. The
+      * shipped V3 ScriptContext probe CALL spelling
+      * "value-spent-of-asset" folds every spent input with no
+      * credential filter and returns that exact total; it is
+      * registered in the shipped intrinsic catalogue
+      * (src/cps/transform.ml:3569, impl :2720-2732) but not yet
+      * exercised by a corpus artifact — flagged for review.
+      * Expressibility basis (CU-040 round 1, F-1): every leg
+      * inside the shipped probe table is translated (CBL-28(a)
+      * expressible-subset faithful); the whole policy is one
+      * such leg, so no posture fallback is taken.
+      *
+      * Net acceptance relation (CBL-28): neither weaker nor
+      * stronger on the relocated-datum configuration — the
+      * artifact accepts exactly the transactions consuming at
+      * least one unit of the datum-named token, the source's
+      * own per-instance condition. A missing or omitted
+      * spending datum rejects, matching the source's fromData
+      * failure on a datumless output. The source checks no
+      * signature and no deadline; none is added (A2).
+      * Non-spending purposes reject at the TAG 1 boundary
+      * (LD-C3; no SCRIPT-PURPOSE on the locked tagged LINKAGE,
+      * CBL-04).
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-152-TOKEN-ACCOUNT.
+       AUTHOR. "W2-CU-152-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TOKEN-GATE.
+          05 WS-TOKEN-SPENT     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (probe-folded)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> time range
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * RedeemerType TokenAccount = () — unused
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just the relocated Account asset
+      * class (Constr 0 [currencySymbol, tokenName]; banner)
+             03 ACCOUNT-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 CURRENCY-SYMBOL
+                   PIC X(28) USAGE BYTE-STRING.
+                04 TOKEN-NAME   USAGE DATA. *> variable-length bytes
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-TOKEN-ACCOUNT.
+      *
+      *    1. The spending datum is required: it carries the
+      *       relocated account asset class (banner note).
+           IF ACCOUNT-DATUM IS NOT OMITTED
+      *
+      *    2. validate (128-129): the value spent by the
+      *       transaction must include at least one unit of the
+      *       account token.
+               CALL "value-spent-of-asset"
+                  USING CURRENCY-SYMBOL OF ACCOUNT-DATUM
+                        TOKEN-NAME OF ACCOUNT-DATUM
+                  RETURNING WS-TOKEN-SPENT
+               IF WS-TOKEN-SPENT IS LESS THAN 1
+                  REJECT BECAUSE "ACCOUNT TOKEN NOT SPENT"
+               END-IF
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-152-TOKEN-ACCOUNT.

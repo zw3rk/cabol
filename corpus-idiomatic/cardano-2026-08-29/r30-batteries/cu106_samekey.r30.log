@@ -1,0 +1,18 @@
+lane 88 r30 CU-106 same-key gap proof (B1): retired r29 artifact vs source
+retired artifact: HEAD version of CU-106-opshin-example-micropayments.pascard
+  (both-signed TearDown + payout floors, no KeysDiffer guard)
+source: OpShin/opshin@870817746fecf13ac7d0bdea99ff3f35702c38ae
+  examples/smart_contracts/micropayments.py:94-106 (if/elif per-key crediting)
+oracle sha256: 907fc4ea (r30/fetch/ORIGINALS.md, fetched == SOURCE.md)
+datum: Constr 0 [I 3000000, B alice, I 2000000, B bob, I 7]
+redeemer: TearDown Constr 1 []; signed by A
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+probe script: T/l88-pascard/r30/work/cu106_samekey_r30.py (adapts review r29 cu106_samekey.py)
+
+row | source | retired-default | retired-O1 | verdict
+same key A, one 3,000,000 output to A | reject | accept | accept | GAP (wrong-accept)
+same key A, 3M+2M outputs to A | reject | accept | accept | GAP (wrong-accept)
+distinct keys, both paid, both signed | accept | accept | accept | AGREE
+distinct keys, bob underpaid | reject | reject | reject | AGREE
+
+RESULT: GAP-PROVEN (retired form accepts 2 source-rejected same-key TearDowns at default and -O1)

@@ -1,0 +1,59 @@
+{
+  "format": "cabol-midnight-product-installed",
+  "version": 1,
+  "compilerOutput": "/nix/store/bhp0fxcc9ch02xc5sl94s3qfzhr0hhjs-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "runtimeRoot": "/nix/store/jc3jbjglphg7kr47mdfnd3pzc7qjn9ms-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+  "nativeVerifier": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+    "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+    "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4"
+  },
+  "publicRouteUnmodified": true,
+  "rows": [
+    {
+      "case": "c2",
+      "frontend": "cabol",
+      "source": "test/midnight_family/fixtures/map_accounting.cabol",
+      "sourceSha256": "714e3b4b7634513d4ecbc3d2ed1022aa1af15139472df76ceeaa9960495ac1fb",
+      "cliSha256": "3babb544577ee98276d7f5b9b282a7f548bdf76eb8bbb156cb06d99c14c054b3",
+      "capability": "c2-map-rmw-bytes32-uint64-v1",
+      "proofAttestation": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "54eadd14a3c563b113576865ee18bc33567d847327e067bc8e5ca43318228022",
+        "networkId": "devnet",
+        "evidenceRef": "ecd55aeb-b960-49b4-8196-eb1fa1211260",
+        "circuits": [
+          "initialize",
+          "credit",
+          "read_balance",
+          "debit"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 5,
+        "nativeVerifier": {
+          "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+          "basename": "cabol-midnight-native-verifier",
+          "sha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+          "sourceRevision": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+          "ledgerVersion": "8.0.3",
+          "proofVerifying": true,
+          "verifiedContractCalls": 1,
+          "verifiedCallCount": 5
+        }
+      },
+      "evidence": {
+        "format": "cabol-midnight-installed-evidence",
+        "version": 1,
+        "packageDigest": "54eadd14a3c563b113576865ee18bc33567d847327e067bc8e5ca43318228022",
+        "nativeVerifiedCalls": 5,
+        "checkedResults": 5,
+        "ledgerReadbackCalls": 2,
+        "encryptedEvidence": true
+      }
+    }
+  ],
+  "complete": true,
+  "nativeVerifiedCalls": 5
+}

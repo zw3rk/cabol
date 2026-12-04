@@ -1,0 +1,34 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-113.prefail.json
+unit: CU-113-opshin-example-wrapped-token  corpus-row: CC-0113
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/wrapped_token.py", "note": "spending leg: (locked-unlocked)*factor==minted over own_addr values; bare-accept unit ignores all of it"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleWrappedToken
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-mint-without-lock                   expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: (0-0)*f=0 != minted 5 (wrong amount minted)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-lock-wrong-datum                    expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: locked output lacks SomeOutputDatum(b'') (assert in all_tokens_locked_at_contract_address)
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=2 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-mint-without-lock mismatch (default=accept o1=accept)
+  - row reject-lock-wrong-datum mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

@@ -1,0 +1,443 @@
+      * unit-id: CU-053-cip-113-programmable-tokens-platform
+      * corpus-row: CC-0053
+      * source-repo: cardano-foundation/cip113-programmable-tokens-platform
+      * source-commit: e63fa0af433ee39b2069521c2dd7579e1c919f89
+      * source-path: src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+      * source-sha256: 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327
+      * license: Apache-2.0
+      * purpose: minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0053-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-053-BLACKLIST-MINT.
+       AUTHOR. "W3-CU-0053-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the CIP-113 freeze-and-seize
+      * blacklist minting policy (blacklist_mint.ak, mint block).
+      * The policy maintains a sorted linked list of sanctioned
+      * credential hashes: node tokens are minted and burned under
+      * this policy's own id (bound by the compiler as
+      * CURRENT-POLICY-ID), while the node UTxOs themselves are
+      * locked at the companion blacklist_spend validator, which
+      * is parameterized by this policy's currency symbol
+      * (blacklist_spend.ak:14). Three redeemers drive the list
+      * (types.ak:99-106): BlacklistInit = Constr 0 bootstraps the
+      * list with one empty origin node, minting one empty-named
+      * origin token; BlacklistInsert {key} = Constr 1 inserts a
+      * 28-byte key after its covering node, splitting the
+      * covering UTxO into an updated covering node and the new
+      * inserted node; BlacklistRemove {key} = Constr 2 burns the
+      * removed node's token and merges its two neighbours back
+      * into one output. Insert and Remove require the manager
+      * parameter to have signed (39-43, 92-96). Node datums are
+      * BlacklistNode = Constr 0 [key, next] (types.ak:36-41);
+      * every node output must carry an inline datum, exactly one
+      * token of this policy, and keys in bytearray_lt order
+      * (linked_list.ak:47-74; utils.ak:103-105).
+      *
+      * Parameters. manager_pkh (blacklist_mint.ak:21) has no
+      * locked parameter construct: the disclosed-placeholder
+      * spelling is WS-MANAGER-PKH below (CBL-30(3); VALUE SPACES
+      * defers initialization to deployment, #151). utxo_ref
+      * (21) gates Init as a one-shot (28-32): its only surface
+      * route is SELECT UTXO-REFERENCE, whose grammar requires a
+      * deployment-pinned hash#index literal (bind_utxo_reference
+      * parses hex#index); CBL-30(3) refuses fabricating a source
+      * value, so the leg is a recorded gap and the Init arm runs
+      * without it (weaker, below).
+      *
+      * Node-address proxy. The source selects node inputs and
+      * outputs by token presence (collect_node_ios filters
+      * tx.inputs / tx.outputs on has_currency_symbol,
+      * linked_list.ak:77-108). This surface's census and datum
+      * probes key on a script address instead, and the node
+      * UTxOs sit at the blacklist_spend validator's address — a
+      * foreign script hash not derivable inside this mint
+      * policy. WS-NODE-SCRIPT is therefore the disclosed
+      * deployment placeholder for that hash (CBL-30(3), the
+      * CU-084 WS-COUPLED-POLICY-ID idiom); every census and
+      * datum read below is an address-keyed proxy for the
+      * token-keyed filter. Unpinned (VALUE SPACES), every census
+      * reads 0 and every datum probe errors, so all three arms
+      * reject until deployment pins it (CBL-28b). The probes
+      * match the payment (script) credential only, so
+      * collect_node_ios's requirement that all node outputs
+      * share the first node input's full address (96-107:
+      * payment + staking credential) is neither subsumed nor
+      * strengthened: staking-credential divergence among node
+      * IOs is unverifiable (weaker). The probes
+      * address the FIRST input / output at the address: together
+      * with the source's own count checks the unique covering
+      * input, the single Remove output and the Init output
+      * coincide with the proxy; the second entity of Insert's
+      * two outputs and of Remove's two inputs has no probe and
+      * its legs are recorded gaps, not silences.
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - utxo_ref one-shot leg (28-32): inexpressible without
+      *     a fabricated SELECT literal (above).
+      *   - Per-output Value legs of
+      *     validate_blacklist_node_output: count_unique_tokens
+      *     == 2 (55), exactly one token of this policy (59), the
+      *     token name matching node.key or the origin name (71),
+      *     and quantity 1 (70) have no per-output token probes;
+      *     only the mint side of each arm is quantity-checked.
+      *   - Insert's second node output: the source requires one
+      *     updated covering node AND one inserted node (62-74);
+      *     this artifact verifies the first output is one of
+      *     the two and accepts configurations the source
+      *     rejects (weaker).
+      *   - Remove's second node input (node_b): output.key ==
+      *     node_b.key, node_b.next == key (123) and
+      *     output.next == node_b.next (127) are unverifiable,
+      *     and the else fail "Neither input matches the key to
+      *     remove" (129) cannot be detected when the first
+      *     input is neither party (weaker).
+      *   - Datum arity: the read probes project Constr fields
+      *     positionally and tolerate extra trailing fields,
+      *     where the source's expect node: BlacklistNode decode
+      *     enforces exact two-field shape.
+      * Expressible and translated (CBL-28a): redeemer dispatch
+      * by Constr tag (Aiken enum order), the manager-signature
+      * gates, the 28-byte key check (77), mint quantity 1 for
+      * the inserted key (51, 79), burn quantity -1 for the
+      * removed key (117), the origin constants "" and 30 bytes
+      * of 0xff (150-151), bytearray_lt ordering via FUNCTION
+      * LT-BYTES (utils.ak:103-105), and the covering-order legs
+      * covering.key < key < covering.next (81-82), plus every
+      * merge equality reachable through the first node input
+      * and the first node output (62-74, 119-130).
+      *
+      * Net acceptance relation (CBL-28): weaker than the
+      * source on the recorded gaps above, on staking
+      * credential uniformity (unverifiable here), and on
+      * node IOs at foreign addresses (invisible to the
+      * census; the source counts them by token presence
+      * and its exact-N checks reject); stronger on
+      * payment-credential pinning (inputs and outputs
+      * must both sit at the deployment-pinned node
+      * address, where the source
+      * only requires internal consistency); exact on redeemer
+      * arm selection, the manager gates, the mint/burn
+      * quantities by token name, the key length, the origin
+      * constants, the covering-order legs, and the inline-datum
+      * requirement on every probed node. With either placeholder
+      * unresolved the artifact rejects every transaction
+      * (fail-closed, CBL-28b).
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-BLACKLIST-PARAMETERS.
+      *    The manager_pkh parameter (blacklist_mint.ak:21).
+      *    Disclosed placeholder (CBL-30(3)); VALUE SPACES defers
+      *    initialization to deployment. Unresolved, the
+      *    signature gates never pass and Insert / Remove reject.
+          05 WS-MANAGER-PKH      PIC X(28) VALUE SPACES.
+      *    The blacklist_spend validator's script hash: the
+      *    address that locks the node UTxOs (blacklist_spend.ak
+      *    14, parameterized by this policy id). Disclosed
+      *    deployment placeholder (banner); the census and datum
+      *    probes key on it.
+          05 WS-NODE-SCRIPT      PIC X(28) VALUE SPACES.
+       01 WS-REDEEMER-KEYS.
+      *    Insert / Remove key binds (types.ak:103, 105). PIC
+      *    X(28) selects the bytestring unwrap only; the bind
+      *    imposes no length, so the 28-byte check stays in the
+      *    Insert arm exactly where the source puts it (77) and
+      *    a Remove of the origin key is not decoded away.
+          05 WS-KEY-INSERT       PIC X(28).
+          05 WS-KEY-REMOVE       PIC X(28).
+       01 WS-NODE-FIELDS.
+      *    Node datum fields read as raw bytes for equality and
+      *    FUNCTION LT-BYTES ordering (utils.ak:103-105).
+      *    WS-A-KEY / WS-A-NEXT hold the first node input's
+      *    datum — node_a in source order.
+          05 WS-COV-KEY          PIC X(28).
+          05 WS-COV-NEXT         PIC X(28).
+          05 WS-OUT-KEY          PIC X(28).
+          05 WS-OUT-NEXT         PIC X(28).
+          05 WS-A-KEY            PIC X(28).
+          05 WS-A-NEXT           PIC X(28).
+       01 WS-ORIGIN-READS.
+      *    Init origin fields read as Data and compared against
+      *    the source constants with data-equals (the empty name
+      *    has no PIC-holdable form; #151 rejects narrower VALUE
+      *    literals).
+          05 WS-ORG-KEY          USAGE DATA.
+          05 WS-ORG-NEXT         USAGE DATA.
+       01 WS-CENSUS.
+          05 WS-IN-COUNT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-QTY         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KEY-LEN          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KEY-EQ           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (proxy; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (proxy; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (CALL probe)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories (gate)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * BlacklistRedeemer (types.ak:99-106): Constr 0 BlacklistInit |
+      * Constr 1 BlacklistInsert {key} | Constr 2 BlacklistRemove {key}
+          02 REDEEMER          USAGE DATA.
+      * MintingScript = Constr 0 [CurrencySymbol]. The tag on this
+      * group is the one purpose declaration; the compiler validates
+      * the minting constructor and binds the currency symbol as
+      * CURRENT-POLICY-ID.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BLACKLIST-MINT.
+      *
+           EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    Init (26-35). The one-shot utxo_ref leg (28-32) is
+      *    the recorded parameter gap (banner).
+      *    No node inputs may be spent (linked_list.ak:148);
+      *    the census at the node address must be zero.
+                       CALL "count-tx-inputs-at-script"
+                          USING WS-NODE-SCRIPT RETURNING WS-IN-COUNT
+                       IF WS-IN-COUNT IS NOT EQUAL TO 0
+                           REJECT BECAUSE
+                              "INIT MUST SPEND NO NODE INPUT"
+                       END-IF
+      *    Exactly one node output (linked_list.ak:118, 143)
+      *    carrying the origin node.
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-NODE-SCRIPT RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "INIT MUST CREATE EXACTLY ONE NODE"
+                       END-IF
+      *    The origin node: key "" and next = 30 bytes of
+      *    0xff (linked_list.ak:150-151). The read probe
+      *    asserts an inline datum and fails closed
+      *    otherwise (utils.ak:12-15). With both constants
+      *    pinned, the node's key < next leg
+      *    (linked_list.ak:65) is implied.
+                       CALL "read-output-datum-field-data"
+                          USING WS-NODE-SCRIPT 0 RETURNING WS-ORG-KEY
+                       CALL "data-equals"
+                          USING WS-ORG-KEY x"" RETURNING WS-KEY-EQ
+                       IF WS-KEY-EQ IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "ORIGIN NODE KEY MUST BE EMPTY"
+                       END-IF
+                       CALL "read-output-datum-field-data"
+                          USING WS-NODE-SCRIPT 1 RETURNING WS-ORG-NEXT
+                       CALL "data-equals"
+                          USING WS-ORG-NEXT
+                             x"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                             RETURNING WS-KEY-EQ
+                       IF WS-KEY-EQ IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "ORIGIN NODE NEXT MUST BE SENTINEL"
+                       END-IF
+      *    Exactly one empty-named origin token minted under
+      *    this policy (linked_list.ak:153; origin_node_tn
+      *    = "", types.ak:8).
+                       CALL "value-of-mint-asset"
+                          USING CURRENT-POLICY-ID x""
+                           RETURNING WS-MINT-QTY
+                       IF WS-MINT-QTY IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "INIT MUST MINT THE ORIGIN TOKEN"
+                       END-IF
+                   WHEN CONSTR 1 (WS-KEY-INSERT)
+      *    Insert (37-88). The manager must sign (39-43,
+      *    utils.ak:79-81).
+                       VALIDATE SIGNATURE OF WS-MANAGER-PKH
+      *    Exactly one covering node input (46); the census
+      *    is the address-keyed proxy (banner).
+                       CALL "count-tx-inputs-at-script"
+                          USING WS-NODE-SCRIPT RETURNING WS-IN-COUNT
+                       IF WS-IN-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "INSERT MUST SPEND ONE COVERING NODE"
+                       END-IF
+      *    The covering node's inline datum, fields 0 and 1
+      *    (47-48); the probes fail closed on a missing
+      *    inline datum or a non-Constr datum.
+                       CALL "read-input-datum-field-bytes"
+                          USING WS-NODE-SCRIPT 0 RETURNING WS-COV-KEY
+                       CALL "read-input-datum-field-bytes"
+                          USING WS-NODE-SCRIPT 1 RETURNING WS-COV-NEXT
+      *    Exactly two node outputs (84) — the address
+      *    census proxy (banner).
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-NODE-SCRIPT RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 2
+                           REJECT BECAUSE
+                              "INSERT MUST RETURN TWO NODE OUTPUTS"
+                       END-IF
+      *    The first output's inline node datum (54-58);
+      *    the second output's legs are the recorded gap
+      *    (banner).
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-NODE-SCRIPT 0 RETURNING WS-OUT-KEY
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-NODE-SCRIPT 1 RETURNING WS-OUT-NEXT
+      *    The key is a valid public key hash: 28 bytes
+      *    (76-77).
+                       COMPUTE WS-KEY-LEN =
+                          FUNCTION LENGTH-BYTESTRING(WS-KEY-INSERT)
+                       IF WS-KEY-LEN IS NOT EQUAL TO 28
+                           REJECT BECAUSE
+                              "INSERT KEY MUST BE 28 BYTES"
+                       END-IF
+      *    Exactly one node token minted, named by the key
+      *    (51, 79).
+                       CALL "value-of-mint-asset"
+                          USING CURRENT-POLICY-ID WS-KEY-INSERT
+                           RETURNING WS-MINT-QTY
+                       IF WS-MINT-QTY IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "INSERT MUST MINT ONE NODE TOKEN"
+                       END-IF
+      *    The covering node must cover the key:
+      *    covering.key < key < covering.next (80-82,
+      *    utils.ak:103-105).
+                       IF NOT FUNCTION LT-BYTES
+                             (WS-COV-KEY, WS-KEY-INSERT)
+                           REJECT BECAUSE
+                              "KEY MUST SORT AFTER COVERING KEY"
+                       END-IF
+                       IF NOT FUNCTION LT-BYTES
+                             (WS-KEY-INSERT, WS-COV-NEXT)
+                           REJECT BECAUSE
+                              "KEY MUST SORT BEFORE COVERING NEXT"
+                       END-IF
+      *    The readable output must be the updated covering
+      *    node (62-66: key kept, next = inserted key) or
+      *    the inserted node (68-74: key = inserted key,
+      *    next = covering next). The source requires one
+      *    of EACH; the second output is the recorded gap
+      *    (banner).
+                       IF WS-OUT-KEY IS EQUAL TO WS-COV-KEY
+                           IF WS-OUT-NEXT IS NOT EQUAL TO
+                              WS-KEY-INSERT
+                               REJECT BECAUSE
+                                  "COVERING NOT UPDATED TO INSERTED KEY"
+                           END-IF
+                       ELSE
+                           IF WS-OUT-KEY IS NOT EQUAL TO
+                              WS-KEY-INSERT
+                               REJECT BECAUSE
+                                  "OUTPUT IS NEITHER UPDATE NOR INSERT"
+                           END-IF
+                           IF WS-OUT-NEXT IS NOT EQUAL TO
+                              WS-COV-NEXT
+                               REJECT BECAUSE
+                                  "INSERTED NODE MUST CONTINUE THE LIST"
+                           END-IF
+                       END-IF
+      *    The readable node must be ordered
+      *    (linked_list.ak:65).
+                       IF NOT FUNCTION LT-BYTES
+                             (WS-OUT-KEY, WS-OUT-NEXT)
+                           REJECT BECAUSE
+                              "RETURNED NODE KEYS MUST SORT"
+                       END-IF
+                   WHEN CONSTR 2 (WS-KEY-REMOVE)
+      *    Remove (90-139). The manager must sign (92-96).
+                       VALIDATE SIGNATURE OF WS-MANAGER-PKH
+      *    Exactly one node token burned, named by the key
+      *    (115-117).
+                       CALL "value-of-mint-asset"
+                          USING CURRENT-POLICY-ID WS-KEY-REMOVE
+                           RETURNING WS-MINT-QTY
+                       IF WS-MINT-QTY IS NOT EQUAL TO -1
+                           REJECT BECAUSE
+                              "REMOVE MUST BURN THE REMOVED TOKEN"
+                       END-IF
+      *    Exactly two node inputs (135-136) and exactly one
+      *    merged node output (110-111); the address census
+      *    proxies (banner).
+                       CALL "count-tx-inputs-at-script"
+                          USING WS-NODE-SCRIPT RETURNING WS-IN-COUNT
+                       IF WS-IN-COUNT IS NOT EQUAL TO 2
+                           REJECT BECAUSE
+                              "REMOVE MUST SPEND TWO NODE INPUTS"
+                       END-IF
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-NODE-SCRIPT RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "REMOVE MUST RETURN ONE NODE OUTPUT"
+                       END-IF
+      *    The first node input's inline datum — node_a in
+      *    source order (98-108). node_b has no probe
+      *    (recorded gap, banner).
+                       CALL "read-input-datum-field-bytes"
+                          USING WS-NODE-SCRIPT 0 RETURNING WS-A-KEY
+                       CALL "read-input-datum-field-bytes"
+                          USING WS-NODE-SCRIPT 1 RETURNING WS-A-NEXT
+      *    The merged output's inline node datum (111-113).
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-NODE-SCRIPT 0 RETURNING WS-OUT-KEY
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-NODE-SCRIPT 1 RETURNING WS-OUT-NEXT
+      *    Branch on which node is removed (119-130).
+      *    node_a removed: the output must continue at
+      *    node_a's next (123). node_b removed: the output
+      *    keeps node_a's key and node_a pointed at the
+      *    removed key (127). The node_b legs and the else
+      *    fail (129) are the recorded gap (banner).
+                       IF WS-A-KEY IS EQUAL TO WS-KEY-REMOVE
+                           IF WS-OUT-NEXT IS NOT EQUAL TO
+                              WS-A-NEXT
+                               REJECT BECAUSE
+                                  "MERGED OUTPUT MUST CONTINUE LIST"
+                           END-IF
+                       ELSE
+                           IF WS-OUT-KEY IS NOT EQUAL TO
+                              WS-A-KEY
+                               REJECT BECAUSE
+                                  "MERGED OUTPUT MUST KEEP COVERING KEY"
+                           END-IF
+                           IF WS-A-NEXT IS NOT EQUAL TO
+                              WS-KEY-REMOVE
+                               REJECT BECAUSE
+                                  "COVERING MUST POINT AT REMOVED KEY"
+                           END-IF
+                       END-IF
+      *    The merged node must be ordered
+      *    (linked_list.ak:65).
+                       IF NOT FUNCTION LT-BYTES
+                             (WS-OUT-KEY, WS-OUT-NEXT)
+                           REJECT BECAUSE
+                              "MERGED NODE KEYS MUST SORT"
+                       END-IF
+                   WHEN OTHER
+                       REJECT BECAUSE
+                          "REDEEMER IS NOT A BLACKLIST ACTION"
+           END-EVALUATE.
+           ACCEPT.
+      *
+       END CONTRACT CU-053-BLACKLIST-MINT.

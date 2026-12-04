@@ -1,0 +1,35 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-001.prefail.json
+unit: CU-001-cardano-foundation-template-anonymous-da  corpus-row: CC-0001
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak", "note": "reveal (spend) leg: marker UTxO + preimage-knowing extra signatory; header documents fail-open"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateAnonymousData
+check exit=0
+  ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-valid-reveal                        expect=accept default=accept o1=accept OK
+  why: source accepts: marker token in spent input, extra signatory present (preimage knowledge modelled by signer presence)
+row reject-no-marker                           expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: spent input carries no marker token
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-no-signer                           expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: no extra signatory with preimage knowledge
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-no-marker mismatch (default=accept o1=accept)
+  - row reject-no-signer mismatch (default=accept o1=accept)

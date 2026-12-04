@@ -1,0 +1,9 @@
+# PASC-0/3: require-between lo x hi (lo ≤ x ≤ hi) + Host_codec field name
+# [deadline] (SC inject aliases deadline_ms). Standalone host constants for CLI.
+program C01RequireBetween
+params ctx
+purpose spending
+let deadline = 1000
+let redeemer_tag = 0
+require-between 500 deadline 2000 and require-eq redeemer_tag 0
+accept

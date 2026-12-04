@@ -1,0 +1,37 @@
+battery: /tmp/CU-204.prefail.json
+unit: CU-204-vesting  corpus-row: CC-0204
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "vesting/contracts/vesting.hl", "note": "sha256 verified 035686d8 vs SOURCE.md; Cancel now<deadline (:21-24), Claim now>deadline (:28-31)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Vesting
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-204.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x29 (post-opt x26, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-claim-valid                         expect=accept default=accept o1=accept OK
+  why: source accepts: beneficiary-signed claim with now=2000 > deadline=1000 (vesting.hl:28-31); artifact arm1 accepts (StartsAfter + beneficiary sig)
+row reject-cancel-late                         expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects creator-signed cancel at now=2000 >= deadline (vesting.hl:21 now<deadline); artifact arm0 checks only SignedBy(creator) and accepts (header admits)
+  default exit=0 tail: ({cpu: 7735290 | mem: 36863})
+  o1 exit=0 tail: ({cpu: 39780455 | mem: 158979})
+row reject-cancel-at-boundary                  expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects cancel at now == deadline (strict <, vesting.hl:21); artifact arm0 accepts
+  default exit=0 tail: ({cpu: 7735290 | mem: 36863})
+  o1 exit=0 tail: ({cpu: 39780455 | mem: 158979})
+row reject-claim-nosig                         expect=reject default=reject o1=reject OK
+  why: source rejects: claim without beneficiary signature (vesting.hl:31); artifact rejects: SignedBy(beneficiary) fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-cancel-late mismatch (default=accept o1=accept)
+  - row reject-cancel-at-boundary mismatch (default=accept o1=accept)

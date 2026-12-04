@@ -1,0 +1,71 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. VESTING-WITH-CLIFF.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Cliff-vesting validator (two-stage release).
+      *
+      * Funds locked at the script address unlock in two stages:
+      *
+      *   Before CLIFF-TIME — nothing withdrawable.
+      *   Between CLIFF-TIME and END-TIME — up to CLIFF-AMOUNT.
+      *   After END-TIME    — up to FULL-AMOUNT (the entire grant).
+      *
+      * Only the BENEFICIARY may withdraw. Continuing-output checks
+      * (residual locked funds) are out of scope for this validator;
+      * a production contract would also assert that any non-zero
+      * remainder is paid back to the script address.
+      *
+      * NB: linear (per-second) interpolation is not expressible
+      * here yet because CABOL doesn't expose the tx validity range
+      * lower bound as an integer. The two-stage cliff captures the
+      * core security property (no early withdrawals, capped early
+      * payout) with the primitives currently available.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER             PIC X(1).
+      *
+       05 VESTING-REDEEMER.
+          10 WITHDRAW-AMOUNT    PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 VESTING-DATUM.
+          15 BENEFICIARY-PKH    PIC X(28).
+          15 CLIFF-TIME         PIC S9(18) USAGE COMP-5.
+          15 END-TIME           PIC S9(18) USAGE COMP-5.
+          15 CLIFF-AMOUNT       PIC S9(18) USAGE COMP-5.
+          15 FULL-AMOUNT        PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-WITHDRAWAL.
+      *
+      *    Beneficiary must sign.
+           VALIDATE SIGNATURE OF BENEFICIARY-PKH.
+      *
+      *    Nothing unlocks before the cliff has passed.
+           VALIDATE TIME-RANGE IS AFTER CLIFF-TIME.
+      *
+      *    Per-tier withdrawal cap:
+      *      WITHDRAW-AMOUNT > CLIFF-AMOUNT requires we're already
+      *      past END-TIME (full vesting); otherwise CLIFF-AMOUNT
+      *      is the cap.
+           IF WITHDRAW-AMOUNT > CLIFF-AMOUNT
+              VALIDATE TIME-RANGE IS AFTER END-TIME
+              IF WITHDRAW-AMOUNT > FULL-AMOUNT
+                 REJECT BECAUSE "Withdrawal exceeds total grant"
+              END-IF
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT VESTING-WITH-CLIFF.

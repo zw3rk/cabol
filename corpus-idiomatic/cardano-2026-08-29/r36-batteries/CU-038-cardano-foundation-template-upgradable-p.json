@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0038",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "5552f462929e261ccb852ea4413558c3252af469",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend Upgrade/Call (UpgradeableProxyValidator.scala:43-92); converted form refuses instead of shipping the guard-free path",
+  "path": "upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f"
+ },
+ "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .UpgradeContinuationPreservesValue.",
+ "rows": [],
+ "unit": "CU-038-cardano-foundation-template-upgradable-p"
+}

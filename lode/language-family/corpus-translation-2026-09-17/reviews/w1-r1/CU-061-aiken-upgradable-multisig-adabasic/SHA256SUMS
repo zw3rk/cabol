@@ -1,0 +1,34 @@
+# SHA256SUMS — W1 round-1 senior review, cell CU-061-aiken-upgradable-multisig x adabasic
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; dispatch date 2026-09-22 (session ran 2026-09-23 host time)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger files (coverage.jsonl, units.jsonl, catalogue-map.jsonl, review-log.jsonl) are pinned as READ; integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict REVISE; corrections are comment-line-only, so a corrected re-gate will change this hash) ---
+275641e72775e2c5751fffd9c71423a1bb746628ad5f4d350e3fba27e3e18247  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md + catalogue/units rows) ---
+45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/validators/multisig.ak
+# --- source helper modules read in full for the fidelity trace ---
+9b3b1379bff03a75ebfdc5855f51a3701593fc28f124cb3a187cd5ae1aa17fbc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/lib/upgradable-multisig/multisig/validation.ak
+d6fcc86f3ddbf65bd3aaaaa8bede7a43406b23d89f68893c0b4a09298a19836a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/lib/upgradable-multisig/multisig/utils.ak
+9b6a99de48550549360213c403779484e5fa341e4b10f08a8167747af20e83c2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/lib/upgradable-multisig/types.ak
+# --- unit companions as reviewed ---
+a6eea794a676ba926842408bbb9770ba7d1171fb6910ba9c1775aab416462b1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/SOURCE.md
+c4f313ff47e755d0af6218f2498bc5479167ca8036a1d752b3953b4a8f547ab0  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/LIMITATIONS.md
+2b0cc81926ed3dff778af7501e607ec0ca54a3a44ec24f78b11d0de08aa0f286  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited (CU-017 ABA-22 DO exemplar; CU-144 threshold fail-closed; CU-084 own-policy-id gap) ---
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+9e0a133d07e99414b6eac1e92a45da92465aedade28acfe4c35d9d28771c9e0d  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.abas
+8cea4f8164a2e50b7f165f748ff6fd4f1ca4b73a6bb211c1085283b74b2a87ed  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.abas
+# --- campaign ledgers as read (READ ONLY) ---
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+# --- this dossier ---
+f0d4d568723e3ad334c11f35ae9b4c450803bc460cb21c87c6f248bacf7634f4  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-061-aiken-upgradable-multisig-adabasic/REVIEW.md

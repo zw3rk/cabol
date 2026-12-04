@@ -1,0 +1,55 @@
+# SHA256SUMS — W2 review round 1, cell CU-033-cardano-foundation-template-storage-aike x pascard
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; review provider per the user's 2026-09-24 third substitution (CLAUDE.md); ask-pinned review identity date 2026-09-22 (environment clock at run: 2026-09-26)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; branch integration/corpus-idiomatic-translation-20260917, HEAD 908fdbacc72c54f25a4438a6d71754546eabaf98
+# All hashes are my own shasum -a 256 runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Campaign ledger (corpus-idiomatic/cardano-2026-08-29/coverage.jsonl) was READ ONLY for claim verification and is hashed below as read; nothing was written outside this dossier.
+# Parse route reproduced this session: _build/install/default/bin/pascard parse <artifact> -> exit 0,
+#   name: CardanoFoundationTemplateStorage | params: [Context] | body: [require; accept]  (byte-identical to VERIFICATION.md pascard entry)
+#
+# --- this dossier ---
+c97b6da77cf44d06c254ed6fa68b09d0be4c9d50a95644872b64bb55a44c5ca0  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-033-cardano-foundation-template-storage-aike-pascard/REVIEW.md
+#
+# --- artifact and unit companions (this cell; read-only, unmodified) ---
+c82425e402035d73740c658743ca0f09d8a242d258606ad83578b81ff602e1b9  examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.pascard
+23bef025edfda55a138c929ca5b8f03247d114fef9fe0ff94b9c9e248db034e6  examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/SOURCE.md
+3c106af349087df1f09b86a6c88d2c5a1e719c5f6eeb431f3ff5075cf88d0440  examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/LIMITATIONS.md
+3e4cf733c41dbb38b9fe924cf68386971e6f7b8156555e31a0171cffb63f0f1a  examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/VERIFICATION.md
+# artifact sha256 c82425e4... == the ask's stated pin
+#
+# --- corpus source of record and license (read + hashed only, never executed) ---
+b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/storage/onchain/aiken/validators/storage.ak
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+# storage.ak sha256 b48a15ad... == artifact header :7 == SOURCE.md :9 == the ask's stated pin; LICENSE = MIT (Cardano Foundation 2025)
+#
+# --- precedent artifact cited in REVIEW.md (56-zero const + purpose pinning) ---
+95b3207c0025a7d311d5848fdf0bd85665a0acd75ee0002d70e7a88dc7285766  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard
+#
+# --- locked surface / language / campaign authority ---
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# locked fixture hash == the 3a8ae2ce... pin recorded in sections/pascard.md:10 (fixture unmodified);
+# sections/pascard.md, REVIEW-RUBRIC.md, HARNESS.md and PHASE8-DESIGN-ACTIONS.html hashes are byte-identical to the w1-r1 CU-117 dossier pins (authorities unchanged since W1)
+#
+# --- route-register canonical examples read in full (form attestation) ---
+5f6d79a0ae45bbba9f175eee84cacf7b8c6e81f26446de46e3108366d739fffd  examples/family/contracts/FC02-hello-owner/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+#
+# --- wave selection + ledger as read this session (read-only pins) ---
+36346eaa4a04dd1cd513b1e76438dd4517496dc3d0bf4adb751a3087b9335d74  lode/language-family/corpus-translation-2026-09-17/waves/W2-selection.md
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+#
+# --- substrate sources cited in REVIEW.md (read-only) ---
+28fa1bfa6d05290da0b11948fbdbf0b50a5df945db6dab6cb5e3d5ba23619efb  src/backend/residual_sc_fragment.ml
+3b21e78df330b123dc2349e3caf83876c4008de8e51a83a8cfb8dd0303c1fe42  src/pascard/parser.mly
+# both byte-identical to the w1-r1 CU-117 dossier pins (substrate unchanged since W1 reviews)
+#
+# --- precedent dossier consulted (format + the O-2 divergent obiter) ---
+5d8538778d812b44a220a0f979295a737c762f5c79d095444fad153ed8e38bb3  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-117-vesting-permissioned-oracle-pascard/REVIEW.md
+#
+# --- parse executable used for the reproduced gate (symlink _build/install/default/bin/pascard -> this exe; exe mtime Sep 14 08:44 postdates the newest src/pascard commit 2a52e488c 2026-09-13 23:49; byte-identical to the w1-r1 CU-117 dossier pin) ---
+23f1a433ba89e950e1a34cf52618c534006e67a1abc385b99017d889451150b7  _build/default/src/pascard/pascard_main.exe
+#
+# VERDICT: ACCEPT - CU-033-cardano-foundation-template-storage-aike x pascard (W2 review round 1; record as plain accepted - route parses clean exit 0; a6_confirmed = true, limb (b) vacuous; PAS-19 rung (b) fail-closed posture confirmed for the reject-all source)

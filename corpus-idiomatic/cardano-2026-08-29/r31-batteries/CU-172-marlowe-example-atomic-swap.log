@@ -1,0 +1,10 @@
+battery: conv-00/CU-172-marlowe-example-atomic-swap.json
+unit: CU-172-marlowe-example-atomic-swap  corpus-row: CC-0172
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml", "note": "spending atomic-swap contract (yaml:37-89) under pinned Marlowe semantics; input dispatch, contradicting time fences, role-token authorization inexpressible, policy fails closed (0b); datum mirrors MarloweData tag 0 (Semantics.hs:1039), field types module-owned; converted form refuses instead of shipping the reject-all policy"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 204, column 5-line 204, column 30: unknown function `SwapDepositMatchesExactly`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

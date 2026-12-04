@@ -1,0 +1,16 @@
+{
+ "unit": "CU-201-nft-mint",
+ "corpus_row": "CC-0201",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "nft/contracts/nft.hl",
+  "note": "r21/r23: verbatim abc123 authority txid refuses by decided txid rule ADDENDUM 12(8); r27 re-verifies the refusal"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E015.*quoted authority TxId must be exactly 64 hexadecimal",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "decided txid rule: source's #abc123 authority TxId unspellable on the locked surface; located refusal, no artifact ships"
+}

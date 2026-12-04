@@ -1,0 +1,170 @@
+% unit-id: CU-205-donation
+% corpus-row: CC-0205
+% source-repo: lley154/helios-examples
+% source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+% source-path: donation/contracts/donation.hl
+% source-sha256: 51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-205-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Donation split (source donation.hl): a spending validator (declared
+% `spending vesting`, source line 1 - the source's own validator name; the
+% entry predicate here is donation/1 for the donation-split policy, entry
+% selection being name-independent, CLG-03). Datum (source lines 3-7):
+% orderAmount: Int, orderId: ByteArray, adaUsdPrce: ByteArray (the third
+% field's source spelling, sic, kept in the variable name). Enum Redeemer
+% (source lines 9-12): Spend = Constr 0, Refund = Constr 1 by declaration
+% order (vendored compiler EnumStatement registers members with their
+% declaration index, donation/src/helios.js:22049-22056; the app pins
+% @hyperionbt/helios 0.11.2, donation/package-lock.json:3368). Any other
+% script purpose fails the spending_script head - ordinary clause failure
+% (CLG-03, LD-D1).
+%
+% Spend arm (source lines 54-66): the admin signs (DN1); the first output
+% sent to the merchant carries exactly lovelace(merchantAmt) (DN2) and the
+% first output sent to the donor exactly lovelace(donationAmt) (DN3),
+% where donationAmt = (orderAmount * (100 - SPLIT)) / 100 with SPLIT = 90
+% (integer division, vendored helios.js:24854) floored at minAda =
+% 1000000 (getDonationAmt, source lines 31-47), and merchantAmt =
+% orderAmount - donationAmt (source line 57). The two amount legs need
+% arithmetic construction (multiplication, subtraction, division, a max)
+% over the datum's orderAmount: the locked surface attests only ground
+% comparisons (CLG-07, CLG-15; the wave census in CU-025/CU-026 records
+% arithmetic construction as unattested), and sum/3 over tx_output/2
+% cannot recover computed target amounts that are not literals. The
+% residual expressible check - the admin signature alone - would accept
+% exactly the fund redirects the amount legs prevent, so per CLG-17(b)
+% the Spend leg is fail-closed: spend_tag/1 keeps its tag fact, no
+% selector and no clause select it, and every Spend redeem rejects
+% (LD-D1 no-solution rejection; the CU-017 RecipientDeposit precedent).
+%
+% Refund arm (source lines 67-74): the admin signs (DN4) and the first
+% output sent to the refund key carries exactly lovelace(orderAmount)
+% (DN5). This arm is expressible as the guarded clause below:
+% tx.is_signed_by is pure signatory membership (vendored helios.js:
+% 26764-26771) and becomes the imported tx_signer/2 relation (CLG-06)
+% under the fixture's traversal bound; tx.outputs_sent_to filters outputs
+% whose address payment credential is the given pubkey hash (vendored
+% helios.js:26628-26634, 26883-26900) and becomes the pre-lock tx_output/2
+% enumeration (pending-route, CLG-11 caveat). Two weakenings are inherent
+% to that relation and disclosed: (i) the source checks the HEAD of the
+% filtered list (vendored helios.js:25363-25366, __core__headList, which
+% errors on an empty list and rejects) while tx_output/2 succeeds on ANY
+% matching output, so a transaction whose first refund output differs but
+% a later one matches passes here; (ii) the source compares the whole
+% output Value against a pure-lovelace Value (vendored helios.js:27350-
+% 27377; ZERO when the amount is 0) while tx_output/2 yields the lovelace
+% integer amount, so an output carrying orderAmount plus other tokens
+% passes here. In both classes the source rejects and this translation
+% accepts; empty refund outputs reject in both (no solution).
+%
+% Net acceptance relation (CLG-17): per arm - the Spend arm is strictly
+% STRONGER than the source (every Spend redeem rejects; the source
+% conditionally accepts admin-signed, correctly split spends); the Refund
+% arm is WEAKER than the source (every source-accepted refund is accepted
+% here - its head output satisfies tx_output/2 - plus the two disclosed
+% weakening classes). Neither arm's direction extends to the other.
+%
+% Datum and module: donation_datum_v1 carries the source Datum as
+% donation_datum(OrderAmount, OrderId, AdaUsdPrce) in source field order;
+% orderId and adaUsdPrce are never read by the source policy and are
+% named ignores in the head - still schema-checked (CLG-04, CLG-05). A
+% Nothing datum fails the head match, the same rejection as the source's
+% field access on an absent datum. Datum schema modules are not yet
+% resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15), as are the imported relations tx_redeemer_constr/1 and
+% tx_output/2 used here. Wire-shape note (r32 B1 sweep): the source Datum
+% is a 3-field Helios 0.11.2 struct (donation.hl:3-7; app pins
+% @hyperionbt/helios 0.11.2), so the true on-chain shape is List
+% [I orderAmount, B orderId, B adaUsdPrce], not Constr; the constructor
+% schema above is dormant (this unit never compiles) and must be
+% re-expressed as a list-datum destructure when the surface gains one.
+%
+% Constants (CLG-10, LD-D4): the four source key hashes (source lines
+% 15-27) become pkh/1 facts with their exact 56-hex bytes. merchant_key/1
+% and donor_key/1 have no consuming clause because the Spend arm is
+% fail-closed; they are kept as the recorded payment targets of that arm.
+% SPLIT = 90 and minAda = 1000000 (source lines 31-34) live only inside
+% the gapped split computation - their values are recorded here and in no
+% fabricated use. version = 2 (source line 37) is never read by the
+% source policy and has no counterpart. The five .trace("DN...") wrappers
+% (source lines 63-73) return their Bool unchanged - instrumentation with
+% no on-chain policy effect that drops (the CU-204 treatment). The source
+% has no validity-interval constraint; none is added.
+
+:- module(cu205_donation, [donation/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(donation_datum_v1).
+
+:- plutus(v3).
+:- export_validator(donation/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Local relations carry LD-D3 directives (authority-sanctioned
+% supplemental forms, CLG-12). Tag tests consume a tag: in and semidet;
+% the selectors and the single-fact key constants produce a value: out
+% and semidet.
+:- predicate(spend_tag/1).
+:- argument(spend_tag/1, 1, integer, in).
+:- determinism(spend_tag/1, semidet).
+:- predicate(refund_tag/1).
+:- argument(refund_tag/1, 1, integer, in).
+:- determinism(refund_tag/1, semidet).
+:- predicate(admin_key/1).
+:- argument(admin_key/1, 1, payment_key_hash, out).
+:- determinism(admin_key/1, semidet).
+:- predicate(donor_key/1).
+:- argument(donor_key/1, 1, payment_key_hash, out).
+:- determinism(donor_key/1, semidet).
+:- predicate(merchant_key/1).
+:- argument(merchant_key/1, 1, payment_key_hash, out).
+:- determinism(merchant_key/1, semidet).
+:- predicate(refund_key/1).
+:- argument(refund_key/1, 1, payment_key_hash, out).
+:- determinism(refund_key/1, semidet).
+:- predicate(selected_refund/1).
+:- argument(selected_refund/1, 1, integer, out).
+:- determinism(selected_refund/1, semidet).
+
+% Redeemer constructors in source declaration order (source lines 9-12).
+spend_tag(0).
+refund_tag(1).
+
+% The four source key constants (source lines 15-27), listed alphabetically.
+admin_key(
+    pkh('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682')).
+donor_key(
+    pkh('b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f')).
+merchant_key(
+    pkh('3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c')).
+refund_key(
+    pkh('a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9')).
+
+selected_refund(Action) :-
+    tx_redeemer_constr(Action),
+    refund_tag(Action).
+
+% Refund: the admin signs and an output to the refund key carries the
+% datum's orderAmount as its lovelace amount (source lines 67-74). The
+% head exposes the complete outer V3 path used by this validator; the
+% orderId and AdaUsdPrce fields are named ignores this arm does not
+% consult - the schema still checks them (CLG-04, CLG-05). The Spend arm
+% has no clause: spend_tag/1 stays unselected and every Spend redeem
+% rejects (CLG-17(b); see header).
+donation(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(donation_datum(OrderAmount, _OrderId,
+                                            _AdaUsdPrce))))
+) :-
+    selected_refund(Action),
+    admin_key(Admin),
+    tx_signer(TxInfo, Admin),
+    refund_key(Refund),
+    tx_output(Refund, OrderAmount).

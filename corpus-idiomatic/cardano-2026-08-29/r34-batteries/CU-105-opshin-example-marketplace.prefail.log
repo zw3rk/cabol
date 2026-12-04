@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-105-opshin-example-marketplace.prefail.log
+unit: CU-105-opshin-example-marketplace  corpus-row: CC-0105
+oracle: {"blob_sha": "184e69106fb5003debd62c897340353caf7ef864", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "spend Buy/Unlist (marketplace.py:64-75); PRE-GAP form battery", "path": "examples/smart_contracts/marketplace.py", "repo": "OpShin/opshin", "sha256": "3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_98_10839
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-owner-signed-unpaid  expect=reject
+  why: PROBE fail-open: artifact Unlist-guard passes so artifact ACCEPTS; source rejects under Buy (no vendor payment, marketplace.py:32-38) and under Unlist (teaching input is not a single contract-UTxO spend, :41-47)
+  default=accept o1=accept MISMATCH
+row reject-stranger-signs  expect=reject
+  why: source rejects: stranger is not the listing owner (:50-53) and no vendor is paid (:32-38); artifact rejects
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: owner does not sign and no vendor is paid; artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-owner-signed-unpaid mismatch (default=accept o1=accept)

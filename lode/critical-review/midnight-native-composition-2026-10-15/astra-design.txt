@@ -1,0 +1,35 @@
+Native CABOL/C2 map composition — bounded in-progress design review
+Reviewer: /root/native_composition_astra; assigned model GPT-6 Astra (internal agent route).
+Date: 2026-10-15. Scope: requested consequential review within BUILD session.
+Status: IN PROGRESS DESIGN REVIEW, NOT final commit acceptance or native proof qualification.
+
+Sources inspected
+Base f281527bdee01b08eecde897f9a020c19602af11. Read applicable AGENTS.md and shared ~/.config/ai/AGENTS.md. No CONTEXT.md appeared in the scoped repository file listing.
+Uncommitted diffs in three isolated worktrees were changing during inspection:
+- cabol-midnight-native-composition-20261015: src/midnight/map_input.{ml,mli}, map_input_lower.ml, cabol_map_adapter.ml.
+- cabol-midnight-native-substrate-20261015: src/midnight/direct_zkir_emit.ml and test/test_midnight.ml; supporting current exec_ir_emit.ml/direct_zkir_plan.ml.
+- cabol-midnight-native-admission_runtime-20261015: src/midnight/midnight_map_policy.ml, direct_executor_template.{ml,mli}, midnight_js_package.ml; existing runtime/midnight/map-capability.mjs.
+Read transcript collection/prologue/epilogue and existing deferred-read/repeated-read rejection, executor definite-assignment and runtime map read/insert paths, plus current native driver scope.
+
+Findings and disposition
+1. Consequential defect in initial substrate diff: direct_zkir_emit.ml map_read_modify_binding_blockers (~12395) accepted the old map read as either operand. For subtraction this accepts amount - old while metadata claims debit. Product classifier already requires old on the left. Sent Luna a required fix and operand-swap regression. Luna reported tightening native provenance to require old on the left for both operations; final integrated diff and test remain to be checked.
+2. Necessary unfinished semantic seam: source MapInsert.value is the delta for Map_add/Map_subtract, whereas current direct_zkir_plan.ml (~3402) and exec_ir_emit.ml (~1496) consume it as inserted value. Root's Map_input_lower correctly preserves amount semantics. The substrate must construct genuine old-read, typed arithmetic, and insertion-result dependencies in a path shared by executor/native compilation. Merely admitting RMW metadata would replace balances by deltas. Sent both root and Luna this requirement.
+3. Necessary occurrence identity: old and post-insert MAP(KEY) reads must have distinct instruction/output-wire identities. Existing direct_zkir_emit.ml repeated_deferred_map_read_blockers (~12636) documents a concrete aliasing hazard and must remain until real per-occurrence binding exists. Renaming metadata or dropping that blocker is not a fix. Existing prologue constrains read values and the epilogue emits deferred read-your-write after the insert; preserve ordering and the exact inserted/result wire bindings.
+4. Proposed general Uint64 subtraction has sound intended arithmetic given range-constrained inputs: assert not(left < right), field negation/addition, constrain result to 64 bits. Read values are range-constrained in transcript prologue; public-input constraints must remain intact. Native upstream instruction decoding/preprocessing and actual proof have NOT been run by this reviewer. String-presence OUnit checks alone do not establish arithmetic behavior.
+5. Sol's in-progress C2 classifier is appropriately narrow in shape: one cell/key, exactly read/insert/read, one old-left arithmetic output as insertion value, delta from public Uint64 or canonical literal, final return of post-read, unknown steps rejected, single assignment, transcript order checked. Definite assignment is enforced by structural validator. Verify that C2 actually invokes both layers and the JavaScript validator mirrors the same rules; runtime mirror was not yet updated when inspected.
+6. direct_executor_template.ml currently adds subtraction/less-than to generic scalar validation as well as C2. Requested Sol either keep broadening intentionally qualified or gate it to map_rmw, since the bounded milestone does not require silently expanding unrelated scalar admission. C1 map audit must still reject RMW; registry/proof artifacts remain frozen.
+7. Runtime map insert checks Uint64 value before executing its write (~545), which provides the desired single-operation overflow/underflow refusal point. Missing-key read occurs before arithmetic/write. Still verify caller state equality on real runtime failures; do not infer transaction atomicity for future multiwrite compositions from this single-write structure.
+
+Required discriminating probes for this milestone
+- Actual source CABOL -> shared checked input -> executor/native graph -> pinned upstream native SDK/ledger verification; preserve exact source/artifact identities.
+- Valid: 0+0, max+0, (max-1)+1, 0-0, max-max, a nontrivial public full-width delta, and canonical-literal adjustment.
+- Refused with original state unchanged: max+1, 0-1, missing key even with zero delta. Assert another map key remains unchanged on success too.
+- Mutated graphs: debit operands swapped; insert delta instead of arithmetic result; old/post read key or cell mismatch; return old value; reused read instruction/output identity; early return; witness/branch/unknown step; C2 relabelled C1. Check OCaml and JS admission parity.
+- Native proof/public-statement binding: changing key, delta, old read claim, post-read claim, insertion value, or final return after generation must fail the relevant authentic verification boundary. Do not count invalid fixture/setup failure as semantic rejection.
+- Prove one CABOL vertical before multiplying frontend fixtures. Full Uint64 claims need boundary values beyond 2^53 and real native proof, not JavaScript Number arithmetic or metadata checks.
+
+Public language scope
+Existing CABOL disclosed ADD/SUBTRACT syntax can be retained without another permission ceremony. The stated broad capability task authorizes additive idiomatic frontend support; replacing an already selected public syntax or changing its meaning would need an actual user decision. No new syntax review gate is inferred from historical handoffs.
+
+Evidence and limits
+Commands: git status --short, git diff (scoped files), rg --files/rg -n, and sed reads across the three worktrees. No repository files modified, no tests/builds/provers started, no network or chain services started. Only this temporary review file was written. This is static review of changing work, not a final verdict. Retain reviewer for completed integrated commits and authentic test/proof results.

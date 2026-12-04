@@ -1,0 +1,14 @@
+program FamilyAlwaysAccept;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

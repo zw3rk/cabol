@@ -1,0 +1,207 @@
+{
+  "source": "test/family/host_evidence/h1_contract/syntax/blocker_pattern.ml",
+  "parse": {
+    "nodes": [
+      {
+        "path": "structure/0",
+        "constructor": "Pstr_value",
+        "span": [
+          0,
+          40,
+          false
+        ],
+        "metadata": false
+      },
+      {
+        "path": "structure/0/binding/0",
+        "constructor": "value_binding",
+        "span": [
+          0,
+          40,
+          false
+        ],
+        "metadata": false
+      },
+      {
+        "path": "structure/0/binding/0/pattern",
+        "constructor": "Ppat_var",
+        "span": [
+          4,
+          11,
+          false
+        ],
+        "metadata": false
+      },
+      {
+        "path": "structure/0/binding/0/rhs",
+        "constructor": "Pexp_function",
+        "span": [
+          12,
+          40,
+          true
+        ],
+        "metadata": false
+      },
+      {
+        "path": "structure/0/binding/0/rhs/parameter/0",
+        "constructor": "function_param",
+        "span": [
+          12,
+          36,
+          false
+        ],
+        "metadata": false
+      },
+      {
+        "path": "structure/0/binding/0/rhs/parameter/0/pattern",
+        "constructor": "Ppat_extension",
+        "span": [
+          12,
+          36,
+          false
+        ],
+        "metadata": false
+      },
+      {
+        "path": "structure/0/binding/0/rhs/body",
+        "constructor": "Pexp_constant",
+        "span": [
+          39,
+          40,
+          false
+        ],
+        "metadata": false
+      }
+    ],
+    "names": [
+      {
+        "owner": "structure/0/binding/0/pattern",
+        "field": "name",
+        "namespace": "value",
+        "role": "binding",
+        "name": "blocked",
+        "span": [
+          4,
+          11,
+          false
+        ]
+      },
+      {
+        "owner": "structure/0/binding/0/rhs/parameter/0/pattern",
+        "field": "extension",
+        "namespace": "metadata",
+        "role": "extension",
+        "name": "host_evidence_pattern",
+        "span": [
+          14,
+          35,
+          false
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "owner": "structure/0",
+        "metadata": false,
+        "recursive": false,
+        "patterns": [
+          "structure/0/binding/0/pattern"
+        ],
+        "names": []
+      },
+      {
+        "owner": "structure/0/binding/0/rhs/parameter/0",
+        "metadata": false,
+        "recursive": false,
+        "patterns": [
+          "structure/0/binding/0/rhs/parameter/0/pattern"
+        ],
+        "names": []
+      }
+    ],
+    "applications": [],
+    "addressed_coverage": [
+      {
+        "constructor": "Pexp_constant",
+        "span": [
+          39,
+          40,
+          false
+        ],
+        "metadata": false
+      },
+      {
+        "constructor": "Pexp_function",
+        "span": [
+          12,
+          40,
+          true
+        ],
+        "metadata": false
+      },
+      {
+        "constructor": "Ppat_extension",
+        "span": [
+          12,
+          36,
+          false
+        ],
+        "metadata": false
+      },
+      {
+        "constructor": "Ppat_var",
+        "span": [
+          4,
+          11,
+          false
+        ],
+        "metadata": false
+      }
+    ],
+    "iterator_coverage": [
+      {
+        "constructor": "Pexp_constant",
+        "span": [
+          39,
+          40,
+          false
+        ],
+        "metadata": false
+      },
+      {
+        "constructor": "Pexp_function",
+        "span": [
+          12,
+          40,
+          true
+        ],
+        "metadata": false
+      },
+      {
+        "constructor": "Ppat_extension",
+        "span": [
+          12,
+          36,
+          false
+        ],
+        "metadata": false
+      },
+      {
+        "constructor": "Ppat_var",
+        "span": [
+          4,
+          11,
+          false
+        ],
+        "metadata": false
+      }
+    ]
+  },
+  "stderr": "File \"blocker_pattern.ml\", line 1, characters 14-35:\nError: Uninterpreted extension 'host_evidence_pattern'.\n",
+  "blockers": [
+    "structure/0/binding/0/rhs/parameter/0/pattern"
+  ],
+  "decisions": [
+    "blocker:structure/0/binding/0/rhs/parameter/0/pattern"
+  ]
+}

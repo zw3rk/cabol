@@ -1,0 +1,14 @@
+' Capability probe ABA-16: hardcoded key material has a const spelling
+' (CONST ... AS PaymentKeyHash = PaymentKeyHash("<56 hex>") compiles),
+' but policy and token names carry no literal spelling (FAM-2 open
+' decision). Must refuse; if it ever compiles, every ABA-16
+' policy/name gap claim is false.
+CONTRACT Probe16
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Custodian AS PaymentKeyHash = PaymentKeyHash("08b1ca5b08b1ca5b08b1ca5b08b1ca5b08b1ca5b08b1ca5b08b1ca5b")
+    REQUIRE OUTPUTS_PAY_ASSET_AT_LEAST(Custodian, "policy", "tok", 1)
+    ACCEPT
+END VALIDATOR
+END CONTRACT

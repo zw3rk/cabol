@@ -1,0 +1,39 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-112.json
+unit: CU-112-opshin-example-vesting  corpus-row: CC-0112
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/vesting.py", "note": "fetched at pinned commit; validator: beneficiary sig + deadline_reached (contains(make_from(deadline), range))"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleVesting
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-after-closed                        expect=accept default=accept o1=accept OK
+  why: source accepts: beneficiary sig, deadline<=from (vesting.py deadline_reached via contains(make_from(deadline)))
+row accept-at-closed                           expect=accept default=accept o1=accept OK
+  why: source accepts: tick-exact deadline<=from(T==T); unit StartsAtOrAfter inclusive
+row accept-open-at                             expect=accept default=accept o1=accept OK
+  why: source accepts: open lower T reads contained (from.lo closed <= valid.lo open); unit agrees (measured)
+row reject-before                              expect=reject default=reject o1=reject OK
+  why: source rejects: deadline>from; owner arm absent (single-purpose spending)
+row reject-nosig                               expect=reject default=reject o1=reject OK
+  why: source rejects: beneficiary signature missing
+row reject-no-datum                            expect=reject default=reject o1=reject OK
+  why: source rejects: resolve_datum_unsafe fails; unit datum binding fails
+row reject-bad-datum-tag                       expect=reject default=reject o1=reject OK
+  why: source rejects: datum decode fails on Constr 1; unit cast fails
+row reject-minting-purpose                     expect=reject default=reject o1=reject OK
+  why: source rejects: asserts Spending; unit Spending cast fails
+rows_tested=8 accepts_matched=3 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED PARTIAL

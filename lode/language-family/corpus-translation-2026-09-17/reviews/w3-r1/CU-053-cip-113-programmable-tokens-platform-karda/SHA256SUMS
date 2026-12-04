@@ -1,0 +1,12 @@
+c08bfc20da903d45ce53bbc7a4b9c0c343e69b8cb48fbd32a9b89586bd2cbdf5  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.karda
+703a04a0a61901acb8853e23cf99c9d3ddb10171c7fce43d27c82b4b9babedc3  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/SOURCE.md
+e2c779ba7515e4554931445a498a47742ab2476d6ae10a71b8fca188dda05705  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/LIMITATIONS.md
+7c48954b28f6db6990c56395a5d732a2af8994c5481285c1fd2d9252880ba757  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+72dc1e1ad9b7586f7e95556a0ec90cb53f36131be4cf38f922c5302eeef8ca52  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda
+77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+a29b69fa527dfc5c4f61306101aef9637f26f39b2abfde28128208308c2a67c7  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/LICENSE
+9aa351ef5de4815a044736c1fb2e350054e714b4c61752d59317091c290e18af  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r1/CU-053-cip-113-programmable-tokens-platform-karda/REVIEW.md

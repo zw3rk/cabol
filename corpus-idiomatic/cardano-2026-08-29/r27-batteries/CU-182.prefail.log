@@ -1,0 +1,37 @@
+battery: /tmp/CU-182.prefail.json
+unit: CU-182-marlowe-example-financial-swap  corpus-row: CC-0182
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml", "note": "sha256 verified 01153ef6 vs SOURCE.md; 30M/25M deposits and exact swap payouts swap.yaml:36-89"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleFinancialSwap
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-182.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x61 (post-opt x34, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-ada-provider-deposit-valid          expect=accept default=accept o1=accept OK
+  why: source accepts: Ada provider deposits 30000000 into own role account inside fence 1929587625000 (swap.yaml:37-47); artifact arm0 accepts (adaProvider sig)
+row reject-ada-deposit-past-fence              expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects past timeout 1929587625000 (timeout_continuation close); artifact arm0 accepts
+  default exit=0 tail: ({cpu: 7671290 | mem: 36463})
+  o1 exit=0 tail: ({cpu: 39212310 | mem: 156814})
+row reject-settlement-past-fence               expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects the swap application past fence 1961123625000; artifact arm1 (otherProvider sig + 30M/25M payouts) accepts
+  default exit=0 tail: ({cpu: 30467429 | mem: 126450})
+  o1 exit=0 tail: ({cpu: 92832506 | mem: 373194})
+row reject-ada-arm-wrongparty                  expect=reject default=reject o1=reject OK
+  why: source rejects: Ada-provider-owned deposit by Other provider (swap.yaml:39-41); artifact rejects: SignedBy(adaProvider) fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-ada-deposit-past-fence mismatch (default=accept o1=accept)
+  - row reject-settlement-past-fence mismatch (default=accept o1=accept)

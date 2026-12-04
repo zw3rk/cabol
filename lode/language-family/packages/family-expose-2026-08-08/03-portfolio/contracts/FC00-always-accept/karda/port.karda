@@ -1,0 +1,4 @@
+% FC00 always accept teaching residual
+TABLE t
+ROW a 1
+THRESHOLD 0

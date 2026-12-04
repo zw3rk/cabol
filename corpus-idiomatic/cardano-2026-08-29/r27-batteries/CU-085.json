@@ -1,0 +1,16 @@
+{
+ "unit": "CU-085-merkleized-validator",
+ "corpus_row": "CC-0085",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/merkelized-validator.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 249ba161. consumer side delegated_compute (:53-77, input-identity :73) and delegated_validation (:81-99, equality :98); withdrawal side computation_withdrawal_wrapper (:104-111, result == computed_result :110) and validation_withdrawal_wrapper (:116-121)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DelegatedResultMatches'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open bare accept (accepts spends with no delegation the consumer helpers reject); delegation-result gate inexpressible; located refusal, no artifact ships"
+}

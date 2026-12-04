@@ -1,0 +1,99 @@
+% unit-id: CU-207-gimbalabs-helios-faucet
+% corpus-row: CC-0207
+% source-repo: gimbalabs/ppbl-2024-helios-examples
+% source-commit: 59037411336a80e8e48555a0b6173aa5ff55dddd
+% source-path: contracts/faucet.hl
+% source-sha256: aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-207-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Gimbalabs PPBL 2024 Helios faucet (source faucet.hl, `spending faucet`,
+% source line 1): a controlled token-distribution tap. The first main
+% argument decodes the spent output's Datum {withdrawalAmount: Int,
+% faucetTokenName: ByteArray} (source lines 3-6, 18); the single enum
+% constructor Withdraw (Constr 0, source lines 8-13) carries senderPkh:
+% PubKeyHash and accessTokenName: ByteArray. On a Withdraw (source lines
+% 25-57) the source builds the faucet asset class (FAUCET_TOKEN_SYMBOL,
+% datumIn.faucetTokenName; lines 26-30) and the access-token asset class
+% (ACCESS_TOKEN_SYMBOL, red.accessTokenName; lines 32-36), and requires
+% exactly one continuing output locked by this validator and at least one
+% output to senderPkh (source lines 20-21, 37-39, else SPV5), with
+% (SPV1, line 44) the continuing output's balance of the faucet class
+% equal to the spent input's balance minus withdrawalAmount (source lines
+% 22, 40-41), (SPV2, line 45) the recipient's first output carrying
+% exactly withdrawalAmount of the faucet class, (SPV3, line 46) that
+% output carrying exactly one access token, and (SPV4, lines 47-53) the
+% continuing output carrying an Inline datum decoding to a datum equal to
+% datumIn; any other redeemer fails (SPV6, line 59). Both symbol
+% constants are bare `#` byte-array literals - no hex digits, i.e. empty
+% byte arrays - in the pinned source (source lines 15-16); no hex literal
+% is fabricated for them (CLG-19.3, CU-019).
+%
+% Locked-surface expressibility (CLG-15; dispositions mirror CU-025 and
+% CU-019): every acceptance leg of the Withdraw arm reads transaction
+% inputs, outputs, or values - outputs_locked_by/outputs_sent_to (source
+% lines 21, 37), the spent input's value (source line 22), the per-output
+% asset-class quantity lookups (source lines 40-43), and the continuing
+% output's inline-datum decode and datum equality (source lines 47-53).
+% No locked-surface relation exposes inputs, outputs, values, minting
+% policy or asset-class construction, output counts, or datum equality,
+% and SPV1's in - out == withdrawalAmount has no arithmetic construction
+% form (only ground comparisons are attested, CLG-07), so SPV1-SPV5 are
+% wholly inexpressible. The redeemer payload feeds only those gapped
+% legs, so no clause head binds it (CLG-15 redeemer-payload gap; CU-019).
+% The .trace("SPV..") wrappers are off-chain debug output returning their
+% Bool unchanged; they drop without policy effect (CU-204).
+%
+% Posture (CLG-17(b), fail-closed reject-all): a spending clause guarded
+% only by the expressible redeemer-tag and datum-shape gates would accept
+% any spend of a correctly-shaped faucet UTxO regardless of the token
+% accounting SPV1-SPV4 exist to enforce - exactly the unverified drain
+% the policy forbids - so the exported entry faucet/1 carries NO
+% satisfying clause: zero solutions reject every admissible context
+% (LD-D1: no solution rejects). Net acceptance relation (CLG-17):
+% strictly STRONGER than the source - every spend the source
+% conditionally accepts is rejected here, and nothing the source rejects
+% is accepted - matching the sibling adabasic artifact's REJECT-only
+% arms. The Withdraw tag fact is kept with no selecting clause (CU-017
+% RecipientDeposit ladder shape); every script purpose, Spending
+% included, rejects by the clauseless entry, as in CU-025.
+%
+% The source demands no signature and states no validity-interval
+% constraint: tx_signer/2 is never called and NO traversal_bound/2 is
+% declared - an unused bound is a located error (LD-D2, CLG-13). This
+% locked-form artifact is accepted-pending-route (A6): today's dune
+% check route still speaks the pre-lock surface (CLG-15 schema-module
+% row; HARNESS.md baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
+
+:- module(cu207_gimbalabs_helios_faucet, [faucet/1]).
+:- use_module(cardano_plutus_v3).
+% faucet_datum_v1 carries the source Datum (withdrawalAmount: Int,
+% faucetTokenName: ByteArray, source lines 3-6) in source field order as
+% faucet_datum(WithdrawalAmount, FaucetTokenName); its decode and field
+% consumers are reachable only through the gapped legs above, and the
+% clauseless entry binds no head pattern.
+:- use_module(faucet_datum_v1).
+
+:- plutus(v3).
+:- export_validator(faucet/1).
+
+% Withdraw is the sole Redeemer constructor, hence Constr 0 (source lines
+% 8-13); the tag test consumes a tag: in and semidet (LD-D3). Its fact is
+% kept per the CU-017 RecipientDeposit ladder shape: no clause selects
+% it, so the Withdraw leg always rejects.
+:- predicate(withdraw_tag/1).
+:- argument(withdraw_tag/1, 1, integer, in).
+:- determinism(withdraw_tag/1, semidet).
+
+withdraw_tag(0).
+
+% No clause is given for faucet/1 (CLG-17(b) reject-all): every
+% acceptance condition of the source's sole Withdraw arm is
+% inexpressible, and an admissible-context clause would authorize
+% unverified faucet withdrawals. With zero clauses the entry has no
+% solution for any context, so every spend rejects (LD-D1: no solution
+% rejects).

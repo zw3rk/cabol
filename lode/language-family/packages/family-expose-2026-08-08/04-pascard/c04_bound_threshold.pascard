@@ -1,0 +1,10 @@
+# PASC-4 surface: static bound + require-len + threshold need of present.
+# Host-folds bound check; residual PLte for threshold when Vars used.
+# Cost: uncosted / not deployment-ready (no on-chain list fold).
+program C04BoundThreshold
+params ctx
+purpose spending
+bound signers 8
+require-len signers 5
+threshold 3 of 5
+accept

@@ -1,0 +1,29 @@
+{
+  "command": [
+    "lake",
+    "env",
+    "lean",
+    "CabolBlaster/Wave10/Stage1A/PositiveAndNegatives.lean"
+  ],
+  "command_text": "lake env lean CabolBlaster/Wave10/Stage1A/PositiveAndNegatives.lean",
+  "crossing_rss_bytes": null,
+  "elapsed_seconds": 0.05969550018198788,
+  "escaped_pids": [],
+  "max_live_processes": 1,
+  "max_rss_bytes": 1048576,
+  "outcome": "command_failure",
+  "peak_members": [
+    {
+      "command": "elan",
+      "pid": 8976,
+      "rss_bytes": 1048576
+    }
+  ],
+  "peak_pids": [
+    8976
+  ],
+  "root_pid": 8976,
+  "rss_bytes": 1073741824,
+  "status": 1,
+  "wall_seconds": 180.0
+}

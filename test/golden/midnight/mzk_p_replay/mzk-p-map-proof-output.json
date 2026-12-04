@@ -1,0 +1,102 @@
+{
+  "format": "cabol-generated-invalid-profile-replay",
+  "version": 1,
+  "requiresRandomGenerator": false,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "backendMode": "official-direct-zkir",
+  "family": "map-proof-output",
+  "payloadKind": "map-proof-output",
+  "replayKind": "proof-output",
+  "expectedFailure": {
+    "failureId": "mzk-p:failure:official-proof-runner-output-missing-map-ledger-write",
+    "phase": "proof-output",
+    "code": "official-proof-runner-output-missing-map-ledger-write",
+    "sourceConstruct": "proofOutput.mapLedgerWrites.ledger-write-event:balances:2",
+    "privateDataMustBeRedacted": true
+  },
+  "diagnosticRoundtrip": {
+    "schema": "stable-machine-diagnostic-v1",
+    "status": "captured",
+    "assertionSurface": "phase-code-location",
+    "humanMessageAsserted": false,
+    "observedDiagnosticCount": 1
+  },
+  "redaction": {
+    "privateDataMustBeRedacted": true,
+    "privatePayloadsRedacted": true
+  },
+  "boundaryPayloads": [],
+  "machineDiagnostics": [
+    {
+      "phase": "proof-output",
+      "layer": "proof-output",
+      "code": "official-proof-runner-output-missing-map-ledger-write",
+      "locationKind": "map-proof-output",
+      "location": {
+        "kind": "map-proof-output",
+        "abiFixture": "ledger-map-proof-output",
+        "contractName": "LEDGER-MAP-PROOF-OUTPUT",
+        "circuitName": "set_balance",
+        "mapName": "balances",
+        "caseName": "missing-map-ledger-write"
+      },
+      "sourceConstruct": "proofOutput.mapLedgerWrites.ledger-write-event:balances:2",
+      "sourceConstructPresent": false
+    }
+  ],
+  "payload": {
+    "abiFixture": "ledger-map-proof-output",
+    "contractName": "LEDGER-MAP-PROOF-OUTPUT",
+    "circuitName": "set_balance",
+    "mapName": "balances",
+    "caseName": "missing-map-ledger-write",
+    "duplicateKeyDigestAlgorithm": "sha256-normalized-proof-output-value-fingerprint-v1",
+    "fixtureId": "model:artifact:midnight:map-proof-output:missing-map-ledger-write",
+    "proofOutputPayloadRedacted": true,
+    "proofOutputArtifact": {
+      "name": "map-proof-output-missing-map-ledger-write.proof.json",
+      "byteLength": 272,
+      "nonEmpty": true,
+      "contentDigest": "0ff092b271348e1f2b8bc9cdb5cfcd9f4de7151e06941e614fffb49bc3dccf44",
+      "digestAlgorithm": "sha256"
+    },
+    "proofRunnerOutputContractArtifact": {
+      "name": "map-proof-output.proof-runner-output-contract.json",
+      "byteLength": 87049,
+      "nonEmpty": true,
+      "contentDigest": "18c95bd66883317c27876c123f4cc59f8e9207bbd3544343056601907fda6dbb",
+      "digestAlgorithm": "sha256"
+    },
+    "duplicateKeyDigest": "6c86c6aac5fb24bcf5d9939cb7d7d5645ce39418f449e03b262dd4fa14b4b92b"
+  },
+  "artifactDigests": {
+    "replayPayload": {
+      "name": "replay-payload",
+      "byteLength": 926,
+      "nonEmpty": true,
+      "contentDigest": "d8888733afb608ad461f5fce3913931898b8ddd26160474bc633d3edae166ed3",
+      "digestAlgorithm": "sha256"
+    },
+    "midnightAbi": {
+      "name": "map-proof-output.midnight-abi.json",
+      "byteLength": 90193,
+      "nonEmpty": true,
+      "contentDigest": "62c31500412cd025f3ccef8bcb21e7c316d2c0945524f5af3be0da5c0aea7f5d",
+      "digestAlgorithm": "sha256"
+    },
+    "proofRunnerOutputContract": {
+      "name": "map-proof-output.proof-runner-output-contract.json",
+      "byteLength": 87049,
+      "nonEmpty": true,
+      "contentDigest": "18c95bd66883317c27876c123f4cc59f8e9207bbd3544343056601907fda6dbb",
+      "digestAlgorithm": "sha256"
+    },
+    "proofOutput": {
+      "name": "map-proof-output-missing-map-ledger-write.proof.json",
+      "byteLength": 272,
+      "nonEmpty": true,
+      "contentDigest": "0ff092b271348e1f2b8bc9cdb5cfcd9f4de7151e06941e614fffb49bc3dccf44",
+      "digestAlgorithm": "sha256"
+    }
+  }
+}

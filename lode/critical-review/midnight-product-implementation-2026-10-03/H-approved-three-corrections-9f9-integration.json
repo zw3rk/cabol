@@ -1,0 +1,41 @@
+{
+  "format": "cabol-midnight-approved-corrections-integration",
+  "version": 1,
+  "date": "2026-10-04",
+  "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+  "integrationBase": "595c05ace",
+  "sourceCommits": [
+    "677830aabde536a17c50711e9cc97cd371abee34",
+    "156e8935314e96168e21e08e7ddd3fe54feb5572",
+    "6c00cd6b2f6f91ac45ce5ff5ef816d7e00bbdb5e",
+    "0617fbb8045b921716fc3814d98b842e382bcc7f"
+  ],
+  "controllerCommits": [
+    "bb817e088",
+    "e03936fe4",
+    "623e4364f",
+    "4a58e6749"
+  ],
+  "observationSourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+  "fixtureSha256": "8b8233d2949967392868e7b98ca63a2e0a495d84bc7225df9ed2a5edee50d205",
+  "helperSha256": {
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "46b15692d8818aeade0f4692d9931d99f979810f65a4aaa1a3c8d50c3a8ac0b4",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs": "222d1adbd19ccc4d75f5be7b97594387d8d3e0b7ce7c258fa7167c52c0bee194",
+    "scripts/test/midnight_wallet_apply_metrics.mjs": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03",
+    "scripts/test/midnight_wallet_replay_metrics.mjs": "6c92ad02e5c92facc34fa0452fa8c373adcf9d24ba10f74b03bcd1e8e5720e82"
+  },
+  "compilerRuntimeNixUnchanged": true,
+  "freshFinalFixtureReview": {
+    "verdict": "ACCEPT",
+    "sourcePin": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+    "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-FINAL-FIXTURE-1.json",
+    "sha256": "288dd2853c8dc700f40f325af9ca792d3f2818a4bab8a41e23507c3a3396a777",
+    "independentTests": 63,
+    "errors": 0,
+    "failures": 0,
+    "skips": 0,
+    "seconds": 7.909
+  },
+  "approval": "Explicit Approve all three corrections; only pinned three patches. No other existing-test permission.",
+  "scope": "Reviewed source and approved fixture integrated. Actual combined Make gates, four-stream read-only wallet measurement, preprod funding and final original integration remain pending."
+}

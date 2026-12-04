@@ -1,0 +1,109 @@
+/ unit-id: CU-137-plutus-apps-use-case-currency
+/ corpus-row: CC-0137
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/Currency.hs
+/ source-sha256: 8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28
+/ license: Apache-2.0
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-137-karda
+/ reviewer: queued
+
+/ One-shot custom currency (plutus-apps use case "Currency", module doc
+/ Currency.hs:14-15), translated onto the locked Karda surface. The source's
+/ entire on-chain part is a Plutus V2 minting policy: curPolicy
+/ (Currency.hs:109-113) builds mkMintingPolicyScript around checkPolicy,
+/ parameterized by a lifted OneShotCurrency record (PlutusTx.makeLift, line 71)
+/ holding a reference transaction output (curRefTransactionOutput, a TxId and
+/ output index, lines 61-63) and an association map of token name to amount
+/ (curAmounts, lines 64-66). checkPolicy (lines 86-107) is the whole policy
+/ body, and it has exactly two conjuncts:
+
+/ C0 (lines 92-99, trace label "C0"): the pending transaction's minted value
+/ (txInfoMint, line 92) equals exactly the expected value expected =
+/ currencyValue ownSymbol c (line 93), which folds Value.singleton over the
+/ parameter amounts under the policy's own symbol (ownCurrencySymbol, line 90;
+/ currencyValue, lines 73-77). Equality is whole-value equality: any deviation
+/ in token names or quantities under this policy rejects.
+
+/ C1 (lines 101-105, trace label "C1"): spendsOutput txinfo refHash refIdx --
+/ the pending transaction spends the output designated by the parameter
+/ (refHash, refIdx). That authority reference is what makes the currency
+/ one-shot: once the output is spent, no later transaction can satisfy the
+/ input check again, so no more units of the currency can ever be minted
+/ (module doc lines 14-15 "created exactly once"; mintContract doc lines
+/ 148-152 "no more units of the currency can be minted afterwards").
+
+/ The conjunction is mintOK && txOutputSpent (line 107); both must hold.
+
+/ Mapping (lane 90 r18): the minting purpose now has a locked host -- the
+/ anyValidator form with the Minting purpose cast, which also derives the
+/ own policy id from the ScriptInfo (m`currencySymbol, FAM-2) -- so the
+/ retired R3 blocker (KRD-15(2), no minting combinator) is gone and the
+/ policy is stated as code as far as the locked views reach. The first
+/ locked view C0 needs -- the whole mint map, against which the expected
+/ parameter amounts would be compared -- is still unsanctioned, and the
+/ checker locates exactly that (KARD-E2827 below). What each leg needs:
+
+/ C0: the whole mint map read (ctx`tx`mint) for the expected-equality
+/ against the parameter amounts map. The amounts map itself has no locked
+/ spelling either (no map literal, no name enumeration over a Data-held
+/ token map -- the CU-104/CU-108 gap class); the scalar per-name view
+/ (tx[`mint;`asset(`script;"<hex>")]) and the censuses (count_at, count)
+/ now exist, but without the deployment's name set they cannot state the
+/ exact equality. First refusal: KARD-E2827 on the whole-mint read.
+
+/ C1: the inputs txid/index walk now exists (ctx`tx[`inputs;`txid],
+/ ctx`tx[`inputs;`index] with an equality mask and +/ count), but the
+/ designated pair is a deployment parameter (TxId bytes plus index), and
+/ identity values are unsanctioned in source AND sidecar (KRD-12,
+/ SUB-PARAM-1; FAM-2 unchanged). The per-input output-reference
+/ projection against that pair (ctx`tx[`inputs;`out_ref]) is likewise
+/ unsanctioned. No placeholder literal is written: unlike CU-201's
+/ source-level #abc123 constant, the pair here is a deployment parameter,
+/ and pinning any concrete pair would invent a deployment the source
+/ does not make. This leg is stated after the C0 read, so the checker
+/ stops at C0 first; its gap is recorded here, not silenced.
+
+/ A CU-084-style unregistered pure lambda was considered and not written:
+/ CU-084 could express its decision because its own source distilled the check
+/ to a non-empty decision over quantities passed as a parameter; here both
+/ checks are equalities and traversals over context views, so any lambda would
+/ either invent unsanctioned operations or state a weaker surrogate rule. The
+/ OneShotCurrency contents arrive as parameters in the source itself (liftCode,
+/ line 113), so no identity literal is needed for them -- but this surface has
+/ no construct that can receive a minting-policy parameter at all.
+
+/ Under the locked guard idiom the two conjuncts would become separate require
+/ guards with distinct messages carrying the source's own trace labels, "C0"
+/ and "C1"; the surface has no trace facility, and that idiom is reachable
+/ only once the conjuncts themselves are expressible.
+
+/ The file's remainder is off-chain wallet code with no on-chain counterpart on
+/ this surface: mintedValue, currencySymbol, and currencyPolicyId (lines
+/ 129-136); the mintContract transaction builder (lines 153-171: pick an
+/ unspent output, spend it as a public-key input, mint the expected value,
+/ await confirmation); and the "Create native token" endpoint over SimpleMPS
+/ (lines 175-193). None of it is on-chain policy, so none of it is translated.
+
+/ Net acceptance relation: the checker refuses this module, so it states no
+/ acceptance relation -- nothing here admits any transaction the source's
+/ policy would judge. The source's rule (mint exactly the parameter amounts,
+/ exactly when the designated output is spent) is recorded as contract prose
+/ above, not enforced; the disposition forgoes all coverage rather than
+/ stating a rule the source does not make (the recorded gap stays a gap).
+imports:`PlutusV3;
+curPolicy:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  minted: ctx`tx`mint;
+  expected_is_minted: minted = expected;
+  ref_spent: (+/ int[ctx`tx[`inputs;`out_ref] = designated_ref]) >= 1;
+  ok: expected_is_minted & ref_spent;
+  require["one-shot currency: C0 C1"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[curPolicy];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

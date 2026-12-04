@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Unit tests for find_cited_file in check_karda_corpus_records.py.
+
+The checker resolves every cited original file through find_cited_file;
+a cold os.walk per call pushes --check past its 300s budget on the
+906M originals cache, so the lookup indexes each tree once. These tests
+pin the resolution semantics and the single-walk behavior on synthetic
+trees.
+"""
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_karda_corpus_records as rec  # noqa: E402
+
+
+def make_tree(root):
+    (root / "unique.ak").write_text("unique")
+    (root / "src").mkdir()
+    (root / "src" / "dup.ak").write_text("near oracle")
+    (root / "lib").mkdir()
+    (root / "lib" / "dup.ak").write_text("far from oracle")
+    (root / "oracle").mkdir()
+    (root / "oracle" / "src").mkdir()
+    (root / "oracle" / "src" / "dup.ak").write_text("in oracle dir")
+    return root
+
+
+class FindCitedFileTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.tree = str(make_tree(Path(self.tmp.name)))
+        rec._CITED_FILE_INDEX.pop(self.tree, None)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        rec._CITED_FILE_INDEX.pop(self.tree, None)
+
+    def test_unique_basename_resolves(self):
+        self.assertEqual(rec.find_cited_file(self.tree, "unique.ak"),
+                         os.path.join(self.tree, "unique.ak"))
+
+    def test_missing_basename_is_none(self):
+        self.assertIsNone(rec.find_cited_file(self.tree, "nope.ak"))
+
+    def test_ambiguous_basename_is_none(self):
+        # dup.ak lives in src/, lib/ and oracle/src/: no oracle hint, no win.
+        self.assertIsNone(rec.find_cited_file(self.tree, "dup.ak"))
+
+    def test_oracle_dir_wins_tie(self):
+        self.assertEqual(
+            rec.find_cited_file(self.tree, "dup.ak", "oracle/src/main.ak"),
+            os.path.join(self.tree, "oracle", "src", "dup.ak"))
+
+    def test_qualified_cite_resolves_directly(self):
+        self.assertEqual(rec.find_cited_file(self.tree, "src/dup.ak"),
+                         os.path.join(self.tree, "src", "dup.ak"))
+        self.assertIsNone(rec.find_cited_file(self.tree, "src/nope.ak"))
+
+    def test_tree_walked_once(self):
+        rec.find_cited_file(self.tree, "unique.ak")
+        with mock.patch.object(rec.os, "walk",
+                               side_effect=AssertionError("re-walk")) as w:
+            self.assertEqual(rec.find_cited_file(self.tree, "unique.ak"),
+                             os.path.join(self.tree, "unique.ak"))
+            self.assertIsNone(rec.find_cited_file(self.tree, "dup.ak"))
+            w.assert_not_called()
+
+
+class StrictTieTest(unittest.TestCase):
+    """Lane 90 r42 (review r42): only a kinds-exact tie exempts a row
+    from the kind-prefix reason check.
+
+    A loose kind-less tie (bare tag or arity mention) still satisfies
+    the tie rule itself, but the row's non_wire reason is verified.
+    These tests pin the loose/strict split on synthetic blocks.
+    """
+
+    def test_exact_kinds_tie_is_strict(self):
+        blocks = ["Constr 0 [B, I] is the disclosed datum class; "
+                  "the row verdict matches."]
+        shape = {"tag": 0, "fields": ["B", "I"]}
+        self.assertTrue(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject"))
+        self.assertTrue(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", require_kinds=True))
+
+    def test_kindless_arity_tie_is_loose_only(self):
+        # "2-field" ties any 2-field shape loosely, but states no
+        # kinds, so a kind-mismatched forgery keeps facing the
+        # kind-prefix rule.
+        blocks = ["8 disclosed DIFFs (tag-1/4-field/2-field datums, "
+                  "all fail-closed); the row verdict matches."]
+        shape = {"tag": 0, "fields": ["B", "B"]}
+        self.assertTrue(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject"))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", require_kinds=True))
+
+    def test_kindless_tag_tie_is_loose_only(self):
+        blocks = ["tag-1 datums are disclosed, all fail-closed; "
+                  "the row verdict matches."]
+        shape = {"tag": 1, "fields": ["B", "B"]}
+        self.assertTrue(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject"))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", require_kinds=True))
+
+    def test_novel_tag_ties_neither(self):
+        # Lane 90 r44 (review r43 B1): "three-field" no longer ties the
+        # novel tag-3 shape at all (arity-only never ties a novel tag),
+        # so both the loose and the strict tie refuse it.
+        blocks = ["8 disclosed DIFFs (tag-1/4-field/three-field datums, "
+                  "all fail-closed); the row verdict matches."]
+        shape = {"tag": 3, "fields": ["I", "B", "B"]}
+        derived = [{"tag": 0, "fields": ["I", "B", "B"]}]
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", 0, derived=derived))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", 0, require_kinds=True,
+            derived=derived))
+
+    def test_r43_f1_same_arity_kinds_change_ties_neither(self):
+        # Lane 90 r44 (review r43 B1 F1): arity-only "three-field"
+        # never ties the same-arity kinds change Constr 0 [B,B,B]
+        # against derived Constr 0 [I,B,B].
+        blocks = ["8 disclosed DIFFs (tag-1/4-field/three-field datums, "
+                  "all fail-closed); the row verdict matches."]
+        shape = {"tag": 0, "fields": ["B", "B", "B"]}
+        derived = [{"tag": 0, "fields": ["I", "B", "B"]}]
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", 0, derived=derived))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", 0, require_kinds=True,
+            derived=derived))
+
+    def test_r43_f2_novel_tag_ties_neither(self):
+        # Lane 90 r44 (review r43 B1 F2): arity-only "three-field"
+        # never ties the novel tag-3 shape with wire kinds.
+        blocks = ["8 disclosed DIFFs (tag-1/4-field/three-field datums, "
+                  "all fail-closed); the row verdict matches."]
+        shape = {"tag": 3, "fields": ["I", "B", "B"]}
+        derived = [{"tag": 0, "fields": ["I", "B", "B"]}]
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "accept", "accept", 0, derived=derived))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "accept", "accept", 0, require_kinds=True,
+            derived=derived))
+
+    def test_verdict_mismatch_ties_neither(self):
+        blocks = ["Constr 0 [B, I] is the disclosed datum class; "
+                  "all fail-closed."]
+        shape = {"tag": 0, "fields": ["B", "I"]}
+        # MATCH row (expect == artifact) needs match language.
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject"))
+        self.assertFalse(rec.row_tied_to_disclosure(
+            blocks, shape, "reject", "reject", require_kinds=True))
+
+
+class CommentedWireSpanTest(unittest.TestCase):
+    """Lane 90 r42 (review r42): a declaration that only exists inside
+    a comment anchors no wire span — the cite derives no shapes.
+    """
+
+    def test_commented_scala_case_class_anchors_nothing(self):
+        full = ("class BettingValidatorTest extends AnyFunSuite:\n"
+                "    /*\n"
+                "    case class TestCase(\n"
+                "        expiration: PosixTime\n"
+                "    ):\n"
+                "     */\n"
+                "    test(\"init\"):\n")
+        frag = "    case class TestCase(\n"
+        self.assertIsNone(rec.wire_decl_span(full, frag, ".scala"))
+        ok, _ = rec.derive_datum_shapes(
+            rec._strip_comments(frag, ".scala"), ".scala")
+        self.assertFalse(ok)
+
+    def test_live_scala_case_class_still_spans(self):
+        full = ("case class VestingDatum(\n"
+                "    lockUntil: PosixTime,\n"
+                "    owner: PubKeyHash,\n"
+                "    beneficiary: PubKeyHash\n"
+                ")\n")
+        frag = "    case class VestingDatum(\n"
+        span = rec.wire_decl_span(full, frag, ".scala")
+        self.assertIsNotNone(span)
+        ok, shapes = rec.derive_datum_shapes(span, ".scala")
+        self.assertTrue(ok)
+        self.assertEqual(shapes, [{"tag": 0, "fields": ["I", "B", "B"]}])
+
+
+if __name__ == "__main__":
+    unittest.main()

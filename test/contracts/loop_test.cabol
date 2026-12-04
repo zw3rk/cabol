@@ -1,0 +1,43 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. LOOP-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TOTAL PIC 9(10).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 LOOP-DATUM.
+          15 MAX-COUNT PIC 9(10).
+          15 TOTAL PIC 9(10).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    SIMPLE LOOP TO TEST VARIABLE NAMING. LINKAGE items are
+      *    read-only (CBL-57), so copy TOTAL into WORKING-STORAGE
+      *    first and accumulate into the copy.
+           MOVE TOTAL TO WS-TOTAL.
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > MAX-COUNT
+               ADD I TO WS-TOTAL
+           END-PERFORM.
+      *
+      *    NESTED LOOPS.
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+               PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+                   ADD J TO WS-TOTAL
+               END-PERFORM
+           END-PERFORM.
+      *
+           ACCEPT.
+
+       END CONTRACT LOOP-TEST.

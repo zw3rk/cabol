@@ -1,0 +1,232 @@
+% unit-id: CU-012-cardano-foundation-template-crowdfund-sc
+% corpus-row: CC-0012
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: crowdfund/fullstack/scalus/Crowdfunding.scala
+% source-sha256: b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-012-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Goal-based crowdfunding (source Crowdfunding.scala): a campaign UTxO
+% holds a campaign NFT (policyId = the validator's own script hash, lines
+% 303, 342) and a CampaignDatum (lines 33-41: totalSum, goal, recipient,
+% deadline, withdrawn, donationPolicyId, in source field order). Donors
+% spend the campaign UTxO with Donate while one donation token (empty
+% token name, DonationMintingPolicy.donationTokenName, line 151) is minted
+% into a donation UTxO at the script address; after the deadline the
+% recipient withdraws iff the goal was reached (handleWithdrawSpend),
+% otherwise donation-token holders reclaim their contributions by burning
+% the tokens (handleReclaimSpend). The source defines three script
+% purposes across two scripts: the spending validator
+% CrowdfundingValidator.spend (lines 255-364), the campaign-NFT minting
+% arm CrowdfundingValidator.mint (lines 674-684), and the separate
+% campaignId-parameterized donation-token minting policy
+% DonationMintingPolicy.validate (lines 153-170).
+%
+% Purpose disposition (CLG-15, A2; the CU-006 posture): the locked head
+% schema attests only spending_script/2 (fixture
+% family_vesting_claim.clog:14; CU-201), so this artifact covers the
+% spending purpose alone. Both minting purposes have no clause and are
+% recorded capability gaps, never silent drops: Create mints exactly one
+% campaign NFT named blake2b_256(serialiseData(firstInput.outRef))
+% (handleCreateMint, lines 686-766: recipient signs 693-697, positive
+% goal 699-700, future deadline 702-706, hashed campaign id 708-716,
+% exactly one NFT 718-722, one token type under the policy 724-731,
+% exactly one script output carrying the NFT 733-744, correct initial
+% datum 746-766) and every other Action burns all tokens of the policy
+% (lines 682-684, 768-776); DonationMintingPolicy mints one donation
+% token on Donate (lines 172-213) and allows only burning on
+% Withdraw/Reclaim (lines 221-244). blake2b_256 has no attested relation
+% (CLG-15: only pre-lock sha256_eq), a minting-purpose head constructor
+% does not exist on the locked surface, and the locked surface is one
+% module per file (CLG-02), so the second script cannot be carried by
+% this artifact either.
+%
+% Redeemer: the Action enum (lines 76-129) is payload-bearing in Scalus
+% declaration order: Create = Constr 0 (line 78), Donate = Constr 1
+% (lines 90-95), Withdraw = Constr 2 (lines 107-112), Reclaim = Constr 3
+% (lines 124-129). Only the constructor tag is decodable on this surface
+% (tx_redeemer_constr/1, pre-lock attested FC05 dispatch.clog,
+% pending-route; CLG-08/CLG-09), so every payload field - the donation
+% amount, the O(1) input/output indices of the indexed-UTxO pattern, and
+% the donationInputIndices/reclaimerOutputIndices lists - is unreachable
+% (CLG-15 redeemer-payload gap).
+%
+% Datums: crowdfunding_datum_v1 carries CampaignDatum's six fields in
+% source order (lines 33-41), typing recipient as a payment key hash; the
+% module name is distinct from sibling CU-011's crowdfund_datum_v1 (the
+% Aiken sibling's one-field ledger datum), controller reconciliation when
+% schema products land. DonationDatum (donor, amount, lines 60-64) rides
+% only donation UTxOs - inputs other than the spent one, and created
+% outputs - and no attested relation exposes either, so the module
+% carries no DonationDatum shape and every DonationDatum check is a
+% recorded gap. The head's just(crowdfunding_datum(...)) performs the
+% source's own campaign-vs-donation input discrimination structurally
+% (lines 294, 333: only the campaign UTxO decodes as the six-field
+% datum); a spent DonationDatum fails the head match (CLG-03). Datum
+% schema modules are not yet resolvable products at the base commit
+% (accepted-pending-route, A6, CLG-15).
+%
+% Boundary semantics: handleWithdrawSpend's clock is
+% validRange.isEntirelyAfter(deadline) (lines 443-446) - strict on the
+% effective lower bound by definition (corpus-vendored scalus
+% Contexts.scala:253-259: closed arm time < from, open arm time <= from,
+% i.e. From > deadline under the closed-t / open-t+1 normalization,
+% LD-D1; the templates pin scalus 0.18.2 at crowdfund/fullstack/scalus/
+% build.sbt:6, the vendored checkout is the corpus's Scalus snapshot) -
+% the strict family spelled tx_validity_strict_after/1 (pending-route,
+% pre-lock FC06 dispatch.clog:24; CLG-16; the CU-040 mapping of the same
+% Scalus helper, r1/r2 accepted). The unit's own driver states the strict
+% requirement in terms, scheduling post-deadline actions at
+% deadline + 1000ms (test/CrowdfundingEmulatorTest.scala:462
+% validFrom(deadline + 1000)). handleDonateSpend's clock is the mirror
+% upper-bound view isEntirelyBefore(deadline) (lines 376-379, vendored
+% Contexts.scala:264-269); no upper-bound relation is attested (the
+% CU-006 Bid gap) - moot here because the whole Donate leg is
+% fail-closed (below). The goal gate totalSum >= goal (line 450) is a
+% datum-internal comparison of two fields both ground in the head,
+% spelled TotalSum >= Goal after grounding (CLG-07: one comparison, both
+% sides ground; the fixture's From >= Deadline shape with both sides
+% head-bound). isSignedBy(recipient) (lines 455-458) is the imported
+% tx_signer/2 relation (CLG-06), as in CU-039/CU-041/CU-011.
+%
+% Spending legs:
+% - Withdraw (Constr 2), DROPPED r32 (was CLG-17(a) expressible subset of
+%   the campaign-input branch, lines 294-316, 434-505: strict-after
+%   clock, goal gate, recipient signature). The r31 subset clause
+%   accepted spends the source rejects: garbage redeemer indices are
+%   ignored while the source enforces the strictly-ascending
+%   donationInputIndices guard (lines 460-461, 620-632; r31 battery row
+%   1 over-accept), and every remaining branch check is inexpressible on
+%   this surface - the branch discriminator campaignInput.outRef ===
+%   txOutRef (line 294; no inputs relation, the CU-019/CU-039 find_input
+%   gap), the campaign-NFT presence check (lines 303-304, 607-618; no
+%   value/token relations), the donation-input lovelace sum (lines
+%   463-467; no input-value relations), the recipient-output routing
+%   (lines 469-478; no output relations), the donation-token burn
+%   verification (lines 480-481, 647-672; no mint/value relations), and
+%   the partial-withdrawal datum rebuild plus NFT preservation (lines
+%   483-505). No guard can close the gap without inventing policy, so
+%   the leg is removed, not approximated (the CU-214 reward-leg
+%   posture): withdraw_tag/1 keeps its tag fact and no clause selects
+%   it; the leg always rejects (no solution rejects, LD-D1). The
+%   source's honest Withdraw accepts are disclosed under-accepts
+%   (battery row 9); the recipient remains the source's sole Withdraw
+%   authority (lines 455-458), so failing closed authorizes nothing.
+% - Donate (Constr 1), CLG-17(b) fail-closed, the CU-011 DONATE posture:
+%   donate_tag/1 is kept and no clause selects it. Every condition the
+%   campaign-input branch carries is inexpressible: the input/ref
+%   equality (line 264), the upper-bound clock (lines 376-379), the
+%   redeemer amount positivity (lines 381-382), the continuing campaign
+%   output with its rebuilt datum (lines 384-399), the donation output
+%   at the script address holding at least the amount (lines 401-410),
+%   the donation-token mint and its placement (lines 412-421), and the
+%   donation output's DonationDatum (lines 423-431). A tag-only clause
+%   would let anyone consume the campaign pot - the spent campaign UTxO
+%   IS the pot holder - an unverified state transition the source never
+%   allows.
+% - Reclaim (Constr 3), CLG-17(b) fail-closed, the CU-011 RECLAIM
+%   posture: reclaim_tag/1 is kept and no clause selects it. Although the
+%   clock (lines 516-520) and the goal-failure gate totalSum < goal
+%   (lines 522-526) are expressible in isolation, the source's reclaim
+%   authority is donation-token custody, not any signature: every
+%   entitlement check is inexpressible - the ascending / equal-length /
+%   distinct index guards (lines 528-548; redeemer payload lists), the
+%   per-donation DonationDatum decode and refund to the original donor
+%   at the exact UTxO value (lines 550-578; no input/output relations;
+%   the V009 exact-match protection), the token burns (lines 580-581,
+%   647-672), and the campaign-output rebuild (lines 583-605). A
+%   clock+goal clause would let any party drain the whole pot after an
+%   unmet deadline - accepting would authorize unverified state
+%   transitions, so the leg always rejects (no solution rejects, LD-D1).
+% - Create (Constr 0) fails on the spending purpose in the source (lines
+%   363-364): create_tag/1 keeps its tag fact, no clause selects it - no
+%   solution rejects (the CU-005/CU-006 Start posture).
+% - The donation-input else-branches of Withdraw and Reclaim (lines
+%   317-322, 356-361) only verify membership in the redeemer's
+%   donationInputIndices payload (inexpressible), and the spent
+%   DonationDatum fails the head's six-field pattern anyway (CLG-03);
+%   those spends always reject here where the source conditionally
+%   accepts - a recorded tightening folded into the leg dispositions.
+%
+% Parameters (CLG-19.3): CrowdfundingValidator is unparameterized (the
+% campaign NFT policyId is the validator's own script hash, lines 303,
+% 342; recipient/goal/deadline ride the datum), so no deployment relation
+% is needed. DonationMintingPolicy's campaignId parameter belongs to the
+% uncovered minting script: it has no call site and no deployment fact is
+% fabricated (the CU-025 no-call-site treatment); the campaign-id
+% derivation itself is the recorded blake2b_256 gap (above).
+%
+% Net acceptance relation (CLG-17): STRICTLY STRONGER than the source - a
+% narrowing, never a widening; nothing is accepted that the source
+% rejects. Every spending leg fails closed (Withdraw dropped r32; Donate
+% and Reclaim keep tag facts with no selecting clause; Create fails on
+% the spending purpose in the source; the donation-input else-branches
+% reject with the six-field head) and both minting purposes have no
+% clause. The source's conditional accepts on every leg are disclosed
+% under-accepts (battery row 9); every row the source rejects is
+% rejected here.
+%
+% The inline error-string constants have no message channel on this
+% surface; every rejection is ordinary clause failure (LD-D1). Local
+% helper declarations use the LD-D3 Prolog-shaped directive forms (CLG-12:
+% authority-sanctioned supplemental, not fixture-attested). Skeleton
+% notes (CLG-02): NO traversal_bound - no clause enumerates signatories
+% (unused bounds are located errors, LD-D2, CLG-13; the CU-214 posture).
+% Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22).
+
+:- module(cu012_cardano_foundation_template_crowdfund_sc, [crowdfunding_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(crowdfunding_datum_v1).
+
+:- plutus(v3).
+:- export_validator(crowdfunding_spend/1).
+
+% Action constructor tags, Scalus declaration order (source lines 76-129):
+% Create = Constr 0, Donate = Constr 1, Withdraw = Constr 2, Reclaim =
+% Constr 3. Every tag fact is kept for its wire position and no clause
+% selects any of them (the CU-007 join_tag / CU-017 RecipientDeposit /
+% CU-006 Start precedents; Withdraw dropped r32, see header): the entry
+% predicate has no clause, so every spending context rejects (no
+% solution rejects, LD-D1; CLG-17(b) throughout).
+% Tag tests consume a tag: in and semidet (LD-D3).
+:- predicate(create_tag/1).
+:- argument(create_tag/1, 1, integer, in).
+:- determinism(create_tag/1, semidet).
+:- predicate(donate_tag/1).
+:- argument(donate_tag/1, 1, integer, in).
+:- determinism(donate_tag/1, semidet).
+:- predicate(withdraw_tag/1).
+:- argument(withdraw_tag/1, 1, integer, in).
+:- determinism(withdraw_tag/1, semidet).
+:- predicate(reclaim_tag/1).
+:- argument(reclaim_tag/1, 1, integer, in).
+:- determinism(reclaim_tag/1, semidet).
+
+create_tag(0).
+donate_tag(1).
+withdraw_tag(2).
+reclaim_tag(3).
+
+% Donate (Constr 1) and Reclaim (Constr 3) keep their tag facts but have
+% no selector and no entry clause: every entitlement check each arm
+% carries is a recorded gap (see header), and an unconstrained clause
+% would authorize draining the campaign pot, so both legs always reject
+% (no solution rejects, LD-D1; CLG-17(b)). Create (Constr 0) fails on
+% the spending purpose in the source (lines 363-364) - same posture.
+% No entry clause: Withdraw is dropped (header) and Donate, Reclaim and
+% Create-on-spend keep tag facts with no selecting clause, since every
+% entitlement check each arm carries is a recorded gap and an
+% unconstrained clause would authorize draining the campaign pot (the
+% pot holder is the spent campaign UTxO itself). Both minting purposes
+% are uncovered (CLG-15, the CU-006 posture): the locked head schema
+% attests spending_script/2 alone, and the donation policy is a second
+% script the one-module-per-file surface cannot carry. The entry
+% predicate crowdfunding_spend/1 therefore has no clause: every context
+% rejects, and nothing here accepts what the source rejects.

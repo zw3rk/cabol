@@ -1,0 +1,14 @@
+battery: /tmp/r31-spot/CU-029-cardano-foundation-template-simple-trans-spot.json
+unit: CU-029-cardano-foundation-template-simple-trans  corpus-row: CC-0029
+oracle: {"commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend authorised exactly when the receiver payment-key hash is among extra_signatories (unit header :18-20); no datum, no time-lock, redeemer ignored (header :21-22)", "path": "simple-transfer/onchain/aiken/validators/simple-transfer.ak", "repo": "cardano-foundation/cardano-templates"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row spot-reject-two-strangers  expect=reject
+  why: source rejects: receiver aa..aa absent, two stranger keys sign; key_signed over extra_signatories fails (simple-transfer.ak spend rule, unit header :18-20); not among child rows (child tested one stranger, empty sigs)
+  default=reject o1=reject OK
+rows_tested=1 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

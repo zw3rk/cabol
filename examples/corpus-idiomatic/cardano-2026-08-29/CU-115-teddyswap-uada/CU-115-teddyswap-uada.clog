@@ -1,0 +1,240 @@
+% unit-id: CU-115-teddyswap-uada
+% corpus-row: CC-0115
+% source-repo: teddy-swap/uada-contracts
+% source-commit: b961f5e9b2516d8aff3956af0bdb610c6e33a5a8
+% source-path: uada/onchain/uada.py
+% source-sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a
+% license: unknown
+% purpose: minting/spending/rewarding
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0115-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% TeddySwap uADA (source uada.py) as one CardaLog Horn program under the
+% locked surface. The source is ONE opshin validator (uada.py:119-215)
+% parameterized by parameter_auth_nft_policy_id: PolicyId (:120; the
+% docstring misnames it one_shot_nft_policy_id, :127 - a source naming
+% inconsistency, recorded) with datum Union[UAdaStakingPosition, Nothing]
+% (:121), redeemer UAdaRedeemer = Union[WithdrawUAdaStakingPosition,
+% Nothing, ContractInteractionRedeemer] (:34), and three purpose branches;
+% every other purpose/datum/redeemer combination asserts False (:214-215).
+% The script backs locked lovelace with a like-named "uADA" supply: the
+% minting policy id and the reward staking credential are both the script's
+% own hash (get_script_hash, util.py:21-33 - purpose-dependent: the minting
+% policy id under Minting, the spent UTxO's payment-credential hash under
+% Spending, the StakingHash credential hash under Rewarding).
+%
+% (1) Minting (uada.py:138-145): only check_withdrawal_invoked (:142,
+% :70-80) - the script's own credential wrapped as StakingHash must be a
+% key of tx_info.wdrl (:79), i.e. the same script must also run as a
+% withdrawal in the transaction; that withdrawal leg carries the
+% circulating-supply invariant (source comments :139-141). Nothing else.
+%
+% (2) Spending of a UAdaStakingPosition datum with a
+% WithdrawUAdaStakingPosition redeemer (:147-151): the same withdrawal
+% coupling (:155), plus the NFT named by the datum
+% (UAdaStakingPosition = policy_id + token_name, "the token that is able
+% to unlock the staking position", util.py:36-45, CONSTR_ID 1) must be
+% present - quantity > 0, token_present_in_output, util.py:158-167 - in
+% the resolved output of the transaction input at the redeemer's
+% unique_nft_input_index (:159-162).
+%
+% (3) Rewarding with a ContractInteractionRedeemer (:163-213): sum the
+% lovelace unlocked from the script (inputs at the own script credential,
+% all_lovelace_unlocked_from_script :37-51) and locked in it (outputs at
+% that credential, all_lovelace_locked_in_script :54-67); expected_diff =
+% locked - unlocked (:178); the mint field must carry exactly
+% expected_diff of token name b"uADA" under the own script hash as policy
+% and no other token name under that policy (check_mint_exactly_n_with_name,
+% :179-181, util.py:137-145). Then the fee leg: the reference input at the
+% redeemer's parameter_auth_nft_ref_utxo_index (:184-186) must hold
+% Token(parameter_auth_nft_policy_id, b"") (:187-189) and its datum
+% resolves to UAdaFeeParams (:190-193, CONSTR_ID 5, :18-31:
+% mint_fee_min, mint_fee_percent Fraction|Nothing, withdrawal_fee_min,
+% withdrawal_fee_percent, treasury_address, treasury_out_datum).
+% check_pays_fee_to_treasury (:99-116) computes
+% max(min_fee, ceil(percent * volume)) (compute_fee :83-96;
+% mul_fraction_int, ext_fraction.py:4-6; ceil_fraction imported from
+% opshin.std.fractions, ext_fraction.py:2 - outside the pinned snapshot),
+% waives the payout entirely when the fee is below 1_000_000 lovelace
+% (:110), and otherwise requires the output at treasury_payout_tx_out_index
+% to pay the treasury address (:112), carry exactly the treasury_out_datum
+% (:113), and hold at least the fee in lovelace (:114-116). A negative
+% expected_diff (net burn) charges the withdrawal fee (:194-203), a
+% non-negative one (net mint) the mint fee (:204-213).
+%
+% Datums/redeemers (uada.py:5-16): WithdrawUAdaStakingPosition CONSTR_ID 1
+% carries unique_nft_input_index: int (:5-9); ContractInteractionRedeemer
+% CONSTR_ID 2 carries parameter_auth_nft_ref_utxo_index: int and
+% treasury_payout_tx_out_index: int (:11-16). The pinned checkout's own
+% build module confirms the wire layout (build/uada/blueprint.json,
+% extracted this session: datum anyOf UAdaStakingPosition@1 with bytes
+% fields policy_id/token_name and Nothing@6; redeemer anyOf
+% WithdrawUAdaStakingPosition@1 with integer unique_nft_input_index,
+% Nothing@6, ContractInteractionRedeemer@2 with the two integer index
+% fields; redeemer purposes spend/mint/withdraw/publish).
+%
+% purpose is minting+spending+rewarding (the CU-056/CU-083/CU-113 header
+% convention) and is preserved, none swapped: all three branches the file
+% runs are recorded here; the + order follows the source branch order
+% (:138, :147, :163).
+%
+% Locked-surface expressibility (CLG-15). The expressible subset is the
+% spending boundary and its redeemer tag: the spending_script head narrows
+% the purpose exactly (a non-Spending purpose fails the head match,
+% CLG-03/LD-D1); the just-present two-field datum in the head is the
+% isinstance(datum, UAdaStakingPosition) arm (:148-149) - a Nothing datum
+% or a malformed datum is ordinary clause failure, the structural
+% counterpart of the final assert False (:215); and the redeemer tag
+% dispatches by the FC05/FC06 tag idiom (CLG-08/CLG-09) over the pre-lock
+% tx_redeemer_constr relation - redeemer-pattern clause heads are
+% unattested on the locked surface (CLG-15), so the payload indices
+% (unique_nft_input_index :8; the two ContractInteraction indices :14-15)
+% are unread. Every policy condition below that boundary is a recorded
+% capability gap, never silenced: 1. the withdrawals map tx_info.wdrl
+% (:79) has no attested relation (the CU-083 recorded sweep; only
+% signer/validity/output/redeemer-tag relations are attested in use across
+% the corpus .clog artifacts) - so check_withdrawal_invoked is gapped on
+% the minting, spending, and rewarding legs alike; 2. no minting or
+% rewarding purpose constructor exists in the locked head schema (a
+% would-be minting_script/1 or rewarding_script/1 is unattested in every
+% canonical .clog - the CU-201/CU-084/CU-052/CU-095/CU-104/CU-108/CU-050/
+% CU-051/CU-056 recorded disposition), so those two legs have no cardalog
+% boundary at all; 3. the tx inputs read and positional indexing
+% (tx_info.inputs[i], :159) have no attested relation (the no-inputs
+% census, CU-026/CU-097/CU-113; list.at indexing, the CU-083 gap); 4. the
+% value token-quantity lookup (output.value.get(policy_id, {}).get(
+% token_name, 0) > 0, util.py:158-167) is outside the value algebra - the
+% pre-lock tx_output/2 reaches only lovelace to a payment-key payee
+% (the CU-113 record); 5. the lovelace locked/unlocked sums (:37-67) need
+% an inputs/outputs walk with script-credential filtering plus
+% aggregation - no attested form; 6. the tx mint field (:180) is unexposed
+% (the CU-084/CU-201/CU-113 disposition) and check_mint_exactly_n_with_name
+% additionally demands "no other token name" under the policy
+% (util.py:145); 7. reference inputs (:184-186), the auth-NFT Token
+% containment (:187-189) and resolve_datum_unsafe (:190-193, datum
+% resolution from an arbitrary output) are all unexposed; 8. the fee
+% arithmetic - Fraction multiply and ceiling (ext_fraction.py:4-6),
+% the max() of compute_fee (:91-96), the subtraction over computed sums
+% (:178), the 1_000_000 waiver threshold (:110) - is arithmetic
+% construction beyond ground comparisons, unattested (the CU-025/CU-026/
+% CU-205 wave census); 9. the treasury payout checks (:112-116) need
+% per-output address equality, output-datum equality, and a lovelace
+% >= read on a chosen output - address/credential destructuring and output
+% datum reads are unexposed (the CU-018/CU-050/CU-113 recorded sweeps);
+% 10. the self script-hash accessor (get_script_hash, :135) has no form
+% (the CU-083 gap), and the hash is a derived identity that must not be
+% fabricated as a literal (CLG-10, FAM-2).
+%
+% Posture (CLG-17), r34: rung (b) fail-closed on all three legs, no
+% entry clause (the CU-012/CU-010/CU-016 pattern). The spending leg's
+% only acceptance condition beyond the tag+datum gate is the
+% withdrawal-invocation coupling (:155, check_withdrawal_invoked via
+% the withdrawals map :79) together with the unique-NFT-in-spent-input
+% check (:159-162): the withdrawals map has no attested locked-surface
+% relation and positional inputs reads are unexposed, so the missing
+% check is inexpressible and the leg is fail-closed rather than left
+% weakened (a weakened spending leg would accept exactly the
+% no-withdrawal spends the source rejects). The minting and rewarding
+% branches keep rung (b), no clause: a spending_script head would swap
+% their purpose and invert the gate (forbidden - the CU-201/CU-051
+% minting-leg disposition), no head constructor exists for them, and
+% bare-accepting them would authorize exactly the unbacked uADA mints
+% and unverified supply/treasury transitions their gapped bodies exist
+% to prevent (rung (c) fail-open is reserved for no-op-ish source
+% accepts, which no leg here is). Net acceptance relation (CLG-17):
+% strictly STRONGER than the source on every leg - every context
+% rejects, including the source's withdrawal-invoked mints,
+% supply-invariant and fee-conformant withdrawals, and correctly
+% coupled spending withdrawals (a disclosed liveness loss). No clause
+% selects any redeemer tag, so the compiler's CLG-17(b) "no entry
+% clauses" warning fires and every context fails closed (LD-D1).
+%
+% Parameters (CLG-19.3): parameter_auth_nft_policy_id (PolicyId, :120)
+% feeds only the rewarding leg (:187-189), whose whole body is a recorded
+% gap and which has no cardalog boundary at all, so the parameter has no
+% call site here - not relocated to a datum (relocation would move
+% deploy-time parameter selection into UTxO-configurable state and change
+% the trust model), not instantiated, with no deployment fact and no hex
+% literal fabricated (CLG-10; the CU-056/CU-113 parameter disposition).
+%
+% The imported datum module uada_datum_v1 carries the spending datum
+% UAdaStakingPosition in source field order (policy_id, token_name -
+% util.py:36-45, blueprint constructor index 1): both positions are
+% byte-typed (neither is a key hash, so no pkh/1 typing, the CU-056
+% datum-module note). The datum union's Nothing@6 arm is carried by the
+% head's just(...) shape: a Nothing datum fails the head match and
+% rejects, aligned with the source (:148-149, :215). Datum schema modules
+% are not yet resolvable products at the base commit
+% (accepted-pending-route, A6, CLG-15).
+%
+% Skeleton notes (CLG-02): no traversal_bound is declared because no
+% clause enumerates signatories - the source has no signer or
+% validity-interval constraint, none is added, and unused bounds are
+% located errors (LD-D2, CLG-13). The tag facts
+% carry the LD-D3 Prolog-shaped directive declarations (CLG-12:
+% authority-sanctioned supplemental forms, unattested in the canonical
+% .clog sources - noted). Tag numbering follows the source CONSTR_IDs
+% exactly (WithdrawUAdaStakingPosition = 1, uada.py:7;
+% ContractInteractionRedeemer = 2, uada.py:13; the union's Nothing arm is
+% blueprint constructor 6 and needs no fact - it matches no tag and
+% rejects under Spending, aligned with :215). contract_interaction_tag/1
+% is kept with no clause selecting it (the CU-017 pattern): it documents
+% the rewarding leg's redeemer variant, whose leg is gapped and has no
+% head constructor (the spending leg's tag fact is kept the same way:
+% fail-closed, see header). The 3-argument source function + 4th context argument
+% map onto the one ground context argument of export_validator/1 (LD-D1);
+% the arity change is nominal, not semantic. The uada.onchain.util and
+% uada.onchain.utils.ext_fraction imports are library plumbing for the
+% facts cited above, not policy, and are not translated as such (the
+% CU-089 note); sibling files of the same pinned checkout are cited for
+% facts only, off-surface (the CU-055/CU-083 sibling-citation practice).
+% Locked-form artifact: accepted-pending-route per A6 (the locked fixture
+% itself fails today's check route; HARNESS.md baseline 2026-09-22; the
+% controller verifies the route; this lane ran no builds, parsers, or
+% compilers).
+
+:- module(cu115_teddyswap_uada, [uada_staking/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(uada_datum_v1).
+
+:- plutus(v3).
+:- export_validator(uada_staking/1).
+
+% Redeemer CONSTR_IDs in source declaration order (uada.py:7, :13):
+% WithdrawUAdaStakingPosition = 1, ContractInteractionRedeemer = 2.
+% Tag facts are signer-style tests: in and semidet (LD-D3).
+:- predicate(withdraw_staking_position_tag/1).
+:- argument(withdraw_staking_position_tag/1, 1, integer, in).
+:- determinism(withdraw_staking_position_tag/1, semidet).
+:- predicate(contract_interaction_tag/1).
+:- argument(contract_interaction_tag/1, 1, integer, in).
+:- determinism(contract_interaction_tag/1, semidet).
+withdraw_staking_position_tag(1).
+
+% Kept with no clause selecting them (the CU-017 pattern): they document
+% the spending leg's redeemer variant (fail-closed here: the
+% withdrawal-invocation coupling has no locked-surface spelling) and the
+% rewarding leg's redeemer variant (no head constructor, see header).
+% No clause selects any tag, so the module has no entry clause and the
+% compiler's CLG-17(b) "no entry clauses" warning fires (LD-D1).
+contract_interaction_tag(2).
+
+% NO ENTRY CLAUSE (r34 rewrite, CLG-17 b). The repo form guarded the
+% spending leg with the tag+datum gate alone (weaker than the source:
+% it accepted no-withdrawal spends, uada.py:155). The withdrawal
+% coupling is inexpressible (no withdrawals-map relation), so the leg
+% is carried by clause absence instead: no context matches anything
+% and every context rejects (LD-D1) - identical verdicts on the
+% rejecting rows, fail-closed on the source-accepting rows (disclosed
+% liveness loss). Recorded gaps unchanged: withdrawals map, positional
+% inputs reads, value token-quantity lookup, lovelace sums, tx mint
+% field, reference inputs, fee arithmetic, treasury payout checks,
+% self script-hash accessor (see header).
+% The minting branch (uada.py:138-145) and the rewarding branch
+% (uada.py:163-213) keep no clause and no boundary: no purpose
+% constructor exists for them in the locked head schema and a
+% spending_script head would swap the purpose (the CU-051/CU-056
+% disposition). The legs are carried by the header; every context rejects
+% where they would conditionally accept (CLG-17, strictly stronger).

@@ -1,0 +1,6 @@
+# FC01 vesting residual SC: signer + validity lower
+# residual_mode: Residual  stamp=[RESIDUAL-SC]
+program FamilyVesting
+require-tx-signed-by ben
+require-tx-lower-bound 1000
+accept

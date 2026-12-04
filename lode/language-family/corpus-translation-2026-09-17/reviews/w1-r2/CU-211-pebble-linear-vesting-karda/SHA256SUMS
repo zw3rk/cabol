@@ -1,0 +1,15 @@
+1b28e931cf9f1c828c99d4a7c909e82132758f12a0643f2992b9242b9fa38309  examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda
+b3033083a4d453e8c0e5c29904c55c04874ac5ade66f8d0ae1c6928ad2121e2f  examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/SOURCE.md
+71aeed41051d97d1d871a511741b4bc03bdcaf203a1cdb77943c0d75a31d66c9  examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/LIMITATIONS.md
+1cd2962d4b53f9f005e7421e6b28f91d3afb1c130bdef71dc53070eadd108f6e  examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/VERIFICATION.md
+8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/examples/linear-vesting/src/index.pebble
+c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/LICENSE
+ae8a2c3d28781a1f255c9e22dc94525e00e03839547ffebd715f8498f429c78a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pebble/9f1ee2edb7d8/packages/pebble/src/compiler/tir/program/stdScope/prelude/preludeTypesSrc.ts
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+5af45351ee16091413614b8f31fa7e330af59584d0089f69e16afaec07537ec7  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-211-pebble-linear-vesting-karda/REVIEW.md
+db1f7131522e5bed506d6d5d9f50784423cb6b16b917fd47d5142bb83d84eb51  lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.plan

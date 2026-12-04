@@ -1,0 +1,42 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SERIALISE-DATA-FUNCTION-TEST.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Exercises FUNCTION SERIALISE-DATA over both native working
+      * storage integers and linkage Data-backed integer fields.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-AMOUNT      PIC S9(18) USAGE COMP-5 VALUE 42.
+       77 WS-MESSAGE-A   PIC X(64).
+       77 WS-MESSAGE-B   PIC X(64).
+       77 WS-LENGTH      PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TEST-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 TEST-REDEEMER.
+          10 REDEEMER-AMOUNT PIC S9(18) USAGE LOVELACE.
+       05 SCRIPT-INFO.
+
+       10 TEST-DATUM.
+          15 DATUM-AMOUNT PIC S9(18) USAGE LOVELACE.
+       PROCEDURE DIVISION.
+       MAIN.
+           MOVE FUNCTION SERIALISE-DATA(WS-AMOUNT)
+              TO WS-MESSAGE-A.
+           MOVE FUNCTION SERIALISE-DATA(REDEEMER-AMOUNT)
+              TO WS-MESSAGE-B.
+           MOVE FUNCTION LENGTH-BYTESTRING(WS-MESSAGE-B)
+              TO WS-LENGTH.
+           IF WS-LENGTH < 1
+              REJECT BECAUSE "serialized message was empty"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT SERIALISE-DATA-FUNCTION-TEST.

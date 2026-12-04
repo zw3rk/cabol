@@ -1,0 +1,148 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-12-FREE-PASS-REPLAY-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_12_free_pass/validators/account.ak.
+      *
+      * Bank 12 fixes the bank 11 cheque key-binding bug by requiring
+      * blake2b_224(key) to match the account datum owner. The cheque
+      * payload is still only the signed amount: there is no cheque id,
+      * nonce, account reference, expiry, or consumed-cheque state in
+      * the datum. A shared cheque is therefore a replayable free pass:
+      * the same amount/key/signature tuple can be accepted again
+      * whenever the account has enough balance to satisfy that amount.
+      *
+      * The Aiken source verifies builtin.serialise_data(amount); this
+      * fixture computes that same signed payload with
+      * FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT). The defect captured
+      * here is the missing cheque uniqueness / replay protection.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "62626262626262626262626262626262626262626262626262626262".
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef62".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-BANK-INPUTS       PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-OUTPUTS   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-OUTPUT-BALANCE    PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-EXPECTED-BALANCE  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-OUTPUT-OWNER      PIC X(28) USAGE PKH.
+       77 WS-CHEQUE-OWNER      PIC X(28) USAGE PKH.
+       77 WS-CHEQUE-MESSAGE    PIC X(64).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 ACCOUNT-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+      *
+       05 ACCOUNT-REDEEMER.
+          10 CHEQUE-AMOUNT         PIC S9(18) USAGE LOVELACE.
+          10 CHEQUE-KEY            PIC X(32).
+          10 CHEQUE-SIGNATURE      PIC X(64).
+          10 ACCOUNT-BALANCE-AFTER PIC S9(18) USAGE LOVELACE.
+          10 ATTACKER-ADDRESS      USAGE DATA.
+       05 SCRIPT-INFO.
+
+       10 ACCOUNT-DATUM.
+          15 ACCOUNT-BALANCE       PIC S9(18) USAGE LOVELACE.
+          15 OWNER-PKH             PIC X(28) USAGE PKH.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM REPLAYED-CHEQUE-CAN-WITHDRAW-AGAIN.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF CURRENT-REDEEMER CONSTR-TAG IS 2
+             AND CURRENT-REDEEMER DATA-FIELD 0 EQUAL TO
+                    CHEQUE-AMOUNT OF ACCOUNT-REDEEMER
+             AND CURRENT-REDEEMER DATA-FIELD 1 EQUAL TO
+                    CHEQUE-KEY OF ACCOUNT-REDEEMER
+             AND FUNCTION VERIFY-ED25519-SIGNATURE(
+                    CHEQUE-KEY OF ACCOUNT-REDEEMER,
+                    FUNCTION SERIALISE-DATA(
+                       CHEQUE-AMOUNT OF ACCOUNT-REDEEMER),
+                    CHEQUE-SIGNATURE OF ACCOUNT-REDEEMER) IS TRUE
+             AND INPUT 0 AT SCRIPT-HASH BANK-SCRIPT
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE OF ACCOUNT-DATUM
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER
+             AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM
+             AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER
+                WITH LOVELACE AT LEAST CHEQUE-AMOUNT OF ACCOUNT-REDEEMER
+             AND FUNCTION EQ-INTEGER(
+                    ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER,
+                    FUNCTION SUBTRACT-INTEGER(
+                       ACCOUNT-BALANCE OF ACCOUNT-DATUM,
+                       CHEQUE-AMOUNT OF ACCOUNT-REDEEMER))
+                IS TRUE
+             AND FUNCTION EQUALS-BYTES(
+                    FUNCTION BLAKE2B-224(
+                       CHEQUE-KEY OF ACCOUNT-REDEEMER),
+                    OWNER-PKH OF ACCOUNT-DATUM)
+                IS TRUE
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS < 1
+              REJECT BECAUSE "bank input missing"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS < 1
+              REJECT BECAUSE "account continuation missing"
+           END-IF.
+
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-OUTPUT-BALANCE.
+           COMPUTE WS-EXPECTED-BALANCE =
+                ACCOUNT-BALANCE - CHEQUE-AMOUNT.
+           IF WS-OUTPUT-BALANCE IS NOT EQUAL TO WS-EXPECTED-BALANCE
+              REJECT BECAUSE "cheque amount not withdrawn exactly"
+           END-IF.
+
+           CALL "read-output-datum-field-bytes"
+                USING ACCOUNT-SCRIPT 1
+                RETURNING WS-OUTPUT-OWNER.
+           IF WS-OUTPUT-OWNER IS NOT EQUAL TO OWNER-PKH
+              REJECT BECAUSE "account owner not preserved"
+           END-IF.
+
+           MOVE FUNCTION BLAKE2B-224(CHEQUE-KEY) TO WS-CHEQUE-OWNER.
+           IF WS-CHEQUE-OWNER IS NOT EQUAL TO OWNER-PKH
+              REJECT BECAUSE "cheque signer is not account owner"
+           END-IF.
+
+           MOVE FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT)
+              TO WS-CHEQUE-MESSAGE.
+           IF FUNCTION VERIFY-ED25519-SIGNATURE(
+                 CHEQUE-KEY, WS-CHEQUE-MESSAGE, CHEQUE-SIGNATURE)
+                 IS EQUAL TO FALSE
+              REJECT BECAUSE "cheque signature invalid"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-12-FREE-PASS-REPLAY-DEFECT.

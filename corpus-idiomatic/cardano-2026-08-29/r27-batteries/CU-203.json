@@ -1,0 +1,16 @@
+{
+ "unit": "CU-203-nft-multisig",
+ "corpus_row": "CC-0203",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.pascard",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "nft-multisig/pages/index.tsx",
+  "note": "sha256 a5df812a verified; NFT1..NFT5 policy index.tsx:185-195"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedEqualsExactlyOneUnitOfPolicyNameAsset'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (single-token mint of another name passes NFT1; asset identity inexpressible PAS-15(12)); located refusal, no artifact ships"
+}

@@ -1,0 +1,65 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ORACLE.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of Oracle contract
+      * Provides off-chain data on-chain for other contracts
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 ORACLE-REDEEMER.
+          10 ACTION           PIC X(10).
+       88 UPDATE-VALUE VALUE IS "UPDATE".
+       88 USE-VALUE VALUE IS "USE".
+          10 NEW-VALUE        PIC S9(18) COMP-5.
+          10 NEW-TIMESTAMP    PIC S9(18) COMP-5.
+      *
+      * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via
+      * the V3 preamble.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Oracle data
+       10 ORACLE-DATUM.
+          15 ORACLE-VALUE     PIC S9(18) COMP-5.
+          15 LAST-UPDATED     PIC S9(18) COMP-5.
+          15 ORACLE-OWNER     PIC X(28).
+      *
+      * REDEEMER: Oracle actions
+       PROCEDURE DIVISION.
+       VALIDATE-CONTRACT.
+      *
+           EVALUATE ACTION
+              WHEN "UPDATE"
+      * Only oracle owner can update
+                 VALIDATE SIGNATURE OF ORACLE-OWNER
+      *
+      * New timestamp must be after last update
+                 IF NEW-TIMESTAMP <= LAST-UPDATED
+                    REJECT BECAUSE "Invalid update time"
+                 END-IF
+      *
+      * Note: In real implementation, would verify output datum
+      * contains NEW-VALUE and NEW-TIMESTAMP
+                 
+              WHEN "USE"
+      * When using oracle value, ensure it's not removed
+      * In real implementation, would check continuing output
+      * maintains the same oracle datum
+                 CONTINUE
+                 
+              WHEN OTHER
+                 REJECT BECAUSE "Invalid oracle action"
+           END-EVALUATE.
+      *
+       END CONTRACT ORACLE.

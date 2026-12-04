@@ -1,0 +1,16 @@
+{
+ "unit": "CU-010-cardano-foundation-template-constant-pro",
+ "corpus_row": "CC-0010",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala",
+  "note": "spend Deposit/Redeem/Swap; all guards are datum-arithmetic + reserve binding (AmmValidator.scala:87-124)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DepositKeepsRatioAndBindsReserves'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (guard-free arms accept invariant-violating swaps/redeems/deposits); located refusal, no artifact ships"
+}

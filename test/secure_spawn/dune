@@ -1,0 +1,21 @@
+(test
+ (name test_spawn_stages)
+ (modules test_spawn_stages)
+ (libraries unix ounit2)
+ (foreign_stubs
+  (language c)
+  (names spawn_stages_stubs)
+  (include_dirs ../../src/common)
+  (flags (:standard -std=c11 -Werror=vla -pedantic -Wall -Wextra)))
+ (action (run %{test} -runner sequential)))
+
+(test
+ (name test_spawn_immediate)
+ (modules test_spawn_immediate)
+ (libraries unix ounit2)
+ (foreign_stubs
+  (language c)
+  (names spawn_immediate_stubs)
+  (include_dirs ../../src/common)
+  (flags (:standard -std=c11 -Werror=vla -pedantic -Wall -Wextra)))
+ (action (run %{test} -runner sequential)))

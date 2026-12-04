@@ -1,0 +1,227 @@
+      * unit-id: CU-061-aiken-upgradable-multisig
+      * corpus-row: CC-0061
+      * source-repo: Anastasia-Labs/aiken-upgradable-multisig
+      * source-commit: 7cfc472dd01116ad36526ba92ad5d40ff1474458
+      * source-path: validators/multisig.ak
+      * source-sha256: 45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667
+      * license: Apache-2.0
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-061-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-061-UPGRADABLE-MULTISIG.
+       AUTHOR. "W1-CU-0061-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Anastasia-Labs Aiken upgradable
+      * multisig (validators/multisig.ak, validator multisig, with
+      * its same-commit support modules lib/upgradable-multisig/
+      * {types,multisig/validation,multisig/utils}.ak). An
+      * NFT-authenticated multisig state machine: a singleton token
+      * minted by this policy anchors the multisig UTxO, and the
+      * inline MultisigDatum carries the spending policy.
+      *
+      * MultisigDatum (Constr 0, five positional fields; types.ak
+      * 7-13): 0 signers (pkh list), 1 threshold, 2 fund_policy_id,
+      * 3 fund_asset_name, 4 spending_limit.
+      * Mint redeemer (MintMultisig): InitMultiSig = Constr 0
+      * {input_index, output_index}, EndMultiSig = Constr 1 [].
+      * Spend redeemer (MultisigRedeemer): Sign = Constr 0
+      * {input_index, output_index}, Update = Constr 1
+      * {input_index, output_index}, Remove = Constr 2
+      * {input_index} (types.ak 15-24).
+      *
+      * The source validator carries both purposes (mint = Init/
+      * End, spend = Sign/Update/Remove; multisig.ak 12-36). One
+      * LINKAGE boundary declares exactly one ScriptInfo
+      * constructor (LD-C3: TAG 1 is the one purpose declaration),
+      * so this artifact renders the spending entry; minting
+      * invocations reject at the boundary decode, as does every
+      * other non-spending purpose (the source's else(_) fail,
+      * multisig.ak 38-40). The mint arm is unrendered with it:
+      * Init derives the token name as
+      * blake2b_256(cbor(inputs[input_index].output_reference))
+      * (utils.ak 90-98), mints exactly that token with quantity 1
+      * into an output at output_index locked by the script whose
+      * inline datum validates (every datum signer signed,
+      * threshold > 0, signers count >= threshold; validation.ak
+      * 14-50, utils.ak 23-54), and End burns every token under
+      * the policy at amount -1 (validation.ak 52-57).
+      *
+      * Expressed on the locked surface: the spending datum is
+      * required (multisig.ak 27), the three-way redeemer dispatch
+      * with an explicit reject for other shapes, and each arm's
+      * signer threshold — signed_within_threshold (utils.ak
+      * 56-81) as the FC03 canonical CONTAINS + counted PERFORM:
+      * the count of datum signers present among the tx
+      * signatories must reach THRESHOLD.
+      *
+      * Capability gaps on the locked surface (per CBL-25/CBL-28),
+      * recorded not silenced:
+      *   - Sign (validation.ak 59-116): the continuation output
+      *     at output_index returning to the script credential, its
+      *     inline datum equal to the spent datum (whole-record
+      *     equality), the singleton multisig token on both sides
+      *     (quantity 1 each), and the spending limit in_funds -
+      *     out_funds <= spending_limit measured on the
+      *     datum-carried fund policy and asset name — output and
+      *     value introspection have no attested construct.
+      *   - Update (validation.ak 118-187): the same envelope
+      *     legs, plus the new datum's fund_policy_id and
+      *     fund_asset_name immutability, the full datum
+      *     validation on the new datum (every signer signed —
+      *     needs a list length the surface lacks), and the value
+      *     unchanged except ada.
+      *   - Remove (validation.ak 189-223): the input at
+      *     input_index being this script's own input, one token
+      *     held, and the token burned (mint amount -1).
+      *   - The redeemer's input_index/output_index select the
+      *     legs above; the binds document the redeemer shape only
+      *     (CU-019 pattern).
+      *   - The datum signer table is OCCURS 5 TIMES (FC03's
+      *     canonical bound; CBL-25 has no list-length intrinsic);
+      *     the source allows any n. Under-counting can only
+      *     reduce the present count, so on this account the
+      *     artifact accepts a subset of the source's spends
+      *     (fail-closed direction).
+      *   - TxInfo field 7 keeps the locked anchor's typed
+      *     TIME-RANGE view; no policy references it (the source
+      *     performs no time check).
+      * Net acceptance relation (CBL-28): neither weaker nor
+      * stronger. Strictly weaker on the dropped legs — accepts
+      * source-rejected Sign/Update/Remove spends that satisfy
+      * only the signer threshold; strictly stronger on the
+      * signatory cap — rejects source-accepted spends whose
+      * signer list exceeds the five-slot bound; and the mint
+      * purpose accepts nothing where the source accepts
+      * well-formed Init/End invocations.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-PRESENT       PIC 9(2) VALUE 0.
+          05 WS-IDX           PIC 9(2) VALUE 0.
+      *
+      *    Per-arm bind targets (FC05 pattern); the checks that
+      *    would consume the bound indexes are the recorded gaps.
+       01 WS-BIND-SIGN.
+          05 SIGN-INPUT-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 SIGN-OUTPUT-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-UPDATE.
+          05 UPDATE-INPUT-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 UPDATE-OUTPUT-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-REMOVE.
+          05 REMOVE-INPUT-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (index selection; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (exactness/burn; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just MultisigDatum (Constr 0, five
+      *   positional fields)
+             03 MULTISIG-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 MULTISIG-SIGNATORY
+                   PIC X(28) USAGE PAYMENT-KEY-HASH
+                   OCCURS 5 TIMES.
+                04 THRESHOLD   USAGE INTEGER.
+                04 FUND-POLICY-ID PIC X(28) USAGE BYTE-STRING.
+                04 FUND-ASSET-NAME
+                   USAGE DATA. *> variable-length bytes
+                04 SPENDING-LIMIT USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-MULTISIG.
+      *
+      *    A spending datum is required (Aiken: expect Some(d));
+      *    the redeemer then drives the state machine.
+      *
+           IF MULTISIG-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 (SIGN-INPUT-IDX, SIGN-OUTPUT-IDX)
+      *    SIGN. The source also requires the continuation output
+      *    at output_index to return to the script credential with
+      *    the datum unchanged, the singleton multisig token on
+      *    both sides, and in_funds - out_funds <= spending_limit
+      *    on the datum-carried fund asset — recorded gaps.
+      *    Expressed: the signer threshold.
+                     PERFORM COUNT-PRESENT-SIGNATURES
+                     PERFORM CHECK-THRESHOLD
+                  WHEN CONSTR 1 (UPDATE-INPUT-IDX, UPDATE-OUTPUT-IDX)
+      *    UPDATE. The source also requires fund_policy_id and
+      *    fund_asset_name unchanged in the new datum, the full
+      *    datum validation on the new datum, the value unchanged
+      *    except ada, and the token carried — recorded gaps.
+      *    Expressed: the signer threshold.
+                     PERFORM COUNT-PRESENT-SIGNATURES
+                     PERFORM CHECK-THRESHOLD
+                  WHEN CONSTR 2 (REMOVE-INPUT-IDX)
+      *    REMOVE. The source also requires the input at
+      *    input_index to be this script's own input, one token
+      *    held, and the token burned (mint amount -1) — recorded
+      *    gaps. Expressed: the signer threshold.
+                     PERFORM COUNT-PRESENT-SIGNATURES
+                     PERFORM CHECK-THRESHOLD
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED MULTISIG REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "MULTISIG DATUM IS REQUIRED"
+           END-IF.
+      *
+       COUNT-PRESENT-SIGNATURES.
+      *
+      *    Count the datum signatories present among the tx
+      *    signatories (signed_within_threshold; FC03 canonical
+      *    N-of-M pattern).
+      *
+           MOVE ZERO TO WS-PRESENT.
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 5
+              IF SIGNATORY CONTAINS
+                      MULTISIG-SIGNATORY(WS-IDX)
+                 ADD 1 TO WS-PRESENT
+              END-IF
+           END-PERFORM.
+      *
+       CHECK-THRESHOLD.
+      *
+      *    At least THRESHOLD of the configured signatories must
+      *    have signed the transaction.
+      *
+           IF WS-PRESENT IS LESS THAN THRESHOLD
+              REJECT BECAUSE "Insufficient signatures"
+           END-IF.
+      *
+       END CONTRACT CU-061-UPGRADABLE-MULTISIG.

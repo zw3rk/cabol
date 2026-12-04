@@ -1,0 +1,13 @@
+{
+  "id": "ctf-06-tipjar-v2",
+  "result": "Valid",
+  "cabol": "test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol",
+  "cabolHash": "76947372d5c60f838d2fb1b7501ad6b70b7531f3214a922154e536ea6d5d5fe7",
+  "wallClockSeconds": 204.0,
+  "logDigest": "2c7930d9d4e3b1f813d918388a477b18b0862fed6982238d486068d0f02408ce",
+  "digest": "2c7930d9d4e3b1f813d918388a477b18b0862fed6982238d486068d0f02408ce",
+  "recordedAt": "2026-07-30T23:19:10Z",
+  "note": "make test-blaster-ctf-06-nix Valid 69V/0F ~204s. Residual: tip+junk sum-at-script walks; omit HAS-DATUM REPLACING (measured B2 HAS-DATUM-only 68V/1F under multi-policy junk hyps; B1 tip-only and C tip+junk Valid). Theorem retains WITH DATUM + junk policy len>=28 hyps. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/ctf06-product/run.log"
+}

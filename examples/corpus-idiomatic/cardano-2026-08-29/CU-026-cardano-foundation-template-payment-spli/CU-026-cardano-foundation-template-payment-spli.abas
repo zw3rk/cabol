@@ -1,0 +1,86 @@
+' unit-id: CU-026-cardano-foundation-template-payment-spli
+' corpus-row: CC-0026
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala
+' source-sha256: 78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-026-adabasic
+' reviewer: queued
+
+' Equal-share payment splitter, naive variant (Cardano Foundation
+' Scalus template, NaivePaymentSplitterValidator.spend,
+' PaymentSplitterValidator.scala:39-128). The UTxO held at the
+' script address is distributed equally to a fixed payee set given
+' as the validator parameter (lines 47-49); any payee may trigger
+' settlement by funding the payout and fee from one of their own
+' UTxOs. Policy legs: (1) every input is either the single
+' fee-payer UTxO held by a payee or a contract-owned UTxO; the
+' own input must be resolvable, a second payee input fails, and
+' anything else fails (lines 51-77); (2) contract inputs hold
+' lovelace only - a contract UTxO carrying native tokens would
+' let the fee payer pocket them, since outputs reconcile lovelace
+' only (lines 63-71); (3) every output pays a pubkey credential
+' and each payee's outputs are summed (lines 79-92); (4) every
+' summed payee is one of the payees, the fee payer's own output
+' is change, every other payee receives one identical share, and
+' all payees are paid (lines 94-109); (5) the leftover, contract
+' inputs minus (total outputs - change + share), stays in
+' [0, payee count) so the equal division absorbs at most one
+' lovelace of rounding remainder per payee (lines 110-127). The
+' source ignores its spending datum (an Option) and its redeemer.
+'
+' No leg is enforceable on the locked AdaBasic surface: the
+' context exposes no transaction input, output, value, or
+' own-input resolution - only Ctx.Signers and Ctx.ValidityStart
+' (ABA-08; ABA-20 value-predicate row) - and there is no
+' iteration, map, or sum to fold per-payee totals
+' (ABA-13/ABA-20). The source's payer test is input-address-
+' based, not a signature check, so Ctx.Signers cannot stand in
+' for it. Accepting without the legs would authorize arbitrary
+' dispersal of the locked funds, so the validator fails closed
+' (ABA-22 reject-all posture); the policy each spend owes is
+' stated above and in the lane limitations.
+'
+' The payees parameter has no faithful deployment-time pinning on (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas)
+' this surface and relocates to the decoded datum by campaign
+' default (ABA-24(3), CU-029 pattern): payee selection moves to
+' output-datum configuration, so one script address can host many
+' splitter groups. This is a recorded trust-model change. The
+' source ignores its datum, so requiring a well-formed one is a
+' recorded fail-closed tightening - moot under reject-all; the
+' redeemer stays unreferenced.
+'
+' Net acceptance relation: the artifact rejects every spend
+' (strictly fewer than the source accepts); the source accepts
+' well-formed equal splits funded by a payee. The SPENDING
+' purpose constraint mirrors the source's spend entry
+' (PaymentSplitterValidator.scala:39-45).
+'
+' Schema note: USES PaymentSplitterPayeesV1 is a campaign
+' datum-module stand-in (fixture VestingDatumV1 pattern; no
+' schema products resolve at this base). It is deliberately
+' distinct from sibling CU-025's PaymentSplitterDatumV1: the
+' Scalus source declares no datum type (datum: Option[Data],
+' ignored), so the record's only content is the relocated payees
+' list, a list of PaymentKeyHash.
+
+CONTRACT FamilyPaymentSplit
+TARGET PlutusV3
+USES PaymentSplitterPayeesV1
+
+VALIDATOR Split
+    SPENDING CONTEXT Ctx
+    DIM Payees AS PaymentSplitterPayees = Ctx.Datum
+
+    ' Every policy leg (single payee fee-payer input; ADA-only
+    ' contract inputs; payee-only pubkey outputs; identical
+    ' shares with a bounded rounding remainder) needs
+    ' transaction input/output/value access plus iteration -
+    ' none expressible here.
+    REJECT "payment split cannot be verified"
+END VALIDATOR
+END CONTRACT

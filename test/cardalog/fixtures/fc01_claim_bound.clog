@@ -1,0 +1,9 @@
+% Test-local FC01 claim: explicit 56-hex fact, then a variable in the rule.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_validity_lower(integer::out) is semidet.
+pred beneficiary(payment_key_hash::in) is semidet.
+pred fc01_claim(integer::out) is semidet.
+
+beneficiary("82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b").
+
+fc01_claim(Lower) :- beneficiary(Key), tx_signatory(Key), tx_validity_lower(Lower), Lower >= 1000.

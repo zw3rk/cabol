@@ -1,0 +1,35 @@
+/ FC01 vesting port — locked rewrite (lane 90 r2 item 4, subset read).
+/
+/ Datum-bound beneficiary and deadline (W10-D008): the same two legs
+/ as the claim (signed + unlocked, no paid leg). The retired legs
+/ (quoted verbatim from the array route):
+/   signed: datum`beneficiary in tx`signatories
+/   unlocked: tx`validity`from >= datum`deadline
+/   ok: signed & unlocked
+/   require["vesting port failed"] ok
+/ The locked form spells the same legs with shipped prims plus the 3G
+/ subset projection: the shipped Maybe unwrap (Just tag 0, arity 1,
+/ named checks) plus `field[datum; 0]`/`field[datum; 1]` (positional,
+/ any tag, faulting out-of-range exactly like the older route's
+/ per-field reads; measured old discipline: tag-1 accepts, one-field
+/ faults, three-field accepts). An exact whole-datum cast cannot
+/ serve here: it pins tag 0 and 28-byte key width, rejecting the
+/ short teaching labels the retired route accepts.
+imports:`PlutusV3;
+portLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  rawDatum: s`datum;
+  require["datum must be present"; 0 = constrTag[rawDatum]];
+  maybeFields: constrFields[rawDatum];
+  require["datum must be present"; 1 = count[maybeFields]];
+  datum: first[maybeFields];
+  beneficiary: field[datum; 0];
+  deadline: field[datum; 1];
+  signed: beneficiary in ctx`tx`signatories;
+  unlocked: ctx`tx[`validity;`from] >= deadline;
+  ok: signed & unlocked;
+  require["vesting port failed"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[portLogic];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

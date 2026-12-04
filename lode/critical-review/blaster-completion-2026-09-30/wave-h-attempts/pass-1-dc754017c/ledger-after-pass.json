@@ -1,0 +1,945 @@
+{
+  "campaign": "blaster-completion-2026-09-30",
+  "goalFile": "lode/GOAL-BLASTER-COMPLETION-GLM-WORKFLOW-2026-09-30.goal",
+  "plan": "lode/BLASTER_NEXT.md",
+  "authority": {
+    "supervisor": "account:zai-individual-coding-plan/GLM-5.3",
+    "worker": "account:zai-individual-coding-plan/GLM-5.3-Flash",
+    "gateReviewer": "muse-1.4.0-max-reasoning"
+  },
+  "baselineRevision": "bbb008a4a669f4477c9a4f4ab2e53aa45c547d11",
+  "baselineBranch": "integration/corpus-idiomatic-translation-20260917",
+  "baselineProductClosed": "0/24",
+  "proofRevision": "dc754017c2cbccca57421dce9f71e1e084ded1e0",
+  "productClosedNow": "0/24",
+  "interfacesFrozen": "interfaces-freeze.md v1.1 (2026-09-30)",
+  "gates": {
+    "G1-dag-interfaces": {
+      "status": "ACCEPT (r2, muse 1.4.0 max, worktree at b470f4a9a; 6 P3 polish applied post-acceptance)"
+    },
+    "G2-evidence": {
+      "status": "ACCEPT (r3, after C-INT5; muse max)"
+    },
+    "G3-theorem-semantics": {
+      "status": "ACCEPT (r2, after D-INT; muse max)"
+    },
+    "G4-driver": {
+      "status": "REVISE (r1; 2 P2 driver fixes -> F-INT2 running)"
+    },
+    "G5-identity-repin": {
+      "status": "ACCEPT (r3, after P1-1 prose fix; anchored repin executed: 24/24 anchors, identity 2x green)"
+    },
+    "G6-final-claim": {
+      "status": "pending"
+    }
+  },
+  "tasks": {
+    "B-SEL": {
+      "wo": "WO-B-SEL.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bsel-20260930",
+      "worktree": "cabol-blaster-bsel-20260930",
+      "acl": [
+        "scripts/test_blaster_ctf_strict.sh",
+        "scripts/test_blaster_ctf_strict_driver.sh"
+      ],
+      "status": "integrated",
+      "resultCommit": "8f04507e2ef1fd6b4147539f1c238a18901ccf0c",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "cc7080f7d"
+    },
+    "B-ENV": {
+      "wo": "WO-B-ENV.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/benv-20260930",
+      "worktree": "cabol-blaster-benv-20260930",
+      "acl": [
+        "test/blaster_prep_cek/run_ctf_matrix.sh",
+        "scripts/test_blaster_ctf_prep_cek_matrix_unit.sh",
+        "test/blaster_prep_cek/fake_ctf_driver.sh"
+      ],
+      "status": "integrated",
+      "resultCommit": "3718563c61f1f7912ef7e12d3f79a8eea0617cee",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "566c0566e"
+    },
+    "B-HB": {
+      "wo": "WO-B-HB.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bhb-20260930",
+      "worktree": "cabol-blaster-bhb-20260930",
+      "acl": [
+        "scripts/test_blaster_product_integrity_structural.sh",
+        "flake.nix"
+      ],
+      "status": "integrated",
+      "resultCommit": "8db00a7d5353f94ecf81a60fb72202a0eca3fcf6",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "6e6e8e254"
+    },
+    "B-CAP": {
+      "wo": "WO-B-CAP.md",
+      "model": "GLM-5.3-Flash",
+      "base": "81e95a325 (dispatch; code-identical to bbb008a4a669f4477c9a4f4ab2e53aa45c547d11 via docs-only d1e581825/81e95a325)",
+      "branch": "blaster/bcap-20260930",
+      "worktree": "cabol-blaster-bcap-20260930",
+      "acl": [
+        "scripts/test_blaster_direct_matrix.sh",
+        "scripts/test_blaster_direct_matrix_caps.sh"
+      ],
+      "status": "integrated",
+      "resultCommit": "068357d54",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + integrity checks)",
+      "workflowRun": "dwfrun-a3ba8a27-045c-4b3b-9741-f4a7a5e464a6",
+      "integratedCommit": "fac90154b"
+    },
+    "B-ID": {
+      "wo": null,
+      "model": "GLM-5.3-Flash",
+      "base": "fac90154b",
+      "branch": "blaster/bid-20260930",
+      "worktree": "cabol-blaster-bid-20260930",
+      "acl": [
+        "scripts/test_blaster_generator_identity.py",
+        "scripts/test_blaster_generator_identity_unit.py"
+      ],
+      "status": "integrated-pending-cint",
+      "resultCommit": "07e4095170d2338489aed3314b156227a7dbd530",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "d85ce9e20"
+    },
+    "B-FAST": {
+      "wo": "WO-B-FAST.md",
+      "model": "GLM-5.3-Flash",
+      "base": "63d748531",
+      "branch": "blaster/bfast-20260930",
+      "worktree": "cabol-blaster-bfast-20260930",
+      "acl": [
+        "Makefile",
+        ".github/workflows/ci.yml"
+      ],
+      "status": "integrated",
+      "resultCommit": "c600838e2f0d98686edabb45698cf9a7da83e534",
+      "verdict": "ACCEPT (supervisor diff review + reproduction; union checks green)",
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d",
+      "integratedCommit": "ee3ac433f"
+    },
+    "C1": {
+      "wo": null,
+      "base": "fac90154b",
+      "branch": "blaster/c1-20260930",
+      "acl": [
+        "scripts/blaster_provenance.py",
+        "scripts/run_blaster_manifest.sh",
+        "scripts/write_blaster_evidence_receipt.py"
+      ],
+      "status": "integrated-pending-cint",
+      "resultCommit": "25c7568e06141ab5ed2e3aa0a940c833f0d39ffe",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "0ad7d7d1f"
+    },
+    "C2": {
+      "wo": null,
+      "base": "fac90154b",
+      "branch": "blaster/c2-20260930",
+      "acl": [
+        "scripts/blaster_status.py",
+        "scripts/rebuild_blaster_universal_lift.sh"
+      ],
+      "status": "integrated-pending-cint",
+      "resultCommit": "f0d7ccb21dddd9b05ee5d4239408d69cdd5f9231 + a63a5d14ecec8569e44dae67f3a9f041a7aa1a53 (worker-reported full SHAs were wrong beyond prefix; resolved via rev-parse)",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "a7c809a84 + ac27417d0"
+    },
+    "C3": {
+      "wo": null,
+      "base": "fac90154b",
+      "branch": "blaster/c3-20260930",
+      "acl": [
+        "scripts/check_blaster_axiom_allowlist.py",
+        "scripts/blaster_axiom_policy.json",
+        "scripts/print_blaster_product_axioms.sh"
+      ],
+      "status": "integrated-pending-cint",
+      "resultCommit": "d85e603115a7ba25f0d04d2d4212a4a10ba57e63 + 385ea0cce2633b2829df6aa7a4d8521fbbfe4489",
+      "verdict": "ACCEPT (supervisor diff review + full verification reproduction; C1 had one ACL breach caught+repaired in-lane)",
+      "integratedCommit": "7782cde34 + 774387828"
+    },
+    "C4": {
+      "wo": "WO-C4.md",
+      "base": "63d748531",
+      "branch": "blaster/c4-20260930",
+      "acl": [
+        "scripts/test_blaster_evidence_mutation.py"
+      ],
+      "status": "integrated",
+      "resultCommit": "aaa4f74f0cce80be4b0abbb260c14d258b9c8642 + aa19ae9d28830b6c37a9888c85844a7c7d09ebe9",
+      "verdict": "ACCEPT (supervisor diff review + reproduction; union checks green)",
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d",
+      "integratedCommit": "19171d2e6 + 8b0672df1"
+    },
+    "D1": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/d1-20260930",
+      "status": "integrated",
+      "resultCommit": "c3bfa01ec + def93d36f",
+      "verdict": "ACCEPT (no lowering change needed; semantics pinned incl. differentials)",
+      "integratedCommit": "via cherry-picks"
+    },
+    "D2": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/d2-20260930",
+      "status": "integrated",
+      "resultCommit": "2846e856d (census+differentials only)",
+      "verdict": "PARTIAL-ACCEPT (step 3 deferred to D2b after escalation/integrity-gate seam)",
+      "integratedCommit": "91daa8fbb"
+    },
+    "D3": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/d3-20260930",
+      "status": "integrated",
+      "resultCommit": "c0ffa43fc",
+      "verdict": "ACCEPT (plan-conforming validation-error fallback after escalation/integrity-gate seam; controller accepted fallback over authorized scaffold edit)",
+      "integratedCommit": "via cherry-picks"
+    },
+    "E": {
+      "wo": null,
+      "base": null,
+      "branch": "blaster/e-identity-20260930",
+      "status": "pending",
+      "resultCommit": null,
+      "verdict": null
+    },
+    "F": {
+      "wo": "WO-F.md",
+      "base": "63d748531",
+      "branch": "blaster/f-driver-20260930",
+      "status": "integrated",
+      "resultCommit": "29425baaad7289058b572ba45b0d1381b0ea43f9 + 249687b3ed447ecc0486d86c9a52ef17d54a6218",
+      "verdict": "ACCEPT (supervisor diff review + reproduction; union checks green)",
+      "workflowRun": "dwfrun-24fdf58c-e58b-40f9-a8e3-09efe4c3a61d",
+      "integratedCommit": "bde622baa + 19aa471b9"
+    },
+    "C-INT": {
+      "wo": "WO-C-INT.md",
+      "model": "GLM-5.3-Flash",
+      "base": "2fec74bd7",
+      "branch": "blaster/cint-20260930",
+      "worktree": "cabol-blaster-cint-20260930",
+      "acl": [
+        "scripts/test_blaster_status_fixtures/",
+        "scripts/test_blaster_status_v3_unit.py",
+        "scripts/blaster_status.py",
+        "scripts/blaster_provenance.py"
+      ],
+      "status": "integrated",
+      "resultCommit": "e5fe02213b7f39b90a01e26e6a4f41a6fda94524",
+      "verdict": "ACCEPT (union battery green post-integration; registry regenerated honestly 0/24)",
+      "integratedCommit": "945afa34a"
+    },
+    "C-INT2": {
+      "wo": "WO-C-INT2.md",
+      "model": "GLM-5.3-Flash",
+      "base": "21c31f020",
+      "branch": "blaster/cint2-20260930",
+      "worktree": "cabol-blaster-cint2-20260930",
+      "acl": [
+        "scripts/blaster_provenance.py",
+        "scripts/blaster_status.py",
+        "scripts/test_blaster_evidence_mutation.py",
+        "scripts/test_blaster_provenance_v2_unit.py",
+        "scripts/test_blaster_status_v3_unit.py",
+        "scripts/test_blaster_status_fixtures/"
+      ],
+      "status": "integrated",
+      "workflowRun": "dwfrun-1a21c583-4e4d-4e5f-94e5-160a30e00f3e",
+      "resultCommit": null,
+      "verdict": "ACCEPT (union battery green; formula unified writer=classifier)",
+      "integratedCommit": "c053b6dec"
+    },
+    "C-INT4": {
+      "wo": "WO-G2FIX.md (Lane A)",
+      "model": "GLM-5.3-Flash",
+      "base": "bf3f860b3",
+      "branch": "blaster/g2fix-a-20260930",
+      "status": "integrated",
+      "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
+      "resultCommit": "72ff7a639a9dccf85e3a6244f0f7913c7e663b82 + 8576721f6b8b2c3961c957a56c12cbc6a9cb5faa",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
+      "integratedCommit": "939ba9657 + 79b989614"
+    },
+    "F-INT": {
+      "wo": "WO-G2FIX.md (Lane B)",
+      "model": "GLM-5.3-Flash",
+      "base": "bf3f860b3",
+      "branch": "blaster/g2fix-b-20260930",
+      "status": "integrated",
+      "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
+      "resultCommit": "b6d8e1f2452bf9b8010fae0d90239e35bf3c6ffe",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
+      "integratedCommit": "1c3e19c26"
+    },
+    "C-FRESH": {
+      "wo": "WO-G2FIX.md (Lane C)",
+      "model": "GLM-5.3-Flash",
+      "base": "bf3f860b3",
+      "branch": "blaster/g2fix-c-20260930",
+      "status": "integrated",
+      "workflowRun": "dwfrun-ea282fa0-63a9-4336-890f-514f0fe0eada",
+      "resultCommit": "e0b4c33401a78ce683def68340750de2a501d72b",
+      "verdict": "ACCEPT (supervisor diff review + gate reproduction + union battery green incl. hermetic freshness + test-blaster-status)",
+      "integratedCommit": "d02aef2a9"
+    },
+    "D2b": {
+      "wo": "WO-D2b.md",
+      "model": "GLM-5.3-Flash",
+      "base": "ea54f6dde",
+      "branch": "blaster/d2b-20260930",
+      "worktree": "cabol-blaster-d2b-20260930",
+      "status": "integrated",
+      "workflowRun": "dwfrun-d4dbf17e-1294-46e3-85a2-c997dba883b8",
+      "resultCommit": "d7a3a3690",
+      "integratedCommit": "516aab5aa",
+      "verdict": "ACCEPT (gate + supervisor semantic review + G3-r2)"
+    },
+    "F-INT2": {
+      "wo": "WO-F-INT2.md",
+      "model": "GLM-5.3-Flash",
+      "base": "1aa91d51f",
+      "branch": "blaster/f-int2-20260930",
+      "worktree": "cabol-blaster-f-int2-20260930",
+      "status": "running",
+      "workflowRun": "dwfrun-888c4d4c-9b34-4492-afb0-e5676abbbd4c"
+    },
+    "D-INT": {
+      "wo": "WO-D-INT.md",
+      "base": "d10cb9b9b",
+      "branch": "blaster/d-int-20260930",
+      "status": "integrated",
+      "resultCommit": "2e88dc4a7",
+      "integratedCommit": "5ac30416d",
+      "verdict": "ACCEPT (one authorized pin escalation dwfq-e8aa206b-1)"
+    }
+  },
+  "rows": [
+    {
+      "row": "ctf-01-sell-nft",
+      "path": "direct",
+      "status": "closed",
+      "baseRevision": "dc754017c2cbccca57421dce9f71e1e084ded1e0",
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T15:14:25Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-01-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "Valid",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-01-sell-nft/attempt-1/bounded.log",
+          "receiptPath": "test/blaster_evidence/ctf-01-sell-nft.json"
+        }
+      ],
+      "acceptedReceipt": "test/blaster_evidence/ctf-01-sell-nft.json",
+      "evidenceDigest": "3d84338a43bdf42613f57b87dcbf026c358b7fd0ad72a8f307ff61a7aa11bf1c",
+      "axiomLog": "test/blaster_evidence/campaign-2026-09-30/ctf-01-sell-nft/attempt-1/axiom.log",
+      "notes": []
+    },
+    {
+      "row": "ctf-02-vesting",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T15:23:44Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-02-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-02-vesting/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T16:39:06Z failure archive: test/blaster_evidence/attempts/ctf-02-vesting/e986a07c682a7b42a5c803afc9a1af53065449d58b8e84ce2c0a36fb0a979462.json"
+      ]
+    },
+    {
+      "row": "ctf-03-multisig-treasury",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T16:39:06Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-03-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "stale",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-03-multisig-treasury/attempt-1/bounded.log",
+          "receiptPath": "test/blaster_evidence/ctf-03-multisig-treasury.json"
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T17:36:32Z status gate refused closure for attempt 1 (writer receipt Valid at test/blaster_evidence/ctf-03-multisig-treasury.json): verdict=stale; status result='stale', need Valid; status does not classify the row product-closed"
+      ]
+    },
+    {
+      "row": "ctf-04-tipjar",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T17:36:32Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-04-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-04-tipjar/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T18:36:35Z failure archive: test/blaster_evidence/attempts/ctf-04-tipjar/4e15797f4d686515e8482346f17621d9b16e83d34afb710ae9a936df7917b99d.json"
+      ]
+    },
+    {
+      "row": "ctf-05-purchase-offer",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T18:36:35Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-05-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "stale",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-05-purchase-offer/attempt-1/bounded.log",
+          "receiptPath": "test/blaster_evidence/ctf-05-purchase-offer.json"
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T18:47:08Z status gate refused closure for attempt 1 (writer receipt Valid at test/blaster_evidence/ctf-05-purchase-offer.json): verdict=stale; status result='stale', need Valid; status does not classify the row product-closed"
+      ]
+    },
+    {
+      "row": "ctf-06-tipjar-v2",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T18:47:08Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-06-nix",
+          "profile": "legacy-list",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-06-tipjar-v2/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T19:47:14Z failure archive: test/blaster_evidence/attempts/ctf-06-tipjar-v2/9864d0437a437896994291c8ad92f2010ba0ef858746ac77e065d3b757e15191.json"
+      ]
+    },
+    {
+      "row": "ctf-07-multisig-treasury-v2",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T19:47:14Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-07-nix",
+          "profile": "legacy-list",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-07-multisig-treasury-v2/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T20:47:17Z failure archive: test/blaster_evidence/attempts/ctf-07-multisig-treasury-v2/b0d7064ecf1f740079f1218f35a6252d64cc5a02bc7f26fe250adc751cd2eae7.json"
+      ]
+    },
+    {
+      "row": "ctf-08-lending",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T20:47:17Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-08-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-08-lending/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T21:47:19Z failure archive: test/blaster_evidence/attempts/ctf-08-lending/458a9fb77c783d4fe1d95c2c549cbd4bdf795e55c3038905b890d470a33f6251.json"
+      ]
+    },
+    {
+      "row": "ctf-09-multisig-treasury-v3",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T21:47:19Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-09-nix",
+          "profile": "legacy-list",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "stale",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-09-multisig-treasury-v3/attempt-1/bounded.log",
+          "receiptPath": "test/blaster_evidence/ctf-09-multisig-treasury-v3.json"
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T21:58:50Z status gate refused closure for attempt 1 (writer receipt Valid at test/blaster_evidence/ctf-09-multisig-treasury-v3.json): verdict=stale; status result='stale', need Valid; status does not classify the row product-closed"
+      ]
+    },
+    {
+      "row": "ctf-10-king-of-cardano",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T21:58:50Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-ctf-10-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/ctf-10-king-of-cardano/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T22:58:51Z failure archive: test/blaster_evidence/attempts/ctf-10-king-of-cardano/9f3464f70b41fd377948e59fbdc204f3790b43f4bf25bccd98b11f2f46f0d284.json"
+      ]
+    },
+    {
+      "row": "bank-00-core-invariant",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T22:58:51Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-00-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-00-core-invariant/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-09-30T23:58:52Z failure archive: test/blaster_evidence/attempts/bank-00-core-invariant/eb40c5b89b1268bfb9e0167c37b57b25be0ed994a508e34393eb757c7ddd67a5.json"
+      ]
+    },
+    {
+      "row": "bank-02-mutual-exclusion",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-09-30T23:58:52Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-02-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-02-mutual-exclusion/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T00:58:58Z failure archive: test/blaster_evidence/attempts/bank-02-mutual-exclusion/4faa834c438ac94c3cfc22cc202c34fec0ce4b4a34cb22478b67996f2379f243.json"
+      ]
+    },
+    {
+      "row": "bank-03-increase-balance",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T00:58:58Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-03-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "stale",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-03-increase-balance/attempt-1/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-03-increase-balance.json"
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T01:14:39Z status gate refused closure for attempt 1 (writer receipt Valid at test/blaster_evidence/bank-03-increase-balance.json): verdict=stale; status result='stale', need Valid; status does not classify the row product-closed"
+      ]
+    },
+    {
+      "row": "bank-06-free-mint",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T01:14:39Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-06-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-06-free-mint/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T02:14:45Z failure archive: test/blaster_evidence/attempts/bank-06-free-mint/4b389e2853a057be2a1a959204bbe6f5406ab694dde125995ac1b4e270e7d30b.json"
+      ]
+    },
+    {
+      "row": "bank-11-cheques",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T02:14:45Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-11-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-11-cheques/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T03:14:45Z failure archive: test/blaster_evidence/attempts/bank-11-cheques/3f232fbecc7f442effdf69d0060b3105a065ebf247fe938b7ea440a44a28463d.json"
+      ]
+    },
+    {
+      "row": "bank-12-free-pass",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T03:14:45Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-12-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-12-free-pass/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T04:30:17Z failure archive: test/blaster_evidence/attempts/bank-12-free-pass/9fb818c7f8abf1ae718077544a8d4e211a69e03dec61daa5302e3b3d70892bd6.json"
+      ]
+    },
+    {
+      "row": "bank-13-almost-there",
+      "path": "direct",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T04:30:17Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-13-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-13-almost-there/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T05:30:17Z failure archive: test/blaster_evidence/attempts/bank-13-almost-there/dd224b1a994dea28d06dee5b00dd89cae7185e52bdefec0466202559d435cdbf.json"
+      ]
+    },
+    {
+      "row": "bank-01-deposit",
+      "path": "refinement",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T05:30:17Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-01-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-01-deposit/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T05:30:17Z UL receipt test/blaster_evidence/bank-01-deposit-universallift.json is not sealed-v2 shaped; rebuilding",
+        "2026-10-01T05:51:33Z UL rebuild rc=0 receipt=test/blaster_evidence/bank-01-deposit-universallift.json log=test/blaster_evidence/campaign-2026-09-30/bank-01-deposit/attempt-1/ul-rebuild.log",
+        "2026-10-01T06:51:37Z failure archive: test/blaster_evidence/attempts/bank-01-deposit/fa9602b11a1df5fdc64e5286dbd0afaeeffe4cda5bbcf2e5451af0a1fbda8261.json"
+      ]
+    },
+    {
+      "row": "bank-04-lifecycle",
+      "path": "refinement",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T06:51:37Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- scripts/rebuild_blaster_universal_lift.sh 04",
+          "profile": "legacy-list-data-only",
+          "capSeconds": 3600,
+          "exitCode": 1,
+          "outcome": "error",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-04-lifecycle/attempt-1/ul-rebuild.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T06:51:37Z UL receipt test/blaster_evidence/bank-04-lifecycle-universallift.json is not sealed-v2 shaped; rebuilding",
+        "2026-10-01T06:51:52Z UL rebuild failed (rc=1, sealed=False); log retained at test/blaster_evidence/campaign-2026-09-30/bank-04-lifecycle/attempt-1/ul-rebuild.log; product step skipped"
+      ]
+    },
+    {
+      "row": "bank-05-misconfiguration",
+      "path": "refinement",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T06:51:52Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-05-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T06:51:52Z UL receipt test/blaster_evidence/bank-05-misconfiguration-universallift.json is not sealed-v2 shaped; rebuilding",
+        "2026-10-01T07:11:30Z UL rebuild rc=0 receipt=test/blaster_evidence/bank-05-misconfiguration-universallift.json log=test/blaster_evidence/campaign-2026-09-30/bank-05-misconfiguration/attempt-1/ul-rebuild.log",
+        "2026-10-01T08:11:34Z failure archive: test/blaster_evidence/attempts/bank-05-misconfiguration/04595ba2e8823d73ab2e171e4c41baa0fe0486ea483fcf288500fc9b156d5400.json"
+      ]
+    },
+    {
+      "row": "bank-07-no-mint-no-problem",
+      "path": "refinement",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T08:11:34Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-07-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-07-no-mint-no-problem/attempt-1/bounded.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T08:11:34Z UL receipt test/blaster_evidence/bank-07-no-mint-no-problem-universallift.json is not sealed-v2 shaped; rebuilding",
+        "2026-10-01T09:03:24Z UL rebuild rc=0 receipt=test/blaster_evidence/bank-07-no-mint-no-problem-universallift.json log=test/blaster_evidence/campaign-2026-09-30/bank-07-no-mint-no-problem/attempt-1/ul-rebuild.log",
+        "2026-10-01T10:03:26Z failure archive: test/blaster_evidence/attempts/bank-07-no-mint-no-problem/d54ca6053f7238f990cd5a84635a61eb3e028649ad7631f56bf213533d5f987c.json"
+      ]
+    },
+    {
+      "row": "bank-08-self-collision",
+      "path": "refinement",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T10:03:26Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- scripts/rebuild_blaster_universal_lift.sh 08",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-08-self-collision/attempt-1/ul-rebuild.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T10:03:26Z UL receipt test/blaster_evidence/bank-08-self-collision-universallift.json is not sealed-v2 shaped; rebuilding",
+        "2026-10-01T11:03:26Z UL rebuild failed (rc=124, sealed=False); log retained at test/blaster_evidence/campaign-2026-09-30/bank-08-self-collision/attempt-1/ul-rebuild.log; product step skipped"
+      ]
+    },
+    {
+      "row": "bank-09-twin-bank",
+      "path": "refinement",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T11:03:26Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- scripts/rebuild_blaster_universal_lift.sh 09",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 124,
+          "outcome": "timeout",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-09-twin-bank/attempt-1/ul-rebuild.log",
+          "receiptPath": null
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T11:03:26Z UL receipt test/blaster_evidence/bank-09-twin-bank-universallift.json is not sealed-v2 shaped; rebuilding",
+        "2026-10-01T12:03:25Z UL rebuild failed (rc=124, sealed=False); log retained at test/blaster_evidence/campaign-2026-09-30/bank-09-twin-bank/attempt-1/ul-rebuild.log; product step skipped"
+      ]
+    },
+    {
+      "row": "bank-10-transfer",
+      "path": "refinement",
+      "status": "attempted",
+      "baseRevision": null,
+      "attempts": [
+        {
+          "n": 1,
+          "startedAt": "2026-10-01T12:03:25Z",
+          "command": "scripts/run_lake_timeout.sh 3600 -- make test-blaster-bank-10-nix",
+          "profile": "plain",
+          "capSeconds": 3600,
+          "exitCode": 0,
+          "outcome": "stale",
+          "logPath": "test/blaster_evidence/campaign-2026-09-30/bank-10-transfer/attempt-1/bounded.log",
+          "receiptPath": "test/blaster_evidence/bank-10-transfer.json"
+        }
+      ],
+      "acceptedReceipt": null,
+      "evidenceDigest": null,
+      "axiomLog": null,
+      "notes": [
+        "2026-10-01T12:03:25Z UL receipt test/blaster_evidence/bank-10-transfer-universallift.json is not sealed-v2 shaped; rebuilding",
+        "2026-10-01T12:30:25Z UL rebuild rc=0 receipt=test/blaster_evidence/bank-10-transfer-universallift.json log=test/blaster_evidence/campaign-2026-09-30/bank-10-transfer/attempt-1/ul-rebuild.log",
+        "2026-10-01T12:42:34Z status gate refused closure for attempt 1 (writer receipt Valid at test/blaster_evidence/bank-10-transfer.json): verdict=stale; status result='stale', need Valid; status does not classify the row product-closed"
+      ]
+    }
+  ],
+  "dispatchBase": "81e95a325"
+}

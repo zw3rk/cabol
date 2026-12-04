@@ -1,0 +1,8 @@
+File "src/pascard/parser.mly", line 1758, characters 16-22:
+Warning: the token V2_INT is unused.
+Warning: 5 states have shift/reduce conflicts.
+Warning: 6 states have reduce/reduce conflicts.
+Warning: 7 shift/reduce conflicts were arbitrarily resolved.
+Warning: 180 reduce/reduce conflicts were arbitrarily resolved.
+Warning: 16 states have shift/reduce conflicts.
+Warning: 26 shift/reduce conflicts were arbitrarily resolved.

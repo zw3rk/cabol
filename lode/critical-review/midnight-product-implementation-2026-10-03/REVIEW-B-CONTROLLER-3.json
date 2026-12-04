@@ -1,0 +1,384 @@
+{
+  "format": "cabol-independent-implementation-review",
+  "version": 1,
+  "review": "B and controller third review",
+  "date": "2026-10-03",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "author": false,
+    "subagents": false
+  },
+  "reviewedCommit": "c93d9b52228079f74166ade1d88c1a30b75ea02f",
+  "headAtReport": "e41915b33ebf30c066f92265a81601c322d474a0",
+  "verdict": "REVISE",
+  "verdicts": {
+    "laneB": "REVISE",
+    "controller": "REVISE",
+    "publicApiImplementation": "REVISE",
+    "readinessAndCompatibilityDesign": "ACCEPT"
+  },
+  "summary": "The previous runtime-version and unit-termination findings are closed, and SIGALRM publication cleanup has deterministic passing coverage. Two additional accepted execution shapes cannot run. Controller status/resume replies are not bound to the requested operation ID, and early product compile --json failures bypass the JSON error formatter. These are bounded revisions; the readiness split and retained legacy proof gate are sound in the reviewed scope.",
+  "scope": {
+    "authorityRead": [
+      "CLAUDE.md",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "test/midnight_product/fixtures/protocol-v1.json at c93d9b522",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-B-2.json"
+    ],
+    "contextFiles": "No CONTEXT.md found in the applicable repository ancestry or source/test/lode paths.",
+    "sourcePins": [
+      {
+        "path": "src/midnight/direct_lifecycle.ml",
+        "sha256": "cf1736640acd910a598a66c09a55f410e9d949e9a0f26b3f60d3c3b666f654aa",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight/direct_lifecycle.mli",
+        "sha256": "c83d574024c0cde27ede80c4dc23279d3ef648753f0bde56ce7af18a1d08e04c",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight/direct_package_check.ml",
+        "sha256": "cedd6ca7f3ea3d98ce32103d1ead156cc12a57d9896018cce09343bea1414b52",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight/direct_executor_template.ml",
+        "sha256": "4209ed1a89e768f20f5f41e4bd69d05f0816a951cfc72dac70db9643882ac4ea",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight/midnight_js_package.ml",
+        "sha256": "deb20a0c6216eddde6729091d5775cb1635a959b5bc8cf76f354264bf136787a",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight/backend.ml",
+        "sha256": "5c3623edd2ddf3f9fcb13ae13d3ec5bf3b4f5580a4f9c6c7161949e925be35fb",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight/direct_zkir_emit.ml",
+        "sha256": "e6ae831e6cad12ff8f8d50281ff500ce09d20219c261cba2ba4616dade8984bb",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight_product_cli.ml",
+        "sha256": "2a7946bd5ec70f632eef0bc3834bf3f2bd2876adfd46826233984f9e68dbc678",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight_product_values.ml",
+        "sha256": "a60db6cb8cf476a9bef01f759c810080ea14e624efd50310ca8508d87b23303e",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight_product_json.ml",
+        "sha256": "a783731c4a6e14b6af001996bcd7d39d30bbcdb2638dca4ba1950dc0022a04e3",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight_product_bridge.ml",
+        "sha256": "060bf5d7eb8677bfbc3382bc428798a34e25b318b09646555f9313f5cf1bb304",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight_product_config.ml",
+        "sha256": "be993e6a9977217cba6a789a53718d2e5f66d32444e89d945cfc61c93b7969d9",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/midnight_product_commands.ml",
+        "sha256": "b97f6f6201f46b1a35274eceec6ab505543c9c09d9037e6f930dfbf31bd4e124",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/cabol.ml",
+        "sha256": "a4b8501300b5b7eb9ba0a23fb563704f7a8cc5f48f049ad9d0162b3095cabbfc",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/cli_args.ml",
+        "sha256": "3c3960e0449981c8405f5aa3e6c032a1c9f7bd5631ab40710d9ae62117b0da86",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "src/batch_compile.ml",
+        "sha256": "f3c3051d7baa6e4f6d28bd2f4719cbb87b1b1a7056911c034bc949bc63c6c7d7",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "test/midnight_product/lifecycle/test_lifecycle.ml",
+        "sha256": "1172d31ae4e24e8435aaf162664a9bdb9ddda9868dc7e1cbff5b35572e1a98e9",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "test/midnight_product/lifecycle/test_package_check.ml",
+        "sha256": "1bc792f0a51479926e1f9a8e4a8a7af4ec7f188622799023c7f52332f5be9a1d",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "test/midnight_product/lifecycle/fixtures/support.ml",
+        "sha256": "9e3ddba40186eaeeae7f26093eddc4228503d9dac4778720c6261663ae2f14e8",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "test/midnight_product/cli/test_product_bridge.ml",
+        "sha256": "335b4a5ec6896ecd428ba4db3e83248ee5c3c3f6ea4579d97237dc0af217160c",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "scripts/test/midnight_product_cli.py",
+        "sha256": "202a80267309f136b6f0ef6844bf1c19d8ab24fe3015cf343461745e8ff93e21",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "test/midnight_product/fixtures/protocol-v1.json",
+        "sha256": "ad72b41ced3ea738c2da85e10e5492f4c7c8889822ca1900baa194e5e0404ee2",
+        "workingTreeMatchesAtReport": false
+      },
+      {
+        "path": "nix/cabol.nix",
+        "sha256": "53e92ab256c96990f4cf18813256c8cc5ca4294c5c5ee64b19416a3a7b0529c7",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "flake.nix",
+        "sha256": "ee5769caf5d45d41c9baa5491f85dfb3dcd7445a492fe3a75caa3de5d5ec5545",
+        "workingTreeMatchesAtReport": true
+      },
+      {
+        "path": "Makefile",
+        "sha256": "5f020a818f5a9879c95eb26d257814cabc4267f0b430a57b4eb4cf62b74acaf0",
+        "workingTreeMatchesAtReport": false
+      }
+    ],
+    "excluded": [
+      "Later root commits, later Makefile and protocol additions; snapshot source is pinned with git show.",
+      "Runtime provider/recovery implementation outside the controller boundary, native key/proof correctness, live chain acceptance, mainnet, wallet or private secrets.",
+      "Nix build, full flake evaluation, installed compiler/runtime closure certification, and wide Dune/compatibility suites."
+    ]
+  },
+  "closedPriorFindings": [
+    {
+      "id": "B-01",
+      "verdict": "ACCEPT",
+      "evidence": "direct_executor_template.ml:79 requires exactly @midnight-ntwrk/compact-runtime@0.16.0. Public profile validation already pins that runtime. Missing cost model/runtime, wrong version and wrong package are rejected directly, before publication, and after canonical regeneration plus complete package rehash in the focused tests."
+    },
+    {
+      "id": "B-02",
+      "verdict": "ACCEPT",
+      "evidence": "direct_executor_template.ml:224 now requires termination regardless of return type. Explicit unit return, explicit fail, and both terminating arms pass. Empty unit body and one falling-through arm fail direct validation, lifecycle publication and fully rehashed offline check."
+    },
+    {
+      "id": "B-2-SIGALRM-limit",
+      "verdict": "ACCEPT",
+      "evidence": "direct_lifecycle.ml:42-51 masks SIGINT/SIGTERM/SIGALRM over rename plus the published flag. Deterministic tests send SIGALRM exactly between rename and the flag, assert no early delivery, preserve the new and old generations, restore the mask and preserve exception identity. The paired pre-rename raising-action test preserves the old generation and cleans the failed stage. CLI one-second deadline smoke passes with a deliberately slow fake key tool."
+    }
+  ],
+  "findings": [
+    {
+      "id": "B3-01",
+      "scope": "laneB",
+      "priority": "P2",
+      "title": "Reject pad-bytes expressions that shrink their typed input",
+      "primaryReference": "src/midnight/direct_executor_template.ml:159",
+      "supportingReferences": [
+        "src/midnight/midnight_js_package.ml:160",
+        "src/midnight/direct_package_check.ml:90"
+      ],
+      "finding": "The pad-bytes validator checks that its input is Bytes and its output width is bounded, but never requires output width >= the input descriptor width. A unit-return circuit with a constant Bytes<2> input and pad-bytes width 1 into Bytes<1> passes authoritative validation, lifecycle publication and offline checking. The generated interpreter always throws before returning. This is a deterministic unsupported execution shape, not a runtime contract rejection depending on inputs.",
+      "observed": {
+        "control": "Bytes<2> padded to width 2: validate/publish/check accepted; actual embedded runner returns [].",
+        "negative": "Bytes<2> padded to width 1: validate/publish/check accepted; actual embedded runner throws cabol-compact-executor: circuit identity: pad-bytes width 1 < value length 2.",
+        "fullyRehashedCheck": "Accepted after publishing the valid control, replacing execution IR, canonically regenerating executor JS, updating contract-info digests and rehashing every changed manifest file.",
+        "cli": "cabol check <negative> --json exits 0 with compileSucceeded=true, artifactReady=true, deploymentReady=false, proofVerified=not-requested."
+      },
+      "impact": "The single offline validity authority reports a ready artifact that its own generated executor cannot execute.",
+      "requiredChange": "Compare the declared input Bytes width with the requested pad width and reject narrowing. Keep equal-width and widening cases supported.",
+      "requiredTests": [
+        "Positive equal-width and widening pads.",
+        "Negative narrowing pad at direct validation, publish-before-visibility and fully rehashed package check."
+      ]
+    },
+    {
+      "id": "B3-02",
+      "scope": "laneB",
+      "priority": "P2",
+      "title": "Match the runtime nullish operator selector during expression validation",
+      "primaryReference": "src/midnight/direct_executor_template.ml:169",
+      "supportingReferences": [
+        "src/midnight/midnight_js_package.ml:194"
+      ],
+      "finding": "The OCaml validator uses operator whenever operatorKind is not a string. The generated JS instead uses operatorKind ?? operator, so only null or absent operatorKind falls back. A binary expression with operatorKind=true and operator=\"+\" is validated as addition, but the runner selects true and rejects the operator. All hashes and generated bytes can be valid.",
+      "observed": {
+        "control": "operatorKind=\"add\", operator=\"+\", two Uint<64> references: validate/publish/check accepted; actual embedded runner returns 2 for input 1.",
+        "negative": "operatorKind=true with identical remaining fields: validate/publish/check accepted; actual embedded runner throws cabol-compact-executor: circuit identity: unknown binary operator '+' (true).",
+        "fullyRehashedCheck": "Accepted after canonical regeneration, metadata rebinding and all changed-file hash updates.",
+        "cli": "cabol check <negative> --json exits 0 with artifactReady=true."
+      },
+      "impact": "Malformed execution metadata is blessed by the authoritative checker but guaranteed to fail its supported executor.",
+      "requiredChange": "Allow operatorKind to be absent/null or a supported string; reject other present types before selecting a fallback. Keep selection semantics aligned with the generated runtime.",
+      "requiredTests": [
+        "Positive supported operatorKind plus absent/null legacy fallback.",
+        "Negative boolean, numeric, array and object operatorKind at direct validation, publication and fully rehashed checker boundaries."
+      ]
+    },
+    {
+      "id": "CTRL3-01",
+      "scope": "controller",
+      "priority": "P2",
+      "title": "Bind status and resume results to the requested operation ID",
+      "primaryReference": "src/midnight_product_bridge.ml:51",
+      "supportingReferences": [
+        "src/midnight_product_bridge.ml:82",
+        "src/midnight_product_commands.ml:155",
+        "runtime/midnight/reconcile.mjs:19",
+        "runtime/midnight/deploy.mjs:83"
+      ],
+      "finding": "invoke captures operationId for transaction-status and transaction-resume, but parse_response checks result.operationId only when write operation is true, i.e. deploy/call. Both recovery commands therefore accept a missing or different ID while reporting success for the requested operation.",
+      "reproduction": "Use a temporary pinned-profile fixture and an absolute Python bridge runner. Read the one stdin request and echo a correctly formed success envelope with its operation, process exit 0, result={exitCode:0,phase:\"reconciled\",status:\"success\",operationId:\"other\"}. Invoke cabol transaction expected status|resume --profile <fixture> --state-dir <temporary> --json. Repeat with no result.operationId, and with the correct ID as a control.",
+      "observed": {
+        "statusControl": "exit 0, operationId=expected",
+        "statusWrongId": "exit 0, operationId=other",
+        "statusMissingId": "exit 0, no operationId",
+        "resumeControl": "exit 0, operationId=expected",
+        "resumeWrongId": "exit 0, operationId=other",
+        "resumeMissingId": "exit 0, no operationId"
+      },
+      "impact": "A malformed/misrouted runtime response can be presented as a successful reconciliation of the wrong durable operation, defeating the existing request/response identity contract.",
+      "requiredChange": "Require exact result.operationId whenever the request carries an operation ID for deploy, call, status or resume. Keep the original requested ID in the safe error/recovery output.",
+      "requiredTests": [
+        "Paired exact-ID success and missing/mismatched-ID failure for both status and resume, at parser and CLI bridge boundaries.",
+        "Retain the existing deploy/call ID tests and matching process-exit checks."
+      ]
+    },
+    {
+      "id": "CTRL3-02",
+      "scope": "controller/public-api",
+      "priority": "P2",
+      "title": "Route early product compile --json failures through the JSON error contract",
+      "primaryReference": "src/cabol.ml:399",
+      "supportingReferences": [
+        "src/cabol.ml:206",
+        "src/cabol.ml:234",
+        "src/cabol.ml:357",
+        "src/midnight_product_commands.ml:198"
+      ],
+      "finding": "The new compile --json success and lifecycle-error path is structured, but parse/file errors, early semantic/type exits, serializer preflight and output-directory rejection occur before Midnight_product_commands.compile. Verified invalid-source, missing-source and missing-pin cases print only stderr and exit 1, leaving stdout empty. The caller cannot consume the advertised machine-readable error contract.",
+      "observed": {
+        "checkInvalidSourceControl": {
+          "exit": 2,
+          "stdout": "cabol-midnight-product-result, ok=false, error.code=MIDNIGHT-PRODUCT-INPUT"
+        },
+        "compileInvalidSource": {
+          "exit": 1,
+          "stdout": ""
+        },
+        "compileMissingSource": {
+          "exit": 1,
+          "stdout": ""
+        },
+        "compileMissingSerializerPin": {
+          "exit": 1,
+          "stdout": "",
+          "stderrCode": "MIDNIGHT-SERIALIZER-PIN-001"
+        }
+      },
+      "impact": "Automation using compile --json receives invalid/empty JSON on common input and configuration failures; failures are not classified through the new product result contract.",
+      "requiredChange": "Ensure explicitly selected product compile --json emits exactly one safe JSON error object for failures before lifecycle dispatch, while retaining useful source diagnostics on stderr and preserving the existing legacy command exit contracts. Use the agreed product error classifications for new product API paths.",
+      "requiredTests": [
+        "Paired successful pure compile JSON and parse/missing-file/semantic/type/pin/output-path failures with JSON.parse(stdout) and the agreed code/exit.",
+        "Verify legacy non-product error behavior and replay-only --replay-json compatibility remain intact."
+      ]
+    }
+  ],
+  "acceptedEvidence": [
+    "Source check executes the OCaml parser/type/lowering/template checks without resolving Node, tool, wallet, witness or proof configuration; source report keeps compileSucceeded/artifactReady/deploymentReady false and proofVerified not-requested.",
+    "Focused lifecycle/package suites pass for exact generated assets, canonical rendering, invalid paths and internal symlinks, stale/removal cases, old-output preservation, lock ownership, fake-keygen failure/timeout and pure/witness/mixed classes.",
+    "Pure compile uses no key-generation invocation, produces the complete four-core-file manifest bundle, passes offline check, and reports artifactReady true with deploymentReady false and proofVerified not-requested. No fictitious proof is promoted.",
+    "Direct_lifecycle and the controller formatter consistently use existence of a provable circuit for deploymentReady; local-only packages remain false. Provable fixtures use identified fake assets only and do not demonstrate deployed compatibility.",
+    "Explicit CLI selection, canonical profile environment, installed default profile and active-profile selection all override an ambient legacy runner in actual pure-compilation probes. All four compile/check successfully. With only legacy runner configuration, the old route returns failure and publishes no product manifest.",
+    "Backend.compile_to_directory retains the strong success conjunction at backend.ml:16756: serializer promotion, key lifecycle, runner success, no runner failures, exact verified prove-and-verify status and complete digest binding. The product route does not clear it.",
+    "compile --replay-json is rejected by the new paired CLI regression. replay --replay-json still enters the replay-summary formatter; the selected replay-input fixture is unsupported by that command, so this is grammar/output evidence rather than successful replay verification.",
+    "Bridge transport uses argv plus bounded stdin, strict standard JSON and duplicate-key rejection, matching envelope operation/process exit, fixed local error messages, bounded output and owned process-group cleanup. Deploy/call replies already bind the generated operation ID.",
+    "Profile resolution uses explicit selection, active profile, canonical environment, legacy environment and installed fallback in order; explicit invalid profiles cannot silently fall back. Mainnet is rejected. uint/field values remain decimal strings and bytes remain hex across the bridge.",
+    "Nix packaging is wired to a narrow -j1 compiler build and default installed runtime/tools/profile references. This is static review only; there is no new Nix or installed-build acceptance claim."
+  ],
+  "checks": [
+    {
+      "command": "env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 120 dune runtest -j1 test/midnight_product/lifecycle test/midnight_product/cli",
+      "result": "Initial invocation failed before tests because removing OCAMLPATH hid zarith/yojson/digestif/ounit2. No implementation failure inferred."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 120 dune runtest -j1 test/midnight_product/lifecycle test/midnight_product/cli",
+      "result": "PASS, exit 0. Focused incremental gate only. Runtime/termination direct/publish/rehashed checks and deterministic publication alarm/exception cases printed success."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 90 python3 scripts/test/midnight_product_cli.py _build/default/src/cabol.exe examples/midnight/privacy_bulletin_board.cabol test/midnight_product/fixtures/protocol-v1.json",
+      "result": "PASS, exit 0. Offline source/errors/literal paths/legacy parse/replay-only alias/whole compile deadline/staging cleanup and explicit product selection under ambient legacy runner."
+    },
+    {
+      "command": "timeout --kill-after=5s 90 ocamlfind ocamlopt -package unix,str,yojson,zarith,digestif.ocaml -linkpkg -I _build/default/src/common -I _build/default/src/common/.cabol_common.objs/byte -I _build/default/src/preprocessor/.cabol_preprocessor.objs/byte -I _build/default/src/parser/.cabol_parser.objs/byte -I _build/default/src/validation/.cabol_validation.objs/byte -I _build/default/src/midnight/.cabol_midnight.objs/byte _build/default/src/common/cabol_common.cmxa _build/default/src/preprocessor/cabol_preprocessor.cmxa _build/default/src/parser/cabol_parser.cmxa _build/default/src/validation/cabol_validation.cmxa _build/default/src/midnight/cabol_midnight.cmxa <temporary>/probe.ml -o <temporary>/probe",
+      "result": "PASS after including common native-stub directory. First link omitted that directory and failed with library not found for -lcabol_common_stubs; corrected harness linked existing libraries only."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 90 <temporary>/probe <temporary>",
+      "result": "Both valid controls and both negative cases accepted by direct validation, publication and package check; both rewritten negatives also accepted after complete rehash. Full public source preserved below."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 40 node --input-type=module (embedded-runner vm harness, each evaluation timeout 1000 ms)",
+      "result": "Controls return [] and 2. Narrow pad and boolean operatorKind throw the exact messages in the findings. No SDK import, key generation, proof or provider."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 30 python3 (four generated-package cabol check --json probes)",
+      "result": "All four malformed published/rehashed packages exit 0 with compileSucceeded=true, artifactReady=true, deploymentReady=false, proofVerified=not-requested."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 60 python3 (six temporary-profile/mock-runner transaction CLI probes; each child timeout 10 s)",
+      "result": "status/resume correct-ID controls, wrong-ID negatives and omitted-ID negatives all return exit 0. No provider imports or network."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 40 python3 (check/compile invalid source, missing source and missing serializer-pin probes; each child timeout 10 s)",
+      "result": "check --json emits safe INPUT JSON/exit2. All three compile --json negatives exit1 with empty stdout."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" timeout --kill-after=5s 60 python3 (pure compiler route-selection probes; each child timeout 10 s)",
+      "result": "Explicit/canonical/default/active profile selection each compiles with exit0 and a checked product manifest despite ambient missing legacy runner. Legacy-only returns exit1 without product manifest. Tool fixture exits91 if called; no native keygen was required."
+    }
+  ],
+  "limits": [
+    "Findings B3-01/B3-02 concern arbitrary input package validation. No compiler-produced CABOL source regression is claimed.",
+    "The runtime reproduction runs the actual embedded runner source with inert descriptor/RT substitutions. It proves the pre-provider shape failures; it is not installed-SDK execution evidence.",
+    "The prior B-2 red reproductions plus the passing new paired tests establish the earlier fixes. The old source tree was not rebuilt or rerun in this review.",
+    "No native key generation, secret access, wallet/prover/indexer startup, live network call, proof verification or chain write occurred. Lifecycle tests use fake tools.",
+    "Normal provable compile is covered by lifecycle fake-artifact tests and the controller timeout negative, not a fresh successful native compile in this review.",
+    "Only focused incremental Dune/CLI tests ran. No Nix build, full flake evaluation, wide gate, fresh installation or installed-closure acceptance was performed. Parent-reported single-host Nix parse and timed-out full evaluation remain insufficient for installation acceptance.",
+    "SIGKILL, power loss and every filesystem failure instant are not tested. Signal-bound publication commit behavior is verified for the requested deterministic SIGALRM and exception seams.",
+    "Later root Makefile/protocol/runtime changes are excluded from c93d9b522 review. Core finding and test source pins remain unchanged at report time."
+  ],
+  "publicReproduction": {
+    "ocamlSource": "open Cabol_midnight\nlet obj = function `Assoc x -> x | _ -> failwith \"obj\"\nlet get k j = List.assoc k (obj j)\nlet set k v j = `Assoc ((k,v)::List.remove_assoc k (obj j))\nlet list = function `List x -> x | _ -> failwith \"list\"\nlet read p = let c=open_in_bin p in Fun.protect ~finally:(fun()->close_in c)(fun()->really_input_string c(in_channel_length c))\nlet write p s = let c=open_out_bin p in output_string c s;close_out c\nlet load p = Yojson.Safe.from_string(read p)\nlet map k f j = set k (`List(List.map f(list(get k j)))) j\nlet hash=Cabol_common.Sha256.hex_string\nlet okay=function Ok x->x|Error _->failwith \"setup failed\"\nlet rewrite_manifest root f=\n let p=Filename.concat root \"manifest.json\" in let old=load p in let newj=f old in\n write p (Yojson.Safe.to_string (`Assoc(List.map(fun(k,v)->k,Option.value(List.assoc_opt k(obj newj))~default:v)(obj old)))^\"\\n\")\nlet rehash root relative = rewrite_manifest root(fun m->set \"files\" (`List(List.map(fun r->if get \"path\" r=`String relative then\n `Assoc[\"path\",`String relative;\"sha256\",`String(hash(read(Filename.concat root relative)));\"size\",`Int(String.length(read(Filename.concat root relative)))]else r)(list(get \"files\" m))))m)\nlet rebind root circuits exec=\n let text=Direct_executor_template.canonical_exec_ir_text(Yojson.Safe.to_string exec) in\n let js=Direct_executor_template.render ~contract_name:\"SCALAR-PUBLIC-RETURN\" ~exec_ir_text:text ~circuits in\n List.iter(fun(p,s)->write(Filename.concat root p)s;rehash root p)[\"contract.midnight-exec.json\",text;\"contract/index.js\",js];\n let p=\"compiler/contract-info.json\" in write(Filename.concat root p)(Yojson.Safe.to_string(load(Filename.concat root p)|>set \"execIrDigestSha256\"(`String(hash text))|>set \"entrypointDigestSha256\"(`String(hash js))));rehash root p\nlet ()=\n let root=Sys.argv.(1) in\n let abi=load \"test/midnight_product/lifecycle/fixtures/scalar.abi.json\" |> set \"backendMode\" (`String \"direct-zkir\") in\n let exec=load \"test/midnight_product/lifecycle/fixtures/scalar.exec.json\" in\n let profile=okay(Direct_toolchain.profile_of_json(get \"profile\"(load \"test/midnight_product/fixtures/protocol-v1.json\"))) in\n let toolchain=okay(Direct_toolchain.resolve ~cli:Direct_toolchain.{empty_overrides with tool_path=Some \"/unused-public-probe\";tool_sha256=Some(hash \"unused\")}profile) in\n let unit_abi=set \"declarationAbi\" (map \"entries\" (set \"returnType\" (`String \"[]\"))(get \"declarationAbi\" abi))abi in\n let pad width=\n let descriptor id n=`Assoc[\"id\",`String id;\"kind\",`String \"bytes\";\"compactType\",`String(Printf.sprintf \"Bytes<%d>\" n);\"length\",`Int n] in\n let wire id n desc constant=`Assoc[\"id\",`String id;\"type\",`String(Printf.sprintf \"Bytes<%d>\" n);\"role\",`Null;\"constant\",constant;\"descriptor\",`String desc] in\n exec|>set \"descriptors\"(`List(descriptor \"db-in\" 2::descriptor \"db-out\" width::list(get \"descriptors\" exec)))|>map \"circuits\" (fun c->c|>set \"returnType\"(`String \"[]\")|>set \"returnDescriptor\" `Null\n |>set \"wires\" (`List (wire \"b-in\" 2 \"db-in\" (`Assoc[\"kind\",`String \"bytes\";\"hex\",`String \"0102\"])::wire \"b-out\" width \"db-out\" `Null::list(get \"wires\" c)))\n |>set \"body\"(`List[`Assoc[\"step\",`String \"eval\";\"into\",`String \"b-out\";\"expr\",`Assoc[\"kind\",`String \"pad-bytes\";\"width\",`Int width;\"value\",`Assoc[\"wire\",`String \"b-in\"]]];`Assoc[\"step\",`String \"return\";\"wire\",`Null]])) in\n let op kind=exec|>map \"circuits\" (map \"body\" (fun s->if get \"step\" s=`String \"eval\" then set \"expr\" (`Assoc[\"kind\",`String \"binary-op\";\"operator\",`String \"+\";\"operatorKind\",kind;\"left\",`Assoc[\"wire\",`String \"wire-0001\"];\"right\",`Assoc[\"wire\",`String \"wire-0001\"]])s else s)) in\n let cases=[\"pad-control\",unit_abi,pad 2;\"pad-shrink\",unit_abi,pad 1;\"operator-control\",abi,op(`String \"add\");\"operator-bool\",abi,op(`Bool true)] in\n List.iter(fun(name,abi,exec)->\n let validate=match Direct_executor_template.validate ~abi ~exec with Ok _->\"accepted\"|Error e->\"rejected:\"^e.detail in\n let result=Direct_lifecycle.publish_prepared ~abi_text:(Yojson.Safe.to_string abi) ~exec_ir_text:(Yojson.Safe.to_string exec) ~ir_sources:[] ~toolchain ~source_digest:(hash \"public-probe\") ~output_dir:(Filename.concat root name) () in\n let lifecycle,checker=match result with Error e->\"rejected:\"^e.detail,\"not-run\"|Ok _->\"accepted\",(match Direct_package_check.check ~root:(Filename.concat root name) with Ok _->\"accepted\"|Error e->\"rejected:\"^e.detail) in\n print_endline(Yojson.Safe.to_string(`Assoc[\"case\",`String name;\"validate\",`String validate;\"lifecycle\",`String lifecycle;\"checker\",`String checker])))cases;\n List.iter(fun(name,abi,good,bad)->\n let dir=Filename.concat root name in ignore(okay(Direct_lifecycle.publish_prepared ~abi_text:(Yojson.Safe.to_string abi) ~exec_ir_text:(Yojson.Safe.to_string good) ~ir_sources:[] ~toolchain ~source_digest:(hash \"public-rehash-probe\") ~output_dir:dir()));\n rebind dir (okay(Direct_executor_template.validate ~abi ~exec:good)) bad;\n print_endline(Yojson.Safe.to_string(`Assoc[\"case\",`String name;\"fullyRehashedCheck\",`String(match Direct_package_check.check ~root:dir with Ok _->\"accepted\"|Error e->\"rejected:\"^e.detail)])))\n [\"pad-rehash\",unit_abi,pad 2,pad 1;\"operator-rehash\",abi,op(`String \"add\"),op(`Bool true)];\n List.iter(fun(n,s)->write(Filename.concat root n)s)Midnight_js_package.executor_sources\n",
+    "runnerMethod": "Use executor_sources emitted by probe. Read runner.mjs, remove its import lines and export function prefixes only, and run in vm contexts with a 1000 ms timeout. Supply RT.CompactError=Error, Buffer/Uint8Array/ArrayBuffer, constantValue for bytes/uint, and inert lookupDescriptor whose toValue returns [v] and alignment returns []. Load each generated execution IR circuit and call runCircuitBody(circuit,[1n],{partialProofData:{},wireDescs:new Map()}). The invalid pad throws before descriptor operations; the invalid binary selector throws in its switch. No embedded logic is changed.",
+    "packageDigests": {
+      "pad-shrink": "6bc37ea7fa87e3463ff5962e9153b6b68b150a1be2b462a1adedcbfaf93b8a71",
+      "operator-bool": "208ecb2a6698f6c3f1b6b41ac51fb81cc9ec13640ac449581ad0ce642119dd23",
+      "pad-rehash": "0a503589ab6c623c5a3ee2b440c2d8e10ba7b3c824d9adeec8bcd4d0a7f36d61",
+      "operator-rehash": "50bfde0da09f28801071de8d1cd9060c5086fee15020d084c244279fcfdac4e2"
+    }
+  },
+  "reviewSafety": {
+    "repositorySourceEdits": false,
+    "repositoryTestEdits": false,
+    "onlyRepositoryWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-B-CONTROLLER-3.json",
+    "temporaryPublicFixtures": true,
+    "actualNativeKeygen": false,
+    "SDKImports": false,
+    "network": false,
+    "credentials": false,
+    "nestedAgents": false,
+    "providerDispatches": false
+  }
+}

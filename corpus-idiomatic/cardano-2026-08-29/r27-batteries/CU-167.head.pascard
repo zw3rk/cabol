@@ -1,0 +1,116 @@
+(**
+   Family CU-167 committee voting, hot committee credential
+   (seungheonoh/plinth-plutarch-comparison src/Voting/Contracts/Voting.hs,
+   the Plutarch half of the comparison; the Plinth twin
+   src/Voting/Contracts/VotingPlinth.hs, plinthVotingScript, sha256
+   755961a8..., is a recorded variant, not translated - it sits outside
+   the row-pinned hash) under the locked PasCard surface, clauseless
+   route-register shell (PAS-17(1)), voting purpose.
+
+   Source policy: mkVotingValidator (Voting.hs:89-95) takes csData,
+   tnData, ctx; it destructures the context and runs the validator body
+   only when ScriptInfo matches PVotingScript (:93-94), failing every
+   other purpose with perror (:95). pvotingValidator (:80-83) takes the
+   tx inputs and pcheck's (bool to unit, failure aborts, :22-23)
+   panyInputHasNFT cs tn inputs: panyInputHasNFT (:64-74) walks the
+   inputs by pfix/pelimList recursion; pinputHasNFT (:58-62) resolves
+   each input's output and reads its value; pvalueHasNFT (:29-32) takes
+   the value's outer map; pfindCSEntry (:34-44) walks the (currency
+   symbol, token map) pairs comparing the symbol by equality (:39) and,
+   on a match, pfindTNEntry (:46-56) walks the token map comparing
+   names (:51) and requires the quantity to be exactly 1 (:52). The
+   vote is therefore authorized iff some transaction input carries
+   exactly one unit of the (cs, tn) committee credential NFT - the
+   repo's own test names the voter CommitteeVoter
+   (HotCommitteeCredential ...) (test/Voting/Test/Voting.hs:59-60) and
+   its positive cases are exactly "NFT present in some input",
+   negative cases wrong symbol, wrong name, quantity class absent.
+
+   Argument slots: cs and tn fill the term's first two argument slots.
+   The repo's own harness applies [cs, tn, ctx] explicitly
+   (test/Voting/Test/Voting.hs:170,173) - both read as deploy-time
+   parameters; under the V3 on-chain convention (the ledger applies the
+   redeemer and the context) with cs pre-applied, tn would land in the
+   redeemer slot instead, and the test's voting context itself carries
+   a unit redeemer (withVotingScript (PlutusTx.toBuiltinData ()) voter,
+   test :78; builder Builder.hs:491-492). Under either reading both
+   operands are byte-string NFT identifiers, no constructor enum is
+   dispatched (PAS-18 raises no wire position to protect), and no
+   spend datum is read (the artifact is datum-blind, the CU-162
+   disposition).
+
+   Mapping: the whole policy is below the expressive subset; recorded,
+   not silenced. The input walk is pfix/pelimList recursion - no
+   collection iteration (gap 6); the value lookup and the quantity = 1
+   read need Value/map access (gap 12) and an equality only evidenced
+   inside CountUnique's >= (gap 11); the route's canonical requirement
+   census (src/pascard/surface_bridge.ml:199-250 and :267-292 -
+   SignedBy, StartsAtOrAfter/StartsAfter, ValuePaidToAtLeast,
+   Redeemer.Message/Sha256, the AuthoritySpent output-reference check,
+   MintsExactlyOne, CountUnique) has no input-value accessor. cs (a
+   64-hex currency symbol) and tn (a byte-string token name) have no
+   surface carrier - consts and datum fields are PaymentKeyHash
+   56-hex / Integer only (surface_bridge.ml:460-477; gap 10) - and
+   datum relocation (the PAS-21(3) default) is not taken: byte-string
+   NFT identifiers have no record spelling here and relocation would
+   buy no enforceable check (the CU-162 rationale; the CU-214
+   govActionId disposition). They stay recorded deploy-time parameters,
+   a recorded gap, not a silence. The PVotingScript narrowing has no
+   surface as-downcast (only SpendingScript is evidenced, PAS-05); the
+   purpose leg lives in this header (gap 13).
+
+   Posture (PAS-19): fail-closed, rung (b), on the W5 governance
+   convention (the CU-143 sibling; CU-162 same-repo disposition). Bare
+   accept is barred: the NFT-presence check is the vote's only
+   authorization leg, and accepting without it would admit a vote with
+   no hot committee credential - an unverified on-chain state
+   transition. No leg of the source policy is spellable, so the single
+   accepting path fails closed on the PAS-21(3)/CU-144 instantiation
+   placeholder: signatory below is a 56-zero placeholder, not a value
+   taken from the source (the source fixes no key hash), and no real
+   key satisfies its signature - every transaction rejects. Net
+   acceptance relation against the source: strictly stronger - the
+   artifact rejects every transaction and accepts nothing the source
+   accepts (a disclosed liveness loss: the source's credential-holder
+   votes are all rejected; the non-Voting ScriptInfo legs the source
+   rejects at :95 are subsumed by the reject-all). pcheck's unit wrap
+   and perror, the phoistAcyclic/pfix plumbing and the Plinth/Plutarch
+   comparison harness are host machinery, not translated (A7).
+
+   unit-id: CU-167-plinth-plutarch-comparison-voting-hot-co
+   corpus-row: CC-0167
+   source-repo: seungheonoh/plinth-plutarch-comparison
+   source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+   source-path: src/Voting/Contracts/Voting.hs
+   source-sha256: ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed
+   license: BSD-3-Clause
+   purpose: voting (the source matches PVotingScript and fails every other ScriptInfo; this surface has no voting purpose clause - gap 13 - so the clauseless shell carries the purpose in this header only, never swapped to spending)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-29
+   lane: w5-cu-0167-pascard
+   reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2d.json CU-167-plinth-plutarch-comparison-voting-hot-co
+    (pinned pluc, default and -O1).
+*)
+program PlinthPlutarchComparisonVotingHotCo;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  signatory: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, signatory));
+  accept
+end.

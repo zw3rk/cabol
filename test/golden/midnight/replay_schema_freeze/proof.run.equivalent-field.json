@@ -1,0 +1,5 @@
+{
+  "circuit": "run",
+  "proof": "fake-proof",
+  "returnValue": { "value": { "integer": "007" } }
+}

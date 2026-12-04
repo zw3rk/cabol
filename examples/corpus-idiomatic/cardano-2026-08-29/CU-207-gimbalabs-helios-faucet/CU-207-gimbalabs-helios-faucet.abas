@@ -1,0 +1,103 @@
+' RECORDED GAP (lane 99 r24): locked-value/output/datum legs SPV1-SPV6 need Ctx.TxOutputs (faucet.hl); the surface refuses the projection below.
+' unit-id: CU-207-gimbalabs-helios-faucet
+' corpus-row: CC-0207
+' source-repo: gimbalabs/ppbl-2024-helios-examples
+' source-commit: 59037411336a80e8e48555a0b6173aa5ff55dddd
+' source-path: contracts/faucet.hl
+' source-sha256: aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-23
+' lane: w1-cu-207-adabasic
+' reviewer: queued
+
+' Gimbalabs PPBL 2024 Helios faucet (spending validator
+' contracts/faucet.hl), a controlled token-distribution tap. The
+' datum carries the per-withdrawal amount (WithdrawalAmount) and
+' the faucet token name (FaucetTokenName); the single Withdraw
+' redeemer names the recipient key (SenderPkh) and the access
+' token name (AccessTokenName). On a withdrawal the source
+' requires exactly one continuing output locked by this validator
+' and at least one output to the recipient, such that (SPV1) the
+' continuing output keeps exactly the input's faucet-token
+' balance minus WithdrawalAmount for the asset class
+' (FAUCET_TOKEN_SYMBOL, FaucetTokenName), (SPV2) the recipient's
+' first output carries exactly WithdrawalAmount of that asset
+' class, (SPV3) the recipient's first output carries exactly one
+' access token of the class (ACCESS_TOKEN_SYMBOL,
+' AccessTokenName), and (SPV4) the continuing output carries an
+' inline datum decoding to a datum equal to the input one; any
+' other output shape fails (SPV5), and any other redeemer fails
+' (SPV6). Both symbol constants are empty byte arrays in the
+' pinned source.
+'
+' SPV1-SPV5 need per-output decomposition, asset-class construction,
+' struct equality and joint enforcement beyond the pins that spell:
+' asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
+' (probe ABA-20-value-predicate.abas), MINTING
+' inspection (probe ABA-20-minting-own.abas), scalar redeemer views (probe
+' ABA-08-redeemer-key-view.abas) and AND/OR (probe ABA-20-or-and.abas)
+' spell, but not over these operands, so none of SPV1-SPV5 can be
+' enforced;
+' every leg that cannot be fully enforced is written REJECT below.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 79
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.TxOutputs projection (DIM FaucetOutputs AS Integer =
+' Ctx.TxOutputs) has no checked lowering. Per the line-1 guard, (probe ABA-08-ctx-outputs.abas)
+' the locked-value/output/datum legs SPV1-SPV6 still need
+' Ctx.TxOutputs; the source guard stands. The source accepts
+' correctly shaped withdrawals; no acceptance is claimed here.
+' The policy each arm owes is stated in its comments and in the
+' lane limitations.
+' Datum wire shape (lane 99 r29 B3): the source struct Datum
+' (contracts/faucet.hl:3-6) decodes on-chain as a List
+' [withdrawalAmount, faucetTokenName] (Helios unListData field
+' getters); the refused DIM at line 79 declares a Constr-0 record, so a
+' List datum would reject there too -- and the unreached line-78
+' TxOutputs projection is a second gap leg. Do not "fix" this unit
+' by re-adding a
+' Constr DIM: that accepts Constr datums the source rejects and
+' rejects every List datum the source accepts.
+
+CONTRACT FamilyHeliosFaucet
+TARGET PlutusV3
+USES FaucetDatumV1
+
+' Redeemer tag mined from the CABOL translation of this CU
+' (Withdraw = Constr 0 [sender_pkh, access_token_name]); the
+' payload fields stay unread. Arm bodies unchanged.
+TYPE Withdraw AS CONSTR 0 ()
+
+VALIDATOR Faucet
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the faucet datum mirrors the
+    ' source's typed decode: a missing or malformed datum rejects
+    ' here, as it does when the source casts its Datum struct.
+    DIM FaucetState AS FaucetDatum = Ctx.Datum
+    DIM FaucetOutputs AS Integer = Ctx.TxOutputs
+
+    SELECT CASE REDEEMER
+        CASE Withdraw
+            ' The arm owes, over exactly one continuing output
+            ' locked by this validator and at least one output to
+            ' the redeemer's SenderPkh: the faucet balance drop of
+            ' WithdrawalAmount (SPV1), the recipient's first
+            ' output carrying exactly WithdrawalAmount faucet
+            ' tokens (SPV2) and exactly one access token (SPV3),
+            ' and an inline continuing datum equal to the input
+            ' datum (SPV4). Output, value, asset-class,
+            ' redeemer-field in this SPENDING CONTEXT + SELECT CASE shape
+            ' (record fields bind only under MATCH Ctx.REDEEMER WHEN AS,
+            ' probe ABA-20-sha2-ok.abas), and datum-equality access is not
+            ' exposed on the locked surface, so the withdrawal
+            ' cannot be verified.
+            REJECT "withdraw cannot be verified"
+        CASE ELSE
+            ' The source's catch-all else fails (SPV6: wrong
+            ' redeemer).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

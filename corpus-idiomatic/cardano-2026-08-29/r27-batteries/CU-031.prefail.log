@@ -1,0 +1,32 @@
+battery: /tmp/CU-031.prefail.json
+unit: CU-031-cardano-foundation-template-simple-walle  corpus-row: CC-031
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-wallet/onchain/aiken/validators/funds.ak", "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateSimpleWallet
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-031.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x44 (post-opt x29, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-ExecuteTx-exact                     expect=accept default=accept o1=accept OK
+  why: source accepts: intent input at wallet credential with inline PaymentIntent, exact 500 payment, marker burned, owner signed (funds.ak:34-70)
+row reject-ExecuteTx-overpay                   expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: 600 != 500, exact equality not AtLeast (funds.ak:65-67); artifact accepts 600 >= 500
+  default exit=0 tail: ({cpu: 16926305 | mem: 73301})
+  o1 exit=0 tail: ({cpu: 62079638 | mem: 250381})
+row reject-Withdraw-unsigned                   expect=reject default=reject o1=reject OK
+  why: source rejects: Withdraw without owner signature (funds.ak:75); artifact rejects
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-ExecuteTx-overpay mismatch (default=accept o1=accept)

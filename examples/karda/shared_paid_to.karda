@@ -1,0 +1,21 @@
+/ shared_paid_to.karda — locked Karda module form (FAM-1 forward surface).
+/ Cross-language shared example: at least 40 lovelace must be paid to the
+/ ben key 0x070a...f3 (28 bytes; FAM-2: a quoted string is bytes, never
+/ a key, so the paid_to filter spells the key hash). The paid fold sums
+/ the lovelace of exactly the outputs whose payment credential is that
+/ key. The Spending $ narrow keeps the retired `purpose: spending` gate
+/ (a non-Spending ScriptInfo rejects, as on the older envelope).
+/ Verdicts agree with the retired route on every ledger-shaped context
+/ (default and -O1); the retired source is kept in git history for the
+/ twin.
+imports:`PlutusV3;
+paidLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  paid_lovelace: ctx`tx[`outputs;`paid_to(0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3)];
+  ok: paid_lovelace >= 40;
+  require["shared paid to"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[paidLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

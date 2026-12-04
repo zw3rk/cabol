@@ -1,0 +1,159 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "H-wallet-apply-make-glue",
+  "verdict": "ACCEPT",
+  "summary": "Accept the bounded Make argv/environment/deadline glue and offline test-driver integration for source/mock scope only. All 3 new and 13 unchanged Make methods pass; six independent orchestration controls pass. The helper/parser and its Node tests are not in this pin, so this is not an integrated product gate or live-measurement approval.",
+  "pins": {
+    "reviewedHead": "d101df49bd2084e4c63a85a1ee75f63e787e07cd",
+    "base": "4d4dd6db1c7adf8ecce686032f2d0dacdbb7269f",
+    "sourceCommits": [
+      "68b6b76e17535182e941ae88aef124d99c0ef94b",
+      "d101df49bd2084e4c63a85a1ee75f63e787e07cd"
+    ],
+    "reviewBranch": "midnight/wallet-apply-make-review-20261003",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-make-review-20261003",
+    "sourceAndPreservationSha256": {
+      "Makefile": "145b77d5e1f04bbcf18736309813601936e01068c077c479d679252558588c86",
+      "test/midnight_product/metrics/test_make_wallet_apply.py": "dbc62070805f748ebec1b5f101dddb3b863204949f4e64ee46319c97adc5e308",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-make-glue.json": "6470207b0fffdfd3ef4d322bed31da1f698410d0a6945d0acda76753acda48fc",
+      "test/midnight_product/acceptance/test_make_targets.py": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+      "test/midnight_product/acceptance/test_make_wallet_metrics.py": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+      "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f",
+      "test/midnight_product/runtime/wallet-sync-metrics.test.mjs": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+      "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+      "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs": "30699495174ef94bdd55f7698179cd88665df49dc88327ea8000d19c1a9a2924",
+      "test/midnight_product/runtime/wallet-pipeline-order.test.mjs": "0122790a77a31df555ae68698032b0e81565b57c3ad008a353f4b040c375ffe8"
+    }
+  },
+  "reviewer": {
+    "role": "Fresh author-independent bounded review agent",
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning": "xhigh"
+    },
+    "provenanceLimit": "Requested dispatch as supplied by the controller; this is not independently observable backend model attestation.",
+    "implementationAuthored": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "trackedWrites": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MAKE-1.json"
+    ]
+  },
+  "context": {
+    "instructions": "Read /Users/angerman/.config/ai/AGENTS.md and worktree CLAUDE.md plus the supplied task restrictions. No applicable CONTEXT.md was present in the repository-to-working-path checks.",
+    "state": "Read the live wallet instrumentation section of lode/STATE.md, the original helper work order and terminal-clock revision work order, and REVIEW-WALLET-APPLY-METRICS-1.json. Existing observations do not establish helper CPU/allocation ownership or completed synchronization.",
+    "scope": [
+      "Makefile changes in the two named commits",
+      "test/midnight_product/metrics/test_make_wallet_apply.py",
+      "H-wallet-apply-make-glue.json"
+    ],
+    "excludedCommitFiles": [
+      "H-captured678-native-build.json",
+      "H-captured678-native-first.log"
+    ]
+  },
+  "findings": [],
+  "verified": [
+    "The optional apply sink is exported and expanded only as a quoted shell variable. set -- appends --apply-metrics plus exactly one literal value. No eval or direct Make substitution introduces the path into shell command text. Synthetic command substitutions/backticks in the runtime and apply paths do not execute.",
+    "Nonempty apply requires both base and pipeline sinks before the executable check, timeout, or Node invocation. The three missing-sink combinations reject; existing missing-profile and missing-runtime guards also remain effective.",
+    "Absent or empty apply adds no apply argument. Existing default-off measurement behavior and base/pipeline argument order remain unchanged. The Make operation default remains 180; its outer deadline remains timeout --kill-after=10s 210.",
+    "The new phony, documented test target requires the runtime executable, resolves it through a quoted shell variable, runs metrics/*.test.mjs with --test-concurrency=1 and a fixed 90+10 bound, then runs Python Make guards with -B and a fixed 60+10 bound. Both subprocesses use env -i PATH only; no SDK root, wallet profile, metrics sink, HOME, NODE_OPTIONS or synthetic ambient token reaches the independent mocked tools.",
+    "The product unit driver invokes the new target after the existing Node target and before schema/acceptance/walkthrough targets. Independent mock calls confirm all six targets execute in order and a failed child stops the unit driver. The new target stops before Python on Node failure and propagates Python failure.",
+    "The new three test methods cover literal transport and deadline preservation, negative prerequisite combinations, and empty-apply compatibility using unchanged acceptance fixtures. The parent Makefile fails those new guards with three failure events while the positive empty-apply control passes.",
+    "All preexisting runtime and acceptance tests/fixtures and both preexisting measurement modules are byte-identical to the review base. This review writes no implementation or test files.",
+    "H-wallet-apply-make-glue.json accurately labels its evidence source/mock-only and review-pending. Its reported green counts agree with independent reruns. Its historical terminal session IDs/timings are author evidence, not independently attested here; independent expected-red reproduction agrees with its corrected-red three failure events."
+  ],
+  "verification": [
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/metrics -p 'test_make*.py' -v",
+      "exit": 0,
+      "outcome": {
+        "methods": 3,
+        "passed": 3,
+        "failures": 0,
+        "errors": 0,
+        "elapsedSeconds": 2.578
+      }
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+      "exit": 0,
+      "outcome": {
+        "methods": 13,
+        "passed": 13,
+        "failures": 0,
+        "errors": 0,
+        "elapsedSeconds": 8.731
+      }
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -",
+      "stdinKind": "Reviewer inline compiler-free orchestration probe",
+      "exit": 0,
+      "method": "Copy the exact Makefile into a TemporaryDirectory. Create two public metrics/*.test.mjs placeholders and executable Python-backed mock timeout/node/python3/make tools that record argv and only the presence of four named synthetic environment keys. The mock runtime path contains spaces, $(touch marker) and backticks. Each child invocation has a 15-second subprocess timeout under the real outer 60+10 timeout. The mock timeout records but does not enforce inner deadlines; the source fixes them and assertions verify exact argv. All temporary files are deleted.",
+      "controls": [
+        "Positive target: timeout,node,timeout,python order; exact expanded two-file Node glob and serial flag; 90+10 and 60+10 deadlines; exact Python discovery argv; synthetic HOME/NODE_OPTIONS/token/apply sink absent; marker absent.",
+        "Missing runtime: nonzero Make exit and no mock tool invocation.",
+        "Node exits 7: nonzero Make exit and no Python phase.",
+        "Python exits 9: nonzero Make exit after Node phase.",
+        "Product unit driver: actual Make with mock recursive MAKE records the six expected targets in source order.",
+        "Recursive MAKE exits 11: nonzero unit-driver exit after its first target."
+      ],
+      "outcome": {
+        "controls": 6,
+        "passed": 6,
+        "nodeTimeout": [
+          "--kill-after=10s",
+          "90"
+        ],
+        "pythonTimeout": [
+          "--kill-after=10s",
+          "60"
+        ],
+        "literalRuntimePathPreserved": true,
+        "ambientFixtureKeysAbsent": true,
+        "markerCreated": false
+      }
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -",
+      "stdinKind": "Reviewer inline expected-red preservation probe",
+      "exit": 0,
+      "method": "Read git show 4d4dd6db1:Makefile with /usr/bin/git. In a TemporaryDirectory, write that parent Makefile and byte-copy the new test and existing wallet metrics fixture at their original relative paths. Run the same three-test discovery with the current Python and a 30-second subprocess timeout. Assert exit 1 and FAILED (failures=3). Delete temporary files.",
+      "outcome": {
+        "innerExit": 1,
+        "methods": 3,
+        "failureEvents": 3,
+        "elapsedSeconds": 3.985,
+        "positiveEmptyApplyControl": "PASS",
+        "interpretation": "Expected red on missing preconditions/argument transport; this is an independent reproduction, not the author historical run."
+      }
+    },
+    {
+      "command": "git diff --exit-code 4d4dd6db1..HEAD -- test/midnight_product/runtime test/midnight_product/acceptance scripts/test/midnight_wallet_sync_metrics.mjs scripts/test/midnight_wallet_pipeline_metrics.mjs",
+      "exit": 0,
+      "outcome": "Empty diff: resident preexisting tests/fixtures and modules preserved."
+    },
+    {
+      "command": "git diff --check 4d4dd6db1..HEAD",
+      "exit": 0,
+      "outcome": "No whitespace errors."
+    },
+    {
+      "command": "git ls-tree -r --name-only HEAD test/midnight_product/metrics",
+      "exit": 0,
+      "outcome": "Only test_make_wallet_apply.py exists here; the helper Node files are intentionally pending in another lane."
+    }
+  ],
+  "limitations": [
+    "Acceptance is restricted to the Make source/mock scope. The isolated helper and terminal-clock correction are absent at d101df49b. The current sync parser rejects --apply-metrics and no metrics/*.test.mjs exists at this pin. Therefore the exact pinned tree is not approved as a runnable integrated apply feature: the helper, additive Node tests and separate fresh helper review must land first.",
+    "The preserved 62-method helper suite referenced by the isolated-lane work order was not run here. This tree contains the older resident runtime tests; their preservation was checked against the base. No claim is made that an absent helper test suite passed or that its pending clock correction is approved.",
+    "The actual Node test target was qualified through compiler-free public mock files, not SDK execution or a real Node test run. Mock timeout argv checks do not constitute wall-clock timeout-expiry/kill validation.",
+    "No full product build/unit/SDK gate ran. Nix, Dune, actual SDK modules, wallets, network, private/profile inputs, native stderr capture, environment dumps, services, other-worktree writes, nested agents, fallback dispatch and push were excluded. Mock files stayed temporary; no unrelated process was signalled.",
+    "No three-stream capture wrapper, live measurement, performance hypothesis validation, funding, full sync or preprod acceptance is approved by this Make review. No performance fix or result follows from these tests."
+  ],
+  "nextGate": "Integrate the separately reviewed helper/parser and additive Node tests, then run test-midnight-wallet-apply-metrics with the pinned public Node under the stated bounds and existing preservation checks. Qualify the new three-stream capture wrapper independently before any live measurement.",
+  "readyForLiveMeasurement": false
+}

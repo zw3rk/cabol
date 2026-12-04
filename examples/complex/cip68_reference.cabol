@@ -1,0 +1,96 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CIP68-REFERENCE.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CIP-68 reference-NFT validator. The reference token sits
+      * permanently at this script address; its inline datum
+      * carries the canonical metadata (name, image, version)
+      * that all user-side (222) tokens point at by name suffix.
+      *
+      * The CIP-68 token-pair convention:
+      *
+      *   reference token:  name = 0x000643b0 || asset_suffix
+      *                     (label "(100)"; metadata oracle)
+      *   user      token:  name = 0x000de140 || asset_suffix
+      *                     (label "(222)"; ownership NFT)
+      *
+      * Wallets and explorers look up the reference token's
+      * datum to render the user token's metadata, so an admin
+      * update on this script propagates everywhere without
+      * touching individual user-held UTxOs.
+      *
+      * Single redeemer action:
+      *
+      *   UPDATE-METADATA (0):
+      *     ADMIN-PKH signs and supplies new NAME + IMAGE bytes.
+      *     The continuing output keeps the reference token at the
+      *     script, the same ADMIN-PKH, the new metadata fields,
+      *     and a bumped META-VERSION counter (monotone audit trail).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT REFERENCE-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "ababababababababababababababababababababababcafeaaaaaaaa".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-OUT-COUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-META-VERSION        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 REF-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 REF-REDEEMER.
+          10 ACTION                PIC 9(1).
+             88 ACT-UPDATE         VALUE 0.
+          10 NEW-NAME              PIC X(8).
+          10 NEW-IMAGE             PIC X(32).
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 REF-DATUM.
+          15 ADMIN-PKH             PIC X(28).
+          15 METADATA-NAME         PIC X(8).
+          15 METADATA-IMAGE        PIC X(32).
+          15 META-VERSION               PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-REFERENCE.
+      *
+           IF NOT ACT-UPDATE
+              REJECT BECAUSE "unknown action"
+           END-IF.
+      *
+           VALIDATE SIGNATURE OF ADMIN-PKH.
+      *
+           COMPUTE WS-NEW-META-VERSION = META-VERSION + 1.
+      *
+      *    Continuing reference output: same script, same admin,
+      *    new metadata, bumped version.
+           CALL "count-tx-outputs-at-script"
+              USING REFERENCE-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing reference output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH REFERENCE-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM REF-DATUM
+              REPLACING METADATA-NAME BY NEW-NAME
+                        METADATA-IMAGE BY NEW-IMAGE
+                        META-VERSION BY WS-NEW-META-VERSION.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CIP68-REFERENCE.

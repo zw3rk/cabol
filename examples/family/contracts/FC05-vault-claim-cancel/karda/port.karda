@@ -1,0 +1,44 @@
+/ FC05 vault claim/cancel — locked rewrite (lane 90 r2 item 4).
+/
+/ One Constr-dispatch program: Claim checks beneficiary signature,
+/ deadline and minimum payment; Cancel checks custodian signature.
+/ Unknown actions reject. The envelope is strict exactly like the
+/ retired route: the Spending narrow gates the purpose, the Maybe
+/ unwrap requires Just tag 0 arity 1, and the inner datum requires tag
+/ 0 arity 4 (named checks, same rejection kinds as the retired
+/ declared-shape checks). Datum reads are then per-arm positional
+/ subset projections (`field`), so each arm ignores the other arm's
+/ malformed fields exactly like the retired constr-case route did (an
+/ exact whole-datum cast would reject malformed other-arm fields).
+/ Redeemer tags are declared.
+imports:`PlutusV3;
+p:{[ctx]
+  Claim: Constr 0 [];
+  Cancel: Constr 1 [];
+  s: Spending $ ctx`scriptInfo;
+  rawDatum: s`datum;
+  require["datum must be present"; 0 = constrTag[rawDatum]];
+  maybeFields: constrFields[rawDatum];
+  require["datum must be present"; 1 = count[maybeFields]];
+  datum: first[maybeFields];
+  require["vault datum shape"; 0 = constrTag[datum]];
+  require["vault datum shape"; 4 = count[constrFields[datum]]];
+  on[ctx`redeemer;
+     Claim: [beneficiary: field[datum; 0];
+             deadline: field[datum; 2];
+             minimum: field[datum; 3];
+             signed: beneficiary in ctx`tx`signatories;
+             unlocked: ctx`tx[`validity;`from] >= deadline;
+             paid: ctx`tx[`outputs;`paid_to(beneficiary)];
+             paid_ok: paid >= minimum;
+             ok: signed & unlocked & paid_ok;
+             require["claim unauthorized"; ok];];
+     Cancel: [custodian: field[datum; 1];
+              signed: custodian in ctx`tx`signatories;
+              require["cancel unauthorized"; signed];];
+     other: reject "unknown vault action"];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

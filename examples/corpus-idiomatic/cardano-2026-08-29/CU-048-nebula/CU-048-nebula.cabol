@@ -1,0 +1,251 @@
+      * unit-id: CU-048-nebula
+      * corpus-row: CC-0048
+      * source-repo: spacebudz/nebula
+      * source-commit: 4226eae252f35288e2f082ebff72e1573f72f7e1
+      * source-path: contract/src/nebula/validators/nebula.ak
+      * source-sha256: 090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0048-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-048-NEBULA.
+       AUTHOR. "W3-CU-0048-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+      *
+      * CABOL implementation of the SpaceBudz Nebula marketplace
+      * spend validator (validators/nebula.ak, validator
+      * spend(protocol_key, royalty_token)): a fixed escrow for NFT
+      * listings and bids whose sale, royalty and protocol-fee
+      * discipline is delegated to nebula/validation.ak and
+      * nebula/utils.ak. The deployment parameters are protocol_key
+      * (Option<PublicKeyHash>), which enables the protocol-fee
+      * output check when set (validation.ak 57-74), and
+      * royalty_token (RoyaltyToken = policy id + asset name,
+      * types.ak 66-69), which pins the CIP-68 royalty token whose
+      * reference-input RoyaltyInfo drives every fee leg
+      * (validation.ak 76-102).
+      *
+      * Datum (spending datum, Just payload). TradeDatum is a sum
+      * type (types.ak 71-74):
+      *   Constr 0 LISTING  ListingDetails (Constr 0, three fields):
+      *     0 owner              Address
+      *     1 requested_lovelace Int (sale price)
+      *     2 private_listing    Option<Address> (extra signer gate)
+      *   Constr 1 BID      BiddingDetails (Constr 0, two fields):
+      *     0 owner              Address
+      *     1 requested_option   BidOption (SpecificValue = Constr
+      *       0 | SpecificPolicyIdWithConstraints = Constr 1,
+      *       types.ak 57-64)
+      * Redeemer TradeAction (types.ak 76-80), all fieldless:
+      *   Sell = Constr 0, Buy = Constr 1, Cancel = Constr 2.
+      * Paying outputs carry a PaymentDatum of the spent input's
+      * output_reference inline (nebula.ak 17-18, utils.ak 91-107).
+      *
+      * Source policy. Sell (nebula.ak 21-31): the datum must be a
+      * Bid (expect); accepted_lovelace is the lovelace of the
+      * spent input; paid_fee must return Some; then paid_protocol
+      * and paid_buyer must hold. Buy (nebula.ak 32-47): the datum
+      * must be a Listing (expect); accepted_lovelace is the
+      * listing's requested_lovelace; paid_fee must return
+      * Some(remaining); a private listing additionally requires
+      * its owner's signature; then paid_protocol and paid_seller
+      * (paid >= remaining) must hold. Cancel (nebula.ak 48-54):
+      * the owner from either datum shape must have signed via
+      * tx_signed_by_address (utils.ak 43-49): a VerificationKey
+      * payment credential is checked against tx.extra_signatories;
+      * a Script payment credential is satisfied by spending an
+      * input from the same script address (signed_with_input,
+      * utils.ak 51-66). The fee engine (paid_fee,
+      * validation.ak 76-102) scans the reference inputs for
+      * exactly one royalty token, decodes its inline RoyaltyInfo,
+      * and recurses over the recipients: each is due
+      * accepted_lovelace * 10 / fee clamped to [min_fee, max_fee]
+      * (adjust_lower_bound/adjust_upper_bound, utils.ak 153-187)
+      * and must be paid at their address with the PaymentDatum
+      * inline. paid_protocol (validation.ak 57-74) wants an output
+      * at the protocol key when set; paid_buyer
+      * (validation.ak 168-258) wants the bid's exact value, or an
+      * asset of the requested policy with CIP-68 metadata
+      * type/trait constraints read from the label-100 reference
+      * token; paid_seller (validation.ak 332-341) wants
+      * lovelace >= remaining at the listing owner.
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required, redeemer
+      * dispatch, the Sell/Buy datum-shape expects, and the Cancel
+      * owner-signature leg.
+      *   - Transaction inputs, reference inputs and outputs
+      *     (TxInfo fields 0, 1, 2) stay opaque: the locked surface
+      *     has no spelling for a dynamic list of structured
+      *     input/output records, no value-map introspection
+      *     (lovelace_of, quantity_of, without_lovelace, flatten),
+      *     no output-datum extraction or datum-hash lookup, and no
+      *     whole-address structural equality (CBL-25), so
+      *     get_own_input, paid_fee, paid_protocol, paid_buyer and
+      *     paid_seller cannot be restated.
+      *   - The validator parameters protocol_key and royalty_token
+      *     feed only those legs; datum relocation would change the
+      *     datum encoding and the trust model, so they are not
+      *     declared (CBL-30(3); CU-094 precedent).
+      *   - The datum owner fields are full Addresses in the
+      *     source; the artifact models them as 28-byte payment-key
+      *     hashes (the VerificationKey credential's only success
+      *     path; CU-017 precedent; a CBL-30(3) instance-shape
+      *     change). Script-credential owners have no expressible
+      *     decode, and their source acceptance path (an input from
+      *     the same script address) is a further gap.
+      *     private_listing and requested_option stay opaque: their
+      *     legs fail closed with their arms.
+      *   - Posture (CBL-28): Sell and Buy cannot be expressed and
+      *     accepting them would authorize unverified transfers, so
+      *     both fail closed behind their expressible datum-shape
+      *     expects. Net acceptance relation: the kept Cancel
+      *     policy is the source's VerificationKeyCredential branch
+      *     (owner key among the tx signatories; Aiken's
+      *     tx.extra_signatories is TxInfo field 8, the set
+      *     VALIDATE SIGNATURE tests) and its ScriptCredential
+      *     alternative is dropped, so every leg the artifact
+      *     accepts is within the source's policy, strictly
+      *     stronger modulo the disclosed owner-encoding instance
+      *     change (every Sell, Buy and script-credential-owner
+      *     Cancel the source accepts rejects here).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind targets (FC05 pattern). The source owner
+      *    fields are Addresses; they bind as the modeled 28-byte
+      *    payment-key hashes described in the banner. Fields whose
+      *    policy legs fail closed bind opaque.
+       01 WS-BIND-LISTING.
+          05 LD-OWNER               PIC X(28).
+          05 LD-REQUESTED-LOVELACE  USAGE DATA.
+          05 LD-PRIVATE-LISTING     USAGE DATA.
+       01 WS-BIND-BID.
+          05 BD-OWNER               PIC X(28).
+          05 BD-REQUESTED-OPTION    USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own input; gap)
+             03 FILLER         USAGE DATA. *> reference inputs; gap
+             03 FILLER         USAGE DATA. *> outputs (payments; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (no policy)
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * TradeAction = Sell Constr 0 | Buy Constr 1 | Cancel Constr 2
+      * SpendingScript = Constr 1 [TxOutRef, Maybe TradeDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just TradeDatum; the payload is itself
+      * a sum type (LISTING | BID), so no TAG is stated here and
+      * EVALUATE MATCHING dispatches the arm (CU-017 precedent).
+             03 TRADE-DATUM    USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-NEBULA.
+      *
+      *    A spending datum is required (Aiken: datum TradeDatum on
+      *    the spend validator); the redeemer then picks the action
+      *    (nebula.ak 20: Sell, Buy or Cancel).
+      *
+           IF TRADE-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       PERFORM VALIDATE-SELL
+                   WHEN CONSTR 1 ()
+                       PERFORM VALIDATE-BUY
+                   WHEN CONSTR 2 ()
+                       PERFORM VALIDATE-CANCEL
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "NEBULA TRADE ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-SELL.
+      *
+      *    Sell: the datum must be a Bid (source: expect Bid(...) =
+      *    datum, nebula.ak 22). The payment discipline behind it,
+      *    the lovelace of the spent input, the royalty-token
+      *    reference input and its recursive recipient fees, the
+      *    protocol-key output and the bid's value or
+      *    metadata-constrained asset, is a recorded gap (see
+      *    banner), so Sell fails closed once the expect holds.
+      *
+           EVALUATE MATCHING TRADE-DATUM
+               WHEN CONSTR 1 (BD-OWNER, BD-REQUESTED-OPTION)
+                   REJECT BECAUSE
+                       "SELL PAYMENT VERIFICATION NOT EXPRESSIBLE"
+               WHEN OTHER
+                   REJECT BECAUSE "SELL REQUIRES A BID DATUM"
+           END-EVALUATE.
+      *
+       VALIDATE-BUY.
+      *
+      *    Buy: the datum must be a Listing (source: expect
+      *    Listing(...) = datum, nebula.ak 33). The payment
+      *    discipline behind it, the requested_lovelace fee basis,
+      *    the royalty split and its remaining, the private-listing
+      *    signer gate, the protocol-key output and the seller
+      *    payment, is a recorded gap (see banner), so Buy fails
+      *    closed once the expect holds.
+      *
+           EVALUATE MATCHING TRADE-DATUM
+               WHEN CONSTR 0 (LD-OWNER, LD-REQUESTED-LOVELACE,
+                       LD-PRIVATE-LISTING)
+                   REJECT BECAUSE
+                       "BUY PAYMENT VERIFICATION NOT EXPRESSIBLE"
+               WHEN OTHER
+                   REJECT BECAUSE "BUY REQUIRES A LISTING DATUM"
+           END-EVALUATE.
+      *
+       VALIDATE-CANCEL.
+      *
+      *    Cancel: the owner from either datum shape may reclaim the
+      *    escrow (nebula.ak 48-54). For a VerificationKey payment
+      *    credential the source checks the key against
+      *    tx.extra_signatories (utils.ak 45-46), TxInfo field 8,
+      *    the same set VALIDATE SIGNATURE tests, so the modeled
+      *    key-hash owner is validated directly. The Script
+      *    credential branch (an input from the same script
+      *    address, utils.ak 51-66) is a recorded gap.
+      *
+           EVALUATE MATCHING TRADE-DATUM
+               WHEN CONSTR 0 (LD-OWNER, LD-REQUESTED-LOVELACE,
+                       LD-PRIVATE-LISTING)
+                   VALIDATE SIGNATURE OF LD-OWNER
+               WHEN CONSTR 1 (BD-OWNER, BD-REQUESTED-OPTION)
+                   VALIDATE SIGNATURE OF BD-OWNER
+               WHEN OTHER
+                   REJECT BECAUSE "CANCEL DATUM SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       END CONTRACT CU-048-NEBULA.

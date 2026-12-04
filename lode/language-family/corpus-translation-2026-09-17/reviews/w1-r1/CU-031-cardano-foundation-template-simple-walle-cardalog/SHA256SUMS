@@ -1,0 +1,13 @@
+# SHA256SUMS — W1 round-1 senior review (campaign plan T-14/T-21)
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# date: 2026-09-22; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: REVISE (F-1 blocking, documentation-only; F-2/F-3 ride) · a6_confirmed: true
+# reviewed artifact (must stay byte-identical through the revise round):
+e9a2b78329cd7ac44afe9f30619e09b6253e8d4b4f1c71e25e96e8661574c596  examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.clog
+# corpus source of record (read-only pin):
+1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-wallet/onchain/aiken/validators/funds.ak
+# locked fixture:
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+# this dossier:
+c46c672e3d59825786eec0061208b59bfe682794676e65071aed8029d021a2de  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-031-cardano-foundation-template-simple-walle-cardalog/REVIEW.md

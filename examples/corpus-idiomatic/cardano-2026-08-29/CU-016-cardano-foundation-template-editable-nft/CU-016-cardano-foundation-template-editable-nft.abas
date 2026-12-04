@@ -1,0 +1,119 @@
+' unit-id: CU-016-cardano-foundation-template-editable-nft
+' corpus-row: CC-0016
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: editable-nft/fullstack/scalus/EditableNftValidator.scala
+' source-sha256: bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0016-adabasic
+' reviewer: queued
+'
+' CIP-68 style editable NFT (Cardano Foundation Scalus template;
+' EditableNftValidator.spend, EditableNftValidator.scala:118-173). The
+' datum ReferenceNftDatum (:13-18) carries tokenId ByteString (the base
+' token name without CIP-68 label prefix, :53), data ByteString (the
+' editable payload) and isSealed Boolean; the redeemer SpendRedeemer
+' (:34-37) discriminates Spend(userNftInputIndex, refNftOutputIndex)
+' from Burn(userNftInputIndex). Per the source contract comment
+' (:39-47), the data is editable until the NFT is sealed; after sealing
+' it is immutable and the NFT cannot be unsealed; the paired user NFT
+' proves ownership, so editing requires presenting it in inputs.
+'
+' The source file defines one DataParameterizedValidator with two
+' endpoints: the minting policy mint (:58-112) -- the one-shot seed
+' guard binding the input at seedIndex to the exact parameterized seed
+' UTxO (:67), the reference output required at a script address with an
+' inline datum (:73-88), exactly one ref NFT and one user NFT minted
+' under the paired CIP-68 names (:91-100; labels 000643b0/000de140,
+' :175-180), and a Burn arm that may only burn (:101-110) -- and the
+' spending validator spend rendered below. Only the spending purpose is
+' expressible on this surface (ABA-20), so the artifact renders spend
+' alone; the mint endpoint, including its Data parameter (the seed
+' TxOutRef, :59), is a recorded capability gap.
+'
+' Every spend policy leg after the datum decode is inexpressible here. (probe ABA-08-ctx-outputs.abas)
+' The validator derives its own policy id from the spent output's
+' script credential (:126-130); this surface exposes no spelling for (probe ABA-08-ctx-outputs.abas)
+' the script's own address or policy id (ABA-08). The Spend arm
+' (:136-161) then requires the input at userNftInputIndex to hold
+' exactly one user token (:137-141), requires the output at
+' refNftOutputIndex to carry exactly one ref token back to the script
+' address (:143-148), decodes that output's inline datum (:150-152),
+' and enforces the sealed policy: whole-datum equality when sealed
+' (:155-157), tokenId preservation otherwise (:158-160). All of these
+' need transaction input, output, value, policy-id and foreign-datum
+' access, none sanctioned (ABA-08, ABA-20); even the token names need
+' bytestring concatenation with the CIP-68 hex labels (:175-180), and
+' neither a bytestring literal nor a concatenation spelling exists
+' (FAM-2 open decision, ABA-16, ABA-20). The redeemer payload indices
+' are themselves beyond constructor selection (ABA-20). The Burn arm
+' (:162-170) requires the transaction's mint field to show quantity -1
+' for both token names (:166-169); spending-side exact pins spell with datum operands (probe ABA-20-spend-mint-watch.abas) but the names here are parameters, so no mint-field
+' projection or token-name construction exists here (ABA-08, ABA-20).
+' Both arms therefore fail closed (ABA-22 rung b): accepting would
+' authorize an unverified state transition -- an unbacked edit or move
+' of the reference NFT, or a "burn" that destroys nothing.
+'
+' The DIM below maps the source's spent-output decode
+' d.getOrFail(DatumRequired).to[ReferenceNftDatum] (:125): Ctx.Datum is
+' the spending context's inline datum (LD-A3) and a missing or
+' malformed datum rejects at the DIM, as getOrFail fails in the
+' source. No later statement can reference the decoded fields -- every
+' continuation leg is inexpressible -- so the DIM carries the source's (probe ABA-08-ctx-outputs.abas)
+' datum-required leg alone.
+'
+' Net acceptance relation: the artifact rejects every spend,
+' while the source accepts correctly formed edit transactions (owner
+' presents the user NFT and returns the reference NFT with a
+' tokenId-preserving, seal-respecting datum) and pair burns, so the
+' artifact is strictly stronger than the source.
+'
+' Schema note: USES ReferenceNftDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products resolve
+' at this base). It names the source's own datum type ReferenceNftDatum
+' (:13-18): tokenId ByteString, data ByteString, isSealed Boolean.
+
+CONTRACT FamilyEditableNft
+TARGET PlutusV3
+USES ReferenceNftDatumV1
+
+VALIDATOR EditableNft
+    SPENDING CONTEXT Ctx
+    ' Decode the spent reference NFT's inline datum once; a missing or
+    ' malformed datum rejects here, as the source's
+    ' getOrFail(DatumRequired) does (:125).
+    DIM RefNftState AS ReferenceNftDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Spend
+            ' Inexpressible legs, in source order (:136-161): the
+            ' script's own policy id from the spent output's script
+            ' credential (:126-130); the user token presented in the
+            ' input at userNftInputIndex (:137-141); the reference NFT
+            ' returned, exactly one, to the script address (:143-148);
+            ' the continuation output's inline datum (:150-152); and
+            ' the sealed-policy enforcement -- whole-datum immutability
+            ' when sealed (:155-157), tokenId-only immutability
+            ' otherwise (:158-160). Input, output, value, policy-id,
+            ' foreign-datum and bytestring access are all unsanctioned
+            ' (ABA-08, ABA-16, ABA-20), so the arm fails closed rather
+            ' than authorize an unverified edit (ABA-22 rung b).
+            REJECT "reference nft edit cannot be verified"
+        CASE Burn
+            ' The arm requires the transaction's mint field to show -1
+            ' for both the reference and the user token name (:162-170,
+            ' checks at :166-169); mint access, quantity comparison and
+            ' CIP-68 token-name construction are all inexpressible (probe ABA-16-const-key.abas)
+            ' (ABA-08, ABA-16, ABA-20), so the arm fails closed
+            ' (ABA-22 rung b).
+            REJECT "burn cannot be verified"
+        CASE ELSE
+            ' The source's redeemer.to[SpendRedeemer] decode fails on
+            ' any other redeemer data (:135).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

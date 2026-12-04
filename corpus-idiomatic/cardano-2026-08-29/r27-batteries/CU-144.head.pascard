@@ -1,0 +1,74 @@
+(** Family CU-144 n-out-of-m multisig (plutus-apps use case, MultiSig) under
+    the locked PasCard surface, route-register forms (params-before-purpose
+    shell). The source validator is validate MultiSig{signatories,
+    minNumSignatures} _ _ p = traceIfFalse "not enough signatures"
+    (length (filter (txSignedBy (scriptContextTxInfo p) . unPaymentPubKeyHash)
+    signatories) >= minNumSignatures): the spend is admitted iff the count of
+    the parameter-listed signatories that signed the transaction is at least
+    minNumSignatures; datum and redeemer are both (). The source's m-of-n
+    threshold over a parameter-held signatory set is a capability gap on this
+    surface: there is no datum-held signer-set form (PAS-04 closes record
+    field types to PaymentKeyHash and Integer; the CU-032 header records a
+    set-typed datum field as unevidenced), the evidenced CountUnique … in
+    operand is a const set identifier and the evidenced >= right-hand side is
+    an integer literal only (FC03:6; PAS-15(11) — no datum path is evidenced
+    in either position), and Phase 8 LD-P2 assigns bounded key-hash
+    collections to count+array records rather than Pascal sets. Of the
+    sanctioned shapes that remain, the FC03 const-set form would need
+    fabricated signatory key hashes and an invented threshold value (no key
+    hash is invented, A7/PAS-21(3)), and a single-key datum rendering would
+    drop minNumSignatures and be fail-open for every m > 1 configuration
+    (PAS-19). The artifact is therefore rendered fail-closed per PAS-19(b)
+    with the PAS-21(3) instantiation placeholder: the const below is a
+    56-zero placeholder, not a value taken from the source (the source fixes
+    no key hash and no threshold value), so no transaction can satisfy the
+    signature requirement — the artifact accepts no transaction, and no
+    signatory key is invented. The validator parameters have no surface form
+    and datum relocation was not taken (a relocated signatory set has no
+    evidenced field type), so the placeholder stands in for the whole
+    threshold policy. The traceIfFalse message string is dropped (a failed
+    require aborts; no reject-with-message form). The redeemer stays
+    unconstrained (source ()); the source states no validity-interval, value,
+    output, or mint constraint, and none is added. The off-chain endpoints
+    lock (mustPayToTheScriptWithDatumInTx, adjust, submit) and unlock
+    (utxosAt, spendUtxosFromTheScript, mustBeSignedBy, adjust, submit) are
+    wallet/PAB host effects and tx-builder plumbing, not on-chain policy:
+    none is translated (no procedures-as-effects or I/O on this surface).
+
+    unit-id: CU-144-plutus-apps-use-case-multisig
+    corpus-row: CC-0144
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+    source-sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-144-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-144-plutus-apps-use-case-multisig
+    (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseMultiSig;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  signatory: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, signatory));
+  accept
+end.

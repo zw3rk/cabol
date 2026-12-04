@@ -1,0 +1,44 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-029.json
+unit: CU-029-cardano-foundation-template-simple-trans  corpus-row: CC-0029
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-transfer/onchain/aiken/validators/simple-transfer.ak", "note": "r32 FAITHFUL rewrite in the ORIGINAL wire shape: datum and redeemer unread (simple-transfer.ak:10-11); instance receiver = sidecar 0x11*28; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateSimpleTransfer
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.pascar
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-029.params.json
+params sha256: 6649716f20438ea23db03a5afc78d6ce789401e8cc3461a04c4a3404c007473e
+params body: {"params": [{"data": "581c11111111111111111111111111111111111111111111111111111111", "name": "receiver"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x23 (post-opt x21, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x160 (post-opt x80, pre-opt x80); rerun with --verbose for the full list
+row acc-receiver-signed-unitdatum            expect=accept default=accept o1=accept OK
+  why: original=accept (key_signed(receiver) true; datum unread (simple-transfer.ak:10-11)); artifact=accept
+row acc-receiver-signed-nodatum              expect=accept default=accept o1=accept OK
+  why: original=accept (datum is Option<Data>, None accepted (simple-transfer.ak:10)); artifact=accept
+row acc-receiver-among-signers-anydatum      expect=accept default=accept o1=accept OK
+  why: original=accept (key_signed membership; arbitrary datum/redeemer unread (:10-11)); artifact=accept
+row acc-receiver-signed-bounded-range        expect=accept default=accept o1=accept OK
+  why: original=accept (no time constraint (:8 comment 'no time-locks')); artifact=accept
+row rej-unsigned                             expect=reject default=reject o1=reject OK
+  why: original=reject (key_signed false (:11)); artifact=reject
+row rej-wrong-signer                         expect=reject default=reject o1=reject OK
+  why: original=reject (signer not the baked receiver (:11)); artifact=reject
+row rej-attacker-datum-names-signer          expect=reject default=reject o1=reject OK
+  why: original=reject (datum ignored; attacker key X in datum and signer X rejects (:10-11) - the r27 fail-open row); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (only spend handler; aiken default else fails for mint); artifact=reject
+
+rows_tested=8 accepts_matched=4 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED FAITHFUL

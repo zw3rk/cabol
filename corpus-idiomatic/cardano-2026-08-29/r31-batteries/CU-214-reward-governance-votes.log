@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-214-reward-governance-votes.json
+unit: CU-214-reward-governance-votes  corpus-row: CC-0214
+oracle: {"repo": "HarmonicLabs/reward-gov-votes", "commit": "84b7c677d4c7e31f06b0f7019b2c656addcb", "path": "src/index.pebble", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-214-reward-governance-votes.prefail.karda"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 166, column 5-line 166, column 35: unknown function `RewardVotesMapApprovesProposal`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

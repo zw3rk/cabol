@@ -1,0 +1,50 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. COUNT-SIGNATURES-IN-TEST.
+       AUTHOR. "CABOL-TEST".
+       DATE-WRITTEN. "2026-06-04".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Regression coverage for CALL "count-signatures-in".
+      * The helper counts present-flagged transaction signatories
+      * and rejects if a present flag claims a missing signature.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-VOTES       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TEST-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 TEST-REDEEMER.
+          10 PRESENT-0      PIC 9(1).
+          10 PRESENT-1      PIC 9(1).
+          10 PRESENT-2      PIC 9(1).
+      *
+       05 SCRIPT-INFO.
+
+       10 TEST-DATUM.
+          15 SIGNER-0       PIC X(28).
+          15 SIGNER-1       PIC X(28).
+          15 SIGNER-2       PIC X(28).
+          15 THRESHOLD      PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-COUNT.
+           CALL "count-signatures-in"
+              USING PRESENT-0 SIGNER-0
+                    PRESENT-1 SIGNER-1
+                    PRESENT-2 SIGNER-2
+              RETURNING WS-VOTES.
+           IF WS-VOTES < THRESHOLD
+              REJECT BECAUSE "signature threshold not met"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT COUNT-SIGNATURES-IN-TEST.

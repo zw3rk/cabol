@@ -1,0 +1,135 @@
+' RECORDED GAP (lane 99 r24): reveal/timeout/settle legs need input selection, state-continuation outputs, mint/burn inspection and reveal arithmetic (lottery.ak:52-54 inputs_with+find_input, :71-76 script_utxo_consumed, :100-119 only_minted_token burn, :127-135 from_utf8 parity); the surface refuses the projection below; the surface refuses the projection below.
+' unit-id: CU-023-cardano-foundation-template-lottery-aike
+' corpus-row: CC-0023
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: lottery/onchain/aiken/validators/lottery.ak
+' source-sha256: 06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-023-adabasic
+' reviewer: queued
+
+' Commit-reveal two-player lottery (Cardano Foundation Aiken
+' template, validator lottery/spend, lottery.ak:11-16). Both
+' players commit blake2b_256 hashes of numbers up front; the
+' lifecycle is Reveal1 -> Reveal2 -> Settle with winner =
+' (n1 + n2) mod 2. Each reveal enforces order (P1 first) so P2
+' cannot grind their reveal after seeing P1's number. Timeout1
+' (P1 never revealed by end_reveal) and Timeout2 (P2 silent past
+' the end_reveal + delta grace, lottery.ak:27-31) pay the
+' non-stalling player. Settlement and both timeouts must close
+' the state UTxO and burn the LOTTERY_TOKEN under the validator's
+' policy_id, retiring the game.
+'
+' Recorded gap (ABA-22(b) rung): no leg is expressible on the locked
+' surface. The locked surface exposes no bytestring literal or
+' equality spelling (the source's empty-bytes reveal sentinels,
+' lottery.ak:22-24), no redeemer payload binding, no blake2b_256 or
+' other crypto predicate, no exact mint/burn pins without datum operands (exact pins spell with datum operands, probe ABA-20-spend-mint-watch.abas; only_minted_token
+' ... -1, lottery.ak:100-105, 114-119, 137-142), no output/address
+' inspection (script_utxo_consumed, lottery.ak:71-76), and no integer
+' arithmetic (end_reveal + delta, lottery.ak:111; the
+' int.from_utf8 decode and parity winner pick, lottery.ak:127-135); each
+' redeemer leg therefore loses a policy-critical conjunct, and each leg
+' keeps its REJECT below (unreached — check refuses at line 73);
+' the unit ships nothing: nothing is accepted, rejected, or fail-closed by it.
+'
+' The validator parameters policy_id and _game_index have no faithful deployment-time pinning (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas); the record keeps the
+' locked construct (ABA-24(3)). policy_id selects the spent input
+' by token presence (lottery.ak:52-53) and gates the burn;
+' relocating it into the datum would change the policy, so it is
+' a recorded gap, not a relocation. _game_index is ignored by the
+' source (lottery.ak:42). The surface's SPENDING CONTEXT binds
+' the spent input directly; the source's inputs_with_policy/
+' find_input preamble and InlineDatum requirement (lottery.ak:52-
+' 54) are covered by the typed DIM decode below up to the
+' inline-only distinction, which this surface cannot observe.
+'
+' Net acceptance relation as written: every leg ends in REJECT, so
+' this artifact accepts strictly fewer spends than the source (it
+' accepts none). The source catch-all else(_) fail
+' (lottery.ak:147-149) is carried by the SPENDING purpose
+' constraint and by CASE ELSE below.
+
+CONTRACT FamilyLottery
+TARGET PlutusV3
+USES LotteryDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (LotteryRedeemer = Constr 0 Reveal1 | Constr 1 Reveal2 |
+' Constr 2 Timeout1 | Constr 3 Timeout2 | Constr 4 Settle). Arm bodies
+' unchanged.
+TYPE Reveal1 AS CONSTR 0 ()
+TYPE Reveal2 AS CONSTR 1 ()
+TYPE Timeout1 AS CONSTR 2 ()
+TYPE Timeout2 AS CONSTR 3 ()
+TYPE Settle AS CONSTR 4 ()
+
+VALIDATOR Lottery
+    SPENDING CONTEXT Ctx
+    DIM StateUtxo AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 73 above;
+    ' the input-selection and state-continuation gaps need a source guard
+    ' per the line-1 comment.
+    ' The source requires an inline datum on the spent input
+    ' (lottery.ak:54) and decodes the eight-field LotteryDatum;
+    ' as written this typed DIM ends in REJECT on a missing or
+    ' malformed datum before any policy statement runs.
+    DIM GameState AS LotteryDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Reveal1
+            ' P1 publishes the first number: player1 signs, the
+            ' datum still shows n1 unrevealed, the revealed bytes
+            ' hash under blake2b_256 to commit1, and the state
+            ' UTxO continues (lottery.ak:81-84). The commitment
+            ' check is the leg's core and is inexpressible here, (probe ABA-20-blake2b-256.abas)
+            ' so accepting on signature alone would record an
+            ' unproven number as P1's reveal.
+            REJECT "reveal 1 cannot be verified"
+        CASE Reveal2
+            ' P2 publishes only after P1 has revealed (the n1
+            ' sentinel enforces order against grinding), the
+            ' revealed bytes must hash to commit2, and the state
+            ' UTxO continues (lottery.ak:89-92). Same inexpressible (probe ABA-20-blake2b-256.abas)
+            ' commitment core; ends in REJECT as written.
+            REJECT "reveal 2 cannot be verified"
+        CASE Timeout1
+            ' P1 never revealed: n1 still unrevealed, tx validity
+            ' strictly after end_reveal (source valid_after; the
+            ' pinned vodka helper is strict, so the fence would
+            ' spell > per ABA-21), player2 signs, the state UTxO
+            ' closes, and the token burns (lottery.ak:96-105).
+            ' The unrevealed precondition is what distinguishes a
+            ' lawful timeout from P2 taking the pot after P1 did
+            ' reveal, so the signer and deadline subset alone
+            ' would invert the leg; as written it ends in REJECT.
+            REJECT "timeout 1 cannot be verified"
+        CASE Timeout2
+            ' P1 revealed, P2 silent past the +delta grace: n2
+            ' still unrevealed, validity after end_reveal + delta
+' (datum-operand addition unattested, probe ABA-20-let-arith.abas),
+            ' player1 signs, close, burn (lottery.ak:110-119).
+            ' Both the deadline and the unrevealed precondition
+' are unprovable together; player1-signed alone would let
+            ' P1 claim the pot mid-game, so as written it ends in REJECT.
+            REJECT "timeout 2 cannot be verified"
+        CASE Settle
+            ' Both numbers revealed; parity of their sum picks
+            ' the winner and only the winner may sign, then the
+            ' state UTxO closes and the token burns
+            ' (lottery.ak:124-143). Decoding the numbers and
+' computing parity (int.from_utf8 decode plus mod 2; MOD spells, probe ABA-20-int-mod.abas, but the int-decode step has no
+            ' spelling here, so the winner-only-signer
+            ' requirement, the leg's entire point, cannot be
+            ' enforced; as written it ends in REJECT.
+            REJECT "settle cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

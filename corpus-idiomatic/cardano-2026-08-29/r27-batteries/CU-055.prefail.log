@@ -1,0 +1,40 @@
+battery: /tmp/CU-055.prefail.json
+unit: CU-055-cardano-options  corpus-row: CC-0055
+oracle: {"repo": "fallen-icarus/cardano-options", "commit": "b69127fd6db0bc48d49aa1f7ab278fc4095b68a8", "path": "aiken/validators/cardano-options.ak", "note": "fetched at pinned commit 2026-11-24, sha256 match; five redeemer arms each demand beacon-script co-execution with the proper redeemer (cardano-options.ak:61-81,99-107,135-142,169-182,204-219)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoOptions
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-055.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x36 (post-opt x32, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-purchase-no-beacon                  expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS PurchaseContract without the active beacon script co-executed with PurchaseExecuteOrCloseExpired (cardano-options.ak:99-107); artifact accepts — MISMATCH proves fail-open
+  default exit=0 tail: ({cpu: 4996303 | mem: 24120})
+  o1 exit=0 tail: ({cpu: 29694711 | mem: 116407})
+row reject-execute-no-beacon                   expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS ExecuteContract without beacon co-execution (cardano-options.ak:135-142); artifact accepts — MISMATCH proves fail-open
+  default exit=0 tail: ({cpu: 5144636 | mem: 24721})
+  o1 exit=0 tail: ({cpu: 30079093 | mem: 118009})
+row reject-close-expired-no-evidence           expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS CloseExpiredContract without beacon co-execution + expiry evidence (cardano-options.ak:169-182); artifact accepts — MISMATCH proves fail-open
+  default exit=0 tail: ({cpu: 5292969 | mem: 25322})
+  o1 exit=0 tail: ({cpu: 30463475 | mem: 119611})
+row accept-close-proposal-evidenced            expect=accept default=accept o1=accept OK
+  why: source accepts CloseOrUpdateProposal with proposal beacon co-executed under CreateCloseOrUpdateProposals (cardano-options.ak:61-81); artifact accepts
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-purchase-no-beacon mismatch (default=accept o1=accept)
+  - row reject-execute-no-beacon mismatch (default=accept o1=accept)
+  - row reject-close-expired-no-evidence mismatch (default=accept o1=accept)

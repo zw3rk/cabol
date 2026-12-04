@@ -1,0 +1,129 @@
+# EXPLICIT-PURPOSE 2026-10-12 — goal brief
+
+> **Superseded on 2026-10-12.** The user handed the work to `muse` lanes with
+> rewritten work orders. The current plan and state are in
+> `explicit-purpose-2026-10-12/DECISION.md`, sections "Status" and "What the
+> review of 2026-10-12 changed". The older-surface step of this brief waits
+> for a later batch. Kept for the record; do not start from it.
+
+Implement the user's decision of 2026-10-12: no compiler assumes a script
+purpose. Authority: `explicit-purpose-2026-10-12/DECISION.md`. Work:
+`explicit-purpose-2026-10-12/work-orders/WO-EP-{CABOL,ADABASIC,PASCARD,KARDA,CARDALOG}.md`.
+
+This is BUILD work (global AGENTS.md, "Build and Harden"). Get the behaviour
+running and tested. Do not grow a campaign around it.
+
+## Precondition
+
+Start only after residual-closure R3 wave 2 (certifying, voting, proposing)
+is merged or closed. Those lanes work on the same purpose boundaries, and
+that goal freezes the five locked fixtures. If wave 2 is still open: stop.
+
+## Done when all of this holds
+
+1. **No assumed purpose.** No compiler of the five languages gives a program
+   a purpose it did not state or imply (DECISION R3).
+2. **Two new forms per language.** "No purpose, no context" (R1) and "any
+   purpose, raw context" (R2) work as each work order says. For CardaLog's
+   locked surface this means the check route and the reference executor;
+   `compile` still refuses locked modules, and that is out of scope.
+3. **CABOL.** `SCRIPT-PURPOSE.` is required with a context. The script-info
+   tag is a purpose word (`USAGE DATA TAG SPENDING`) and agrees with the
+   paragraph. 186 files are migrated. The locked fixture is regenerated and
+   its three pins are updated. The 25 corpus files that declare a
+   non-spending purpose are no longer compiled as spending.
+4. **Tests.** Each lane's test target passes with no new failure against the
+   known-failure record that is current at the start. One route sweep runs at
+   the end; every difference from the ledger is explained by the decision.
+5. **Records.** The five registers carry the amended purpose rule. The Status
+   section of DECISION.md says what shipped. Review comment CR-0001 is
+   resolved with the commit that migrates `examples/adabasic/always_accept.abas`.
+
+## Steps
+
+0. **Shared type first (controller, small).** The CABOL purpose type is in
+   `src/common/ast.ml(i)`. Add the any-purpose value and make the purpose
+   optional. Fix the pattern matches so the tree builds. Commit.
+1. **Five lanes in parallel.** One worktree and one writer per language:
+   `/Users/angerman/Projects/zw3rk/cabol-ep-<language>`, branch
+   `family/ep-<language>`. Each lane follows its work order.
+2. **One review per lane.** A reviewer with a fresh context, who is not the
+   author, runs the lane's tests and adds its own accept and reject probes
+   across the six purposes. Verdict: ACCEPT, or REVISE with concrete findings.
+3. **Merge serially.** After the last merge: build once, run the five lane
+   targets and the CABOL suites once, run the route sweep once.
+4. **Controller close.** Regenerate the locked CABOL fixture from the Phase 8
+   authority and update the pins. Update the corpus digests for the 154 CABOL
+   rows. Amend the registers. Update DECISION.md. Resolve CR-0001.
+
+## Keep it lean
+
+- **One report per lane, about 60 lines:** what shipped, what is refused, the
+  exact file lists, each changed test assertion, the commands run and their
+  results.
+- **Checks run once per batch.** A writer runs its own lane target while it
+  works. Integrated checks run once after the merges, not per commit. The
+  route sweep runs once. Reuse a result while code, dependencies and commands
+  are unchanged.
+- **One revise round.** If a lane gets a second REVISE: merge what is green,
+  write the remainder as an open item in DECISION.md, and close the lane.
+- **Stuck twice, shrink.** If two attempts at one seam fail, cut the seam
+  smaller, name the concrete blocker in the report, and move on.
+- **One status place:** the Status section of DECISION.md.
+
+Do not create any of these: evidence dossiers, checksum manifests for
+reports, reviews of reviews, review gates for workflow scripts, per-row
+provenance notes, new status ledgers, new registers, new goal files. Do not
+re-qualify history that this change does not touch.
+
+## What is not process
+
+Keep these. They protect behaviour, not ceremony.
+
+- **Purpose tests are the evidence.** For each form, compile and evaluate on
+  concrete V3 contexts. R1 and R2 scripts accept under all six purposes. A
+  named purpose accepts under its own, and rejects each other purpose and a
+  malformed `ScriptInfo`.
+- **Assertions.** Change a pinned assertion only where DECISION.md changes
+  behaviour. List each one. Never weaken another.
+- **Locked fixtures.** They are generated from the Phase 8 authority and
+  pinned in three files. Change them only by regenerating, and update the
+  pins in the same commit.
+- **One writer per worktree.** A lane writes only its write list. The shared
+  substrate (`src/kernel`, `src/backend`, `src/common`) is the controller's.
+- **Host load.** One heavy build at a time, `dune build -j 1`, under a
+  wall-clock timeout.
+- **Git.** Commit often on the lane branch. No push. No attribution trailers.
+- **Blaster.** A parser or transform change starts a new proof revision. Do
+  not touch Blaster evidence here.
+
+## Already decided — do not ask again
+
+- CABOL writes `SCRIPT-PURPOSE.` and `USAGE DATA TAG <PURPOSE>`. The locked
+  CABOL fixture changes. This reverses the September rule that the paragraph
+  cannot accompany the tagged linkage.
+- PasCard gets no mandatory `purpose` line; the cast or a datum read implies
+  the purpose. CardaLog gets no mandatory `minting_script(Policy)` head;
+  unification implies the purpose.
+- Programs that read only the transaction or redeemer become any-role: 19
+  PasCard files, about 10 older-surface Karda files, about 13 older-surface
+  CardaLog files. Tests that pin a wrong-purpose rejection for them change.
+- CardaLog schema terms and purpose relations belong in the standard library,
+  not in the compiler. Until the module system exists, new schema knowledge
+  goes into the one existing table.
+
+## Out of scope
+
+- Role branching under "any" for AdaBasic and Karda: a proposal in the lane
+  report, no implementation.
+- EP-F1, the real `cardano_plutus_v3` module, and CardaLog `compile` for
+  locked modules. That is a separate lane with its own work order
+  (`WO-EP-F1-CARDALOG-LIBRARY.md`, branch `family/ep-cardalog-lib`). It also
+  does items 1 to 4 of WO-EP-CARDALOG; see the note at the top of that order.
+- Anything in residual-closure R4 or RC.
+
+## Kickoff
+
+1. Check the precondition.
+2. Read DECISION.md and the five work orders.
+3. Do step 0, then dispatch the five lanes.

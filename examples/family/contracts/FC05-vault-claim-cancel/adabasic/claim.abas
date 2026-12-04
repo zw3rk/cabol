@@ -1,0 +1,18 @@
+CONTRACT FamilyVaultClaim
+TARGET Cardano.PlutusV3
+VALIDATOR Claim SPENDING
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER Deadline AS PosixTime
+PARAMETER MinimumPaid AS Lovelace
+DIM Paid AS Lovelace
+FOR EACH Output IN TRANSACTION OUTPUTS
+  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
+    SUM Output.Lovelace INTO Paid
+  END IF
+NEXT Output
+REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
+REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)
+REQUIRE Paid >= MinimumPaid
+ACCEPT
+END VALIDATOR
+END CONTRACT

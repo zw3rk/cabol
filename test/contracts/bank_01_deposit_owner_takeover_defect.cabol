@@ -1,0 +1,154 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-01-DEPOSIT-OWNER-TAKEOVER-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_01_deposit_vulnerability/validators/bank.ak.
+      *
+      * Bank 01 fixes the Bank 00 negative-balance withdrawal bug, but
+      * deposits still spend account UTxOs with IncreaseBalance, which
+      * the account validator accepts unconditionally. The bank checks
+      * the account balance transition and the non-negative balance
+      * invariant, but it never checks that the account datum owner is
+      * preserved. A modified deposit can therefore replace a victim's
+      * account owner with attacker-controlled data, enabling a later
+      * ordinary withdrawal by the attacker.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef51".
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "12345612345612345612345612345612345612345612345612345651".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-BANK-INPUTS      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BANK-OUTPUTS     PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-INPUTS   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-OUTPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BANK-IN          PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-BANK-OUT         PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-FUND-DIFFERENCE  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ACCOUNT-IN-BAL   PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ACCOUNT-OUT-BAL  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-EXPECTED-BAL     PIC S9(18) USAGE LOVELACE VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 BANK-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+      *
+       05 BANK-REDEEMER.
+          10 VICTIM-OWNER-DATA       USAGE DATA.
+          10 ATTACKER-OWNER-DATA     USAGE DATA.
+          10 UPDATED-ACCOUNT-BALANCE PIC S9(18) USAGE LOVELACE.
+          10 BANK-LOVELACE-AFTER     PIC S9(18) USAGE LOVELACE.
+          10 ACCOUNT-BALANCE-BEFORE  PIC S9(18) USAGE LOVELACE.
+          10 BANK-LOVELACE-BEFORE    PIC S9(18) USAGE LOVELACE.
+       05 SCRIPT-INFO.
+
+       10 BANK-DATUM.
+          15 FILLER PIC X(1).
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM DEPOSIT-CAN-REASSIGN-ACCOUNT-OWNER.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO
+                     VICTIM-OWNER-DATA OF BANK-REDEEMER
+             AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER
+             AND OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER
+             AND OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO
+                     ATTACKER-OWNER-DATA OF BANK-REDEEMER
+             AND OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT
+                WITH LOVELACE TOTAL-QUANTITY
+                     BANK-LOVELACE-AFTER OF BANK-REDEEMER
+             AND INPUT 0 AT SCRIPT-HASH BANK-SCRIPT
+                WITH LOVELACE TOTAL-QUANTITY
+                     BANK-LOVELACE-BEFORE OF BANK-REDEEMER
+             AND FUNCTION EQ-INTEGER(
+                    UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER,
+                    FUNCTION ADD-INTEGER(
+                       ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER,
+                       FUNCTION SUBTRACT-INTEGER(
+                          BANK-LOVELACE-AFTER OF BANK-REDEEMER,
+                          BANK-LOVELACE-BEFORE OF BANK-REDEEMER)))
+                IS TRUE
+             AND FUNCTION LE-INTEGER(
+                    0,
+                    UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER)
+                IS TRUE
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+      *    Hybrid residual (strengthen path): Isolation A dual-script counts
+      *    PLUS redeemer-leaf balance REJECTs (no sum/datum value walks).
+      *    Free pin leaves live in redeemer; residual CEK retains model checks
+      *    so G_pin is non-vacuous without full residual product-timeout cost.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-OUTPUTS.
+           IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank continuation"
+           END-IF.
+
+           CALL "count-tx-inputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-INPUTS.
+           IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one account input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one account continuation"
+           END-IF.
+
+           MOVE UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER
+                TO WS-ACCOUNT-OUT-BAL.
+           MOVE ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER
+                TO WS-ACCOUNT-IN-BAL.
+           MOVE BANK-LOVELACE-AFTER OF BANK-REDEEMER TO WS-BANK-OUT.
+           MOVE BANK-LOVELACE-BEFORE OF BANK-REDEEMER TO WS-BANK-IN.
+           COMPUTE WS-FUND-DIFFERENCE = WS-BANK-OUT - WS-BANK-IN.
+           COMPUTE WS-EXPECTED-BAL =
+                WS-ACCOUNT-IN-BAL + WS-FUND-DIFFERENCE.
+
+           IF WS-ACCOUNT-OUT-BAL IS NOT EQUAL TO WS-EXPECTED-BAL
+              REJECT BECAUSE "account balance transition mismatch"
+           END-IF.
+           IF WS-ACCOUNT-OUT-BAL < 0
+              REJECT BECAUSE "account balance cannot be negative"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-01-DEPOSIT-OWNER-TAKEOVER-DEFECT.

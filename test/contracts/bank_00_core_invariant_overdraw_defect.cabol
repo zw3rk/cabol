@@ -1,0 +1,108 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-00-CORE-INVARIANT-OVERDRAW-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_00_core_invariant/validators/bank.ak.
+      *
+      * The bank validator reconciles the continuing bank value with
+      * the continuing account balance, but it never checks that a
+      * withdrawal is bounded by the account's starting balance or
+      * that the resulting account balance remains non-negative. A
+      * signed account owner can therefore overdraw their account and
+      * drain lovelace that belongs to other accounts.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50".
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "12345612345612345612345612345612345612345612345612345650".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-BANK-OUTPUTS      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-OUTPUTS   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BANK-LOVELACE     PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ATTACKER-PAYMENTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 BANK-TRANSACTION.
+          10 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 1 TIMES.
+             15 SCR-SIGNATORY-PKH PIC X(56).
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+      *
+       05 BANK-REDEEMER.
+          10 ACCOUNT-OWNER-PKH       PIC X(28) USAGE PKH.
+          10 ATTACKER-ADDRESS        USAGE DATA.
+          10 NEGATIVE-BALANCE        PIC S9(18) USAGE LOVELACE.
+          10 REMAINING-BANK-LOVELACE PIC S9(18) USAGE LOVELACE.
+          10 WITHDRAWN-LOVELACE      PIC S9(18) USAGE LOVELACE.
+       05 SCRIPT-INFO.
+
+       10 BANK-DATUM.
+          15 FILLER PIC X(1).
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM SIGNED-OWNER-CAN-OVERDRAW-ACCOUNT.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF TRANSACTION SIGNED BY ACCOUNT-OWNER-PKH OF BANK-REDEEMER
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT
+                WITH LOVELACE TOTAL-QUANTITY
+                     REMAINING-BANK-LOVELACE OF BANK-REDEEMER
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     NEGATIVE-BALANCE OF BANK-REDEEMER
+             AND CURRENT-REDEEMER DATA-FIELD 2 IS LESS THAN 0
+             AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER
+                WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER
+                COUNT AT LEAST 1
+             AND CURRENT-REDEEMER DATA-FIELD 4 IS GREATER THAN 0
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           VALIDATE SIGNATURE OF ACCOUNT-OWNER-PKH.
+
+           CALL "count-tx-outputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-OUTPUTS.
+           IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank continuation"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one account continuation"
+           END-IF.
+
+           CALL "sum-output-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-LOVELACE.
+           IF WS-BANK-LOVELACE IS NOT EQUAL TO REMAINING-BANK-LOVELACE
+              REJECT BECAUSE "unexpected bank remainder"
+           END-IF.
+
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                USING ATTACKER-ADDRESS
+                      WITHDRAWN-LOVELACE
+                RETURNING WS-ATTACKER-PAYMENTS.
+           IF WS-ATTACKER-PAYMENTS < 1
+              REJECT BECAUSE "withdrawal not paid to attacker"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-00-CORE-INVARIANT-OVERDRAW-DEFECT.

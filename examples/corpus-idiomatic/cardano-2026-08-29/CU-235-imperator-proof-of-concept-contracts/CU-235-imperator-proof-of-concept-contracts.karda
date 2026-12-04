@@ -1,0 +1,63 @@
+/ unit-id: CU-235-imperator-proof-of-concept-contracts
+/ corpus-row: CC-0235
+/ source-repo: OpShin/imperator
+/ source-commit: d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2
+/ source-path: examples/validator/validator.pluto
+/ source-sha256: 177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0235-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ FAITHFUL (lane 90 r36): the whole single-gate policy (validator.imp:6-16,
+/ validator.pluto) on the source's exact wire shape -- the datum is the
+/ bare key-hash Data in the validator's first ABI argument (the spending
+/ datum position), compared with data equality (==d) against each
+/ transaction signatory. The prior record-datum form is retired: the
+/ locked datum decode now reads the raw datum cell, so the bare-bytes
+/ spends the source accepts are admitted and the Constr-wrapped shapes
+/ the source rejects are refused. Battery
+/ r36-batteries/CU-235-imperator-proof-of-concept-contracts.log proves
+/ the rows at default and -O1 (pinned pluc), each source verdict
+/ corroborated by the original PlutusScriptV1 program under pluc.
+
+/ Imperator proof of concept (OpShin/imperator), translated onto the
+/ locked Karda surface. The pinned artifact is the compiled pluto of
+/ the repo's examples/validator/validator.imp main(pkh, _, ctx)
+/ (sibling file cited as evidence only, off-surface): a spending
+/ validator whose whole policy is one beneficiary-signature gate. The
+/ compiled module counts the signatories data-equal to the pkh argument
+/ (valid_sigs), and when valid_sigs <i 1 it errors; otherwise it
+/ returns ().
+
+/ Mapping: the anyValidator policy narrows the V3 ScriptInfo to the
+/ spending purpose (Spending $ ...: the V1 script runs at spending
+/ only) and peels the required-Just datum cell to the raw datum --
+/ bare Data, no record wrapper (the source's first ABI argument is raw
+/ Data, compared with ==d). The counting loop is the KRD-10
+/ single-signer idiom: valid_sigs >= 1 holds exactly when pkh occurs
+/ at least once among the signatories, so plain membership states the
+/ same acceptance predicate without the generated-code accumulator.
+/ Non-bytes datums (Constr, Int, ...) mismatch every signatory under
+/ ==d in the source and fault the bytewise membership here: both sides
+/ refuse. The "main"/"VNI" name gate is entry selection:
+/ exportValidator registers exactly this logic, so the invalid-name
+/ error is unreachable by construction (KRD-05). The source's failure
+/ message is kept verbatim. The diagnostic traces ("found sigs",
+/ "checking sig", "sig valid") have no locked-surface construct and
+/ are dropped; only the failure-path message survives, as the require
+/ message. The redeemer (the source's ignored _) is unconstrained.
+
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  raw: s`datum;
+  inner: first[constrFields[raw]];
+  signed: inner in ctx`tx`signatories;
+  require["beneficiary sig missing";signed];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

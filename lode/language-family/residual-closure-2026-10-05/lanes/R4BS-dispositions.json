@@ -1,0 +1,947 @@
+[
+  {
+    "unit_id": "CU-001-cardano-foundation-template-anonymous-da",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: crypto predicates and byte concatenation have no locked spelling (ABA-20; FAM-2 constant-literal law). Unblocking: the FAM-2 literal decision + a byte-op register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-001-cardano-foundation-template-anonymous-da",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability present, leg stays dropped: FUNCTION APPEND-BYTES + BLAKE2B-256 exist (transform_expr.ml, cd0eadb06); the S3 leg's blockers are the computed-key dynamic-count signatory scan (CBL-25) and S2's unbindable committed_id \u2014 other classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-001-cardano-foundation-template-anonymous-da",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the reveal equality blake2b_256(pkh||nonce) == committed_id has no hash or byte-concat construct (CLG-15). Unblocking: CLG-29 proposal plus a crypto relation class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-001-cardano-foundation-template-anonymous-da",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the round-1 and fix-round-1 wording) \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused (karda vector: empty). The byte-concat fragment is spellable (R4BS byte views, KRD-30 proposal). The whole-policy blockers are the mint/output views of the commit half (the only mint view is the scalar tx[`mint;`asset(`script;\"<literal hex name>\")]; tx`mint and tx`outputs refuse KARD-E2827) and the input-traversal and blake2b_256 classes of the reveal half (tx`inputs refuses KARD-E2827; blake2b_256 refuses KARD-E2905 unknown function). The earlier \"minting host\" blocker is dropped: mintingValidator[BankDatumV1.BankDatum; p] checks green (exit 0).",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: blocker statements re-probed; LIMITATIONS + VERIFICATION provenance where a bullet carries the sentence)"
+  },
+  {
+    "unit_id": "CU-001-cardano-foundation-template-anonymous-da",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the preimage check blake2b_256(concat(pkh, nonce)) needs byte concatenation and blake2b, neither has a form (PAS-13 DON'T, PAS-15(11)); probe: Concat(...)/Take(...) in a require refuse [PASC-EP-E008] expected a value operand here. Unblocking: PAS-27 proposal plus the crypto class and PAS-15(7) functions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-008-cardano-foundation-template-bet-scalus",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: no bytestring emptiness/length test on the locked surface, so the player2 empty-sentinel checks (:110, 173, 226, 295) are inexpressible (ABA-20; the FAM-2 literal decision stays open). Unblocking: ABA-37 proposal plus the literal decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-008-cardano-foundation-template-bet-scalus",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: no emptiness/byte-length predicate on the relation surface at any source test site (110-112, 172-175, 226, 294-297; CLG-15). Unblocking: CLG-29 proposal.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-008-cardano-foundation-template-bet-scalus",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 accepted-row posture plus the landed form: the empty-sentinel byte-length test on a pub_key_hash datum field is now spellable (probe: bytes[`len(datum`highest_bidder)] = 0 on AuctionDatumV1, whose highest_bidder is a pub_key_hash field, checks green, exit 0; KRD-30 proposal). The accepted artifact stays byte-frozen and keeps the sentinel legs as recorded gaps; a re-expression is open, not done here.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 1: LIMITATIONS bullet sharpened + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-008-cardano-foundation-template-bet-scalus",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the player2-empty sentinel check (109-112) needs byte length/equality and an empty-hash literal, which have no form (PAS-15(11)). Unblocking: PAS-27 proposal plus the FAM-2 literal decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-014-cardano-foundation-template-decentralize",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: bytestring concatenation and the crypto builtin are unattested (ABA-20). Unblocking: the FAM-2 literal decision + a byte-op register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-014-cardano-foundation-template-decentralize",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 capability present for the byte part: the token-name prefix test is a FUNCTION SLICE-BYTES comparison (catalogue; the CBL-42 DO fixture with SLICE-BYTES/LT-BYTES compiles, and a fixture with LENGTH-BYTES, BYTES-TO-INTEGER, INTEGER-TO-BYTES, APPEND-BYTES compiles, exit 0). The bullet's blocker is the Value/token-name scan (findTokenWithPrefix, source 353-367), not a byte operation.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-014-cardano-foundation-template-decentralize",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 recorded posture: the input token-name prefix scans (276-277, 311/330) need a byte-prefix test, which has no relation (probe: bytes_slice/4 refuses CLOG-E3008 unknown relation). A value/token relation is not absent: tx_input_value(Beneficiary, _Cs, _Name, _Qty) checks and compiles (l_input_enumerate: manifest, exit 0; compile `stamp=[RESIDUAL-SC] ok`); the source-specific selection of the i-prefixed token is not re-derived here. Unblocking: CLG-29 proposal.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed)"
+  },
+  {
+    "unit_id": "CU-014-cardano-foundation-template-decentralize",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 the byte part is spellable now: a prefix test over a datum byte field, bytes[`slice(datum`asset_name; 0; 1)] = \"i\", checks green (exit 0; KRD-30 proposal). The bullet's blocker stands: no Value-to-token-map traversal view (the declared TxInfo views are signatories, validity.from/to and the scalar mint.asset by literal token name; tx`outputs and tx`mint refuse KARD-E2827). No flip.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: LIMITATIONS bullet sharpened + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-014-cardano-foundation-template-decentralize",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the blake2b_224 token-name derivation and the i/d/a prefix scheme need byte-string concatenation and a prefix scan, which have no form (PAS-15(11)). Unblocking: PAS-27 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-016-cardano-foundation-template-editable-nft",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no bytestring literal or concatenation spelling exists (FAM-2 open decision, ABA-16/ABA-20). Unblocking: the FAM-2 literal decision (controller-owned) + a byte-op register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-016-cardano-foundation-template-editable-nft",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability present: FUNCTION APPEND-BYTES landed and is attested (CU-057/CU-213); the row's boundary is the fixed-width PIC operand law (a variable-length byte PIC is the named residual, the PIC class).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-016-cardano-foundation-template-editable-nft",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: CIP-68 token-name derivation (label ++ tokenId, scala:176-180) has no byte-string concatenation (CLG-15). Unblocking: CLG-29 proposal.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-016-cardano-foundation-template-editable-nft",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the round-1 and fix-round-1 wording) \u2014 accepted (terminal): the CIP-68 construction leg stays dropped. Concat landed (bytes[`concat], KRD-30 proposal); the label bytes 000643b0/000de140 are hex byte values and no hex literal exists (0x6e66 refuses KARD-E2801; only quoted-string text operands do, KRD-12/FAM-2 open). The earlier \"minting-host legs\" blocker is dropped: mintingValidator[BankDatumV1.BankDatum; p] checks green (exit 0); the unit's other blockers are its own recorded legs (spend-redeemer dispatch is not reachable in the [tx;datum] channel, `redeemer` refuses KARD-E2821).",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: blocker statements re-probed; LIMITATIONS + VERIFICATION provenance where a bullet carries the sentence)"
+  },
+  {
+    "unit_id": "CU-016-cardano-foundation-template-editable-nft",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: ByteString concatenation is below the surface (PAS-15(11)); byte EQUALITY over datum-carried names is landed (MINTS_ASSET_AT_LEAST byte-typed names, PAS-15(12) family). Unblocking: a sanctioned byte-construction form (a register decision amending PAS-15(11)).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-021-cardano-foundation-template-htlc-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 recorded posture: the claim leg fails closed \u2014 redeemer-payload access and sha2_256 are unsanctioned (ABA-20). Byte equality is not a blocker: two distinct declared ByteString datum fields compare and compile (a_distinct_bytes_eq: `ok:` then `stamp=[RESIDUAL-SC] ok`, UPLC with equalsByteString); the unavailable pieces are the digest/preimage operands and the hash form. Unblocking: crypto + redeemer register decisions.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed)"
+  },
+  {
+    "unit_id": "CU-023-cardano-foundation-template-lottery-aike",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 capability present: the artifact spells the big-endian decode as CALL \"bytestring-to-integer\" (lines 397, 400); FUNCTION BYTES-TO-INTEGER is the catalogue spelling. The recorded residual is int.from_utf8 (no spelling; malformed-UTF-8 reveals may settle differently), not a byte operation.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-024-cardano-foundation-template-lottery-scal",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 recorded posture: the preimage-length binding is unspellable (no byte-length form: LENGTH refuses [ABAS-E2226] unknown function). The mod-2 parity pick is not an arithmetic gap: a dynamic Integer modulo (highest_bid MOD 2) checks and compiles (a_mod_integer: `ok:` then `stamp=[RESIDUAL-SC] ok`); what the parity lacks is its operand, the preimage length. Unblocking: ABA-37 proposal (a byte-length form and the preimage operand).",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed)"
+  },
+  {
+    "unit_id": "CU-024-cardano-foundation-template-lottery-scal",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 capability ATTESTED in the artifact itself: FUNCTION LENGTH-BYTES is spelled at lines 313/381/447/526 (`cabol parse` exits 0); the unit's bullet records it as unexercised by the FC set, a review flag that stands as recorded.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-024-cardano-foundation-template-lottery-scal",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the continuation check length===preimage.length and the preimage-length parity pick have no byte-length relation (probe: bytes_length/2 refuses CLOG-E3008) and no mod arithmetic, and the preimage is an unreachable payload per the bullet. Unblocking: CLG-29 proposal plus an arithmetic class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-024-cardano-foundation-template-lottery-scal",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 the length part is spellable now over an admissible byte operand (bytes[`len(datum`asset_name)] checks green, KRD-30 proposal), but the preimage is a redeemer payload, which the [tx;datum] policy cannot read (`redeemer` refuses KARD-E2821), and the mod-2 parity has no spelling (`%` refuses KARD-E2800, mod[...] refuses KARD-E2801). No flip.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: LIMITATIONS bullet sharpened + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-024-cardano-foundation-template-lottery-scal",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the preimage-length match (source:108,152) has no byte-string length form (PAS-15(11); probe: require(Length(ClaimDatum.beneficiary) = 28) refuses [PASC-EP-E008] expected a value operand here). Unblocking: PAS-27 proposal.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-037-cardano-foundation-template-upgradable-p",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no hashing, byte concat, or int-to-string construct exists on the locked surface. Unblocking: byte-op + crypto register decisions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-037-cardano-foundation-template-upgradable-p",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability present: FUNCTION SHA3-256/APPEND-BYTES exist (GRAMMAR \u00a76); the named residual is the decimal int-to-string rendering (the encode/rendering direction has no intrinsic).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-037-cardano-foundation-template-upgradable-p",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: state_token_name = sha3_256(seed txid || index) needs a hash, bytearray concatenation and int-to-string relations (CLG-15). Unblocking: CLG-29 proposal plus the crypto and encode classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-037-cardano-foundation-template-upgradable-p",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: byte concatenation, int-to-string and the sha3_256 family have no surface form (PAS-13/PAS-15(11)). Unblocking: byte-construction + crypto register decisions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-043-sundaeswap-v3-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 capability ATTESTED in the artifact itself: FUNCTION LT-BYTES (asset-class ordering, lines 765/767), SLICE-BYTES (684), APPEND-BYTES (522/680-695), INDEX-BYTES (587) and LENGTH-BYTES (822) are spelled; `cabol parse` on the artifact exits 0. No byte-op blocker.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-043-sundaeswap-v3-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: pool identifier derivation blake2b_256 + bytearray concat/drop (pool.ak:386-391) has no hash/serialise relations (CLG-15). Unblocking: CLG-29 proposal plus a crypto relation class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-043-sundaeswap-v3-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused. Byte-array ordering (compare_asset_class, 359-361, 684-692) stays unspellable: the byte views add no ordering (probe: datum`asset_policy < datum`asset_name refuses KARD-E2823; KRD-30 proposal keeps bytewise equality only). The pool-id derivation's concat/drop (365-391) is now spellable (bytes[`concat], bytes[`slice]), but it also needs the inputs view, int_to_ident (no encode direction) and blake2b_256, which stay unsanctioned. No flip.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 1: LIMITATIONS bullet sharpened + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-043-sundaeswap-v3-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the mint entry is wholly inexpressible; blake2b_256/bytearray ops and the asset-class ordering compare have no form (PAS-15(11)). Unblocking: PAS-27 proposal plus the crypto and value/mint classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-048-nebula",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the same paid_buyer leg's bytearray ops (take/compare, artifact comment at the .clog line 46) have no byte relation (probes: bytes_slice/4 and bytes_lt/2 refuse CLOG-E3008 unknown relation); the leg is also blocked by value flatten/find and list any/all relations in the bullet. Unblocking: CLG-29 proposal plus those classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-048-nebula",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the paid_buyer leg's CIP-68 label/type/trait matching names ByteArray ops (the referenced source takes, concatenates and drops byte strings, validation.ak:189/214/216/252) with no byte form (PAS-15(11); probes: Concat(...)/Take(...) in a require refuse [PASC-EP-E008] expected a value operand here). The leg is also blocked by its other classes in the bullet (exact value equality, lists, dict, Option, metadata reference input). Unblocking: PAS-27 proposal plus those classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-050-projected-nft-whirlpool",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the receipt-name scheme blake2b_256(bytearray.push(base, counter)) (hololocker.ak:428) is a single-byte append, i.e. concat with an integer-to-byte construction; concat landed but the integer-to-byte step is an Integer in a byte slot (bytes[`concat(x; bytes[`at(y;0)])] refuses KARD-E2833, argument 2 is Integer) and no encode view exists (bytes[`fromint(...)] refuses KARD-E2801). The other blockers stand: cbor.serialise and blake2b_256 have no function (KARD-E2905 unknown function) and the mint operands are unsanctioned per the bullet. Unblocking: an encode view plus the hash and serialise classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-053-cip-113-programmable-tokens-platform",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the 28-byte key-length check and bytearray_lt ordering legs are unspellable (ABA-20) and the redeemer key is unbindable; the whole artifact is a fail-closed record (ABA-22 rung b). Unblocking: a byte-op register decision (ABA-37 proposal), redeemer-field binding and the FAM-2 byte-literal decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-053-cip-113-programmable-tokens-platform",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 capability present and EXACT in the artifact: FUNCTION LENGTH-BYTES (the 28-byte key-length check, artifact line 309) and FUNCTION LT-BYTES (the covering-order legs, lines 326/331/362/432) are spelled; `cabol parse` on the artifact exits 0. The unit's residuals are other classes (utxo_ref one-shot, per-output Value legs, foreign-address node IOs).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-053-cip-113-programmable-tokens-platform",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the 28-byte redeemer key check and bytearray_lt strict ordering have no byte-length or byte-comparison relations (CLG-15 record-never-invent). Unblocking: byte builtins on the relation surface (CLG-29 proposal).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-053-cip-113-programmable-tokens-platform",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the round-1 and fix-round-1 wording) \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused (karda vector: empty). The byte-length fragment is spellable (bytes[`len(datum`seller)] = 28 checks green, exit 0; KRD-30 proposal), but the 28-byte check's operand is the redeemer key (blacklist_mint.ak:77) and the [tx;datum] policy channel cannot read the redeemer (`redeemer` refuses KARD-E2821; under anyValidator ctx`redeemer is readable, but this artifact does not use that route). bytearray_lt ordering stays unspellable (datum`asset_policy < datum`asset_name refuses KARD-E2823; computed bytes likewise). Other recorded blockers, each still refused: the input views (tx`inputs, tx[`inputs;`out_ref] refuse KARD-E2827) for the one-shot guard and node traversal, inline-datum extraction (tx[`inputs;`datum] refuses KARD-E2827), whole-mint/value inspection (only the scalar tx[`mint;`asset(`script;\"<literal hex name>\")] exists), and byte literals (no hex literal: 0x6e66 refuses KARD-E2801). No flip.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: blocker statements re-probed; LIMITATIONS + VERIFICATION provenance where a bullet carries the sentence)"
+  },
+  {
+    "unit_id": "CU-053-cip-113-programmable-tokens-platform",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the 28-byte key length (builtin.length_of_bytearray == 28) and bytearray_lt ordering have no form (PAS-15(11) family); the key is also a redeemer payload with no operand channel (PAS-13, PAS-15(3)). Unblocking: a byte-op register decision (PAS-27 proposal) plus a redeemer operand channel.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-056-cardano-swaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the sorted-pair ordering asset1 < asset2 and the sha2_256 beacon derivations have no bytestring spelling (ABA-20; probe: `<` on a key hash refuses [ABAS-E2207] ordering operands must both be Integer, Lovelace, or PosixTime; SHA256 refuses [ABAS-E2226] unknown function). Unblocking: ABA-37 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-056-cardano-swaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 capability present for the byte part: beacon-hash byte concatenation and the sorted-pair asset ordering are FUNCTION APPEND-BYTES and FUNCTION LT-BYTES comparisons (a fixture with APPEND-BYTES and LT-BYTES compiles, exit 0; the artifact itself describes both at its lines 49-53). The bullet's blocker is the mint/withdraw endpoints (valid_swap_output discipline) that cannot be hosted, not a byte operation.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-056-cardano-swaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.clog",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: sha2_256 pair/asset beacon derivations have no construct (crypto class); byte equality rides the bytewise decoded-payload joins. Unblocking: a byte/hash builtin register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-056-cardano-swaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the asset1<asset2 ordering over byte values stays unspellable (datum`asset_policy < datum`asset_name refuses KARD-E2823; the byte views add no ordering, KRD-30 proposal) and the sha2_256 beacon derivations have no function (KARD-E2905 unknown function). Concat itself is spellable (bytes[`concat], checks green). Unblocking: an ordering decision plus the hash class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-057-fluidswaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 recorded posture: the claim leg fails closed (ABA-22 rung b) \u2014 redeemer binding, hashing and signed-message framing byte algebra (concatenation, length prefix) are unsanctioned. Byte equality is not a blocker (two declared ByteString datum fields compare and compile, a_distinct_bytes_eq). Unblocking: byte-op + crypto + redeemer register decisions.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed)"
+  },
+  {
+    "unit_id": "CU-057-fluidswaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability ATTESTED in the artifact itself (FUNCTION LENGTH-BYTES/APPEND-BYTES); the cons-bytestring composition note stands as recorded.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-057-fluidswaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.clog",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: byte concat, length-prefix framing and double sha2_256 have no locked constructs. Unblocking: byte-construction + crypto register decisions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-057-fluidswaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the round-1 and fix-round-1 wording) \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused. Message framing is spellable in part (bytes[`concat], bytes[`slice], bytes[`len] over admissible byte operands; KRD-30 proposal). The real remaining forms, each probed: the encode direction (length-prefix int-to-bytes: bytes[`fromint(...)] refuses KARD-E2801 unknown byte view); the hashes (sha2_256, keccak_256 refuse KARD-E2905 unknown function) and secp256k1-ECDSA verification (KARD-E2905); and redeemer-carried preimage/message operands (`redeemer` refuses KARD-E2821 in the [tx;datum] channel). The earlier \"dyadic or\" blocker was wrong: scalar | checks and compiles (exit 0), and is dropped. The claim arm stays dropped. No flip.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: blocker statements re-probed; LIMITATIONS + VERIFICATION provenance where a bullet carries the sentence)"
+  },
+  {
+    "unit_id": "CU-057-fluidswaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: bytearray.concat/length framing algebra has no form (PAS-15(11)); no ByteArray type (PAS-15(10)). Unblocking: a ByteArray field-type + byte-builtin register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-060-pyth-crosschain-cardano-components",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the binary Wormhole framing parse and any byte-array literal spelling do not exist (ABA-20; FAM-2/ABA-16), so message verification cannot be stated. Unblocking: ABA-37 proposal plus the crypto class and the literal decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-060-pyth-crosschain-cardano-components",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: no byte-slice framing comparison and no ed25519 (or other) crypto relation, so per-message verification (pyth_price.ak:27-38) is unrenderable (CLG-15). Unblocking: CLG-29 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-060-pyth-crosschain-cardano-components",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the round-1 and fix-round-1 wording) \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused (KARD-E2832: it applies no purpose combinator). Byte-level slicing and big-endian decode are spellable over admissible byte operands (bytes[`slice], bytes[`at], bytes[`int]; KRD-30 proposal). Real remaining forms, each probed: signature verification has no function (KARD-E2905 unknown function); and the entry shape \u2014 the module needs a certifying and a rewarding endpoint but exactly one purpose combinator is allowed per artifact (an artifact applying certifyingValidator and rewardingValidator refuses KARD-E2831; KRD-05). The earlier \"no certifying combinator\" claim was wrong: certifyingValidator[BankDatumV1.BankDatum; p] checks and compiles (exit 0; src/karda/lib/PlutusV3.karda:79) and is dropped. No flip.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: blocker statements re-probed; LIMITATIONS + VERIFICATION provenance where a bullet carries the sentence)"
+  },
+  {
+    "unit_id": "CU-062-payment-subscription",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.karda",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 accepted (terminal): the prefix concat/drop fragments landed (R4BS byte views); the 'subscription' literal stays the KRD-12/FAM-2 open decision \u2014 token-name constant documentation-only.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-063-zklogin-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the whole policy is a fail-closed reject-all; the byte split is one of its unspellable legs (ABA-20; probes: SLICE and CONCAT refuse [ABAS-E2226] unknown function). Unblocking: ABA-37 proposal plus the composite-verifier class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-063-zklogin-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 STALE citation corrected (R4BS): FUNCTION SLICE-BYTES + BYTES-TO-INTEGER exist (cd0eadb06 2026-06-15); the leg's residual is the Groth16 composite-verifier gap (CBL-28(b)), not a missing slice intrinsic.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS sharpening, committed 58bd09612/169bb5d67: stale FUNCTION-catalogue citation corrected)"
+  },
+  {
+    "unit_id": "CU-063-zklogin-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the Groth16 leg's byte-split and big-endian decode have no construct (CLG-15); the leg is carried fail-closed. Unblocking: CLG-29 proposal plus the composite-verifier class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-063-zklogin-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.karda",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 accepted (terminal): the 16-byte split and big-endian widening are now spellable (bytes[`slice(x;16;32)] + bytes[`int(x)], KRD-30 proposal); the leg stays unrendered \u2014 its consumer is the Groth16 composite-verifier class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-063-zklogin-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no bytestring slicing or big-endian decode (beyond PAS-15) \u2014 dropped, moot under the key-hash coarsening. Unblocking: byte-op register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-082-wingriders-parsing-comparison",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the share_class_asset_name sha3_256 derivation with byte concatenation has no construct (CLG-15; CU-108 name-derivation gap). Unblocking: CLG-29 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-082-wingriders-parsing-comparison",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 accepted-row posture plus the landed form: the share_class_asset_name concat fragment is now spellable (bytes[`concat(x;y)], KRD-30 proposal); sha3_256 still has no primitive (KRD-15(5)), so the derivation stays unspellable. The accepted artifact stays byte-frozen.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 1: LIMITATIONS bullet sharpened + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-086-parameter-validation",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: byte-array literals, bytearray.concat and builtin.integer_to_bytearray have no locked spelling (FAM-2 open, ABA-16/ABA-20). Unblocking: the FAM-2 literal decision + a byte-op register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-086-parameter-validation",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability present: byte-concat computation is expressible (APPEND-BYTES/BLAKE2B builtins); the residual is the absent policy consumer (output introspection, CBL-25).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-086-parameter-validation",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.clog",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no bytearray surface and no minting_script head construct. Unblocking: byte-construction register decision + the module-head class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-086-parameter-validation",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused \u2014 the library row has no entry to register (KRD-03/KRD-05); bytearray.concat landed (R4BS byte views); integer_to_bytearray (the encode direction) has no spelling and blake2b_224 stays the crypto class.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS sharpening, committed 58bd09612: LIMITATIONS + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-086-parameter-validation",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: function declarations (PAS-15(7)), ByteArray concat and integer_to_bytearray have no locked-surface form (PAS-15(11)). Unblocking: byte-builtin + function-form register decisions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-088-linked-list",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: no bytearray/asset-name values, so node-namespace take/drop and the key_fits_between ordering are unspellable (ABA-20). Unblocking: ABA-37 proposal plus an asset-name/Option value class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-088-linked-list",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability present: bytes-slice/ordering/equality spellings exist (SLICE-BYTES/LT-BYTES/EQ-BYTES); the node-namespace legs' residual is asset-name reading (the value class).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-088-linked-list",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.clog",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no bytes-slice or bytes-ordering construct on the surface. Unblocking: a byte-op register decision (CLG-15 gap recording).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-088-linked-list",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused \u2014 KARD-E2832 library-only module (KRD-17 no-export posture); take/drop landed as the byte views (KRD-30 proposal); the helpers still need the traversal/Value/constructor-dispatch classes.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS sharpening, committed 58bd09612: LIMITATIONS + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-088-linked-list",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: byte-array ordering (key_fits_between), bytearray.take/drop/length/concat are PAS-15(11) capability gaps \u2014 record, never spell. Unblocking: a PAS-15(11) amendment (a register decision).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-095-mesh-nft-minting-machine",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no bytestring concat/count rendering (per-leg REJECT, ABA-22 rung b). Unblocking: byte-op register decision + the value/transaction-scan classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-095-mesh-nft-minting-machine",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability present except the encode direction: concat/hash exist; the named residual is the integer-to-bytes spelling plus the CBL-30(3) parameter relocation.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-095-mesh-nft-minting-machine",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.clog",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: byte concat + int-to-bytes have no surface form. Unblocking: byte-construction register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-095-mesh-nft-minting-machine",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the round-1 and fix-round-1 wording) \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused (karda vector: empty). Concat landed (bytes[`concat], KRD-30 proposal). True remaining forms, each probed: (1) mint access is scalar only \u2014 tx[`mint;`asset(`script;\"6e6674\")] checks green, but the token name must be a string literal (a computed name refuses KARD-E2801 'expected the token name string in the mint view') and the whole tx`mint refuses KARD-E2827, so the source's computed collection_name ++ \" (\" ++ convert_int_to_bytes(count) ++ \")\" has no mint-view spelling; (2) the encode direction (bytes[`fromint(...)] refuses KARD-E2801); (3) the input and foreign inline-datum views (tx`inputs and tx[`inputs;`datum] refuse KARD-E2827); (4) redeemer: in the [tx;policy] mintingValidator channel `redeemer` refuses KARD-E2821, while under anyValidator ctx`redeemer is readable (constrTag[ctx`redeemer] checks green) but projecting a redeemer field to bytes fails emission (locked_surface: emit_as_rawbytes on a non-bytes operand) and script info must be narrowed first (KARD-E2903/E2905). The minting combinator is live (mintingValidator[BankDatumV1.BankDatum; p] checks green; sections/karda.md:1113-1123); the earlier lead blocker \"no combinator\" is dropped.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: blocker statements re-probed; LIMITATIONS + VERIFICATION provenance where a bullet carries the sentence)"
+  },
+  {
+    "unit_id": "CU-095-mesh-nft-minting-machine",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no byte concatenation or int-to-bytes form (PAS-15(11)/(12) family); the minted token's name identity is unconstrained. Unblocking: byte-construction register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-103-opshin-example-liquidity-pool",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: token-name byte slice 16:32 big-endian expiry decode has no surface (no input/value access either, ABA-08). Unblocking: byte-op + value-access register decisions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-103-opshin-example-liquidity-pool",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability present: slice/ordering spellings exist; the license leg's residual is the value-access class (input enumeration, the inner-map gap).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-103-opshin-example-liquidity-pool",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the license expiry decode (token-name bytes[16:32], big-endian) has no byte-slicing/decode construct (CLG-15; CU-108 name-derivation gap). Unblocking: CLG-29 proposal.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-103-opshin-example-liquidity-pool",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.karda",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 accepted (terminal): the 16:32 slice + big-endian decode landed (R4BS byte views, KRD-30 proposal); the license leg still blocks on the input/value-access class and the validity upper-bound record.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-103-opshin-example-liquidity-pool",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the license gate needs byte-slice (token-name bytes 16:32) and big-endian decode, which have no form (PAS-15(11)), besides input-by-index. Unblocking: PAS-27 proposal plus the positional-input class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-106-opshin-example-micropayments",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the round-1 and fix-round-1 wording) \u2014 named residual: the signed message is the decimal str(amount)+str(nonce). The FUNCTION catalogue carries INTEGER-TO-BYTES and APPEND-BYTES but no integer-to-decimal-string builder (probe: FUNCTION INTEGER-TO-STRING refuses [BE-CODEGEN] Builtin INTEGER-TO-STRING not yet mapped; catalogue read). The verification builtin itself exists: FUNCTION VERIFY-ED25519-SIGNATURE(WS-PUBKEY, WS-MESSAGE, WS-SIGNATURE) compiles (exit 0, UPLC contains verifyEd25519Signature), so the earlier \"arbitrary-message ed25519 gap\" is dropped. The missing pieces are the decimal message construction and the key operand: the datum key is a 28-byte PAYMENT-KEY-HASH, not the 32-byte verification key the batch path would need (unit bullets; artifact comments lines 109-114), plus the payment-batch list traversal (CBL-25).",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: blocker statements re-probed; LIMITATIONS + VERIFICATION provenance where a bullet carries the sentence)"
+  },
+  {
+    "unit_id": "CU-106-opshin-example-micropayments",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: decimal-string message construction (str(amount)+str(nonce), lines 123-127, 131-135) has no construct, and only tx_signer/2 signatory membership exists for signatures (CLG-15). Unblocking: CLG-29 proposal plus the signature class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-106-opshin-example-micropayments",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 the decimal message str(amount)+str(nonce) has no string-formatting or encode spelling (bytes[`fromint(...)] refuses KARD-E2801 unknown byte view) and the signature verification has no function (KARD-E2905: calls apply lambdas defined in the artifact, no global fallback); byte concat itself is spellable (bytes[`concat], checks green). Same shape as the three censused CU-106 siblings. No flip.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-106-opshin-example-micropayments",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the ed25519 signature over str(amount)+str(nonce) needs int-to-string rendering and byte concatenation, neither of which has a form (PAS-15(11)); the sole signature form is SignedBy over signatories. Unblocking: PAS-27 proposal plus the signature class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-108-opshin-example-nft-minting-policy",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: bytestring concatenation and index-to-byte construction are unsanctioned (ABA-20). Unblocking: byte-op register decision + the helper-function class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-108-opshin-example-nft-minting-policy",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the round-1 and fix-round-1 wording) \u2014 STALE citation corrected (R4BS): the FUNCTION catalogue carries APPEND-BYTES/SLICE-BYTES/INDEX-BYTES/INTEGER-TO-BYTES (fixture probe compiles, exit 0). The artifact already uses MINTING-POLICY-OF and SCRIPT-PURPOSE. MINTING, so no minting-host form is missing (the earlier \"minting-host form\" residual is dropped). The derivation leg's residual is the initial-spend membership: INSPECT TALLYING projects input outRefs only for SELECT UTXO-REFERENCE constants and the seed is redeemer-supplied (unit bullet 3), plus single-name mint enumeration (bullet 2).",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: blocker statements re-probed; LIMITATIONS + VERIFICATION provenance where a bullet carries the sentence)"
+  },
+  {
+    "unit_id": "CU-108-opshin-example-nft-minting-policy",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.clog",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: byte concatenation and integer-to-byte conversion have no construct. Unblocking: byte-construction register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-108-opshin-example-nft-minting-policy",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused (karda vector: empty). Indexing (bytes[`at]), binary decode (bytes[`int]) and concat (bytes[`concat]) landed (KRD-30 proposal), but at and int return an Integer, so the integer-to-single-byte construction that bytes([ref.idx]) needs is still missing: bytes[`concat(datum`asset_name;bytes[`at(\"a\";0)])] refuses \"KARD-E2833 line 3, column 22-line 3, column 67: the byte views consume byte values \u2014 a declared bytes-shaped datum field (bytes / pub_key_hash / script_hash), a quoted-string byte operand, or another byte view's byte result; argument 2 of bytes[`concat(\u2026)] is Integer (the byte domain is not an integer width, KRD-09)\" and the same for bytes[`int(...)] as argument 2; bytes[`fromint(...)] refuses KARD-E2801 (unknown byte view). Unblocking: an encode view (integer to a single or fixed-width byte string). True remaining forms besides it, each probed: (1) per-input out_ref access (tx`inputs and tx[`inputs;`out_ref] refuse KARD-E2827); (2) the minted token name is computed from the redeemer's TxOutRef, but the mint view takes only a string-literal name (a computed name refuses KARD-E2801) and the whole tx`mint refuses KARD-E2827; (3) purpose/own-policy discrimination: script info cannot be passed to a call (KARD-E2905) or read unnarrowed under anyValidator (KARD-E2903); (4) the redeemer TxOutRef payload: the [tx;policy] mintingValidator channel is redeemer-blind (`redeemer` refuses KARD-E2821), whereas under anyValidator ctx`redeemer is readable (constrTag[ctx`redeemer] checks green) \u2014 the missing piece is the payload projection to bytes (first constrFields ctx`redeemer fails emission: locked_surface: emit_as_rawbytes on a non-bytes operand). The minting combinator is live (mintingValidator[BankDatumV1.BankDatum; p] checks green; sections/karda.md:1113-1123).",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed; LIMITATIONS suffix corrected)"
+  },
+  {
+    "unit_id": "CU-108-opshin-example-nft-minting-policy",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 recorded posture: no byte concatenation and no index-to-byte construction (PAS-15(11)); no computed-byte-string comparison form. Arithmetic is not absent: a dynamic MOD in a canonical integer operand slot checks and compiles (p_arith_slot: `ok:` then `stamp=[RESIDUAL-SC] ok`); the residual is byte construction. Unblocking: byte-construction register decision.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed)"
+  },
+  {
+    "unit_id": "CU-113-opshin-example-wrapped-token",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no mint-value access, no bytestring concatenation. Unblocking: the mint view + byte-construction register decisions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-113-opshin-example-wrapped-token",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 recorded posture: byte concatenation (the computed \"w\"+token_name) has no surface construct (probe: bytes_concat/3 refuses CLOG-E3008 unknown relation). The tx mint field is exposed: tx_mint(<28-byte policy>, \"77\", 1) checks and compiles (l_mint: manifest, exit 0; compile `stamp=[RESIDUAL-SC] ok`); whatever source-specific selection the unit still needs is not re-derived here. Unblocking: byte-construction register decision (CLG-29 proposal).",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed)"
+  },
+  {
+    "unit_id": "CU-113-opshin-example-wrapped-token",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused \u2014 dual-purpose endpoint logic (KRD-03/KRD-05); concatenation landed (R4BS byte views); the tx-mint view, own-policy/address derivation and traversal views stay the unblocking stage.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS sharpening, committed 58bd09612: LIMITATIONS + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-113-opshin-example-wrapped-token",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: Value/mint lookups (PAS-15(12)) and byte concat (PAS-15(11)) below the surface. Unblocking: the mint view + byte-construction register decisions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-114-steak-protocol",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the sha2_256 block hash over concatenated bytes and the committed-signature reveal are unspellable (ABA-20 crypto-predicate gap). Unblocking: ABA-37 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-114-steak-protocol",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 capability present: the artifact spells FUNCTION INTEGER-TO-BYTESTRING(TRUE, 0, ...) (line 664) and APPEND-BYTES; the bullet's residual is the width-0 minimal-encoding reading (an elected value of 0 would diverge, fail-closed), not a missing form.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-114-steak-protocol",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the 32-byte lengths among the datum-list bounds have no byte-length relation (probe: bytes_length/2 refuses CLOG-E3008); the bullet's primary blockers are list surgery and size relations (CLG-11/CLG-15). Unblocking: CLG-29 proposal plus a list class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-114-steak-protocol",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.karda",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 accepted (terminal): concatenation landed (R4BS byte views); bytes_big_from_unsigned_int (encode) has no spelling; sha2_256 block-hash and CBOR serialization stay the crypto/serialization classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-114-steak-protocol",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 recorded posture: no concat or serialise forms (PAS-13, PAS-15(11)). The earlier \"arithmetic forms\" absence claim is dropped (a dynamic MOD in a canonical integer operand slot checks and compiles, p_arith_slot); the unit's remaining arithmetic needs are not re-derived here. Unblocking: byte-construction + serialization register decisions.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed)"
+  },
+  {
+    "unit_id": "CU-128-muesliswap-pool-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the license token-name-to-integer decode has no byte form (ABA-20; probes: SLICE/CONCAT refuse [ABAS-E2226]) besides the indexed input access. Unblocking: ABA-37 proposal plus the positional-input class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-128-muesliswap-pool-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 capability present for the decode: FUNCTION BYTES-TO-INTEGER compiles (fixture probe, exit 0). The bullet's base-256 name decode is blocked by its operand: runtime-index input selection and single-token-name enumeration. Fail-open as recorded.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-128-muesliswap-pool-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the bsToInteger byte decode, positional txInputs !! licenseIndex and the value-map lookup have no constructs (CLG-15; probe: bytes_slice/4 refuses CLOG-E3008). Unblocking: CLG-29 proposal plus the positional and value classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-128-muesliswap-pool-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the round-1 and fix-round-1 wording) \u2014 accepted-row posture plus the landed form: the big-endian bsToInteger decode has a spelling (bytes[`int(x)], KRD-30 proposal), but its operand here is a token name read from a per-value map, which has no view (tx[`value;`token_name] refuses KARD-E2827), and the license input is selected by a redeemer-carried index with no input view (tx`inputs refuses KARD-E2827). The fence stays unspellable. The accepted artifact stays byte-frozen.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: blocker statements re-probed; LIMITATIONS + VERIFICATION provenance where a bullet carries the sentence)"
+  },
+  {
+    "unit_id": "CU-128-muesliswap-pool-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the hasNoInputFromBatcher isolation scan needs a list scan, inline-datum decode and a bytes comparison (PAS-15(6)/(8)/(10)/(11)); the byte-comparison component has no form. Unblocking: PAS-27 proposal plus the scan classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-132-cardano-options-catalyst-milestone",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 1 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the sha2_256/byte-concat token-name derivation (:45-47) has no construct (CLG-15). Unblocking: CLG-29 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-132-cardano-options-catalyst-milestone",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 recorded posture: expected_token_name sha2_256(output_index_byte || tx_id) needs byte concatenation, which has no form (PAS-15(11); probe: Concat(...) in a require refuses [PASC-EP-E008] expected a value operand here), and a hash over an OutputReference, which PAS-13 does not bound beyond redeemer payload checks. Unblocking: PAS-27 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-149-plutus-apps-use-case-sealed-bid-auction",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the sha2_256 seal chain packInteger/hashInteger/sealBid has no crypto predicate or byte form (ABA-20). Unblocking: ABA-37 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-149-plutus-apps-use-case-sealed-bid-auction",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 named residual, not re-derived here: the bullet says sha2_256 over packInteger's sign-byte little-endian packing has no builtin. The FUNCTION catalogue carries INTEGER-TO-BYTES(big-endian, width, value) (first argument Boolean; FUNCTION INTEGER-TO-BYTES(TRUE, 1, 5) compiles, c_bytes_fixed: `Wrote cbf.uplc`, exit 0) and APPEND-BYTES, so the fixed-width part has a carrier; the arbitrary-precision variable-width packing and the sha2_256 spelling were not probed here. The bullet stands as recorded; a cabol lane should re-check it against the catalogue.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed)"
+  },
+  {
+    "unit_id": "CU-149-plutus-apps-use-case-sealed-bid-auction",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: sha2_256 . packInteger over the revealed integer has no locked relation (FC06 sha256_eq is pre-lock only; CLG-15; probe: blake2b_256/2 refuses CLOG-E3008). Unblocking: CLG-29 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-149-plutus-apps-use-case-sealed-bid-auction",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the packInteger encode has no spelling (bytes[`fromint(...)] refuses KARD-E2801 unknown byte view) and sha2_256 has no function (KARD-E2905 unknown function); both reveal operands are carrierless per the bullet. Unblocking: an encode view plus a hash class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-149-plutus-apps-use-case-sealed-bid-auction",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the sign-byte packInteger and sha2_256(packInteger n) have no byte-string field or hash-of-integer construct (PAS-04/PAS-13). Unblocking: PAS-27 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-153-plutus-apps-use-case-uniswap",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 STALE citation corrected (R4BS): FUNCTION LT-BYTES/LE-BYTES exist (attested CU-043); the leg's residual is the operand class (policy-map enumeration).",
+    "provenance": "no artifact change \u2014 note refresh (R4BS sharpening, committed 58bd09612/169bb5d67: stale FUNCTION-catalogue citation corrected)"
+  },
+  {
+    "unit_id": "CU-161-plinth-plutarch-comparison-smart-tokens-",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 capability present for the byte part: the node-ordering legs nodeKey < currCS < nodeNext compare currency-symbol bytes, which is FUNCTION LT-BYTES (compiles, exit 0). The bullet's blocker is the proof-driven directory-node walk (checkTransferLogicAndGetProgrammableValue, unrendered), not a byte operation.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-213-cardano-masterpiece",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no bytes slice/concat/length or bytestring literals (ABA-16). Unblocking: the FAM-2 literal decision + a byte-op register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-213-cardano-masterpiece",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability ATTESTED in the artifact (INDEX-BYTES/REPLICATE-BYTE/APPEND-BYTES in accepted CU-213); the CIP-68 image leg's residual is the recorded policy gap (policy-content, not expressibility).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-213-cardano-masterpiece",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.clog",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no byte/hash builtins (bytes.concat/slice/length named by source). Unblocking: a byte/hash builtin register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-213-cardano-masterpiece",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.karda",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 accepted (terminal): the std.bytes.slice byte-equality fragment landed (R4BS byte views, KRD-30 proposal); LeafNode.edit still blocks on the reference-input traversal and cidV1Raw crypto classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-213-cardano-masterpiece",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the genesis datum checks need byte hashing and concatenation, the CID arithmetic needs replicateByte construction, and the rect walk needs byte slicing (PAS-15(6),(7),(11); probe: Concat(...)/Take(...) in a require refuse [PASC-EP-E008] expected a value operand here). Unblocking: PAS-27 proposal plus the loop and function classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-225-hydrozoa",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the byte-string prefix tests are unspellable (ABA-20; probes: SLICE/CONCAT refuse [ABAS-E2226]); every redeemer leg also needs reference inputs, iteration and ed25519. Unblocking: ABA-37 proposal plus those classes.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-225-hydrozoa",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 capability present for the byte part: the CIP-67 prefix check is a FUNCTION SLICE-BYTES comparison (catalogue; fixture probe compiles). The bullet's blocker is the reference/spent-input Value scan, replaced by a holder-address census (disclosed substitution).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-225-hydrozoa",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.karda",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 the take(4) fragment is spellable now: bytes[`slice(datum`asset_name; 0; 4)] = \"abcd\" checks green (exit 0; KRD-30 proposal). The CIP-67 prefix bytes 01349900/012be4e0 are hex byte values and no hex literal exists (0x6e66 refuses KARD-E2801; only quoted-string text operands do, KRD-12), and the token names come from a Value with no traversal view. No flip.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 2: LIMITATIONS bullet sharpened + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-225-hydrozoa",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.pascard",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the take(4) == hex\"01349900\" CIP-67 test has no byte form (PAS-15(11); probe: Concat(...)/Take(...) in a require refuse [PASC-EP-E008] expected a value operand here) besides the reference-input accessor. Unblocking: PAS-27 proposal plus the reference-input class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-226-bifrost-bridge",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.clog",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: bytearray.concat/serialise_data gapped (address equality is the relation class). Unblocking: byte-construction + serialization register decisions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-226-bifrost-bridge",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused \u2014 ONE tri-purpose validator (KRD-05) + the withdrawals view; concat landed (R4BS byte views); the sha256d/BIP-322 crypto machinery stays the unblocking stage.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS sharpening, committed 58bd09612: LIMITATIONS + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-228-scalus-merkle-tree",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.abas",
+    "disposition": "accepted",
+    "note": "R4BS fix round 3 (2026-10-13): bytestring-ops census row \u2014 corrected record (supersedes the earlier wording) \u2014 recorded posture: no length read, indexing, slicing or append exists (ABA-20 gap table). A byte-string type is not the blocker: DIM Probe AS ByteString with a quoted-text assignment and equality checks and compiles (a_bytes_plain: `ok:` then `stamp=[RESIDUAL-SC] ok`). Unblocking: a byte-op register decision.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS fix round 3: blocker statement re-probed)"
+  },
+  {
+    "unit_id": "CU-228-scalus-merkle-tree",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.cabol",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 capability ATTESTED in the artifact itself: FUNCTION LENGTH-BYTES computes the level count (artifact comments lines 82-95; `cabol parse` exits 0); the bullet claims no byte gap.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-228-scalus-merkle-tree",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.clog",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no bytestring length/index/slice/append forms attested. Unblocking: a byte-op register decision (CLG-15).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-228-scalus-merkle-tree",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused \u2014 KARD-E2832 library-only module (KRD-17 no-export posture); all four named builtins landed as the byte views (len/at/slice/concat, KRD-30 proposal); blake2b_256 and the library-module form stay the unblocking stage.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS sharpening, committed 58bd09612: LIMITATIONS + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-228-scalus-merkle-tree",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: lengthOfByteString/indexByteString/sliceByteString/appendByteString untranslated \u2014 no ByteString type or byte-builtin form (PAS-15(10)). Unblocking: a ByteString-type + byte-builtin register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-229-scalus-merkle-patricia-forestry",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.abas",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no hash or bytestring builtin spelling (ABA-20; the CU-086 record). Unblocking: byte-op + crypto register decisions.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-229-scalus-merkle-patricia-forestry",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.cabol",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 capability present with the fail-closed corner pinned: a short Branch neighbors string faults SLICE-BYTES (the recorded runtime corner).",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-229-scalus-merkle-patricia-forestry",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.clog",
+    "disposition": "accepted",
+    "note": "R4BS fix round 2 (2026-10-13): bytestring-ops census row \u2014 recorded posture: the whole-policy gap names blake2b_256 and bytestring builtins as missing relations (CLG-15; probes: bytes_slice/4 and bytes_concat/3 refuse CLOG-E3008). Unblocking: CLG-29 proposal plus the crypto class.",
+    "provenance": "no artifact change \u2014 correct posture"
+  },
+  {
+    "unit_id": "CU-229-scalus-merkle-patricia-forestry",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.karda",
+    "disposition": "recorded-gap",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded-gap (terminal, 2026-10-13): the artifact stays refused \u2014 KARD-E2832 library-only module (KRD-17 no-export posture); length/index/slice/append landed as the byte views; cons (single-byte prepend, no byte-literal operand) has no spelling and the module form stays the unblocking stage.",
+    "provenance": "no artifact change \u2014 note refresh (R4BS sharpening, committed 58bd09612: LIMITATIONS + VERIFICATION provenance)"
+  },
+  {
+    "unit_id": "CU-229-scalus-merkle-patricia-forestry",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.pascard",
+    "disposition": "accepted",
+    "note": "R4BS (2026-10-13): bytestring-ops census row \u2014 recorded posture: no ByteString type or byte-builtins (append/slice/cons/index/length) \u2014 PAS-15(10); all trie byte surgery untranslatable. Unblocking: a ByteString-type + byte-builtin register decision.",
+    "provenance": "no artifact change \u2014 correct posture"
+  }
+]

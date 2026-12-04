@@ -1,0 +1,132 @@
+' unit-id: CU-103-opshin-example-liquidity-pool
+' corpus-row: CC-0103
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/liquidity_pool.py
+' source-sha256: 5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0103-adabasic
+' reviewer: queued
+
+' OpShin AMM liquidity pool (examples/smart_contracts/
+' liquidity_pool.py, spending validator): a pool UTxO whose datum is
+' a PoolState of immutable params (token_a, token_b, pool NFT, LP
+' token; ImmutablePoolParams, :163-169), upgradeable params (fee
+' Fraction, auth NFT, license policy id, last applied proposal id;
+' UpgradeablePoolParams, :172-179), the total LP supply
+' (global_liquidity_tokens), and the spent-for output reference
+' (PoolState, :181-188). The redeemer is one of AddLiquidity,
+' RemoveLiquidity, SwapAsset, PoolUpgrade (PoolAction, :323,
+' CONSTR_ID 2, 3, 1, 4). Every add/remove/swap must be licensed: the
+' input at the redeemer's license_input_index must carry a license
+' token whose name bytes 16:32 encode the expiry, and the validity
+' range must lie entirely before it (check_valid_license_present,
+' :333-345; applied at :627-631 and :634-638). Add/Remove recompute
+' the deposit/burn amounts in exact fractions and require the LP
+' mint/burn to be exactly the computed amount
+' (check_change_liquidity, :348-437; applied at :632); Swap applies
+' the fee'd constant-product trade and forbids any LP minting
+' (check_swap, :440-524; applied at :639); PoolUpgrade consumes a
+' governance tally referenced by the redeemer and rewrites the
+' upgradeable params or the pool address (check_upgrade, :527-595;
+' applied at :641).
+
+' Expressible subset, mapped: the Spending-purpose assert
+' (get_spending_purpose, :604-607; applied at :615) is the SPENDING
+' CONTEXT line (LD-A3 binds the spent UTxO and rejects a non-Spending
+' purpose there); own_datum_unsafe plus check_integrity(datum)
+' (:618-619) is the typed DIM below (a missing or malformed datum
+' rejects at the DIM, CU-112 mapping); the redeemer isinstance
+' ladder (:626-643) is the SELECT CASE, with CASE ELSE mirroring the
+' source's assert False "Unknown redeemer" (:642-643);
+' check_integrity(redeemer) (:617) has no equivalent, and malformed (probe ABA-20-recursion.abas)
+' redeemers reject at the CASE dispatch instead (CU-105 precedent).
+
+' Fail-closed legs (ABA-22(b)), one REJECT per action: every action
+' body needs machinery this surface does not have, and accepting on
+' the decode alone would authorize exactly the unverified pool state
+' transitions the source exists to police. check_valid_license_present
+' needs input selection by redeemer index, a value lookup under the
+' license policy id, token-name byte slicing 16:32 with a big-endian
+' unsigned decode, and the validity range's upper bound against the
+' expiry (:333-345) -- there is no input/value access (ABA-08), no
+' bytestring slicing or numeric decode (ABA-16), and no full
+' validity interval spelling (ABA-20). check_change_liquidity needs
+' fraction arithmetic, value add and >= across policy/token dicts, a
+' mint-value check of the exact LP amount, output address equality,
+' and output-datum equality with the rebuilt PoolState (:348-437);
+' check_swap adds the fee'd constant-product trade and a no-LP-mint
+' scan of the mint (:440-524); check_upgrade needs the tally input,
+' integrity over the proposal, union dispatch on its three fields,
+' and output value/datum continuity (:527-595, with the source's own
+' dummy winning_tally_result at :203-221). None of this is
+' expressible: general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas but cannot carry this tally),
+' and there is no transaction input, output, or mint access beyond the sanctioned projections (probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas), no value or datum comparison
+' beyond the at-least predicates that spell (probe ABA-20-value-predicate.abas), no integer operators beyond those that spell (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas),
+' and no Redeemer record-field access beyond variant selection (scalar key views spell per probe ABA-08-redeemer-key-view.abas)
+' (ABA-12, ABA-20). Also unrenderable: the own-input cross-check of
+' the redeemer's pool_input_index against the purpose's out_ref
+' (:620-623) and the own-output selection (:625); the SPENDING
+' CONTEXT line binds the actually-spent UTxO instead.
+
+' Schema note: USES PoolStateDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern, CU-105 precedent; no
+' schema products resolve at this base). Shape mirrors the source
+' datum (PoolState, :181-188) through its nested params records
+' (:163-169, :172-179): TokenA, TokenB, PoolNft, PoolLpToken, Fee,
+' AuthNft, LicensePolicyId, LastAppliedProposalId,
+' GlobalLiquidityTokens, SpentFor. All stay in the datum type (they
+' are the source's fields) but none is read here: their only
+' consumers are the fail-closed legs.
+
+' Net acceptance relation: strictly stronger. This validator accepts
+' nothing; the source accepts add/remove/swap executions that carry
+' a valid license and satisfy its fraction-exact mint, value, and
+' datum-continuity checks, and upgrades that match the tally
+' proposal. It is a fail-closed record of the owed policy and must
+' not be deployed in the source's place.
+
+CONTRACT FamilyOpshinLiquidityPool
+TARGET PlutusV3
+USES PoolStateDatumV1
+
+VALIDATOR LiquidityPool
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the pool state mirrors the source's
+    ' own_datum_unsafe plus check_integrity (:618-619); a missing or
+    ' malformed datum rejects here, before any redeemer arm.
+    DIM PoolState AS PoolStateDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE AddLiquidity
+            ' License check plus the fraction-exact deposit and
+            ' LP-mint checks (:333-345, :348-437; applied at
+            ' :627-632) need input/value/mint/output machinery this
+            ' surface lacks; fail closed rather than mint LP against (probe ABA-08-ctx-outputs.abas)
+            ' an unverified deposit.
+            REJECT "add liquidity cannot be verified"
+        CASE RemoveLiquidity
+            ' Same legs for the burn direction (:348-437; applied at
+            ' :632); fail closed rather than authorize an unverified
+            ' burn against the pool.
+            REJECT "remove liquidity cannot be verified"
+        CASE SwapAsset
+            ' License check plus the fee'd constant-product trade
+            ' (:333-345, :440-524; applied at :634-639); fail closed
+            ' rather than settle an unverified swap.
+            REJECT "swap cannot be verified"
+        CASE PoolUpgrade
+            ' Tally consumption and the upgrade's value/datum
+            ' continuity (:527-595; applied at :641); fail closed
+            ' rather than rewrite pool parameters unverified.
+            REJECT "pool upgrade cannot be verified"
+        CASE ELSE
+            ' The source's own else-arm (:642-643) fails unknown
+            ' redeemers.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,21 @@
+(** Purpose line copied from examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+    (`purpose spending`). No existing PasCard program declares rewarding.
+
+    r2 locked-surface rewrite (lane 88, item 4): same check, locked
+    spelling (uses PlutusV3, RewardingScript cast, RewardCredIs on the
+    ScriptInfo). *)
+program RewardGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash =
+    PaymentKeyHash('72727272727272727272727272727272727272727272727272727272');
+var
+  Rwd: PlutusV3.RewardingScript;
+begin
+  Rwd :=
+    ctx.ScriptInfo as PlutusV3.RewardingScript;
+  require(RewardCredIs(ctx.ScriptInfo, target));
+  accept;
+end.

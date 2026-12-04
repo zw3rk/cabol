@@ -1,0 +1,21 @@
+{
+  "head": "1fce99ef4757a170685cc6d7a4cf29f9f2e31d8a",
+  "command": [
+    "timeout",
+    "--kill-after=30s",
+    "1500s",
+    "make",
+    "test-live-d123-composition",
+    "D123_TEST_ARGS=-only-test \"live-d123-composition:13:r4 identity cardalog fc04\" -only-test \"live-d123-composition:29:vector success retains exact process evidence\" -only-test \"live-d123-composition:30:vector signal retains evidence without becoming rejection\" -only-test \"live-d123-composition:31:vector missing program retains failure evidence\""
+  ],
+  "started_at": "2026-09-08T03:29:19.730544+00:00",
+  "status": "finished",
+  "log": "/private/tmp/cabol-completion-20260908/rp01-stage-labelled-r4.log",
+  "environment": {
+    "CABOL_D123_KEEP_OUTPUTS": "1",
+    "OUNIT_RUNNER": "sequential"
+  },
+  "exit": 0,
+  "elapsed": 239.06398795824498,
+  "sha256": "65bfe72e9a1681b2bf2a327739b1b1bce290aa9a2dbbc2b59f7f30e34b4a652b"
+}

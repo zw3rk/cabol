@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0007",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "a2dbba4433bf84b7525823ddd56c3420b6c6b646",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "ANNOUNCE_WINNER payout/output legs inexpressible on locked surface; converted form refuses instead of shipping the guard-free settlement path",
+  "path": "bet/onchain/aiken/validators/bet.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998"
+ },
+ "reason": "fail-open settlement path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .AnnounceWinnerPaysWinnerNoDatum.",
+ "rows": [],
+ "unit": "CU-007-cardano-foundation-template-bet-aiken"
+}

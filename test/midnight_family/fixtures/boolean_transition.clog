@@ -1,0 +1,15 @@
+:- module(boolean_ledger_transition, [transition/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- predicate(transition/2).
+:- argument(transition/2, 1, boolean, in).
+:- argument(transition/2, 2, boolean, in).
+:- determinism(transition/2, semidet).
+:- new_ledger(accepting, boolean, false).
+:- ledger_argument(transition/2, 1, accepting).
+:- public_input(transition/2, 2, proposed, boolean).
+:- write_after_success(transition/2, accepting, argument(2), once).
+:- entry(transition/2, unit).
+
+transition(false, true).
+transition(true, false).

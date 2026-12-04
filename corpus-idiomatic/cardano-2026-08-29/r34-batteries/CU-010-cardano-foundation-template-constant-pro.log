@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-010-cardano-foundation-template-constant-pro.log
+unit: CU-010-cardano-foundation-template-constant-pro  corpus-row: CC-0010
+oracle: {"blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:97-208); redeemer/output/value legs inexpressible, policy fails closed (0b); minting endpoint has no locked statement; converted form refuses instead of shipping the reject-all policy", "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 134, column 5-line 134, column 39: unknown function `AmmDepositRatioAndContinuationHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 134, column 5-line 134, column 39: unknown function `AmmDepositRatioAndContinuationHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

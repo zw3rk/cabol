@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-007-cardano-foundation-template-bet-aiken.prefail.log
+unit: CU-007-cardano-foundation-template-bet-aiken  corpus-row: CC-0007
+oracle: {"blob_sha": "a2dbba4433bf84b7525823ddd56c3420b6c6b646", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "ANNOUNCE_WINNER settles only with winner in {player1,player2}, joined bet, single NoDatum payout to winner key address (bet.ak:125-144); PRE-GAP form battery", "path": "bet/onchain/aiken/validators/bet.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_219_27321
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-settle-teaching-ctx  expect=reject
+  why: PROBE fail-open: artifact guards (oracle signs, 1000>500) pass so artifact ACCEPTS; source ANNOUNCE_WINNER rejects: teaching outputs pay 5 lovelace to bb, not the winner payout bet.ak:130-144 requires
+  default=accept o1=accept MISMATCH
+  encode: 
+row reject-settle-early  expect=reject
+  why: source rejects: valid_after fence (lower 100 <= exp 500); artifact from > expiration fails
+  default=reject o1=reject OK
+  encode: 
+row reject-settle-unsigned  expect=reject
+  why: source rejects: oracle does not co-sign the settlement; artifact oracle-membership fails
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-settle-teaching-ctx mismatch (default=accept o1=accept)

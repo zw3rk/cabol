@@ -1,0 +1,37 @@
+battery: /tmp/CU-183.prefail.json
+unit: CU-183-marlowe-example-zero-coupon-bond-variant  corpus-row: CC-0183
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml", "note": "sha256 verified 0c35e640 vs SOURCE.md; 50M loan / 53M repayment, relative-240 fences zcb.yaml:35-87"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleZeroCouponBondVariant
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-183.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x57 (post-opt x30, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-lender-deposit-valid                expect=accept default=accept o1=accept OK
+  why: source accepts: lender deposits 50000000, paid onward to borrower (zcb.yaml:38-55); artifact arm0 accepts (lender sig + >= loanAmount to borrower)
+row reject-lender-deposit-past-deadline        expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects past the creation-resolved relative-240 deadline (timeout_continuation close; header admits fence unenforceable); artifact arm0 accepts
+  default exit=0 tail: ({cpu: 17454305 | mem: 76601})
+  o1 exit=0 tail: ({cpu: 63215928 | mem: 254711})
+row reject-repay-one-lovelace                  expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: artifact pins amounts only via the spent datum (repaymentDue=1, pays 1); source demands exactly add(50000000,3000000)=53000000 (zcb.yaml:62-80) and rejects
+  default exit=0 tail: ({cpu: 17602638 | mem: 77202})
+  o1 exit=0 tail: ({cpu: 63600310 | mem: 256313})
+row reject-lender-arm-wrongparty               expect=reject default=reject o1=reject OK
+  why: source rejects: lender-owned loan leg by borrower (zcb.yaml:38-40); artifact rejects: SignedBy(lender) fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-lender-deposit-past-deadline mismatch (default=accept o1=accept)
+  - row reject-repay-one-lovelace mismatch (default=accept o1=accept)

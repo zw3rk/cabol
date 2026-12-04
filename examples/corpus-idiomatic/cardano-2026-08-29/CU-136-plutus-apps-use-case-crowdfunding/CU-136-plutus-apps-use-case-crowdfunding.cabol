@@ -1,0 +1,227 @@
+      * unit-id: CU-136-plutus-apps-use-case-crowdfunding
+      * corpus-row: CC-0136
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+      * source-sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-136-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the plutus-apps Crowdfunding use
+      * case (Crowdfunding.hs), the fully parallel variant that
+      * gathers all contributions in one transaction. Contributors
+      * pay donations to the campaign script address before the
+      * campaign deadline; after that deadline the campaign owner
+      * collects the locked funds inside the collection window,
+      * and a contributor whose donation was not collected claims
+      * a refund once the collection deadline has passed. Only the
+      * on-chain validator mkValidator (source 170-175, with
+      * validRefund 146-152 and validCollection 154-160) is
+      * translated; it is a Plutus V2 spending validator.
+      *
+      * On-chain policy (fully expressible here): the redeemer
+      * (CampaignAction, source 99) selects the action in
+      * unstableMakeIsData declaration order - Collect = Constr 0,
+      * Refund = Constr 1 (101). Collect (validCollection):
+      * the whole transaction validity range must lie inside
+      * collectionRange = ValidityInterval.interval
+      * campaignDeadline campaignCollectionDeadline (125-127),
+      * the half-open window [deadline, collectionDeadline):
+      * closed (inclusive) bottom, open (exclusive) top via
+      * toUpperBound (ValidityInterval.hs:53-54, 67-70, 105;
+      * containment compares inclusive endpoints, Interval.hs:
+      * 410, 261-263, 178), and the transaction must be signed
+      * by the campaign owner. Refund (validRefund): the whole
+      * validity range must lie inside refundRange =
+      * Interval.from campaignCollectionDeadline (129-132), and
+      * the transaction must be signed by the contributing key
+      * held in the datum (datum type PaymentPubKeyHash, 137).
+      *
+      * Validator parameters (CBL-30(3)). Campaign
+      * (campaignDeadline, campaignCollectionDeadline,
+      * campaignOwner, source 83-91) is a makeLift parameter
+      * applied by the client, so it is part of the script
+      * address and different campaigns get different addresses
+      * (163-169); the locked entry point consumes one raw
+      * ScriptContext and has no validator-parameter construct.
+      * The three campaign fields therefore relocate into the
+      * spending datum next to the contributor, and the datum
+      * shape changes to Constr 0 [contributor pkh, campaign
+      * deadline POSIX ms, collection deadline POSIX ms, owner
+      * pkh]. Instance/trust-model change: parameter selection
+      * moves to output-datum configuration - whoever creates the
+      * contribution output records the campaign, and all
+      * campaigns share one script address instead of one address
+      * per campaign.
+      *
+      * Time-helper mapping (CBL-27, pinned by the helper): Plutus
+      * Interval.from d containing the validity range (refund) and
+      * the closed lower end of Interval.interval b u (collect)
+      * both demand the range's effective lower bound >= the
+      * fence: the inclusive family, spelled IS AT OR AFTER (the
+      * CU-112 precedent for the same Interval.from containment).
+      * The open top of the half-open collection window has no
+      * VALIDATE spelling; it is materialized with the CALL
+      * "tx-valid-to" probe - the normalized upper bound (closed
+      * t unchanged, open t - 1 ms, the range's last contained
+      * millisecond) under a strict reject guard: the spend is
+      * rejected when that bound is at or past the collection
+      * deadline (IS NOT LESS THAN), so the comparison is
+      * decision-exact - and the probe errors at runtime on a
+      * PosInf bound, where the source's containment also fails
+      * (CU-089).
+      *
+      * Off-chain scope note: the contribute / schedule collection
+      * endpoints and their tx assembly (188-254, including the
+      * client-side contribution window
+      * ValidityInterval.lessThan campaignDeadline at 208), the
+      * sample campaign (192-197: deadlines start + 20000 and
+      * start + 30000 POSIX ms, owner wallet 1), and the emulator
+      * traces (258-279: 10 + 10 + 2.5 ADA contributions) are
+      * wallet and emulator driver code with no on-chain
+      * expression and are not part of this translation.
+      *
+      * Net acceptance relation (CBL-28): given a datum that
+      * records the intended campaign, this artifact decides
+      * exactly the source's on-chain relation, decision for
+      * decision (two time fences and one signature per arm);
+      * neither weaker nor stronger on the shared spend domain.
+      * The difference is the disclosed datum relocation above,
+      * not a verdict change.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-136-CROWDFUNDING.
+       AUTHOR. "W2-CU-136-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Collection-window scratch (CBL-21): the normalized
+      *    validity upper bound (CU-089 probe idiom) and the
+      *    datum's collection deadline moved for the comparison
+      *    (CU-040 MOVE idiom).
+       01 WS-COLLECTION-WINDOW.
+          05 WS-VALID-TO       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COLLECT-DDL    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * CampaignAction (source 99, unstableMakeIsData order):
+      *   Constr 0 Collect | Constr 1 Refund
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      * OPTIONAL = Nothing | Just the contribution record; the
+      *    campaign parameters are relocated here (see banner,
+      *    CBL-30(3)):
+      *    Constr 0 [contributor, campaign deadline, collection
+      *    deadline, campaign owner].
+             03 CROWDFUND-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 CONTRIBUTOR
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 CAMPAIGN-DEADLINE USAGE POSIX-TIME.
+                04 COLLECTION-DEADLINE USAGE POSIX-TIME.
+                04 CAMPAIGN-OWNER
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-CROWDFUNDING.
+      *
+      *    1. A spending datum carrying the contributor and the
+      *       relocated campaign parameters is required (see
+      *       banner: the source fixes them as validator
+      *       parameters).
+      *
+           IF CROWDFUND-DATUM IS NOT OMITTED
+      *
+      *    2. The redeemer selects the action (mkValidator case,
+      *       source 170-175); any other shape rejects.
+      *
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    Collect - the owner collects inside the window.
+                       PERFORM VALIDATE-COLLECTION
+                   WHEN CONSTR 1 ()
+      *    Refund - the contributor takes back.
+                       PERFORM VALIDATE-REFUND
+                   WHEN OTHER
+                       REJECT BECAUSE "CAMPAIGN ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-COLLECTION.
+      *
+      *    validCollection (source 154-160). Leg 1, lower fence:
+      *    the validity range must start at or after the campaign
+      *    deadline (Interval.interval closed lower end; CBL-27
+      *    inclusive reading). Leg 2, upper fence: the normalized
+      *    validity upper bound must stay strictly below the
+      *    collection deadline - the source window is half-open
+      *    [deadline, collectionDeadline), so a bound at or past
+      *    the deadline rejects (IS NOT LESS THAN strict guard;
+      *    tx-valid-to probe, CU-089/CU-135 idiom; MOVE idiom
+      *    CU-040). Leg 3: the campaign owner signs (txSignedBy,
+      *    CBL-17).
+      *
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER CAMPAIGN-DEADLINE OF CROWDFUND-DATUM
+           CALL "tx-valid-to" RETURNING WS-VALID-TO
+           MOVE COLLECTION-DEADLINE TO WS-COLLECT-DDL
+           IF WS-VALID-TO IS NOT LESS THAN WS-COLLECT-DDL
+               REJECT BECAUSE "VALIDITY EXTENDS PAST COLLECTION"
+           END-IF
+           VALIDATE SIGNATURE OF CAMPAIGN-OWNER OF CROWDFUND-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       VALIDATE-REFUND.
+      *
+      *    validRefund (source 146-152). Leg 1: the validity range
+      *    must start at or after the collection deadline
+      *    (Interval.from containment, inclusive; CBL-27, the
+      *    CU-112 spelling). Leg 2: the contributor signs
+      *    (txSignedBy of the datum key).
+      *
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER COLLECTION-DEADLINE OF CROWDFUND-DATUM
+           VALIDATE SIGNATURE OF CONTRIBUTOR OF CROWDFUND-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       END CONTRACT CU-136-CROWDFUNDING.

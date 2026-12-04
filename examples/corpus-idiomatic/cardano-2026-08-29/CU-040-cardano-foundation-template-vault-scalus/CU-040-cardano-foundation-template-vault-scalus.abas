@@ -1,0 +1,153 @@
+' unit-id: CU-040-cardano-foundation-template-vault-scalus
+' corpus-row: CC-0040
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: vault/fullstack/VaultValidator.scala
+' source-sha256: 95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-040-adabasic
+' reviewer: queued
+
+' Two-key time-locked vault (Cardano Foundation Scalus template,
+' VaultValidator.spend, VaultValidator.scala:63-79). The whole
+' state lives in the spent datum State (:14-22): owner, recoveryKey,
+' status (Idle/Pending, :31-33), amount, waitTime and
+' finalizationDeadline. Redeemer Action (:25-29): Deposit adds ADA
+' while freezing the state machine (:100-102); InitiateWithdrawal
+' (owner signature, :112-115) relocks the vault Pending with
+' finalizationDeadline = validity-range upper bound + waitTime
+' (:136-137); FinalizeWithdrawal pays the owner once the range is
+' entirely past the deadline (:146-161); Cancel (recovery-key
+' signature, :167-170) aborts a Pending withdrawal back to Idle.
+' The validator takes no parameters — every term above is a datum
+' field — so no ABA-24(3) parameter relocation applies (the aiken
+' sibling CU-039 differs: its template bakes owner and waitTime
+' into validator parameters).
+'
+' Boundary groundings (pinned library copy scalus3/scalus
+' ea3f939bdc3b): isSignedBy is signatories.contains (v3
+' Contexts.scala:1093-1094), so the owner/recovery-key legs are
+' exactly IN Ctx.Signers; isEntirelyAfter (v1 Contexts.scala:253-260)
+' accepts only when every instant of the range is strictly after
+' the deadline — deadline < fromTime on an inclusive bound,
+' deadline <= fromTime on an exclusive one — which is exactly
+' Ctx.ValidityStart > deadline on both finite bound classes
+' (LD-A3: closed t -> t, open t -> t+1 ms), and both sides reject
+' an unbounded range (source: case _ => false; surface: the
+' property rejects when evaluated).
+'
+' The locked AdaBasic surface exposes no transaction output,
+' address, or value inspection, no output-datum decode, no
+' field-equality or enum comparison, and no datum-operand arithmetic (LET plus Int arithmetic spells over literals, probe ABA-20-let-arith.abas), so every
+' conservation, state-machine, and payout leg of all four arms is
+' inexpressible (ABA-20). The two signature legs and the Finalize
+' deadline leg are the only expressible legs, and none of them
+' comes close to its arm's policy, so every arm fails closed
+' (ABA-22 rung b) rather than authorize an unverified vault
+' transition. Net acceptance relation: the artifact rejects
+' every spend; the source accepts its four action shapes, so
+' the artifact is strictly stronger than the source. The source's
+' missing-datum fail getOrFail(NoDatumExists) (:72) is carried by
+' the DIM decode, and non-spend purposes reject at the SPENDING
+' purpose constraint.
+'
+' Schema note: USES StateV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base). It is deliberately distinct from sibling CU-039's
+' WithdrawDatumV1: the Scalus datum shape is Owner PaymentKeyHash,
+' RecoveryKey PaymentKeyHash, Status (Idle|Pending), Amount
+' Lovelace, WaitTime PosixTime, FinalizationDeadline PosixTime
+' (the source stores the keys as ByteStrings and lifts them to
+' PubKeyHash at the signature checks, :113 and :168).
+
+CONTRACT FamilyVault
+TARGET PlutusV3
+USES StateV1
+
+VALIDATOR Vault
+    SPENDING CONTEXT Ctx
+    ' Decode the spent datum once; a missing or malformed datum
+    ' rejects here, as the source's getOrFail(NoDatumExists) does
+    ' (VaultValidator.scala:72).
+    DIM VaultState AS State = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Deposit
+            ' Permissionless top-up (VaultValidator.scala:81-103).
+            ' The arm owes: exactly one continuing vault output at
+            ' the script credential with an inline State datum
+            ' preserving Owner and RecoveryKey (:82-86, :197-202,
+            ' :209-216), that output back to the vault's own
+            ' address (:86, :194-195), an ADA-only value (:88-89),
+            ' lovelace strictly increased (:91), the spent input
+            ' equal to Amount (:92, :188-192), and the new datum
+            ' carrying Amount equal to the output lovelace (:94)
+            ' and the same WaitTime, FinalizationDeadline and
+            ' Status (:95-102 — a deposit must not flip the
+            ' withdrawal state machine). No
+            ' signature or time leg exists to anchor, and every
+            ' listed leg needs output, value, or datum-equality
+            ' inspection, so the arm cannot be verified;
+            ' accepting unconditionally would let anyone corrupt
+            ' the state machine.
+            REJECT "deposit cannot be verified"
+        CASE InitiateWithdrawal
+            ' Owner schedules the withdrawal
+            ' (VaultValidator.scala:105-144). The arm owes: Status
+            ' Idle (:106-109; no enum comparison on this surface),
+            ' the owner signature (:112-115, expressible as
+            ' VaultState.Owner IN Ctx.Signers), one continuing
+            ' vault output with the same Owner/RecoveryKey
+            ' (:117-124, :197-202), conserved value (:127-130),
+            ' and the new datum Pending with FinalizationDeadline
+            ' = requestTime + WaitTime (:139-143), where
+            ' requestTime is the validity-range UPPER bound
+            ' (:136). The upper bound is not exposed on this
+            ' surface (ABA-20 full-interval gap), and reading the
+            ' lower-bound Ctx.ValidityStart instead would
+            ' reintroduce the backdating attack the source's own
+            ' comment rules out (:132-135); the sum has no (probe ABA-21-bound-value.abas)
+            ' spelling either. The signature alone would let a
+            ' stolen owner key drain the vault in one unchecked
+            ' tx.
+            REJECT "withdrawal initiation cannot be verified"
+        CASE FinalizeWithdrawal
+            ' Owner collects (VaultValidator.scala:146-161). The
+            ' arm owes: Status Pending (:147; no enum comparison),
+            ' the range entirely after FinalizationDeadline
+            ' (:148), the whole vault spent (:149-150, :188-192),
+            ' nothing sent back to the vault (:152-153), and at
+            ' least one output to the owner totalling at least
+            ' Amount (:154-160). The deadline leg is expressible
+            ' and exact — Ctx.ValidityStart >
+            ' VaultState.FinalizationDeadline, per the pinned
+' isEntirelyAfter above — and since owner binding rides on the
+            ' signer check: the payout legs are what bind the
+            ' spend to the owner, so the deadline alone would let
+            ' anyone drain the vault once the deadline has passed.
+            REJECT "withdrawal finalization cannot be verified"
+        CASE Cancel
+            ' Recovery-key abort of a pending withdrawal
+            ' (VaultValidator.scala:163-184). The arm owes: the
+            ' RecoveryKey signature (:167-170, expressible as
+            ' VaultState.RecoveryKey IN Ctx.Signers), Status
+            ' Pending (:172), one continuing vault output
+            ' (:174-175) with the same Owner/RecoveryKey (:175,
+            ' :209-216), unchanged Amount (:176-177), output
+            ' lovelace equal to Amount (:178-181), the new datum
+            ' Idle (:182), and unchanged WaitTime (:183). The
+            ' signature alone would let the recovery key drain
+            ' the vault — the legs that keep the funds locked are
+            ' all output inspections.
+            REJECT "cancel cannot be verified"
+        CASE ELSE
+            ' The source's redeemer decode to[Action] fails on
+            ' anything but the four constructors (:73); non-spend
+            ' purposes reject at the SPENDING purpose constraint.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

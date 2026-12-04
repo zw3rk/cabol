@@ -1,0 +1,99 @@
+(** Family CU-039 vault: time-locked vault with a two-step withdrawal
+    (Cardano Foundation Aiken template, spend validator) under the locked
+    PasCard surface, spending purpose, shell 2 of style-guide PAS-17
+    (CU-019 typed const, CU-037 const + case shape). Source schedule:
+    WITHDRAW stamps the vault UTxO with a lock_time while funds stay in
+    the contract, FINALIZE pays out once lock_time + waitTime has passed,
+    CANCEL aborts a schedule; waitTime is a script parameter so every
+    vault address bakes in its cool-down. Redeemer ABI preserved in
+    source constructor order (Withdraw, Finalize, Cancel) so wire
+    positions 0/1/2 keep their own policies (PAS-18). Strictness follows
+    the pinned sidan-lab/vodka 0.1.23 valid_after (STRICT; the templates'
+    own cocktail/vodka_validity_range import): spelled StartsAfter, not
+    StartsAtOrAfter (PAS-16; CU-005/CU-041 precedent).
+
+    The source's two validator parameters have no form on this surface.
+    owner is declared as the typed 56-zero instantiation placeholder
+    const (PAS-21(3); CU-019 precedent) — not a value taken from the
+    source — and is deliberately NOT relocated into the datum: a datum
+    owner would force Datum reads in the WITHDRAW and CANCEL arms, whose
+    source preconditions accept datum-less idle vaults (the vault's
+    primary idle -> scheduled flow; vault.ak's WITHDRAW and CANCEL arms
+    never read the spent datum). waitTime is dropped outright: its single
+    use needs the integer addition waitTime + lock_time, and no
+    arithmetic operator is evidenced on this surface (PAS-15(11)). The
+    datum keeps the source's exact shape — one lock_time: Integer field,
+    POSIX milliseconds, no unit conversion; the FINALIZE branch reads it,
+    which is this surface's spelling of the source's
+    expect Some(withdraw_datum) = datum, while WITHDRAW and CANCEL stay
+    datum-free exactly as in the source.
+
+    Expressed: the owner signature on all three arms (the source's
+    key_signed(extra_signatories, owner)) and FINALIZE's validity lower
+    bound strictly after the scheduled lock_time. Dropped as capability
+    gaps: the lovelace conservation on outputs returning to the script
+    address in WITHDRAW and CANCEL, and WITHDRAW's per-continuing-output
+    inline-datum lock_time check — no output scan, lovelace aggregation,
+    or own-address accessor exists on this surface (PAS-12, PAS-15(6)).
+
+    Net acceptance relation against the source: as written (placeholder
+    owner) the artifact is fail-closed — SignedBy(56 zeros) passes for no
+    real key, so every arm rejects, including source-valid ones. Once a
+    real owner hash is substituted: weaker than the source — WITHDRAW and
+    CANCEL are gated only by the owner signature (an owner-signed tx may
+    drain the vault where the source keeps funds locked), and FINALIZE
+    also accepts the cool-down window (lock_time, lock_time + waitTime]
+    that the source rejects. The source's else(_) { fail } is implicit
+    here: the purpose clause pins spending and the exhaustive case covers
+    all three declared constructors.
+
+    unit-id: CU-039-cardano-foundation-template-vault-aiken
+    corpus-row: CC-0039
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: vault/onchain/aiken/validators/vault.ak
+    source-sha256: 7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-039-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateVault;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; owner: VerificationKeyHash; waitTime: Int;
+
+type
+  WithdrawDatum = record
+    lock_time: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: WithdrawDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as WithdrawDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, owner));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, owner));
+      require(StartsAfter(ctx.TxInfo.Validity, D.lock_time));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, owner));
+      accept;
+  end;
+end.

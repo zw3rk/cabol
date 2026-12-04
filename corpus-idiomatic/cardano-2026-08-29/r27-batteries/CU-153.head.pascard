@@ -1,0 +1,140 @@
+(** CU-153 plutus-apps Uniswap AMM (Plutus.Contracts.Uniswap.OnChain) under
+    the locked PasCard surface, shell 2 of style-guide PAS-17 (params before
+    purpose, no era clause; the CU-110/CU-150 shape). The source file defines
+    two on-chain entries: the spending validator mkUniswapValidator
+    (OnChain.hs:290-303) - the state-machine policy carrier, dispatching the
+    datum UniswapDatum x redeemer UniswapAction to six policy legs
+    (validateCreate :98-136, validateSwap :45-84, validateCloseFactory
+    :138-172, validateClosePool :174-185, validateRemove :187-231,
+    validateAdd :233-280) - and a second entry, the pool-state-token minting
+    policy validateLiquidityMinting (:305-318). This single-program artifact
+    renders the spending half (one program per file, PAS-01; the CU-150
+    dual-purpose precedent); the minting half is recorded, not rendered.
+
+    Redeemer ABI: source UniswapAction (Types.hs:126-133) is pinned by
+    makeIsDataIndexed to wire order Create=0, Close=1, Swap=2, Remove=3,
+    Add=4; the surface enum preserves exactly that order, so every
+    constructor keeps its wire position (PAS-18). The fifth constructor's
+    surface spelling is AddLiquidity (source Add): add is a reserved word
+    in the pascard lexer (keyword table ("add", ADD), matched
+    case-insensitively, src/pascard/lexer.mll:39,110; the CU-006
+    End-renamed-Settle precedent) - a surface-spelling deviation only;
+    the wire tag stays 4. Create carries a
+    LiquidityPool payload with no operand channel on this surface - operands
+    ride only through predicate checks (PAS-13) and no asset-class or
+    record-valued predicate is evidenced - so the payload is dropped, a
+    recorded deviation. The source's final catch-all clause
+    (mkUniswapValidator _ _ _ _ _ = False, :303) is held structurally: an
+    undeclared redeemer matches no arm and rejects (the CU-110 wording).
+
+    Datum: source UniswapDatum (Types.hs:136-143) is a constructor-payload
+    variant, Factory=0 [LiquidityPool] | Pool=1 [LiquidityPool, Amount
+    Liquidity], whose LiquidityPool payload is a two-AssetClass record
+    (Types.hs:112-118); the evidenced datum field types are PaymentKeyHash
+    and Integer only (PAS-15(10)) and no variant form exists (PAS-15(3)).
+    No expressible guard consumes any datum field - every leg sits on Value
+    arithmetic - so per the CU-110/CU-016 convention no datum record is
+    declared. The datum-continuity checks (output datum names the same pool,
+    input pool datum == redeemer pool) are consequently uncarried.
+
+    Expressible subset - the purpose contract plus the five-arm redeemer
+    dispatch in source wire order; every policy leg is wholly below the
+    subset: (1) Value operations - amountOf/isUnity unity checks on input
+    and output values (:48-49, :105, :124, :158, :193, :195, :237, :253),
+    the mint-field equalities (:143, :196, :242) and the minted-symbols
+    scan noUniswapMinting (:78-84) - no Value lookup, construction or
+    comparison form exists (PAS-15(12); PAS-11 bars invented mint
+    accessors; the evidenced MintsExactlyOne/AuthoritySpent would fabricate
+    conditions the source never states - the CU-104/CU-110 decline);
+    (2) input/output scans with datum-hash filtering - getContinuingOutputs
+    + ownHashes single-output selection (:58-64, :123-126, :207-209,
+    :251-256), the factory-closing pool-input scan (:156-161) and the
+    findPoolDatum by-hash resolution (:282-288) - no output-scan,
+    input-scan, continuing-output or datum-lookup form exists (PAS-12;
+    PAS-15(6)/(8)); (3) the checkScriptContext mustPayToTheScriptWithDatumInTx
+    output-with-datum constraints that pin the factory and pool outputs
+    (:106-121, :145-150) - no output-construction form exists (PAS-12);
+    (4) the AMM arithmetic - checkSwap's fee-adjusted constant-product
+    bound with feeNum=3/feeDen=1000 (Pool.hs:64-90),
+    calculateInitialLiquidity ceil(sqrt(a*b)) (Pool.hs:19-28),
+    calculateAdditionalLiquidity (Pool.hs:30-48), calculateRemoval's
+    proportional divide (Pool.hs:50-62) and lpTicker's nested sha2_256
+    token naming (Pool.hs:92-108) - needs * divide sqrt, > < comparisons
+    and max/min against computed quantities (PAS-15(11): only >= is
+    evidenced); the inequality/positivity/non-membership literals
+    (lpCoinA /= lpCoinB :111, notElem :112, outA > 0 :115-116,
+    diff > 0/:191-192, delA >= 0 && delB >= 0 :239) compose the same gaps;
+    and (5) set/list membership over the factory's pool list (PAS-15(9)
+    list form; only set of T max N is evidenced, PAS-04).
+
+    The minting half (validateLiquidityMinting :305-318) counts tx inputs
+    whose value holds the factory coin or the policy's own pool-state token
+    (isUnity v usCoin || isUnity v lpC) and passes at one or two such
+    inputs, rejecting otherwise: Value membership (PAS-15(12)), input
+    counting (PAS-15(6)) and the or-composition (PAS-15(11)) are each
+    inexpressible, so the gate has no surface form; it is recorded here and
+    in the limitations, its posture set by senior review (PAS-19). The
+    validator parameters - Uniswap, the factory instance carrying
+    usCoin :: Coin U (Types.hs:104-110), and Coin PoolState, the pool NFT
+    asset class (Types.hs:50-52) - have no surface form and no datum
+    relocation target (the datum is a variant, PAS-15(3)), so per
+    PAS-21(3)/CU-104 nothing is fabricated; they are unconsumed.
+
+    Posture: bare accept in all five arms, documented fail-open
+    (PAS-19(c), the CU-110/CU-084 precedents) - a recorded deviation, not
+    a silence. Net acceptance relation against the source, on the
+    artifact's redeemer ABI: strictly weaker - every source-accepted
+    spending execution with a decodable redeemer is accepted (the artifact
+    adds no value, datum, output or arithmetic constraint), and
+    source-rejected executions pass here: swaps off the fee-adjusted
+    constant-product invariant, unbacked or duplicate pool creation,
+    wrong-quantity LP mints/burns on add/remove, factory and pool closures
+    without the required coins or factory output, and missing or malformed
+    pool datums. The minting policy's unbacked pool-token issuance passes
+    unrendered. Off-chain code (OffChain.hs, Trace.hs) is wallet/PAB host
+    effects, not on-chain policy: not translated (PAS-15(14); no
+    host-language code, A7). The source has no signers, validity-interval
+    fences, deadlines, or payment recipients; none is added (A7).
+
+    unit-id: CU-153-plutus-apps-use-case-uniswap
+    corpus-row: CC-0153
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
+    source-sha256: 4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2
+    license: Apache-2.0
+    purpose: spending/minting (the source pairs the spending state-machine validator mkUniswapValidator - the policy carrier rendered by this single-program artifact - with the pool-state-token minting policy validateLiquidityMinting over the same coins; the minting entry's input-count gate is wholly inexpressible and is recorded, not rendered)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-28
+    lane: w4-cu-0153-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseUniswap;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      accept;
+    constr 3:
+      accept;
+    constr 4:
+      accept;
+  end;
+end.

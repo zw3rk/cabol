@@ -1,0 +1,10 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-023.json
+unit: CU-023-cardano-foundation-template-lottery-aike  corpus-row: CC-0023
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "lottery/onchain/aiken/validators/lottery.ak", "note": "spend Timeout1 claim path; converted form refuses instead of shipping the guard-free Timeout1 claim path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 135, column 5-line 135, column 30: unknown function `Timeout1BurnsLotteryToken`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,10 @@
+{
+  "cells": {"source": "balances", "target": "reserves"},
+  "entries": {"initializeSource": "SeedBalance", "initializeTarget": "SeedReserve", "transfer": "MoveToReserve", "readSource": "ReadBalance", "readTarget": "ReadReserve"},
+  "keys": {
+    "primary": "0101010101010101010101010101010101010101010101010101010101010101",
+    "absent": "0202020202020202020202020202020202020202020202020202020202020202",
+    "wide": "0303030303030303030303030303030303030303030303030303030303030303",
+    "full": "0404040404040404040404040404040404040404040404040404040404040404"
+  }
+}

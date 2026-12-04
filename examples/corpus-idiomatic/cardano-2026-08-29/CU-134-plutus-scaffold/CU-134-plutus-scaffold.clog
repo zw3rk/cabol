@@ -1,0 +1,175 @@
+% unit-id: CU-134-plutus-scaffold
+% corpus-row: CC-0134
+% source-repo: https://github.com/mlabs-haskell/the-plutus-scaffold
+% source-commit: 26ff37dca7a529f3370b7a109f6bde8975d2ee7e
+% source-path: onchain/src/Plutarch/ExampleContracts.hs
+% source-sha256: 82215416c4005e45f6628d0c6c32338e1b1c53814da48be428bd052a8892ae9b
+% license: unknown
+% purpose: spending/minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0134-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% MLabs plutus scaffold example-contract module (source hash-verified
+% with `shasum -a 256` this session): FOUR independent on-chain exports
+% across two purposes. alwaysSucceeds (source :17-18) is a spending
+% validator whose whole body is plam \_ _ _ -> popaque (pconstant ())
+% - the bare accept; datum, redeemer and context are all ignored.
+% nftMp (source :20-32) is a one-shot NFT minting policy parameterized
+% by a PScriptHash it binds and never uses (:21), a PTxOutRef ref and
+% a PTokenName tn; under the PMinting match the own symbol is the
+% purpose payload's field 0 (:23-25), and two pguardC checks gate the
+% mint: some transaction input's outRef must equal the parameter ref
+% ("UTxO not consumed", :27-29) and pvalueOf(mint, ownSym, tn) must
+% equal exactly 1 ("Wrong NFT mint amount", :30-31).
+% mkSimpleMP/pmkSimpleMP (source :41-59) is a second minting policy
+% over the PMintRedeemer enum (:34-39, PMintTokens / PBurnTokens) and
+% a token-name parameter: PMintTokens requires pvalueOf(mint, ownSym,
+% tn) > 0 (:50-51, strict via the file's own #> = pnot # (#<=),
+% :101-103) and PBurnTokens requires < 0 (:53-54); the wrapper
+% ptryFroms the data-encoded redeemer (:57-59).
+% mkPasswordValidator/pmkPasswordValidator (source :66-85) is a
+% spending hashlock: parameter pwHash, redeemer PUnit ignored, and the
+% third argument - the spent datum, a raw data-encoded bytestring
+% (pasByteStr, :83) - must satisfy psha3_256(pw) == pwHash ("Incorrect
+% password", :76-77), the parameter hash itself computed as sha3_256
+% of the applied bytestring (:82). The source's own :61-65 note warns
+% NEVER to deploy this shape: an attacker holding the serialized
+% script could almost assuredly recover the password.
+%
+% purpose is spending+minting, in the source's declaration order
+% (spending :17, minting :20, minting :41, spending :80); preserved,
+% never swapped - every export keeps its own purpose in this header,
+% and nothing is re-headed onto a purpose a script never runs.
+%
+% Subject selection (CLG-18, the W7 multi-validator disclosure rule as
+% applied for CC-0226): one locked cardalog module carries one
+% export_validator entry, and this scaffold is four independent
+% scripts, not one multi-handler validator; the row's subject is nftMp
+% - the strongest on-chain policy the file carries (a
+% consumption-anchored, quantity-pinned one-shot issuance gate,
+% against mkSimpleMP's sign-only bounds, the password validator's
+% single self-flagged anti-pattern leg, and alwaysSucceeds' empty
+% policy). The unit's pascard and cabol siblings recorded the same
+% subject choice (same directory, read this session: both render
+% nftMp and drop the other three as disclosed alternatives), keeping
+% the unit on one policy story (the CU-032 near-miss rule).
+%
+% Locked-surface expressibility (CLG-15) - the subject's legs, each
+% recorded, none silenced:
+% 1. Purpose head: a minting-policy clause head has no attested
+%    constructor (a would-be minting_script/1; the CU-084 record, and
+%    the CU-226 sweep finding that every purpose-bearing code line
+%    across the campaign artifacts is spending_script) - so the
+%    subject has no spellable head at all, and ownSym (:25) is
+%    unreachable.
+% 2. Ref consumption ("UTxO not consumed", :27-29): pany over
+%    txInfo.inputs with per-input outRef equality - the tx input list
+%    exposes no relation anywhere in the campaign record (the CU-152
+%    zero-match input-reading grep, cited in CU-081 and CU-226), and
+%    pany's list existential has no Horn spelling.
+% 3. Mint quantity ("Wrong NFT mint amount", :30-31): the tx mint
+%    field is unexposed (the CU-084/CU-104/CU-108/CU-113 recorded
+%    disposition) and pvalueOf's per-policy token quantity has no
+%    value algebra - the exact == 1 equality is unspellable.
+% Zero expressible conjuncts in the subject; nothing is dropped
+% silently (A2).
+%
+% Dropped exports (disclosed, not rendered):
+% - alwaysSucceeds (:17-18) is expressible IN ISOLATION - its whole
+%   policy is the bare accept, which the CU-084 spending-shell fact
+%   clause renders exactly - but the rendering is refused here: this
+%   entry stands for the scaffold family, and an accept-all clause
+%   would accept every spending context, including the wrong-password
+%   spends mkPasswordValidator exists to reject (the CLG-17(b) harm)
+%   - the second policy story CLG-18 forbids (the pascard sibling's
+%   identical refusal, read this session).
+% - mkSimpleMP (:41-59): the PMintRedeemer redeemer is a tag-only
+%   enum (Constr 0 / Constr 1 by Plutarch's PlutusTypeData declaration
+%   order, the CU-089/CU-226 tag precedent), but both branch guards
+%   are mint-value sign checks sitting on gap 3, and
+%   tx_redeemer_constr/1 is pre-lock surface only (FC05/FC06),
+%   unattested on the locked fixture. No tag facts are kept for this
+%   dropped alternative (the CU-201 no-dead-fact rule); the tags are
+%   recorded here only.
+% - mkPasswordValidator (:66-85): psha3_256 has no locked relation -
+%   the only hash-flavored relation anywhere is the pre-lock
+%   sha256_eq/2 (FC06 dispatch.clog:12,23, read this session), which
+%   hashes sha2_256, a different family (the CU-022 record); the
+%   plaintext password is a raw data bytestring (:83), not a product
+%   datum; and the parameter-vs-datum hash equality has no spelling.
+%   Fail-closed regardless.
+%
+% Parameters (CLG-19.3): the subject's three parameters (source :20-21)
+% - the ignored PScriptHash, the anchor ref, the token name tn - have
+% no locked construct, every consuming leg is a recorded gap, and a
+% minting endpoint has no spent datum to relocate them into (the
+% CLG-19.3 default move is unavailable); none is relocated, and no
+% hex or token-name literal is fabricated (CLG-10; the CU-104/CU-152
+% disposition).
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all - export_validator
+% declares the entry and NO clause is given, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the
+% CU-104/CU-108 whole-policy precedents - CU-108 is opshin's nearest
+% same-family one-shot NFT policy). Net acceptance relation (CLG-17):
+% strictly stronger than the source for every one of the four exports
+% - the artifact's acceptance set is empty; every context the source
+% conditionally accepts (a ref-consuming one-of-one NFT mint, a
+% sign-correct mint or burn, a correct-password spend, and every
+% alwaysSucceeds accept) rejects here, and nothing is accepted where
+% any source export rejects. This artifact must not be deployed in
+% the source's place.
+%
+% Skeleton notes (CLG-02): no datum module is imported - the subject
+% is a minting policy with no spent datum and no clause consumes any
+% datum shape (the CU-104/CU-108 skeleton precedent); no
+% traversal_bound is declared because the source reads no signatories
+% and no validity interval anywhere and no clause enumerates any - an
+% unused bound is a located error (LD-D2, CLG-13); no LD-D3 directives
+% are declared because there are no user-defined relations and no tag
+% facts. The pguardC trace diagnostics (:27, :30, :50, :53, :76) have
+% no representation on this surface; rejection is message-less
+% ordinary failure (the CU-033 recorded reading).
+% mkSimpleMP/mkPasswordValidator (:57-59, :80-85) are application
+% wrappers around policies already disclosed, not separate gates; the
+% Haskell helper section (:87-103) is library plumbing with no
+% on-chain policy. The four module exports map onto the one ground
+% context argument of export_validator/1 (LD-D1) only through the
+% subject selection above; entry selection is independent of the atom
+% nft_mint (the authority boundary gate).
+%
+% Verification: source sha256 recomputed this session with `shasum -a
+% 256` and matches the pinned value above (the controller
+% pre-verified). License is recorded exactly as the campaign row gives
+% it ("unknown") and verified empty this session: the pinned snapshot
+% carries no LICENSE file at its root, and the onchain cabal
+% (mlabs-plutus-template-onchain.cabal:1-9) declares no license field,
+% only copyright: MLabs (:6) - never invented or upgraded; the row
+% entered W7 by user ruling 2026-09-30 (the campaign license caveat).
+% The sibling-language artifacts of this unit (abas, cabol, pascard;
+% same directory, read this session) render the same subject; no
+% karda artifact existed at write time - reconciliation is controller
+% business (the CU-226 disclosure practice). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still speaks the
+% pre-lock surface and rejects the locked fixture itself (style guide
+% read-first item 1; HARNESS.md baseline 2026-09-22); per the work
+% order this lane ran no builds, parsers, or compilers, so the route
+% is not exercised in-lane - the controller verifies.
+
+:- module(cu134_plutus_scaffold, [nft_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(nft_mint/1).
+
+% Reject-all posture (see header): nft_mint/1 is intentionally given
+% no clause - the exported entry has no solution in any context, and
+% no solution rejects (LD-D1). It stands for the row subject nftMp
+% (source :20-32). Nothing is invented to close the gapped legs
+% (CLG-15): the minting-purpose head, the tx-input ref-consumption
+% scan and the mint-field quantity equality are recorded capability
+% gaps, never silent drops (A2); alwaysSucceeds, mkSimpleMP and
+% mkPasswordValidator are disclosed dropped alternatives in the
+% header, not rendered here.

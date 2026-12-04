@@ -1,0 +1,281 @@
+{
+  "format": "cabol-midnight-independent-correctness-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "H-wallet-pipeline-revise",
+  "verdict": "ACCEPT",
+  "summary": "WPM-1 and WPM-2 are resolved for the expressly allowed provisional-stream contract. Independent source and mock checks pass. This verdict makes no live wallet, network, SDK qualification or performance claim.",
+  "reviewer": {
+    "requestedModel": "gpt-6-astra",
+    "requestedReasoning": "xhigh",
+    "forkTurns": "none",
+    "taskName": "review_wallet_pipeline_fixed",
+    "dispatchProvenance": "Controller confirmed exact spawn metadata: model gpt-6-astra, reasoning_effort xhigh, fork_turns none. This records requested dispatch provenance, not an internal provider attestation.",
+    "author": false,
+    "freshContext": true,
+    "nestedAgents": 0,
+    "providerFallbacks": 0
+  },
+  "provenance": {
+    "reviewedCommit": "625ee7b7d6ca28ff12b461dbdcd9381ed760344b",
+    "writerBase": "255500754408df1a12c32d3713c1432d66f5301e",
+    "sourceAuthorCommit": "ca7213ddc90d4309372e18eb8d573d9f06a8f0f1",
+    "sourceIntegrationCommit": "fa0c5d4f7c0831bcce37bd12b6091f24eb2deb7f",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-pipeline-fixed-20261003",
+    "branch": "midnight/product-review-wallet-pipeline-fixed-20261003",
+    "installedRuntime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0"
+  },
+  "scope": {
+    "reviewedFiles": [
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+      "scripts/test/midnight_wallet_sync_metrics.mjs",
+      "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs",
+      "test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+      "Makefile",
+      "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+      "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "test/midnight_product/acceptance/test_make_targets.py",
+      "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+      "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py"
+    ],
+    "instructionsAndBasis": [
+      "AGENTS.md / CLAUDE.md; no CONTEXT.md found on reviewed paths",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "lode/STATE.md",
+      "lode/midnight-product-work-orders/H-wallet-pipeline-metrics.json",
+      "lode/midnight-product-work-orders/H-wallet-pipeline-revise.json",
+      "lode/midnight-product-work-orders/H-wallet-pipeline-revise-result.json",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-1.json"
+    ],
+    "installedPublicSourceInspection": "Read all three pinned SDK modules without importing them. Read public runtime wallet construction/readiness/deadline source. Tests execute extracted expressions and controlled modules only.",
+    "onlyTrackedWrite": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-2.json",
+    "notPerformed": [
+      "production or existing test edits",
+      "actual SDK imports, wallet construction, network, proof, signing, submission or services",
+      "private/profile/seed/credential reads or ambient environment dumps",
+      "Nix/Dune/native builds or store/runtime changes",
+      "nested agent dispatch, provider substitution or push"
+    ]
+  },
+  "findings": [],
+  "resolvedFindings": [
+    {
+      "id": "WPM-1",
+      "status": "resolved",
+      "locations": [
+        "scripts/test/midnight_wallet_sync_metrics.mjs:172",
+        "scripts/test/midnight_wallet_sync_metrics.mjs:248",
+        "scripts/test/midnight_wallet_sync_metrics.mjs:293",
+        "scripts/test/midnight_wallet_pipeline_metrics.mjs:151",
+        "scripts/test/midnight_wallet_pipeline_metrics.mjs:207"
+      ],
+      "evidence": "Both streams now have version 2 / completionAuthority: cli headers. Every eligible terminal has complete: 0 / provisional: 1 / completionAuthority: cli. The base final sample and both finalization paths propagate failures while attempting cleanup. Pipeline cleanup preserves the fixed failure and clears the active slot/source map even if hook deregistration throws. Context close is attempted once in the reviewed runner. Importer-close errors and aborts during final cleanup force the CLI outcome to failure.",
+      "completionContract": "Both files remain partial evidence, including successful provisional terminal rows. Only the SAME invocation's cabol-wallet-sync-observation version 1 diagnostic complete: true / code: COMPLETE together with exit 0 commits the observation after both sinks and hooks close. Missing output, nonzero exit or signal termination is incomplete. There is no atomic multi-file rollback or claim that a provisional terminal certifies a close.",
+      "verification": "The 49-method run includes the author's 13-mode recorder matrix and 13-mode CLI matrix with real temporary file sinks and injected faults. Independently repeated 12 recorder/runner cases cover success, both final samples/terminals/closes, paired pipeline pulse, timer/context failure and abort at either sink close. All failure cases reject with the fixed error, all retained terminals are provisional, and finalization closes each sink/timer/context once."
+    },
+    {
+      "id": "WPM-2",
+      "status": "resolved",
+      "locations": [
+        "scripts/test/midnight_wallet_pipeline_metrics.mjs:50",
+        "scripts/test/midnight_wallet_pipeline_metrics.mjs:57"
+      ],
+      "evidence": "The original Schema.decodeUnknownEither(schema) property lookup/factory call now occurs once at its original expression position. A new local lexical Schema adapter returns the already-evaluated decoder. It does not mutate the SDK Schema object. The decoder receives the original payload with its original undefined receiver and one argument. The Schema factory keeps its original receiver and one schema argument.",
+      "verification": "Independently compared the full original/transformed mapEffect callback in 224 paired cases: both lanes, Right/Left paths, normal control, all 10 individual fault points and all 45 two-fault combinations. Exact traces, arguments, receivers, final result identity and thrown identity match, including mapLeft property/factory/application, error constructor and conversion getter/call priority. Existing apply/receiver tests also pass unchanged.",
+      "normalOriginalAndTransformedOrder": {
+        "shielded": "payload getter, factory property, factory call, mapLeft property, mapLeft factory, conversion property, decode, mapLeft application, optional Left error constructor, conversion call",
+        "dust": "factory property, factory call, payload getter, decode, mapLeft property, mapLeft factory, conversion property, mapLeft application, optional Left error constructor, conversion call"
+      },
+      "timingLimit": "Decode timing excludes original factory execution and new wrapper/adapter setup. It includes decoder execution and local probe/adapter/clock overhead. A controlled factory duration of 11 and decoder duration of 7 yields recorded decode duration 7. No allocation or performance improvement is inferred."
+    }
+  ],
+  "preservedInvariants": [
+    "All original 44 Node methods, all 13 Make guards and the Makefile are byte-for-byte identical to 255500754. The two new test files add five matrix methods; no production CABOL bridge/output schema changed.",
+    "Default-off has no metrics sink, instrumentation dependencies, observer or timer. Omitting --pipeline-metrics denies the pipeline import successfully in the existing CLI test. The base developer metric stream intentionally adopts the allowed provisional v2 format even when used alone; the CLI output schema stays v1.",
+    "All three exact SHA256 pins and unique anchors validate before hook registration. Only their canonical URLs are transformed; unrelated loads delegate. Mock absent load probes reject already-cached/uninstrumented cases before any createWalletContext call. Valid preloading checks all three modules.",
+    "The transformed receiver still calls void emit.single(data.data) and adds no promise then/catch/finally/await. Existing original/transformed thenable and unhandled-rejection children pass. Offer pending/settled/rejected stay null; no queue-size, settlement latency or allocation ownership claim exists.",
+    "Independent 18-case epoch checks preserve matching-input occupancy only for the first unique active epoch; close, retry, overlap, late/orphan work, decode/apply failure or synchronous offer throw permanently invalidate derived values. Fixed scalar lane records and no event/promise histories remain unchanged.",
+    "The full apply/receive tests preserve original receiver, arguments, return/error identity, DUST filtering/timestamps, shielded keys, empty/progress-only/replay behavior and no extra updates getter. Source rewrite leaves queue/batch/schedule/retry and emit.fail/end behavior unchanged.",
+    "The operation epoch is captured before pipeline import/preparation and forwarded to runMeasurement. Existing mocked CLI deadline test passes. Independent runner probe gets deadline 181000 from epoch 1000 even when duration is 999. Make retains env -i, the 210-second cap and 10-second kill grace, with no heap override.",
+    "Required token kinds remain shielded, unshielded and dust. Public wallet source builds fresh seed/public-key wallets and waits for every required isStrictlyComplete predicate; a configured subset is rejected. No warm snapshot path was added."
+  ],
+  "verification": {
+    "environment": "All executable review checks used env -i with only the explicit public PATH. Pinned Node v24.1.0 was confirmed by its diagnostic. Python ran with -B. No SDK imports or live services were used.",
+    "publicPath": "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin",
+    "node": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+    "runs": [
+      {
+        "command": "/usr/bin/env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin' timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs",
+        "exit": 0,
+        "outcome": "49/49 passed; 0 failed/cancelled/skipped/todo; runner duration 6384.107583 ms."
+      },
+      {
+        "command": "/usr/bin/env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin' timeout --kill-after=5s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+        "exit": 0,
+        "outcome": "13/13 passed; unittest duration 10.362 s."
+      },
+      {
+        "command": "git diff --exit-code 255500754408df1a12c32d3713c1432d66f5301e -- Makefile test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/acceptance/test_make_targets.py test/midnight_product/acceptance/test_make_wallet_metrics.py test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+        "exit": 0,
+        "outcome": "Empty diff. Independently compared each current file against git show BASE:path bytes; all equal."
+      },
+      {
+        "command": "git diff --check",
+        "exit": 0,
+        "outcome": "No whitespace errors before the review-only write."
+      }
+    ],
+    "independentProbe": {
+      "command": "/usr/bin/env -i PATH='/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin' timeout --kill-after=5s 30 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node /tmp/cabol-wallet-pipeline-review-2.yoSJOr/probes.mjs",
+      "exit": 0,
+      "outerDurationSeconds": 0.54809675,
+      "scriptSha256": "f7b3c3918a0dd8e2e4b1dc57b4d53fa9d4581426dc6ccf9a448ba7bf2d397638",
+      "source": "import assert from 'node:assert/strict';\nimport {readFileSync, realpathSync} from 'node:fs';\nimport {createHash} from 'node:crypto';\nimport {pathToFileURL} from 'node:url';\nconst root='/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-pipeline-fixed-20261003';\nconst {createRecorder,runMeasurement}=await import(pathToFileURL(root+'/scripts/test/midnight_wallet_sync_metrics.mjs'));\nconst {SOURCE_PINS,PINNED_RUNTIME,transformSource,createPipelineRecorder,preparePipeline,pipelineLoaded,pipelineObserve}=await import(pathToFileURL(root+'/scripts/test/midnight_wallet_pipeline_metrics.mjs'));\nconst files=SOURCE_PINS.map(p=>PINNED_RUNTIME+'/share/cabol/midnight/node_modules/'+p.path);\nconst sources=files.map(f=>readFileSync(f,'utf8'));\nconst sha=s=>createHash('sha256').update(s).digest('hex');\nassert.deepEqual(sources.map(sha),SOURCE_PINS.map(p=>p.sha256));\n\nconst guards=[];\nfor(const mode of ['valid',...['hash','cached','import'].flatMap(k=>[0,1,2].map(i=>`${k}-${i}`)),'register','header','prepared','hook']) {\n  let reads=0,imports=0,registered=0,deregistered=0,closed=0,closeAttempts=0,hook,p,err;\n  const rows=[];\n  try {p=await preparePipeline({runtimeRoot:PINNED_RUNTIME,\n    sink:{write(r){if(mode==='header'&&r.type==='pipeline-header'||mode==='prepared'&&r.type==='pipeline-prepared')throw Error('fixture');rows.push(r);},close(){closeAttempts++;closed=1;}},\n    readSource(f){const i=reads++;return readFileSync(f,'utf8')+(mode===`hash-${i}`?'\\n':'');},\n    register(h){registered++;hook=h;if(mode==='register')throw Error('fixture');return{deregister(){deregistered++;if(mode==='hook')throw Error('fixture');}};},\n    async importModule(url){const i=imports++,loaded=hook.load(url,{},()=>assert.fail('delegated pinned URL'));\n      assert.equal(loaded.format,'module');assert.equal(loaded.shortCircuit,true);\n      assert.equal(Number(loaded.source.match(/^pipelineLoaded\\((\\d)\\);$/m)[1]),i);\n      if(mode===`import-${i}`)throw Error('fixture');\n      if(mode!==`cached-${i}`)pipelineLoaded(i);\n    }});}catch(e){err=e;}\n  if(['valid','hook'].includes(mode)) {\n    assert.ok(p); assert.equal(err,undefined);\n    assert.equal(hook.load('file:///not-a-target',{},()=>42),42);\n    let cleanupError;try{p.dispose({complete:true});}catch(e){cleanupError=e;}\n    assert.equal(Boolean(cleanupError),mode==='hook');if(cleanupError)assert.equal(cleanupError.message,'Wallet pipeline measurement failed');\n    p.dispose();\n    assert.equal(hook.load(pathToFileURL(realpathSync(files[0])).href,{},()=>42),42);\n    assert.equal(pipelineObserve(0,0),0);\n  } else {assert.equal(err?.message,'Wallet pipeline measurement failed');assert.equal(p,undefined);}\n  assert.equal(closed,1,mode);\n  // The production sink close is idempotent. Constructor header failure calls\n  // close internally and the preparation catch retries the same closed sink.\n  assert.equal(closeAttempts,mode==='header'?2:1,mode);\n  assert.equal(deregistered,registered-(mode==='register'?1:0),mode);\n  if(mode.startsWith('hash')){assert.equal(registered,0);assert.equal(imports,0);}\n  if(mode.startsWith('cached'))assert.equal(imports,3);\n  if(mode.startsWith('import'))assert.equal(imports,Number(mode.at(-1))+1);\n  assert.equal(rows.some(r=>r.type==='pipeline-prepared'),['valid','hook'].includes(mode));\n  assert.ok(rows.every(r=>!r.type.endsWith('terminal')||(r.complete===0&&r.provisional===1&&r.completionAuthority==='cli')));\n  guards.push({mode,reads,imports,registered,deregistered,closed,closeAttempts});\n}\nconsole.log(JSON.stringify({probe:'guards',cases:guards.length,observations:guards}));\n\nconst faults=['success','base-sample','base-terminal','base-close','pipe-pulse','pipe-final','pipe-terminal','pipe-close','timer','context','abort-base','abort-pipe'];\nconst finalization=[];\nfor(const mode of faults) {\n  const rows={base:[],pipe:[]},count={base:0,pipe:0,timer:0,context:0};let pipeSamples=0;\n  const controller=new AbortController();\n  const sink=lane=>({write(r){if(lane==='pipe'&&r.type==='pipeline-sample')pipeSamples++;\n    if(mode===`${lane}-sample`&&r.type==='sample'||mode===`${lane}-terminal`&&r.type.endsWith('terminal')||mode==='pipe-pulse'&&lane==='pipe'&&pipeSamples===1||mode==='pipe-final'&&lane==='pipe'&&pipeSamples===2)throw Error('fixture');rows[lane].push(r);},\n    close(){count[lane]++;if(mode===`abort-${lane}`)controller.abort();if(mode===`${lane}-close`)throw Error('fixture');}});\n  const p=createPipelineRecorder({sink:sink('pipe')});\n  const r=createRecorder({sink:sink('base'),setInterval:()=>1,clearInterval(){count.timer++;if(mode==='timer')throw Error('fixture');},onSample:p.sample});\n  let err;try{await runMeasurement({runtime:{loadProfile:async()=>({}),createWalletContext:async args=>{\n    assert.deepEqual(args.requiredTokenKinds,['shielded','unshielded','dust']);assert.equal(args.deadlineEpochMs,181000);\n    return{close:async()=>{count.context++;if(mode==='context')throw Error('fixture');}};\n  }},epoch:()=>1000,profilePath:'/fixture',durationSeconds:999,recorder:r,pipeline:p,signal:controller.signal});}catch(e){err=e;}\n  assert.equal(Boolean(err),mode!=='success');if(err)assert.equal(err.message,'Wallet sync measurement failed');\n  await r.dispose().catch(()=>{});try{p.dispose();}catch{}\n  assert.deepEqual(count,{base:1,pipe:1,timer:1,context:1});\n  for(const lane of ['base','pipe']) {\n    assert.equal(rows[lane][0].version,2);assert.equal(rows[lane][0].completionAuthority,'cli');\n    const terminal=rows[lane].filter(x=>x.type.endsWith('terminal'));\n    assert.ok(terminal.every(x=>x.complete===0&&x.provisional===1&&x.completionAuthority==='cli'));\n    if(mode==='success')assert.equal(terminal.length,1);\n  }\n  finalization.push({mode,failed:Boolean(err),terminals:Object.fromEntries(Object.entries(rows).map(([k,v])=>[k,v.filter(r=>r.type.endsWith('terminal')).length])),count});\n}\nconsole.log(JSON.stringify({probe:'finalization',cases:finalization.length,observations:finalization}));\n\nconst names=['payload','factory-get','factory','map-get','map-factory','conversion-get','decode','map-apply','error-constructor','conversion'];\nconst errorByName=Object.fromEntries(names.map(n=>[n,new Error(n)]));\nconst faultSets=[[],...names.map(n=>[n]),...names.flatMap((n,i)=>names.slice(i+1).map(m=>[n,m]))];\nlet orderCases=0;\nconst normal=[];\nfor(const id of [1,2])for(const right of [true,false])for(const faultSet of faultSets) {\n  const schema={},payload={},decoded={_tag:right?'Right':'Left',left:{}},mapped={},converted={};\n  const outcomes=[];\n  for(const source of [sources[id],transformSource(id,sources[id])]) {\n    const trace=[],receivers=[],probes=[];let clock=0;\n    const step=n=>{trace.push(n);clock+=n==='factory'?11:n==='decode'?7:0;if(faultSet.includes(n))throw errorByName[n];};\n    const Schema={get decodeUnknownEither(){step('factory-get');return function(s){assert.equal(this,Schema);assert.equal(s,schema);assert.equal(arguments.length,1);step('factory');return function(p){assert.equal(this,undefined);assert.equal(arguments.length,1);assert.equal(p,payload);receivers.push(this);step('decode');return decoded;};};}};\n    const Either={isRight:x=>{assert.equal(x,decoded);return right;},get mapLeft(){step('map-get');return function(fn){assert.equal(this,Either);assert.equal(arguments.length,1);step('map-factory');return function(x){assert.equal(this,undefined);assert.equal(x,decoded);step('map-apply');return right?x:fn(x.left);};};}};\n    const EitherOps={get toEffect(){step('conversion-get');return function(x){assert.equal(this,undefined);assert.equal(arguments.length,1);assert.equal(x,right?decoded:mapped);step('conversion');return converted;};}};\n    function SyncWalletError(x){assert.equal(x,decoded.left);step('error-constructor');return mapped;}\n    const begin=source.indexOf('(subscription) => pipe('),end=source.indexOf('EitherOps.toEffect)',begin)+'EitherOps.toEffect)'.length;\n    assert.ok(begin>0&&end>begin);\n    const fn=new Function('Schema','Either','EitherOps','EventsSyncUpdateFromPayload','SyncEventsUpdateSchema','SyncWalletError','pipe','pipelineObserve','performance','\"use strict\";return '+source.slice(begin,end))(\n      Schema,Either,EitherOps,schema,schema,SyncWalletError,(x,...fs)=>fs.reduce((x,f)=>f(x),x),(...args)=>probes.push(args),{now:()=>clock});\n    const subscription={get zswapLedgerEvents(){step('payload');return payload;},get dustLedgerEvents(){step('payload');return payload;}};\n    let result,error;try{result=fn(subscription);}catch(e){error=e;}\n    outcomes.push({trace,receivers,result,error});\n    if(source!==sources[id]&&trace.includes('decode'))assert.deepEqual(probes.filter(p=>p[0]===4).map(p=>p[3]),[7]);\n  }\n  assert.deepEqual(outcomes[0].trace,outcomes[1].trace);\n  assert.deepEqual(outcomes[0].receivers,outcomes[1].receivers);\n  assert.equal(outcomes[0].result,outcomes[1].result);assert.equal(outcomes[0].error,outcomes[1].error);\n  if(!faultSet.length){assert.equal(outcomes[1].result,converted);normal.push({id,right,trace:outcomes[1].trace});}\n  orderCases++;\n}\nconsole.log(JSON.stringify({probe:'callback-order',cases:orderCases,normal}));\n\nlet epochCases=0;\nfor(const lane of [0,1])for(const mode of ['valid','close','retry','overlap','late','orphan','decode-fail','apply-fail','offer-throw']) {\n  const rows=[];const r=createPipelineRecorder({sink:{write:x=>rows.push(x),close(){}}});\n  const epoch=r.observe(0,lane);r.observe(1,lane,epoch);r.observe(2,lane,epoch);r.observe(3,lane);r.observe(4,lane,1,1);\n  r.sample();assert.equal(rows.at(-1).lanes[lane].pendingApplyInputs,1);\n  if(mode==='close')r.observe(7,lane,epoch);\n  if(mode==='retry'){r.observe(7,lane,epoch);r.observe(0,lane);}\n  if(mode==='overlap')r.observe(0,lane);\n  if(mode==='late')r.observe(1,lane,epoch+100);\n  if(mode==='orphan'){r.observe(3,lane);r.observe(3,lane);}\n  if(mode==='decode-fail'){r.observe(1,lane,epoch);r.observe(3,lane);r.observe(4,lane,0,1);}\n  if(mode==='apply-fail'){r.observe(5,lane,1);r.observe(6,lane,0,1,1,2,1);}\n  if(mode==='offer-throw')r.observe(8,lane,epoch);\n  r.sample();const s=rows.at(-1).lanes[lane];assert.equal(s.occupancyAvailable,mode==='valid'?1:0);\n  for(const key of ['offerPending','offerSettled','offerRejected'])assert.equal(s[key],null);\n  if(mode!=='valid'){assert.equal(s.pendingDecodeInputs,null);assert.equal(s.pendingApplyInputs,null);r.observe(0,lane);r.sample();assert.equal(rows.at(-1).lanes[lane].occupancyAvailable,0);}\n  r.dispose();epochCases++;\n}\nconsole.log(JSON.stringify({probe:'epochs',cases:epochCases}));\nassert.deepEqual(files.map(f=>sha(readFileSync(f,'utf8'))),sources.map(sha));\nconsole.log(JSON.stringify({probe:'installed-source-unchanged',hashes:files.map(f=>sha(readFileSync(f,'utf8')))}));\n",
+      "outcome": "14 source/preload/cleanup cases, 12 finalization cases, 224 original/transformed whole-callback cases, 18 epoch cases, and before/after equality of all three installed source SHA256 values passed. Import and hook operations in this probe are mocks.",
+      "guardModes": [
+        "valid",
+        "hash-0",
+        "hash-1",
+        "hash-2",
+        "cached-0",
+        "cached-1",
+        "cached-2",
+        "import-0",
+        "import-1",
+        "import-2",
+        "register",
+        "header",
+        "prepared",
+        "hook"
+      ],
+      "guardDetails": "Each individual hash mismatch rejects before registration/import; each missing load probe attempts all three mock imports then rejects; each individual mock import failure stops at that import and deregisters/closes. Header/prepared/register failures reject. A hook deregistration failure leaves the local active slot and source map cleared; subsequent preparation succeeds. Unrelated URLs delegate. All finalized headers/terminals obey the provisional contract.",
+      "finalizationModes": [
+        "success",
+        "base-sample",
+        "base-terminal",
+        "base-close",
+        "pipe-pulse",
+        "pipe-final",
+        "pipe-terminal",
+        "pipe-close",
+        "timer",
+        "context",
+        "abort-base",
+        "abort-pipe"
+      ],
+      "finalizationDetails": "Only success resolves. Each case attempts base/pipeline sink cleanup, timer clear and context close once. Complete: 1 never appears. Pipeline close/abort-after-close may retain both provisional terminals, as expressly allowed; they do not commit success.",
+      "faultPoints": [
+        "payload",
+        "factory-get",
+        "factory",
+        "map-get",
+        "map-factory",
+        "conversion-get",
+        "decode",
+        "map-apply",
+        "error-constructor",
+        "conversion"
+      ],
+      "epochModes": [
+        "valid",
+        "close",
+        "retry",
+        "overlap",
+        "late",
+        "orphan",
+        "decode-fail",
+        "apply-fail",
+        "offer-throw"
+      ],
+      "probeDevelopmentRuns": [
+        {
+          "exit": 1,
+          "outcome": "Reviewer-created /tmp probe had an extra closing parenthesis; syntax-only failure, no repository code executed. Corrected only the temporary probe."
+        },
+        {
+          "exit": 1,
+          "outcome": "A header-failure guard expected one close method invocation and observed two. Inspected the production idempotent sink; updated only the temporary fixture to distinguish method attempts from physical resource closure. The final probe explicitly asserts two attempts for that pre-existing header setup path and one resource close. No project tests or implementation were changed."
+        }
+      ]
+    },
+    "preservation": [
+      {
+        "path": "Makefile",
+        "sha256": "5c372cffbcced2307b780d85f19d80a6570960a2d7c43847b9c64e3e7ac8323c",
+        "byteIdenticalToWriterBase": true
+      },
+      {
+        "path": "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+        "sha256": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+        "byteIdenticalToWriterBase": true
+      },
+      {
+        "path": "test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+        "sha256": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+        "byteIdenticalToWriterBase": true
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_make_targets.py",
+        "sha256": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+        "byteIdenticalToWriterBase": true
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+        "sha256": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+        "byteIdenticalToWriterBase": true
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+        "sha256": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f",
+        "byteIdenticalToWriterBase": true
+      }
+    ]
+  },
+  "nonBlockingObservations": [
+    {
+      "id": "SETUP-IDEMPOTENCY",
+      "location": "scripts/test/midnight_wallet_pipeline_metrics.mjs:155 and :220; scripts/test/midnight_wallet_sync_metrics.mjs:49",
+      "detail": "On pipeline header-write failure, createPipelineRecorder closes the sink before throwing; because construction did not return a recorder, preparePipeline catches and closes the same sink again. This predates the fix. openMetricsSink.close sets closed before closeSync, so its second invocation does not close the fd again. The path fails before registration/import and never publishes completion. Finalization once-only cleanup claims refer to the finalization path, not this constructor-close method count. No production resource leak or false success was reproduced."
+    }
+  ],
+  "reviewSourceSha256": {
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs": "be6f89f7da2027024b9bf43203ef4f77b4e06719931469a2df64becfdb5a6354",
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "649b745e4a2baa417690638dface9a84c7ddf691931fb4c048c38821f738bb0b",
+    "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs": "30699495174ef94bdd55f7698179cd88665df49dc88327ea8000d19c1a9a2924",
+    "test/midnight_product/runtime/wallet-pipeline-order.test.mjs": "0122790a77a31df555ae68698032b0e81565b57c3ad008a353f4b040c375ffe8",
+    "Makefile": "5c372cffbcced2307b780d85f19d80a6570960a2d7c43847b9c64e3e7ac8323c",
+    "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+    "test/midnight_product/runtime/wallet-sync-metrics.test.mjs": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+    "test/midnight_product/acceptance/test_make_targets.py": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+    "test/midnight_product/acceptance/test_make_wallet_metrics.py": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+    "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f"
+  },
+  "installedSourceSha256": [
+    {
+      "path": "@midnight-ntwrk/wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js",
+      "sha256": "49a9ef852f1714669d18134bcae885526948acf483a8a42268664e5181a94a2c",
+      "unchangedBeforeAfterProbe": true
+    },
+    {
+      "path": "@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.js",
+      "sha256": "aed823dedc6bc885badfc7c86ae69f87ff5845231d81f868399078097e0fb0ca",
+      "unchangedBeforeAfterProbe": true
+    },
+    {
+      "path": "@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.js",
+      "sha256": "deffa9157d9eb70fc5dd5e86157146f885b5758b604726fe622cb8429dad6ed9",
+      "unchangedBeforeAfterProbe": true
+    }
+  ],
+  "limits": [
+    "Only the requested 49 focused Node methods, 13 Make guards and listed independent probes ran. The full acceptance/runtime suites were not rerun.",
+    "No actual pipeline SDK graph import, wallet/network observation, performance measurement, proof qualification or root-cause diagnosis occurred. Mock passes do not qualify live behavior or performance.",
+    "Already-cached-module rejection is checked through absent injected load probes and source review. Real cached SDK module behavior was not executed.",
+    "The CLI matrix uses actual temporary private-file sinks but injected write/close exceptions. No kernel partial-write/close failure or native OOM was induced. Its SIGKILL case only demonstrates retained numeric partial rows without a CLI commit.",
+    "An external hook API that throws during deregister does not prove external deregistration succeeded. The helper attempts it once, releases local state and reports authoritative failure.",
+    "Stream success requires the same invocation's CLI diagnostic and exit status. JSONL files alone cannot establish a complete observation, including after abrupt termination.",
+    "No real 180/210-second wallet run was performed; clock anchoring, root timeout and all-three strict freshness were checked through public source and controlled tests.",
+    "Offer settlement/latency, actual queue size, payload bytes, deep unshielded phases, GC and allocation ownership remain unavailable. Decoder metrics include observation overhead and exclude factory/wrapper setup."
+  ],
+  "disposition": "Accept the reviewed instrumentation repair at the exact pin for controller integration. Preserve the raw review and its separately reported SHA256. This review does not authorize a push or broaden live/API/artifact scope; any later observation must retain same-invocation CLI authority, strict fresh all-three readiness, default heap and 180/210+10 bounds."
+}

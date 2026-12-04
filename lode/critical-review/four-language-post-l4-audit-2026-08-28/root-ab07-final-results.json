@@ -1,0 +1,36 @@
+[
+  {
+    "command": [
+      "timeout",
+      "--kill-after=10s",
+      "120s",
+      "dune",
+      "build",
+      "-j",
+      "1",
+      "test/adabasic/test_adabasic_installed_api.exe"
+    ],
+    "exit": 0,
+    "elapsed": 5.041400916874409,
+    "log": "/private/tmp/cabol-completion-20260908/root-ab07-final-0.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "head": "bdac3efd7cda072a04427f2c4c5ff5fc73824ea0",
+    "CAML_LD_LIBRARY_PATH": "/Users/angerman/Projects/zw3rk/cabol/_build/install/default/lib/stublibs:/nix/store/8apz7m6m70i51js4pwrb06i9hdcjc9ms-ocaml5.3.0-lambda-term-3.3.2/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/zac907wmy6qhyic9brjz7ccsg63s6qr6-ocaml5.3.0-lwt-5.9.1/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/wcfxfc3bl29y75czcz2n4hc001ra0ya3-ocaml5.3.0-xdg-3.18.2/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/mvs7qpq2ix79gn33kv61zspikd32x6jd-ocaml5.3.0-base-0.17.2/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/vhbzil2n0bi0y6m9d1nzjg6w5s0h9bss-ocaml5.3.0-ocaml_intrinsics_kernel-0.17.0/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/9wvw8y9ac3yqpz3nxb070g6jmbx62n3v-ocaml5.3.0-num-1.1/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/stublibs"
+  },
+  {
+    "command": [
+      "timeout",
+      "--kill-after=10s",
+      "120s",
+      "_build/default/test/adabasic/test_adabasic_installed_api.exe",
+      "-runner",
+      "sequential"
+    ],
+    "exit": 0,
+    "elapsed": 14.923636958003044,
+    "log": "/private/tmp/cabol-completion-20260908/root-ab07-final-1.log",
+    "sha256": "e211527d66f8a1a0d8295af5fcd2d7e95bb27054fc4567a05c388bba42c4b3c2",
+    "head": "bdac3efd7cda072a04427f2c4c5ff5fc73824ea0",
+    "CAML_LD_LIBRARY_PATH": "/Users/angerman/Projects/zw3rk/cabol/_build/install/default/lib/stublibs:/nix/store/8apz7m6m70i51js4pwrb06i9hdcjc9ms-ocaml5.3.0-lambda-term-3.3.2/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/zac907wmy6qhyic9brjz7ccsg63s6qr6-ocaml5.3.0-lwt-5.9.1/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/wcfxfc3bl29y75czcz2n4hc001ra0ya3-ocaml5.3.0-xdg-3.18.2/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/mvs7qpq2ix79gn33kv61zspikd32x6jd-ocaml5.3.0-base-0.17.2/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/vhbzil2n0bi0y6m9d1nzjg6w5s0h9bss-ocaml5.3.0-ocaml_intrinsics_kernel-0.17.0/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/9wvw8y9ac3yqpz3nxb070g6jmbx62n3v-ocaml5.3.0-num-1.1/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/stublibs"
+  }
+]

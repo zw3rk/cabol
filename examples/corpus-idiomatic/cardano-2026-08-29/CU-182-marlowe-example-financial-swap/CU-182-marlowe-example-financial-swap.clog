@@ -1,0 +1,378 @@
+% unit-id: CU-182-marlowe-example-financial-swap
+% corpus-row: CC-0182
+% source-repo: marlowe-lang/marlowe-cardano
+% source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+% source-path: marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml
+% source-sha256: 01153ef6a1215633de66b4bc5c4b7d87e4ad8261e759afb805e9d2fb6382095b
+%   (recomputed with shasum -a 256 this session; matches the work order)
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w6-cu-182-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Marlowe example Financial swap (source swap-of-ada-for-ada.yaml,
+% "Swap of ADA for ADA" :1; corpus row CC-0182 carries the category
+% "Financial swap", DeFi / derivatives): a marlowe-cli inline test
+% whose operation list is the test driver and whose Initialize source
+% block (:31-34, source :36-89) is the on-chain policy - the embedded
+% Marlowe contract, described by the driver's own comment "The ADA
+% provider creates the swap contract for 30 ADA to 25 ADA" (:29). A
+% two-stage nested when tree over the ada token pair "" "" (:44-45,
+% :57-58). Stage 1 (the outer when, :36) waits for the "Ada provider"
+% role to deposit 30000000 lovelace (multiply 1000000 times 30,
+% :40-42) into its own role account (:46-47). Stage 2 (the inner
+% when, :49) waits for the "Other provider" role to deposit 25000000
+% lovelace (multiply 1000000 times 25, :53-55) into its own role
+% account (:59-60); its continuation (:61-85) executes the swap
+% atomically in the same apply: pay 30000000 from the Ada provider
+% account to the Other provider PARTY (:62-72), then pay 25000000
+% from the Other provider account to the Ada provider PARTY
+% (:74-84), then close (:85). Every stage's timeout continuation is
+% close: 1961123625000 (:86-87, stage 2) and 1929587625000 (:88-89,
+% stage 1). Every party and account in the contract is a role token:
+% the driver mints one role token per wallet under a runtime-minted
+% RoleTokenCurrency (Mint op, :21-27, distribution [Other provider,
+% Other provider, 1] :26 and [Ada provider, Ada provider, 1] :27)
+% and binds it at Initialize (roleCurrency, :33); the contract's
+% role identities are the bare wallet names "Ada provider" (:38-39)
+% and "Other provider" (:51-52).
+%
+% Shared-fixture disclosure: the pinned row CC-0182 pins the same
+% source file as row CC-0172 - the CU-172-marlowe-example-atomic-swap
+% cardalog header pins the identical repo, commit, path and sha256
+% (its :3-6, read this session), and the campaign registry
+% (units.jsonl rows 172 and 182, read this session) pins both units
+% to this one yaml; the catalogue rows differ in subject label only
+% ("Peer-to-peer swap" vs "Financial swap"). This artifact renders
+% the same policy reading under this unit's own identity - its own
+% module, entry, datum module and lane - mirroring the twin-row
+% disclosure the unit's pascard and abas siblings make; per-unit
+% reconciliation stays with the controller.
+%
+% Subject selection (CLG-18): the on-chain policy this row contains
+% is the embedded Marlowe contract; the remaining ops are the
+% marlowe-cli driver's off-chain choreography - wallet creation
+% (:5-19), the role mint (:21-27), the Initialize submission
+% (:31-34), the two Prepare/AutoRun applies (:111-124/:126,
+% :138-151/:153), the payout withdrawals (:165, :177 - the driver
+% narrates "the ADA provider redeems the 27 ADA" :163 and "the other
+% provider redeems the 30 ADA" :175) and the CheckBalance narrations
+% (:93-107, :128-134, :157-161, :169-173, :181-185) - with no
+% on-chain locked-surface counterpart (the CU-145 off-chain-scope
+% convention, as applied at the CU-169/CU-170/CU-171/CU-172
+% cardalog). The Mint op delegates role-token minting to the CLI's
+% one-time mint: the yaml defines no minting-policy logic, so no
+% minting leg is translated and purpose stays spending (A9). The
+% payout redemptions run on the Marlowe protocol's separate payout
+% script, whose checks this yaml does not define; they are not
+% policy content of this row.
+%
+% purpose is spending and is not swapped: the embedded contract is
+% applied by spending the Marlowe contract UTxO (the two Prepare+
+% AutoRun applies, :111-124/:126 and :138-151/:153). Any other
+% script purpose is ordinary clause failure of the spending_script
+% head (LD-D1, CLG-03).
+%
+% Model-translation track (the unit's own registry note: "Marlowe
+% rows go to the W6 model-translation track per plan 4.5", units.jsonl
+% row 182, and W6-selection.md "the source is the Marlowe contract
+% definition, not raw Plutus", both read this session): the Marlowe
+% protocol stores the contract definition and evolving state in the
+% contract UTxO's datum; the model datum carries the policy-relevant
+% stage. The imported datum module financial_swap_state_v1 declares
+% the two reachable pre-close stages in evaluation order:
+% financial_swap_state_awaiting_ada_deposit = Constr 0 (the outer
+% when, :36-89) and financial_swap_state_awaiting_other_deposit =
+% Constr 1 (the inner when, :49-87). The stage-2 continuation's two
+% cross-pays and close (:61-85) are that stage's continuation, not a
+% state; no close constructor is invented (the CU-169
+% no-close-constructor convention): close ends the contract and the
+% state datum ceases to exist. The source's Marlowe account ledger
+% (which role account holds which principal between the deposits)
+% has no rendered counterpart beyond the stage itself; the per-leg
+% records below name the custody movements the stage transitions
+% imply. The two timeout constants are embedded contract data in the
+% source (:86, :88); they are modeled as the source's own fixed
+% constants in the fences below, not as datum fields or deployment
+% relations - the contract carries no validator parameters (no pkh
+% exists anywhere in the yaml: the parties are role tokens,
+% :21-27/:33; nothing fabricated, CLG-19.3).
+%
+% Redeemer model encoding: a Marlowe apply transaction carries the
+% input list as its redeemer (each input is applied against the
+% current when's cases, Semantics.hs:737-738 of the pinned commit,
+% read this session); this driver's two Prepare ops each carry
+% exactly one input (the Ada provider's 30000000 deposit :112-120,
+% the Other provider's 25000000 deposit :139-147). The model encodes
+% the contract's two-input alphabet as constructor tags in
+% source-appearance order - the same order the driver applies them:
+% ada deposit = Constr 0, other deposit = Constr 1 - dispatched
+% through the FC05/FC06 pre-lock idiom over tx_redeemer_constr/1
+% (CLG-08, CLG-09; pending-route, CLG-15). The contract declares no
+% other input kind: both its cases are Deposit cases (:37-47,
+% :50-60), so no choice or notify arm exists to protect. The deposit
+% amounts ARE the contract's own constants (30000000 = 1000000x30,
+% :40-42; 25000000 = 1000000x25, :53-55; the multiplication is the
+% MulValue evaluation Semantics.hs:474, read this session, and the
+% driver's that_deposits literals confirm the sums, :115 and :142)
+% and the interpreter matches a deposit only on EQUAL account,
+% party, token and amount (Semantics.hs:685, read this session),
+% but no input-value read is attested on this surface, so the tag
+% does not carry them either: the amounts ride the deposit carriers
+% below. A multi-input apply (several inputs in one tx) has no tag
+% in this flat alphabet - an ABI deviation disclosed here and
+% carried by the no-clause input carriers, never silenced (CLG-15).
+% No close tag is invented: the yaml pins no redeemer form for a
+% timeout close (no op exercises one - the driver's two applies are
+% the two deposits); the close paths are covered by the fail-closed
+% posture and the fences below.
+%
+% Role authorization gap: Marlowe authorizes each input by custody
+% of the owning role token (the deposits' input_from_party "Ada
+% provider" / "Other provider", :38-39/:51-52 and driver
+% :113-114/:140-141; a role-party input carries the
+% (rolesCurrency, role) token among the tx inputs,
+% Transaction.hs:168 of the pinned commit, read this session), and
+% this surface has no token-custody relation; the parties are
+% roles, not key hashes, so tx_signer/2 has no faithful target and
+% inventing a signature requirement the source lacks is a
+% trust-model change (the yaml defines no signer fields anywhere;
+% the wallets are created at test time, :5-19). Each leg's
+% *_honoured/1 carrier carries the role-custody authorization and
+% the uncarried amount checks of its input.
+%
+% The When gate and the fences (CLG-16 by-source rule: no
+% vodka/opshin time-fence helper is involved, so the source's own
+% applicability direction decides): a when's cases stay applicable
+% only while the evaluation interval ends strictly before the
+% stage's timeout - endTime < timeout (Semantics.hs:623 of the
+% pinned commit, read this session); once timeout <= startTime the
+% continuation replaces the cases (:627-628), and a timeout
+% strictly inside the interval is an
+% AmbiguousTimeIntervalReductionError (:630). The two stage fences
+% are therefore strict before-the-timeout requirements, the
+% source's own direction (the CU-204/CU-169/CU-170/CU-171
+% source-own-strict precedent), spelled From < Timeout over the
+% attested lower-bound view tx_validity_start/2:
+% From <= 1929587624999 for the ada-deposit leg (stage-1 timeout
+% :88) and From <= 1961123624999 for the other-deposit leg (stage-2
+% timeout :86). Fence edge disclosure: tx_validity_start/2 yields
+% the effective validity lower bound (LD-D1); the cases'
+% applicability test is made against the interval end and the
+% continuation's takeover test against the interval start (:623,
+% :627), whose edges this test yaml does not pin - it fixes only
+% the timeout constants (:86, :88) and the driver's prepare offsets
+% (:121-124, :148-151). A tx whose start is before a stage's
+% timeout but whose window reaches past it passes the spelled
+% fence where the source's end-side gate would reduce the
+% continuation or raise the ambiguity error; the residual
+% one-tick/edge class is disclosed here rather than silently
+% resolved (the CU-169/CU-170/CU-171 fence-edge disclosure; the
+% CU-112/CU-204 one-tick class). The timeout policy the fences
+% carry is the source's own: a deposit at or after its stage's
+% timeout no longer selects the case.
+%
+% Per-leg postures, both CLG-17(b) fail-closed with the expressible
+% fence spelled (the CU-145 reject-all standard, as applied at the
+% CU-169/CU-170/CU-171/CU-172 cardalog). The no-clause carriers
+% stand for the gapped checks, none silenced (CLG-15):
+%
+% Ada-deposit leg (source :37-48, stage awaiting_ada_deposit, fence
+% :88): (1) role authorization - input_from_party the "Ada
+% provider" role (:38-39, driver :113-114): gapped, no token-custody
+% relation (above); (2) deposit custody - 30000000 lovelace of the
+% ada token pair (:40-45) must enter the contract and be credited
+% to the Ada provider role's own account (:46-47), matched EQUAL by
+% the interpreter (Semantics.hs:685): needs input/own-output value
+% reads, none attested (the CU-212 gap census items 2-3; CU-145
+% items 1-3); (3) relock - the continuation advances to the stage-2
+% when (:48-49) at the script's own address: no own-output relation
+% (the CU-212 record). ada_deposit_honoured/1 carries (1)+(2) and
+% other_deposit_stage_relocked/1 carries (3): declared, no defining
+% clauses.
+%
+% Other-deposit leg (source :50-85, stage awaiting_other_deposit,
+% fence :86): (1) role authorization - input_from_party the "Other
+% provider" role (:51-52, driver :140-141): gapped (above);
+% (2) deposit custody - 25000000 lovelace of the ada token pair
+% (:53-58) into the Other provider role's own account (:59-60),
+% matched EQUAL (Semantics.hs:685): the same input/own-output gap;
+% (3) the swap - two cross-pays executed in this same apply: pay
+% 30000000 from the Ada provider account to the Other provider
+% PARTY (:62-72) and pay 25000000 from the Other provider account
+% to the Ada provider PARTY (:74-84) - outputs to the role holders
+% settle at the protocol's payout address carrying the
+% (rolesCurrency, role) datum (Transaction.hs:147-156, read this
+% session), while the attested tx_output/2 is keyed by a pkh
+% beneficiary (FC05) and the roles have no pkh; an amount-only
+% partial match is declined (the CU-123/CU-135/CU-145
+% declined-partial precedent; the CU-169 role-payout gap 3), and
+% the interpreter's own min(balance, amountToPay) pay behaviour
+% (Semantics.hs:607-612, read this session) has no checkable
+% counterpart; (4) close (:85) - the contract ends and the state
+% datum ceases to exist. other_deposit_honoured/1 carries (1)+(2)
+% and swap_pays_paid_and_closed/1 carries (3)+(4): declared, no
+% defining clauses.
+%
+% Timeout-close path (:86-89): both stages' timeout continuation is
+% close - the contract releases its custody and ends. No accepting
+% clause and no close tag is invented (above): the release outputs
+% to the role holders (at the payout address, Transaction.hs:147-156)
+% have no attested output/value relation, and the same drain
+% reasoning applies. The timeout policy the fences carry is the
+% source's own (above).
+%
+% Why fail-closed (CLG-17 b; the CU-145/CU-169/CU-170/CU-171
+% standard): the contract takes custody of both swap principals and
+% holds them until both sides have deposited (the driver narrates
+% the custody: the Ada provider's 46 ADA (:95-99) become 16 after
+% the 30000000 deposit (:130-134); the Other provider's 42
+% (:103-107) become 17 after the 25000000 deposit (:157-161); at
+% completion the Other provider redeems the 30 ADA (:175-177,
+% balance :181-185) and the Ada provider 27 ADA (:163-165, balance
+% :169-173) - the 27 comprising the 25 swap proceeds plus the
+% contract's 2 ADA creation deposit (:32) returned at close, per
+% the narrated balances 16 + 27 = 43). Accepting any input on
+% head+tag+fence alone would let any transaction spend the contract
+% UTxO at a valid time while performing neither the role-authorized
+% deposit, nor the custody movement, nor the relock/pays - a drain
+% of the escrowed swap principals, not a no-op accept.
+%
+% Net acceptance relation against the source (CLG-17): stronger
+% than the source - every clause rides at least one no-clause
+% carrier, so no admissible context yields a solution and the
+% artifact rejects every context, including every context the
+% source accepts (the two driver-exercised deposit applies alike);
+% nothing is accepted where the source rejects. Fail-closed is the
+% faithful posture here, where this surface can spell the stage
+% fences but neither the role authorization, nor the deposits, nor
+% the cross-pays, nor the close (the reasoning above).
+%
+% Skeleton notes (CLG-02): no traversal_bound/2 is declared - the
+% source defines no signature requirement (no signer fields in the
+% contract block or ops; authorization rides the role tokens,
+% :21-27/:33), so no reachable tx_signer/2 goal exists and an
+% unused bound is a located error (LD-D2; the CU-145/CU-169/
+% CU-170/CU-171 precedent). Tag tests consume a tag: in and
+% semidet; the selectors produce the redeemer's constructor tag:
+% out and semidet (LD-D3). The four carriers consume the tx info
+% (in) and have no defining clauses, so they yield no solutions
+% (the CU-145/CU-169/CU-170/CU-171 carrier framing, CLG-17 b).
+% Local helper declarations use the LD-D3 Prolog-shaped directive
+% forms (CLG-12: authority-sanctioned supplemental, not
+% fixture-attested). The datum module shape is lane-declared
+% pending resolvable schema products (A6, CLG-15); its name
+% financial_swap_state_v1 is deliberately distinct from the
+% sibling datum modules (the CU-169 zcb_state_v1, CU-170
+% escrow_state_v1, CU-171 cfd_state_v1 and CU-172 swap_state_v1 -
+% the CU-172 twin renders the same source under its own names) and
+% from the earlier-wave swap_datum_v1 of CU-056/CU-097. Locked-form
+% artifact: accepted-pending-route per A6 - today's check route
+% still rejects the locked fixture surface (style guide read-first
+% item 1, HARNESS.md baseline 2026-09-22); per the work order this
+% lane ran no builds, parsers, or compilers - the controller
+% verifies.
+
+:- module(cu182_marlowe_example_financial_swap, [financial_swap_spend/1]).
+:- use_module(cardano_plutus_v3).
+% SHARD-2 REWRITE: phantom financial_swap_state_v1 dropped (no schema product); stage matched by redeemer tag only (all legs fail-closed via stubs).
+
+:- plutus(v3).
+:- export_validator(financial_swap_spend/1).
+
+% Tag tests consume a tag: in and semidet; the selectors produce the
+% redeemer's constructor tag: out and semidet (LD-D3). The carriers
+% stand for the gapped role-authorization / custody / cross-pay /
+% relock checks recorded in the header; they consume the tx info
+% (in) and have no defining clauses, so they yield no solutions
+% (CLG-17 b).
+:- predicate(ada_deposit_tag/1).
+:- argument(ada_deposit_tag/1, 1, integer, in).
+:- determinism(ada_deposit_tag/1, semidet).
+:- predicate(other_deposit_tag/1).
+:- argument(other_deposit_tag/1, 1, integer, in).
+:- determinism(other_deposit_tag/1, semidet).
+:- predicate(selected_ada_deposit/1).
+:- argument(selected_ada_deposit/1, 1, integer, out).
+:- determinism(selected_ada_deposit/1, semidet).
+:- predicate(selected_other_deposit/1).
+:- argument(selected_other_deposit/1, 1, integer, out).
+:- determinism(selected_other_deposit/1, semidet).
+:- predicate(ada_deposit_honoured/1).
+:- argument(ada_deposit_honoured/1, 1, tx_info, in).
+:- determinism(ada_deposit_honoured/1, semidet).
+:- predicate(other_deposit_stage_relocked/1).
+:- argument(other_deposit_stage_relocked/1, 1, tx_info, in).
+:- determinism(other_deposit_stage_relocked/1, semidet).
+:- predicate(other_deposit_honoured/1).
+:- argument(other_deposit_honoured/1, 1, tx_info, in).
+:- determinism(other_deposit_honoured/1, semidet).
+:- predicate(swap_pays_paid_and_closed/1).
+:- argument(swap_pays_paid_and_closed/1, 1, tx_info, in).
+:- determinism(swap_pays_paid_and_closed/1, semidet).
+
+% Ada deposit = Constr 0, other deposit = Constr 1 (source-appearance
+% order, the same order the driver applies them - see header). Tag
+% dispatch follows the FC05/FC06 idiom (CLG-08, CLG-09).
+ada_deposit_tag(0).
+other_deposit_tag(1).
+
+selected_ada_deposit(Action) :-
+    tx_redeemer_constr(Action),
+    ada_deposit_tag(Action).
+
+selected_other_deposit(Action) :-
+    tx_redeemer_constr(Action),
+    other_deposit_tag(Action).
+
+% Ada-deposit leg (source :37-48), fail-closed with the expressible
+% fence spelled: the outer when's case is applicable only before its
+% timeout 1929587625000 (:88-89; the When gate, see header). The
+% "Ada provider"-role-authorized deposit of 30000000 ada into its
+% own role account (gaps 1-2) and the stage-2 relock (gap 3) ride
+% the no-clause carriers, so this clause yields no solutions and
+% the validator rejects every ada-deposit context (LD-D1; net
+% relation in the header). The head exposes the
+% awaiting_ada_deposit stage (Constr 0); a non-Spending purpose or
+% a malformed datum fails the head match (CLG-03).
+financial_swap_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(_D)))
+) :-
+    selected_ada_deposit(Action),
+    tx_validity_start(TxInfo, From),
+    From <= 1929587624999,
+    ada_deposit_honoured(TxInfo),
+    other_deposit_stage_relocked(TxInfo).
+
+% Other-deposit leg (source :50-85), fail-closed with the
+% expressible fence spelled: the inner when's case is applicable
+% only before its timeout 1961123625000 (:86-87). The "Other
+% provider"-role-authorized deposit of 25000000 ada into its own
+% role account (gaps 1-2) and the two cross-pays with the close
+% (gaps 3-4) ride the no-clause carriers, so this clause yields no
+% solutions (see header).
+financial_swap_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(_D)))
+) :-
+    selected_other_deposit(Action),
+    tx_validity_start(TxInfo, From),
+    From <= 1961123624999,
+    other_deposit_honoured(TxInfo),
+    swap_pays_paid_and_closed(TxInfo).
+
+% SHARD-2 REWRITE: fail-closed stubs (CLG-17 rung b) for helper relations
+% with no locked-surface spelling (CU-125 claim_increment/2 precedent).
+ada_deposit_honoured(_) :- 1 = 0.
+other_deposit_stage_relocked(_) :- 1 = 0.
+other_deposit_honoured(_) :- 1 = 0.
+swap_pays_paid_and_closed(_) :- 1 = 0.

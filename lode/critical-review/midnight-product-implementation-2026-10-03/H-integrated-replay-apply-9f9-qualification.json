@@ -1,0 +1,51 @@
+{
+  "format": "cabol-midnight-integrated-metrics-qualification",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "pass",
+  "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+  "fiveMinuteLoad": 25.98828125,
+  "argv": [
+    "/bin/bash",
+    "-p",
+    "scripts/test/midnight_ocaml_env.sh",
+    "timeout",
+    "--kill-after=10s",
+    "180",
+    "make",
+    "--no-print-directory",
+    "-j1",
+    "test-midnight-wallet-replay-observation",
+    "test-midnight-wallet-apply-metrics",
+    "MIDNIGHT_RUNTIME_OUTPUT=/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0"
+  ],
+  "startedUtc": "2026-10-04T01:42:51.814590+00:00",
+  "terminalExecSession": 96765,
+  "terminal": {
+    "phase": "terminal",
+    "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "exitCode": 0,
+    "controllerFailure": false,
+    "ownedPid": 62703,
+    "ownedPgid": 62703,
+    "ownedGroupAbsent": true,
+    "elapsedSeconds": 21.623
+  },
+  "independentOwnedGroupAbsent": true,
+  "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-integrated-replay-apply-9f9-first.log",
+  "rawLogSha256": "8bb74648912617b3761c4de94aa8f2c98ef123979e094afd25345c589edd169a",
+  "targets": [
+    "test-midnight-wallet-replay-observation",
+    "test-midnight-wallet-apply-metrics"
+  ],
+  "replayPythonTests": 63,
+  "replayPythonSeconds": 5.204,
+  "metricNodeTests": 34,
+  "metricNodeDurationMs": 8640.31125,
+  "makeTransportPythonTests": 6,
+  "makeTransportPythonSeconds": 6.414,
+  "errors": 0,
+  "failures": 0,
+  "skips": 0,
+  "scope": "Actual integrated four-stream wrapper/fixture pairedtests and all current metrics Node/Make transport test files. Counts come from actualrunneroutput; not historical83aggregate or81acceptance. Pureoffline/mock execution; no SDK/wallet/network/readiness/performance claim."
+}

@@ -1,0 +1,29 @@
+{
+  "command": [
+    "/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean",
+    "CabolBlaster/Wave10/Stage1A/NamedResidualCore.lean",
+    "-o",
+    ".lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/NamedResidualCore.olean"
+  ],
+  "command_text": "/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean CabolBlaster/Wave10/Stage1A/NamedResidualCore.lean -o .lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/NamedResidualCore.olean",
+  "crossing_rss_bytes": null,
+  "elapsed_seconds": 0.6226626671850681,
+  "escaped_pids": [],
+  "max_live_processes": 1,
+  "max_rss_bytes": 930103296,
+  "outcome": "success",
+  "peak_members": [
+    {
+      "command": "lean",
+      "pid": 18991,
+      "rss_bytes": 930103296
+    }
+  ],
+  "peak_pids": [
+    18991
+  ],
+  "root_pid": 18991,
+  "rss_bytes": 1073741824,
+  "status": 0,
+  "wall_seconds": 180.0
+}

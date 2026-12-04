@@ -1,0 +1,223 @@
+% unit-id: CU-027-cardano-foundation-template-price-bet-ai
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
+% corpus-row: CC-0027
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: pricebet/onchain/aiken/validators/bet.ak
+% source-sha256: f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-29
+% lane: w5-cu-027-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Cardano Foundation price-bet template (source bet.ak + lib/price_bet.ak +
+% lib/oracle_datum.ak): an oracle-resolved price bet. The owner stakes
+% against a target rate by a deadline; a player joins by matching the stake
+% into the same script UTxO; at settlement an external oracle UTxO -
+% referenced, not consumed - is consulted: if price >= target the player
+% wins the pot, and if the deadline passes unresolved the owner reclaims it
+% (lib/price_bet.ak:12-17). The pinned entry point is a thin spend wrapper:
+% expect Some(datum) (bet.ak:15; "A missing datum is unconditionally
+% rejected", bet.ak:4-7), which becomes the just-present datum in the head -
+% a Nothing datum fails the head match, the ordinary clause failure that IS
+% the rejection path (CLG-03, LD-D1). The source's `and { ... }` conjunction
+% blocks and `expect` failures are the Horn body and clause failure
+% respectively (LD-D1); the only expect that carries into this surface is
+% the pinned entry's - every lib expect is recorded per leg below.
+%
+% Datum: PriceBetDatum[owner, player, oracle_vkh, target_rate, deadline,
+% bet_amount] (lib/price_bet.ak:19-26), carried by price_bet_datum_v1 as
+% price_bet_datum/6 in source field order. owner is a payment key hash;
+% oracle_vkh is the trusted oracle's SCRIPT hash (price_bet.ak:22) - a bytes
+% hash position, no constant fabricated (the oracle identity rides in each
+% bet's own datum, set at creation; no source constant pins one); player is
+% Option<VerificationKeyHash> (price_bet.ak:21) - an option position over a
+% payment key hash (just/1 or nothing, the CU-088 option vocabulary); no
+% clause consumes it because both legs that read it (Join's None sentinel,
+% Win's Some(player)) are fail-closed here, so it stays a named ignore.
+% target_rate, deadline and bet_amount are arbitrary-precision integers.
+%
+% Redeemer: PriceBetRedeemer Join = Constr 0, Win = Constr 1, Timeout =
+% Constr 2 (declaration order, lib/price_bet.ak:28-32). The legs are
+% discriminated by the FC05/FC06 tag idiom (CLG-08, CLG-09) over
+% tx_redeemer_constr; pending-route on the locked surface (CLG-15).
+%
+% Join (lib/price_bet.ak:49-84) takes the CLG-17(b) fail-closed posture,
+% the CU-007 JOIN / CU-017 RecipientDeposit pattern: its whole substance
+% reads what this surface cannot see. Recorded, never silenced: the current
+% player == None sentinel (price_bet.ak:54 - spellable in isolation as the
+% option nothing in the head, the CU-088 vocabulary, but alone it verifies
+% nothing else the leg needs), the spent input located by the context's
+% output reference to read its address (price_bet.ak:56-58 - no own-input
+% relation beyond the head's output reference), the exactly-one continuing
+% output at the script address (price_bet.ak:59-61 - no output enumeration,
+% address equality or exact-one relation), the new output's inline datum
+% decode (price_bet.ak:63-64 - the head datum decode is the only attested
+% decode and reads the SPENT datum, not another output's), the updated
+% player Some and the joining signer == the new player (price_bet.ak:67,70 -
+% new datum unreachable), owner/oracle/target/deadline/bet_amount
+% preservation across the new datum (price_bet.ak:71-75 - unreachable), the
+% pot doubling, lovelace_of(continuing_output) >= 2 * bet_amount
+% (price_bet.ak:76 - no lovelace-of or value relation), and the tx upper
+% bound finite and <= deadline (price_bet.ak:79-82 - no upper-bound validity
+% relation; CLG-07, CLG-15; the CU-007 mirror gap). join_tag(0) is kept and
+% no clause selects it: a head+tag Join clause would accept an unconstrained
+% spend of the pot - the continuing-output and doubling checks are
+% precisely what is missing - an unverified state transition; no solution
+% rejects (LD-D1).
+%
+% Win (lib/price_bet.ak:91-138) is FAIL-CLOSED (CLG-17(b), the CU-008
+% Timeout posture): the signer is the PLAYER, the adversarial party of the
+% bet, and the leg's substance is the oracle verdict, all gapped. Recorded,
+% never silenced: the oracle UTxO selected among REFERENCE inputs by
+% script-hash payment credential (price_bet.ak:96-108 - no reference-input
+% relation on the locked surface; only tx_signer/2 and tx_validity_start/2
+% are attested on it, LD-D1/CLG-06/CLG-07; the CU-084/CU-088 sweep), its
+% inline datum decode and nested PriceData/price-map extraction
+% (price_bet.ak:109-112; oracle_datum.ak:10-17,32-41 - no map lookup
+% relation, no fail term), current_price >= target_rate (price_bet.ak:130 -
+% the price value is unreachable), the oracle's own validity at the tx
+% upper bound (price_bet.ak:124-127; oracle_datum.ak:62-71,78-80 - needs
+% both the unreachable oracle datum and the unspelled upper bound), payout
+% >= pot to the player's address (price_bet.ak:117-122 - no output/value
+% relations, no from_verification_key, no lovelace-of), and the tx upper
+% bound <= deadline (price_bet.ak:133-136 - no upper-bound relation). The
+% expressible residue is only the player's signature (price_bet.ak:94):
+% accepting it would let the player drain the whole pot with no oracle,
+% price, deadline or routing evidence - exactly the unverified transfer the
+% CU-008 Timeout reasoning rejects - so win_tag(1) is kept and no clause
+% selects it: the leg always rejects (LD-D1).
+%
+% Timeout (lib/price_bet.ak:140-165) is translated on its expressible
+% subset (CLG-17(a)) - the CU-041 owner-clawback treatment: the signer is
+% the leg's own beneficiary by the source's design (the source pays the
+% full pot to the owner here), unlike Win's adversarial player. Carried:
+% signed_by_owner (price_bet.ak:150) is tx_signer/2 (CLG-06), and
+% is_after_deadline (price_bet.ak:144-148) matches the lower bound
+% Finite(tx_lower) and compares tx_lower > deadline - STRICT on the bound
+% itself, spelled by the source as a raw interval match with no
+% vodka/cocktail helper, so no CLG-16 helper pin is needed. tx_validity_
+% start/2 yields the closed lower bound and FAILS on an infinite or
+% malformed lower bound (Phase 8 authority, fc01-cardalog section) - so
+% From > Deadline is exact on closed finite lower bounds and on the
+% non-finite arm (relation failure is the source's _ -> False arm), and
+% one tick wider on an open finite lower bound at exactly the deadline:
+% tx_validity_start maps an open bound L to L+1 (Phase 8 "closed t and
+% open t + 1 rules"), so open@deadline passes here while the source's
+% raw tx_lower > deadline rejects - the 1 ms boundary-slack class
+% CU-042/CU-112 record, inherent to the locked surface (CLG-07, CLG-15).
+% Not carried, recorded: the payout check - some output to
+% from_verification_key(owner) with lovelace >= the spent UTxO's full
+% value (price_bet.ak:152-158) - has no output enumeration, value,
+% address-derivation or lovelace-of relation on this surface (the CU-007
+% payout-routing gap).
+%
+% Net acceptance relation against the source (CLG-17): neither weaker nor
+% stronger overall - the Join and Win legs always reject where the source
+% conditionally accepts (strictly narrower there), while the Timeout leg
+% accepts every source-accepted timeout (owner signature and
+% strictly-post-deadline lower bound both carry) and additionally accepts
+% owner-signed spends with an open lower bound at exactly the deadline
+% (accepted here, rejected by the source's raw comparison) and
+% owner-signed, strictly-post-deadline spends whose payout routing or
+% amount the source would reject (strictly wider there); a Nothing datum,
+% a non-Spending purpose and non-Timeout redeemer tags reject in both.
+%
+% Skeleton notes (CLG-02): the validator has no free parameters - every
+% policy-bearing value rides in the datum - so no CLG-19.3 relocation
+% applies and no constant is fabricated. traversal_bound is declared
+% because the Timeout clause enumerates signatories (CLG-13). The imported
+% datum module price_bet_datum_v1 is lane-declared pending resolvable
+% schema products (accepted-pending-route, A6, CLG-15). oracle_datum.ak is
+% support code reachable only through the gapped oracle read - never
+% imported (no clause consumes it); validators/price_bet_test.ak is Aiken
+% test scaffolding, not on-chain policy (the CU-041 test-block
+% disposition). The Scalus twin CU-028 carries a DIFFERENT state shape -
+% PricebetState(owner, player, deadline, exchangeRate) without
+% oracle/target/bet_amount, oracleScriptHash a validator parameter,
+% Win(oracleOut) in the redeemer (PricebetValidator.scala:14-42) - not
+% field-compatible with this datum; controller reconciliation when schema
+% products land (the CU-007 twin-note convention). Local helper
+% declarations use the LD-D3 Prolog-shaped directive forms (CLG-12:
+% authority-sanctioned supplemental, not fixture-attested). Locked-form
+% artifact: accepted-pending-route per A6 - today's check route still
+% rejects the locked fixture surface (style guide read-first item 1,
+% HARNESS.md baseline 2026-09-22); per the work order this lane ran no
+% builds, parsers, or compilers - the controller verifies.
+
+:- module(cu027_cardano_foundation_template_price_bet_ai, [price_bet_spend/1]).
+:- use_module(cardano_plutus_v3).
+% REWRITE: dropped unresolvable price_bet_datum_v1 import (located CLOG-E3102).
+% Datum discrimination re-spelled positionally where the surface allows.
+
+:- plutus(v3).
+:- export_validator(price_bet_spend/1).
+% REWRITE: traversal bound dropped -- no live tx_signer/2 call remains
+% (unused bounds are located errors, LD-D2).
+
+% Tag facts for the three Action constructors in source declaration order:
+% Join = Constr 0, Win = Constr 1, Timeout = Constr 2 (lib/price_bet.ak:
+% 28-32). join_tag/1 and win_tag/1 are kept for the fail-closed legs - no
+% clause selects them (the CU-007 join_tag / CU-008 timeout_tag precedent).
+% REWRITE: helper declaration for the fail-closed owner carrier.
+:- predicate(timeout_owner_signed/2).
+:- argument(timeout_owner_signed/2, 1, tx_info, in).
+:- argument(timeout_owner_signed/2, 2, datum, in).
+:- determinism(timeout_owner_signed/2, semidet).
+
+% Tag tests consume a tag: in and semidet; the selector produces the
+% redeemer's constructor tag: out and semidet (LD-D3).
+:- predicate(join_tag/1).
+:- argument(join_tag/1, 1, integer, in).
+:- determinism(join_tag/1, semidet).
+:- predicate(win_tag/1).
+:- argument(win_tag/1, 1, integer, in).
+:- determinism(win_tag/1, semidet).
+:- predicate(timeout_tag/1).
+:- argument(timeout_tag/1, 1, integer, in).
+:- determinism(timeout_tag/1, semidet).
+:- predicate(selected_timeout/1).
+:- argument(selected_timeout/1, 1, integer, out).
+:- determinism(selected_timeout/1, semidet).
+
+join_tag(0).
+win_tag(1).
+timeout_tag(2).
+
+% Join and Win keep their tag facts but have no selecting clause and no
+% policy clause: fail-closed legs (see header).
+selected_timeout(Action) :-
+    tx_redeemer_constr(Action),
+    timeout_tag(Action).
+
+% Timeout - owner reclaim after the deadline (lib/price_bet.ak:140-165),
+% expressible subset: the owner signs (price_bet.ak:150) and the
+% transaction's lower validity bound lies strictly past the deadline
+% (price_bet.ak:144-148). The head exposes the complete outer V3 path used
+% by this validator: spending purpose, just-present inline datum, and the
+% full six-field PriceBetDatum in source order; the player option, oracle
+% script hash, target rate and bet amount stay named schema-checked ignores
+% because every leg that would read them is fail-closed (CLG-04, CLG-05).
+price_bet_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+% REWRITE: Timeout leg, expressible subset. The deadline fence is real
+    % (datum_field_integer/3 positional read of field 4, price_bet.ak datum
+    % order); the owner-signer conjunct is gapped -- datum-sourced keys
+    % cannot flow into tx_signer/2 (probe-cap-datum-pkh, CLOG-E3010) -- so
+    % it calls the loud-empty carrier below and the leg stays fail-closed.
+    selected_timeout(Action),
+    datum_field_integer(D, 4, Deadline),
+    tx_validity_start(TxInfo, From),
+    From > Deadline,
+    timeout_owner_signed(TxInfo, D).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent).
+timeout_owner_signed(_, _) :- 1 = 0.

@@ -1,0 +1,111 @@
+(** Family CU-154 vesting (plutus-apps use case, Vesting) under the locked
+    PasCard surface, route-register forms (params-before-purpose shell).
+    The source spending validator is
+    validate VestingParams{vestingTranche1, vestingTranche2, vestingOwner}
+    () () ctx = valueLockedBy txInfo (ownHash ctx) >= remainingFrom
+    vestingTranche1 txInfoValidRange + remainingFrom vestingTranche2
+    txInfoValidRange && txSignedBy txInfo (unPaymentPubKeyHash vestingOwner)
+    (datum and redeemer are both ()): it admits a spending tx iff the
+    owner's key signed AND the value locked by the script in the tx inputs
+    covers the not-yet-vested remainder, where a tranche is released once
+    the tx validity range starts at or after its date (remainingFrom =
+    amount minus availableFrom; availableFrom = full tranche amount when
+    Interval.from date contains the validity range, zero otherwise). The
+    signature leg renders as SignedBy(owner) with the source parameter
+    carried as a typed script parameter (PAS-26
+    `params ... owner: PaymentKeyHash`, valued per instance from the
+    deployment sidecar) — key selection stays at script configuration,
+    exactly like the source's mkTypedValidatorParam instantiation; no key
+    hash is invented and no key moves into the datum (lane l88 r31,
+    review r30 B1; the retired r27 form relocated the parameters into the
+    datum — superseded). The value-conservation
+    leg has no form on this surface — there is no value-locked-by-the-
+    script construct, and the needed Value operations, arithmetic, and
+    conditional branch are recorded capability gaps (PAS-15(5)(11)(12)) —
+    so the leg is rendered by a fail-closed time-gate approximation
+    (PAS-19(b)): the artifact requires the tx validity range to start at
+    or after BOTH tranche dates (StartsAtOrAfter on the two date
+    parameters; the inclusive boundary is
+    the PAS-16 opshin-contains reading of Interval.from d contains range
+    (Vesting.hs:109-116), the same mapping the cabol ("IS AT OR AFTER")
+    and karda (">=") siblings used, not the vodka valid_after strict
+    reading). The exact Value.geq arithmetic remains a recorded
+    capability gap (PAS-15(11)(12)): the net relation is strictly
+    stronger / fail-closed, not equivalent — the artifact accepts exactly
+    the owner-signed spends whose validity range starts at or after both
+    tranche dates (the fully-vested region, where the source's
+    remainingExpected is zero and the source also accepts owner-signed
+    txs) and rejects source-admissible pre-vest and between-date partial
+    withdrawals (pinned as r31 battery row reject-partial-value-covered:
+    a value-covered between-date spend the source accepts and this
+    artifact rejects). The two tranche dates are likewise typed script
+    parameters (`tranche1Date`, `tranche2Date: Integer` — the source
+    POSIXTimes as wire integers, no unit conversion). The two tranche
+    amounts stay instance configuration with no surface form: their only
+    source use was the dropped value math, so no stand-in is declared and
+    none is read. The source unit datum () is the empty record UnitDatum
+    (tag 0, exactly zero fields): the typed decode rejects every non-unit
+    datum. Decided strictness difference (review r31 B2(a)): the
+    source's plutus-tx () decoder checks only the constructor index
+    and ignores fields, so it ACCEPTS Constr 0 [I 1] where the
+    artifact rejects (battery row reject-malformed-datum-field). The unit
+    redeemer stays unconstrained (no case dispatch): any redeemer is
+    accepted here while the source's V2 () decoder rejects non-unit
+    redeemers — a disclosed difference (review r30 N3). The
+    helpers totalAmount, availableFrom, remainingFrom, availableAt are
+    pure functions with no declaration form on this surface, and the
+    off-chain contract (vest funds / retrieve funds endpoints, liveness
+    bookkeeping, InsufficientFundsError, tx building and submission) is
+    wallet/PAB host orchestration, not on-chain policy: none is
+    translated (no procedures-as-effects or I/O on this surface). The
+    source is a Plutus V2 typed validator; the artifact runs the V3
+    context (the read validity/signatory legs coincide).
+
+    unit-id: CU-154-plutus-apps-use-case-vesting
+    corpus-row: CC-0154
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/Vesting.hs
+    source-sha256: fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-154-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-154-plutus-apps-use-case-vesting
+    (pinned pluc, default and -O1).
+    lane l88 r31 (2026-11-25): the relocated datum parameters are the
+    typed script parameters they are (PAS-26 dates + owner, review r30
+    B1); the source () datum is the empty UnitDatum record. r31 battery
+    r31-batteries/CU-154.json rebuilds every row in the original's wire
+    shape (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseVesting;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; tranche1Date: Integer; tranche2Date: Integer; owner: PaymentKeyHash;
+
+type
+  UnitDatum = record
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: UnitDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as UnitDatum;
+
+  require(SignedBy(ctx.TxInfo, owner));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, tranche1Date));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, tranche2Date));
+  accept
+end.

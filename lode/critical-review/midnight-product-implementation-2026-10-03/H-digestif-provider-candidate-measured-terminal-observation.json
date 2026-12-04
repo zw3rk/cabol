@@ -1,0 +1,112 @@
+{
+  "format": "cabol-midnight-public-terminal-observation",
+  "version": 1,
+  "sessionId": 24937,
+  "toolInvocation": {
+    "command": "python3 -I -B /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/measured-driver.py",
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003"
+  },
+  "childCwdFromReviewedFrozenDriver": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "startedEventVerbatimFields": {
+    "phase": "started",
+    "run": "candidate-measured",
+    "ownedPid": 42184,
+    "ownedGroup": 42184
+  },
+  "terminalEventVerbatimFields": {
+    "phase": "terminal-before-parse",
+    "sourceHead": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "run": "candidate-measured",
+    "exitCode": 1,
+    "controllerFailure": null,
+    "seconds": 312.843257,
+    "ownedPid": 42184,
+    "ownedGroupAbsent": true,
+    "independentGroupAbsent": true
+  },
+  "postparseEventVerbatimFields": {
+    "phase": "postparse",
+    "run": "candidate-measured",
+    "exitCode": 1,
+    "seconds": 312.843257,
+    "artifacts": 33,
+    "timingRows": 220,
+    "ownedGroupAbsent": true
+  },
+  "completionEventVerbatimFields": {
+    "phase": "measurement",
+    "status": "completed-failclosed",
+    "seconds": 312.843257,
+    "exitCode": 1,
+    "timingRows": 220,
+    "record": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/candidate-measured.json",
+    "ownedGroupAbsent": true
+  },
+  "finalExecToolResult": {
+    "inputSessionId": 24937,
+    "chunk_id": "e4726d",
+    "wall_time_seconds": 1.575e-05,
+    "exit_code": 0,
+    "original_token_count": 177,
+    "output": "{\"phase\": \"terminal-before-parse\", \"sourceHead\": \"603a68c2a0988eb90ebcb56568fd1f6f8dab0491\", \"run\": \"candidate-measured\", \"exitCode\": 1, \"controllerFailure\": null, \"seconds\": 312.843257, \"ownedPid\": 42184, \"ownedGroupAbsent\": true, \"independentGroupAbsent\": true}\n{\"phase\": \"postparse\", \"run\": \"candidate-measured\", \"exitCode\": 1, \"seconds\": 312.843257, \"artifacts\": 33, \"timingRows\": 220, \"ownedGroupAbsent\": true}\n{\"phase\": \"measurement\", \"status\": \"completed-failclosed\", \"seconds\": 312.843257, \"exitCode\": 1, \"timingRows\": 220, \"record\": \"/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/candidate-measured.json\", \"ownedGroupAbsent\": true}\n"
+  },
+  "provenance": "Transcribed from actual functions.exec -> tools.write_stdin result for session24937 in this execution turn. No rerun. Tool exit0 is the driver completion; expected compiler child exit1 remains fail-closed.",
+  "externalGroupAbsence": {
+    "pidPgid": 42184,
+    "beforeExecutorLogAndArtifactVerification": true,
+    "againAtObservationWrite": true,
+    "method": "Separate os.killpg(42184,0) raised ProcessLookupError"
+  },
+  "postVerification": {
+    "verificationToolSession": 19507,
+    "verificationToolFinalExitCode": 0,
+    "verificationToolChunk": "a9f72e",
+    "artifacts": 33,
+    "artifactBytes": 783017571,
+    "baselineWarmupCandidateHashesSizesAndFullBytesEqual": true,
+    "stdoutBytes": 139926,
+    "stdoutEqual": true,
+    "nontimingStderrBytes": 734,
+    "nontimingStderrEqual": true,
+    "timingRows": 220,
+    "timingRowsOk": 220,
+    "timingRowsError": 0,
+    "orderedLabelsStatusesEqual": true,
+    "exactCommandOnlyCompilerPathDiffersAtIndex": 8,
+    "compilerBytes": 17207272,
+    "compilerSha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8",
+    "sourceCodePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "binaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "authorEvidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+    "baselineHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "fixtureSha256": "e52d28f26e13fe78f37bf2132bcf0a1bba4c68adac9148879e68568fece6471a",
+    "bothTrackedClean": true,
+    "sourceDiffEmpty": true
+  },
+  "publicRawIdentities": [
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/candidate-measured.json",
+      "bytes": 30511,
+      "sha256": "3fe13295f68c7c7153d5138026b0571947f41865068017e673d99f6ecbbce62a"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/candidate-measured.stdout",
+      "bytes": 139926,
+      "sha256": "03e20b6112f215c6c469eb423b86c619216f4965fc32bf68c97f3019d699e1e3"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/candidate-measured.stderr",
+      "bytes": 9773,
+      "sha256": "769cb517d85e92f25ba7b383c60f225fb0f55354d270ef9ca45df13782aad82d"
+    }
+  ],
+  "reviewedDriver": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/measured-driver.py",
+    "bytes": 10266,
+    "sha256": "c20d5ce1ac59939290170a207e0b63bb4ddc46069046a7544ea0dd549aeeabb6"
+  },
+  "repositoryWrites": 0,
+  "additionalCompilerRuns": 0,
+  "speedClaim": false,
+  "warmupTimingComparison": false
+}

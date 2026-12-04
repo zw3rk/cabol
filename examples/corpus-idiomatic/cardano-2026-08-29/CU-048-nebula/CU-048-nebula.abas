@@ -1,0 +1,127 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum is a two-variant union with Address and Option fields.
+' unit-id: CU-048-nebula
+' corpus-row: CC-0048
+' source-repo: spacebudz/nebula
+' source-commit: 4226eae252f35288e2f082ebff72e1573f72f7e1
+' source-path: contract/src/nebula/validators/nebula.ak
+' source-sha256: 090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0048-adabasic
+' reviewer: queued
+
+' Nebula NFT marketplace trade validator (validators/nebula.ak, validator
+' spend, spending purpose; its policy helpers live in lib/nebula/
+' {types,utils,validation}.ak at the same commit). The trade datum is a
+' two-variant union: a Listing (owner address, requested lovelace,
+' optional private-listing owner) or a Bid (owner address, requested
+' option); the redeemer is Sell (accept a bid), Buy (fill a listing), or
+' Cancel (owner reclaims).
+'
+' Policy each arm owes:
+' - Sell (nebula.ak:21-31): the datum must be the Bid variant; the
+'   accepted amount is the lovelace held in the spent bid input itself.
+'   paid_fee (validation.ak:76-102) finds a reference input holding
+'   exactly one of the royalty token (a script parameter), decodes its
+'   CIP-0067 RoyaltyInfo, and requires each recipient paid
+'   accepted*10/fee (clamped by optional min/max fees) by an output
+'   carrying the inline PaymentDatum holding the spent input's own
+'   output reference (payment-output uniqueness enforced). paid_protocol
+'   (validation.ak:57-74) requires an output to the optional
+'   protocol-key script parameter (a no-op when unset). paid_buyer
+'   (validation.ak:168-258) requires the bidder paid the requested
+'   option: an exact value, or an asset under the requested policy id
+'   whose CIP-0067 label is not reference/royalty/ip, with CIP-0068
+'   type/trait metadata checks for policy-constrained bids.
+' - Buy (nebula.ak:32-47): the datum must be the Listing variant;
+'   royalties are computed on the listing's requested_lovelace; a
+'   private listing additionally requires the private-listing owner to
+'   sign (or an input at the owner script address); paid_seller
+'   (validation.ak:332-341) requires the seller paid at least the
+'   requested lovelace minus the royalties; protocol payment as above.
+' - Cancel (nebula.ak:48-54): the owner recorded on whichever datum
+'   variant is present must have signed (tx_signed_by_address,
+'   utils.ak:43-49: a payment-key owner signs via the extra signatories,
+'   a script owner via an input at that script address).
+'
+' The locked AdaBasic surface exposes no transaction input/output,
+' reference-input, value, or inline-datum inspection beyond the sanctioned projections (probe ABA-08-ctx-inputs.abas); integer operators spell
+' (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas), but general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas); datum-variant discrimination and address-credential
+' resolution are unattested, so Sell and Buy fail closed: an unverified trade must not
+' accept (it could pay no royalties, protocol fee, or seller). Cancel's
+' signer check is expressed as the datum owner's membership in the
+' signer set - the payment-key arm of tx_signed_by_address; the
+' script-owner arm is inexpressible. Both source variants carry the (probe ABA-03-address-field.abas)
+' same owner field, so the rendered datum record carries Owner once;
+' the variant payloads (requested_lovelace, private_listing,
+' requested_option) are unrepresented and their consuming arms fail
+' closed.
+'
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r29 single-record relocation
+' is withdrawn: it decoded a flat record the source rejects and
+' rejected every union-shaped datum the source accepts. The Sell/Buy
+' arms stay fail-closed (unreached); what the Cancel arm owes (the
+' variant owner) is stated in its comments and in the lane
+' limitations.
+
+CONTRACT FamilyNebulaTrade
+TARGET PlutusV3
+USES NebulaTradeDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (TradeAction = Sell Constr 0 | Buy Constr 1 | Cancel Constr 2).
+' Arm bodies kept as the unreached policy attempt: Sell/Buy fail
+' closed (value/royalty/protocol legs inexpressible), Cancel owes (probe ABA-08-ctx-outputs.abas)
+' the variant-owner signature.
+TYPE Sell AS CONSTR 0 ()
+TYPE Buy AS CONSTR 1 ()
+TYPE Cancel AS CONSTR 2 ()
+
+' The source datum is a two-variant union (nebula.ak:14,22,33):
+' Listing { owner: Address, requested_lovelace: Int, private_listing:
+' Option<Address> } | Bid { owner: Address, requested option }. The
+' surface has no union, Address, Option, or nested spelling; the (probe ABA-03-address-field.abas)
+' declaration below is refused with [ABAS-E2201] (unknown type
+' "Address") at the field line. Do not "fix" this by flattening to
+' key hashes: an address is not a key hash, and the flattened decode
+' would reject the union shape (lane 99 r29 B3).
+TYPE ListingDatum AS RECORD
+  owner AS Address
+  requested_lovelace AS Integer
+END TYPE
+
+VALIDATOR Trade
+    SPENDING CONTEXT Ctx
+
+    SELECT CASE REDEEMER
+        CASE Sell
+            ' Accept a bid (owed policy in the header): the royalty fee,
+            ' protocol payment, and buyer payment cannot be verified on
+            ' this surface; fail closed rather than authorize an
+            ' unverified sale.
+            REJECT "sell cannot be verified"
+        CASE Buy
+            ' Fill a listing (owed policy in the header): royalty
+            ' computation, the private-listing signature, protocol
+            ' payment, and seller payment cannot be verified on this
+            ' surface; fail closed rather than authorize an unverified
+            ' purchase.
+            REJECT "buy cannot be verified"
+        CASE Cancel
+            ' Owner reclaims (nebula.ak:48-54), unreached (the datum
+            ' declaration above refuses): the variant owner must have
+            ' signed (source: tx_signed_by_address, utils.ak:43-49).
+            ' The payment-key arm owes the signer set; the script-owner
+            ' arm is inexpressible. (probe ABA-03-address-field.abas)
+            REQUIRE TradeDatum.Owner IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' Unreachable in the source (its three-variant match is
+            ' total); kept for explicit totality.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

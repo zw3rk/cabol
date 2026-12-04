@@ -1,0 +1,14 @@
+# SHA256SUMS — CU-048-nebula x cabol, W3 review round 1, 2026-09-27
+# Reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context.
+# All hashes recomputed this session with `shasum -a 256`.
+# Paths are relative to /Users/angerman/Projects/zw3rk/cabol unless absolute.
+
+a4d19ddb2a552948f6f44046f04d261fd74224d512443017e556db066454a2dc  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.cabol
+8884d747153146252f370183bddf9a1c5eaa28c641a9ea8bbc1a87c104ff1cad  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/SOURCE.md
+a270e102e582154eb752afb976cd1fef5be9de3c200a383a69f468436d175bef  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/LIMITATIONS.md
+09064cd6c3ff5b12b4dea0c1aff5e1ee51fa51558b1c80e2db96f38094a5103a  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/contract/src/nebula/validators/nebula.ak
+d46f95b77323559078d70569ac63543a3d15c51167f6dc9f84b55fb43176e4cf  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/contract/src/nebula/lib/nebula/types.ak
+41427ebe04afa5f9a127150e573589ae633557839eaff8def0766377b180a5cc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/contract/src/nebula/lib/nebula/utils.ak
+77db2de119d3bf9b705fc6a0b0890bb48451a37b8c1ac5d461b12921a3c77673  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/contract/src/nebula/lib/nebula/validation.ak

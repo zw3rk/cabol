@@ -1,0 +1,396 @@
+% unit-id: CU-183-marlowe-example-zero-coupon-bond-variant
+% corpus-row: CC-0183
+% source-repo: marlowe-lang/marlowe-cardano
+% source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+% source-path: marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml
+% source-sha256: 0c35e640030c169cdbba9276e763bc204a6cda57afdbd72b62f0c274572dec1f
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w6-cu-183-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Marlowe example zero-coupon bond variant, delayed timeout (source
+% zero-coupon-bond-delayed-timeout.yaml): a marlowe-cli inline test
+% whose operation list is the test driver and whose Initialize source
+% block (source lines 35-87) is the on-chain policy - the embedded
+% Marlowe contract, downloaded from Marlowe Playground per the
+% driver's own comment (line 29). Two stages: the lender role
+% deposits the 50 ADA principal (50000000 lovelace ADA - the empty
+% currency_symbol/token_name pair of lines 41-43, 48-50) into its own
+% account (37-45) and the contract immediately pays it onward to the
+% borrower role party (46-55); the continuation is the repayment
+% stage (56-84), where the borrower role deposits Add 50000000
+% 3000000 = 53000000 lovelace (the 3 ADA interest; comment line 29,
+% add literals 60-62 and 70-72, both folding to 53000000) into its
+% own account (58-68) and the contract pays it to the lender role
+% party (69-80), then close (81). BOTH timeouts fall to close, and
+% both are RELATIVE: inner relative 240 (82-83), outer relative 240
+% (85-86). This is the row's difference from sibling CU-169 (same
+% repo, zero-coupon-bond.yaml): identical two-stage money flow, but
+% absolute POSIXTime constants there (1929587625000/1961123625000)
+% and wall-clock-relative fences here. The driver - unlike all eight
+% W6 Marlowe .clog siblings' drivers - EXERCISES the timeout-close
+% path: a close attempt before the fence must fail (ShouldFail
+% empty-input Prepare, 162-170), Sleep 240 (175), then the
+% empty-input close succeeds and the narration records the lender
+% receiving their 2 ADA back (177-186). The driver never exercises
+% the repayment arm: after the loan deposit (Prepare 109-122 +
+% AutoRun 124) the borrower redeems the 50 ADA principal from the
+% payout script (Withdraw, 144) and the contract is closed by its
+% timeout, not by repayment.
+%
+% Source-sha256 verified this session: shasum -a 256 over the pinned
+% local copy returns
+% 0c35e640030c169cdbba9276e763bc204a6cda57afdbd72b62f0c274572dec1f
+% (matches the work order). Source semantics grounded this session by
+% reading the pinned repo: marlowe src/Language/Marlowe/Core/V1/
+% Semantics.hs:620-630 - a When's cases stay applicable only while
+% the validity interval END is strictly before the timeout
+% (endTime < timeout, :623-624), the timeout continuation replaces
+% the cases once timeout <= startTime (:627-628), and a timeout
+% strictly inside the interval is an AmbiguousTimeIntervalReductionError
+% (:629-630); marlowe-cli src/Language/Marlowe/CLI/Types.hs:672-679 -
+% someTimeoutToMilliseconds resolves RelativeTimeout seconds against
+% getCurrentTime (addUTCTime, :674-676) into integer milliseconds,
+% and toMarloweTimeout wraps the result as POSIXTime (:684-685).
+%
+% Subject selection (CLG-18): the on-chain policy this row contains
+% is the embedded Marlowe contract (35-87); the remaining ops are the
+% marlowe-cli driver's off-chain choreography - wallet creation
+% (9-17), the role mint (21-27), Prepare/AutoRun applies (109-124,
+% 179-186), the payout withdrawal (144), the ShouldFail/Sleep driver
+% steps (162-175) and CheckBalance narrations (91-202) - with no
+% on-chain locked-surface counterpart (the CU-145 off-chain-scope
+% convention, as in sibling CU-169). The Mint op delegates role-token
+% minting to the CLI's one-time mint: the yaml defines no
+% minting-policy logic, so no minting leg is translated and purpose
+% stays spending (A9). The payout redemption (144) runs on the
+% Marlowe protocol's payout script, whose checks this yaml does not
+% define; it is not policy content of this row.
+%
+% purpose is spending and is not swapped: the embedded contract is
+% applied by spending the Marlowe contract UTxO (the Prepare+AutoRun
+% applies, 109-124 and 179-186). Any other script purpose is ordinary
+% clause failure of the spending_script head (LD-D1, CLG-03).
+%
+% Model-translation track (the unit's own registry note: translate
+% the Marlowe contract semantics as a labelled model, not a
+% five-language code port): the Marlowe protocol stores the contract
+% definition and evolving state in the contract UTxO's datum, and a
+% relative timeout becomes an ABSOLUTE POSIXTime milliseconds value
+% resolved at creation (Types.hs:672-679, read this session) that
+% rides the contract continuation in the datum. The imported datum
+% module zcb_delayed_state_v1 declares the two reachable pre-close
+% stages in evaluation order, each carrying its resolved timeout:
+% zcb_state_awaiting_loan(LoanTimeout) = Constr 0 (the outer when,
+% 36-87) and zcb_state_awaiting_repayment(RepayTimeout) = Constr 1
+% (the inner when, 56-84). The post-repay continuation is close (81)
+% - no third stage: the contract ends there. The datum-carried
+% timeout fields are why this artifact can spell its fences at all,
+% unlike sibling CU-169: the yaml pins NO absolute timeout (both are
+% relative 240, 83 and 86), so there is no source constant to write
+% into a comparison - the CU-169 model of source-fixed fence
+% constants has nothing to fix here - while the real protocol
+% carries the resolved value in the continuation state, which the
+% datum models. Trust-model disclosure: the model trusts the datum's
+% timeout field exactly as it trusts the stage tag (both are the
+% contract's own state, maintained by the protocol's own
+% transitions); no timeout literal is fabricated (nothing invented,
+% the CLG-10/CLG-19 rule). Cross-language note for the controller
+% (CLG-18): the unit's pascard artifact declares no deadline fields
+% because that surface has no time predicate at all and dropped its
+% fences as unenforceable; this surface's locked fixture shape
+% (vesting_datum(Beneficiary, Deadline) + tx_validity_start/2 +
+% From >= Deadline, family_vesting_claim.clog:14-20) expresses a
+% datum-carried deadline fence, so the variant's fences ARE
+% expressible here and are spelled. Same subject, per-surface
+% faithful expression.
+%
+% Redeemer model encoding: a Marlowe apply transaction carries the
+% input list as its redeemer; this driver exercises two input-list
+% shapes - one deposit input (input_from_party LenderRoleToken
+% that_deposits 50000000, 111-113) and the empty list (inputs: [],
+% 166 and 180). The model encodes the shapes as constructor tags:
+% lender loan deposit = Constr 0, borrower repayment deposit = Constr
+% 1 (the source's own second arm, 58-68 - never exercised by THIS
+% driver, but a branch of the source and given its clause, A2), and
+% the empty-input close = Constr 2 as the model's encoding of inputs:
+% []. Disclosed: the tags are lane-chosen encodings of the pinned
+% input-list shapes - the yaml pins the lists, not constructor
+% numbers, exactly as for tags 0/1 in the siblings. A close tag is
+% spelled here where CU-169/CU-170 wrote "no close tag is invented"
+% because their drivers exercised no close apply; this row's driver
+% exercises two (the failing pre-fence one, 164-170, and the
+% succeeding post-Sleep one, 179-184), so dropping the shape would
+% drop the row's namesake behaviour (A2). Dispatch follows the
+% FC05/FC06 pre-lock idiom over tx_redeemer_constr/1 (CLG-08, CLG-09;
+% pending-route, CLG-15).
+%
+% Fence directions, grounded (Semantics.hs:620-630, read this
+% session): a deposit arm is applicable only while the interval END
+% is strictly before the stage's timeout, and once timeout <=
+% startTime the continuation has replaced the cases - so the deposit
+% legs spell From < Timeout and the close legs spell From >= Timeout,
+% both over the attested lower-bound view tx_validity_start/2 (CLG-16
+% by-source rule: no vodka/opshin helper is involved, so the Marlowe
+% semantics' own directions decide). Two exactness notes: (1) the
+% driver's ShouldFail op (162-170) pins that an empty-input close
+% apply before the fence fails - with tx_validity_start/2 yielding
+% the closed lower bound, From >= Timeout reproduces the protocol's
+% own close condition (timeout <= startTime, Semantics.hs:627-628)
+% and rejects exactly that context, a source-side agreement spelled
+% without any carrier; (2) the deposit fences are spelled over the
+% interval START, so a tx whose start is before the stage's timeout
+% but whose window reaches past it passes the spelled fence where the
+% protocol would raise the ambiguity error (:629-630) - the CU-182/
+% CU-169 fence-edge disclosure class, disclosed here rather than
+% silently resolved.
+%
+% Loan leg (source 37-55), CLG-17(b) fail-closed with the expressible
+% fence spelled From < LoanTimeout. The rest of the leg rides gapped
+% checks, none silenced (CLG-15): (1) authorization - the deposit is
+% input_from_party the LenderRoleToken holder (38-39, 111-112):
+% role-token custody authorizes Marlowe inputs, and this surface has
+% no token-custody relation; the parties are roles, not key hashes,
+% so tx_signer/2 has no faithful target and inventing a signature
+% requirement the source lacks is a trust-model change (the yaml
+% defines no signer fields anywhere); (2) deposit custody - the
+% 50000000 lovelace must enter the contract's lender account in the
+% apply tx (40, 44-45): needs input/own-output value reads, none
+% attested (the CU-212 gap census items 2-3; CU-145 items 1-3);
+% (3) onward payment - pay 50000000 from the lender account to party
+% BorrowerRoleToken (46-55): a role payout, while the attested
+% tx_output/2 is keyed by a pkh beneficiary (FC05) and the role has
+% no pkh; an amount-only partial match is declined (the CU-123/CU-135/
+% CU-145 declined-partial precedent); (4) relock - the continuation
+% advances to the repayment stage at the script's own address (56):
+% no own-output relation (the CU-212 record). lender_deposit_honoured/1
+% carries (1)+(2) and loan_paid_to_borrower/1 carries (3)+(4): both
+% declared, no defining clauses.
+%
+% Repayment leg (source 56-84), the same posture, fence From <
+% RepayTimeout. Gapped: the BorrowerRoleToken-authorized deposit of
+% Add 50000000 3000000 = 53000000 lovelace into the borrower account
+% (58-68) - gaps (1)+(2); the pay of the same sum to party
+% LenderRoleToken (69-80) - gap (3); the close continuation consuming
+% the contract UTxO (81) - gap (4). borrower_deposit_honoured/1
+% carries (1)+(2) and repayment_paid_to_lender/1 carries (3)+(4):
+% declared, no defining clauses. This driver never applies the arm
+% (the borrower redeems the principal at 144 and the contract closes
+% by timeout); the clause exists because the arm is source structure
+% (A2: every branch of the source appears), and the leg's semantics
+% are the same money flow sibling CU-169's driver exercised.
+%
+% Timeout-close paths (82-87), CLG-17(b) fail-closed with the
+% expressible fence spelled From >= Timeout - the row's namesake, and
+% unlike all eight W6 Marlowe .clog siblings, DRIVER-EXERCISED: the
+% ShouldFail op (162-170) pins the pre-fence rejection (reproduced
+% exactly by the fence, see the fence-directions paragraph) and the
+% post-Sleep empty-input Prepare+AutoRun (175, 179-186) pins the
+% acceptance this artifact cannot reach. Two structural paths, both
+% continuation close: from awaiting_repayment (inner timeout 82-84;
+% the path the driver exercises, narration 177 "the lender closes the
+% contract, receiving their 2 ADA back") and from awaiting_loan
+% (outer timeout 85-87; structurally present, driver-unexercised,
+% spelled for branch completeness A2). Gapped on both: the release of
+% the contract's custody - the 2 ADA creation minLovelace
+% (minLovelace 2000000, line 32; narration 91 "2 ADA was sent to the
+% script address when creating the contract") returning to the lender
+% - has no attested output/value relation to check, and no relock
+% exists because close ends the contract. contract_release_executed/1
+% carries the release check: declared, no defining clauses - so the
+% post-fence close the source accepts is rejected here (the drain
+% reasoning below applies to releasing custody on an unchecked output
+% set exactly as to spending it).
+%
+% Why fail-closed (CLG-17 b; the CU-145/CU-169 standard): accepting a
+% leg on stage + tag + fence alone would let any transaction spend
+% the contract UTxO at a valid time while performing neither the
+% role-authorized deposit nor the onward role payment (deposit legs)
+% nor the custody release (close legs) - draining the contract's
+% custody. The yaml pins that custody: the contract is created with
+% minLovelace 2000000 (line 32) and the driver narrates "2 ADA was
+% sent to the script address when creating the contract" (91) and the
+% lender receiving that 2 ADA back when the contract closes (177). An
+% unverified state transition here is a custody drain, not a no-op
+% accept.
+%
+% Net acceptance relation against the source (CLG-17): stronger than
+% the source - every clause rides at least one no-clause carrier, so
+% no admissible context yields a solution and the artifact rejects
+% every context, including every context the source accepts (the
+% driver's exercised loan apply and post-fence close alike, and each
+% unexercised input on its own); nothing is accepted where the source
+% rejects (the pre-fence empty-input close of the ShouldFail op is
+% rejected by both sides - by the spelled fence here, by the
+% protocol's reduction rule there). Fail-closed is the faithful
+% posture: head+tag+fence acceptance would authorize spending or
+% releasing the contract's custody with neither the role-authorized
+% deposit, nor the onward role payment, nor the checked release
+% output (the reasoning above).
+%
+% Skeleton notes (CLG-02): no traversal_bound/2 is declared - the
+% source defines no signature requirement (no signer fields in the
+% contract block or ops; authorization rides the role tokens, 21-27/
+% 31-33), so no reachable tx_signer/2 goal exists and an unused bound
+% is a located error (LD-D2; the CU-145/CU-169 precedent). Local
+% helper declarations use the LD-D3 Prolog-shaped directive forms
+% (CLG-12: authority-sanctioned supplemental, not fixture-attested).
+% The datum module shape is lane-declared pending resolvable schema
+% products (A6, CLG-15). Locked-form artifact: accepted-pending-route
+% per A6 - today's check route still rejects the locked fixture
+% surface (style guide read-first item 1, HARNESS.md baseline
+% 2026-09-22); per the work order this lane ran no builds, parsers,
+% or compilers - the controller verifies.
+
+:- module(cu183_marlowe_example_zero_coupon_bond_variant, [zero_coupon_bond_variant_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(zcb_delayed_state_v1).
+
+:- plutus(v3).
+:- export_validator(zero_coupon_bond_variant_spend/1).
+
+% Tag tests consume a tag: in and semidet; the selectors produce the
+% redeemer's constructor tag: out and semidet (LD-D3). The five
+% carriers stand for the gapped role-authorization / deposit-custody /
+% role-payout / continuation-relock checks of the deposit legs and the
+% custody-release check of the close legs recorded in the header; they
+% consume the tx info (in) and have no defining clauses, so they yield
+% no solutions (the CU-145 carrier framing, CLG-17 b).
+:- predicate(lender_deposit_tag/1).
+:- argument(lender_deposit_tag/1, 1, integer, in).
+:- determinism(lender_deposit_tag/1, semidet).
+:- predicate(borrower_repay_tag/1).
+:- argument(borrower_repay_tag/1, 1, integer, in).
+:- determinism(borrower_repay_tag/1, semidet).
+:- predicate(timeout_close_tag/1).
+:- argument(timeout_close_tag/1, 1, integer, in).
+:- determinism(timeout_close_tag/1, semidet).
+:- predicate(selected_lender_deposit/1).
+:- argument(selected_lender_deposit/1, 1, integer, out).
+:- determinism(selected_lender_deposit/1, semidet).
+:- predicate(selected_borrower_repay/1).
+:- argument(selected_borrower_repay/1, 1, integer, out).
+:- determinism(selected_borrower_repay/1, semidet).
+:- predicate(selected_timeout_close/1).
+:- argument(selected_timeout_close/1, 1, integer, out).
+:- determinism(selected_timeout_close/1, semidet).
+:- predicate(lender_deposit_honoured/1).
+:- argument(lender_deposit_honoured/1, 1, tx_info, in).
+:- determinism(lender_deposit_honoured/1, semidet).
+:- predicate(loan_paid_to_borrower/1).
+:- argument(loan_paid_to_borrower/1, 1, tx_info, in).
+:- determinism(loan_paid_to_borrower/1, semidet).
+:- predicate(borrower_deposit_honoured/1).
+:- argument(borrower_deposit_honoured/1, 1, tx_info, in).
+:- determinism(borrower_deposit_honoured/1, semidet).
+:- predicate(repayment_paid_to_lender/1).
+:- argument(repayment_paid_to_lender/1, 1, tx_info, in).
+:- determinism(repayment_paid_to_lender/1, semidet).
+:- predicate(contract_release_executed/1).
+:- argument(contract_release_executed/1, 1, tx_info, in).
+:- determinism(contract_release_executed/1, semidet).
+
+% Redeemer model encoding in the driver's apply order: the loan
+% deposit (Prepare op 109-122) = Constr 0, the repayment deposit (the
+% source's own arm 58-68, never applied by this driver) = Constr 1,
+% and the empty-input close (ShouldFail 164-170 pre-fence, Prepare
+% 179-184 post-Sleep) = Constr 2, the model's encoding of inputs: [].
+% Tag dispatch follows the FC05/FC06 idiom (CLG-08, CLG-09).
+lender_deposit_tag(0).
+borrower_repay_tag(1).
+timeout_close_tag(2).
+
+selected_lender_deposit(Action) :-
+    tx_redeemer_constr(Action),
+    lender_deposit_tag(Action).
+
+selected_borrower_repay(Action) :-
+    tx_redeemer_constr(Action),
+    borrower_repay_tag(Action).
+
+selected_timeout_close(Action) :-
+    tx_redeemer_constr(Action),
+    timeout_close_tag(Action).
+
+% Loan leg (source 37-55), fail-closed with the expressible fence
+% spelled: the outer when's case is applicable only before its
+% (creation-resolved) timeout, carried in the datum as LoanTimeout.
+% The role-authorized deposit (gaps 1-2) and the onward role payout
+% plus stage relock (gaps 3-4) ride the no-clause carriers, so this
+% clause yields no solutions and the validator rejects every
+% loan-apply context (LD-D1; net relation in the header). The head
+% exposes the awaiting_loan stage (Constr 0) with its timeout field;
+% a non-Spending purpose or a malformed datum fails the head match
+% (CLG-03).
+zero_coupon_bond_variant_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(zcb_state_awaiting_loan(LoanTimeout))))
+) :-
+    selected_lender_deposit(Action),
+    tx_validity_start(TxInfo, From),
+    From < LoanTimeout,
+    lender_deposit_honoured(TxInfo),
+    loan_paid_to_borrower(TxInfo).
+
+% Repayment leg (source 56-84), fail-closed with the expressible
+% fence spelled From < RepayTimeout. The BorrowerRoleToken-authorized
+% deposit of 53000000 lovelace (gaps 1-2) and the payout to the
+% lender role with the close continuation (gaps 3-4) ride the
+% no-clause carriers, so this clause yields no solutions (see
+% header). The arm is never applied by this driver but is source
+% structure (A2).
+zero_coupon_bond_variant_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(zcb_state_awaiting_repayment(RepayTimeout))))
+) :-
+    selected_borrower_repay(Action),
+    tx_validity_start(TxInfo, From),
+    From < RepayTimeout,
+    borrower_deposit_honoured(TxInfo),
+    repayment_paid_to_lender(TxInfo).
+
+% Timeout-close from the repayment stage (source 82-84; the path the
+% driver exercises, 175 + 179-186, after the ShouldFail op 164-170
+% pins the pre-fence rejection), fail-closed with the expressible
+% fence spelled From >= RepayTimeout - the protocol's own
+% close-continuation condition timeout <= startTime (Semantics.hs:
+% 627-628, read this session; the closed lower-bound view makes the
+% comparison exact). The custody release (the lender's 2 ADA back,
+% narration 177) rides the no-clause carrier, so this clause yields
+% no solutions and the post-fence close the source accepts is
+% rejected here (see header).
+zero_coupon_bond_variant_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(zcb_state_awaiting_repayment(RepayTimeout))))
+) :-
+    selected_timeout_close(Action),
+    tx_validity_start(TxInfo, From),
+    From >= RepayTimeout,
+    contract_release_executed(TxInfo).
+
+% Timeout-close from the loan stage (source 85-87; structurally
+% present, driver-unexercised, spelled for branch completeness A2),
+% the same posture over the outer stage's own timeout field.
+zero_coupon_bond_variant_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(zcb_state_awaiting_loan(LoanTimeout))))
+) :-
+    selected_timeout_close(Action),
+    tx_validity_start(TxInfo, From),
+    From >= LoanTimeout,
+    contract_release_executed(TxInfo).

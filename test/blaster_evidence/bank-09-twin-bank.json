@@ -1,0 +1,12 @@
+{
+  "id": "bank-09-twin-bank",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
+  "cabolHash": "51d529f559b48ab0e914eab068a50b1a3042fd88b64a879c3a6af28b08d6d241",
+  "wallClockSeconds": 797.0,
+  "logDigest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
+  "digest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
+  "recordedAt": "2026-08-06T05:40:00Z",
+  "note": "Full residual HEAD cabol (no Isolation-A gut). Theorems Valid ~797s (isoA-1200 path measured; o5-retry pin_neg+pin_success_to_model Valid). bank09_pinned_to_original via product_success_congr (hyps_pin_obs_eq + pin Success → model tail). formalMethodsOnly.",
+  "formalMethodsOnly": true
+}

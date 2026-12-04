@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-232-purus-example-contracts.prefail.log
+unit: CU-232-purus-example-contracts  corpus-row: CC-0232
+oracle: {"blob_sha": "59ef1b65ad2f1f3635368973945afa930cfeee45", "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692", "note": "spend signature gate (Validator.purs:42-43); PRE-GAP form battery", "path": "tests/purus/passing/CoreFn/Validator/Validator.purs", "repo": "mlabs-haskell/purus", "sha256": "c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-datum-key-signed  expect=reject
+  why: PROBE fail-open: artifact datum-key guard passes so artifact ACCEPTS; source rejects: the woop stand-in is absent from signatories (Validator.purs:43)
+  default=accept o1=accept MISMATCH
+  encode: 
+row reject-stranger-signs  expect=reject
+  why: source rejects: stranger is neither woop nor the pinned key (Validator.purs:43); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row reject-unsigned  expect=reject
+  why: source rejects: empty signatory set; artifact rejects
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-datum-key-signed mismatch (default=accept o1=accept)

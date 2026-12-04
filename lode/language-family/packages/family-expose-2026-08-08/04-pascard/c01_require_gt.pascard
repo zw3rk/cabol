@@ -1,0 +1,12 @@
+# PASC-0: require-gt / require-ge (desugar to flipped Lt/Le residual).
+program C01RequireGt
+params ctx
+purpose spending
+let deadline_ms = 1000
+let now = 500
+require-gt deadline_ms now and require-ge deadline_ms 1000
+if-ge deadline_ms 1000
+accept
+else
+reject early
+end-if

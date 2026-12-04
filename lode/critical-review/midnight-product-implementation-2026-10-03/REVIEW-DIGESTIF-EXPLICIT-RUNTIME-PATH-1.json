@@ -1,0 +1,102 @@
+{
+  "format": "cabol-midnight-independent-static-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-explicit-runtime-path",
+  "verdict": "ACCEPT",
+  "acceptanceScope": "Static acceptance of the fourth source-free public gate driver and the new Make target's explicit bytecode runtime path. This is not execution release, runtime success, source qualification, or a performance finding.",
+  "reviewer": {
+    "agent": "/root/audit_final_dune_ownership",
+    "requestedModel": "gpt-6-astra",
+    "requestedReasoning": "xhigh",
+    "backendAttestation": "unavailable",
+    "independentOfAuthor": true,
+    "priorWorkInThisFreshReviewTurn": "Read-only final-composition Dune module ownership audit; no implementation or runner authoring.",
+    "nestedAgents": 0,
+    "providerFallbacks": 0
+  },
+  "pins": {
+    "source": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "authorHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "baselineHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "makeCommit": "1e1eb86b78e9ca87bea1c3a3adaad582776a1874",
+    "diagnosticCommit": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "driver": {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/driver.py",
+      "bytes": 10105,
+      "sha256": "831193d322e7061fe154e58dc8b5f803c543f7836ff76249a65a938081195b7e",
+      "reviewPlaceholder": "AWAITING_FRESH_INDEPENDENT_REVIEW",
+      "grantPlaceholder": "NOT_RELEASED"
+    }
+  },
+  "verifiedStaticFacts": [
+    "The exact supplied fourth driver matches its size and SHA256. It was read as source and was not executed or imported.",
+    "The author and baseline worktrees have the stated HEADs and no tracked changes. The author source/test/scripts/Make/environment diff from source 603a is empty. All intervening author changes are the three public result/diagnostic JSON records.",
+    "Both bytecode steps use the pinned OCaml 5.3.0 ocamlrun, followed by -I and the selected worktree's absolute _build/default/src/common directory, followed by that worktree's known digest-provider .bc. The invocation does not rebuild or use Dune exec.",
+    "The Make commit changes exactly one recipe line in the new test-digest-provider target. It uses ocamlrun -I with an absolute build-local common directory and keeps the existing 120-second timeout plus 10-second kill grace. The target's bounded serial build and native recipe are unchanged.",
+    "The driver still admits one explicitly named step per invocation. Its command choices contain the seven pending gate steps and a separate observe-overlay preflight; baseline-build and baseline-native cannot be selected.",
+    "Observe-overlay only checks the exact overlay source bytes and preserved baseline binary identities. It first checks the recorded prior owned groups absent and retains the successful baseline build/native evidence; it does not rewrite the overlay or repeat those gates.",
+    "Every gate command passes through /bin/bash -p and the source-pinned midnight_ocaml_env.sh public environment wrapper. The wrapper clears the environment to its explicit allowlist and sets OUNIT_RUNNER=sequential.",
+    "Both Dune build variants retain the pinned Dune executable, --no-config, --cache=disabled, and -j 1. Guard and SHA commands have timeout 120 plus kill grace 10 and controller deadline 140; builds have timeout 600 plus kill grace 30 and controller deadline 640.",
+    "Five-minute load must be below 40 both at initial admission and immediately before gate log creation. A deferred invocation returns 75 without starting a gate or opening its logs.",
+    "Prior attempts in the fourth driver's own directory must have successful terminal records and absent owned groups. Each new gate starts a separate session, records its PID/PGID, and uses the source-pinned termination guard and owned-process cleanup helper before writing terminal metadata.",
+    "The driver does not parse stdout/stderr after execution. Its comments retain the separate requirement that the controller independently confirm group absence before parsing output or hashing resulting binaries.",
+    "The driver remains disabled while GRANT is NOT_RELEASED. Review/grant pin substitutions are the only contemplated post-review edits; they require recording the resulting exact driver identity and the controller's explicit release.",
+    "No source file, test assertion, environment wrapper, cleanup helper, or existing test recipe was changed by this review."
+  ],
+  "primaryDocumentation": [
+    {
+      "url": "https://ocaml.org/manual/5.3/runtime.html",
+      "section": "15.2 Options and 15.3 Dynamic loading of shared libraries",
+      "supports": "ocamlrun accepts options before the bytecode file. Its -I option adds a shared-library search directory, searched before CAML_LD_LIBRARY_PATH and embedded -dllpath directories."
+    },
+    {
+      "url": "https://ocaml.org/manual/5.3/comp.html",
+      "section": "-dllpath",
+      "supports": "The compiler's -dllpath records a runtime shared-library directory in bytecode; ordinary link-time -I lookup is distinct."
+    }
+  ],
+  "diagnosticEvidenceBoundary": {
+    "source": "241bbc19ebd469dd68889351a41b466bcaa95a2a:lode/midnight-product-work-orders/H-digestif-bytecode-loader-investigation.json",
+    "reviewedAsRecordedEvidence": [
+      "The known baseline build-local common shared stub exists and is 58152 bytes; its installed-layout counterpart is absent.",
+      "The baseline bytecode DLLS names the common stub and its DLPT section is empty.",
+      "The prior direct-bytecode and Dune-exec-only attempts both failed before assertions on common-stub loading.",
+      "The prior Dune-exec-only fix hypothesis is explicitly retracted."
+    ],
+    "notIndependentlyRepeated": "No binary, shared-library, cache, core, or raw gate-output inspection was performed in this review. The recorded filesystem/link findings support the explicit-path hypothesis; actual success remains pending."
+  },
+  "readSafetyCheck": {
+    "command": "ps -axo pid=,pgid=,stat=,comm= | awk '$2 == 50932 {print}'",
+    "exitCode": 0,
+    "matchingProcesses": 0,
+    "performedBeforeExactDriverRead": true,
+    "rawGateLogsRead": 0,
+    "privateOrCacheOrCoreReads": 0
+  },
+  "pendingGateSteps": [
+    "baseline-byte",
+    "baseline-sha",
+    "candidate-build",
+    "candidate-native",
+    "candidate-byte",
+    "candidate-sha",
+    "candidate-compiler"
+  ],
+  "findings": [],
+  "execution": {
+    "gatesRun": 0,
+    "buildsRun": 0,
+    "testsRun": 0,
+    "duneInvocations": 0,
+    "runtimeProgramInvocations": 0,
+    "releaseGranted": false,
+    "writeScope": "Only this newly assigned review JSON; commit limited to its exact path."
+  },
+  "limits": [
+    "Static runner acceptance does not establish a successful bytecode guard or resolution of every runtime dependency.",
+    "Paired original/C guards, unchanged SHA checks, candidate builds and actual native/byte/production link evidence remain pending.",
+    "No speed, artifact-equivalence, installed-consumer, platform, all21, readiness, or completion claim.",
+    "The separate family datum Dune ownership finding and two-line correction proposal are not approved test changes by this runner review."
+  ]
+}

@@ -1,0 +1,54 @@
+# Verification — CU-094-mesh-marketplace
+
+- date: 2026-09-26 (W2 authoring gate)
+- surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+- mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
+  accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
+  parsed-clean and their A3 sanction is the reviewer's call
+
+## adabasic
+
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyMeshMarketplace | target: PlutusV3 | validators: 1 | validator 1: Marketplace (purpose: SPENDING, body items: 2)
+
+## cabol
+
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.cabol | Contract: CU-094-MESH-MARKETPLACE | Author: W2-CU-094-CABOL
+
+## cardalog
+
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: marketplace/1 | clauses: 6
+
+## karda
+
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
+- exit: 1 (check), 1 (compile default), 1 (compile -O1)
+- mechanical state: refused-located-gap
+- diagnostic: KARD-E2905 line 106, column 5-line 106, column 34: unknown function `SellerProceedsAndOwnerFeePaid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+
+## pascard
+
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: name: MeshMarketplace | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-4.json CU-094: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-094.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row: fee-less double buy accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (106:15), no artifact. R27 battery CU-094.json: CLAIM-VERIFIED RECORDED-GAP.
+
+## R1 C2 provenance
+
+- 2026-10-07 (residual-closure R1 lane C2): re-leveled the SCRIPT-CONTEXT LINKAGE record from the mixed integer level family 01/02/03/04(+05/06) to the canonical identity family 01/05/10/15/20/25 — CBL-33 one-consistent-family law (the mixed spelling refused with PARSE-041: a 05/06 child desugars back onto the 02/03 levels and would re-nest the tree); tree shape, names, usages, tags, PICs all unchanged; depth-5/6 entries re-indented (cols 17/19) so every level number lexes before column 20; route after: `dune exec cabol -- parse <artifact>` exit 0.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

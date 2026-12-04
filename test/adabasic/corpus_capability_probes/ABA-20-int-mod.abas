@@ -1,0 +1,15 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: lane-authored r32 B8 (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. Integer MOD operator compiles.
+CONTRACT ModProbe
+TARGET PlutusV3
+VALIDATOR V
+SPENDING CONTEXT Ctx
+IF 33 MOD 33 = 0 THEN
+ACCEPT
+ELSE
+REJECT "no"
+END IF
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,7 @@
+943e8ea0fff55e77f40aed561f72d45d6d2502dd71cd8177a314a3c42a134946  examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/CU-159-cardano-open-oracle-protocol.cabol
+d92b88efb7a47aa8c7fd919757b0a41197f9c001e9ca3444839e9a61507e653a  examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/SOURCE.md
+b653c2e126468d695496cc9320b5527948b5ac9f7341fbce51901c1ea01864a6  examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/LIMITATIONS.md
+12ad50a3870d31062da625fb1d371550baff78d776d29884e619a2aa631f0bcc  examples/corpus-idiomatic/cardano-2026-08-29/CU-159-cardano-open-oracle-protocol/VERIFICATION.md
+48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344  ../cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/mlabs-haskell/cardano-open-oracle-protocol/5f8f97e1b8ba/coop-plutus/src/Coop/Plutus.hs
+55d2e667055c137709e19b87ac129e40fc40af64d961f59fca2518f5fbdf3777  ../cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/mlabs-haskell/cardano-open-oracle-protocol/5f8f97e1b8ba/coop-plutus/src/Coop/Plutus/Types.hs
+8542091e1cde422482777c4dd581b52be0cd9080c32cb796babfb37e9f88ad71  ../cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/mlabs-haskell/cardano-open-oracle-protocol/5f8f97e1b8ba/coop-plutus/src/Coop/Plutus/Aux.hs

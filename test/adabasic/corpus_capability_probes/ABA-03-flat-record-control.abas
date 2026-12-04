@@ -1,0 +1,10 @@
+CONTRACT ProbeFlatRecordControl
+TARGET PlutusV3
+USES VestingDatumV1
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM D AS VestingDatum = Ctx.Datum
+    REQUIRE D.beneficiary IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0011",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "e2e8577a7ad95113d481ecdbe973bf56cc627802",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend WITHDRAW/RECLAIM/DONATE; WITHDRAW needs strictly-after-deadline + pot>=goal + beneficiary sig (crowdfund.ak:46-50); converted form refuses instead of shipping the guard-free below-goal WITHDRAW drain",
+  "path": "crowdfund/onchain/aiken/validators/crowdfund.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31"
+ },
+ "reason": "fail-open below-goal drain (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .PotMeetsGoal.",
+ "rows": [],
+ "unit": "CU-011-cardano-foundation-template-crowdfund-ai"
+}

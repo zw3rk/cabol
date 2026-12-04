@@ -1,0 +1,104 @@
+% unit-id: CU-024-cardano-foundation-template-lottery-scal
+% corpus-row: CC-0024
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: lottery/fullstack/scalus/LotteryValidator.scala
+% source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-024-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Commit-reveal-punish two-player lottery (source LotteryValidator.scala,
+% spend validator, source lines 70-75): both players commit sha2_256
+% secrets, reveal in turn, and the pot goes to the parity winner -
+% (len(preimage1) + len(preimage2)) mod 2 == 0 crowns player one on the
+% second reveal (scheme note, source lines 39-42; checks at lines 200-201
+% and 256-257). Unlike the Aiken sibling (CU-023) this Scalus template is
+% tokenless: it stakes and pays plain lovelace.
+%
+% Datum: State[playerOneSecret, playerTwoSecret, revealDeadline,
+% lotteryState] (source lines 15-21), required via datum.getOrFail (line
+% 80), so a Nothing datum fails the just(...) head family. The nested enum
+% LotteryState (source lines 23-26) encodes Empty = Constr 0,
+% PlayerOneRevealed(length, pubKeyHash) = Constr 1, PlayerTwoRevealed =
+% Constr 2; the redeemer Action (source lines 29-33) encodes
+% RevealPlayerOne(preimage) = Constr 0, RevealPlayerTwo(preimage) = Constr
+% 1, Lose(preimage, winnerOutputIdx) = Constr 2, Timeout(preimage) = Constr
+% 3 - Scalus derives Data encodings in declaration order (the CU-022
+% precedent). The sibling datum module cu024_lottery_state_v1 carries
+% State's four fields in source order as lottery_state/4 (the CU-040
+% vault_datum/6 pattern for a source State class): the two secrets as
+% byte strings, revealDeadline as a POSIX time, and the nested enum as
+% lottery_empty/0, player_one_revealed/2(Length, Pkh) and
+% player_two_revealed/2(Length, Pkh) (Length an integer, Pkh a payment
+% key hash). Sibling <name>.clog modules resolve before the stdlib
+% (locked_schema.ml:776-784).
+%
+% r31 REWRITE (lane 94 r31, B6): the PlayerOneRevealed + Timeout leg
+% (source lines 221-237) is now rendered; the datum schema rides in the
+% sibling cu024_lottery_state_v1 module (nested lottery_status with
+% player_one_revealed/2). The r30 per-leg gap analysis is SUPERSEDED for
+% Timeout and STANDS for the rest:
+%   - Timeout: redeemer tag 3 + preimage bytes hashed against the stored
+%     secret (sha256_eq/2 over redeemer_field_bytes/3), strict
+%     isEntirelyAfter via tx_validity_start From > Deadline, and the
+%     anti-theft pin - the pot read off the spent input's own lovelace
+%     (input_at_ref + output_value + currency/token_entry over the empty
+%     symbol) with some output paying the revealer P1 at least the pot
+%     (output_pubkey/2 + output_value_at/4 per-key existential).
+%     Exact on its 10 rows.
+%   - Reveal legs (source lines 86-172): continuation-output filtering,
+%     inline datum decode, length === preimage.length, new-datum signer -
+%     still no output-enumeration/output-datum relation; fail-closed
+%     (row 1 disclosed under-accept).
+%   - Lose (source lines 203-219, 259-274): indexed winner output +
+%     credential match + payout bound; fail-closed (row 3 disclosed
+%     under-accept). The source requires no signature on this leg, so no
+%     signer goal is added.
+%   - PlayerTwo legs (source lines 243-293): mirror of the above, no
+%     clause; source-side rejections reproduce (LD-D1).
+% Net acceptance relation (CLG-17), r31: single-leg PARTIAL - exact on
+% Timeout, strictly narrower elsewhere (fail-closed). Battery
+% CU-024-cardano-foundation-template-lottery-scal_battery.py: 10/12 match
+% + 2 disclosed under-accepts (rows 1, 3), default and -O1. The r30
+% reject-all posture is SUPERSEDED; CAP-DATUM-PKH-BIND retired.
+% Posture notes kept: no deployment parameters (lines 70-75, no CLG-19.3
+% relocation, no fabricated pkh/1); the 32-byte preimage recommendation
+% (lines 62-65) unenforced documentation; error strings have no message
+% channel.
+
+:- module(cu024_cardano_foundation_template_lottery_scal, [lottery_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(cu024_lottery_state_v1).
+
+:- plutus(v3).
+:- export_validator(lottery_spend/1).
+
+% Timeout leg (PlayerOneRevealed + Timeout(preimage), source lines
+% 221-237): tag 3, sha256(preimage) == stored secret, validity strictly
+% after the deadline, some output pays the revealer at least the pot
+% read off the spent input's own lovelace (anti-theft pin, source
+% comment lines 231-233).
+lottery_spend(script_context(TxInfo, Redeemer,
+        spending_script(Ref, just(lottery_state(S1, _S2, Deadline, player_one_revealed(_Len, P1)))))) :-
+    redeemer_constr_tag(Redeemer, 3),
+    redeemer_field_bytes(Redeemer, 0, Pre),
+    sha256_eq(Pre, S1),
+    tx_validity_start(TxInfo, From),
+    From > Deadline,
+    tx_info_inputs(TxInfo, Ins),
+    inputs_member(Ins, In),
+    input_at_ref(In, Ref, OwnOut),
+    output_value(OwnOut, OwnVal),
+    currency_entry(OwnVal, Ada, OwnAdaMap),
+    empty_currency_symbol(Ada),
+    token_entry(OwnAdaMap, "", Pot),
+    tx_info_outputs(TxInfo, Outs),
+    outputs_member(Outs, Out),
+    output_pubkey(Out, P1),
+    output_value_at(Out, P1, Cs, "", Paid),
+    empty_currency_symbol(Cs),
+    Paid >= Pot.

@@ -1,0 +1,69 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AIKEN-MULTISIG.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of an Aiken-style N-of-M multisig
+      * wallet. The datum carries the authorized signer PKHs and
+      * the threshold; the contract accepts iff at least THRESHOLD
+      * of the authorized signers appear in txInfo.signatories.
+      *
+      * Modernised to use the CABOL CONTAINS primitive (rather than
+      * the nested PERFORM that the original Aiken reference used)
+      * and to point its SCRIPT-TRANSACTION SIGNATORIES at the real
+      * Plutus V3 field index. The threshold check runs via
+      * PERFORM CHECK-THRESHOLD so that #157's PERFORM mutation
+      * persistence carries WS-PRESENT into the post-loop guard.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-PRESENT       PIC 9(2) VALUE 0.
+          05 WS-IDX           PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 MULTISIG-TRANSACTION.
+          10 TX-SIGNATORY FIELD-INDEX SIGNATORIES
+                          PIC X(28) OCCURS 10 TIMES.
+      *
+       05 MULTISIG-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — V3 signatories at txInfo field 8.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: authorized signers + threshold.
+       10 MULTISIG-DATUM.
+          15 SIGNATORY        PIC X(28) OCCURS 5 TIMES.
+          15 THRESHOLD        PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: unused.
+       PROCEDURE DIVISION.
+       VALIDATE-MULTISIG.
+      *
+      *    Count how many of the 5 authorized signers signed.
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 5
+              IF TX-SIGNATORY CONTAINS SIGNATORY(WS-IDX)
+                 ADD 1 TO WS-PRESENT
+              END-IF
+           END-PERFORM.
+      *
+      *    Verify threshold met. The PERFORM splice carries
+      *    WS-PRESENT (#157) through to the check.
+           PERFORM CHECK-THRESHOLD.
+      *
+       CHECK-THRESHOLD.
+           IF WS-PRESENT IS LESS THAN THRESHOLD
+              REJECT BECAUSE "Insufficient signatures"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT AIKEN-MULTISIG.

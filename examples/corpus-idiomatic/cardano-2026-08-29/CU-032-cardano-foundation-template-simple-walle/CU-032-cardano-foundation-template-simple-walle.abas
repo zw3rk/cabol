@@ -1,0 +1,53 @@
+' RECORDED GAP (lane 99 r24): spending rule is m-of-n owner signatures over a native Timelock script (SimpleWalletTransactions.scala:55-59 Timelock.MOf(required, owners)); threshold counting over raw signatories is refused below; the surface refuses the projection below.
+' unit-id: CU-032-cardano-foundation-template-simple-walle
+' corpus-row: CC-0032
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+' source-sha256: 689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cu-032-adabasic
+' reviewer: queued
+
+CONTRACT FamilySimpleWallet
+TARGET PlutusV3
+
+VALIDATOR MultisigWallet
+    SPENDING CONTEXT Ctx
+    DIM RawSigners AS Integer = Ctx.Signers
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2206] at line 20 above;
+    ' the m-of-n threshold-counting gap needs a source guard per the
+    ' line-1 comment.
+
+    ' The Scala source defines no Plutus validator. SimpleWalletTransactions
+    ' is an off-chain tx builder over a plain pubkey address: the owner's
+    ' signature alone authorizes every spend (transfer, withdrawAll, with
+    ' amount, recipient, and change handled off-chain), and the ledger
+    ' enforces that with no script, so no validator is written for that
+    ' half. MultiSigWallet goes beyond the spec with an m-of-n native
+    ' script (Timelock.MOf of Signature terms over the owners) used as the
+    ' wallet address's payment credential; spending is signature checking
+    ' alone. The only on-chain policy in the source is therefore this
+    ' spending rule: any "required" of the "owners" must sign. There is no
+    ' datum, no deadline, no amount bound, and no redeemer choice.
+    '
+    ' That rule is not expressible on this surface. The owner key hashes
+    ' and the required count are constructor parameters, and the source
+' carries no datum to read them from (owner hashes are deployment-time pins; author-time CONSTs spell, probe ABA-20-keyhash-eq.abas), and the surface has no
+    ' validator-parameter declaration and no sanctioned payment-key-hash
+    ' constant spelling. The m-of-n threshold needs signature counting or
+' threshold evaluation over the signer set, which has no spelling here (bounded FOR EACH and OR/AND legs spell, probes ABA-13-foreach-ok.abas, ABA-20-or-and.abas; Ctx.Signers is no bounded LIST iterable, [ABAS-E2235]).
+    ' And the source script is a native (Timelock) script, for which this
+    ' surface has no native-script spelling here (the m-of-n threshold needs counting, which the recursion probe refuses, probe ABA-20-recursion.abas): only a Plutus VALIDATOR with SPENDING
+    ' CONTEXT exists.
+    '
+    ' As written the validator ends in REJECT rather than accept a spend
+    ' whose required owner signatures have not been proven, and the unit
+    ' ships no artifact (see the gap note at the DIM above).
+    REJECT "m-of-n owner-signature policy is not expressible on this surface"
+END VALIDATOR
+END CONTRACT

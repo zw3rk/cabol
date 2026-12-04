@@ -1,0 +1,7 @@
+2f91219252d68e515171f81977e88ef8c193e789a4b3b3707172eaa1c49e5080  examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.clog
+1e351ec4b5806012a6da47510ced885fd83812b31ea1d0dc1300d18c29ef4cd5  examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/SOURCE.md
+29a85ab8183b94f1cbc13c5c7aead04140288622f16e9aaa521dc245764a647b  examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/LIMITATIONS.md
+ac6df09640c87c2f21d0f5974a7e1fa2b0d736d4eb000b1421401b56fcef9f48  examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+corpus source (read-only tree, absolute path): 73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus-starter/8b2a87ea971a/src/main/scala/starter/MintingPolicy.scala

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CABOL on Midnight preprod — contract, compile, deploy, interact (2026-10-02)</title>
+<style>
+  :root { --ink: #1b1f24; --muted: #57606a; --rule: #d0d7de;
+    --panel: #f6f8fa; --accent: #0b5394; --code-bg: #f6f8fa; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: #fff; color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.6; font-size: 16px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 .5rem; }
+  h2 { font-size: 1.4rem; margin: 2.5rem 0 .7rem; padding-top: .8rem; border-top: 2px solid var(--rule); }
+  h3 { font-size: 1.1rem; margin: 1.5rem 0 .4rem; }
+  h4 { font-size: 1rem; margin: 1.2rem 0 .3rem; }
+  p { margin: .65rem 0; }
+  a { color: var(--accent); }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+  code { font-size: .88em; background: var(--code-bg); padding: .12em .3em; border-radius: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--rule); border-radius: 7px;
+    padding: 1rem; overflow-x: auto; font-size: 13px; line-height: 1.6; tab-size: 4; }
+  pre code { font-size: inherit; background: none; padding: 0; }
+  .tok-k { color: #a31530; font-weight: 600; }
+  .tok-s { color: #0a3069; }
+  .tok-c { color: #3d6d4a; }
+  .tok-n { color: #0550ae; }
+  .tok-d { color: #8250df; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .94rem; }
+  th, td { border: 1px solid var(--rule); padding: .55rem .7rem; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .wrap { overflow-wrap: anywhere; }
+  .meta, .caption { color: var(--muted); font-size: .9rem; }
+  .lead { font-size: 1.06rem; }
+  .note { padding: .8rem 1rem; background: #f0f5fa; border-left: 3px solid var(--accent); margin: 1rem 0; }
+  nav { background: var(--panel); border: 1px solid var(--rule); border-radius: 7px; padding: .5rem 1rem; margin: 1.4rem 0; }
+  nav li { margin: .25rem 0; }
+  details { margin: 1.5rem 0; border: 1px solid var(--rule); border-radius: 7px; padding: .8rem 1rem; }
+  summary { font-weight: 600; cursor: pointer; }
+  :target { scroll-margin-top: 1rem; }
+  @media (max-width: 640px) { main { padding: 1.5rem .85rem 3rem; } h1 { font-size: 1.55rem; }
+    th, td { padding: .4rem; } pre { font-size: 12px; padding: .75rem; } }
+  @media print { main { max-width: none; padding: 0; } pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    nav { display: none; } h2, h3, summary { break-after: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>CABOL on Midnight preprod: a contract walkthrough</h1>
+<p class="meta">2026-10-02 · direct-ZKIR backend · recorded G5 deployment</p>
+<p class="lead">Write a privacy bulletin board in CABOL, compile it without <code>compactc</code>,
+deploy it to Midnight preprod, then post, read, and clear a message. This walkthrough follows the
+successful run on October 2: three on-chain transactions, real zero-knowledge proofs, and an occupied-board
+rejection before proving. The complete cycle took <strong>83.3 seconds</strong>.</p>
+<p>This is a <strong>preprod</strong> demonstration of this contract. It does not establish mainnet readiness.</p>
+<nav aria-label="Walkthrough steps"><ol>
+  <li><a href="#contract">The contract and what it does</a></li>
+  <li><a href="#compile">Compile the contract</a></li>
+  <li><a href="#deploy">Deploy it to the chain</a></li>
+  <li><a href="#interact">Write to it and read from it</a></li>
+</ol></nav>
+
+<h2 id="contract">1. The contract and what it does</h2>
+<p>The board holds one public message. A caller can post when it is vacant. Posting stores the message
+and a derived author key. Clearing requires the same private author secret; the circuit checks the derived
+key against the stored key without revealing the secret.</p>
+<table>
+<tr><th>Storage</th><th>Values</th><th>Purpose</th></tr>
+<tr><td>Public ledger</td><td><code>BOARD-STATUS</code>, <code>CURRENT-MESSAGE</code>, <code>AUTHOR-PUBLIC-KEY</code></td><td>Readers see the message, whether the board is occupied, and its derived author key.</td></tr>
+<tr><td>Private witness</td><td><code>SECRET-KEY</code>, <code>DERIVED-KEY</code></td><td>The caller supplies the secret locally. The proof checks the author-key derivation.</td></tr>
+<tr><td>Entry input</td><td><code>PASSING-MESSAGE</code></td><td><code>POST-MESSAGE</code> takes a 64-byte message; the JavaScript helper pads shorter text with zero bytes.</td></tr>
+</table>
+<p>The two entry points are <code>POST-MESSAGE</code> and <code>CLEAR-MESSAGE</code>. Their generated
+JavaScript names are <code>post_message</code> and <code>clear_message</code>.</p>
+<h3>The complete source</h3>
+<p><a href="../../../examples/midnight/privacy_bulletin_board.cabol"><code>examples/midnight/privacy_bulletin_board.cabol</code></a>
+contains all 77 source lines below. The added explanations use ordinary fixed-format COBOL comment
+lines: <code>*</code> in column 7. Metadata values and data clauses are aligned at column 36 for readability.
+Only comments and horizontal spacing differ from the deployed source; its recorded SHA-256 remains below.</p>
+<p class="caption">Keywords, identifiers, strings, numbers, and comments are highlighted separately.</p>
+<pre id="contract-src" data-language="cobol"><code><span class="tok-c">      * Name the contract.</span>
+       <span class="tok-k">IDENTIFICATION</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONTRACT-ID</span>.                <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+
+<span class="tok-c">      * Select the Midnight zero-knowledge backend.</span>
+       <span class="tok-k">ENVIRONMENT</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONFIGURATION</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-k">COMPILER-TARGET</span>.            <span class="tok-d">MIDNIGHT-ZKIR-V1</span>.
+
+       <span class="tok-k">DATA</span> <span class="tok-k">DIVISION</span>.
+
+<span class="tok-c">      * Scope the author-key hash with a fixed domain tag.</span>
+       <span class="tok-k">WORKING-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">DOMAIN-SEPARATOR</span>        <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">10</span>
+                                   <span class="tok-k">VALUE</span> <span class="tok-s">"bboard:pk:"</span>.
+
+<span class="tok-c">      * Public state: board status, message, and derived author key.</span>
+<span class="tok-c">      * The 88-level names describe the two board states.</span>
+       <span class="tok-k">LEDGER-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">BOARD-PUBLIC-STATE</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">BOARD-STATUS</span>        <span class="tok-k">PIC</span> <span class="tok-n">9</span> <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-VACANT</span>   <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-OCCUPIED</span> <span class="tok-k">VALUE</span> <span class="tok-n">1</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">CURRENT-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>) <span class="tok-k">VALUE</span> <span class="tok-k">SPACES</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">AUTHOR-PUBLIC-KEY</span>   <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span> <span class="tok-k">VALUE</span> <span class="tok-k">LOW-VALUES</span>.
+
+<span class="tok-c">      * Private values: the local author secret and its derived key.</span>
+       <span class="tok-k">WITNESS-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">LOCAL-USER-SECRETS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">SECRET-KEY</span>          <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">DERIVED-KEY</span>         <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+
+<span class="tok-c">      * The caller supplies a message of up to 64 bytes.</span>
+       <span class="tok-k">LINKAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">POST-INPUTS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">PASSING-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>).
+
+       <span class="tok-k">PROCEDURE</span> <span class="tok-k">DIVISION</span>.
+
+<span class="tok-c">      * Post only when the board is vacant.</span>
+       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">POST-MESSAGE</span> <span class="tok-k">USING</span> <span class="tok-d">PASSING-MESSAGE</span>.
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-VACANT</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">"BOARD IS OCCUPIED"</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">"BB-POST-001"</span>
+           <span class="tok-k">END-IF</span>.
+
+           <span class="tok-k">CALL</span> <span class="tok-s">"GET-LOCAL-WITNESS"</span>
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
+
+<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
+
+<span class="tok-c">      * Publish the message, occupied status, and derived author key.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">1</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">PASSING-MESSAGE</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+
+           <span class="tok-k">EXIT-CIRCUIT</span>.
+
+<span class="tok-c">      * Clear only when the board is occupied.</span>
+       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">CLEAR-MESSAGE</span>.
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-OCCUPIED</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">"BOARD IS VACANT"</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">"BB-CLEAR-001"</span>
+           <span class="tok-k">END-IF</span>.
+
+           <span class="tok-k">CALL</span> <span class="tok-s">"GET-LOCAL-WITNESS"</span>
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
+
+<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
+
+<span class="tok-c">      * Require the same derived key as the original author.</span>
+           <span class="tok-k">IF</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">NOT</span> <span class="tok-k">EQUAL</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">"NOT THE AUTHOR"</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">"BB-AUTH-001"</span>
+           <span class="tok-k">END-IF</span>.
+
+<span class="tok-c">      * Reset the public board to its initial state.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">0</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">SPACES</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">LOW-VALUES</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+
+           <span class="tok-k">EXIT-CIRCUIT</span>.
+
+       <span class="tok-k">END</span> <span class="tok-k">CONTRACT</span> <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+</code></pre>
+<p class="caption wrap">Deployed source SHA-256: <code>cf03713dd50d196aac6dfbe90e47cf662dfcdb560e4122243a1304e30fea6ac2</code>.</p>
+
+<h2 id="compile">2. Compile the contract</h2>
+<p>Use the CABOL compiler built in the repository's Nix development shell. Commands below run from the
+repository root. The serializer pin and staged tools are preserved G5/parity artifacts under <code>build/</code>;
+they are not installed by cloning the repository.</p>
+<p>The source selects <code>MIDNIGHT-ZKIR-V1</code>. The explicit backend flag makes this recipe independent
+of the later default-backend switch. <code>CABOL_MIDNIGHT_IR_MINOR=0</code> selects IR 2.0 for the
+proof-server 8.0.3 line used in this run.</p>
+<pre data-language="bash"><code><span class="tok-c"># Run from the repository root, inside the Nix development shell.</span>
+CABOL_MIDNIGHT_IR_MINOR=<span class="tok-n">0</span> \
+  _build/default/src/cabol.exe compile \
+    --midnight-backend official-direct-zkir \
+    --midnight-official-serializer-pin \
+      build/midnight-direct/parity/pins/serializer-pin.json \
+    examples/midnight/privacy_bulletin_board.cabol \
+    -o build/midnight-preprod-g5/pkg
+</code></pre>
+<p>The direct backend emits the circuit instructions and a JavaScript executor package. The official
+<code>zkir</code> tool supplies the proving and verification keys; <code>compactc</code> is not invoked.</p>
+<pre data-language="text"><code>CABOL source → Midnight IR → direct IrSource → official zkir artifacts
+             → JavaScript executor + verified keys → proof server → chain
+</code></pre>
+<div class="note"><strong>Recorded compile result.</strong> This environment did not configure the complete
+serializer/key/proof-runner delegation. The compiler emitted the package and candidate circuits but reported
+<code>MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED</code> and <code>officialZkir: false</code>.
+The G5 deployment used separately verified, SHA-pinned G4 layout-v2 circuits and keys. This walkthrough
+therefore includes that staging step; it does not claim the bare compile command produced a fully trusted bundle.</div>
+<h3>Stage the verified proving artifacts</h3>
+<p>The generated exec-IR was checked against the golden, and the direct circuit text matched the previously
+proven reference. G5 reused that reference's two circuits and key pairs in <code>zkconfig/</code>.
+These keys apply to the exact source shown above; a changed circuit requires new keys and verification.</p>
+<pre data-language="bash"><code><span class="tok-c"># Copy the preserved G4 artifacts into the G5 runtime layout.</span>
+mkdir -p build/midnight-preprod-g5/zkconfig/zkir \
+         build/midnight-preprod-g5/zkconfig/keys
+cp build/midnight-direct/layout-v2/bboard/zkir/*.bzkir \
+   build/midnight-preprod-g5/zkconfig/zkir/
+cp build/midnight-direct/layout-v2/bboard/keys/*.prover \
+   build/midnight-direct/layout-v2/bboard/keys/*.verifier \
+   build/midnight-preprod-g5/zkconfig/keys/
+</code></pre>
+<pre data-language="text"><code>build/midnight-preprod-g5/
+├── pkg/
+│   ├── contract.midnight-exec.json
+│   ├── contract.midnight-abi.json
+│   ├── compiler/contract-info.json
+│   ├── contract/index.js
+│   └── direct-zkir/official-text/
+└── zkconfig/
+    ├── zkir/{post_message,clear_message}.bzkir
+    └── keys/{post_message,clear_message}.{prover,verifier}
+</code></pre>
+<p><code>compiler/contract-info.json</code> identifies the backend as <code>official-direct-zkir</code>
+and the IR minor as <code>0</code>. The exec-IR digest is
+<code class="wrap">f745ea5564c5c6f3714c7328a4b44bd11448dbd92bceb7e07f6aefbabfafe98f</code>.
+The six circuit/key digests are listed in the evidence appendix.</p>
+
+<h2 id="deploy">3. Deploy it to the chain</h2>
+<h3>Connect the funded wallet and local proof server</h3>
+<p>G5 restored the already funded, DUST-registered preprod wallet from the September 30 run.
+The preserved read-only funding check was <code>build/midnight-preprod-g5/balance-check.mjs</code>.
+It found <strong>5,000 tNIGHT</strong> and spendable DUST. The driver uses the same wallet and SDK setup;
+wallet seeds stay in the local, gitignored secrets directory.</p>
+<table>
+<tr><th>Service</th><th>G5 setting</th></tr>
+<tr><td>Network ID</td><td><code>preprod</code></td></tr>
+<tr><td>Node RPC</td><td><code>https://rpc.preprod.midnight.network</code></td></tr>
+<tr><td>Indexer</td><td><code>https://indexer.preprod.midnight.network/api/v4/graphql</code></td></tr>
+<tr><td>Indexer WebSocket</td><td><code>wss://indexer.preprod.midnight.network/api/v4/graphql/ws</code></td></tr>
+<tr><td>Local proof server</td><td><code>http://127.0.0.1:6300</code></td></tr>
+</table>
+<p>Start the pinned proof-server image before the driver submits any calls:</p>
+<pre data-language="bash"><code>docker run --detach \
+  --name midnight-testnet-proof-server \
+  --publish <span class="tok-n">127.0</span>.<span class="tok-n">0.1</span>:<span class="tok-n">6300</span>:<span class="tok-n">6300</span> \
+  --env PORT=<span class="tok-n">6300</span> \
+  midnightntwrk/proof-server:<span class="tok-n">8.0</span>.<span class="tok-n">3</span>@sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab
+</code></pre>
+<h3>Build the contract bundle and submit the deployment</h3>
+<p>The snippets below use the preserved <a href="../../../build/midnight-preprod-g5/dapp/src/board.mjs">G5 board helpers</a>
+and <a href="../../../build/midnight-preprod-g5/dapp/src/run.mjs">cycle driver</a>.
+The driver has already synced the wallet (<code>test</code>) and installed its proof capture callback
+(<code>proofSink</code>). <code>EXEC_IR</code> points to <code>pkg/contract.midnight-exec.json</code>;
+<code>ZKDIR</code> points to the verified <code>zkconfig/</code>.</p>
+<pre data-language="javascript"><code><span class="tok-k">const</span> { E } = loadBoard(EXEC_IR);
+<span class="tok-k">const</span> providers = makeProviders(
+  CONFIG, test, ZKDIR, <span class="tok-s">`g5-store-${Date.now()}`</span>, proofSink
+);
+<span class="tok-k">const</span> bundle = boardBundle(E, ZKDIR);
+<span class="tok-k">const</span> deployed = <span class="tok-k">await</span> deployBoard(providers, bundle);
+
+<span class="tok-k">const</span> { contractAddress, status } = deployed.deployTxData.public;
+console.log({ contractAddress, status });
+</code></pre>
+<p><code>boardBundle</code> attaches the local witness and compiled file assets.
+<code>deployBoard</code> then calls the standard Midnight.js deployment API:</p>
+<pre data-language="javascript"><code><span class="tok-k">export</span> <span class="tok-k">const</span> boardBundle = (E, zkConfigDir) =&gt;
+  CompiledContract.make(<span class="tok-s">'BulletinBoard'</span>, E.Contract).pipe(
+    CompiledContract.withWitnesses(witnesses),
+    CompiledContract.withCompiledFileAssets(zkConfigDir),
+  );
+
+<span class="tok-k">export</span> <span class="tok-k">const</span> deployBoard = (providers, bundle) =&gt;
+  deployContract(providers, {
+    compiledContract: bundle,
+    privateStateId: PRIVATE_STATE_ID,
+    initialPrivateState,
+  });
+</code></pre>
+<p>The recorded deployment returned <code>SucceedEntirely</code> at block <strong>2796106</strong>.
+Keep the returned address for subsequent writes and reads:</p>
+<pre data-language="text"><code>6b7b1b6db92851625fa33b4968196a56aca9ffd084b0e15d9460231a5b6e46cf
+</code></pre>
+<p>The initial board was vacant: status <code>0</code>, an empty message, and 32 zero bytes for the author key.
+Both verifier keys matched the deployed contract, the staged keys, and the indexer's copy.</p>
+
+<h2 id="interact">4. Write to it and read from it</h2>
+<p>The following snippets continue with the same <code>deployed</code>, <code>providers</code>, and
+<code>E</code> values. Writes execute the circuit locally, generate a proof, balance the transaction with
+DUST, submit it, and wait for confirmation. Reads query the indexer and decode the public state.</p>
+<h3>Read the board</h3>
+<p>Use <code>queryContractState</code> to fetch the state at the saved address, then <code>E.ledger</code>
+to decode the CABOL fields. This read does not submit a transaction or request a proof.</p>
+<pre data-language="javascript"><code><span class="tok-k">const</span> readBoard = <span class="tok-k">async</span> () =&gt; {
+  <span class="tok-k">const</span> state = <span class="tok-k">await</span> providers.publicDataProvider
+    .queryContractState(contractAddress);
+  <span class="tok-k">if</span> (state == <span class="tok-k">null</span>) <span class="tok-k">throw</span> <span class="tok-k">new</span> Error(<span class="tok-s">'Contract state not found'</span>);
+  <span class="tok-k">const</span> board = E.ledger(state.data);
+  <span class="tok-k">return</span> {
+    board_status: board.board_status.toString(),
+    current_message: fromBytes64(board.current_message),
+    author_public_key: Buffer.<span class="tok-k">from</span>(board.author_public_key).toString(<span class="tok-s">'hex'</span>),
+  };
+};
+
+console.log(<span class="tok-k">await</span> readBoard());
+</code></pre>
+<h3>Post a message</h3>
+<p><code>toBytes64</code> rejects text longer than 64 UTF-8 bytes and pads shorter text with zero bytes.
+The witness supplies the private author secret from the caller's local state.</p>
+<pre data-language="javascript"><code><span class="tok-k">const</span> postTx = <span class="tok-k">await</span> deployed.callTx.post_message(
+  toBytes64(<span class="tok-s">'HELLO FROM CABOL'</span>)
+);
+console.log(postTx.public.status); <span class="tok-c">// SucceedEntirely</span>
+console.log(<span class="tok-k">await</span> readBoard());
+</code></pre>
+<p>The POST succeeded at block <strong>2796110</strong>. Its proof was 4,508 bytes;
+<code>/check</code> took 39 ms and <code>/prove</code> took 1,579 ms in the recorded run.
+The indexer readback showed:</p>
+<pre data-language="json"><code>{
+  <span class="tok-s">"board_status"</span>: <span class="tok-s">"1"</span>,
+  <span class="tok-s">"current_message"</span>: <span class="tok-s">"HELLO FROM CABOL"</span>,
+  <span class="tok-s">"author_public_key"</span>: <span class="tok-s">"3c748f9c7c567a204754efa438759e97fdfa789afc95b59b558c317b9754a8a7"</span>
+}
+</code></pre>
+<h3>Try posting while occupied</h3>
+<pre data-language="javascript"><code><span class="tok-k">try</span> {
+  <span class="tok-k">await</span> deployed.callTx.post_message(toBytes64(<span class="tok-s">'SECOND POST'</span>));
+} <span class="tok-k">catch</span> (error) {
+  console.log(error.message); <span class="tok-c">// BB-POST-001: BOARD IS OCCUPIED</span>
+}
+console.log(<span class="tok-k">await</span> readBoard()); <span class="tok-c">// The first message is still present.</span>
+</code></pre>
+<p>The second post failed locally with <code>BB-POST-001</code>. No transaction was submitted, and proof-server
+counters stayed unchanged: <code>check 2 → 2</code>, <code>prove 3 → 3</code>. The first message and author key remained intact.</p>
+<h3>Clear the board as the author, then read it again</h3>
+<p>Use the same private author state. <code>CLEAR-MESSAGE</code> recomputes the derived key and checks it
+against the stored key. A vacant board is rejected with <code>BB-CLEAR-001</code>; a different author key
+is rejected with <code>BB-AUTH-001</code>.</p>
+<pre data-language="javascript"><code><span class="tok-k">const</span> clearTx = <span class="tok-k">await</span> deployed.callTx.clear_message();
+console.log(clearTx.public.status); <span class="tok-c">// SucceedEntirely</span>
+console.log(<span class="tok-k">await</span> readBoard());
+</code></pre>
+<p>The CLEAR succeeded at block <strong>2796114</strong>. Its proof was also 4,508 bytes;
+<code>/check</code> took 6 ms and <code>/prove</code> took 848 ms. The public state returned to:</p>
+<pre data-language="json"><code>{
+  <span class="tok-s">"board_status"</span>: <span class="tok-s">"0"</span>,
+  <span class="tok-s">"current_message"</span>: <span class="tok-s">""</span>,
+  <span class="tok-s">"author_public_key"</span>: <span class="tok-s">"0000000000000000000000000000000000000000000000000000000000000000"</span>
+}
+</code></pre>
+<table>
+<tr><th>Step</th><th>Status</th><th>Message</th><th>Author key</th></tr>
+<tr><td>After deploy</td><td>0 · vacant</td><td>empty</td><td>zeroed</td></tr>
+<tr><td>After POST</td><td>1 · occupied</td><td>HELLO FROM CABOL</td><td>derived author key</td></tr>
+<tr><td>After rejected POST</td><td>1 · occupied</td><td>HELLO FROM CABOL</td><td>unchanged</td></tr>
+<tr><td>After CLEAR</td><td>0 · vacant</td><td>empty</td><td>zeroed</td></tr>
+</table>
+<h3>Run the preserved complete driver</h3>
+<p>With the funded wallet, restored sync state, Node dependencies, verified artifacts, and local proof
+server in place, the G5 driver performs the deployment and all interaction steps above:</p>
+<pre data-language="bash"><code>timeout <span class="tok-n">300</span> node build/midnight-preprod-g5/dapp/src/run.mjs
+</code></pre>
+<p class="caption">The driver is the preserved local spike harness. It includes host-specific paths,
+spends preprod DUST, and appends evidence to the G5 directory. The code excerpts above show its API sequence.</p>
+<p>At closeout, G5 stopped the wallet and stopped and removed the local proof-server container.</p>
+
+<details id="verification">
+<summary>Appendix A · Verify the recorded run</summary>
+<p>Verify by contract address and block height. The wallet SDK's transaction IDs differ from the indexer's
+transaction hashes, so explorer links built from SDK IDs can return 404.</p>
+<pre data-language="bash"><code><span class="tok-c"># Read-only: the latest action on the deployed contract.</span>
+curl --fail-with-body --silent --show-error \
+  <span class="tok-s">'https://indexer.preprod.midnight.network/api/v4/graphql'</span> \
+  -H <span class="tok-s">'Content-Type: application/json'</span> \
+  -d <span class="tok-s">'{"query":"{ contractAction(address: \"6b7b1b6db92851625fa33b4968196a56aca9ffd084b0e15d9460231a5b6e46cf\") { __typename ... on ContractCall { entryPoint } transaction { block { height timestamp } } } }"}'</span>
+</code></pre>
+<p>The recorded latest action is <code>ContractCall clear_message</code> at block <code>2796114</code>.</p>
+<pre data-language="bash"><code><span class="tok-c"># Read-only: confirm the deploy and post at their recorded blocks.</span>
+curl --fail-with-body --silent --show-error \
+  <span class="tok-s">'https://indexer.preprod.midnight.network/api/v4/graphql'</span> \
+  -H <span class="tok-s">'Content-Type: application/json'</span> \
+  -d <span class="tok-s">'{"query":"{ deploy: block(offset: { height: 2796106 }) { height transactions { contractActions { __typename address } } } post: block(offset: { height: 2796110 }) { height transactions { contractActions { __typename address ... on ContractCall { entryPoint } } } } }"}'</span>
+</code></pre>
+<table>
+<tr><th>Action</th><th>Block</th><th>Block timestamp (UTC)</th><th>Result</th></tr>
+<tr><td>Deploy</td><td>2796106</td><td>2026-10-01 22:40:42</td><td>ContractDeploy at the address above</td></tr>
+<tr><td>Post</td><td>2796110</td><td>2026-10-01 22:41:06</td><td>ContractCall post_message</td></tr>
+<tr><td>Clear</td><td>2796114</td><td>2026-10-01 22:41:30</td><td>ContractCall clear_message</td></tr>
+</table>
+<p>Each transaction returned <code>SucceedEntirely</code>. The occupied-board test was a local rejection,
+not a fourth on-chain transaction.</p>
+<p>The 25-row machine transcript, proof/preimage bytes, and funding record live under
+<code>build/midnight-preprod-g5/evidence/</code>. Proof blobs begin with <code>midnight:proof-versioned</code>.</p>
+<pre data-language="bash"><code><span class="tok-c"># JSONL contains one JSON object per line.</span>
+python3 - &lt;&lt;<span class="tok-s">'PYLOG'</span>
+import json
+from pathlib import Path
+for line in Path(<span class="tok-s">'build/midnight-preprod-g5/evidence/g5-run.jsonl'</span>).read_text().splitlines():
+    print(json.dumps(json.loads(line), indent=<span class="tok-n">2</span>))
+PYLOG
+
+sha256sum build/midnight-preprod-g5/evidence/g5-*.prove.bin
+</code></pre>
+<table>
+<tr><th>Proof</th><th>Bytes</th><th>SHA-256</th></tr>
+<tr><td>post_message</td><td>4,508</td><td class="wrap"><code>183ca02d1ab69bce7f9528ae3a34fed629017b0097557a51307be1033351b32a</code></td></tr>
+<tr><td>clear_message</td><td>4,508</td><td class="wrap"><code>02cb80073ad0775fa80480bb4b92395b24373395de493dbfaeb94a0240286ce9</code></td></tr>
+</table>
+<p>Preimage sizes were 261 bytes for POST and 272 bytes for CLEAR.</p>
+<table>
+<tr><th>Staged artifact</th><th>SHA-256</th></tr>
+<tr><td>post_message.bzkir</td><td class="wrap"><code>403d464881a9f18a5a09f2c6c78e546883eb2d765e0520648fc56b389a58a03b</code></td></tr>
+<tr><td>clear_message.bzkir</td><td class="wrap"><code>88097b3f91b74e78e25d86a6e0c6dba8773870e9f32a018cecc283be0c50b832</code></td></tr>
+<tr><td>post_message.prover</td><td class="wrap"><code>b14771b33c9fc3a2fef872cced147ac546624613b97a0990164f03f13282ea92</code></td></tr>
+<tr><td>clear_message.prover</td><td class="wrap"><code>1a66b822856d3ef42b57da48d2c5dc6db15cf98e64a1b82ec6e0d7e71821acc3</code></td></tr>
+<tr><td>post_message.verifier</td><td class="wrap"><code>defe80d0affd00ddf61e88ab8cc0e92daf152dbfbf30a8df84367a7a3a096158</code></td></tr>
+<tr><td>clear_message.verifier</td><td class="wrap"><code>91638395418813c216eb351fa6ad60dac5b18c539aa1545223f7c2861903dcd0</code></td></tr>
+</table>
+<p>Exact preprod fees cannot be read from the wallet's net balance change: NIGHT generates DUST during
+the run. The DUST balance increased from <code>5,897,512,459,999,996,996</code> to
+<code>5,900,488,579,999,993,993</code>. Separate devnet parity measurements are in the
+<a href="../../MIDNIGHT-DIRECT-ROUTE-REPORT-2026-10-02.html">direct-route report</a>.</p>
+</details>
+
+<details id="reproduction-notes">
+<summary>Appendix B · Environment, troubleshooting, and scope</summary>
+<h3>Runtime versions</h3>
+<p>The recorded line used the official <code>zkir 2.1.0</code> tool, proof-server <code>8.0.3</code>,
+Compact runtime <code>0.16.0</code>, Compact JS <code>2.5.0</code>, Midnight.js <code>4.0.4</code>,
+and wallet SDK <code>3.0.0</code>. The Node runtime was <code>24.21.0</code>.</p>
+<h3>One runtime module instance</h3>
+<p>An initial deployment attempt aborted before spending with
+<code>expected instance of ContractMaintenanceAuthority</code>. The executor and deployment SDK loaded
+two copies of the same wasm runtime through different <code>node_modules</code> symlinks.</p>
+<p>The G5 harness copied the four executor sources byte-identically into
+<code>dapp/src/executor/</code> and imported them locally. Contract execution, wallet, and deployment then
+resolved the same runtime instance. Keep that module identity consistent when reproducing this run.</p>
+<h3>What this evidence covers</h3>
+<p>This run demonstrates the bulletin-board contract's complete lifecycle on public preprod without
+<code>compactc</code>. Mainnet was not tested. Successful key generation alone does not establish that
+a circuit can be proved: the separate <a href="../midnight-onchain-r7-native-2026-10-02/EVIDENCE.md">R7 stateless-loop demo</a>
+deployed but its first call failed at the proof server.</p>
+<p>The run used the explicit backend flag. The later default switch has separate
+<a href="../midnight-flip-default-direct-2026-10-02/EVIDENCE.md">flip evidence</a>;
+this walkthrough keeps the explicit flag for reproducibility.</p>
+<h3>Provenance</h3>
+<p>Branch <code>integration/corpus-idiomatic-translation-20260917</code>; run commit <code>c45461eae</code>;
+evidence commit <code>c17b9c1a5</code>. The implementation lane executed the run under its work order.
+The controller independently checked the indexer actions, keys, proof files, and cleanup before committing
+the evidence. The historical suite record at G5 was 750/750 under both IR-minor configurations.</p>
+<p>Primary records: <a href="WORK-ORDER.md">work order</a>, <a href="EVIDENCE.md">G5 evidence</a>,
+<a href="../midnight-testnet-deploy-2026-09-30/REPORT.html">September 30 managed-route walkthrough</a>,
+and <a href="../../MIDNIGHT-DIRECT-ROUTE-REPORT-2026-10-02.html">direct-route report</a>.</p>
+</details>
+</main>
+</body>
+</html>

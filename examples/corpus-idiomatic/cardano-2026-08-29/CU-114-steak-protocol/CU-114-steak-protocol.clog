@@ -1,0 +1,397 @@
+% unit-id: CU-114-steak-protocol
+% corpus-row: CC-0114
+% source-repo: STEAKProtocol/STEAKProtocol
+% source-commit: aee5976e2fd2301854dfeac1c910e897de3df17d
+% source-path: steak_protocol/onchain/stakechain/stakechain_v1.py
+% source-sha256: 31b9aaabf08d4847dad92a9e94d1a389c4f81ade488e70c0b9a7bb7cc998fdd5
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0114-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% STEAK protocol stake chain v1 (source stakechain_v1.py): a
+% proof-of-stake side chain threaded through one state UTxO. The spent
+% output carries the StakeChainV1State datum (CONSTR_ID 0, types.py:140-150
+% of the same repo at the pinned commit, read-only context like CU-112's
+% opshin library citations; the pinned file's own constructor calls at
+% source lines 335, 376, 413, 468 pin the six fields): params
+% (StakeChainV1Params, 12 fields, types.py:35-60), holder_state
+% (StakeHolderRegistrations = weights + ids, types.py:63-69), chain_state
+% (CoreChainState = block_number + block_hash + slot_number,
+% types.py:72-85), producer_state (ProducerState = producer_signature +
+% aux + prev_producer_state_hash, types.py:88-101), skip_holders (int) and
+% spent_for (Union[Nothing, TxOutRef]). The state hash chain, the slot
+% ledger, the holder registry, the commit-reveal producer signatures and
+% the reward distribution all live in checks over this datum, the
+% redeemer-selected sibling inputs/outputs, the mint and the values.
+%
+% Redeemer StateRedeemer has five constructors with source-pinned wire
+% tags: RegisterStake = CONSTR_ID 2 (source 14-19), DeregisterStake = 3
+% (22-28), UpdateStake = 4 (31-38), MineBlockUpdateStake = 5 (41-53),
+% UpgradeProtocol = 6 (56-58); the tag facts below carry exactly these
+% ids. Tag dispatch follows the FC05/FC06 pre-lock idiom (CLG-08, CLG-09)
+% over tx_redeemer_constr/1 - pending-route on the locked surface (CLG-15).
+%
+% purpose is spending and is not swapped: the validator dispatches
+% through get_spending_purpose (source line 543; util.py:14-17 of the
+% same repo), reading its own input/output pair by redeemer indexes; any
+% other script purpose is ordinary clause failure of the spending_script
+% head (LD-D1, CLG-03).
+%
+% UpgradeProtocol leg (source 538-541), CLG-17(a) expressible subset: the
+% whole body is check_owner_signed_tx(state.params.upgrade_approval,
+% tx_info). owner_signed_tx (util.py:143-150) has two arms -
+% PubKeyCredential: credential_hash in tx_info.signatories, rendered
+% exactly by the imported tx_signer/2 relation (CLG-06) against the
+% approval key read positionally from the state datum's params (CLG-04);
+% ScriptCredential: StakingHash(owner) in tx_info.wdrl keys - the
+% withdrawal-ledger read has no locked-surface relation and this arm is
+% dropped, not approximated. The datum module therefore types the Owner
+% field as a payment key hash (the CU-017 typing convention); unlike
+% CU-017's address_pub_key/1 expect the source helper does NOT fail on
+% the script arm, so the typing is a disclosed arm drop, not a
+% helper-exact reduction.
+%
+% RegisterStake leg (source 560-603), CLG-17(b) fail-closed: every check
+% rides unreachable data or unattested relations - the redeemer-payload
+% indexes selecting own input/output and the holder output (no
+% redeemer-pattern heads, CLG-15; resolve_linear_input/resolve_linear_output
+% util.py:78-109 and the tx_info.outputs[...] read at source 564 have no
+% relation), the next-state datum decode (source 554-556; the clause-head
+% datum pattern is the only attested decode, CLG-04), the output size
+% bound 15000 (source 557-558; util.py:133-140), the desired-state
+% equality over prepended holder lists (check_correct_new_registered_state
+% 314-343: pool id absent 326-328, id length <= 5 at 329, list prepend
+% 330-333, skip_holders + 1 at 340, state equality 343), the holder
+% validity cluster (check_valid_stake_holder 111-132: owner signature
+% over the OTHER output's datum at 120, auth NFT amount == 1 at 121-126,
+% chain_auth_nft == params.auth_nft at 127-129, address equality at
+% 130-132), the committed-hash preconditions (>= 5 hashes at 589-591, all
+% length 32 at 592-595), the register-fee value update
+% (check_correct_register_value_update 287-302), the no-holder-spent scan
+% (494-497) and the mint-one-auth-NFT check (517-525). Carrier:
+% register_stake_verified/1, declared with no defining clauses.
+%
+% DeregisterStake leg (source 604-631), CLG-17(b) fail-closed: the same
+% unreachable-data classes - the holder input read (606-610), the
+% two-arm state surgery (check_correct_new_deregistered_state 346-384:
+% contained arm removes at holder_index with the skip-holder decrement
+% 362-368, absent arm asserts absence 370-372, state equality 376-384),
+% holder validity (622-624), the register-fee value update again
+% (626-629), the exact-one holder-spent scan (500-503, 630) and the
+% burn-one-auth-NFT mint check (506-514, 631). Carrier:
+% deregister_stake_verified/1, declared with no defining clauses.
+%
+% UpdateStake leg (source 632-669), CLG-17(b) fail-closed: the holder
+% input/output reads (634-642), the weight-replacement state equality
+% (check_correct_new_updated_state 387-421: index bounds 400-402, id
+% match 403-405, list splice 406-411, state equality 413-421), holder
+% validity on both states (656-661), the params-unchanged equality
+% (662-664), the value-preservation update (305-311, 667), the
+% exact-one holder-spent scan (668) and the no-auth-NFT-mint check
+% (528-530, 669). Carrier: update_stake_verified/1, declared with no
+% defining clauses.
+%
+% MineBlockUpdateStake leg (source 670-728), CLG-17(b) fail-closed: the
+% consensus core is entirely gapped - the holder input/output reads
+% (672-680), the weight splice and mined-state equality with the aux
+% size bound < 100 (check_correct_new_updated_mined_state 424-478: bounds
+% 441-446, id match, splice 447-452, aux 455-456, equality 477), the new
+% chain state (new_chain_state 135-182: slot-of-tx containment 155-161,
+% strictly-increasing slot 163-165, slot % slot_leader_interval == 0 at
+% 167-169, block_number + 1 at 171, block hash sha2_256(leader bytes
+% || prev state CBOR || prev producer signature) at 176-181), the new
+% producer state over sha2_256 of the previous producer CBOR (463-467),
+% the skip_holders reset to 0 (473-474), the producer correctness
+% cluster (check_correct_producer 214-263: reference-input holder
+% validity 228-239, weighted-sample slot-leader election
+% (compute_slot_leader 185-211; weighted_sample utils/random.py:21-38
+% over the datum's weights with a sha2-256 seed), the elected <=
+% num_slot_leaders bound 251-253, and the commit-reveal signature
+% (verify_commited_signature util.py:181-186: sha2_256(secret) ==
+% committed, sha2_256(message || secret) == signature, over source
+% 256-263)), the committed-hash roll in the holder state (713-720), the
+% reward distribution value update (check_correct_mine_value_update
+% 266-284: floor_fraction(scale_fraction(reserve, fraction_per_block))
+% subtracted with equal-except-ada-increase; utils/value.py:33-124,
+% util.py:152-154), the no-auth-NFT-mint check (727) and the exact-one
+% holder-spent scan (728). Carrier: mine_block_update_stake_verified/1,
+% declared with no defining clauses.
+%
+% Locked-surface gap inventory (CLG-15), never silenced, applying across
+% the four transition legs: redeemer payload fields (indices, secret,
+% signature, aux, elected_slot_leader) - no redeemer-pattern clause head;
+% indexed own-input/own-output and sibling input/output resolution with
+% their datum decodes - no relation; output/datum size bounds - no
+% relation; structural equality over constructed next states - the next
+% output's datum is unreachable and no such equality exists; datum-list
+% surgery (prepend/remove-at-index/splice) and datum-list length or
+% element-size bounds - no list constructs (CLG-11 aggregates are
+% pre-lock only and reach no datum list); auth-NFT amounts in inputs and
+% outputs and every mint-field check - no value/token or mint relation
+% (the CU-108/CU-084 recorded reading); multi-asset value arithmetic
+% (add/subtract value, equal-except-ada-increase, fraction scaling) - no
+% value relation (the CU-142 record); sha2_256 hash construction and the
+% commit-reveal equality - no hash or message-signature relation
+% (sha256_eq/2 is pre-lock preimage equality only); the slot-leader
+% weighted sample - no arithmetic or fold over datum lists;
+% check_slot_of_tx (83-108) contains the whole validity range in the
+% OPEN interval (genesis_time + slot_length * slot,
+% + slot_length * slot_leader_interval) (make_ex_range 70-80 excludes
+% both bounds) - an upper-bound validity view plus multiplication, while
+% only tx_validity_start/2 is attested (CLG-07; the CU-145 upper-bound
+% record), so no validity fence is added and the containment is not
+% approximated by the lower-bound view; the slot monotonicity, modulo
+% and block-increment comparisons - next-state fields unreachable and
+% the arithmetic unattested. The check_integrity import (source line 6)
+% is never called in the pinned file - vestigial, not translated (the
+% CU-145 vestigial convention).
+%
+% Net acceptance relation against the source (CLG-17): stronger than the
+% source - nothing is accepted where the source rejects, and accepts are
+% strictly fewer. The upgrade leg accepts exactly the pubkey-credential
+% arm (tx_signer over the datum's approval key, the same membership the
+% source tests at util.py:144-145) and rejects the script-credential arm
+% the source accepts via the withdrawal ledger (util.py:147-149); the
+% four transition legs always reject - their carriers carry no clauses -
+% including every context the source conditionally accepts. Fail-closed
+% is the faithful posture for the transition legs: head+tag acceptance
+% would authorize unverified chain-state transitions, holder-list
+% surgery, reward distribution and auth-NFT mint/burn (the
+% CU-145/CU-135 reasoning).
+%
+% Validator parameters (CLG-19.3): no relocation arises - every policy
+% constant of this validator (stake_coin, the two auth NFTs,
+% genesis_time, slot_length, slot_leader_interval, num_slot_leaders,
+% max_holders, register_fee, fraction_per_block, stakeholder_address,
+% upgrade_approval) is already a field of the state datum's params in
+% the source itself, and the expressible leg reads its field
+% positionally from the decoded datum; no deployment relation and no hex
+% literal is fabricated (CLG-10, the CU-019 convention).
+%
+% Skeleton notes (CLG-02): module cu114_steak_protocol; the datum module
+% stake_chain_state_v1 is lane-declared pending resolvable schema
+% products (A6, CLG-15) and mirrors types.py field order -
+% stake_chain_v1_state/6 (Constr 0) over stake_chain_v1_params/12
+% (Constr 0), stake_holder_registrations/2, core_chain_state/3,
+% producer_state/3 and the Nothing/TxOutRef spent_for option; the
+% Owner-typed upgrade_approval field is typed payment_key_hash (the
+% CU-017 convention, arm drop disclosed above). Local helper declarations
+% use the LD-D3 Prolog-shaped directive forms (CLG-12:
+% authority-sanctioned supplemental, not fixture-attested); the four
+% carriers consume the tx info (in) and have no defining clauses, so
+% they yield no solutions (the CU-142/CU-145 carrier framing, CLG-17 b).
+% The traversal_bound is declared because the upgrade clause reaches
+% tx_signer/2 (fixture:7); an unused bound would be a located error
+% (LD-D2, CLG-13). Locked-form artifact: accepted-pending-route per A6 -
+% today's check route still rejects the locked fixture surface (style
+% guide read-first item 1, HARNESS.md baseline 2026-09-22); per the work
+% order this lane ran no builds, parsers, or compilers - the controller
+% verifies.
+
+:- module(cu114_steak_protocol, [stake_chain_v1/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(stake_chain_state_v1).
+
+:- plutus(v3).
+:- export_validator(stake_chain_v1/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% RegisterStake = Constr 2, DeregisterStake = 3, UpdateStake = 4,
+% MineBlockUpdateStake = 5, UpgradeProtocol = 6 (source-pinned CONSTR_IDs,
+% source lines 16, 24, 33, 43, 58). Tag tests consume a tag: in and
+% semidet; the selectors produce the redeemer's constructor tag: out and
+% semidet (LD-D3). The four carriers stand for the gapped transition
+% checks recorded in the header; they consume the tx info (in) and have
+% no defining clauses, so they yield no solutions (the CU-142/CU-145
+% carrier framing, CLG-17 b).
+:- predicate(register_stake_tag/1).
+:- argument(register_stake_tag/1, 1, integer, in).
+:- determinism(register_stake_tag/1, semidet).
+:- predicate(deregister_stake_tag/1).
+:- argument(deregister_stake_tag/1, 1, integer, in).
+:- determinism(deregister_stake_tag/1, semidet).
+:- predicate(update_stake_tag/1).
+:- argument(update_stake_tag/1, 1, integer, in).
+:- determinism(update_stake_tag/1, semidet).
+:- predicate(mine_block_update_stake_tag/1).
+:- argument(mine_block_update_stake_tag/1, 1, integer, in).
+:- determinism(mine_block_update_stake_tag/1, semidet).
+:- predicate(upgrade_protocol_tag/1).
+:- argument(upgrade_protocol_tag/1, 1, integer, in).
+:- determinism(upgrade_protocol_tag/1, semidet).
+:- predicate(selected_register_stake/1).
+:- argument(selected_register_stake/1, 1, integer, out).
+:- determinism(selected_register_stake/1, semidet).
+:- predicate(selected_deregister_stake/1).
+:- argument(selected_deregister_stake/1, 1, integer, out).
+:- determinism(selected_deregister_stake/1, semidet).
+:- predicate(selected_update_stake/1).
+:- argument(selected_update_stake/1, 1, integer, out).
+:- determinism(selected_update_stake/1, semidet).
+:- predicate(selected_mine_block_update_stake/1).
+:- argument(selected_mine_block_update_stake/1, 1, integer, out).
+:- determinism(selected_mine_block_update_stake/1, semidet).
+:- predicate(selected_upgrade_protocol/1).
+:- argument(selected_upgrade_protocol/1, 1, integer, out).
+:- determinism(selected_upgrade_protocol/1, semidet).
+:- predicate(register_stake_verified/1).
+:- argument(register_stake_verified/1, 1, tx_info, in).
+:- determinism(register_stake_verified/1, semidet).
+:- predicate(deregister_stake_verified/1).
+:- argument(deregister_stake_verified/1, 1, tx_info, in).
+:- determinism(deregister_stake_verified/1, semidet).
+:- predicate(update_stake_verified/1).
+:- argument(update_stake_verified/1, 1, tx_info, in).
+:- determinism(update_stake_verified/1, semidet).
+:- predicate(mine_block_update_stake_verified/1).
+:- argument(mine_block_update_stake_verified/1, 1, tx_info, in).
+:- determinism(mine_block_update_stake_verified/1, semidet).
+
+register_stake_tag(2).
+deregister_stake_tag(3).
+update_stake_tag(4).
+mine_block_update_stake_tag(5).
+upgrade_protocol_tag(6).
+
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
+selected_register_stake(Action) :-
+    tx_redeemer_constr(Action),
+    register_stake_tag(Action).
+
+selected_deregister_stake(Action) :-
+    tx_redeemer_constr(Action),
+    deregister_stake_tag(Action).
+
+selected_update_stake(Action) :-
+    tx_redeemer_constr(Action),
+    update_stake_tag(Action).
+
+selected_mine_block_update_stake(Action) :-
+    tx_redeemer_constr(Action),
+    mine_block_update_stake_tag(Action).
+
+selected_upgrade_protocol(Action) :-
+    tx_redeemer_constr(Action),
+    upgrade_protocol_tag(Action).
+
+% UpgradeProtocol (source lines 538-541), expressible subset: the
+% pubkey-credential arm of owner_signed_tx (util.py:143-150) over the
+% state datum's params.upgrade_approval. The head decomposes the params
+% to the ninth field; the other eleven params fields and the five
+% remaining state fields stay named ignores, each checked completely by
+% its enclosing schema (LD-D1, CLG-04, CLG-05). The script-credential
+% arm is dropped (see header).
+stake_chain_v1(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(stake_chain_v1_state(
+                            stake_chain_v1_params(_StakeholderAddress,
+                                                  _StakeholderAuthNft,
+                                                  _SlotLength,
+                                                  _StakeCoin,
+                                                  _FractionPerBlock,
+                                                  _AuthNft,
+                                                  _GenesisTime,
+                                                  _RegisterFee,
+                                                  UpgradeApproval,
+                                                  _NumSlotLeaders,
+                                                  _MaxHolders,
+                                                  _SlotLeaderInterval),
+                            _HolderState,
+                            _ChainState,
+                            _ProducerState,
+                            _SkipHolders,
+                            _SpentFor))))
+) :-
+    selected_upgrade_protocol(Action),
+    tx_signer(TxInfo, UpgradeApproval).
+
+% RegisterStake (source lines 560-603), fail-closed: the desired-state
+% equality, the holder validity cluster, the committed-hash
+% preconditions, the register-fee value update, the no-holder-spent scan
+% and the mint-one-auth-NFT check all ride the no-clause carrier, so
+% this clause yields no solutions and the validator rejects every
+% RegisterStake context (LD-D1; net relation in the header). The state
+% fields stay named ignores - this leg's checks read them only through
+% gapped relations (the schema validates each completely, LD-D1,
+% CLG-05).
+stake_chain_v1(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(stake_chain_v1_state(_Params,
+                                                  _HolderState,
+                                                  _ChainState,
+                                                  _ProducerState,
+                                                  _SkipHolders,
+                                                  _SpentFor))))
+) :-
+    selected_register_stake(Action),
+    register_stake_verified(TxInfo).
+
+% DeregisterStake (source lines 604-631), fail-closed: the two-arm state
+% surgery, holder validity, the register-fee value update, the
+% exact-one holder-spent scan and the burn-one-auth-NFT check ride the
+% no-clause carrier, so this clause yields no solutions (see header).
+stake_chain_v1(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(stake_chain_v1_state(_Params,
+                                                  _HolderState,
+                                                  _ChainState,
+                                                  _ProducerState,
+                                                  _SkipHolders,
+                                                  _SpentFor))))
+) :-
+    selected_deregister_stake(Action),
+    deregister_stake_verified(TxInfo).
+
+% UpdateStake (source lines 632-669), fail-closed: the weight-splice
+% state equality, both holder validity checks, the params-unchanged
+% equality, the value-preservation update, the exact-one holder-spent
+% scan and the no-auth-NFT-mint check ride the no-clause carrier, so
+% this clause yields no solutions (see header).
+stake_chain_v1(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(stake_chain_v1_state(_Params,
+                                                  _HolderState,
+                                                  _ChainState,
+                                                  _ProducerState,
+                                                  _SkipHolders,
+                                                  _SpentFor))))
+) :-
+    selected_update_stake(Action),
+    update_stake_verified(TxInfo).
+
+% MineBlockUpdateStake (source lines 670-728), fail-closed: the mined
+% state equality with the new chain/producer state hash chain, the
+% producer correctness cluster (weighted-sample election and
+% commit-reveal signature), the committed-hash roll, the reward
+% distribution value update, the no-auth-NFT-mint check and the
+% exact-one holder-spent scan ride the no-clause carrier, so this clause
+% yields no solutions (see header).
+stake_chain_v1(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(stake_chain_v1_state(_Params,
+                                                  _HolderState,
+                                                  _ChainState,
+                                                  _ProducerState,
+                                                  _SkipHolders,
+                                                  _SpentFor))))
+) :-
+    selected_mine_block_update_stake(Action),
+    mine_block_update_stake_verified(TxInfo).

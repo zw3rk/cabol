@@ -1,0 +1,1039 @@
+      * unit-id: CU-044-minswap-dex-v2
+      * corpus-row: CC-0044
+      * source-repo: https://github.com/minswap/minswap-dex-v2
+      * source-commit: c3293ad435792ba502f5a2b1691c6736e5f167e6
+      * source-path: validators/pool_validator.ak
+      * source-sha256: f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4
+      * license: GPL-3.0-only
+      * purpose: spending/rewarding
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0044-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-044-MINSWAP-DEX-V2.
+       AUTHOR. "W7-CU-0044-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the Minswap DEX V2 pool validators
+      * (validators/pool_validator.ak). The pinned file ships TWO
+      * validators with DIFFERENT purposes: validate_pool (22-139;
+      * Spend purpose, parameterized by the authen minting policy
+      * id) guards the pool UTxO for three redeemers — Batching,
+      * UpdatePoolParameters(action), WithdrawFeeSharing — and
+      * validate_pool_batching (141-391; WithdrawFrom purpose,
+      * parameterized by the authen policy id and the pool payment
+      * credential) executes order batches. License is recorded
+      * GPL-3.0-only exactly as the work order directs (this is a
+      * user-ruling W7 promotion; the controller owns the license
+      * record).
+      *
+      * Subject choice (CBL-29; LD-C3): one LINKAGE boundary
+      * declares exactly one ScriptInfo constructor, so only one
+      * purpose can be rendered. The declared subject is the
+      * SPENDING boundary (SPENDING-INFO TAG 1, plutus_v3.ml) —
+      * validate_pool, the file's first validator: all three of
+      * its arms carry substantial expressible policy, and its
+      * authorizer/setting/census legs bind the pool's
+      * administrative authority. The dropped alternative,
+      * recorded not rendered: validate_pool_batching (the
+      * rewarding subject, 141-391). Its core is
+      * order_validation.apply_orders (lib/amm_dex_v2/
+      * order_validation.ak:1268-1694+) — a recursive per-order
+      * batch executor (self-call at 1694) that replays, prices
+      * and sorts every order into the unique legal pool state —
+      * and validate_swap_multi_routing_order (1109-1183) — the
+      * multi-pool routing engine. The locked surface has no
+      * recursion, no sorting and no per-order enumeration
+      * (CBL-25; the same-wave CU-128 ApplyPool analysis), so the
+      * arm's state tie (pool_validator.ak:281-294) and the
+      * routing verdict (379-387) are inexpressible; without the
+      * computed state, accepting a batch would authorize
+      * attacker-chosen reserve movements (the CU-104 posture;
+      * the same-wave CU-128 analysis), so the rewarding subject
+      * is total (reject) here via the boundary decode. Its
+      * remaining policies are recorded: the global
+      * setting fetch and batcher authorization (173-197, the
+      * same legs this artifact renders for the spending
+      * authorizers), the input/output censuses and order-input
+      * exclusion filters (199-238), the unique-index and
+      * mint-zero guards (194-196), the length ties (250-255),
+      * the single-pool arm (257-295), the multi-pool arm's
+      * pre-checks (297-355: positive batcher fees, receiver
+      * validation, expiry vs the <= 10-minute time
+      * approximation, routing-length ties, <= 3 pools) and the
+      * volatility-fee and pool-state plumbing of get_batching_pool
+      * (pool_validation.ak:58-217). System consequence: swap /
+      * deposit / withdraw batches and multi-routed swaps cannot
+      * execute under this artifact alone — the pool's batching
+      * stake validator is unrendered.
+      *
+      * Source shapes (lib/amm_dex_v2/types.ak; Aiken declaration
+      * order pins the constructor tags):
+      *   - PoolDatum (28-50), Constr 0 with 10 fields: stake
+      *     credential of the batching validator (0), asset_a (1),
+      *     asset_b (2), total_liquidity (3), reserve_a (4),
+      *     reserve_b (5), base_fee_a_numerator (6),
+      *     base_fee_b_numerator (7), fee_sharing_numerator_opt
+      *     (8), allow_dynamic_fee (9).
+      *   - PoolRedeemer (58-62): Batching = Constr 0,
+      *     UpdatePoolParameters = Constr 1 [action],
+      *     WithdrawFeeSharing = Constr 2.
+      *   - UpdatePoolParametersAction (52-56): UpdatePoolFee =
+      *     Constr 0, UpdateDynamicFee = Constr 1,
+      *     UpdatePoolStakeCredential = Constr 2.
+      *   - PoolAuthorizationMethod (300-307): PAMSignature =
+      *     Constr 0 [pub_key_hash], PAMSpendScript = Constr 1
+      *     [script_hash], PAMWithdrawScript = Constr 2
+      *     [script_hash].
+      *   - GlobalSetting (329-343), Constr 0 with 6 fields:
+      *     batchers (0), pool_fee_updater (1), fee_sharing_taker
+      *     (2), pool_stake_key_updater (3),
+      *     pool_dynamic_fee_updater (4), admin (5). Field 0 is
+      *     consumed only by the dropped validator; field 5 has no
+      *     consumer in any rendered arm; fields 1-4 are the
+      *     authorizers read below.
+      *   - The settings UTxO is authenticated by the authen
+      *     policy: a reference input paid to
+      *     ScriptCredential(authen_policy_id) carrying one
+      *     (authen_policy_id, "MSGS") token (utils.ak:29,
+      *     4d534753) and an INLINE GlobalSetting datum
+      *     (pool_validation.ak:19-56).
+      *
+      * Translated subset (CBL-28(a)), the three spending arms in
+      * source order, dispatched by EVALUATE MATCHING (CBL-15).
+      *
+      * Batching (34-38): the withdrawals map must carry the pool
+      * datum's batching stake credential. Rendered as the map
+      * walk with data-equals on the key (the CU-084 MAP-OF
+      * walk; the CU-008/CU-225 data-equals idiom); the bound
+      * amount is unconsumed, as in the source.
+      *
+      * UpdatePoolParameters (39-93), leg by leg:
+      *   - find_input (49): the source re-finds the spending
+      *     input by its own out-ref; on the locked surface the
+      *     spending boundary IS that input — the leg is subsumed
+      *     by the boundary, not dropped (the LOCK/FC01 profile).
+      *   - global setting (52-56): the read probes key on the
+      *     authen policy id — the same value the source's
+      *     ScriptCredential filter matches — and take the first
+      *     reference input AT that hash (the probe's own
+      *     first-at-hash rule, exercised by the accepted
+      *     CU-027/CU-028 oracle reads; the settings relocation
+      *     parallels the same-wave CU-043 treatment). The
+      *     inline-only decode fails closed on a hash-carried
+      *     datum (the CU-116 probe note), the source's own
+      *     expect (54). The NFT quantity gate on the settings
+      *     value (48-52) is the recorded gap below.
+      *   - authorizer selection (63-68): UpdatePoolFee reads
+      *     field 1, UpdateDynamicFee field 4,
+      *     UpdatePoolStakeCredential field 3; any other action
+      *     shape rejects (the source's match is exhaustive).
+      *   - authorize_pool_license (utils.ak:518-547),
+      *     PAMSignature (526): VALIDATE SIGNATURE OF the bound
+      *     key hash (CBL-17; the CU-007/CU-014 WS spelling).
+      *     PAMSpendScript (528-540): at least one input at the
+      *     authorizer script (count-tx-inputs-at-script >= 1,
+      *     the census-then-probe idiom). PAMWithdrawScript
+      *     (542-545): a withdrawals key carrying the authorizer
+      *     script credential — Credential Script = Constr 1
+      *     [hash] (transform_v3_helpers.ml:137-147), compared
+      *     bare with the key-shape disclosure recorded below.
+      *   - has_only_pool_and_author leg 1 (543-556): exactly one
+      *     input at the pool script (count == 1; the source's
+      *     expect [_] — same verdict).
+      *   - mint-zero (84): the source's value.is_zero restated
+      *     as the mint map's entry census == 0 — the recorded
+      *     tightening below.
+      *   - validate_update_pool_parameters
+      *     (pool_validation.ak:219-334): exactly one output at
+      *     the pool script (get_single_pool_output 438-452,
+      *     expect [_]); one pool NFT (utils.ak:23, 4d5350) on
+      *     the input (244-249); pool value unchanged (251)
+      *     restated per-name — assets A and B, the LP token
+      *     (name derived below), ada, and the NFT in output;
+      *     inline out-datum decode via the census-pinned probes
+      *     (fail closed on hash-carried, the CU-116 probe
+      *     note); then
+      *     the action arms:
+      *     UpdatePoolFee (280-317): stake credential, assets,
+      *     total liquidity, reserves and allow_dynamic_fee
+      *     unchanged (data-equals / int equality in vs out);
+      *     base fees in [5, 2000] (utils.ak:37,40); fee sharing
+      *     None (tag 1) or Some n with n in [1666, 5000]
+      *     (utils.ak:58,61; Option Some = Constr 0, Nothing =
+      *     Constr 1, plutus_v3.ml).
+      *     UpdateDynamicFee (318-331): fields 0-8 unchanged
+      *     (allow_dynamic_fee, field 9, is the fee being
+      *     enabled/disabled and may change).
+      *     UpdatePoolStakeCredential (332): pool_in_datum ==
+      *     pool_out_datum, restated per-field over all 10
+      *     fields.
+      *
+      * WithdrawFeeSharing (94-136): authorizer = field 2
+      * (fee_sharing_taker); the same authorize / census /
+      * mint-zero frame; then validate_withdraw_fee_sharing
+      * (pool_validation.ak:349-422): single pool output; whole
+      * pool datum unchanged (per-field); NFT == 1 on the input
+      * (379-384); and the expected-value legs (409-421) —
+      * expected = input value + (datum reserve - value
+      * reserve), i.e. the output's A quantity ==
+      * reserve_a (+4500000 when A is ada, utils.ak:63;
+      * value.reserve in = quantity - min_pool_ada there) and
+      * the output's B quantity == reserve_b (the source
+      * adjusts only the A side: pool_validation.ak:396-404);
+      * LP and (when neither asset is ada) ada
+      * unchanged in vs out; NFT == 1 on the output.
+      *
+      * LP asset name (utils.ak:95-107): lp = sha3_256 of
+      * sha3_256(A) ++ sha3_256(B), where each inner digest is
+      * sha3_256(policy ++ name) — FUNCTION APPEND-BYTES (the
+      * CU-016/CU-037/CU-213 spelling) over CALL "sha3_256" (the
+      * CU-022:140 spelling); LP policy = the authen policy id.
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - the whole validate_pool_batching validator (141-391):
+      *     dropped subject (above); total (reject) on the
+      *     rewarding purpose where the source conditionally
+      *     accepts — order batches and multi-routed swaps cannot
+      *     run under this artifact.
+      *   - settings NFT gate (pool_validation.ak:48-52): no
+      *     reference-input value probe exists (the CU-051 gap;
+      *     the same-wave CU-115 note); a forged GlobalSetting
+      *     UTxO parked at the authen script address
+      *     authenticates here where the NFT gate would reject
+      *     (fail-open).
+      *   - has_only_pool_and_author leg 2 (558-576): every input
+      *     must be a wallet or the pool/authorizer script; the
+      *     V3 wire serves inputs as output references
+      *     (plutus_v3.ml; the same-wave CU-043 reading, flagged
+      *     there) and no universal per-input credential scan
+      *     exists — dropped; a transaction spending other
+      *     scripts' UTxOs alongside the pool passes here
+      *     (fail-open).
+      *   - whole-mint is_zero (84, 128): restated as entry
+      *     census == 0 — a mint carrying an explicit
+      *     zero-quantity entry rejects here where the source's
+      *     is_zero accepts (tightened, fail-closed direction);
+      *     on the ledger-normal empty mint the verdicts agree.
+      *   - address-unchanged legs (302-303, 329-330, 375): only
+      *     the payment-credential half is expressible (the
+      *     censuses and probes key on it); the input's address
+      *     is an output reference on the wire and the stake
+      *     half of the output address is unreadable — a pool
+      *     output whose stake part changed passes here
+      *     (fail-open).
+      *   - whole-value equality (251, 421): restated per-name
+      *     (A, B, LP, ada, NFT); junk assets in the pool UTxOs
+      *     pass here where the source's whole-value equality
+      *     rejects (fail-open; the same-wave CU-128 leg-6
+      *     idiom).
+      *   - whole-datum equality (332, 377-378): restated
+      *     per-field over PoolDatum fields 0-9; a datum with
+      *     extra fields beyond the declared shape passes here
+      *     (the CU-010 decode-arity corner; same-wave CU-128).
+      *   - withdrawals-key shape (34-38, utils.ak:542-545): the
+      *     source keys withdrawals by the (StakingHash-wrapped)
+      *     credential; no in-repo authority pins the wire
+      *     wrapper (plutus_v3.ml names the key type only), so
+      *     the artifact compares the bare Credential (tag 1 +
+      *     hash bytes; the same-wave CU-083 disclosure). If the
+      *     served key is wrapper-wrapped the checks never fire
+      *     and the arm rejects — the uncertain direction is
+      *     fail-closed.
+      *   - arithmetic width: S9(18) COMP-5 legs (CBL-22);
+      *     quantities beyond 18 digits are out-of-spec for the
+      *     surface where Aiken's unbounded Int stays exact
+      *     (the same-wave CU-128/CU-043 corners).
+      *
+      * Placeholder posture (CBL-30(3)):
+      *   - WS-AUTHEN-POLICY-ID relocates the validator
+      *     parameter authen_policy_id (no baked-in-constant
+      *     construct on this surface); the deployer substitutes
+      *     the authen minting policy's 28-byte id.
+      *   - WS-POOL-SCRIPT-HASH relocates the pool input's
+      *     runtime payment credential — the pool validator's
+      *     own script hash: the locked surface cannot read the
+      *     spending input's address (inputs are output
+      *     references), so the deployer substitutes this
+      *     validator's own hash.
+      *   Both take the CU-084/CU-086 VALUE SPACES spelling (the
+      *   compiler rejects a VALUE literal narrower than the PIC
+      *   width, so SPACES defers initialization to deployment).
+      *   Arm 1 (Batching) consumes no placeholder and is live as
+      *   shipped; arms 2 and 3 read the settings/pool through
+      *   hash-keyed probes, which error at the empty hash, so
+      *   as shipped they reject all (fail closed).
+      *
+      * Net acceptance relation (CBL-28): on the spending
+      * subject, Batching is exact modulo the withdrawals-key
+      * shape uncertainty (fail-closed if the wire wraps keys).
+      * UpdatePoolParameters and WithdrawFeeSharing are exact on
+      * the rendered legs, weaker than the source on the
+      * settings-NFT, other-scripts, address-stake-half,
+      * junk-asset and datum-arity corners (fail-open), stronger
+      * on the mint census (explicit-zero mint entries reject),
+      * and the input/output censuses carry the same verdict as
+      * the source's expects. As shipped (placeholders SPACES)
+      * arms 2-3 accept nothing (fail closed). On the rewarding
+      * subject the artifact is total (reject) where the source
+      * conditionally accepts. Neither uniformly weaker nor
+      * stronger than the source.
+      *
+      * Flagged for review (unexercised compositions of attested
+      * forms): the mint census walk (MAP-OF BYTESTRING TO DATA
+      * on TxInfo field 4 — the CU-084 MINT-VALUE shape — counted
+      * to zero); VALIDATE SIGNATURE OF on a redeemer-bound WS
+      * hash (the CU-007:231/CU-014:204 shapes composed with an
+      * EVALUATE MATCHING bind); typed USAGE INTEGER leaves under
+      * the locked OPTIONAL boundary group (LOCK's DEADLINE
+      * USAGE POSIX-TIME shape generalized); re-dispatch of
+      * WS-ACTION in a second EVALUATE MATCHING block; qualified
+      * POOL-* OF POOL-DATUM operands in COMPUTE/conditions and
+      * CALL USING (grammar section 6 operands; the LOCK
+      * qualified-reference law, CBL-12).
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran
+      * no builds, parsers, or compilers — the controller
+      * verifies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Deployment placeholders (CBL-30(3), banner): the
+      *    authen minting policy id and the pool validator's own
+      *    script hash. VALUE SPACES defers initialization to
+      *    deployment; as shipped arms 2-3 reject all (fail
+      *    closed).
+       01 WS-DEPLOY-PARAMETERS.
+          05 WS-AUTHEN-POLICY-ID PIC X(28) VALUE SPACES.
+          05 WS-POOL-SCRIPT-HASH PIC X(28) VALUE SPACES.
+      *
+      *    Source constants: the pool NFT token name "MSP"
+      *    (utils.ak:23), the ada selectors (the CU-008:146
+      *    empty-bytes spelling) and min_pool_ada (utils.ak:63).
+       01 WS-SOURCE-CONSTANTS.
+          05 WS-POOL-AUTH-NAME  PIC X(3) VALUE x"4d5350".
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+          05 WS-MIN-POOL-ADA    PIC S9(18) USAGE COMP-5 VALUE 4500000.
+      *
+      *    Redeemer and authorizer bind targets (types.ak:58-62,
+      *    300-307), decoded by EVALUATE MATCHING in the
+      *    procedure.
+       01 WS-REDEEMER-BINDS.
+          05 WS-ACTION          USAGE DATA.
+       01 WS-AUTHORIZER-BINDS.
+          05 WS-AUTHORIZER      USAGE DATA.
+          05 WS-AUTH-PKH        PIC X(28).
+          05 WS-AUTH-SCRIPT-HASH PIC X(28).
+          05 WS-AUTH-INPUTS     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The withdrawals walks (arm 1 and the PAMWithdrawScript
+      *    authorizer): the bound amount is unconsumed, as in the
+      *    source.
+       01 WS-WITHDRAWALS-WALK.
+          05 WS-WDRL-KEY        USAGE DATA.
+          05 WS-WDRL-VAL        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KEY-EQ          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KEY-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KEY-HASH        PIC X(28).
+          05 WS-WDRL-MATCH      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The mint census (value.is_zero restated; banner).
+       01 WS-MINT-CENSUS.
+          05 WS-MINT-POLICY     PIC X(28).
+          05 WS-MINT-TOKENS     USAGE DATA.
+          05 WS-MINT-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Censuses of the pool UTxOs (has_only_pool_and_author
+      *    leg 1; get_single_pool_output).
+       01 WS-CENSUS.
+          05 WS-POOL-IN-COUNT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POOL-OUT-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The pool's assets, as bytes: policy and name of each
+      *    side (Asset = Constr 0 [policy_id, asset_name],
+      *    types.ak:20-23), with the ada policy tests.
+       01 WS-ASSET-BYTES.
+          05 WS-A-POLICY        PIC X(28).
+          05 WS-A-NAME          PIC X(32).
+          05 WS-B-POLICY        PIC X(28).
+          05 WS-B-NAME          PIC X(32).
+          05 WS-A-POL-LEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-B-POL-LEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The LP asset name derivation (utils.ak:95-107).
+       01 WS-LP-DERIVATION.
+          05 WS-A-PAIR          PIC X(60).
+          05 WS-B-PAIR          PIC X(60).
+          05 WS-A-IDENT         PIC X(32).
+          05 WS-B-IDENT         PIC X(32).
+          05 WS-PAIR-IDENT      PIC X(64).
+          05 WS-LP-NAME         PIC X(32).
+      *
+      *    The per-name value probes (value equality; fee
+      *    sharing reserves).
+       01 WS-VALUE-PROBES.
+          05 WS-QTY-A-IN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-A-OUT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-B-IN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-B-OUT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-LP-IN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-LP-OUT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-ADA-IN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-ADA-OUT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-NFT-IN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-NFT-OUT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-A      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-B      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The pool output datum decode targets (PoolDatum fields
+      *    0-9), read through the census-pinned probes.
+       01 WS-OUT-DATUM.
+          05 WS-OUT-STAKE-CRED  USAGE DATA.
+          05 WS-OUT-ASSET-A     USAGE DATA.
+          05 WS-OUT-ASSET-B     USAGE DATA.
+          05 WS-OUT-TOTAL-LIQ   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-RESERVE-A   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-RESERVE-B   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-FEE-A       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-FEE-B       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-FEE-SHARING USAGE DATA.
+          05 WS-OUT-DYNAMIC-FEE USAGE DATA.
+          05 WS-FS-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FS-NUM          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The per-field equality flag (whole-datum legs).
+       01 WS-FIELD-EQ-FLAG.
+          05 WS-FIELD-EQ        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (spending boundary)
+             03 FILLER         USAGE DATA. *> reference inputs (settings probe)
+             03 FILLER         USAGE DATA. *> outputs (output probes)
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4): the V3 wire serves a nested
+      *    Map (plutus_v3.ml); walked for the is-zero census only.
+             03 TX-MINT        USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+      *    TxInfo withdrawals (position 6): the V3 wire serves a
+      *    Map (plutus_v3.ml); the source reads
+      *    Dict<StakeCredential, Int> (utils.ak:521) — the key
+      *    shape is the recorded disclosure.
+             03 WITHDRAWALS    USAGE DATA MAP-OF DATA TO INTEGER.
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories (VALIDATE SIGNATURE)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The pool redeemer (PoolRedeemer, types.ak:58-62):
+      *    Batching = Constr 0, UpdatePoolParameters = Constr 1
+      *    [action], WithdrawFeeSharing = Constr 2; dispatched by
+      *    tag in the procedure.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * tag on this group is the one purpose declaration (LD-C3).
+      * The source's find_input leg (pool_validator.ak:49, 104)
+      * is subsumed by this boundary (banner).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      *    OPTIONAL = Nothing | Just PoolDatum; PoolDatum =
+      *    Constr 0 with 10 fields (types.ak:28-50), declared
+      *    positionally (CBL-09).
+             03 POOL-DATUM     USAGE DATA TAG 0 OPTIONAL.
+                04 POOL-STAKE-CRED USAGE DATA.
+                04 POOL-ASSET-A USAGE DATA.
+                04 POOL-ASSET-B USAGE DATA.
+                04 POOL-TOTAL-LIQUIDITY USAGE INTEGER.
+                04 POOL-RESERVE-A USAGE INTEGER.
+                04 POOL-RESERVE-B USAGE INTEGER.
+                04 POOL-BASE-FEE-A USAGE INTEGER.
+                04 POOL-BASE-FEE-B USAGE INTEGER.
+                04 POOL-FEE-SHARING USAGE DATA.
+                04 POOL-DYNAMIC-FEE USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-POOL.
+      *
+      *    The pool datum must decode (the source destructures it
+      *    in every arm); then dispatch on the redeemer
+      *    (pool_validator.ak:33-137). Any other shape is a
+      *    decode failure (CBL-14 WHEN OTHER).
+      *
+           IF POOL-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       PERFORM VALIDATE-BATCHING-KEY
+                   WHEN CONSTR 1 (WS-ACTION)
+                       PERFORM VALIDATE-UPDATE-PARAMETERS
+                   WHEN CONSTR 2 ()
+                       PERFORM VALIDATE-FEE-SHARING
+                   WHEN OTHER
+                       REJECT BECAUSE "POOL REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "POOL DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-BATCHING-KEY.
+      *
+      *    Batching (pool_validator.ak:34-38): the withdrawals
+      *    map must carry the pool datum's batching stake
+      *    credential. The amount is bound but unconsumed, as in
+      *    the source. Key-shape disclosure in the banner.
+      *
+           PERFORM VARYING WS-WDRL-KEY, WS-WDRL-VAL IN WITHDRAWALS
+               CALL "data-equals"
+                  USING WS-WDRL-KEY POOL-STAKE-CRED OF POOL-DATUM
+                     RETURNING WS-KEY-EQ
+               IF WS-KEY-EQ IS EQUAL TO 1
+                   MOVE 1 TO WS-WDRL-MATCH
+               END-IF
+           END-PERFORM
+           IF WS-WDRL-MATCH IS LESS THAN 1
+               REJECT BECAUSE
+                  "NO WITHDRAWAL AT THE POOL BATCHING STAKE"
+           END-IF.
+      *
+       VALIDATE-UPDATE-PARAMETERS.
+      *
+      *    UpdatePoolParameters (pool_validator.ak:39-93), in
+      *    source order: the action-keyed authorizer read
+      *    (63-68; GlobalSetting fields 1/4/3), the license
+      *    authorization (71-76), the pool-input census (78-82
+      *    via has_only_pool_and_author 543-556), the mint-zero
+      *    guard (84) and the parameter validation
+      *    (85-91 via pool_validation.ak:219-334).
+      *
+           EVALUATE MATCHING WS-ACTION
+               WHEN CONSTR 0 ()
+                   CALL "read-reference-input-datum-field-data"
+                      USING WS-AUTHEN-POLICY-ID 1
+                         RETURNING WS-AUTHORIZER
+               WHEN CONSTR 1 ()
+                   CALL "read-reference-input-datum-field-data"
+                      USING WS-AUTHEN-POLICY-ID 4
+                         RETURNING WS-AUTHORIZER
+               WHEN CONSTR 2 ()
+                   CALL "read-reference-input-datum-field-data"
+                      USING WS-AUTHEN-POLICY-ID 3
+                         RETURNING WS-AUTHORIZER
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "POOL PARAMETER ACTION NOT RECOGNISED"
+           END-EVALUATE
+           PERFORM AUTHORIZE-LICENSE
+           PERFORM CHECK-SINGLE-POOL-INPUT
+           PERFORM CHECK-MINT-EMPTY
+           PERFORM VALIDATE-POOL-UPDATE.
+      *
+       VALIDATE-FEE-SHARING.
+      *
+      *    WithdrawFeeSharing (pool_validator.ak:94-136): the
+      *    same frame with authorizer = fee_sharing_taker
+      *    (GlobalSetting field 2, 112-126).
+      *
+           CALL "read-reference-input-datum-field-data"
+              USING WS-AUTHEN-POLICY-ID 2
+                 RETURNING WS-AUTHORIZER
+           PERFORM AUTHORIZE-LICENSE
+           PERFORM CHECK-SINGLE-POOL-INPUT
+           PERFORM CHECK-MINT-EMPTY
+           PERFORM VALIDATE-FEE-SHARING-STATE.
+      *
+       AUTHORIZE-LICENSE.
+      *
+      *    authorize_pool_license (utils.ak:518-547), by the
+      *    authorizer's method tag. PAMSignature (526): the key
+      *    hash must be a transaction signatory (CBL-17).
+      *    PAMSpendScript (528-540): an input at the authorizer
+      *    script must exist. PAMWithdrawScript (542-545): a
+      *    withdrawal at the authorizer script credential
+      *    (Credential Script = Constr 1 [hash];
+      *    transform_v3_helpers.ml:137-147; key-shape disclosure
+      *    in the banner).
+      *
+           EVALUATE MATCHING WS-AUTHORIZER
+               WHEN CONSTR 0 (WS-AUTH-PKH)
+                   VALIDATE SIGNATURE OF WS-AUTH-PKH
+               WHEN CONSTR 1 (WS-AUTH-SCRIPT-HASH)
+                   CALL "count-tx-inputs-at-script"
+                      USING WS-AUTH-SCRIPT-HASH
+                         RETURNING WS-AUTH-INPUTS
+                   IF WS-AUTH-INPUTS IS LESS THAN 1
+                       REJECT BECAUSE
+                          "AUTHORIZER SCRIPT INPUT NOT PRESENT"
+                   END-IF
+               WHEN CONSTR 2 (WS-AUTH-SCRIPT-HASH)
+                   PERFORM CHECK-WITHDRAWAL-KEY
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "POOL AUTHORIZER METHOD NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       CHECK-WITHDRAWAL-KEY.
+      *
+      *    The withdrawals key must carry the authorizer's script
+      *    credential (utils.ak:542-545), compared bare (banner).
+      *
+           PERFORM VARYING WS-WDRL-KEY, WS-WDRL-VAL IN WITHDRAWALS
+               CALL "data-constr-tag" USING WS-WDRL-KEY
+                  RETURNING WS-KEY-TAG
+               IF WS-KEY-TAG IS EQUAL TO 1
+                   CALL "data-constr-field-bytes"
+                      USING WS-WDRL-KEY 0 RETURNING WS-KEY-HASH
+                   IF WS-KEY-HASH IS EQUAL TO WS-AUTH-SCRIPT-HASH
+                       MOVE 1 TO WS-WDRL-MATCH
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-WDRL-MATCH IS LESS THAN 1
+               REJECT BECAUSE
+                  "NO WITHDRAWAL AT THE AUTHORIZER SCRIPT"
+           END-IF.
+      *
+       CHECK-SINGLE-POOL-INPUT.
+      *
+      *    has_only_pool_and_author leg 1
+      *    (pool_validation.ak:543-556): exactly one input at
+      *    the pool script. Leg 2 (558-576) is the recorded gap.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-POOL-SCRIPT-HASH RETURNING WS-POOL-IN-COUNT
+           IF WS-POOL-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL INPUT IS NOT UNIQUE"
+           END-IF.
+      *
+       CHECK-MINT-EMPTY.
+      *
+      *    The redeemer must not mint (pool_validator.ak:84, 128
+      *    via value.is_zero): the mint map carries no entries.
+      *    The explicit-zero corner is the recorded tightening.
+      *
+           MOVE 0 TO WS-MINT-COUNT
+           PERFORM VARYING WS-MINT-POLICY, WS-MINT-TOKENS IN TX-MINT
+               ADD 1 TO WS-MINT-COUNT
+           END-PERFORM
+           IF WS-MINT-COUNT IS GREATER THAN 0
+               REJECT BECAUSE "POOL SPEND MUST NOT MINT"
+           END-IF.
+      *
+       VALIDATE-POOL-UPDATE.
+      *
+      *    validate_update_pool_parameters
+      *    (pool_validation.ak:219-334), in source order: the
+      *    single pool output (233-242), the pool NFT on the
+      *    input (244-249), the value tie (251, per-name), the
+      *    inline out-datum decode (253-254) and the action arms
+      *    (279-333).
+      *
+           PERFORM CHECK-SINGLE-POOL-OUTPUT
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-AUTHEN-POLICY-ID
+                 WS-POOL-AUTH-NAME
+                 RETURNING WS-QTY-NFT-IN
+           IF WS-QTY-NFT-IN IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL NFT NOT ON THE POOL INPUT"
+           END-IF
+           PERFORM EXTRACT-ASSET-BYTES
+           PERFORM DERIVE-LP-ASSET-NAME
+           PERFORM CHECK-VALUE-UNCHANGED
+           PERFORM READ-POOL-OUTPUT-DATUM
+           EVALUATE MATCHING WS-ACTION
+               WHEN CONSTR 0 ()
+                   PERFORM CHECK-UPDATE-FEE
+               WHEN CONSTR 1 ()
+                   PERFORM CHECK-UPDATE-DYNAMIC-FEE
+               WHEN CONSTR 2 ()
+                   PERFORM CHECK-UPDATE-STAKE-CRED
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "POOL PARAMETER ACTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       CHECK-SINGLE-POOL-OUTPUT.
+      *
+      *    get_single_pool_output (pool_validation.ak:438-452):
+      *    exactly one output at the pool script, so the
+      *    script-keyed value and datum probes below address it
+      *    (the census-then-probe idiom).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-POOL-SCRIPT-HASH RETURNING WS-POOL-OUT-COUNT
+           IF WS-POOL-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL OUTPUT IS NOT UNIQUE"
+           END-IF.
+      *
+       EXTRACT-ASSET-BYTES.
+      *
+      *    The pool's assets from the input datum (Asset = Constr
+      *    0 [policy_id, asset_name], types.ak:20-23), with the
+      *    ada tests (utils.ak:91-93: only ada has a null policy,
+      *    the same-wave CU-043 length-zero test).
+      *
+           CALL "data-constr-field-bytes"
+              USING POOL-ASSET-A OF POOL-DATUM 0 RETURNING WS-A-POLICY
+           CALL "data-constr-field-bytes"
+              USING POOL-ASSET-A OF POOL-DATUM 1 RETURNING WS-A-NAME
+           CALL "data-constr-field-bytes"
+              USING POOL-ASSET-B OF POOL-DATUM 0 RETURNING WS-B-POLICY
+           CALL "data-constr-field-bytes"
+              USING POOL-ASSET-B OF POOL-DATUM 1 RETURNING WS-B-NAME
+           COMPUTE WS-A-POL-LEN = FUNCTION LENGTH-BYTESTRING(WS-A-POLICY)
+           COMPUTE WS-B-POL-LEN = FUNCTION LENGTH-BYTESTRING(WS-B-POLICY).
+      *
+       DERIVE-LP-ASSET-NAME.
+      *
+      *    compute_lp_asset_name (utils.ak:95-107): sha3_256 of
+      *    sha3_256(policy_a ++ name_a) ++ sha3_256(policy_b ++
+      *    name_b); the LP policy is the authen policy id.
+      *
+           MOVE FUNCTION APPEND-BYTESTRING(WS-A-POLICY, WS-A-NAME)
+              TO WS-A-PAIR
+           MOVE FUNCTION APPEND-BYTESTRING(WS-B-POLICY, WS-B-NAME)
+              TO WS-B-PAIR
+           CALL "sha3_256" USING WS-A-PAIR RETURNING WS-A-IDENT
+           CALL "sha3_256" USING WS-B-PAIR RETURNING WS-B-IDENT
+           MOVE FUNCTION APPEND-BYTESTRING(WS-A-IDENT, WS-B-IDENT)
+              TO WS-PAIR-IDENT
+           CALL "sha3_256" USING WS-PAIR-IDENT RETURNING WS-LP-NAME.
+      *
+       CHECK-VALUE-UNCHANGED.
+      *
+      *    Pool value unchanged (pool_validation.ak:251),
+      *    restated per-name on the census-pinned pool UTxOs:
+      *    assets A and B, the LP token, ada and the NFT. Junk
+      *    assets are the recorded fail-open corner.
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-A-POLICY WS-A-NAME
+                 RETURNING WS-QTY-A-IN
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-A-POLICY WS-A-NAME
+                 RETURNING WS-QTY-A-OUT
+           IF WS-QTY-A-IN IS NOT EQUAL TO WS-QTY-A-OUT
+               REJECT BECAUSE "POOL VALUE CHANGED ON ASSET A"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-B-POLICY WS-B-NAME
+                 RETURNING WS-QTY-B-IN
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-B-POLICY WS-B-NAME
+                 RETURNING WS-QTY-B-OUT
+           IF WS-QTY-B-IN IS NOT EQUAL TO WS-QTY-B-OUT
+               REJECT BECAUSE "POOL VALUE CHANGED ON ASSET B"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-AUTHEN-POLICY-ID WS-LP-NAME
+                 RETURNING WS-QTY-LP-IN
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-AUTHEN-POLICY-ID WS-LP-NAME
+                 RETURNING WS-QTY-LP-OUT
+           IF WS-QTY-LP-IN IS NOT EQUAL TO WS-QTY-LP-OUT
+               REJECT BECAUSE "POOL VALUE CHANGED ON LP TOKENS"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-QTY-ADA-IN
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-QTY-ADA-OUT
+           IF WS-QTY-ADA-IN IS NOT EQUAL TO WS-QTY-ADA-OUT
+               REJECT BECAUSE "POOL VALUE CHANGED ON ADA"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-AUTHEN-POLICY-ID
+                 WS-POOL-AUTH-NAME
+                 RETURNING WS-QTY-NFT-OUT
+           IF WS-QTY-NFT-OUT IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL NFT NOT ON THE POOL OUTPUT"
+           END-IF.
+      *
+       READ-POOL-OUTPUT-DATUM.
+      *
+      *    The pool output's INLINE PoolDatum
+      *    (pool_validation.ak:253-254): the census-pinned
+      *    probes assert the inline wrapper and fail closed on a
+      *    hash-carried datum (the CU-116 probe note). Fields
+      *    0-9.
+      *
+           CALL "read-output-datum-field-data"
+              USING WS-POOL-SCRIPT-HASH 0 RETURNING WS-OUT-STAKE-CRED
+           CALL "read-output-datum-field-data"
+              USING WS-POOL-SCRIPT-HASH 1 RETURNING WS-OUT-ASSET-A
+           CALL "read-output-datum-field-data"
+              USING WS-POOL-SCRIPT-HASH 2 RETURNING WS-OUT-ASSET-B
+           CALL "read-output-datum-field-int"
+              USING WS-POOL-SCRIPT-HASH 3 RETURNING WS-OUT-TOTAL-LIQ
+           CALL "read-output-datum-field-int"
+              USING WS-POOL-SCRIPT-HASH 4 RETURNING WS-OUT-RESERVE-A
+           CALL "read-output-datum-field-int"
+              USING WS-POOL-SCRIPT-HASH 5 RETURNING WS-OUT-RESERVE-B
+           CALL "read-output-datum-field-int"
+              USING WS-POOL-SCRIPT-HASH 6 RETURNING WS-OUT-FEE-A
+           CALL "read-output-datum-field-int"
+              USING WS-POOL-SCRIPT-HASH 7 RETURNING WS-OUT-FEE-B
+           CALL "read-output-datum-field-data"
+              USING WS-POOL-SCRIPT-HASH 8 RETURNING WS-OUT-FEE-SHARING
+           CALL "read-output-datum-field-data"
+              USING WS-POOL-SCRIPT-HASH 9 RETURNING WS-OUT-DYNAMIC-FEE.
+      *
+       CHECK-UPDATE-FEE.
+      *
+      *    UpdatePoolFee (pool_validation.ak:280-317): the
+      *    non-fee fields unchanged (294-303) and the new fees
+      *    in legal range (304-316): base fees in [5, 2000]
+      *    (utils.ak:37,40), fee sharing absent or in
+      *    [1666, 5000] (utils.ak:58,61; Option Some = Constr 0,
+      *    Nothing = Constr 1, plutus_v3.ml). The address tie
+      *    (302-303) is census-pinned on the payment half; the
+      *    stake half is the recorded gap.
+      *
+           PERFORM CHECK-STAKE-CRED-KEEP
+           PERFORM CHECK-ASSETS-KEEP
+           PERFORM CHECK-LIQUIDITY-KEEP
+           PERFORM CHECK-DYNAMIC-FEE-KEEP
+           IF WS-OUT-FEE-A IS GREATER THAN 2000
+               REJECT BECAUSE "BASE FEE A OUT OF RANGE"
+           END-IF
+           IF WS-OUT-FEE-A IS LESS THAN 5
+               REJECT BECAUSE "BASE FEE A OUT OF RANGE"
+           END-IF
+           IF WS-OUT-FEE-B IS GREATER THAN 2000
+               REJECT BECAUSE "BASE FEE B OUT OF RANGE"
+           END-IF
+           IF WS-OUT-FEE-B IS LESS THAN 5
+               REJECT BECAUSE "BASE FEE B OUT OF RANGE"
+           END-IF
+           CALL "data-constr-tag" USING WS-OUT-FEE-SHARING
+              RETURNING WS-FS-TAG
+           IF WS-FS-TAG IS EQUAL TO 0
+               CALL "data-constr-field-int"
+                  USING WS-OUT-FEE-SHARING 0 RETURNING WS-FS-NUM
+               IF WS-FS-NUM IS GREATER THAN 5000
+                   REJECT BECAUSE "FEE SHARING OUT OF RANGE"
+               END-IF
+               IF WS-FS-NUM IS LESS THAN 1666
+                   REJECT BECAUSE "FEE SHARING OUT OF RANGE"
+               END-IF
+           ELSE
+               IF WS-FS-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "FEE SHARING OPTION NOT RECOGNISED"
+               END-IF
+           END-IF.
+      *
+       CHECK-UPDATE-DYNAMIC-FEE.
+      *
+      *    UpdateDynamicFee (pool_validation.ak:318-331): fields
+      *    0-8 unchanged; allow_dynamic_fee (field 9) is the
+      *    switch being moved. The address tie (329-330) is
+      *    census-pinned on the payment half; the stake half is
+      *    the recorded gap.
+      *
+           PERFORM CHECK-STAKE-CRED-KEEP
+           PERFORM CHECK-ASSETS-KEEP
+           PERFORM CHECK-LIQUIDITY-KEEP
+           PERFORM CHECK-BASE-FEES-KEEP
+           PERFORM CHECK-FEE-SHARING-KEEP.
+      *
+       CHECK-UPDATE-STAKE-CRED.
+      *
+      *    UpdatePoolStakeCredential (pool_validation.ak:332):
+      *    pool_in_datum == pool_out_datum, restated per-field
+      *    over all ten PoolDatum fields (the datum-arity corner
+      *    is the recorded gap).
+      *
+           PERFORM CHECK-STAKE-CRED-KEEP
+           PERFORM CHECK-ASSETS-KEEP
+           PERFORM CHECK-LIQUIDITY-KEEP
+           PERFORM CHECK-BASE-FEES-KEEP
+           PERFORM CHECK-FEE-SHARING-KEEP
+           PERFORM CHECK-DYNAMIC-FEE-KEEP.
+      *
+       CHECK-STAKE-CRED-KEEP.
+      *
+           CALL "data-equals"
+              USING POOL-STAKE-CRED OF POOL-DATUM WS-OUT-STAKE-CRED
+                 RETURNING WS-FIELD-EQ
+           IF WS-FIELD-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL STAKE CREDENTIAL CHANGED"
+           END-IF.
+      *
+       CHECK-ASSETS-KEEP.
+      *
+           CALL "data-equals"
+              USING POOL-ASSET-A OF POOL-DATUM WS-OUT-ASSET-A
+                 RETURNING WS-FIELD-EQ
+           IF WS-FIELD-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL ASSET A CHANGED"
+           END-IF
+           CALL "data-equals"
+              USING POOL-ASSET-B OF POOL-DATUM WS-OUT-ASSET-B
+                 RETURNING WS-FIELD-EQ
+           IF WS-FIELD-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL ASSET B CHANGED"
+           END-IF.
+      *
+       CHECK-LIQUIDITY-KEEP.
+      *
+           IF POOL-TOTAL-LIQUIDITY OF POOL-DATUM
+                   IS NOT EQUAL TO WS-OUT-TOTAL-LIQ
+               REJECT BECAUSE "POOL TOTAL LIQUIDITY CHANGED"
+           END-IF
+           IF POOL-RESERVE-A OF POOL-DATUM
+                   IS NOT EQUAL TO WS-OUT-RESERVE-A
+               REJECT BECAUSE "DATUM RESERVE A CHANGED"
+           END-IF
+           IF POOL-RESERVE-B OF POOL-DATUM
+                   IS NOT EQUAL TO WS-OUT-RESERVE-B
+               REJECT BECAUSE "DATUM RESERVE B CHANGED"
+           END-IF.
+      *
+       CHECK-BASE-FEES-KEEP.
+      *
+           IF POOL-BASE-FEE-A OF POOL-DATUM
+                   IS NOT EQUAL TO WS-OUT-FEE-A
+               REJECT BECAUSE "BASE FEE A CHANGED"
+           END-IF
+           IF POOL-BASE-FEE-B OF POOL-DATUM
+                   IS NOT EQUAL TO WS-OUT-FEE-B
+               REJECT BECAUSE "BASE FEE B CHANGED"
+           END-IF.
+      *
+       CHECK-FEE-SHARING-KEEP.
+      *
+           CALL "data-equals"
+              USING POOL-FEE-SHARING OF POOL-DATUM
+                 WS-OUT-FEE-SHARING
+                 RETURNING WS-FIELD-EQ
+           IF WS-FIELD-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "FEE SHARING SETTING CHANGED"
+           END-IF.
+      *
+       CHECK-DYNAMIC-FEE-KEEP.
+      *
+           CALL "data-equals"
+              USING POOL-DYNAMIC-FEE OF POOL-DATUM
+                 WS-OUT-DYNAMIC-FEE
+                 RETURNING WS-FIELD-EQ
+           IF WS-FIELD-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "DYNAMIC FEE SWITCH CHANGED"
+           END-IF.
+      *
+       VALIDATE-FEE-SHARING-STATE.
+      *
+      *    validate_withdraw_fee_sharing
+      *    (pool_validation.ak:349-422): single pool output
+      *    (362-371), whole datum unchanged (377-378, per
+      *    field), NFT == 1 on the input (379-384), and the
+      *    expected-value legs (396-421): the output's A and B
+      *    quantities must equal the DATUM reserves — the value
+      *    side above the datum is exactly the earned fee sharing
+      *    being withdrawn — with min_pool_ada retained on asset
+      *    A only (utils.ak:63, 146-153, 398-403); LP and,
+      *    when neither asset is ada, ada unchanged; NFT == 1 on
+      *    the output. The address tie (375-376) is census-pinned
+      *    on the payment half; the stake half is the recorded
+      *    gap. Junk assets are the recorded fail-open corner.
+      *
+           PERFORM CHECK-SINGLE-POOL-OUTPUT
+           PERFORM READ-POOL-OUTPUT-DATUM
+           PERFORM CHECK-STAKE-CRED-KEEP
+           PERFORM CHECK-ASSETS-KEEP
+           PERFORM CHECK-LIQUIDITY-KEEP
+           PERFORM CHECK-BASE-FEES-KEEP
+           PERFORM CHECK-FEE-SHARING-KEEP
+           PERFORM CHECK-DYNAMIC-FEE-KEEP
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-AUTHEN-POLICY-ID
+                 WS-POOL-AUTH-NAME
+                 RETURNING WS-QTY-NFT-IN
+           IF WS-QTY-NFT-IN IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL NFT NOT ON THE POOL INPUT"
+           END-IF
+           PERFORM EXTRACT-ASSET-BYTES
+           PERFORM DERIVE-LP-ASSET-NAME
+           PERFORM CHECK-FEE-SHARING-RESERVES.
+      *
+       CHECK-FEE-SHARING-RESERVES.
+      *
+      *    The expected-value legs (pool_validation.ak:409-421):
+      *    expected out A = reserve_a (+4500000 when A is ada);
+      *    expected out B = reserve_b (no B ada branch — the
+      *    source adjusts only the A side: 396-404);
+      *    LP conserved; ada conserved when neither side is ada;
+      *    the NFT still on the output.
+      *
+           COMPUTE WS-EXPECTED-A = POOL-RESERVE-A OF POOL-DATUM
+           IF WS-A-POL-LEN IS EQUAL TO 0
+               ADD WS-MIN-POOL-ADA TO WS-EXPECTED-A
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-A-POLICY WS-A-NAME
+                 RETURNING WS-QTY-A-OUT
+           IF WS-QTY-A-OUT IS NOT EQUAL TO WS-EXPECTED-A
+               REJECT BECAUSE "FEE SHARING A WITHDRAWAL WRONG"
+           END-IF
+           COMPUTE WS-EXPECTED-B = POOL-RESERVE-B OF POOL-DATUM
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-B-POLICY WS-B-NAME
+                 RETURNING WS-QTY-B-OUT
+           IF WS-QTY-B-OUT IS NOT EQUAL TO WS-EXPECTED-B
+               REJECT BECAUSE "FEE SHARING B WITHDRAWAL WRONG"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-AUTHEN-POLICY-ID WS-LP-NAME
+                 RETURNING WS-QTY-LP-IN
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-AUTHEN-POLICY-ID WS-LP-NAME
+                 RETURNING WS-QTY-LP-OUT
+           IF WS-QTY-LP-IN IS NOT EQUAL TO WS-QTY-LP-OUT
+               REJECT BECAUSE "LP TOKENS NOT CONSERVED"
+           END-IF
+           IF WS-A-POL-LEN IS NOT EQUAL TO 0
+               IF WS-B-POL-LEN IS NOT EQUAL TO 0
+                   CALL "sum-input-value-at-script"
+                      USING WS-POOL-SCRIPT-HASH WS-ADA-POL WS-ADA-NAME
+                         RETURNING WS-QTY-ADA-IN
+                   CALL "sum-output-value-at-script"
+                      USING WS-POOL-SCRIPT-HASH WS-ADA-POL WS-ADA-NAME
+                         RETURNING WS-QTY-ADA-OUT
+                   IF WS-QTY-ADA-IN IS NOT EQUAL TO WS-QTY-ADA-OUT
+                       REJECT BECAUSE "POOL ADA NOT CONSERVED"
+                   END-IF
+               END-IF
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-SCRIPT-HASH WS-AUTHEN-POLICY-ID
+                 WS-POOL-AUTH-NAME
+                 RETURNING WS-QTY-NFT-OUT
+           IF WS-QTY-NFT-OUT IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL NFT NOT ON THE POOL OUTPUT"
+           END-IF.
+      *
+       END CONTRACT CU-044-MINSWAP-DEX-V2.

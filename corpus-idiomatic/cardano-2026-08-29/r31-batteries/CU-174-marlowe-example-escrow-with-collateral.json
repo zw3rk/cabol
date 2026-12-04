@@ -1,0 +1,16 @@
+{
+ "unit": "CU-174-marlowe-example-escrow-with-collateral",
+ "corpus_row": "CC-0174",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.karda",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/escrow-with-collateral.yaml",
+  "note": "spending Marlowe escrow-with-collateral When ladder (yaml:38-149 + applied Semantics.hs): contradicting upper/lower time fences, role-token value/mint authorization, interpreter equality/payout/re-lock machinery; no signer leg exists; PARTIAL subset: rejection only (fail-closed 0b, KRD-17(b)); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-174-marlowe-example-escrow-with-collateral.prefail.karda"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .EscrowTimeoutRefundsDepositor.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

@@ -1,0 +1,714 @@
+test_cli_failure_does_not_publish_child_output (test_compatibility_gate.MockProcessTests.test_cli_failure_does_not_publish_child_output) ... ok
+test_deadline_and_noisy_overflow_stop_owned_child (test_compatibility_gate.MockProcessTests.test_deadline_and_noisy_overflow_stop_owned_child) ... ok
+test_entry_normal_completion_leaves_no_owned_group (test_compatibility_gate.MockProcessTests.test_entry_normal_completion_leaves_no_owned_group) ... ok
+test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup (test_compatibility_gate.MockProcessTests.test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup) ... ok
+test_expired_deadline_never_launches (test_compatibility_gate.MockProcessTests.test_expired_deadline_never_launches) ... ok
+test_invalid_timeout_never_launches (test_compatibility_gate.MockProcessTests.test_invalid_timeout_never_launches) ... ok
+test_literal_argv_minimal_environment_and_truthful_counts (test_compatibility_gate.MockProcessTests.test_literal_argv_minimal_environment_and_truthful_counts) ... Compatibility gate: running 3 selected cases; 1 deselected
+ok
+test_missing_selection_stops_before_run (test_compatibility_gate.MockProcessTests.test_missing_selection_stops_before_run) ... ok
+test_process_failures_and_selected_skip_are_rejected (test_compatibility_gate.MockProcessTests.test_process_failures_and_selected_skip_are_rejected) ... Compatibility gate: running 3 selected cases; 1 deselected
+Compatibility gate: running 3 selected cases; 1 deselected
+ok
+test_timeout_leaves_unrelated_owned_fixture_running (test_compatibility_gate.MockProcessTests.test_timeout_leaves_unrelated_owned_fixture_running) ... ok
+test_deselection_is_reported_separately_from_success (test_compatibility_gate.ResultTests.test_deselection_is_reported_separately_from_success) ... ok
+test_noisy_output_cannot_turn_failure_into_success (test_compatibility_gate.ResultTests.test_noisy_output_cannot_turn_failure_into_success) ... ok
+test_runtime_nonzero_fails_even_with_success_log (test_compatibility_gate.ResultTests.test_runtime_nonzero_fails_even_with_success_log) ... ok
+test_selected_skip_failure_error_timeout_todo_or_absence_fails (test_compatibility_gate.ResultTests.test_selected_skip_failure_error_timeout_todo_or_absence_fails) ... ok
+test_wrong_totals_duplicates_extra_success_and_truncation_fail (test_compatibility_gate.ResultTests.test_wrong_totals_duplicates_extra_success_and_truncation_fail) ... ok
+test_configured_sources_are_existing_named_cases_and_groups (test_compatibility_gate.SelectionTests.test_configured_sources_are_existing_named_cases_and_groups) ... ok
+test_missing_ambiguous_duplicate_or_noisy_listing_is_rejected (test_compatibility_gate.SelectionTests.test_missing_ambiguous_duplicate_or_noisy_listing_is_rejected) ... ok
+test_nested_leaf_is_exact (test_compatibility_gate.SelectionTests.test_nested_leaf_is_exact) ... ok
+test_stable_labels_resolve_current_indices_and_all_group_leaves (test_compatibility_gate.SelectionTests.test_stable_labels_resolve_current_indices_and_all_group_leaves) ... ok
+test_bare_pending_and_failure_mock_stdout_stays_empty (test_driver.DriverTests.test_bare_pending_and_failure_mock_stdout_stays_empty) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: bare-negative-fixture started
+acceptance: bare-negative-fixture passed
+acceptance: bare-negative-fixture started
+acceptance: bare-negative-fixture passed
+ok
+test_bundle_preservation_and_observation_failures_are_rejected (test_driver.DriverTests.test_bundle_preservation_and_observation_failures_are_rejected) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check failed
+acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check failed
+acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check passed
+acceptance: scalar-prove started
+acceptance: scalar-prove passed
+acceptance: scalar-post-proof-check started
+acceptance: scalar-post-proof-check passed
+acceptance: board-deploy started
+acceptance: board-deploy passed
+acceptance: board-deploy-status started
+acceptance: board-deploy-status passed
+acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check passed
+acceptance: scalar-prove started
+acceptance: scalar-prove passed
+acceptance: scalar-post-proof-check started
+acceptance: scalar-post-proof-check passed
+acceptance: board-deploy started
+acceptance: board-deploy passed
+acceptance: board-deploy-status started
+acceptance: board-deploy-status passed
+acceptance: board-deploy-resume-1 started
+acceptance: board-deploy-resume-1 passed
+ok
+test_install_path_and_live_opt_in_fail_before_subprocess (test_driver.DriverTests.test_install_path_and_live_opt_in_fail_before_subprocess) ... ok
+test_ledger_match_is_lossless_and_requires_all_fields (test_driver.DriverTests.test_ledger_match_is_lossless_and_requires_all_fields) ... ok
+test_live_same_generic_calls_and_ledger_assertions (test_driver.DriverTests.test_live_same_generic_calls_and_ledger_assertions) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check passed
+acceptance: scalar-prove started
+acceptance: scalar-prove passed
+acceptance: scalar-post-proof-check started
+acceptance: scalar-post-proof-check passed
+acceptance: board-deploy started
+acceptance: board-deploy passed
+acceptance: board-deploy-status started
+acceptance: board-deploy-status passed
+acceptance: board-deploy-resume-1 started
+acceptance: board-deploy-resume-1 passed
+acceptance: board-deploy-resume-2 started
+acceptance: board-deploy-resume-2 passed
+acceptance: board-describe started
+acceptance: board-describe passed
+acceptance: board-initial started
+acceptance: board-initial passed
+acceptance: board-vacant-clear started
+acceptance: board-vacant-clear passed
+acceptance: board-after-vacant-rejection started
+acceptance: board-after-vacant-rejection passed
+acceptance: board-post started
+acceptance: board-post passed
+acceptance: board-posted started
+acceptance: board-posted passed
+acceptance: board-occupied-post started
+acceptance: board-occupied-post passed
+acceptance: board-wrong-secret started
+acceptance: board-wrong-secret passed
+acceptance: board-after-rejections started
+acceptance: board-after-rejections passed
+acceptance: board-clear started
+acceptance: board-clear passed
+acceptance: board-cleared started
+acceptance: board-cleared passed
+acceptance: board-unknown-entry started
+acceptance: board-unknown-entry passed
+acceptance: board-after-unknown started
+acceptance: board-after-unknown passed
+acceptance: scalar-deploy started
+acceptance: scalar-deploy passed
+acceptance: scalar-describe started
+acceptance: scalar-describe passed
+acceptance: scalar-initial started
+acceptance: scalar-initial passed
+acceptance: scalar-set started
+acceptance: scalar-set passed
+acceptance: scalar-updated started
+acceptance: scalar-updated passed
+acceptance: scalar-bad-argument started
+acceptance: scalar-bad-argument passed
+acceptance: scalar-after-rejection started
+acceptance: scalar-after-rejection passed
+acceptance: scalar-tamper started
+acceptance: scalar-tamper passed
+ok
+test_malformed_profile_and_duplicate_result_do_not_leak (test_driver.DriverTests.test_malformed_profile_and_duplicate_result_do_not_leak) ... acceptance: board-source-check started
+acceptance: board-source-check failed
+ok
+test_mock_evidence_cannot_qualify_real_prerequisite (test_driver.DriverTests.test_mock_evidence_cannot_qualify_real_prerequisite) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: scalar-tamper started
+acceptance: scalar-tamper passed
+ok
+test_no_raw_output_or_inherited_environment_in_evidence (test_driver.DriverTests.test_no_raw_output_or_inherited_environment_in_evidence) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check passed
+acceptance: scalar-prove started
+acceptance: scalar-prove passed
+acceptance: scalar-post-proof-check started
+acceptance: scalar-post-proof-check passed
+acceptance: board-deploy started
+acceptance: board-deploy passed
+acceptance: board-deploy-status started
+acceptance: board-deploy-status passed
+acceptance: board-deploy-resume-1 started
+acceptance: board-deploy-resume-1 passed
+acceptance: board-deploy-resume-2 started
+acceptance: board-deploy-resume-2 passed
+acceptance: board-describe started
+acceptance: board-describe passed
+acceptance: board-initial started
+acceptance: board-initial passed
+acceptance: board-vacant-clear started
+acceptance: board-vacant-clear passed
+acceptance: board-after-vacant-rejection started
+acceptance: board-after-vacant-rejection passed
+acceptance: board-post started
+acceptance: board-post passed
+acceptance: board-posted started
+acceptance: board-posted passed
+acceptance: board-occupied-post started
+acceptance: board-occupied-post passed
+acceptance: board-wrong-secret started
+acceptance: board-wrong-secret passed
+acceptance: board-after-rejections started
+acceptance: board-after-rejections passed
+acceptance: board-clear started
+acceptance: board-clear passed
+acceptance: board-cleared started
+acceptance: board-cleared passed
+acceptance: board-unknown-entry started
+acceptance: board-unknown-entry passed
+acceptance: board-after-unknown started
+acceptance: board-after-unknown passed
+acceptance: scalar-deploy started
+acceptance: scalar-deploy passed
+acceptance: scalar-describe started
+acceptance: scalar-describe passed
+acceptance: scalar-initial started
+acceptance: scalar-initial passed
+acceptance: scalar-set started
+acceptance: scalar-set passed
+acceptance: scalar-updated started
+acceptance: scalar-updated passed
+acceptance: scalar-bad-argument started
+acceptance: scalar-bad-argument passed
+acceptance: scalar-after-rejection started
+acceptance: scalar-after-rejection passed
+acceptance: scalar-tamper started
+acceptance: scalar-tamper passed
+ok
+test_offline_compiles_repeats_checks_and_tampers_without_deploy (test_driver.DriverTests.test_offline_compiles_repeats_checks_and_tampers_without_deploy) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: scalar-tamper started
+acceptance: scalar-tamper passed
+ok
+test_prerequisites_bind_source_pins_network_age_and_complete_steps (test_driver.DriverTests.test_prerequisites_bind_source_pins_network_age_and_complete_steps) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: scalar-tamper started
+acceptance: scalar-tamper passed
+ok
+test_public_tool_cache_is_explicit_and_outside_checkout (test_driver.DriverTests.test_public_tool_cache_is_explicit_and_outside_checkout) ... ok
+test_rejects_unexpected_success_for_negative (test_driver.DriverTests.test_rejects_unexpected_success_for_negative) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild failed
+ok
+test_rejects_wrong_ledger_and_unconfirmed_receipt (test_driver.DriverTests.test_rejects_wrong_ledger_and_unconfirmed_receipt) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check passed
+acceptance: scalar-prove started
+acceptance: scalar-prove passed
+acceptance: scalar-post-proof-check started
+acceptance: scalar-post-proof-check passed
+acceptance: board-deploy started
+acceptance: board-deploy passed
+acceptance: board-deploy-status started
+acceptance: board-deploy-status passed
+acceptance: board-deploy-resume-1 started
+acceptance: board-deploy-resume-1 passed
+acceptance: board-deploy-resume-2 started
+acceptance: board-deploy-resume-2 passed
+acceptance: board-describe started
+acceptance: board-describe passed
+acceptance: board-initial started
+acceptance: board-initial passed
+acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check passed
+acceptance: scalar-prove started
+acceptance: scalar-prove passed
+acceptance: scalar-post-proof-check started
+acceptance: scalar-post-proof-check passed
+acceptance: board-deploy started
+acceptance: board-deploy passed
+acceptance: board-deploy-status started
+acceptance: board-deploy-status passed
+acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check passed
+acceptance: scalar-prove started
+acceptance: scalar-prove passed
+acceptance: scalar-post-proof-check started
+acceptance: scalar-post-proof-check passed
+acceptance: board-deploy started
+acceptance: board-deploy failed
+acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check passed
+acceptance: scalar-prove started
+acceptance: scalar-prove passed
+acceptance: scalar-post-proof-check started
+acceptance: scalar-post-proof-check passed
+acceptance: board-deploy started
+acceptance: board-deploy passed
+acceptance: board-deploy-status started
+acceptance: board-deploy-status passed
+acceptance: board-deploy-resume-1 started
+acceptance: board-deploy-resume-1 passed
+acceptance: board-deploy-resume-2 started
+acceptance: board-deploy-resume-2 passed
+acceptance: board-describe started
+acceptance: board-describe passed
+acceptance: board-initial started
+acceptance: board-initial failed
+acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+ok
+test_replay_checks_both_proofs_without_submission (test_driver.DriverTests.test_replay_checks_both_proofs_without_submission) ... acceptance: board-source-check started
+acceptance: board-source-check passed
+acceptance: board-compile started
+acceptance: board-compile passed
+acceptance: board-recompile started
+acceptance: board-recompile passed
+acceptance: board-bundle-check started
+acceptance: board-bundle-check passed
+acceptance: scalar-source-check started
+acceptance: scalar-source-check passed
+acceptance: scalar-compile started
+acceptance: scalar-compile passed
+acceptance: scalar-recompile started
+acceptance: scalar-recompile passed
+acceptance: scalar-bundle-check started
+acceptance: scalar-bundle-check passed
+acceptance: scalar-failed-rebuild started
+acceptance: scalar-failed-rebuild passed
+acceptance: scalar-preserved-check started
+acceptance: scalar-preserved-check passed
+acceptance: scalar-relocated-check started
+acceptance: scalar-relocated-check passed
+acceptance: empty-replay-rejected started
+acceptance: empty-replay-rejected passed
+acceptance: board-vacant-replay-rejected started
+acceptance: board-vacant-replay-rejected passed
+acceptance: board-prove started
+acceptance: board-prove passed
+acceptance: board-post-proof-check started
+acceptance: board-post-proof-check passed
+acceptance: scalar-prove started
+acceptance: scalar-prove passed
+acceptance: scalar-post-proof-check started
+acceptance: scalar-post-proof-check passed
+acceptance: scalar-tamper started
+acceptance: scalar-tamper passed
+ok
+test_timeout_also_stops_same_group_orphan (test_driver.DriverTests.test_timeout_also_stops_same_group_orphan) ... acceptance: board-source-check started
+acceptance: board-source-check failed
+ok
+test_timeout_is_bounded_and_records_failure (test_driver.DriverTests.test_timeout_is_bounded_and_records_failure) ... acceptance: board-source-check started
+acceptance: board-source-check failed
+ok
+test_all_report_modes_and_protocol_allowed_equal_block_heights (test_driver.PrerequisiteTests.test_all_report_modes_and_protocol_allowed_equal_block_heights) ... ok
+test_bare_deployment_output_and_failure_stdout (test_driver.PrerequisiteTests.test_bare_deployment_output_and_failure_stdout) ... ok
+test_final_publication_uses_the_same_validator (test_driver.PrerequisiteTests.test_final_publication_uses_the_same_validator) ... ok
+test_incomplete_identities_counts_modes_and_bindings_rejected (test_driver.PrerequisiteTests.test_incomplete_identities_counts_modes_and_bindings_rejected) ... ok
+test_twelve_review_mutations_rejected_individually (test_driver.PrerequisiteTests.test_twelve_review_mutations_rejected_individually) ... ok
+test_valid_complete_reports_for_each_admission_mode (test_driver.PrerequisiteTests.test_valid_complete_reports_for_each_admission_mode) ... ok
+test_close_failure_never_leaves_admissible_pass (test_driver_publication.PublicationTests.test_close_failure_never_leaves_admissible_pass) ... ok
+test_existing_evidence_and_exclusive_open_collision_are_preserved (test_driver_publication.PublicationTests.test_existing_evidence_and_exclusive_open_collision_are_preserved) ... ok
+test_final_newline_failure_never_leaves_admissible_pass (test_driver_publication.PublicationTests.test_final_newline_failure_never_leaves_admissible_pass) ... ok
+test_normal_publication_is_private_and_admissible (test_driver_publication.PublicationTests.test_normal_publication_is_private_and_admissible) ... ok
+test_direct_command_signal_restores_handlers (test_driver_signals.DriverSignalTests.test_direct_command_signal_restores_handlers) ... ok
+test_direct_run_signal_restores_handlers (test_driver_signals.DriverSignalTests.test_direct_run_signal_restores_handlers) ... ok
+test_external_term_and_int_stop_owned_group (test_driver_signals.DriverSignalTests.test_external_term_and_int_stop_owned_group) ... ok
+test_normal_completion_and_prior_handlers (test_driver_signals.DriverSignalTests.test_normal_completion_and_prior_handlers) ... ok
+test_outer_timeout_stops_owned_group (test_driver_signals.DriverSignalTests.test_outer_timeout_stops_owned_group) ... ok
+test_publication_windows_never_pass (test_driver_signals.DriverSignalTests.test_publication_windows_never_pass) ... ok
+test_repeated_signals_during_owned_cleanup (test_driver_signals.DriverSignalTests.test_repeated_signals_during_owned_cleanup) ... ok
+test_spawn_registration_window (test_driver_signals.DriverSignalTests.test_spawn_registration_window) ... ok
+test_compatibility_is_serial_and_preserves_only_public_tool_environment (test_make_targets.MakeTargets.test_compatibility_is_serial_and_preserves_only_public_tool_environment) ... ok
+test_gate_flags_networks_and_literal_paths (test_make_targets.MakeTargets.test_gate_flags_networks_and_literal_paths) ... ok
+test_missing_configuration_stops_before_driver (test_make_targets.MakeTargets.test_missing_configuration_stops_before_driver) ... ok
+test_node_unit_gate_provides_installed_sdk_without_ambient_secrets (test_make_targets.MakeTargets.test_node_unit_gate_provides_installed_sdk_without_ambient_secrets) ... ok
+test_sdk_gate_uses_literal_paths_and_explicit_deadline (test_make_targets.MakeTargets.test_sdk_gate_uses_literal_paths_and_explicit_deadline) ... ok
+test_sdk_missing_configuration_stops_before_helper (test_make_targets.MakeTargets.test_sdk_missing_configuration_stops_before_helper) ... ok
+test_authoritative_check_readiness_and_package_binding_rejected (test_sdk_gate.SdkGateTests.test_authoritative_check_readiness_and_package_binding_rejected) ... ok
+test_bundle_digest_source_missing_or_authoritative_check_failure_rejected (test_sdk_gate.SdkGateTests.test_bundle_digest_source_missing_or_authoritative_check_failure_rejected) ... ok
+test_bundle_path_escape_and_nonprivate_state_rejected (test_sdk_gate.SdkGateTests.test_bundle_path_escape_and_nonprivate_state_rejected) ... ok
+test_entry_normal_completion_leaves_no_owned_group (test_sdk_gate.SdkGateTests.test_entry_normal_completion_leaves_no_owned_group) ... ok
+test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup (test_sdk_gate.SdkGateTests.test_entry_sigterm_sigint_and_repeated_signals_unwind_cleanup) ... ok
+test_node_deadline_stops_owned_process (test_sdk_gate.SdkGateTests.test_node_deadline_stops_owned_process) ... ok
+test_node_skip_failure_output_limit_and_private_diagnostics (test_sdk_gate.SdkGateTests.test_node_skip_failure_output_limit_and_private_diagnostics) ... ok
+test_report_mock_stale_wrong_binary_and_version_rejected (test_sdk_gate.SdkGateTests.test_report_mock_stale_wrong_binary_and_version_rejected) ... ok
+test_runtime_source_mismatch_or_missing_native_dependency_rejected (test_sdk_gate.SdkGateTests.test_runtime_source_mismatch_or_missing_native_dependency_rejected) ... ok
+test_six_pass_zero_skip_and_minimal_literal_argument_transport (test_sdk_gate.SdkGateTests.test_six_pass_zero_skip_and_minimal_literal_argument_transport) ... ok
+test_tap_skip_fail_cancel_missing_duplicate_and_exit_rejected (test_sdk_gate.SdkGateTests.test_tap_skip_fail_cancel_missing_duplicate_and_exit_rejected) ... ok
+test_equal_outer_and_inner_ten_second_deadlines_leave_no_owned_group (test_sdk_gate.SignalGuardTests.test_equal_outer_and_inner_ten_second_deadlines_leave_no_owned_group) ... ok
+test_library_scopes_restore_previous_handlers_on_success_and_failure (test_sdk_gate.SignalGuardTests.test_library_scopes_restore_previous_handlers_on_success_and_failure) ... ok
+
+----------------------------------------------------------------------
+Ran 72 tests in 159.476s
+
+OK

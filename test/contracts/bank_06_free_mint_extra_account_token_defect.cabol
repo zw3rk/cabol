@@ -1,0 +1,79 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-06-FREE-MINT-EXTRA-ACCOUNT-TOKEN-DEFECT.
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_06_free_mint/validators/account.ak mint branch.
+      *
+      * Bank 06 adds a config NFT so validators can authenticate the
+      * protocol configuration. The account-token minting policy still
+      * only checks that a bank input is present, proving the bank
+      * validator ran somewhere in the transaction. It does not require
+      * exactly one account validity token to be minted, nor does it
+      * tie every minted token to one validated account output. During
+      * an otherwise legitimate account setup, an attacker can mint an
+      * extra account token and later use that token to make a forged
+      * account UTxO look legitimate to the bank validator.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56".
+       REFERENCE-INPUT-CONTROL.
+           SELECT CONFIG-UTXO ASSIGN TO
+               UTXO-REFERENCE
+               "c0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fac0fa#0".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-BANK-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-MINT-QTY    PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 ACCOUNT-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+      *
+
+       05 ACCOUNT-REDEEMER.
+          10 FILLER PIC X(1).
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN.
+          FOR MINTING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF REFERENCE-INPUTS CONTAIN CONFIG-UTXO COUNT 1
+             AND INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND MINT CONTAINING ASSET CURRENT-POLICY-ID "A"
+                TOTAL-QUANTITY 2
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS < 1
+              REJECT BECAUSE "expected bank input for account mint"
+           END-IF.
+      *
+      *    Residual hardening: the mint must carry a positive quantity
+      *    of the account-token asset. This rejects zero / burn-only
+      *    mints but does NOT pin the quantity to exactly one, so the
+      *    free-mint-extra-token attack (theorem: mint qty 2) still
+      *    ACCEPTs.
+           CALL "value-of-mint-asset"
+                USING CURRENT-POLICY-ID "A"
+                RETURNING WS-MINT-QTY.
+           IF WS-MINT-QTY < 1
+              REJECT BECAUSE "account mint quantity must be positive"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-06-FREE-MINT-EXTRA-ACCOUNT-TOKEN-DEFECT.

@@ -1,0 +1,170 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED valid Ping/Pong/Stop transitions the source ACCEPTS (PingPong.hs)
+/ (value-proven: r34 battery CU-146.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-146.prefail (gap proof vs the pre-gap form) and CU-146-plutus-apps-use-case-ping-pong.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ unit-id: CU-146-plutus-apps-use-case-ping-pong
+/ corpus-row: CC-0146
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/PingPong.hs
+/ source-sha256: 8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0146-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ plutus-apps use-case ping-pong (module docstring :17: a state machine
+/ with two states and two roles that take turns), spending side. The
+/ file's only authored on-chain subject is the state machine transition
+/ (transition :89-94), compiled into the spending validator mkValidator
+/ (:103-104) through machine (:97-100) and deployed by typedValidator
+/ (:106-111); the initialise/ping/pong/stop/wait endpoints (:119-120,
+/ :139-140, :145-146, :148-149, :156-163), the run driver and its
+/ runPing/runPong/runStop/runWaitForUpdate wrappers (:122-152), the
+/ combined selectList loop (:154-163), simplePingPong (:176-181) and
+/ simplePingPongAuto (:165-174) are off-chain Contract-monad host
+/ code, not policy - translated onto the locked Karda surface in the
+/ CU-138/CU-142/CU-149 sense: the on-chain validator subset is what is
+/ translated.
+
+/ The machine carries no thread token and no parameter: machine builds
+/ SM.mkStateMachine Nothing (:98), whose smCheck is the trivial
+/ always-true default and whose smThreadToken is Nothing
+/ (StateMachine/OnChain.hs:85-94; checkThreadToken Nothing _ _ _ = True
+/ StateMachine/ThreadToken.hs:81; threadTokenValueInner Nothing =
+/ const mempty StateMachine/OnChain.hs:75), so the machinery adds no
+/ thread token of its own and the file ships no minting policy besides
+/ this spending validator - no dual-purpose disclosure is owed (the
+/ CU-084 disposition). The spent datum is PingPongState (:53), a
+/ three-constructor sum whose constructors are all nullary: Pinged |
+/ Ponged | Stopped; the redeemer is Input (:62) = Ping | Pong | Stop,
+/ likewise nullary. The initial state is Pinged under 1 lovelace
+/ (initialise :120; simplePingPongAuto seeds 2 lovelace at :168), and
+/ Stopped is the machine's final state (isFinal :99-100).
+
+/ Source transitions, transition (:90-94); every other state and input
+/ combination is rejected (:94, `_ -> Nothing`) - in particular a
+/ Stopped UTxO can never be spent again, and every step is strict
+/ turn-taking:
+/ Stop, from any state: the machine value is emptied and the state
+/   becomes Stopped (:91, stateValue=mempty).
+/ Pong, only from Pinged: the state becomes Ponged with the machine
+/   value preserved (:92).
+/ Ping, only from Ponged: the state becomes Pinged with the machine
+/   value preserved (:93).
+/ Every arm's constraints are mempty (:91-93) - the transition itself
+/ mints nothing and authors no output obligation; the relock of the
+/ next state at the script address with an inline datum, the
+/ final-state zero-value check, and constraint checking are the
+/ state-machine library's mkValidator machinery
+/ (StateMachine/OnChain.hs:117-140 - S3 isZero :130, the
+/ mustPayToTheScriptWithInlineDatum relock :137, S5 :139, S6 :140),
+/ replaced wholesale at the combinator boundary.
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just decode
+/ of the spent datum - the state machine's Data unwrapping and the
+/ untyped-wrapper plumbing (Scripts.mkUntypedValidator :111,
+/ V2.mkTypedValidator :106-107) are boundary machinery the combinator
+/ replaces. The locked policy receives only the checked TxInfo and the
+/ decoded datum; no redeemer reaches it, so the Ping/Pong/Stop
+/ dispatch has no carrier here (KRD-15(4), KRD-15(6); the CU-135/
+/ CU-138/CU-142/CU-149 same-family precedent). One body serves all
+/ three inputs, and a redeemer-blind policy is sound only if it holds
+/ for every redeemer the transaction could carry.
+
+/ Inexpressible legs, recorded not silenced: the state-and-input
+/ dispatch IS the whole policy - turn-taking demands Pong only from a
+/ Pinged state and Ping only from a Ponged state (:92-93), Stop from
+/ any state (:91), and refusal everywhere else, including any spend of
+/ a Stopped UTxO (:94, isFinal :99-100). Stating that relation needs
+/ the redeemer (no carrier, KRD-15(4)/KRD-15(6)) AND the datum's
+/ three-way tag discrimination (in-policy constructor dispatch,
+/ KRD-15(4)); the machine-value preservation on both turns (:92-93)
+/ and the emptied final value (:91) are whole-Value and output views
+/ this surface does not sanction (KRD-15(5)), and they are the
+/ library's S3/S5 checks besides. The source states no signer or
+/ validity condition anywhere - the transition touches neither the
+/ signatories nor the validity range (:89-94, verified by search) - so
+/ there is not even a spellable signer guard to hold redeemer-blind
+/ (the CU-142/CU-149 finding). Posture (KRD-17(b)): fail closed - an
+/ unconditional accept would let any transaction spend the machine's
+/ UTxO, including the final Stopped UTxO the source refuses under
+/ every input and every off-turn step, the exact class the source
+/ exists to gate.
+
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Datum module: PingPongStateV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named
+/ for the source's own datum type) owns the source's three-way
+/ Pinged/Ponged/Stopped tag distinction (declaration order, :53),
+/ whose constructors are all nullary - no payload field exists to
+/ mirror and the sum has no single-tag constrType spelling - and the
+/ policy reads no datum field (the CU-040 Status / CU-135 AuctionState
+/ precedent). The gap is recorded.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)),
+/ and this source has none to relocate - unlike the CU-142 GameParam
+/ and CU-149 AuctionParams instances, mkStateMachine's only optional
+/ argument is the thread token and it is Nothing (:98); nothing is
+/ relocated, and no identity or time literal is fabricated (KRD-12).
+
+/ The source module also ships the client machinery - the four step
+/ endpoints and their run wrappers (:119-152), the recursive driver
+/ that waits until the on-chain state matches the expected state
+/ (:122-134), runWaitForUpdate (:151-152), the combined selectList
+/ loop (:154-163), simplePingPong (:176-181), simplePingPongAuto
+/ (:165-174), and the initial seeding of Pinged under 1 (or 2, :168)
+/ lovelace. The locked surface expresses on-chain validators only, so
+/ that machinery has no representation here; the on-chain validator
+/ subset is translated faithfully.
+
+imports:`PlutusV3`PingPongStateV1;
+
+/ Pure business logic receives checked TxInfo and PingPongState values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+pingPongLogic:{[tx;datum]
+  / Stop from any state empties the machine value and finishes the
+  / machine; Pong only from Pinged turns it to Ponged and Ping only
+  / from Ponged turns it back to Pinged, the machine value preserved
+  / on both turns; every other state-and-input pair is refused, and a
+  / Stopped UTxO is never spendable again. State-and-redeemer joint
+  / dispatch, the three-way datum tag discrimination, and the machine
+  / value preservation and final-emptying views are all outside the
+  / sanctioned surface - fail closed.
+  / RECORDED GAP honest guard: the source check "Ping/Pong turns preserve the machine value (recorded gap: no value traversal or joint dispatch)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["Ping/Pong turns preserve the machine value (recorded gap: no value traversal or joint dispatch)";
+    PingPongTurnPreservesValue[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The module owns the source's three-constructor
+/ nullary sum (pinged/ponged/stopped, declaration order :53) with no
+/ single-tag spelling for the sum, so the combinator pins the pinged
+/ record (tag 0); the body admits nothing, so the decode narrowing
+/ never changes acceptance.
+compiledValidator:PlutusV3.spendingValidator[
+  PingPongStateV1.pinged;
+  pingPongLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

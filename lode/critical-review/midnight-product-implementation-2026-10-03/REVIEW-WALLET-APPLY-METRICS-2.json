@@ -1,0 +1,242 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "H-wallet-apply-terminal-clock-revise",
+  "verdict": "ACCEPT",
+  "summary": "APPLY-METRICS-R1-F1 is resolved at the exact reviewed pin. The terminal elapsed duration is read once, checked with the existing bounded validator, and only then written. Invalid final clocks reject recorder health and disposal, close the sink once, and prevent CLI completion. The preserved 62 Node methods, nine additive methods, 13 Make guards, 20 independent recorder probes and 11 independent mock CLI probes pass. Acceptance covers this instrumentation correction only.",
+  "pins": {
+    "reviewedHead": "460635bcc19bb012aa51c2674b5bf10ff4182d66",
+    "fixCommit": "cf4a9ab2cc68497e9d96d3f8bfd927c7b6938453",
+    "originalSourceCommit": "30ad1a00f0a2c7120849a8158c921e7581d3ba95",
+    "revisionBase": "d2bb3dd757a0430581cdcca79bf57c785fc4fd15",
+    "reviewBranch": "midnight/wallet-apply-clock-review-20261003",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-clock-review-20261003",
+    "workOrder": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-apply-terminal-clock-revise.json",
+      "sha256": "5cb5784378a6781dddb0df7cd61eaffe95d1ad8edfee2088f0612eeabc4c346f"
+    },
+    "initialReview": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-1.json",
+      "originalReviewCommit": "d5b8f88295a51cc5d8e0485e35af512097f0b72e",
+      "controllerReviewCommit": "d85b361838bc9b3958226d2516f4979d7f291724",
+      "gitBlob": "953c4ce6016d1c4b9dddd693dbdbe8e43abf456a",
+      "sha256": "06d428e44bff2a8f45a99f86e4640156891fb3253a90b0e0a5a987312245eaad",
+      "verification": "Both review commits resolve to the same blob; controller file SHA256 matches the author result and is unchanged from controller HEAD."
+    },
+    "sourceSha256": {
+      "scripts/test/midnight_wallet_apply_metrics.mjs": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03",
+      "test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs": "04ce5e27b1ba1a7fd031b8b222ad7bd33db97f4ced7cf168ee131817e86d89a6",
+      "lode/midnight-product-work-orders/H-wallet-apply-terminal-clock-revise-result.json": "1aae3eb7e5bfed6762140d02156bb64028ac0b77d12b5c21c59fff0a3222fb18"
+    }
+  },
+  "reviewer": {
+    "role": "Fresh author-independent review agent",
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning": "xhigh"
+    },
+    "provenanceLimit": "Requested provider and reasoning were supplied by the controller. This records that request, not independently observable backend model attestation.",
+    "implementationAuthored": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "persistentWrites": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-2.json"
+    ]
+  },
+  "context": {
+    "rules": "Read the supplied global/project instructions and worktree AGENTS.md. Explicit ancestor/path checks found no applicable CONTEXT.md or extra AGENTS.md under scripts/test, test/midnight_product/{runtime,acceptance,metrics}, lode/midnight-product-work-orders or the review dossier.",
+    "state": "Read the current wallet measurement section in lode/STATE.md and searched GAPS.md/ROADMAP.md for relevant wallet context. Prior observations remain incomplete and do not establish helper CPU/allocation ownership.",
+    "scope": "Read the committed initial REVISE, both work orders, author result and complete narrow fix. Rechecked the reviewed worktree's sink, source transformation, preparation/owner, disposal and CLI authority paths. The revision changes only the helper, adds one test file and adds its result."
+  },
+  "findings": [],
+  "resolvedFindings": [
+    {
+      "id": "APPLY-METRICS-R1-F1",
+      "disposition": "RESOLVED",
+      "path": "scripts/test/midnight_wallet_apply_metrics.mjs",
+      "line": 67,
+      "evidence": "The final now() - origin value is captured once and passed through duration() before write(). NaN, positive/negative infinity, negative elapsed duration and above-MAX_SAFE values cannot reach the sink as terminal rows. A thrown final clock follows the same fixed catch/fail path. The existing failed flag rejects the failure promise and assertHealthy/dispose; disposal marks the recorder retired and closes the sink once.",
+      "positiveControls": "Zero, positive, fractional and Number.MAX_SAFE_INTEGER durations retain the exact provisional terminal schema. The author tests cover zero, positive and maximum; the independent probe adds fractional/nonzero-origin controls.",
+      "propagation": "preparePipeline catches apply disposal failure while still closing its hook and clearing both owners/source map; runMeasurement fails cleanup and main emits complete:false/code:MEASUREMENT_FAILED. Independently traced context/base/pipeline/apply/hook/importer cleanup precedes the single final CLI output in every mock CLI case."
+    }
+  ],
+  "verified": [
+    "The nine new test methods are additive. Eight direct final-only clock methods preserve healthy origin/sample reads and vary only the terminal read; one mock CLI method covers eight final-clock scenarios and counts one apply sink close.",
+    "All 62 prior Node methods and 13 Make guard methods, all files under existing runtime/acceptance test trees, Makefile, pipeline/sync modules and original result are byte-identical to the revision base. No existing test body or assertion was edited.",
+    "The helper transform, scalar observer, active-owner path and all earlier source guards are unchanged by this correction. The rerun retains coverage for receiver/property/argument evaluation order, return/throw identity, argument-work exclusion, empty/progress-only calls, source hashes/anchors/cache, setup ownership, bounded sinks, late callbacks, abort and cleanup failures.",
+    "Independent direct probes cover ten final-only clocks with both successful and throwing sink close: 20 cases. Each closes once; all retired sample/observe/dispose calls are inert. Invalid-clock rows are absent, no elapsed field is non-finite/negative/above MAX_SAFE, and private mock exception text never reaches rows.",
+    "Independent CLI probes cover ten final-only clocks plus a valid clock followed by apply-sink close failure: 11 cases. Four healthy controls complete; six bad clocks and one close failure report MEASUREMENT_FAILED. All source rewrites check exactly one anchor and all SDK/runtime imports are denied except explicit mock config/loader/wallet fixtures.",
+    "Across all 11 independent CLI probes, base and pipeline terminal rows remain complete:0/provisional:1/completionAuthority:cli. The apply terminal is absent for bad clocks. For a valid clock followed by close failure, its already-written apply terminal remains provisional and CLI completion is false.",
+    "The production change adds no timer, clock-policy change, clamping, SDK call, queue, batching, scheduling, crypto, heap, readiness or deadline change."
+  ],
+  "verification": [
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --version",
+      "exit": 0,
+      "outcome": "v24.1.0"
+    },
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs test/midnight_product/metrics/wallet-apply-metrics.test.mjs test/midnight_product/metrics/wallet-apply-terminal-clock.test.mjs",
+      "exit": 0,
+      "outcome": {
+        "passed": 71,
+        "preservedMethods": 62,
+        "additiveMethods": 9,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "durationMs": 10643.27375
+      },
+      "boundary": "90-second timeout plus 10-second kill grace; serial test files; public installed source reads and mocks only."
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+      "exit": 0,
+      "outcome": {
+        "passed": 13,
+        "durationSeconds": 9.252
+      },
+      "boundary": "60-second timeout plus 10-second kill grace; unchanged mock Make guards only. This does not qualify apply Make glue or a capture wrapper."
+    },
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --input-type=module",
+      "stdin": "import assert from 'node:assert/strict';\nimport {createApplyRecorder} from './scripts/test/midnight_wallet_apply_metrics.mjs';\nconst cases=[\n {name:'zero',origin:40,terminal:40,elapsed:0},\n {name:'positive',origin:40,terminal:42,elapsed:2},\n {name:'fraction',origin:40,terminal:40.5,elapsed:0.5},\n {name:'maximum',origin:0,terminal:Number.MAX_SAFE_INTEGER,elapsed:Number.MAX_SAFE_INTEGER},\n {name:'NaN',origin:40,terminal:NaN},\n {name:'Infinity',origin:40,terminal:Infinity},\n {name:'negative-infinity',origin:40,terminal:-Infinity},\n {name:'backward',origin:40,terminal:39},\n {name:'above-maximum',origin:0,terminal:Number.MAX_SAFE_INTEGER+1},\n {name:'throw',origin:40,throws:true}\n];\nlet probes=0;\nfor(const scenario of cases)for(const closeThrows of [false,true]){\n const rows=[];let reads=0,closes=0,rejections=0;\n const r=createApplyRecorder({sourceHashes:[],sink:{write:row=>rows.push(structuredClone(row)),close(){closes++;if(closeThrows)throw Error('mock-private-close');}},\n  now(){if(++reads<3)return scenario.origin;if(scenario.throws)throw Error('mock-private-clock');return scenario.terminal;}});\n r.failure.catch(error=>{assert.equal(error.message,'Wallet apply measurement failed');rejections++;});\n const valid=Object.hasOwn(scenario,'elapsed'),healthy=valid&&!closeThrows;\n if(healthy){r.dispose({complete:true});r.assertHealthy();}\n else {assert.throws(()=>r.dispose({complete:true}),/^Error: Wallet apply measurement failed$/);assert.throws(()=>r.assertHealthy(),/^Error: Wallet apply measurement failed$/);}\n await Promise.resolve();\n assert.equal(rejections,healthy?0:1);\n assert.equal(reads,3);assert.equal(closes,1);\n assert.equal(rows.filter(row=>row.type==='apply-sample').length,1);\n const terminals=rows.filter(row=>row.type==='apply-terminal');assert.equal(terminals.length,valid?1:0);\n if(valid)assert.deepEqual(terminals[0],{type:'apply-terminal',elapsedMs:scenario.elapsed,complete:0,provisional:1,completionAuthority:'cli'});\n for(const row of rows)if('elapsedMs'in row)assert.ok(Number.isFinite(row.elapsedMs)&&row.elapsedMs>=0&&row.elapsedMs<=Number.MAX_SAFE_INTEGER);\n const before=JSON.stringify(rows);r.dispose({complete:true});r.sample(NaN);r.observe(8,8,NaN);\n assert.equal(closes,1);assert.equal(reads,3);assert.equal(JSON.stringify(rows),before);assert.ok(!before.includes('mock-private'));\n probes++;\n}\nconsole.log(JSON.stringify({result:'PASS',finalOnlyCases:cases.length,closeVariants:2,probes,lateCallbacksInert:probes,exactOnceClose:probes}));\n",
+      "exit": 0,
+      "outcome": {
+        "result": "PASS",
+        "finalOnlyCases": 10,
+        "closeVariants": 2,
+        "probes": 20,
+        "lateCallbacksInert": 20,
+        "exactOnceClose": 20
+      }
+    },
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --input-type=module",
+      "stdin": "import assert from 'node:assert/strict';\nimport {mkdtempSync,realpathSync,readFileSync,rmSync} from 'node:fs';\nimport {tmpdir} from 'node:os';\nimport {join} from 'node:path';\nimport {pathToFileURL} from 'node:url';\nimport {spawnSync} from 'node:child_process';\nimport {PINNED_RUNTIME} from './scripts/test/midnight_wallet_pipeline_metrics.mjs';\nconst sync=new URL('./scripts/test/midnight_wallet_sync_metrics.mjs',import.meta.url);\nconst pipe=new URL('./scripts/test/midnight_wallet_pipeline_metrics.mjs',import.meta.url);\nconst apply=new URL('./scripts/test/midnight_wallet_apply_metrics.mjs',import.meta.url);\nconst base=pathToFileURL(PINNED_RUNTIME+'/share/cabol/midnight/').href;\nconst dir=realpathSync(mkdtempSync(join(tmpdir(),'review-final-clock-')));\nconst cases=[\n {name:'zero',expression:'0',elapsed:0},\n {name:'positive',expression:'2',elapsed:2},\n {name:'fraction',expression:'0.5',elapsed:0.5},\n {name:'maximum',expression:'Number.MAX_SAFE_INTEGER',elapsed:Number.MAX_SAFE_INTEGER},\n {name:'NaN',expression:'NaN'},\n {name:'Infinity',expression:'Infinity'},\n {name:'negative-infinity',expression:'-Infinity'},\n {name:'negative',expression:'-1'},\n {name:'above-maximum',expression:'Number.MAX_SAFE_INTEGER+1'},\n {name:'throw',expression:'(()=>{throw Error(\"mock-private-clock\")})()'},\n {name:'valid-then-close-throws',expression:'2',elapsed:2,closeThrows:true}\n];\nconst evidence=[];\ntry{\n for(const [i,scenario]of cases.entries()){\n  const files={base:join(dir,i+'-base'),pipeline:join(dir,i+'-pipeline'),apply:join(dir,i+'-apply')},trace=join(dir,i+'-trace');\n  const mark=\"import {appendFileSync as reviewAppend} from 'node:fs';function mark(name){reviewAppend(\"+JSON.stringify(trace)+\",name+'\\\\n');}\";\n  const fixtures={\n   [base+'config.mjs']:'export async function loadProfile(){return {}}',\n   [base+'loader.mjs']:'export function installRuntimeResolver(){}',\n   [base+'wallet.mjs']:mark+\"export async function createWalletContext(){return {async close(){mark('contextClose')}}}\"\n  };\n  const loader=[\n   \"import {registerHooks} from 'node:module';\",\n   \"const fixtures=\"+JSON.stringify(fixtures)+\";\",\n   \"function once(s,a,b){if(s.split(a).length!==2)throw Error('probe anchor mismatch');return s.replace(a,()=>b);}\",\n   \"registerHooks({load(url,ctx,next){\",\n   \"if(Object.hasOwn(fixtures,url))return {format:'module',shortCircuit:true,source:fixtures[url]};\",\n   \"if(url.startsWith(\"+JSON.stringify(base)+\")||url.includes('/node_modules/'))throw Error('SDK execution denied');\",\n   \"const r=next(url,ctx);if(!\"+JSON.stringify([sync.href,pipe.href,apply.href])+\".includes(url))return r;\",\n   \"let s=String(r.source);\",\n   \"if(url===\"+JSON.stringify(apply.href)+\"){\",\n   \"s=once(s,'now = () => performance.now()','now = reviewClock');\",\n   \"s+=\"+JSON.stringify(';let reviewReads=0;function reviewClock(){return ++reviewReads===4?('+scenario.expression+'):0;}')+\";\",\n   \"}else if(url===\"+JSON.stringify(pipe.href)+\"){\",\n   \"s=once(s,'register = registerHooks','register = () => ({deregister(){mark(\\\"hookDeregister\\\")}})');\",\n   \"s=once(s,'importModule = url => import(url)','importModule = async () => pipelineLoaded(reviewImports++)');\",\n   \"s+=\"+JSON.stringify(mark+';let reviewImports=0;')+\";\",\n   \"}else{\",\n   \"s=once(s,'pipelineSink = openMetricsSink(options.pipelineMetricsPath)','pipelineSink = track(\\\"pipelineClose\\\",openMetricsSink(options.pipelineMetricsPath))');\",\n   \"s=once(s,'applySink = openMetricsSink(options.applyMetricsPath)','applySink = track(\\\"applyClose\\\",openMetricsSink(options.applyMetricsPath))');\",\n   \"s=once(s,'createRecorder({ sink: openMetricsSink(options.metricsPath),','createRecorder({ sink: track(\\\"baseClose\\\",openMetricsSink(options.metricsPath)),');\",\n   \"s=once(s,'importer.close = () => hook.deregister();','importer.close = () => {mark(\\\"importerClose\\\");hook.deregister();};');\",\n   \"s=once(s,'output(JSON.stringify({ format:', 'mark(\\\"cliOutput\\\");output(JSON.stringify({ format:');\",\n   \"s+=\"+JSON.stringify(mark+'function track(name,sink){return{write:row=>sink.write(row),close(){mark(name);sink.close();if(name===\"applyClose\"&&'+String(!!scenario.closeThrows)+')throw Error(\"mock-private-close\");}}}')+\";\",\n   \"}\",\n   \"return {...r,source:s};\",\n   \"}});\"\n  ].join('\\n');\n  const child=spawnSync(process.execPath,['--import','data:text/javascript,'+encodeURIComponent(loader),sync.pathname,PINNED_RUNTIME,'/mock','180','--metrics',files.base,'--pipeline-metrics',files.pipeline,'--apply-metrics',files.apply],{env:{},encoding:'utf8',timeout:5000});\n  const valid=Object.hasOwn(scenario,'elapsed'),complete=valid&&!scenario.closeThrows;\n  assert.equal(child.status,complete?0:1,scenario.name);assert.equal(child.stderr,'');\n  assert.deepEqual(JSON.parse(child.stdout),{format:'cabol-wallet-sync-observation',version:1,complete,code:complete?'COMPLETE':'MEASUREMENT_FAILED'});\n  const order=readFileSync(trace,'utf8').trim().split('\\n');\n  assert.deepEqual(order,['contextClose','baseClose','pipelineClose','applyClose','hookDeregister','importerClose','cliOutput']);\n  const streams=Object.fromEntries(Object.entries(files).map(([name,file])=>[name,readFileSync(file,'utf8').trim().split('\\n').map(JSON.parse)]));\n  assert.equal(streams.apply.filter(row=>row.type==='apply-sample').length,2);\n  const terminals=streams.apply.filter(row=>row.type==='apply-terminal');assert.equal(terminals.length,valid?1:0);\n  if(valid)assert.equal(terminals[0].elapsedMs,scenario.elapsed);\n  for(const rows of Object.values(streams))for(const row of rows){\n   if('elapsedMs'in row)assert.ok(Number.isFinite(row.elapsedMs)&&row.elapsedMs>=0&&row.elapsedMs<=Number.MAX_SAFE_INTEGER);\n   if(row.type.endsWith('terminal')){assert.equal(row.complete,0);assert.equal(row.provisional,1);assert.equal(row.completionAuthority,'cli');}\n  }\n  assert.equal(streams.base.filter(row=>row.type==='terminal').length,1);\n  assert.equal(streams.pipeline.filter(row=>row.type==='pipeline-terminal').length,1);\n  assert.ok(!JSON.stringify(streams).includes('mock-private'));\n  evidence.push({name:scenario.name,complete,applyTerminals:terminals.length,cleanupBeforeCli:true});\n }\n}finally{rmSync(dir,{recursive:true,force:true})}\nconsole.log(JSON.stringify({result:'PASS',mockCliCases:evidence.length,sdkExecutionDenied:true,results:evidence}));\n",
+      "exit": 0,
+      "outcome": {
+        "result": "PASS",
+        "mockCliCases": 11,
+        "sdkExecutionDenied": true,
+        "results": [
+          {
+            "name": "zero",
+            "complete": true,
+            "applyTerminals": 1,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "positive",
+            "complete": true,
+            "applyTerminals": 1,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "fraction",
+            "complete": true,
+            "applyTerminals": 1,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "maximum",
+            "complete": true,
+            "applyTerminals": 1,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "NaN",
+            "complete": false,
+            "applyTerminals": 0,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "Infinity",
+            "complete": false,
+            "applyTerminals": 0,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "negative-infinity",
+            "complete": false,
+            "applyTerminals": 0,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "negative",
+            "complete": false,
+            "applyTerminals": 0,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "above-maximum",
+            "complete": false,
+            "applyTerminals": 0,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "throw",
+            "complete": false,
+            "applyTerminals": 0,
+            "cleanupBeforeCli": true
+          },
+          {
+            "name": "valid-then-close-throws",
+            "complete": false,
+            "applyTerminals": 1,
+            "cleanupBeforeCli": true
+          }
+        ]
+      },
+      "cleanupOrder": [
+        "contextClose",
+        "baseClose",
+        "pipelineClose",
+        "applyClose",
+        "hookDeregister",
+        "importerClose",
+        "cliOutput"
+      ],
+      "temporaryArtifacts": "Real bounded mock sink files and fixed cleanup markers only, in a fresh temporary directory removed in finally. Mock loader source is passed as a data URL; no persistent probe file was written."
+    },
+    {
+      "command": "git diff --exit-code d2bb3dd757a0430581cdcca79bf57c785fc4fd15 -- Makefile scripts/test/midnight_wallet_pipeline_metrics.mjs scripts/test/midnight_wallet_sync_metrics.mjs test/midnight_product/runtime test/midnight_product/acceptance test/midnight_product/metrics/wallet-apply-metrics.test.mjs lode/midnight-product-work-orders/H-wallet-apply-metrics-result.json",
+      "exit": 0,
+      "outcome": "Empty diff. All preserved source/test/fixture/result bytes are unchanged."
+    },
+    {
+      "command": "git diff --check d2bb3dd757a0430581cdcca79bf57c785fc4fd15..460635bcc19bb012aa51c2674b5bf10ff4182d66",
+      "exit": 0,
+      "outcome": "No whitespace errors."
+    },
+    {
+      "command": "git rev-parse d5b8f88295a51cc5d8e0485e35af512097f0b72e:lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-1.json d85b361838bc9b3958226d2516f4979d7f291724:lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-1.json",
+      "exit": 0,
+      "outcome": "Both references resolve to 953c4ce6016d1c4b9dddd693dbdbe8e43abf456a."
+    }
+  ],
+  "preservationSha256": {
+    "Makefile": "6f15e02d92ce1351a03cd0e5d2bb3239c57dd8255e98ec70c8f4228c81ef3231",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs": "c7a4bc2863ebcc05faf6d55befaa3371d19b2936a260868f2d2f27b17ddc26ba",
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "aa4128260cc7caf8cc6f6b3337e7be1810ff206526dd33695cc2687ee6c59efc",
+    "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+    "test/midnight_product/runtime/wallet-sync-metrics.test.mjs": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+    "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs": "30699495174ef94bdd55f7698179cd88665df49dc88327ea8000d19c1a9a2924",
+    "test/midnight_product/runtime/wallet-pipeline-order.test.mjs": "0122790a77a31df555ae68698032b0e81565b57c3ad008a353f4b040c375ffe8",
+    "test/midnight_product/metrics/wallet-apply-metrics.test.mjs": "99c14739f6361ce24b5adc738adc040bf27a2c7e0e1188eafe949a18e4772736",
+    "test/midnight_product/acceptance/test_make_targets.py": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+    "test/midnight_product/acceptance/test_make_wallet_metrics.py": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+    "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f",
+    "lode/midnight-product-work-orders/H-wallet-apply-metrics-result.json": "06cc133672a884eefbb0143dc4c876e6864ed242bebc07062ff2b37017602bb3"
+  },
+  "interpretationLimits": [
+    "The defect and repair are demonstrated through the explicit injected-clock seam. This is not evidence that production performance.now returned corrupt values.",
+    "No measured helper share, 80% hypothesis result, performance improvement, CPU/allocation ownership, stationary throughput, funding, readiness or complete synchronization claim is made.",
+    "Inner helper elapsed spans exclude argument preparation and remain nested inside outer apply spans. They must not be summed as exclusive time or interpreted as CPU/allocation ownership. Measurement still requires matched nonnull baseElapsedMs endpoints, valid finite monotonic deltas, valid pipeline epochs and reconciled helper/replay counts.",
+    "No actual SDK import/execution, wallet, network, profile/private diagnostic input, native diagnostic collection, environment dump, Nix/Dune/build, service, installed-store/other-worktree write, nested agent, provider fallback or push occurred. The tests' temporary mock artifacts were cleaned.",
+    "Author-reported RED results were inspected but not independently rerun against the old source. The reviewer independently ran the full corrected gates and separate positive/negative/throw/cleanup probes."
+  ],
+  "nextGate": "Controller integration may use this accepted exact pin. Root Make apply-flag glue and a new immutable capture wrapper still require their separate qualification before any live measurement; neither receives approval here."
+}

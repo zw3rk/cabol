@@ -1,0 +1,16 @@
+{
+ "unit": "CU-037-cardano-foundation-template-upgradable-p",
+ "corpus_row": "CC-0037",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "upgradable-proxy/onchain/aiken/validators/proxy.ak",
+  "note": "spend UPDATE/SPEND (proxy.ak); single UPDATE key_signed conjunct (222-226) as the redeemer-blind policy; continuation/delegation legs unmodeled; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-037-cardano-foundation-template-upgradable-p.prefail.karda"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .UpdateRotatesProxyPointer.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

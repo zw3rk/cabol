@@ -1,0 +1,120 @@
+/ unit-id: CU-020-cardano-foundation-template-factory-scal
+/ corpus-row: CC-0020
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: factory/fullstack/scalus/Factory.scala
+/ source-sha256: 610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0020-karda
+/ reviewer: queued
+
+/ UTxO factory pattern (Cardano Foundation Scalus template, one @Compile
+/ Factory object carrying a minting policy and a product spending
+/ validator), translated onto the locked Karda surface. Each product is
+/ an NFT plus a ProductDatum(tag; creator) UTxO at the spending
+/ validator address (Factory.scala:21-25). The token name is
+/ computeTokenName(seedUtxo) = blake2b_256(serialiseData(seedUtxo))
+/ (Factory.scala:62-63) for a seed UTxO consumed in the minting
+/ transaction; since a UTxO can be spent once, names are globally
+/ unique and duplicate products are impossible. Creating mints the NFT;
+/ destroying burns it and consumes the UTxO. The Create/Destroy
+/ decision is the FactoryAction redeemer (Factory.scala:33-35) of the
+/ MINTING endpoint; the SPENDING endpoint (validateSpend) has no
+/ redeemer. This artifact records purpose spending: the entry it
+/ exports is the source's spending endpoint; no purpose is swapped.
+/
+/ Mapping: the locked surface sanctions only the spendingValidator
+/ combinator (KRD-15(2)), so the minting endpoint is kept here as its
+/ contract, not as code, and no entry is stated for it -- the recorded
+/ CU-084 and CU-201 disposition for minting-endpoint logic; registering
+/ a spendingValidator in its place would swap the source's purpose.
+/ Its obligations, all needing views this surface does not expose:
+/ Create (validateCreate, Factory.scala:88-127) -- the seed UTxO is
+/ consumed as an input (SeedUtxoMustBeConsumed, one-shot uniqueness);
+/ exactly one token minted under this policy and its name equals
+/ blake2b_256(serialiseData(seedUtxo)) (NoTokensMinted,
+/ MustMintExactlyOneToken, WrongTokenName); a product output exists at
+/ the spending validator's script credential holding exactly 1 of the
+/ minted NFT (MissingProductOutput); that output carries an inline
+/ datum decoding to ProductDatum whose tag equals the redeemer's tag
+/ and whose creator signs the transaction (MissingInlineDatum,
+/ DatumTagMismatch, CreatorMustSign) -- the creator is taken from the
+/ product datum, not the signatory head, so the signature check is
+/ meaningful. Destroy (validateDestroy, Factory.scala:145-155) --
+/ exactly one token burned under this policy, quantity -1
+/ (MustBurnExactlyOneToken); the source itself notes destroy
+/ authorization is enforced by the spending endpoint, since burning
+/ requires spending the product UTxO that holds the NFT. All of these
+/ need the inputs, mint, outputs, per-output datum/value views and the
+/ serialiseData/blake2b_256 builtins; redeemer dispatch itself is
+/ unexpressible here (KRD-15(4)).
+/
+/ The spending endpoint (validateSpend, Factory.scala:172-191) is
+/ translated on the expressible-subset posture (KRD-17(a)); the
+/ source's own error strings are kept. Of its three conjuncts, the
+/ first is spellable: tx.isSignedBy(datum.creator) becomes membership
+/ over the complete decoded signatory list. The second -- the spent
+/ product UTxO holds exactly one factory token under the factoryPolicyId
+/ parameter (NoFactoryToken, MustHaveExactlyOneFactoryToken) -- needs
+/ the own-input value and Value-to-token-map traversal. The third --
+/ that token is burned with quantity -1 (ProductNFTMustBeBurned) --
+/ needs the tx.mint view and quantityOf. No sanctioned TxInfo view
+/ exposes inputs, values, or the mint (KRD-15(5), KRD-15(6)), so both
+/ legs are kept as their contract in the policy body below; no weaker
+/ surrogate is written in their place.
+/
+/ Net acceptance relation against the source: strictly weaker. Every
+/ transaction the source accepts is accepted here (the signature
+/ conjunct is enforced identically and the combinator's required-Just
+/ ProductDatum decode matches the source's spend endpoint, whose
+/ validateCreate already pins product outputs to inline ProductDatum
+/ values and whose validateSpend takes the datum as a required
+/ argument); some source-rejected transactions are also accepted: any
+/ creator-signed spend of a product UTxO that does not hold and burn
+/ the factory NFT.
+/
+/ The imported datum module is part of the product datum library's
+/ implementation contract, in the EscrowDatumV1 pattern: constructor
+/ tag 0 with fields tag, creator in that order (the source's
+/ ProductDatum field order, Factory.scala:21-25). tag is the source's
+/ application-specific ByteString; the module owns that field's byte
+/ spelling, as the artifact layer has no byte-string type name (the
+/ CU-040 pattern). creator is PlutusV3.PubKeyHash, the family's exact
+/ 28-byte payment-key hash. The source's factoryPolicyId parameter of
+/ validateSpend is not relocated into the datum (KRD-19(3) default
+/ declined): adding a field would change the datum shape the source's
+/ own validateCreate enforces on product outputs, while the legs that
+/ would consume the policy id stay inexpressible regardless, so the
+/ parameter is recorded as a gap instead of reshaping the datum or
+/ fabricating a policy-id literal (KRD-12, KRD-15(1)).
+
+imports:`PlutusV3`ProductDatumV1;
+
+/ Pure business logic receives checked TxInfo and ProductDatum values.
+validateSpend:{[tx;datum]
+  / Conjunct 1 (Factory.scala:179): tx.isSignedBy(datum.creator), the
+  / source's own CreatorMustSign message.
+  require["Creator must sign the transaction";(datum`creator) in tx`signatories];
+  / Conjuncts 2 and 3 (Factory.scala:182-190), kept as their contract:
+  / 2. the spent product UTxO holds exactly one factory token under
+  /    factoryPolicyId ("No factory token found in input", "Input must
+  /    have exactly one factory token") -- needs the own-input value,
+  /    not exposed by any sanctioned view;
+  / 3. that token's name is burned with quantity -1 in this
+  /    transaction ("Product NFT must be burned to spend") -- needs the
+  /    tx.mint view, not exposed by any sanctioned view.
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  ProductDatumV1.ProductDatum;
+  validateSpend
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

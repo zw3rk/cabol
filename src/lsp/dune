@@ -1,0 +1,46 @@
+(library
+ (name cabol_lsp)
+ (public_name cabol.lsp)
+ (ocamlopt_flags (:standard))
+ (ocamlc_flags (:standard))
+ (modules
+  lsp_types
+  lsp_protocol
+  lsp_state
+  lsp_utils
+  diagnostics
+  document_manager
+  cabol_lsp_server
+  lsp_logger
+  lsp_folding
+  compile_helper
+  lsp_inlay
+  lsp_rename
+  lsp_semantic_tokens
+  lsp_code_actions
+  lsp_workspace
+  lsp_settings)
+ (libraries
+  cabol.parser
+  cabol.common
+  cabol.cps
+  cabol.uplc
+  cabol.backend
+  cabol.validation
+  cabol.midnight
+  linol
+  linol-lwt
+  jsonrpc
+  yojson
+  lwt
+  lwt.unix
+  logs
+  fmt)
+ (preprocess
+  (pps ppx_yojson_conv)))
+
+(executable
+ (public_name cabol-lsp)
+ (name cabol_lsp_main)
+ (modules cabol_lsp_main)
+ (libraries cabol.lsp lwt.unix))

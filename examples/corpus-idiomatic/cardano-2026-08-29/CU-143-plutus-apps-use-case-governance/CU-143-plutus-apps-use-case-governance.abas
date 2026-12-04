@@ -1,0 +1,174 @@
+' RECORDED GAP (lane 99 r24) MintTokens leg needs mint-field access for the voting-value distribution (Governance.hs:187-191); the surface refuses the projection below.
+' unit-id: CU-143-plutus-apps-use-case-governance
+' corpus-row: CC-0143
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Governance.hs
+' source-sha256: 82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b
+' license: Apache-2.0
+' purpose: spending/minting (dual-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-0143-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 136 (`DIM VotingMint AS Integer = Ctx.Mint`);
+' the mint-field projection named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Governance state machine (plutus-apps use case; module doc
+' Governance.hs:69-71: when the contract starts it produces tokens
+' representing voting rights; holders propose changes to the law and
+' vote on them; after a period the voting ends and the proposal is
+' rejected or accepted). The on-chain entry is the generic
+' state-machine runner mkValidator (:157-158) over machine
+' (:152-154): datum GovState = law, mph, voting :: Maybe Voting
+' (:96-100) with Voting = proposal plus votes :: AssocMap.Map
+' TokenName Bool (:89-92), redeemer GovInput = MintTokens
+' [TokenName] | ProposeChange Address Proposal | AddVote Address
+' TokenName Bool | FinishVoting | Check (:104-109), transition
+' (:185-208) as the step function, and isFinal always False with no
+' thread token (Nothing, :152-154). The initial state is written
+' off-chain by the new-law endpoint (:222-224), and the voting
+' tokens are minted under Scripts.forwardingMintingPolicyHash of
+' this same typed validator (:223; votingValue :175-177), so the
+' module runs at two ledger boundaries; only the SPENDING boundary
+' exists on this surface (ABA-20), so the artifact is built as
+' spending and the minting half is a recorded capability gap, not a
+' rewrite.
+'
+' Nothing is decodable on this surface. GovState payloads carry a
+' Law byte string (:73), a MintingPolicyHash (:98) and a Maybe
+' Voting whose votes are an AssocMap (:91, :99); none of those
+' types has a locked-surface spelling, in-file type declarations
+' are pre-lock only (ABA-20), no schema module for GovState
+' resolves at this base, and the state datum sits in the generic
+' runner State wrapper -- so the artifact has no USES and no DIM for this wrapper state (nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas, but this state does not fit them);
+' and the Nothing/Just voting discrimination (:99) that selects the
+' source's ProposeChange vs AddVote/FinishVoting legs is
+' unobservable (CU-142/CU-145 same-repo precedent). Redeemer
+' payload binding (MintTokens' token-name list, ProposeChange's
+' owner/proposal, AddVote's owner/token/vote) is likewise limited
+' to constructor selection (ABA-20).
+'
+' Params {baseTokenName, initialHolders, requiredVotes} (:125-132,
+' makeLift :246) are validator parameters (mkValidator :157-158).
+' The surface's default for a parameter is relocation into the
+' decoded datum (ABA-24(3)), but the datum position carries the
+' runner's State datum, whose own shape is already unspellable, and
+' relocation recovers nothing: initialHolders (:128) is consumed
+' only through the zip-and-pay fold of the MintTokens leg
+' (:189-190) -- list traversal (ABA-13) and output payment (ABA-20)
+' both gapped -- and requiredVotes (:130) is consumed only by the
+' FinishVoting tally (:205-206), which needs counting over the
+' votes map (ABA-13). baseTokenName (:126) has no on-chain consumer
+' at all: it seeds only the off-chain token naming of the new-law
+' endpoint (:225, mkTokenName :171-172). No parameter relocates and
+' endpoint (:225, mkTokenName :171-172). No parameter relocates: the datum
+' position is unspellable, consumers are gapped, and ByteString CONSTs
+' (ABA-16-const-bytes.abas) cannot wire parameter selection into the policy.
+'
+' All four policy legs are inexpressible (ABA-22 rung b):
+' - MintTokens (:187-191) folds votingValue over zip initialHolders
+'   tokenNames (:190), pays each token to its holder (:189) and
+'   re-mints the total with zero ada (:191): list traversal
+'   (ABA-13), token-singleton values and payment outputs (ABA-20)
+'   and the mint itself are all unspellable, and accepting would
+'   authorize an unverified token distribution.
+' - ProposeChange (:193-195) is guarded on the voting field being
+'   Nothing (:193), unobservable here; its constraint
+'   ownsVotingToken (:180-181) is a payment-output predicate
+'   (ABA-20) -- the voting token paid back to the proposer as the
+'   ownership proof -- and the result writes Just (Voting proposal
+'   AssocMap.empty) into the state datum (:195), datum construction
+'   gapped; accepting would open a vote without the ownership
+'   evidence.
+' - AddVote (:197-202) inserts into the votes map (:198) under
+'   ownsVotingToken (:200) and a validity upper bound lessThan
+'   (votingDeadline p - 1) (:199): map traversal (ABA-13), output
+'   payment (ABA-20) and the - 1 arithmetic are gapped, the
+'   deadline operand sits inside the unreadable Voting payload
+'   deadline operand sits inside the unreadable Voting payload (:83, :90);
+'   the upper-bound fence spells given a readable bound (ABA-21-validity-end-fence.abas)
+'   but the bound here is unreadable, so the arm keeps no fence and accepting
+'   would record an unverified vote without it.
+' - FinishVoting (:204-206) counts the True votes (Sum ayes, :205),
+'   accepts the proposal only when ayes >= requiredVotes (:206,
+'   threshold :130), then swaps the law and clears the vote (:206):
+'   counting over the map (ABA-13), the threshold compare over that
+'   count and the state rewrite are all gapped; accepting would
+'   flip the law without the tally.
+' The Check constructor (:109) is defined but never constructed in
+' the module, leaving the transition table without a Check row: the catch-all (:208)
+' refuses it on every state, so the artifact's Check arm matches
+' the source's own rejection rather than tightening it.
+'
+' The off-chain half -- the new-law/add-vote schema and endpoints
+' (:120-122, :211-226), proposalContract's propose/await/finish
+' loop (:229-244), the state-machine client (:167-168), mkTokenName
+' (:171-172) and covIdx (:258-262) -- is client and compile
+' plumbing with no on-chain counterpart on this surface.
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts the MintTokens step
+' (distributing the voting tokens), a ProposeChange step when no vote
+' is open and the proposer proves a voting token, AddVote steps from
+' token owners before the deadline, and FinishVoting when the aye count
+' reaches requiredVotes; it refuses Check and every state/input pair
+' outside the four legs (catch-all :208).
+
+CONTRACT FamilyPlutusAppsGovernance
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (GovInput: MintTokens = Constr 0, ProposeChange = Constr 1,
+' AddVote = Constr 2, FinishVoting = Constr 3, Check = Constr 4).
+' Arm bodies unchanged.
+TYPE MintTokens AS CONSTR 0 ()
+TYPE ProposeChange AS CONSTR 1 ()
+TYPE AddVote AS CONSTR 2 ()
+TYPE FinishVoting AS CONSTR 3 ()
+TYPE Check AS CONSTR 4 ()
+
+VALIDATOR Machine
+    SPENDING CONTEXT Ctx
+    DIM VotingMint AS Integer = Ctx.Mint
+
+    SELECT CASE REDEEMER
+        CASE MintTokens
+            ' The token-distribution leg (Governance.hs:187-191) folds
+            ' votingValue over the holders and re-mints the total; list
+            ' traversal, token values and minting are all unspellable
+            ' here (see the provenance notes).
+            REJECT "token distribution cannot be verified"
+        CASE ProposeChange
+            ' The propose leg (:193-195) is gated on the unobservable
+            ' no-open-vote state and a voting-token payment proof; both
+            ' are unspellable here (see the provenance notes).
+            REJECT "change proposal cannot be verified"
+        CASE AddVote
+            ' The vote leg (:197-202) inserts into the votes map under
+            ' a token-ownership proof and a deadline fence; all are
+            ' unspellable here (see the provenance notes).
+            REJECT "vote cannot be verified"
+        CASE FinishVoting
+            ' The tally leg (:204-206) counts aye votes against
+            ' requiredVotes and swaps the law; the count and the state
+            ' rewrite are unspellable here (see the provenance notes).
+            REJECT "vote tally cannot be verified"
+        CASE Check
+            ' Check (:109) is never constructed in the module, leaving
+            ' the transition table without a Check row: the source's catch-all (:208) refuses
+            ' it on every state; the unconditional REJECT below coincides
+            ' with the source's own rejection (intended record).
+            REJECT "check is not a machine input"
+        CASE ELSE
+            ' Any other redeemer shape fails the source's GovInput
+            ' decode (:255) and the transition catch-all (:208).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

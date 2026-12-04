@@ -1,0 +1,107 @@
+' unit-id: CU-061-aiken-upgradable-multisig
+' corpus-row: CC-0061
+' source-repo: Anastasia-Labs/aiken-upgradable-multisig
+' source-commit: 7cfc472dd01116ad36526ba92ad5d40ff1474458
+' source-path: validators/multisig.ak
+' source-sha256: 45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667
+' license: Apache-2.0
+' purpose: spending/minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-23
+' lane: w1-cu-061-adabasic
+' reviewer: queued
+
+' Upgradable multisig (Anastasia Labs aiken-upgradable-multisig,
+' validator multisig). A unique state token bootstrapped from the
+' seed input -- name = blake2b_256(cbor of its output reference) --
+' marks the multisig UTxO at the script's own address; its inline
+' MultisigDatum carries the signer list, a signature threshold, the
+' guarded fund (policy id plus asset name), and a per-transaction
+' spending limit. The source policy each arm owes:
+'
+' - MINT InitMultiSig: the output at output_index sits at the
+'   script's own payment credential carrying an inline MultisigDatum
+'   that validates (threshold > 0, signers at least threshold, and
+'   every listed signer among the transaction's signatories);
+'   exactly one token is minted under the own policy, named from the
+'   input at input_index's output reference, and that output holds
+'   quantity 1 of it. EndMultiSig: every token under the own policy
+'   is minted at amount -1 (all burned).
+' - SPEND Sign: at least threshold of the datum's listed signers
+'   signed; the continuation output keeps the same script
+'   credential, carries the byte-identical inline datum, and both
+'   the spent input and the continuation output hold exactly one
+'   token of quantity 1 under the own policy; the guarded fund's
+'   decrease stays within the datum's spending limit.
+'   Update: same threshold signature over the current datum; the
+'   continuation keeps the script credential and the single state
+'   token, and its inline datum keeps the guarded fund's policy id
+'   and asset name while carrying a valid signer configuration
+'   every listed signer signed; every asset bucket after the first
+'   is unchanged and the first (assumed ada) does not decrease.
+'   Remove: the input at input_index is the script's own UTxO (its
+'   output reference equals the spent reference); threshold
+'   signature; the input holds exactly one own-policy token at
+'   quantity 1 and the transaction burns exactly one token under
+'   the own policy (mint amount -1).
+'
+' Only the spending half has a boundary on this surface: SPENDING CONTEXT stands alongside the other purpose shells
+' (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas), but the mint policy
+' (bootstrap and burn-down) exceed MINTING CONTEXT pins (probe ABA-20-minting-own.abas) and cannot be written here at all; the
+' purpose constraint rejects mint executions, mirroring the
+' source's else(_) fail catch-all. Each spend leg fails closed: the
+' threshold rule needs list traversal, counting, and threshold
+' logic, and this surface has no general loop (bounded output scans spell per probe ABA-13-foreach-ok.abas), no list count or element
+' access, and boolean AND/OR spells (probe ABA-20-or-and.abas), but no threshold combination over the unreadable signatory list exists, so even a single-signer
+' weakening over the signer list cannot be spelled (bare signer gates spell per probe ABA-20-keyhash-eq.abas); continuation output, inline-datum
+' equality, mint, value, and token-quantity inspection are not
+' exposed (the context offers only Ctx.Signers and
+' Ctx.ValidityStart), and the script's own policy id has no locked-surface spelling (scalar key-hash equality spells per probe ABA-20-keyhash-eq.abas)
+' for the policy id. Accepting on a partial check would authorize unverified
+' spends and state rotations, so every leg rejects. Net relation:
+' strictly stronger than the source -- it accepts nothing -- while
+' the source accepts the init/end mints and the sign/update/remove
+' spends satisfying the conditions above.
+'
+' Schema note: USES MultisigDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). Shape: Signers List Of PaymentKeyHash,
+' Threshold Int, FundPolicyId PolicyId, FundAssetName AssetName,
+' SpendingLimit Int (MultisigDatum,
+' lib/upgradable-multisig/types.ak:7-13). The required typed decode
+' mirrors the source's expect Some(d) = datum_option: a missing or
+' malformed datum rejects at the DIM, moot under reject-all but
+' pinning the datum shape.
+
+CONTRACT FamilyUpgradableMultisig
+TARGET PlutusV3
+USES MultisigDatumV1
+
+VALIDATOR Multisig
+    SPENDING CONTEXT Ctx
+    DIM MultisigState AS MultisigDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Sign
+            ' Source Sign arm (validate_sign): threshold
+            ' signatures, byte-identical continuation datum, state
+            ' token continuity, spending-limit headroom.
+            REJECT "sign cannot be verified"
+        CASE Update
+            ' Source Update arm (validate_update): threshold
+            ' signatures, signer-configuration rewrite keeping the
+            ' guarded fund, token and value continuity.
+            REJECT "update cannot be verified"
+        CASE Remove
+            ' Source Remove arm (validate_remove): own-UTxO
+            ' reference, threshold signatures, single state token
+            ' burned.
+            REJECT "remove cannot be verified"
+        CASE ELSE
+            ' The source's redeemer match is exhaustive over its
+            ' three constructors; this arm keeps the SELECT total
+            ' on this surface.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

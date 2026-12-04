@@ -1,0 +1,21 @@
+% certifying_kind.clog — lane 94 r26 per-purpose evidence (certifying).
+%
+% Policy: this certifying validator accepts iff the carried TxCert is
+% a delegation (Conway TxCert tag 2). The head gates the certifying
+% purpose; the certificate kind is the real condition, not the tag.
+% The ScriptInfo index (field 0) is bound and never read as a kind.
+:- module(certifying_kind, [certified/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(certified/1).
+
+certified(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        Info
+    )
+) :-
+    certifying_cert(Info, Cert),
+    certificate_constr_tag(Cert, 2).

@@ -1,0 +1,36 @@
+' unit-id: CU-125-hydra-on-chain-scripts
+' corpus-row: CC-0125
+' source-repo: cardano-scaling/hydra
+' source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
+' source-path: hydra-plutus/validators/deposit.ak
+' source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-10-13
+' lane: rc-cc0125-adabasic
+' reviewer: queued
+' Hydra deposit (deposit.ak). No installed module declares
+' head_id, deadline, and commits, and an in-file DIM does not
+' lower, so the deadline is not read. Both redeemer arms are written
+' REJECT (unreached — the file refuses at :27:5, ledger diagnostic,
+' and ships no artifact).
+' Recover's integer is bound and unused: it is list.take's count.
+' The checked loop sums lovelace. It does not hash outputs.
+CONTRACT HydraOnChainScripts
+TARGET PlutusV3
+TYPE Claim AS CONSTR 0 ()
+TYPE Recover AS CONSTR 1 (n AS Integer)
+
+VALIDATOR Deposit
+    SPENDING CONTEXT Ctx
+    SELECT CASE Ctx.Redeemer
+        CASE Claim
+            REJECT "claim authorization is not expressible"
+        CASE Recover (N AS Integer)
+            REJECT "recover hash is not expressible"
+        CASE ELSE
+            REJECT "redeemer not recognised"
+    END SELECT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,158 @@
+      * unit-id: CU-108-opshin-example-nft-minting-policy
+      * corpus-row: CC-0108
+      * source-repo: OpShin/opshin
+      * source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+      * source-path: examples/smart_contracts/nft_minting_policy.py
+      * source-sha256: 32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3
+      * license: MIT
+      * purpose: minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0108-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-108-NFT-MINTING-POLICY.
+       AUTHOR. "W3-CU-0108-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the OpShin one-shot NFT minting
+      * policy (examples/smart_contracts/nft_minting_policy.py,
+      * validator 10-30): the NFT-from-one-UTxO pattern. The
+      * redeemer carries the initial_spend TxOutRef (17); the
+      * policy mints exactly one asset under its own policy id
+      * whose token name is derived from that reference — the
+      * 32-byte tx id plus one index byte (derive_nft_name 5-7) —
+      * at quantity 1 (23), and requires the named input to be
+      * among the spent inputs (28-30). The derivation ties the
+      * token name to a UTxO consumable only once, so the named
+      * NFT can be minted exactly once ever.
+      *
+      * Purpose (A9): the source narrows the purpose to Minting
+      * and fails otherwise (12-15, "Invalid purpose"); on the
+      * locked tagged LINKAGE the MintingScript = Constr 0
+      * [CurrencySymbol] declaration (LD-C3) is the one purpose
+      * declaration, and a non-minting invocation rejects at the
+      * boundary decode — no SCRIPT-PURPOSE here (CBL-04). The
+      * compiler binds the minting payload as CURRENT-POLICY-ID
+      * (the CU-201/CU-092 idiom); MINTING-POLICY-OF takes the
+      * FC04-style placeholder, filled at deployment.
+      *
+      * Redeemer: the source types the redeemer as TxOutRef (17);
+      * the LINKAGE declares that shape positionally — TxOutRef =
+      * Constr 0 [tx_id: 32 bytes, tx_idx: integer] — so a
+      * malformed redeemer rejects at the boundary decode exactly
+      * where the opshin decode would raise.
+      *
+      * Expressibility basis (CBL-25; the CU-013/CU-016/CU-020
+      * probe idiom): the shipped V3 probe CALL table (src/cps/
+      * transform.ml dispatch table at the base pin) and the
+      * FC03/CU-201 census idioms are the expressible side; every
+      * source leg with an expressible spelling is translated
+      * (CBL-28(a)).
+      *
+      * Recorded surface limits (CBL-26; unit limitations, not
+      * silenced):
+      *   - Token-name derivation (derive_nft_name 5-7, checked at
+      *     24-26): ref.id + bytes([ref.idx]) appends one byte to
+      *     the tx id; the CALL registry at the base pin has
+      *     cons-bytestring (prepend) but no bytestring append or
+      *     slice spelling, so the derived name is not computable
+      *     and the name-match leg is not restated. The helper's
+      *     assert ref.idx < 256 IS spelled (guard 1); the
+      *     parameterized helper itself has no user-defined
+      *     FUNCTION equivalent (CBL-25) and is not inlined.
+      *   - Minted quantity == 1 (23): value-of-mint-asset takes
+      *     a name operand and the single minted name cannot be
+      *     enumerated (the CU-023/CU-040/CU-020 recorded gap
+      *     class), so only the single-name census is spelled.
+      *   - Initial spend consumed (28-30): INSPECT TALLYING
+      *     projects input outRefs only for SELECT UTXO-REFERENCE
+      *     -bound constants (transform_validate.ml
+      *     InspectIdentifier, project_input_ref); this seed is
+      *     redeemer-supplied, so the membership leg is not
+      *     restated (the CU-020 finding).
+      *
+      * Net acceptance relation (CBL-28): weaker than the source.
+      * Exact on the purpose narrowing (boundary decode), the
+      * redeemer TxOutRef decode, the idx < 256 guard, and the
+      * exactly-one-name census; weaker on the name-match,
+      * quantity, and initial-spend legs — a transaction minting
+      * any quantity of any single name under the policy passes
+      * without consuming the redeemer-named input.
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Single-name census counter (validator 18-19).
+       01 WS-CENSUS.
+          05 WS-ASSET-COUNT      PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    policy id to the per-asset token map of that policy.
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * The redeemer is the initial_spend TxOutRef (17):
+      * TxOutRef = Constr 0 [tx_id, tx_idx]
+          02 REDEEMER          USAGE DATA TAG 0.
+             03 INIT-TX-ID     PIC X(32) USAGE BYTE-STRING.
+             03 INIT-TX-IDX    USAGE INTEGER.
+      *
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on
+      * this group is the one purpose declaration (LD-C3) and
+      * binds the currency symbol as CURRENT-POLICY-ID — the
+      * source's own_symbol (13).
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-NFT-MINT.
+      *
+      *    1. The reference index must fit the single suffix byte
+      *       (derive_nft_name 6: assert ref.idx < 256).
+           IF INIT-TX-IDX OF REDEEMER IS GREATER THAN 255
+              REJECT BECAUSE "TXOUTREF IDX TOO LARGE"
+           END-IF.
+      *
+      *    2. Exactly one token name under this policy (18-19:
+      *       len(mint[own_symbol].items()) == 1).
+           INSPECT MINT-VALUE
+               TALLYING WS-ASSET-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID.
+           IF WS-ASSET-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "MUST MINT EXACTLY ONE NFT NAME"
+           END-IF.
+      *
+      *    3. The name-match (24-26), quantity (23), and
+      *       initial-spend (28-30) legs have no locked-surface
+      *       spelling; they are recorded in the banner and the
+      *       unit limitations, not restated here (CBL-26; the
+      *       CU-020 posture).
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-108-NFT-MINTING-POLICY.

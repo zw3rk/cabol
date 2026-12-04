@@ -1,0 +1,13 @@
+ACCEPT — scoped review of `b416e8167` and `f43f9458e` at HEAD `f43f9458e`. Reviewer: GPT-6 Astra.
+
+No actionable defects found.
+
+- Eligibility comes from the loader’s structurally derived, frozen capability and selected ABI entry. Circuit names only link entries; fixture names and circuit counts do not determine eligibility.
+- Only `present-read` qualifies. `insert-present-read`, missing capability, wrong widths, and unsupported shapes remain excluded.
+- The additional rejection context exists only during `prepare()`. Private-state reads, recovery staging, proving, balancing, and signing cannot acquire it.
+- Classification requires the actual SDK error class, the exact absence diagnostic, and eligible context. Plain errors and forged class-name objects remain ENVIRONMENT; public results retain redaction.
+- Loader checks bind current manifest and file bytes, rederive capability, enforce exact manifest agreement, and require `CABOL_MIDNIGHT_MAP_READS=1`.
+
+Reviewed the public helper’s genuine SDK absent-read path and recorded two-proof/local-ledger result. Did not rerun proofs or SDK tests. `git diff b416e8167^ f43f9458e --check` passed; worktree clean.
+
+Acceptance does not qualify proof-server 8.0.3: the reported 8.1.0 server/profile mismatch remains unqualified.

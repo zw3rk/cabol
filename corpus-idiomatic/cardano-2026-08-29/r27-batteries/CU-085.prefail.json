@@ -1,0 +1,35 @@
+{
+ "unit": "CU-085-merkleized-validator",
+ "corpus_row": "CC-0085",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard",
+ "artifact_sha256": "0bcffaa9a141c3aac893a037ec0fa4820c443cbe4a9774accf674b36dd01297b",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/merkelized-validator.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 249ba161. consumer side delegated_compute (:53-77, input-identity :73) and delegated_validation (:81-99, equality :98); withdrawal side computation_withdrawal_wrapper (:104-111, result == computed_result :110) and validation_withdrawal_wrapper (:116-121)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-delegated-result",
+   "expect": "accept",
+   "why": "consumer-level: delegation shape present (Withdraw-purpose redeemer, withdrawals entry) and the claimed result equals the computed result, so computation_withdrawal_wrapper passes (merkelized-validator.ak:104-111); artifact accepts every spend",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 1 [B #73737373737373737373737373737373737373737373737373737373], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5, I 15], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-no-delegation",
+   "expect": "reject",
+   "why": "consumer-level: no withdrawals entry, so get_withdraw_scripts_redeemer_at fails and no delegation check runs (merkelized-validator.ak:53-77); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5, I 15], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-key-credential-side",
+   "expect": "reject",
+   "why": "consumer-level: withdrawals entry carries a key credential, failing the Withdraw(Script(staking_validator)) purpose match (merkelized-validator.ak, via utils.ak:24); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [(Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b], I 0)], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5, I 15], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use"
+}

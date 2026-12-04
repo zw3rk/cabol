@@ -1,0 +1,50 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MANY-VARS.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-FIELD1 PIC 9(10).
+       01 WS-FIELD2 PIC 9(10).
+       01 WS-FIELD3 PIC 9(10).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 CONTRACT-DATUM.
+          15 FIELD1 PIC 9(10).
+          15 FIELD2 PIC 9(10).
+          15 FIELD3 PIC 9(10).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    CREATE MANY TEMPORARY VARIABLES TO TEST NAMING. LINKAGE
+      *    items are read-only (CBL-57), so copy them into
+      *    WORKING-STORAGE first and compute on the copies.
+           MOVE FIELD1 TO WS-FIELD1.
+           MOVE FIELD2 TO WS-FIELD2.
+           MOVE FIELD3 TO WS-FIELD3.
+           COMPUTE WS-FIELD1 = WS-FIELD1 + 1.
+           COMPUTE WS-FIELD2 = WS-FIELD2 + 2.
+           COMPUTE WS-FIELD3 = WS-FIELD3 + 3.
+           COMPUTE WS-FIELD1 = WS-FIELD1 + WS-FIELD2.
+           COMPUTE WS-FIELD2 = WS-FIELD2 + WS-FIELD3.
+           COMPUTE WS-FIELD3 = WS-FIELD3 + WS-FIELD1.
+      *
+           IF WS-FIELD1 > WS-FIELD2
+               IF WS-FIELD2 > WS-FIELD3
+                   REJECT
+               END-IF
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT MANY-VARS.

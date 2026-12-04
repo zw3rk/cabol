@@ -1,0 +1,16 @@
+' Purpose line copied from test/family/locked_fc01/family_vesting_claim.abas
+' (`SPENDING CONTEXT Ctx`). No existing AdaBasic program declares rewarding.
+' ABAS-XR-CORE requires WITH PAYLOAD AS a record and a REWARD_* leg.
+CONTRACT RewardGate
+TARGET PlutusV3
+TYPE RewardPayload AS RECORD
+  PayTo AS Credential
+END TYPE
+VALIDATOR Claim
+    REWARDING CONTEXT Ctx
+    WITH PAYLOAD AS RewardPayload
+        REQUIRE REWARD_PAYS_TO_KEY(PaymentKeyHash("72727272727272727272727272727272727272727272727272727272"))
+        ACCEPT
+    END WITH
+END VALIDATOR
+END CONTRACT

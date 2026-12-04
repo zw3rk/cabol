@@ -1,0 +1,43 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-060.prefail.json
+unit: CU-060-pyth-crosschain-cardano-components  corpus-row: CC-0060
+oracle: {"repo": "pyth-network/pyth-crosschain", "commit": "465e8dcb5592c57b4909a6cb933d58d6d6b50a43", "path": "lazer/contracts/cardano/validators/pyth_price.ak", "note": "pinned commit unfetchable from GitHub (404); logic confirmed against HEAD main 2026-11-24 (publish trivially accepts RegisterCredential; withdraw verifies wormhole sigs over reference state + active script, incl. test vectors validate_single_price/validate_multiple_prices) + LIMITATIONS.md pascard quotes"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PythCrosschainCardanoComponents
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-060.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-spend-anything                      expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS: no spend arm exists (publish/withdraw only, else fail; pyth_price.ak, HEAD main); artifact accepts — MISMATCH proves fail-open on spending
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-spend-withdraw-shaped               expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS: withdrawals do not select a spend arm (source has none); artifact accepts — MISMATCH proves fail-open
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row accept-withdraw-valid                      expect=accept default=reject o1=reject MISMATCH
+  why: source accepts a withdraw with valid wormhole-signed price updates + active script (test validate_single_price, pyth_price.ak); artifact rejects (SpendingScript cast fails) — MISMATCH proves vacuous on gov purposes
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-060/prog-default.uplc:14:92: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-060/prog-o1.uplc:289:113: Evaluation error: Encountered error term
+row accept-publish-valid                       expect=accept default=reject o1=reject MISMATCH
+  why: source publish accepts any RegisterCredential certificate (pyth_price.ak publish: expect + True); artifact rejects (cast fails) — MISMATCH proves vacuous
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-060/prog-default.uplc:14:92: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-060/prog-o1.uplc:289:113: Evaluation error: Encountered error term
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-spend-anything mismatch (default=accept o1=accept)
+  - row reject-spend-withdraw-shaped mismatch (default=accept o1=accept)
+  - row accept-withdraw-valid mismatch (default=reject o1=reject)
+  - row accept-publish-valid mismatch (default=reject o1=reject)

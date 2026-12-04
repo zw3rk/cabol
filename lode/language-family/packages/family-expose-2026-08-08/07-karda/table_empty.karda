@@ -1,0 +1,12 @@
+% Karda example — empty table (no ROWs).
+%
+% A TABLE with zero ROWs is a well-formed program. The residual walks an
+% empty list, so sum = 0 and any THRESHOLD > 0 rejects on-chain. Useful as a
+% minimal scaffold: the table name and threshold are set, rows are added
+% later by editing the file.
+%
+%   karda compile examples/karda/table_empty.karda -o /tmp/empty.uplc
+%   karda eval   examples/karda/table_empty.karda              # -> Failure
+
+TABLE empty_table
+THRESHOLD 1

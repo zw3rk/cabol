@@ -1,0 +1,13 @@
+c8f6154813eb1a734b3d68755ff44926d554d156f350f24700b1b2152cb14b69  examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.karda
+8d9e67ad7d5c90194d0452b4b8940129b3c21dda5f61b790cd8d857893a0903d  examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/SOURCE.md
+b09fbda9f4ce633bf7fa9dbf54ff6863904a416951b0eb9f55c9d6bf3de37fd3  examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/LIMITATIONS.md
+9f6fc191ea261ffe1d08af495db2c302abdb3f8468dcb7d07276c401303e3cff  examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+3d68e94d395b8fee5572b2fb879448c9edbb7a92de50540e3709e8468b046cef  examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.karda
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/marketplace.py
+85ab9e9e0cf3b2b1238e5ac4ed0374be865d123510958878375445dbcc99291f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/LICENSE.txt

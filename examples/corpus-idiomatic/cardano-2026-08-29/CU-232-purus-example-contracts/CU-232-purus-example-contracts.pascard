@@ -1,0 +1,109 @@
+(**
+   unit-id: CU-232-purus-example-contracts
+   corpus-row: CC-0232
+   source-repo: mlabs-haskell/purus
+   source-commit: f4d50126ecccb92cf4d939f0c0a18dc5294c4692
+   source-path: tests/purus/passing/CoreFn/Validator/Validator.purs
+   source-sha256: c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d
+   license: BSD-3-Clause
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w6-cu-232-pascard
+   reviewer: queued
+
+   Purus example contracts under the locked PasCard surface, shell 2
+   of style-guide PAS-17 (params before purpose, no era clause; the
+   CU-019 typed-const arrangement). Subject choice: the pinned file
+   is the validator source of a Purus (PureScript-to-Plutus) CoreFn
+   compiler test (the sibling output/ directory holds the test's
+   compiled products). Its whole on-chain policy is one signer leg:
+   equalsPKH (purs:39-40) compares two PubKeyHash by underlying
+   ByteString equality, validateIfSignedBy (purs:42-48) deserializes
+   the script context (Prim.deserializeScriptContext), destructures
+   ScriptContext and TxInfo, and admits when
+   anyList (equalsPKH pkh) signatories; validate (purs:50-53) pins
+   pkh = PubKeyHash (Builtin.encodeUtf8 "woop"). Datum and redeemer
+   are ignored (_ _). That policy renders here as
+   require Context.Tx.SignedBy(owner): the same membership predicate
+   (some tx signatory equals the pinned key) over the surface's
+   implicit context plumbing.
+
+   Purpose `spending` is inferred from the three-positional-BuiltinData
+   (datum, redeemer, script context) validator shape; the source
+   names no purpose explicitly (CU-148 posture).
+
+   The pinned key has no literal on this surface: Builtin.encodeUtf8
+   "woop" is the 4 bytes 776f6f70 - a compiler-test stand-in, not a
+   key hash - and locked-surface PaymentKeyHash literals carry all 56
+   hex digits (Phase 8 LD-P3). Datum relocation (the CU-032/CU-148
+   move) would change the policy - the source ignores the datum, so
+   the key would move from deployment configuration to output-datum
+   configuration - so the PAS-21(3) disclosed placeholder applies:
+   const owner is an instantiation placeholder, NOT a source value;
+   no key hash is invented; the source's own bytes (776f6f70) are
+   recorded here. The source binds the same key as the where-name
+   pkh (purs:53); owner is the campaign's allowed-spender const name
+   (CU-019:40, CU-039:66) - a relabel with no ABI effect.
+
+   Recorded capability gaps (never silences): named helper functions
+   and where-bindings (equalsPKH / validateIfSignedBy /
+   validate, purs:39-53) have no locked-surface form (PAS-15(7));
+   their bodies are inline-expressible and are fully covered by the
+   single SignedBy membership check. Constructor-pattern
+   destructuring with where-bindings (ScriptContext cxt / TxInfo
+   info / info.signatories, purs:45-48) and the anyList traversal
+   are likewise subsumed by Context.Tx.SignedBy over the bound
+   context. The source's commented-out sketch block (not, foo, go,
+   aTest list/map unfolding helpers, purs:6-38) is inactive test
+   scaffolding, not policy - untranslated.
+
+   Net acceptance relation vs the source (PAS-19): FAITHFUL on the
+   decided no-realistic-transaction-difference ground (r29 N6). The
+   source's pinned key is the 4-byte encodeUtf8 "woop" (776f6f70),
+   which has no 28-byte PaymentKeyHash form — so the source is
+   unsatisfiable on the ledger: no ledger transaction can carry a
+   4-byte signatory, and every realistic transaction is rejected on
+   both sides. The artifact's pinned key is the all-zero placeholder,
+   which accepts zero-signed spends that the source rejects; off the
+   ledger the two differ in opposite directions (a woop-signed
+   battery fiction is accepted by the source and errors here, since a
+   4-byte signatory fails the surface key decode; a zero-signed spend
+   is accepted here and rejected there). Every accepting path is
+   guarded by the signature require (fail-closed on a missing
+   signature); no source leg is dropped (battery r31-batteries/CU-232.json
+   rows accept-owner-signed, accept-owner-signed-datum-present,
+   reject-missing-signature, reject-wrong-signer, reject-mint-purpose,
+   reject-reward-purpose). (Lane l88 r31, review r30
+   N4: the retired "both accept exactly the pinned-key transactions"
+   wording is withdrawn.)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-232-purus-example-contracts
+    (pinned pluc, default and -O1).
+    lane l88 r31 (2026-11-25): N4 why-label fix — accept rows state the
+    source rejection honestly (dual-signing is value-proven impossible:
+    a 4-byte signatory errors the surface key decode); N6 header
+    wording (original unsatisfiable on the ledger). r31 battery
+    r31-batteries/CU-232.json verifies 6/6 at default and -O1.
+*)
+program PurusExampleContracts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  owner: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, owner));
+  accept
+end.

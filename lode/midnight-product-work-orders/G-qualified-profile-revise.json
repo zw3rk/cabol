@@ -1,0 +1,27 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "G-qualified-profile-revise",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-profile-revise-20261003",
+  "branch": "midnight/product-walkthrough-profile-revise-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html",
+    "USAGE.md",
+    "docs/DEPLOYMENT.md",
+    "scripts/test/midnight_product_walkthrough.py",
+    "lode/midnight-product-work-orders/G-qualified-profile-revise-result.json"
+  ],
+  "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-1.json",
+  "rawReviewSha256": "1976293c4eaa29fab9b39f8beb87d3d084401d3e0e38830ae7c6ff539a6be20a",
+  "objective": "Correct G-QUALIFIED-01: every current devnet describe recipe selects board-profile.json explicitly, matching accepted harness. Add paired guard before fix, preserve historical report/source and all16 existingtestmethods.",
+  "constraints": [
+    "Read raw review before edits. New task worktree only, exactACL, no source/runtime/Make/SDK/profile/schema/historicalREPORT/source changes, no privatefiles/wallet/proof/network/Nix/nativebuild/preview bypass/nestedagents/fallback/push.",
+    "TDD add new smallest positive/negative describe-profile guard(s) before/with adding --profile board-profile.json to exact three executable recipes. Preserve all16 existing methods AST-identically, assertions/fixtures/deadlines. Test removedprofile control and correctprofile actualcurrent docs, not simplyshellsyntax.",
+    "Use bounded60+10 static/parser oldcaptured nativeonly. Validate source/REPORT bytes and AST preservation. No inherited wider acceptance; capturedinstalleddevnet qualification remains same12/18/42. Clear manualrepair/clientflow alreadyremoved; no new runtimebehavior or mainnet/preprod claim.",
+    "Semantic docs/guard commit then separate result commit preciseRED/GREEN/limits. Freshnon-author rereview required."
+  ]
+}

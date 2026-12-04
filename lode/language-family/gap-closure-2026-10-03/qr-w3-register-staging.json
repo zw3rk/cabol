@@ -1,0 +1,56 @@
+{
+ "cabol": [
+  {
+   "lane": "QR-cabol",
+   "applied_as": "CBL-33"
+  },
+  {
+   "lane": "GB-cabol",
+   "applied_as": "CBL-34 (renumbered from drafted CBL-33; 3 self-refs)"
+  },
+  {
+   "lane": "XR-cabol",
+   "applied_as": "CBL-35 (renumbered from drafted CBL-34; heading self-ref)"
+  }
+ ],
+ "pascard": [
+  {
+   "lane": "QR-pascard",
+   "applied_as": "PAS-05 (amended)"
+  },
+  {
+   "lane": "XR-pascard",
+   "applied_as": "PAS-24 (as drafted)"
+  }
+ ],
+ "karda": [
+  {
+   "lane": "QR-karda",
+   "applied_as": "KRD-22"
+  },
+  {
+   "lane": "XR-karda",
+   "applied_as": "KRD-23 (as drafted)"
+  }
+ ],
+ "cardalog": [
+  {
+   "lane": "QR-cardalog",
+   "applied_as": "CLG-21"
+  },
+  {
+   "lane": "XR-cardalog",
+   "applied_as": "CLG-22 (as drafted)"
+  }
+ ],
+ "adabasic": [
+  {
+   "lane": "QR-adabasic",
+   "applied_as": "ABA-27"
+  },
+  {
+   "lane": "XR-adabasic",
+   "applied_as": "ABA-28 (as drafted; round-2 review-ACCEPTed)"
+  }
+ ]
+}

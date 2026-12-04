@@ -1,0 +1,36 @@
+# SHA256SUMS — W2 round-1 senior review, cell CU-018-cardano-foundation-template-escrow-scalu x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; dispatch date 2026-09-22 (session ran 2026-09-26 host time)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc72c54f25a4438a6d71754546eabaf98
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl / units.jsonl pinned as READ ONLY (audited for header<->ledger consistency per ABA-24(2) and the W1-r1/W2-r1 precedent); integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT; a6_confirmed true; recommended recording: accepted-pending-route) ---
+5e0cceaa9fb2a3953482dd35bcadff986ae88bde7e13e6203358b3b36754af78  examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md + units.jsonl) ---
+0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/escrow/fullstack/scalus/EscrowValidator.scala
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+# --- pinned Scalus library file cited for boundary grounding (READ ONLY; never executed; isSignedBy :1093-1094, getAdaFromOutputs :1242-1244, getAdaFromInputs :1268-1270 verified line-exact) ---
+4a55e6c746833adcb03f9df57bbd17911be3fae66c1d7f84e50189f84c8a7726  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v3/Contexts.scala
+# --- unit companions as reviewed (audited, not credited as proof) ---
+a8a692fb1e0e86123ea123a67aa1da4fd390eb4d73ce7592fd43d267f24b308d  examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/SOURCE.md
+76011f0a5689fe063c245b3a69ac4ffbb31874105c2c19aa0c00ad741f331bdf  examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/LIMITATIONS.md
+eea983f8c7d8211019ea3f2162674a308b73ebb6f067681647c9e371e36ef1ce  examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited (CU-017 fail-closed ladder, ABA-22 DO; CU-040 comment-documented signature legs; CU-008 ConfigV1 collision disclosure) ---
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+bc6798de5740226e944c90fd2c9528f302e5673a890a376300ba1feb743735c4  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.abas
+f98330ab0bb737101423f784cf93b4ef6bdaf771b2255f41a3a201c7f6cc0733  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.abas
+# --- precedent dossiers cited for the S-1/O-1 dispositions (W1-r2 CU-040 final; W2-r1 CU-006 same-wave same-disposition) ---
+3a9eaf982d886d69f613f210a20de7455acf4f7fed005bb80418fc85eebc6f1b  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-040-cardano-foundation-template-vault-scalus-adabasic/REVIEW.md
+4912f4202dbe578dc1cf4a3fe451d88c34d3d831935dd364270f7cc266f2362a  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-006-cardano-foundation-template-auction-scal-adabasic/REVIEW.md
+# --- corpus catalogue row source (CC-0018; READ ONLY) ---
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl
+# --- campaign ledgers as read (READ ONLY) ---
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+# --- this dossier ---
+05704ae648b144a5a7a737ca2508cf95288bce41b3fcc66fed67dd5386ef7eb4  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-018-cardano-foundation-template-escrow-scalu-adabasic/REVIEW.md

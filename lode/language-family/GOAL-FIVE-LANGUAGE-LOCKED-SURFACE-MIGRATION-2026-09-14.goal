@@ -1,0 +1,555 @@
+Complete the locked five-language surface implementation and migrate the full
+supported in-repository language corpus. The target languages are CABOL,
+PasCard, AdaBasic, CardaLog, and Karda. Continue autonomously through design
+freeze, dependency and corpus census, bounded TDD implementation, independent
+review, controlled integration, complete corpus migration, route retirement,
+artifact evidence, and final verification. Never push or deploy.
+
+CURRENT STEERING — 2026-09-18 (controller, user-directed; S1 closed)
+
+Stop the Stage 0 reject mill. Cancel P25, A48, and K33. Do not write
+“complete previous review” reds. Do not dispatch Luna onto unmeasured or
+unbounded red work orders. Finite reds follow
+lode/language-family/locked-surface-migration-2026-09-14/FINITE-RED-PROTOCOL-2026-09-18.md.
+
+PasCard host-evidence seam S1 is done. Do not re-review or enlarge it.
+- Design: 5d256c2eb
+- Red: bc0ff695b ACCEPT ffd9c79b5
+- Green: 61feced ACCEPT e2d9b09ac (src/ocaml_inventory.ml constructor payload)
+
+The user directed Codex to resume this goal. Host-evidence TDD is not a
+substitute for the goal. Continue autonomously at the goal's real next work:
+
+1. Stage 0 exit: locked FC01 fixture drift checks, and every live source
+   consumer has an owner and disposition. Exact open dependencies are
+   allowed. Do not omit a row. Do not invent a 100-leaf red to close a row.
+2. Stage 1 shared substrate (controller ACL only).
+3. Five locked FC01 verticals from test/family/locked_fc01/, byte-for-byte
+   with PHASE8-DESIGN-ACTIONS.html, through each language's public route.
+4. Then corpus migration FC00–FC07 and remaining supported sources.
+
+Held-test packet stays unapplied. CABOL R19 stays accepted and frozen.
+Never push. Isolated worktrees; one writer per language; no controller
+frontend implementation.
+
+MISSION AND COMPLETION BOUNDARY
+
+Implement every locked language and boundary decision in:
+
+lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+
+The five FC01 source blocks in that document are byte-for-byte locked. They are
+the first vertical acceptance milestone. Do not change their spelling, reorder
+their declarations, insert decoder boilerplate, or replace them with generated
+or equivalent-looking source. Preserve the native syntax and behavior of each
+language. Prevent cross-language syntax, comments, control flow, entry forms,
+property names, or hidden compiler conventions from leaking between languages.
+
+Then migrate the complete supported in-repository corpus. This includes FC00
+through FC07, all supported variants, standalone examples, copybooks, embedded
+test source, fixtures, diagnostics, public command routes, installed clients,
+goldens, generated family evidence, documentation, and editor consumers. FC01
+does not replace refund, cancel, minting, governance, or other non-claim
+contracts. Every migrated program preserves its approved purpose, ABI, policy,
+malformed-input behavior, and native language character.
+
+This goal does not absorb the separate external 240-row Cardano corpus porting
+programme. It covers sources and product behavior already supported or claimed
+inside this repository. Do not count historical reviews, receipts, archived
+evidence, or files under a documented legacy fence as live canonical programs.
+
+The user's 2026-09-14 lock authorizes the breaking FC01 surface replacements
+recorded in the authority document. The user's 2026-09-15 direction confirms
+that none of these languages or routes has been released and that backward
+compatibility is not required. Replace old syntax, APIs, fixtures, and routes
+directly. Do not add compatibility aliases, legacy parser branches, adapters,
+or deprecated entry points. Still preserve each supported contract behavior in
+the canonical replacement unless the user separately approves removing that
+behavior. The migration ledger proves this coverage; it does not require the
+old spelling or route to remain executable.
+
+READ FIRST
+
+Before planning, editing, dispatching, or running builds, read fully:
+
+- the global and project agent instructions and every applicable CONTEXT.md;
+- the Phase 8 HTML authority named above;
+- lode/STATE.md, lode/GAPS.md, lode/ROADMAP.md, and the latest session handoff;
+- lode/language-family/LANGUAGE-READINESS.md;
+- lode/language-family/FAMILY-CONTRACT-COVERAGE.md;
+- lode/language-family/SURFACE-RETIREMENT-POLICY.md;
+- examples/family/contracts/FC00-always-accept through FC07-gift-simple,
+  including every SPEC, STATUS, source, variant, and reference document;
+- all live examples and legacy inventories for the five languages;
+- the family coverage, sample parity, driver, receipt, publication, artifact,
+  source-map, installed-client, and frontend test authorities;
+- the current public CLI, parser, checker, planner, compiler, and module APIs for
+  all five languages.
+
+Treat summaries and old completion claims as leads. Verify every fact against
+the tracked tree at the current HEAD. The live state and Phase 8 authority
+override historical language-surface descriptions.
+
+REPOSITORY AND SAFETY LAW
+
+At the start of every campaign turn, record the controller branch, HEAD, git
+status, worktrees, lane tips, and relevant active processes. Preserve unrelated
+dirt, untracked files, build outputs, review packages, and worktree state.
+Never clean, reset, delete, overwrite, or stage unrelated material.
+
+Use task-qualified branches and isolated worktrees. Recheck base ancestry,
+overlap, dirt, active writers, and ACLs before dispatch and integration. Never
+run two writers in one worktree. Never let a language worker edit another
+language's frontend or the controller-owned substrate.
+
+Use Nix and self-documenting Make targets. Add or extend Make targets when a
+durable gate has no driver. Bound every long compiler, evaluator, Dune, Lean,
+PluC, and external-tool command by wall-clock time. Use the repository Lake and
+Blaster timeout wrappers. Never hide long progress behind tail.
+
+Heavy builds and full lane gates run serially under controller scheduling with
+one campaign build lease across all worktrees. Use explicit small Dune job
+limits, normally -j 1, and sequential OUnit runners. Make -j1 alone is not proof
+of serialization when a recipe invokes bare Dune. Inspect the actual recipe and
+add a durable serial driver or configuration when needed. Lightweight
+implementation, source inventory, and read-only review may run concurrently. A
+contended or interrupted timing run is inconclusive. Rerun the smallest affected
+gate after contention drops. Never weaken a semantic, timeout, cleanup, or
+publication assertion to reduce load.
+
+Some root verification targets regenerate tracked family evidence. Run mutable
+generation in controlled candidate space, inspect the complete diff, and keep
+generation separate from qualification acceptance. Record git status before and
+after any such target. A regenerated row is candidate evidence until its source,
+route, artifact, and review gates accept it.
+
+Make semantically meaningful local commits after bounded work packages and
+review fixes. Do not add agent attribution trailers. Never push upstream.
+
+MODEL, LANE, AND OWNERSHIP LAW
+
+For this goal, use gpt-5.6-luna as the implementation and inventory workhorse.
+This direct user instruction supersedes the older Astra-only provider override
+for work dispatched under this goal. It also supersedes older instructions that
+assign CABOL frontend implementation to the controller, require GLM
+middle-manager dispatch, require Sol review, or use retired shared frontend
+worktrees. Use only Luna and Astra under this goal. Do not dispatch GLM, ZCode,
+zrun, Sol, or another model provider. This changes provider and role selection
+only. It does not expand API, test,
+artifact, or removal approval; authorize a push; lift Wave 6; qualify PREP_CEK;
+or change any other active safety or qualification boundary.
+
+Create five persistent logical Luna lanes, one per language:
+
+- CABOL;
+- PasCard;
+- AdaBasic;
+- CardaLog;
+- Karda.
+
+Each lane gets a task-qualified isolated worktree, branch, frozen work order,
+exact write ACL, base commit, positive and negative tests, focused Make target,
+and integration gate. The language lane owns its complete native vertical:
+source handling, parser, AST, resolver, checker, language-owned IR, formatter,
+diagnostics, native modules or libraries, public product routes, tests, and
+assigned corpus. It may request a controller dependency but may not implement
+outside its ACL.
+
+The controller owns shared kernel and backend interfaces, common typed-boundary
+operations, ABI descriptors, artifact and source-map infrastructure, migration
+registry, work orders, build scheduling, integration, and status updates. The
+controller must not implement language frontend work in its checkout.
+
+The runtime permits the controller plus three active workers. Keep up to three
+independent Luna language lanes active concurrently. Run the five logical lanes
+in two overlapping waves, immediately filling a free worker slot with the next
+dependency-ready lane. Preserve one lane identity and worktree per language
+across follow-up packages. Do not serialize independent frontend reading,
+coding, or review preparation merely because heavyweight tests are serialized.
+Free or reserve one slot before an Astra decision is due.
+
+Use fresh gpt-6-astra agents at high or xhigh reasoning for hard architecture,
+semantic questions, language fidelity, trust boundaries, and independent code
+review. A Luna worker cannot accept its own work. The controller cannot replace
+the required independent Astra review with a local summary.
+
+An Astra reviewer inspects an immutable candidate commit or exact commit range.
+The owning lane does not continue changing that candidate while review is in
+progress. A material review fix, conflict resolution, or integration edit
+invalidates the affected conclusion and requires focused re-review.
+
+LOCKED LANGUAGE LAW
+
+- CABOL keeps idiomatic COBOL divisions, LINKAGE SECTION, levels, positional
+  data descriptions, TAG, FILLER, USAGE, OCCURS DYNAMIC, OPTIONAL and OMITTED,
+  and explicit procedural branches. The locked tagged linkage is the purpose
+  evidence. Do not require SCRIPT-PURPOSE beside it. Do not generate a hidden
+  decoder preamble.
+- PasCard stays Pascal. It uses units through uses, a typed params entry, normal
+  declarations and assignments, checked as expressions, begin/end blocks, and
+  ordered terminal cast failure. Do not add a policy DSL or implicit narrowing.
+- AdaBasic stays BASIC. TARGET, USES, the ordinary VALIDATOR header, the
+  purpose-constrained SPENDING CONTEXT declaration, general typed DIM
+  initialization from Ctx.Datum, typed properties, IN, comparison, REQUIRE, and
+  ACCEPT are explicit checked constructs. The user's 2026-09-16 revision in the
+  HTML authority supersedes the earlier purpose-first validator and special
+  DATUM declaration. Do not infer roles from variable spelling or recognize
+  FC01 statement text.
+- CardaLog stays Prolog. Modules, imports, predicate indicators, directives,
+  compound-term head matching, conjunction, ordinary clause alternatives,
+  logical failure, ground arithmetic, and declared traversal bounds retain
+  Prolog meaning. Do not replace them with Mercury declarations or a line DSL.
+- Karda stays a restrained q/K language. Preserve slash comments, symbols,
+  dictionary indexing, lambdas, bracket application, projection, Boolean atoms,
+  semicolon sequencing, imported nominal layouts, explicit combinator use, and
+  explicit export registration. Do not privilege module, function, binding, or
+  field-path names in the compiler.
+
+All five languages compile the locked FC01 source through one public frontend
+to one raw Plutus V3 Data argument and actual UPLC Unit on success. Each
+frontend owns its native boundary checks and failure control flow. Shared
+lowering consumes explicit checked evidence. It does not infer purpose, datum
+presence, codecs, fields, bounds, modules, entry points, or roles from names.
+
+ACTION PACKAGE MAP
+
+Keep a machine-checkable row for each of the 21 Phase 8 action IDs. Copy its
+acceptance rule from the authority, assign its owner and work package, and bind
+it to tests, implementation commits, Astra review, integration evidence, and
+final status. A disposition label or linked work order alone cannot close an
+action.
+
+- FAM-1: one forward parser and checked public route per language.
+- FAM-2: one typed identity rule expressed through native syntax.
+- LD-C1: explicit CABOL fixed/free source format and correct columns.
+- LD-C2: declared CABOL SET target classes and explicit false values.
+- LD-C3: the locked inline tagged positional LINKAGE boundary.
+- LD-C4: one canonical CABOL builtin spelling per invocation form.
+- LD-C5: immediate EXIT PERFORM from the innermost loop.
+- LD-C7: deterministic containing-source then explicit-path COPY resolution.
+- LD-P2: one Pascal type section with no route selection by declaration.
+- LD-P3: explicit typed PasCard payment-key identities.
+- LD-P4: canonical inclusive Pascal subranges.
+- LD-A2: unsupported AdaBasic lowering fails during checking at its span.
+- LD-A3: the locked English-like boundary and typed BASIC expressions.
+- LD-A4: optional ELSE with mandatory END IF.
+- LD-D1: a bounded typed policy Horn subset in ordinary Prolog form.
+- LD-D2: CardaLog plan and compile consume one checked canonical plan.
+- LD-D3: CardaLog modes and determinism remain separate declarations.
+- LD-D4: typed pkh/1 terms while ordinary Prolog atoms remain atoms.
+- LD-K1: an honest documented q/K subset.
+- LD-K2: one canonical Karda array parser and retired-route refusals.
+- LD-K3: explicit typed validator composition around pure Karda policy logic.
+
+TDD AND EVIDENCE LAW
+
+Use red -> green -> refactor for each implementation package. Add the smallest
+meaningful positive and negative tests before or with the change. Every bug or
+regression gets a failing-case test and a correct-case test when a seam exists.
+Do not rewrite tests to accept broken behavior. When an intentional locked
+syntax migration changes a test, preserve its semantic assertion and record why
+the syntax or expected presentation changed.
+
+Test the exact checked-in human source through public parse, check, format,
+plan, explain, compile, and run paths that the product exposes. Test a clean
+installed compiler outside the repository working directory. Do not count
+direct AST construction, host registration, filename or comment dispatch,
+exact-source switches, expected-result tables, generated source, library-only
+calls, or a dispatcher exit code as language support.
+
+Retain emitted artifacts and run frozen raw Data vectors against them. A source
+interpreter or plan result alone is insufficient. Bind evidence to source and
+module hashes, exact commands, toolchain identity, artifact hashes, source maps,
+and verdicts. Failed compilation or publication creates no partial bundle,
+preserves previously published files, and cannot report an older bundle as the
+result of the failed attempt.
+
+Freeze semantic expectations independently before implementation. Agreement
+among all five outputs is valuable but cannot be the sole oracle because they
+share substrate and backend code. Use specification-derived outcomes and
+independent reference evaluation where available. Never use a host expected-
+answer table or one frontend as the hidden runtime oracle.
+
+STAGE 0 - FREEZE STATE AND BUILD THE MIGRATION LEDGER
+
+1. Record controller and worktree state and verify the Phase 8 authority commit.
+2. Extract the five locked FC01 blocks into byte-for-byte source goldens. Add a
+   drift gate between the HTML authority and those fixtures.
+3. Pin the exact Plutus V3 representation revision and the tag, arity, field,
+   primitive, interval, Maybe, list, TxOutRef, and result conventions it uses.
+4. Build one retained machine-readable migration ledger. Extend an established
+   family registry when it can preserve all required fields; add only the
+   smallest new machine file otherwise.
+5. Give every live source or source consumer one row. Record old source bytes
+   and hash, selected route and public invocation, purpose and ABI, positive and
+   negative behavior, replacement and dependencies, required grammar features,
+   owner, work order, baseline evidence, replacement evidence, and disposition.
+6. Include live examples, FC00-FC07 variants, copybooks, embedded source strings,
+   fixtures, installed clients, public commands, format and diagnostic snapshots,
+   audit/plan/explain output, UPLC/CBOR/source-map goldens, family evidence JSON,
+   documentation, and editor/LSP consumers.
+7. Classify each row as supported-positive, supported-negative, legacy migration
+   input, historical evidence, or approved removal. A working positive cannot
+   become only a retirement-error test.
+   supported-negative means source intentionally refused during parsing or
+   checking. A well-formed validator that rejects a runtime vector remains a
+   supported program requiring compilation and retained-artifact execution. Its
+   rejecting vectors must not become source-retirement diagnostics.
+   Record a separate corpus role for every top-level example: canonical family,
+   native showcase, fixture-only, deprecated or duplicate, or unexplained.
+   Resolve every unexplained row before completion.
+8. Freeze five language work orders and one controller substrate work order from
+   the audited dependency closure. Include all AST interface and exhaustive
+   consumers. Do not use a guessed closed file list.
+
+Exit Stage 0 only when the locked fixtures have drift checks and every known
+source consumer has an owner and disposition. The ledger may record an exact
+open dependency. It may not omit a difficult source.
+
+STAGE 1 - SHARED PREREQUISITES
+
+The controller implements only shared substrate under TDD:
+
+1. Checked constructor, positional-field, scalar, byte-length, list, Maybe,
+   purpose, and result operations with source-origin evidence.
+2. Distinct effects for terminal rejection, CardaLog logical failure, CABOL
+   optional branching, and successful UPLC Unit.
+3. Complete list-element validation that continues after an early membership
+   match and adds no undeclared numeric cap.
+4. Generic versioned module and nominal-type evidence, codec layouts, and
+   checked views. A view can compute on access without compiler recognition of
+   a source field-path spelling.
+5. A checked-IR contract for resolved functions, application, projection, and
+   specialization evidence. Karda owns its function checker and specialization.
+   CardaLog owns clause resolution, modes, determinism, and scheduling.
+6. Product module contracts and ownership for PlutusV3, VestingDatumV1,
+   cardano_plutus_v3, and vesting_datum_v1, including search order, aliases,
+   duplicate/cycle behavior, nominal identity, build, install, and clean-client
+   lookup.
+7. End-to-end arbitrary-precision ledger integers. No decode, IR, lowering,
+   evaluator, optimizer, serializer, or source-language boundary may narrow
+   POSIX time through a host-sized integer.
+8. Exact FC01 validation operations: ScriptContext tag 0 and arity 3; TxInfo tag
+   0 and arity 16; deep validity field 7 and signatories field 8; opaque unused
+   TxInfo fields; raw redeemer; Spending tag 1 and arity 2; complete TxOutRef
+   with direct 32-byte TxId and integer index; exact Just/Nothing; VestingDatum
+   tag 0 and arity 2; 28-byte key; arbitrary-precision deadline.
+
+Run focused substrate gates. Then obtain a fresh Astra xhigh architecture and
+correctness review of the complete Stage 1 package. Give the reviewer the clean
+base, full diff, tests, commands, and Phase 8 authority. Fix findings and repeat
+review until clear before dependent frontend integration.
+
+STAGE 2 - FIVE LOCKED FC01 VERTICALS
+
+Run the five Luna language lanes in two overlapping waves. Each lane must:
+
+1. Add red parser and checker tests for its exact locked block and distinguishing
+   foreign-language constructs.
+2. Implement lexical rules, grammar, untyped AST, located diagnostics, formatter,
+   and explain or AST output required by that block.
+3. Implement native module/import resolution, qualification, exports, aliases,
+   nominal type identity, missing/ambiguous/conflicting-name errors, and clean
+   installed module loading.
+4. Implement types, exact representations, bounds, flow dominance, effects, and
+   supported-lowering admission without name-based magic.
+5. Emit the explicit shared checked IR with source origins and connect lowering
+   only after the frontend has supplied complete evidence.
+6. Complete public parse, check, format, plan, explain, compile, run, installed
+   client, diagnostic, source-map, and atomic publication behavior used by FC01.
+7. Migrate the current FC01 claim source, embedded FC01 tests, expected
+   diagnostics, and current README/SPEC/STATUS claims. Preserve the separate
+   refund path in the migration ledger for a later supported-corpus package.
+8. Run focused lane tests under controller scheduling and make a clean,
+   semantically meaningful lane commit.
+
+After each language vertical is a reviewable package, run a fresh Astra high or
+xhigh review in a cleared context. Review exact language fidelity, public-route
+truth, absence of implicit magic and cross-language leakage, checked boundary
+semantics, malformed Data, control-flow effects, source origins, tests, and
+artifacts. The Luna lane fixes every accepted finding in its worktree. Repeat
+until clear. Do not merge an unreviewed or conditionally rejected lane.
+
+STAGE 3 - CONTROLLED FC01 INTEGRATION
+
+Integrate one reviewed language lane at a time. Before each integration verify
+base ancestry, commit identity, ACL, dirt, overlap, and focused results. After
+each integration run the smallest affected substrate, frontend, and family
+tests. Keep heavy gates serialized.
+
+After all five lanes integrate, run the complete locked FC01 conformance matrix
+from the Phase 8 authority. Compile the exact human fixtures through installed
+public compilers. Retain artifacts and execute shared positive, negative,
+wrong-purpose, Nothing, malformed datum, malformed TxOutRef, byte-length,
+signer-list suffix, open/closed/infinite/malformed interval, arbitrary-precision,
+and Unit-result vectors.
+
+Obtain a fresh Astra xhigh integrated review of the shared substrate plus all
+five FC01 verticals. Fix findings in their owning lane or controller package,
+rerun affected gates, and repeat review until clear. FC01 success does not
+complete this goal. Retire an older route after the migration ledger proves
+that every supported behavior and source consumer it owns has moved to the
+canonical replacement.
+
+STAGE 4 - COMPLETE THE SUPPORTED CORPUS
+
+Use the migration ledger to create bounded follow-on work packages. Run
+independent language packages concurrently when dependencies allow. Keep the
+same five Luna lane identities and isolated worktrees.
+
+1. Design and implement every supplemental construct required by supported
+   FC00-FC07 and standalone programs before removing its old route. Open
+   decisions in the Phase 8 authority block only their dependent migrations.
+2. Re-author supported sources in native language form. Do not transliterate a
+   common DSL or borrow another language's comments, declarations, calls,
+   properties, patterns, or control flow.
+3. Preserve claim, refund, cancel, minting, other purposes, values, hashes,
+   bounds, collection behavior, and policy-specific malformed inputs.
+4. Exercise every replacement through all affected public commands and clean
+   installed clients. Preserve source sensitivity and reject hidden dispatch.
+5. Regenerate format, diagnostic, plan, explain, audit, UPLC, CBOR, and
+   source-map goldens only through their named public compiler or generator.
+   Never hand-edit generated output to make a gate pass.
+6. Refresh family sample parity, contract coverage, cell evidence, source
+   inventories, documentation, and site material through their owning
+   generators. Preserve archived reviews, receipts, and historical snapshots.
+7. Give supported negative and legacy migration inputs stable located
+   diagnostic-only evidence. Prove that they cannot publish artifacts.
+8. If generated site material changes, run source-drift, HTML parse, JavaScript,
+   internal-link, keyboard, reduced-motion, mobile and desktop layout, and real
+   browser visual checks appropriate to the changed pages. Inspect rendered
+   source and labels for escaping, clipping, and stale claims.
+
+Treat one parser-to-artifact feature vertical, one language's FC00-FC07 tranche,
+one module system, one corpus tranche, or one route-removal set as a large work
+package. After each large package, run a fresh Astra review before dependent
+work continues. Astra may require work-order, test, or internal-interface
+adjustments that preserve the locked source, public interfaces, boundary
+behavior, validation profile, and failure semantics. Record implementation
+decisions in the existing status system. Neither reviewer nor controller may
+revise a locked contract to accommodate an implementation. Any required change
+to a locked contract goes to the user with exact evidence.
+
+STAGE 5 - ROUTE RETIREMENT
+
+Remove each obsolete public route after every supported positive behavior it
+owns has a passing canonical replacement or an expressly approved removal.
+Backward-compatible aliases and adapters are not required. Retained negative
+and legacy inputs need passing diagnostic-only evidence. Historical evidence
+remains historical and does not count as a replacement.
+
+For every language:
+
+1. Prove that all public parse, check, format, plan, explain, compile, and run
+   commands select one native parser and checker by explicit language choice.
+2. Remove or seal token scanners, filename switches, comment switches,
+   declaration switches, exact-policy recognizers, fallback compilers, and
+   direct product lowerers that bypass the canonical checked route.
+3. Keep a migration reader only when its diagnostic is needed to prove that an
+   old source cannot reach compilation or publication. Otherwise remove it.
+4. Break obsolete installed APIs directly and migrate every in-repository
+   client to the one canonical interface. Do not retain compatibility wrappers.
+
+Run an Astra xhigh review before the first route removal and after the complete
+route-retirement package. Review the migration ledger, replacements, removals,
+negative inputs, public entry graph, publication behavior, and source-route
+tests. Fix findings before final qualification.
+
+STAGE 6 - FINAL VERIFICATION AND HANDOFF
+
+Run focused gates after each commit. At the end run the complete bounded matrix:
+
+- parser, validation, CPS, backend, optimizer-differential, and source-map tests;
+- all five language suites and supported example compilation gates;
+- family frozen vectors, portfolio, coverage, native identity, sample parity,
+  installed public routes, D1/D2/D3, receipts, publication, and path safety;
+- retained FC01 artifact execution and all policy-specific non-FC01 vectors;
+- golden UPLC and source-map recompilation and drift checks;
+- clean installed-client and different-working-directory module resolution;
+- serial and permitted parallel deterministic rebuilds;
+- strict status-dominant external-tool classification, honest Uncosted or
+  Unavailable cost reporting, unique destinations, symlink and path traversal
+  rejection, and receipt-last atomic publication;
+- CABOL LSP and exhaustive AST-consumer regression tests;
+- full make test or the current equivalent, with all heavy components bounded
+  and serialized.
+
+Do not silently expand or relax an older exact qualification authority. Add a
+separately owned five-language FC01 gate when required. Update existing
+qualification registries only through their accepted generators and rules.
+
+Obtain one final fresh Astra xhigh review in a cleared context. Give it the
+authority document, migration ledger, exact locked and migrated sources, full
+integrated diff, module products, route graph, artifacts, source maps, commands,
+logs, hashes, status changes, and all skipped or failed checks. Fix all accepted
+findings and repeat the smallest affected and final gates. Repeat final review
+until clear or until one verified external blocker remains.
+
+Update lode/GAPS.md, LANGUAGE-READINESS.md, family coverage/status, and other
+existing live status documents only from verified results. Do not create extra
+narrative files when an established registry or handoff can hold the fact.
+Commit all campaign-owned changes. Preserve and report unrelated pre-existing
+tracked and untracked changes. Run final clean-checkout verification against the
+committed integration tip.
+
+DEFINITION OF DONE
+
+This goal is complete only when all of the following are true:
+
+- all 21 Phase 8 actions have resolved implementation, tests, and review evidence;
+- all five locked FC01 blocks remain byte-for-byte identical to the authority and
+  compile through their one normal installed public frontend;
+- each language reads naturally to an experienced COBOL, Pascal, BASIC, Prolog,
+  or q/K programmer and rejects distinguishing foreign constructs at useful spans;
+- every FC01 artifact consumes one raw V3 Data argument, enforces the shared
+  selective validation profile, agrees on all frozen verdicts, and returns actual
+  UPLC Unit on success;
+- native product modules and libraries resolve from a clean install without
+  test-only registration or privileged names;
+- the migration ledger covers every supported live source and source consumer;
+- every supported positive has passing replacement evidence or an explicitly
+  approved removal, and every retained negative or legacy input has passing
+  diagnostic-only evidence and cannot publish;
+- every migrated non-FC01 program preserves its approved purpose, ABI, policy,
+  bounds, and malformed-input behavior;
+- no public route uses token, filename, comment, identifier, declaration,
+  field-path, library-name, or exact-source sniffing;
+- all generated artifacts and goldens have reproducible generator, command,
+  toolchain, module, source, artifact, map, and verdict provenance;
+- focused, corpus, installed-product, artifact, deterministic, clean-build, and
+  full project gates pass under the required bounds;
+- all required Astra package reviews and the final review are clear;
+- no required migration-ledger row or Phase 8 action remains active, partial,
+  blocked, deferred, or merely planned;
+- live status documents match the verified tree;
+- all campaign-owned changes are committed, clean-checkout verification binds
+  the integration tip, and unrelated pre-existing changes remain preserved and
+  reported; and
+- nothing was pushed or deployed.
+
+If one exact dependency remains after genuine investigation, do not force a
+completion claim. Record the first verified blocker, affected ledger rows,
+evidence, attempted fixes, owning lane, and smallest next work package. Hard
+work, slow progress, or an unresolved review finding is not itself a reason to
+stop while useful authorized work remains.
+
+FINAL REPORT
+
+Report:
+
+- controller and lane commits and integrated ancestry;
+- the five locked FC01 results and shared vector outcomes;
+- all 21 action dispositions;
+- migration-ledger totals by language and disposition;
+- supported corpus results by contract, variant, purpose, and language;
+- parser/checker/module/route retirement results for each language;
+- exact commands, bounds, exits, artifacts, hashes, and skipped checks;
+- every Astra checkpoint review and adjustment made from it;
+- remaining approved removals or exact blockers;
+- final status-document updates;
+- clean-tree result; and
+- no-push/no-deploy confirmation.
+
+Formal honesty dominates apparent progress. Source existence, parsing, an
+in-process evaluator, a generated artifact, cross-language agreement, or an old
+receipt alone is not completion.

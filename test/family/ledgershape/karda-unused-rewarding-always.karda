@@ -1,0 +1,30 @@
+/ karda-unused-rewarding-always — locked Karda module form.
+/ (Lane 90 r2 item 4 rewrite of `purpose: rewarding` +
+/ `require_always_accept["unused"]`, fixed lane 90 r4 relay B1.)
+/
+/ Policy: no condition of its own. The Rewarding narrow (extension I)
+/ keeps the purpose gate ("Not a rewarding script" rejects any
+/ other purpose); every Rewarding context with a well-formed credential
+/ is accepted unconditionally, over both credential shapes — the
+/ one-field Constr-0 PubKeyCredential and the Constr-1 ScriptCredential,
+/ the only real-ledger shape. The r2 form used
+/ rewardingValidator[GiftDatumV1.GiftDatum; ...], whose credential cast
+/ rejected every ScriptCredential context the retired route accepted.
+/ The narrow validates the unread credential as on the older route
+/ (ruling 18 ledger-context class, dropped under
+/ --unchecked=ledger-context): the script node has exact arity 1; the
+/ credential is a Constr with tag in {0,1} (as the older route), exact
+/ arity 1, with a bytes key hash. Verdict twin (base residual vs locked
+/ rewrite, default and -O1):
+/ verdicts agree on every survey row; rejection kinds agree at -O1 and
+/ on every default row but the 12 envelope-kind rows, which are named
+/ at -O1 and fault at default (D2).
+imports:`PlutusV3;
+p:{[ctx]
+  r: Rewarding $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

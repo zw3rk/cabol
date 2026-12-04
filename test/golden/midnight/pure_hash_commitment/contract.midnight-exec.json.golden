@@ -1,0 +1,150 @@
+{
+  "format": "cabol-midnight-exec-ir",
+  "execIrVersion": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "PURE-HASH-COMMITMENT",
+  "compactContract": "pure_hash_commitment",
+  "status": "ready",
+  "descriptors": [
+    { "compactType": "Bytes<32>", "kind": "bytes", "id": "d0", "length": 32 },
+    { "compactType": "Bytes<10>", "kind": "bytes", "id": "d1", "length": 10 }
+  ],
+  "cells": [],
+  "circuits": [
+    {
+      "sourceName": "COMMIT",
+      "compactName": "commit",
+      "returnType": "Bytes<32>",
+      "returnDescriptor": "d0",
+      "publicInputs": [
+        {
+          "name": "PASSING-SECRET",
+          "compactName": "passing_secret",
+          "descriptor": "d0",
+          "wire": "wire-0001",
+          "order": 0
+        }
+      ],
+      "wires": [
+        {
+          "id": "wire-0001",
+          "type": "Bytes<32>",
+          "role": "public-input",
+          "storage": "linkage",
+          "constant": null,
+          "name": "passing_secret",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0002",
+          "type": "Bytes<10>",
+          "role": "constant",
+          "storage": "working",
+          "constant": { "kind": "bytes", "hex": "6361626f6c3a7a6b3a76" },
+          "name": "domain_separator",
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0003",
+          "type": "Bytes<32>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "derived_key",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0004",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0005",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0006",
+          "type": "Bytes<10>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0007",
+          "type": "Bytes<32>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        }
+      ],
+      "body": [
+        {
+          "step": "eval",
+          "into": "wire-0006",
+          "expr": { "kind": "reference", "wire": "wire-0002" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0007",
+          "expr": { "kind": "reference", "wire": "wire-0001" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0004",
+          "expr": {
+            "kind": "persistent-hash",
+            "inputs": [
+              { "wire": "wire-0006", "descriptor": "d1" },
+              { "wire": "wire-0007", "descriptor": "d0" }
+            ]
+          }
+        },
+        {
+          "step": "assign",
+          "target": "derived_key",
+          "targetWire": "wire-0003",
+          "valueWire": "wire-0004",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0005",
+          "expr": { "kind": "reference", "wire": "wire-0003" }
+        },
+        {
+          "step": "return",
+          "wire": "wire-0005",
+          "returnType": "Bytes<32>",
+          "returnDescriptor": "d0"
+        }
+      ],
+      "transcriptOrder": [
+        {
+          "seq": 0,
+          "kind": "input",
+          "wire": "wire-0001",
+          "descriptor": "d0"
+        },
+        { "seq": 1, "kind": "return", "stepIndex": "body[5]" }
+      ],
+      "status": "ready",
+      "unavailable": null
+    }
+  ],
+  "costModel": {
+    "runtime": "@midnight-ntwrk/compact-runtime@0.16.0",
+    "model": "onchain-runtime-v3 CostModel.initialCostModel",
+    "accrual": "queryLedgerState-only",
+    "note": "gasCost accrues exclusively inside queryLedgerState; pure evaluation is cost-free. Lane E reproduces gasCost by interpreting body steps in order through the runtime."
+  },
+  "notes": []
+}

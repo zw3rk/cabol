@@ -1,0 +1,148 @@
+' unit-id: CU-163-plinth-plutarch-comparison-crowdfund-spe
+' corpus-row: CC-0163
+' source-repo: seungheonoh/plinth-plutarch-comparison
+' source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+' source-path: src/Crowdfund/Contracts/Crowdfund.hs
+' source-sha256: d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f
+' license: BSD-3-Clause
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0163-adabasic
+' reviewer: queued
+
+' Crowdfund spending validator of the seungheonoh/
+' plinth-plutarch-comparison repo (the Plutarch side of the
+' Plinth-vs-Plutarch comparison; entry point mkCrowdfundValidator,
+' Crowdfund.hs:361-372). The datum CrowdfundDatum
+' (Crowdfund/Types/CrowdfundState.hs) carries recipient (a payment
+' key hash), goal (an integer lovelace target), deadline (a posix
+' time), and wallets, a payment-key-hash-to-Integer ledger map;
+' the redeemer picks Donate amount donor, Withdraw, or Reclaim.
+'
+' Source policy (Crowdfund.hs). The entry point matches the
+' Spending script info and decodes the spend datum (:363-371),
+' erroring when the datum is absent. The main term (:322-355)
+' finds the own input by its out-ref (:37-52), takes the contract
+' address from it (:328-329), filters the tx's inputs and outputs
+' to that address (:54-81), computes contractAmount as the sum of
+' the datum's wallet ledger (:137-144, :334-335), and asserts, on
+' every arm, that contractAmount equals the lovelace summed over
+' the contract inputs (:83-106, :336-339; pcheck :26-27 errors on
+' False), conjunctively with the redeemer dispatch (:340-355):
+'
+' - Donate amount donor (:182-242): the valid range must start
+'   before the deadline (:118-124: a finite lower bound t requires
+'   t < deadline, a non-finite bound fails), the donor must have
+'   signed (:126-135), there must be exactly one contract output
+'   (:194-196) whose inline datum (:170-176) keeps recipient,
+'   goal, and deadline (:234-239) and whose ledger differs from
+'   the input ledger only in the donor's entry (:214-216), which
+'   must hold the previous balance plus the amount, or the amount
+'   alone for a first donation (:217-223); the contract output
+'   must carry contractAmount plus amount lovelace (:230-233).
+' - Withdraw (:248-260): the recipient must have signed
+'   (:254-256), the valid range must NOT start before the
+'   deadline (:257-258, the campaign window has closed), and
+'   contractAmount must be at least the goal (:259-260).
+' - Reclaim (:266-316): the first signatory (:280-281) must hold
+'   a wallet entry (:282-283) naming the reclaimable amount; the
+'   valid range must not start before the deadline (:285-286); if
+'   more than one wallet remains (:288) there must be exactly one
+'   contract output (:289-291) whose inline datum keeps
+'   recipient, goal, and deadline and drops the reclaiming
+'   signer's entry (:292-313, filterOutKey :149-168), carrying
+'   the input lovelace minus the reclaimed amount (:304-305);
+'   otherwise no contract output may remain (:316).
+'
+' Expressibility. The main gate alone (ledger sum equals lovelace
+' over the address-filtered inputs) needs own-input lookup,
+' address filtering, lovelace extraction, and ledger-map
+' summation - none exposed on this surface (ABA-08, ABA-20). The
+' Donate arm additionally needs output inspection, continuation
+' inline-datum decode, ledger-map filter/lookup/update, and value
+' comparison, plus the redeemer's payload fields (amount, donor),
+' which bare SELECT CASE labels cannot read (ABA-12, ABA-20); the
+' Withdraw arm's goal gate needs the ledger-map sum; the Reclaim
+' arm needs signatory-head access, ledger-map lookup, size, and
+' delete, and output count and lovelace checks (ABA-13
+' iteration; no sanctioned AND/OR for the conjunction ladders,
+' ABA-20). The expressible legs - the Donate window
+' (Ctx.ValidityStart < Deadline), the Withdraw/Reclaim window
+' (Ctx.ValidityStart >= Deadline), and the Withdraw recipient
+' signature (Recipient IN Ctx.Signers) - are recorded here but
+' cannot substitute for the arms' decisive gates: accepting a
+' Donate, Withdraw, or Reclaim without its ledger, value, and
+' authorization legs would authorize unverified state
+' transitions (ABA-22 rung b). Every arm therefore fails closed,
+' one REJECT per arm, per the CU-011 same-subject crowdfund and
+' CU-161 same-repo postures.
+'
+' Net acceptance relation: this validator accepts nothing at all;
+' the source accepts Donate/Withdraw/Reclaim transactions whose
+' legs above hold, so the artifact is strictly stronger than the
+' source on every (datum, redeemer, transaction) triple. The
+' typed decode below is not a deviation: the source's own entry
+' point errors on an absent spend datum too (:371).
+'
+' Schema note: USES CrowdfundDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base), named for the source's CrowdfundDatum;
+' its fields are Recipient, Goal, Deadline, and the Wallets
+' ledger map, all consumed only by inexpressible legs, but the (probe ABA-08-ctx-outputs.abas)
+' typed decode leg itself is kept and mirrors the source's
+' PDJust decode (:367-370). CASE labels are the source's own
+' redeemer constructor names in LD-A4's bare SELECT CASE shape;
+' CASE ELSE covers redeemer decode failure and is unreachable
+' for the source's total three-variant match (:340-355).
+
+CONTRACT FamilyCrowdfund
+TARGET PlutusV3
+USES CrowdfundDatumV1
+
+VALIDATOR Crowdfund
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the crowdfund datum mirrors the
+    ' source's SpendingScript/PDJust decode (:364-371): a missing
+    ' or malformed datum rejects here, as the source's own
+    ' PDNothing failure does.
+    DIM CrowdfundState AS CrowdfundDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Donate
+            ' The arm owes: the start-before-deadline window, the
+            ' donor signature, exactly one continuing output that
+            ' keeps recipient/goal/deadline with only the donor's
+            ' ledger entry grown by the amount, and output
+            ' lovelace equal to the contract amount plus the
+            ' donation (:182-242), on top of the main
+            ' ledger-equals-lovelace gate (:336-339). None of it
+            ' is expressible (gaps in the header), and an
+            ' unverified donation must not accept (ABA-22).
+            REJECT "donation cannot be verified"
+        CASE Withdraw
+            ' The arm owes: the recipient signature, the
+            ' post-deadline window, and the goal gate
+            ' contractAmount >= goal (:248-260) on top of the
+            ' main gate; the goal compare is the
+            ' ownership-transfer gate and is inexpressible (probe ABA-08-ctx-outputs.abas)
+            ' (ledger-map sum), so accepting without it would
+            ' drain the pot in the goal-failed regime. Fails
+            ' closed (ABA-22).
+            REJECT "withdraw cannot be verified"
+        CASE Reclaim
+            ' The arm owes: the first signatory's ledger entry
+            ' naming the reclaimable amount, the post-deadline
+            ' window, and either one continuing output with the
+            ' signer's entry deleted and lovelace reduced by the
+            ' reclaim, or a clean full drain (:266-316). None of
+            ' it is expressible (gaps in the header), and an
+            ' unverified reclaim must not accept (ABA-22).
+            REJECT "reclaim cannot be verified"
+        CASE ELSE
+            ' Redeemer decode failure; unreachable for the
+            ' source's total three-variant match (:340-355).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

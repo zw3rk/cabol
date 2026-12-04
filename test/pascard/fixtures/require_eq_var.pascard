@@ -1,0 +1,6 @@
+# let-bound id + require-eq → residual CPS PEq (not host-fold)
+program RequireEqVar
+params ctx
+let x = 1
+require-eq x 1
+accept

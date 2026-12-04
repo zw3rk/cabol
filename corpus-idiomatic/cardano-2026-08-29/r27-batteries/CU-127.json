@@ -1,0 +1,61 @@
+{
+ "unit": "CU-127-muesliswap-order-book-contracts",
+ "corpus_row": "CC-0127",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.pascard",
+ "oracle": {
+  "repo": "MuesliSwapTeam/muesliswap-cardano-contracts",
+  "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9",
+  "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs",
+  "note": "spend CancelOrder(creator sig :87-88, :148-149)/FullMatch(creator gets orderedValue+1.5ADA :142-144 + input conservation :145-146 + exactly-two own inputs :151-156)",
+  "fetched_blob_sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-cancel-creator-signed",
+   "expect": "accept",
+   "why": "source accepts: creator-signed cancel, no other check (OrderValidator.hs:87-88, :148-149)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3]]]]))"
+  },
+  {
+   "name": "accept-cancel-second-creator-signed",
+   "expect": "accept",
+   "why": "source accepts: second creator cancels own order (OrderValidator.hs:87-88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15]]]]))"
+  },
+  {
+   "name": "reject-cancel-wrongsig",
+   "expect": "reject",
+   "why": "source rejects: creator signature missing (OrderValidator.hs:87-88); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3]]]]))"
+  },
+  {
+   "name": "reject-cancel-unsigned",
+   "expect": "reject",
+   "why": "source rejects: no signatures (OrderValidator.hs:87-88); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3]]]]))"
+  },
+  {
+   "name": "reject-wrong-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: redeemer outside OrderAction (unstableMakeIsData decode fails); artifact rejects: no arm matches Constr 5",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3]]]]))"
+  },
+  {
+   "name": "reject-mint-purpose",
+   "expect": "reject",
+   "why": "source rejects: typed spending validator, minting invocation fails; artifact rejects: MintingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #61616161616161616161616161616161616161616161616161616161]]))"
+  },
+  {
+   "name": "reject-malformed-datum",
+   "expect": "reject",
+   "why": "source rejects: OrderDatum decode fails; artifact rejects: datum decode fails (missing field)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 []]]]))"
+  }
+ ],
+ "claim": "PARTIAL",
+ "disclosure": "PARTIAL subset: CancelOrder arm + dispatch only; FullMatch arm fail-closed (no matches accepted); datum ABI narrowed to the consumed creator field (buy currency/token/amount dropped); see unit header + LIMITATIONS.md pascard section",
+ "reason": "CancelOrder arm exact; fail-closed narrowings disclosed; no fail-open arm",
+ "superseded_by": "r31-batteries/CU-127.json (lane 88 r31 review-r30 B1: the flat-[creator]-ABI retired artifact rejected every nested source-shaped datum; RECORDED-GAP refusal battery with the honest DatumHasNestedOrder guard)"
+}

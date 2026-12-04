@@ -1,0 +1,189 @@
+' unit-id: CU-028-cardano-foundation-template-price-bet-sc
+' corpus-row: CC-0028
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: pricebet/fullstack/scalus/PricebetValidator.scala
+' source-sha256: 30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-028-adabasic
+' reviewer: queued
+
+' Two-party price bet settled by an external oracle (Cardano
+' Foundation Scalus template, PricebetValidator.spend,
+' PricebetValidator.scala:47-154). The validator parameter
+' PricebetConfig (:14-17) carries oracleScriptHash ByteString.
+' The spent datum PricebetState (:30-36) carries owner PubKeyHash,
+' player Option[PubKeyHash] (unset until someone joins), deadline
+' PosixTime, and exchangeRate Rational — the immutable rate the
+' player is betting the oracle will exceed. The redeemer Action
+' (:39-42) carries Join, Win(oracleOut) — the oracle reference
+' input index — and Timeout. Lifecycle: Join (:60-99) doubles the
+' bet and stores the joiner; Win (:101-145) pays the player once a
+' beacon-authenticated oracle datum, read from a reference input,
+' shows a rate strictly above the bet rate before the deadline;
+' Timeout (:147-152) lets the owner reclaim after the deadline.
+'
+' Expressible subset, mapped:
+' - Win player signature (:103-105): the source's isDefined guard
+'   plus .get has no surface spelling (the Option has no (probe ABA-03-option-field.abas)
+'   emptiness test, ABA-20); its force is carried by the
+'   membership test on the coarsened Player field below — the
+'   sentinel an unjoined bet carries can match no genuine signer
+'   list (the None decode itself is stand-in-specified, schema
+'   note below). isSignedBy is signatories.contains (pinned
+'   library copy scalus3/scalus ea3f939bdc3b, v3
+'   Contexts.scala:1093-1094), so the signer leg is exactly
+'   IN Ctx.Signers.
+' - Win deadline (:108): the source requires NOT
+'   validRange.isEntirelyAfter(deadline). isEntirelyAfter(t) is
+'   strict — inclusive lower bound t': t < t'; exclusive: t <= t';
+'   a non-finite lower bound is false (v1 Contexts.scala:253-259,
+'   re-exported to v3 TxInfo by the v1 wildcard import at v3
+'   Contexts.scala:15) — so under the surface's Ctx.ValidityStart
+'   (closed t' -> t', open t' -> t' + 1 ms, LD-A3) every finite
+'   arm reduces to Ctx.ValidityStart > t, and its negation to
+'   Ctx.ValidityStart <= t. The flat REQUIRE guard below spells
+'   that negation exactly: reject when the validity start is
+'   already past the deadline; the deadline instant itself still
+'   wins (< would be one tick strict on the deadline instant).
+'   Residual-closure R1 A1 spelling note: this leg was an
+'   ELSE-less IF-guard REJECT, which the route refuses (the
+'   parser's block IF requires ELSE, ABAS-E2101); the negation
+'   is now the flat REQUIRE line itself — the ABA-27 skeleton's
+'   flat-guard form — with the same acceptance relation (the
+'   dropped REJECT message text carried no policy).
+' - Timeout (:149, :152): the owner signature and the strict
+'   post-deadline fence are both fully expressible; the arm below
+'   is exact.
+'
+' Inexpressible legs:
+' - Join (:60-99) fails closed (ABA-22 rung b): every check needs
+'   continuing-output access — the single output at the input's
+'   address (:65-70), the doubled lovelace (:73-79), the inline
+'   updated PricebetState (:82-85) whose player signs (:88-90)
+'   and whose owner, deadline, and exchangeRate must be unchanged
+'   (:93-99, the rate by RationalEq cross-multiplication :95-99)
+'   — plus the player-empty sentinel (:62, no Option emptiness
+'   test). Accepting a join would authorize an unverified state
+'   transition.
+' - Win's oracle authentication (:110-145) is entirely
+'   inexpressible: no reference-input access (:110 (probe ABA-08-ctx-inputs.abas)
+'   tx.referenceInputs.at(index); the Win index payload bind is
+'   sanctioned since (ABA-12 amendment) but unrendered while the
+'   reference-input co-legs stay inexpressible), no address (probe ABA-08-ctx-inputs.abas)
+'   credential projection or bytestring equality against
+'   oracleScriptHash (:111-115), no reference-input value probe
+'   for the one-shot beacon quantityOf(oracleScriptHash, "ORACLE")
+'   (spent/own-context value predicates are sanctioned since,
+'   ABA-25, but no ABA-25-family probe reads reference inputs)
+'   (:117-126; the beacon-name constant also has no (probe ABA-16-const-key.abas)
+'   constant-literal spelling, ABA-16), no oracle-datum read
+'   (:128-131, pricebet.OracleState — a type defined outside this
+'   file), hence no oracle-timestamp-in-range check (:133-138)
+'   and no cross-multiplied rate comparison (:140-145). As written
+'   (unreached — no artifact ships) this arm would accept some
+'   transactions the source would reject; intended record, unshipped.
+'
+' Posture (ABA-22): Join at rung (b) — nothing of the leg is
+' enforceable; Win at rung (a), the CU-008 adjudicated default —
+' the player signature is the design's own spending anchor (the
+' source's Win arm polices no payout output either); the rate
+' resolution it cannot verify is disclosed, not enforced. Net
+' acceptance relation as text (unreached — no artifact ships):
+' Join strictly stronger (accepts nothing where the source accepts
+' well-formed joins); Win weaker (a player-signed pre-deadline
+' spend would pass with no oracle check); Timeout exact
+' on closed lower bounds (one tick
+' wider on open bounds, recorded below); the surface also rejects the
+' non-finite-bound class the source's negation would accept
+' (LD-A3 rejects evaluating an infinite validity start; the
+' negated isEntirelyAfter yields true there — fail-closed tick,
+' CU-138 disclosed precedent). Overall: neither weaker nor
+' stronger than the source.
+'
+' The validator parameter oracleScriptHash is deliberately NOT
+' relocated into the datum: its only consumers are the
+' inexpressible oracle-authentication legs, the artifact never (probe ABA-08-ctx-inputs.abas)
+' reads it, and a datum field would be dead payload (ABA-24(3);
+' CU-031 wallet_script_hash, CU-094 owner/fee, CU-152 Account
+' precedent).
+'
+' Schema note: USES PricebetStateV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). It names the source's own datum type
+' PricebetState (:30-36); the Scalus datum shape is Owner
+' PaymentKeyHash, Player PaymentKeyHash (coarsened from
+' Option[PaymentKeyHash]; the None decode is stand-in-specified
+' at this base), Deadline PosixTime, ExchangeRate
+' Rational (no surface spelling — carried nominally by the (probe ABA-20-rational.abas)
+' decode; every comparison on it is a recorded gap). Deliberately
+' distinct from sibling CU-027's aiken price-bet shape and from
+' CU-008's Bet ConfigV1. The spend entry's own-input precondition
+' (:57 findOwnInputOrFail) and datum presence (:54 getOrFail)
+' are covered by the typed DIM below, which carries
+' the required decode, and a missing or malformed datum rejects
+' there.
+
+CONTRACT FamilyPriceBet
+TARGET PlutusV3
+USES PricebetStateV1
+
+VALIDATOR PriceBet
+    SPENDING CONTEXT Ctx
+    ' Decode the spent bet datum once; a missing or malformed
+    ' datum rejects here, as the source's getOrFail plus
+    ' to[PricebetState] does (:54).
+    DIM BetState AS PricebetState = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Join
+            ' All of Join (:60-99) needs the continuing output —
+            ' its address match, doubled value, inline updated
+            ' datum, joiner signature, and unchanged owner,
+            ' deadline, and exchange rate (cites in header) —
+            ' none of which this surface exposes. Fail closed
+            ' rather than authorize an unverified state
+            ' transition (ABA-22 rung b).
+            REJECT "join cannot be verified"
+        CASE Win
+            ' The expressible policy, in source order: the joined
+            ' player signs (:103-105; the isDefined guard rides on
+            ' the membership test — the unjoined sentinel can
+            ' match no genuine signer), and the deadline has not
+            ' passed (:108; the exact negation of the strict
+            ' isEntirelyAfter reduction, grounding above).
+            REQUIRE BetState.Player IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart <= BetState.Deadline
+            ' Not enforceable here: the oracle reference input at
+            ' the Win index (:110), its script-credential match
+            ' against oracleScriptHash (:111-115), the one-shot
+            ' beacon NFT (:117-126), the inline oracle datum and
+            ' its timestamp-in-range check (:128-138), and the
+            ' cross-multiplied rate comparison (:140-145) — cites
+            ' in header. As written (unreached — no artifact
+            ' ships) a player-signed pre-deadline spend would pass
+            ' with no oracle check: this arm text is
+            ' weaker than the source; intended record, unshipped.
+            ACCEPT
+        CASE Timeout
+            ' Owner reclaim after the deadline (:149, :152) —
+            ' the signature leg exact; the fence (:152,
+            ' isEntirelyAfter, raw-point strict) is exact on closed
+            ' lower bounds and one tick wider on open bounds. In
+            ' short: for a finite open lower bound, which the ledger
+            ' does not produce, this translation reads t+1 per LD-A3
+            ' where the source reads t; for every ledger-built
+            ' (closed) lower bound the fences agree.
+            REQUIRE BetState.Owner IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart > BetState.Deadline
+            ACCEPT
+        CASE ELSE
+            ' The source's redeemer.to[Action] decode fails on
+            ' any other redeemer data (:55).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

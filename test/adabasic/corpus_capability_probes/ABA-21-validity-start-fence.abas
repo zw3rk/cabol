@@ -1,0 +1,15 @@
+' Capability probe (lane 99 r34): lower-bound validity fence
+' (REQUIRE Ctx.ValidityStart > Deadline). Compiles at default and
+' -O1; pinned by check_capability_positive (static cite) + live
+' compile in --reverify. The lower-bound fence spells and evaluates:
+' start past the deadline -> ACCEPT, start at or before -> REJECT
+' (evaluated with pluc on both routes).
+CONTRACT ValidityFenceStart
+TARGET PlutusV3
+VALIDATOR V
+    SPENDING CONTEXT Ctx
+    CONST Deadline AS PosixTime = 1000000
+    REQUIRE Ctx.ValidityStart > Deadline
+    ACCEPT
+END VALIDATOR
+END CONTRACT

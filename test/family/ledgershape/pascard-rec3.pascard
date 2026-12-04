@@ -1,0 +1,22 @@
+program FamilyVesting3Locked;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: Integer;
+    memo: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+  accept
+end.

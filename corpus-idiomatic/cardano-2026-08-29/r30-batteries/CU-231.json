@@ -1,0 +1,18 @@
+{
+ "unit": "CU-231-pluto-assembler-examples",
+ "corpus_row": "CC-0231",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/CU-231-pluto-assembler-examples.pascard",
+ "oracle": {
+  "repo": "Plutonomicon/pluto",
+  "commit": "e0b3263702329be09a636a16b64251b15f5e1590",
+  "path": "examples/contracts/sample/validator.pluto",
+  "fetched_blob_sha256": "98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74",
+  "note": "fetched at pinned commit (r30/fetch/ORIGINALS.md, sha256 == SOURCE.md); on-chain body compares bare pkh Data with signatories (validator.pluto:50-62)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DatumIsBareKeyHash'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "disclosure": "unit header + LIMITATIONS.md pascard section",
+ "reason": "wire-shape-wrong retired artifact (rejects every source-shaped datum, accepts datums the source rejects); located refusal, no artifact ships"
+}

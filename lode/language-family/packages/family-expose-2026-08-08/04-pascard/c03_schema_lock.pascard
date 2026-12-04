@@ -1,0 +1,9 @@
+# PASC-1 C03-shaped schema lock: enum type + schema header + fingerprint lock.
+# Fingerprint is KERN-007a content hash of name/version/fields (declaration order).
+program C03SchemaLock
+params ctx
+purpose spending
+type Status enum Ok Pending Failed
+schema VestingDatum 1 beneficiary:PubKeyHash deadline:PosixTime status:Status
+require-schema-lock 517a611db748cd8d0e52a84890e083b4
+accept

@@ -1,0 +1,133 @@
+(**
+   unit-id: CU-231-pluto-assembler-examples
+   corpus-row: CC-0231
+   source-repo: Plutonomicon/pluto
+   source-commit: e0b3263702329be09a636a16b64251b15f5e1590
+   source-path: examples/contracts/sample/validator.pluto
+   source-sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w6-cu-231-pascard
+   reviewer: queued
+
+   RECORDED GAP (lane 88 r30; the r27 FAITHFUL below is superseded):
+   the unit refuses at check time with a located diagnostic and ships
+   no artifact. The source locks the bare key-hash Data as the datum.
+   The give locks the bare key hash (Offchain.hs:47). toBuiltinData
+   beneficiary shapes that Data, and its on-chain body compares
+   that Data against the signatory entries (txInfoSignatories isBeneficiary, validator.pluto:50-62).
+   The surface's datum cast decodes a Constr-0 record only and has no
+   bare key-hash spelling — a scalar `as PaymentKeyHash` bind refuses
+   with [PASC-EP-E005] (lane 88 r30 probe) — so the retired r27
+   artifact decoded a one-field Constr-0 record the source never
+   produces: it rejected every source-shaped transaction (bare `B`
+   datum) and accepted Constr-0 datums the source rejects (lane 88
+   r30 wire probes, r30-batteries/cu231_235_bare.r30.log, default and
+   -O1). The honest DatumIsBareKeyHash guard below names the missing
+   wire-shape capability and trips the located unknown-predicate
+   refusal. The current unit ships no artifact, so the net relation is
+   liveness-only; review sets the posture (PAS-19).
+
+   Pluto assembler sample validator (the gift-style beneficiary
+   signature gate) under the locked PasCard surface, shell 3 of
+   style-guide PAS-17 (FC07-exact era+purpose preamble, single-line
+   datum record, typed params, unconstrained redeemer; the
+   CU-148/CU-032 signature-gate arrangement). The source is a
+   hand-rolled UPLC-level validator written in Pluto, the
+   Plutonomicon assembler-fronted surface. Its on-chain body
+   (validator.pluto:50-62) decodes the ScriptContext Constr's first
+   field as TxInfo (atProduct 0, :53), reads field 7 of TxInfo as the
+   signatory list (UnListData . atProduct 7, :54-55), walks that list
+   with a fix-point membership test (hasElem, :28-36) and admits iff
+   the key is found, tracing "beneficiary's sig missing" and Error ()
+   otherwise (:58-60). The file's own signature comment (:49) does
+   not fix the argument order; the repo's Haskell twin mkValidator of
+   the same validator does (Sample/Validator/Haskell.hs:22-29, wrapped
+   with no
+   parameter application, :32): the first on-chain argument decodes
+   to the beneficiary PubKeyHash, the second is ignored. The third is
+   the ScriptContext, decoded via unsafeFromBuiltinData
+   (Sample/Validator/Haskell.hs:22-29). A spending validator grab
+   spends via mustSpendScriptOutput. The driver fixes the datum
+   position: give locks Datum (toBuiltinData beneficiary)
+   (Offchain.hs:45-48) and grab spends the unit redeemer.
+   mustSpendScriptOutput oref redeemer (Offchain.hs:61). The beneficiary
+   key is therefore datum-carried
+   in the source itself, so this artifact's one-field datum record is
+   a faithful carrier, not a parameter relocation.
+
+   Mapping. The hand-rolled machinery - the fix combinator (:2), the
+   list utilities null/head/tail (:11-15), atIndex (:17-26;
+   out-of-range yields (), :20-21), hasElem (:28-36) and the Constr
+   product readers products/atProduct (:45-47) - is the source's
+   encoding of one policy: datum key member txInfoSignatories. It
+   renders as the single evidenced signer gate
+   Context.Tx.SignedBy(Context.Datum.beneficiary) (PAS-08), which
+   performs the signatory decode itself. The source reads signatories
+   at V1-TxInfo field 7 (its era's layout - the repo GUIDE reads
+   outputs as "the second field" of the same record). The era's layout
+   is cited (GUIDE.md:910); the V3 context this surface targets carries
+   signatories at field 8
+   (Phase 8 authority, common FC01 validation profile). The
+   era-correct decode lives inside SignedBy, so the artifact is
+   position-correct by construction. The Error fail path (:60) is a
+   failed require abort - the surface's only fail path; no reject
+   statement exists (PAS-15(4)).
+
+   Dropped with the surface: the trace labels "Head" (:14), "Tail"
+   (:15), "hasElem: empty" (:31), "hasElem: eq" (:33) and
+   "beneficiary's sig missing" (:58) have no trace form (PAS-07; the
+   CU-124/CU-131/CU-139 precedent) - a failed require aborts
+   silently. compose (:3), traceIfTrue (:7), cons (:12), nil (:13),
+   fst (:39) and snd (:40) are bound in the source let-block and
+   never referenced by the validator body: dead library bindings,
+   not policy, not translated. The source has no validity-interval,
+   value, output or mint constraint; none is added. The datum
+   carrier differs by surface ABI: the source locks the bare
+   key-hash Data (toBuiltinData of a PubKeyHash) where this surface
+   decodes the campaign stand-in one-field record - not a
+   wire-identical datum. Malformed datum and context shapes reject
+   on both sides. The source mkValidator pattern failure is cited
+   (Sample/Validator/Haskell.hs:23-24); the UnListData/atProduct
+   plumbing and the artifact typed boundary cast complete the shape check.
+
+   Net acceptance relation of the retired r27 artifact against the
+   source (retired form; superseded by the RECORDED GAP paragraph
+   above): on its Constr-0 record encoding it matched the signatory
+   gate, but that encoding is not the source wire shape — the retired
+   form rejected every source-shaped (bare key-hash) datum and accepted
+   Constr-0 datums the source rejects, so the "neither weaker nor
+   stronger" claim below is withdrawn and no artifact ships now.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-231-pluto-assembler-examples
+    (pinned pluc, default and -O1).
+*)
+program PlutoAssemblerExamples;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  BeneficiaryDatum = record
+    beneficiary: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: BeneficiaryDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as BeneficiaryDatum;
+
+  require(DatumIsBareKeyHash(D.beneficiary));
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  accept
+end.

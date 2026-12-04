@@ -1,0 +1,16 @@
+(test
+ (name test_located_cps)
+ (modules test_located_cps)
+ (libraries cabol.common cabol.cps cabol.uplc cabol.backend cabol.kernel
+            ounit2 unix))
+
+(test
+ (name test_ast_origins)
+ (modules test_ast_origins)
+ (libraries cabol.common cabol.cps cabol.parser ounit2))
+
+(test
+ (name test_shrink_differential)
+ (modules test_shrink_differential)
+ (libraries cabol.common cabol.cps cabol.uplc cabol.backend cabol.kernel
+            ounit2 unix))

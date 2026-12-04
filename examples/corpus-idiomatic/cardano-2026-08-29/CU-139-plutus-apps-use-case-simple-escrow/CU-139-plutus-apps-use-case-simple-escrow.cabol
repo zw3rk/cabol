@@ -1,0 +1,195 @@
+      * unit-id: CU-139-plutus-apps-use-case-simple-escrow
+      * corpus-row: CC-0139
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs
+      * source-sha256: 04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-139-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-139-SIMPLE-ESCROW.
+       AUTHOR. "W2-CU-139-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the plutus-apps use-case simple
+      * escrow (SimpleEscrow.hs): a two-party currency exchange.
+      * One party locks `paying` at the script with EscrowParams as
+      * the datum (48-58); redeeming pays the locked value to the
+      * redeemer and `expecting` to the payee before the deadline
+      * (redeemEp, 140-163); refunding returns the escrow to the
+      * payee after the deadline (refundEp, 166-182). The typed
+      * validator (101-106) is NOT parameterized - every instance
+      * term (payee, paying, expecting, deadline) travels in the
+      * per-lock datum.
+      *
+      * Datum: EscrowParams - unstableMakeIsData declaration order,
+      * Constr 0, four positional fields (48-58):
+      *   0 payee     PaymentPubKeyHash
+      *   1 paying    Value (paid out to the redeemer; read only by
+      *               the wallet driver, never by validate)
+      *   2 expecting Value (the payee's due)
+      *   3 deadline  POSIXTime
+      * Redeemer (Action, 67-68, unstableMakeIsData declaration
+      * order): Constr 0 Redeem [], Constr 1 Refund [].
+      *
+      * On-chain basis (pinned repo, this commit): validate
+      * (109-126) dispatches on Action.
+      *   Redeem (112-118): the deadline must be "after" the tx
+      *   validity range ("escrow-deadline-lapsed", 114) and the
+      *   value paid to the payee's key-hash address must be geq
+      *   the expected value ("escrow-not-paid", 116; valuePaidTo
+      *   + Value geq).
+      *   Refund (119-126): the tx must be signed by the payee
+      *   ("escrow-not-signed", 121; the code checks the payee,
+      *   consistent with refundEp's haddock "Refunds the locked
+      *   amount back to the 'payee"', 165 - the locker and the
+      *   payee are the same party in this design), and only
+      *   after the deadline ("refund-too-early", 123).
+      *
+      * Time-helper mapping (CBL-27, pinned by the helper at the
+      * pinned plutus checkout IntersectMBO/plutus c3077e3665ff,
+      * plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs
+      * 425-432): before h (Interval f _) = lowerBound h < f and
+      * after h (Interval _ t) = upperBound h > t, so with a point
+      * deadline d: the Redeem fence is "validity effective upper
+      * bound strictly below d" (closed upper u -> u, open upper
+      * u -> u-1; accept iff u < d; an unbounded upper bound
+      * rejects when the checked view is evaluated - the source's
+      * after-compare is False against PosInf), spelled with the
+      * locked verb IS BEFORE (CU-005:127-128 r1-accept idiom);
+      * the Refund fence is "(d - 1) before the range", which on
+      * integer POSIXTime reduces to "validity effective lower
+      * bound >= d" (closed lower b -> b, open lower b -> b+1 per
+      * Phase 8; unbounded lower rejects when the view is
+      * evaluated), spelled with the locked inclusive verb
+      * IS AT OR AFTER (CBL-18; CU-138 refund fence, same helper).
+      *
+      * Keyed fail-closed leg (CBL-28(b)), after the full
+      * expressible prefix: valuePaidTo txInfo payee `geq` expecting
+      * (116). expecting is a full multi-asset Value read from the
+      * runtime datum; the shipped value probes (value-paid-to-
+      * pubkey and siblings, src/cps/transform.ml:3565-3582) each
+      * name one asset class, and no shipped construct reads asset
+      * classes or quantities out of a datum Value (CBL-25 Data
+      * introspection). Relocating the expected value to
+      * deployment constants would move the locker's per-lock
+      * price choice to the deployer (trust-model change) and
+      * still accept escrow-draining redeems that underpay the
+      * payee, so the redeem arm rejects keyed to exactly that
+      * gap after the deadline fence (CU-138 script-target-arm
+      * pattern). A source redeem can therefore never succeed on
+      * this surface.
+      *
+      * Net acceptance relation (CBL-28): the redeem arm is
+      * strictly stronger than the source (rejects every redeem,
+      * including every redeem the source would accept); the
+      * refund arm is neither weaker nor stronger (both legs
+      * decision-exact: the signature check and the reduced
+      * lower-bound fence, including the source's -1 offset); the
+      * datum boundary rejects exactly the source's decode
+      * failures (missing datum, wrong tag/arity/shape).
+      *
+      * Datum-typing note: no VALUE usage exists on the locked
+      * surface and Value is a variable multi-asset map, so PAYING
+      * and EXPECTING are opaque USAGE DATA leaves (CU-005
+      * variable-shape precedent); PAYEE and DEADLINE carry the
+      * locked typed usages.
+      *
+      * Off-chain scope note: the endpoint schema (62-65), the
+      * lock/redeem/refund endpoint drivers (130-182), the
+      * client-side time pre-check (157), the modifiesUtxoSet
+      * guard (176) and the error/success types are wallet-client
+      * or tooling code and are not part of this on-chain
+      * translation.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (payee pay; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Action = Constr 0 Redeem [] | Constr 1 Refund []
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just EscrowParams (Constr 0, four
+      * positional fields)
+             03 ESCROW-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 PAYEE      PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 PAYING     USAGE DATA. *> value for the redeemer
+                04 EXPECTING  USAGE DATA. *> value owed to the payee
+                04 DEADLINE   USAGE POSIX-TIME.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ESCROW.
+      *
+      *    The typed validator decodes EscrowParams from the spending
+      *    datum before policy; a missing datum rejects on the
+      *    boundary exactly as the source's decode failure does. The
+      *    redeemer then selects the action.
+      *
+           IF ESCROW-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    Redeem (112-118). Expressible leg, decision-exact: the
+      *    deadline must be after the whole validity range
+      *    ("escrow-deadline-lapsed") - the validity range must
+      *    end strictly before the deadline (see banner mapping).
+                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                         IS BEFORE DEADLINE OF ESCROW-DATUM
+      *    Keyed fail-closed leg (CBL-28(b)): valuePaidTo txInfo
+      *    payee geq expecting ("escrow-not-paid") needs asset-
+      *    class access into the datum's runtime Value; accepting
+      *    without it would authorize draining the escrow without
+      *    paying the payee (see banner).
+                     REJECT BECAUSE
+                         "ESCROW-NOT-PAID LEG NOT EXPRESSIBLE"
+                  WHEN CONSTR 1 ()
+      *    Refund (119-126). Decision-exact legs:
+      *    1. txSignedBy txInfo payee ("escrow-not-signed") - the
+      *       payee is the source's refund authority.
+                     VALIDATE SIGNATURE OF PAYEE OF ESCROW-DATUM
+                         USING TX-INFO OF SCRIPT-CONTEXT
+      *    2. (deadline - 1) before the validity range
+      *       ("refund-too-early") reduces on integer POSIXTime
+      *       to validity lower bound >= deadline - the locked
+      *       inclusive lower fence (see banner mapping).
+                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                         IS AT OR AFTER DEADLINE OF ESCROW-DATUM
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED ESCROW ACTION"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-139-SIMPLE-ESCROW.

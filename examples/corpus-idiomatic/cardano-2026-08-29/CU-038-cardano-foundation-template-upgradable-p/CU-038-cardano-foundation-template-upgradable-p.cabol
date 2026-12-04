@@ -1,0 +1,175 @@
+      * unit-id: CU-038-cardano-foundation-template-upgradable-p
+      * corpus-row: CC-0038
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala
+      * source-sha256: 6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-038-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-038-UPGRADABLE-PROXY.
+       AUTHOR. "W1-CU-0038-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus
+      * upgradable-proxy template (UpgradeableProxyValidator.scala,
+      * spending validator). A proxy UTxO carries an inline
+      * ProxyDatum pointing at the CURRENT logic script and its
+      * owner. The spending validator forces the pointed logic
+      * stake script to run by requiring a withdrawal from its
+      * known script address, and Upgrade rotates the stored
+      * pointer; only the owner may upgrade (source docstring,
+      * lines 10-24).
+      *
+      * Datum (Constr 0, two positional fields):
+      *   0 logicHash   script hash of the live logic script
+      *                 (named LOGIC-HASH here, a 28-byte
+      *                 BYTE-STRING like CU-037's SCRIPT-POINTER)
+      *   1 owner       payment-key hash of the proxy owner
+      *                 (named OWNER-PKH, CU-021/CU-037 convention)
+      *
+      * Redeemers: ProxyRedeemer Call = Constr 0 (no fields),
+      * Upgrade = Constr 1 carrying field 0 newLogicHash, bound to
+      * UP-LOGIC-HASH (FC05/CU-022 bind convention; Scalus enum
+      * declaration order). Malformed datum or redeemer shapes
+      * reject at the tagged LINKAGE boundary or in WHEN OTHER.
+      *
+      * One LINKAGE boundary declares exactly one ScriptInfo
+      * constructor (LD-C3: SPENDING-INFO TAG 1 is the one purpose
+      * declaration); the source implements only this spending
+      * validator, so there is no purpose divergence. The source's
+      * own-input binding (findOwnInputOrFail, line 51) is carried
+      * by that SPENDING-INFO boundary.
+      *
+      * Shared-prefix legs (recorded, not silenced): the
+      * single-proxy-input guard (findOwnInputsByCredential
+      * length === 1, lines 56-59; the double-satisfaction
+      * defense), the continuation output lookup at the proxy
+      * address (lines 61-65), and the continuation inline-datum
+      * requirement (lines 67-69) have attested constructs (lane
+      * 53 r2 count walks, full-address data-equals, output-datum
+      * reads) but the arms using them are unbuilt; the
+      * value-preservation equality (lines 71-74) over unbounded
+      * asset shapes has an attested extensional spelling
+      * (bidirectional keyed policy/token map walks with
+      * data-equals in both directions — demonstrated by the
+      * lane 53 r3 focused review), but the arms using it
+      * are unbuilt.
+      *
+      * The Call arm's withdrawal-from-logic-credential check
+      * (lines 79-80) has an attested Script-credential
+      * membership spelling (split LIST-DATA/CONSTR-DATA MOVEs
+      * build the Script Credential Constr for the count probe
+      * — demonstrated by the lane 53 r3 focused review's
+      * closed_docs credential probe); the continuation-datum legs (lines
+      * 83-84) and the Upgrade arm's continuation-datum legs
+      * (lines 91-92) have attested datum-compare constructs but
+      * share the unbuilt arms; UP-LOGIC-HASH therefore binds the
+      * upgrade target but has no live policy consumer on this
+      * surface.
+      *
+      * Net acceptance relation (CBL-28, lane 53 r2): strictly
+      * stronger than source on Upgrade (every owner-signed upgrade
+      * rejects — the value-preservation leg over unbounded shapes
+      * is the hard block, CBL-28 rung b; the remaining legs have
+      * attested but unbuilt constructs); stronger on Call
+      * (rejects all — the source sets no signer check on this
+      * path to fall back on, and its withdrawal delegation leg
+      * cannot be verified, so the arm fails closed rather than
+      * authorize unverified state transitions).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind target (FC05 pattern): the Upgrade
+      *    redeemer field newLogicHash; it has no expressible
+      *    policy consumer on this surface (see banner).
+       01 WS-BIND-UPGRADE.
+          05 UP-LOGIC-HASH      PIC X(28).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> continuation scan; gap
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> logic invocation; gap
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just ProxyDatum (Constr 0, two fields)
+             03 PROXY-DATUM    USAGE DATA TAG 0 OPTIONAL.
+                04 LOGIC-HASH  PIC X(28) USAGE BYTE-STRING.
+                04 OWNER-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-PROXY.
+      *
+      *    1. A spending datum is required: the proxy UTxO carries
+      *       the live logic hash and owner (source getOrFail,
+      *       line 49).
+      *    2. Call (Constr 0): the source verifies a withdrawal
+      *       from the pointed logic script credential (lines
+      *       79-80) and that the continuation output preserves
+      *       the datum (lines 83-84), after the shared
+      *       single-input, continuation-output, inline-datum and
+      *       value checks (lines 56-74). None of these has an
+      *       attested locked construct, and the source sets no
+      *       signer check on this path to fall back on, so the
+      *       arm fails closed (CBL-28 rung b) instead of
+      *       accepting unverified delegation.
+      *    3. Upgrade (Constr 1, lane 53 fail-closed, CBL-28
+      *       rung b): the current owner must sign (line 88), but
+      *       the remaining Upgrade legs — the shared single-input,
+      *       continuation-output, inline-datum and value checks
+      *       (lines 56-74) and the continuation datum carrying the
+      *       new logic hash with the owner unchanged (lines 91-92)
+      *       — need input/output/value introspection with no
+      *       attested locked construct (CBL-25). Accepting on the
+      *       owner signature alone would authorize unverified
+      *       pointer rotation, so the arm rejects.
+      *
+           IF PROXY-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       REJECT BECAUSE
+                           "CALL DELEGATION CANNOT BE VERIFIED"
+                   WHEN CONSTR 1 (UP-LOGIC-HASH)
+                       REJECT BECAUSE
+                           "UPGRADE CHECKS CANNOT BE VERIFIED"
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "PROXY REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "PROXY DATUM MUST BE PRESENT"
+           END-IF.
+       END CONTRACT CU-038-UPGRADABLE-PROXY.

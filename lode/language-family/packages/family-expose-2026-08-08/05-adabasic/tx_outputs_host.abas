@@ -1,0 +1,19 @@
+' tx_outputs_host.abas — host-prepared TX_OUTPUTS stand-in, residual sum.
+'
+' A teaching companion to sc_outputs_sum.abas. Here the per-output lovelace
+' amounts [1, 5] are HOST-PREPARED: the compiler does not decode the real
+' ScriptContext outputs Data blob; instead the decoded amount list is declared
+' via `DIM outs AS TX_OUTPUTS = [ 1, 5 ]` and only the SUM + threshold check
+' runs residually. So the emitted UPLC is smaller (~1.5 KB, no Data decode)
+' than sc_outputs_sum.abas (~5.7 KB), but the list walk (headList/tailList/
+' addInteger/lessThanEqualsInteger) is still real and the verdict is still
+' decided at UPLC runtime.
+'
+' This is the honest "intermediate step": a full CABOL frontend would decode
+' ScriptContext.tx_info.outputs on-chain (see sc_outputs_sum.abas); AdaBasic
+' (the teaching track) hosts the decoded list and leaves the SUM residual.
+
+PROGRAM TxOutputsHost
+DIM outs AS TX_OUTPUTS = [ 1, 5 ]
+REQUIRE TX_OUTPUT_SUM outs >= 6
+ACCEPT

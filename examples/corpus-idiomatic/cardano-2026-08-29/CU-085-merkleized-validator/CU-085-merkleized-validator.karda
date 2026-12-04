@@ -1,0 +1,131 @@
+/ unit-id: CU-085-merkleized-validator
+/ corpus-row: CC-0085
+/ source-repo: Anastasia-Labs/aiken-design-patterns
+/ source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+/ source-path: lib/aiken-design-patterns/merkelized-validator.ak
+/ source-sha256: 249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4
+/ license: MIT
+/ purpose: none (library module -- no validator or script purpose in source)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0085-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Merkleized validator (Anastasia Labs design patterns,
+/ merkelized-validator.ak), translated onto the locked Karda
+/ surface (locked FC01 fixture layer: slash comments and q-shaped
+/ bindings; the fixture's four-part validator skeleton has no
+/ counterpart here because the source declares no validator entry,
+/ no datum, and no identity literals, so nothing is imported and no
+/ entry is exported). The source is a pattern LIBRARY, not a
+/ validator: its 121 lines contain no merkle tree, no proof, and no
+/ hashing -- a case-insensitive search for merkle over the file
+/ returns zero occurrences, and over the repo's lib and validators
+/ trees at this commit returns no file. What the file defines is a
+/ withdrawal-delegation interface: two generic redeemer records,
+/ ComputationRedeemer with fields input_arg and result (source
+/ lines 37-40) and ValidationRedeemer with field input_arg (lines
+/ 45-47), and four functions in two halves. The delegating half,
+/ delegated_compute (lines 53-77) and delegated_validation (lines
+/ 81-99), runs inside a consuming validator: it fetches the
+/ transaction's withdrawal redeemer for a stake script and enforces
+/ one central rule -- the withdrawal redeemer's input argument must
+/ be identical to the delegating validator's own input (expect
+/ coerced_input == function_input at line 73; the returned equality
+/ at line 98); delegated_compute then returns the withdrawal
+/ script's declared result. The withdrawal half,
+/ computation_withdrawal_wrapper (lines 104-111) and
+/ validation_withdrawal_wrapper (lines 116-121), is the body of the
+/ docstrings' "computation staking validator": apply the carried
+/ function to the carried input and require the declared result to
+/ equal the computed one (result == computed_result, line 110), or
+/ apply the carried validation to the input. The repo's own worked
+/ example consumes both halves from a spending validator and two
+/ withdrawal validators (validators/examples/merkelized-validator.ak,
+/ spend arm at lines 19-53, withdraw arms at lines 61-74 and 78-91);
+/ the fetch is the utils helper get_withdraw_scripts_redeemer_at
+/ (lib/aiken-design-patterns/utils.ak lines 18-26): positional
+/ list.at with expect-failure, an expected
+/ Withdraw(Script(withdraw_script_hash)) purpose check, and the
+/ pair's redeemer. Purpose is recorded none and not swapped: the
+/ library declares no endpoint of its own; the spending and
+/ withdrawal purposes belong to its consumers, not to this unit.
+/
+/ Row subject: the delegation protocol's two identity decisions --
+/ input identity across the delegating and withdrawal scripts, and
+/ computed-versus-declared result identity inside the withdrawal
+/ script. The dropped alternatives, recorded here and not rendered,
+/ are the fetch protocol and the two callback wrappers: they are
+/ library machinery, and every leg they contain is outside the
+/ sanctioned locked construct set, as detailed below. No weaker
+/ surrogate replaces them.
+/
+/ Mapping, inexpressible legs: the delegating half's fetch -- take
+/ the redeemers pair list from the transaction, index it
+/ positionally at redeemer_index with expect-failure, and require
+/ the pair's script purpose to equal
+/ Withdraw(Script(staking_validator)) -- needs a TxInfo view
+/ exposing the redeemers, ScriptPurpose value construction and
+/ inspection, and positional indexing with expect-failure. No
+/ sanctioned view exposes the redeemers (redeemer and purpose
+/ inspection is pre-lock route only, KRD-15(6)); views beyond the
+/ documented ones are unsanctioned guesses (KRD-06); the CU-084
+/ twin from this same library kept the same-shaped Mint-purpose
+/ fetch as its contract, not as code. The two redeemer records
+/ cannot be declared here: datum types come only from imported
+/ constrType modules (KRD-14), inline type declarations do not
+/ exist, and generic record types with type parameters have no
+/ locked spelling (the CU-086 sibling's disposition in this same
+/ library and commit). The coercion and computation legs --
+/ input_data_coercer, output_data_coercer, function, validation --
+/ are first-class function parameters whose bodies coerce Data
+/ under expect-failure; the locked surface has no function-valued
+/ parameters, no generics, and no expect, so
+/ validation_withdrawal_wrapper, whose entire body is the callback
+/ application (lines 116-121), has no expressible residue and is
+/ kept as its contract. The module docstring's off-loading rationale
+/ (lines 1-17) is prose, not policy, and is not translated.
+/
+/ What the locked surface does express are the two identity
+/ decisions themselves, rendered as pure Boolean lambdas over
+/ relocated parameters -- the fetched-and-coerced withdrawal input,
+/ the delegating side's input, the computed result, and the declared
+/ result arrive by parameter, as in CU-084's amounts deviation and
+/ CU-089's resolved-bounds deviation; equality is a sanctioned
+/ comparison (KRD-15 list).
+/
+/ delegatedInputMatch: the central rule shared by delegated_compute
+/ (line 73) and delegated_validation (line 98): the withdrawal
+/ script's input argument must be identical to the delegating
+/ validator's own input. Arguments are the already-fetched,
+/ already-coerced withdrawal input and the delegating side's input;
+/ 1b admits the delegation, 0b rejects it. delegated_compute's
+/ extra return of the declared result is value plumbing with no
+/ policy content to render.
+delegatedInputMatch:{[withdrawalInput;delegatingInput]
+  matching:withdrawalInput=delegatingInput;
+  matching
+ };
+
+/ computationResultMatches: computation_withdrawal_wrapper's
+/ decision (line 110): the declared result must equal the result
+/ the carried function computes from the carried input. Arguments
+/ are the computed result and the redeemer's declared result; 1b
+/ admits, 0b rejects. The carried function application itself is
+/ the recorded gap above; only the comparison it feeds is spelled
+/ here. validation_withdrawal_wrapper has no comparable Boolean
+/ projection: its whole body is the callback application.
+computationResultMatches:{[computedResult;declaredResult]
+  matching:computedResult=declaredResult;
+  matching
+ };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ admits nothing on-chain -- it accepts nothing and rejects nothing.
+/ Against the source the relation is neither weaker nor stronger as
+/ a policy: the source defines no endpoint of its own, its checks
+/ live only inside user validators built on this library, and no
+/ surrogate predicate replaces the fetch protocol or the callbacks;
+/ the omission is of library machinery (redeemer-list traversal,
+/ purpose inspection, generics, function-valued parameters, Data
+/ coercion under expect), not of an expressible policy leg.

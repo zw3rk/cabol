@@ -1,0 +1,508 @@
+      * unit-id: CU-226-bifrost-bridge
+      * corpus-row: CC-0226
+      * source-repo: FluidTokens/ft-bifrost-bridge
+      * source-commit: 3a6f29eb7c3458a73b67df632d263d2be902760e
+      * source-path: onchain/validators/bitcoin/peg-in.ak
+      * source-sha256: 68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6
+      * license: unknown
+      * purpose: minting/withdrawal/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0226-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-226-BIFROST-BRIDGE.
+       AUTHOR. "W7-CU-0226-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the FluidTokens Bifrost bridge
+      * peg-in validator (onchain/validators/bitcoin/peg-in.ak,
+      * with its same-commit support modules onchain/lib/bifrost/
+      * {constants,utils,bitcoin,bip322,authorizer}.ak and
+      * onchain/lib/bifrost/types/{peg-in,general,bridge-state,
+      * config}.ak). The source validator carries three script
+      * purposes under one policy: mint mints a PegInRequest (PIR)
+      * NFT bound to a block-confirmed Bitcoin deposit; withdraw
+      * closes a permanently dead request (NeverSwept / Duplicate
+      * proofs) or completes it into the bridged token once the
+      * bridge-state singleton attests the sweep; spend only
+      * forces the withdrawal leg to run (peg-in.ak 499-519).
+      *
+      * License note: the corpus license record for this row is
+      * empty under the W7 user-ruling promotion; the license is
+      * recorded verbatim as unknown above (never invented or
+      * upgraded).
+      *
+      * Datum and redeemer documentation (pinned same-commit
+      * snapshot, types/peg-in.ak and types/general.ak).
+      * PegInMintRedeemer = Constr 0 [input_ref,
+      * new_peg_in_request] (types/peg-in.ak 35-40);
+      * PegInRequest = Constr 0 [expected_datum, block_header,
+      * block_header_in_source_chain_inclusion_proof,
+      * tx_in_block_header_inclusion_proof] (25-33);
+      * PegInDatum = Constr 0 [owner_auth,
+      * source_chain_peg_in_raw_tx, source_chain_peg_in_raw_tx_index,
+      * peg_in_utxo_id, peg_in_amount, user_source_chain_pub_key,
+      * created] (7-23). PegInWithdrawRedeemer = Constr 0
+      * [config_ref_input_index, action_type] (113-117) with
+      * ActionType = Close = Constr 0 [burnt_peg_in_nft_asset_name,
+      * proof] | CompletePegIn = Constr 1 [recipient,
+      * fbtc_output_index, depositor_signature,
+      * completed_peg_in_utxos_input_index,
+      * completed_peg_in_utxos_output_index,
+      * added_peg_in_to_completed_peg_ins_inclusion_proof,
+      * peg_in_in_completed_peg_ins_exclusion_proof,
+      * bridge_state_ref_input_index, sweeping_tm_input_0,
+      * peg_in_swept_membership_proof] (70-111); ClosePegInProof =
+      * NeverSwept = Constr 0 [bridge_state_ref_input_index,
+      * spi_exclusion_proof] | Duplicate = Constr 1
+      * [completed_peg_ins_ref_input_index, sweeping_tm_input_0,
+      * cpi_membership_proof] (46-68). AuthorizationMethod =
+      * CardanoSignature | CardanoSpendScript |
+      * CardanoWithdrawScript | CardanoMintScript |
+      * CardanoTokenOwnership (types/general.ak 6-12).
+      *
+      * Subject choice (LD-C3; CBL-04; the CU-062 dual-purpose
+      * rule): the source validator carries three purposes (mint
+      * = PegInMintRedeemer, peg-in.ak 99-212; withdraw = Close /
+      * CompletePegIn, 214-497; spend = the withdrawal-forcing
+      * stub, 499-519). One LINKAGE boundary declares exactly one
+      * ScriptInfo constructor, so this artifact renders the
+      * MINTING entry (MINTING-INFO TAG 0 is the one purpose
+      * declaration; no SCRIPT-PURPOSE on the locked tagged
+      * LINKAGE). Withdrawal and spending invocations reject at
+      * the boundary decode, as does every other non-minting
+      * purpose (the source's else(_) fail, peg-in.ak 521-523).
+      * The withdraw side is the dropped alternative, recorded
+      * here not silenced: both Close branches and the completion
+      * terminate in legs with no locked spelling — the
+      * merkle-patricia proofs (mpf.has / mpf.miss against the
+      * singleton's spi_root and the CPI trie), the BIP-322
+      * taproot key-path verification (bip322.verify_keypath; the
+      * raw verify-schnorr-secp256k1-signature builtin checks a
+      * BIP340 signature over a message, not a BIP-322 witness
+      * over its tagged message hash) and the CPI-trie insert
+      * bookkeeping (mpf.insert) — so a withdrawal render would
+      * fail closed in every arm, while the minting render still
+      * decides the entry-free burn-only leg exactly and carries
+      * the request-mint census core (name commitment, quantity-
+      * one shape, output census, datum binding, created pin).
+      *
+      * Surface mapping. The mint handler's policy argument is
+      * the compiler-bound CURRENT-POLICY-ID (the CU-092/CU-020
+      * idiom; the minted token's policy id IS this script's own
+      * hash). minted_positive (peg-in.ak 105-108) filters the
+      * mint entries by sign; the entry census (INSPECT TALLYING,
+      * the CU-092 idiom) counts entries and cannot read signs —
+      * the census == 0 case is exactly the source's burn-only
+      * [] -> True with nothing minted (115) and accepts by
+      * fall-through. The redeemer is decoded with EVALUATE
+      * MATCHING (CBL-15) and drilled with data-constr-field-*
+      * (the CU-114 drill idiom). correct_asset_name (139) plus
+      * the [Pair(name, 1)] shape dispatch (116, 210) are spelled
+      * as the name commitment: utils.hash_output_ref (utils.ak
+      * 12-14) is sha2_256(serialise_data(input_ref)), so
+      * FUNCTION SERIALISE-DATA then FUNCTION SHA-256 over the
+      * redeemer-bound input_ref computes the required asset
+      * name, and value-of-mint-asset demands it at quantity 1.
+      * The peg_in_output selection (127-130, expect exactly one
+      * output at Script(policy_id)) is count-tx-outputs-at-script
+      * == 1, and its unique-token leg (142-146) is
+      * sum-output-value-at-script == 1 at the committed name.
+      * output_has_correct_datum (148-150) is decomposed
+      * field-wise into exact legs (the CU-114 decomposition):
+      * all seven PegInDatum fields compared, Data and byte
+      * fields via data-equals on drilled Data operands,
+      * integers via data-constr-field-int versus
+      * read-output-datum-field-int. peg_in_amount > 0 (134-136)
+      * and the [CLR-7] created pin (194-197) read the expected
+      * datum off the redeemer bind; tx-valid-to returns the
+      * normalized finite upper bound (the CU-089 probe basis):
+      * exact on closed bounds, one tick weaker on open upper
+      * bounds; infinite bounds error the probe and reject (the
+      * source's expect Finite, 194). The oracle reference input
+      * (118-125) is keyed by address:
+      * read-reference-input-datum-field-data WS-ORACLE-HASH 0
+      * reads ChainState field 0 (confirmed_blocks_root,
+      * types/general.ak) as the stand-in for the token-keyed
+      * find (no reference-input value probe exists; the CU-064
+      * WS-ORACLE-REF-HASH role); the root is read and
+      * unconsumed — its consumers are the inexpressible
+      * inclusion proofs (the CU-083 no-consumer disclosure).
+      *
+      * Instantiation (CBL-30(3)). Validator parameters
+      * oracle_policy_id and config_nft_policy_id (peg-in.ak
+      * 95-98) have no validator-parameter construct; relocating
+      * them to the datum would put trust anchors in
+      * attacker-reachable data, so the disclosed-placeholder
+      * spelling applies (the CU-084/CU-064 convention):
+      * WS-ORACLE-HASH keys the oracle reference-input read, and
+      * WS-CONFIG-HASH is declared for provenance — its single
+      * source use is the dropped withdraw side
+      * (get_config_as_data_list, peg-in.ak 219-223). WS-OWN-HASH
+      * is this validator's own script hash as the at-script
+      * address key (a minting entry carries no self-hash
+      * binding; the CU-007/CU-062 convention). VALUE SPACES
+      * defers initialization to deployment (the compiler
+      * rejects a VALUE literal narrower than the PIC width,
+      * #151). Unresolved, the output census and the datum reads
+      * read 0 / fail and every entry-carrying mint rejects
+      * (fail closed); the census == 0 accept is independent of
+      * the placeholders.
+      *
+      * Recorded gaps and the keyed fail-closed leg (CBL-26 /
+      * CBL-28 (b); the entry-carrying arm enforces its
+      * expressible prefix and then rejects, the CU-145/CU-062
+      * shape):
+      *   - Positive-filter signs (105-108): the census counts
+      *     entries; no per-entry sign or name probe exists, so
+      *     the source's all-negative burn-only accepts ([]
+      *     with entries present) — including the real
+      *     [CPI-8]/[CLR-10] burns of the request NFT — reject
+      *     at the keyed reject; the artifact accepts only the
+      *     entry-free no-op. This is deliberate: the burn's
+      *     justifying gates live on the dropped withdraw side,
+      *     so an unrestricted burn accept here would authorize
+      *     an unverified burn the source composite never
+      *     allows.
+      *   - is_input_ref_spent (100-103): find_input by
+      *     OutputReference identity — no ref-identity input
+      *     probe (the count-tx-inputs-at-* probes key on
+      *     addresses).
+      *   - block_header_included_in_source_chain (152-159):
+      *     mpf.has against the oracle's confirmed_blocks_root —
+      *     no merkle-patricia verifier on the surface.
+      *   - peg_in_request_tx_included_in_block_header
+      *     (160-169): bitcoin.verify_tx_merkle_proof (sha256d
+      *     doubling along the header's merkle root) — no
+      *     locked spelling.
+      *   - deposit_bound (179-186): bitcoin.deposit_binding_ok
+      *     parses the witness-stripped Bitcoin tx (sha256d
+      *     txid, output scan, OP_RETURN beacon commit) — no
+      *     locked spelling.
+      *   - Withdraw-side legs named in the subject choice:
+      *     mpf.has / mpf.miss / mpf.insert, bip322.verify_keypath,
+      *     the config NFT gate (no reference-input value
+      *     probe) — all on the dropped purpose, none silenced.
+      *   - The Aiken test module (peg-in.ak 526-1333) is test
+      *     harness, not on-chain policy; not translated (the
+      *     CU-062 convention).
+      *
+      * Net acceptance relation (CBL-28): the artifact accepts
+      * exactly the transactions whose mint carries no entry
+      * under this policy — a subset of the source's burn-only
+      * accept (peg-in.ak 115), which the source accepts
+      * globally as well; every entry-carrying mint runs the
+      * expressible prefix and then rejects, so the artifact is
+      * strictly stronger than the source's mint handler, which
+      * accepts well-formed single mints and all-negative burns;
+      * the withdrawal and spending purposes reject at the
+      * boundary decode as rendered. The artifact never accepts
+      * a transaction the source would reject: the entry-free
+      * accept reads no placeholder and no other path accepts.
+      *
+      * Flagged for review (unexercised compositions of attested
+      * forms): the artifact's only ACCEPT is the census == 0
+      * fall-through (an ACCEPT reached on the empty-mint path
+      * while the entry-carrying path always rejects); the
+      * two-step name commitment (SERIALISE-DATA then SHA-256)
+      * over a redeemer-bound Data target; and the seven-leg
+      * per-field datum equality on a minting entry (prior
+      * per-field decompositions were spending-side, CU-114 /
+      * CU-007).
+      *
+
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Validator parameters (peg-in.ak 95-98), disclosed
+      *    placeholders (CBL-30(3); banner, Instantiation).
+       01 WS-PARAMETERS.
+          05 WS-ORACLE-HASH     PIC X(28) VALUE SPACES.
+          05 WS-CONFIG-HASH     PIC X(28) VALUE SPACES.
+      *
+      *    This validator's own script hash (banner,
+      *    Instantiation): the peg-in script address key.
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *
+      *    Pinned source constants (peg-in.ak 29-36), declared
+      *    for provenance; their consumers sit on the dropped
+      *    withdraw side (the BIP-322 message tag and the
+      *    [CLR-5] close timeout).
+       01 WS-PIR-CONSTANTS.
+          05 WS-MINT-TAG        PIC X(11) VALUE "BFR-mint-v1".
+          05 WS-CLOSE-TIMEOUT-MS
+             PIC S9(18) USAGE COMP-5 VALUE 2592000000.
+      *
+      *    Census and quantity probes (105-108, 127-146).
+       01 WS-COUNTERS.
+          05 WS-ASSET-COUNT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINTED-QTY      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-TOKEN-QTY   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Redeemer bind targets (PegInMintRedeemer, types/
+      *    peg-in.ak 35-40).
+       01 WS-REDEEMER-BINDS.
+          05 PIR-INPUT-REF      USAGE DATA.
+          05 PIR-REQUEST        USAGE DATA.
+      *
+      *    Expected-datum drills (PegInDatum fields 4 and 6).
+       01 WS-REQUEST-FIELDS.
+          05 WS-EXPECTED-DATUM  USAGE DATA.
+          05 WS-PEG-IN-AMOUNT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CREATED         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VALID-TO        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Name commitment (utils.ak 12-14: sha2_256 over
+      *    serialise_data of the bound OutputReference).
+       01 WS-NAME-COMMITMENT.
+          05 WS-REF-SERIALISED  USAGE DATA.
+          05 WS-PIR-ASSET-NAME  PIC X(32) VALUE SPACES.
+      *
+      *    Datum-equality operands (148-150, field-wise).
+       01 WS-DATUM-EQUALITY.
+          05 WS-OUT-FIELD       USAGE DATA.
+          05 WS-REQ-FIELD       USAGE DATA.
+          05 WS-OUT-FIELD-INT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REQ-FIELD-INT   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Oracle read (118-125; ChainState field 0), performed
+      *    and unconsumed (banner, Surface mapping).
+       01 WS-ORACLE-READ.
+          05 WS-BLOCKS-ROOT     USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (probe-read)
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — the Plutus Value minted by
+      *    this transaction: a map from policy id to the
+      *    per-asset map of that policy (peg-in.ak 105-108).
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The redeemer (PegInMintRedeemer) is decoded only for
+      *    entry-carrying mints; the entry-free path never
+      *    examines it (peg-in.ak 109-115).
+          02 REDEEMER          USAGE DATA.
+      *
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on
+      * this group is the one purpose declaration (LD-C3) and
+      * binds the policy's own currency symbol as
+      * CURRENT-POLICY-ID — the source's policy_id (peg-in.ak
+      * 99, 109-146; the CU-092 idiom).
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-PEG-IN-MINT.
+      *
+      *    The minted_positive shape dispatch (peg-in.ak
+      *    105-115). No entry under this policy is the source's
+      *    burn-only accept: the burn itself is gated by the
+      *    withdraw handler ([CPI-8]/[CLR-10]), which this
+      *    render drops, but the entry-free case reaches no
+      *    handler at all, so the fall-through ACCEPT below is
+      *    exact on that subset. Entry-carrying mints decode
+      *    the redeemer; other shapes are policy failures.
+      *
+           MOVE ZERO TO WS-ASSET-COUNT
+           INSPECT MINT-VALUE
+               TALLYING WS-ASSET-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID
+           IF WS-ASSET-COUNT IS GREATER THAN ZERO
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 (PIR-INPUT-REF, PIR-REQUEST)
+                     PERFORM VALIDATE-PEG-IN-REQUEST
+                  WHEN OTHER
+                     REJECT BECAUSE
+                         "UNRECOGNISED PEG-IN MINT REDEEMER"
+               END-EVALUATE
+           END-IF.
+      *
+      *    The entry-free accept (the source's [] -> True,
+      *    peg-in.ak 115).
+      *
+           ACCEPT.
+      *
+       VALIDATE-PEG-IN-REQUEST.
+      *
+      *    The single-mint arm (peg-in.ak 116-211), in source
+      *    order, expressible legs only; it ends at the keyed
+      *    reject (banner, Recorded gaps).
+      *
+      *    The oracle reference input's ChainState (118-125):
+      *    field 0 is confirmed_blocks_root. The address-keyed
+      *    read stands for the token-keyed find and the root is
+      *    unconsumed (banner, Surface mapping).
+      *
+           CALL "read-reference-input-datum-field-data"
+              USING WS-ORACLE-HASH 0 RETURNING WS-BLOCKS-ROOT
+      *
+      *    Exactly one output at this script's credential
+      *    (127-130: expect [peg_in_output] = filter).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "PEG-IN OUTPUT NOT AT SCRIPT ADDRESS"
+           END-IF
+      *
+      *    The PegIn amount must always be > 0 (134-136): field
+      *    4 of the redeemer's expected datum.
+      *
+           CALL "data-constr-field-data"
+              USING PIR-REQUEST 0 RETURNING WS-EXPECTED-DATUM
+           CALL "data-constr-field-int"
+              USING WS-EXPECTED-DATUM 4 RETURNING WS-PEG-IN-AMOUNT
+           IF WS-PEG-IN-AMOUNT IS LESS THAN 1
+               REJECT BECAUSE "PEG-IN AMOUNT MUST BE POSITIVE"
+           END-IF
+      *
+      *    correct_asset_name plus the [Pair(name, 1)] shape
+      *    (116, 139, 210): the minted asset name must be
+      *    hash_output_ref(input_ref) at quantity exactly 1
+      *    (utils.ak 12-14). An all-negative entry (the source's
+      *    burn-only accept with entries) fails this check and
+      *    rejects here (banner, Recorded gaps).
+      *
+           MOVE FUNCTION SERIALISE-DATA(PIR-INPUT-REF)
+               TO WS-REF-SERIALISED
+           MOVE FUNCTION SHA-256(WS-REF-SERIALISED)
+               TO WS-PIR-ASSET-NAME
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-PIR-ASSET-NAME
+                 RETURNING WS-MINTED-QTY
+           IF WS-MINTED-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                   "MINT MUST CREATE THE INPUT-REF-NAMED NFT ONCE"
+           END-IF
+      *
+      *    The output must hold that one token at quantity 1
+      *    (142-146; the output census above scopes the sum).
+      *
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH CURRENT-POLICY-ID
+                 WS-PIR-ASSET-NAME RETURNING WS-OUT-TOKEN-QTY
+           IF WS-OUT-TOKEN-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "OUTPUT MUST HOLD THE REQUEST NFT ONCE"
+           END-IF
+      *
+      *    output_has_correct_datum (148-150), field-wise over
+      *    PegInDatum (types/peg-in.ak 7-23): fields 0, 1, 3
+      *    and 5 compare as whole Data; fields 2, 4 and 6 are
+      *    integers.
+      *
+      *    0: owner_auth.
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-FIELD
+           CALL "data-constr-field-data"
+              USING WS-EXPECTED-DATUM 0 RETURNING WS-REQ-FIELD
+           CALL "data-equals"
+              USING WS-OUT-FIELD WS-REQ-FIELD RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINTED DATUM OWNER AUTH MISMATCH"
+           END-IF
+      *
+      *    1: source_chain_peg_in_raw_tx.
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 1 RETURNING WS-OUT-FIELD
+           CALL "data-constr-field-data"
+              USING WS-EXPECTED-DATUM 1 RETURNING WS-REQ-FIELD
+           CALL "data-equals"
+              USING WS-OUT-FIELD WS-REQ-FIELD RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINTED DATUM RAW TX MISMATCH"
+           END-IF
+      *
+      *    2: source_chain_peg_in_raw_tx_index.
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 2 RETURNING WS-OUT-FIELD-INT
+           CALL "data-constr-field-int"
+              USING WS-EXPECTED-DATUM 2 RETURNING WS-REQ-FIELD-INT
+           IF WS-OUT-FIELD-INT IS NOT EQUAL TO WS-REQ-FIELD-INT
+               REJECT BECAUSE "MINTED DATUM TX INDEX MISMATCH"
+           END-IF
+      *
+      *    3: peg_in_utxo_id.
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 3 RETURNING WS-OUT-FIELD
+           CALL "data-constr-field-data"
+              USING WS-EXPECTED-DATUM 3 RETURNING WS-REQ-FIELD
+           CALL "data-equals"
+              USING WS-OUT-FIELD WS-REQ-FIELD RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINTED DATUM UTXO ID MISMATCH"
+           END-IF
+      *
+      *    4: peg_in_amount, against the redeemer bound above.
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 4 RETURNING WS-OUT-FIELD-INT
+           IF WS-OUT-FIELD-INT IS NOT EQUAL TO WS-PEG-IN-AMOUNT
+               REJECT BECAUSE "MINTED DATUM AMOUNT MISMATCH"
+           END-IF
+      *
+      *    5: user_source_chain_pub_key.
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 5 RETURNING WS-OUT-FIELD
+           CALL "data-constr-field-data"
+              USING WS-EXPECTED-DATUM 5 RETURNING WS-REQ-FIELD
+           CALL "data-equals"
+              USING WS-OUT-FIELD WS-REQ-FIELD RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "MINTED DATUM PUB KEY MISMATCH"
+           END-IF
+      *
+      *    6: created, pinned to the mint transaction's finite
+      *    validity upper bound ([CLR-7], 194-197): equality of
+      *    the datum field and tx-valid-to is the pin; equality
+      *    with the minted output's field is the datum leg.
+      *
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 6 RETURNING WS-OUT-FIELD-INT
+           CALL "data-constr-field-int"
+              USING WS-EXPECTED-DATUM 6 RETURNING WS-CREATED
+           CALL "tx-valid-to" RETURNING WS-VALID-TO
+           IF WS-CREATED IS NOT EQUAL TO WS-VALID-TO
+               REJECT BECAUSE "CREATED MUST BE PINNED TO TIME BOUND"
+           END-IF
+           IF WS-OUT-FIELD-INT IS NOT EQUAL TO WS-CREATED
+               REJECT BECAUSE "MINTED DATUM CREATED MISMATCH"
+           END-IF
+      *
+      *    The remaining legs of the arm have no locked spelling
+      *    (banner, Recorded gaps): is_input_ref_spent (100-103),
+      *    the block-header inclusion proof (152-159), the tx
+      *    merkle proof (160-169) and the Bitcoin deposit
+      *    binding (179-186). They gate the mint authorization,
+      *    so the arm fails closed (CBL-28 rung b): accepting
+      *    without them would mint a peg-in request describing
+      *    an unverified deposit.
+      *
+           REJECT BECAUSE
+               "PEG-IN MINT PROOFS CANNOT BE VERIFIED HERE".
+      *
+       END CONTRACT CU-226-BIFROST-BRIDGE.

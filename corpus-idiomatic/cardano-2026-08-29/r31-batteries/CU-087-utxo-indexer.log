@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-087-utxo-indexer.json
+unit: CU-087-utxo-indexer  corpus-row: CC-0087
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/multi-utxo-indexer.ak", "note": "standing refusal at check/compile; the artifact applies no purpose combinator (multi-shape indexer library, no registered spending/minting entry); the locked module form requires one"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

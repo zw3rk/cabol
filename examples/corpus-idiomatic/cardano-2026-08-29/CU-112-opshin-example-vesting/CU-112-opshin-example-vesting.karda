@@ -1,0 +1,47 @@
+/ unit-id: CU-112-opshin-example-vesting
+/ corpus-row: CC-0112
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/vesting.py
+/ source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
+/ license: MIT
+/ purpose: spending
+/ base-commit: 68f46c5423621eff4dce67e15aab2fcb68cb4faa
+/ date: 2026-11-25
+/ lane: r39
+/ reviewer: queued
+/
+/ PARTIAL (lane r39, positional route): the full vesting policy
+/ (vesting.py:31-37) with the source's positional datum cast
+/ (resolve_datum_unsafe reads fields positionally with no tag or
+/ arity check, vesting.py:35; type_impls.py:596-611), so any Constr
+/ tag and any extra fields are read the same way. Exact on every
+/ ledger-reachable shape; disclosed corners: the one-tick permissive
+/ open lower bound at exactly deadline-1 (ledger-unreachable, the
+/ ledger never builds an open finite lower bound) and the degenerate
+/ +inf lower bound reject (the from-view rejects infinite bounds on
+/ access). Battery CU-112.battery.json proves the 50 rows at default
+/ and -O1 (pinned pluc): 45 MATCH / 5 DIFF.
+/ Positional route: replaces the r36 tag-dispatch (canonical tag
+/ 1441327542 + tag 0, all other shapes rejected) with direct
+/ positional field reads, closing all 5 ledger-reachable r36 DIFFs
+/ (other tags, extra fields). The 5 remaining DIFFs are corners the
+/ r36 unit already disclosed.
+/ Time-locked vesting (OpShin example smart contract), translated onto
+/ the locked Karda surface. One script UTxO holds one vesting: the
+/ datum carries the beneficiary payment-key hash and the vesting
+/ deadline; a spend is valid only when the beneficiary has signed and
+/ the whole validity range lies at or after the deadline.
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  raw: s`datum;
+  inner: first[constrFields[raw]];
+  ben: field[inner; 0];
+  dl: field[inner; 1];
+  require["beneficiary's signature missing";ben in ctx`tx`signatories];
+  require["deadline not reached";ctx`tx[`validity;`from]>=dl];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

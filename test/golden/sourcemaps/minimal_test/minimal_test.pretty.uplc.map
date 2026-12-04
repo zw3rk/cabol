@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/minimal_test/minimal_test.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/minimal_test/minimal_test.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAaI,KAAAC,K;EAAAC,a,C"
+}

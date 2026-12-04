@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "bank-09-wave10r-resource-wrapper",
+  "date": "2026-08-09",
+  "classification": "DEFERRED",
+  "valid": false,
+  "falsified": false,
+  "newValidOrFalsifiedClaim": false,
+  "controllerBranch": "audit/2026-06-17-findings",
+  "goalBase": "838974b975199b8422d25cec9b0e07e4add336b4",
+  "r0": {
+    "status": "FAIL",
+    "acceptedFiles": [],
+    "commitCreated": false,
+    "leanOrLakeCommands": 0,
+    "heavyweightLedgerStarted": false,
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-w10r-resource-wrapper",
+    "branch": "blaster/harden-w10r-resource-wrapper",
+    "baseEqualsTip": true,
+    "nominalSuite": {
+      "managerExitCode": 0,
+      "managerElapsedSecondsApproximate": 8.7,
+      "freshSolExitCode": 0,
+      "freshSolElapsedSeconds": 9.334,
+      "escapedSetsidAfterObservation": "PASS",
+      "injectedFailureAfterObservation": "PASS",
+      "successCommandFailureRssMalformedLedgerIdentityPgid": "PASS"
+    },
+    "fatalPreFirstObservation": {
+      "wrapperStatus": 126,
+      "wrapperOutcome": "wrapper_supervision_failure",
+      "rootIdentity": "",
+      "reportedSurvivors": [],
+      "reportedCleanupActions": [
+        "root_reap_pending"
+      ],
+      "fixturePids": {
+        "root": 21914,
+        "escapedSetsidChild": 21915,
+        "escapedGrandchild": 21916
+      },
+      "managerObservedAllAliveAfterReturn": true,
+      "managerKilledOnlyExactProbeIdentities": true,
+      "managerVerifiedZeroRemaining": true,
+      "failClosed": false
+    },
+    "reviewFindings": {
+      "emptyRootIdentityMayAdoptPidReuse": true,
+      "cleanupRediscoversNewDescendants": false,
+      "unknownFinalLivenessFailsClosed": false,
+      "rawChildStatusRecordedAfterCleanup": false
+    }
+  },
+  "luna": {
+    "primary": {
+      "adapter": "copilot",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "started": "2026-08-09T09:21:17+07:00",
+      "ended": "2026-08-09T09:21:29+07:00",
+      "exitCode": 1,
+      "outcome": "monthly-quota-exhausted"
+    },
+    "fallback": {
+      "adapter": "codex",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "started": "2026-08-09T09:21:54+07:00",
+      "ended": "2026-08-09T09:43:03+07:00",
+      "exitCode": 0,
+      "selfVerdict": "PARTIAL/FAIL: nominally qualified; no commit",
+      "accepted": false
+    }
+  },
+  "downstream": {
+    "r1": {
+      "status": "SKIPPED",
+      "worktreeCreated": false,
+      "reason": "R0 independent review failed"
+    },
+    "h1": {
+      "status": "DEFERRED",
+      "bank09FactoringAttempted": false,
+      "namedRootEquality": false,
+      "exactThreeByTwoTheorem": false,
+      "falsified": false
+    },
+    "symbolicCek": {
+      "status": "not-started",
+      "followOnJustified": false,
+      "reason": "failure is wrapper supervision, not measured repeated CEK-state exploration"
+    }
+  },
+  "evidenceRoot": "lode/critical-review/bank09-symbolic-cek-retry-2026-08-09/evidence",
+  "evidenceDigests": "lode/critical-review/bank09-symbolic-cek-retry-2026-08-09/evidence/DIGESTS.txt",
+  "claimBoundary": {
+    "productClosed": "24/24 unchanged",
+    "universalLiftRebuild": "6/7 unchanged",
+    "bank09UniversalLift": "trusted-digest-only",
+    "freeLeaf": "hard-deferred-by-proof",
+    "symbolicCekEngine": "not-started",
+    "propExecBridge": "absent",
+    "newValidOrFalsifiedClaim": false
+  },
+  "conclusion": "DEFERRED at R0: the wrapper is not fail-closed before its first successful process observation. R1 and bank-09 H1 were correctly skipped."
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ctf-08-lending",
+  "result": "Valid",
+  "cabol": "test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol",
+  "cabolHash": "b9d11315c12d292db8fbf9ac1d3bbfa92274f63db6ec78f3c1faa591f10c322b",
+  "wallClockSeconds": 369.0,
+  "logDigest": "eabbb13f1829e8fe0e68e724c16325401e350aefbf6b10567beaa1bb4642144c",
+  "digest": "eabbb13f1829e8fe0e68e724c16325401e350aefbf6b10567beaa1bb4642144c",
+  "recordedAt": "2026-07-30T21:54:34Z",
+  "note": "PubKey borrower credential hyps (Address Constr 0 + inner cred tag 0) close all-ScriptCredential residual; make test-blaster-ctf-08-nix Valid ~369s",
+  "formalMethodsOnly": true,
+  "logPath": "goal SCRATCH ctf08/product-run.log (implementer)"
+}

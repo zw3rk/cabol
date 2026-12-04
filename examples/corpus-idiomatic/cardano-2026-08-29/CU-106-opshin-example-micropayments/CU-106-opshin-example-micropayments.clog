@@ -1,0 +1,172 @@
+% unit-id: CU-106-opshin-example-micropayments
+% corpus-row: CC-0106
+% source-repo: OpShin/opshin
+% source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+% source-path: examples/smart_contracts/micropayments.py
+% source-sha256: 907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-106-cardalog
+% reviewer: queued
+%
+% OpShin micropayments (source micropayments.py, a spending validator per
+% the isinstance-Spending assert line 73): a two-party payment channel
+% whose setup is implicit - a UTxO at the script address carrying the
+% PaymentChannel datum and the locked value (source line 64) - so there
+% is no on-chain setup leg. The spent UTxO carries the PaymentChannel
+% datum (Constr 0; balance_alice int, pubkeyhash_alice bytes, balance_bob
+% int, pubkeyhash_bob bytes, nonce int; source lines 14-22, astuple
+% order lines 77-83) and the redeemer is ChannelAction (line 65):
+% Micropayments = Constr 0 over a List[Micropayment] (lines 49-54) or
+% TearDown = Constr 1 (lines 57-61); each Micropayment is
+% MicropaymentAlice = Constr 0 or MicropaymentBob = Constr 1 over
+% (amount int, nonce int, sig bytes) (lines 24-43).
+%
+% assert isinstance(purpose, Spending) (source line 73) becomes the
+% spending_script head: any other script purpose is ordinary clause
+% failure (CLG-03). own_spent_utxo (source line 74) selects the input
+% whose out_ref equals the purpose's tx_out_ref; that reference is the
+% named ignore _TxOutRef, checked completely by the schema (CLG-04,
+% CLG-05). resolve_datum_unsafe (source line 75) raises when no datum is
+% attached, so a Nothing datum fails the just(...) head match (CLG-03;
+% the CU-112 mapping). check_integrity on the redeemer (line 71) and the
+% datum (line 76) audits constructor id, declared fields and the absence
+% of extra fields - the datum half is exactly the tag/arity/field check
+% the imported schema runs on the decoded head (LD-D1); the redeemer
+% half has no head spelling on this surface (the redeemer is a named
+% ignore, CLG-15) beyond the tag dispatch below.
+%
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09) in
+% source CONSTR_ID order: Micropayments = 0, TearDown = 1; pending-route
+% on the locked surface (CLG-15). The redeemer is payload-bearing, so no
+% leg reads it beyond its tag (CLG-09, CLG-15).
+%
+% TearDown (source lines 85-107) keeps its expressible subset: either
+% party may initiate (pubkeyhash_alice OR pubkeyhash_bob in the
+% signatories, lines 87-90), rendered as two alternative clauses over
+% the imported tx_signer/2 relation (CLG-06; the CU-017
+% one_of_keys_signed rendering). The payout guarantee - outputs scanned
+% per payment-credential hash, lovelace summed and compared at-least
+% against the datum balances (lines 91-106) - has no locked-surface
+% output/value relation or aggregate (the CU-094/CU-105 precedent), so
+% it is a recorded capability gap (CLG-15), not a silent drop. The
+% source's stake-credential remark (line 95) is commentary, not policy.
+%
+% Micropayments (source lines 108-173) keeps its tag fact but no
+% clause: every condition it carries is inexpressible on the locked
+% surface, so the leg always rejects (ordinary clause failure is the
+% rejection path, LD-D1; the CU-017 RecipientDeposit posture, CLG-17
+% rung (b) - the branch is load-bearing, it authorizes the balance
+% rewrite, so accepting the tag alone would authorize unverified
+% channel-state transitions). The inexpressible conditions: the
+% per-payment fold with carried state (lines 110-121), nonce replay
+% protection (payment.nonce > running nonce, lines 115-117 and 121),
+% the positive-amount check (lines 118-120), the ed25519 verification of
+% str(amount)+str(nonce) (verify_ed25519_signature, lines 123-127 and
+% 131-135 - no arbitrary-message signature relation exists, the only
+% signature form is tx_signer/2 signatory membership, and the
+% decimal-string message construction is likewise outside the surface),
+% the balance arithmetic (lines 128-129, 136-137), the own-address
+% continuation-output lookup (lines 141-151), the per-token value
+% non-decrease (lines 152-157), the inline-datum requirement (lines
+% 158-163) and the exact continuation-datum equality against
+% PaymentChannel(new balances, same parties, new nonce) (lines 165-173).
+% Note the source itself passes pubkeyhash_alice/pubkeyhash_bob as the
+% ed25519 verification key (lines 124, 132) while comparing the same
+% fields against payment credential hashes (lines 96-100); this
+% translation types the fields by their expressible use - the signatory
+% comparison - as payment key hashes (the CU-112 precedent); the
+% signature use is gapped regardless.
+%
+% Net acceptance relation (CLG-17): strictly stronger than the source
+% (r32 rewrite; nothing here accepts what the original rejects). The
+% TearDown leg is stronger - an either-party-signed teardown is accepted
+% only with a single-output cover per party at or above its datum
+% balance, so a teardown splitting a party's payout across outputs
+% passes in the source (lines 101-106 sum) and rejects here
+% (disclosed). The Micropayments leg is stronger - every
+% batch rejects where the source accepts a well-signed,
+% nonce-increasing, value-preserving batch (source lines 108-173). The
+% final else branch ("Wrong redeemer", source lines 174-176) rejects in
+% both: only the 0 and 1 tag facts exist, so any other redeemer selects
+% no clause.
+%
+% The head exposes the complete outer V3 path used by this validator;
+% the clauses dispatch on the TearDown redeemer tag. The imported datum
+% module payment_channel_datum_v1 carries PaymentChannel in the sibling
+% <datum>_v1 convention (vesting_params_v1, listing_datum_v1); datum
+% schema modules are not yet resolvable products at the base commit
+% (accepted-pending-route, A6, CLG-15).
+
+:- module(cu106_opshin_example_micropayments, [micropayments/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(payment_channel_datum_v1).
+
+:- plutus(v3).
+:- export_validator(micropayments/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts and the selector are local relations: tag facts are
+% signer-style tests (in and semidet), the selector produces the matched
+% tag (LD-D3). Micropayments = Constr 0 keeps its tag fact per the
+% CU-017 RecipientDeposit posture; no selector is declared for it
+% because no clause selects it.
+:- predicate(micropayments_tag/1).
+:- argument(micropayments_tag/1, 1, integer, in).
+:- determinism(micropayments_tag/1, semidet).
+:- predicate(teardown_tag/1).
+:- argument(teardown_tag/1, 1, integer, in).
+:- determinism(teardown_tag/1, semidet).
+:- predicate(selected_teardown/1).
+:- argument(selected_teardown/1, 1, integer, out).
+:- determinism(selected_teardown/1, semidet).
+
+micropayments_tag(0).
+teardown_tag(1).
+
+selected_teardown(Action) :- tx_redeemer_constr(Action), teardown_tag(Action).
+
+% TearDown (source lines 85-107): either party's payment key signs
+% (lines 87-90), one clause per arm (the CU-017 rendering); the payout
+% minimums (lines 91-106) are enforced as single-output covers (r32
+% rewrite of the r31 disclosed weakening): tx_output_lovelace/2 yields
+% each output's payment credential with its lovelace, so each clause
+% additionally requires an output paying AliceKey at least BalanceAlice
+% and an output paying BobKey at least BalanceBob. This is strictly
+% stronger than the source, which sums lovelace across ALL outputs per
+% credential (a split payout accepts there and rejects here -
+% disclosed); nothing the source rejects is accepted: one covering
+% single output per party implies both sums cover.
+micropayments(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(payment_channel(BalanceAlice, AliceKey,
+                                             BalanceBob, BobKey,
+                                             _Nonce))))
+) :-
+    selected_teardown(Action),
+    tx_signer(TxInfo, AliceKey),
+    tx_output_lovelace(AliceKey, AlicePaid),
+    AlicePaid >= BalanceAlice,
+    tx_output_lovelace(BobKey, BobPaid),
+    BobPaid >= BalanceBob.
+
+micropayments(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(payment_channel(BalanceAlice, AliceKey,
+                                             BalanceBob, BobKey,
+                                             _Nonce))))
+) :-
+    selected_teardown(Action),
+    tx_signer(TxInfo, BobKey),
+    tx_output_lovelace(AliceKey, AlicePaid),
+    AlicePaid >= BalanceAlice,
+    tx_output_lovelace(BobKey, BobPaid),
+    BobPaid >= BalanceBob.

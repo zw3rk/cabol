@@ -1,0 +1,18 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-081.json
+unit: CU-081-cardano-ctf-aiken-challenges  corpus-row: CC-0081
+oracle: {"repo": "Invariant-0/cardano-ctf", "commit": "43de1e4186674f10563f30b29cc2bc1f743cf30d", "path": "bank_10_transfer/validators/bank.ak", "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at main match SOURCE.md sha256 682a8305 exactly. spend: single bank in/out (:30-36), fund_difference (:63), transfer flow fund_difference==0 + conserved balances (:72-110), deposit/withdraw (:111-133), open-account mint exactly one A token (:134-153), balance>=0 (:158-161), >2 account inputs fail (:155)"}
+claim: RECORDED-GAP
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoCtfBank
+check exit=1
+  fail: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-081-cardano-ctf-aiken-challenges/CU-081-cardano-ctf-aiken-challenges.pascard
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-081-cardano-ctf-aiken-challenges/CU-081-cardano-ctf-aiken-challenges.pascard:84:11: error: [PASC-EP-E008] unknown predicate 'BankFundsConserved': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile default exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-081-cardano-ctf-aiken-challenges/CU-081-cardano-ctf-aiken-challenges.pascard:84:11: error: [PASC-EP-E008] unknown predicate 'BankFundsConserved': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile -O1 exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-081-cardano-ctf-aiken-challenges/CU-081-cardano-ctf-aiken-challenges.pascard:84:11: error: [PASC-EP-E008] unknown predicate 'BankFundsConserved': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+rows_tested=0 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED RECORDED-GAP

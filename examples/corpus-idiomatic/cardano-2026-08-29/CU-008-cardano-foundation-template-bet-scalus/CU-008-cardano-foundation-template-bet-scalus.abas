@@ -1,0 +1,146 @@
+' unit-id: CU-008-cardano-foundation-template-bet-scalus
+' corpus-row: CC-0008
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: bet/fullstack/scalus/BettingValidator.scala
+' source-sha256: 1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-26
+' lane: w2-cu-008-adabasic
+' reviewer: queued
+
+' Two-player oracle-resolved bet (Cardano Foundation Scalus
+' template). The datum Config (BettingValidator.scala:30-36)
+' carries Player1 PubKeyHash, Player2 PubKeyHash (an empty-bytes
+' sentinel until someone joins; :110, :173), Oracle PubKeyHash,
+' and Expiration PosixTime. The redeemer Action (:40-56) carries
+' Join, AnnounceWinner(winner, payoutOutputIdx), and Timeout.
+' Lifecycle: the mint arm (:261-305) creates the bet (player1
+' stakes; the minted token is the bet's identity), Join doubles
+' the pot, AnnounceWinner pays the oracle-named winner after
+' expiration, and Timeout refunds the players when the oracle
+' stays silent past expiration.
+'
+' The source validator is multipurpose: a mint arm (bet creation)
+' plus this spending arm (JOIN, ANNOUNCE_WINNER, TIMEOUT). Only
+' the spending purpose is expressible on this surface; the mint
+' arm is a recorded capability gap. The spend entry requires its
+' own input to carry the script credential and an inline datum
+' (:77-89); the typed DIM below carries the required decode
+' (:88), and a missing or malformed datum rejects there. The
+' redeemer payload fields (winner, payoutOutputIdx) are not
+' readable beyond constructor selection (ABA-20).
+'
+' Boundary groundings (pinned library copy scalus3/scalus
+' ea3f939bdc3b): isSignedBy is signatories.contains (v3
+' Contexts.scala:1093-1094), so a signer leg is exactly
+' IN Ctx.Signers. validRange.isEntirelyAfter(t) is strict —
+' inclusive lower bound t': t < t'; exclusive: t <= t'; a
+' non-finite lower bound is false (v1 Contexts.scala:253-259,
+' re-exported to v3 TxInfo by the v1 wildcard import at v3
+' Contexts.scala:15) — so under the surface's Ctx.ValidityStart
+' (closed t' -> t', open t' -> t' + 1 ms, LD-A3) every finite
+' arm reduces to Ctx.ValidityStart > t, hence > and not >=. On
+' the intended AnnounceWinner/Timeout arms (unreached — check and
+' compile refuse on the Oracle-field DIM, so no artifact ships) this
+' matches the source on every closed lower bound; on a finite open
+' bound the effective view would accept the single extra tick the
+' source's raw comparison rejects. In short: for a finite open lower bound,
+' which the ledger does not produce, this translation reads t+1
+' per LD-A3 where the source reads t; for every ledger-built
+' (closed) lower bound the fences agree.
+' isEntirelyBefore (:264-270) constrains the validity upper
+' bound; its fence has a sanctioned spelling now (ABA-46) but is
+' dropped only from legs already unverifiable (Join, mint).
+'
+' Schema note: USES ConfigV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base). It names the source's own datum type Config
+' (:30-36); the Scalus datum shape is Player1 PaymentKeyHash,
+' Player2 PaymentKeyHash, Oracle PaymentKeyHash, Expiration
+' PosixTime — deliberately distinct from sibling CU-007's
+' BetDatumV1 (the aiken bet shape).
+
+CONTRACT FamilyBet
+TARGET PlutusV3
+USES ConfigV1
+
+VALIDATOR Bet
+    SPENDING CONTEXT Ctx
+    ' Decode the spent bet datum once; a missing or malformed
+    ' datum rejects here, as the source's inline-datum pattern
+    ' plus currentDatum.to[Config] does (:77-89).
+    DIM BetConfig AS Config = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Join
+            ' JOIN owes all of: exactly one continuing script
+            ' output carrying an inline updated Config that keeps
+            ' player1, oracle, and expiration unchanged, the bet
+            ' token in input and output values, the output at the
+            ' input's address (including staking credential), the
+            ' joiner — read from that updated datum, unreadable
+            ' here — signing and distinct from player1 and the
+            ' oracle, the current datum's empty player2 sentinel,
+            ' the output lovelace exactly doubled, and the tx
+            ' validity range entirely before expiration (an
+            ' upper-bound test). Nothing of the leg is
+            ' enforceable, so it fails closed rather than
+            ' authorize an unverified state transition (ABA-22
+            ' rung b).
+            REJECT "join cannot be verified"
+        CASE AnnounceWinner
+            ' Source action AnnounceWinner, spelled in this
+            ' surface's PascalCase action-label style. The
+            ' expressible policy: the oracle (read from the spent
+            ' datum) has signed (:185-188), and settlement
+            ' happens entirely after expiration (:189-192;
+            ' source isEntirelyAfter, strictly >).
+            REQUIRE BetConfig.Oracle IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart > BetConfig.Expiration
+            ' Not enforceable here: the redeemer's winner field
+            ' (payload binds are sanctioned since, ABA-12
+            ' amendment, but the check is not rendered while the
+            ' arm's payout/burn co-legs stay unverifiable), so the
+            ' winner-must-be-a-player disjunction (:168-171) is
+            ' dropped, the joined-bet precondition (:172-175,
+            ' empty-bytes sentinel), the indexed payout output —
+            ' a winner-paid output holding at least the bet's
+            ' lovelace (:161-167, :180-184) — and the required
+            ' bet-token burn (:193-199), so the one-shot property
+            ' cannot be enforced either. As written (unreached — no
+            ' artifact ships) this arm would accept some
+            ' transactions the source would reject; intended
+            ' record, unshipped.
+            ACCEPT
+        CASE Timeout
+            ' Reclaim once the bet expired without a winner. The
+            ' expressible policy: settlement entirely after
+            ' expiration (:203-206; strictly >), and the reclaim
+            ' initiated by one of the players — the source
+            ' disjunction isSignedBy(player1) || isSignedBy(
+            ' player2) (:207-211) spelled as IF/ELSE.
+            REQUIRE Ctx.ValidityStart > BetConfig.Expiration
+            ' Not enforceable in either branch: the
+            ' single-bet-input guard (:215-218), the required
+            ' token burn (:219-225), and the refund legs
+            ' (:226-242 — a fold over outputs paying player1 the
+            ' whole pot unjoined, or each player half the doubled
+            ' pot); as written (unreached — no artifact ships) this
+            ' arm would accept spends whose refunds the source
+            ' would police; intended record, unshipped.
+            IF BetConfig.Player1 IN Ctx.Signers THEN
+                ACCEPT
+            ELSE
+                REQUIRE BetConfig.Player2 IN Ctx.Signers
+                ACCEPT
+            END IF
+        CASE ELSE
+            ' The source's redeemer.to[Action] decode fails on
+            ' any other redeemer data (:91).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

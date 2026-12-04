@@ -1,0 +1,31 @@
+# SHA256SUMS — pilot-r1 senior review: CU-005-cardano-foundation-template-auction-aike x cardalog
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# date: 2026-09-22 (session ran into 2026-09-23); campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: be17e1b922700e86446c72d18dab1e38dbaa5990  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: REVISE  a6_confirmed: false
+# All hashes computed this session with: shasum -a 256 <path>
+#
+## reviewed artifact (under review — NOT modified by this review)
+e3536b42f399f25c9a30b4f804c2f7f301517e29969e61e8ebc41c3b9d4cb687  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.clog
+## unit companions (audited, none credited as proof — NOT modified)
+b6af2ace127d457cc91a12dae9cbd00a218af2cdf7bcc9d49345ee176bbce95e  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/SOURCE.md
+06b8ea1b54cec354287291fc97af9580972df9dca7e34064b9092930848fd40f  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/LIMITATIONS.md
+ca16d0894bc0a95bfe9e9e8cf59acf6346db8d634be07628d214ef87972925a9  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/VERIFICATION.md
+## corpus source of record (READ ONLY, never executed, never written)
+eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/auction/onchain/aiken/validators/auction.ak
+## locked exemplar / style authorities (read only)
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+e3a8dcdd2edbab9465b067a83bf706cbfc2eb529e5a236fb869af0ef743194d6  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+## canonical FC CardaLog examples cited as idiom evidence (read only)
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385  examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
+## published surface grammar / operator evidence (read only)
+c4583315cc7bd445a8247aede5aac7d83660564c6da61fde4904c79b280cd0b1  src/cardalog/syntax.mli
+a10ebd971ee56a5032b0b960b5ab110557ca0c3b81c5cb21555ba3ceef8c16c4  src/cardalog/syntax.ml
+169425b10299fb2e61729cb1a8732c5e57b05171bd20fb49aeacbf4d22939222  test/cardalog/test_comparison_goal.ml
+## this dossier
+965b5835b42f65e1f75baed4ecd1a53c402bec2a22ee39440d8edc0c506b3f08  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-005-cardano-foundation-template-auction-aike-cardalog/REVIEW.md

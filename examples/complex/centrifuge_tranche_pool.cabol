@@ -1,0 +1,311 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CENTRIFUGE-TRANCHE-POOL.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Centrifuge-style structured-credit pool with two
+      * tranches. Pool UTxO holds a lovelace balance plus
+      * supply counters for SENIOR and JUNIOR tranche tokens.
+      *
+      * Loss-absorption order is enforced via "junior eats first":
+      *
+      *   - SENIOR is principal-protected at par when the pool is
+      *     solvent (POOL-BALANCE ≥ SENIOR-SUPPLY).
+      *   - JUNIOR's per-token NAV equals the residual equity
+      *     (POOL-BALANCE − SENIOR-SUPPLY) divided by JUNIOR-SUPPLY.
+      *     Losses recorded against the pool sit on the junior
+      *     equity first; senior remains whole until junior is
+      *     wiped out.
+      *   - If a loss exceeds junior equity, SENIOR also takes a
+      *     pro-rata haircut on withdraw: per-token payout drops
+      *     from 1.0 to POOL-BALANCE / SENIOR-SUPPLY.
+      *
+      * Five redeemer actions:
+      *
+      *   DEPOSIT-SENIOR (0):
+      *     user pays DELTA lovelace, mints DELTA senior tokens
+      *     at par. POOL-BALANCE += DELTA, SENIOR-SUPPLY += DELTA.
+      *
+      *   WITHDRAW-SENIOR (1):
+      *     user burns DELTA senior tokens, redeems at par when
+      *     POOL-BALANCE ≥ SENIOR-SUPPLY (LOVELACE-FLOW == DELTA),
+      *     otherwise pro-rata
+      *     (LOVELACE-FLOW × SENIOR-SUPPLY == DELTA × POOL-BALANCE
+      *      — cross-multiplied for exact integer arithmetic).
+      *
+      *   DEPOSIT-JUNIOR (2):
+      *     user pays LOVELACE-FLOW, mints DELTA junior tokens.
+      *     For the first-ever junior deposit (JUNIOR-SUPPLY = 0):
+      *     parity mint (LOVELACE-FLOW == DELTA). After that:
+      *     priced at current equity rate via cross-mult
+      *     (LOVELACE-FLOW × JUNIOR-SUPPLY ==
+      *      DELTA × (POOL-BALANCE − SENIOR-SUPPLY)).
+      *
+      *   WITHDRAW-JUNIOR (3):
+      *     user burns DELTA junior tokens, claims equity share.
+      *     Cross-mult: LOVELACE-FLOW × JUNIOR-SUPPLY ==
+      *                 DELTA × (POOL-BALANCE − SENIOR-SUPPLY).
+      *     Rejected if pool is undercollateralised
+      *     (POOL-BALANCE ≤ SENIOR-SUPPLY) — junior equity is
+      *     non-positive and there's nothing to redeem.
+      *
+      *   DISTRIBUTE-LOSS (4):
+      *     ADMIN signs, records a write-down. POOL-BALANCE −= DELTA.
+      *     Supplies unchanged. Represents off-chain loan defaults
+      *     that the pool admin attests to.
+      *
+      * Continuing-output gate is the canonical AMM skeleton:
+      * count == 1 + ASSERT OUTPUT 0 AT script +
+      * HAS-DATUM FROM ... REPLACING mutable fields +
+      * sum-output-value-at-script lovelace check
+      * + per-tranche value-of-mint-asset.
+      *
+      * Companion minting policy (`centrifuge_tranche_mint.cabol`)
+      * gates SENIOR/JUNIOR mint/burn on the pool UTxO being
+      * spent — same delegation pattern as AMM lp_mint and the
+      * prediction-market outcome policy.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "ababababababababababababababababababababababcafe77777777".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-CALC.
+          05 WS-JUNIOR-EQUITY    PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-CROSS-LHS        PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-CROSS-RHS        PIC S9(36) USAGE COMP-5 VALUE 0.
+       01 WS-NEW.
+          05 WS-NEW-BALANCE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-SR-SUPPLY    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-JR-SUPPLY    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-SR-MINT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-JR-MINT PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-BALANCE   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-SR-MINT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-JR-MINT   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 POOL-REDEEMER.
+          10 ACTION              PIC 9(1).
+             88 ACT-DEPOSIT-SR   VALUE 0.
+             88 ACT-WITHDRAW-SR  VALUE 1.
+             88 ACT-DEPOSIT-JR   VALUE 2.
+             88 ACT-WITHDRAW-JR  VALUE 3.
+             88 ACT-DIST-LOSS    VALUE 4.
+          10 DELTA               PIC S9(18) USAGE COMP-5.
+          10 LOVELACE-FLOW       PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 POOL-DATUM.
+          15 POOL-ADMIN-PKH      PIC X(28).
+          15 SENIOR-POLICY       PIC X(28).
+          15 SENIOR-NAME         PIC X(2).
+          15 JUNIOR-POLICY       PIC X(28).
+          15 JUNIOR-NAME         PIC X(2).
+          15 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
+          15 SENIOR-SUPPLY       PIC S9(18) USAGE COMP-5.
+          15 JUNIOR-SUPPLY       PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-POOL.
+      *    Junior equity at the input snapshot (residual after
+      *    senior's par claim). Used by deposit-JR / withdraw-JR /
+      *    the under-collateralisation check on withdraw-SR.
+           COMPUTE WS-JUNIOR-EQUITY = POOL-BALANCE - SENIOR-SUPPLY.
+      *
+           EVALUATE TRUE
+              WHEN ACT-DEPOSIT-SR
+                 PERFORM HANDLE-DEPOSIT-SR
+              WHEN ACT-WITHDRAW-SR
+                 PERFORM HANDLE-WITHDRAW-SR
+              WHEN ACT-DEPOSIT-JR
+                 PERFORM HANDLE-DEPOSIT-JR
+              WHEN ACT-WITHDRAW-JR
+                 PERFORM HANDLE-WITHDRAW-JR
+              WHEN ACT-DIST-LOSS
+                 PERFORM HANDLE-DISTRIBUTE-LOSS
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT GATE ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING POOL-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "must produce exactly one pool output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING POOL-BALANCE BY WS-NEW-BALANCE
+                        SENIOR-SUPPLY BY WS-NEW-SR-SUPPLY
+                        JUNIOR-SUPPLY BY WS-NEW-JR-SUPPLY.
+      *
+           CALL "sum-output-value-at-script"
+              USING POOL-SCRIPT WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-ACTUAL-BALANCE.
+           IF WS-ACTUAL-BALANCE IS NOT EQUAL TO WS-NEW-BALANCE
+              REJECT BECAUSE
+                 "pool lovelace balance mismatch"
+           END-IF.
+      *
+           CALL "value-of-mint-asset"
+              USING SENIOR-POLICY SENIOR-NAME
+              RETURNING WS-ACTUAL-SR-MINT.
+           IF WS-ACTUAL-SR-MINT IS NOT EQUAL TO WS-EXPECTED-SR-MINT
+              REJECT BECAUSE "SR mint delta mismatch"
+           END-IF.
+      *
+           CALL "value-of-mint-asset"
+              USING JUNIOR-POLICY JUNIOR-NAME
+              RETURNING WS-ACTUAL-JR-MINT.
+           IF WS-ACTUAL-JR-MINT IS NOT EQUAL TO WS-EXPECTED-JR-MINT
+              REJECT BECAUSE "JR mint delta mismatch"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ================ DEPOSIT-SENIOR =================
+       HANDLE-DEPOSIT-SR.
+           IF DELTA <= 0
+              REJECT BECAUSE "DEPOSIT-SR delta must be positive"
+           END-IF.
+      *    Senior deposits at par.
+           IF LOVELACE-FLOW IS NOT EQUAL TO DELTA
+              REJECT BECAUSE "DEPOSIT-SR par mismatch"
+           END-IF.
+           COMPUTE WS-NEW-BALANCE   = POOL-BALANCE + LOVELACE-FLOW.
+           COMPUTE WS-NEW-SR-SUPPLY = SENIOR-SUPPLY + DELTA.
+           MOVE JUNIOR-SUPPLY TO WS-NEW-JR-SUPPLY.
+           MOVE DELTA  TO WS-EXPECTED-SR-MINT.
+           MOVE 0      TO WS-EXPECTED-JR-MINT.
+      *
+      *    =============== WITHDRAW-SENIOR =================
+       HANDLE-WITHDRAW-SR.
+           IF DELTA <= 0
+              REJECT BECAUSE "WITHDRAW-SR delta must be positive"
+           END-IF.
+           IF DELTA > SENIOR-SUPPLY
+              REJECT BECAUSE "WITHDRAW-SR exceeds senior supply"
+           END-IF.
+      *    Par payout when pool is solvent (balance ≥ supply).
+      *    Otherwise pro-rata on the remaining lovelace.
+           IF POOL-BALANCE >= SENIOR-SUPPLY
+              IF LOVELACE-FLOW IS NOT EQUAL TO DELTA
+                 REJECT BECAUSE "WITHDRAW-SR par mismatch"
+              END-IF
+           ELSE
+      *       LOVELACE-FLOW × SENIOR-SUPPLY ==
+      *           DELTA × POOL-BALANCE  (cross-multiplied)
+              COMPUTE WS-CROSS-LHS = LOVELACE-FLOW * SENIOR-SUPPLY
+              COMPUTE WS-CROSS-RHS = DELTA * POOL-BALANCE
+              IF WS-CROSS-LHS IS NOT EQUAL TO WS-CROSS-RHS
+                 REJECT BECAUSE "WITHDRAW-SR pro-rata mismatch"
+              END-IF
+           END-IF.
+           COMPUTE WS-NEW-BALANCE   = POOL-BALANCE - LOVELACE-FLOW.
+           COMPUTE WS-NEW-SR-SUPPLY = SENIOR-SUPPLY - DELTA.
+           MOVE JUNIOR-SUPPLY TO WS-NEW-JR-SUPPLY.
+           COMPUTE WS-EXPECTED-SR-MINT = 0 - DELTA.
+           MOVE 0 TO WS-EXPECTED-JR-MINT.
+      *
+      *    ================ DEPOSIT-JUNIOR =================
+       HANDLE-DEPOSIT-JR.
+           IF DELTA <= 0
+              REJECT BECAUSE "DEPOSIT-JR delta must be positive"
+           END-IF.
+           IF LOVELACE-FLOW <= 0
+              REJECT BECAUSE
+                 "DEPOSIT-JR lovelace inflow must be positive"
+           END-IF.
+      *    First junior deposit (or pool wiped): par mint.
+      *    Otherwise priced at junior_equity / junior_supply.
+           IF JUNIOR-SUPPLY = 0
+              IF LOVELACE-FLOW IS NOT EQUAL TO DELTA
+                 REJECT BECAUSE
+                    "first-ever junior must mint at par"
+              END-IF
+           ELSE
+              IF WS-JUNIOR-EQUITY <= 0
+                 REJECT BECAUSE
+                    "junior is wiped out; cannot deposit at NAV"
+              END-IF
+      *       LOVELACE-FLOW × JUNIOR-SUPPLY ==
+      *           DELTA × junior_equity   (cross-multiplied)
+              COMPUTE WS-CROSS-LHS =
+                 LOVELACE-FLOW * JUNIOR-SUPPLY
+              COMPUTE WS-CROSS-RHS = DELTA * WS-JUNIOR-EQUITY
+              IF WS-CROSS-LHS IS NOT EQUAL TO WS-CROSS-RHS
+                 REJECT BECAUSE
+                    "DEPOSIT-JR NAV-rate mismatch"
+              END-IF
+           END-IF.
+           COMPUTE WS-NEW-BALANCE   = POOL-BALANCE + LOVELACE-FLOW.
+           MOVE SENIOR-SUPPLY TO WS-NEW-SR-SUPPLY.
+           COMPUTE WS-NEW-JR-SUPPLY = JUNIOR-SUPPLY + DELTA.
+           MOVE 0     TO WS-EXPECTED-SR-MINT.
+           MOVE DELTA TO WS-EXPECTED-JR-MINT.
+      *
+      *    =============== WITHDRAW-JUNIOR =================
+       HANDLE-WITHDRAW-JR.
+           IF DELTA <= 0
+              REJECT BECAUSE "WITHDRAW-JR delta must be positive"
+           END-IF.
+           IF DELTA > JUNIOR-SUPPLY
+              REJECT BECAUSE "WITHDRAW-JR exceeds junior supply"
+           END-IF.
+           IF WS-JUNIOR-EQUITY <= 0
+              REJECT BECAUSE
+                 "junior is wiped out; nothing to redeem"
+           END-IF.
+      *    LOVELACE-FLOW × JUNIOR-SUPPLY ==
+      *        DELTA × junior_equity
+           COMPUTE WS-CROSS-LHS = LOVELACE-FLOW * JUNIOR-SUPPLY.
+           COMPUTE WS-CROSS-RHS = DELTA * WS-JUNIOR-EQUITY.
+           IF WS-CROSS-LHS IS NOT EQUAL TO WS-CROSS-RHS
+              REJECT BECAUSE
+                 "WITHDRAW-JR NAV-rate mismatch"
+           END-IF.
+           COMPUTE WS-NEW-BALANCE   = POOL-BALANCE - LOVELACE-FLOW.
+           MOVE SENIOR-SUPPLY TO WS-NEW-SR-SUPPLY.
+           COMPUTE WS-NEW-JR-SUPPLY = JUNIOR-SUPPLY - DELTA.
+           MOVE 0 TO WS-EXPECTED-SR-MINT.
+           COMPUTE WS-EXPECTED-JR-MINT = 0 - DELTA.
+      *
+      *    ================ DISTRIBUTE-LOSS ================
+       HANDLE-DISTRIBUTE-LOSS.
+           VALIDATE SIGNATURE OF POOL-ADMIN-PKH.
+           IF DELTA <= 0
+              REJECT BECAUSE "DISTRIBUTE-LOSS delta must be positive"
+           END-IF.
+           IF DELTA > POOL-BALANCE
+              REJECT BECAUSE
+                 "DISTRIBUTE-LOSS exceeds pool balance"
+           END-IF.
+           COMPUTE WS-NEW-BALANCE = POOL-BALANCE - DELTA.
+           MOVE SENIOR-SUPPLY TO WS-NEW-SR-SUPPLY.
+           MOVE JUNIOR-SUPPLY TO WS-NEW-JR-SUPPLY.
+           MOVE 0 TO WS-EXPECTED-SR-MINT.
+           MOVE 0 TO WS-EXPECTED-JR-MINT.
+      *
+       END CONTRACT CENTRIFUGE-TRANCHE-POOL.

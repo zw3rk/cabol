@@ -1,0 +1,66 @@
+      * unit-id: CU-033-cardano-foundation-template-storage-aike
+      * corpus-row: CC-0033
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: storage/onchain/aiken/validators/storage.ak
+      * source-sha256: b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-033-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-033-STORAGE.
+       AUTHOR. "W2-CU-033-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken storage
+      * template (storage.ak, validator storage/spend). Append-only
+      * audit registry: UTxOs minted by the companion mint policy
+      * (mint.ak — a separate validator and separate corpus unit) can
+      * never leave the script. The spend handler fails
+      * unconditionally, so every published snapshot stays a
+      * permanent on-chain record.
+      *
+      * The source types its spend arguments _datum:
+      * Option<RegistryDatum>, _redeemer: Data, _output_ref: Data and
+      * _tx: Data, and reads none of them; the LINKAGE record mirrors
+      * that opacity. RegistryDatum (storage/types.ak: snapshot_id,
+      * snapshot_type, commitment_hash, published_at) is never decoded
+      * here — immutability does not depend on it: every path fails
+      * before any datum content could matter.
+      *
+      * Purpose: TAG 1 on SPENDING-INFO is the spending purpose
+      * declaration (locked-surface law, CBL-04). A non-spending
+      * invocation fails the positional boundary, which is the
+      * source's else(_) fail @"Invalid purpose for storage
+      * validator" arm.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA. *> source: _tx: Data
+          02 REDEEMER          USAGE DATA. *> source: _redeemer: Data
+      * SpendingScript = Constr 1 [TxOutRef, Maybe RegistryDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA. *> source: _output_ref: Data
+             03 STORAGE-DATUM  USAGE DATA. *> Option<RegistryDatum>
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       DENY-SPEND.
+      *    1. Hard-coded fail is the entire design: immutability comes
+      *       from there being no path that lets the UTxO leave the
+      *       script (storage.ak spend handler).
+      *    The reason literal is the source's own fail message; it is
+      *    carried whole on its own line because the sentence does not
+      *    fit Area B (cols 12-72) on one line.
+           REJECT BECAUSE
+               "Storage UTxOs are immutable and cannot be spent".
+       END CONTRACT CU-033-STORAGE.

@@ -1,0 +1,421 @@
+      * unit-id: CU-018-cardano-foundation-template-escrow-scalu
+      * corpus-row: CC-0018
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: escrow/fullstack/scalus/EscrowValidator.scala
+      * source-sha256: 0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-018-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-018-ESCROW.
+       AUTHOR. "W2-CU-018-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus escrow
+      * template (EscrowValidator.scala, Validator.spend): a secure
+      * exchange of ada between a seller and a buyer. The contract
+      * opens with an initialization amount; the buyer signs to
+      * deposit the escrow amount on top (DEPOSIT); the buyer then
+      * releases the full balance to the seller (PAY) or the seller
+      * returns the escrow amount to the buyer (REFUND). Each action
+      * requires the named party's signature.
+      *
+      * Datum (spending datum, Just payload), Constr tags:
+      *   Constr 0 CONFIG
+      *     field 0 seller (payment-key hash)
+      *     field 1 buyer (payment-key hash)
+      *     field 2 escrowAmount (lovelace, integer)
+      *     field 3 initializationAmount (lovelace, integer)
+      * Redeemer (Action enum, declaration order):
+      *   Constr 0 DEPOSIT, Constr 1 PAY, Constr 2 REFUND.
+      *
+      * Recorded surface limits (unit limitations, not silenced):
+      * DEPOSIT, PAY and REFUND are fully translated (lane 53 r2
+      * rung a, datum lane 53 r3): the outref-identified own
+      * input, the credential-level balance and output selections
+      * (the source matches payment credentials, staking ignored
+      * — data-equals walks), lovelace accumulation with COMPUTE,
+      * the party signatures, and the inline-datum preservation
+      * (whole-Data equality: the expected Constr-0 Config is
+      * rebuilt from the spending datum and compared with
+      * data-equals, EscrowValidator.scala 105). Net acceptance
+      * relation (CBL-28, lane 53 r4): exact on all three arms
+      * on every value leg and field kind (verified per leg:
+      * valid deposit/payment/refund accept, including a staked
+      * buyer output; unsigned, wrong-balance, two-contract,
+      * missing-party-output, short, datum-changed, unfunded
+      * and underpaid cases reject); strictly stronger on datum
+      * tag/arity (the pinned Scalus 0.18.2 derived decoder
+      * ignores the case-class tag and trailing fields while
+      * the spending boundary requires tag 0 with exactly four
+      * fields — a both-sides tag-1 Config rejects here where
+      * the source legs accept). The amount fields are declared
+      * for exact wire shape and compared by policy. Deposit,
+      * Pay and Refund are nullary: both sides check the enum
+      * tag and both ignore trailing redeemer fields — no
+      * verdict turns on redeemer arity.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Escrow walks (lane 53 r2): credential-level selection
+      *    (the source matches payment credentials, staking
+      *    ignored); lovelace legs accumulate with COMPUTE.
+       01 WS-ESCROW-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-SUB        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-K               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BALANCE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PART-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PART-SUM        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOVE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEED            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CRED-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-CRED        USAGE DATA.
+          05 WS-OTHER-OUT       USAGE DATA.
+          05 WS-OTHER-CRED      USAGE DATA.
+          05 WS-OTHER-ADDRESS   USAGE DATA.
+          05 WS-OTHER-DATUM     USAGE DATA.
+          05 WS-INLINE-D        USAGE DATA.
+          05 WS-EXPECTED        USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-CRED-BYTES      PIC X(28).
+          05 WS-PARTY           PIC X(28).
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+      *    Inputs/outputs are walked for the outref-identified
+      *    own input and the credential-level selections.
+             03 ESCROW-INPUTS    USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 ESCROW-OUTPUTS   USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe Config = Nothing | Just Config; the payload is the
+      * single-constructor Config record, so TAG 0 states its
+      * constructor and the four children state its exact arity.
+             03 ESCROW-CONFIG  USAGE DATA TAG 0 OPTIONAL.
+                04 SELLER       PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 BUYER        PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 ESCROW-AMOUNT
+                   PIC S9(18) USAGE COMP-5.
+                04 INITIALIZATION-AMOUNT
+                   PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ESCROW.
+      *
+      *    A spending datum is required (EscrowValidator.scala 51,
+      *    datum.getOrFail("Datum not found")). The redeemer
+      *    constructor dispatches inside the datum-present branch
+      *    (LOCK 47-55 shape).
+           IF ESCROW-CONFIG IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    Deposit (lane 53 r2 rung a): the unfunded contract
+      *    takes the buyer's deposit — balance, buyer signature,
+      *    one contract output plus one buyer output, the funded
+      *    amount, and the preserved inline datum
+      *    (EscrowValidator.scala 72-109).
+                       PERFORM MAKE-DEPOSIT
+                   WHEN CONSTR 1 ()
+      *    Pay (lane 53 r2 rung a): the buyer releases the funded
+      *    contract to the seller (EscrowValidator.scala 111-147).
+                       PERFORM RELEASE-PAYMENT
+                   WHEN CONSTR 2 ()
+      *    Refund (lane 53 r2 rung a): the seller refunds the
+      *    funded contract to the buyer (EscrowValidator.scala
+      *    149-183).
+                       PERFORM REFUND-BUYER
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "ESCROW ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "DATUM NOT FOUND"
+           END-IF.
+      *
+       FIND-OWN-INPUT.
+      *
+      *    The own input by outref (findOwnInputOrFail); its
+      *    payment credential anchors the credential-level
+      *    selections (findOwnInputsByCredential).
+      *
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF ESCROW-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ESCROW-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       CALL "data-constr-field-data"
+                           USING ESCROW-INPUTS(WS-IDX) 1
+                              RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "ESCROW INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OTHER-ADDRESS
+           CALL "data-constr-field-data"
+               USING WS-OTHER-ADDRESS 0 RETURNING WS-OWN-CRED.
+      *
+       SUM-CONTRACT-BALANCE.
+      *
+      *    The contract balance (Utils.getAdaFromInputs over the
+      *    credential-selected inputs): lovelace accumulated over
+      *    every input whose payment credential data-equals the
+      *    own credential.
+      *
+           MOVE 0 TO WS-BALANCE
+           COMPUTE WS-LEN = LENGTH OF ESCROW-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ESCROW-INPUTS(WS-IDX) 1
+                      RETURNING WS-OTHER-OUT
+               CALL "data-constr-field-data"
+                   USING WS-OTHER-OUT 0 RETURNING WS-OTHER-ADDRESS
+               CALL "data-constr-field-data"
+                   USING WS-OTHER-ADDRESS 0 RETURNING WS-OTHER-CRED
+               CALL "data-equals"
+                   USING WS-OTHER-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   COMPUTE WS-NTH = WS-IDX - 1
+                   CALL "value-of-nth-input-asset"
+                       USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                          RETURNING WS-LOVE
+                   COMPUTE WS-BALANCE = WS-BALANCE + WS-LOVE
+               END-IF
+           END-PERFORM.
+      *
+       COUNT-CONTRACT-OUTPUTS.
+      *
+      *    The contract outputs (findOwnOutputsByCredential over
+      *    the own credential): count plus first index.
+      *
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF ESCROW-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ESCROW-OUTPUTS(WS-IDX) 0
+                      RETURNING WS-OTHER-ADDRESS
+               CALL "data-constr-field-data"
+                   USING WS-OTHER-ADDRESS 0 RETURNING WS-OTHER-CRED
+               CALL "data-equals"
+                   USING WS-OTHER-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+                   MOVE WS-IDX TO WS-CONT-SUB
+               END-IF
+           END-PERFORM.
+      *
+       COUNT-PARTY-OUTPUTS.
+      *
+      *    A party's outputs (findOwnOutputsByCredential over a
+      *    pubkey credential): WS-PARTY carries the party hash;
+      *    count, lovelace sum, and first index return in
+      *    WS-PART-COUNT, WS-PART-SUM and WS-NTH.
+      *
+           MOVE 0 TO WS-PART-COUNT
+           MOVE 0 TO WS-PART-SUM
+           COMPUTE WS-LEN = LENGTH OF ESCROW-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ESCROW-OUTPUTS(WS-IDX) 0
+                      RETURNING WS-OTHER-ADDRESS
+               CALL "data-constr-field-data"
+                   USING WS-OTHER-ADDRESS 0 RETURNING WS-OTHER-CRED
+               CALL "data-constr-tag"
+                   USING WS-OTHER-CRED RETURNING WS-CRED-TAG
+               IF WS-CRED-TAG IS EQUAL TO 0
+                   CALL "data-constr-field-bytes"
+                       USING WS-OTHER-CRED 0 RETURNING WS-CRED-BYTES
+                   IF FUNCTION EQUALS-BYTES(WS-CRED-BYTES, WS-PARTY)
+                       ADD 1 TO WS-PART-COUNT
+                       MOVE WS-IDX TO WS-NTH
+                       COMPUTE WS-K = WS-IDX - 1
+                       CALL "value-of-nth-output-asset"
+                           USING WS-K WS-ADA-POL WS-ADA-NAME
+                              RETURNING WS-LOVE
+                       COMPUTE WS-PART-SUM = WS-PART-SUM + WS-LOVE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
+       MAKE-DEPOSIT.
+      *
+      *    Deposit (EscrowValidator.scala 72-109): the balance is
+      *    still the initialization amount; the buyer signs;
+      *    exactly one contract output and one buyer output; the
+      *    contract carries escrow plus initialization; its inline
+      *    datum equals the spending datum whole-Data (lane 53
+      *    r3: rebuilt Constr-0 Config compared with data-equals,
+      *    :105 inlineData === receivedData).
+      *
+           PERFORM FIND-OWN-INPUT
+           PERFORM SUM-CONTRACT-BALANCE
+           IF WS-BALANCE IS NOT EQUAL TO INITIALIZATION-AMOUNT
+                   OF ESCROW-CONFIG
+               REJECT BECAUSE "CONTRACT NOT UNFUNDED"
+           END-IF
+           VALIDATE SIGNATURE OF BUYER OF ESCROW-CONFIG
+               USING TX-INFO OF SCRIPT-CONTEXT
+           PERFORM COUNT-CONTRACT-OUTPUTS
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST HAVE ONE CONTRACT OUTPUT"
+           END-IF
+           MOVE BUYER OF ESCROW-CONFIG TO WS-PARTY
+           PERFORM COUNT-PARTY-OUTPUTS
+           IF WS-PART-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST HAVE ONE BUYER OUTPUT"
+           END-IF
+           COMPUTE WS-K = WS-CONT-SUB - 1
+           CALL "value-of-nth-output-asset"
+               USING WS-K WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-LOVE
+           COMPUTE WS-NEED = ESCROW-AMOUNT OF ESCROW-CONFIG
+               + INITIALIZATION-AMOUNT OF ESCROW-CONFIG
+           IF WS-LOVE IS NOT EQUAL TO WS-NEED
+               REJECT BECAUSE "DEPOSIT AMOUNT WRONG"
+           END-IF
+           CALL "data-constr-field-data"
+               USING ESCROW-OUTPUTS(WS-CONT-SUB) 2
+                  RETURNING WS-OTHER-DATUM
+           EVALUATE MATCHING WS-OTHER-DATUM
+               WHEN CONSTR 2 (WS-INLINE-D)
+                   MOVE FUNCTION LIST-DATA(
+                      SELLER OF ESCROW-CONFIG, BUYER OF ESCROW-CONFIG,
+                      ESCROW-AMOUNT OF ESCROW-CONFIG,
+                      INITIALIZATION-AMOUNT OF ESCROW-CONFIG)
+                      TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                      TO WS-EXPECTED
+                   CALL "data-equals"
+                       USING WS-INLINE-D WS-EXPECTED RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "CONTRACT DATUM MUST BE PRESERVED"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "CONTRACT DATUM MUST BE INLINE"
+           END-EVALUATE.
+      *
+       RELEASE-PAYMENT.
+      *
+      *    Pay (EscrowValidator.scala 111-147): the balance is the
+      *    funded escrow plus initialization; seller and buyer
+      *    outputs exist; the buyer signs; the seller outputs
+      *    carry exactly escrow plus initialization.
+      *
+           PERFORM FIND-OWN-INPUT
+           PERFORM SUM-CONTRACT-BALANCE
+           COMPUTE WS-NEED = ESCROW-AMOUNT OF ESCROW-CONFIG
+               + INITIALIZATION-AMOUNT OF ESCROW-CONFIG
+           IF WS-BALANCE IS NOT EQUAL TO WS-NEED
+               REJECT BECAUSE "CONTRACT NOT FUNDED"
+           END-IF
+           MOVE SELLER OF ESCROW-CONFIG TO WS-PARTY
+           PERFORM COUNT-PARTY-OUTPUTS
+           IF WS-PART-COUNT IS LESS THAN 1
+               REJECT BECAUSE "SELLER OUTPUT MISSING"
+           END-IF
+           MOVE BUYER OF ESCROW-CONFIG TO WS-PARTY
+           PERFORM COUNT-PARTY-OUTPUTS
+           IF WS-PART-COUNT IS LESS THAN 1
+               REJECT BECAUSE "BUYER OUTPUT MISSING"
+           END-IF
+           VALIDATE SIGNATURE OF BUYER OF ESCROW-CONFIG
+               USING TX-INFO OF SCRIPT-CONTEXT
+           MOVE SELLER OF ESCROW-CONFIG TO WS-PARTY
+           PERFORM COUNT-PARTY-OUTPUTS
+           IF WS-PART-SUM IS NOT EQUAL TO WS-NEED
+               REJECT BECAUSE "SELLER UNDERPAID"
+           END-IF.
+      *
+       REFUND-BUYER.
+      *
+      *    Refund (EscrowValidator.scala 149-183): the balance is
+      *    the funded escrow plus initialization; seller and buyer
+      *    outputs exist; the seller signs; the buyer outputs
+      *    carry exactly the escrow amount.
+      *
+           PERFORM FIND-OWN-INPUT
+           PERFORM SUM-CONTRACT-BALANCE
+           COMPUTE WS-NEED = ESCROW-AMOUNT OF ESCROW-CONFIG
+               + INITIALIZATION-AMOUNT OF ESCROW-CONFIG
+           IF WS-BALANCE IS NOT EQUAL TO WS-NEED
+               REJECT BECAUSE "CONTRACT NOT FUNDED"
+           END-IF
+           MOVE SELLER OF ESCROW-CONFIG TO WS-PARTY
+           PERFORM COUNT-PARTY-OUTPUTS
+           IF WS-PART-COUNT IS LESS THAN 1
+               REJECT BECAUSE "SELLER OUTPUT MISSING"
+           END-IF
+           MOVE BUYER OF ESCROW-CONFIG TO WS-PARTY
+           PERFORM COUNT-PARTY-OUTPUTS
+           IF WS-PART-COUNT IS LESS THAN 1
+               REJECT BECAUSE "BUYER OUTPUT MISSING"
+           END-IF
+           VALIDATE SIGNATURE OF SELLER OF ESCROW-CONFIG
+               USING TX-INFO OF SCRIPT-CONTEXT
+           MOVE BUYER OF ESCROW-CONFIG TO WS-PARTY
+           PERFORM COUNT-PARTY-OUTPUTS
+           IF WS-PART-SUM IS NOT EQUAL TO ESCROW-AMOUNT
+                   OF ESCROW-CONFIG
+               REJECT BECAUSE "BUYER UNDERREFUNDED"
+           END-IF.
+      *
+       END CONTRACT CU-018-ESCROW.

@@ -1,0 +1,16 @@
+d4fe19704fb6e3e2ad6d8a6e7c5c204bc069b9d59dd28b44155561002a5472d0  examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.karda
+c6ccdd967da87c37cf9f871ddfe6bb291996b516619bc263714afa8663ad8f35  examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/SOURCE.md
+b1f158d712f58a53e0e100a2bcaa547aad77f6b10e81b91bd4c205fbc4a329a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/LIMITATIONS.md
+cb516b3b2337b8593b70ba124b7a7bd7353646e6b265e35ca2c933d7211424f1  examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/VERIFICATION.md
+99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/input-output-hk/wsc-poc/2e815a1c034b/src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+c82820bcc421d7f64dbebe9118ca2ee7b466a2eb1be3074246cec98aee8ed8ae  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.karda
+9d6cdbd6a0c24eaa7955ce2a19e36976fda4b4a79ed71f426ccd12d5076aea8e  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.karda
+743eb02931da37fdcbfc7b59712d2fc2525015b6256d7d0adb1015dd1bc76aa1  examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.karda
+fa6fe9d37c2764bbe9bc1ceaeb637cbfbe66ec7ab8cee7073192ab390d134c57  examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.karda
+deb5786c6f2739187c8248b08d874156929a4a9e7a70de695fde0ec958862f06  examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.karda
+c13c16eef67ca20924842a064ae21b7fd9ee5f49717f8fd205ebe1d498d58510  examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.karda
+b7d519c4cf0ef27e1a58a99daac0031b1057d09253f0bbcc459c3036930372fa  examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.karda

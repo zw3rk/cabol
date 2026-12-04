@@ -1,0 +1,17 @@
+cabal-version: 3.0
+name: plutarch-compile
+version: 0.1.0.0
+
+executable plutarch-compile
+  main-is: CompilePlutarch.hs
+  build-depends:
+    base >=4.16,
+    plutarch,
+    plutus-core,
+    plutus-ledger-api,
+    bytestring,
+    base16-bytestring,
+    text,
+    filepath
+  default-language: Haskell2010
+  ghc-options: -Wall -O2

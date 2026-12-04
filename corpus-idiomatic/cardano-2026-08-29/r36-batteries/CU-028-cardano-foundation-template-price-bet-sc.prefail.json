@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-028-cardano-foundation-template-price-bet-sc.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0028",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "fd50ae26d565171ae56af23bfd56fb81b8effea0",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "Join/Win/Timeout dispatch; Timeout legs are exactly owner signs (PricebetValidator.scala:149) + start past deadline (PricebetValidator.scala:152); Join needs doubled pot (PricebetValidator.scala:73-79), Win needs oracle auth (PricebetValidator.scala:110-145); PRE-GAP form battery",
+  "path": "pricebet/fullstack/scalus/PricebetValidator.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 9000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 9 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (I 5000), (Constr 0 [(I 3), (I 2)]), (I 2000000), (Constr 0 [(B #33333333333333333333333333333333333333333333333333333333)])])])])]))",
+   "expect": "reject",
+   "name": "probe-owner-signed-garbage-redeemer",
+   "why": "PROBE fail-open: owner AA signs with validity start 9000 past deadline 5000 so artifact ACCEPTS; source rejects: redeemer Constr 9 matches no Action arm (Join/Win/Timeout, PricebetValidator.scala:39-42), no arm is entered at dispatch (PricebetValidator.scala:59-60); artifact Timeout guard is exact only under the Timeout redeemer (header net relation)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 9 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (I 5000), (Constr 0 [(I 3), (I 2)]), (I 2000000), (Constr 0 [(B #33333333333333333333333333333333333333333333333333333333)])])])])]))",
+   "expect": "reject",
+   "name": "reject-early-unsigned",
+   "why": "source rejects: garbage redeemer matches no arm (PricebetValidator.scala:39-42); artifact rejects: validity start 1000 not past deadline 5000"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 9000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #44444444444444444444444444444444444444444444444444444444)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 9 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (I 5000), (Constr 0 [(I 3), (I 2)]), (I 2000000), (Constr 0 [(B #33333333333333333333333333333333333333333333333333333333)])])])])]))",
+   "expect": "reject",
+   "name": "reject-post-deadline-unsigned",
+   "why": "source rejects: garbage redeemer matches no arm (PricebetValidator.scala:39-42); artifact rejects: owner absent from signatories (PricebetValidator.scala:149)"
+  }
+ ],
+ "unit": "CU-028-cardano-foundation-template-price-bet-sc"
+}

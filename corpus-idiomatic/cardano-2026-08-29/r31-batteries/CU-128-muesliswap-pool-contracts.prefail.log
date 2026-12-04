@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-01/CU-128-muesliswap-pool-contracts.prefail.json
+unit: CU-128-muesliswap-pool-contracts  corpus-row: CC-0128
+oracle: {"repo": "MuesliSwapTeam/muesliswap-cardano-pool-contracts", "commit": "19f5418d385f698b5caa758b5dc9804d52e89aed", "path": "dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs", "note": "spend DirectSwap/ApplyPool; both legs fail closed; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_109_11772
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-apply-licensed-batch  expect=accept
+  why: source accepts license-valid, invariant-satisfying ApplyPool batches and fee-inequality-satisfying DirectSwap exchanges (OnChain.hs:112-119) with NFT continuity and no mint (:207-238, :254-390); this spend carries the pool datum on the spend arm; the fee-arithmetic, batcher-dispatch and mint legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-directswap-fee-invariant  expect=reject
+  why: source rejects: DirectSwap needs the fee inequality with positive reserves, NFT continuity and no mint (OnChain.hs:207-238); teaching ctx satisfies none; artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+row reject-apply-batcher-unsigned  expect=reject
+  why: source rejects: ApplyPool needs the redeemer-carried batcher address to sign (OnChain.hs:334-336) plus license/NFT/mint legs (:254-390); artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-apply-licensed-batch mismatch (default=reject o1=reject)

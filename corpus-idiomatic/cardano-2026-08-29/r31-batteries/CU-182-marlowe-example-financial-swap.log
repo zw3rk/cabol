@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-02/CU-182-marlowe-example-financial-swap.json
+unit: CU-182-marlowe-example-financial-swap  corpus-row: CC-0182
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml", "note": "deposit/settlement legs of the financial-swap contract (swap-of-ada-for-ada.yaml); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 217, column 135-line 217, column 153: unknown function `SwapDepositApplies`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,130 @@
+/ unit-id: CU-035-cardano-foundation-template-token-transf
+/ corpus-row: CC-0035
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: token-transfer/onchain/aiken/validators/token-transfer.ak
+/ source-sha256: b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0035-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ RECORDED GAP (lane 90 r31 batch-07): token-transfer outputs clean of foreign routing  -- the value-inspection legs of the target-present branch (:42-68),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-035-cardano-foundation-template-token-transf.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-035-cardano-foundation-template-token-transf.prefail
+/ (gap proof vs the pre-gap form) and CU-035-cardano-foundation-template-token-transf.json (refusal,
+/ CLAIM-VERIFIED).
+
+/ Single-asset receiver script (Cardano Foundation Aiken template,
+/ validator token_transfer/spend), translated onto the locked Karda
+/ surface. The validator is parameterised on (receiver, policy,
+/ assetName) (:20-24) so each script address corresponds to one
+/ specific token. On a spend it resolves the spent input (find_input
+/ under expect Some, :32), scans the spent output's value for the
+/ target policy (assets.policies piped into list.find, :33-35), and
+/ branches on the result (:36-74). Target policy present: four
+/ conjuncts must hold (:63-68) -- no transaction output addressed
+/ elsewhere than the spent output's own address may carry a policy
+/ other than the expected one or an asset name under the expected
+/ policy other than assetName (the anti-batching sweep :42-62;
+/ lovelace is excluded from the check via assets.without_lovelace
+/ :46, and outputs returning to the script's own address are exempt,
+/ so re-locking is fine); expected_policy == policy (trivially true
+/ by construction of the list.find equality, :34-35, :65); the spent
+/ value holds the target assetName under the policy (assets.tokens
+/ plus dict.has_key, :41, :66); and the receiver's key is among the
+/ transaction's extra signatories (cocktail/vodka_extra_signatories
+/ key_signed, :67). Target policy absent: the branch returns True
+/ unconditionally (:70-73) -- the liberal escape hatch so dust or
+/ unrelated tokens accidentally sent here stay retrievable by anyone.
+/ else(_) { fail } (:77-79) rejects every non-spend purpose.
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, the required-Just datum
+/ handling, the spent output reference, and the Boolean-to-Unit
+/ conversion; the source ignores both its _datum_opt (:26) and its
+/ _redeemer (:27), and no redeemer reaches the policy. The locked
+/ policy receives only the checked TxInfo and the decoded datum.
+
+/ Inexpressible legs, recorded not silenced: every value-inspection
+/ leg needs ledger traversal this surface does not sanction -- the
+/ spent output's policy scan (:33-35), the target-assetName membership
+/ in the spent value's token map (:41, :66), and the per-output
+/ anti-batching sweep over outputs, addresses and non-lovelace values
+/ (:42-62). The sanctioned TxInfo views are the signatory list and
+/ the effective validity lower bound (KRD-06); output/value traversal
+/ views are attested only on the pre-lock route (KRD-15(5),
+/ KRD-15(6)), and the branch condition itself (target policy present
+/ vs absent) is unreadable, so the two-branch disjunction has no
+/ spelling here. Posture (KRD-17(a)), the expressible subset: the one
+/ spellable source leg, the receiver signature gate, is enforced
+/ unconditionally; no surrogate stands in for the dropped legs (no
+/ invented value or output condition), and no validity view is
+/ referenced because the source performs no time check.
+
+/ Net acceptance relation against the source: neither weaker nor
+/ stronger. Strictly stronger on UTxOs lacking the target asset: the
+/ source lets anyone spend them (:70-73), here the receiver must
+/ sign. Strictly weaker on target-asset UTxOs: the source also
+/ demanded the anti-batching sweep and the assetName presence
+/ (:42-68), so a receiver-signed transaction routing foreign tokens
+/ to other addresses passes here where the source rejects it.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ The source's three parameters travel as the fields of the decoded
+/ spending datum instead of script parameters (the CU-029/CU-148
+/ relocation; the source's own datum is ignored and its tests pass
+/ None, so no source datum shape is distorted). TokenTransferDatumV1
+/ (the locked module form, resolved from the installed module set
+/ like the fixture's VestingDatumV1) declares TokenTransferDatum as
+/ constrType tag 0 with the three parameter fields in source order:
+/ receiver, policy, assetName. receiver is the exact 28-byte
+/ payment-key hash (PlutusV3.PubKeyHash is the sanctioned spelling);
+/ policy (a PolicyId) and assetName (a ByteArray) are byte-string
+/ identities with no sanctioned locked-surface type spelling (KRD-12,
+/ KRD-15(1)), so the module owns that structure; the gap is recorded.
+/ Only receiver is read: the policy and assetName fields feed the
+/ inexpressible value-inspection legs (the CU-152 unread-field
+/ precedent). Deviations recorded: a spend here requires a Just
+/ TokenTransferDatum on the spent output where the source required no
+/ datum at all (the locked combinator always fixes a required-Just
+/ datum, KRD-15(3)); and the per-(receiver, policy, assetName)
+/ distinct-address deployment does not survive -- the token instance
+/ is chosen per lock-up through the spent output's datum instead of
+/ at script creation (instance/trust-model change, KRD-19(3)).
+
+/ The source's four mocktail/cocktail Aiken tests (:85-218) are
+/ host-side test code with no locked-surface counterpart.
+
+imports:`PlutusV3`TokenTransferDatumV1;
+
+/ Pure business logic receives checked TxInfo and TokenTransferDatum
+/ values.
+tokenTransferLogic:{[tx;datum]
+  / Signature gate (Aiken: key_signed(extra_signatories, receiver),
+  / :67): the receiver's key hash must be among the transaction
+  / signatories. Enforced unconditionally -- the branch condition
+  / that would gate it (target policy present in the spent value)
+  / has no sanctioned view; see the mapping above.
+  require["unauthorized";(datum`receiver) in tx`signatories];
+  require["recorded gap: token-transfer outputs clean of foreign routing (anti-batching sweep :42-62, assetName membership :41, :66) (inexpressible operand)";
+    TokenTransferOutputsClean[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  TokenTransferDatumV1.TokenTransferDatum;
+  tokenTransferLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

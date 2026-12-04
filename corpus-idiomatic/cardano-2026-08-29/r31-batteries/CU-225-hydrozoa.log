@@ -1,0 +1,10 @@
+battery: conv-00/CU-225-hydrozoa.json
+unit: CU-225-hydrozoa  corpus-row: CC-0225
+oracle: {"repo": "cardano-hydrozoa/hydrozoa", "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d", "path": "cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala", "note": "fail closed: vote/tally/resolve arms need reference inputs, multisig verification and output preservation with no locked form (header :29-80); body admits nothing; converted form refuses instead of shipping the reject-all policy"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 223, column 5-line 223, column 40: unknown function `AbstainPeerSignedAndOutputPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,296 @@
+      * unit-id: CU-085-merkleized-validator
+      * corpus-row: CC-0085
+      * source-repo: Anastasia-Labs/aiken-design-patterns
+      * source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+      * source-path: lib/aiken-design-patterns/merkelized-validator.ak
+      * source-sha256: 249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4
+      * license: MIT
+      * purpose: none (pure library; spending wrapper disclosed)
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0085-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-085-MERKLEIZED-VALIDATOR.
+       AUTHOR. "W4-CU-0085-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the Anastasia Labs delegated
+      * validation/computation pattern (lib/aiken-design-patterns/
+      * merkelized-validator.ak). Despite the file name, the pinned
+      * revision is the "withdraw zero" delegation library, not a
+      * tree-merkle module: it pairs a spending-side boundary check
+      * (delegated_compute .ak 53-77 / delegated_validation
+      * .ak 81-99) with withdrawal-side wrappers (computation_
+      * withdrawal_wrapper .ak 104-111 / validation_withdrawal_
+      * wrapper .ak 116-121) over the redeemer datatypes
+      * ComputationRedeemer{input_arg, result} (.ak 37-40) and
+      * ValidationRedeemer{input_arg} (.ak 45-47). The spending
+      * side demands a redeemers entry at EXACTLY redeemer_index
+      * (utils.ak 18-26: list.at expect + Withdraw(Script(
+      * staking_validator)) equality on the pair head), whose
+      * redeemer decodes as a delegation redeemer and whose
+      * input_arg is identical to the caller's function_input
+      * (.ak 73, 98).
+      *
+      * Subject choice (CBL-29): the row defines no validator
+      * entrypoint, so the artifact renders the strongest on-chain
+      * policy it contains — the consumer-side delegation gate —
+      * on a spending boundary. delegated_validation IS the gate;
+      * delegated_compute differs only by returning the coerced
+      * result to its caller, which has no acceptance effect at
+      * the boundary. The dropped alternative is the withdrawal-
+      * side wrapper pair: its function/validation parameters are
+      * uninstantiated generics (fn(a) -> b) and the row fixes no
+      * concrete computation, so instantiating one would fabricate
+      * policy.
+      *
+      * Instantiation (disclosed): validators/examples/
+      * merkelized-validator.ak, same commit, is the row's own
+      * deployment — the spend redeemer is ExampleSpendRedeemer =
+      * Constr 0 [withdraw_redeemer_index, second_integer]
+      * (12-15) and the spend datum is Option<Int> with the
+      * expect Some guard (24, 29). The delegated input is carried
+      * whole in the datum; the example's [x, second_integer]
+      * list assembly has no locked construction form (no Data
+      * list builder, CBL-25). staking_validator is a validator
+      * parameter of the source; datum relocation would let the
+      * datum owner retarget the delegation (a trust-model
+      * change), so the CU-084 disclosed-placeholder spelling is
+      * used instead (CBL-30(3)): WS-DELEGATE-VALIDATOR VALUE
+      * SPACES defers initialization to deployment (#151
+      * VALUE-width check).
+      *
+      * Wire encoding: TxInfo field 9 (redeemers) is a list of
+      * (ScriptPurpose, Redeemer) pairs; pairs serialise as
+      * Constr 0 records, so the OCCURS DYNAMIC children pin the
+      * pair fields (the CU-011 WALLETS group-occurs idiom). The
+      * purpose chain uses the shipped data-constr probes (CALL
+      * registry at the base pin, src/cps/transform.ml): purpose
+      * tag 2 = Withdraw, credential tag 1 = Script, hash =
+      * credential field 0 — the Credential is the purpose's
+      * direct field (plutus-v3-abi-pin.json
+      * ScriptInfo.Rewarding.credential_idx = 0; stdlib v3.1.0
+      * Withdraw(Credential)); the input identity is data-equals.
+      *
+      * Capability gaps on the locked surface (CBL-26; never
+      * silenced):
+      *   - Higher-order coercers (fn(Data) -> a) have no
+      *     parameterized-subroutine equivalent (CBL-25); the
+      *     coercer renders as the LINKAGE typed decode and the
+      *     identity check compares raw Plutus Data. Data equality
+      *     is stronger than the source's post-coercion equality
+      *     when a caller's coercer projects a subfield
+      *     (fail-closed corner).
+      *   - delegated_compute's returned result (output_data_
+      *     coercer of the redeemer's result field) has no
+      *     value-returning function form (CBL-25); it has no
+      *     acceptance effect at the boundary and its consumption
+      *     is caller-side.
+      *   - The withdrawal-redeemer decode checks the Constr 0 tag
+      *     (both delegation redeemer shapes agree) but not the
+      *     arity: ComputationRedeemer carries [input_arg, result]
+      *     while ValidationRedeemer carries [input_arg], and no
+      *     arity probe exists on opaque Data (CBL-25 whole-record
+      *     gap) — a short redeemer passes the tag where the
+      *     source's expect rejects (fail-open corner).
+      *   - Opaque Constr positions are arity-unchecked, so a
+      *     redeemers element or purpose Constr carrying extra
+      *     fields passes the field-0 reads where the source's
+      *     structural equality (pair .1st, Withdraw(Script(sh)))
+      *     rejects; the pair element's Constr-0 tag is pinned by
+      *     the RDMR-PAIR TAG 0 wrapper (the deep purpose checks
+      *     still gate; narrow fail-open corners).
+      *   - The redeemer index is bounded by WS-DELEGATED-INDEX
+      *     PIC 9(4): the source has no cap; indices above 9999
+      *     truncate (extreme corner). Negative indices reject
+      *     exactly as the source's list.at expect (None).
+      *
+      * Net acceptance relation (CBL-28): for a caller gating
+      * solely on delegated_validation (or on delegated_compute's
+      * expects), the artifact accepts exactly the source's gate,
+      * keyed to the disclosed instantiation — parameter trust
+      * moves to deployment via the placeholder hash and to the
+      * transaction via the redeemer-carried index; it is stronger
+      * at the raw-Data input corner and weaker at the arity
+      * corner above; neither weaker nor stronger on in-range
+      * well-shaped entries. Non-spending purposes reject at the
+      * TAG 1 boundary (LD-C3), the locked spelling of the
+      * source's own expect-based decode.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-DELEGATION.
+      *    The source's staking_validator parameter (the hash of
+      *    the withdrawal validator this spend delegates to): a
+      *    spending validator has no self-or-peer hash binding,
+      *    and datum relocation would let the datum owner retarget
+      *    the delegation, so the CU-084 disclosed-placeholder
+      *    spelling (CBL-30(3)) defers initialization to
+      *    deployment (CU-007/CU-084 idiom; #151 VALUE-width
+      *    check).
+          05 WS-DELEGATE-VALIDATOR PIC X(28) VALUE SPACES.
+       01 WS-PROBES.
+      *    The 1-based COBOL subscript of the delegation entry
+      *    (source index is 0-based; PIC 9(4) widens the FC03
+      *    PIC 9(2) exemplar — see banner cap gap).
+          05 WS-DELEGATED-INDEX  PIC 9(4) VALUE 0.
+      *    Purpose-chain probe terms (utils.ak 18-26 decode).
+          05 WS-PURPOSE-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CREDENTIAL       USAGE DATA.
+          05 WS-CRED-KIND        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DELEGATE-HASH    PIC X(28).
+      *    Withdrawal-redeemer decode and the input identity.
+          05 WS-RDMR-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REMOTE-INPUT     USAGE DATA.
+          05 WS-INPUT-MATCH      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 FILLER         USAGE DATA. *> validity range (unused)
+             10 FILLER         USAGE DATA. *> signatories (unused)
+      *    TxInfo redeemers (position 9): a list of (purpose,
+      *    redeemer) pairs; pairs serialise as Constr 0 records,
+      *    so the children pin the pair fields (CU-011 WALLETS
+      *    idiom). Elements are opaque — the purpose chain is
+      *    probed at run time below.
+             10 DELEGATED-REDEEMERS
+                OCCURS DYNAMIC. *> (purpose, redeemer) pairs
+                15 RDMR-PAIR     USAGE DATA TAG 0. *> pair Constr 0
+                   20 PAIR-PURPOSE   USAGE DATA. *> pair field 0
+                   20 PAIR-REDEEMER  USAGE DATA. *> pair field 1
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The spend redeemer is the example's ExampleSpendRedeemer
+      *    = Constr 0 [withdraw_redeemer_index, second_integer]
+      *    (validators/examples/merkelized-validator.ak 12-15);
+      *    the boundary decode reads its two INTEGER fields
+      *    positionally and does NOT check the Constr tag (a
+      *    Constr 1 [index, second] redeemer decodes identically;
+      *    non-Constr Data still faults the unConstrData). The tag
+      *    is unread data feeding no check — the carried index must
+      *    still pass the purpose/credential/hash/input-match gates
+      *    below — so under the decoding-strictness decision it is
+      *    accepted and disclosed (see LIMITATIONS). second_integer
+      *    participates only in the example's input assembly (see
+      *    banner) and is declared-unused (the LOCK TX-ID
+      *    precedent).
+          05 REDEEMER          USAGE DATA TAG 0.
+             10 WITHDRAW-REDEEMER-INDEX USAGE INTEGER.
+             10 SECOND-INTEGER USAGE INTEGER.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
+      *
+      * OPTIONAL = Nothing | Just <delegated input>; the datum is
+      * the example's Option<Int> spend datum (24) with the row's
+      * generic function_input as the Just payload.
+             10 DELEGATION-DATUM USAGE DATA TAG 0 OPTIONAL.
+                15 DELEGATED-INPUT USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-DELEGATED-VALIDATION.
+      *
+      *    1. The delegated input datum is required (the example's
+      *       expect Some(x), validators/examples 29; IS OMITTED
+      *       selects the explicit REJECT branch).
+           IF DELEGATION-DATUM IS OMITTED
+               REJECT BECAUSE "DELEGATED INPUT DATUM IS REQUIRED"
+           END-IF
+      *
+      *    2. The redeemer index must be non-negative (utils.ak 23:
+      *       list.at of a negative index is None and the expect
+      *       fails), then converted to the 1-based COBOL
+      *       subscript.
+           IF WITHDRAW-REDEEMER-INDEX OF REDEEMER
+              IS LESS THAN ZERO
+               REJECT BECAUSE
+                   "WITHDRAWAL REDEEMER INDEX IS NEGATIVE"
+           END-IF
+           COMPUTE WS-DELEGATED-INDEX =
+               WITHDRAW-REDEEMER-INDEX OF REDEEMER + 1
+      *>
+      *>    3. The entry at that index must be a withdrawal for the
+      *>       pinned staking validator (the row's expect
+      *>       Withdraw(Script(staking_validator)) == pair.1st,
+      *>       utils.ak 24): purpose tag 2 = Withdraw, credential
+      *>       tag 1 = Script (the Credential is the purpose's
+      *>       direct field), then the script-hash bytes against
+      *>       the deployment placeholder. Out-of-range indices
+      *>       fault the subscript at run time, as the source's
+      *>       expect does on None.
+           CALL "data-constr-tag"
+              USING PAIR-PURPOSE (WS-DELEGATED-INDEX)
+                 RETURNING WS-PURPOSE-TAG
+           IF WS-PURPOSE-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "REDEEMER PURPOSE IS NOT A WITHDRAWAL"
+           END-IF
+           CALL "data-constr-field-data"
+              USING PAIR-PURPOSE (WS-DELEGATED-INDEX) 0
+                 RETURNING WS-CREDENTIAL
+           CALL "data-constr-tag"
+              USING WS-CREDENTIAL
+                 RETURNING WS-CRED-KIND
+           IF WS-CRED-KIND IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                   "STAKE CREDENTIAL IS NOT A SCRIPT"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING WS-CREDENTIAL 0
+                 RETURNING WS-DELEGATE-HASH
+           IF WS-DELEGATE-HASH IS NOT EQUAL TO
+              WS-DELEGATE-VALIDATOR
+               REJECT BECAUSE
+                   "WITHDRAWAL IS NOT THE DELEGATED VALIDATOR"
+           END-IF
+      *
+      *    4. The withdrawal redeemer must decode as a delegation
+      *       redeemer (the row's expect at .ak 61-62 / 88: Constr
+      *       0; the arity split is a recorded gap) and its
+      *       input_arg (field 0) must equal this validator's own
+      *       delegated input (coerced_input == function_input,
+      *       .ak 73 / 98) — the gate delegated_validation returns
+      *       and delegated_compute expects.
+           CALL "data-constr-tag"
+              USING PAIR-REDEEMER (WS-DELEGATED-INDEX)
+                 RETURNING WS-RDMR-TAG
+           IF WS-RDMR-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE
+                   "WITHDRAWAL REDEEMER IS NOT A DELEGATION RECORD"
+           END-IF
+           CALL "data-constr-field-data"
+              USING PAIR-REDEEMER (WS-DELEGATED-INDEX) 0
+                 RETURNING WS-REMOTE-INPUT
+           CALL "data-equals"
+              USING WS-REMOTE-INPUT
+                    DELEGATED-INPUT OF DELEGATION-DATUM
+                 RETURNING WS-INPUT-MATCH
+           IF WS-INPUT-MATCH IS NOT EQUAL TO 1
+               REJECT BECAUSE "DELEGATED INPUTS DO NOT MATCH"
+           END-IF
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-085-MERKLEIZED-VALIDATOR.

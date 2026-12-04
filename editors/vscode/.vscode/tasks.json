@@ -1,0 +1,47 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "npm: compile",
+            "type": "shell",
+            "command": "nix develop -c npm run compile",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": "$tsc",
+            "presentation": {
+                "reveal": "always"
+            }
+        },
+        {
+            "label": "npm: watch",
+            "type": "shell",
+            "command": "nix develop -c npm run watch",
+            "group": "build",
+            "problemMatcher": "$tsc-watch",
+            "isBackground": true,
+            "presentation": {
+                "reveal": "always"
+            }
+        },
+        {
+            "label": "npm: install",
+            "type": "shell",
+            "command": "nix develop -c npm install",
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always"
+            }
+        },
+        {
+            "label": "npm: package",
+            "type": "shell",
+            "command": "nix develop -c npm run package",
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always"
+            }
+        }
+    ]
+}

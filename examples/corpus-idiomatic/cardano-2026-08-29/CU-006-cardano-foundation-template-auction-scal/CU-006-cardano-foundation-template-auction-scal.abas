@@ -1,0 +1,121 @@
+' unit-id: CU-006-cardano-foundation-template-auction-scal
+' corpus-row: CC-0006
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: auction/fullstack/scalus/Auction.scala
+' source-sha256: 425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-006-adabasic
+' reviewer: queued
+
+' First-price single-item auction (Rosetta pattern; Scalus template,
+' AuctionValidator.spend, Auction.scala:107-160). The spent datum Datum
+' (:34-41) carries Seller PubKeyHash, HighestBidder Option[PubKeyHash],
+' HighestBid BigInt (lovelace), AuctionEndTime PosixTime and ItemId
+' ByteString (the auction NFT's token name); the redeemer Action
+' (:57-93) discriminates Start, Bid and End. The source validator also
+' has a minting arm (:367-381: Start mints exactly one itemId NFT
+' under the one-shot-parameterized policy; any other redeemer may only
+' burn). Spending is not the only purpose shell on this surface
+' (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas), but the minting arm exceeds those pins: the one-shot UTxO consumption needs input access (probe ABA-08-ctx-inputs.abas), so the artifact renders spend alone; the minting arm is a
+' recorded capability gap. The one-shot TxOutRef parameter is consumed
+' only by that arm (handleMint leg 1, :392-396); spend() binds it
+' unused (:109-114), so the spending surface below needs no parameter.
+'
+' The source spend() ignores its datum argument (@annotation.unused,
+' :109) and re-reads the spent output's inline datum under a script-
+' credential requirement (:119-130). The DIM below reads the same
+' spent-output inline datum through Ctx.Datum (the Spending ScriptInfo
+' construction, LD-A3); a wrong purpose or a missing or malformed
+' datum rejects at the boundary, as the source's match/fail does.
+'
+' BID is inexpressible: redeemer payload binding beyond constructor (probe ABA-20-redeemer-payload.abas)
+' selection is unattested (ABA-20), so the amount, bidder and three
+' indices of Action.Bid (:77-83) are unreadable and the input-index
+' self-guard (:120), the bidder signature (:181-184), the
+' seller-cannot-bid check (:187-190) and the amount raise (:193-196)
+' cannot be spelled. The continuing-output legs (:199-234: script- (probe ABA-08-ctx-outputs.abas)
+' address pin, inline-datum equality, NFT preserved, lovelace at
+' least the bid) and the refund legs (:237-252) need output and value
+' access, and even the bid time fence (:175-178) rides the validity
+' upper bound (isEntirelyBefore reads self.to only; pinned copy
+' scalus3/scalus ea3f939bdc3b, v1 Contexts.scala:264-270), which this
+' surface cannot see (LD-A3 exposes no upper bound). BID fails closed
+' (ABA-22 rung b) rather than accept an unproven bid.
+'
+' SETTLE (source action End, renamed: END collides with the case-
+' insensitive structural keywords; CU-005 rename precedent) keeps its
+' two expressible legs in source order. Time: the source isEntirelyAfter
+' (:268-271) reads the lower bound only — closed arm time < from, open
+' arm time <= from (pinned copy ea3f939bdc3b, v1 Contexts.scala:253-259)
+' — and both finite arms reduce to Ctx.ValidityStart > t under LD-A3
+' (closed t -> t, open t -> t+1 ms), the ABA-21 helper-pinning method;
+' an infinite lower bound is false in the source but rejects at
+' Ctx.ValidityStart here, so the surface is stronger on that class.
+' Signature: the no-bid leg requires the seller (:345-348) and source
+' isSignedBy is signatories.contains (pinned copy ea3f939bdc3b, v3
+' Contexts.scala:1092-1093), exactly IN Ctx.Signers; because the
+' Option-typed HighestBidder field cannot be inspected (ABA-20), the
+' artifact tightens it to always (the CU-005 Settle posture). The rest
+' of END is inexpressible: the one-auction-NFT-per-tx guard needs a general input fold (only IF/SUM reduction spells, probe ABA-13-foreach.abas), over
+' all inputs (:273-284; general iteration refuses, probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas but cannot carry this guard), and the winner legs
+' (:286-315) plus the seller payout legs (:318-340, including the
+' scriptHash tag datum) need output, value and field-equality access —
+' none sanctioned. Neither kept leg bounds a payout: a seller-signed
+' end could redirect the NFT and the escrowed bid arbitrarily, so
+' SETTLE also fails closed (ABA-22 rung b). Net acceptance relation:
+' the artifact rejects every spend, while the source accepts
+' correctly formed Bid and End transactions, so the artifact is
+' strictly stronger than the source.
+'
+' CASE Start carries the source spend()'s explicit fail("Start action
+' is only valid for minting") (:159-160); CASE ELSE covers the
+' redeemer decode failure of redeemer.to[Action] (:116).
+'
+' Schema note: USES DatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at this
+' base), named for the source case class Datum and deliberately
+' distinct from sibling CU-005's AuctionDatumV1 (the aiken shape: six
+' flat fields with an empty-bytes no-bid sentinel, auction.ak:21-30);
+' the Scalus shape is the five fields above.
+
+CONTRACT FamilyAuction
+TARGET PlutusV3
+USES DatumV1
+
+VALIDATOR Auction
+    SPENDING CONTEXT Ctx
+    ' Decode the spent datum once; a missing or malformed datum
+    ' rejects here, as the source's script-credential/inline-datum
+    ' match does (Auction.scala:119-130).
+    DIM AuctionState AS Datum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Bid
+            ' Amount, bidder and indices are unreadable (ABA-20) and
+            ' every continuation and refund leg needs outputs (see
+            ' the provenance notes above).
+            REJECT "bid policy is not enforceable on this surface"
+        CASE Settle
+            ' Source action End, renamed: END collides with the
+            ' case-insensitive structural keywords.
+            ' Scalus isEntirelyAfter reduces to the strict
+            ' lower-bound test (grounding above).
+            REQUIRE Ctx.ValidityStart > AuctionState.AuctionEndTime
+            ' The source requires the seller signature only when no
+            ' bid exists; HighestBidder cannot be inspected here, so
+            ' the signature is tightened to always (CU-005 posture).
+            REQUIRE AuctionState.Seller IN Ctx.Signers
+            ' Payout legs (winner NFT, seller at least HighestBid,
+            ' tag datum) are unenforceable, so still fail closed.
+            REJECT "auction end cannot be verified"
+        CASE Start
+            REJECT "start action is only valid for minting"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

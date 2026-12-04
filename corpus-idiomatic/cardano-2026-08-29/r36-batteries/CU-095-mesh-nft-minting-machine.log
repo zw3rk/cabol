@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-095-mesh-nft-minting-machine.log
+unit: CU-095-mesh-nft-minting-machine  corpus-row: CC-0095
+oracle: {"blob_sha": "3db5250e6d74b1b4a65c62abc37f30d594b62799", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "note": "minting NFT policy: token-name mint view unspellable (E2801); no locked minting combinator use", "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak", "repo": "MeshJS/mesh", "sha256": "b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2801 line 132, column 41-line 132, column 48: expected the token name string in the mint view, as in tx[`mint;`asset(`script;"6e6674")]
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2801 line 132, column 41-line 132, column 48: expected the token name string in the mint view, as in tx[`mint;`asset(`script;"6e6674")]
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

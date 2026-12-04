@@ -1,0 +1,432 @@
+      * unit-id: CU-088-linked-list
+      * corpus-row: CC-0088
+      * source-repo: Anastasia-Labs/aiken-design-patterns
+      * source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+      * source-path: lib/aiken-design-patterns/linked-list.ak
+      * source-sha256: 987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0088-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-088-LINKED-LIST.
+       AUTHOR. "W4-CU-0088-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the Anastasia Labs linked-list
+      * pattern (lib/aiken-design-patterns/linked-list.ak). The
+      * source is a library, not a validator: it ships the datum
+      * envelope (Element<root_data, node_data> = Constr 0
+      * [ElementData, Link], source 460-463; ElementData = Root
+      * Constr 0 [data] | Node Constr 1 [data], 470-473; Link =
+      * Option<NodeKey> = Some Constr 0 [key] | None Constr 1 [],
+      * 197-203; the Option encoding is the V3 wire fact Some =
+      * Constr 0 [value], None = Constr 1 []), the mint-side
+      * structural helpers (init 519, deinit 575, insert_ascending
+      * 648, insert_descending 676, append_unordered 720,
+      * prepend_unordered 829, remove 913, fold_from_root 1067),
+      * the two spending-script helpers
+      * (spend_for_adding_or_removing_an_element 1193,
+      * spend_for_updating_elements_data 1216), the reader
+      * conveniences (get_element_info 1343, get_root_element_info
+      * 1396, get_node_element_info 1425), the higher-order reader
+      * finalizers (run_element_with 407, run_root_with 422,
+      * run_node_with 436), and the exact-input scanners
+      * (validate_singular_authentic_input 1552,
+      * validate_dual_authentic_inputs 1627).
+      *
+      * Subject selection (CBL-29): the row's fixed on-chain
+      * policy at a spending boundary is the library's own
+      * spend-script contract — the usage guideline (source 33-35)
+      * mandates that structural spends run only
+      * spend_for_adding_or_removing_an_element and non-structural
+      * updates only spend_for_updating_elements_data. Both are
+      * rendered here as the two arms of one spending validator.
+      * The structural arm is deliberately only the source's
+      * spend-side gate, because the exact transition proof
+      * belongs to the paired minting policy: "This spend/mint
+      * split is a deliberate budget compromise: the spend-side
+      * gate is not a standalone structural proof" (source 36-40).
+      *
+      * Rendered policy. Structural arm (Constr 0 redeemer) =
+      * spend_for_adding_or_removing_an_element (1193-1198): the
+      * transaction's mint must carry at least one asset entry
+      * under the list NFT policy
+      * (!(assets.tokens(mint, policy) is empty); serializers emit
+      * no empty token maps, the CU-084 note). Update arm (Constr
+      * 1 redeemer) = spend_for_updating_elements_data
+      * (1216-1314): no mint or burn under the list policy (the
+      * one_to_one mint-free flag, 1237); the spent input is the
+      * element (selected here by the spending boundary's own
+      * TxOutRef, 1219); its inline datum must decode as Element
+      * (expect Element { data, link }, 1253) — Nothing or any
+      * other shape rejects; the continued element output must
+      * preserve the element role (Root stays Root / Node stays
+      * Node, 1273-1296) and the link (1266-1269: address, NFT,
+      * link preserved; the address legs via the shared list
+      * payment credential below); a Root continuation must keep
+      * the configured root key NFT with quantity 1 on both sides
+      * (1277-1278 plus the NFT-preservation leg 1268).
+      *
+      * Instantiations (CBL-30):
+      *   - list_nft_policy_id / the list payment credential: the
+      *     helpers are finalized by callers with
+      *     run_*_with constants (407-443); there are no
+      *     parameterized subroutines here (CBL-25), so the two
+      *     constants become disclosed deployment placeholders:
+      *     WS-LIST-POLICY (the list NFT minting policy id) and
+      *     WS-LIST-SCRIPT (this spend validator's own script
+      *     hash — the payment credential that locks every
+      *     authenticated element, usage guideline 24-26 and
+      *     515-518). VALUE SPACES defers initialization to
+      *     deployment (the compiler rejects a VALUE literal
+      *     narrower than the PIC X(28) width, #151; the CU-084 /
+      *     CU-053 / CU-213 idiom).
+      *   - root_key (125): a deployer choice, at most 32 bytes,
+      *     "the usual low-budget setup is an empty root key"
+      *     (110-112). WS-ROOT-KEY PIC X(32) VALUE SPACES is the
+      *     disclosed placeholder; the deployer substitutes the
+      *     chosen root asset name. Unresolved, the root custody
+      *     legs never pass (fail-closed). Relocating it to a
+      *     placeholder (rather than the datum) preserves the
+      *     source's trust model: the root key is a fixed
+      *     namespace constant, not attacker-reachable data.
+      *   - The redeemer shape is an artifact instantiation: the
+      *     source helpers take no redeemer argument and leave the
+      *     spend redeemer to callers; the two-constructor shape
+      *     (AddOrRemove = Constr 0 [], UpdateData = Constr 1 [])
+      *     mirrors exactly the two-branch split the usage
+      *     guideline mandates (33-35).
+      *   - root_data / node_data stay opaque Data (186-195); the
+      *     library imposes no policy on payloads or on the
+      *     Lovelace delta (169-177) — both are callback business,
+      *     and no leg is invented here.
+      *
+      * Probe discipline (the CU-053 / CU-213 census-then-probe
+      * idiom): the continuation output is authenticated through
+      * the first-at-script read probes, pinned by a
+      * count-tx-outputs-at-script census == 1; the root NFT legs
+      * run through sum-input/sum-output-value-at-script custody
+      * folds keyed on (WS-LIST-POLICY, WS-ROOT-KEY).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - The higher-order reader architecture
+      *     (ElementEval/RootEval/NodeEval, run_*_with finalizers,
+      *     219-237, 407-443): no user-defined functions or
+      *     parameterized subroutines exist (CBL-25); the
+      *     constants are inlined as placeholders instead.
+      *   - The mint-side structural half (init/deinit/insert_*/
+      *     append/prepend/remove/fold_from_root and the
+      *     singular/dual exact-input scanners they rest on):
+      *     paired-policy business at a different ScriptInfo
+      *     constructor (LD-C3: one purpose per LINKAGE), and the
+      *     scanners fold over the complete ledger-order inputs
+      *     list (41-43, 1552, 1627), which has no dynamic-count
+      *     loop here (CBL-25 list-length gap); the inputs slot is
+      *     carried FILLER. The structural arm therefore enforces
+      *     only the source's own spend-side gate — nothing
+      *     stronger is claimed for it.
+      *   - Node-namespace legs (bytearray.take/drop prefix
+      *     membership, 1296-1298, and the node-key derivations):
+      *     asset names are not readable on this surface, so the
+      *     Node branch renders role + link preservation only.
+      *   - Asset-name equality between element and continuation
+      *     (1268): proxied by the root custody sums on the Root
+      *     branch; unverifiable for nodes.
+      *   - Full-address equality including the staking
+      *     credential (1969): the probes match the payment
+      *     credential only (the CU-053 disclosure); staking
+      *     divergence among element IOs is unverifiable (weaker).
+      *   - Element singleton value-authentication legs of
+      *     authenticate_element_utxo_and_get_info_helper, run by
+      *     the source on both the input (1249-1252) and the
+      *     continuation output (1261-1264): exactly ADA plus one
+      *     list NFT under the policy, and the reference-script
+      *     rejection (expect None = utxo_ref_script, 1484; doc
+      *     59-61), have no probe; the inline-datum leg is
+      *     enforced fail-closed by the read probes and the root
+      *     branch pins the (policy, root-key) quantity at 1. The
+      *     input-side reference-script tolerance is the source's
+      *     own (1239-1242: "We don't care if inputs carry them
+      *     or not").
+      *   - Application callbacks (root_validator 523/578,
+      *     additional_validations 653/918/1072/1223) and the
+      *     Lovelace/data transitions they police: delegated
+      *     caller policy in the source; no construct here
+      *     (CBL-25).
+      *   - one_to_one's index-based selection (element_input_
+      *     index / continued_element_output_index, 1217-1218):
+      *     this surface selects the input by the spending
+      *     boundary and the output by census-pinned first-at-
+      *     script. Multi-update transactions with several list
+      *     outputs at the credential reject here where the
+      *     source's per-pair index selection accepts (stronger);
+      *     the caller's arbitrary index selection is not
+      *     generalized (different).
+      *   - get_*_info readers (1322-1458): authentication
+      *     conveniences with no fixed policy beyond the legs
+      *     above; not restated. linked_list/advanced variants
+      *     (59-61, 75-78) are a separate module, out of row
+      *     scope. Root/node namespace disjointness (50-52, 88-92)
+      *     is a soft deployment precondition in the source (not
+      *     an on-chain leg) and is inherited as such.
+      *
+      * Net acceptance relation (CBL-28): with all three
+      * placeholders resolved at deployment the artifact is exact
+      * on the rendered fixed legs (the structural gate census,
+      * the update no-mint precondition, the Element decode with
+      * Nothing rejection, role preservation, link preservation,
+      * and the root custody 1 -> 1), weaker than the source on
+      * the recorded gaps above (node namespace/name legs,
+      * callback legs, staking-credential legs, singleton value
+      * legs beyond the root custody sums, and the whole
+      * mint-side structural half), and stronger on the census == 1
+      * continuation pinning and on counting non-list UTxOs at the
+      * credential the source's asset-keyed scan would ignore.
+      * With WS-LIST-SCRIPT or WS-ROOT-KEY unresolved the affected
+      * legs reject (fail-closed, CBL-28b); with only WS-LIST-
+      * POLICY unresolved the structural arm still rejects while
+      * node-branch updates lose the no-mint gate (weaker).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    The linked-list wiring constants (banner,
+      *    Instantiations). Disclosed placeholders (CBL-30(3));
+      *    VALUE SPACES defers initialization to deployment.
+       01 WS-LIST-CONFIG.
+          05 WS-LIST-SCRIPT     PIC X(28) VALUE SPACES.
+          05 WS-LIST-POLICY     PIC X(28) VALUE SPACES.
+          05 WS-ROOT-KEY        PIC X(32) VALUE SPACES.
+      *
+       01 WS-CENSUS.
+      *    Asset entries under the list policy in the tx mint
+      *    (INSPECT ANY ASSET census, the CU-092 idiom).
+          05 WS-MINT-HITS       PIC 9(2) VALUE 0.
+      *    Continuation census: outputs at the list payment
+      *    credential (count-tx-outputs-at-script).
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Root NFT custody folds across inputs/outputs at the
+      *    list credential (sum-input/sum-output-value-at-script).
+          05 WS-ROOT-IN-QTY     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROOT-OUT-QTY    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    EVALUATE MATCHING bind targets and probe reads
+      *    (the CU-213 WS-BINDS spelling).
+       01 WS-BINDS.
+          05 WS-ELEM            USAGE DATA.
+          05 WS-ELEM-DATA       USAGE DATA.
+          05 WS-ELEM-LINK       USAGE DATA.
+       01 WS-UPDATE-CHECK.
+          05 WS-IN-ROLE-TAG     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-ROLE-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LINK-EQUAL      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-DATA       USAGE DATA.
+          05 WS-CONT-LINK       USAGE DATA.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+      *    The exact-input scanners fold this list in ledger
+      *    order (source 41-43); no dynamic-count loop exists
+      *    here (CBL-25) — carried FILLER, recorded gap (banner).
+             03 FILLER         USAGE DATA. *> inputs (scanners; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (read probes)
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    policy id to the per-asset token map of that policy.
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The spend redeemer is an artifact instantiation
+      *    (banner): AddOrRemove = Constr 0 [] | UpdateData =
+      *    Constr 1 []; any other shape rejects.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *    The spent element's inline datum slot is the Maybe of
+      *    SpendingScript: Just = Constr 0 [Element] | Nothing =
+      *    Constr 1 []. The EVALUATE matches at the wrapper
+      *    level, the CU-213 peel style: WHEN CONSTR 0 binds
+      *    Just's single payload — the Element envelope Constr 0
+      *    [ElementData, Link]; the envelope's two fields are
+      *    peeled in the arm with
+      *    data-constr-field-data and dispatched by tag
+      *    (banner wire shapes). Nothing is Constr 1 and falls
+      *    to WHEN OTHER, which rejects, as the source's
+      *    always-inline element datums require (the source
+      *    decodes expect Element { data, link }, 1253, 1486).
+             03 SPENDING-DATUM USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-LIST-SPEND.
+      *
+      *    Shared mint census under the list NFT policy: the
+      *    structural arm requires at least one entry
+      *    (spend_for_adding_or_removing_an_element, 1193-1198),
+      *    the update arm requires none (the one_to_one mint-free
+      *    flag, 1237). Serializers emit no empty token maps (the
+      *    CU-084 note), so an entry present means minted or burnt.
+           INSPECT MINT-VALUE
+               TALLYING WS-MINT-HITS FOR ANY ASSET
+                   OF WS-LIST-POLICY.
+      *
+      *    The mandated two-branch spend split (usage guideline
+      *    33-35): structural spends vs non-structural updates.
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+                   PERFORM CHECK-STRUCTURAL-GATE
+               WHEN CONSTR 1 ()
+                   PERFORM VALIDATE-ELEMENT-UPDATE
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "LIST SPEND REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       CHECK-STRUCTURAL-GATE.
+      *
+      *    spend_for_adding_or_removing_an_element (1193-1198):
+      *    the only leg this script enforces for structural
+      *    spends. The exact transition is proven by the paired
+      *    minting policy (source 36-40); this gate claims no
+      *    structural proof of its own (banner).
+           IF WS-MINT-HITS IS LESS THAN 1
+               REJECT BECAUSE
+                  "STRUCTURAL SPEND NEEDS A LIST MINT OR BURN"
+           END-IF.
+      *
+       VALIDATE-ELEMENT-UPDATE.
+      *
+      *    1. A non-structural update must not mint or burn under
+      *       the list policy (spend_for_updating_elements_data's
+      *       mint-free flag, 1237).
+           IF WS-MINT-HITS IS NOT EQUAL TO 0
+               REJECT BECAUSE
+                  "DATA UPDATE MUST NOT MINT OR BURN LIST NFTS"
+           END-IF.
+      *
+      *    2. Census pinning: exactly one output at the list
+      *    credential, so the first-at-script read probes below
+      *    address the continued element (the CU-213 idiom;
+      *    stronger than the source's per-pair index selection —
+      *    banner).
+           CALL "count-tx-outputs-at-script"
+              USING WS-LIST-SCRIPT RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "UPDATE MUST CONTINUE EXACTLY ONE ELEMENT"
+           END-IF.
+      *
+      *    3. The spent element's inline datum must decode as
+      *    Element = Constr 0 [ElementData, Link] (expect Element
+      *    { data, link }, 1253). SPENDING-DATUM is the Maybe
+      *    slot, matched at the wrapper level (the CU-213 peel
+      *    style): WHEN CONSTR 0 binds Just's single payload —
+      *    the Element envelope — and the two fields are peeled
+      *    below. Nothing, a missing datum, or any other shape
+      *    falls to WHEN OTHER and rejects (fail-closed).
+           EVALUATE MATCHING SPENDING-DATUM
+               WHEN CONSTR 0 (WS-ELEM)
+                   CALL "data-constr-field-data"
+                      USING WS-ELEM 0 RETURNING WS-ELEM-DATA
+                   CALL "data-constr-field-data"
+                      USING WS-ELEM 1 RETURNING WS-ELEM-LINK
+      *
+      *    4. Role preservation (1273-1296): a Root continues as
+      *       a Root and a Node continues as a Node. ElementData
+      *       tags: Root = Constr 0, Node = Constr 1 (470-473).
+                   CALL "data-constr-tag"
+                      USING WS-ELEM-DATA RETURNING WS-IN-ROLE-TAG
+                   CALL "read-output-datum-field-data"
+                      USING WS-LIST-SCRIPT 0 RETURNING WS-CONT-DATA
+                   CALL "data-constr-tag"
+                      USING WS-CONT-DATA RETURNING WS-CONT-ROLE-TAG
+                   IF WS-IN-ROLE-TAG IS NOT EQUAL TO WS-CONT-ROLE-TAG
+                       REJECT BECAUSE
+                          "ELEMENT ROLE MUST BE PRESERVED"
+                   END-IF
+      *
+      *    5. Link preservation (1266-1269): the continuation
+      *       keeps the element's successor pointer, both as raw
+      *       Option Data (Some = Constr 0 [key] | None = Constr
+      *       1 []; source 197-203).
+                   CALL "read-output-datum-field-data"
+                      USING WS-LIST-SCRIPT 1 RETURNING WS-CONT-LINK
+                   CALL "data-equals"
+                      USING WS-ELEM-LINK WS-CONT-LINK
+                         RETURNING WS-LINK-EQUAL
+                   IF WS-LINK-EQUAL IS NOT EQUAL TO 1
+                       REJECT BECAUSE
+                          "ELEMENT LINK MUST BE PRESERVED"
+                   END-IF
+      *
+      *    6. Per-role continuation legs. Root (1277-1278 +
+      *       1268): the root key NFT stays at quantity 1 across
+      *       the transition (custody folds; banner). Node
+      *       (1296-1298): the namespace membership legs are the
+      *       recorded asset-name gap (banner) — only role and
+      *       link preservation apply. Any other ElementData tag
+      *       is not a Root or Node and rejects (the expect
+      *       decode, 1275/1294).
+                   IF WS-IN-ROLE-TAG IS EQUAL TO 0
+                       PERFORM VALIDATE-ROOT-CONTINUATION
+                   ELSE
+                       IF WS-IN-ROLE-TAG IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "ELEMENT IS NEITHER ROOT NOR NODE"
+                       END-IF
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "ELEMENT DATUM IS REQUIRED"
+           END-EVALUATE.
+      *
+       VALIDATE-ROOT-CONTINUATION.
+      *
+      *    The root's singleton NFT (policy, WS-ROOT-KEY) must be
+      *    carried into the continuation at quantity 1 (the root
+      *    key check 1277-1278 plus NFT preservation 1268; the
+      *    (policy, name) custody sums are the asset-name proxy,
+      *    exact under the census pinning — banner).
+           CALL "sum-input-value-at-script"
+              USING WS-LIST-SCRIPT WS-LIST-POLICY WS-ROOT-KEY
+                 RETURNING WS-ROOT-IN-QTY
+           IF WS-ROOT-IN-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "ROOT MUST CARRY ITS SINGLETON NFT"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-LIST-SCRIPT WS-LIST-POLICY WS-ROOT-KEY
+                 RETURNING WS-ROOT-OUT-QTY
+           IF WS-ROOT-OUT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "CONTINUED ROOT MUST CARRY ITS NFT"
+           END-IF.
+      *
+       END CONTRACT CU-088-LINKED-LIST.

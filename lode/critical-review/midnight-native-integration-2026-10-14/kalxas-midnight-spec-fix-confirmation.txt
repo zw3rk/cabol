@@ -1,0 +1,21 @@
+Kalxas -> Midnight adapter specification: narrow author-fix confirmation
+
+Verdict: ACCEPT for resolution of the two independent-verifier findings.
+Reviewed full commit: b315fe3ae0ed20fba07222daaf3b6735a8c02fb7
+Baseline reviewed commit: adb110f508367b03236e81940b720a552e04f7ee
+Reviewer identity: /root/kalxas_midnight_spec_verify; inherited session model, no model override.
+No narrower runtime model identifier is exposed; none is inferred.
+Scope: only F1/F2 and the committed correction diff in lode/MIDNIGHT_NEXT.md (section707-1210), read-only source/document assurance. Session BUILD; bounded review HARDEN. Full review was not reopened.
+
+F1 RESOLVED.
+Lines1010-1024 now explicitly identify CandidateDataSourceCacheConfig's independent Env::raw read, require CARDANO_SECURITY_PARAMETER and equality with effective MidnightCfg k, and require resolved network/chain/genesis/clock/mock configuration after overrides. A0/A3 include configuration validation and missing/mismatched/default/overridden negatives. Lines1162-1163 export the required Mainnet raw k and redacted configuration output; lines1177-1181 distinguish Preprod resources and require checks for every command and normal-node invocation.
+Confirmed against independently pinned Midnight source3acfd2edecdcd91373b6a506933f4c14ad3f0308: primitives/mainchain-follower/src/data_source/candidates_data_source/cached.rs96-106,131-136; node/src/main_chain_follower.rs174-194,218-222,393-395; node/src/cfg/mod.rs419-434; res/cfg/mainnet.toml19-27 and res/cfg/default.toml20-28.
+
+F2 RESOLVED.
+Line823 now specifies the highest qualifying joined block pair and correctly distinguishes older-pair fallback from absence of all qualifying pairs. Lines1193-1197 require both exact-source controls and retain independent gap/coverage rejection.
+Confirmed against independently pinned primitives/mainchain-follower/src/data_source/candidates_data_source/db_model.rs252-266, whose INNER JOIN precedes descending ordering and LIMIT1.
+
+Evidence and limits.
+Read git show and the baseline-to-fix diff, then checked the two affected seams against the existing independent source cache. git diff adb110f508367b03236e81940b720a552e04f7ee b315fe3ae0ed20fba07222daaf3b6735a8c02fb7 --check passed; git status --short was empty. No repository edits, broad builds, credentials, live probes or infrastructure mutations.
+The original review file remains unchanged; its SHA-256 is c63f16b56c242341f851dd55820539a5c0018a783cfb1e0c00fd4eadb14472f9.
+This source confirmation establishes no implemented adapter, db-sync interoperability, runtime replay, continuous generation liveness, capacity, deployment, binary flags or image reproducibility. The original frozen-versus-live scope limits remain. A distinct requested final Astra source validation remains next.

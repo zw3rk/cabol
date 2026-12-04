@@ -1,0 +1,5 @@
+{"t":"2026-10-01T00:05:54.947Z","step":"attached","contractAddress":"db7f2c5c84a533f39f45ed61e56e58929fbd4fbd01c5c1eccf6d82f4b7b848fc"}
+{"t":"2026-10-01T00:06:14.072Z","step":"recheck-post","txId":"00f326793da086f9bea7d9fb24c004af07c512a86d33d6e5502a7043b366f8a9b4","blockHeight":"411","status":"SucceedEntirely","fees":{"paidFees":"16560000001","estimatedFees":"16560000001"}}
+{"t":"2026-10-01T00:06:14.083Z","step":"recheck-readback-post","status":"1","msg":"SECOND"}
+{"t":"2026-10-01T00:06:32.767Z","step":"recheck-clear","txId":"00bab3a938c364abf0f009ef35d44850d94fb2adf061d1cca7d2bbf6903b99895b","blockHeight":"414","status":"SucceedEntirely","fees":{"paidFees":"16482000001","estimatedFees":"16482000001"}}
+{"t":"2026-10-01T00:06:32.777Z","step":"recheck-readback-clear","status":"0","msg":""}

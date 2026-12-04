@@ -1,0 +1,75 @@
+' unit-id: CU-106-opshin-example-micropayments
+' corpus-row: CC-0106
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/micropayments.py
+' source-sha256: 907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-106-adabasic
+' reviewer: queued
+
+' Two-party micropayment channel (OpShin example micropayments).
+' Setup is implicit: a UTxO at the script address carries a
+' PaymentChannel datum and the locked value. Off-chain, Alice and
+' Bob exchange signed (amount, nonce) pairs; on-chain any party can
+' either apply a whole signed payment sequence to the channel state
+' or tear the channel down and pay each participant at least their
+' datum balance.
+'
+' The source asserts a Spending purpose and resolves the channel
+' datum of its own spent UTxO (own_spent_utxo,
+' resolve_datum_unsafe); the SPENDING CONTEXT line and the typed
+' DIM below enforce both: a non-Spending purpose rejects at the
+' purpose line, a missing or malformed datum rejects at the DIM.
+'
+' The locked AdaBasic surface exposes no list iteration, no ed25519 (probe ABA-13-foreach.abas)
+' signature predicate, no boolean disjunction, and no transaction
+' output, address, value, or continuation-datum inspection, so
+' neither redeemer leg can be enforced; each fails closed (REJECT).
+' The source policy each arm owes is stated in its comments. Net
+' relation to the source: reject-all (this validator accepts
+' nothing; the source accepts well-signed teardowns and payment
+' sequences).
+
+CONTRACT FamilyMicropaymentChannel
+TARGET PlutusV3
+USES PaymentChannelV1
+
+VALIDATOR Channel
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the channel datum mirrors the source's
+    ' typed decode (resolve_datum_unsafe + check_integrity): a
+    ' missing or malformed datum rejects here.
+    DIM ChannelDatum AS PaymentChannel = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Micropayments
+            ' Apply a signed payment sequence. For each payment the
+            ' source requires a strictly increasing nonce (replay
+            ' protection), a positive amount, and an ed25519
+            ' signature by the paying party over
+            ' str(amount) + str(nonce); it folds the two balances
+            ' forward, then requires a continuation output at the
+            ' script address whose value keeps every locked token
+            ' and whose inline datum equals the accumulated state.
+            ' Needs list iteration, signature verification, and
+            ' output/value/datum inspection.
+            REJECT "micropayments cannot be verified"
+        CASE TearDown
+            ' Close the channel. Either party's signature alone
+            ' suffices, and the transaction must pay Alice at least
+            ' her datum balance and Bob at least his (lovelace in
+            ' the outputs addressed to each key hash). Needs
+            ' signer-set disjunction and per-recipient output value
+            ' summation.
+            REJECT "teardown cannot be verified"
+        CASE ELSE
+            ' The source rejects every other redeemer
+            ' ("Wrong redeemer passed!").
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,27 @@
+{
+  "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py'",
+  "argv": [
+    "timeout",
+    "--kill-after=5s",
+    "180",
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "discover",
+    "-v",
+    "-s",
+    "test/midnight_product/acceptance",
+    "-p",
+    "test_*.py"
+  ],
+  "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+  "environment": "PATH only",
+  "attempt": 1,
+  "exitCode": 0,
+  "elapsedSeconds": 160.0933768339455,
+  "log": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-full72.log",
+  "logSha256": "37d2e7291a9a1e0635376ba774a71af1674c416aa6b5b91ed16d7d01350143d2",
+  "deadlineSeconds": 180,
+  "killGraceSeconds": 5
+}

@@ -1,0 +1,174 @@
+' RECORDED GAP (lane 99 r24): vote/tally/resolve/abstain need reference inputs, commitment multisigs, value identity and output datums (DisputeResolutionScript.scala:166-631); the surface refuses the projection below.
+' unit-id: CU-225-hydrozoa
+' corpus-row: CC-0225
+' source-repo: cardano-hydrozoa/hydrozoa
+' source-commit: c75b9d7c06272020edd5bc61e95e7de64da0456d
+' source-path: cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala
+' source-sha256: ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0225-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' Hydrozoa rule-based-ledger L1 dispute resolution (spending validator
+' DisputeResolutionValidator.spend, DisputeResolutionScript.scala:151-156,
+' compiled as PlutusV3 at :654-659). Hydrozoa is a Layer 2 state channel;
+' this validator is the on-chain boundary of its evacuation dispute:
+' ballot-box UTxOs form a linked list, each carrying the dispute's
+' token under the head policy as its only non-ADA asset and a VoteDatum
+' of key, link and voteStatus, where VoteStatus is AwaitingVote(pkh) |
+' Voted(commitment, versionMinor) | Abstain (VoteState imports :10-12;
+' status dispatch :188-206; field reads :375-376, :604). The redeemer
+' DisputeRedeemer is Vote(VoteRedeemer) | Tally(TallyRedeemer =
+' Continuing | Removed) | Resolve | Abstain (:30-56); VoteRedeemer
+' carries a StandaloneEvacuationCommitmentOnchain block -- read here as
+' headId, commitment, versionMajor and versionMinor (:196, :242, :337,
+' :364, :368) -- plus a List[Signature] head multisig and a sparse
+' position-aligned List[Option[Signature]] coil multisig, all ed25519
+' byte strings (:39-49).
+'
+' The branch leans on two helpers imported from the companion
+' RuleBasedTreasuryValidator module (:7): cip67BeaconTokenPrefix, the
+' CIP-67 label-4937 head-beacon asset-name prefix compared via take(4)
+' (:221, :475, :567), and findRegimeReference, which locates the regime
+' reference input by its beacon under the same head policy (:256, :494).
+' That treasury/regime validator is a separate on-chain boundary outside
+' this row's source file; the artifact renders the dispute validator's
+' own checks only, and the dependency is disclosed here, not translated.
+'
+' The datum is unreadable on this surface. VoteStatus is a
+' three-constructor sum whose payloads are a payment key hash and a
+' commitment byte string; no schema module for VoteDatum resolves at
+' this base (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no module carries this datum), and
+' constructor payloads cannot be carried by a stand-in record (CU-142/
+' CU-145 precedent), so the file carries no USES module (schema unresolvable at this base; USES decodes attest only for known schemas per ABA-03-zero-field-datum.abas) and its only DIM is the
+' refused Ctx.Inputs projection below. Since every leg below is a
+' REJECT record, nothing reads the datum as a typed record, and
+' the AwaitingVote / Voted / Abstain posture ladder (:188-206) is
+' unobservable. Redeemer payload binding is likewise limited to
+' top-level constructor selection (ABA-20; CU-145 precedent): the Vote
+' redeemer's commitment block and both multisig lists, and Tally's
+' nested Continuing / Removed sub-variant (:415-428), are unselectable,
+' so both tally roles are recorded under the single Tally rejection.
+'
+' Every leg is inexpressible (ABA-22 rung b):
+' - Vote (:166-376) binds the spent ballot box by ownRef (:170) and its
+'   single non-ADA asset to (headMp, disputeId) (:174); bounds the tx to
+'   one ballot box by policy-token identity (:178-186); walks the
+'   posture ladder (:188-206: the reserved peer must sign, a ratchet
+'   needs versionMinor strictly above the prior one, an abstained box
+'   needs versionMinor > 0); scans the reference inputs for the treasury
+'   beacon under headMp (:214-227) and requires it to be the policy's
+'   single CIP-67-prefixed token equal to sec.headId (:232-243); reads
+'   the treasury's Unresolved datum and matches headMp and versionMajor
+'   (:246-252, :336-339); matches the regime datum's disputeId (:256-257);
+'   caps the validity upper bound at deadlineVoting (:261-265); verifies
+'   the ed25519 head multisig pairwise over the serialised commitment
+'   (:270-289) and counts coil signatures to exactly coilQuorum, failing
+'   any invalid Some slot (:292-333); and requires exactly one
+'   continuing output of equal value and address, no reference script, a
+'   Voted datum matching commitment and versionMinor, and key/link
+'   preserved (:343-376). Reference inputs, input/output/value
+'   inspection, iteration, ed25519 crypto, byte-string prefix tests,
+'   value identity and datum-in-context access are all gapped (ABA-13,
+'   ABA-20); the deadline lives in the unreadable treasury datum, the
+'   full validity interval is named but unspelled (CU-089 precedent), so
+'   even the lower-bound view cannot restate it, and the signer rungs
+'   read keys from payloads this surface cannot decode.
+' - Tally (:378-548) contracts two adjacent ballot boxes: the
+'   Continuing / Removed redeemer role picks which input survives
+'   (:405-428); the two voting inputs must share one non-ADA asset class
+'   (:432-434) and satisfy removed.key > continuing.key =
+'   continuing.link (:438-443); no further input may carry the policy
+'   token (:448-456); treasury and regime reference inputs are
+'   re-located and matched on headMp / disputeId (:468-496); the
+'   validity lower bound must sit at or after deadlineVoting (:498-505);
+'   exactly one continuing output must reunite the combined tokens with
+'   ADA >= continuing + max(0, removed - fee) and no reference script
+'   (:512-532); and the surviving datum must carry maxVote -- Voted >
+'   AwaitingVote > Abstain, Voted pairs by higher versionMinor
+'   (:536-542, :633-650) -- with link inherited from the removed box and
+'   key preserved (:545, :548). Input/output/value inspection,
+'   arithmetic, reference inputs, iteration and datum access are gapped.
+' - Resolve (:550-584) requires the treasury holding the head beacon to
+'   be spent in the same transaction, with an Unresolved datum matching
+'   the vote on headMp (:558-584; the source notes the treasury
+'   validator re-checks it, :574): spent-input, value and datum
+'   inspection are gapped.
+' - Abstain (:586-631) re-runs the token-identity single-box bound
+'   (:591-601), requires the AwaitingVote peer to sign (:604-610), and
+'   requires a continuing output of equal value and address — first
+'   matching output, no uniqueness require, unlike Vote/Tally
+'   (:614-617) — no reference script (:621-623), an Abstain datum
+'   (:625-629) and key/link preserved (:630-631): the payload-carried
+'   signer, value identity and output/datum inspection are gapped.
+'
+' Recorded posture (ABA-22 rung b record; CU-142/CU-145 pattern; nothing
+' ships): every source accept path is guarded by the legs above, so the
+' file records unshipped REJECT records for the empty expressible prefix
+' rather than authorize unverified evacuation state transitions.
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 140
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM BallotBoxInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, vote/tally/resolve/ (probe ABA-03-bare-datum.abas)
+' abstain still need reference inputs, commitment multisigs, value
+' identity, and output datums; the source guard stands. The source
+' accepts a Vote that ratchets a ballot box, a Tally that contracts
+' two adjacent boxes, a Resolve that consumes the unresolved treasury
+' alongside the dispute, and an Abstain signed by the reserved peer;
+' no acceptance is claimed here.
+
+CONTRACT FamilyHydrozoaDisputeResolution
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (DisputeRedeemer, source 30-56: Vote = Constr 0 [VoteRedeemer],
+' Tally = Constr 1 [TallyRedeemer], Resolve = Constr 2 [],
+' Abstain = Constr 3 []); the payload fields stay unread. Arm
+' bodies unchanged.
+TYPE Vote AS CONSTR 0 ()
+TYPE Tally AS CONSTR 1 ()
+TYPE Resolve AS CONSTR 2 ()
+TYPE Abstain AS CONSTR 3 ()
+
+VALIDATOR DisputeResolution
+    SPENDING CONTEXT Ctx
+    DIM BallotBoxInputs AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE Vote
+            ' The vote leg (DisputeResolutionScript.scala:166-376) needs
+            ' the treasury/regime reference inputs, the commitment
+            ' payload with its ed25519 multisigs, the value identity of
+            ' the ballot box, the validity upper bound and the
+            ' continuing output's datum; all are unspellable here (see
+            ' the provenance notes).
+            REJECT "vote transition cannot be verified"
+        CASE Tally
+            ' The tally leg (:378-548) contracts two adjacent boxes and
+            ' needs input/value/output inspection and the nested
+            ' Continuing / Removed sub-variant selection (:415-428);
+            ' both are unspellable here (see the provenance notes).
+            REJECT "tally contraction cannot be verified"
+        CASE Resolve
+            ' The resolve leg (:550-584) requires the beacon-holding
+            ' treasury to be a spent input with a matching Unresolved
+            ' datum; spent-input and value inspection are unspellable
+            ' here (see the provenance notes).
+            REJECT "dispute resolve cannot be verified"
+        CASE Abstain
+            ' The abstain leg (:586-631) reads the AwaitingVote payload
+            ' for its signer rung and checks the continuation output;
+            ' both are unspellable here (see the provenance notes).
+            REJECT "abstain transition cannot be verified"
+        CASE ELSE
+            ' Any other redeemer shape fails the source's
+            ' DisputeRedeemer decode (:30-34, :165).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

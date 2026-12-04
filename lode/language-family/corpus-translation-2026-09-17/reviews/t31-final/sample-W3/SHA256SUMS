@@ -1,0 +1,15 @@
+eaa3f2918a0f3c0687a6fbf8ae4f7eae7c60cf44ad3a441dcb13855c5213f0cd  examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.abas
+1c4b907285d1e5a2520b1331824932285cc53d044e60d12e9d58422eb81b687f  examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/SOURCE.md
+754bd63237c828c07cbc601ff557123794ba2a6935ac67f21dec53eedd7ce327  examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/LIMITATIONS.md
+056846bf582c4eb6e64a8fad7c204d340bdb76444c78e9da653c5976f5ff34a3  examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/VERIFICATION.md
+cd5b6bc6b697684c995954e85ca615663c2a58fe9a6341dac807fe7da533401a  examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.abas
+260d6e0f0712bfe6d0cdb5f53372b7fb25caa4938f07e74874f2a2fe68121e8f  examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/SOURCE.md
+93c8d41829cbfa5f32e6b1014452218a275f355f568d16cae3d4300d3d9edd46  examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/LIMITATIONS.md
+4270ba82a08819e988dc4af26cb6a77b96da9dd9be25ec1aae050fd307fd705d  examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/VERIFICATION.md
+a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/nft-multisig/pages/index.tsx
+5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/lp_minting_policy.py
+ebd73556c13b7fc88ad408fe538c44d0451ee005fa8c589e3b35ca37b50ea2a1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/opshin/compiler.py
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+d0e6890db16b0f11cd247297b5ee7b06ced5b0364b6825b2b0a3429bae3456a0  lode/language-family/corpus-translation-2026-09-17/reviews/t31-final/sample-W3/REVIEW.md

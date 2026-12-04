@@ -1,0 +1,7 @@
+005a9794ae992831e2ebdac7f565d7bc570d7e21240343c9acc31f760586f920  examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.abas
+56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala
+bc89972a4e66ce29e0df131e6cc4caa0c7662db53403bc306602bfcf687bdc39  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/Merkling.scala
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+c655b54d43a97de6900991f9269d8f369786dd55392b6e0d70f97d3448a56745  examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/SOURCE.md
+eb4765faeb25c59000b965b25573e6da5d283716277fd4851e2457b64d9be986  examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/LIMITATIONS.md
+ce47339c6bf30759c60cd7c9407e4a1dfeab4ce9edcbd4f0df08bfd993aae6b2  examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/VERIFICATION.md

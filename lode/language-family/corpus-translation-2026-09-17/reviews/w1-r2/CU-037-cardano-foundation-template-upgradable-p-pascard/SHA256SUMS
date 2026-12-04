@@ -1,0 +1,23 @@
+b218e7e42220b25ffb6e8bced6d6c8d3ce72dbae7b36e0fd7f84b50b4efb7167  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard
+bd9162158f43ccf7f5c994dc498f76dae7ee5f5072e70438f0d9f3d87d922490  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/SOURCE.md
+31b806a96a14e86c70146b112cad439cf74db80230646171b6e7f3b61f5a9bc3  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/LIMITATIONS.md
+c7515b99dc3ec9ce94b965dba7977be9f6d282cfee97b3abd0fc3fb939690ab3  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/VERIFICATION.md
+5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/upgradable-proxy/onchain/aiken/validators/proxy.ak
+28fb806f1857dcf003f97d51f82783ad1a0ea00fe714df56fd665e44b1a494bd  git:6697c680e:examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard (round-1 reviewed bytes, recovered via git show; = round-1 SHA256SUMS pin)
+345cf3a6f1fffb354306184bd70123faaae74e0b6b1e380b746facc888373b15  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-037-cardano-foundation-template-upgradable-p-pascard/REVIEW.md
+b4eddaa2f2e2f2dd395f575e03609afb314b018840686fccc2a5099f1db74271  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-037-cardano-foundation-template-upgradable-p-pascard/SHA256SUMS
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html (= campaign.lock.json phase8_authority_digest)
+32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f  examples/family/contracts/FC00-always-accept/pascard/port.pascard
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+5f6d79a0ae45bbba9f175eee84cacf7b8c6e81f26446de46e3108366d739fffd  examples/family/contracts/FC02-hello-owner/pascard/port.pascard
+2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208  examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+2a84d258eda3b7a7762a7c981bc6b76fa513b0f5f9a726cdd4818be9f135caa2  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard
+f989ee7b42fda580ac03e040358a78c5be7a44ebfe067ae99a1fa936c91948f4  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard
+2a16b91e1bf58d424cc2644da86b000da5a453a7479d4be1520cb4b3602d705d  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.pascard
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json

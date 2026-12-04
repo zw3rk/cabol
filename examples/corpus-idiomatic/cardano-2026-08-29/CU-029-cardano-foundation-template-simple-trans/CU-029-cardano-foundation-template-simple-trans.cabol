@@ -1,0 +1,96 @@
+      * unit-id: CU-029-cardano-foundation-template-simple-trans
+      * corpus-row: CC-0029
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: simple-transfer/onchain/aiken/validators/simple-transfer.ak
+      * source-sha256: 63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: pilot-cu-029-cabol
+      * reviewer: queued (a senior review is pending; self-accept barred)
+      *
+      * CABOL implementation of the Cardano Foundation Aiken
+      * simple-transfer template (simple-transfer.ak, validator
+      * simpleTransfer/spend): a minimal signature-gated transfer.
+      * The receiver's payment-key hash is baked into the script as
+      * a validator parameter, so each receiver deploys a distinct
+      * script address; a spend is authorised exactly when that
+      * receiver is among the transaction's signatories (Aiken:
+      * key_signed over self.extra_signatories, the non-vendored
+      * cocktail/vodka helper). No datum is required, no time-lock
+      * applies, and the redeemer is ignored.
+      *
+      * Recorded surface limit (per CBL-26, not silenced): the
+      * locked CABOL entry consumes one raw ScriptContext argument
+      * (LD-C3) and has no validator-parameter construct, so the
+      * applied receiver is carried as a named WORKING-STORAGE
+      * constant with the CBL-30(3) disclosed-placeholder
+      * spelling (VALUE SPACES defers initialization to
+      * deployment; a narrower VALUE literal is refused); the
+      * concrete 28 bytes are fixed per deployed instance and do
+      * not occur in the source template. TxInfo field 7 keeps the
+      * locked anchor's typed TIME-RANGE view, but no policy
+      * references it (the source performs no time check).
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-029-SIMPLE-TRANSFER.
+       AUTHOR. "PILOT-CU-0029-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    The applied validator parameter (see banner): the
+      *    receiver's payment-key hash, fixed per deployed instance.
+       01 WS-RECEIVER.
+          05 RECEIVER
+             PIC X(28) USAGE PAYMENT-KEY-HASH
+             VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      *    source ignores both (underscore parameters), so they
+      *    stay opaque FILLER positions.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 FILLER         USAGE DATA. *> output reference
+             03 FILLER         USAGE DATA. *> optional datum (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-TRANSFER.
+      *
+      *    Signature gate (Aiken: key_signed over
+      *    self.extra_signatories): the receiver's key hash must be
+      *    among the transaction signatories (TxInfo field 8).
+           VALIDATE SIGNATURE OF RECEIVER
+               USING TX-INFO OF SCRIPT-CONTEXT.
+           ACCEPT.
+      *
+       END CONTRACT CU-029-SIMPLE-TRANSFER.

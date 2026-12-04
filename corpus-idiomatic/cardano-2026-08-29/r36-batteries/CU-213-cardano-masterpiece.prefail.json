@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-213-cardano-masterpiece.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0213",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "184e3fc1881c6d622b27ecd8486061a11386ad16",
+  "commit": "9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab",
+  "note": "spend RootNft.commit (masterpiece.pebble:176); the commit is permissionless and timeless (no signer or validity fence); version pinned 1 at genesis and on every continuing root (:154 :244); genuine-root token legs on spent/continuing outputs (:186 :189-193); with no leaf indices the walk is vacuous and the continuation must reproduce the root datum verbatim (:204-235); PRE-GAP form battery",
+  "path": "src/masterpiece.pebble",
+  "repo": "HarmonicLabs/the-cardano-masterpiece",
+  "sha256": "c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))])), ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #000643b0), (I 1))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))])), ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #000643b0), (I 1))]))]), (Constr 2 [(Constr 0 [(Map [((B #6e), (B #71))]), (I 1), (B #)])]), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 100)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Map [((B #6e), (B #71))]), (I 1), (B #)])])])]))",
+   "expect": "accept",
+   "name": "accept-verbatim-commit",
+   "why": "source commit accepts the verbatim path: version-1 root datum (:154 :244), spent and continuing outputs each hold the (100) reference token under the probe instantiation of the minting-policy symbol (:186 :189-193; policy bytes and CIP-67 name are probe instantiations per the karda header :48-59 note), the continuing script output carries the inline root datum verbatim (no leaf indices in the redeemer so the :204-235 walk is vacuous); no signer or fence exists to fail (permissionless/timeless); artifact 0b rejects (version guard passes, then the fail-closed result)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))])), ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #000643b0), (I 1))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))])), ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #000643b0), (I 1))]))]), (Constr 2 [(Constr 0 [(Map [((B #6e), (B #71))]), (I 1), (B #)])]), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 100)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Map [((B #6e), (B #71))]), (I 2), (B #)])])])]))",
+   "expect": "reject",
+   "name": "reject-bad-version",
+   "why": "source rejects: version must be 1 at genesis and on every continuing root (masterpiece.pebble:154 :244); artifact rejects (version guard, then 0b)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))])), ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #000643b0), (I 1))]))]), (Constr 2 [(Constr 0 [(Map [((B #6e), (B #71))]), (I 1), (B #)])]), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 100)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Map [((B #6e), (B #71))]), (I 1), (B #)])])])]))",
+   "expect": "reject",
+   "name": "reject-no-token",
+   "why": "source rejects: genuine-root token check fails on a spent input holding no reference token (masterpiece.pebble:186); artifact rejects (0b)"
+  }
+ ],
+ "unit": "CU-213-cardano-masterpiece"
+}

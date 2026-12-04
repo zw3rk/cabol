@@ -1,0 +1,352 @@
+      * unit-id: CU-127-muesliswap-order-book-contracts
+      * corpus-row: CC-0127
+      * source-repo: https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts
+      * source-commit: bdd5b2f344697b3d866d12918e1a03c9009bc3e9
+      * source-path: order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs
+      * source-sha256: 96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748
+      * license: unknown
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0127-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-127-MUESLISWAP-ORDERBOOK.
+       AUTHOR. "W7-CU-0127-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the MuesliSwap order-book spending
+      * validator
+      * (order-validator/src/Cardano/MuesliSwapOrderValidator/
+      * OrderValidator.hs): one order UTxO locked at this script
+      * offers a fixed buy side; a matching fill pays the creator
+      * or the creator cancels. OrderDatum (72-74) = Constr 0
+      * [Order], Order (48-53) = Constr 0 [oCreator pkh,
+      * oBuyCurrency, oBuyToken, oBuyAmount]. Redeemer OrderAction
+      * (67):
+      *   Constr 0 CancelOrder
+      *   Constr 1 FullMatch
+      * The source compiles a Plutus V1 spending script
+      * (orderSerialised, 181-182); its V1 TxInfo is declared in
+      * the locked V3 ScriptContext encoding (position is the
+      * encoding; the consulted fields bind through the probe
+      * registry — the CU-128 stance).
+      *
+      * Probe mapping. getsValue (113-118) folds outputs addressed
+      * to the creator's payment credential — CALL
+      * "value-paid-to-pubkey" (transform.ml:2777-2783, whose
+      * docstring names the order-book reading); both it and the
+      * source's toPubKeyHash match the payment credential and
+      * ignore the staking credential, so the CU-116 address
+      * corner does not arise here. inputValueFromScript (131-136)
+      * sums inputs at the own script address — CALL
+      * "sum-input-value-at-script". twoParties (151-156) — CALL
+      * "count-tx-inputs-at-script" == 2. checkSig (148-149) —
+      * VALIDATE SIGNATURE (CBL-17). lovelaceValueOf 1500000
+      * (144, 146) is the lovelace floor per filled order;
+      * empty-byte ADA operands select lovelace (the CU-106
+      * idiom).
+      *
+      * CancelOrder arm (87-88): exactly the creator signature —
+      * expressed in full ("signature does not match creator in
+      * datum").
+      *
+      * FullMatch rendering (89-91, legs in source order). Leg 1
+      * (141-144 via getsAtLeastValue 138-139): outputs to the
+      * creator cover orderedValue (100-102) plus the floor.
+      * While the buy asset is not lovelace the source geq is
+      * against a two-entry singleton value, so the two
+      * per-asset probe calls are its exact decomposition. The
+      * source imposes no non-empty constraint on the buy asset
+      * (48-53, 100-102): an ada-priced order
+      * (oBuyCurrency = oBuyToken = "") collapses the threshold
+      * to the one summed lovelace entry oBuyAmount + 1500000
+      * (the Value Semigroup sums per asset, 144), so the
+      * artifact branches on EQUALS-BYTES against the empty
+      * operands and demands the summed total exactly on that
+      * class. Leg 2 (145-146): inputValueFromScript geq
+      * orderedValue <> ownInValue <> floor, with the same
+      * ada-class collapse handled by the same branch. With the
+      * pair census (exactly two matched inputs) the own input's
+      * value cancels per asset, reducing the source leg to "the
+      * counterparty input covers ordered + floor". No runtime
+      * input index exists on this surface to isolate that
+      * counterparty (value-of-input-asset takes a compile-time
+      * literal index — transform.ml:2681-2691), so the sums run
+      * over all inputs at the script credential: they are the
+      * exact per-asset projections of inputValueFromScript
+      * under the census, but the own order's own contents can
+      * satisfy them where the source demands the
+      * counterparty's.
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - Leg-2 counterparty isolation (145-146 vs 104-106):
+      *     the ownInValue subtraction is not restatable; the
+      *     artifact's sums are the weaker own+counterparty
+      *     totals (fail-open direction above).
+      *   - isOwnScriptInput's datum-hash leg (124-129): the
+      *     census and sum probes key on the script payment
+      *     credential only (transform.ml:2799-2804, 3417-3423).
+      *     A datum-less output at the order address inflates
+      *     the leg-2 sums (fail-open) and, as a third such
+      *     input, rejects the pair census here where the
+      *     source's twoParties still sees two (fail-closed).
+      *   - Script-address outputs in getsValue (113-118): the
+      *     source's resolvePubKeyHash traceErrors "invalid
+      *     public key hash" on ANY output at a script address,
+      *     failing the whole FullMatch; value-paid-to-pubkey
+      *     folds PubKeyCredential outputs only
+      *     (transform_v3_helpers.ml:994-1012), so a FullMatch
+      *     paying a script output accepts here where the
+      *     source errors (fail-open).
+      *   - Decode widths: oCreator 28 bytes
+      *     (PAYMENT-KEY-HASH), oBuyCurrency 28 and oBuyToken
+      *     32 bytes (BYTE-STRING), oBuyAmount USAGE INTEGER
+      *     (the LOCK spelling) against the source's untyped
+      *     decode and unbounded Integer; the S9(18) COMP-5
+      *     ceilings sit on the WS scratch comparators, not the
+      *     datum decode. Out-of-width datums reject at decode
+      *     (fail-closed) and beyond-ceiling arithmetic is
+      *     out-of-spec for the surface (the CU-128 note).
+      *   - WS-OWN-HASH is the CBL-30(3) disclosed placeholder
+      *     (VALUE SPACES; the CU-106 spelling): a spending
+      *     validator has no self-hash binding, and the
+      *     deployer substitutes the order validator's own
+      *     hash; unresolved, the census and sums read 0 and
+      *     every FullMatch invocation rejects (fail-closed).
+      *     CancelOrder is probe-free and unaffected.
+      *   - Datum/redeemer shapes: the LINKAGE TAG decode
+      *     enforces Constr 0 [Constr 0 [...]] and the two
+      *     field-less actions, as the source's
+      *     unstableMakeIsData decoders do (64, 69) — aligned.
+      *
+      * Net acceptance relation (CBL-28): with WS-OWN-HASH
+      * resolved and in-width datums, CancelOrder is exact; leg 1
+      * is exact; the pair census is exact on datum-bearing
+      * inputs and stronger at the datum-less corner; leg 2 is
+      * weaker (own contents may cover the sums); FullMatch
+      * ignores script-address outputs where the source errors.
+      * The artifact is neither uniformly weaker nor stronger
+      * than the source. While WS-OWN-HASH is unresolved every
+      * FullMatch rejects (fail-closed).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Probe key: this order validator's own script hash —
+      *    the payment credential of the order address (the
+      *    source keys own inputs on scriptAddress = the spent
+      *    input's address, 120-129). Disclosed deployment
+      *    placeholder (CBL-30(3); the CU-106/CU-128 spelling):
+      *    VALUE SPACES defers initialization.
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (the CU-106 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    The lovelace floor: lovelaceValueOf 1500000 (144, 146).
+       01 WS-FLOOR.
+          05 WS-MIN-ADA         PIC S9(18) USAGE COMP-5 VALUE 1500000.
+      *    FullMatch terms: the pair census (151-156), the
+      *    per-asset sums behind legs 1 and 2 (141-146), and the
+      *    summed ada-order threshold (144, 146 on the
+      *    ("","")-priced class).
+       01 WS-MATCH.
+          05 WS-OWN-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GETS-BUY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GETS-ADA        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-BUY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-ADA          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEED-TOTAL      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs (census, sums)
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs (paid-to-creator sums)
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint; unused
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 FILLER         USAGE DATA. *> validity range; no deadline in the source
+             10 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
+      *
+      * OrderAction = Constr 0 CancelOrder | Constr 1 FullMatch
+      *   (67); both constructors are field-less.
+          05 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the tag
+      * on this group is the one purpose declaration (LD-C3; no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04).
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
+      *
+      *    OrderDatum (72-74) = Constr 0 [Order]; Order (48-53) =
+      *    Constr 0 [oCreator, oBuyCurrency, oBuyToken,
+      *    oBuyAmount]. OPTIONAL = Nothing | Just Order — the
+      *    inline spending datum. Typed decode widths are
+      *    disclosed corners (banner).
+             10 ORDER-DATUM    USAGE DATA TAG 0 OPTIONAL.
+                15 ORDER       USAGE DATA TAG 0.
+                   20 O-CREATOR
+                      PIC X(28) USAGE PAYMENT-KEY-HASH.
+                   20 O-BUY-CURRENCY
+                      PIC X(28) USAGE BYTE-STRING.
+                   20 O-BUY-TOKEN
+                      PIC X(32) USAGE BYTE-STRING.
+                   20 O-BUY-AMOUNT USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ORDER.
+      *
+      *    The spent order datum carries the creator and the buy
+      *    side (85-98: the source decodes OrderDatum and names
+      *    the inner Order).
+      *
+           IF ORDER-DATUM IS OMITTED
+               REJECT BECAUSE "ORDER DATUM MISSING"
+           END-IF
+      *
+      *    Dispatch on the order action (86-91).
+      *
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+      *    CancelOrder (87-88): the creator's signature cancels
+      *    the order; no value legs in this arm.
+                   VALIDATE SIGNATURE OF O-CREATOR OF ORDER
+                       USING TX-INFO OF SCRIPT-CONTEXT
+               WHEN CONSTR 1 ()
+      *    FullMatch (89-91): the creator gets all of what she
+      *    ordered plus the floor, funded by a pair of matched
+      *    orders.
+                   PERFORM CHECK-CREATOR-PAID
+                   PERFORM CHECK-INPUTS-COVER
+                   PERFORM CHECK-TWO-PARTIES
+               WHEN OTHER
+                   REJECT BECAUSE "ORDER ACTION NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-CREATOR-PAID.
+      *
+      *    Leg 1 (141-144 via getsAtLeastValue 113-118, 138-139):
+      *    outputs to the creator's payment credential carry at
+      *    least the ordered (oBuyCurrency, oBuyToken, oBuyAmount)
+      *    singleton and the lovelace floor ("expected creator to
+      *    get all of what she ordered"). On a non-ada buy asset
+      *    the source's threshold is a two-entry value and the
+      *    two probes in the ELSE arm are its exact per-asset
+      *    decomposition; on the ada-priced class
+      *    (oBuyCurrency = oBuyToken = "") the source's value is
+      *    the one summed lovelace entry, and the branch below
+      *    demands oBuyAmount + floor as one total.
+      *
+           IF FUNCTION EQUALS-BYTES(
+                  O-BUY-CURRENCY OF ORDER, WS-ADA-POL)
+              AND FUNCTION EQUALS-BYTES(
+                  O-BUY-TOKEN OF ORDER, WS-ADA-NAME)
+              COMPUTE WS-NEED-TOTAL =
+                 O-BUY-AMOUNT OF ORDER + WS-MIN-ADA
+              CALL "value-paid-to-pubkey"
+                 USING O-CREATOR OF ORDER WS-ADA-POL WS-ADA-NAME
+                    RETURNING WS-GETS-ADA
+              IF WS-GETS-ADA IS LESS THAN WS-NEED-TOTAL
+                 REJECT BECAUSE
+                    "CREATOR DID NOT GET WHAT SHE ORDERED"
+              END-IF
+           ELSE
+              CALL "value-paid-to-pubkey"
+                 USING O-CREATOR OF ORDER
+                    O-BUY-CURRENCY OF ORDER O-BUY-TOKEN OF ORDER
+                    RETURNING WS-GETS-BUY
+              IF WS-GETS-BUY IS LESS THAN O-BUY-AMOUNT OF ORDER
+                 REJECT BECAUSE
+                    "CREATOR DID NOT GET WHAT SHE ORDERED"
+              END-IF
+              CALL "value-paid-to-pubkey"
+                 USING O-CREATOR OF ORDER WS-ADA-POL WS-ADA-NAME
+                    RETURNING WS-GETS-ADA
+              IF WS-GETS-ADA IS LESS THAN WS-MIN-ADA
+                 REJECT BECAUSE "CREATOR MISSES THE LOVELACE FLOOR"
+              END-IF
+           END-IF.
+      *
+       CHECK-INPUTS-COVER.
+      *
+      *    Leg 2 (145-146): the matched script inputs cover the
+      *    ordered value plus the floor. The source subtracts
+      *    ownInValue (104-106) inside a whole-value geq; value
+      *    entries are integers, so with the pair census that
+      *    comparison reduces per asset to "the counterparty
+      *    input covers ordered + floor". No runtime input index
+      *    exists on this surface to isolate the counterparty
+      *    (banner), so the sums run over all inputs at the
+      *    script credential — the own order's contents can
+      *    satisfy them (recorded fail-open). As in leg 1, the
+      *    ada-priced class makes the source's threshold the one
+      *    summed lovelace entry: the branch below demands
+      *    oBuyAmount + floor as one total; the ELSE arm keeps
+      *    the two-probe non-ada decomposition.
+      *
+           IF FUNCTION EQUALS-BYTES(
+                  O-BUY-CURRENCY OF ORDER, WS-ADA-POL)
+              AND FUNCTION EQUALS-BYTES(
+                  O-BUY-TOKEN OF ORDER, WS-ADA-NAME)
+              COMPUTE WS-NEED-TOTAL =
+                 O-BUY-AMOUNT OF ORDER + WS-MIN-ADA
+              CALL "sum-input-value-at-script"
+                 USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                    RETURNING WS-IN-ADA
+              IF WS-IN-ADA IS LESS THAN WS-NEED-TOTAL
+                 REJECT BECAUSE
+                    "MATCHED ORDERS SHORT OF THE ORDERED AMOUNT"
+              END-IF
+           ELSE
+              CALL "sum-input-value-at-script"
+                 USING WS-OWN-HASH O-BUY-CURRENCY OF ORDER
+                    O-BUY-TOKEN OF ORDER RETURNING WS-IN-BUY
+              IF WS-IN-BUY IS LESS THAN O-BUY-AMOUNT OF ORDER
+                 REJECT BECAUSE
+                    "MATCHED ORDERS SHORT OF THE ORDERED AMOUNT"
+              END-IF
+              CALL "sum-input-value-at-script"
+                 USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                    RETURNING WS-IN-ADA
+              IF WS-IN-ADA IS LESS THAN WS-MIN-ADA
+                 REJECT BECAUSE "MATCHED ORDERS SHORT OF THE FLOOR"
+              END-IF
+           END-IF.
+      *
+       CHECK-TWO-PARTIES.
+      *
+      *    twoParties (151-156): exactly two matched script
+      *    inputs ("only matches of pairs of orders allowed").
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OWN-COUNT
+           IF WS-OWN-COUNT IS NOT EQUAL TO 2
+              REJECT BECAUSE
+                 "ONLY MATCHES OF PAIRS OF ORDERS ALLOWED"
+           END-IF.
+      *
+       END CONTRACT CU-127-MUESLISWAP-ORDERBOOK.

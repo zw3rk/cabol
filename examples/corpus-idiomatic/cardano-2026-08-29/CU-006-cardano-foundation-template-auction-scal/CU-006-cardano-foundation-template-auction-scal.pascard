@@ -1,0 +1,79 @@
+(**
+   unit-id: CU-006-cardano-foundation-template-auction-scal
+   corpus-row: CC-0006
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: auction/fullstack/scalus/Auction.scala
+   source-sha256: 425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-006-pascard
+   reviewer: queued
+
+   First-price single-item auction (Cardano Foundation template, Scalus)
+   under the locked PasCard surface, spending purpose. The source is a
+   dual-purpose DataParameterizedValidator (spend + mint, parameterized by
+   a one-shot TxOutRef); this single-file artifact keeps the spending
+   redeemer ABI in source constructor order START/BID/END (Constr 0/1/2)
+   and expresses the settlement path: the validity lower bound strictly
+   after the datum auction end (source isEntirelyAfter), and - flattened
+   from their conditional source legs, which fails closed - the seller
+   signature and a payment of at least the highest bid to the seller.
+   The Start branch accepts although the source unconditionally fails
+   Start spends (no reject statement on this surface; branch kept for its
+   wire position), and the Bid branch accepts although every source Bid
+   condition reads the continuing output's datum, the transaction values,
+   redeemer payloads, or the validity upper bound, none of which the
+   locked surface can address; both are recorded deviations, not
+   silences. The datum record types the four expressible fields: the
+   Option highestBidder is flattened to a plain PaymentKeyHash (sentinel
+   unenforceable), PosixTime becomes Integer, and the ByteString itemId
+   is omitted - recorded capability gaps. The minting policy, the one-shot
+   parameter, and the off-chain factory and driver classes are unmapped.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2): the Start arm accepts though the source fails all Start spends, and the Bid arm is guard-free (every Bid condition reads the continuing output, values, redeemer payloads, or the validity upper bound); value-proven fail-open at default and -O1 (r27 battery CU-006.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-006.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-006.json (refusal, CLAIM-VERIFIED).
+*)
+program CardanoFoundationTemplateAuctionScal;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  AuctionDatum = record
+    seller: PaymentKeyHash;
+    highest_bidder: PaymentKeyHash;
+    highest_bid: Integer;
+    auction_end_time: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: AuctionDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as AuctionDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(StartSpendHasNoAcceptingPath(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(BidRebuildsContinuingDatumWithHigherBid(ctx.TxInfo, D.highest_bid));
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, D.auction_end_time));
+      require(SignedBy(ctx.TxInfo, D.seller));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.highest_bid));
+      require(EndClosesWithoutContinuingOutputAndRoutesItemToWinner(ctx.TxInfo, D.seller));
+      accept;
+  end;
+end.

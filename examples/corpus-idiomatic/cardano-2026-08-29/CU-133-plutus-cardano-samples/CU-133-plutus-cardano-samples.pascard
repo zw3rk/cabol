@@ -1,0 +1,77 @@
+(**
+    unit-id: CU-133-plutus-cardano-samples
+    corpus-row: CC-0133
+    source-repo: ernius/plutus-cardano-samples
+    source-commit: 3b5476e45725578622889114e1b36d9a6cf56535
+    source-path: src/MathBounty.hs
+    source-sha256: b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0133-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+    Family CU-133 MathBounty: the ernius/plutus-cardano-samples math-bounty
+    spending validator (src/MathBounty.hs, PlutusTx) under the locked PasCard
+    surface. The source datum MathBountyDatum carries one Integer target
+    (mTarget, MathBounty.hs:49-52; the mDeadline field is commented out in the
+    source) and the redeemer is a bare Integer, the proposed solution
+    RedeemerType MathBounty Integer. The definition (MathBounty.hs:76).
+    The whole on-chain
+    policy is one leg: validateSolution (MathBountyDatum y) x ctx =
+    traceIfFalse "Wrong guess" $ x*x == y (MathBounty.hs:60-62) - the spend of
+    the bounty output is admitted iff the proposed solution x satisfies
+    x*x == target y. That leg is below the expressive subset: no arithmetic
+    operator exists on this surface (multiplication is PAS-15(11); only the >=
+    comparison is evidenced, FC03:6), and no integer-equality predicate exists
+    either - the redeemer payload predicates are Sha256/Message only (PAS-13),
+    so neither x nor x*x can be named. The redeemer is a bare Integer, not an
+    enum, so no case dispatch is written and no action enum is fabricated (a
+    declared constructor list would invent a redeemer ABI; CU-141/FC02
+    precedent, PAS-18 has no constructor order to preserve). The translated
+    subset is the datum ABI as the one-field Integer record MathBountyDatum
+    (PAS-04; Integer is an evidenced field type) plus the spending program
+    shell; the bare accept failed OPEN (retired form) where the source rejects a wrong guess -
+    a recorded deviation, not a silence (PAS-19(c); CU-084/CU-081/CU-159
+    precedent). Net acceptance relation against the source: strictly weaker -
+    the retired form's acceptance set strictly contained the source-accepted set
+    (any spend of the bounty output passes, right or wrong guess). The source
+    has no signer and no active validity-interval, value, output or mint
+    constraint: the deadline leg (mDeadline, deadlineReached, MathBounty.hs
+    :51, :63-66, :105, :197-198) is commented out in the source itself and is
+    dead text, not policy - none is added. The off-chain bounty/solution
+    endpoints (Constraints plumbing and the manual script-output spend,
+    MathBounty.hs:126-172) and the emulator test trace with its target 4 /
+    10_000_000 lovelace / solution 2 constants (:188-204) are wallet/host
+    effects, not on-chain policy - not translated (A7; PAS-15(14)).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-133-plutus-cardano-samples
+    (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-133.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-133.prefail (gap proof vs the current compiling form) and
+    CU-133.json (refusal, CLAIM-VERIFIED).
+*)
+program PlutusCardanoSamplesMathBounty;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SolutionSquaresToTarget(ctx.TxInfo));
+  accept
+end.

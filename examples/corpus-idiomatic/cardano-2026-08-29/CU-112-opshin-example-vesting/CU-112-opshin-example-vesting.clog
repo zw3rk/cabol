@@ -1,0 +1,93 @@
+% unit-id: CU-112-opshin-example-vesting
+% corpus-row: CC-0112
+% source-repo: OpShin/opshin
+% source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+% source-path: examples/smart_contracts/vesting.py
+% source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cu-112-cardalog
+% reviewer: queued
+%
+% Vesting (source vesting.py): a spent output carries the two-field
+% VestingParams datum (beneficiary: bytes, deadline: POSIXTime; source
+% lines 5-9), and its beneficiary may spend it only once the deadline has
+% passed. The spend succeeds iff the beneficiary's key signs the
+% transaction (signed_by_beneficiary, source lines 11-12, asserted at line
+% 36) AND the whole validity range lies at or after the deadline
+% (is_after/deadline_reached, source lines 15-28, asserted at line 37).
+% The source has one action, so the entry is one clause.
+%
+% assert isinstance(purpose, Spending) (source line 33) becomes the
+% spending_script head: any other script purpose is ordinary clause
+% failure (CLG-03). own_spent_utxo (opshin/prelude.py:111-119) selects the
+% input whose out_ref equals the purpose's tx_out_ref; that reference is
+% the named ignore _TxOutRef, checked completely by the schema (CLG-04,
+% CLG-05).
+%
+% resolve_datum_unsafe (opshin/prelude.py:77-90) raises when no datum is
+% attached, so a Nothing datum fails the just(...) head match (CLG-03).
+% The datum fields bind in source order: Beneficiary (bytes, typed by the
+% datum schema as a payment key hash — it is only ever compared against
+% signatories, as CU-041/CU-017 type their key-hash bytes) and Deadline
+% (POSIXTime). The imported datum module vesting_params_v1 carries this
+% contract's VestingParams in the sibling <datum>_v1 convention
+% (escrow_datum_v1, auction_datum_v1); datum schema modules are not yet
+% resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15).
+%
+% signed_by_beneficiary's list membership
+% (params.beneficiary in context.transaction.signatories, source line 12)
+% is the imported tx_signer/2 relation (CLG-06).
+%
+% deadline_reached checks contains(make_from(deadline),
+% context.transaction.validity_range). make_from
+% (opshin/ledger/interval.py:99-104) is the inclusive interval
+% [deadline, +inf) ("including the given time"); contains
+% (interval.py:79-83) then holds iff the range's lower bound is at or
+% after deadline — a closed bound at L gives L >= deadline, and an open
+% bound at L also gives L >= deadline (at equal limits
+% compare_lower_bound orders the closed bound first, interval.py:71-75,
+% so an open bound at exactly deadline passes). tx_validity_start/2
+% yields the closed lower bound t and maps an open bound L to L+1
+% (LD-D1), so From >= Deadline is exact for closed lower bounds and
+% rejects an infinite lower bound exactly as contains() does (the
+% relation fails); for an open lower bound it also accepts
+% open@(deadline-1), which contains() rejects — a 1 ms boundary slack
+% inherent to the locked surface, which exposes no closed/open
+% distinction (CLG-07, CLG-15), and the same slack the adabasic entry
+% records. A strict From > Deadline is NOT the fix: it would falsely
+% reject closed@deadline, which the source accepts. From >= Deadline is
+% the locked FC01 fixture's own inclusive spelling (fixture:19-20,
+% CLG-07), unlike CU-041's strict vodka valid_after helper.
+%
+% The helper functions is_after/deadline_reached are pure structure with
+% no on-chain policy of their own; the locked fixture expresses this same
+% policy inline in the entry clause, so the fold below is idiom, not
+% simplification. The assert messages (source lines 36-37) are off-chain
+% error strings with no on-chain counterpart; in both source and
+% translation the failing check rejects — here, ordinary clause failure
+% (LD-D1).
+
+:- module(cu112_opshin_example_vesting, [vesting_claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+
+:- plutus(v3).
+:- export_validator(vesting_claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator
+% (locked fixture:10-17): Spending purpose, present VestingParams datum.
+vesting_claim(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_datum(Beneficiary, Deadline))))
+) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_validity_start(TxInfo, From),
+    From >= Deadline.

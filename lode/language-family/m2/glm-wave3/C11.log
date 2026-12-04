@@ -1,0 +1,24 @@
+Done. Committed as `87918e52`.
+
+## Class A batch identity report — complete
+
+**Report written:** `lode/language-family/m2/glm-wave3/CLASS-A-BATCH.md`
+
+### Method
+- Built `_build/default/src/cabol.exe`, ran each `test/contracts/*.cabol` through both the default backend (`be`) and legacy compile (`CABOL_LEGACY_COMPILE=1`, `le`), compared the emitted `.uplc` with `cmp -s`.
+- Iterated alphabetically, capped at 25 successful compiles.
+
+### Summary
+
+| metric | count |
+|--------|-------|
+| total tried | 25 |
+| both_ok | 25 |
+| **identical** | **25** |
+| differ | 0 |
+| fail_be | 0 |
+| fail_le | 0 |
+
+All 25 contracts produce byte-identical UPLC under both paths, across the full size range observed (39 B to ~435 KB — e.g. `bank_08` at 434902 bytes matches exactly). No failures encountered before the cap.
+
+Caveat noted in the report: this is an alphabetical prefix, so it doesn't cover the `blaster_*` theorem tests or later contracts. No push, no Co-authored-by trailer. Stopping here.

@@ -1,0 +1,10 @@
+# W6-052 / W8-004 vault S2 fixture-residual surface.
+# Residual SC paid fold with fixture-style teaching constants; stamped
+# [FIXTURE-RESIDUAL] by the parsed MODE directive below (fixture residual
+# stage, not full residual SC vault S3). A comment can no longer select the
+# stamp (adversarial review S4).
+# Full residual SC multi-blob is vault_s3_residual_sc.pascard + suite.
+program VaultFixtureResidual
+mode fixture-residual
+require-tx-value-paid-to ben 40
+accept

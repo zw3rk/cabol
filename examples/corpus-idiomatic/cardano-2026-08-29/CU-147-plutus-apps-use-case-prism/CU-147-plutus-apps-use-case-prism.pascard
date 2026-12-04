@@ -1,0 +1,76 @@
+(** CU-147 plutus-apps use-case Prism credential state machine
+    (spending purpose) PARTIAL rewrite. The kept arm is (Active,
+    RevokeCredential) (StateMachine.hs:72-75): the authority signs
+    (mustBeSignedBy authority) and the credential token is burned
+    (mustMintValue (inv ucToken), a -1 mint of credAuthority credName via mpsSymbol, of the authority's singleton
+    credential value, Credential.hs:66-73). The UserCredential parameter
+    pieces ride as typed script params: authority (CredentialAuthority, a
+    newtype over PaymentPubKeyHash) and credSym (the credential token's
+    28-byte currency symbol); the credential token name has no Bytes
+    parameter form, so it is the instance literal '637265646e616d65'
+    ("credname"). The -1 burn quantity is a PosixTime-typed const: the
+    surface has no negative literal operand and refuses an Integer
+    parameter in the mint-quantity slot (PASC-EP-E008). The datum Active
+    is the zero-field `record constr 0 end` cast; the redeemer Constr order
+    PresentCredential=0/RevokeCredential=1 is preserved
+    (StateMachine.hs:42-46). PresentCredential (the continuing-output
+    Active-kept leg, StateMachine.hs:66-69) is dropped fail-closed (no case
+    branch). A non-spending purpose fails the SpendingScript cast.
+
+    unit-id: CU-147-plutus-apps-use-case-prism
+    corpus-row: CC-0147
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs
+    source-sha256: 56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0147-pascard
+    reviewer: queued
+    lane l88 r27 (RECORDED GAP, superseded r32): both arms of the retired
+    form were fail-open (sig-only checks admitting revoked-state spends
+    and burn-less revokes); the unit refused with the located
+    unknown-predicate diagnostic and shipped no artifact.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
+    — the (Active, Revoke) burn arm is exact (authority signature plus the
+    -1 MintsAssetExactly under the Spending cast); the PresentCredential
+    arm is dropped fail-closed (row FAILCLOSED-present-holder-signed-continued:
+    source accepts, artifact rejects). Battery
+    r32-batteries/CU-147.json (rows acc-revoke-signed-burn, rej-revoke-no-burn,
+    rej-revoke-burn-2, rej-revoke-wrong-signer, rej-revoke-from-revoked,
+    rej-revoke-wrong-token, rej-mint-purpose-twin — all agreeing with the source)
+    with sidecar
+    r32-batteries/CU-147.params.json (pinned pluc, default and -O1).
+    Disclosure: PresentCredential arm dropped; the mint check runs under
+    the Spending cast (any cast satisfies the mint predicate).
+*)
+program PlutusAppsUseCasePrism;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; authority: PaymentKeyHash; credSym: PaymentKeyHash;
+
+const
+  burnQty: PosixTime = -1;
+
+type
+  Active = record constr 0
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: Active;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as Active;
+  case ctx.Redeemer of
+    constr 1:
+      require(SignedBy(ctx.TxInfo, authority));
+      require(MintsAssetExactly(ctx.TxInfo, credSym, '637265646e616d65', burnQty));
+      accept;
+  end;
+end.

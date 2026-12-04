@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-232-purus-example-contracts/CU-232-purus-example-contracts.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0232",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "59ef1b65ad2f1f3635368973945afa930cfeee45",
+  "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692",
+  "note": "spend signature gate (Validator.purs:42-43); converted form refuses instead of shipping the guard-free path",
+  "path": "tests/purus/passing/CoreFn/Validator/Validator.purs",
+  "repo": "mlabs-haskell/purus",
+  "sha256": "c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d"
+ },
+ "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .SourceStandInKeySigns.",
+ "rows": [],
+ "unit": "CU-232-purus-example-contracts"
+}

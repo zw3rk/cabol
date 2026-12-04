@@ -1,0 +1,106 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CONWAY-DAO-PROPOSE.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-02".
+       SCRIPT-PURPOSE. PROPOSING.
+      *
+      * Conway-era ProposingScript demo. When the script-
+      * credentialed proposer submits a governance proposal, this
+      * validator runs against the corresponding ProposalProcedure
+      * record. Two checks:
+      *
+      *   1. Sanity — CURRENT-PROPOSAL is a well-formed Constr 0
+      *      ProposalProcedure (Conway encoding).
+      *   2. Anti-spam — the deposit field on the proposal
+      *      (ProposalProcedure field 0) is at or above the
+      *      validator's MIN-DEPOSIT guardrail.
+      *
+      * Also enforces an admin signature on the transaction, so a
+      * compromised governance UTxO can't be drained into
+      * proposing through this script.
+      *
+      * The CABOL surface used here exercises the new generic
+      * Data-Constr destructuring CALLs added this round:
+      *
+      *   CALL "data-constr-tag"        USING DATA → tag
+      *   CALL "data-constr-field-int"  USING DATA N → int
+      *   CALL "data-constr-field-bytes" USING DATA N → bytes
+      *
+      * Backed by the existing PUnConstrData / PFstPair /
+      * PSndPair / PHeadList / PTailList / PUnIData / PUnBData
+      * primops; no new UPLC builtin is required.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-MIN-DEPOSIT      PIC S9(18) USAGE COMP-5 VALUE 1000000.
+          05 WS-PROPOSAL-TAG     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PROPOSAL-DEPOSIT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GOV-ACTION-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-DATA-BOUND.
+      *    The next variable is bound by
+      *    CALL "data-constr-field-data" RETURNING WS-GOV-ACTION,
+      *    which marks the name as a raw Data value. The PIC X
+      *    declaration here is just a placeholder so the parser
+      *    accepts the name in WORKING-STORAGE; the runtime value
+      *    holds a Data Constr, not a bytestring.
+          05 WS-GOV-ACTION       PIC X(1).
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 PROP-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 PROP-REDEEMER.
+          10 ADMIN-PKH           PIC X(28).
+       05 SCRIPT-INFO.
+
+       10 PROP-DATUM.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VALIDATE-PROPOSE.
+           VALIDATE SIGNATURE OF ADMIN-PKH.
+      *
+      *    Sanity: CURRENT-PROPOSAL must be a Constr 0
+      *    ProposalProcedure (the Conway encoding has no
+      *    alternative shape, so this is a defense-in-depth
+      *    check against malformed redeemers).
+           CALL "data-constr-tag"
+              USING CURRENT-PROPOSAL
+              RETURNING WS-PROPOSAL-TAG.
+           IF WS-PROPOSAL-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "CURRENT-PROPOSAL is not a Constr 0 ProposalProcedure"
+           END-IF.
+      *
+      *    Anti-spam: the proposal's deposit (field 0) must be at
+      *    or above the configured MIN-DEPOSIT.
+           CALL "data-constr-field-int"
+              USING CURRENT-PROPOSAL 0
+              RETURNING WS-PROPOSAL-DEPOSIT.
+           IF WS-PROPOSAL-DEPOSIT < WS-MIN-DEPOSIT
+              REJECT BECAUSE
+                 "proposal deposit below MIN-DEPOSIT guardrail"
+           END-IF.
+      *
+      *    Drill into the GovAction (field 2 of ProposalProcedure):
+      *    require the action to be TreasuryWithdrawals (Constr 2)
+      *    so we only sponsor treasury withdrawals.
+           CALL "data-constr-field-data"
+              USING CURRENT-PROPOSAL 2
+              RETURNING WS-GOV-ACTION.
+           CALL "data-constr-tag"
+              USING WS-GOV-ACTION
+              RETURNING WS-GOV-ACTION-TAG.
+           IF WS-GOV-ACTION-TAG IS NOT EQUAL TO 2
+              REJECT BECAUSE
+                 "this proposer only sponsors TreasuryWithdrawals"
+           END-IF.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CONWAY-DAO-PROPOSE.

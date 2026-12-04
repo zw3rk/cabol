@@ -1,0 +1,62 @@
+# Verification — CU-061-aiken-upgradable-multisig
+
+- date: 2026-09-23 (regenerated after W1 revise round 1)
+- surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+- mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
+  accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
+  parsed-clean and their A3 sanction is the reviewer's call
+
+## adabasic
+
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyUpgradableMultisig | target: PlutusV3 | validators: 1 | validator 1: Multisig (purpose: SPENDING, body items: 2)
+
+## cabol
+
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.cabol | Contract: CU-061-UPGRADABLE-MULTISIG | Author: W1-CU-0061-CABOL
+
+## cardalog
+
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: multisig_spend/1 | clauses: 3
+
+## karda
+
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
+- exit: 1 (check), 1 (compile default), 1 (compile -O1)
+- mechanical state: refused-located-gap
+- diagnostic: KARD-E2905 line 130, column 5-line 130, column 27: unknown function `MultisigSignContinuity`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+
+## pascard
+
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: name: AikenUpgradableMultisig | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-3.json CU-061: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-061.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted sign and update quorums; the zero-key witness admits no signature); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (131:15), no artifact. R27 battery CU-061.json: CLAIM-VERIFIED RECORDED-GAP.
+
+## R1 K3 provenance
+
+- CU-061-aiken-upgradable-multisig.karda: no artifact change - correct posture: the artifact already names MultisigDatumV1.MultisigDatum and the module set declares exactly that record (mined from this unit's banner types.ak:7-13); the refusal was checker-side name shadowing (the case-insensitive either-spelling lookup returned the case-colliding sibling MultiSigDatumV1, CU-144's shape); src/karda/locked_surface.ml now prefers the exact canonical CamelCase/snake match with the either-spelling lookup as fallback (lane commit b79b4ac04, tested at check and value level); karda check now exits 0 (was KARD-E2830 at line 126).
+
+## R1 C1 provenance
+
+- Threshold scan membership test re-spelled to the bare-identifier form `IF SIGNATORY CONTAINS MULTISIG-SIGNATORY(WS-IDX)` (FC03 canonical CONTAINS + counted PERFORM, CBL-17 exception; the qualified spelling `SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS` does not parse) — N-of-M threshold semantics unchanged; `dune exec cabol -- parse` exits 0 (R1 C1, 2026-10-07).
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-061-aiken-upgradable-multisig.cabol: purpose `minting+spending` -> `minting/spending`, lane `w1-cu-0061-cabol` -> `w1-cu-061-cabol`; CU-061-aiken-upgradable-multisig.clog: purpose `minting+spending` -> `minting/spending`, lane `w1-cu-0061-cardalog` -> `w1-cu-061-cardalog`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).

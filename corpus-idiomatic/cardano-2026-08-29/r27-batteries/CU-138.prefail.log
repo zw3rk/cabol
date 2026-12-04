@@ -1,0 +1,36 @@
+battery: /tmp/CU-138.prefail.json
+unit: CU-138-plutus-apps-use-case-escrow  corpus-row: CC-138
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs", "note": "Redeem deadline-after + meetsTarget (Escrow.hs:211-212); Refund (deadline-1)-before + txSignedBy (Escrow.hs:214-215); verified at pinned commit this session"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseEscrow
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-138.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x46 (post-opt x31, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-redeem-valid                        expect=accept default=accept o1=accept OK
+  why: source accepts: validity [100,200) before deadline 5000 (escrowDeadline-after fence), recipient paid 1500 via meetsTarget (Escrow.hs:211-212)
+row reject-redeem-late                         expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: escrowDeadline-after fails past deadline 5000 (Escrow.hs:211) though target paid; artifact accepts on payment alone
+  default exit=0 tail: ({cpu: 15044439 | mem: 65253})
+  o1 exit=0 tail: ({cpu: 56415101 | mem: 224727})
+row reject-redeem-unpaid                       expect=reject default=reject o1=reject OK
+  why: source rejects: meetsTarget fails with no outputs (Escrow.hs:212); artifact rejects: ValuePaidToAtLeast fails
+row accept-refund-valid                        expect=accept default=accept o1=accept OK
+  why: source accepts: contributor-signed, validity from 5000 past (deadline-1) (Escrow.hs:214-215)
+row reject-refund-unsigned-early               expect=reject default=reject o1=reject OK
+  why: source rejects: contributor signature missing and validity early; artifact rejects: SignedBy fails
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-redeem-late mismatch (default=accept o1=accept)

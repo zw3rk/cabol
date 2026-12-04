@@ -1,0 +1,12 @@
+Reviewer: **gpt-6-astra**. Bounded read-only polish review of integrated candidate **64f23e2b8**: **no remaining consequential findings**.
+
+- `--source-checks-only` invokes installed `check SOURCE --json` before profile, secret, service, key generation or proof operations. Its separate report records source-check completion and explicitly marks proof/chain outcomes `not-requested`. Existing proof requirements remain intact.
+- Independently checked the actual report: **35 unique C2–C8/frontend rows**, matching current source hashes; every row reports compilation, artifact and deployment readiness false. This is source-admission evidence only.
+- Owner admission now requires the actual owner run schema and `/ready` status `ready`, matching Kalxas’s implemented endpoint. Failure messages preserve redaction.
+- The reproduced SIGTERM fixture race is closed by atomic PID publication in **115895ca8**, with process-group cleanup assertions unchanged.
+
+Independent checks passed:
+- `python3 -B scripts/test/midnight_product_installed_test.py` — **2/2**.
+- `python3 -B scripts/test/midnight_kalxas_product_lifecycle_test.py` — **12/12**, including actual SIGTERM cleanup.
+
+Accepted for this local polish scope. Existing proof qualification remains unchanged; no live Kalxas lifecycle or overall-goal completion is established.

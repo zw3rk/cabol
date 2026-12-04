@@ -1,0 +1,195 @@
+% unit-id: CU-165-plinth-plutarch-comparison-sundaeswap-nf
+% corpus-row: CC-0165
+% source-repo: https://github.com/seungheonoh/plinth-plutarch-comparison
+% source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+% source-path: src/Settings/Contracts/Settings.hs
+% source-sha256: b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34
+% license: BSD-3-Clause
+% purpose: spending/minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0165-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% SundaeSwap-style protocol settings validator (source
+% src/Settings/Contracts/Settings.hs): one dual-purpose entry,
+% mkSettingsValidator (408-422), parameterized by the boot UTxO
+% reference bootUtxo and dispatching on the script purpose (410-421).
+% PSpendingScript with a Just spent datum drives psettingsValidator
+% (294-323; a Nothing datum is perror, 418); PMintingScript drives
+% psettingsMintValidator (382-402); every other purpose is perror
+% (422). The spending leg resolves its own input by output-reference
+% scan (pfindOwnInput, 135-150), takes the FIRST tx output as the
+% continuing own output (plistHeadOutput, 174-179, applied 304), and
+% requires: the first output's address equals the own input's address
+% (299-305, 312); the first output's value minus lovelace equals the
+% own input's value minus lovelace (pvalueWithoutLovelace, 160-171,
+% applied 308); the tx mints nothing (pvalueIsZero, 181-184, applied
+% 309-310); and the redeemer dispatch (316-323) - SettingsAdminUpdate
+% runs pcheckSettingsAdminUpdate (198-225): the datum's settings-admin
+% multisig satisfied under the tx's signatories, validity range and
+% withdrawals (215-218) with the authorized staking keys, treasury
+% address and treasury allowance unchanged (219-221); TreasuryAdminUpdate
+% runs pcheckTreasuryAdminUpdate (231-288): the treasury-admin multisig
+% satisfied (269) with the settings/metadata/treasury admins, authorized
+% scoopers, base/simple/strategy/pool-creation fees and extensions all
+% unchanged (270-278). pmultisigSatisfied (80-129) interprets the
+% datum-carried PMultisigScript tree (SettingsState.hs:145-167; data
+% tags Signature=0, AllOf=1, AnyOf=2, AtLeast=3, Before=4, After=5,
+% ScriptWit=6, SettingsState.hs:37-46): a signature requires its key
+% among the tx signatories (91-92); AllOf/AnyOf fold the sub-scripts
+% (93-100); AtLeast counts satisfied sub-scripts against its required
+% bound (101-106); Before/After test the validity range's finite
+% upper/lower bound with inclusive/exclusive refinement and fail on a
+% non-finite bound (107-126); ScriptWit requires a withdrawal pair
+% keyed by the script credential (127-129 over ppairsHasKey, 70-78).
+% The minting leg (399-402) requires exactly one token minted under the
+% policy - a single currency entry equal to the own policy id whose
+% single token entry is TokenName "settings" with quantity 1
+% (pmintsExactlyOneToken, 329-358; token-name constant 387); some input
+% consuming exactly the bootUtxo parameter (spendsBootUtxo, 389-396 over
+% plistAnyInput, 186-192); and some output paying the script credential
+% equal to the policy id while carrying an inline datum
+% (pfindSettingsOutput, 360-380, applied 397-398).
+%
+% purpose is dual - spending (411-418) and minting (419-421) - and is
+% preserved as spending+minting (the CU-061 dual-purpose record, never
+% swapped). export_validator/1 selects one entry and the locked head
+% schema attests only spending_script (fixture
+% test/family/locked_fc01/family_vesting_claim.clog:14; this session's
+% sweep over all 137 campaign .clog artifacts: 197 code-position
+% occurrences of spending_script(, zero of minting_script( - lines
+% whose first non-space character is % excluded). With the reject-all
+% posture below, no clause accepts any context of either purpose.
+%
+% Locked-surface expressibility (CLG-15): every policy leg of both
+% purposes rides on gapped constructs. 1. Minting purpose head - a
+% would-be minting_script/1 is unattested (sweep above; the
+% CU-201/CU-084/CU-095 recorded disposition). 2. Own-input/own-output
+% selection - the outRef-keyed input scan (135-150) and the first-output
+% head (174-179) are positional list walks with no attested relation
+% (the CU-083/CU-161 positional-indexing record). 3. Address equality
+% and credential reads (299-305, 363-377) have no attested relation.
+% 4. Value algebra - the value-minus-lovelace equality (160-171, 308)
+% has no asset-level value-content relation (the CU-161 value-accounting
+% record). 5. Mint field - the no-mint zero test (181-184, 309-310) and
+% the exactly-one-token shape (329-358) have no mint-field relation (the
+% CU-084/CU-108 record). 6. Multisig tree - satisfaction is recursive
+% interpretation of a datum-carried tree (80-129); self-defined
+% recursion over a datum-carried list is a recorded gap (the CU-061
+% signed_within_threshold ruling), AtLeast's count runs over that tree
+% (count/2 is pre-lock only, CLG-11), Before/After read the validity
+% range's upper/lower bounds (107-126) and no upper-bound relation
+% exists (tx_validity_start/2 yields only the closed lower bound; sweep:
+% zero validity-end/upper relations), and ScriptWit reads the tx
+% withdrawals field (127-129, 70-78) which has no attested relation
+% (sweep: zero withdrawal-field relations; the CU-161 withdrawals
+% record). 7. Unchanged-field datum equality across the input and output
+% datums (219-221, 270-278) needs the output-datum read over the first
+% output (152-158, 307), itself gapped by 2/3 and unattested as a
+% relation. 8. Boot-UTxO consumption (389-396) has no input-field
+% relation (the CU-108 leg-5 record; the pre-lock FC04 authority_spent/2
+% fact has no locked counterpart). 9. The inline-datum script-output
+% scan (360-380) is gapped by 2/3/7. Zero expressible conjuncts remain;
+% nothing is dropped silently (A2).
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all - export_validator
+% declares the entry, the redeemer tag ladder is kept, and NO clause
+% selects either tag (the CLG-17 tag-fact pattern as applied by the
+% dual-purpose CU-061 sibling and the CU-052/CU-161 shape); a solution
+% accepts, no solution rejects (LD-D1). A clause carrying only the tag -
+% the one spellable conjunct, pre-lock tx_redeemer_constr/1 (FC05
+% dispatch) - would accept unsigned settings rotations, treasury
+% takeovers and unverified token mints, precisely the transitions the
+% multisig gates and mint conditions exist to veto, so each leg takes
+% rung (b) and the entry carries no satisfying clause. A boundary shell
+% (a context-shape head alone, succeeding) and rung (c) documented
+% fail-open are refused exactly as CU-061/CU-108/CU-161 refused theirs:
+% the source's accept set is the very decision these gates exist to
+% make, and fail-open is reserved for no-op-ish source accepts.
+%
+% Net acceptance relation (CLG-17): strictly STRONGER than the source -
+% the artifact's acceptance set is empty; every context rejects,
+% including every context the source conditionally accepts (a
+% settings-admin update whose configured multisig the signatories,
+% validity range and withdrawals satisfy with staking keys, treasury
+% address and allowance unchanged, 222-225; a treasury-admin update
+% meeting its nine unchanged-field guards, 279-288; the one-shot
+% settings mint consuming the boot UTxO and paying the settings script
+% an inline-datum output, 399-402) - and nothing is accepted where the
+% source rejects. Fail-closed is the faithful posture; this artifact
+% must not be deployed in the source's place.
+%
+% Parameters (CLG-19.3): bootUtxo (408-409) is a deployment-applied
+% validator parameter with no locked construct; its only consuming
+% check (spendsBootUtxo, 389-396) is a recorded gap, so it is not
+% relocated to a datum (no consuming call site - the CU-052/CU-161
+% wording) and no txid/index literal is fabricated (CLG-10). The minted
+% token name "settings" (387) is a source constant whose consuming
+% check (329-358) is likewise gapped; no dead fact is fabricated for it
+% (the CU-108 practice).
+%
+% Datum note: the spending leg consumes the inline spent datum (413-417,
+% PDJust) and the first output's datum (307 over pgetOutputDatum,
+% 152-158), both PSettingsDatum (SettingsState.hs:181-197, twelve
+% fields); every consuming check is gapped, so the datum module stand-in
+% settings_datum_v1 is imported but no head pattern uses it (the
+% CU-019/CU-025/CU-061 datum-module treatment). Datum schema modules are
+% named locked-surface imports but not yet resolvable products at the
+% base commit (CLG-15 last row).
+%
+% Skeleton notes (CLG-02): no traversal_bound is declared because no
+% clause enumerates signatories - unused bounds are located errors
+% (LD-D2, CLG-13); the two redeemer tag facts carry LD-D3 directives
+% (the CU-037/CU-061 spelling); SettingsRedeemer tags follow declaration
+% order (SettingsState.hs:75-84: SettingsAdminUpdate = Constr 0,
+% TreasuryAdminUpdate = Constr 1). The source reads no validity bound
+% outside the multisig Before/After legs, so no CLG-16 time-fence pin
+% arises; none is added.
+%
+% Verification: source sha256 recomputed this session with
+% shasum -a 256 and matches the pinned value above (the controller
+% pre-verified). The sibling type file src/Settings/Types/SettingsState.hs
+% cited above is a same-commit fact read off the pinned snapshot,
+% off-surface (the CU-055/CU-161 sibling-citation practice). The pinned
+% snapshot carries no LICENSE file (find -maxdepth 2 -iname '*license*',
+% no match); the BSD-3-Clause value above is recorded exactly as the
+% controller's row pins it. Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22; the controller verifies
+% the route; per the work order this lane ran no builds, parsers, or
+% compilers).
+
+:- module(cu165_plinth_plutarch_comparison_sundaeswap_nf,
+          [settings_policy/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(settings_datum_v1).
+
+:- plutus(v3).
+:- export_validator(settings_policy/1).
+
+% PSettingsRedeemer constructor tags follow declaration order
+% (src/Settings/Types/SettingsState.hs:75-84): SettingsAdminUpdate =
+% Constr 0, TreasuryAdminUpdate = Constr 1. The tag facts are kept per
+% the CLG-17 reject-all posture; no clause selects either (see header).
+:- predicate(settings_admin_update_tag/1).
+:- argument(settings_admin_update_tag/1, 1, integer, in).
+:- determinism(settings_admin_update_tag/1, semidet).
+:- predicate(treasury_admin_update_tag/1).
+:- argument(treasury_admin_update_tag/1, 1, integer, in).
+:- determinism(treasury_admin_update_tag/1, semidet).
+
+settings_admin_update_tag(0).
+treasury_admin_update_tag(1).
+
+% No clause is given for settings_policy/1 (CLG-17(b) fail-closed, the
+% header ruling): with zero solutions every context - spending or
+% minting - rejects (LD-D1: no solution rejects; semidet holds
+% trivially), matching the source only in its perror arms (150, 158,
+% 179, 418, 422). The would-be spending head for the datum shape is
+% spending_script(_TxOutRef, just(settings_datum(SettingsAdmin,
+% MetadataAdmin, TreasuryAdmin, TreasuryAddress, TreasuryAllowance,
+% AuthorizedScoopers, AuthorizedStakingKeys, BaseFee, SimpleFee,
+% StrategyFee, PoolCreationFee, Extensions))) with every policy
+% conjunct unspellable (header expressibility ruling). This locked-form
+% artifact is accepted-pending-route (A6).

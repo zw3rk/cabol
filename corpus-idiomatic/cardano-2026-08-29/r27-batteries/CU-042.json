@@ -1,0 +1,16 @@
+{
+ "unit": "CU-042-cardano-foundation-template-vesting-scal",
+ "corpus_row": "CC-0042",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "vesting/fullstack/scalus/VestingValidator.scala",
+  "note": "fetched at pinned commit 2026-11-24; spend(): amount>0 (:51), single-input (:59-62), beneficiary sig (:75-77), cap requested<=available (:78-81), linearVesting (:124-131)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'VestingCapAvailable'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (rejects source-accepted releases); linear-vesting cap guard inexpressible; located refusal, no artifact ships"
+}

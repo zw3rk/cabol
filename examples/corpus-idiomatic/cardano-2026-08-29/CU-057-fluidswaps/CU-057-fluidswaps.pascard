@@ -1,0 +1,144 @@
+(**
+    unit-id: CU-057-fluidswaps
+    corpus-row: CC-0057
+    source-repo: https://github.com/FluidTokens/ft-cardano-fluidswaps-sc
+    source-commit: cf50edf86ffce037a2337ea834bc7d11a7079b56
+    source-path: validators/swap.ak
+    source-sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02
+    license: unknown
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0057-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
+    (validators/swap.ak) under the locked PasCard surface, route register
+    shell 2 (params-before-purpose, no era clause; the CU-021 twin shape).
+    Spending purpose from the spend(...) entry; purpose: spending pins the
+    source's else(_) { fail }, which rejects every non-spend purpose
+    (battery row reject-mint-purpose-twin rejects as source).
+
+    Two redeemer legs kept in source constructor order Claim/Cancel
+    (PAS-18; lib/redeemer.ak SwapRedeemer = Claim { preimage, signature } |
+    Cancel). Claim is the password-protected swap claim: the source ANDs a
+    sha2_256 preimage check (expect sha2_256(preimage) == hashed_password,
+    swap.ak:29) with an ECDSA secp256k1 signature over the preimage framed
+    as a Bitcoin or Ethereum signed message (swap.ak:26-44). The password
+    half is the FC06/CU-021 idiom — the preimage rides the
+    Context.Redeemer.Sha256 predicate against the placeholder const
+    below (constructor-payload binding ships on this surface, CU-022
+    precedent, but the Claim leg stays dead for the secp256k1 half
+    below regardless of how the preimage binds). The
+    signature half is wholly below the expressive subset and is dropped,
+    not substituted: no signature-verification verb exists here (the only
+    evidenced cryptographic predicate is the redeemer Sha256 check,
+    PAS-13); the BTC framing needs byte concatenation, a 1-byte
+    big-endian length prefix, the #18 prefix and the "Bitcoin Signed
+    Message:\n" magic (get_hash_from_bytearray_btc, swap.ak:65-81;
+    lib/constants.ak magic_btc), and the ETH framing needs an
+    ASCII-decimal length prefix, the #19 prefix, the "Ethereum Signed
+    Message:\n" magic and keccak_256 (get_hash_from_bytearray_eth,
+    swap.ak:83-97) — no ByteArray type or byte operations (PAS-15(9)/(10)),
+    no hash family beyond the redeemer Sha256 (PAS-13), and the
+    btc-or-eth disjunction itself has no operator (PAS-15(11)).
+    Context.Tx.SignedBy is deliberately NOT used as a stand-in for the
+    external signature: it checks Cardano tx signatories, a different key,
+    scheme, and message than the source's secp256k1 signature over the
+    framed preimage, so spelling it would invent policy.
+
+    Cancel is the owner refund after expiry: validate_swap_expired
+    (swap.ak:57-63) requires a finite validity lower bound strictly after
+    the deadline (Finite(begin) -> begin > deadline, non-finite -> False)
+    — the strict family, spelled StartsAfter (FC06; PAS-16) — and
+    list.has(self.extra_signatories, owner_ada_pubkey_hash) (swap.ak:47)
+    becomes SignedBy (FC05 idiom; same membership-of-key-hash-in-tx-
+    signatories semantics), in source order.
+
+    Parameter form (PAS-26): deadline and owner_ada_pubkey_hash are typed
+    script parameters (`params ... deadline: Integer;
+    owner: PaymentKeyHash`, valued per instance from the deployment
+    sidecar) — instance configuration stays at script configuration,
+    exactly like the source instance, and the source's unused
+    Option<Data> datum. _datum (swap.ak:20). Stays unread, so every
+    datum shape the source accepts is accepted here too (lane l88 r31,
+    review
+    r30 B1; the retired r27 form relocated them into the datum and
+    rejected every source-shaped transaction — superseded).
+    hashed_password cannot relocate — no ByteArray or digest
+    field/const/param type exists on this surface (recorded capability
+    gap) — so it takes the sanctioned 56-zero typed-const placeholder
+    route (CU-019/CU-021): the const below is an instantiation
+    placeholder, NOT a source value, and as instantiated no preimage can
+    satisfy it, so the Claim leg accepts nothing (fail-closed as
+    instantiated; battery row reject-claim-any rejects). external_user_chain_pubkey (33-byte compressed
+    secp256k1 key) is not instantiated: its only consumer is the gapped
+    signature verb, and a typed placeholder const would type a non-Cardano
+    key as a key hash and feed no check (the CU-060 pyth_id device,
+    PAS-21(3)). The source's unused _owner_external_chain_pubkey parameter
+    is dropped with nothing fabricated for it (A7).
+
+    The module-level consts and test validation() (swap.ak:103-130) are
+    Aiken test scaffolding with test-only byte fixtures — off-surface, and
+    not used as instantiation values (CU-060 wording).
+
+    Posture: the expressible subset is translated (PAS-19(a)). Net
+    acceptance relation against the source: on Claim, weaker in predicate
+    content (the signature conjunct is absent) but, as instantiated,
+    accepting a strict subset — the empty set — of the source's claim
+    transactions via the placeholder digest (battery row reject-claim-any
+    rejects; no Claim accept row exists); on Cancel, neither weaker nor
+    stronger, with one recorded one-tick divergence: the surface verb
+    reads the effective lower bound (closed t -> t, open t -> t+1ms,
+    infinite/malformed reject — Phase 8 authority) while the source tests
+    the raw Finite(begin) bound, so an open finite lower bound exactly at
+    the deadline accepts here and rejects in the source (closed-bound and
+    non-finite arms match exactly). A finite OPEN lower validity bound is
+    never built by the ledger (the lower bound is always closed); a
+    difference only there is a documented corner, not a defect
+    (controller ruling 2026-11-03, LD-A3). License is recorded as unknown exactly
+    as the corpus row carries it (W7 user-ruling promotion; the corpus
+    license record for this row is empty — no license invented, upgraded,
+    or omitted).
+
+    r2 locked-surface rewrite (lane 88, capability 6): the body is the
+    locked spelling of the same checks — case dispatch on Claim/Cancel
+    in source constructor order (constr 0/1), the placeholder-const
+    Sha256 Claim leg (dead as instantiated, fail-closed — battery row
+    reject-claim-any), and the
+    Cancel StartsAfter + SignedBy legs over the SpendingScript-cast
+    datum. The datum deadline is typed PosixTime (Integer datum fields
+    are unreadable on the locked surface until capability 7; wire
+    integers are identical, verdicts preserved).
+    lane l88 r31 (2026-11-25): deadline and owner are the typed script
+    parameters they are (review r30 B1); the datum stays unread, so every
+    source datum shape verifies. r31 battery r31-batteries/CU-057.json
+    rebuilds every row in the original's wire shape (pinned pluc, default
+    and -O1). *)
+
+
+program Fluidswaps;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; deadline: Integer; owner: PaymentKeyHash;
+
+const
+  hashedPassword: PaymentKeyHash = PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  case ctx.Redeemer of
+    constr 0:
+      require(Sha256(ctx.TxInfo, hashedPassword));
+      accept;
+    constr 1:
+      require(StartsAfter(ctx.TxInfo.Validity, deadline));
+      require(SignedBy(ctx.TxInfo, owner));
+      accept;
+  end;
+end.

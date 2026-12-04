@@ -1,0 +1,59 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CIP68-METADATA-VALIDATOR.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 6 v2 — CIP-68 metadata-update validator.
+      *
+      * The (100) reference token sits at this script in a UTxO
+      * whose inline datum carries the NFT's metadata (royalty
+      * recipient + bps, display name, IPFS image, …). Owners
+      * update the metadata by spending the UTxO and producing
+      * a continuation here with possibly-changed datum fields.
+      *
+      * The reference token itself is NOT minted here — the
+      * companion cip68_mint_policy.cabol handles the pair
+      * mint at NFT-creation time. This validator only gates
+      * SUBSEQUENT updates of the metadata.
+      *
+      * Spending rules:
+      *   1. OWNER-PKH (from the current datum) must sign the tx.
+      *   2. The (100) reference UTxO must continue at this same
+      *      script (production rule: also assert the reference
+      *      token stays in the value, but we don't yet have a
+      *      surface for non-empty Value-on-output assertions).
+      *   3. Datum content is otherwise unrestricted — the owner
+      *      can update any metadata field freely.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT META-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "decafdecafdecafdecafdecafdecafdecafdecafdecafdecafdecaff".
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 META-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 META-REDEEMER.
+           10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 META-DATUM.
+           15 OWNER-PKH       PIC X(28).
+           15 ROYALTY-PKH     PIC X(28).
+           15 ROYALTY-BPS     PIC S9(18) USAGE COMP-5.
+           15 NFT-NAME        PIC X(32).
+       PROCEDURE DIVISION.
+       UPDATE-METADATA.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH META-SCRIPT.
+           ACCEPT.
+
+       END CONTRACT CIP68-METADATA-VALIDATOR.

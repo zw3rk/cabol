@@ -1,0 +1,35 @@
+{
+ "unit": "CU-064-cardano-ambassador-tool-validators",
+ "corpus_row": "CC-0064",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.pascard",
+ "artifact_sha256": "83841f881ad5bb59358db7e2b9c37e64b8bd8652aff0e38c79b8b1bcaca12215",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-ambassador-tool",
+  "commit": "77297436704b93ba53887a0284203a4b264e64ad",
+  "path": "on-chain/validators/proposal/spend.ak",
+  "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at main match SOURCE.md sha256 ca4d7a99 exactly; single commit dd5e0716 ever touched the path. spend(): oracle ref-input datum (19-24), own-input lookup (19), value_policy_info (21-22), policy_only_minted_token -1 (23), else fail (26-28)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-exact-minus-one-burn",
+   "expect": "accept",
+   "why": "source accepts: oracle reference input present, own input holds the proposal token, mint is exactly -1 of that token (spend.ak:19-23)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0], Constr 0 [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #544f4b454e31, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-missing-oracle-input",
+   "expect": "reject",
+   "why": "source rejects: no reference input carries the oracle datum so get_oracle_nft_datum fails (spend.ak:17-24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #544f4b454e31, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-no-burn",
+   "expect": "reject",
+   "why": "source rejects: empty mint violates policy_only_minted_token -1 (spend.ak:23)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0], Constr 0 [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept)"
+}

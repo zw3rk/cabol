@@ -1,0 +1,16 @@
+{
+ "unit": "CU-160-wsc-programmable-token-proof-of-concept",
+ "corpus_row": "CC-0160",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.pascard",
+ "oracle": {
+  "repo": "input-output-hk/wsc-poc",
+  "commit": "2e815a1c034b33d7e06123fe2422e004d395fd28",
+  "path": "src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs",
+  "note": "spend SpendViaGlobal/SpendViaSeize (ProgrammableLogicBase.hs:793-821; witness-index delegation guard :818-821)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'GlobalValidatorInvokedAtWitnessedIndex'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+}

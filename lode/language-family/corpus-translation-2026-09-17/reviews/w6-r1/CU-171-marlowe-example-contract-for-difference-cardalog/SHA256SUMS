@@ -1,0 +1,8 @@
+1e5b77cd36a3518767309d54d13ae4c750a49533336207a51fb6a64de1598280  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.clog
+29c6be690d5ff388a36390021f4a80e4e27161e1087b778085243906f2c8b8c0  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/SOURCE.md
+4683338b99a13f67eb3b9336b0b5e5874d76c699651f4c483af64a3ef794fe44  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/LIMITATIONS.md
+fe4dc62cddf39f5dfefc568bfb54013e9901cf507258a8f2183db990d4bbb451  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/VERIFICATION.md
+d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog

@@ -1,0 +1,251 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED valid margin deposits the source ACCEPTS (contract-for-differences.yaml)
+/ (value-proven: r34 battery CU-171.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-171.prefail (gap proof vs the pre-gap form) and CU-171-marlowe-example-contract-for-difference.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ unit-id: CU-171-marlowe-example-contract-for-difference
+/ corpus-row: CC-0171
+/ source-repo: marlowe-lang/marlowe-cardano
+/ source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+/ source-path: marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml
+/ source-sha256: d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w6-cu-171-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Marlowe example contract for difference (marlowe-cli inline
+/ role-based test scenario, testName "Contract for Differences using
+/ CLI", yaml:1), translated onto the locked Karda surface. The row is
+/ a driver script of off-chain CLI operations - wallet creation (Party
+/ 80 ADA yaml:7-9, Counterparty 60 ADA yaml:13-15, Oracle 20 ADA
+/ yaml:19-21), the role-token mint (issuer Oracle, one PartyRoleToken,
+/ one CounterpartyRoleToken and one OracleRoleToken, yaml:25-32),
+/ Initialize with the inline contract source (yaml:36-182), then
+/ AutoRun/Prepare/Withdraw/CheckBalance steps (yaml:184-334) - plus
+/ the one on-chain subject: the Marlowe contract-for-difference
+/ contract AST embedded in Initialize (yaml:41-182) and applied by the
+/ generic Marlowe V1 validator. The party deposits the 20 ADA margin
+/ (20000000 lovelace; the ada token is spelled as the empty currency
+/ symbol and empty token name, yaml:46-48, 122-124, 165-167; Token
+/ CurrencySymbol TokenName, Types.hs:170) into their own role account
+/ (yaml:42-50), the counterparty deposits the 30 ADA margin (30000000
+/ lovelace, yaml:52-61) into theirs, the oracle then reports two
+/ prices by IChoice ("Price in first window" yaml:67-74, "Price in
+/ second window" yaml:80-87, each owner Role OracleRoleToken and
+/ bounded 0..1000000000), and the settlement pays the price move
+/ capped by the other side's margin: a decrease pays
+/ min(decrease, 30000000) from the counterparty's account to the
+/ party's (yaml:100-130), an increase pays min(increase, 20000000)
+/ from the party's account to the counterparty's (yaml:131-174), then
+/ the contract closes and the role payouts are redeemed (yaml:312,
+/ 325). Every party is a role token, not a payment key (party
+/ role_token ..., yaml:43-44, 49-50, 53-54, 59-60, 73-74, 86-87;
+/ Party = Address | Role TokenName, Types.hs:121-127).
+
+/ Scenario trace (the yaml's own balance comments): the party's 80 ADA
+/ becomes 82 when the role token arrives (yaml:194-200), then 62 after
+/ the 20 ADA margin (yaml:227-233); the counterparty's 60 becomes 62,
+/ then 32 after the 30 ADA margin (yaml:254-260); the oracle reports
+/ price 10 ADA (10000000 lovelace, yaml:270) then 25 ADA (25000000
+/ lovelace, yaml:294); the price rose, so the increase 25000000 -
+/ 10000000 = 15000000 is capped by the party's 20000000 margin and
+/ paid from the party's account to the counterparty's (yaml:156-173);
+/ at close the party redeems the remaining 5000000 (5 ADA,
+/ yaml:310-321) and the counterparty redeems their 30000000 margin
+/ plus the 15000000 settlement = 45000000 (yaml:323-334).
+
+/ The pinned repo copy carries the applied semantics. The spent datum
+/ is MarloweData, "a content of a contract's /Datum/" (Semantics.hs:
+/ 420-425) - a single-constructor record of marloweParams,
+/ marloweState and marloweContract (ToData tag 0, Semantics.hs:1039) -
+/ so the contract AST itself travels in the datum and the CFD's
+/ margins, choice names, bounds and timeouts are datum configuration
+/ in the source deployment. The interpreter applies one input to the
+/ current When: a deposit case matches only on exact account, party,
+/ token and amount equality (applyAction, Semantics.hs:684-694), a
+/ choice case only on ChoiceId equality and bound membership
+/ (Semantics.hs:695-705, inBounds Types.hs:494), the first matching
+/ case wins (applyCases, Semantics.hs:720-733), and only a When
+/ accepts inputs at all (Semantics.hs:736-738, ApplyNoMatchError
+/ otherwise). The When reduces on time: a case is choosable only while
+/ the tx interval certainly ends before the timeout (endTime <
+/ timeout, Semantics.hs:623), the timeout continuation applies once
+/ the interval certainly starts at/after the timeout (timeout <=
+/ startTime, Semantics.hs:627), and an interval straddling the timeout
+/ is the ambiguity error (Semantics.hs:629-630). Deposits by Role r and
+/ choices by Role r are authorized by role-token presence: the
+/ required roles are collected from the inputs (inputsRequiredRoles,
+/ Safety/Transaction.hs:241-247) and the transaction must carry those
+/ tokens of the roles currency (Safety/Transaction.hs:167-171).
+/ Payments to Party (Role r) become role-payout outputs that the
+/ scenario's Withdraw steps redeem (Safety/Transaction.hs:147-155;
+/ yaml:312, 325), and a Close refunds the remaining accounts to their
+/ parties (refundOne looped until the accounts are empty,
+/ Semantics.hs:594-597).
+
+/ Source arms. Party margin (outer When case, yaml:42-50): an IDeposit
+/ of 20000000 ada by Role PartyRoleToken into the PartyRoleToken
+/ account, choosable only before timeout 1929587625000 (yaml:181),
+/ then the inner When (yaml:51-180). Counterparty margin (inner When
+/ case, yaml:53-61): an IDeposit of 30000000 ada by Role
+/ CounterpartyRoleToken into the CounterpartyRoleToken account,
+/ choosable only before timeout 1961123625000 (yaml:179), then the
+/ settlement nesting (yaml:62-178). Choice one (yaml:66-74): an
+/ IChoice of "Price in first window" (owner Role OracleRoleToken,
+/ bounds 0..1000000000), choosable only before timeout 2024195625000
+/ (yaml:177). Choice two (yaml:79-87): an IChoice of "Price in second
+/ window" (owner Role OracleRoleToken, bounds 0..1000000000),
+/ choosable only before timeout 2087267625000 (yaml:175). Settlement
+/ (yaml:88-174): the If on the two choices - price1 greater than
+/ price2 lets "Decrease in price" = price1 - price2 (yaml:100-112)
+/ and pays min(decrease, 30000000) ada from the counterparty's
+/ account to the party's (yaml:113-130); price1 less than price2 lets
+/ "Increase in price" = price2 - price1 (yaml:143-155) and pays
+/ min(increase, 20000000) ada from the party's account to the
+/ counterparty's (yaml:156-173); equal prices close (yaml:174). The
+/ two caseless Whens (yaml:63-65, 76-78) time through timeouts
+/ 1645590825000 and 1645590885000 into the choice Whens (yaml:66,
+/ 79); the remaining timeout continuations are close, refunding the
+/ accounts (yaml:176, 178, 180, 182).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just decode
+/ of the spent datum - the Marlowe V1 untyped wrapper, the State and
+/ Contract Data decoding, and the input-application pipeline
+/ (reduceContractUntilQuiescent, Semantics.hs:657-674) are boundary
+/ machinery the combinator replaces. The source's datum is required
+/ content of the script output (Semantics.hs:420-425), so the
+/ required-Just decode adds no requirement the source does not make. No
+/ redeemer reaches the locked policy (KRD-15(4); the CU-135/CU-138/
+/ CU-142/CU-145 same-family precedent) - the IDeposit/IChoice/INotify
+/ input dispatch (Types.hs:337-341, ToData tags Types.hs:1118) has no
+/ carrier here, so one body serves all arms, and a redeemer-blind
+/ policy is sound only if it holds for every input the transaction
+/ could carry (the CU-138 soundness rule).
+
+/ Inexpressible legs, recorded not silenced. The time fences
+/ contradict across arms: the two deposit arms and the two choice arms
+/ are choosable only while the whole interval certainly ends before
+/ their timeouts (upper-bound fences, Semantics.hs:623), while the
+/ caseless Whens' continuations apply only once the interval certainly
+/ starts at/after their timeouts (inclusive lower-bound fences,
+/ Semantics.hs:627 - the KRD-16 inclusive >= reading if spelled).
+/ Whichever fence the policy enforced, an adversary attaching the
+/ other input gets a spend the source refuses - a margin after its
+/ timeout, a choice outside its window, or a settlement before the
+/ choices are made. All six timeouts sit inside the datum's contract
+/ AST (yaml:64, 77, 175, 177, 179, 181; the marloweContract field) -
+/ datum-carried in the source, with no policy carrier here, and only
+/ the effective lower validity bound tx[`validity;`from] is a
+/ documented checked view (KRD-15(5), KRD-15(6)). The choice bounds
+/ 0..1000000000 (yaml:68-70, 82-83), the ChoiceId name/owner equality
+/ and the bound membership (Semantics.hs:695-705; ChoiceId Types.hs:
+/ 162, Bound Types.hs:237), the let-bound settlement values (Let,
+/ Semantics.hs:631; UseValue and Cond, Types.hs:207-208), the
+/ ValueGT/ValueLT observations (Types.hs:225-226), and the Pay/
+/ account-update/re-lock reduction arms (Semantics.hs:599-616,
+/ 617-618, 631-648) are interpreter machinery over the datum AST and
+/ the outputs - unsanctioned. Role authorization reads the
+/ transaction's value and mint (Safety/Transaction.hs:167-171) -
+/ unsanctioned traversal (KRD-15(5), KRD-15(6)). The source states no
+/ signature anywhere - parties are role tokens (Types.hs:121-127),
+/ not payment keys - so no signer leg exists to state and no
+/ expressible guard is sound redeemer-blind (the CU-135 no-signature
+/ finding; no CU-212-style partial body exists). Posture (KRD-17(b)):
+/ fail closed.
+
+/ Net acceptance relation against the source: strictly stronger - this
+/ artifact rejects every transaction; it accepts nothing the source
+/ accepts and nothing it rejects.
+
+/ Datum module: MarloweDataV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named
+/ for the source's own datum type, the same module the sibling CU-169
+/ zero-coupon-bond artifact imports) declares MarloweData as
+/ constrType tag 0 - the source's own ToData tag (Semantics.hs:1039) -
+/ with the fields marloweParams, marloweState, marloweContract in the
+/ source field order (Semantics.hs:422-424). The source datum is
+/ itself a single-constructor record, so the mirror is faithful in
+/ shape (unlike the CU-135/CU-145 sum dispositions). marloweParams
+/ carries the roles-currency CurrencySymbol (a 28-byte currency
+/ symbol, an identity with no sanctioned constant-literal spelling,
+/ KRD-12, KRD-15(1)); marloweState mirrors the State record of
+/ accounts, choices, boundValues and minTime (Types.hs:311-316);
+/ marloweContract mirrors the Contract AST (Types.hs:298-305). None of
+/ the three field types has an attested locked spelling (only
+/ PubKeyHash and POSIXTime are attested, the CU-145 note); the field
+/ types are the product datum library's implementation contract, and
+/ the gaps are recorded. The policy reads no datum field.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ In the source deployment the Marlowe V1 spending validator is
+/ parameterized by the roles currency (MarloweParams, Semantics.hs:
+/ 430) - a CurrencySymbol identity literal with no locked construct.
+/ The datum mirror already carries the same record as its
+/ marloweParams field (Semantics.hs:422), exactly as the source's
+/ datum does, so nothing is relocated; the validator-parameter
+/ application itself has no locked spelling and buys no enforceable
+/ check (every role-token leg is unverifiable here regardless), so it
+/ is a recorded gap - not relocated and not left an unresolved symbol.
+
+/ The scenario's driver operations have no on-chain representation on
+/ this surface: wallet creation and the balance assertions are CLI
+/ host steps (yaml:7-21, 188-334); the role-token mint is a minting
+/ purpose and no minting combinator exists on the locked surface
+/ (KRD-15(2); the CU-084/CU-201 posture); the Prepare inputs and
+/ AutoRuns are off-chain transaction builders (yaml:210-223, 237-250,
+/ 264-274, 288-298); and the Withdraw steps redeem Marlowe's separate
+/ role-payout validator, generic machinery outside the row's policy
+/ (yaml:312, 325). The locked surface expresses on-chain validators
+/ only, so the row's on-chain subset - the contract-for-difference
+/ contract - is what is translated, in the CU-138/CU-142/CU-145 sense.
+
+imports:`PlutusV3`MarloweDataV1;
+
+/ Pure business logic receives checked TxInfo and MarloweData values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+contractForDifferenceLogic:{[tx;datum]
+  / Party margin - 20000000 ada by Role PartyRoleToken into the
+  / PartyRoleToken account, before timeout 1929587625000. Counterparty
+  / margin - 30000000 ada by Role CounterpartyRoleToken into the
+  / CounterpartyRoleToken account, before timeout 1961123625000. The
+  / oracle then reports "Price in first window" and "Price in second
+  / window" (each 0..1000000000, owner Role OracleRoleToken). A price
+  / decrease pays min(decrease, 30000000) ada from the counterparty's
+  / account to the party's; an increase pays min(increase, 20000000)
+  / ada from the party's account to the counterparty's; equal prices
+  / close. Timeout closes refund the remaining accounts. Input
+  / dispatch, the contradicting time fences, the datum-carried
+  / timeouts, the choice bounds and name/owner equality, role-token
+  / presence, and the interpreter's let, Cond, observation, payout and
+  / re-lock machinery are all outside the sanctioned surface - fail
+  / closed.
+  / RECORDED GAP honest guard: the source check "oracle-driven payouts equal min(price move, margin cap) (recorded gap: interpreter outside surface)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["oracle-driven payouts equal min(price move, margin cap) (recorded gap: interpreter outside surface)";
+    CfdPaysPriceDifference[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  MarloweDataV1.MarloweData;
+  contractForDifferenceLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-055-cardano-options",
+ "corpus_row": "CC-0055",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/CU-055-cardano-options.karda",
+ "oracle": {
+  "repo": "fallen-icarus/cardano-options",
+  "commit": "b69127fd6db0bc48d49aa1f7ab278fc4095b68a8",
+  "path": "aiken/validators/cardano-options.ak",
+  "note": "spending options_script five arms (cardano-options.ak:33-226); writer-approval/beacon/redeemers-map legs inexpressible, policy fails closed (0b); datum is the module-owned two-variant OptionsDatum sum; converted form refuses instead of shipping the reject-all policy"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .PurchaseBeaconRedeemerPairPresent.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

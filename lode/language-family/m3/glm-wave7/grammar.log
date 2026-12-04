@@ -1,0 +1,17 @@
+Committed as `2ac90331`. Stopping here.
+
+## Summary
+
+I documented the PasCard surface grammar delta in `lode/language-family/m3/glm-wave7/SURFACE-GRAMMAR.md` and committed it.
+
+**What's in the doc:**
+
+- **§1 — Current state** (grounded in `parse.ml`): the line-oriented C01-step-5 surface — `program`/optional `params`/single body line, `#` comments, case-insensitive keywords, non-negative int literals, host-folded `require-eq`/`require-lt`, no spans. Includes the exact BNF the parser implements and a table of what each body form lowers to. Calls out that the *parsed* surface is strictly narrower than the *IR* (Var/Let/Seq/RequireValueLeq only reachable via `smoke.ml` fixtures).
+
+- **§2 — Target** (dossier §5/§6/§7/§10/§12): the Pascal-like `unit … interface … implementation … end.` structure, `validator V on Purpose(...)`, `begin…end` blocks, `require … otherwise reject(code,'msg')`, records/variants, `case`, bounded `for`, full literal/comment set.
+
+- **§3 — The delta**: a 15-row table mapping each missing feature to current-parser state, IR reachability today, and the PASC-0…PASC-4 work package that closes it. Flags the **purpose line** (currently hard-coded in `smoke.ml`) and **multi-line `require`/`begin-end`** as the key near-term steps, with a plausible interim `purpose`-line bridge shape.
+
+- **§4 — Invariants to preserve**: `No_fields`/no-`TSelect`, case-insensitive keywords, every path ends in accept/reject, host-fold-vs-prim is a lower-time decision, and spanned diagnostics (AGENTS.md #5).
+
+Only the one new file was staged — the worktree's many unrelated `SCRATCH/` and `.scratch/` files were left untouched.

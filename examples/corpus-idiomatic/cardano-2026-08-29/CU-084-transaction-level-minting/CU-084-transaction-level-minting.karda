@@ -1,0 +1,61 @@
+/ unit-id: CU-084-transaction-level-minting
+/ corpus-row: CC-0084
+/ source-repo: Anastasia-Labs/aiken-design-patterns
+/ source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+/ source-path: lib/aiken-design-patterns/tx-level-minter.ak
+/ source-sha256: b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cu-084-karda
+/ reviewer: queued
+
+/ Transaction-level minting (Anastasia Labs design patterns,
+/ tx-level-minter), translated onto the locked Karda surface. The
+/ source is a pattern LIBRARY, not a validator: it couples the spend
+/ and minting endpoints of one script hash so that spend logic stays
+/ minimal -- it only checks that the minting endpoint executes -- and
+/ the arbitrary per-transaction logic runs a single time, in the
+/ minting endpoint. Both exports serve spending validators (the
+/ source's own words, line 18); the minting policy's body is the
+/ mint_validator callback parameter (source line 29) and is not in
+/ this file, so the file's actual script purpose stays spending and
+/ no purpose is swapped here.
+/
+/ Mapping: the source declares no validator entry, no datum, and no
+/ identity literals, so the fixture's four-part validator skeleton
+/ has no counterpart and nothing is exported. A spendingValidator
+/ registration would fabricate an entry and a required datum the
+/ source does not have, and the locked surface sanctions no minting
+/ combinator under which the pattern's coordination endpoint could be
+/ stated at all. What the locked surface does express is the coupling
+/ condition the source distills into validate_mint_minimal: at least
+/ one token under the policy is minted or burnt. The source receives
+/ the mint value as a parameter and extracts the policy's tokens with
+/ assets.tokens; no sanctioned TxInfo view exposes the mint field and
+/ no Value-to-token-map traversal is attested, so the policy's token
+/ quantities arrive as the amounts parameter (a recorded deviation)
+/ and the non-empty decision itself is kept, in the threshold
+/ reduction idiom. validate_mint's fuller chain -- fetch the redeemer
+/ pair at mint_redeemer_index, expect it present, check the pair's
+/ script purpose equals Mint(mint_script_hash), then hand the
+/ redeemer and the policy's token dict to the callback -- needs
+/ ScriptPurpose value construction, positional list indexing with
+/ expect-failure, and pair projection, none attested on this surface,
+/ so it is kept here as its contract, not as code; a membership
+/ surrogate would state a weaker rule than the source's positional
+/ check.
+
+/ validate_mint_minimal: presence of at least one minting or burning
+/ action under the policy. Amounts are the policy's token quantities
+/ (the values of its Dict<AssetName, Int>): burnt quantities are
+/ negative, and a token map holds no zero-quantity entries, so
+/ non-empty is exactly "at least one non-zero quantity" -- counted
+/ with the threshold reduction idiom, where an empty token set counts
+/ zero and rejects.
+validateMintMinimal:{[amounts]
+  movedCount:+/0<>amounts;
+  mintedOrBurnt:movedCount>=1;
+  mintedOrBurnt
+ };

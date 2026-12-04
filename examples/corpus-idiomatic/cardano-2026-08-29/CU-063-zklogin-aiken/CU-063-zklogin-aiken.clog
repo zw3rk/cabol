@@ -1,0 +1,165 @@
+% unit-id: CU-063-zklogin-aiken
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
+% corpus-row: CC-0063
+% source-repo: eryxcoop/zklogin-aiken
+% source-commit: 315893c64eb782634906992d47191489eb0f01c8
+% source-path: backend/validators/zk_login.ak
+% source-sha256: 78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-29
+% lane: w5-cu-063-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% zkLogin Aiken (source zk_login.ak): one Aiken spending validator
+% zk_login(zk_login_id: Int) (zk_login.ak:15, spend handler :16-35) whose
+% entire authorization rests on a Groth16 zero-knowledge proof carried in
+% the redeemer. The redeemer is the single-constructor record
+% ZK<ZkLoginRedeemer> { redeemer, proofs } (zk_login.ak:10-13); its inner
+% ZkLoginRedeemer = { max_epoch: Int, ephemeral_public_key: VerificationKey }
+% (types.ak:3-6) carries the 32-byte ephemeral session key the validator
+% splits 16+16 (zk_login.ak:22-23) and the proofs: List<Proof> of the
+% modulo-p/ak-381 v0.1 groth16 library (aiken.lock:9-12; import
+% zk_login.ak:2). The spent datum is opaque and ignored in the source
+% (_datum: Option<Data>, zk_login.ak:17).
+%
+% The source accepts a spend iff all three conjuncts hold (zk_login.ak:28-34):
+% 1. Ephemeral signature (zk_login.ak:28, ephemeral_auth.ak:6-9):
+%    blake2b_224 of the redeemer's ephemeral_public_key is a member of
+%    tx.extra_signatories (the required-signers collection; the source test
+%    pins the driver behavior, zk_login.ak:108-109,122).
+% 2. Epoch fence (zk_login.ak:30): self.validity_range ==
+%    entirely_before(max_epoch) - the whole validity range must lie before
+%    the epoch expiry, i.e. a NegativeInfinity lower bound and an upper
+%    bound at max_epoch.
+% 3. ZK proof (zk_login.ak:32, zk_verify_or_fail :43-84): groth_verify over
+%    the hardcoded SnarkVerificationKey (zk_login.ak:48-63, nPublic 4) with
+%    public inputs [eph_pk_high, eph_pk_low, zk_login_id, max_epoch]
+%    (zk_login.ak:32; the 16+16-byte big-endian split of :22-26); a failed
+%    verification fails the validator (:75-77).
+%
+% Locked-surface expressibility (CLG-15 records, never silenced):
+% - Leg 3 has no Horn spelling: no crypto-primitive relation, no proof
+%   terms, and no byte-splitting/big-endian integer decode exist in any
+%   canonical .clog (the only attested hash relation is the pre-lock
+%   sha256_eq/2, FC06-only pending-route). The verification key stays a
+%   source constant consumed only by this gapped leg; none of its literals
+%   is carried or fabricated here (the CU-084 constant discipline).
+% - Leg 2 has no locked read: no upper-bound validity relation and no
+%   range-equality form exist (the CU-089 gap record; only
+%   tx_validity_start/2 is attested on the locked surface). The one
+%   attested view must NOT be probed here: tx_validity_start/2 fails on an
+%   infinite lower bound, and this source leg REQUIRES a NegativeInfinity
+%   lower bound, so the probe would reject exactly the contexts the leg
+%   admits - a semantic inversion, not an approximation (CU-089's recorded
+%   deviation, applied as a hazard).
+% - Leg 1 cannot bind its key: the hashed key is computed from the
+%   redeemer payload, and neither a redeemer-payload read (CLG-15
+%   redeemer-payload gap; no head pattern binds it, the CU-019 note) nor a
+%   blake2b relation exists (the CU-001 gap record). Its one expressible
+%   fragment is the CU-001 reduction to signer existence,
+%   tx_signer(TxInfo, _Signer) over the same required-signers collection,
+%   spelled below under the fixture's structural traversal bound; the
+%   specific-hash semantics are a recorded weakening.
+%
+% Posture (CLG-17): legs 2 and 3 take rung (b), fail-closed - accepting a
+% spend of a zkLogin-protected output without the epoch fence or the proof
+% verification would authorize unverified state transitions, the exact
+% rung-(b) case; each is carried by a clauseless declared relation (the
+% CU-117 carrier form; semidet is consistent with a relation that yields
+% no solutions). Leg 1 is rung (a) at its expressible fragment. The entry
+% clause therefore matches no admissible context: every spend rejects.
+%
+% Net acceptance relation (CLG-17): strictly STRONGER than the source -
+% the artifact accepts nothing, while the source conditionally accepts
+% spends carrying a verifying proof, the epoch fence, and the ephemeral
+% signature; contexts the source rejects also reject here (head mismatch
+% or the unsatisfiable body, LD-D1).
+%
+% Validator parameter zk_login_id: Int (zk_login.ak:15): the locked
+% surface has no validator-parameter syntax. Datum relocation (the
+% CLG-19.3 default) is unavailable without fabrication - the source datum
+% is opaque Option<Data> the source itself ignores - and the parameter
+% feeds only the gapped Groth16 leg, so it has no cardalog call site here
+% and no value is fabricated (the CU-019 no-call-site parameter
+% disposition). The aiken/interval, aiken/primitive/bytearray, and
+% aiken/crypto imports are library plumbing of the gapped legs and are not
+% translated.
+%
+% Skeleton notes (CLG-02): no datum module is imported because the spent
+% datum is opaque and ignored - _Datum is a named ignore at the option
+% position that matches both just(...) and nothing while its enclosing
+% schema still checks the position (LD-D1, CLG-04, CLG-05; CU-084); no
+% redeemer tag facts are kept because ZK is a single constructor and no
+% leg dispatches on it (the CU-084/CU-089 single-arm precedent); the
+% traversal_bound is declared because the clause enumerates signatories
+% (CLG-13). Locked-form artifact: accepted-pending-route per A6 (the
+% locked fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22).
+
+:- module(cu063_zklogin_aiken, [zk_login_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(zk_login_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Carriers of the two fail-closed legs (CU-117 form): declared, with no
+% defining clauses - see the header posture note (CLG-17 b).
+:- predicate(validity_entirely_before_epoch/2).
+:- argument(validity_entirely_before_epoch/2, 1, tx_info, in).
+:- argument(validity_entirely_before_epoch/2, 2, redeemer, in).
+:- determinism(validity_entirely_before_epoch/2, semidet).
+:- predicate(groth16_proof_verifies/1).
+:- argument(groth16_proof_verifies/1, 1, tx_info, in).
+:- determinism(groth16_proof_verifies/1, semidet).
+
+% The head exposes the complete outer V3 path used by this validator. The
+% redeemer and the spent datum are named ignores exactly as the source
+% treats them: the ZK payload (ephemeral_public_key, max_epoch, proofs)
+% has no locked read (CLG-15) and _datum is opaque Option<Data> in the
+% source (zk_login.ak:17); both enclosing schema positions are still
+% checked completely (LD-D1, CLG-05). A non-Spending purpose fails the
+% head match; a Nothing datum matches the _Datum ignore exactly as the
+% source's ignored Option<Data> (zk_login.ak:17) - rejection of every
+% context comes from the unsatisfiable body, ordinary clause failure
+% (CLG-03, LD-D1).
+%
+% Body, in source order (zk_login.ak:28-34): leg 1 spelled as its one
+% expressible fragment (the CU-001 signer-existence reduction,
+% acceptance-neutral here); legs 2 and 3 carried fail-closed, so no
+% solution exists and every spend rejects (LD-D1).
+% REWRITE: leg 2 (zk_login.ak: max_epoch_is_valid) is now expressible:
+% tx_validity_end/2 (locked) reads the effective upper bound and the
+% redeemer-carried max_epoch is read positionally (ZK{redeemer, proofs}
+% outer Constr 0, ZkLoginRedeemer{max_epoch, ephemeral_public_key} inner
+% Constr 0, zk_login.ak). The source's full range equality also pins the
+% lower bound at NegativeInfinity; the lower half is NOT re-spelled (the
+% -inf bound shape and its closure flag are unverifiable from the pinned
+% tree: stdlib unvendored) -- disclosed weakening of a conjunct inside an
+% all-fail-closed module (leg 3 still fails every context).
+zk_login_spend(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    tx_signer(TxInfo, _Signer),
+    validity_entirely_before_epoch(TxInfo, Redeemer),
+    groth16_proof_verifies(TxInfo).
+
+% REWRITE: leg-2 helper, real body (was clauseless: located CLOG-E3013).
+% Declaration widened to /2 (redeemer rides along for max_epoch).
+validity_entirely_before_epoch(TxInfo, Redeemer) :-
+    tx_validity_end(TxInfo, To),
+    redeemer_field_value(Redeemer, 0, Inner),
+    datum_field_integer(Inner, 0, MaxEpoch),
+    To = MaxEpoch.
+
+% REWRITE: leg-3 fail-closed carrier (CU-125 precedent). Groth16 proof
+% verification has no locked relation (probe-cap-groth16, CLOG-E3008) and
+% the blake2b_224 ephemeral-key hash has none either (probe-cap-blake2b224);
+% leg 1 stays the entry's bare signer existence.
+groth16_proof_verifies(_) :- 1 = 0.

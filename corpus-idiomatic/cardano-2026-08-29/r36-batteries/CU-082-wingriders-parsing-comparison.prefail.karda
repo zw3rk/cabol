@@ -1,0 +1,212 @@
+/ unit-id: CU-082-wingriders-parsing-comparison
+/ corpus-row: CC-0082
+/ source-repo: https://github.com/WingRiders/parsing-education
+/ source-commit: 017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f
+/ source-path: aiken/validators/pool.ak
+/ source-sha256: a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e7464425b4caddf3d327a5353dd
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0082-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ WingRiders parsing-education pool validator (aiken/validators/
+/ pool.ak:19-37), translated onto the locked Karda surface (locked
+/ FC01 fixture layer: slash comments and q-shaped bindings). The
+/ validator is parameterized by PoolConfig (types.ak:6-15):
+/ validity_policy_id (the currency symbol the pool's share tokens
+/ mint under), staking_rewards_policy_id (a token policy that
+/ authorizes adding staking rewards), enforced_script_output_datum_hash
+/ (the fixed output datum hash for script compensation outputs), and
+/ treasury_holder_script_hash (the script hash treasury extraction
+/ pays). The pool datum is PoolDatum (types.ak:23-36), five fields in
+/ source order: request_hash (the stored ScriptHash of the sibling
+/ request validator, stored to break the circular script dependency),
+/ a_policy_id, a_asset_name, b_policy_id, and b_asset_name (the two
+/ pooled tokens; A may be ada, B may not). The redeemer is PoolRedeemer
+/ = Evolve{request_indices: List<Int>} (types.ak:18-20); the spend
+/ entry destructures it (pool.ak:29-30) and delegates everything to
+/ validate_pool_evolve (31).
+/
+/ Purpose: spending -- the source's only entry is the spend arm of
+/ validator pool (pool.ak:20-32); the sibling request.ak validator it
+/ references through the stored request_hash is a separate script not
+/ translated here. trace @"Pool run" (26) is a diagnostic with no
+/ policy effect. The entry's expect Some(datum_some) = datum plus
+/ expect pool_datum: PoolDatum cast (27-28) is a required-Just datum
+/ decode.
+/
+/ Evolve obligations. validate_pool_evolve (pool.ak:42-94) drives
+/ parse_requests_and_validate_metadata (96-195) over the
+/ redeemer-nominated requests and folds the outcome with two outer
+/ conjuncts (88-93): no request index is duplicated
+/ (!contains_duplicate, 60, utils.ak:119-133 -- duplicated indices
+/ would let the agent double-compensate one request), and at least one
+/ request was parsed. Per evolve (48-71): share_policy_id is
+/ config.validity_policy_id (48); share_asset_name is
+/ share_class_asset_name (49-55) = sha3_256(sha3_256(sha3_256(
+/ a_policy_id) <> sha3_256(a_asset_name)) <> sha3_256(sha3_256(
+/ b_policy_id) <> sha3_256(b_asset_name))) (utils.ak:155-171); the
+/ tx validity end is the finite upper bound of the validity range
+/ (finite_tx_validity_range_timestamps, 57-58, utils.ak:135-148: raw
+/ Finite t on both bounds, the inclusivity flag ignored, non-finite
+/ bounds fail); the ordered inputs are transaction.inputs at the
+/ redeemer indices, an absent index failing (62-69, list.at expect
+/ Some); and the ordered outputs are tail_list(transaction.outputs)
+/ (71) -- the first output is the pool itself, the rest are the
+/ compensations (70). Per request pair, zip(ordered_inputs,
+/ ordered_outputs) fails if a request input has no corresponding
+/ output and tolerates leftover outputs (111, utils.ak:80-91): the
+/ request datum is resolved from the input's output inline or by hash
+/ against transaction.datums, NoDatum failing, then cast to
+/ RequestDatum (113, 222-238); r_assets and c_assets are
+/ flat_assets_from_value of the input value with oil floor
+/ request_oil_ada + agent_fee_ada and of the compensation output value
+/ with oil floor request_oil_ada (114-135; utils.ak:15-63
+/ quantity_of_with_oil_check: an ada-side quantity is lovelace minus
+/ the oil floor and must stay >= 0, a non-ada side requires exactly 0
+/ oil ada; the constants are request_oil_ada = 2_000_000 and
+/ agent_fee_ada = 2_000_000, constants.ak:2,5); the actual validator
+/ hash is the input's script payment credential (137, utils.ak:65-68,
+/ expect Script); and the expected compensation output datum is the
+/ enforced script hash when the beneficiary is a script address and
+/ NoDatum for a key beneficiary (139-146, utils.ak:70-75). The action
+/ gate (148-163) is per RequestDatum.action (types.ak:57-68):
+/ ExtractTreasury requires the beneficiary's script hash to equal
+/ config.treasury_holder_script_hash (152 -- treasury is extracted
+/ only to the treasury script); AddStakingRewards requires the pool be
+/ ada-sided (ada_policy_id == a_policy_id), the request value carry
+/ exactly 1 staking-rewards token named by the share asset name, and
+/ the compensation return exactly 1 (155-161, 201-220); every other
+/ action (Swap, AddLiquidity, WithdrawLiquidity) passes
+/ unconditionally (162) -- the trading invariants live in the sibling
+/ request validator, not here. The nine-conjunct conjunction
+/ (165-184) then requires: the compensation output address equals the
+/ request beneficiary (167); the tx validity end is strictly before
+/ the request deadline (169); the input's script hash equals the pool
+/ datum's stored request_hash (171); the request's token A policy id
+/ and asset name and token B policy id and asset name equal the pool
+/ datum's (173-179); the compensation output carries the expected
+/ datum (181); and the action is allowed (183) -- otherwise the whole
+/ validator fails (190-192).
+/
+/ Mapping: the spendingValidator combinator owns the boundary -- the
+/ spending purpose stated at the call site and the required-Just
+/ PoolDatum decode matching the source's expect Some + cast
+/ (pool.ak:27-28). The redeemer is boundary-invisible: no redeemer
+/ reaches the policy (KRD-15(4), (6)), so the single Evolve leg is
+/ unreachable, and a redeemer-blind policy is sound only if it holds
+/ for every redeemer the transaction could carry. The leg needs
+/ unsanctioned views end to end: the redeemer-carried request indices
+/ and tx input indexing (62-69), the output tail traversal (71), the
+/ per-asset quantity reads with the oil floors (114-135), the
+/ transaction.datums dict resolution (222-238), the address credential
+/ inspection (65-75), and the sha3_256/bytearray-concat share-asset-
+/ name derivation (utils.ak:155-171) -- all KRD-15(5) ledger
+/ traversal views, attested only on the pre-lock route; the in-policy
+/ action dispatch (148-163) is pre-lock route only (KRD-15(4)); and
+/ the deadline fence tx_validity_end < request_datum.deadline (169)
+/ sits on the validity END, while only the effective lower bound
+/ tx[`validity;`from] is a documented checked view (KRD-06) -- no
+/ upper-bound projection exists, so the fence is unspellable at either
+/ strictness (KRD-15(6); the CU-006 End-fence precedent), and the
+/ deadline itself is a field of the request datum read from another
+/ input, not of the pool datum. No signer check exists anywhere in the
+/ source, so tx`signatories has no source role, and no expressible
+/ [tx;datum] leg states any of the source's rules. Per the KRD-17
+/ ladder the policy therefore states no rule and fails closed: a 0b
+/ result rejects every spend (the CU-110/CU-128 pool posture). The
+/ obligation the Evolve leg owes is stated in the policy comments
+/ below and in the lane limitations, not approximated by a surrogate.
+/
+/ Net acceptance relation: strictly stronger than the source -- the
+/ artifact admits no spend, while the source admits agent evolve
+/ transactions that apply at least one well-formed, deadline-
+/ respecting, metadata-matching request -- each request input sitting
+/ at the stored request hash, compensated by an output to its
+/ beneficiary carrying the expected datum -- with no duplicated
+/ request index.
+/
+/ PoolDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares PoolDatum as
+/ constrType tag 0 with the five source components in source order
+/ (types.ak:23-36): requestHash (byte string in the ScriptHash role)
+/ and aPolicyId, aAssetName, bPolicyId, bAssetName (byte strings in
+/ the PolicyId/AssetName roles). Only PubKeyHash and POSIXTime field
+/ spellings are attested on the locked contract, and PoolDatum carries
+/ neither: the byte-string spellings are owned by the module record
+/ and the gaps are recorded in the lane limitations (the adjudicated
+/ CU-019/CU-103/CU-144 module convention; the CU-110 sibling unit,
+/ same datum name). No expressible leg reads any field, so they are
+/ declared for datum-shape fidelity only.
+/
+/ The four PoolConfig parameters have no locked statement: the locked
+/ combinator takes no validator parameter, and the KRD-19(3) default
+/ relocation into the datum record would reshape PoolDatum away from
+/ the source's five-field datum while every parameter consumer
+/ (validity_policy_id at 48, enforced_script_output_datum_hash at
+/ 142, treasury_holder_script_hash at 152, staking_rewards_policy_id
+/ at 208) sits in the inexpressible legs. No placeholder identity or
+/ byte-string literals exist on this surface (KRD-12, KRD-15(1),
+/ open decision). The parameters are recorded here as a gap -- not
+/ relocated, not instantiated, not left unresolved symbols (the
+/ CU-010/CU-128 PoolParams posture). The module constants
+/ request_oil_ada = 2_000_000 and agent_fee_ada = 2_000_000
+/ (constants.ak:2,5) are likewise consumed only inside
+/ flat_assets_from_value and are stated here as documentation only.
+
+imports:`PlutusV3`PoolDatumV1;
+
+/ Pure business logic receives checked TxInfo and PoolDatum values.
+/ The source's single redeemer leg (Evolve) has obligations with no
+/ common expressible conjunct, so no rule is stated and every spend
+/ rejects.
+poolLogic:{[tx;datum]
+  / Evolve obligations (pool.ak:42-94, 96-195): per the redeemer-
+  / carried request_indices, index transaction.inputs (62-69, absent
+  / index fails) and pair each request input with the matching
+  / compensation output past the pool's own first output (70-71, zip
+  / failing on a missing output). Resolve each request datum inline or
+  / from transaction.datums (113, 222-238); flatten both values with
+  / flat_assets_from_value (utils.ak:15-63) under oil floors
+  / request_oil_ada + agent_fee_ada (input) and request_oil_ada
+  / (output), each constant 2_000_000 (constants.ak:2,5); take the
+  / input's script payment credential as the actual validator hash
+  / (137); and set the expected compensation datum to
+  / config.enforced_script_output_datum_hash for script beneficiaries
+  / or NoDatum otherwise (139-146). Gate the action (148-163):
+  / ExtractTreasury pays only to config.treasury_holder_script_hash
+  / (152); AddStakingRewards requires an ada-sided pool
+  / (ada_policy_id == a_policy_id) with exactly 1 staking-rewards
+  / token named by the share asset name on both the request and the
+  / compensation (155-161, 201-220); Swap, AddLiquidity, and
+  / WithdrawLiquidity pass unconditionally (162). Then all nine
+  / conjuncts (165-184): output address == beneficiary; tx validity
+  / end (raw finite upper bound, utils.ak:135-148) strictly before
+  / the request deadline; input script hash == datum`request_hash;
+  / token A policy id and name and token B policy id and name equal
+  / the pool datum's; output datum == expected; action allowed --
+  / else fail (190-192). Outer conjuncts (88-93): no duplicated
+  / request index (60) and at least one parsed request.
+  / The redeemer itself, the request indices, the input/output/value
+  / traversals, the oil-checked quantity reads, the datums-dict
+  / resolution, the credential inspections, the sha3_256 share-asset-
+  / name derivation, the action dispatch, and the validity-end
+  / projection are all outside the locked contract (recorded gaps); a
+  / surrogate condition would state a rule the source does not make,
+  / so the policy states none.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's expect Some + PoolDatum cast
+/ (pool.ak:27-28) matches the required-Just decode; the trace at
+/ pool.ak:26 is diagnostic.
+compiledValidator:PlutusV3.spendingValidator[
+  PoolDatumV1.PoolDatum;
+  poolLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

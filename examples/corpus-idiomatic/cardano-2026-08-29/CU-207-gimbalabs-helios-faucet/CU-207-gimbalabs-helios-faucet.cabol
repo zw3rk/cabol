@@ -1,0 +1,156 @@
+      * unit-id: CU-207-gimbalabs-helios-faucet
+      * corpus-row: CC-0207
+      * source-repo: gimbalabs/ppbl-2024-helios-examples
+      * source-commit: 59037411336a80e8e48555a0b6173aa5ff55dddd
+      * source-path: contracts/faucet.hl
+      * source-sha256: aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-207-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-207-HELIOS-FAUCET.
+       AUTHOR. "W1-CU-207-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Gimbalabs PPBL-2024 Helios
+      * faucet (contracts/faucet.hl, spending validator "faucet").
+      * A token faucet: the datum states the per-withdrawal size
+      * and the faucet token's name; a Withdraw redemption pays
+      * tokens out to the sender while returning exactly one
+      * continuing faucet output that still carries the same
+      * datum inline.
+      *
+      * Datum (Constr 0, two positional fields):
+      *   0 withdrawal_amount   Int, the faucet tokens moved per
+      *                         withdrawal
+      *   1 faucet_token_name   ByteArray, the faucet token's
+      *                         token name
+      *
+      * Redeemer (Withdraw = Constr 0, two positional fields):
+      *   0 sender_pkh          PubKeyHash of the withdrawing user
+      *   1 access_token_name   ByteArray, the access token's
+      *                         token name
+      *
+      * Source policy (SPV trace labels preserved): exactly one
+      * continuing output locked by this validator's own hash and
+      * at least one output to sender_pkh (else SPV5); SPV1: the
+      * spent faucet-token quantity minus the continuing output's
+      * quantity equals withdrawal_amount; SPV2: the first output
+      * to the sender carries exactly withdrawal_amount faucet
+      * tokens; SPV3: it carries exactly 1 access token; SPV4:
+      * the continuing output's datum is inline and equals the
+      * spent datum; any other redeemer fails (SPV6).
+      *
+      * Deployment parameters: ACCESS_TOKEN_SYMBOL and
+      * FAUCET_TOKEN_SYMBOL are empty ByteArray placeholders
+      * ("#") in the corpus source, substituted with real
+      * 28-byte policy ids at deployment; kept as VALUE SPACES
+      * working-storage parameters per CBL-30 (no fabricated
+      * value, not left undeclared).
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required,
+      * redeemer dispatch, and the SPV6 wrong-redeemer
+      * rejection. Not restated, all needing output, value, or
+      * current-input introspection with no attested construct
+      * (the same gap class recorded for CU-005): the
+      * continuing-output and sender-output scans behind the
+      * SPV5 output-count gates (no output-address
+      * introspection, no current-validator-hash binding), the
+      * SPV1/SPV2/SPV3 per-asset value quantities, and the SPV4
+      * inline-datum read plus whole-record datum equality
+      * (CBL-25). The source requires no signature and no time
+      * fence, so no VALIDATE SIGNATURE/TIME-RANGE gate exists
+      * to restate. Lane 53 takes the fail-closed rung (CBL-28
+      * rung b): the Withdraw arm rejects, since accepting on
+      * the redeemer shape alone would authorize draining the
+      * faucet. Net acceptance relation (CBL-28, lane 53):
+      * strictly STRONGER than the source — the artifact accepts
+      * no spends, so every source-valid withdrawal rejects.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TOKEN-PARAMETERS.
+      *    The source's deployment-parameter policy symbols.
+      *    VALUE SPACES defers initialization: the compiler
+      *    rejects a VALUE literal narrower than the PIC X(28)
+      *    width (#151 VALUE-width check).
+          05 WS-ACCESS-TOKEN-SYMBOL PIC X(28) VALUE SPACES.
+          05 WS-FAUCET-TOKEN-SYMBOL PIC X(28) VALUE SPACES.
+       01 WS-WITHDRAW-BINDS.
+      *    Per-arm bind targets for the Withdraw redeemer
+      *    (FC05 convention). Bound to state the constructor's
+      *    two-field shape; the source checks that consume
+      *    them are recorded gaps (see banner).
+          05 WS-SENDER-PKH        PIC X(28).
+          05 WS-ACCESS-TOKEN-NAME USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (scan; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe FaucetDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just FaucetDatum (Constr 0, two fields)
+             03 FAUCET-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 WITHDRAWAL-AMOUNT USAGE INTEGER.
+                04 FAUCET-TOKEN-NAME
+                   USAGE DATA. *> variable-length bytes
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-FAUCET.
+      *
+      *    The faucet datum is required (Helios: typed datumIn
+      *    argument); the redeemer then drives the policy.
+      *
+           IF FAUCET-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 (WS-SENDER-PKH, WS-ACCESS-TOKEN-NAME)
+      *    Withdraw (lane 53 fail-closed, CBL-28 rung b). Source
+      *    also requires (SPV1-SPV5; all needing output, value, or
+      *    current-input introspection, gaps per the banner):
+      *    exactly one continuing output at this validator's own
+      *    address, at least one output to the sender, the
+      *    faucet-token quantity drawn down by exactly
+      *    WITHDRAWAL-AMOUNT, the sender's output carrying exactly
+      *    WITHDRAWAL-AMOUNT faucet tokens and exactly 1 access
+      *    token, and the continuing output's inline datum equal to
+      *    the spent datum. Accepting on the redeemer shape alone
+      *    would authorize draining the faucet, so the arm rejects.
+                     REJECT BECAUSE
+                         "WITHDRAW CHECKS CANNOT BE VERIFIED"
+                  WHEN OTHER
+                     REJECT BECAUSE "WRONG REDEEMER"
+               END-EVALUATE
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-207-HELIOS-FAUCET.

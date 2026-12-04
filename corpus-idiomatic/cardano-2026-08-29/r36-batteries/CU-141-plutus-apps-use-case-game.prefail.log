@@ -1,0 +1,28 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-141-plutus-apps-use-case-game.prefail.log
+unit: CU-141-plutus-apps-use-case-game  corpus-row: CC-0141
+oracle: {"blob_sha": "47da38447e11997a5194d930e807b3d41ea88aff", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend game (Game/Alonzo.hs): sha2_256 guess equality (:123-125) inexpressible, policy fails closed (0b); PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_94_7572
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-wrong-guess  expect=reject
+  why: source isGoodGuess rejects: sha2_256 of the wrong guess differs from secretHash (Game/Alonzo.hs :123-125); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+row reject-empty-guess  expect=reject
+  why: source isGoodGuess rejects: empty guess hash mismatch (Game/Alonzo.hs :123-125); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+row reject-int-redeemer  expect=reject
+  why: source rejects: non-bytes redeemer cannot satisfy the digest equality (Game/Alonzo.hs :123-125); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+row accept-good-guess  expect=accept
+  why: source accepts: sha2_256 of the ClearString guess equals the HashedString datum digest, the whole policy isGoodGuess (Game/Alonzo.hs:119-125); the source ignores the context entirely (:121); artifact rejects: 0b fail-closed body
+  default=reject o1=reject MISMATCH
+  encode: 
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-good-guess mismatch (default=reject o1=reject)

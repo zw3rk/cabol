@@ -1,0 +1,96 @@
+' unit-id: CU-107-opshin-example-nft-marketplace-validator
+' corpus-row: CC-0107
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/nft_marketplace_validator.py
+' source-sha256: fe7c23baefdea5f90a5f935f8f0c64d47d0ede1591c01f334d353fbab30d31e4
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0107-adabasic
+' reviewer: queued
+
+' OpShin NFT marketplace validator (examples/smart_contracts/
+' nft_marketplace_validator.py, spending validator): one listed NFT
+' sale UTxO whose datum is a triple of the sale price Value, the
+' seller Address, and the cancel PubKeyHash (NftMarketplaceDatum,
+' :11). The redeemer is a plain int with named constants Buy = 0 and
+' Cancel = 1 (:7-9). Buy requires a payment output at the seller
+' address carrying exactly the price Value and an inline datum equal
+' to the listing's own input reference (has_valid_payment, :14-26,
+' applied at :42); Cancel requires the cancel key's signature
+' (:43-45).
+
+' Expressible subset, mapped: the Spending-purpose assert (:32-35) is
+' the SPENDING CONTEXT line (LD-A3 binds the spent UTxO and rejects a
+' non-Spending purpose there, covering the source's own_input binding
+' at :33); own_datum_unsafe (:37) is the typed DIM (a missing or
+' malformed datum rejects at the DIM, CU-112 mapping). The Cancel leg
+' is the sanctioned typed membership (ABA-15): CancelKey is a
+' PubKeyHash, so signature membership is direct.
+
+' Fail-closed leg (ABA-22(b)): has_valid_payment needs output
+' iteration (ABA-13), output-address and output-Value access with
+' data equality (:20), and inline output-datum access compared as
+' Data against the own input reference (:22-24); none exists on this
+' surface (ABA-08, ABA-20), and accepting an unverified buy would let
+' the listed NFT be consumed without the verified payment, so Buy
+' rejects. Price and Address stay in the datum type (they are the
+' source's fields) but are never read here: their only consumer,
+' has_valid_payment, is the fail-closed leg.
+
+' Redemer-label note: the source redeemer is an int, not a variant
+' union; the bare SELECT CASE REDEEMER (LD-A4, the only sanctioned
+' redeemer binding) has no attested numeric case label; the CASE arms below spell the source's constant names (Int arithmetic spells per probe ABA-20-let-arith.abas)
+' (Buy = 0, Cancel = 1,
+' :8-9), and CASE ELSE mirrors the source's assert False "Invalid
+' redeemer" (:46-47) for every other value.
+
+' Schema note: USES NftListingDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern, CU-105 precedent; no
+' schema products resolve at this base). Shape mirrors the source
+' datum (NftMarketplaceDatum, :11): Price Value, Address Address,
+' CancelKey PubKeyHash.
+
+' Net acceptance relation: strictly stronger overall. The Buy leg is
+' strictly stronger (the artifact rejects all buys; the source
+' accepts ones meeting has_valid_payment, :14-26 and :41-42). The
+' Cancel leg is neither weaker nor stronger (both accept exactly when
+' the datum decodes and the cancel key signs, :43-45, modulo the
+' stand-in datum module). Non-Spending purposes and redeemers outside
+' Buy/Cancel reject in both (SPENDING CONTEXT per LD-A3; :46-47 and
+' CASE ELSE).
+
+CONTRACT FamilyOpshinNftMarketplace
+TARGET PlutusV3
+USES NftListingDatumV1
+
+VALIDATOR Marketplace
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the listing datum mirrors the source's
+    ' own_datum_unsafe (:37); a missing or malformed datum rejects
+    ' here, before any redeemer arm.
+    DIM Listing AS NftListingDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Buy
+            ' has_valid_payment (:14-26, applied at :42) needs
+            ' output scanning, output-address/Value data equality,
+            ' and inline output-datum identity against the own
+            ' input; fail closed rather than authorize the
+            ' unverified sale.
+            REJECT "buy payment cannot be verified"
+        CASE Cancel
+            ' The source requires the cancel key's signature (:43-45) —
+            ' unreached intent (the unit refuses with [ABAS-E2288] at
+            ' line 74, so no artifact ships); intended record, unshipped.
+            REQUIRE Listing.CancelKey IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' The source's own else-arm (:46-47) fails unknown
+            ' redeemers.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

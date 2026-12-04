@@ -1,0 +1,145 @@
+% unit-id: CU-235-imperator-proof-of-concept-contracts
+% corpus-row: CC-0235
+% source-repo: OpShin/imperator
+% source-commit: d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2
+% source-path: examples/validator/validator.pluto
+% source-sha256: 177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0235-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Imperator proof-of-concept validator (source validator.pluto, a single
+% line, hash-verified with `shasum -a 256` this session: matches the pinned
+% 177b2b48...87073). The pinned file is the imperator compiler's Pluto
+% output, not hand-written source: the repo README names imperator "A proof
+% of concept imperative language for writing Plutus Smart Contracts"
+% (README.md:4) whose compiler "compiles into the following (rather
+% unwieldy) pluto code" (README.md:60). The same-directory twin
+% examples/validator/validator.imp (validator.imp:1-17) is the
+% human-readable program, read at the same pinned commit for dependency
+% facts (the CU-085 sibling-citation practice); its policy
+% (validator.imp:1-15): main := function(pkh, _, ctx); tx_info :=
+% fields(ctx)[0]; tx_sigs := fields(tx_info)[7]; a loop counts signatories
+% equal to pkh by Data equality into valid_sigs; if valid_sigs < 1 it
+% traces "beneficiary sig missing" and errors, else returns (). The pinned
+% .pluto is the compiled form of exactly this program.
+%
+% The compiled form, construct by construct (source validator.pluto:1).
+% (0) The compiler's standard program wrapper dispatches on the
+% entrypoint-name bytestring: on 0x6d61696e = "main" it runs the validator
+% body, on any other name it traces "VNI" into Error. The README's own
+% showcase output carries the identical wrapper (README.md:60-63), so the
+% wrapper is compiler ABI, not contract policy - and the source line's
+% tail applies the wrapper to "main" itself, making the VNI arm dead code
+% for this program. On this surface entry selection is export_validator/1
+% (CLG-03); the wrapper is recorded, not translated (A2).
+% (1) The three lambda-bound Data arguments are the Pluto validator ABI
+% datum, redeemer, script context (the twin names them pkh, _, ctx,
+% validator.imp:1); the environment-name hex literals decode as
+% 0x706b68 = "pkh" (the datum), 0x5f = "_" (the redeemer, never read),
+% 0x637478 = "ctx", 0x74785f696e666f = "tx_info",
+% 0x74785f73696773 = "tx_sigs", 0x736967 = "sig",
+% 0x76616c69645f73696773 = "valid_sigs". (2) The positional decodes:
+% tx_info = index 0 of SndPair(UnConstrData ctx), tx_sigs = index 7 of
+% SndPair(UnConstrData tx_info) - the signatory list (the twin's tx_sigs,
+% V1 TxInfo field 7), via an inlined at-index helper carrying an "OOB"
+% trace-Error guard, inlined twice. (3) The counting loop binds sig :=
+% HeadList, traces "checking sig", and on EqualsData(sig, pkh) traces
+% "sig valid" and increments valid_sigs; the final test valid_sigs <i 1
+% traces "beneficiary sig missing" and errors, else the result is ().
+%
+% Mapping. (1) The positional product decodes - ctx field 0 (tx_info) and
+% tx_info field 7 (the signatory list) - become the schema-checked clause
+% head's bindings (CLG-04): the head schema checks the context tag and
+% arity, the Spending wrapper, and the TxInfo tag and 16-field arity
+% completely (LD-D1), so the hand at-index helper and its "OOB" guard
+% cannot arise on this surface - a decode mismatch is ordinary clause
+% failure (CLG-03). (2) The count-then-threshold leg - count of
+% signatories satisfying EqualsData(sig, pkh), threshold count >= 1 - is
+% logically membership of the beneficiary key in the signatory list (a
+% fixed key counted over a list is >= 1 iff present; duplicates only
+% inflate the count and the threshold is 1), so it maps onto the imported
+% tx_signer/2 relation (CLG-06) with its traversal bound declared
+% (CLG-13, fixture:7). count/2 is deliberately not used, keeping the
+% artifact on the locked fixture's own aggregate-free surface (count/2 is
+% pre-lock attested only, CLG-11 caveat); the equivalence keeps acceptance
+% unchanged. (3) The six trace messages ("VNI", "found sigs", "checking
+% sig", "sig valid", "beneficiary sig missing", "OOB") are
+% instrumentation with no acceptance effect - no trace spelling exists on
+% any .clog code line (CU-231 sweep precedent) - recorded, not silenced
+% (A2). The explicit Error () rejection is no-solution rejection here
+% (LD-D1): a failing tx_signer goal leaves the clause without a solution,
+% the ordinary-failure rejection path (CLG-03).
+%
+% Purpose (spending). The twin's three-argument function over (datum,
+% redeemer, ctx) (validator.imp:1) and the same-directory artifacts - the
+% PlutusScriptV1 validator.plutus whose constants include "main" and the
+% trace strings, and the script address validator.addr - pin the
+% spending-validator reading; any non-Spending purpose is ordinary clause
+% failure of the spending_script head (LD-D1, CLG-03).
+%
+% Datum shape (the one deviation). The source datum is a single Data
+% value - the beneficiary key hash as Data, compared by EqualsData
+% (source =d) against the signatories - while this surface's datum
+% payloads are constructor compounds only (CLG-15: datum schemas come
+% only from imported datum modules; the CU-231 campaign-wide sweep: zero
+% bare-variable payloads in any artifact's just() position). The imported
+% datum module imperator_datum_v1 therefore carries the datum as the
+% one-field product imperator_datum(Beneficiary), Beneficiary typed
+% payment_key_hash (the CU-038/CU-231 convention); datum schema modules
+% are not yet resolvable products at the base commit
+% (accepted-pending-route, A6, CLG-15). This is the CU-141 shape
+% coarsening with CU-231's recorded wording: the wrap changes the datum
+% ABI, not the policy. Net acceptance relation (CLG-17): the whole
+% on-chain policy is expressible, so the posture is rung (a), the
+% faithful one-clause translation - on the wrapped datum shape neither
+% weaker nor stronger than the source (the same single membership leg
+% over the same operand pair); on the source's own bare-Data encoding
+% strictly stronger (a bare Data datum fails the wrapped head where the
+% source conditionally accepts), and nothing is accepted where the source
+% rejects. The CU-148 alternative (ignored datum plus a
+% deployment-placeholder pkh fact) is refused on trust-model grounds: the
+% key is the datum the locker chooses per output, and freezing it at
+% deployment or dropping it to an ignore would change who can authorize
+% the spend; rung (a) is available, so CLG-17 requires it.
+%
+% Skeleton notes (CLG-02): the datum module imperator_datum_v1 is
+% imported for the head's datum shape (see the datum-shape note above);
+% traversal_bound/2 is declared because the single body goal enumerates
+% signatories (fixture:7, CLG-13); no LD-D3 directives are declared - the
+% body defines no user-defined relations and the imported relation
+% carries its own contract (LD-D3); no redeemer tag facts are kept - the
+% redeemer is never read in either spelling (twin `_` at validator.imp:1,
+% compiled 0x5f at source :1). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects the
+% locked fixture surface (style guide read-first item 1, HARNESS.md
+% baseline 2026-09-22); per the work order this lane ran no builds,
+% parsers, or compilers - the controller verifies.
+
+:- module(cu235_imperator_proof_of_concept_contracts, [beneficiary_signed/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(imperator_datum_v1).
+
+:- plutus(v3).
+:- export_validator(beneficiary_signed/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator
+% (CLG-04): the datum-borne beneficiary key binds in the head and flows
+% into the imported signer relation - the fixture's tx_signer leg
+% (fixture:18) minus the deadline leg this source does not have.
+% _Redeemer and _TxOutRef are named ignores, schema-checked completely
+% (LD-D1, CLG-05). Acceptance is exactly the source's single leg: the
+% datum's beneficiary key signs the spending transaction.
+beneficiary_signed(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(imperator_datum(Beneficiary)))
+    )
+) :-
+    tx_signer(TxInfo, Beneficiary).

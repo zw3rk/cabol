@@ -1,0 +1,177 @@
+[
+  {
+    "path": "NATIVE-SLOT-REQUEST.json",
+    "bytes": 751,
+    "sha256": "ee7ecab22bbb0307580bb406852034d1145230f266e571dda450e5351f82c593"
+  },
+  {
+    "path": "CHECKPOINT.md",
+    "bytes": 1377,
+    "sha256": "68628f10070371f97767f0227736d85bd07a2ee113d059a959312d20227c764d"
+  },
+  {
+    "path": "construction-boundary-trace.json",
+    "bytes": 15724,
+    "sha256": "caee085d08cf6a1385f38618eec9611ec5023240ef39bcbe2e66459622033288"
+  },
+  {
+    "path": "nested-source-inputs.json",
+    "bytes": 714,
+    "sha256": "4fd645cce44c3fc12278a484c1bdad370020a09b265979aa8331e7bffc9f9122"
+  },
+  {
+    "path": "run_nested_source_control.py",
+    "bytes": 1787,
+    "sha256": "97ed8fcf975f062a496c875d2fd497ec17e5459197721049a4fed26ca619e99b"
+  },
+  {
+    "path": "controller_check_nested.py",
+    "bytes": 2393,
+    "sha256": "e063889fcf31f97ef5fe93213c65d2bed70f4289af812b459701f79996ba0d4f"
+  },
+  {
+    "path": "controller-nested-ownership-results.json",
+    "bytes": 5724,
+    "sha256": "691bfb2cf1df3a1a06e76ffec8a6ba17b20305585a63a8c8a9d83717f49f2cf4"
+  },
+  {
+    "path": "nested-native-results.json",
+    "bytes": 8976,
+    "sha256": "8c0f8313b55fde78a6c660906176cd33c797505e96892b63b9e86f131090c3f3"
+  },
+  {
+    "path": "original.cabol",
+    "bytes": 1041,
+    "sha256": "3267a13c2923627f243486758d20df067efe73345bb162d1d2f2b2bbbdffe317"
+  },
+  {
+    "path": "terminal-loop.cabol",
+    "bytes": 1022,
+    "sha256": "17c866e42bd517c0c3d20e9135593756319bb269e6bf1c8a3433e66e277c6fe4"
+  },
+  {
+    "path": "nested-if.cabol",
+    "bytes": 1085,
+    "sha256": "6f65fa76ca1ad2c4a02f762bde209240cb6bc91b37ab5dccc792f32b2036256b"
+  },
+  {
+    "path": "nested-native/6cd/nested-if.stderr",
+    "bytes": 438,
+    "sha256": "93561b506eaa0a9f408f99881cc307549b9d351c7ee310019f9cb5f2074e9cf3"
+  },
+  {
+    "path": "nested-native/6cd/nested-if.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nested-native/6cd/nested-if.uplc",
+    "bytes": 5468,
+    "sha256": "8b3220b805825b141287028833d26a0c563c7d7e8faf3bf1e3630aa5025d8836"
+  },
+  {
+    "path": "nested-native/6cd/nested-if.uplc.map",
+    "bytes": 5541,
+    "sha256": "a89d1bd6632296680743ab9ef7df367e351a253f86950ff301720c9d44be2c32"
+  },
+  {
+    "path": "nested-native/6cd/original.stderr",
+    "bytes": 435,
+    "sha256": "1bf0c2fd983c1a1e1dea9532ec45750afa6e4027b92d34965e2283ec86f089cf"
+  },
+  {
+    "path": "nested-native/6cd/original.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nested-native/6cd/original.uplc",
+    "bytes": 5160,
+    "sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+  },
+  {
+    "path": "nested-native/6cd/original.uplc.map",
+    "bytes": 5291,
+    "sha256": "dfea42a62ff2c0cff83f63ba5083115937c2ed0270d347bec9ce5fe50d4bf512"
+  },
+  {
+    "path": "nested-native/6cd/terminal-loop.stderr",
+    "bytes": 450,
+    "sha256": "e9d74cc17f23562d7bcbca1958bbce9ebe1360fd553a51fcf3b3a4ddc2e62c55"
+  },
+  {
+    "path": "nested-native/6cd/terminal-loop.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nested-native/6cd/terminal-loop.uplc",
+    "bytes": 5160,
+    "sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+  },
+  {
+    "path": "nested-native/6cd/terminal-loop.uplc.map",
+    "bytes": 5301,
+    "sha256": "41f1ec17d119c0e38c2ec270bd3b4f0a0cf41204baa7bf73e5d3e5b6d79bfbfe"
+  },
+  {
+    "path": "nested-native/c57/nested-if.stderr",
+    "bytes": 438,
+    "sha256": "f9e7d6f2b2ac82fadda9ce1374556d5e6f2b23eb5de812d807e9c6ee5214fe77"
+  },
+  {
+    "path": "nested-native/c57/nested-if.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nested-native/c57/nested-if.uplc",
+    "bytes": 5468,
+    "sha256": "8b3220b805825b141287028833d26a0c563c7d7e8faf3bf1e3630aa5025d8836"
+  },
+  {
+    "path": "nested-native/c57/nested-if.uplc.map",
+    "bytes": 5541,
+    "sha256": "d0d2c5ee0a4a163f15446fb4d683e01c909b771d01effcbf12ddbf2c82dd91dd"
+  },
+  {
+    "path": "nested-native/c57/original.stderr",
+    "bytes": 435,
+    "sha256": "cb59c4466b9f6f9474171f3c5869bc4e4fddcdc37659939d0b583e8adbc1808f"
+  },
+  {
+    "path": "nested-native/c57/original.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nested-native/c57/original.uplc",
+    "bytes": 5160,
+    "sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+  },
+  {
+    "path": "nested-native/c57/original.uplc.map",
+    "bytes": 5291,
+    "sha256": "899b22df1ce825cda444ab12f4938875d006de9dbed75196bb2c8d04292a19b6"
+  },
+  {
+    "path": "nested-native/c57/terminal-loop.stderr",
+    "bytes": 450,
+    "sha256": "47200247ab5d5fca33dab8690a12908f76a876a01ac8d16d6ee617524a1bb310"
+  },
+  {
+    "path": "nested-native/c57/terminal-loop.stdout",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "nested-native/c57/terminal-loop.uplc",
+    "bytes": 5160,
+    "sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+  },
+  {
+    "path": "nested-native/c57/terminal-loop.uplc.map",
+    "bytes": 5301,
+    "sha256": "a428a3985a5e438a511a106dca688101dd7b8f69dae87c6440479e286b72ba4f"
+  }
+]

@@ -1,0 +1,466 @@
+      * unit-id: CU-131-littercoin
+      * corpus-row: CC-0131
+      * source-repo: lley154/littercoin
+      * source-commit: 1e5a9a71d27d493292766601f76a2118124a4fac
+      * source-path: src/lcValidator.hl
+      * source-sha256: 85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0131-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Littercoin spending validator
+      * (src/lcValidator.hl): a thread-token state machine for the
+      * Littercoin donation/reward system. Exactly one UTxO stays
+      * locked at the validator address carrying the thread token
+      * (1 x "Thread Token Littercoin" under TT_MPH); its inline
+      * datum is {adaAmount, lcAmount}. Three redeemer arms:
+      *   AddAda: a donation increases the locked lovelace by at
+      *     least minAda; the tx mints exactly
+      *     (newAda - oldAda) / 1000000 "Donation Rewards
+      *     Littercoin" tokens.
+      *   Mint: the owner mints littercoin; the locked lovelace
+      *     and adaAmount are unchanged; exactly lcDatumAmt
+      *     "Littercoin" tokens are minted with
+      *     0 < lcDatumAmt < newAdaAmount.
+      *   Burn{pkhBA, tnBA}: a merchant redemption burns
+      *     littercoin and withdraws burnQty x (adaAmount /
+      *     lcAmount) lovelace to the merchant address named by
+      *     the redeemer, paying the merchant token (MERCHANT_MPH,
+      *     tnBA) and minAda in a first output and the withdraw
+      *     amount in a second.
+      *
+      * Source datum (Helios struct Datum, lcValidator.hl:3-10):
+      * the pinned Helios 0.12.12 compiler encodes a multi-field
+      * struct as a bare list [Int, Int], adaAmount then lcAmount.
+      * The repo's own deploy/lc-datum-init.json is exactly that
+      * list, {"list":[{"int":2000000},{"int":2}]}, written by
+      * src/deploy-val.js:7,24 from
+      * evalParam("LC_DATUM").data.toSchemaJson(); the vendored
+      * src/helios.js agrees (Struct._toUplcData -> ListData for
+      * multi-field structs, 13145-151; StructStatement.toIR
+      * isConstr=false, 21923-40, with unListData tuple-field
+      * getters, 21779-806). No locked list-datum spelling exists
+      * (CBL-26), so the datum decode is inexpressible on this
+      * surface and every arm fails closed keyed to that gap
+      * (CBL-28(b); recorded gaps and net relation below). Source
+      * redeemer (enum Redeemer, 12-19): constructor indices
+      * pinned by the repo's own deploy/redeemer-val-add-ada.json
+      * (constructor 0, no fields), redeemer-val-mint.json (1, no
+      * fields) and redeemer-val-burn.json (2, bytes fields
+      * pkhBA, tnBA); the enum is genuinely Constr 0/1/2 in
+      * 0.12.12 (unConstrData member dispatch, helios.js
+      * 24393-442).
+      *
+      * Source constants (lcValidator.hl): minAda 2000000 (21);
+      * thread token TT_MPH #7cde2c528ab729454520b42c6116f67e312f-
+      * 15c004452cca40a493fd, name "Thread Token Littercoin",
+      * ttVal = 1 of that asset class (25-31); littercoin LC_MPH
+      * #1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04,
+      * name "Littercoin" (34-39); rewards REWARDS_MPH
+      * #8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33,
+      * name "Donation Rewards Littercoin" (42-47); merchant
+      * MERCHANT_MPH
+      * #10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686
+      * (50-51); owner OWNER_PKH
+      * #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682
+      * (54-55). Each is a WORKING-STORAGE literal below with its
+      * UTF-8 name bytes spelled in hex.
+      *
+      * Source policy (main, 57-162; the Helios trace labels
+      * "LCV1".."LCV23" are kept as the comment markers of the
+      * legs): the census txOutputs = tx.outputs_locked_by(vHash)
+      * and the inline-datum decode of txOutputs.head repeat in
+      * every arm (length 1 else "LCV5"/"LCV12"/"LCV23"; Inline
+      * else "LCV4"/"LCV11"/"LCV22").
+      *   AddAda (65-88): delta = outDat.adaAmount -
+      *     datum.adaAmount (70); rewardsMintVal = rewards x
+      *     (delta / 1000000), floor division (72); value locked
+      *     at vHash == ttVal + lovelace(outDat.adaAmount)
+      *     ("LCV1", 79); delta >= minAda ("LCV2", 80); tx.minted
+      *     == rewardsMintVal ("LCV3", 81).
+      *   Mint (89-116): adaDatumAmt == 0 ("LCV6", 105); value
+      *     locked at vHash == ttVal + lovelace(outDat.adaAmount)
+      *     ("LCV7", 106); tx.minted == lc x (outDat.lcAmount -
+      *     datum.lcAmount) ("LCV8", 107); owner signature
+      *     ("LCV9", 108); 0 < lcDatumAmt < outDat.adaAmount
+      *     ("LCV10", 109).
+      *   Burn (117-160): adaDatumAmt = datum.adaAmount -
+      *     outDat.adaAmount (122); lcDatumAmt = datum.lcAmount -
+      *     outDat.lcAmount (124); ratio = datum.adaAmount /
+      *     datum.lcAmount (get_ratio, 7-9, 126); adaWithdraw =
+      *     lcDatumAmt x ratio (127); outDat.adaAmount >= minAda
+      *     ("LCV13", 145); adaWithdraw >= minAda ("LCV14", 146);
+      *     adaDatumAmt == adaWithdraw ("LCV15", 147); tx.minted
+      *     == lc x lcDatumAmt x (-1) ("LCV16", 148); two or more
+      *     outputs to the merchant pkh ("LCV17", 149); merchant
+      *     output 0 == minAda + 1 x (MERCHANT_MPH, tnBA) ("LCV18",
+      *     150); merchant output 1 == lovelace(adaWithdraw)
+      *     ("LCV19", 151); value locked at vHash ("LCV20", 152);
+      *     owner signature ("LCV21", 153).
+      *
+      * Expressibility basis: the shipped V3 ScriptContext probe
+      * CALL table (src/cps/transform.ml dispatch table at the
+      * base pin) is the shipped intrinsic catalogue (CU-040
+      * round-1 F-1 basis); every spelled leg uses shipped
+      * spellings only (CBL-28(a)): censuses
+      * (count-tx-outputs-at-script), per-asset value sums
+      * (sum-output-value-at-script; the empty-literal lovelace
+      * idiom of CU-040), pubkey-keyed totals
+      * (value-paid-to-pubkey) and the owner signature (VALIDATE
+      * SIGNATURE). The shipped inline-datum probe
+      * read-output-datum-field-int is unexercised on this
+      * source: it asserts an inline OutputDatum and then applies
+      * unConstrData to the payload (base-pin
+      * transform_v3_helpers.ml,
+      * bounded_read_output_datum_field_lookup), and the payload
+      * here is a bare list, so it errors instead of decoding
+      * (datum-shape gap below); the datum-decode legs are
+      * recorded, not spelled (CBL-28(b)). Helios Int + - * / and
+      * CABOL COMPUTE both lower division to the Plutus
+      * divideInteger builtin, so delta / 1000000 and get_ratio
+      * would keep the source's floor semantics if a list-datum
+      * spelling ships.
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - Spending/continuing datum wire shape (the binding
+      *     gap): the struct Datum is a Helios-0.12.12 bare list
+      *     [Int, Int] (banner), and the locked surface has no
+      *     list-datum spelling (LOCK and CBL-09 sanction only
+      *     TAG n positional datum declarations), so neither the
+      *     spent datum (LC-DATUM below, kept as an unexercised
+      *     positional comment of the field order) nor the
+      *     continuing-output datum (read-output-datum-field-int
+      *     errors on a list payload) can be decoded. Every leg
+      *     whose comparand is datum-decoded is recorded in the
+      *     arm comments, not spelled; each arm enforces its
+      *     decode-independent legs and then fails closed keyed
+      *     to exactly this gap (CBL-28(b)).
+      *   - Whole-Value equality legs: the source == legs on
+      *     tx.value_locked_by(vHash) ("LCV1"/"LCV7"/"LCV20") and
+      *     on tx.minted ("LCV3"/"LCV8"/"LCV16") pin the exact
+      *     multi-asset Value; no whole-Value probe exists (the
+      *     probes read per-asset quantities only) and these
+      *     legs' comparands are datum-decoded, so beside the
+      *     spelled per-asset thread-token subset of
+      *     "LCV1"/"LCV7"/"LCV20" they sit inside the datum-shape
+      *     gap above (the same per-asset residual CU-113
+      *     recorded for its spelled subset).
+      *   - Burn merchant payout shape ("LCV17"/"LCV18"/"LCV19"):
+      *     no probe counts outputs to a pubkey
+      *     (count-tx-outputs-at-address-with-lovelace-at-least
+      *     compares FULL Address bytes, which cannot be derived
+      *     from the redeemer's bare pkhBA on this surface) and
+      *     none indexes outputs by pubkey, so the count >= 2
+      *     census and the exact values of the first two merchant
+      *     outputs cannot be restated. The expressible subset -
+      *     merchant token total >= 1 via value-paid-to-pubkey
+      *     (implied by every source-accepted transaction) - is
+      *     enforced; the merchant lovelace floor (minAda +
+      *     adaWithdraw) is datum-decoded and sits inside the
+      *     datum-shape gap above, as does the payout shape
+      *     itself: the per-output pinning is the payout shape
+      *     this redeemer authorizes, and accepting on aggregates
+      *     alone would authorize unverified merchant payouts.
+      *   - WS-OWN-HASH: a spending validator has no self-hash
+      *     binding on this surface (the source's
+      *     ctx.get_current_validator_hash, 60); the CU-084/CU-040
+      *     disclosed-placeholder spelling (CBL-30(3)) defers the
+      *     28-byte hash to deployment. If unresolved, the
+      *     censuses read 0 and every arm rejects - a narrow
+      *     recorded gap, not a blanket introspection gap.
+      *   - Burn redeemer bind: tnBA is bound to PIC X(32);
+      *     token names longer than 32 bytes truncate at the bind
+      *     (recorded bound; the deploy sample uses 3 bytes).
+      *
+      * Net acceptance relation (CBL-28): against the source's
+      * real wire the artifact is total (reject) on all three
+      * arms - strictly stronger than the source everywhere -
+      * because the datum payload is a Helios-0.12.12 bare list
+      * and no locked spelling decodes one: each arm enforces
+      * its decode-independent legs (census; thread-token
+      * continuation; owner signature; Burn merchant token
+      * floor), then fails closed keyed to the datum-shape gap
+      * (CBL-28(b)), so no arm accepts any transaction,
+      * source-accepted included. There are no fail-open
+      * corners: the whole-Value and merchant-shape residuals
+      * above are recorded surface gaps behind the binding
+      * datum-shape gap (the round-1 artifact's payload-tag
+      * "fail-open corner" was unreal - a list payload errors
+      * the decode probe rather than passing a wrong-tag
+      * read). The unsigned/undatumed paths the source rejects
+      * reject here too (spent datum required; unknown
+      * redeemer constructors reject). Non-spending purposes
+      * reject at the TAG 1 boundary (LD-C3; the locked tagged
+      * LINKAGE carries no SCRIPT-PURPOSE, CBL-04).
+      *
+      * Non-policy source scaffolding (not translated): the
+      * deployment constants LC_DATUM and VAL_*_REDEEMER
+      * (167-174; the Burn sample {#1a2b3c, #1a2b3c} matches
+      * deploy/redeemer-val-burn.json) and the trace emission
+      * itself.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-131-LITTERCOIN.
+       AUTHOR. "W3-CU-0131-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash: a spending validator
+      *    has no self-hash binding, so the deployer substitutes
+      *    the 28-byte hash for the placeholder at deployment
+      *    (CBL-30(3)). VALUE SPACES defers initialization: the
+      *    compiler rejects a VALUE literal narrower than the
+      *    PIC X(28) width (CU-084 round-1 #151).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *
+      *    Pinned policy constants (source 21-55).
+       01 WS-POLICY-CONSTANTS.
+          05 WS-MIN-ADA         PIC S9(18) USAGE COMP-5 VALUE 2000000.
+          05 WS-TT-MPH          PIC X(28) USAGE BYTE-STRING
+              VALUE x"7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd".
+          05 WS-TT-NAME         PIC X(23) USAGE BYTE-STRING
+              VALUE x"54687265616420546f6b656e204c6974746572636f696e".
+          05 WS-LC-MPH          PIC X(28) USAGE BYTE-STRING
+              VALUE x"1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04".
+          05 WS-LC-NAME         PIC X(10) USAGE BYTE-STRING
+              VALUE x"4c6974746572636f696e".
+          05 WS-REWARDS-MPH     PIC X(28) USAGE BYTE-STRING
+              VALUE x"8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33".
+          05 WS-REWARDS-NAME    PIC X(27) USAGE BYTE-STRING
+              VALUE x"446f6e6174696f6e2052657761726473204c6974746572636f696e".
+          05 WS-MERCH-MPH       PIC X(28) USAGE BYTE-STRING
+              VALUE x"10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686".
+          05 WS-OWNER-PKH       PIC X(28) USAGE BYTE-STRING
+              VALUE x"b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682".
+      *
+      *    Empty ADA selectors for the value probes (lovelace).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *
+      *    Burn redeemer bind targets (FC05 pattern); BURN-TN
+      *    width is the recorded 32-byte bound (see banner).
+       01 WS-BIND-BURN.
+          05 BURN-PKH           PIC X(28) USAGE PAYMENT-KEY-HASH.
+          05 BURN-TN            PIC X(32) USAGE BYTE-STRING.
+      *
+      *    Scratch receivers (CBL-21). WS-DECODE/WS-VALUE and
+      *    WS-ARITH back the datum-decode legs recorded (not
+      *    spelled) in the arm comments - unexercised until a
+      *    list-datum spelling ships on this surface.
+       01 WS-CENSUS.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-DECODE.
+          05 WS-OUT-ADA         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LC          PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TT-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MERCH-TOKEN     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MERCH-LOVELACE  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-ARITH.
+          05 WS-ADA-DELTA       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LC-DELTA        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RATIO           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-WITHDRAW    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-EXPECT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MERCH-NEED      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census/value probes)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (value-of-mint-asset)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer = AddAda | Mint | Burn{pkhBA, tnBA}; constructor
+      * indices pinned by deploy/redeemer-val-*.json (banner).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just Datum. On the real wire the
+      * payload is the source struct Datum as Helios 0.12.12
+      * encodes it: a bare list [Int, Int]
+      * (deploy/lc-datum-init.json; src/helios.js
+      * Struct._toUplcData -> ListData). No locked list-datum
+      * spelling exists (CBL-26), so this TAG 0 declaration is
+      * kept purely as an unexercised positional comment of the
+      * source field order (adaAmount, lcAmount) - it is never
+      * decoded; every arm fails closed keyed to this gap
+      * (CBL-28(b)).
+             03 LC-DATUM       USAGE DATA TAG 0 OPTIONAL.
+                04 ADA-AMOUNT  USAGE INTEGER.
+                04 LC-AMOUNT   USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-LITTERCOIN.
+      *
+      *    The spending datum is required (Helios decodes the
+      *    typed datum before the body; a missing or malformed
+      *    datum aborts evaluation). The redeemer constructor
+      *    dispatches the arm; the census repeats per arm exactly
+      *    as in the source, and the datum decode is the recorded
+      *    gap every arm fails closed on (banner).
+           IF LC-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       PERFORM VALIDATE-ADD-ADA
+                   WHEN CONSTR 1 ()
+                       PERFORM VALIDATE-MINT-LC
+                   WHEN CONSTR 2 (BURN-PKH, BURN-TN)
+                       PERFORM VALIDATE-BURN-LC
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "LITTERCOIN REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-ADD-ADA.
+      *
+      *    Census: exactly one output locked at the validator
+      *    address (txOutputs.length == 1; the else arm is trace
+      *    "LCV5").
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO SINGLE CONTINUING OUTPUT"
+           END-IF
+      *
+      *    "LCV1" (79) expressible subset: the thread token is
+      *    continued at the validator address.
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-TT-MPH WS-TT-NAME
+                 RETURNING WS-TT-QTY
+           IF WS-TT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "THREAD TOKEN NOT CONTINUED"
+           END-IF
+      *
+      *    Datum-shape gap (banner; CBL-26; CBL-28(b)): the datum
+      *    payload is a Helios-0.12.12 bare list no locked
+      *    spelling decodes, so the decode-dependent legs are
+      *    recorded, not spelled - the inline decode ("LCV4" else
+      *    arm); addAdaDatumAmt = outDat.adaAmount -
+      *    datum.adaAmount (70) with rewardsMintVal = rewards x
+      *    (delta / 1000000), floor division (72); lovelace ==
+      *    outDat.adaAmount (rest of "LCV1", 79); delta >= minAda
+      *    ("LCV2", 80); minted == rewardsMintVal ("LCV3", 81).
+      *    Fail closed keyed to exactly this gap.
+           REJECT BECAUSE "SPENDING DATUM SHAPE NOT EXPRESSIBLE".
+      *
+       VALIDATE-MINT-LC.
+      *
+      *    Census (else arm "LCV12").
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO SINGLE CONTINUING OUTPUT"
+           END-IF
+      *
+      *    "LCV7" (106) expressible subset: the thread token is
+      *    continued at the validator address.
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-TT-MPH WS-TT-NAME
+                 RETURNING WS-TT-QTY
+           IF WS-TT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "THREAD TOKEN NOT CONTINUED"
+           END-IF
+      *
+      *    "LCV9" (108): the tx is signed by the owner.
+           VALIDATE SIGNATURE OF WS-OWNER-PKH
+              USING TX-INFO OF SCRIPT-CONTEXT
+      *
+      *    Datum-shape gap (banner; CBL-26; CBL-28(b)): the
+      *    decode-dependent legs are recorded, not spelled - the
+      *    inline decode ("LCV11" else arm); adaDatumAmt (94) and
+      *    lcDatumAmt (96); adaDatumAmt == 0 ("LCV6", 105);
+      *    lovelace == outDat.adaAmount (rest of "LCV7", 106);
+      *    minted == lc x lcDatumAmt ("LCV8", 107); 0 < lcDatumAmt
+      *    < outDat.adaAmount ("LCV10", 109). Fail closed keyed
+      *    to exactly this gap.
+           REJECT BECAUSE "SPENDING DATUM SHAPE NOT EXPRESSIBLE".
+      *
+       VALIDATE-BURN-LC.
+      *
+      *    Census (else arm "LCV23").
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "NO SINGLE CONTINUING OUTPUT"
+           END-IF
+      *
+      *    "LCV17"/"LCV18" (149-150) expressible subset: the
+      *    merchant token total is at least the one receipt token
+      *    of "LCV18" (implied by every source-accepted
+      *    transaction).
+           CALL "value-paid-to-pubkey"
+              USING BURN-PKH WS-MERCH-MPH BURN-TN
+                 RETURNING WS-MERCH-TOKEN
+           IF WS-MERCH-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "MERCHANT TOKEN NOT PAID"
+           END-IF
+      *
+      *    "LCV20" (152) expressible subset: the thread token is
+      *    continued at the validator address.
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-TT-MPH WS-TT-NAME
+                 RETURNING WS-TT-QTY
+           IF WS-TT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "THREAD TOKEN NOT CONTINUED"
+           END-IF
+      *
+      *    "LCV21" (153): the tx is signed by the owner.
+           VALIDATE SIGNATURE OF WS-OWNER-PKH
+              USING TX-INFO OF SCRIPT-CONTEXT
+      *
+      *    Datum-shape gap (banner; CBL-26; CBL-28(b)): the
+      *    decode-dependent legs are recorded, not spelled - the
+      *    inline decode ("LCV22" else arm); adaDatumAmt (122) and
+      *    lcDatumAmt (124); ratio (get_ratio, 7-9, 126);
+      *    adaWithdraw = lcDatumAmt x ratio (127); outDat.adaAmount
+      *    >= minAda ("LCV13", 145); adaWithdraw >= minAda
+      *    ("LCV14", 146); adaDatumAmt == adaWithdraw ("LCV15",
+      *    147); minted == lc x lcDatumAmt x (-1) ("LCV16", 148);
+      *    the merchant lovelace floor minAda + adaWithdraw
+      *    ("LCV18"/"LCV19", 150-151); and the merchant payout
+      *    shape itself - count >= 2 outputs to the merchant
+      *    ("LCV17", 149) and the exact values of its first two
+      *    outputs ("LCV18"/"LCV19") - which no pubkey-keyed
+      *    census or output index can key on this surface. Fail
+      *    closed keyed to exactly this gap; every expressible
+      *    leg above is enforced first.
+           REJECT BECAUSE "SPENDING DATUM SHAPE NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-131-LITTERCOIN.

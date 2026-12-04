@@ -1,0 +1,35 @@
+{
+ "unit": "CU-027-cardano-foundation-template-price-bet-ai",
+ "corpus_row": "CC-027",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard",
+ "artifact_sha256": "1378c73f54c454b13179e7d4bd3178b4f69dd631f1fc5c5aabbc79b001565ac6",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "pricebet/onchain/aiken/validators/bet.ak",
+  "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-Win-valid",
+   "expect": "accept",
+   "why": "source accepts: joined player signed, oracle price 120 >= target 100, fresh (expiry 2000 > upper 500), pre-deadline upper 500 <= 1000, pot paid out (price_bet.ak:91-138)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #0909090909090909090909090909090909090909090909090909090909090909, I 0], Constr 0 [Constr 0 [Constr 0 [B #0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [List [Constr 0 [I 0, I 120], Constr 0 [I 1, I 100], Constr 0 [I 2, I 2000]]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 500], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, B #0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d, I 100, I 1000, I 500]]]]))"
+  },
+  {
+   "name": "reject-Win-low-price",
+   "expect": "reject",
+   "why": "source rejects: oracle price 90 < target 100 (price_bet.ak:130); artifact accepts on player signature alone",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #0909090909090909090909090909090909090909090909090909090909090909, I 0], Constr 0 [Constr 0 [Constr 0 [B #0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [List [Constr 0 [I 0, I 90], Constr 0 [I 1, I 100], Constr 0 [I 2, I 2000]]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 500], Constr 0 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, B #0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d, I 100, I 1000, I 500]]]]))"
+  },
+  {
+   "name": "accept-Join-valid",
+   "expect": "accept",
+   "why": "source accepts: unjoined bet, joiner doubles the stake before the deadline (price_bet.ak:53-84); artifact Join arm demands the zero key and rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #00000000000000000000000000000000000000000000000000000000, B #0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d, I 100, I 1000, I 500]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open/vacuity of the pre-conversion form"
+}

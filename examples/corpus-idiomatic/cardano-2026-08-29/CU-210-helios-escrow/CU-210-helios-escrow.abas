@@ -1,0 +1,129 @@
+' unit-id: CU-210-helios-escrow
+' corpus-row: CC-0210
+' source-repo: PiotrNap/escrow-smart-contract
+' source-commit: e037ac7ea8543eae147bdcb7aedf35d3350062a7
+' source-path: src/Escrow/helios/EscrowContract.hl
+' source-sha256: 446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65
+' license: BSD-3-Clause
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-210-adabasic
+' reviewer: queued
+
+' Helios escrow (spending validator escrow_contract,
+' EscrowContract.hl:1). A benefactor locks funds for a beneficiary.
+' The datum names both parties (BeneficiaryPkh, BenefactorPkh), the
+' ReleaseDate, the CancelFee percent, the cancel window
+' (CancelWindowStart, CancelWindowEnd), the CreatedAt time, and a
+' PaymentTokens note that the policy never reads. Three redeemers:
+' Cancel, Complete, Recycle (EscrowContract.hl:21-30).
+'
+' Datum wire shape (lane 99 r29 B3): the source struct Datum
+' (EscrowContract.hl:5-14, eight fields) decodes on-chain as a List
+' (Helios unListData field getters), not as the Constr the
+' EscrowDatum DIM assumes - the Constr-2-field EscrowDatumV1 record
+' is additionally wrong-kind. The unit is refused at the unknown
+' Helios field below ([ABAS-E2218] at line 109), which stands; do not
+' "fix" by re-adding a Constr re-decode, which would accept Constr
+' datums the source rejects and reject every List datum the source
+' accepts.
+' The source struct Datum would be decoded once as the typed datum
+' below if the surface could express it; a missing or malformed datum
+' rejects at the DIM before any policy statement runs, mirroring the
+' source's typed decode. The redeemer payloads (Cancel's TxId/index pair and
+' Complete's TxOutId list, with struct TxOutId, EscrowContract.hl:
+' 16-30) bind only under MATCH Ctx.REDEEMER WHEN AS (probe
+' ABA-20-sha2-ok.abas reads preimage that way), which this SPENDING
+' CONTEXT + SELECT CASE shape cannot use: only bare REDEEMER selection
+' is sanctioned here (ABA-20), and every leg that consumes them is
+' inexpressible anyway (below; only the scalar key view spells per probe ABA-08-redeemer-key-view.abas,
+' which pins the scalar-view boundary).
+'
+' now = tx.time_range.start (EscrowContract.hl:70) is read as
+' Ctx.ValidityStart, the locked checked view of the transaction
+' validity lower bound (closed t yields t, open t yields t + 1 ms;
+' infinite or malformed lower bounds reject when evaluated, LD-A3).
+' The fences kept below transfer the source's own strict >
+' comparisons verbatim (EscrowContract.hl:84, :120).
+'
+' Fail-closed posture (ABA-22 rung b; CU-017 pattern): every source
+' accept path is guarded by legs this surface cannot express - no
+' transaction input/output field inspection (probes
+' ABA-08-ctx-outputs.abas, ABA-08-ctx-inputs.abas refuse the fields),
+' no general iteration (probe ABA-13-foreach.abas refuses general loop
+' bodies; bounded scans spell, probe ABA-13-foreach-ok.abas), no exact
+' value pins beyond asset thresholds (probe
+' ABA-20-value-predicate.abas). Named FUNCTIONs, Int arithmetic and
+' CONST literals spell (probes ABA-20-function-ok.abas,
+' ABA-20-let-arith.abas, ABA-16-const-bytes.abas) but the legs needing
+' them also need the missing projections above - so accepting on the
+' expressible prefix would authorize unverified fund movements.
+' - Cancel (EscrowContract.hl:77-106): after the kept window-end
+'   fence, the source locates the spent escrow output by the
+'   redeemer's TxId/index pair (:79-82), gates on cancel-window
+'   containment (TimeRange::new/contains, :78, :86; the range
+'   inclusivity of the Helios helpers is not locally verifiable
+'   here), dispatches on the benefactor or beneficiary signature
+'   (:87, :98), and requires the located value to be repaid in full
+'   - to the benefactor (:91, :99, :104), or with a cancel fee
+'   (datum percent, 2000000 lovelace floor) to the beneficiary when
+'   the benefactor cancels (:88-97). None of this is expressible.
+' - Complete (EscrowContract.hl:107-127): after the kept signer and
+'   release-date legs, the source sums the named escrow inputs
+'   (filter/fold, :108-115) and requires that sum to reach the
+'   beneficiary (:122) plus the exact service fee at the treasury
+'   (:125), where getServiceFeeAmnt (:41-49) is zero with a
+'   beta-tester token in the inputs (:35, :51-53, :71), else a
+'   3000000 lovelace floor or the 3 percent arm. Not expressible.
+' - Recycle (EscrowContract.hl:128-132): the source requires the
+'   treasury key (hard-coded ByteArray constant, :32) to sign and
+'   CreatedAt plus one year of milliseconds (:72) to have passed.
+'   The constant key hash spells as a literal (probe
+'   ABA-20-keyhash-eq.abas compiles PaymentKeyHash CONSTs), but baking
+'   the instance treasury key is a trust-model change (FAM-2
+'   open decision, ABA-16/ABA-24: moving it into the datum would
+'   hand the treasury role to whoever writes the datum), and Time +
+'   Duration arithmetic is unspelled. Nothing is enforceable.
+'
+' Net acceptance relation (unreached: refuses with [ABAS-E2218] at
+' :109:33, so no artifact ships): as written, the text would reject
+' every spend -- strictly stronger (it would accept strictly fewer
+' transactions) than the source validator. The typed decode and the
+' kept REQUIRE fences reject where the corresponding source legs
+' reject; the REJECT arms tighten the source's value-dependent
+' accepts to rejection.
+
+CONTRACT FamilyHeliosEscrow
+TARGET PlutusV3
+USES EscrowDatumV1
+
+VALIDATOR Escrow
+    SPENDING CONTEXT Ctx
+    DIM EscrowState AS EscrowDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Cancel
+            ' Source trace "1": the cancel window must not have
+            ' ended (direct source comparison, strict >).
+            REQUIRE EscrowState.CancelWindowEnd > Ctx.ValidityStart
+            ' Window containment, the party-signer dispatch, and
+' the full-repayment/cancel-fee legs are inexpressible (input summation unprojectable per ABA-08-ctx-inputs; exact payouts exceed the attested threshold predicates per ABA-20-value-predicate).
+            REJECT "escrow cancellation repayment cannot be verified"
+        CASE Complete
+            ' Source traces "7" and "8": only the beneficiary may
+            ' complete, and only after the release date.
+            REQUIRE EscrowState.BeneficiaryPkh IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart > EscrowState.ReleaseDate
+            ' Input summation, the beneficiary payout, and the
+' treasury service-fee equality are inexpressible (exact fee equality exceeds the attested threshold predicates per ABA-20-value-predicate).
+            REJECT "escrow completion payout cannot be verified"
+        CASE Recycle
+            ' The treasury signature (hard-coded key) and the
+' one-year fence (Time + Duration) are inexpressible (Time arithmetic exceeds Int arithmetic in legacy SELECT bodies per ABA-20-let-arith).
+            REJECT "escrow recycle cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

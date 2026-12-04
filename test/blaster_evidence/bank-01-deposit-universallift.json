@@ -1,0 +1,14 @@
+{
+  "id": "bank-01-deposit",
+  "target": "CabolBlaster.UniversalLift",
+  "result": "Build completed",
+  "workdir": "/tmp/cabol-ul-rebuild/bank-01-deposit.blaster",
+  "logPath": "/tmp/cabol-ul-rebuild/oleans/bank-01-deposit-universallift.log",
+  "logDigest": "e2fa3eed349d4ffb911287e921cf7972ce0f8be4b83c135c839122505333cf7d",
+  "olean": "/tmp/cabol-ul-rebuild/oleans/bank-01-deposit.UniversalLift.olean",
+  "oleanPresent": true,
+  "oleanSha256": "c2fa7d4eb216e1c79e3b37ca5e150f70cf72356d72d54e216bdae905e4297eb1",
+  "recordedAt": "2026-08-07T07:08:31Z",
+  "formalMethodsOnly": true,
+  "note": "Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + nix deps lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
+}

@@ -1,0 +1,10 @@
+battery: CU-115-teddyswap-uada.json
+unit: CU-115-teddyswap-uada  corpus-row: CC-0115
+oracle: {"repo": "teddy-swap/uada-contracts", "commit": "b961f5e9b2516d8aff3956af0bdb610c6e33a5a8", "path": "uada/onchain/uada.py", "note": "locked form states no purpose combinator for the uada endpoints (uada/onchain/uada.py); standing refusal"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

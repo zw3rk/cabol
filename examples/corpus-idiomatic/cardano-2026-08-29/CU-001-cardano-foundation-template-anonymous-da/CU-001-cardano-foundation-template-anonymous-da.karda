@@ -1,0 +1,97 @@
+/ unit-id: CU-001-cardano-foundation-template-anonymous-da
+/ corpus-row: CC-0001
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: anonymous-data/onchain/aiken/validators/anonymous-data.ak
+/ source-sha256: 289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-001-karda
+/ reviewer: queued
+/
+/ Anonymous-data commit-reveal (Cardano Foundation templates,
+/ anonymous-data.ak), translated onto the locked Karda surface. The
+/ source is one dual-purpose validator, "validator anonymous_data"
+/ (line 13), with a mint endpoint (the commit, lines 17-37) and a
+/ spend endpoint (the reveal, lines 43-60); "else(_) { fail }"
+/ (lines 62-64) rejects every other purpose. The datum is opaque
+/ payload: only the commit path touches a datum, requiring the
+/ marker-holding output to carry an InlineDatum (line 30, design
+/ note line 12); the spend handler's own datum parameter is ignored
+/ ("_datum_opt: Option<Data>", line 44).
+/
+/ Mapping (lane 90 r18): the minting purpose now has a locked host --
+/ anyValidator with the Minting purpose cast (the R3-MK combinator wave
+/ retired the old blocker), and the own policy id derives from the
+/ ScriptInfo (m`currencySymbol, FAM-2). The COMMIT endpoint's legs are
+/ stated as code as far as the locked views reach; the checker stops at
+/ the first whole-map view C1-C3 need (KARD-E2827 below), and no weaker
+/ surrogate is written in their place. Each guard is kept as its
+/ contract, not as code, past that read:
+/
+/ COMMIT C1 (line 20): exactly one token minted under this policy
+/ whose asset name equals the mint endpoint's redeemer "id" -- the
+/ commitment hash itself, blake2b_256(pkh || nonce) (design notes
+/ lines 10 and 42). Needs the tx.mint view and per-asset-name
+/ quantity lookup; none is a sanctioned locked-surface view.
+/
+/ COMMIT C2-C3 (lines 22-34): some transaction output holds quantity
+/ 1 of (policy_id, id), and that output's datum is an InlineDatum --
+/ the payload travels with the marker. Needs the tx.outputs view,
+/ Value quantity lookup by asset name, and output-datum inspection;
+/ none is sanctioned.
+/
+/ REVEAL R1-R2 (lines 51-54): the spent input is resolved by its own
+/ output reference, and its value carries exactly one non-ADA token,
+/ [(policy_id, committed_id, 1)] -- the committed id is recovered
+/ from the spent UTxO's value, not from the redeemer, so a spender
+/ cannot claim a different commitment (design note lines 39-42).
+/ Needs the tx.inputs view, own-input resolution by output
+/ reference, and Value token traversal; none is sanctioned.
+/
+/ REVEAL R3 (lines 56-59): some extra signatory pkh satisfies
+/ blake2b_256(pkh || nonce) == committed_id, where "nonce" is the
+/ spend endpoint's redeemer (line 45). Needs byte concatenation, the
+/ blake2b_256 hash primitive, redeemer access, and the
+/ value-recovered committed id; the locked spendingValidator hands
+/ the policy only [tx; datum], and the sanctioned operation set
+/ (bindings, lookup, membership, comparisons, reductions, require,
+/ Boolean atoms) has no crypto primitive.
+/
+/ Posture and net acceptance relation (lane 90 r18): the checker refuses
+/ this module, so the artifact states no on-chain entry and authorizes
+/ no transaction; every acceptance the source grants -- a commit with
+/ a well-formed marker on a datum-bearing output, a reveal with a
+/ hash-reconstructing signer -- is absent here. The artifact is
+/ strictly stronger than the source (it accepts nothing), never
+/ weaker; the source's else-fail for all other purposes is subsumed
+/ by the same absence. The gap is recorded, not silenced; a fuller
+/ re-statement awaits the whole-map tx.mint/output views, the input
+/ traversal views, and a hash primitive.
+/ REVEAL as code: unstated. The reveal half would take a spendingValidator
+/ host, but the source's spend datum is an ignored Option<Data> (line 44)
+/ and a required-Just typed datum would fabricate a constraint the source
+/ lacks; beyond that, R1-R2 need the tx.inputs view with own-input
+/ resolution and Value token traversal (KARD-E2827 behind), and R3 needs
+/ byte concatenation (spellable since R4BS, over declared bytes fields),
+/ the blake2b_256 primitive (refuses KARD-E2905 unknown function) and
+/ redeemer access. The concat fragment landing does not unblock the leg.
+/ C2-C3 as code: unstated -- no outputs traversal, Value quantity
+/ lookup by asset name, or output-datum inspection is sanctioned, and
+/ the paid_to view sums lovelace by credential rather than reading
+/ token quantities, so no honest spelling exists; both legs are
+/ contract prose above.
+imports:`PlutusV3;
+anonData:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  committed: ctx`tx`mint;
+  commit_ok: committed = expected_singleton;
+  ok: commit_ok;
+  require["anonymous-data commit: C1"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[anonData];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

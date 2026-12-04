@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-02/CU-052.json
+unit: CU-052-cip-113-programmable-tokens-core  corpus-row: CC-0052
+oracle: {"repo": "cardano-foundation/cip113-programmable-tokens", "commit": "9db7e0629a1509cc9d041d0ef0ed251601173", "path": "validators/issuance_mint.ak", "note": "standing refusal: locked module form applies no purpose combinator (KRD-03): file carries no locked entry, no overlay change"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

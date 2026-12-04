@@ -1,0 +1,148 @@
+' RECORDED GAP (lane 99 r24) MintStablecoin/MintReserveCoin legs need the forwarding-policy mint (Stablecoin.hs:293-304); the surface refuses the projection below.
+' unit-id: CU-150-plutus-apps-use-case-stablecoin
+' corpus-row: CC-0150
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs
+' source-sha256: 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c
+' license: Apache-2.0
+' purpose: spending/minting (dual-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0150-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 133 (`DIM MintedCoins AS Integer = Ctx.Mint`);
+' the forwarding-policy mint projection named there is unspellable per the
+' line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Stablecoin backed by a cryptocurrency (plutus-apps use case; module
+' doc Stablecoin.hs:15-39: a bank holds a reserve of a base currency
+' and issues and redeems stablecoins pegged to an oracle-quoted peg
+' currency; reservecoins hold the bank's equity and fees grow the
+' reserve; a minimum reserve ratio keeps the stablecoins backed). The
+' on-chain entry is the generic state-machine runner mkValidator over
+' stablecoinStateMachine (:361-365), whose isFinal is constantly
+' False (:365 -- the machine never stops). The datum BankState
+' carries reserves, stablecoins in circulation, reservecoins in
+' circulation and the forwarding-policy hash (:144-150); the
+' redeemer Input pairs an SCAction with a signed oracle message
+' (:263-268); SCAction is MintStablecoin or MintReserveCoin
+' (:246-249), redemption being a negative mint (:43-46); transition
+' (:278-282) is applyInput (:284-306) followed by step's isValidState
+' guard (:308-314). The two coins are native tokens whose minting
+' policy is the forwarding policy of this very validator (:51-53;
+' bsMintingPolicyScript = forwardingMintingPolicyHash
+' typedValidator, :161), so the boundary is dual-purpose; only
+' SPENDING is sanctioned on this surface (ABA-20), so the artifact is
+' built as spending and the minting half is a recorded capability
+' gap, not a rewrite (CU-142 same-repo precedent).
+'
+' Nothing is decodable on this surface. BankState is a four-field
+' record of Integer token/reserve counts (:116-141, :144-150) plus a
+' MintingPolicyHash (:149); the datum travels inside the runner's
+' State wrapper; the hash field and the wrapper exceed the flat tag-0 DIM
+' route (ABA-03-zero-field-datum.abas), and no
+' schema module for BankState resolves at this base -- so the file
+' has no USES and no DIM for this wrapped datum (nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas, but this state does not fit them), and since every leg below is an unshipped
+' REJECT record (record only), nothing reads the datum as a typed
+' record either; the
+' reserves/stablecoins/reservecoins bookkeeping that selects the
+' source's arithmetic is unobservable (CU-142 and CU-145 same-repo
+' precedent). Redeemer payload binding (the action's amount, the
+' signed rate message) is likewise limited to constructor selection
+' (ABA-20): the MintStablecoin / MintReserveCoin arms of SCAction sit
+' one level down inside the record and are indistinguishable here, so
+' the legs below discriminate the record constructor only (CU-124
+' single-record-constructor precedent).
+'
+' The eight Stablecoin fields -- oracle key, Rational fee, Rational
+' min/max reserve ratios, reservecoin default price, base-currency
+' asset class, two token names (:193-203) -- are lifted into the
+' script as parameters (liftCode, :369). The surface's default for a
+' parameter is relocation into the decoded datum (ABA-24(3)), but the
+' datum position carries the runner's State datum whose own shape is
+' already unspellable, every consumer is an inexpressible leg (probe ABA-03-zero-field-datum.abas), and no
+' constant-literal spelling exists to hold them (ABA-16, FAM-2), so
+' nothing relocates (CU-145/CU-152 precedent).
+'
+' Every policy leg is inexpressible (ABA-22 rung b):
+' - The oracle fence: verifySignedMessageConstraints (:290, repeated
+'   in step :312) checks the oracle's signature on the rate message
+'   and yields its tx constraints. Signature verification over a
+'   message has no sanctioned message-signature predicate here (SHA2 digest comparison spells per probe ABA-20-sha2-ok.abas, which bounds the locked crypto surface to SHA2_256_EQ plus signer membership);
+'   the oracle key spells as a PaymentKeyHash CONST (ABA-20-keyhash-eq.abas), but
+'   the lifted parameters, with nowhere to relocate into, so the
+'   signer-membership idiom cannot stand alone without the message predicate.
+' - The MintStablecoin leg (:293-298) prices the coins at
+'   stablecoinNominalPrice (:234-243, the lesser of one converted peg
+'   unit and the liabilities, :240), adds the calcFees fee (:252-260),
+'   rounds the Ratio sum into the reserves (:295-297; the
+'   Ratio-then-round convention :54-55), updates the stablecoin
+'   figure (:296) and mints under the forwarding policy (:298):
+'   Rational arithmetic, min and rounding have no locked-surface instance beyond the Int arithmetic that spells per probe ABA-20-let-arith.abas, which
+'   bounds arithmetic to Int; mint constraints and state updates are
+'   unspellable, and the amount is a redeemer payload.
+' - The MintReserveCoin leg (:299-304) is the mirror image priced at
+'   reservecoinNominalPrice (:227-232, equity per reservecoin via
+'   recip, :231, or the parameter default price when none circulate,
+'   :232).
+' - The validity guard (:313) runs checkValidState (:332-349) on the
+'   computed new state: non-negative reservecoins/reserves/
+'   stablecoins (:336-338), non-negative liabilities and equity
+'   (:339-340; :172-179, :182-190), and while stablecoins circulate
+'   the reserves must sit inside [minReserve, maxReserve] (:342-349;
+'   ratio times converted stablecoin amount, :207-215, :218-225) --
+'   every operand is a computed Rational figure of the unspellable
+'   state, so the guard cannot be spelled. (probe ABA-20-let-arith.abas)
+' - The interval fence mustValidateInTimeRange (Interval.from
+'   obsTime) (:305) lower-bounds validity at the observation time
+'   carried inside the unreadable signed message (a closed lower
+'   bound per Interval.from); no REQUIRE can name it, and the full
+'   validity interval has no locked spelling anyway (ABA-20).
+' No Ctx.Signers gate exists in the source transition, so none is
+' added -- a fabricated signer gate would strengthen the policy
+' (CU-142 precedent).
+'
+' The off-chain half -- the initialise/run-step endpoints (:403-409),
+' checkTransition's warning diagnostics (:413-429), the machine
+' client (:374-380) and the one-lovelace initial lock (:406) -- is
+' client and compile plumbing with no on-chain counterpart on this
+' surface.
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts a MintStablecoin or
+' MintReserveCoin step when the oracle message verifies against the
+' oracle key, the transaction validates inside the interval from the
+' observation time, and the resulting state passes the non-negativity
+' and reserve-band checks of checkValidState.
+
+CONTRACT FamilyStablecoin
+TARGET PlutusV3
+
+' Redeemer tag mined from the CABOL translation of this CU
+' (Input = Constr 0 [SCAction, SignedMessage]). Arm bodies unchanged.
+TYPE Input AS CONSTR 0 ()
+
+VALIDATOR Machine
+    SPENDING CONTEXT Ctx
+    DIM MintedCoins AS Integer = Ctx.Mint
+
+    SELECT CASE REDEEMER
+        CASE Input
+            ' The source's single record constructor (:263-268); the
+            ' MintStablecoin and MintReserveCoin arms of SCAction sit
+            ' inside its inpSCAction field and are indistinguishable
+            ' here (see the provenance notes); the unconditional REJECT
+            ' below stands for both legs (intended record).
+            REJECT "stablecoin or reservecoin step cannot be verified"
+        CASE ELSE
+            ' Any other redeemer shape fails the source's Input
+            ' decode (:263-268) and the runner's decode failure path.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

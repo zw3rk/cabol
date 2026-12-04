@@ -1,0 +1,7 @@
+65fa1ab829c3ad095188433e181e7bee13c95d3a11e9a7efdad994d27eeb353d  examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.karda
+f96bd8c8ca022bd6de7797c546a527747c40e181af5a922f6f8393f5afbe23c7  examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/SOURCE.md
+c688e3e9c1f86b3de2b3712bc89bcf8979457aa88b42a1580340058df77b8de3  examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/LIMITATIONS.md
+0966aac73b32b831418ae68bee343363f1ed89de556d7c7e074f41f00c5d0332  examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/VERIFICATION.md
+572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d  repositories/SundaeSwap-finance/sundae-yield-v2/2c17e3005eab/contracts/freezer/validators/freezer.ak
+5039bcfa9d3f1b9577f50fc4a5f15712d985486f2c884cdae54f00e786f21edb  repositories/SundaeSwap-finance/aicone/753436d6caea/lib/sundae/multisig.ak
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda

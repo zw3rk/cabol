@@ -1,0 +1,14 @@
+(copy_files ../../../src/midnight/direct_toolchain.ml)
+(copy_files ../../../src/midnight/direct_toolchain.mli)
+(copy_files ../../../src/midnight/official_external_contract.ml)
+(copy_files ../../../src/midnight/official_external_contract.mli)
+(test
+ (name test_toolchain)
+ (modules test_toolchain direct_toolchain official_external_contract)
+ (libraries unix yojson digestif)
+ (deps ../fixtures/protocol-v1.json))
+
+(rule
+ (alias runtest)
+ (deps test_provision.py ../../../scripts/midnight/provision-tools.sh)
+ (action (run python3 %{dep:test_provision.py})))

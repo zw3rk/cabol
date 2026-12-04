@@ -1,0 +1,70 @@
+% FC06 HTLC — one Constr claim/refund program as a locked module
+% (FAM-1 forward surface; FAM-1 rewrite of the enrolled typed dispatch).
+% One Spending Just-datum program over htlc_datum_v1:
+% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int].
+% Redeemer Constr 0 [preimage] is the claim leg (G9b preimage read +
+% G5 sha256 against the datum hashlock, then the buyer signs);
+% redeemer Constr 1 is the refund leg (the seller signs and the
+% validity lower bound is strictly after the datum deadline, as on the
+% older route's tx_validity_strict_after). Keys come from the datum:
+% no enrolled keys, no baked key bytes.
+% Shape (fee-hunt r4): the script context and datum are destructured
+% ONCE in the entry head; the redeemer tag is read explicitly with
+% redeemer_constr_tag/2 and the legs are a semidet dispatch/7 over
+% disjoint literal tag heads (0 claim, 1 refund). The tag tests are
+% load-bearing, and each leg enforces its exact redeemer arity through
+% redeemer_field_value/3 (phase-8 ADDENDUM 3): the claim leg takes
+% exactly one field, the refund leg none — tag-blind payloads are
+% rejected exactly as the older route's claim_tag/refund_tag facts
+% rejected them. Verdict-identical to the two-clause form; the single
+% destructure keeps the witness bytes down.
+:- module(fc06_htlc_dispatch, [htlc/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(htlc_datum_v1).
+
+:- plutus(v3).
+:- export_validator(htlc/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(has_claim_extra_field/1).
+:- argument(has_claim_extra_field/1, 1, redeemer, in).
+:- determinism(has_claim_extra_field/1, semidet).
+:- predicate(has_refund_field/1).
+:- argument(has_refund_field/1, 1, redeemer, in).
+:- determinism(has_refund_field/1, semidet).
+:- predicate(dispatch/7).
+:- argument(dispatch/7, 1, tx_info, in).
+:- argument(dispatch/7, 2, redeemer, in).
+:- argument(dispatch/7, 3, payment_key_hash, in).
+:- argument(dispatch/7, 4, payment_key_hash, in).
+:- argument(dispatch/7, 5, string, in).
+:- argument(dispatch/7, 6, integer, in).
+:- argument(dispatch/7, 7, integer, in).
+:- determinism(dispatch/7, semidet).
+
+htlc(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef, just(htlc_datum(Seller, Buyer, Hashlock, Deadline)))
+    )
+) :-
+    redeemer_constr_tag(Redeemer, Action),
+    dispatch(TxInfo, Redeemer, Seller, Buyer, Hashlock, Deadline, Action).
+
+has_claim_extra_field(Redeemer) :-
+    redeemer_field_value(Redeemer, 1, _).
+
+has_refund_field(Redeemer) :-
+    redeemer_field_value(Redeemer, 0, _).
+
+dispatch(TxInfo, Redeemer, _Seller, Buyer, Hashlock, _Deadline, 0) :-
+    not(has_claim_extra_field(Redeemer)),
+    redeemer_field_bytes(Redeemer, 0, Preimage),
+    sha256_eq(Preimage, Hashlock),
+    tx_signer(TxInfo, Buyer).
+
+dispatch(TxInfo, Redeemer, Seller, _Buyer, _Hashlock, Deadline, 1) :-
+    not(has_refund_field(Redeemer)),
+    tx_signer(TxInfo, Seller),
+    tx_validity_start(TxInfo, From),
+    From > Deadline.

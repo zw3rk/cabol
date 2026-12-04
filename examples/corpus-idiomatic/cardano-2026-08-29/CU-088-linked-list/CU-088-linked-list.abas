@@ -1,0 +1,120 @@
+' RECORDED GAP (lane 99 r24): element transitions need tx.inputs/outputs + mint (linked-list.ak); the surface refuses the projection below.
+' unit-id: CU-088-linked-list
+' corpus-row: CC-0088
+' source-repo: Anastasia-Labs/aiken-design-patterns
+' source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+' source-path: lib/aiken-design-patterns/linked-list.ak
+' source-sha256: 987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095
+' license: MIT
+' purpose: spending (source: library module, no validator declared)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0088-adabasic
+' reviewer: queued
+
+' Linked list (Anastasia Labs aiken-design-patterns). The source is a
+' library, not a validator: it stores an unbounded collection as many
+' UTxOs, each carrying some ADA, exactly one list NFT, and an inline
+' Element datum with a link to its successor. Row subject: the
+' spending validator integration point the module documents - the
+' structural spend gate spend_for_adding_or_removing_an_element and
+' the continuation helper spend_for_updating_elements_data - is what
+' this contract renders. The list NFT minting policy, which the source
+' names as the actual authentication boundary (linked-list.ak:10-12),
+' is the other half of that boundary and is disclosed below - not a
+' purpose swap. No USES module is declared: the source's Element datum
+' is generic in raw Data payloads and pins no application schema
+' (ABA-03), per the CU-084/CU-086/CU-087 same-repo precedent.
+
+CONTRACT FamilyLinkedList
+TARGET PlutusV3
+
+VALIDATOR ElementSpend
+    SPENDING CONTEXT Ctx
+    DIM TransitionInputs AS Integer = Ctx.Inputs
+
+    ' The source library owes the following policy.
+    '
+    ' Authentication boundary. A list element UTxO is authenticated
+    ' only by carrying an asset under the list NFT policy: exactly ADA
+    ' plus one list NFT, an inline Element { data, link } datum, and
+    ' no reference script (authenticate_element_utxo_and_get_info,
+    ' linked-list.ak:1473-1489, expect None = utxo_ref_script :1484).
+    ' A payment credential alone never proves list membership
+    ' (:11-20).
+    '
+    ' Spend side. spend_for_adding_or_removing_an_element
+    ' (:1193-1198) admits a structural spend only when the
+    ' transaction mints or burns at least one asset under the list
+    ' policy; its doc is explicit that this gate is not a standalone
+    ' structural proof (:1169-1183). spend_for_updating_elements_data
+    ' (:1216-1314) continues one element with no same-policy
+    ' mint/burn, preserving address, NFT, constructor and link
+    ' (:1266-1269), while a caller callback owns the Lovelace and
+    ' data change.
+    '
+    ' Mint side (the structural proofs the gate defers to). init
+    ' (:519-565) mints exactly the reserved root NFT once, into a
+    ' link-less Root datum. deinit (:575-614) burns exactly that root
+    ' NFT from an empty list. insert_ascending/insert_descending
+    ' (:648-691), through the shared precheck
+    ' common_insertion_validations (:1910-2022), preserve the anchor
+    ' address/NFT/data, mint exactly the new node NFT, and wire
+    ' anchor -> new node -> old successor, with key_fits_between
+    ' enforcing new < old_first from the root or anchor < new <
+    ' old_next from a node (insert_ordered, :1808-1906).
+    ' append_unordered and prepend_unordered (:720-884) add terminal
+    ' and first nodes without key ordering. remove (:913-1038) burns
+    ' the linked node's NFT and skips the anchor's link over it.
+    ' fold_from_root (:1067-1165) burns the root's first node and
+    ' moves its link onto the continued root. The root asset is a
+    ' policy-wide singleton whose one-time mint and only burn are
+    ' reserved to init/deinit (:44-49, :114-120), and the root/node
+    ' asset-name namespaces must be fixed and disjoint (:50-52,
+    ' :88-92). The scanners validate_singular_authentic_input
+    ' (:1552-1605) and validate_dual_authentic_inputs (:1627-1806)
+    ' fold the complete ledger-ordered inputs list to find exactly
+    ' one or exactly two authentic elements and to locate the anchor
+    ' by output reference.
+    '
+    ' None of that is rendered by this file. Input iteration refuses
+    ' (probe ABA-13-foreach-inputs.abas) and general per-output
+    ' decomposition refuses (probe ABA-13-foreach.abas) for the input
+    ' scanners; the bounded paid-to+SUM scan spells (probe
+    ' ABA-13-foreach-ok.abas) but cannot carry ledger-ordered scans.
+    ' Named FUNCTIONs spell (probe ABA-20-function-ok.abas) but
+    ' cannot carry the validator-valued parameters, continuations or
+    ' higher-order callbacks; no generic types for Element<a, b> or
+    ' the ElementEval reader aliases. Ctx.Signers, Ctx.ValidityStart
+    ' and Ctx.ValidityEnd spell (probe ABA-21-validity-end-fence.abas);
+    ' inputs, outputs, mint value, address, credential, output-reference
+    ' and datum-in-context projections refuse (probes
+    ' ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas). No bytearray,
+    ' asset-name, Option or Data-constructor values, so the
+    ' node-namespace take/drop, the key ordering and the Link decode
+    ' are unspellable; scalar key/bytes CONSTs spell (probes
+    ' ABA-16-const-key.abas, ABA-16-const-bytes.abas) but cannot wire
+    ' policy-id pins (FAM-2 open decision). Constructor selection,
+    ' scalar redeemer views and record-field reads spell (probes
+    ' ABA-08-redeemer-key-view.abas, ABA-08-redeemer-field.abas), and
+    ' the source inspects no redeemer so no redeemer gap is recorded.
+    ' The minting half of the
+' boundary has no endpoint rendered in this file beyond MINTING CONTEXT pins (probe ABA-20-minting-own.abas spells the boundary):
+' MINTING CONTEXT validators spell and evaluate on this surface.
+    '
+    ' The source's checks are expect-based aborts on both halves of
+    ' the boundary (recorded source policy, not shipped behavior).
+    '
+    ' The module's helpers accept well-formed structural spends and
+    ' continuations (recorded source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 34. Needs
+    ' source guard per line-1 comment: element transitions over
+    ' tx.inputs/outputs plus mint remain unproven here, so no spend is
+    ' authorized. The REJECT below is unreached; check refuses first.
+    ' Earlier drafts described a compiled artifact that no longer
+    ' ships; those descriptions are withdrawn.
+    REJECT "linked-list structural transition cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

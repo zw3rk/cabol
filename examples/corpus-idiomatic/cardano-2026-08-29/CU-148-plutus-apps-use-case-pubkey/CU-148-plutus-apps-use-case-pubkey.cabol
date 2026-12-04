@@ -1,0 +1,86 @@
+      * unit-id: CU-148-plutus-apps-use-case-pubkey
+      * corpus-row: CC-0148
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+      * source-sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: pilot-cu-148-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-148-PUBKEY.
+       AUTHOR. "PILOT-CU-0148-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the plutus-apps PubKey use case
+      * (Plutus/Contracts/PubKey.hs, validator mkValidator): a
+      * "pay-to-pubkey" transaction output realised as a Plutus
+      * script, so the locked funds behave like a pay-to-pubkey
+      * output that wallets do not (easily) recognise as one.
+      * Spending requires the signature of the authorized payment
+      * key (V2.txSignedBy over the script context's tx info). The
+      * source's datum and redeemer are unit and carry no policy.
+      * The source fixes the authorized PaymentPubKeyHash as a
+      * validator parameter, and the locked surface has no
+      * parameterized-validator construct, so the key hash is
+      * carried in the spending datum instead.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe PubKeyDatum = Nothing | Just (authorized pkh)
+             03 PUBKEY-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 AUTHORIZED-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       AUTHORIZE-SPEND.
+      *
+      *    1. A spending datum carrying the authorized payment-key
+      *       hash is required (the source fixes the key as a
+      *       validator parameter; the locked surface carries it in
+      *       the datum).
+      *    2. The transaction must be signed by that key
+      *       (mkValidator: V2.txSignedBy over scriptContextTxInfo).
+      *
+           IF PUBKEY-DATUM IS NOT OMITTED
+               VALIDATE SIGNATURE OF AUTHORIZED-PKH OF PUBKEY-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "AUTHORIZED PAYMENT-KEY HASH IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-148-PUBKEY.

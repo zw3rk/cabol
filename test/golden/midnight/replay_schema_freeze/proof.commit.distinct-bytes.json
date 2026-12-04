@@ -1,0 +1,5 @@
+{
+  "circuit": "commit",
+  "proof": "fake-proof",
+  "returnValue": { "value": { "bytesHex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" } }
+}

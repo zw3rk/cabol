@@ -1,0 +1,68 @@
+(**
+   unit-id: CU-033-cardano-foundation-template-storage-aike
+   corpus-row: CC-0033
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: storage/onchain/aiken/validators/storage.ak
+   source-sha256: b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-033-pascard
+   reviewer: queued
+
+   Append-only audit registry (Cardano Foundation Aiken template) under
+   the locked PasCard surface, spending purpose. Per the source's own
+   design comments (storage.ak:1-4 and 9-10), UTxOs created at mint time
+   can never be spent: the spend arm is a hard-coded fail
+   (storage.ak:11-12), so every published snapshot stays a permanent
+   on-chain record, and the else(_) arm fails every other purpose as
+   well (storage.ak:15-17). The locked surface has no reject or fail
+   statement (PAS-15(4)), so the fail policy itself is below the
+   expressive subset. Posture is PAS-19(b) fail-closed, never fail-open:
+   the single accepting path is guarded by a signer check against the
+   56-zero key-hash placeholder declared below, and no valid ledger
+   transaction can carry a verified witness for the all-zero key, so
+   the signatory set can never contain it and the artifact accepts
+   nothing (battery r27-batteries/CU-033.json rows
+   reject-spend-owner-signed, reject-spend-unsigned,
+   reject-spend-attacker-signed — all reject). On the spending purpose
+   the acceptance relation matches the source's spend arm exactly
+   (both accept nothing). The placeholder is
+   a fail-closed device, not a value taken from the source and not an
+   authorization (PAS-21.3 form; senior review owns the posture). The
+   source's else(_) arm has no counterpart: a single-purpose program on
+   this surface never runs at other purposes, so the header's purpose
+   token is the purpose pinning (CU-019 precedent). The source discards
+   every validator argument (_datum is an Option<RegistryDatum>,
+   whatever the minting policy validated into it at creation, and
+   _redeemer, _output_ref and _tx are raw Data), so this artifact binds
+   no datum schema, declares no datum record, and decodes nothing;
+   RegistryDatum lives outside this unit (storage/types) and names no
+   sanctioned module here.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-033-cardano-foundation-template-storage-aike
+    (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateStorage;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  unspendable: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, unspendable));
+  accept
+end.

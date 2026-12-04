@@ -1,0 +1,138 @@
+{
+  "format": "cabol-midnight-provider-execution-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-native-provider-execution",
+  "status": "STOPPED_MISSING_BYTECODE_TARGET",
+  "sourcePin": "2215b8144cbfed9a8600eb9616875092edacfc29",
+  "reviewPin": "2ab2aeaa392adb1d5831a11c0213ebf5fcc8855e",
+  "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "controllerGrantPin": "f29d6941c",
+  "release": "Controller explicitly released after measured baseline terminal and independent owned-group absence; no active heavyweight job remained.",
+  "authorWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+  "baselineWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "publicRawRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-first",
+  "driver": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-first/driver.py",
+    "bytes": 8479,
+    "sha256": "48742ee7e207a0cf3bc82a608839908af46a8c611e389b69389a1309dd86f44e"
+  },
+  "overlay": {
+    "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "epoch": 1791093230.700091,
+    "load": [
+      17.13720703125,
+      24.5576171875,
+      30.947265625
+    ],
+    "publicFiles": {
+      "test/midnight_product/digest_provider/dune": "33bdbd0ee7612ffec9e63fb40717493266d308d8bf925bbed8d7cff781aa2e9e",
+      "test/midnight_product/digest_provider/test_digest_provider.ml": "2313b676c1d8221dfe3b3b5384be238f17bd80de8edd56dbc78eb938a1386467"
+    },
+    "sourcePin": "2215b8144cbfed9a8600eb9616875092edacfc29",
+    "trackedClean": true
+  },
+  "attempt": {
+    "argv": [
+      "/bin/bash",
+      "-p",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/scripts/test/midnight_ocaml_env.sh",
+      "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+      "--kill-after=30s",
+      "600",
+      "/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin/dune",
+      "build",
+      "-j",
+      "1",
+      "--display",
+      "verbose",
+      "test/midnight_product/digest_provider/test_digest_provider.exe",
+      "test/midnight_product/digest_provider/test_digest_provider.bc",
+      "test/test_sha256.exe"
+    ],
+    "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "commandSha256": "95100330c133d3cdf3201db48184b10ef82b14c67658813558c60f6cb2fbd644",
+    "controllerFailure": null,
+    "controllerSeconds": 640,
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "elapsedSeconds": 1.2781155006960034,
+    "exitCode": 1,
+    "load": [
+      17.2060546875,
+      24.44873046875,
+      30.87109375
+    ],
+    "ownedGroupAbsent": true,
+    "pgid": 26839,
+    "pid": 26839,
+    "reviewPin": "2ab2aeaa392adb1d5831a11c0213ebf5fcc8855e",
+    "sourcePin": "2215b8144cbfed9a8600eb9616875092edacfc29",
+    "startedEpoch": 1791093237.674096,
+    "step": "baseline-build",
+    "terminalEpoch": 1791093238.952218
+  },
+  "rawEvidence": [
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-first/overlay.json",
+      "bytes": 528,
+      "sha256": "7540e028417b94f125062b4b20a855f4c12710cc4b23be24dc923828e4584d36"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-first/baseline-build.started.json",
+      "bytes": 1149,
+      "sha256": "c691d78d34a7fcce90aecbeb13ef04a47abbb8071d2ab97e33c246bd2e62ff32"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-first/baseline-build.terminal.json",
+      "bytes": 1301,
+      "sha256": "894ffa41da854da26295f6ba76011349210eb957f57b050d312318d3d4eb6278"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-first/baseline-build.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-first/baseline-build.stderr",
+      "bytes": 682,
+      "sha256": "c61f93377924eccccc41af12cca0c7f2dbe404827350d3f3ae9788792f8d0b68"
+    }
+  ],
+  "failure": "Error: Don't know how to build test/midnight_product/digest_provider/test_digest_provider.bc",
+  "diagnosis": "The reviewed default Dune test stanza does not expose the requested .bc target. Dune target resolution stopped the single combined baseline build before any observed compilation/link command. No semantic digest failure was observed.",
+  "cleanup": {
+    "driverOwnedGroupAbsent": true,
+    "independentOsKillpgZeroPgid": 26839,
+    "independentAbsenceBeforeLogParse": true,
+    "secondIndependentAbsenceAtResultWrite": true
+  },
+  "checks": {
+    "authorTrackedCleanBeforeResult": true,
+    "baselineTrackedCleanAfterAttempt": true,
+    "bothOverlayFilesExactlyMatchSourcePin": true,
+    "nativeGuardRuns": 0,
+    "bytecodeGuardRuns": 0,
+    "unchangedShaRuns": 0,
+    "candidateBuilds": 0,
+    "productionCompilerBuilds": 0,
+    "benchmarkRuns": 0,
+    "all21Runs": 0
+  },
+  "cacheObservation": "The preserved verbose log reports Shared cache: enabled-except-user-rules and location /Users/angerman/.cache/dune/db. The author did not read that cache/config. Because Dune emitted this before target-resolution failure, this result makes no assertion that Dune accessed no ambient configuration or cache. No compile/link or cache-hit evidence is present. Controller was informed before any retry.",
+  "remainingSteps": "All remaining approved build/run steps stopped. No retries, source edits, stanza changes, baseline-provider changes or assertion changes were made.",
+  "proposedNextScope": "Controller may authorize adding explicit bytecode mode to the NEW test stanza, with updated source/review pins and an updated frozen overlay; not applied. Also resolve explicit Dune cache/config isolation before any new attempt. This execution result is not a grant.",
+  "limits": [
+    "No paired digest characterization pass is claimed.",
+    "No final native/byte C-provider link or production compiler hash was produced.",
+    "No speedup, artifact identity, installation compatibility, readiness or all21 success is established.",
+    "The original performance hypothesis remains unvalidated; this missing-target failure does not evaluate it."
+  ],
+  "provenance": {
+    "selectedModel": "gpt-6-astra",
+    "selectedReasoning": "high",
+    "backendAttestation": "unavailable",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "pushes": 0
+  }
+}

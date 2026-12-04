@@ -1,0 +1,54 @@
+      * probe-id: CAP-06
+      * unit: CU-094-mesh-marketplace
+      * battery: buy-dropped
+      * capability: inputs_at proceeds fee check
+      * missing-builtin: count-tx-inputs-at-own-address
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: the exactly-one count at the resolved own
+      * address (inputs_at, marketplace.ak:35-39) is missing on the
+      * locked surface, so this program must be refused. A
+      * compiling probe falsifies the CU-094 buy-dropped gap
+      * claim. Honest narrowing (r7): whole-address equality
+      * ships via CALL "data-equals", and validator parameters
+      * are expressible via the CBL-41 SCRIPT-PARAMETERS SECTION
+      * (owner as Data, fee_percentage_basis_point via
+      * data-as-integer) — but their sole consumer, the fee leg,
+      * sits inside the fail-closed Buy blocked by this own-input
+      * gap. The shipped counts key by other names — CALL
+      * "count-tx-inputs-at-script" keys by the validator hash
+      * while CALL "count-tx-inputs-at-address-with-lovelace-at-
+      * least" keys by an explicit address — so what is actually
+      * missing is the resolved-own-address count, the natural
+      * completion of the family (src/cps/transform.ml dispatch
+      * table). Resolving the spending purpose's TxOutRef to the
+      * own input's address has no spelling. Valid CALL syntax
+      * reaches builtin resolution.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-06-PROCEEDS-FEE-CHECK.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-OUT PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the inputs_at proceeds fee
+      * check needs the resolved-own-address input count, which
+      * has no builtin spelling; resolution must fail with
+      * Unknown function (would pass if shipped).
+           CALL "count-tx-inputs-at-own-address"
+                 RETURNING WS-OUT
+           IF WS-PROBE-FLAG = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "inputs_at proceeds fee check missing"
+           END-IF.
+       END CONTRACT CAP-06-PROCEEDS-FEE-CHECK.

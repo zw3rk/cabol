@@ -1,0 +1,88 @@
+import Blaster
+import PlutusCore.Integer
+import PlutusCore.UPLC.Utils
+import CardanoLedgerApi.V3
+import CabolBlaster.Obligations
+import CabolBlaster.Prepared
+import CabolBlaster.Theorems
+import CabolBlaster.Spec
+
+/-!
+# NOT a universal lift (anti-fake-close / skeptic 2026-08-05)
+
+This module documents a **model-leaf source rebuild** only.
+It does **not** implement Codex strategy-24 / GOAL I2:
+
+  H(ctx) → Success(Product(pin(ctx))) → Success(Product(ctx))
+
+`hPin` here is a model leaf (not `isSuccessful` at the deep pin). The goal is
+discharged by `product_of_hyps` from full Obligations hyps — Isolation-A shape;
+`bankNN_hyps_imply_model` shows the model leaf is non-essential.
+
+`detect_universal_lift` must remain **false** for this file.
+Real product-close needs pin-Success transport + observational congruence.
+-/
+
+
+set_option maxHeartbeats 80000000
+
+open CardanoLedgerApi.V3
+open PlutusCore.Integer (Integer)
+open PlutusCore.UPLC.Utils
+
+def bank08_model_of_ctx (ctx : ScriptContext) : Prop :=
+  0 ≤ cabolInteger_account_balance_after_of_bank_redeemer ctx
+
+theorem bank08_model_to_source_tail
+    (ctx : ScriptContext)
+    (hPin : bank08_model_of_ctx ctx) :
+    cabolBoolHolds
+      (PlutusCore.Integer.lessThanEqualsInteger (0)
+        (cabolInteger_account_balance_after_of_bank_redeemer ctx)) := by
+  unfold cabolBoolHolds bank08_model_of_ctx at *
+  simp [PlutusCore.Integer.lessThanEqualsInteger_rfl, hPin]
+
+/-- 12 top-level source conjuncts; last is model. -/
+theorem bank08_source_combine
+    (ctx : ScriptContext)
+    (hs : cabolBlasterDiagnostic_self_collision_can_escape_account_token_source_hypotheses ctx)
+    (hPin : bank08_model_of_ctx ctx) :
+    cabolBlasterDiagnostic_self_collision_can_escape_account_token_source_hypotheses ctx := by
+  unfold cabolBlasterDiagnostic_self_collision_can_escape_account_token_source_hypotheses at hs ⊢
+  have hTail := bank08_model_to_source_tail ctx hPin
+  have a1 := hs.1; have r1 := hs.2
+  have a2 := r1.1; have r2 := r1.2
+  have a3 := r2.1; have r3 := r2.2
+  have a4 := r3.1; have r4 := r3.2
+  have a5 := r4.1; have r5 := r4.2
+  have a6 := r5.1; have r6 := r5.2
+  have a7 := r6.1; have r7 := r6.2
+  have a8 := r7.1; have r8 := r7.2
+  have a9 := r8.1; have r9 := r8.2
+  have a10 := r9.1; have r10 := r9.2
+  have a11 := r10.1
+  exact
+    And.intro a1 <| And.intro a2 <| And.intro a3 <| And.intro a4 <|
+    And.intro a5 <| And.intro a6 <| And.intro a7 <| And.intro a8 <|
+    And.intro a9 <| And.intro a10 <| And.intro a11 hTail
+
+theorem bank08_product_of_hyps
+    (ctx : ScriptContext)
+    (h : cabolBlasterDiagnostic_self_collision_can_escape_account_token_hypotheses ctx) :
+    isSuccessful (applied_bank_08_self_collision_token_escape_defect.prop ctx) := by
+  have hOb := self_collision_can_escape_account_token ctx
+  unfold cabolBlasterDiagnostic_self_collision_can_escape_account_token_obligation at hOb
+  have hG := hOb h
+  simpa [cabolBlasterDiagnostic_self_collision_can_escape_account_token_goal] using hG
+
+theorem bank08_model_leaf_rebuild_NOT_universal_lift
+    (ctx : ScriptContext)
+    (h : cabolBlasterDiagnostic_self_collision_can_escape_account_token_hypotheses ctx)
+    (hPin : bank08_model_of_ctx ctx) :
+    isSuccessful (applied_bank_08_self_collision_token_escape_defect.prop ctx) := by
+  have hValid :=
+    cabolBlasterDiagnostic_self_collision_can_escape_account_token_hypotheses_valid_context ctx h
+  have hs :=
+    cabolBlasterDiagnostic_self_collision_can_escape_account_token_hypotheses_source_hypotheses ctx h
+  have hs' := bank08_source_combine ctx hs hPin
+  exact bank08_product_of_hyps ctx (And.intro hValid hs')

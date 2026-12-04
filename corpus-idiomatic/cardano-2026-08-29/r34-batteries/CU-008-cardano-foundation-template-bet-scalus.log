@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-008-cardano-foundation-template-bet-scalus.log
+unit: CU-008-cardano-foundation-template-bet-scalus  corpus-row: CC-0008
+oracle: {"blob_sha": "e232030ace987bb120fd88348528ecd0044d5f5f", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the guard-free path", "path": "bet/fullstack/scalus/BettingValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 138, column 5-line 138, column 30: unknown function `PayoutPaysWinnerBetAmount`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 138, column 5-line 138, column 30: unknown function `PayoutPaysWinnerBetAmount`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

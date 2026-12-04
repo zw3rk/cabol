@@ -1,0 +1,4 @@
+0e5a130c328da3887da0641df883367e85a211602805ebc6ee42f7307837767b  examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.abas
+d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Crowdfund/Contracts/Crowdfund.hs
+ff1a644744d585839b553ff381dcd71ae3777ace3ee4e5ab4291cdc9a705225b  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Crowdfund/Types/CrowdfundState.hs
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas

@@ -1,0 +1,41 @@
+{
+ "unit": "CU-104-opshin-example-lp-minting-policy",
+ "corpus_row": "CC-0104",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.pascard",
+ "artifact_sha256": "8f71c82b3964b9d1b004738b7ea24217c4415b01cd4951fc41305e06021f3090",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/lp_minting_policy.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; per-name pool-NFT backing loop :29-31, purpose gate :24-27"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "unbacked-single",
+   "expect": "reject",
+   "why": "source REJECTS unbacked LP mint (no input carries the pool NFT :11-17,30-31); artifact ACCEPTS the bare body -- fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, Map [(B #6c702d6f6e65, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1]]))"
+  },
+  {
+   "name": "unbacked-multi",
+   "expect": "reject",
+   "why": "source REJECTS multi-name unbacked mint (loop fails on first name :30-31); artifact ACCEPTS -- fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, Map [(B #6c702d61, I 1), (B #6c702d62, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1]]))"
+  },
+  {
+   "name": "empty-mint",
+   "expect": "accept",
+   "why": "source ACCEPTS empty mint (zero names, loop vacuous :30-31); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1]]))"
+  },
+  {
+   "name": "wrong-purpose",
+   "expect": "reject",
+   "why": "source REJECTS non-Minting purpose (assert False :24-27); artifact rejects (purpose cast)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence the fail-open bare accept -- source-rejected unbacked mints accepted"
+}

@@ -1,0 +1,159 @@
+% unit-id: CU-110-opshin-example-pool-validator
+% corpus-row: CC-0110
+% source-repo: OpShin/opshin
+% source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+% source-path: examples/smart_contracts/pool_validator.py
+% source-sha256: 8fa5826aaffb55c75c89bab3c638e48bc0a1c06047630914099054bfe62241c7
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0110-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% OpShin pool validator (source pool_validator.py): a constant-product AMM
+% pool SPENDING validator whose state lives in one continuing pool output.
+% Purpose gate: isinstance(purpose, Spending) with own_input selected by
+% own_spent_utxo (source lines 59-65); any other purpose hits assert False
+% "Invalid purpose". The redeemer is a plain integer with module constants
+% DexRedeemerSwap = 0, DexRedeemerDepositLiquidity = 1,
+% DexRedeemerWithdrawLiquidity = 2 (source lines 13-15, read at line 67) -
+% not a constructor union. The spent datum, read via resolve_datum_unsafe
+% (source lines 68-71), is the 6-tuple Tuple[AssetClass, AssetClass,
+% AssetClass, PolicyId, int, int]: token_a, token_b, pool_nft (AssetClass
+% = CONSTR_ID 0 [PolicyId, TokenName], source lines 6-10), lp_token,
+% minted_lp_tokens, swap_fee. Preamble: own output found by scanning
+% tx.outputs for exactly 1 pool NFT (find_own_output, source lines 51-56,
+% called at 73; assert False "Missing own output"); new_minted_lp read
+% from tx.mint under lp_token with the pool NFT's token name (source line
+% 74); reserve amounts read from the input and output values (source
+% lines 76-80); the output datum required inline SomeOutputDatum
+% (source lines 82-96, assert False "Missing inline output datum" at 88);
+% the input holds exactly 1 pool NFT (source line 98); the output carries
+% no reference script (NoScriptHash, source lines 99-100); and the pool
+% parameters token_a/token_b/pool_nft/lp_token/swap_fee are preserved
+% between the input and output datums (source lines 101-105).
+%
+% Branch policy (source lines 107-130). DepositLiquidity (1): the LP
+% accumulator continues, minted_lp_tokens + new_minted_lp ==
+% out_minted_lp_tokens, with new_minted_lp > 0 (source lines 108-109),
+% and the CPMM k bound out_minted_lp_tokens^2 <= out_a_amount *
+% out_b_amount holds (source lines 110-112). WithdrawLiquidity (2): the
+% same continuity with new_minted_lp < 0 and the same k bound (source
+% lines 113-118). Swap (0): minted_lp_tokens == out_minted_lp_tokens and
+% new_minted_lp == 0 (source lines 120-121), plus check_swap's fee
+% inequality (source lines 39-48): fee_den*fee_den*old_a*old_b <=
+% (new_a*fee_den - get_diff(new_a,old_a)*fee_num) * (new_b*fee_den -
+% get_diff(new_b,old_b)*fee_num), with fee_den = 1000 (source line 36),
+% fee_num = the datum swap_fee, and get_diff = max(0, new - old) (source
+% lines 29-33). Any other redeemer hits assert False "Invalid redeemer"
+% (source lines 129-130).
+%
+% Locked-surface expressibility (CLG-15) - every policy leg rides on
+% unattested forms. 1. Integer-redeemer dispatch (source lines 13-15, 67,
+% 107-130): the locked fixture exposes the redeemer only as the ignored
+% _Redeemer head position (fixture:13); no attested relation reads an
+% integer redeemer, and the pre-lock tx_redeemer_constr/1 narrows
+% constructor tags, not ints (FC05/FC06 dispatch idiom; CLG-15 row). 2.
+% find_own_output's output scan with a per-asset quantity == 1 (source
+% lines 51-56, 73): no attested relation exposes script outputs - the
+% pre-lock tx_output/2 yields only a payment-key-hash payee and a
+% lovelace integer (FC05 dispatch.clog:22 idiom; CU-113). 3. The mint
+% read tx.mint under lp_token (source line 74): the tx mint field is
+% unexposed (the CU-084/CU-104/CU-108/CU-113 recorded disposition). 4.
+% Value quantity reads over the input and output values (source lines
+% 76-80, 98): the value algebra has no form (CU-050/CU-026). 5. The
+% output inline-datum decode (source lines 82-96): output datums have no
+% attested relations (the CU-018/CU-050 recorded sweeps). 6. The
+% NoScriptHash reference-script-absence check (source lines 99-100):
+% reference scripts are unexposed anywhere on this surface. 7. The AMM
+% arithmetic - the k bound out_minted_lp_tokens^2 <= out_a*out_b (source
+% lines 110-118), check_swap's fee inequality (source lines 39-48) with
+% its get_diff max(0, new-old) (source lines 29-33), and the continuity
+% equations over minted_lp_tokens + new_minted_lp (source lines 108,
+% 114): arithmetic construction beyond ground comparisons is unattested
+% (the CU-025/CU-026/CU-205 wave census). 8. The parameter-preservation
+% equalities (source lines 101-105) need leg 5's output-datum decode.
+% The purpose gate and own-input selection alone ARE a head shape
+% (spending_script/2 over the purpose's out_ref, the CU-112:24-28
+% reading), but with every body leg gapped a spending-shell clause would
+% accept every spending context carrying a well-formed 6-field datum -
+% refused exactly as CU-103 (:90-95) and CU-113 refused it. No leg is
+% expressible, so there is no expressible subset beyond the entry
+% declaration.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all with the tag-fact
+% ladder - export_validator declares the entry, the three facts carry the
+% source's integer redeemer constants (source lines 13-15), and NO clause
+% satisfies the entry, so no admissible context matches (a solution
+% accepts, no solution rejects, LD-D1; the CU-017 RecipientDeposit leg
+% pattern and the CU-103/CU-104 whole-policy precedents). Unlike CU-017/
+% CU-103's constructor unions, this source's redeemer is a plain integer,
+% so the facts carry the integer values 0/1/2 and no tx_redeemer_constr-
+% based selected_* relation is defined: a constructor narrowing would not
+% be the source's redeemer shape, and nothing selects the facts anyway.
+% Rung (c) fail-open is reserved for no-op-ish source accepts, which this
+% policy is not. Net acceptance relation (CLG-17): strictly stronger than
+% the source - every context rejects where the source conditionally
+% accepts a fee-checked swap, an LP deposit, or an LP withdrawal, and
+% nothing is accepted where the source rejects. Fail-closed is the
+% faithful posture: accepting without the mint, reserve and invariant
+% checks would authorize unverified pool drainage and unbacked LP
+% issuance.
+%
+% Parameters (CLG-19.3): the source validator takes no applied parameter
+% (validator(context) - source line 59); pool identity (token_a, token_b,
+% pool_nft, lp_token, swap_fee) and the accumulator live in the spent
+% datum, and fee_den = 1000 is a source module constant (source line 36)
+% recorded in this header and in no fact. There is no deployment
+% parameter to relocate and no constant fact to fix; no hex literal is
+% fabricated (CLG-10).
+%
+% Skeleton notes (CLG-02): no datum module is imported because no clause
+% references the datum shape (the CU-104/CU-113 skeleton precedent); the
+% 6-tuple datum contract is recorded in this header as the datum
+% contract. No traversal_bound is declared because no clause enumerates
+% signatories - unused bounds are located errors (LD-D2, CLG-13); the
+% source reads no signatories and no validity interval at all, and none
+% is added. The LD-D3 predicate/argument/determinism declarations carry
+% the tag facts (the CU-017 pattern); they are authority-sanctioned
+% supplemental forms, not fixture-attested (CLG-12). Locked-form
+% artifact: accepted-pending-route per A6 (the locked fixture itself
+% fails today's check route; HARNESS.md baseline 2026-09-22; the
+% controller verifies the route).
+
+:- module(cu110_opshin_example_pool_validator, [pool_validator/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(pool_validator/1).
+
+% DexRedeemer tag-fact ladder (CLG-17 reject-all form; LD-D3 declarations
+% in the CU-017 pattern). The facts carry the source's plain-integer
+% redeemer constants - DexRedeemerSwap 0 (pool_validator.py:13),
+% DexRedeemerDepositLiquidity 1 (:14), DexRedeemerWithdrawLiquidity 2
+% (:15), the shared DexRedeemer prefix left in the source names - and
+% nothing selects them: no selected_* relation is defined and no entry
+% clause exists.
+:- predicate(swap_tag/1).
+:- argument(swap_tag/1, 1, integer, in).
+:- determinism(swap_tag/1, semidet).
+:- predicate(deposit_liquidity_tag/1).
+:- argument(deposit_liquidity_tag/1, 1, integer, in).
+:- determinism(deposit_liquidity_tag/1, semidet).
+:- predicate(withdraw_liquidity_tag/1).
+:- argument(withdraw_liquidity_tag/1, 1, integer, in).
+:- determinism(withdraw_liquidity_tag/1, semidet).
+
+swap_tag(0).
+deposit_liquidity_tag(1).
+withdraw_liquidity_tag(2).
+
+% Reject-all posture (see header): pool_validator/1 is intentionally
+% given no clause - the exported entry has no solution in any context,
+% and no solution rejects (LD-D1). Nothing is invented to close the
+% gapped legs (CLG-15): the integer-redeemer dispatch, the own-output
+% scan, the mint and reserve value reads, the inline output datum, the
+% NoScriptHash check, the parameter-preservation equalities and the
+% CPMM/fee arithmetic are recorded capability gaps, never silent drops
+% (A2).

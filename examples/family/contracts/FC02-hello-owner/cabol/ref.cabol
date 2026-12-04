@@ -1,0 +1,46 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HELLO-WORLD.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of Aiken hello_world
+      * Basic validator requiring message and signature
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 HELLO-REDEEMER.
+          10 MESSAGE          PIC X(20).
+      *
+      * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via
+      * the V3 preamble; no need to declare custom subordinates.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Owner information
+       10 HELLO-DATUM.
+          15 OWNER            PIC X(28).
+      *
+      * REDEEMER: Message to validate
+       PROCEDURE DIVISION.
+       VALIDATE-HELLO.
+      *
+      * Check message is "Hello, World!"
+           IF NOT MESSAGE = "Hello, World!"
+              REJECT BECAUSE "Wrong message"
+           END-IF.
+      *
+      * Check owner has signed
+           VALIDATE SIGNATURE OF OWNER.
+           
+           ACCEPT.
+      *
+       END CONTRACT HELLO-WORLD.

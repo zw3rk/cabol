@@ -1,0 +1,315 @@
+      * unit-id: CU-083-withdraw-zero-stake-validator
+      * corpus-row: CC-0083
+      * source-repo: Anastasia-Labs/aiken-design-patterns
+      * source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+      * source-path: lib/aiken-design-patterns/stake-validator.ak
+      * source-sha256: 964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0083-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-083-WITHDRAW-ZERO-STAKE-VALIDATOR.
+       AUTHOR. "W7-CU-0083-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the Anastasia Labs withdraw-zero
+      * stake-validator pattern (lib/aiken-design-patterns/
+      * stake-validator.ak). The source is a library, not a
+      * validator: it ships three delegation helpers for the
+      * "withdraw zero trick" — a spending validator with minimal
+      * per-UTxO logic delegates its real authorization to a
+      * withdrawal (staking) script that executes once per
+      * transaction (source lines 1-10). validate_withdraw (27-39)
+      * checks the transaction carries a Withdraw-purpose redeemer
+      * entry for the given stake script at a given position and
+      * hands the redeemer to a caller callback;
+      * validate_withdraw_with_amount (44-64) adds the withdrawals
+      * entry at a second position, checks its credential, and
+      * hands redeemer-plus-lovelace to the callback;
+      * validate_withdraw_minimal (69-77) only checks the
+      * withdrawals entry credential at a position.
+      *
+      * Subject choice (CBL-29): the row defines no validator of
+      * its own; the artifact renders the strongest policy the row
+      * contains — helper validate_withdraw_with_amount's fixed
+      * legs — on the spending boundary of the repo's lead
+      * consumer (validators/examples/stake-validator.ak: a spend
+      * validator parameterized by withdraw_script_hash whose
+      * ExampleSpendRedeemer carries exactly the two indices, and
+      * whose body calls validate_withdraw_with_amount). The
+      * dropped alternatives are recorded, not rendered:
+      * validate_withdraw (the rendered legs minus the withdrawals
+      * leg) and validate_withdraw_minimal (a strict subset: the
+      * withdrawals legs only). The consumer's own example legs
+      * (out-ref echo, withdraw_amount == 0) are consumer policy,
+      * not library policy, and are not rendered (the CU-087
+      * consumer treatment). The source's doc names spending
+      * validation as the helpers' application (lines 19-23).
+      *
+      * Relocated parameters (CBL-30(3)):
+      *   - withdraw_script_hash (a validator parameter with no
+      *     baked-in-constant construct on this surface) becomes
+      *     WS-WITHDRAW-SCRIPT-HASH VALUE SPACES: the deployer
+      *     substitutes the coupled stake script's 28-byte hash at
+      *     deployment (the CU-084/CU-086 spelling; VALUE SPACES
+      *     defers initialization because the compiler rejects a
+      *     VALUE literal narrower than the PIC X(28) width). As
+      *     shipped the credential equality can never hold, so the
+      *     entry rejects all transactions (fail closed).
+      *   - withdraw_redeemer_index / withdrawal_index relocate to
+      *     the REDEEMER as Constr 0 [withdraw_redeemer_index,
+      *     withdrawal_index] — the consumer's own
+      *     ExampleSpendRedeemer record shape (Aiken records
+      *     encode as Constr 0 [fields]), bound via EVALUATE
+      *     MATCHING (CBL-15; the CU-086 scrutinee with FC05's
+      *     integer bind targets).
+      *
+      * Rendered legs (CBL-28(a) expressible-subset default), in
+      * source order:
+      *   - redeemer-entry positional existence (line 54's
+      *     expect Some): the redeemers view is walked with a step
+      *     counter and the entry at 0-based index
+      *     withdraw_redeemer_index must exist.
+      *   - withdrawals-entry positional existence (line 59) plus
+      *     its credential equality (line 61): the entry at 0-based
+      *     index withdrawal_index must carry the Script credential
+      *     of WS-WITHDRAW-SCRIPT-HASH. Credential Script = Constr
+      *     1 [hash] is the compiler's own construction
+      *     (transform_v3_helpers.ml 140-147); checked as tag = 1
+      *     and field 0 = the placeholder bytes.
+      *   - the withdrawal amount (line 63's second callback
+      *     argument) is materialized as WS-WITHDRAW-AMOUNT by the
+      *     MAP-OF DATA TO INTEGER binding; its only consumer is
+      *     the callback recorded below.
+      *   - negative indices reject: the vendored stdlib list.at
+      *     bottoms out at the empty list (None) for index < 0, so
+      *     the source's expect Some fails (line 54/59).
+      * The locked surface serves TxInfo fields 6/9 as Maps
+      * (plutus_v3.ml, the V3 wire), so the source's list.at(i)
+      * positional reads become step-counted iterations in
+      * serialization order — the same order the Aiken pairs view
+      * decodes. EXIT PERFORM is not used (it lowers to a no-op,
+      * GAP-L9); every entry is visited and only the target step
+      * acts.
+      *
+      * Recorded gaps (CBL-26), not silenced:
+      *   - the purpose-key leg (line 57: the indexed redeemers
+      *     entry's ScriptPurpose must be Withdraw(Script(hash))):
+      *     the ScriptPurpose constructor order is not pinned by
+      *     any in-repo authority — plutus_v3.ml pins the ScriptInfo
+      *     tags only, and the corpus snapshot's only vendored
+      *     cardano stdlib copies are a pre-V3 vintage whose
+      *     ScriptPurpose has a divergent shape (Mint, Spend,
+      *     Withdraw, Publish, ...) — so writing any tag would
+      *     fabricate a wire constant. Without this leg the
+      *     artifact accepts transactions whose indexed redeemer
+      *     entry carries any purpose (weaker; see below).
+      *   - withdraw_redeemer_validator (lines 31/50/63) is a
+      *     caller-supplied callback: a parameter of the library,
+      *     not policy of this row; user-defined functions do not
+      *     exist on this surface (CBL-25; the CU-086
+      *     validator_function / CU-087 validation_logic
+      *     treatment). The redeemer payload and the withdrawal
+      *     amount are bound (WS-R-VAL / WS-WITHDRAW-AMOUNT) but
+      *     unconsumed.
+      *   - key-shape disclosure: the withdrawals key is rendered
+      *     as the source's own bare Credential type (Aiken
+      *     Pairs<Credential, Lovelace>, source lines 48/61); the
+      *     V3 wire comment in plutus_v3.ml names the key type
+      *     StakingCredential without pinning a wrapper shape. If
+      *     the served key is wrapper-wrapped, the tag = 1 check
+      *     never fires and the entry rejects — the uncertain
+      *     direction is fail-closed.
+      *
+      * Net acceptance relation (CBL-28): against the source helper
+      * instantiated with any caller callback the artifact is
+      * strictly WEAKER — it accepts a strict superset: the
+      * positional and credential legs are reproduced exactly, so
+      * every helper-acceptable transaction is accepted, and
+      * additionally transactions the source rejects on the
+      * purpose-key leg (line 57) or the callback verdict (line 63)
+      * are accepted here because those legs are unchecked. As
+      * shipped (WS-WITHDRAW-SCRIPT-HASH = SPACES) it accepts
+      * nothing. Against validate_withdraw_minimal it is strictly
+      * STRONGER (the redeemer-entry existence leg is additional).
+      *
+      * Flagged for review (unexercised compositions of attested
+      * forms): MAP-OF DATA key typing (parser.mly map_type DATA;
+      * prior artifacts typed only BYTESTRING keys, CU-084);
+      * redeemer-derived PERFORM bounds; EVALUATE MATCHING integer
+      * binds on the boundary REDEEMER (FC05's binds applied to
+      * the CU-086 scrutinee).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    The pattern's withdraw_script_hash: the hash of the
+      *    coupled withdrawal (staking) script whose redeemer entry
+      *    and withdrawals entry the spend requires. Disclosed
+      *    placeholder (CBL-30(3), the CU-084/CU-086 spelling):
+      *    VALUE SPACES defers initialization (the compiler rejects
+      *    a VALUE literal narrower than the PIC X(28) width); the
+      *    deployer substitutes the stake script's 28-byte hash at
+      *    deployment. As shipped the credential equality can never
+      *    hold and the entry rejects all (fail closed).
+       01 WS-COUPLED-STAKE.
+          05 WS-WITHDRAW-SCRIPT-HASH PIC X(28) VALUE SPACES.
+      *
+      *    The relocated indices (consumer ExampleSpendRedeemer),
+      *    bound from the boundary REDEEMER in the procedure.
+       01 WS-RELOCATED-INDICES.
+          05 WS-WITHDRAW-REDEEMER-INDEX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WITHDRAWAL-INDEX PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Step counters for the two positional walks. The map
+      *    iterations run to exhaustion (EXIT PERFORM lowers to a
+      *    no-op, GAP-L9); only the entry at the target step acts.
+      *    Target = 0-based index + 1.
+       01 WS-REDEEMERS-WALK.
+          05 WS-R-KEY          USAGE DATA.
+          05 WS-R-VAL          USAGE DATA.
+          05 WS-R-STEP         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R-TARGET       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R-FOUND        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       01 WS-WITHDRAWALS-WALK.
+          05 WS-W-CRED         USAGE DATA.
+          05 WS-WITHDRAW-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-STEP         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-TARGET       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-FOUND        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CRED-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CRED-HASH      PIC X(28) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+      *    TxInfo withdrawals (position 6): the V3 wire serves a
+      *    Map (plutus_v3.ml); the source reads it as
+      *    Pairs<Credential, Lovelace> in serialization order.
+             03 WITHDRAWALS    USAGE DATA MAP-OF DATA TO INTEGER.
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
+      *    TxInfo redeemers (position 9): Map ScriptPurpose
+      *    Redeemer on the V3 wire (plutus_v3.ml); iterated for
+      *    positional existence only (the purpose-key leg is the
+      *    recorded gap).
+             03 TX-REDEEMERS   USAGE DATA MAP-OF DATA TO DATA.
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The relocated indices (see banner): the consumer's
+      *    ExampleSpendRedeemer record — Constr 0 carrying the two
+      *    index fields — destructured by EVALUATE MATCHING in the
+      *    procedure.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *    The pattern's spend logic reads no datum of its own
+      *    (the consumer's _datum is unused).
+             03 FILLER         USAGE DATA. *> Maybe Datum (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-WITHDRAW-WITH-AMOUNT.
+      *
+      *    1. Decode the relocated indices: the boundary REDEEMER
+      *       is the consumer's ExampleSpendRedeemer record, Constr
+      *       0 carrying the two index fields. Any other shape is
+      *       a decode failure (CBL-14 WHEN OTHER).
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0
+                 (WS-WITHDRAW-REDEEMER-INDEX, WS-WITHDRAWAL-INDEX)
+      *
+      *    2. Negative indices are out of range: the source's
+      *       list.at bottoms out at the empty list (None), so the
+      *       expect at stake-validator.ak lines 54/59 fails.
+              IF WS-WITHDRAW-REDEEMER-INDEX IS LESS THAN 0
+                 REJECT BECAUSE "REDEEMER INDEX OUT OF RANGE"
+              END-IF
+              IF WS-WITHDRAWAL-INDEX IS LESS THAN 0
+                 REJECT BECAUSE "WITHDRAWAL INDEX OUT OF RANGE"
+              END-IF
+      *
+      *    3. Redeemer-entry positional existence (source line 54):
+      *       the entry at 0-based index
+      *       withdraw_redeemer_index must exist. The iteration
+      *       runs to exhaustion; only the target step acts. The
+      *       entry's ScriptPurpose key and redeemer payload are
+      *       bound (WS-R-KEY / WS-R-VAL) but the purpose check is
+      *       the recorded gap.
+              COMPUTE WS-R-TARGET = WS-WITHDRAW-REDEEMER-INDEX + 1
+              PERFORM VARYING WS-R-KEY, WS-R-VAL IN TX-REDEEMERS
+                 ADD 1 TO WS-R-STEP
+                 IF WS-R-STEP IS EQUAL TO WS-R-TARGET
+                    MOVE 1 TO WS-R-FOUND
+                 END-IF
+              END-PERFORM
+              IF WS-R-FOUND IS LESS THAN 1
+                 REJECT BECAUSE "NO REDEEMER ENTRY AT THE GIVEN INDEX"
+              END-IF
+      *
+      *    4. Withdrawals-entry positional existence (source line
+      *       59) and credential equality (line 61): the entry at
+      *       0-based index withdrawal_index must carry the Script
+      *       credential of the coupled stake script (Credential
+      *       Script = Constr 1 [hash], transform_v3_helpers.ml
+      *       140-147). The amount (line 63's second callback
+      *       argument) is bound but unconsumed. The purpose-key
+      *       leg (line 57) and the withdraw_redeemer_validator
+      *       callback (line 63) are the recorded gaps above.
+              COMPUTE WS-W-TARGET = WS-WITHDRAWAL-INDEX + 1
+              PERFORM VARYING WS-W-CRED, WS-WITHDRAW-AMOUNT
+                 IN WITHDRAWALS
+                 ADD 1 TO WS-W-STEP
+                 IF WS-W-STEP IS EQUAL TO WS-W-TARGET
+                    MOVE 1 TO WS-W-FOUND
+                    CALL "data-constr-tag" USING WS-W-CRED
+                       RETURNING WS-CRED-TAG
+                    IF WS-CRED-TAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE
+                          "WITHDRAWAL NOT AT THE COUPLED STAKE SCRIPT"
+                    END-IF
+                    CALL "data-constr-field-bytes" USING WS-W-CRED 0
+                       RETURNING WS-CRED-HASH
+                    IF WS-CRED-HASH IS NOT EQUAL TO
+                       WS-WITHDRAW-SCRIPT-HASH
+                       REJECT BECAUSE
+                          "WITHDRAWAL NOT AT THE COUPLED STAKE SCRIPT"
+                    END-IF
+                 END-IF
+              END-PERFORM
+              IF WS-W-FOUND IS LESS THAN 1
+                 REJECT BECAUSE
+                    "NO WITHDRAWAL ENTRY AT THE GIVEN INDEX"
+              END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "SPEND REDEEMER SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-083-WITHDRAW-ZERO-STAKE-VALIDATOR.

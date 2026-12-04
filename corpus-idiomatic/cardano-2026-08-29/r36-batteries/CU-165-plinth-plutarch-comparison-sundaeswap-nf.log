@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-165-plinth-plutarch-comparison-sundaeswap-nf.log
+unit: CU-165-plinth-plutarch-comparison-sundaeswap-nf  corpus-row: CC-0165
+oracle: {"blob_sha": "d4e74e2f8e41bae2b4956cc9b1a9e6d13800f127", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "spend settings (Settings/Contracts/Settings.hs): signature-core, unchanged-field, value, no-mint and redeemer legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path", "path": "src/Settings/Contracts/Settings.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 334, column 137-line 334, column 161: unknown function `SettingsAdminUpdateHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 334, column 137-line 334, column 161: unknown function `SettingsAdminUpdateHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

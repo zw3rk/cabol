@@ -1,0 +1,186 @@
+' unit-id: CU-132-cardano-options-catalyst-milestone
+' corpus-row: CC-0132
+' source-repo: geniusyield/cardano-options-catalyst-m2
+' source-commit: 5becc49909e32187a59f883ccde5e55d1fd388a5
+' source-path: aiken/options/validators/option.ak
+' source-sha256: fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b
+' license: Apache-2.0
+' purpose: spending/minting (only the spending validator renders)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0132-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' Cardano options Catalyst milestone (geniusyield/cardano-options-catalyst-
+' m2, aiken/options/validators/option.ak; line refs below are to that file
+' unless another module is named). The file declares two validator blocks
+' with different compile-time parameters (:3-6): option_spend
+' (nft_policy_id, fee_config_nft; :131-333) is the SPENDING entry governing
+' Execute / Retrieve / CancelEarly, and option_mint (nft_policy_id,
+' spend_hash; :351-429) is the MINTING policy governing option-token
+' minting and burning. Both share the expected_token_name derivation
+' sha2_256(bytearray.push(transaction_id, output_index)) (:45-47), the
+' Aiken spelling of the PlutusTx formula sha2_256(output_index_byte || tx
+' id) (:8-10); the pinned row is the Aiken file only -- the byte-different
+' PlutusTx twin under src-plutustx/ is outside the pinned path. Constants:
+' option_min_ada = 3_000_000 (:30) and the ADA sentinel, the empty
+' policy/name pair that disables the fee check when fee_config_nft is it
+' (:33-35, :226-228).
+'
+' What each spend arm owes. Execute (:168-264): validity window inside
+' [start, end] via the file's own helpers valid_from_at_least and
+' valid_until_at_most (:55-68, applied :173-177); exactly `amount` option
+' tokens burnt (:180-181); the option NFT remaining in the single
+' continuing deposit output at the own address (find_deposit :71-76,
+' nft_in_deposit :184); the deposit output's inline datum equal to the
+' spent datum (:187-194); deposit taken <= amount with ADA taken only when
+' the deposit or payment asset is the ADA sentinel (:196-212); payment >=
+' price.numerator * amount / price.denominator by cross-multiplication
+' (:215-222); and the protocol fee -- skipped under the sentinel -- checked
+' against an OptionFeeConfigDatum read from a reference input carrying
+' fee_config_nft (find_fee_config :79-98, fee_ok :225-253): absent config
+' fails, numerator <= 0 passes, else fee_paid (fold of payment-asset
+' quantities at cfg.fee_address over all outputs) >= actual_payment *
+' cfg.numerator / cfg.denominator. Note: the helper has_required_sigs
+' (:101-119) is never called in this file, so cfg.signatories and
+' cfg.req_signatories (types.ak:74-77) are unchecked on this path. Retrieve
+' (:269-296): the option NFT burnt (:270-271); seller signature (:273);
+' validity starting at or after end (:276, valid_from_at_least); and at
+' least one output paying to a pubkey address whose payment credential
+' equals seller_key (:279-288). CancelEarly (:301-326): seller signature
+' (:302); validity ending strictly before cancel_cutoff (:305,
+' valid_until_at_most(tx, cancel_cutoff - 1)); all remaining option tokens
+' burnt, remaining = lovelace - option_min_ada when the deposit is ADA else
+' the deposit quantity (:308-315, is_ada :336-338); and the NFT burnt
+' (:317-318).
+'
+' option_mint is unrendered in this spending shell (a MINTING CONTEXT twin spells
+' per ABA-20-minting-own.abas but not the derived-address/output/value legs); it
+' owes: the token name expected_token_name(redeemer) where the redeemer IS
+' an output reference (:352-354); burn always allowed (:360-362); and, for
+' a mint, the redeemer-referenced input consumed (:381-382); a single
+' deposit output at the derived address Script(spend_hash) with no staking
+' credential (:364-369, :385); its inline datum decoding with ref ==
+' redeemer and token == the own token class (:388-396); the deposit value
+' minus option_min_ada carrying the NFT once and >= minted_amount of
+' od.deposit (assets.merge/from_lovelace :399-403, :405, :407-411); and a
+' positive mint under the derived name (:413-414).
+'
+' Expressible subset, mapped: the typed datum decode (expect Some(d),
+' :138) is the DIM below (ABA-07; a missing or malformed datum rejects
+' there, mirroring the source's expect decodes :138, :190-193, :391-393,
+' :408-410). The Execute validity lower-bound leg and the Retrieve deadline
+' leg are both valid_from_at_least, which this file spells inclusively on
+' the raw finite lower bound (Finite(lb) -> lb >= t, :57) -- per ABA-21 the
+' source helper decides the reading, so these take the >= family on
+' Ctx.ValidityStart, not vodka valid_after's strict pin. The Retrieve and
+' CancelEarly seller signatures (:273, :302) are typed membership
+' (ABA-15). The and-conjunctions (:255-263, :290-295, :416-422) become
+' consecutive REQUIRE lines in policy order (ABA-10). Arms follow the
+' source's match order (OptionRedeemer, types.ak:58-65).
+'
+' Inexpressible legs (each failed closed below): every transaction input/
+' output/reference-input/mint/value/address read -- the locked context
+' exposes only Datum, Signers, and ValidityStart (ABA-08); output and
+' reference-input iteration for find_deposit, find_fee_config, and the
+' fee_paid fold (ABA-13); the sha2_256 token-name and NFT-class derivation
+' (:45-47, :152-156; ABA-20 crypto row); output-datum re-inspection
+' (:187-194, :388-396; ABA-08); integer and rational arithmetic -- deposit/
+' ADA taken caps, price cross-multiplication, fee division, min-ADA
+' subtraction (:196-222, :225-253, :308-315; ABA-20); the validity upper
+' bound for the window's end half and the cancel cutoff (:63-68, :177,
+' :305; ABA-20 full-interval row); redeemer payload binding for
+' Execute{amount} (:168; ABA-20 row 2); and the ADA sentinel's empty-
+' bytestring literals and the 3_000_000 constant (:30-35; ABA-16). The
+' validator parameters nft_policy_id, fee_config_nft, and spend_hash
+' (:131, :351) have no locked construct (ABA-24(3)): relocating them into
+' the datum would move parameter selection from script creation to
+' whoever writes the datum, changing the trust model, and no key-literal spelling exists to hold them instead (FAM-2; CONST literals spell for Integer and ByteString per probes ABA-16-const-int.abas, ABA-16-const-bytes.abas,
+' but policy-id literals have no form, probe ABA-16-const-key.abas) -- recorded as a gap. The
+' OptionFeeConfigDatum (types.ak:72-82) resolves to no USES schema at this base;
+' its only consumer is the inexpressible fee leg (ABA-13-foreach.abas; in-file
+' LIST types spell per ABA-20-infile-type.abas, but no record twin is attempted here).
+'
+' Posture: every arm fails closed (ABA-22 rung b) -- accepting an
+' execution, retrieval, or early cancellation without its burn, value, and
+' output legs would authorize transferring the deposit without proof of
+' token burn or payment to the seller, or releasing/cancelling an option
+' without burning its NFT. Net acceptance relation vs the source: strictly
+' stronger -- this validator accepts no spends, while the source accepts
+' Execute, Retrieve, and CancelEarly transactions whose legs pass. It must
+' not be deployed in the source's place.
+'
+' Schema note: USES OptionDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at this
+' base). The DIM type token OptionDatum (module-minus-V1) names the
+' source's OptionDatum (aiken/options/lib/geniusyield/options/types.ak:
+' 31-52) with fields uplifted to PascalCase (Ref, Token, Start, EndBy,
+' CancelCutoff, Deposit, Payment, Price, SellerKey; the source's end
+' field takes the stand-in spelling EndBy because the bare PascalCase
+' End is the case-insensitive END keyword (ABA-18) and cannot carry a
+' field access — R1 A1 rename, spelling only, no policy change);
+' Ref, Token,
+' CancelCutoff, Deposit, Payment, and Price stay in the datum shape but
+' are read by no expressible statement (CU-116 convention). (probe ABA-08-ctx-outputs.abas)
+
+CONTRACT FamilyCardanoOptionsCatalyst
+TARGET PlutusV3
+USES OptionDatumV1
+
+VALIDATOR OptionSpend
+    SPENDING CONTEXT Ctx
+    ' The source requires the typed datum before any redeemer branch
+    ' (expect Some(d), :138); a missing or malformed datum rejects at
+    ' the DIM below before any policy statement runs.
+    DIM ContractDatum AS OptionDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Execute
+            ' Validity-window lower-bound leg: the source helper
+            ' valid_from_at_least compares the finite lower bound
+            ' inclusively (Finite(lb) -> lb >= t, :55-60), so this
+            ' takes the >= family (ABA-21). The window's upper-bound
+            ' half (valid_until_at_most, :63-68) needs the validity
+            ' end, which this surface does not spell (ABA-20); it is
+            ' a recorded gap, not an enforced leg.
+            REQUIRE Ctx.ValidityStart >= ContractDatum.Start
+            ' The remaining legs -- the exact token burn against the
+            ' redeemer amount (:180-181), the NFT staying in the
+            ' single deposit output (:169, :184), the unchanged
+            ' inline datum (:187-194), the deposit and ADA taken
+            ' caps (:196-212), the price payment (:215-222), and
+            ' the reference-input fee check (:225-253) -- need
+            ' output/value/mint/reference-input access, output
+            ' iteration, arithmetic, and redeemer payload binding;
+            ' none exists here (ABA-08, ABA-13, ABA-20). Fail
+            ' closed (ABA-22(b)): executing without them would
+            ' hand over the deposit without proof of burn or
+            ' payment.
+            REJECT "option execution burn, deposit, payment, and fee checks cannot be verified"
+        CASE Retrieve
+            ' Seller signature (:273) and the deadline leg (:276,
+            ' the same valid_from_at_least helper).
+            REQUIRE ContractDatum.SellerKey IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart >= ContractDatum.EndBy
+            ' The NFT burn (:270-271) and the payout to an output
+            ' keyed by the seller credential (:279-288) need
+            ' mint-value and output/address access (ABA-08, ABA-20);
+            ' fail closed (ABA-22(b)) rather than release the
+            ' deposit without them.
+            REJECT "option retrieval nft burn and seller payout cannot be verified"
+        CASE CancelEarly
+            ' Seller signature (:302).
+            REQUIRE ContractDatum.SellerKey IN Ctx.Signers
+            ' The cutoff upper bound (:305), the burn of all
+            ' remaining tokens (:308-315), and the NFT burn
+            ' (:317-318) need the validity end, mint-value access,
+            ' and min-ADA arithmetic (ABA-08, ABA-20); fail closed
+            ' (ABA-22(b)).
+            REJECT "option early-cancel cutoff and burn checks cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source (its three-variant match is
+            ' total); kept for explicit totality (LD-A4).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

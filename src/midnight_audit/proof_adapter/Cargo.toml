@@ -1,0 +1,35 @@
+[package]
+name = "cabol-midnight-proof-adapter"
+version = "0.7.0"
+edition = "2024"
+publish = false
+description = "CABOL in-process proof runner for the frozen MIDNIGHT-ZKIR-V1 replay contract (R12; supersedes the archived 0.6.x request-format adapter)"
+license = "Apache-2.0"
+
+[dependencies]
+base-crypto = { package = "midnight-base-crypto", git = "https://github.com/midnightntwrk/midnight-ledger.git", rev = "b3551952593f44e82308ca4802bfb849453ea199" }
+midnight-zkir = { package = "midnight-zkir", git = "https://github.com/midnightntwrk/midnight-ledger.git", rev = "b3551952593f44e82308ca4802bfb849453ea199" }
+serialize = { package = "midnight-serialize", git = "https://github.com/midnightntwrk/midnight-ledger.git", rev = "b3551952593f44e82308ca4802bfb849453ea199" }
+transient-crypto = { package = "midnight-transient-crypto", git = "https://github.com/midnightntwrk/midnight-ledger.git", rev = "b3551952593f44e82308ca4802bfb849453ea199" }
+
+
+# N2 uses the selected upstream typed preimage and verify-mode VM directly.
+# Keep these at the same source revision; the frozen commitment pins remain.
+ledger = { package = "midnight-ledger", git = "https://github.com/midnightntwrk/midnight-ledger.git", rev = "b3551952593f44e82308ca4802bfb849453ea199", default-features = false }
+onchain-vm = { package = "midnight-onchain-vm", git = "https://github.com/midnightntwrk/midnight-ledger.git", rev = "b3551952593f44e82308ca4802bfb849453ea199" }
+runtime-state = { package = "midnight-onchain-state", git = "https://github.com/midnightntwrk/midnight-ledger.git", rev = "b3551952593f44e82308ca4802bfb849453ea199" }
+storage = { package = "midnight-storage", git = "https://github.com/midnightntwrk/midnight-ledger.git", rev = "b3551952593f44e82308ca4802bfb849453ea199" }
+
+# Keep the shared proof stack identical to the selected upstream lockfile (mirrors 0.6.0).
+midnight-circuits = "=6.2.0"
+midnight-curves = "=0.2.0"
+midnight-proofs = "=0.7.1"
+midnight-zk-stdlib = "=1.2.0"
+
+hex = "0.4"
+md-5 = "0.10"
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

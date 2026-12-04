@@ -1,0 +1,35 @@
+{
+ "unit": "CU-063-zklogin-aiken",
+ "corpus_row": "CC-0063",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.pascard",
+ "artifact_sha256": "61d738f930bd3256250641bc74ff5b60f0a1215c2bcc2490ea3675abaf23f449",
+ "oracle": {
+  "repo": "eryxcoop/zklogin-aiken",
+  "commit": "315893c64eb782634906992d47191489eb0f01c8",
+  "path": "backend/validators/zk_login.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 78bc5fb1. spend (:16-35): ephemeral-sig check (:29), validity == entirely_before(max_epoch) (:31), groth_verify via zk_verify_or_fail (:33, :43-84), conjunction (:35)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-valid-proof-shape",
+   "expect": "accept",
+   "why": "source accepts spends of this shape with a valid Groth16 proof: signer is blake2b_224(ephemeral key), validity is entirely_before(max_epoch) (zk_login.ak:29,31,33-35); the artifact's nobody leg rejects every spend of this shape, valid proof or not",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 0 []], Constr 0 [Constr 1 [I 5000], Constr 0 []]], List [B #9f6232bc001b851f54d774e69c90822f8759180c4c54c942212a4a29], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 5000, B #5050505050505050505050505050505050505050505050505050505050505050], List [Constr 0 [I 1]]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 5000, B #9f6232bc001b851f54d774e69c90822f8759180c4c54c942212a4a29, I 7]]]]))"
+  },
+  {
+   "name": "accept-second-key-epoch",
+   "expect": "accept",
+   "why": "source accepts the same shape under a second key/epoch with a valid proof (zk_login.ak:29,31,33-35); artifact rejects all spends",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 0 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #e610f3a30d7705c40914054272aeccd3788b26f8755d487895ac8dcd], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 9000, B #5151515151515151515151515151515151515151515151515151515151515151], List [Constr 0 [I 1]]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 9000, B #e610f3a30d7705c40914054272aeccd3788b26f8755d487895ac8dcd, I 7]]]]))"
+  },
+  {
+   "name": "reject-no-signature",
+   "expect": "reject",
+   "why": "source rejects: no signatory carries blake2b_224(ephemeral key) so verifies_ephemeral_signature is False and the conjunction fails (zk_login.ak:28-35); artifact rejects too",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 0 []], Constr 0 [Constr 1 [I 5000], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [I 5000, B #5050505050505050505050505050505050505050505050505050505050505050], List [Constr 0 [I 1]]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 5000, B #9f6232bc001b851f54d774e69c90822f8759180c4c54c942212a4a29, I 7]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the accept rows to evidence vacuous fail-closed (nobody key rejects source-accepted zkLogin spends)"
+}

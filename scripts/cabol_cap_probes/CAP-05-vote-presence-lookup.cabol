@@ -1,0 +1,45 @@
+      * probe-id: CAP-05
+      * unit: CU-214-reward-governance-votes
+      * battery: claim-shaped
+      * capability: vote-presence lookup
+      * missing-builtin: count-tx-votes
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: the votes census is missing on the locked
+      * surface, so this program must be refused. A compiling
+      * probe falsifies the CU-214 claim-shaped gap claim. Honest
+      * narrowing (r5): the withdrawals census
+      * CALL "count-tx-withdrawals" EXISTS and compiles, so the
+      * broad "no votes lookup" claim needs its precise sibling:
+      * the votes-side census, mirroring the withdrawals family
+      * (src/cps/transform.ml dispatch table). R6: shipping the
+      * votes census alone would not close the CU-214 claim —
+      * voter/action binding and record keying stay unexpressed.
+      * Valid CALL syntax reaches builtin resolution.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-05-VOTE-PRESENCE-LOOKUP.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-VOTECOUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the vote-presence lookup
+      * has no builtin spelling; resolution must fail with
+      * Unknown function (would pass if shipped).
+           CALL "count-tx-votes"
+                 RETURNING WS-VOTECOUNT
+           IF WS-PROBE-FLAG = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "vote-presence lookup votes probe inexpressible"
+           END-IF.
+       END CONTRACT CAP-05-VOTE-PRESENCE-LOOKUP.

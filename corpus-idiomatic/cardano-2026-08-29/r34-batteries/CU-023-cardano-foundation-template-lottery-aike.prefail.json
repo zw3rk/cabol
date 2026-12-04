@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-023-cardano-foundation-template-lottery-aike.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0023",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "4d5e08f480d8a2e3da86a3766db4b368578aed45",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend Timeout1/Settle; pre-gap form battery",
+  "path": "lottery/onchain/aiken/validators/lottery.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff), (B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (B #abababababababababababababababababababababababababababababababab), (B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd), (B #01), (B #), (I 1000), (I 100)])])])]))",
+   "expect": "reject",
+   "name": "probe-timeout1-revealed-no-burn",
+   "why": "PROBE fail-open: artifact guards (from 2000>1000, player2 signs) pass so artifact ACCEPTS; source REJECTS: P1 already revealed (n1 set) so Timeout1's unrevealed sentinel fails and Settle pays the parity winner, and the LOTTERY_TOKEN burn plus no-continuing-output legs are absent (lottery.ak:97-105, :127-135)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 500)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff), (B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (B #abababababababababababababababababababababababababababababababab), (B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd), (B #), (B #), (I 1000), (I 100)])])])]))",
+   "expect": "reject",
+   "name": "reject-timeout1-early",
+   "why": "source rejects: valid_after(end_reveal) fails (lottery.ak:97-99); artifact rejects: from > endReveal fails"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #ffffffffffffffffffffffffffffffffffffffffffffffffffffffff), (B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (B #abababababababababababababababababababababababababababababababab), (B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd), (B #), (B #), (I 1000), (I 100)])])])]))",
+   "expect": "reject",
+   "name": "reject-timeout1-unsigned",
+   "why": "source rejects: key_signed(player2) fails (lottery.ak:97-99); artifact rejects: player2 membership fails"
+  }
+ ],
+ "unit": "CU-023-cardano-foundation-template-lottery-aike"
+}

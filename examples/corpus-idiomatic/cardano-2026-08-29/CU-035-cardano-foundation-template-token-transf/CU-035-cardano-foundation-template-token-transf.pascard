@@ -1,0 +1,72 @@
+(**
+   unit-id: CU-035-cardano-foundation-template-token-transf
+   corpus-row: CC-0035
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: token-transfer/onchain/aiken/validators/token-transfer.ak
+   source-sha256: b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0035-pascard
+   reviewer: queued
+
+   Single-asset receiver gate (Cardano Foundation token-transfer template,
+   Aiken, spend purpose) under the locked PasCard surface, route-register
+   shell 2 of PAS-17 (params-before-purpose; CU-019 shape). The source
+   validator (token-transfer.ak:15-24) is parameterised on (receiver,
+   policy, assetName) — each script instance escrows one specific token
+   for one receiver. This surface has no validator-parameter
+   form, and moving the receiver into the output datum would hand
+   receiver selection to whoever locks the token instead of the address
+   instantiation, changing the escrow trust model, so per PAS-21(3) the
+   receiver is the typed 56-zero instantiation placeholder below, not a
+   value taken from the source; the policy and assetName parameters have
+   no carrier on this surface (no PolicyId or ByteArray const forms) and
+   are dropped.
+
+   Expressed: the receiver-signature leg key_signed(extra_signatories,
+   receiver) (token-transfer.ak:67) as Context.Tx.SignedBy(receiver).
+   Dropped as capability gaps: the asset-presence conditionality over
+   found_policy Some/None (token-transfer.ak:34-36) — no Option matching
+   and no if/else (PAS-15(5)) with the None arm (token-transfer.ak:73);
+   the
+   dict.has_key(expected_tokens, assetName) check on the spent value
+   (token-transfer.ak:66); and the anti-batching scan that no output
+   departing the script address may carry a foreign policy or an
+   unexpected asset name under the expected policy
+   (token-transfer.ak:42-62) — no value inspection (PAS-15(12)) and no
+   output iteration (PAS-15(6)). The receiver signature is therefore
+   demanded unconditionally. Net acceptance relation (PAS-19): neither
+   weaker nor stronger than the source — weaker on the asset-present
+   leg, which this artifact no longer constrains beyond the signature,
+   and stronger on the dust escape hatch, which the source opens to
+   anyone (token-transfer.ak:73) and which this artifact keeps
+   receiver-gated (fail-closed there, not silent). The source datum
+   (_datum_opt) and redeemer (_redeemer) are both unused in the source,
+   so this artifact declares no datum record and dispatches no redeemer
+   arm; the Aiken else(_) { fail } branch (token-transfer.ak:77-79) is
+   the purpose pinning of this artifact; the four Aiken test blocks are
+   test scaffolding, not on-chain policy, and are not translated.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-035-cardano-foundation-template-token-transf
+    (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateTokenTransfer;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; receiver: VerificationKeyHash; policy: PolicyId; assetName: ByteArray;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, receiver));
+  accept
+end.

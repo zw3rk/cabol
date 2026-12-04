@@ -1,0 +1,151 @@
+' RECORDED GAP (lane 99 r24) ProposePayment leg needs the machine locked value for Value.leq (MultiSigStateMachine.hs:164-165,197-204); the surface refuses the projection below.
+' unit-id: CU-145-plutus-apps-use-case-multisig-state-mach
+' corpus-row: CC-0145
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs
+' source-sha256: 880bd40f879da21d39881f5ff9152ff61f2f462a7ed75d74673b54a9e6c76b85
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0145-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 121 (`DIM LockedFunds AS Integer = Ctx.Inputs`);
+' the machine-locked-value projection named there is unspellable per the
+' line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' N-out-of-m multisig written as a state machine (plutus-apps use case;
+' module doc MultiSigStateMachine.hs:56-68: a joint account of m
+' signatories requiring n consents, with proposals and signatures
+' attached over separate transactions so all state stays on-chain). The
+' on-chain entry is the generic state-machine runner mkValidator
+' (:248-250) over machine (:242-246): datum MSState = Holding |
+' CollectingSignatures Payment [PaymentPubKeyHash] | Finished (:95-103)
+' carried with the machine's locked value as the runner's State pair,
+' redeemer Input = ProposePayment Payment | AddSignature
+' PaymentPubKeyHash | Cancel | Pay (:114-127), transition (:194-238) as
+' the step function, isFinal Finished (:245-246), no thread token
+' (Nothing, :244). The initial Holding state is written off-chain by
+' the lock endpoint (:274). Purpose is spending only: the state UTXO at
+' the script address is the sole on-chain boundary, the module defines
+' no minting policy (no forwarding policy anywhere in the file), and
+' the five endpoints (:270-275) are off-chain client code.
+'
+' Nothing is decodable on this surface. MSState payloads carry Payment
+' { paymentAmount :: Value, paymentRecipient :: Address,
+' paymentDeadline :: POSIXTime } (:71-78) and a list of key hashes;
+' none of those types has a locked-surface spelling, in-file type
+' declarations are pre-lock only (ABA-20), no schema module for MSState
+' resolves at this base, and the state datum sits in the generic runner
+' State wrapper -- so the artifact has no USES and no DIM for this wrapper state (nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas), and the
+' Holding / CollectingSignatures / Finished discrimination that selects
+' the source's legs is unobservable (CU-142 same-repo precedent).
+' Redeemer payload binding (the Payment of ProposePayment, the key
+' hash of AddSignature) is likewise limited to constructor selection
+' (ABA-20), so the legs below discriminate the four constructors only.
+'
+' Params { mspSignatories, mspRequiredSigs } (:87-92) are validator
+' parameters (mkValidator :249; typedValidator :252-257). The surface's
+' default for a parameter is relocation into the decoded datum
+' (ABA-24(3)), but the datum position carries the runner's State datum,
+' whose own shape is already unspellable, and relocation recovers
+' nothing anyway: membership over the signatories needs list traversal
+' (ABA-13) and the threshold check needs counting and AND/threshold
+' logic (ABA-20) -- the CU-144 same-repo precedent recorded the same
+' dead end for these identical Params.
+'
+' All four transition legs are inexpressible (ABA-22 rung b):
+' - ProposePayment from Holding (:197-204) is guarded by isValidProposal
+'   (:198), Value.leq of the proposed amount against the machine's
+'   locked value (:164-165): it needs the redeemer's Payment payload,
+'   the state value out of the runner datum, and a value ordering, all
+'   unspellable; its constraint set is empty (:199) and the result
+'   re-locks the value unchanged as CollectingSignatures pmt []
+'   (:200-204).
+' - AddSignature from CollectingSignatures (:205-213) is guarded by
+'   isSignatory && not already-collected (:206; :151-154; :156-159):
+'   it needs the redeemer's key payload and a negated membership ANDed
+'   with parameter-list membership (AND/OR unattested, ABA-20;
+'   traversal gapped, ABA-13); the mustBeSignedBy pk constraint (:207)
+'   has no spelling here and the result appends to the collected list (probe ABA-08-redeemer-key-view.abas)
+'   (:210).
+' - Cancel (:214-221) is unguarded, but its constraint
+'   mustValidateInTimeRange (from the proposal deadline) (:215)
+'   lower-bounds validity at a deadline carried inside the unreadable
+'   CollectingSignatures payload; the upper-bound fence spells given a readable
+'   bound (ABA-21-validity-end-fence.abas) but the bound here is unreadable, so
+'   the arm keeps no fence and the return to Holding stays unguarded.
+' - Pay from CollectingSignatures (:222-237) is guarded by
+'   proposalAccepted (:223; :176-179), exactly the n-of-m
+'   count-of-signatories >= requiredSigs rule CU-144 found
+'   inexpressible; its constraints pair a validity upper bound (spelled as a fence per probe ABA-21-validity-end-fence.abas) with
+'   lessThan (deadline - 1) (:225) with mustPayToAddress recipient
+'   amount (:228) -- output payment predicates are pre-lock only
+'   (ABA-20) -- and the step subtracts the amount from the locked value
+'   and finishes or re-locks by testing the remainder for zero (:229;
+'   :232-235), value arithmetic and the ada zero-test both gapped.
+' Defined but never applied by transition in the module: proposalExpired
+' (:169-171), valuePreserved (:185-186) and valuePaid (:191-192) -- the
+' legs above do not invent a use for them. The runner's catch-all
+' (:238) and isFinal (:245-246) already reject every input on a
+' Finished datum, and every artifact leg rejects unconditionally, so
+' that class is covered by the net relation.
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts ProposePayment from Holding
+' when the proposal fits the locked value, AddSignature from
+' CollectingSignatures when the signer is a parameter signatory not yet
+' collected, Cancel from CollectingSignatures valid at or after the
+' proposal deadline, and Pay from CollectingSignatures when enough
+' parameter signatories have signed, before the deadline, paying the
+' proposal out.
+
+CONTRACT FamilyMultiSigStateMachine
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU (Input,
+' unstableMakeIsData order: ProposePayment = Constr 0, AddSignature
+' = Constr 1, Cancel = Constr 2, Pay = Constr 3). Arm bodies unchanged.
+TYPE ProposePayment AS CONSTR 0 ()
+TYPE AddSignature AS CONSTR 1 ()
+TYPE Cancel AS CONSTR 2 ()
+TYPE Pay AS CONSTR 3 ()
+
+VALIDATOR Machine
+    SPENDING CONTEXT Ctx
+    DIM LockedFunds AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE ProposePayment
+            ' The Holding-state propose leg (MultiSigStateMachine.hs:197-204)
+            ' compares the proposal amount against the locked value via
+            ' Value.leq; both operands and the ordering are unspellable
+            ' here (see the provenance notes).
+            REJECT "payment proposal cannot be verified"
+        CASE AddSignature
+            ' The CollectingSignatures signature leg (:205-213) checks
+            ' parameter-list membership and appends the key; both are
+            ' unspellable here (see the provenance notes).
+            REJECT "signature addition cannot be verified"
+        CASE Cancel
+            ' The cancel leg (:214-221) validity-bounds the step from the
+            ' datum-carried deadline; the payload and the full validity
+            ' interval are unspellable here (see the provenance notes).
+            REJECT "proposal cancellation cannot be verified"
+        CASE Pay
+            ' The pay leg (:222-237) counts collected signatures against
+            ' requiredSigs and pays the proposal out; both are unspellable
+            ' here (see the provenance notes).
+            REJECT "payment cannot be verified"
+        CASE ELSE
+            ' Any other redeemer shape fails the source's Input decode
+            ' (:114-127) and the transition catch-all (:238).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

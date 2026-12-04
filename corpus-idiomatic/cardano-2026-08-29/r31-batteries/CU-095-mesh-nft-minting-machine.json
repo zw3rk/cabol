@@ -1,0 +1,16 @@
+{
+ "unit": "CU-095-mesh-nft-minting-machine",
+ "corpus_row": "CC-0095",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.karda",
+ "oracle": {
+  "repo": "MeshJS/mesh",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak",
+  "note": "minting NFT policy: token-name mint view unspellable (E2801); no locked minting combinator use"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2801.*expected the token name string in the mint view",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing located refusal; no artifact ships at check/compile default/-O1"
+}

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Feature Matrix — CABOL Family-site</title>
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/highlight.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a href="index.html" class="brand">carda<span>lab</span>://build</a>
+      <nav class="main-nav">
+        <ul>
+          <li><a href="index.html">Index</a></li>
+          <li><a href="matrix.html">Matrix</a></li>
+          <li><a href="#footer">Footer</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <h1>Feature Matrix</h1>
+        <p class="lead">Honest self-assessment across the CABOL family. Status as of <code class="mono">2026-08-07</code>.</p>
+      </div>
+    </section>
+
+    <section class="container">
+      <div class="legend">
+        <div class="legend-item"><span class="status-ok">✅</span> Supported</div>
+        <div class="legend-item"><span class="status-partial">🟡</span> Partial</div>
+        <div class="legend-item"><span class="status-absent">⬜</span> Not yet</div>
+        <div class="legend-item"><span class="status-residual">🟣</span> Residual focus</div>
+        <div class="legend-item"><span class="status-teaching">🔵</span> Teaching emphasis</div>
+      </div>
+
+      <div class="disclaimer-banner">
+        <p>This matrix is the honest state of the family. "Supported" means fully implemented and tested. "Partial" means in progress or limited. "Not yet" means planned but not present. "Residual focus" means the feature is central to the residual framework. "Teaching emphasis" means the feature exists primarily to support teaching or demonstration.</p>
+        <p style="margin-top:0.5rem"><strong>Snapshot 2026-08-07 — predates the FAM-1 locked-surface rewrites.</strong> The locked forward surfaces are documented per language in <code>examples/*/README.md</code> (PasCard <code>ep_*</code>, AdaBasic canonical <code>CONTRACT</code>, Karda locked module, CardaLog <code>:- module</code>); retired routes refuse located and are not release surface. Code samples below show pre-locked spellings.</p>
+      </div>
+
+      <div class="matrix-container">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>PasCard</th>
+              <th>AdaBasic</th>
+              <th>Karda</th>
+              <th>CardaLog</th>
+              <th>CABOL host</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Surface parser</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Pretty/format</th>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>CLI</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Compile→UPLC</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Source maps</th>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>CIP-57 blueprint</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-absent">⬜</span></td>
+              <td><span class="status-absent">⬜</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>pluc cost</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>BE-009 CEK</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Residual SC Data</th>
+              <td><span class="status-residual">🟣</span></td>
+              <td><span class="status-residual">🟣</span></td>
+              <td><span class="status-residual">🟣</span></td>
+              <td><span class="status-residual">🟣</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Multi-output fold</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Recursive bulk N&gt;8</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Constr-row tables</th>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Map Value path</th>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Host relational/explain</th>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Bounded collections</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>Six Plutus purposes</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>LSP/IDE</th>
+              <td><span class="status-absent">⬜</span></td>
+              <td><span class="status-absent">⬜</span></td>
+              <td><span class="status-absent">⬜</span></td>
+              <td><span class="status-absent">⬜</span></td>
+              <td><span class="status-ok">✅</span></td>
+            </tr>
+            <tr>
+              <th>Audit freeze</th>
+              <td><span class="status-ok">✅</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+            <tr>
+              <th>OUnit suite size</th>
+              <td class="mono">~249</td>
+              <td class="mono">~158</td>
+              <td class="mono">~156</td>
+              <td class="mono">~121</td>
+              <td class="mono">host</td>
+            </tr>
+            <tr>
+              <th>C01 agreement</th>
+              <td><span class="status-residual">🟣</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-partial">🟡</span></td>
+              <td><span class="status-teaching">🔵</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <p><strong>Notes:</strong></p>
+        <ul style="padding-left: 20px; margin-top: 8px;">
+          <li>PasCard has full residual support. Suite ~249 tests.</li>
+          <li>AdaBasic has strong residual &amp; FOR EACH support. Suite ~158 tests.</li>
+          <li>Karda focuses on Constr-row &amp; biloc patterns.</li>
+          <li>CardaLog has FACT/RULE + EXPLAIN and thin CLI.</li>
+          <li>CABOL host is the teaching compiler with LSP + Blaster.</li>
+        </ul>
+      </div>
+
+      <pre><code class="language-cabol">LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+   05 SCRIPT-TRANSACTION.
+   05 VESTING-REDEEMER.
+   05 SCRIPT-INFO.
+      10 VESTING-DATUM.
+         15 BENEFICIARY PIC X(28).
+         15 DEADLINE    PIC S9(18) COMP-5.
+PROCEDURE DIVISION.
+    VALIDATE SIGNATURE OF BENEFICIARY.
+    VALIDATE TIME-RANGE IS AFTER DEADLINE.
+    ACCEPT.</code></pre>
+
+      <pre><code class="language-pascard">program CanonicalClaimV2;
+params Context
+begin
+  require Context.Tx.SignedBy(ben);
+  require Context.Validity.StartsAtOrAfter(1000);
+  accept
+end.</code></pre>
+
+      <pre><code class="language-adabasic">VALIDATOR Claim SPENDING
+PARAMETER TxSigners AS Signers
+PARAMETER Beneficiary AS PaymentKeyHash
+REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)
+ACCEPT
+END VALIDATOR</code></pre>
+
+      <pre><code class="language-karda">authorized: ["a1"; "a2"; "a3"]
+signed: authorized in tx.signatories
+flags: int' signed
+count: +/ flags
+enough: count >= 2
+require["at least two authorized signers"] enough</code></pre>
+
+      <pre><code class="language-cardalog">pred tx_signatory(payment_key_hash::out) is nondet.
+pred authorized_signer(payment_key_hash::in) is semidet.
+present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
+threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
+    </section>
+  </main>
+
+  <footer id="footer">
+    <div class="container">
+      <p>cardanoverlabs — CABOL family-site &copy; 2026 · <a href="matrix.html">Feature Matrix</a> · <a href="index.html">Index</a><br>
+      <span class="text-dim">honest · residual · teaching</span></p>
+    </div>
+  </footer>
+</body>
+</html>

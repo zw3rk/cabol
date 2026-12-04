@@ -1,0 +1,588 @@
+      * unit-id: CU-115-teddyswap-uada
+      * corpus-row: CC-0115
+      * source-repo: teddy-swap/uada-contracts
+      * source-commit: b961f5e9b2516d8aff3956af0bdb610c6e33a5a8
+      * source-path: uada/onchain/uada.py
+      * source-sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a
+      * license: unknown
+      * purpose: minting/spending/rewarding
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0115-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-115-TEDDYSWAP-UADA.
+       AUTHOR. "W7-CU-0115-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the TeddySwap uADA validator
+      * (uada/onchain/uada.py): a wrapped-ADA contract where ONE
+      * script hash plays three roles at once — minting policy of
+      * the uADA token, spending validator of staking positions,
+      * and staking credential of a withdrawal entry. The staking
+      * role carries the invariant: the transaction's net lovelace
+      * delta at the script's own credential must equal the minted
+      * uADA quantity (mint to wrap, burn to unwrap), and a
+      * percentage-or-minimum fee must reach the treasury output
+      * named in fee parameters read from an authorised reference
+      * input.
+      *
+      * Source shape (uada.py): datum Union[UAdaStakingPosition,
+      * Nothing]; redeemer Union[WithdrawUAdaStakingPosition
+      * (CONSTR 1 [unique_nft_input_index], 5-8), Nothing
+      * (CONSTR 6, opshin prelude 10), ContractInteractionRedeemer
+      * (CONSTR 2 [parameter_auth_nft_ref_utxo_index,
+      * treasury_payout_tx_out_index], 11-15)] (34). The validator
+      * (119-215) dispatches on the purpose:
+      *   - Minting (138-145): the staking credential must appear
+      *     in the withdrawals map (check_withdrawal_invoked
+      *     70-80); nothing further.
+      *   - Spending with a UAdaStakingPosition datum and a
+      *     Withdraw redeemer (147-162): the same withdrawal leg,
+      *     plus the datum's (policy_id, token_name) token must be
+      *     present in the spent input (159-162;
+      *     token_present_in_output util.py 158-167).
+      *   - Rewarding with a ContractInteractionRedeemer
+      *     (163-213): own hash = the staking credential's hash
+      *     (get_script_hash util.py 28-31); census of lovelace at
+      *     the own script credential across outputs (locked,
+      *     54-67) and inputs (unlocked, 37-51); the mint of
+      *     (own hash, b"uADA") (169-170) must equal
+      *     locked - unlocked with exactly one token under the
+      *     policy (check_mint_exactly_n_with_name util.py
+      *     137-145); fee parameters (UAdaFeeParams CONSTR 5,
+      *     18-31) are resolved from the reference input indexed
+      *     by the redeemer, gated by the parameter-auth NFT
+      *     (184-193; resolve_datum_unsafe opshin prelude 77-88);
+      *     and check_pays_fee_to_treasury (99-116) applies the
+      *     volume |expected_diff| against the withdrawal
+      *     (diff < 0, 194-203) or mint (else, 204-213) fee
+      *     policy — max(min_fee, ceil(percent * volume))
+      *     (compute_fee 83-96; ceil_fraction
+      *     opshin/std/fractions.py 247-248), and only when the
+      *     fee reaches 1 ADA (110): the indexed output must pay
+      *     the treasury address (112), carry the treasury
+      *     output-datum (113), and hold the fee in lovelace
+      *     (114-116).
+      * Any other purpose/datum/redeemer combination asserts
+      * False (214-215).
+      *
+      * Purpose boundary (LD-C3; CBL-29): one LINKAGE boundary
+      * declares exactly one ScriptInfo constructor, and the
+      * rewarding branch is the declared subject — the row's
+      * strongest on-chain policy (the circulating-supply
+      * invariant and the treasury fee legs) and the branch whose
+      * identity is exactly expressible here: the payload itself
+      * carries the credential, so WS-OWN-HASH is compiler-derived
+      * from the boundary decode (the CU-060 REWARDING-INFO TAG 2
+      * shape). The dropped alternatives, recorded not rendered:
+      * the spending arm (147-162) cannot share this entry — its
+      * own-hash derivation reads the payment credential of the
+      * spent UTxO's address, which has no locked spelling (the
+      * CU-113 banner's spending-subject treatment); a spending
+      * invocation rejects at this boundary's decode. The minting
+      * arm (138-145) is a single auxiliary membership leg (the
+      * withdrawals-map check) whose identity would be expressible
+      * (CURRENT-POLICY-ID, the CU-113 idiom) but whose subject is
+      * likewise rejected at this decode; it is not rendered
+      * alongside. The else assert (214-215) is the same boundary
+      * story.
+      *
+      * Identity unwrap (util.py 28-31): the V3 rewarding payload
+      * IS the credential (Constr 0|1 [28-byte hash]) — V2->V3
+      * translation: the StakingCredential wrapper was removed by
+      * the ledger. The V3 translation of "StakingHash(c) ->
+      * c.credential_hash" is one unwrap: the artifact extracts
+      * field 0 (the hash bytes) of the boundary payload and pins
+      * neither wire tag (plutus_v3.ml pins the ScriptInfo tags
+      * only — the CU-083 no-fabrication rule), so writing either
+      * tag would fabricate a wire constant. The source's
+      * StakingHash-vs-StakingPtr assert (30) has no V3 counterpart
+      * (the V3 Credential has no pointer arm). The credential's
+      * arm (payment-key Constr 0 / script Constr 1, the CU-117
+      * banner reading) is deliberately not pinned: the source
+      * accepts either (31) and the field-0 byte extraction is
+      * arm-agnostic.
+      *
+      * Translated subset (CBL-28(a)), in source order:
+      *   - redeemer shape: ContractInteractionRedeemer = CONSTR 2
+      *     with both index fields bound (EVALUATE MATCHING, the
+      *     CU-083 scrutinee); any other redeemer rejects, the
+      *     source's isinstance guard (163-165).
+      *   - census (172-177): sum-output/input-value-at-script
+      *     with the own hash and the zero-length policy/name
+      *     keys (the CU-008 x"" spelling) — the probes match
+      *     ScriptCredential(payment) == hash and look up the
+      *     (b"", b"") lovelace entry, the exact census of
+      *     all_lovelace_locked/unlocked_from_script (37-67).
+      *   - mint quantity (179-181, util.py 144):
+      *     value-of-mint-asset(own hash, "uADA") must equal
+      *     locked - unlocked, negative on burn.
+      *   - fee parameters (184-193): the six UAdaFeeParams
+      *     fields are read from the inline datum at the
+      *     parameter-auth script's reference input
+      *     (read-reference-input-datum-field-int/data, the
+      *     CU-062 oracle-read idiom).
+      *   - fee arithmetic (83-96; fractions.py 247-248): the
+      *     percent datum dispatches on its tag (Fraction CONSTR 1
+      *     [numerator, denominator], opshin/std/fractions.py
+      *     30-33; Nothing CONSTR 6, opshin prelude 10);
+      *     fraction_fee = ceil((num * volume) / den) is spelled
+      *     as (num * volume + den - sign(den)) / den with the
+      *     sign folded by an IF (CU-010 division idiom).
+      *     Recorded deviation (CBL-26): COMPUTE / truncates
+      *     toward zero since 2436e9356 (DEF-A-01, after the
+      *     base pin), where the opshin // floors, so the
+      *     ceil_fraction transliteration can overshoot the
+      *     true ceil by 1 for negative numerators or negative
+      *     denominators; direction strictly fail-closed (fee
+      *     >= source fee: accepts a subset). A zero
+      *     denominator errors on the division in both.
+      *   - volume selection and fee-policy selection
+      *     (194-213): diff < 0 takes |diff| with the withdrawal
+      *     fee fields, else diff with the mint fee fields.
+      *   - the 1-ADA fee gate (110): below 1,000,000 lovelace
+      *     the payout legs are skipped entirely.
+      *   - payout address and datum legs (112-113):
+      *     data-equals on the whole Address and OutputDatum
+      *     payloads — structural equality, the source's ==.
+      *   - payout amount leg (114-116) and its positional
+      *     carrier: the indexed output is reached by the CU-060
+      *     counted head/tail walk with the serialised nil-tag
+      *     sentinel (empty list = serialised byte 0 == 128);
+      *     its lovelace is checked through
+      *     count-tx-outputs-at-address-with-lovelace-at-least
+      *     (see the payout-amount gap below).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - mint cardinality (util.py 145, len(mint[policy])==1):
+      *     no mint-map-size probe exists, so a second token
+      *     minted under the own policy passes here where the
+      *     source rejects (fail-open corner).
+      *   - mint key existence: the source's dict subscript
+      *     asserts the (policy, "uADA") entry is present
+      *     (util.py 144); value-of-mint-asset returns 0 for an
+      *     absent entry, so a transaction with expected_diff 0
+      *     and no mint entry accepts here and errors in the
+      *     source (fail-open corner).
+      *   - auth-NFT gate (187-189): no reference-input asset
+      *     probe exists, so token_present_in_output's
+      *     parameter-auth leg is not rendered; the fee parameters
+      *     are read from the FIRST reference input at the auth
+      *     script's address instead of the redeemer-indexed one.
+      *     parameter_auth_nft_ref_utxo_index is bound but its
+      *     positional use is dropped, and
+      *     parameter_auth_nft_policy_id has no remaining
+      *     consumer, so it is not relocated at all (the CU-060
+      *     pyth_id convention: no policy-id literal fabricated).
+      *     Addressing is by the auth script hash — a disclosed
+      *     parameter relocation (CBL-30(3)).
+      *   - hash-resolved fee datum: resolve_datum_unsafe also
+      *     resolves OutputDatumHash entries through
+      *     tx_info.datums (opshin prelude 80-82); the probe
+      *     requires an inline datum, so a hash-carried fee
+      *     parameter datum errors here where the source resolves
+      *     it (fail-closed narrowing).
+      *   - payout amount positionality (114-116): the probe
+      *     counts ANY output at the treasury address holding
+      *     the fee, so a transaction can satisfy the amount leg
+      *     with a treasury output other than the indexed payout
+      *     one (the address and datum legs stay positional —
+      *     fail-open corner on the amount leg only).
+      *   - negative payout index: Python subscript wraps
+      *     (txouts[-1] is the last output, 111); the artifact
+      *     rejects negative indices instead (fail-closed
+      *     deviation; the CU-083 negative-index treatment does
+      *     not carry over because that source used list.at).
+      *   - StakingHash/StakingPtr assert (util.py 30): no V3
+      *     counterpart — V2->V3 translation: the StakingCredential
+      *     wrapper was removed by the ledger (the V3 Credential
+      *     has no pointer arm); see the identity unwrap note.
+      *   - the spending arm's unique-NFT leg (159-162) and the
+      *     minting arm's withdrawals-map membership leg
+      *     (70-80) live in the dropped purpose subjects: total
+      *     (reject) on those subjects via the boundary decode.
+      *
+      * Placeholder posture (CBL-30(3)): WS-AUTH-SCRIPT-HASH takes
+      * the CU-084/CU-086 VALUE SPACES spelling — the compiler
+      * rejects a VALUE literal narrower than the PIC X(28)
+      * width, so deployment fills the parameter-auth validator's
+      * 28-byte hash. As shipped the fee-parameter probe errors
+      * and the entry rejects all transactions (fail closed; the
+      * CU-083 as-shipped posture). WS-UADA-NAME is a source
+      * constant, not a placeholder (uada.py:170 b"uADA").
+      *
+      * Net acceptance relation (CBL-28): on the rewarding
+      * subject the census arithmetic, the mint quantity, the
+      * redeemer shape, the fee selection, the address and
+      * datum equality legs, and the fee gate are exact; the
+      * fee arithmetic is exact for non-negative fractions;
+      * fail-closed overshoot otherwise (COMPUTE / truncates
+      * toward zero since 2436e9356, DEF-A-01 — the ceiling
+      * transliteration can overshoot the true ceil by 1 for
+      * negative numerators or denominators, raising the fee);
+      * the artifact is WEAKER on the recorded fail-open
+      * corners (mint cardinality, zero-diff missing mint entry,
+      * payout-amount positionality) and STRONGER on negative
+      * payout indices and hash-resolved fee datums; as shipped
+      * (unfilled auth placeholder) it accepts nothing. On the
+      * minting and spending subjects it is total (reject-all)
+      * where the source accepts conforming transactions.
+      *
+      * Flagged for review (unexercised compositions of attested
+      * forms): a redeemer-derived PERFORM bound
+      * (WS-PAYOUT-TARGET, the CU-083 flag list); data-equals on
+      * whole Address/OutputDatum payloads (CU-008 spelled
+      * datum fields); the x"" zero-length operands feeding the
+      * sum-*-at-script census (the CU-008 spelling on a new
+      * probe); nested IF inside the counted payout walk with
+      * REJECT inside both.
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran no
+      * builds, parsers, or compilers — the controller verifies.
+      *
+       SCRIPT-PURPOSE. REWARDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Own identity: the staking credential's hash, bound
+      *    from the boundary payload in the procedure (util.py
+      *    28-31).
+       01 WS-OWN-IDENTITY.
+          05 WS-OWN-HASH        PIC X(28).
+      *
+      *    The uADA asset name: the source's b"uADA" constant
+      *    (uada.py:170). Not a placeholder.
+       01 WS-UADA-ASSET.
+          05 WS-UADA-NAME       PIC X(4) VALUE "uADA".
+      *
+      *    The zero-length policy and name bytestrings that key
+      *    lovelace in a value map (uada.py:50, 66 —
+      *    value.get(b"").get(b"", 0)); the CU-008 x"" spelling.
+       01 WS-ADA-KEY.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-KEY-NAME    PIC X(1) VALUE x"".
+      *
+      *    Census and invariant terms (uada.py:172-181).
+       01 WS-CENSUS.
+          05 WS-LOCKED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-UNLOCKED        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-DIFF   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINTED          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The redeemer binds (ContractInteractionRedeemer,
+      *    uada.py:11-15), decoded in the procedure.
+       01 WS-REDEEMER-BINDS.
+          05 WS-AUTH-REF-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The parameter-auth validator's script hash: disclosed
+      *    placeholder (CBL-30(3), the CU-084/CU-086 spelling);
+      *    see banner. As shipped the entry rejects all.
+       01 WS-AUTH-VALIDATOR.
+          05 WS-AUTH-SCRIPT-HASH PIC X(28) VALUE SPACES.
+      *
+      *    The fee parameters (UAdaFeeParams CONSTR 5, uada.py:
+      *    18-31), read from the auth reference input's inline
+      *    datum. The percent fields stay Data until their
+      *    Fraction/Nothing tag is dispatched in the procedure.
+       01 WS-FEE-PARAMS.
+          05 WS-MINT-FEE-MIN    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-FEE-PCT    USAGE DATA.
+          05 WS-WITHDRAWAL-FEE-MIN PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WITHDRAWAL-FEE-PCT USAGE DATA.
+          05 WS-TREASURY-ADDRESS USAGE DATA.
+          05 WS-TREASURY-OUT-DATUM USAGE DATA.
+      *
+      *    Fee computation scratch (compute_fee 83-96;
+      *    ceil_fraction fractions.py 247-248).
+       01 WS-FEE-CALC.
+          05 WS-EXPECTED-FEE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VOLUME          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-PCT         USAGE DATA.
+          05 WS-PCT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PCT-NUM         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PCT-DEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NUM-PRODUCT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CEIL-NUM        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FRACTION-FEE    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The payout walk (the CU-060 counted-loop idiom):
+      *    redeemer-derived target, serialised nil-tag sentinel,
+      *    head element and its extracted fields.
+       01 WS-PAYOUT-WALK.
+          05 WS-OUTS            USAGE DATA.
+          05 WS-PAYOUT-OUT      USAGE DATA.
+          05 WS-PAYOUT-ADDR     USAGE DATA.
+          05 WS-PAYOUT-DATUM    USAGE DATA.
+          05 WS-SER             PIC X(2).
+          05 WS-SER-B0          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-STEP        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT-TARGET   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT-FOUND    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Verdict flags for the payout legs (the CU-008 result
+      *    spelling).
+       01 WS-VERDICTS.
+          05 WS-ADDR-EQ         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DATUM-EQ        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TREASURY-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census via probes)
+             03 FILLER         USAGE DATA. *> reference inputs (fee params via probe)
+             03 TX-OUTPUTS     USAGE DATA. *> outputs (payout walk)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (value-of-mint-asset)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals (checked only in dropped arms)
+             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 FILLER         USAGE DATA. *> signatories (no signer policy)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The interaction redeemer (ContractInteractionRedeemer,
+      *    CONSTR 2), decoded by EVALUATE MATCHING in the
+      *    procedure — the source's isinstance guard (163-165).
+          02 REDEEMER          USAGE DATA.
+      *
+      * RewardingScript = Constr 2 [Credential]; the tag on this
+      * group is the one purpose declaration (LD-C3) and the
+      * declared subject of this artifact (banner). The payload
+      * stays untagged Data: the source pins neither credential
+      * arm (banner).
+          02 REWARDING-INFO    USAGE DATA TAG REWARDING.
+             03 STAKING-CRED   USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-UADA-WITHDRAWAL.
+      *
+      *    1. Identity (util.py 28-31): the V3 rewarding
+      *       payload IS the credential (Constr 0|1 [28-byte
+      *       hash]), so the own hash is the boundary payload's
+      *       field 0 — one unwrap. Neither arm is pinned; see
+      *       the banner identity note.
+      *
+           CALL "data-constr-field-bytes"
+              USING STAKING-CRED 0 RETURNING WS-OWN-HASH
+      *
+      *    2. The redeemer guard (163-165): the rewarding branch
+      *       runs only with ContractInteractionRedeemer (CONSTR
+      *       2, uada.py:11-15); both index fields are bound and
+      *       any other shape rejects.
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 2 (WS-AUTH-REF-IDX, WS-PAYOUT-IDX)
+      *
+      *    3. Census of lovelace at the own script credential
+      *       (172-177): locked across outputs (54-67), unlocked
+      *       across inputs (37-51), and the expected mint
+      *       difference. The probes key on ScriptCredential ==
+      *       payment credential and look up the (b"", b"")
+      *       lovelace entry — the source census exactly.
+      *
+                 CALL "sum-output-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-KEY-NAME
+                       RETURNING WS-LOCKED
+                 CALL "sum-input-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-KEY-NAME
+                       RETURNING WS-UNLOCKED
+                 COMPUTE WS-EXPECTED-DIFF =
+                    WS-LOCKED - WS-UNLOCKED
+      *>
+      *>    4. The circulating-supply invariant (179-181;
+      *>       util.py 144): the (own hash, b"uADA") mint must
+      *>       equal the net lovelace delta, negative on burn.
+      *>       The cardinality and key-existence legs of
+      *>       check_mint_exactly_n_with_name are the recorded
+      *>       gaps (banner).
+      *>
+                 CALL "value-of-mint-asset"
+                    USING WS-OWN-HASH WS-UADA-NAME
+                       RETURNING WS-MINTED
+                 IF WS-MINTED IS NOT EQUAL TO WS-EXPECTED-DIFF
+                     REJECT BECAUSE
+                        "UADA MINT DOES NOT MATCH NET LOVELACE DELTA"
+                 END-IF
+      *
+      *    5. Fee parameters (184-193): read from the inline
+      *       datum at the parameter-auth script's reference
+      *       input (UAdaFeeParams CONSTR 5, fields 0-5 of
+      *       uada.py:19-31). The auth-NFT gate and the
+      *       redeemer-indexed addressing are the recorded gaps
+      *       (banner); as shipped the placeholder hash errors
+      *       here and the entry rejects all (fail closed).
+      *
+                 CALL "read-reference-input-datum-field-int"
+                    USING WS-AUTH-SCRIPT-HASH 0 RETURNING WS-MINT-FEE-MIN
+                 CALL "read-reference-input-datum-field-data"
+                    USING WS-AUTH-SCRIPT-HASH 1 RETURNING WS-MINT-FEE-PCT
+                 CALL "read-reference-input-datum-field-int"
+                    USING WS-AUTH-SCRIPT-HASH 2
+                       RETURNING WS-WITHDRAWAL-FEE-MIN
+                 CALL "read-reference-input-datum-field-data"
+                    USING WS-AUTH-SCRIPT-HASH 3
+                       RETURNING WS-WITHDRAWAL-FEE-PCT
+                 CALL "read-reference-input-datum-field-data"
+                    USING WS-AUTH-SCRIPT-HASH 4 RETURNING WS-TREASURY-ADDRESS
+                 CALL "read-reference-input-datum-field-data"
+                    USING WS-AUTH-SCRIPT-HASH 5
+                       RETURNING WS-TREASURY-OUT-DATUM
+      *
+      *    6. Fee-policy selection (194-213): the volume is the
+      *       absolute difference; diff < 0 unwraps with the
+      *       withdrawal fee fields, minting with the mint fee
+      *       fields.
+      *
+                 IF WS-EXPECTED-DIFF IS LESS THAN 0
+                     COMPUTE WS-VOLUME = 0 - WS-EXPECTED-DIFF
+                     MOVE WS-WITHDRAWAL-FEE-MIN TO WS-EXPECTED-FEE
+                     MOVE WS-WITHDRAWAL-FEE-PCT TO WS-FEE-PCT
+                 ELSE
+                     COMPUTE WS-VOLUME = WS-EXPECTED-DIFF
+                     MOVE WS-MINT-FEE-MIN TO WS-EXPECTED-FEE
+                     MOVE WS-MINT-FEE-PCT TO WS-FEE-PCT
+                 END-IF
+      *
+      *    7. compute_fee (83-96): the percent is Union[Fraction
+      *       (CONSTR 1 [numerator, denominator]), Nothing
+      *       (CONSTR 6)]; Nothing leaves the minimum. The
+      *       Fraction arm takes
+      *       ceil((num * volume) / den), spelled as
+      *       (num * volume + den - sign(den)) / den with the
+      *       sign folded into the two arithmetic arms
+      *       (fractions.py 247-248; a zero denominator errors
+      *       on the division in both source and artifact, so
+      *       its arm's sign is immaterial).
+      *
+                 CALL "data-constr-tag"
+                    USING WS-FEE-PCT RETURNING WS-PCT-TAG
+                 IF WS-PCT-TAG IS EQUAL TO 1
+                     CALL "data-constr-field-int"
+                        USING WS-FEE-PCT 0 RETURNING WS-PCT-NUM
+                     CALL "data-constr-field-int"
+                        USING WS-FEE-PCT 1 RETURNING WS-PCT-DEN
+                     COMPUTE WS-NUM-PRODUCT = WS-PCT-NUM * WS-VOLUME
+                     IF WS-PCT-DEN IS GREATER THAN 0
+                         COMPUTE WS-CEIL-NUM =
+                            WS-NUM-PRODUCT + WS-PCT-DEN - 1
+                     ELSE
+                         COMPUTE WS-CEIL-NUM =
+                            WS-NUM-PRODUCT + WS-PCT-DEN + 1
+                     END-IF
+                     COMPUTE WS-FRACTION-FEE =
+                        WS-CEIL-NUM / WS-PCT-DEN
+                     IF WS-FRACTION-FEE IS GREATER THAN WS-EXPECTED-FEE
+                         MOVE WS-FRACTION-FEE TO WS-EXPECTED-FEE
+                     END-IF
+                 END-IF
+      *
+      *    8. The fee gate (110): below 1 ADA the payout legs
+      *       are skipped entirely — the source accepts without
+      *       them.
+      *
+                 IF WS-EXPECTED-FEE IS GREATER THAN OR EQUAL TO 1000000
+      *>
+      *>    9. The indexed payout output (111): reached by the
+      *>       counted head/tail walk with the serialised
+      *>       nil-tag sentinel (empty list = byte 0 == 128; the
+      *>       CU-060 idiom). Negative indices reject — the
+      *>       Python subscript would wrap to the end, the
+      *>       recorded fail-closed deviation (banner). A list
+      *>       shorter than the index leaves the walk unfound,
+      *>       the source's IndexError verdict.
+      *>
+                     IF WS-PAYOUT-IDX IS LESS THAN 0
+                         REJECT BECAUSE "TREASURY PAYOUT INDEX IS NEGATIVE"
+                     END-IF
+                     COMPUTE WS-PAYOUT-TARGET = WS-PAYOUT-IDX + 1
+                     MOVE TX-OUTPUTS TO WS-OUTS
+                     PERFORM VARYING WS-OUT-STEP FROM 1 BY 1
+                             UNTIL WS-OUT-STEP IS GREATER THAN
+                             WS-PAYOUT-TARGET
+                        MOVE FUNCTION SERIALISE-DATA(WS-OUTS)
+                           TO WS-SER
+                        COMPUTE WS-SER-B0 =
+                           FUNCTION INDEX-BYTES(WS-SER, 0)
+                        IF WS-SER-B0 IS NOT EQUAL TO 128
+                            IF WS-OUT-STEP IS EQUAL TO WS-PAYOUT-TARGET
+                                MOVE FUNCTION HEAD-LIST(WS-OUTS)
+                                   TO WS-PAYOUT-OUT
+                                MOVE 1 TO WS-PAYOUT-FOUND
+                            ELSE
+                                MOVE FUNCTION TAIL-LIST(WS-OUTS)
+                                   TO WS-OUTS
+                            END-IF
+                        END-IF
+                     END-PERFORM
+                     IF WS-PAYOUT-FOUND IS LESS THAN 1
+                         REJECT BECAUSE
+                            "NO OUTPUT AT THE TREASURY PAYOUT INDEX"
+                     END-IF
+      *
+      *    10. The payout address and datum legs (112-113):
+      *        structural equality on the whole Address and
+      *        OutputDatum payloads (data-equals; TxOut = Constr
+      *        0 [address, value, datum, referenceScript],
+      *        plutus_v3.ml 142-149).
+      *
+                     CALL "data-constr-field-data"
+                        USING WS-PAYOUT-OUT 0 RETURNING WS-PAYOUT-ADDR
+                     CALL "data-constr-field-data"
+                        USING WS-PAYOUT-OUT 2 RETURNING WS-PAYOUT-DATUM
+                     CALL "data-equals"
+                        USING WS-TREASURY-ADDRESS WS-PAYOUT-ADDR
+                           RETURNING WS-ADDR-EQ
+                     IF WS-ADDR-EQ IS NOT EQUAL TO 1
+                         REJECT BECAUSE "FEE NOT PAID TO TREASURY"
+                     END-IF
+                     CALL "data-equals"
+                        USING WS-TREASURY-OUT-DATUM WS-PAYOUT-DATUM
+                           RETURNING WS-DATUM-EQ
+                     IF WS-DATUM-EQ IS NOT EQUAL TO 1
+                         REJECT BECAUSE "PAYOUT DATUM IS INCORRECT"
+                     END-IF
+      *
+      *    11. The payout amount leg (114-116): some output at
+      *        the treasury address must hold at least the fee
+      *        in lovelace — the probe counts across all
+      *        outputs, the weakened positionality recorded in
+      *        the banner (the indexed output's own amount is
+      *        not separable without a value-map walk).
+      *
+                     CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                        USING WS-TREASURY-ADDRESS WS-EXPECTED-FEE
+                           RETURNING WS-TREASURY-COUNT
+                     IF WS-TREASURY-COUNT IS LESS THAN 1
+                         REJECT BECAUSE
+                            "NOT ENOUGH LOVELACE PAID TO TREASURY"
+                     END-IF
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                    "REDEEMER IS NOT A CONTRACT INTERACTION"
+           END-EVALUATE
+      *
+      *    12. All legs hold: the withdrawal is authorised.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-115-TEDDYSWAP-UADA.

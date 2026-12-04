@@ -1,0 +1,16 @@
+{
+ "unit": "CU-201-nft-mint",
+ "corpus_row": "CC-0201",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a6dff1b6ddc6a064f32e522e570f",
+  "path": "nft/contracts/nft.hl",
+  "note": "standing refusal at check; source at pinned path (see oracle)"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal: karda check/compile refuse with a located diagnostic and no artifact ships; nothing to convert",
+ "refusal_re": "KARD-E2800.*escapes are supported"
+}

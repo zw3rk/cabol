@@ -1,0 +1,15 @@
+CONTRACT FamilyVestingClaim
+TARGET PlutusV3
+USES VestingDatumV1
+
+VALIDATOR Claim
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+
+    ' The beneficiary must sign, and the deadline must have passed.
+    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

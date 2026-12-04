@@ -1,0 +1,41 @@
+{
+ "unit": "CU-055-cardano-options",
+ "corpus_row": "CC-0055",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/CU-055-cardano-options.pascard",
+ "artifact_sha256": "e68e02b53737480e082099b27508d85e7334fd9a9b7e014fa7a9d1414c87b5c5",
+ "oracle": {
+  "repo": "fallen-icarus/cardano-options",
+  "commit": "b69127fd6db0bc48d49aa1f7ab278fc4095b68a8",
+  "path": "aiken/validators/cardano-options.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; five redeemer arms each demand beacon-script co-execution with the proper redeemer (cardano-options.ak:61-81,99-107,135-142,169-182,204-219)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-purchase-no-beacon",
+   "expect": "reject",
+   "why": "source REJECTS PurchaseContract without the active beacon script co-executed with PurchaseExecuteOrCloseExpired (cardano-options.ak:99-107); artifact accepts \u2014 MISMATCH proves fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-execute-no-beacon",
+   "expect": "reject",
+   "why": "source REJECTS ExecuteContract without beacon co-execution (cardano-options.ak:135-142); artifact accepts \u2014 MISMATCH proves fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-close-expired-no-evidence",
+   "expect": "reject",
+   "why": "source REJECTS CloseExpiredContract without beacon co-execution + expiry evidence (cardano-options.ak:169-182); artifact accepts \u2014 MISMATCH proves fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-close-proposal-evidenced",
+   "expect": "accept",
+   "why": "source accepts CloseOrUpdateProposal with proposal beacon co-executed under CreateCloseOrUpdateProposals (cardano-options.ak:61-81); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open arms (source rejects rows the artifact accepts)"
+}

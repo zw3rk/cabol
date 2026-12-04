@@ -1,0 +1,75 @@
+Running native family identity tests (test/family/test_native_identity)...
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Runner: sequential
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Chooser: simple
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration suite_name = "native identity"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration cache_filename = "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/oUnit-$(suite_name).cache"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration run_gc_full_major = "true"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration display = "true"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration results_style_1_X = "false"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration testdata_dir = "none"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration health_check_interval = "1."
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration verbose = "true"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration chooser = "simple"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration output_html_dir = "none"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration processes_kill_period = "5."
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration runner = "sequential"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration shards = "2"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration processes_grace_period = "5."
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration log_encoding = "utf-8"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration output_junit_file = "none"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration ci = "false"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Configuration output_file = "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/oUnit-$(suite_name)-$(shard_id).log"
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Start test native identity:0:PasCard FC03/FC05.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:0:PasCard FC03/FC05 is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: End test native identity:0:PasCard FC03/FC05.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Start test native identity:1:AdaBasic FC03/FC05.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:1:AdaBasic FC03/FC05 is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: End test native identity:1:AdaBasic FC03/FC05.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Start test native identity:2:CardaLog enrolled frozen PKH datum.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:2:CardaLog enrolled frozen PKH datum is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: End test native identity:2:CardaLog enrolled frozen PKH datum.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Start test native identity:3:CardaLog FC03/FC05.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:3:CardaLog FC03/FC05 is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: End test native identity:3:CardaLog FC03/FC05.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Start test native identity:4:Karda FC03/FC05.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:4:Karda FC03/FC05 is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: End test native identity:4:Karda FC03/FC05.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: ==============
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Summary:
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:4:Karda FC03/FC05 is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:3:CardaLog FC03/FC05 is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:2:CardaLog enrolled frozen PKH datum is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:1:AdaBasic FC03/FC05 is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Test native identity:0:PasCard FC03/FC05 is successful.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Ran: 5 tests in: 0.60 seconds.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Cases: 5.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Tried: 5.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Errors: 0.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Failures: 0.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Skip: 0.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Todo: 0.
+2026-09-08T04:13:59+00:00 MacBook-Air.local#00 I: Timeout: 0.
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+CPS optimizations: 1 substitutions
+Running S-01 real PluC validity-arity gate...
+S-01 PluC version: pluc version 0.2.0
+Supported Plutus Core versions: 1.0.0, 1.1.0
+AdaBasic FC01 Claim exact-two status=1 stderr=Type mismatch: unConstrData((I 1000)) failed: expected Constr, got non-tagged data
+F
+==============================================================================
+Error: validity-arity-pluc:0:retained routes.
+
+File "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/oUnit-validity-arity-pluc-MacBook-Air.local#00.log", line 22, characters 1-1:
+Error: validity-arity-pluc:0:retained routes (in the log).
+
+File "test/family/test_validity_arity_pluc.ml", line 219, characters 1-1:
+Error: validity-arity-pluc:0:retained routes (in the code).
+
+AdaBasic FC01 Claim exact-two PluC evaluation
+not equal
+------------------------------------------------------------------------------
+Ran: 1 tests in: 0.12 seconds.
+FAILED: Cases: 1 Tried: 1 Errors: 0 Failures: 1 Skip:  0 Todo: 0 Timeouts: 0.
+make: *** [Makefile:406: test-validity-arity-pluc] Error 1

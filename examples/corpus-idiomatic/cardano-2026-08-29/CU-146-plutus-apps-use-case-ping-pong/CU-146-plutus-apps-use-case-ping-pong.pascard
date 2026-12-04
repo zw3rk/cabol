@@ -1,0 +1,66 @@
+(** CU-146 plutus-apps use-case PingPong state machine (spending purpose)
+    PARTIAL rewrite: only the (Pinged, Stop) transition is kept, with
+    Stop as Constr 2 (PingPong.hs:88-94). The state type PingPongState
+    (PingPong.hs:53) declares Pinged, Ponged and Stopped; from state
+    Pinged, the (_, Stop) transition carries mempty constraints to the
+    final Stopped state with zero value, so no further on-chain check
+    applies. The datum Pinged is the zero-field `record constr 0 end`
+    cast, which spells one state constructor exactly. The source Input
+    data is Ping/Pong/Stop (PingPong.hs:62); the artifact preserves
+    their order as Constr 0/1/2. Ping, Pong,
+    and Stop from Ponged/Stopped are dropped fail-closed (no case branch):
+    the continuing-output inline-datum and value checks have no surface
+    form. The framework's smCheck is trivially true. The machine is built
+    with SM.mkStateMachine Nothing transition (PingPong.hs:97-100),
+    carrying no thread token, so no further leg exists. The off-chain
+    endpoints and runPing/runPong
+    run drivers (PingPong.hs:120-181) are wallet/PAB host plumbing,
+    not on-chain
+    policy: none is translated.
+
+    unit-id: CU-146-plutus-apps-use-case-ping-pong
+    corpus-row: CC-0146
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/PingPong.hs
+    source-sha256: 8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-28
+    lane: w4-cu-0146-pascard
+    reviewer: queued
+
+    (retired form, superseded r32) lane l88 r27 (RECORDED GAP): all
+    three arms of the retired form were bare accepts admitting
+    wrong-state turns and malformed-datum spends; the unit refused with
+    the located unknown-predicate diagnostic and shipped no artifact.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
+    — Stop-from-Pinged exact (Pinged datum cast, Stop redeemer arm); Ping,
+    Pong, and Stop-from-Ponged/Stopped dropped fail-closed (2 FC).
+    Battery r32-batteries/CU-146.json (pinned pluc, default and -O1).
+    Disclosure: only the (Pinged, Stop) transition is kept.
+*)
+program PlutusAppsUseCasePingPong;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  Pinged = record constr 0
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: Pinged;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as Pinged;
+  case ctx.Redeemer of
+    constr 2:
+      accept;
+  end;
+end.

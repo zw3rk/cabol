@@ -1,0 +1,11 @@
+:- module(unresolved_scalar, [go/1]).
+:- use_module(borrowed_pkh_bytes).
+:- use_module(borrowed_pkh_integer).
+:- use_module(open_datum).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(go/1).
+go(script_context(Tx, _, spending_script(_, just(claim_datum(Key, Deadline))))) :-
+    tx_signer(Tx, Key),
+    tx_validity_start(Tx, From),
+    From >= Deadline.

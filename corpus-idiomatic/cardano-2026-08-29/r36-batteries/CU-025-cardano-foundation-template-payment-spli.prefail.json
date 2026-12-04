@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-025-cardano-foundation-template-payment-spli.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0025",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "4f624d46df98f62f8a92479c20fc574fdb840769",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend split_payment (payment-splitter.ak); closed payee set (38-41) plus equal fee-corrected nets (43-94) inexpressible, policy fails closed (0b); PRE-GAP form battery",
+  "path": "payment-splitter/onchain/aiken/validators/payment-splitter.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 7))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "accept",
+   "name": "accept-split-payee-signed",
+   "why": "source split_payment accepts when every output pays a closed-set payee (payment-splitter.ak:38-41) with equal fee-corrected nets (:43-94); payee 11 signs here on the split datum; the output-credential and value-sum legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 7))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "reject-unequal-nets",
+   "why": "source rejects: per-payee fee-corrected nets 5 vs 7 can never be equal with a non-funding input (payment-splitter.ak 43-94); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "reject-script-output",
+   "why": "source rejects: output pays a script credential, never a payee VerificationKeyHash; closed payee set violated (payment-splitter.ak 38-41); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)"
+  }
+ ],
+ "unit": "CU-025-cardano-foundation-template-payment-spli"
+}

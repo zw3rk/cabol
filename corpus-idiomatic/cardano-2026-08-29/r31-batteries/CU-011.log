@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-05/CU-011.json
+unit: CU-011-cardano-foundation-template-crowdfund-ai  corpus-row: CC-0011
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "crowdfund/onchain/aiken/validators/crowdfund.ak", "note": "spend WITHDRAW/RECLAIM/DONATE; WITHDRAW needs strictly-after-deadline + pot>=goal + beneficiary sig (crowdfund.ak:46-50); converted form refuses instead of shipping the guard-free below-goal WITHDRAW drain"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 126, column 5-line 126, column 17: unknown function `PotMeetsGoal`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

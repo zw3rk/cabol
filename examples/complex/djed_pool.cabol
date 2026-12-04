@@ -1,0 +1,311 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. DJED-POOL.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-30".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * DJED-flavoured crypto-backed algorithmic stablecoin pool
+      * (simplified; oracle update is out of scope and assumed
+      * handled by an admin tx that re-creates the pool UTxO).
+      *
+      * Three tokens:
+      *
+      *   ADA (reserve)      — held as lovelace inside the pool
+      *                        UTxO. Datum field RESERVES tracks
+      *                        the value redundantly for validator
+      *                        ergonomics.
+      *
+      *   SC = StableCoin    — pegged to USD at the oracle price.
+      *                        Validator enforces 1 SC = ORACLE-PRICE
+      *                        lovelace at mint/burn time.
+      *
+      *   RC = ReserveCoin   — equity share of the pool. Price =
+      *                        equity / RC-SUPPLY where
+      *                        equity = RESERVES - SC-SUPPLY * ORACLE-PRICE.
+      *
+      * Four actions on the pool UTxO:
+      *
+      *   MINT-SC (0): pay LOVELACE-IN, receive DELTA SC.
+      *      LOVELACE-IN = DELTA * ORACLE-PRICE (exact).
+      *      Reserve ratio after the mint must stay >= MIN-RATIO.
+      *
+      *   BURN-SC (1): burn DELTA SC, receive LOVELACE-OUT.
+      *      LOVELACE-OUT = DELTA * ORACLE-PRICE (exact).
+      *      No ratio check: burning SC raises the ratio.
+      *      RESERVES must remain non-negative.
+      *
+      *   MINT-RC (2): pay LOVELACE-IN, receive DELTA RC.
+      *      Price established by current equity / RC-SUPPLY;
+      *      cross-multiplied so no division rounding:
+      *        LOVELACE-IN * RC-SUPPLY == DELTA * equity
+      *      Reserve ratio after the mint must stay <= MAX-RATIO
+      *      (prevents diluting existing RC holders' equity share
+      *      by over-funding the reserve).
+      *
+      *   BURN-RC (3): burn DELTA RC, receive LOVELACE-OUT.
+      *      LOVELACE-OUT * RC-SUPPLY == DELTA * equity.
+      *      Reserve ratio after the burn must stay >= MIN-RATIO.
+      *
+      * All four actions thread through the same continuing-output
+      * gate as the AMM:
+      *
+      *   1. exactly one continuing output at this script
+      *   2. ASSERT OUTPUT 0 AT SCRIPT-HASH POOL
+      *   3. ASSERT OUTPUT 0 HAS-DATUM FROM with immutable config
+      *      carried forward + updated reserves/supplies
+      *   4. sum-output-value-at-script(POOL, "", "") == NEW-RESERVES
+      *   5. SC mint delta equals action-expected mint
+      *   6. RC mint delta equals action-expected mint
+      *
+      * Cross-multiplication for the RC arithmetic and the ratio
+      * gates keeps the validator in exact integer arithmetic —
+      * no fixed-point library required.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababababcdeffe".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-CONST.
+          05 WS-BPS-DEN          PIC S9(18) USAGE COMP-5 VALUE 10000.
+       01 WS-CALC.
+          05 WS-EQUITY           PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-LIABILITIES      PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-LOVELACE-EXPECTED  PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-LIABILITIES  PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-RATIO-LHS        PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-RATIO-MIN-RHS    PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-RATIO-MAX-RHS    PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-CROSS-LHS        PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-CROSS-RHS        PIC S9(36) USAGE COMP-5 VALUE 0.
+       01 WS-NEW.
+          05 WS-NEW-RESERVES     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-SC-SUPPLY    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-RC-SUPPLY    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-SC      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-RC      PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-ACTUAL-LOV       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-SC-MINT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-RC-MINT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 POOL-REDEEMER.
+          10 ACTION              PIC 9(1).
+             88 ACT-MINT-SC      VALUE 0.
+             88 ACT-BURN-SC      VALUE 1.
+             88 ACT-MINT-RC      VALUE 2.
+             88 ACT-BURN-RC      VALUE 3.
+          10 DELTA               PIC S9(18) USAGE COMP-5.
+          10 LOVELACE-FLOW       PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 POOL-DATUM.
+          15 SC-POLICY           PIC X(28).
+          15 SC-NAME             PIC X(2).
+          15 RC-POLICY           PIC X(28).
+          15 RC-NAME             PIC X(2).
+          15 ORACLE-PRICE        PIC S9(18) USAGE COMP-5.
+          15 RESERVES            PIC S9(18) USAGE COMP-5.
+          15 SC-SUPPLY           PIC S9(18) USAGE COMP-5.
+          15 RC-SUPPLY           PIC S9(18) USAGE COMP-5.
+          15 MIN-RATIO-BPS       PIC S9(18) USAGE COMP-5.
+          15 MAX-RATIO-BPS       PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-POOL.
+      *
+      *    equity = RESERVES - SC-SUPPLY * ORACLE-PRICE.
+           COMPUTE WS-LIABILITIES = SC-SUPPLY * ORACLE-PRICE.
+           COMPUTE WS-EQUITY = RESERVES - WS-LIABILITIES.
+      *
+           EVALUATE TRUE
+              WHEN ACT-MINT-SC
+                 PERFORM HANDLE-MINT-SC
+              WHEN ACT-BURN-SC
+                 PERFORM HANDLE-BURN-SC
+              WHEN ACT-MINT-RC
+                 PERFORM HANDLE-MINT-RC
+              WHEN ACT-BURN-RC
+                 PERFORM HANDLE-BURN-RC
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT CHECKS ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING POOL-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "must produce exactly one pool output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVES BY WS-NEW-RESERVES
+                        SC-SUPPLY BY WS-NEW-SC-SUPPLY
+                        RC-SUPPLY BY WS-NEW-RC-SUPPLY.
+      *
+           CALL "sum-output-value-at-script"
+              USING POOL-SCRIPT WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-ACTUAL-LOV.
+           IF WS-ACTUAL-LOV IS NOT EQUAL TO WS-NEW-RESERVES
+              REJECT BECAUSE
+                 "pool output lovelace does not match new reserves"
+           END-IF.
+      *
+           CALL "value-of-mint-asset"
+              USING SC-POLICY SC-NAME RETURNING WS-ACTUAL-SC-MINT.
+           IF WS-ACTUAL-SC-MINT IS NOT EQUAL TO WS-EXPECTED-SC
+              REJECT BECAUSE "SC mint delta mismatch"
+           END-IF.
+      *
+           CALL "value-of-mint-asset"
+              USING RC-POLICY RC-NAME RETURNING WS-ACTUAL-RC-MINT.
+           IF WS-ACTUAL-RC-MINT IS NOT EQUAL TO WS-EXPECTED-RC
+              REJECT BECAUSE "RC mint delta mismatch"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ===================== MINT-SC ====================
+       HANDLE-MINT-SC.
+           IF DELTA <= 0
+              REJECT BECAUSE "DELTA must be positive"
+           END-IF.
+      *    LOVELACE-FLOW = DELTA * ORACLE-PRICE (exact).
+           COMPUTE WS-LOVELACE-EXPECTED = DELTA * ORACLE-PRICE.
+           IF LOVELACE-FLOW IS NOT EQUAL TO WS-LOVELACE-EXPECTED
+              REJECT BECAUSE "MINT-SC lovelace flow mismatch"
+           END-IF.
+      *    New state.
+           COMPUTE WS-NEW-RESERVES  = RESERVES + LOVELACE-FLOW.
+           COMPUTE WS-NEW-SC-SUPPLY = SC-SUPPLY + DELTA.
+           MOVE RC-SUPPLY TO WS-NEW-RC-SUPPLY.
+           MOVE DELTA TO WS-EXPECTED-SC.
+           MOVE 0 TO WS-EXPECTED-RC.
+      *    Reserve ratio after mint must stay >= MIN-RATIO-BPS.
+      *      NEW-RES / (NEW-SC-SUPPLY * ORACLE-PRICE) >= MIN/10000
+      *    Cross-mult:
+      *      NEW-RES * 10000 >= NEW-SC-SUPPLY * ORACLE-PRICE * MIN
+           COMPUTE WS-NEW-LIABILITIES =
+              WS-NEW-SC-SUPPLY * ORACLE-PRICE.
+           COMPUTE WS-RATIO-LHS = WS-NEW-RESERVES * WS-BPS-DEN.
+           COMPUTE WS-RATIO-MIN-RHS =
+              WS-NEW-LIABILITIES * MIN-RATIO-BPS.
+           IF WS-RATIO-LHS < WS-RATIO-MIN-RHS
+              REJECT BECAUSE
+                 "MINT-SC would breach MIN reserve ratio"
+           END-IF.
+      *
+      *    ===================== BURN-SC ====================
+       HANDLE-BURN-SC.
+           IF DELTA <= 0
+              REJECT BECAUSE "DELTA must be positive"
+           END-IF.
+           IF DELTA > SC-SUPPLY
+              REJECT BECAUSE "cannot burn more SC than supply"
+           END-IF.
+           COMPUTE WS-LOVELACE-EXPECTED = DELTA * ORACLE-PRICE.
+           IF LOVELACE-FLOW IS NOT EQUAL TO WS-LOVELACE-EXPECTED
+              REJECT BECAUSE "BURN-SC lovelace flow mismatch"
+           END-IF.
+           IF LOVELACE-FLOW > RESERVES
+              REJECT BECAUSE "BURN-SC would underflow reserves"
+           END-IF.
+           COMPUTE WS-NEW-RESERVES  = RESERVES - LOVELACE-FLOW.
+           COMPUTE WS-NEW-SC-SUPPLY = SC-SUPPLY - DELTA.
+           MOVE RC-SUPPLY TO WS-NEW-RC-SUPPLY.
+           COMPUTE WS-EXPECTED-SC = 0 - DELTA.
+           MOVE 0 TO WS-EXPECTED-RC.
+      *
+      *    ===================== MINT-RC ====================
+       HANDLE-MINT-RC.
+           IF DELTA <= 0
+              REJECT BECAUSE "DELTA must be positive"
+           END-IF.
+           IF RC-SUPPLY <= 0
+              REJECT BECAUSE
+                 "RC-SUPPLY must be positive to mint more RC"
+           END-IF.
+           IF WS-EQUITY <= 0
+              REJECT BECAUSE
+                 "under-collateralised: no RC minting"
+           END-IF.
+      *    LOVELACE-FLOW * RC-SUPPLY == DELTA * equity  (exact).
+           COMPUTE WS-CROSS-LHS = LOVELACE-FLOW * RC-SUPPLY.
+           COMPUTE WS-CROSS-RHS = DELTA * WS-EQUITY.
+           IF WS-CROSS-LHS IS NOT EQUAL TO WS-CROSS-RHS
+              REJECT BECAUSE "MINT-RC price mismatch"
+           END-IF.
+           COMPUTE WS-NEW-RESERVES  = RESERVES + LOVELACE-FLOW.
+           MOVE SC-SUPPLY TO WS-NEW-SC-SUPPLY.
+           COMPUTE WS-NEW-RC-SUPPLY = RC-SUPPLY + DELTA.
+           MOVE 0 TO WS-EXPECTED-SC.
+           MOVE DELTA TO WS-EXPECTED-RC.
+      *    Reserve ratio after mint must stay <= MAX-RATIO-BPS.
+           COMPUTE WS-NEW-LIABILITIES =
+              WS-NEW-SC-SUPPLY * ORACLE-PRICE.
+           COMPUTE WS-RATIO-LHS = WS-NEW-RESERVES * WS-BPS-DEN.
+           COMPUTE WS-RATIO-MAX-RHS =
+              WS-NEW-LIABILITIES * MAX-RATIO-BPS.
+           IF WS-RATIO-LHS > WS-RATIO-MAX-RHS
+              REJECT BECAUSE
+                 "MINT-RC would breach MAX reserve ratio"
+           END-IF.
+      *
+      *    ===================== BURN-RC ====================
+       HANDLE-BURN-RC.
+           IF DELTA <= 0
+              REJECT BECAUSE "DELTA must be positive"
+           END-IF.
+           IF DELTA > RC-SUPPLY
+              REJECT BECAUSE "cannot burn more RC than supply"
+           END-IF.
+           IF WS-EQUITY <= 0
+              REJECT BECAUSE
+                 "under-collateralised: no RC burning"
+           END-IF.
+      *    LOVELACE-FLOW * RC-SUPPLY == DELTA * equity (exact).
+           COMPUTE WS-CROSS-LHS = LOVELACE-FLOW * RC-SUPPLY.
+           COMPUTE WS-CROSS-RHS = DELTA * WS-EQUITY.
+           IF WS-CROSS-LHS IS NOT EQUAL TO WS-CROSS-RHS
+              REJECT BECAUSE "BURN-RC price mismatch"
+           END-IF.
+           IF LOVELACE-FLOW > RESERVES
+              REJECT BECAUSE "BURN-RC would underflow reserves"
+           END-IF.
+           COMPUTE WS-NEW-RESERVES  = RESERVES - LOVELACE-FLOW.
+           MOVE SC-SUPPLY TO WS-NEW-SC-SUPPLY.
+           COMPUTE WS-NEW-RC-SUPPLY = RC-SUPPLY - DELTA.
+           MOVE 0 TO WS-EXPECTED-SC.
+           COMPUTE WS-EXPECTED-RC = 0 - DELTA.
+      *    Reserve ratio after burn must stay >= MIN-RATIO-BPS.
+           COMPUTE WS-NEW-LIABILITIES =
+              WS-NEW-SC-SUPPLY * ORACLE-PRICE.
+           COMPUTE WS-RATIO-LHS = WS-NEW-RESERVES * WS-BPS-DEN.
+           COMPUTE WS-RATIO-MIN-RHS =
+              WS-NEW-LIABILITIES * MIN-RATIO-BPS.
+           IF WS-RATIO-LHS < WS-RATIO-MIN-RHS
+              REJECT BECAUSE
+                 "BURN-RC would breach MIN reserve ratio"
+           END-IF.
+      *
+       END CONTRACT DJED-POOL.

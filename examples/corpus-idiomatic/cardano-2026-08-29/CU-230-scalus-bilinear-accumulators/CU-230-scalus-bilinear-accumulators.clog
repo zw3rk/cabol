@@ -1,0 +1,200 @@
+% unit-id: CU-230-scalus-bilinear-accumulators
+% corpus-row: CC-0230
+% source-repo: scalus3/scalus
+% source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+% source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
+% source-sha256: ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8
+% license: Apache-2.0
+% purpose: none (library module -- no validator or script purpose in source; both exports are purpose-agnostic Boolean verification functions)
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-29
+% lane: w5-cu-0230-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Scalus G1 bilinear accumulator (source G1Accumulator.scala,
+% hash-verified with `shasum -a 256` this session): an on-chain bilinear
+% accumulator with the accumulator value on G1 (@Compile object
+% G1Accumulator, source :17-18), not a validator - it declares no entry,
+% no datum, no redeemer, and no script purpose. The docstring fixes the
+% setup (:8-15): the CRS is G2 powers of tau (:10, :25), the accumulator
+% and membership proofs are G1 points (:10-11), the variant is compatible
+% with Ethereum KZG ceremonies and hydrozoa (:12-13), trading a costlier
+% on-chain G2 commitment for reuse of existing ceremony data (:14-15).
+%
+% Shape (63 lines, two Boolean functions). verifyMembership(setup, acc,
+% subset, proof) (source :35-45): g2 = setup !! 0 (:41, tau^0 * G2);
+% lhs = bls12_381_millerLoop(acc, g2) (:42); rhs =
+% bls12_381_millerLoop(proof, Poly.getG2Commitment(setup, subset))
+% (:43); bls12_381_finalVerify(lhs, rhs) (:44) - the pairing equation
+% e(acc, g2) == e(proof, getG2Commitment(setup, subset)) (:22).
+% verifyNonMembership(setup, g1, acc, disjointSet, proof) (source
+% :65-78): g2 = setup !! 0 (:72); the proof is a (G2Element, G1Element)
+% pair "from extended GCD: (S on G2, T on G1)" (:61, :70);
+% lhs = bls12_381_mulMlResult(millerLoop(acc, proof._1),
+% millerLoop(proof._2, commitment)) (:73-75); rhs =
+% bls12_381_millerLoop(g1, g2) (:76; g1 "the G1 generator point" is a
+% parameter, :55, :67, not a source constant); bls12_381_finalVerify
+% (:77) - the product equation e(acc, proof._1) * e(proof._2,
+% getG2Commitment(setup, disjointSet)) == e(g1, g2) (:49-50).
+% Poly.getG2Commitment lives in the companion @Compile object Poly at
+% the same pinned commit (accumulator/Poly.scala, sha256
+% 2714df4822c75e93c17207bcf2f7816f4fd5f3b6c0bdbfc32a1e5a7bcf8404a3,
+% re-hashed this session, read for dependency facts only; the row's
+% registry note names the G1/G2/Poly on-chain trio and pins
+% G1Accumulator.scala as this unit's main source - G2Accumulator.scala
+% is a distinct source, not pinned for this unit): getFinalPoly
+% (:26-31) folds the product polynomial Prod(x + a_i) over the subset
+% with foldLeft, List.Cons/appended and List.map2; getG2Commitment
+% (:62-71) maps bls12_381_G2_scalarMul over the coefficient/tau-power
+% pairs (List.map2 :67-68) and folds bls12_381_G2_add over the
+% summands (:69-70). The pinned snapshot's own consumer is a spending
+% validator, scalus-examples .../setbench/SetBenchAccValidator.scala
+% (@Compile spend/4, :16-23), which requires
+% G1Accumulator.verifyMembership(crs, acc, List(action.element), proof),
+% "Membership proof failed" (:35-38), before authorizing a withdrawal
+% against a continuing-output state update (:40-50) - cited for
+% grounding only, off-surface per the CU-085 sibling-citation practice.
+%
+% Row subject (CLG-18): the whole module is on-chain library code
+% (@Compile) for consumer validators, and its two verification
+% functions ARE the strongest on-chain policy the row contains - both
+% are the subject here; no contract-free subject choice arises (no
+% off-chain tx builder, native script, or wallet leg exists in the
+% pinned file; the off-chain prover files under scalus/crypto/
+% accumulator/ are out of unit scope per the row's registry note).
+%
+% Locked-surface expressibility (CLG-15): every construct of both
+% functions (and of the commitment helper they call) is gapped, so
+% rung (a) has no content. 1. Pairing: bls12_381_millerLoop (:42-43,
+% :73-74, :76), bls12_381_finalVerify (:44, :77),
+% bls12_381_mulMlResult (:75) and Poly's bls12_381_G2_scalarMul /
+% bls12_381_G2_add (Poly.scala :68, :70) have no spelling on any .clog
+% surface - a sweep of all 110 .clog artifacts in the campaign tree
+% this session (sed 's/%.*//' then grep per token) finds zero
+% bls/miller/pairing/final_verify/scalar/mulMl occurrences in code
+% lines; the unit's registry row expects exactly this ("Pairing checks
+% must map onto exposed BLS12-381 builtins; expect capability-gap
+% records for languages without pairing support",
+% corpus-idiomatic/cardano-2026-08-29/units.jsonl CC-0230). 2.
+% Curve-element parameter types: G1Element/G2Element (:36-39, :66-70)
+% have no declarable form - zero G1/G2 tokens in accepted code lines
+% (same sweep); the LD-D3 argument directives attest
+% tx_info/payment_key_hash/integer-class atoms only. 3. The CRS head
+% element setup !! 0 (:41, :72) is positional list indexing - zero '!!'
+% occurrences in accepted code lines and no list-index relation is
+% attested on the surface. 4. The non-membership proof is a tuple
+% (G2Element, G1Element) consumed by ._1/._2 projection (:61, :70,
+% :73-74); no tuple type or projection form exists in any accepted
+% artifact (the sweep's index/nth hits are name substrings: module
+% names and CU-087's output_index_tag/1 integer facts). 5.
+% Poly.getG2Commitment / getFinalPoly are foldLeft recursion over
+% lambda arguments with List.map2 and polynomial coefficient
+% arithmetic (Poly.scala :26-31, :66-70) - higher-order folds and
+% unrestricted recursion are excluded (CLG-15; traversal_bound/2
+% bounds imported-relation enumerations, not a hand-written walk), and
+% the coefficient arithmetic (_ * term, _ + _) exceeds the attested
+% >= comparison over ground relation outputs (CLG-07/CLG-15). 6. Each
+% function's Boolean result is the consumer's rejection leg (the
+% pinned consumer's require, SetBenchAccValidator.scala:35-38), and no
+% Horn spelling can compute either pairing equation, so no clause head
+% with policy content exists. This source has no require/error strings
+% to drop (pure Boolean functions; the CU-227 message-drop note does
+% not arise).
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all - export_validator
+% declares the entry and NO clause is given, so no admissible context
+% matches (a solution accepts, no solution rejects, LD-D1; the CU-095/
+% CU-104/CU-108 whole-policy precedents, the same-repo scalus records
+% CU-227/CU-228, and the CU-017 inexpressible-leg pattern named in
+% CLG-17). The CU-084/CU-085/CU-086/CU-087 library disposition (an
+% accept-every-spending-context shell) is refused on the CU-228
+% record's rationale, which applies verbatim here: those modules impose
+% no concrete policy of their own (every gate is a caller parameter or
+% callback), while this module's two algorithms are concrete and
+% inline - each pairing equation is a definite Boolean rejection leg,
+% with no callbacks and no gapped-lookup indirection - and the module
+% declares no boundary a shell could carry (no purpose exists to
+% widen; the spending-boundary head CU-085 grounded in its example's
+% spend/4 is refused here per the CU-227 no-purpose-swap rule: the
+% pinned FILE declares no purpose, the spending instantiation is a
+% consumer's choice, and with no clause there is no head, a clause
+% head being the only purpose-bearing construct). A bare-accept shell
+% would admit membership and non-membership claims the source's own
+% equations reject - documented fail-open is reserved for no-op-ish
+% source accepts (CLG-17(c)) and a pairing gate is the opposite of
+% no-op-ish: accepting without the pairing machinery would authorize
+% unverified set-membership state transitions (the pinned consumer
+% authorizes a withdrawal on exactly this gate,
+% SetBenchAccValidator.scala:35-50). No-export is permitted (CLG-17)
+% but refused: all 110 .clog artifacts in the campaign tree export a
+% validator (fresh sweep this session, 110/110 carry
+% export_validator), the cardalog family's recorded whole-policy
+% posture is the reject-all, and exporting renders the gate as a
+% deployable fail-closed endpoint rather than an absent one. Net
+% acceptance relation (CLG-17): strictly stronger than the source -
+% every context rejects here where the source's functions conditionally
+% accept (a true e(acc, g2) == e(proof, commit(setup, subset))
+% equation, or a product-of-pairings equation equal to e(g1, g2)), and
+% nothing is accepted where the source rejects; against any consumer
+% validator embedding the helpers the entry likewise accepts nothing
+% (strictly stronger, accepts strictly fewer transactions) and must
+% not be deployed in the source's place as a functioning accumulator
+% gate.
+%
+% Parameters (CLG-19.3): setup (List[G2Element], :36, :66 - the G2
+% powers-of-tau CRS), acc (G1Element, :37, :68), subset (:38) /
+% disjointSet (:69) (List[BigInt]), proof (G1Element :39 /
+% (G2Element, G1Element) :70), and g1 (G1Element, :55, :67) are
+% caller-supplied function arguments with no literal values anywhere
+% in the source (the CRS is ceremony data, :10-15) and every consuming
+% leg is a recorded gap above, so none has a cardalog call site here -
+% none is relocated to a datum (the library declares no datum to
+% relocate into; the CLG-19.3 default applies where a call site
+% exists) and no point or hex literal is fabricated (CLG-10; no
+% G1/G2-point or BigInt literal form exists on this surface).
+%
+% Sibling divergence (CLG-18, disclosed for controller reconciliation):
+% the concurrently written sibling pascard lane renders the clauseless
+% bare-accept shell (documented fail-open, PAS-19(c), purpose token
+% "none"); the unit's adabasic/karda artifacts are not yet present in
+% the unit directory (checked this session). Subjects agree (the two
+% verification gates are the row's only policy); this lane follows the
+% cardalog family's own recorded whole-policy posture with the CU-228
+% refusal rationale above; token and posture reconciliation is
+% controller business.
+%
+% Skeleton notes (CLG-02): no datum module is imported because the
+% library is datum-agnostic and declares no datum schema (the
+% CU-085/CU-086/CU-227/CU-228 record); no traversal_bound is declared
+% because no clause enumerates signatories - unused bounds are located
+% errors (LD-D2, CLG-13); no LD-D3 directives are declared because
+% there are no user-defined relations with call sites; no redeemer tag
+% facts are kept because no tagged redeemer ABI occurs in the source
+% (the CU-089 tag-fact idiom is for multi-variant types). The two
+% source functions map onto the one ground V3 context argument of
+% export_validator/1 (LD-D1) - the single entry covers both gates,
+% since a clause-less entry rejects every context regardless of which
+% source function a consumer would call; the arity change is nominal,
+% not semantic (the CU-085 record), and the entry atom
+% verify_accumulator carries no semantics (entry selection is
+% export_validator/1 alone, LD-D1/CLG-03). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails
+% today's check route; HARNESS.md baseline 2026-09-22; the controller
+% verifies the route; this lane ran no builds, parsers, or compilers
+% per the work order).
+
+:- module(cu230_scalus_bilinear_accumulators, [verify_accumulator/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(verify_accumulator/1).
+
+% Reject-all posture (see header): verify_accumulator/1 is intentionally
+% given no clause - the exported entry has no solution in any context,
+% and no solution rejects (LD-D1). Nothing is invented to close the
+% gapped legs (CLG-15): the G1Element/G2Element curve-element parameter
+% types, the bls12_381_millerLoop / bls12_381_mulMlResult /
+% bls12_381_finalVerify pairing equations of both functions, the
+% setup !! 0 CRS head element, the (G2Element, G1Element) proof tuple
+% projection, and Poly.getG2Commitment's fold/scalarMul/add commitment
+% are recorded capability gaps, never silent drops (A2).

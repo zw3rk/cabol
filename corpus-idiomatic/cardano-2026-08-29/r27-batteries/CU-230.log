@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-230.json
+unit: CU-230-scalus-bilinear-accumulators  corpus-row: CC-0230
+oracle: {"repo": "scalus3/scalus", "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6", "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md ea97d820. verifyMembership checks e(acc,g2)==e(proof,commitment) via millerLoop/finalVerify (:41-44); verifyNonMembership checks the product equation (:68-74); consumer-level rows per the module documented use as a membership gate"}
+claim: RECORDED-GAP
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ScalusBilinearAccumulators
+check exit=1
+  fail: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard
+  /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard:85:11: error: [PASC-EP-E008] unknown predicate 'AccumulatorPairingVerifiesMembership': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile default exit=1
+  /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard:85:11: error: [PASC-EP-E008] unknown predicate 'AccumulatorPairingVerifiesMembership': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+compile -O1 exit=1
+  /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard:85:11: error: [PASC-EP-E008] unknown predicate 'AccumulatorPairingVerifiesMembership': the locked surface knows SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, MintsExactlyOne, AuthoritySpent, Sha256, RewardCredIs, Sha256Of, CountUniqueAtLeast, MintsAssetAtLeast, MintsAssetExactly, SpendsAssetAtLeast, OutputPaysAssetAtLeast, AssetPaidToAtLeast, OwnHashIs, WithdrawsFrom, WithdrawsAtLeast, EndsBefore, EndsAtOrBefore, OutputPaysLovelaceAtLeast, CertKindIs, CertCredIs, VoterKindIs, VoterCredIs, ProposalActionIs and ProposalDepositAtLeast
+rows_tested=0 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED RECORDED-GAP

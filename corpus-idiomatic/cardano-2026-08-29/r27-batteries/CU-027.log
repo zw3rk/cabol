@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-027.json
+unit: CU-027-cardano-foundation-template-price-bet-ai  corpus-row: CC-027
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "pricebet/onchain/aiken/validators/bet.ak", "note": "spend entry over PriceBetDatum/PriceBetRedeemer (Win arm); source Win needs joined player plus oracle price/freshness/payout/deadline (bet.ak thin entry; price_bet.ak:91-138); fail-open proven by CU-027.prefail"}
+claim: RECORDED-GAP
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplatePriceBet
+check exit=1
+  fail: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard
+  /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard:147:16: error: [PASC-EP-E013] unknown type 'Pairs': the locked surface knows PaymentKeyHash, PosixTime, Data, Bytes and Integer
+compile default exit=1
+  /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard:147:16: error: [PASC-EP-E013] unknown type 'Pairs': the locked surface knows PaymentKeyHash, PosixTime, Data, Bytes and Integer
+compile -O1 exit=1
+  /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard:147:16: error: [PASC-EP-E013] unknown type 'Pairs': the locked surface knows PaymentKeyHash, PosixTime, Data, Bytes and Integer
+rows_tested=0 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED RECORDED-GAP

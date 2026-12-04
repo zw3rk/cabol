@@ -1,0 +1,140 @@
+% unit-id: CU-085-merkleized-validator
+% corpus-row: CC-0085
+% source-repo: Anastasia-Labs/aiken-design-patterns
+% source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+% source-path: lib/aiken-design-patterns/merkelized-validator.ak
+% source-sha256: 249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4
+% license: MIT
+% purpose: spending/withdrawal
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0085-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Merkelized validator (source merkelized-validator.ak): a design-pattern
+% LIBRARY, not a validator - it offers "an interface for off-loading such
+% validations into an external observer/withdrawal script, so that the
+% sizes of the scripts themselves can stay within the limits of Cardano"
+% (source :8-10). Two generic redeemer records carry the interface
+% payloads: ComputationRedeemer<a, b>{input_arg, result} (:37-40) and
+% ValidationRedeemer<a>{input_arg} (:45-47). Two DELEGATING-side
+% functions are called from the delegating validator: delegated_compute
+% (:53-77) and delegated_validation (:81-99) both fetch the transaction
+% redeemer pair at redeemer_index through get_withdraw_scripts_redeemer_at
+% (utils.ak:18-26: expect Some over list.at, :23; expect
+% Withdraw(Script(staking_validator)) purpose equality, :24), coerce the
+% payload's input_arg with the input_data_coercer callback (:69, :94),
+% and require it identical to the caller's function_input (expect
+% coerced_input == function_input, :73, and :98); delegated_compute
+% additionally coerces and returns the paired result (:76). Two
+% WITHDRAWAL-side wrappers define the staking validator itself:
+% computation_withdrawal_wrapper (:104-111) recomputes
+% function(input_arg) and requires result == computed_result (:110);
+% validation_withdrawal_wrapper (:116-121) applies
+% validation(redeemer.input_arg) (:120). No hash, amount, signer,
+% deadline, or mint logic exists in the source; none is added.
+%
+% purpose is spending+withdrawal because the pattern IS the coupling of
+% both endpoints: the docstring delegates to "an external
+% observer/withdrawal script" (:8-10) and the helper demands a Withdraw
+% script purpose (utils.ak:24; Plutus RewardingScript = Constr 2
+% [Credential] per the Phase 8 wire facts), while the pinned snapshot's
+% example instantiates the delegating side as a spending validator
+% (validators/examples/merkelized-validator.ak:19-23, spend/4 at :23)
+% and the withdrawal side as two staking scripts (:61-74, :78-91,
+% withdraw/3 at :62 and :79). The exported entry below carries the
+% delegating half in its documented spending form (the CU-084 "library's
+% documented primary use" practice); the withdrawal half has no attested
+% purpose constructor to carry it.
+%
+% Locked-surface expressibility (CLG-15): every body construct of all
+% four functions is gapped. 1. The transaction-level redeemers lookup
+% (Pairs<ScriptPurpose, Redeemer>, list.at at redeemer_index,
+% utils.ak:23) has no attested relation - the context head exposes only
+% THIS script's redeemer, and tx_redeemer_constr/1 (pre-lock FC05/FC06)
+% yields the current script's own tag, never a transaction-level purpose
+% (the CU-084 record; TxInfo field 9 unexposed). 2. The
+% Withdraw(Script(hash)) purpose equality (utils.ak:24) has no
+% vocabulary: no withdrawal/rewarding purpose constructor is attested in
+% the locked head schema (a would-be withdraw_script/1), the disposition
+% CU-084/CU-086 recorded for a would-be minting_script/1. 3. The
+% input_data_coercer/output_data_coercer and function/validation
+% callbacks are higher-order - no Horn spelling (call/1 excluded,
+% CLG-15) - and the redeemer payload binding input_arg/result has no
+% attested head pattern (redeemer-pattern heads unattested, CLG-15; the
+% CU-084/CU-086 record). 4. delegated_compute's result RETURN is not a
+% policy delta on this surface - a Horn policy predicate is boolean (the
+% CU-089 note) - so delegated_validation/1 is the exported name for the
+% delegating half; its acceptance core (the paired-withdrawal input
+% identity, :73/:98) is gapped exactly as items 1-3.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all — the source
+% module defines no acceptance relation of its own - it is an interface
+% instantiated by a caller's parameters and callbacks (the CU-084/CU-086
+% library disposition, same pinned repo and commit) - and the
+% delegating gate additionally required a Withdraw-purpose redeemer at
+% the given index for the given staking validator hash whose input_arg
+% equals the delegating input. No clause carries an expressible subset:
+% any spending-purpose boundary head with the datum left polymorphic
+% (the former delegating-half entry shape) would accept every
+% well-formed spending-purpose context, including the redeemer-payload
+% spends the source rejects on an empty or mis-purposed tx redeemers
+% map — and the withdrawal (wrapper) half is not rendered at all, since
+% no attested purpose constructor carries it and both wrappers' bodies
+% are callback applications. A spending-shell clause is refused (the
+% CU-010/CU-016 whole-policy precedents). Net acceptance relation
+% (CLG-17): strictly stronger than the source gates — every context
+% rejects where a paired Withdraw entry would satisfy the delegating
+% gate, and nothing is accepted where the gates reject. The narrowing
+% is fail-closed against the inexpressible pairing (CLG-15), never a
+% silent drop (A2).
+%
+% Parameters (CLG-19.3): staking_validator (ScriptHash, :55/:83),
+% function_input (a), the input/output coercer callbacks, redeemer_index,
+% and the function/validation callbacks are source parameters with no
+% locked construct and, in this unit, no expressible call site at all
+% (they feed only gapped checks), so none is relocated to a datum (the
+% CLG-19.3 default applies where a call site exists) and no constant is
+% fabricated (CLG-10); all are recorded parameters of this unit, exactly
+% as CU-086 recorded hashed_parameter/parameter_serialiser/
+% validator_function and CU-084 recorded mint_script_hash/
+% mint_validator. In the pinned example the delegating parameters ride
+% in the spend redeemer payload (ExampleSpendRedeemer, validators/
+% examples/merkelized-validator.ak:12-15, used at :45) - a payload this
+% surface cannot read.
+%
+% Skeleton notes (CLG-02): no datum module is imported because the
+% library is datum-agnostic - _Datum is a named ignore at the option
+% position and matches both just(...) and nothing while its enclosing
+% schema still checks the position completely (LD-D1, CLG-04, CLG-05),
+% mirroring CU-084/CU-086; no traversal_bound is declared because no
+% clause enumerates signatories, and unused bounds are located errors
+% (LD-D2, CLG-13); no redeemer tag ladder is kept because both source
+% record types have a single constructor each (the CU-089 tag-fact
+% idiom is for multi-variant types; CU-084/CU-086 kept no facts for
+% theirs). The multi-argument source functions map onto the one ground
+% context argument of export_validator/1 (LD-D1); the arity change is
+% nominal, not semantic. The aiken/crypto, aiken_design_patterns/utils,
+% and cardano/transaction imports are library plumbing, not policy, and
+% are not translated (the CU-089 note); sibling files of the pinned
+% snapshot are cited for facts only (utils.ak:18-26, validators/
+% examples/merkelized-validator.ak:12-91), off-surface per the CU-055
+% sibling-citation practice. Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22; the controller verifies
+% the route).
+
+:- module(cu085_merkleized_validator, [delegated_validation/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(delegated_validation/1).
+
+% No clause is given for delegated_validation/1: the delegating half
+% is fail-closed (see header) — the paired-Withdraw input identity every
+% gate requires has no locked-surface spelling — so the entry must have
+% no solution for any context (LD-D1: no solution rejects; the
+% CU-010/CU-016 clauseless reject-all form). A clause here would be a
+% policy change: even a spending-purpose boundary head alone would
+% accept the redeemer-payload spends the source rejects on an empty or
+% mis-purposed tx redeemers map.

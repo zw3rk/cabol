@@ -1,0 +1,7 @@
+% W6-051 teaching host-fold vault (stage S1).
+% mode: host-fold
+% Finite facts stand in for signed claim conditions; host folds sum, stamps HOST-FOLD.
+% Not residual SC vault (see VAULT-VESTED-SPEC.md stage S3).
+FACT claim_paid(60).
+FACT claim_paid(0).
+THRESHOLD 50.

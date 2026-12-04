@@ -1,0 +1,21 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 r30-rerun/CU-138--t1_validity_end_forward.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. Ctx.ValidityEnd fence (REQUIRE Ctx.ValidityEnd < bound) compiles; only the mirrored direction is refused.
+' r30 helper-C probe: is the validity UPPER bound spellable on the forward surface?
+CONTRACT ProbeValidityEnd
+TARGET PlutusV3
+TYPE EDatum AS RECORD
+  Contributor AS PaymentKeyHash
+  Deadline AS PosixTime
+END TYPE
+VALIDATOR Escrow
+    SPENDING CONTEXT Ctx
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS EDatum
+            REQUIRE Ctx.ValidityEnd < Deadline
+            ACCEPT
+        END WITH
+    END WITH
+END VALIDATOR
+END CONTRACT

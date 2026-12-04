@@ -1,0 +1,14 @@
+/ GiftDatumV1.q
+module GiftDatumV1;
+imports:`PlutusV3;
+
+/ The locked gift datum (one beneficiary field). The shared
+/ Family_datums registry records the same shape under the constructor
+/ name gift_datum for another unit; the layout agrees, and colliding
+/ names keep their own shapes here (KRD-14).
+GiftDatum:PlutusV3.constrType[
+  0;
+  `beneficiary!(
+    PlutusV3.PubKeyHash
+   )
+ ];

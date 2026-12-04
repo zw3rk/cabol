@@ -1,0 +1,16 @@
+{
+ "unit": "CU-213-cardano-masterpiece",
+ "corpus_row": "CC-0213",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.pascard",
+ "oracle": {
+  "repo": "HarmonicLabs/the-cardano-masterpiece",
+  "commit": "9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab",
+  "path": "src/masterpiece.pebble",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md c752827b. init pins genesis UTxO spend + exact 86-unit mint + nursery/root output datums (masterpiece.pebble:103-161)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'InitMintsEightySixUnitsToRootAndNursery'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open init entry (no 86-unit mint shape, genesis-UTxO pin, or output-datum guards); located refusal, no artifact ships"
+}

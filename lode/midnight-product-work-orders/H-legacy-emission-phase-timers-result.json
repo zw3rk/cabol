@@ -1,0 +1,138 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-emission-phase-timers",
+  "base": "a1548b37b06bf2d6638f52a1b16a432ac14d8035",
+  "branch": "midnight/legacy-phase-timers-20261004",
+  "status": "new-test-local-binding-corrected; rerun-and-independent-review-pending",
+  "scope": "Instrumentation only. No performance fix or elapsed phase finding.",
+  "authorization": "Exact H-legacy-emission-phase-timers.json in controller worktree; controller-authorized common Midnight glue ACL.",
+  "context": [
+    "User-supplied AGENTS instructions",
+    "Root CLAUDE.md; no applicable CONTEXT.md files found",
+    "Named public STATE/GAPS/ROADMAP/ARCHITECTURE/DEBT/USAGE sections",
+    "Exact H-legacy-dynamic-if-stall-investigation.json public report"
+  ],
+  "switch": "Only CABOL_MIDNIGHT_PHASE_TIMINGS=1 enables; read once per public compile/package entry, no mutable global timing state.",
+  "output": "stderr: midnight-phase <fixed-enumerated-label>.ok|error <elapsed-seconds>; flushed completion records only. No paths, values, hashes, exception text, credentials, counters or source text. stdout unchanged.",
+  "clock": "Unix.gettimeofday portable wall-clock seconds; not monotonic and not CPU time. Clock adjustments can distort results; negative deltas clamp to zero. Compare only stable-clock/comparable-load runs. No timing record is guaranteed for a killed scope. Timer/output failures are suppressed without replacing the body result/exception; original exception identity and raw backtrace are re-raised.",
+  "boundaries": {
+    "compile": "frontend validation, lowering, compile-ir; optional argument defaults precede total",
+    "compile-ir": "directory setup through final compile_result; optional argument defaults precede total",
+    "artifact generation": [
+      "compact",
+      "abi",
+      "plan",
+      "boundary",
+      "draft",
+      "wire-program",
+      "encoder-input",
+      "emitter",
+      "emitter-map",
+      "official-text",
+      "raw-preview",
+      "raw-encoder",
+      "raw-text",
+      "raw-artifact"
+    ],
+    "artifact-parse": "One scope per existing parse_artifact_json call, in original order; repeated labels are separate invocations.",
+    "sidecars": "Existing direct_zkir_sidecar_files_from_json call.",
+    "initial-writes": "Initial IR/exec-IR serialization plus all initial artifact/sidecar writes.",
+    "validation and external work": [
+      "toolchain",
+      "serializer-validation",
+      "serializer-promotion",
+      "proof-lifecycle",
+      "proof-preflight",
+      "proof-replay",
+      "digest-binding"
+    ],
+    "final-writes": "Final IR and diagnostics serialization/writes, plus existing replay artifact write/removal.",
+    "comparison": "Existing comparison construction and JSON rendering, both provisional (if requested) and final.",
+    "comparison-write": "Final comparison file write.",
+    "manifest": "Final artifact_manifest call, including serialization.",
+    "proof-index": "Final proof_artifact_index call, including serialization.",
+    "proof-index-provisional": "Conditional provisional proof_artifact_index expression; includes nested comparison because existing argument evaluation order is preserved.",
+    "manifest-writes": "Final proof index and artifact manifest writes.",
+    "package-prepare": "Existing package circuit preparation through emit_package; contains final exec-ir render.",
+    "package": "emit_package body, directory setup through metadata write.",
+    "package-exec-sha256": "Existing SHA256 of exec_ir_text.",
+    "package-assemble": "Existing index JS assembly; contains executor SHA256.",
+    "package-index-write": "Existing index.js write.",
+    "package-index-sha256": "Existing SHA256 of index_js.",
+    "package-executor-sha256": "Two distinct invocations: original executor concatenation/SHA256 in assembly and original metadata digest calculation. Neither is removed or cached.",
+    "package-assets": "Existing per-circuit asset copies and their SHA256 calls together.",
+    "package-metadata-write": "Existing metadata JSON serialization and write."
+  },
+  "interpretation": "Scopes are inclusive; never add parent and child durations. No IDs, start events, CPU measurements or byte counters. Use call order and documented nesting; unwrapped work and logging overhead remain in parent remainder. .ok means the OCaml body returned, not compiler readiness or proof success.",
+  "preserved": "Existing source/test fixtures, public signatures, SHA256 wrappers/algorithms, optional configs, invocation order, output content, diagnostics, readiness, manifest schema, lowering and deadline behavior. Enabled mode adds clock/output overhead; disabled scopes invoke body without clock/output work.",
+  "new_tests": {
+    "path": "test/midnight_product/timings/test_phase_timings.ml",
+    "coverage": [
+      "Unset and explicit non-1 flags: return/exception identity preserved and no output",
+      "Enabled nested success/failure: exact labels, finite nonnegative elapsed, exception identity, no stdout",
+      "Package off/on byte identity for index.js and contract-info.json, existing SHA256 digest checked",
+      "Package index write failure: identical Sys_error, failed phase records, no false package success"
+    ],
+    "build_seam": "Dune copies production phase_timings and midnight_js_package sources/interfaces, links cabol.common yojson unix; avoids large backend library.",
+    "next_command": "/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 120 dune runtest -j1 test/midnight_product/timings",
+    "scheduling": "Root-scheduled 662e41d2b run failed before test execution; 8e2dfa3d7 reached typechecking and failed before test execution. Corrected test binding has not run; root retains the serial scheduler."
+  },
+  "verification": {
+    "syntax": "ocamlc -stop-after parsing -c on new phase_timings.ml/mli, modified backend.ml and midnight_js_package.ml, and new test_phase_timings.ml: PASS. Parsing only; no typecheck/build/run.",
+    "diff": "git diff --check: PASS.",
+    "measurement": "None. Commit instrumentation before controller measurement; fresh independent nonauthor review required before integration.",
+    "next_source_check": "Controller-scheduled bounded -j1 fresh source build, existing relevant gate and exact public source characterization. Full compiler typechecking and behavior are not yet verified."
+  },
+  "not_performed": [
+    "Runtime tests/builds/compiler measurement",
+    "Optimization or cause/speed claim",
+    "Private profile/seed/capture/cache/native-stderr reads",
+    "FE edits",
+    "Nix changes",
+    "Network/SDK operations",
+    "Push"
+  ],
+  "revisions": [
+    {
+      "revision": 1,
+      "initial_source_commit": "662e41d2bdfd71f279cfae756303946b1f08c531",
+      "failed_run": {
+        "provenance": "Root controller message; not independently rerun by author",
+        "public_log": "H-legacy-phase-timers-662-first-tests.log",
+        "load": 32.75976,
+        "elapsed_seconds": 0.932,
+        "outcome": "FAILED before test execution",
+        "diagnostic": "env: './test_phase_timings.exe': No such file",
+        "owned_process_group": 3872,
+        "cleanup": "Root reports owned group absent"
+      },
+      "static_finding": "The custom action invokes env and passes ./%{test} as an argument; the initial stanza has no explicit executable dependency. The existing lifecycle standalone driver uses the same env action and explicitly lists each test executable in deps.",
+      "change": "Add (deps test_phase_timings.exe) to the NEW timings test driver only. Instrumentation, test body, all four test intents/assertions and existing fixtures are unchanged.",
+      "corrected_driver_git_blob": "277881b604d14301ef36a98b5d793231041af062",
+      "unchanged_test_body_git_blob": "33d1787aef741299ec1bb7cb288e99700db1155d",
+      "validation": "JSON parse and git diff --check pass. No build/test execution authorized for this revision yet; executable-dependency correction remains runtime-unverified.",
+      "corrected_source_pin": "The revision commit containing this result and corrected driver; exact commit ID is reported to controller after commit."
+    },
+    {
+      "revision": 2,
+      "failed_source_commit": "8e2dfa3d70bdf4b2fc101a0e243cf73ab21a6d66",
+      "failed_run": {
+        "provenance": "Root controller message; not independently rerun by author",
+        "public_log": "H-legacy-phase-timers-8e2-first-tests.log",
+        "load": 34.21289,
+        "elapsed_seconds": 11.926,
+        "outcome": "FAILED during test typechecking; no test methods executed",
+        "diagnostic": "test_phase_timings.ml:123: Cabol_common.Sha256.hex_string index: index has type int -> Yojson.Safe.t -> Yojson.Safe.t, expected string",
+        "owned_process_group": 21293,
+        "cleanup": "Root reports owned group absent"
+      },
+      "static_finding": "The local open of Yojson.Safe.Util shadows the preceding index string binding with the exported index function.",
+      "change": "Rename only the NEW test local binding index to index_bytes and its single SHA256 use. Four test intents, assertions, expected values and package characterization are unchanged. No production code or existing test changed.",
+      "corrected_test_git_blob": "4721ad196c91f160d2868ec9bc3dac58b98aacd3",
+      "validation": "Syntax-only parsing, JSON parse and git diff --check pass. No author build/test run; runtime validation remains with the controller.",
+      "corrected_source_pin": "The revision commit containing this result and identifier correction; exact commit ID is reported to controller after commit."
+    }
+  ]
+}

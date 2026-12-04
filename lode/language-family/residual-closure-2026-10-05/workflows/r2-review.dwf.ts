@@ -1,0 +1,173 @@
+// RESIDUAL-CLOSURE 2026-10-05 — R2 lane review workflow (stage R2 lowering).
+// Reviews = GLM-5.3 (non-Flash), fresh context, reviewer never the author.
+// Verdicts ACCEPT | REVISE | REJECT; dossiers at
+// lode/critical-review/residual-closure-r2/<slug>/REVIEW.md (first content
+// line `verdict: …`, merge-gate parseable). Run AFTER r2-authoring settles;
+// subagent_model must be account:zai-individual-coding-plan/GLM-5.3.
+
+interface ReviewVerdict {
+  lane: string;
+  verdict: "ACCEPT" | "REVISE" | "REJECT";
+  findings: string[];
+  evidence: string[];
+  dossierPath: string;
+  summary: string;
+}
+
+const CTRL = "/Users/angerman/Projects/zw3rk/cabol";
+const CAMP = "lode/language-family/residual-closure-2026-10-05";
+const INTEGRATION = "integration/corpus-idiomatic-translation-20260917";
+/** The R1-exit commit all three R2 worktrees forked from. */
+const FORK_BASE = "fc599bb93171d8636a1f5540ebb44f6835d88da3";
+
+const LANE_IDS: Array<{ id: string; slug: string; lang: string; wo: string; outcome: string }> = [
+  { id: "CL", slug: "cl", lang: "cardalog.md", wo: "WO-R2-CL.md", outcome: "recorded-with-design" },
+  { id: "CO", slug: "co", lang: "cabol.md", wo: "WO-R2-CO.md", outcome: "shipped" },
+  { id: "AD", slug: "ad", lang: "adabasic.md", wo: "WO-R2-AD.md", outcome: "shipped" },
+];
+
+function worktreeOf(slug: string): string {
+  return `/Users/angerman/Projects/zw3rk/cabol-${slug}-res01`;
+}
+
+function reviewPrompt(lane: { id: string; slug: string; wo: string; lang: string; outcome: string }, anchor: string): string {
+  const wt = worktreeOf(lane.slug);
+  return [
+    `You are the independent senior reviewer (GLM-5.3, fresh context) for lane ${lane.id} of the CABOL residual-closure campaign, stage R2 (lowering gates). The author was a GLM-5.3-Flash worker in the same worktree; you have never seen its reasoning. Your verdict gates the controller's merge. The worker claims outcome "${lane.outcome}". Ask what would break, not whether it looks good.`,
+    ``,
+    `Worktree: ${wt} (branch family/${lane.slug}-res01). Diff range: ${anchor}..HEAD (the lane's commits only). You are a reviewer: run read-only checks, routes and scoped tests in the worktree; write EXACTLY ONE new file (the dossier). Do not edit code, do not fix anything, do not push.`,
+    ``,
+    `Read first:`,
+    `1. ${wt}/${CAMP}/work-orders/COMMON-LAWS.md — binding lane laws.`,
+    `2. ${wt}/${CAMP}/work-orders/${lane.wo} — the mission (retire-or-record-with-design per the R10 lesson — never patched-around), method constraints, ACL, definition of done.`,
+    `3. The report ${wt}/${CAMP}/lanes/${lane.id}-REPORT.md (read AFTER skimming the diff, so it cannot anchor you).`,
+    `4. Register rows the WO/report cite: ${wt}/lode/language-family/corpus-translation-2026-09-17/sections/${lane.lang}.md.`,
+    ``,
+    `Review dimensions (all four, with evidence):`,
+    `A. Law compliance — diff touches ONLY the WO ACL paths plus the report (and your dossier). CO carries a recorded ACL amendment by controller ruling dwfq-1805e798-1 (scoped additive: test/test_qr_route_landing.ml (flipping exactly test_omitted_condition_fails_closed_at_compile to the new posture) plus the one-library test/dune stanza addition for that test — both recorded in the report's ACL-amendments entry citing the ruling id — verify the diff there touches only that test's posture with value-level replacements, no other assertion weakened, and the report carries a clearly-marked ACL-amendments entry citing the ruling id). Fixture pins byte-identical; five locked-fixture route exits 0 before/after (EXCEPT the WO-R2-CL sanctioned flip: only if compile-lock retirement actually shipped — this lane claims recorded-with-design with a report-only diff, so NO exit may change). No attribution trailers; no push; corpus ledgers untouched (R2 owns no corpus rows).`,
+    `B. Outcome honesty — verify the claimed outcome is TRUE:`,
+    `   - shipped: the gate genuinely closes. Run the capability's value-level evidence yourself: for CO, the OMITTED presence probe on concrete fixtures (both spellings × present/absent) through the real route/tests, plus the located refusals; for AD, an initialized-DIM program through check/compile (the report names CU-133 as end-to-end; run it) plus the E2285-E2289/E2218 located refusals. A gate closed without value-level semantics is a REJECT-grade claim.`,
+    `   - recorded-with-design: the design record is COMPLETE and honest — root-cause quotes correct (spot-check file:line), the R10 analysis real (verify the self-sealing claims against the code: the checker-state/tag absence and the relation-registry claims for CL), the joint redesign content present (datum-module products, semantics table, lowering stratum, the sanctioned fixture flip conditions), and NOTHING patched around (a report-only diff must be exactly that). An incomplete design record or a stealth patch is a REJECT-grade claim.`,
+    `   - the failure-set gate (REQUIRED for lanes with executable diffs — CO and AD; a report-only diff like CL's needs only the fixture/route checks above, since its suite inputs are bit-identical to base): rerun the full serialized suite (DUNE_CACHE=enabled direnv exec . dune test -j 1) and compare the failing-signature set against ${CAMP}/base-test-failures.txt (17 signatures, 0 NEW; one rerun discriminates flakes — NOTE the known load-sensitive driver-d2/d3 route-timeout flake class recorded by lane CL: A/B at the base commit if you see one; reg-c07 is collision-sensitive).`,
+    `C. Implementation correctness — read the full code diff (shipped lanes): fail-closed on malformed data, exact-position diagnostics, no silent acceptances, existing tests extended never weakened (the QR route-landing pin flips must be capability flips, not deletions).`,
+    `D. Test quality + report honesty — value-level tests real and green (run the lane's scoped suite yourself); report claims match the diff; admitted limitations acceptable when true and scoped; hidden ones REJECT-grade. REGISTER PROPOSAL present and correctly numbered against the register tail (karda KRD-26, cabol CBL-38, cardalog CLG-24, adabasic ABA-29 are the current tails — flag any proposal that collides).`,
+    ``,
+    `Then write your dossier at ${wt}/lode/critical-review/residual-closure-r2/${lane.slug}/REVIEW.md. First content line exactly \`verdict: ACCEPT\` / \`verdict: REVISE\` / \`verdict: REJECT\` (the merge gate parses it). Body: numbered findings with file:line evidence + severity, checks you ran with output tails, reviewer identity "reviewer: GLM-5.3 (residual-closure r2 lane review, fresh context)". Commit ONLY that file on the lane branch (plain message, no trailers).`,
+    ``,
+    `Return the typed ReviewVerdict (lane "${lane.id}", verdict, findings, evidence, dossierPath, summary). If the worktree or diff is missing/empty, verdict REJECT with the operational evidence.`,
+  ].join("\n");
+}
+
+artifact.board("r2-review-board", {
+  title: "R2 lane review board",
+  key: "lane",
+  status: "verdict",
+  columns: ["reviewing", "ACCEPT", "REVISE", "REJECT"],
+  cardTitle: "lane",
+  detail: [{ field: "summary", label: "Summary" }],
+});
+
+phase("Anchor each lane's diff and dispatch the three fresh reviewers in parallel");
+
+const settled = await Promise.allSettled(
+  LANE_IDS.map(async (lane) => {
+    const wt = worktreeOf(lane.slug);
+    const base = await world.run("git", ["-C", wt, "merge-base", "HEAD", INTEGRATION]);
+    const count = await world.run("git", ["-C", wt, "rev-list", "--count", `${INTEGRATION}..HEAD`]);
+    const anchor = base.exitCode === 0 ? base.stdout.trim() : "";
+    const laneCommits = count.exitCode === 0 ? parseInt(count.stdout.trim(), 10) || 0 : 0;
+    if (anchor === "" || laneCommits === 0 || anchor !== FORK_BASE) {
+      const verdict: ReviewVerdict = {
+        lane: lane.id,
+        verdict: "REJECT",
+        findings: [anchor !== FORK_BASE && anchor !== ""
+          ? `operational: lane branch carries foreign history (merge-base ${anchor.slice(0, 12)} != fork commit ${FORK_BASE.slice(0, 12)}; commits=${laneCommits})`
+          : `operational: no reviewable diff (anchor=${anchor || "unresolved"}, commits=${laneCommits})`],
+        evidence: [`merge-base exit ${base.exitCode}: ${base.stderr.trim()}`, `rev-list exit ${count.exitCode}: ${count.stdout.trim()}`],
+        dossierPath: "",
+        summary: "Nothing to review at a well-formed diff range — controller re-dispatches after correcting the branch.",
+      };
+      report({ lane: lane.id, verdict: "REJECT", summary: verdict.summary }, "r2-review-board");
+      return verdict;
+    }
+    report({ lane: lane.id, verdict: "reviewing", summary: `reviewing ${laneCommits} commits (claimed ${lane.outcome})` }, "r2-review-board");
+    const verdict = await agent(`${lane.id} lane reviewer`, {
+      system:
+        "You are a senior OCaml compiler and UPLC-lowering reviewer with Cardano expertise, reviewing one lowering lane with fresh eyes. " +
+        "You verify every claim you rely on by running the real routes and tests, cite file:line for every finding, never edit implementation code, " +
+        "and return ACCEPT | REVISE | REJECT honestly — REVISE for fixable findings, REJECT only for fundamental flaws or dishonest reporting. " +
+        "A complete recorded-with-design posture for a self-sealing lock is finished work per the campaign law; a patched-around lock or an incomplete design record never is. " +
+        "If your instructions are impossible to satisfy, escalate rather than soften the verdict.",
+    }).ask<ReviewVerdict>(reviewPrompt(lane, anchor));
+    report({ lane: lane.id, verdict: verdict.verdict, summary: verdict.summary, findings: verdict.findings.length }, "r2-review-board");
+    return { ...verdict, lane: lane.id };
+  }),
+);
+
+phase("Collect verdicts and publish the review summary");
+
+const verdicts = await Promise.all(
+  settled.map(async (s, i) => {
+    const lane = LANE_IDS[i];
+    const base: ReviewVerdict =
+      s.status === "fulfilled" ? { ...s.value, lane: lane.id } : {
+      lane: lane.id,
+      verdict: "REJECT" as const,
+      findings: [`operational: the reviewer session failed — ${String(s.reason)}`],
+      evidence: [],
+      dossierPath: "",
+      summary: "Reviewer session failed before returning a verdict; re-dispatch this lane's review.",
+    };
+    if (base.verdict !== "REJECT") {
+      const canonical = `lode/critical-review/residual-closure-r2/${lane.slug}/REVIEW.md`;
+      const landed = await world.run("git", ["-C", worktreeOf(lane.slug), "log", "--oneline", "-1", "--", canonical]);
+      const shown = await world.run("git", ["-C", worktreeOf(lane.slug), "show", `HEAD:${canonical}`]);
+      const m = shown.stdout.match(/^\s*(?:##+\s+)?\**verdict\**\s*[:\-]?\s*\**(ACCEPT|REVISE|REJECT)/im);
+      const dossierVerdict = m?.[1] ?? "";
+      const ok = landed.exitCode === 0 && landed.stdout.trim() !== "" && shown.exitCode === 0;
+      if (!ok || base.dossierPath === "" || dossierVerdict !== base.verdict) {
+        return { ...base, verdict: "REJECT" as const,
+          findings: [...base.findings,
+            base.dossierPath === ""
+              ? "operational: verdict returned without a dossierPath"
+              : !ok
+                ? "operational: dossier not committed at the canonical path on the lane branch"
+                : `operational: dossier-at-HEAD verdict line (${dossierVerdict || "none parsed"}) does not match the returned verdict (${base.verdict})`],
+          summary: `${base.summary} [downgraded: dossier gate]` };
+      }
+    }
+    return base;
+  }),
+);
+const accept = verdicts.filter((v) => v.verdict === "ACCEPT").length;
+const revise = verdicts.filter((v) => v.verdict === "REVISE").length;
+const reject = verdicts.filter((v) => v.verdict === "REJECT").length;
+
+await artifact.markdown(
+  "r2-review-summary",
+  [
+    `# R2 lane reviews — ${accept} ACCEPT, ${revise} REVISE, ${reject} REJECT of ${LANE_IDS.length}`,
+    "",
+    ...verdicts.map((v) => `- **${v.lane}: ${v.verdict}** — ${v.summary}${v.findings.length ? ` (${v.findings.length} findings)` : ""}`),
+    "",
+    "Dossiers on each lane branch under `lode/critical-review/residual-closure-r2/<slug>/REVIEW.md`. " +
+    "ACCEPT lanes await controller merge; REVISE lanes get Flash fix rounds with findings attached.",
+  ].join("\n"),
+  { title: "R2 lane review summary", description: `Independent GLM-5.3 verdicts for the 3 R2 lowering lanes.`, primary: true },
+);
+
+return {
+  conclusion:
+    `R2 reviews complete: ${accept} ACCEPT / ${revise} REVISE / ${reject} REJECT across ${LANE_IDS.length} lanes. ` +
+    `Controller merges ACCEPT lanes serially, dispatches Flash revise rounds for REVISE lanes, dispositions REJECT lanes.`,
+  verdicts,
+  verified: [
+    "each lane's diff anchored at its merge-base with the integration branch, pinned to the R2 fork commit",
+    "lanes with zero commits or foreign history are REJECTed operationally",
+    "every non-REJECT verdict's dossier verified committed with a matching verdict line at HEAD",
+  ],
+  notCovered: [
+    "the controller's serialized merge gates (full suite + 17-signature set per merge)",
+    "the stage-exit boundary sweep (controller)",
+  ],
+};

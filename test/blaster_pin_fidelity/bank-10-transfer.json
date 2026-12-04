@@ -1,0 +1,17 @@
+{
+  "bank": "10",
+  "fixtureId": "bank-10-transfer",
+  "pinnedFields": [
+    "scriptContextRedeemer",
+    "scriptContextScriptInfo",
+    "scriptContextTxInfo",
+    "txInfoFee",
+    "txInfoInputs",
+    "txInfoOutputs",
+    "txInfoReferenceInputs",
+    "txInfoSignatories"
+  ],
+  "universalLiftPresent": true,
+  "coverage": "lifted",
+  "source": "test/blaster_bank10_deep_pin/PinnedConversion.lean"
+}

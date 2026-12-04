@@ -1,0 +1,230 @@
+% unit-id: CU-136-plutus-apps-use-case-crowdfunding
+% corpus-row: CC-0136
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+% source-sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-136-cardalog
+% reviewer: queued
+%
+% plutus-apps use-case crowdfunding (source Crowdfunding.hs), the fully
+% parallel collection variant: contributors each pay a contribution to the
+% campaign script address with their own payment key hash as the datum
+% (contribute, 203-230; mustPayToTheScriptWithDatumInTx contributor
+% contribValue, 209); after the campaign deadline the owner collects all
+% contributions in one transaction (scheduleCollection, 235-254); if the
+% owner has not collected, each contributor refunds their own contribution
+% after the collection deadline (the validator's Refund branch plus the
+% contribute client's post-deadline watch, 214-230).
+%
+% Script purpose: spending is the only on-chain purpose this file defines -
+% the sole script is contributionScript (180-181), the typed V2 spending
+% validator built from mkValidator (139-143, 162-175); contributions are
+% locked at its address (campaignAddress, 184-185) and move only when its
+% outputs are spent. Any other script purpose is ordinary clause failure of
+% the spending_script head (LD-D1, CLG-03).
+%
+% Campaign record (83-91, makeLift 93): campaignDeadline (84),
+% campaignCollectionDeadline (86), campaignOwner (88). The validator is
+% parameterised over it - the Campaign value is applied into the script and
+% "is part of the script address" (139-143 and the mkValidator haddock,
+% 163-169) - so different campaigns are different scripts. The sample
+% campaign theCampaign (192-197) fixes deadline = startTime + 20000,
+% collectionDeadline = startTime + 30000 (offsets from the slot-zero time,
+% no absolute literal) and owner = wallet 1's mock payment key (no hex
+% literal in the source).
+%
+% Datum and redeemer (ValidatorTypes, 134-137): the datum is the
+% contributor's PaymentPubKeyHash (137), chosen by the contributor at
+% contribute time (209) - and the newtype derives ToData/FromData as the
+% bare contributor byte string, so the on-chain datum is B #pkh, never a
+% Constr; the redeemer is CampaignAction (99, IsData 101):
+% Collect = Constr 0, Refund = Constr 1 (declaration order).
+%
+% Refund branch (validRefund, 146-152): the refund range
+% from (campaignCollectionDeadline) (129-132) contains the transaction's
+% validity range, and the transaction is signed by the contributor (152).
+% Plutus `from` is a closed lower bound, so containment means the whole
+% validity range lies at or after the collection deadline - the inclusive
+% family, spelled tx_validity_start(TxInfo, From), From >= CollectionDeadline
+% (CLG-16; the CU-135 payout leg spelled this source repo's identical
+% Interval.from helper family the same way). The contributor comes from the
+% datum, so this leg is fully structural: datum-signer match plus the
+% inclusive lower fence.
+%
+% Collect branch (validCollection, 154-160): the collection range
+% (124-127, half-open at the collection deadline) contains the validity
+% range, and the transaction is signed by the campaign owner (160). The
+% containment's lower half is the inclusive fence From >= campaignDeadline.
+% The upper half is exact: the effective upper endpoint must sit strictly
+% below the collection deadline (To <= collectionDeadline - 1, uniform in
+% both closure cases at millisecond precision), and an infinite upper
+% bound fails upper_endpoint, so the leg rejects it.
+%
+% Validator parameters (CLG-19.3): the locked surface has no
+% validator-parameter syntax for the applied Campaign (139-143). Relocating
+% its fields into the datum would put the owner and both deadlines under
+% the contributor's control - the contributor chooses the datum (209) - a
+% policy change - so they are the deployment relations campaign_owner/1,
+% campaign_deadline/1 and campaign_collection_deadline/1 (CLG-10
+% constant-fact pattern, as CU-019's factory_owner/1 and CU-135's
+% auction_end_time/1; values fixed at deployment; no fabricated literals -
+% theCampaign's values are offsets from the slot-zero time, 192-197, and
+% the owner is a mock wallet key; clauseless today, hence no solutions).
+%
+% Net acceptance relation against the source (CLG-17): stronger than the
+% source - both legs consume deployment relations that carry no facts, so
+% no clause yields a solution and every admissible context is rejected,
+% including every context the source accepts. Per leg, once deployment
+% values are filled: Refund is neither weaker nor stronger (complete);
+% Collect alone would be weaker on the gapped upper containment.
+%
+% The source's remaining bodies - the contribute and schedule-collection
+% endpoints (203-254), the client-side UTxO watch and refund driver
+% (214-230), and the emulator traces (258-279) - are off-chain PAB logic
+% with no on-chain locked-surface counterpart (the CU-148 convention, as
+% applied at CU-135); the single entry clause plus the two spend_leg
+% clauses below are the complete on-chain translation.
+%
+% The source datum type - the contributor's PaymentPubKeyHash (137) -
+% derives ToData/FromData as a newtype, so the on-chain datum is the bare
+% contributor byte string, bound by just(Contributor) with no schema
+% module. The Refund leg tests it against the signer with the locked
+% Data/bytes `=` unwrap (G6); a Constr datum faults fail-closed, as the
+% original's FromData does. The collect leg holds the wire shape with
+% datum_as_bytes/2 (validCollection never reads the datum (154-160)),
+% schema still checks the position completely (LD-D1), and the typed
+% framework still requires the decode. A missing datum fails the head
+% match - ordinary clause failure (LD-D1, CLG-03). Redeemer tag dispatch
+% over tx_redeemer_constr/1 is pre-lock attested (FC05/FC06 dispatch.clog)
+% and pending-route. Local helper declarations use the LD-D3 Prolog-shaped
+% directive forms (CLG-12: authority-sanctioned supplemental, not
+% fixture-attested). Locked-form artifact: accepted-pending-route per A6 -
+% today's check route still rejects the locked fixture surface (style
+% guide read-first item 1, HARNESS.md baseline 2026-09-22); per the work
+% order this lane ran no builds, parsers, or compilers - the controller
+% verifies.
+
+:- module(cu136_plutus_apps_use_case_crowdfunding, [campaign_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(campaign_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% CampaignAction constructor tags, declaration order (source line 99):
+% Collect = Constr 0, Refund = Constr 1. campaign_owner/1 is a signer test
+% over the deployment-applied owner keys, so it consumes a key: in and
+% semidet (LD-D3; the CU-019 factory_owner/1 shape). The deadline relations
+% are deployment-parameter producers yielding the deployed time value to
+% their goal: out and semidet (LD-D3; R1 L2B mode fix - a declared ::in
+% argument must be bound before its goal, CLOG-E3009; with no context
+% producer for a deployment constant the producer declaration ::out is the
+% sanctioned spelling, CLG-21; the clauseless relations still carry no
+% facts, so the goals fail and the posture is unchanged).
+:- predicate(collect_tag/1).
+:- argument(collect_tag/1, 1, integer, in).
+:- determinism(collect_tag/1, semidet).
+:- predicate(refund_tag/1).
+:- argument(refund_tag/1, 1, integer, in).
+:- determinism(refund_tag/1, semidet).
+% r29 rewrite: the owner key hash is identity (SUB-PARAM-1 forbids it in
+% source AND sidecars), so campaign_owner/1 is the disclosed LD-D4
+% placeholder fact (CU-029 precedent), not a param; deadlines stay params.
+:- predicate(campaign_owner/1).
+:- argument(campaign_owner/1, 1, payment_key_hash, out).
+:- determinism(campaign_owner/1, semidet).
+:- param(campaign_deadline/1).
+:- argument(campaign_deadline/1, 1, integer, out).
+:- param(campaign_collection_deadline/1).
+:- argument(campaign_collection_deadline/1, 1, integer, out).
+
+collect_tag(0).
+refund_tag(1).
+
+% Disclosed deployment placeholder (CU-029 LD-D4 convention): the source
+% fixes no owner key (mock wallet at application time); SUB-PARAM-1 keeps
+% identity out of source and sidecars.
+campaign_owner(
+    pkh('00000000000000000000000000000000000000000000000000000000')
+).
+
+% Redeemer tags follow the FC05/FC06 tag idiom (CLG-08, CLG-09): the entry
+% clause reads the tag once via tx_redeemer_constr/1 and the spend_leg
+% heads match the ground tags (1 = Refund, 0 = Collect), so each leg is
+% selected without a second dispatch walk.
+% r29 depth fix: the -O1 lowering (identity plus dead bindings, no depth
+% compression) nests every goal's derivation, so the two-clause form with
+% per-clause redeemer dispatch, signer scan and validity walks exceeded the
+% pinned evaluator's flat-encode nesting limit (970 s-expr nodes). The
+% validator is a single entry clause: the context pattern is matched once,
+% the redeemer tag and the lower bound are derived once, and one leg
+% predicate carries the two source legs. Same goals in the same order
+% with the same modes; the Collect leg derives its own upper bound, so a
+% failing leg rejects exactly as that leg failing did. (r31: the Collect
+% upper containment is no longer gapped - the upper_endpoint plus
+% deadline-minus-one fence is exact.)
+% r31 (review r30 B4): the datum is the bare contributor bytes (the
+% PaymentPubKeyHash newtype derives ToData/FromData as the plain byte
+% string, Crowdfunding.hs:137), so the head binds just(Contributor)
+% with Contributor datum-typed and the Refund leg tests it against the
+% signer with `=` — the locked Data/bytes unwrap (G6) compares the raw
+% bytes and faults fail-closed on a Constr datum, exactly as the
+% original's FromData does. No datum schema module is imported.
+% The legs split the bound derivation: Refund never reads the upper
+% endpoint (Plutus `from` has no upper bound, so +inf validity
+% accepts), and Collect requires the effective upper endpoint at most
+% collectionDeadline - 1 — exact for the half-open collection range at
+% millisecond precision in both closure cases (open B needs B <= cd,
+% i.e. B-1 <= cd-1; closed B needs B <= cd-1).
+:- predicate(spend_leg/5).
+:- argument(spend_leg/5, 1, integer, in).
+:- argument(spend_leg/5, 2, tx_info, in).
+:- argument(spend_leg/5, 3, datum, in).
+:- argument(spend_leg/5, 4, integer, in).
+:- argument(spend_leg/5, 5, validity_range, in).
+:- determinism(spend_leg/5, semidet).
+
+% Refund (source lines 146-152): the spender signs as the datum's
+% contributor (152) and the validity range starts at or after the
+% deployment-fixed collection deadline - Plutus `from` is a closed
+% lower bound, the inclusive family (CLG-16). The clause yields no
+% solution while campaign_collection_deadline/1 carries no facts (see
+% the net relation in the header).
+spend_leg(1, TxInfo, Contributor, From, _Range) :-
+    tx_signer(TxInfo, Signer),
+    Signer = Contributor,
+    campaign_collection_deadline(CollectionDeadline),
+    From >= CollectionDeadline.
+
+% Collect (source lines 154-160): the owner signs (160, via the
+% deployment owner relation), the validity range starts at or after the
+% deployment-fixed campaign deadline (124-127), and the range end sits
+% strictly below the collection deadline (the half-open upper edge).
+% An infinite upper bound fails upper_endpoint, so the leg rejects it.
+spend_leg(0, TxInfo, Contributor, From, Range) :-
+    datum_as_bytes(Contributor, _ContributorBytes),
+    campaign_owner(Owner),
+    tx_signer(TxInfo, Owner),
+    campaign_deadline(Deadline),
+    From >= Deadline,
+    upper_endpoint(Range, To),
+    campaign_collection_deadline(CollectionDeadline),
+    int_sub(CollectionDeadline, 1, Fence),
+    To <= Fence.
+
+campaign_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(Contributor))))
+ :-
+    tx_redeemer_constr(Action),
+    tx_info_range(TxInfo, Range),
+    lower_endpoint(Range, From),
+    spend_leg(Action, TxInfo, Contributor, From, Range).

@@ -1,0 +1,56 @@
+(rule
+ (target driver_common.ml)
+ (deps ../../src/family_driver/driver_common.ml)
+ (action (copy %{dep:../../src/family_driver/driver_common.ml} %{target})))
+
+(rule
+ (target driver_d1_core_testable.ml)
+ (deps ../../src/family_driver/driver_d1_core.ml)
+ (action (copy %{dep:../../src/family_driver/driver_d1_core.ml} %{target})))
+
+(rule
+ (target driver_d2_core_testable.ml)
+ (deps ../../src/family_driver/driver_d2_core.ml)
+ (action (copy %{dep:../../src/family_driver/driver_d2_core.ml} %{target})))
+
+(rule
+ (target driver_d3_core_testable.ml)
+ (deps ../../src/family_driver/driver_d3_core.ml)
+ (action (copy %{dep:../../src/family_driver/driver_d3_core.ml} %{target})))
+
+; H9: these are (test) stanzas so `dune runtest` / `make test` run D1/D2/D3.
+; Manual `make test-driver-d*` still owns the installed-API boundary checks.
+(test
+ (name test_driver_d1)
+ (modules driver_common test_driver_d1 test_profiles driver_d1_core_testable)
+ (libraries cabol.family_driver cabol.family_evidence cabol.common unix ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv TMPDIR /tmp
+    (run %{test})))))
+
+(test
+ (name test_driver_d2)
+ (modules driver_common test_driver_d2 test_profiles driver_d1_core_testable driver_d2_core_testable)
+ (deps d2_helper.exe)
+ (libraries cabol.family_driver cabol.family_evidence cabol.common unix ounit2)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv TMPDIR /tmp
+    (run %{test})))))
+
+(executable
+ (name d2_helper)
+ (modules d2_helper)
+ (libraries cabol.family_driver cabol.common unix))
+
+(test
+ (name test_driver_d3)
+ (modules driver_common test_driver_d3 test_profiles driver_d1_core_testable
+   driver_d2_core_testable driver_d3_core_testable)
+ (deps d2_helper.exe)
+ (libraries cabol.family_driver cabol.family_evidence cabol.common unix ounit2 yojson)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv TMPDIR /tmp
+    (run %{test})))))

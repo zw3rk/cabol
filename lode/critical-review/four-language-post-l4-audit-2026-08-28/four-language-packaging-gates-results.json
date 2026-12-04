@@ -1,0 +1,64 @@
+{
+  "head": "f7c6e047e6c42c86daef2795158a3109ce7a8f8e",
+  "environment": {
+    "OUNIT_RUNNER": "sequential",
+    "XDG_CONFIG_HOME": "/private/tmp/cabol-completion-20260908/dune-one-job-config"
+  },
+  "status": "finished",
+  "runs": [
+    {
+      "name": "common-findlib",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900s",
+        "make",
+        "test-common-findlib-link"
+      ],
+      "started_at": "2026-09-08T04:08:45.694417+00:00",
+      "log": "/private/tmp/cabol-completion-20260908/four-language-common-findlib.log",
+      "exit": 0,
+      "elapsed": 273.1148162498139,
+      "sha256": "9d9cee405166e241c280511fdc8f6c21261efd485e31893579d049a70274a1f2"
+    },
+    {
+      "name": "receipt-driver-packages",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "1500s",
+        "make",
+        "test-receipt-r1",
+        "test-receipt-r1a1",
+        "test-receipt-d3-input",
+        "test-driver-d1",
+        "test-driver-d2",
+        "test-driver-d3"
+      ],
+      "started_at": "2026-09-08T04:13:18.887508+00:00",
+      "log": "/private/tmp/cabol-completion-20260908/four-language-receipt-driver-packages.log",
+      "exit": 2,
+      "elapsed": 37.75126454234123,
+      "sha256": "f57c647ed382ffd704a92bd3360a994967def37308fa6e64859af43b876f96e1"
+    },
+    {
+      "name": "family-identity-frozen-routes",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900s",
+        "make",
+        "test-family-native-identity",
+        "test-validity-arity-pluc",
+        "test-family-frozen-data",
+        "test-family-l4-route-runner",
+        "test-family-l4-public-compile"
+      ],
+      "started_at": "2026-09-08T04:13:56.652723+00:00",
+      "log": "/private/tmp/cabol-completion-20260908/four-language-family-identity-frozen-routes.log",
+      "exit": 2,
+      "elapsed": 7.899890916887671,
+      "sha256": "e4204f017bf0458ba8e4feed64fc2b2bc654f70f68775928b74fbe3405ac27a9"
+    }
+  ]
+}

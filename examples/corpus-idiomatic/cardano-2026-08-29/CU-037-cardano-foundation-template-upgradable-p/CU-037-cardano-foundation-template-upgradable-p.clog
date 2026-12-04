@@ -1,0 +1,152 @@
+% unit-id: CU-037-cardano-foundation-template-upgradable-p
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
+% corpus-row: CC-0037
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: upgradable-proxy/onchain/aiken/validators/proxy.ak
+% source-sha256: 5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-037-cardalog
+% reviewer: queued
+%
+% Upgradable proxy (source proxy.ak): one validator serves both purposes.
+% The state UTxO carries a unique state token whose name is sha3_256 over
+% the seed utxo_ref parameter (proxy.ak:55-61,175-181) and whose inline
+% datum ProxyDatum(script_pointer, script_owner) (proxy.ak:27-30) points at
+% the *current* logic script. UPDATE rotates the pointer (spend,
+% proxy.ak:194-236); SPEND withdraws regular asset UTxOs only through a
+% withdrawal of the pointed logic script (proxy.ak:241-274); the mint
+% handler bootstraps the state token (INIT, proxy.ak:67-100) and issues
+% domain tokens under the live logic (MINT, proxy.ak:105-146). Any other
+% script purpose fails (proxy.ak:278-280); here that is the ordinary clause
+% failure of the spending_script head (LD-D1).
+%
+% Purpose coverage: export_validator/1 selects one entry and the locked
+% head schema attests only spending_script (fixture
+% family_vesting_claim.clog:14), so this translation covers the spend
+% handler. The mint handler's INIT/MINT legs have no attested minting
+% purpose constructor (a would-be minting_script/1 is unattested in every
+% canonical .clog; CU-005 precedent for a mint+spend source), and no clause
+% accepts any minting-purpose context - fail-closed where the source
+% conditionally accepts (CLG-17(b)).
+%
+% Tag-only redeemers in declaration order: ProxySpendRedeemer SPEND =
+% Constr 0, UPDATE = Constr 1 (proxy.ak:32-35); ProxyMintRedeemer MINT =
+% Constr 0, INIT = Constr 1 (proxy.ak:22-25, untranslated). Spend-side
+% dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09) over the
+% tx_redeemer_constr relation; pending-route on the locked surface
+% (CLG-15).
+%
+% Validator parameter utxo_ref: OutputReference (proxy.ak:37) has no locked
+% construct (CLG-19.3) and datum relocation would change the policy; it
+% feeds only the sha3_256 state-token-name derivation, itself inexpressible
+% (no hash, bytearray-concat or int-to-string relation), so it has no
+% cardalog call site here and no deployment fact is fabricated for it
+% (CU-019 marker-policy precedent; CU-201 no-dead-fact rule).
+%
+% UPDATE (proxy.ak:194-236) - expressible subset: the spent output's datum
+% is decoded in the head as just(D).
+% The source reads both pointers as throwaways (_script_pointer,
+% proxy.ak:216-226) and so does this head (CLG-05), while a Nothing or
+% wrong-shape datum fails the head match exactly like the source's
+% expect InlineDatum / ProxyDatum decodes. key_signed(extra_signatories, k)
+% is pure list membership (vodka_extra_signatories.ak; CU-041 precedent)
+% and becomes the imported tx_signer/2 relation. Recorded gaps on this leg:
+% the own-input lookup and payment-credential check (proxy.ak:165-166;
+% tautological in the source's execution model, which only runs the
+% validator on its own script address), the state_token_still_locked
+% discrimination (proxy.ak:186-187; the spent UTxO must carry the state
+% token), the continuing state-UTxO output check and its inline decode of
+% new_script_owner (proxy.ak:195-216), and the owner-rotation opt-in
+% disjunction or { new == old, key_signed(new) } (proxy.ak:231-234). Net on
+% this leg: strictly wider - an UPDATE over a well-formed inline ProxyDatum
+% with the old owner's signature is accepted even without the continuing
+% state UTxO or a rotation co-sign.
+%
+% SPEND (proxy.ak:241-274) - every guard is inexpressible: the non-state
+% UTxO test (negated token presence, proxy.ak:186-187), the reference-input
+% decode of the current script_pointer (proxy.ak:242-263), and the
+% delegation guard list.has(withdrawal keys, Script(pointer))
+% (proxy.ak:265-273) have no locked relations (CLG-15). Accepting the bare
+% tag would bypass the live logic entirely, so the leg is fail-closed
+% (CLG-17(b)): spend_tag(0) is kept but no clause selects it - the leg
+% always rejects (CU-017 RecipientDeposit precedent, LD-D1).
+%
+% Net acceptance relation (CLG-17): neither weaker nor stronger than the
+% source overall - strictly wider on the UPDATE leg (gapped guards),
+% strictly narrower on the SPEND leg and on both untranslated mint legs
+% (fail-closed); on every retained check the program rejects exactly where
+% the source rejects.
+%
+% The datum module proxy_datum_v1 carries ProxyDatum in source field order
+% (script_pointer, script_owner); script_owner: VerificationKeyHash is
+% typed as the family's payment key hash and script_pointer: ScriptHash as
+% the family's script hash. Datum schema modules are not yet resolvable
+% products at the base commit - accepted-pending-route (A6, CLG-15), like
+% the locked forms themselves (HARNESS.md baseline 2026-09-22, exit 1
+% CLOG-LC2-E-PARSE). The source states no validity-interval constraint;
+% none is added.
+
+:- module(cu037_cardano_foundation_template_upgradable_p, [proxy_spend/1]).
+:- use_module(cardano_plutus_v3).
+% REWRITE: dropped unresolvable proxy_datum_v1 import (located CLOG-E3102).
+
+:- plutus(v3).
+:- export_validator(proxy_spend/1).
+% REWRITE: traversal bound dropped -- no live tx_signer/2 call remains
+% (unused bounds are located errors, LD-D2).
+
+% ProxySpendRedeemer is tag-only: SPEND = Constr 0, UPDATE = Constr 1
+% (source declaration order, proxy.ak:32-35). Tag predicates are tests over
+% a tag integer: in and semidet (LD-D3); selected_update produces the
+% selected tag: out and semidet.
+:- predicate(spend_tag/1).
+:- argument(spend_tag/1, 1, integer, in).
+:- determinism(spend_tag/1, semidet).
+:- predicate(update_tag/1).
+:- argument(update_tag/1, 1, integer, in).
+:- determinism(update_tag/1, semidet).
+:- predicate(selected_update/1).
+:- argument(selected_update/1, 1, integer, out).
+:- determinism(selected_update/1, semidet).
+
+% REWRITE: helper declaration for the fail-closed update carrier.
+:- predicate(update_owner_honoured/2).
+:- argument(update_owner_honoured/2, 1, tx_info, in).
+:- argument(update_owner_honoured/2, 2, datum, in).
+:- determinism(update_owner_honoured/2, semidet).
+
+spend_tag(0).
+update_tag(1).
+
+selected_update(Action) :-
+    tx_redeemer_constr(Action),
+    update_tag(Action).
+
+% UPDATE: the head exposes the complete outer V3 path used by this leg -
+% spending purpose, just-present inline datum, ProxyDatum fields in source
+% order with the pointer ignored exactly as the source ignores it and the
+% owner bound. The redeemer and the spent output reference are named
+% ignores; their enclosing schemas still check them fully (CLG-04, CLG-05).
+proxy_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+% REWRITE: UPDATE leg, fail-closed port. The owner-rotation checks need the
+    % datum-sourced owner key (probe-cap-datum-pkh, CLOG-E3010), the sha3_256
+    % state-token derivation (probe-cap-sha3-256), bytearray concat
+    % (probe-cap-bytes-concat), reference-input scans
+    % (probe-cap-reference-inputs) and withdrawals
+    % (probe-cap-withdrawals): all call the loud-empty carrier below.
+    selected_update(Action),
+    update_owner_honoured(TxInfo, D).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent).
+update_owner_honoured(_, _) :- 1 = 0.

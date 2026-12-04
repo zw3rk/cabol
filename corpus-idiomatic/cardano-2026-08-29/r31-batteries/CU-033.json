@@ -1,0 +1,16 @@
+{
+ "unit": "CU-033-cardano-foundation-template-storage-aike",
+ "corpus_row": "CC-0033",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "storage/onchain/aiken/validators/storage.ak",
+  "note": "spend storage.ak + mint beacon policy; RegistryDatumV1 is name-resolvable but shape-unrecorded (KRD-14), locked check refuses located"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2830.*RegistryDatum",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships"
+}

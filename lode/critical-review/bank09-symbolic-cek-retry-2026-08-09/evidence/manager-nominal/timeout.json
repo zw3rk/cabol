@@ -1,0 +1,131 @@
+{
+  "cleanup_actions": [
+    "sigterm_private_group:16216",
+    "sigterm_verified_escapee:16219",
+    "sigterm_verified_escapee:16227",
+    "reaped_root"
+  ],
+  "cleanup_error": null,
+  "command": [
+    "python3",
+    "scripts/fixture_descendant_tree.py",
+    "--event",
+    "/tmp/cabol-w10r-manager.EfNyue/timeout.events",
+    "--mode",
+    "escaped",
+    "--seconds",
+    "20"
+  ],
+  "command_text": "python3 scripts/fixture_descendant_tree.py --event /tmp/cabol-w10r-manager.EfNyue/timeout.events --mode escaped --seconds 20",
+  "crossing_rss_bytes": null,
+  "current_descendant_pids": [],
+  "current_in_group_pids": [],
+  "elapsed_seconds": 1.0532289580442011,
+  "error": null,
+  "escaped_pids": [
+    16219,
+    16227
+  ],
+  "final_liveness": [],
+  "final_liveness_error": null,
+  "ledger_recorded": true,
+  "observed_pgids": [
+    {
+      "identity": "1786243573:587227",
+      "pgid": 16216,
+      "pid": 16216
+    },
+    {
+      "identity": "1786243573:641669",
+      "pgid": 16216,
+      "pid": 16219
+    },
+    {
+      "identity": "1786243573:641669",
+      "pgid": 16219,
+      "pid": 16219
+    },
+    {
+      "identity": "1786243573:699919",
+      "pgid": 16219,
+      "pid": 16227
+    }
+  ],
+  "observed_processes": [
+    {
+      "command": [
+        "python3",
+        "python3.12"
+      ],
+      "identity": "1786243573:587227",
+      "peak_rss_bytes": 20217856,
+      "pgids": [
+        16216
+      ],
+      "pid": 16216,
+      "ppids": [
+        16214
+      ]
+    },
+    {
+      "command": [
+        "python3.12"
+      ],
+      "identity": "1786243573:641669",
+      "peak_rss_bytes": 21741568,
+      "pgids": [
+        16216,
+        16219
+      ],
+      "pid": 16219,
+      "ppids": [
+        16216
+      ]
+    },
+    {
+      "command": [
+        "python3.12"
+      ],
+      "identity": "1786243573:699919",
+      "peak_rss_bytes": 22069248,
+      "pgids": [
+        16219
+      ],
+      "pid": 16227,
+      "ppids": [
+        16219
+      ]
+    }
+  ],
+  "outcome": "timeout",
+  "peak_members": [
+    {
+      "identity": "1786243573:587227",
+      "pid": 16216,
+      "rss_bytes": 20217856
+    },
+    {
+      "identity": "1786243573:641669",
+      "pid": 16219,
+      "rss_bytes": 21741568
+    },
+    {
+      "identity": "1786243573:699919",
+      "pid": 16227,
+      "rss_bytes": 22069248
+    }
+  ],
+  "peak_process_count": 3,
+  "peak_rss_bytes": 64028672,
+  "raw_child_status": null,
+  "reused_pids": [],
+  "root_identity": "1786243573:587227",
+  "root_pgid": 16216,
+  "root_pid": 16216,
+  "rss_bytes": 268435456,
+  "status": 124,
+  "survivors": [],
+  "tracked_live_pids": [],
+  "wall_seconds": 1.0,
+  "wrapper_status": "timeout"
+}

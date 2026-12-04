@@ -1,0 +1,274 @@
+[run_lake_timeout] wall=600s cmd: /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake build CabolBlaster.PrintAxiomsLive
+warning: Blaster: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-10-transfer/attempt-1/workspace/bank-10-transfer.blaster/.lake/packages/Blaster' has local changes
+warning: CardanoLedgerApi: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-10-transfer/attempt-1/workspace/bank-10-transfer.blaster/.lake/packages/CardanoLedgerApi' has local changes
+warning: PlutusCore: repository '/Users/angerman/Projects/zw3rk/cabol-blaster-proof-run/test/blaster_evidence/campaign-2026-09-30/bank-10-transfer/attempt-1/workspace/bank-10-transfer.blaster/.lake/packages/PlutusCore' has local changes
+⚠ [180/306] Replayed PlutusCore.Data.Lemmas
+warning: PlutusCore/Data/Lemmas.lean:146:24: This simp argument is unused:
+  Data.beq_iff_eq
+
+Hint: Omit it from the simp argument list.
+  simp [equalsData_rfl,̵ ̵D̵a̵t̵a̵.̵b̵e̵q̵_̵i̵f̵f̵_̵e̵q̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:149:8: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: PlutusCore/Data/Lemmas.lean:152:11: This simp argument is unused:
+  equalsData_true_iff
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵t̵r̵u̵e̵_̵i̵f̵f̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [259/306] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:331:4: declaration uses 'sorry'
+warning: PlutusCore/UPLC/CekMachine.lean:926:8: This simp argument is unused:
+  h
+
+Hint: Omit it from the simp argument list.
+  simp ̵[̵h̵]̵
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+⚠ [283/306] Replayed CardanoLedgerApi.IsData.Class
+warning: CardanoLedgerApi/IsData/Class.lean:82:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CardanoLedgerApi/IsData/Class.lean:90:13: This simp argument is unused:
+  PlutusCore.Data.equalsData_refl
+
+Hint: Omit it from the simp argument list.
+  simp [h,̵ ̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵_̵r̵e̵f̵l̵]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ℹ [303/306] Replayed CabolBlaster.Prepared
+info: CabolBlaster/Prepared.lean:16:0: Successfully decoded single CBOR hex 'artifacts/bank_10_transfer_negative_second_output_defect.single-cbor.hex'
+info: CabolBlaster/Prepared.lean:23:0: [cabol-prep-cek] specialized fuel=10000
+⚠ [305/306] Replayed CabolBlaster.Theorems
+warning: CabolBlaster/Theorems.lean:283:18: This simp argument is unused:
+  cabolHasScriptAddress
+
+Hint: Omit it from the simp argument list.
+  simp [cabolH̵a̵s̵ScriptA̵d̵d̵r̵e̵s̵s̵,̵ ̵c̵a̵b̵o̵l̵S̵c̵r̵i̵p̵t̵CredentialMatches] at hSource10Eq hSource11 hSource2 hSource3 hSource4
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource5 hSource6 hSource7 hSource8Eq hSource9 hValidContext10 hValidContext11
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext14 hValidContext15 hValidContext19 hValidContext4 hValidContext6
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext7 hValidContext8 hValidContext9 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:283:41: This simp argument is unused:
+  cabolScriptCredentialMatches
+
+Hint: Omit it from the simp argument list.
+  simp [̵c̵a̵b̵o̵l̵H̵a̵s̵S̵c̵r̵i̵p̵t̵A̵d̵d̵r̵e̵s̵s̵,̵ ̵c̵a̵b̵o̵l̵S̵c̵r̵i̵p̵t̵C̵r̵e̵d̵e̵n̵t̵i̵a̵l̵M̵a̵t̵c̵h̵e̵s̵]̵[̲c̲a̲b̲o̲l̲H̲a̲s̲S̲c̲r̲i̲p̲t̲A̲d̲d̲r̲e̲s̲s̲]̲ at hSource10Eq hSource11 hSource2 hSource3 hSource4
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource5 hSource6 hSource7 hSource8Eq hSource9 hValidContext10 hValidContext11
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext14 hValidContext15 hValidContext19 hValidContext4 hValidContext6
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext7 hValidContext8 hValidContext9 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:288:16: This simp argument is unused:
+  cabolHasScriptAddress
+
+Hint: Omit it from the simp argument list.
+  simp [cabolH̵a̵s̵ScriptA̵d̵d̵r̵e̵s̵s̵,̵ ̵c̵a̵b̵o̵l̵S̵c̵r̵i̵p̵t̵CredentialMatches] at hSource10Eq hSource11 hSource2 hSource3 hSource4
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource5 hSource6 hSource7 hSource8Eq hSource9 hValidContext10 hValidContext11
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext14 hValidContext15 hValidContext19 hValidContext4 hValidContext6
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext7 hValidContext8 hValidContext9 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:288:39: This simp argument is unused:
+  cabolScriptCredentialMatches
+
+Hint: Omit it from the simp argument list.
+  simp [cabolHasScriptAddress,̵ ̵c̵a̵b̵o̵l̵S̵c̵r̵i̵p̵t̵C̵r̵e̵d̵e̵n̵t̵i̵a̵l̵M̵a̵t̵c̵h̵e̵s̵] at hSource10Eq hSource11 hSource2 hSource3 hSource4 hSource5
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource6 hSource7 hSource8Eq hSource9 hValidContext10 hValidContext11 hValidContext14
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext15 hValidContext19 hValidContext4 hValidContext6 hValidContext7
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext8 hValidContext9 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:293:18: This simp argument is unused:
+  cabolHasScriptAddress
+
+Hint: Omit it from the simp argument list.
+  simp [cabolH̵a̵s̵ScriptA̵d̵d̵r̵e̵s̵s̵,̵ ̵c̵a̵b̵o̵l̵S̵c̵r̵i̵p̵t̵CredentialMatches] at hSource10Eq hSource11 hSource2 hSource3 hSource4
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource5 hSource6 hSource7 hSource8Eq hSource9 hValidContext10 hValidContext11
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext14 hValidContext15 hValidContext19 hValidContext4 hValidContext6
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext7 hValidContext8 hValidContext9 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:293:41: This simp argument is unused:
+  cabolScriptCredentialMatches
+
+Hint: Omit it from the simp argument list.
+  simp [̵c̵a̵b̵o̵l̵H̵a̵s̵S̵c̵r̵i̵p̵t̵A̵d̵d̵r̵e̵s̵s̵,̵ ̵c̵a̵b̵o̵l̵S̵c̵r̵i̵p̵t̵C̵r̵e̵d̵e̵n̵t̵i̵a̵l̵M̵a̵t̵c̵h̵e̵s̵]̵[̲c̲a̲b̲o̲l̲H̲a̲s̲S̲c̲r̲i̲p̲t̲A̲d̲d̲r̲e̲s̲s̲]̲ at hSource10Eq hSource11 hSource2 hSource3 hSource4
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource5 hSource6 hSource7 hSource8Eq hSource9 hValidContext10 hValidContext11
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext14 hValidContext15 hValidContext19 hValidContext4 hValidContext6
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext7 hValidContext8 hValidContext9 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:319:303: This simp argument is unused:
+  cabolRedeemerTxOutRefPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲cabolInteger_bank_lovelace_of_bank_redeemer, cabolInteger_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲cabolPubKeyHash_attacker_pkh_of_bank_redeemer, cabolRedeemerBytesPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲cabolRedeemerIntegerPathField,
+  ̲ c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵  ̲ ̲ ̲ ̲cabolRedeemerT̵x̵O̵u̵t̵R̵e̵f̵PathField] at hSource1 hSource11 hSource12 hSource4 hSource4IndexedLovelace
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource4IndexedScript hSource5 hSource5IndexedLovelace hSource5IndexedScript hValidContext1
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲hValidContext11 hValidContext2 hValidContext3 hValidContext5 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:329:16: This simp argument is unused:
+  cabolDataPathField
+
+Hint: Omit it from the simp argument list.
+  simp [̵c̵a̵b̵o̵l̵D̵a̵t̵a̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵c̵a̵b̵o̵l̵D̵a̵t̵a̵_̵n̵e̵g̵a̵t̵i̵v̵e̵_̵b̵a̵l̵a̵n̵c̵e̵_̵o̵f̵_̵b̵a̵n̵k̵_̵r̵e̵d̵e̵e̵m̵e̵r̵,̵[̲c̲a̲b̲o̲l̲D̲a̲t̲a̲_̲n̲e̲g̲a̲t̲i̲v̲e̲_̲b̲a̲l̲a̲n̲c̲e̲_̲o̲f̲_̲b̲a̲n̲k̲_̲r̲e̲d̲e̲e̲m̲e̲r̲,̲
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, cabolRedeemerBytesPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerIntegerPathField, cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:329:36: This simp argument is unused:
+  cabolData_negative_balance_of_bank_redeemer
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, c̵a̵b̵o̵l̵D̵a̵t̵a̵_̵n̵e̵g̵a̵t̵i̵v̵e̵_̵b̵a̵l̵a̵n̵c̵e̵_̵o̵f̵_̵b̵a̵n̵k̵_̵r̵e̵d̵e̵e̵m̵e̵r̵,̵ ̵cabolInteger_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:329:81: This simp argument is unused:
+  cabolInteger_negative_balance_of_bank_redeemer
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲c̵a̵b̵o̵l̵I̵n̵t̵e̵g̵e̵r̵_̵n̵e̵g̵a̵t̵i̵v̵e̵_̵b̵a̵l̵a̵n̵c̵e̵_̵o̵f̵_̵b̵a̵n̵k̵_̵r̵e̵d̵e̵e̵m̵e̵r̵,̵ ̵cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:329:129: This simp argument is unused:
+  cabolRedeemerBytesPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵B̵y̵t̵e̵s̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵cabolRedeemerIntegerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:329:158: This simp argument is unused:
+  cabolRedeemerIntegerPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, cabolRedeemerBytesPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵I̵n̵t̵e̵g̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:329:189: This simp argument is unused:
+  cabolRedeemerPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, cabolRedeemerBytesPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerIntegerPathField,
+  ̲ c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵  ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:329:213: This simp argument is unused:
+  cabolRedeemerTxOutRefPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, cabolRedeemerBytesPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerIntegerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵T̵x̵O̵u̵t̵R̵e̵f̵P̵a̵t̵h̵F̵i̵e̵l̵d̵]̵c̲a̲b̲o̲l̲R̲e̲d̲e̲e̲m̲e̲r̲P̲a̲t̲h̲F̲i̲e̲l̲d̲]̲ at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:343:16: This simp argument is unused:
+  cabolDataPathField
+
+Hint: Omit it from the simp argument list.
+  simp [̵c̵a̵b̵o̵l̵D̵a̵t̵a̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵c̵a̵b̵o̵l̵D̵a̵t̵a̵_̵n̵e̵g̵a̵t̵i̵v̵e̵_̵b̵a̵l̵a̵n̵c̵e̵_̵o̵f̵_̵b̵a̵n̵k̵_̵r̵e̵d̵e̵e̵m̵e̵r̵,̵[̲c̲a̲b̲o̲l̲D̲a̲t̲a̲_̲n̲e̲g̲a̲t̲i̲v̲e̲_̲b̲a̲l̲a̲n̲c̲e̲_̲o̲f̲_̲b̲a̲n̲k̲_̲r̲e̲d̲e̲e̲m̲e̲r̲,̲
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, cabolRedeemerBytesPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerIntegerPathField, cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:343:36: This simp argument is unused:
+  cabolData_negative_balance_of_bank_redeemer
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, c̵a̵b̵o̵l̵D̵a̵t̵a̵_̵n̵e̵g̵a̵t̵i̵v̵e̵_̵b̵a̵l̵a̵n̵c̵e̵_̵o̵f̵_̵b̵a̵n̵k̵_̵r̵e̵d̵e̵e̵m̵e̵r̵,̵ ̵cabolInteger_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:343:81: This simp argument is unused:
+  cabolInteger_negative_balance_of_bank_redeemer
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲c̵a̵b̵o̵l̵I̵n̵t̵e̵g̵e̵r̵_̵n̵e̵g̵a̵t̵i̵v̵e̵_̵b̵a̵l̵a̵n̵c̵e̵_̵o̵f̵_̵b̵a̵n̵k̵_̵r̵e̵d̵e̵e̵m̵e̵r̵,̵ ̵cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:343:129: This simp argument is unused:
+  cabolRedeemerBytesPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵B̵y̵t̵e̵s̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵cabolRedeemerIntegerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:343:158: This simp argument is unused:
+  cabolRedeemerIntegerPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, cabolRedeemerBytesPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵I̵n̵t̵e̵g̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵cabolRedeemerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:343:189: This simp argument is unused:
+  cabolRedeemerPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, cabolRedeemerBytesPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerIntegerPathField,
+  ̲ c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵  ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerTxOutRefPathField] at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:343:213: This simp argument is unused:
+  cabolRedeemerTxOutRefPathField
+
+Hint: Omit it from the simp argument list.
+  simp [cabolDataPathField, cabolData_negative_balance_of_bank_redeemer,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolInteger_negative_balance_of_bank_redeemer, cabolRedeemerBytesPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲cabolRedeemerIntegerPathField,
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵P̵a̵t̵h̵F̵i̵e̵l̵d̵,̵ ̵c̵a̵b̵o̵l̵R̵e̵d̵e̵e̵m̵e̵r̵T̵x̵O̵u̵t̵R̵e̵f̵P̵a̵t̵h̵F̵i̵e̵l̵d̵]̵c̲a̲b̲o̲l̲R̲e̲d̲e̲e̲m̲e̲r̲P̲a̲t̲h̲F̲i̲e̲l̲d̲]̲ at hSource11 hSource12 hValidContext2 ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: CabolBlaster/Theorems.lean:360:14: This simp argument is unused:
+  PlutusCore.Data.equalsData
+
+Hint: Omit it from the simp argument list.
+  simp [̵P̵l̵u̵t̵u̵s̵C̵o̵r̵e̵.̵D̵a̵t̵a̵.̵e̵q̵u̵a̵l̵s̵D̵a̵t̵a̵]̵ ̵at hSource4IndexedLovelace hSource4IndexedScript hSource5IndexedLovelace
+  ̲  ̲ ̲ ̲ ̲ ̲ ̲ ̲hSource5IndexedScript hSource6IndexedOwnInput
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+ℹ [306/306] Built CabolBlaster.PrintAxiomsLive (1.6s)
+info: CabolBlaster/PrintAxiomsLive.lean:4:0: 'transfer_can_create_negative_second_account' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (306 jobs).

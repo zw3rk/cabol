@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-050-projected-nft-whirlpool.prefail.json
+unit: CU-050-projected-nft-whirlpool  corpus-row: CC-0050
+oracle: {"repo": "PaimaStudios/projected-nft-whirlpool", "commit": "53f8840c25350cbe7509e02e935e801d31ff762e", "path": "cardano/validators/hololocker.ak", "note": "spend Locked->Unlocking state machine (hololocker.ak:85-198); the Unlocking branch needs the owner proof plus for_how_long <= the validity lower bound (hololocker.ak:189-196); owner/status variant tags per CU-050 cabol :32-35; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_8394
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-unlocking-pkh  expect=accept
+  why: source Unlocking accepts: PKH owner signature (hololocker.ak:114 list.has(extra_signatories, signer)) and for_how_long 1000 <= validity lower bound 2000 (hololocker.ak:189-196); 10M lovelace returns to the owner; Redeem redeemer is Constr 0 (CU-050 cabol :36-40; full withdraw, no nft hint, empty successor name); artifact fails closed (0b) so it rejects
+  default=reject o1=reject MISMATCH
+row reject-unlocking-early  expect=reject
+  why: source rejects: deadline leg fails (for_how_long 5000 > lower 2000, hololocker.ak:189-196); artifact rejects (0b)
+  default=reject o1=reject OK
+row reject-unlocking-stranger  expect=reject
+  why: source rejects: owner does not sign (hololocker.ak:114); artifact rejects (0b)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-unlocking-pkh mismatch (default=reject o1=reject)

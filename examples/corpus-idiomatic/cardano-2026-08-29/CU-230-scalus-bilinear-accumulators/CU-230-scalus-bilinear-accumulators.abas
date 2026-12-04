@@ -1,0 +1,104 @@
+' RECORDED GAP (lane 99 r24): pairing checks need BLS12-381 millerLoop/finalVerify and G1/G2 element ops (G1Accumulator.scala:35-45); the surface refuses the projection below.
+' unit-id: CU-230-scalus-bilinear-accumulators
+' corpus-row: CC-0230
+' source-repo: scalus3/scalus
+' source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+' source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
+' source-sha256: ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8
+' license: Apache-2.0
+' purpose: spending (source: library object, no script purpose of its own)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-0230-adabasic
+' reviewer: queued
+
+' On-chain bilinear accumulator with the accumulator value on G1
+' (scalus3/scalus, @Compile object G1Accumulator). The source is a
+' library, not a validator: its trusted setup is a list of G2 powers
+' of tau -- the CRS the docstring aligns with Ethereum KZG ceremony
+' data and hydrozoa (:8-16) -- while the accumulator and the
+' membership proofs are G1 points; the G1 variant is the more
+' expensive on-chain precisely because verification commits on G2
+' (:15-16). This artifact renders the consumer-side spending
+' integration point its callers occupy (the CU-085 disposition for
+' library rows; CU-228 is the same-repo twin): the setup, the
+' accumulator, the proved set and the proofs all arrive at that
+' boundary as caller arguments. No USES module is declared: the
+' library is datum-agnostic and defines no datum schema, and a
+' stand-in datum module would fabricate a construct with no source
+' counterpart (ABA-03; the CU-085/CU-086/CU-087 posture).
+
+CONTRACT FamilyG1Accumulator
+TARGET PlutusV3
+
+VALIDATOR VerifyAccumulator
+    SPENDING CONTEXT Ctx
+    DIM AccumulatorInputs AS Integer = Ctx.Inputs
+
+    ' The library owes, per function:
+    ' - verifyMembership (:35-45): take the first setup entry, the
+    '   G2 generator tau^0*G2 (:25, :41); millerLoop the accumulator
+    '   against it (:42); millerLoop the G1 proof against
+    '   Poly.getG2Commitment over the proved subset (:43); and
+    '   finalVerify the two products -- the pairing equation
+    '   e(acc, g2) equals e(proof, commitment) (docstring :22, :44).
+    ' - verifyNonMembership (:65-78): the proof is a (G2, G1) pair
+    '   (S, T) from an extended-GCD computation (docstring :61);
+    '   millerLoop the accumulator against S (:73) and T against the
+    '   disjoint-set commitment (:74); multiply the two miller-loop
+    '   results (:75); millerLoop the G1 generator argument against
+    '   the setup's G2 generator (:72, :76); and finalVerify -- the
+    '   pairing equation e(acc, S) times e(T, commitment) equals
+    '   e(g1, g2) (docstring :49-50, :77).
+    '
+    ' The commitment leg is Poly.getG2Commitment (Poly.scala, the
+    ' sibling object in the pinned commit, used by this accumulator
+    ' for both verifications, Poly.scala:9-12): the product
+    ' polynomial PROD (x + a_i) over the proved set's elements is
+    ' folded coefficient-wise (Poly.scala:26-31), every coefficient
+    ' is scalar-multiplied into the G2 powers of tau, and the points
+    ' are folded with G2 addition (Poly.scala:62-71).
+    '
+    ' None of that policy is expressible on this surface. There is
+    ' no BLS12-381 spelling at all (probe ABA-20-bls-pairing.abas pins
+    ' the refusal); the spelled crypto predicate is SHA2_256_EQ only
+    ' (probe ABA-20-sha2-ok.abas)
+    ' (ABA-20; the CU-086 record) -- so no G1/G2 element type, no
+    ' millerLoop, no mulMlResult, no finalVerify and no scalar
+    ' multiplication exist. There are no list values beyond the
+    ' context's checked Signers projection: setup, subset and
+    ' disjointSet are lists and their elements are big integers, but
+    ' the surface attests comparison and membership only (the
+    ' fixture's >= and IN; the CU-085 record) -- no index-0 head
+' access, no element arithmetic beyond the legacy SELECT-body Int ops that spell per probe ABA-20-let-arith.abas, and no equality is attested in
+    ' code across the accepted artifacts. The commitment needs
+    ' integer polynomial arithmetic and a fold; functions,
+    ' higher-order callbacks and loops do not exist (ABA-20, ABA-13).
+    ' The non-membership proof is a (G2, G1) pair; there is no pair
+    ' or record value and no field projection. The KZG setup itself
+    ' is caller-supplied ceremony data, not validator configuration:
+' this surface has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas, and relocating it --
+    ' with the accumulator, the proved set and the proofs -- into a
+    ' spender-supplied datum would move verification trust into
+    ' transaction data, a trust-model change (ABA-24), so it is
+    ' recorded, not relocated (the CU-063/CU-085/CU-228 posture).
+    '
+    ' The source's checks are pairing equations: a consumer rejects
+    ' when its verification call returns false. This validator
+    ' is therefore a REJECT record (ABA-22 rung b) rather than an
+    ' accept of a spend whose membership or non-membership proof
+    ' is unproven.
+    '
+    ' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check
+    ' and compile (default and -O1) refuse with [ABAS-E2279] at
+    ' (probe ABA-03-bare-datum.abas pins the refused shape) line 36 ("initialized DIM has no checked lowering for this
+    ' shape"): the Ctx.Inputs projection (DIM AccumulatorInputs AS
+    ' Integer = Ctx.Inputs) has no checked lowering (probe ABA-03-bare-datum.abas pins the refused shape). Per the line-1
+    ' guard, the pairing checks still need BLS12-381
+    ' millerLoop/finalVerify and G1/G2 element ops; the source
+    ' guard stands. The source's verifyMembership /
+    ' verifyNonMembership accept exactly when their finalVerify
+    ' equations hold; no acceptance is claimed here.
+    REJECT "bilinear accumulator proofs cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

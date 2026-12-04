@@ -1,0 +1,24 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-02/CU-152-plutus-apps-use-case-token-account.prefail.json
+unit: CU-152-plutus-apps-use-case-token-account  corpus-row: CC-0152
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs", "note": "spend token account (TokenAccount.hs validate :129): whole-input value traversal and multi-asset comparison inexpressible, policy fails closed (0b); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_94_7572
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-no-such-token  expect=reject
+  why: source validate rejects: lovelace-only input value holds no (cc,746e) token (TokenAccount.hs validate :129); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row reject-empty-inputs  expect=reject
+  why: source validate rejects: empty spend value holds no account token (TokenAccount.hs validate :129); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row reject-wrong-token  expect=reject
+  why: source validate rejects: inputs hold asset (dd,746e), not the datum's (cc,746e) class (TokenAccount.hs validate :129); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+row accept-token-holder  expect=accept
+  why: source validate accepts: the spent input value holds 1 token of the datum's asset class, so valueSpent `Value.geq` accountToken holds (TokenAccount.hs:127-129, pinned Value.hs:485-500 geq); artifact rejects: 0b fail-closed body
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-token-holder mismatch (default=reject o1=reject)

@@ -1,0 +1,656 @@
+      * unit-id: CU-056-cardano-swaps
+      * corpus-row: CC-0056
+      * source-repo: fallen-icarus/cardano-swaps
+      * source-commit: 5657d09c2f85dec74b28f57ec6e71cfd283620e9
+      * source-path: aiken/validators/two_way_swap.ak
+      * source-sha256: f3e6965eb4817d44d2ba2055c4f5d5c4e7c5344f9fa22f5374b1edcbf553c9f8
+      * license: Apache-2.0
+      * purpose: spending/certifying/minting/rewarding
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0056-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-056-CARDANO-SWAPS.
+       AUTHOR. "W4-CU-0056-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the fallen-icarus cardano-swaps
+      * two-way swap (aiken/validators/two_way_swap.ak). The pinned
+      * file carries TWO validators: the swap_script spending
+      * validator (18-198) — the payment credential of every swap
+      * address, whose four redeemers open a swap under a beacon
+      * mint (SpendWithMint), restake one under a beacon staking
+      * execution (SpendWithStake), and take either side of the
+      * fixed-price order (TakeAsset1, TakeAsset2) — and the
+      * beacon_script(dapp_hash) validator (200-303) with publish
+      * (201-209), mint (211-253) and withdraw (255-302) endpoints.
+      * This artifact's subject is the swap_script spending
+      * validator: one LINKAGE boundary declares exactly one
+      * ScriptInfo constructor (LD-C3: SPENDING-INFO TAG 1 is the
+      * one purpose declaration; no SCRIPT-PURPOSE on the locked
+      * tagged LINKAGE, CBL-04), so invocations for the three beacon
+      * endpoints reject at the boundary decode (CU-050/CU-055
+      * convention). Their policies are recorded below, not
+      * silenced.
+      *
+      * Companion validator (recorded, not rendered): the
+      * beacon_script serves publish — registration only
+      * (RegisterCredential -> True, 205-206; every other
+      * certificate errors, 207) — and, as a minting or rewarding
+      * execution, mint (247-252) and withdraw (291-301) both end
+      * in beacon_destination_check (utils.ak 322-396): every
+      * output carrying the beacon policy must hold exactly the
+      * three beacons — pair, asset1, asset2 (368-390) — at an
+      * address whose payment credential is Script(dapp_hash) and
+      * whose staking credential exists (379-382), with a valid
+      * inline SwapDatum (valid_swap_output, utils.ak 215-317:
+      * inline required, 28-36; beacon_id == the policy id, 265;
+      * pair_beacon == sha2_256(asset1_id ++ asset1_name ++
+      * asset2_id ++ asset2_name) with the ada empty-policy
+      * substitution, 54-66; the asset beacons ==
+      * sha2_256(policy ++ name), 70-74; the pair sorted
+      * asset1 < asset2, 267-271 with compare_asset_config 61-69;
+      * all four price numerator/denominator legs > 0, 291-313;
+      * expiration >= invalid-hereafter and on a 1-min interval,
+      * 256-262). The withdraw endpoint derives its policy id from
+      * a Script staking credential (291-294). The dapp_hash
+      * parameter belongs to those endpoints and is not declared
+      * (CBL-30(3); CU-055 precedent).
+      *
+      * Datum. SwapDatum is a single-constructor record (types.ak
+      * 5-20), decoded OPTIONAL (Aiken Option: Some = Constr 0,
+      * None = Constr 1). Declaration order:
+      *    0 beacon_id       PolicyId  (the two-way-swap beacon
+      *                      policy)
+      *    1 pair_beacon     AssetName (the pair identity beacon)
+      *    2 asset1_id       PolicyId  3 asset1_name   AssetName
+      *    4 asset1_beacon   AssetName (asset1's offer beacon)
+      *    5 asset2_id       PolicyId  6 asset2_name   AssetName
+      *    7 asset2_beacon   AssetName (asset2's offer beacon)
+      *    8 asset1_price    Rational = Constr 0 [numerator,
+      *                      denominator] (common/types.ak 11-14;
+      *                      price of asset1 as Asset2/Asset1)
+      *    9 asset2_price    Rational (price of asset2 as
+      *                      Asset1/Asset2)
+      *   10 prev_input      Option<OutputReference>
+      *   11 expiration      Option<Int> (POSIX ms, 1-min grid)
+      * Redeemer. SwapRedeemer (types.ak 22-27), all fieldless,
+      * declaration order: SpendWithMint = Constr 0, SpendWithStake
+      * = Constr 1, TakeAsset1 = Constr 2, TakeAsset2 = Constr 3.
+      *
+      * Expressibility basis (CU-013/CU-016/CU-050 probe idiom):
+      * the shipped V3 ScriptContext probe CALL table (src/cps
+      * transform.ml dispatch table at the base pin) is the
+      * expressible side; every source leg with a probe spelling is
+      * translated (CBL-28(a)); legs without one are recorded here,
+      * and their arms fail closed where accepting would authorize
+      * unverified transitions (CBL-28(b)).
+      *   - Own input (27, 49, 91, 157: tx.find_input by
+      *     input_ref): count-tx-inputs-at-script == 1 — the spent
+      *     swap UTxO is the only input at this address. Stronger
+      *     than the source (CU-013 disclosure): a tx spending
+      *     several swap UTxOs of this pair validates each input
+      *     separately there and is rejected here.
+      *   - SpendWithMint (21-41). Leg 2, the beacon script
+      *     executed as a minting policy (common/utils.ak 71-76: a
+      *     non-empty mint dict under beacon_id), is spelled as
+      *     value-of-mint-asset(beacon_id, pair_beacon) != 0 — a
+      *     proxy: the source accepts any token name under the
+      *     policy, the pin watches the pair beacon (weaker leg,
+      *     disclosed; it only sharpens the reject reason, the arm
+      *     rejects regardless). Leg 1, staking_credential_approves
+      *     (common/utils.ak 36-59), is inexpressible: the
+      *     approving credential lives on the own input's address,
+      *     and no probe reads an address staking credential — the
+      *     pubkey branch (signatory membership of an
+      *     address-carried key, 49), the script branch
+      *     (withdrawals has_key, 53) and the no-staking-credential
+      *     auto-approve (45) are all untestable (CU-055 gap), so
+      *     the arm fails closed after the mint leg.
+      *   - SpendWithStake (43-63). The same approval gap, and leg
+      *     2 (has_beacon_script_staking_execution,
+      *     common/utils.ak 78-86: withdrawals keyed by
+      *     Script(beacon_id)) has no withdrawals probe either —
+      *     the arm rejects (CBL-28(b)); beyond the datum gate and
+      *     the census no leg is expressible.
+      *   - TakeAsset1 (67-129) and TakeAsset2 (133-195) call
+      *     valid_swap (utils.ak 480-592) with taking_asset2
+      *     False / True: the roles (525-530) make asset1 the
+      *     offer and asset2 the ask at asset1_price, or the
+      *     reverse at asset2_price. Expressed, in source order:
+      *       expiration fence (517-522): Some-dispatch by tag
+      *         (None skips, 518), then tx-valid-to <= expiration
+      *         (519-520). tx-valid-to returns the EFFECTIVE
+      *         inclusive upper bound (closed t -> t, open t ->
+      *         t-1; the Phase 8 FC01 shared rule) against the
+      *         source's RAW Finite bound (get_upper_bound, 43-48),
+      *         so on open upper bounds a tx valid to expiration+1
+      *         is accepted — a one-tick fail-open, exact on closed
+      *         bounds; an infinite upper errors the probe =
+      *         reject, matching the source's (Some, None) error
+      *         (521). The datum gate itself is hoisted above the
+      *         dispatch (each source arm expects the datum after
+      *         its own-input find — conjunct reorder only).
+      *       input quantities (533-544):
+      *         sum-input-value-at-script, exact under the census.
+      *       corresponding output (547-560 -> swap_output_value,
+      *         401-477): count-tx-outputs-at-script == 1 plus the
+      *         first-output read probes. Stronger: the source
+      *         scans the outputs for the one whose whole datum
+      *         matches and tolerates other outputs at the address
+      *         (424, 426); this artifact requires the swap
+      *         continuation to be the ONLY output at the swap
+      *         address and reads the FIRST one (CU-050
+      *         first-position disclosure). The read probe asserts
+      *         the output datum inline — the same reject direction
+      *         as parse_datum (utils.ak 28-36).
+      *       datum continuation (500-514, 424): req_datum is the
+      *         input datum with prev_input := Some(input_ref); no
+      *         Data construction exists on this surface, so the
+      *         output datum is pinned field-wise — all twelve
+      *         fields: the eight byte fields by EQUALS-BYTES, the
+      *         two price Rationals and the expiration by
+      *         data-equals, and prev_input by tag 0 with
+      *         tx-id/index == SPENDING-INFO (the CU-050 out_ref
+      *         pin idiom). Field-exact given SwapDatum's
+      *         twelve-field shape; the output datum's root Constr
+      *         tag is unpinned (read-probe caveat, CU-050
+      *         disclosure).
+      *       ada leg (569-577): when neither role policy id is
+      *         the empty bytestring (EQUALS-BYTES against x""),
+      *         ada out >= ada in.
+      *       price flux (582-585): offer_taken * price.numerator
+      *         <= ask_given * price.denominator, cross-multiplied
+      *         exactly as the source, spelled COMPUTE.
+      *       ask-not-taken (588-591): ask_given >= 0.
+      *     Not restated (weaker corners, disclosed): the
+      *     dict-shape expects of extract_ask_and_offer_quantity
+      *     (utils.ak 79-212) — extraneous assets in a swap UTxO
+      *     error the source (141, 151, 160, 164, 179, 190, 197)
+      *     and a missing ada entry is expected to exist (119);
+      *     the sum probes ignore extraneous tokens and read an
+      *     absent asset as 0.
+      *   - The beacon-hash and sorted-pair legs (54-74, 61-69)
+      *     belong to valid_swap_output — mint/withdraw discipline
+      *     rendered nowhere because their endpoint is unhostable
+      *     (LD-C3); they are not part of the spend arms.
+      *
+      * WS-OWN-HASH is this validator's own script hash (= the swap
+      * address payment credential): a spending validator has no
+      * self-hash binding, so the disclosed-placeholder spelling
+      * (CBL-30(3); CU-084 round-1, CU-050) defers initialization
+      * to deployment; unresolved, the census reads 0, the read
+      * probes error, and every arm rejects (fail closed).
+      *
+      * Posture (CBL-28): SpendWithMint and SpendWithStake reject
+      * totally (the approval leg cannot be verified; accepting
+      * would authorize unverified swap spends) — strictly stronger
+      * than the source on those arms, a liveness loss taken
+      * fail-closed. The Take arms keep the full valid_swap
+      * discipline. Net acceptance relation: neither weaker nor
+      * strictly stronger than the source overall — weaker on the
+      * open-bound expiration tick, on extraneous assets and
+      * missing-ada entries the source's value-shape expects
+      * reject, and on the unpinned output-datum root tag; stronger
+      * on multi-input swap spends, on extra outputs at the swap
+      * address, and on every SpendWithMint / SpendWithStake
+      * acceptance (total reject); exact on the datum gates, the
+      * continuation pins, the closed-bound expiration fence, the
+      * ada leg, the cross-multiplied price flux and the
+      * ask-not-taken leg.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash (= the swap address
+      *    payment credential). Disclosed placeholder (CBL-30(3));
+      *    VALUE SPACES defers initialization to deployment (the
+      *    compiler rejects a VALUE literal narrower than the
+      *    PIC X(28) width, CU-084 round-1).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-013/CU-050 idiom; the source's
+      *    empty-policy ada handling, utils.ak 118-129, 569-577).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Take-arm roles (utils.ak 525-530): the arm paragraph
+      *    moves the datum's policy/name bytes into the offer/ask
+      *    slots and selects which price Rational feeds the flux.
+       01 WS-ROLES.
+          05 WS-OFFER-POL       PIC X(28).
+          05 WS-OFFER-NAME      PIC X(32).
+          05 WS-ASK-POL         PIC X(28).
+          05 WS-ASK-NAME        PIC X(32).
+          05 WS-PRICE-SELECT    PIC 9 VALUE 0.
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-TIME.
+          05 WS-UPPER           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPIRATION      PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-QUANTITY.
+          05 WS-OFFER-I         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASK-I           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-I           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OFFER-O         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASK-O           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-O           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OFFER-TAKEN     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASK-GIVEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-NUM       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-DEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FLUX-LHS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FLUX-RHS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-REF-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-TAGS.
+          05 WS-EXP-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PREV-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    The continuing output's decoded inline datum (read
+      *    probes; the byte widths are nominal — the probes bind
+      *    raw bytestrings, CU-050).
+       01 WS-OUTPUT-DATUM.
+          05 WS-OUT-BEACON-ID   PIC X(28).
+          05 WS-OUT-PAIR-BEACON PIC X(32).
+          05 WS-OUT-ASSET1-ID   PIC X(28).
+          05 WS-OUT-ASSET1-NAME PIC X(32).
+          05 WS-OUT-ASSET1-BEACON PIC X(32).
+          05 WS-OUT-ASSET2-ID   PIC X(28).
+          05 WS-OUT-ASSET2-NAME PIC X(32).
+          05 WS-OUT-ASSET2-BEACON PIC X(32).
+          05 WS-OUT-ASSET1-PRICE USAGE DATA.
+          05 WS-OUT-ASSET2-PRICE USAGE DATA.
+          05 WS-OUT-PREV-INPUT  USAGE DATA.
+          05 WS-OUT-REF-TXID    PIC X(32).
+          05 WS-OUT-EXPIRATION  USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census + sums)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census + pins)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (beacon-mint leg)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals (approval;
+      *                                      gap)
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * SwapRedeemer = Constr 0 SpendWithMint | Constr 1
+      * SpendWithStake | Constr 2 TakeAsset1 | Constr 3 TakeAsset2
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe SwapDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just SwapDatum; SwapDatum = Constr 0,
+      * twelve positional fields (types.ak 5-20). Rational =
+      * Constr 0 [numerator, denominator]; Option = Some Constr 0 |
+      * None Constr 1.
+             03 SWAP-DATUM     USAGE DATA TAG 0 OPTIONAL.
+      *          fields 0-7 are raw byte fields (policy ids and
+      *          asset names); the composite payloads carry tails.
+                04 BEACON-ID   PIC X(28) USAGE BYTE-STRING.
+                04 PAIR-BEACON PIC X(32) USAGE BYTE-STRING.
+                04 ASSET1-ID   PIC X(28) USAGE BYTE-STRING.
+                04 ASSET1-NAME PIC X(32) USAGE BYTE-STRING.
+                04 ASSET1-BEACON PIC X(32) USAGE BYTE-STRING.
+                04 ASSET2-ID   PIC X(28) USAGE BYTE-STRING.
+                04 ASSET2-NAME PIC X(32) USAGE BYTE-STRING.
+                04 ASSET2-BEACON PIC X(32) USAGE BYTE-STRING.
+                04 ASSET1-PRICE USAGE DATA. *> 8 Rational (num, den)
+                04 ASSET2-PRICE USAGE DATA. *> 9 Rational (num, den)
+                04 PREV-INPUT  USAGE DATA. *> 10 Option<OutputRef>
+                04 EXPIRATION  USAGE DATA. *> 11 Option<Int>
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-SWAP-SCRIPT.
+      *
+      *    A spending datum is required (Aiken: every arm expects
+      *    Some(SwapDatum{..}) = datum, two_way_swap.ak 28, 50, 94,
+      *    160); the gate is hoisted above the dispatch — conjunct
+      *    reorder only. The spent swap UTxO is the own input every
+      *    arm resolves (27, 49, 91, 157); the redeemer then picks
+      *    the action (types.ak 22-27).
+      *
+           IF SWAP-DATUM IS NOT OMITTED
+               PERFORM CHECK-OWN-INPUT
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       PERFORM SPEND-WITH-MINT
+                   WHEN CONSTR 1 ()
+                       PERFORM SPEND-WITH-STAKE
+                   WHEN CONSTR 2 ()
+                       PERFORM TAKE-ASSET-1
+                   WHEN CONSTR 3 ()
+                       PERFORM TAKE-ASSET-2
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "SWAP REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CHECK-OWN-INPUT.
+      *
+      *    The swap UTxO is the only input at this address
+      *    (find_input, 27/49/91/157, spelled census — banner:
+      *    rejects multi-swap spends the source validates per
+      *    input).
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                   REJECT BECAUSE "OWN INPUT NOT FOUND"
+               END-IF.
+      *
+       SPEND-WITH-MINT.
+      *
+      *    SpendWithMint (21-41): open a swap under a beacon mint
+      *    execution. Leg 2 (37-40; common/utils.ak 71-76) is
+      *    spelled as the pair-beacon mint probe — the source's
+      *    non-empty mint dict is proxied (banner). Leg 1, the
+      *    address staking credential's approval (30-34;
+      *    common/utils.ak 36-59), is inexpressible (banner) and
+      *    fails the arm closed (CBL-28(b)).
+               CALL "value-of-mint-asset"
+                  USING BEACON-ID OF SWAP-DATUM
+                     PAIR-BEACON OF SWAP-DATUM
+                     RETURNING WS-MINT-QTY
+               IF WS-MINT-QTY IS EQUAL TO 0
+                   REJECT BECAUSE
+                      "BEACON SCRIPT NOT EXECUTED AS MINT POLICY"
+               END-IF
+               REJECT BECAUSE
+                  "STAKING CREDENTIAL APPROVAL NOT EXPRESSIBLE".
+      *
+       SPEND-WITH-STAKE.
+      *
+      *    SpendWithStake (43-63): restake a swap under a beacon
+      *    staking execution. Both legs are inexpressible: the
+      *    address staking credential's approval (52-56) as above,
+      *    and the beacon staking execution (59-62;
+      *    common/utils.ak 78-86) needs a withdrawals key scan no
+      *    probe provides — the arm fails closed (CBL-28(b)).
+               REJECT BECAUSE
+                  "STAKING CREDENTIAL APPROVAL NOT EXPRESSIBLE".
+      *
+       TAKE-ASSET-1.
+      *
+      *    TakeAsset1 (67-129): take asset1 (offer), deposit
+      *    asset2 (ask), at asset1_price (utils.ak 525-530,
+      *    taking_asset2 False).
+               MOVE ASSET1-ID OF SWAP-DATUM TO WS-OFFER-POL
+               MOVE ASSET1-NAME OF SWAP-DATUM TO WS-OFFER-NAME
+               MOVE ASSET2-ID OF SWAP-DATUM TO WS-ASK-POL
+               MOVE ASSET2-NAME OF SWAP-DATUM TO WS-ASK-NAME
+               MOVE 1 TO WS-PRICE-SELECT
+               PERFORM VALID-SWAP.
+      *
+       TAKE-ASSET-2.
+      *
+      *    TakeAsset2 (133-195): take asset2 (offer), deposit
+      *    asset1 (ask), at asset2_price (utils.ak 525-530,
+      *    taking_asset2 True).
+               MOVE ASSET2-ID OF SWAP-DATUM TO WS-OFFER-POL
+               MOVE ASSET2-NAME OF SWAP-DATUM TO WS-OFFER-NAME
+               MOVE ASSET1-ID OF SWAP-DATUM TO WS-ASK-POL
+               MOVE ASSET1-NAME OF SWAP-DATUM TO WS-ASK-NAME
+               MOVE 2 TO WS-PRICE-SELECT
+               PERFORM VALID-SWAP.
+      *
+       VALID-SWAP.
+      *
+      *    valid_swap (utils.ak 480-592), source order: the
+      *    expiration fence, the input quantities, the continuing
+      *    output and its datum pins, then the value flux.
+               PERFORM CHECK-EXPIRATION
+               PERFORM SUM-SWAP-INPUT
+               PERFORM FIND-SWAP-OUTPUT
+               PERFORM PIN-SWAP-OUTPUT-DATUM
+               PERFORM CHECK-SWAP-FLUX.
+      *
+       CHECK-EXPIRATION.
+      *
+      *    (None, _) skips (518); (Some(expiration), hereafter)
+      *    requires hereafter <= expiration (519-520), and a set
+      *    expiration with an infinite upper errors the source
+      *    (521) as tx-valid-to errors here. Open upper bounds sit
+      *    one tick low (banner).
+               CALL "data-constr-tag"
+                  USING EXPIRATION OF SWAP-DATUM
+                     RETURNING WS-EXP-TAG
+               IF WS-EXP-TAG IS EQUAL TO 0
+                   CALL "tx-valid-to" RETURNING WS-UPPER
+                   CALL "data-constr-field-int"
+                      USING EXPIRATION OF SWAP-DATUM 0
+                         RETURNING WS-EXPIRATION
+                   IF WS-UPPER IS GREATER THAN WS-EXPIRATION
+                       REJECT BECAUSE
+                          "INVALID-HEREAFTER EXCEEDS THE EXPIRATION"
+                   END-IF
+               END-IF.
+      *
+       SUM-SWAP-INPUT.
+      *
+      *    extract_ask_and_offer_quantity on the input value
+      *    (533-544): the census pins the swap input as the only
+      *    one at this address, so the sums are its quantities.
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-OFFER-POL WS-OFFER-NAME
+                     RETURNING WS-OFFER-I
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-ASK-POL WS-ASK-NAME
+                     RETURNING WS-ASK-I
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-ADA-I.
+      *
+       FIND-SWAP-OUTPUT.
+      *
+      *    swap_output_value (547-560, 401-477): the continuation
+      *    must exist at the swap address; the output census and
+      *    the first-output read probes pin it (banner).
+               CALL "count-tx-outputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+               IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                   REJECT BECAUSE "SWAP OUTPUT NOT FOUND"
+               END-IF.
+      *
+       PIN-SWAP-OUTPUT-DATUM.
+      *
+      *    The output's inline datum equals req_datum (500-514: the
+      *    input datum with prev_input := Some(input_ref)), pinned
+      *    field-wise (424 whole-datum equality has no Data
+      *    construction on this surface — banner). Fields 0-7 by
+      *    bytes, 8-9 and 11 by data-equals, 10 by the own
+      *    reference.
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 0 RETURNING WS-OUT-BEACON-ID
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-BEACON-ID, BEACON-ID OF SWAP-DATUM)
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 1 RETURNING WS-OUT-PAIR-BEACON
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-PAIR-BEACON, PAIR-BEACON OF SWAP-DATUM)
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 2 RETURNING WS-OUT-ASSET1-ID
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-ASSET1-ID, ASSET1-ID OF SWAP-DATUM)
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 3 RETURNING WS-OUT-ASSET1-NAME
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-ASSET1-NAME, ASSET1-NAME OF SWAP-DATUM)
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 4 RETURNING WS-OUT-ASSET1-BEACON
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-ASSET1-BEACON,
+                      ASSET1-BEACON OF SWAP-DATUM)
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 5 RETURNING WS-OUT-ASSET2-ID
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-ASSET2-ID, ASSET2-ID OF SWAP-DATUM)
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 6 RETURNING WS-OUT-ASSET2-NAME
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-ASSET2-NAME, ASSET2-NAME OF SWAP-DATUM)
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 7 RETURNING WS-OUT-ASSET2-BEACON
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-ASSET2-BEACON,
+                      ASSET2-BEACON OF SWAP-DATUM)
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 8 RETURNING WS-OUT-ASSET1-PRICE
+               CALL "data-equals"
+                  USING WS-OUT-ASSET1-PRICE
+                     ASSET1-PRICE OF SWAP-DATUM
+                     RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 9 RETURNING WS-OUT-ASSET2-PRICE
+               CALL "data-equals"
+                  USING WS-OUT-ASSET2-PRICE
+                     ASSET2-PRICE OF SWAP-DATUM
+                     RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF
+      *    prev_input := Some(own input reference) (511-512).
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 10 RETURNING WS-OUT-PREV-INPUT
+               CALL "data-constr-tag"
+                  USING WS-OUT-PREV-INPUT RETURNING WS-PREV-TAG
+               IF WS-PREV-TAG IS NOT EQUAL TO 0
+                   REJECT BECAUSE
+                      "PREV INPUT MUST BE OWN REFERENCE"
+               END-IF
+               CALL "data-constr-field-bytes"
+                  USING WS-OUT-PREV-INPUT 0 RETURNING WS-OUT-REF-TXID
+               CALL "data-constr-field-int"
+                  USING WS-OUT-PREV-INPUT 1 RETURNING WS-OUT-REF-IDX
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-REF-TXID, TX-ID OF SPENDING-INFO)
+                   REJECT BECAUSE
+                      "PREV INPUT MUST BE OWN REFERENCE"
+               END-IF
+               IF WS-OUT-REF-IDX IS NOT EQUAL TO
+                      TX-INDEX OF SPENDING-INFO
+                   REJECT BECAUSE
+                      "PREV INPUT MUST BE OWN REFERENCE"
+               END-IF
+      *    expiration unchanged (513).
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 11 RETURNING WS-OUT-EXPIRATION
+               CALL "data-equals"
+                  USING WS-OUT-EXPIRATION
+                     EXPIRATION OF SWAP-DATUM
+                     RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "OUTPUT DATUM NOT CONTINUATION"
+               END-IF.
+      *
+       CHECK-SWAP-FLUX.
+      *
+      *    Value flux (563-591): offer_taken = offer in - offer
+      *    out (566); ask_given = ask out - ask in (563); ada may
+      *    only be deposited when it is not a pair asset
+      *    (569-577); the cross-multiplied price holds (582-585);
+      *    the ask asset cannot be taken (588-591).
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-OFFER-POL WS-OFFER-NAME
+                     RETURNING WS-OFFER-O
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-ASK-POL WS-ASK-NAME
+                     RETURNING WS-ASK-O
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-ADA-O
+               COMPUTE WS-OFFER-TAKEN = WS-OFFER-I - WS-OFFER-O
+               COMPUTE WS-ASK-GIVEN = WS-ASK-O - WS-ASK-I
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OFFER-POL, WS-ADA-POL)
+                   IF NOT FUNCTION EQUALS-BYTES(
+                          WS-ASK-POL, WS-ADA-POL)
+                       IF WS-ADA-O IS LESS THAN WS-ADA-I
+                           REJECT BECAUSE
+                              "ADA CAN ONLY BE DEPOSITED"
+                       END-IF
+                   END-IF
+               END-IF
+               IF WS-PRICE-SELECT IS EQUAL TO 1
+                   CALL "data-constr-field-int"
+                      USING ASSET1-PRICE OF SWAP-DATUM 0
+                         RETURNING WS-PRICE-NUM
+                   CALL "data-constr-field-int"
+                      USING ASSET1-PRICE OF SWAP-DATUM 1
+                         RETURNING WS-PRICE-DEN
+               ELSE
+                   CALL "data-constr-field-int"
+                      USING ASSET2-PRICE OF SWAP-DATUM 0
+                         RETURNING WS-PRICE-NUM
+                   CALL "data-constr-field-int"
+                      USING ASSET2-PRICE OF SWAP-DATUM 1
+                         RETURNING WS-PRICE-DEN
+               END-IF
+               COMPUTE WS-FLUX-LHS = WS-OFFER-TAKEN * WS-PRICE-NUM
+               COMPUTE WS-FLUX-RHS = WS-ASK-GIVEN * WS-PRICE-DEN
+               IF WS-FLUX-LHS IS GREATER THAN WS-FLUX-RHS
+                   REJECT BECAUSE
+                      "OFFER TAKEN TIMES PRICE EXCEEDS ASK GIVEN"
+               END-IF
+               IF WS-ASK-GIVEN IS LESS THAN 0
+                   REJECT BECAUSE
+                      "THE ASK ASSET CANNOT BE TAKEN"
+               END-IF.
+      *
+       END CONTRACT CU-056-CARDANO-SWAPS.

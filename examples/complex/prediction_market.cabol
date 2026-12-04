@@ -1,0 +1,277 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PREDICTION-MARKET.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-30".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Polymarket-style binary prediction market based on the
+      * Conditional Token Framework (CTF). One market UTxO at this
+      * script holds the locked collateral pool plus the global
+      * YES / NO supply counters. Two outcome tokens (YES and NO)
+      * are minted by a thin companion policy that delegates to
+      * this validator.
+      *
+      * Five redeemer actions covering the full lifecycle:
+      *
+      *   SPLIT (0):     deposit DELTA lovelace, mint DELTA YES +
+      *                  DELTA NO. Holders can sell either side
+      *                  off-chain. Pre-resolution only.
+      *
+      *   MERGE (1):     burn DELTA YES + DELTA NO, receive DELTA
+      *                  lovelace. Inverse of SPLIT; permitted at
+      *                  any point in the lifecycle.
+      *
+      *   RESOLVE (2):   after RESOLUTION-TIME, read the oracle's
+      *                  inline-datum field 0 (price) and set
+      *                  OUTCOME to 1 (YES wins) if price ≥
+      *                  THRESHOLD-PRICE else 2 (NO wins). Idempotent
+      *                  once resolved; this validator rejects.
+      *
+      *   REDEEM-YES (3): after OUTCOME == 1, burn DELTA YES,
+      *                   receive DELTA lovelace. NO tokens are
+      *                   worthless after YES wins.
+      *
+      *   REDEEM-NO (4):  symmetric: after OUTCOME == 2, burn
+      *                   DELTA NO, receive DELTA lovelace.
+      *
+      * SPLIT/REDEEM-* invariants preserve the bound
+      *
+      *    COLLATERAL-LOCKED == TOTAL-YES-SUPPLY when YES wins,
+      *    COLLATERAL-LOCKED == TOTAL-NO-SUPPLY  when NO wins
+      *
+      * (after resolution, the losing side's supply has no claim
+      * on collateral and the validator simply tracks it for
+      * accountability).
+      *
+      * Each action threads through the canonical continuing-output
+      * gate (count == 1, ASSERT OUTPUT 0 AT script + DATUM-CONSTR,
+      * sum-output-value-at-script for lovelace, two
+      * value-of-mint-asset checks for the YES/NO mint deltas).
+      *
+      * The reference-input oracle read is the centrepiece of
+      * RESOLVE — exact same primitive shipped in `8059614` for
+      * the lending market, exercised here in a fundamentally
+      * different category (multi-token coordination vs single-
+      * position lending).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT MARKET-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "ababababababababababababababababababababababcafe33333333".
+           SELECT ORACLE-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "0123456789abcdef0123456789abcdef0123456789abcdef01234567".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-CALC.
+          05 WS-NOW              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEW.
+          05 WS-NEW-COLLATERAL   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-YES          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-NO           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-OUTCOME      PIC 9(1) VALUE 0.
+          05 WS-EXPECTED-YES     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-NO      PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOV-AT-OUT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-YES         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-NO          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 MARKET-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 MARKET-REDEEMER.
+          10 ACTION              PIC 9(1).
+             88 ACT-SPLIT        VALUE 0.
+             88 ACT-MERGE        VALUE 1.
+             88 ACT-RESOLVE      VALUE 2.
+             88 ACT-REDEEM-YES   VALUE 3.
+             88 ACT-REDEEM-NO    VALUE 4.
+          10 DELTA               PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 MARKET-DATUM.
+          15 OUTCOME-POLICY      PIC X(28).
+          15 YES-NAME            PIC X(2).
+          15 NO-NAME             PIC X(2).
+          15 COLLATERAL-LOCKED   PIC S9(18) USAGE COMP-5.
+          15 TOTAL-YES-SUPPLY    PIC S9(18) USAGE COMP-5.
+          15 TOTAL-NO-SUPPLY     PIC S9(18) USAGE COMP-5.
+          15 RESOLUTION-TIME     PIC S9(18) USAGE COMP-5.
+          15 THRESHOLD-PRICE     PIC S9(18) USAGE COMP-5.
+          15 OUTCOME             PIC 9(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MARKET.
+           EVALUATE TRUE
+              WHEN ACT-SPLIT
+                 PERFORM HANDLE-SPLIT
+              WHEN ACT-MERGE
+                 PERFORM HANDLE-MERGE
+              WHEN ACT-RESOLVE
+                 PERFORM HANDLE-RESOLVE
+              WHEN ACT-REDEEM-YES
+                 PERFORM HANDLE-REDEEM-YES
+              WHEN ACT-REDEEM-NO
+                 PERFORM HANDLE-REDEEM-NO
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT CHECKS ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING MARKET-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "must produce exactly one market output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH MARKET-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM MARKET-DATUM
+              REPLACING COLLATERAL-LOCKED BY WS-NEW-COLLATERAL
+                        TOTAL-YES-SUPPLY BY WS-NEW-YES
+                        TOTAL-NO-SUPPLY BY WS-NEW-NO
+                        OUTCOME BY WS-NEW-OUTCOME.
+      *
+      *    Market UTxO holds exactly WS-NEW-COLLATERAL lovelace.
+           CALL "sum-output-value-at-script"
+              USING MARKET-SCRIPT WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-LOV-AT-OUT.
+           IF WS-LOV-AT-OUT IS NOT EQUAL TO WS-NEW-COLLATERAL
+              REJECT BECAUSE
+                 "market output collateral does not match new datum"
+           END-IF.
+      *
+      *    YES + NO mint deltas match the action's expectations.
+           CALL "value-of-mint-asset"
+              USING OUTCOME-POLICY YES-NAME RETURNING WS-MINT-YES.
+           IF WS-MINT-YES IS NOT EQUAL TO WS-EXPECTED-YES
+              REJECT BECAUSE "YES mint delta mismatch"
+           END-IF.
+      *
+           CALL "value-of-mint-asset"
+              USING OUTCOME-POLICY NO-NAME RETURNING WS-MINT-NO.
+           IF WS-MINT-NO IS NOT EQUAL TO WS-EXPECTED-NO
+              REJECT BECAUSE "NO mint delta mismatch"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ===================== SPLIT =====================
+       HANDLE-SPLIT.
+           IF DELTA <= 0
+              REJECT BECAUSE "SPLIT delta must be positive"
+           END-IF.
+           IF OUTCOME IS NOT EQUAL TO 0
+              REJECT BECAUSE "market already resolved"
+           END-IF.
+           COMPUTE WS-NEW-COLLATERAL = COLLATERAL-LOCKED + DELTA.
+           COMPUTE WS-NEW-YES = TOTAL-YES-SUPPLY + DELTA.
+           COMPUTE WS-NEW-NO  = TOTAL-NO-SUPPLY  + DELTA.
+           MOVE OUTCOME TO WS-NEW-OUTCOME.
+           MOVE DELTA TO WS-EXPECTED-YES.
+           MOVE DELTA TO WS-EXPECTED-NO.
+      *
+      *    ===================== MERGE =====================
+       HANDLE-MERGE.
+           IF DELTA <= 0
+              REJECT BECAUSE "MERGE delta must be positive"
+           END-IF.
+           IF DELTA > TOTAL-YES-SUPPLY
+              REJECT BECAUSE "MERGE exceeds YES supply"
+           END-IF.
+           IF DELTA > TOTAL-NO-SUPPLY
+              REJECT BECAUSE "MERGE exceeds NO supply"
+           END-IF.
+           COMPUTE WS-NEW-COLLATERAL = COLLATERAL-LOCKED - DELTA.
+           COMPUTE WS-NEW-YES = TOTAL-YES-SUPPLY - DELTA.
+           COMPUTE WS-NEW-NO  = TOTAL-NO-SUPPLY  - DELTA.
+           MOVE OUTCOME TO WS-NEW-OUTCOME.
+           COMPUTE WS-EXPECTED-YES = 0 - DELTA.
+           COMPUTE WS-EXPECTED-NO  = 0 - DELTA.
+      *
+      *    ==================== RESOLVE ====================
+       HANDLE-RESOLVE.
+           IF OUTCOME IS NOT EQUAL TO 0
+              REJECT BECAUSE "market already resolved"
+           END-IF.
+           CALL "tx-valid-from" RETURNING WS-NOW.
+           IF WS-NOW < RESOLUTION-TIME
+              REJECT BECAUSE "resolution time not yet reached"
+           END-IF.
+      *
+      *    Read oracle's inline-datum field 0 (the price).
+           CALL "read-reference-input-datum-field-int"
+              USING ORACLE-SCRIPT 0
+              RETURNING WS-PRICE.
+      *
+      *    YES wins iff PRICE >= THRESHOLD.
+           IF WS-PRICE < THRESHOLD-PRICE
+              MOVE 2 TO WS-NEW-OUTCOME
+           ELSE
+              MOVE 1 TO WS-NEW-OUTCOME
+           END-IF.
+           MOVE COLLATERAL-LOCKED TO WS-NEW-COLLATERAL.
+           MOVE TOTAL-YES-SUPPLY  TO WS-NEW-YES.
+           MOVE TOTAL-NO-SUPPLY   TO WS-NEW-NO.
+           MOVE 0 TO WS-EXPECTED-YES.
+           MOVE 0 TO WS-EXPECTED-NO.
+      *
+      *    =================== REDEEM-YES ==================
+       HANDLE-REDEEM-YES.
+           IF OUTCOME IS NOT EQUAL TO 1
+              REJECT BECAUSE "YES did not win (or market unresolved)"
+           END-IF.
+           IF DELTA <= 0
+              REJECT BECAUSE "REDEEM-YES delta must be positive"
+           END-IF.
+           IF DELTA > TOTAL-YES-SUPPLY
+              REJECT BECAUSE "REDEEM-YES exceeds YES supply"
+           END-IF.
+           IF DELTA > COLLATERAL-LOCKED
+              REJECT BECAUSE "REDEEM-YES exceeds collateral"
+           END-IF.
+           COMPUTE WS-NEW-COLLATERAL = COLLATERAL-LOCKED - DELTA.
+           COMPUTE WS-NEW-YES = TOTAL-YES-SUPPLY - DELTA.
+           MOVE TOTAL-NO-SUPPLY TO WS-NEW-NO.
+           MOVE OUTCOME TO WS-NEW-OUTCOME.
+           COMPUTE WS-EXPECTED-YES = 0 - DELTA.
+           MOVE 0 TO WS-EXPECTED-NO.
+      *
+      *    =================== REDEEM-NO ===================
+       HANDLE-REDEEM-NO.
+           IF OUTCOME IS NOT EQUAL TO 2
+              REJECT BECAUSE "NO did not win (or market unresolved)"
+           END-IF.
+           IF DELTA <= 0
+              REJECT BECAUSE "REDEEM-NO delta must be positive"
+           END-IF.
+           IF DELTA > TOTAL-NO-SUPPLY
+              REJECT BECAUSE "REDEEM-NO exceeds NO supply"
+           END-IF.
+           IF DELTA > COLLATERAL-LOCKED
+              REJECT BECAUSE "REDEEM-NO exceeds collateral"
+           END-IF.
+           COMPUTE WS-NEW-COLLATERAL = COLLATERAL-LOCKED - DELTA.
+           MOVE TOTAL-YES-SUPPLY TO WS-NEW-YES.
+           COMPUTE WS-NEW-NO = TOTAL-NO-SUPPLY - DELTA.
+           MOVE OUTCOME TO WS-NEW-OUTCOME.
+           MOVE 0 TO WS-EXPECTED-YES.
+           COMPUTE WS-EXPECTED-NO = 0 - DELTA.
+      *
+       END CONTRACT PREDICTION-MARKET.

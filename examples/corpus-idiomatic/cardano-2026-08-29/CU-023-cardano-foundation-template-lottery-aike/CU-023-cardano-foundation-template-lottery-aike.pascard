@@ -1,0 +1,95 @@
+(**
+   unit-id: CU-023-cardano-foundation-template-lottery-aike
+   corpus-row: CC-0023
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: lottery/onchain/aiken/validators/lottery.ak
+   source-sha256: 06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-023-pascard
+   reviewer: queued
+
+   Commit-reveal two-player lottery (Cardano Foundation template, Aiken)
+   under the locked PasCard surface, spending purpose. Source lifecycle
+   Reveal1 -> Reveal2 -> Settle with Timeout1/Timeout2 escape hatches and
+   winner = (n1+n2) mod 2. (Retired form — the paragraphs below describe
+   the retired fail-open artifact in the past tense; the unit ships no
+   artifact — RECORDED GAP refusal below.)
+   Reveal1/Reveal2 kept only the player signature: the blake2b_256 commit
+   preimage checks had no counterpart (the sole evidenced redeemer hash
+   predicate on this surface is Sha256), nor did the empty-bytes reveal
+   sentinels, so those two branches accepted strictly more than the source
+   (recorded fail-open). Timeout1 kept the fence strictly after end_reveal
+   (source vodka valid_after, strict per the pinned helper mapping) plus
+   the player2 signature. Timeout2 kept player1's signature with the same
+   fence collapsed from end_reveal+delta (the +delta arithmetic is
+   inexpressible), which dropped the source's grace window: the retired
+   artifact accepted player1-signed Timeout2 claims inside
+   (end_reveal, end_reveal+delta] that the source rejects, fail-open on
+   the fence dimension.
+   Settle required BOTH players' signatures because the parity winner
+   could not be computed and disjunction is inexpressible, a fail-closed
+   tightening of the source's winner-only signature. The no-continuing
+   output state checks and the LOTTERY_TOKEN burn checks are recorded
+   capability gaps on every leg. The datum record typed the four
+   expressible source datum fields (source positions 0,1,6,7); the
+   ByteArray fields commit1/commit2/n1/n2 have no type on this surface.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2; wording lane 88 r31, review r30 B3c): the retired form accepted on signatures and the expiry fence alone on every arm, dropping the blake2b commitment checks, reveal ordering and sentinels, pot routing, continuing-state, consumed-UTxO, and lottery-token-burn checks; value-proven fail-open at default and -O1 (r27 battery CU-023.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-023.prefail (gap proof vs the retired form, CLAIM-NOT-VERIFIED) and CU-023.json (refusal, CLAIM-VERIFIED).
+*)
+program CardanoFoundationTemplateLottery;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  LotteryDatum = record
+    player1: PaymentKeyHash;
+    player2: PaymentKeyHash;
+    end_reveal: Integer;
+    delta: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: LotteryDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as LotteryDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.player1));
+      require(Reveal1PreimageMatchesCommitmentAndContinues(ctx.TxInfo, D.player1));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.player2));
+      require(Reveal2PreimageMatchesCommitmentAndContinues(ctx.TxInfo, D.player2));
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, D.end_reveal));
+      require(SignedBy(ctx.TxInfo, D.player2));
+      require(Timeout1ConsumesAndBurnsLotteryToken(ctx.TxInfo, D.player2));
+      accept;
+    constr 3:
+      require(StartsAfter(ctx.TxInfo.Validity, D.end_reveal));
+      require(SignedBy(ctx.TxInfo, D.player1));
+      require(Timeout2ConsumesAndBurnsLotteryToken(ctx.TxInfo, D.player1));
+      accept;
+    constr 4:
+      require(SignedBy(ctx.TxInfo, D.player1));
+      require(SignedBy(ctx.TxInfo, D.player2));
+      require(SettleParityWinnerConsumesAndBurns(ctx.TxInfo, D.player1));
+      accept;
+  end;
+end.

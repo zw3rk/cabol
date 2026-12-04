@@ -1,0 +1,63 @@
+' RECORDED GAP (lane 99 r24) validate needs the count of present signatories against minNumSignatures (MultiSig.hs:62-65); the surface refuses the projection below.
+' unit-id: CU-144-plutus-apps-use-case-multisig
+' corpus-row: CC-0144
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+' source-sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-23
+' lane: w1-cu-144-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 35 (`DIM PresentCount AS Integer = Ctx.SignerCount`);
+' the present-signatory count named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' N-out-of-m multisig (plutus-apps use case MultiSig.hs). The
+' validator is parameterized by a list of signatory key hashes and a
+' minimum signature count, and guards funds locked at its address: a
+' spending transaction is accepted exactly when at least the minimum
+' number of the configured signatories signed it. The lock and unlock
+' endpoints are off-chain client code with no on-chain counterpart on
+' this surface.
+
+CONTRACT FamilyMultiSig
+TARGET PlutusV3
+
+VALIDATOR Unlock
+    SPENDING CONTEXT Ctx
+    DIM PresentCount AS Integer = Ctx.SignerCount
+
+    ' The source on-chain policy (validate) counts how many of the
+    ' parameter signatories appear in the transaction's required
+    ' signers (V2.txSignedBy over TxInfo.signatories; Ctx.Signers is
+    ' that same projection on this surface) and accepts when the count
+    ' reaches minNumSignatures, tracing "not enough signatures"
+    ' otherwise. Datum and redeemer are both unit in the source, so
+    ' there is nothing to decode and no CASE to spell.
+    '
+    ' That count-reaches-threshold rule is not expressible here. The
+    ' signatories and the minimum are validator parameters; the
+    ' surface's default for a parameter is relocation into the decoded
+    ' datum, but relocation recovers nothing: checking n-of-m needs
+    ' list traversal, counting, and threshold logic, and this surface
+    ' has no general traversal (recursion refused, probe ABA-20-recursion.abas; bounded scans spell per probe ABA-13-foreach-ok.abas), no list count or element
+    ' access (AND/OR spells per probe ABA-20-or-and.abas, but the signatory list is unreadable
+    ' here). The single-signer spelling (one datum key checked against Ctx.Signers)
+    ' exists but would weaken the source's multi-party rule to 1-of-m, accepting
+    ' spends the source rejects.
+    '
+    ' The file therefore records unshipped REJECT records rather than
+    ' authorize a spend whose signature threshold has not been proven --
+    ' record only; nothing ships (see the lane-99-r27 note above). The
+    ' source accepts transactions carrying at least minNumSignatures of
+    ' the configured signatories.
+    REJECT "n-of-m signature threshold cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

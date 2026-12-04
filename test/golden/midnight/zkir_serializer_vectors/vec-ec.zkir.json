@@ -1,0 +1,78 @@
+{
+  "version": {
+    "major": 2,
+    "minor": 0
+  },
+  "do_communications_commitment": false,
+  "num_inputs": 1,
+  "instructions": [
+    {
+      "op": "ec_add",
+      "a_x": 0,
+      "a_y": 1,
+      "b_x": 2,
+      "b_y": 3
+    },
+    {
+      "op": "ec_mul",
+      "a_x": 4,
+      "a_y": 5,
+      "scalar": 6
+    },
+    {
+      "op": "ec_mul_generator",
+      "scalar": 7
+    },
+    {
+      "op": "hash_to_curve",
+      "inputs": []
+    },
+    {
+      "op": "hash_to_curve",
+      "inputs": [
+        8
+      ]
+    },
+    {
+      "op": "hash_to_curve",
+      "inputs": [
+        9,
+        10,
+        300
+      ]
+    },
+    {
+      "op": "transient_hash",
+      "inputs": []
+    },
+    {
+      "op": "transient_hash",
+      "inputs": [
+        11,
+        12
+      ]
+    },
+    {
+      "op": "copy",
+      "var": 13
+    },
+    {
+      "op": "assert",
+      "cond": 14
+    },
+    {
+      "op": "cond_select",
+      "bit": 15,
+      "a": 16,
+      "b": 17
+    },
+    {
+      "op": "not",
+      "a": 18
+    },
+    {
+      "op": "output",
+      "var": 19
+    }
+  ]
+}

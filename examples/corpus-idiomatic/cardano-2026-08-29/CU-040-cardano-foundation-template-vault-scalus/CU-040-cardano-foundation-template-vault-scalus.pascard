@@ -1,0 +1,124 @@
+(** Family CU-040 vault: two-state custody vault (Cardano Foundation Scalus
+    template, spend validator) under the locked PasCard surface, route
+    register shell 2 (params-before-purpose; FC05 case dispatch; FC06
+    strict StartsAfter lower-bound form). The source datum State is
+    Constr 0 [owner, recoveryKey, status, amount, waitTime,
+    finalizationDeadline] and the field order is preserved. owner and
+    recoveryKey are the source verification-key ByteStrings (each used as
+    v1.PubKeyHash) typed PaymentKeyHash; amount is BigInt as Integer;
+    waitTime and finalizationDeadline keep the source POSIX-time
+    convention in Integer fields (PosixTime ships; this artifact follows
+    the CU-022/CU-041 Integer-field convention with no unit conversion).
+    status is the source Status enum (Idle = Constr 0, Pending = Constr
+    1): no enum-typed datum field exists on this surface, so it is
+    declared Integer under that constructor-index convention to preserve
+    the field positions, and it stays unread — not for lack of
+    comparison (= and the if-expression ship) but because no kept arm
+    consults the status. The redeemer enum keeps the source constructor order
+    Deposit = Constr 0, InitiateWithdrawal = Constr 1, FinalizeWithdrawal
+    = Constr 2, Cancel = Constr 3. Arm policies: Initiate keeps the owner
+    signature; Finalize keeps the strict deadline fence and the owner
+    payout; Cancel keeps the recovery-key signature; Deposit keeps
+    nothing (recorded fail-open below). The Finalize fence maps the
+    source tx.validRange.isEntirelyAfter(datum.finalizationDeadline) to
+    StartsAfter: the helper reads only the validity lower bound and
+    demands it strictly past the threshold (corpus Plinth twin: closed t
+    needs threshold < t, open t gives t + 1 ms), the strict reading per
+    the by-helper rule (PAS-16), grounded in the corpus-pinned Scalus
+    source (scalus3/scalus/ea3f939bdc3b, v1 Contexts.scala :253-260:
+    finite-closed deadline < b, finite-open deadline <= b, and
+    case _ => false on non-finite bounds): the mapping agrees with the
+    source in every bound class — the surface's validity view fails
+    closed on infinite bounds exactly as Scalus does. (The corpus Plinth
+    comparison helper's PosInf -> True arm is Plutus-interval semantics
+    of that other library, not Scalus.) The owner payout maps the source
+    sum over outputs to the owner credential of lovelace >= datum.amount to
+    ValuePaidToAtLeast with its AtLeast semantics preserved (not
+    tightened to equality). Dropped legs, all continuing-output or
+    state-machine conditions this surface cannot reach (no output
+    scanning, no continuing-datum read, no arithmetic, no finite-bound
+    use on unaddressable datums, no enum-field comparison —
+    PAS-15(3)/(8)/(10)/(11)/(12); = itself ships but its operands here
+    are unaddressable): Deposit's entire policy (ADA-only value, ADA strictly
+    added, input lovelace == datum.amount, new-datum amount/waitTime/
+    finalizationDeadline/status equalities) — bare accept, a documented
+    fail-open (PAS-19(c); the CU-005 Bid/Withdraw precedent), strictly
+    weaker than the source's deposit structure; Initiate's status-is-Idle
+    guard, exactly-one-vault-output/to-own-address/same-owner structure,
+    value conservation, and the derived deadline
+    newDatum.finalizationDeadline == validity upper bound + waitTime
+    (finiteOrFail upper bound — no Ends* predicate; + — no arithmetic);
+    Finalize's status-is-Pending guard, spend-entire-vault,
+    no-return-to-vault, and the at-least-one-owner-output leg (subsumed
+    by the AtLeast payout except at amount = 0); Cancel's status-is-
+    Pending guard and the four continuing-output equalities (amount
+    unchanged, output lovelace == amount, status Idle, waitTime
+    unchanged). The source's findOwnInputOrFail /
+    findOwnOutputsByCredential / inline-OutputDatum unwrap / Option datum
+    getOrFail are absorbed into the typed Datum binding and the purpose
+    spending clause; the inline-vs-hashed datum distinction is not
+    expressible. The 30+ inline error strings have no channel (no reject
+    statement on this surface — a failed require aborts). The source has
+    no mint constraint and none is added. Net acceptance relation
+    against the source: strictly weaker — every arm accepts a superset
+    of its source arm relation (Deposit unconditionally), and no
+    source-accepted transaction is rejected.
+
+    unit-id: CU-040-cardano-foundation-template-vault-scalus
+    corpus-row: CC-0040
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: vault/fullstack/VaultValidator.scala
+    source-sha256: 95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-040-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateVaultScalus;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VaultDatum = record
+    owner: PaymentKeyHash;
+    recoveryKey: PaymentKeyHash;
+    status: Integer;
+    amount: Integer;
+    waitTime: Integer;
+    finalizationDeadline: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VaultDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VaultDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SpendsLovelaceAtLeast(ctx.TxInfo, D.amount));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, D.finalizationDeadline));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.amount));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.recoveryKey));
+      accept;
+  end;
+end.

@@ -1,0 +1,76 @@
+/ unit-id: CU-041-cardano-foundation-template-vesting-aike
+/ corpus-row: CC-0041
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: vesting/onchain/aiken/validators/vesting.ak
+/ source-sha256: 88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-041-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ PARTIAL (lane 90 r36 artifact, lane 90 r37 record): the full
+/ vesting/spend policy (vesting.ak:29-39) on the source's three-field
+/ wire shape Constr 0 [lock_until, owner, beneficiary] (vesting.ak:14-20).
+/ The owner clawback arm (vesting.ak:33) and the beneficiary claim arm
+/ (vesting.ak:34-36) combine with the locked disjunction below
+/ (KRD-07/KRD-08 scalar-or over the two membership/time legs;
+/ short-circuit evaluation keeps the time view un-walked on the
+/ pure-clawback path). Recorded narrowings, forced by the locked
+/ surface: (a) the source types owner/beneficiary as ByteArray of any
+/ length (vesting.ak:18-19) while the TimeLockDatum decode demands
+/ exactly 28 bytes, so source-accepted spends with 27-byte, empty, or
+/ 32-byte keys reject here (fail-closed); (b) the source reads datum
+/ fields lazily with no tag/arity/kind check, so source-accepted spends
+/ with a tag-1, 4-field, 2-field, Int-beneficiary, or bytes-lock_until
+/ datum reject at the 3-field decode (allowed datum-shape strictness,
+/ listed in the r37 battery). Disclosed fail-closed classes Constr 0
+/ [int, bytes, int] and Constr 0 [bytes, bytes, bytes] reject here. Battery
+/ r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log pins
+/ 19 original-shaped rows at default and -O1 (pinned pluc): 11 original
+/ accepts, 8 original rejects, 8 disclosed DIFFs, 0 wrong-accepts.
+
+/ Time-locked vesting (Cardano Foundation Aiken template, validator
+/ vesting/spend), translated onto the locked Karda surface. One script
+/ address hosts many independent schedules: the datum carries the
+/ unlock time and both payment-key hashes, and the owner keeps an
+/ unconditional clawback path while the beneficiary may collect only
+/ once lock_until has passed.
+
+/ Mapping: the combinator owns the required spending datum (the
+/ source's expect Some(datum)), passes no redeemer (the source's
+/ _redeemer is unused), and checks the spent output reference; the
+/ spending purpose is stated by the spendingValidator call site.
+/ Signatures are membership over the complete signatory list
+/ (key_signed, vodka_extra_signatories.ak), and the time leg reads the
+/ datum's lockUntil field -- the unlock time -- requiring the effective
+/ validity start strictly after it in POSIX milliseconds (pinned
+/ sidan-lab/vodka 0.1.23 valid_after: closed lower bound b gives
+/ b > required_timestamp, open b gives b >= required_timestamp, non-finite
+/ gives False; over the effective finite bound F -- closed t -> t,
+/ open t -> t+1 ms -- both finite arms reduce to F > lock_until).
+/ Non-spending purposes fall through the combinator boundary
+/ (vesting.ak:41-43 else fail). The source's five mocktail tests are
+/ host-side Aiken test code with no locked-surface counterpart.
+
+imports:`PlutusV3`TimeLockDatumV1;
+
+/ Pure business logic receives checked TxInfo and TimeLockDatum values.
+/ or{clawback, and{signed, time}} (vesting.ak:32-38): the owner signs,
+/ or the beneficiary signs once the lock has passed.
+vestingLogic:{[tx;datum]
+  require["unauthorized";(datum`owner) in tx`signatories|((datum`beneficiary) in tx`signatories&tx[`validity;`from]>datum`lockUntil)];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  TimeLockDatumV1.TimeLockDatum;
+  vestingLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

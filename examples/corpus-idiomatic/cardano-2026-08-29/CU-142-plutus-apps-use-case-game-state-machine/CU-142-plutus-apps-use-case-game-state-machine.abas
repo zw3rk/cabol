@@ -1,0 +1,126 @@
+' RECORDED GAP (lane 99 r24) MintToken leg needs mint-field access for the single guess token (GameStateMachine.hs:197-205); the surface refuses the projection below.
+' unit-id: CU-142-plutus-apps-use-case-game-state-machine
+' corpus-row: CC-0142
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
+' source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
+' license: Apache-2.0
+' purpose: spending/minting (dual-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0142-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 107 (`DIM MintedGuess AS Integer = Ctx.Mint`);
+' the mint-field projection named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Guessing-game state machine (plutus-apps use case; module doc
+' GameStateMachine.hs:19-23: a state machine tracks the current
+' secret word and a token tracks who may make the next guess). The
+' on-chain entry is the state-machine runner mkValidator (:229-231)
+' over machine (:223-227): datum GameState = Initialised mph tn s |
+' Locked mph tn s | Finished (:156-165), redeemer GameInput =
+' MintToken | Guess Address ClearString HashedString Value
+' (:180-186), transition (:191-219) as the step function, and
+' isFinal Finished (:226-227). The guess token -- one unit of the
+' token name "guess" under the machine's minting-policy symbol
+' (token, :152-153; name seeded at :251) -- is minted in the
+' Initialised step and paid onward to the next holder in the Guess
+' step. The file's mintingPolicy (:240-241) is
+' Scripts.forwardingMintingPolicy of that same typed validator, so
+' the minting boundary runs the identical transition with no policy
+' content of its own; only the SPENDING boundary exists on this
+' surface (ABA-20), so the artifact is built as spending and the
+' minting half is a recorded capability gap, not a rewrite.
+'
+' GameState is a three-constructor sum whose payloads are a
+' MintingPolicyHash, a TokenName and a HashedString byte string
+' (:157-162). None has a locked-surface type: in-file type
+' declarations are pre-lock only (ABA-20), no schema module for
+' GameState resolves at this base, and a bare byte-string payload
+' cannot be carried by a stand-in record (CU-141 same-repo
+' precedent). Since every leg below is an unshipped REJECT record
+' (record only; the file does not check), nothing reads the
+' datum as a typed record either, so the artifact has no USES and no DIM for this sum-shaped datum (nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas, but this state does not fit them);
+' the Initialised / Locked / Finished discrimination that
+' selects the source's legs is unobservable here.
+'
+' GameParam {payeePkh, startTime} (:72-77) does not relocate into a
+' datum (ABA-24(3) not triggered, CU-141 same-repo precedent): the
+' source documents it as not used in validation (:189-190) and the
+' transition binds it as _ (:197) -- it parameterizes the script
+' address only -- so it carries no on-chain policy content to
+' preserve.
+'
+' Both transition legs are inexpressible (ABA-22 rung b). The
+' Initialised/MintToken leg (:198-205) mints exactly one guess token
+' under the datum-carried policy symbol (:199) and re-locks the
+' value unchanged as Locked: mint-field access, a policy-symbol
+' projection and token-singleton values exceed MINTING CONTEXT (ABA-20-minting-own.abas).
+' (ABA-20). The Locked/Guess leg (:206-218) is gated by checkGuess
+' (:176-177), sha2_256 equality between the datum-carried digest and
+' the redeemer's clear string; crypto predicates are pre-lock only
+' and no byte-string equality is sanctioned on this surface (CU-141
+' same-repo precedent), and the redeemer payloads (recipient, guess,
+' next secret, taken-out value) are unreadable beyond constructor
+' selection (ABA-20). Its constraints pay the guess token to the
+' recipient (:208), pin the mint at zero (:209), subtract the taken
+' value from the locked value (:210) and finish or re-lock under the
+' new secret by testing the remaining ada for zero (:213-215):
+' output payment, mint pinning, value arithmetic and the ada
+' zero-test are all gapped. No signer or time constraint exists in
+' the source transition, so none is added -- a Ctx.Signers or
+' Ctx.ValidityStart gate would strengthen the policy. The machine
+' carries no thread token (Nothing, :225); the catch-all (:219) and
+' isFinal (:226-227) reject every input on a Finished datum, and
+' every arm below is an unconditional REJECT (kept; the file does
+' not check), so that class is covered by the intended net relation.
+'
+' The off-chain half -- the lock/guess endpoints (:247-263) with
+' extractSecret/escape_sha2_256 (:249, :258-259), the state-machine
+' client (:243-244), the selectList service loop (:146) and covIdx
+' (:265-266) -- is client and compile plumbing with no on-chain
+' counterpart on this surface.
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts the MintToken step from an
+' Initialised state (minting the single guess token) and the Guess step
+' from a Locked state when the clear guess hashes to the stored digest,
+' paying the token onward and re-locking or finishing.
+
+CONTRACT FamilyPlutusAppsGameStateMachine
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (GameInput, unstableMakeIsData order: MintToken = Constr 0,
+' Guess = Constr 1). Arm bodies unchanged.
+TYPE MintToken AS CONSTR 0 ()
+TYPE Guess AS CONSTR 1 ()
+
+VALIDATOR Game
+    SPENDING CONTEXT Ctx
+    DIM MintedGuess AS Integer = Ctx.Mint
+
+    SELECT CASE REDEEMER
+        CASE MintToken
+            ' The Initialised-state mint leg (GameStateMachine.hs:198-205)
+            ' needs mint-field access and a token value; both are
+            ' unspellable here (see the provenance notes).
+            REJECT "guess-token mint cannot be verified"
+        CASE Guess
+            ' The Locked-state guess leg (:206-218) is gated by the
+            ' sha2_256 checkGuess test and pays the token onward;
+            ' both are unspellable here (see the provenance notes).
+            REJECT "guess transition cannot be verified"
+        CASE ELSE
+            ' Any other redeemer shape fails the source's GameInput
+            ' decode (:180-186) and the transition catch-all (:219).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

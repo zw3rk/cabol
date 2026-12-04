@@ -1,0 +1,8 @@
+# let binding + host redeemer tag metadata (not in CPS)
+program LetAndRedeemer
+purpose spending
+params ctx
+redeemer unit
+let x = 1
+require-eq 1 1
+accept

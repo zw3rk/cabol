@@ -1,0 +1,85 @@
+(** Family CU-032 simple wallet plus fixed 3-owner multisig: two
+    on-chain policies, one parameterized template with two pinned
+    single-policy deployments (review r33 B2; ADDENDUM 16). The source
+    (Cardano Foundation Scalus template,
+    SimpleWalletTransactions.scala) has no Plutus validator: its
+    policies are (1) a plain pubkey wallet — the owner's signature
+    authorizes every spend (:7-14,34-35) — and (2) a native
+    Timelock.MOf(required, owners) script (:49-59), here instantiated
+    for the fixed 3-owner instance as a position-wise and/or formula
+    over the o1..o3 PaymentKeyHash parameters with `required` an Integer
+    parameter. The owner deployment pins required=4, which makes every
+    mof disjunct constant-false, so only the owner leg can authorize;
+    the mof deployment pins owner to the nobody zero key, so only the
+    mof legs can authorize (the owner leg fires iff the nobody key
+    signs — a disclosed residual no deployment holds). Both legs render
+    with the source parameters carried as typed script parameters
+    (PAS-26, valued per deployment from the sidecars
+    r32-batteries/CU-032.params.json
+    for the owner rows and r32-batteries/CU-032-mof.params.json for the
+    multisig rows): key selection stays at script configuration; no key
+    invented, no datum relocation (the retired r27 form relocated the
+    owner into the datum and was fail-open — superseded). The datum
+    stays unread (no datum binding) and the redeemer unconstrained (no
+    case dispatch): a pubkey/native address carries no datum and neither
+    wallet policy reads one. A non-spending purpose fails the
+    SpendingScript cast. Beyond the fixed 3-owner instance (n > 3, other
+    thresholds) the wider formula is not written; SignedBy reads
+    required-signers where the native script reads vkey witnesses
+    (stricter, fail-closed).
+
+    unit-id: CU-032-cardano-foundation-template-simple-walle
+    corpus-row: CC-0032
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+    source-sha256: 689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cu-032-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-032-cardano-foundation-template-simple-walle
+    (pinned pluc, default and -O1).
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
+    ADDENDUM 16) — owner-wallet leg and fixed-3-owner MOf leg combined
+    in one program over PaymentKeyHash/Integer parameters; compiles and
+    value-matches the source on all 7 owner rows (sidecar 1, mof
+    disjunct false throughout) and all 6 mof rows (sidecar 2, owner
+    disjunct false throughout) (r32-batteries/CU-032.json, pinned pluc,
+    default and -O1). The r32 sidecars left the other leg live in each
+    deployment (superseded r34).
+    lane l88 r34 (2026-11-26): B2 split (review r33 B2) — the union
+    template stays; the two pinned deployments are single-policy
+    (owner: required=4 kills the mof legs; mof: owner=nobody zero key
+    kills the owner leg but for its disclosed residual). Battery
+    r32-batteries/CU-032.json value-proves 9/9 owner rows (incl. the
+    o1+o2 and o1+o2+o3 cross-sign rejects) plus 8 mof rows (incl. the
+    o1-only cross-sign reject and one disclosed nobody-signs row) at
+    default and -O1 with the pinned pluc.
+*)
+program CardanoFoundationTemplateSimpleWallet;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; owner: PaymentKeyHash; o1: PaymentKeyHash; o2: PaymentKeyHash; o3: PaymentKeyHash; required: Integer;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, owner)
+    or (required <= 0)
+    or ((required <= 1) and (SignedBy(ctx.TxInfo, o1) or SignedBy(ctx.TxInfo, o2) or SignedBy(ctx.TxInfo, o3)))
+    or ((required <= 2) and ((SignedBy(ctx.TxInfo, o1) and SignedBy(ctx.TxInfo, o2))
+                         or (SignedBy(ctx.TxInfo, o1) and SignedBy(ctx.TxInfo, o3))
+                         or (SignedBy(ctx.TxInfo, o2) and SignedBy(ctx.TxInfo, o3))))
+    or ((required <= 3) and SignedBy(ctx.TxInfo, o1) and SignedBy(ctx.TxInfo, o2) and SignedBy(ctx.TxInfo, o3)));
+  accept
+end.

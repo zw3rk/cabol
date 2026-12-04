@@ -1,0 +1,14 @@
+battery: /tmp/r31-spot/CU-031-cardano-foundation-template-simple-walle-spot.json
+unit: CU-031-cardano-foundation-template-simple-walle  corpus-row: CC-0031
+oracle: {"commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Withdraw (unconditional owner-only sweep, funds.ak:75) covers every owner-signed flow; ExecuteTx intent machinery (funds.ak:34-71) inexpressible, Withdraw admits the same flows", "path": "simple-wallet/onchain/aiken/validators/funds.ak", "repo": "cardano-foundation/cardano-templates"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row spot-reject-nearmiss-owner  expect=reject
+  why: source rejects: signer 11..10 is not the datum owner 11..11 (Withdraw fails; ExecuteTx owner leg fails, funds.ak:34-75); not among child rows (child tested unsigned, 22..22 non-owner)
+  default=reject o1=reject OK
+rows_tested=1 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

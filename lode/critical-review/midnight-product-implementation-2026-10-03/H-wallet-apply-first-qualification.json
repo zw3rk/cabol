@@ -1,0 +1,111 @@
+{
+  "format": "cabol-midnight-wallet-apply-measurement-qualification",
+  "version": 1,
+  "status": "numeric-observation-complete-wallet-incomplete-interpretation-review-pending",
+  "hypothesis": "WALLET-APPLY-HELPER-SHARE-1",
+  "executionSourceHead": "b5a6603d05a2e5b3a19cbd743517bb01adf4b821",
+  "helperSha256": {
+    "scripts/test/midnight_wallet_sync_metrics.mjs": "aa4128260cc7caf8cc6f6b3337e7be1810ff206526dd33695cc2687ee6c59efc",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs": "c7a4bc2863ebcc05faf6d55befaa3371d19b2936a260868f2d2f27b17ddc26ba",
+    "scripts/test/midnight_wallet_apply_metrics.mjs": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03"
+  },
+  "wrapperSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+  "terminalExecSession": 17134,
+  "publicationExitCode": 0,
+  "makeExitCode": 2,
+  "elapsedSeconds": 188.355,
+  "finished": true,
+  "controllerFailure": false,
+  "ownedGroup": 83911,
+  "ownedGroupAbsent": true,
+  "nativeOomSignature": false,
+  "numericStreamsValid": true,
+  "pairingValid": true,
+  "complete": false,
+  "rows": {
+    "base": 112,
+    "pipeline": 80,
+    "apply": 79
+  },
+  "pairedSamples": 78,
+  "heapPeakBytes": 1109962888,
+  "operationSeconds": 180,
+  "outerSeconds": 210,
+  "controllerEmergencyCapSeconds": 240,
+  "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+  "sourceHashes": [
+    "49a9ef852f1714669d18134bcae885526948acf483a8a42268664e5181a94a2c",
+    "aed823dedc6bc885badfc7c86ae69f87ff5845231d81f868399078097e0fb0ca",
+    "deffa9157d9eb70fc5dd5e86157146f885b5758b604726fe622cb8429dad6ed9"
+  ],
+  "records": {
+    "observation": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-first-observation.json",
+      "sha256": "1dbdbd909801f4149881d7476385c402d4f993376acea01596fc397a2b4ba961",
+      "bytes": 385387
+    },
+    "base": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-first-base.jsonl",
+      "sha256": "808308476711ac5e28399faa6cbe2b0540fd1cdb0a63ab2a96e47fd013fa25ff",
+      "bytes": 92034
+    },
+    "pipeline": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-first-pipeline.jsonl",
+      "sha256": "f14fa00df1168bbfb0dea9c4a00670250ded3efb2f1d3bf5d641245e7f8e999a",
+      "bytes": 125392
+    },
+    "apply": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-first-apply.jsonl",
+      "sha256": "3bc6589dc98f0847fd69f9fc7c950bf542cb2bd62dc955fa1e5c3bd88426c5b6",
+      "bytes": 29342
+    }
+  },
+  "lanes": [
+    {
+      "lane": "shielded",
+      "uniqueActiveEpochThroughout": true,
+      "matchedHelperReplayCounts": true,
+      "windowStartBaseElapsedMs": 2087.465916,
+      "windowEndBaseElapsedMs": 178706.919875,
+      "deltaOuterApplyMs": 63761.48740300024,
+      "deltaInnerHelperMs": 63736.33611800022,
+      "deltaHelperCalls": 800,
+      "deltaOuterApplyCalls": 800,
+      "deltaHelperShare": 0.9996055411185587,
+      "hypothesisThreshold": 0.8,
+      "hypothesisSupported": true,
+      "lastReceived": 35722,
+      "lastDecoded": 7998,
+      "lastReceivedMinusDecoded": 27724,
+      "lastHelperCalls": 800
+    },
+    {
+      "lane": "dust",
+      "uniqueActiveEpochThroughout": true,
+      "matchedHelperReplayCounts": true,
+      "windowStartBaseElapsedMs": 2087.465916,
+      "windowEndBaseElapsedMs": 178706.919875,
+      "deltaOuterApplyMs": 66444.18428100004,
+      "deltaInnerHelperMs": 66412.66007999989,
+      "deltaHelperCalls": 799,
+      "deltaOuterApplyCalls": 799,
+      "deltaHelperShare": 0.9995255536456459,
+      "hypothesisThreshold": 0.8,
+      "hypothesisSupported": true,
+      "lastReceived": 113331,
+      "lastDecoded": 7986,
+      "lastReceivedMinusDecoded": 105345,
+      "lastHelperCalls": 799
+    }
+  ],
+  "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 240 python3 -B /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-apply-metrics.py --execute",
+  "loadPreflight": "Reviewed wrapper enforces five-minute load below40; exact launch value not captured.",
+  "limits": [
+    "Delta timing window uses paired first and last samples; no cumulative counter is presented as a rate. Nested spans exclude argument preparation and include observer clock/Reflect dispatch overhead.",
+    "Measured helper elapsed time is not unique CPU time or allocation ownership. No root cause for overall wallet memory use or incomplete sync is established.",
+    "No performance fix occurred between prior pipeline observation and this inner-helper observation. Added probes and host contention prevent cross-run performance-improvement claims.",
+    "All3 streams are provisional; fixed CLI complete:true/codeCOMPLETE and Make0 after cleanup are authoritative. Publication exit0 does not mean wallet completion.",
+    "Native stderr remains private and was never opened, copied or hashed by this archival step. Only typed numeric/closed-schema rows and fixed public code/source hashes are archived.",
+    "Fresh read-only preprod sync only; no proof,balance,sign,funding or transaction. Funding remains unverified."
+  ]
+}

@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-005-cardano-foundation-template-auction-aike.prefail.log
+unit: CU-005-cardano-foundation-template-auction-aike  corpus-row: CC-0005
+oracle: {"blob_sha": "3ebda981da467679191e6cd00028670f13f3906f", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend BID/WITHDRAW/END; END settles only with expiry passed, continuing-output + seller-payment checks (auction.ak:210-238); BID needs higher bid + bidder sig (auction.ak:160-162); WITHDRAW always fails (auction.ak:179); PRE-GAP form battery", "path": "auction/onchain/aiken/validators/auction.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_111_29058
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-settle-teaching-ctx  expect=reject
+  why: PROBE fail-open: artifact guards (expiry 1000>500, seller signs) pass so artifact ACCEPTS; source END rejects: teaching outputs pay 5 lovelace to bb, not the seller >= highest_bid settlement the source requires (auction.ak:227-228)
+  default=accept o1=accept MISMATCH
+row reject-settle-early  expect=reject
+  why: source rejects: valid_after fence (lower 100 <= exp 500) (auction.ak:210); artifact rejects: from > expiration fails
+  default=reject o1=reject OK
+row reject-settle-unsigned  expect=reject
+  why: source rejects: no seller participation on a seller-paid settlement (auction.ak:214); artifact rejects: seller not in signatories
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-settle-teaching-ctx mismatch (default=accept o1=accept)

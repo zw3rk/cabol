@@ -1,0 +1,205 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROPOSAL-VALIDATOR-WEIGHTED.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-24".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 5 v4 — stake-weighted governance variant of
+      * proposal_validator.cabol (v3).
+      *
+      * Differences from v3:
+      *   - Redeemer carries VOTE-STAKE (integer weight) and
+      *     STAKE-SIG (64-byte ed25519 sig over a stake
+      *     attestation).
+      *   - HANDLE-VOTE additionally verifies the stake admin
+      *     signed sha256(PROPOSAL-ID || VOTER-PKH ||
+      *     INTEGER-TO-BYTESTRING(TRUE, 8, VOTE-STAKE)). The
+      *     admin's pubkey is hardcoded as WS-STAKE-ADMIN-PK.
+      *   - FOR / AGAINST tallies accumulate by VOTE-STAKE
+      *     rather than 1.
+      *   - Vote-receipt NFT requirement (from v3) preserved.
+      *   - State transitions QUEUE / EXECUTE / EXPIRE unchanged.
+      *
+      * Real production would source the admin pubkey + the
+      * stake mapping from an on-chain snapshot UTxO that
+      * governance maintains (via SELECT REFERENCE-INPUT).
+      * For demo: the admin pubkey is hardcoded and the test
+      * fixture pre-signs the (proposal, voter, stake) tuple
+      * via PyNaCl.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT PROP-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "babababababababababababababababababababababababababababa".
+           SELECT VOTE-RECEIPT-POLICY ASSIGN TO
+               SCRIPT-HASH
+               "aabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccdd".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-STATE-CONST.
+           05 WS-STATE-VOTING    PIC 9(1) VALUE 0.
+           05 WS-STATE-QUEUED    PIC 9(1) VALUE 1.
+           05 WS-STATE-EXECUTED  PIC 9(1) VALUE 2.
+           05 WS-STATE-DEFEATED  PIC 9(1) VALUE 3.
+           05 WS-STATE-EXPIRED   PIC 9(1) VALUE 4.
+       01 WS-VOTES.
+           05 WS-NEW-FOR         PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-NEW-AGAINST     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VOTE-NFT.
+           05 WS-NFT-CONCAT      PIC X(56) VALUE SPACES.
+           05 WS-NFT-NAME        PIC X(32) VALUE SPACES.
+           05 WS-NFT-MINT-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-STAKE-AUTH.
+      *    Admin ed25519 pubkey, seed 0x77 × 32.
+           05 WS-STAKE-ADMIN-PK  PIC X(32) VALUE
+               x"c853ad0f0cd2b619aea92ceec4fd56a24d6499d584ce79
+                 257e45cfd8139b60a7".
+           05 WS-STAKE-CACHE     PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-STAKE-BS        PIC X(8)  VALUE SPACES.
+           05 WS-STAKE-CONCAT1   PIC X(56) VALUE SPACES.
+           05 WS-STAKE-CONCAT2   PIC X(64) VALUE SPACES.
+           05 WS-ATTESTATION     PIC X(32) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 PROP-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 PROP-REDEEMER.
+           10 ACTION-TAG         PIC 9(1).
+              88 ACTION-VOTE        VALUE 0.
+              88 ACTION-QUEUE       VALUE 1.
+              88 ACTION-EXECUTE     VALUE 2.
+              88 ACTION-EXPIRE      VALUE 3.
+           10 VOTE-CHOICE        PIC 9(1).
+              88 CHOICE-FOR         VALUE 0.
+              88 CHOICE-AGAINST     VALUE 1.
+           10 VOTER-PKH          PIC X(28).
+           10 VOTE-STAKE         PIC S9(18) USAGE COMP-5.
+           10 STAKE-SIG          PIC X(64).
+      *
+       05 SCRIPT-INFO.
+
+       10 PROP-DATUM.
+           15 PROPOSAL-ID        PIC X(28).
+           15 PROPOSER-PKH       PIC X(28).
+           15 PROP-STATE         PIC 9(1).
+              88 ST-VOTING          VALUE 0.
+              88 ST-QUEUED          VALUE 1.
+              88 ST-EXECUTED        VALUE 2.
+              88 ST-DEFEATED        VALUE 3.
+              88 ST-EXPIRED         VALUE 4.
+           15 FOR-VOTES          PIC S9(18) USAGE COMP-5.
+           15 AGAINST-VOTES      PIC S9(18) USAGE COMP-5.
+           15 VOTING-DEADLINE    PIC S9(18) USAGE COMP-5.
+           15 EXECUTE-AFTER      PIC S9(18) USAGE COMP-5.
+           15 EXECUTE-BEFORE     PIC S9(18) USAGE COMP-5.
+           15 PAYLOAD-HASH       PIC X(32).
+      *
+       PROCEDURE DIVISION.
+       DISPATCH.
+           MOVE FOR-VOTES     TO WS-NEW-FOR.
+           MOVE AGAINST-VOTES TO WS-NEW-AGAINST.
+      *
+           EVALUATE TRUE
+              WHEN ACTION-VOTE       PERFORM HANDLE-VOTE
+              WHEN ACTION-QUEUE      PERFORM HANDLE-QUEUE
+              WHEN ACTION-EXECUTE    PERFORM HANDLE-EXECUTE
+              WHEN ACTION-EXPIRE     PERFORM HANDLE-EXPIRE
+              WHEN OTHER REJECT BECAUSE "unknown proposal action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      * --- VOTE (weighted) -------------------------------------------
+       HANDLE-VOTE.
+           IF NOT ST-VOTING
+              REJECT BECAUSE "proposal not in VOTING state"
+           END-IF.
+           VALIDATE TIME-RANGE IS BEFORE VOTING-DEADLINE.
+           VALIDATE SIGNATURE OF VOTER-PKH.
+      *
+      *    Vote-receipt NFT (from v3).
+           MOVE FUNCTION APPEND-BYTESTRING(PROPOSAL-ID, VOTER-PKH)
+              TO WS-NFT-CONCAT.
+           MOVE FUNCTION SHA-256(WS-NFT-CONCAT) TO WS-NFT-NAME.
+           CALL "value-of-mint-asset"
+              USING VOTE-RECEIPT-POLICY WS-NFT-NAME
+              RETURNING WS-NFT-MINT-AMT.
+           IF WS-NFT-MINT-AMT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "vote-receipt NFT not minted for this voter"
+           END-IF.
+      *
+      *    Stake attestation: sha256(PROPOSAL-ID || VOTER-PKH ||
+      *    8-byte-BE VOTE-STAKE) must be signed by the stake admin.
+           MOVE VOTE-STAKE TO WS-STAKE-CACHE.
+           IF WS-STAKE-CACHE IS NOT GREATER THAN 0
+              REJECT BECAUSE "vote stake must be positive"
+           END-IF.
+           MOVE FUNCTION INTEGER-TO-BYTESTRING(
+                  TRUE, 8, WS-STAKE-CACHE) TO WS-STAKE-BS.
+           MOVE FUNCTION APPEND-BYTESTRING(PROPOSAL-ID, VOTER-PKH)
+              TO WS-STAKE-CONCAT1.
+           MOVE FUNCTION APPEND-BYTESTRING(
+                  WS-STAKE-CONCAT1, WS-STAKE-BS) TO WS-STAKE-CONCAT2.
+           MOVE FUNCTION SHA-256(WS-STAKE-CONCAT2) TO WS-ATTESTATION.
+           IF FUNCTION VERIFY-ED25519-SIGNATURE(
+                  WS-STAKE-ADMIN-PK, WS-ATTESTATION, STAKE-SIG)
+                  IS EQUAL TO FALSE
+              REJECT BECAUSE "stake attestation signature invalid"
+           END-IF.
+      *
+      *    Weight = stake (not 1).
+           IF CHOICE-FOR
+              ADD WS-STAKE-CACHE TO WS-NEW-FOR
+           ELSE
+              ADD WS-STAKE-CACHE TO WS-NEW-AGAINST
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+              REPLACING PROP-STATE BY WS-STATE-VOTING
+                        FOR-VOTES BY WS-NEW-FOR
+                        AGAINST-VOTES BY WS-NEW-AGAINST.
+      *
+      * --- QUEUE / EXECUTE / EXPIRE ---------------------------------
+       HANDLE-QUEUE.
+           IF NOT ST-VOTING
+              REJECT BECAUSE "proposal not in VOTING state"
+           END-IF.
+           VALIDATE TIME-RANGE IS AFTER VOTING-DEADLINE.
+           IF FOR-VOTES IS GREATER THAN AGAINST-VOTES
+              ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT
+              ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+                 REPLACING PROP-STATE BY WS-STATE-QUEUED
+           ELSE
+              ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT
+              ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+                 REPLACING PROP-STATE BY WS-STATE-DEFEATED
+           END-IF.
+      *
+       HANDLE-EXECUTE.
+           IF NOT ST-QUEUED
+              REJECT BECAUSE "proposal not in QUEUED state"
+           END-IF.
+           VALIDATE TIME-RANGE IS AFTER EXECUTE-AFTER.
+           VALIDATE TIME-RANGE IS BEFORE EXECUTE-BEFORE.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+              REPLACING PROP-STATE BY WS-STATE-EXECUTED.
+      *
+       HANDLE-EXPIRE.
+           IF NOT ST-QUEUED
+              REJECT BECAUSE "proposal not in QUEUED state"
+           END-IF.
+           VALIDATE TIME-RANGE IS AFTER EXECUTE-BEFORE.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH PROP-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM PROP-DATUM
+              REPLACING PROP-STATE BY WS-STATE-EXPIRED.
+
+       END CONTRACT PROPOSAL-VALIDATOR-WEIGHTED.

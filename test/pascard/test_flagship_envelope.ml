@@ -1,0 +1,509 @@
+open OUnit2
+
+module E = Cabol_pascard.Flagship_envelope
+module Fixture = Cabol_kernel.Sc_fixture
+module Arts = Cabol_backend.Backend_artifacts
+module U = Cabol_uplc.Uplc_ast
+
+let fixture_data fixture ~signatories ~validity_lower ~outputs =
+  Fixture.to_script_context_data ~signatories ~validity_lower
+    ~output_addrs:outputs fixture
+
+(* FAM-2 (user decision 2026-11-03): the flagship sources declare frozen
+   keys, so vectors that must match carry the decoded bytes. *)
+let decode_flag_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let key_ben =
+  decode_flag_hex
+    "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+
+let fc01_accept_data () =
+  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_ben ]
+    ~validity_lower:1000 ~outputs:[ (key_ben, 40) ]
+
+let contains text needle =
+  let rec loop index =
+    if index + String.length needle > String.length text then false
+    else if String.sub text index (String.length needle) = needle then true
+    else loop (index + 1)
+  in
+  if String.length needle = 0 then true else loop 0
+
+(* Lane 88 r22: [source] is a canonical flagship source — an
+   older-route program. The public route refuses it with exactly the
+   single located retirement diagnostic and no artifact. *)
+let retired_code = "PASC-SURFACE-RETIRED"
+
+let retired_message =
+  "older PasCard surface is not supported; write the locked surface \
+   instead: `uses PlutusV3;` with `plutus v3;`, typed `params`, and entry \
+   casts - see examples/pascard/README.md for the supported shape"
+
+let assert_public_retires ~label source =
+  let outcome = Cabol_pascard.Pascard.compile_source source in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    outcome.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      outcome.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one Error") ~printer:string_of_int 1
+    (List.length errors);
+  let d = List.hd errors in
+  assert_equal ~msg:(label ^ ": code") ~printer:(fun s -> s) retired_code
+    d.Cabol_backend.Diagnostic.code;
+  assert_equal ~msg:(label ^ ": message") ~printer:(fun s -> s)
+    retired_message d.Cabol_backend.Diagnostic.message;
+  (match d.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": retirement unlocated")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line_start") 1
+        loc.Cabol_backend.Diagnostic.line_start;
+      assert_equal ~msg:(label ^ ": line_end") 1
+        loc.Cabol_backend.Diagnostic.line_end;
+      assert_equal ~msg:(label ^ ": col_start") 1
+        loc.Cabol_backend.Diagnostic.col_start;
+      assert_equal ~msg:(label ^ ": col_end") 2
+        loc.Cabol_backend.Diagnostic.col_end)
+
+let existing_path paths =
+  let rec find = function
+    | [] -> assert_failure "fake PluC fixture is unavailable"
+    | path :: rest -> if Sys.file_exists path then path else find rest
+  in
+  find paths
+
+let fake_pluc =
+  let executable_dir =
+    match Array.to_list Sys.argv with
+    | executable :: _ -> Filename.dirname executable
+    | [] -> "."
+  in
+  existing_path
+    [ Filename.concat executable_dir "fake_pluc.sh";
+      "fake_pluc.sh";
+      "test/pascard/fake_pluc.sh" ]
+
+let fake_input ?pid_file mode =
+  match pid_file with
+  | Some path -> mode ^ "\n" ^ path ^ "\n"
+  | None -> mode ^ "\n"
+
+let test_fc01_accept_reject _ =
+  (* Lane 88 r22: the canonical FC01 source is an older-route program —
+     the public route retires it (no native measure). *)
+  assert_public_retires ~label:"FC01-accept" E.fc01_source;
+  assert_public_retires ~label:"FC01-reject" E.fc01_source
+
+let test_fc03_accept_reject _ =
+  (* Lane 88 r22: the canonical FC03 source retires on the public route. *)
+  assert_public_retires ~label:"FC03-accept" E.fc03_source;
+  assert_public_retires ~label:"FC03-reject" E.fc03_source
+
+let test_fc01_public_direct_source_map_honesty _ =
+  (* Lane 88 r22: the public route retires the canonical FC01 source,
+     so no artifact (and no source map) exists. *)
+  assert_public_retires ~label:"FC01" E.fc01_source
+
+let test_fc03_public_direct_source_map_honesty _ =
+  (* Lane 88 r22: the public route retires the canonical FC03 source,
+     so no artifact (and no source map) exists. *)
+  assert_public_retires ~label:"FC03" E.fc03_source
+
+(* Lane 88 r22 pass-2: the Menhir parser AST-shape legs and the Lower plan
+   legs above pinned the retired route (Pascard_legacy_regression Parse
+   shapes, Ast.Seq/Require_cardano shapes, Lower Scalar/Threshold plans)
+   and were removed with it — no locked twin (GAP: canonical AST shapes). *)
+
+let test_native_artifact_and_sizes _ =
+  (* Lane 88 r22: the canonical flagship sources retire on the public
+     route — no native artifact, metrics, costs or source maps. *)
+  assert_public_retires ~label:"FC01-artifact" E.fc01_source;
+  assert_public_retires ~label:"FC03-artifact" E.fc03_source
+
+let test_fc05_unavailable _ =
+  let report = E.unavailable_fc05 ~scenario:"FC05-native-unavailable" in
+  match report with
+  | E.Native_report _ -> assert_failure "FC05 unexpectedly has a native artifact"
+  | E.Unavailable_report report ->
+      assert_equal E.Fc05 report.flagship;
+      assert_bool "FC05 stable gap" (String.length report.reason > 0);
+      let json = E.to_json (E.Unavailable_report report) in
+      let contains needle =
+        let rec loop index =
+          if index + String.length needle > String.length json then false
+          else if String.sub json index (String.length needle) = needle then true
+          else loop (index + 1)
+        in
+        loop 0
+      in
+      assert_bool "FC05 artifact absent" (contains "\"artifact\":null");
+      assert_bool "FC05 cost absent" (contains "\"cost\":null");
+      assert_bool "FC05 ceilings absent" (contains "\"ceilings\":null")
+
+let test_source_map_validation _ =
+  let valid =
+    "{\"version\":3,\"sources\":[\"canonical.pascal\"],\"names\":[\"accept\"],\"mappings\":\"AAAA;AACA\"}"
+  in
+  (match E.validate_source_map_v3 valid with
+  | Error message -> assert_failure message
+  | Ok metrics ->
+      assert_equal 2 metrics.decoded_vlq_segments;
+      assert_equal 1 metrics.source_count;
+      assert_equal 1 metrics.name_count;
+      assert_bool "map bytes positive" (metrics.byte_count > 0));
+  (match E.validate_source_map_v3 "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"AAA\"}" with
+  | Ok _ -> assert_failure "malformed VLQ arity accepted"
+  | Error _ -> ());
+  (match E.validate_source_map_v3 "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"!\"}" with
+  | Ok _ -> assert_failure "malformed VLQ character accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"AAAA\"}"
+   with
+  | Ok _ -> assert_failure "source index outside sources accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"\"}"
+   with
+  | Ok _ -> assert_failure "empty source map accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[\"s\"],\"names\":[],\"mappings\":\"ADAA\"}"
+   with
+  | Ok _ -> assert_failure "negative source index accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[\"s\"],\"names\":[\"n\"],\"mappings\":\"AAAAC\"}"
+   with
+  | Ok _ -> assert_failure "name index outside names accepted"
+  | Error _ -> ());
+  (match
+     E.validate_source_map_v3
+       "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"zzzzzzzA\"}"
+   with
+  | Ok _ -> assert_failure "overflow VLQ accepted"
+  | Error _ -> ())
+
+(* Lane 88 r22 pass-2 (c): the envelope inspect/admit verdicts below ran on
+   an artifact from the internal canonical route. The verdicts exist only
+   here, so the source moves to locked spelling (verbatim FC00 always-accept
+   port bytes) through the locked API; every verdict assertion is unchanged. *)
+let locked_envelope_source = String.concat "\n" [
+  "program FamilyAlwaysAccept;";
+  "uses PlutusV3;";
+  "plutus v3;";
+  "params ctx: PlutusV3.ScriptContext;";
+  "";
+  "var";
+  "  SpendScript: PlutusV3.SpendingScript;";
+  "";
+  "begin";
+  "  SpendScript :=";
+  "    ctx.ScriptInfo as PlutusV3.SpendingScript;";
+  "";
+  "  accept";
+  "end."; ""]
+
+let locked_envelope_artifact label =
+  let outcome = Cabol_pascard.Pascard.compile_source locked_envelope_source in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ ": locked source did not compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               outcome.Cabol_backend.Compile.diagnostics))
+
+let test_missing_artifact_fields _ =
+  let artifact = locked_envelope_artifact "locked source" in
+      let missing : Arts.t =
+        {
+          artifact with
+          uplc_compact_text = None;
+          source_map_v3 = None;
+        }
+      in
+      match E.inspect_artifact missing with
+      | metrics ->
+          (match metrics.compact_text_bytes with
+          | E.Unavailable_bytes reason -> assert_bool "compact reason" (String.length reason > 0)
+          | E.Measured_bytes _ -> assert_failure "absent compact text measured");
+          (match metrics.source_map with
+          | E.Source_map_unavailable reason -> assert_bool "map reason" (String.length reason > 0)
+          | _ -> assert_failure "absent source map not unavailable")
+
+let test_malformed_present_map_admission _ =
+  let artifact = locked_envelope_artifact "locked source" in
+      let malformed : Arts.t =
+        { artifact with
+          source_map_v3 =
+            Some "{\"version\":3,\"sources\":[],\"names\":[],\"mappings\":\"AAAA\"}" }
+      in
+      let inspected = E.inspect_artifact malformed in
+      (match inspected.source_map with
+      | E.Source_map_invalid _ -> ()
+      | _ -> assert_failure "malformed present map was not marked invalid");
+      (match E.admit_artifact inspected with
+      | Error reason -> assert_bool "admission reason" (contains reason "malformed")
+      | Ok () -> assert_failure "malformed present map admitted")
+
+let test_non_native_and_ceiling_api _ =
+  (match
+     E.measure ~flagship:E.Fc01 ~scenario:"mismatch" ~expected:E.Accept
+       ~source:E.fc03_source ~fixture_data:(fc01_accept_data ())
+   with
+  | Ok _ -> assert_failure "mismatched source admitted as FC01"
+  | Error message -> assert_bool "mismatch reason" (String.length message > 0));
+  (match E.check_ceiling_status ~ceiling:1 (E.Measured_bytes 2) with
+  | E.Ceiling_exceeded { observed = 2; ceiling = 1 } -> ()
+  | _ -> assert_failure "ceiling exceedance not distinguished");
+  (match E.check_ceiling_status ~ceiling:1 (E.Unavailable_bytes "tool missing") with
+  | E.Ceiling_unavailable "tool missing" -> ()
+  | _ -> assert_failure "ceiling unavailability not distinguished")
+
+let test_pluc_runner_and_parsers _ =
+  (match E.parse_cost_line "noise\n({cpu: 123 | mem: 45})\n" with
+  | Some (123, 45) -> ()
+  | _ -> assert_failure "complete nonzero-exit cost line parser failed");
+  let invalid_lines =
+    [ "({cpu: 123junk | mem: 45})";
+      "prefix ({cpu: 123 | mem: 45})";
+      "({cpu: 123 | mem: 45}) trailing";
+      "({cpu:  | mem: 45})";
+      "({cpu: " ^ string_of_int max_int ^ "0 | mem: 45})" ]
+  in
+  List.iter
+    (fun line ->
+      match E.parse_cost_line line with
+      | None -> ()
+      | Some _ -> assert_failure ("invalid cost line accepted: " ^ line))
+    invalid_lines;
+  (match E.parse_cost_line "({cpu:123|mem:45})" with
+  | Some (123, 45) -> ()
+  | _ -> assert_failure "allowed cost whitespace grammar rejected");
+  (match
+     E.cost_with_data ~command:fake_pluc ~data:"(con data (con 0 []))"
+       (fake_input "cost-nonzero")
+   with
+  | E.Measured_cost { cpu = 7; memory = 8 } -> ()
+  | E.Measured_cost { cpu; memory } ->
+      assert_failure (Printf.sprintf "wrong stdout cost %d/%d" cpu memory)
+  | E.Uncosted reason -> assert_failure reason);
+  (match E.flat_encode ~command:"/definitely/missing/pluc" "program 1.1.0\n" with
+  | Ok _ -> assert_failure "missing pluc unexpectedly encoded"
+  | Error reason -> assert_bool "missing pluc reason" (String.length reason > 0));
+  (match
+     E.cost_with_data ~command:"/definitely/missing/pluc"
+       ~data:"(con data (con 0 []))" "program 1.1.0\n"
+  with
+  | E.Measured_cost _ -> assert_failure "missing pluc unexpectedly costed"
+  | E.Uncosted reason -> assert_bool "missing pluc cost reason" (String.length reason > 0));
+  (match E.flat_encode ~command:fake_pluc (fake_input "empty") with
+  | Ok _ -> assert_failure "empty flat output unexpectedly available"
+  | Error reason -> assert_bool "empty flat output unavailable" (contains reason "unavailable"));
+  (match
+     E.flat_encode ~command:fake_pluc ~timeout_seconds:0.03
+       (fake_input "timeout-term")
+   with
+  | Ok _ -> assert_failure "TERM timeout unexpectedly encoded"
+  | Error reason -> assert_bool "TERM timeout" (contains reason "timed out"));
+  let pid_file = Filename.temp_file "pascard_fake_pid_" ".txt" in
+  (* 0.5s (not 0.03s): the fake busy-loops forever, so any finite budget
+     still exercises the TERM-trapped -> KILL path, but the fake needs
+     time to read its input and record its PID before the kill lands
+     (0.03s raced the PID write under load). *)
+  let kill_result =
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:0.5
+      (fake_input ~pid_file "timeout-kill")
+  in
+  (match kill_result with
+  | Ok _ -> assert_failure "KILL timeout unexpectedly encoded"
+  | Error reason -> assert_bool ("KILL timeout: " ^ reason) (contains reason "signal"));
+  let pid_text = In_channel.with_open_text pid_file In_channel.input_all in
+  let pid =
+    match int_of_string_opt (String.trim pid_text) with
+    | Some pid -> pid
+    | None -> assert_failure "fake command did not record a PID"
+  in
+  (try
+     Unix.kill pid 0;
+     assert_failure "timed-out child was not reaped"
+   with Unix.Unix_error (Unix.ESRCH, _, _) -> ());
+  (try Sys.remove pid_file with Sys_error _ -> ());
+  (match E.flat_encode ~command:fake_pluc (fake_input "flood") with
+  | Ok _ -> assert_failure "stdout output cap was not enforced"
+  | Error reason -> assert_bool "stdout output cap" (contains reason "output limit"));
+  (match E.flat_encode ~command:fake_pluc (fake_input "flood-stderr") with
+  | Ok _ -> assert_failure "stderr output cap was not enforced"
+  | Error reason -> assert_bool "stderr output cap" (contains reason "output limit"));
+  (match
+     E.cost_with_data ~command:fake_pluc ~data:"(con data (con 0 []))"
+       (fake_input "cost-flood")
+   with
+  | E.Measured_cost _ -> assert_failure "cost output cap was not enforced"
+  | E.Uncosted reason -> assert_bool "cost output cap" (contains reason "output limit"));
+  (match
+     E.cost_with_data ~command:fake_pluc ~data:"(con data (con 0 []))"
+       (fake_input "cost-bad")
+   with
+  | E.Measured_cost _ -> assert_failure "malformed cost output was measured"
+  | E.Uncosted reason -> assert_bool "malformed cost reason" (String.length reason > 0))
+
+(* The 5.0s budgets below are safety nets, not the property under test: each
+   case asserts a specific outcome (encoded bytes, a named error, an output
+   cap), and the timeout only stops a hung fake. At 0.5s they raced under the
+   parallel load of a full `make test` and turned into spurious timeout
+   errors. The tests that assert timeouts actually fire use 0.03s and are
+   deliberately left alone. *)
+let test_validated_flat_runner _ =
+  let assert_validated mode expected =
+    match
+      E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:5.0
+        (fake_input mode)
+    with
+    | Ok bytes -> assert_equal expected (Bytes.to_string bytes)
+    | Error reason -> assert_failure (mode ^ " validation failed: " ^ reason)
+  in
+  assert_validated "flat" "flat-output";
+  (match E.flat_encode ~command:fake_pluc (fake_input "invalid") with
+  | Error reason -> assert_failure ("invalid candidate did not emit: " ^ reason)
+  | Ok bytes -> assert_bool "invalid candidate is nonempty" (Bytes.length bytes > 0));
+  let invalid_result () =
+    E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:5.0
+      (fake_input "invalid")
+  in
+  let invalid_a = invalid_result () in
+  let invalid_b = invalid_result () in
+  (match (invalid_a, invalid_b) with
+  | Error reason_a, Error reason_b ->
+      assert_equal reason_a reason_b;
+      assert_equal
+        "pluc flat validation failed (exit 1): Parse error: Extra data after program"
+        reason_a
+  | _ -> assert_failure "invalid nonempty candidate unexpectedly validated");
+  (match
+     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:0.03
+       (fake_input "validator-timeout")
+   with
+  | Ok _ -> assert_failure "validator timeout unexpectedly validated"
+  | Error reason -> assert_bool "validator timeout" (contains reason "timed out"));
+  (match
+     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:5.0
+       (fake_input "validator-flood")
+   with
+  | Ok _ -> assert_failure "validator stdout output cap was not enforced"
+  | Error reason -> assert_bool ("validator stdout output cap: " ^ reason) (contains reason "output limit"));
+  (match
+     E.flat_encode_validated ~command:fake_pluc ~timeout_seconds:5.0
+       (fake_input "validator-flood-stderr")
+   with
+  | Ok _ -> assert_failure "validator stderr output cap was not enforced"
+  | Error reason -> assert_bool ("validator stderr output cap: " ^ reason) (contains reason "output limit"));
+  (match
+     E.flat_encode_validated ~command:"/definitely/missing/pluc" "program 1.1.0\n"
+   with
+  | Ok _ -> assert_failure "missing validator command unexpectedly validated"
+  | Error reason ->
+      assert_bool "missing validator command is actionable" (contains reason "unavailable");
+      assert_bool "missing validator command identifies Flat" (contains reason "flat"));
+  assert_validated "flat" "flat-output"
+
+let test_timeout_normalization _ =
+  let started = Unix.gettimeofday () in
+  let infinity_result =
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:Float.infinity
+      (fake_input "flat")
+  in
+  let infinity_elapsed = Unix.gettimeofday () -. started in
+  (match infinity_result with
+  | Ok output -> assert_equal "flat-output" (Bytes.to_string output)
+  | Error reason -> assert_failure ("infinity timeout was not usable: " ^ reason));
+  assert_bool "infinity timeout test completed promptly" (infinity_elapsed < 1.0);
+  let started = Unix.gettimeofday () in
+  let nan_result =
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:Float.nan
+      (fake_input "timeout-term")
+  in
+  let nan_elapsed = Unix.gettimeofday () -. started in
+  (match nan_result with
+  | Ok _ -> assert_failure "NaN timeout unexpectedly encoded"
+  | Error reason -> assert_bool "NaN timeout" (contains reason "timed out"));
+  assert_bool "NaN timeout test completed promptly" (nan_elapsed < 1.0);
+  let started = Unix.gettimeofday () in
+  let huge_result =
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:1e300
+      (fake_input "flat")
+  in
+  let huge_elapsed = Unix.gettimeofday () -. started in
+  (match huge_result with
+  | Ok output -> assert_equal "flat-output" (Bytes.to_string output)
+  | Error reason -> assert_failure ("huge timeout was not clamped safely: " ^ reason));
+  assert_bool "huge timeout test completed promptly" (huge_elapsed < 1.0)
+
+let test_configured_timeout_above_retired_clamp _ =
+  (* adv0821 S7 / DEBT-SURF2 clamp wave: the runner used to hard-clamp every
+     caller timeout to 5.0s while [measurement_tools] has defaulted to 20.0s
+     since 2026-08-17 — every pluc budget was silently cut to 5s. The fake
+     finishes just past the retired ceiling (5.5s); a 10s budget must now be
+     respected and the encode must succeed. Under the old clamp this was
+     killed at 5.0s and reported "timed out". *)
+  match
+    E.flat_encode ~command:fake_pluc ~timeout_seconds:10.0
+      (fake_input "sleep-flat")
+  with
+  | Ok bytes ->
+      assert_equal ~msg:"budget above the retired 5s clamp is respected"
+        "flat-output" (Bytes.to_string bytes)
+  | Error reason ->
+      assert_failure ("configured timeout was clamped away: " ^ reason)
+
+let test_deterministic_rendering _ =
+  (* Lane 88 r22: both refusals are the same single diagnostic —
+     determinism pins the repeated retirement rendering. *)
+  let diagnostics_of label =
+    let outcome = Cabol_pascard.Pascard.compile_source E.fc03_source in
+    match outcome.Cabol_backend.Compile.artifacts with
+    | Some _ -> assert_failure (label ^ ": retired source must not compile")
+    | None ->
+        String.concat "\n"
+          (List.map Cabol_backend.Diagnostic.to_string
+             outcome.Cabol_backend.Compile.diagnostics)
+  in
+  let text_a = diagnostics_of "FC03\\nquote\"" in
+  let text_b = diagnostics_of "FC03\\nquote\"" in
+  assert_bool "retirement rendering is deterministic" (String.length text_a > 0);
+  assert_equal text_a text_b
+
+let suite =
+  "flagship-envelope"
+  >::: [
+         "FC01 retired" >:: test_fc01_accept_reject;
+         "FC03 retired" >:: test_fc03_accept_reject;
+         "FC01 public/direct retires" >:: test_fc01_public_direct_source_map_honesty;
+         "FC03 public/direct retires" >:: test_fc03_public_direct_source_map_honesty;
+         "native artifact retired" >:: test_native_artifact_and_sizes;
+         "FC05 unavailable" >:: test_fc05_unavailable;
+         "source map validation" >:: test_source_map_validation;
+         "missing artifact fields" >:: test_missing_artifact_fields;
+         "malformed present map admission" >:: test_malformed_present_map_admission;
+         "non-native and ceilings" >:: test_non_native_and_ceiling_api;
+         "pluc runner and parsers" >:: test_pluc_runner_and_parsers;
+         "validated Flat runner" >:: test_validated_flat_runner;
+         "timeout normalization" >:: test_timeout_normalization;
+         "configured timeout above retired 5s clamp"
+         >:: test_configured_timeout_above_retired_clamp;
+         "deterministic retirement rendering" >:: test_deterministic_rendering;
+       ]
+
+let () = run_test_tt_main suite

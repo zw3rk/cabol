@@ -1,0 +1,10 @@
+battery: /tmp/r31-batch-06/corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-097.json
+unit: CU-097-mesh-swap  corpus-row: CC-0097
+oracle: {"repo": "MeshJS/mesh", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "path": "packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak", "note": "spend swap.ak v2 Cancel/Swap; artifact reads datum key initiator the declared SwapDatum does not declare (KRD-06), check refuses located"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2826 line 88, column 39-line 88, column 49: unknown datum key `initiator`: the declared datum type SwapDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

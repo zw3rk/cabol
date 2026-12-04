@@ -1,0 +1,3 @@
+{"sourceHead": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52", "fiveMinuteLoad": 36.310546875, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=10s", "120", "dune", "runtest", "-j1", "test/midnight_product/timings"], "startedUtc": "2026-10-04T02:07:00.550870+00:00"}
+phase timings: 4 checks passed
+{"phase": "terminal", "sourceHead": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52", "exitCode": 0, "controllerFailure": false, "ownedPid": 57514, "ownedPgid": 57514, "ownedGroupAbsent": true, "elapsedSeconds": 3.872}

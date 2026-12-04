@@ -1,0 +1,154 @@
+{
+  "authority_base": "15f01615b962c0fb53c20926a8921881294911db",
+  "dispatch_base_rule": "the immutable integration tip accepted by the Stage 0 Astra gate",
+  "schema": "cabol.locked-surface-write-acl.v1",
+  "writers": {
+    "adabasic": {
+      "branch": "family/adabasic-locked-surface-20260914",
+      "first_package": "ADABASIC-SURFACE-R1",
+      "first_package_paths": [
+        "src/adabasic/dune",
+        "src/adabasic/syntax.ml",
+        "src/adabasic/syntax.mli",
+        "src/adabasic/syntax_ast.ml",
+        "src/adabasic/syntax_ast.mli",
+        "src/adabasic/syntax_expression_parser.ml",
+        "src/adabasic/syntax_expression_parser.mli",
+        "src/adabasic/syntax_format.ml",
+        "src/adabasic/syntax_format.mli",
+        "src/adabasic/syntax_parser.ml",
+        "src/adabasic/syntax_parser.mli",
+        "test/adabasic/dune",
+        "test/adabasic/test_a4h_fc01_locked_surface.ml"
+      ],
+      "new_paths": [
+        "test/adabasic/test_a4h_fc01_locked_surface.ml"
+      ],
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-adabasic-locked-surface-20260914"
+    },
+    "cabol": {
+      "branch": "family/cabol-locked-surface-20260914",
+      "first_package": "CABOL-SURFACE-R1",
+      "first_package_paths": [
+        "src/common/ast.ml",
+        "src/common/ast.mli",
+        "src/common/ast_pp.ml",
+        "src/common/ast_pp.mli",
+        "src/cps/field_analysis.ml",
+        "src/lsp/cabol_lsp_server.ml",
+        "src/lsp/lsp_inlay.ml",
+        "src/lsp/lsp_utils.ml",
+        "src/parser/dune",
+        "src/parser/error_report.ml",
+        "src/parser/hierarchy_builder.ml",
+        "src/parser/lexer.mll",
+        "src/parser/parse.ml",
+        "src/parser/parse.mli",
+        "src/parser/parser.mly",
+        "src/parser/syntax_helper.ml",
+        "src/test_set_debug.ml",
+        "src/validation/type_checker.ml",
+        "src/validation/validator.ml",
+        "test/dune",
+        "test/lsp/test_linkage_symbols.ml",
+        "test/reg_M1_M2_validator.ml",
+        "test/reg_locked_cabol_fc01.ml"
+      ],
+      "new_paths": [
+        "test/reg_locked_cabol_fc01.ml"
+      ],
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-cabol-locked-surface-20260914"
+    },
+    "cardalog": {
+      "branch": "family/cardalog-locked-surface-20260914",
+      "first_package": "CARDALOG-SURFACE-R1",
+      "first_package_paths": [
+        "src/cardalog/checked.ml",
+        "src/cardalog/checked.mli",
+        "src/cardalog/dune",
+        "src/cardalog/syntax.ml",
+        "src/cardalog/syntax.mli",
+        "test/cardalog/dune",
+        "test/cardalog/test_locked_fc01.ml"
+      ],
+      "new_paths": [
+        "test/cardalog/test_locked_fc01.ml"
+      ],
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-cardalog-locked-surface-20260914"
+    },
+    "controller": {
+      "branch": "integration/four-language-completion-20260908",
+      "first_package": "SUBSTRATE-ABI-R1",
+      "first_package_paths": [
+        "Makefile",
+        "src/backend/checked_boundary.ml",
+        "src/backend/checked_boundary.mli",
+        "src/backend/dune",
+        "src/common/ledger_v3.ml",
+        "src/common/ledger_v3.mli",
+        "src/common/plutus_v3.ml",
+        "src/common/plutus_v3.mli",
+        "src/kernel/dune",
+        "src/kernel/typed_boundary.ml",
+        "src/kernel/typed_boundary.mli",
+        "test/backend/dune",
+        "test/backend/test_checked_boundary.ml",
+        "test/family/dune",
+        "test/family/test_locked_fc01_vectors.ml",
+        "test/kernel/dune",
+        "test/kernel/test_locked_fc01_boundary.ml"
+      ],
+      "new_paths": [
+        "src/kernel/typed_boundary.ml",
+        "src/kernel/typed_boundary.mli",
+        "src/backend/checked_boundary.ml",
+        "src/backend/checked_boundary.mli",
+        "test/kernel/test_locked_fc01_boundary.ml",
+        "test/backend/test_checked_boundary.ml",
+        "test/family/test_locked_fc01_vectors.ml"
+      ],
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol"
+    },
+    "karda": {
+      "branch": "family/karda-locked-surface-20260914",
+      "first_package": "KARDA-SURFACE-R1",
+      "first_package_paths": [
+        "src/karda/dune",
+        "src/karda/syntax.ml",
+        "src/karda/syntax.mli",
+        "src/karda/typed.ml",
+        "src/karda/typed.mli",
+        "test/karda/dune",
+        "test/karda/test_locked_fc01.ml"
+      ],
+      "new_paths": [
+        "test/karda/test_locked_fc01.ml"
+      ],
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-karda-locked-surface-20260914"
+    },
+    "pascard": {
+      "branch": "family/pascard-locked-surface-20260914",
+      "first_package": "PASCARD-SURFACE-R1",
+      "first_package_paths": [
+        "test/pascard/legacy_regression/ast.ml",
+        "test/pascard/legacy_regression/ast.mli",
+        "src/pascard/dune",
+        "test/pascard/legacy_regression/lexer.mll",
+        "test/pascard/legacy_regression/parse_checked.ml",
+        "test/pascard/legacy_regression/parse_checked.mli",
+        "test/pascard/legacy_regression/parse_diag.ml",
+        "test/pascard/legacy_regression/parse_diag.mli",
+        "test/pascard/legacy_regression/parser.mly",
+        "test/pascard/legacy_regression/pretty.ml",
+        "src/pascard/surface_ast.ml",
+        "src/pascard/surface_ast.mli",
+        "test/pascard/dune",
+        "test/pascard/test_locked_fc01.ml"
+      ],
+      "new_paths": [
+        "test/pascard/test_locked_fc01.ml"
+      ],
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-pascard-locked-surface-20260914"
+    }
+  }
+}

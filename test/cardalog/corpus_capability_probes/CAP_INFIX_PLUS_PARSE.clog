@@ -1,0 +1,15 @@
+% CAP probe: infix '+' arithmetic expressions (covers CU-018 pay leg).
+% Attempts exactly the claimed feature: Total >= A + B with the sum computed inline.
+:- module(cap_infix_plus, [cap_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(cap_spend/1).
+
+cap_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    Total >= EscrowAmount + InitializationAmount.

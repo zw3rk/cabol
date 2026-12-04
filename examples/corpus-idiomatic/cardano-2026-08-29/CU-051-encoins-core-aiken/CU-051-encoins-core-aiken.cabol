@@ -1,0 +1,294 @@
+      * unit-id: CU-051-encoins-core-aiken
+      * corpus-row: CC-0051
+      * source-repo: encryptedcoins/encoins-core-aiken
+      * source-commit: 76f05275cf4bf9aae78916ce74a4f9826acabe0a
+      * source-path: validators/encoins.ak
+      * source-sha256: a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb
+      * license: MIT
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0051-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-051-ENCOINS.
+       AUTHOR. "W3-CU-0051-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the ENCOINS core Aiken minting
+      * policy (validators/encoins.ak, validator encoinsPolicyCheck,
+      * 65-166): the ENCOINS privacy-token mint gate. The redeemer
+      * carries a verifier-signed statement — ledger and change
+      * addresses, total fees, an ADA deposit and the token list to
+      * mint — and the policy checks the mint against that
+      * statement, a beacon token held at the ledger address,
+      * wallet/ledger value balance, an output-value ladder,
+      * protocol payment and unit quantities (conditions 0-7,
+      * imposed at 163-164).
+      *
+      * Source shapes (21-43): EncoinsPolicyParams = (Value,
+      * ByteArray) — beacon token and verifier public key; TxParams
+      * = (Address, Address, Int) — ledger address, change address,
+      * total fees; EncoinsInputOnChain = (Int, List<(ByteArray,
+      * Int)>) — ADA deposit and token list; EncoinsRedeemerOnChain
+      * = (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature),
+      * an Aiken 4-tuple that serialises as a Constr 0 record with
+      * four fields. hashRedeemer (40-43) is what the verifier
+      * signs: sha2_256(serialise_data((params, input, proofHash))),
+      * verified against the redeemer's signature with the verifier
+      * key (88).
+      *
+      * Subject choice (CBL-29): the source object carries the
+      * minting policy and a companion spending validator
+      * (ledgerValidatorCheck, 172-184) whose single leg requires a
+      * redeemer for Mint(policyId) in the tx redeemers map (180-183;
+      * its Void datum and redeemer are ignored). One LINKAGE
+      * boundary declares exactly one ScriptInfo constructor (LD-C3:
+      * MINTING-INFO TAG 0 is the one purpose declaration; no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04), so the
+      * spending validator cannot share this entry and is the
+      * dropped alternative: the minting side is the row's strongest
+      * on-chain policy (seven imposed conditions vs one map
+      * lookup), and a spending invocation rejects at the boundary
+      * decode. The spend side's leg is recorded here, not silenced
+      * — and it has no locked spelling either (a lookup in the
+      * TxInfo redeemers map keyed by the Mint purpose; CBL-25), so
+      * it could not have been rendered regardless.
+      *
+      * Validator parameters (CBL-30(3)): the minting policy's par
+      * (beacon, verifierPKH) has no locked construct and a
+      * minting policy has no datum to relocate parameters to.
+      * verifierPKH has a rendered consumer — condition 1's
+      * signature check — so it takes the disclosed-placeholder
+      * route (CU-084/CU-086 VALUE SPACES): WS-VERIFIER-PKH
+      * PIC X(32), the deployer substituting the real 32-byte
+      * key; no key literal is fabricated. The beacon Value
+      * parameter stays undeclared (the CU-048 precedent): its
+      * only consumers — cond2's beacon containment — are still
+      * recorded gaps, so declaring it would fabricate an unused
+      * deployment value.
+      *
+      * Translated subset (CBL-28(a); expressibility basis CBL-25:
+      * the shipped probe CALL table (src/cps/transform.ml) and
+      * the GRAMMAR section 6 FUNCTION catalogue (shipped in
+      * src/cps/transform_expr.ml) at the base pin, plus the
+      * CU-201 mint-census idiom — every source leg with a
+      * spelling is translated):
+      *   - The redeemer's destructuring shape (75) is stated by
+      *     the LINKAGE record below: Constr 0 four fields, TxParams
+      *     Constr 0 (two opaque Addresses, fees Int), EncoinsInput
+      *     Constr 0 (deposit Int, assets list), proof hash and
+      *     signature opaque (unbounded ByteArrays). Malformed
+      *     redeemers reject at the boundary (LD-C3 atomic check),
+      *     as the source's pattern match does.
+      *   - Condition 0's policies(vMint) == [encoinsSymb] leg
+      *     (84-85): a census of the minted value's policy entries
+      *     — exactly one entry and it must be this policy, bound
+      *     from the Minting purpose as CURRENT-POLICY-ID (73:
+      *     expect Mint(encoinsSymb) = context.purpose; the CU-020
+      *     binding note).
+      *   - Condition 1 (88): the verifier signature over the
+      *     redeemer statement. hashRedeemer (40-43) is
+      *     sha2_256(serialise_data((params, input, proofHash)));
+      *     Aiken serialises that 3-tuple as Constr 0 with three
+      *     fields — the same tuple encoding the LINKAGE declares
+      *     — so the FUNCTION chain (CONSTR-DATA + LIST-DATA +
+      *     SERIALISE-DATA + SHA2-256 + VERIFY-ED25519-SIGNATURE;
+      *     the CU-086 W1-accepted idiom, its review ruling R-2,
+      *     in the bank_11 nesting form) rebuilds the signed
+      *     payload byte-exactly; spelled in the procedure below.
+      *     VALIDATE SIGNATURE (the tx signatory set) would be a
+      *     semantic swap and is not used (CBL-17: the raw-payload
+      *     VERIFY-ED25519-SIGNATURE builtin is).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - Condition 0's actual == inputs leg (85): the minted
+      *     (name, quantity) list must equal the redeemer's list.
+      *     No list iteration or length intrinsic and no structural
+      *     list equality exist (CBL-25); value-of-mint-asset reads
+      *     per-(policy, name) quantities only and names cannot be
+      *     enumerated (the CU-023/CU-040 gap class, CU-020 banner).
+      *   - Condition 2 (92-100): some reference input at the
+      *     ledger address holds the beacon token. No
+      *     reference-input value probes and no whole-Address
+      *     equality exist (CBL-25); the beacon is an undeclarable
+      *     Value parameter. Not restated.
+      *   - Conditions 3-4 (127, 130): wallet/ledger balance —
+      *     vIn == merge(vOut, ...) over the tx inputs and outputs
+      *     at the ledger address (103-124), where the ledger mode
+      *     adds the minted value and the per-token deposits
+      *     (deposits, 79, times minAdaTxOutInLedger, 16). No value
+      *     merge, construction or equality spelling (CBL-25);
+      *     ledgerAddr undeclarable. Not restated.
+      *   - Condition 5 (132, helpers 45-63): the ledger output
+      *     ladder — head at most 2 assets and at least 10^9
+      *     lovelace (18), tail exactly 2 assets and exactly 4·10^6
+      *     lovelace (16). No per-output asset census or
+      *     exact-lovelace probe. Not restated.
+      *   - Condition 6 (134-151): the deposit, fee (78) and
+      *     per-token-deposit value reaches the protocol
+      *     (lovelace >= 0), or an output at the change address
+      *     covers it. Needs value construction/arithmetic and
+      *     changeAddr (undeclarable). Not restated.
+      *   - Condition 7 (154-161): every minted quantity has
+      *     abs(quantity) == 1. Per-asset quantity enumeration is
+      *     the same gap class as condition 0 (no inner-map or
+      *     list iteration). Not restated.
+      *
+      * Net acceptance relation (CBL-28): the artifact accepts
+      * nothing — strictly stronger than the source, which accepts
+      * verifier-signed, well-balanced ENCOINS mints; every such
+      * mint rejects here (reject-all posture, the CU-001 shape).
+      * The spelled condition-1 check does not loosen that: with
+      * the WS-VERIFIER-PKH deployment placeholder unresolved
+      * (VALUE SPACES) the signature verification fails on every
+      * redeemer, so the entry remains reject-all and the net
+      * acceptance is unchanged from the all-gaps reading.
+      * Fail-closed is the posture because accepting after the
+      * census would authorize verifier-unapproved minting of the
+      * ENCOINS token. The kept census legs are exact: the source
+      * also rejects mints whose policy list is not exactly
+      * [encoinsSymb].
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Census counters for the minted value's policy entries
+      *    (condition 0's policies leg, 84-85).
+       01 WS-MINT-CENSUS.
+          05 WS-POLICY-COUNT       PIC 9(2) VALUE 0.
+          05 WS-FOREIGN-COUNT      PIC 9(2) VALUE 0.
+      *
+      *    Verifier public key (source par's verifierPKH, 21-22;
+      *    ed25519 public keys are 32 bytes, CBL-22). Deployment
+      *    placeholder per CBL-30(3), the CU-084/CU-086 VALUE
+      *    SPACES convention: the deployer substitutes the real
+      *    key at deployment; until then every signature check
+      *    fails (reject-all, see the net acceptance relation).
+       01 WS-VERIFIER-KEY.
+          05 WS-VERIFIER-PKH       PIC X(32) VALUE SPACES.
+      *
+      *    Scratch carriers for condition 1's hashRedeemer chain
+      *    (40-43): the rebuilt Constr 0 triple and its CBOR
+      *    serialisation (unbounded — carried as Data, CBL-25),
+      *    the 32-byte sha2_256 digest and the verdict flag.
+       01 WS-SIGNATURE-CHECK.
+          05 WS-TRIPLE             USAGE DATA.
+          05 WS-CBOR               USAGE DATA.
+          05 WS-DIGEST             PIC X(32) VALUE SPACES.
+          05 WS-SIG-OK             PIC 9 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (balance; gap)
+             03 FILLER         USAGE DATA. *> ref inputs (beacon; gap)
+             03 FILLER         USAGE DATA. *> outputs (ladder; gap)
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    policy id to the per-asset token map of that policy.
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers (spend side)
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    EncoinsRedeemerOnChain (37-38): Aiken tuples serialise
+      *    as Constr 0 records, so the four children state the
+      *    source's destructuring (75) exactly; the boundary
+      *    rejects any other tag or arity (LD-C3). The addresses
+      *    are opaque (no whole-Address spelling, CBL-25); the
+      *    assets elements are opaque pairs (arbitrary-length
+      *    ByteArray names — no exact PIC, CBL-25).
+          02 REDEEMER          USAGE DATA TAG 0.
+             03 TX-PARAMS      USAGE DATA TAG 0.
+                04 FILLER      USAGE DATA. *> ledger address
+                04 FILLER      USAGE DATA. *> change address
+                04 FEES-WITH-SIGN USAGE INTEGER.
+             03 ENCOINS-INPUT  USAGE DATA TAG 0.
+                04 V-ADA       USAGE INTEGER. *> ADA deposit
+                04 INPUT-ASSETS
+                   USAGE DATA OCCURS DYNAMIC. *> (name, qty) pairs
+             03 PROOF-HASH     USAGE DATA. *> sha2_256 proof hash
+             03 PROOF-SIG      USAGE DATA. *> ed25519 signature
+      *
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on this
+      * group is the one purpose declaration (LD-C3) and binds the
+      * policy's own currency symbol as CURRENT-POLICY-ID — the
+      * source's encoinsSymb, bound from the purpose at 73.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ENCOINS-MINT.
+      *
+      *    1. The minted value carries exactly one policy entry and
+      *       it is this policy (condition 0's
+      *       policies(vMint) == [encoinsSymb] leg, 84-85). An
+      *       empty mint also rejects here, as the source's
+      *       policies comparison does.
+      *
+           PERFORM VARYING MINT-POLICY, MINT-TOKENS IN MINT-VALUE
+              ADD 1 TO WS-POLICY-COUNT
+              IF MINT-POLICY IS NOT EQUAL TO CURRENT-POLICY-ID
+                 ADD 1 TO WS-FOREIGN-COUNT
+              END-IF
+           END-PERFORM.
+           IF WS-POLICY-COUNT IS LESS THAN 1
+              REJECT BECAUSE "NO POLICY MINTED IN THIS TRANSACTION"
+           END-IF
+           IF WS-POLICY-COUNT IS GREATER THAN 1
+              REJECT BECAUSE "MINT CARRIES MORE THAN ONE POLICY"
+           END-IF
+           IF WS-FOREIGN-COUNT IS NOT EQUAL TO 0
+              REJECT BECAUSE "MINTS AN ASSET UNDER ANOTHER POLICY"
+           END-IF
+      *
+      *    2. The redeemer's verifier signature (condition 1, 88;
+      *       hashRedeemer 40-43): sha2_256 over serialise_data of
+      *       the (params, input, proofHash) triple. Aiken
+      *       serialises that triple as Constr 0 with three fields
+      *       — the same tuple encoding the LINKAGE declares — so
+      *       the chain rebuilds the source's signed payload
+      *       byte-exactly (the CU-086 W1-accepted MOVE-FUNCTION
+      *       chain, ruling R-2, in the bank_11 nesting form).
+      *       VALIDATE SIGNATURE (the tx signatory set) would be
+      *       a semantic swap and is not used. With the
+      *       WS-VERIFIER-PKH deployment placeholder unresolved,
+      *       this check fails on every redeemer.
+      *
+           MOVE FUNCTION CONSTR-DATA(0, FUNCTION LIST-DATA(
+              TX-PARAMS, ENCOINS-INPUT, PROOF-HASH)) TO WS-TRIPLE.
+           MOVE FUNCTION SERIALISE-DATA(WS-TRIPLE) TO WS-CBOR.
+           MOVE FUNCTION SHA-256(WS-CBOR) TO WS-DIGEST.
+           MOVE FUNCTION VERIFY-ED25519-SIGNATURE(
+              WS-VERIFIER-PKH, WS-DIGEST, PROOF-SIG) TO WS-SIG-OK.
+           IF WS-SIG-OK IS NOT EQUAL TO 1
+              REJECT BECAUSE "VERIFIER SIGNATURE CHECK FAILED"
+           END-IF.
+      *
+      *    3. The remaining legs of the source conjunction (the
+      *       exact minted-list match, the beacon reference input,
+      *       the wallet/ledger balance, the output ladder,
+      *       protocol payment and unit quantities) have no locked
+      *       spelling (banner gaps); the entry fails closed
+      *       rather than authorize an unverified mint
+      *       (CBL-28(b)). No ACCEPT path exists by policy.
+      *
+           REJECT BECAUSE "ENCOINS MINT VERIFICATION NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-051-ENCOINS.

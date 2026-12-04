@@ -1,0 +1,18 @@
+' sc_outputs_sum.abas — the REAL ScriptContext outputs walk, residual.
+'
+' `FOR EACH RESIDUAL o IN SC.OUTPUTS >= N` is the genuine on-chain ScriptContext
+' outputs walk. SC.OUTPUTS is NOT a host stand-in: it names the real
+' ScriptContext → TxInfo.outputs Data blob, which the emitted UPLC decodes and
+' sums at UPLC runtime (the output is ~5.7 KB and carries headList/tailList/
+' addInteger/lessThanEqualsInteger plus the Data decode). The accept/reject
+' verdict is decided ON-CHAIN by the residual walk — not host-folded. This is
+' the most honest residual example here: a full CABOL frontend does exactly
+' this decode + sum.
+'
+' Compare tx_outputs_host.abas, which uses a host-prepared [TX_OUTPUTS] stand-in
+' (the decoded-amounts list) and so emits a smaller (~1.5 KB) walk with no
+' ScriptContext Data decode.
+
+PROGRAM ScOutputsSum
+FOR EACH RESIDUAL o IN SC.OUTPUTS >= 9
+ACCEPT

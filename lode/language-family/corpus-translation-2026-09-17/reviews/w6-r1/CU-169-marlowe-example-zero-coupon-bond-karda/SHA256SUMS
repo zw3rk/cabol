@@ -1,0 +1,8 @@
+f92f5c9738418acc68cf8c546ff987e1cffa90689461731e6f1423832c23d79a  examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.karda
+f805644888afc632519762767d1f8db6135593b85ca4f26decb4e95132fa7d6a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml
+9fdbe251c06ddb8b7f7c54a5fdd61e1e3f79ff1731d66cca4cd209707520d985  examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/SOURCE.md
+ba2b9008523dfafdff01453eada4bd96df10b30652efba336316596790e6837a  examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/LIMITATIONS.md
+6ad6f1be4529b445a6174c323105916ae3e03bc98cf11f16aa3e412b1fbd4b79  examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+8c89b4969551510be0d82216c17e0738d049aa669a62ea2510042c79fc7f2889  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe/src/Language/Marlowe/Core/V1/Semantics.hs

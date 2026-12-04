@@ -1,0 +1,20 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-236-pyscc-prototype-example.log
+unit: CU-236-pyscc-prototype-example  corpus-row: CC-0236
+oracle: {"blob_sha": "d6b0c8ef10154931797cc946ec63916ddd0f2b4b", "commit": "252a1e091b03785ac0d8240fabcdf6bee8020246", "note": "signature-gated spend (real_sc.py:13-14); well-formed empty-CancelRedeemer subset battery", "path": "examples/real_sc.py", "repo": "OpShin/pyscc", "sha256": "117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-signer-present  expect=accept
+  why: source accepts: signatory 11.. equals datum pubkeyhash (real_sc.py:13-14 any() True); artifact accepts: membership holds; redeemer is the well-formed empty CancelRedeemer
+  default=accept o1=accept OK
+row reject-no-signer  expect=reject
+  why: source rejects: no signatory equals datum pubkeyhash (real_sc.py:13-14 any() False); artifact rejects: membership fails
+  default=reject o1=reject OK
+row reject-empty-signatories  expect=reject
+  why: source rejects: empty signatory list (real_sc.py:13-14 any() False); artifact rejects: membership over empty list fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

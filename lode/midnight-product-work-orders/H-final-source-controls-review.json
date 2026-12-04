@@ -1,0 +1,108 @@
+{
+  "format": "cabol-midnight-static-controls-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-final-source-controls-review",
+  "verdict": "ACCEPT",
+  "scope": "Prepared final composed source gate controls only. This accepts the bounded plan subject to the release prerequisites below; it does not release execution or qualify source, installed compiler, proof, live operation, readiness, or performance.",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "freshContext": true,
+    "authorOfReviewedControls": false
+  },
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "controllerHeadObserved": "1bc20a71c1a1ebdba9d337caafa9cb3fd913b42c",
+  "instructions": {
+    "trackedRootAGENTS": "AGENTS.md points to CLAUDE.md; reviewed the tracked CLAUDE.md and supplied global instructions.",
+    "nestedInstructions": "git ls-files '*CONTEXT.md' '*AGENTS.md' '*CLAUDE.md' returned only root AGENTS.md and CLAUDE.md.",
+    "executionRestriction": "Static file, Git-object, SHA-256 and AST inspection only. No reviewed program, compiler, test, build, runtime import, private data or unrelated untracked file was executed or read. No source or test was edited."
+  },
+  "reviewedArtifacts": [
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-source-control/driver.py",
+      "bytes": 4881,
+      "sha256": "646d32508f62905fc4279435c3f9a3c617fea74d0de47c81dffd272e995a8758"
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-source-control/baseline-reviewed-driver.py",
+      "bytes": 4883,
+      "sha256": "6720a5ecb4e629560e534758baf67e43f74ad1b8220a1dcb36943a1a65d53053",
+      "provenance": "Controller-supplied copy of the prior reviewed focused Make driver; this review verifies its exact supplied identity and compares it statically, without reopening previous execution evidence."
+    },
+    {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-source-control/prepared-grant.json",
+      "bytes": 3835,
+      "sha256": "55ee18bc843e58c113f11cfade927ee017ddf008c7acddb9f0e7cf867fff6f5b",
+      "status": "PREPARED-NOT-RELEASED",
+      "sourceHead": "PENDING_FINAL_SOURCE_FREEZE",
+      "publicPins": {}
+    }
+  ],
+  "staticChecks": [
+    {
+      "check": "Exact baseline delta",
+      "result": "PASS",
+      "evidence": "diff -u and Python ast.parse/ast.walk show exactly three changed string constants: line 4 grant pathname; line 24 output format; line 24 scope text. After normalizing those constants, ast.dump(include_attributes=False) is identical. No assertion, process lifecycle, parsing, timeout or scheduling logic changed."
+    },
+    {
+      "check": "Source and public environment preflight",
+      "result": "PASS",
+      "evidence": "Driver lines 6-17 retain only PATH, OCAMLPATH, CAML_LD_LIBRARY_PATH, NIX_LDFLAGS, NIX_CFLAGS_COMPILE, exact validated Nix CC role markers with value 1, sequential OUnit and the granted public runtime path. HEAD must equal the resolved grant sourceHead, tracked git status must be clean, each supplied public pin is SHA-256 checked, and the pinned runtime Node path must be executable. The released sourceHead must be a full immutable commit ID and pins must be populated; the current placeholder is not executable authority."
+    },
+    {
+      "check": "Admission and serial scheduling",
+      "result": "PASS",
+      "evidence": "Fresh os.getloadavg()[1] must be less than 40 before output-root creation, then before each command's log creation and Popen. Nonadmission exits 75, preserving partial status when a root exists. Commands run in one serial loop, build Dune uses --no-config --cache=disabled -j 1, canonical Make uses -j1, and every OUnit argv supplies -runner sequential. The controller must also serialize this grant against other heavyweight gates. Read-only Git preflight precedes the gate admission check."
+    },
+    {
+      "check": "Owned lifecycle and parsing order",
+      "result": "PASS",
+      "evidence": "Driver lines 33-56 use exclusive no-follow 0600 gate logs, DEVNULL stdin, start_new_session=True, the accepted termination_guard and stop_owned_process, controller deadlines, descriptor closure, and an independent os.killpg(ownedPid, 0) absence probe. Cleanup helper lines 291-316 terminate only the owned leader/group with bounded 3-second leader grace, 2-second wait and 1-second absence loop. Terminal metadata and both absence checks precede output reading or hashing. Lifecycle failure exits 70; nonzero command status exits 1 after evidence capture; neither admits a dependent command."
+    },
+    {
+      "check": "Canonical digest targets",
+      "result": "PASS",
+      "evidence": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491:test/midnight_product/digest_provider/dune explicitly declares (modes byte exe). Its test_digest_provider.ml invokes SHA-256, other-hash and file-status characterization and prints PASS only after all assertions. Controller Makefile lines 480-483 build both .exe and .bc with serial Dune, run the native executable, then run ocamlrun -I against the exact worktree _build/default/src/common directory. Make failure stops subsequent recipe lines. Integration of the accepted source commit remains a release prerequisite."
+    },
+    {
+      "check": "Original suites and exact public CLI environment",
+      "result": "PASS",
+      "evidence": "Static registrations are SHA-256 3, original family datums 19, schema hook 12, C07 17, OX-D03 10. test/dune defines the named executables and OX-D03 CLI dependency. ea141030d81bc5324da0b85adb4c540a8c272870 adds only the two approved family module declarations. The prepared OX-D03 argv passes CABOL_OX_D03_CLI=/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004/_build/default/src/cabol.exe via env after the public environment wrapper, so the wrapper does not discard it. The build explicitly builds that same CLI before the suites. No filtering argument or test assertion change is introduced."
+    },
+    {
+      "check": "Runtime path and environment wrapper",
+      "result": "PASS",
+      "evidence": "Prepared runtimeOutput exactly matches the prior focused grant: /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0. scripts/test/midnight_ocaml_env.sh uses /bin/bash -p and exec env -i with the five public OCaml/Nix keys, validated role markers and OUNIT_RUNNER=sequential. It suppresses shell startup hooks. No private provider configuration is passed by the reviewed driver. Runtime existence is checked by the driver when released; this static review did not inspect runtime contents."
+    }
+  ],
+  "boundsSeconds": [
+    { "command": "build-final-source", "inner": 900, "killAfter": 30, "controller": 940 },
+    { "command": "canonical-digest-native-byte", "inner": 900, "killAfter": 30, "controller": 940, "nestedRecipe": "build 600+30, native 120+10, bytecode 120+10; serial" },
+    { "command": "unchanged-sha256", "inner": 120, "killAfter": 10, "controller": 140 },
+    { "command": "family-datums", "inner": 180, "killAfter": 10, "controller": 200 },
+    { "command": "family-datum-schema-hook", "inner": 180, "killAfter": 10, "controller": 200 },
+    { "command": "C07-existing-characterization", "inner": 180, "killAfter": 10, "controller": 200 },
+    { "command": "OX-D03-existing-characterization", "inner": 180, "killAfter": 10, "controller": 200 }
+  ],
+  "releasePrerequisites": [
+    "Receive the independent measurement ACCEPT before integrating the C-provider candidate and applying the user-approved installed-consumer three-line correction. Preserve exactly the approved changes: digestif.ocaml unix to digestif.c unix and the two matching negative-fixture mutation lines. This static review does not substitute for that measurement verdict.",
+    "Integrate accepted digest guard commit 603a68c2a0988eb90ebcb56568fd1f6f8dab0491 with its reviewed provider/source ancestry and approved family declaration commit ea141030d81bc5324da0b85adb4c540a8c272870. Fast-forward the final composition worktree only after the controller accepts the composed source; freeze its full commit ID.",
+    "Create the released controller grant at lode/midnight-product-work-orders/H-final-source-execution.json with sourceHead replaced by that full frozen commit ID and publicPins populated from exact tracked public bytes. Preserve the reviewed worktree, runtime path, argv, suite scope and all bounds. Preserve the prepared grant as preparation evidence, not execution authority.",
+    "At minimum bind the relevant Makefile, public environment/lifecycle helpers, provider/build declarations and source changes, digest guard source/Dune file, test/dune, original family Dune/test files, SHA-256/C07/OX-D03 sources, and approved installed-consumer correction in the focused public pin set. Exact frozen HEAD additionally binds the complete tracked tree.",
+    "The driver imports scripts/test/midnight_product_acceptance.py from the controller worktree while publicPins are checked under the final source worktree. Verify the controller-imported helper is the same reviewed pinned bytes before launch and keep that helper, driver and released grant frozen for the run. Record the released grant and driver identities.",
+    "Use normal Python with assertions enabled, without -O/-OO or PYTHONOPTIMIZE, because HEAD, tracked-clean and file-pin checks are assert statements. Supply only the established public Nix environment and validated role markers.",
+    "Keep the output root new, preserve earlier evidence, and admit only with fresh five-minute load below 40 and no other heavyweight campaign execution. Maintain serial command order, Dune -j 1, OUnit sequential, owned-group cleanup, independent absence before parsing, and failure/nonadmission stops."
+  ],
+  "evidenceLimits": [
+    "expectedRegisteredLeaves is descriptive grant metadata. The unchanged driver parses Python and Node counts only; it does not enforce the OUnit counts. After terminal cleanup and independent absence, the controller must confirm OUnit results 3/19/12/17/10 and both native/bytecode digest PASS outputs from the exact new public logs before claiming those observed results.",
+    "Building a target is not evidence that its test ran. The explicit subsequent direct executions and canonical native/bytecode recipe provide the planned reruns. Cached builds must remain described as cached.",
+    "No final-source execution was performed. Prior focused success is controller-supplied provenance and does not qualify the pending composition. No all21, installed consumer, installed compiler, native proof, live, readiness or performance conclusion follows from this review."
+  ],
+  "materialVerifiedIssues": [],
+  "validation": {
+    "artifactIdentity": "python3 -B static read/hash verified all three supplied byte counts and SHA-256 values exactly.",
+    "driverDelta": "diff -u baseline-reviewed-driver.py driver.py exited 1 for the three expected literal changes; ast.parse/ast.dump comparison passed after normalizing only those three constants.",
+    "targetInspection": "git show and git grep inspected tracked instructions, lifecycle functions, public wrapper, prior public grant, canonical Make recipe, target registrations, approved family declaration commit, approved installed-consumer patch and accepted new digest target Git objects.",
+    "buildsAndTests": "Not run: this work order is static-only. The smallest next execution is the released, admitted build-final-source command after every listed prerequisite is met."
+  }
+}

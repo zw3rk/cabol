@@ -1,0 +1,38 @@
+battery: /tmp/CU-149.prefail.json
+unit: CU-149-plutus-apps-use-case-sealed-bid-auction  corpus-row: CC-0149
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs", "note": "fetched at pinned commit 2026-11-24; spending state-machine validator (SealedBidAuction.hs:256-261); transition Ongoing/AwaitingPayout/Finished x PlaceBid/RevealBid/Payout (175-240); hash-sealed bids + value accounting"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseSealedBidAuction
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-149.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x85 (post-opt x34, pre-opt x51); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 11 substitutions
+  CPS optimizations: 13 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-placebid-first                      expect=accept default=accept o1=accept OK
+  why: source accepts: (Ongoing [], PlaceBid fresh-bidder) in lessThan (endTime-1) window (SealedBidAuction.hs:178-187); artifact accepts (bare arm)
+row accept-reveal-valid                        expect=accept default=accept o1=accept OK
+  why: source accepts: (AwaitingPayout hb, RevealBid b) with higher bid + commitment in [endTime, payoutTime] (:214-226); artifact accepts (time+pay only)
+row accept-placebid-duplicate                  expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: bidder already bid (fresh-bidder guard :180); artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 5885424 | mem: 29015})
+  o1 exit=0 tail: ({cpu: 34780063 | mem: 136090})
+row reject-reveal-early                        expect=reject default=reject o1=reject OK
+  why: source rejects: validity outside [endTime, payoutTime] (:192); artifact rejects (fence)
+row reject-payout-early                        expect=reject default=reject o1=reject OK
+  why: source rejects: validity before payoutTime (from payoutTime, :203); artifact rejects (fence)
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source auctionTransition is spending-only; artifact cast fails
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-placebid-duplicate mismatch (default=accept o1=accept)

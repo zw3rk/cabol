@@ -1,0 +1,117 @@
+' RECORDED GAP (lane 99 r24): exactly-one-continuation-output leg needs Ctx.TxOutputs (lcValidator.hl:60-62); the surface refuses the projection below.
+' unit-id: CU-131-littercoin
+' corpus-row: CC-0131
+' source-repo: lley154/littercoin
+' source-commit: 1e5a9a71d27d493292766601f76a2118124a4fac
+' source-path: src/lcValidator.hl
+' source-sha256: 85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0131-adabasic
+' reviewer: queued
+
+' Littercoin reserve validator (src/lcValidator.hl, Helios spending
+' validator): one reserve UTxO holding a thread token plus ada, whose
+' datum carries adaAmount and lcAmount with a get_ratio helper
+' (:3-10). The redeemer enum is AddAda, Mint, Burn{pkhBA, tnBA}
+' (:12-19). Every leg demands exactly one continuation output locked
+' at this validator's own address (:60-62) carrying an inline datum
+' (:67), and checks transaction value, mint, and signature state
+' against hardcoded policy hashes and the owner key (:21-55).
+
+' Expressible subset, mapped: the spending purpose is the SPENDING
+' CONTEXT line (LD-A3); the typed input datum (:57) is the DIM (a
+' missing or malformed datum rejects there, ABA-07); the redeemer
+' switch (:64) is the bare SELECT CASE REDEEMER with the source's
+' three variant names (LD-A4).
+
+' Unexpressible legs (ABA-22(b) record): AddAda (:65-88, LCV1-LCV5), Mint
+' (:89-116, LCV6-LCV12), and Burn (:117-160, LCV13-LCV23) each need
+' outputs_locked_by/value_locked_by (:62,79,106,152), tx.minted
+' (:81,107,148), inline output-datum discrimination (:67-84), Value
+' arithmetic and equality (:79,125), output-list count and indexing
+' (:66,90,118,149-151), outputs_sent_to (:130), and the hardcoded
+' token/owner constants (:21-55) — none is exposed on the locked
+' surface (ABA-08, ABA-13, ABA-16, ABA-20). The owner-signature
+' checks (:108,153) are expressible only in kind as membership in
+' Ctx.Signers: OWNER_PKH (:54) spells as a PaymentKeyHash CONST (ABA-20-keyhash-eq.abas); token-identifier
+' spelling, datum relocation would change the trust model
+' (ABA-24(3)), and a lone signer REQUIRE amid unverified mint/burn
+' legs would authorize unverified state transitions, so every leg
+' rejects.
+
+' Schema note: USES LittercoinDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). Shape mirrors the source Datum (:3-10):
+' AdaAmount Int, LcAmount Int. The source's get_ratio datum method
+' (:7-9) is a user-defined function — unattested on the locked
+' surface (ABA-20) — and is not carried.
+
+' Redeemer payload note: Burn carries pkhBA and tnBA (:16-17);
+' binding beyond LD-A4's bare REDEEMER selection is unattested, so
+' the Burn arm selects on the variant name only.
+
+' Net acceptance relation (recorded source policy, not shipped): the source
+' conditionally accepts its three redeemer paths; the shared behavior is only
+' the Spending-purpose binding and the typed-datum rejection (nothing ships).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check/compile
+' (default, -O 1) with [ABAS-E2279] at line 79; source guard per line-1: continuation-output leg unproven; REJECTs unreached.
+
+CONTRACT FamilyLittercoin
+TARGET PlutusV3
+USES LittercoinDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (EVALUATE MATCHING order: AddAda = Constr 0, Mint = Constr 1,
+' Burn = Constr 2). Arm bodies unchanged.
+TYPE AddAda AS CONSTR 0 ()
+TYPE Mint AS CONSTR 1 ()
+TYPE Burn AS CONSTR 2 ()
+
+VALIDATOR LittercoinPool
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the reserve datum mirrors the source's
+    ' typed decode (:57); a missing or malformed datum rejects here,
+    ' before any redeemer arm.
+    DIM PoolState AS LittercoinDatum = Ctx.Datum
+    DIM ContinuationOutputs AS Integer = Ctx.TxOutputs
+
+    SELECT CASE REDEEMER
+        CASE AddAda
+            ' Donation leg (LCV1-LCV5): exactly one continuation
+            ' output at this address with an inline datum (:66-84),
+            ' locked value == thread token + new ada amount (:79),
+            ' added ada >= minAda (:80), and the donation-rewards
+            ' token minted equals the added ada / 1,000,000 (:72,81).
+            ' Output, value, mint, and constant access is unattested
+            ' here; the unverified deposit rejects (ABA-22(b)).
+            REJECT "ada deposit cannot be verified"
+        CASE Mint
+            ' Mint leg (LCV6-LCV12): datum ada unchanged (:105),
+            ' locked value == thread token + ada (:106), littercoin
+            ' minted == datum delta (:107), owner key signs (:108),
+            ' and 0 < minted delta < output datum ada (:109). All but
+            ' the owner signature need output/value/mint access, and
+            ' the owner key is an unspellable const; the unverified
+            ' mint rejects (ABA-22(b)).
+            REJECT "littercoin mint cannot be verified"
+        CASE Burn
+            ' Burn leg (LCV13-LCV23): remaining datum keeps minAda
+            ' (:145), ada withdrawal == burned littercoin x datum
+            ' ratio (:7-9,126-128,146-147), littercoin minted is the
+            ' negative delta (:125,148), two merchant outputs carry
+            ' the merchant token and the withdrawal (:130,149-151),
+            ' thread-token continuity (:152), owner signs (:153).
+            ' Output/value/mint access, list indexing, functions, and
+            ' the redeemer-carried merchant key and token name are
+            ' all unattested; the burn rejects (ABA-22(b)).
+            REJECT "littercoin burn cannot be verified"
+        CASE ELSE
+            ' The source enum admits only the three variants; this
+            ' arm is defensive totality (LD-A4).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

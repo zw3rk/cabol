@@ -1,0 +1,27 @@
+battery: conv-03/CU-107-opshin-example-nft-marketplace-validator.prefail.json
+unit: CU-107-opshin-example-nft-marketplace-validator  corpus-row: CC-0107
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/nft_marketplace_validator.py", "note": "Cancel admits a spend iff the cancel key signs (nft_marketplace_validator.py:43-45); Buy needs seller paid exact price with spent-outref inline datum (:41-42,:14-26); else aborts (:46-47); PARTIAL subset = Cancel-redeemer spends; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_98_10839
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-cancel-signed  expect=accept
+  why: source Cancel accepts: integer redeemer 1 selects Cancel (nft_marketplace_validator.py:9) and the cancel key signs (:43-45); artifact cancel-key guard passes
+  default=accept o1=accept OK
+row reject-cancel-unsigned  expect=reject
+  why: source Cancel rejects: redeemer 1 but cancel key does not sign (:44-45); artifact guard fails
+  default=reject o1=reject OK
+row reject-buy-unpaid  expect=reject
+  why: source Buy rejects: redeemer 0 selects Buy (:8) but no output pays the seller the price (:42, has_valid_payment :14-26); teaching outputs pay 5 lovelace to bb; artifact guard fails (cancel key absent)
+  default=reject o1=reject OK
+row reject-invalid-redeemer  expect=reject
+  why: source rejects: redeemer 99 matches no constructor, trailing else aborts (:46-47); artifact guard fails (cancel key absent)
+  default=reject o1=reject OK
+row failopen-buy-signed-no-payment  expect=reject
+  why: FAIL-OPEN probe: Buy-redeemer spend (integer redeemer 0 selects Buy, nft_marketplace_validator.py:8) signed by the cancel key (77..77 in signatories, the :43-45 path) with no seller-price output (outputs pay 5 lovelace to bb, not the 10000000 price to seller ff..ff with the spent-outref inline datum); source Buy REJECTS (has_valid_payment :14-26, applied :42); artifact ACCEPTS on the cancel-key signature alone
+  default=accept o1=accept MISMATCH
+rows_tested=5 accepts_matched=1 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row failopen-buy-signed-no-payment mismatch (default=accept o1=accept)

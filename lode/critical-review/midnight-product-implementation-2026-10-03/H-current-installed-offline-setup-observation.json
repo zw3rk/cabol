@@ -1,0 +1,43 @@
+{
+  "format": "cabol-midnight-current-offline-setup-observation",
+  "version": 1,
+  "date": "2026-10-03",
+  "sourceCommit": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+  "installedCli": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+  "installedRuntime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+  "makeExitCode": 2,
+  "runtimeSmoke": {
+    "tests": 11,
+    "pass": 11,
+    "fail": 0,
+    "skip": 0,
+    "singletonAndPolling": "pass"
+  },
+  "acceptanceStatus": "fail",
+  "acceptanceElapsedSeconds": 0.03,
+  "compilerCommandsRun": 0,
+  "classification": "Controller setup reference error; no compiler source failure established.",
+  "verifiedReferenceError": {
+    "supplied": "<outside>/evidence/public-tool-cache",
+    "suppliedExists": false,
+    "correct": "<outside>/public-tool-cache",
+    "correctIsDirectory": true,
+    "sourceBoundary": "Acceptance.prepare resolves the cache reference with strict=True before any command. The supplied nonexistent path cannot resolve."
+  },
+  "correctedAttempt": {
+    "started": false,
+    "reason": "five-minute load40.66796875 >=40; preflightexit75 beforeMake or output creation",
+    "outputReserved": "<outside>/evidence/combined-devnet/offline-second.json"
+  },
+  "scope": "Failure is preserved. No package/proof/funding/deployment acceptance, no transaction or secret output.",
+  "raw": [
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-offline-first-fail.json",
+      "sha256": "6479d0192b698df8496dca45fb11dde210a898c7f52d32d31dc42deb879e5700"
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-offline-first-fail.log",
+      "sha256": "ffa8bd3a849b53a4ba1b47205ea3a76dbea985de66f6ce77550663393e5366a2"
+    }
+  ]
+}

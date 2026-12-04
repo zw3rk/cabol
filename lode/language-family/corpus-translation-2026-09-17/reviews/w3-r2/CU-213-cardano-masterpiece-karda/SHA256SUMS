@@ -1,0 +1,16 @@
+# Hashes of every file this review read as evidence (paths relative to repo root;
+# masterpiece.pebble and contracts.ts relative to the corpus root).
+# Verified 2026-09-28, reviewer GLM-5.3 (W3 round 2, FINAL per L-5).
+e9603b22e04f7d3bd3fb868c4c2e13dab7404ee7da8b6273a6d79ef51b729022  examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.karda
+c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c  repositories/HarmonicLabs/the-cardano-masterpiece/9b10fa17dd0f/src/masterpiece.pebble
+c33bb66c357f8e971499b5f44649c383110559886f685c5812deaf44754e5287  repositories/HarmonicLabs/the-cardano-masterpiece/9b10fa17dd0f/offchain/contracts.ts
+7142f71809fbd5b3c2f100b70369b020f91021dfe49bdcf38c2a2640110c6594  examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/SOURCE.md
+f9c11297678afd071dfe4dd575af032177242ef08eee1bea99811ece7b43c204  examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/LIMITATIONS.md
+1d7926dc8804dc6b6c2248b28c441e510f0d9d66f66f1671c07ac92baecc3c08  examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+74a4edc3224bdd81e3166eb0030676817d0eabe0bf754d3c3b766a4f04cb003d  examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda
+dd9c8653b8580c2e2777ca17c18fce9edcc9d824089ef25a7c6a8b275047816e  examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda
+8b32e50c59b0334e77e355cf208c7713120d7b5592f31a3f3ec217a78154c73f  src/karda/surface.ml
+# Pre-revision blob (round-1 bytes), for the corrections audit:
+#   git show fca30f675:examples/.../CU-213-cardano-masterpiece.karda | shasum -a 256
+#   b733238beef2086612ec866de42f9984486052ed2ad6807721b9ff7ea6b9e928

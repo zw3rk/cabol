@@ -1,0 +1,51 @@
+[
+  {
+    "unit_id": "CU-043-sundaeswap-v3-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.karda",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal; standing blocker refreshed with the R4RI finding): the artifact stays refused \u2014 KARD-E2826 line 300 (unknown datum key `marketOpen`; datum-record mismatch; re-verified this session: route exit 1, KARD-E2826). R4RI finding (2026-10-13): the karda reference-input census form LANDED \u2014 the `reference_inputs` checked-view domain (KRD-30 proposal: `count_at`/`lovelace_at`/`asset_at` at a party, `asset(cs;tn)` party-less fold; value-level tests test/karda/test_value_views.ml). This cell's reference-input census bullets (LIMITATIONS `## R4RI reference-input census record` section) are surface-expressible as of this landing; the terminal blocker above is unchanged and the artifact keeps its recorded posture and bytes (no re-expression this wave); reference-input DATUM reads stay recorded (the datum views are outputs-only).",
+    "provenance": "no artifact change \u2014 correct posture; LIMITATIONS.md gained the unit's `## R4RI reference-input census record` section and VERIFICATION.md the `## R4 R4RI provenance` heading (docs-only, lane R4RI)"
+  },
+  {
+    "unit_id": "CU-052-cip-113-programmable-tokens-core",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.karda",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal; standing blocker refreshed with the R4RI finding): the artifact stays refused \u2014 KARD-E2832 'this artifact applies none' (KRD-17 no-export posture; the whole-body MINTING endpoint blocker stands; re-verified this session: route exit 1, KARD-E2832). R4RI finding (2026-10-13): the karda reference-input census form LANDED \u2014 the `reference_inputs` checked-view domain (KRD-30 proposal: `count_at`/`lovelace_at`/`asset_at` at a party, `asset(cs;tn)` party-less fold; value-level tests test/karda/test_value_views.ml). This cell's reference-input census bullets (LIMITATIONS `## R4RI reference-input census record` section) are surface-expressible as of this landing; the terminal blocker above is unchanged and the artifact keeps its recorded posture and bytes (no re-expression this wave); reference-input DATUM reads stay recorded (the datum views are outputs-only).",
+    "provenance": "no artifact change \u2014 correct posture; LIMITATIONS.md gained the unit's `## R4RI reference-input census record` section and VERIFICATION.md the `## R4 R4RI provenance` heading (docs-only, lane R4RI)"
+  },
+  {
+    "unit_id": "CU-060-pyth-crosschain-cardano-components",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.karda",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal; standing blocker refreshed with the R4RI finding): the artifact stays refused \u2014 KARD-E2832 'this artifact applies none' (the TWO-endpoint certifying+rewarding module blocker stands; re-verified this session: route exit 1, KARD-E2832). R4RI finding (2026-10-13): the karda reference-input census form LANDED \u2014 the `reference_inputs` checked-view domain (KRD-30 proposal: `count_at`/`lovelace_at`/`asset_at` at a party, `asset(cs;tn)` party-less fold; value-level tests test/karda/test_value_views.ml). This cell's reference-input census bullets (LIMITATIONS `## R4RI reference-input census record` section) are surface-expressible as of this landing; the terminal blocker above is unchanged and the artifact keeps its recorded posture and bytes (no re-expression this wave); reference-input DATUM reads stay recorded (the datum views are outputs-only).",
+    "provenance": "no artifact change \u2014 correct posture; LIMITATIONS.md gained the unit's `## R4RI reference-input census record` section and VERIFICATION.md the `## R4 R4RI provenance` heading (docs-only, lane R4RI)"
+  },
+  {
+    "unit_id": "CU-115-teddyswap-uada",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.karda",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal; standing blocker refreshed with the R4RI finding): the artifact stays refused \u2014 KARD-E2832 'this artifact applies none' (the ONE tri-purpose script blocker stands; re-verified this session: route exit 1, KARD-E2832). R4RI finding (2026-10-13): the karda reference-input census form LANDED \u2014 the `reference_inputs` checked-view domain (KRD-30 proposal: `count_at`/`lovelace_at`/`asset_at` at a party, `asset(cs;tn)` party-less fold; value-level tests test/karda/test_value_views.ml). This cell's reference-input census bullets (LIMITATIONS `## R4RI reference-input census record` section) are surface-expressible as of this landing; the terminal blocker above is unchanged and the artifact keeps its recorded posture and bytes (no re-expression this wave); reference-input DATUM reads stay recorded (the datum views are outputs-only).",
+    "provenance": "no artifact change \u2014 correct posture; LIMITATIONS.md gained the unit's `## R4RI reference-input census record` section and VERIFICATION.md the `## R4 R4RI provenance` heading (docs-only, lane R4RI)"
+  },
+  {
+    "unit_id": "CU-160-wsc-programmable-token-proof-of-concept",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.karda",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal; standing blocker refreshed with the R4RI finding): the artifact stays refused \u2014 KARD-E2832 'this artifact applies none' (KRD-17 no-export posture; re-verified this session: route exit 1, KARD-E2832). R4RI finding (2026-10-13): the karda reference-input census form LANDED \u2014 the `reference_inputs` checked-view domain (KRD-30 proposal: `count_at`/`lovelace_at`/`asset_at` at a party, `asset(cs;tn)` party-less fold; value-level tests test/karda/test_value_views.ml). This cell's reference-input census bullets (LIMITATIONS `## R4RI reference-input census record` section) are surface-expressible as of this landing; the terminal blocker above is unchanged and the artifact keeps its recorded posture and bytes (no re-expression this wave); reference-input DATUM reads stay recorded (the datum views are outputs-only).",
+    "provenance": "no artifact change \u2014 correct posture; LIMITATIONS.md gained the unit's `## R4RI reference-input census record` section and VERIFICATION.md the `## R4 R4RI provenance` heading (docs-only, lane R4RI)"
+  },
+  {
+    "unit_id": "CU-161-plinth-plutarch-comparison-smart-tokens-",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.karda",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal; standing blocker refreshed with the R4RI finding): the artifact stays refused \u2014 KARD-E2832 'this artifact applies none' (the TWO rewarding endpoints blocker stands, withdrawals view still recorded; re-verified this session: route exit 1, KARD-E2832). R4RI finding (2026-10-13): the karda reference-input census form LANDED \u2014 the `reference_inputs` checked-view domain (KRD-30 proposal: `count_at`/`lovelace_at`/`asset_at` at a party, `asset(cs;tn)` party-less fold; value-level tests test/karda/test_value_views.ml). This cell's reference-input census bullets (LIMITATIONS `## R4RI reference-input census record` section) are surface-expressible as of this landing; the terminal blocker above is unchanged and the artifact keeps its recorded posture and bytes (no re-expression this wave); reference-input DATUM reads stay recorded (the datum views are outputs-only).",
+    "provenance": "no artifact change \u2014 correct posture; LIMITATIONS.md gained the unit's `## R4RI reference-input census record` section and VERIFICATION.md the `## R4 R4RI provenance` heading (docs-only, lane R4RI)"
+  },
+  {
+    "unit_id": "CU-226-bifrost-bridge",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.karda",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal; standing blocker refreshed with the R4RI finding): the artifact stays refused \u2014 KARD-E2832 'this artifact applies none' (the ONE tri-purpose validator blocker stands; re-verified this session: route exit 1, KARD-E2832). R4RI finding (2026-10-13): the karda reference-input census form LANDED \u2014 the `reference_inputs` checked-view domain (KRD-30 proposal: `count_at`/`lovelace_at`/`asset_at` at a party, `asset(cs;tn)` party-less fold; value-level tests test/karda/test_value_views.ml). This cell's reference-input census bullets (LIMITATIONS `## R4RI reference-input census record` section) are surface-expressible as of this landing; the terminal blocker above is unchanged and the artifact keeps its recorded posture and bytes (no re-expression this wave); reference-input DATUM reads stay recorded (the datum views are outputs-only).",
+    "provenance": "no artifact change \u2014 correct posture; LIMITATIONS.md gained the unit's `## R4RI reference-input census record` section and VERIFICATION.md the `## R4 R4RI provenance` heading (docs-only, lane R4RI)"
+  }
+]

@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0104",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "7dd2b790fea3f36b439083aa04f6c66f4cddbd76",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "note": "minting policy over the pool-NFT backing check (lp_minting_policy.py:20-31); tx[`mint;`names] view unsanctioned; standing refusal",
+  "path": "examples/smart_contracts/lp_minting_policy.py",
+  "repo": "OpShin/opshin",
+  "sha256": "5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d"
+ },
+ "reason": "standing refusal; no artifact ships",
+ "refusal_re": "KARD-E2827.*unknown TxInfo view",
+ "rows": [],
+ "unit": "CU-104-opshin-example-lp-minting-policy"
+}

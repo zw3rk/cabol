@@ -1,0 +1,565 @@
+      * unit-id: CU-118-smart-contracts-for-ai-inference-payments
+      * corpus-row: CC-0118
+      * source-repo: https://github.com/unboundedmarket/Smart-Contracts-for-AI
+      * source-commit: 85fd9d2bf2632e517fcfc701291a37e3a7c84bf0
+      * source-path: onchain/contract.py
+      * source-sha256: b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017
+      * license: GPL-3.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0118-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-118-AI-INFERENCE-PAYMENTS.
+       AUTHOR. "W7-CU-0118-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the Unbounded Market smart
+      * contracts for AI inference payments (onchain/contract.py,
+      * validator). A two-party subscription escrow: the
+      * subscription owner funds one contract UTxO holding the
+      * payment token; per interval the MODEL OWNER unlocks one
+      * payment (UnlockPayment), the subscription OWNER reterms,
+      * tops up or cancels (UpdateSubscription, signature only),
+      * and the model owner pauses/resumes the schedule
+      * (PauseResumeSubscription), shifting the next payment date
+      * by the pause duration and pinning the funds unchanged.
+      *
+      * Datum shape (SubscriptionDatum, contract.py 43-52; Constr
+      * 0, eight positional fields): 0 owner_pubkeyhash, 1
+      * model_owner_pubkeyhash, 2 next_payment_date (opshin
+      * FinitePOSIXTime = Constr 0 [time]), 3 payment_intervall
+      * (the source's spelling), 4 payment_amount, 5 payment_token
+      * (opshin Token = Constr 0 [policy_id, token_name]), 6
+      * is_paused (bool: Constr 0 false, Constr 1 true), 7
+      * pause_start_time (FinitePOSIXTime; zero when not paused).
+      *
+      * Redeemer shape (PaymentRedeemer, contract.py 8-40):
+      * UnlockPayment = Constr 0 [input_index, output_index],
+      * UpdateSubscription = Constr 1 [], PauseResumeSubscription
+      * = Constr 2 [pause] with pause a bool. Any other shape is
+      * the source's assert False (178-179).
+      *
+      * Purpose (LD-C3; CBL-04): a spending validator (contract.py
+      * 66). TAG 1 on SPENDING-INFO is the one purpose declaration
+      * on the locked tagged LINKAGE; no SCRIPT-PURPOSE is
+      * emitted, and every non-spending invocation rejects at the
+      * boundary decode.
+      *
+      * Time fence (CBL-27): the UnlockPayment leg (2) is this
+      * repo's own after_ext helper (onchain/utils.py 17-22 with
+      * compare_upper_lower_bound 3-15): next_payment_date,
+      * wrapped as a closed upper bound, must compare strictly
+      * below the validity range's lower bound — equal limits
+      * pass only when the lower bound is open — i.e.
+      * next_payment_date < the effective lower bound: the
+      * STRICT reading. Spelled VALIDATE TIME-RANGE ... IS AFTER
+      * (the CU-005/CU-041/CU-057 strict family). NegInf lower
+      * bounds reject in both (the helper is False; the locked
+      * time view errors); a PosInf lower bound — an empty
+      * validity interval — passes the helper but rejects here, a
+      * forced tightening on an interval no ledger can confirm
+      * (the CU-089 note).
+      *
+      * Stand-ins. The arms select their UTxOs by redeemer index
+      * (contract.py 78-79) or by the pause/resume inputs[0]/
+      * outputs[0] single-script-UTxO assumption (127-128); both
+      * key the address-keyed probes through the ==1 census idiom
+      * (the CU-011/CU-043/CU-062 pattern) — a second script UTxO
+      * rejects where the source would read only its indexed
+      * pair (stronger). The indexes and the pause flag bind at
+      * the EVALUATE for shape documentation (the CU-013/CU-043
+      * bind pattern). The datum's own fields are consumed off
+      * the boundary-decoded LINKAGE record: flat leaves
+      * directly (1-hop qualified references, the CU-011/CU-056
+      * access), wrapper and bool fields through the data-constr
+      * probes (documented for Data fields of LINKAGE records,
+      * src/cps/transform.ml 3636-3643; the CU-027/CU-028
+      * operand shape). The continuation output's datum is read
+      * through the read-output-datum-field probes: inline-datum
+      * only — a hash-witnessed datum rejects here where the
+      * source's resolve_datum_unsafe also accepts witness
+      * datums (the CU-128 note; stronger).
+      *
+      * Recorded surface limits (CBL-26/CBL-28; unit limitations,
+      * not silenced):
+      *   - Pause/resume "current time" (contract.py 131) is the
+      *     RAW validity-range lower-bound time; the surface's
+      *     only materialization is the normalized CALL
+      *     "tx-valid-from" (closed t unchanged, open t + 1; the
+      *     CU-089 basis). Exact on closed lower bounds; on open
+      *     lower bounds the pause_start stamp, the resume
+      *     duration and every equality leg shift by that one
+      *     tick.
+      *   - UnlockPayment legs (4)/(5) (contract.py 103-116): the
+      *     source computes new_payment_date and a full expected
+      *     SubscriptionDatum but never compares it — the only
+      *     on-chain effect of the block is resolve_datum_unsafe
+      *     (which fails when the continuation output carries no
+      *     resolvable datum). Preserved as written (no
+      *     strengthening, A2): the artifact runs the resolution
+      *     probe and no comparison follows; the dead computation
+      *     stays comment-only.
+      *   - PauseResume whole-record equality (contract.py
+      *     169-170) has no structural-equality spelling (CBL-25);
+      *     it is decomposed into the same eight per-field
+      *     comparisons the typed record equality performs, read
+      *     through the probe family (inline-only corner above).
+      *   - Byte widths: datum byte leaves use the canonical
+      *     PIC X(28) policy / X(32) name widths (CBL-22; the
+      *     CU-056/CU-062 convention); longer runtime bytes sit
+      *     outside the declared widths.
+      *
+      * Net acceptance relation (CBL-28): UpdateSubscription is
+      * exact (owner signature alone, contract.py 68-73).
+      * UnlockPayment is leg-for-leg with the source, strictly
+      * stronger only by the census, inline-output-datum and
+      * PosInf-lower corners above. PauseResume is leg-for-leg
+      * on closed lower bounds; on open lower bounds its time
+      * legs compare against a one-tick-later effective time, so
+      * on that corner each artifact accepts transactions the
+      * other rejects (neither weaker nor stronger there).
+      * Everywhere else the artifact never accepts a transaction
+      * the source would reject.
+      *
+
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash as the at-script
+      *    address key (the CU-007/CU-064/CU-062 convention). The
+      *    compiler rejects a VALUE literal narrower than the PIC
+      *    width, so SPACES defers initialization to deployment
+      *    (CBL-30(3)); unresolved, the address-keyed probes read
+      *    zero or fail and every arm rejects.
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    Redeemer bind targets (CBL-15; the CU-013/CU-043 bind
+      *    pattern). The UnlockPayment indexes document the shape
+      *    only — the consuming probes are address-keyed stand-ins
+      *    (banner); WS-PAUSE-FLAG carries the PauseResume bool.
+       01 WS-BIND-REDEEMER.
+          05 UNLOCK-IN-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 UNLOCK-OUT-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAUSE-FLAG      USAGE DATA.
+      *    Input/output census and token-value probes (contract.py
+      *    78-79, 95-100, 127-128, 173-175).
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-AMOUNTS.
+          05 WS-IN-AMT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-AMT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MIN-AMT         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    SubscriptionDatum reads off the LINKAGE record (fields
+      *    2-7: wrapper inner times, token bytes, pause-state tag,
+      *    copied leaves).
+       01 WS-DATUM-READS.
+          05 WS-NEXT-PAY-TIME   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INTERVALL       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYMENT-AMOUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOKEN-POLICY    PIC X(28).
+          05 WS-TOKEN-NAME      PIC X(32).
+          05 WS-PAUSED-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PSTART-TIME     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Pause/resume time arithmetic and expected-field targets
+      *    (contract.py 131, 133-166).
+       01 WS-TIME-ARITH.
+          05 WS-NOW             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAUSE-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAUSE-DURATION  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXP-NEXT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXP-PAUSED-TAG  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXP-PSTART      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Continuation-output datum probes (contract.py 116,
+      *    169-170): the per-field equality targets.
+       01 WS-OUT-READS.
+          05 WS-OUT-DATUM-PROBE USAGE DATA.
+          05 WS-OUT-OWNER       PIC X(28).
+          05 WS-OUT-MODEL       PIC X(28).
+          05 WS-OUT-NEXT-DATA   USAGE DATA.
+          05 WS-OUT-NEXT-TIME   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-INTERVALL   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-PAY-AMT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-TOKEN-DATA  USAGE DATA.
+          05 WS-OUT-POLICY      PIC X(28).
+          05 WS-OUT-NAME        PIC X(32).
+          05 WS-OUT-PAUSED-DATA USAGE DATA.
+          05 WS-OUT-PAUSED-TAG  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-PSTART-DATA USAGE DATA.
+          05 WS-OUT-PSTART-TIME PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs (probe-read)
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             10 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
+
+      * The redeemer (PaymentRedeemer) drives the three arms.
+          05 REDEEMER          USAGE DATA.
+
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * TAG 1 on this group is the one purpose declaration
+      * (LD-C3; CBL-04).
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
+
+      * OPTIONAL = Nothing | Just SubscriptionDatum (Constr 0,
+      * eight positional fields — contract.py 43-52). Wrapper and
+      * bool fields keep their Data constructors: FinitePOSIXTime
+      * = Constr 0 [time]; Token = Constr 0 [policy_id,
+      * token_name]; bool = Constr 0 false / Constr 1 true.
+             10 SUBSCRIPTION-DATUM USAGE DATA TAG 0 OPTIONAL.
+                15 OWNER-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                15 MODEL-OWNER-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                15 NEXT-PAYMENT
+                   USAGE DATA TAG 0.
+                   20 NEXT-PAY-TIME
+                      USAGE POSIX-TIME.
+                15 PAYMENT-INTERVALL
+                   USAGE INTEGER.
+                15 PAYMENT-AMOUNT
+                   USAGE INTEGER.
+                15 PAYMENT-TOKEN
+                   USAGE DATA TAG 0.
+                   20 TOKEN-POLICY
+                      PIC X(28) USAGE BYTE-STRING.
+                   20 TOKEN-NAME
+                      PIC X(32) USAGE BYTE-STRING.
+                15 IS-PAUSED
+                   USAGE DATA. *> bool: Constr 0 false / 1 true
+                15 PAUSE-START
+                   USAGE DATA TAG 0.
+                   20 PAUSE-START-TIME
+                      USAGE POSIX-TIME.
+
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-SUBSCRIPTION.
+      *
+      *    The spending datum is required (the typed
+      *    SubscriptionDatum argument; an unresolvable spending
+      *    datum fails the script, the CU-112 resolve posture).
+      *
+           IF SUBSCRIPTION-DATUM IS OMITTED
+               REJECT BECAUSE "SUBSCRIPTION DATUM IS REQUIRED"
+           ELSE
+      *
+      *    Redeemer dispatch (contract.py 68, 75, 118); other
+      *    shapes are the source's assert False (178-179).
+      *
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 (UNLOCK-IN-IDX, UNLOCK-OUT-IDX)
+                     PERFORM VALIDATE-UNLOCK-PAYMENT
+                  WHEN CONSTR 1 ()
+                     PERFORM VALIDATE-UPDATE-SUBSCRIPTION
+                  WHEN CONSTR 2 (WS-PAUSE-FLAG)
+                     PERFORM VALIDATE-PAUSE-RESUME
+                  WHEN OTHER
+                     REJECT BECAUSE "INVALID REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           END-IF.
+      *
+       VALIDATE-UPDATE-SUBSCRIPTION.
+      *
+      *    UpdateSubscription (contract.py 68-73): the
+      *    subscription owner's signature alone gates reterming,
+      *    topping up or cancelling the subscription.
+      *
+           VALIDATE SIGNATURE OF OWNER-PKH
+               OF SUBSCRIPTION-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       VALIDATE-UNLOCK-PAYMENT.
+      *
+      *    UnlockPayment (contract.py 75-116), in source order.
+      *    The redeemer-indexed input/output selection (78-79)
+      *    keys the address-keyed probes through the ==1 census
+      *    (the banner stand-ins).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "SUBSCRIPTION INPUT NOT UNIQUE AT SCRIPT"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "CONTINUING OUTPUT NOT UNIQUE AT SCRIPT"
+           END-IF
+      *
+      *    (1) the model owner signs (82-85).
+      *
+           VALIDATE SIGNATURE OF MODEL-OWNER-PKH
+               OF SUBSCRIPTION-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+      *
+      *    (1.5) the subscription must not be paused (88): the
+      *    datum's is_paused bool is Constr 1 when true.
+      *
+           CALL "data-constr-tag"
+              USING IS-PAUSED OF SUBSCRIPTION-DATUM
+                 RETURNING WS-PAUSED-TAG
+           IF WS-PAUSED-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE
+                  "CANNOT UNLOCK PAYMENT WHILE PAUSED"
+           END-IF
+      *
+      *    (2) the next payment date is in the past (91-92):
+      *    after_ext is strict on the effective lower bound (see
+      *    the banner; CBL-27).
+      *
+           CALL "data-constr-field-int"
+              USING NEXT-PAYMENT OF SUBSCRIPTION-DATUM 0
+                 RETURNING WS-NEXT-PAY-TIME
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER WS-NEXT-PAY-TIME
+      *
+      *    (3) the model owner leaves the payment amount behind
+      *    (95-100): output_amount > input_amount -
+      *    payment_amount on the datum's (policy, name) token.
+      *
+           CALL "data-constr-field-bytes"
+              USING PAYMENT-TOKEN OF SUBSCRIPTION-DATUM 0
+                 RETURNING WS-TOKEN-POLICY
+           CALL "data-constr-field-bytes"
+              USING PAYMENT-TOKEN OF SUBSCRIPTION-DATUM 1
+                 RETURNING WS-TOKEN-NAME
+           MOVE PAYMENT-AMOUNT OF SUBSCRIPTION-DATUM
+               TO WS-PAYMENT-AMOUNT
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-TOKEN-POLICY WS-TOKEN-NAME
+                 RETURNING WS-IN-AMT
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-TOKEN-POLICY WS-TOKEN-NAME
+                 RETURNING WS-OUT-AMT
+           COMPUTE WS-MIN-AMT = WS-IN-AMT - WS-PAYMENT-AMOUNT
+           IF WS-OUT-AMT IS LESS THAN OR EQUAL TO WS-MIN-AMT
+               REJECT BECAUSE
+                  "NOT ENOUGH FUNDS RETURNED TO CONTRACT"
+           END-IF
+      *
+      *    (4)/(5) the source computes new_payment_date and a
+      *    full expected datum (103-115) but never compares it;
+      *    the only on-chain leg of the block is
+      *    resolve_datum_unsafe (116). The probe below performs
+      *    that resolution and, as in the source, no comparison
+      *    follows (banner; A2).
+      *
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0
+                 RETURNING WS-OUT-DATUM-PROBE.
+      *
+       VALIDATE-PAUSE-RESUME.
+      *
+      *    PauseResumeSubscription (contract.py 118-175), in
+      *    source order: the model owner signs (121-124); the
+      *    single script input/output assumption (127-128) keys
+      *    the ==1 census.
+      *
+           VALIDATE SIGNATURE OF MODEL-OWNER-PKH
+               OF SUBSCRIPTION-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "SUBSCRIPTION INPUT NOT UNIQUE AT SCRIPT"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "CONTINUING OUTPUT NOT UNIQUE AT SCRIPT"
+           END-IF
+      *
+      *    Own-datum reads off the boundary-decoded record: the
+      *    next payment and pause-start times out of their
+      *    FinitePOSIXTime wrappers, the token out of its Token
+      *    wrapper, the pause-state tag, and the copied
+      *    intervall/amount leaves.
+      *
+           CALL "data-constr-field-int"
+              USING NEXT-PAYMENT OF SUBSCRIPTION-DATUM 0
+                 RETURNING WS-NEXT-PAY-TIME
+           MOVE PAYMENT-INTERVALL OF SUBSCRIPTION-DATUM
+               TO WS-INTERVALL
+           MOVE PAYMENT-AMOUNT OF SUBSCRIPTION-DATUM
+               TO WS-PAYMENT-AMOUNT
+           CALL "data-constr-field-bytes"
+              USING PAYMENT-TOKEN OF SUBSCRIPTION-DATUM 0
+                 RETURNING WS-TOKEN-POLICY
+           CALL "data-constr-field-bytes"
+              USING PAYMENT-TOKEN OF SUBSCRIPTION-DATUM 1
+                 RETURNING WS-TOKEN-NAME
+           CALL "data-constr-tag"
+              USING IS-PAUSED OF SUBSCRIPTION-DATUM
+                 RETURNING WS-PAUSED-TAG
+           CALL "data-constr-field-int"
+              USING PAUSE-START OF SUBSCRIPTION-DATUM 0
+                 RETURNING WS-PSTART-TIME
+      *
+      *    The current time (131) is the RAW validity-range
+      *    lower-bound time; tx-valid-from is the surface's
+      *    normalized materialization (closed t, open t + 1;
+      *    the banner corner).
+      *
+           CALL "tx-valid-from" RETURNING WS-NOW
+      *
+      *    Decode the redeemer's pause bool (Constr 1 is true).
+      *
+           CALL "data-constr-tag"
+              USING WS-PAUSE-FLAG RETURNING WS-PAUSE-TAG
+      *
+           IF WS-PAUSE-TAG IS EQUAL TO 1
+      *>
+      *>    Pausing (133-146): not already paused; stamp the
+      *>    pause start at the current time and keep every other
+      *>    field.
+      *>
+               IF WS-PAUSED-TAG IS NOT EQUAL TO 0
+                   REJECT BECAUSE "SUBSCRIPTION IS ALREADY PAUSED"
+               END-IF
+               MOVE WS-NEXT-PAY-TIME TO WS-EXP-NEXT
+               MOVE 1 TO WS-EXP-PAUSED-TAG
+               MOVE WS-NOW TO WS-EXP-PSTART
+           ELSE
+               IF WS-PAUSE-TAG IS NOT EQUAL TO 0
+                   REJECT BECAUSE "PAUSE FLAG IS NOT A BOOLEAN"
+               END-IF
+      *
+      *    Resuming (147-166): must be paused; extend the next
+      *    payment date by the pause duration and reset the
+      *    stamp to zero.
+      *
+               IF WS-PAUSED-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "SUBSCRIPTION IS NOT PAUSED"
+               END-IF
+               COMPUTE WS-PAUSE-DURATION =
+                       WS-NOW - WS-PSTART-TIME
+               COMPUTE WS-EXP-NEXT =
+                       WS-NEXT-PAY-TIME + WS-PAUSE-DURATION
+               MOVE 0 TO WS-EXP-PAUSED-TAG
+               MOVE ZERO TO WS-EXP-PSTART
+           END-IF
+      *
+      *    The continuation output carries exactly the expected
+      *    datum (169-170): the structural equality decomposed
+      *    into the same eight per-field comparisons (banner).
+      *
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-OWNER
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-OUT-OWNER,
+                  OWNER-PKH OF SUBSCRIPTION-DATUM)
+               REJECT BECAUSE "OUTPUT DATUM OWNER MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 1 RETURNING WS-OUT-MODEL
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-OUT-MODEL,
+                  MODEL-OWNER-PKH OF SUBSCRIPTION-DATUM)
+               REJECT BECAUSE "OUTPUT DATUM MODEL OWNER MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2 RETURNING WS-OUT-NEXT-DATA
+           CALL "data-constr-field-int"
+              USING WS-OUT-NEXT-DATA 0
+                 RETURNING WS-OUT-NEXT-TIME
+           IF WS-OUT-NEXT-TIME IS NOT EQUAL TO WS-EXP-NEXT
+               REJECT BECAUSE
+                  "OUTPUT DATUM NEXT PAYMENT DATE MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 3 RETURNING WS-OUT-INTERVALL
+           IF WS-OUT-INTERVALL IS NOT EQUAL TO WS-INTERVALL
+               REJECT BECAUSE
+                  "OUTPUT DATUM PAYMENT INTERVAL MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 4 RETURNING WS-OUT-PAY-AMT
+           IF WS-OUT-PAY-AMT IS NOT EQUAL TO WS-PAYMENT-AMOUNT
+               REJECT BECAUSE
+                  "OUTPUT DATUM PAYMENT AMOUNT MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 5 RETURNING WS-OUT-TOKEN-DATA
+           CALL "data-constr-field-bytes"
+              USING WS-OUT-TOKEN-DATA 0
+                 RETURNING WS-OUT-POLICY
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-OUT-POLICY, WS-TOKEN-POLICY)
+               REJECT BECAUSE
+                  "OUTPUT DATUM TOKEN POLICY MISMATCH"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING WS-OUT-TOKEN-DATA 1
+                 RETURNING WS-OUT-NAME
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-OUT-NAME, WS-TOKEN-NAME)
+               REJECT BECAUSE
+                  "OUTPUT DATUM TOKEN NAME MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 6 RETURNING WS-OUT-PAUSED-DATA
+           CALL "data-constr-tag"
+              USING WS-OUT-PAUSED-DATA
+                 RETURNING WS-OUT-PAUSED-TAG
+           IF WS-OUT-PAUSED-TAG IS NOT EQUAL TO
+                  WS-EXP-PAUSED-TAG
+               REJECT BECAUSE
+                  "OUTPUT DATUM PAUSE STATE MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 7 RETURNING WS-OUT-PSTART-DATA
+           CALL "data-constr-field-int"
+              USING WS-OUT-PSTART-DATA 0
+                 RETURNING WS-OUT-PSTART-TIME
+           IF WS-OUT-PSTART-TIME IS NOT EQUAL TO WS-EXP-PSTART
+               REJECT BECAUSE
+                  "OUTPUT DATUM PAUSE START MISMATCH"
+           END-IF
+      *
+      *    Funds remain the same during pause/resume (173-175)
+      *    on the datum's token.
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-TOKEN-POLICY WS-TOKEN-NAME
+                 RETURNING WS-IN-AMT
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-TOKEN-POLICY WS-TOKEN-NAME
+                 RETURNING WS-OUT-AMT
+           IF WS-IN-AMT IS NOT EQUAL TO WS-OUT-AMT
+               REJECT BECAUSE
+                  "FUNDS MUST REMAIN THE SAME DURING PAUSE/RESUME"
+           END-IF.
+       END CONTRACT CU-118-AI-INFERENCE-PAYMENTS.

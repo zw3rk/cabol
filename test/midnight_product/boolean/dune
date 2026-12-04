@@ -1,0 +1,13 @@
+(copy_files ../../../src/midnight/direct_executor_template.ml)
+(copy_files ../../../src/midnight/direct_executor_template.mli)
+
+(test
+ (name test_boolean)
+ (modules test_boolean direct_executor_template)
+ (flags (:standard -open Cabol_midnight))
+ (libraries cabol.midnight cabol.parser yojson str)
+ (deps test_boolean.exe boolean_transition.cabol)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   BOOLEAN_TRANSITION_SOURCE=%{dep:boolean_transition.cabol}
+   ./%{test} -runner sequential)))

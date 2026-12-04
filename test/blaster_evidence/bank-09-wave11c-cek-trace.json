@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "bank-09-wave11c-cek-trace",
+  "date": "2026-08-09",
+  "classification": "DEFERRED",
+  "valid": false,
+  "falsified": false,
+  "newValidOrFalsifiedClaim": false,
+  "controllerBranch": "audit/2026-06-17-findings",
+  "goalBase": "2d8d375fd211a6c5d9fe610437c4f65f71f7c21f",
+  "stage0": {
+    "status": "FAIL",
+    "reviewer": {
+      "model": "gpt-5.6-sol",
+      "effort": "xhigh",
+      "mode": "read-only",
+      "verdict": "REVISE"
+    },
+    "preservedBody": {
+      "compressedPath": "lode/critical-review/bank09-symbolic-cek-2026-08-08/evidence/stage0/bank09-prop-body.repr.gz",
+      "compressedBytes": 83240,
+      "compressedSha256": "0bd5e50847afcc4b7ed2021adcfcc9d518a260600d336cce120597033902f629",
+      "decompressedBytes": 4456457,
+      "decompressedSha256": "5b9034e68bee672fbb71030e8b4e6afc5878cdb8c8c9875b0dc2d0063ab35917",
+      "rootHead": "PlutusCore.UPLC.PreProcess.cabolRunDataListOpResidual",
+      "remainingFuel": 9776,
+      "literalOccurrences": {
+        "cabolRunDataListOpResidual": 1,
+        "CekMachine.State.Halt": 0,
+        "CekMachine.State.Error": 0,
+        "CekMachine.State.Eval": 0,
+        "CekMachine.State.Return": 0
+      }
+    },
+    "sourceBoundary": {
+      "path": "scripts/blaster_prep_cek.patch",
+      "bytes": 76057,
+      "sha256": "f3a8d7905b5789c27555935de2fefc2755bcb283c4ecd1f8315055645dcd5b97",
+      "unknownDataListAction": "done residual-helper",
+      "doneIsTerminalOnly": false
+    },
+    "firstFrontier": "the exact pinned product reaches a nonterminal cabolRunDataListOpResidual leaf represented as .done before a complete Halt/Error graph exists",
+    "terminalOnlyCompletenessPossible": false
+  },
+  "implementation": {
+    "stage1WorktreeCreated": false,
+    "lunaDispatches": 0,
+    "acceptedFiles": [],
+    "leanLakePreparationOrGeneratedCodeCommands": 0,
+    "heavyweightLedgerStarted": false,
+    "reason": "Stage 0 PASS is mandatory before implementation; the exact pinned path violates Stage 2.1's terminal-only .done gate"
+  },
+  "downstream": {
+    "bank09TraceGeneration": "not-started",
+    "normalization": "not-started",
+    "decisionDagCompatibility": "not-assessed",
+    "productCommitment": "not-created",
+    "productionExtractor": "still-rejects-genuine-producer-absence"
+  },
+  "preservedAnchors": {
+    "preparedSourceSha256": "5fd5623a2f7c4803cda4c432b156e25f66a2b81ae80fd02875e3c7ff70aa9e63",
+    "preparedOleanSha256": "9385d35f3abef00429e19e6b52075c8f0953c6d2ee8734794e0bb2df1ba76005",
+    "plutusCoreRevision": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
+    "blasterRevision": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
+    "cardanoLedgerApiRevision": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
+    "leanToolchain": "leanprover/lean4:v4.24.0"
+  },
+  "nextFrontier": "origin-bound specialized-worklist prefix emitter ending explicitly at the residual-helper suspension, followed by a separate decision between a proof-carrying helper refinement and genuinely reified symbolic residual semantics",
+  "claimBoundary": {
+    "wave11cStructuredCekTrace": "DEFERRED at Stage 0",
+    "wave9": "DEFERRED",
+    "h1": "DEFERRED; not falsified",
+    "laneC": "not-created",
+    "productClosed": "24/24 unchanged",
+    "universalLiftRebuild": "6/7 unchanged",
+    "bank09UniversalLift": "trusted-digest-only",
+    "freeLeaf": "hard-deferred-by-proof",
+    "symbolicCekEngine": "not-started",
+    "propExecBridge": "absent",
+    "newValidOrFalsifiedClaim": false
+  },
+  "noPushOrDeployment": true
+}

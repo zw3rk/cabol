@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-02/CU-165-plinth-plutarch-comparison-sundaeswap-nf.json
+unit: CU-165-plinth-plutarch-comparison-sundaeswap-nf  corpus-row: CC-0165
+oracle: {"repo": "https://github.com/seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Settings/Contracts/Settings.hs", "note": "spend settings (Settings/Contracts/Settings.hs): signature-core, unchanged-field, value, no-mint and redeemer legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 334, column 137-line 334, column 161: unknown function `SettingsAdminUpdateHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

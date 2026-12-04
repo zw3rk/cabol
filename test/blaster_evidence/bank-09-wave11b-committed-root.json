@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "bank-09-wave11b-committed-root",
+  "date": "2026-08-09",
+  "classification": "PASS-SCOPED",
+  "valid": false,
+  "falsified": false,
+  "newValidOrFalsifiedClaim": false,
+  "controllerBranch": "audit/2026-06-17-findings",
+  "frozenBase": "94e41ca4373f01eff3389c7042c57009f1dc1a7d",
+  "lane": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-w11b-committed-root",
+    "branch": "blaster/harden-w11b-committed-root",
+    "tip": "daef9b6f743d48ce9328c93b8a7e391b8ebc29cf",
+    "reviewedCommits": [
+      "1bd66c0a94a6e98d45f24e29db7ff28282c0ad77",
+      "a7debd437582144fe113d1350d15b4e2b5ec7195",
+      "698838d95b454735a545bb0b8371acf7657ebc31",
+      "daef9b6f743d48ce9328c93b8a7e391b8ebc29cf"
+    ],
+    "integratedCommits": [
+      "e714c2801d154664642cdaa3c7009d43cf94aa02",
+      "4e54c0de3a8a624f9ec65dd922d9369178bb7e47",
+      "cff702e5a915c8405e43f97724ab55a0e54f28c8",
+      "63a51583f59f72ff6da02cf38bfa26ab9f929c10"
+    ],
+    "changedPaths": [
+      "scripts/extract_blaster_bank09_certificate.py",
+      "scripts/test_extract_blaster_bank09_certificate.sh",
+      "test/blaster_bank09_deep_pin/DecisionDagCommittedRoot.json"
+    ]
+  },
+  "historicalRed": {
+    "commit": "12213568d990733715e3312cfbe938f32240dcd5",
+    "exactSourceMaterialized": true,
+    "terminalSwapWithAllLocalFieldsRecomputedAccepted": true,
+    "edgeSwapWithAllLocalFieldsRecomputedAccepted": true,
+    "historicalSwapRejectionsWereOnlyDueToStaleTraceExpectedRoot": true
+  },
+  "commitment": {
+    "schemaVersion": 2,
+    "root": 35,
+    "uniqueNodes": 36,
+    "artifactBytes": 2745,
+    "artifactSha256": "f78d0991ebc261f4e45a7f1a23310b77f50871ad29a7875c8d4de765249dc41c",
+    "canonicalBytes": 2744,
+    "canonicalSha256": "5bf6afd61a2d895662e58e9cb5240a862b90e88026e491a270034cff81737f17",
+    "completeStructuralEqualityChecked": true,
+    "digestOnlyTrust": false
+  },
+  "acceptedControls": {
+    "allNineTransitiveObservations": true,
+    "contentDerivedOrdering": true,
+    "alphaAndRecordOrderStable": true,
+    "equalHeightSiblingBranches": true,
+    "reachableDuplicateCoalescing": true,
+    "unreachableAliasRejected": true,
+    "forcedCollisionBucketExactRecheck": true,
+    "terminalAndEdgeSwapsCanonicalizeBeforeCommitmentFailure": true,
+    "deepChainNodeCeilingBeforeRecursionFailure": true,
+    "duplicateJsonKeysRejected": true,
+    "atomicOutput": true,
+    "productionMode": "rejects: genuine normalized CEK residual trace producer/artifact unavailable"
+  },
+  "schemaParity": {
+    "integerObservations": 7,
+    "optionIntegerObservations": 2,
+    "operations": [
+      "int-add",
+      "int-sub",
+      "bool-and",
+      "bool-or",
+      "int-eq",
+      "int-lt",
+      "option-int-eq"
+    ],
+    "forbiddenCandidateOperationsRejected": [
+      "int-neg",
+      "bool-not",
+      "int-le",
+      "int-gt",
+      "int-ge"
+    ]
+  },
+  "sourceIdentity": {
+    "contractSha256": "51d529f559b48ab0e914eab068a50b1a3042fd88b64a879c3a6af28b08d6d241",
+    "pinnedFixturePath": "test/blaster_bank09_deep_pin/ObsCongruenceProbeBase.lean",
+    "pinnedFixtureSha256": "b6ac31b05a35a34569f0cec71e147c581cc74a928061768c3214cc63c8526bee",
+    "checkerSourcePath": "test/blaster_bank09_deep_pin/DecisionDagCore.lean",
+    "checkerSourceSha256": "1d5c50a75944028e94622b45b15bed981693beb321dabeb5668437d85ff89182",
+    "rawTraceAndCanonicalRootRecordedSeparately": true
+  },
+  "verification": {
+    "command": "timeout 120 /usr/bin/time -lp bash scripts/test_extract_blaster_bank09_certificate.sh",
+    "managerSerialRuns": [
+      {
+        "exitCode": 0,
+        "elapsedSeconds": 6.87,
+        "maximumResidentSetBytes": 25067520
+      },
+      {
+        "exitCode": 0,
+        "elapsedSeconds": 6.93,
+        "maximumResidentSetBytes": 24985600
+      }
+    ],
+    "solXhighReview": {
+      "verdict": "PASS",
+      "matrixExitCode": 0,
+      "elapsedSeconds": 7.64,
+      "maximumResidentSetBytes": 25034752
+    },
+    "controllerExtractorMatrixExitCode": 0,
+    "controllerWave11aCheckerExitCode": 0,
+    "controllerStatusGate": "24/24 PASS",
+    "controllerStructuralIntegrityExitCode": 0,
+    "controllerAxiomAllowlistExitCode": 0
+  },
+  "files": {
+    "scripts/extract_blaster_bank09_certificate.py": {
+      "bytes": 28398,
+      "sha256": "0bf7820067d1a8f95e9e0e34b061a51c9ccc00e0cd77967538ff5fa744b52ee3",
+      "mode": "100755"
+    },
+    "scripts/test_extract_blaster_bank09_certificate.sh": {
+      "bytes": 36562,
+      "sha256": "b7c3f87860fc02989cc5d594a210ce2674f7c85f473e228d6e073cafc24a8607",
+      "mode": "100755"
+    },
+    "test/blaster_bank09_deep_pin/DecisionDagCommittedRoot.json": {
+      "bytes": 2745,
+      "sha256": "f78d0991ebc261f4e45a7f1a23310b77f50871ad29a7875c8d4de765249dc41c",
+      "mode": "100644"
+    }
+  },
+  "luna": {
+    "primary": {
+      "adapter": "copilot",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "exitCode": 1,
+      "outcome": "monthly-quota-exhausted"
+    },
+    "fallback": {
+      "adapter": "codex",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "outerCapSeconds": 1800,
+      "exitCode": 0,
+      "elapsedApproximateMinutes": 24,
+      "responseBytes": 909,
+      "stderrBytes": 5346111,
+      "acceptedWithoutManagerReview": false
+    },
+    "thirdDispatch": false
+  },
+  "nextFrontier": "genuine normalized structured CEK residual trace emitter/artifact",
+  "claimBoundary": {
+    "wave9": "DEFERRED",
+    "h1": "DEFERRED; not falsified",
+    "productClosed": "24/24 unchanged",
+    "universalLiftRebuild": "6/7 unchanged",
+    "bank09UniversalLift": "trusted-digest-only",
+    "freeLeaf": "hard-deferred-by-proof",
+    "structuredCekResidualTrace": "absent",
+    "laneC": "not-created",
+    "symbolicCekEngine": "not-started",
+    "propExecBridge": "absent",
+    "newValidOrFalsifiedClaim": false
+  },
+  "noPushOrDeployment": true
+}

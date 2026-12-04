@@ -1,0 +1,29 @@
+{
+ "unit": "CU-029-cardano-foundation-template-simple-trans",
+ "corpus_row": "CC-029",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.pascard",
+ "artifact_sha256": "8a8639e00bf867f79dc9d98695c3b4f233ac57faccfa44ed277b2bdbae97ca81",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "simple-transfer/onchain/aiken/validators/simple-transfer.ak",
+  "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-receiver-claim",
+   "expect": "accept",
+   "why": "source accepts: baked-in receiver signed (simple-transfer.ak:10-11); datum ignored",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a]]]]))"
+  },
+  {
+   "name": "reject-attacker-datum",
+   "expect": "reject",
+   "why": "source rejects: attacker signature never satisfies key_signed(_, receiver) for the baked-in R (simple-transfer.ak:10-11); artifact accepts datum-carried A with A signature",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open/vacuity of the pre-conversion form"
+}

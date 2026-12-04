@@ -1,0 +1,16 @@
+{
+ "unit": "CU-088-linked-list",
+ "corpus_row": "CC-0088",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.karda",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a4421822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/linked-list.ak",
+  "note": "standing refusal at check; source at pinned path (see oracle)"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal: karda check/compile refuse with a located diagnostic and no artifact ships; nothing to convert",
+ "refusal_re": "KARD-E2832.*locked module form applies a purpose combinator"
+}

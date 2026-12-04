@@ -1,0 +1,28 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-summary-digest-measurement",
+  "scope": "Controller actualPUBLIC sameR7source remeasurement with accepted49-label sourceinstrumentation, no optimization.",
+  "sourcePin": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+  "compiler": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004/_build/default/src/cabol.exe",
+  "compilerSha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+  "compilerBytes": 17570216,
+  "source": "examples/midnight/r7_dyn_if_defer.cabol",
+  "sourceSha256": "e52d28f26e13fe78f37bf2132bcf0a1bba4c68adac9148879e68568fece6471a",
+  "publicOutputRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-summary-digest-legacy-measurement-first",
+  "bounds": {
+    "command": 900,
+    "killAfter": 30,
+    "controller": 940,
+    "freshFiveMinuteLoadLimitExclusive": 40
+  },
+  "prerequisites": [
+    "Primarylifecycle3/sourcebuild5PASS and independentfull5PASS/group82488absent, reviewd66sourceinstrumentationACCEPT. Rootsourceintegrated569538a67, exactsource/testblobs matchfb14. No otherheavy/test/profilejob running."
+  ],
+  "requirements": [
+    "Acceptedpublicenvwrapper then exacttimingsenv1, compile --midnight-summary-json samepublicR7fixture, freshcanonicalownedoutputdir. All21guard/fuel512/budgets/assertions/artifactsets unchanged. No tool/prover/SDK/wallet/profile/seed/privatecapture/cache inputs.",
+    "Only exactNEWpubliccompiler stdout/stderr/outputfiles may be read/hash/preserved. Publishpreflightbinary/sourcepins, PID/PGID and complete terminal BEFORE parsing orartifacthashes; exception/timeout/cleanupfailure remainsinconclusive with metadata retained. Never signal unrelated processes.",
+    "Hashallpublicartifacts after monotoniccommandtime, nested/repeatedfixedscopes inclusive parents notadditive. Report fileSHAread/hash/MD5 and legacySummary cost accurately; .okbodyreturn notproof. No CPU/allocation/cause/improvement/native/install/21guard/readiness claim. Commitmeasuredfacts and requestfreshreview before hypothesis/fix."
+  ]
+}

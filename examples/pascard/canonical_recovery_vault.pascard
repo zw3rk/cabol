@@ -1,0 +1,33 @@
+# canonical_recovery_vault: beneficiary/custodian are the family's
+# frozen ben/cust credentials (test/family/test_portfolio.ml
+# frozen_ben/frozen_cust), declared per FAM-2 (user decision
+# 2026-11-03) and PAS-08.
+#
+# r4 locked-surface rewrite (lane 88, cap-12): the older route's
+# integer-tag Claim/Cancel dispatch (Claim=0, Cancel=1, frozen FC05
+# path) is now expressible as locked integer-tag case arms
+# (capability 12); legs are the same checks with the same operands
+# (beneficiary/custodian consts, deadline 1000, minimum 40).
+program CanonicalRecoveryVaultV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  beneficiary: PaymentKeyHash = PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b');
+  custodian: PaymentKeyHash = PaymentKeyHash('08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    0:
+      require(SignedBy(ctx.TxInfo, beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+      require(ValuePaidToAtLeast(ctx.TxInfo, beneficiary, 40));
+      accept;
+    1:
+      require(SignedBy(ctx.TxInfo, custodian));
+      accept;
+  end;
+end.

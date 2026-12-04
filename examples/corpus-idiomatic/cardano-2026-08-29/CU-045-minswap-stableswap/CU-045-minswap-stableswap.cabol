@@ -1,0 +1,536 @@
+      * unit-id: CU-045-minswap-stableswap
+      * corpus-row: CC-0045
+      * source-repo: https://github.com/minswap/minswap-stableswap
+      * source-commit: 0f093d57f158572437f7fb02b967672508867a19
+      * source-path: validators/pool_validator.ak
+      * source-sha256: 3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc
+      * license: GPL-3.0-only
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0045-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-045-MINSWAP-STABLESWAP.
+       AUTHOR. "W7-CU-0045-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the Minswap StableSwap pool
+      * validator (validators/pool_validator.ak): a parameterized
+      * spending validator over a stableswap pool UTxO. The pool
+      * UTxO is locked at this script, carries the singleton Pool
+      * NFT and a PoolDatum of asset balances, total liquidity,
+      * the amplification coefficient and the order-ids script
+      * hash; the redeemer picks ApplyPool (batched user orders),
+      * WithdrawAdminFee, or UpdateAmpOrStakeCredential (admin
+      * governance).
+      *
+      * Wire encodings (lib/stableswap/types.ak at the pinned
+      * commit): PoolDatum = Constr 0 [balances: List<Int>,
+      * total_liquidity: Int, amp: Int, order_hash:
+      * ValidatorHash] (types.ak:45-50; ValidatorHash is a
+      * 28-byte Blake2b_224 script hash). PoolRedeemer
+      * (types.ak:52-56): Constr 0 ApplyPool(input_indexes,
+      * license_index) | Constr 1 WithdrawAdminFee(admin_index,
+      * fee_to_index) | Constr 2
+      * UpdateAmpOrStakeCredential(admin_index). PoolParams
+      * (types.ak:58-69): nft_asset, lp_asset, license_symbol,
+      * admin_asset, maximum_deadline_range, assets, multiples,
+      * fee, admin_fee, fee_denominator. OrderStep
+      * (types.ak:23-29): Exchange | Deposit | Withdraw |
+      * WithdrawImbalance | WithdrawOneCoin.
+      *
+      * Source policy (pool_validator.ak). ApplyPool (63-256):
+      * exactly one pool input and one pool output at the pool
+      * address (95-116); the Pool NFT at quantity 1 on both
+      * sides and the pool value reduced to ADA + NFT + stable
+      * assets (140-150, check_pool_value 1171-1189); amp and
+      * order_hash unchanged (148-149); a batcher input carrying
+      * exactly one license token whose token name decodes to an
+      * expiry within [validity upper, validity lower +
+      * maximum_deadline_range] (151-165, 1191-1198); both
+      * validity bounds Finite (1163-1167); unique input indexes
+      * pairing the user order inputs 1:1 with the non-pool
+      * non-batcher outputs (166-209); each order datum's
+      * receiver / batcher_fee / output_ada /
+      * receiver-datum-hash legs verified and its step applied
+      * to the pool state (454-616: Exchange 810-918, Deposit
+      * 618-740, Withdraw 742-808, WithdrawImbalance 920-1043,
+      * WithdrawOneCoin 1045-1161); the mint equals the LP delta
+      * of total liquidity (240-255). WithdrawAdminFee (259-352):
+      * one script invocation in the tx (310), the datum
+      * unchanged (317), value balances restored to the datum
+      * balances (319), the fee output withdrawing exactly the
+      * accumulated value-minus-datum difference (321-340), the
+      * admin input carrying the admin token (341-348), nothing
+      * minted (350). UpdateAmpOrStakeCredential (355-452): one
+      * script invocation, one output at the pool payment
+      * credential (374-382); balances, total_liquidity and
+      * order_hash unchanged (420-422), pool value unchanged
+      * (441); amp itself is unconstrained (TODO at 419); admin
+      * token (442-448) and no mint (450).
+      *
+      * Surface mapping. The three-arm PoolRedeemer dispatches
+      * with EVALUATE MATCHING ... WHEN CONSTR (CBL-15; the
+      * CU-010 shape), arm fields binding into per-arm DATA
+      * targets — the List<Int> index list bound opaque (no
+      * list traversal on this surface). The single pool
+      * input/output censuses are the count-at-script probes
+      * keyed on WS-POOL-HASH (the pool address's script
+      * credential); the NFT custody legs are the at-script
+      * value folds. The input datum is the tagged OPTIONAL
+      * LINKAGE decode — BALANCES OCCURS DYNAMIC is the typed
+      * List<Int> decode (LD-C3). The continuation datum
+      * decodes through read-output-datum-field-* probes
+      * (inline-only, integer-literal field indexes; the CU-010
+      * idiom). Scalar immutability legs compare qualified
+      * LINKAGE fields against the continuation reads; byte
+      * legs run FUNCTION EQUALS-BYTES (the CU-013 arg shape).
+      * The finite-bounds decode of find_posix_time_range
+      * (1163-1167) is reproduced by tx-valid-from /
+      * tx-valid-to, which error at runtime on infinite bounds
+      * (the source's expect Finite fails the same legs); the
+      * two license-deadline comparisons that consume those
+      * bounds are gapped below. Mint legs read the LP entry of
+      * the mint field with value-of-mint-asset (signed;
+      * negative on burn).
+      *
+      * Parameters (CBL-30(3)). PoolParams has no locked
+      * construct, and datum relocation would change the
+      * PoolDatum ABI, so the identities the rendered legs
+      * consume take the disclosed-placeholder spelling: VALUE
+      * SPACES defers initialization to deployment (the
+      * compiler rejects a VALUE literal narrower than the PIC
+      * width — the CU-084 round-1 #151 note; CU-010/CU-110
+      * idiom). WS-POOL-HASH is the pool address's own script
+      * hash (a spending validator has no self-hash binding;
+      * unresolved, the censuses read 0 and every invocation
+      * rejects — fail-closed, total). WS-NFT-POLICY/NAME,
+      * WS-LP-POLICY/NAME and WS-ADMIN-POLICY/NAME are the
+      * PoolParams asset identities (a policy id is 28 bytes, a
+      * token name at most 32 — CBL-22). The remaining
+      * parameters (license_symbol, maximum_deadline_range,
+      * assets, multiples, fee, admin_fee, fee_denominator)
+      * feed only legs gapped below and are deliberately not
+      * declared (no decoration; the CU-110 rule).
+      *
+      * Expressibility basis (the CU-040 round-1 F-1 idiom): the
+      * shipped V3 probe CALL table (src/cps/transform.ml
+      * dispatch table at the base pin — count-tx-inputs-at-
+      * script 3573, sum-input-value-at-script 3574,
+      * count-tx-outputs-at-script 3575, value-of-mint-asset
+      * 3568, value-spent-of-asset 3569, tx-valid-from/to
+      * 3571-3572, sum-output-value-at-script 3582,
+      * read-output-datum-field-int/-bytes 3583-3584) plus the
+      * shipped arithmetic and FUNCTION EQUALS-BYTES. Every
+      * source leg with a shipped spelling is translated
+      * (CBL-28(a)).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - The stableswap core is inexpressible: get_d /
+      *     get_y / get_y_d are 255-round Newton iterations
+      *     with list folds and recursion (lib/stableswap/
+      *     pool_utils.ak:29-128), and all five order steps
+      *     (454-616, 618-1161) reduce to them; the surface
+      *     has no user-defined functions or recursion
+      *     (CBL-25), no list-length intrinsic, and loops run
+      *     to declared bounds only (CBL-16). ApplyPool's
+      *     order math and its per-order datum legs (487-598)
+      *     are not restated (fail-open on order correctness).
+      *   - License gate (151-165, 1191-1198): reading the
+      *     license token's NAME out of the batcher input
+      *     value and decoding it as an integer
+      *     (bytearray_to_int) has no probe; both deadline
+      *     comparisons (162-165) are not restated. Only the
+      *     finite-bounds decode of the validity range is
+      *     rendered.
+      *   - Batching bookkeeping: input_indexes non-emptiness
+      *     (31), uniqueness and the length agreements
+      *     (199-209), the index-reversed ordering of user
+      *     inputs (180-189), and the user input/output
+      *     pairing (190-197) have no list algebra here; not
+      *     restated.
+      *   - check_pool_value (1171-1189; 315, 417): the pool
+      *     value census (flatten length = stable assets + 2)
+      *     needs a value-flatten/length probe; not restated.
+      *   - WithdrawAdminFee legs: the redeemers-dict == 1
+      *     unique-script leg (310, 412) has no probe (the input
+      *     census covers this script only); value_balances_out
+      *     == datum balances (319), the accumulated admin-fee
+      *     difference (321-329) and the exact withdrawal
+      *     amounts at the fee_to output (330-340) are list
+      *     arithmetic over the PoolParams asset list; not
+      *     restated.
+      *   - Admin-token legs (341-348, 442-448): the source
+      *     reads the token quantity at input[admin_index], a
+      *     runtime index (value-of-input-asset requires an
+      *     integer literal, transform.ml:2639-2669); rendered
+      *     as value-spent-of-asset(admin) == 1 — exact when
+      *     the admin token is a supply-1 token spent from the
+      *     admin input, weaker when admin_index points at an
+      *     input without the token while another input spends
+      *     it.
+      *   - Mint-zero legs (350, 450): whole-mint
+      *     value.is_zero is rendered as the LP entry only;
+      *     mints of other assets pass (weaker; ADA cannot be
+      *     minted).
+      *   - UpdateAmp unchanged legs (420-422): the balances
+      *     list equality is inexpressible (no whole-list
+      *     equality, CBL-25); only total_liquidity and
+      *     order_hash are compared. amp is unconstrained in
+      *     the source as well (TODO 419).
+      *   - UpdateAmp pool-value-unchanged leg
+      *     (pool_validator.ak:424-441, expect at :441):
+      *     per-asset value algebra over the PoolParams asset
+      *     list; no probe; not restated (fail-open on that
+      *     leg).
+      *   - Datum-resolution corners: the OPTIONAL LINKAGE
+      *     decode covers the INLINE spending datum; the
+      *     source's typed datum argument also accepts witness
+      *     (hash) datums, so hash-datum pools reject here
+      *     (weaker). The continuation-datum probes require an
+      *     INLINE output datum where the source also resolves
+      *     hash datums from the tx datums map
+      *     (must_find_script_datum, 118-122, 280-284,
+      *     386-390; weaker); the probes read the three scalar
+      *     fields only — the output balances list is not
+      *     re-asserted (weaker).
+      *   - Address matching: the probes census by the script
+      *     payment credential; ApplyPool (95-102) and
+      *     WithdrawAdminFee (275-276) match the FULL pool
+      *     address including the stake credential — an output
+      *     at the same payment credential under a different
+      *     stake credential counts here where the source
+      *     rejects it (fail-open corner; UpdateAmp's filter
+      *     374-382 is payment-credential-only and matches
+      *     exactly). The input census is payment-credential
+      *     shaped in the source too (107-116) and matches
+      *     exactly.
+      *   - Arithmetic width: S9(18) COMP-5 (CBL-22) vs the
+      *     source's unbounded Ints; the liquidity-delta and
+      *     mint quantities are surface-bounded beyond 18
+      *     digits.
+      *   - from_minted_value (254): rendered as signed
+      *     LP-mint equality (value-of-mint-asset is signed,
+      *     negative on burn); the aiken/std positive-part
+      *     semantics of from_minted_value are boundary-owned
+      *     and not re-asserted here.
+      *
+      * Net acceptance relation (CBL-28): with the placeholders
+      * resolved, the artifact is exact on the rendered legs
+      * (typed input-datum decode, the single-input census, the
+      * NFT 1 -> 1 custody given that census, ApplyPool's
+      * amp/order_hash immutability and finite validity-range
+      * decode, the LP-mint == liquidity-delta leg,
+      * WithdrawAdminFee's scalar datum immutability,
+      * UpdateAmp's liquidity/order_hash immutability, and the
+      * three-arm dispatch with WHEN OTHER reject); weaker than
+      * the source on every gapped leg above (order math, the
+      * license gate, batching bookkeeping, check_pool_value,
+      * the per-asset balance algebra and admin-fee exactness,
+      * the whole-mint zero legs, the stake-credential half of
+      * the pool-output match, witness-datum resolution, the
+      * output balances-list re-decode) and on the admin-token
+      * index exactness; total (reject) while any placeholder
+      * is unresolved. Neither uniformly weaker nor stronger
+      * than the source.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    The pool address's own script hash (banner,
+      *    Parameters): disclosed placeholder; VALUE SPACES
+      *    defers initialization to deployment.
+       01 WS-POOL-IDENTITY.
+          05 WS-POOL-HASH      PIC X(28) VALUE SPACES.
+      *    PoolParams asset identities (banner, Parameters):
+      *    disclosed placeholders (CBL-30(3)).
+       01 WS-POOL-PARAMS.
+          05 WS-NFT-POLICY     PIC X(28) VALUE SPACES.
+          05 WS-NFT-NAME       PIC X(32) VALUE SPACES.
+          05 WS-LP-POLICY      PIC X(28) VALUE SPACES.
+          05 WS-LP-NAME        PIC X(32) VALUE SPACES.
+          05 WS-ADMIN-POLICY   PIC X(28) VALUE SPACES.
+          05 WS-ADMIN-NAME     PIC X(32) VALUE SPACES.
+      *    Census counters (count-tx-inputs/-outputs-at-script).
+       01 WS-CENSUS.
+          05 WS-IN-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Custody, mint and admin-spent probe reads.
+       01 WS-CUSTODY.
+          05 WS-NFT-IN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NFT-OUT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LP-MINT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LP-DELTA       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADMIN-SPENT    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Validity-range bounds (find_posix_time_range
+      *    1163-1167; the license comparisons consuming them
+      *    are the recorded gap).
+       01 WS-RANGE.
+          05 WS-RANGE-FROM     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RANGE-TO       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Continuation-datum reads (read-output-datum-field-*
+      *    on WS-POOL-HASH; inline-only, banner).
+       01 WS-CONTINUATION.
+          05 WS-OUT-LIQUIDITY  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-AMP        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-ORDER-HASH PIC X(28).
+      *    Per-arm redeemer bind targets (FC05/CU-010 pattern).
+      *    ApplyPool(input_indexes, license_index) — the index
+      *    list binds as opaque Data (no list traversal;
+      *    banner gap) and both bind targets feed only gapped
+      *    legs (ABI documentation).
+       01 WS-BIND-APPLY-POOL.
+          05 AP-INDEXES        USAGE DATA.
+          05 AP-LICENSE-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    WithdrawAdminFee(admin_index, fee_to_index).
+       01 WS-BIND-WITHDRAW-FEE.
+          05 WF-ADMIN-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WF-FEE-TO-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    UpdateAmpOrStakeCredential(admin_index).
+       01 WS-BIND-UPDATE-AMP.
+          05 UA-ADMIN-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census, custody)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census, probes)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (value-of-mint-asset)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE. *> finite decode
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers (dict-size gap)
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    PoolRedeemer (types.ak:52-56): Constr 0
+      *    ApplyPool(input_indexes, license_index) | Constr 1
+      *    WithdrawAdminFee(admin_index, fee_to_index) | Constr 2
+      *    UpdateAmpOrStakeCredential(admin_index).
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * tag on this group is the one purpose declaration (LD-C3)
+      * and the banner carries the purpose (CBL-04).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      *    PoolDatum = Constr 0 [balances, total_liquidity, amp,
+      *    order_hash] (types.ak:45-50). OPTIONAL = Nothing |
+      *    Just PoolDatum — the inline spending datum; BALANCES
+      *    OCCURS DYNAMIC is the typed List<Int> decode (LD-C3).
+             03 SPENDING-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 BALANCES    USAGE INTEGER OCCURS DYNAMIC.
+                04 TOTAL-LIQUIDITY USAGE INTEGER.
+                04 AMP         USAGE INTEGER.
+                04 ORDER-HASH  PIC X(28) USAGE BYTE-STRING.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-POOL.
+      *
+      *    1. The spending datum is required and fully typed at
+      *       the boundary decode (the source's typed PoolDatum
+      *       datum argument, 20-24).
+      *
+           IF SPENDING-DATUM IS OMITTED
+               REJECT BECAUSE "POOL DATUM IS REQUIRED"
+           END-IF
+      *
+      *    2. Exactly one pool input at the pool credential
+      *       (the source's expect [_] on the payment-credential
+      *       filter, 107-116) and exactly one pool output
+      *       (95-102; the full-address filter's stake corner is
+      *       the recorded deviation, banner).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-POOL-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL INPUT NOT UNIQUE"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-POOL-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL OUTPUT NOT UNIQUE"
+           END-IF
+      *
+      *    3. The continuation datum's scalar fields (field 0
+      *       balances is a list — the probes cover fields 1-3;
+      *       the decode-strictness corners are in the banner).
+      *
+           CALL "read-output-datum-field-int"
+              USING WS-POOL-HASH 1 RETURNING WS-OUT-LIQUIDITY
+           CALL "read-output-datum-field-int"
+              USING WS-POOL-HASH 2 RETURNING WS-OUT-AMP
+           CALL "read-output-datum-field-bytes"
+              USING WS-POOL-HASH 3 RETURNING WS-OUT-ORDER-HASH
+      *
+      *    4. Pool NFT at quantity 1 on both sides (140-150);
+      *       under the census pinning the at-script folds equal
+      *       the pool in/output quantities (the CU-110
+      *       exactness note).
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-HASH WS-NFT-POLICY
+                 WS-NFT-NAME RETURNING WS-NFT-IN
+           IF WS-NFT-IN IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL NFT MISSING FROM INPUT"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-HASH WS-NFT-POLICY
+                 WS-NFT-NAME RETURNING WS-NFT-OUT
+           IF WS-NFT-OUT IS NOT EQUAL TO 1
+               REJECT BECAUSE "POOL NFT MISSING FROM OUTPUT"
+           END-IF
+      *
+      *    5. The redeemer selects the transition (29-58); each
+      *       arm spells its source legs in order.
+      *
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (AP-INDEXES, AP-LICENSE-IDX)
+                   PERFORM HANDLE-APPLY-POOL
+               WHEN CONSTR 1 (WF-ADMIN-IDX, WF-FEE-TO-IDX)
+                   PERFORM HANDLE-WITHDRAW-FEE
+               WHEN CONSTR 2 (UA-ADMIN-IDX)
+                   PERFORM HANDLE-UPDATE-AMP
+               WHEN OTHER
+                   REJECT BECAUSE "POOL REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       HANDLE-APPLY-POOL.
+      *
+      *    validate_apply_pool (63-256).
+      *    1. Both validity bounds must be Finite
+      *       (find_posix_time_range 1163-1167); the probes
+      *       error at runtime on infinite bounds. The two
+      *       license-deadline comparisons that consume these
+      *       bounds (162-165) are the recorded license gap
+      *       (banner).
+      *
+           CALL "tx-valid-from" RETURNING WS-RANGE-FROM
+           CALL "tx-valid-to" RETURNING WS-RANGE-TO
+      *
+      *    2. amp and order_hash unchanged (148-149): only
+      *       balances and total_liquidity may move under this
+      *       redeemer.
+      *
+           IF WS-OUT-AMP IS NOT EQUAL TO AMP OF SPENDING-DATUM
+               REJECT BECAUSE "AMPLIFICATION COEFFICIENT CHANGED"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-OUT-ORDER-HASH,
+                  ORDER-HASH OF SPENDING-DATUM)
+               REJECT BECAUSE "ORDER HASH CHANGED"
+           END-IF
+      *
+      *    3. The mint equals the LP delta of total liquidity
+      *       (240-255): total_delta_liquidity minted (or
+      *       burned, negative) under the LP asset. The mint is
+      *       checked on its LP entry only (banner corner); the
+      *       order math that produces the delta is the recorded
+      *       gap.
+      *
+           CALL "value-of-mint-asset"
+              USING WS-LP-POLICY WS-LP-NAME RETURNING WS-LP-MINT
+           COMPUTE WS-LP-DELTA =
+               WS-OUT-LIQUIDITY - TOTAL-LIQUIDITY OF SPENDING-DATUM
+           IF WS-LP-MINT IS NOT EQUAL TO WS-LP-DELTA
+               REJECT BECAUSE "LP MINT DOES NOT MATCH LIQUIDITY DELTA"
+           END-IF.
+      *
+       HANDLE-WITHDRAW-FEE.
+      *
+      *    validate_withdraw_admin_fee (259-352).
+      *    1. The pool datum is unchanged (317), compared
+      *       field-wise: the balances list equality is the
+      *       recorded gap (banner); the scalars are exact.
+      *
+           IF WS-OUT-LIQUIDITY IS NOT EQUAL TO
+                  TOTAL-LIQUIDITY OF SPENDING-DATUM
+               REJECT BECAUSE "POOL DATUM MUST BE UNCHANGED"
+           END-IF
+           IF WS-OUT-AMP IS NOT EQUAL TO AMP OF SPENDING-DATUM
+               REJECT BECAUSE "POOL DATUM MUST BE UNCHANGED"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-OUT-ORDER-HASH,
+                  ORDER-HASH OF SPENDING-DATUM)
+               REJECT BECAUSE "POOL DATUM MUST BE UNCHANGED"
+           END-IF
+      *
+      *    2. The admin input carries the admin token (341-348),
+      *       rendered as the spent-total approximation (the
+      *       index-exactness corner is in the banner).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ADMIN-POLICY WS-ADMIN-NAME
+                 RETURNING WS-ADMIN-SPENT
+           IF WS-ADMIN-SPENT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ADMIN TOKEN NOT SPENT"
+           END-IF
+      *
+      *    3. The redeemer mints nothing (350), rendered as the
+      *       LP entry only (banner corner).
+      *
+           CALL "value-of-mint-asset"
+              USING WS-LP-POLICY WS-LP-NAME RETURNING WS-LP-MINT
+           IF WS-LP-MINT IS NOT EQUAL TO 0
+               REJECT BECAUSE "FEE WITHDRAWAL MUST NOT MINT"
+           END-IF.
+      *
+       HANDLE-UPDATE-AMP.
+      *
+      *    validate_update_amp_or_update_stake_credential
+      *    (355-452).
+      *    1. balances, total_liquidity and order_hash unchanged
+      *       (420-422); the balances list equality is the
+      *       recorded gap (banner). amp is the one mutable
+      *       field and is unconstrained in the source as well
+      *       (TODO at 419).
+      *
+           IF WS-OUT-LIQUIDITY IS NOT EQUAL TO
+                  TOTAL-LIQUIDITY OF SPENDING-DATUM
+               REJECT BECAUSE "TOTAL LIQUIDITY CHANGED"
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-OUT-ORDER-HASH,
+                  ORDER-HASH OF SPENDING-DATUM)
+               REJECT BECAUSE "ORDER HASH CHANGED"
+           END-IF
+      *
+      *    2. The admin input carries the admin token (442-448;
+      *       spent-total approximation, banner).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ADMIN-POLICY WS-ADMIN-NAME
+                 RETURNING WS-ADMIN-SPENT
+           IF WS-ADMIN-SPENT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ADMIN TOKEN NOT SPENT"
+           END-IF
+      *
+      *    3. The redeemer mints nothing (450; LP entry only,
+      *       banner).
+      *
+           CALL "value-of-mint-asset"
+              USING WS-LP-POLICY WS-LP-NAME RETURNING WS-LP-MINT
+           IF WS-LP-MINT IS NOT EQUAL TO 0
+               REJECT BECAUSE "AMP UPDATE MUST NOT MINT"
+           END-IF.
+      *
+       END CONTRACT CU-045-MINSWAP-STABLESWAP.

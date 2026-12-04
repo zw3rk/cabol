@@ -1,0 +1,248 @@
+% unit-id: CU-128-muesliswap-pool-contracts
+% corpus-row: CC-0128
+% source-repo: MuesliSwapTeam/muesliswap-cardano-pool-contracts
+% source-commit: 19f5418d385f698b5caa758b5dc9804d52e89aed
+% source-path: dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs
+% source-sha256: 7879dad21ac9261398fd5c932ed511f07db67eb07037310023e5ad1aadcfcbe7
+% license: GPL-3.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0128-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% MuesliSwap constant-product pool validator (source OnChain.hs; (:N)
+% below is that pinned file unless another path is given) as one CardaLog
+% Horn program under the locked surface. One Plutus V2 spending validator
+% (mkPoolScript :89-95) owns pool continuity: the continuing pool output
+% carries the pool NFT (poolNFTOf over the compile-time ppNftSymbol), the
+% LP tokens under ppLiquiditySymbol whose token name is taken from the
+% pool NFT (lpCoin :195, :316), the factory coin and the two reserves.
+% The datum PoolDatum = tag 0 [coinA, coinB: (CurrencySymbol, TokenName);
+% totalLiquidity, swapFee: Integer] (pinned sibling
+% ConstantProductPool/Types.hs:24-32, makeIsDataIndexed at :32) pins the
+% traded pair and the fee (feeNum = the datum swapFee over feeDen =
+% 10000, :222-224). The redeemer PoolRedeemer =
+% ApplyPool(batcherAddress, licenseIndex) tag 0 | DirectSwap
+% (licenseIndex) tag 1 (Types.hs:41-51) dispatches two legs
+% (mkPoolValidator :112-119): DirectSwap validates an immediate swap
+% against the fee-adjusted constant-product bound (validateDirectSwap
+% :137-238) and ApplyPool validates a batcher-signed application of user
+% orders - deposit, withdraw, one-side deposit - folded over the
+% transaction's user inputs/outputs with the LP mint/burn quantity
+% checked against the liquidity delta (validateApplyPool :254-390,
+% applyOrders :359-376, applyStep :392-427, validateDeposit :441-530,
+% validateWithdraw :540-610, validateOneSideDeposit :625-698).
+%
+% purpose is spending and is preserved, none swapped: the source is a V2
+% Validator, and its own-input resolution pattern-matches the Spending
+% purpose - findOwnInputV2 (pinned sibling
+% ConstantProductPool/Utils.hs:94-102) matches V2.Spending txOutRef and
+% yields Nothing otherwise, which both branches turn into error ()
+% (:172-174, :295-297); a spending_script head would be this surface's
+% structural counterpart of that gate.
+%
+% The full leg census. DirectSwap's ten implemented conjunctions
+% (:229-238; the :125-136 doc-comment list is stale relative to the code
+% order - a source inconsistency, recorded): (1) validPoolValue =
+% assertPoolValue coinA coinB lpCoin outVal (:192; pinned sibling
+% Utils/OnChainUtils.hs:29-43 - the output value flattened and counted,
+% 4/5/6 entries by LP presence and ADA-sidedness); (2) the pool NFT is
+% the same between input and output (:230, poolNFTOf over
+% ConstantProductPoolNFT/Utils.hs); (3) factory coin quantity 1 in the
+% input (:231); (4) factory coin quantity 1 in the output (:232); (5) LP
+% quantity unchanged (:233); (6) nothing minted, txInfoMint == mempty
+% (:234); (7) constantProduct - checkSwap (:207-224): positivity of all
+% four reserves plus ((newA*feeDen - inA*feeNum) * (newB*feeDen -
+% inB*feeNum)) >= feeDen*feeDen*oldA*oldB with inX = max 0 (newX - oldX)
+% and feeNum = the datum swapFee, feeDen = 10000 (the Uniswap Eq. 11 fee
+% form, :222); (8) datum == outputPoolDatum (:236, mustFindScriptDatum
+% OnChainUtils.hs:56-63) - note the source's custom PoolDatum Eq
+% (Types.hs:34-39) compares coinA, coinB and totalLiquidity but NOT
+% swapFee, so this equality deliberately tolerates a fee rewrite; (9)
+% the validity range is strictly after the swapper license's deadline
+% (:237, Plutus after over POSIXTime) - the deadline is bsToInteger of
+% the single token name carried under ppSwapperLicenseSymbol by the
+% input at index licenseIndex (licenseDeadline, OnChainUtils.hs:88-97);
+% (10) hasNoInputFromBatcher (:238; pinned sibling
+% ConstantProductPool/Utils.hs:76-86) - no transaction input's inline
+% datum decodes to an OrderDatum with odScriptVersion ==
+% "MuesliSwap_AMM" (BatchOrder/Types.hs:60-62). ApplyPool's nine
+% (:382-390): (1) validPoolValue (:382); (2) the batcher signs -
+% batcherPubKeyHash elem signatories (:383) with batcherPubKeyHash =
+% toPubKeyHash of the redeemer payload's Address (:334-336); (3) the
+% validity range is strictly after the batcher license's deadline (:384,
+% the same decode under ppBatcherLicenseSymbol, licenseInput =
+% txInputs !! licenseIndex :338-339); (4) pool NFT in == out (:385); (5)
+% factory coin in == 1 (:386); (6) factory coin out == 1 (:387); (7) the
+% minted LP quantity equals the liquidity delta - assetClassValueOf
+% mintValue lpCoin == totalLiquidityOut - totalLiquidityIn (:388; :326,
+% totalLiquidityOut read from the output datum :317); (8) applySuccess
+% (:389) - the batch-order engine: filter user inputs (not the own
+% input, not at the batcher address, :341-350) and user outputs (not the
+% own output, not at the batcher address, :352-355), fold applyStep over
+% them pairwise updating the (amountA, amountB, totalLiquidity,
+% liquidityShare) state (:357-376), and require the final state to equal
+% (amountAOut, amountBOut, totalLiquidityOut, liquidityShareOut)
+% (:364-368); (9) untamperedDatum (:390, :378-380) - coinA, coinB and
+% swapFee preserved between the input and output datums. applyStep
+% (:393-427) errors when odBatcherFee <= 0, odOutputADA <= 0, or the LP
+% token name /= odPoolNftTokenName (:419-420) and dispatches OrderStep
+% Deposit = 0 / Withdraw = 1 / OneSideDeposit = 2
+% (BatchOrder/Types.hs:39-44). validateDeposit (:441-530): the deposited
+% deltas net of the batcher fee and ordered output ADA when a coin is
+% ADA (:483-490); calculateDepositAmount (Utils.hs:57-74) rebalances the
+% pair proportionally (integer divide, min) under the Just guard deltaA'
+% > 0 && deltaB' > 0 && deltaLiquidity > 0; the refund-change validAmount
+% branches (:504-519, ADA and non-ADA forms); the receiver check (:520)
+% - output address == odReceiver and validOutDatum (Utils.hs:126-130:
+% datum-hash equality when odReceiverDatumHash is Just, vacuous when
+% Nothing); the minimumLP bound (:523); the new state (:521-530).
+% validateWithdraw (:540-610): deltaA/B = deltaLiquidity * reserve
+% `divide` totalLiquidity (:582-584), the ADA-sidedness output branches
+% (:588-598), the receiver check (:599), the minimum bounds (:602), the
+% new state (:600-610). validateOneSideDeposit (:625-698): side
+% selection by desiredCoin /= coinA (:669-672); deltaIn net of the ADA
+% fees (:674-677); deltaSwapIn = calculateSwapAmount (:678;
+% Utils.hs:106-115 - the quadratic formula with calSqrt and the
+% 20000/10000 fee constants); deltaDepositOut = getAmountOut (:679;
+% Utils.hs:117-124); deltaLiquidity = deltaDepositOut * totalLiquidity
+% `divide` (reserveOut - deltaDepositOut) (:680); the output checks
+% (:684-685); the minimumLP bound (:691); the new state (:687-698).
+%
+% Locked-surface expressibility (CLG-15) - every policy leg rides on
+% unattested forms; the expressible subset is the purpose boundary and
+% the redeemer tags. 1. Value reads: assertPoolValue's flatten-and-count,
+% the poolNFTOf extraction and every assetClassValueOf quantity (D1-D5,
+% A1, A4-A7 and the state reads throughout the order engine) are outside
+% the value algebra (the CU-050/CU-026/CU-110 records; the pre-lock
+% tx_output/2 reaches only lovelace to a payment-key payee, the CU-113
+% record). 2. The tx mint field (D6, A7): unexposed (the CU-084/CU-104/
+% CU-108/CU-113 recorded disposition). 3. The AMM arithmetic - the fee
+% inequality with max 0 (new - old) (D7), the liquidity-delta
+% subtraction (A7), the proportional divides of calculateDepositAmount
+% and validateWithdraw, the calSqrt quadratic of calculateSwapAmount and
+% the getAmountOut division - arithmetic construction beyond ground
+% comparisons, unattested (the CU-025/CU-026/CU-205 wave census). 4.
+% Output-datum resolution and equality (D8, A7's totalLiquidityOut, A9):
+% mustFindScriptDatum's inline-or-lookup decode, output addresses and
+% output datum hashes have no attested relations (the CU-018/CU-050/
+% CU-110 recorded sweeps). 5. Input reads: the positional
+% txInputs !! licenseIndex license read (D9/A3), the
+% hasNoInputFromBatcher walk (D10) and the ApplyPool user-input filter
+% (:341-350) have no attested relation over tx inputs (the no-inputs
+% census, CU-026/CU-097/CU-110/CU-113; list-at indexing the CU-083 gap).
+% 6. The license deadline itself: bsToInteger's byte decode of a token
+% name taken from a value-map lookup (OnChainUtils.hs:79-97) is
+% byte-slice arithmetic with no construct (the CU-108 name-derivation
+% gap) - and although this surface can spell a strict-after validity
+% comparison (CLG-16), its operand here is this derived deadline, not a
+% ground datum constant, so the leg has no ground spelling either. 7.
+% The ApplyPool signer leg (A2): tx_signer/2 is attested, but the
+% required signer is toPubKeyHash of the redeemer payload's Address
+% (:334-336) - address-credential destructuring is unexposed and the
+% payload is unreachable without a redeemer-pattern clause head (CLG-15)
+% - so no tx_signer goal is spelled: one with an unbound key would only
+% assert non-empty signatories, which is not the source's policy (the
+% CLG-10/LD-D4 never-unify-where-you-mean-to-call rule). 8. The
+% batch-order engine (A8): recursion over filtered user inputs/outputs,
+% per-order datum resolution (OrderDatum, BatchOrder/Types.hs:46-58) and
+% the per-step state updates are unrestricted recursion plus the gaps
+% above (CLG-15 recursion row; no output scans). No leg is expressible,
+% so there is no expressible subset beyond the entry declaration and the
+% redeemer tag facts.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all with the tag-fact
+% ladder - export_validator declares the entry, the two facts carry the
+% source constructor ids (ApplyPool 0, DirectSwap 1, Types.hs:51), and
+% NO clause satisfies the entry, so no admissible context matches (a
+% solution accepts, no solution rejects, LD-D1; the CU-017
+% RecipientDeposit leg pattern and the CU-103/CU-110 whole-policy
+% precedents - the same single-constructor-datum AMM-pool shape - and
+% this unit's pascard/abas sibling lanes, which record both branches as
+% load-bearing and their net relation strictly stronger). A
+% spending-shell clause over a well-formed PoolDatum head is refused
+% exactly as CU-103/CU-110 refused theirs: both branches authorize
+% reserve-moving state transitions - a direct swap against the
+% constant-product bound, or a batcher-executed order application with
+% LP mint/burn - and accepting on the head+tag match alone would
+% authorize unverified pool drainage and unbacked LP issuance; rung (c)
+% fail-open is reserved for no-op-ish source accepts, which neither leg
+% is. Net acceptance relation (CLG-17): strictly stronger than the
+% source - every context rejects where the source conditionally accepts
+% a license-checked direct swap or a batcher-signed order application,
+% and nothing is accepted where the source rejects (the source's own
+% error arms reject here too: a malformed datum/redeemer/context decode
+% (:121-123), a non-Spending purpose (findOwnInputV2 Nothing), an
+% out-of-range licenseIndex (!! indexing), a non-positive batcher fee or
+% output ADA, a failing minimum bound, a failing receiver or refund
+% check).
+%
+% Parameters (CLG-19.3): the validator's five applied PoolParams fields
+% (Types.hs:53-62, lifted at :97-103) - ppNftSymbol (the pool-NFT
+% minting policy's own currency symbol, mkNFTSymbol), ppLiquiditySymbol
+% (the LP minting policy's symbol, mkLiquiditySymbol), ppFactoryCoin
+% (mkFactoryCoin), ppBatcherLicenseSymbol and ppSwapperLicenseSymbol
+% (the batcher and swapper license policies' symbols) - are
+% deployment-time policy identities derived from sibling scripts' own
+% hashes. Relocation into the datum is declined: they are the fixed
+% anchors the value checks run AGAINST at a chosen deployment (moving
+% them into the rewritten PoolDatum would let every transition rewrite
+% its own anchor, the CU-150/CU-142 trust-model reasoning), and every
+% leg consuming them is gapped anyway, so they have no cardalog call
+% site here - no deployment relation is declared and no currency-symbol,
+% token-name or hash literal is fabricated (CLG-10; currency symbols and
+% asset classes, not key hashes, so no pkh/1 form applies, LD-D4).
+%
+% Skeleton notes (CLG-02): no datum module is imported because no clause
+% references the datum shape (the CU-103/CU-110 skeleton precedent); the
+% PoolDatum contract (tag 0, four fields, Types.hs:24-32) and the
+% OrderDatum contract (tag 0, eight fields - sender, receiver,
+% receiverDatumHash, step, batcherFee, outputADA, poolNftTokenName,
+% scriptVersion - BatchOrder/Types.hs:46-58) are recorded in this header
+% as the datum contracts. No traversal_bound is declared because no
+% clause enumerates signatories - the one signer leg (A2) is gapped per
+% the census, no tx_signer goal exists, and unused bounds are located
+% errors (LD-D2, CLG-13). The source reads the validity range only
+% through the two gapped license-deadline legs, so no validity relation
+% goal is spelled either. Tag facts are signer-style tests: in and
+% semidet (LD-D3); the LD-D3 predicate/argument/determinism declarations
+% are authority-sanctioned supplemental forms, not fixture-attested
+% (CLG-12, the CU-017 pattern). No aggregate, negation, cut,
+% if-then-else or disjunction appears anywhere (CLG-11/CLG-15).
+% Locked-form artifact: accepted-pending-route per A6 (the locked
+% fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22; the controller verifies the route; this lane ran no
+% builds, parsers, or compilers).
+
+:- module(cu128_muesliswap_pool_contracts, [muesliswap_pool/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(muesliswap_pool/1).
+
+% PoolRedeemer tag-fact ladder (CLG-17 reject-all form; LD-D3
+% declarations in the CU-017 pattern). The facts carry the source
+% constructor ids - ApplyPool 0, DirectSwap 1 (pinned sibling
+% ConstantProductPool/Types.hs:51, in declaration order :42/:46) - and
+% nothing selects them: no selected_* relation is defined and no entry
+% clause exists (the CU-103 pattern).
+:- predicate(apply_pool_tag/1).
+:- argument(apply_pool_tag/1, 1, integer, in).
+:- determinism(apply_pool_tag/1, semidet).
+:- predicate(direct_swap_tag/1).
+:- argument(direct_swap_tag/1, 1, integer, in).
+:- determinism(direct_swap_tag/1, semidet).
+
+apply_pool_tag(0).
+direct_swap_tag(1).
+
+% Reject-all posture (see header): muesliswap_pool/1 is intentionally
+% given no clause - the exported entry has no solution in any context,
+% and no solution rejects (LD-D1). Nothing is invented to close the
+% gapped legs (CLG-15): the value algebra, the mint-field checks, the
+% constant-product and order-engine arithmetic, the output-datum
+% equality and tamper checks, the positional license-input read with its
+% byte-decoded strict deadline, the batcher-signer identity, the
+% batcher-absence walk and the whole batch-order fold are recorded
+% capability gaps, never silent drops (A2).

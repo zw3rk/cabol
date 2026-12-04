@@ -1,0 +1,156 @@
+/ unit-id: CU-063-zklogin-aiken
+/ corpus-row: CC-0063
+/ source-repo: eryxcoop/zklogin-aiken
+/ source-commit: 315893c64eb782634906992d47191489eb0f01c8
+/ source-path: backend/validators/zk_login.ak
+/ source-sha256: 78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0063-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ zkLogin (eryxcoop/zklogin-aiken backend, validators/zk_login.ak),
+/ translated onto the locked Karda surface (locked FC01 fixture
+/ layer: slash comments and q-shaped bindings). The repo root
+/ LICENSE is MIT, matching the pinned corpus row; the backend
+/ aiken.toml package manifest labels the compiled package
+/ Apache-2.0 -- recorded here for provenance fidelity, the row's
+/ MIT governs. One parameterized spending validator
+/ zk_login(zk_login_id: Int) (source line 15); zk_login_id is the
+/ deployment's per-user login identifier, computed off-chain as a
+/ Poseidon hash over the OIDC JWT's issuer, audience, subject and a
+/ user salt (frontend/src-frontend/aux/zkLoginId.ts:48-63; the test
+/ instantiation at source line 98 is a 256-bit field element). The
+/ redeemer ZK<ZkLoginRedeemer> (source lines 10-13) pairs the typed
+/ login record ZkLoginRedeemer{max_epoch: Int;
+/ ephemeral_public_key: VerificationKey} (types.ak:3-6, the
+/ ephemeral wallet key as a 32-byte verification-key byte array)
+/ with the Groth16 proof list.
+
+/ The spend endpoint (source lines 16-35) takes the datum as
+/ Option<Data> and never reads it (line 17), and runs four demands.
+/ (1) The 32-byte ephemeral public key is split into 16-byte high
+/ and low halves (take/drop, lines 22-23) and each half is widened
+/ big-endian to an Int (to_int_big_endian, lines 25-26) -- the two
+/ BLS12-381 field-element public inputs the circuit expects.
+/ (2) verifies_ephemeral_signature (line 28) calls the same-repo
+/ helper ephemeral_auth.verify_ephemeral_signature
+/ (ephemeral_auth.ak:6-8): blake2b_224(ephemeral_public_key) must
+/ appear among tx.extra_signatories -- the login wallet co-signs
+/ the spend with the ephemeral key. (3) max_epoch_is_valid
+/ (line 30) demands the transaction's whole validity range equal
+/ entirely_before(max_epoch) -- the interval from the infinite past
+/ up to the redeemer-carried epoch millisecond (endpoint semantics
+/ owned by the pinned aiken-lang/stdlib v2.2.0 helper, not vendored
+/ in the corpus checkout). (4) zk_verify_or_fail (lines 32, 43-84)
+/ is an aborting precondition: it hardcodes the Groth16
+/ SnarkVerificationKey (nPublic 4, the vk_alpha, vk_beta, vk_gamma
+/ and vk_delta curve points plus five vk_ic points as byte-array
+/ literals, lines 48-63), expects the proof list non-empty
+/ (list.head under expect, line 65), flattens the four public
+/ inputs eph_pk_high, eph_pk_low, zk_login_id and max_epoch out of
+/ the Single/Many ZKInputType wrappers (lines 32, 38-41, 67-72),
+/ and fails the spend unless groth_verify(vk, proof, inputs)
+/ succeeds (lines 75-78). The endpoint's value is the conjunction
+/ verifies_ephemeral_signature and max_epoch_is_valid (line 34), so
+/ a spend admits only a transaction that carries a Groth16 proof
+/ over the four public inputs, co-signed by the ephemeral key, and
+/ valid exactly up to max_epoch.
+
+/ Mapping, and what is inexpressible (recorded, not silenced): the
+/ locked policy receives only the checked TxInfo and the decoded
+/ datum -- no redeemer reaches the policy (the authority's adapter
+/ calls userFunc[ctx`tx; typedDatum] only; redeemer inspection is
+/ pre-lock route only, KRD-15(4), KRD-15(6)), and every one of the
+/ four demands consumes redeemer fields. The Groth16 leg is
+/ pairing-verification machinery over curve-point byte-array
+/ literals under the aiken.toml-pinned external dependency
+/ modulo-p/ak-381 v0.1: no crypto primitive, byte-array literal
+/ spelling, or library import is sanctioned on the locked surface
+/ (KRD-15 list; the CU-060 disposition for the same-shaped
+/ message.parse_and_verify leg), and the key-splitting half-slices
+/ with big-endian widening (lines 22-26) are byte-level decoding,
+/ equally unattested. The ephemeral-signature leg is
+/ hash-then-membership: blake2b_224 hashing is unsanctioned and its
+/ operand is redeemer-carried. The membership shape -- the digest
+/ in tx`signatories (KRD-10) -- is the one locked idiom in the
+/ policy, but kept as an accept path it would admit any spend whose
+/ signer names their own key as the ephemeral key and signs with
+/ it: exactly the unauthenticated login the Groth16 leg exists to
+/ exclude (the CU-013 owner_signed ruling), so the leg stays
+/ contract, not code. The validity leg demands whole-range equality
+/ with entirely_before(max_epoch): a minus-infinity lower bound and
+/ an upper bound at the epoch. Only the effective lower-bound view
+/ tx[`validity;`from] is a documented checked view (KRD-06, KRD-09);
+/ no upper-bound view is attested (the CU-006 and CU-013 upper-
+/ bound recordings; KRD-16's pinned fence readings ride the same
+/ single view), and the minus-infinity lower bound the source
+/ requires is a bound class that view rejects on access (authority
+/ lines 977-981) -- the surface's only bound view does not merely
+/ omit this leg, it inverts it. max_epoch is also redeemer-carried,
+/ so the KRD-16 fence readings, which concern datum-carried fences,
+/ have no operand here either.
+
+/ Posture (KRD-17(b)): fail closed. The whole policy is a
+/ conjunction whose every conjunct is inexpressible; no expressible
+/ subset admits a transaction without authorizing an unverified
+/ login -- a spend with no Groth16 proof, no ephemeral-key
+/ co-signature, or an arbitrary validity window. The body admits
+/ nothing.
+/
+/ Net acceptance relation against the source: strictly stronger --
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts (a proof-carrying zkLogin spend whose ephemeral
+/ key hash co-signs and whose validity range ends at max_epoch) and
+/ nothing it rejects.
+
+/ ZkLoginDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) is a
+/ stand-in: the source's spend endpoint takes _datum: Option<Data>
+/ and never reads it (line 17) -- a datum may be absent or
+/ anything. The locked combinator always fixes a required-Just
+/ datum type (KRD-15(3)), so the module declares ZkLoginDatum as
+/ constrType tag 0 with the single field zk_login_id: the validator
+/ parameter relocated per the KRD-19(3) default (an instance and
+/ trust-model change -- parameter selection moves to output-datum
+/ configuration). zk_login_id is an arbitrary-precision integer
+/ (source Int; the 256-bit test instantiation, line 98), declared
+/ with the POSIXTime spelling -- the attested arbitrary-precision-
+/ integer field type (authority lines 957-959); zk_login_id is not
+/ a time, so the module owns that field-type mapping and the
+/ stretch is recorded (the CU-013 and CU-056 module convention).
+/ Both the required-Just datum and the relocated parameter are
+/ acceptance-moot here: the policy rejects every input, so the
+/ datum type never changes an acceptance decision (the CU-013
+/ note).
+
+/ The test scaffolding (test_example, test_proof_is_valid, source
+/ lines 86-126) is host-side Aiken test scaffolding: it builds the
+/ placeholder transaction with the blake2b_224 hash of the test
+/ ephemeral key among the extra signatories (lines 108-109), the
+/ validity range entirely_before the test epoch (line 111), a
+/ placeholder output reference (line 113), and the hardcoded proof
+/ and verification-key fixtures. It has no locked-surface
+/ counterpart and is not translated.
+
+imports:`PlutusV3`ZkLoginDatumV1;
+
+/ Pure business logic receives checked TxInfo and ZkLoginDatum
+/ values. Every source demand reads the redeemer, a crypto
+/ primitive, or an unattested validity view -- all outside the
+/ policy's reach -- so the body admits nothing (KRD-17(b)).
+zkLoginLogic:{[tx;datum]
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the raw context decode.
+compiledValidator:PlutusV3.spendingValidator[
+  ZkLoginDatumV1.ZkLoginDatum;
+  zkLoginLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

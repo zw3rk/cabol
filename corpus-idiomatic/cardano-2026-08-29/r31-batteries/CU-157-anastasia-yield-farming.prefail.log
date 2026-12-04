@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-157-anastasia-yield-farming.prefail.json
+unit: CU-157-anastasia-yield-farming  corpus-row: CC-0157
+oracle: {"repo": "Anastasia-Labs/yieldfarming", "commit": "ec10ce6bbf1c0386b786555319aa51fb042e4c", "path": "src/YieldFarming.hs", "note": "Terminate/HarvestRewards/AddRewards dispatch; Terminate needs owner sig only (:129-134); Harvest/AddRewards need output/value legs (:136-175); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_10065
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-terminate  expect=accept
+  why: source Terminate accepts: redeemer 0 (YieldFarming.hs:129-134), owner AA payment credential signs, owner is a pubkey credential; Terminate carries no output or value constraint of its own; artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-terminate-nonsigner  expect=reject
+  why: source Terminate rejects: owner AA does not sign (:149-152); artifact 0b rejects
+  default=reject o1=reject OK
+row reject-garbage-redeemer  expect=reject
+  why: source rejects: garbage redeemer matches no arm; artifact 0b rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-terminate mismatch (default=reject o1=reject)

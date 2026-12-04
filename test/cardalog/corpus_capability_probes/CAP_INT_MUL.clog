@@ -1,0 +1,9 @@
+% CAP-INT-MUL probe (lane 94 r29 shard 2): integer multiplication
+% (CU-110 CPMM k-bound and check_swap fee-inequality family; only int_add/3
+% and int_sub/3 are attested). Expected: refusal.
+:- module(cap_int_mul, [probe_m/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe_m/1).
+probe_m(script_context(_Tx, _R, spending_script(_Ref, _D))) :-
+    int_mul(6, 7, _P).

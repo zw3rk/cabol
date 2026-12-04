@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index.js",
+  "sourceRoot": "../../../../../../",
+  "sources": ["SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/src/c2_member_guard.compact"],
+  "names": [],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAMA;;;;;;;;;;MAGA,AAAA,cAGC;;;;;cAH6B,GAAY;cAAE,GAAW;;;;;;;;;;;;;;;;;;;;;;;;;yCAAzB,GAAY,+BAAE,GAAW;;;;;;;;;gDAAzB,GAAY;gDAAE,GAAW;;;OAGtD;;;;GALA;EADD;;;;;;;;;;;;;;;;;;;;;;;;;;IAFA;;;;;;;;;;yEAA0C;;;;;;;GAGzC;EAED,AAAA,iBAGC,4BAH6B,GAAY,EAAE,GAAW;qDAC7C;;;;;;;;;;;4KAAkB,GAAC;;;;0HAAlB;;IACT;;;;;;;;;;2HAAkB,GAAC;;;2HAAY,GAAC;;;wEAA/B;;GACF;;;;;;;;;;;;;;;;IARD;;;;;uCAAA;;;;;;;;;;;;;;;;4GAA0C;;;;;;uCAA1C;;;;;;;;;;;;4GAA0C;;;;;;;;;;;;;;uCAA1C;;;;;;;;;;;;;;;4GAA0C;;;;;;;;;;;;;;uCAA1C;;;;;;;;;;;;;;;;;4GAA0C;;;;;;;;;KAAA;;;;;;;;;;"
+}

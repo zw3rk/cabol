@@ -1,0 +1,45 @@
+{
+  "format": "cabol-midnight-controller-execution-grant",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-provider-baseline-measured",
+  "scope": "PUBLIC warmed original-provider measured baseline only; candidate comparison pending",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "sourceHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "compilerSha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+  "compilerBytes": 17570216,
+  "source": "examples/midnight/r7_dyn_if_defer.cabol",
+  "sourceSha256": "e52d28f26e13fe78f37bf2132bcf0a1bba4c68adac9148879e68568fece6471a",
+  "publicOutputRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first",
+  "canonicalOutput": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/canonical-output",
+  "command": [
+    "/bin/bash",
+    "-p",
+    "scripts/test/midnight_ocaml_env.sh",
+    "timeout",
+    "--kill-after=30s",
+    "900",
+    "env",
+    "CABOL_MIDNIGHT_PHASE_TIMINGS=1",
+    "_build/default/src/cabol.exe",
+    "compile",
+    "--midnight-summary-json",
+    "-o",
+    "CANONICAL_PUBLIC_OUTPUT",
+    "CANONICAL_PUBLIC_SOURCE"
+  ],
+  "bounds": {
+    "compileSeconds": 900,
+    "killAfterSeconds": 30,
+    "controllerSeconds": 940,
+    "freshFiveMinuteLoadLimitExclusive": 40
+  },
+  "requirements": [
+    "Accepted measurementreview95d067 before hypothesis/optimization. Compiler/source verified and prehashed beforecommand; only fixedPUBLIC legacy source/artifacts, publicenv fivekeys+validatedNix markers/sequential runner. No otherheavy/test/nativeprofile job overlaps; author/staticreview may continue.",
+    "Publish ownedPID/PGID and terminal complete metadata BEFORE rawlog/inventory parse. Expectedunconfigured exit1 completesfailclosed, notproofsuccess. Ownedgroup absence independentlycheck. Onlyexact NEWpublicstdout/stderr/artifactfiles mayberead/hash; compiler andpublicfixture pins before/after, no installedSDK/privateprofiles/seeds/state/nativewalletstderr/rawcaptures/cache/network/proof.",
+    "Safelyremove onlyknownregular ownedcanonicaloutput after verifying warmup33-file inventory sizes/SHA and groupabsence; rawwarmup record/logs retained. Use samecanonicalsource/output/env/bounds; prehashbinary/sourcebefore measuredrun. Preserve baselineall33 artifacts for futurefullbytecomparison; no speed/CPUcause/all21/proof/native qualification yet. Candidate needs separatelyvalidated linkedprovider/tests/warmup before matchedmeasuredcomparison."
+  ],
+  "prerequisites": [
+    "Completed original-provider warmup417.202128s, PID76164 independentlyabsent; exactsame oldbinary/source/canonicaloutput path. No otherheavyjob."
+  ]
+}

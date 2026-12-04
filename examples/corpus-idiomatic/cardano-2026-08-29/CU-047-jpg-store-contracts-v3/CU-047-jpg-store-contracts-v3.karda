@@ -1,0 +1,86 @@
+/ unit-id: CU-047-jpg-store-contracts-v3
+/ corpus-row: CC-0047
+/ source-repo: jpg-store/contracts-v3
+/ source-commit: de7365cb3f06421002cb692b1f86631c9e6c1a9e
+/ source-path: validators/ask.ak
+/ source-sha256: e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-047-karda
+/ reviewer: queued
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the Buy payout legs below are
+/ guard-free on the source's payout checks (payout_outputs_offset,
+/ validators/ask.ak:27; find_payout_outputs drop-N output selection,
+/ utils.ak:23-44; check_payouts per-output matching -- address, pure-ADA
+/ value, datum-tag/NoDatum envelope, quantity -- utils.ak:198-280;
+/ datum-tag envelope ask.ak:45-50; marketplace fee ask.ak:76), so the
+/ pre-gap form ACCEPTED owner-signed spends without verified payouts
+/ that the source REJECTS (value-proven: r31 battery
+/ CU-047-jpg-store-contracts-v3.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The legs cannot be restored on the locked surface (no redeemer
+/ view KRD-15(4), no output/value traversal or hash builtins KRD-15(5),
+/ no identity literals KRD-12), so the unit refuses instead of shipping:
+/ the honest guard below spells the source check, but the operand is
+/ inexpressible, so `karda check` and `karda compile` (default and -O1)
+/ refuse with the located KARD-E2905 unknown-function diagnostic and no
+/ artifact is written. Battery refs: r31 battery
+/ CU-047-jpg-store-contracts-v3.prefail (gap proof vs the pre-gap form)
+/ and CU-047-jpg-store-contracts-v3.json (refusal, CLAIM-VERIFIED).
+
+/ JPG Store listing escrow (validators/ask.ak, spending validator),
+/ translated onto the locked Karda surface. The script address holds the
+/ listed NFT; the listing datum carries the owner's payment-key hash and
+/ the royalty/seller payout list, and the source redeemer chooses Buy
+/ (payout-bearing purchase with a marketplace fee) or WithdrawOrUpdate
+/ (owner cancel/update at any time). The locked surface admits one
+/ spending entry with a required typed datum, no redeemer argument, no
+/ output/value traversal, and no hash builtins, so this artifact states
+/ the one expressible leg, the WithdrawOrUpdate owner authorization: the
+/ listing owner must have signed.
+/ Mapping: the combinator owns the required spending datum (the source's
+/ listing datum) and the purpose check (the source's expect
+/ Spend(out_ref) = purpose); Aiken extra_signatories is TxInfo field 8,
+/ checked here as the documented tx`signatories view whose complete list
+/ is traversed with no cap. The guard applies unconditionally (no
+/ redeemer dispatch): it preserves the WithdrawOrUpdate policy exactly
+/ and adds an owner-signature veto to Buys the source does not have;
+/ the net acceptance relation is neither weaker nor stronger than the
+/ source (owner-signed spends without verified payouts accept that the
+/ source rejects; ordinary unsigned-buyer Buys reject that the source
+/ accepts) - deliberate and disclosed, not silent.
+/ Recorded gaps (campaign limitations, expressibility only): the Buy leg
+/ is wholly untranslatable on this surface - the redeemer's
+/ payout_outputs_offset and the Buy/WithdrawOrUpdate dispatch, the
+/ drop-N payout-output selection, the blake2b-256 datum tag over the
+/ serialized spending output reference, per-output payout matching
+/ against the datum payouts (address, pure-ADA value, datum-tag/NoDatum
+/ envelope, amount), the two hardcoded jpg authorizer key hashes of the
+/ fee-discount leg, the payouts_sum*50/49/50 marketplace-fee
+/ approximation, and the hardcoded marketplace-address comparison have
+/ no locked-surface form.
+
+imports:`PlutusV3`ListingDatumV1;
+
+/ Pure business logic receives checked TxInfo and ListingDatum values.
+/ This artifact is the WithdrawOrUpdate decision path of the source; a
+/ Buy-path artifact cannot be spelled on this surface (no redeemer, no
+/ output traversal, no hash builtins).
+withdrawOrUpdateLogic:{[tx;datum]
+  require["only the listing owner may withdraw or update";(datum`owner) in tx`signatories];
+  require["buy payout outputs match the datum payouts with the datum-tag envelope and marketplace fee (recorded gap: no output traversal)";
+    PayoutOutputsMatchDatum[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
+/ The datum is the source listing datum: payouts (royalty and seller
+/ payouts, unread on this path) and owner (the key that listed the NFT).
+compiledValidator:PlutusV3.spendingValidator[
+  ListingDatumV1.Listing;
+  withdrawOrUpdateLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

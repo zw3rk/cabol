@@ -1,0 +1,14 @@
+{
+  "id": "bank-08-self-collision",
+  "target": "CabolBlaster.UniversalLift",
+  "result": "Build completed",
+  "workdir": "/tmp/cabol-ul-rebuild/bank-08-self-collision.blaster",
+  "logPath": "/tmp/cabol-ul-rebuild/oleans/bank-08-self-collision-universallift.log",
+  "logDigest": "d5712d8f3fba6394f265855d74f872daf67a8782c781a70b5ad6297384b73f3d",
+  "olean": "/tmp/cabol-ul-rebuild/oleans/bank-08-self-collision.UniversalLift.olean",
+  "oleanPresent": true,
+  "oleanSha256": "4f88387ca5439e1b5ab4865691c14c9719de1e13f7c822efd477c3eb07f0b9e1",
+  "recordedAt": "2026-08-07T07:43:28Z",
+  "formalMethodsOnly": true,
+  "note": "Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + nix deps lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
+}

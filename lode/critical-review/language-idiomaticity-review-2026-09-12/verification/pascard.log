@@ -1,0 +1,107 @@
+=== P1-version: pascard version
+exit=0
+pascard 0.1.0-rc1 (language_id=pascard)
+
+=== P2-claim-compile: pascard compile examples/pascard/canonical_claim_v2.pascard -o /tmp/p2.uplc
+exit=0
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x31x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_23791
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 143 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 245 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 142 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 244 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+
+=== P3-threshold-check: pascard check examples/pascard/canonical_threshold_v2.pascard
+exit=0
+ok: examples/pascard/canonical_threshold_v2.pascard
+
+=== P4-threshold-parse: pascard parse examples/pascard/canonical_threshold_v2.pascard
+exit=0
+name: CanonicalThresholdV2
+params: [Context]
+body: [require; accept]
+
+=== P5-recovery-vault: pascard compile examples/pascard/canonical_recovery_vault.pascard -o /tmp/p5.uplc
+exit=0
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 145 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 265 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 145 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 265 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+
+=== P6-FC00-port: pascard compile examples/family/contracts/FC00-always-accept/pascard/port.pascard -o /tmp/p6.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2dx74x65x61x63x68x69x6ex67_x74x65x61x63x68x69x6ex67x2ex63x6fx6ex74x65x78x74_x73x69x67x6ex61x74x6fx72x69x65x73_0_1118
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2dx74x65x61x63x68x69x6ex67_x74x65x61x63x68x69x6ex67x2ex63x6fx6ex74x65x78x74_x76x61x6cx69x64x5fx72x61x6ex67x65_0_1116
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2dx74x65x61x63x68x69x6ex67_x74x65x61x63x68x69x6ex67x2ex63x6fx6ex74x65x78x74_x6fx75x74x70x75x74x73_0_1110
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2dx74x65x61x63x68x69x6ex67_x74x65x61x63x6
+=== P7-FC03-port: pascard compile examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard -o /tmp/p7.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x33x2ex63x6fx6ex74x65x78x74_x76x61x6cx69x64x5fx72x61x6ex67x65_0_4981
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x33x2ex63x6fx6ex74x65x78x74_x6fx75x74x70x75x74x73_0_4975
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x70x61x73x63x61x72x64x2ex76x32x2ex66x63x30x33x2ex63x6fx6ex74x65x78x74_x72x65x64x65x65x6dx65x72_0_4965
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 79 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] 
+=== P8-FC05-vault: pascard compile examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard -o /tmp/p8.uplc
+exit=0
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x66x63x30x35x2ex72x65x64x65x65x6dx65x72x2ex70x72x6fx6ax65x63x74x69x6fx6e_x73x69x67x6ex61x74x6fx72x69x65x73_0_129268
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x66x63x30x35x2ex72x65x64x65x65x6dx65x72x2ex70x72x6fx6ax65x63x74x69x6fx6e_x76x61x6cx69x64x5fx72x61x6ex67x65_0_129266
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x66x63x30x35x2ex72x65x64x65x65x6dx65x72x2ex70x72x6fx6ax65x63x74x69x6fx6e_x6fx75x74x70x75x74x73_0_129260
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 3
+=== P9-FC06-hashlock: pascard compile examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard -o /tmp/p9.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x66x63x30x36x2ex72x65x64x65x65x6dx65x72x2ex70x72x6fx6ax65x63x74x69x6fx6e_x73x69x67x6ex61x74x6fx72x69x65x73_0_42984
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x66x63x30x36x2ex72x65x64x65x65x6dx65x72x2ex70x72x6fx6ax65x63x74x69x6fx6e_x76x61x6cx69x64x5fx72x61x6ex67x65_0_42982
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x70x61x73x63x61x72x64x2ex76x32_x66x63x30x36x2ex72x65x64x65x65x6dx65x72x2ex70x72x6fx6ax65x63x74x69x6fx6e_x6fx75x74x70x75x74x73_0_42976
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 228 levels (recommended max: 20)
+warnin
+=== P10-FC04-mint: pascard compile examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard -o /tmp/p10.uplc
+exit=0
+CPS optimizations: 5 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 62 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 90 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 62 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 90 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+
+=== P11-legacy-refusal: pascard compile examples/pascard/legacy/always_accept.pascard -o /tmp/p11.uplc
+exit=1
+examples/pascard/legacy/always_accept.pascard:3:1: error: [PASC-P5-E010] expected ';'
+
+=== P12-retired-flag: pascard compile --language-version 2 examples/pascard/canonical_claim_v2.pascard
+exit=1
+pascard compile: --language-version is retired; v2 Pascal is the only supported surface
+
+=== P13-bound-9-refusal: pascard check SCRATCH/langreview/pascard_th9.pascard
+exit=1
+fail: SCRATCH/langreview/pascard_th9.pascard
+SCRATCH/langreview/pascard_th9.pascard:6:54: error: [PASC-P5-E010] runtime signatory bound must equal the enrolled bound 8
+
+=== P14-subrange-compile: pascard compile SCRATCH/langreview/pascard_oxe10.pascard -o /tmp/p14.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 122 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 139 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 122 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 139 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+
+=== P15-subrange-reversed: pascard check SCRATCH/langreview/pascard_oxe10_rev.pascard
+exit=1
+fail: SCRATCH/langreview/pascard_oxe10_rev.pascard
+SCRATCH/langreview/pascard_oxe10_rev.pascard:4:17: error: [PASC-E2501] subrange Deadline has reversed bounds 16..1 (require lower ≤ upper)
+
+=== P16-anti-pointer: pascard compile SCRATCH/langreview/pascard_anti_pointer.pascard
+exit=1
+SCRATCH/langreview/pascard_anti_pointer.pascard:3:14: error: [PASC-E2401] pointer types (^) are not PasCard; on-chain validators have no manual memory
+
+=== P17-demo-two-signers: pascard compile SCRATCH/langreview/pascard_demo_two_signers.pascard -o /tmp/p17.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 100 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 114 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 100 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 114 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+

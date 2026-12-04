@@ -1,0 +1,23 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-02/CU-041.json
+unit: CU-041-cardano-foundation-template-vesting-aike  corpus-row: CC-0041
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vesting/onchain/aiken/validators/vesting.ak", "note": "spend is or{owner-clawback, and{beneficiary-signed, after-lock}} (unit header :34-40); battery covers the beneficiary-claim arm only; owner-clawback arm unrendered (KRD-15 dyadic-or gap)"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_213_23295
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-beneficiary-after-lock  expect=accept
+  why: source accepts: beneficiary signs and validity starts (1000) strictly after lock_until (500) (claim arm, header :34-36); artifact passes
+  default=accept o1=accept OK
+row reject-early  expect=reject
+  why: source rejects: validity start (100) at/before lock_until (500); artifact from > deadline fails
+  default=reject o1=reject OK
+row reject-stranger-signs  expect=reject
+  why: source rejects: signer is neither beneficiary nor owner; artifact membership fails
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: nobody signs; artifact membership fails
+  default=reject o1=reject OK
+rows_tested=4 accepts_matched=1 rejects_matched=3
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,4 @@
+(test
+ (name test_equivalence)
+ (libraries qcheck-core qcheck-core.runner qcheck-ounit ounit2 unix str)
+ (modules test_equivalence))

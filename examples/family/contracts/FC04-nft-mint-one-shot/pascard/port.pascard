@@ -1,0 +1,16 @@
+# FC04 one-shot mint (r2 capability 4): the locked surface reads the
+# authority TxId as a quoted 64-hex literal (decoded to 32 bytes, like
+# the older route) and the mint through the shared exactly-one walk.
+program FamilyOneShotMint;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Mint: PlutusV3.MintingScript;
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(AuthoritySpent(ctx.TxInfo, '1111111111111111111111111111111111111111111111111111111111111111', 0));
+  require(MintsExactlyOne(ctx.TxInfo));
+  accept
+end.

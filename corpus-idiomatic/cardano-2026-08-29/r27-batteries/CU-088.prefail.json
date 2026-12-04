@@ -1,0 +1,35 @@
+{
+ "unit": "CU-088-linked-list",
+ "corpus_row": "CC-0088",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.pascard",
+ "artifact_sha256": "effe09b88cf3667b4930bcf3891fc4ec206ee2c4cd45ebc3f44d0d99ff345a61",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/linked-list.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 987a6811. init mints exactly the root NFT (:519-560, is_only_mint_under_policy); deinit burns from linkless root (:575-609); insert/remove wire nodes with mint/burn + link splicing (:648-961); spend_for_adding_or_removing_an_element is 'some mint/burn exists under the list policy' (:1193-1197); scanners authenticate exactly one/two authentic inputs (:1552, :1627)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-list-mint-present",
+   "expect": "accept",
+   "why": "consumer-level: spend carries a mint under the list policy with authentic element inputs, so the spend-side gate passes (linked-list.ak:1193-1197 with the :1552/:1627 scanners); artifact accepts every spend",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 1], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c, Map [(B #4e31, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-no-list-mint",
+   "expect": "reject",
+   "why": "consumer-level: no mint/burn under the list policy fails the spend-side gate !(assets.tokens(tx_mint, policy) |> dict.is_empty) (linked-list.ak:1197); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 1], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-foreign-policy-mint",
+   "expect": "reject",
+   "why": "consumer-level: mint under a foreign policy only leaves tokens(list_policy) empty, so the spend-side gate fails (linked-list.ak:1197); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 1], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #66666666666666666666666666666666666666666666666666666666, Map [(B #58, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use"
+}

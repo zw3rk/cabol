@@ -1,0 +1,441 @@
+{
+  "version": "cabol.blaster.axiom-policy/v2",
+  "description": "Role-aware axiom policy v2 for Blaster theorem finals (interfaces-freeze.md v1.1 section 4). Consumed by scripts/check_blaster_axiom_allowlist.py and the print_blaster_product_axioms.sh live-check contract.",
+  "permittedAxioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound",
+    "Lean.ofReduceBool",
+    "ofReduceBool",
+    "Lean.trustCompiler",
+    "trustCompiler"
+  ],
+  "permittedAxiomsNote": "Lean kernel axioms plus the native_decide TCB (closed Data spines); everything else is an undeclared axiom and fails the gate. sorryAx is forbidden for every role.",
+  "roles": {
+    "product-final": {
+      "targets": [
+        "*"
+      ],
+      "sorryAx": "forbidden",
+      "undeclaredAxioms": "forbidden",
+      "blasterTacticDeps": {
+        "mode": "recorded-permitted",
+        "names": [
+          "Blaster.Tactic.blasterProven"
+        ],
+        "note": "recorded, never presented as axiom-free"
+      },
+      "targetNote": "Top-level declarations carry no namespace (freeze \u00a74 amendment), so no module glob can match; the binding is the per-row manifest leanName (driver, single-entry fail-closed) plus the receipt's declarationSetDigest pinning the exact expected declaration set."
+    },
+    "pattern-final": {
+      "targets": [
+        "CabolBlaster.TheoremsDeep.*"
+      ],
+      "sorryAx": "forbidden",
+      "undeclaredAxioms": "forbidden",
+      "blasterTacticDeps": {
+        "mode": "forbidden",
+        "names": [
+          "Blaster.Tactic.blasterProven"
+        ],
+        "note": "strictly constructive"
+      }
+    },
+    "pin-companion": {
+      "targets": [
+        "CabolBlaster.PinSpec.*pin_success_to_model",
+        "CabolBlaster.PinSpecModel.*pin_success_to_model"
+      ],
+      "sorryAx": "forbidden",
+      "undeclaredAxioms": "forbidden",
+      "blasterTacticDeps": {
+        "mode": "recorded-permitted",
+        "names": [
+          "Blaster.Tactic.blasterProven"
+        ],
+        "note": "recorded, never presented as axiom-free"
+      }
+    },
+    "lift": {
+      "targets": [
+        "CabolBlaster.Lift.*"
+      ],
+      "sorryAx": "forbidden",
+      "undeclaredAxioms": "forbidden",
+      "blasterTacticDeps": {
+        "mode": "recorded-permitted",
+        "names": [
+          "Blaster.Tactic.blasterProven"
+        ],
+        "note": "recorded, never presented as axiom-free"
+      }
+    },
+    "universal-lift": {
+      "targets": [
+        "CabolBlaster.UniversalLift.*"
+      ],
+      "sorryAx": "forbidden",
+      "undeclaredAxioms": "forbidden",
+      "blasterTacticDeps": {
+        "mode": "recorded-permitted",
+        "names": [
+          "Blaster.Tactic.blasterProven"
+        ],
+        "note": "recorded, never presented as axiom-free"
+      }
+    }
+  },
+  "requiredDeepPinModules": {
+    "01": [
+      "PinnedConversion",
+      "PreparedDeep",
+      "PropSpecDeep",
+      "PropSpecDeepNC",
+      "TheoremsDeep",
+      "PreparedComposed",
+      "PinSpec",
+      "Lift",
+      "LiftKernel",
+      "LiftObs",
+      "UniversalLift"
+    ],
+    "04": [
+      "PinnedConversion",
+      "PreparedDeep",
+      "PropSpecDeep",
+      "PropSpecDeepNC",
+      "TheoremsDeep",
+      "PinSpec",
+      "Lift",
+      "UniversalLift"
+    ],
+    "05": [
+      "PinnedConversion",
+      "PreparedDeep",
+      "PropSpecDeep",
+      "PropSpecDeepNC",
+      "TheoremsDeep",
+      "PinSpec",
+      "Lift",
+      "UniversalLift"
+    ],
+    "07": [
+      "PinnedConversion",
+      "PreparedDeep",
+      "PropSpecDeep",
+      "PropSpecDeepNC",
+      "TheoremsDeep",
+      "PinSpec",
+      "Lift",
+      "UniversalLift"
+    ],
+    "08": [
+      "PinnedConversion",
+      "PreparedDeep",
+      "PropSpecDeep",
+      "PropSpecDeepNC",
+      "TheoremsDeep",
+      "PinSpec",
+      "Lift",
+      "UniversalLift"
+    ],
+    "09": [
+      "PinnedConversion",
+      "PreparedDeep",
+      "PreparedComposed",
+      "PropSpecDeep",
+      "PropSpecDeepNC",
+      "TheoremsDeep",
+      "PinSpecModel",
+      "PinSpecNeg",
+      "Lift",
+      "LiftKernel",
+      "LiftObs",
+      "LiftEq",
+      "Refinement",
+      "UniversalLift",
+      "DecisionDagCore",
+      "ObsCongruenceProbe",
+      "ObsCongruenceProbeBase"
+    ],
+    "10": [
+      "PinnedConversion",
+      "PreparedDeep",
+      "PropSpecDeep",
+      "PropSpecDeepNC",
+      "TheoremsDeep",
+      "PinSpec",
+      "Lift",
+      "UniversalLift"
+    ]
+  },
+  "strictConstructiveModules": [
+    "PinnedConversion",
+    "PreparedDeep",
+    "PreparedComposed",
+    "PropSpecDeep",
+    "PropSpecDeepNC",
+    "TheoremsDeep",
+    "Refinement"
+  ],
+  "productPathTargets": [
+    {
+      "file": "test/blaster_product_path/ProductPathDemo.lean",
+      "blasterTactic": "forbidden"
+    },
+    {
+      "file": "test/blaster_product_path/ProductPathDemoNC.lean",
+      "blasterTactic": "nc-solve-result-2-only"
+    }
+  ],
+  "maxHeartbeats": {
+    "policy": "exact-site-allowlist",
+    "note": "Exact reviewed set_option maxHeartbeats sites over the governed deep-pin and product-path modules. The former directory-wide deep_pin exemption is replaced by this list: every observed (file, value) site must appear here and every entry must match a live site.",
+    "sites": [
+      {
+        "file": "test/blaster_bank01_deep_pin/Lift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank01_deep_pin/LiftKernel.lean",
+        "value": 200000000
+      },
+      {
+        "file": "test/blaster_bank01_deep_pin/LiftObs.lean",
+        "value": 4000000
+      },
+      {
+        "file": "test/blaster_bank01_deep_pin/PinSpec.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank01_deep_pin/PreparedComposed.lean",
+        "value": 40000000
+      },
+      {
+        "file": "test/blaster_bank01_deep_pin/PreparedDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank01_deep_pin/PropSpecDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank01_deep_pin/PropSpecDeepNC.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank01_deep_pin/TheoremsDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank01_deep_pin/UniversalLift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank04_deep_pin/Lift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank04_deep_pin/PinSpec.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank04_deep_pin/PreparedDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank04_deep_pin/PropSpecDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank04_deep_pin/PropSpecDeepNC.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank04_deep_pin/TheoremsDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank04_deep_pin/UniversalLift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank05_deep_pin/Lift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank05_deep_pin/PinSpec.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank05_deep_pin/PreparedDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank05_deep_pin/PropSpecDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank05_deep_pin/PropSpecDeepNC.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank05_deep_pin/TheoremsDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank05_deep_pin/UniversalLift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank07_deep_pin/Lift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank07_deep_pin/PinSpec.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank07_deep_pin/PreparedDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank07_deep_pin/PropSpecDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank07_deep_pin/PropSpecDeepNC.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank07_deep_pin/TheoremsDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank07_deep_pin/UniversalLift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank08_deep_pin/Lift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank08_deep_pin/PinSpec.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank08_deep_pin/PreparedDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank08_deep_pin/PropSpecDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank08_deep_pin/PropSpecDeepNC.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank08_deep_pin/TheoremsDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank08_deep_pin/UniversalLift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/Lift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/LiftEq.lean",
+        "value": 400000
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/LiftKernel.lean",
+        "value": 40000000
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/LiftObs.lean",
+        "value": 4000000
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/ObsCongruenceProbe.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/PinSpecModel.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/PinSpecNeg.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/PreparedComposed.lean",
+        "value": 40000000
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/PreparedDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/PropSpecDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/PropSpecDeepNC.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/Refinement.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/TheoremsDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank09_deep_pin/UniversalLift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank10_deep_pin/Lift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank10_deep_pin/PinSpec.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_bank10_deep_pin/PreparedDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank10_deep_pin/PropSpecDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank10_deep_pin/PropSpecDeepNC.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank10_deep_pin/TheoremsDeep.lean",
+        "value": 0
+      },
+      {
+        "file": "test/blaster_bank10_deep_pin/UniversalLift.lean",
+        "value": 80000000
+      },
+      {
+        "file": "test/blaster_product_path/ProductPathDemo.lean",
+        "value": 2000000
+      },
+      {
+        "file": "test/blaster_product_path/ProductPathDemoNC.lean",
+        "value": 2000000
+      }
+    ]
+  }
+}

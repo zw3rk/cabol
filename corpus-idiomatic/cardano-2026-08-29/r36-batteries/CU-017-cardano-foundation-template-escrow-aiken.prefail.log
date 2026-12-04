@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-017-cardano-foundation-template-escrow-aiken.prefail.log
+unit: CU-017-cardano-foundation-template-escrow-aiken  corpus-row: CC-0017
+oracle: {"blob_sha": "89cbddf53ed625f429030f26a9bec7b08ed90719", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend RecipientDeposit/CancelTrade/CompleteTrade; CancelTrade on an Initiation datum needs the initiator signature alone, ActiveEscrow unwind repays both sides (escrow.ak:101-103, escrow.ak:106-131; karda header mapping); PRE-GAP form battery", "path": "escrow/onchain/aiken/validators/escrow.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_8394
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-cancel-initiation  expect=accept
+  why: source CancelTrade on an Initiation datum accepts on the initiator signature alone (karda header :42-44 mapping escrow.ak:29-33; CancelTrade redeemer Constr 1 no fields, CU-017 cabol header :42-43; initiator-signature leg escrow.ak:101-103); initiator signs here; artifact fails closed (0b) so it rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-cancel-stranger  expect=reject
+  why: source rejects: stranger is not the initiator and the teaching outputs repay nothing (CancelTrade needs initiator on Initiation (escrow.ak:101-103), both-side repay on ActiveEscrow (escrow.ak:106-131)); artifact rejects (0b)
+  default=reject o1=reject OK
+  encode: 
+row reject-active-unpaid  expect=reject
+  why: source rejects: ActiveEscrow unwind without repaying both sides (karda header :44-48; both-side repay escrow.ak:106-131); teaching outputs pay 5 lovelace to bb, not the parties; artifact rejects (0b)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-cancel-initiation mismatch (default=reject o1=reject)

@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/minimal_span.uplc",
+  "sourceRoot": "",
+  "sources": ["test/contracts/minimal.cabol"],
+  "names": ["PROGRAM", "ctx", "v3_ctx_pair", "v3_ctx_fields", "CONTRACT_CONTEXT", "v3_ctx_tail1", "CONTRACT_REDEEMER", "v3_ctx_tail2", "v3_scriptInfo", "v3_si_pair", "v3_si_fields", "v3_si_tail", "v3_maybeDatum", "v3_md_pair", "v3_md_fields", "CONTRACT_DATUM", "headList", "sndPair", "unConstrData", "tailList"],
+  "mappings": "AAAAA,e,K,G,C,C,K,W,C,C,K,a,C,C,K,gB,C,C,K,Y,C,C,K,iB,C,C,K,Y,C,C,K,a,C,C,K,U,C,C,K,Y,C,C,K,U,C,C,K,a,C,C,K,U,C,C,K,Y,C,C,K,c,C,O,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,O,iB,C,C,C,U,C,C,C,C,C,sB,C,a,C,C,C,C,C,O,kB,C,C,U,C,C,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,O,iB,C,C,C,U,C,C,C,C,C,sB,C,a,C,C,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,kB,C,C,a,C,C,C,C,C,O,kB,C,C,a,C,C,C,C,C,O,O,iB,C,C,C,W,C,C,C,C,C,sB,C,G,C,C,C"
+}

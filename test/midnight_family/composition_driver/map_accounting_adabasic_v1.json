@@ -1,0 +1,28 @@
+{
+  "format": "cabol-midnight-composition-cases",
+  "version": 1,
+  "frontend": "adabasic",
+  "source": "test/midnight_family/fixtures/map_accounting.abas",
+  "cli": "_build/default/src/adabasic/adabasic_main.exe",
+  "mapping": {
+    "cell": "Balances",
+    "entries": {
+      "initialize": "Initialize",
+      "credit": "Credit",
+      "debit": "Debit",
+      "read": "ReadBalance"
+    },
+    "keys": {
+      "primary": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "absent": "1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+      "zero": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+      "maximum": "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0"
+    },
+    "values": {
+      "initial": "171205",
+      "credit": "7",
+      "debit": "5",
+      "final": "171207"
+    }
+  }
+}

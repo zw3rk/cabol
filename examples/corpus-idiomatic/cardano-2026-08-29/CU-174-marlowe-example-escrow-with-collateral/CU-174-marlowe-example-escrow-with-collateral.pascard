@@ -1,0 +1,215 @@
+(**
+   unit-id: CU-174-marlowe-example-escrow-with-collateral
+   corpus-row: CC-0174
+   source-repo: marlowe-lang/marlowe-cardano
+   source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+   source-path: marlowe-cli/test/inline/role-based/cli/escrow-with-collateral.yaml
+   source-sha256: 4d704e58647e96ab1e0b69cc321d65aedc48df2c75fd29149f4c707809c809fe
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: wave-cu-0174-pascard
+   reviewer: queued
+
+   Marlowe example Escrow with collateral under the locked PasCard surface,
+   PAS-17 shell 2 (params before purpose, no era clause; the CU-205 clause
+   order, the CU-112 implicit-Datum binding, the FC05 case dispatch).
+   Subject choice (PAS-20): the pinned row is a marlowe-cli test-driver
+   script whose operations (CreateWallet, Mint, Initialize, Prepare,
+   AutoRun, CheckBalance, Withdraw; escrow-with-collateral.yaml:3-326) are
+   wallet and harness effects with no on-chain form (PAS-15(14)); the
+   on-chain policy the row contains is the Marlowe escrow-with-collateral
+   contract inlined in the Initialize source block
+   (escrow-with-collateral.yaml:34-149) - a spending state machine over
+   three role parties (a 50000000-lovelace purchase price, a 10000000-
+   lovelace collateral deposit from each of buyer and seller, the mediator
+   as dispute arbiter) - and that contract is what this single-program
+   artifact renders.
+
+   Source-semantics grounding (same-repo sibling reads, in-session, outside
+   the row-pinned hash): marlowe/src/Language/Marlowe/Core/V1/Semantics.hs
+   :620-628 - a When arm is applicable only while the interval end is
+   strictly before the timeout (an upper-bound requirement spanning the
+   whole validity range), and the timeout continuation takes over once
+   timeout <= interval start; Semantics.hs:599-612 - the pay leg transfers
+   exactly the stated amount capped by the account balance (paidAmount =
+   min balance amountToPay, ReducePartialPay); Semantics.hs:683-696 - a
+   Deposit input matches only an IDeposit of EQUAL amount with equal
+   account, party and token, and an IChoice matches the choice id and its
+   bounds; Semantics.hs:576-583 - a Party payee leaves the contract
+   accounts as an external payment effect while an Account payee stays
+   internal.
+
+   Input ABI: Marlowe's redeemer is a dynamic input list, not a static
+   constructor enum, so this surface's Constr binding is an artifact-side
+   ABI: the seven inputs the contract can consume - the three deposits and
+   the four choices, each choose_between a singleton range (from = to), so
+   (input, chosen number) is fixed per input - are declared in flat
+   source-appearance order DepositSellerCollateral (yaml:40-49),
+   DepositBuyerCollateral (yaml:51-59), DepositPurchasePrice (yaml:62-70),
+   EverythingIsAlright (yaml:73-81, buyer, 0), ReportProblem (yaml:82-90,
+   buyer, 1), ConfirmProblem (yaml:102-110, seller, 1), DisputeProblem
+   (yaml:111-118, seller, 0). The deposit arms carry artifact-side names
+   (the source cases are anonymous; the driver's own comments name them
+   collateral and purchase price, yaml:23, yaml:175, yaml:202, yaml:229);
+   the four choice names are pairwise distinct with a single owner each,
+   so no constructor disambiguation is needed and no source input is
+   dropped or reordered (PAS-18). The singleton bound ranges need no
+   redeemer payload channel (PAS-13) - the constructor fixes the chosen
+   number.
+
+   Roles: the three role tokens (SellerRoleToken, BuyerRoleToken,
+   MediatorRoleToken; minted and distributed by the driver at yaml:25-32)
+   relocate to datum PaymentKeyHash fields buyer/seller/mediator, taken in
+   the driver's wallet-creation order (yaml:7-9, :13-15, :19-21;
+   PAS-21(3)): authorization changes from role-token possession to the tx
+   signature of the datum-named party - a disclosed trust-model change; no
+   key literals are invented (the source fixes no keys; the wallets are
+   created at test time). The purchase price stays a contract constant,
+   the source's 50000000 lovelace (deposit yaml:65, pay yaml:91), as the
+   typed const price (the CU-205 minAda form); the collateral amount
+   10000000 (deposits yaml:43 and yaml:54, dispute pays yaml:120 and
+   yaml:130) appears in no guard on this surface - the deposit arms are
+   fail-open on amount and the dispute bound is the disclosed sum const
+   collateralForfeit 20000000, spelled out because no arithmetic operator
+   exists to add the two 10000000 party payments (PAS-15(11)). The ADA
+   token identity (currency_symbol "" / token_name "", e.g. yaml:44-46)
+   has no token-identity form and stays implicit.
+
+   Datum ABI: one Spending Just-datum [Constr 0 [buyer, seller,
+   mediator]] - the role-holder key hashes and nothing else (the CU-142
+   no-zero-consumption-fields rule): the Marlowe state datum - account
+   bookkeeping, choice bounds, continuation contract - is the Marlowe
+   compiler's machinery with no rendered counterpart beyond these
+   authorizations, and no amount or timeout field is invented into it.
+
+   Expressed per arm - SignedBy of the input's owner, plus where the
+   source arm pays a role, the payout as Context.Tx.ValuePaidToAtLeast
+   (PAS-12, AtLeast kept, never tightened to equality): the three deposit
+   arms SignedBy only, because the deposits fund the contract's internal
+   accounts (Seller's yaml:47-48, Buyer's yaml:58-59, Seller's again
+   yaml:66-67) and no value-received-by-script accessor exists (PAS-12
+   bars output scans) - each deposit is fail-open on amount;
+   EverythingIsAlright SignedBy(buyer) + at-least price to the seller
+   (close yaml:81 pays the Seller account's price-plus-collateral out to
+   the seller role); ReportProblem SignedBy(buyer) + at-least price to the
+   buyer (the internal pay Seller-account -> Buyer-account yaml:91-99,
+   then close); ConfirmProblem SignedBy(seller) + at-least price to the
+   buyer (close yaml:110 leaves the price in the Buyer account);
+   DisputeProblem SignedBy(seller) + at-least collateralForfeit to the
+   mediator (the two party payments yaml:120-128 and yaml:130-138;
+   ValuePaidToAtLeast is recipient-level, so one bound covers both legs).
+   Only each arm's headline floor is demanded: the collateral refunds the
+   buyer and seller would receive at the EverythingIsAlright and
+   ConfirmProblem closes are not demanded.
+
+   Dropped as capability gaps, never silenced: the five per-state timeout
+   fences 1929587625000 (yaml:148), 1961123625000 (yaml:146),
+   1992659625000 (yaml:144), 2024195625000 (yaml:142) and 2055731625000
+   (yaml:140) are upper-bound requirements (the whole validity range
+   strictly before the timeout - Semantics.hs:620-628) and only
+   effective-lower-bound views are evidenced (StartsAfter /
+   StartsAtOrAfter would both invert the fence direction; the CU-139
+   notLapsed precedent), so every arm is fail-open in time; they are not
+   carried as dead datum fields (the CU-142 GameParam precedent). State
+   threading has no form (no state discriminator or continuation-datum
+   check; PAS-15(3), PAS-12), so arms are fireable in any order and
+   without a prior deposit (the CU-142 state-machine precedent), and each
+   deposit arm is fireable repeatedly (no consumed-input form). Close-
+   payout distribution through the Marlowe payout validator and the
+   driver Withdraws (yaml:306, yaml:318) are untranslated (no second
+   program, PAS-01, the CU-092 one-validator-per-file precedent; no
+   script-address payment form), so the at-least payments are demanded in
+   the input-applying tx - a disclosed payout-timing deviation. The
+   role-token mint and its distribution (yaml:25-32), the wallet funding
+   (yaml:5-21), and the driver's balance expectations (yaml:155-326) are
+   test-harness effects of this row (PAS-15(14)) and carry no policy
+   content in the pinned contract.
+
+   Net acceptance relation against the source, on the artifact's redeemer
+   ABI: neither weaker nor stronger in general. The three deposit arms are
+   strictly weaker (no amount check, no time fence, no state). Each choice
+   arm keeps the source's owner authorization (relocated to signers) and
+   the source's headline payout as a recipient-level at-least bound, but
+   is strictly weaker in time (five timeout fences dropped) and in state
+   (no thread), so out-of-order and post-timeout applications the source
+   rejects are accepted here; the payout-timing deviation (the payment
+   demanded in the input-applying tx instead of the later withdraw) makes
+   each paying arm stronger than the source on that tx shape, and the
+   DisputeProblem bound is the faithful recipient-level sum of the two
+   source payments.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-6.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch E4): the deposit arms accept with no deposit and every arm drops its timeout fence; Value-proven by r27
+    battery CU-174.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-174.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-174.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
+program MarloweExampleEscrowWithCollateral;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  EscrowWithCollateralDatum = record
+    buyer: PaymentKeyHash;
+    seller: PaymentKeyHash;
+    mediator: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: EscrowWithCollateralDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as EscrowWithCollateralDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SellerPostsTenAdaCollateralDeposit(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.seller));
+      accept;
+    constr 1:
+      require(BuyerPostsTenAdaCollateralDeposit(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      accept;
+    constr 2:
+      require(BuyerPostsFiftyAdaPriceDeposit(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      accept;
+    constr 3:
+      require(AlrightClosesRefundingEachAccountBalance(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, 50000000));
+      accept;
+    constr 4:
+      require(ProblemReportTransfersFiftyAdaToBuyerAccount(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, 50000000));
+      accept;
+    constr 5:
+      require(ConfirmClosesRefundingEachAccountBalance(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.seller));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, 50000000));
+      accept;
+    constr 6:
+      require(DisputePaysTenAdaFromEachAccountToMediator(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.seller));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.mediator, 20000000));
+      accept;
+  end;
+end.

@@ -1,0 +1,81 @@
+(copy_files ../../../src/midnight_product_cli.ml)
+(copy_files ../../../src/midnight_product_cli.mli)
+(copy_files ../../../src/midnight_product_values.ml)
+(copy_files ../../../src/midnight_product_values.mli)
+(copy_files ../../../src/midnight_product_json.ml)
+(copy_files ../../../src/midnight_product_json.mli)
+(copy_files ../../../src/midnight_product_bridge.ml)
+(copy_files ../../../src/midnight_product_bridge.mli)
+(copy_files ../../../src/midnight_product_config.ml)
+(copy_files ../../../src/midnight_product_config.mli)
+(copy_files ../../../src/midnight_product_commands.ml)
+(copy_files ../../../src/midnight_product_commands.mli)
+
+(test
+ (name test_product_source)
+ (deps test_product_source.exe ../../../examples/midnight/privacy_bulletin_board.cabol)
+ (modules test_product_source midnight_product_commands midnight_product_config midnight_product_cli midnight_product_values midnight_product_bridge midnight_product_json)
+ (libraries cabol.midnight cabol.parser cabol.validation cabol.common ounit2 yojson unix digestif zarith)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   CABOL_BOARD_SOURCE=%{dep:../../../examples/midnight/privacy_bulletin_board.cabol}
+   ./%{test} -runner sequential)))
+
+(test
+ (name test_product_config)
+ (deps test_product_config.exe ../fixtures/protocol-v1.json)
+ (modules test_product_config midnight_product_config midnight_product_cli midnight_product_bridge midnight_product_json)
+ (libraries cabol.midnight ounit2 yojson unix digestif)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   CABOL_PROTOCOL_FIXTURE=%{dep:../fixtures/protocol-v1.json}
+   ./%{test} -runner sequential)))
+
+(test
+ (name test_product_bridge)
+ (deps test_product_bridge.exe)
+ (modules test_product_bridge midnight_product_bridge midnight_product_json)
+ (libraries cabol.midnight ounit2 yojson unix)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   ./%{test} -runner sequential)))
+
+(test
+ (name test_product_cli)
+ (deps test_product_cli.exe)
+ (modules test_product_cli midnight_product_cli)
+ (libraries ounit2)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   ./%{test} -runner sequential)))
+
+(test
+ (name test_product_values)
+ (deps test_product_values.exe)
+ (modules test_product_values midnight_product_values)
+ (libraries cabol.midnight ounit2 yojson zarith)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   ./%{test} -runner sequential)))
+
+(test
+ (name test_product_emitter)
+ (modules test_product_emitter)
+ (libraries cabol.midnight cabol.parser ounit2 yojson unix)
+ (deps test_product_emitter.exe ../../../examples/midnight/privacy_bulletin_board.cabol)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   CABOL_MIDNIGHT_IR_MINOR=1
+   CABOL_BOARD_SOURCE=%{dep:../../../examples/midnight/privacy_bulletin_board.cabol}
+   ./%{test} -runner sequential)))
+
+(test
+ (name test_product_map_admission)
+ (deps test_product_map_admission.exe ../../../examples/midnight/privacy_bulletin_board.cabol)
+ (modules test_product_map_admission midnight_product_commands midnight_product_config midnight_product_cli midnight_product_values midnight_product_bridge midnight_product_json)
+ (libraries cabol.midnight cabol.parser cabol.validation cabol.common ounit2 yojson unix digestif zarith)
+ (action
+  (run %{bin:env} -i PATH=%{env:PATH=} CAML_LD_LIBRARY_PATH=%{env:CAML_LD_LIBRARY_PATH=}
+   CABOL_BOARD_SOURCE=%{dep:../../../examples/midnight/privacy_bulletin_board.cabol}
+   CABOL_MIDNIGHT_MAP_READS=
+   ./%{test} -runner sequential)))

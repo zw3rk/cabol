@@ -1,0 +1,176 @@
+' RECORDED GAP (lane 99 r24): two-stage deposit/swap needs deposit scan Ctx.Inputs (swap-of-ada-for-ada.yaml); the surface refuses the projection below.
+' unit-id: CU-182-marlowe-example-financial-swap
+' corpus-row: CC-0182
+' source-repo: marlowe-lang/marlowe-cardano
+' source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+' source-path: marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml
+' source-sha256: 01153ef6a1215633de66b4bc5c4b7d87e4ad8261e759afb805e9d2fb6382095b
+' license: Apache-2.0
+' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is a second spending validator (the role-payout script) and a recorded gap)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w6-cu-0182-adabasic
+' reviewer: queued
+
+' Marlowe financial swap (marlowe-cli inline role-based CLI test, testName
+' "Swap of ADA for ADA", swap-of-ada-for-ada.yaml:1). The YAML embeds the
+' full Marlowe contract (:36-89) and drives a lifecycle around it: the
+' Ada provider mints the two role tokens (:21-27), creates the contract,
+' deposits the 30 ADA offer (:111-124), the other provider deposits the
+' 25 ADA counter (:138-151), and each side redeems its proceeds from the
+' role payout (:165,:177). Wallet creation and funding (:7-19), the
+' balance checks (:95-185), and AutoRun (:91,:126,:153) are marlowe-cli
+' scenario plumbing; the mint itself is a non-spending boundary recorded
+' as a gap below. Ada is spelled as the empty token (currency_symbol and
+' token_name both "", :43-45,:56-58,:65-67,:77-79).
+'
+' Contract shape (:36-89; a When/When/Pay/Pay/Close tree): the outer
+' When waits for a deposit of 30 ADA -- 1000000 times 30 (:40-42) -- by
+' role Ada provider into the Ada provider's own role account (:37-48)
+' before timeout 1929587625000 (:88), then continues to an inner When;
+' the inner When waits for a deposit of 25 ADA -- 1000000 times 25
+' (:53-55) -- by role Other provider into the Other provider's own role
+' account (:50-61) before timeout 1961123625000 (:86), then pays the
+' 30 ADA from the Ada provider's account to the Other provider party
+' (:62-73), pays the 25 ADA from the Other provider's account to the
+' Ada provider party (:74-84), and closes (:85); both timeouts continue
+' to close (:87,:89). Both deposits must land before either payment
+' moves -- the atomicity the swap buys.
+'
+' Shared-fixture note: corpus rows CC-0172 (atomic swap, shard
+' CC-0168..0180) and CC-0182 (this row, shard CC-0181..0185) join the
+' same fixture -- both units.jsonl rows pin this path and sha256 -- so
+' this artifact and the CU-172 artifact render the same contract; the
+' policy posture below is kept identical across the two units, and only
+' the unit identity differs.
+'
+' W6 model-translation track: the source is a Marlowe contract
+' definition, not a hand-written Plutus validator. The artifact renders
+' the contract's on-chain policy as a locked-surface spending stand-in:
+' Marlowe applies inputs by spending the contract UTxO, so the artifact
+' is built spending. The role-payout redemptions (the test's Withdraw
+' operations, :165,:177) run on the separate role-payout spending
+' validator (role token required in valueSpent; withdrawn by spending the
+' payout UTxO -- per Run.hs withdrawFunds) and are a recorded second-script
+' gap (ABA-20: no value access, no pair-datum schema), while the role-token
+' mint (:21-27) is the one minting-purpose gap.
+'
+' No USES and no DIM: the on-chain datum of a Marlowe instance is the
+' Marlowe state -- accounts, bound values, choices, minTime -- plus the
+' merkleized remaining contract; no locked-surface schema or in-file
+' record can carry a continuation contract; every leg below is REJECT,
+' so nothing reads a typed datum (CU-142 precedent; CU-169
+' and CU-172 same-fixture posture). The four policy constants (offer
+' 1000000 times 30, counter 1000000 times 25, timeouts 1929587625000
+' and 1961123625000) therefore stay source literals documented here
+' instead of relocating into a datum (ABA-24(3) not triggered: no leg
+' reads a datum).
+'
+' Both input classes are unshipped REJECT records (posture ladder rung b,
+' ABA-22; CU-142 posture, CU-017/CU-169/CU-172 same-family posture). What each Marlowe
+' input owes, per the pinned V1 semantics: the deposit applies only on
+' an exact account/party/token/amount match (Semantics.hs:684-694); the
+' party is a role token whose holding authorizes the input, and this
+' surface has no role construct -- its nearest spellable legs are signer-membership OR/AND (probe ABA-20-or-and.abas),
+' but (ABA-15) signer membership is not rendered here (every party is a role token and no
+' PaymentKeyHash appears anywhere in the row, so a Ctx.Signers gate
+' would swap the source's role-token authorization for signatures and
+' require an invented identity: FAM-2, ABA-16; CU-146 rule); the two
+' pays move value out of the accounts to role payouts
+' (Semantics.hs:599-616, giveMoney :576-581), which needs output/value
+' access the surface does not expose (ABA-08, ABA-20); and the
+' continuation advance (stage 1 to the counter When, stage 2 to the
+' pay/close tail) needs output-datum/continuation enforcement, equally
+' unexposed. The timeout windows are the one expressible family: the V1
+' semantics keeps a When case live only while the validity lower bound
+' is strictly before the timeout -- timeout <= startTime already
+' reduces to the timeout continuation (Semantics.hs:620-630), i.e.
+' REQUIRE Ctx.ValidityStart < Deadline, strictly (stage 1 against
+' 1929587625000, stage 2 against 1961123625000). Rendering the signer
+' and timeout gates anyway would accept the state transition with none
+' of its substance verified, so the gates are documented here and in
+' the lane limitations rather than rendered as dead REQUIREs ahead of
+' an unconditional reject (CU-169 rule).
+'
+' Redeemer stand-in naming: Marlowe inputs are IDeposit records, not
+' named actions; the two CASE labels name the two deposit classes of
+' this contract (PascalCase per house style; CU-212 endpoint-renaming
+' precedent, CU-169/CU-172 same-fixture precedent). The redeemer
+' payload -- the deposit account, party, token, and amount -- is what
+' would discriminate the two stages, and payload binding beyond
+' constructor selection is unattested (ABA-20; LD-A4 sanctions bare
+' REDEEMER selection only). The contract defines no Choice or Notify
+' actions, so every IChoice/INotify input already fails the source's
+' own case match (Semantics.hs:733 applyCases no-match, :736-738
+' applyInput, propagated as ApplyAllNoMatchError :793). CASE ELSE
+' covers every other input class, including the timeout-close refunds
+' at both fences (Semantics.hs:594-598 refundOne on Close), which are
+' value movements this surface cannot verify either.
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 136
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM SwapDeposits AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, the two-stage (probe ABA-03-bare-datum.abas)
+' deposit/swap still needs the deposit scan; the source guard
+' stands. The source accepts the two deposit classes and the
+' timeout-close refunds; no acceptance is claimed here. The
+' off-chain lifecycle around the contract (wallets, mint,
+' prepare/autorun, balance checks, withdraws,
+' swap-of-ada-for-ada.yaml:3-185) is driver and test content with
+' no on-chain counterpart on this surface.
+
+CONTRACT FamilyMarloweFinancialSwap
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0 offer IDeposit, Constr 1
+' counter IDeposit, Constr 2 timeout close); the CASE labels name
+' the two deposit classes (see header), and ELSE covers the
+' timeout-close class. Arm bodies unchanged.
+TYPE AdaDeposit AS CONSTR 0 ()
+TYPE OtherDeposit AS CONSTR 1 ()
+
+VALIDATOR FinancialSwap
+    SPENDING CONTEXT Ctx
+    DIM SwapDeposits AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE AdaDeposit
+            ' The Ada provider's 30 ADA offer deposit
+            ' (swap-of-ada-for-ada.yaml :37-48). The source owes this
+            ' arm: an exact account/party/token/amount match of 30 ADA
+            ' (1000000 times 30) by role Ada provider into the Ada
+            ' provider's own account (Semantics.hs:684-694); role
+            ' holding authorizes it, with no role construct or renderable signer leg beyond the OR/AND legs that spell per probe ABA-20-or-and.abas;
+            ' the arm must land while the
+            ' validity lower bound is strictly before 1929587625000
+            ' (:88; Semantics.hs:620-630); the contract then advances
+            ' to the counter When -- a continuation this surface
+            ' cannot verify (see the provenance notes).
+            REJECT "ada provider deposit cannot be verified"
+        CASE OtherDeposit
+            ' The Other provider's 25 ADA counter deposit (:50-61): an
+            ' exact match of 25 ADA (1000000 times 25) by role Other
+            ' provider into the Other provider's own account, strictly
+            ' before 1961123625000 (:86), then the two swap payments
+            ' fire atomically -- 30 ADA from the Ada provider's
+            ' account to the Other provider party (:62-73) and 25 ADA
+            ' from the Other provider's account to the Ada provider
+            ' party (:74-84) -- before close (:85). Role
+            ' authorization, the amount match, both payouts, and the
+            ' close are all unverifiable here (see the provenance
+            ' notes).
+            REJECT "other provider deposit cannot be verified"
+        CASE ELSE
+            ' Every other Marlowe input class fails the source's own
+            ' case match -- this contract defines no Choice or Notify
+            ' actions (Semantics.hs:733 applyCases no-match, :736-738
+            ' applyInput, propagated as ApplyAllNoMatchError :793) --
+            ' and the timeout-close refunds at both fences (:87,:89;
+            ' Semantics.hs:594-598 refundOne on Close) are value
+            ' movements this surface cannot verify either.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

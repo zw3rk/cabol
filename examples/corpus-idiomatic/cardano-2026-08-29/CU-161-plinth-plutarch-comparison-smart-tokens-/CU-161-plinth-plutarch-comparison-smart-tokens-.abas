@@ -1,0 +1,200 @@
+' RECORDED GAP (lane 99 r24): rewarding transfer/seize proofs need withdrawals/mint/inputs/outputs/reference-inputs (ProgrammableLogicBase.hs; shell is spending, CU-201 precedent); the surface refuses the projection below.
+' unit-id: CU-161-plinth-plutarch-comparison-smart-tokens-
+' corpus-row: CC-0161
+' source-repo: seungheonoh/plinth-plutarch-comparison
+' source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+' source-path: src/SmartTokens/Contracts/ProgrammableLogicBase.hs
+' source-sha256: 3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0
+' license: BSD-3-Clause
+' purpose: rewarding (no spending purpose in source; the rewarding validators are unshipped REJECT records on a spending shell; nothing ships)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0161-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 172 (`DIM RewardInputs AS Integer = Ctx.Inputs`);
+' the withdrawals/mint/inputs/outputs/reference-inputs legs named there
+' are unspellable per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Smart Tokens programmable-logic base of the seungheonoh/
+' plinth-plutarch-comparison repo (the Plutarch side of the
+' Plinth-vs-Plutarch comparison; the Plinth twin lives in
+' ProgrammableLogicBasePlinth.hs). The module defines two staking
+' validator terms for the CIP-113-style programmable-tokens
+' protocol, plus the helper library they are built from:
+'
+' - mkProgrammableLogicBase (ProgrammableLogicBase.hs:1037-1058):
+'   the per-token base validator. Its script argument is a stake
+'   credential (PAsData PCredential, :1037) and its whole policy is
+'   the withdrawal witness: the transaction's withdrawals
+'   (txInfo'wdrl, :1040-1042) must carry that credential - checked
+'   on the first entry (:1043-1046) or, disjunctively, on any later
+'   entry (:1047-1057); validateConditions errors otherwise
+'   (:1058, :64-65).
+'
+' - mkProgrammableLogicGlobal (:1064-1161): the protocol's global
+'   validator. Its script argument is the protocol-params currency
+'   symbol (:1064). It decodes the redeemer as
+'   ProgrammableLogicGlobalRedeemer (:1078-1079; variants
+'   TransferAct{transferProofs, mintProofs} and
+'   SeizeAct{directoryNodeIdx, inputIdxs, outputsStartIdx,
+'   lengthInputIdxs} per ProgrammableLogicGlobal.hs), reads the
+'   withdrawal entries (:1086), and locates the protocol-params
+'   reference input - the first whose value's first non-Ada
+'   currency symbol matches the script argument
+'   (findReferenceInputByCS :650-667, hasCsFirstNonAdaOrFalse
+'   :473-480) - decoding ProgrammableLogicGlobalParams
+'   {directoryNodeCS, progLogicCred} from its inline datum
+'   (:655-659, ProtocolParams.hs).
+'
+' Policy each arm owes:
+' - TransferAct (:1089-1130): cache the first withdrawal's
+'   credential (:1090). Aggregate every non-Ada input value whose
+'   output pays to progLogicCred (valueFromCred :487-531): each
+'   such output's staking credential must be a pubkey credential
+'   signed by the tx (:513-517) or a script credential invoked
+'   among the withdrawals (:518-523, isScriptInvokedEntries
+'   :433-451); any unverifiable one errors (:524). Walk each
+'   currency-symbol entry of that value against a directory node
+'   fetched from the reference inputs at the index named by the
+'   redeemer's transfer proofs (:692, dropFast :88-97), decoding
+'   PDirectorySetNode{key, next, transferLogicScript} from the
+'   node's inline datum (:693-699, PTokenDirectory.hs). A node
+'   whose key orders before the entry's CS only bounds it
+'   (currCS < next, :704-719); otherwise the node's key must equal
+'   the CS, its transfer-logic script must equal the cached first
+'   withdrawal credential or be invoked among the withdrawals, and
+'   the node value's first non-Ada CS must match the
+'   protocol-params CS (:720-736); failures error and matching CS
+'   entries accumulate as the programmable value (:732). If the tx
+'   mints anything (:1107-1122), checkMintLogicAndGetProgrammable-
+'   Value (:750-811) proves each minted CS against its directory
+'   node the same way (node key equals CS with the transfer-logic
+'   script invoked among withdrawals :782-793, or the CS ordered
+'   strictly between node keys :794-804) and every proof index
+'   must be consumed (:809); the expected value is the union of
+'   the transfer value and the programmable mint. Finally both
+'   conditions must hold (:1124-1130): the script-info constructor
+'   check (isRewardingScriptInfo :454-455) and
+'   outputsContainExpectedValueAtCred (:562-644) - every expected
+'   (currency, token, qty) must be present among the outputs at
+'   progLogicCred in at least the required quantity (:569-589,
+'   fast path :621-641).
+' - SeizeAct (:1131-1161): read the directory node at the
+'   redeemer's directoryNodeIdx among the reference inputs
+'   (:1135), taking its key and issuerLogicScript (:1136-1143);
+'   the seized tokens are the mint's tokens under the node key's
+'   CS (:1144-1147, tokensForCurrencySymbol :279-306). Five
+'   conditions (:1148-1160): processThirdPartyTransfer
+'   (:938-1011) - the relative input indexes select the
+'   programmable inputs, each must pair with the next output at
+'   an identical address with equal remaining fields (:917-921),
+'   its payment credential owned by progLogicCred (:914-915) or a
+'   script credential (:931-933), its value equal to the output's
+'   everywhere except one CS whose signed delta is accumulated
+'   (valueEqualsDeltaCurrencySymbol :818-875, subtractTokens
+'   :328-374), and the outputs at the credential must cover the
+'   accumulated delta plus the seized mint (checkBalanceInvariant
+'   :949-958, tokenPairsUnion :141-176, tokenPairsContain
+'   :377-407); the issuer-logic script must be invoked among the
+'   withdrawals (:1156); the node value's first non-Ada CS must
+'   match the protocol-params CS (:1157); the redeemer entry at
+'   position inputIdxsLen must be a Spend entry (constructor
+'   index 1) with only non-Spend entries after it
+'   (enforceNSpendRedeemers :1017-1031); and the input-index list
+'   must have exactly lengthInputIdxs entries (:1159,
+'   builtinListLengthFast :108-120).
+'
+' None of that is expressible on this surface. Only SPENDING
+' CONTEXT is sanctioned and the source's purpose lies outside spending
+' (ABA-20), so this file records the owed policy as unshipped REJECT
+' records (CU-201 precedent) -- record only; nothing ships
+' (see the lane-99-r27 note above). Every leg needs context
+' projections beyond
+' Ctx.Signers and Ctx.ValidityStart - withdrawals, mint, inputs,
+' outputs, reference inputs, the redeemers map, and script info
+' (ABA-08); every leg walks lists, so it needs the iteration and
+' recursion this surface does not have (ABA-13) and the helper
+' functions/fixpoints it does not declare (ABA-20); conjunction
+' ladders over the checked conditions compose with AND/OR (ABA-20-or-and.abas);
+' value inspection and per-asset arithmetic over token maps exceed the at-least
+' predicates (ABA-20-value-predicate.abas); decoding reference-input datums into
+' PDirectorySetNode / ProgrammableLogicGlobalParams needs in-file
+' type declarations and raw-Data unpacking (ABA-07, ABA-20); the
+' dropFast-style indexed access and the redeemers-map scan are
+' list machinery (ABA-13, ABA-08); and the redeemer payload
+' fields (proof lists, indexes) are unobservable because only
+' bare SELECT CASE REDEEMER labels are sanctioned (ABA-12,
+' ABA-20). The script arguments (protocolParamsCS, and the base
+' validator's stakeCred) are recorded here rather than carried; credential-typed
+' parameters are not spelled in this shell (FAM-2, ABA-16), and a rewarding
+' endpoint reads no script datum for relocation (ABA-24), so they are
+' recorded, not relocated (CU-060/CU-227 precedent). The base validator
+' (mkProgrammableLogicBase) is the file's second entry
+' point; per the one-validator-per-artifact convention its owed
+' policy is documented above, not rendered as a second shell.
+'
+' No USES module is declared: a rewarding script reads no script
+' datum and the source defines no spending datum schema. A
+' stand-in datum module would fabricate a construct with no
+' source counterpart (ABA-03), per the CU-085/CU-086/CU-087/
+' CU-166 posture. The CASE labels below are the source's own
+' redeemer constructor names in LD-A4's bare SELECT CASE shape
+' (CU-052 posture).
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above; exercised on a different purpose than the
+' source's rewarding boundary). The source accepts a rewarding invocation
+' whose TransferAct redeemer's proofs name directory nodes that
+' verify the tx's programmable-token movement as described above
+' and whose outputs cover the expected programmable value at
+' progLogicCred (:1089-1130), or whose SeizeAct redeemer's
+' mini-ledger transformation balances against the seized mint
+' with the issuer invoked (:1131-1161); every unverifiable leg
+' errors in the source as well (:65, :524, :718, :735, :792,
+' :803, :809, :860, :865, :868, :934, :958).
+
+CONTRACT FamilyProgrammableLogicGlobal
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (TransferAct = Constr 0 [transferProofs, mintProofs]; SeizeAct =
+' Constr 1 [directoryNodeIdx, inputIdxs, ...]); the proof fields
+' stay unread. Arm bodies unchanged.
+TYPE TransferAct AS CONSTR 0 ()
+TYPE SeizeAct AS CONSTR 1 ()
+
+VALIDATOR ProgrammableLogicGlobal
+    SPENDING CONTEXT Ctx
+    DIM RewardInputs AS Integer = Ctx.Inputs
+
+    ' The rewarding envelope, the reference-input parameter
+    ' decode, and every policy leg documented above are
+    ' unspellable here; the arms below authorize nothing without
+    ' them (intended record).
+    SELECT CASE REDEEMER
+        CASE TransferAct
+            ' Proof-indexed directory-node verification over the
+            ' tx's inputs, withdrawals, mint, and outputs
+            ' (:1089-1130): none of it is expressible (gaps in
+            ' the header), and an unverified token transfer must
+            ' not accept (ABA-22).
+            REJECT "transfer act cannot be verified on this surface"
+        CASE SeizeAct
+            ' The mini-ledger balance transformation against the
+            ' seized mint, issuer invocation, and redeemer-map
+            ' checks (:1131-1161): none of it is expressible
+            ' (gaps in the header), and an unverified seizure
+            ' must not accept (ABA-22).
+            REJECT "seize act cannot be verified on this surface"
+        CASE ELSE
+            ' Unreachable in the source: its two-variant match
+            ' over PProgrammableLogicGlobalRedeemer is total;
+            ' kept for explicit totality (LD-A4, ABA-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

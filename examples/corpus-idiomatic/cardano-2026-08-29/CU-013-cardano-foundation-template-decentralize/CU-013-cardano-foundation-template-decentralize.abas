@@ -1,0 +1,112 @@
+' unit-id: CU-013-cardano-foundation-template-decentralize
+' corpus-row: CC-0013
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: decentralized-identity/onchain/aiken/validators/identity.ak
+' source-sha256: 8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0013-adabasic
+' reviewer: queued
+
+' Self-sovereign identity UTxO (Cardano Foundation Aiken template,
+' validator identity/spend). One state-cell UTxO whose inline datum
+' carries the owner's payment key hash and a list of time-bounded
+' delegate key hashes (Delegate/IdentityDatum, identity.ak:20-28);
+' the value never moves. Three owner-only actions (identity.ak:30-34):
+' TransferOwner rotates the owner key, AddDelegate appends a delegate
+' with an expiry, RemoveDelegate drops one entry.
+
+' Every action requires the owner's signature (key_signed over the
+' extra signatories, identity.ak:70) and is judged against exactly
+' one continuing output at the script's own address (list.filter by
+' address and list.length == 1, identity.ak:57-63) whose inline
+' datum decodes as the new identity state (identity.ak:67-68).
+' TransferOwner owes (identity.ak:75-82): the new state's owner is
+' the redeemer's new_owner, the delegate list carries over
+' unchanged, and the value is preserved. AddDelegate owes
+' (identity.ak:86-97): the owner is unchanged, the delegate is not
+' already present, appears in the new list, the list length grows
+' by exactly one, the delegate is not the owner,
+' valid_before(validity_range, expires) refuses an already-expired
+' delegate, and the value is preserved. RemoveDelegate owes
+' (identity.ak:100-108): the owner is unchanged, the delegate is
+' present in the old list, absent from the new list, the list
+' length shrinks by exactly one, and the value is preserved.
+
+' The locked surface exposes none of the continuing-output half of
+' this policy: no transaction input/output or output-datum/value
+' inspection (ABA-08: only Ctx.Signers and Ctx.ValidityStart are
+' sanctioned), no iteration or counting (ABA-13), no redeemer field
+' access beyond bare variant selection (ABA-20), no validity upper
+' bound spelling (ABA-20), and no value comparison. Only the
+' owner-signature leg is expressible, so it is spelled; each arm's
+' remainder fails closed (ABA-22): an unverifiable transition would
+' let an unproven new identity state stand. The Delegates datum
+' field is decoded but never read here -- every leg that consumes
+' it is inexpressible. (probe ABA-08-ctx-outputs.abas)
+
+' Schema note: USES IdentityDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). Shape mirrors the source datum
+' (identity.ak:20-28): Owner PaymentKeyHash, Delegates list of
+' Delegate (Delegate: Key PaymentKeyHash, Expires Int).
+
+' Net acceptance relation: strictly stronger than the source. The
+' artifact accepts nothing; the source accepts owner-signed
+' transitions satisfying the continuing-output constraints above.
+' The typed DIM mirrors the source's own typed input decode
+' (identity.ak:55) and the REQUIRE mirrors identity.ak:70, which
+' every source arm demands, so neither is a tightening. CASE ELSE
+' is unreachable in the source, whose three-variant match is total;
+' kept for explicit totality.
+
+CONTRACT FamilyIdentityRegistry
+TARGET PlutusV3
+USES IdentityDatumV1
+
+VALIDATOR Identity
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the identity datum mirrors the source's
+    ' typed decode (identity.ak:54-55); a missing or malformed datum
+    ' rejects here, in every action.
+    DIM IdentityState AS IdentityDatum = Ctx.Datum
+
+    ' The owner must sign every action (identity.ak:70, owner_signed);
+    ' the datum's owner is a key hash, so typed membership in
+    ' Ctx.Signers carries the source's key_signed leg directly.
+    REQUIRE IdentityState.Owner IN Ctx.Signers
+
+    SELECT CASE REDEEMER
+        CASE TransferOwner
+            ' The remaining legs -- the new owner taken from the
+            ' redeemer, the delegate list carried over, and value
+            ' preservation, all judged on the single continuing
+            ' output's datum and value -- are inexpressible on this (probe ABA-08-ctx-outputs.abas)
+            ' surface; fail closed rather than authorize an
+            ' unverified ownership rotation.
+            REJECT "transfer ownership cannot be verified"
+        CASE AddDelegate
+            ' The remaining legs -- delegate novelty and presence on
+            ' the old/new lists, the length+1 delta, delegate != owner,
+            ' valid_before(validity_range, expires) against the
+            ' validity upper bound, and value preservation -- are
+' inexpressible here as a full leg (output-datum/value legs need ABA-08-ctx-outputs.abas; the ValidityEnd fence direction alone spells per ABA-21-validity-end-fence.abas); fail closed rather than
+            ' anchor an unverifiable delegate.
+            REJECT "add delegate cannot be verified"
+        CASE RemoveDelegate
+            ' The remaining legs -- delegate presence/absence on the
+            ' old/new lists, the length-1 delta, and value
+' preservation -- are inexpressible here as a full leg (output-datum/value legs need ABA-08-ctx-outputs.abas); fail
+            ' closed rather than authorize an unverified strip of
+            ' delegates.
+            REJECT "remove delegate cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source (its three-variant match is
+            ' total); kept for explicit totality.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

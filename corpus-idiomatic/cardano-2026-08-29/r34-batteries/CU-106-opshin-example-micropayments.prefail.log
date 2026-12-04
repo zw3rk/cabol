@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-106-opshin-example-micropayments.prefail.log
+unit: CU-106-opshin-example-micropayments  corpus-row: CC-0106
+oracle: {"blob_sha": "6129882ec5e15810ca2c10dfd35ac1d93610aa5f", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "spend Micropayments/TearDown (micropayments.py:85-176); TearDown lets either party close once each party's outputs pay at least its datum balance (karda header); TearDown redeemer is Constr 1 no fields (CU-106 cabol :38); datum in source order (karda header); PRE-GAP form battery", "path": "examples/smart_contracts/micropayments.py", "repo": "OpShin/opshin", "sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_103_10065
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-teardown-alice  expect=accept
+  why: source TearDown accepts: Alice (datum pubkeyhash_alice) signs and each party's outputs pay at least its datum balance (1M to Alice, 2M to Bob, micropayments.py TearDown); artifact fails closed (0b) so it rejects
+  default=reject o1=reject MISMATCH
+row reject-teardown-short  expect=reject
+  why: source rejects: Bob's outputs sum 1M < his 2M datum balance (TearDown floor); artifact rejects (0b)
+  default=reject o1=reject OK
+row reject-teardown-stranger  expect=reject
+  why: source rejects: neither channel party signs (TearDown needs a party signature); artifact rejects (0b)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-teardown-alice mismatch (default=reject o1=reject)

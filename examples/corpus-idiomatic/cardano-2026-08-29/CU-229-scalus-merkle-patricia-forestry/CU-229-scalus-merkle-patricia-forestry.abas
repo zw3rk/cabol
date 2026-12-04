@@ -1,0 +1,138 @@
+' RECORDED GAP (lane 99 r24): proof walks need hash/bytestring ops, equality and recursion (MerklePatriciaForestry.scala:51-107); the surface refuses the projection below.
+' unit-id: CU-229-scalus-merkle-patricia-forestry
+' corpus-row: CC-0229
+' source-repo: scalus3/scalus
+' source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+' source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala
+' source-sha256: 56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3
+' license: Apache-2.0
+' purpose: spending (source: library object, no script purpose of its own)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-0229-adabasic
+' reviewer: queued
+
+' Merkle Patricia Forestry (radix-16) with full nibble prefix encoding
+' (scalus3/scalus, @Compile object MerklePatriciaForestry, docstring
+' :8-12 -- the Aiken-compatible variant). The source is a library, not
+' a validator: a trie is just a 32-byte root ByteString (:13), and the
+' object exports proof verification and proof-carrying updates over
+' that root. This artifact renders the consumer-side spending
+' integration point its callers occupy (the CU-085 disposition for
+' library rows; the CU-228 sibling), with the trie root, the key, the
+' value and the proof arriving at that boundary as caller arguments.
+' Unlike CU-228's static membership-only tree, this forestry also
+' carries non-membership proofs and proof-carrying insert/delete/
+' update against the live root.
+'
+' The library owes, per entry point:
+' - apply (:111-113) requires a 32-byte root (lengthOfByteString,
+'   :112); empty (:107) is the all-zero NullHash root, and isEmpty
+'   compares against it (:48).
+' - has / verifyMembership (:51-59): recompute the root from the key
+'   and value via including (:116-117) -- blake2b_256 of each (:63,
+'   :117) folded through the proof walk -- and require the result to
+'   equal the trie root.
+' - verifyNonMembership (:62-66): the single combined pass over the
+'   proof with NullHash standing for the absent value (:64) must have
+'   its first 32 bytes (sliceByteString, :65) equal the root.
+' - insert (:71-78) / delete (:83-90): the same combined pass with the
+'   value's hash (:72-74,:84-86) yields 64 bytes, excluding root then
+'   including root (:195); insert requires the excluding half to equal
+'   the current root (:77) and returns the trie at the including half
+'   (:78); delete mirrors it (:89-90).
+' - update (:94-104): verify membership of the old value (:100-103),
+'   then recompute the root with the new value (:104).
+' - The proof is a List of ProofStep (:41) -- Branch(skip, neighbors),
+'   Fork(skip, neighbor), Leaf(skip, key, value) (:33-36) -- with a
+'   nested Neighbor record (nibble, prefix, root) (:23-28). Each step
+'   advances a nibble cursor by 1 + skip (:131,:136,:141) and folds
+'   through doBranch / doFork (:130-148): the branch nibble sits at
+'   nextCursor - 1 and the skipped span is the prefix (:157-158,
+'   :179-180); Branch slices four 32-byte neighbor hashes and folds
+'   merkle16 (:162-169); Fork requires branch != neighbor.nibble
+'   (:182) and folds sparseMerkle16 over the combined neighbor hash
+'   (:184-192); a trailing Leaf promotes the sibling leaf into a Fork
+'   (:140-148). The combined pass (:201-268) and its shared-slice
+'   variants doBranch2 / doFork2 (:271-308) compute the excluding and
+'   including roots in one traversal, with special last-step prefix
+'   reconstruction (:222-235) and neighbor-leaf promotion (:249).
+' - All hashing and encoding primitives are imported from the same
+'   tree's Merkling object (:17): NullHash, 32 zero bytes
+'   (Merkling.scala:13); combine = blake2b_256(left || right)
+'   (Merkling.scala:25-26); nibble / nibbles byte-index nibble
+'   extraction (Merkling.scala:56-68); suffix path slices
+'   (Merkling.scala:33-43); and the merkle16 / sparseMerkle16 16-way
+'   folds (Merkling.scala:85-158), which recurse down 8/4/2-way merges
+'   against precomputed null-hash literals (Merkling.scala:17-22,
+'   :105-205) -- alongside the builtins blake2b_256,
+'   lengthOfByteString, sliceByteString, appendByteString,
+'   consByteString.
+'
+' None of that policy is expressible on this surface. There is no hash
+' builtin spelling -- crypto predicates are pre-lock (ABA-20; the
+' CU-086 record) -- and blake2b_256 is the library's core operation.
+' Byte-string length/index/slice/append stay outside the attested CONST boundary
+' (probe ABA-16-const-bytes.abas covers ByteString CONSTs): no length read (:112), no
+' byte index (inside every nibble read), no slice (:65,:75-76,
+' :165-168), no append (:208,:230,:239), no cons (:225,:231), and no
+' sanctioned constant-literal spelling exists to carry a root, a
+' neighbor hash, or the all-zero NullHash itself (FAM-2, ABA-16). The
+' proof walk is recursion over the proof list (doIncluding :119-148,
+' doCombined :201-268): named non-recursive FUNCTIONs spell (probes ABA-20-function-ok.abas, ABA-20-function-ctx.abas) but recursion refuses
+' (probe ABA-20-recursion.abas), and general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas), and the walk's trip count is data-derived -- the
+' proof's own length -- so no constant-bound unrolling spells it
+' either. The integer cursor arithmetic (cursor + 1 + skip, :131,:136,
+' :141) has no expression home in CONTEXT-arm position (Int arithmetic spells only in legacy SELECT bodies per probe ABA-20-let-arith.abas; CONTEXT arms admit only REQUIRE legs per ABA-20-let.abas): the surface attests comparison and
+' membership only -- the fixture's >= and IN -- and equality is
+' unattested in code across the accepted artifacts (the CU-085
+' record), which also strips the root equalities (:52,:57,:66,:77,
+' :89,:101) and the nibble-collision requires (:182,:303). The proof's
+' own shape is data this surface cannot hold: a list of a three-way
+' enum with a nested record (:23-41) -- in-file type declarations are
+' pre-lock (ABA-20; the locked surface imports schemas via USES), and
+' SELECT CASE's sanction covers only the bare REDEEMER (ABA-12), not
+' list destructuring (List.Nil / List.Cons, :125,:128).
+'
+' root, key, value, oldValue, newValue and the proof are
+' caller-supplied arguments, not validator parameters: this surface
+' has no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas, and relocating them into a
+' spender-supplied datum would move trie configuration into
+' transaction data -- a trust-model change (ABA-24) -- so they are
+' recorded, not relocated (the CU-063/CU-085 posture). No USES module
+' is declared: the library is datum-agnostic, and a stand-in datum
+' schema would fabricate a construct with no source counterpart
+' (ABA-03; the CU-085/CU-086/CU-087 posture).
+'
+' The source's checks are require-based: they fail the transaction
+' when a proof is malformed, a neighbor nibble collides with the
+' branch, or a recomputed root does not match. This validator
+' is therefore a REJECT record (ABA-22 rung b) rather than an accept
+' of a spend whose trie proof is unproven.
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 130
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM TrieInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, the proof walks (probe ABA-20-recursion.abas)
+' still need hash/bytestring ops, equality, and recursion; the
+' source guard stands. The source's acceptance class (record, not a
+' claim) is proof walks that recompute the expected root -- membership via
+' including(key, value, proof) == root (:52,:57,:101),
+' non-membership / insert / delete via the matching 32-byte half
+' of the combined pass (:66,:77,:89) -- under its well-formedness
+' gates; no acceptance is claimed here.
+
+CONTRACT FamilyMerklePatriciaForestry
+TARGET PlutusV3
+
+VALIDATOR VerifyProof
+    SPENDING CONTEXT Ctx
+    DIM TrieInputs AS Integer = Ctx.Inputs
+
+    ' The blake2b_256 hashing, the nibble-cursor proof walk, the
+' 16-way sparse merges (iteration only per ABA-20-recursion.abas) and every root equality beyond the SHA2 shape that spells per probe ABA-20-sha2-ok.abas have no
+    ' locked-surface reading; nothing is authorized without them.
+    REJECT "merkle patricia forestry proofs cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

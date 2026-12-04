@@ -1,0 +1,41 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. GIFT.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of OpShin gift validator
+      * Simple gift that can be claimed by beneficiary
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 GIFT-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via
+      * the V3 preamble.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Gift beneficiary
+       10 GIFT-DATUM.
+          15 BENEFICIARY      PIC X(28).
+      *
+      * REDEEMER: Not used (None in Python)
+       PROCEDURE DIVISION.
+       VALIDATE-GIFT.
+      *
+      * Beneficiary must sign the transaction
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+           ACCEPT.
+
+       END CONTRACT GIFT.

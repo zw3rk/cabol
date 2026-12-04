@@ -1,0 +1,104 @@
+{
+  "format": "cabol-midnight-allocation-runtime-capability-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-runtime-capability",
+  "decision": "AUTHORED_NOT_EXECUTED_PENDING_INDEPENDENT_REVIEW_AND_CONTROLLER_GRANT",
+  "author": {
+    "agent": "/root/prepare_wallet_allocation_runtime_capability",
+    "workOrderRequestedModel": "gpt-6-astra",
+    "workOrderRequestedReasoning": "high",
+    "backendIdentityIndependentlyAttested": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "scope": {
+    "base": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-runtime-capability-20261004",
+    "branch": "midnight/wallet-allocation-runtime-capability-20261004",
+    "writes": [
+      "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs",
+      "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-result.json"
+    ],
+    "entrypoint": "Explicit single-file command only; outside metrics/*.test.mjs. No Make or default entrypoint change.",
+    "sourcePreserved": "Production helper, existing tests, Make, Nix, SDK and schemas are unchanged."
+  },
+  "runtimeIdentity": {
+    "requestedExecutable": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+    "observedSymlinkTarget": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+    "metadataCommand": "ls -l /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+    "metadataCommandExit": 0,
+    "expectedNodeVersionFromStoreName": "v24.1.0",
+    "reportedNodeVersion": null,
+    "reportedV8Version": null,
+    "versionStatus": "Pending authorized executor; store name is metadata, not an executed version attestation. Test checks public process.version and resolved executable equality as booleans before sampling.",
+    "designReferenceVersion": "v24.0.0",
+    "designReferenceIsRuntimeAttestation": false,
+    "installedSourceOrWrapperRead": false
+  },
+  "authoredChecks": [
+    "Native node:inspector Session callback enable/startSampling/stopSampling/disable success shape, then disconnect. Only the existing reducer handles the returned profile; the test never exports or asserts on a raw object.",
+    "Fixed mean samplingInterval 524288 with includeObjectsCollectedByMajorGC:false and includeObjectsCollectedByMinorGC:false; empty frozen registry keeps every site unknown without source/name mapping.",
+    "Closed reducer numeric/null/boolean shape, successful profile reduction, numeric counts/weights and effective-weight range, all-unknown category totals, provisional/provider-loss/GC possibility fields.",
+    "A separate native invalid-method callback error, followed in the same session by a valid enable control and finally disable/disconnect. Error objects are neither inspected nor serialized.",
+    "Five-second callback watchdogs and a one-second disable watchdog; invalidated callbacks cannot publish after timeout. Finally paths release fixture, profile-response and reducer references; assertions run only after session cleanup.",
+    "No sampling retry. A valid empty profile can establish API/schema compatibility but explicitly emits samplingObservationInconclusive:true and nonemptySamplingObserved:false."
+  ],
+  "fixture": {
+    "classification": "PUBLIC_SYNTHETIC",
+    "arrayCount": 128,
+    "numericSlotsPerArray": 16384,
+    "publicValue": 0.5,
+    "numericPayloadBytesAtEightBytesPerSlot": 16777216,
+    "maximumAuthorizedFixtureDataBytes": 33554432,
+    "retention": "All arrays are used after stopSampling returns, then fixture references are cleared in finally.",
+    "limits": "This bounds intentionally requested fixture data. Actual representation, container overhead, profiler storage, response materialization, native allocations and process RSS are not hard-bounded by that number."
+  },
+  "proposedExecution": {
+    "status": "NOT_GRANTED_NOT_RUN",
+    "sourcePin": "The author commit containing exactly these two new files; exact hash is reported to the controller after commit. It must be frozen and independently reviewed before execution.",
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-runtime-capability-20261004",
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60s /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --max-old-space-size=128 --test --test-concurrency=1 --test-reporter=tap test/midnight_product/allocation_runtime/test_allocation_runtime.mjs",
+    "outerTimeoutSeconds": 60,
+    "outerKillAfterSeconds": 10,
+    "testConcurrency": 1,
+    "testOnlyOldSpaceMiB": 128,
+    "heapFlagLimit": "Test-child V8 old-space setting only, not a hard total-V8/profiler/native/RSS cap. Product and wallet heap settings remain untouched.",
+    "controllerPrerequisites": [
+      "Fresh independent mock correction ACCEPT. The last allowlisted review read here was REVISE/PENDING_REQUIRED_GATES; this author does not promote it.",
+      "Fresh independent nonauthor review of this committed capability source, then separate controller grant of the exact pin, command and serial slot.",
+      "Controller-owned bounded process group, host admission, terminal exit and owned-group absence evidence. A JavaScript timer cannot bound synchronous V8 work.",
+      "Only fixed numeric/boolean/null capability output is admitted. No raw profile, metadata, native errors or private input is read, dumped or hashed. Public Node/V8 version qualification remains pending executor."
+    ]
+  },
+  "verification": {
+    "cleanBaseConfirmed": true,
+    "applicableContextFiles": "No CONTEXT.md or deeper AGENTS.md was present on the two working paths; root AGENTS.md/CLAUDE.md read.",
+    "inspection": "Allowlisted public helper/test/design/mock/review documents and Git metadata only. Installed Node access limited to executable symlink/file metadata.",
+    "testsRun": [],
+    "nodeOrProfilerExecuted": false,
+    "importsExecuted": false,
+    "buildsRun": false,
+    "independentReview": "Pending controller dispatch; author makes no ACCEPT claim."
+  },
+  "unqualified": [
+    "Runtime API support and reducer compatibility until the authorized test runs successfully.",
+    "Whether collected-object flags are recognized or have the intended semantics; successful callbacks cannot establish this.",
+    "Implicit collection GC count, timing or cost, hidden provider loss, statistical coverage and allocating/retaining ownership.",
+    "20-second lifecycle/timing-window qualification, source/module registry pins, profiler exclusivity outside this isolated test, overhead and production resource behavior.",
+    "SDK integration, live privacy qualification, actual wallet data, root cause, optimization justification and wallet readiness."
+  ],
+  "limits": {
+    "rawProfileOrMetadataExported": false,
+    "rawErrorExported": false,
+    "explicitGcRequested": false,
+    "networkAccessed": false,
+    "sdkWalletProverOrPrivateDataAccessed": false,
+    "productionHelperChanged": false,
+    "existingTestsChanged": false,
+    "hardMemoryCapClaimed": false,
+    "runtimeQualified": false,
+    "liveRunPerformed": false,
+    "pushed": false
+  }
+}

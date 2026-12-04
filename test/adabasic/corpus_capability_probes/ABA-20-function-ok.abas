@@ -1,0 +1,23 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n20-aba20-recursion-twin.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. Named non-recursive FUNCTION + call compiles; only recursion (E2230) is missing.
+' Capability probe ABA-20/recursion-twin (lane 99 r34): a named
+' non-recursive FUNCTION plus its call evaluates on the locked
+' surface (single RETURN expression, called from the validator; the
+' exercising path ACCEPTs). Only recursion is missing (refusing
+' probe ABA-20-recursion.abas, [ABAS-E2230]).
+CONTRACT ProbeRecursion
+TARGET PlutusV3
+FUNCTION Loop(n AS Int) AS Int
+    RETURN n + 1
+END FUNCTION
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    IF Loop(0) = 1 THEN
+        ACCEPT
+    ELSE
+        REJECT "no"
+    END IF
+END VALIDATOR
+END CONTRACT

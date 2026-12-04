@@ -1,0 +1,73 @@
+(**
+   unit-id: CU-123-plinth-template-auction
+   corpus-row: CC-0123
+   source-repo: IntersectMBO/plinth-template
+   source-commit: af68a89b968f5978758047f6da855ba57553f447
+   source-path: template/src/AuctionValidator.hs
+   source-sha256: c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-123-pascard
+   reviewer: queued
+
+   Plinth template auction (AuctionValidator) under the locked PasCard
+   surface, spending purpose. The source datum is Maybe Bid; this surface
+   has no Option, so the artifact datum is the with-bid state
+   (highest_bidder, highest_bid) and the no-bids-yet state lies outside
+   the artifact's datum envelope. The redeemer enum keeps the source
+   constructor order NewBid=0/Payout=1; the NewBid Bid payload has no
+   surface form, so sufficientBid is inexpressible and the whole NewBid
+   branch is a documented fail-open bare accept (PAS-19(c), the CU-005
+   posture): every one of its four source conditions lives in the
+   redeemer payload, the validity upper bound, an output scan, or the
+   continuing output's datum and value, none of which the locked surface
+   can express. Payout keeps the two expressible legs: validPayoutTime
+   (from endTime contains validity range; closed lower bound, inclusive)
+   spelled StartsAtOrAfter on the relocated datum end_time, and the
+   seller payment spelled ValuePaidToAtLeast, a weakening of the source's
+   exact lovelace equality. highestBidderGetsAsset (one token of
+   apCurrencySymbol/apTokenName) is a Value-operations gap. Seller and
+   end time relocate from validator parameters to the datum
+   (PAS-21(3)); min bid, currency symbol, and token name drop with the
+   inexpressible legs they gate. Net relation: the artifact is strictly
+   weaker than the source (fail-open) on its own datum ABI (see lane
+   limitations).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program PlinthTemplateAuction;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  AuctionDatum = record
+    seller: PaymentKeyHash;
+    highest_bidder: PaymentKeyHash;
+    highest_bid: Integer;
+    end_time: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: AuctionDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as AuctionDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.end_time));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.highest_bid));
+      accept;
+  end;
+end.

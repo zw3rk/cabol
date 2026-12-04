@@ -1,0 +1,123 @@
+{
+  "contract": "BLASTER-THRESHOLD-SIGNATURES-PREDICATE-ACCEPTS-THEOREM-TEST",
+  "purpose": "SPENDING",
+  "source": {
+    "filename": "/Users/angerman/Projects/zw3rk/cabol-btriage/test/contracts/blaster_threshold_signatures_predicate_accepts_theorem_test.cabol"
+  },
+  "artifacts": {
+    "uplc": "artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.uplc",
+    "flat": "artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.flat",
+    "singleCborHex": "artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.single-cbor.hex"
+  },
+  "lean": {
+    "toolchain": "leanprover/lean4:v4.24.0",
+    "root": "CabolBlaster.lean",
+    "rootTarget": "CabolBlaster",
+    "spec": "CabolBlaster/Spec.lean",
+    "prepared": "CabolBlaster/Prepared.lean",
+    "obligations": "CabolBlaster/Obligations.lean",
+    "theorems": "CabolBlaster/Theorems.lean",
+    "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
+    "buildTargets": [
+      "CabolBlaster.Spec",
+      "CabolBlaster.Prepared",
+      "CabolBlaster.Obligations",
+      "CabolBlaster.Theorems",
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
+    ],
+    "prepFuel": 10000,
+    "solverTimeoutSeconds": 30
+  },
+  "requirements": {
+    "runner": "scripts/run_blaster_manifest.sh",
+    "requiredCommands": ["lake", "git", "cvc5", "z3"],
+    "nixFallback": "nix develop . --command lake",
+    "wallClockTimeoutEnv": "BLASTER_LAKE_TIMEOUT_SECONDS"
+  },
+  "proofPreparation": {
+    "recursiveUplc": false,
+    "recursiveListWalker": false,
+    "preparedPhase": "nonrecursive",
+    "uplcTextBytes": 12354,
+    "uplcTextLines": 178,
+    "uplcBuiltinCount": 20
+  },
+  "blasterDependencies": {
+    "PlutusCoreBlaster": {
+      "url": "https://github.com/input-output-hk/PlutusCoreBlaster",
+      "rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"
+    },
+    "CardanoLedgerApiBlaster": {
+      "url": "https://github.com/input-output-hk/CardanoLedgerApiBlaster",
+      "rev": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0"
+    },
+    "Lean-blaster": {
+      "url": "https://github.com/input-output-hk/Lean-blaster",
+      "rev": "402f6d22c1fc42e6e26255faac77e15b2450e4ab"
+    }
+  },
+  "theorems": ["THRESHOLD-SIGNATURES-PREDICATE-IMPLIES-ACCEPTS"],
+  "theoremParameters": [],
+  "sourceTheorems": [{
+      "theorem": "THRESHOLD-SIGNATURES-PREDICATE-IMPLIES-ACCEPTS",
+      "leanName": "threshold_signatures_predicate_implies_accepts",
+      "leanTheorem": {
+        "module": "CabolBlaster.Theorems",
+        "name": "threshold_signatures_predicate_implies_accepts"
+      },
+      "diagnostics": {
+        "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_source_hypotheses",
+        "hypotheses": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_hypotheses",
+        "goal": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_goal",
+        "obligation": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_obligation"
+      },
+      "forPurpose": "SPENDING",
+      "forPurposeSource": "explicit",
+      "sourceLocation": {
+        "filename": "/Users/angerman/Projects/zw3rk/cabol-btriage/test/contracts/blaster_threshold_signatures_predicate_accepts_theorem_test.cabol",
+        "lineStart": 23,
+        "lineEnd": 28,
+        "columnStart": 0,
+        "columnEnd": 12
+      },
+      "assumeValidLedgerContext": true,
+      "assumptions": ["VALID LEDGER CONTEXT"],
+      "parameters": [],
+      "direction": "predicates-imply-accepts",
+      "conclusion": "TRANSACTION SIGNED BY SIGNER-0, SIGNER-1, SIGNER-2 AT LEAST 2 THEN SCRIPT ACCEPTS",
+      "predicates": ["TRANSACTION SIGNED BY SIGNER-0, SIGNER-1, SIGNER-2 AT LEAST 2"]
+    }],
+  "theoremDeclarations": [{
+      "theorem": "THRESHOLD-SIGNATURES-PREDICATE-IMPLIES-ACCEPTS",
+      "sourceLocation": {
+        "filename": "/Users/angerman/Projects/zw3rk/cabol-btriage/test/contracts/blaster_threshold_signatures_predicate_accepts_theorem_test.cabol",
+        "lineStart": 23,
+        "lineEnd": 28,
+        "columnStart": 0,
+        "columnEnd": 12
+      },
+      "module": "CabolBlaster.Theorems",
+      "name": "threshold_signatures_predicate_implies_accepts",
+      "leanName": "threshold_signatures_predicate_implies_accepts"
+    }],
+  "theoremDiagnostics": [{
+      "theorem": "THRESHOLD-SIGNATURES-PREDICATE-IMPLIES-ACCEPTS",
+      "sourceLocation": {
+        "filename": "/Users/angerman/Projects/zw3rk/cabol-btriage/test/contracts/blaster_threshold_signatures_predicate_accepts_theorem_test.cabol",
+        "lineStart": 23,
+        "lineEnd": 28,
+        "columnStart": 0,
+        "columnEnd": 12
+      },
+      "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_source_hypotheses",
+      "hypotheses": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_hypotheses",
+      "goal": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_goal",
+      "obligation": "cabolBlasterDiagnostic_threshold_signatures_predicate_implies_accepts_obligation"
+    }]
+}

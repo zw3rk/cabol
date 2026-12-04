@@ -1,0 +1,42 @@
+{
+  "format": "cabol-midnight-profile",
+  "version": 1,
+  "name": "preprod",
+  "networkId": "preprod",
+  "irMinor": 0,
+  "zkir": {
+    "path": null,
+    "version": "2.1.0",
+    "sha256": null
+  },
+  "serializer": {
+    "kind": "cabol-ocaml",
+    "format": "ir-source-v2",
+    "major": 2,
+    "minor": 0
+  },
+  "runtime": {
+    "nodeMajor": 24,
+    "compactRuntime": "0.16.0",
+    "compactJs": "2.5.0",
+    "midnightJs": "4.0.4",
+    "walletFacade": "3.0.0",
+    "proofServer": "8.0.3"
+  },
+  "endpoints": {
+    "rpc": "https://rpc.preprod.midnight.network",
+    "indexer": "https://indexer.preprod.midnight.network/api/v4/graphql",
+    "indexerWS": "wss://indexer.preprod.midnight.network/api/v4/graphql/ws",
+    "proofServer": "http://127.0.0.1:6300"
+  },
+  "wallet": {
+    "seedFile": null,
+    "passwordFile": null
+  },
+  "credentials": {},
+  "timeouts": {
+    "toolSeconds": 600,
+    "walletSyncSeconds": 1200,
+    "transactionSeconds": 1800
+  }
+}

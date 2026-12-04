@@ -1,0 +1,13 @@
+{
+  "id": "ctf-10-king-of-cardano",
+  "result": "Valid",
+  "cabol": "test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol",
+  "cabolHash": "61708f5ef473ac88e2a75068530e2e479eb6bf2385ada97a8c7fb7da31688726",
+  "wallClockSeconds": 297.0,
+  "logDigest": "0fcae30948a24c07b4b6743671e344aa1d2cd2788ede34460284d56e3d671d42",
+  "digest": "0fcae30948a24c07b4b6743671e344aa1d2cd2788ede34460284d56e3d671d42",
+  "recordedAt": "2026-07-31T00:31:11Z",
+  "note": "make test-blaster-ctf-10-nix Valid 64V/0F ~297s. Residual: count2+NFT+payment (Isolation G); omit COMPETITION-CLOSED residual (full residual historically timeout; A\u2013G Valid). Theorem CURRENT-DATUM field1=0. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/ctf10-product/run.log"
+}

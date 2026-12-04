@@ -1,0 +1,117 @@
+{
+  "format": "cabol-midnight-allocation-instrument-mock-result",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-instrument-mock",
+  "decision": "AM1_CORRECTION_COMMITTED_PENDING_REGRESSION_GATE_AND_REVIEW",
+  "author": {
+    "agent": "/root/implement_wallet_allocation_mock",
+    "requestedProvider": "gpt-6-astra",
+    "requestedReasoning": "high",
+    "backendIdentityIndependentlyAttested": false,
+    "nestedAgents": 0
+  },
+  "scope": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-20261004",
+    "branch": "midnight/wallet-allocation-mock-20261004",
+    "controllerAssignedBase": "7e77deed5",
+    "workOrderBaseField": "1bfd752b2",
+    "baseResolution": "The parent explicitly assigned base 7e77deed5; the older work-order field does not replace that assignment.",
+    "designCommit": "a7a79cb3767f86d20b267e5aa681e6bd6c36ebcd",
+    "writes": [
+      "scripts/test/midnight_wallet_allocation_metrics.mjs",
+      "test/midnight_product/metrics/allocation-metrics.test.mjs",
+      "lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json"
+    ]
+  },
+  "implemented": [
+    "Pure iterative bounded profile reduction, exact leaf URL classification through a frozen injected registry, and closed numeric qualification output.",
+    "Eight fixed categories include observer, other and unknown in the denominator; samples count once; selfSize is not added; GC ordinal gaps are accepted; unknown upper-bound and strict greater-than-0.5 decisions are preserved.",
+    "Structural, metadata, count, total-weight and depth bounds reject whole profiles without truncation; incomplete totals/categories are null.",
+    "An injected callback-session observer with default-off zero dependency calls, fixed origin-relative 10s/30s timers, 512KiB sampling interval, bounded callback/cleanup watchdogs, idempotent disconnect/close, late callback suppression and fixed numeric failure codes.",
+    "Reducer references are cleared before return; callback arguments leave the stack before owned cleanup writes new numeric objects. No imported inspector, live entrypoint, filesystem or SDK hook exists.",
+    "Whole-run disturbance facts invalidate concentration after an otherwise valid early window. Sample count, effective weight, unknown fraction, timing, joined matched-window endpoints/gaps and both replay-lane progress are required."
+  ],
+  "trustBoundaries": [
+    "Registry verified:1 is injected mock provenance only. The helper does not resolve URLs or independently verify installed source pins.",
+    "Matched rows and whole-run numeric facts are a synthetic transport seam. Independently validating real common four-stream keys, operation exit and owned-group absence remains controller integration work.",
+    "Injected session/timer/sink methods must have synchronous nonblocking Node-like call semantics. Watchdogs cannot interrupt synchronous callbacks, collection GC or provider serialization.",
+    "A supplied sink owns transactional writes and rollback. A write/close exception is visible in the resolved failure projection; a previously emitted aggregate remains provisional and cannot override whole-run sink failure."
+  ],
+  "pairedMocks": [
+    "Default-off dependency traps; exact enabled header, fixed window and lifecycle ordering; setup latency consumes the fixed window.",
+    "All eight leaf categories, unknown child below familiar ancestor, prefix/query/hash lookalikes, unverified registry, root/native/eval/WASM sites and private metadata sentinels.",
+    "Malformed metadata, accessors, missing links, duplicate IDs/ordinals, cycles, unsafe/nonpositive weights, inconsistent aggregates and all registered reducer bounds.",
+    "Start/stop callback throws, rejection/error/missing callback, clock failure/backward jump, simulated pauses, sink write/close and disable/disconnect failures, early operation settlement and ignored late callback.",
+    "Count/weight/unknown/time coverage gates, scalar clock join, matched-window endpoints/gaps, epoch/reset/error/progress failures, OOM after valid early aggregate and all whole-run disturbance flags.",
+    "Strict 0.5 equality, unknown upper-bound ambiguity and other/observer denominator dominance."
+  ],
+  "verification": {
+    "testsRun": [
+      {
+        "command": "env -i PATH=$PATH timeout --kill-after=5s 60 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/metrics/allocation-metrics.test.mjs",
+        "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-20261004",
+        "authorization": "Parent serial grant after previous heavy gate terminated and owned group absence was confirmed. Rechecked five-minute load below 40 immediately before launch.",
+        "wrapper": "python3 subprocess.Popen(command, start_new_session=True), wait(), os.killpg(pid, 0) absence check. Node child receives env -i PATH only.",
+        "prejobLoadAverage": [
+          19.9755859375,
+          24.30078125,
+          25.75732421875
+        ],
+        "ownedProcessGroup": 85535,
+        "exit": 0,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "durationMs": 227.481375,
+        "ownedGroupAbsent": true,
+        "groupEvidence": "os.killpg(85535, 0) raised ProcessLookupError after terminal exit.",
+        "outputSummary": "tests 15; suites 0; pass 15; fail 0; cancelled 0; skipped 0; todo 0; duration_ms 227.481375; terminal_exit=0; owned_group_absent=1",
+        "failedAttempts": []
+      }
+    ],
+    "testStatus": "The single authorized new-file synthetic gate passed. No other test, build, runtime, inspector or wallet operation ran.",
+    "staticInspection": "Reviewed only allowlisted public work-order/design/helper content and the new files. git diff --check --no-index /dev/null on the new helper printed no whitespace diagnostic and returned 1 because the files differ; this is not a test pass. git diff --cached --check passed before the implementation commit.",
+    "independentReview": "Fresh review 116afa3cfa3a2762f0f91c0c0e675477850b7d71 requested AM-1 correction. Independent rereview remains pending.",
+    "independentDesignReview": "Parent reported separate design ACCEPT at d985b282; this task does not independently attest or replace that review."
+  },
+  "deferred": [
+    "Make/CLI fifth-path transport, canonical private sink/path prerequisites, NODE_OPTIONS rejection and reused transactional sink integration.",
+    "Existing four-stream deterministic byte comparisons and SDK integration seam result/error identity checks; existing helpers/tests/runtime remain untouched.",
+    "Exact public Node/V8 and installed module pin qualification, provider exclusivity and actual profiler/GC/resource behavior.",
+    "Controller-owned whole-run transport, fresh implementation review, live authorization and any measurement."
+  ],
+  "limits": {
+    "liveEntrypointAdded": false,
+    "inspectorImportedOrExecuted": false,
+    "sdkOrWalletExecuted": false,
+    "privateInputsAccessed": false,
+    "existingFilesModified": false,
+    "hardV8MemoryBoundClaimed": false,
+    "providerLossKnown": 0,
+    "providerLossZeroClaimed": false,
+    "overheadMeasured": false,
+    "populationOrNativeOwnershipClaimed": false,
+    "rootCauseKnown": false,
+    "optimizationJustified": false,
+    "walletReadinessEstablished": false,
+    "pushed": false
+  },
+  "implementationCommitBeforeGate": "b078da3e0",
+  "am1Revision": {
+    "reviewCommit": "116afa3cfa3a2762f0f91c0c0e675477850b7d71",
+    "finding": "Successful reduction erased prior watchdog cancellation errorCode 8; timer ownership was removed before cancellation succeeded.",
+    "correction": "Preserve prior row.errorCode when installing reduced profile fields. Delete owned timer IDs only after cancellation succeeds; retained IDs remain eligible for bounded close/publication cleanup attempts or one-shot expiry.",
+    "tests": "Append one successful cancellation control and three enable/start/stop watchdog failure tests, each covering throw-before-removal and throw-after-removal. Prior 15-test file preserved byte-for-byte as prefix.",
+    "guards": "Require fixed errorCode 8 in done and emitted aggregate, false qualification despite valid profile/facts, retry ownership for stop watchdog, bounded/idempotent close, no raw diagnostic and ignored late response.",
+    "testStatus": "No revision tests executed. Waiting for explicit controller serial grant after source-timer gate; request red baseline and corrected green single-file runs.",
+    "implementationBeforeTesting": true,
+    "existingCommitsPreserved": [
+      "b078da3e0",
+      "8a54cda86"
+    ]
+  }
+}

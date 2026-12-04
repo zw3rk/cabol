@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-128-muesliswap-pool-contracts.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0128",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "7e75df13a033fdd57de10e5fadb4e6e9d9f5d83b",
+  "commit": "19f5418d385f698b5caa758b5dc9804d52e89aed",
+  "note": "spend DirectSwap/ApplyPool; both legs fail closed; PRE-GAP form battery",
+  "path": "dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs",
+  "repo": "MuesliSwapTeam/muesliswap-cardano-pool-contracts",
+  "sha256": "7879dad21ac9261398fd5c932ed511f07db67eb07037310023e5ad1aadcfcbe7"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #02), (Constr 0 [(B #abababababababababababababababababababababababababababab), (B #4d55)]), (I 200), (I 30), (I 30), (Constr 1 [])])])])]))",
+   "expect": "accept",
+   "name": "accept-apply-licensed-batch",
+   "why": "source accepts license-valid, invariant-satisfying ApplyPool batches and fee-inequality-satisfying DirectSwap exchanges (OnChain.hs:112-119) with NFT continuity and no mint (:207-238, :254-390); this spend carries the pool datum on the spend arm; the fee-arithmetic, batcher-dispatch and mint legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #02), (Constr 0 [(B #abababababababababababababababababababababababababababab), (B #4d55)]), (I 200), (I 30), (I 30), (Constr 1 [])])])])]))",
+   "expect": "reject",
+   "name": "reject-directswap-fee-invariant",
+   "why": "source rejects: DirectSwap needs the fee inequality with positive reserves, NFT continuity and no mint (OnChain.hs:207-238); teaching ctx satisfies none; artifact rejects (fail-closed 0b)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #02), (Constr 0 [(B #abababababababababababababababababababababababababababab), (B #4d55)]), (I 200), (I 30), (I 30), (Constr 1 [])])])])]))",
+   "expect": "reject",
+   "name": "reject-apply-batcher-unsigned",
+   "why": "source rejects: ApplyPool needs the redeemer-carried batcher address to sign (OnChain.hs:334-336) plus license/NFT/mint legs (:254-390); artifact rejects (fail-closed 0b)"
+  }
+ ],
+ "unit": "CU-128-muesliswap-pool-contracts"
+}

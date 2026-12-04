@@ -1,0 +1,131 @@
+; PasCard product-track frontend (locked Ep surface only, lane 88 r26).
+; Locked source → [Ep_compile] → backend. Also keeps the C00
+; [compile_smoke] fixture and CPS-level residual/cost helpers.
+; Lane 88 r26 (ADDENDUM 12(3)(7) dedicated deletion lane): the retired
+; host-IR surface (Menhir chain, Ast/Lower, Pretty, host eval/codec,
+; Bound_coll, Assign, Script_record, Datum_bound, Family_fc_residual)
+; moved to the test-only pascard_legacy_regression library (or was
+; deleted as dead); nothing installed parses or lowers an older-surface
+; program.
+
+(library
+ (name cabol_pascard)
+ (public_name cabol.pascard)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.uplc cabol.midnight zarith unix yojson)
+ (modules
+  pascard
+  surface_ast
+  pascore
+  ep_syntax
+  ep_routine
+  ep_lex
+  ep_parse
+  ep_units
+  ep_units_text
+  ep_check
+  ep_decode
+  ep_lower
+  ep_compile
+  ep_prim
+  ep_schema
+  ep_types
+  product_compile
+  residual_sc
+  output_datum
+  value_predicates
+  validity_upper
+  reward_cred
+  gov_boundary
+  measurement_tools
+  flagship_envelope
+  flagship_process
+  route_capability
+  midnight_syntax
+  midnight_check
+  midnight_privacy_syntax
+  midnight_privacy_check
+  midnight_map_syntax
+  midnight_map_check
+  midnight_bounded_vector)
+ (private_modules
+  flagship_process
+  measurement_tools
+  ep_syntax
+  ep_routine
+  ep_lex
+  ep_parse
+  ep_units
+  ep_units_text
+  ep_check
+  ep_decode
+  ep_lower
+  ep_compile
+  ep_prim
+  ep_schema
+  ep_types
+  product_compile
+  route_capability
+  value_predicates
+  validity_upper
+  output_datum
+  reward_cred
+  gov_boundary)
+)
+;; EP-PASCARD fix-up P-3: the embedded unit text is generated from
+;; src/pascard/lib/*.pasunit (the files stay the single source).
+(rule
+ (targets ep_units_text.ml)
+ (deps lib/PlutusV3.pasunit lib/VestingDatumV1.pasunit)
+ (action
+  (with-stdout-to
+   ep_units_text.ml
+   (progn
+    (echo "(* Generated from src/pascard/lib/*.pasunit by src/pascard/dune. *)\n")
+    (echo "let plutus_v3 = {pasunit|")
+    (cat lib/PlutusV3.pasunit)
+    (echo "|pasunit}\n")
+    (echo "let vesting_datum_v1 = {pasunit|")
+    (cat lib/VestingDatumV1.pasunit)
+    (echo "|pasunit}\n")))))
+
+;; Private interface stamp. Dune does not track the private CMIs that the
+;; stanzas below read through -I src/pascard/.cabol_pascard.objs/byte, so
+;; after a private interface change they kept a stale object and the link
+;; failed with "inconsistent assumptions over interface". This stamp holds a
+;; checksum of every library CMI; those stanzas prepend it to their source
+;; (in a comment, then a line directive), so their compile input changes
+;; whenever a library interface changes (DEBT-RC-DUNE-PRIVATE-CMI).
+(rule
+ (targets private_cmi.stamp)
+ (deps
+  (glob_files .cabol_pascard.objs/byte/*.cmi))
+ (action
+  (with-stdout-to
+   %{targets}
+   (system "cat .cabol_pascard.objs/byte/*.cmi | cksum"))))
+
+(executable
+ (public_name pascard)
+ (name pascard_main)
+ (libraries cabol.pascard pascard_cli_support cabol.backend cabol.common cabol.kernel cabol.midnight.frontend unix)
+ ; The shipped CLI binds the private Product_compile route seam
+ ; (parse_source / parsed_current) through this local include path. The
+ ; CMI stays private to the library's objs dir, so installed consumers
+ ; cannot resolve it — only this in-tree executable stanza opts in.
+ ; The CLI uses private compilation units. Model their compile dependency,
+ ; rather than relying on CMIs left by an earlier library build. Dune 3.18
+ ; needs an explicit preprocessing dependency for this private include seam.
+ ; The preprocessing action preserves the source; no private CMI is installed.
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ (preprocessor_deps
+  .cabol_pascard.objs/byte/cabol_pascard__Product_compile.cmi
+  .cabol_pascard.objs/byte/cabol_pascard__Ep_syntax.cmi)
+ ; Recompile when a private interface changes (see private_cmi.stamp).
+ (preprocess
+  (action
+   (progn
+    (echo "(* private interfaces: ")
+    (cat %{dep:private_cmi.stamp})
+    (echo " *)\n# 1 \"%{input-file}\"\n")
+    (cat %{input-file}))))
+ (modules pascard_main))

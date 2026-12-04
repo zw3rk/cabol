@@ -1,0 +1,39 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Fresh independent interpretation of new four-stream closednumeric measurement",
+  "sourcePin": "8f00e303f",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-measurement-review-20261004",
+  "branch": "midnight/wallet-replay-measurement-review-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "xhigh",
+  "freshContext": true,
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-MEASUREMENT-1.json"
+  ],
+  "publicReadAllowlist": [
+    "scripts/test/midnight_wallet_replay_observation.py",
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "scripts/test/midnight_wallet_apply_metrics.mjs",
+    "scripts/test/midnight_wallet_replay_metrics.mjs",
+    "Makefile",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-numeric-observation.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-qualification.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-FINAL-FIXTURE-1.json",
+    "test/midnight_product/metrics/test_wallet_replay_observation.py",
+    "test/midnight_product/metrics/test_wallet_replay_corrections.py",
+    "test/midnight_product/metrics/test_wallet_replay_count_elapsed.py"
+  ],
+  "required": [
+    "IndependentlyvalidateONLYnewpublicclosednumericrecord againstexactschema/pins/sourceHEADfa99/helper4/SDK5 and paired matchedrows; no newprivate native/rawstream reads.",
+    "Check rootMake2/incomplete173.822s/OOMboolean/executor0 distinction; all260rows(82/60/59/59) numericvalid isnotwalletsuccess,funding,proof/submission orspeedfinding. OOM underacceptedpolicy makesbothhypothesis ratiosnull/inconclusive; no nativecause inferred.",
+    "Assess honestfacts/limits/nextsmallestfalsifiable allocation/cpu/profileexperiment ifany; neveroptimizefromcodes/sampleorcounts. No heap/deadline/batch/filter/TTL/readiness/crypto changes proposedwithoutmeasurement/authorization."
+  ],
+  "rules": [
+    "READ-ONLY exceptNEWreport. No builds/compiler/fulltests/SDK/network/wallet/privateprofile/seed/native stderr/rawstreams/oldcaptures/cache reads orhash/copy; no broad dossier search.",
+    "Allowedpurein-memory validation overexplicitnewpublicclosednumericrecord only, publicmoduleimportnoI/O asreviewed. Rootserialscheduling governsanysubprocess gate; no suchexecution needed.",
+    "ReportACCEPT|REVISE|REJECT fornumericinterpretation scopeonly, notcompletegoal. Actual source/private readiness unqualified. No push."
+  ]
+}

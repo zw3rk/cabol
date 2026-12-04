@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-025-cardano-foundation-template-payment-spli.prefail.log
+unit: CU-025-cardano-foundation-template-payment-spli  corpus-row: CC-0025
+oracle: {"blob_sha": "4f624d46df98f62f8a92479c20fc574fdb840769", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend split_payment (payment-splitter.ak); closed payee set (38-41) plus equal fee-corrected nets (43-94) inexpressible, policy fails closed (0b); PRE-GAP form battery", "path": "payment-splitter/onchain/aiken/validators/payment-splitter.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8346
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-split-payee-signed  expect=accept
+  why: source split_payment accepts when every output pays a closed-set payee (payment-splitter.ak:38-41) with equal fee-corrected nets (:43-94); payee 11 signs here on the split datum; the output-credential and value-sum legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-unequal-nets  expect=reject
+  why: source rejects: per-payee fee-corrected nets 5 vs 7 can never be equal with a non-funding input (payment-splitter.ak 43-94); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+row reject-script-output  expect=reject
+  why: source rejects: output pays a script credential, never a payee VerificationKeyHash; closed payee set violated (payment-splitter.ak 38-41); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-split-payee-signed mismatch (default=reject o1=reject)

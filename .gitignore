@@ -1,0 +1,78 @@
+# OCaml build artifacts
+_build/
+_build_*/
+*.cmi
+*.cmo
+*.cmx
+*.cma
+*.cmxa
+*.cmxs
+*.a
+*.o
+*.annot
+*.cmt
+*.cmti
+
+# Dune build artifacts
+.merlin
+.merlin-conf
+# Menhir writes this when --explain is on; it is generated from parser.mly.
+*.conflicts
+
+# Editor files
+*.swp
+*~
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+
+# Direnv
+.direnv/
+
+# Task management
+.gtd/
+
+# Nix build output symlink
+result
+
+# Generated UPLC from contract compilation (golden files are in test/golden/)
+test/contracts/*.uplc
+test/contracts/*.uplc.map
+
+# Multi-file Midnight compiler output; committed goldens live under test/golden.
+examples/midnight/*.midnight/
+
+# Aiken build artifacts (compiled UPLC in comparison/compiled/ is checked in)
+comparison/aiken-project/build/
+comparison/aiken-project/plutus.json
+comparison/aiken-project/aiken.lock
+# Local compiler trees from the comparison fold (never commit these)
+comparison/compilers/
+comparison/output/scalus-build/
+comparison/output/uplc/**/build/
+comparison/output/uplc/**/_build_*/
+comparison/output/uplc/*.log
+comparison/examples/plutarch/dist-newstyle/
+# Local Blaster Lean dependency build caches (never commit; ~2GB of oleans)
+.blaster-lake-cache/
+
+# Python bytecode (was tracked by accident)
+__pycache__/
+*.pyc
+
+# Session scratch / receipts (18GB, kept local; lode/ holds the durable evidence)
+SCRATCH/
+.scratch/
+.glm-wo/
+/implementer/
+/build/
+
+# Private live-composition receipts; regenerated from the staged candidate.
+test/family/d123_candidate_install.json
+test/family/d123_live_roots.json
+test/blaster_evidence/campaign-2026-09-30/
+
+# Lane 90 r38: sha-verified corpus-originals cache (fetch_karda_originals.py).
+.karda-originals/

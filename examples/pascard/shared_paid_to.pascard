@@ -1,0 +1,21 @@
+# shared_paid_to.pascard — cross-language shared example.
+# ben is the family's frozen ben credential
+# (test/family/test_portfolio.ml frozen_ben), declared per FAM-2
+# (user decision 2026-11-03) and PAS-08.
+# r2 locked-surface rewrite (lane 88, item 4): same check, locked
+# spelling (uses PlutusV3, SpendingScript cast).
+program SharedPaidTo;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b');
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
+  accept;
+end.

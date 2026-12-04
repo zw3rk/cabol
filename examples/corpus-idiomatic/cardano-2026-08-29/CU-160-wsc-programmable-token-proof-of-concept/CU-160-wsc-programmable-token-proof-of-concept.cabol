@@ -1,0 +1,306 @@
+      * unit-id: CU-160-wsc-programmable-token-proof-of-concept
+      * corpus-row: CC-0160
+      * source-repo: input-output-hk/wsc-poc
+      * source-commit: 2e815a1c034b33d7e06123fe2422e004d395fd28
+      * source-path: src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs
+      * source-sha256: 99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e
+      * license: unknown
+      * purpose: spending/rewarding
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0160-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-160-WSC-PROGRAMMABLE-TOKEN-PROOF-OF-CONCEPT.
+       AUTHOR. "W7-CU-0160-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the WSC programmable-token proof of
+      * concept (SmartTokens/Contracts/ProgrammableLogicBase.hs,
+      * mirrored at commit 2e815a1c034b; source hash verified by this
+      * lane with shasum -a 256 before translation). The module ships
+      * three validators for the CIP-113 mini-ledger model plus their
+      * support functions: mkProgrammableLogicBase (793-821) is the
+      * SPENDING validator whose shared payment credential locks
+      * every programmable-token UTxO; mkProgrammableLogicGlobal
+      * (1283-1389) and mkProgrammableSeize (1405-1446) are the
+      * REWARDING (withdraw-zero) validators carrying the transfer
+      * and seize invariants.
+      *
+      * License. The work order records "unknown" for this row (a W7
+      * user-ruling promotion whose corpus license record is empty);
+      * recorded verbatim above, never invented or upgraded.
+      *
+      * Subject choice (LD-C3; CBL-29). One LINKAGE boundary declares
+      * exactly one ScriptInfo constructor (the CU-060 idiom), and
+      * the declared subject is the base spend validator: the
+      * module's namesake, the entry gate every programmable
+      * transfer or seize must pass, and the module's spending
+      * purpose. Its policy (754-782, 786-821) is fully expressible
+      * on this surface, where the two rewarding validators' policies
+      * are not (gaps below); they are the dropped alternatives,
+      * recorded not rendered.
+      *
+      * Rendered policy (CBL-28(a)), in source order. The redeemer is
+      * BaseSpendRedeemer = SpendViaGlobal Integer | SpendViaSeize
+      * Integer (786-789; makeIsDataIndexed at 791 pins SpendViaGlobal
+      * = 0, SpendViaSeize = 1). The claimed credential is chosen by
+      * the redeemer's constructor tag, with any tag outside 0..1 an
+      * error (818 punsafeCase; the 812-817 note: strictly tighter
+      * than a zero test, malformed tags cannot ride along). The
+      * witnessed credential is the KEY of the withdrawal-map entry
+      * at the redeemer's index (810: TxInfo field 6 = wdrl, taken
+      * with pdropList; 819: pdropList + head, key only — the entry's
+      * lovelace is unread). The spend passes only when witnessed ==
+      * claimed (820-821: one trace-guarded equality, "programmable
+      * global/seize not invoked at the witnessed index"). Both halves
+      * are self-validating (769-774): a wrong index resolves to some
+      * other credential and fails the same equality.
+      *
+      * Index semantics. pdropList is the forced DropList builtin
+      * (SmartTokens/Core/Builtins.hs 50-53, read at the pinned
+      * commit); DropList follows Haskell drop semantics and returns
+      * the list unchanged for n <= 0 (Plutus builtin specification),
+      * so a non-positive witnessed index resolves to the FIRST
+      * withdrawal entry. The walk below pins the same reading by
+      * clamping its 1-based target to 1.
+      *
+      * Boundary pins. SpendingScript = Constr 1 [TxOutRef, Maybe
+      * Datum] is the one purpose declaration (LD-C3; no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04). The
+      * withdrawal key is the source's bare Credential (Credential
+      * Script = Constr 1 [hash], transform_v3_helpers.ml 140-147 as
+      * pinned by CU-083). The V3 wire serves TxInfo withdrawals as a
+      * Map (plutus_v3.ml, the CU-083 pin), iterated here in
+      * serialization order — the order the source's pasMap pairs
+      * view yields (810).
+      *
+      * Relocated parameters (CBL-30(3)). The validator parameters
+      * globalCred / seizeCred (793) — by protocol the two designated
+      * stake validators' script credentials (761-763: "one of the
+      * two designated stake credentials — the global (transfer)
+      * validator or the seize validator") — have no baked-in
+      * constant construct on this surface; they render as
+      * WS-GLOBAL-SCRIPT-HASH / WS-SEIZE-SCRIPT-HASH VALUE SPACES
+      * (the CU-084/CU-083 spelling; VALUE SPACES defers
+      * initialization because the compiler rejects a VALUE literal
+      * narrower than the PIC X(28) width). As shipped the credential
+      * equality can never hold and the entry rejects all
+      * transactions (fail closed).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - mkProgrammableLogicGlobal (1283-1389) is dropped at the
+      *     purpose boundary (above) and its substance is
+      *     inexpressible besides: protocol-params reference decode
+      *     (883-926), mini-ledger input aggregation at a payment
+      *     credential with owner witnesses (374-519), the
+      *     directory-node transfer-proof walk (947-1039), the
+      *     Member/NonMember mint-proof classification (1073-1123),
+      *     and lower-bound output containment (597-752) — no Value
+      *     arithmetic, no reference-input/output probe, and no
+      *     token-map intrinsics exist here (the CU-052/CU-060 gap
+      *     class for this protocol family).
+      *   - mkProgrammableSeize (1405-1446) is dropped likewise: the
+      *     corresponding input/output walk with the one-policy
+      *     delta law (1555-1689, 1832-1947), the issuer withdrawal
+      *     witness (1441-1443) and the remaining-output containment
+      *     are all outside the surface.
+      *   - The module's exported helper functions (sorted-merge
+      *     value unions 194-319, the retained withdrawal-scan
+      *     baseline 346-358, phasCSH 840-866, tokens-for-policy
+      *     1460-1488, token-pair containment 1505-1537, the delta
+      *     law 1780-1947) are library internals consumed by the
+      *     dropped validators; not rendered (the CU-087 helper
+      *     treatment).
+      *   - The host-side constructors absoluteToRelativeInputIdxs
+      *     (1186-1196) and mkSeizeActRedeemerFrom{Relative,
+      *     Absolute}InputIdxs (1208-1237) build redeemers off
+      *     chain; they are not on-chain policy and are not
+      *     rendered.
+      *   - Credential equality is rendered as the Script-tag pin
+      *     (Constr 1) plus 28-byte hash equality; a degenerate
+      *     deployment parameterizing a payment-key credential
+      *     accepts in the source and rejects here (stronger; the
+      *     protocol's own deployments are script credentials).
+      *
+      * Net acceptance relation (CBL-28). As shipped (SPACES
+      * placeholders) the artifact accepts nothing — strictly
+      * stronger than the source base validator, which accepts a
+      * spend witnessing the designated withdrawal at the witnessed
+      * index (fail-closed, CBL-28(b); the CU-083 shipped
+      * placeholder shape). Deployed with the two stake validators'
+      * real hashes it is exact against the source base validator on
+      * script-credential deployments — the protocol's only
+      * deployments (761-763) — and stronger on the degenerate
+      * payment-key-parameter case above. Against the module's
+      * end-to-end spend authorization it is weaker: the source
+      * additionally requires the delegated stake validator's full
+      * transfer/seize invariants (the withdraw-zero soundness
+      * argument, 764-766), which no boundary of this surface
+      * renders.
+      *
+      * Flagged for review. The non-positive-index clamp is a plain
+      * IF/MOVE composition of attested forms, but the semantic pin
+      * (DropList n <= 0 = list unchanged) is new to the corpus and
+      * grounded in Builtins.hs 50-53 plus the Plutus builtin
+      * specification, not in a mirror test. All other compositions
+      * are attested: per-arm bind reuse across two one-Int
+      * constructors (CU-052), REJECT inside a PERFORMed paragraph
+      * (FC03 CHECK-THRESHOLD), the withdrawals map walk with the
+      * credential tag/field decode (CU-083).
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran no
+      * builds, parsers, or compilers — the controller verifies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    The relocated validator parameters (banner): the two
+      *    designated stake validators' script hashes. Disclosed
+      *    placeholders (CBL-30(3), the CU-084/CU-083 spelling);
+      *    VALUE SPACES defers initialization to deployment. As
+      *    shipped the credential equality can never hold and the
+      *    entry rejects all (fail closed).
+       01 WS-DESIGNATED-STAKE.
+          05 WS-GLOBAL-SCRIPT-HASH PIC X(28) VALUE SPACES.
+          05 WS-SEIZE-SCRIPT-HASH  PIC X(28) VALUE SPACES.
+          05 WS-CLAIMED-HASH       PIC X(28).
+      *
+      *    Per-arm bind target for the redeemer's witnessed
+      *    withdrawal index (the FC05/CU-052 pattern; both
+      *    constructors carry exactly one Int field).
+       01 WS-BIND-REDEEMER.
+          05 WS-WITNESSED-INDEX    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The withdrawals walk (the CU-083 idiom): the entry key
+      *    and lovelace carriers (the lovelace is bound but
+      *    unconsumed — the source reads the key only, 819), the
+      *    step, the 1-based target clamped to 1 for the source's
+      *    non-positive-index reading (banner), the found flag, and
+      *    the credential decode scratch (Credential Script = Constr
+      *    1 [hash], transform_v3_helpers.ml 140-147 via CU-083).
+       01 WS-WITNESS-WALK.
+          05 WS-W-CRED             USAGE DATA.
+          05 WS-W-AMOUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-STEP             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-TARGET           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-FOUND            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CRED-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CRED-HASH          PIC X(28) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (dropped alt.)
+             03 FILLER         USAGE DATA. *> ref inputs (dropped alt.)
+             03 FILLER         USAGE DATA. *> outputs (dropped alt.)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (dropped alt.)
+             03 FILLER         USAGE DATA. *> certificates
+      *    TxInfo withdrawals (position 6, source line 810): the V3
+      *    wire serves a Map (plutus_v3.ml, the CU-083 pin); the
+      *    source reads it as (Credential, Lovelace) pairs indexed
+      *    by position (pdropList + head, 819) and consumes the key
+      *    only.
+             03 WITHDRAWALS    USAGE DATA MAP-OF DATA TO INTEGER.
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories (transfer)
+             03 FILLER         USAGE DATA. *> redeemers map; unused
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    BaseSpendRedeemer (786-791): Constr 0 SpendViaGlobal
+      *    [index] | Constr 1 SpendViaSeize [index]; dispatched by
+      *    EVALUATE MATCHING below (CBL-15).
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the tag
+      * on this group is the one purpose declaration (LD-C3). The
+      * base spend reads neither the out-ref nor a datum; its
+      * identity is the shared payment credential itself.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> Maybe Datum (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BASE-SPEND.
+      *
+      *    1. The redeemer's constructor tag chooses the claimed
+      *       stake credential (source line 818: branch 0
+      *       SpendViaGlobal -> globalCred, branch 1 SpendViaSeize
+      *       -> seizeCred; any tag outside 0..1 errors, 812-817).
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (WS-WITNESSED-INDEX)
+                 MOVE WS-GLOBAL-SCRIPT-HASH TO WS-CLAIMED-HASH
+                 PERFORM CHECK-WITNESSED-DELEGATION
+              WHEN CONSTR 1 (WS-WITNESSED-INDEX)
+                 MOVE WS-SEIZE-SCRIPT-HASH TO WS-CLAIMED-HASH
+                 PERFORM CHECK-WITNESSED-DELEGATION
+              WHEN OTHER
+                 REJECT BECAUSE
+                    "DELEGATION REDEEMER TAG NOT RECOGNISED"
+           END-EVALUATE.
+      *
+      *    2. The delegation gate held at the witnessed index; the
+      *       spend is accepted. The delegated stake validators'
+      *       full transfer/seize invariants run separately in the
+      *       source (764-766) — the weaker-than-module note in the
+      *       banner.
+      *
+           ACCEPT.
+      *
+       CHECK-WITNESSED-DELEGATION.
+      *
+      *    The witnessed credential (source lines 819-821): the key
+      *    of the withdrawals entry at 0-based index
+      *    WS-WITNESSED-INDEX must equal the claimed credential.
+      *    pdropList is DropList (Builtins.hs 50-53), unchanged for
+      *    n <= 0, so a non-positive index resolves to the first
+      *    entry: the 1-based target clamps to 1. The walk runs to
+      *    exhaustion and only the target step acts (EXIT PERFORM
+      *    lowers to a no-op, GAP-L9; the CU-083 idiom).
+           COMPUTE WS-W-TARGET = WS-WITNESSED-INDEX + 1
+           IF WS-W-TARGET IS LESS THAN 1
+              MOVE 1 TO WS-W-TARGET
+           END-IF
+           PERFORM VARYING WS-W-CRED, WS-W-AMOUNT IN WITHDRAWALS
+              ADD 1 TO WS-W-STEP
+              IF WS-W-STEP IS EQUAL TO WS-W-TARGET
+                 MOVE 1 TO WS-W-FOUND
+                 CALL "data-constr-tag" USING WS-W-CRED
+                    RETURNING WS-CRED-TAG
+                 IF WS-CRED-TAG IS NOT EQUAL TO 1
+                    REJECT BECAUSE
+                       "WITHDRAWAL KEY IS NOT A SCRIPT CREDENTIAL"
+                 END-IF
+                 CALL "data-constr-field-bytes" USING WS-W-CRED 0
+                    RETURNING WS-CRED-HASH
+                 IF WS-CRED-HASH IS NOT EQUAL TO WS-CLAIMED-HASH
+                    REJECT BECAUSE
+                       "STAKE VALIDATOR NOT WITNESSED AT THE INDEX"
+                 END-IF
+              END-IF
+           END-PERFORM
+           IF WS-W-FOUND IS LESS THAN 1
+              REJECT BECAUSE
+                 "NO WITHDRAWAL ENTRY AT THE WITNESSED INDEX"
+           END-IF.
+      *
+       END CONTRACT CU-160-WSC-PROGRAMMABLE-TOKEN-PROOF-OF-CONCEPT.

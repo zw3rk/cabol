@@ -1,0 +1,71 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AUCTION.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * English auction validator with two actions:
+      *
+      *   BID   (action=0): the new bid must exceed the current
+      *                     HIGH-BID and tx must be BEFORE the
+      *                     auction DEADLINE.
+      *   CLOSE (action=1): tx must be AFTER the DEADLINE and the
+      *                     SELLER must sign.
+      *
+      * Continuing-output / fund-routing checks are out of scope for
+      * this validator; a real auction would assert the output
+      * datum advances HIGH-BIDDER/HIGH-BID and that the previous
+      * high-bidder is refunded.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER             PIC X(1).
+      *
+       05 AUCTION-REDEEMER.
+          10 ACTION             PIC 9(1).
+             88 BID-ACTION      VALUE 0.
+             88 CLOSE-ACTION    VALUE 1.
+          10 BID-AMOUNT         PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: live auction state.
+       10 AUCTION-DATUM.
+          15 SELLER             PIC X(28).
+          15 DEADLINE           PIC S9(18) USAGE COMP-5.
+          15 MIN-BID            PIC S9(18) USAGE COMP-5.
+          15 HIGH-BIDDER        PIC X(28).
+          15 HIGH-BID           PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: integer action tag + bid amount (for BID branch).
+       PROCEDURE DIVISION.
+       VALIDATE-AUCTION.
+      *
+           EVALUATE TRUE
+              WHEN BID-ACTION
+                 IF BID-AMOUNT <= HIGH-BID
+                    REJECT BECAUSE "Bid does not exceed current high"
+                 END-IF
+                 IF BID-AMOUNT < MIN-BID
+                    REJECT BECAUSE "Bid below configured minimum"
+                 END-IF
+                 VALIDATE TIME-RANGE IS BEFORE DEADLINE
+
+              WHEN CLOSE-ACTION
+                 VALIDATE TIME-RANGE IS AFTER DEADLINE
+                 VALIDATE SIGNATURE OF SELLER
+
+              WHEN OTHER
+                 REJECT BECAUSE "Invalid auction action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+
+       END CONTRACT AUCTION.

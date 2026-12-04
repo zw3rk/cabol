@@ -1,0 +1,147 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AMM-STAGE2.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Stage-2 deployable constant-product AMM. Builds on
+      * Stage-1 (amm_demo.cabol) by ADDITIONALLY verifying the
+      * actual on-chain effects of the swap rather than trusting
+      * the redeemer's claims about new reserves:
+      *
+      *   1. The pool's output UTxO is at this script's own address
+      *      (so a user can't redirect the pool to their wallet).
+      *      Via ASSERT OUTPUT N AT SCRIPT-HASH.
+      *   2. The output UTxO's value carries exactly the computed
+      *      new amounts of token-A and token-B.
+      *      Via CALL "value-of-output-asset".
+      *   3. The output UTxO's inline datum equals
+      *      [Constr 0 [I new_a, I new_b]] so the NEXT swap reads
+      *      correct state. Via ASSERT OUTPUT N HAS-DATUM FROM.
+      *
+      * The pool is identified by a fixed (policy_id, token_name)
+      * pair per asset; for a real deployment those would be the
+      * actual CardanoAMM token IDs. The placeholder hex values
+      * here let the pluc fixture drive accept and reject paths.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH "abababababababababababababababababababababababababababab".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CALC.
+          05 WS-X            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Y            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DX           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DX-FEE       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DY           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NUM          PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-DEN          PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-X-NEW        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Y-NEW        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-K-OLD        PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-K-NEW        PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-CHK-A        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CHK-B        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-ASSETS.
+          05 POLICY-A        PIC X(2) VALUE "AA".
+          05 NAME-A          PIC X(2) VALUE "TA".
+          05 POLICY-B        PIC X(2) VALUE "BB".
+          05 NAME-B          PIC X(2) VALUE "TB".
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 AMM-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 AMM-REDEEMER.
+          10 SWAP-DIRECTION  PIC 9(1).
+             88 SWAP-A-TO-B  VALUE 0.
+             88 SWAP-B-TO-A  VALUE 1.
+          10 INPUT-AMOUNT    PIC S9(18) USAGE COMP-5.
+          10 MIN-OUTPUT      PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 AMM-DATUM.
+          15 RESERVE-A       PIC S9(18) USAGE COMP-5.
+          15 RESERVE-B       PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-SWAP.
+      *
+      *    1. Pull pool state from the input datum.
+           MOVE RESERVE-A TO WS-X.
+           MOVE RESERVE-B TO WS-Y.
+           MOVE INPUT-AMOUNT TO WS-DX.
+      *
+      *    2. Reject zero or negative input.
+           IF WS-DX <= 0
+              REJECT BECAUSE "input amount must be positive"
+           END-IF.
+      *
+      *    3. Compute the AMM math. 0.3% fee, scaled by 1000.
+           COMPUTE WS-DX-FEE = WS-DX * 997.
+      *
+           EVALUATE TRUE
+              WHEN SWAP-A-TO-B
+                 COMPUTE WS-NUM   = WS-Y * WS-DX-FEE
+                 COMPUTE WS-DEN   = WS-X * 1000 + WS-DX-FEE
+                 COMPUTE WS-DY    = WS-NUM / WS-DEN
+                 COMPUTE WS-X-NEW = WS-X + WS-DX
+                 COMPUTE WS-Y-NEW = WS-Y - WS-DY
+              WHEN SWAP-B-TO-A
+                 COMPUTE WS-NUM   = WS-X * WS-DX-FEE
+                 COMPUTE WS-DEN   = WS-Y * 1000 + WS-DX-FEE
+                 COMPUTE WS-DY    = WS-NUM / WS-DEN
+                 COMPUTE WS-Y-NEW = WS-Y + WS-DX
+                 COMPUTE WS-X-NEW = WS-X - WS-DY
+              WHEN OTHER
+                 REJECT BECAUSE "unknown swap direction"
+           END-EVALUATE.
+      *
+      *    4. Slippage check.
+           IF WS-DY < MIN-OUTPUT
+              REJECT BECAUSE "slippage: output below minimum"
+           END-IF.
+      *
+      *    5. Invariant check.
+           COMPUTE WS-K-OLD = WS-X * WS-Y.
+           COMPUTE WS-K-NEW = WS-X-NEW * WS-Y-NEW.
+           IF WS-K-NEW < WS-K-OLD
+              REJECT BECAUSE "constant-product invariant violated"
+           END-IF.
+      *
+      *    6. Pool output stays at the script address (output 1;
+      *       output 0 is the user's swap receipt).
+           ASSERT OUTPUT 1 AT SCRIPT-HASH POOL-SCRIPT.
+      *
+      *    7. Pool output value reflects the new reserves.
+           CALL "value-of-output-asset"
+              USING 1 POLICY-A NAME-A
+              RETURNING WS-CHK-A.
+           CALL "value-of-output-asset"
+              USING 1 POLICY-B NAME-B
+              RETURNING WS-CHK-B.
+           IF WS-CHK-A IS NOT EQUAL TO WS-X-NEW
+              REJECT BECAUSE "pool output value (A) mismatch"
+           END-IF.
+           IF WS-CHK-B IS NOT EQUAL TO WS-Y-NEW
+              REJECT BECAUSE "pool output value (B) mismatch"
+           END-IF.
+      *
+      *    8. Pool output datum carries the new reserves so the
+      *       next swap reads correct state.
+           ASSERT OUTPUT 1 HAS-DATUM FROM AMM-DATUM
+              REPLACING RESERVE-A BY WS-X-NEW
+                        RESERVE-B BY WS-Y-NEW.
+      *
+           ACCEPT.
+
+       END CONTRACT AMM-STAGE2.

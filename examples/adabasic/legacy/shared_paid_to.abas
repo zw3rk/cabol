@@ -1,0 +1,10 @@
+' HISTORICAL / CHECK-ONLY — not a product example.
+' Former top-level name-route fixture. The validator body is ACCEPT-only and
+' does NOT enforce a paid-to / Value_paid_to policy. Kept under legacy/ for
+' inventory audit; excluded from `make examples-adabasic`.
+CONTRACT SharedPaidTo
+TARGET Cardano.PlutusV3
+VALIDATOR Main SPENDING
+ACCEPT
+END VALIDATOR
+END CONTRACT

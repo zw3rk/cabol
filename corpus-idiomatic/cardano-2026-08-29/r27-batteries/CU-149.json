@@ -1,0 +1,16 @@
+{
+ "unit": "CU-149-plutus-apps-use-case-sealed-bid-auction",
+ "corpus_row": "CC-0149",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending state-machine validator (SealedBidAuction.hs:256-261); transition Ongoing/AwaitingPayout/Finished x PlaceBid/RevealBid/Payout (175-240); hash-sealed bids + value accounting"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'PlaceBidRegistersFreshSealedBid'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (guard-free PlaceBid arm admits duplicate/late bids); sealed-bid hash + state + value gates inexpressible; located refusal, no artifact ships"
+}

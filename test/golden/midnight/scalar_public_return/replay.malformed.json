@@ -1,0 +1,13 @@
+{
+  "format": "cabol-midnight-replay-input",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "SCALAR-PUBLIC-RETURN",
+  "backendMode": "official-direct-zkir",
+  "circuit": "identity",
+  "entryArguments": [
+    { "compactName": "input_value", "value": { "integer": "18446744073709551616" } }
+  ],
+  "ledgerSnapshots": [],
+  "witnessReturns": []
+}

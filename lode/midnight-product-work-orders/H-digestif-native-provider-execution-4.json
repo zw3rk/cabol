@@ -1,0 +1,47 @@
+{
+  "format": "cabol-midnight-controller-execution-grant",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-native-provider-execution-4",
+  "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+  "authorHeadAtRelease": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+  "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "authorWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+  "baselineWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-EXPLICIT-RUNTIME-PATH-1.json",
+  "release": "RELEASED after independent static ACCEPT, pending fresh load5 below40 before every new gate log/process. One serial executor; no other heavyweight job released.",
+  "driver": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/driver.py",
+    "reviewedBytes": 10105,
+    "reviewedSha256": "831193d322e7061fe154e58dc8b5f803c543f7836ff76249a65a938081195b7e",
+    "permittedPostReviewChanges": "Only pin REVIEW and GRANT to the actual accepted review and this grant commits; record final driver size/SHA before execution."
+  },
+  "scope": "Seven unfinished paired common-digest characterization/SHA/link/compiler checks only; source and all assertions unchanged. No benchmark/all21/final composition/installed/SDK/private/network/proof/live/readiness run.",
+  "steps": [
+    "observe-overlay",
+    "baseline-byte",
+    "baseline-sha",
+    "candidate-build",
+    "candidate-native",
+    "candidate-byte",
+    "candidate-sha",
+    "candidate-compiler"
+  ],
+  "byteInvocation": "Pinned /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlrun -I <exact cwd>/_build/default/src/common <exact cwd>/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc",
+  "rules": [
+    "Each gate requires fresh five-minute load below40 before new logs/process. Public sanitized /bin/bash -p scripts/test/midnight_ocaml_env.sh only; validated Nix role markers, OUNIT_RUNNER sequential; no private files or ambient secret variables.",
+    "Builds retain timeout600+30/controller640 and Dune --no-config --cache=disabled -j1 --display verbose. Guards retain120+10/controller140; native and existing SHA executables run directly. Never broaden assertions, timeouts, corpus, fuel, heap, batch or TTL.",
+    "Publish owned PID/PGID and terminal metadata before parsing any log; independently establish group absence before parsing/hashing or starting the next step. Use accepted termination and cleanup helpers. Stop on any failure; never signal unrelated processes.",
+    "Verify exact known two-file603a baseline overlay and carried original-provider build/native/binary identities from result2; observe only, no rewrite or duplicate build/native run. Preserve first/second/third raw results and retracted Duneexec-only hypothesis.",
+    "Capture actual original/C native/byte and C production links and exact compiler size/SHA. Static metadata is not a successful guard or compiler qualification. No performance, installed/platform, all21, funding or completion claim.",
+    "Author may write/commit only NEW lode/midnight-product-work-orders/H-digestif-native-provider-execution-result-4.json and owned exact PUBLIC raw files under guards-fourth. No source/test/Make edits, private/cache/core/untracked contents, nested agents, fallback, push or attribution footer."
+  ],
+  "carryForward": {
+    "originalBuildAndNativeResult": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "thirdStoppedResult": "81a068f057a5c46a3c98903a057e5a28197dd046",
+    "publicLoaderInvestigation": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "makeCorrection": "1e1eb86b7"
+  },
+  "hypothesis": "Explicit OCaml runtime -I supplies the verified build-local DLL directory. Independently static accepted; actual bytecode success remains pending.",
+  "reviewCommit": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2"
+}

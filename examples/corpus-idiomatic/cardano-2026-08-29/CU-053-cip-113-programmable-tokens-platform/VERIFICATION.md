@@ -1,0 +1,70 @@
+# Verification — CU-053-cip-113-programmable-tokens-platform
+
+- date: 2026-09-27
+- surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+- mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
+  accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
+  parsed-clean and their A3 sanction is the reviewer's call
+
+## cabol
+
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.cabol | Contract: CU-053-BLACKLIST-MINT | Author: W3-CU-0053-CABOL
+
+## pascard
+
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: name: Cip113BlacklistMint | params: [Context] | body: [case]
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-5.json CU-053: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts).
+
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-053.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted Init and Insert mints; the zero-key witness admits no signature); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (99:15), no artifact. R27 battery CU-053.json: CLAIM-VERIFIED RECORDED-GAP.
+
+## adabasic
+
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyBlacklistMint | target: PlutusV3 | validators: 1 | validator 1: BlacklistMint (purpose: SPENDING, body items: 1)
+
+## karda
+
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- exit: 1
+- mechanical state: parse-rejected-route-prelock
+- diagnostic: karda vector: empty
+
+## cardalog
+
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: blacklist_mint/1 | clauses: 3
+
+## R4-P2 R4P2C provenance
+
+- 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("manager_pkh parameter relocated to WS-MANAGER-PKH deployment placehold...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
+
+## R4-P2 R4P2K provenance
+
+- 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): karda route re-run on this unit's artifact — exit 1 ('karda vector: empty' (comment-only artifact; fail-closed at route selection)); refusal confirmed as the row's terminal state (recorded-gap; artifact bytes unchanged). LIMITATIONS.md gained the 'karda — R4-P2 R4P2K residual disposition' section (note refreshed with the R4-P2 parameterization finding: why the landed KRD-29 params channel does not flip this row). No artifact, ledger, or sibling-language file was touched.
+
+## R4BS provenance
+
+- 2026-10-13 (lane R4BS fix round 1, residual-closure R4 census-class wave, branch family/r4bs-res01): karda LIMITATIONS bullet(s) sharpened — appended the R4BS note naming the landed karda byte views (bytes[`len/at/slice/concat/int], KRD-34 proposal) and the remaining blockers of each bullet (ordering stays refused KARD-E2823; the redeemer stays unreachable; hash/signature/encode classes stand); artifact bytes untouched (accepted rows byte-frozen, recorded-gap rows stay refused, goal §0.7); LIMITATIONS.md and VERIFICATION.md are the only files changed in this unit.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## R4 register numbering provenance
+
+- 2026-10-13: draft register ids of the R4 census wave replaced by the final ids (lane of each line decided by git blame): KRD-30 → KRD-34.
+
+## Lane 90 r18 provenance
+
+- 2026-11-22 (lane l90-r18-cu-053-karda): locked rewrite — anyValidator with the Minting purpose cast. Route: `dune exec karda -- check` exit 1 with the located `KARD-E2827 line 116 ... unknown TxInfo view `tx`inputs`` (was exit 1, `karda vector: empty`). Prelude as code up to the whole-list read; one-shot walk, manager membership and key ordering symbolic behind it; datum legs are contract prose. State stays recorded-gap.

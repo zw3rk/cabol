@@ -1,0 +1,16 @@
+{
+ "unit": "CU-227-scalus-starter-hello-cardano",
+ "corpus_row": "CC-0227",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.pascard",
+ "oracle": {
+  "repo": "scalus3/scalus-starter",
+  "commit": "8b2a87ea971a12155c55b54ef99d6a785b64e420",
+  "path": "src/main/scala/starter/MintingPolicy.scala",
+  "note": "fetch failed (pinned commit absent upstream 2026-11-24); oracle from SOURCE.md + header + w3-r1 senior review (source read in full 124 lines, sha-verified at review time): 4 rules - singleton mint entry, token-name match, mint-only deadline upper fence 1893456000000, admin sig"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MintEntryMatchesConfiguredName'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open mint entry (token-name match unread); located refusal, no artifact ships"
+}

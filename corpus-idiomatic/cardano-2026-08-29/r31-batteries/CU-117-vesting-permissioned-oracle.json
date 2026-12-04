@@ -1,0 +1,16 @@
+{
+ "unit": "CU-117-vesting-permissioned-oracle",
+ "corpus_row": "CC-0117",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.karda",
+ "oracle": {
+  "repo": "cardano-apexpool/opshin-smart-contract-examples",
+  "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce",
+  "path": "vesting_oracle_fee/vesting/contract.py",
+  "note": "spend Claim/Refund (contract.py:56-93); Claim needs the beneficiary signature, the whole validity range at/after the deadline, a fee output, and an oracle ref input (contract.py:56-91); Refund needs the source signature alone (contract.py:92-93); datum is the six-field VestingParams in source order (contract.py:17-22; karda header); converted form refuses instead of shipping the reject-all vesting"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `VestingClaimFeeAndOracle."
+}

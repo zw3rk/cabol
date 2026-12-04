@@ -1,0 +1,137 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-08-LENDING-MISSING-BORROWER-PAYMENT-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * 08_lending/validators/lending.ak.
+      *
+      * The Lend branch supports batched lending inputs and requires
+      * every script input to use the Lend redeemer. The borrower
+      * payment check, however, is guarded by the current input being
+      * the first script input. A transaction can therefore include a
+      * second lending input, create its continuing lending output, and
+      * omit the ADA payment to that second borrower while the
+      * non-first input still validates.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT LENDING-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-LENDING-INPUTS     PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-LENDING-OUTPUTS    PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-FIRST-PAYMENTS     PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 LENDING-TRANSACTION.
+          10 SCR-INPUTS  FIELD-INDEX INPUTS  OCCURS 2 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+      *
+       05 LENDING-REDEEMER.
+          10 FIRST-BORROWER-ADDRESS   USAGE DATA.
+          10 FIRST-BORROWED-AMOUNT    PIC S9(18) USAGE LOVELACE.
+          10 SKIPPED-BORROWER-ADDRESS USAGE DATA.
+          10 SKIPPED-BORROWED-AMOUNT  PIC S9(18) USAGE LOVELACE.
+       05 SCRIPT-INFO.
+
+       10 LENDING-DATUM.
+          15 BORROWER-ADDRESS      USAGE DATA.
+          15 LENDER-ADDRESS        USAGE DATA.
+          15 BORROWED-AMOUNT       PIC S9(18) USAGE LOVELACE.
+          15 INTEREST-BPS          PIC S9(18) USAGE BPS.
+          15 LOAN-DURATION         PIC S9(18) USAGE TIMESTAMP.
+          15 LOAN-END              PIC S9(18) USAGE TIMESTAMP.
+          15 COLLATERAL-ASSET      USAGE DATA.
+          15 REPAID-FLAG           PIC 9(1).
+          15 UNIQUE-ID             PIC S9(18) USAGE COMP-5.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM NON-FIRST-LEND-INPUT-CAN-SKIP-BORROWER-PAYMENT.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF INPUTS AT SCRIPT-HASH LENDING-SCRIPT
+                WITH LOVELACE AT LEAST 1
+                COUNT 2
+             AND OUTPUTS AT SCRIPT-HASH LENDING-SCRIPT
+                WITH LOVELACE AT LEAST 1
+                COUNT 2
+             AND OUTPUTS AT ADDRESS FIRST-BORROWER-ADDRESS OF LENDING-REDEEMER
+                WITH LOVELACE AT LEAST
+                     FIRST-BORROWED-AMOUNT OF LENDING-REDEEMER
+                COUNT AT LEAST 1
+             AND OUTPUTS AT ADDRESS SKIPPED-BORROWER-ADDRESS OF LENDING-REDEEMER
+                WITH LOVELACE AT LEAST
+                     SKIPPED-BORROWED-AMOUNT OF LENDING-REDEEMER
+                COUNT 0
+      *       Domain-natural: loan amounts must be positive. Negative
+      *       FIRST-/SKIPPED-BORROWED-AMOUNT made LOVELACE AT LEAST
+      *       nearly vacuous and produced a residual Falsified model
+      *       (direct-matrix counterexample with amount = -5853).
+      *       Positive ADA on script I/O (empty-value Falsified without).
+      *       OCCURS 3 / indexed payment probes hung Lean Theorems
+      *       elaborating with 0 Valid (2026-07-31) — keep OCCURS 2.
+      *       Borrower addresses are Address-shaped (Constr 0) with PubKey
+      *       payment credential (inner Constr 0). Unsolved residual branch
+      *       was all-ScriptCredential payment match (~575 Valid / 1 unsolved);
+      *       PubKey credential is domain-natural for borrower payouts.
+             AND CURRENT-REDEEMER DATA-FIELD 0 CONSTR-TAG IS 0
+             AND CURRENT-REDEEMER DATA-FIELD 2 CONSTR-TAG IS 0
+             AND FUNCTION LE-INTEGER(
+                    FUNCTION DATA-CONSTR-TAG(
+                       FUNCTION DATA-CONSTR-FIELD-DATA(
+                          FIRST-BORROWER-ADDRESS OF LENDING-REDEEMER, 0)),
+                    0) IS TRUE
+             AND FUNCTION LE-INTEGER(
+                    0,
+                    FUNCTION DATA-CONSTR-TAG(
+                       FUNCTION DATA-CONSTR-FIELD-DATA(
+                          FIRST-BORROWER-ADDRESS OF LENDING-REDEEMER, 0))) IS TRUE
+             AND FUNCTION LE-INTEGER(
+                    FUNCTION DATA-CONSTR-TAG(
+                       FUNCTION DATA-CONSTR-FIELD-DATA(
+                          SKIPPED-BORROWER-ADDRESS OF LENDING-REDEEMER, 0)),
+                    0) IS TRUE
+             AND FUNCTION LE-INTEGER(
+                    0,
+                    FUNCTION DATA-CONSTR-TAG(
+                       FUNCTION DATA-CONSTR-FIELD-DATA(
+                          SKIPPED-BORROWER-ADDRESS OF LENDING-REDEEMER, 0))) IS TRUE
+             AND CURRENT-REDEEMER DATA-FIELD 1 IS GREATER THAN 0
+             AND CURRENT-REDEEMER DATA-FIELD 3 IS GREATER THAN 0
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING LENDING-SCRIPT
+                RETURNING WS-LENDING-INPUTS.
+           IF WS-LENDING-INPUTS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two batched lending inputs"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING LENDING-SCRIPT
+                RETURNING WS-LENDING-OUTPUTS.
+           IF WS-LENDING-OUTPUTS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two lending continuations"
+           END-IF.
+
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                USING FIRST-BORROWER-ADDRESS
+                      FIRST-BORROWED-AMOUNT
+                RETURNING WS-FIRST-PAYMENTS.
+           IF WS-FIRST-PAYMENTS < 1
+              REJECT BECAUSE "first borrower not paid"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT CTF-08-LENDING-MISSING-BORROWER-PAYMENT-DEFECT.

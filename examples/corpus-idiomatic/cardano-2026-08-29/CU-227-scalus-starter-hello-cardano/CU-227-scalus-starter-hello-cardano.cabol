@@ -1,0 +1,246 @@
+      * unit-id: CU-227-scalus-starter-hello-cardano
+      * corpus-row: CC-0227
+      * source-repo: scalus3/scalus-starter
+      * source-commit: 8b2a87ea971a12155c55b54ef99d6a785b64e420
+      * source-path: src/main/scala/starter/MintingPolicy.scala
+      * source-sha256: 73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a
+      * license: unknown
+      * purpose: minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0227-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Scalus starter "Hello Cardano"
+      * minting policy (src/main/scala/starter/MintingPolicy.scala).
+      * The source is a parameterized policy: MintingConfig
+      * (adminPubKeyHash, tokenName) is baked into the script at
+      * deployment (24-28), and the mint entry decodes it and
+      * delegates to mintingPolicy (114-122). Its validation rules
+      * (58-62, 73-98):
+      *   1. tx.mint.tokens(ownPolicyId) must hold exactly one
+      *      (tokName, amount) entry (81-86; zero or several
+      *      entries fail "Multiple tokens found", 93-94);
+      *   2. that name must equal the configured tokenName
+      *      (87, "Token name not found");
+      *   3. minting (amount > 0, 90) requires a finite validity
+      *      upper bound at or before mintDeadline = PosixTime
+      *      1893456000000 ms = 2030-01-01T00:00:00Z (50, 91-92,
+      *      "Minting deadline passed"); the check rides the tx
+      *      validity interval because Plutus scripts cannot read
+      *      a clock (44-49);
+      *   4. burning (negative amount) is allowed at any time
+      *      (88-89);
+      *   5. the tx must be signed by the admin key
+      *      (97, "Not signed by admin").
+      * The redeemer is unused (107-108), so any redeemer is
+      * accepted exactly as in the source.
+      *
+      * Purpose (A9): the source is a minting policy
+      * (DataParameterizedValidator.mint, 114-122). On the locked
+      * tagged LINKAGE the MintingScript = Constr 0
+      * [CurrencySymbol] declaration (LD-C3) is the one purpose
+      * declaration — a non-minting invocation rejects at the
+      * boundary decode; no SCRIPT-PURPOSE here (CBL-04). The
+      * compiler binds the minting payload as CURRENT-POLICY-ID
+      * (the CU-201/CU-092 idiom) — the source's ownPolicyId
+      * (76, 110-111, 121); MINTING-POLICY-OF takes the FC04
+      * placeholder, filled at deployment.
+      *
+      * Expressibility basis (CBL-25; the accepted CU-040 round-1
+      * F-1 ruling): the shipped V3 probe CALL registry at the
+      * base pin (value-of-mint-asset transform.ml:2672,
+      * tx-valid-to :2690, registered :3568-3572) documents these
+      * spellings inside CBL-25's CALL catalogue, so every
+      * expressible leg is translated (CBL-28(a)).
+      *
+      * Leg mapping:
+      *   - exactly-one match (85-94) = INSPECT TALLYING FOR ANY
+      *     ASSET OF CURRENT-POLICY-ID census == 1 (the
+      *     CU-201:115-117 idiom); the census covers both the
+      *     0-entry arm (policy absent: tokens() is empty, so the
+      *     match falls to case _) and the >= 2 arm, which the
+      *     source fails identically (93-94).
+      *   - name match (87) = CALL "value-of-mint-asset" USING
+      *     CURRENT-POLICY-ID WS-TOKEN-NAME (the CU-203:186-192
+      *     idiom): with the census at 1, the probe reads
+      *     non-zero only when the single name is the configured
+      *     one; the returned integer is that entry's mint
+      *     quantity, negative for burns (transform.ml:2672).
+      *   - amount > 0 (90) = probe quantity IS GREATER THAN 0.
+      *   - deadline fence (91-92) = CALL "tx-valid-to" (the
+      *     CU-089/CU-135 idiom): the effective finite upper
+      *     bound, closed t -> t, open t -> t-1 (CU-089:25);
+      *     PosInf errors at runtime exactly where finiteOrFail
+      *     fails. IS GREATER THAN WS-MINT-DEADLINE -> REJECT
+      *     spells the source's raw to <= mintDeadline; IS BEFORE
+      *     would strengthen the fence by one millisecond on
+      *     closed bounds (the CU-135 finding), and no IS AT OR
+      *     BEFORE form is attested on this surface.
+      *   - burn-anytime (88-89) = a negative probe amount skips
+      *     the deadline IF entirely.
+      *   - admin signature (97) = VALIDATE SIGNATURE OF
+      *     WS-ADMIN-KEY USING TX-INFO OF SCRIPT-CONTEXT
+      *     (LOCK:48; CU-203:217).
+      *
+      * Parameters (CBL-30(3)): MintingConfig has no locked
+      * parameterization construct, so adminPubKeyHash and
+      * tokenName take the WS VALUE SPACES deployment placeholders
+      * (the CU-084:50 spelling); the source also fixes the
+      * config at deployment, so the trust model is unchanged,
+      * and the redeemer stays unused — relocating the config to
+      * the redeemer would be attacker-controlled and was
+      * rejected. mintDeadline is a source constant and is
+      * spelled in full (the CU-205:102 constant rule). Width
+      * caveat: PIC X(32) is fixed-width against the source's
+      * TokenName — deployment must fill the exact name bytes; a
+      * padded shorter name rejects valid mints (fail-closed; the
+      * CU-092/CU-203 caveat), and names over 32 bytes cannot be
+      * configured.
+      *
+      * Net acceptance relation (CBL-28): with the placeholders
+      * resolved at deployment this artifact is neither weaker
+      * nor stronger than the source except at two boundary
+      * ticks: (i) weaker — an open validity upper bound at
+      * deadline + 1 ms is accepted here (the probe resolves
+      * open t to t-1 = deadline) where the source's raw
+      * finiteOrFail bound (deadline + 1 > deadline) rejects;
+      * (ii) stronger — a present-name zero-quantity mint entry
+      * is rejected at the name probe (the probe returns
+      * 0 = absent, transform.ml:2676) where the source accepts
+      * (amount not > 0); ledger serializers canonicalize
+      * zero-quantity entries out of mint values, so the case is
+      * unreachable on-chain. As shipped (SPACES unresolved) the
+      * artifact fails closed: the all-space key matches no
+      * signatory and the all-space name reads 0 at the probe.
+      *
+      * Surface flags for review: CALL "tx-valid-to" nested
+      * inside IF (attested inside WHEN, CU-135:312-315);
+      * INSPECT TALLYING over the MAP-OF MINT-VALUE view with
+      * CURRENT-POLICY-ID (the CU-084 F4 ruling class —
+      * sanctioned compiler surface, unexercised by LOCK/FC);
+      * S9(18) COMP-5 probe receivers at WS level (CU-135:127);
+      * TIME-RANGE declared deeply per CU-089:113 although read
+      * through the probe. Locked-surface forms are expected to
+      * be rejected by today's pre-lock route (style-guide A6);
+      * this lane ran no parser or build (lane interlock) — the
+      * controller verifies.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-227-SCALUS-HELLO-CARDANO.
+       AUTHOR. "W3-CU-0227-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    MintingConfig parameters (CBL-30(3), banner):
+      *    deployment substitutes the real 28-byte admin key hash
+      *    and the exact token-name bytes.
+       01 WS-MINTING-CONFIG.
+          05 WS-ADMIN-KEY         PIC X(28) VALUE SPACES.
+          05 WS-TOKEN-NAME        PIC X(32) VALUE SPACES.
+      *    mintDeadline (50): PosixTime 1893456000000 ms =
+      *    2030-01-01T00:00:00Z — a source constant, spelled in
+      *    full.
+          05 WS-MINT-DEADLINE
+             PIC S9(18) USAGE COMP-5 VALUE 1893456000000.
+      *    Census counter (85-94).
+       01 WS-CENSUS.
+          05 WS-ASSET-COUNT       PIC 9(2) VALUE 0.
+      *    Probe receivers (CBL-21).
+       01 WS-PROBES.
+          05 WS-MINT-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VALID-TO          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    policy id to the per-asset token map of that policy.
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * The redeemer is unused by the source policy (107-108); it
+      * stays opaque, so any redeemer is accepted as in the
+      * source.
+          02 REDEEMER          USAGE DATA.
+      *
+      * MintingScript = Constr 0 [CurrencySymbol]. The tag on
+      * this group is the one purpose declaration (LD-C3; no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04); the
+      * compiler validates the minting constructor and binds the
+      * currency symbol as CURRENT-POLICY-ID — the source's
+      * ownPolicyId (76, 121).
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-TOKEN-MINT.
+      *
+      *    1. Exactly one token entry under this policy (85-94:
+      *       Cons((tokName, amount), Nil); the zero-entry arm
+      *       (policy absent) and the multi-entry arm both fail
+      *       "Multiple tokens found", 93-94).
+           INSPECT MINT-VALUE
+               TALLYING WS-ASSET-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID.
+           IF WS-ASSET-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "MULTIPLE TOKENS FOUND"
+           END-IF.
+      *
+      *    2. The single name must be the configured tokenName
+      *       (87, "Token name not found"): with the census at 1
+      *       the probe reads non-zero only for the configured
+      *       name, and its value is that entry's quantity,
+      *       negative for burns (88-89).
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-TOKEN-NAME
+                 RETURNING WS-MINT-QTY.
+           IF WS-MINT-QTY IS EQUAL TO 0
+              REJECT BECAUSE "TOKEN NAME NOT FOUND"
+           END-IF.
+      *
+      *    3. Minting (positive amount, 90) only before the
+      *       deadline (91-92): finite upper bound at or before
+      *       1893456000000. The probe errors on PosInf exactly
+      *       where finiteOrFail fails; burning skips this
+      *       branch entirely (88-89).
+           IF WS-MINT-QTY IS GREATER THAN 0
+               CALL "tx-valid-to" RETURNING WS-VALID-TO
+               IF WS-VALID-TO IS GREATER THAN WS-MINT-DEADLINE
+                   REJECT BECAUSE "MINTING DEADLINE PASSED"
+               END-IF
+           END-IF.
+      *
+      *    4. The admin must have signed (97, "Not signed by
+      *       admin").
+           VALIDATE SIGNATURE OF WS-ADMIN-KEY
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-227-SCALUS-HELLO-CARDANO.

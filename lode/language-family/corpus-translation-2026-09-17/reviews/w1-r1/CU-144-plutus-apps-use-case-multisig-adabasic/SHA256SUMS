@@ -1,0 +1,45 @@
+# SHA256SUMS — review pins for w1-r1/CU-144-plutus-apps-use-case-multisig-adabasic
+# All hashes computed by the reviewer this session (shasum -a 256), 2026-09-23 host time.
+# Paths relative to /Users/angerman/Projects/zw3rk/cabol unless absolute.
+# Pins the exact bytes this REVIEW.md verdict was formed against; the controller must
+# re-gate and re-pin the artifact after the §0 corrections (lines 10, 11, 22).
+
+# artifact under review (= dispatch value = coverage.jsonl:126 artifact_sha256)
+9e0a133d07e99414b6eac1e92a45da92465aedade28acfe4c35d9d28771c9e0d  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.abas
+
+# unit companions (audited as claims)
+37eb18710ba4a5b0032adccb68ca831d0fc819160487c9bac85fa8c5c983fb2c  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/SOURCE.md
+aff800b7051becea08c787320bf8e46260fd938346ebdf320b9a3a7b07bf754e  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/LIMITATIONS.md
+e6a8d959755b9d78da83693b027a541a7a23e72be9cd4d2ee6e5ea96b10287a3  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/VERIFICATION.md
+
+# corpus source of record (READ ONLY; = dispatch value = header :6 = SOURCE.md:9 = units.jsonl/catalogue-map CC-0144)
+648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+69ce94606a661fa3290eeaca21f3f9ad7d73dc985ffa346a1104704548f72d93  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/LICENSE
+
+# style authorities
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+
+# precedent artifacts cited in the review
+cc3d6651c082b3c7d6f8b4c1fa2138be8f87c3abfb957b9d99c6f910fd238a3d  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.abas
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+a93c5e021e7d14531df8ca0469e4496311afe90fd9d06c9dd320ba8f93b8928a  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.abas
+1dafbe1919606d0e0be5de91047ed5e90928fadacb85dfa0c64117bd38b70320  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.abas
+61a0875dbbecc2af0ea902aed23837804cd51f706204004bf6ef53b7acf5286e  examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas
+
+# precedent review dossiers cited (naming/posture/acceptance adjudications)
+81c4c0fb7d490f5ecc4a160143326e262a918e1afb79559fdb680c4b6bb42f56  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-112-opshin-example-vesting-adabasic/REVIEW.md
+21a3c20ec9d175abdb82b3b25a195661c7badde46c8983b5e62a77232cbe3579  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-148-plutus-apps-use-case-pubkey-adabasic/REVIEW.md
+6641a009257b6b86f6f6b62976ab153f36fbe4fd38f378620a8f1bbbfda04043  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r1/CU-032-cardano-foundation-template-simple-walle-adabasic/REVIEW.md
+c77efdee45600783e9355f829372a06885baf9cd94de378f120187a0f3be30c8  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-r2/CU-112-opshin-example-vesting-adabasic/REVIEW.md
+f0d4d568723e3ad334c11f35ae9b4c450803bc460cb21c87c6f248bacf7634f4  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-061-aiken-upgradable-multisig-adabasic/REVIEW.md
+
+# campaign ledgers as read this session (read-only; hashes pin the state my citations refer to)
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl

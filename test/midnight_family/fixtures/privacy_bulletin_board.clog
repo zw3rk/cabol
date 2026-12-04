@@ -1,0 +1,42 @@
+:- module(private_bulletin_board, [post_message/1, clear_message/1]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+
+% --- Public ledger: all three cells restored ---
+:- new_ledger(board_status, boolean, false).
+:- new_ledger(current_message, bytes64, zero64).
+:- new_ledger(author_key, bytes32, zero32).
+
+% --- Checked zero-arg host callback: declared once, reused across entries ---
+:- host_callback('GET-LOCAL-WITNESS', 0, bytes32).
+
+% --- POST entry: pure status guard + typed locals outside the relation ---
+:- predicate(post_message/1).
+:- argument(post_message/1, 1, boolean, in).
+:- determinism(post_message/1, semidet).
+:- ledger_argument(post_message/1, 1, board_status).
+:- entry_local(post_message/1, passing_message, bytes64, public_input).
+:- entry_local(post_message/1, secret_key, bytes32, witness('GET-LOCAL-WITNESS')).
+:- entry_local(post_message/1, derived_key, bytes32, derived(persistent_hash("bboard:pk:", secret_key))).
+:- write_after_success(post_message/1, board_status, constant(true), once, disclosed).
+:- write_after_success(post_message/1, current_message, local(passing_message), once, disclosed).
+:- write_after_success(post_message/1, author_key, local(derived_key), once, disclosed).
+:- entry(post_message/1, unit).
+
+% --- CLEAR entry: pure status guard + author equality guard + typed locals ---
+:- predicate(clear_message/1).
+:- argument(clear_message/1, 1, boolean, in).
+:- determinism(clear_message/1, semidet).
+:- ledger_argument(clear_message/1, 1, board_status).
+:- entry_local(clear_message/1, secret_key, bytes32, witness('GET-LOCAL-WITNESS')).
+:- entry_local(clear_message/1, derived_key, bytes32, derived(persistent_hash("bboard:pk:", secret_key))).
+:- require_after_success(clear_message/1,
+     equal(local(derived_key), ledger(author_key)), "BB-AUTH-001").
+:- write_after_success(clear_message/1, board_status, constant(false), once, disclosed).
+:- write_after_success(clear_message/1, current_message, constant(zero64), once, disclosed).
+:- write_after_success(clear_message/1, author_key, constant(zero32), once, disclosed).
+:- entry(clear_message/1, unit).
+
+% --- Pure finite relations: ground Boolean facts only, order-independent ---
+post_message(false).
+clear_message(true).

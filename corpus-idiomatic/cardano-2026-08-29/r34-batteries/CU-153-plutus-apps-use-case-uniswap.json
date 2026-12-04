@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0153",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "6e11f0848b35a89acfa27d33ba43636738dac356",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "Create/Swap/Close/Remove/Add arms (OnChain.hs, Pool.hs); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2"
+ },
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .PoolInvariantHolds.",
+ "rows": [],
+ "unit": "CU-153-plutus-apps-use-case-uniswap"
+}

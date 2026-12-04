@@ -1,0 +1,103 @@
+' RECORDED GAP (lane 99 r24): proposing envelope + sorted merge-join + ParamValue predicates unobservable (ConstitutionSorted.hs:197-265); the surface refuses the projection below.
+' unit-id: CU-162-plinth-plutarch-comparison-guardrail-pro
+' corpus-row: CC-0162
+' source-repo: seungheonoh/plinth-plutarch-comparison
+' source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+' source-path: src/Constitution/Contracts/ConstitutionSorted.hs
+' source-sha256: ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc
+' license: BSD-3-Clause
+' purpose: proposing (the source validator's purpose lies outside spending; the guardrail leg is an unshipped REJECT record on a spending shell; nothing ships)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-0162-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 96 (`DIM ProposalInputs AS Integer = Ctx.Inputs`);
+' the proposing-envelope and merge-join legs named there are unspellable
+' per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Constitution guardrail for governance proposals
+' (seungheonoh/plinth-plutarch-comparison,
+' ConstitutionSorted.hs:272-276). The validator is applied to a
+' guardrail configuration -- a list of (paramId, ParamValue)
+' entries (ConfigEntry, ConstitutionConfig.hs:158-164) -- and a
+' ScriptContext; a proposal passes only when its changed
+' parameters are covered and validated by that configuration.
+'
+' The policy the source owes (ConstitutionSorted.hs):
+' - The invocation must carry a ProposingScript envelope; any
+'   other script info errors (:248, :266).
+' - Governance-action constructor 0, ParameterChange (the sibling
+'   Plinth rendering names the same dispatch,
+'   ConstitutionSortedPlinth.hs:165-171): the changed-params map
+'   rides in action field 1 (:256) and must survive a sorted
+'   merge-join against the configuration (prunRules, :197-232).
+'   A changed parameter with no configuration entry of equal id
+'   is refused (:225); a changed parameter left over after the
+'   configuration is exhausted is refused (:231); a configuration
+'   entry with no matching change is skipped (:222-224); equal
+'   ids validate the entry's ParamValue against the changed value
+'   and both lists advance (:213-221).
+' - ParamValue validation recurses (:156-187): ParamInteger runs
+'   every (PredKey, [Integer]) predicate (:50-66) -- MinValue
+'   expected <= actual (:56), MaxValue expected >= actual (:57),
+'   NotEqual expected /= actual (:58); ParamRational reads the
+'   actual as the [numerator, denominator] list (:163-165) and
+'   runs every (PredKey, [(num, den)]) predicate by
+'   cross-multiplication (:103-121); ParamList validates
+'   elementwise and requires equal lengths (:167-186); ParamAny
+'   accepts (:187).
+' - Governance-action constructor 2, TreasuryWithdrawals, is
+'   accepted unconditionally (:263) -- the module constrains
+'   nothing on withdrawals -- and every other action index errors
+'   (:265).
+'
+' None of that is expressible on this surface. The source's purpose is proposing, not spending:
+' PROPOSING CONTEXT shells spell (probe ABA-20-proposing.abas), but the proposing envelope and governance-action dispatch exceed those pins (the script-info projection is unexposed, ABA-08),
+' so this file records the owed policy as unshipped REJECT records -- record only; nothing ships (see the
+' lane-99-r27 note above).
+' The script-info projection that carries the proposing envelope
+' and the governance action is unexposed (ABA-08), so the action
+' dispatch (:250-265) is unobservable. The configuration rides in
+' the script-argument position of the source's two-argument shape
+' (the repo's own harness applies [config, ctx] directly,
+' test/Constitution/Test/ConstitutionSorted.hs:232-239); the
+' source defines no spending datum and no schema module resolves for
+' the entry types, and a stand-in datum module would fabricate a
+' construct with no source counterpart (ABA-03), so no USES and
+' no DIM are declared (CU-060/CU-085/CU-086/CU-087 posture).
+' Relocation cannot recover a leg either: the entry type is a
+' recursive ParamValue tree (ParamList nests ParamValue,
+' ConstitutionConfig.hs:35-48) and every policy path traverses
+' the entry list, a predicate list, or the nested tree -- there
+' is no iteration on the locked surface (ABA-13) -- so the
+' expressible subset is empty (ABA-22). The source defines no
+' redeemer constructors at all; its dispatch is on script info,
+' so there is no SELECT CASE ladder to mirror (CU-060 posture).
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above; exercised on a different purpose than the
+' source's proposing boundary). The source accepts a proposal when the
+' governance action is TreasuryWithdrawals -- unconditionally
+' (:263) -- or a ParameterChange whose every changed parameter is
+' covered by a configuration entry whose ParamValue validates the
+' changed value; it refuses every other action index, every
+' non-proposing invocation, and any uncovered or failing change.
+
+CONTRACT FamilyConstitutionGuardrail
+TARGET PlutusV3
+
+VALIDATOR Guardrail
+    SPENDING CONTEXT Ctx
+    DIM ProposalInputs AS Integer = Ctx.Inputs
+
+    ' The guardrail policy -- the proposing envelope, the action
+    ' dispatch, the sorted merge-join over the configuration, and
+    ' the recursive ParamValue predicates -- is unspellable here;
+    ' the REJECT below authorizes nothing without it (intended).
+    REJECT "constitution guardrail cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

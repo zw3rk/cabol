@@ -1,0 +1,92 @@
+      * unit-id: CU-041-cardano-foundation-template-vesting-aike
+      * corpus-row: CC-0041
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: vesting/onchain/aiken/validators/vesting.ak
+      * source-sha256: 88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: smoke-cabol
+      * reviewer: qwen3.8-max/smoke-cu041-r2-review-qwen38-2026-09-22 (ACCEPT, a6 confirmed)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-041-VESTING.
+       AUTHOR. "SMOKE-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken vesting
+      * template (vesting.ak, validator vesting/spend). Time-locked
+      * payment: the owner keeps an unconditional clawback path; the
+      * beneficiary may collect only once lock_until has passed. The
+      * datum carries both payment-key hashes and the unlock time, so
+      * a single script address can host many independent vesting
+      * schedules.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe VestingDatum = Nothing | Constr 0
+      *   [lock_until (POSIX ms), owner pkh, beneficiary pkh]
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 LOCK-UNTIL  USAGE POSIX-TIME.
+                04 OWNER-PKH   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       CLAIM.
+      *
+      *    1. A spending datum is required (Aiken: expect Some(datum)).
+      *    2. Owner clawback: the owner's signature alone accepts.
+      *    3. Otherwise the beneficiary signature is required and the
+      *       validity range must start strictly after lock_until
+      *       (Aiken: valid_after(tx.validity_range, datum.lock_until) — sidan-lab/vodka
+      *       0.1.23 requires the effective lower bound STRICTLY greater than lock_until;
+      *       correction per T-17 review F-1, matching CU-005 cabol).
+      *
+           IF VESTING-DATUM IS NOT OMITTED
+               IF SIGNATORY CONTAINS
+                       OWNER-PKH OF VESTING-DATUM
+                   ACCEPT
+               ELSE
+                   VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
+                       USING TX-INFO OF SCRIPT-CONTEXT
+                   VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                       IS AFTER LOCK-UNTIL OF VESTING-DATUM
+                   ACCEPT
+               END-IF
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-041-VESTING.

@@ -1,0 +1,51 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIZE-ERROR-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTER PIC 9(4) VALUE 100.
+       01 WS-TOTAL PIC 9(8) VALUE 0.
+       01 WS-RESULT PIC 9(8) VALUE 0.
+       01 WS-OVERFLOW-FLAG PIC 9 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION-RECORD.
+          10 TX-HASH PIC X(64).
+      *
+       05 REDEEMER-RECORD.
+          10 ACTION PIC X(10).
+       05 SCRIPT-INFO.
+
+       10 DATUM-RECORD.
+          15 AMOUNT PIC 9(8).
+       PROCEDURE DIVISION.
+       MAIN.
+           ADD WS-COUNTER TO WS-TOTAL
+             ON SIZE ERROR
+               MOVE 1 TO WS-OVERFLOW-FLAG
+             NOT ON SIZE ERROR
+               MOVE 0 TO WS-OVERFLOW-FLAG
+           END-ADD.
+      *
+           SUBTRACT 50 FROM WS-COUNTER
+             ON SIZE ERROR
+               REJECT BECAUSE "Subtraction overflow"
+             NOT ON SIZE ERROR
+               DISPLAY WS-COUNTER
+           END-SUBTRACT.
+      *
+           COMPUTE WS-RESULT = WS-TOTAL + WS-COUNTER
+             NOT ON SIZE ERROR
+               DISPLAY WS-RESULT
+           END-COMPUTE.
+      *
+           ACCEPT.
+       END CONTRACT SIZE-ERROR-TEST.

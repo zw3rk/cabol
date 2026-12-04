@@ -1,0 +1,200 @@
+[
+  {
+    "case": "original",
+    "version": "6cd",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "30s",
+      "/private/tmp/cabol-completion-20260908/scalar-authored-use-repair-evidence/baseline6cd-cabol",
+      "compile",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/original.cabol",
+      "-o",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/6cd/original.uplc",
+      "--source-map",
+      "-O",
+      "1"
+    ],
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-scalar-authored-use-repair-20260908",
+    "exit": 0,
+    "seconds": 1.078549083787948,
+    "binary_sha256": "9c411357c7f58ad0e8a4563d377c2cb4b95ba1742b2ff17d47a4a30a3db3d228",
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/original.cabol": {
+      "bytes": 1041,
+      "sha256": "3267a13c2923627f243486758d20df067efe73345bb162d1d2f2b2bbbdffe317"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/6cd/original.uplc": {
+      "bytes": 5160,
+      "sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/6cd/original.uplc.map": {
+      "bytes": 5291,
+      "sha256": "dfea42a62ff2c0cff83f63ba5083115937c2ed0270d347bec9ce5fe50d4bf512"
+    }
+  },
+  {
+    "case": "original",
+    "version": "c57",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "30s",
+      "/private/tmp/cabol-completion-20260908/scalar-authored-use-repair-evidence/repaired-cabol",
+      "compile",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/original.cabol",
+      "-o",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/c57/original.uplc",
+      "--source-map",
+      "-O",
+      "1"
+    ],
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-scalar-authored-use-repair-20260908",
+    "exit": 0,
+    "seconds": 0.05536058312281966,
+    "binary_sha256": "e904af93a17d8552f4d8d042088db5233f540cc90117a1bf8ec6042c5ab27226",
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/original.cabol": {
+      "bytes": 1041,
+      "sha256": "3267a13c2923627f243486758d20df067efe73345bb162d1d2f2b2bbbdffe317"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/c57/original.uplc": {
+      "bytes": 5160,
+      "sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/c57/original.uplc.map": {
+      "bytes": 5291,
+      "sha256": "899b22df1ce825cda444ab12f4938875d006de9dbed75196bb2c8d04292a19b6"
+    }
+  },
+  {
+    "case": "terminal-loop",
+    "version": "6cd",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "30s",
+      "/private/tmp/cabol-completion-20260908/scalar-authored-use-repair-evidence/baseline6cd-cabol",
+      "compile",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/terminal-loop.cabol",
+      "-o",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/6cd/terminal-loop.uplc",
+      "--source-map",
+      "-O",
+      "1"
+    ],
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-scalar-authored-use-repair-20260908",
+    "exit": 0,
+    "seconds": 0.02554979221895337,
+    "binary_sha256": "9c411357c7f58ad0e8a4563d377c2cb4b95ba1742b2ff17d47a4a30a3db3d228",
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/terminal-loop.cabol": {
+      "bytes": 1022,
+      "sha256": "17c866e42bd517c0c3d20e9135593756319bb269e6bf1c8a3433e66e277c6fe4"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/6cd/terminal-loop.uplc": {
+      "bytes": 5160,
+      "sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/6cd/terminal-loop.uplc.map": {
+      "bytes": 5301,
+      "sha256": "41f1ec17d119c0e38c2ec270bd3b4f0a0cf41204baa7bf73e5d3e5b6d79bfbfe"
+    }
+  },
+  {
+    "case": "terminal-loop",
+    "version": "c57",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "30s",
+      "/private/tmp/cabol-completion-20260908/scalar-authored-use-repair-evidence/repaired-cabol",
+      "compile",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/terminal-loop.cabol",
+      "-o",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/c57/terminal-loop.uplc",
+      "--source-map",
+      "-O",
+      "1"
+    ],
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-scalar-authored-use-repair-20260908",
+    "exit": 0,
+    "seconds": 0.025700041092932224,
+    "binary_sha256": "e904af93a17d8552f4d8d042088db5233f540cc90117a1bf8ec6042c5ab27226",
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/terminal-loop.cabol": {
+      "bytes": 1022,
+      "sha256": "17c866e42bd517c0c3d20e9135593756319bb269e6bf1c8a3433e66e277c6fe4"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/c57/terminal-loop.uplc": {
+      "bytes": 5160,
+      "sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/c57/terminal-loop.uplc.map": {
+      "bytes": 5301,
+      "sha256": "a428a3985a5e438a511a106dca688101dd7b8f69dae87c6440479e286b72ba4f"
+    }
+  },
+  {
+    "case": "nested-if",
+    "version": "6cd",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "30s",
+      "/private/tmp/cabol-completion-20260908/scalar-authored-use-repair-evidence/baseline6cd-cabol",
+      "compile",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-if.cabol",
+      "-o",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/6cd/nested-if.uplc",
+      "--source-map",
+      "-O",
+      "1"
+    ],
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-scalar-authored-use-repair-20260908",
+    "exit": 0,
+    "seconds": 0.026467457879334688,
+    "binary_sha256": "9c411357c7f58ad0e8a4563d377c2cb4b95ba1742b2ff17d47a4a30a3db3d228",
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-if.cabol": {
+      "bytes": 1085,
+      "sha256": "6f65fa76ca1ad2c4a02f762bde209240cb6bc91b37ab5dccc792f32b2036256b"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/6cd/nested-if.uplc": {
+      "bytes": 5468,
+      "sha256": "8b3220b805825b141287028833d26a0c563c7d7e8faf3bf1e3630aa5025d8836"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/6cd/nested-if.uplc.map": {
+      "bytes": 5541,
+      "sha256": "a89d1bd6632296680743ab9ef7df367e351a253f86950ff301720c9d44be2c32"
+    }
+  },
+  {
+    "case": "nested-if",
+    "version": "c57",
+    "argv": [
+      "timeout",
+      "--kill-after=5s",
+      "30s",
+      "/private/tmp/cabol-completion-20260908/scalar-authored-use-repair-evidence/repaired-cabol",
+      "compile",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-if.cabol",
+      "-o",
+      "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/c57/nested-if.uplc",
+      "--source-map",
+      "-O",
+      "1"
+    ],
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-scalar-authored-use-repair-20260908",
+    "exit": 0,
+    "seconds": 0.02218729117885232,
+    "binary_sha256": "e904af93a17d8552f4d8d042088db5233f540cc90117a1bf8ec6042c5ab27226",
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-if.cabol": {
+      "bytes": 1085,
+      "sha256": "6f65fa76ca1ad2c4a02f762bde209240cb6bc91b37ab5dccc792f32b2036256b"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/c57/nested-if.uplc": {
+      "bytes": 5468,
+      "sha256": "8b3220b805825b141287028833d26a0c563c7d7e8faf3bf1e3630aa5025d8836"
+    },
+    "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-native/c57/nested-if.uplc.map": {
+      "bytes": 5541,
+      "sha256": "d0d2c5ee0a4a163f15446fb4d683e01c909b771d01effcbf12ddbf2c82dd91dd"
+    }
+  }
+]

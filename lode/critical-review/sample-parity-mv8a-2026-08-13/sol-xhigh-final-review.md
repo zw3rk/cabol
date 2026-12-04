@@ -1,0 +1,11 @@
+FAIL — bounded implementation defects.
+
+1. Bounded: the public `digest_authority` API accepts incomplete raw dictionaries, directly violating M‑V8’s ban on raw-dictionary digest shortcuts. [sample_parity_schema.py:275](/Users/angerman/Projects/zw3rk/cabol-sample-parity-mv8a-20260813/scripts/test/family/sample_parity_schema.py:275) exports it at [line 1200](/Users/angerman/Projects/zw3rk/cabol-sample-parity-mv8a-20260813/scripts/test/family/sample_parity_schema.py:1200). I reproduced successful digests for incomplete group, vector, trial, and plan dictionaries.
+
+   This also bypasses group/vector reference closure. The vector validator only checks that `group_digest` is 64-hex at [line 840](/Users/angerman/Projects/zw3rk/cabol-sample-parity-mv8a-20260813/scripts/test/family/sample_parity_schema.py:840). A complete-looking vector containing the digest of `{"id":"incomplete-group"}` was accepted as `ValidatedVector`; [derive_trial_identity](/Users/angerman/Projects/zw3rk/cabol-sample-parity-mv8a-20260813/scripts/test/family/sample_parity_schema.py:1178) then accepted a trial from it. Existing incomplete-snapshot tests only cover missing top-level vector fields.
+
+2. Bounded: exact Integer validation is bypassed on reconstructed snapshots. [Lines 827–832](/Users/angerman/Projects/zw3rk/cabol-sample-parity-mv8a-20260813/scripts/test/family/sample_parity_schema.py:827) compare determinism using Python numeric equality. A self-hashed `ValidatedGroup` with `serial_runs=2.0` and `parallel_runs=2.0` was accepted. Similarly, manifest schema version `3.0` is accepted and silently normalized to integer `3` at [lines 1102–1104](/Users/angerman/Projects/zw3rk/cabol-sample-parity-mv8a-20260813/scripts/test/family/sample_parity_schema.py:1102).
+
+All named literal repair controls otherwise pass: `9 PASC-E2001\n`, determinism 3/99, Success Unit with exact stderr, structurally incomplete snapshots, and plan-A/plan-B sidecars reject. The exact eleven-profile all-field table passes. Product tests report 38/38. Exact v2 identities remain unchanged. Completeness remains exit 1 with 16 required and 16 non-example cells.
+
+The diff remains limited to the two authorized files. It contains no process/live-evidence code and promotes no cell. M‑V8 would still qualify only static schema authority, but this tip does not yet qualify it; coverage remains 0/16 RED.

@@ -1,0 +1,157 @@
+% unit-id: CU-020-cardano-foundation-template-factory-scal
+% corpus-row: CC-0020
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: factory/fullstack/scalus/Factory.scala
+% source-sha256: 610261602ee2859b0abaf3b0dc3f4e41be63733ffed845a4bed1fe846
+% license: MIT
+% purpose: minting + spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0020-cardalog
+% reviewer: queued
+%
+% Factory pattern (source Factory.scala docstring, lines 37-49): the
+% minting policy is the factory - Create mints one unique NFT whose token
+% name is blake2b_256(serialiseData(seedUtxo)) for a one-shot seed UTxO
+% consumed by the minting transaction (lines 43-45, 53-63), and locks a
+% product UTxO carrying ProductDatum(tag, creator) (lines 14-25) at the
+% spending validator; Destroy burns the NFT. The file defines two on-chain
+% scripts: the minting policy (validateCreate, lines 88-127;
+% validateDestroy, lines 145-155) over the FactoryAction redeemer
+% Create(tag, seedUtxo) = Constr 0 / Destroy = Constr 1 (lines 27-35,
+% Scalus declaration order), and the spending validator validateSpend
+% (lines 172-191), which authorizes the product's creator taken from the
+% datum and requires the product's own NFT to be burned in the spending
+% transaction.
+%
+% Purpose (never swapped, the CU-201 disposition): the locked head schema
+% attests only spending_script (fixture family_vesting_claim.clog:14), so
+% the export_validator entry is the spending validator validateSpend - the
+% one script with expressible policy content here - and the minting policy
+% has no entry on this surface: its purpose constructor is unattested (a
+% would-be minting_script/1) and every one of its checks is gapped, so its
+% Create/Destroy tag facts are kept with no clause selecting them (CLG-09,
+% CLG-17, the CU-017 tag-fact pattern).
+%
+% Datum: ProductDatum(tag: ByteString, creator: PubKeyHash) (lines 21-25)
+% is carried by the sibling product_datum_v1 as product_datum/2 in source
+% field order; creator is a payment key hash (it is only ever compared
+% against signatories, lines 125 and 179) and tag opaque bytes (it is only
+% compared to the redeemer tag in validateCreate, line 124 - a gapped
+% check). validateSpend takes its datum as a decoded ProductDatum
+% (line 173), not an option, so the head binds
+% just(product_datum(_Tag, Creator)): a Nothing datum fails the head match
+% (CLG-03).
+%
+% Spend leg (validateSpend, lines 172-191): the creator signs (line 179)
+% via the imported tx_signer/2 (CLG-06); the own input holds exactly one
+% factory token pair under the deployed factoryPolicyId (lines 182-186),
+% located by matching the spent input's own out-reference against the
+% transaction inputs (the CU-214 outputs/count idiom turned inward); and
+% that same token name is burned with quantity -1 (lines 189-190) via the
+% keyed mint view tx_mint_asset/3 scoped by the deployed policy (the
+% cu092 :- param pattern). The input quantity itself is unchecked, exactly
+% as the source ignores it (line 184: the pair's quantity binds to _).
+% factoryPolicyId is a validator parameter; it arrives from the deployment
+% sidecar (SUB-PARAM-1, CU-214/CU-092 posture), never as a fabricated
+% literal (CLG-10). The source reads no redeemer in validateSpend, so the
+% redeemer rides as the named ignore _Redeemer (CLG-05).
+%
+% Minting-policy Create leg (validateCreate, lines 88-127) - all gapped,
+% none silenced: the seed UTxO must be consumed (line 96; no inputs
+% relation, the CU-201 input-membership gap); the expected token name is
+% blake2b_256(serialiseData(seedUtxo)) (lines 62-63, 99; no hash or
+% serialisation relation - pkh/1 validates without hashing, LD-D4;
+% sha256_eq/2 is pre-lock FC06 and the wrong family); exactly one token
+% minted under the policy, name matching, quantity 1 (lines 102-107; the
+% mint gap); a product output at spendingScriptHash holding the NFT,
+% quantity 1 (lines 110-116; no output enumeration by script credential);
+% its inline datum must decode as ProductDatum with tag matching the
+% redeemer (lines 121-124; continuing-output datum unreachable); and the
+% creator taken from that datum must sign (line 125; tx_signer/2 is
+% attested but its operand is only reachable through the gapped decode).
+% The Create redeemer payload (tag, seedUtxo) is unbindable (CLG-15
+% redeemer-payload gap).
+%
+% Minting-policy Destroy leg (validateDestroy, lines 145-155): exactly one
+% token burned, quantity -1 (lines 150-154) - the same mint relation gap.
+%
+% Net acceptance relation against the source (CLG-17): the exported
+% spending entry is exact - creator-signs plus the own-input single-pair
+% check plus the same-name burn check, which are all of validateSpend's
+% checks; the minting policy accepts nothing here (no-export), strictly
+% stronger than the source on that script. The source states no
+% validity-interval constraint; none is added. The source's require/fail
+% message strings (lines 193-204) have no message channel on this surface;
+% in both source and translation the failing check rejects - here, ordinary
+% clause failure (LD-D1). Local helper declarations use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned supplemental,
+% not fixture-attested).
+%
+% R31 REWRITE (lane 94 r31, agent-b5rest/w1): the recorded E3102 blocker
+% ("E3102 datum product product_datum_v1 unresolvable") is closed by the
+% sibling product_datum_v1.clog next to this file (sibling-before-stdlib,
+% locked_schema.ml:776-784; the cu041a pattern, review-r30 B6). The spend
+% leg additionally spells the own-input single-pair check (Factory.scala:
+% 182-186) and the same-name burn check (:189-190) with the deployed
+% factoryPolicyId (:- param, SUB-PARAM-1 sidecar
+% CU-020.params.json; the cu092/CU-214 posture). Minting legs stay
+% fail-closed (no minting purpose constructor exists on the locked surface).
+
+:- module(cu020_cardano_foundation_template_factory_scal, [factory_spend/1]).
+:- use_module(cardano_plutus_v3).
+% product_datum_v1 carries the source ProductDatum (tag, creator) in field
+% order; its decode is reached through the spending head below.
+:- use_module(product_datum_v1).
+
+:- plutus(v3).
+:- export_validator(factory_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+% The factory minting-policy hash is a validator parameter (source
+% factoryPolicyId): it arrives from the deployment sidecar (cu092/CU-214
+% :- param posture), never as a literal.
+:- param(factory_policy/1).
+:- argument(factory_policy/1, 1, currency_symbol, out).
+
+% FactoryAction constructor tags, Scalus declaration order (source lines
+% 33-35): Create = Constr 0, Destroy = Constr 1. The minting policy these
+% tags belong to has no locked purpose entry (see header); the facts keep
+% the branches visible (CLG-09) and no clause selects them (CLG-17, the
+% CU-017 tag-fact posture).
+:- predicate(create_tag/1).
+:- argument(create_tag/1, 1, integer, in).
+:- determinism(create_tag/1, semidet).
+:- predicate(destroy_tag/1).
+:- argument(destroy_tag/1, 1, integer, in).
+:- determinism(destroy_tag/1, semidet).
+
+create_tag(0).
+destroy_tag(1).
+
+% The head exposes the complete outer V3 path used by this validator.
+% _Tag is the datum field validateSpend never reads (named ignore, CLG-05;
+% the schema still validates the position completely, LD-D1); Creator
+% binds the datum's creator for the signer check. Ref binds the spent
+% output's reference so the clause locates the own input's value through
+% the library input_at_ref/3 + output_value/2 projectors.
+factory_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(Ref,
+                        just(product_datum(_Tag,
+                                           Creator))))
+) :-
+    tx_signer(TxInfo, Creator),
+    factory_policy(Policy),
+    tx_info_inputs(TxInfo, Inputs),
+    inputs_member(Inputs, In),
+    input_at_ref(In, Ref, Out),
+    output_value(Out, InValue),
+    mint_currency_lookup(InValue, Policy, Inner),
+    count(token_entry(Inner, _, _), PairCount),
+    PairCount = 1,
+    token_entry(Inner, TokenName, _Qty),
+    tx_mint_asset(Policy, TokenName, BurnQty),
+    BurnQty = -1.

@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-149-plutus-apps-use-case-sealed-bid-auction.prefail.log
+unit: CU-149-plutus-apps-use-case-sealed-bid-auction  corpus-row: CC-0149
+oracle: {"blob_sha": "791630e36633383320469b1539c2115a23938b39", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend PlaceBid/RevealBid/Payout; all arms fail closed; PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_106_12060
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-payout-matured  expect=accept
+  why: source Payout accepts with validity from apPayoutTime paying the owner the highest bid and the winner the asset (SealedBidAuction.hs:203-204, :230-231); no path needs a signature; validity [1000,+inf) is from-payout shaped on the auction datum; the owner-paid/asset-output legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-placebid-after-close  expect=reject
+  why: source rejects: PlaceBid needs validity entirely before apEndTime-1 (SealedBidAuction.hs:180); RevealBid needs a matching seal (sealBid elem bids :191) with range inside [apEndTime,apPayoutTime] (:192); Payout needs the owner-paid/asset outputs (:204,:230-231) absent from teaching outputs; artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+row reject-placebid-no-continuation  expect=reject
+  why: source rejects: PlaceBid needs the machine value unchanged with the sealed bid joined to the datum list (:182-186) - teaching outputs satisfy neither; RevealBid needs range inside [apEndTime,apPayoutTime] (:192); Payout needs range from apPayoutTime (:203); artifact rejects (fail-closed 0b)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-payout-matured mismatch (default=reject o1=reject)

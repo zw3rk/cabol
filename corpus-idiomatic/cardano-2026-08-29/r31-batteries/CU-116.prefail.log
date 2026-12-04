@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-09/CU-116.prefail.json
+unit: CU-116-muesliswap-on-chain-token-verification  corpus-row: CC-0116
+oracle: {"repo": "MuesliSwapTeam/onchain-token-verification", "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7", "path": "onchain_token_verification/contracts/token_trust.py", "note": "spend Spending arm (token_trust.py:20-48); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_101_10845
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-signer-signed-no-home-return  expect=reject
+  why: PROBE fail-open: artifact signer-gate passes so artifact ACCEPTS; source Spending rejects: teaching outputs return no trusted token to the contract address (token_trust.py:32-33)
+  default=accept o1=accept MISMATCH
+row reject-stranger-signs  expect=reject
+  why: source rejects: stranger is not the designated signer (:21-23); artifact rejects
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: designated signer absent from signatories (:21-23); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-signer-signed-no-home-return mismatch (default=accept o1=accept)

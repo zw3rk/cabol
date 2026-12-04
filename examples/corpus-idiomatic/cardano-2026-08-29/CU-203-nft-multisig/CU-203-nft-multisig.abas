@@ -1,0 +1,80 @@
+' RECORDED GAP (lane 99 r24): NFT1-NFT5 minted-value legs need mint-value projection Ctx.Mint (index.tsx:168-196); the surface refuses the projection below.
+' unit-id: CU-203-nft-multisig
+' corpus-row: CC-0203
+' source-repo: lley154/helios-examples
+' source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+' source-path: nft-multisig/pages/index.tsx
+' source-sha256: a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758
+' license: MIT
+' purpose: minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0203-adabasic
+' reviewer: queued
+
+CONTRACT FamilyNftMultisig
+TARGET PlutusV3
+
+VALIDATOR MintNftMultisig
+    SPENDING CONTEXT Ctx
+    DIM MultisigMint AS Integer = Ctx.Mint
+
+    ' Row subject (strongest on-chain policy the row contains): the
+    ' source page is an off-chain Next.js tx builder whose on-chain
+    ' payload is a Helios minting policy assembled as a string at
+    ' index.tsx:168-196 and compiled at :201 (declared `minting nft`).
+    ' This file records that embedded policy; the dropped
+' alternative is the page's off-chain remainder, which is without
+    ' on-chain counterpart on this surface (wallet selection, the
+    ' buyer-then-seller CIP-30 signing order, the backend admin
+    ' signature fetched from /api/getSignature, submission, the
+    ' 2000000-lovelace minimum-ADA output with 500000 max-fee and
+    ' 1000000 change constants, collateral, and the CIP-721
+    ' label-721 metadata).
+    '
+    ' The policy is compiled per mint with interpolated constants
+    ' (index.tsx:170-175): TX_ID and the output index identify the
+    ' one wallet UTxO the mint must consume; BUYER and SELLER are
+    ' derived from bech32 addresses entered at mint time (:142-143);
+    ' ADMIN is the fixed key
+    ' b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682
+    ' (:144); the token name comes from the mint form. It requires,
+    ' conjunctively, with the "NFT1: ".."NFT5: " trace labels being
+    ' diagnostics with no policy effect:
+    ' - NFT1: tx.minted equals exactly one token of the asset class
+    '   (current minting policy hash, name.encode_utf8()) (:181-188);
+    ' - NFT2: some transaction input spends that exact output id
+    '   (tx.inputs.any, :189-191), which binds the NFT to consuming
+    '   that UTxO and gives the policy its one-shot lifetime;
+    ' - NFT3/NFT4/NFT5: the transaction is signed by BUYER, SELLER,
+    '   and ADMIN (:192-194) - the 3-of-3 multisig that names the row.
+    '
+    ' No part of that policy is expressible on this surface. Only the
+    ' SPENDING CONTEXT boundary exists here; the minting purpose is
+    ' the first and largest gap. RECORDED GAP (lane 99 r27): this
+    ' unit ships no artifact. Check and compile (default and -O1)
+    ' (probe ABA-03-bare-datum.abas pins the refused shape) refuse with [ABAS-E2279] at line 20 ("initialized DIM has no
+    ' checked lowering for this shape"): the Ctx.Mint projection
+    ' at line 20 (DIM MultisigMint AS Integer = Ctx.Mint) has no (probe ABA-03-bare-datum.abas)
+    ' checked lowering. Per the line-1 guard, legs NFT1-NFT5 still
+    ' need the mint-value projection; the source guard stands.
+    ' There is no
+    ' minted-value access, no current-policy-hash projection, and no
+    ' asset-class or value construction or equality (NFT1); no
+' transaction-input access (input projections refuse per ABA-08-ctx-inputs.abas), no TxId or TxOutputId spelling or
+    ' equality, and no iteration over inputs (NFT2); and no locked (probe ABA-20-recursion.abas)
+    ' payment-key-hash constant spelling for the fixed ADMIN key (an
+    ' open decision) nor validator-parameter spelling for the
+    ' interpolated BUYER, SELLER, TX_ID, and index constants. Datum
+    ' relocation is the surface's parameter fallback, but the source
+' policy carries no datum, and relocating the fixed ADMIN key would
+    ' change the policy - the backend signer would become mint-time
+    ' configuration - so the signer legs are recorded as gaps rather
+    ' than partially rendered into a datum the source does not carry.
+    '
+    ' Net relation: the source accepts a minting transaction only
+    ' when all five legs hold; this unit ships no artifact (see the
+    ' RECORDED GAP note above), so no acceptance is claimed here.
+    REJECT "nft multisig mint policy cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

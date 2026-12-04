@@ -1,0 +1,16 @@
+3143e0d56f87126c9c8d30fe99c106f2fbf0599d3f3095871649164bb2713a89  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.pascard
+4ed6fec4a19535bd89394211908db6af1c5b9f551758376034e3c9a1d0ff5161  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/SOURCE.md
+8bef9f30d15c6788ccf97960bab592da8e039b1a9dd68e8083ec8d59db981d99  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/LIMITATIONS.md
+de6459060fdf27f5a3c40ca93a7f57b5dd6e12a4017c8d1f47e7aaab2fcd7854  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/VERIFICATION.md
+6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+5f6d79a0ae45bbba9f175eee84cacf7b8c6e81f26446de46e3108366d739fffd  examples/family/contracts/FC02-hello-owner/pascard/port.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+28fb806f1857dcf003f97d51f82783ad1a0ea00fe714df56fd665e44b1a494bd  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard
+22132a096772d02f6f8cc1bbb18f145a6c85bc0d379aa5fffa8ab87038c86789  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-038-cardano-foundation-template-upgradable-p-pascard/REVIEW.md

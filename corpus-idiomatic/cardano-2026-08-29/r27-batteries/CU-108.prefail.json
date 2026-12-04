@@ -1,0 +1,41 @@
+{
+ "unit": "CU-108-opshin-example-nft-minting-policy",
+ "corpus_row": "CC-0108",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.pascard",
+ "artifact_sha256": "a2d69aa6c817baf2654acc6beb132fccc9a480822af76028c678ae06116823f6",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/nft_minting_policy.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; derive_nft_name :5-7, name plus spent checks :17-29"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "mint-correct",
+   "expect": "accept",
+   "why": "source ACCEPTS name ref.id++idx with amount 1 and the ref spent (:17-29); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 5], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, Map [(B #abababababababababababababababababababababababababababababababab05, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #abababababababababababababababababababababababababababababababab, I 5], Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1]]))"
+  },
+  {
+   "name": "mint-wrongname",
+   "expect": "reject",
+   "why": "source REJECTS wrong-name mint (:24-26); artifact ACCEPTS the singleton guard -- fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 5], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, Map [(B #6e6f7065, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #abababababababababababababababababababababababababababababababab, I 5], Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1]]))"
+  },
+  {
+   "name": "mint-unspent",
+   "expect": "reject",
+   "why": "source REJECTS mint whose ref is not spent (:28-29); artifact ACCEPTS -- fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, Map [(B #abababababababababababababababababababababababababababababababab05, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #abababababababababababababababababababababababababababababababab, I 5], Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1]]))"
+  },
+  {
+   "name": "mint-two",
+   "expect": "reject",
+   "why": "source REJECTS two-name mint (len != 1 :19); artifact rejects (MintsExactlyOne)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 5], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, Map [(B #abababababababababababababababababababababababababababababababab05, I 1), (B #6578747261, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #abababababababababababababababababababababababababababababababab, I 5], Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence the fail-open singleton guard -- wrong-name and unanchored mints accepted"
+}

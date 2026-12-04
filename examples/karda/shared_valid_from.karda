@@ -1,0 +1,15 @@
+/ shared_valid_from.karda — locked Karda module form (FAM-1 forward surface).
+/ Cross-language shared example: the transaction validity range must
+/ start at or after slot 1000. The policy reads no datum and no key, so
+/ the dataless anyValidator carries it; the Spending narrow keeps the
+/ retired envelope's S-02 purpose gate.
+/ The business logic receives the checked ScriptContext.
+imports:`PlutusV3;
+fenceLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require["shared valid from";ctx[`tx;`validity;`from]>=1000];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[fenceLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

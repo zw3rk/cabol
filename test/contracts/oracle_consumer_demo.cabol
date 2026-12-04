@@ -1,0 +1,57 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ORACLE-CONSUMER-DEMO.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-20".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Example downstream consumer of the Phase 1 oracle feed.
+      * Locks funds and releases them only when the oracle's
+      * reported PRICE exceeds a threshold encoded in the datum,
+      * and the owner signs the transaction.
+      *
+      * The oracle is read via the Phase 0.1 REFERENCE-INPUT
+      * surface — the feed UTxO sits at a known script hash; the
+      * preamble walker locates it among the tx's reference
+      * inputs and binds its inline datum to PRICE-FEED.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+           SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+               AT SCRIPT-HASH
+               "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 LOCK-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+      * Oracle feed datum shape — must match oracle_feed.cabol exactly.
+       05 LOCK-REDEEMER.
+           10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 LOCK-DATUM.
+           15 PRICE-THRESHOLD  PIC S9(18) USAGE COMP-5.
+           15 OWNER-PKH        PIC X(28).
+       01 PRICE-FEED.
+           05 ROUND-ID         PIC S9(18) USAGE COMP-5.
+           05 PRICE            PIC S9(18) USAGE COMP-5.
+           05 PUBLISHED-AT     PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-CLAIM.
+      *    1. Oracle price must be above the owner-set threshold.
+           IF PRICE IS NOT GREATER THAN PRICE-THRESHOLD
+              REJECT BECAUSE "oracle price below threshold"
+           END-IF.
+      *
+      *    2. The owner must sign the transaction.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+      *
+           ACCEPT.
+
+       END CONTRACT ORACLE-CONSUMER-DEMO.

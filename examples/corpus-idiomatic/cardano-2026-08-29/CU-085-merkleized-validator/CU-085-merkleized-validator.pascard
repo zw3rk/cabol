@@ -1,0 +1,116 @@
+(** Family CU-085 merkleized validator: Anastasia-Labs Aiken design pattern
+    for delegating heavy validations to an external observer/withdrawal
+    script so the delegating scripts themselves stay within Cardano's
+    transaction-size limits (source lines 1-17). The source is a lib/
+    module, not a validator: it ships a two-sided interface and no script
+    of its own. The consumer side, delegated_compute (:53-77) and
+    delegated_validation (:81-99), looks up the transaction redeemer table
+    at redeemer_index, expects that entry's purpose to be
+    Withdraw(Script(staking_validator)) via get_withdraw_scripts_redeemer_at
+    (utils.ak:18-26), coerces the raw Data through caller-supplied coercers,
+    and demands the coerced input be identical to the validator's own
+    function_input (:73, :98), returning the coerced result (compute) or
+    the equality verdict (validation). The withdrawal side,
+    computation_withdrawal_wrapper (:104-111) and
+    validation_withdrawal_wrapper (:116-121), is the helper for defining
+    the "computation staking validator": its redeemer carries input_arg and
+    the claimed result, and the wrapper demands result == computed_result
+    (:110) or applies validation(input_arg) (:120); the
+    function/validation bodies are callback parameters whose logic is not
+    in this file. The redeemer records are generic: ComputationRedeemer<a, b>
+    (:37-40) and ValidationRedeemer<a> (:45-47) over caller-chosen types;
+    the doc's [1, 2, 3, 4, 5] -> 15 summation (:26-36) is illustrative
+    prose, not policy.
+
+    Subject choice for a contract-free row (PAS-20): the module is rendered
+    as one entry program - this surface has no library/module form
+    (PAS-15(1)) and exactly one file is authored - and no on-chain policy
+    leg exists to prefer, since both halves' checks are wholly below the
+    expressive subset (below); the expressible subset is the program
+    skeleton alone. The pattern's delegated-to script is a withdrawal
+    (rewarding-purpose) validator; `rewarding` is unspellable on this
+    surface (PAS-15(13)) and the source declares no purpose of its own, so
+    no purpose clause is written - clauseless shell 1, the CU-089
+    same-repo precedent for purpose-less library rows (the delegating-side
+    consumers are characteristically spending validators; CU-084/CU-086
+    took `purpose spending` only where all exports served spending
+    validators, which is not the case here). Sibling-language lanes pick
+    their own subject; the controller reconciles per unit (PAS-20).
+
+    Every policy leg is below the locked surface's expressive subset: the
+    positional redeemer-table lookup redeemers |> list.at(redeemer_index)
+    under expect Some(...) (utils.ak:23) needs collection access and Option
+    partial lookups (PAS-15(6), (8)); the purpose match
+    Withdraw(Script(withdraw_script_hash)) == rdmr_pair.1st (utils.ak:24)
+    needs script-purpose construction and equality - no purpose-inspection
+    form is evidenced, and the '=' comparison form ships (CU-058
+    precedent) but cannot reach script-purpose values (PAS-15(11)); the
+    Pairs<ScriptPurpose, Redeemer> argument type is not declarable
+    (PAS-15(9)); the generic redeemer records are not declarable with
+    field types that would be fabricated (PAS-04 bars generics;
+    PAS-15(3), (10)) - the CU-086 twin precedent from this same library -
+    so no redeemer ABI is carried and PAS-18 has no constructor order to
+    preserve; the caller-supplied coercers and computation/validation
+    callbacks fn(Data) -> a / fn(a) -> b are function declarations
+    (PAS-15(7)); and the input-identity and result checks
+    coerced_input == function_input (:73, :98) and
+    result == computed_result (:110) need an equality operator
+    (PAS-15(11)); the '=' comparison form ships (CU-058 precedent),
+    but the input-identity side (tx-input resolution) stays
+    unmapped.
+
+    Posture: bare accept, documented fail-open (PAS-19(c), the CU-084
+    precedent) - a recorded deviation, not a silence; no fail-closed
+    spelling exists (no reject channel, PAS-15(4)) and no leg has an
+    expressible guard. Net acceptance relation: the source module defines
+    no acceptance relation of its own, so the artifact is neither stronger
+    nor weaker against the module itself, and strictly weaker (accepts a
+    strict superset) against any consumer validator built on these
+    helpers, whose transactions pass here with no delegation check at all.
+    The source has no signers, deadlines, amounts, hash literals, or mint
+    logic; none is added (A7). The utils.ak dependency's fuzzers and
+    off-chain test scaffolding lie outside the pinned source path and are
+    not translated.
+
+    unit-id: CU-085-merkleized-validator
+    corpus-row: CC-0085
+    source-repo: Anastasia-Labs/aiken-design-patterns
+    source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+    source-path: lib/aiken-design-patterns/merkelized-validator.ak
+    source-sha256: 249ba161d14bf0645c5589e0b206d45331c5198868b78c05d1946d0c23d3b2e4
+    license: MIT
+    purpose: none (library module - no validator or script purpose declared in source; the pattern's delegated-to script is a withdrawal/rewarding validator, unspellable here per PAS-15(13); no purpose clause written)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-28
+    lane: w4-cu-0085-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-085-merkleized-validator
+    (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    delegation-result gate (computation_withdrawal_wrapper: the claimed
+    result equals the computed result, merkelized-validator.ak:104-111;
+    the consumer side adds the Withdraw-purpose redeemer-table lookup
+    :53-77 and the input-identity/equality checks :73, :98). No accessor
+    exposes the redeemer table or withdrawals list, purpose construction
+    and equality have no form, and invented accessors are barred
+    (PAS-11). parse stays exit 0, check/compile refuse located
+    PASC-EP-E008, no artifact ships; batteries CU-085.prefail (fail-open
+    proof, consumer-level) and CU-085 (refusal).
+*)
+program MerkleizedValidator;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(DelegatedResultMatches(ctx.TxInfo, ctx.Redeemer));
+  accept
+end.

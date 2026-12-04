@@ -1,0 +1,7 @@
+fuel,outcome,wall_s,rc,peak_rss_mb,note
+50,complete,6,0,962,0errors
+200,complete,6,0,991,0errors
+1000,timeout,240,124,2721,0errors
+400,complete,21,0,1117,0errors
+600,complete,98,0,1996,0errors
+800,timeout,241,124,3068,0errors

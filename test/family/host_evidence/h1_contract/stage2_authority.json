@@ -1,0 +1,695 @@
+{
+  "stage": 2,
+  "complete_h1": false,
+  "pin": {
+    "commit": "bf20dd20b073d9ef5a8c20936786b8f1b096e849",
+    "tree": "5a217c18cd2193c88093bae146cbcc768d2e22e1"
+  },
+  "sources": {
+    "scope": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/scope_cases.ml",
+      "git_mode": "100644",
+      "git_oid": "c3ba38dac34f55de51b5af635434925242200b0e",
+      "sha256": "48807b8e54e7cdef7bcd8c571066ce81c6f8b2e6997d77b6a434d184da23e873",
+      "bytes": 461,
+      "role": "source"
+    },
+    "scope_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_scope_decisions.json",
+      "git_mode": "100644",
+      "git_oid": "454c9a9c80bae9a2d892a6b3a1ff86ca6ef65139",
+      "sha256": "971fb2dbedc9ede44fed4aa50172f79c8673cd09e778a5f4ddc9201f78fc0ba3",
+      "bytes": 14232,
+      "role": "witness"
+    },
+    "probe": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_probe.ml",
+      "git_mode": "100644",
+      "git_oid": "158e1f493d47c52c4d0f20f5cf9d3174cb35b843",
+      "sha256": "1ea674530c73102382fe0361a859b443e88a7250bc272d47272931ce90a8cd61",
+      "bytes": 49824,
+      "role": "probe"
+    },
+    "defaults": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/ordered_defaults.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "a324c2371b385b08058f9c58fb3d21b1a5809030",
+      "sha256": "4ae0e52576ec885736485fed98a14cdf2247da026eccf2ba660e8d6a08ca4911",
+      "bytes": 148
+    },
+    "defaults_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_defaults_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "46f515bff2fe82a6798132bf962004719a878277",
+      "sha256": "58fa65ed0b63bb4a188ed254c16ba1ad40f51e5cae0b30c6d04a79bafd79e6c1",
+      "bytes": 4424
+    },
+    "letop": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/letop_groups.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "c6fc0054e03f7038aebf504edb8373bfd0587f70",
+      "sha256": "a1a251c770a65ef8d76abdb54037ab3d8c8e6c340d534508f7712ce1ff284d92",
+      "bytes": 138
+    },
+    "letop_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_letop_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "cc6c2f6a2f765083f1bc542f6852935b67c237a1",
+      "sha256": "7d0984fe82d4ad035de8cf9c0e6f6c1252182d75fab7526e815e50f4120c0129",
+      "bytes": 4920
+    },
+    "cases": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/case_groups.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "946fe636227ad2cfdc76fd63c0c99256d3070dc1",
+      "sha256": "b1182923ce5243d0a1fec627d17088047e01a3a8bbf79f058de8a7f8573b527b",
+      "bytes": 254
+    },
+    "case_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_case_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "cc433a24e7df0e8316aa82b0dd6c95594dca537d",
+      "sha256": "c744a9263e9142e617048f31717a84c67e63783f5b4d2a5f0923900baf5590b1",
+      "bytes": 8010
+    },
+    "import_references": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/import_references.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "de771dc7f6f8e80c0cd5ac0a79d535e2698b0646",
+      "sha256": "ed5519a788fa9183eaaf0f962546c481132451becd2422326b69999067852dd6",
+      "bytes": 352
+    },
+    "import_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_import_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "58214c4f89a6b7cc5c445fdc783cdf68175a3e4e",
+      "sha256": "236add136598f0f967975eb7e95f27bf8fad497cc097a55e5f81fbecabed9766",
+      "bytes": 618
+    },
+    "absence_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_absence_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "153bae251b772f129603de9ac6a66c38af64f48a",
+      "sha256": "91729d8c6971d5667d145fdb40ef4e9f272957952925987445d59db296ee466a",
+      "bytes": 7537
+    },
+    "absent_later_default": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_later_default.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "86aa9143abd753c23361a527cc5989860488713d",
+      "sha256": "07fd486b79473c662a0f16a5d93c47d475aab88a36113dd0a8b208def9351d72",
+      "bytes": 61
+    },
+    "present_later_default": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/present_later_default.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "fb9d149f3920cf8bb366764bdcc61a2ead7f9317",
+      "sha256": "24313761e3ca3a5ee47443669a78d1e637329c4687f5f146181cda8c141d6a45",
+      "bytes": 76
+    },
+    "absent_loop_binder": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_loop_binder.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "462a30be118c814a097936dad16344617502b7b4",
+      "sha256": "f4fdcd0bcba6cb41ef283cf1e0d223a64b54a4c9505282df6f0814e8d30964a7",
+      "bytes": 69
+    },
+    "present_loop_binder": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/present_loop_binder.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "fc450674d7d232a31540fb9de57431eb3dc3e3e7",
+      "sha256": "b62e0483788f372c0ffd32db1295d2f1a705602a77a188558cfe3dbc94c7d556",
+      "bytes": 84
+    },
+    "absent_effect_binder": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_effect_binder.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "a23ae873450ff5ff3b46434486b5136939af9b0a",
+      "sha256": "c158cf5308fe42b90573d4783da655b25c501839af48d81925851f56071a4e7b",
+      "bytes": 189
+    },
+    "present_effect_binder": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/present_effect_binder.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "a82db786ccdb59d95e1ab4cf2087d17bcd1f344f",
+      "sha256": "cb34b425af492e0588ec25261ac1ad4b35b133388821a6d5025774e597ea1666",
+      "bytes": 210
+    },
+    "absent_existential_type": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_existential_type.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "40f2c4bc55f001b0899f15b898206ca28170a45d",
+      "sha256": "0914255ee4f3e3bf4411d5f72db2c30ca84ad8e6dd84432f4c09be35015159be",
+      "bytes": 102
+    },
+    "present_existential_type": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/present_existential_type.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "a1db73add5bd6ea1488e80706b3e7c6c2a734c6a",
+      "sha256": "8a178fbeb220ed4e1dc791203b4a19224a0b96471967e487a8f5d1bfd049854c",
+      "bytes": 115
+    },
+    "absent_local_module": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_local_module.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "30e9dd95b3c569e4c99f608130c310b9b4390d57",
+      "sha256": "46a90e42ba52ae8e5ccdfda7a5ca815eeac16376ae3361085146aad3799683fe",
+      "bytes": 83
+    },
+    "present_local_module": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/present_local_module.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "e5e9026ee5db11d27bfb111ee2091fec5eb663a3",
+      "sha256": "43b0d7d317b13a45d37ec3d9dff686c774fd5c1c1237e1849fc2b019114b7675",
+      "bytes": 119
+    },
+    "absent_functor_parameter": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_functor_parameter.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "2477a64e7cf0acb09659d45f92735ed4669e02ce",
+      "sha256": "02209db40a729d647896da972c4e8a89b06ba5e10daf65eac0ee46b7dab2fa4e",
+      "bytes": 111
+    },
+    "present_functor_parameter": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/present_functor_parameter.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "65cb22f2ef8e69b2accb57d87043c278fef49bf5",
+      "sha256": "b3308f53bf8bc19d1568cef0cbd6117c6f654e0bf8d6a9747c22027701150046",
+      "bytes": 147
+    },
+    "absent_open_export": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_open_export.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "791daa0d563e2ea55eb3759e688c65c3f071f592",
+      "sha256": "061c5729165439be9e4131e5c1f3566cee0f1566d75b0a5c04692f2d1da39659",
+      "bytes": 127
+    },
+    "present_open_export": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/present_open_export.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "c714327517e736b6c0136701f72b39a67eb73aa9",
+      "sha256": "37230fbf16efaff09da3059652344d1b51a8f0a96d686102c9c3c275a3543f9a",
+      "bytes": 131
+    },
+    "absent_hidden_member": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_hidden_member.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "0cd7614779cf458e56d0d332b00c1f55a6699225",
+      "sha256": "68f61359c983413f9cc1a97af0c9679a84d92edf2c77f40a537379ff1dddbf6b",
+      "bytes": 193
+    },
+    "present_hidden_member": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/present_hidden_member.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "9f26ede1d90a8b1cd07f608be5b9b5f259522963",
+      "sha256": "d2bf30fde8b3a5825bbaddff9e084aeb4e39f13094f04d9d6906e9ae0b414e18",
+      "bytes": 211
+    },
+    "absent_later_instance_variable": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_later_instance_variable.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "056f44ce18c9e6b449dd810b1763469016a07264",
+      "sha256": "bac5f9ebc4cdd2f7afb5a371f017abb2226d5939104dbe369ea6e79ea0b2a77d",
+      "bytes": 634
+    },
+    "class_scopes": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/class_scopes.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "57024c47890c5534730dbb9984936a8893af1f8d",
+      "sha256": "5a676de922d12100d421a4b965e7c066b2eba1e8d1da70a0c6bcba83569b94b8",
+      "bytes": 634
+    },
+    "absent_field_self": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/absent_field_self.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "1e028f4b09db4c8d5973c02936f698d2922cddd3",
+      "sha256": "3c55f56267ea508ff5b90279a9074bada1d16fd2b47e1f317e25f5770e7e6994",
+      "bytes": 66
+    },
+    "present_initializer_self": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/present_initializer_self.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "c6adca6e773ff8a9e3c1165ce4bfa45ee81de4f7",
+      "sha256": "5df2edfcf7e1bc26ee2ee3ab51a7eb81c649253dca27e27bc2024d3fa060330c",
+      "bytes": 73
+    },
+    "compiler_environments": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_compiler_environments.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "5e61841912a543e6fdbde4d1adb08272f63b3027",
+      "sha256": "c8439f0f063f7070aede645ff13e0b482dd23176e9234963a75f96f199c72818",
+      "bytes": 7427
+    },
+    "pattern_additions": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/pattern_additions.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "b8512c11cbea5a5e109fd8d9ac4f654c154b18e0",
+      "sha256": "161a51cd39f6707f60b0d141a30015b68b1aaf78f6fb2c3cf86be8f8b22ae85f",
+      "bytes": 410
+    },
+    "pattern_matrix": {
+      "repo_path": "test/family/host_evidence/syntax/pattern_matrix.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "a8532729f5998c1ed962ac45d948e36dd6d04f0f",
+      "sha256": "a38028f35be7484e506185b41cc5321dc540ddc55c6c3fd7e17c269ca3a7ac4e",
+      "bytes": 1137
+    },
+    "pattern_unpack_use": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/pattern_unpack_use.ml",
+      "git_mode": "100644",
+      "git_oid": "58fcba0dd13dbe3200877b7f9e40bc516096fbe5",
+      "sha256": "416489f086a4348a88f54a74ebcc6ec855be5845e00568f7f2b476fb83eea5fb",
+      "bytes": 232,
+      "role": "source"
+    },
+    "predefined_catalogue": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_predefined_catalogue.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "5a2a843890ea5261182699b881fbcc049689771f",
+      "sha256": "51994887be0c8452761b86abdd52d30f8c4ab92291b232e18d2eed7457a1c681",
+      "bytes": 22919
+    },
+    "predefined_controls": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/predefined_controls.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "c244e2c12b435a3e049c087d3c818ec28c024dc9",
+      "sha256": "08a3007ddc666737432816575495a97f4ae7c03118f4ad7b5102fb7014625ecd",
+      "bytes": 520
+    },
+    "predefined_no_stdlib": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/predefined_no_stdlib.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "5b77e65df4acd968697bb6e2e40bd3db2b55146c",
+      "sha256": "5a299dfba370ed900257a7f65bc692a3bb8a2287192761c9a0ac273298d7e0fc",
+      "bytes": 62
+    },
+    "pattern_scope_leaks": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/pattern_scope_leaks.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "826bc6c42c31b55ca0ad00a317d9817de27a810f",
+      "sha256": "605ae14fbc93e19d4142dfadcf9b1ea0b3ea64c07639f767e70e8b0e924881ba",
+      "bytes": 454
+    },
+    "blocker_pattern": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/blocker_pattern.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "271e2a9bc6ff71300ad2c7a9335056c8c6afca1a",
+      "sha256": "0ef1cd818f246c1a17fd9280a03943a27452fb81fdb9d3f03b2a66184920daf3",
+      "bytes": 41
+    },
+    "pattern_matrix_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_matrix_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "6720f882df3381f49a49136b44b156b17d85eec3",
+      "sha256": "185d2b1cbc295ad37b212f4902cf56a9c58bca146b82fc525980db9d0608a86c",
+      "bytes": 436124
+    },
+    "pattern_additions_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_additions_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "8b1e11bced46b0b28413cebe83135c801a60bdb5",
+      "sha256": "e00d1b953188e0c73ca929ef054d657da39b09c71b754ab87a8939ac3509e38e",
+      "bytes": 124672
+    },
+    "pattern_unpack_use_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_unpack_use_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "f965420726a24fa199946f79d68750c71a6732e1",
+      "sha256": "0dbe7dec571965dd8195afe354808d57134f296b6b3df224d00ff07de526c4b5",
+      "bytes": 50194
+    },
+    "pattern_scope_leaks_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_scope_leaks_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "5d75be7189a23739f7372b19dee7c25900e0779e",
+      "sha256": "0735202bb9fc0f2d9780ddd749c191dcf3da32c26946a66f42f40b1ed7292c1c",
+      "bytes": 116472
+    },
+    "pattern_blocker_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_blocker_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "b3d591845d0079544fce6fb744def45250539125",
+      "sha256": "36ddf24e15c018792904ff33175dba630f722a5fe3e87f3c1fd89c8935185e71",
+      "bytes": 4169
+    },
+    "predefined_shadow": {
+      "repo_path": "test/family/host_evidence/h1_contract/syntax/predefined_shadow.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "239cc3c4e4d539aff818830841dd77b7a450863d",
+      "sha256": "8da8e1155aa2f8e9bba04896fa18d00ed92726ad50a1bdfbd45fb0399d97b2e3",
+      "bytes": 168
+    },
+    "predefined_shadow_decisions": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_predefined_shadow_decisions.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "9c538072999673d90f97b2ca6fc026cdeddacf73",
+      "sha256": "2d4d93cfa6523779cfbd8c89cb082163cf40c4fd7c30581c43fafbd749573e19",
+      "bytes": 46513
+    },
+    "negative_patterns": {
+      "repo_path": "test/family/host_evidence/syntax/negative_patterns.ml",
+      "role": "source",
+      "git_mode": "100644",
+      "git_oid": "7581c057331acbd8bcada24075af3098b3072abe",
+      "sha256": "681a7dfe1f63916895cd5e1be318a714df436aacfbff2813c8f147b801fb5d3a",
+      "bytes": 24
+    },
+    "pattern_refusal": {
+      "repo_path": "test/family/host_evidence/h1_contract/stage2_pattern_refusal.json",
+      "role": "witness",
+      "git_mode": "100644",
+      "git_oid": "92168b4d5f3519f59cba5eb031d7e8eca976b7c7",
+      "sha256": "e168ab7aeb95ed1ec2f4f526a828526fe92033722cdb5e9c7c9c6be4572b612a",
+      "bytes": 215
+    }
+  },
+  "imports": {
+    "Stdlib": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib.mli",
+        "sha256": "fe7f39e646a1c661b8bb561d972f98ab153475450215e7ef347da651e4f48840",
+        "bytes": 55265,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib.cmi",
+        "sha256": "2573f3320c96b1c56fd6f1f0635e518a6d3c5b64bb1f14b788eba0a790d02784",
+        "bytes": 37997,
+        "mode": "100644"
+      }
+    },
+    "Map": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/map.mli",
+        "sha256": "84e328ec4d0441f3d42cf28e3d0ad98c50cd85a4243d6668a8b0f8e56af50cc3",
+        "bytes": 15184,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Map.cmi",
+        "sha256": "431595041be37ba96caaf6960c870f3c4f03a0cfdf850beb128eb602e6763a7c",
+        "bytes": 14083,
+        "mode": "100644"
+      }
+    },
+    "Set": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/set.mli",
+        "sha256": "df21618343cef60d9d1c3853aa24770c0fcbccfb993fc7de1518d1fae632e1dc",
+        "bytes": 12099,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Set.cmi",
+        "sha256": "bf47c4aa3515f6ca4ff9989894a1763d8223e667e50e19cacf469e077c4e8c2e",
+        "bytes": 10825,
+        "mode": "100644"
+      }
+    },
+    "String": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/string.mli",
+        "sha256": "a98dd0b675ba221e9380fc1700eb4646a0f3111de99d54a38d441170a1e0dc88",
+        "bytes": 17405,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__String.cmi",
+        "sha256": "f37663eb690814a65bf38ab645247176a575f586ae94a2899172f02a5d378b04",
+        "bytes": 10050,
+        "mode": "100644"
+      }
+    },
+    "Int": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/int.mli",
+        "sha256": "79213c47e72ff62b600da02d45698975d67baee4720eb8febce7f13508c12192",
+        "bytes": 6176,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Int.cmi",
+        "sha256": "7dbf89c4c031a59f9237cba68c01756fa3cd038bf462d6bd6f4a294d75af6e65",
+        "bytes": 3698,
+        "mode": "100644"
+      }
+    },
+    "Effect": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/effect.mli",
+        "sha256": "9d832882a1f344698bcaef53e5727b370a5b859cab666ad915b950734c6fe6d7",
+        "bytes": 5791,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Effect.cmi",
+        "sha256": "651a43c99399a53801529979e88ee0823a103c8be6b42a572eba59920f2baab0",
+        "bytes": 4096,
+        "mode": "100644"
+      }
+    },
+    "List": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/list.mli",
+        "sha256": "c7f15edf8bafb77a1d2d02e98ee669a1b4ed075aca54fee3641e0b06aad56b24",
+        "bytes": 18017,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__List.cmi",
+        "sha256": "fdb911033b989bf97baed43931fd4dfb186ae898250f6b18ab27ce52ba129be9",
+        "bytes": 12062,
+        "mode": "100644"
+      }
+    }
+  },
+  "toolchain": {
+    "version": "5.3.0",
+    "ocamlc": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlc.opt",
+      "sha256": "408bd95ba711df05007179fef9e303fc09ea9eb05708501d88b97d6250af3035",
+      "bytes": 10970224,
+      "mode": "100755"
+    },
+    "parsetree": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/compiler-libs/parsetree.mli",
+      "sha256": "588608e68c4e1828463ef90f312231ceedf98b3703cedf41598ac766841d8133",
+      "bytes": 42021,
+      "mode": "100644"
+    },
+    "typedtree": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/compiler-libs/typedtree.mli",
+      "sha256": "064a6146c5ac908ad6f335784634f394fd21ff0601029a42f2a1fc3ad5b30458",
+      "bytes": 29316,
+      "mode": "100644"
+    },
+    "compiler_library": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/compiler-libs/ocamlcommon.cma",
+      "sha256": "57f79f16ab4ed378d5ef571730ed11c7b8fbf53d7f40641da81acba0032ece53",
+      "bytes": 20205029,
+      "mode": "100644"
+    },
+    "ocamlrun": {
+      "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlrun",
+      "sha256": "2b7b92e926d40101b5c12fe41256f143ee73c03fc84aba016f6371627a9054d1",
+      "bytes": 412912,
+      "mode": "100755"
+    }
+  },
+  "fixtures": {
+    "scope": {
+      "source": "scope",
+      "witness": "scope_decisions",
+      "mode": "typed"
+    },
+    "defaults": {
+      "source": "defaults",
+      "witness": "defaults_decisions",
+      "mode": "typed"
+    },
+    "letop": {
+      "source": "letop",
+      "witness": "letop_decisions",
+      "mode": "typed"
+    },
+    "cases": {
+      "source": "cases",
+      "witness": "case_decisions",
+      "mode": "typed"
+    },
+    "pattern_matrix": {
+      "source": "pattern_matrix",
+      "witness": "pattern_matrix_decisions",
+      "mode": "patterns"
+    },
+    "pattern_additions": {
+      "source": "pattern_additions",
+      "witness": "pattern_additions_decisions",
+      "mode": "patterns"
+    },
+    "pattern_unpack_use": {
+      "source": "pattern_unpack_use",
+      "witness": "pattern_unpack_use_decisions",
+      "mode": "patterns"
+    },
+    "pattern_scope_leaks": {
+      "source": "pattern_scope_leaks",
+      "witness": "pattern_scope_leaks_decisions",
+      "mode": "patterns"
+    },
+    "pattern_blocker": {
+      "source": "blocker_pattern",
+      "witness": "pattern_blocker_decisions",
+      "mode": "pattern_blocker"
+    },
+    "predefined_shadow": {
+      "source": "predefined_shadow",
+      "witness": "predefined_shadow_decisions",
+      "mode": "identity_patterns"
+    }
+  },
+  "support_units": {
+    "CamlinternalFormatBasics": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/camlinternalFormatBasics.mli",
+        "sha256": "7e4e42593b1778350d81905499c3536045af4c0f1a723daee9467c3b0b6a7db3",
+        "bytes": 14014,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/camlinternalFormatBasics.cmi",
+        "sha256": "8b053dec6bba1689dfea926eb80b279b44561f7d1d1f9fcc1dc3ba236ccd4993",
+        "bytes": 23446,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Either": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/either.mli",
+        "sha256": "4c3a710b7d4bf8f81f798b440b2f58143601ab5c8a4271cd810c395ed9388a4d",
+        "bytes": 4803,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Either.cmi",
+        "sha256": "3caa0b7068cd1e5ce0186591a55f582a1ab558c0aba0c95f8902573d955a878c",
+        "bytes": 2817,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Int32": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/int32.mli",
+        "sha256": "73c9c236696e579e83160cd300a49faa47ca79776d75ae2872ebcb5af3b92d70",
+        "bytes": 9032,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Int32.cmi",
+        "sha256": "21ad5a0c2437b333cfa9955b9b86c035539ba5cc04d14a7208a2d38d88094a29",
+        "bytes": 5656,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Obj": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/obj.mli",
+        "sha256": "76ce3eafe743107bee62331ba6c60e844089e55eef23f5dce2b584a8ed20d4e3",
+        "bytes": 4597,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Obj.cmi",
+        "sha256": "d99a9f871eda4a2efad6ae2261c1b527508dcaea2df482a689c52aeb44c976ea",
+        "bytes": 6673,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Printexc": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/printexc.mli",
+        "sha256": "8b955885530b1ceb2d6eef5ed6ed3e8efc3399d1cd4fb73e560907accf8a157c",
+        "bytes": 14802,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Printexc.cmi",
+        "sha256": "c3758bbe4d1c0ca01086b6f59e162c9fddfd4ad52a7bb908b194d12002b90d4d",
+        "bytes": 5375,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Seq": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/seq.mli",
+        "sha256": "e15fec54db98f9a758cb146a1f6ca30feda2e8a638d625bce11fb455f07957fa",
+        "bytes": 28021,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Seq.cmi",
+        "sha256": "3b20b0eb31f1916772ee0438aa1a5ff138ad532788cf97427a11d2c8414d47d0",
+        "bytes": 10181,
+        "mode": "100644"
+      }
+    },
+    "Stdlib__Uchar": {
+      "mli": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/uchar.mli",
+        "sha256": "372a3b2d8e2c4d992a9147c4b4e05125667dca6d70152768a55038b746a45ee4",
+        "bytes": 5189,
+        "mode": "100644"
+      },
+      "cmi": {
+        "path": "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/lib/ocaml/stdlib__Uchar.cmi",
+        "sha256": "a3f5d3228d2b229bad48fe66753851ee6d9ab885847c166c158674a43e2dd856",
+        "bytes": 2799,
+        "mode": "100644"
+      }
+    }
+  }
+}

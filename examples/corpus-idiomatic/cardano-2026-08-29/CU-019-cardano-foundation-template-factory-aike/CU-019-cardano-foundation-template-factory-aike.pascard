@@ -1,0 +1,66 @@
+(** Family CU-019 factory: stateful product factory (Cardano Foundation
+    Aiken template, Plutus V3 era, spend validator) under the locked
+    PasCard surface. RECORDED GAP — the unit refuses at check time with
+    a located diagnostic and ships no artifact.
+
+    The source factory holds a FACTORY_MARKER NFT in its spent UTxO and
+    authorises exactly one transition, CreateProduct: the owner must be
+    a transaction signatory, the marker must carry over into exactly one
+    continuing output at the same address, exactly one product token
+    (policy and asset name carried by the redeemer) is minted, and the
+    inline datum products list grows by that policy. The Aiken else
+    branch, which fails every other purpose, is the purpose pinning of
+    this rendering.
+
+    Why no artifact: the exactly-one-product mint guard is inexpressible.
+    The product policy and asset name ride the redeemer, but the mint
+    legs' policy slot is a key slot (ADDENDUM 8(2)): only a validated
+    56-hex constructor or a declared 28-byte const is accepted — a
+    redeemer-carried policy is a located PASC-EP-E008 refusal, and the
+    real policy is a validator parameter unknown at authoring, so no
+    honest const can name it. MintsExactlyOne additionally needs a
+    Minting purpose cast (ADDENDUM 6(3)), unusable in this Spending
+    validator. The marker checks (input value, exactly-one continuing
+    output), the datum growth check, and the CreateProduct redeemer tag
+    likewise have no expressible form (no input-value inspection, no
+    output scan/count, no list fields, no single-constructor dispatch).
+    The owner is a validator parameter in the source with no literal
+    anywhere in it, so the const below is a 56-zero instantiation
+    placeholder (PAS-08/FC01-refund form), not a value taken from the
+    source; the marker policy parameter is likewise not representable.
+    An owner-signed spend with no mint, or minting quantity 2, is
+    rejected by the source; the r22 rewrite accepted both (fail-open).
+    Rather than ship that fail-open, this unit records the gap: the
+    expressible owner-signature guard is kept, and the honest mint-guard
+    attempt below refuses at check time with the key-slot diagnostic,
+    so `pascard check` and `pascard compile` (default and -O1) exit 1
+    with no artifact. `pascard parse` still exits 0.
+
+    unit-id: CU-019-cardano-foundation-template-factory-aike
+    corpus-row: CC-0019
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: factory/onchain/aiken/validators/factory.ak
+    source-sha256: da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cu-019-pascard
+    reviewer: queued *)
+
+program CardanoFoundationTemplateFactory;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  owner: PaymentKeyHash = PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+var
+  SpendScript: PlutusV3.SpendingScript;
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SignedBy(ctx.TxInfo, owner));
+  require(MintsAssetExactly(ctx.TxInfo, ctx.Redeemer, ctx.Redeemer, 1));
+  accept
+end.

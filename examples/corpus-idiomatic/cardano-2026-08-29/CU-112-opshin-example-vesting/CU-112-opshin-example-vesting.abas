@@ -1,0 +1,63 @@
+' RECORDED GAP (lane 99 r32 B5): the source datum's encoder tag (probe ABA-03-bare-datum.abas) has no
+' declaration route on the locked surface (probe ABA-03-bare-datum.abas).
+' unit-id: CU-112-opshin-example-vesting
+' corpus-row: CC-0112
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/vesting.py
+' source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cu-112-adabasic
+' reviewer: queued
+CONTRACT FamilyOpshinVesting
+TARGET PlutusV3
+
+' The source vesting validator (vesting.py:31-37) resolves the datum of
+' its own spent UTxO and checks two legs: the beneficiary signed
+' (vesting.py:36, 'beneficiary's signature missing') and the deadline
+' passed (vesting.py:37, 'deadline not reached', via
+' contains(make_from(deadline), valid_range)). The source carries no
+' redeemer. Its VestingParams encoder (vesting.py:5-8, derived per
+' opshin/type_inference.py:1877-1884 and pycardano plutus.py:541-555)
+' emits Constr tag 1441327542, and the source reads datum fields
+' tag-blind (vesting.py:31-37), so the original accepts tags 0, 1 and
+' 1441327542 alike — every encoder-shaped original accept carries tag
+' 1441327542.
+'
+' The r30-r31 PARTIAL twin below decoded only tag-0 Constr records
+' through the USES module: it rejected all 8 encoder-shaped original
+' accepts (inline and by-hash datum, Constr 0/1/2 and integer redeemers,
+' open lower bounds) plus the tag-1 row, so the PARTIAL record is
+' withdrawn. The locked DIM decodes only tag-0 Constr records through
+' USES modules; a source-declared datum type (probe
+' ABA-03-constr-tag.abas pins the refused shape) has no checked
+' lowering; the declaration below is refused with [ABAS-E2279] at
+' the DIM line. Do
+' not "fix" this by deleting the DIM or by retreating to the tag-0
+' twin: a datum-blind validator would accept spends over datums the
+' source rejects, and the tag-0 twin rejects the 9 non-tag-0 original
+' accepts (8 encoder-shaped + 1 tag-1; lane 99 r33 B3 recount).
+'
+' Net acceptance relation: RECORDED GAP — this unit ships no artifact
+' and claims no acceptance. Every original-shaped accept is unreached,
+' rejected at the DIM below.
+TYPE VestingParams AS CONSTR 1441327542 (Beneficiary AS PaymentKeyHash, Deadline AS Integer)
+
+VALIDATOR Claim
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingParams = Ctx.Datum
+
+    ' Unreached policy attempt (the withdrawn twin's legs, kept to show
+    ' the intended checks): the beneficiary signs, and the deadline has
+    ' passed (Ctx.ValidityStart at or after the datum deadline, the
+    ' locked spelling of the source's interval containment for finite
+    ' closed lower bounds).
+    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,76 @@
+(** CU-139 plutus-apps use-case SimpleEscrow (currency-exchange escrow,
+    spending purpose) PARTIAL rewrite. The Refund arm (SimpleEscrow.hs:119-123
+    123). Kept exact — the payee signs and (deadline - 1) is before the
+    validity range, i.e. the range lower bound sits at or after the
+    deadline — over the EscrowParams datum at its wire width
+    [payee, paying, expecting, deadline] (SimpleEscrow.hs:48-58,
+    unstableMakeIsData field order kept). The paying and expecting fields
+    (Value maps on the wire) are unread and carry scalar placeholder types
+    that are never decoded. The Redeem arm (SimpleEscrow.hs:112-118: the
+    valuePaidTo payee `geq` the multi-asset expecting Value) is dropped
+    fail-closed (no case branch): no full multi-asset Value comparison
+    ships on this surface. The source Action order Redeem=0/Refund=1 is
+    preserved (SimpleEscrow.hs:67-68), so Refund stays Constr 1; the final
+    source catch-all over other constructors is the case exhaustiveness. A
+    non-spending purpose fails the SpendingScript cast. The off-chain
+    endpoints lock/redeem/refund (SimpleEscrow.hs:130-182) are wallet/PAB
+    host effects, not on-chain policy: none is translated.
+
+    unit-id: CU-139-plutus-apps-use-case-simple-escrow
+    corpus-row: CC-0139
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs
+    source-sha256: 04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-24
+    lane: w2-cu-139-pascard
+    reviewer: queued
+    lane l88 r27 (RECORDED GAP, superseded r32): the pre-r27 form was
+    value-proven fail-open (a late redeem accepted on payment alone); the
+    unit refused with the located unknown-predicate diagnostic and shipped
+    no artifact.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
+    — the Refund arm is exact (SignedBy(payee) with StartsAtOrAfter the
+    deadline; rows acc-refund-at-deadline, acc-refund-after-deadline-bounded,
+    rej-refund-one-tick-early, rej-refund-no-lower, rej-refund-wrong-signer,
+    rej-redeem-unpaid, rej-redeemer-constr2, rej-mint-purpose-twin agree
+    with the source); the Redeem arm is dropped fail-closed (row
+    FAILCLOSED-redeem-paid-before-deadline: source accepts, artifact rejects;
+    DISCLOSED-refund-malformed-unread-paying documents the unread-Value accept-more).
+    Battery r32-batteries/CU-139.json (pinned pluc, default and -O1). Disclosure:
+    Redeem dropped; the unread Value fields accept malformed data
+    (DISCLOSED-DIFF: a non-Value paying/expecting shape the typed V2
+    decode rejects still binds here).
+*)
+program PlutusAppsUseCaseSimpleEscrow;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  EscrowParams = record
+    payee: PaymentKeyHash;
+    paying: Integer;
+    expecting: Integer;
+    deadline: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: EscrowParams;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as EscrowParams;
+  case ctx.Redeemer of
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.payee));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      accept;
+  end;
+end.

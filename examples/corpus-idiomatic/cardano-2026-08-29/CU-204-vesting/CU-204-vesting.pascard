@@ -1,0 +1,120 @@
+(** CU-204 vesting (lley154/helios-examples, Helios validator
+    "vesting", vesting.hl:1) under the locked PasCard surface,
+    route-register shell 2 of style-guide PAS-17 (params before purpose,
+    no era clause; CU-041/CU-112/CU-039 precedent). Source policy: the
+    creator locks funds at the script address; datum Datum
+    {creator, beneficiary, deadline} (vesting.hl:3-7) as declared. It
+    is carried as the VestingDatum record in source field order; redeemer enum Redeemer
+    {Cancel, Claim} (vesting.hl:9-12) kept in source constructor order as
+    (Cancel, Claim) so wire positions 0/1 keep their own policies
+    (PAS-18). The source defines Now: Time from tx.time_range.start (vesting.hl:16).
+
+    Expressed. Claim arm expressible-subset faithful: the source demands
+    now > deadline (vesting.hl:28), a strict > on the validity lower
+    bound, spelled StartsAfter per the by-helper rule (PAS-16: a raw
+    strict lower-bound compare reduces to F > t, the CU-005/CU-041 strict
+    precedent; corroborated by the corpus's cardano-foundation vesting
+    off-chain drivers, meshjs vesting.ts:216-219 "invalidBefore strictly
+    after lockShortSlot" with lockShortSlot + 1), plus SignedBy(beneficiary)
+    via is_signed_by (vesting.hl:31), in source trace order. The pycardano
+    bound must be strictly after (vesting.py:452,474). The repo's own tx builders
+    set wall-clock validity
+    windows unrelated to the datum deadline (pages/index.tsx:384-385 Claim
+    / :471-472 Cancel: validFrom(now − 5 min), validTo(now + 2 h), written
+    as closed-finite bounds by the vendored helios.js toValidTimeRangeData,
+    :32715-32727); pages/api/vesting.ts only serves the source file and
+    src/deploy-vesting.js only computes the validator hash. The
+    deadline-boundary ground is therefore the on-chain comparisons alone.
+
+    Capability gap (recorded, not silenced). Cancel demands now < deadline
+    (vesting.hl:19-21), the validity start strictly BEFORE the deadline: this
+    surface evidences only StartsAtOrAfter/StartsAfter lower-bound
+    at/after forms and no before-form, and no not/boolean operators exist
+    to invert an at/after form (PAS-15(11)) — a new PAS-15 gap item. The
+    Cancel branch translates its expressible subset, SignedBy(creator)
+    (vesting.hl:19-24), and stays in source order so Claim keeps wire
+    position 1 (PAS-18; CU-005 precedent).
+
+    Net acceptance relation of the retired compiling form against the
+    source: strictly weaker. The Claim arm was exact on every
+    ledger-reachable bound class (NegInf and closed-finite); the synthetic
+    open-finite class diverged one tick weaker, as recorded by the sibling
+    languages. The Cancel arm accepted a creator-signed cancel at any
+    validity start, including starts at or after the deadline that the
+    source rejects; nothing the source accepts was rejected there. The
+    current unit ships no artifact (RECORDED GAP below), so the net
+    relation is liveness-only.
+
+    The .trace("VS…") wrappers (vesting.hl:21,24,28,31) are Helios debug
+    annotations around the same booleans, not on-chain policy; dropped. A
+    false main return is implicit in a failed require (no reject
+    statement, PAS-15(4)); the exhaustive case covers both declared
+    constructors. creator/beneficiary are the source PubKeyHash fields as
+    PaymentKeyHash; deadline keeps the source Time (POSIX time) in an
+    Integer field by the stale convention (the retired wording denied a
+    PosixTime type (retired form, superseded r32); PosixTime is in the
+    locked vocabulary; no unit conversion).
+    The source states no value, output, or mint constraint; none is added.
+
+    unit-id: CU-204-vesting
+    corpus-row: CC-0204
+    source-repo: lley154/helios-examples
+    source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+    source-path: vesting/contracts/vesting.hl
+    source-sha256: 035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-204-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch E4): the Cancel arm accepts creator-signed cancels at any validity start, including at or past the deadline; Value-proven by r27
+    battery CU-204.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-204.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-204.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
+program Vesting;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingDatum = record
+    creator: PaymentKeyHash;
+    beneficiary: PaymentKeyHash;
+    deadline: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(StartsBefore(ctx.TxInfo.Validity, D.deadline));
+      require(SignedBy(ctx.TxInfo, D.creator));
+      accept;
+    constr 1:
+      require(StartsAfter(ctx.TxInfo.Validity, D.deadline));
+      require(SignedBy(ctx.TxInfo, D.beneficiary));
+      accept;
+  end;
+end.

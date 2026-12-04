@@ -1,0 +1,25 @@
+# SHA256SUMS — w2-r1 dossier CU-135-plutus-apps-use-case-auction-cardalog
+# Reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider; 2026-09-24 third substitution).
+# All hashes computed by me this session (2026-09-26) with shasum -a 256.
+
+dc4eec8531d36ba245d3543362d6179bcc9f40cdd8d65caba9976dfe83b7d4bc  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.clog
+d46686c99d3568eb531aa6d36ad90ad2cbce8964f686f6abecb18320afe4d020  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/SOURCE.md
+3b63742c50db9edfa693a9fbd25c3988eb0f22dd125406971cf826fc239522a4  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/LIMITATIONS.md
+bfbdd94bf51969b912a911d94e3a2d41f769ef4ffe101fcdf73cbee528c3e47d  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/VERIFICATION.md
+
+3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Auction.hs
+69ce94606a661fa3290eeaca21f3f9ad7d73dc985ffa346a1104704548f72d93  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/LICENSE
+
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+36346eaa4a04dd1cd513b1e76438dd4517496dc3d0bf4adb751a3087b9335d74  lode/language-family/corpus-translation-2026-09-17/waves/W2-selection.md
+
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+
+e35248ae6ea859624bf42b17b1faf23dbde7743e06bc7f7b36c0f0b2c4a03aa6  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.clog
+54f63a407be579e9bd2e33ecdd46e5cc529a35ef98af7bf6f6069f77023f6fdb  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.clog
+62a03fe1f1403f6d49bed0955ed61a7153d6b8b261b55acd55bf51faf43d490a  examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.clog

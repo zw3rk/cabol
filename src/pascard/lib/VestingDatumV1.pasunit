@@ -1,0 +1,15 @@
+unit VestingDatumV1;
+interface
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+  AttemptCount = 0 .. 100;
+  AuthorizerIndex = 0 .. 2;
+  Authorizers = record
+    count: 0 .. 3;
+    items: array[AuthorizerIndex] of PaymentKeyHash;
+  end;
+implementation
+end.

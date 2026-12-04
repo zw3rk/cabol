@@ -1,0 +1,12 @@
+{
+  "id": "bank-00-core-invariant",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_00_core_invariant_overdraw_defect.cabol",
+  "cabolHash": "586a90d7cd613c564e144887244edaf2f18360009a9793f0d1e115fb5916488c",
+  "wallClockSeconds": 1782.0,
+  "logDigest": "beecdf4e5db55291648310a3ea90d23af42c83d5448a94754da5f5d17a76d08e",
+  "digest": "beecdf4e5db55291648310a3ea90d23af42c83d5448a94754da5f5d17a76d08e",
+  "recordedAt": "2026-07-30T11:04:19Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:19Z",
+  "formalMethodsOnly": true
+}

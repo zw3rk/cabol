@@ -1,0 +1,16 @@
+{
+ "unit": "CU-104-opshin-example-lp-minting-policy",
+ "corpus_row": "CC-0104",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/lp_minting_policy.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; per-name pool-NFT backing loop :29-31, purpose gate :24-27"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'EachMintedLpSpendsPoolNft'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "bare-accept fail-open (accepts source-rejected unbacked mints); per-name pool-NFT backing inexpressible; located refusal, no artifact ships"
+}

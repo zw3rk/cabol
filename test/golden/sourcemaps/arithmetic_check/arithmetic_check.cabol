@@ -1,0 +1,43 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ARITHMETIC-CHECK.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-X PIC 9(10).
+       01 WS-Y PIC 9(10).
+       01 WS-Z PIC 9(10).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 CALCULATION-DATUM.
+          15 VAL-X PIC 9(10).
+          15 VAL-Y PIC 9(10).
+          15 VAL-Z PIC 9(10).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    CHECK IF X + Y EQUALS Z. LINKAGE items are read-only
+      *    (CBL-57), so copy them into WORKING-STORAGE first and
+      *    compute on the copies.
+           MOVE VAL-X TO WS-X.
+           MOVE VAL-Y TO WS-Y.
+           MOVE VAL-Z TO WS-Z.
+           IF WS-X + WS-Y = WS-Z
+               MOVE 1 TO WS-X
+           ELSE
+               REJECT BECAUSE "Arithmetic check failed"
+           END-IF.
+      *
+           GO-BACK.
+
+       END CONTRACT ARITHMETIC-CHECK.

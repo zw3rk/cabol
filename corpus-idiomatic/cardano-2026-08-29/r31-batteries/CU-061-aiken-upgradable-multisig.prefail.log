@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-061-aiken-upgradable-multisig.prefail.json
+unit: CU-061-aiken-upgradable-multisig  corpus-row: CC-0061
+oracle: {"repo": "Anastasia-Labs/aiken-upgradable-multisig", "commit": "7cfc472dd01116ad36526ba92ad5d40ff1474458", "path": "validators/multisig.ak", "note": "spend SIGN/UPDATE/REMOVE state machine (multisig.ak:11-41); arms share only the signed_within_threshold conjunct (utils.ak:76-81), token/continuation-output/spending-limit legs dropped (validation.ak:87-100); spending half strictly weaker (karda LIMITATIONS); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_107_12587
+compile o1 exit=0
+  diag: CPS optimizations: 9 substitutions
+row probe-threshold-only  expect=reject
+  why: PROBE fail-open: two of three configured signers meet the threshold so the artifact ACCEPTS; source SIGN rejects: no state-token continuity, no continuation-output datum identity, no spending-limit leg (validation.ak:87-100); teaching outputs carry none of the multisig continuity
+  default=accept o1=accept MISMATCH
+row reject-below-threshold  expect=reject
+  why: source rejects: 1 present signature < threshold 2 (has_enough_signers, utils.ak:56-74); artifact rejects (not enough signatures)
+  default=reject o1=reject OK
+row reject-nobody  expect=reject
+  why: source rejects: no signatures at all; artifact rejects (count 0 >= 2 false)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-threshold-only mismatch (default=accept o1=accept)

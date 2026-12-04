@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Execute CABOL corpus wire-shape batteries (ADDENDUM 16 value evidence).
+
+For each unit in scripts/cabol_corpus_batteries.py: compile the unit's
+.cabol artifact at default and -O1 with the CABOL CLI, apply every battery
+row's ScriptContext with the approved pluc, and compare the observed
+verdict (rc 0 = ACCEPT, rc 6 = REJECT) with the recorded expect_cabol.
+
+Writes <workdir>/battery_results.jsonl, one row per (unit, level, battery):
+  {unit_id, level, battery, kind, expect_original, expect_cabol,
+   verdict, match, uplc_sha256}
+
+Exit 0 when every row matches; exit 1 otherwise (compile failure,
+verdict mismatch, or pluc error all fail).
+
+Usage:
+  python3 scripts/run_cabol_corpus_batteries.py --cabol EXE [--pluc PLUC]
+      [--unit CU-...] [--levels default,O1] [--workdir DIR]
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "scripts"))
+sys.path.insert(0, os.path.join(REPO, "scripts", "cost"))
+import contexts as C  # noqa: E402
+import cabol_corpus_batteries as B  # noqa: E402
+
+APPROVED_PLUC = \
+    "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+CORPUS = os.path.join(REPO, "examples", "corpus-idiomatic",
+                      "cardano-2026-08-29")
+
+
+def run(cmd, timeout=300, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True,
+                          timeout=timeout, **kw)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cabol", default=os.environ.get("CABOL_RELEASE_CLI", ""))
+    ap.add_argument("--pluc", default=os.environ.get("CABOL_PLUC",
+                                                     APPROVED_PLUC))
+    ap.add_argument("--unit", default=None)
+    ap.add_argument("--levels", default="default,O1")
+    ap.add_argument("--workdir", default=None)
+    ap.add_argument("--resume", action="store_true",
+                    help="keep existing rows in battery_results.jsonl and "
+                    "skip (unit, level) pairs already recorded")
+    ap.add_argument("--shard", default=None,
+                    help="run only slice I/N of the unit list (e.g. 2/4); "
+                    "shards partition the sorted units deterministically so "
+                    "the Makefile can give each shard its own outer "
+                    "timeout instead of one 3000s budget for all 153 units")
+    ap.add_argument("--compile-timeout", type=int, default=1700,
+                    help="per-unit compile timeout in seconds (CU-132 "
+                    "needs ~1500s even at the base commit)")
+    ap.add_argument("--pluc-timeout", type=int, default=300,
+                    help="per-row pluc timeout in seconds")
+    args = ap.parse_args()
+    if args.shard is not None:
+        try:
+            idx, num = (int(x) for x in args.shard.split("/"))
+        except ValueError:
+            print("FAIL bad --shard (want I/N): " + args.shard)
+            return 2
+        if not 1 <= idx <= num:
+            print("FAIL bad --shard (want 1 <= I <= N): " + args.shard)
+            return 2
+    if not args.cabol or not os.path.isfile(args.cabol):
+        print("FAIL need --cabol exe (run make test-cabol-corpus-records)")
+        return 2
+    levels = [l.strip() for l in args.levels.split(",") if l.strip()]
+    workdir = args.workdir or os.path.join(REPO, "_build",
+                                           "cabol-corpus-batteries")
+    os.makedirs(workdir, exist_ok=True)
+    units = sorted(B.BATTERIES)
+    if args.unit:
+        if args.unit not in B.BATTERIES:
+            print("unknown battery unit " + args.unit)
+            return 2
+        units = [args.unit]
+    elif args.shard is not None:
+        units = [u for i, u in enumerate(units) if i % num == idx - 1]
+        print("shard %d/%d: %d units" % (idx, num, len(units)))
+
+    out_path = os.path.join(workdir, "battery_results.jsonl")
+    done = set()
+    if args.resume and os.path.isfile(out_path):
+        with open(out_path) as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                done.add((r.get("unit_id"), r.get("level")))
+    failures = []
+    n_rows = 0
+    mode = "a" if args.resume else "w"
+    with open(out_path, mode) as out:
+        for uid in units:
+            artifact = os.path.join(CORPUS, uid, uid + ".cabol")
+            if not os.path.isfile(artifact):
+                for r in B.BATTERIES[uid]:
+                    for level in levels:
+                        if (uid, level) in done:
+                            continue
+                        out.write(json.dumps(
+                            {"battery": r["battery"], "error":
+                             "artifact-missing", "expect_cabol":
+                             r["expect_cabol"], "expect_original":
+                             r["expect_original"], "kind": r["kind"],
+                             "level": level, "match": False,
+                             "unit_id": uid, "verdict": "ERROR"}) + "\n")
+                        failures.append(uid + ": artifact missing")
+                continue
+            for level in levels:
+                if (uid, level) in done:
+                    continue
+                uplc = os.path.join(workdir, uid + "." + level + ".uplc")
+                cmd = [args.cabol, "compile", artifact, "-o", uplc]
+                if level != "default":
+                    cmd += ["-O", level.lstrip("O")]
+                try:
+                    # Big validators need minutes under a contended
+                    # host; a timeout is recorded evidence, not a crash.
+                    p = run(cmd, timeout=args.compile_timeout)
+                except subprocess.TimeoutExpired:
+                    p = None
+                if p is None or p.returncode != 0:
+                    err = ("compile-timeout" if p is None
+                           else "compile-rc=%d" % p.returncode)
+                    serr = "" if p is None else (p.stderr or "")[:300]
+                    for r in B.BATTERIES[uid]:
+                        out.write(json.dumps(
+                            {"battery": r["battery"], "error": err,
+                             "expect_cabol": r["expect_cabol"],
+                             "expect_original": r["expect_original"],
+                             "kind": r["kind"], "level": level, "match":
+                             False, "stderr": serr,
+                             "unit_id": uid, "verdict": "ERROR"}) + "\n")
+                        failures.append(uid + "@" + level + ": " + err)
+                    # Flush incrementally: a killed run (CU-131/CU-132)
+                    # must keep every finished unit's rows on disk.
+                    out.flush()
+                    os.fsync(out.fileno())
+                    continue
+                sha = hashlib.sha256(open(uplc, "rb").read()).hexdigest()
+                for r in B.BATTERIES[uid]:
+                    n_rows += 1
+                    try:
+                        q = run([args.pluc, "--timeout", "60", uplc,
+                                 "--arg", C.render_arg(r["ctx"])],
+                                timeout=args.pluc_timeout)
+                    except subprocess.TimeoutExpired:
+                        q = None
+                    if q is not None and q.returncode == 0:
+                        verdict = "ACCEPT"
+                    elif q is not None and q.returncode == 6:
+                        verdict = "REJECT"
+                    else:
+                        verdict = "ERROR"
+                    match = (verdict == r["expect_cabol"])
+                    if not match:
+                        failures.append(
+                            uid + "@" + level + "/" + r["battery"] +
+                            ": want " + r["expect_cabol"] + " got " +
+                            verdict)
+                    out.write(json.dumps(
+                        {"battery": r["battery"], "expect_cabol":
+                         r["expect_cabol"], "expect_original":
+                         r["expect_original"], "kind": r["kind"], "level":
+                         level, "match": match, "unit_id": uid,
+                         "uplc_sha256": sha, "verdict": verdict}) + "\n")
+                # Flush incrementally after every unit: a killed run
+                # keeps all finished rows (CU-131 data loss).
+                out.flush()
+                os.fsync(out.fileno())
+    print("rows: %d failures: %d results: %s" % (n_rows, len(failures),
+                                                out_path))
+    for msg in failures[:40]:
+        print("FAIL " + msg)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

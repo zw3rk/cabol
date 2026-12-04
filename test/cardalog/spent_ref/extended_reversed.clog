@@ -1,0 +1,6 @@
+:- module(extended_reversed, [go/1]).
+:- use_module(extra_record).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(go/1).
+go(script_context(_, _, spending_script(_, _))).

@@ -1,0 +1,17 @@
+{
+ "unit": "CU-032-cardano-foundation-template-simple-walle",
+ "corpus_row": "CC-032",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala",
+  "note": "spend gate only; source policy is the owner signature over the native pubkey wallet plus the dropped m-of-n native script (SimpleWalletTransactions.scala); fail-open proven by CU-032.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "datum-relocated owner gate is fail-open: attacker-configured datums accepted where the source wallet demands the owner signature (no validator-parameter form; m-of-n second policy inexpressible); located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-032.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

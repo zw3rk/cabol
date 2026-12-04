@@ -1,0 +1,69 @@
+' unit-id: CU-154-plutus-apps-use-case-vesting
+' corpus-row: CC-0154
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Vesting.hs
+' source-sha256: fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-23
+' lane: w1-cu-154-adabasic
+' reviewer: queued
+
+' Two-tranche vesting (plutus-apps use case Vesting.hs). The validator
+' is parameterized by two tranches -- a POSIX release date and a Value
+' each -- and the owner's payment key hash, all lifted into the script
+' as constants (PlutusTx.makeLift). The source's on-chain datum and
+' redeemer are both unit; this translation relocates the lifted
+' parameters into the decoded datum instead (campaign default,
+' ABA-24(3), CU-148/CU-041 pattern), so a typed VestingParams-shaped
+' datum is required on the spent output where the source decoded unit.
+' The "vest funds" and "retrieve funds" endpoints (with their liveness
+' accounting) are off-chain client code with no on-chain counterpart
+' on this surface.
+
+CONTRACT FamilyPlutusAppsVesting
+TARGET PlutusV3
+USES VestingParamsV1
+
+VALIDATOR Retrieve
+    SPENDING CONTEXT Ctx
+    DIM VestDatum AS VestingParams = Ctx.Datum
+
+    ' Relocated parameter record (Vesting.hs:93-99, makeLift): the
+    ' two tranche dates and the owner payment key hash, flattened
+    ' (Tranche1Date, Tranche2Date, Owner). The tranche amounts are
+    ' multi-asset Values with no locked-surface type (ABA-20); they
+    ' feed only the gapped retention leg and are not carried.
+    '
+    ' Owner signature (Vesting.hs:145, V2.txSignedBy over the lifted
+    ' vestingOwner; Ctx.Signers is that projection). Gate order is
+    ' acceptance-neutral (a conjunction); fixture idiom signs first.
+    ' The source states the policy as "vestingOwner can do with the
+    ' funds what they want": the owner may pay the funds wherever
+    ' they please, subject to the retention leg.
+    REQUIRE VestDatum.Owner IN Ctx.Signers
+
+    ' Tranche availability (Vesting.hs:107-116): a tranche releases
+    ' only when Interval.from its date contains the whole validity
+    ' range -- "the start time of the argument range is after the
+    ' tranche vesting date" (source comment :113-115). That is the
+    ' ABA-21 inclusive >= family on Ctx.ValidityStart (LD-A3 bound
+    ' normalization; CU-112 precedent). When both tranches are
+    ' released, remainingExpected is zero (Vesting.hs:124-140) and
+    ' the retention leg Value.geq (Vesting.hs:134,140) holds for
+    ' every value (pinned Value.hs:485-500 zero-padding), so these
+    ' gates bound exactly the region where the source policy reduces
+    ' to the owner signature. The retention leg itself -- the
+    ' valueLockedBy/ownHash projection and Value merge -- beyond the attested pins that spell (per-asset predicates per probe ABA-20-value-predicate.abas,
+    ' integer operators per probe ABA-20-let-arith.abas; the ownHash-locked projection and Value merge exceed them, ABA-08/ABA-20); outside the fully
+    ' vested region the validator is stronger than the source: the
+    ' source's partial withdrawals between the dates and pre-vest
+    ' full re-locks reject here.
+    REQUIRE Ctx.ValidityStart >= VestDatum.Tranche1Date
+    REQUIRE Ctx.ValidityStart >= VestDatum.Tranche2Date
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

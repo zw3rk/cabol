@@ -1,0 +1,11 @@
+{
+  "format": "cabol-midnight-replay-input",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "LEDGER-READ-ABI",
+  "backendMode": "official-direct-zkir",
+  "circuit": "read_status",
+  "entryArguments": [],
+  "ledgerSnapshots": [],
+  "witnessReturns": []
+}

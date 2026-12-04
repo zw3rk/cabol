@@ -1,0 +1,125 @@
+' RECORDED GAP (lane 99 r24): certifying envelope + index dispatch unobservable (Certifying.hs); the surface refuses the projection below.
+' unit-id: CU-166-plinth-plutarch-comparison-certifying-vo
+' corpus-row: CC-0166
+' source-repo: seungheonoh/plinth-plutarch-comparison
+' source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+' source-path: src/Certifying/Contracts/Certifying.hs
+' source-sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026
+' license: BSD-3-Clause
+' purpose: certifying (the source validator's purpose lies outside spending; the certificate policy is an unshipped REJECT record on a spending shell; nothing ships)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-0166-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 117 (`DIM CertInputs AS Integer = Ctx.Inputs`);
+' the certifying-envelope and index-dispatch legs named there are
+' unspellable per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Certificate (vote delegation) policy of the seungheonoh/
+' plinth-plutarch-comparison repo (mkCertifyingValidator,
+' Certifying.hs:83-90). The first script argument is an integer
+' expiration (pasInt, :85; the repo's own driver suite applies
+' the script as [expiration, ctx] (driver Test/Certifying.hs
+' line 156 as read at authoring, outside the row-pinned file);
+' the invoked certificate rides in the
+' script info (PCertifyingScript, :88) and any non-certifying
+' envelope errors (:90). The policy dispatches on the
+' certificate's constructor index (pcertifyingValidator,
+' :59-77):
+'
+' The policy the source owes (Certifying.hs):
+' - Index 0, stake registration (TxCertRegStaking): accepted
+'   unconditionally (:66; driver :69, :167-168).
+' - Index 1, stake deregistration (TxCertUnRegStaking): accepted
+'   only when the validity interval's lower bound is entirely
+'   after the expiration (pisEntirelyAfter, :30-40): a finite
+'   closed lower bound t requires t > expiration and a finite
+'   open bound t requires t >= expiration (:38); a -infinite
+'   bound fails (:39; driver "unregister_always_range", :177);
+'   a +infinite bound passes (:40). The upper bound is unread
+'   (:33).
+' - Index 2, stake delegation (TxCertDelegStaking), and index
+'   3, registration+delegation (TxCertRegDeleg): field 1 of the
+'   certificate -- the Delegatee -- must be DelegVote
+'   (constructor index 1, :48) whose DRep payload is
+'   DRepAlwaysAbstain (constructor index 1, :49-51)
+'   (pisDelegateToAbstain, :42-53; driver positives :75-81,
+'   negatives :99-143).
+' - Every other certificate index fails (:77; pool, committee,
+'   and resign negatives, driver :121-187).
+'
+' None of that is expressible on this surface. Only SPENDING
+' CONTEXT is sanctioned and the source's purpose lies outside spending
+' (ABA-20), so this file records the owed policy as unshipped REJECT
+' records -- record only; nothing ships (see the
+' lane-99-r27 note above).
+' The certificate -- the policy's selector -- is unobservable:
+' the script-info projection that carries the certifying
+' envelope is unexposed (ABA-08), so the index dispatch (:65-77)
+' cannot be mirrored; the source defines no redeemer
+' constructors at all (the certificate rides in script info),
+' so there is no SELECT CASE ladder to mirror (CU-060/CU-162
+' posture). The delegation legs additionally inspect the
+' certificate's fields as raw Constr data (pasConstr/
+' psndBuiltin/phead, :44-51): raw-Data unpacking and positional
+' field access have no locked-surface spelling (ABA-07); in-file constructor TYPE declarations spell
+' (probe ABA-20-infile-type.abas), but the raw-Data unpacking they would annotate is unattested, so the fields stay unread here.
+'
+' Expressible legs recorded, not rendered (CU-164 pattern): the
+' deregistration leg's content is expressible in isolation --
+' Ctx.ValidityStart (LD-A3) with a strict > reproduces the
+' source's finite arms exactly (closed t yields t against the
+' source's t > expiration; open t yields t+1 against the
+' source's t >= expiration, and t+1 > expiration is t >=
+' expiration) -- but without certificate observability a
+' uniform REQUIRE would reject source-accepted registrations
+' (:66) and accept source-rejected non-abstain delegations
+' (:69-75), changing the policy, so it is not rendered (ABA-22).
+' The source ignores the upper bound (:33) and so does the
+' exposed projection. Deviation: the source passes a +infinite
+' lower bound (:40) where the locked projection rejects
+' infinite bounds (LD-A3) -- a range the repo's own driver
+' never exercises (its ranges are finite intervals, or the
+' always range whose lower bound is -infinite; driver
+' :44-51, :247-251); -infinite fails in both.
+'
+' No USES module is declared: the source defines no spending datum
+' (its purpose lies outside spending). A stand-in datum module would
+' fabricate a construct with no source counterpart (ABA-03),
+' per the CU-085/CU-086/CU-087 posture. The expiration is
+' deployment-time configuration in the script-argument
+' position; the surface offers no parameter construct beyond bounded-scan PARAMETERs (ABA-13-foreach-ok) and no
+' sanctioned constant-literal spelling (FAM-2, ABA-16), and
+' relocating it into a spender-supplied datum would change the
+' policy as above (ABA-24), so it is recorded, not relocated
+' (CU-060/CU-227 precedent).
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above; exercised on a different purpose than
+' the source's certifying boundary). The source accepts a
+' certificate invocation that certifies a stake registration
+' (:66), a stake deregistration whose validity lower bound is
+' entirely after the expiration (:67, :30-40), or a delegation
+' (TxCertDelegStaking / TxCertRegDeleg) whose Delegatee is
+' DelegVote DRepAlwaysAbstain (:69-75, :42-53); it fails every
+' other certificate index (:77) and errors on any non-certifying
+' envelope (:90).
+
+CONTRACT FamilyCertifyingDelegation
+TARGET PlutusV3
+
+VALIDATOR Certifying
+    SPENDING CONTEXT Ctx
+    DIM CertInputs AS Integer = Ctx.Inputs
+
+    ' The certifying envelope, the certificate index dispatch,
+    ' and every policy leg documented above are unspellable
+    ' here; the REJECT below authorizes nothing without them
+    ' (intended record).
+    REJECT "certificate policy cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

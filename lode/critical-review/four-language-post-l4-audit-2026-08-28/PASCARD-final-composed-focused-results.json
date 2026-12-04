@@ -1,0 +1,88 @@
+[
+  {
+    "name": "focused-build",
+    "command": [
+      "timeout",
+      "300",
+      "dune",
+      "build",
+      "-j",
+      "1",
+      "test/pascard/test_pc03_installed_api.exe",
+      "test/pascard/test_installed_elements_client.exe",
+      "test/pascard/test_ox_e10_installed_client.exe",
+      "test/pascard/test_ox_e01_e03_e09_route_consolidation.exe",
+      "test/pascard/test_public_profile_alias.exe",
+      "test/pascard/test_approved_public_routes.exe"
+    ],
+    "exit_code": 0,
+    "seconds": 7.561305999755859,
+    "log": "/private/tmp/pascard-astra-completion-20260908/final-composed-focused-build.log"
+  },
+  {
+    "name": "test_pc03_installed_api",
+    "command": [
+      "timeout",
+      "180",
+      "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_pc03_installed_api.exe"
+    ],
+    "exit_code": 1,
+    "seconds": 4.056829929351807,
+    "log": "/private/tmp/pascard-astra-completion-20260908/final-composed-test_pc03_installed_api.log"
+  },
+  {
+    "name": "test_installed_elements_client",
+    "command": [
+      "timeout",
+      "180",
+      "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_installed_elements_client.exe"
+    ],
+    "exit_code": 0,
+    "seconds": 10.050606966018677,
+    "log": "/private/tmp/pascard-astra-completion-20260908/final-composed-test_installed_elements_client.log"
+  },
+  {
+    "name": "test_ox_e10_installed_client",
+    "command": [
+      "timeout",
+      "180",
+      "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_ox_e10_installed_client.exe"
+    ],
+    "exit_code": 0,
+    "seconds": 3.627329111099243,
+    "log": "/private/tmp/pascard-astra-completion-20260908/final-composed-test_ox_e10_installed_client.log"
+  },
+  {
+    "name": "test_ox_e01_e03_e09_route_consolidation",
+    "command": [
+      "timeout",
+      "180",
+      "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_ox_e01_e03_e09_route_consolidation.exe"
+    ],
+    "exit_code": 0,
+    "seconds": 2.7034430503845215,
+    "log": "/private/tmp/pascard-astra-completion-20260908/final-composed-test_ox_e01_e03_e09_route_consolidation.log"
+  },
+  {
+    "name": "test_public_profile_alias",
+    "command": [
+      "timeout",
+      "180",
+      "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_public_profile_alias.exe"
+    ],
+    "exit_code": 0,
+    "seconds": 3.75020694732666,
+    "log": "/private/tmp/pascard-astra-completion-20260908/final-composed-test_public_profile_alias.log"
+  },
+  {
+    "name": "test_approved_public_routes",
+    "command": [
+      "timeout",
+      "180",
+      "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_approved_public_routes.exe"
+    ],
+    "exit_code": 0,
+    "seconds": 0.6684751510620117,
+    "log": "/private/tmp/pascard-astra-completion-20260908/final-composed-test_approved_public_routes.log"
+  }
+]

@@ -1,0 +1,6 @@
+NOT-PROMOTABLE: valid v3 sample is rejected unless private fixture=True
+FALSE-GREEN route: arbitrary ordered literal accepted as a public route
+FALSE-GREEN Unit review: unrelated implementation lines accepted as parser/consumer
+MISSING: no opposite binding execution path
+NOT-GENERIC: validate_manifest hard-codes 0/16 instead of separate assertion
+manager structured attempt-2 false-green controls: PASS

@@ -1,0 +1,80 @@
+' RECORDED GAP (lane 99 r24): RMint/RBurn legs need tx.mint inspection (plutus_nft.ak:23-46); the surface refuses the projection below.
+' unit-id: CU-095-mesh-nft-minting-machine
+' corpus-row: CC-0095
+' source-repo: MeshJS/mesh
+' source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+' source-path: packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak
+' source-sha256: b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021
+' license: Apache-2.0
+' purpose: minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0095-adabasic
+' reviewer: queued
+
+' Mesh NFT minting machine (MeshJS/mesh, plutus-nft aiken workspace,
+' validator plutus_nft, mint endpoint). A parameterized one-shot
+' minting policy: the validator parameters collection_name (ByteArray)
+' and oracle_nft (PolicyId) fix the collection name prefix and the
+' oracle NFT policy that authorizes each mint. The MintPolarity
+' redeemer picks one of two legs:
+' - RMint: exactly one transaction input carries an asset under the
+'   oracle_nft policy; that input's output datum is inline and decodes
+'   as the oracle datum (count, lovelace_price, fee_address; the
+'   workspace's oracle.ak defines the type, and this policy reads only
+'   count). The count drives the minted asset name: collection_name
+'   ++ " (" ++ the count rendered as bytes ++ ")"; the source tests
+'   show the decimal spelling, e.g. "collection (0)" for count 0.
+'   The transaction must then mint exactly one token: a single entry
+'   of this policy under that computed name with quantity 1 and
+'   nothing else (the pinned tests fail a wrong name, a wrong count,
+'   and a second entry under a different policy).
+' - RBurn: every quantity under this policy in the transaction's mint
+'   map is negative (burn only); other policies are unconstrained
+'   (the pinned tests pass with a second policy burning alongside and
+'   fail any positive quantity under this policy).
+' The source's own fallback for other script purposes is fail.
+'
+' None of that policy is expressible on this locked surface. Only the
+' SPENDING CONTEXT boundary is sanctioned (LD-A3), so the minting
+' purpose itself is the first and largest gap (recorded, not shipped).
+' There is no transaction-input access or scan, no cross-input (probe ABA-08-ctx-inputs.abas)
+' inline-datum read, no bytestring concatenation or count rendering,
+' and no mint census beyond own-policy pins (probe ABA-20-minting-own.abas spells those). The validator parameters have no
+' spelling here either: policy-id literals are unattested (ByteString CONSTs spell per probe ABA-16-const-bytes.abas, FAM-2); the policy
+' keeps its parameters recorded-not-relocated alongside a datum-free policy
+' (the oracle datum belongs to a different input); recorded as a gap.
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 62. Needs
+' source guard per line-1 comment: RMint/RBurn tx.mint inspection unproven; REJECTs unreached, check refuses first.
+CONTRACT FamilyPlutusNftMint
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (MintPolarity, plutus_nft.ak 13-16, declaration order: RMint =
+' Constr 0, RBurn = Constr 1, both nullary). The source is minting;
+' this shell is spending (see header). Arm bodies unchanged.
+TYPE RMint AS CONSTR 0 ()
+TYPE RBurn AS CONSTR 1 ()
+
+VALIDATOR PlutusNft
+    SPENDING CONTEXT Ctx
+    DIM MintedValue AS Integer = Ctx.Mint
+
+    SELECT CASE REDEEMER
+        CASE RMint
+            ' Oracle-count-authorized one-shot mint. Needs input
+            ' scanning for the single oracle-NFT input, its inline
+            ' OracleDatum count, the derived asset name, and an
+            ' exact-one-token check over the whole mint value.
+            REJECT "mint leg cannot be verified on this surface"
+        CASE RBurn
+            ' Policy-scoped burn-only check over the transaction's
+            ' mint map; needs mint value access this surface does
+            ' not expose.
+            REJECT "burn leg cannot be verified on this surface"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

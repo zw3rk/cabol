@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0147",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "383029d279290627a97c88f7fd4772fc48c95573",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "spending credential-state machine (transition :62-77); redeemer dispatch, burn check, state/continuation legs inexpressible, policy fails closed (0b); datum carries relocated holder+authority; converted form refuses instead of shipping the reject-all policy",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523"
+ },
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .HolderSignedPresentCredential.",
+ "rows": [],
+ "unit": "CU-147-plutus-apps-use-case-prism"
+}

@@ -1,0 +1,1412 @@
+      * unit-id: CU-229-scalus-merkle-patricia-forestry
+      * corpus-row: CC-0229
+      * source-repo: scalus3/scalus
+      * source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+      * source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala
+      * source-sha256: 56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3
+      * license: Apache-2.0
+      * purpose: none (pure library; spending boundary disclosed)
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-0229-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-229-SCALUS-MERKLE-PATRICIA-FORESTRY.
+       AUTHOR. "W5-CU-229-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+      * CABOL implementation of the Scalus Merkle Patricia Forestry
+      * library (scalus-core/shared/src/main/scala/scalus/cardano/
+      * onchain/plutus/crypto/trie/MerklePatriciaForestry.scala), the
+      * radix-16 (nibble) forestry with full nibble prefix encoding
+      * that is Aiken-compatible with its neighbor hashes. The source
+      * is a library, not a validator: a root-carrying class
+      * MerklePatriciaForestry(root) (line 13) over a proof language
+      * Neighbor(nibble, prefix, root) (23-28) and ProofStep = Branch
+      * (skip, neighbors) | Fork (skip, neighbor) | Leaf (skip, key,
+      * value) (33-36; Constr 0/1/2, the neighbor itself Constr 0),
+      * with Proof = List[ProofStep] (41). The public operations
+      * (extension 46-104): has / verifyMembership (51-59; including
+      * (key, value, proof) == root), verifyNonMembership (62-66;
+      * doCombined(path, NullHash, 0, proof), the excluding half must
+      * equal the root), insert (71-78; the excluding half must equal
+      * the root, the including half is the new state root), delete
+      * (83-90; the including half must equal the root, the excluding
+      * half is the new state root) and update (94-104; including
+      * (key, oldValue, proof) == root, new root = including (key,
+      * newValue, proof)). The private machinery: including /
+      * doIncluding / doBranch / doFork (116-192), the combined
+      * single pass doCombined / doBranch2 / doFork2 (201-308) that
+      * returns excl[32] || incl[32], and the Merkling helpers
+      * (Merkling.scala, same commit): NullHash = 32 zero bytes (13)
+      * with the precomputed empty-subtree hashes NullHash2/4/8
+      * (17-22, derived there as blake2b_256(NullHash ++ NullHash)
+      * "etc."), combine (25-27) = blake2b_256(append), suffix
+      * (33-43), nibbles (56-62), nibble (65-68), and the
+      * merkle16/8/4/2 (85-132) and sparseMerkle16/8/4 (135-205)
+      * neighbor towers. Blake2b256DigestSize = 32 (line 20).
+      *
+      * Subject choice (CBL-29): the row defines no validator and no
+      * script purpose, so the artifact renders the strongest on-chain
+      * policy it contains — the proof-witnessed state-transition
+      * gates (insert, delete) together with the verification gates
+      * (has / verifyMembership, verifyNonMembership, update) — on a
+      * spending boundary (the CU-085/CU-087 same-repo library
+      * disposition; the CU-228 sibling posture). Nothing policy-
+      * bearing is dropped: all five gates and the whole walk
+      * machinery below them are rendered. The dropped remainder is
+      * non-policy: isEmpty (48) and empty (107) are a pure query and
+      * a constructor with no acceptance effect, and apply's root-
+      * width require (112) is rendered as the entry hygiene leg
+      * below.
+      *
+      * Including-via-combined (flagged for review): the source keeps
+      * two walks — doIncluding (119-148) for membership and
+      * doCombined (201-268) for everything else. They are the same
+      * recursion: the combined base's including half (208) is
+      * doIncluding's base (126), doBranch2's including half (288)
+      * is doBranch (160-170), doFork2's including half (307) is
+      * doFork (184-192), and the Fork/Leaf last-step arms compute
+      * their including half with doFork exactly as doIncluding's
+      * arms do (236-239, 251-259). The artifact therefore renders
+      * ONE walk — the combined pass — and takes membership gates
+      * from its including half; including(key, v, proof) is
+      * computed byte-for-byte as slice(32, 32, doCombined(path,
+      * blake2b_256(v), 0, proof)). Update likewise reuses the one
+      * decode for its two walks where the source re-parses; the
+      * parse has no acceptance effect.
+      *
+      * Instantiations on the locked surface (CBL-30(3)):
+      *   - root (the expected 32-byte forestry root) is the baked-in
+      *     constant of a deployment. Relocating it to the datum would
+      *     let the datum owner retarget the accepted set (a trust-
+      *     model change; the CU-085 argument), so the disclosed-
+      *     placeholder spelling applies: WS-ROOT PIC X(32) VALUE
+      *     SPACES defers initialization to deployment (the compiler
+      *     rejects a VALUE literal narrower than the PIC width,
+      *     #151). The deployer substitutes the forestry root; until
+      *     then the entry rejects all but a computationally
+      *     infeasible blake2b_256 collision with 32 space bytes
+      *     (fail closed).
+      *   - op, key, value, next-value and proof (the caller's
+      *     runtime inputs) relocate to the REDEEMER (the CU-087
+      *     indices / CU-228 element-proof precedent). The source
+      *     defines no redeemer type (the library takes explicit
+      *     arguments per operation), so the carrier shape is a
+      *     disclosed instantiation: Constr 0 [op, key, value,
+      *     next-value, proof], decoded by the EVALUATE MATCHING
+      *     binds (typed binds unwrap the field — UnIData into the
+      *     COMP-5 op, UnBData into the nominal X carriers, raw Data
+      *     into the USAGE-DATA proof carrier: the CU-111
+      *     AL-SCRIPTS/MO-NUM bind precedents and the CU-228 typed
+      *     bind note). op is an integer opcode selecting the
+      *     rendered operation (1 = has / verifyMembership, 2 =
+      *     verifyNonMembership, 3 = insert, 4 = delete, 5 = update)
+      *     — a declared vocabulary, since the source states no
+      *     carrier (the CU-130/CU-110 integer-EVALUATE idiom).
+      *     next-value participates only in update's second walk and
+      *     is declared-unused under the other opcodes (the LOCK
+      *     second-integer precedent). Extra redeemer fields beyond
+      *     the five bound positions pass the decode — no deviation,
+      *     since the source states no carrier shape to diverge from;
+      *     short or wrongly-typed fields fault the binds at run
+      *     time, the same reject verdict as the source's typed
+      *     unlift (the CU-085/CU-228 failure-mode note).
+      *
+      * Rendered policy (expressible-subset default, CBL-28(a)): the
+      * full walk. Pinned spellings: blake2b_256 = FUNCTION
+      * BLAKE2B-256, lengthOfByteString = FUNCTION LENGTH-BYTES,
+      * modInteger = FUNCTION MOD-INTEGER, quotientInteger = FUNCTION
+      * QUOTIENT-INTEGER, indexByteString = FUNCTION INDEX-BYTES,
+      * sliceByteString = FUNCTION SLICE-BYTES, appendByteString =
+      * FUNCTION APPEND-BYTES, consByteString = FUNCTION CONS-BYTES
+      * (GRAMMAR section 6 catalogue; append attested CU-213:499,
+      * length CU-024:312, mod CU-024:450, slice CU-060:293, index
+      * CU-087:233, quotient CU-228:236). The null-hash constants are
+      * derived at entry: WS-NULL-HASH = 32 zero bytes via FUNCTION
+      * REPLICATE-BYTE, then NullHash2/4/8 = blake2b_256 of the
+      * doubled predecessor — the source's own derivation comment
+      * (Merkling.scala 15-16); the source inlines the results as
+      * hex literals to save three blake2b_256 calls, a cost-only
+      * difference (a 64-hex-digit literal does not fit the fixed
+      * Area-B columns, CBL-02). Proof-list traversal uses the
+      * SERIALISE-DATA / INDEX-BYTES nil sentinel (byte 0 = 128 pins
+      * emptiness without a length intrinsic, CBL-25; the CU-087 /
+      * CU-060 idiom) with HEAD-LIST / TAIL-LIST (CU-087:238/259),
+      * and the per-step decode uses the data-constr CALL family
+      * (CU-085:236-254, CU-087:241-250). The recursive doCombined
+      * is a right-to-left fold (each step wraps the tail's result);
+      * recursion is a CBL-25 construct gap, so DECODE-PROOF makes
+      * one forward pass filling the WS-STEP-ROW table, and
+      * WALK-PROOF folds the table last-step-first (the row index
+      * runs n..1 through a 1-based counter, the forward VARYING
+      * form; a descending BY -1 step is unattested on this
+      * surface). MERKLE-CLIMB reproduces merkle2/4/8/16 as the
+      * finest-to-coarsest climb (per level: bit = branch mod 2,
+      * hash = combine(hash, neighbor) on bit 0 else combine
+      * (neighbor, hash), branch = branch / 2) — the exact unfolding
+      * of the source's nested definitions — and FOLD-SPARSE-16/8/4
+      * mirror sparseMerkle16/8/4 arm for arm with the derived null
+      * hashes.
+      *
+      * Flagged for review (the CU-086/CU-087/CU-228 spelling-note
+      * pattern): (1) CONS-BYTES and REPLICATE-BYTE are compiler-
+      * registered (src/cps/transform_expr.ml 1172-1173, 1203-1204)
+      * and fixture-exercised (test/contracts/
+      * blaster_bytes_alias_function_theorem_test.cabol:35 for
+      * CONS-BYTES) but absent from the GRAMMAR section 6 catalogue
+      * and unattested in the corpus. (2) SLICE-BYTES(0, 0, str)
+      * seeds the nibble accumulation with the empty bytestring —
+      * UPLC slice semantics, unattested at zero length. (3)
+      * INDEX-BYTES with a variable index and SLICE-BYTES with a
+      * variable start (attested forms use literal indices —
+      * CU-087:233, CU-060:275 — and a variable length, CU-060:295;
+      * carried from CU-228's flag). (4) the WS-STEP-ROW OCCURS 256
+      * TIMES work table — the FC03 OCCURS idiom at a scale the
+      * canonical set never exercises. (5) the five-target
+      * EVALUATE MATCHING bind (attested up to two targets, CU-111
+      * CONSTR 3). (6) the including-via-combined equivalence above.
+      *
+      * Declared walk bounds (not source policy): WS-MAX-STEPS = 256
+      * and WS-MAX-SKIP = 256. Any well-formed proof over a
+      * blake2b_256 path (256 nibbles) stays within them — each step
+      * consumes at least one nibble (cursor + 1 + skip), so a
+      * well-formed proof has at most 256 steps and no single skip
+      * can exceed the path's 256 nibbles. Exceeding a bound
+      * REJECTS, never truncates (the CU-060/CU-213 bound idiom:
+      * 16 is that artifact's bound, not a source policy).
+      *
+      * Carrier note: WS-KEY / WS-VALUE / WS-NEXT-VALUE / the proof
+      * fields are nominal-width carriers (the CU-087 WS-SER / CU-228
+      * WS-ELEMENT convention): UPLC stores the whole bytestring
+      * value regardless of the PIC width (the #151 VALUE-width
+      * check, transform.ml 4159-4170, binds only VALUE literals), so
+      * arbitrary-length keys, values, neighbor prefixes and proofs
+      * flow whole; no variable-length PIC exists on this surface
+      * (CBL-25, the CU-086 record).
+      *
+      * Recorded gaps on the locked surface (CBL-26; never
+      * silenced):
+      *   - insert/delete/update return the new state root to their
+      *     caller (78, 90, 104); a value-returning function form is
+      *     a CBL-25 construct gap, so WS-NEW-ROOT is computed
+      *     exactly and left unconsumed at this boundary — its
+      *     consumption is the deployment's output-datum policy,
+      *     which is not fabricated here (A2; the CU-085
+      *     delegated-compute consumption note). The gates them-
+      *     selves (excluding/including equality) carry the whole
+      *     acceptance effect and are rendered exactly.
+      *   - isEmpty (48) and empty (107) are dropped: a pure query
+      *     and a constructor with no acceptance effect at the
+      *     boundary.
+      *   - Failure modes differ only where the source traps and
+      *     this surface faults: malformed redeemer fields fault the
+      *     typed binds (the source's typed unlift rejects — same
+      *     verdict); a shorter Branch neighbors string faults
+      *     SLICE-BYTES at run time as the source's sliceByteString
+      *     does; a negative skip passes the decode as the source's
+      *     BigInt arithmetic does and faults at the first
+      *     out-of-range byte read, the same reject as the source's
+      *     indexByteString trap.
+      *   - The declared bounds above: strictly stronger beyond
+      *     them; unreachable for well-formed proofs over 32-byte
+      *     key digests.
+      *
+      * Net acceptance relation (CBL-28): against the source library
+      * instantiated with the same root and walked with the same
+      * proofs, the artifact is neither weaker nor stronger on
+      * well-shaped proofs within the declared bounds — every gate
+      * (excluding/including root equality) and every computed root
+      * is byte-equal to the source's, the mod-2 nibble law, the
+      * suffix framing bytes (0xff even / 0x00+low-nibble odd), the
+      * branch-vs-neighbor fork inequality require and the null-
+      * subtree sparse towers are reproduced exactly. It is
+      * stronger at the bound corners (unreachable for well-formed
+      * proofs) and equal at the fault corners above. As shipped
+      * (WS-ROOT = SPACES) it accepts nothing (fail closed) until
+      * the deployer substitutes the root.
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran no
+      * builds, parsers, or compilers — the controller verifies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    The expected 32-byte forestry root (the source's root
+      *    parameter, MerklePatriciaForestry(root) line 13).
+      *    Deployment placeholder per CBL-30(3): VALUE SPACES defers
+      *    initialization (#151 VALUE-width check); the deployer
+      *    substitutes the forestry root at deployment.
+       01 WS-FORESTRY-ROOT.
+          05 WS-ROOT           PIC X(32) VALUE SPACES.
+      *
+      *    Merkling null hashes: NullHash = 32 zero bytes (13) and
+      *    the empty-subtree hashes NullHash2/4/8 (17-22), derived
+      *    at entry by INIT-NULLS below (the source's own derivation
+      *    comment, Merkling.scala 15-16; a 64-hex-digit literal
+      *    does not fit the fixed columns).
+       01 WS-NULL-HASHES.
+          05 WS-NULL-HASH      PIC X(32) VALUE SPACES.
+          05 WS-NULL-HASH-2    PIC X(32) VALUE SPACES.
+          05 WS-NULL-HASH-4    PIC X(32) VALUE SPACES.
+          05 WS-NULL-HASH-8    PIC X(32) VALUE SPACES.
+      *
+      *    Redeemer bind targets (see banner): Constr 0 [op, key,
+      *    value, next-value, proof]. Nominal-width byte carriers;
+      *    the proof list rides whole in the USAGE-DATA carrier
+      *    (the CU-111 AL-SCRIPTS bind precedent).
+       01 WS-FORESTRY-DECODE.
+          05 WS-OP             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-KEY            PIC X(1).
+          05 WS-VALUE          PIC X(1).
+          05 WS-NEXT-VALUE     PIC X(1).
+          05 WS-PROOF-LIST     USAGE DATA.
+      *
+      *    Combined-walk state: the blake2b path of the key, the
+      *    (hashed) value argument, the 64-byte excl||incl spine and
+      *    the cursor threading. WS-NEW-ROOT is the rendered
+      *    operation's return value (unconsumed at this boundary;
+      *    see the banner gap note).
+       01 WS-WALK-STATE.
+          05 WS-DIGEST-SIZE    PIC S9(18) USAGE COMP-5 VALUE 32.
+          05 WS-MAX-STEPS      PIC S9(18) USAGE COMP-5 VALUE 256.
+          05 WS-MAX-SKIP       PIC S9(18) USAGE COMP-5 VALUE 256.
+          05 WS-PATH           PIC X(32).
+          05 WS-WALK-VALUE     PIC X(1).
+          05 WS-LEAF-HASH      PIC X(32).
+          05 WS-BOTH           PIC X(64).
+          05 WS-EXCL-ROOT      PIC X(32).
+          05 WS-INCL-ROOT      PIC X(32).
+          05 WS-NEW-ROOT       PIC X(32).
+          05 WS-ROOT-LEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CURSOR-TOTAL   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WALK-CURSOR    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEXT-CURSOR    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROW-SKIP       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NSTEPS         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WALK-STEP      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROW            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-K              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SER            PIC X(2).
+          05 WS-SER-B0         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Proof decode staging: the list remainder and the current
+      *    step/neighbor element with its tag and skip.
+       01 WS-PROOF-DECODE.
+          05 WS-PROOF-REMAIN   USAGE DATA.
+          05 WS-STEP-EL        USAGE DATA.
+          05 WS-NEIGHBOR-EL    USAGE DATA.
+          05 WS-STEP-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STEP-SKIP      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NB-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INT-STAGE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NBR-BYTES      PIC X(1).
+          05 WS-NIB-BYTES      PIC X(1).
+          05 WS-NRT-BYTES      PIC X(1).
+          05 WS-KEY-BYTES      PIC X(1).
+      *
+      *    The decoded proof steps, filled by DECODE-PROOF and folded
+      *    last-step-first by WALK-PROOF. 256 rows: a well-formed
+      *    proof over a blake2b_256 path cannot exceed it (banner);
+      *    exceeding rejects, never truncates.
+       01 WS-PROOF-TABLE.
+          05 WS-STEP-ROW OCCURS 256 TIMES.
+             10 WS-R-TAG       PIC S9(18) USAGE COMP-5.
+             10 WS-R-SKIP      PIC S9(18) USAGE COMP-5.
+             10 WS-R-NEIGHBORS PIC X(1).
+             10 WS-R-NIBBLE    PIC S9(18) USAGE COMP-5.
+             10 WS-R-NPREFIX   PIC X(1).
+             10 WS-R-NROOT     PIC X(1).
+             10 WS-R-KEY       PIC X(1).
+      *
+      *    Nibble helpers (Merkling nibble 65-68 / nibbles 56-62 /
+      *    suffix 33-43).
+       01 WS-NIBBLE-WORK.
+          05 WS-NIB-STR        PIC X(1).
+          05 WS-NIB-POS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIB-BYTE       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIB-VAL        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIB-START      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIB-END        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIB-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIB-K          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NIB-OUT        PIC X(1).
+       01 WS-SUFFIX-WORK.
+          05 WS-SUF-STR        PIC X(1).
+          05 WS-SUF-CURSOR     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUF-MOD        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUF-QUOT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUF-LOW        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUF-DROPPED    PIC X(1).
+          05 WS-SUF-TMP        PIC X(1).
+          05 WS-SUF-OUT        PIC X(1).
+      *
+      *    combine (Merkling 25-27): WS-CMB-L ++ WS-CMB-R, hashed.
+       01 WS-HASH-WORK.
+          05 WS-CMB-L          PIC X(1).
+          05 WS-CMB-R          PIC X(1).
+          05 WS-CMB-OUT        PIC X(32).
+      *
+      *    merkle16/8/4/2 (Merkling 85-132) as the finest-to-
+      *    coarsest climb; WS-MC-LEVELS selects the tower height
+      *    (2 = merkle4, 3 = merkle8, 4 = merkle16).
+       01 WS-MERKLE-WORK.
+          05 WS-MC-LEVELS      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MC-K           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MC-BRANCH      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MC-BIT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MC-HASH        PIC X(32).
+          05 WS-MC-NB          PIC X(32).
+          05 WS-MC-N1          PIC X(32).
+          05 WS-MC-N2          PIC X(32).
+          05 WS-MC-N4          PIC X(32).
+          05 WS-MC-N8          PIC X(32).
+          05 WS-MC-OUT         PIC X(32).
+          05 WS-MC-SAVED-1     PIC X(32).
+          05 WS-MC-SAVED-2     PIC X(32).
+      *
+      *    sparseMerkle16/8/4 (Merkling 135-205), arm-for-arm.
+       01 WS-SPARSE-16-WORK.
+          05 WS-SM16-ME        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SM16-ME-H      PIC X(32).
+          05 WS-SM16-NB        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SM16-NB-H      PIC X(32).
+          05 WS-SM16-OUT       PIC X(32).
+       01 WS-SPARSE-8-WORK.
+          05 WS-SM8-ME         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SM8-ME-H       PIC X(32).
+          05 WS-SM8-NB         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SM8-NB-H       PIC X(32).
+          05 WS-SM8-OUT        PIC X(32).
+       01 WS-SPARSE-4-WORK.
+          05 WS-SM4-ME         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SM4-ME-2       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SM4-ME-H       PIC X(32).
+          05 WS-SM4-NB         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SM4-NB-2       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SM4-NB-H       PIC X(32).
+          05 WS-SM4-OUT        PIC X(32).
+          05 WS-SM4-T1         PIC X(32).
+          05 WS-SM4-T2         PIC X(32).
+      *
+      *    Per-step staging for the combined-walk arms (doBranch2 /
+      *    doFork2 / doFork / the last-step specials).
+       01 WS-BRANCH-WORK.
+          05 WS-BR2-EXCL-CHILD PIC X(32).
+          05 WS-BR2-INCL-CHILD PIC X(32).
+          05 WS-BR2-BRANCH     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BR2-PREFIX     PIC X(1).
+          05 WS-BR2-N8         PIC X(32).
+          05 WS-BR2-N4         PIC X(32).
+          05 WS-BR2-N2         PIC X(32).
+          05 WS-BR2-N1         PIC X(32).
+          05 WS-BR2-EXCL-H     PIC X(32).
+          05 WS-BR2-INCL-H     PIC X(32).
+          05 WS-BR2-EXCL-C     PIC X(32).
+          05 WS-BR2-INCL-C     PIC X(32).
+       01 WS-FORK-WORK.
+          05 WS-FK2-EXCL-CHILD PIC X(32).
+          05 WS-FK2-INCL-CHILD PIC X(32).
+          05 WS-FK2-BRANCH     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FK2-PREFIX     PIC X(1).
+          05 WS-FK2-NB-HASH    PIC X(32).
+          05 WS-FK2-EXCL-C     PIC X(32).
+          05 WS-FK2-INCL-C     PIC X(32).
+       01 WS-LEAF-WORK.
+          05 WS-LEF-NIB        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEF-NPFX       PIC X(1).
+          05 WS-LEF-EXCL-CHILD PIC X(32).
+          05 WS-LEF-INCL-CHILD PIC X(32).
+          05 WS-LEF-BRANCH     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEF-PREFIX     PIC X(1).
+          05 WS-LEF-NB-HASH    PIC X(32).
+          05 WS-LEF-EXCL-C     PIC X(32).
+          05 WS-LEF-INCL-C     PIC X(32).
+       01 WS-FORK-ONE-WORK.
+          05 WS-FKO-CHILD      PIC X(32).
+          05 WS-FKO-NIBBLE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FKO-NPFX       PIC X(1).
+          05 WS-FKO-NROOT      PIC X(1).
+          05 WS-FKO-BRANCH     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FKO-PREFIX     PIC X(1).
+          05 WS-FKO-NB-HASH    PIC X(32).
+          05 WS-FKO-OUT        PIC X(32).
+       01 WS-LAST-WORK.
+          05 WS-LAST-SKIP      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LAST-CONS      PIC X(1).
+          05 WS-LAST-PFX       PIC X(1).
+          05 WS-LAST-APP       PIC X(1).
+          05 WS-LAST-EXCL      PIC X(32).
+          05 WS-LAST-INCL      PIC X(32).
+          05 WS-LAST-INCL-CH   PIC X(32).
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 FILLER         USAGE DATA. *> signatories (unused)
+             03 FILLER         USAGE DATA. *> redeemers (unused)
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The relocated caller inputs (see banner): Constr 0
+      *    [op, key, value, next-value, proof], destructured by the
+      *    EVALUATE MATCHING binds.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> Maybe Datum (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-FORESTRY.
+      *
+      *    The Merkling null hashes (Merkling.scala 13-22; see the
+      *    banner for the run-time derivation).
+           PERFORM INIT-NULLS
+      *
+      *    apply's root-width require (MerklePatriciaForestry.scala
+      *    111-113): the deployment root must be a blake2b digest.
+           MOVE FUNCTION LENGTH-BYTESTRING(WS-ROOT)
+               TO WS-ROOT-LEN
+           IF WS-ROOT-LEN IS NOT EQUAL TO WS-DIGEST-SIZE
+               REJECT BECAUSE "ROOT MUST BE 32 BYTES"
+           END-IF
+      *
+      *    The disclosed Constr 0 [op, key, value, next-value,
+      *    proof] redeemer; non-conforming carriers fault the typed
+      *    binds (the source's typed-unlift verdict).
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (WS-OP, WS-KEY, WS-VALUE,
+                             WS-NEXT-VALUE, WS-PROOF-LIST)
+      *
+      *        path = blake2b_256(key); every operation walks it.
+                  MOVE FUNCTION BLAKE2B-256(WS-KEY)
+                      TO WS-PATH
+                  EVALUATE WS-OP
+                     WHEN 1
+      *                  has / verifyMembership (51-59): the
+      *                  including half must equal the root.
+                        MOVE FUNCTION BLAKE2B-256(WS-VALUE)
+                            TO WS-WALK-VALUE
+                        PERFORM DECODE-PROOF
+                        PERFORM WALK-PROOF
+                        MOVE FUNCTION SLICE-BYTES(
+                           WS-DIGEST-SIZE, WS-DIGEST-SIZE, WS-BOTH)
+                            TO WS-INCL-ROOT
+                        IF WS-INCL-ROOT IS NOT EQUAL TO WS-ROOT
+                            REJECT BECAUSE
+                                "MEMBERSHIP VERIFICATION FAILED"
+                        END-IF
+                     WHEN 2
+      *                  verifyNonMembership (62-66): the source
+      *                  walks with the raw NullHash; the excluding
+      *                  half must equal the root.
+                        MOVE WS-NULL-HASH
+                            TO WS-WALK-VALUE
+                        PERFORM DECODE-PROOF
+                        PERFORM WALK-PROOF
+                        MOVE FUNCTION SLICE-BYTES(
+                           0, WS-DIGEST-SIZE, WS-BOTH)
+                            TO WS-EXCL-ROOT
+                        IF WS-EXCL-ROOT IS NOT EQUAL TO WS-ROOT
+                            REJECT BECAUSE
+                                "NON-MEMBERSHIP VERIFICATION FAILED"
+                        END-IF
+                     WHEN 3
+      *                  insert (71-78): the element must be absent
+      *                  (excluding half == root); the including
+      *                  half is the new state root (WS-NEW-ROOT;
+      *                  unconsumed here, banner gap note).
+                        MOVE FUNCTION BLAKE2B-256(WS-VALUE)
+                            TO WS-WALK-VALUE
+                        PERFORM DECODE-PROOF
+                        PERFORM WALK-PROOF
+                        MOVE FUNCTION SLICE-BYTES(
+                           0, WS-DIGEST-SIZE, WS-BOTH)
+                            TO WS-EXCL-ROOT
+                        MOVE FUNCTION SLICE-BYTES(
+                           WS-DIGEST-SIZE, WS-DIGEST-SIZE, WS-BOTH)
+                            TO WS-INCL-ROOT
+                        IF WS-EXCL-ROOT IS NOT EQUAL TO WS-ROOT
+                            REJECT BECAUSE
+                                "INVALID PROOF OR ELEMENT EXISTS"
+                        END-IF
+                        MOVE WS-INCL-ROOT TO WS-NEW-ROOT
+                     WHEN 4
+      *                  delete (83-90): the element must be present
+      *                  (including half == root); the excluding
+      *                  half is the new state root.
+                        MOVE FUNCTION BLAKE2B-256(WS-VALUE)
+                            TO WS-WALK-VALUE
+                        PERFORM DECODE-PROOF
+                        PERFORM WALK-PROOF
+                        MOVE FUNCTION SLICE-BYTES(
+                           0, WS-DIGEST-SIZE, WS-BOTH)
+                            TO WS-EXCL-ROOT
+                        MOVE FUNCTION SLICE-BYTES(
+                           WS-DIGEST-SIZE, WS-DIGEST-SIZE, WS-BOTH)
+                            TO WS-INCL-ROOT
+                        IF WS-INCL-ROOT IS NOT EQUAL TO WS-ROOT
+                            REJECT BECAUSE
+                                "INVALID PROOF OR ELEMENT MISSING"
+                        END-IF
+                        MOVE WS-EXCL-ROOT TO WS-NEW-ROOT
+                     WHEN 5
+      *                  update (94-104): including(key, oldValue)
+      *                  must equal the root; the new root is
+      *                  including(key, newValue) — the second walk
+      *                  reuses the one decode (banner).
+                        MOVE FUNCTION BLAKE2B-256(WS-VALUE)
+                            TO WS-WALK-VALUE
+                        PERFORM DECODE-PROOF
+                        PERFORM WALK-PROOF
+                        MOVE FUNCTION SLICE-BYTES(
+                           WS-DIGEST-SIZE, WS-DIGEST-SIZE, WS-BOTH)
+                            TO WS-INCL-ROOT
+                        IF WS-INCL-ROOT IS NOT EQUAL TO WS-ROOT
+                            REJECT BECAUSE
+                                "INVALID PROOF OR OLD VALUE MISSING"
+                        END-IF
+                        MOVE FUNCTION BLAKE2B-256(WS-NEXT-VALUE)
+                            TO WS-WALK-VALUE
+                        PERFORM WALK-PROOF
+                        MOVE FUNCTION SLICE-BYTES(
+                           WS-DIGEST-SIZE, WS-DIGEST-SIZE, WS-BOTH)
+                            TO WS-NEW-ROOT
+                     WHEN OTHER
+                        REJECT BECAUSE
+                            "FORESTRY OPERATION NOT RECOGNISED"
+                  END-EVALUATE
+              WHEN OTHER
+                  REJECT BECAUSE
+                      "FORESTRY REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+      *    INIT-NULLS: NullHash = 32 zero bytes, then the doubled
+      *    predecessors — the source's derivation comment
+      *    (Merkling.scala 15-16); the source inlines the results
+      *    as hex literals to save three blake2b_256 calls (cost
+      *    only; banner).
+       INIT-NULLS.
+           MOVE FUNCTION REPLICATE-BYTE(WS-DIGEST-SIZE, 0)
+               TO WS-NULL-HASH
+           MOVE WS-NULL-HASH TO WS-CMB-L
+           MOVE WS-NULL-HASH TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-NULL-HASH-2
+           MOVE WS-NULL-HASH-2 TO WS-CMB-L
+           MOVE WS-NULL-HASH-2 TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-NULL-HASH-4
+           MOVE WS-NULL-HASH-4 TO WS-CMB-L
+           MOVE WS-NULL-HASH-4 TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-NULL-HASH-8.
+      *
+      *    DECODE-PROOF: one forward pass over the proof list (the
+      *    CU-087/CU-060 head/tail walk under the nil sentinel),
+      *    filling WS-STEP-ROW and the cursor total. ProofStep
+      *    tags: Branch = 0 [skip, neighbors], Fork = 1 [skip,
+      *    neighbor], Leaf = 2 [skip, key, value]; the neighbor is
+      *    Constr 0 [nibble, prefix, root] (source 23-36).
+       DECODE-PROOF.
+           MOVE 0 TO WS-NSTEPS
+           MOVE 0 TO WS-CURSOR-TOTAL
+           MOVE WS-PROOF-LIST TO WS-PROOF-REMAIN
+           PERFORM VARYING WS-K FROM 1 BY 1
+                   UNTIL WS-K IS GREATER THAN WS-MAX-STEPS
+              MOVE FUNCTION SERIALISE-DATA(WS-PROOF-REMAIN)
+                  TO WS-SER
+              COMPUTE WS-SER-B0 =
+                  FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS EQUAL TO 128
+                  EXIT PERFORM
+              END-IF
+              MOVE FUNCTION HEAD-LIST(WS-PROOF-REMAIN)
+                  TO WS-STEP-EL
+              CALL "data-constr-tag"
+                 USING WS-STEP-EL
+                 RETURNING WS-STEP-TAG
+              IF WS-STEP-TAG IS GREATER THAN 2
+                  REJECT BECAUSE
+                      "PROOF STEP SHAPE NOT RECOGNISED"
+              END-IF
+              CALL "data-constr-field-int"
+                 USING WS-STEP-EL 0
+                 RETURNING WS-STEP-SKIP
+              IF WS-STEP-SKIP IS GREATER THAN WS-MAX-SKIP
+                  REJECT BECAUSE
+                      "PROOF STEP SKIP EXCEEDS THE WALK BOUND"
+              END-IF
+              MOVE WS-STEP-TAG TO WS-R-TAG (WS-K)
+              MOVE WS-STEP-SKIP TO WS-R-SKIP (WS-K)
+              IF WS-STEP-TAG IS EQUAL TO 0
+      *>            Branch: neighbors = n8 || n4 || n2 || n1.
+                  CALL "data-constr-field-bytes"
+                     USING WS-STEP-EL 1
+                     RETURNING WS-NBR-BYTES
+                  MOVE WS-NBR-BYTES TO WS-R-NEIGHBORS (WS-K)
+              ELSE
+                  IF WS-STEP-TAG IS EQUAL TO 1
+      *>                Fork: the neighbor must be Constr 0.
+                      CALL "data-constr-field-data"
+                         USING WS-STEP-EL 1
+                         RETURNING WS-NEIGHBOR-EL
+                      CALL "data-constr-tag"
+                         USING WS-NEIGHBOR-EL
+                         RETURNING WS-NB-TAG
+                      IF WS-NB-TAG IS NOT EQUAL TO 0
+                          REJECT BECAUSE
+                              "NEIGHBOR SHAPE NOT RECOGNISED"
+                      END-IF
+                      CALL "data-constr-field-int"
+                         USING WS-NEIGHBOR-EL 0
+                         RETURNING WS-INT-STAGE
+                      MOVE WS-INT-STAGE TO WS-R-NIBBLE (WS-K)
+                      CALL "data-constr-field-bytes"
+                         USING WS-NEIGHBOR-EL 1
+                         RETURNING WS-NIB-BYTES
+                      MOVE WS-NIB-BYTES TO WS-R-NPREFIX (WS-K)
+                      CALL "data-constr-field-bytes"
+                         USING WS-NEIGHBOR-EL 2
+                         RETURNING WS-NRT-BYTES
+                      MOVE WS-NRT-BYTES TO WS-R-NROOT (WS-K)
+                  ELSE
+      *                Leaf: key + the neighbor leaf's value.
+                      CALL "data-constr-field-bytes"
+                         USING WS-STEP-EL 1
+                         RETURNING WS-KEY-BYTES
+                      MOVE WS-KEY-BYTES TO WS-R-KEY (WS-K)
+                      CALL "data-constr-field-bytes"
+                         USING WS-STEP-EL 2
+                         RETURNING WS-NRT-BYTES
+                      MOVE WS-NRT-BYTES TO WS-R-NROOT (WS-K)
+                  END-IF
+              END-IF
+              COMPUTE WS-CURSOR-TOTAL =
+                  WS-CURSOR-TOTAL + WS-STEP-SKIP + 1
+              COMPUTE WS-NSTEPS = WS-NSTEPS + 1
+              MOVE FUNCTION TAIL-LIST(WS-PROOF-REMAIN)
+                  TO WS-PROOF-REMAIN
+           END-PERFORM
+      *
+      *    More steps than the declared walk bound (banner;
+      *    exceeding it rejects, never truncates).
+      *
+           MOVE FUNCTION SERIALISE-DATA(WS-PROOF-REMAIN)
+               TO WS-SER
+           COMPUTE WS-SER-B0 =
+               FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS NOT EQUAL TO 128
+               REJECT BECAUSE
+                   "MORE PROOF STEPS THAN THE DECLARED WALK BOUND"
+           END-IF.
+      *
+      *    WALK-PROOF: the combined single pass (doCombined
+      *    201-268) as a last-step-first fold over the decoded
+      *    table. The virtual base at the leaf end is excl =
+      *    NullHash, incl = combine(suffix(path, total), value)
+      *    (207-208); each step then wraps that spine (Branch
+      *    uniformly, 211-215; Fork/Leaf specially when last,
+      *    217-259). WS-WALK-STEP counts 1..n and WS-ROW mirrors
+      *    it down n..1 (the forward-VARYING form; a descending
+      *    BY -1 is unattested on this surface, banner).
+       WALK-PROOF.
+           COMPUTE WS-WALK-CURSOR = WS-CURSOR-TOTAL
+           MOVE WS-PATH TO WS-SUF-STR
+           COMPUTE WS-SUF-CURSOR = WS-CURSOR-TOTAL
+           PERFORM BUILD-SUFFIX
+           MOVE WS-SUF-OUT TO WS-CMB-L
+           MOVE WS-WALK-VALUE TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-LEAF-HASH
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NULL-HASH, WS-LEAF-HASH)
+               TO WS-BOTH
+           PERFORM VARYING WS-WALK-STEP FROM 1 BY 1
+                   UNTIL WS-WALK-STEP IS GREATER THAN WS-NSTEPS
+              COMPUTE WS-ROW =
+                  WS-NSTEPS - WS-WALK-STEP + 1
+              MOVE WS-R-SKIP (WS-ROW) TO WS-ROW-SKIP
+              COMPUTE WS-WALK-CURSOR =
+                  WS-WALK-CURSOR - WS-ROW-SKIP - 1
+              MOVE WS-R-TAG (WS-ROW) TO WS-STEP-TAG
+              IF WS-WALK-STEP IS EQUAL TO 1
+                  IF WS-STEP-TAG IS NOT EQUAL TO 0
+                      PERFORM APPLY-LAST-STEP
+                  ELSE
+                      PERFORM APPLY-BRANCH
+                  END-IF
+              ELSE
+                  IF WS-STEP-TAG IS EQUAL TO 0
+                      PERFORM APPLY-BRANCH
+                  ELSE
+                      IF WS-STEP-TAG IS EQUAL TO 1
+                          PERFORM APPLY-FORK
+                      ELSE
+                          PERFORM APPLY-LEAF
+                      END-IF
+                  END-IF
+              END-IF
+           END-PERFORM.
+      *
+      *    APPLY-BRANCH (doBranch2, 271-289): both children share
+      *    the branch nibble, the skip prefix and the four neighbor
+      *    slices (0/32/64/96).
+       APPLY-BRANCH.
+           COMPUTE WS-NEXT-CURSOR =
+               WS-WALK-CURSOR + WS-ROW-SKIP + 1
+           MOVE FUNCTION SLICE-BYTES(
+              0, WS-DIGEST-SIZE, WS-BOTH)
+               TO WS-BR2-EXCL-CHILD
+           MOVE FUNCTION SLICE-BYTES(
+              WS-DIGEST-SIZE, WS-DIGEST-SIZE, WS-BOTH)
+               TO WS-BR2-INCL-CHILD
+           MOVE WS-PATH TO WS-NIB-STR
+           COMPUTE WS-NIB-POS = WS-NEXT-CURSOR - 1
+           PERFORM EXTRACT-NIBBLE
+           MOVE WS-NIB-VAL TO WS-BR2-BRANCH
+           MOVE WS-PATH TO WS-NIB-STR
+           COMPUTE WS-NIB-START = WS-WALK-CURSOR
+           COMPUTE WS-NIB-END = WS-NEXT-CURSOR - 1
+           PERFORM BUILD-NIBBLES
+           MOVE WS-NIB-OUT TO WS-BR2-PREFIX
+           MOVE FUNCTION SLICE-BYTES(
+              0, WS-DIGEST-SIZE, WS-R-NEIGHBORS (WS-ROW))
+               TO WS-BR2-N8
+           MOVE FUNCTION SLICE-BYTES(
+              32, WS-DIGEST-SIZE, WS-R-NEIGHBORS (WS-ROW))
+               TO WS-BR2-N4
+           MOVE FUNCTION SLICE-BYTES(
+              64, WS-DIGEST-SIZE, WS-R-NEIGHBORS (WS-ROW))
+               TO WS-BR2-N2
+           MOVE FUNCTION SLICE-BYTES(
+              96, WS-DIGEST-SIZE, WS-R-NEIGHBORS (WS-ROW))
+               TO WS-BR2-N1
+           COMPUTE WS-MC-LEVELS = 4
+           COMPUTE WS-MC-BRANCH = WS-BR2-BRANCH
+           MOVE WS-BR2-EXCL-CHILD TO WS-MC-HASH
+           MOVE WS-BR2-N8 TO WS-MC-N8
+           MOVE WS-BR2-N4 TO WS-MC-N4
+           MOVE WS-BR2-N2 TO WS-MC-N2
+           MOVE WS-BR2-N1 TO WS-MC-N1
+           PERFORM MERKLE-CLIMB
+           MOVE WS-MC-OUT TO WS-BR2-EXCL-H
+           COMPUTE WS-MC-BRANCH = WS-BR2-BRANCH
+           MOVE WS-BR2-INCL-CHILD TO WS-MC-HASH
+           PERFORM MERKLE-CLIMB
+           MOVE WS-MC-OUT TO WS-BR2-INCL-H
+           MOVE WS-BR2-PREFIX TO WS-CMB-L
+           MOVE WS-BR2-EXCL-H TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-BR2-EXCL-C
+           MOVE WS-BR2-PREFIX TO WS-CMB-L
+           MOVE WS-BR2-INCL-H TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-BR2-INCL-C
+           MOVE FUNCTION APPEND-BYTESTRING(
+              WS-BR2-EXCL-C, WS-BR2-INCL-C)
+               TO WS-BOTH.
+      *
+      *    APPLY-FORK (doFork2, 292-308): the stored neighbor, the
+      *    fork inequality require (303) and both sparse towers.
+       APPLY-FORK.
+           COMPUTE WS-NEXT-CURSOR =
+               WS-WALK-CURSOR + WS-ROW-SKIP + 1
+           MOVE FUNCTION SLICE-BYTES(
+              0, WS-DIGEST-SIZE, WS-BOTH)
+               TO WS-FK2-EXCL-CHILD
+           MOVE FUNCTION SLICE-BYTES(
+              WS-DIGEST-SIZE, WS-DIGEST-SIZE, WS-BOTH)
+               TO WS-FK2-INCL-CHILD
+           MOVE WS-PATH TO WS-NIB-STR
+           COMPUTE WS-NIB-POS = WS-NEXT-CURSOR - 1
+           PERFORM EXTRACT-NIBBLE
+           MOVE WS-NIB-VAL TO WS-FK2-BRANCH
+           MOVE WS-PATH TO WS-NIB-STR
+           COMPUTE WS-NIB-START = WS-WALK-CURSOR
+           COMPUTE WS-NIB-END = WS-NEXT-CURSOR - 1
+           PERFORM BUILD-NIBBLES
+           MOVE WS-NIB-OUT TO WS-FK2-PREFIX
+           IF WS-FK2-BRANCH IS EQUAL TO WS-R-NIBBLE (WS-ROW)
+               REJECT BECAUSE
+                   "FORK BRANCH EQUALS THE NEIGHBOR NIBBLE"
+           END-IF
+           MOVE WS-R-NPREFIX (WS-ROW) TO WS-CMB-L
+           MOVE WS-R-NROOT (WS-ROW) TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-FK2-NB-HASH
+           MOVE WS-FK2-BRANCH TO WS-SM16-ME
+           MOVE WS-FK2-EXCL-CHILD TO WS-SM16-ME-H
+           MOVE WS-R-NIBBLE (WS-ROW) TO WS-SM16-NB
+           MOVE WS-FK2-NB-HASH TO WS-SM16-NB-H
+           PERFORM FOLD-SPARSE-16
+           MOVE WS-SM16-OUT TO WS-FK2-EXCL-C
+           MOVE WS-FK2-BRANCH TO WS-SM16-ME
+           MOVE WS-FK2-INCL-CHILD TO WS-SM16-ME-H
+           MOVE WS-R-NIBBLE (WS-ROW) TO WS-SM16-NB
+           MOVE WS-FK2-NB-HASH TO WS-SM16-NB-H
+           PERFORM FOLD-SPARSE-16
+           MOVE WS-SM16-OUT TO WS-FK2-INCL-C
+           MOVE FUNCTION APPEND-BYTESTRING(
+              WS-FK2-EXCL-C, WS-FK2-INCL-C)
+               TO WS-BOTH.
+      *
+      *    APPLY-LEAF (doCombined's non-last Leaf arm, 260-268):
+      *    the leaf's key/value synthesizes the neighbor, then the
+      *    fork gate and both sparse towers.
+       APPLY-LEAF.
+           COMPUTE WS-NEXT-CURSOR =
+               WS-WALK-CURSOR + WS-ROW-SKIP + 1
+           MOVE WS-R-KEY (WS-ROW) TO WS-NIB-STR
+           COMPUTE WS-NIB-POS = WS-NEXT-CURSOR - 1
+           PERFORM EXTRACT-NIBBLE
+           MOVE WS-NIB-VAL TO WS-LEF-NIB
+           MOVE WS-R-KEY (WS-ROW) TO WS-SUF-STR
+           COMPUTE WS-SUF-CURSOR = WS-NEXT-CURSOR
+           PERFORM BUILD-SUFFIX
+           MOVE WS-SUF-OUT TO WS-LEF-NPFX
+           MOVE FUNCTION SLICE-BYTES(
+              0, WS-DIGEST-SIZE, WS-BOTH)
+               TO WS-LEF-EXCL-CHILD
+           MOVE FUNCTION SLICE-BYTES(
+              WS-DIGEST-SIZE, WS-DIGEST-SIZE, WS-BOTH)
+               TO WS-LEF-INCL-CHILD
+           MOVE WS-PATH TO WS-NIB-STR
+           COMPUTE WS-NIB-POS = WS-NEXT-CURSOR - 1
+           PERFORM EXTRACT-NIBBLE
+           MOVE WS-NIB-VAL TO WS-LEF-BRANCH
+           MOVE WS-PATH TO WS-NIB-STR
+           COMPUTE WS-NIB-START = WS-WALK-CURSOR
+           COMPUTE WS-NIB-END = WS-NEXT-CURSOR - 1
+           PERFORM BUILD-NIBBLES
+           MOVE WS-NIB-OUT TO WS-LEF-PREFIX
+           IF WS-LEF-BRANCH IS EQUAL TO WS-LEF-NIB
+               REJECT BECAUSE
+                   "FORK BRANCH EQUALS THE NEIGHBOR NIBBLE"
+           END-IF
+           MOVE WS-LEF-NPFX TO WS-CMB-L
+           MOVE WS-R-NROOT (WS-ROW) TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-LEF-NB-HASH
+           MOVE WS-LEF-BRANCH TO WS-SM16-ME
+           MOVE WS-LEF-EXCL-CHILD TO WS-SM16-ME-H
+           MOVE WS-LEF-NIB TO WS-SM16-NB
+           MOVE WS-LEF-NB-HASH TO WS-SM16-NB-H
+           PERFORM FOLD-SPARSE-16
+           MOVE WS-SM16-OUT TO WS-LEF-EXCL-C
+           MOVE WS-LEF-BRANCH TO WS-SM16-ME
+           MOVE WS-LEF-INCL-CHILD TO WS-SM16-ME-H
+           MOVE WS-LEF-NIB TO WS-SM16-NB
+           MOVE WS-LEF-NB-HASH TO WS-SM16-NB-H
+           PERFORM FOLD-SPARSE-16
+           MOVE WS-SM16-OUT TO WS-LEF-INCL-C
+           MOVE FUNCTION APPEND-BYTESTRING(
+              WS-LEF-EXCL-C, WS-LEF-INCL-C)
+               TO WS-BOTH.
+      *
+      *    APPLY-LAST-STEP: the special excluding halves of the
+      *    last Fork (217-239) and last Leaf (245-259) arms; the
+      *    including half is doFork on our own path in both.
+       APPLY-LAST-STEP.
+           MOVE WS-R-SKIP (WS-ROW) TO WS-LAST-SKIP
+           COMPUTE WS-NEXT-CURSOR =
+               WS-WALK-CURSOR + WS-LAST-SKIP + 1
+           IF WS-STEP-TAG IS EQUAL TO 1
+      *>            Fork last step: special prefix
+      *>            reconstruction (220-235).
+               IF WS-LAST-SKIP IS EQUAL TO ZERO
+                   MOVE FUNCTION CONS-BYTES(
+                      WS-R-NIBBLE (WS-ROW),
+                      WS-R-NPREFIX (WS-ROW))
+                       TO WS-LAST-CONS
+                   MOVE WS-LAST-CONS TO WS-CMB-L
+                   MOVE WS-R-NROOT (WS-ROW) TO WS-CMB-R
+                   PERFORM HASH-PAIR
+                   MOVE WS-CMB-OUT TO WS-LAST-EXCL
+               ELSE
+                   MOVE WS-PATH TO WS-NIB-STR
+                   COMPUTE WS-NIB-START = WS-WALK-CURSOR
+                   COMPUTE WS-NIB-END =
+                       WS-WALK-CURSOR + WS-LAST-SKIP
+                   PERFORM BUILD-NIBBLES
+                   MOVE WS-NIB-OUT TO WS-LAST-PFX
+                   MOVE FUNCTION CONS-BYTES(
+                      WS-R-NIBBLE (WS-ROW),
+                      WS-R-NPREFIX (WS-ROW))
+                       TO WS-LAST-CONS
+                   MOVE FUNCTION APPEND-BYTESTRING(
+                      WS-LAST-PFX, WS-LAST-CONS)
+                       TO WS-LAST-APP
+                   MOVE WS-LAST-APP TO WS-CMB-L
+                   MOVE WS-R-NROOT (WS-ROW) TO WS-CMB-R
+                   PERFORM HASH-PAIR
+                   MOVE WS-CMB-OUT TO WS-LAST-EXCL
+               END-IF
+      *            inclChild = combine(suffix(path, nextCursor),
+      *            value) (236); doFork (238).
+               MOVE WS-PATH TO WS-SUF-STR
+               COMPUTE WS-SUF-CURSOR = WS-NEXT-CURSOR
+               PERFORM BUILD-SUFFIX
+               MOVE WS-SUF-OUT TO WS-CMB-L
+               MOVE WS-WALK-VALUE TO WS-CMB-R
+               PERFORM HASH-PAIR
+               MOVE WS-CMB-OUT TO WS-LAST-INCL-CH
+               MOVE WS-R-NIBBLE (WS-ROW) TO WS-FKO-NIBBLE
+               MOVE WS-R-NPREFIX (WS-ROW) TO WS-FKO-NPFX
+               MOVE WS-R-NROOT (WS-ROW) TO WS-FKO-NROOT
+           ELSE
+      *            Leaf last step: the neighbor leaf promoted
+      *            (249), then the synthetic neighbor from the
+      *            leaf key (252-256).
+               MOVE WS-R-KEY (WS-ROW) TO WS-SUF-STR
+               COMPUTE WS-SUF-CURSOR = WS-WALK-CURSOR
+               PERFORM BUILD-SUFFIX
+               MOVE WS-SUF-OUT TO WS-CMB-L
+               MOVE WS-R-NROOT (WS-ROW) TO WS-CMB-R
+               PERFORM HASH-PAIR
+               MOVE WS-CMB-OUT TO WS-LAST-EXCL
+               MOVE WS-PATH TO WS-SUF-STR
+               COMPUTE WS-SUF-CURSOR = WS-NEXT-CURSOR
+               PERFORM BUILD-SUFFIX
+               MOVE WS-SUF-OUT TO WS-CMB-L
+               MOVE WS-WALK-VALUE TO WS-CMB-R
+               PERFORM HASH-PAIR
+               MOVE WS-CMB-OUT TO WS-LAST-INCL-CH
+               MOVE WS-R-KEY (WS-ROW) TO WS-NIB-STR
+               COMPUTE WS-NIB-POS = WS-NEXT-CURSOR - 1
+               PERFORM EXTRACT-NIBBLE
+               MOVE WS-NIB-VAL TO WS-FKO-NIBBLE
+               MOVE WS-R-KEY (WS-ROW) TO WS-SUF-STR
+               COMPUTE WS-SUF-CURSOR = WS-NEXT-CURSOR
+               PERFORM BUILD-SUFFIX
+               MOVE WS-SUF-OUT TO WS-FKO-NPFX
+               MOVE WS-R-NROOT (WS-ROW) TO WS-FKO-NROOT
+           END-IF
+           MOVE WS-LAST-INCL-CH TO WS-FKO-CHILD
+           PERFORM APPLY-FORK-ONE
+           MOVE WS-FKO-OUT TO WS-LAST-INCL
+           MOVE FUNCTION APPEND-BYTESTRING(
+              WS-LAST-EXCL, WS-LAST-INCL)
+               TO WS-BOTH.
+      *
+      *    APPLY-FORK-ONE (doFork, 172-192): the single-child fork
+      *    used by both last-step arms.
+       APPLY-FORK-ONE.
+           MOVE WS-PATH TO WS-NIB-STR
+           COMPUTE WS-NIB-POS = WS-NEXT-CURSOR - 1
+           PERFORM EXTRACT-NIBBLE
+           MOVE WS-NIB-VAL TO WS-FKO-BRANCH
+           MOVE WS-PATH TO WS-NIB-STR
+           COMPUTE WS-NIB-START = WS-WALK-CURSOR
+           COMPUTE WS-NIB-END = WS-NEXT-CURSOR - 1
+           PERFORM BUILD-NIBBLES
+           MOVE WS-NIB-OUT TO WS-FKO-PREFIX
+           IF WS-FKO-BRANCH IS EQUAL TO WS-FKO-NIBBLE
+               REJECT BECAUSE
+                   "FORK BRANCH EQUALS THE NEIGHBOR NIBBLE"
+           END-IF
+           MOVE WS-FKO-NPFX TO WS-CMB-L
+           MOVE WS-FKO-NROOT TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-FKO-NB-HASH
+           MOVE WS-FKO-BRANCH TO WS-SM16-ME
+           MOVE WS-FKO-CHILD TO WS-SM16-ME-H
+           MOVE WS-FKO-NIBBLE TO WS-SM16-NB
+           MOVE WS-FKO-NB-HASH TO WS-SM16-NB-H
+           PERFORM FOLD-SPARSE-16
+           MOVE WS-FKO-PREFIX TO WS-CMB-L
+           MOVE WS-SM16-OUT TO WS-CMB-R
+           PERFORM HASH-PAIR
+           MOVE WS-CMB-OUT TO WS-FKO-OUT.
+      *
+      *    MERKLE-CLIMB: merkle2/4/8/16 (Merkling 85-132) as the
+      *    finest-to-coarsest climb — per level, bit = branch mod 2,
+      *    hash = combine(hash, level-neighbor) on bit 0 else
+      *    combine(level-neighbor, hash), branch = branch / 2
+      *    (merkle2 126-132 applied at heights 1/2/4/8; the exact
+      *    unfolding of the nested definitions, banner).
+       MERKLE-CLIMB.
+           PERFORM VARYING WS-MC-K FROM 1 BY 1
+                   UNTIL WS-MC-K IS GREATER THAN WS-MC-LEVELS
+              COMPUTE WS-MC-BIT =
+                  FUNCTION MOD-INTEGER(WS-MC-BRANCH, 2)
+              IF WS-MC-K IS EQUAL TO 1
+                  MOVE WS-MC-N1 TO WS-MC-NB
+              ELSE
+                  IF WS-MC-K IS EQUAL TO 2
+                      MOVE WS-MC-N2 TO WS-MC-NB
+                  ELSE
+                      IF WS-MC-K IS EQUAL TO 3
+                          MOVE WS-MC-N4 TO WS-MC-NB
+                      ELSE
+                          MOVE WS-MC-N8 TO WS-MC-NB
+                      END-IF
+                  END-IF
+              END-IF
+              IF WS-MC-BIT IS EQUAL TO 0
+                  MOVE WS-MC-HASH TO WS-CMB-L
+                  MOVE WS-MC-NB TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-MC-HASH
+              ELSE
+                  MOVE WS-MC-NB TO WS-CMB-L
+                  MOVE WS-MC-HASH TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-MC-HASH
+              END-IF
+              COMPUTE WS-MC-BRANCH =
+                  FUNCTION QUOTIENT-INTEGER(WS-MC-BRANCH, 2)
+           END-PERFORM
+           MOVE WS-MC-HASH TO WS-MC-OUT.
+      *
+      *    FOLD-SPARSE-16 (sparseMerkle16, 135-158), arm-for-arm.
+       FOLD-SPARSE-16.
+           IF WS-SM16-ME IS LESS THAN 8
+              IF WS-SM16-NB IS LESS THAN 8
+      *>            both low: recurse low, NullHash8 high (143).
+                  MOVE WS-SM16-ME TO WS-SM8-ME
+                  MOVE WS-SM16-ME-H TO WS-SM8-ME-H
+                  MOVE WS-SM16-NB TO WS-SM8-NB
+                  MOVE WS-SM16-NB-H TO WS-SM8-NB-H
+                  PERFORM FOLD-SPARSE-8
+                  MOVE WS-SM8-OUT TO WS-CMB-L
+                  MOVE WS-NULL-HASH-8 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM16-OUT
+              ELSE
+      *            split: each side climbs its half against
+      *            nulls (144-148).
+                  COMPUTE WS-MC-LEVELS = 3
+                  COMPUTE WS-MC-BRANCH = WS-SM16-ME
+                  MOVE WS-SM16-ME-H TO WS-MC-HASH
+                  MOVE WS-NULL-HASH TO WS-MC-N1
+                  MOVE WS-NULL-HASH-2 TO WS-MC-N2
+                  MOVE WS-NULL-HASH-4 TO WS-MC-N4
+                  PERFORM MERKLE-CLIMB
+                  MOVE WS-MC-OUT TO WS-MC-SAVED-1
+                  COMPUTE WS-MC-BRANCH = WS-SM16-NB - 8
+                  MOVE WS-SM16-NB-H TO WS-MC-HASH
+                  MOVE WS-NULL-HASH TO WS-MC-N1
+                  MOVE WS-NULL-HASH-2 TO WS-MC-N2
+                  MOVE WS-NULL-HASH-4 TO WS-MC-N4
+                  PERFORM MERKLE-CLIMB
+                  MOVE WS-MC-OUT TO WS-MC-SAVED-2
+                  MOVE WS-MC-SAVED-1 TO WS-CMB-L
+                  MOVE WS-MC-SAVED-2 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM16-OUT
+              END-IF
+           ELSE
+              IF WS-SM16-NB IS GREATER THAN OR EQUAL TO 8
+      *>            both high: NullHash8 low, recurse high
+      *>            (149-153).
+                  COMPUTE WS-SM8-ME = WS-SM16-ME - 8
+                  MOVE WS-SM16-ME-H TO WS-SM8-ME-H
+                  COMPUTE WS-SM8-NB = WS-SM16-NB - 8
+                  MOVE WS-SM16-NB-H TO WS-SM8-NB-H
+                  PERFORM FOLD-SPARSE-8
+                  MOVE WS-NULL-HASH-8 TO WS-CMB-L
+                  MOVE WS-SM8-OUT TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM16-OUT
+              ELSE
+      *            me high, neighbor low: neighbor's climb left
+      *            (154-158).
+                  COMPUTE WS-MC-LEVELS = 3
+                  COMPUTE WS-MC-BRANCH = WS-SM16-NB
+                  MOVE WS-SM16-NB-H TO WS-MC-HASH
+                  MOVE WS-NULL-HASH TO WS-MC-N1
+                  MOVE WS-NULL-HASH-2 TO WS-MC-N2
+                  MOVE WS-NULL-HASH-4 TO WS-MC-N4
+                  PERFORM MERKLE-CLIMB
+                  MOVE WS-MC-OUT TO WS-MC-SAVED-1
+                  COMPUTE WS-MC-BRANCH = WS-SM16-ME - 8
+                  MOVE WS-SM16-ME-H TO WS-MC-HASH
+                  MOVE WS-NULL-HASH TO WS-MC-N1
+                  MOVE WS-NULL-HASH-2 TO WS-MC-N2
+                  MOVE WS-NULL-HASH-4 TO WS-MC-N4
+                  PERFORM MERKLE-CLIMB
+                  MOVE WS-MC-OUT TO WS-MC-SAVED-2
+                  MOVE WS-MC-SAVED-1 TO WS-CMB-L
+                  MOVE WS-MC-SAVED-2 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM16-OUT
+              END-IF
+           END-IF.
+      *
+      *    FOLD-SPARSE-8 (sparseMerkle8, 161-184), arm-for-arm.
+       FOLD-SPARSE-8.
+           IF WS-SM8-ME IS LESS THAN 4
+              IF WS-SM8-NB IS LESS THAN 4
+                  MOVE WS-SM8-ME TO WS-SM4-ME
+                  MOVE WS-SM8-ME-H TO WS-SM4-ME-H
+                  MOVE WS-SM8-NB TO WS-SM4-NB
+                  MOVE WS-SM8-NB-H TO WS-SM4-NB-H
+                  PERFORM FOLD-SPARSE-4
+                  MOVE WS-SM4-OUT TO WS-CMB-L
+                  MOVE WS-NULL-HASH-4 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM8-OUT
+              ELSE
+                  COMPUTE WS-MC-LEVELS = 2
+                  COMPUTE WS-MC-BRANCH = WS-SM8-ME
+                  MOVE WS-SM8-ME-H TO WS-MC-HASH
+                  MOVE WS-NULL-HASH TO WS-MC-N1
+                  MOVE WS-NULL-HASH-2 TO WS-MC-N2
+                  PERFORM MERKLE-CLIMB
+                  MOVE WS-MC-OUT TO WS-MC-SAVED-1
+                  COMPUTE WS-MC-BRANCH = WS-SM8-NB - 4
+                  MOVE WS-SM8-NB-H TO WS-MC-HASH
+                  MOVE WS-NULL-HASH TO WS-MC-N1
+                  MOVE WS-NULL-HASH-2 TO WS-MC-N2
+                  PERFORM MERKLE-CLIMB
+                  MOVE WS-MC-OUT TO WS-MC-SAVED-2
+                  MOVE WS-MC-SAVED-1 TO WS-CMB-L
+                  MOVE WS-MC-SAVED-2 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM8-OUT
+              END-IF
+           ELSE
+              IF WS-SM8-NB IS GREATER THAN OR EQUAL TO 4
+                  COMPUTE WS-SM4-ME = WS-SM8-ME - 4
+                  MOVE WS-SM8-ME-H TO WS-SM4-ME-H
+                  COMPUTE WS-SM4-NB = WS-SM8-NB - 4
+                  MOVE WS-SM8-NB-H TO WS-SM4-NB-H
+                  PERFORM FOLD-SPARSE-4
+                  MOVE WS-NULL-HASH-4 TO WS-CMB-L
+                  MOVE WS-SM4-OUT TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM8-OUT
+              ELSE
+                  COMPUTE WS-MC-LEVELS = 2
+                  COMPUTE WS-MC-BRANCH = WS-SM8-NB
+                  MOVE WS-SM8-NB-H TO WS-MC-HASH
+                  MOVE WS-NULL-HASH TO WS-MC-N1
+                  MOVE WS-NULL-HASH-2 TO WS-MC-N2
+                  PERFORM MERKLE-CLIMB
+                  MOVE WS-MC-OUT TO WS-MC-SAVED-1
+                  COMPUTE WS-MC-BRANCH = WS-SM8-ME - 4
+                  MOVE WS-SM8-ME-H TO WS-MC-HASH
+                  MOVE WS-NULL-HASH TO WS-MC-N1
+                  MOVE WS-NULL-HASH-2 TO WS-MC-N2
+                  PERFORM MERKLE-CLIMB
+                  MOVE WS-MC-OUT TO WS-MC-SAVED-2
+                  MOVE WS-MC-SAVED-1 TO WS-CMB-L
+                  MOVE WS-MC-SAVED-2 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM8-OUT
+              END-IF
+           END-IF.
+      *
+      *    FOLD-SPARSE-4 (sparseMerkle4, 187-205), arm-for-arm;
+      *    merkle2 (126-132) inlined at each leaf position.
+       FOLD-SPARSE-4.
+           COMPUTE WS-SM4-ME-2 = WS-SM4-ME - 2
+           COMPUTE WS-SM4-NB-2 = WS-SM4-NB - 2
+           IF WS-SM4-ME IS LESS THAN 2
+              IF WS-SM4-NB IS LESS THAN 2
+      *>            merkle2(me, meH, nbH) then NullHash2 (194).
+                  IF WS-SM4-ME IS LESS THAN OR EQUAL TO 0
+                      MOVE WS-SM4-ME-H TO WS-CMB-L
+                      MOVE WS-SM4-NB-H TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T1
+                  ELSE
+                      MOVE WS-SM4-NB-H TO WS-CMB-L
+                      MOVE WS-SM4-ME-H TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T1
+                  END-IF
+                  MOVE WS-SM4-T1 TO WS-CMB-L
+                  MOVE WS-NULL-HASH-2 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM4-OUT
+              ELSE
+      *            split at the finest pair (195-199).
+                  IF WS-SM4-ME IS LESS THAN OR EQUAL TO 0
+                      MOVE WS-SM4-ME-H TO WS-CMB-L
+                      MOVE WS-NULL-HASH TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T1
+                  ELSE
+                      MOVE WS-NULL-HASH TO WS-CMB-L
+                      MOVE WS-SM4-ME-H TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T1
+                  END-IF
+                  IF WS-SM4-NB-2 IS LESS THAN OR EQUAL TO 0
+                      MOVE WS-SM4-NB-H TO WS-CMB-L
+                      MOVE WS-NULL-HASH TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T2
+                  ELSE
+                      MOVE WS-NULL-HASH TO WS-CMB-L
+                      MOVE WS-SM4-NB-H TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T2
+                  END-IF
+                  MOVE WS-SM4-T1 TO WS-CMB-L
+                  MOVE WS-SM4-T2 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM4-OUT
+              END-IF
+           ELSE
+              IF WS-SM4-NB IS GREATER THAN OR EQUAL TO 2
+      *>            both high: NullHash2 low (200).
+                  IF WS-SM4-ME-2 IS LESS THAN OR EQUAL TO 0
+                      MOVE WS-SM4-ME-H TO WS-CMB-L
+                      MOVE WS-SM4-NB-H TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T1
+                  ELSE
+                      MOVE WS-SM4-NB-H TO WS-CMB-L
+                      MOVE WS-SM4-ME-H TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T1
+                  END-IF
+                  MOVE WS-NULL-HASH-2 TO WS-CMB-L
+                  MOVE WS-SM4-T1 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM4-OUT
+              ELSE
+      *            me high, neighbor low (201-205).
+                  IF WS-SM4-NB IS LESS THAN OR EQUAL TO 0
+                      MOVE WS-SM4-NB-H TO WS-CMB-L
+                      MOVE WS-NULL-HASH TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T1
+                  ELSE
+                      MOVE WS-NULL-HASH TO WS-CMB-L
+                      MOVE WS-SM4-NB-H TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T1
+                  END-IF
+                  IF WS-SM4-ME-2 IS LESS THAN OR EQUAL TO 0
+                      MOVE WS-SM4-ME-H TO WS-CMB-L
+                      MOVE WS-NULL-HASH TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T2
+                  ELSE
+                      MOVE WS-NULL-HASH TO WS-CMB-L
+                      MOVE WS-SM4-ME-H TO WS-CMB-R
+                      PERFORM HASH-PAIR
+                      MOVE WS-CMB-OUT TO WS-SM4-T2
+                  END-IF
+                  MOVE WS-SM4-T1 TO WS-CMB-L
+                  MOVE WS-SM4-T2 TO WS-CMB-R
+                  PERFORM HASH-PAIR
+                  MOVE WS-CMB-OUT TO WS-SM4-OUT
+              END-IF
+           END-IF.
+      *
+      *    EXTRACT-NIBBLE (nibble, 65-68): even index takes the
+      *    high half of the byte, odd the low.
+       EXTRACT-NIBBLE.
+           COMPUTE WS-NIB-BYTE =
+               FUNCTION INDEX-BYTES(
+                  WS-NIB-STR,
+                  FUNCTION QUOTIENT-INTEGER(WS-NIB-POS, 2))
+           COMPUTE WS-NIB-VAL =
+               FUNCTION MOD-INTEGER(WS-NIB-POS, 2)
+           IF WS-NIB-VAL IS EQUAL TO 0
+               COMPUTE WS-NIB-VAL =
+                   FUNCTION QUOTIENT-INTEGER(WS-NIB-BYTE, 16)
+           ELSE
+               COMPUTE WS-NIB-VAL =
+                   FUNCTION MOD-INTEGER(WS-NIB-BYTE, 16)
+           END-IF.
+      *
+      *    BUILD-NIBBLES (nibbles, 56-62): one nibble per byte,
+      *    first position outermost; accumulated right-to-left
+      *    over the bounded span. SLICE-BYTES(0, 0, str) is the
+      *    empty bytestring seed (flagged for review, banner).
+       BUILD-NIBBLES.
+           COMPUTE WS-NIB-COUNT =
+               WS-NIB-END - WS-NIB-START
+           MOVE FUNCTION SLICE-BYTES(0, 0, WS-NIB-STR)
+               TO WS-NIB-OUT
+           PERFORM VARYING WS-NIB-K FROM 1 BY 1
+                   UNTIL WS-NIB-K IS GREATER THAN WS-NIB-COUNT
+              COMPUTE WS-NIB-POS =
+                  WS-NIB-END - WS-NIB-K
+              PERFORM EXTRACT-NIBBLE
+              MOVE FUNCTION CONS-BYTES(WS-NIB-VAL, WS-NIB-OUT)
+                  TO WS-NIB-OUT
+           END-PERFORM.
+      *
+      *    BUILD-SUFFIX (suffix, 33-43): even cursor — 0xff then
+      *    the bytes from cursor/2; odd — 0x00, the low nibble of
+      *    byte cursor/2, then the bytes from (cursor+1)/2.
+       BUILD-SUFFIX.
+           COMPUTE WS-SUF-MOD =
+               FUNCTION MOD-INTEGER(WS-SUF-CURSOR, 2)
+           IF WS-SUF-MOD IS EQUAL TO 0
+               COMPUTE WS-SUF-QUOT =
+                   FUNCTION QUOTIENT-INTEGER(WS-SUF-CURSOR, 2)
+               MOVE FUNCTION SLICE-BYTES(
+                  WS-SUF-QUOT,
+                  FUNCTION LENGTH-BYTESTRING(WS-SUF-STR),
+                  WS-SUF-STR)
+                   TO WS-SUF-DROPPED
+               MOVE FUNCTION CONS-BYTES(255, WS-SUF-DROPPED)
+                   TO WS-SUF-OUT
+           ELSE
+               COMPUTE WS-SUF-QUOT =
+                   WS-SUF-CURSOR + 1
+               COMPUTE WS-SUF-QUOT =
+                   FUNCTION QUOTIENT-INTEGER(
+                      WS-SUF-QUOT, 2)
+               MOVE FUNCTION SLICE-BYTES(
+                  WS-SUF-QUOT,
+                  FUNCTION LENGTH-BYTESTRING(WS-SUF-STR),
+                  WS-SUF-STR)
+                   TO WS-SUF-DROPPED
+               COMPUTE WS-SUF-LOW =
+                   FUNCTION MOD-INTEGER(
+                      FUNCTION INDEX-BYTES(
+                         WS-SUF-STR,
+                         FUNCTION QUOTIENT-INTEGER(
+                            WS-SUF-CURSOR, 2)),
+                      16)
+               MOVE FUNCTION CONS-BYTES(
+                  WS-SUF-LOW, WS-SUF-DROPPED)
+                   TO WS-SUF-TMP
+               MOVE FUNCTION CONS-BYTES(0, WS-SUF-TMP)
+                   TO WS-SUF-OUT
+           END-IF.
+      *
+      *    HASH-PAIR (combine, 25-27): blake2b_256 of the
+      *    concatenation.
+       HASH-PAIR.
+           MOVE FUNCTION BLAKE2B-256(
+              FUNCTION APPEND-BYTESTRING(WS-CMB-L, WS-CMB-R))
+               TO WS-CMB-OUT.
+      *
+       END CONTRACT CU-229-SCALUS-MERKLE-PATRICIA-FORESTRY.

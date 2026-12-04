@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-164-plinth-plutarch-comparison-vesting-spend.log
+unit: CU-164-plinth-plutarch-comparison-vesting-spend  corpus-row: CC-0164
+oracle: {"blob_sha": "9deadefccac70c49a6a52f7b79003bb2cf21302f", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "linear-vesting release (143-153, 211-238) with input/output ADA scans and continuation-output equality, none expressible on the locked surface; converted form refuses instead of shipping the gap", "path": "src/Vesting/Contracts/Vesting.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 128, column 5-line 128, column 29: unknown function `VestingScheduleSatisfied`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 128, column 5-line 128, column 29: unknown function `VestingScheduleSatisfied`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

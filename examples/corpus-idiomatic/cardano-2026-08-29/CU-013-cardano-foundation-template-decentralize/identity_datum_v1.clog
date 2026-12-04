@@ -1,0 +1,5 @@
+% Sibling datum-schema module for CU-013: IdentityDatum
+% (identity.ak:20-28) is Constr 0 [owner, delegates]; Delegate (identity.ak
+% :20-23) is Constr 0 [key, expires]; delegates is a Plutus list of Delegate.
+:- constructor(identity_datum, 0, identity_datum(payment_key_hash, list(delegate))).
+:- constructor(delegate, 0, delegate(payment_key_hash, integer)).

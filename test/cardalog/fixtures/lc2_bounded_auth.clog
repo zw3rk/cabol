@@ -1,0 +1,22 @@
+% A non-flagship bounded allow-minus-deny authorization family.
+% The declaration and rule order are intentionally non-canonical.
+%
+% FAM-2/LD-D4 (lane 91): key positions take only validated 56-hex
+% literals (28 bytes). The fixture keys are printable 28-byte names
+% (short name padded with '_'), so the same bytes cross the CLI
+% --tx-signer boundary, where NUL bytes cannot travel:
+%   alice   -> 616c6963655f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f
+%   bob     -> 626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f
+%   carol   -> 6361726f6c5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f
+% Tests use the same padded names as signatories (see test_bounded_auth.ml).
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred allow_member(payment_key_hash::in) is semidet.
+pred blocked_member(payment_key_hash::in) is semidet.
+pred authorized_now(payment_key_hash::out) is semidet.
+
+allow_member("616c6963655f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f").
+allow_member("626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f").
+allow_member("6361726f6c5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f").
+blocked_member("626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f").
+
+authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).

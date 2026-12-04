@@ -1,0 +1,9 @@
+# PASC-4: threshold-treasury *surface* stand-in (host Bound_coll drives
+# residual n_signers in tests). Surface body is residual multi-sig shape:
+# need 3 present of up to 8 (host list length folded outside CPS for now).
+# Cost: uncosted / not deployment-ready (host fold, not on-chain list).
+program C04ThresholdHost
+params ctx
+purpose spending
+require-le 3 5
+accept

@@ -1,0 +1,22 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n26-spend-mints-asset.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. Spending-side MINTS_ASSET_EXACTLY with datum operands compiles.
+' r31 probe: spending-side mint inspection with datum operands (claim: CU-084 LIM:15 "value/mint predicates are pre-lock only")
+CONTRACT N26
+TARGET PlutusV3
+TYPE MintWatch AS RECORD
+  Policy AS ByteString
+  TokenName AS ByteString
+  Quantity AS Integer
+END TYPE
+VALIDATOR Spend
+    SPENDING CONTEXT Ctx
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS MintWatch
+            REQUIRE MINTS_ASSET_EXACTLY(Policy, TokenName, Quantity)
+            ACCEPT
+        END WITH
+    END WITH
+END VALIDATOR
+END CONTRACT

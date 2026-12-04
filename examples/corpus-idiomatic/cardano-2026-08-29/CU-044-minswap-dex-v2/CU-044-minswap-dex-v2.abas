@@ -1,0 +1,187 @@
+' unit-id: CU-044-minswap-dex-v2
+' corpus-row: CC-0044
+' source-repo: https://github.com/minswap/minswap-dex-v2
+' source-commit: c3293ad435792ba502f5a2b1691c6736e5f167e6
+' source-path: validators/pool_validator.ak
+' source-sha256: f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4
+' license: GPL-3.0-only
+' purpose: spending/rewarding (dual-purpose; built as spending; the rewarding batching validator is a recorded purpose gap)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0044-adabasic
+' reviewer: queued
+
+' Minswap DEX V2 pool validator (minswap/minswap-dex-v2,
+' validators/pool_validator.ak; "(:N)" below is that pinned file
+' unless another path is given). The file carries two parameterized
+' validators: a spending pool validator (:22-139) over PoolDatum
+' (types.ak:28-50) and PoolRedeemer (types.ak:58-62), parameterized
+' by the authentication minting policy id, and a withdrawal
+' (WithdrawFrom) batching validator (:141-391) over
+' PoolBatchingRedeemer (types.ak:64-75), additionally parameterized
+' by the pool payment credential. Spending is not the only purpose shell here
+' (MINTING/REWARDING CONTEXT shells spell, probes ABA-20-minting-own.abas, ABA-20-rewarding.abas); the
+' rewarding validator has only a shell boundary (REWARDING CONTEXT plus payload and key pins spell, probe ABA-20-rewarding.abas); the batching policy legs need withdrawals projection and are a recorded
+' purpose gap.
+'
+' Owed policy, by source branch (spending validator):
+'
+' - Batching (:34-38): the transaction's withdrawals must carry the
+'   spent datum's pool_batching_stake_credential as a key
+'   (dict.has_key) -- the pool's batching staking credential must
+'   be invoked in the same transaction. Nothing else.
+'
+' - UpdatePoolParameters{action} (:39-93): resolve the spent pool
+'   input by the purpose's own input reference (expect Some, :49);
+'   read the GlobalSetting from a reference input whose payment
+'   credential is the authen policy script and whose value holds
+'   exactly 1 global-setting NFT (token name hex 4d534753) with an
+'   inline GlobalSetting datum (get_and_validate_global_setting,
+'   pool_validation.ak:19-56); pick the authorizer by action --
+'   UpdatePoolFee -> pool_fee_updater, UpdateDynamicFee ->
+'   pool_dynamic_fee_updater, UpdatePoolStakeCredential ->
+'   pool_stake_key_updater (:63-68); then conjunct (:69-92):
+'   authorize_pool_license -- PAMSignature needs the author's key
+'   hash among the extra signatories, PAMSpendScript needs an
+'   input at the author's script credential, PAMWithdrawScript
+'   needs a withdrawals key for it (utils.ak:518-547);
+'   has_only_pool_and_author -- exactly one pool input and no other
+'   script input except the author's (pool_validation.ak:536-576);
+'   a zero mint; and validate_update_pool_parameters
+'   (pool_validation.ak:219-334) -- a single pool output, the pool
+'   NFT (token name hex 4d5350) quantity 1 in the input value, the
+'   value unchanged, and per-action datum pins: UpdatePoolFee
+'   freezes everything except the two base fee numerators (each
+'   bounded 5..2000) and the fee-sharing numerator (bounded
+'   1666..5000 or None); UpdateDynamicFee freezes everything except
+'   allow_dynamic_fee; UpdatePoolStakeCredential requires the whole
+'   datum equal (:332) and, unlike UpdatePoolFee, pins no address
+'   (:303 is the only address pin in the three arms).
+'
+' - WithdrawFeeSharing (:94-136): the same authorize and
+'   has_only_pool_and_author conjuncts with fee_sharing_taker as
+'   the authorizer (:112-126), a zero mint (:128), and
+'   validate_withdraw_fee_sharing (pool_validation.ak:349-422):
+'   single pool output, address and whole datum unchanged, pool NFT
+'   quantity 1, and the output value equal to the input value less
+'   the earned fee -- the datum reserves minus the value reserves
+'   of each of asset A and B (the ADA-side value reserve excludes
+'   the min_pool_ada = 4500000 lovelace floor, utils.ak:63).
+'
+' The second (rewarding) validator validate_pool_batching
+' (:141-391) owns order application: resolve GlobalSetting the same
+' way (:173-177); index the authorized batcher by batcher_index
+' (list_at_index, utils.ak:190-209) and authorize it, require
+' unique non-empty order indexes (utils.ak:405-412) and a zero mint
+' (:185-197); partition inputs into pool inputs (by the
+' pool_payment_cred parameter), pool outputs, and order inputs
+' (:199-238); reorder the orders by input_indexes (:243-248); pin
+' the order count to the index count and pool inputs to pool
+' outputs (:250-255). One pool in and out: rebuild the pool via
+' get_batching_pool (pool_validation.ak:58-217 -- datum and value
+' shape pinned, the LP supply delta equal to the total-liquidity
+' delta, trading fee bounds) and require the output pool state to
+' equal apply_orders over every order (order_validation.ak:1268 --
+' per-order fee caps, expiry against a 10-minute-bounded
+' validity-range midpoint (utils.ak:482-494), and the per-step
+' swap/deposit/withdraw/... validations threading the pool state).
+' Several pools: exactly one SwapMultiRouting order (:297-388) with
+' receiver, expiry, minimum-receive, at-most-3-pools and per-pool
+' continuity checks (total liquidity unchangeable), then
+' validate_swap_multi_routing_order (order_validation.ak:1109-1194
+' -- amount_out >= minimum_receive and the expected out-value
+' equality after fees).
+'
+' None of that policy is expressible on this surface. There is no
+' withdrawals projection, no transaction input, output,
+' reference-input or mint access, no indexed lookup or list
+' iteration, no value or NFT quantity lookup by policy id and token
+' name, no address, credential or datum equality, no Option
+' handling and no exact quantity arithmetic or comparison beyond the minimum-amount predicates that spell per probe ABA-20-value-predicate.abas, and no
+' current-time approximation: only Ctx.Signers and Ctx.ValidityStart
+' are sanctioned context projections (ABA-08); general iteration refuses
+' (probe ABA-13-foreach.abas) while bounded scans spell (probe ABA-13-foreach-ok.abas), and the gap table is ABA-20. Redeemer access is limited
+' to bare SELECT CASE constructor selection (ABA-12, ABA-20), so
+' the UpdatePoolParameters payload (which action) cannot be read (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, payload reads do not).
+' Signer membership in Ctx.Signers is the one membership form this
+' surface has (ABA-15), but every authorizer identity here comes
+' from a GlobalSetting reference input, never from the datum, so
+' even the signature arm has no expressible operand. (probe ABA-08-ctx-inputs.abas)
+'
+' The authen_policy_id and pool_payment_cred parameters cannot be
+' carried: string policy/token literals have no sanctioned spelling (key-hash and bytestring CONSTs spell, probes ABA-20-keyhash-eq.abas, ABA-16-const-bytes.abas; string policy args refuse, probe ABA-16-const-key.abas), and
+' (ABA-16, ABA-24) and every consuming leg needs the missing
+' machinery above, so relocating them into the datum would only
+' distort the datum shape and the trust model (the CU-128 posture,
+' ABA-24(3)).
+'
+' Posture: fail-closed (ABA-22 rung b) -- each spending leg that
+' outside the expressible subset rejects rather than authorize an unverified
+' pool transition, parameter change, or fee withdrawal. The ladder
+' keeps the source's redeemer discrimination.
+'
+' Net relation: this validator accepts nothing. The source accepts
+' a spending execution exactly when the selected branch's checks
+' above all hold (batching: the staking-credential withdrawal;
+' parameter update: authorization, input hygiene, zero mint and
+' the per-action datum pins; fee sharing: authorization, hygiene,
+' zero mint and the exact earned-fee payout), and a rewarding
+' execution exactly when the batching checks hold. This validator
+' is strictly stronger -- it accepts strictly fewer transactions
+' than the source -- and must not be deployed in the source's
+' place.
+'
+' Schema note: USES PoolDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base), named for the source record PoolDatum -- fields
+' PoolBatchingStakeCredential, AssetA, AssetB, TotalLiquidity,
+' ReserveA, ReserveB, BaseFeeANumerator, BaseFeeBNumerator,
+' FeeSharingNumeratorOpt, AllowDynamicFee (source
+' pool_batching_stake_credential, asset_a, asset_b, total_liquidity,
+' reserve_a, reserve_b, base_fee_a_numerator, base_fee_b_numerator,
+' fee_sharing_numerator_opt, allow_dynamic_fee; types.ak:28-50).
+
+CONTRACT FamilyMinswapDexV2
+TARGET PlutusV3
+USES PoolDatumV1
+
+VALIDATOR Pool
+    SPENDING CONTEXT Ctx
+    ' Decode the spent pool datum once, as Aiken's typed validator
+    ' parameter does; a missing or malformed datum rejects here,
+    ' in every action (the Batching leg is the one branch that
+    ' reads the datum, for its staking credential).
+    DIM PoolState AS PoolDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Batching
+            ' Owed (:34-38): the transaction withdrawals must
+            ' contain PoolState.PoolBatchingStakeCredential as a
+            ' key. No withdrawals projection exists on this
+            ' surface, so the coupling cannot be verified.
+            REJECT "batching withdrawal cannot be verified"
+        CASE UpdatePoolParameters
+            ' Owed (:39-93): the action payload (unspellable here,
+            ' ABA-12) selects the authorizer from GlobalSetting --
+            ' pool_fee_updater, pool_dynamic_fee_updater or
+            ' pool_stake_key_updater -- and its datum pins. The
+            ' reference-input GlobalSetting read, the license
+            ' authorization, the pool-and-author input hygiene,
+            ' the zero mint, and validate_update_pool_parameters
+            ' are all unverifiable on this surface.
+            REJECT "pool parameter update cannot be verified"
+        CASE WithdrawFeeSharing
+            ' Owed (:94-136): authorize fee_sharing_taker from
+            ' GlobalSetting, the pool-and-author input hygiene,
+            ' the zero mint, and validate_withdraw_fee_sharing --
+            ' the output value must equal the input value less
+            ' exactly the earned fee. Unverifiable on this
+            ' surface.
+            REJECT "fee sharing withdrawal cannot be verified"
+        CASE ELSE
+' PoolRedeemer dispatches every source variant (types.ak:58-62);
+            ' this arm covers the typed redeemer decode failure.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

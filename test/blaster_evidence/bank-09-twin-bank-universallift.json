@@ -1,0 +1,14 @@
+{
+  "id": "bank-09-twin-bank",
+  "target": "CabolBlaster.UniversalLift",
+  "result": "Build completed",
+  "workdir": "SCRATCH/bank09-lift-tc/workdir/bank-09-twin-bank.blaster",
+  "logPath": "implementer/bank-09-universallift-build.log",
+  "logDigest": "8cde2698f5d33efbee3c2967ec62c82c8e6f9945f49c43b770b9d66417d8c7c4",
+  "olean": "SCRATCH/bank09-lift-tc/workdir/bank-09-twin-bank.blaster/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
+  "oleanPresent": true,
+  "oleanSha256": "111e91f8c686a88bf26c70f0f8a2d897e7929ab97c0608537270260417ab08e8",
+  "recordedAt": "2026-08-06T09:08:34Z",
+  "formalMethodsOnly": true,
+  "note": "shape_obs derived from Obligations; lake Built UniversalLift.olean"
+}

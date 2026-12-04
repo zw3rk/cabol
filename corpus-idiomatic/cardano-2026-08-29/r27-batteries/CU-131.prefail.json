@@ -1,0 +1,47 @@
+{
+ "unit": "CU-131-littercoin",
+ "corpus_row": "CC-131",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-131.head.pascard",
+ "artifact_sha256": "9dbde86c98270bd36b76276c8d139b7c05f5a3216ca43f74d4f484452572b39e",
+ "oracle": {
+  "repo": "lley154/littercoin",
+  "commit": "1e5a9a71d27d493292766601f76a2118124a4fac",
+  "path": "src/lcValidator.hl",
+  "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (AddAda/con gates lcValidator.hl:62-156; Mint owner sig LCV9 :108; Burn merchant legs :130,149-151)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-addada-bare",
+   "expect": "reject",
+   "why": "source rejects: AddAda demands single continuing output, locked thread-token+ada equality and donation-rewards mint (lcValidator.hl:62-87); artifact bare-accepts arm 0",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10, I 100]]]]))"
+  },
+  {
+   "name": "reject-mint-owner-nosuccessor",
+   "expect": "reject",
+   "why": "source rejects: Mint demands continuing-output gate LCV1 plus locked-value/mint legs though owner-signed; artifact accepts on signature alone",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10, I 100]]]]))"
+  },
+  {
+   "name": "reject-burn-owner-nomerchant",
+   "expect": "reject",
+   "why": "source rejects: Burn demands merchant merchOutTxs payment legs though owner-signed (lcValidator.hl:125-151); artifact accepts on signature alone",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10, I 100]]]]))"
+  },
+  {
+   "name": "reject-mint-unsigned",
+   "expect": "reject",
+   "why": "source rejects: Mint owner signature leg fails LCV9 via is_signed_by(ownerPkh) (lcValidator.hl:107-108); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10, I 100]]]]))"
+  },
+  {
+   "name": "reject-undeclared-redeemer",
+   "expect": "reject",
+   "why": "source rejects: redeemer decode fails outside AddAda/Mint/Burn; artifact rejects: no arm matches Constr 9",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 10, I 100]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

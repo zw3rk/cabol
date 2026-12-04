@@ -1,0 +1,290 @@
+% unit-id: CU-056-cardano-swaps
+% corpus-row: CC-0056
+% source-repo: fallen-icarus/cardano-swaps
+% source-commit: 5657d09c2f85dec74b28f57ec6e71cfd283620e9
+% source-path: aiken/validators/two_way_swap.ak
+% source-sha256: f3e6965eb4817d44d2ba2055c4f5d5c4e7c5344f9fa22f5374b1edcbf553c9f8
+% license: Apache-2.0
+% purpose: spending/certifying/minting/rewarding
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0056-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Cardano Swaps two-way swap (source two_way_swap.ak) as one CardaLog Horn
+% program under the locked surface. The source file carries two validators
+% over a beacon-token order book: a swap UTxO sits at the swap address with
+% exactly the three beacon tokens (pair beacon, asset1 beacon, asset2
+% beacon) plus the traded assets, and an inline 12-field SwapDatum
+% (types.ak:5-20). (1) The spending validator swap_script (two_way_swap.ak:18)
+% dispatches on its tag-only SwapRedeemer in declaration order (types.ak:22-27):
+% SpendWithMint = Constr 0, SpendWithStake = Constr 1, TakeAsset1 = Constr 2,
+% TakeAsset2 = Constr 3; a prior ABI's beacon redeemer is still accepted but
+% ignored - the script purpose now decides the dispatch (types.ak:29-32).
+%
+% SpendWithMint (two_way_swap.ak:21-41) and SpendWithStake (two_way_swap.ak:43-63)
+% re-anchor the swap under a new beacon role. Both resolve the spent input's own
+% address (find_input, two_way_swap.ak:27,49) and require (a) the address's
+% staking credential to approve - a pubkey staking credential must be an extra
+% signatory, a script staking credential must appear among the withdrawals, a
+% missing staking credential approves vacuously, a pointer credential never
+% approves (staking_credential_approves, common/utils.ak:36-59) - and (b) the
+% beacon script to co-run in the matching role: holding tokens under the tx mint
+% field for SpendWithMint (has_beacon_script_minting_execution,
+% common/utils.ak:71-76) or a withdrawal keyed by Script(beacon_id) for
+% SpendWithStake (has_beacon_script_staking_execution, common/utils.ak:78-86).
+%
+% TakeAsset1 (two_way_swap.ak:67-129) and TakeAsset2 (two_way_swap.ak:133-195)
+% settle a trade against a continuing output. valid_swap (utils.ak:480-592)
+% requires a set expiration to be backed by invalid-hereafter with
+% hereafter <= expiration (utils.ak:517-522), splits offer/ask by the taken side
+% (utils.ak:525-530), extracts the offer/ask/ada quantities of the input value
+% under exactly-one beacon checks with wrong-beacon and extraneous-asset errors
+% (extract_ask_and_offer_quantity, utils.ak:79-212), locates the single output at
+% the same swap address whose inline datum equals the input's except
+% prev_input = Some(input_ref) and extracts its quantities (swap_output_value,
+% utils.ak:401-477), lets ada only be deposited when not part of the pair
+% (utils.ak:569-577), bounds the flux by the datum price as
+% offer_taken * numerator <= ask_given * denominator (utils.ak:582-585), and
+% forbids taking the ask asset (ask_given >= 0, utils.ak:588-591).
+%
+% (2) The beacon_script validator (two_way_swap.ak:200), parameterized by
+% dapp_hash: ScriptHash, is tri-purpose. publish (two_way_swap.ak:201-209) is the
+% certifying endpoint and accepts only RegisterCredential certificates
+% (two_way_swap.ak:205-207). mint (two_way_swap.ak:212-253) and withdraw
+% (two_way_swap.ak:256-302, which re-extracts the policy id from the rewarding
+% Script credential, two_way_swap.ak:291-294) both run beacon_destination_check
+% (utils.ak:322-396): every output carrying beacons must hold exactly the three
+% beacons, one of each (utils.ak:373-390), go to the DApp address - payment
+% credential Script(dapp_hash) with a staking credential (utils.ak:379-382) - and
+% carry an inline, fully valid SwapDatum (valid_swap_output, utils.ak:215-317;
+% inline-datum requirement, utils.ak:28-36): beacon_id = the beacon policy,
+% pair_beacon = sha2_256 over the concatenated asset ids and names with empty
+% ids replaced by 00 (generate_pair_beacon, utils.ak:54-66), asset beacons =
+% sha2_256(policy ++ name) (generate_asset_beacon, utils.ak:70-74), both price
+% numerators and denominators positive, asset1 < asset2 (compare_asset_config,
+% common/utils.ak:61-69), and a 1-minute-granular expiration backed by
+% invalid-hereafter (utils.ak:256-262).
+%
+% purpose records all four script purposes the file runs and is preserved, none
+% swapped: spending (swap_script) + certifying (beacon_script publish, Aiken's
+% certificate handler) + minting (beacon_script mint) + rewarding
+% (beacon_script withdraw).
+%
+% Locked-surface expressibility (CLG-15). The expressible subset is the spending
+% boundary and its dispatch: the spending_script head narrows the purpose exactly
+% (a non-Spending purpose fails the head match, CLG-03/LD-D1); expect
+% Some(SwapDatum{..}) = datum (two_way_swap.ak:28,50,94-107,160-173) becomes the
+% just-present 12-field datum in the head (Nothing or a malformed datum is
+% ordinary clause failure); and the four tags dispatch by the FC05/FC06 tag
+% idiom over tx_redeemer_constr (CLG-08/CLG-09) - redeemer-pattern clause heads
+% are unattested on the locked surface (CLG-15), so the dispatch rides the
+% pre-lock relation and is pending-route. Every policy condition below that
+% boundary is a recorded capability gap, never silenced: the own-input
+% resolution and the spent output's address (no attested relation reads tx
+% inputs - the CU-097 own-input gap and the CU-113 census) and all
+% address/credential destructuring (unexposed - the CU-113 header's recorded
+% sweeps); the tx withdrawals read (the script staking-approval arm and the
+% SpendWithStake execution check); the tx mint field (unexposed - the CU-084/
+% CU-201 gap recorded in the CU-095/CU-113 headers); the validity UPPER bound
+% invalid-hereafter (no upper-bound validity relation exists on the locked
+% surface - only tx_validity_start/2 is attested there, and the pre-lock
+% tx_validity_lower/1 and tx_validity_strict_after/1 are lower-only; the CU-089
+% recorded gap), which gaps the expiration-backing check on every leg that
+% reads it; the value algebra (beacon token quantities, exactly-one counts,
+% extraneous-asset errors, ada flux - no attested form; the pre-lock
+% tx_output/2 reaches only lovelace to a payment-key payee, as recorded in the
+% CU-113 header); the continuing-output discovery (same-address filtering and
+% whole-datum equality except prev_input); the price bound and ask guard
+% (multiplication and subtraction over computed flux - arithmetic construction
+% beyond ground comparisons is unattested, the CU-025/CU-026/CU-205 census
+% recorded in the CU-113 header); and the whole beacon_script: no certifying,
+% minting, or rewarding purpose constructor exists in the head schema (a
+% would-be minting_script/1 et al. are unattested in every canonical .clog -
+% the CU-201/CU-084/CU-052/CU-095/CU-104/CU-108/CU-050/CU-051 recorded
+% disposition), no certificate shape is exposed, no output walk with
+% script-address filtering exists, and the sha2_256 beacon derivations and
+% byte concatenation have no construct (the CU-108/CU-047 gap shape recorded
+% in the CU-113/CU-051 headers).
+%
+% Posture (CLG-17). The four spending branches take rung (a), the default
+% expressible-subset faithful translation: one clause per tag, each demanding
+% exactly what the source's expects require - the tag and the present,
+% well-formed datum (the CU-097 Swap-leg and CU-005 BID-leg pattern). Every
+% datum field feeds only a gapped check, so all twelve bind as named ignores
+% (CLG-05) and no policy field is fabricated as bound. The three beacon_script
+% purposes keep NO clause: a spending_script head would swap their purpose and
+% invert the gate (forbidden - the CU-201/CU-051 minting-leg disposition), and
+% no head constructor exists for them, so those legs are carried by this
+% header alone. Net acceptance relation (CLG-17): weaker than the source on
+% all four spending branches - a correctly tagged spend over any present,
+% well-formed SwapDatum is accepted without the gapped staking-approval,
+% co-execution, value-flux, price and expiration-backing conditions, so
+% contexts the source rejects are accepted here; and strictly stronger on the
+% three beacon_script purposes - every context rejects where the source
+% conditionally accepts (a register-only certificate publish, a
+% correctly-configured beacon mint or in-place update), and nothing is
+% accepted where the source rejects. Fail-closed there is the faithful
+% posture: accepting without the gapped destination and datum-conformance
+% checks would authorize unverified beacon issuance against the policy.
+%
+% Parameters (CLG-19.3): dapp_hash: ScriptHash parameterizes beacon_script
+% (two_way_swap.ak:200); every leg that would consume it is a recorded gap and
+% that validator has no cardalog boundary at all, so the parameter is recorded
+% here - not relocated to a datum (the SwapDatum is the swap UTxO's own
+% configuration, not the beacon script's; relocation would change the trust
+% model), not instantiated, with no deployment fact and no hex literal
+% fabricated (CLG-10; the CU-019/CU-051/CU-095 parameter disposition).
+%
+% The imported datum module swap_datum_v1 carries the 12-field SwapDatum in
+% source field order (types.ak:5-20): beacon_id, pair_beacon, asset1_id,
+% asset1_name, asset1_beacon, asset2_id, asset2_name, asset2_beacon,
+% asset1_price, asset2_price, prev_input, expiration. The policy-id and
+% asset-name positions stay byte-typed (none is a key hash, so no pkh/1
+% typing); the Rational sub-structure (numerator, denominator,
+% common/types.ak:11-14) and the Option sub-structure of prev_input and
+% expiration are not pattern-matched by any expressible check, so those four
+% remain single datum fields in the head. Datum schema modules are not yet
+% resolvable products at the base commit (accepted-pending-route, A6, CLG-15).
+%
+% Skeleton notes (CLG-02): no traversal_bound is declared because no clause
+% enumerates signatories - the only signer-shaped condition (the pubkey
+% staking-approval arm) rides on the gapped address read, and no datum field
+% is a key hash; unused bounds are located errors (LD-D2, CLG-13). The tag
+% facts and selected_* relations carry the LD-D3 Prolog-shaped directive
+% declarations (CLG-12: authority-sanctioned supplemental forms, unattested
+% in the canonical .clog sources - noted). The expressible subset adds no
+% signer or validity-interval constraint the source does not state. Tag
+% numbering follows Aiken constructor declaration order (the CU-089/CU-095
+% convention). Locked-form artifact: accepted-pending-route per A6 (the
+% locked fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22; the controller verifies the route; this lane ran no builds,
+% parsers, or compilers).
+
+:- module(cu056_cardano_swaps, [swap_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(swap_datum_v1).
+
+:- plutus(v3).
+:- export_validator(swap_spend/1).
+
+% SwapRedeemer tags in source declaration order (types.ak:22-27):
+% SpendWithMint = 0, SpendWithStake = 1, TakeAsset1 = 2, TakeAsset2 = 3.
+% Tag facts are signer-style tests: in and semidet (LD-D3).
+:- predicate(spend_with_mint_tag/1).
+:- argument(spend_with_mint_tag/1, 1, integer, in).
+:- determinism(spend_with_mint_tag/1, semidet).
+:- predicate(spend_with_stake_tag/1).
+:- argument(spend_with_stake_tag/1, 1, integer, in).
+:- determinism(spend_with_stake_tag/1, semidet).
+:- predicate(take_asset1_tag/1).
+:- argument(take_asset1_tag/1, 1, integer, in).
+:- determinism(take_asset1_tag/1, semidet).
+:- predicate(take_asset2_tag/1).
+:- argument(take_asset2_tag/1, 1, integer, in).
+:- determinism(take_asset2_tag/1, semidet).
+:- predicate(selected_spend_with_mint/1).
+:- argument(selected_spend_with_mint/1, 1, integer, out).
+:- determinism(selected_spend_with_mint/1, semidet).
+:- predicate(selected_spend_with_stake/1).
+:- argument(selected_spend_with_stake/1, 1, integer, out).
+:- determinism(selected_spend_with_stake/1, semidet).
+:- predicate(selected_take_asset1/1).
+:- argument(selected_take_asset1/1, 1, integer, out).
+:- determinism(selected_take_asset1/1, semidet).
+:- predicate(selected_take_asset2/1).
+:- argument(selected_take_asset2/1, 1, integer, out).
+:- determinism(selected_take_asset2/1, semidet).
+
+spend_with_mint_tag(0).
+spend_with_stake_tag(1).
+take_asset1_tag(2).
+take_asset2_tag(3).
+
+selected_spend_with_mint(Action) :- tx_redeemer_constr(Action), spend_with_mint_tag(Action).
+selected_spend_with_stake(Action) :- tx_redeemer_constr(Action), spend_with_stake_tag(Action).
+selected_take_asset1(Action) :- tx_redeemer_constr(Action), take_asset1_tag(Action).
+selected_take_asset2(Action) :- tx_redeemer_constr(Action), take_asset2_tag(Action).
+
+% The head exposes the complete outer V3 path used by this validator: the
+% spending purpose and the just-present inline SwapDatum with all twelve
+% fields in source order. A Nothing datum, a malformed datum, or a foreign
+% script purpose is ordinary clause failure - the rejection path (CLG-03,
+% LD-D1). Every datum field feeds only a gapped check (see header), so all
+% bind as named ignores (CLG-05); each enclosing schema still checks every
+% position completely (LD-D1).
+
+% SpendWithMint (two_way_swap.ak:21-41): the expressible subset is the tag and
+% the present datum. The staking-credential approval (common/utils.ak:36-59)
+% and the beacon mint-execution check (common/utils.ak:71-76) are recorded
+% capability gaps, never silent drops - this branch is weaker than its source
+% leg (see header net relation).
+swap_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(swap_datum(_BeaconId, _PairBeacon,
+                                        _Asset1Id, _Asset1Name, _Asset1Beacon,
+                                        _Asset2Id, _Asset2Name, _Asset2Beacon,
+                                        _Asset1Price, _Asset2Price,
+                                        _PrevInput, _Expiration))))
+) :-
+    selected_spend_with_mint(Action).
+
+% SpendWithStake (two_way_swap.ak:43-63): same expressible subset; the
+% staking-credential approval and the beacon staking-execution check
+% (common/utils.ak:78-86) are recorded gaps.
+swap_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(swap_datum(_BeaconId, _PairBeacon,
+                                        _Asset1Id, _Asset1Name, _Asset1Beacon,
+                                        _Asset2Id, _Asset2Name, _Asset2Beacon,
+                                        _Asset1Price, _Asset2Price,
+                                        _PrevInput, _Expiration))))
+) :-
+    selected_spend_with_stake(Action).
+
+% TakeAsset1 (two_way_swap.ak:67-129): take asset1, deposit asset2. The
+% expressible subset is the tag and the present datum; the whole valid_swap
+% body (utils.ak:480-592) - expiration backing, value-flux extraction, the
+% continuing-output datum equality, the ada-deposit rule, the price bound and
+% the ask guard - is recorded gaps.
+swap_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(swap_datum(_BeaconId, _PairBeacon,
+                                        _Asset1Id, _Asset1Name, _Asset1Beacon,
+                                        _Asset2Id, _Asset2Name, _Asset2Beacon,
+                                        _Asset1Price, _Asset2Price,
+                                        _PrevInput, _Expiration))))
+) :-
+    selected_take_asset1(Action).
+
+% TakeAsset2 (two_way_swap.ak:133-195): take asset2, deposit asset1. The same
+% valid_swap gaps with the offer/ask split flipped (utils.ak:525-530, the
+% source's True flag at two_way_swap.ak:193).
+swap_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(swap_datum(_BeaconId, _PairBeacon,
+                                        _Asset1Id, _Asset1Name, _Asset1Beacon,
+                                        _Asset2Id, _Asset2Name, _Asset2Beacon,
+                                        _Asset1Price, _Asset2Price,
+                                        _PrevInput, _Expiration))))
+) :-
+    selected_take_asset2(Action).
+
+% beacon_script (two_way_swap.ak:200-303) - certifying publish, minting, and
+% rewarding withdraw legs - is intentionally given no clause and no boundary
+% here: no purpose constructor exists for them in the locked head schema and
+% a spending_script head would swap the purpose (the CU-051 two-validator
+% disposition). The legs are carried by the header; every context rejects
+% where they would conditionally accept (CLG-17, strictly stronger).

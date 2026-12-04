@@ -1,0 +1,73 @@
+(** Validity-range handling (Anastasia-Labs aiken-design-patterns) under
+    the locked PasCard surface: uses PlutusV3, `plutus v3;`, params ctx,
+    and the SpendingScript purpose cast (the l88 port dropped the retired
+    route-register shell and its bare-constructor enum — no enum is
+    declared or dispatched on in this file). The source is an Aiken
+    library module, not a validator: a total pure classifier
+    normalize_time_range over a ValidityRange returning a
+    NormalizedTimeRange value (ClosedRange/FromNegInf/ToPosInf/Always/
+    InvalidRange), with resolve_lower/resolve_upper making every bound
+    inclusive. No validator, datum, redeemer, signer, deadline, amount,
+    hash, or mint logic exists in the source; none is added. Subject
+    choice for a contract-free row: the module is rendered as one entry
+    program — this surface has no library/module form (PAS-15(1)) and no
+    alternative on-chain policy leg exists to prefer or drop. The
+    classifier itself is wholly below the expressive subset:
+    destructuring both interval bounds by bound_type and is_inclusive
+    has no vocabulary here (the registers evidence only
+    StartsAtOrAfter/StartsAfter against explicit times — no bound-type,
+    inclusivity, or upper-bound read), the PositiveInfinity/
+    NegativeInfinity arm selection needs branching (PAS-15(5)), the
+    lower >= upper InvalidRange re-check and the +-1 bound resolution
+    need arithmetic (PAS-15(11)), the two private helpers are
+    undeclarable (PAS-15(7)), and NormalizedTimeRange values cannot be
+    constructed or returned (no function form); the aiken/interval and
+    cardano/transaction imports are library plumbing, not policy, and
+    are not translated. The artifact is a purpose-pinned accept-all
+    SPENDING validator (the SpendingScript cast) (battery r27-batteries/CU-089.json rows accept-closed-range, accept-from-neg-inf, accept-to-pos-inf, accept-always, accept-invalid-range-value — all accept, agreeing with the source): it accepts every
+    spending transaction regardless of validity range — failing OPEN
+    against a hypothetical consumer validator that would reject an
+    InvalidRange classification (the source notes Cardano's phase-1
+    validation already performs that check) — and it rejects every
+    non-spending purpose, which the library source defines no relation
+    for (decided purpose pinning, ADDENDUM 8(1)). Recorded deviation,
+    not a silence (lane l88 r31, review r29 B3(e) via review r30 B3a:
+    the retired "aborts for none / neither stronger nor weaker" wording
+    was false once the cast was added).
+
+    unit-id: CU-089-validity-range-handling
+    corpus-row: CC-0089
+    source-repo: Anastasia-Labs/aiken-design-patterns
+    source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+    source-path: lib/aiken-design-patterns/validity-range-normalization.ak
+    source-sha256: 6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9
+    license: MIT
+    purpose: none (library module — no validator or script purpose in source; no purpose clause written)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-089-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-089-validity-range-handling
+    (pinned pluc, default and -O1).
+    lane l88 r31 (2026-11-25): real-claim fix (review r30 B3a) — no enum
+    in the file; the artifact is a purpose-pinned accept-all spending
+    validator, stated exactly (battery r27-batteries/CU-089.json rows accept-closed-range, accept-from-neg-inf, accept-to-pos-inf, accept-always, accept-invalid-range-value — all accept, agreeing with the source). r27 battery rows are original-shaped
+    (validity ranges in the source ValidityRange encoding); no rebuild.
+*)
+program ValidityRangeHandling;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

@@ -1,0 +1,1498 @@
+      * unit-id: CU-181-marlowe-example
+      * corpus-row: CC-0181
+      * source-repo: marlowe-lang/marlowe-cardano
+      * source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+      * source-path: marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs
+      * source-sha256: 3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0181-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-181-MARLOWE-STRUCTURED-PRODUCTS.
+       AUTHOR. "W7-CU-0181-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL model translation of the Marlowe structured-products
+      * library module (marlowe-contracts/src/Marlowe/Contracts/
+      * StructuredProducts.hs): two top-level contract builders,
+      *   reverseConvertible investor fixing maturity settlement
+      *     priceFeed currency underlying strike ratio issuePrice
+      *     = zcb `both` shortPut (StructuredProducts.hs:94-95)
+      *   barrierReverseConvertible ... observationDates ... barrier
+      *     = zcb `both` shortPut (StructuredProducts.hs:147-148)
+      * where both share the same zero-coupon bond leg
+      *   zcb = zeroCouponBond' investor (Role "BondProvider")
+      *         fixing maturity issuePrice strike currency Close
+      *         (StructuredProducts.hs:97-106, 150-159)
+      * and differ only in the option leg: a short EUROPEAN PUT
+      * (StructuredProducts.hs:107-117) versus a short Down-And-In
+      * barrier European put over observationDates
+      * (StructuredProducts.hs:160-175). Per the module docblock
+      * (StructuredProducts.hs:12-21) the bond's face value equals
+      * the option strike, so the short put is collateralized by
+      * the bond: the investor pays the discounted issue price at
+      * the fixing; at maturity the BondProvider repays the face
+      * value; the OptionCounterparty holds a put on the
+      * underlying at that strike, financed by the premium (the
+      * issue-price discount). At maturity the investor collects
+      * the face value (option unexercised) or is paid the
+      * underlying against the face value (option exercised).
+      *
+      * Combinator expansion (the row's policy lives in the pinned
+      * siblings, all read this session at the row commit):
+      *   zeroCouponBond' (ZeroCouponBond.hs:60-68) = transfer
+      *   investor issuer (currency, issuePrice) fixing Close
+      *   (deposit investor issuer (currency, strike) maturity
+      *   Close Close); transfer (Common.hs:130-132) = deposit
+      *   payer payer ... (pay payer payee ... cont); deposit
+      *   (Common.hs:105-112) = When [Case (Deposit account party
+      *   token value) continuation] timeout timeoutCont; pay
+      *   (Common.hs:82-87) = Pay from (Party to) token value.
+      *   The expanded bond leg is therefore
+      *     When [Case (Deposit investor investor currency
+      *                 issuePrice)
+      *             (Pay investor (Party (Role "BondProvider"))
+      *                  currency issuePrice
+      *             (When [Case (Deposit investor
+      *                              (Role "BondProvider")
+      *                              currency strike) Close]
+      *                   maturity Close))]
+      *          fixing Close
+      *   option European (Options.hs:88-97) = waitUntil maturity
+      *   (exercise ... settlement) with waitUntil t = When [] t
+      *   (Common.hs:61-67); exercise (Options.hs:118-125) = When
+      *   [exercise' Put priceFeed] settlement Close; the Put
+      *   oracle arm (Options.hs:132) = chooseOracle priceFeed
+      *   strike ValueGT Close (depositAndPay ...) with
+      *   chooseOracle (Options.hs:186-189) = Case (Choice
+      *   priceFeed [Bound 0 100000000000]) (If (ChoiceValue
+      *   priceFeed > strike) Close depositAndPay); depositAndPay
+      *   (Options.hs:148-155) = deposit buyer buyer underlying
+      *   ratio ... (pay seller buyer strike (pay buyer seller
+      *   underlying Close)). The expanded option leg is
+      *     When [] maturity
+      *       (When [Case (Choice priceFeed [Bound 0
+      *                     100000000000])
+      *               (If (ChoiceValue priceFeed > strike)
+      *                   Close
+      *                   (When [Case (Deposit oc oc
+      *                                underlying ratio)
+      *                             (Pay investor (Party oc)
+      *                                  currency strike
+      *                             (Pay oc (Party investor)
+      *                                  underlying ratio
+      *                             Close))]
+      *                        settlement Close))]
+      *          settlement Close
+      *   with buyer = Role "OptionCounterparty" (the option
+      *   position holder) and seller = investor (the short
+      *   side), per the call at StructuredProducts.hs:108-117.
+      *   barrierOption (Options.hs:341-366) folds
+      *   checkBarrierCondition over observationDates: the
+      *   Down-And-In initial contract is Close (Options.hs:351)
+      *   and each observation step (Options.hs:358-366, Down-And-
+      *   In arm 362) is When [Case (Choice priceFeed bounds)
+      *   (If (ChoiceValue priceFeed > barrier) continuation
+      *   optionContract)] t_k Close - a breach (price at or below
+      *   the barrier) activates the live option, every clean
+      *   observation descends to the next date, and exhausting
+      *   the dates clean leaves Close. The manual no-oracle arm
+      *   (Options.hs:366, ChoiceId "Barrier Breach" owned by the
+      *   issuer) is the Nothing-priceFeed alternative recorded
+      *   below, not rendered.
+      *
+      * The both merge (Common.hs:12-21): for two Whens it emits
+      * the concatenation of the case lists (each continuation
+      * re-merged with the OTHER contract), the min timeout, and
+      * both applied to the per-side timeout continuations
+      * selected by the if-expressions; advanceTillWhenAndThen
+      * (Common.hs:25-31) distributes a non-When left side into
+      * its continuation. For the pinned fence order
+      *   fixing <= t_1 <= ... <= t_n < maturity < settlement
+      * (disclosed below) the merges reduce to:
+      *   reverseConvertible =
+      *     When [Case premium-deposit
+      *             (Pay investor->(Party BondProvider)
+      *                  issuePrice; M0)]
+      *          fixing
+      *          option-only (both Close shortPut = shortPut)
+      *     M0 = both innerBond When innerChoice (equal
+      *          maturity timeouts, Common.hs:12-21)
+      *        = When [Case strike-deposit -> innerChoice]
+      *              maturity innerChoice
+      *   barrierReverseConvertible adds, between the fixing and
+      *   the knocked-in state, the observation descent
+      *     M_k = When [Case strike-deposit -> W_k,
+      *                 Case oracle-report ->
+      *                   If (price > barrier) M_{k-1} M0']
+      *              t_k innerBond          (k = n..1)
+      *     M0' = M0 (the knocked-in contract is the plain
+      *          product's repayment state; the strike case
+      *          continues into the live option either way)
+      *     W_k = When [Case oracle-report ->
+      *                   If (price > barrier) W_{k-1}
+      *                     optionContract] t_k Close
+      *   where optionContract = the option leg above. The two
+      *   products therefore share every phase except the
+      *   observation descent between the premium and the
+      *   knocked-in repayment state.
+      *
+      * On-chain subject (A9): the spending validator that plays
+      * these Marlowe contracts - the validator carrying the
+      * MarloweData state output (Semantics.hs:420-427). The
+      * compiled marlowe-semantics validator ships as a
+      * precompiled blob in this snapshot (Scripts.hs:9-10), so
+      * its policy is rendered here from the pinned reference
+      * semantics module (marlowe/src/Language/Marlowe/Core/V1/
+      * Semantics.hs and its Semantics/Types.hs, both read this
+      * session at the row pin), the same rendering basis as the
+      * CU-169/CU-170/CU-171/CU-172/CU-174/CU-175/CU-176 sibling
+      * rows. Non-spending invocations reject at the TAG 1
+      * boundary decode (LD-C3; no SCRIPT-PURPOSE on the locked
+      * tagged LINKAGE, CBL-04).
+      *
+      * Off-chain scope note: the source module is pure
+      * contract-building code (a library, not a driver) - there
+      * is no marlowe-cli scenario in this row; the module's
+      * imports (Options, ZeroCouponBond, Common) are the pinned
+      * siblings expanded above and nothing else in the file is
+      * on-chain policy. The builders' Party/Timeout/Token/Value
+      * arguments are instance data chosen at contract creation,
+      * not constants of the module.
+      *
+      * Parameter relocation (CBL-30(3)): the default route -
+      * relocating the builder parameters into the decoded datum
+      * - was rejected for this row because every policy leg here
+      * is an EQUALITY against a parameter (deposit account,
+      * party, token and quantity legs, the choice name/owner
+      * legs, the fences, the strike and barrier comparisons);
+      * carried in the attacker-writable output datum those legs
+      * become vacuous (the datum relocation exception). The
+      * artifact therefore pins one instance via the disclosed-
+      * placeholder spelling (the CU-084/CU-169 convention,
+      * VALUE SPACES / VALUE 0 deferring initialisation to
+      * deployment because the compiler rejects a VALUE literal
+      * narrower than the PIC width):
+      *   WS-ISSUE-PRICE, WS-STRIKE, WS-RATIO, WS-BARRIER,
+      *     WS-FIXING, WS-MATURITY, WS-SETTLEMENT - the builder's
+      *     value/timeout parameters;
+      *   WS-CUR-POL/WS-CUR-NAME, WS-UND-POL/WS-UND-NAME - the
+      *     currency and underlying tokens (the source's Token
+      *     parameters; the probes read the token by policy/name
+      *     rather than the lovelace component, so no ADA-only
+      *     narrowing is imposed);
+      *   WS-INVESTOR-ROLE, WS-FEED-NAME, WS-FEED-OWNER-ROLE -
+      *     the investor Party, the price-feed choice name and
+      *     its owner, pinned to the Role-party / Just-priceFeed
+      *     instance (see below);
+      *   WS-ROLE-CURRENCY, WS-OWN-HASH, WS-PAYOUT-ADDR - the
+      *     Marlowe deployment triple (rolesCurrency,
+      *     Semantics.hs:430; the own script credential; the
+      *     role-payout address, X(57), the CU-170/CU-174
+      *     spelling).
+      * Instance pinnings disclosed (each narrows the source's
+      * parameter space; none is a silent simplification):
+      *   the investor and the price-feed owner are rendered as
+      *     Role parties (Marlowe Party = Address Constr 0 |
+      *     Role Constr 1, Types.hs:1058); an Address instance is
+      *     not rendered - Address-shaped redeemer parties reject
+      *     (stronger than the source for those instances);
+      *   the priceFeed parameter is pinned to the Just branch:
+      *     exercise' Put Nothing (Options.hs:129, the manual
+      *     ChoiceId "Exercise Put" owned by the buyer, bounds
+      *     [0,1], 0 = expire / 1 = exercise) and the barrier
+      *     manual arm (Options.hs:366) are recorded, not
+      *     rendered;
+      *   the fence order fixing <= observations < maturity <
+      *     settlement is assumed - the both merge's if-
+      *     expressions (Common.hs:18-21) produce different trees
+      *     for other orders, and this artifact pins the order
+      *     the module docblock describes (a bond life over which
+      *     the barrier is observed before maturity).
+      *
+      * Model encodings (disclosed; the tag numbering is this
+      * model's, not the source's - the wire Input adds the
+      * NormalInput wrapper (Types.hs:1120) and numbers
+      * IDeposit/IChoice/INotify 0/1/2 (Types.hs:1118), flattened
+      * here one level like the sibling rows):
+      *   datum     the machine state, one tag per reachable
+      *             phase, every tag [minTime, variant] plus the
+      *             report where carried (minTime is State.minTime,
+      *             Types.hs:311-316; variant 0 = reverse
+      *             convertible, 1 = barrier reverse convertible;
+      *             other variants reject):
+      *             Constr 0 = awaiting the premium deposit
+      *               (accounts empty);
+      *             Constr 1 = awaiting the face-value repayment
+      *               (the investor account holds the issue-price
+      *               value that was paid out to the BondProvider,
+      *               and after the repayment the strike; the
+      *               value legs below pin the accounts instead of
+      *               carrying them, the CU-169 pin);
+      *             Constr 2 = awaiting the exercise report (the
+      *               choice When stands from maturity; accounts
+      *               per the entry path);
+      *             Constr 3 = awaiting the exercise deposit; the
+      *               state carries the report the option was
+      *               entered with (field 2), the CU-176 firstPrice
+      *               pin (the choices insert, Semantics.hs:695-705);
+      *             Constr 4 = the barrier observation phase
+      *               (variant 1 only; the M_k/W_k descent is
+      *               collapsed into this one tag - the per-level
+      *               fences and the level advance are list data
+      *               this surface cannot read (CBL-25: no list-
+      *               length intrinsic), so every observation-
+      *               phase input is keyed fail-closed below).
+      *   redeemer  Constr 0 = the premium IDeposit (account =
+      *             party = investor, token = currency, quantity
+      *             = issuePrice);
+      *             Constr 1 = the face-value repayment IDeposit
+      *             (account = investor, party = Role
+      *             "BondProvider", token = currency, quantity =
+      *             strike) - the same case shape plays the plain
+      *             product's repayment state and the barrier
+      *             product's early-repayment case, so ONE tag
+      *             plays both and the state tag selects the leg
+      *             (the CU-175 shared-coupon-tag convention);
+      *             Constr 2 = the price-feed IChoice (the
+      *             exercise decision and the barrier observation
+      *             share the tag; the state selects the leg);
+      *             Constr 3 = the exercise IDeposit (account =
+      *             party = Role "OptionCounterparty", token =
+      *             underlying, quantity = ratio);
+      *             Constr 4 = the timeout close. Marlowe has no
+      *             close input: the tag encodes the empty-input
+      *             reduction (applyAllInputs with [],
+      *             Semantics.hs:758-793; a lone non-reducing
+      *             close is the useless-transaction error,
+      *             Semantics.hs:815-822).
+      *   Nested Party/Token/ChoiceId datas are dispatched per
+      *   arm like the sibling rows (Party = Address Constr 0 |
+      *   Role Constr 1, Types.hs:1058; Token = Constr 0
+      *   [currencySymbol, tokenName], Types.hs:1062; ChoiceId =
+      *   Constr 0 [ChoiceName, Party], Types.hs:1060).
+      *
+      * Timing-fence mapping (CBL-27, pinned by the semantics
+      * module itself): the Marlowe TimeInterval is "inclusive of
+      * both endpoints" (Types.hs:154-155), so the locked
+      * surface's effective endpoints (closed t -> t, open t ->
+      * t-1 below and t+1 above) are exactly Marlowe's
+      * endTime/startTime - the fences are decision-exact with no
+      * one-millisecond caveat. fixInterval (Semantics.hs:446-461)
+      * trims the interval to startTime = max(low, minTime) and
+      * errors the whole transaction when endTime < minTime
+      * (IntervalInPastError); the probes error at runtime on an
+      * infinite bound (transform.ml:2733-2741), which the
+      * source's total (POSIXTime, POSIXTime) interval cannot
+      * produce.
+      *   input fences - a When arm applies only while the When
+      *     stands: endTime < timeout, STRICT (Semantics.hs:620-630:
+      *     endTime < timeout -> NotReduced, inputs applicable;
+      *     timeout <= startTime -> the timeout continuation;
+      *     inside the span -> AmbiguousTimeIntervalReductionError).
+      *     Spelled IS NOT LESS THAN on CALL "tx-valid-to" (the
+      *     sibling deadline idiom); in the ambiguous span both
+      *     fences reject, matching the error.
+      *   wait fence - the option leg's pure wait (When [] maturity,
+      *     Options.hs:88-97 + Common.hs:61-67) reduces only when
+      *     maturity <= startTime, so the exercise report applies
+      *     only from startTime >= maturity; IS LESS THAN on CALL
+      *     "tx-valid-from" rejects the pre-window span, where the
+      *     choice would find no matching case and a lone
+      *     non-applying input errors the transaction (the
+      *     useless-transaction error, Semantics.hs:819-822).
+      *   close fences - the timeout reduces to its continuation
+      *     when timeout <= startTime with the trimmed startTime =
+      *     max(from, minTime) (Semantics.hs:627 + 446-461): two
+      *     IS LESS THAN legs, one on CALL "tx-valid-from" and one
+      *     on the datum's minTime (the max(), fixInterval); a
+      *     pre-timeout close is the useless-transaction error
+      *     (Semantics.hs:819-822) and rejects here; the ambiguous
+      *     span also rejects (both legs hold), matching the
+      *     ambiguity error.
+      *
+      * Deposit/choice mapping: an IDeposit applies only when the
+      * input's account, party, token and quantity equal the
+      * case's and the quantity equals the evaluated value
+      * (applyAction, Semantics.hs:683-693; AccountId = Party,
+      * Types.hs:140) - the equality legs of each deposit
+      * paragraph, quantities pinned to the placeholder instance
+      * constants. An IChoice applies only when the input's
+      * choice id equals the case's and the chosen number is in
+      * bounds (applyAction, Semantics.hs:695-705; inBounds num =
+      * any (Bound l u) -> num >= l && num <= u, Types.hs:493-494;
+      * the case's Bound 0 100000000000, Options.hs:188) - the
+      * name, owner and bounds legs of the report paragraphs.
+      * A Role party is authorized by its role token of the role
+      * currency being spent with the transaction: the pinned CLI
+      * extracts the roles needed to authorize the inputs
+      * (IDeposit party and IChoice owner alike, Run.hs:1069-1075)
+      * and outputs singleton(rolesCurrency, role, 1) for each
+      * (Run.hs:1089-1094). The authorization leg probes CALL
+      * "value-spent-of-asset". The role-token mint outputs go to
+      * the change address (Run.hs:1093) and are off-chain
+      * choreography - not pinned.
+      *
+      * Payment mapping: Pay to Party (Role r) does NOT rest in
+      * the contract accounts - giveMoney returns it as a
+      * ReduceWithPayment effect and the Party arm leaves the
+      * accounts untouched (Semantics.hs:574-579), and the pinned
+      * CLI pays such payments to the role-payout validator with
+      * datum (rolesCurrency, role) (Run.hs:1046, 1056-1059);
+      * applyAllInputs reduces until quiescent
+      * (Semantics.hs:758-793), so every payment and refund of a
+      * step lands in the same transaction.
+      * Close refunds the remaining accounts one at a time to
+      * their owners (refundOne, Semantics.hs:594-599), in role
+      * mode also at the role-payout address. The exercise step's
+      * strike pay from the investor account is capped by the
+      * account balance (paidAmount = min balance amountToPay,
+      * Semantics.hs:601-616): if the bond never repaid, the
+      * OptionCounterparty deposits the underlying and receives a
+      * partial (possibly zero) strike payment while the
+      * underlying still forwards to the investor - the exact
+      * receipt is unreadable (the account balance is not
+      * probeable), recorded as a delivery gap below, not
+      * silenced.
+      *
+      * Deployment placeholders (CBL-30(3)); see the parameter
+      * relocation note. As shipped (SPACES / 0):
+      *   every fence placeholder reads 0, so the strict input
+      *     fences (WS-TO IS NOT LESS THAN 0) reject every
+      *     deposit, report and exercise arm fail-closed, while
+      *     the close arms' two-leg fences cannot reject - the
+      *     terminal close arms are accept-leaning as shipped and
+      *     become decision-exact when the instance constants are
+      *     substituted;
+      *   the role/token probes read 0, so every role-
+      *     authorization and delivery leg rejects;
+      *   the own-hash census reads 0, so the advancing arms
+      *     reject "STATE INPUT NOT FOUND".
+      *
+      * Keyed fail-closed legs (CBL-28(b)), after the full
+      * expressible prefix:
+      *   premium arm - the continuation state tag: the phases
+      *     share the [minTime, variant] shape and no probe
+      *     returns an output's whole inline datum for
+      *     data-constr-tag (the CU-142/CU-169 gap), so a forged
+      *     skip-ahead continuation passes the field-0/1
+      *     restatement reads. Accepting would authorize an
+      *     unverified state transition, so the arm rejects.
+      *   repayment arm, S0 close, S1 close - the same
+      *     continuation-tag gap (each advances to a choice- or
+      *     observation-phase continuation).
+      *   report arm, exercise-transition branch - the same
+      *     continuation-tag gap (the continuation carries the
+      *     report in field 2, which IS read; the tag is not).
+      *   barrier observation phase (all inputs) - the
+      *     observation-list advance and the per-observation
+      *     fences are list data (CBL-25): the report branch can
+      *     express the choice legs and the breach comparison but
+      *     cannot verify the descent or the knock-in
+      *     continuation; the early-repayment and close branches
+      *     additionally lack their fence. Each rejects after its
+      *     expressible prefix - the barrier product's distinctive
+      *     phase never accepts here.
+      *   Delivery gaps (disclosed, on the accepting terminal
+      *     arms): the payout outputs' DATUM pin
+      *     (rolesCurrency, role) (Run.hs:1058) is unreadable (no
+      *     probe reads an output's datum at a non-own address);
+      *     the exercise step's strike receipt is min-capped
+      *     (above) and the currency residue split between the
+      *     OptionCounterparty's receipt and the investor's
+      *     refund is a sum-level split only (the CU-175 maturity-
+      *     split gap class); the legs are one-directional (>=)
+      *     where exactness is unreadable.
+      *   Recorded narrowing (disclosed, not silent): the
+      *     count/read-output probes are instance-blind over
+      *     outputs at this script (the CU-142 first-output
+      *     narrowing); a == 1 census scopes each advancing arm's
+      *     continuation reads.
+      *
+      * Multi-input disclosure: a Marlowe transaction carries a
+      * list of inputs (Semantics.hs:815-822); any source-accepted
+      * multi-input transaction for these contracts must include
+      * at least one deposit or report, so it lands in an arm
+      * that rejects on its keyed leg - the model's one-redeemer-
+      * per-transaction pinning does not weaken the relation
+      * below.
+      *
+      * Value note: the conservation and delivery probes read the
+      * CURRENCY token by the placeholder policy/name (the
+      * builders' Token parameter), not the lovelace component -
+      * for an ada instance the probes specialize to the x"" pair
+      * the siblings use. The state UTxO's own min-ADA overhead is
+      * not an account balance and no lovelace leg is pinned; the
+      * advancing arms pin currency deltas by the in/out EQUALITY
+      * (overhead cancels) and the terminal closes pin the
+      * currency delivery to the role-payout address.
+      *
+      * Net acceptance relation (CBL-28): as shipped (placeholder
+      * values) every deposit, report and exercise arm rejects
+      * fail-closed; the terminal close arms are accept-leaning
+      * because their fence placeholders read 0 (disclosed above)
+      * - weaker than the source there, and only there. With the
+      * instance constants substituted: every advancing arm
+      * enforces its expressible prefix decision-for-decision
+      * (fences, deposit/choice equality, bounds, role presence,
+      * census, continuation restatements, conservation) and then
+      * rejects on its keyed leg, so the artifact accepts nothing
+      * the source conditionally accepts on any expressed
+      * comparison - strictly stronger on transitions; the
+      * terminal arms (report-above-strike expire, exercise
+      * settlement, the two settlement closes) enforce the same
+      * prefix plus their close/delivery legs and are decision-
+      * exact against the semantics modulo the disclosed delivery
+      * gaps (payout datum, the min-capped strike receipt, the
+      * residue split) - weaker only where the source's exactness
+      * is not readable in this pin. The barrier product is
+      * strictly stronger everywhere: its distinctive phase
+      * rejects all inputs, and its shared phases are the plain
+      * product's. A present-but-malformed state or redeemer
+      * additionally rejects at the LINKAGE boundary (LD-C3 atomic
+      * decode) where Marlowe's decoder would fail the
+      * transaction equivalently.
+      *
+      * Surface compositions flagged for review: EVALUATE MATCHING
+      * nested inside WHEN branches and applied to the REDEEMER
+      * and to WORKING-STORAGE bind targets, including the per-arm
+      * Party/Token/ChoiceId dispatches (the CU-142/CU-169/CU-176
+      * spelling); the nullary Constr 4 () close arm (the
+      * CU-146/CU-170 () spelling); one redeemer tag (Constr 1 and
+      * Constr 2) dispatched in two states because the source's
+      * cases are shape-identical (the CU-175 shared-tag
+      * convention); nested IFs in the close fences and the
+      * continuation restatements; COMPUTE with + for the
+      * conservation legs; shared CHECK-CONTINUATION and
+      * CHECK-ROLE-* paragraphs (the FC03/CU-170/CU-174 PERFORM
+      * shape, no parameters); nominal PIC X(12)/X(18)/X(28)/X(32)
+      * role/token-name widths (the unwrap keeps the full
+      * bytestring; the PIC selects the unwrap only - transform
+      * semantics at the base pin); fence-less keyed rejects in
+      * the barrier phase; an expressed payout/conservation leg
+      * set on an artifact whose LINKAGE carries no SCRIPT-PURPOSE
+      * (CBL-04).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Instance constants (StructuredProducts.hs:71-175 with
+      *    ZeroCouponBond.hs:60-68 and Options.hs:88-189, 310-366):
+      *    the builder value parameters (relocated placeholders,
+      *    see banner), the concrete choice bounds (Options.hs:188)
+      *    and the fence parameters.
+       01 WS-DEAL-TERMS.
+          05 WS-ISSUE-PRICE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STRIKE          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RATIO           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BARRIER         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-MIN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-MAX       PIC S9(18) USAGE COMP-5
+                                VALUE 100000000000.
+          05 WS-FIXING          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MATURITY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SETTLEMENT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Concrete role names (StructuredProducts.hs:100, 111,
+      *    153, 165: Role "BondProvider" / Role "OptionCounterparty").
+       01 WS-ROLES.
+          05 WS-BOND-PROVIDER   PIC X(12) VALUE "BondProvider".
+          05 WS-OPTION-CP       PIC X(18) VALUE "OptionCounterparty".
+      *    Instance-pinned party/choice parameters (relocated
+      *    placeholders, see banner): the investor and the
+      *    price-feed owner as Role names, the feed choice name.
+       01 WS-INSTANCE.
+          05 WS-INVESTOR-ROLE   PIC X(28) VALUE SPACES.
+          05 WS-FEED-OWNER-ROLE PIC X(28) VALUE SPACES.
+          05 WS-FEED-NAME       PIC X(28) VALUE SPACES.
+      *    Deployment placeholders (CBL-30(3)); see banner.
+       01 WS-DEAL-PARAMS.
+          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+          05 WS-PAYOUT-ADDR     PIC X(57) VALUE SPACES.
+      *    The currency and underlying tokens (the builders' Token
+      *    parameters; nominal CurrencySymbol X(28) / TokenName
+      *    X(32) widths).
+       01 WS-CURRENCY.
+          05 WS-CUR-POL         PIC X(28) VALUE SPACES.
+          05 WS-CUR-NAME        PIC X(32) VALUE SPACES.
+       01 WS-UNDERLYING.
+          05 WS-UND-POL         PIC X(28) VALUE SPACES.
+          05 WS-UND-NAME        PIC X(32) VALUE SPACES.
+      *    Probe receivers (CBL-21).
+       01 WS-PROBES.
+          05 WS-FROM            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TO              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROLE-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-TOKEN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-TOKEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT-CUR      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT-UND      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05/CU-169/CU-176 pattern): the
+      *    state binds minTime, the variant and (exercise state)
+      *    the carried report; the redeemer's Party/Token/ChoiceId
+      *    datas bind opaque and are dispatched in the paragraphs;
+      *    the DISCARDs receive Address shapes before they reject.
+       01 WS-BIND-STATE.
+          05 WS-MIN-TIME        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VARIANT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REPORT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-MIN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-VARIANT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-REPORT      PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-PREMIUM.
+          05 WS-D0-ACC          USAGE DATA.
+          05 WS-D0-PARTY        USAGE DATA.
+          05 WS-D0-TOKEN        USAGE DATA.
+          05 WS-D0-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D0-ACC-ROLE     PIC X(28).
+          05 WS-D0-PARTY-ROLE   PIC X(28).
+          05 WS-D0-POL          PIC X(28).
+          05 WS-D0-NAME         PIC X(32).
+          05 WS-D0-DISCARD      USAGE DATA.
+       01 WS-BIND-REPAY.
+          05 WS-D1-ACC          USAGE DATA.
+          05 WS-D1-PARTY        USAGE DATA.
+          05 WS-D1-TOKEN        USAGE DATA.
+          05 WS-D1-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D1-ACC-ROLE     PIC X(28).
+          05 WS-D1-PARTY-ROLE   PIC X(12).
+          05 WS-D1-POL          PIC X(28).
+          05 WS-D1-NAME         PIC X(32).
+          05 WS-D1-DISCARD      USAGE DATA.
+       01 WS-BIND-REPORT.
+          05 WS-D2-CHOICE       USAGE DATA.
+          05 WS-D2-NUM          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D2-NAME         PIC X(28).
+          05 WS-D2-OWNER        USAGE DATA.
+          05 WS-D2-OWNER-ROLE   PIC X(28).
+          05 WS-D2-DISCARD      USAGE DATA.
+       01 WS-BIND-EXERCISE.
+          05 WS-D3-ACC          USAGE DATA.
+          05 WS-D3-PARTY        USAGE DATA.
+          05 WS-D3-TOKEN        USAGE DATA.
+          05 WS-D3-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D3-ACC-ROLE     PIC X(18).
+          05 WS-D3-PARTY-ROLE   PIC X(18).
+          05 WS-D3-POL          PIC X(28).
+          05 WS-D3-NAME         PIC X(32).
+          05 WS-D3-DISCARD      USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own-input census)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation probe)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories; role parties
+      *                                           authorize by role tokens
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer = the model's Marlowe input (see banner):
+      *   Constr 0 premium IDeposit | Constr 1 face-value
+      *   repayment IDeposit | Constr 2 price-feed IChoice |
+      *   Constr 3 exercise IDeposit | Constr 4 the empty-input
+      *   timeout close
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just the machine state; the state is
+      * a sum (Constr 0..4, see banner), so no TAG is stated here
+      * and EVALUATE MATCHING dispatches the arm (CU-017/CU-142
+      * spelling).
+             03 RC-STATE       USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-STRUCTURED-PRODUCT.
+      *
+      *    The spending datum carries the machine state (LD-C3
+      *    atomic decode: a present-but-malformed state rejects
+      *    here before any paragraph). The state tag selects the
+      *    phase; the redeemer the Marlowe input.
+      *
+           IF RC-STATE IS OMITTED
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+      *
+      *    The validity-range endpoints (the probes return the
+      *    effective bounds; the Marlowe TimeInterval is inclusive
+      *    of both endpoints, Types.hs:154-155).
+      *
+           CALL "tx-valid-from" RETURNING WS-FROM
+           CALL "tx-valid-to" RETURNING WS-TO
+           EVALUATE MATCHING RC-STATE
+              WHEN CONSTR 0 (WS-MIN-TIME, WS-VARIANT)
+      *    Awaiting the premium deposit (accounts empty; both
+      *    products; the outer When at the fixing).
+                 IF WS-VARIANT IS NOT EQUAL TO 0
+                     IF WS-VARIANT IS NOT EQUAL TO 1
+                         REJECT BECAUSE "PRODUCT VARIANT NOT RECOGNISED"
+                     END-IF
+                 END-IF
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 0 (WS-D0-ACC, WS-D0-PARTY,
+                            WS-D0-TOKEN, WS-D0-QTY)
+                       PERFORM CHECK-PREMIUM
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S0-CLOSE
+                    WHEN CONSTR 1 (WS-D1-ACC, WS-D1-PARTY,
+                            WS-D1-TOKEN, WS-D1-QTY)
+                       REJECT BECAUSE
+                           "REPAYMENT BEFORE THE PREMIUM IS NOT A TRANSITION"
+                    WHEN CONSTR 2 (WS-D2-CHOICE, WS-D2-NUM)
+                       REJECT BECAUSE
+                           "REPORT BEFORE THE OPTION PHASE IS NOT A TRANSITION"
+                    WHEN CONSTR 3 (WS-D3-ACC, WS-D3-PARTY,
+                            WS-D3-TOKEN, WS-D3-QTY)
+                       REJECT BECAUSE
+                           "EXERCISE BEFORE THE OPTION PHASE IS NOT A TRANSITION"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE PREMIUM STATE"
+                 END-EVALUATE
+              WHEN CONSTR 1 (WS-MIN-TIME, WS-VARIANT)
+      *    Awaiting the face-value repayment (the merged
+      *    repayment When, timeout at maturity; both products -
+      *    the barrier product reaches here through a breach
+      *    report, which rejects upstream, see the net
+      *    acceptance relation).
+                 IF WS-VARIANT IS NOT EQUAL TO 0
+                     IF WS-VARIANT IS NOT EQUAL TO 1
+                         REJECT BECAUSE "PRODUCT VARIANT NOT RECOGNISED"
+                     END-IF
+                 END-IF
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 1 (WS-D1-ACC, WS-D1-PARTY,
+                            WS-D1-TOKEN, WS-D1-QTY)
+                       PERFORM CHECK-REPAYMENT
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S1-CLOSE
+                    WHEN CONSTR 0 (WS-D0-ACC, WS-D0-PARTY,
+                            WS-D0-TOKEN, WS-D0-QTY)
+                       REJECT BECAUSE
+                           "PREMIUM RE-DEPOSIT IS NOT A TRANSITION"
+                    WHEN CONSTR 2 (WS-D2-CHOICE, WS-D2-NUM)
+                       REJECT BECAUSE
+                           "REPORT BEFORE THE OPTION PHASE IS NOT A TRANSITION"
+                    WHEN CONSTR 3 (WS-D3-ACC, WS-D3-PARTY,
+                            WS-D3-TOKEN, WS-D3-QTY)
+                       REJECT BECAUSE
+                           "EXERCISE BEFORE THE OPTION PHASE IS NOT A TRANSITION"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE REPAYMENT STATE"
+                 END-EVALUATE
+              WHEN CONSTR 2 (WS-MIN-TIME, WS-VARIANT)
+      *    Awaiting the exercise report (the choice When; stands
+      *    from maturity, Options.hs:88-97 + Common.hs:61-67).
+                 IF WS-VARIANT IS NOT EQUAL TO 0
+                     IF WS-VARIANT IS NOT EQUAL TO 1
+                         REJECT BECAUSE "PRODUCT VARIANT NOT RECOGNISED"
+                     END-IF
+                 END-IF
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 2 (WS-D2-CHOICE, WS-D2-NUM)
+                       PERFORM CHECK-REPORT
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S2-CLOSE
+                    WHEN CONSTR 0 (WS-D0-ACC, WS-D0-PARTY,
+                            WS-D0-TOKEN, WS-D0-QTY)
+                       REJECT BECAUSE
+                           "DEPOSIT AFTER THE BOND PHASES IS NOT A TRANSITION"
+                    WHEN CONSTR 1 (WS-D1-ACC, WS-D1-PARTY,
+                            WS-D1-TOKEN, WS-D1-QTY)
+                       REJECT BECAUSE
+                           "REPAYMENT AFTER THE BOND PHASES IS NOT A TRANSITION"
+                    WHEN CONSTR 3 (WS-D3-ACC, WS-D3-PARTY,
+                            WS-D3-TOKEN, WS-D3-QTY)
+                       REJECT BECAUSE
+                           "EXERCISE BEFORE THE REPORT IS NOT A TRANSITION"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE REPORT STATE"
+                 END-EVALUATE
+              WHEN CONSTR 3 (WS-MIN-TIME, WS-VARIANT, WS-REPORT)
+      *    Awaiting the exercise deposit; the state carries the
+      *    report the option was entered with (see banner).
+                 IF WS-VARIANT IS NOT EQUAL TO 0
+                     IF WS-VARIANT IS NOT EQUAL TO 1
+                         REJECT BECAUSE "PRODUCT VARIANT NOT RECOGNISED"
+                     END-IF
+                 END-IF
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 3 (WS-D3-ACC, WS-D3-PARTY,
+                            WS-D3-TOKEN, WS-D3-QTY)
+                       PERFORM CHECK-EXERCISE
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S3-CLOSE
+                    WHEN CONSTR 0 (WS-D0-ACC, WS-D0-PARTY,
+                            WS-D0-TOKEN, WS-D0-QTY)
+                       REJECT BECAUSE
+                           "DEPOSIT AFTER THE REPORT IS NOT A TRANSITION"
+                    WHEN CONSTR 1 (WS-D1-ACC, WS-D1-PARTY,
+                            WS-D1-TOKEN, WS-D1-QTY)
+                       REJECT BECAUSE
+                           "REPAYMENT AFTER THE REPORT IS NOT A TRANSITION"
+                    WHEN CONSTR 2 (WS-D2-CHOICE, WS-D2-NUM)
+                       REJECT BECAUSE
+                           "RE-REPORT AFTER THE REPORT IS NOT A TRANSITION"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE EXERCISE STATE"
+                 END-EVALUATE
+              WHEN CONSTR 4 (WS-MIN-TIME, WS-VARIANT)
+      *    The barrier observation phase (variant 1 only; the
+      *    M_k/W_k descent collapsed into this tag, see banner).
+                 IF WS-VARIANT IS NOT EQUAL TO 1
+                     REJECT BECAUSE
+                         "BARRIER PHASE IS NOT REACHABLE FOR THE PLAIN PRODUCT"
+                 END-IF
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 2 (WS-D2-CHOICE, WS-D2-NUM)
+                       PERFORM CHECK-BARRIER-REPORT
+                    WHEN CONSTR 1 (WS-D1-ACC, WS-D1-PARTY,
+                            WS-D1-TOKEN, WS-D1-QTY)
+                       PERFORM CHECK-BARRIER-REPAY
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S4-CLOSE
+                    WHEN CONSTR 0 (WS-D0-ACC, WS-D0-PARTY,
+                            WS-D0-TOKEN, WS-D0-QTY)
+                       REJECT BECAUSE
+                           "PREMIUM RE-DEPOSIT IS NOT A TRANSITION"
+                    WHEN CONSTR 3 (WS-D3-ACC, WS-D3-PARTY,
+                            WS-D3-TOKEN, WS-D3-QTY)
+                       REJECT BECAUSE
+                           "EXERCISE BEFORE THE KNOCK-IN IS NOT A TRANSITION"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE BARRIER PHASE"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE "PRODUCT STATE NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-PREMIUM.
+      *
+      *    The premium case (StructuredProducts.hs:97-106 expanded
+      *    per the banner), legs in source order.
+      *
+      *    1. The input window: the When must still stand - the
+      *    effective interval end is strictly before the fixing
+      *    fence (Semantics.hs:620-630); the ambiguous span
+      *    errors the transaction, so the fence rejects it too.
+      *
+           IF WS-TO IS NOT LESS THAN WS-FIXING
+               REJECT BECAUSE "PREMIUM WINDOW CLOSED"
+           END-IF
+      *
+      *    2. The deposit equality (applyAction,
+      *    Semantics.hs:683-693): the input's account, party,
+      *    token and quantity must equal the case's (account =
+      *    party = the investor, token = the currency, quantity =
+      *    the issue price).
+      *
+           EVALUATE MATCHING WS-D0-ACC
+              WHEN CONSTR 1 (WS-D0-ACC-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D0-ACC-ROLE, WS-INVESTOR-ROLE)
+                     REJECT BECAUSE
+                         "PREMIUM ACCOUNT IS NOT THE INVESTOR ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D0-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH THE ROLE INSTANCE"
+              WHEN OTHER
+                 REJECT BECAUSE "PREMIUM ACCOUNT SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D0-PARTY
+              WHEN CONSTR 1 (WS-D0-PARTY-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D0-PARTY-ROLE, WS-INVESTOR-ROLE)
+                     REJECT BECAUSE
+                         "PREMIUM PARTY IS NOT THE INVESTOR ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D0-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH THE ROLE INSTANCE"
+              WHEN OTHER
+                 REJECT BECAUSE "PREMIUM PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D0-TOKEN
+              WHEN CONSTR 0 (WS-D0-POL, WS-D0-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D0-POL, WS-CUR-POL)
+                     REJECT BECAUSE
+                         "PREMIUM TOKEN POLICY IS NOT THE CURRENCY"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D0-NAME, WS-CUR-NAME)
+                     REJECT BECAUSE
+                         "PREMIUM TOKEN NAME IS NOT THE CURRENCY"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "PREMIUM TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-D0-QTY IS NOT EQUAL TO WS-ISSUE-PRICE
+               REJECT BECAUSE "DEPOSIT IS NOT THE ISSUE PRICE"
+           END-IF
+      *
+      *    3. Role authorization: the investor role token (the
+      *    depositing party; Run.hs:1069-1075, 1089-1094).
+      *
+           PERFORM CHECK-ROLE-INVESTOR
+      *
+      *    4./5. Exactly one state input scopes the output probes
+      *    (the CU-142 census narrowing), and the continuation
+      *    output restates minTime = max(from, minTime)
+      *    (fixInterval, Semantics.hs:446-461) and the variant.
+      *
+           PERFORM CHECK-CONTINUATION
+      *
+      *    6. Conservation: the premium deposit is drained in the
+      *    same reduction by the Pay to the BondProvider Party
+      *    (giveMoney, Semantics.hs:574-579), so the script's own
+      *    currency value is unchanged; the issue price must
+      *    reach the role-payout address (Run.hs:1046, 1056-1059).
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-CUR-POL WS-CUR-NAME
+                 RETURNING WS-IN-TOKEN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-CUR-POL WS-CUR-NAME
+                 RETURNING WS-OUT-TOKEN
+           IF WS-OUT-TOKEN IS NOT EQUAL TO WS-IN-TOKEN
+               REJECT BECAUSE "PREMIUM MUST NOT REST AT THE SCRIPT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-CUR-POL WS-CUR-NAME
+                 RETURNING WS-PAYOUT-CUR
+           IF WS-PAYOUT-CUR IS LESS THAN WS-ISSUE-PRICE
+               REJECT BECAUSE "PREMIUM DELIVERY SHORT AT THE ROLE PAYOUT"
+           END-IF
+      *
+      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    continuation state tag.
+      *
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-S0-CLOSE.
+      *
+      *    The outer When's empty-input reduction at the fixing
+      *    (Semantics.hs:620-630 + 446-461): the timeout
+      *    continuation is the option-only tree (both Close
+      *    shortPut, Common.hs:12-21) - a continuation output
+      *    must exist and restate the phase - so the close is an
+      *    advancing close and rejects on its keyed leg after the
+      *    expressible prefix. No party authorization (a timeout
+      *    reduction needs none; faithful; no role leg).
+      *
+           IF WS-FROM IS LESS THAN WS-FIXING
+               IF WS-MIN-TIME IS LESS THAN WS-FIXING
+                   REJECT BECAUSE "PREMIUM FENCE NOT REACHED"
+               END-IF
+           END-IF
+           PERFORM CHECK-CONTINUATION
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-REPAYMENT.
+      *
+      *    The face-value repayment case (the inner bond deposit,
+      *    ZeroCouponBond.hs:60-68 expanded), legs in source
+      *    order. Plays the plain product's maturity case; the
+      *    barrier product's early-repayment case in the
+      *    observation phase is keyed separately (the state
+      *    selects the leg, see CHECK-BARRIER-REPAY).
+      *
+      *    1. The input window: strictly before the maturity
+      *    fence (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-MATURITY
+               REJECT BECAUSE "REPAYMENT WINDOW CLOSED"
+           END-IF
+      *
+      *    2. The deposit equality (applyAction,
+      *    Semantics.hs:683-693): the case's account is the
+      *    investor, the party Role "BondProvider"
+      *    (StructuredProducts.hs:100, 153), the token the
+      *    currency, the quantity the strike.
+      *
+           EVALUATE MATCHING WS-D1-ACC
+              WHEN CONSTR 1 (WS-D1-ACC-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-ACC-ROLE, WS-INVESTOR-ROLE)
+                     REJECT BECAUSE
+                         "REPAYMENT ACCOUNT IS NOT THE INVESTOR ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D1-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH THE ROLE INSTANCE"
+              WHEN OTHER
+                 REJECT BECAUSE "REPAYMENT ACCOUNT SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D1-PARTY
+              WHEN CONSTR 1 (WS-D1-PARTY-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-PARTY-ROLE, WS-BOND-PROVIDER)
+                     REJECT BECAUSE
+                         "REPAYING PARTY IS NOT THE BOND PROVIDER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D1-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH THE BOND PROVIDER ROLE"
+              WHEN OTHER
+                 REJECT BECAUSE "REPAYMENT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D1-TOKEN
+              WHEN CONSTR 0 (WS-D1-POL, WS-D1-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-POL, WS-CUR-POL)
+                     REJECT BECAUSE
+                         "REPAYMENT TOKEN POLICY IS NOT THE CURRENCY"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-NAME, WS-CUR-NAME)
+                     REJECT BECAUSE
+                         "REPAYMENT TOKEN NAME IS NOT THE CURRENCY"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "REPAYMENT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-D1-QTY IS NOT EQUAL TO WS-STRIKE
+               REJECT BECAUSE "REPAYMENT IS NOT THE STRIKE FACE VALUE"
+           END-IF
+      *
+      *    3. Role authorization: the BondProvider role token
+      *    (the depositing party; Run.hs:1069-1075, 1089-1094).
+      *
+           PERFORM CHECK-ROLE-BOND-PROVIDER
+      *
+      *    4./5. Census and the continuation restatement (the
+      *    choice phase; minTime = max(from, minTime), the
+      *    variant restated; fixInterval, Semantics.hs:446-461).
+      *
+           PERFORM CHECK-CONTINUATION
+      *
+      *    6. Conservation: the repayment rests in the investor's
+      *    contract account (addMoneyToAccount,
+      *    Semantics.hs:564-570); the case's then has no Pay in
+      *    this step.
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-CUR-POL WS-CUR-NAME
+                 RETURNING WS-IN-TOKEN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-CUR-POL WS-CUR-NAME
+                 RETURNING WS-OUT-TOKEN
+           COMPUTE WS-EXPECTED = WS-IN-TOKEN + WS-STRIKE
+           IF WS-OUT-TOKEN IS NOT EQUAL TO WS-EXPECTED
+               REJECT BECAUSE "REPAYMENT NOT CARRIED BY THE SCRIPT"
+           END-IF
+      *
+      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    continuation state tag.
+      *
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-S1-CLOSE.
+      *
+      *    The merged repayment When's empty-input reduction at
+      *    maturity: the timeout continuation is the choice phase
+      *    (both Close innerChoice, Common.hs:12-21) - an
+      *    advancing close; the same fence, census and
+      *    restatement legs, then the keyed leg.
+      *
+           IF WS-FROM IS LESS THAN WS-MATURITY
+               IF WS-MIN-TIME IS LESS THAN WS-MATURITY
+                   REJECT BECAUSE "MATURITY FENCE NOT REACHED"
+               END-IF
+           END-IF
+           PERFORM CHECK-CONTINUATION
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-REPORT.
+      *
+      *    The exercise decision case (Options.hs:132, 186-189),
+      *    legs in source order.
+      *
+      *    1. The wait fence: the pure wait (When [] maturity)
+      *    must have timed out - the report applies only from
+      *    startTime >= maturity (Semantics.hs:620-630; a lone
+      *    non-applying input is the useless-transaction error,
+      *    Semantics.hs:819-822).
+      *
+           IF WS-FROM IS LESS THAN WS-MATURITY
+               REJECT BECAUSE "EXERCISE WINDOW NOT OPEN"
+           END-IF
+      *
+      *    2. The input window: strictly before the settlement
+      *    fence (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-SETTLEMENT
+               REJECT BECAUSE "EXERCISE WINDOW CLOSED"
+           END-IF
+      *
+      *    3. The choice equality (applyAction,
+      *    Semantics.hs:695-705): the input's choice id must
+      *    equal the case's (the price-feed name by its owner;
+      *    ChoiceId = ChoiceId BuiltinByteString Party,
+      *    Types.hs:162) and the chosen number must be in bounds
+      *    (inBounds, Types.hs:493-494; the case's
+      *    Bound 0 100000000000, Options.hs:188).
+      *
+           EVALUATE MATCHING WS-D2-CHOICE
+              WHEN CONSTR 0 (WS-D2-NAME, WS-D2-OWNER)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D2-NAME, WS-FEED-NAME)
+                     REJECT BECAUSE "CHOICE IS NOT THE PRICE FEED"
+                 END-IF
+                 EVALUATE MATCHING WS-D2-OWNER
+                    WHEN CONSTR 1 (WS-D2-OWNER-ROLE)
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-D2-OWNER-ROLE, WS-FEED-OWNER-ROLE)
+                           REJECT BECAUSE
+                               "CHOICE OWNER IS NOT THE FEED OWNER"
+                       END-IF
+                    WHEN CONSTR 0 (WS-D2-DISCARD)
+                       REJECT BECAUSE
+                           "ADDRESS OWNER CANNOT MATCH THE ROLE INSTANCE"
+                    WHEN OTHER
+                       REJECT BECAUSE "CHOICE OWNER SHAPE NOT RECOGNISED"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE "CHOICE ID SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-D2-NUM IS LESS THAN WS-PRICE-MIN
+               REJECT BECAUSE "PRICE BELOW THE CHOICE LOWER BOUND"
+           END-IF
+           IF WS-D2-NUM IS GREATER THAN WS-PRICE-MAX
+               REJECT BECAUSE "PRICE ABOVE THE CHOICE UPPER BOUND"
+           END-IF
+      *
+      *    4. Role authorization: the feed owner's role token
+      *    (the IChoice owner; Run.hs:1069-1075, 1089-1094).
+      *
+           PERFORM CHECK-ROLE-FEED
+      *
+      *    5. The decision (Options.hs:132): the report above the
+      *    strike expires the option (Close; the investor's
+      *    account refunds); at or below the strike the option
+      *    exercises (the exercise phase; the report is carried
+      *    in field 2, the choices insert, Semantics.hs:695-705).
+      *
+           IF WS-D2-NUM IS GREATER THAN WS-STRIKE
+               PERFORM CHECK-EXPIRE-CLOSE
+           ELSE
+               PERFORM CHECK-CONTINUATION
+               CALL "read-output-datum-field-int"
+                  USING WS-OWN-HASH 2 RETURNING WS-OUT-REPORT
+               IF WS-OUT-REPORT IS NOT EQUAL TO WS-D2-NUM
+                   REJECT BECAUSE
+                       "CONTINUATION REPORT NOT THE CHOSEN NUMBER"
+               END-IF
+               REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE"
+           END-IF.
+      *
+       CHECK-EXPIRE-CLOSE.
+      *
+      *    The expire arm of the report decision (Options.hs:132,
+      *    If continuation Close): terminal - no continuation
+      *    output; Close refunds the investor account (possibly
+      *    unfunded, refundOne, Semantics.hs:594-599) to the
+      *    investor role payout (Run.hs:1046, 1056-1059): the
+      *    currency at the payout must equal the currency the
+      *    script held (all of it was account content; the min-ADA
+      *    overhead is lovelace and unpinned, see banner).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "EXPIRE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-CUR-POL WS-CUR-NAME
+                 RETURNING WS-IN-TOKEN
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-CUR-POL WS-CUR-NAME
+                 RETURNING WS-PAYOUT-CUR
+           IF WS-PAYOUT-CUR IS NOT EQUAL TO WS-IN-TOKEN
+               REJECT BECAUSE "EXPIRE REFUND NOT DELIVERED TO THE PAYOUT"
+           END-IF.
+      *
+       CHECK-S2-CLOSE.
+      *
+      *    The choice When's empty-input reduction at settlement:
+      *    the same terminal refund legs as CHECK-EXPIRE-CLOSE;
+      *    a pre-settlement close is the useless-transaction
+      *    error (Semantics.hs:819-822) and the two-leg fence
+      *    rejects it.
+      *
+           IF WS-FROM IS LESS THAN WS-SETTLEMENT
+               IF WS-MIN-TIME IS LESS THAN WS-SETTLEMENT
+                   REJECT BECAUSE "SETTLEMENT FENCE NOT REACHED"
+               END-IF
+           END-IF
+           PERFORM CHECK-EXPIRE-CLOSE.
+      *
+       CHECK-EXERCISE.
+      *
+      *    The exercise case (depositAndPay, Options.hs:148-155):
+      *    the OptionCounterparty deposits the underlying; the
+      *    investor account pays the strike to the
+      *    OptionCounterparty Party (min-capped, see banner); the
+      *    OptionCounterparty account pays the underlying to the
+      *    investor Party; Close refunds the residue. Legs in
+      *    source order.
+      *
+      *    1. The input window: strictly before the settlement
+      *    fence (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-SETTLEMENT
+               REJECT BECAUSE "EXERCISE WINDOW CLOSED"
+           END-IF
+      *
+      *    2. The deposit equality (applyAction,
+      *    Semantics.hs:683-693): account = party = Role
+      *    "OptionCounterparty" (StructuredProducts.hs:111, 165),
+      *    token = the underlying, quantity = the ratio.
+      *
+           EVALUATE MATCHING WS-D3-ACC
+              WHEN CONSTR 1 (WS-D3-ACC-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D3-ACC-ROLE, WS-OPTION-CP)
+                     REJECT BECAUSE
+                         "EXERCISE ACCOUNT IS NOT THE OPTION COUNTERPARTY"
+                 END-IF
+              WHEN CONSTR 0 (WS-D3-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH THE OPTION COUNTERPARTY"
+              WHEN OTHER
+                 REJECT BECAUSE "EXERCISE ACCOUNT SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D3-PARTY
+              WHEN CONSTR 1 (WS-D3-PARTY-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D3-PARTY-ROLE, WS-OPTION-CP)
+                     REJECT BECAUSE
+                         "EXERCISING PARTY IS NOT THE OPTION COUNTERPARTY"
+                 END-IF
+              WHEN CONSTR 0 (WS-D3-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH THE OPTION COUNTERPARTY"
+              WHEN OTHER
+                 REJECT BECAUSE "EXERCISE PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D3-TOKEN
+              WHEN CONSTR 0 (WS-D3-POL, WS-D3-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D3-POL, WS-UND-POL)
+                     REJECT BECAUSE
+                         "EXERCISE TOKEN POLICY IS NOT THE UNDERLYING"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D3-NAME, WS-UND-NAME)
+                     REJECT BECAUSE
+                         "EXERCISE TOKEN NAME IS NOT THE UNDERLYING"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "EXERCISE TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-D3-QTY IS NOT EQUAL TO WS-RATIO
+               REJECT BECAUSE "DEPOSIT IS NOT THE UNDERLYING RATIO"
+           END-IF
+      *
+      *    3. Role authorization: the OptionCounterparty role
+      *    token (the depositing party; Run.hs:1069-1075,
+      *    1089-1094).
+      *
+           PERFORM CHECK-ROLE-OPTION-CP
+      *
+      *    4. The state's carried report must be the in-the-money
+      *    one (model leg, not a source leg of this step: the If
+      *    decided the transition one step earlier and the
+      *    continuation tag is unreadable - see banner).
+      *
+           IF WS-REPORT IS GREATER THAN WS-STRIKE
+               REJECT BECAUSE "EXERCISE STATE NOT ENTERED IN THE MONEY"
+           END-IF
+      *
+      *    5. Terminal: the whole step reduces in one transaction
+      *    (applyAllInputs reduces until quiescent,
+      *    Semantics.hs:758-793) and Close leaves no continuation
+      *    output.
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "EXERCISE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+      *
+      *    6. Delivery: the underlying forwards in full from the
+      *    OptionCounterparty's deposit to the investor's payout
+      *    (giveMoney, Semantics.hs:574-579; the deposit funds
+      *    the paying account, so the pay is exact); the strike
+      *    receipt is min(balance, strike) and the currency
+      *    residue split is unreadable - the recorded delivery
+      *    gaps (see banner).
+      *
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-UND-POL WS-UND-NAME
+                 RETURNING WS-PAYOUT-UND
+           IF WS-PAYOUT-UND IS NOT EQUAL TO WS-RATIO
+               REJECT BECAUSE "UNDERLYING DELIVERY SHORT AT THE PAYOUT"
+           END-IF.
+      *
+       CHECK-S3-CLOSE.
+      *
+      *    The exercise When's empty-input reduction at
+      *    settlement: terminal - the investor account refunds to
+      *    the investor role payout; the same fence and refund
+      *    legs as CHECK-EXPIRE-CLOSE.
+      *
+           IF WS-FROM IS LESS THAN WS-SETTLEMENT
+               IF WS-MIN-TIME IS LESS THAN WS-SETTLEMENT
+                   REJECT BECAUSE "SETTLEMENT FENCE NOT REACHED"
+               END-IF
+           END-IF
+           PERFORM CHECK-EXPIRE-CLOSE.
+      *
+       CHECK-BARRIER-REPORT.
+      *
+      *    The barrier observation case (Options.hs:362), legs in
+      *    source order. The observation-list advance and the
+      *    per-observation fence are list data this surface
+      *    cannot read (CBL-25; see banner): the choice legs and
+      *    the breach comparison are expressible and expressed;
+      *    both decision branches (descend W_{k-1}/M_{k-1}, or
+      *    knock in to optionContract/M0') then reject on the
+      *    keyed leg - accepting would authorize an unverified
+      *    state transition.
+      *
+           EVALUATE MATCHING WS-D2-CHOICE
+              WHEN CONSTR 0 (WS-D2-NAME, WS-D2-OWNER)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D2-NAME, WS-FEED-NAME)
+                     REJECT BECAUSE "CHOICE IS NOT THE PRICE FEED"
+                 END-IF
+                 EVALUATE MATCHING WS-D2-OWNER
+                    WHEN CONSTR 1 (WS-D2-OWNER-ROLE)
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-D2-OWNER-ROLE, WS-FEED-OWNER-ROLE)
+                           REJECT BECAUSE
+                               "CHOICE OWNER IS NOT THE FEED OWNER"
+                       END-IF
+                    WHEN CONSTR 0 (WS-D2-DISCARD)
+                       REJECT BECAUSE
+                           "ADDRESS OWNER CANNOT MATCH THE ROLE INSTANCE"
+                    WHEN OTHER
+                       REJECT BECAUSE "CHOICE OWNER SHAPE NOT RECOGNISED"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE "CHOICE ID SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-D2-NUM IS LESS THAN WS-PRICE-MIN
+               REJECT BECAUSE "PRICE BELOW THE CHOICE LOWER BOUND"
+           END-IF
+           IF WS-D2-NUM IS GREATER THAN WS-PRICE-MAX
+               REJECT BECAUSE "PRICE ABOVE THE CHOICE UPPER BOUND"
+           END-IF
+           PERFORM CHECK-ROLE-FEED
+           IF WS-D2-NUM IS GREATER THAN WS-BARRIER
+               REJECT BECAUSE
+                   "BARRIER OBSERVATION ADVANCE NOT EXPRESSIBLE"
+           ELSE
+               REJECT BECAUSE "BARRIER KNOCK-IN CONTINUATION NOT EXPRESSIBLE"
+           END-IF.
+      *
+       CHECK-BARRIER-REPAY.
+      *
+      *    The early face-value repayment case inside the
+      *    observation phase (M_k's strike case continues into
+      *    the barrier-only W_k tree): the deposit legs are the
+      *    repayment shape (see banner, the shared tag); the
+      *    continuation is the observation descent and rejects
+      *    on the keyed leg. No input fence: the per-observation
+      *    fence is list data (CBL-25) - the keyed leg covers the
+      *    window too.
+      *
+           EVALUATE MATCHING WS-D1-ACC
+              WHEN CONSTR 1 (WS-D1-ACC-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-ACC-ROLE, WS-INVESTOR-ROLE)
+                     REJECT BECAUSE
+                         "REPAYMENT ACCOUNT IS NOT THE INVESTOR ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D1-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH THE ROLE INSTANCE"
+              WHEN OTHER
+                 REJECT BECAUSE "REPAYMENT ACCOUNT SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D1-PARTY
+              WHEN CONSTR 1 (WS-D1-PARTY-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-PARTY-ROLE, WS-BOND-PROVIDER)
+                     REJECT BECAUSE
+                         "REPAYING PARTY IS NOT THE BOND PROVIDER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D1-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH THE BOND PROVIDER ROLE"
+              WHEN OTHER
+                 REJECT BECAUSE "REPAYMENT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D1-TOKEN
+              WHEN CONSTR 0 (WS-D1-POL, WS-D1-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-POL, WS-CUR-POL)
+                     REJECT BECAUSE
+                         "REPAYMENT TOKEN POLICY IS NOT THE CURRENCY"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-NAME, WS-CUR-NAME)
+                     REJECT BECAUSE
+                         "REPAYMENT TOKEN NAME IS NOT THE CURRENCY"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "REPAYMENT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-D1-QTY IS NOT EQUAL TO WS-STRIKE
+               REJECT BECAUSE "REPAYMENT IS NOT THE STRIKE FACE VALUE"
+           END-IF
+           PERFORM CHECK-ROLE-BOND-PROVIDER
+           PERFORM CHECK-CONTINUATION
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-CUR-POL WS-CUR-NAME
+                 RETURNING WS-IN-TOKEN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-CUR-POL WS-CUR-NAME
+                 RETURNING WS-OUT-TOKEN
+           COMPUTE WS-EXPECTED = WS-IN-TOKEN + WS-STRIKE
+           IF WS-OUT-TOKEN IS NOT EQUAL TO WS-EXPECTED
+               REJECT BECAUSE "REPAYMENT NOT CARRIED BY THE SCRIPT"
+           END-IF
+           REJECT BECAUSE "BARRIER CONTINUATION TAG NOT EXPRESSIBLE".
+      *
+       CHECK-S4-CLOSE.
+      *
+      *    The observation When's empty-input reduction: the
+      *    fence is the current observation date - list data
+      *    (CBL-25) - so the close cannot be bounded and rejects
+      *    on the keyed leg outright (the W_k tree's continuation
+      *    is Close or the descent, both unverified).
+      *
+           REJECT BECAUSE "BARRIER OBSERVATION FENCE NOT EXPRESSIBLE".
+      *
+       CHECK-CONTINUATION.
+      *
+      *    The shared advancing legs: exactly one state input
+      *    scopes the output probes (the CU-142 census narrowing),
+      *    the continuation output restates minTime = max(from,
+      *    minTime) (fixInterval, Semantics.hs:446-461) as field 0
+      *    and the product variant as field 1.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-MIN
+           IF WS-MIN-TIME IS LESS THAN WS-FROM
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-FROM
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT THE TRIMMED START"
+               END-IF
+           ELSE
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-MIN-TIME
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT THE STATE MINIMUM"
+               END-IF
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 1 RETURNING WS-OUT-VARIANT
+           IF WS-OUT-VARIANT IS NOT EQUAL TO WS-VARIANT
+               REJECT BECAUSE "CONTINUATION VARIANT NOT RESTATED"
+           END-IF.
+      *
+       CHECK-ROLE-INVESTOR.
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-INVESTOR-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "INVESTOR ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       CHECK-ROLE-BOND-PROVIDER.
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-BOND-PROVIDER
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "BOND PROVIDER ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       CHECK-ROLE-OPTION-CP.
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-OPTION-CP
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "OPTION COUNTERPARTY ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       CHECK-ROLE-FEED.
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-FEED-OWNER-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "PRICE FEED OWNER ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       END CONTRACT CU-181-MARLOWE-STRUCTURED-PRODUCTS.

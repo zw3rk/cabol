@@ -1,0 +1,528 @@
+      * unit-id: CU-040-cardano-foundation-template-vault-scalus
+      * corpus-row: CC-0040
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: vault/fullstack/VaultValidator.scala
+      * source-sha256: 95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-040-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Cardano Foundation Scalus vault
+      * template (VaultValidator.scala, spend entry, 66-79): a
+      * single-owner lovelace vault with a two-phase withdrawal
+      * protocol and a separate recovery key. The State datum
+      * (Constr 0, six fields in source order, 14-22) carries
+      * owner, recoveryKey, Status, amount (lovelace), waitTime,
+      * and finalizationDeadline; the Action redeemer (25-29)
+      * selects:
+      *
+      *   Constr 0 DEPOSIT (no fields): permissionless top-up; the
+      *     one vault output to the script credential (197-202)
+      *     must keep owner and recoveryKey (209-216), pay back to
+      *     the vault address (194-195), carry lovelace only (89),
+      *     strictly increase the lovelace (91), spend exactly
+      *     datum.amount (188-192), and its inline datum must
+      *     restate amount, waitTime, finalizationDeadline and the
+      *     unchanged Status (93-102).
+      *   Constr 1 INITIATE-WITHDRAWAL (no fields): Status Idle
+      *     (106-109) and the owner signature (112-115); one vault
+      *     output keeps owner (117-124) with conserved value
+      *     (127-130); the request time is the validity range's
+      *     finite upper bound (136), and the continuation datum
+      *     must be Pending with finalizationDeadline = request
+      *     time + waitTime (137-143).
+      *   Constr 2 FINALIZE-WITHDRAWAL (no fields): Status Pending
+      *     (147); the validity range entirely after
+      *     finalizationDeadline (148); the whole vault spent
+      *     (150); nothing back to the script credential (152-153);
+      *     owner-credential outputs total at least datum.amount
+      *     (154-160).
+      *   Constr 3 CANCEL (no fields): the recoveryKey signature
+      *     (167-170) over a Pending state (172); the vault output
+      *     keeps owner (175) and amount (177-181) and resets
+      *     Status to Idle with the unchanged waitTime (182-183).
+      *
+      * Status is the source enum (31-33; Constr 0 = Idle,
+      * Constr 1 = Pending). It is declared as a named opaque
+      * USAGE DATA leaf at its positional slot and dispatched in
+      * the procedure with CALL "data-constr-tag" (and CALL
+      * "data-equals" for the deposit status-equality leg, 102).
+      *
+      * Expressibility basis (review round 1, F-1): the shipped
+      * "V3 ScriptContext probes" CALL table (compiler sources at
+      * the base pin) is the shipped intrinsic catalogue for
+      * context introspection, so CBL-25's gap line ("beyond the
+      * shipped intrinsic catalogue and documented CALL spellings")
+      * leaves everything inside it on the expressible side;
+      * accepted precedent CU-201-nft-mint (pilot round 2) spells a
+      * probe CALL inside a locked tagged LINKAGE. Under CBL-28(a)
+      * - the default - every expressible leg is translated:
+      *   - censuses: CALL "count-tx-inputs-at-script" == 1
+      *     (findOwnInputOrFail) and CALL "count-tx-outputs-at-
+      *     script" == 1 (getVaultOutput, 197-202), == 0 for
+      *     finalize (152-153); the census pair also spells
+      *     requireOutputToOwnAddress (194-195), both sides being
+      *     at the same script credential;
+      *   - values: CALL "sum-output-value-at-script" /
+      *     "sum-input-value-at-script" with the empty ADA
+      *     literals (x"", lovelace) and CALL "value-paid-to-
+      *     pubkey" for the owner payout total (154-160);
+      *   - continuation datum: CALL "read-output-datum-field-
+      *     {int,bytes,data}" reads the vault output's inline
+      *     State (204-216), failing closed itself when no output
+      *     or no inline datum exists (NoDatumProvided /
+      *     NoInlineDatum);
+      *   - time: CALL "tx-valid-to" (136) and VALIDATE
+      *     TIME-RANGE ... IS AFTER (148); deadline arithmetic
+      *     MOVE/ADD (137).
+      *
+      * Recorded gaps and disclosed deviations (CBL-26/CBL-28(b));
+      * this is the true residual set:
+      *   - Deposit ADA-only leg (value.withoutLovelace.isZero,
+      *     89): no probe enumerates an output Value's asset map
+      *     (per-(policy, name) reads only), so "carries no
+      *     non-ADA asset" cannot be spelled. The DEPOSIT arm
+      *     enforces every expressible leg, then fails closed
+      *     keyed to exactly this gap (CBL-28(b)).
+      *   - ownerOutputs.size > 0 (157) is implied by the payout
+      *     total only when amount > 0; at amount = 0 no probe
+      *     distinguishes "no owner output" from zero-lovelace
+      *     owner outputs. Spelled as a fail-closed
+      *     VAULT-AMOUNT > 0 guard (a recorded strengthening).
+      *   - The == 1 input census strengthens the source when
+      *     several vault UTxOs are spent in one transaction (the
+      *     source resolves ownRef per input); recorded, fail-
+      *     closed direction.
+      *   - WS-OWN-HASH: a spending validator has no self-hash
+      *     binding on this surface; the CU-084 r2-verified
+      *     disclosed-placeholder spelling (CBL-30(3),
+      *     TO_BE_FILLED_BY_COMPILER + VALUE SPACES) defers
+      *     initialization to deployment. Whether the compiler
+      *     resolves the placeholder for a spending validator at
+      *     this base is unverified (CU-084 round-1 #151 VALUE-
+      *     width lesson); if unresolved, the censuses read 0 and
+      *     every arm rejects - a narrow recorded gap, not a
+      *     blanket introspection gap.
+      *   - CALL "tx-valid-to" returns the closure-adjusted
+      *     effective upper endpoint (one millisecond earlier on
+      *     a strict finite bound) where the source reads the raw
+      *     bound (validRange.to.finiteOrFail, 136); on a
+      *     non-finite bound the probe errors at runtime - the
+      *     source's finiteOrFail. Recorded corner.
+      *   - The scalus isEntirelyAfter helper is unpinned by
+      *     CBL-27; spelled IS AFTER on the strict lower-bound
+      *     reading (148) and recorded.
+      *
+      * Net acceptance relation (CBL-28): DEPOSIT accepts nothing
+      * where the source conditionally accepts compliant deposits
+      * (strictly stronger). INITIATE-WITHDRAWAL, FINALIZE-
+      * WITHDRAWAL and CANCEL accept exactly their source legs'
+      * conjunction, strengthened only by reject-only legs (the
+      * input census, the amount > 0 guard, the non-finite-bound
+      * runtime error) - strictly stronger - except at the
+      * strict-finite-upper-bound corner of the initiate deadline
+      * leg, where the one-millisecond reading diverges and the
+      * relation is neither weaker nor stronger. Non-spending
+      * purposes reject at the TAG 1 boundary (LD-C3; the locked
+      * tagged LINKAGE carries no SCRIPT-PURPOSE, CBL-04).
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-040-VAULT.
+       AUTHOR. "W1-CU-0040-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Scratch receivers (CBL-21). WS-OWN-HASH is this
+      *    validator's own script hash: a spending validator has
+      *    no self-hash binding, so the deployer substitutes the
+      *    28-byte hash for the FC04-style
+      *    TO_BE_FILLED_BY_COMPILER placeholder at deployment
+      *    (CBL-30(3)). VALUE SPACES defers initialization: the
+      *    compiler rejects a VALUE literal narrower than the
+      *    PIC X(28) width (CU-084 round-1 #151).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (flash-loan-pool idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-TIME.
+          05 WS-TO              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEADLINE        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-DATA-SCRATCH.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-STATUS      USAGE DATA.
+          05 WS-F-OWNER         PIC X(28) VALUE SPACES.
+          05 WS-F-RECOVERY      PIC X(28) VALUE SPACES.
+          05 WS-F-AMOUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-WAIT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-F-DEADLINE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census probe)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census probe)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Action = Constr 0 DEPOSIT | 1 INITIATE-WITHDRAWAL |
+      * 2 FINALIZE-WITHDRAWAL | 3 CANCEL, all fieldless
+      * (source enum order 25-29).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe State = Nothing | Just; the payload is the source
+      * State datum (owner, recoveryKey, status, amount, waitTime,
+      * finalizationDeadline) in source field order (14-22).
+             03 STATE-DATUM    USAGE DATA TAG 0 OPTIONAL.
+                04 OWNER-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 RECOVERY-KEY-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      * Status = Constr 0 Idle | Constr 1 Pending (31-33);
+      * dispatched in the procedure via CALL "data-constr-tag".
+                04 STATE-STATUS
+                   USAGE DATA.
+                04 VAULT-AMOUNT  USAGE INTEGER.
+                04 WAIT-TIME     USAGE POSIX-TIME.
+                04 FINALIZE-DEADLINE USAGE POSIX-TIME.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VAULT.
+      *
+      *    1. A spending datum is required: it carries the vault
+      *       State (source getOrFail, "Contract has no datum").
+      *    2. The Action redeemer selects the vault transition
+      *       (source dispatch, 73-78); each arm spells its
+      *       source legs with the documented probe CALL
+      *       spellings and falls through to ACCEPT, except
+      *       DEPOSIT, whose one inexpressible leg fails the
+      *       arm closed (CBL-28(b)).
+      *    3. Common preamble per arm: the own-input census
+      *       (findOwnInputOrFail) and the vault-output census
+      *       (getVaultOutput, 197-202). The == 1 input census
+      *       strengthens the source when several vault UTxOs
+      *       are spent in one transaction (recorded).
+      *
+           IF STATE-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    DEPOSIT (81-103). The census pair puts the one
+      *    continuing output at the same script credential as
+      *    the spent vault input: requireOutputToOwnAddress
+      *    (194-195, WrongDepositDestination) spelled.
+                       CALL "count-tx-inputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
+                       IF WS-IN-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE "OWN INPUT NOT FOUND"
+                       END-IF
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "NOT EXACTLY ONE VAULT OUTPUT"
+                       END-IF
+      *    Value legs: out lovelace strictly increases (91)
+      *    and the input lovelace equals datum.amount (92,
+      *    188-192).
+                       CALL "sum-output-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-OUT-LOVELACE
+                       CALL "sum-input-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-IN-LOVELACE
+                       IF WS-OUT-LOVELACE IS NOT GREATER THAN
+                              WS-IN-LOVELACE
+                           REJECT BECAUSE
+                              "DEPOSITS MUST ADD ADA TO THE VAULT"
+                       END-IF
+                       IF WS-IN-LOVELACE IS NOT EQUAL TO
+                              VAULT-AMOUNT OF STATE-DATUM
+                           REJECT BECAUSE "MUST SPEND ENTIRE VAULT"
+                       END-IF
+      *    Continuation-datum restatements (93-99): amount,
+      *    waitTime, finalizationDeadline.
+                       CALL "read-output-datum-field-int"
+                          USING WS-OWN-HASH 3 RETURNING WS-F-AMOUNT
+                       IF WS-F-AMOUNT IS NOT EQUAL TO
+                              WS-OUT-LOVELACE
+                           REJECT BECAUSE
+                              "DATUM AMOUNT MUST MATCH OUTPUT LOVELACE"
+                       END-IF
+                       CALL "read-output-datum-field-int"
+                          USING WS-OWN-HASH 4 RETURNING WS-F-WAIT
+                       IF WS-F-WAIT IS NOT EQUAL TO
+                              WAIT-TIME OF STATE-DATUM
+                           REJECT BECAUSE
+                              "WAIT TIME MUST REMAIN THE SAME"
+                       END-IF
+                       CALL "read-output-datum-field-int"
+                          USING WS-OWN-HASH 5 RETURNING WS-F-DEADLINE
+                       IF WS-F-DEADLINE IS NOT EQUAL TO
+                              FINALIZE-DEADLINE OF STATE-DATUM
+                           REJECT BECAUSE
+                              "FINALIZATION DEADLINE MUST NOT CHANGE"
+                       END-IF
+      *    Owner and recoveryKey preserved (85, 209-216); the
+      *    probe itself rejects when the output lacks an
+      *    inline datum (NoInlineDatum).
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 0 RETURNING WS-F-OWNER
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-F-OWNER, OWNER-PKH)
+                           REJECT BECAUSE "VAULT OWNER CHANGED"
+                       END-IF
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 1 RETURNING WS-F-RECOVERY
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-F-RECOVERY, RECOVERY-KEY-PKH)
+                           REJECT BECAUSE "RECOVERY KEY CHANGED"
+                       END-IF
+      *    Status unchanged (102).
+                       CALL "read-output-datum-field-data"
+                          USING WS-OWN-HASH 2 RETURNING WS-OUT-STATUS
+                       CALL "data-equals"
+                          USING WS-OUT-STATUS STATE-STATUS
+                             RETURNING WS-EQ
+                       IF WS-EQ IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "DEPOSIT MUST NOT CHANGE STATUS"
+                       END-IF
+      *    One genuinely inexpressible leg: withoutLovelace.
+      *    isZero (89, CannotAddTokens) needs a Value asset-map
+      *    enumeration no probe provides. Fail-closed keyed to
+      *    exactly that gap (CBL-28(b)); every expressible leg
+      *    above is enforced first.
+                       REJECT BECAUSE
+                          "DEPOSITS MUST ONLY CONTAIN ADA"
+                   WHEN CONSTR 1 ()
+      *    INITIATE-WITHDRAWAL (105-144): Status Idle (106-109),
+      *    owner signature (112-115), censuses + owner/
+      *    recoveryKey preservation (117-124, 209-216), value
+      *    conserved (127-130), Pending continuation at deadline
+      *    = request time + waitTime (136-143).
+                       CALL "data-constr-tag"
+                          USING STATE-STATUS RETURNING WS-TAG
+                       IF WS-TAG IS NOT EQUAL TO 0
+                           REJECT BECAUSE
+                              "WITHDRAWAL ALREADY PENDING"
+                       END-IF
+                       VALIDATE SIGNATURE OF OWNER-PKH
+                          OF STATE-DATUM
+                          USING TX-INFO OF SCRIPT-CONTEXT
+                       CALL "count-tx-inputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
+                       IF WS-IN-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE "OWN INPUT NOT FOUND"
+                       END-IF
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "NOT EXACTLY ONE VAULT OUTPUT"
+                       END-IF
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 0 RETURNING WS-F-OWNER
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-F-OWNER, OWNER-PKH)
+                           REJECT BECAUSE "VAULT OWNER CHANGED"
+                       END-IF
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 1 RETURNING WS-F-RECOVERY
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-F-RECOVERY, RECOVERY-KEY-PKH)
+                           REJECT BECAUSE "RECOVERY KEY CHANGED"
+                       END-IF
+      *    Value conserved during initiation (127-130).
+                       CALL "sum-output-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-OUT-LOVELACE
+                       CALL "sum-input-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-IN-LOVELACE
+                       IF WS-OUT-LOVELACE IS LESS THAN
+                              WS-IN-LOVELACE
+                           REJECT BECAUSE "VALUE MUST BE CONSERVED"
+                       END-IF
+      *    Request time = finite validity upper bound (136):
+      *    the probe errors at runtime on a non-finite bound -
+      *    the source's finiteOrFail; deadline arithmetic (137).
+                       CALL "tx-valid-to" RETURNING WS-TO
+                       MOVE WAIT-TIME TO WS-DEADLINE
+                       ADD WS-TO TO WS-DEADLINE
+      *    Continuation Pending with the derived deadline
+      *    (138-143).
+                       CALL "read-output-datum-field-data"
+                          USING WS-OWN-HASH 2 RETURNING WS-OUT-STATUS
+                       CALL "data-constr-tag"
+                          USING WS-OUT-STATUS RETURNING WS-OUT-TAG
+                       IF WS-OUT-TAG IS NOT EQUAL TO 1
+                           REJECT BECAUSE "OUTPUT MUST BE PENDING"
+                       END-IF
+                       CALL "read-output-datum-field-int"
+                          USING WS-OWN-HASH 5 RETURNING WS-F-DEADLINE
+                       IF WS-F-DEADLINE IS NOT EQUAL TO WS-DEADLINE
+                           REJECT BECAUSE
+                              "INCORRECT DATUM FINALIZATION"
+                       END-IF
+                   WHEN CONSTR 2 ()
+      *    FINALIZE-WITHDRAWAL (146-161): Status Pending (147),
+      *    validity range entirely after finalizationDeadline
+      *    (148, strict lower-bound reading of the unpinned
+      *    scalus isEntirelyAfter helper), whole vault spent
+      *    (149-150, 188-192), nothing back to the script
+      *    credential (152-153), owner payout totals at least
+      *    datum.amount (154-160).
+                       CALL "data-constr-tag"
+                          USING STATE-STATUS RETURNING WS-TAG
+                       IF WS-TAG IS NOT EQUAL TO 1
+                           REJECT BECAUSE "CONTRACT MUST BE PENDING"
+                       END-IF
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER FINALIZE-DEADLINE OF STATE-DATUM
+                       CALL "count-tx-inputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
+                       IF WS-IN-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE "OWN INPUT NOT FOUND"
+                       END-IF
+                       CALL "sum-input-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-IN-LOVELACE
+                       IF WS-IN-LOVELACE IS NOT EQUAL TO
+                              VAULT-AMOUNT OF STATE-DATUM
+                           REJECT BECAUSE "MUST SPEND ENTIRE VAULT"
+                       END-IF
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 0
+                           REJECT BECAUSE
+                              "FUNDS SENT BACK TO THE VAULT"
+                       END-IF
+      *    ownerOutputs.size > 0 (157) is implied by the payout
+      *    total only when amount > 0; at amount = 0 no probe
+      *    distinguishes "no owner output" from zero-lovelace
+      *    owner outputs. Fail-closed guard on that corner
+      *    (recorded strengthening).
+                       IF VAULT-AMOUNT IS NOT GREATER THAN 0
+                           REJECT BECAUSE
+                              "WRONG ADDRESS WITHDRAWAL"
+                       END-IF
+                       CALL "value-paid-to-pubkey"
+                          USING OWNER-PKH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-PAID
+                       IF WS-PAID IS LESS THAN
+                              VAULT-AMOUNT OF STATE-DATUM
+                           REJECT BECAUSE
+                              "OWNER PAYOUT BELOW VAULT AMOUNT"
+                       END-IF
+                   WHEN CONSTR 3 ()
+      *    CANCEL (163-184): the recoveryKey signature (167-170)
+      *    over a Pending state (172), censuses + owner/
+      *    recoveryKey preservation (174-175, 209-216), amount,
+      *    lovelace, Idle status and waitTime all unchanged
+      *    (176-183).
+                       VALIDATE SIGNATURE OF RECOVERY-KEY-PKH
+                          OF STATE-DATUM
+                          USING TX-INFO OF SCRIPT-CONTEXT
+                       CALL "data-constr-tag"
+                          USING STATE-STATUS RETURNING WS-TAG
+                       IF WS-TAG IS NOT EQUAL TO 1
+                           REJECT BECAUSE "NOTHING TO CANCEL"
+                       END-IF
+                       CALL "count-tx-inputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
+                       IF WS-IN-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE "OWN INPUT NOT FOUND"
+                       END-IF
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "NOT EXACTLY ONE VAULT OUTPUT"
+                       END-IF
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 0 RETURNING WS-F-OWNER
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-F-OWNER, OWNER-PKH)
+                           REJECT BECAUSE "VAULT OWNER CHANGED"
+                       END-IF
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 1 RETURNING WS-F-RECOVERY
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-F-RECOVERY, RECOVERY-KEY-PKH)
+                           REJECT BECAUSE "RECOVERY KEY CHANGED"
+                       END-IF
+                       CALL "read-output-datum-field-int"
+                          USING WS-OWN-HASH 3 RETURNING WS-F-AMOUNT
+                       IF WS-F-AMOUNT IS NOT EQUAL TO
+                              VAULT-AMOUNT OF STATE-DATUM
+                           REJECT BECAUSE
+                              "DATUM AMOUNT MUST MATCH OUTPUT LOVELACE"
+                       END-IF
+                       CALL "sum-output-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-OUT-LOVELACE
+                       IF WS-OUT-LOVELACE IS NOT EQUAL TO
+                              VAULT-AMOUNT OF STATE-DATUM
+                           REJECT BECAUSE "WRONG OUTPUT AMOUNT"
+                       END-IF
+                       CALL "read-output-datum-field-data"
+                          USING WS-OWN-HASH 2 RETURNING WS-OUT-STATUS
+                       CALL "data-constr-tag"
+                          USING WS-OUT-STATUS RETURNING WS-OUT-TAG
+                       IF WS-OUT-TAG IS NOT EQUAL TO 0
+                           REJECT BECAUSE "STATE NOT IDLE"
+                       END-IF
+                       CALL "read-output-datum-field-int"
+                          USING WS-OWN-HASH 4 RETURNING WS-F-WAIT
+                       IF WS-F-WAIT IS NOT EQUAL TO
+                              WAIT-TIME OF STATE-DATUM
+                           REJECT BECAUSE
+                              "WAIT TIME MUST REMAIN THE SAME"
+                       END-IF
+                   WHEN OTHER
+                       REJECT BECAUSE "VAULT ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "CONTRACT HAS NO DATUM"
+           END-IF.
+       END CONTRACT CU-040-VAULT.

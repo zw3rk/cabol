@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-107-opshin-example-nft-marketplace-validator.log
+unit: CU-107-opshin-example-nft-marketplace-validator  corpus-row: CC-0107
+oracle: {"blob_sha": "20ad556aa5b41c89f180b66e146ab5d039cc67b6", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "Cancel admits a spend iff the cancel key signs (:43-45); Buy needs seller paid the exact price with spent-outref inline datum (:14-26,:42); converted form refuses instead of shipping the guard-free Buy path", "path": "examples/smart_contracts/nft_marketplace_validator.py", "repo": "OpShin/opshin", "sha256": "fe7c23baefdea5f90a5f935f8f0c64d47d0ede1591c01f334d353fbab30d31e4"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 107, column 5-line 107, column 20: unknown function `HasValidPayment`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 107, column 5-line 107, column 20: unknown function `HasValidPayment`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

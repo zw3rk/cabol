@@ -1,0 +1,158 @@
+{
+  "format": "cabol-midnight-cli-token-diagnostic-reproductions",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "ordinary-compile-configured-pass-legacy-summary-fail-closed",
+  "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+  "reproductions": [
+    {
+      "recordedPublicArgv": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "timeout",
+        "--kill-after=30s",
+        "180",
+        "_build_midnight/default/src/cabol.exe",
+        "compile",
+        "examples/midnight/privacy_bulletin_board.cabol",
+        "-o",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg4-04b-baseline-bundle"
+      ],
+      "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+      "start": "2026-10-04T00:28:35.076762+00:00",
+      "fiveMinuteLoad": 21.84716796875,
+      "terminal": {
+        "phase": "terminal",
+        "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+        "exitCode": 4,
+        "controllerFailure": false,
+        "ownedPid": 5703,
+        "ownedPgid": 5703,
+        "ownedGroupAbsent": true,
+        "elapsedSeconds": 0.186
+      },
+      "independentGroupAbsent": true,
+      "publicLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-leg4-04b-baseline-repro.log",
+      "sha256": "0c3949c3a87c665171c737b9d88247add10484941fd5cc6433d8e5315e7cb632",
+      "publicDiagnostics": [
+        "error: [MIDNIGHT-PRODUCT-ENVIRONMENT] Runtime environment unavailable"
+      ]
+    },
+    {
+      "recordedPublicArgv": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "timeout",
+        "--kill-after=30s",
+        "180",
+        "_build_midnight/default/src/cabol.exe",
+        "compile",
+        "examples/midnight/privacy_bulletin_board.cabol",
+        "-o",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg6-04b-baseline-bundle",
+        "--midnight-summary-json"
+      ],
+      "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+      "start": "2026-10-04T00:29:07.086227+00:00",
+      "fiveMinuteLoad": 20.85498046875,
+      "terminal": {
+        "phase": "terminal",
+        "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+        "exitCode": 1,
+        "controllerFailure": false,
+        "ownedPid": 8508,
+        "ownedPgid": 8508,
+        "ownedGroupAbsent": true,
+        "elapsedSeconds": 0.863
+      },
+      "independentGroupAbsent": true,
+      "publicLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-leg6-04b-baseline-repro.log",
+      "sha256": "0cb6af6bd36b1af81af80e90eb32f26bdf334d956d1fb494130397b05fd489d1",
+      "publicDiagnostics": [
+        "info: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY] official-direct-zkir is selected. Supported subset: transcript-path circuits proven through proof-server 8.0.3 (Lane S/G4 evidence); legacy-path carve-outs for map inserts and index-access-over-transcript; map membership (MZK-K, upstream-blocked) and R7 unrolled loops (CURRENT-LIMITATIONS \u00a76) stay open.",
+        "error: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED] official-direct-zkir was requested but the serializer/key/proof-runner gate chain did not fully pass; CABOL produced no trusted official ZKIR artifacts for this compile."
+      ]
+    },
+    {
+      "recordedPublicArgv": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "env",
+        "XDG_STATE_HOME=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg4-04b-public-state",
+        "CABOL_MIDNIGHT_DEFAULT_PROFILE=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/profiles/preprod.json",
+        "CABOL_MIDNIGHT_INSTALLED_TOOLS=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/tools.json",
+        "timeout",
+        "--kill-after=30s",
+        "180",
+        "_build_midnight/default/src/cabol.exe",
+        "compile",
+        "examples/midnight/privacy_bulletin_board.cabol",
+        "-o",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg4-04b-public-defaults-bundle"
+      ],
+      "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+      "start": "2026-10-04T00:30:05.615892+00:00",
+      "fiveMinuteLoad": 20.54443359375,
+      "terminal": {
+        "phase": "terminal",
+        "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+        "exitCode": 4,
+        "controllerFailure": false,
+        "ownedPid": 12236,
+        "ownedPgid": 12236,
+        "ownedGroupAbsent": true,
+        "elapsedSeconds": 5.573
+      },
+      "independentGroupAbsent": true,
+      "publicLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-leg4-04b-public-defaults-repro.log",
+      "sha256": "f4b488851bdd7ca7519b4434551df8028d5157329836e2a6f0e1dc1f68a83d16",
+      "publicDiagnostics": [
+        "error: [MIDNIGHT-PRODUCT-ENVIRONMENT] Runtime environment unavailable"
+      ]
+    },
+    {
+      "recordedPublicArgv": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "env",
+        "XDG_STATE_HOME=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg4-04b-public-cache-state",
+        "XDG_CACHE_HOME=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-tool-cache",
+        "CABOL_MIDNIGHT_DEFAULT_PROFILE=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/profiles/preprod.json",
+        "CABOL_MIDNIGHT_INSTALLED_TOOLS=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/tools.json",
+        "timeout",
+        "--kill-after=30s",
+        "180",
+        "_build_midnight/default/src/cabol.exe",
+        "compile",
+        "examples/midnight/privacy_bulletin_board.cabol",
+        "-o",
+        "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg4-04b-public-cache-bundle"
+      ],
+      "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+      "start": "2026-10-04T00:33:05.610596+00:00",
+      "fiveMinuteLoad": 24.11865234375,
+      "terminal": {
+        "phase": "terminal",
+        "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+        "exitCode": 0,
+        "controllerFailure": false,
+        "ownedPid": 24709,
+        "ownedPgid": 24709,
+        "ownedGroupAbsent": true,
+        "elapsedSeconds": 22.018
+      },
+      "independentGroupAbsent": true,
+      "publicLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-leg4-04b-public-cache-repro.log",
+      "sha256": "5d9a53f72c870c64366a13d467e6c9ef0d37a8dd23006b3bff672022fb1a4f48",
+      "publicDiagnostics": [
+        "[MIDNIGHT-COMPILE-READY] Compiled bundle /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-cli-leg4-04b-public-cache-bundle",
+        "Proof verification: not-requested"
+      ]
+    }
+  ],
+  "scope": "Actual serialized source compiler invocations using only public contract/profile/tool inputs. Private wallet profiles/seeds/native captures untouched. Public SRS cache only referenced, not inspected/copied/hashed. Final positive run generated binary/key assets automatically and reports proof verification not-requested. Legacy summary lacks its required serializer/key/proof chain and exits1; not a product source regression or successful proof qualification. No existing test/source edits."
+}

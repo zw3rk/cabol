@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CABOL on Midnight Preprod — end-to-end deploy walkthrough (2026-09-30)</title>
+<style>
+  :root {
+    --ink: #1b1f24;
+    --muted: #57606a;
+    --rule: #d0d7de;
+    --bg: #ffffff;
+    --panel: #f6f8fa;
+    --code-bg: #f0f2f5;
+    --accent: #0b5394;
+    --warn-bg: #fff8e6;
+    --warn-border: #d4a72c;
+    --ok: #1a7f37;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    font-size: 16px;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 .25rem; }
+  h2 { font-size: 1.3rem; margin: 2.4rem 0 .6rem; padding-top: .8rem; border-top: 2px solid var(--rule); }
+  h3 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; }
+  p { margin: .55rem 0; }
+  a { color: var(--accent); }
+  code, pre {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .85em;
+  }
+  code { background: var(--code-bg); padding: .1em .3em; border-radius: 4px; }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: .8rem 1rem;
+    overflow-x: auto;
+    line-height: 1.45;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  /* syntax highlighting (self-contained, spans only — no JS) */
+  pre .tok-k { color: #cf222e; font-weight: 600; }   /* keyword */
+  pre .tok-s { color: #0a3069; }                     /* string */
+  pre .tok-c { color: #6e7781; font-style: italic; } /* comment */
+  pre .tok-n { color: #0550ae; }                     /* number / literal */
+  pre .tok-d { color: #8250df; }                     /* defined name / JSON key / flag */
+  pre .an    { color: #1a7f37; font-style: italic; } /* report-only annotation, NOT source */
+  table { border-collapse: collapse; width: 100%; margin: .8rem 0 1.2rem; font-size: .92rem; }
+  th, td { border: 1px solid var(--rule); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  td.wrap, th.wrap { word-break: break-all; }
+  .meta { color: var(--muted); font-size: .95rem; margin-bottom: 1.2rem; }
+  .exec { background: var(--panel); border-left: 4px solid var(--accent); padding: .8rem 1.1rem; margin: 1rem 0; }
+  .note { background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 6px; padding: .7rem 1rem; margin: .9rem 0; font-size: .94rem; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .toc { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: .9rem 1.2rem; font-size: .95rem; }
+  .toc ol { margin: .4rem 0 0; padding-left: 1.4rem; }
+  .hash { font-size: .82em; word-break: break-all; }
+  .legend, .caption { font-size: .85rem; color: var(--muted); margin: .8rem 0 .25rem; }
+  .small { font-size: .88rem; }
+  ul.tight li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+<main>
+
+<!-- ================================================================ -->
+<h1>From COBOL-flavoured source to a live zero-knowledge contract: CABOL on the Midnight Preprod testnet</h1>
+<p class="meta">Engineering walkthrough &middot; 2026-09-30 &middot; Dossier: <code>lode/critical-review/midnight-testnet-deploy-2026-09-30/</code> &middot; Implementor: mus</p>
+
+<div class="exec">
+<p><strong>Executive summary.</strong> On 2026-09-30 the CABOL contract
+<code>examples/midnight/privacy_bulletin_board.cabol</code> — a 77-line, single-cell
+bulletin board written in a COBOL-derived syntax — was compiled through the CABOL
+compiler's Compact-managed route (<code>compactc</code> 0.31.1), deployed to the public
+<strong>Midnight Preprod testnet</strong>, and exercised end-to-end: a positive POST that
+published a message with a zero-knowledge proof generated locally, a negative POST that
+was rejected client-side by the contract's own <code>BB-POST-001</code> assertion before
+any transaction reached the chain, and a CLEAR that reset the board — each leg confirmed
+by on-chain state readbacks through the public indexer. All six acceptance criteria of
+the work order came back GREEN. The hard part was not the deploy; it was getting a fresh
+wallet synced against a 2.7-million-block public chain without an archival shortcut —
+a saga involving an out-of-memory genesis replay, a wallet-SDK liveness quirk at the
+chain tip, and a one-line batching patch that made dust sync ~8&times; faster.</p>
+</div>
+
+<table>
+<tr><th>At a glance</th><th>Value</th></tr>
+<tr><td>Contract</td><td class="wrap"><code>privacy_bulletin_board</code> — address <span class="hash">24aa6df29100ef5d5cacb07f17ca4f66dd3127dca476db677b9209a7866ac13f</span></td></tr>
+<tr><td>Chain transactions</td><td>5 (1 faucet drip, 1 dust-registration extrinsic, deploy, POST, CLEAR)</td></tr>
+<tr><td>Blocks</td><td>registration 2772749 &middot; deploy 2772845 &middot; POST 2772849 &middot; CLEAR 2772853</td></tr>
+<tr><td>Funding</td><td>5,000 tNIGHT (faucet daily cap, single drip)</td></tr>
+<tr><td>Wallet sync</td><td>8 bounded chunks; dust apply rate 54/s &rarr; ~420/s after spike-local patch</td></tr>
+<tr><td>Successful spike run</td><td>83 seconds end-to-end (82,971 ms), <code>SPIKE_EXIT=0</code></td></tr>
+</table>
+
+<nav class="toc">
+<strong>Contents</strong>
+<ol>
+  <li><a href="#goal">What we set out to prove</a></li>
+  <li><a href="#background">Midnight in five bullets (for a Cardano audience)</a></li>
+  <li><a href="#contract">The contract, annotated</a></li>
+  <li><a href="#compile">Compilation walkthrough</a></li>
+  <li><a href="#staging">Testnet staging and the wallet-sync saga</a></li>
+  <li><a href="#funding">Funding: faucet and DUST registration</a></li>
+  <li><a href="#deploy">Deployment</a></li>
+  <li><a href="#calls">The three call legs</a></li>
+  <li><a href="#appendix">Evidence appendix</a></li>
+  <li><a href="#lessons">Deviations, lessons learned, what's next</a></li>
+</ol>
+</nav>
+
+<!-- ================================================================ -->
+<h2 id="goal">1. What we set out to prove</h2>
+
+<p>CABOL already compiles Cardano smart contracts down to UPLC. The Midnight track asks a
+different question: can the same COBOL-spirited source language drive a
+<strong>zero-knowledge</strong> contract on a <strong>public</strong> network, with real
+proofs, real fees, and real state — not a local sandbox? A same-day devnet spike
+(<code>lode/critical-review/midnight-devnet-deploy-2026-09-30/</code>, all 7 of its
+acceptance criteria GREEN) had already proven the pipeline against a local three-container
+devnet. Preprod — Midnight's stable dress-rehearsal network for mainnet — is where the
+pipeline meets an uncontrolled environment: a public faucet with a human gate, a chain
+with 2.7&nbsp;million blocks of history, a public indexer, and nobody to restart when
+something wedges.</p>
+
+<p>The work order (<code>WORK-ORDER.md</code> in this dossier) set six acceptance
+criteria:</p>
+
+<table>
+<tr><th>AC</th><th>Criterion</th><th>Verdict</th><th>Key evidence</th></tr>
+<tr><td>1</td><td>Compile leg: reuse of the devnet <code>compact-out</code> artifacts (byte-identical; record hash)</td><td class="ok">GREEN</td><td class="wrap">content-only tree sha256 <span class="hash">61fcc9ac64dccf4be3085e68bea9c60182c5eaeff8cb7ce29ff0e2be21f1a859</span></td></tr>
+<tr><td>2</td><td>Wallet leg: fresh HD wallet, address derived, sync against the public indexer evidenced</td><td class="ok">GREEN</td><td>8-chunk chunked sync; strict completion for unshielded + dust</td></tr>
+<tr><td>3</td><td>Funding leg: tNIGHT via faucet (tx recorded), DUST registration recorded, DUST &gt; 0 before deploy</td><td class="ok">GREEN</td><td>drip tx <span class="hash">001585fd…f366</span>; registration block 2772749; 1 spendable dust coin</td></tr>
+<tr><td>4</td><td>Deploy leg: deploy tx confirmed (tx ID + block height), contract address, initial readback status=0/empty</td><td class="ok">GREEN</td><td>tx <span class="hash">003ac3f9…f662</span>, block 2772845</td></tr>
+<tr><td>5</td><td>Call legs: POST positive with payload readback, second POST negative with <code>BB-POST-001</code>, CLEAR, readback after each</td><td class="ok">GREEN</td><td>blocks 2772849 / (no tx, client-side) / 2772853</td></tr>
+<tr><td>6</td><td>Evidence dossier: commands, versions, digests, tx IDs, timings, honest failure record</td><td class="ok">GREEN</td><td><code>EVIDENCE.md</code> + <code>harness/</code> + run logs</td></tr>
+</table>
+
+<p>Why it matters: this is the first time a CABOL program ran as a live contract on a
+public ZK network. Every artifact below — transaction IDs, block heights, the contract
+address, readback values — is independently checkable against the Preprod indexer, and
+the harness that produced them is preserved verbatim in the dossier's
+<code>harness/</code> directory.</p>
+
+<!-- ================================================================ -->
+<h2 id="background">2. Midnight in five bullets (for a Cardano audience)</h2>
+
+<ul class="tight">
+<li><strong>Two-token fee model.</strong> NIGHT is the ordinary, unshielded (public) token —
+UTXO-based, faucet-dispensed on testnet. DUST is the shielded fee token: it is not
+transferred, it is <em>generated</em> by NIGHT you hold once those NIGHT UTXOs are
+registered for dust generation, and it decays over time. Every transaction — deploys and
+calls alike — pays its fee in DUST, so a funded-but-unregistered wallet cannot do
+anything.</li>
+<li><strong>Contracts are zkir circuits.</strong> A Midnight contract is written in Compact
+and compiled by <code>compactc</code> into <em>zkir</em> (ZK intermediate representation)
+circuits plus prover/verifier key pairs — one pair per entry point. The contract's public
+state lives on-chain in a Merkle-ized ledger; entry points are proved, not interpreted.</li>
+<li><strong>Proofs are made client-side by a proof server.</strong> When you call a circuit,
+your dapp runs the circuit locally against your private witness data, and a proof server
+(here: a local Docker container, <code>midnightntwrk/proof-server:8.0.3</code>) produces
+the zero-knowledge proof that is attached to the submitted transaction. Witness data never
+leaves the client.</li>
+<li><strong>The indexer is the read path.</strong> Wallets and dapps do not scan the chain;
+they subscribe to the indexer's GraphQL API (queries for state, websockets for event
+streams). All state readbacks in this report go through
+<code>queryContractState</code> against the public Preprod indexer.</li>
+<li><strong>What a "privacy bulletin board" demonstrates.</strong> The board stores a public
+message and the author's public key. The author's <em>secret</em> key is a local witness:
+the circuit derives the public key from it via a hash inside the circuit, and the proof
+convinces the chain the derivation was done correctly — without the secret ever appearing
+in calldata, logs, or the indexer. That is the whole point of the exercise: CABOL source
+in, private computation out.</li>
+</ul>
+
+<!-- ================================================================ -->
+<h2 id="contract">3. The contract, annotated</h2>
+
+<p>This is the complete deployed source,
+<code>examples/midnight/privacy_bulletin_board.cabol</code> — all 77 lines.</p>
+
+<p class="legend">Explanations use ordinary fixed-format COBOL comment lines:
+<code>*</code> in column 7. These comment lines are added for the walkthrough;
+metadata values and data clauses are aligned at column 36. Only comments and horizontal
+spacing differ from the deployed source.</p>
+
+<pre id="contract-src" data-language="cobol"><code><span class="tok-c">      * Name the contract.</span>
+       <span class="tok-k">IDENTIFICATION</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONTRACT-ID</span>.                <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+
+<span class="tok-c">      * Select the Midnight zero-knowledge backend.</span>
+       <span class="tok-k">ENVIRONMENT</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONFIGURATION</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-k">COMPILER-TARGET</span>.            <span class="tok-d">MIDNIGHT-ZKIR-V1</span>.
+
+       <span class="tok-k">DATA</span> <span class="tok-k">DIVISION</span>.
+
+<span class="tok-c">      * Scope the author-key hash with a fixed domain tag.</span>
+       <span class="tok-k">WORKING-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">DOMAIN-SEPARATOR</span>        <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">10</span>
+                                   <span class="tok-k">VALUE</span> <span class="tok-s">"bboard:pk:"</span>.
+
+<span class="tok-c">      * Public state: board status, message, and derived author key.</span>
+<span class="tok-c">      * The 88-level names describe the two board states.</span>
+       <span class="tok-k">LEDGER-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">BOARD-PUBLIC-STATE</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">BOARD-STATUS</span>        <span class="tok-k">PIC</span> <span class="tok-n">9</span> <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-VACANT</span>   <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-OCCUPIED</span> <span class="tok-k">VALUE</span> <span class="tok-n">1</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">CURRENT-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>) <span class="tok-k">VALUE</span> <span class="tok-k">SPACES</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">AUTHOR-PUBLIC-KEY</span>   <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span> <span class="tok-k">VALUE</span> <span class="tok-k">LOW-VALUES</span>.
+
+<span class="tok-c">      * Private values: the local author secret and its derived key.</span>
+       <span class="tok-k">WITNESS-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">LOCAL-USER-SECRETS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">SECRET-KEY</span>          <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">DERIVED-KEY</span>         <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+
+<span class="tok-c">      * The caller supplies a message of up to 64 bytes.</span>
+       <span class="tok-k">LINKAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">POST-INPUTS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">PASSING-MESSAGE</span>     <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>).
+
+       <span class="tok-k">PROCEDURE</span> <span class="tok-k">DIVISION</span>.
+
+<span class="tok-c">      * Post only when the board is vacant.</span>
+       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">POST-MESSAGE</span> <span class="tok-k">USING</span> <span class="tok-d">PASSING-MESSAGE</span>.
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-VACANT</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">"BOARD IS OCCUPIED"</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">"BB-POST-001"</span>
+           <span class="tok-k">END-IF</span>.
+
+           <span class="tok-k">CALL</span> <span class="tok-s">"GET-LOCAL-WITNESS"</span>
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
+
+<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
+
+<span class="tok-c">      * Publish the message, occupied status, and derived author key.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">1</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">PASSING-MESSAGE</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+
+           <span class="tok-k">EXIT-CIRCUIT</span>.
+
+<span class="tok-c">      * Clear only when the board is occupied.</span>
+       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">CLEAR-MESSAGE</span>.
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-OCCUPIED</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">"BOARD IS VACANT"</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">"BB-CLEAR-001"</span>
+           <span class="tok-k">END-IF</span>.
+
+           <span class="tok-k">CALL</span> <span class="tok-s">"GET-LOCAL-WITNESS"</span>
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
+
+<span class="tok-c">      * Derive the author key without disclosing the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
+
+<span class="tok-c">      * Require the same derived key as the original author.</span>
+           <span class="tok-k">IF</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">NOT</span> <span class="tok-k">EQUAL</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">"NOT THE AUTHOR"</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">"BB-AUTH-001"</span>
+           <span class="tok-k">END-IF</span>.
+
+<span class="tok-c">      * Reset the public board to its initial state.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">0</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">SPACES</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">LOW-VALUES</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+
+           <span class="tok-k">EXIT-CIRCUIT</span>.
+
+       <span class="tok-k">END</span> <span class="tok-k">CONTRACT</span> <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+</code></pre>
+
+<p>The JavaScript side of the witness — the secret is read from the dapp's private state and
+handed to the circuit, never disclosed (<code>harness/bboard.mjs</code>, excerpt):</p>
+
+<pre id="js-bboard"><code><span class="tok-k">export const</span> PRIVATE_STATE_ID = <span class="tok-s">'bboard-private-state'</span>;
+<span class="tok-c">// Fixed 32-byte witness secret (hex). Same author posts and clears.</span>
+<span class="tok-k">export const</span> AUTHOR_SECRET_HEX = <span class="tok-s">'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'</span>;
+
+<span class="tok-k">export const</span> witnesses = {
+  get_local_witness: ({ privateState }) =&gt; [privateState, Buffer.from(privateState.secretKey, <span class="tok-s">'hex'</span>)],
+};
+
+<span class="tok-k">export const</span> initialPrivateState = { secretKey: AUTHOR_SECRET_HEX };</code></pre>
+
+<p>Division by division:</p>
+
+<ul class="tight">
+<li><strong><code>ENVIRONMENT DIVISION</code> — <code>COMPILER-TARGET MIDNIGHT-ZKIR-V1</code>.</strong>
+The single switch that selects the Midnight backend instead of the Cardano/UPLC one.</li>
+<li><strong><code>WORKING-STORAGE SECTION</code>.</strong> Compile-time constants. Here just the
+10-byte domain separator <code>"bboard:pk:"</code> that scopes the author-key hash, so a key
+derived for this board cannot be confused with a key derived for any other purpose.</li>
+<li><strong><code>LEDGER-STORAGE SECTION</code> — the public on-chain state.</strong> A single cell:
+<code>BOARD-STATUS</code> (0&nbsp;=&nbsp;vacant, 1&nbsp;=&nbsp;occupied, expressed with classic COBOL
+88-level condition names), <code>CURRENT-MESSAGE</code> (64 bytes), and
+<code>AUTHOR-PUBLIC-KEY</code> (32 bytes). In the generated Compact these become three ledger
+fields: <code>board_status: Uint&lt;64&gt;</code>, <code>current_message: Bytes&lt;64&gt;</code>,
+<code>author_public_key: Bytes&lt;32&gt;</code>.</li>
+<li><strong><code>WITNESS-STORAGE SECTION</code> — the private state.</strong> This is the Midnight
+twist with no Cardano analog: <code>SECRET-KEY</code> and <code>DERIVED-KEY</code> exist only
+inside the client's circuit evaluation. They are never disclosed; the chain sees proofs about
+them, not the values.</li>
+<li><strong><code>LINKAGE SECTION</code>.</strong> The caller-supplied inputs per entry point —
+<code>POST-MESSAGE</code> takes the 64-byte message to publish; <code>CLEAR-MESSAGE</code> takes
+none.</li>
+<li><strong><code>PROCEDURE DIVISION</code> — two <code>ENTRY-POINT</code> paragraphs, one per
+circuit.</strong>
+  <ul class="tight">
+  <li><code>POST-MESSAGE</code> rejects the call with <code>BB-POST-001: BOARD IS OCCUPIED</code>
+  unless the board is vacant — a single-cell board can hold exactly one message. It then pulls
+  the secret key from the local witness (<code>CALL "GET-LOCAL-WITNESS"</code>), derives the
+  author key as <code>PERSISTENT-HASH("bboard:pk:", secret)</code> — Compact's
+  <code>persistentHash</code> inside the circuit — and publishes all three ledger fields. The
+  <code>WITH DISCLOSURE</code> clauses are what make those moves visible on-chain; everything
+  else in the circuit stays private.</li>
+  <li><code>CLEAR-MESSAGE</code> rejects with <code>BB-CLEAR-001</code> when the board is already
+  vacant, re-derives the author key from the local witness, and rejects with
+  <code>BB-AUTH-001: NOT THE AUTHOR</code> unless the caller is the original poster — only the
+  author can clear. Then it zeroes the cell.</li>
+  </ul></li>
+</ul>
+
+<p>Each <code>ENTRY-POINT</code> compiles to one Compact circuit
+(<code>post_message</code>, <code>clear_message</code>), and each <code>REJECT-TRANSACTION</code>
+becomes an in-circuit assertion. Because circuits are <em>simulated client-side before
+submission</em>, a failing assertion aborts the call locally — the rejection costs no fees and
+leaves no trace on-chain. Section 8 shows that happening for real.</p>
+
+<!-- ================================================================ -->
+<h2 id="compile">4. Compilation walkthrough</h2>
+
+<h3>4.1 The two-stage handoff</h3>
+
+<p>CABOL does not emit zkir directly on this route. The compile is a managed two-stage
+handoff, first executed in the devnet spike:</p>
+
+<pre><code><span class="tok-d">CABOL_MIDNIGHT_COMPACTC</span>=build/midnight-tools/compact-0.31.1/compactc \
+  _build/default/src/cabol.exe compile \
+  examples/midnight/privacy_bulletin_board.cabol \
+  <span class="tok-d">-o</span> build/midnight-devnet-spike/compile-out
+COMPILE_EXIT=0</code></pre>
+
+<p>Stage one: <code>cabol.exe</code> parses the source and emits a Compact program
+(<code>contract.compact</code>, pragma <code>language_version &gt;= 0.23</code>) containing the
+three ledger fields and the two circuits described above. With
+<code>CABOL_MIDNIGHT_COMPACTC</code> set, the compiler then hands off to the official Compact
+compiler in-process; the log line <code>[MIDNIGHT-TOOLCHAIN-COMPACTC] Generated Compact-managed
+contract, ZKIR, and key artifacts with compactc.</code> confirms the handoff fired. Stage two:
+<code>compactc</code> 0.31.1 compiles the two circuits (<code>COMPACTC_EXIT=0</code>, "Compiling
+2 circuits:") into the artifact tree the JavaScript tooling consumes:</p>
+
+<pre><code>compact-out/
+├── compiler/contract-info.json     <span class="tok-c"># compiler-version 0.31.1, language-version 0.23.0,</span>
+│                                   <span class="tok-c"># runtime-version 0.16.0</span>
+├── contract/index.js, index.d.ts   <span class="tok-c"># JS/TS contract wrapper (ledger decoder, circuit stubs)</span>
+├── keys/
+│   ├── post_message.{prover,verifier}
+│   └── clear_message.{prover,verifier}
+└── zkir/
+    ├── post_message.{zkir,bzkir}
+    └── clear_message.{zkir,bzkir}</code></pre>
+
+<p>The <code>keys/</code> pairs are the proving and verification keys for each circuit; the
+<code>zkir/</code> files are the circuits themselves in the ZK intermediate representation that
+the proof server executes.</p>
+
+<h3>4.2 The compact-runtime version gate</h3>
+
+<p>A hard-won version fact carried over from the devnet spike: the output of
+<code>compactc</code> 0.31.1 <strong>hard-requires
+<code>@midnight-ntwrk/compact-runtime</code> 0.16.0</strong>. Importing the generated contract
+under 0.15.0 throws <code>CompactError: Version mismatch: compiled code expects 0.16.0, runtime
+is 0.15.0</code>, and <code>contract-info.json</code> self-reports
+<code>runtime-version 0.16.0</code>. The testnet dapp pinned 0.16.0 from the start — one of
+several devnet lessons that made this spike boring in the right way.</p>
+
+<h3>4.3 Byte-identical reuse</h3>
+
+<p>The work order explicitly allowed reusing the devnet spike's compiled artifacts, and the
+testnet spike verified before doing so: the content-only tree sha256 of
+<code>build/midnight-testnet-spike/compact-out-ref/</code> is
+<span class="hash">61fcc9ac64dccf4be3085e68bea9c60182c5eaeff8cb7ce29ff0e2be21f1a859</span>,
+matching the devnet tree, with <code>contract/index.js</code> sha256
+<code>efe35f22…134b</code> identical in both. No recompile was needed — the same bits that ran
+on devnet ran on Preprod.</p>
+
+<p>The dapp itself is a small npm project with exact pins: <code>compact-js 2.5.0</code>,
+<code>compact-runtime 0.16.0</code>, the <code>midnight-js-* 4.0.4</code> family (contracts,
+types, network-id, http-client-proof-provider, indexer-public-data-provider,
+level-private-state-provider, node-zk-config-provider), <code>wallet-sdk-facade 3.0.0</code>,
+<code>wallet-sdk-hd 3.0.3</code>, <code>rxjs 7.8.2</code>, <code>ws 8.18.1</code>
+(<code>harness/package.json</code>). The full pipeline is therefore:</p>
+
+<pre><code>CABOL source
+  → cabol.exe compile (COMPILER-TARGET MIDNIGHT-ZKIR-V1, compactc handoff)
+  → compactc 0.31.1            (contract/ + zkir/ + keys/)
+  → midnight-js 4.0.4 + wallet-sdk 3.0.0 + compact-runtime 0.16.0
+  → local proof-server 8.0.3 (Docker, port 6300)
+  → public Preprod network   (node 0.22.2, ledger-v8, indexer 4.0.0, runtime 3.0.0)</code></pre>
+
+<!-- ================================================================ -->
+<h2 id="staging">5. Testnet staging and the wallet-sync saga</h2>
+
+<h3>5.1 Endpoints, verified live before anything else</h3>
+
+<table>
+<tr><th>Service</th><th>Endpoint</th><th>Health check performed</th></tr>
+<tr><td>Node RPC</td><td class="wrap"><code>https://rpc.preprod.midnight.network</code></td><td><code>system_health</code> &rarr; <code>{"peers":12,"isSyncing":false,"shouldHavePeers":true}</code></td></tr>
+<tr><td>Indexer (GraphQL v4)</td><td class="wrap"><code>https://indexer.preprod.midnight.network/api/v4/graphql</code> (+ <code>/ws</code>)</td><td><code>/ready</code> &rarr; 200; <code>{ __typename }</code> answers on both <code>/api/v4</code> and <code>/api/v3</code>; v4 chosen to match the 4.0.x SDK line and the devnet-proven path</td></tr>
+<tr><td>Faucet</td><td class="wrap"><a href="https://faucet.preprod.midnight.network">https://faucet.preprod.midnight.network</a></td><td>JS SPA, Cloudflare-Turnstile gated — no programmatic API (see §6)</td></tr>
+<tr><td>Proof server</td><td class="wrap"><code>http://127.0.0.1:6300</code></td><td>local <code>midnightntwrk/proof-server:8.0.3</code> container, TCP serving; public endpoint deliberately untouched</td></tr>
+<tr><td>Explorer</td><td class="wrap"><code>https://explorer.preprod.midnight.network</code></td><td>client-rendered SPA; link routes verified by HTTP probing (<code>/transactions/</code>, <code>/contracts/</code>); indexing-lag caveat §7</td></tr>
+</table>
+
+<p class="small">Network ID string: <code>preprod</code> (set via <code>setNetworkId</code>). See
+also the <a href="https://docs.midnight.network">Midnight docs</a> for the official
+compatibility matrix these endpoints came from.</p>
+
+<h3>5.2 Wallet creation</h3>
+
+<p>A fresh HD master seed was generated with <code>wallet-sdk-hd</code>'s
+<code>generateRandomSeed</code> and written to
+<code>build/midnight-testnet-spike/secrets/master-seed.hex</code> (mode 0600, gitignored — it
+appears nowhere in the dossier or logs, and nowhere in this report). Three role keys are
+derived from it — shielded (zswap), unshielded (NIGHT), dust — and each feeds its own wallet
+behind a single <code>WalletFacade</code> (<code>harness/wallet.mjs</code>, excerpt):</p>
+
+<pre id="js-wallet"><code><span class="tok-k">export const</span> deriveRole = (hexSeed, role) =&gt; {
+  <span class="tok-k">const</span> r = HDWallet.fromSeed(Buffer.from(hexSeed, <span class="tok-s">'hex'</span>));
+  <span class="tok-k">if</span> (r.type !== <span class="tok-s">'seedOk'</span>) <span class="tok-k">throw new</span> Error(<span class="tok-s">'HD seed rejected'</span>);
+  <span class="tok-k">const</span> d = r.hdWallet.selectAccount(<span class="tok-n">0</span>).selectRole(role).deriveKeyAt(<span class="tok-n">0</span>);
+  <span class="tok-k">if</span> (d.type === <span class="tok-s">'keyOutOfBounds'</span>) <span class="tok-k">throw new</span> Error(<span class="tok-s">'HD derivation out of bounds'</span>);
+  <span class="tok-k">return</span> d.key;
+};
+
+<span class="tok-k">export const</span> seedsFromMaster = (hexSeed) =&gt; ({
+  masterSeed: hexSeed,
+  shielded: deriveRole(hexSeed, Roles.Zswap),
+  unshielded: deriveRole(hexSeed, Roles.NightExternal),
+  dust: deriveRole(hexSeed, Roles.Dust),
+});</code></pre>
+
+<p>The funding address is the bech32m unshielded address <code>mn_addr_preprod1…</code>. A
+recorded side finding: the install ended up with two copies of
+<code>wallet-sdk-address-format</code> (top-level 3.1.2 vs a nested 3.1.0) whose
+<code>Bech32mSymbol</code> identities differ, so cross-copy encoding throws; the harness works
+around it by encoding through the address object's own codec
+(<code>addrObj.constructor.codec.encode(...)</code>).</p>
+
+<h3>5.3 The sync saga, in three acts</h3>
+
+<p>A Midnight wallet "syncs" by replaying every relevant event the indexer has for its keys —
+and on a public network with a 2.7-million-block tip, a fresh wallet has the entire chain
+history to chew through. This was the only genuinely hard part of the spike.</p>
+
+<p><strong>Act 1 — the genesis replay that ate the heap.</strong> The first sync attempt OOMed
+Node's default ~4&nbsp;GB heap after about three minutes (<code>FATAL ERROR: Ineffective
+mark-compacts</code>) during the shielded full-chain replay; the unshielded wallet, by
+contrast, synced in 16 seconds. A retry with <code>node --max-old-space-size=8192</code> (host:
+32&nbsp;GB RAM) avoided the immediate crash but never completed within 30 minutes. With
+granular progress logging, the 8&nbsp;GB run OOMed at ~32 minutes with the shielded wallet only
+~200K events applied and the heap at 8.1&nbsp;GB — the preprod tip was block 2,772,542. There
+is no start-height option on the <code>ShieldedWallet.startWithSeed</code> path (the SDK type
+definitions were audited to confirm): the sync config exposes only <code>batchSize</code>. The
+stream itself is already constant-memory; what grows is retained wallet state. Conclusion:
+full genesis replay in one process is infeasible here.</p>
+
+<p><strong>Act 2 — chunked sync, and the tip that wasn't a stall.</strong> The pivot was a
+chunked syncer (<code>harness/sync-chunked.mjs</code>): run the wallet in bounded time chunks
+and persist shielded + dust state between them with <code>serializeState</code>/<code>restore</code>
+— the same mechanism production wallets use:</p>
+
+<pre id="js-sync"><code>    <span class="tok-c">// Persist partial (or final) states before stopping.</span>
+    <span class="tok-k">const</span> [sh, du] = <span class="tok-k">await</span> Promise.all([
+      ctx.wallet.shielded.serializeState(),
+      ctx.wallet.dust.serializeState(),
+    ]);
+    writeFileSync(path.join(STATEDIR, <span class="tok-s">'shielded.json'</span>), sh, { mode: <span class="tok-n">0o600</span> });
+    writeFileSync(path.join(STATEDIR, <span class="tok-s">'dust.json'</span>), du, { mode: <span class="tok-n">0o600</span> });</code></pre>
+
+<p>Restore resumes correctly: chunk N+1 starts past chunk N's applied index, and a trial chunk
+serialized 4&nbsp;KB (shielded) / 146&nbsp;KB (dust) states. Then a new mystery: the shielded
+<code>applied</code> index froze at exactly <strong>1,575,204</strong> across chunks 2–4 while
+dust kept climbing. A direct websocket probe subscribing
+<code>zswapLedgerEvents(id: 1575204)</code> returned <code>id=1575204 maxId=1575204</code> and
+then silence — 1,575,204 <em>is</em> the chain tip. The wallet was fully replayed, holding
+provably zero shielded coins (<code>coinHashes: {}</code> in the serialized state). The
+non-completion is an SDK liveness quirk: <code>isStrictlyComplete</code> requires
+<code>highestRelevantWalletIndex == appliedIndex</code>, and that "highest" value is only set
+when an event is delivered. On an idle network no new zswap events arrive, so a wallet sitting
+exactly at the tip never reports strictly complete. (Separately, one <code>Wallet_Sync</code>
+stream error fired during chunk 3 with its cause swallowed by an SDK-side <code>[object
+Object]</code> print; error-print hardening was added.) The implementor decision, with
+controller agreement: drop the shielded-completion requirement — the flow is unshielded NIGHT
++ DUST only, shielded holds zero coins, and the stall is at the verified tip, not missing
+data. Transaction balancing now passes <code>tokenKindsToBalance: ['unshielded','dust']</code>
+explicitly so the shielded wallet is never consulted; the shielded wallet stays constructed
+and running because the facade requires all three. On the rerun, shielded completed on its own
+the moment new zswap activity arrived (applied == relIdx == 1,575,417) — confirming the
+diagnosis; the exclusion stays as harmless belt-and-braces.</p>
+
+<p><strong>Act 3 — the dust bottleneck, root-caused and patched.</strong> Dust was the long
+pole: 1.39&nbsp;million events behind tip at ~54 events/s — roughly seven hours, infeasible
+in-session. A direct websocket probe measured the indexer <em>delivering</em> 7,385 events/s
+while the wallet <em>applied</em> 54/s at 74% CPU (not saturated). Same batching structure as
+the shielded wallet (which manages 1,700/s), so dust's <code>applyUpdate</code> has ~30&times;
+higher per-batch fixed cost — and the default batch size is 10. The spike-local, documented
+deviation: one line in <code>wallet-sdk-dust-wallet/dist/v1/Sync.js</code>,
+<code>const batchSize = 10</code> &rarr; <code>1000</code>. Batching is a pure grouping
+parameter, so semantics are unchanged; the pristine copy is preserved in the dossier
+(<code>harness/dust-Sync.js.pristine</code>), and only scratch <code>node_modules</code> under
+the gitignored <code>build/</code> tree was touched. Verified: dust went from ~54/s to
+<strong>~420/s</strong> (1.26M applied, ~318K behind tip and closing, heap ~120&nbsp;MB — OOM
+risk gone). Sync completed after <strong>8 chunks</strong>
+(<code>SYNC_EXIT=0</code>), with unshielded and dust both strictly complete; the serialized
+states (shielded 4&nbsp;KB, dust ~2.5&nbsp;MB) were persisted so later runs restore instead of
+replaying.</p>
+
+<!-- ================================================================ -->
+<h2 id="funding">6. Funding: faucet and DUST registration</h2>
+
+<h3>6.1 The faucet is for humans</h3>
+
+<p><a href="https://faucet.preprod.midnight.network">faucet.preprod.midnight.network</a> serves
+a 387-byte JavaScript SPA shell whose 502&nbsp;KB bundle was analyzed for a programmatic API:
+backend calls go to a relative <code>/api</code>, and the claim flow is gated by a Cloudflare
+Turnstile interactive human challenge. No usable API exists, so per the work order's
+human-in-the-loop protocol the faucet step went to the user, with everything else staged to
+run the moment funds landed. The faucet pays <strong>5,000 tNIGHT per address per day</strong>
+— single-shot funding, treated as non-replenishable for the whole exercise.</p>
+
+<p>There was one brief scare: an earlier faucet attempt reportedly rejected the address,
+and a 28-byte-payload hypothesis circulated. It was refuted by the faucet's own frontend
+source — its <code>UnshieldedAddress</code> class declares <code>keyLength = 32</code> and
+throws <code>Unshielded address needs to be 32 bytes long</code> otherwise, so a 28-byte
+payload cannot even pass the faucet's own validation. The wallet's address parses cleanly with
+the official codec (type <code>addr</code>, network <code>preprod</code>, 32-byte payload) and
+round-trips through both the documented key-derivation recipe and the built wallet's own
+<code>state.address</code>. The user retried with the <em>same</em> address and the faucet
+accepted it: the earlier rejection was transient (paste/UI or rate limit), not an address
+defect.</p>
+
+<p>The drip: <strong>5,000 tNIGHT</strong> (<code>5000000000</code> base units observed in the
+wallet), transaction
+<a href="https://explorer.preprod.midnight.network/transactions/001585fd060bf70be22d3105d20c5e233e7ebf9d21c45b24f4eee391c8f446f366"><span class="hash">001585fd060bf70be22d3105d20c5e233e7ebf9d21c45b24f4eee391c8f446f366</span></a>,
+to <span class="hash">mn_addr_preprod12mekyplhc3s8k6z762mjv2jvcslkn7exhw43twgcu6d03j2zgwms2g8hu7</span>.</p>
+
+<div class="note"><strong>Explorer links in this report — routes verified, indexing lags.</strong>
+The explorer routes used here were verified by HTTP probing on 2026-09-30:
+<code>/transactions/&lt;hash&gt;</code> and <code>/contracts/&lt;address&gt;</code> are the valid
+routes (the shorter <code>/tx/</code> route does not exist — it returns HTTP 404 — and is not
+used anywhere in this report). Separately from route validity, the explorer's backend
+<em>lags the chain</em>: a page on a perfectly valid route can still render "not found"
+content until indexing catches up — see §7 for a measured case.</div>
+
+<h3>6.2 DUST registration — and the error that wasn't</h3>
+
+<p>Holding NIGHT is not enough: NIGHT UTXOs must be <em>registered for dust generation</em>
+(via <code>registerNightUtxosForDustGeneration</code>) before DUST accrues, and deploy/call
+transactions pay fees in DUST. The first funded run of <code>spike.mjs</code> (07:03:44Z)
+saw the funds and then died at the registration step with an opaque
+<code>SubmissionError: Transaction submission error</code> from the wallet SDK's submission
+service — empty inner cause, no transaction ID, no clue.</p>
+
+<p>The detective work: resubmit the same registration extrinsic raw through polkadot-js (the
+same libraries the SDK wraps) with full status printing. Result: the extrinsic itself was
+fine — in fact the <em>first</em> submission had <strong>already landed</strong> (Ready /
+Broadcast observed), and the duplicate resubmission failed with <code>1010: Invalid
+Transaction: Custom error: 173</code> — "already registered". The SDK's empty-cause error had
+masked a success. (A second red herring along the way: a probe script pointed at the wrong
+state directory — <code>dapp/secrets</code> instead of <code>../secrets</code> — which
+silently disabled state restore and reproduced a genesis-replay timeout instead of testing
+registration.)</p>
+
+<p>Registration evidence: the unsigned extrinsic's deterministic hash was rebuilt locally and
+found on-chain in block <strong>2772749</strong> (block hash <code>0x321e9da4…71cc6</code>)
+by a 120-block backscan from tip 2772824:
+<a href="https://explorer.preprod.midnight.network/transactions/0x656e809f35beb0e2fc3ba38eba459a9c2ad2ce06eb70aa9b2b786dca3d5f5804"><span class="hash">0x656e809f35beb0e2fc3ba38eba459a9c2ad2ce06eb70aa9b2b786dca3d5f5804</span></a>.
+The wallet confirmed <code>unregistered: 0</code>, a dust balance of 114497949999999999, and
+<strong>1 spendable dust coin</strong>. Because the SDK path's error reporting was opaque, the
+registration was submitted via polkadot-js directly — same libraries, on-chain verified,
+documented as a deviation rather than hidden. By the successful run (07:52Z) registration was
+simply observed as done (<code>registered: 0, waited: false</code>) with dust
+123756989999999999 and climbing.</p>
+
+<!-- ================================================================ -->
+<h2 id="deploy">7. Deployment</h2>
+
+<p>With a synced, funded, dust-registered wallet, the deploy itself is almost anticlimactic —
+exactly as it should be. The harness wraps the compiled artifact with
+<code>CompiledContract.make('BulletinBoard', …).pipe(withWitnesses, withCompiledFileAssets)</code>
+and calls midnight-js's <code>deployContract</code> with the private state ID and the initial
+private state (which lives client-side in a LevelDB private-state provider — the chain never
+sees it).</p>
+
+<p>Worth knowing what a deploy transaction <em>contains</em>: the contract's verifier keys and
+its initial public ledger state — but <strong>no zero-knowledge proofs</strong>. Deploying
+invokes no circuit, so there is nothing to prove; proofs appear only on calls (§8). The chain
+stores the verifier keys so that future call proofs can be checked against them.</p>
+
+<ul class="tight">
+<li>Deploy tx:
+<a href="https://explorer.preprod.midnight.network/transactions/003ac3f91951404c5fc7c4767ac53633484a9df6e738048353440135abc7ebf662"><span class="hash">003ac3f91951404c5fc7c4767ac53633484a9df6e738048353440135abc7ebf662</span></a>,
+finalized in block <strong>2772845</strong></li>
+<li>Contract address:
+<a href="https://explorer.preprod.midnight.network/contracts/24aa6df29100ef5d5cacb07f17ca4f66dd3127dca476db677b9209a7866ac13f"><span class="hash">24aa6df29100ef5d5cacb07f17ca4f66dd3127dca476db677b9209a7866ac13f</span></a></li>
+<li>Initial readback (indexer <code>queryContractState</code> + the generated
+<code>ledger()</code> decoder): <code>board_status = 0</code>, <code>current_message</code>
+empty (64 zero bytes), <code>author_public_key</code> zeroed (32 zero bytes) — assertions
+checked in-code.</li>
+</ul>
+
+<div class="note"><strong>Indexing lag, measured — not a route problem.</strong> The contract
+page linked above is on the verified <code>/contracts/</code> route, yet it rendered "Contract
+does not exist" minutes after the deploy — and still did at closeout, ~20 minutes post-deploy.
+That is explorer backend indexing lag (or a different indexed address form), not a deploy
+defect and not a dead link: the deploy transaction is finalized on-chain at block 2772845 and
+every indexer-backed state readback verifies. No programmatic explorer API was found (404 on
+the obvious <code>/api/…</code> paths), so per the work order's conditional the explorer
+cross-check is recorded as NOT PERFORMED. Treat every explorer link in this report
+accordingly: the route is valid; the content may lag.</div>
+
+<!-- ================================================================ -->
+<h2 id="calls">8. The three call legs</h2>
+
+<p>Each call leg follows the same shape: run the circuit locally against the current private
+state and witness, have the <strong>local proof server</strong> (Docker container on port 6300;
+the public endpoint was deliberately untouched) produce the ZK proof, balance the transaction
+with DUST fees, submit to Preprod, then read the public state back through the indexer. The
+successful run (<code>SPIKE_EXIT=0</code>, 82,971 ms total) is preserved as structured event
+log <code>harness/spike-run.jsonl</code>; the sequence below is taken from it. Excerpt (one
+JSON object per step, verbatim):</p>
+
+<pre id="jsonl-excerpt"><code>{<span class="tok-d">"t"</span>:<span class="tok-s">"2026-09-30T07:52:30.511Z"</span>,<span class="tok-d">"step"</span>:<span class="tok-s">"wallet-synced"</span>,<span class="tok-d">"addr"</span>:<span class="tok-s">"mn_addr_preprod12mekyplhc3s8k6z762mjv2jvcslkn7exhw43twgcu6d03j2zgwms2g8hu7"</span>}
+{<span class="tok-d">"t"</span>:<span class="tok-s">"2026-09-30T07:52:57.305Z"</span>,<span class="tok-d">"step"</span>:<span class="tok-s">"deploy"</span>,<span class="tok-d">"contractAddress"</span>:<span class="tok-s">"24aa6df29100ef5d5cacb07f17ca4f66dd3127dca476db677b9209a7866ac13f"</span>,<span class="tok-d">"txId"</span>:<span class="tok-s">"003ac3f91951404c5fc7c4767ac53633484a9df6e738048353440135abc7ebf662"</span>,<span class="tok-d">"blockHeight"</span>:<span class="tok-n">2772845</span>}
+{<span class="tok-d">"t"</span>:<span class="tok-s">"2026-09-30T07:53:22.784Z"</span>,<span class="tok-d">"step"</span>:<span class="tok-s">"post-tx"</span>,<span class="tok-d">"txId"</span>:<span class="tok-s">"0098ba45914593a66da899d82848be78c05e689a019b073a400f1d600577a0a455"</span>,<span class="tok-d">"blockHeight"</span>:<span class="tok-n">2772849</span>}
+{<span class="tok-d">"t"</span>:<span class="tok-s">"2026-09-30T07:53:23.338Z"</span>,<span class="tok-d">"step"</span>:<span class="tok-s">"negative-post"</span>,<span class="tok-d">"failed"</span>:<span class="tok-k">true</span>,<span class="tok-d">"error"</span>:{<span class="tok-d">"name"</span>:<span class="tok-s">"Error"</span>,<span class="tok-d">"message"</span>:<span class="tok-s">"Unexpected error executing scoped transaction '&lt;unnamed&gt;': Error: failed assert: BB-POST-001: BOARD IS OCCUPIED"</span>}}
+{<span class="tok-d">"t"</span>:<span class="tok-s">"2026-09-30T07:53:44.500Z"</span>,<span class="tok-d">"step"</span>:<span class="tok-s">"clear-tx"</span>,<span class="tok-d">"txId"</span>:<span class="tok-s">"00922f6ac9970c085d351afa12524166517cba9c8624b2a9fbb3ceee353cf3dfc5"</span>,<span class="tok-d">"blockHeight"</span>:<span class="tok-n">2772853</span>}
+{<span class="tok-d">"t"</span>:<span class="tok-s">"2026-09-30T07:53:44.768Z"</span>,<span class="tok-d">"step"</span>:<span class="tok-s">"done"</span>,<span class="tok-d">"elapsedMs"</span>:<span class="tok-n">82971</span>}</code></pre>
+
+<h3>8.1 POST "HELLO FROM CABOL" — the positive path</h3>
+
+<p><code>callTx.post_message("HELLO FROM CABOL" padded to 64 bytes)</code> — the circuit
+asserts the board is vacant, derives the author key from the witness secret via
+<code>persistentHash("bboard:pk:", secret)</code>, discloses the three ledger fields, and the
+proof server proves it all. Transaction
+<a href="https://explorer.preprod.midnight.network/transactions/0098ba45914593a66da899d82848be78c05e689a019b073a400f1d600577a0a455"><span class="hash">0098ba45914593a66da899d82848be78c05e689a019b073a400f1d600577a0a455</span></a>,
+block <strong>2772849</strong>.</p>
+
+<table>
+<tr><th>Field</th><th>Before (deploy readback)</th><th>After (POST readback)</th></tr>
+<tr><td><code>board_status</code></td><td><code>0</code> (vacant)</td><td><code>1</code> (occupied)</td></tr>
+<tr><td><code>current_message</code></td><td><code>""</code> (64 zero bytes)</td><td><code>HELLO FROM CABOL</code> (raw hex <code>48454c4c4f2046524f4d204341424f4c</code> + zero padding)</td></tr>
+<tr><td><code>author_public_key</code></td><td>32 zero bytes</td><td class="wrap"><span class="hash">3c748f9c7c567a204754efa438759e97fdfa789afc95b59b558c317b9754a8a7</span></td></tr>
+</table>
+
+<p>The author key is <em>byte-identical to the devnet run</em>: same fixed test witness secret,
+same deterministic derivation, different network. That cross-network determinism is exactly
+what a correctly-executed circuit should produce, and seeing it on a public chain confirms the
+derivation happens inside the circuit, not in any environment-specific code path. The witness
+secret itself (a published test constant in <code>harness/bboard.mjs</code>, excerpted in §3 —
+not real key material) never appears in any transaction, log, or readback — only its
+hash-derived public key does.</p>
+
+<h3>8.2 Second POST — the negative path costs no transaction</h3>
+
+<p><code>callTx.post_message("SECOND POST")</code> while the board is occupied throws
+client-side: <code>Error: Unexpected error executing scoped transaction '&lt;unnamed&gt;':
+Error: failed assert: BB-POST-001: BOARD IS OCCUPIED</code>. The CABOL
+<code>REJECT-TRANSACTION</code> compiled to an in-circuit assertion, and because circuits are
+simulated locally before anything is submitted, the failing assertion aborts the call
+<strong>before</strong> a transaction exists — no chain tx, no DUST spent, no round-trip.
+Readback after the attempt: <code>board_status = 1</code>, payload unchanged — the state is
+untouched, asserted in code. This is a genuinely useful property for fee discipline on a
+public network: contract-level rejections are free.</p>
+
+<h3>8.3 CLEAR — resetting the board</h3>
+
+<p><code>callTx.clear_message()</code> with the same author witness: the circuit re-derives the
+key, checks it against <code>author_public_key</code> (the <code>BB-AUTH-001</code> path — only
+the author can clear), and zeroes the cell. Transaction
+<a href="https://explorer.preprod.midnight.network/transactions/00922f6ac9970c085d351afa12524166517cba9c8624b2a9fbb3ceee353cf3dfc5"><span class="hash">00922f6ac9970c085d351afa12524166517cba9c8624b2a9fbb3ceee353cf3dfc5</span></a>,
+block <strong>2772853</strong>. Readback: <code>board_status = 0</code>, message empty, author
+key zeroed — the board is exactly as it was at deploy.</p>
+
+<p>The full sequence, with timestamps from <code>spike-run.jsonl</code>:</p>
+
+<table>
+<tr><th>Time (UTC)</th><th>Step</th><th>Result</th></tr>
+<tr><td>07:52:21</td><td>wallet-build / restore (shielded + dust states)</td><td>restored from chunked-sync snapshots</td></tr>
+<tr><td>07:52:30</td><td>wallet-synced / funded / dust</td><td>5000 tNIGHT; dust already registered</td></tr>
+<tr><td>07:52:57</td><td>deploy + initial readback</td><td>block 2772845; 0 / empty / zeroed</td></tr>
+<tr><td>07:53:22</td><td>POST + readback</td><td>block 2772849; 1 / payload / author key</td></tr>
+<tr><td>07:53:23</td><td>negative POST + readback</td><td><code>BB-POST-001</code> client-side; state unchanged</td></tr>
+<tr><td>07:53:44</td><td>CLEAR + readback</td><td>block 2772853; 0 / empty / zeroed</td></tr>
+</table>
+
+<p class="small">(The same log preserves the earlier failed first attempt at 07:03:44Z —
+<code>funded</code>, then the opaque registration <code>SubmissionError</code> 16 seconds
+later — which §6.2 unpacks.)</p>
+
+<!-- ================================================================ -->
+<h2 id="appendix">9. Evidence appendix</h2>
+
+<p>Every identifier, in one place. Explorer links carry the standing caveat of §7: the routes
+used here (<code>/transactions/</code>, <code>/contracts/</code>) were verified valid by HTTP
+probing, but the explorer's backend lags the chain, so a valid page can still render "not
+found" content until indexing catches up. Finalized block heights and indexer
+<code>queryContractState</code> readbacks are the source of truth.</p>
+
+<table>
+<tr><th>Item</th><th>Value</th><th>Where</th></tr>
+<tr><td>Wallet (unshielded) address</td><td class="wrap"><span class="hash">mn_addr_preprod12mekyplhc3s8k6z762mjv2jvcslkn7exhw43twgcu6d03j2zgwms2g8hu7</span></td><td>bech32m, <code>mn_addr_preprod1…</code>, 32-byte payload</td></tr>
+<tr><td>Faucet drip tx (5,000 tNIGHT)</td><td class="wrap"><a href="https://explorer.preprod.midnight.network/transactions/001585fd060bf70be22d3105d20c5e233e7ebf9d21c45b24f4eee391c8f446f366"><span class="hash">001585fd060bf70be22d3105d20c5e233e7ebf9d21c45b24f4eee391c8f446f366</span></a></td><td><code>5000000000</code> base units observed</td></tr>
+<tr><td>Dust registration extrinsic</td><td class="wrap"><a href="https://explorer.preprod.midnight.network/transactions/0x656e809f35beb0e2fc3ba38eba459a9c2ad2ce06eb70aa9b2b786dca3d5f5804"><span class="hash">0x656e809f35beb0e2fc3ba38eba459a9c2ad2ce06eb70aa9b2b786dca3d5f5804</span></a></td><td>block <strong>2772749</strong> (<code>0x321e9da4…71cc6</code>); unsigned &rarr; hash rebuilt locally, found by 120-block backscan</td></tr>
+<tr><td>Deploy tx</td><td class="wrap"><a href="https://explorer.preprod.midnight.network/transactions/003ac3f91951404c5fc7c4767ac53633484a9df6e738048353440135abc7ebf662"><span class="hash">003ac3f91951404c5fc7c4767ac53633484a9df6e738048353440135abc7ebf662</span></a></td><td>block <strong>2772845</strong></td></tr>
+<tr><td>Contract address</td><td class="wrap"><a href="https://explorer.preprod.midnight.network/contracts/24aa6df29100ef5d5cacb07f17ca4f66dd3127dca476db677b9209a7866ac13f"><span class="hash">24aa6df29100ef5d5cacb07f17ca4f66dd3127dca476db677b9209a7866ac13f</span></a></td><td>initial readback 0 / empty / zeroed</td></tr>
+<tr><td>POST tx ("HELLO FROM CABOL")</td><td class="wrap"><a href="https://explorer.preprod.midnight.network/transactions/0098ba45914593a66da899d82848be78c05e689a019b073a400f1d600577a0a455"><span class="hash">0098ba45914593a66da899d82848be78c05e689a019b073a400f1d600577a0a455</span></a></td><td>block <strong>2772849</strong>; readback status 1 + payload</td></tr>
+<tr><td>Negative POST</td><td>— no chain transaction —</td><td><code>failed assert: BB-POST-001: BOARD IS OCCUPIED</code> client-side; state unchanged</td></tr>
+<tr><td>CLEAR tx</td><td class="wrap"><a href="https://explorer.preprod.midnight.network/transactions/00922f6ac9970c085d351afa12524166517cba9c8624b2a9fbb3ceee353cf3dfc5"><span class="hash">00922f6ac9970c085d351afa12524166517cba9c8624b2a9fbb3ceee353cf3dfc5</span></a></td><td>block <strong>2772853</strong>; readback zeroed</td></tr>
+<tr><td>Author public key</td><td class="wrap"><span class="hash">3c748f9c7c567a204754efa438759e97fdfa789afc95b59b558c317b9754a8a7</span></td><td><code>persistentHash("bboard:pk:", witness)</code>; identical to devnet run</td></tr>
+<tr><td>Artifact tree hash (compact-out)</td><td class="wrap"><span class="hash">61fcc9ac64dccf4be3085e68bea9c60182c5eaeff8cb7ce29ff0e2be21f1a859</span></td><td>content-only tree sha256; byte-identical to devnet; <code>contract/index.js</code> sha256 <code>efe35f22…134b</code></td></tr>
+<tr><td>Proof server</td><td>local <code>midnightntwrk/proof-server:8.0.3</code>, port 6300</td><td>used for all call proofs; stopped and removed at closeout</td></tr>
+<tr><td>Run evidence</td><td class="wrap"><code>harness/spike-run.jsonl</code>; raw log <code>build/midnight-testnet-spike/logs/06-spike-run.log</code></td><td><code>SPIKE_EXIT=0</code>, 82,971 ms</td></tr>
+</table>
+
+<p class="small">Secrets discipline: the wallet seed and serialized wallet states live only
+under the gitignored <code>build/midnight-testnet-spike/secrets/</code> (mode 0600). No key
+material appears in the dossier, the logs, or this report; addresses, transaction IDs, and
+public keys are public chain data.</p>
+
+<!-- ================================================================ -->
+<h2 id="lessons">10. Deviations, lessons learned, what's next</h2>
+
+<h3>10.1 Deviations from the work order (all recorded in EVIDENCE §9)</h3>
+
+<ul class="tight">
+<li><strong><code>compact-runtime</code> 0.16.0, not 0.15.0.</strong> The compactc 0.31.1 output
+hard-requires it (§4.2); the work order had already been corrected from the devnet finding.</li>
+<li><strong>Three added npm pins.</strong> <code>wallet-sdk-hd 3.0.3</code> (HD role derivation),
+<code>ws 8.18.1</code> (websocket transport), <code>rxjs 7.8.2</code> (wallet state streams) —
+same additions as the devnet spike, all official Midnight / standard libraries, exact-pinned.</li>
+<li><strong>Dust <code>batchSize</code> 10 &rarr; 1000 spike-local performance patch.</strong>
+One line in scratch <code>node_modules</code> under the gitignored <code>build/</code> tree;
+semantics unchanged (batching is pure grouping); pristine copy preserved in
+<code>harness/dust-Sync.js.pristine</code>; effect measured at ~54/s &rarr; ~420/s (§5.3).</li>
+<li><strong>Shielded wallet excluded from balancing and completion gating.</strong> Our flow is
+unshielded NIGHT + DUST only; shielded held provably zero coins at the verified tip; it
+completed on its own once chain activity resumed, confirming the liveness-quirk diagnosis
+(§5.3, act 2).</li>
+<li><strong>Dust registration submitted via polkadot-js directly</strong> after the SDK path
+reported an opaque, empty-cause error on a submission that had in fact succeeded — same
+libraries the SDK wraps, result verified on-chain (§6.2).</li>
+</ul>
+
+<h3>10.2 Lessons</h3>
+
+<ul class="tight">
+<li><strong>Public-network wallet sync is the real gate.</strong> Everything contract-side was
+boring; everything wallet-side was not. Preprod differs from devnet in exactly the ways that
+hurt: genesis replay OOMs any single-process heap (no start-height option exists), strict
+completion reporting needs liveness the network may not provide, and dust apply throughput —
+not indexer bandwidth — is the bottleneck. The chunked sync + batch-patch combination took the
+dust leg from a projected ~7 hours to a same-session completion.</li>
+<li><strong>SDK errors can mask success.</strong> An opaque <code>SubmissionError</code> with an
+empty cause turned out to be a duplicate submission of an extrinsic that had already landed.
+When an SDK error carries no substance, resubmitting raw with full status printing (and
+checking the chain) settles the question — and the chain, not the error object, is the truth.</li>
+<li><strong>Validate hypotheses against the counterpart's own code.</strong> The "28-byte
+address" hypothesis was refuted by the faucet frontend's own 32-byte check, saving a needless
+address migration; the retry with the same address succeeded.</li>
+<li><strong>Client-side assertion failures are a feature.</strong> The negative POST cost no
+fees and left no chain trace — circuit simulation before submission makes contract rejections
+free, which matters on a network where fees are real.</li>
+<li><strong>Public SPAs are not evidence.</strong> The explorer still denied the contract's
+existence 20 minutes after a finalized deploy — on the correct, HTTP-probed route. Finalized
+block heights plus indexer <code>queryContractState</code> readbacks are the verifiable
+record.</li>
+</ul>
+
+<h3>10.3 What's next</h3>
+
+<p>This route deliberately leans on the official Compact toolchain as a managed handoff. A
+compactc-free direct pipeline — CABOL emitting zkir and key artifacts without the external
+compiler — is already planned in <code>lode/MIDNIGHT-DIRECT-DEPLOY-PLAN.md</code>, with
+implementation (Lane K) in flight. When it lands, the journey from <code>.cabol</code> source
+to a deployed, proving Midnight contract becomes a single-compiler affair — and this Preprod
+run is the baseline it will be measured against.</p>
+
+<p class="meta" style="margin-top:2.5rem">Sources: this report renders
+<code>lode/critical-review/midnight-testnet-deploy-2026-09-30/EVIDENCE.md</code>,
+<code>WORK-ORDER.md</code>, <code>harness/</code> (config/wallet/bboard/spike/sync-chunked.mjs,
+package.json, spike-run.jsonl, dust-Sync.js.pristine),
+<code>examples/midnight/privacy_bulletin_board.cabol</code>, the devnet dossier
+<code>lode/critical-review/midnight-devnet-deploy-2026-09-30/EVIDENCE.md</code>, and
+<code>build/midnight-testnet-spike/logs/06-spike-run.log</code>. Every claim above traces to
+one of them.</p>
+
+</main>
+</body>
+</html>

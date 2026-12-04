@@ -1,0 +1,58 @@
+{
+  "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+  "sourcePin": "a83b9c44c56d29d066a990a78eb09779717add77",
+  "startFiveMinuteLoad": 32.6826171875,
+  "phases": [
+    {
+      "phase": "C07-OX-link-public-env",
+      "exitCode": 0,
+      "elapsedSeconds": 2.745,
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "dune",
+        "build",
+        "-j1",
+        "src/cabol.exe",
+        "test/reg_C07_lexer_columns.exe",
+        "test/test_ox_d03_type_errors.exe"
+      ],
+      "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-C07-OX-link-public-env-first.log",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "phase": "C07-source17",
+      "exitCode": 0,
+      "elapsedSeconds": 0.695,
+      "command": [
+        "timeout",
+        "--kill-after=10s",
+        "60",
+        "_build/default/test/reg_C07_lexer_columns.exe"
+      ],
+      "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-C07-source17-first.log",
+      "logSha256": "91b6b468a10258970fea953025ce85e0d960259d751aa980c1a3fe59e5fb80aa"
+    },
+    {
+      "phase": "OX-source10",
+      "exitCode": 0,
+      "elapsedSeconds": 2.192,
+      "command": [
+        "timeout",
+        "--kill-after=10s",
+        "60",
+        "_build/default/test/test_ox_d03_type_errors.exe"
+      ],
+      "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-OX-source10-first.log",
+      "logSha256": "5f2435e6fa9509a84d190b9ef80d0bbbd04ef29550a1915c83f3d861dc171906"
+    }
+  ],
+  "format": "cabol-midnight-current-source-regression-qualification",
+  "version": 1,
+  "scope": "Current compiled source C0717 andOX10 pass with unchanged assertions. Verified public Nixflags+role fixes prior link error. No broader CLI/compatibility or preprod qualification inferred.",
+  "expectedAndObservedCases": {
+    "C07": 17,
+    "OX": 10
+  }
+}

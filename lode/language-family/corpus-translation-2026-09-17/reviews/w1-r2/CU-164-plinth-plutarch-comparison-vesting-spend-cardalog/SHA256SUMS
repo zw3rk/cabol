@@ -1,0 +1,19 @@
+c7997a8796df679fe58b5b4f88cc27fbdec3f9f6aac2d8534b8978c90271ccaa  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-164-plinth-plutarch-comparison-vesting-spend-cardalog/REVIEW.md
+5f19ac53eab2127b704f3f09a2efbf34caa87ee3c399992a9e015dc47fb5c6e4  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.clog
+2e261bae08b1855f6723f4c1ddf58189929e8abf210147acc625e89d57500b33  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/SOURCE.md
+1173c292f799985262d5440f5ab846282329a33d3c75ff808667b31e40d5a4e6  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/LIMITATIONS.md
+8209a8c29d50e6facacf405463610b9db04e017fde6f4643b054a019a8ef94c0  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+ef424812780911f56869309d700a255fcbae7d3ba3a3ba8b785309d865e7a564  lode/language-family/corpus-translation-2026-09-17/STYLE-GUIDE.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/Vesting.hs
+9d1a79aad655becb80876f45f77982226974267664a8ef50a60c16752d15ec59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Types/VestingState.hs
+04bbf5228ac90d2ca29cbba0b58f63b049921574fb3a69f2330e65f5cf6ecacc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/VestingPlinth.hs
+# superseded pre-existing round-2 dossier files (Sep 24 01:06 batch, recorded for provenance before overwrite):
+# superseded-by-this-review: 58ec8abe1a6ef026aa5d49c52f402ec9a8fc06d28c15cbf87190c443d4d3ee90  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-164-plinth-plutarch-comparison-vesting-spend-cardalog/REVIEW.md
+# superseded-by-this-review: 13761172b4135cbb186866d2b0d3ca65cf9897d43d8adbd2837c775f866b295d  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-164-plinth-plutarch-comparison-vesting-spend-cardalog/SHA256SUMS

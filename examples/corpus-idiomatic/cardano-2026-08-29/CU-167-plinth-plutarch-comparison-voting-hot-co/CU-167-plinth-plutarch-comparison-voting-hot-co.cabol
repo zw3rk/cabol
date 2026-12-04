@@ -1,0 +1,187 @@
+      * unit-id: CU-167-plinth-plutarch-comparison-voting-hot-co
+      * corpus-row: CC-0167
+      * source-repo: seungheonoh/plinth-plutarch-comparison
+      * source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+      * source-path: src/Voting/Contracts/Voting.hs
+      * source-sha256: ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed
+      * license: BSD-3-Clause
+      * purpose: voting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-0167-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Plinth-Plutarch comparison
+      * voting validator (mkVotingValidator, Voting.hs 89-95,
+      * voting purpose): the hot-committee-credential check. The
+      * validator takes the committee credential as its first two
+      * Data arguments, a currency symbol and a token name (90),
+      * and accepts iff some spent input carries exactly one unit
+      * of that asset: panyInputHasNFT (64-74) exists-scans
+      * txInfo.inputs, pinputHasNFT (58-62) resolves each input's
+      * output, and pvalueHasNFT (29-32) walks the value's map of
+      * maps (pfindCSEntry 34-44, pfindTNEntry 46-56) demanding
+      * quantity == 1 (52). Datum and redeemer are opaque and
+      * unchecked (89; pcheck 22-23 is the only gate).
+      *
+      * Variant record (CU-164 convention; CU-162 same-repo context):
+      * the repo's Plinth twin src/Voting/Contracts/VotingPlinth.hs
+      * (same commit, same mkVotingValidator csData tnData ctxData
+      * shape) is the unselected variant; this artifact translates
+      * only the row-pinned Plutarch source Voting.hs.
+      *
+      * Wire shapes (PHASE8 wire facts): ScriptContext = Constr 0
+      * [TxInfo, Redeemer, ScriptInfo]; VotingScript = Constr 4
+      * [Voter]; Just = Constr 0 / Nothing = Constr 1. The source
+      * ignores the Voter payload (the `PVotingScript _` pattern,
+      * 93), so it is carried opaque (CBL-09's FILLER-skip rule,
+      * LOCK; CU-162 same-repo context). The source reads no TxInfo
+      * field except inputs (82): the rest of the transaction record
+      * is carried opaque, and the census probe walks the inputs from
+      * the preamble binding.
+      *
+      * Parameter disclosure (CBL-30(3)): csData/tnData (90) are
+      * applied-validator parameters — on the real chain they are
+      * baked into the compiled script, not runtime inputs. The
+      * locked one-argument USING boundary carries no second or
+      * third parameter (LD-C3, LOCK 45), and datum relocation is
+      * unavailable because a VotingScript carries no script
+      * datum (Constr 4 [Voter]; PHASE8 wire facts). The
+      * disclosed-placeholder alternative (the CU-084/CU-010
+      * idiom) defers initialization to deployment: a policy id
+      * is 28 bytes and a token name at most 32 (CBL-22; CU-113
+      * idiom), and VALUE SPACES defers byte initialization to
+      * deployment (the compiler rejects a VALUE literal narrower
+      * than the PIC width, CU-084 round-1 #151). Unresolved
+      * placeholders make the census read 0, so every invocation
+      * rejects until deployment binds the real credential (fail
+      * closed, the CU-050 WS-OWN-HASH posture).
+      *
+      * Expressed policy, in source order: only voting contexts
+      * decode (the TAG 4 LINKAGE boundary; every other purpose
+      * rejects there, realizing the source's `_ -> perror`, 95);
+      * then the one gate — pcheck over panyInputHasNFT (22-23,
+      * 64-74): the committee credential must be spent.
+      *
+      * Restatement disclosure (CBL-28(a) with a fail-closed
+      * corner): the source's per-input existential — some input
+      * whose value maps the credential to exactly 1 (52) — is
+      * restated as the aggregate identity total-spent == 1 via
+      * the shipped value-spent-of-asset probe (src/cps/transform.ml
+      * dispatch table at the base pin, entry 3569; builder
+      * 2715-2732; lookup transform_v3_helpers.ml 2216-2240: it
+      * folds txInfo.inputs with no credential filter, walks each
+      * resolved value's map of maps, and returns 0 when the
+      * asset is absent). Input quantities are nonnegative, so
+      * total == 1 implies exactly one input carries the unit the
+      * source demands — the artifact never accepts what the
+      * source rejects. The converse fails where the credential
+      * is split or duplicated across inputs: a transaction
+      * holding 1 + 1 in two inputs satisfies the source's
+      * existential but sums to 2 here. The existential itself
+      * has no spelling on this surface: no probe returns the tx
+      * input count (count-tx-inputs-at-script is credential-
+      * filtered), and a bounded input walk needs the missing
+      * list-length intrinsic or recursion (CBL-25; the CBL-16
+      * bound law) — and a dead scan that does not exist must not
+      * be emitted (the CU-164 dead-arithmetic law). Malformed
+      * value data errors on both sides (the probe's UnMapData vs
+      * the source's pasMap), so that corner is aligned.
+      *
+      * Net acceptance relation (CBL-28): on voting invocations
+      * the artifact is strictly stronger than the source — its
+      * accept set {total == 1} is a strict subset of the
+      * source's {some input carries exactly 1}; decision-exact
+      * whenever the credential's total spendable supply is at
+      * most one unit (the committee-NFT case the hot-credential
+      * scheme intends), fail-closed at the split/duplicate
+      * corner; and total (reject) on every non-voting purpose,
+      * where the source errors (95) — the boundary decode
+      * realizes the perror (LD-C3). No input is accepted that
+      * the source would reject.
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran
+      * no builds, parsers, or compilers — the controller
+      * verifies.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-167-VOTING.
+       AUTHOR. "W5-CU-0167-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+       SCRIPT-PURPOSE. VOTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    The committee hot credential (csData tnData, 90):
+      *    disclosed deployment placeholders (CBL-30(3); the
+      *    CU-084/CU-010 idiom — banner). A policy id is 28
+      *    bytes, a token name at most 32 (CBL-22).
+       01 WS-COMMITTEE-CREDENTIAL.
+          05 WS-COMMITTEE-POLICY PIC X(28) VALUE SPACES.
+          05 WS-COMMITTEE-NAME   PIC X(32) VALUE SPACES.
+      *    The spent-credential census total (the probe binds it).
+       01 WS-CENSUS.
+          05 WS-SPENT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (probe census)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *    The redeemer is unconstrained: the source never
+      *    inspects it (opaque PData argument, 89-90).
+          02 REDEEMER          USAGE DATA.
+      * VotingScript = Constr 4 [Voter] (PHASE8 wire facts); the
+      * tag on this group is the one purpose declaration (LD-C3),
+      * and every other purpose rejects at this decode, realizing
+      * the source's `_ -> perror` (95). The Voter payload is
+      * ignored by the source (`PVotingScript _`, 93) and is
+      * carried opaque.
+          02 VOTING-INFO       USAGE DATA TAG VOTING.
+             03 FILLER         USAGE DATA. *> voter (ignored)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-COMMITTEE-CREDENTIAL.
+      *
+      *    Expressed policy, in source order (see banner): the
+      *    voting-purpose boundary is the TAG 4 LINKAGE decode;
+      *    the one gate is the spent credential. The source's
+      *    per-input existential (panyInputHasNFT 64-74,
+      *    quantity == 1 at 52) is restated as the aggregate
+      *    identity total-spent == 1 — the probe folds the same
+      *    input universe (txInfo.inputs, 82) with no credential
+      *    filter (banner).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-COMMITTEE-POLICY WS-COMMITTEE-NAME
+                 RETURNING WS-SPENT-QTY
+           IF WS-SPENT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "COMMITTEE NFT NOT SPENT"
+           END-IF
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-167-VOTING.

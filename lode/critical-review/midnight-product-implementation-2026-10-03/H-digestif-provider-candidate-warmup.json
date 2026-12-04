@@ -1,0 +1,1280 @@
+{
+  "format": "cabol-midnight-legacy-phase-measurement",
+  "version": 1,
+  "sourceHead": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+  "startedUtc": "2026-10-04T07:43:13.690710+00:00",
+  "fiveMinuteLoadAtStart": 37.64208984375,
+  "fiveMinuteLoadAtEnd": 26.978515625,
+  "compilerSha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8",
+  "sourceSha256": "e52d28f26e13fe78f37bf2132bcf0a1bba4c68adac9148879e68568fece6471a",
+  "run": {
+    "name": "candidate-warmup",
+    "enabled": true,
+    "argv": [
+      "/bin/bash",
+      "-p",
+      "scripts/test/midnight_ocaml_env.sh",
+      "timeout",
+      "--kill-after=30s",
+      "900",
+      "env",
+      "CABOL_MIDNIGHT_PHASE_TIMINGS=1",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/src/cabol.exe",
+      "compile",
+      "--midnight-summary-json",
+      "-o",
+      "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-first/canonical-output",
+      "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/examples/midnight/r7_dyn_if_defer.cabol"
+    ],
+    "exitCode": 1,
+    "wallSeconds": 276.970999,
+    "ownedPid": 44226,
+    "ownedGroupAbsent": true,
+    "independentGroupAbsent": true,
+    "stdoutSha256": "03e20b6112f215c6c469eb423b86c619216f4965fc32bf68c97f3019d699e1e3",
+    "stderrWithoutTimingsSha256": "ba15b1771e4d98150d555ba909f7f442423582f15795ae825631cb48929879b1",
+    "timingRows": [
+      {
+        "label": "frontend-validation",
+        "status": "ok",
+        "seconds": 2e-05
+      },
+      {
+        "label": "lower",
+        "status": "ok",
+        "seconds": 0.006714
+      },
+      {
+        "label": "compact",
+        "status": "ok",
+        "seconds": 0.016188
+      },
+      {
+        "label": "abi",
+        "status": "ok",
+        "seconds": 0.034049
+      },
+      {
+        "label": "plan",
+        "status": "ok",
+        "seconds": 4.429177
+      },
+      {
+        "label": "boundary",
+        "status": "ok",
+        "seconds": 0.003732
+      },
+      {
+        "label": "draft",
+        "status": "ok",
+        "seconds": 5.707763
+      },
+      {
+        "label": "wire-program",
+        "status": "ok",
+        "seconds": 5.969911
+      },
+      {
+        "label": "encoder-input",
+        "status": "ok",
+        "seconds": 5.762674
+      },
+      {
+        "label": "emitter",
+        "status": "ok",
+        "seconds": 13.767312
+      },
+      {
+        "label": "emitter-map",
+        "status": "ok",
+        "seconds": 7.325196
+      },
+      {
+        "label": "official-text",
+        "status": "ok",
+        "seconds": 18.902306
+      },
+      {
+        "label": "raw-preview",
+        "status": "ok",
+        "seconds": 7.249533
+      },
+      {
+        "label": "raw-encoder",
+        "status": "ok",
+        "seconds": 9.213296
+      },
+      {
+        "label": "raw-text",
+        "status": "ok",
+        "seconds": 10.117514
+      },
+      {
+        "label": "raw-artifact",
+        "status": "ok",
+        "seconds": 30.939292
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.635702
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.000103
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.785618
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.931338
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.522708
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 1.182478
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.745103
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 1.578395
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.724448
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.749132
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.633748
+      },
+      {
+        "label": "artifact-parse",
+        "status": "ok",
+        "seconds": 0.811733
+      },
+      {
+        "label": "sidecars",
+        "status": "ok",
+        "seconds": 8.404553
+      },
+      {
+        "label": "initial-writes",
+        "status": "ok",
+        "seconds": 13.352563
+      },
+      {
+        "label": "toolchain",
+        "status": "ok",
+        "seconds": 1.1e-05
+      },
+      {
+        "label": "serializer-validation",
+        "status": "ok",
+        "seconds": 6.9e-05
+      },
+      {
+        "label": "serializer-promotion",
+        "status": "ok",
+        "seconds": 5e-06
+      },
+      {
+        "label": "proof-lifecycle",
+        "status": "ok",
+        "seconds": 0.0
+      },
+      {
+        "label": "proof-preflight",
+        "status": "ok",
+        "seconds": 0.000178
+      },
+      {
+        "label": "proof-replay",
+        "status": "ok",
+        "seconds": 3e-06
+      },
+      {
+        "label": "digest-binding",
+        "status": "ok",
+        "seconds": 6.3e-05
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.007888
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.011549
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.024911
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.012454
+      },
+      {
+        "label": "final-writes",
+        "status": "ok",
+        "seconds": 0.233637
+      },
+      {
+        "label": "comparison",
+        "status": "ok",
+        "seconds": 25.596731
+      },
+      {
+        "label": "comparison-write",
+        "status": "ok",
+        "seconds": 0.354148
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.148596
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.000509
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.155505
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.262161
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.103257
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.171821
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.144938
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.2881
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.105794
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.094149
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.11432
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.204832
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.982355
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.016554
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.049286
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.083812
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.07271
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.011607
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.187811
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.012031
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.104435
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.014386
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.142209
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.083451
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.000301
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.139351
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.17555
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.10055
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.107493
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.048675
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.260475
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.074409
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.071051
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.077275
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.103234
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.752773
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.009406
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.037895
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.051956
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.061269
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.007858
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.059456
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.011396
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.056661
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.010325
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.081076
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.085864
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.010915
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.055848
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.00989
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.067377
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.010305
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.06114
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.03796
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.055331
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.009077
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.000578
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.078763
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.000451
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.123216
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.183753
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.068709
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.132998
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.051924
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.338687
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.07519
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.082936
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.075393
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.097512
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 1.313861
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.006109
+      },
+      {
+        "label": "manifest",
+        "status": "ok",
+        "seconds": 34.688089
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.09469
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.00052
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.124842
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.131562
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.117769
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.125114
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.049482
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.285888
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.081419
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.072245
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.090671
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.120193
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.882554
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.011739
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.051203
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.066409
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.07244
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.011846
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.078801
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.013192
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.070507
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.012387
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.096986
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.080691
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.00022
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.145777
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.133886
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.067473
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.137288
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.047932
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.331971
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.075597
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.074908
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.080706
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.118867
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.909244
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.010075
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.038708
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.066924
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.06995
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.009609
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.075857
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.010917
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.06653
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.010174
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.084444
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.000634
+      },
+      {
+        "label": "artifact-md5",
+        "status": "ok",
+        "seconds": 0.007414
+      },
+      {
+        "label": "proof-index",
+        "status": "ok",
+        "seconds": 52.449068
+      },
+      {
+        "label": "manifest-writes",
+        "status": "ok",
+        "seconds": 0.005849
+      },
+      {
+        "label": "exec-ir",
+        "status": "ok",
+        "seconds": 6.012242
+      },
+      {
+        "label": "package-exec-sha256",
+        "status": "ok",
+        "seconds": 0.029637
+      },
+      {
+        "label": "package-executor-sha256",
+        "status": "ok",
+        "seconds": 0.000201
+      },
+      {
+        "label": "package-assemble",
+        "status": "ok",
+        "seconds": 0.035447
+      },
+      {
+        "label": "package-index-write",
+        "status": "ok",
+        "seconds": 0.003153
+      },
+      {
+        "label": "package-index-sha256",
+        "status": "ok",
+        "seconds": 0.03391
+      },
+      {
+        "label": "package-executor-sha256",
+        "status": "ok",
+        "seconds": 0.000136
+      },
+      {
+        "label": "package-assets",
+        "status": "ok",
+        "seconds": 3e-06
+      },
+      {
+        "label": "package-metadata-write",
+        "status": "ok",
+        "seconds": 0.00032
+      },
+      {
+        "label": "package",
+        "status": "ok",
+        "seconds": 0.103512
+      },
+      {
+        "label": "package-prepare",
+        "status": "ok",
+        "seconds": 6.119618
+      },
+      {
+        "label": "compile-ir",
+        "status": "ok",
+        "seconds": 270.310927
+      },
+      {
+        "label": "compile",
+        "status": "ok",
+        "seconds": 270.317805
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.000909
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.00191
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.002138
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.013905
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.020298
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.255185
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.014754
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.178032
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.008916
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.168532
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.014203
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.175395
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.026551
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.125458
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.116942
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.25171
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.102527
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.189572
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.130327
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.240551
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.070581
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.264759
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.000232
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 3.1e-05
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.067385
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.186158
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.256973
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.460218
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.000315
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 1.3e-05
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.696046
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 1.630732
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.000414
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.000377
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.002322
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.006829
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.001859
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.005909
+      },
+      {
+        "label": "file-sha256-read",
+        "status": "ok",
+        "seconds": 0.001976
+      },
+      {
+        "label": "file-sha256-hash",
+        "status": "ok",
+        "seconds": 0.008898
+      },
+      {
+        "label": "legacy-summary",
+        "status": "ok",
+        "seconds": 5.733878
+      }
+    ],
+    "artifacts": {
+      "compiler/contract-info.json": {
+        "bytes": 1124,
+        "sha256": "9ced982fc83283b4045013bf6d3e38c3cd90739cd72afe71354ac42ee5f336e1"
+      },
+      "contract/index.js": {
+        "bytes": 5614699,
+        "sha256": "de02d070128b9b52cc1ec1749126054073f415dcc1a815a6bd31d082e266070d"
+      },
+      "contract.compact": {
+        "bytes": 306509,
+        "sha256": "9082c03f635ecc6803a862c438c27dbe43708e9b29841c3439f769667c210787"
+      },
+      "contract.direct-zkir-boundary.json": {
+        "bytes": 6058,
+        "sha256": "6f315f6ba06eb4fff2d0320f4b8118ccc9f2bb2810318558c6a9e38c0a9e4705"
+      },
+      "contract.direct-zkir-comparison.json": {
+        "bytes": 249696929,
+        "sha256": "184fe3b5a86e4a31101366e43fd49c565156b2fea63354a678136fc5b1711d36"
+      },
+      "contract.direct-zkir-draft.json": {
+        "bytes": 42334383,
+        "sha256": "35b2a3a6549ce7d231edd3465026d0375ffd11336ccd004f6c2f91fd6ab9df7f"
+      },
+      "contract.direct-zkir-encoder-input.json": {
+        "bytes": 22438451,
+        "sha256": "65c23b2e0f9cf550fe39e96123e590403c583ee1a835866aee9835de042c72eb"
+      },
+      "contract.direct-zkir-official-emitter.json": {
+        "bytes": 39124531,
+        "sha256": "18ed25ef4a4f81fb96933389da419689092cf4ea30835f7a95ec646dca02cd57"
+      },
+      "contract.direct-zkir-official-emitter.map.json": {
+        "bytes": 15784927,
+        "sha256": "b417c309102cd73e088f9445a46e3e1bed0b134da84efaea0a259340760f8b60"
+      },
+      "contract.direct-zkir-official-text.json": {
+        "bytes": 74819105,
+        "sha256": "78b8d7cd75421763076cf9d616d850461188358bac9140457a66b7a848ffca03"
+      },
+      "contract.direct-zkir-plan.json": {
+        "bytes": 26806893,
+        "sha256": "7fe608e8af04fc59290263067f0b4c3ebcfadeb4b487746e06eff12b69bb96d9"
+      },
+      "contract.direct-zkir-raw-artifact.json": {
+        "bytes": 35642815,
+        "sha256": "46ea11bb5e538fa30cc59e344d78c6fee70fa8ed2b1ba2b81c92c9fda835b76e"
+      },
+      "contract.direct-zkir-raw-encoder.json": {
+        "bytes": 23229648,
+        "sha256": "c70b14454fb2b0c0cff46c54548a33099f85ad9110f5955d2ffbb96eb0faf6f1"
+      },
+      "contract.direct-zkir-raw-preview.json": {
+        "bytes": 25520432,
+        "sha256": "7562eb32103e8c70877e13f85b2c8576b93971506a2b15e44dbb26300f9e2e58"
+      },
+      "contract.direct-zkir-raw-text.json": {
+        "bytes": 26896297,
+        "sha256": "8d55517c21f21e3714dd700ac26664fecb74dd5e4ca6b4527474d85f123b264f"
+      },
+      "contract.direct-zkir-wire-program.json": {
+        "bytes": 43007392,
+        "sha256": "5f61d791c9543ac5a80651442aecda618ecfc2b88bd60e8d1b50774763fc1a37"
+      },
+      "contract.midnight-abi.json": {
+        "bytes": 966424,
+        "sha256": "83d4fdd83ed2c0040ba5f942c788f4a1a27aad78085da5ca2927efc6f171f0d1"
+      },
+      "contract.midnight-artifacts.json": {
+        "bytes": 1232731,
+        "sha256": "cd6cde492b8fff4306dea2829c5287a892709aa65903d86b94bc2db3d6b9ea3f"
+      },
+      "contract.midnight-exec.json": {
+        "bytes": 5589860,
+        "sha256": "aa020bad40edfbc74459404adf5cce1e78ac15a75a6f64c55a7361eb2c59d0be"
+      },
+      "contract.midnight-ir.json": {
+        "bytes": 2417232,
+        "sha256": "d47bd21da78f633051c184f3df0d3e5b44a9d6c35cf4748a2ad840ad64262ae5"
+      },
+      "contract.midnight-proof-runner-replay.json": {
+        "bytes": 67757,
+        "sha256": "0c40ab22925c17c71f3604355affbd4b61b1ef353da4b2e3549c37fdf6fa3270"
+      },
+      "contract.proof-artifacts.json": {
+        "bytes": 1199635,
+        "sha256": "b6efdadb24093bc6e5ffdf7282aa57c60057f9d06bbb5a9bd6b7286e85eea17c"
+      },
+      "diagnostics.json": {
+        "bytes": 2081,
+        "sha256": "5c48eb06e5a94da610f866b784967bc68cea01a29160c2eff0ba99b5eace363f"
+      },
+      "direct-zkir/official-text/run.zkir.candidate": {
+        "bytes": 2996952,
+        "sha256": "31ff95b0bb0a45b1b2a4768d0ebe1935ad567a8e7b891cd498dc365f415cca50"
+      },
+      "direct-zkir/official-text/run.zkir.candidate.map.json": {
+        "bytes": 23111163,
+        "sha256": "8041ff422fd39ecd001c71e194795b8926374037c1f1ed1853996d34a89a260b"
+      },
+      "direct-zkir/raw-artifact/run.zkir.experimental": {
+        "bytes": 3625963,
+        "sha256": "f31d91b8a43fcdd449884d397b28e60f04a88a76f3bd7eb7983fdea7cfe42ea5"
+      },
+      "direct-zkir/raw-artifact/run.zkir.experimental.map.json": {
+        "bytes": 28935950,
+        "sha256": "b071349875bdda0f49426d82639c25ba507a8dfa992ffea5decbfc71e08802a7"
+      },
+      "direct-zkir/raw-encoder/run.zkir.encoder.json": {
+        "bytes": 21087704,
+        "sha256": "2290c7f0f4e8f06a8f6dda8ebd07b89c53da11ef702e562d7bd2fecca88d339d"
+      },
+      "direct-zkir/raw-preview/run.zkir.preview": {
+        "bytes": 3213970,
+        "sha256": "36dae70fc00f3fbf4586edca63b8180e5db7e261413d3c1cc0886eb61acc122f"
+      },
+      "direct-zkir/raw-preview/run.zkir.preview.map.json": {
+        "bytes": 13161674,
+        "sha256": "3118b97ad4a3b6a0a8e52ce33c33ce2a7ba60205664852830aea36d270db77d0"
+      },
+      "direct-zkir/raw-preview/run.zkir.preview.program.json": {
+        "bytes": 19968954,
+        "sha256": "aa4b522d63468e8409cd42bd9de1f9d881bf27f09f06a562f53edd6ac9aa930f"
+      },
+      "direct-zkir/raw-text/run.zkir.candidate": {
+        "bytes": 3625963,
+        "sha256": "f31d91b8a43fcdd449884d397b28e60f04a88a76f3bd7eb7983fdea7cfe42ea5"
+      },
+      "direct-zkir/raw-text/run.zkir.candidate.map.json": {
+        "bytes": 20583365,
+        "sha256": "e0bf74e179a540a0fa2f496b3dcf6ffce7e88346ce39d4b09048009b10f67cac"
+      }
+    }
+  },
+  "status": "completed-failclosed",
+  "scope": "PUBLIC candidate C-provider warmup only, ineligible for settled comparison. Inclusive elapsed scopes, repeated labels separate, .ok is body return not proof/trust success. Controller monotonic command walltime excludes subsequent artifact hashing. No CPU/allocation/root-cause/improvement/new21-sourcegate qualification.",
+  "binaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+  "candidateEvidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+  "canonicalFixtureHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "comparisonEligible": false,
+  "benchmarkRole": "candidate-warmup"
+}

@@ -1,0 +1,11 @@
+imports:`MidnightV1;
+
+transitionLogic:{[current;proposed]
+  require["STATE IS UNCHANGED";current<>proposed];
+  MidnightV1.write[`accepting;proposed]
+ };
+
+transition:MidnightV1.booleanTransition[
+  `accepting;0b;transitionLogic
+ ];
+MidnightV1.export[`transition;transition];

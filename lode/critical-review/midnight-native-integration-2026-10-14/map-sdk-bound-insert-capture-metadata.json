@@ -1,0 +1,127 @@
+{
+  "format": "cabol-midnight-map-native-capture",
+  "version": 1,
+  "enrolled": "Map<Bytes<32>, Uint<64>>",
+  "circuit": "insert_and_read",
+  "checkObserved": true,
+  "proveOk": true,
+  "verifyOk": true,
+  "responseCaptured": true,
+  "outcome": "captured-proved-verified",
+  "stage": "done",
+  "bundleExecSha256": "130c547497e4e93327e4ec785b12e969e3fb79a9bdb1d9ab80f77f6e901a387c",
+  "bzkir": {
+    "size": 207,
+    "sha256": "bdd7a7bdf8c3d236199f2880ceb1f54dea469ecb3fd0a4cc043929f79910dc03"
+  },
+  "keySizes": {
+    "prover": 147102,
+    "verifier": 1351
+  },
+  "keyHashes": {
+    "prover": "6f1855b10f120389fbe538e4278780c54cd92c5f75c0e127effb0eef1e4866ba",
+    "verifier": "4d83962f1e9e54bb1f9b7527f662a4858953bad0d446162bc24a434448242973"
+  },
+  "bundleCircuits": [
+    {
+      "compactName": "insert_and_read",
+      "status": "ready"
+    },
+    {
+      "compactName": "read_balance",
+      "status": "ready"
+    }
+  ],
+  "ledgerLayout": {
+    "cells": [
+      {
+        "index": 0,
+        "descriptor": "d2",
+        "initial": {
+          "kind": "map-initial"
+        }
+      }
+    ],
+    "mapDescriptor": {
+      "id": "d2",
+      "compactType": "Map<Bytes<32>, Uint<64>>"
+    }
+  },
+  "sourceSha256": "7f42f474d5d53e793920b858209e6eb09fee1c4d80bf43be065aaeebafd4fe65",
+  "initialState": {
+    "size": 237,
+    "sha256": "4334563692ca87ab061bb8b767b1b7cbeec3944fe0e12477dc1bf2b70169c470"
+  },
+  "stateValueType": "array",
+  "bundleOperations": [
+    "insert_and_read",
+    "read_balance"
+  ],
+  "publicInitialState": {
+    "entries": [],
+    "count": 0
+  },
+  "call": {
+    "circuitId": "insert_and_read",
+    "argKinds": [
+      "bytes32",
+      "uint64"
+    ],
+    "keyWidth": 32,
+    "valueBits": 64
+  },
+  "callValue": "171205",
+  "callArguments": {
+    "account_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "new_balance": "171205",
+    "accountKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "newBalance": "171205",
+    "claimedValue": "171205"
+  },
+  "callInputs": [
+    {
+      "name": "ACCOUNT-KEY",
+      "compactName": "account_key",
+      "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    },
+    {
+      "name": "NEW-BALANCE",
+      "compactName": "new_balance",
+      "value": "171205"
+    }
+  ],
+  "checkCount": 2,
+  "check": {
+    "file": "check-insert_and_read.bin",
+    "size": 499,
+    "sha256": "3db0a720b8781aa60dce34e1af0930d6d2a2b4cdad7e5ceeb69e266e83b12988"
+  },
+  "proveObserved": true,
+  "proveCount": 1,
+  "prove": {
+    "file": "prove-insert_and_read.bin",
+    "size": 149008,
+    "sha256": "71d6ccd1595d523f3510d61c51a501429ccec90bb5a522b7f42c2aa068dbd0e1"
+  },
+  "bindingOverride": {
+    "present": true,
+    "type": "bigint"
+  },
+  "responseCount": 1,
+  "response": {
+    "file": "response-insert_and_read.bin",
+    "size": 2940,
+    "sha256": "a156efa71fbb99e78d1602381e4fa30d50b3b97a9742c633765582961173bc4d"
+  },
+  "proofServerHost": "127.0.0.1:6300",
+  "endpoints": [
+    {
+      "endpoint": "/check",
+      "status": 200
+    },
+    {
+      "endpoint": "/prove",
+      "status": 200
+    }
+  ]
+}

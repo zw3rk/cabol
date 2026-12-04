@@ -1,0 +1,89 @@
+(** Family CU-021 HTLC: hash-timelock contract (Cardano Foundation Aiken
+    template, spend validator) under the locked PasCard surface. Two
+    redeemer legs in source constructor order GUESS/WITHDRAW: Guess
+    accepts anyone who reveals a sha2_256 preimage (battery rows
+    accept-guess-correct, accept-guess-correct-nodatum accept;
+    reject-guess-wrong, reject-guess-nofield reject) — no signature or
+    address constraint, per the source comment ("anyone who reveals a
+    valid preimage can take the funds", htlc.ak:29); Withdraw is the
+    owner refund (WITHDRAW valid_after key_signed), requiring a validity lower bound strictly after
+    expiration and the owner's signature (htlc.ak:33-35). Strictness
+    follows the pinned dependency sidan-lab/vodka 0.1.23 valid_after
+    (STRICT, PAS-16), and the source's own comment states the intent:
+    "valid_after pins the tx strictly after expiration, so a refund
+    and a claim can never both be valid in the same slot" — hence
+    StartsAfter, not StartsAtOrAfter. The source carries secret:
+    ByteArray, expiration: Int, and owner: VerificationKeyHash as
+    validator parameters (htlc.ak:17; each
+    instance its own script hash; the source keeps the hash out of the
+    datum so the secret never appears on-chain pre-reveal).
+    expiration and owner are typed script parameters (PAS-26
+    `params ... expiration: Integer; owner: PaymentKeyHash`, valued per
+    instance from the deployment sidecar): both legs read them as
+    script configuration, exactly like the source instance, and the
+    source's unused Option<Data> datum stays unread — so every datum
+    shape the source accepts is accepted here too. The Guess answer
+    payload is bound by the constructor-payload form
+    `constr 0 (answer: Bytes)` (CU-022 precedent) and checked with
+    `Sha256Of(tx, answer, <digest>)`; the 64-hex digest literal is the
+    per-instance secret, the same instantiation route as the r27
+    placeholder const — but live: the r27 "no live form / no
+    constructor-payload binding" premise was false (review r31 B2(c)).
+    The Aiken else(_) { fail }, which rejects every non-spend purpose,
+    is the purpose spending pinning of this artifact. The source
+    states no value, output, or mint constraint and none is added.
+
+    unit-id: CU-021-cardano-foundation-template-htlc-aiken
+    corpus-row: CC-0021
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: htlc/onchain/aiken/validators/htlc.ak
+    source-sha256: 5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-021-pascard
+    reviewer: queued
+
+    (retired form, superseded r32) r2 locked-surface rewrite (lane 88,
+    capability 7): the body was the locked spelling of the same
+    checks — case dispatch on Guess/Withdraw in source constructor
+    order (constr 0/1), the placeholder-const Sha256 Guess leg (dead
+    as instantiated, fail-closed), and the Withdraw StartsAfter +
+    SignedBy legs over the SpendingScript-cast datum (retired: the
+    r32 Guess leg is live over the instance digest literal).
+    lane l88 r31 (2026-11-25): expiration and owner are the typed script
+    parameters they are (review r30 B1); the datum stays unread, so every
+    source datum shape verifies. r31 battery r31-batteries/CU-021.json
+    rebuilds every row in the original's wire shape (pinned pluc, default
+    and -O1).
+    lane l88 r32 (2026-11-25): Guess leg live (review r31 B2(c),
+    ADDENDUM 16) — the answer binds from the redeemer payload and the
+    digest literal is the instance secret; r32 battery
+    r32-batteries/CU-021.json verifies 8/8 original-shaped rows
+    (pinned pluc, default and -O1).
+*)
+
+program CardanoFoundationTemplateHtlc;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; expiration: Integer; owner: PaymentKeyHash;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  case ctx.Redeemer of
+    constr 0 (answer: Bytes):
+      require(Sha256Of(ctx.TxInfo, answer, 'd7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7'));
+      accept;
+    constr 1:
+      require(StartsAfter(ctx.TxInfo.Validity, expiration));
+      require(SignedBy(ctx.TxInfo, owner));
+      accept;
+  end;
+end.

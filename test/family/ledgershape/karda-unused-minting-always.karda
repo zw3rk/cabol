@@ -1,0 +1,24 @@
+/ karda-unused-minting-always — locked Karda module form.
+/ (Lane 90 r2 item 4 rewrite of `purpose: minting` +
+/ `require_always_accept["unused"]`.)
+/
+/ Policy: no condition of its own. The Minting narrow keeps the
+/ purpose gate (a non-Minting ScriptInfo rejects); every Minting
+/ context with a well-formed currency node is accepted unconditionally.
+/ The narrow validates the unread currency node as on the older route
+/ (ruling 18 ledger-context class, dropped under
+/ --unchecked=ledger-context): the script node has exact arity 1 and a
+/ non-bytes currency node is a named reject, as on the retired residual.
+/ Verdict twin (base residual vs locked rewrite, default and -O1):
+/ verdicts agree on every survey row; rejection kinds agree at -O1 and
+/ on every default row but the 12 envelope-kind rows, which are named
+/ at -O1 and fault at default (D2).
+imports:`PlutusV3;
+p:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

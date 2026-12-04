@@ -1,0 +1,75 @@
+/ unit-id: CU-019-cardano-foundation-template-factory-aike
+/ corpus-row: CC-0019
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: factory/onchain/aiken/validators/factory.ak
+/ source-sha256: da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cu-019-karda
+/ reviewer: queued
+
+/ Stateful NFT factory (Cardano Foundation Aiken template, validator
+/ factory/spend), translated onto the locked Karda surface. The factory
+/ UTxO holds a FACTORY_MARKER NFT minted under the validator parameter
+/ factory_marker_policy, and its datum tracks the set of authorised
+/ product policies. CreateProduct is the source's only transition: the
+/ owner signs; the spent UTxO must carry the marker, so a look-alike
+/ UTxO at the same address cannot spoof the spend; exactly one
+/ continuing output at the factory address carries the marker together
+/ with an inline FactoryDatum whose products list contains the
+/ redeemer's product_policy_id; and exactly one unit of the redeemer's
+/ product_id is minted under product_policy_id. Marker continuity is
+/ what makes "this is an authorised product" verifiable downstream,
+/ where the product script checks for the marker as an input.
+/
+/ The locked Karda policy sees only the checked TxInfo and the decoded
+/ spent datum: the spendingValidator combinator passes no redeemer, so
+/ product_policy_id and product_id are unreachable; owner and
+/ factory_marker_policy are validator parameters, and the surface has
+/ no validator-parameter form and no frozen identity-literal spelling;
+/ and no sanctioned TxInfo view exposes inputs, outputs, values, the
+/ mint, or another output's inline datum. No conjunct of the source's
+/ CreateProduct guard is therefore expressible in-policy, and the
+/ policy fails closed (a 0b result rejects every spend). The obligation
+/ each factory spend owes is stated in the policy comments below and
+/ in the lane limitations.
+
+imports:`PlutusV3`FactoryDatumV1;
+
+/ Pure business logic receives checked TxInfo and FactoryDatum values.
+factoryLogic:{[tx;datum]
+  / CreateProduct -- the only authorised transition. A factory spend
+  / must satisfy all of:
+  / 1. the owner (a validator parameter) signed the transaction;
+  / 2. the spent UTxO carries the factory marker NFT under
+  /    factory_marker_policy with asset name FACTORY_MARKER;
+  / 3. exactly one output at the factory address carries the marker
+  /    (continuity: the marker is neither lost nor forked);
+  / 4. exactly one unit of the redeemer's product_id is minted under
+  /    its product_policy_id;
+  / 5. the continuing output carries an inline FactoryDatum whose
+  /    products list contains product_policy_id (the source enforces
+  /    no ordering and no de-duplication on that list).
+  / The redeemer fields behind 4 and 5, the validator parameters
+  / behind 1 and 2, and the ledger views behind 2, 3, and 5 are all
+  / unavailable on this surface, and the source itself ignores the
+  / decoded spent datum. A surrogate condition would state a rule the
+  / source does not make, so the policy states no rule and rejects.
+  0b
+ };
+
+/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
+/ The source's spend handler ignores the spent datum (_datum_opt), but
+/ the locked combinator always requires a Just datum of the stated
+/ type, so a factory spend must carry a decodable FactoryDatum on the
+/ spent UTxO here -- a recorded deviation forced by the surface.
+compiledValidator:PlutusV3.spendingValidator[
+  FactoryDatumV1.FactoryDatum;
+  factoryLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,57 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-05-PURCHASE-OFFER-SHARED-SALE-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf 05_purchase_offer/validators/purchase_offer.ak.
+      *
+      * The vulnerable purchase-offer validator only checks that an
+      * output to the seller address contains the requested NFT. When a
+      * transaction spends multiple offers buying the same asset, the
+      * same sale output can satisfy every validator independently.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-SOLD-QUANTITY PIC S9(18) USAGE COMP-5.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 OFFER-TRANSACTION.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+      *
+       05 OFFER-REDEEMER.
+          10 SOLD-ASSET.
+             15 SOLD-POLICY-ID PIC X(56) USAGE POLICY-ID.
+             15 SOLD-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+       05 SCRIPT-INFO.
+
+       10 OFFER-DATUM.
+          15 OWNER-ADDRESS      USAGE DATA.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM ONE-SALE-OUTPUT-CAN-WITNESS-OFFER.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF OUTPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM
+                CONTAINING ASSET SOLD-POLICY-ID OF SOLD-ASSET OF OFFER-REDEEMER
+                                 SOLD-ASSET-NAME OF SOLD-ASSET OF OFFER-REDEEMER
+                TOTAL-QUANTITY 1
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "sum-output-value-at-address"
+                USING OWNER-ADDRESS SOLD-POLICY-ID SOLD-ASSET-NAME
+                RETURNING WS-SOLD-QUANTITY.
+           IF WS-SOLD-QUANTITY < 1
+              REJECT BECAUSE "asset not sold"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT CTF-05-PURCHASE-OFFER-SHARED-SALE-DEFECT.

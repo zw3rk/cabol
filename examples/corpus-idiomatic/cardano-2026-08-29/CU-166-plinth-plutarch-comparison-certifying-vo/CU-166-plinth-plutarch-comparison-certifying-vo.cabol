@@ -1,0 +1,250 @@
+      * unit-id: CU-166-plinth-plutarch-comparison-certifying-vo
+      * corpus-row: CC-0166
+      * source-repo: seungheonoh/plinth-plutarch-comparison
+      * source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+      * source-path: src/Certifying/Contracts/Certifying.hs
+      * source-sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026
+      * license: BSD-3-Clause
+      * purpose: certifying
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-0166-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Plinth-Plutarch comparison
+      * certifying / vote-delegation guard (mkCertifyingValidator,
+      * Certifying.hs 83-90, certifying purpose): the redeemer is
+      * the delegation expiration as a POSIX-ms integer (pasInt #
+      * expirationData, 85), and the acted-on certificate arrives
+      * in the script info (PCertifyingScript, 88; the index is
+      * ignored - the `_idx` pattern). The certificate's
+      * constructor tag picks the arm (pcond 65-77): tag 0
+      * (registration) accepts unconditionally (66); tag 1
+      * (deregistration) requires the validity range entirely
+      * after the expiration (pisEntirelyAfter 30-40, applied at
+      * 67); tags 2 and 3 (delegation and register+delegation)
+      * require the delegatee carried at certificate field 1 to
+      * be a DRep vote on always-abstain (pisDelegateToAbstain
+      * 42-53, applied to phead # ptail at 70 and 74); every
+      * other certificate rejects (77) - the repo's negative
+      * tests exercise pool register/retire and committee
+      * auth/resign there (test/Certifying/Test/Certifying.hs
+      * 121-133). Non-certifying script infos error (90) and
+      * reject at the TAG 3 boundary (LD-C3).
+      *
+      * Variant record: the repo's Plinth twin
+      * src/Certifying/Contracts/CertifyingPlinth.hs (same
+      * commit; module Certifying.Contracts.CertifyingPlinth,
+      * read this session, sha256 aa4f39ee...) is the
+      * unselected variant; this artifact translates only the
+      * row-pinned Plutarch source Certifying.hs.
+      *
+      * Wire shapes. ScriptContext = Constr 0 [TxInfo, Redeemer,
+      * ScriptInfo]; CertifyingScript = Constr 3
+      * [CertificateIndex, TxCert] (PHASE8 wire facts). The
+      * certificate arms are pinned by the repo's own test
+      * builders and the source's raw-constr dispatch: genTxCert
+      * enumerates RegStaking / UnRegStaking / DelegStaking /
+      * RegDeleg / PoolRegister / PoolRetire / AuthHotCommittee /
+      * ResignColdCommittee (test/Certifying/Test/Certifying.hs
+      * 232-245) and the validator hardcodes certIdx 0/1/2/3 as
+      * register / deregister / delegate / register+delegate
+      * (66-75) - tags 4 and beyond fall through to reject
+      * (77), so no numbering beyond 3 is load-bearing here.
+      * The delegatee is Constr 0/1/2 = DelegStake / DelegVote /
+      * DelegStakeVote (genDelegatee 216-222) and the DRep
+      * payload is Constr 0/1/2 = DRep / AlwaysAbstain /
+      * AlwaysNoConfidence (genDRep 224-230); the abstain check
+      * requires exactly the delegatee tag 1 + DRep tag 1 pair
+      * (delegIdx #== 1 at 48, drepIdx #== 1 at 50-51), and the
+      * repo's positive/negative tests confirm only DelegVote
+      * DRepAlwaysAbstain satisfies it (76-77 and 79-81
+      * succeed; 99-111 and 135-143 fail, including
+      * DelegStakeVote carrying an abstain DRep).
+      *
+      * The redeemer is the expiration integer (pasInt #
+      * expirationData, 85; the test driver applies toData of a
+      * plain Integer, 156 and 211-214): REDEEMER carries USAGE
+      * INTEGER (the CU-110 int-redeemer spelling, CU-110
+      * .cabol 262), and the fence compares POSIX ms against
+      * that ms integer - no unit shift (CBL-18).
+      *
+      * Expressed policy, in source order: the certifying
+      * boundary is the TAG 3 LINKAGE decode (non-certifying
+      * purposes reject there, realizing the source's `_ ->
+      * perror` 90); the certificate tag dispatches (EVALUATE
+      * MATCHING, the FC05 shape); tag 0 accepts
+      * unconditionally - the source's own pconstant True (66;
+      * register tests 167-168, including the Nothing deposit
+      * 84-85); tag 1 runs the validity fence; tags 2 and 3 run
+      * the abstain check on the delegatee field; every other
+      * tag rejects (77).
+      *
+      * Time fence spelling (CBL-27): pisEntirelyAfter reads
+      * the interval lower bound and requires every valid time
+      * strictly after the expiration - closed lower bound b:
+      * b > expiration; open b: b >= expiration (38) - which is
+      * the effective-lower-bound reading F = b (closed) / b + 1
+      * (open) with F > expiration, exactly the pinned
+      * vodka/cocktail valid_after family (pilot-t17 review
+      * section 2; CU-005 .cabol 142-143, CU-041 .cabol 84-85).
+      * Spell it IS AFTER. Non-finite arms: a PNegInf lower bound
+      * rejects in source (39) and under the locked view alike;
+      * a PPosInf lower bound accepts in source (40) where the
+      * locked lower-bound view rejects (the CU-164 banner
+      * note). That is the one divergence, on a degenerate
+      * range no confirmable transaction can carry (a
+      * transaction valid only at times >= +infinity is never
+      * confirmable); recorded, not silenced (CBL-26).
+      *
+      * Net acceptance relation (CBL-28): decision-exact on
+      * every reachable input - registration accepts,
+      * deregistration follows the strict-after fence,
+      * delegation accepts only the abstain vote, and other
+      * certificates and other purposes reject - and strictly
+      * stronger only on the degenerate positive-infinite
+      * lower-bound arm above. No reachable input is accepted
+      * that the source would reject, and no reachable input
+      * the source accepts is rejected.
+      *
+      * Locked-form artifact: accepted-pending-route per A6 -
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran
+      * no builds, parsers, or compilers - the controller
+      * verifies.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-166-CERTIFYING.
+       AUTHOR. "W5-CU-0166-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+       SCRIPT-PURPOSE. CERTIFYING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Per-arm bind targets (FC05 pattern; the CU-162
+      *    spelling). The binds state each arm's wire shape and
+      *    arity and are deliberately unconsumed where the
+      *    source ignores the payload. WS-REG-DEPOSIT is the
+      *    Maybe-Lovelace deposit of register/deregister (tags
+      *    0/1) and the bare Lovelace deposit of
+      *    register+delegate (tag 3); WS-DELEGATEE is the
+      *    delegatee of tags 2/3; WS-DREP is the DRep payload
+      *    inside a DelegVote delegatee.
+       01 WS-CERTIFICATE-BINDS.
+          05 WS-CRED            USAGE DATA.
+          05 WS-REG-DEPOSIT     USAGE DATA.
+          05 WS-DELEGATEE       USAGE DATA.
+          05 WS-DREP            USAGE DATA.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates (cert rides in script info)
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories (no signer leg)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The redeemer is the delegation expiration as a
+      *    POSIX-ms integer (pasInt # expirationData, 85).
+          02 REDEEMER          USAGE INTEGER.
+      *
+      * CertifyingScript = Constr 3 [CertificateIndex, TxCert]
+      * (PHASE8 wire facts); the source ignores the certificate
+      * index (the PCertifyingScript _idx pattern, 88). This
+      * TAG is the one purpose declaration (LD-C3); the banner
+      * carries the purpose (CBL-04).
+          02 CERTIFYING-INFO   USAGE DATA TAG CERTIFYING.
+             03 FILLER         USAGE DATA. *> certificate index
+             03 CERTIFICATE    USAGE DATA. *> dispatched by tag
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-CERTIFYING.
+      *
+      *    Expressed policy, in source order (see banner): the
+      *    certificate's constructor tag selects the arm; the
+      *    register arm accepts unconditionally; the
+      *    deregister arm runs the validity fence; the two
+      *    delegation arms require the abstain-vote delegatee;
+      *    every other certificate rejects.
+      *
+           EVALUATE MATCHING CERTIFICATE
+              WHEN CONSTR 0 (WS-CRED, WS-REG-DEPOSIT)
+      *    TxCertRegStaking (genTxCert 235-236): the source's
+      *    own pconstant True (66); the deposit is ignored,
+      *    Nothing or Just alike (register tests 167-168).
+                  ACCEPT
+              WHEN CONSTR 1 (WS-CRED, WS-REG-DEPOSIT)
+      *    TxCertUnRegStaking (67): the validity range must be
+      *    entirely after the expiration (pisEntirelyAfter
+      *    30-40; IS AFTER spelling per CBL-27, banner).
+                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                         IS AFTER REDEEMER OF SCRIPT-CONTEXT
+              WHEN CONSTR 2 (WS-CRED, WS-DELEGATEE)
+      *    TxCertDelegStaking (69-71): the delegatee rides at
+      *    certificate field 1 (phead # ptail, 70) and must be
+      *    the abstain vote (pisDelegateToAbstain 42-53).
+                     PERFORM CHECK-DELEGATE-ABSTAIN
+              WHEN CONSTR 3 (WS-CRED, WS-DELEGATEE, WS-REG-DEPOSIT)
+      *    TxCertRegDeleg (72-75): the same delegatee check at
+      *    field 1 (74); the deposit is ignored.
+                     PERFORM CHECK-DELEGATE-ABSTAIN
+              WHEN OTHER
+      *    Pool register/retire, committee auth/resign and
+      *    every other certificate tag fall through to the
+      *    source's pcond default False (77; neg tests
+      *    test/Certifying.hs 121-133).
+                  REJECT BECAUSE "CERTIFICATE NOT PERMITTED"
+           END-EVALUATE
+      *
+           ACCEPT.
+      *
+       CHECK-DELEGATE-ABSTAIN.
+      *
+      *    pisDelegateToAbstain (42-53) on the delegatee
+      *    payload: only DelegVote wrapping DRepAlwaysAbstain
+      *    passes - delegatee tag 1 (48) whose DRep is tag 1
+      *    (50-51); the repo's tests pin the pair (banner).
+      *
+           EVALUATE MATCHING WS-DELEGATEE
+              WHEN CONSTR 1 (WS-DREP)
+      *    DelegVote (genDelegatee 216-222): dispatch its DRep
+      *    payload.
+                     EVALUATE MATCHING WS-DREP
+                        WHEN CONSTR 1 ()
+      *    DRepAlwaysAbstain (genDRep 224-230; the pos
+      *    delegate tests 76-77, 79-81).
+                           ACCEPT
+                        WHEN OTHER
+      *    DRep (a specific DRep credential) and
+      *    DRepAlwaysNoConfidence fail (neg tests 99-101,
+      *    107-111).
+                           REJECT BECAUSE "DELEGATION NOT TO ABSTAIN"
+                     END-EVALUATE
+              WHEN OTHER
+      *    DelegStake and DelegStakeVote fail even when
+      *    carrying an abstain DRep (neg tests 103-105,
+      *    135-143).
+                  REJECT BECAUSE "DELEGATION NOT A DREP VOTE"
+           END-EVALUATE.
+      *
+       END CONTRACT CU-166-CERTIFYING.

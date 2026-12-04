@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-131-littercoin.log
+unit: CU-131-littercoin  corpus-row: CC-0131
+oracle: {"blob_sha": "a1a2f61b3866b17dd679db94dedd43630ef0cca3", "commit": "1e5a9a71d27d493292766601f76a2118124a4fac", "note": "AddAda/Mint/Burn arms of main (lcValidator.hl:65-160); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path", "path": "src/lcValidator.hl", "repo": "lley154/littercoin", "sha256": "85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 163, column 132-line 163, column 157: unknown function `LittercoinTransitionHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 163, column 132-line 163, column 157: unknown function `LittercoinTransitionHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

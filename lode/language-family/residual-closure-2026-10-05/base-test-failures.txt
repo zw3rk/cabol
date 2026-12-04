@@ -1,0 +1,89 @@
+reg-c07-lexer-columns:15
+# RESIDUAL-CLOSURE 2026-10-05 stage-0 base failure record (R0).
+#
+# Re-confirmation of gap-closure-2026-10-03/base-test-failures.txt at the
+# campaign HEAD (7b2b7f28f, post-midnight-mre M2b/M3 landings): full
+# serialized capture /tmp/res-stage0-fulltest.log (dune build -j 1 && dune
+# test -j 1, 2026-10-07). The original 13 signatures ALL reproduce. Four
+# additional signatures are present at this HEAD and are recorded here as
+# the campaign base with per-signature provenance (they predate this
+# campaign's first lane; merge gates demand no NEW signature beyond these
+# 17):
+#
+# INHERITED-1..3  adabasic-installed-api:{0,1,8} — "syntax_ast.mli exact
+#   baseline digest" pins (test/adabasic/test_adabasic_installed_api.ml:127
+#   et al., pin 955e20668c45f7c389d924b111295e78) went stale when the
+#   gap-closure QR-adabasic route landing (0c1809708) changed
+#   src/adabasic/syntax_ast.mli (current md5 4ff382be30c60acf42388616e5aa3a11;
+#   source == _build/default == _build/install copies, verified). The
+#   mismatch was masked through the gap-closure gates by a stale
+#   _build/install copy (the recorded cache-mask class) and surfaces on the
+#   first fresh full build of this campaign. Owner: trivial digest re-pin in
+#   test/adabasic (controller-booked cleanup; NOT a residual lane).
+# INHERITED-4  lsp_compile_helper:5 "Midnight preview projects map lookup
+#   evidence" (test/lsp/test_compile_helper.ml:1063, expected rowCount 1,
+#   got 0) — interaction with midnight-mre M2b (55e653e33, map read/insert
+#   transcript-bound at IR level), which landed AFTER the gap-closure close
+#   (c71545e16) and was only gated on the separate _build-mre dir; no full
+#   controller-suite gate ran between M2b and this capture. Deterministic
+#   (assertion), re-read at source. Owner: midnight track ruling (update the
+#   preview-evidence expectation or fix the preview path); NOT a residual
+#   lane.
+#
+# Gate law unchanged: dune test -j 1 at every merge must show no failing
+# signature outside this record; one rerun discriminates flakes; a
+# persistent new signature FAILS the merge.
+
+# CONTROLLER RULING 2026-10-13 (R4-P2): reg-c07-lexer-columns:15 enters the
+# record (18 signatures). Proven introduced by the R4P1C merge ed6874f
+# (parent 4f5d34d03 passes 17/17; ed6874f and every later HEAD fail :15);
+# deterministic-in-environment (default-TMPDIR fails, fresh-TMPDIR passes —
+# the shared temp-file path reg-c07-fix3.cabol under contention, R4P2L
+# report SS5 proof). NOT a one-rerun flake; the record is its honest home.
+# Root cause controller-booked. The P2 merge gates compare against 18.
+
+# CONTROLLER RULING 2026-10-13 (R4 census-class exit, controller Claude
+# Opus 5.5 after the takeover): four signatures LEAVE the record (14 remain).
+#   adabasic-installed-api:{0,1,8}  pass since the explicit-purpose landing
+#     295f9c27e re-pinned the syntax_ast.mli digest.
+#   pascard-pc03-installed-api:0    passes again after the re-pin of this
+#     commit. The pin had gone stale at the r4mv merge 7c5ddcb9d and this
+#     record hid it: a signature in the record is not checked by the gate.
+# reg-c07-lexer-columns:15 stays: it passed in every run of 2026-10-13, but
+# it depends on the temp directory under contention (ruling above).
+# Evidence: full forced run (dune test -j 1 --force) of the integration head
+# 73214fc97 with the two explicit-purpose follow-up batches merged:
+# 438 suites, 8,416 tests, failing signatures = the 14 below minus
+# reg-c07-lexer-columns:15, plus pascard-pc03-installed-api:0 before the
+# re-pin. Until 864d2141c the lane-merge.sh test check read only the tail of
+# the test output; this run is the first complete check of the wave.
+#
+# 2026-10-14 (limits lane, gate on staging 532856760): `threshold-v2:15` is now
+# `threshold-v2:18` -- the same test ("v2 size and cost envelopes", the FC03
+# PasCard pretty-size envelope) moved by three cases the lane added before it.
+# `a4g-fc05-residual:12` no longer fails: the lane's re-pin of the AdaBasic
+# FC05 claim sizes (the overflow counters are gone) fixed it; removed.
+#
+# 2026-10-17 (default-O3 landing, gate r6 on staging bf17e50c6: dune test -j 1
+# --force, 477 suites, 8,686 tests, 9 failing signatures, none new):
+# `constant provenance:6`, `constant provenance:7` and `threshold-v2:18` no
+# longer fail -- the O3 lane regenerated the provenance goldens and re-pinned
+# the FC03 envelope at the new default; removed. reg-c07-lexer-columns:15
+# passed again and stays (temp-directory contention, ruling above).
+#
+# 2026-11-09 (lane 60 test-harness hygiene, gate evidence T/hygiene/r1/test.log
+# plus the gate-r71 capture): CPS producer seams :0/:1/:10-:13,
+# flagship-envelope:5 and test_blaster_theorem_keywords:2 no longer fail --
+# two consecutive full forced runs (lane-57 gate r71: 546 suites; lane-60 HEAD
+# 66f0d1833 on base fda5feb4a: 548 suites, 14,144 tests) agree they are gone, and
+# the three suites rerun green standalone (CPS 18/18, flagship 16/16, blaster
+# keywords 7/7); removed (8 entries). reg-c07-lexer-columns:15 passed in both
+# runs but stays: its ruling records it as deterministic-in-environment
+# (temp-directory contention), so one passing run is not removal evidence.
+# 2026-11-11 (midnight rebased-UPLC branch midnight/rebased-uplc-20261110):
+# lsp_compile_helper:5 no longer fails and leaves the record. The Midnight
+# M2b/C1 transcript-bound map lookup preview expectation was updated in
+# test/lsp/test_compile_helper.ml (blockedRowCount 1->0, candidateBlockerCount
+# 2->0, loweringStatus transcript-bound-map-read) and the suite runs green
+# standalone (8/8). Removed from the signature list above; the INHERITED-4
+# paragraph is kept as history.

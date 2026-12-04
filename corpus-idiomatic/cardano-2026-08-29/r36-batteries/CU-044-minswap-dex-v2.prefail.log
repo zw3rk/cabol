@@ -1,0 +1,28 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-044-minswap-dex-v2.prefail.log
+unit: CU-044-minswap-dex-v2  corpus-row: CC-0044
+oracle: {"blob_sha": "6aa9c351a09dc212d1a316d36bbbef670c5ab665", "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6", "note": "spending validate_pool over Batching/UpdatePoolParameters/WithdrawFeeSharing (pool_validator.ak:22-138) + withdrawing validate_pool_batching (no locked combinator, no entry); every leg needs withdrawals/mint/input/output traversal, unsanctioned; PARTIAL subset: rejection only (fail-closed 0b, strictly stronger, liveness loss); PRE-GAP form battery", "path": "validators/pool_validator.ak", "repo": "minswap/minswap-dex-v2", "sha256": "f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_109_11772
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-batch-no-withdrawal  expect=reject
+  why: source Batching arm rejects: withdrawals dict has no entry for the pool batching stake credential (pool_validator.ak:34-38); artifact 0b rejects
+  default=reject o1=reject OK
+  encode: 
+row reject-update-no-oracle  expect=reject
+  why: source UpdatePoolParameters rejects: no reference input carries the GlobalSetting oracle paid by the authen policy (pool_validator.ak:52-56); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row reject-fee-sharing-value  expect=reject
+  why: source WithdrawFeeSharing rejects: pool output value differs from input + earned sharing (pool_validation.ak:396-421); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row accept-batching  expect=accept
+  why: source accepts a Batching spend whose withdrawals dict carries the pool batching stake credential entry (pool_validator.ak:34-38) with the fee-sharing value preserved in the pool output (pool_validation.ak:396-421); the arg carries that entry; artifact rejects: 0b
+  default=reject o1=reject MISMATCH
+  encode: 
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-batching mismatch (default=reject o1=reject)

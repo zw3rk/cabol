@@ -1,0 +1,231 @@
+% unit-id: CU-146-plutus-apps-use-case-ping-pong
+% corpus-row: CC-0146
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/PingPong.hs
+% source-sha256: 8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0146-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% plutus-apps use-case ping-pong (source PingPong.hs): a two-state,
+% two-role turn-taking state machine - the state-machine tutorial. The
+% state (PingPongState, 53; unstableMakeIsData 183) is a pure
+% three-constructor discriminant: Pinged = Constr 0, Ponged = Constr 1,
+% Stopped = Constr 2 (declaration order). The input (Input, 62;
+% unstableMakeIsData 185) is likewise Ping = Constr 0, Pong = Constr 1,
+% Stop = Constr 2. The whole on-chain policy is the transition table
+% (88-94): (_, Stop) -> Stopped with stateValue emptied to mempty (91);
+% (Pinged, Pong) -> Ponged with stateValue carried over (92); (Ponged,
+% Ping) -> Pinged with stateValue carried over (93); every other
+% combination Nothing (94). The TxConstraints of all three arms are
+% mempty - the table carries no signer, deadline, amount or hash check
+% (signer/validity inventories grepped this session, see below).
+%
+% purpose is spending and is not swapped: the only on-chain script the
+% file defines is mkValidator (102-104) = SM.mkValidator machine, typed
+% as a V2 typed validator (typedValidator, 106-111, ScriptContextV2) over
+% the machine's state UTXO. PingPong declares no minting policy and no
+% forwarding wrapper (contrast CU-142's forwarding minting policy): the
+% machine carries no thread token (SM.mkStateMachine Nothing, 98), and
+% with threadToken Nothing the framework's token check is trivially true
+% (checkThreadToken Nothing _ _ _ = True, pinned repo plutus-contract/
+% src/Plutus/Contract/StateMachine/ThreadToken.hs:99, verified this
+% session). Any other script purpose is ordinary clause failure of the
+% spending_script head (LD-D1, CLG-03).
+%
+% Generic machinery record (pinned repo Plutus/Contract/StateMachine/
+% OnChain.hs, verified this session): the machine's check function is
+% trivially true (smCheck = \_ _ _ -> True, OnChain.hs:94), so the S1
+% check (120) never rejects; S2 (121) is trivial for Nothing (above); S0
+% (118) re-reads the spent output's own value. The on-chain decisions are
+% therefore the transition gate - step = Nothing fails S6 (140) - plus
+% the continuation check, which splits on isFinal: the final branch (129-
+% 131) checks only isZero newValue (S3, 130) and the arm's own constraint
+% set (S4, 131); the non-final branch (134-139) synthesizes
+% mustPayToTheScriptWithInlineDatum newData valueWithToken (137) into the
+% constraint set and checks it against the transaction (S5, 139) - the
+% continuation output at the machine's own address with the new state
+% datum and the preserved value IS enforced. isFinal Stopped = True and
+% only Stopped (99-100).
+%
+% Stop legs (90-91), expressible - the complete on-chain condition: for
+% any Stop context, S0-S2 are trivial (above), the arm applies to every
+% state (the wildcard matches Pinged, Ponged and Stopped alike), and the
+% final branch's checks are satisfied by construction - Stop's own
+% transition result carries newValue = mempty (91), so S3 isZero mempty
+% holds, and S4 over mempty is vacuous; no continuation output is
+% required or checked. The value release is the source's own policy with
+% no signer or other guard (inventories below). The expressible subset -
+% head state constructor plus tag 2 - is therefore the WHOLE source
+% condition, and three clauses spell it: Stop from Pinged, Stop from
+% Ponged, and Stop from Stopped - the (_, Stop) arm matches Stopped as
+% oldData too (91), so Stopped is declared AND matched by a head here, a
+% deliberate contrast with the CU-142/CU-145 Finished convention (no rule
+% consumed a Finished state there). A Stopped-state UTXO does not arise
+% in normal operation - the final branch adds no continuation output
+% (OnChain.hs:129-131) and the off-chain builder's final step writes none
+% (Plutus/Contract/StateMachine.hs:552) - so the third clause is
+% table-faithful but normally unreachable.
+%
+% Ping/Pong legs (92-93), CLG-17(b) fail-closed: the guarded continuation
+% is the S5 check (OnChain.hs:134-139) - a new output at the machine's
+% own address carrying the next state datum inline and the preserved
+% value - and the locked surface has no own-output or value-preservation
+% relation (the CU-142/CU-145 record; no value arithmetic exists). The
+% datum state gate itself (Pong valid only from Pinged, Ping only from
+% Ponged) IS the clause head; head+tag-only acceptance would let a
+% "pong" (or "ping") spend the machine's state UTXO - initialised with
+% 1 lovelace under the initialise endpoint (120), 2 under
+% simplePingPongAuto (168), both off-chain initial-state configuration
+% the validator never reads - without continuing the machine: a drain
+% (the CU-135 Bid-leg / CU-142 reasoning). ponged_state_relocked/1 and
+% pinged_state_relocked/1 carry the S5 check: declared, no defining
+% clauses, so those two clauses yield no solutions.
+%
+% Net acceptance relation against the source (CLG-17): stronger than the
+% source - the three Stop clauses accept exactly the contexts the source
+% accepts for Stop (head+tag is the whole source condition there), the
+% two relock-gated clauses reject every context including the Ping/Pong
+% contexts the source accepts, and nothing is accepted where the source
+% rejects (an invalid state/input pair fails the head or the tag here,
+% the S6 catch-all there). On the Stop legs alone the relation is neither
+% weaker nor stronger.
+%
+% Validator parameters (CLG-19.3): none - the file defines no Params
+% type and no mkTypedValidatorParam application; the machine is
+% unparameterised and thread-token-free (mkStateMachine Nothing, 98).
+% Nothing relocates to the datum and no deployment relation is declared -
+% no leg would consume one (the CU-019/CU-137/CU-142/CU-145 no-call-site
+% posture); no key or threshold literal is fabricated.
+%
+% No signature exists anywhere in the source policy: a grep of this
+% session over PingPong.hs for signat/mustBeSigned matched nothing
+% (exit 1), and no tx_signer/2 goal exists, so the fixture's
+% traversal_bound/2 line is omitted - an unused bound is a located error
+% (LD-D2; the CU-142/CU-145 precedent). No validity-range construct
+% exists either (the same grep's valid/time hits are only
+% Validator/typedValidator identifiers), so no validity relation goal
+% exists and CLG-16 pins nothing here.
+%
+% The imported datum module ping_pong_state_v1 mirrors the source state
+% type (53, unstableMakeIsData 183) in source declaration order:
+% ping_pong_state_pinged = Constr 0, ping_pong_state_ponged = Constr 1,
+% ping_pong_state_stopped = Constr 2 - all three nullary, the state is
+% pure discriminant with no field any guard could consume. Stopped is
+% declared for type faithfulness and IS matched by a head (the (_, Stop)
+% arm, see above). The module shape is lane-declared pending resolvable
+% schema products (A6, CLG-15); its name is deliberately distinct from
+% the sibling datum modules (CU-142's game_state_v1, CU-145's
+% multisig_state_v1, CU-135's auction_state_v1 - different datums: this
+% is the two-state turn-taking machine).
+%
+% Off-chain scope: the Eq instance (57-60), the endpoint schema block
+% (66-71), PingPongError (73-86), the StateMachineClient assembly
+% (113-117), the initialise endpoint with its 1-lovelace initial value
+% (119-120), ping/pong/stop endpoints (139-149), the run/runPing/runPong
+% wait-for-state drivers and runWaitForUpdate (122-152), combined
+% (154-163), simplePingPongAuto (165-174), simplePingPong (176-181) and
+% the makeLift lines (184, 186) are off-chain PAB/contract-monad logic
+% and lifting bookkeeping with no on-chain locked-surface counterpart
+% (the CU-148 convention, as applied at CU-135/CU-137/CU-138/CU-142/
+% CU-145); the five clauses below are the complete on-chain translation.
+%
+% Skeleton notes (CLG-02): redeemer tag dispatch follows the FC05/FC06
+% pre-lock idiom (CLG-08, CLG-09) over tx_redeemer_constr/1 - pending-route
+% on the locked surface. Local helper declarations use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested); the two relock carriers consume
+% the tx info (in) and have no defining clauses, so they yield no
+% solutions (the CU-142/CU-145 carrier framing, CLG-17 b). Locked-form
+% artifact: accepted-pending-route per A6 - today's check route still
+% rejects the locked fixture surface (style guide read-first item 1,
+% HARNESS.md baseline 2026-09-22); per the work order this lane ran no
+% builds, parsers, or compilers - the controller verifies.
+
+:- module(cu146_plutus_apps_use_case_ping_pong, [ping_pong_state_machine_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(ping_pong_state_v1).
+
+:- plutus(v3).
+:- export_validator(ping_pong_state_machine_spend/1).
+
+% Ping = Constr 0, Pong = Constr 1, Stop = Constr 2 (unstableMakeIsData
+% declaration order, source line 185); all three legs follow the FC05/FC06
+% tag idiom (CLG-08, CLG-09). Tag tests consume a tag: in and semidet; the
+% selectors produce the redeemer's constructor tag: out and semidet
+% (LD-D3). The two relock carriers stand for the gapped S5 continuation
+% checks recorded in the header; they consume the tx info (in) and have
+% no defining clauses, so they yield no solutions (the CU-142/CU-145
+% carrier framing, CLG-17 b).
+:- predicate(ping_tag/1).
+:- argument(ping_tag/1, 1, integer, in).
+:- determinism(ping_tag/1, semidet).
+:- predicate(pong_tag/1).
+:- argument(pong_tag/1, 1, integer, in).
+:- determinism(pong_tag/1, semidet).
+:- predicate(stop_tag/1).
+:- argument(stop_tag/1, 1, integer, in).
+:- determinism(stop_tag/1, semidet).
+:- predicate(selected_stop/1).
+:- argument(selected_stop/1, 1, integer, out).
+:- determinism(selected_stop/1, semidet).
+
+ping_tag(0).
+pong_tag(1).
+stop_tag(2).
+
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
+selected_stop(Action) :-
+    tx_redeemer_constr(Action),
+    stop_tag(Action).
+
+% Pong (source lines 92) / Ping (source lines 93): NO entry clause
+% (r29 rewrite). The repo form guarded these legs with clauseless
+% carriers (fail-closed, CLG-17 b); the locked checker refuses
+% called-but-clauseless helpers (CLOG-E3013), so the legs are carried by
+% clause absence instead: no clause selects ping_tag/1 or pong_tag/1,
+% Ping/Pong contexts match nothing and reject (LD-D1) - identical
+% verdicts, no silent change. The S5 continuation gap is unchanged.
+
+% Stop from Pinged (source lines 90-91), expressible: the wildcard Stop
+% arm is the whole on-chain condition - the final branch's S3/S4 checks
+% are satisfied by construction (newValue = mempty, constraints mempty)
+% and no continuation output is required, so head state plus tag 2 is
+% exactly the source's acceptance (see header).
+ping_pong_state_machine_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(ping_pong_state_pinged)))
+) :-
+    selected_stop(Action).
+
+% Stop from Ponged (source lines 90-91), expressible: same wildcard arm
+% over the Ponged state (Constr 1).
+ping_pong_state_machine_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(ping_pong_state_ponged)))
+) :-
+    selected_stop(Action).
+
+% Stop from Stopped (source lines 90-91), expressible: the (_, Stop) arm
+% matches Stopped as oldData too - Stopped is matched by a head here
+% (contrast the CU-142/CU-145 Finished convention; see header). A
+% Stopped-state UTXO does not arise in normal operation, so the clause is
+% table-faithful but normally unreachable.
+ping_pong_state_machine_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(ping_pong_state_stopped)))
+) :-
+    selected_stop(Action).

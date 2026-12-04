@@ -1,0 +1,150 @@
+{
+  "name": "cabol-vscode",
+  "displayName": "CABOL Language Support",
+  "description": "Language support for CABOL (Cardano Business Oriented Language)",
+  "version": "0.2.0",
+  "publisher": "zw3rk pte ltd",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "cabol",
+    "cardano",
+    "smart contracts",
+    "blockchain"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "cabol",
+        "aliases": [
+          "CABOL",
+          "cabol"
+        ],
+        "extensions": [
+          ".cabol"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "cabol",
+        "scopeName": "source.cabol",
+        "path": "./syntaxes/cabol.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "cabol.showOutput",
+        "title": "CABOL: Show Language Server Output"
+      },
+      {
+        "command": "cabol.showGeneratedUplc",
+        "title": "CABOL: Show Generated UPLC",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "cabol.showGeneratedMidnight",
+        "title": "CABOL: Show Generated Midnight",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "cabol.showGeneratedMidnightArtifact",
+        "title": "CABOL: Show Generated Midnight Artifact…",
+        "icon": "$(list-tree)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "cabol.showGeneratedUplc",
+          "when": "editorLangId == cabol",
+          "group": "navigation"
+        },
+        {
+          "command": "cabol.showGeneratedMidnight",
+          "when": "editorLangId == cabol",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "cabol.showGeneratedUplc",
+          "when": "editorLangId == cabol"
+        },
+        {
+          "command": "cabol.showGeneratedMidnight",
+          "when": "editorLangId == cabol"
+        },
+        {
+          "command": "cabol.showGeneratedMidnightArtifact",
+          "when": "editorLangId == cabol"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "CABOL",
+      "properties": {
+        "cabol.server.path": {
+          "type": "string",
+          "default": "cabol-lsp",
+          "description": "Path to the CABOL language server executable"
+        },
+        "cabol.trace.server": {
+          "type": "string",
+          "enum": ["off", "messages", "verbose"],
+          "default": "messages",
+          "description": "Traces the communication between VS Code and the CABOL language server"
+        },
+        "cabol.uplcView.sourceToUplcSync": {
+          "type": "boolean",
+          "default": false,
+          "description": "When a UPLC side-view is open, moving the cursor in the CABOL source reveals the first UPLC token that maps back to that source line."
+        },
+        "cabol.midnightView.sourceToMidnightSync": {
+          "type": "boolean",
+          "default": false,
+          "description": "When a Midnight IR side-view is open, moving the cursor in the CABOL source reveals the first midnight-ir location that maps back to that source line."
+        },
+        "cabol.inlayHints.pic": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show PIC clause annotations next to identifier uses (MOVE/ADD/IF/etc.). Requires LSP restart."
+        },
+        "cabol.inlayHints.encoding": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show [PlutusData] / [ChurchEncoded] annotation at each level-01 binding. Requires LSP restart."
+        },
+        "cabol.inlayHints.fieldIndex": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show positional FIELD-INDEX annotations next to LINKAGE sub-fields. Requires LSP restart."
+        },
+        "cabol.codeLens.showGeneratedUplc": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the 'Show generated UPLC' code lens at the top of each procedure paragraph. Requires LSP restart."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^8.1.0"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.74.0",
+    "@types/node": "^18.x",
+    "typescript": "^4.9.4"
+  }
+}

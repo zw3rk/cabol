@@ -1,0 +1,24 @@
+.......F.....
+==============================================================================
+Error: l4-public-route-runner:7:exact eighty-route D1 plan.
+
+File "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/oUnit-l4-public-route-runner-MacBook-Air.local#00.log", line 43, characters 1-1:
+Error: l4-public-route-runner:7:exact eighty-route D1 plan (in the log).
+
+File "fun.ml", line 34, characters 1-1:
+Error: l4-public-route-runner:7:exact eighty-route D1 plan (in the code).
+
+expected: blueprint=out.blueprint
+compact=out.compact.uplc
+fingerprint=out.fingerprint
+map=out.uplc.map
+uplc=out.uplc
+but got: blueprint=/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-l4-route-runner-d008c2.tmp/generation/artifacts/cabol-family-5061c093a2ecd0111ee837ad43c9f861/r000-invalid/out.blueprint
+compact=/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-l4-route-runner-d008c2.tmp/generation/artifacts/cabol-family-5061c093a2ecd0111ee837ad43c9f861/r000-invalid/out.compact.uplc
+fingerprint=/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-l4-route-runner-d008c2.tmp/generation/artifacts/cabol-family-5061c093a2ecd0111ee837ad43c9f861/r000-invalid/out.fingerprint
+map=/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-l4-route-runner-d008c2.tmp/generation/artifacts/cabol-family-5061c093a2ecd0111ee837ad43c9f861/r000-invalid/out.uplc.map
+uplc=/private/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-l4-route-runner-d008c2.tmp/generation/artifacts/cabol-family-5061c093a2ecd0111ee837ad43c9f861/r000-invalid/out.uplc
+------------------------------------------------------------------------------
+Ran: 13 tests in: 0.34 seconds.
+FAILED: Cases: 13 Tried: 13 Errors: 0 Failures: 1 Skip:  0 Todo: 0 Timeouts: 0.
+make: *** [Makefile:412: test-family-l4-route-runner] Error 1

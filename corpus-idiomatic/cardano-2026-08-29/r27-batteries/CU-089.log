@@ -1,0 +1,33 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-089.json
+unit: CU-089-validity-range-handling  corpus-row: CC-0089
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/validity-range-normalization.ak", "note": "total pure classifier: destructures bounds, returns ClosedRange/FromNegInf/ToPosInf/Always/InvalidRange values for every input, aborts for none; sha256 matches SOURCE.md"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ValidityRangeHandling
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-closed-range                        expect=accept default=accept o1=accept OK
+  why: source returns ClosedRange{1000,1999} (a value, not a rejection); artifact accepts // original_verdict=accept (NOTIONAL (library) == lane expect)
+row accept-from-neg-inf                        expect=accept default=accept o1=accept OK
+  why: source returns FromNegInf{upper:4999}; artifact accepts // original_verdict=accept (NOTIONAL (library) == lane expect)
+row accept-to-pos-inf                          expect=accept default=accept o1=accept OK
+  why: source returns ToPosInf{lower:100}; artifact accepts // original_verdict=accept (NOTIONAL (library) == lane expect)
+row accept-always                              expect=accept default=accept o1=accept OK
+  why: source returns Always; artifact accepts // original_verdict=accept (NOTIONAL (library) == lane expect)
+row accept-invalid-range-value                 expect=accept default=accept o1=accept OK
+  why: source returns InvalidRange VALUE (phase-1 rejects later per source comment); artifact accepts // original_verdict=accept (NOTIONAL (library) == lane expect)
+rows_tested=5 accepts_matched=5 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED PARTIAL

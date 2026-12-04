@@ -1,0 +1,25 @@
+imports:`MidnightV1;
+
+balances:MidnightV1.ledgerMap[`balances;MidnightV1.emptyMap[]];
+boardPk:MidnightV1.bytes10["bboard:pk:"];
+getWitness:MidnightV1.witnessCallback32[];
+
+initialize:{[k;v]
+  action:MidnightV1.disclosedInsert[`balances;k;v];
+  MidnightV1.insertThenRead[action;`balances;k]
+};
+debit:{[accountKey;amount]
+  localSecret:MidnightV1.fetchWitness[`getWitness];
+  derivedKey:MidnightV1.persistentHash[`boardPk;localSecret];
+  require["ACCOUNT-AUTH-001";derivedKey=accountKey];
+  debitAction:MidnightV1.disclosedDebit[`balances;accountKey;amount];
+  MidnightV1.insertThenRead[debitAction;`balances;accountKey]
+};
+readBalance:{[k] MidnightV1.mapRead[`balances;k]};
+
+initializeEntry:MidnightV1.mapEntry[`initialize;initialize;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];
+debitEntry:MidnightV1.mapEntry[`debit;debit;MidnightV1.params[MidnightV1.publicBytes32[`accountKey];MidnightV1.publicUint64[`amount]]];
+readEntry:MidnightV1.mapEntry[`read;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`k]]];
+MidnightV1.export[`initialize;initializeEntry];
+MidnightV1.export[`debit;debitEntry];
+MidnightV1.export[`read;readEntry];

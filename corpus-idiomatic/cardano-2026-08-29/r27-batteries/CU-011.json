@@ -1,0 +1,16 @@
+{
+ "unit": "CU-011-cardano-foundation-template-crowdfund-ai",
+ "corpus_row": "CC-0011",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "crowdfund/onchain/aiken/validators/crowdfund.ak",
+  "note": "spend DONATE/WITHDRAW/RECLAIM; every arm requires the invented nobody key (crowdfund.ak:43-117)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DonateRebuildsScriptOutputWithLedgerSum'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous (rejects every source-shaped input incl. valid DONATEs/WITHDRAWs); located refusal, no artifact ships"
+}

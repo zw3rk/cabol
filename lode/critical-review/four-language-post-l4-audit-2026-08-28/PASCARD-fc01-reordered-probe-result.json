@@ -1,0 +1,48 @@
+{
+  "nominal-vs-reordered": {
+    "raw_program": false,
+    "erased_term": true,
+    "version": true,
+    "pretty": true,
+    "compact": true,
+    "structural_report": true,
+    "fingerprint": true,
+    "residual_mode": true,
+    "effective_optimization": true,
+    "map": false
+  },
+  "nominal-vs-changed": {
+    "raw_program": false,
+    "erased_term": false,
+    "version": true,
+    "pretty": false,
+    "compact": false,
+    "structural_report": true,
+    "fingerprint": false,
+    "residual_mode": true,
+    "effective_optimization": true,
+    "map": false
+  },
+  "outcomes-nominal-reordered-changed": {
+    "positive": [
+      "Success(unit)",
+      "Success(unit)",
+      "Failure(\"error term\")"
+    ],
+    "bad-signer": [
+      "Failure(\"error term\")",
+      "Failure(\"error term\")",
+      "Failure(\"error term\")"
+    ],
+    "early": [
+      "Failure(\"error term\")",
+      "Failure(\"error term\")",
+      "Failure(\"error term\")"
+    ],
+    "underpaid": [
+      "Failure(\"error term\")",
+      "Failure(\"error term\")",
+      "Failure(\"error term\")"
+    ]
+  }
+}

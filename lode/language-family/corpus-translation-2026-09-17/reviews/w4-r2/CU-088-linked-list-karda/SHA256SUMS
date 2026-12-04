@@ -1,0 +1,25 @@
+# SHA256SUMS — CU-088-linked-list × karda, W4 review round 2 (GLM-5.3, 2026-09-28)
+# All hashes computed this session with `shasum -a 256` from the repo root.
+
+# Artifact under review (matches ask + coverage row artifact_sha256)
+9d6cdbd6a0c24eaa7955ce2a19e36976fda4b4a79ed71f426ccd12d5076aea8e  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.karda
+
+# Corpus source of record (matches expected pin in the ask)
+987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/linked-list.ak
+
+# Cross-module source read for the F-2 verification (one_to_one / double_satisfaction_prevented)
+5ee047e8e9798713d06001109097f43278713b1afe849033ec92d6ada257f9c3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/singular-utxo-indexer.ak
+
+# Unit companions (controller-assembled; audited, not credited as proof)
+64f6ba1f1110faaaf5d888ea83e3e5e96b02f927f2540e1ffb5460cdd024ece2  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/SOURCE.md
+3c8b0e5c0c2c68d227140d243c2aa08998dcb5555fd36ddbdc7240181dd9e901  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/LIMITATIONS.md
+3eeb13a19e087bbdee0de0f61cec1cd7df028b4b3b952f2fd5f35f5a4588c0a6  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/VERIFICATION.md
+
+# Style authorities
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+
+# Round-1 dossier consulted (corrections source)
+# lode/language-family/corpus-translation-2026-09-17/reviews/w4-r1/CU-088-linked-list-karda/REVIEW.md

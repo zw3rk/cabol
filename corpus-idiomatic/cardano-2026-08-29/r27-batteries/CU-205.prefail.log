@@ -1,0 +1,37 @@
+battery: /tmp/CU-205.prefail.json
+unit: CU-205-donation  corpus-row: CC-0205
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "donation/contracts/donation.hl", "note": "sha256 verified 51c0f129 vs SOURCE.md; getDonationAmt/SPLIT=90/minAda DN1..DN5 donation.hl:39-74"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Donation
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-205.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x61 (post-opt x34, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 12 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-spend-valid                         expect=accept default=accept o1=accept OK
+  why: source accepts: admin-signed spend with merchant head == 9000000 and donor head == 1000000 = max(minAda, 10M*10/100) (donation.hl:39-65 DN1..DN3); artifact arm0 accepts (admin sig + donor >= minAda)
+row reject-spend-wrong-split                   expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects 5M/5M split (DN2/DN3 exact head equality donation.hl:64-65); artifact arm0 accepts (donor 5M >= minAda)
+  default exit=0 tail: ({cpu: 18278043 | mem: 77770})
+  o1 exit=0 tail: ({cpu: 62165010 | mem: 248418})
+row reject-spend-no-merchant                   expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects spend with no merchant output (DN2 head-of-empty donation.hl:61-64); artifact arm0 accepts (merchant leg dropped)
+  default exit=0 tail: ({cpu: 15920574 | mem: 68482})
+  o1 exit=0 tail: ({cpu: 56783635 | mem: 227733})
+row reject-spend-noadmin                       expect=reject default=reject o1=reject OK
+  why: source rejects: spend without admin signature (DN1 donation.hl:63); artifact rejects: SignedBy(admin) fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-spend-wrong-split mismatch (default=accept o1=accept)
+  - row reject-spend-no-merchant mismatch (default=accept o1=accept)

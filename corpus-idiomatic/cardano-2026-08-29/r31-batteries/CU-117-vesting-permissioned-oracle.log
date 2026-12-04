@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-117-vesting-permissioned-oracle.json
+unit: CU-117-vesting-permissioned-oracle  corpus-row: CC-0117
+oracle: {"repo": "cardano-apexpool/opshin-smart-contract-examples", "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce", "path": "vesting_oracle_fee/vesting/contract.py", "note": "spend Claim/Refund (contract.py:56-93); Claim needs the beneficiary signature, the whole validity range at/after the deadline, a fee output, and an oracle ref input (contract.py:56-91); Refund needs the source signature alone (contract.py:92-93); datum is the six-field VestingParams in source order (contract.py:17-22; karda header); converted form refuses instead of shipping the reject-all vesting"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 106, column 5-line 106, column 29: unknown function `VestingClaimFeeAndOracle`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

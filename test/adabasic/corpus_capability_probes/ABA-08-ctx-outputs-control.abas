@@ -1,0 +1,9 @@
+CONTRACT Probe08Control
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

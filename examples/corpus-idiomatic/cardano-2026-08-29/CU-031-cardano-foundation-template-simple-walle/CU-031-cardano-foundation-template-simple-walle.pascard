@@ -1,0 +1,77 @@
+(** Family CU-031 funds vault: Withdraw arm exact via the owner
+    VerificationKeyHash script parameter (Cardano Foundation Aiken template,
+    spending purpose, funds.ak:15-18,20). The source validator
+    funds(owner, wallet_script_hash) gates its Withdraw arm only on
+    key_signed(owner). _datum_opt Option<Data> (funds.ak:22). Withdraw
+    arm key_signed owner (funds.ak:75). It ignores the datum; that policy
+    renders here as
+    require(SignedBy(ctx.TxInfo, owner)) on constr 1 with the source
+    parameter carried as a typed script parameter (PAS-26 `params ...
+    owner: PaymentKeyHash`, valued per instance from the deployment
+    sidecar r32-batteries/CU-031.params.json): key selection stays at
+    script configuration, exactly like the source's apply-time
+    instantiation; no owner key hash is invented and no key moves into
+    the datum (the retired r27 form relocated the parameter into the
+    datum and was fail-open — superseded). The datum stays unread (no
+    datum binding): the source ignores it, so every datum shape
+    (absent, unit, arbitrary) is accepted here exactly as the source
+    accepts it. The ExecuteTx arm (exactly-one intent input, inline
+    PaymentIntent datum read, marker re-check, exact payment, marker
+    burn, funds.ak:34-70) is dropped fail-closed: no constr-0 branch,
+    so every ExecuteTx-shaped spend rejects — including the
+    source-accepted full-valid claim (intent input, exact 5 ADA
+    payment, marker burned, owner signed), which the source accepts
+    and this artifact rejects. Battery rows (r32-batteries/CU-031.json,
+    8 rows): Withdraw acc-withdraw-owner-signed-nodatum and
+    acc-withdraw-owner-signed-anydatum accept, rej-withdraw-unsigned
+    and rej-withdraw-wrong-signer reject (all agreeing with the source);
+    ExecuteTx rej-executetx-no-intent rejects as source and
+    FAILCLOSED-executetx-source-accept rejects where the source accepts.
+    A non-spending purpose fails the
+    SpendingScript cast.
+
+    unit-id: CU-031-cardano-foundation-template-simple-walle
+    corpus-row: CC-0031
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: simple-wallet/onchain/aiken/validators/funds.ak
+    source-sha256: 1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-031-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
+    ADDENDUM 16) — the Withdraw arm kept exact with the owner spelled
+    PaymentKeyHash (the surface's key-hash type, CU-148 precedent)
+    compiles and value-matches the source on all 7 Withdraw-shaped
+    rows (acc-withdraw-owner-signed-nodatum,
+    acc-withdraw-owner-signed-anydatum, rej-withdraw-unsigned,
+    rej-withdraw-wrong-signer, rej-executetx-no-intent,
+    rej-redeemer-tag2, rej-mint-purpose-twin) plus the FAILCLOSED
+    source-accept ExecuteTx row (FAILCLOSED-executetx-source-accept)
+    (r32-batteries/CU-031.json, pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateSimpleWallet;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; owner: PaymentKeyHash;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 1:
+      require(SignedBy(ctx.TxInfo, owner));
+      accept;
+  end;
+end.

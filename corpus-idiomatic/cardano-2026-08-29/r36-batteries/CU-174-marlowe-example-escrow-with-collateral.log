@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-174-marlowe-example-escrow-with-collateral.log
+unit: CU-174-marlowe-example-escrow-with-collateral  corpus-row: CC-0174
+oracle: {"blob_sha": "2eb84d75f2ecb70940555ae05915d37e69b0b070", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "spending Marlowe escrow-with-collateral When ladder (yaml:38-149 + applied Semantics.hs): contradicting upper/lower time fences, role-token value/mint authorization, interpreter equality/payout/re-lock machinery; no signer leg exists; PARTIAL subset: rejection only (fail-closed 0b, KRD-17(b)); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-174-marlowe-example-escrow-with-collateral.prefail.karda", "path": "marlowe-cli/test/inline/role-based/cli/escrow-with-collateral.yaml", "repo": "marlowe-lang/marlowe-cardano", "sha256": "4d704e58647e96ab1e0b69cc321d65aedc48df2c75fd29149f4c707809c809fe"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 243, column 5-line 243, column 34: unknown function `EscrowTimeoutRefundsDepositor`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 243, column 5-line 243, column 34: unknown function `EscrowTimeoutRefundsDepositor`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

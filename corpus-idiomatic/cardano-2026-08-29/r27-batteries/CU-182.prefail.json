@@ -1,0 +1,41 @@
+{
+ "unit": "CU-182-marlowe-example-financial-swap",
+ "corpus_row": "CC-0182",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.pascard",
+ "artifact_sha256": "4c948afa6eaa2383573cadf06a85bf3ad0e0e363cadc3e5c3e70fa3992e0376d",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml",
+  "note": "sha256 verified 01153ef6 vs SOURCE.md; 30M/25M deposits and exact swap payouts swap.yaml:36-89"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-ada-provider-deposit-valid",
+   "expect": "accept",
+   "why": "source accepts: ADA provider deposits 30000000 into own role account inside fence 1929587625000 (swap.yaml:37-47); artifact arm0 accepts (adaProvider sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1900000000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #64646464646464646464646464646464646464646464646464646464]]]]))"
+  },
+  {
+   "name": "reject-ada-deposit-past-fence",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects past timeout 1929587625000 (timeout_continuation close); artifact arm0 accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000000000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #61616161616161616161616161616161616161616161616161616161], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #64646464646464646464646464646464646464646464646464646464]]]]))"
+  },
+  {
+   "name": "reject-settlement-past-fence",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects the swap application past fence 1961123625000; artifact arm1 (otherProvider sig + 30M/25M payouts) accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 30000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 25000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000000000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #64646464646464646464646464646464646464646464646464646464], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #64646464646464646464646464646464646464646464646464646464]]]]))"
+  },
+  {
+   "name": "reject-ada-arm-wrongparty",
+   "expect": "reject",
+   "why": "source rejects: ADA-provider-owned deposit by Other provider (CheckBalance AParty, swap.yaml:39-45); artifact rejects: SignedBy(adaProvider) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1900000000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #64646464646464646464646464646464646464646464646464646464], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #64646464646464646464646464646464646464646464646464646464]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

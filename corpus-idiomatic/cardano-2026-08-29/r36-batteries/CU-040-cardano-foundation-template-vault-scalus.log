@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-040-cardano-foundation-template-vault-scalus.log
+unit: CU-040-cardano-foundation-template-vault-scalus  corpus-row: CC-0040
+oracle: {"blob_sha": "9cd229d29f142c362dcc7449667fc844b5851896", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the gapped policy (Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel dispatch, VaultValidator.scala:73-77); pre-gap bytes saved as CU-040-cardano-foundation-template-vault-scalus.prefail.karda", "path": "vault/fullstack/VaultValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 108, column 5-line 108, column 37: unknown function `VaultDepositKeepsFullVaultOutput`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 108, column 5-line 108, column 37: unknown function `VaultDepositKeepsFullVaultOutput`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

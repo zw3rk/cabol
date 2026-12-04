@@ -1,0 +1,38 @@
+C2 adversarial proof-swap escalation — Astra review
+Reviewer: /root/native_composition_astra, assigned GPT-6 Astra internal route.
+Date: 2026-10-15. Read-only escalation on root C2 harness and pinned official ledger 8.0.3 source. No native proof job started by this reviewer.
+
+Finding: current JS wellFormed success cannot establish contract cryptographic verification. The pinned official WASM build disables the ledger proof-verifying feature, whose disabled branch unconditionally accepts contract proofs. This is a concrete verifier-seam blocker for C2 qualification; the observed cross-amount replay acceptance does not yet demonstrate a CABOL circuit-binding bug.
+
+Exact source chain
+Pinned source root: /nix/store/wcn7jckcw88klrrh7cy9ai5m7xm508x4-source.
+- ledger-wasm/Cargo.toml:13 default=[]; :17 midnight-ledger dependency has default-features=false.
+- ledger/Cargo.toml:10 default=[proof-verifying]; :14 proof-verifying enables zswap/proof-verifying.
+- flake.nix:102 mkWasm defaults features=[]; :365 ledger-wasm invokes it without extra features.
+- ledger-wasm/src/tx.rs:589 well_formed forwards to official transaction implementation; the JS setters genuinely set Rust strictness flags. Installed ledger-v8 midnight_ledger_wasm_bg.js:8398-8412 confirms getters/setters are actual WASM calls, not arbitrary JS properties.
+- ledger/src/verify.rs:1819 checks verify_contract_proofs and :1845 calls P::proof_verify with self.public_inputs(parent.binding_commitment).
+- ledger/src/structure.rs:424-433, cfg(not(feature="proof-verifying")), ProofMarker::proof_verify ignores operation, proof, public inputs, call, mode and returns Ok(()).
+- The enabled branch at :434-470 actually invokes vk.verify(PARAMS_VERIFIER, proof, pis).
+- ledger/src/verify.rs:1869 derives public inputs from binding input, communications commitment, and actual transcript op field representations.
+
+Scope and confidence
+This exact upstream build configuration explains the reported actual acceptance of a proof swapped between amount 8 and amount 7 despite verifyContractProofs=true. Installed binary feature metadata was not independently extracted; source build provenance plus the observed real swap strongly supports the diagnosis. A malformed/corrupted proof accepted after deserialization would be an additional useful binary discriminator, but cannot replace fixing the seam. No claim that all native WASM proofs are bypassed: zswap/Cargo.toml independently enables its own proof-verifying default. The confirmed disabled branch concerns contract proofs.
+
+Recommended bounded repair
+Add a native transaction verification helper using the SAME official ledger 8.0.3 source and locked dependencies, with midnight-ledger features=["proof-verifying"] explicitly enabled and no mock-verify feature. Deserialize the actual SDK serialized proven transaction and pre-call ledger state using official tagged_deserialize and the correct signature/proof/binding marker types. Invoke official Transaction::well_formed with verify_contract_proofs=true and ProofVerificationMode::Real (and the same intentionally disabled balancing/signature checks as the scoped headless scenario). Obtain public inputs through official transaction/call logic, including parent binding commitment. Do not accept arbitrary caller-provided/reconstructed public inputs as a substitute for the transaction statement. This is library integration, not hand-written cryptography.
+Keep SDK runtime execution and official ledger apply for the state transition seam, but require actual native crypto verification before marking accepted contract calls proven/verified. A transaction-only well_formed check does not itself establish current-state applicability; stale-state control belongs to apply/state conflict handling.
+
+Required discriminator controls
+1. Genuine amount7 proof verifies against amount7 transaction.
+2. Genuine amount8 proof verifies against amount8 transaction at same initial state.
+3. Amount8 proof attached to amount7 transaction rejects specifically at official contract proof verification (not malformed fixture/setup failure).
+4. Corrupted well-formed proof or changed statement rejects; avoid mistaking a deserialization error for cryptographic verification.
+5. Repeat C2 full-width accepted delta and refusal scenario through this seam, then report exact native helper identity/build features and evidence. Keep cross-amount assertion strong; do not relabel acceptance as success or remove the control.
+No circuit arithmetic/lineage change is justified by current evidence alone. First replace the non-verifying validation boundary; inspect native public-input commitments further only if the swapped proof still verifies there.
+
+Historical evidence correction boundaries
+C2 reports named localLedgerVerified/strictNativeProofVerification based solely on JS wellFormed flags overstate CONTRACT crypto verification. Correct relevant living status and generated report vocabulary to distinguish SDK execution, actual proof generation, local ledger state application, and native cryptographic verification. Preserve historical raw evidence and append a scoped correction, rather than silently editing past verdicts.
+Do NOT retract independent frozen Rust audit results indiscriminately: src/midnight_audit/proof_adapter/src/map_adapter.rs explicitly invokes verifier_key.verify with PARAMS_VERIFIER and authoritative upstream PIs at lines 1759, 1990 and 2014, and lib.rs:929 does likewise. Its ledger dependency has defaults disabled, but those direct upstream verifier calls do not use the disabled ProofMarker::proof_verify method. Existing C1 enrollment should remain frozen; add the C2 helper separately or add an independent non-enrollment verification path.
+
+Work performed
+Read-only rg/sed inspection of current harness, installed ledger-v8 JS/types, pinned official Cargo manifests/build configuration/verification code, and existing Rust adapter direct verification sites. No source edits, prover calls, service starts, Docker, wallet, or chain services. This file is the only new artifact from this escalation. Root reported actual swap acceptance; this reviewer did not rerun it.

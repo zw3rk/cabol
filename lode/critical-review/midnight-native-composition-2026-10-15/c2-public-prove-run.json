@@ -1,0 +1,17 @@
+{
+  "format": "cabol-midnight-composition-public-proof-run",
+  "version": 1,
+  "candidateCommit": "18381308c63acff00d3c305cc96c08b7c6487af8",
+  "runtimeRoot": "/nix/store/m7jzir4378dg1cpyr3vhwcj4hdp2jji1-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+  "runner": "/nix/store/m7jzir4378dg1cpyr3vhwcj4hdp2jji1-cabol-midnight-runtime-1.0.0/bin/cabol-midnight-runtime",
+  "cliSha256": "267974c5e4c584c504f1e517a5684a440032c422e03001876fc0d38f81402bb8",
+  "runnerSha256": "e15b7c442ed25192ee7d03574baac5e7654ad9a6f4380d6fb70e3ae58b0ef1af",
+  "attestationSha256": "569e24c1eb8893124f69ebb9cc0d4b7afc0f539c15ce53f8353d3998b63bb6a4",
+  "command": "CABOL_MIDNIGHT_MAP_READS=1 CABOL_MIDNIGHT_RUNTIME_RUNNER=<runtime>/bin/cabol-midnight-runtime timeout --kill-after=10s 180 <cli> check <private>/c2-run3/composition-bundle --prove <private>/c2-public-scenarios.json --profile <private>/proof-profile-luna.json --state-dir <private>/c2-public-state-unmodified --timeout 120 --json",
+  "exitCode": 0,
+  "stderrBytes": 0,
+  "instrumentedRuntime": false,
+  "chainSubmitted": false,
+  "walletSeedUsed": false,
+  "evidenceStorage": "encrypted local SDK private-state store; temporary password satisfies pinned SDK policy"
+}

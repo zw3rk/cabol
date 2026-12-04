@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-208-helios-time-lock.log
+unit: CU-208-helios-time-lock  corpus-row: CC-0208
+oracle: {"repo": "wowica/helios-time-lock", "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973", "path": "validator.hl", "blob_sha": "02b978b5840713748225e9b2e7d5442a4a2b9636", "sha256": "6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893", "note": "spend time-lock; datum is a Helios List [lockUntil,owner,beneficiary] (validator.hl:3-7,20); Constr datum source-rejects (validator.hl:20 unListData); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 49, column 5-line 49, column 27: unknown function `ListDatumTimeLockHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 49, column 5-line 49, column 27: unknown function `ListDatumTimeLockHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

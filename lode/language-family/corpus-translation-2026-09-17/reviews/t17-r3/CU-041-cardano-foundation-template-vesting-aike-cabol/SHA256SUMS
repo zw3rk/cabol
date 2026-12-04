@@ -1,0 +1,22 @@
+9babbc6b312576465fda4b530cbaaaa83552e3f9a8db4b494cc4fce4453f49be  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol
+6984daa0f5f867578a4749594d8db18f2f7ebf90218025a636acf58faf6e6b20  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.abas
+a5a66ef4a96006d002df398be9db4667e2232723b18ed7538b87786bea7cfc44  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/SOURCE.md
+da0dd537d4fc467c50c3d770348566377c3b0da01fb83eea449705fc11e06569  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/LIMITATIONS.md
+48dace58e3373102f7f348c6390fd84504fa49526407eecb3544d6f2651f777f  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/VERIFICATION.md
+1c951fafc6339a0210a6eb24bc09ef2a13328d0b7baf01a8dc4e53cf3628bb94  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+c2b48e25c69987855b3fa53fae84a9fe976a057ae0bdeac246a93b67f23863a3  examples/family/contracts/FC01-vesting/cabol/ref.cabol
+c5b9fd548254b83c7441fcbf7944fd46239d30b3c8c01fc3433c16460b48e1b6  examples/family/contracts/FC03-multisig-threshold/cabol/ref.cabol
+16adc3d749c64ad810f4caea36ffed3b8081188b6b88e5bae9b2d30806d6fbc0  examples/family/contracts/FC06-htlc-hashlock/cabol/ref.cabol
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md
+cde67675f2ad33dcc3125ea400e2e49da78d7616cd6ac6508dda40387601c792  src/cps/transform_validate.ml
+676e7a952bd04c6e12efaa5a41ffd3696fd31d1e46b65afb0df8a8dd34097b55  src/parser/parser.mly
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+473e276fef5b2b13a5cd0f414881ac03048637287da3b867b458658b4068ec10  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+7111cac5cddaf3844797fee760e577c3d48635613590f798f32f6bf82c977900  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/SHA256SUMS
+e3a265d59c4bfdfb68c7238d8696af4776a49192362209c3d976ec9fbb7aa9be  lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json
+b9a2c88c13e3064c3416b4774902d1e3a970099ab6f794744e3dd1c84a43b238  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+14fea1744a7d7d713e6c0b187dbe55c39ef7b803c7a72b02d4f9f4c42df98999  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/validators/vesting.ak
+a6c1f792d2a544900721eaa4b6cdc358e56f9bb2388f59fadb3b6d63c1314271  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/aiken.lock

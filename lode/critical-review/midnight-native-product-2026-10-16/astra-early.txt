@@ -1,0 +1,62 @@
+Reviewer: actual gpt-6-astra, high reasoning. Read-only early review and bounded
+index-reuse escalation. These are the reviewer's verbatim final responses.
+They are not final integrated acceptance. Authors retain fix responsibility.
+
+--- Initial early review ---
+
+Early Astra review complete; **revisions required, no overall acceptance**.
+
+Actionable findings sent directly to authors:
+
+- **C7 enrollment blocker:** Boolean guard wires were removed during projection in `midnight_map_policy.ml` and `map-capability.mjs`, preventing valid equal-key rejection checks.
+- **C7/C8 qualification blockers:** incorrect C7 helper shape names, unanchored SDK import, and direct overflow probes constructed contracts without witness callbacks.
+- **C8 rejection classification:** `config.mjs` omitted absent `cell0-present-read` and `cell1-present-read` contexts.
+- **Derivation mismatch:** JS could classify a guarded C3 circuit plus unrelated C4 transfer as C7; OCaml correctly rejects this mixed graph. Requested equivalent JS rejection.
+- **Vector checked boundary:** rendered identifier collisions needed rejection. Author reports adding the check and regression. Shared fixture canonical-name expectations also corrected.
+
+By inspection, scalar read-after-write now binds its own transcript result, skips the stale reference copy, and emits the matching read after its write. Cross-cell, interleaved, and repeated deferred-read refusals remain present. Actual native proof qualification is still required.
+
+The installed evidence helper respects its boundary: it derives the owner key and decrypts/checks existing public `--prove` evidence without constructing, proving, or applying transactions. Latest explicit state-directory and preserved real `HOME` changes are reasonable.
+
+Reviewed current diffs and relevant implementation paths using `git diff`, `sed`, `cat`, and `rg`. **No edits, builds, tests, proofs, or services run.** Fixes remain subject to author verification and integrated review. Non-CABOL vector examples and the forthcoming shared frontend bundle route require follow-up review.
+
+--- Bounded escalation review ---
+
+Astra bounded early review: **no overall acceptance; runtime/proof qualification pending**.
+
+| Finding | Status / owner |
+|---|---|
+| **F1:** C7 projection removed required Boolean equality-guard wires. | Guard author implementing fix and controls; integrated evidence pending. |
+| **F2:** Guard qualification driver had incorrect C7 helper shapes, unanchored SDK import, and missing direct-call witnesses. | Guard author acknowledged fixes; genuine qualification pending. |
+| **F3:** C8 absent helper reads were omitted from rejection classification. | Guard author added helper contexts; integrated verification pending. |
+| **F4:** JS could classify mixed C3/C4 graphs as C7 despite OCaml rejection. | Guard author owns matching fail-closed check and mutation control. |
+| **F5:** Vector checked seam omitted rendered-name collision rejection. | Vector author reports fix plus `set-first`/`set_first` regression; test evidence pending. |
+| **F6:** Direct vector-element return fails `exec-ir-shared-impure-row`. | Diagnosed: `exec_ir_emit.ml:1272` excludes every `index-access` from reusable expressions. Narrow fix guidance sent to vector author. |
+
+For F6, permit reuse only after proving the receiver is an immutable public two-element `Uint64` vector and the index is literal `0` or `1`, with matching child/output wire identities. Preserve general shared-impurity, ledger, witness, dynamic-index, and mutation rejection.
+
+Scalar read-after-write bindings appear coherent by inspection; native verification remains required. Brief review of committed `frontend_bundle.ml` found no consequential defect: it uses existing package checking, configuration, and bounded runtime bridge.
+
+Read-only review; no builds, tests, proofs, edits, or services run. Authors retain fix responsibility.
+
+--- Pre-package review ---
+
+Astra pre-package review: **revisions required before integrated qualification**.
+
+New findings, sent directly to owners:
+
+- **F7 — PasCard type admission:** vector constructor name and scalar type arguments are discarded. Unsupported types can lower as approved types. **Vector author fixing.**
+- **F8 — Ignored trailing source:** AdaBasic accepts tokens after `END CONTRACT`; PasCard accepts tokens after `EndProgram.`. **Vector author fixing.**
+- **F9 — PasCard entry scope:** a parameterless circuit can reuse an earlier circuit’s vector binding; a read-only circuit can silently lose its declared parameter. **Vector author fixing.**
+- **F10 — Empty entry names:** rendering converts `""` to `unnamed`, defeating the shared empty-name check. AdaBasic can supply this through a nonidentifier validator name. **Vector author fixing.**
+- **F11 — Fixture-specific vector admission:** Karda/CardaLog require five particular entry names and roles instead of deriving supported operations. Karda also compares sorted roles against an unsorted expected list. **Karda/CardaLog author fixing.**
+- **F12 — Karda binding identity:** the vector checker ignores the actual lambda parameter name and permits local/action shadowing and incomplete namespace checks. **Karda/CardaLog author fixing.**
+- **F13 — CardaLog relation identity:** duplicate facts can replace a missing predicate while lowering still synthesizes that predicate; several comparisons discard arity. **Karda/CardaLog author fixing.**
+- **F14 — Karda guarded entry identity:** ownership composition looks up literal export name `transfer` instead of resolving the guarded lambda’s entry. **Karda/CardaLog author fixing.**
+- **F15 — Installed C6 driver:** scenario construction is unreachable inside `mapping()`; `scenario('c6', …)` raises **`KeyError: 'initializeSource'`**, reproduced with a lightweight Python import. C6 fixture destinations and `undefined` versus `null` capability checking also need alignment. **Root notified.**
+
+Earlier F1–F6 fixes are visible in the integrated source. The index-purity exception now requires immutable public linkage `Vector<Uint64>` length two, literal index `0`/`1`, and matching wire identities. Recorded CABOL source-native reports show C7 **11**, C8 **16**, and C6 **13** verifications. Those reports support the shared source vertical, not the pending immutable installed family matrix.
+
+No new consequential defect found in the AdaBasic/PasCard guarded prefix changes or shared frontend bundle bridge during this inspection.
+
+Read-only review plus the C6 Python reproducer; no builds, proofs, services, or edits. Author fixes, frontend native evidence, and final integrated acceptance remain pending.

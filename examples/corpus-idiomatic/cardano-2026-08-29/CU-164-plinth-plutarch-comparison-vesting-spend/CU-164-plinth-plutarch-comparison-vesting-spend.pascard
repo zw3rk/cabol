@@ -1,0 +1,133 @@
+(**
+   Plinth-Plutarch comparison vesting, spending side (seungheonoh/
+   plinth-plutarch-comparison src/Vesting/Contracts/Vesting.hs, the
+   Plutarch mkVestingValidator half of the comparison (the Plinth twin
+   src/Vesting/Contracts/VestingPlinth.hs is a recorded variant, not
+   translated)) under the locked
+   PasCard surface, route-register forms, spending purpose. The source
+   is a Spending validator over datum VestingDatum [beneficiary,
+   startTimestamp, duration, amount] with a single Release
+   (declaredAmount) redeemer: the beneficiary must sign; with the raw
+   Finite validity LOWER bound as the clock (non-finite maps to 0), the
+   releasable amount is linearVesting(startTimestamp, duration, amount,
+   t) - (amount - own-input lovelace), where linearVesting is 0 below
+   startTimestamp, amount above startTimestamp + duration, and
+   div(amount * (t - startTimestamp), duration) between; the redeemer
+   amount must equal that releasable amount, the beneficiary's net ADA
+   (lovelace in outputs at their pubkey credential minus lovelace in
+   inputs resolved to them) must equal declaredAmount - fee, and a
+   partial claim (declared not equal to the whole contract balance)
+   must keep exactly one output at the contract address carrying a
+   datum equal to the current one. Mapping: the signatories scan
+   becomes SignedBy(Datum.beneficiary); the source's own arithmetic
+   consequence that, for non-negative released, a positive release
+   needs vested > 0, hence raw elapsed = t - startTimestamp > 0,
+   becomes the strict lower-bound guard
+   StartsAfter(Datum.startTimestamp). Unlike the pebble linear-
+   vesting sibling this source has no amount > 0 assert and maps a
+   non-finite lower bound to t = 0 instead of rejecting, so the guard
+   over-rejects the source's non-positive-release settlements at or
+   before startTimestamp and its infinite-lower-bound settlements at
+   t = 0: recorded fail-closed subclasses; and the surface guard
+   exposes the effective bound (open n -> n + 1 ms) where the source
+   reads the raw bound, so at an open boundary exactly n =
+   startTimestamp the guard accepts one tick the source arithmetic
+   rejects: a one-tick fail-open subclass, recorded. Everything else
+   is inexpressible and security-feeding (round 6: no subset of such
+   a leg is accepted, so the body fails closed — see below): the
+   Release(declaredAmount) redeemer payload has a PAS-33 IntField
+   read but no sanctioned predicate can state the declaredAmount ==
+   releasable equality (no = form; value predicates cannot consume
+   redeemer operands) - a single constructor, so no later
+   constructor wire position to protect; the linear schedule, the
+   released subtraction and the declaredAmount equality need
+   arithmetic (none on this surface beyond PAS-34's * div mod, gap
+   register 11); the beneficiary lovelace scans over inputs and
+   outputs, the fee term and the exact net-balance equation need
+   collection scans and Value access (gap register 6/12); the
+   own-input lookup, the single-continuing-output check and its
+   datum equality need own-address references and output-datum
+   reads. Because these dropped conjuncts feed security (amount,
+   recipient balance, state output) and a well-formed wrong amount
+   (e.g. 999 while releasable is 0) is not malformed unread data,
+   the decoding-strictness decision does not cover them (r6 ruling).
+   The body therefore fails closed (PAS-19 rung b) with the PasCard
+   fail-closed idiom: require Context.Tx.SignedBy(nobody), where
+   nobody is the all-zero 28-byte key hash const — satisfying it
+   needs a key whose blake2b-224 hash is all zeros, which is
+   computationally infeasible, so every spend rejects, including
+   source-valid releases (disclosed). The two expressed guards stay
+   as necessary conditions. The datum record
+   preserves the source field names and Constr order [beneficiary,
+   startTimestamp, duration, amount]; timestamps stay POSIX Integer
+   fields (the surface PosixTime spelling, PAS-15(10)). The PDJust datum envelope
+   and the PSpendingScript narrowing become, on this surface, the
+   Datum binding and the purpose spending clause; the PDNothing and
+   non-Spending legs fail at that binding. The punsafeCoerce data
+   casting and the comparison harness around the validator are host
+   machinery, not translated. Net acceptance relation: strictly
+   stronger (fail-closed) — no real-key transaction is accepted
+   here, so nothing the artifact accepts does the source reject,
+   and every source-accepted release is rejected here; review sets
+   the posture (PAS-19). The former one-tick fail-open subclass is
+   subsumed: that tick now rejects with every other spend.
+
+   unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
+   corpus-row: CC-0164
+   source-repo: seungheonoh/plinth-plutarch-comparison
+   source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+   source-path: src/Vesting/Contracts/Vesting.hs
+   source-sha256: ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5
+   license: BSD-3-Clause
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-22
+   lane: w1-cu-164-pascard
+   reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed nobody-signer posture rejects every transaction, including every source-accepted vested release. The guard cannot be
+    restored on the locked surface (no own-input lookup or value scans (gaps 6/12), no release-equality form (gap 11)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (declared == linear-vested releaseAmount + beneficiary balance equation, Vesting.hs:205-243), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-164.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-164.json (refusal,
+    CLAIM-VERIFIED).
+*)
+program PlinthPlutarchComparisonVestingSpend;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    startTimestamp: Integer;
+    duration: Integer;
+    amount: Integer;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingDatum;
+  require(ReleasedAmountEqualsVestingSchedule(ctx.TxInfo));
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  require(StartsAfter(ctx.TxInfo.Validity, D.startTimestamp));
+  require(SignedBy(ctx.TxInfo, nobody));
+  accept;
+end.

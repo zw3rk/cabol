@@ -1,0 +1,22 @@
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-ir-json-v2",
+  "contractVersion": "midnight-zkir-2.1.0-ledger-8-b355195",
+  "authority": "midnight-official",
+  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
+  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
+  "sourceRepositoryRef": "ledger-8:b3551952593f44e82308ca4802bfb849453ea199",
+  "crateName": "midnight-zkir",
+  "crateVersion": "2.1.0",
+  "irFormat": "serde-json-ir-source-v2-generic",
+  "instructionSetVersion": "ir-source-v2.1",
+  "binaryToolName": "zkir",
+  "validationCommand": "zkir mock-compile <candidate>",
+  "supportedCliSubcommands": ["mock-compile"],
+  "acceptedInputExtensions": [".zkir", ".zkir.map.json", ".json"],
+  "generatedOutputExtensions": [".zkir", ".zkir.map.json", ".bzkir"],
+  "verifiedOfficial": true
+}

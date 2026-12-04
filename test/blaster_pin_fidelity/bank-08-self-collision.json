@@ -1,0 +1,16 @@
+{
+  "bank": "08",
+  "fixtureId": "bank-08-self-collision",
+  "pinnedFields": [
+    "scriptContextRedeemer",
+    "scriptContextScriptInfo",
+    "scriptContextTxInfo",
+    "txInfoFee",
+    "txInfoInputs",
+    "txInfoOutputs",
+    "txInfoReferenceInputs"
+  ],
+  "universalLiftPresent": true,
+  "coverage": "lifted",
+  "source": "test/blaster_bank08_deep_pin/PinnedConversion.lean"
+}

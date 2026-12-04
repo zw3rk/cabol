@@ -1,0 +1,194 @@
+(**
+   unit-id: CU-008-cardano-foundation-template-bet-scalus
+   corpus-row: CC-0008
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: bet/fullstack/scalus/BettingValidator.scala
+   source-sha256: 1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322
+   license: MIT
+   purpose: spending/minting
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-008-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Family CU-008 bet: two-player oracle-resolved wager (Cardano Foundation
+   Scalus template, BettingValidator.scala) under the locked PasCard
+   surface, route-register shell 2 of style-guide PAS-17 (the CU-007
+   sibling shape). Source lifecycle: the mint policy creates the bet
+   token (player1 stakes; the token is the bet's identity until
+   settlement) and freely allows the ending burn; the spending validator
+   runs the state machine Join / AnnounceWinner / Timeout. Purpose
+   preservation: this single-purpose artifact renders the spending leg
+   (all three actions in source constructor order, wire positions 0/1/2,
+   PAS-18) and drops the minting entry as the disclosed alternative; the
+   one-artifact lane law (I-6) rules out the FC01/FC05 role-named
+   sibling split a dual-purpose source would otherwise take (PAS-01),
+   following the same-repo dual-purpose precedents CU-005/CU-006 and the
+   Aiken sibling CU-007.
+
+   AnnounceWinner's expressible subset: the oracle signature
+   isSignedBy(oracle) (BettingValidator.scala:185-188) spelled
+   Context.Tx.SignedBy(Datum.oracle), then the settlement fence
+   validRange.isEntirelyAfter(expiration) (189-192) spelled
+   Context.Validity.StartsAfter(Datum.expiration) - STRICT per the
+   by-helper rule (PAS-16), grounded in the corpus-pinned Scalus source
+   (scalus3/scalus/ea3f939bdc3b, v1 Contexts.scala:253-259: a
+   finite-closed from-bound t evaluates time < t, a finite-open t
+   evaluates time <= t i.e. t + 1 ms > time, non-finite bounds are
+   false; every finite arm reduces to effective-lower-bound >
+   expiration, the same reduction CU-040 pinned for this helper, and
+   the surface validity view fails closed on infinite bounds exactly as
+   Scalus does). Dropped legs on this branch: the redeemer payload
+   (winner: PubKeyHash, payoutOutputIdx: BigInt) has no surface form -
+   no constructor payloads (PAS-15(3)), operands ride only through
+   predicate checks (PAS-13) - so payoutOutputIdx >= 0 (163-165) and
+   the winner-identity check winner === player1 || winner === player2
+   (168-171) are unenforceable; the joined-state guard
+   player2.hash.length != 0 (172-175) has no inequality and the
+   empty-hash sentinel no literal (PAS-15(11)); the indexed payout
+   lookup outputs.at(payoutOutputIdx) (166-167) - the source's V005
+   double-satisfaction fix - needs output indexing (no output scan,
+   PAS-12/PAS-15(6)); the payout routing to
+   Address.fromPubKeyHash(winner) (176-179); the payout floor
+   payoutValue.getLovelace >= value.getLovelace (180-184) - the pot is
+   the spent value, not a datum field, so ValuePaidToAtLeast has
+   nothing to name; and the one-shot NFT burn
+   mint.quantityOf(scriptHash, betTokenName(value, scriptHash)) === -1
+   (193-199) with betTokenName's exactly-one-token sub-check (244-248)
+   - no token or mint inspection, no own-policy accessor
+   (PAS-15(12)/PAS-11). Net acceptance relation for this branch:
+   strictly weaker than the source - every oracle-signed transaction
+   whose validity lower bound is past the datum expiration is accepted,
+   without the winner-identity, joined-state, payout-routing/amount,
+   and burn conditions; nothing the source accepts is rejected.
+
+   Join has no expressible leg and its policy is load-bearing (it
+   authorizes the pot-doubling datum rewrite), so documented fail-open
+   is barred and the branch fails closed (PAS-19(b); CU-007 Join
+   precedent): it requires the 56-zero const nobody to have signed
+   (PAS-21(3) instantiation placeholder, not a source value), which no
+   real key satisfies. Inexpressible legs: the single continuing script
+   output with inline new config (findOwnScriptOutputs, 97-108; no
+   continuing-output scan or datum read, PAS-12/PAS-15(6)/(8)); the
+   current-bet-is-open sentinel player2.hash.length === 0 (109-112);
+   the input and output bet-token checks (113-121, V002 fix; no token
+   inspection); the full-address equality including staking credential
+   (123-126, V016 fix; no equality, PAS-15(11)); the joiner signature
+   isSignedBy(joiningPlayer) (127-130) reads the CONTINUING output's
+   datum, not the spent one - SignedBy(Datum.player2) would name the
+   pre-join empty sentinel and even fail open on already-joined bets,
+   so it is not a guard (CU-007 adjudication); the unchanged-field
+   checks newOracle === oracle / newPlayer1 === player1 /
+   newExpiration === expiration (131-138, 151-154); the
+   conflict-of-interest inequalities joiningPlayer !== player1 /
+   joiningPlayer !== oracle (139-146); the exact pot doubling
+   outputValue.getLovelace === 2 * value.getLovelace (147-150; no
+   arithmetic or value operations, PAS-15(11)/(12)); and the join fence
+   validRange.isEntirelyBefore(newExpiration) (155-158) - an
+   upper-bound helper (Contexts.scala:264-270) with no surface
+   spelling: only lower-bound validity methods (StartsAfter /
+   StartsAtOrAfter) are evidenced on this surface, a capability gap
+   beyond the PAS-15 register (the CU-007 valid_before record), and it
+   reads the continuing datum's expiration. Net acceptance relation for
+   this branch: strictly stronger than the source - it rejects
+   everything, including source-valid joins (a liveness loss,
+   disclosed).
+
+   Timeout keeps the expressible subset: the expiry fence
+   isEntirelyAfter(expiration) (202-206) spelled StartsAfter (same
+   Scalus pin as above), and the reclaim authorization
+   isSignedBy(player1) || isSignedBy(player2) (207-211) - no
+   disjunction on this surface (PAS-15(11)); the artifact keeps the
+   player1 arm and drops the player2-solo arm fail-closed (the CU-208
+   one-arm precedent) rather than translating CU-017-style as both,
+   because pre-join player2 is the empty-hash sentinel: requiring its
+   signature would vacuously kill the unjoined full-refund arm, whose
+   sole authorized reclaimer is player1. Dropped legs: the
+   exactly-one-bet-input rule (215-218, the refund-summing
+   double-satisfaction guard; no input enumeration); the NFT burn
+   (219-225, as above); and the refund accounting - the if/else split
+   on the sentinel (226-242, PAS-15(5)), the totalPaidTo fold over
+   outputs (251-255; no loops or aggregation, PAS-15(6)/(7)), and the
+   refund floors, which reference the spent value (the full pot, or
+   the /2 stake - no arithmetic), so ValuePaidToAtLeast has no datum
+   constant to name. Net acceptance relation for this branch: neither
+   weaker nor stronger - stronger on authorization (unsigned and
+   player2-solo reclaims are rejected; unjoined reclaims keep the
+   player1 path) and weaker on the refund, single-input, and burn
+   accounting (a player1-signed post-expiry reclaim without a correct
+   refund is accepted here, rejected by the source). Across the whole
+   spend entry the artifact is neither weaker nor stronger than the
+   source.
+
+   The BetDatum record preserves source Config field order (player1,
+   player2, oracle, expiration, 30-34); PubKeyHash maps to
+   PaymentKeyHash (recorded nominal coarsening; CU-007/CU-029/CU-037
+   precedent) and PosixTime to Integer (PAS-15(10), no unit
+   conversion); player2 is declared but never dereferenced here (its
+   only source uses are the inexpressible sentinel checks), and the
+   empty-hash joined/unjoined sentinel has no surface literal or
+   equality. The source's Option[Data] datum plus the inline
+   OutputDatum requirement (71-89, findOwnInputOrFail, "Initial bet
+   datum must be inline") is absorbed into the typed Datum binding: a
+   missing or malformed datum rejects there; the inline-vs-hashed
+   distinction is not expressible (CU-040 record). The source's
+   require(<msg>) error strings are dropped (a failed require aborts
+   silently; no reject channel, PAS-07). betTokenName and totalPaidTo
+   are unrendered as helpers (no function declarations, PAS-15(7));
+   their bodies are the dropped legs recorded above. The minting entry
+   (261-305) is unmapped: its single-token-type check (V003/V011), its
+   deliberately open burn branch (authorized on-chain by the spending
+   validator), and the CREATE checks (single inline-config script
+   output, player1 signature, player2-empty, oracle !== player1
+   conflict of interest, isEntirelyBefore(expiration) upper fence) -
+   the one candidate guard, the player1 signature, reads the mint
+   output's datum, which no minting artifact on this surface can
+   bind. Off-chain Scala scaffolding is not translated (no
+   host-language code).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateBetScalus;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  BetDatum = record
+    player1: PaymentKeyHash;
+    player2: PaymentKeyHash;
+    oracle: PaymentKeyHash;
+    expiration: Integer;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: BetDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as BetDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.oracle));
+      require(StartsAfter(ctx.TxInfo.Validity, D.expiration));
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, D.expiration));
+      require(SignedBy(ctx.TxInfo, D.player1));
+      accept;
+  end;
+end.

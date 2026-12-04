@@ -1,0 +1,810 @@
+{
+  "format": "cabol-midnight-boolean-family-validation",
+  "version": 1,
+  "candidate": "c145f08db7a0b628807b9b5a1b9effb567dfe123",
+  "nativeTool": {
+    "version": "2.1.0",
+    "sourceRevision": "b3551952593f44e82308ca4802bfb849453ea199",
+    "sha256": "ad0ab522f9f513614f21544043e55f3c17d3a8c9c6de667ffad102e64b0f702a"
+  },
+  "proofServer": {
+    "observedVersion": "8.1.0",
+    "profileVersion": "8.0.3",
+    "qualification": "local-compatibility-probe",
+    "profileVersionQualified": false,
+    "buildInfo": {
+      "binaryPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/target/debug/midnight-proof-server",
+      "binarySha256": "b3e62ed89272d8b60031b8534de52cdb0a5462b857a2416f3e7f24f187386c33",
+      "buildExitCode": 0,
+      "cargoLockSha256": "c24063a5f8409c80a679ceeb330c38bfe19692098589f5510ca35c836aca240a",
+      "cargoPackageVersion": "8.1.0",
+      "format": "cabol-midnight-proof-server-build",
+      "logPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-proof-server-20261013/build/midnight-proof-server/logs/cargo-build-20261013T124655Z.log",
+      "outcome": "success",
+      "resolvedSourcePath": "/nix/store/4v9r9l2jxgh1s8x0pprix1qr25n83r12-source",
+      "sourceRepository": "midnightntwrk/midnight-ledger",
+      "sourceRevision": "b3551952593f44e82308ca4802bfb849453ea199",
+      "version": 1
+    }
+  },
+  "sdk": {
+    "compactRuntime": "0.16.0",
+    "ledger": "8.1.2",
+    "strictContractAndNativeProofVerification": true,
+    "isolatedLedgerBalancingAndSignatures": false
+  },
+  "languages": [
+    {
+      "frontend": "cabol",
+      "source": "test/midnight_product/boolean/boolean_transition.cabol",
+      "sourceSha256": "456716617d3dc3400e12ce2b857e5b4a3546597b1e702839e9e9bf4bad8730a7",
+      "sourceCheck": {
+        "format": "cabol-source-check",
+        "version": 1,
+        "kind": "source",
+        "target": "MIDNIGHT-ZKIR-V1",
+        "sourceChecked": true,
+        "compileSucceeded": false,
+        "artifactReady": false,
+        "deploymentReady": false,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "TRANSITION",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "compile": {
+        "format": "cabol-bundle-check",
+        "version": 1,
+        "kind": "bundle",
+        "packageDigest": "c73e1e7a4004bca25d96f3f9a281e471df7882552074082ec5334af2fe359b68",
+        "compileSucceeded": true,
+        "artifactReady": true,
+        "deploymentReady": true,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "TRANSITION",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "sdk": {
+        "runtime": "0.16.0",
+        "ledger": "8.1.2",
+        "outcomes": [
+          {
+            "before": false,
+            "proposed": false,
+            "accepted": false,
+            "after": false
+          },
+          {
+            "before": false,
+            "proposed": true,
+            "accepted": true,
+            "after": true,
+            "publicWrites": 1
+          },
+          {
+            "before": true,
+            "proposed": true,
+            "accepted": false,
+            "after": true
+          },
+          {
+            "before": true,
+            "proposed": false,
+            "accepted": true,
+            "after": false,
+            "publicWrites": 1
+          }
+        ],
+        "proofVerified": "not-requested"
+      },
+      "proof": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "c73e1e7a4004bca25d96f3f9a281e471df7882552074082ec5334af2fe359b68",
+        "networkId": "preprod",
+        "evidenceRef": "17d90adb-c082-4746-b5d4-23d92835203d",
+        "circuits": [
+          "transition"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 2
+      }
+    },
+    {
+      "frontend": "adabasic",
+      "source": "test/midnight_family/fixtures/boolean_transition.abas",
+      "sourceSha256": "b95b1f28eef35cbf32eb19705d974dbea97def34c67b1f4c538d36ee637fbdd5",
+      "sourceCheck": {
+        "format": "cabol-source-check",
+        "version": 1,
+        "kind": "source",
+        "target": "MIDNIGHT-ZKIR-V1",
+        "sourceChecked": true,
+        "compileSucceeded": false,
+        "artifactReady": false,
+        "deploymentReady": false,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "Transition",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "compile": {
+        "format": "cabol-bundle-check",
+        "version": 1,
+        "kind": "bundle",
+        "packageDigest": "f705586f8006ea9b08e6192d36f56e9e3e16a5dc8724583dfd52ebc93da975df",
+        "compileSucceeded": true,
+        "artifactReady": true,
+        "deploymentReady": true,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "Transition",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "sdk": {
+        "runtime": "0.16.0",
+        "ledger": "8.1.2",
+        "outcomes": [
+          {
+            "before": false,
+            "proposed": false,
+            "accepted": false,
+            "after": false
+          },
+          {
+            "before": false,
+            "proposed": true,
+            "accepted": true,
+            "after": true,
+            "publicWrites": 1
+          },
+          {
+            "before": true,
+            "proposed": true,
+            "accepted": false,
+            "after": true
+          },
+          {
+            "before": true,
+            "proposed": false,
+            "accepted": true,
+            "after": false,
+            "publicWrites": 1
+          }
+        ],
+        "proofVerified": "not-requested"
+      },
+      "proof": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "f705586f8006ea9b08e6192d36f56e9e3e16a5dc8724583dfd52ebc93da975df",
+        "networkId": "preprod",
+        "evidenceRef": "5b301729-9c16-4bae-aa1c-f5733f13af0b",
+        "circuits": [
+          "transition"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 2
+      }
+    },
+    {
+      "frontend": "pascard",
+      "source": "test/midnight_family/fixtures/boolean_transition.pascard",
+      "sourceSha256": "7c8b1f550b151cbddd2297e62e6ecb8c86a975605df887776a73066633d52061",
+      "sourceCheck": {
+        "format": "cabol-source-check",
+        "version": 1,
+        "kind": "source",
+        "target": "MIDNIGHT-ZKIR-V1",
+        "sourceChecked": true,
+        "compileSucceeded": false,
+        "artifactReady": false,
+        "deploymentReady": false,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "transition",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "compile": {
+        "format": "cabol-bundle-check",
+        "version": 1,
+        "kind": "bundle",
+        "packageDigest": "9a553f315281d7f56f8984e861bc89ca9f0d7cb1a11a7c4315ef3c23ddd79da2",
+        "compileSucceeded": true,
+        "artifactReady": true,
+        "deploymentReady": true,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "transition",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "sdk": {
+        "runtime": "0.16.0",
+        "ledger": "8.1.2",
+        "outcomes": [
+          {
+            "before": false,
+            "proposed": false,
+            "accepted": false,
+            "after": false
+          },
+          {
+            "before": false,
+            "proposed": true,
+            "accepted": true,
+            "after": true,
+            "publicWrites": 1
+          },
+          {
+            "before": true,
+            "proposed": true,
+            "accepted": false,
+            "after": true
+          },
+          {
+            "before": true,
+            "proposed": false,
+            "accepted": true,
+            "after": false,
+            "publicWrites": 1
+          }
+        ],
+        "proofVerified": "not-requested"
+      },
+      "proof": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "9a553f315281d7f56f8984e861bc89ca9f0d7cb1a11a7c4315ef3c23ddd79da2",
+        "networkId": "preprod",
+        "evidenceRef": "881c7867-b97a-4075-914b-6d13eff07fd9",
+        "circuits": [
+          "transition"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 2
+      }
+    },
+    {
+      "frontend": "karda",
+      "source": "test/midnight_family/fixtures/boolean_transition.karda",
+      "sourceSha256": "2ff286ccae2d3d8ce4d5a385929479f3f3bb9dfa4b62cd35fa4192cc202f4d10",
+      "sourceCheck": {
+        "format": "cabol-source-check",
+        "version": 1,
+        "kind": "source",
+        "target": "MIDNIGHT-ZKIR-V1",
+        "sourceChecked": true,
+        "compileSucceeded": false,
+        "artifactReady": false,
+        "deploymentReady": false,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "transition",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "compile": {
+        "format": "cabol-bundle-check",
+        "version": 1,
+        "kind": "bundle",
+        "packageDigest": "06b45b46b45f9ccf2ab27afe785b80a0074d3ac7b4867e66a5623607b84c49fd",
+        "compileSucceeded": true,
+        "artifactReady": true,
+        "deploymentReady": true,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "transition",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "sdk": {
+        "runtime": "0.16.0",
+        "ledger": "8.1.2",
+        "outcomes": [
+          {
+            "before": false,
+            "proposed": false,
+            "accepted": false,
+            "after": false
+          },
+          {
+            "before": false,
+            "proposed": true,
+            "accepted": true,
+            "after": true,
+            "publicWrites": 1
+          },
+          {
+            "before": true,
+            "proposed": true,
+            "accepted": false,
+            "after": true
+          },
+          {
+            "before": true,
+            "proposed": false,
+            "accepted": true,
+            "after": false,
+            "publicWrites": 1
+          }
+        ],
+        "proofVerified": "not-requested"
+      },
+      "proof": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "06b45b46b45f9ccf2ab27afe785b80a0074d3ac7b4867e66a5623607b84c49fd",
+        "networkId": "preprod",
+        "evidenceRef": "46801003-3269-480a-b2ed-f5cc93dc459b",
+        "circuits": [
+          "transition"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 2
+      }
+    },
+    {
+      "frontend": "cardalog",
+      "source": "test/midnight_family/fixtures/boolean_transition.clog",
+      "sourceSha256": "4f3f571166a147867be44d22a28990fb077df71dc9a1673122efd839636e8277",
+      "sourceCheck": {
+        "format": "cabol-source-check",
+        "version": 1,
+        "kind": "source",
+        "target": "MIDNIGHT-ZKIR-V1",
+        "sourceChecked": true,
+        "compileSucceeded": false,
+        "artifactReady": false,
+        "deploymentReady": false,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "transition",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "compile": {
+        "format": "cabol-bundle-check",
+        "version": 1,
+        "kind": "bundle",
+        "packageDigest": "9444627f829c1c7cfd3d84e5aeb371dba9eac735e7570e2e45b7a26dd265e07a",
+        "compileSucceeded": true,
+        "artifactReady": true,
+        "deploymentReady": true,
+        "proofVerified": "not-requested",
+        "chainOutcome": "not-requested",
+        "circuits": [
+          {
+            "sourceName": "transition",
+            "compactName": "transition",
+            "class": "provable",
+            "requiredAssets": [
+              "zkir/transition.bzkir",
+              "keys/transition.prover",
+              "keys/transition.verifier"
+            ]
+          }
+        ]
+      },
+      "sdk": {
+        "runtime": "0.16.0",
+        "ledger": "8.1.2",
+        "outcomes": [
+          {
+            "before": false,
+            "proposed": false,
+            "accepted": false,
+            "after": false
+          },
+          {
+            "before": false,
+            "proposed": true,
+            "accepted": true,
+            "after": true,
+            "publicWrites": 1
+          },
+          {
+            "before": true,
+            "proposed": true,
+            "accepted": false,
+            "after": true
+          },
+          {
+            "before": true,
+            "proposed": false,
+            "accepted": true,
+            "after": false,
+            "publicWrites": 1
+          }
+        ],
+        "proofVerified": "not-requested"
+      },
+      "proof": {
+        "format": "cabol-midnight-proof-attestation",
+        "version": 1,
+        "proofVerified": true,
+        "packageDigest": "9444627f829c1c7cfd3d84e5aeb371dba9eac735e7570e2e45b7a26dd265e07a",
+        "networkId": "preprod",
+        "evidenceRef": "d815697a-2137-43f3-b316-e40b989d1ecf",
+        "circuits": [
+          "transition"
+        ],
+        "scenarioCount": 1,
+        "proofCount": 2
+      }
+    }
+  ],
+  "limits": {
+    "chainSubmission": "not-requested",
+    "mapProductAdmission": "refused",
+    "postWriteReadAdmission": "query-order-interleaved",
+    "familyScope": "Boolean public state and unit entries"
+  },
+  "expressionRuntime": {
+    "outcomes": [
+      {
+        "name": "not-and-false",
+        "initial": false,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "not-and-false",
+        "initial": false,
+        "proposed": true,
+        "accepted": false,
+        "after": false
+      },
+      {
+        "name": "not-and-true",
+        "initial": true,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "not-and-true",
+        "initial": true,
+        "proposed": true,
+        "accepted": true,
+        "after": true
+      },
+      {
+        "name": "or-false",
+        "initial": false,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "or-false",
+        "initial": false,
+        "proposed": true,
+        "accepted": false,
+        "after": false
+      },
+      {
+        "name": "or-true",
+        "initial": true,
+        "proposed": false,
+        "accepted": false,
+        "after": true
+      },
+      {
+        "name": "or-true",
+        "initial": true,
+        "proposed": true,
+        "accepted": false,
+        "after": true
+      },
+      {
+        "name": "literal-false-false",
+        "initial": false,
+        "proposed": false,
+        "accepted": false,
+        "after": false
+      },
+      {
+        "name": "literal-false-false",
+        "initial": false,
+        "proposed": true,
+        "accepted": false,
+        "after": false
+      },
+      {
+        "name": "literal-false-true",
+        "initial": true,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "literal-false-true",
+        "initial": true,
+        "proposed": true,
+        "accepted": true,
+        "after": true
+      },
+      {
+        "name": "literal-true-false",
+        "initial": false,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "literal-true-false",
+        "initial": false,
+        "proposed": true,
+        "accepted": true,
+        "after": true
+      },
+      {
+        "name": "literal-true-true",
+        "initial": true,
+        "proposed": false,
+        "accepted": false,
+        "after": true
+      },
+      {
+        "name": "literal-true-true",
+        "initial": true,
+        "proposed": true,
+        "accepted": false,
+        "after": true
+      },
+      {
+        "name": "repeated-false",
+        "initial": false,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "repeated-false",
+        "initial": false,
+        "proposed": true,
+        "accepted": false,
+        "after": false
+      },
+      {
+        "name": "repeated-true",
+        "initial": true,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "repeated-true",
+        "initial": true,
+        "proposed": true,
+        "accepted": true,
+        "after": true
+      },
+      {
+        "name": "repeated-twice-false",
+        "initial": false,
+        "proposed": false,
+        "accepted": false,
+        "after": false
+      },
+      {
+        "name": "repeated-twice-false",
+        "initial": false,
+        "proposed": true,
+        "accepted": false,
+        "after": false
+      },
+      {
+        "name": "repeated-twice-true",
+        "initial": true,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "repeated-twice-true",
+        "initial": true,
+        "proposed": true,
+        "accepted": true,
+        "after": true
+      },
+      {
+        "name": "reject-first-false",
+        "initial": false,
+        "proposed": false,
+        "accepted": false,
+        "after": false
+      },
+      {
+        "name": "reject-first-false",
+        "initial": false,
+        "proposed": true,
+        "accepted": true,
+        "after": true
+      },
+      {
+        "name": "reject-first-true",
+        "initial": true,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "reject-first-true",
+        "initial": true,
+        "proposed": true,
+        "accepted": false,
+        "after": true
+      },
+      {
+        "name": "reject-last-false",
+        "initial": false,
+        "proposed": false,
+        "accepted": false,
+        "after": false
+      },
+      {
+        "name": "reject-last-false",
+        "initial": false,
+        "proposed": true,
+        "accepted": true,
+        "after": true
+      },
+      {
+        "name": "reject-last-true",
+        "initial": true,
+        "proposed": false,
+        "accepted": true,
+        "after": false
+      },
+      {
+        "name": "reject-last-true",
+        "initial": true,
+        "proposed": true,
+        "accepted": false,
+        "after": true
+      }
+    ],
+    "proofVerified": "not-requested"
+  },
+  "multipleCaptureProof": {
+    "format": "cabol-midnight-proof-attestation",
+    "version": 1,
+    "proofVerified": true,
+    "packageDigest": "c37ed5bb1399a11e788c30b1276853e2d55f5fcfd5f9da528b031334a2b7e406",
+    "networkId": "preprod",
+    "evidenceRef": "c87f349b-80dc-42b8-889c-3b8aa1e03942",
+    "circuits": [
+      "transition"
+    ],
+    "scenarioCount": 1,
+    "proofCount": 1
+  },
+  "commands": [
+    "nix develop -c make test-midnight-family-ocaml",
+    "nix develop -c make test-midnight-product-ocaml",
+    "python3 scripts/test/midnight_family_native.py --profile /tmp/cabol-f1-native-proof-20261013/profile.json --runtime-root /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight --report lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/boolean-family-2026-10-13.json",
+    "node scripts/test/midnight_boolean_expression_runtime.mjs build/boolean-expression-runtime/cases.json /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight"
+  ],
+  "multipleCaptureSource": {
+    "source": "test/midnight_family/fixtures/multiple_capture.cabol",
+    "sourceSha256": "79189730559ab99e9acc5def4f03e38378f2e1d4e917fb76a4f32eac523b400b",
+    "capturedCompileSource": "build/boolean-expression-runtime/repeated-twice-true.cabol",
+    "producerCommand": "_build/default/test/midnight_family/runtime/emit_boolean_cases.exe test/midnight_product/boolean/boolean_transition.cabol build/boolean-expression-runtime",
+    "compileCommand": "cabol compile build/boolean-expression-runtime/repeated-twice-true.cabol -o build/multiple-captures --profile /tmp/cabol-f1-native-proof-20261013/profile.json --timeout 120 --json",
+    "scenario": {
+      "format": "cabol-midnight-proof-scenarios",
+      "version": 1,
+      "scenarios": [
+        {
+          "privateState": {},
+          "calls": [
+            {
+              "entrypoint": "transition",
+              "arguments": [
+                {
+                  "kind": "boolean",
+                  "value": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "proofCommand": "cabol check build/multiple-captures --prove /tmp/cabol-f1-native-proof-20261013/multiple-scenarios.json --profile /tmp/cabol-f1-native-proof-20261013/profile.json --timeout 120 --json"
+  }
+}

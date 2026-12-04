@@ -1,0 +1,16 @@
+{
+ "unit": "CU-061-aiken-upgradable-multisig",
+ "corpus_row": "CC-0061",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-upgradable-multisig",
+  "commit": "7cfc472dd01116ad36526ba92ad5d40ff1474458",
+  "path": "validators/multisig.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; Sign/Update/Remove threshold arms (multisig.ak spend)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate '(MultisigSignThresholdMet|MultisigUpdateThresholdMet|MultisigRemoveThresholdMet)'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (zero-key witness rejects source-accepted threshold signatures); m-of-n evaluation inexpressible, located refusal, no artifact ships"
+}

@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-040-cardano-foundation-template-vault-scalus.prefail.json
+unit: CU-040-cardano-foundation-template-vault-scalus  corpus-row: CC-0040
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vault/fullstack/VaultValidator.scala", "note": "Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel dispatch; Deposit has no sig/fence; Finalize needs after-deadline fence; Cancel needs recovery sig; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_109_11772
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-deposit-projection  expect=accept
+  why: source Deposit accepts (projection): no signature and no time fence on the Deposit arm (VaultValidator.scala Deposit); redeemer Deposit assumed Constr 0 by arm order; teaching spend satisfies every artifact-visible leg; continuation-output/amount legs assumed arm-satisfying per the source transaction builders; artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-finalize-early  expect=reject
+  why: source FinalizeWithdrawal rejects: validity lower 1000 not strictly after datum deadline 9000; artifact 0b rejects
+  default=reject o1=reject OK
+row reject-cancel-nonsigner  expect=reject
+  why: source Cancel rejects: recovery key EE does not sign; artifact 0b rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-deposit-projection mismatch (default=reject o1=reject)

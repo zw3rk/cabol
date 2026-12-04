@@ -1,0 +1,16 @@
+{
+ "unit": "CU-024-cardano-foundation-template-lottery-scal",
+ "corpus_row": "CC-0024",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "lottery/fullstack/scalus/LotteryValidator.scala",
+  "note": "r26 recorded gap; r27 re-verifies the refusal"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*datum record holds values the legs cannot read",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "r26 recorded gap (review r23 B2 / r26 B2); r27 battery re-verifies the located refusal"
+}

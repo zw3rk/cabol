@@ -1,0 +1,12 @@
+{
+  "id": "ctf-07-multisig-treasury-v2",
+  "result": "Valid",
+  "cabol": "test/contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol",
+  "cabolHash": "fc2ec0b0721c292557f58b211b3ac0aff80545a288c73db6751f6f0ce1775a09",
+  "wallClockSeconds": 3620.0,
+  "logDigest": "a3033051bbce4512e1b4f11dea4c69f843798a046fcb4ff0021cf34bbd19cda6",
+  "digest": "a3033051bbce4512e1b4f11dea4c69f843798a046fcb4ff0021cf34bbd19cda6",
+  "recordedAt": "2026-07-30T13:47:18Z",
+  "note": "3600s lake cap; product Valid after long Theorems 2026-07-30",
+  "formalMethodsOnly": true
+}

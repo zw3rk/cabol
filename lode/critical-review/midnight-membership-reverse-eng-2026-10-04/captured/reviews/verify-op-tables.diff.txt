@@ -1,0 +1,244 @@
+{
+ "checkedFields": 778,
+ "problems": [],
+ "srcDeviations": [
+  {
+   "tag": "C0-scalar-control read op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C0-scalar-control ledger().value op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C1-map-rw initialState op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode() } },",
+   "mine": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode() } }"
+  },
+  {
+   "tag": "C1-map-rw initialState op#2",
+   "kind": "cosmetic-whitespace",
+   "field": "value_expr",
+   "art": "__compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode()",
+   "mine": "__compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode()"
+  },
+  {
+   "tag": "C1-map-rw insert op#1",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C1-map-rw read op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C1-map-rw read op#3",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() } }] } }"
+  },
+  {
+   "tag": "C1-map-rw ledger().m.isEmpty op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C1-map-rw ledger().m.size op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C1-map-rw ledger().m.member op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C1-map-rw ledger().m.lookup op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C1-map-rw ledger().m.lookup op#3",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } }] } }"
+  },
+  {
+   "tag": "C2-member-guard initialState op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode() } },",
+   "mine": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode() } }"
+  },
+  {
+   "tag": "C2-member-guard initialState op#2",
+   "kind": "cosmetic-whitespace",
+   "field": "value_expr",
+   "art": "__compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode()",
+   "mine": "__compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode()"
+  },
+  {
+   "tag": "C2-member-guard guarded_insert [block 1/2: member guard] op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C2-member-guard guarded_insert [block 2/2: insert] op#1",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C2-member-guard ledger().m.isEmpty op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C2-member-guard ledger().m.size op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C2-member-guard ledger().m.member op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C2-member-guard ledger().m.lookup op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C2-member-guard ledger().m.lookup op#3",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } }] } }"
+  },
+  {
+   "tag": "C3-absent-read initialState op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode() } },",
+   "mine": "{ push: { storage: true, value: __compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode() } }"
+  },
+  {
+   "tag": "C3-absent-read initialState op#2",
+   "kind": "cosmetic-whitespace",
+   "field": "value_expr",
+   "art": "__compactRuntime.StateValue.newMap(new __compactRuntime.StateMap()).encode()",
+   "mine": "__compactRuntime.StateValue.newMap( new __compactRuntime.StateMap() ).encode()"
+  },
+  {
+   "tag": "C3-absent-read seed op#1",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: true, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C3-absent-read read_absent op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C3-absent-read read_absent op#3",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(k_0), alignment: _descriptor_0.alignment() } }] } }"
+  },
+  {
+   "tag": "C3-absent-read ledger().m.isEmpty op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C3-absent-read ledger().m.size op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C3-absent-read ledger().m.member op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C3-absent-read ledger().m.lookup op#2",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_6.toValue(0n), alignment: _descriptor_6.alignment() } }] } }"
+  },
+  {
+   "tag": "C3-absent-read ledger().m.lookup op#3",
+   "kind": "cosmetic-whitespace",
+   "art": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } } ] } },",
+   "mine": "{ idx: { cached: false, pushPath: false, path: [ { tag: 'value', value: { value: _descriptor_0.toValue(key_0), alignment: _descriptor_0.alignment() } }] } }"
+  }
+ ],
+ "blockEndDeviations": [
+  "C2-member-guard guarded_insert [block 1/2: member guard]: artifact block end 170 vs my last-op end 169"
+ ],
+ "claims": {
+  "a_mapRead": [
+   "C1-map-rw L212 _read_0(",
+   "C1-map-rw L328 lookup(",
+   "C2-member-guard L287 lookup(",
+   "C3-absent-read L205 _read_absent_0(",
+   "C3-absent-read L321 lookup("
+  ],
+  "b_member": [
+   "C1-map-rw L299 member(",
+   "C2-member-guard L154 _insert_0(",
+   "C2-member-guard L258 member(",
+   "C3-absent-read L292 member("
+  ],
+  "c_insert": [
+   "C1-map-rw L192 _insert_0(",
+   "C2-member-guard L171 _insert_0(",
+   "C3-absent-read L185 _seed_0("
+  ],
+  "d_sizeEqAccessors": [
+   "C1-map-rw L251 isEmpty( (size+eq)",
+   "C1-map-rw L273 size( (size)",
+   "C2-member-guard L210 isEmpty( (size+eq)",
+   "C2-member-guard L232 size( (size)",
+   "C3-absent-read L244 isEmpty( (size+eq)",
+   "C3-absent-read L266 size( (size)"
+  ]
+ },
+ "claimCounts": {
+  "a_mapRead expected 5": true,
+  "b_member expected 4": true,
+  "c_insert expected 3": true,
+  "d_sizeEqAccessors expected 6 (3 size+eq isEmpty + 3 size)": true
+ },
+ "invariants": {
+  "every idx cached:false with explicit pushPath": true,
+  "every dup n:0": true,
+  "popeq cached:false sites = 7 (value-producing lookups)": 7,
+  "popeq cached:true sites = 10 (member/size/isEmpty/C2 guard)": 10,
+  "map inserts ending ins(false);ins(true) = 3": 3,
+  "C0 non-read sites with only ins{cached:false} = 2 (initialState + write)": 2,
+  "first idx of every block is the field index _descriptor_6(0n)": true,
+  "any second idx is the map key _descriptor_0(k)": true,
+  "every ins n:1": true,
+  "sites containing bare-string ops = 10 (3 isEmpty + 3 size + 3 member + C2 guard)": 10
+ }
+}

@@ -1,0 +1,42 @@
+' unit-id: CU-029-cardano-foundation-template-simple-trans
+' corpus-row: CC-0029
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: simple-transfer/onchain/aiken/validators/simple-transfer.ak
+' source-sha256: 63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cu-029-adabasic
+' reviewer: queued
+
+CONTRACT FamilySimpleTransfer
+TARGET PlutusV3
+
+' The source bakes the receiver's payment key hash into the script
+' hash as a validator parameter (simple-transfer.ak:8, applied with
+' uplc_apply: one script address per receiver). PARAMETER
+' Receiver below is the typed-parameter spelling (lane 99 r30 B3):
+' no key hash is invented in source text; the 18-row battery applies
+' the instance key as the leading script argument. The per-receiver
+' distinct-address property is preserved: each applied argument
+' yields a distinct applied instance.
+' The source ignores its datum and redeemer (simple-transfer.ak:10:
+' spend _datum_opt _redeemer ...); the validator reads neither, so
+' datum-less spends and any redeemer keep the source's verdicts.
+
+VALIDATOR SimpleTransfer SPENDING
+    PARAMETER Receiver AS PaymentKeyHash
+
+    ' The source's sole policy gate (simple-transfer.ak:11):
+    ' key_signed(receiver). No datum is read (see above): datum-less
+    ' spends and any redeemer keep the source's verdicts. The
+    ' PARAMETER declares the instance key; the battery compiles the
+    ' unapplied template and applies the instance key as the leading
+    ' script argument at evaluation (this route's parameter ABI).
+    REQUIRE TRANSACTION_SIGNED_BY(Receiver)
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

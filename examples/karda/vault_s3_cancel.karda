@@ -1,0 +1,30 @@
+/ vault_s3_cancel — locked rewrite (lane 90 r2 item 4, lane 90 r33 B3).
+/
+/ Policy: the custodian key
+/ 0x99999999999999999999999999999999999999999999999999999999 must have
+/ signed; nothing else is required (lane 90 r33 review r30 B3: the
+/ retired "cust" string list was bytes, never a key, and now refuses).
+/ The retired legs (quoted verbatim from the array route):
+/   authorized: ["cust"]
+/   signed: authorized in tx`signatories
+/   flags: int' signed
+/   count: +/ flags
+/   enough: count >= 1
+/   require["the custodian must sign"] enough
+/ The locked form spells the same legs with shipped prims, the
+/ authorized list spelling the 0x custodian key. No datum read: the
+/ leg reads the transaction, and the Spending narrow keeps the retired
+/ envelope's S-02 purpose gate (a non-Spending context rejects).
+imports:`PlutusV3;
+cancelLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: [0x99999999999999999999999999999999999999999999999999999999];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  enough: count >= 1;
+  require["the custodian must sign"; enough];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[cancelLogic];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

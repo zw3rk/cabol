@@ -1,0 +1,219 @@
+% unit-id: CU-214-reward-governance-votes
+% corpus-row: CC-0214
+% source-repo: HarmonicLabs/reward-gov-votes
+% source-commit: 84b7c677d4c7e31f06b0f7010519b2c656addcb2
+% source-path: src/index.pebble
+% source-sha256: 6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-29
+% lane: w5-cu-0214-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% RewardVotes (source index.pebble): anyone locks ADA at the script address
+% with a datum naming the expected voter (Voter); the lock pays out when a
+% transaction appears in which that voter has voted on a parameterized
+% governance action, and the owner recovers the lock after expiry. Three
+% contract PARAMETERS applied in declaration order (source lines 4-6):
+% govActionId: TxOutRef - the governance action the vote must target;
+% expiry: int - a POSIX timestamp; ownerPkh: PubKeyHash - the recover
+% recipient. Both endpoints are spending purposes (README "Spend endpoints"
+% table; the repo's own drivers pin the redeemer ABI): rewardVote (redeemer
+% Constr 0 [], src/offchain/emulated/rewardVote.ts) requires the datum-named
+% voter's vote on govActionId in tx.votes (source lines 14-15);
+% recoverExpired (redeemer Constr 1 [], src/offchain/emulated/
+% recoverExpired.ts) requires a finite validity lower bound strictly greater
+% than expiry (line 21), exactly one output (line 22) whose payment
+% credential hash equals ownerPkh (line 23).
+%
+% Parameters and their disposition (CLG-19.3): all three are contract
+% PARAMETERS applied as plain UPLC constants at deployment in declaration
+% order (the repo's own deployment evidence pins one application:
+% src/offchain/constants.ts GOV_ACTION_ID = TxOutRef
+% b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656 idx 0,
+% EXPIRATION_POSIX = 1777507200000, OWNER_PKH = 7f0e0f6fb80bbfada6e78876
+% ebdf151b87d93630fd844cebd4e641de; the compiled applied-validator CBOR
+% filename carries the gov-action id). Datum relocation is DECLINED - datum
+% fields are chosen by whoever creates the lock UTxO, while the source fixes
+% action, deadline and recover recipient per deployed script (the CU-019/
+% CU-011/CU-212 posture). expiry and ownerPkh have expressible call sites in
+% the recover leg and become the clauseless deployment relations expiry/1
+% and owner_pkh/1 - values fixed at deployment, no hex literal fabricated
+% (CLG-10, CLG-19.3); as shipped the recover clause is unsatisfiable until
+% deployment instantiates them (the CU-212 wording). govActionId's only
+% consumer is the gapped votes check below, so it has no cardalog call site
+% and no relation is invented (the CU-213 parameter posture; no pkh/ref
+% literal is fabricated for it either).
+%
+% Datum: the spend datum is the purpose's optionalDatum (ScriptPurpose.Spend,
+% pebble pin preludeTypesSrc.ts:100-104 and 127-131, commit 9f1ee2edb7d8):
+% Some{ value: expectedVoter as Voter } (source line 11). The Some
+% destructure rejects an absent datum, so the just(...) head is exact on
+% presence - a Nothing datum fails the head match, which is the rejection
+% path (CLG-03, CLG-04). The payload cast "as Voter" is a compile-time view,
+% not an on-chain shape check: pebble admits data->struct casts statically
+% (compiler/tir/types/utils/canCastTo.ts:35-46) and emits no cast-lowering
+% code (repo grep of compiler/TirCompiler and IR/toUPLC, this session), and
+% the payload's only on-chain use is as a LinearMap key compared by data
+% equality (Tx.votes: LinearMap<Voter, LinearMap<TxOutRef, Vote>>,
+% preludeTypesSrc.ts:310). The artifact therefore leaves the payload the
+% named ignore _ExpectedVoter (CLG-05), checked only by its enclosing
+% Optional schema (LD-D1), and imports no datum module - no clause consumes
+% a datum schema (the CU-084/CU-213 posture). Voter (preludeTypesSrc.ts:
+% 85-93) is the three-alternative sum Committee/DRep/StakePool; the repo's
+% driver writes it as Voter.DRep{ credential: paymentCredHash }
+% (rewardVote.ts).
+%
+% rewardVote leg (source lines 8-16), DROPPED r32 (was CLG-17(a) expressible
+% subset with the votes check gapped). The vote-present check (lines 14-15)
+% is the leg's ONLY substantive check and is inexpressible: no locked-surface
+% relation exposes voting procedures (a repo-wide sweep of the accepted
+% cardalog corpus shows exactly tx_signer/2, tx_validity_start/2,
+% tx_redeemer_constr/1, tx_output/2, tx_validity_strict_after/1,
+% tx_validity_lower/1, tx_signatory/1, tx_redeemer_message/1, tx_tag/1 and
+% tx_signed_by/1 in use - none reads tx.votes; the TxInfo schema checks the
+% votes field's position, 0/16, but its content is unreachable - the CU-084
+% unexposed-mint record; probe CAP-TX-VOTES, E3008). The r31 subset clause
+% accepted every tag-0 spend with a present datum (3 over-accept rows), so
+% the leg is removed, not approximated: tag 0 has no clause and rejects
+% fail-closed. The reward rows that the source accepts are disclosed
+% under-accepts (the votes evidence cannot be checked); every row the
+% source rejects on tag 0 is rejected here. Deliberately NOT spelled: a
+% signer check - the source requires NO signature for either endpoint;
+% adding tx_signer would invent policy.
+%
+% recoverExpired leg (source lines 18-24), CLG-17(a) with the r31 outputs
+% rewrite (two counts; see outputs paragraph) and the r32 clock rewrite.
+% Clock (line 21): tx.validityInterval.from.boundary.finite() - .boundary
+% is the IntervalBoundary's ExtendedInteger (preludeTypesSrc.ts:226-229)
+% and .finite() asserts Finite and returns the raw n (expressifyVars.ts:730
+% "ExtendedInteger.finite() asserts Finite and returns int";
+% SourceTypeMap.ts:198,206; the pebble compiler's own rewardVoter test spells
+% the equivalent formulation `const Finite{ n } =
+% tx.validityInterval.from.boundary; assert n > this.expiry;`
+% compiler.rewardVoter.test.ts:31-35): non-finite bounds abort, isInclusive
+% is ignored, and the source's own operator is strict. The r32 spelling is
+% the raw-bound helper recover_lower_bound/2 below (finite raw bound,
+% open or closed; non-finite bounds have no clause, so the goal fails
+% fail-closed exactly as .finite() aborts, LD-D1): From is the RAW n, so
+% the open-lower-at-expiry tick (r31 disclosed slack, CU-112/CU-212 class)
+% is closed - expiry > expiry fails on both sides. The stdlib
+% tx_validity_start/2 (open L maps to L+1) is not used here because the
+% source ignores isInclusive. Outputs (lines 22-23): exactly one output AND its
+% address.payment.hash() equal to ownerPkh, spelled with two attested
+% aggregates (r31 rewrite of the r30 E7/E8 over-accept):
+% count(tx_output(_, _), OutputCount), OutputCount <= 1 caps the
+% per-output-existential count at one (the CU-040 idiom), AND
+% tx_info_outputs(TxInfo, Outs), count(outputs_member(Outs, _),
+% AllOutputs), AllOutputs <= 1 caps the raw ledger outputs list at one.
+% The second count is load-bearing: tx_output/2 only enumerates outputs at
+% pubkey credentials, so a script output escapes the first count (r30 E7/E8:
+% owner output + script output accepted); outputs_member ranges over every
+% list element regardless of credential. With at-most-one ledger output
+% and at-least-one paying the deployed owner, exactly one output exists
+% and it pays the owner. The datum is NOT read by this endpoint (source
+% line 19 destructures only tx): the head leaves the datum position the
+% named ignore _Datum, matching both just(...) and nothing under the
+% enclosing schema (the CU-084 record, LD-D1, CLG-04, CLG-05).
+%
+% Net acceptance relation against the source (CLG-17): nothing is accepted
+% where the source rejects. recoverExpired is exact: finite raw lower bound
+% strictly after the deployed expiry, at most one ledger output, that
+% output paying the deployed owner; the open-lower-at-expiry tick is exact
+% via the raw-bound helper. rewardVote accepts nothing here (no tag-0
+% clause): the source's tag-0 accepts are disclosed under-accepts, and
+% every tag-0 row the source rejects is rejected here. The absent-datum
+% tag-0 class is rejected by both.
+%
+% Skeleton notes (CLG-02): cardano_plutus_v3 is the only import - no datum
+% module (payload unconstrained by the source, datum paragraph above; the
+% CU-084/CU-213 posture); NO traversal_bound - no clause enumerates
+% signatories (the source requires no signature; unused bounds are located
+% errors, LD-D2, CLG-13). Local helper relations are declared with the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned supplemental,
+% not fixture-attested). Tag facts and selected_* selectors follow the
+% FC05/CU-212 dispatch idiom (CLG-08, CLG-09); the two legs are branches of
+% ONE spending validator, unlike CU-213's four per-validator redeemer
+% spaces. Locked-form artifact: the check route accepts the locked module
+% surface (CLG-21) with the CLG-11 aggregates route-carried (L2A,
+% residual-closure 2026-10-05); lowering remains accepted-pending-route per
+% A6 - `cardalog compile` still refuses locked modules (CLOG-LOCKED-ROUTE).
+
+:- module(cu214_reward_governance_votes, [reward_votes_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(reward_votes_spend/1).
+
+% Tag tests consume a tag: in and semidet; the selector produces the
+% redeemer's constructor tag: out and semidet (LD-D3). Deployment relations
+% are clauseless placeholders: exactly one deployment value each, not
+% enumerations (the CU-011/CU-212 wording); owner_pkh yields the deployed
+% owner key (out - the producer mode: the recover clause binds it and feeds
+% the tx_output join; the earlier in-mode spelling called a producer with a
+% fresh variable, the located CLOG-E3009 class), expiry yields the deployed
+% deadline (out). The r32 raw-bound helper takes the validity range (in)
+% and yields its finite raw lower bound (out), open or closed; non-finite
+% bounds have no clause, so the goal fails fail-closed exactly as the
+% source's .finite() aborts (the CU-208 lower_is_neginf fact pattern).
+:- predicate(recover_expired_tag/1).
+:- argument(recover_expired_tag/1, 1, integer, in).
+:- determinism(recover_expired_tag/1, semidet).
+:- predicate(selected_recover_expired/1).
+:- argument(selected_recover_expired/1, 1, integer, out).
+:- determinism(selected_recover_expired/1, semidet).
+:- predicate(recover_lower_bound/2).
+:- argument(recover_lower_bound/2, 1, validity_range, in).
+:- argument(recover_lower_bound/2, 2, integer, out).
+:- determinism(recover_lower_bound/2, semidet).
+:- param(expiry/1).
+:- argument(expiry/1, 1, integer, out).
+:- param(owner_pkh/1).
+:- argument(owner_pkh/1, 1, payment_key_hash, out).
+
+% r9 (lane 91, :- param): expiry and owner are contract parameters; their
+% values arrive from the deployment sidecar (SUB-PARAM-1) — no literals are
+% fabricated in source (CLG-19.3). The guarded legs enforce the applied
+% timestamp and key.
+
+% Redeemer tags in source declaration order, pinned by the README "Spend
+% endpoints" table and the repo's own drivers: rewardVote = Constr 0 [],
+% recoverExpired = Constr 1 [] (rewardVote.ts, recoverExpired.ts).
+recover_expired_tag(1).
+
+recover_lower_bound(interval(bound(finite(B), _), _), B).
+
+selected_recover_expired(Action) :-
+    tx_redeemer_constr(Action),
+    recover_expired_tag(Action).
+
+% recoverExpired (Constr 1, source lines 18-24): the finite lower validity
+% bound strictly after the deployed expiry - the source's own strict > on
+% the raw boundary (source line 21) via recover_lower_bound/2; exactly one
+% output (line 22) via the two counts (tx_output existential count AND the
+% raw ledger outputs_member count, r31 rewrite); that output pays the
+% deployed owner (line 23) via the per-output existential. The datum
+% position is a named ignore: the source reads only tx (line 19), so any
+% datum - present or absent - passes the head (the CU-084 record).
+% Deployment relations are clauseless until deployment instantiates them
+% (CU-212).
+reward_votes_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        _Datum))
+) :-
+    selected_recover_expired(Action),
+    expiry(Expiry),
+    tx_info_range(TxInfo, Range),
+    recover_lower_bound(Range, From),
+    From > Expiry,
+    count(tx_output(_, _), OutputCount),
+    OutputCount <= 1,
+    tx_info_outputs(TxInfo, Outs),
+    count(outputs_member(Outs, _), AllOutputs),
+    AllOutputs <= 1,
+    owner_pkh(Pkh),
+    tx_output(Pkh, _).

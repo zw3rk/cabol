@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-087-utxo-indexer.log
+unit: CU-087-utxo-indexer  corpus-row: CC-0087
+oracle: {"blob_sha": "e3476b9f30b4a964a41a98988bd53109143d22d4", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "standing refusal at check/compile; the artifact applies no purpose combinator (multi-shape indexer library, no registered spending/minting entry); the locked module form requires one", "path": "lib/aiken-design-patterns/multi-utxo-indexer.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

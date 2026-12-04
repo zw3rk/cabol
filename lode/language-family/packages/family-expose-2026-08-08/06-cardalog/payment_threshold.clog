@@ -1,0 +1,18 @@
+% payment_threshold.clog — CardaLog plain sum-threshold example.
+%
+% CardaLog is host-side relational: ground integer FACTs feed a residual
+% UPLC program whose accept/reject OUTCOME is decided ON-CHAIN by a
+% bounded list-walk fold + [PLte threshold sum]. The host projects the
+% column; it decides no boolean.
+%
+% This file exercises the W8 plain sum-threshold path (no FORBID, no RULE).
+%
+%   FACT payment(10).    amount 10
+%   FACT payment(20).    amount 20
+%   THRESHOLD 25.        sum 30 >= 25  -> ACCEPT (decided by the on-chain fold)
+
+PREDICATE payment.
+COLUMN 0.
+FACT payment(10).
+FACT payment(20).
+THRESHOLD 25.

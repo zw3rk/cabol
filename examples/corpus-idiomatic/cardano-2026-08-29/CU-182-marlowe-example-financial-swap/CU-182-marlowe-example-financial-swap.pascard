@@ -1,0 +1,232 @@
+(**
+   unit-id: CU-182-marlowe-example-financial-swap
+   corpus-row: CC-0182
+   source-repo: marlowe-lang/marlowe-cardano
+   source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+   source-path: marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml
+   source-sha256: 01153ef6a1215633de66b4bc5c4b7d87e4ad8261e759afb805e9d2fb6382095b
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: wave-cu-0182-pascard
+   reviewer: queued
+
+   Marlowe example "Swap of ADA for ADA" (corpus category "financial
+   swap") under the locked PasCard surface, shell 2 of style-guide
+   PAS-17 (params / purpose / consts / datum record / input enum; the
+   CU-170/CU-171/CU-172 arrangement). Twin-row disclosure: the pinned
+   row CC-0182 pins the same source file as row CC-0172 (the
+   CU-172-marlowe-example-atomic-swap artifact header pins the
+   identical repo, commit, path and sha256), so the on-chain subject
+   is byte-identical across the two rows and this artifact renders
+   the same policy reading under this unit's own names - the two rows
+   differ only in their subject label.
+
+   Subject choice (PAS-20): the pinned row is a marlowe-cli
+   test-driver script whose operations (CreateWallet, Fund, Mint,
+   Initialize, Prepare, AutoRun, CheckBalance, Withdraw;
+   swap-of-ada-for-ada.yaml:3-31, :91-185) are wallet and harness
+   effects with no on-chain form (PAS-15(14)); the on-chain policy
+   the row contains is the Marlowe swap contract inlined in the
+   Initialize source block (swap-of-ada-for-ada.yaml:31-89) - a
+   spending state machine - and that contract is what this
+   single-program artifact renders: the Ada provider deposits 30 ADA
+   into their own role account (the source's folded
+   MulValue(1000000, 30) literal 30000000 lovelace, :40-42), then the
+   Other provider deposits 25 ADA into their own role account (folded
+   MulValue(1000000, 25) = 25000000, :53-55), whereupon the contract
+   pays the 30 ADA from Ada provider's role account to Other provider
+   (:62-72) and the 25 ADA from Other provider's role account to Ada
+   provider (:74-84) before close (:85). The role-token Mint (:21-27)
+   is a driver operation with no policy content in the pinned
+   contract, and a second program is not spellable on this surface
+   (PAS-01, the CU-092 one-validator-per-file precedent).
+
+   Input ABI: Marlowe's redeemer is a dynamic input list, not a
+   static constructor enum, so this surface's Constr binding is an
+   artifact-side ABI: the two inputs the contract can consume are
+   declared in flat source-appearance order AdaProviderDeposit
+   (:37-47) and OtherProviderDeposit (:50-60), preserving the
+   when-tree arm order (PAS-18); the contract declares no other
+   input constructor (no IChoice/INotify arms exist to protect).
+   Both deposit events carry fixed contract-literal amounts into
+   fixed role accounts, so a constructor fixes the whole event - no
+   redeemer payload channel is needed (PAS-13).
+
+   Source-semantics grounding (same-repo sibling reads, in-session,
+   outside the row-pinned hash): marlowe
+   src/Language/Marlowe/Core/V1/Semantics.hs:684-685 - a Deposit
+   case matches only an IDeposit with an EQUAL amount and equal
+   account/party/token (exact, not at-least); Semantics.hs:623 is the
+   appliable cutoff view (an upper-bound requirement spanning the
+   whole validity range), :627 - the timeout continuation takes
+   over once timeout <= interval start, and a straddling interval
+   is an AmbiguousTimeIntervalReductionError; Semantics.hs:607-612 -
+   a pay leg transfers exactly min(balance, amountToPay)
+   (ReducePartialPay). makePayment role-payout
+   (Safety/Transaction.hs:147-153) - a role-party payment settles at
+   the payout address carrying the (rolesCurrency, role) datum, and
+   findRole (Safety/Transaction.hs:167-171) - a role-party input
+   carries one (rolesCurrency, role) token among the tx inputs.
+
+   Time legs: the contract's only time content is the two
+   upper-bound arm fences - the outer deposit window and the inner
+   swap window, each closing - and both are dropped as
+   capability gaps, never silenced: a When arm is appliable only
+   while the interval end is strictly before its cutoff
+   (Semantics.hs:623), and only effective-lower-bound views are
+   evidenced on this surface (StartsAfter / StartsAtOrAfter,
+   PAS-16), so spelling either would INVERT the fence direction;
+   every arm is fail-open in time (the CU-138 Redeem precedent) and
+   the timeout_continuation close consequences are unenforceable.
+   The outer deposit window is 1929587625000 (:88-89) and the inner
+   swap window 1961123625000 (:86-87). Unlike the CU-171 CFD this
+   contract has no lower-bound `when []`
+   time-wait, so no StartsAtOrAfter gate exists to spell. The
+   fences are not carried as dead datum fields (the CU-142
+   GameParam precedent: no zero-consumption fields).
+
+   Roles: the two role tokens (currency RoleTokenCurrency, minted
+   and distributed by the driver at :21-27; role names "Ada
+   provider", "Other provider" of RoleTokenCurrency) relocate to datum PaymentKeyHash
+   fields adaProvider/otherProvider (PAS-21(3)): authorization
+   changes from role-token presentation in the Mint stanza
+   (swap-of-ada-for-ada.yaml:21-27) to the tx signature of the
+   datum-named party - a disclosed
+   trust-model change, incommensurable (neither subsumes the
+   other); no key literals are invented (the source fixes no keys;
+   the wallets are created at test time, :5-19). The ADA token
+   identity (currency_symbol "" / token_name "", :43-45, :56-58)
+   has no token-identity form on this surface and stays implicit.
+
+   Amounts: the deposit/pay amounts are contract literals, not
+   parameters, and stay typed consts - adaAmount = 30000000
+   (MulValue(Constant 1000000, Constant 30), parsed at
+   marlowe/src/Language/Marlowe/Core/V1/Semantics/Types.hs:608-610,
+   spelled :40-42, evaluated by multiplication at Semantics.hs:474;
+   the driver's own Prepare states the fold, that_deposits:
+   30000000, :115) and otherAmount = 25000000 (:53-55, :142) - the
+   CU-170 price const form (the CU-205 minAda precedent); the
+   MulValue fold is literal, no surface arithmetic is written
+   (PAS-15(11) context; the CU-169 fold precedent).
+
+   Datum ABI: one Spending Just-datum [Constr 0 [adaProvider,
+   otherProvider]] - the role-holder key hashes in source role
+   appearance order (:39, :52). The Marlowe state datum (role
+   accounts, bound values) has no rendered counterpart beyond these
+   authorizations; this record is a campaign stand-in ABI, not the
+   Marlowe datum.
+
+   Expressed per arm - SignedBy of the input's owner, plus where
+   the source arm pays, the payout as
+   Context.Tx.ValuePaidToAtLeast (PAS-12, AtLeast kept, never
+   tightened to equality): AdaProviderDeposit SignedBy(adaProvider)
+   - a pure deposit arm: the source applyAction matches an EQUAL 30000000 IDeposit
+   into the depositor's own role account (:37-47,
+   Semantics.hs:684-685), and this surface has no
+   value-received-by-script accessor (PAS-12 bars output scans),
+   so the arm is fail-open on amount (the CU-170 Deposit
+   precedent). OtherProviderDeposit SignedBy(otherProvider) + both
+   of the arm's pay legs demanded in the input-applying tx, in
+   source order: ValuePaidToAtLeast(otherProvider, adaAmount) (the
+   pay from Ada provider's role account to Other provider,
+   :62-72), then ValuePaidToAtLeast(adaProvider, otherAmount) (the
+   pay from Other provider's role account to Ada provider,
+   :74-84) - a disclosed payout-timing deviation. The source
+   payoutHash hashScript payoutValidator
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221). The
+   source realizes role payouts at the payout validator, and the
+   driver's later Withdraw operations (:165-185), for which this
+   single-program surface has no second program (PAS-01) and no
+   script-address accessor (the CU-170 payout precedent). The
+   at-least direction is kept
+   even though the source transfers are exact and balance-capped
+   (min(balance, amountToPay), Semantics.hs:607-612) - a recorded
+   widening, never a silent tighten.
+
+   Dropped as capability gaps, never silenced: (1) the two
+   upper-bound time fences (above). (2) State threading has no
+   form (no state discriminator or continuation-datum check;
+   PAS-15(3), PAS-12), so arms are fireable in any order:
+   OtherProviderDeposit is fireable without the outer deposit ever
+   applying - the source reaches the inner when only after the
+   outer deposit - and without the 30 ADA actually held (the
+   source's second pay then transfers min(balance, 25000000),
+   ReducePartialPay, while the artifact demands 25000000 at
+   least) (the CU-142/CU-170 state-machine precedent). (3) The
+   deposit arm's exact-amount and into-account legs fail-open (no
+   value-received accessor, above). (4) Close-payout distribution
+   through the Marlowe payout validator and the driver Withdraw
+   operations (:165-185) are untranslated (no second program,
+   PAS-01; no script-address payment form). (5) The driver
+   operations and their balance expectations (:3-31, :91-185) are
+   test-harness effects (PAS-15(14)).
+
+   Net acceptance relation against the source, on the artifact's
+   redeemer ABI (PAS-19): neither weaker nor stronger in general.
+   Weaker: every arm drops its upper-bound time fence; the deposit
+   arm drops the exact-amount and into-account legs; the swap arm
+   drops its state preconditions (the outer deposit applied
+   first, the 30 ADA held), so out-of-order, post-timeout and
+   deposit-less applications the source rejects are accepted
+   here. Stronger on one tx shape: the swap arm demands both
+   counterparty payments in the input-applying tx, where the
+   source pays later, through the payout validator,
+   balance-capped. Incommensurable (neither subsumes the other):
+   authorization is a datum-named key signature here, role-token
+   presentation in the source - a token-bearing tx without the
+   party key's signature is rejected here and accepted there; a
+   signed tx without the token is accepted here and rejected
+   there.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-6.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch E4): the first arm accepts with no 30M deposit and both arms drop their timeout fences; Value-proven by r27
+    battery CU-182.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-182.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-182.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
+program MarloweExampleFinancialSwap;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  FinancialSwapDatum = record
+    adaProvider: PaymentKeyHash;
+    otherProvider: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: FinancialSwapDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as FinancialSwapDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(AdaProviderDepositsThirtyAdaExactly(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.adaProvider));
+      accept;
+    constr 1:
+      require(SwapPaysThirtyAdaAndTwentyFiveAdaExactly(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.otherProvider));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.otherProvider, 30000000));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.adaProvider, 25000000));
+      accept;
+  end;
+end.

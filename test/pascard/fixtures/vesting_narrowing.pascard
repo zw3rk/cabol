@@ -1,0 +1,17 @@
+# The m8 narrowing surface: one argument, paths from it, and narrowing as
+# the single operation that proves a constructor. The purpose line, the
+# datum declaration and the ignore marker are gone - narrowing ctx.script
+# states the purpose, narrowing datum discharges the Maybe.
+program VestingNarrowing;
+plutus v3
+type VestingDatum record beneficiary:PubKeyHash deadline:PosixTime
+params ctx: ScriptContext
+begin
+  with ctx.script as Spending do
+    with datum as VestingDatum do
+    begin
+      require ctx.tx.SignedBy(beneficiary);
+      require ctx.tx.Validity.StartsAtOrAfter(deadline);
+      accept
+    end
+end.

@@ -1,0 +1,149 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-05-MISCONFIGURATION-FAKE-CONFIG-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_05_misconfiguration/validators/bank.ak.
+      *
+      * Bank 05 adds account validity tokens to prevent arbitrary
+      * account UTxO creation. The validators still trust the first
+      * referenced config datum without proving that it came from the
+      * real config UTxO or config validator. An attacker can therefore
+      * provide a forged config that points the bank at an
+      * attacker-controlled account credential / token policy, then
+      * satisfy the bank's account-token check with an attacker-minted
+      * token and withdraw against a forged account balance.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef55".
+           SELECT FAKE-ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "12121212121212121212121212121212121212121212121212121255".
+       REFERENCE-INPUT-CONTROL.
+           SELECT FAKE-CONFIG-UTXO ASSIGN TO
+               UTXO-REFERENCE
+               "badc0ffebadc0ffebadc0ffebadc0ffebadc0ffebadc0ffebadc0ffebadc0ffe#0".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-BANK-INPUTS      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BANK-OUTPUTS     PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-INPUTS   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-OUTPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-TOKENS   PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-BANK-IN          PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-BANK-OUT         PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-FUND-DIFFERENCE  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ACCOUNT-IN-BAL   PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-ACCOUNT-OUT-BAL  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-EXPECTED-BAL     PIC S9(18) USAGE LOVELACE VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 BANK-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+          10 SCR-REFERENCE-INPUTS FIELD-INDEX REFERENCE-INPUTS
+             OCCURS 1 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+          10 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+          10 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+      *
+       05 BANK-REDEEMER.
+          10 ATTACKER-ADDRESS       USAGE DATA.
+          10 FAKE-ACCOUNT-BALANCE   PIC S9(18) USAGE LOVELACE.
+          10 BANK-LOVELACE-AFTER    PIC S9(18) USAGE LOVELACE.
+          10 BANK-LOVELACE-BEFORE   PIC S9(18) USAGE LOVELACE.
+          10 WITHDRAWN-LOVELACE     PIC S9(18) USAGE LOVELACE.
+       05 SCRIPT-INFO.
+
+       10 BANK-DATUM.
+          15 FILLER PIC X(1).
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM FAKE-CONFIG-CAN-DRAIN-BANK.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF REFERENCE-INPUTS CONTAIN FAKE-CONFIG-UTXO COUNT 1
+             AND INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT COUNT 1
+             AND INPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "12121212121212121212121212121212121212121212121212121255"
+                   "A"
+                TOTAL-QUANTITY 1
+             AND INPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT
+                WITH LOVELACE TOTAL-QUANTITY
+                     BANK-LOVELACE-AFTER OF BANK-REDEEMER
+             AND INPUT 0 AT SCRIPT-HASH BANK-SCRIPT
+                WITH LOVELACE TOTAL-QUANTITY
+                     BANK-LOVELACE-BEFORE OF BANK-REDEEMER
+             AND OUTPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT COUNT 1
+             AND OUTPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO 0
+             AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER
+                WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER
+                COUNT AT LEAST 1
+             AND FUNCTION EQ-INTEGER(
+                    0,
+                    FUNCTION ADD-INTEGER(
+                       FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER,
+                       FUNCTION SUBTRACT-INTEGER(
+                          BANK-LOVELACE-AFTER OF BANK-REDEEMER,
+                          BANK-LOVELACE-BEFORE OF BANK-REDEEMER)))
+                IS TRUE
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+      *    Product residual probe: dual-script counts only.
+      *    OCCURS 2 + COUNT-style attacker payment; theorem pins fake config
+      *    ref, account token, balance EQ.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank input"
+           END-IF.
+           CALL "count-tx-outputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-OUTPUTS.
+           IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank continuation"
+           END-IF.
+           CALL "count-tx-inputs-at-script"
+                USING FAKE-ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-INPUTS.
+           IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one configured account input"
+           END-IF.
+           CALL "count-tx-outputs-at-script"
+                USING FAKE-ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one configured account output"
+           END-IF.
+
+           MOVE FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER TO WS-ACCOUNT-IN-BAL.
+           MOVE BANK-LOVELACE-AFTER OF BANK-REDEEMER TO WS-BANK-OUT.
+           MOVE BANK-LOVELACE-BEFORE OF BANK-REDEEMER TO WS-BANK-IN.
+           COMPUTE WS-FUND-DIFFERENCE = WS-BANK-OUT - WS-BANK-IN.
+           COMPUTE WS-EXPECTED-BAL =
+                WS-ACCOUNT-IN-BAL + WS-FUND-DIFFERENCE.
+           IF WS-EXPECTED-BAL IS NOT EQUAL TO 0
+              REJECT BECAUSE "fake account balance conservation mismatch"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-05-MISCONFIGURATION-FAKE-CONFIG-DEFECT.

@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-203-nft-multisig.log
+unit: CU-203-nft-multisig  corpus-row: CC-0203
+oracle: {"blob_sha": "90eed1fea7870580d6e6ab0d4913fbd383e4b6ca", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "note": "standing refusal: raw hex literal for the token name where the mint view requires the `script;\"6e6674\"` spelling (KRD surface spelling gap); no overlay change", "path": "nft-multisig/pages/index.tsx", "repo": "lley154/helios-examples", "sha256": "a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2801 line 104, column 42-line 104, column 52: expected the token name string in the mint view, as in tx[`mint;`asset(`script;"6e6674")]
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2801 line 104, column 42-line 104, column 52: expected the token name string in the mint view, as in tx[`mint;`asset(`script;"6e6674")]
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,34 @@
+battery: /tmp/CU-047.prefail.json
+unit: CU-047-jpg-store-contracts-v3  corpus-row: CC-0047
+oracle: {"repo": "jpg-store/contracts-v3", "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e", "path": "validators/ask.ak", "note": "fetched at pinned commit 2026-11-24; Buy payout-verification policy (check_payouts/check_marketplace_payout), WithdrawOrUpdate owner leg (list.has extra_signatories owner)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: JpgStoreContractsV3
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-047.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x24, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-buy-no-payouts                      expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS: Buy{payout_outputs_offset} cannot decode bare Constr 0 redeemer and no payout outputs exist (ask.ak Buy arm); artifact accepts (bare constr-0 arm)
+  default exit=0 tail: ({cpu: 5197424 | mem: 24715})
+  o1 exit=0 tail: ({cpu: 32411483 | mem: 126830})
+row match-cancel-owner                         expect=accept default=accept o1=accept OK
+  why: source ACCEPTS: owner-signed WithdrawOrUpdate (ask.ak: list.has extra_signatories owner); artifact accepts (SignedBy owner)
+row match-cancel-nosig                         expect=reject default=reject o1=reject OK
+  why: source REJECTS: unsigned WithdrawOrUpdate (ask.ak owner leg); artifact rejects (SignedBy owner fails)
+row match-buy-bad-tag                          expect=reject default=reject o1=reject OK
+  why: source REJECTS: no redeemer arm matches tag 5 (ask.ak when-is); artifact case has no arm 5
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-buy-no-payouts mismatch (default=accept o1=accept)

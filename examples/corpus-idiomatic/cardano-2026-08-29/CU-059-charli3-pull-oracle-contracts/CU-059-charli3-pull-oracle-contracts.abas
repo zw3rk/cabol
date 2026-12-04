@@ -1,0 +1,263 @@
+' RECORDED GAP (lane 99 r24): aggregation/payout/governance need input/output/reference scans, value identity + multisig median legs (oracle.ak:228-532); the surface refuses the projection below.
+' unit-id: CU-059-charli3-pull-oracle-contracts
+' corpus-row: CC-0059
+' source-repo: https://github.com/Charli3-Official/charli3-pull-oracle-contracts
+' source-commit: b5e1ecdefc6e3aae324d59898884bcab7d6e0335
+' source-path: validators/oracle.ak
+' source-sha256: 4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470
+' license: AGPL-3.0-only
+' purpose: spending/minting (dual-purpose; built as spending; the minting policy oracle_nfts is a recorded purpose gap)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0059-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' Charli3 pull oracle (Charli3-Official/charli3-pull-oracle-contracts,
+' validators/oracle.ak; "(:N)" below is that pinned file unless
+' another path is given). The file carries two parameterized
+' validators (file header :1-4): the minting policy oracle_nfts
+' (:51-207) over MintingRedeemer (core/redeemer.ak:7-11),
+' parameterized by NftsConfiguration (core/datum.ak:66-73) -- the
+' one-time policy for CoreSettings and RewardAccount NFTs and the
+' scaling policy for RewardTransport/AggState, one policy id per
+' ticker; and the main spending validator oracle_manager (:209-541)
+' over OracleRedeemer (core/redeemer.ak:35-42), parameterized by
+' OracleConfiguration (core/datum.ak:81-90). The manager's three
+' datum states -- AggState / OracleSettings / RewardAccount
+' (core/datum.ak:55-59) -- are each bound to a protocol NFT of one
+' policy id discovered from the spent value by token name
+' (:234-241, services/protocol_token.ak:11-28); the spent input
+' also yields the script's own hash from its payment credential
+' (:228-230).
+'
+' Owed policy, by redeemer leg (spending validator oracle_manager;
+' the source selects on (redeemer, in_datum) pairs, :250 -- the
+' datum half of the pair is unobservable here):
+'
+' - OdvAggregateMsg over an AggState datum (:252-265): the refresh
+'   leg -- exactly one output at this script carrying the aggstate
+'   NFT (:253-254); exactly one RewardAccount input spent with an
+'   OdvAggregate redeemer
+'   (spends_one_account_utxo_for_aggregation, core/checks.ak:79-94);
+'   the stored price expired (is_aggstate_expired,
+'   core/checks.ak:349-361 -- the whole validity range entirely
+'   after the datum's time_expiration price-map index 2); and
+'   strict utxo value conservation (:263).
+'
+' - OdvAggregate(message) over a RewardAccount datum (:266-353):
+'   the on-demand validation leg -- core settings from a reference
+'   input (:267-268); the account output datum and value
+'   (:270-276); message ordering and node count
+'   (validate_message_and_count_nodes, core/checks.ak:557-583,
+'   fail @"E5" on disorder); median of the node feeds
+'   (core/consensus.ak:10-22); a fresh AggState output whose
+'   price_map pins price = median, time_creation = current_time,
+'   time_expiration = current_time + aggregation_liveness_period
+'   (:284-305), current_time being the validity-range midpoint
+'   under the datum's time_uncertainty_aggregation
+'   (services/time.ak:11-25); oracle not paused (:316, is paused
+'   iff pause_period_started_at is set, core/datum.ak:152-154);
+'   collected fee at least the minimum -- node_fee * node_count +
+'   platform_fee over reward prices possibly converted through a
+'   rate-NFT reference datum (:317-321, convert_reward_prices and
+'   calculate_minimum_fee_amount, core/checks.ak:363-410); node
+'   multisig -- every message key an allowed node, signed, all
+'   distinct, at least required_node_signatures_count of them
+'   (:322-328, check_nodes_multisig, core/multisig.ak:4-52); the
+'   utxo size safety buffer (:329-332); reward distribution with
+'   IQR / median-divergency outlier fencing (:333-343,
+'   core/consensus.ak:31-61); and exactly one AggState input spent
+'   with an OdvAggregateMsg redeemer (:344-350).
+'
+' - RedeemRewards{collector, corresponding_out_ix} over a
+'   RewardAccount datum (:354-397): reward collection -- the
+'   in-to-out account mapping (check_reward_accounts_in_to_out_mapping,
+'   core/checks.ak:261); the output at index corresponding_out_ix
+'   (:373); PlatformCollect pays the platform its recorded fee and
+'   is platform-NFT authorized (:376-383); NodeCollect pays the
+'   signing node its recorded reward -- find_node_by_signature
+'   (core/checks.ak:634-642) requires the lead signatory to be a
+'   key in the datum's nodes_to_rewards (:384-395).
+'
+' - ManageSettings(action) over an OracleSettings datum
+'   (:399-473): governance. RemoveOracle (:401-418) requires the
+'   platform NFT round-trip (auth_by_nft,
+'   services/nft_based_auth.ak:7-34 -- an input and an output at
+'   the same address carrying the same NFT quantities), no
+'   own-NFT outputs, and the validity range entirely after
+'   pause_period_started_at + pause_period_length (:402-411).
+'   Every other action (:419-472) requires a same-script
+'   core-settings output (:420-421), the platform NFT round-trip,
+'   and utxo value conservation, then per action:
+'   UpdateSettings pins the node list and pause state and
+'   re-validates the settings form (:426-434,
+'   check_settings_sanity :585-596 and validate_settings_form
+'   :598-623); AddNodes / DelNodes check the node-list update
+'   (:435-444, check_nodes_update, core/checks.ak:752); PauseOracle
+'   strictly conserves value, freezes the settings
+'   (check_pause_does_not_change_settings, core/checks.ak:625-632),
+'   requires the oracle currently unpaused, and stamps
+'   pause_period_started_at with the uncertainty-bounded current
+'   time (:445-459); ResumeOracle mirrors it, requiring paused ->
+'   unpaused (:460-469); any other action fails (:470).
+'
+' - ScaleDown over a RewardAccount (:476-496) or an AggState
+'   (:497-501) datum: the burn leg -- platform-NFT authorized, no
+'   own-NFT outputs, and the account empty or past the dismissing
+'   period (validate_dismissing_period, core/checks.ak:826-837 --
+'   the whole validity range entirely after last_update_time +
+'   reward_dismissing_period_length) / the aggstate expired.
+'
+' - DismissRewards over a RewardAccount (:503-532): turns reward
+'   transports into empty accounts -- all matching script inputs
+'   counted (count_dismissed_reward_accounts, core/checks.ak:235),
+'   empty outputs matching with the safety buffer, platform-NFT
+'   authorized, and the dismissing period elapsed.
+'
+' - Any other (redeemer, datum) pairing fails @"E3" (:534); a
+'   non-spend invocation of the validator fails @"E2" (:538-540).
+'
+' The minting validator oracle_nfts -- the recorded purpose gap --
+' owes, over MintingRedeemer: MintToken (:65-107) mints exactly one
+' core-settings NFT, consumes the fixed utxo_ref input (:72-76),
+' produces one CoreSettings output at the oracle script
+' (:77-82), mints positive reward-account and aggstate deltas
+' (:84-86), requires empty account/aggstate outputs with the
+' safety buffer (:87-99), the platform NFT round-trip (:100-104),
+' and validate_settings_form on the initial settings (:105).
+' ScaleToken (:108-188) never touches the core NFT (:109) and
+' splits per token into a positive arm (core settings from a
+' reference input, not paused, platform authorization, empty
+' outputs) and a negative arm that must burn by spending matching
+' script inputs with the ScaleDown redeemer
+' (spends_protocol_nft_inputs, core/checks.ak:32-58). BurnToken
+' (:189-200) mints exactly -1 core NFT and requires a RemoveOracle
+' spend of the core utxo (:193-199). A non-mint invocation fails
+' @"E1" (:204-206).
+'
+' None of that policy is expressible on this surface. There is no
+' transaction input, output, reference-input, mint-field or
+' redeemer-map access; no value or NFT lookup by policy id and
+' token name; no address, credential or script-hash identity (the
+' source derives own_hash from the spent input's payment
+' credential, :228-230, and compares output addresses, :29);
+' no Option handling; no list iteration, indexing or ordering (probe ABA-13-foreach.abas)
+' check; no ordering/median over lists (Int arithmetic incl. / spells per probe ABA-20-let-arith.abas; median, IQR fences, fee-rate
+' conversion); no byte-string ordering or key-hash comparison beyond CONST equality (literals spell per probes ABA-16-const-bytes.abas, ABA-20-keyhash-eq.abas); and of
+' the validity range only Ctx.ValidityStart is exposed, while
+' every source time fence here is a whole-range entirely-after
+' test over a datum-carried time plus a configuration length
+' (ABA-08, ABA-13, ABA-20 gap table). Redeemer access is bare
+' SELECT CASE constructor selection (ABA-12, ABA-20), so the
+' ManageSettings payload (which action), the RedeemRewards payload
+' (who collects, which output index) and the OdvAggregate message
+' are unreadable, and the (redeemer, datum) pairing that selects
+' the source's legs cannot be spelled -- each arm below rejects (probe ABA-20-recursion.abas)
+' for every datum variant. Signer membership in Ctx.Signers is the
+' one membership form this surface has (ABA-15), but neither
+' source signer leg can use it: the multisig needs a threshold
+' count over the core datum's node list (:322-328), and NodeCollect
+' needs a signatory found among the datum's nodes_to_rewards keys
+' (:384-395) -- an exists-quantifier over datum keys no locked
+' form provides; spelling any weaker signer gate would loosen the
+' source, so none is invented. As written every leg therefore ends in
+' REJECT (ABA-22 rung b) rather than authorize an unverified
+' aggregation, payout, settings change or burn; the ladder keeps the
+' source's redeemer discrimination, and any (redeemer, datum)
+' mispairing is covered by the same rejects plus CASE ELSE (@"E3").
+'
+' The nfts_config and oracle_conf parameters (the anchor utxo_ref,
+' the oracle script hash, the platform auth NFT, the pause and
+' dismissing period lengths, the fee token) cannot be carried:
+' this surface has no parameter construct and no sanctioned constant-literal spelling (bounded-scan PARAMETERs spell per probe ABA-13-foreach-ok.abas)
+' (ABA-16, FAM-2, ABA-24), and
+' relocating deployment-time configuration into a spender-supplied
+' datum would move trusted protocol selection into transaction
+' data, changing the policy -- they are recorded, not relocated
+' (CU-060 precedent).
+'
+' Schema note: no USES module is declared. The source's spending
+' datum OracleDatum (core/datum.ak:55-59) is a three-constructor
+' sum -- AggState(PriceData), OracleSettings(OracleSettingsDatum),
+' RewardAccount(RewardAccountDatum) -- whose discrimination selects
+' the source's legs and none of whose variants is record-shaped in
+' a way a stand-in schema could carry; no schema module resolves at
+' this base (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no module carries this datum),
+' and since every arm below rejects without datum tests, the datum stays undecoded as a
+' typed record, so a stand-in module would fabricate a construct
+' with no source counterpart (ABA-03; CU-142/CU-060 posture).
+'
+' Recorded gap: the unit ships no artifact (check refuses at line 216),
+' so nothing is accepted, rejected, or fail-closed by it. The source
+' accepts a spending execution exactly when the selected (redeemer,
+' datum) leg's checks above all hold, and a minting execution exactly
+' when the MintToken / ScaleToken / BurnToken gates hold. On any shared
+' spending input the source accepts strictly more; MINTING CONTEXT pins spell per probe ABA-20-minting-own.abas but cover no minting leg here, so this file has no
+' minting boundary at all. Nothing here may be deployed in the
+' source's place.
+
+CONTRACT FamilyCharli3PullOracle
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (OracleRedeemer, redeemer.ak 21-29: OdvAggregate = Constr 0,
+' OdvAggregateMsg = Constr 1, RedeemRewards = Constr 2,
+' ManageSettings = Constr 3, ScaleDown = Constr 4,
+' DismissRewards = Constr 5). Arm bodies unchanged.
+TYPE OdvAggregate AS CONSTR 0 ()
+TYPE OdvAggregateMsg AS CONSTR 1 ()
+TYPE RedeemRewards AS CONSTR 2 ()
+TYPE ManageSettings AS CONSTR 3 ()
+TYPE ScaleDown AS CONSTR 4 ()
+TYPE DismissRewards AS CONSTR 5 ()
+
+VALIDATOR OracleManager
+    SPENDING CONTEXT Ctx
+    DIM OracleInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 216 above;
+    ' the input/output/reference-scan, value-identity and multisig-median
+    ' gaps need a source guard per the line-1 comment.
+
+    SELECT CASE REDEEMER
+        CASE OdvAggregateMsg
+            ' The AggState refresh leg (:252-265): expiry test,
+            ' paired RewardAccount spend and strict value
+            ' conservation are unverifiable here (see header).
+            REJECT "aggstate refresh cannot be verified"
+        CASE OdvAggregate
+            ' The on-demand validation leg (:266-353): node
+            ' multisig, median/consensus pricing, the fee floor
+            ' and the fresh AggState output pins are unverifiable
+            ' here (see header).
+            REJECT "odv aggregation cannot be verified"
+        CASE RedeemRewards
+            ' Reward collection (:354-397): the collector payload
+            ' (platform or node) and the reward payout checks are
+            ' unverifiable here (see header).
+            REJECT "reward collection cannot be verified"
+        CASE ManageSettings
+            ' Governance (:399-473): the action payload selects
+            ' RemoveOracle / UpdateSettings / AddNodes / DelNodes /
+            ' PauseOracle / ResumeOracle; the platform
+            ' authorization, value conservation and every
+            ' per-action pin are unverifiable here (see header).
+            REJECT "settings management cannot be verified"
+        CASE ScaleDown
+            ' The burn leg (:476-501): platform authorization,
+            ' no-own-NFT-outputs and the expiry / dismissing-period
+            ' gates are unverifiable here (see header).
+            REJECT "scale-down burn cannot be verified"
+        CASE DismissRewards
+            ' Reward dismissal (:503-532): input counting, empty
+            ' outputs, authorization and the dismissing period are
+            ' unverifiable here (see header).
+            REJECT "reward dismissal cannot be verified"
+        CASE ELSE
+            ' The source fails @"E3" on any other (redeemer, datum)
+' pairing (:534); the typed redeemer adds nothing beyond these
+            ' variants (core/redeemer.ak:35-42).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

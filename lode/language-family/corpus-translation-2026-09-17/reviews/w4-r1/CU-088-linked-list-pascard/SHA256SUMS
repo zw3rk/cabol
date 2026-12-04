@@ -1,0 +1,9 @@
+20682fae647e992a13ebe1465a79ee1f380334a386c30e3671cbc3885944d47e  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.pascard
+64f6ba1f1110faaaf5d888ea83e3e5e96b02f927f2540e1ffb5460cdd024ece2  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/SOURCE.md
+16a4e96f506e3f5f5a5927054569dad6f40a40b789e65572230afb546f94fd63  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/LIMITATIONS.md
+319e3b9982822c5e6122dc0a17d07562f31a1b66ab5242feaacc41f644710780  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/VERIFICATION.md
+987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/linked-list.ak
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f  examples/family/contracts/FC00-always-accept/pascard/port.pascard

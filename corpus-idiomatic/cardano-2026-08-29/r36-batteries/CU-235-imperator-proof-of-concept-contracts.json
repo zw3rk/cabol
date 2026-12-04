@@ -1,0 +1,122 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0235",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "2eabd2520c7840f3add29e6e6ec23ad21386348f",
+  "commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2",
+  "note": "PlutusScriptV1 3-arg program (datum, redeemer, ctx); single beneficiary-signature gate; validator.imp twin is the readable policy source",
+  "path": "examples/validator/validator.pluto",
+  "repo": "OpShin/imperator",
+  "sha256": "177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073",
+  "source_lines": {
+   "validator.pluto": 40
+  }
+ },
+ "purpose": "spending",
+ "reason": "single beneficiary-signature gate on the bare key-hash datum (validator.imp:6-16)",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]))",
+   "artifact": "accept",
+   "encoder": "datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)",
+   "expect": "accept",
+   "name": "accept-bare-key-signer",
+   "why": "bare B A datum, A signs: sig ==d pkh counted, valid_sigs=1; validator.imp:6-16 (orig_eval_v1=accept)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]))",
+   "artifact": "accept",
+   "encoder": "datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)",
+   "expect": "accept",
+   "name": "accept-bare-key-cosigned",
+   "why": "bare B A datum, X and A sign: one ==d match suffices; validator.imp:6-16 (orig_eval_v1=accept)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]))",
+   "artifact": "reject",
+   "encoder": "datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)",
+   "expect": "reject",
+   "name": "reject-bare-key-stranger",
+   "why": "bare B A datum, X signs: no match, valid_sigs <i 1; validator.imp:13-16 (orig_eval_v1=reject)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]))",
+   "artifact": "reject",
+   "encoder": "datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)",
+   "expect": "reject",
+   "name": "reject-bare-key-unsigned",
+   "why": "bare B A datum, nobody signs: valid_sigs=0; validator.imp:13-16 (orig_eval_v1=reject)",
+   "datum_shape": {
+    "tag": "B",
+    "fields": []
+   }
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)",
+   "expect": "reject",
+   "name": "reject-record-datum-signer",
+   "why": "record Constr 0 [B A] datum, A signs: Constr ==d bytes is False; validator.imp:8 -> :13-16 (orig_eval_v1=reject)",
+   "non_wire": "constr-instead-of-bare; validator.imp:1-5"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+   "artifact": "reject",
+   "datum_shape": {
+    "fields": [
+     "B"
+    ],
+    "tag": 0
+   },
+   "encoder": "datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)",
+   "expect": "reject",
+   "name": "reject-record-datum-stranger",
+   "why": "record Constr 0 [B A] datum, X signs: no ==d match; validator.imp:13-16 (orig_eval_v1=reject)",
+   "non_wire": "constr-instead-of-bare; validator.imp:1-5"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [I 7], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 13800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 1 [I 20000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [(Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0]], Constr 0 [])], Map [], B #3333333333333333333333333333333333333333333333333333333333333333, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [I 7]]]))",
+   "artifact": "reject",
+   "encoder": "datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)",
+   "expect": "reject",
+   "name": "reject-int-datum-signer",
+   "why": "int I 7 datum, A signs: Int ==d bytes is False; validator.imp:6-16 (orig_eval_v1=reject)",
+   "datum_shape": {
+    "tag": "I",
+    "fields": []
+   },
+   "non_wire": "bare-kind; validator.imp:1-5"
+  }
+ ],
+ "unit": "CU-235-imperator-proof-of-concept-contracts",
+ "wire": {
+  "cite": "validator.imp:1-5",
+  "shapes": [
+   {
+    "tag": "B",
+    "fields": []
+   }
+  ]
+ }
+}

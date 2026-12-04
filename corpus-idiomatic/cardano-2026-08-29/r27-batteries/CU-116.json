@@ -1,0 +1,16 @@
+{
+ "unit": "CU-116-muesliswap-on-chain-token-verification",
+ "corpus_row": "CC-0116",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.pascard",
+ "oracle": {
+  "repo": "MuesliSwapTeam/onchain-token-verification",
+  "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7",
+  "path": "onchain_token_verification/contracts/token_trust.py",
+  "note": "ORACLE FETCH FAILED (upstream repo gone, 404 at pin and branches); derived from SOURCE.md + header quotes: spend revocation needs datum.signer signature (:21-23) plus per-output trusted-token loop (:28-48); README:49 signer-gate"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'TrustedTokensReturnToContractOrBurn'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous (fail-closed nobody rejects every source-shaped input incl source-accepts); located refusal, no artifact ships"
+}

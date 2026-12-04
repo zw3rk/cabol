@@ -1,0 +1,511 @@
+{
+  "format": "cabol-midnight-measured-compile-phase-analysis",
+  "version": 1,
+  "scope": "Preparatory analysis of the two completed PUBLIC canonical records and unchanged static timer definitions only. No new measurements, builds, optimization, code/test changes, private/cache/profiler reads, live-log reads, or model dispatch.",
+  "unitsAndOrder": "All numeric timing pairs are elapsed seconds [baseline, candidate]; inclusive unless explicitly named as an arithmetic remainder. Row intervals are zero-based and inclusive.",
+  "evidence": [
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-baseline-measured.json",
+      "sha256": "e8b8ee7566fe4494ecf17336b24fa41299f2acc948e1af5c80c1ecdaee960c6c",
+      "sourceHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "binaryBuildHead": null,
+      "candidateEvidenceHead": null,
+      "startedUtc": "2026-10-04T05:43:29.964633+00:00",
+      "fiveMinuteLoadStartEnd": [
+        36.0849609375,
+        27.4658203125
+      ],
+      "wallSeconds": 507.908231,
+      "exitCode": 1,
+      "status": "completed-failclosed",
+      "timingRows": 220
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-candidate-measured.json",
+      "sha256": "3fe13295f68c7c7153d5138026b0571947f41865068017e673d99f6ecbbce62a",
+      "sourceHead": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "binaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+      "candidateEvidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+      "startedUtc": "2026-10-04T08:01:27.228688+00:00",
+      "fiveMinuteLoadStartEnd": [
+        25.06884765625,
+        21.5458984375
+      ],
+      "wallSeconds": 312.843257,
+      "exitCode": 1,
+      "status": "completed-failclosed",
+      "timingRows": 220
+    }
+  ],
+  "sourceDefinitions": {
+    "revision": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "checkedControllerHead": "b33f44e8a88d14ea00ce484f8259eb6901ba8195",
+    "files": [
+      "src/midnight/phase_timings.ml",
+      "src/midnight/phase_timings.mli",
+      "src/midnight/backend.ml",
+      "src/midnight/midnight_js_package.ml",
+      "src/cabol.ml"
+    ],
+    "verification": "git diff --stat found no changes in these five files from baseline sourceHead to candidate sourceHead or candidate sourceHead to checkedControllerHead; git diff found no working-tree changes in those files.",
+    "timerSemantics": "src/midnight/phase_timings.ml:54,107-127 and phase_timings.mli:1-28: exact CABOL_MIDNIGHT_PHASE_TIMINGS=1 enables timers; elapsed uses Unix.gettimeofday (not CPU or monotonic); rounded to six decimals, negative deltas clamp to zero; stderr completion events only; ok means the body returned, not proof or readiness; a killed unfinished scope need not emit a row.",
+    "parents": [
+      {
+        "source": "src/midnight/backend.ml:16993-17006",
+        "phases": {
+          "compile": [
+            458.069772,
+            304.6455
+          ],
+          "frontend-validation": [
+            6.9e-05,
+            3.1e-05
+          ],
+          "lower": [
+            0.008803,
+            0.012967
+          ],
+          "compile-ir": [
+            458.057565,
+            304.632242
+          ]
+        }
+      },
+      {
+        "source": "src/midnight/backend.ml:16419-16981",
+        "phases": {
+          "compile-ir": [
+            458.057565,
+            304.632242
+          ]
+        }
+      },
+      {
+        "source": "src/midnight/backend.ml:16907-16980",
+        "phases": {
+          "package-prepare": [
+            7.170399,
+            6.251416
+          ],
+          "exec-ir": [
+            6.11681,
+            6.123644
+          ],
+          "package": [
+            1.050366,
+            0.123632
+          ]
+        }
+      },
+      {
+        "source": "src/midnight/midnight_js_package.ml:861-1000",
+        "phases": {
+          "package": [
+            1.050366,
+            0.123632
+          ]
+        }
+      },
+      {
+        "source": "src/cabol.ml:203-205; after backend compile returns at 194-199",
+        "phases": {
+          "legacy-summary": [
+            49.228467,
+            7.697591
+          ]
+        }
+      }
+    ]
+  },
+  "recordChecks": {
+    "orderedLabelStatusSequenceIdentical": true,
+    "all220RowsOkInBoth": true,
+    "publicArtifactMapsIdentical": true,
+    "artifactCount": 33,
+    "artifactBytes": 783017571,
+    "limit": "Artifact identity here is a comparison of the two public record maps; no output artifacts were opened or rehashed. Parent supplied independent acceptance 55fede531; this analysis does not replace that review."
+  },
+  "largestCandidateCompileIrScopes": [
+    {
+      "label": "proof-index",
+      "inclusiveSeconds": [
+        46.181525,
+        43.377154
+      ],
+      "instrumentedSource": "src/midnight/backend.ml:16890-16898",
+      "body": "proof_artifact_index, including nested artifact-md5 scopes"
+    },
+    {
+      "label": "raw-artifact",
+      "inclusiveSeconds": [
+        54.010545,
+        41.954047
+      ],
+      "instrumentedSource": "src/midnight/backend.ml:16522",
+      "body": "Direct_zkir_raw_artifact.render ir"
+    },
+    {
+      "label": "official-text",
+      "inclusiveSeconds": [
+        34.920084,
+        30.458325
+      ],
+      "instrumentedSource": "src/midnight/backend.ml:16509-16510",
+      "body": "Direct_zkir_emit.render_official_text ?official_serializer_pin ir"
+    },
+    {
+      "label": "emitter",
+      "inclusiveSeconds": [
+        42.743777,
+        25.140798
+      ],
+      "instrumentedSource": "src/midnight/backend.ml:16503",
+      "body": "Direct_zkir_emit.render ir"
+    },
+    {
+      "label": "manifest",
+      "inclusiveSeconds": [
+        29.048733,
+        24.321382
+      ],
+      "instrumentedSource": "src/midnight/backend.ml:16880-16887",
+      "body": "artifact_manifest, including nested artifact-md5 scopes"
+    },
+    {
+      "label": "comparison",
+      "inclusiveSeconds": [
+        13.014412,
+        22.237468
+      ],
+      "instrumentedSource": "src/midnight/backend.ml:16648-16677",
+      "body": "Direct_zkir_comparison.to_yojson_from_artifacts followed by Midnight_ir.pp_json; invoked at 16871-16872"
+    }
+  ],
+  "nonOverlappingCompileAccounting": {
+    "directCoarseScopes": {
+      "compact": [
+        0.046753,
+        0.028441
+      ],
+      "abi": [
+        0.194282,
+        0.053157
+      ],
+      "plan": [
+        15.443944,
+        6.976124
+      ],
+      "boundary": [
+        0.004671,
+        0.005388
+      ],
+      "draft": [
+        28.740946,
+        8.177227
+      ],
+      "wire-program": [
+        38.647178,
+        8.402366
+      ],
+      "encoder-input": [
+        38.581614,
+        8.036126
+      ],
+      "emitter": [
+        42.743777,
+        25.140798
+      ],
+      "emitter-map": [
+        24.362878,
+        10.216639
+      ],
+      "official-text": [
+        34.920084,
+        30.458325
+      ],
+      "raw-preview": [
+        12.97579,
+        12.024363
+      ],
+      "raw-encoder": [
+        15.945829,
+        13.493498
+      ],
+      "raw-text": [
+        15.528108,
+        14.545282
+      ],
+      "raw-artifact": [
+        54.010545,
+        41.954047
+      ],
+      "artifact-parse": [
+        16.769011,
+        11.162182
+      ],
+      "sidecars": [
+        12.181952,
+        8.119471
+      ],
+      "initial-writes": [
+        10.308037,
+        7.881195
+      ],
+      "toolchain": [
+        0.0,
+        0.0
+      ],
+      "serializer-validation": [
+        8.9e-05,
+        9.2e-05
+      ],
+      "serializer-promotion": [
+        6e-06,
+        6e-06
+      ],
+      "proof-lifecycle": [
+        0.0,
+        0.0
+      ],
+      "proof-preflight": [
+        0.003142,
+        0.001059
+      ],
+      "proof-replay": [
+        0.0,
+        7e-06
+      ],
+      "digest-binding": [
+        8.4e-05,
+        0.000104
+      ],
+      "final-writes": [
+        0.320282,
+        0.214776
+      ],
+      "comparison": [
+        13.014412,
+        22.237468
+      ],
+      "comparison-write": [
+        0.649207,
+        0.815825
+      ],
+      "manifest": [
+        29.048733,
+        24.321382
+      ],
+      "proof-index": [
+        46.181525,
+        43.377154
+      ],
+      "manifest-writes": [
+        0.005274,
+        0.010332
+      ],
+      "package-prepare": [
+        7.170399,
+        6.251416
+      ]
+    },
+    "sourceMap": {
+      "compact,abi": "src/midnight/backend.ml:16426-16430",
+      "plan,boundary,draft,wire-program,encoder-input,emitter,emitter-map,official-text,raw-preview,raw-encoder,raw-text,raw-artifact": "src/midnight/backend.ml:16488-16522, in the listed order",
+      "artifact-parse": "src/midnight/backend.ml:16525-16558: 12 successive sibling invocations, rows 16-27; summed once",
+      "sidecars": "src/midnight/backend.ml:16561-16568",
+      "initial-writes": "src/midnight/backend.ml:16570-16623",
+      "toolchain": "src/midnight/backend.ml:16627-16635",
+      "serializer-validation": "src/midnight/backend.ml:16731-16736",
+      "serializer-promotion": "src/midnight/backend.ml:16739-16744",
+      "proof-lifecycle": "src/midnight/backend.ml:16747-16758",
+      "proof-preflight": "src/midnight/backend.ml:16764-16771",
+      "proof-replay": "src/midnight/backend.ml:16794-16807",
+      "digest-binding": "src/midnight/backend.ml:16810-16812",
+      "final-writes": "src/midnight/backend.ml:16849-16870",
+      "comparison-write": "src/midnight/backend.ml:16874-16875",
+      "manifest-writes": "src/midnight/backend.ml:16900-16902"
+    },
+    "directCoarseInvocationCount": 42,
+    "directCoarseSumSeconds": [
+      457.798552,
+      303.90425
+    ],
+    "compileIrRemainderSeconds": [
+      0.259013,
+      0.727992
+    ],
+    "compileOutsideFrontendLowerCompileIrRemainderSeconds": [
+      0.003335,
+      0.00026
+    ],
+    "largestSixSumSeconds": [
+      219.919076,
+      187.489174
+    ],
+    "largestSixCandidatePercentOfCompileIr": 61.5461,
+    "rule": "Sum sibling coarse scopes once. Do not add compile-ir to compile, or digest/package descendants to their coarse parents. Remainders are elapsed differences that include unwrapped work, timer reporting overhead and rounding; they are not measured CPU work."
+  },
+  "nestedScopes": {
+    "artifact-md5": {
+      "source": "src/midnight/backend.ml:630-631 wraps Digest.file only; stat and Digest.to_hex lie outside this timer.",
+      "manifest": {
+        "rows": [
+          44,
+          114
+        ],
+        "invocations": 71,
+        "seconds": [
+          8.71873,
+          7.857272
+        ],
+        "parentRemainderSeconds": [
+          20.330003,
+          16.46411
+        ]
+      },
+      "proof-index": {
+        "rows": [
+          116,
+          163
+        ],
+        "invocations": 48,
+        "seconds": [
+          5.464668,
+          4.552102
+        ],
+        "parentRemainderSeconds": [
+          40.716857,
+          38.825052
+        ]
+      },
+      "all119Seconds": [
+        14.183398,
+        12.409374
+      ],
+      "interpretation": "Completion order and the sequential manifest/proof-index source scopes place these rows inside their respective parents. MD5 totals are included, not additional elapsed time. Counts describe rows, not an optimization argument."
+    },
+    "file-sha256": {
+      "source": "src/midnight/backend.ml:642-649: read/open/close and subsequent SHA-256 are siblings.",
+      "final-writes": {
+        "rows": [
+          37,
+          40
+        ],
+        "pairs": 2,
+        "readSeconds": [
+          0.003671,
+          0.007486
+        ],
+        "hashSeconds": [
+          0.137,
+          0.016141
+        ],
+        "parentInclusiveSeconds": [
+          0.320282,
+          0.214776
+        ]
+      },
+      "legacy-summary": {
+        "rows": [
+          179,
+          218
+        ],
+        "pairs": 20,
+        "readSeconds": [
+          2.230761,
+          2.777304
+        ],
+        "hashSeconds": [
+          46.946529,
+          4.891237
+        ],
+        "parentInclusiveSeconds": [
+          49.228467,
+          7.697591
+        ]
+      },
+      "interpretation": "The accepted summary SHA-256 observation is separate from compile. Summary hash scopes changed from 46.946529 to 4.891237 seconds; this does not attribute the compile delta."
+    },
+    "package-prepare": {
+      "source": "src/midnight/backend.ml:16907-16980; exec-ir specifically at 16980",
+      "inclusiveSeconds": [
+        7.170399,
+        6.251416
+      ],
+      "execIrSeconds": [
+        6.11681,
+        6.123644
+      ],
+      "packageSeconds": [
+        1.050366,
+        0.123632
+      ],
+      "parentRemainderSeconds": [
+        0.003223,
+        0.00414
+      ]
+    },
+    "package": {
+      "source": "src/midnight/midnight_js_package.ml:868,881-883,886-889,892-895,898-943,997-1000",
+      "siblingSeconds": {
+        "package-exec-sha256": [
+          0.440396,
+          0.039035
+        ],
+        "package-assemble": [
+          0.09516,
+          0.042237
+        ],
+        "package-index-write": [
+          0.005391,
+          0.004157
+        ],
+        "package-index-sha256": [
+          0.502226,
+          0.03682
+        ],
+        "package-assets": [
+          3e-06,
+          5e-06
+        ],
+        "package-metadata-write": [
+          0.001016,
+          0.000454
+        ]
+      },
+      "directExecutorSha256Seconds": [
+        0.004209,
+        0.000213
+      ],
+      "assembleNestedExecutorSha256Seconds": [
+        0.001471,
+        0.000191
+      ],
+      "assembleNestedSource": "src/midnight/midnight_js_package.ml:733-736; already included in package-assemble",
+      "parentRemainderSeconds": [
+        0.001965,
+        0.000711
+      ]
+    },
+    "initial-writes": "Its 10.308037/7.881195 seconds includes initial IR and exec-IR rendering plus writes (backend.ml:16570-16623). The distinct exec-ir timer at 16980 covers package preparation. Neither timer isolates total file I/O.",
+    "proof-index-provisional": "No row in either record. The conditional scope at backend.ml:16778-16789 would include comparison; the single observed comparison at rows 42 is outside the final proof-index scope. Do not count a hypothetical provisional invocation."
+  },
+  "findingsAndLimits": [
+    "The six largest candidate coarse scopes account for 187.489174 of 304.632242 compile-ir seconds. This identifies observed elapsed scope concentration for this fixture only.",
+    "The recorded compile change is 458.069772 to 304.645500 seconds, a 153.424272-second reduction. It remains unattributed. This is one matched pair with different five-minute host loads, not causal evidence or a global speed claim.",
+    "The comparison scope increased from 13.014412 to 22.237468 seconds while several other scopes decreased. A single blanket explanation is not established by these measurements.",
+    "Candidate proof-index contains 4.552102 seconds of timed MD5 and 38.825052 seconds outside that child timer. Candidate manifest contains 7.857272 seconds of timed MD5 and 16.464110 seconds outside that child timer. These remainders are not root-cause assignments.",
+    "The raw-artifact, official-text and emitter scopes have no finer child timing rows here. Their elapsed times cannot distinguish rendering, traversal, serialization, CPU scheduling, allocation, cache or I/O causes.",
+    "No compile root-cause hypothesis or optimization is adopted. The supported next diagnostic question is whether a later timed-out fixture shows the same coarse elapsed distribution.",
+    "Both commands completed fail-closed with exit 1. Neither the timing ok rows nor exact artifact-map equality qualifies the required all21/fuel512 guard or proof readiness."
+  ],
+  "conditionalSmallestExistingMeasurement": {
+    "trigger": "Only if the required unchanged all21/fuel512 run subsequently times out.",
+    "existingSwitch": "CABOL_MIDNIGHT_PHASE_TIMINGS=1",
+    "proposal": "First inspect any completed public phase rows already captured for the failing fixture. If absent, the smallest new diagnostic is one reproduction of that exact fixture and compiler invocation with this default-off switch, retaining fuel512, its inputs and 900-second plus 30-second kill bound. Controller scheduling and authorization remain in force. This report launches nothing.",
+    "canResolve": "Which existing coarse compile scopes completed, their inclusive elapsed times, and whether a completed compile rather than post-compile work consumed the bounded run.",
+    "cannotResolve": "No entry events or guaranteed row for the unfinished scope; the last completed label cannot time the active scope. This flag cannot subdivide the large untimed bodies or establish CPU/allocation/cache/root-cause attribution.",
+    "releasePolicy": "Optional diagnosis only. Do not replace, narrow, raise the timeout of, or add a required release gate to the unchanged full21/fuel512 guard."
+  },
+  "validation": "Parsed both public JSON inputs; checked 220 ordered label/status rows per input, exact public artifact-map equality, non-overlapping sums with decimal arithmetic, and unchanged five-file instrumentation definitions. No runtime checks were executed."
+}

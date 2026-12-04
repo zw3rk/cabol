@@ -1,0 +1,113 @@
+/-! ## CABOL residual bridges: equation lemmas for @[irreducible] residual ops
+    (Opus C: unfold is allowed offline for prop_spec; Blaster Optimize still
+    sees them as opaque until rewritten.)
+-/
+
+open CekValue
+open PlutusCore.Data (Data)
+
+@[simp] theorem cabolContinueValue_eq (remaining : Nat) (stack : Stack) (value : CekValue) :
+    cabolContinueValue remaining stack value =
+      runSteps default (State.Return stack value) remaining := by
+  unfold cabolContinueValue; rfl
+
+@[simp] theorem cabolRunSymbolicIf_true (remaining : Nat) (stack : Stack)
+    (t f : CekValue) :
+    cabolRunSymbolicIf remaining stack true t f = cabolContinueValue remaining stack t := by
+  unfold cabolRunSymbolicIf; rfl
+
+@[simp] theorem cabolRunSymbolicIf_false (remaining : Nat) (stack : Stack)
+    (t f : CekValue) :
+    cabolRunSymbolicIf remaining stack false t f = cabolContinueValue remaining stack f := by
+  unfold cabolRunSymbolicIf; rfl
+
+@[simp] theorem cabolRunUnConstrDataResidual_constr (remaining : Nat) (stack : Stack)
+    (i : PlutusCore.Integer.Integer) (xs : List Data) :
+    cabolRunUnConstrDataResidual remaining stack (Data.Constr i xs) =
+      cabolContinueValue remaining stack
+        (CekValue.VCon (Const.Pair (Const.Integer i, Const.ConstDataList xs))) := by
+  unfold cabolRunUnConstrDataResidual; rfl
+
+@[simp] theorem cabolRunUnConstrDataResidual_map (remaining : Nat) (stack : Stack)
+    (xs : List (Data × Data)) :
+    cabolRunUnConstrDataResidual remaining stack (Data.Map xs) = State.Error := by
+  unfold cabolRunUnConstrDataResidual; rfl
+
+@[simp] theorem cabolRunUnMapDataResidual_map (remaining : Nat) (stack : Stack)
+    (xs : List (Data × Data)) :
+    cabolRunUnMapDataResidual remaining stack (Data.Map xs) =
+      cabolContinueValue remaining stack (CekValue.VCon (Const.ConstPairDataList xs)) := by
+  unfold cabolRunUnMapDataResidual; rfl
+
+@[simp] theorem cabolRunUnListDataResidual_list (remaining : Nat) (stack : Stack)
+    (xs : List Data) :
+    cabolRunUnListDataResidual remaining stack (Data.List xs) =
+      cabolContinueValue remaining stack (CekValue.VCon (Const.ConstDataList xs)) := by
+  unfold cabolRunUnListDataResidual; rfl
+
+@[simp] theorem cabolRunUnIDataResidual_i (remaining : Nat) (stack : Stack)
+    (i : PlutusCore.Integer.Integer) :
+    cabolRunUnIDataResidual remaining stack (Data.I i) =
+      cabolContinueValue remaining stack (CekValue.VCon (Const.Integer i)) := by
+  unfold cabolRunUnIDataResidual; rfl
+
+@[simp] theorem cabolRunDataListOpResidual_head (remaining : Nat) (stack : Stack)
+    (x : Data) (xs : List Data) :
+    cabolRunDataListOpResidual remaining stack 0 (x :: xs) =
+      cabolContinueValue remaining stack (CekValue.VCon (Const.Data x)) := by
+  unfold cabolRunDataListOpResidual; rfl
+
+@[simp] theorem cabolRunDataListOpResidual_tail (remaining : Nat) (stack : Stack)
+    (x : Data) (xs : List Data) :
+    cabolRunDataListOpResidual remaining stack 1 (x :: xs) =
+      cabolContinueValue remaining stack (CekValue.VCon (Const.ConstDataList xs)) := by
+  unfold cabolRunDataListOpResidual; rfl
+
+@[simp] theorem cabolRunDataListOpResidual_null_nil (remaining : Nat) (stack : Stack) :
+    cabolRunDataListOpResidual remaining stack 2 [] =
+      cabolContinueValue remaining stack (CekValue.VCon (Const.Bool true)) := by
+  unfold cabolRunDataListOpResidual; rfl
+
+@[simp] theorem cabolRunDataListOpResidual_null_cons (remaining : Nat) (stack : Stack)
+    (x : Data) (xs : List Data) :
+    cabolRunDataListOpResidual remaining stack 2 (x :: xs) =
+      cabolContinueValue remaining stack (CekValue.VCon (Const.Bool false)) := by
+  unfold cabolRunDataListOpResidual; rfl
+
+@[simp] theorem cabolRunChooseDataListResidual_nil (remaining : Nat) (stack : Stack)
+    (nullCase listCase : CekValue) :
+    cabolRunChooseDataListResidual remaining stack ([] : List Data) nullCase listCase =
+      cabolContinueValue remaining stack nullCase := by
+  unfold cabolRunChooseDataListResidual; rfl
+
+@[simp] theorem cabolRunChooseDataListResidual_cons (remaining : Nat) (stack : Stack)
+    (x : Data) (xs : List Data) (nullCase listCase : CekValue) :
+    cabolRunChooseDataListResidual remaining stack (x :: xs) nullCase listCase =
+      cabolContinueValue remaining stack listCase := by
+  unfold cabolRunChooseDataListResidual; rfl
+
+@[simp] theorem cabolDataListCaseState_cons
+    (x : Data) (xs : List Data)
+    (onCons : Data → List Data → CekMachine.State) (onNil : CekMachine.State) :
+    cabolDataListCaseState (x :: xs) onCons onNil = onCons x xs := by
+  unfold cabolDataListCaseState; rfl
+
+@[simp] theorem cabolDataListCaseState_nil
+    (onCons : Data → List Data → CekMachine.State) (onNil : CekMachine.State) :
+    cabolDataListCaseState ([] : List Data) onCons onNil = onNil := by
+  unfold cabolDataListCaseState; rfl
+
+@[simp] theorem cabolPairDataListCaseState_cons
+    (x : Data × Data) (xs : List (Data × Data))
+    (onCons : Data × Data → List (Data × Data) → CekMachine.State)
+    (onNil : CekMachine.State) :
+    cabolPairDataListCaseState (x :: xs) onCons onNil = onCons x xs := by
+  unfold cabolPairDataListCaseState; rfl
+
+@[simp] theorem cabolPairDataListCaseState_nil
+    (onCons : Data × Data → List (Data × Data) → CekMachine.State)
+    (onNil : CekMachine.State) :
+    cabolPairDataListCaseState ([] : List (Data × Data)) onCons onNil = onNil := by
+  unfold cabolPairDataListCaseState; rfl
+
+end PlutusCore.UPLC.PreProcess

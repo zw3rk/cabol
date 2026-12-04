@@ -1,0 +1,15 @@
+d7052c5e61e58f799b0d8e20328c8108e8e8838e6a514b41f82e66c4c6b7196e  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r2/CU-123-plinth-template-auction-cardalog/REVIEW.md
+0fe8ee6b4f064b1f92b71aa41fd51692556187b32698a7927e4980882acaedfe  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-123-plinth-template-auction-cardalog/REVIEW.md
+e32335a450da8974db39fbaec7fcfcb0795e17f157448459f3e53f1554baf220  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-123-plinth-template-auction-cardalog/SHA256SUMS
+1d461af4825edec4ac62a6a1ef0d1ffa32a228f4d8636313bdce5b3f094307f3  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.clog
+9f79b344a37693f29f2415ed4867da4db9622e7cef024d3eb0bf36c7c743306f  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/SOURCE.md
+e3b5032e79b8baae81c30060c440c5ed7b90d99fd00be5dc7f1dd0df91fcc008  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/LIMITATIONS.md
+c698fafbe5e97cbdf5c43801ea4d4e6bcff8fbce6e6a9d29023e453c06a91341  examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/VERIFICATION.md
+a2c67859f3c6af263f4a4a829c9c01c6c63d2907dded5244e97065da944f98dc  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+ef424812780911f56869309d700a255fcbae7d3ba3a3ba8b785309d865e7a564  lode/language-family/corpus-translation-2026-09-17/STYLE-GUIDE.md
+c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plinth-template/af68a89b968f/template/src/AuctionValidator.hs

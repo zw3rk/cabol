@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-163-plinth-plutarch-comparison-crowdfund-spe.log
+unit: CU-163-plinth-plutarch-comparison-crowdfund-spe  corpus-row: CC-0163
+oracle: {"blob_sha": "b765cef3cee31236a2d08629442aeadb989d3fe0", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "spend Withdraw settlement path; converted form refuses instead of shipping the guard-free Withdraw settlement path", "path": "src/Crowdfund/Contracts/Crowdfund.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 181, column 5-line 181, column 28: unknown function `ContractAmountMeetsGoal`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 181, column 5-line 181, column 28: unknown function `ContractAmountMeetsGoal`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

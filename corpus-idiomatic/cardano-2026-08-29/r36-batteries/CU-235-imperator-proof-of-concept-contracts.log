@@ -1,0 +1,46 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-235-imperator-proof-of-concept-contracts.log
+unit: CU-235-imperator-proof-of-concept-contracts  corpus-row: CC-0235
+oracle: {"blob_sha": "2eabd2520c7840f3add29e6e6ec23ad21386348f", "commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2", "note": "PlutusScriptV1 3-arg program (datum, redeemer, ctx); single beneficiary-signature gate; validator.imp twin is the readable policy source", "path": "examples/validator/validator.pluto", "repo": "OpShin/imperator", "sha256": "177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073", "source_lines": {"validator.pluto": 40}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 57 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 150 backend warnings [BE-UPLC-STRUCT-W]
+row accept-bare-key-signer  expect=accept artifact=accept
+  why: bare B A datum, A signs: sig ==d pkh counted, valid_sigs=1; validator.imp:6-16 (orig_eval_v1=accept)
+  arg-sha: afe077061d31a6bde54177860ad68ade7f913f6ea699e57405bd687d41b30cbe
+  default=accept o1=accept OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)
+row accept-bare-key-cosigned  expect=accept artifact=accept
+  why: bare B A datum, X and A sign: one ==d match suffices; validator.imp:6-16 (orig_eval_v1=accept)
+  arg-sha: cb52c8a17b4c47e56589d597d4602172d50899b7c2a8dab119f475e0788d4812
+  default=accept o1=accept OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)
+row reject-bare-key-stranger  expect=reject artifact=reject
+  why: bare B A datum, X signs: no match, valid_sigs <i 1; validator.imp:13-16 (orig_eval_v1=reject)
+  arg-sha: 148eb2b0fdfc6ddbb652ee799d1d58fb01ccc9e033def9d8ba559a88a2bc0f6c
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)
+row reject-bare-key-unsigned  expect=reject artifact=reject
+  why: bare B A datum, nobody signs: valid_sigs=0; validator.imp:13-16 (orig_eval_v1=reject)
+  arg-sha: f42f8e1a3acf91e6280ffa07a8366651040f1120266a6aa6eb12cb74fc5de61f
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)
+row reject-record-datum-signer  expect=reject artifact=reject
+  why: record Constr 0 [B A] datum, A signs: Constr ==d bytes is False; validator.imp:8 -> :13-16 (orig_eval_v1=reject)
+  arg-sha: ab7cd0f98ed735011f2d3eaca80a6d2be7974ec1ddb73fb09c29c3df32467bd7
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)
+row reject-record-datum-stranger  expect=reject artifact=reject
+  why: record Constr 0 [B A] datum, X signs: no ==d match; validator.imp:13-16 (orig_eval_v1=reject)
+  arg-sha: 173ec19d269ed257ed332732698f3f63d7ddfa589208816cd8a9671d87eb2c50
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)
+row reject-int-datum-signer  expect=reject artifact=reject
+  why: int I 7 datum, A signs: Int ==d bytes is False; validator.imp:6-16 (orig_eval_v1=reject)
+  arg-sha: 349e895ea77695ab6038733fbc528e0f9adacfb554a93cab0e9444b4279b9bae
+  default=reject o1=reject OK
+  encode: datum is the bare key-hash Data in the validator's first ABI argument (spending datum position), compared with ==d; pkh/tx_sigs loop over fields(tx_info) (validator.imp:1-5); validator.pluto 3-arg lambda chain Pinned program validator.pluto:1 (single-line compiled pluto of validator.imp:1-17; valid_sigs trace check PlutusScriptV1 envelope validator.plutus:1; sibling validator.imp at pinned commit d9e7464b, blob da364dceb45b84b56c2e1a12002a87a0720fe36d; every row executed against this program under pluc).; def: PlutusScriptV1 3-arg program, beneficiary-signature gate (validator.plutus:1)
+rows_tested=7 accepts_matched=2 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,170 @@
+(**
+   unit-id: CU-170-marlowe-example-escrow
+   corpus-row: CC-0170
+   source-repo: marlowe-lang/marlowe-cardano
+   source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+   source-path: marlowe-cli/test/inline/role-based/cli/escrow.yaml
+   source-sha256: 5efa64317554370e4d55758ca2d91406f2fa074d123978d5fa42541067cfdcfc
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: wave-cu-0170-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Marlowe example Escrow under the locked PasCard surface, PAS-17 shell 2
+   (the CU-205 clause order: params / purpose / const / datum record /
+   action enum). Subject choice (PAS-20): the pinned row is a marlowe-cli
+   test-driver script whose operations (CreateWallet, Mint, Initialize,
+   Prepare, AutoRun, CheckBalance, Withdraw, escrow.yaml:3-231) are wallet
+   and harness effects with no on-chain form (PAS-15(14)); the on-chain
+   policy the row contains is the Marlowe escrow contract inlined in the
+   Initialize source block (escrow.yaml:36-136) - a spending state machine
+   - and that contract is what this single-program artifact renders.
+
+   The input-list ABI: Marlowe's redeemer is a dynamic input list, not a static
+   constructor enum, so this surface's Constr binding is an artifact-side
+   ABI: the seven inputs the contract can consume - the opening deposit
+   case (escrow.yaml:42-50) and the six choices, each choose_between a
+   singleton range (from = to), so (choice, chosen number) is fixed per
+   input - are declared in flat source-appearance order Deposit,
+   EverythingIsAlright, ReportProblem, ConfirmProblem [Seller],
+   DisputeProblem, DismissClaim, MediatorConfirmProblem (escrow.yaml
+   :42-50, :53-61, :62-80, :82-90, :91-98, :101-119, :120-128); the two
+   same-named "Confirm problem" choices (Seller :82-90, Mediator
+   :120-128) get distinct constructors so each keeps its own owner and
+   arm (PAS-18: source appearance order preserved, nothing dropped; the
+   later occurrence takes the Mediator prefix). The singleton bound
+   ranges need no redeemer payload channel (PAS-13) - the constructor
+   fixes the chosen number.
+
+   Roles: the three role tokens (BuyerRoleToken, SellerRoleToken,
+   MediatorRoleToken; minted and distributed by the driver at :23-32)
+   relocate to datum PaymentKeyHash fields buyer/seller/mediator
+   (PAS-21(3)): authorization changes from role-token possession to the
+   tx signature of the datum-named party - a disclosed trust-model
+   change; no key literals are invented (the source fixes no keys; the
+   wallets are created at test time, :5-21). The purchase price stays a
+   contract constant, the source's 50000000 lovelace (deposit :45, pays
+   :71 and :110), as the typed const price (the CU-205 minAda form); the
+   ADA token identity (currency_symbol "" / token_name "", :46-48) has no
+   token-identity form and stays implicit.
+
+   Datum ABI: one Spending Just-datum [Constr 0 [buyer, seller,
+   mediator]] - the role-holder key hashes in source role order; the
+   source's Marlowe state datum (accounts, choice bounds) has no rendered
+   counterpart beyond these authorizations.
+
+   Expressed per arm - SignedBy of the input's owner, plus where the
+   source arm pays, the payout as Context.Tx.ValuePaidToAtLeast (PAS-12,
+   AtLeast kept, never tightened to equality): Deposit SignedBy(buyer);
+   EverythingIsAlright SignedBy(buyer) + pay seller (close pays out the
+   Seller account; the source realizes that payout through the separate
+   payout-validator Withdraw, :221-223, for which this single-program
+   surface has no second program (PAS-01) and no script-address accessor,
+   so the at-least payment is demanded in the input-applying tx - a
+   disclosed payout-timing deviation); ReportProblem SignedBy(buyer) +
+   pay buyer (the internal pay Seller-account -> Buyer-account :71-80
+   plus close); ConfirmProblem SignedBy(seller) + pay buyer (close leaves
+   the refund in Buyer's account); DisputeProblem SignedBy(seller) only
+   (a pure state transition; the source pays nothing); DismissClaim
+   SignedBy(mediator) + pay seller (the pay Buyer-account -> Seller party
+   :110-118); MediatorConfirmProblem SignedBy(mediator) + pay buyer.
+
+   Dropped as capability gaps, never silenced: the four per-state timeout
+   fences 1929587625000 (:135), 1961123625000 (:133), 1992659625000
+   (:131) and 2024195625000 (:129) are upper-bound requirements (the
+   whole validity range before the timeout) and only effective-lower-
+   bound views are evidenced (StartsAfter / StartsAtOrAfter), so every
+   arm is fail-open in time (the CU-138 Redeem precedent); they are not
+   carried as dead datum fields (the CU-142 GameParam precedent: no
+   zero-consumption fields). State threading has no form (no state
+   discriminator or continuation-datum check; PAS-15(3), PAS-12), so arms
+   are fireable in any order and without a prior deposit (the CU-142
+   state-machine precedent). The deposit arm's amount and into-account
+   legs (50000000 into the Seller account, :45, :49-50) have no
+   value-received-by-script accessor (PAS-12 bars output scans) - Deposit
+   is fail-open on amount. Close-payout distribution through the marlowe
+   payout validator and the Seller Withdraw (:221-223) are untranslated
+   (no second program, PAS-01; no script-address payment form). The
+   role-token mint and its distribution (:23-32) are driver operations of
+   this row and carry no policy content in the pinned contract. The
+   driver operations and their balance expectations (:140-231) are
+   test-harness effects (PAS-15(14)).
+
+   Net acceptance relation against the source, on the artifact's redeemer
+   ABI: neither weaker nor stronger in general. Deposit is strictly
+   weaker (no amount check, no time fence). Each choice arm keeps the
+   source's owner authorization (relocated to signers) and the source's
+   payout as an at-least payment, but is strictly weaker in time
+   (per-state timeout fences dropped) and in state (no thread), so
+   out-of-order and post-timeout applications the source rejects are
+   accepted here; the payout-timing deviation (the payment demanded in
+   the input-applying tx instead of the later withdraw) makes each paying
+   arm stronger than the source on that tx shape.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-6.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on arm sequencing, amounts and time at default and -O1 (funded-state payments fire without any prior deposit). The guard cannot be
+    restored on the locked surface (no state threading (PAS-15(3)), no value-received-by-script accessor (PAS-12)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (50M buyer deposit into seller account case + state order, escrow.yaml:39-55), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-170.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-170.json (refusal,
+    CLAIM-VERIFIED).
+*)
+program MarloweExampleEscrow;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  EscrowDatum = record
+    buyer: PaymentKeyHash;
+    seller: PaymentKeyHash;
+    mediator: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: EscrowDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as EscrowDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(BuyerDepositLocksFiftyMillionToScript(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, 50000000));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, 50000000));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.seller));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, 50000000));
+      accept;
+    constr 4:
+      require(SignedBy(ctx.TxInfo, D.seller));
+      accept;
+    constr 5:
+      require(SignedBy(ctx.TxInfo, D.mediator));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, 50000000));
+      accept;
+    constr 6:
+      require(SignedBy(ctx.TxInfo, D.mediator));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, 50000000));
+      accept;
+  end;
+end.

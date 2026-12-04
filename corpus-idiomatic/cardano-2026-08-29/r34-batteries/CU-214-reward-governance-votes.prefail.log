@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-214-reward-governance-votes.prefail.log
+unit: CU-214-reward-governance-votes  corpus-row: CC-0214
+oracle: {"blob_sha": "fda6b6d25039215c99233965c84b114d817baea2", "commit": "84b7c677d4c7e31f06b0f7010519b2c656addcb2", "note": "claim needs finite lower bound strictly above expiry (index.pebble:21) + votes-map double lookup + single owner output (:14-15,:22-23); PRE-GAP form battery", "path": "src/index.pebble", "repo": "HarmonicLabs/reward-gov-votes", "sha256": "6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_200_24309
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-expired-claim-projection  expect=accept
+  why: source accepts (projection): finite validity lower bound 9000 strictly above expiry 5000 (index.pebble:21); owner AA signs; votes-map/owner-output legs assumed per source tests; artifact rejects (require passes, 0b)
+  default=reject o1=reject MISMATCH
+row reject-unexpired  expect=reject
+  why: source rejects: validity start 1000 not strictly above expiry 5000 (index.pebble:21); artifact rejects (require fails)
+  default=reject o1=reject OK
+row reject-nonsigner  expect=reject
+  why: source rejects: owner AA does not sign (index.pebble:14-15); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-expired-claim-projection mismatch (default=reject o1=reject)

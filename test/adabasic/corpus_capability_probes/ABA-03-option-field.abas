@@ -1,0 +1,18 @@
+' Capability probe ABA-03/option (lane 99 r33 B3): an Option-typed
+' datum field has no declaration spelling on the locked surface.
+' Mirror of the address probe with the field typed Option
+' PaymentKeyHash, so every other leg is valid and the only refusal is
+' the Option type. Must refuse; if it ever compiles, every
+' no-Option-field gap claim is false.
+CONTRACT ProbeOption
+TARGET PlutusV3
+TYPE D AS RECORD
+  maybeOwner AS Option PaymentKeyHash
+END TYPE
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

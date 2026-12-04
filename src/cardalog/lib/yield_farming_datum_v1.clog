@@ -1,0 +1,1 @@
+:- constructor(yield_farming_datum, 0, yield_farming_datum(payment_key_hash, currency_symbol, token_name)).

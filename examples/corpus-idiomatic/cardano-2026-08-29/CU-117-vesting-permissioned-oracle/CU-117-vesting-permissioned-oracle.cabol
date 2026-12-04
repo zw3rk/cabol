@@ -1,0 +1,156 @@
+      * unit-id: CU-117-vesting-permissioned-oracle
+      * corpus-row: CC-0117
+      * source-repo: cardano-apexpool/opshin-smart-contract-examples
+      * source-commit: 686fa1a8fa2bb895400044f5a03e1df07d7022ce
+      * source-path: vesting_oracle_fee/vesting/contract.py
+      * source-sha256: d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61
+      * license: unknown
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-117-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-117-VESTING-ORACLE.
+       AUTHOR. "W1-CU-0117-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the opshin vesting + permissioned
+      * oracle spending validator (vesting_oracle_fee/vesting/
+      * contract.py). A vesting UTxO whose beneficiary may claim
+      * after the deadline, but only while a permissioning oracle
+      * — read from a reference input — publishes info above the
+      * datum limit, and only against a fee paid to the datum's
+      * fee address. The publisher may reclaim the UTxO at any
+      * time (refund).
+      *
+      * Spending datum (VestingParams, Constr 0, six fields):
+      *   0 source         publisher's payment-key hash; may
+      *                    reclaim (refund) at any time
+      *   1 beneficiary    claimant's payment-key hash
+      *   2 fee_address    credential hash the fee must be paid to
+      *   3 fee            minimum fee in lovelace
+      *   4 deadline       vesting deadline (POSIX time)
+      *   5 limit          minimum oracle info permitting a claim
+      *
+      * Oracle datum (PublishParams, never decoded here): owner
+      * (payment-key hash), deadline (refund fence for the oracle
+      * UTxO, enforced by the separate oracle contract, not in
+      * this file), info (int). Only info enters this policy.
+      *
+      * Redeemer: CLAIM = Constr 0, REFUND = Constr 1.
+      *
+      * Policy: CLAIM requires the beneficiary's signature, the
+      * whole validity range at or after the deadline (opshin
+      * contains(make_from(deadline), valid_range) is inclusive,
+      * spelled IS AT OR AFTER per CBL-27), a fee output to
+      * fee_address of at least fee lovelace, and a reference
+      * input whose inline oracle datum has info > limit. REFUND
+      * requires the source's signature alone (the source puts no
+      * time fence on the refund branch). Any other redeemer
+      * rejects.
+      *
+      * Capability gaps on the locked surface (per CBL-26) and
+      * posture (per CBL-28). The fee leg and the oracle leg
+      * cannot be expressed:
+      *   - scanning TxInfo outputs / reference inputs needs list
+      *     iteration beyond VALIDATE SIGNATURE (CBL-25 records
+      *     dynamic-count context scans as a gap);
+      *   - the payment credential is a union (PubKeyHash Constr 0
+      *     / ScriptHash Constr 1); one LINKAGE item takes one
+      *     TAG, and pinning either arm would reject at decode
+      *     what the source skips — a strengthening CBL-26 forbids;
+      *   - the lovelace amount lives inside the Map-kind Value at
+      *     key "": no locked construct reads a Map-kind field.
+      * Both legs gate the claim on an unverified transfer, so
+      * accepting without them would authorize unverified state
+      * transitions; the CLAIM arm therefore FAILS CLOSED after
+      * the expressible signature and deadline checks (rung b).
+      * REFUND keeps the source's exact semantics, so value is
+      * never stranded (the publisher can always reclaim). Net
+      * acceptance relation: strictly stronger than the source on
+      * CLAIM (rejects claims the source would accept);
+      * identical on REFUND and on unknown redeemers; the
+      * artifact never accepts a transaction the source would
+      * reject.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       LINKAGE SECTION.
+
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs (gap)
+             03 FILLER         USAGE DATA. *> outputs (fee scan; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+
+          02 REDEEMER          USAGE DATA.
+
+      * SpendingScript = Constr 1 [TxOutRef, Maybe VestingParams]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+
+      * OPTIONAL = Nothing | Just VestingParams (Constr 0, six
+      * fields; the banner documents the field order)
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 SOURCE-PKH   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 BENEFICIARY  PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 FEE-ADDRESS  PIC X(28) USAGE BYTE-STRING.
+                04 FEE-AMOUNT   USAGE INTEGER.
+                04 DEADLINE     USAGE POSIX-TIME.
+                04 ORACLE-LIMIT USAGE INTEGER.
+
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VESTING.
+      *
+      *    A spending datum is required (opshin decodes the
+      *    VestingParams datum before the policy runs); the
+      *    redeemer then selects CLAIM or REFUND.
+      *
+           IF VESTING-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    CLAIM. Signature and deadline are the expressible
+      *    subset; the fee-payment and oracle-permission legs are
+      *    unverifiable on this surface, so the claim fails
+      *    closed (see banner: capability gaps, posture rung b).
+                     VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
+                         USING TX-INFO OF SCRIPT-CONTEXT
+                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                         IS AT OR AFTER DEADLINE OF VESTING-DATUM
+                     REJECT BECAUSE
+                         "FEE AND ORACLE CONDITION CANNOT BE VERIFIED"
+                  WHEN CONSTR 1 ()
+      *    REFUND. The source may reclaim at any time; the source
+      *    refund branch carries no deadline check.
+                     VALIDATE SIGNATURE OF SOURCE-PKH OF VESTING-DATUM
+                         USING TX-INFO OF SCRIPT-CONTEXT
+                  WHEN OTHER
+                     REJECT BECAUSE "WRONG REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-117-VESTING-ORACLE.

@@ -1,0 +1,81 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. DEFI-STAKING-EXAMPLE.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * DeFi staking validator with three endpoints:
+      *   STAKE   (action=0): lock STAKED-AMOUNT ≥ MIN-STAKE
+      *   UNSTAKE (action=1): tx valid only after the lock period
+      *   CLAIM   (action=2): claim PENDING-REWARDS > 0
+      *
+      * Reward computation is delegated to the off-chain side; the
+      * on-chain check is "tx valid range is past unlock time" via
+      * the canonical VALIDATE TIME-RANGE primitive.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CALCULATIONS.
+          05 WS-UNLOCK-TIME    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 STAKING-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 STAKING-REDEEMER.
+          10 ACTION            PIC 9(1).
+             88 STAKE-TOKENS   VALUE 0.
+             88 UNSTAKE-TOKENS VALUE 1.
+             88 CLAIM-REWARDS  VALUE 2.
+      *
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: pool parameters, recorded on-chain.
+       10 STAKING-DATUM.
+          15 STAKED-AMOUNT     PIC S9(18) USAGE COMP-5.
+          15 MIN-STAKE         PIC S9(18) USAGE COMP-5.
+          15 STAKE-TIMESTAMP   PIC S9(18) USAGE COMP-5.
+          15 LOCK-PERIOD       PIC S9(18) USAGE COMP-5.
+          15 PENDING-REWARDS   PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: integer action tag.
+       PROCEDURE DIVISION.
+       MAIN-VALIDATION.
+      *
+           EVALUATE TRUE
+              WHEN STAKE-TOKENS
+                 PERFORM VALIDATE-STAKE
+              WHEN UNSTAKE-TOKENS
+                 PERFORM VALIDATE-UNSTAKE
+              WHEN CLAIM-REWARDS
+                 PERFORM VALIDATE-CLAIM
+              WHEN OTHER
+                 REJECT BECAUSE "Unknown staking action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+       VALIDATE-STAKE.
+      *    Locked amount must meet pool minimum.
+           IF STAKED-AMOUNT < MIN-STAKE
+              REJECT BECAUSE "Stake below pool minimum"
+           END-IF.
+      *
+       VALIDATE-UNSTAKE.
+      *    Compute unlock time = stake-timestamp + lock-period.
+           COMPUTE WS-UNLOCK-TIME = STAKE-TIMESTAMP + LOCK-PERIOD.
+           VALIDATE TIME-RANGE IS AFTER WS-UNLOCK-TIME.
+      *
+       VALIDATE-CLAIM.
+      *    Pending rewards must be positive — off-chain side
+      *    computes the actual amount.
+           IF PENDING-REWARDS IS LESS THAN 1
+              REJECT BECAUSE "No rewards to claim"
+           END-IF.
+      *
+       END CONTRACT DEFI-STAKING-EXAMPLE.

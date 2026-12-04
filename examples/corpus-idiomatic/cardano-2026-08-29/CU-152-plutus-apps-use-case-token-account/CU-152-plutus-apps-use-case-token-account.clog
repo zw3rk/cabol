@@ -1,0 +1,104 @@
+% unit-id: CU-152-plutus-apps-use-case-token-account
+% corpus-row: CC-0152
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
+% source-sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-152-cardalog
+% reviewer: queued
+%
+% Token account (source TokenAccount.hs, module Plutus.Contracts.TokenAccount):
+% funds are locked at a script address keyed by an Account — a newtype over an
+% AssetClass (source lines 69-72) — and "whoever owns the token can spend the
+% outputs locked by the contract" (source lines 13-16). The validator validate
+% (source lines 128-129) succeeds iff the value spent by the transaction
+% (V2.valueSpent over the script context's tx info) is >= accountToken account,
+% i.e. assetClassValue currency 1 (accountToken, source lines 124-125): one
+% unit of the account's own token among the consumed inputs. Datum and
+% redeemer are both () (source lines 76-78) and pattern-ignored (`_ _`,
+% validate's second and third arguments, source line 128).
+%
+% purpose: spending — the typed validator guards spending of the script
+% outputs the off-chain driver locks (payTx = mustPayToTheScriptWithDatumInTx
+% (), source line 149) and redeems (spendUtxosFromTheScript, source line 186);
+% any other script purpose is ordinary clause failure of the spending_script
+% head (LD-D1, CLG-03).
+%
+% The asset class is a validator parameter applied at instantiation
+% (typedValidator = mkTypedValidatorParam, source lines 131-134; makeLift,
+% source line 230); no asset-class literal exists anywhere in the source (the
+% token is minted off-chain by newAccount through the Currency contract,
+% source lines 225-228). The locked surface has no validator-parameter syntax
+% and the parameter feeds only the gapped value check below, so it has no
+% cardalog call site (CU-019/CU-094 marker-policy disposition, CLG-19);
+% relocating it into the datum would change the trust model and the source's
+% unit datum shape, and no literal is fabricated.
+%
+% The one policy condition has no attested locked-surface relation and is a
+% recorded capability gap (CLG-15), never a silent drop: no input-value
+% relation exists on this surface (input-reading relation names —
+% tx_input|tx_inputs|input_credential|find_own_input|own_input|tx_spent|
+% tx_out_ref — grep zero matches across campaign *.clog, W1-r1 CU-026 cardalog
+% review §9 check 5; value_geq appears only inside % comments in the CU-094/
+% CU-097 headers), and the pre-lock tx_output/2 + count/2 + sum/3 idiom
+% (CLG-11) enumerates transaction outputs, not the spent inputs valueSpent
+% consumes, and carries no asset-class dimension.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all —
+% export_validator declares the entry and NO clause is given, so no
+% admissible context matches (a solution accepts, no solution rejects,
+% LD-D1; the CU-010 whole-policy precedent). A spending-shell clause (the
+% purpose/datum-shape head alone) is refused: it would accept every
+% spending-purpose context at the script address — precisely the
+% zero-value and tokenless spends the source's valueSpent gate exists to
+% reject (source line 128) — and rung (c) fail-open is reserved for
+% no-op-ish source accepts, which a token-gated account is not. The one
+% source condition (valueSpent >= accountToken, source lines 124-129)
+% has no faithful surface relation: no input-value relation exists on
+% this surface (see the recorded gap above), and tx_input_value_at_script
+% counts script inputs, not the spent value the source consumes — it is
+% NOT substituted (a faithful relation is required, not a name match).
+% Net acceptance relation (CLG-17): strictly stronger than the source —
+% every context rejects where the source conditionally accepts a
+% token-carrying spend, and nothing is accepted where the source rejects.
+% Fail-closed is the faithful posture: accepting without the token gate
+% would authorize unverified spends of token-locked outputs against the
+% policy ("whoever owns the token can spend", source lines 13-16).
+%
+% No datum module is imported: the source defines no datum schema
+% (DatumType TokenAccount = (), source lines 76-78). No clause binds the
+% datum, redeemer, tx info, or spent output reference — with the entry
+% fail-closed there is no reader for those positions (a bare head binding
+% them would be the refused spending shell, see posture above).
+%
+% The remainder of the source is off-chain PAB logic with no on-chain
+% locked-surface counterpart: the redeem/pay/new-account endpoint loop
+% (tokenAccountContract, source lines 106-121), the pay/redeem/balance
+% drivers with their tx builders (source lines 144-214), the newAccount mint
+% orchestration via Plutus.Contracts.Currency (source lines 217-228 — the
+% minting policy itself is that separate contract, not this unit's validator)
+% and TokenAccountError (source lines 91-103). None of it is on-chain policy;
+% the clause below is the complete on-chain translation (CU-148 precedent).
+%
+% No traversal_bound is declared: no clause enumerates signatories (an unused
+% bound is a located error, LD-D2; CU-086/CU-089 precedent).
+%
+% Locked-form artifact: accepted-pending-route per A6 — today's check route
+% still rejects the locked fixture surface (style guide read-first item 1,
+% HARNESS.md baseline 2026-09-22).
+
+:- module(cu152_token_account, [account_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(account_spend/1).
+
+% Reject-all posture (see header): account_spend/1 is intentionally given no
+% clause - the exported entry has no solution in any context, and no
+% solution rejects (LD-D1). Nothing is invented to close the gapped value
+% gate (CLG-15): the valueSpent >= accountToken check is a recorded
+% capability gap, never a silent drop (A2).

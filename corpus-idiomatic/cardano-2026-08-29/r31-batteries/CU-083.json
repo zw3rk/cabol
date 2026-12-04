@@ -1,0 +1,16 @@
+{
+ "unit": "CU-083-withdraw-zero-stake-validator",
+ "corpus_row": "CC-0083",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.karda",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/stake-validator.ak",
+  "note": "REWARDING withdraw-zero pattern; locked module form applies a purpose combinator with no sanctioned rewarding entry (KRD-03), check refuses located"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships"
+}

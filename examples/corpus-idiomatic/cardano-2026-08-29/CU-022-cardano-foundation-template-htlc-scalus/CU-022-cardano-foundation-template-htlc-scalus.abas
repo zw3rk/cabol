@@ -1,0 +1,110 @@
+' unit-id: CU-022-cardano-foundation-template-htlc-scalus
+' corpus-row: CC-0022
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: htlc/fullstack/scalus/HtlcValidator.scala
+' source-sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-022-adabasic
+' reviewer: queued
+
+' Hash-timelock contract (Cardano Foundation Scalus template,
+' validator HtlcValidator, HtlcValidator.scala:35-67). The committer
+' locks funds against a sha3_256 image and a timeout carried in the
+' spent datum (Config, HtlcValidator.scala:14-20): the receiver
+' claims by revealing the preimage before the timeout
+' (Action.Reveal, HtlcValidator.scala:61-66), or the committer
+' reclaims at or after the timeout (Action.Timeout,
+' HtlcValidator.scala:56-60). The datum is the source's own datum
+' type, so no ABA-24(3) parameter relocation applies (the aiken
+' sibling CU-021 differs: its template bakes these terms into
+' validator parameters).
+'
+' Committer reclaim (Action.Timeout): the source requires
+' config.timeout <= validRange.from.finite(0) and the committer's
+' signature (HtlcValidator.scala:57-60); Scalus isSignedBy is
+' signatories.contains (pinned library copy scalus3/scalus ea3f939b,
+' v3 Contexts.scala:1093), so IN Ctx.Signers is exact. The source
+' reads the raw lower-bound point and pins the fence as inclusive
+' ("validFrom is inclusive, hence 10 <= 10 is correct",
+' HtlcValidator.scala:58; the ledger builds lower bounds inclusive),
+' so the fence is spelled >= per ABA-21's source-helper rule: exact
+' on the closed-bound class the ledger emits. On a hypothetical open
+' lower bound t the source reads t (IntervalBound.finite, library
+' Contexts.scala:138) while Ctx.ValidityStart reads t+1ms, so the
+' artifact is one millisecond looser there; on an unbounded lower
+' range with a degenerate timeout <= 0 the source (defaulting the
+' bound to 0) can accept where the artifact rejects. In short: for
+' a finite open lower bound, which the ledger does not produce,
+' this translation reads t+1 per LD-A3 where the source reads t;
+' for every ledger-built (closed) lower bound the fences agree.
+'
+' Receiver claim (Action.Reveal): the source requires a finite
+' validity-range upper bound with validTo <= timeout
+' (HtlcValidator.scala:62-64), the receiver's signature (:65), and
+' sha3_256(preimage) == image (:66). Validity upper-bound fences
+' (ABA-46) and redeemer payload binds (ABA-12 amendment) are
+' sanctioned spellings since, so neither is the blocker; the
+' blocker is the sha3_256 preimage check, which has no sanctioned
+' SHA3 predicate (SHA2_256_EQ spells on the locked surface, probe
+' ABA-20-sha2-ok.abas, but it is a different hash), so the claim
+' cannot be verified; it fails
+' closed (ABA-22 rung b) rather than authorize an unproven
+' takeover of the locked funds.
+'
+' Net acceptance relation: the artifact accepts strictly fewer
+' spends than the source. The Timeout arm is boundary-exact on
+' closed lower bounds (the two degenerate classes above excepted,
+' one looser, one stricter); the Reveal arm is a fail-closed
+' subset. The source's must-be-spending and invalid-datum failures
+' (HtlcValidator.scala:43,54) are carried by SPENDING CONTEXT and
+' the DIM decode (LD-A3).
+'
+' Schema note: USES HtlcConfigV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base). It is deliberately distinct from sibling CU-021's
+' HtlcDatumV1: the Scalus datum shape is Committer PaymentKeyHash,
+' Receiver PaymentKeyHash, Image ByteString, Timeout PosixTime.
+
+CONTRACT FamilyHtlcSwap
+TARGET PlutusV3
+TYPE Timeout AS CONSTR 0 ()
+TYPE Reveal AS CONSTR 1 ()
+USES HtlcConfigV1
+
+VALIDATOR Htlc
+    SPENDING CONTEXT Ctx
+    ' Decode the spent datum once; a missing or malformed datum
+    ' rejects here, as the source's getOrFail(InvalidDatum) does.
+    DIM Config AS HtlcConfig = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Timeout
+            ' Committer reclaim at or after the timeout. Source:
+            ' config.timeout <= validRange.from.finite(0), then
+            ' isSignedBy(committer) (HtlcValidator.scala:57-60).
+            ' The source pins the lower bound as inclusive
+            ' (HtlcValidator.scala:58), so the fence is spelled
+            ' >= per ABA-21.
+            REQUIRE Ctx.ValidityStart >= Config.Timeout
+            REQUIRE Config.Committer IN Ctx.Signers
+            ACCEPT
+        CASE Reveal
+            ' Receiver claim by preimage. Source: finite upper
+            ' bound with validTo <= timeout, receiver signature,
+            ' and sha3_256(preimage) == image
+            ' (HtlcValidator.scala:62-66). The upper-bound fence
+            ' (ABA-46) and payload binds (ABA-12 amendment) are
+            ' sanctioned spellings; the sha3_256 check is not,
+            ' so the claim cannot be verified; it fails closed
+            ' rather than authorize an unproven takeover of
+            ' the locked funds.
+            REJECT "preimage claim cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

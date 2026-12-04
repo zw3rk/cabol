@@ -1,0 +1,187 @@
+(**
+    unit-id: CU-161-plinth-plutarch-comparison-smart-tokens-
+    corpus-row: CC-0161
+    source-repo: seungheonoh/plinth-plutarch-comparison
+    source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+    source-path: src/SmartTokens/Contracts/ProgrammableLogicBase.hs
+    source-sha256: 3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0
+    license: BSD-3-Clause
+    purpose: rewarding (mkProgrammableLogicGlobal demands the rewarding ScriptInfo, constr 2, :1125, and mkProgrammableLogicBase is the withdraw-zero stake-credential check :1037-1058; this surface has no rewarding purpose clause - gap 13 - so the clauseless shell carries the purpose in this header only, never swapped to spending)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0161-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+Family CU-161 Smart Tokens programmable logic (seungheonoh/
+    plinth-plutarch-comparison src/SmartTokens/Contracts/
+    ProgrammableLogicBase.hs, the Plutarch half of the Plinth-Plutarch
+    comparison; same SmartTokens.Contracts.ProgrammableLogicBase module
+    name as the input-output-hk/wsc-poc source whose base-spend sibling is
+    CU-160 - a recorded same-domain predecessor, not this row's pinned
+    source) under the locked PasCard surface, clauseless route-register
+    shell (PAS-17(1)), rewarding purpose.
+
+    Subject choice (PAS-20): the pinned file exports TWO validators and
+    both are rewarding-purpose - this refactored source has no spending
+    validator (the wsc-poc predecessor's base spend that CU-160 rendered
+    is gone here). One program per file (PAS-01) plus the one-artifact
+    lane rule pin the artifact to mkProgrammableLogicGlobal (:1064-1161),
+    the module's substantive policy that every helper in the file serves;
+    the sibling export mkProgrammableLogicBase (:1037-1058) is recorded
+    below in narrative and never swapped in. mkProgrammableLogicBase is
+    the withdraw-zero delegation-presence check: it takes its stake
+    credential in the redeemer-slot first argument (stakeCred, PAsData
+    PCredential) plus the script context, reads the transaction's
+    withdrawal list (:1040-1042) and accepts only when that list carries
+    the stake credential - the first entry or any later one (:1043-1058)
+    - i.e. the delegating stake script must itself be invoked; its whole
+    policy sits below the surface (no withdrawals vocabulary, no
+    credential equality; gap register 6/10/11).
+
+    Global-validator policy. Redeemer ProgrammableLogicGlobalRedeemer =
+    TransferAct {transferProofs, mintProofs} | SeizeAct
+    {directoryNodeIdx, inputIdxs, outputsStartIdx, lengthInputIdxs},
+    declaration order frozen at TransferAct = Constr 0 / SeizeAct =
+    Constr 1 (sibling types file
+    src/SmartTokens/Types/ProgrammableLogicGlobal.hs:51-61 for the
+    Plinth asData declaration and :70-80 for the Plutarch twin, cited
+    for ABI facts only - off the pinned path and hash). Validator
+    parameter protocolParamsCS (a currency symbol) and the params datum
+    fields {directoryNodeCS, progLogicCred}, resolved from a reference
+    input whose value carries the params CS as first non-Ada policy
+    (hasCsFirstNonAdaOrFalse :473-480 via findReferenceInputByCS
+    :650-667; decoded :1082-1085), are deploy-time parameters with no
+    surface form (PAS-21(3)). TransferAct (:1089-1130): cached script =
+    the first withdrawal's credential (:1090); totalProgTokenValue
+    aggregates the NON-Ada input value at progLogicCred (valueFromCred
+    :487-532, stripAda :133-138), failing closed unless each
+    contributing input's staking witness holds - a pubkey-staked input
+    demands the tx be signed by that key (:513-517), a script-staked
+    input demands that script be withdrawal-invoked (:518-523); the
+    aggregate is walked CS by CS against the transfer proofs
+    (checkTransferLogicAndGetProgrammableValue :673-744): each proof
+    index locates a directory-node reference input, an exact-key node
+    (nodeKey == currCS) demands the node's transfer-logic script to
+    equal the cached script OR be withdrawal-invoked, plus node value
+    authentication (:720-735), and only exact-key entries join the
+    programmable expectation (:732); a covering node (nodeKey < currCS <
+    nodeNext) demands the interval and node authentication (:705-719);
+    minted or burned entries pass through
+    checkMintLogicAndGetProgrammableValue (:750-811) under mint proofs
+    with the same exact-key (transfer-logic withdrawal-invoked + node
+    auth, :783-793) and covering (:794-804) discipline, erroring on
+    missing or extra proofs (:806-809), the validated mint delta
+    unioning into the expectation only when mint is non-empty
+    (:1107-1122); the outputs at progLogicCred must contain at least the
+    expected value, a per-asset lower bound with extra assets allowed
+    (outputsContainExpectedValueAtCred :562-644, applied :1126-1129);
+    the rewarding ScriptInfo check closes the conjunction (:1125).
+    SeizeAct (:1131-1161): the directory node at reference-input index
+    directoryNodeIdx (:1135) yields key and issuerLogicScript
+    (:1139-1143) and the minted tokens of the key CS (:1144-1147); the
+    conjunction demands: processThirdPartyTransfer (:938-1011) walking
+    the relative input indices - each paired input/output at
+    progLogicCred must preserve the address and remaining out fields
+    exactly (:914-929), a non-matching input must carry the
+    script-credential tag, constr 1 (:931-935), the value delta must be
+    confined to the programmable CS with zero results skipped
+    (valueEqualsDeltaCurrencySymbol :818-875, subtractTokens :328-374),
+    and the remaining programmable outputs must contain the accumulated
+    delta union the minted tokens (checkBalanceInvariant :949-958,
+    accumulateProgOutputTokens :960-979, tokenPairsContain :377-407,
+    final containment :1008); the issuer-logic script withdrawal-invoked
+    (:1156); the node value CS-authenticated (:1157); the first
+    inputIdxsLen redeemer entries to end in a spend and the rest to be
+    non-spends (enforceNSpendRedeemers :1017-1031, :1158); and the
+    inputIdxs list length to equal lengthInputIdxs (:1159).
+
+    Mapping: the expressed subset is the redeemer ABI only.
+    type ProgrammableLogicGlobalRedeemer = (TransferAct, SeizeAct)
+    preserves the source declaration order so TransferAct stays Constr 0
+    and SeizeAct Constr 1 (PAS-18); the constructor payloads (the proof
+    and index integer lists, the four SeizeAct integers) are variant
+    payloads and drop (PAS-15(3)). Every policy leg above is below the
+    expressive subset, each a recorded gap and not a silence: the
+    rewarding ScriptInfo narrowing (gap 13; the only evidenced `as`
+    downcast on this surface is the locked fixture's SpendingScript,
+    PAS-05), the withdrawal-list reads and membership scans (no
+    withdrawals vocabulary in any evidenced accessor; gaps 6/7), the
+    reference-input resolution and arbitrary-output datum decodes (gaps
+    6/8), the Value aggregation, union, negation, signed-delta and
+    per-asset containment checks (gap 12), credential/address equality
+    and constructor-tag dispatch (Credential is outside the evidenced
+    field types, gap 10; comparison covers >= and =, CU-022/CU-058,
+    gap 11), the sorted merge
+    walks and fixpoint helpers (gaps 6/7/9), the redeemer-map walk (gap
+    6), and the index arithmetic (gap 11). The punsafeCoerce/pasConstr
+    data plumbing, pcheck-style condition folding and the hoisted
+    fixpoints are host machinery, not policy (A7). Performance
+    scaffolding (tails10/20/30 :71-81, dropR/dropFast :83-97, the fast
+    length counter :108-120) accelerates walks that are themselves
+    unrendered and is not separately translated. No datum is declared:
+    stake validators consume no spend datum and the source reads none.
+    Validator parameters protocolParamsCS and stakeCred and the params
+    fields directoryNodeCS/progLogicCred are recorded here, not
+    relocated or instantiated - no currency-symbol, credential or
+    policy-id literal is fabricated (A7; PAS-21(3)). The source states
+    no concrete signer, deadline, amount, or hash literal; none is added
+    (A7).
+
+    Posture (PAS-19): fail-closed, rung (b), on the CU-143/CU-162/CU-166
+    convention. Bare accept is barred: the global validator is the
+    authorization point for programmable-token transfers and third-party
+    seizures, and a fail-open artifact would admit unverified SeizeActs
+    (no issuer invocation, no directory proofs, no non-contamination, no
+    balance containment) and unguarded TransferActs - authorizing
+    unverified on-chain state transitions the source rejects. No leg is
+    spellable, so every accepting path fails closed on the
+    PAS-21(3)/CU-144 instantiation placeholder: signatory below is a
+    56-zero placeholder, not a value taken from the source (the source
+    fixes no key hash - both validators are parameterized), and no real
+    key satisfies its signature - every transaction rejects. Net
+    acceptance relation against the source: strictly stronger - the
+    artifact rejects every transaction and accepts nothing the source
+    accepts (a disclosed liveness loss: the source's accepting legs -
+    proven TransferActs with contained outputs and well-formed SeizeActs
+    - are all rejected).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed placeholder-signer posture rejects every transaction, including every source-accepted delegation. The guard cannot be
+    restored on the locked surface (rewarding purpose unexercised (PAS-15(13)), no rewarding ScriptInfo narrowing (PAS-05)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (TransferAct rewarding-ScriptInfo gate + outputs containment, source :1125/:1368-1375; SeizeAct issuer-logic invocation, :1156/:1440-1443), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-161.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-161.json (refusal,
+    CLAIM-VERIFIED).
+*)
+program PlinthPlutarchComparisonSmartTokens;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  signatory: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(TransferActInvokesRewardingScript(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, signatory));
+      accept;
+    constr 1:
+      require(SeizeActInvokesIssuerLogicWithdrawal(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, signatory));
+      accept;
+  end;
+end.

@@ -1,0 +1,82 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "workOrder": "SCHEMA-examples",
+  "status": "implemented-and-focused-tests-passed; independent review and controller integration pending",
+  "date": "2026-10-03",
+  "base": "8b816a71e4ec7c11114969949c2a45fd7056b565",
+  "branch": "midnight/product-schema-examples-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-schema-examples-20261003",
+  "chronology": "Schema examples were completed after implementation dispatch. This work does not establish completion of the original pre-dispatch schema freeze.",
+  "changedFiles": [
+    "test/midnight_product/fixtures/schema-cases-v1.json",
+    "test/midnight_product/schema/schema-cases.test.mjs",
+    "lode/midnight-product-work-orders/SCHEMA-examples-result.json"
+  ],
+  "artifactSha256": {
+    "test/midnight_product/fixtures/protocol-v1.json": "c71daa7399099b7e2c514827275492fff0bfe31cc5b1e62e99339362a8bc94ca",
+    "test/midnight_product/fixtures/schema-cases-v1.json": "63503d3d80e8bda8a47681228a9626d9681a6b34638ea1037bc26c46968f7c2b",
+    "test/midnight_product/schema/schema-cases.test.mjs": "51e5b1832ee57ebddb5180dba4f34340d5dac3723c4cd69a5f599da618e2415c"
+  },
+  "compiler": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+    "sha256": "ec02e3e845c834375839d37036dd70b66e7068d123b041a84eda955a39f5e057",
+    "sourceProvenance": "Controller supplied prebuilt compiler from 12d6006aa; no build was performed in this task. Actual executable hash is recorded separately.",
+    "controllerHeadObservedAfterRun": "7a3e6c6ddec1f03c81ae59ed3dd02dd682c8c5de"
+  },
+  "coverage": {
+    "bridge": "Complete v1 request through parseRequest; version/path/missing operation ID/unsafe numeric uint/composite negatives through parseRequest and dispatch, before inaccessible profile or providers.",
+    "manifest": "Canonical complete pure bundle materialized by cabol compile and accepted by cabol check; unknown version and altered executor with executor/info/manifest hashes recomputed rejected without package code execution.",
+    "profile": "Complete v1 schema-only profile through validateProfile and loadProfile; null secret references are not wallet-ready. Unknown version/runtime mismatch/zero timeout/relative credential rejected.",
+    "registry": "Complete v1 synthetic record registered and resolved; publicReceipt omits secret-named and unknown sentinel fields. Actual txId/status/blockHeight negatives rejected without registry persistence; persisted unknown version rejected by resolveDeployment.",
+    "journal": "createOperation supplies full authoritative record with reservations/recovery reference/time; load and valid transition round-trip. Negative revision creates no journal; invalid phase transition preserves record.",
+    "witness": "Exact get_local_witness, zero arguments and Bytes<32> accepted; hyphenated alias/extra callback/version/nonzero declarative ABI/extra supplied argument/31 bytes/malformed tuple rejected; valid synchronous module tuple accepted; rejected callback cannot mutate caller state."
+  },
+  "verification": [
+    {
+      "command": "env -i PATH=\"$PATH\" CABOL_TEST_COMPILER=/Users/angerman/Projects/zw3rk/cabol/_build/default/src/cabol.exe CABOL_TEST_LOCK_MODULE=/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/fs-ext/fs-ext.js timeout --kill-after=10s 180 /nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/schema/schema-cases.test.mjs",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-schema-examples-20261003",
+      "exitCode": 1,
+      "tests": 26,
+      "passed": 25,
+      "failed": 1,
+      "durationMs": 4141.797958,
+      "interpretation": "Harness selected the unrelated original-checkout binary, which rejects --profile. Manifest did not compile. This was not a product-validator failure. All 25 non-manifest cases passed."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" CABOL_TEST_COMPILER=/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe CABOL_TEST_LOCK_MODULE=/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/fs-ext/fs-ext.js timeout --kill-after=10s 180 /nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 --test-name-pattern='manifest:|persisted record|two-element tuple' test/midnight_product/schema/schema-cases.test.mjs",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-schema-examples-20261003",
+      "exitCode": 0,
+      "tests": 5,
+      "passed": 5,
+      "failed": 0,
+      "durationMs": 1206.335834,
+      "interpretation": "Correct controller binary; manifest parent and two negative subtests plus two added cases all passed. The 25 earlier successful cases were unchanged and were not repeated."
+    },
+    {
+      "command": "git diff --cached --check",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-schema-examples-20261003",
+      "exitCode": 0
+    }
+  ],
+  "combinedCoverage": "30 distinct test records passed across the two bounded serial runs. The complete final suite was not rerun in one invocation; controller requested focused reruns under host load.",
+  "bounds": {
+    "outerSeconds": 180,
+    "outerKillAfterSeconds": 10,
+    "compilerChildSeconds": 20,
+    "compileDeadlineSeconds": 10,
+    "testConcurrency": 1
+  },
+  "integrationRequest": {
+    "target": "test-midnight-product-schema",
+    "driver": "Controller owns Makefile. Add focused schema target with explicit absolute CABOL_TEST_COMPILER and native fs-ext loader; invoke from test-midnight-product-unit after compiler check. No Dune change required.",
+    "suggestedCommand": "env -i PATH=\"$PATH\" CABOL_TEST_COMPILER=/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe CABOL_TEST_LOCK_MODULE=/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/fs-ext/fs-ext.js timeout --kill-after=10s 180 /nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 test/midnight_product/schema/schema-cases.test.mjs"
+  },
+  "limits": [
+    "Schema-only synthetic registry references are not deployed contracts or validated real package digests.",
+    "Manifest positive is a generated-reference example; no duplicated large bundle is checked in. Version-only identified fake tool cannot generate keys.",
+    "Existing SDK closure supplies fs-ext only; these tests are not an installed-package acceptance gate.",
+    "No custom schema policy, cryptography, network, downloads, native build, Dune build, key generation, proof, wallet secret, or live-chain operation was used.",
+    "Independent review and root integration remain controller-owned."
+  ]
+}

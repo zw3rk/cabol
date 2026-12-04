@@ -1,0 +1,18 @@
+% shared_valid_from.clog — cross-language shared example (locked module).
+%
+% Policy: the validity lower bound clears 1000.
+:- module(shared_valid_from, [valid_from/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(valid_from/1).
+
+valid_from(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        _ScriptInfo
+    )
+) :-
+    tx_validity_start(TxInfo, From),
+    From >= 1000.

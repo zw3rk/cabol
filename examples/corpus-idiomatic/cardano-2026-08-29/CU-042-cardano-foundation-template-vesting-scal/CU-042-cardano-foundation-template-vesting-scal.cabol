@@ -1,0 +1,148 @@
+      * unit-id: CU-042-cardano-foundation-template-vesting-scal
+      * corpus-row: CC-0042
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: vesting/fullstack/scalus/VestingValidator.scala
+      * source-sha256: 3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-042-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-042-VESTING.
+       AUTHOR. "W1-CU-0042-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus vesting
+      * template (VestingValidator.scala, spending validator; the
+      * source docstring cites rosetta-smart-contracts and meshjs
+      * vesting). Locks funds and lets the beneficiary withdraw up to
+      * a linearly vested amount: available(t) = initialAmount *
+      * (t - startTimestamp) / duration between start and
+      * start + duration, 0 before start, initialAmount at or after
+      * the end (linearVesting, VestingValidator.scala 124-131),
+      * minus what earlier withdrawals already released.
+      *
+      * Datum Config = Constr 0 [beneficiary pkh (28 bytes),
+      * startTimestamp PosixTime, duration PosixTime, initialAmount
+      * Lovelace] (lines 14-20), declared in source order under the
+      * OPTIONAL envelope. Redeemer Action = Constr 0
+      * [requestedAmount Lovelace] (line 23).
+      *
+      * Expressible subset, in source order: datum presence
+      * (getOrFail "Datum not found", line 47), redeemer decode
+      * (to[Action], line 49), requestedAmount > 0 (line 51), and
+      * the beneficiary signature (isSignedBy, lines 74-77).
+      *
+      * Fail-closed posture (STYLE-GUIDE CBL-28 rung b): the amount
+      * gate requestedAmount <= linearVesting(t) - released
+      * (lines 70-72, 78-81) needs the spent input's lovelace
+      * (line 64), which needs own-input location by txOutRef
+      * (line 53); the remaining legs need input/output scanning at
+      * a credential (lines 59-62, 66, 83-97, 101), address and
+      * value extraction and comparison (lines 108, 113-116), and
+      * whole-record datum equality (lines 118-121). None of these
+      * is expressible on this surface (CBL-25: no list-length
+      * intrinsic, no whole-record/value equality beyond the CALL
+      * catalogue), so after the expressible checks the validator
+      * rejects. Net acceptance relation: this artifact accepts
+      * NOTHING; it is strictly stronger than the source, which
+      * accepts the beneficiary's properly signed, correctly limited
+      * withdrawals. Reject-all is a permitted posture (CBL-28).
+      *
+      * Surface limits: the redeemer amount binds to PIC S9(18)
+      * USAGE COMP-5 (CBL-22) while the source Lovelace is an
+      * unbounded BigInt, so redeemer amounts beyond 18 digits
+      * cannot bind (total lovelace supply ~4.5e16 fits). Datum
+      * amounts use USAGE INTEGER and times USAGE POSIX-TIME, both
+      * unbounded (LOCK and CU-005 leaf conventions).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Redeemer Action bind target (FC05 pattern).
+       01 WS-BIND-ACTION.
+          05 RD-AMOUNT PIC S9(18) USAGE COMP-5.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe Config = Nothing | Just; the payload is the source
+      * Config datum (beneficiary, startTimestamp, duration,
+      * initialAmount) in source order.
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 BENEFICIARY
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 START-AT   USAGE POSIX-TIME.
+                04 DURATION   USAGE POSIX-TIME.
+                04 INITIAL-AMOUNT USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VESTING.
+      *
+      *    1. A spending datum is required (Scalus getOrFail,
+      *       "Datum not found", line 47).
+      *    2. The redeemer must decode as Action(amount) (line 49);
+      *       every other shape rejects (WHEN OTHER).
+      *    3. The requested amount must be positive (line 51).
+      *    4. The beneficiary must have signed (lines 74-77).
+      *    5. The withdrawal limit — requestedAmount is at most the
+      *       linearly vested remainder (lines 70-72, 78-81) — and
+      *       every downstream conservation leg (single vesting
+      *       input 59-62; beneficiary lovelace balance 83-97;
+      *       continuing-output address/value/datum preservation
+      *       99-121) needs input, output, address, and value
+      *       access this surface does not expose (CBL-25), so the
+      *       validator fails closed here (CBL-28 rung b): it never
+      *       accepts.
+      *
+           IF VESTING-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (RD-AMOUNT)
+                       IF RD-AMOUNT IS NOT GREATER THAN ZERO
+                           REJECT BECAUSE
+                             "WITHDRAWAL AMOUNT MUST BE GREATER THAN 0"
+                       END-IF
+                       VALIDATE SIGNATURE OF BENEFICIARY
+                           OF VESTING-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       REJECT BECAUSE
+                           "AVAILABLE VESTED AMOUNT NOT VERIFIABLE"
+                   WHEN OTHER
+                       REJECT BECAUSE "REDEEMER ACTION NOT RECOGNISED"
+               END-EVALUATE
+           ELSE
+               REJECT BECAUSE "DATUM NOT FOUND"
+           END-IF.
+       END CONTRACT CU-042-VESTING.

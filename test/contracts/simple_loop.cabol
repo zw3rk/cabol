@@ -1,0 +1,44 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIMPLE-LOOP.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-SUM PIC 9(10).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 LOOP-DATUM.
+          15 LIMIT PIC 9(10).
+          15 SUM PIC 9(10).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    SUM NUMBERS FROM 1 TO LIMIT. LINKAGE items are read-only
+      *    (CBL-57), so copy SUM into WORKING-STORAGE first and
+      *    accumulate into the copy (starting from the context value,
+      *    as the loop accumulator did).
+           MOVE SUM TO WS-SUM.
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+               ADD I TO WS-SUM
+           END-PERFORM.
+      *
+      *    CHECK IF SUM IS CORRECT (N*(N+1)/2).
+           IF WS-SUM = LIMIT * (LIMIT + 1) / 2
+               MOVE 1 TO WS-SUM
+           ELSE
+               REJECT BECAUSE "Invalid sum"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT SIMPLE-LOOP.

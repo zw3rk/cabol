@@ -1,0 +1,477 @@
+{
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract_name": "PRIVACY-BULLETIN-BOARD",
+  "compact_name": "privacy_bulletin_board",
+  "declarations": [
+    {
+      "source_name": "DOMAIN-SEPARATOR",
+      "compact_name": "domain_separator",
+      "group_path": [],
+      "storage": "working",
+      "type": {
+        "picture": "X(10)",
+        "usage": "OCTET-VECTOR",
+        "compact_type": "Bytes<10>"
+      },
+      "map_of": null,
+      "value": "\"bboard:pk:\"",
+      "location": {
+        "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+        "line_start": 11,
+        "line_end": 12,
+        "col_start": 4,
+        "col_end": 46
+      }
+    },
+    {
+      "source_name": "BOARD-STATUS",
+      "compact_name": "board_status",
+      "group_path": [ "BOARD-PUBLIC-STATE" ],
+      "storage": "ledger",
+      "type": { "picture": "9", "usage": null, "compact_type": "Uint<64>" },
+      "map_of": null,
+      "value": "0",
+      "location": {
+        "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+        "line_start": 16,
+        "line_end": 16,
+        "col_start": 8,
+        "col_end": 42
+      }
+    },
+    {
+      "source_name": "CURRENT-MESSAGE",
+      "compact_name": "current_message",
+      "group_path": [ "BOARD-PUBLIC-STATE" ],
+      "storage": "ledger",
+      "type": {
+        "picture": "X(64)",
+        "usage": null,
+        "compact_type": "Bytes<64>"
+      },
+      "map_of": null,
+      "value": "\"\"",
+      "location": {
+        "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+        "line_start": 19,
+        "line_end": 19,
+        "col_start": 8,
+        "col_end": 51
+      }
+    },
+    {
+      "source_name": "AUTHOR-PUBLIC-KEY",
+      "compact_name": "author_public_key",
+      "group_path": [ "BOARD-PUBLIC-STATE" ],
+      "storage": "ledger",
+      "type": {
+        "picture": "X(32)",
+        "usage": "OCTET-VECTOR",
+        "compact_type": "Bytes<32>"
+      },
+      "map_of": null,
+      "value": "LOW-VALUES",
+      "location": {
+        "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+        "line_start": 20,
+        "line_end": 20,
+        "col_start": 8,
+        "col_end": 68
+      }
+    },
+    {
+      "source_name": "SECRET-KEY",
+      "compact_name": "secret_key",
+      "group_path": [ "LOCAL-USER-SECRETS" ],
+      "storage": "witness",
+      "type": {
+        "picture": "X(32)",
+        "usage": "OCTET-VECTOR",
+        "compact_type": "Bytes<32>"
+      },
+      "map_of": null,
+      "value": null,
+      "location": {
+        "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+        "line_start": 24,
+        "line_end": 24,
+        "col_start": 8,
+        "col_end": 51
+      }
+    },
+    {
+      "source_name": "DERIVED-KEY",
+      "compact_name": "derived_key",
+      "group_path": [ "LOCAL-USER-SECRETS" ],
+      "storage": "witness",
+      "type": {
+        "picture": "X(32)",
+        "usage": "OCTET-VECTOR",
+        "compact_type": "Bytes<32>"
+      },
+      "map_of": null,
+      "value": null,
+      "location": {
+        "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+        "line_start": 25,
+        "line_end": 25,
+        "col_start": 8,
+        "col_end": 51
+      }
+    },
+    {
+      "source_name": "PASSING-MESSAGE",
+      "compact_name": "passing_message",
+      "group_path": [],
+      "storage": "linkage",
+      "type": {
+        "picture": "X(64)",
+        "usage": null,
+        "compact_type": "Bytes<64>"
+      },
+      "map_of": null,
+      "value": null,
+      "location": {
+        "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+        "line_start": 29,
+        "line_end": 29,
+        "col_start": 8,
+        "col_end": 38
+      }
+    }
+  ],
+  "conditions": [
+    {
+      "condition_name": "STATUS-VACANT",
+      "condition_compact_name": "status_vacant",
+      "field_name": "BOARD-STATUS",
+      "field_compact_name": "board_status",
+      "field_group_path": [ "BOARD-PUBLIC-STATE" ],
+      "value": "0"
+    },
+    {
+      "condition_name": "STATUS-OCCUPIED",
+      "condition_compact_name": "status_occupied",
+      "field_name": "BOARD-STATUS",
+      "field_compact_name": "board_status",
+      "field_group_path": [ "BOARD-PUBLIC-STATE" ],
+      "value": "1"
+    }
+  ],
+  "circuits": [
+    {
+      "source_name": "POST-MESSAGE",
+      "compact_name": "post_message",
+      "public_args": [
+        {
+          "source_name": "PASSING-MESSAGE",
+          "compact_name": "passing_message",
+          "group_path": [],
+          "storage": "linkage",
+          "type": {
+            "picture": "X(64)",
+            "usage": null,
+            "compact_type": "Bytes<64>"
+          },
+          "map_of": null,
+          "value": null,
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 29,
+            "line_end": 29,
+            "col_start": 8,
+            "col_end": 38
+          }
+        }
+      ],
+      "return_type": "[]",
+      "body": [
+        {
+          "kind": "if",
+          "condition": {
+            "source": "NOT STATUS-VACANT",
+            "compact": "!(board_status == 0)"
+          },
+          "then": [
+            {
+              "kind": "reject",
+              "code": "BB-POST-001",
+              "reason": "BOARD IS OCCUPIED",
+              "location": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 35,
+                "line_end": 37,
+                "col_start": 8,
+                "col_end": 30
+              }
+            }
+          ],
+          "else": [],
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 34,
+            "line_end": 38,
+            "col_start": 4,
+            "col_end": 10
+          }
+        },
+        {
+          "kind": "host_call",
+          "target": "GET-LOCAL-WITNESS",
+          "compact_target": "get_local_witness",
+          "args": [],
+          "arg_types": [],
+          "returning": { "source": "SECRET-KEY", "compact": "secret_key" },
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 40,
+            "line_end": 41,
+            "col_start": 4,
+            "col_end": 28
+          }
+        },
+        {
+          "kind": "assign",
+          "target": { "source": "DERIVED-KEY", "compact": "derived_key" },
+          "source": {
+            "source": "FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)",
+            "compact": "persistentHash<[Bytes<10>, Bytes<32>]>([domain_separator, secret_key])"
+          },
+          "disclosure": false,
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 43,
+            "line_end": 44,
+            "col_start": 4,
+            "col_end": 22
+          }
+        },
+        {
+          "kind": "assign",
+          "target": { "source": "BOARD-STATUS", "compact": "board_status" },
+          "source": { "source": "1", "compact": "1" },
+          "disclosure": true,
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 46,
+            "line_end": 46,
+            "col_start": 4,
+            "col_end": 42
+          }
+        },
+        {
+          "kind": "assign",
+          "target": {
+            "source": "CURRENT-MESSAGE",
+            "compact": "current_message"
+          },
+          "source": {
+            "source": "PASSING-MESSAGE",
+            "compact": "passing_message"
+          },
+          "disclosure": true,
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 47,
+            "line_end": 47,
+            "col_start": 4,
+            "col_end": 59
+          }
+        },
+        {
+          "kind": "assign",
+          "target": {
+            "source": "AUTHOR-PUBLIC-KEY",
+            "compact": "author_public_key"
+          },
+          "source": { "source": "DERIVED-KEY", "compact": "derived_key" },
+          "disclosure": true,
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 48,
+            "line_end": 48,
+            "col_start": 4,
+            "col_end": 57
+          }
+        },
+        {
+          "kind": "exit_circuit",
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 50,
+            "line_end": 50,
+            "col_start": 4,
+            "col_end": 16
+          }
+        }
+      ],
+      "location": {
+        "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+        "line_start": 33,
+        "line_end": 50,
+        "col_start": 0,
+        "col_end": 17
+      }
+    },
+    {
+      "source_name": "CLEAR-MESSAGE",
+      "compact_name": "clear_message",
+      "public_args": [],
+      "return_type": "[]",
+      "body": [
+        {
+          "kind": "if",
+          "condition": {
+            "source": "NOT STATUS-OCCUPIED",
+            "compact": "!(board_status == 1)"
+          },
+          "then": [
+            {
+              "kind": "reject",
+              "code": "BB-CLEAR-001",
+              "reason": "BOARD IS VACANT",
+              "location": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 54,
+                "line_end": 56,
+                "col_start": 8,
+                "col_end": 31
+              }
+            }
+          ],
+          "else": [],
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 53,
+            "line_end": 57,
+            "col_start": 4,
+            "col_end": 10
+          }
+        },
+        {
+          "kind": "host_call",
+          "target": "GET-LOCAL-WITNESS",
+          "compact_target": "get_local_witness",
+          "args": [],
+          "arg_types": [],
+          "returning": { "source": "SECRET-KEY", "compact": "secret_key" },
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 59,
+            "line_end": 60,
+            "col_start": 4,
+            "col_end": 28
+          }
+        },
+        {
+          "kind": "assign",
+          "target": { "source": "DERIVED-KEY", "compact": "derived_key" },
+          "source": {
+            "source": "FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)",
+            "compact": "persistentHash<[Bytes<10>, Bytes<32>]>([domain_separator, secret_key])"
+          },
+          "disclosure": false,
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 62,
+            "line_end": 63,
+            "col_start": 4,
+            "col_end": 22
+          }
+        },
+        {
+          "kind": "if",
+          "condition": {
+            "source": "DERIVED-KEY IS NOT EQUAL TO AUTHOR-PUBLIC-KEY",
+            "compact": "derived_key != author_public_key"
+          },
+          "then": [
+            {
+              "kind": "reject",
+              "code": "BB-AUTH-001",
+              "reason": "NOT THE AUTHOR",
+              "location": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 66,
+                "line_end": 68,
+                "col_start": 8,
+                "col_end": 30
+              }
+            }
+          ],
+          "else": [],
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 65,
+            "line_end": 69,
+            "col_start": 4,
+            "col_end": 10
+          }
+        },
+        {
+          "kind": "assign",
+          "target": { "source": "BOARD-STATUS", "compact": "board_status" },
+          "source": { "source": "0", "compact": "0" },
+          "disclosure": true,
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 71,
+            "line_end": 71,
+            "col_start": 4,
+            "col_end": 42
+          }
+        },
+        {
+          "kind": "assign",
+          "target": {
+            "source": "CURRENT-MESSAGE",
+            "compact": "current_message"
+          },
+          "source": { "source": "\"\"", "compact": "pad(64, \"\")" },
+          "disclosure": true,
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 72,
+            "line_end": 72,
+            "col_start": 4,
+            "col_end": 50
+          }
+        },
+        {
+          "kind": "assign",
+          "target": {
+            "source": "AUTHOR-PUBLIC-KEY",
+            "compact": "author_public_key"
+          },
+          "source": { "source": "LOW-VALUES", "compact": "pad(32, \"\")" },
+          "disclosure": true,
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 73,
+            "line_end": 73,
+            "col_start": 4,
+            "col_end": 56
+          }
+        },
+        {
+          "kind": "exit_circuit",
+          "location": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 75,
+            "line_end": 75,
+            "col_start": 4,
+            "col_end": 16
+          }
+        }
+      ],
+      "location": {
+        "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+        "line_start": 52,
+        "line_end": 75,
+        "col_start": 0,
+        "col_end": 17
+      }
+    }
+  ],
+  "diagnostics": []
+}

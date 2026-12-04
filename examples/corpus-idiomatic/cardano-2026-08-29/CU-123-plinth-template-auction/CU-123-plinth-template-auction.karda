@@ -1,0 +1,145 @@
+/ unit-id: CU-123-plinth-template-auction
+/ corpus-row: CC-0123
+/ source-repo: IntersectMBO/plinth-template
+/ source-commit: af68a89b968f5978758047f6da855ba57553f447
+/ source-path: template/src/AuctionValidator.hs
+/ source-sha256: c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-123-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): redeemer dispatch, parameter-relative fences and output/value legs inexpressible on the locked surface, so the pre-gap form rejected every source-shaped input including the NewBid the source accepts (value-proven: r34 battery CU-123-plinth-template-auction.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no redeemer, upper-bound or output views), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-123-plinth-template-auction.prefail (gap proof vs
+/ the pre-gap form) and CU-123-plinth-template-auction.json (refusal, CLAIM-VERIFIED).
+
+/ Plinth template first-price auction, spending side (the file declares
+/ one spending validator, auctionTypedValidator, and no minting policy),
+/ translated onto the locked Karda surface. One parameterized validator
+/ instance guards a single auctioned token locked at the script address:
+/ the AuctionParams record carries the seller payment-key hash, the
+/ auctioned currency symbol and token name, the minimum bid in lovelace,
+/ and the end time as a POSIX time (AuctionValidator.hs:20-33), applied
+/ as compiled Data at instantiation (:228-233). The spent datum is the
+/ auction state, the source's newtype AuctionDatum wrapping a Maybe Bid,
+/ the highest bid so far (:62-65); a Bid carries the bidder wallet
+/ address bytes, the bidder payment-key hash, and the bid amount in
+/ lovelace (:40-47), and the source's Bid Eq deliberately compares only
+/ key hash and amount, ignoring the address bytes (:54-60). The
+/ redeemer dispatches the two state transitions, NewBid Bid (constr 0)
+/ and Payout (constr 1), with parse failures erroring (:74-82, :96-100).
+
+/ Source policy, the conjunction at :111-131:
+/ NewBid bid - the bid beats the standing highest bid by amount, or, on
+/   the first bid, meets the parameter minimum (:132-135); the validity
+/   range lies within to endTime, the closed not-too-late fence
+/   (:136-137); when a previous bid stands, an output pays that
+/   bidder's key hash exactly the previous amount (:138-149); exactly
+/   one continuing output exists whose inline datum decodes to the new
+/   bid under the source's Bid Eq (:156-172) and whose value holds the
+/   bid amount in lovelace plus quantity 1 of the auctioned token
+/   (:174-178); a hash-only or missing output datum errors (:169-172).
+/ Payout - the validity range lies within from endTime, the closed
+/   not-too-early fence (:185-186); an output pays the seller key hash
+/   exactly the standing highest amount, vacuous when no bid stands
+/   (:188-199); an output pays quantity 1 of the auctioned token to the
+/   highest bidder, or back to the seller when no bid stands
+/   (:201-214).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just decode
+/ of the spent inline datum - the source's SpendingScript (Just (Datum
+/ datum)) narrowing with its parse-error traces (:102-109) is boundary
+/ machinery. The untyped wrapper and compiled-code application
+/ (:216-233) are host compilation plumbing the combinator and the
+/ export registration replace. The locked policy receives only the
+/ checked TxInfo and the decoded datum; no redeemer reaches the locked
+/ policy, so the NewBid/Payout dispatch and the redeemer-carried Bid
+/ payload have no carrier here (KRD-15(4), KRD-15(6); the
+/ CU-006/CU-040 precedent). One body serves both paths, and a
+/ redeemer-blind policy is sound only if it holds for every redeemer
+/ the transaction could carry.
+
+/ Inexpressible legs, recorded not silenced: both time fences are
+/ parameter-relative and the datum carries no end time. The payout
+/ fence would spell as an inclusive >= over the effective finite
+/ lower-bound view (the source's from-bound is closed), but endTime
+/ has no policy carrier; the bid fence additionally needs a finite
+/ UPPER-bound validity projection, and only tx[`validity;`from] is a
+/ documented checked view (KRD-15(5)-(6)). The refund, seller and
+/ winner legs scan txInfoOutputs for an output by address key hash
+/ with an exact lovelace amount or token quantity (:138-149, :188-214),
+/ and the continuation leg counts continuing outputs and reads the
+/ output's inline datum and value (:156-184) - output/value traversal
+/ and continuation-output inspection this surface does not sanction
+/ (KRD-15(5)). sufficientBid compares the redeemer-carried amount
+/ against the standing datum bid or the apMinBid parameter (:132-135):
+/ redeemer and parameter, both carrierless. The datum's Maybe Bid has
+/ no single-tag constrType spelling (Just = constr 0 carrying the
+/ addr, pkh, amount fields in the source order, Nothing = constr 1);
+/ the module owns that field's spelling and the policy reads no datum
+/ field (the CU-040 Status precedent).
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)),
+/ and all five AuctionParams consumers sit in the inexpressible legs
+/ above, so the parameter record is a recorded gap - not relocated
+/ into the datum record (relocation would reshape the source datum and
+/ move instance selection to output-datum configuration while buying
+/ no enforceable check, the CU-006 disposition) and not left an
+/ unresolved symbol; no placeholder-literal alternative exists
+/ (KRD-12, KRD-19: no sanctioned identity-literal spelling).
+
+/ Soundness: the two closed fences coincide only for the single-point
+/ range resting exactly on endTime, so a redeemer-blind policy holding
+/ either fence admits source-rejected spends of the other path (a bid
+/ after close, an early payout), and holding both would still verify
+/ none of either path's state checks. The source requires no signature
+/ on either path - the seller key hash is only ever a payee - so no
+/ expressible guard is sound redeemer-blind. Posture (KRD-17(b)):
+/ fail closed. Net acceptance relation against the source: strictly
+/ stronger - this artifact rejects every transaction; it accepts
+/ nothing the source accepts and nothing it rejects.
+
+/ AuctionDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1; named for the source's
+/ own datum type) declares AuctionDatum as constrType tag 0 with the
+/ single field highestBid in the source field order (:62-65).
+/ highestBid mirrors the source's Maybe Bid as above; the nested Bid
+/ field types (key hash, lovelace amount, address bytes) are the
+/ product datum library's implementation contract, as with the
+/ CU-164/CU-207 integer fields; the gap is recorded.
+
+imports:`PlutusV3`AuctionDatumV1;
+
+/ Pure business logic receives checked TxInfo and AuctionDatum values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+auctionLogic:{[tx;datum]
+  / NewBid - sufficient bid vs the standing highest or apMinBid,
+  / validity within to endTime, previous-bidder refund, one continuing
+  / output with the new-bid datum and value. Payout - validity within
+  / from endTime, seller paid the highest bid, the asset to the winner
+  / or back to the seller. Redeemer dispatch, the redeemer-carried
+  / bid, parameter reads, the upper-bound fence, and output/value
+  / traversal are all outside the sanctioned surface - fail closed.
+  require["a new bid refunds the previous bidder and preserves the settlement outputs (recorded gap: no output traversal)";
+    AuctionSettlementOutputsPreserved[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  AuctionDatumV1.AuctionDatum;
+  auctionLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

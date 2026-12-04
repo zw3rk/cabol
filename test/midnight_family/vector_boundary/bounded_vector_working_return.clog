@@ -1,0 +1,47 @@
+:- module(bounded_vector_working_return, [set_first/1, set_second/1, set_first_direct_return/1, set_first_return_ledger/1, read_counter/0]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(counter, uint64, 0).
+
+:- predicate(set_first/1).
+:- argument(set_first/1, 1, vector(uint64, 2), in).
+:- determinism(set_first/1, det).
+:- public_input(set_first/1, 1, values, vector(uint64, 2)).
+:- write_after_success(set_first/1, counter, element(argument(1), 0), once, disclosed).
+:- return_after_success(set_first/1, element(argument(1), 0), once).
+:- entry(set_first/1, uint64).
+
+:- predicate(set_second/1).
+:- argument(set_second/1, 1, vector(uint64, 2), in).
+:- determinism(set_second/1, det).
+:- public_input(set_second/1, 1, values, vector(uint64, 2)).
+:- write_after_success(set_second/1, counter, element(argument(1), 1), once, disclosed).
+:- return_after_success(set_second/1, element(argument(1), 1), once).
+:- entry(set_second/1, uint64).
+
+:- predicate(set_first_direct_return/1).
+:- argument(set_first_direct_return/1, 1, vector(uint64, 2), in).
+:- determinism(set_first_direct_return/1, det).
+:- public_input(set_first_direct_return/1, 1, values, vector(uint64, 2)).
+:- write_after_success(set_first_direct_return/1, counter, element(argument(1), 0), once, disclosed).
+:- return_after_success(set_first_direct_return/1, element(argument(1), 0), once).
+:- entry(set_first_direct_return/1, uint64).
+
+:- predicate(set_first_return_ledger/1).
+:- argument(set_first_return_ledger/1, 1, vector(uint64, 2), in).
+:- determinism(set_first_return_ledger/1, det).
+:- public_input(set_first_return_ledger/1, 1, values, vector(uint64, 2)).
+:- write_after_success(set_first_return_ledger/1, counter, element(argument(1), 0), once, disclosed).
+:- read_after_success(set_first_return_ledger/1, counter, once).
+:- entry(set_first_return_ledger/1, uint64).
+
+:- predicate(read_counter/0).
+:- determinism(read_counter/0, det).
+:- read_after_success(read_counter/0, counter, once).
+:- entry(read_counter/0, uint64).
+
+set_first(Values).
+set_second(Values).
+set_first_direct_return(Values).
+set_first_return_ledger(Values).
+read_counter.

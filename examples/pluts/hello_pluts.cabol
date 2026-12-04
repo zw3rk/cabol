@@ -1,0 +1,47 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HELLO-PLUTS.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of plu-ts hello validator
+      * Requires polite message and owner signature
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 HELLO-REDEEMER.
+          10 OWNER            PIC X(28).
+          10 MESSAGE          PIC X(20).
+      *
+      * SCRIPT CONTEXT — VALIDATE SIGNATURE consults txInfo via
+      * the V3 preamble.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Not used (owner passed as parameter)
+       10 HELLO-DATUM.
+          15 FILLER           PIC X(1).
+      *
+      * REDEEMER: Message and owner
+       PROCEDURE DIVISION.
+       VALIDATE-HELLO.
+      *
+      * Check polite message
+           IF NOT MESSAGE = "Hello plu-ts"
+              REJECT BECAUSE "Not being polite"
+           END-IF.
+      *
+      * Check owner signed
+           VALIDATE SIGNATURE OF OWNER.
+      *
+           ACCEPT.
+
+       END CONTRACT HELLO-PLUTS.

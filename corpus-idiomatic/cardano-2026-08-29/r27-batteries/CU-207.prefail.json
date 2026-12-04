@@ -1,0 +1,41 @@
+{
+ "unit": "CU-207-gimbalabs-helios-faucet",
+ "corpus_row": "CC-0207",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-207.head.pascard",
+ "artifact_sha256": "6a0f2343645cb62c28fc85358b8164935758a57b2be93661900b91b67892a10f",
+ "oracle": {
+  "repo": "gimbalabs/ppbl-2024-helios-examples",
+  "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd",
+  "path": "contracts/faucet.hl",
+  "note": "pinned-commit raw fetch 404s; master-branch file sha256 aff230e8 matches SOURCE.md, used as oracle text; SPV1..SPV6 faucet.hl:40-59"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-drip-valid",
+   "expect": "accept",
+   "why": "source accepts: shape-conserving drip (SPV1 in-out == withdrawalAmount, SPV2/SPV3 exact, SPV4 datum preserved, single continuing output, faucet.hl:40-56); artifact accepts (bare)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #75757575757575757575757575757575757575757575757575757575], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000000, B #66746f6b656e]]]]))"
+  },
+  {
+   "name": "reject-empty-tx",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects an empty transaction (SPV5 wrong number of outputs, SPV1 conservation faucet.hl:44,52); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #75757575757575757575757575757575757575757575757575757575], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000000, B #66746f6b656e]]]]))"
+  },
+  {
+   "name": "reject-wrong-redeemer",
+   "expect": "reject",
+   "why": "PROBE fail-open: the arm rejects other redeemers (faucet.hl:25,59); artifact redeemer is unconstrained and accepts Constr 9. The source spells the Withdraw arm at red:Withdraw and the else case as false with an SPV6 trace",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #75757575757575757575757575757575757575757575757575757575], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000000, B #66746f6b656e]]]]))"
+  },
+  {
+   "name": "reject-drains-everything",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects a drip that drains the contract without conserving withdrawalAmount (SPV1 faucet.hl:44-47); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #75757575757575757575757575757575757575757575757575757575], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000000, B #66746f6b656e]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

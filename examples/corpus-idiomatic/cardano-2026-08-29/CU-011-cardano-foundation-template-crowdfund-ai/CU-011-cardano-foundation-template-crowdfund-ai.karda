@@ -1,0 +1,47 @@
+/ unit-id: CU-011-cardano-foundation-template-crowdfund-ai
+/ corpus-row: CC-0011
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: crowdfund/onchain/aiken/validators/crowdfund.ak
+/ source-sha256: a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ lane: r39
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ ROUTE (dust route, ADDENDUM 16): the one crowdfund.ak arm the locked
+/ surface can state exactly is the datum-less dust rescue -- None -> True
+/ (crowdfund.ak:119-121). Every datum-bearing spend (DONATE/WITHDRAW/
+/ RECLAIM, crowdfund.ak:41-117) fail-closes (no value/output traversal on
+/ this surface), and non-spend purposes are rejected (else(_) fail,
+/ crowdfund.ak:125-127). The redeemer must be a field-less Action
+/ constructor tag (0..2 with no fields, crowdfund.ak:17-21) -- the probe
+/ checks the arity on-chain (&(0=count constrFields ctx`redeemer)),
+/ and a field-carrying Action redeemer rejects exactly as the executed
+/ original does.
+/ CLAIM: PARTIAL. Battery (12 rows): probe matches the source on 11/12 at
+/ both default and -O1 -- accepts the 3 datum-less dust rescues
+/ (crowdfund.ak:119-121) and rejects the rest; the 1 DIFF is
+/ SRC/withdraw-goal-met-ben-signs (source accepts per crowdfund.ak:46-50
+/ with params beneficiary/goal/deadline; probe fail-closes -- script params
+/ unavailable on the locked surface), disclosed in the battery and notes.
+/ Reviewer battery: review-r38 corpus/E/CU-011 (battery.py, args/).
+/ Reviewer: queued.
+/ Reviewer probe (review r36 group E, ADDENDUM 16): the one crowdfund.ak arm
+/ the shipped surface can state exactly -- the datum-less dust rescue
+/ "None -> True" (crowdfund.ak:119-121) -- with every datum-bearing spend
+/ (DONATE/WITHDRAW/RECLAIM, crowdfund.ak:41-117) fail-closed, and non-spend
+/ purposes rejected (else(_) fail, crowdfund.ak:125-127). The redeemer must be
+/ a field-less Action constructor tag (0..2 with no fields,
+/ crowdfund.ak:17-21), checked on-chain (0=count constrFields ctx`redeemer).
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  md: s`datum;
+  rt: constrTag[ctx`redeemer];
+  require["datum-bearing arms fail closed; redeemer must be a field-less Action";(constrTag[md]=1)&(rt<3)&(0=count constrFields ctx`redeemer)];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-108-opshin-example-nft-minting-policy",
+ "corpus_row": "CC-0108",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/nft_minting_policy.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; derive_nft_name :5-7, name plus spent checks :17-29"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedNameMatchesSpentRef'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "singleton guard fail-open (drops name-derivation and spent-ref pins); honest gate inexpressible; located refusal, no artifact ships"
+}

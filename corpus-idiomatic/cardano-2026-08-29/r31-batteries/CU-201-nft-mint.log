@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-201-nft-mint.json
+unit: CU-201-nft-mint  corpus-row: CC-0201
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a6dff1b6ddc6a064f32e522e570f", "path": "nft/contracts/nft.hl", "note": "standing refusal at check; source at pinned path (see oracle)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2800 line 66, column 37-line 66, column 37: only \" and \\ escapes are supported
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

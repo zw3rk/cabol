@@ -1,0 +1,21 @@
+% payment_bare.clog — CardaLog bare Horn dual-parse example (W6-030).
+%
+% CardaLog accepts TWO surface shapes for ground facts and Horn rules: the
+% keyword form (FACT/RULE) and the bare Prolog/Datalog form. Both lower to
+% the SAME statements, so the host-resolve / residual split is unchanged.
+% This file uses the BARE forms exclusively — pure syntactic sugar over the
+% W10 finite host-resolve -> residual path.
+%
+%   payment(5).          bare FACT      (same as FACT payment(5).)
+%   payment(15).         bare FACT
+%   ok(X) :- payment(X). bare RULE      (same as RULE ok(X) :- payment(X).)
+%   THRESHOLD 10.        keyword (thresholds have no bare form)
+%
+% Host derives [ok(X)] for X in {5, 15} via the finite RelCore join, then
+% sums the DERIVED [ok] amounts (5 + 15 = 20 >= 10) -> ACCEPT, decided by
+% the on-chain fold over the projected head column.
+
+payment(5).
+payment(15).
+ok(X) :- payment(X).
+THRESHOLD 10.

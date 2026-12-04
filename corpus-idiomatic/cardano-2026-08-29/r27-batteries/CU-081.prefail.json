@@ -1,0 +1,35 @@
+{
+ "unit": "CU-081-cardano-ctf-aiken-challenges",
+ "corpus_row": "CC-0081",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-081.head.pascard",
+ "artifact_sha256": "ba1f3d876427807e9a6bda4bf22d5808a38ff5528fad39538716f84e7cc22110",
+ "oracle": {
+  "repo": "Invariant-0/cardano-ctf",
+  "commit": "43de1e4186674f10563f30b29cc2bc1f743cf30d",
+  "path": "bank_10_transfer/validators/bank.ak",
+  "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at main match SOURCE.md sha256 682a8305 exactly. spend: single bank in/out (:30-36), fund_difference (:63), transfer flow fund_difference==0 + conserved balances (:72-110), deposit/withdraw (:111-133), open-account mint exactly one A token (:134-153), balance>=0 (:158-161), >2 account inputs fail (:155)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-transfer-shape",
+   "expect": "accept",
+   "why": "source accepts transfer flows of this shape (two account inputs/outputs, fund_difference == 0, conserved balances, bank.ak:72-110); artifact accepts every shape",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 1], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 2], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-drained-bank-output",
+   "expect": "reject",
+   "why": "source rejects: no bank script output violates expect [bank_output] (bank.ak:35-38); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6969696969696969696969696969696969696969696969696969696969696969, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-empty-transaction",
+   "expect": "reject",
+   "why": "source rejects: no bank script input violates expect [_bank_input] (bank.ak:30-34); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept)"
+}

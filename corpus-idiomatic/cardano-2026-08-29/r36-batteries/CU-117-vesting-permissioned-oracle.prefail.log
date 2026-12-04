@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-117-vesting-permissioned-oracle.prefail.log
+unit: CU-117-vesting-permissioned-oracle  corpus-row: CC-0117
+oracle: {"blob_sha": "386cd36a6db08f05fc2b7c74449360e288ce90c5", "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce", "note": "spend Claim/Refund (contract.py:56-93); Claim needs the beneficiary signature, the whole validity range at/after the deadline, a fee output, and an oracle ref input (contract.py:56-91); Refund needs the source signature alone (contract.py:92-93); datum is the six-field VestingParams in source order (contract.py:17-22; karda header); PRE-GAP form battery", "path": "vesting_oracle_fee/vesting/contract.py", "repo": "cardano-apexpool/opshin-smart-contract-examples", "sha256": "d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_104_9504
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-refund-source  expect=accept
+  why: source Refund accepts on the source signature alone (contract.py:92-93, karda header); probe datum carries all six VestingParams fields with the source key in position 0 and the deadline in the artifact-decodable position 1; Refund redeemer is Constr 1 (contract.py:39-48); artifact fails closed (0b) so it rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-claim-nofee  expect=reject
+  why: source Claim rejects: teaching outputs pay 5 lovelace to bb (no fee output to the fee address, contract.py:70-78 Fee too small) and no oracle ref input (contract.py:82-91 Claim condition not met); artifact rejects (0b)
+  default=reject o1=reject OK
+  encode: 
+row reject-stranger  expect=reject
+  why: source rejects: stranger is neither the source (Refund, contract.py:92-93) nor the beneficiary (Claim, contract.py:61-63); artifact rejects (0b)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-refund-source mismatch (default=reject o1=reject)

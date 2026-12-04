@@ -1,0 +1,89 @@
+(** Family CU-236 pyscc prototype example: signature-gated spending
+    validator from OpShin/pyscc, the Python smart contracts for Cardano
+    prototype compiler ("a PoC and not ready for use", README.md:8), in
+    one artifact under the locked PasCard surface, route-register forms
+    (FC07 shell). The source validator is
+    validator(datum, redeemer, context) =
+    any(datum.pubkeyhash == s.value for s in context.tx_info.signatories)
+    (real_sc.py:13-14): the spend is admitted iff some transaction
+    signatory equals the datum's pubkeyhash bytes. That single policy
+    renders here as Context.Tx.SignedBy(Context.Datum.pubkeyhash).
+    signatories List PubKeyHash (prelude.py:185).
+    CancelDatum (CONSTR_ID 0, a single bytes field) becomes the typed
+    spending datum record CancelDatum with field pubkeyhash:PaymentKeyHash:
+    the source's raw-bytes field is rendered with the surface's evidenced
+    key-hash nominal type (PAS-15(10)), and since the source check passes
+    only when the bytes equal a real signatory's key hash, the acceptance
+    relation is unchanged (battery rows accept-pubkeyhash-signed,
+    accept-pubkeyhash-signed-extra-signer, reject-wrong-signer,
+    reject-missing-signer, reject-malformed-datum,
+    reject-mint-purpose-twin — all agreeing with the source). CancelRedeemer (CONSTR_ID 0, no fields) renders
+    as the unconstrained redeemer, no case dispatch (the CU-148
+    unit-redeemer precedent); the source constrains nothing about the
+    redeemer payload either. The datum carries the signer key natively, so
+    no parameter relocation occurs and no key hash is invented. The
+    three-argument validator(datum, redeemer, context) entry is the
+    spending-validator shape of the opshin/pyscc compiler family, so
+    the purpose stays spending. CONTROLLER RULING (lane l88 r32,
+    review r31 N3): the original does not compile at the pinned
+    commit — the pinned pyscc compile pipeline asserts its input is a
+    single `from dataclasses import dataclass` module with @dataclass
+    classes (rewrite_dataclass.py:13-25), and real_sc.py:1 is
+    `from pyscc.prelude import *` with undecorated classes — so the
+    prototype cannot apply the module's validator function as the
+    script entry for THIS file (compiler.py:613-636 does not run on
+    it). The FAITHFUL verdicts were notional, taken from the Python
+    semantics. This unit is PARTIAL with the disclosure "original
+    does not compile at the pinned commit; verdicts derived from its
+    source text". The strict-shape difference (Constr 0 [B ben, I 1]:
+    notionally source-accept, artifact-reject) is disclosed in
+    LIMITATIONS.md. The source has no validity-interval, value,
+    output, or mint constraint; none is added. The source tree
+    carries no license record; it is recorded unknown.
+    lane l88 r32 (2026-11-25): PARTIAL per the controller ruling
+    (review r31 N3); the r31 battery stays live with claim PARTIAL —
+    its rows are unchanged and carry the source-text-derived
+    original verdicts.
+
+    unit-id: CU-236-pyscc-prototype-example
+    corpus-row: CC-0236
+    source-repo: OpShin/pyscc
+    source-commit: 252a1e091b03785ac0d8240fabcdf6bee8020246
+    source-path: examples/real_sc.py
+    source-sha256: 117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2
+    license: unknown
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0236-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-236-pyscc-prototype-example
+    (pinned pluc, default and -O1).
+*)
+program PysccPrototypeExample;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  CancelDatum = record
+    pubkeyhash: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: CancelDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as CancelDatum;
+
+  require(SignedBy(ctx.TxInfo, D.pubkeyhash));
+  accept
+end.

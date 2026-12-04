@@ -1,0 +1,29 @@
+Native verifier seam — bounded source review
+Reviewer: /root/native_composition_astra, assigned GPT-6 Astra internal agent.
+Date: 2026-10-15. Source: src/midnight_native_verifier at 7ee7fd9ed plus current root worktree uncommitted build-native-verifier.py and C2 driver integration inspected during active build.
+Verdict: No consequential source blocker found in this bounded native verification seam. Acceptance still requires the real native valid-proof and cross-amount InvalidProof controls. This is source review, not a completed native verification result or whole-product assurance.
+
+Verified implementation properties
+- Cargo.toml.in explicitly enables midnight-ledger/proof-verifying with defaults disabled; this repairs the exact upstream contract-proof no-op feature gap. No hand-written cryptography is introduced.
+- main.rs NativeTransaction is Transaction<(), ProofMarker, PureGeneratorPedersen, InMemoryDB>, matching the C2 wrapper's tx.eraseSignatures().bind() serialization. It cannot deserialize a proof-erased transaction as the selected proof marker and then count it as a genuine proof.
+- State/transaction reads cap bytes before parsing, including files that grow after the metadata check. Official serialize::tagged_deserialize performs top-level trailing-byte rejection itself (pinned upstream serialize/src/deserializable.rs:29 onward), so the short wrapper does not omit full-consumption validation.
+- Requires at least one contract call; invokes official Transaction::well_formed with contract/native proof verification true and ProofVerificationMode::Real. Statement derivation remains official call.public_inputs(parent.binding_commitment), including actual transcript fields. Balancing/signatures are intentionally disabled only for this headless scope; no chain-ready authorization claim follows.
+- Only MalformedTransaction::InvalidProof becomes status=rejected/exit1. File/parsing/setup/other malformed transaction errors remain status=error/exit2; this prevents setup failures from satisfying the cross-amount negative control.
+- C2 integration invokes native verification before each accepted call is applied, and for the independently proved alternate amount. The swapped proof must specifically produce native invalid-proof. WASM remains the execution/readback seam and does not establish contract cryptographic validity.
+
+Build/provenance inspection
+scripts/midnight/build-native-verifier.py pins upstream revision 615be91b079ed8df4026c1fd75352ea6d49de1a4, checks locked revision, upstream Cargo.lock SHA256 48ea101a9e7e7b1f4733d642eb2caaae0be0b80bd5e470c1f3e466357643fba2 and workspace version 8.0.3. It generates local source/template copies and records their hashes, resolves the host graph, requires every retained external/workspace dependency name/version/source/checksum tuple to occur in upstream lock, requires one ledger8.0.3 with proof-verifying and without mock-verify, then builds --locked --offline with one job and a wall-clock timeout. Online metadata resolution precedes offline compilation and is bounded separately. The source pin is the exact Nix/Git revision, not a separately hardcoded expected NAR hash; do not describe the latter as verified if none is recorded.
+Receipt includes resolved lock, helper source/template and binary hashes, compiler identity, enabled ledger features and actual build argv. C2 driver records supplied native binary hash/path. The qualification harness trusts the explicitly supplied locally built executable; this is adequate for the controlled run, but the production nativeVerifier profile pin and runtime enforcement must be completed before claiming product verification is repaired.
+
+Remaining required checks
+1. Build completes successfully and binary identity/hash matches the recorded receipt.
+2. Genuine amount7 and alternate amount8 transactions both verify with native helper.
+3. Genuine amount8 proof attached to amount7 transaction rejects as InvalidProof at this helper, with successful parsing/setup. Do not weaken or remove this assertion.
+4. Full accepted C2 delta range and unchanged-state refusals finish through the new seam. Stale-state proof remains an apply/state-conflict control, not a well_formed-proof control.
+5. Keep production prove.mjs verification claim unresolved until its author integrates and tests native-verification.mjs/profile pin. C3 is outside this review.
+
+Reporting limits
+The helper --version proofVerifying flag is a statement from compiled source; trust comes from the checked builder feature graph plus actual adversarial control, not this flag alone. Likewise, old strictNativeProofVerification based on a WASM getter is not evidence of contract verification; the new nativeContractProofVerification record is the relevant C2 evidence. Preserve historical correction from the binding escalation, while leaving independent frozen direct Rust vk.verify evidence intact.
+
+Commands/evidence
+Read-only git status/diff, cat, rg, sed on root worktree and pinned upstream8.0.3 source. No build/test/prover job run by this reviewer, no repository edits. Active root Cargo build and future C2 run were not observed as complete. This temporary report is the only written artifact.

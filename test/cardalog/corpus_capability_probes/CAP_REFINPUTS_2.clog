@@ -1,0 +1,20 @@
+% CAP-REFINPUTS: reference-input reads (CU-028 oracle selection by index,
+% CU-064 oracle-NFT datum lookup) have no locked-surface relation: the
+% library exposes inputs/outputs/mint but no reference-input view.
+% Minimal locked module calling the natural-spelling relation: must refuse.
+:- module(cap_refinputs, [cap_entry/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+
+:- plutus(v3).
+:- export_validator(cap_entry/1).
+
+cap_entry(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_datum(Beneficiary, _Deadline))))
+) :-
+    tx_signer(TxInfo, Beneficiary),
+    tx_info_reference_inputs(TxInfo, _Refs).

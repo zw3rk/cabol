@@ -1,0 +1,17 @@
+(test
+ (name test_family_datums)
+ (modules test_family_datums)
+ (libraries cabol.family_datums ounit2))
+
+(test
+ (name test_datum_schema_hook)
+ (modules test_datum_schema_hook)
+ (libraries
+  cabol.parser
+  cabol.common
+  cabol.cps
+  cabol.backend
+  cabol.family_datums
+  ounit2
+  str))
+

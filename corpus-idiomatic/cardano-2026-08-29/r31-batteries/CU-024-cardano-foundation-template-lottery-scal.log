@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-024-cardano-foundation-template-lottery-scal.json
+unit: CU-024-cardano-foundation-template-lottery-scal  corpus-row: CC-0024
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "lottery/fullstack/scalus/LotteryValidator.scala", "note": "commit-reveal lottery over Empty/Revealed states (:86-294); hash proofs, continuation-output traversal and time fences are outside the locked surface, so no transaction is admittable; converted form refuses instead of shipping the gap"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 135, column 5-line 135, column 33: unknown function `LotteryRevealTransitionValid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

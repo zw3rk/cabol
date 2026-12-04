@@ -1,0 +1,164 @@
+% unit-id: CU-057-fluidswaps
+% corpus-row: CC-0057
+% source-repo: https://github.com/FluidTokens/ft-cardano-fluidswaps-sc
+% source-commit: cf50edf86ffce037a2337ea834bc7d11a7079b56
+% source-path: validators/swap.ak
+% source-sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0057-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% FluidSwaps atomic swap (source swap.ak, spend validator): a cross-chain
+% HTLC (README.md:12,26) parameterized at deployment by five values
+% (swap.ak:12-18) - hashed_password (the sha2_256 digest of the secret
+% password), owner_ada_pubkey_hash (the owner's Cardano payment key
+% hash), _owner_external_chain_pubkey (declared, unused), deadline (Unix
+% expiration Int), and external_user_chain_pubkey (the buyer's
+% secp256k1 public key). A swap UTxO is claimed by revealing the
+% password preimage with a verifying secp256k1 signature, or cancelled
+% by the owner after the deadline. Any other script purpose fails
+% (source else(_) -> fail, swap.ak:52-54); here that is the ordinary
+% clause failure of the spending_script head (LD-D1).
+%
+% Redeemer: SwapRedeemer in source declaration order (redeemer.ak:16-19):
+% Claim{preimage, signature} = Constr 0, Cancel = Constr 1. Claim
+% carries redeemer payload; Cancel is tag-only.
+%
+% CLAIM (swap.ak:26-44) is inexpressible on the locked surface and takes
+% the CLG-17(b) fail-closed posture. Its entire substance is
+% cryptography: expect sha2_256(preimage) == hashed_password
+% (swap.ak:29); the message hashes get_hash_from_bytearray_btc
+% (swap.ak:65-81: 1-byte big-endian length prefix, magic #"18" ++
+% "Bitcoin Signed Message:\n" from constants.magic_btc,
+% constants.ak:1-2, then double sha2_256) and
+% get_hash_from_bytearray_eth (swap.ak:83-97: decimal-string length
+% prefix, magic #"19" ++ "Ethereum Signed Message:\n" from
+% constants.magic_eth, constants.ak:4-5, then keccak_256); and the
+% disjunction of two secp256k1 ECDSA verifications of signature over the
+% BTC or ETH message hash under external_user_chain_pubkey
+% (validate_signature_key, swap.ak:30-41,99-101,
+% builtin.verify_ecdsa_secp256k1_signature). None of this has a locked
+% spelling: the redeemer payload has no binding form (CLG-15
+% redeemer-payload gap), hash equality has no locked relation
+% (sha256_eq/2 is pre-lock FC06 surface only, CLG-15), keccak_256 and
+% secp256k1 verification, byte concatenation, and int/string encoding
+% have no construct, and the source's or {..} disjunction is outside the
+% locked ordinary-Prolog form list (CLG-08, CLG-15). A tag-only Claim
+% clause would accept any Constr-0 spend with no password or signature
+% knowledge, authorizing an unverified fund release, so the leg keeps
+% its tag fact and NO clause selects it - every Claim rejects here (the
+% CU-017 deposit_tag / CU-021 guess_tag pattern; no solution rejects,
+% LD-D1).
+%
+% CANCEL (swap.ak:45-48) is fully expressed as one clause:
+% validate_swap_expired (swap.ak:57-63) reads
+% tx.validity_range.lower_bound: Finite(begin) -> begin > deadline,
+% non-finite -> False. The time-fence reading is pinned per helper
+% (CLG-16): this helper spells its own strict comparison (swap.ak:60;
+% README.md:63-65 "recover funds after the deadline", "beyond the
+% deadline"), so the faithful form is the strict family over the
+% imported validity relation: tx_validity_start/2 exposes the effective
+% finite lower bound (LD-D1) and From > Deadline is the comparison; a
+% non-finite lower bound leaves the relation without a solution -
+% ordinary rejection, matching the source's `_ -> False` arm
+% (swap.ak:62). list.has(self.extra_signatories,
+% owner_ada_pubkey_hash) (swap.ak:47) is pure extra-signatory membership
+% and becomes the imported tx_signer/2 relation (CLG-06), as the CU-021
+% key_signed mapping.
+%
+% Parameter relocation (CLG-19.3): the locked surface has no
+% validator-parameter construct, so all five parameters relocate to the
+% decoded spending datum in application order hashed_password ->
+% owner_ada_pubkey_hash -> _owner_external_chain_pubkey -> deadline ->
+% external_user_chain_pubkey (swap.ak:13-17), carried by swap_datum_v1
+% as swap_datum(HashedPassword, Owner, OwnerExternalChainPubkey,
+% Deadline, ExternalUserChainPubkey); Owner is typed a payment key hash
+% (tx_signer/2's checked argument type; the source uses it as
+% extra_signatories membership, swap.ak:47), the digest and the two
+% external-chain pubkeys stay byte-typed, Deadline is an integer. The
+% third parameter is declared but unused in the source (swap.ak:15) and
+% stays a named schema-checked ignore in the datum (CLG-04, CLG-05).
+% Disclosed instance/trust-model change: the source ignores its _datum
+% entirely (Option<Data>, swap.ak:20), so each swap instance has its own
+% script hash; here one script address can host many instances and
+% parameter selection moves to output-datum configuration. The source's
+% constants and test block (swap.ak:103-130) are Aiken unit-test
+% fixtures, not policy constants - no hex literal is fabricated here
+% (CLG-10).
+%
+% Net acceptance relation (CLG-17): neither weaker nor stronger than the source.
+% Narrower on the Claim leg (every conditionally-accepted Claim rejects here:
+% fail-closed tag ladder) and on datum decodability (a spend with no decodable
+% 5-field swap_datum rejects here though the source ignores its _datum,
+% swap.ak:20); wider by exactly one corner — an open finite lower bound at
+% t == deadline rejects in the source (raw `begin > deadline`, swap.ak:60) and
+% accepts here (tx_validity_start/2 normalizes the open bound to t+1, LD-D1;
+% LIMITATIONS open-bound edge); identical on closed finite bounds and non-spending
+% purposes reject in both.
+% Tag dispatch over tx_redeemer_constr follows the FC05/FC06 idiom
+% (CLG-08, CLG-09) and is pending-route on the locked surface, as are
+% the imported schema modules (accepted-pending-route, A6, CLG-15) and
+% the LD-D3 directive declarations (CLG-12, authority-sanctioned
+% supplemental forms).
+%
+% Skeleton notes (CLG-02, CLG-13): the traversal bound is declared
+% because the Cancel clause enumerates the signatory relation (locked
+% -fixture convention). The head exposes the complete outer V3 path
+% used by this validator. Locked-form artifact: accepted-pending-route
+% per A6 (the locked fixture itself fails today's check route;
+% HARNESS.md baseline 2026-09-22); the controller verifies the route;
+% this lane ran no builds, parsers, or compilers.
+
+:- module(cu057_fluidswaps, [swap/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(swap_datum_v1).
+
+:- plutus(v3).
+:- export_validator(swap/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts for both SwapRedeemer constructors in source declaration
+% order (redeemer.ak:16-19): Claim = Constr 0, Cancel = Constr 1.
+% claim_tag/1 is kept for the fail-closed Claim leg - no clause selects
+% it (CU-017 deposit_tag precedent). Tag tests consume a tag: in and
+% semidet; the selector produces the redeemer's constructor tag: out
+% and semidet (LD-D3).
+:- predicate(claim_tag/1).
+:- argument(claim_tag/1, 1, integer, in).
+:- determinism(claim_tag/1, semidet).
+:- predicate(cancel_tag/1).
+:- argument(cancel_tag/1, 1, integer, in).
+:- determinism(cancel_tag/1, semidet).
+:- predicate(selected_cancel/1).
+:- argument(selected_cancel/1, 1, integer, out).
+:- determinism(selected_cancel/1, semidet).
+
+claim_tag(0).
+cancel_tag(1).
+
+selected_cancel(Action) :-
+    tx_redeemer_constr(Action),
+    cancel_tag(Action).
+
+% CANCEL (swap.ak:45-48) - the owner reclaims strictly after the
+% deadline. The head exposes the complete outer V3 path used by this
+% validator; the relocated parameters ride in the spent datum, and the
+% three fields this clause does not consult are named schema-checked
+% ignores (CLG-04, CLG-05).
+swap(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(swap_datum(_HashedPassword, Owner,
+                                        _OwnerExternalChainPubkey,
+                                        Deadline,
+                                        _ExternalUserChainPubkey))))
+) :-
+    selected_cancel(Action),
+    tx_signer(TxInfo, Owner),
+    tx_validity_start(TxInfo, From),
+    From > Deadline.

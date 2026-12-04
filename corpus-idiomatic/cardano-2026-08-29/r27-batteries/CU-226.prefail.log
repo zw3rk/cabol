@@ -1,0 +1,34 @@
+battery: /tmp/CU-226.prefail.json
+unit: CU-226-bifrost-bridge  corpus-row: CC-0226
+oracle: {"repo": "FluidTokens/ft-bifrost-bridge", "commit": "3a6f29eb7c3458a73b67df632d263d2be902760e", "path": "onchain/validators/bitcoin/peg-in.ak", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 68a46ce2. Close needs never-swept timeout + spi exclusion + PIR NFT burn + no-bridged-mint (:237-337); rendered entry is the spending cast of the withdraw handler"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: BifrostBridge
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-226.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x24, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 6 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-close-live-request                  expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (live request: timeout unmet, PIR input unburned, :262-324); artifact accepts (owner sig only)
+  default exit=0 tail: ({cpu: 7415290 | mem: 34863})
+  o1 exit=0 tail: ({cpu: 38644165 | mem: 154649})
+row reject-close-with-bridged-mint             expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (Close must mint no bridged token, spec CLR-11, :328-329); artifact accepts (mint unread)
+  default exit=0 tail: ({cpu: 7415290 | mem: 34863})
+  o1 exit=0 tail: ({cpu: 38644165 | mem: 154649})
+rows_tested=2 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-close-live-request mismatch (default=accept o1=accept)
+  - row reject-close-with-bridged-mint mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

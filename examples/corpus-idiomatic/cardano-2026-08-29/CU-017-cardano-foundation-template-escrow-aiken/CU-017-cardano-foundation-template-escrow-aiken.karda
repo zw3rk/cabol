@@ -1,0 +1,84 @@
+/ unit-id: CU-017-cardano-foundation-template-escrow-aiken
+/ corpus-row: CC-0017
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: escrow/onchain/aiken/validators/escrow.ak
+/ source-sha256: b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cu-017-karda
+/ reviewer: queued
+/
+/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the initiator-signed CancelTrade the source accepts
+/ (value-proven: r34 battery CU-017-cardano-foundation-template-escrow-aiken.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface: output traversal (both-side repay) plus redeemer dispatch has no
+/ sanctioned spelling, so the unit refuses instead of shipping: the honest
+/ guard below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-017-cardano-foundation-template-escrow-aiken.prefail (gap proof vs the pre-gap form) and
+/ CU-017-cardano-foundation-template-escrow-aiken.json (refusal, CLAIM-VERIFIED).
+
+/ Two-party asset swap escrow (Cardano Foundation Aiken template,
+/ validator escrow/spend), translated onto the locked Karda surface.
+/ Lifecycle: Initiation (the initiator locks their side) -> ActiveEscrow
+/ (the recipient deposits their side and is named in the datum) ->
+/ CompleteTrade (atomic crossed swap to both addresses) or CancelTrade
+/ (return of funds). The datum carries both addresses and asset
+/ bundles; no third-party arbitration.
+/
+/ The locked Karda policy sees only the checked TxInfo and the decoded
+/ spending datum: the spendingValidator combinator passes no redeemer,
+/ and no sanctioned TxInfo view exposes transaction inputs, outputs,
+/ values, or address-to-key resolution. No escrow transition can
+/ therefore be verified in-policy, and the policy fails closed (a 0b
+/ result rejects). The obligation each redeemer path owes is stated in
+/ the policy comments below and in the lane limitations.
+
+imports:`PlutusV3`EscrowDatumV1;
+
+escrowLogic:{[tx;datum]
+  / RecipientDeposit -- Initiation -> ActiveEscrow transition. Anyone
+  / may call it (the source checks no signature): the redeemer names
+  / the recipient; the single continuation output at the script
+  / address must carry an inline ActiveEscrow datum keeping the
+  / initiator and both asset bundles unchanged, and its value must
+  / cover the locked input value plus the recipient's deposit
+  / (>= rather than ==: extra ada riding along is fine). Redeemer
+  / dispatch, output and inline-datum inspection, and value
+  / comparison are unavailable on this surface.
+  / CancelTrade -- unwind. On an Initiation datum the initiator's
+  / signature alone suffices to reclaim; on an ActiveEscrow datum
+  / either party may trigger the unwind, but the transaction must
+  / repay both sides their original deposits (preventing one party
+  / from canceling and pocketing the other's funds). Datum-variant
+  / discrimination, address-to-key resolution, and output value
+  / access are unavailable.
+  / CompleteTrade -- atomic swap. BOTH parties must sign (neither
+  / party can force settlement) and the bundles cross: the initiator
+  / receives the recipient's bundle, the recipient receives the
+  / initiator's bundle. The same missing views make settlement
+  / unverifiable.
+  / tx and datum carry the combinator's checked types. No sanctioned
+  / guard expresses any escrow obligation, and a surrogate condition
+  / would state one the source does not make. Fail closed.
+  require["cancel unwind repays both sides (recorded gap: no output traversal)";
+    EscrowCancelRepaysBothSides[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The module records the source's two-constructor sum
+/ (initiation/2, active_escrow/4 -- LIMITATIONS.md:56) with no
+/ single-tag spelling for the sum, so the combinator pins the
+/ initiation record (tag 0); the body admits nothing, so the decode
+/ narrowing never changes acceptance.
+compiledValidator:PlutusV3.spendingValidator[
+  EscrowDatumV1.initiation;
+  escrowLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

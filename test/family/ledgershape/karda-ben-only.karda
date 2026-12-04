@@ -1,0 +1,32 @@
+/ karda-ben-only — locked Karda module form (lane 90 r2 item 4).
+/
+/ Subset read: the beneficiary is field 0 of the spending datum, of any
+/ width and any datum tag (the retired array route's ambient
+/ `datum`beneficiary` projects field 0 with no arity pin — widths 1-3
+/ and tag-1 datums accept exactly as before). The locked form spells
+/ the same read with the shipped prims: Spending narrow for the
+/ purpose gate, an explicit Just unwrap (tag 0, arity 1 — the retired
+/ route refuses malformed Maybe with a named check, as does this
+/ form), then constrFields + first for the arity-agnostic projection.
+/ Field misuse faults at use on both routes (evaluator kind); the
+/ envelope wrong-kind rows fault on the locked narrow exactly as the
+/ shipped exact casts do (surface-consistent; verdicts agree).
+/ Verdict twins (default and -O1): the full survey mutant space agrees
+/ 69/69, plus widths/tags/fees/nodatum/malformed-Maybe/outref-int.
+imports:`PlutusV3;
+benLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  rawDatum: s`datum;
+  require["datum must be present"; 0 = constrTag[rawDatum]];
+  maybeFields: constrFields[rawDatum];
+  require["datum must be present"; 1 = count[maybeFields]];
+  datum: first[maybeFields];
+  fields: constrFields[datum];
+  beneficiary: first[fields];
+  signed: beneficiary in ctx`tx`signatories;
+  require["vesting port failed"; signed];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[benLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

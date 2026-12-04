@@ -1,0 +1,17 @@
+# SHA256SUMS — W1 RE-REVIEW round 2 (FINAL): CU-207-gimbalabs-helios-faucet × adabasic (campaign plan T-21/L-5)
+# reviewer: GLM-5.3-Flash (account:zai-individual-coding-plan/GLM-5.3-Flash, Z.AI individual coding plan, the session model), fresh context — interim reviewer per the user's 2026-09-23 directive while the qwen3.8-max quota is exhausted (resets 2026-10-04); review date per the ask 2026-09-22 (dossier written 2026-09-24)
+# NOTE: this dossier previously held a draft (2026-09-24 01:18) misattributing the review to qwen3.8-max — replaced this session (see REVIEW.md header provenance note and §12 O-3); every hash below was recomputed this session for the files this review actually read.
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review time fccd5ef18 (branch integration/corpus-idiomatic-translation-20260917)
+# verdict: ACCEPT (round-1 correction C-1 applied exactly; zero findings in all six classes; a6_confirmed = true — recordable accepted-pending-route) — REVIEW.md
+# all hashes computed this session with: shasum -a 256 <path>
+c7084911f054992a1b30ebef6cc39b7d8fdd65f532992735d9d69f8188692389  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-207-gimbalabs-helios-faucet-adabasic/REVIEW.md
+8697f3308395214430ed35d281993a782105b2f480689f177360e7aba76314c3  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.abas
+6eec9205522a4317a9b8c637118c1341092d7b301775935b064ee39498498a14  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/SOURCE.md
+2518fc9b621101651c896a3a8ad70c9d7a0d56446f0769c5e9a54d71651f3ee5  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/LIMITATIONS.md
+ba378f4794d01921ff7bfdf38feee4723e456ae83fa25423553b0875c03cd422  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/VERIFICATION.md
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/gimbalabs/ppbl-2024-helios-examples/59037411336a/contracts/faucet.hl
+# revise-chain traceability (my own reconstruction via git this session; not re-hashed live inputs):
+# 591230434a1ed871aae38612dcff6d03ae60c25bbe797343efad300d3bb1f384  pre-revision artifact bytes = `git show 6697c680e:<artifact>` re-hashed by me = w1-r1 SHA256SUMS pin; `diff -u` to 8697f330… is exactly the .abas:10 date token (round-1 C-1)
+# 446d203bc3c6159083bea937d6d7ba442955aae6bb5429fa42e36807260a8543  LIMITATIONS.md at w1-r1 (superseded by 2518fc9b… at fccd5ef18; my `git diff 6697c680e HEAD` audit)
+# a4184e50585a57ed47d2799355ea37b8b91a1801f514fe0998b6b6bdf631a66b  VERIFICATION.md at w1-r1 (superseded by ba378f47… at fccd5ef18; my `git diff 6697c680e HEAD` audit)

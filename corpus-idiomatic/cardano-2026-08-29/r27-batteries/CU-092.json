@@ -1,0 +1,16 @@
+{
+ "unit": "CU-092-mesh-gift-card",
+ "corpus_row": "CC-0092",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.pascard",
+ "oracle": {
+  "repo": "MeshJS/mesh",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "path": "packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; gift_card mint :30-44, redeem spend :10-18, tests :74-164"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'GiftCardTokenNamePinned'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (rejects source-accepted correct mints/burns); token-name pin inexpressible in a case arm; located refusal, no artifact ships"
+}

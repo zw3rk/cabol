@@ -1,0 +1,5 @@
+1c4e449b420be4f654b1aa1b3a2370a7296373b478053cc8d310c859870a138a  examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/CU-145-plutus-apps-use-case-multisig-state-mach.abas
+5382c250a284b2762965a2c1fc96eb4ee9086e219c6d492661e096bafd6f45f3  examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/SOURCE.md
+77b47357f04b627fe8eb65b6e5b12a6c9a693739744a162f7cfa444da1634705  examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/LIMITATIONS.md
+53c6efdea6fb61f1ab547ad65abbaf7b97a770618f4c5415ac7ec78897eac8f4  examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/VERIFICATION.md
+880bd40f879da21d39881f5ff9152ff61f2f462a7ed75d74673b54a9e6c76b85  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs

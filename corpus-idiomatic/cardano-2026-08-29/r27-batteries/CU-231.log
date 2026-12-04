@@ -1,0 +1,35 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-231.json
+unit: CU-231-pluto-assembler-examples  corpus-row: CC-0231
+oracle: {"repo": "Plutonomicon/pluto", "commit": "e0b3263702329be09a636a16b64251b15f5e1590", "path": "examples/contracts/sample/validator.pluto", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 98ce993e. gift signature gate: datum beneficiary key member txInfoSignatories (validator.pluto:50-62); redeemer ignored; Haskell twin Sample/Validator/Haskell.hs:22-29 fixes arg order (datum, ignored, ctx)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutoAssemblerExamples
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/CU-231-pluto-assembler-examples.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x22 (post-opt x20, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-beneficiary-signed                  expect=accept default=accept o1=accept OK
+  why: source accepts: beneficiary key found in signatories (validator.pluto:53-60 via hasElem); artifact accepts: SignedBy(D.beneficiary)
+row accept-beneficiary-signed-extra-signer     expect=accept default=accept o1=accept OK
+  why: source accepts: membership needs only one match, extra signatories harmless (validator.pluto:28-36); artifact accepts
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source rejects: key not found, Error trace beneficiary sig missing (validator.pluto:58-60); artifact rejects: SignedBy fails
+row reject-missing-signature                   expect=reject default=reject o1=reject OK
+  why: source rejects: empty signatory list, hasElem over null is false (validator.pluto:28-36); artifact rejects
+row reject-malformed-datum                     expect=reject default=reject o1=reject OK
+  why: source rejects: Constr 1 undecodable as beneficiary PubKeyHash (Haskell.hs:24 unsafeFromBuiltinData pattern fails); artifact rejects: typed Datum cast fails
+row reject-mint-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: spending validator applied at minting purpose fails; artifact rejects: MintingScript cast to SpendingScript fails
+rows_tested=6 accepts_matched=2 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED FAITHFUL

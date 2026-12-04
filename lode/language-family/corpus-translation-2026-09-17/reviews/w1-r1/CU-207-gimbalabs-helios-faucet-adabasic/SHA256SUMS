@@ -1,0 +1,12 @@
+# SHA256SUMS — W1 review round 1: CU-207-gimbalabs-helios-faucet × adabasic (campaign plan T-14/T-21)
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh; review date per the ask 2026-09-22 (dossier written 2026-09-23)
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review time 6697c680e (branch integration/corpus-idiomatic-translation-20260917)
+# verdict: REVISE (one blocking class-5/A1 correction C-1; a6_confirmed = true — recordable accepted-pending-route once C-1 is discharged) — REVIEW.md
+# all hashes computed this session with: shasum -a 256 <path>
+f2dde8d530c97bf45e9ff01bb4d7065b78d017284488de7cde703b3420554dd2  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-207-gimbalabs-helios-faucet-adabasic/REVIEW.md
+591230434a1ed871aae38612dcff6d03ae60c25bbe797343efad300d3bb1f384  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.abas
+6eec9205522a4317a9b8c637118c1341092d7b301775935b064ee39498498a14  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/SOURCE.md
+446d203bc3c6159083bea937d6d7ba442955aae6bb5429fa42e36807260a8543  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/LIMITATIONS.md
+a4184e50585a57ed47d2799355ea37b8b91a1801f514fe0998b6b6bdf631a66b  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/VERIFICATION.md
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/gimbalabs/ppbl-2024-helios-examples/59037411336a/contracts/faucet.hl

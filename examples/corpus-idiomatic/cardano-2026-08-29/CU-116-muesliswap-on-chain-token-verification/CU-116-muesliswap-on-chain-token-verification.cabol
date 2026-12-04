@@ -1,0 +1,246 @@
+      * unit-id: CU-116-muesliswap-on-chain-token-verification
+      * corpus-row: CC-0116
+      * source-repo: MuesliSwapTeam/onchain-token-verification
+      * source-commit: 2714c9955eff7b6f08110949bbdf08b142bffeb7
+      * source-path: onchain_token_verification/contracts/token_trust.py
+      * source-sha256: cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf
+      * license: unknown
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0116-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-116-TOKEN-TRUST.
+       AUTHOR. "W3-CU-0116-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the MuesliSwap on-chain token
+      * verification trust validator
+      * (onchain_token_verification/contracts/token_trust.py): a
+      * registry that pins a "trusted" token to its own contract
+      * address. Every output carrying pid/b"trusted" must sit at
+      * the contract's own address (28-33), and every output at
+      * the contract must carry a Registration datum whose
+      * designated signer either signed the transaction or is a
+      * policy id of the mint (35-48).
+      *
+      * Source shape: one validator (15) serving TWO purposes
+      * (17-27): under Minting the own policy id is
+      * purpose.policy_id and the own address is
+      * Address(ScriptCredential(pid), NoStakingCredential())
+      * (18-19; util.py:9-11); under Spending the spent UTxO's
+      * datum signer must be a tx signatory (21-24) and the own
+      * policy id is the spent address's payment credential hash
+      * (24-25; util.py:4-6); any other purpose asserts False
+      * (26-27). Both arms converge on the same output walk
+      * (28-48). The Registration datum is (subject: Token,
+      * signer: PubKeyHash, metadata: Union[CIP68Datum, Nothing])
+      * (5-9); only signer is ever inspected — subject and
+      * metadata are never consulted. TOKENNAME = b"trusted"
+      * (12).
+      *
+      * Subject choice (CBL-29; the CU-113 idiom): one LINKAGE
+      * boundary declares exactly one ScriptInfo constructor
+      * (LD-C3: MINTING-INFO TAG 0 is the one purpose
+      * declaration; SCRIPT-PURPOSE cannot accompany the locked
+      * tagged LINKAGE, CBL-04), so the spending arm cannot
+      * share this entry and is the dropped alternative: a
+      * spending invocation rejects at the boundary decode
+      * (total on the spending subject, including its
+      * spent-datum signer assert, 21-24). The minting side is
+      * the declared subject because its identity is exactly
+      * expressible — CURRENT-POLICY-ID is compiler-bound from
+      * the MintingScript payload — while the spending arm's
+      * own-policy-id derivation (payment-credential extraction
+      * from the spent UTxO's address, 24-25) has no locked
+      * spelling (the CALL registry at the base pin has no
+      * self-hash/validator-hash probe; the CU-131 finding).
+      *
+      * Policy restatement: the source's per-output address
+      * check (28-33) is restated as the exact aggregate
+      * identity trusted_at_script(out) == trusted_at_script(in)
+      * + trusted_mint: by ledger value conservation the
+      * off-address total is precisely the difference, and
+      * output amounts are nonnegative, so the equality fails
+      * exactly when some output carries pid/b"trusted" off the
+      * script credential. The datum leg (35-48) is restated on
+      * the expressible subset below.
+      *
+      * Expressibility basis: the shipped V3 ScriptContext probe
+      * CALL registry (src/cps/transform.ml dispatch table at
+      * the base pin): sum-output-value-at-script /
+      * sum-input-value-at-script census outputs/inputs whose
+      * payment credential is ScriptCredential == the supplied
+      * hash (transform.ml:3190-3196); value-of-mint-asset;
+      * count-tx-outputs-at-script; read-output-datum-field-bytes
+      * walks outputs to the FIRST match at the credential,
+      * asserts the inline OutputDatum tag and reads the
+      * requested field of the inner Constr, erroring on no
+      * match or non-inline datum
+      * (transform_v3_helpers.ml:4560-4656); count-signatures-in
+      * requires every present-flagged signer to appear in
+      * txInfo.signatories and errors otherwise
+      * (transform_v3_helpers.ml:237-311).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - Spending subject (20-25): dropped per the subject
+      *     choice above; total (reject) on every spending
+      *     invocation via the boundary decode.
+      *   - Address matching: the censuses and the datum probe
+      *     key on the script payment credential ==
+      *     CURRENT-POLICY-ID; the source matches the FULL own
+      *     address Address(ScriptCredential(pid),
+      *     NoStakingCredential()) (util.py:9-11). An output at
+      *     the same script credential carrying a staking
+      *     credential counts here where the source excludes it
+      *     (fail-open on the no-escape leg; the datum probe may
+      *     also latch onto such an output first).
+      *   - Every-output datum leg (35-48): the source asserts
+      *     on EVERY output at the own address; the artifact
+      *     checks only the FIRST output at the credential
+      *     (probe semantics) — later script outputs escape the
+      *     datum check (fail-open corner).
+      *   - Datum-hash outputs (37-41): the source accepts
+      *     SomeOutputDatumHash resolved through ctx.tx_info.data
+      *     (a Nothing() fallback then fails on .signer, 39-41);
+      *     the probe asserts an inline OutputDatum, so a
+      *     witnessed hash-datum output at the contract rejects
+      *     here where the source accepts (fail-closed corner;
+      *     no datum-map resolver exists on this surface).
+      *   - Signer authorization OR (46-48): the source accepts
+      *     out_datum.signer in tx.signatories OR in
+      *     tx.mint.keys() (the signer's pkh as a policy id of
+      *     the mint). The mint-keys leg has no spelling (no
+      *     mint-key enumeration probe; the locked ordered-
+      *     children LINKAGE keeps mint as opaque Data), so only
+      *     the signatories leg is restated (count-signatures-in,
+      *     present flag 1): registrations authorized solely by
+      *     minting under the signer's policy reject here and
+      *     are accepted by the source (fail-closed corner).
+      *   - Wrong-shape inline datums: the probe reads field 1
+      *     as bytes and errors on non-bytes; the source's
+      *     typed .signer access errors the same way — aligned
+      *     posture, noted for completeness.
+      *
+      * Net acceptance relation (CBL-28): on the minting subject
+      * the artifact is neither weaker nor stronger than the
+      * source on the no-escape leg, weaker at the staking-
+      * credential corner; the datum leg is weaker (first
+      * output only) and stronger (inline-only; signatories-
+      * only) at the corners above; total (reject) on the
+      * dropped spending subject.
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    The guarded token name (12): b"trusted", the only
+      *    asset name whose movement the source constrains.
+       01 WS-TRUST.
+          05 WS-TOKEN-NAME      PIC X(7) VALUE "trusted".
+      *    Trusted-token census terms (28-33): totals at the
+      *    script credential on each side and the mint delta;
+      *    the identity fails exactly when a trusted unit
+      *    lands off the script credential (banner).
+       01 WS-CENSUS.
+          05 WS-TRUSTED-OUT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TRUSTED-IN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TRUSTED-MINT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-OUT    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Script-output census and the first script output's
+      *    inline-datum signer — Registration field 1 (5-9,
+      *    37-48).
+       01 WS-DATUM-CHECK.
+          05 WS-SCRIPT-OUTPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-SIGNER      PIC X(28).
+          05 WS-SCRIPT-SIGS     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (probe census)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (probe census)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (value-of-mint-asset)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories (sig probe)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums (resolver; gap)
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *    The redeemer is unconstrained: the source validator
+      *    never inspects it (NoRedeemer, 15).
+          02 REDEEMER          USAGE DATA.
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on
+      * this group is the one purpose declaration (LD-C3) and
+      * binds the policy's own currency symbol as
+      * CURRENT-POLICY-ID — the source's pid (19) and the
+      * payment credential of its own address (18, util.py:9-11).
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-TOKEN-TRUST.
+      *
+      *    1. Trusted tokens may not leave the contract
+      *       (28-33): any output carrying pid/b"trusted" must
+      *       sit at the own address. Restated as the exact
+      *       aggregate identity out == in + mint at the script
+      *       credential (banner); the census and the asset
+      *       policy are the same pid here, as in the source.
+      *
+           CALL "sum-output-value-at-script"
+              USING CURRENT-POLICY-ID CURRENT-POLICY-ID
+                 WS-TOKEN-NAME RETURNING WS-TRUSTED-OUT
+           CALL "sum-input-value-at-script"
+              USING CURRENT-POLICY-ID CURRENT-POLICY-ID
+                 WS-TOKEN-NAME RETURNING WS-TRUSTED-IN
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-TOKEN-NAME
+                 RETURNING WS-TRUSTED-MINT
+           COMPUTE WS-EXPECTED-OUT =
+               WS-TRUSTED-IN + WS-TRUSTED-MINT
+           IF WS-TRUSTED-OUT IS NOT EQUAL TO WS-EXPECTED-OUT
+               REJECT BECAUSE "SENDING TOKENS TO WRONG ADDRESS"
+           END-IF
+      *
+      *    2. Outputs at the contract need an authorized datum
+      *       (35-48), on the expressible subset: the FIRST
+      *       output at the credential, inline only, whose
+      *       Registration signer (field 1) must be a tx
+      *       signatory. The count guard keeps transactions
+      *       with no script output accepting, as the source
+      *       loop does; the probe itself rejects a missing or
+      *       non-inline datum (the source's assert, 45).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING CURRENT-POLICY-ID RETURNING WS-SCRIPT-OUTPUTS
+           IF WS-SCRIPT-OUTPUTS IS GREATER THAN ZERO
+               CALL "read-output-datum-field-bytes"
+                  USING CURRENT-POLICY-ID 1
+                     RETURNING WS-OUT-SIGNER
+               CALL "count-signatures-in"
+                  USING 1 WS-OUT-SIGNER
+                     RETURNING WS-SCRIPT-SIGS
+               IF WS-SCRIPT-SIGS IS LESS THAN 1
+                   REJECT BECAUSE
+                       "OUTPUT DATUM SIGNER NOT A TX SIGNATORY"
+               END-IF
+           END-IF
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-116-TOKEN-TRUST.

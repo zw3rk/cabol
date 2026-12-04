@@ -1,0 +1,113 @@
+/ unit-id: CU-129-muesliswap-myield-contracts
+/ corpus-row: CC-0129
+/ source-repo: https://github.com/MuesliSwapTeam/muesliswap-myield-contracts
+/ source-commit: ece98ab609a9c11f5329f5532038fb33504aaa73
+/ source-path: src/MuesliSwapMYield/Minting.hs
+/ source-sha256: 0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616
+/ license: unknown
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-129-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ MuesliSwap MYIELD minting policy (MuesliSwapTeam/muesliswap-myield-
+/ contracts, src/MuesliSwapMYield/Minting.hs), translated onto the
+/ locked Karda surface (locked FC01 fixture layer: slash comments and
+/ q-shaped bindings). The file is the whole on-chain life of the
+/ MuesliSwap DEX's farming-reward token: a Plutonomy-optimized Plutus
+/ V1 minting policy (mkPolicy, lines 62-63) whose validateMint
+/ (lines 84-105) is parameterized by MintingParams lifted at compile
+/ time (lines 49-55, 76-81): mpTokenName is the token name decoded
+/ from hex "4d5949454c44", i.e. the six ASCII bytes "MYIELD"
+/ (mkTokenName, line 59); mpOwnerPkh is the 28-byte payment key hash
+/ a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274 (line 79);
+/ mpDeadline is POSIXTime 1661612400000, 2022-08-27T15:00:00 GMT
+/ (line 80). The redeemer is discarded (line 85) and the policy
+/ carries no datum.
+/
+/ Mapping (lane 90 r18): the minting purpose now has a locked host --
+/ anyValidator with the Minting purpose cast (the R3-MK combinator wave
+/ retired the KRD-15(2) blocker), and the own currency symbol derives
+/ from the ScriptInfo (m`currencySymbol, FAM-2). All three lifted
+/ parameters are source constants pinned in the repo: mpTokenName is
+/ the hex 4d5949454c44 (the six ASCII bytes MYIELD, mkTokenName line
+/ 59 -- the locked mint slot spells names as even-length hex, KRD-20),
+/ mpOwnerPkh is the 28-byte hash
+/ a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274 (line 79 --
+/ the FAM-2 0x key-hash literal), mpDeadline is POSIXTime 1661612400000
+/ (line 80). The KRD-19(3) relocation question is moot: no datum host
+/ is needed on the anyValidator form, and the parameters are constants,
+/ so nothing is instantiated and nothing is left symbolic. The
+/ policy's decisions are stated as code:
+/
+/ MINT-SHAPE gate (source lines 97-102): let n be the minted quantity
+/   of (own currency symbol, MYIELD) in the mint value, negative for
+/   burns. The mint value's entry for the own symbol must exist and
+/   equal exactly the singleton map {MYIELD -> n}; an absent symbol,
+/   a second token name under it, or a different single name errors.
+/   Every acceptance below stands on this gate. The source reads
+/   ONLY the map under its own policy (Map.lookup ownSymbol), so
+/   entries under any other policy are invisible to validateMint.
+/   The locked code pins the name exactly within the own-policy map
+/   (lane 90 r20 fix): the MYIELD quantity n must equal the summed
+/   quantity under the own policy (own_total), so a lone foreign name
+/   under the own policy with nonzero quantity rejects; no whole-mint
+/   census is taken, so other-policy entries never affect the verdict.
+/   Only a zero-quantity foreign entry under the own policy
+/   (non-canonical, unreachable on chain) stays indistinguishable
+/   from the zero MYIELD entry -- disclosed degenerate corner.
+/ BURN (source line 86): when n < 0 the transaction is valid iff the
+/   owner key hash signed it -- no time condition.
+/ MINT (source lines 87-90): when n >= 0 (minting or a zero-quantity
+/   mint) the transaction is valid iff the owner key hash signed it
+/   AND after mpDeadline (txInfoValidRange info) holds. The pinned
+/   helper decides the fence (KRD-16): at this repo's plutus tag
+/   (cabal.project line 110), Plutus.V1.Ledger.Interval.after is
+/   "after h (Interval _ t) = upperBound h > t", a point-vs-end
+/   comparison, so the whole validity range must lie strictly before
+/   mpDeadline -- the README's stated window ("Minting must happen
+/   before the deadline", README.md line 3; its recorded single
+/   100,000,000 MYIELD mint happened inside it), not a
+/   range-after-deadline reading. The locked fence reads the range's
+/   finite upper end (tx[`validity;`to], before_deadline below); an
+/   infinite upper bound makes the fence FALSE, agreeing with the source
+/   (the deadline is not after an unbounded range, so the original
+/   `after` rejects positive infinity too -- lane 90 r21, review r20).
+/ SIGNER (source line 105): signedByOwner is txSignedBy over the
+/   parameter key hash. Membership in tx`signatories is expressible
+/   on this surface, and the 28-byte subject has the sanctioned FAM-2
+/   0x key-hash literal spelling, so the leg is spelled as code below.
+/ The R3-MK wave, the mint censuses (KRD-30), the validity upper-end
+/ fence (T-K law) and the FAM-2 0x literal retired every blocker on
+/ this row: each leg above is now spelled as code below.
+/ Net acceptance: identical to the source on every ledger-shaped
+/ context except one disclosed degenerate corner (a zero-quantity
+/ foreign-name mint entry under the own policy accepts here while the
+/ source errors, fail-open -- unreachable on chain: canonical mint maps
+/ carry no zero entries and the 2022 deadline is long past, so no mint
+/ accepts on chain today either way). A positive-infinity upper bound
+/ is not a divergence: the original `after` rejects it too (see the
+/ MINT note above). Mint entries under any other policy are ignored,
+/ exactly as the source's Map.lookup ignores them (lane 90 r20 fix).
+imports:`PlutusV3;
+myield:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  n: ctx`tx[`mint;`asset(`script;"4d5949454c44")];
+  one_name: ctx`tx[`mint;`count_at(`script)] = 1;
+  under_own: ctx`tx[`mint;`policy] = own;
+  own_qty: ctx`tx[`mint;`quantity] where under_own;
+  own_total: +/ own_qty;
+  name_exact: n = own_total;
+  shape_ok: one_name & name_exact;
+  owner_signed: 0xa3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274 in ctx`tx`signatories;
+  before_deadline: ctx`tx[`validity;`to] < 1661612400000;
+  burn_ok: (n < 0) & owner_signed;
+  mint_ok: (n >= 0) & owner_signed & before_deadline;
+  ok: shape_ok & (burn_ok | mint_ok);
+  require["myield: BURN MINT"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[myield];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

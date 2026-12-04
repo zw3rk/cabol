@@ -1,0 +1,16 @@
+pragma language_version 0.23;
+
+import CompactStandardLibrary;
+
+export ledger m: Map<Bytes<32>, Uint<64>>;
+
+constructor() {
+}
+
+export circuit insert(k: Bytes<32>, v: Uint<64>): [] {
+  m.insert(disclose(k), disclose(v));
+}
+
+export circuit read(k: Bytes<32>): Uint<64> {
+  return m.lookup(disclose(k));
+}

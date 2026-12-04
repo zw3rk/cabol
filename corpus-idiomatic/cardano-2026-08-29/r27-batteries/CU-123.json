@@ -1,0 +1,16 @@
+{
+ "unit": "CU-123-plinth-template-auction",
+ "corpus_row": "CC-0123",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plinth-template",
+  "commit": "af68a89b968f5978758047f6da855ba57553f447",
+  "path": "template/src/AuctionValidator.hs",
+  "note": "spend NewBid(sufficientBid :132-136 + validBidTime :137 + refundsPreviousHighestBid :139-150 + correctOutput :156-184)/Payout(validPayoutTime :185-186 + sellerGetsHighestBid exact :188-199 + highestBidderGetsAsset :201-214)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'NewBidExceedsHighestBidAndRebuildsContinuingOutput'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (guard-free NewBid accepts everything; Payout at-least accepts overpayments the source rejects); located refusal, no artifact ships"
+}

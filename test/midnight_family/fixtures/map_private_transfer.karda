@@ -1,0 +1,27 @@
+imports:`MidnightV1;
+
+balances:MidnightV1.ledgerMap[`balances;MidnightV1.emptyMap[]];
+boardPk:MidnightV1.bytes10["bboard:pk:"];
+getWitness:MidnightV1.witnessCallback32[];
+
+seedAccount:{[accountKey;amount]
+  seedAction:MidnightV1.disclosedInsert[`balances;accountKey;amount];
+  MidnightV1.insertThenRead[seedAction;`balances;accountKey]
+};
+transfer:{[sourceKey;targetKey;amount]
+  localSecret:MidnightV1.fetchWitness[`getWitness];
+  derivedKey:MidnightV1.persistentHash[`boardPk;localSecret];
+  require["ACCOUNT-AUTH-001";derivedKey=sourceKey];
+  require["MAP-XFER-001";sourceKey<>targetKey];
+  sourceDebit:MidnightV1.disclosedDebit[`balances;sourceKey;amount];
+  targetCredit:MidnightV1.disclosedCredit[`balances;targetKey;amount];
+  MidnightV1.mapRead[`balances;targetKey]
+};
+readBalance:{[accountKey] MidnightV1.mapRead[`balances;accountKey]};
+
+seedEntry:MidnightV1.mapEntry[`seed;seedAccount;MidnightV1.params[MidnightV1.publicBytes32[`accountKey];MidnightV1.publicUint64[`amount]]];
+transferEntry:MidnightV1.mapEntry[`transfer;transfer;MidnightV1.params[MidnightV1.publicBytes32[`sourceKey];MidnightV1.publicBytes32[`targetKey];MidnightV1.publicUint64[`amount]]];
+readEntry:MidnightV1.mapEntry[`read;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`accountKey]]];
+MidnightV1.export[`seed;seedEntry];
+MidnightV1.export[`transfer;transferEntry];
+MidnightV1.export[`read;readEntry];

@@ -1,0 +1,3 @@
+(executable
+ (name emit_boolean_cases)
+ (libraries cabol.midnight cabol.parser cabol.validation yojson str unix))

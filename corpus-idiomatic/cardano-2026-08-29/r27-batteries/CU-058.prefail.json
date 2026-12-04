@@ -1,0 +1,35 @@
+{
+ "unit": "CU-058-adasouls-cardano-evm-bridge",
+ "corpus_row": "CC-0058",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-058.head.pascard",
+ "artifact_sha256": "1df21378681ab03fef5539c327977f23f619353ce4cd162bea3845226d159a49",
+ "oracle": {
+  "repo": "AdaSouls/cardano-evm-bridge",
+  "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98",
+  "path": "validators/bridge.ak",
+  "note": "pinned commit unfetchable from GitHub (404); logic confirmed against HEAD master 2026-11-24 (owner sig + provided_owner_hash==owner, bridge.ak spend) + LIMITATIONS.md pascard quotes"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-owner-signed-matching-hash",
+   "expect": "accept",
+   "why": "source accepts: owner-signed tx whose redeemer carries the owner hash (bridge.ak spend, HEAD master 2026-11-24); artifact rejects (zero-key) \u2014 MISMATCH proves vacuous",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-wrong-hash",
+   "expect": "reject",
+   "why": "source rejects: provided_owner_hash != owner (bridge.ak); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #78787878787878787878787878787878787878787878787878787878], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  },
+  {
+   "name": "reject-no-sig",
+   "expect": "reject",
+   "why": "source rejects: owner signature missing (bridge.ak must_be_signed_by); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (zero-key witness rejects source-accepted bridge spends)"
+}

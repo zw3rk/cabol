@@ -1,0 +1,9 @@
+579fd3aafe113c1b4bba914fa75f4339b722dde1c8a90453e5df837128bf72db  examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.abas
+e7b4c1a8c6dfa019228f4248e4d368c5547e90ceace24fde9c96b6ac4d7a1f19  examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/SOURCE.md
+d6f7da1ffc7ca63080e36512712378e774f2eb98792f41ff0953fe34b2676a6a  examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/LIMITATIONS.md
+4aef947759bbb2651ac6be0426c77008ed3208f1d862f82c5b53ec461e8f3239  examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/VERIFICATION.md
+78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/eryxcoop/zklogin-aiken/315893c64eb7/backend/validators/zk_login.ak
+e3be04b586967c68e3f67c5e8e7f02f964cff6cecbc0ad6b9686592c66831fa8  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/eryxcoop/zklogin-aiken/315893c64eb7/backend/validators/types.ak
+c12db5dd0d5f59faed8b84f6e741dab2a9fda18a5ef294891e6123109860bca3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/eryxcoop/zklogin-aiken/315893c64eb7/backend/validators/ephemeral_auth.ak
+a5392035cfad1701c01039856b7987b4d518b6f7931823d657ea36798d1ca0e9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/eryxcoop/zklogin-aiken/315893c64eb7/backend/aiken.lock
+67e956b81dfe453e7388aac5c64328a66748ae374677fd73d98ad8cf05073c0b  lode/language-family/corpus-translation-2026-09-17/reviews/w5-r1/CU-063-zklogin-aiken-adabasic/REVIEW.md

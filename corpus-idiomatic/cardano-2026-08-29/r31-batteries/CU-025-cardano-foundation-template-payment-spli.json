@@ -1,0 +1,16 @@
+{
+ "unit": "CU-025-cardano-foundation-template-payment-spli",
+ "corpus_row": "CC-0025",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "payment-splitter/onchain/aiken/validators/payment-splitter.ak",
+  "note": "spend split_payment (payment-splitter.ak); closed payee set (38-41) plus equal fee-corrected nets (43-94) inexpressible, policy fails closed (0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-025-cardano-foundation-template-payment-spli.prefail.karda"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .SplitPaymentPaysEqualNets.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

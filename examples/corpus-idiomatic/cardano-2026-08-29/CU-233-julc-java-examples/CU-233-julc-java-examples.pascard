@@ -1,0 +1,106 @@
+(**
+   unit-id: CU-233-julc-java-examples
+   corpus-row: CC-0233
+   source-repo: bloxbean/julc
+   source-commit: 4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6
+   source-path: julc-playground/src/main/resources/examples/VestingValidator.java
+   source-sha256: 8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w6-cu-233-pascard
+   reviewer: queued
+
+   JuLC Java playground vesting example (the beneficiary signature
+   gate) under the locked PasCard surface, shell 2 of style-guide
+   PAS-17 (params before purpose, no era clause; the CU-112 vesting
+   arrangement with the datum record). The pinned source is the
+   julc-playground resource VestingValidator.java: a
+   @SpendingValidator class (:3) whose @Entrypoint validate
+   (:11-16) binds txInfo = ContextsLib.getTxInfo(ctx) (:13), reads
+   pkh = datum.beneficiary() (:14) and admits iff
+   ContextsLib.signedBy(txInfo, pkh) (:15); the redeemer parameter
+   is ignored. The repo's own stdlib grounds the helpers:
+   getTxInfo is ctx.txInfo() (julc-stdlib/src/main/java/com/
+   bloxbean/cardano/julc/stdlib/lib/ContextsLib.java:39-41) and the
+   single signedBy overload (:107-117) walks txInfo.signatories()
+   admitting when Builtins.equalsByteString matches the key -
+   signatory-list membership, the same predicate this surface's
+   Context.Tx.SignedBy performs (PAS-08), so the context and
+   signatories decode lives inside SignedBy.
+
+   Mapping. @SpendingValidator becomes the purpose spending clause;
+   the @Entrypoint shape (datum, redeemer, ctx) becomes the
+   spending Datum binding and an unconstrained redeemer; the record
+   VestingDatum(PlutusData beneficiary, PlutusData deadline) (:5)
+   becomes the two-field datum record in source field order (field
+   order is wire position). beneficiary is consumed only as a key
+   hash (passed to signedBy, :14-15), so it renders as
+   PaymentKeyHash; deadline is a BigInteger position (the helper
+   compares it with >, :7-9), so it renders as Integer (no
+   PosixTime type on this surface, PAS-15(10); no unit conversion).
+   A typing seam is recorded, not silently smoothed: the example
+   passes the PlutusData datum field to the byte[]-parameterized
+   stdlib helper (ContextsLib.java:107 is the only signedBy
+   overload); the stdlib's own comment (:103-106) and body fix the
+   intended semantics as byte-string-equality membership, which is
+   the reading translated here.
+
+   Dropped with the surface, and dead in the source itself: the
+   static helper isPastDeadline(BigInteger currentTime, BigInteger
+   deadline) (:7-9) is never referenced by the entrypoint - dead
+   code, not policy. Named helper functions have no locked-surface
+   form (PAS-15(7)), but nothing is inlined because nothing calls
+   it. Consequently the deadline datum field is preserved in the
+   record but unread - its only would-be consumer was the dead
+   helper - and the source entrypoint states no validity-interval
+   guard, so none is added (PAS-10): this cell deliberately carries
+   no StartsAfter / StartsAtOrAfter guard, unlike sibling vesting
+   cells CU-041 and CU-112 whose source entrypoints do check the
+   deadline. The source has no value, output, or mint constraint;
+   none is added. The BigInteger import (:1) and the class/
+   annotation scaffolding are Java plumbing, not policy.
+
+   Net acceptance relation vs the source (PAS-19): neither weaker
+   nor stronger - each accepts a spend iff the transaction is
+   signed by the datum-carried beneficiary key, with an ignored
+   redeemer, an unread deadline, and no other constraint; given
+   corresponding datum encodings the accept sets are identical
+   (battery r27-batteries/CU-233.json rows accept-beneficiary-signed,
+   accept-beneficiary-signed-past-deadline, reject-wrong-signer,
+   reject-missing-signature, reject-malformed-datum,
+   reject-mint-purpose).
+   Malformed datum shapes reject on both sides (source: the record
+   decode; artifact: the typed Datum binding).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-233-julc-java-examples
+    (pinned pluc, default and -O1).
+*)
+program JulcJavaExamples;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingDatum = record
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: VestingDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as VestingDatum;
+
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  accept
+end.

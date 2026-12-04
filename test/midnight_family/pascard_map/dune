@@ -1,0 +1,6 @@
+(test
+ (name test_pascard_map)
+ (modules test_pascard_map)
+ (libraries cabol.pascard cabol.midnight cabol.midnight.frontend yojson unix)
+(deps ../fixtures/map_balance.pas ../fixtures/map_accounting.pas ../fixtures/map_private_accounting.pas ../fixtures/map_transfer.pas ../fixtures/map_cross_cell_transfer.pas ../fixtures/map_private_transfer.pas ../fixtures/map_private_cross_cell_transfer.pas)
+ (action (chdir %{workspace_root} (run %{test}))))

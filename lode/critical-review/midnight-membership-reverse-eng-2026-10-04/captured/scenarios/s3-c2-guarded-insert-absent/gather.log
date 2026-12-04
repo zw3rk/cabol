@@ -1,0 +1,18 @@
+== s3-c2-guarded-insert-absent: C2 guarded_insert(k2=0xcd*32, 9) on empty map ==
+initial state: Array(1) [Map {}]
+after guarded_insert(k2,9): Array(1) [Map {<[cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]: b32>: <[09]: b8>}]
+member-check popeq ops in transcript: [{"popeq":{"cached":true,"result":{"value":[[]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":1}}]}}}]
+-- bodies: c2guarded (honest) --
+c2guarded: {"base":"c2guarded","circuitName":"guarded_insert","key_location":"guarded_insert","preimageBytes":216,"checkBodyBytes":432,"proveBodyBytes":148929,"ops":"10 ops","output":"<aligned>","input":"<aligned>"}
+-- bodies: c2guarded-lie-member (member popeq claims TRUE=1 while k2 absent) --
+  original popeq result: [{"popeq":{"cached":true,"result":{"value":[[]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":1}}]}}}]
+  doctored popeq result -> 1: [{"popeq":{"cached":true,"result":{"value":[[1]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":1}}]}}}]
+c2guarded-lie-member: {"base":"c2guarded-lie-member","circuitName":"guarded_insert","key_location":"guarded_insert","preimageBytes":216,"checkBodyBytes":432,"proveBodyBytes":148929,"ops":"10 ops","output":"<aligned>","input":"<aligned>"}
+-- replay controls (member-check block = first 5 ops; then full transcript) --
+member-block-only ops: [{"dup":{"n":0}},{"idx":{"cached":false,"pushPath":false,"path":[{"tag":"value","value":{"value":[[]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":1}}]}}]}},{"push":{"storage":false,"value":{"tag":"cell","content":{"value":[[205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205,205]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":32}}]}}}},"member",{"popeq":{"cached":true,"result":{"value":[[]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":1}}]}}}]
+replay-member-transcript-vs-absent-state(empty map) : replay OK
+replay-member-transcript-vs-state-containing-k2 : replay THREW: Error: mismatch between expected (<[-]: b1>) and actual (<[01]: b1>) read
+replay-FULL-transcript-vs-state-containing-k2 : replay THREW: Error: mismatch between expected (<[-]: b1>) and actual (<[01]: b1>) read
+replay-FULL-transcript-vs-absent-state(empty map) at gas=gasCost(x1) : replay THREW: Error: ran out of gas budget
+replay-FULL-transcript-vs-absent-state(empty map) at gas=gasCost(x10) : replay OK
+s3 OK

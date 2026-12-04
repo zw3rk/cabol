@@ -1,0 +1,66 @@
+; AdaBasic prototype frontend (Gate 4 start).
+; Vertical smoke only: Cps_builder → compile_from_cps under No_fields.
+; Not product-complete — same shape as PasCard smoke skeleton.
+
+(library
+ (name cabol_adabasic)
+ (public_name cabol.adabasic)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.family_datums cabol.midnight zarith unix)
+ (modules adabasic smoke adabasic_contract_install basic_ir basic_types basic_core basic_core_explain basic_type_check basic_check_type basic_check
+  basic_purpose_read basic_pure_cps basic_ctx_decode basic_spent_ref basic_general_cps
+  basic_embedded_lib basic_embedded_lib_text basic_module
+  basic_datum_module
+  basic_function_graph basic_check_function basic_check_reduction residual basic_core_residual
+  basic_check_intrinsic basic_signer_runtime basic_source_map_evidence basic_pluc_measurement basic_plutus_v3 basic_fc05_residual basic_fc06_residual basic_fc03_residual basic_fc01_residual basic_context_residual basic_value_residual basic_datum_residual basic_validity_end_residual basic_rewarding_residual basic_minting_residual basic_governance_residual adabasic_canonical_cli residual_sc
+  ; r19: the older-route lowering is deleted; the facade owns the
+  ; refusal shells and Residual_sc_legs keeps the shared line scanner.
+  residual_sc_legs residual_sc_surface surface syntax syntax_ast syntax_nongoal syntax_parser syntax_for_parser
+ syntax_type_parser syntax_function_parser syntax_expression_parser midnight_syntax midnight_check
+ midnight_privacy_syntax midnight_privacy_check
+ midnight_map_syntax midnight_map_check midnight_bounded_vector
+ syntax_validation syntax_trivia syntax_format)
+ (private_modules basic_check_intrinsic basic_purpose_read basic_pure_cps basic_ctx_decode basic_spent_ref basic_general_cps basic_embedded_lib basic_embedded_lib_text basic_module basic_datum_module basic_function_graph basic_check_function basic_check_reduction basic_check_type basic_signer_runtime basic_pluc_measurement basic_plutus_v3 basic_core_residual basic_value_residual basic_datum_residual basic_validity_end_residual basic_rewarding_residual basic_minting_residual basic_governance_residual syntax_expression_parser syntax_for_parser
+  syntax_nongoal syntax_validation syntax_trivia
+  ; r19: the shared line scanner behind the residual_sc_surface facade;
+  ; the facade is the installed public name.
+  residual_sc_legs))
+
+; EP-ADABASIC fix-up B-3: the embedded library text is generated from
+; src/adabasic/lib/*.abas (the files stay the single source of truth).
+(rule
+ (targets basic_embedded_lib_text.ml)
+ (deps lib/PlutusV3.abas lib/VestingDatumV1.abas)
+ (action
+  (with-stdout-to
+   basic_embedded_lib_text.ml
+   (progn
+    (echo "(* Generated from src/adabasic/lib/*.abas by src/adabasic/dune. *)\n")
+    (echo "let plutus_v3 = {abas|")
+    (cat lib/PlutusV3.abas)
+    (echo "|abas}\n")
+    (echo "let vesting_datum_v1 = {abas|")
+    (cat lib/VestingDatumV1.abas)
+    (echo "|abas}\n")))))
+
+; M33: Basic_eval / Basic_eval_validation are test-only (~1.8k LOC) and no
+; longer ship inside cabol.adabasic. They live in a workspace-private
+; test-support library so tests keep the same module names while the
+; installed package stops advertising test-only surface.
+(library
+ (name adabasic_test_support)
+ (wrapped false)
+ (modules basic_eval basic_eval_validation)
+ (libraries cabol.adabasic cabol.backend cabol.kernel zarith))
+
+(library
+ (name adabasic_public_profile_private)
+ (wrapped false)
+ (modules adabasic_public_profile_private)
+ (libraries cabol.adabasic cabol.backend yojson))
+
+; AdaBasic product-ish CLI (W8): surface → UPLC + residual eval.
+(executable
+ (public_name adabasic)
+ (name adabasic_main)
+ (libraries cabol.adabasic adabasic_public_profile_private cabol.backend cabol.common cabol.kernel cabol.midnight.frontend yojson)
+ (modules adabasic_main adabasic_contract_cli))

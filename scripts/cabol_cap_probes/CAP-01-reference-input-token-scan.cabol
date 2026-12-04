@@ -1,0 +1,51 @@
+      * probe-id: CAP-01
+      * unit: CU-014-cardano-foundation-template-decentralize
+      * battery: revoke-fail-closed
+      * capability: reference-input token scan
+      * missing-builtin: value-of-nth-reference-input-asset
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: the nth positional reference-input scan is
+      * missing on the locked surface, so this program must be
+      * refused. A compiling probe falsifies the CU-014
+      * revoke-fail-closed gap claim. Honest narrowing (r5): the
+      * fold CALL "sum-reference-input-value-of-asset" EXISTS and
+      * compiles, so the broad "no reference-input scan" claim is
+      * false; what is actually missing is the positional nth
+      * scan, mirroring the existing value-of-nth-input-asset and
+      * value-of-nth-output-asset builtins (src/cps/transform.ml
+      * dispatch table). R6: shipping the nth scan alone would not
+      * close the CU-014 revoke arm — credential, token, datum,
+      * and seed legs stay unexpressed. This probe uses valid CALL
+      * syntax so compilation reaches builtin resolution.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-01-REFERENCE-INPUT-TOKEN-SCAN.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-POLICY PIC X(28).
+       01 WS-NAME PIC X(32).
+       01 WS-QTY PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the nth reference-input
+      * token scan has no builtin spelling; resolution must fail
+      * with Unknown function (would pass if shipped).
+           CALL "value-of-nth-reference-input-asset"
+              USING WS-IDX WS-POLICY WS-NAME
+                 RETURNING WS-QTY
+           IF WS-PROBE-FLAG = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "reference-input token scan inexpressible"
+           END-IF.
+       END CONTRACT CAP-01-REFERENCE-INPUT-TOKEN-SCAN.

@@ -1,0 +1,12 @@
+{
+  "id": "bank-08-self-collision",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_08_self_collision_token_escape_defect.cabol",
+  "cabolHash": "fdf64688de3ced5a4e1179bac3d2e444b0013dd4b5d9f2eb99af15307e3975ff",
+  "wallClockSeconds": 300.0,
+  "logDigest": "6e0fa11b8406af122d5c67e660ac6d5ca13ac8ab7805c61da192b50775553e77",
+  "digest": "6e0fa11b8406af122d5c67e660ac6d5ca13ac8ab7805c61da192b50775553e77",
+  "recordedAt": "2026-08-06T05:24:33Z",
+  "note": "OCCURS-2 hybrid residual + conservation/non-neg. Theorems Valid. bank08_pinned_to_original. formalMethodsOnly.",
+  "formalMethodsOnly": true
+}

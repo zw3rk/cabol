@@ -1,0 +1,26 @@
+/ FC01 vesting refund — locked Karda module form (FAM-1 forward surface).
+/ (Lane 90 r2 item 4 rewrite of the retired refund leg, fixed lane 90 r4
+/ relay B7: the refund is a datum ignorer.)
+/ The custodian key must have signed. The retired legs (quoted verbatim
+/ from the array route):
+/   require["vesting refund failed"] custodian in tx`signatories
+/ The retired refund never read the datum — a datum-less spend accepts —
+/ so the twin keeps only the Spending $ purpose gate (a non-Spending
+/ ScriptInfo rejects, as on the older envelope) with no datum cast: the
+/ unread Maybe node is still validated by the narrow (ruling 18
+/ ledger-context class; a well-formed Nothing accepts). Three
+/ malformed-Maybe rows are stricter by ruling 18 (BASE accept, HEAD
+/ named reject default and -O1): Constr 2 [] datum node, Just []
+/ (arity 0), and non-constructor Maybe (I 0). The r2 form used
+/ spendingValidator[VestingDatumV1.VestingDatum; ...], whose Just unwrap
+/ rejected every datum-less spend the retired route accepted.
+/ Pure business logic receives checked TxInfo; there is no datum value.
+imports:`PlutusV3;
+refundLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require["vesting refund failed";0x08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4 in ctx`tx`signatories];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[refundLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

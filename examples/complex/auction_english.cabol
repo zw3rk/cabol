@@ -1,0 +1,220 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AUCTION-ENGLISH.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-30".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Production-grade English (ascending-bid) auction validator.
+      *
+      * State machine:
+      *
+      *   INIT (off-chain): seller posts an auction UTxO at this
+      *   script's address. The UTxO carries the asset being sold
+      *   plus zero lovelace. Datum captures seller, asset id,
+      *   reserve price, deadline, and empty initial high-bid.
+      *
+      *   BID (action 0, repeatable until deadline):
+      *     - tx must be BEFORE deadline
+      *     - new bid >= MIN-BID  (reserve)
+      *     - new bid >  HIGH-BID (strict raise)
+      *     - continuing auction output at same script with the
+      *       asset still locked + new bid lovelace escrowed,
+      *       datum updated to (NEW-BIDDER, NEW-BID)
+      *     - exactly one continuing output (no double-pool tricks)
+      *     - if HIGH-BID > 0, the previous bidder must be refunded
+      *       at least HIGH-BID lovelace (chain of refunds)
+      *
+      *   CLOSE-WITH-WINNER (action 1, after deadline):
+      *     - tx must be AFTER deadline
+      *     - HIGH-BID >= MIN-BID  (a real bid was placed)
+      *     - winner (HIGH-BIDDER) receives the asset
+      *     - seller receives HIGH-BID lovelace
+      *     - no continuing output (auction settled)
+      *
+      *   CLOSE-NO-BIDS (action 2, after deadline):
+      *     - tx must be AFTER deadline
+      *     - HIGH-BID == 0  (no bids ever placed)
+      *     - seller signs (only they can reclaim)
+      *     - seller receives the asset back
+      *
+      * Authority model: open auction — anyone may bid. The
+      * validator gates bid-acceptance on strictly-rising price +
+      * refund-chain integrity, not on identity. CLOSE-NO-BIDS
+      * requires the seller's signature only because the asset
+      * needs an unambiguous destination when there's no winner.
+      *
+      * Lovelace handling: the contract uses an empty-bytestring
+      * policy + name to identify ADA at the value layer. CABOL's
+      * `VALUE x""` produces a true zero-length bytestring at
+      * runtime — verified via examples/test_*.cabol fixtures.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT AUCTION-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababababababcd".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+      *    Empty-bytestring policy + name = Cardano lovelace.
+          05 WS-ADA-POL       PIC X(1) VALUE x"".
+          05 WS-ADA-NAME      PIC X(1) VALUE x"".
+       01 WS-CHECK.
+          05 WS-OUT-COUNT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASSET-AT-OUT  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOV-AT-OUT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REFUND-PAID   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WINNER-ASSET  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-LOV    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-ASSET  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 AUCTION-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 AUCTION-REDEEMER.
+          10 ACTION             PIC 9(1).
+             88 ACT-BID         VALUE 0.
+             88 ACT-CLOSE-WIN   VALUE 1.
+             88 ACT-CLOSE-NONE  VALUE 2.
+          10 NEW-BIDDER-PKH   PIC X(28).
+          10 NEW-BID          PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 AUCTION-DATUM.
+          15 SELLER-PKH       PIC X(28).
+          15 ASSET-POLICY     PIC X(28).
+          15 ASSET-NAME       PIC X(2).
+          15 ASSET-QTY        PIC S9(18) USAGE COMP-5.
+          15 MIN-BID          PIC S9(18) USAGE COMP-5.
+          15 DEADLINE         PIC S9(18) USAGE COMP-5.
+          15 HIGH-BIDDER-PKH  PIC X(28).
+          15 HIGH-BID         PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-AUCTION.
+           EVALUATE TRUE
+              WHEN ACT-BID
+                 PERFORM HANDLE-BID
+              WHEN ACT-CLOSE-WIN
+                 PERFORM HANDLE-CLOSE-WIN
+              WHEN ACT-CLOSE-NONE
+                 PERFORM HANDLE-CLOSE-NONE
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      *    ==================== BID ====================
+       HANDLE-BID.
+      *    Auction still open.
+           VALIDATE TIME-RANGE IS BEFORE DEADLINE.
+      *
+      *    Reserve + strict-raise checks.
+           IF NEW-BID < MIN-BID
+              REJECT BECAUSE "bid below reserve"
+           END-IF.
+           IF NEW-BID <= HIGH-BID
+              REJECT BECAUSE "bid does not exceed current high"
+           END-IF.
+      *
+      *    Exactly one continuing output at the auction script.
+           CALL "count-tx-outputs-at-script"
+              USING AUCTION-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one auction output"
+           END-IF.
+      *
+      *    Continuing output (index 0) AT script, datum updated.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH AUCTION-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM AUCTION-DATUM
+              REPLACING HIGH-BIDDER-PKH BY NEW-BIDDER-PKH
+                        HIGH-BID BY NEW-BID.
+      *
+      *    Asset still locked at the auction UTxO.
+           CALL "sum-output-value-at-script"
+              USING AUCTION-SCRIPT ASSET-POLICY ASSET-NAME
+              RETURNING WS-ASSET-AT-OUT.
+           IF WS-ASSET-AT-OUT IS NOT EQUAL TO ASSET-QTY
+              REJECT BECAUSE "asset removed from auction UTxO"
+           END-IF.
+      *
+      *    New bid escrowed at the auction UTxO (= NEW-BID lovelace).
+           CALL "sum-output-value-at-script"
+              USING AUCTION-SCRIPT WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-LOV-AT-OUT.
+           IF WS-LOV-AT-OUT IS NOT EQUAL TO NEW-BID
+              REJECT BECAUSE
+                 "new bid lovelace not escrowed at auction UTxO"
+           END-IF.
+      *
+      *    Refund chain: if a previous bidder existed, pay them
+      *    at least HIGH-BID lovelace.
+           IF HIGH-BID > 0
+              CALL "value-paid-to-pubkey"
+                 USING HIGH-BIDDER-PKH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-REFUND-PAID
+              IF WS-REFUND-PAID < HIGH-BID
+                 REJECT BECAUSE
+                    "previous bidder not refunded"
+              END-IF
+           END-IF.
+      *
+      *    ============== CLOSE-WITH-WINNER ===============
+       HANDLE-CLOSE-WIN.
+      *    Auction is over.
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+      *    Reserve met — i.e. at least one bid landed.
+           IF HIGH-BID < MIN-BID
+              REJECT BECAUSE
+                 "no bid met reserve; use CLOSE-NO-BIDS"
+           END-IF.
+      *
+      *    Winner receives the asset.
+           CALL "value-paid-to-pubkey"
+              USING HIGH-BIDDER-PKH ASSET-POLICY ASSET-NAME
+              RETURNING WS-WINNER-ASSET.
+           IF WS-WINNER-ASSET < ASSET-QTY
+              REJECT BECAUSE "winner not paid the asset"
+           END-IF.
+      *
+      *    Seller receives the winning bid.
+           CALL "value-paid-to-pubkey"
+              USING SELLER-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-SELLER-LOV.
+           IF WS-SELLER-LOV < HIGH-BID
+              REJECT BECAUSE "seller not paid the winning bid"
+           END-IF.
+      *
+      *    ================ CLOSE-NO-BIDS =================
+       HANDLE-CLOSE-NONE.
+      *    Auction is over.
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+      *    No bids — sentinel is HIGH-BID = 0.
+           IF HIGH-BID IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "use CLOSE-WITH-WINNER; bids exist"
+           END-IF.
+      *
+      *    Only the seller can reclaim an unbid asset.
+           VALIDATE SIGNATURE OF SELLER-PKH.
+      *
+      *    Seller receives the asset back.
+           CALL "value-paid-to-pubkey"
+              USING SELLER-PKH ASSET-POLICY ASSET-NAME
+              RETURNING WS-SELLER-ASSET.
+           IF WS-SELLER-ASSET < ASSET-QTY
+              REJECT BECAUSE "seller not returned the asset"
+           END-IF.
+      *
+       END CONTRACT AUCTION-ENGLISH.

@@ -1,0 +1,64 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. RATE-LIMITED-FAUCET.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-02-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Rate-Limited Token Faucet
+      *
+      * Users claim a fixed lovelace amount per cooldown period.
+      * The faucet UTxO carries (claim-amount, cooldown-period,
+      * last-claim-time). The validator enforces:
+      *   1. The claimant signed the transaction.
+      *   2. Sufficient time has elapsed since the last claim.
+      *   3. The claimant received the configured claim amount.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-FAUCET.
+          05 WS-NEXT-CLAIM-TIME  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID-AMOUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-POLICY       PIC X(1) VALUE SPACES.
+          05 WS-ADA-NAME         PIC X(1) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      *
+      * DATUM: Faucet configuration + state.
+       01 FAUCET-DATUM.
+          05 CLAIM-AMOUNT        PIC S9(18) USAGE COMP-5.
+          05 COOLDOWN-PERIOD     PIC S9(18) USAGE COMP-5.
+          05 LAST-CLAIM-TIME     PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: Claimant PKH (must be the signer + recipient).
+       01 FAUCET-REDEEMER.
+          05 CLAIMANT-PKH        PIC X(28).
+      *
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-CLAIM.
+      *
+      * The claimant must sign the transaction.
+           VALIDATE SIGNATURE OF CLAIMANT-PKH.
+      *
+      * Cooldown: tx valid range must be past last-claim + cooldown.
+           COMPUTE WS-NEXT-CLAIM-TIME =
+              LAST-CLAIM-TIME + COOLDOWN-PERIOD.
+           VALIDATE TIME-RANGE IS AFTER WS-NEXT-CLAIM-TIME.
+      *
+      * The claimant must receive ≥ CLAIM-AMOUNT lovelace.
+           CALL "value-paid-to-pubkey"
+              USING CLAIMANT-PKH WS-ADA-POLICY WS-ADA-NAME
+              RETURNING WS-PAID-AMOUNT.
+           IF WS-PAID-AMOUNT IS LESS THAN CLAIM-AMOUNT
+              REJECT BECAUSE "Claimant underpaid"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT RATE-LIMITED-FAUCET.

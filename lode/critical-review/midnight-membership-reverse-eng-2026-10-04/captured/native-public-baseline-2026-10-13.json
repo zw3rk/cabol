@@ -1,0 +1,116 @@
+{
+  "sourceCommit": "64ae9df518804a04bd68db8c9d6b05c75c782338",
+  "route": "freshly built public product CLI; no deployment or proof request",
+  "cases": [
+    {
+      "argv": [
+        "./_build/default/src/cabol.exe",
+        "check",
+        "examples/midnight/privacy_bulletin_board.cabol",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdout": "{\"format\":\"cabol-source-check\",\"version\":1,\"kind\":\"source\",\"target\":\"MIDNIGHT-ZKIR-V1\",\"sourceChecked\":true,\"compileSucceeded\":false,\"artifactReady\":false,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"POST-MESSAGE\",\"compactName\":\"post_message\",\"class\":\"provable\",\"requiredAssets\":[\"zkir/post_message.bzkir\",\"keys/post_message.prover\",\"keys/post_message.verifier\"]},{\"sourceName\":\"CLEAR-MESSAGE\",\"compactName\":\"clear_message\",\"class\":\"provable\",\"requiredAssets\":[\"zkir/clear_message.bzkir\",\"keys/clear_message.prover\",\"keys/clear_message.verifier\"]}]}\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "./_build/default/src/cabol.exe",
+        "check",
+        "test/golden/midnight/map_read_js/map_read_js.cabol",
+        "--json"
+      ],
+      "exitCode": 2,
+      "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "./_build/default/src/cabol.exe",
+        "compile",
+        "test/golden/midnight/map_read_js/map_read_js.cabol",
+        "-o",
+        "/tmp/cabol-midnight-n0-rejected-map-bundle",
+        "--json"
+      ],
+      "exitCode": 2,
+      "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "./_build/default/src/cabol.exe",
+        "check",
+        "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+        "--json"
+      ],
+      "exitCode": 2,
+      "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "./_build/default/src/cabol.exe",
+        "compile",
+        "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+        "-o",
+        "/tmp/cabol-midnight-n0-rejected-map-bundle",
+        "--json"
+      ],
+      "exitCode": 2,
+      "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "./_build/default/src/cabol.exe",
+        "check",
+        "test/golden/midnight/map_data_insert/map_data_insert.cabol",
+        "--json"
+      ],
+      "exitCode": 2,
+      "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "./_build/default/src/cabol.exe",
+        "compile",
+        "test/golden/midnight/map_data_insert/map_data_insert.cabol",
+        "-o",
+        "/tmp/cabol-midnight-n0-rejected-map-bundle",
+        "--json"
+      ],
+      "exitCode": 2,
+      "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "./_build/default/src/cabol.exe",
+        "check",
+        "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/native-public-readonly-map-2026-10-13.cabol",
+        "--json"
+      ],
+      "exitCode": 2,
+      "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "./_build/default/src/cabol.exe",
+        "compile",
+        "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured/native-public-readonly-map-2026-10-13.cabol",
+        "-o",
+        "/tmp/cabol-midnight-n0-rejected-map-bundle",
+        "--json"
+      ],
+      "exitCode": 2,
+      "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+      "stderr": ""
+    }
+  ],
+  "compilerSha256": "f367c04e5b798a111a9d32994c1e7c4d0078306f77a23bcf825d5954feff75cf",
+  "readonlyFixtureSha256": "b8150de1cbf25888bfea2dad7889a0a04bfc297aac42068b62524b5c716e8b02",
+  "scope": "source admission only; scalar board accepted, each map source refused with MIDNIGHT-PRODUCT-INPUT before external tools; no proof/deployment requested"
+}

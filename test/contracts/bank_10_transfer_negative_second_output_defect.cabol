@@ -1,0 +1,157 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-10-TRANSFER-NEGATIVE-SECOND-OUTPUT-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_10_transfer/validators/bank.ak.
+      *
+      * Bank 10 fixes the twin-bank issue by requiring exactly one bank
+      * input. It also reintroduces two-account transfers, but the
+      * refactor only applies the non-negative balance check to the
+      * first account output selected by the bank. In the transfer
+      * branch, a second account output can carry a negative balance
+      * while the aggregate transfer equation and token checks still
+      * pass. An attacker can use two attacker-owned accounts to create
+      * an inflated positive balance in one account and a negative
+      * balance in the other, then withdraw against the inflated
+      * account in a later transaction.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef60".
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "60606060606060606060606060606060606060606060606060606060".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-BANK-INPUTS       PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BANK-OUTPUTS      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-INPUTS    PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-OUTPUTS   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-ACCOUNT-IN-TOKENS  PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-ACCOUNT-OUT-TOKENS PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-BANK-IN           PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-BANK-OUT          PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-NEG-BAL           PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-OUT-DATUM-FIELD   PIC S9(18) USAGE LOVELACE VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 BANK-TRANSACTION.
+          10 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 1 TIMES.
+             15 SCR-SIGNATORY-PKH PIC X(56).
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+          10 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+          10 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+      *
+       05 BANK-REDEEMER.
+          10 ATTACKER-PKH            PIC X(28) USAGE PKH.
+          10 NEGATIVE-BALANCE        PIC S9(18) USAGE LOVELACE.
+          10 BANK-LOVELACE           PIC S9(18) USAGE LOVELACE.
+       05 SCRIPT-INFO.
+
+       10 BANK-DATUM.
+          15 FILLER PIC X(1).
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM TRANSFER-CAN-CREATE-NEGATIVE-SECOND-ACCOUNT.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF TRANSACTION SIGNED BY ATTACKER-PKH OF BANK-REDEEMER
+             AND INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1
+             AND OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT
+                WITH LOVELACE TOTAL-QUANTITY
+                     BANK-LOVELACE OF BANK-REDEEMER
+             AND INPUT 0 AT SCRIPT-HASH BANK-SCRIPT
+                WITH LOVELACE TOTAL-QUANTITY
+                     BANK-LOVELACE OF BANK-REDEEMER
+             AND CURRENT-SPENDING-UTXO IS INPUT 0
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 2
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "60606060606060606060606060606060606060606060606060606060"
+                   "A"
+                COUNT 2
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 2
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "60606060606060606060606060606060606060606060606060606060"
+                   "A"
+                COUNT 2
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     NEGATIVE-BALANCE OF BANK-REDEEMER
+                COUNT AT LEAST 1
+             AND FUNCTION LESS-THAN-INTEGER(
+                    NEGATIVE-BALANCE OF BANK-REDEEMER,
+                    0)
+                IS TRUE
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+      *    Product residual probe: dual-script counts + first account
+      *    output datum field 0 CEK-walk tied to redeemer NEGATIVE-BALANCE.
+      *    The transfer theorem pins that at least one account output has
+      *    datum field 0 equal to the (negative) redeemer leaf; this residual
+      *    reads the first account output datum and REJECTs unless that field
+      *    matches the redeemer leaf and is negative. The deep pin orders the
+      *    negative account output first so the residual CEK-walks it.
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected exactly one bank input"
+           END-IF.
+           CALL "count-tx-outputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-OUTPUTS.
+           IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected exactly one bank continuation"
+           END-IF.
+           CALL "count-tx-inputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-INPUTS.
+           IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two transfer account inputs"
+           END-IF.
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two transfer account outputs"
+           END-IF.
+
+           MOVE NEGATIVE-BALANCE OF BANK-REDEEMER TO WS-NEG-BAL.
+           IF WS-NEG-BAL IS NOT LESS THAN 0
+              REJECT BECAUSE "expected negative second-account balance"
+           END-IF.
+
+      *    CEK-walk the first account output datum field 0 and tie it to
+      *    the redeemer's NEGATIVE-BALANCE leaf. This upgrades the residual
+      *    from a redeemer-only check to an actual on-chain output datum
+      *    check, closing the redeemer-vs-second-output semantic gap.
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-OUT-DATUM-FIELD.
+           IF WS-OUT-DATUM-FIELD IS NOT EQUAL TO WS-NEG-BAL
+              REJECT BECAUSE "first account output datum not tied to redeemer"
+           END-IF.
+           IF WS-OUT-DATUM-FIELD IS NOT LESS THAN 0
+              REJECT BECAUSE "expected negative account output balance"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-10-TRANSFER-NEGATIVE-SECOND-OUTPUT-DEFECT.

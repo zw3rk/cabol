@@ -1,0 +1,181 @@
+' unit-id: CU-128-muesliswap-pool-contracts
+' corpus-row: CC-0128
+' source-repo: MuesliSwapTeam/muesliswap-cardano-pool-contracts
+' source-commit: 19f5418d385f698b5caa758b5dc9804d52e89aed
+' source-path: dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs
+' source-sha256: 7879dad21ac9261398fd5c932ed511f07db67eb07037310023e5ad1aadcfcbe7
+' license: GPL-3.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0128-adabasic
+' reviewer: queued
+
+' MuesliSwap constant-product pool validator (MuesliSwapTeam/
+' muesliswap-cardano-pool-contracts, ConstantProductPool/OnChain.hs;
+' (:N) below is that pinned file unless another path is given).
+' One spending script owns pool continuity: the pool UTxO holds
+' the pool NFT, the LP tokens under the liquidity policy (token
+' name taken from the pool NFT), and one factory coin. The
+' redeemer discriminates a batched application of user orders --
+' ApplyPool{batcherAddress, licenseIndex} -- from a direct swap --
+' DirectSwap{licenseIndex} (:113-117).
+'
+' Five policy constants are lifted in at compile time (PoolParams,
+' :97-103; Types.hs:53-62): the pool-NFT currency symbol (the
+' pool-NFT minting policy's own script currency symbol,
+' ConstantProductPoolNFT/OnChain.hs:41-43), the LP currency symbol
+' (the liquidity policy's script currency symbol,
+' ConstantProductLiquidity/OnChain.hs:40-42), the factory coin
+' (the factory policy's script currency symbol with token name
+' hex 4d7565736c69537761705f414d4d = "MuesliSwap_AMM",
+' ConstantProductFactory/OnChain.hs:64-70) and two hardcoded
+' license policy ids -- batcher
+' b686e45c9181618e20e26cf0e2fc1e9f336bb0df914e645b5adad5bd and
+' swapper f94fd008635cf307663aadd995ed69d5fbbfd65f84679fc38254d664
+' (ConstantProductFactory/OnChain.hs:72-87).
+'
+' The spent datum is PoolDatum -- coinA, coinB (asset-class pairs),
+' totalLiquidity, swapFee (Types.hs:24-29) -- decoded with
+' unsafeFromBuiltinData (:121); the typed DIM below mirrors that
+' decode, so a missing or malformed datum rejects before any
+' policy statement, in every action. The redeemer is
+' ApplyPool{batcherAddress, licenseIndex} (tag 0) or
+' DirectSwap{licenseIndex} (tag 1) (Types.hs:41-51); its fields
+' are consumed only through access this surface does not sanction
+' beyond bare SELECT CASE constructor selection (ABA-12, ABA-20).
+'
+' validateDirectSwap (:137-238) conjuncts, none expressible here:
+' the pool output value shape (assertPoolValue flattens the value
+' and pins its entry count to 4/5/6 by LP presence and the ADA
+' side, Utils/OnChainUtils.hs:29-43); pool-NFT identity between
+' the spent input and the unique continuing output at the own
+' address carrying exactly one NFT (:171-193, :230); factory coin
+' quantity 1 on both sides (:231-232); LP-token continuity with
+' the LP token name taken from the pool NFT (:195, :233); an
+' empty mint (:234); the fee-adjusted constant-product invariant
+' (newA*feeDen - inA*feeNum)*(newB*feeDen - inB*feeNum) >=
+' feeDen*feeDen*oldA*oldB with feeNum = swapFee, feeDen = 10000
+' and inX = max 0 (new - old), all four quantities positive --
+' Uniswap whitepaper Eq (11) (:207-227); datum equality against
+' the continuing output's resolved datum (mustFindScriptDatum,
+' Utils/OnChainUtils.hs:56-63; :190, :236 -- note the source
+' PoolDatum Eq compares coinA, coinB and totalLiquidity but not
+' swapFee, Types.hs:34-39); the swapper license deadline -- the
+' input at the redeemer's licenseIndex must carry the swapper
+' license policy, its sole token name decodes to an integer
+' expiry (bsToInteger, Utils/OnChainUtils.hs:79-97), and the
+' validity range must lie after it (:204-205, :237); and no
+' input whose inline datum decodes with scriptVersion
+' "MuesliSwap_AMM" (hasNoInputFromBatcher,
+' ConstantProductPool/Utils.hs:76-86; :238).
+'
+' validateApplyPool (:254-390) conjuncts, none expressible here:
+' the same pool-value shape (:313, :382); the redeemer's batcher
+' address projected to a pubkey hash that must be among the
+' signatories (:334-336, :383) -- signer membership in
+' Ctx.Signers is the one membership form this surface has
+' (ABA-15), but the identity comes from the redeemer, not the
+' datum, so the leg has no expressible operand (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, payload reads do not); the batcher
+' license deadline leg, like the swapper one (:338-339, :384);
+' pool-NFT identity (:385); factory coins 1 and 1 (:386-387);
+' the
+' minted LP quantity equal to the total-liquidity delta
+' (:317, :326, :388); applyOrders (:328-376) -- the user legs
+' (inputs and outputs excluding the pool's own and the batcher's
+' address, :341-355) fold in step over the order datums (the
+' 8-field OrderDatum, BatchOrder/Types.hs:46-55) and their
+' outputs, threading (coinA, coinB, totalLiquidity, lpShare)
+' state; and untamperedDatum -- coinA, coinB and swapFee
+' unchanged (:378-380, :390; here swapFee IS compared
+' explicitly).
+'
+' applyStep (:392-428) asserts a positive batcher fee and output
+' ADA and that the LP token name equals the order's pool-NFT
+' token name, then dispatches on the order step. Deposit: net
+' deltas after the ADA-side batcher-fee/output-ADA subtraction
+' are rebalanced to the smaller share (calculateDepositAmount,
+' ConstantProductPool/Utils.hs:57-74); the LP out, any change or
+' refund, and the output ADA must reach the receiver at the
+' order's address with a matching datum hash when the order
+' names one (validOutDatum, Utils.hs:126-130); deltaLiquidity
+' >= minimumLP (:441-530). Withdraw: pro-rata deltas
+' (deltaLiquidity * reserve divide totalLiquidity), payout and
+' receiver checks, both minima (:540-610). OneSideDeposit: a
+' closed-form swap of part of the single offered coin
+' (calculateSwapAmount with an integer square root,
+' Utils.hs:33-115), the fee quote getAmountOut (:117-124), the
+' induced LP deltaLiquidity = out * totalLiquidity divide
+' (reserveOut - out), LP/ADA output and receiver checks
+' (:625-698).
+'
+' Every leg above needs transaction-input/output iteration and
+' indexed access, input/output datum resolution, value and mint
+' lookups by policy id and token name, address projection and
+' comparison, and arbitrary integer arithmetic with square roots
+' -- none sanctioned on this surface (ABA-08, ABA-13, ABA-20).
+' Only the SPENDING boundary, the typed datum decode and the
+' redeemer discrimination are expressible; each arm fails closed
+' (ABA-22 rung b) rather than authorize an unverified pool-state
+' transition. Relocating PoolParams into the datum (ABA-24(3)
+' default) is set aside (the CU-010/CU-113 posture): no leg could (probe ABA-08-ctx-outputs.abas)
+' consume any parameter even if bound, because every consuming
+' leg already needs the machinery above -- relocation would only
+' distort the datum shape and the trust model.
+'
+' Net relation: this validator accepts nothing. The source
+' accepts a spending execution exactly when every conjunct of
+' the selected branch holds -- direct swap, the ten conjuncts
+' above; batched application, the nine conjuncts above plus
+' every order step in the batch. This validator is strictly
+' stronger (it accepts strictly fewer transactions than the
+' source) and must not be deployed in the source's place.
+'
+' Schema note: USES PoolDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base), named for the source record PoolDatum --
+' fields CoinA, CoinB, TotalLiquidity, SwapFee (source pdCoinA,
+' pdCoinB, pdTotalLiquidity, pdSwapFee; each coin field is the
+' source's (CurrencySymbol, TokenName) pair, Types.hs:24-29).
+
+CONTRACT FamilyMuesliSwapPool
+TARGET PlutusV3
+USES PoolDatumV1
+
+VALIDATOR Pool
+    SPENDING CONTEXT Ctx
+    ' Decode the spent pool datum once; mirrors the source's
+    ' unsafeFromBuiltinData @PoolDatum decode (:121). A missing
+    ' or malformed datum rejects here, in every action.
+    DIM PoolState AS PoolDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE ApplyPool
+            ' ApplyPool{batcherAddress, licenseIndex} (tag 0):
+            ' the batcher signature over the redeemer address,
+            ' the batcher license expiry, the pool-value shape,
+            ' NFT/factory/LP continuity, minted LP equal to the
+            ' liquidity delta, the applyOrders fold over every
+            ' user order, and the coinA/coinB/swapFee pin
+            ' (:254-390). Output, mint, input, value, arithmetic
+            ' and redeemer-field access is missing (see above),
+            ' so the batch application cannot be verified.
+            REJECT "apply pool cannot be verified"
+        CASE DirectSwap
+            ' DirectSwap{licenseIndex} (tag 1): the pool-value
+            ' shape, NFT/factory/LP continuity, an empty mint,
+            ' the fee-adjusted constant-product invariant, datum
+            ' equality, the swapper license expiry, and no
+            ' batcher-order input (:137-238). Value, mint,
+            ' input, output-datum and arithmetic access is
+            ' missing (see above), so the swap cannot be
+            ' verified.
+            REJECT "direct swap cannot be verified"
+        CASE ELSE
+            ' Covers the redeemer decode failure of
+            ' unsafeFromBuiltinData @PoolRedeemer (:122): any tag
+            ' other than ApplyPool 0 or DirectSwap 1.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

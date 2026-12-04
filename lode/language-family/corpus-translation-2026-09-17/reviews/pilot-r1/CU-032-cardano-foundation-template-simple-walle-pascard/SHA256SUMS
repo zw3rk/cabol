@@ -1,0 +1,11 @@
+# SHA256SUMS — pilot-r1 review, CU-032-cardano-foundation-template-simple-walle × pascard
+# All hashes computed by the reviewer this session (2026-09-22, shasum -a 256).
+# Repo-relative paths are under /Users/angerman/Projects/zw3rk/cabol; the corpus
+# path is absolute (corpus root is read-only, outside the repo).
+ba711e86dedaed0da9c4462eb6840225f7e272c086922d0ba26add33b98e1b4c  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard
+5ee8b6e0931bfba5eb2b86e90830f5e2952df3ea8d4261d5e323c1e9c7594ca5  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/SOURCE.md
+46ef8c7f0d121009caac5c51ee23746a34633ca11238b9ce83d8ee62636b19be  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/LIMITATIONS.md
+e1846fc073aafe6e1453ce4dcac3ae00220ef61bb4e026d54c73de08f0373511  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/VERIFICATION.md
+689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html

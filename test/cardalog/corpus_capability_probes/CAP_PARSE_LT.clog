@@ -1,0 +1,19 @@
+% CAP-PARSE-LT: the strict `<` comparison operator is not locked syntax
+% (only `<=` is; CU-175:474). Minimal locked module using `<`: must
+% refuse at parse (CLOG-LC2-E-PARSE).
+:- module(cap_parse_lt, [cap_entry/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+
+:- plutus(v3).
+:- export_validator(cap_entry/1).
+
+cap_entry(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_datum(_Beneficiary, _Deadline))))
+) :-
+    tx_validity_start(TxInfo, From),
+    From < 3.

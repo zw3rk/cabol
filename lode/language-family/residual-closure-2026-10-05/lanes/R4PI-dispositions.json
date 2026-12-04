@@ -1,0 +1,457 @@
+[
+ {
+  "unit_id": "CU-016-cardano-foundation-template-editable-nft",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-020-cardano-foundation-template-factory-scal",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (0) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-043-sundaeswap-v3-contracts",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-043-sundaeswap-v3-contracts",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.karda",
+  "disposition": "recorded-gap",
+  "note": "positional-io class bullet(s) (1) verified terminal at recorded-gap: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-043-sundaeswap-v3-contracts",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (2) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-044-minswap-dex-v2",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-045-minswap-stableswap",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (2) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-052-cip-113-programmable-tokens-core",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.abas",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by ABA-13/ABA-20; unblocks with indexed context access on the locked ABA surface (ABA-13/ABA-20/ABA-08 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-052-cip-113-programmable-tokens-core",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-052-cip-113-programmable-tokens-core",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-052-cip-113-programmable-tokens-core",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.karda",
+  "disposition": "recorded-gap",
+  "note": "positional-io class bullet(s) (1) verified terminal at recorded-gap: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-052-cip-113-programmable-tokens-core",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-059-charli3-pull-oracle-contracts",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-059-charli3-pull-oracle-contracts/CU-059-charli3-pull-oracle-contracts.abas",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by ABA-13/ABA-20; unblocks with indexed context access on the locked ABA surface (ABA-13/ABA-20/ABA-08 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-059-charli3-pull-oracle-contracts",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-059-charli3-pull-oracle-contracts/CU-059-charli3-pull-oracle-contracts.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-059-charli3-pull-oracle-contracts",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-059-charli3-pull-oracle-contracts/CU-059-charli3-pull-oracle-contracts.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-059-charli3-pull-oracle-contracts",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-059-charli3-pull-oracle-contracts/CU-059-charli3-pull-oracle-contracts.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-061-aiken-upgradable-multisig",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (3) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-061-aiken-upgradable-multisig",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-061-aiken-upgradable-multisig",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.karda",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-061-aiken-upgradable-multisig",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-062-payment-subscription",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-062-payment-subscription",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.karda",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-082-wingriders-parsing-comparison",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-082-wingriders-parsing-comparison",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-083-withdraw-zero-stake-validator",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.abas",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by ABA-13/ABA-20; unblocks with indexed context access on the locked ABA surface (ABA-13/ABA-20/ABA-08 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-083-withdraw-zero-stake-validator",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (2) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-083-withdraw-zero-stake-validator",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.karda",
+  "disposition": "recorded-gap",
+  "note": "positional-io class bullet(s) (1) verified terminal at recorded-gap: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-083-withdraw-zero-stake-validator",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-084-transaction-level-minting",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.abas",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by ABA-13/ABA-20; unblocks with indexed context access on the locked ABA surface (ABA-13/ABA-20/ABA-08 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-084-transaction-level-minting",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-084-transaction-level-minting",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-084-transaction-level-minting",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda",
+  "disposition": "recorded-gap",
+  "note": "positional-io class bullet(s) (2) verified terminal at recorded-gap: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-084-transaction-level-minting",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-085-merkleized-validator",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-085-merkleized-validator",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.karda",
+  "disposition": "recorded-gap",
+  "note": "positional-io class bullet(s) (1) verified terminal at recorded-gap: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-085-merkleized-validator",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-087-utxo-indexer",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.abas",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by ABA-13/ABA-20; unblocks with indexed context access on the locked ABA surface (ABA-13/ABA-20/ABA-08 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-087-utxo-indexer",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-087-utxo-indexer",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.karda",
+  "disposition": "recorded-gap",
+  "note": "positional-io class bullet(s) (1) verified terminal at recorded-gap: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-087-utxo-indexer",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (2) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-103-opshin-example-liquidity-pool",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (2) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-104-opshin-example-lp-minting-policy",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (0) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-115-teddyswap-uada",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-115-teddyswap-uada",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-115-teddyswap-uada",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.karda",
+  "disposition": "recorded-gap",
+  "note": "positional-io class bullet(s) (1) verified terminal at recorded-gap: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-118-smart-contracts-for-ai-inference-payments",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-118-smart-contracts-for-ai-inference-payments",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.karda",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-118-smart-contracts-for-ai-inference-payments",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-127-muesliswap-order-book-contracts",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-128-muesliswap-pool-contracts",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-131-littercoin",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-131-littercoin/CU-131-littercoin.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-160-wsc-programmable-token-proof-of-concept",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-161-plinth-plutarch-comparison-smart-tokens-",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-161-plinth-plutarch-comparison-smart-tokens-",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.karda",
+  "disposition": "recorded-gap",
+  "note": "positional-io class bullet(s) (3) verified terminal at recorded-gap: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-163-plinth-plutarch-comparison-crowdfund-spe",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-163-plinth-plutarch-comparison-crowdfund-spe",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-163-plinth-plutarch-comparison-crowdfund-spe",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.karda",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-165-plinth-plutarch-comparison-sundaeswap-nf",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (2) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-213-cardano-masterpiece",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-213-cardano-masterpiece",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-214-reward-governance-votes",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.cabol",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CBL-25/CBL-31/32; cabol's value-side runtime-index reads are carried (CBL-31/32); the remaining forms here name the non-value/datum-address probe family \u2014 unblocks with a future probe-family extension (address/datum-at-index, tx-level redeemers view, Data-list positional read + list-length intrinsic) \u2014 carrier design is future-campaign work at this scale.",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-214-reward-governance-votes",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.karda",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-226-bifrost-bridge",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.clog",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by CLG-15; unblocks with a sanctioned positional relation family (CLG-15 register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-230-scalus-bilinear-accumulators",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.karda",
+  "disposition": "recorded-gap",
+  "note": "positional-io class bullet(s) (1) verified terminal at recorded-gap: the named positional form is owned by KRD-15(5)/(6), KRD-06; unblocks with a KRD-20-style extension of the checked TxInfo view set by positional keys (sanctioned-view design is KRD-06 law; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ },
+ {
+  "unit_id": "CU-230-scalus-bilinear-accumulators",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.pascard",
+  "disposition": "accepted",
+  "note": "positional-io class bullet(s) (1) verified terminal at accepted: the named positional form is owned by PAS-15(6)/(8); unblocks with flat positional probe forms (PAS-15(6) register extension; future-campaign).",
+  "provenance": "no artifact change \u2014 correct posture"
+ }
+]

@@ -1,0 +1,1415 @@
+      * unit-id: CU-175-marlowe-example-guaranteed-coupon-bond
+      * corpus-row: CC-0175
+      * source-repo: marlowe-lang/marlowe-cardano
+      * source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+      * source-path: marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml
+      * source-sha256: 4ee19fab42b15681e85e2164d5d3d13c66bb9f9891ec1732403edc86eb3b05d7
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: wave-cu-175-marlowe-example-guaranteed-coupon-bond-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-175-MARLOWE-GUARANTEED-COUPON-BOND.
+       AUTHOR. "W6-CU-0175-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL model translation of the Marlowe guaranteed coupon
+      * bond (marlowe-cli/test/inline/role-based/cli/
+      * coupon-bond-guaranteed.yaml): a guarantor fronts the whole
+      * deal - principal 50000000 lovelace (yaml 32, let
+      * Principal) plus three coupons of 4000000 lovelace (yaml
+      * 35, let Interest), 62000000 total (AddValue Principal
+      * (MulValue Interest 3), yaml 41-47) - into the LENDER's
+      * contract account; the lender then disburses the 50000000
+      * principal to the borrower (yaml 54-75), the borrower pays
+      * two 4000000 coupons (yaml 77-121) and a final 54000000
+      * principal-plus-coupon (yaml 122-151), and each payment is
+      * forwarded from the lender's account to the guarantor,
+      * making the guarantor whole; if the lender never disburses,
+      * the lender-fence timeout pays the full 62000000 back to
+      * the guarantor (yaml 158-175). The contract tree (yaml
+      * 36-177) is
+      *   When [Case (Deposit (Role "LenderRoleToken")
+      *              (Role "GuarantorRoleToken") (Token "" "")
+      *              (AddValue (UseValue "Principal")
+      *                        (MulValue (UseValue "Interest")
+      *                                  (Constant 3))))
+      *         (When [Case (Deposit (Role "BorrowerRoleToken")
+      *                         (Role "LenderRoleToken")
+      *                         (Token "" "")
+      *                         (UseValue "Principal"))
+      *                (Pay (Role "BorrowerRoleToken")
+      *                     (Party (Role "BorrowerRoleToken"))
+      *                     (Token "" "") (UseValue "Principal")
+      *                (When [Case (Deposit (Role "LenderRoleToken")
+      *                                (Role "BorrowerRoleToken")
+      *                                (Token "" "")
+      *                                (UseValue "Interest"))
+      *                       (Pay (Role "LenderRoleToken")
+      *                            (Party (Role "GuarantorRoleToken"))
+      *                            (Token "" "") (UseValue "Interest")
+      *                       (When [Case (Deposit (Role "LenderRoleToken")
+      *                                       (Role "BorrowerRoleToken")
+      *                                       (Token "" "")
+      *                                       (UseValue "Interest"))
+      *                              (Pay (Role "LenderRoleToken")
+      *                                   (Party (Role "GuarantorRoleToken"))
+      *                                   (Token "" "")
+      *                                   (UseValue "Interest")
+      *                              (When [Case (Deposit (Role
+      *                                                   "LenderRoleToken")
+      *                                                   (Role
+      *                                                   "BorrowerRoleToken")
+      *                                                   (Token "" "")
+      *                                                (AddValue
+      *                                                (UseValue "Principal")
+      *                                                (UseValue "Interest")))
+      *                                          (Pay (Role "LenderRoleToken")
+      *                                               (Party (Role
+      *                                               "GuarantorRoleToken"))
+      *                                               (Token "" "")
+      *                                               (AddValue
+      *                                               (UseValue "Principal")
+      *                                               (UseValue "Interest"))
+      *                                          Close)]
+      *                                 2055731625000 Close))]
+      *                           2024195625000 Close))]
+      *                     1992659625000 Close))]
+      *                1961123625000
+      *                (Pay (Role "LenderRoleToken")
+      *                     (Party (Role "GuarantorRoleToken"))
+      *                     (Token "" "")
+      *                     (AddValue (UseValue "Principal")
+      *                               (MulValue (UseValue "Interest")
+      *                                         (Constant 3)))
+      *                     Close)]
+      *          1929587625000
+      *          Close
+      * (five nested Whens; fence order T1 1929587625000 yaml 176
+      * - the guarantor deposit, continuation Close; T2
+      * 1961123625000 yaml 158 - the lender disbursement, whose
+      * continuation is the make-whole Pay of 62000000 to the
+      * guarantor and then Close (yaml 159-175); T3 1992659625000
+      * yaml 156, T4 2024195625000 yaml 154 and T5 2055731625000
+      * yaml 152 - the two coupons and the final payment, every
+      * continuation Close; the payee of every step's Pay is
+      * Party (Role ...), never an account).
+      *
+      * On-chain subject (A9): the spending validator that plays
+      * this Marlowe contract - the validator carrying the
+      * MarloweData state output (Semantics.hs:421-427). The
+      * compiled marlowe-semantics validator ships as a precompiled
+      * blob in this snapshot (marlowe/src/Language/Marlowe/
+      * Scripts.hs:9-10), so its policy is rendered here from the
+      * pinned reference semantics module
+      * (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs and its
+      * Semantics/Types.hs, both read in this session at the row
+      * pin), which this row's own CLI test drives. Non-spending
+      * invocations reject at the TAG 1 boundary decode (LD-C3; no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04).
+      *
+      * Off-chain scope note (CBL-29): the wallet creation and
+      * funding (yaml 5-15), the role-token Mint (yaml 17-24; the
+      * role currency is a contract parameter, MarloweParams
+      * rolesCurrency, Semantics.hs:430 - no minting policy is
+      * rendered, as with the CU-169/CU-170/CU-174 sibling rows),
+      * the CheckBalance assertions (yaml 181-342), the
+      * Prepare/AutoRun submissions (yaml 199-314) and the
+      * Withdraw steps (yaml 245, 328, 336) are marlowe-cli driver
+      * choreography with no on-chain form; only the contract
+      * embedded under `Initialize`'s `source:` (yaml 30-177) is
+      * the on-chain subject. Dropped, not silenced.
+      *
+      * Model encodings (disclosed; the Marlowe state is richer
+      * than the five positions this contract can reach):
+      *   datum     MarloweData state, pinned per reachable
+      *             position (the CU-169/CU-174 pin):
+      *             Constr 0 [minTime] = awaiting the guarantor
+      *               deposit (accounts empty);
+      *             Constr 1 [minTime] = awaiting the lender
+      *               disbursement (accounts: lender 62000000);
+      *             Constr 2 [minTime] = awaiting coupon 1
+      *               (accounts: lender 62000000);
+      *             Constr 3 [minTime] = awaiting coupon 2
+      *               (accounts: lender 62000000);
+      *             Constr 4 [minTime] = awaiting the final
+      *               payment (accounts: lender 62000000). The
+      *             lender account is INVARIANT at 62000000 from
+      *             state 1 on: every later deposit is drained in
+      *             the same step by its Pay to a Party (giveMoney,
+      *             Semantics.hs:576-584), and only the coupon and
+      *             maturity closes refund it (refundOne,
+      *             Semantics.hs:594-599). minTime is State.minTime
+      *             (Types.hs:311-316); choices are statically
+      *             empty (no Choice in the term).
+      *   boundValues are NOT statically empty in this term
+      *             (unlike the CU-169/CU-174 siblings): the two
+      *             head Lets (yaml 30-35) reduce before any input
+      *             can apply (applyAllInputs reduces until
+      *             quiescent first, Semantics.hs:766) and bind
+      *             Principal 50000000 and Interest 4000000; no
+      *             shadowing Let exists, so the map is constant
+      *             across every reachable position. The model
+      *             therefore does not carry it and pins the
+      *             FOLDED constants instead (evalValue,
+      *             Semantics.hs:465-495: UseValue 492, AddValue
+      *             472, MulValue 474): guarantee 62000000,
+      *             principal 50000000, coupon 4000000, final
+      *             54000000 - decision-equivalent for every
+      *             quantity leg below, disclosed not silent.
+      *   redeemer  the model's Marlowe inputs, one tag per
+      *             distinct deposit, timeout last:
+      *             Constr 0 = IDeposit (Role "LenderRoleToken")
+      *               (Role "GuarantorRoleToken") (Token "" "")
+      *               62000000 (yaml 38-52; account is the
+      *               into_account lender, party the depositor
+      *               guarantor);
+      *             Constr 1 = IDeposit (Role "BorrowerRoleToken")
+      *               (Role "LenderRoleToken") (Token "" "")
+      *               50000000 (yaml 55-64);
+      *             Constr 2 = IDeposit (Role "LenderRoleToken")
+      *               (Role "BorrowerRoleToken") (Token "" "")
+      *               4000000 - the coupon case is LITERALLY
+      *               IDENTICAL in both coupon Whens (yaml 78-86
+      *               and 102-110: same account, party, token and
+      *               quantity), so ONE tag plays both states and
+      *               the datum tag selects the leg; there is no
+      *               (account, party, qty) pair to distinguish,
+      *               unlike the CU-174 collaterals;
+      *             Constr 3 = IDeposit (Role "LenderRoleToken")
+      *               (Role "BorrowerRoleToken") (Token "" "")
+      *               54000000 (yaml 124-136; AddValue folded,
+      *               evalValue above);
+      *             Constr 4 = the timeout close. Marlowe has no
+      *               close input: the tag encodes the empty-input
+      *               reduction (applyAllInputs with [],
+      *               Semantics.hs:758-793); the tag numbering is
+      *               this model's, not the source's - the wire
+      *               Input adds the NormalInput wrapper
+      *               (Types.hs:376-377, 1120) and numbers
+      *               IDeposit/IChoice/INotify 0/1/2 (Types.hs:
+      *               1118), flattened here one level like
+      *               CU-169/CU-174.
+      *   Nested Role/Token datas are dispatched per arm like
+      *   CU-142's Address records and CU-169/CU-174's Role/Token
+      *   dispatches (Party = Address Constr 0 | Role Constr 1,
+      *   Types.hs:1058; Token = Constr 0 [currencySymbol,
+      *   tokenName], Types.hs:170, 1062). The Marlowe input list
+      *   (Semantics.hs:758-793) is collapsed to one input per
+      *   transaction - see the multi-input disclosure.
+      *
+      * Timing-fence mapping (CBL-27, pinned by the semantics
+      * module itself): the Marlowe TimeInterval is "inclusive of
+      * both endpoints" (Types.hs:154-155), so the locked surface's
+      * effective endpoints (closed t -> t, open t -> t-1 below and
+      * t+1 above) are exactly Marlowe's endTime/startTime - the
+      * fences are decision-exact with no one-millisecond caveat.
+      * fixInterval (Semantics.hs:447-463) trims the interval to
+      * startTime = max(low, minTime) and errors the whole
+      * transaction when endTime < minTime (IntervalInPastError);
+      * the probes error at runtime on an infinite bound
+      * (transform.ml:2733-2741), which the source's total
+      * (POSIXTime, POSIXTime) interval cannot produce.
+      *   input fences - a When arm applies only while the When
+      *     stands: endTime < timeout, STRICT (Semantics.hs:620-630:
+      *     endTime < timeout -> NotReduced, inputs applicable;
+      *     timeout <= startTime -> the timeout continuation;
+      *     inside the span -> AmbiguousTimeIntervalReductionError).
+      *     Spelled IS NOT LESS THAN on CALL "tx-valid-to" (the
+      *     CU-169/CU-174/CU-089/CU-136 deadline idiom); in the
+      *     ambiguous span both fences reject, matching the error.
+      *   close fences - the timeout reduces to its continuation
+      *     when timeout <= startTime with the trimmed startTime =
+      *     max(from, minTime) (Semantics.hs:627 + 447-463): two IS
+      *     LESS THAN legs, one on CALL "tx-valid-from" and one on
+      *     the datum's minTime (the max(), fixInterval); reject
+      *     only when BOTH hold, i.e. accept when either bound
+      *     reaches the fence. A pre-timeout close is the
+      *     useless-transaction error (Semantics.hs:819-822) and
+      *     rejects here; the ambiguous span also rejects (both
+      *     legs hold), matching the ambiguity error.
+      *
+      * Deposit mapping: an IDeposit applies only when the input's
+      * account, party, token and quantity equal the case's and
+      * the quantity equals the evaluated value (applyAction,
+      * Semantics.hs:683-693; AccountId = Party, Types.hs:140) -
+      * the equality legs of each deposit paragraph, quantities
+      * pinned to the folded constants. A Role party is authorized
+      * by its role token of the role currency being spent with
+      * the transaction: the pinned CLI extracts "the roles needed
+      * to authorize the inputs" (IDeposit party, Run.hs:1069-1076)
+      * and outputs singleton(rolesCurrency, role, 1) for each
+      * (Run.hs:1090-1093). The authorization leg probes
+      * CALL "value-spent-of-asset" (folds txInfo.inputs,
+      * transform.ml:3612). Note the disbursement authorizes by
+      * the LENDER token (the depositing party, yaml 56-57), not
+      * the credited borrower account, and the coupons and final
+      * payment authorize by the BORROWER token (yaml 79-80,
+      * 102-103, 125-126) - the credited account is the lender's.
+      *
+      * Payment mapping: Pay to Party (Role r) does NOT rest in
+      * the contract accounts - giveMoney returns it as a
+      * ReduceWithPayment effect (Semantics.hs:576-584) and the
+      * pinned CLI pays such payments to the role-payout validator
+      * with datum (rolesCurrency, role) (Run.hs:1046, 1058; the
+      * same shaping at 763, 775-781). Every Pay in this term is
+      * to a Party, so each step's payout leaves the contract's
+      * own value in the same reduction (applyAllInputs reduces
+      * until quiescent, Semantics.hs:766/758-793), and Close
+      * refunds the remaining accounts one at a time to their
+      * owners (refundOne, Semantics.hs:527-539 applied at
+      * 594-599) - in role mode also at the role-payout address.
+      * The refunds that exist: the T3/T4/T5 closes and the
+      * maturity close refund the lender's 62000000; the maturity
+      * step itself pays the guarantor 54000000 BEFORE that
+      * refund; the T2 close pays the guarantor the whole
+      * 62000000; the T1 close refunds nothing (accounts empty).
+      *
+      * Value-delivery legs, expressed (CBL-28(a); the ladder's
+      * faithful-translation rung, the CU-174 posture): the payout
+      * pins below ARE expressible on this surface - the CALL
+      * table's address fold (sum-output-value-at-address,
+      * transform.ml:3623 dispatch entry, 1544-1562 guard; the
+      * CU-132/CU-170/CU-172/CU-174 precedent) sums TxInfo.outputs
+      * at an address operand, so every payout-carrying arm and
+      * every funded close carries the ADA-total and role-token-
+      * presence legs at WS-PAYOUT-ADDR rather than a blanket
+      * keyed reject. Residual gaps on the same legs, recorded
+      * (CBL-26), none silent:
+      *   - the payout DATUM pin (rolesCurrency, role),
+      *     Run.hs:1058: no probe reads an output's datum at a
+      *     non-own address (the CALL table has no by-address
+      *     datum read), so a payout output carrying the wrong
+      *     role datum passes the token-presence legs;
+      *   - the per-payee ADA split where two parties are owed in
+      *     ONE step (maturity: guarantor 54000000 and lender
+      *     62000000): only sums are readable, so a wrong split of
+      *     the right total passes (the single-payee arms - coupons
+      *     to the guarantor, disbursement to the borrower, T2
+      *     make-whole to the guarantor, the T3/T4/T5 lender
+      *     refunds - pin their payee by the token-presence leg
+      *     instead);
+      *   - the legs are one-directional (>=): over-delivery
+      *     passes where the source's exact payouts/refunds would
+      *     not exist.
+      *
+      * Deployment placeholders (CBL-30(3), CU-084/CU-169/CU-174
+      * convention; VALUE SPACES defers initialisation because the
+      * compiler rejects a VALUE literal narrower than the PIC
+      * width):
+      *   WS-ROLE-CURRENCY - MarloweParams{rolesCurrency}
+      *     (Semantics.hs:430), minted by the scenario's Mint step
+      *     (yaml 17-24); as shipped (28 space bytes) the role
+      *     probes read 0 and every deposit arm rejects fail-closed
+      *     at its role leg.
+      *   WS-OWN-HASH - this validator's own script credential
+      *     hash; no self-hash binding on this surface (the
+      *     CU-040/CU-169/CU-174 spelling); as shipped the
+      *     advancing arms' censuses read 0 and reject "STATE
+      *     INPUT NOT FOUND".
+      *   WS-PAYOUT-ADDR - the role-payout script address for
+      *     this deployment (full address bytes; X(57) covers both
+      *     payment-credential forms, the CU-170/CU-174 spelling);
+      *     as shipped the payout value legs read 0 and every
+      *     payout-carrying arm and funded close rejects
+      *     fail-closed.
+      *
+      * Keyed fail-closed legs (CBL-28(b)), after the full
+      * expressible prefix:
+      *   guarantor, disbursement, coupon-1 and coupon-2 arms -
+      *     the continuation state tag: the five states share the
+      *     [minTime] shape and no probe returns an output's whole
+      *     inline datum for data-constr-tag (the CU-142/CU-169/
+      *     CU-174 gap), so a forged skip-ahead continuation
+      *     passes the minTime restatement read. Accepting would
+      *     authorize an unverified state transition, so each arm
+      *     rejects.
+      *   Recorded narrowing (disclosed, not silent): the
+      *     count/read-output probes are instance-blind over
+      *     outputs at this script (the CU-142 first-output
+      *     narrowing); a == 1 output census scopes each advancing
+      *     arm's continuation reads.
+      *
+      * Multi-input disclosure: a Marlowe transaction carries a
+      * list of inputs (Semantics.hs:758-793); any source-accepted
+      * multi-input transaction for this contract must include at
+      * least one deposit, so it lands in an arm that rejects on
+      * its keyed leg - the model's one-redeemer-per-transaction
+      * pinning does not weaken the relation below. (The
+      * choreography itself never batches: one Prepare input per
+      * step, yaml 199-314.)
+      *
+      * ADA-only value note: the conservation and payout probes
+      * read the lovelace component (the CU-040 ADA-only gap
+      * class); this contract moves Token "" "" only (yaml 48-50,
+      * 60-62, 83-85, 106-108, 132-134, 143-145, 167-169). The
+      * state UTxO's own min-ADA overhead (the 2 ADA creation
+      * deposit, yaml 29) is not an account balance; the advancing
+      * arms therefore pin deltas by the in/out EQUALITY (overhead
+      * cancels, the CU-169/CU-171/CU-174 spelling): the guarantor
+      * arm pins out = in + 62000000 (the deposit rests in the
+      * account, addMoneyToAccount, Semantics.hs:566-573), the
+      * disbursement and coupon arms pin out = in (each deposit is
+      * drained by its same-step Party Pay), and the closing arms
+      * pin absolute totals only as >= (disclosed above).
+      *
+      * Net acceptance relation (CBL-28): as shipped (placeholder
+      * SPACES) every arm rejects except the T1 close, which is
+      * decision-exact - strictly stronger overall. With the
+      * deployment constants substituted: the T1 close is
+      * decision-exact against the semantics (fences exact per
+      * Types.hs:154-155 + Semantics.hs:620-630, accounts empty so
+      * no refund pin exists) - neither weaker nor stronger. Every
+      * other arm enforces its expressible prefix
+      * decision-for-decision (fence, input equality, role
+      * presence, census, continuation restatement, conservation,
+      * delivery) and then rejects on its keyed leg (advancing
+      * arms) or accepts on the one-directional delivery legs
+      * (funded closes and the T2 make-whole close) - so it never
+      * accepts a transaction the source rejects on any expressed
+      * comparison, and is weaker only where the source's
+      * exactness is not readable in this pin (payout datum, the
+      * maturity split, refund/payout exactness). A
+      * present-but-malformed state or redeemer additionally
+      * rejects at the LINKAGE boundary (LD-C3 atomic decode)
+      * where Marlowe's decoder would fail the transaction
+      * equivalently. Batched multi-input transactions reject
+      * here where the source accepts them (stronger there).
+      *
+      * Surface compositions flagged for review: EVALUATE MATCHING
+      * nested inside WHEN branches and applied to the REDEEMER
+      * and to WORKING-STORAGE bind targets, including the per-arm
+      * Role/Token dispatches (the CU-142/CU-169/CU-174 spelling);
+      * the nullary Constr 4 () close arm (the CU-146/CU-170 ()
+      * spelling); one redeemer tag (Constr 2) dispatched in two
+      * states because the source's two coupon cases are literally
+      * identical; nested IFs in the close fences and the
+      * continuation-minTime restatement; COMPUTE with + for the
+      * conservation and maturity-total legs; shared
+      * CHECK-CONTINUATION and CHECK-ROLE-* paragraphs (the
+      * FC03/CU-170/CU-174 PERFORM shape, no parameters); nominal
+      * PIC X(15)/X(17)/X(18) role-name widths (the unwrap keeps
+      * the full bytestring; the PIC selects the unwrap only -
+      * transform semantics at the base pin); the expressed payout
+      * value legs on an artifact whose LINKAGE carries no
+      * SCRIPT-PURPOSE (CBL-04).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Contract constants (yaml 30-35, 41-47, 55-64, 78-86,
+      *    124-136, 152, 154, 156, 158, 176): the Let values and
+      *    the quantities folded from them (evalValue,
+      *    Semantics.hs:465-495 - UseValue 492, AddValue 472,
+      *    MulValue 474), and the five fences.
+       01 WS-BOND-TERMS.
+          05 WS-PRINCIPAL       PIC S9(18) USAGE COMP-5
+                                VALUE 50000000.
+          05 WS-INTEREST        PIC S9(18) USAGE COMP-5 VALUE 4000000.
+          05 WS-GUAR-DEPOSIT    PIC S9(18) USAGE COMP-5
+                                VALUE 62000000.
+          05 WS-FINAL-PAY       PIC S9(18) USAGE COMP-5
+                                VALUE 54000000.
+          05 WS-T1              PIC S9(18) USAGE COMP-5
+                                VALUE 1929587625000.
+          05 WS-T2              PIC S9(18) USAGE COMP-5
+                                VALUE 1961123625000.
+          05 WS-T3              PIC S9(18) USAGE COMP-5
+                                VALUE 1992659625000.
+          05 WS-T4              PIC S9(18) USAGE COMP-5
+                                VALUE 2024195625000.
+          05 WS-T5              PIC S9(18) USAGE COMP-5
+                                VALUE 2055731625000.
+      *    Role names (yaml 40, 52, 57, 64, 75, 80, 86, 98, 103,
+      *    110, 121, 126, 136, 150, 171, 174: role_token parties
+      *    and accounts).
+       01 WS-ROLES.
+          05 WS-LENDER-ROLE     PIC X(15) VALUE "LenderRoleToken".
+          05 WS-BORROWER-ROLE   PIC X(17) VALUE "BorrowerRoleToken".
+          05 WS-GUARANTOR-ROLE  PIC X(18) VALUE "GuarantorRoleToken".
+      *    Deployment placeholders (CBL-30(3)); see banner.
+       01 WS-BOND-PARAMS.
+          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+          05 WS-PAYOUT-ADDR     PIC X(57) VALUE SPACES.
+      *    ADA operands for the value probes: the source's own
+      *    Token "" "" is ada (yaml 48-50).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Probe receivers (CBL-21).
+       01 WS-PROBES.
+          05 WS-FROM            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TO              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROLE-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-MIN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT-ADA      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT-TOKEN    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05/CU-169/CU-174 pattern): the
+      *    state binds minTime; the redeemer's Role/Token datas
+      *    bind opaque and are dispatched in the paragraphs; the
+      *    ACC-ROLE/PARTY-ROLE pairs receive the account and party
+      *    Role unwraps (they differ within an arm here); the
+      *    DISCARDs receive Address shapes before they reject.
+       01 WS-BIND-STATE.
+          05 WS-MIN-TIME        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-GUAR.
+          05 WS-GD-ACC          USAGE DATA.
+          05 WS-GD-PARTY        USAGE DATA.
+          05 WS-GD-TOKEN        USAGE DATA.
+          05 WS-GD-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GD-ACC-ROLE     PIC X(15).
+          05 WS-GD-PARTY-ROLE   PIC X(18).
+          05 WS-GD-POL          PIC X(1).
+          05 WS-GD-NAME         PIC X(1).
+          05 WS-GD-DISCARD      USAGE DATA.
+       01 WS-BIND-LEND.
+          05 WS-LD-ACC          USAGE DATA.
+          05 WS-LD-PARTY        USAGE DATA.
+          05 WS-LD-TOKEN        USAGE DATA.
+          05 WS-LD-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LD-ACC-ROLE     PIC X(17).
+          05 WS-LD-PARTY-ROLE   PIC X(15).
+          05 WS-LD-POL          PIC X(1).
+          05 WS-LD-NAME         PIC X(1).
+          05 WS-LD-DISCARD      USAGE DATA.
+       01 WS-BIND-COUPON.
+          05 WS-CO-ACC          USAGE DATA.
+          05 WS-CO-PARTY        USAGE DATA.
+          05 WS-CO-TOKEN        USAGE DATA.
+          05 WS-CO-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CO-ACC-ROLE     PIC X(15).
+          05 WS-CO-PARTY-ROLE   PIC X(17).
+          05 WS-CO-POL          PIC X(1).
+          05 WS-CO-NAME         PIC X(1).
+          05 WS-CO-DISCARD      USAGE DATA.
+       01 WS-BIND-FINAL.
+          05 WS-FP-ACC          USAGE DATA.
+          05 WS-FP-PARTY        USAGE DATA.
+          05 WS-FP-TOKEN        USAGE DATA.
+          05 WS-FP-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FP-ACC-ROLE     PIC X(15).
+          05 WS-FP-PARTY-ROLE   PIC X(17).
+          05 WS-FP-POL          PIC X(1).
+          05 WS-FP-NAME         PIC X(1).
+          05 WS-FP-DISCARD      USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (state UTxO)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories; role parties
+      *                                           authorize by role tokens
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer = the model's Marlowe input (see banner):
+      *   Constr 0 guarantor IDeposit | Constr 1 lender IDeposit |
+      *   Constr 2 coupon IDeposit (both coupon states) | Constr 3
+      *   final-payment IDeposit | Constr 4 the empty-input
+      *   timeout close
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just the Marlowe state; the state is
+      * a sum (Constr 0..4, see banner), so no TAG is stated here
+      * and EVALUATE MATCHING dispatches the arm (CU-017/CU-142
+      * spelling).
+             03 BOND-STATE     USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BOND.
+      *
+      *    The spending datum carries the machine state (LD-C3
+      *    atomic decode: a present-but-malformed state rejects
+      *    here before any paragraph). The state tag selects the
+      *    When fence; the redeemer the Marlowe input.
+      *
+           IF BOND-STATE IS OMITTED
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+      *
+      *    The validity-range endpoints (the probes return the
+      *    effective bounds; the Marlowe TimeInterval is inclusive
+      *    of both endpoints, Types.hs:154-155).
+      *
+           CALL "tx-valid-from" RETURNING WS-FROM
+           CALL "tx-valid-to" RETURNING WS-TO
+           EVALUATE MATCHING BOND-STATE
+              WHEN CONSTR 0 (WS-MIN-TIME)
+      *    Awaiting the guarantor deposit (accounts empty).
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE OPENING-STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 0 (WS-GD-ACC, WS-GD-PARTY,
+                            WS-GD-TOKEN, WS-GD-QTY)
+                       PERFORM CHECK-GUAR-DEPOSIT
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S1-CLOSE
+                    WHEN CONSTR 1 (WS-LD-ACC, WS-LD-PARTY,
+                            WS-LD-TOKEN, WS-LD-QTY)
+                       REJECT BECAUSE
+                           "LENDING BEFORE THE GUARANTEE IS FUNDED"
+                    WHEN CONSTR 2 (WS-CO-ACC, WS-CO-PARTY,
+                            WS-CO-TOKEN, WS-CO-QTY)
+                       REJECT BECAUSE
+                           "COUPON BEFORE THE GUARANTEE IS FUNDED"
+                    WHEN CONSTR 3 (WS-FP-ACC, WS-FP-PARTY,
+                            WS-FP-TOKEN, WS-FP-QTY)
+                       REJECT BECAUSE
+                           "FINAL PAYMENT BEFORE THE GUARANTEE IS FUNDED"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE OPENING STATE"
+                 END-EVALUATE
+              WHEN CONSTR 1 (WS-MIN-TIME)
+      *    Awaiting the lender disbursement (lender account
+      *    62000000).
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE LENDING-STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 1 (WS-LD-ACC, WS-LD-PARTY,
+                            WS-LD-TOKEN, WS-LD-QTY)
+                       PERFORM CHECK-LEND-DEPOSIT
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S2-CLOSE
+                    WHEN CONSTR 0 (WS-GD-ACC, WS-GD-PARTY,
+                            WS-GD-TOKEN, WS-GD-QTY)
+                       REJECT BECAUSE
+                           "GUARANTEE RE-DEPOSIT IS NOT A TRANSITION"
+                    WHEN CONSTR 2 (WS-CO-ACC, WS-CO-PARTY,
+                            WS-CO-TOKEN, WS-CO-QTY)
+                       REJECT BECAUSE
+                           "COUPON BEFORE THE LOAN IS DISBURSED"
+                    WHEN CONSTR 3 (WS-FP-ACC, WS-FP-PARTY,
+                            WS-FP-TOKEN, WS-FP-QTY)
+                       REJECT BECAUSE
+                           "FINAL PAYMENT BEFORE THE LOAN IS DISBURSED"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE LENDING STATE"
+                 END-EVALUATE
+              WHEN CONSTR 2 (WS-MIN-TIME)
+      *    Awaiting coupon 1 (lender account 62000000).
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE FIRST-COUPON MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 2 (WS-CO-ACC, WS-CO-PARTY,
+                            WS-CO-TOKEN, WS-CO-QTY)
+                       PERFORM CHECK-COUPON-ONE
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S3-CLOSE
+                    WHEN CONSTR 0 (WS-GD-ACC, WS-GD-PARTY,
+                            WS-GD-TOKEN, WS-GD-QTY)
+                       REJECT BECAUSE
+                           "GUARANTEE RE-DEPOSIT IS NOT A TRANSITION"
+                    WHEN CONSTR 1 (WS-LD-ACC, WS-LD-PARTY,
+                            WS-LD-TOKEN, WS-LD-QTY)
+                       REJECT BECAUSE
+                           "LENDING AFTER THE GUARANTEE IS NOT A TRANSITION"
+                    WHEN CONSTR 3 (WS-FP-ACC, WS-FP-PARTY,
+                            WS-FP-TOKEN, WS-FP-QTY)
+                       REJECT BECAUSE
+                           "FINAL PAYMENT BEFORE THE COUPONS ARE PAID"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE FIRST-COUPON STATE"
+                 END-EVALUATE
+              WHEN CONSTR 3 (WS-MIN-TIME)
+      *    Awaiting coupon 2 (lender account 62000000).
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE SECOND-COUPON MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 2 (WS-CO-ACC, WS-CO-PARTY,
+                            WS-CO-TOKEN, WS-CO-QTY)
+                       PERFORM CHECK-COUPON-TWO
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S4-CLOSE
+                    WHEN CONSTR 0 (WS-GD-ACC, WS-GD-PARTY,
+                            WS-GD-TOKEN, WS-GD-QTY)
+                       REJECT BECAUSE
+                           "GUARANTEE RE-DEPOSIT IS NOT A TRANSITION"
+                    WHEN CONSTR 1 (WS-LD-ACC, WS-LD-PARTY,
+                            WS-LD-TOKEN, WS-LD-QTY)
+                       REJECT BECAUSE
+                           "LENDING AFTER THE GUARANTEE IS NOT A TRANSITION"
+                    WHEN CONSTR 3 (WS-FP-ACC, WS-FP-PARTY,
+                            WS-FP-TOKEN, WS-FP-QTY)
+                       REJECT BECAUSE
+                           "FINAL PAYMENT BEFORE THE SECOND COUPON"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE SECOND-COUPON STATE"
+                 END-EVALUATE
+              WHEN CONSTR 4 (WS-MIN-TIME)
+      *    Awaiting the final payment (lender account 62000000).
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE MATURITY-STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 3 (WS-FP-ACC, WS-FP-PARTY,
+                            WS-FP-TOKEN, WS-FP-QTY)
+                       PERFORM CHECK-FINAL-PAYMENT
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S5-CLOSE
+                    WHEN CONSTR 0 (WS-GD-ACC, WS-GD-PARTY,
+                            WS-GD-TOKEN, WS-GD-QTY)
+                       REJECT BECAUSE
+                           "GUARANTEE RE-DEPOSIT IS NOT A TRANSITION"
+                    WHEN CONSTR 1 (WS-LD-ACC, WS-LD-PARTY,
+                            WS-LD-TOKEN, WS-LD-QTY)
+                       REJECT BECAUSE
+                           "LENDING AFTER THE GUARANTEE IS NOT A TRANSITION"
+                    WHEN CONSTR 2 (WS-CO-ACC, WS-CO-PARTY,
+                            WS-CO-TOKEN, WS-CO-QTY)
+                       REJECT BECAUSE
+                           "COUPON AFTER THE COUPONS ARE PAID"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE MATURITY STATE"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE "BOND STATE NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-GUAR-DEPOSIT.
+      *
+      *    Arm 0 (yaml 38-52) played per the semantics, legs in
+      *    source order.
+      *
+      *    1. The input window: the When must still stand - the
+      *    effective interval end is strictly before the opening
+      *    fence (Semantics.hs:620-630); the ambiguous span
+      *    errors the transaction, so the fence rejects it too.
+      *
+           IF WS-TO IS NOT LESS THAN WS-T1
+               REJECT BECAUSE "GUARANTEE WINDOW CLOSED"
+           END-IF
+      *
+      *    2. The deposit equality (applyAction,
+      *    Semantics.hs:683-693): the input's account, party, token
+      *    and quantity must equal the case's (Role
+      *    "LenderRoleToken" account, Role "GuarantorRoleToken"
+      *    party, Token "" "", AddValue Principal (MulValue
+      *    Interest 3) folded to 62000000 - evalValue,
+      *    Semantics.hs:465-495; AccountId = Party, Types.hs:140).
+      *
+           EVALUATE MATCHING WS-GD-ACC
+              WHEN CONSTR 1 (WS-GD-ACC-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-GD-ACC-ROLE, WS-LENDER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSIT ACCOUNT IS NOT THE LENDER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-GD-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "ACCOUNT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-GD-PARTY
+              WHEN CONSTR 1 (WS-GD-PARTY-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-GD-PARTY-ROLE, WS-GUARANTOR-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSITING PARTY IS NOT THE GUARANTOR ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-GD-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-GD-TOKEN
+              WHEN CONSTR 0 (WS-GD-POL, WS-GD-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-GD-POL, WS-ADA-POL)
+                     REJECT BECAUSE "GUARANTEE TOKEN POLICY IS NOT ADA"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-GD-NAME, WS-ADA-NAME)
+                     REJECT BECAUSE "GUARANTEE TOKEN NAME IS NOT ADA"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-GD-QTY IS NOT EQUAL TO WS-GUAR-DEPOSIT
+               REJECT BECAUSE "DEPOSIT IS NOT THE 62 ADA GUARANTEE"
+           END-IF
+      *
+      *    3. Role authorization: the GUARANTOR role token - the
+      *    depositing party, not the credited lender account
+      *    (IDeposit _ (Role role), Run.hs:1069-1076).
+      *
+           PERFORM CHECK-ROLE-GUARANTOR
+      *
+      *    4./5. Exactly one state input scopes the output probes
+      *    (the CU-142 census narrowing), and the continuation
+      *    output restates the lending state (Constr 1 [minTime])
+      *    with minTime = max(from, minTime) (fixInterval,
+      *    Semantics.hs:447-463).
+      *
+           PERFORM CHECK-CONTINUATION
+      *
+      *    6. Conservation: the deposit adds exactly the guarantee
+      *    to the lender's contract account (addMoneyToAccount,
+      *    Semantics.hs:566-573), which lives in the script's own
+      *    value and rests there (the case's then is the next
+      *    When, no Pay in this step).
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           COMPUTE WS-EXPECTED = WS-IN-LOVELACE + WS-GUAR-DEPOSIT
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-EXPECTED
+               REJECT BECAUSE "GUARANTEE DEPOSIT NOT CARRIED BY THE SCRIPT"
+           END-IF
+      *
+      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    continuation state tag.
+      *
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-LEND-DEPOSIT.
+      *
+      *    Arm 1 (yaml 55-76) played per the semantics, legs in
+      *    source order.
+      *
+      *    1. The input window: strictly before the lending fence
+      *    (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-T2
+               REJECT BECAUSE "LENDING WINDOW CLOSED"
+           END-IF
+      *
+      *    2. The deposit equality: the case's account is Role
+      *    "BorrowerRoleToken" (into_account, yaml 63-64), the
+      *    party Role "LenderRoleToken" (yaml 56-57), quantity
+      *    Principal = 50000000 (yaml 59).
+      *
+           EVALUATE MATCHING WS-LD-ACC
+              WHEN CONSTR 1 (WS-LD-ACC-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-LD-ACC-ROLE, WS-BORROWER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSIT ACCOUNT IS NOT THE BORROWER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-LD-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "ACCOUNT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-LD-PARTY
+              WHEN CONSTR 1 (WS-LD-PARTY-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-LD-PARTY-ROLE, WS-LENDER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSITING PARTY IS NOT THE LENDER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-LD-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-LD-TOKEN
+              WHEN CONSTR 0 (WS-LD-POL, WS-LD-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-LD-POL, WS-ADA-POL)
+                     REJECT BECAUSE "LENDING TOKEN POLICY IS NOT ADA"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-LD-NAME, WS-ADA-NAME)
+                     REJECT BECAUSE "LENDING TOKEN NAME IS NOT ADA"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-LD-QTY IS NOT EQUAL TO WS-PRINCIPAL
+               REJECT BECAUSE "DEPOSIT IS NOT THE 50 ADA PRINCIPAL"
+           END-IF
+      *
+      *    3. Role authorization: the LENDER role token - the
+      *    depositing party, not the credited borrower account
+      *    (Run.hs:1069-1076).
+      *
+           PERFORM CHECK-ROLE-LENDER
+      *
+      *    4./5. Census and the continuation restatement (Constr 2
+      *    [minTime]; fixInterval, Semantics.hs:447-463).
+      *
+           PERFORM CHECK-CONTINUATION
+      *
+      *    6. Conservation and delivery: the same reduction pays
+      *    the 50000000 out of the borrower account to the
+      *    borrower Party (giveMoney, Semantics.hs:576-584) - the
+      *    contract's own ada is unchanged - and the principal
+      *    must reach the role-payout address (Run.hs:1046, 1058).
+      *    The >= form and the uncheckable payout datum are the
+      *    recorded gaps (see banner).
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-IN-LOVELACE
+               REJECT BECAUSE "DISBURSED PRINCIPAL MUST NOT REST AT THE SCRIPT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAYOUT-ADA
+           IF WS-PAYOUT-ADA IS LESS THAN WS-PRINCIPAL
+               REJECT BECAUSE "PRINCIPAL DELIVERY SHORT AT THE ROLE PAYOUT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-BORROWER-ROLE
+                 RETURNING WS-PAYOUT-TOKEN
+           IF WS-PAYOUT-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "BORROWER ROLE TOKEN NOT AT PAYOUT"
+           END-IF
+      *
+      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    continuation state tag.
+      *
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-COUPON-ONE.
+      *
+      *    Arm 2 (yaml 78-98) played per the semantics, legs in
+      *    source order; the identical case of the second coupon
+      *    When (yaml 102-121) shares this tag in state 3.
+      *
+      *    1. The input window: strictly before the first-coupon
+      *    fence (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-T3
+               REJECT BECAUSE "COUPON WINDOW CLOSED"
+           END-IF
+      *
+      *    2. The deposit equality: the case's account is Role
+      *    "LenderRoleToken" (into_account, yaml 86-87), the party
+      *    Role "BorrowerRoleToken" (yaml 79-80), quantity
+      *    Interest = 4000000 (yaml 82).
+      *
+           EVALUATE MATCHING WS-CO-ACC
+              WHEN CONSTR 1 (WS-CO-ACC-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-CO-ACC-ROLE, WS-LENDER-ROLE)
+                     REJECT BECAUSE
+                         "COUPON ACCOUNT IS NOT THE LENDER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-CO-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "ACCOUNT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-CO-PARTY
+              WHEN CONSTR 1 (WS-CO-PARTY-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-CO-PARTY-ROLE, WS-BORROWER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSITING PARTY IS NOT THE BORROWER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-CO-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-CO-TOKEN
+              WHEN CONSTR 0 (WS-CO-POL, WS-CO-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-CO-POL, WS-ADA-POL)
+                     REJECT BECAUSE "COUPON TOKEN POLICY IS NOT ADA"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-CO-NAME, WS-ADA-NAME)
+                     REJECT BECAUSE "COUPON TOKEN NAME IS NOT ADA"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-CO-QTY IS NOT EQUAL TO WS-INTEREST
+               REJECT BECAUSE "DEPOSIT IS NOT THE 4 ADA COUPON"
+           END-IF
+      *
+      *    3. Role authorization: the borrower role token (the
+      *    depositing party; Run.hs:1069-1076).
+      *
+           PERFORM CHECK-ROLE-BORROWER
+      *
+      *    4./5. Census and the continuation restatement (Constr 3
+      *    [minTime]; fixInterval, Semantics.hs:447-463).
+      *
+           PERFORM CHECK-CONTINUATION
+      *
+      *    6. Conservation and delivery: the same reduction pays
+      *    the coupon from the lender account to the guarantor
+      *    Party (giveMoney, Semantics.hs:576-584) - the
+      *    contract's own ada is unchanged (the coupon never
+      *    rests) - and the coupon must reach the role-payout
+      *    address (Run.hs:1046, 1058).
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-IN-LOVELACE
+               REJECT BECAUSE "COUPON MUST NOT REST AT THE SCRIPT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAYOUT-ADA
+           IF WS-PAYOUT-ADA IS LESS THAN WS-INTEREST
+               REJECT BECAUSE "COUPON DELIVERY SHORT AT THE ROLE PAYOUT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-GUARANTOR-ROLE
+                 RETURNING WS-PAYOUT-TOKEN
+           IF WS-PAYOUT-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "GUARANTOR ROLE TOKEN NOT AT PAYOUT"
+           END-IF
+      *
+      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    continuation state tag.
+      *
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-COUPON-TWO.
+      *
+      *    Arm 3 (yaml 102-121): the same case shape and legs as
+      *    CHECK-COUPON-ONE under the second-coupon fence, into
+      *    the maturity state (Constr 4 [minTime]).
+      *
+           IF WS-TO IS NOT LESS THAN WS-T4
+               REJECT BECAUSE "COUPON WINDOW CLOSED"
+           END-IF
+           EVALUATE MATCHING WS-CO-ACC
+              WHEN CONSTR 1 (WS-CO-ACC-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-CO-ACC-ROLE, WS-LENDER-ROLE)
+                     REJECT BECAUSE
+                         "COUPON ACCOUNT IS NOT THE LENDER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-CO-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "ACCOUNT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-CO-PARTY
+              WHEN CONSTR 1 (WS-CO-PARTY-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-CO-PARTY-ROLE, WS-BORROWER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSITING PARTY IS NOT THE BORROWER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-CO-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-CO-TOKEN
+              WHEN CONSTR 0 (WS-CO-POL, WS-CO-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-CO-POL, WS-ADA-POL)
+                     REJECT BECAUSE "COUPON TOKEN POLICY IS NOT ADA"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-CO-NAME, WS-ADA-NAME)
+                     REJECT BECAUSE "COUPON TOKEN NAME IS NOT ADA"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-CO-QTY IS NOT EQUAL TO WS-INTEREST
+               REJECT BECAUSE "DEPOSIT IS NOT THE 4 ADA COUPON"
+           END-IF
+           PERFORM CHECK-ROLE-BORROWER
+           PERFORM CHECK-CONTINUATION
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-IN-LOVELACE
+               REJECT BECAUSE "COUPON MUST NOT REST AT THE SCRIPT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAYOUT-ADA
+           IF WS-PAYOUT-ADA IS LESS THAN WS-INTEREST
+               REJECT BECAUSE "COUPON DELIVERY SHORT AT THE ROLE PAYOUT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-GUARANTOR-ROLE
+                 RETURNING WS-PAYOUT-TOKEN
+           IF WS-PAYOUT-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "GUARANTOR ROLE TOKEN NOT AT PAYOUT"
+           END-IF
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-FINAL-PAYMENT.
+      *
+      *    Arm 4 (yaml 124-151): the borrower's 54000000 final
+      *    payment closes the bond, paying the guarantor and then
+      *    refunding the lender's 62000000; legs in source order.
+      *
+      *    1. The input window: strictly before the maturity
+      *    fence (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-T5
+               REJECT BECAUSE "MATURITY WINDOW CLOSED"
+           END-IF
+      *
+      *    2. The deposit equality: the case's account is Role
+      *    "LenderRoleToken" (into_account, yaml 135-136), the
+      *    party Role "BorrowerRoleToken" (yaml 125-126),
+      *    quantity AddValue Principal Interest = 54000000
+      *    (yaml 128-131, folded per evalValue).
+      *
+           EVALUATE MATCHING WS-FP-ACC
+              WHEN CONSTR 1 (WS-FP-ACC-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-FP-ACC-ROLE, WS-LENDER-ROLE)
+                     REJECT BECAUSE
+                         "FINAL ACCOUNT IS NOT THE LENDER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-FP-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "ACCOUNT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-FP-PARTY
+              WHEN CONSTR 1 (WS-FP-PARTY-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-FP-PARTY-ROLE, WS-BORROWER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSITING PARTY IS NOT THE BORROWER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-FP-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-FP-TOKEN
+              WHEN CONSTR 0 (WS-FP-POL, WS-FP-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-FP-POL, WS-ADA-POL)
+                     REJECT BECAUSE "FINAL TOKEN POLICY IS NOT ADA"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-FP-NAME, WS-ADA-NAME)
+                     REJECT BECAUSE "FINAL TOKEN NAME IS NOT ADA"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-FP-QTY IS NOT EQUAL TO WS-FINAL-PAY
+               REJECT BECAUSE "DEPOSIT IS NOT THE 54 ADA FINAL PAYMENT"
+           END-IF
+      *
+      *    3. Role authorization: the borrower role token (the
+      *    depositing party; Run.hs:1069-1076).
+      *
+           PERFORM CHECK-ROLE-BORROWER
+      *
+      *    4. The final payment closes the bond (yaml 151: then:
+      *    close): no continuation output at this script.
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+      *
+      *    5. The delivery legs (see banner): the step pays the
+      *    guarantor 54000000 (giveMoney Party,
+      *    Semantics.hs:576-584) and Close then refunds the
+      *    lender's 62000000 (refundOne, Semantics.hs:594-599) -
+      *    116000000 total at the role-payout address, with both
+      *    party tokens present. The >= form, the payout datum
+      *    and the guarantor/lender split are the recorded gaps.
+      *
+           COMPUTE WS-EXPECTED = WS-FINAL-PAY + WS-GUAR-DEPOSIT
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAYOUT-ADA
+           IF WS-PAYOUT-ADA IS LESS THAN WS-EXPECTED
+               REJECT BECAUSE "MATURITY DELIVERY SHORT AT THE ROLE PAYOUT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-GUARANTOR-ROLE
+                 RETURNING WS-PAYOUT-TOKEN
+           IF WS-PAYOUT-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "GUARANTOR ROLE TOKEN NOT AT PAYOUT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-LENDER-ROLE
+                 RETURNING WS-PAYOUT-TOKEN
+           IF WS-PAYOUT-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "LENDER ROLE TOKEN NOT AT PAYOUT"
+           END-IF.
+      *
+       CHECK-S1-CLOSE.
+      *
+      *    The empty-input reduction of the outer When (yaml
+      *    176-177): timeout <= startTime with the trimmed
+      *    startTime = max(from, minTime) (Semantics.hs:620-630 +
+      *    447-463); inside the span Marlowe errors the transaction
+      *    as ambiguous, so both legs must hold. A pre-timeout
+      *    close is the useless-transaction error
+      *    (Semantics.hs:819-822) and rejects here. A timeout
+      *    reduction needs no party authorization (faithful; no
+      *    role leg).
+      *
+           IF WS-FROM IS LESS THAN WS-T1
+               IF WS-MIN-TIME IS LESS THAN WS-T1
+                   REJECT BECAUSE "BOND NOT PAST THE OPENING FENCE"
+               END-IF
+           END-IF
+      *
+      *    The accounts are empty in this state, so Close refunds
+      *    nothing and the final contract leaves no continuation
+      *    output at this script (Semantics.hs:594-599).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF.
+      *
+       CHECK-S2-CLOSE.
+      *
+      *    The empty-input reduction of the lending When (yaml
+      *    158-175): the same two-leg close fence; the
+      *    continuation is the make-whole Pay of the whole
+      *    62000000 lender account to the guarantor Party
+      *    (giveMoney, Semantics.hs:576-584) followed by Close -
+      *    no continuation output at this script and no lender
+      *    leg (the guarantor is owed everything).
+      *
+           IF WS-FROM IS LESS THAN WS-T2
+               IF WS-MIN-TIME IS LESS THAN WS-T2
+                   REJECT BECAUSE "BOND NOT PAST THE LENDING FENCE"
+               END-IF
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAYOUT-ADA
+           IF WS-PAYOUT-ADA IS LESS THAN WS-GUAR-DEPOSIT
+               REJECT BECAUSE "MAKE-WHOLE DELIVERY SHORT AT THE ROLE PAYOUT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-GUARANTOR-ROLE
+                 RETURNING WS-PAYOUT-TOKEN
+           IF WS-PAYOUT-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "GUARANTOR ROLE TOKEN NOT AT PAYOUT"
+           END-IF.
+      *
+       CHECK-S3-CLOSE.
+      *
+      *    The empty-input reduction of the first-coupon When
+      *    (yaml 156-157): the two-leg close fence; Close refunds
+      *    the lender's 62000000 (refundOne,
+      *    Semantics.hs:594-599); no borrower leg (the borrower
+      *    is owed nothing).
+      *
+           IF WS-FROM IS LESS THAN WS-T3
+               IF WS-MIN-TIME IS LESS THAN WS-T3
+                   REJECT BECAUSE "BOND NOT PAST THE FIRST-COUPON FENCE"
+               END-IF
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAYOUT-ADA
+           IF WS-PAYOUT-ADA IS LESS THAN WS-GUAR-DEPOSIT
+               REJECT BECAUSE "REFUND TOTAL SHORT AT THE ROLE PAYOUT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-LENDER-ROLE
+                 RETURNING WS-PAYOUT-TOKEN
+           IF WS-PAYOUT-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "LENDER ROLE TOKEN NOT AT PAYOUT"
+           END-IF.
+      *
+       CHECK-S4-CLOSE.
+      *
+      *    The empty-input reduction of the second-coupon When
+      *    (yaml 154-155): the same close and refund legs as
+      *    CHECK-S3-CLOSE under the fourth fence.
+      *
+           IF WS-FROM IS LESS THAN WS-T4
+               IF WS-MIN-TIME IS LESS THAN WS-T4
+                   REJECT BECAUSE "BOND NOT PAST THE SECOND-COUPON FENCE"
+               END-IF
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAYOUT-ADA
+           IF WS-PAYOUT-ADA IS LESS THAN WS-GUAR-DEPOSIT
+               REJECT BECAUSE "REFUND TOTAL SHORT AT THE ROLE PAYOUT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-LENDER-ROLE
+                 RETURNING WS-PAYOUT-TOKEN
+           IF WS-PAYOUT-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "LENDER ROLE TOKEN NOT AT PAYOUT"
+           END-IF.
+      *
+       CHECK-S5-CLOSE.
+      *
+      *    The empty-input reduction of the maturity When (yaml
+      *    152-153): the same close and refund legs - the lender
+      *    account still holds the untouched 62000000 - under the
+      *    fifth fence.
+      *
+           IF WS-FROM IS LESS THAN WS-T5
+               IF WS-MIN-TIME IS LESS THAN WS-T5
+                   REJECT BECAUSE "BOND NOT PAST THE MATURITY FENCE"
+               END-IF
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAYOUT-ADA
+           IF WS-PAYOUT-ADA IS LESS THAN WS-GUAR-DEPOSIT
+               REJECT BECAUSE "REFUND TOTAL SHORT AT THE ROLE PAYOUT"
+           END-IF
+           CALL "sum-output-value-at-address"
+              USING WS-PAYOUT-ADDR WS-ROLE-CURRENCY WS-LENDER-ROLE
+                 RETURNING WS-PAYOUT-TOKEN
+           IF WS-PAYOUT-TOKEN IS LESS THAN 1
+               REJECT BECAUSE "LENDER ROLE TOKEN NOT AT PAYOUT"
+           END-IF.
+      *
+       CHECK-CONTINUATION.
+      *
+      *    The shared advancing legs (guarantor 0->1, disbursement
+      *    1->2, coupon 2->3 and 3->4): exactly one state input
+      *    scopes the output probes (the CU-142 census narrowing),
+      *    the continuation output restates minTime = max(from,
+      *    minTime) (fixInterval, Semantics.hs:447-463) as the
+      *    datum's field 0.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-MIN
+           IF WS-MIN-TIME IS LESS THAN WS-FROM
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-FROM
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT THE TRIMMED START"
+               END-IF
+           ELSE
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-MIN-TIME
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT THE STATE MINIMUM"
+               END-IF
+           END-IF.
+      *
+       CHECK-ROLE-GUARANTOR.
+      *
+      *    The acting party's role token of the role currency must
+      *    be among the spent inputs (Run.hs:1069-1076, 1090-1093).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-GUARANTOR-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "GUARANTOR ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       CHECK-ROLE-LENDER.
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-LENDER-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "LENDER ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       CHECK-ROLE-BORROWER.
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-BORROWER-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "BORROWER ROLE TOKEN NOT SPENT"
+           END-IF.
+      *
+       END CONTRACT CU-175-MARLOWE-GUARANTEED-COUPON-BOND.

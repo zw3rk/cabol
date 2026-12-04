@@ -1,0 +1,731 @@
+      * unit-id: CU-183-marlowe-example-zero-coupon-bond-variant
+      * corpus-row: CC-0183
+      * source-repo: marlowe-lang/marlowe-cardano
+      * source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+      * source-path: marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml
+      * source-sha256: 0c35e640030c169cdbba9276e763bc204a6cda57afdbd72b62f0c274572dec1f
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w6-cu-0183-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-183-MARLOWE-ZERO-COUPON-BOND-VARIANT.
+       AUTHOR. "W6-CU-0183-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL model translation of the Marlowe zero-coupon bond with
+      * delayed timeout (marlowe-cli/test/inline/role-based/cli/
+      * zero-coupon-bond-delayed-timeout.yaml): the lender funds a
+      * 50 ADA loan (principal 50000000 lovelace, yaml 40) and the
+      * borrower repays 53000000 lovelace - the principal plus 3 ADA
+      * interest, spelled `add: 50000000 and: 3000000` (yaml 61-63),
+      * which Marlowe's evaluator folds to the constant 53000000
+      * (evalValue, Semantics.hs:471). The contract tree (yaml 36-87)
+      * is
+      *   When [Case (Deposit (Role "LenderRoleToken")
+      *              (Role "LenderRoleToken") (Token "" "") 50000000)
+      *          (Pay (Role "LenderRoleToken")
+      *              (Party (Role "BorrowerRoleToken"))
+      *              (Token "" "") 50000000
+      *            (When [Case (Deposit (Role "BorrowerRoleToken")
+      *                             (Role "BorrowerRoleToken")
+      *                             (Token "" "")
+      *                             (AddValue (Constant 50000000)
+      *                                       (Constant 3000000)))
+      *                      (Pay (Role "BorrowerRoleToken")
+      *                           (Party (Role "LenderRoleToken"))
+      *                           (Token "" "") 53000000 Close)]
+      *                 RelativeTimeout Close)]
+      *        RelativeTimeout
+      *        Close
+      * - structurally the tree of the sibling row CU-169
+      * (zero-coupon-bond.yaml, whose two timeout nodes are absolute
+      * POSIX constants 1929587625000 / 1961123625000); this
+      * variant's two timeout nodes instead say `relative: 240`
+      * (yaml 83, 86). See the relative-timeout relocation note.
+      *
+      * On-chain subject (A9): the spending validator that plays this
+      * Marlowe contract - the validator carrying the MarloweData
+      * state output (Semantics.hs:421-427). The compiled
+      * marlowe-semantics validator ships as a precompiled blob in
+      * this snapshot (Scripts.hs:9-10), so its policy is rendered
+      * here from the pinned reference semantics module
+      * (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs), which
+      * this row's own CLI test drives. Non-spending invocations
+      * reject at the TAG 1 boundary decode (LD-C3; the locked
+      * tagged LINKAGE carries no purpose keyword, CBL-04).
+      *
+      * Off-chain scope note: the CreateWallet/Mint/AutoRun/
+      * Prepare/CheckBalance/Withdraw operations (yaml 3-160) are
+      * marlowe-cli scenario plumbing over wallets and the role-payout
+      * address; only the contract embedded under `Initialize`'s
+      * `source:` (yaml 35-87) is the on-chain subject. The role-token
+      * mint (yaml 21-27) provisions the role parties and is scenario
+      * setup, not a policy of this contract.
+      *
+      * Delayed-timeout scenario note: the pinned file is a
+      * marlowe-cli test script ("Zero-Coupon Bond with Delayed
+      * Timeout", yaml 1) whose scenario deposits the loan only: the
+      * borrower redeems the principal from the role-payout script
+      * (yaml 144) and never repays. The script then asserts the
+      * delayed close this variant is named for - an empty-input
+      * close BEFORE the deadline fails (ShouldFail, yaml 162-170)
+      * and the same close AFTER Sleep 240 succeeds (yaml 177-186).
+      * Those steps are scenario assertions over the close fence the
+      * two CHECK-*-TIMEOUT arms encode; the balances and wallet
+      * plumbing around them are marlowe-cli assertions, not
+      * validator policy.
+      *
+      * Relative-timeout relocation (CBL-30(3) default; the
+      * variant's defining difference from sibling CU-169): the two
+      * timeout nodes say `relative: 240` (yaml 83, 86) -
+      * creation-relative, with no absolute constant in the source.
+      * The pinned CLI resolves them at Initialize:
+      * rewriteTimeouts (ParametrizedMarloweJSON.hs:152-158) turns
+      * each {"relative": 240} node into creation time + 240 seconds
+      * in milliseconds (duration * 1_000_000 microseconds, :157),
+      * driven by ONE Now n captured for the whole tree
+      * (rewriteParametrizedMarloweJSON, :210-223, the single
+      * rewriteTimeouts call at :223), so both nodes carry the SAME
+      * absolute deadline in every instance. On-chain, the resolved
+      * contract with its timeouts lives in the datum
+      * (MarloweData.marloweContract, Semantics.hs:421-427); the
+      * model therefore relocates the deadline into the state datum
+      * as its second field: parameter selection moves to
+      * output-datum configuration - the contract creator posts it
+      * at creation exactly as the source's creator does - and the
+      * lender arm's continuation leg pins the carried value
+      * unchanged across the state transition, so the single datum
+      * field plays both source nodes. Trust model unchanged at the
+      * validator boundary (the creator posts the initial state in
+      * both). Disclosed as an instance/trust-model note per
+      * CBL-30(3); no deployment placeholder is needed for the
+      * timing policy - the fence is exact as shipped.
+      *
+      * Model encodings (disclosed; the Marlowe state is richer than
+      * the two states this contract can reach):
+      *   datum     MarloweData state, pinned per state:
+      *             Constr 0 [minTime, deadline] = awaiting the
+      *             lender deposit; Constr 1 [minTime, deadline] =
+      *             awaiting the borrower deposit. minTime is
+      *             State.minTime; deadline is the creation-resolved
+      *             timeout of the standing When node (both nodes
+      *             resolve to one value - see the relocation note).
+      *             accounts, choices and boundValues are statically
+      *             empty in this contract - the only account touched
+      *             is emptied in the same step by its Pay-to-Party
+      *             leg (giveMoney, Semantics.hs:576-581) - so the
+      *             value legs below pin them instead of carrying
+      *             them.
+      *   redeemer  Constr 0 = NormalInput (IDeposit
+      *             (Role "LenderRoleToken") (Role "LenderRoleToken")
+      *             (Token "" "") 50000000); Constr 1 = the borrower
+      *             deposit with quantity AddValue 50000000 3000000 =
+      *             53000000 (IDeposit accId party token qty field
+      *             order, Types.hs:338, FromJSON 352-356; AccountId =
+      *             Party, Types.hs:140); Constr 2 = the timeout
+      *             close. Marlowe has no close input: the tag
+      *             encodes the empty-input reduction (applyAllInputs
+      *             with [], Semantics.hs:776-782); the tag numbering
+      *             is this model's, not the source's.
+      *   Nested Role/Token datas are dispatched per arm like
+      *   CU-142's Address records; the Marlowe input list
+      *   (Semantics.hs:758-795) is collapsed to one input per
+      *   transaction - see the net acceptance relation.
+      *
+      * Timing-fence mapping (CBL-27, pinned by the semantics module
+      * itself): the Marlowe TimeInterval is "inclusive of both
+      * endpoints" (Types.hs:154-155), so the locked surface's
+      * effective endpoints (closed t -> t, open t -> t-1 below and
+      * t+1 above) are exactly Marlowe's endTime/startTime - the
+      * fences are decision-exact with no one-millisecond caveat.
+      * fixInterval (Semantics.hs:445-461) trims the interval to
+      * startTime = max(low, minTime) and errors the whole
+      * transaction when endTime < minTime (IntervalInPastError,
+      * :460).
+      *   deposit fence - inputs apply only while the When stands:
+      *     endTime < timeout, STRICT (Semantics.hs:620-630: endTime
+      *     < timeout -> NotReduced, inputs applicable; timeout <=
+      *     startTime -> the timeout continuation; inside the span ->
+      *     AmbiguousTimeIntervalReductionError). Spelled IS NOT LESS
+      *     THAN on CALL "tx-valid-to" (the CU-089/CU-136 deadline
+      *     idiom); in the ambiguous span both fences reject,
+      *     matching the error. The timeout reads the datum-carried
+      *     deadline.
+      *   close fence - the timeout reduces to close when
+      *     timeout <= startTime with the trimmed startTime: two IS
+      *     NOT LESS THAN legs, one on CALL "tx-valid-from" and one
+      *     on the datum's minTime (the max(), fixInterval).
+      *
+      * Deposit/authorization mapping: an IDeposit applies only when
+      * the input's account, party, token and quantity equal the
+      * case's and the quantity equals the evaluated value
+      * (applyAction, Semantics.hs:683-694) - the equality legs of
+      * each deposit paragraph. A Role party is authorized by its
+      * role token of the role currency being spent with the
+      * transaction: the pinned CLI extracts "the roles needed to
+      * authorize the inputs" and outputs singleton(rolesCurrency,
+      * role, 1) for each (Run.hs:1069-1075, 1095). The
+      * authorization leg probes CALL "value-spent-of-asset".
+      *
+      * Payment mapping: Pay to Party (Role r) does NOT rest in the
+      * contract accounts - giveMoney returns it as a Payment effect
+      * (Semantics.hs:576-581) and the pinned CLI pays such payments
+      * to the role-payout validator with datum (rolesCurrency,
+      * role) (Run.hs:763, 777-782). The bond's two payments
+      * (principal to the borrower, repayment to the lender)
+      * therefore leave the contract's own value unchanged: the
+      * lender arm's conservation leg requires output equal to
+      * input on the lovelace component; the borrower arm closes
+      * with no continuation output at all (count zero; Close
+      * refunds accounts per refundOne, Semantics.hs:594-598 -
+      * empty here).
+      *
+      * Deployment placeholders (CBL-30(3), CU-084/CU-212/CU-142
+      * convention; VALUE SPACES defers initialisation because the
+      * compiler rejects a VALUE literal narrower than the PIC
+      * width):
+      *   WS-ROLE-CURRENCY - MarloweParams{rolesCurrency}
+      *     (Semantics.hs:430), minted by the scenario's Mint step
+      *     (yaml 21-27); as shipped (28 space bytes) the role
+      *     probes read 0 and both deposit arms reject fail-closed.
+      *   WS-OWN-HASH - this validator's own script credential hash;
+      *     no self-hash binding on this surface (the CU-040/CU-212
+      *     spelling); as shipped the census reads 0, so the lender
+      *     arm rejects "STATE INPUT NOT FOUND" at leg 4 (its legs
+      *     1-3 reject earlier as shipped: the role probe reads 0)
+      *     while the close arms' count-zero leg reads 0 and passes
+      *     - the close arms are decision-exact even as shipped,
+      *     including the delayed close this variant exercises (the
+      *     fence is datum-driven, no constant involved).
+      * The bond's deadlines are NOT placeholders: they ride the
+      * state datum (see the relocation note).
+      *
+      * Keyed fail-closed legs (CBL-28(b)), after the full
+      * expressible prefix:
+      *   lender-deposit arm - (a) the principal payout pin: the 50
+      *     ADA must sit at the role-payout validator with datum
+      *     (rolesCurrency, BorrowerRoleToken); no probe reads an
+      *     output at a non-own script address or its datum (the
+      *     CU-142/CU-212 output-probe gap), and without the pin a
+      *     deposit could route the principal anywhere; (b) the
+      *     continuation datum's state tag: Constr 0 and Constr 1
+      *     share the [minTime, deadline] shape and no probe returns
+      *     an output's whole inline datum for data-constr-tag (the
+      *     CU-142 gap), so a forged Constr 0 continuation passes
+      *     the minTime restatement and deadline-carry reads - the
+      *     carry leg narrows the CU-169 gap class (the deadline
+      *     value is pinned) but the tag itself stays unprobeable.
+      *   borrower-deposit arm - the repayment payout pin (same gap
+      *     class): without it the borrower could reclaim the 53 ADA
+      *     and leave the lender unpaid - accepting would authorize
+      *     an unverified state transition, so the arm rejects after
+      *     its expressible prefix.
+      *   Recorded narrowing (disclosed, not silent): the
+      *     count/read-output probes are instance-blind over
+      *     outputs at this script (the CU-142 first-output
+      *     narrowing); a single-output census scopes the lender
+      *     arm's continuation reads.
+      *
+      * Multi-input disclosure: a Marlowe transaction carries a list
+      * of inputs (Semantics.hs:758-795); any source-accepted
+      * multi-input transaction for this contract must include at
+      * least one deposit, so it lands in an arm that rejects on
+      * its keyed leg - the model's one-redeemer-per-transaction
+      * pinning does not weaken the relation below.
+      *
+      * ADA-only value note: the conservation probe reads the
+      * lovelace component (the CU-040 ADA-only gap class); this
+      * bond moves Token "" "" only (yaml 41-43, 48-50, 64-66,
+      * 73-75).
+      *
+      * Net acceptance relation (CBL-28): the close arms are
+      * decision-exact against the semantics - fences exact per
+      * Types.hs:154-155 + Semantics.hs:620-630, with the ambiguous
+      * span and the pre-timeout useless-transaction error
+      * (Semantics.hs:821-822) both rejecting - neither weaker nor
+      * stronger. On source-reachable states a standing When always
+      * holds minTime strictly below the deadline (a deposit
+      * transaction's validity must end strictly before it, and a
+      * transaction starting at or after it carries the close
+      * reduction itself), so the two-leg trimmed-start fence never
+      * diverges from the source on reachable datums. Both deposit
+      * arms enforce their expressible prefix decision-for-decision
+      * and then reject on the keyed gaps, so with the deployment
+      * constants substituted the artifact is strictly stronger (it
+      * accepts nothing the source conditionally accepts). As
+      * shipped (placeholder values) the deposit arms reject
+      * fail-closed and the close arms stay exact - including the
+      * delayed close the scenario's ShouldFail/Sleep pair pins. In
+      * every configuration the artifact is never weaker than the
+      * source: a present-but-malformed state or redeemer
+      * additionally rejects at the LINKAGE boundary (LD-C3 atomic
+      * decode) where Marlowe's decoder would fail the transaction
+      * equivalently.
+      *
+      * Surface compositions flagged for review: EVALUATE MATCHING
+      * nested inside WHEN branches and applied to WORKING-STORAGE
+      * bind targets, including the per-arm party/token dispatches
+      * (the CU-142 spelling); two-field state binds
+      * (WHEN CONSTR 0 (WS-MIN-TIME, WS-DEADLINE)); nested IFs in
+      * the close fences and the continuation minTime/deadline
+      * restatements; USAGE DATA bind targets for the arbitrary
+      * Role/Token datas; nominal PIC X(15)/X(17) widths for the
+      * role-name binds (the unwrap keeps the full bytestring; the
+      * PIC selects the unwrap only - transform semantics at the
+      * base pin).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Contract constants (yaml 36-87): principal, interest and
+      *    repayment (AddValue folded by evalValue,
+      *    Semantics.hs:471). The two timeouts are creation-relative
+      *    (yaml 83, 86) and ride the state datum - see the
+      *    relocation note in the banner; they are not WS constants.
+       01 WS-BOND-TERMS.
+          05 WS-PRINCIPAL       PIC S9(18) USAGE COMP-5 VALUE 50000000.
+          05 WS-INTEREST        PIC S9(18) USAGE COMP-5 VALUE 3000000.
+          05 WS-REPAY           PIC S9(18) USAGE COMP-5 VALUE 53000000.
+      *    Role names (yaml 39, 55, 60, 80: role_token parties).
+       01 WS-ROLES.
+          05 WS-LENDER-ROLE     PIC X(15) VALUE "LenderRoleToken".
+          05 WS-BORROWER-ROLE   PIC X(17) VALUE "BorrowerRoleToken".
+      *    Deployment placeholders (CBL-30(3)); see banner.
+       01 WS-BOND-PARAMS.
+          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: the source's own
+      *    Token "" "" is ada (yaml 41-43).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Probe receivers (CBL-21).
+       01 WS-PROBES.
+          05 WS-FROM            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TO              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROLE-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    State binds and continuation-probe receivers (FC05/CU-142
+      *    pattern): WS-MIN-TIME/WS-DEADLINE receive the state
+      *    datum's fields; WS-OUT-MIN/WS-OUT-DEADLINE receive the
+      *    continuation's restated fields. The redeemer's Role/Token
+      *    datas bind opaque and are dispatched in the paragraphs;
+      *    the quantity binds are integers; WS-D0-DISCARD/
+      *    WS-D1-DISCARD receive the Address-party arm before it
+      *    rejects.
+       01 WS-BIND-STATE.
+          05 WS-MIN-TIME        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEADLINE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-MIN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-DEADLINE    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-LEND.
+          05 WS-D0-ACC          USAGE DATA.
+          05 WS-D0-PARTY        USAGE DATA.
+          05 WS-D0-TOKEN        USAGE DATA.
+          05 WS-D0-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D0-ROLE         PIC X(15).
+          05 WS-D0-POL          PIC X(1).
+          05 WS-D0-NAME         PIC X(1).
+          05 WS-D0-DISCARD      USAGE DATA.
+       01 WS-BIND-REPAY.
+          05 WS-D1-ACC          USAGE DATA.
+          05 WS-D1-PARTY        USAGE DATA.
+          05 WS-D1-TOKEN        USAGE DATA.
+          05 WS-D1-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D1-ROLE         PIC X(17).
+          05 WS-D1-POL          PIC X(1).
+          05 WS-D1-NAME         PIC X(1).
+          05 WS-D1-DISCARD      USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own-input census)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation probe)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories; role parties
+      *                                           authorize by role tokens
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer = the model's Marlowe input (see banner):
+      *   Constr 0 lender IDeposit | Constr 1 borrower IDeposit |
+      *   Constr 2 the empty-input timeout close
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just the model state; the state is a
+      * sum (Constr 0 [minTime, deadline] | Constr 1 [minTime,
+      * deadline], see banner), so no TAG is stated here and the
+      * datum dispatches by tag (CU-017/CU-142 spelling).
+             03 BOND-STATE     USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BOND.
+      *
+      *    The spending datum carries the machine state and the
+      *    creation-resolved deadline (LD-C3 atomic decode: a
+      *    present-but-malformed state rejects here before any
+      *    paragraph).
+      *
+           IF BOND-STATE IS OMITTED
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+      *
+      *    The validity-range endpoints (the probes return the
+      *    effective bounds; the Marlowe TimeInterval is inclusive
+      *    of both endpoints, Types.hs:154-155).
+      *
+           CALL "tx-valid-from" RETURNING WS-FROM
+           CALL "tx-valid-to" RETURNING WS-TO
+           EVALUATE MATCHING BOND-STATE
+              WHEN CONSTR 0 (WS-MIN-TIME, WS-DEADLINE)
+      *    Awaiting the lender deposit.
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE LENDING-STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 0 (WS-D0-ACC, WS-D0-PARTY,
+                            WS-D0-TOKEN, WS-D0-QTY)
+                       PERFORM CHECK-LENDER-DEPOSIT
+                    WHEN CONSTR 2 ()
+                       PERFORM CHECK-S0-TIMEOUT
+                    WHEN CONSTR 1 (WS-D1-ACC, WS-D1-PARTY,
+                            WS-D1-TOKEN, WS-D1-QTY)
+                       REJECT BECAUSE
+                           "REPAYMENT BEFORE THE LOAN IS NOT A TRANSITION"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE LENDING STATE"
+                 END-EVALUATE
+              WHEN CONSTR 1 (WS-MIN-TIME, WS-DEADLINE)
+      *    Awaiting the borrower deposit.
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE REPAYMENT-STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 1 (WS-D1-ACC, WS-D1-PARTY,
+                            WS-D1-TOKEN, WS-D1-QTY)
+                       PERFORM CHECK-BORROWER-DEPOSIT
+                    WHEN CONSTR 2 ()
+                       PERFORM CHECK-S1-TIMEOUT
+                    WHEN CONSTR 0 (WS-D0-ACC, WS-D0-PARTY,
+                            WS-D0-TOKEN, WS-D0-QTY)
+                       REJECT BECAUSE
+                           "RE-LENDING AFTER THE LOAN IS NOT A TRANSITION"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "UNRECOGNISED INPUT FROM THE REPAYMENT STATE"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE "BOND STATE NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-LENDER-DEPOSIT.
+      *
+      *    Arm 0 (yaml 37-56) played per the semantics, legs in
+      *    source order.
+      *
+      *    1. The input window: the When must still stand - the
+      *    effective interval end is strictly before the lending
+      *    timeout (Semantics.hs:620-630: endTime < timeout ->
+      *    NotReduced, inputs applicable); the ambiguous span
+      *    errors the transaction, so the fence rejects it too.
+      *    The timeout is the datum-carried creation deadline.
+      *
+           IF WS-TO IS NOT LESS THAN WS-DEADLINE
+               REJECT BECAUSE "LENDING TIMEOUT HAS PASSED"
+           END-IF
+      *
+      *    2. The deposit equality (applyAction,
+      *    Semantics.hs:683-694): the input's account, party, token
+      *    and quantity must equal the case's (Role
+      *    "LenderRoleToken", Role "LenderRoleToken", Token "" "",
+      *    50000000; yaml 38-45; AccountId = Party, Types.hs:140).
+      *
+           EVALUATE MATCHING WS-D0-ACC
+              WHEN CONSTR 1 (WS-D0-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D0-ROLE, WS-LENDER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSIT ACCOUNT IS NOT THE LENDER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D0-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH THE LENDER ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "LENDER DEPOSIT ACCOUNT SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D0-PARTY
+              WHEN CONSTR 1 (WS-D0-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D0-ROLE, WS-LENDER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSITING PARTY IS NOT THE LENDER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D0-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH THE LENDER ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "LENDER DEPOSIT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D0-TOKEN
+              WHEN CONSTR 0 (WS-D0-POL, WS-D0-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D0-POL, WS-ADA-POL)
+                     REJECT BECAUSE "LENDER DEPOSIT TOKEN POLICY IS NOT ADA"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D0-NAME, WS-ADA-NAME)
+                     REJECT BECAUSE "LENDER DEPOSIT TOKEN NAME IS NOT ADA"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "LENDER DEPOSIT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-D0-QTY IS NOT EQUAL TO WS-PRINCIPAL
+               REJECT BECAUSE "DEPOSIT IS NOT THE 50 ADA PRINCIPAL"
+           END-IF
+      *
+      *    3. Role authorization: the lender role token of the role
+      *    currency is spent with the transaction (Run.hs:1069-1075,
+      *    1095; see banner).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-LENDER-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "LENDER ROLE TOKEN NOT PRESENT IN TX INPUTS"
+           END-IF
+      *
+      *    4. Exactly one state input scopes the output probes (the
+      *    CU-142 census narrowing).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+      *
+      *    5. The continuation output restates the borrower-deposit
+      *    state (Constr 1 [minTime, deadline]) with
+      *    minTime = max(from, minTime) (fixInterval,
+      *    Semantics.hs:445-461) and the same carried deadline -
+      *    the source's inner When node carries the timeout
+      *    resolved from the same `relative: 240` (yaml 83) as the
+      *    outer (yaml 86), one rewrite Now for the whole tree
+      *    (ParametrizedMarloweJSON.hs:152-158, 210-223).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "LOAN CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-MIN
+           IF WS-MIN-TIME IS LESS THAN WS-FROM
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-FROM
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT THE TRIMMED START"
+               END-IF
+           ELSE
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-MIN-TIME
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT THE STATE MINIMUM"
+               END-IF
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 1 RETURNING WS-OUT-DEADLINE
+           IF WS-OUT-DEADLINE IS NOT EQUAL TO WS-DEADLINE
+               REJECT BECAUSE "CONTINUATION DEADLINE NOT CARRIED"
+           END-IF
+      *
+      *    6. Conservation: the deposit adds 50000000 and the Pay
+      *    to Party (Role borrower) removes it in the same step
+      *    (giveMoney, Semantics.hs:576-581), so the contract's own
+      *    lovelace is unchanged.
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-IN-LOVELACE
+               REJECT BECAUSE "CONTRACT LOVELACE NOT CONSERVED"
+           END-IF
+      *
+      *    7. Keyed fail-closed legs (CBL-28(b)); see banner: the
+      *    principal payout pin and the continuation state tag.
+      *
+           REJECT BECAUSE "LOAN PAYOUT DELIVERY NOT EXPRESSIBLE".
+      *
+       CHECK-BORROWER-DEPOSIT.
+      *
+      *    Arm 1 (yaml 58-81) played per the semantics, legs in
+      *    source order.
+      *
+      *    1. The input window: strictly before the repayment
+      *    timeout (Semantics.hs:620-630) - the datum-carried
+      *    deadline, pinned equal to the lending one by the lender
+      *    arm's carry leg.
+      *
+           IF WS-TO IS NOT LESS THAN WS-DEADLINE
+               REJECT BECAUSE "REPAYMENT TIMEOUT HAS PASSED"
+           END-IF
+      *
+      *    2. The deposit equality (applyAction,
+      *    Semantics.hs:683-694): the case's quantity is AddValue
+      *    50000000 3000000, folded to 53000000 (evalValue,
+      *    Semantics.hs:471; yaml 59-68).
+      *
+           EVALUATE MATCHING WS-D1-ACC
+              WHEN CONSTR 1 (WS-D1-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-ROLE, WS-BORROWER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSIT ACCOUNT IS NOT THE BORROWER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D1-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH THE BORROWER ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "BORROWER DEPOSIT ACCOUNT SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D1-PARTY
+              WHEN CONSTR 1 (WS-D1-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-ROLE, WS-BORROWER-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSITING PARTY IS NOT THE BORROWER ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-D1-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH THE BORROWER ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "BORROWER DEPOSIT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-D1-TOKEN
+              WHEN CONSTR 0 (WS-D1-POL, WS-D1-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-POL, WS-ADA-POL)
+                     REJECT BECAUSE "BORROWER DEPOSIT TOKEN POLICY IS NOT ADA"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-D1-NAME, WS-ADA-NAME)
+                     REJECT BECAUSE "BORROWER DEPOSIT TOKEN NAME IS NOT ADA"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "BORROWER DEPOSIT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-D1-QTY IS NOT EQUAL TO WS-REPAY
+               REJECT BECAUSE "DEPOSIT IS NOT THE 53 ADA REPAYMENT"
+           END-IF
+      *
+      *    3. Role authorization: the borrower role token of the
+      *    role currency is spent with the transaction
+      *    (Run.hs:1069-1075, 1095).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-BORROWER-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE
+                   "BORROWER ROLE TOKEN NOT PRESENT IN TX INPUTS"
+           END-IF
+      *
+      *    4. The repayment closes the bond (yaml 81: then: close):
+      *    Close refunds the (empty) accounts and the final
+      *    contract leaves no continuation output at this script
+      *    (Semantics.hs:594-598).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+      *
+      *    5. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    repayment payout pin.
+      *
+           REJECT BECAUSE "REPAYMENT PAYOUT DELIVERY NOT EXPRESSIBLE".
+      *
+       CHECK-S0-TIMEOUT.
+      *
+      *    The empty-input reduction of the outer When (yaml 85-87):
+      *    timeout <= startTime with the trimmed startTime =
+      *    max(from, minTime) (Semantics.hs:620-630 + 445-461);
+      *    inside the span Marlowe errors the transaction as
+      *    ambiguous, so both legs must hold. A pre-timeout close
+      *    is the useless-transaction error (Semantics.hs:821-822)
+      *    and rejects here - the source scenario's ShouldFail step
+      *    (yaml 162-170) pins exactly this fence before its Sleep
+      *    (yaml 173-175). The deadline is the datum-carried
+      *    creation deadline.
+      *
+           IF WS-FROM IS LESS THAN WS-DEADLINE
+               IF WS-MIN-TIME IS LESS THAN WS-DEADLINE
+                   REJECT BECAUSE "LENDING TIMEOUT NOT REACHED"
+               END-IF
+           END-IF
+      *
+      *    Close is final: no continuation output (the accounts are
+      *    empty; refundOne, Semantics.hs:594-598).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "LEND-STATE CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF.
+      *
+       CHECK-S1-TIMEOUT.
+      *
+      *    The empty-input reduction of the inner When (yaml 82-84):
+      *    the same close fence against the datum-carried deadline
+      *    (pinned equal across the transition by the lender arm's
+      *    carry leg, so it plays the inner node's resolved
+      *    `relative: 240`, yaml 83).
+      *
+           IF WS-FROM IS LESS THAN WS-DEADLINE
+               IF WS-MIN-TIME IS LESS THAN WS-DEADLINE
+                   REJECT BECAUSE "REPAYMENT TIMEOUT NOT REACHED"
+               END-IF
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "REPAY-STATE CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF.
+      *
+       END CONTRACT CU-183-MARLOWE-ZERO-COUPON-BOND-VARIANT.

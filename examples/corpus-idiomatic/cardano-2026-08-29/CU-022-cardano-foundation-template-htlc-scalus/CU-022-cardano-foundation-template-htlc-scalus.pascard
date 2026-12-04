@@ -1,0 +1,139 @@
+(** Family CU-022 HTLC: hash time-locked contract (Cardano Foundation Scalus
+    template, spend validator) under the locked PasCard surface, route
+    register shell 2 (params-before-purpose, FC04 params/purpose order;
+    FC05 case dispatch; FC06 Sha256 redeemer predicate). The source datum
+    Config is Constr 0 [committer, receiver, image, timeout] and the field
+    order is preserved. image carries the sha3_256 digest of the secret
+    preimage; it is typed Bytes, the raw-bytes field type, against the
+    source's 32-byte ByteString digest, and timeout keeps the source's
+    POSIX-time convention in an Integer field (deadline legs accept
+    Integer datum fields; no unit conversion). The redeemer enum keeps the
+    source constructor order Timeout=Constr 0, Reveal=Constr 1; the Reveal
+    preimage binds positionally as the constructor payload. The commit arm
+    requires the tx validity lower bound at or after timeout — the source
+    compares config.timeout <= validFrom on the inclusive lower bound
+    and its own comment fixes the reading ("validFrom is inclusive,
+    hence 10 <= 10 is correct", HtlcValidator.scala:57-59), so per the
+    by-helper rule (PAS-16) this is the inclusive StartsAtOrAfter — unlike
+    sibling CU-021, whose Aiken source pinned vodka's strict valid_after
+    and therefore takes StartsAfter; the source's finite(0) default makes
+    an unbounded-lower tx fail this check when timeout > 0 (with
+    timeout <= 0 the source accepts an unbounded-lower commit and the
+    artifact rejects it — degenerate-datum corner, disclosed below), the
+    same fail direction the inclusive spelling carries otherwise. The
+    claim arm's upper fence — the source
+    requires the exclusive validity upper bound at or before timeout
+    ("validTo is exclusive", HtlcValidator.scala:62-64) — renders as
+    EndsBefore over the transaction, purpose-gated by the Spending cast
+    (ADDENDUM 8(1); the locked surface ships the Ends* legs,
+    ep_check.ml:3290). Fence grain (lane 88 r28 correction of the r26
+    "tick-exact on every finite tick" sentence, which was false): the
+    source reads both bounds RAW and ignores closure (IntervalBound.finite
+    and finiteOrFail return the endpoint only, Contexts.scala:138-143),
+    while the locked surface reads effective endpoints (LD-A3). So on
+    ledger-shaped bounds (closed lower, open upper) the fences agree on
+    every tick, but on two non-ledger bound classes they differ by one
+    tick: a reveal with a CLOSED upper exactly at timeout is source-ACCEPT
+    (1000 <= 1000) and artifact-REJECT (EndsBefore is strict); a commit
+    with an OPEN lower one tick before the timeout is source-REJECT
+    (1000 <= 999 fails) and artifact-ACCEPT (effective 999+1). Both
+    corners are value-proven in corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu022_corner.r28.log
+    (default and -O1 agree). An unbounded-upper tx fails closed on both
+    (locked infinite-upper rule; source finiteOrFail).
+    Deviation on the hash family: the source hashes the preimage with
+    sha3_256, which is unexercised on this surface, so the evidenced
+    Sha256 predicate stands in — the preimage relation is preserved in
+    structure but not in hash function. Structural absorptions: the
+    ScriptInfo.SpendingScript guard with fail(MustBeSpending) is the
+    purpose spending pinning of this artifact; the source's
+    datum.getOrFail(InvalidDatum) Option unwrap is the typed Datum
+    binding; the eight inline error strings have no channel here (no
+    reject statement on this surface — a failed require aborts). Net
+    acceptance relation against the source: the commit arm and the time
+    dimension of the reveal arm are preserved on every ledger-shaped
+    bound; the reveal arm is neither weaker nor stronger on the preimage
+    (different hash family; battery rows reject-reveal-late,
+    reject-reveal-nosig, reject-reveal-badhash, reject-reveal-unbounded
+    agree). Time/signature divergences are the two
+    disclosed non-ledger corners (closed upper at timeout: artifact
+    one tick stricter; open lower: artifact one tick looser per LD-A3)
+    plus the degenerate timeout <= 0 corner, plus the decided
+    strict-shape boundary below — so each accepts transactions the
+    other rejects across the sha3/sha256 substitution, those three
+    disclosed corners, and the strict-shape boundary rows (stated as
+    source-accept/artifact-reject), and the record claims no further
+    divergence beyond the field-type accept-more below. The source
+    states no value, output, or mint constraint and none is added.
+
+    Confirmed field-type accept-more (lane 88 r35; review r34 N4 CU-022,
+    stated as artifact-accept/source-reject): a datum with a non-bytes
+    receiver or image field is accepted by the artifact Timeout arm,
+    which never reads those fields, but the original rejects it at
+    entry — decode datum.to[Config] applies the derived strict
+    per-field FromData (HtlcValidator entry; FromDataMacros per-field
+    getters) before arm dispatch.
+
+    Strict-shape boundary (decided behaviour, lane 88 r30; stated as
+    source-accept/artifact-reject per review r30 B3b, lane 88 r31): the
+    datum decode is exact-arity Constr-0 4-field and the redeemer Case
+    has exactly the Timeout/Reveal arms. The source's derived readers
+    are looser: the Config reader ignores the datum tag and trailing
+    fields and Timeout ignores redeemer args (FromDataMacros.scala at
+    scalus v0.18.2:54-62, 91-100, 166-171, 186-197), so off-tag datums,
+    trailing-field datums, payload-carrying Timeouts and trailing-field
+    Reveals are accepted by the source and rejected here (r31 battery
+    rows reject-datum-tag1-timeout, reject-datum-5field-timeout,
+    reject-redeemer-timeout-payload, reject-redeemer-reveal-extra;
+    review cu022_shape.tsv, default and -O1 agree). Constr 5 and the
+    no-field Reveal reject on both sides (derived Action decode;
+    r31 rows reject-redeemer-tag5, reject-redeemer-reveal-nofield).
+
+    unit-id: CU-022-cardano-foundation-template-htlc-scalus
+    corpus-row: CC-0022
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: htlc/fullstack/scalus/HtlcValidator.scala
+    source-sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-022-pascard
+    reviewer: queued
+    lane l88 r31 (2026-11-25): audit rebuilt the battery from the
+    original's encoding (review r30 B3b) — the 9 original-shaped rows
+    carry over and 6 strict-shape rows pin the decided boundary as
+    source-accept/artifact-reject (r31-batteries/CU-022.json, 15 rows,
+    pinned pluc, default and -O1). *)
+
+program CardanoFoundationTemplateHtlcScalus;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  HtlcDatum = record
+    committer: PaymentKeyHash;
+    receiver: PaymentKeyHash;
+    image: Bytes;
+    timeout: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: HtlcDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as HtlcDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.timeout));
+      require(SignedBy(ctx.TxInfo, D.committer));
+      accept;
+    constr 1 (preimage: Bytes):
+      require(SignedBy(ctx.TxInfo, D.receiver));
+      require(Sha256Of(ctx.TxInfo, preimage, D.image));
+      require(EndsBefore(ctx.TxInfo, D.timeout));
+      accept;
+  end;
+end.

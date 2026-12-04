@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/contracts/tiny.uplc",
+  "sourceRoot": "",
+  "sources": ["test/contracts/tiny.cabol"],
+  "names": ["PROGRAM", "ctx"],
+  "mappings": "AAAOA,eAAA,KAAAC,K,CAAA,O,C"
+}

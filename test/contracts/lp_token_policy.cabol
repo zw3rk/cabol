@@ -1,0 +1,101 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. LP-TOKEN-POLICY.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-20".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Minting policy for AMM LP-position tokens. Companion contract
+      * to amm_stage2.cabol — this validator authorises mint/burn of
+      * an LP token only when the corresponding pool UTxO transition
+      * is consistent.
+      *
+      * Verification chain:
+      *   1. The mint amount in txInfo.mint for our own (policy,
+      *      token-name) equals the redeemer's claimed delta.
+      *   2. The pool's output (output 1) is at the AMM spending
+      *      script address (so a malicious user can't redirect it).
+      *   3. The pool's output datum reflects the new reserves and
+      *      the post-mint LP supply (= old supply + delta).
+      *
+      * If all three pass the validator approves the mint; the
+      * minted tokens flow to the user via output 0 (which this
+      * policy doesn't otherwise constrain — the corresponding
+      * spending validator handles the pool side).
+      *
+      * Redeemer carries the old + new pool state so this validator
+      * doesn't have to reconstruct it from inputs. The companion
+      * pool spending validator (amm_stage2.cabol style) checks the
+      * arithmetic; this minting policy only verifies that the
+      * recorded transition is internally consistent.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    Hash of the AMM pool spending validator.
+           SELECT POOL-VALIDATOR ASSIGN TO
+               SCRIPT-HASH "abababababababababababababababababababababababababababab".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-LP-NAME      PIC X(2) VALUE "LP".
+       01 WS-COMPUTED.
+          05 WS-NEW-SUPPLY   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-MINT  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 POOL-DATUM.
+          05 RESERVE-A       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 RESERVE-B       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 LP-SUPPLY       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 LP-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 LP-REDEEMER.
+          10 OLD-RESERVE-A   PIC S9(18) USAGE COMP-5.
+          10 OLD-RESERVE-B   PIC S9(18) USAGE COMP-5.
+          10 OLD-LP-SUPPLY   PIC S9(18) USAGE COMP-5.
+          10 NEW-RESERVE-A   PIC S9(18) USAGE COMP-5.
+          10 NEW-RESERVE-B   PIC S9(18) USAGE COMP-5.
+          10 MINT-DELTA      PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: minting policies have no datum.
+       10 LP-DATUM.
+          15 FILLER PIC X(1).
+      *
+      * REDEEMER: claimed transition. Validator confirms it.
+       PROCEDURE DIVISION.
+       VALIDATE-LP-MINT.
+      *
+      *    1. The minting policy's own (CURRENT-POLICY-ID, LP) entry
+      *       in txInfo.mint must equal MINT-DELTA. value-of-mint-asset
+      *       returns 0 when the asset isn't present — if MINT-DELTA
+      *       is zero the validator still requires the mint map to
+      *       carry no entry (also 0), so the equality holds either
+      *       way.
+           COMPUTE WS-ACTUAL-MINT =
+              FUNCTION VALUE-OF-MINT-ASSET(CURRENT-POLICY-ID, WS-LP-NAME).
+           IF WS-ACTUAL-MINT IS NOT EQUAL TO MINT-DELTA
+              REJECT BECAUSE "mint amount does not match redeemer"
+           END-IF.
+      *
+      *    2. The pool output (output index 1; output 0 is the user's
+      *       LP-token receipt) is at the AMM pool spending script.
+           ASSERT OUTPUT 1 AT SCRIPT-HASH POOL-VALIDATOR.
+      *
+      *    3. Pool's new datum reflects new reserves + new LP supply.
+           COMPUTE WS-NEW-SUPPLY = OLD-LP-SUPPLY + MINT-DELTA.
+           ASSERT OUTPUT 1 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY NEW-RESERVE-A
+                        RESERVE-B BY NEW-RESERVE-B
+                        LP-SUPPLY BY WS-NEW-SUPPLY.
+      *
+           ACCEPT.
+
+       END CONTRACT LP-TOKEN-POLICY.

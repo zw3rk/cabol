@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-113.json
+unit: CU-113-opshin-example-wrapped-token  corpus-row: CC-0113
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/wrapped_token.py", "note": "dual-purpose (minting+spending) invariant (locked-unlocked)*factor==minted; r22 bare-accept fail-open proven by CU-113.prefail (2 accept-of-reject at default and -O1)"}
+claim: RECORDED-GAP
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleWrappedToken
+check exit=1
+  fail: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard:97:3: error: [PASC-EP-E011] conflicting purpose casts: PlutusV3.MintingScript here, SpendingScript above
+compile default exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard:97:3: error: [PASC-EP-E011] conflicting purpose casts: PlutusV3.MintingScript here, SpendingScript above
+compile -O1 exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard:97:3: error: [PASC-EP-E011] conflicting purpose casts: PlutusV3.MintingScript here, SpendingScript above
+rows_tested=0 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED RECORDED-GAP

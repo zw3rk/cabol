@@ -1,0 +1,43 @@
+(** Family FC06 HTLC, locked port: one artifact, Constr Claim(preimage) /
+    Refund redeemer dispatch, operands from Spending Just-datum
+    Constr 0 [seller, buyer, hashlock, deadline]. Claim binds the
+    32-byte preimage (redeemer field 0) and checks
+    sha256(preimage) against the raw 32-byte datum hashlock
+    (F_rawbytes) with the explicit preimage (Sha256Of), plus the buyer
+    signature — the same shared bounded sha256 walk the older route's
+    family plan uses. Refund requires validity lower strictly after
+    the datum deadline plus the seller signature. Both arms keep the
+    exact constructor arities (Claim 1, Refund 0); anything else
+    rejects at dispatch. Verdicts preserved against the older-route
+    original (see test_ep_sha256of). *)
+
+program FamilyHashlockPort;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  HashlockDatum = record
+    seller: PaymentKeyHash;
+    buyer: PaymentKeyHash;
+    hashlock: Bytes;
+    deadline: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  R: HashlockDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  R :=
+    Spend.Datum as HashlockDatum;
+  case ctx.Redeemer of
+    constr 0 (preimage: Bytes):
+      require(Sha256Of(ctx.TxInfo, preimage, R.hashlock));
+      require(SignedBy(ctx.TxInfo, R.buyer));
+      accept;
+    constr 1:
+      require(StartsAfter(ctx.TxInfo.Validity, R.deadline));
+      require(SignedBy(ctx.TxInfo, R.seller));
+      accept;
+  end;
+end.

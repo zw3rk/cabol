@@ -1,0 +1,159 @@
+{
+  "format": "cabol-independent-review",
+  "version": 1,
+  "reviewId": "REVIEW-PIPELINE-MEASUREMENT-WRAPPER-1",
+  "date": "2026-10-03",
+  "verdict": "ACCEPT",
+  "summary": "The prepared one-off wrapper preserves the bounded fresh all-three observation and treats both metric streams as provisional. No blocking wrapper defect was found in the reviewed source, contract comparison, 106 independent pure-Python probes, or 17 static guard checks.",
+  "dispatchProvenance": {
+    "requestedProvider": "gpt-6-astra",
+    "requestedReasoningEffort": "xhigh",
+    "requestedForkTurns": "none",
+    "basis": "Dispatch request metadata supplied by the controller; this report does not attest the backend's internal model identity.",
+    "independentAuthorReview": true,
+    "nestedAgents": false
+  },
+  "repository": {
+    "controller": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "reviewedCommit": "ff885bfc93c8cc18510ab92bbde349d33ddf2014",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-pipeline-wrapper-20261003",
+    "reviewBranch": "midnight/product-review-pipeline-wrapper-20261003",
+    "instructions": [
+      "User-supplied global AGENTS.md rules",
+      "Repository CLAUDE.md, also targeted by the AGENTS.md symlink"
+    ],
+    "contextFiles": "No repository CONTEXT.md files were found by the applicable file inventory."
+  },
+  "source": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py",
+    "sha256": "ce5368d899c0bfa6c5075e544a1ce9d141926b01d0e7e4e90e99fc0f7c85785a",
+    "status": "Public program source explicitly authorized for review. No other file under the external acceptance root was read.",
+    "contractsSha256": {
+      "Makefile": "5c372cffbcced2307b780d85f19d80a6570960a2d7c43847b9c64e3e7ac8323c",
+      "scripts/test/midnight_product_acceptance.py": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs": "be6f89f7da2027024b9bf43203ef4f77b4e06719931469a2df64becfdb5a6354",
+      "scripts/test/midnight_wallet_sync_metrics.mjs": "649b745e4a2baa417690638dface9a84c7ddf691931fb4c048c38821f738bb0b"
+    }
+  },
+  "scope": {
+    "included": [
+      "Wrapper numeric schema consumption and exact compatibility with the repository helper emission fields.",
+      "Same-invocation CLI completion authority and the wrapper's final conjunction.",
+      "Wrapper environment, bounds, public diagnostics, private evidence writes, and accepted cleanup primitive integration.",
+      "Pure-Python syntax/definition loading, synthetic records and disposable public files, mocked process cleanup, and signals delivered only to the probe process while under the accepted guard."
+    ],
+    "excluded": [
+      "SDK source instrumentation semantics, correctness, or approval; those have a separate review.",
+      "Actual invocation of wrapper main or --execute, make measurement targets, SDK imports, wallet/network access, proof execution, builds, or services.",
+      "Reads of profiles, private metrics, native stderr, secret files, environment contents, or any other acceptance-root file.",
+      "Live qualification, performance findings, wallet readiness, funding, signing, or transaction submission."
+    ]
+  },
+  "findings": [],
+  "verified": [
+    {
+      "claim": "Fresh all-three observation, default heap, and time limits are retained.",
+      "evidence": [
+        "Wrapper lines 92 and 103 pass an explicit child environment, fixed runtime/profile/metric file references, 180 seconds, and the root -j1 measurement target.",
+        "Makefile lines 57-66 apply env -i PATH and timeout --kill-after=10s 210; no NODE_OPTIONS or heap override is supplied.",
+        "The helper uses requiredTokenKinds [...LANES] with shielded, unshielded and dust. Its pipeline preparation remains inside the operation deadline.",
+        "Wrapper lines 105-124 enforce a 225-second loop deadline with a failing require and bounded process.wait; any caught orchestration failure sets controllerFailure and prevents complete."
+      ],
+      "limit": "This was source/control-flow review and static assertion, not a real-time 225-second execution or SDK behavior test."
+    },
+    {
+      "claim": "Both version-2 streams remain partial evidence; CLI output is the completion authority.",
+      "evidence": [
+        "The terminal validator requires complete=0, provisional=1 and completionAuthority=cli.",
+        "completed requires the exact diagnostic key set, cabol-wallet-sync-observation format, integer version 1, boolean complete true, and code COMPLETE.",
+        "The record's final conjunction also requires normal completion, no controller failure, valid streams, exit 0, both terminal records, no partial final line, and ownedGroupAbsent.",
+        "Independent negative probes rejected integer complete=1 and boolean version=true, plus float version, wrong/extra diagnostic fields, nonzero exit, partial records, absent streams/terminals and surviving owned group."
+      ],
+      "interpretation": "A wrapper exit of 0 after publishing complete=false means evidence publication only. It does not assert wallet readiness."
+    },
+    {
+      "claim": "Schema consumption matches the pinned helper output without rejecting its valid nullable fields.",
+      "evidence": [
+        "Independent fixtures covered all seven row shapes, all 32 allowed phases, all three base lanes and both pipeline lanes.",
+        "Valid source hashes, nullable startup progress/rates, null baseElapsedMs on terminal pipeline sampling, and unavailable offer settlement fields were accepted.",
+        "Unknown or missing keys, wrong lane order, wrong pinned hashes, non-finite/negative/out-of-range numbers, booleans, strings and containers in numeric fields were rejected.",
+        "The schema allows null numeric observations where supplied by the helpers. It is a numeric publication allowlist, not a proof of semantic counter relationships."
+      ]
+    },
+    {
+      "claim": "Evidence and diagnostics stay bounded and contain only allowed values.",
+      "evidence": [
+        "The child stdout capture is rejected beyond 4096 bytes and is parsed only as the fixed CLI diagnostic; raw captured text is never emitted.",
+        "JSONL validation rejects more than 1024 records or 2 MiB, requires owned private regular non-symlink files, and treats a missing or partial stream as incomplete.",
+        "Helper sinks enforce the same record/byte bounds during production, with private canonical owned parent directories and exclusive 0600 files.",
+        "Native stderr and observation output are created exclusively with O_NOFOLLOW and mode 0600. Only the two fixed OOM signatures yield a public boolean.",
+        "The stderr scanner retains only its fixed-size overlap and boolean; no native diagnostic text, profile value or secret is added to output.",
+        "Failure messages are fixed and omit exception text."
+      ],
+      "custodyBoundary": "The wrapper assumes the controller has prepared its fixed parent directory. This review did not inspect or attest the external directory's current permissions. The helper verifies its canonical/private/owned parent before wallet metric production; the wrapper creates private files and validates private metric inputs."
+    },
+    {
+      "claim": "Interruption and cleanup cannot be mistaken for successful observation.",
+      "evidence": [
+        "Popen explicitly creates a new session and the finally clause passes only its returned process object to the accepted stop_owned_process helper.",
+        "The termination guard covers process creation through cleanup; its exit checkpoint rethrows any observed SIGTERM/SIGINT before observation publication.",
+        "Independent guard probes delivered SIGTERM and SIGINT to the probe process, verified no passage to the publication continuation, and verified original handlers were restored.",
+        "Pure mocked cleanup probes for running and already-exited leaders verified all killpg calls used only the supplied owned process-group ID and checked group absence."
+      ],
+      "limit": "No real subprocess tree, timeout process group, or live signal-to-wallet lifecycle was exercised in this wrapper review. The accepted cleanup primitive was reused rather than independently requalified."
+    }
+  ],
+  "validation": [
+    {
+      "name": "Independent pure Python schema, completion, file-boundary and cleanup probes",
+      "command": "env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin python3 -B - <<'PY'\nimport ast, copy, hashlib, json, math, os, signal, tempfile, types\nfrom pathlib import Path\nsignal.alarm(20)\nsource = Path('/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py')\nraw = source.read_bytes()\nns = {'__name__': 'wrapper_review_only'}\nexec(compile(raw, str(source), 'exec'), ns)\nresults = []\ndef check(name, condition):\n    assert condition, name\n    results.append(name)\ndef rejected(name, row, pipeline=False):\n    try: ns['validate'](row, pipeline)\n    except (ValueError, TypeError, OverflowError): results.append(name); return\n    raise AssertionError(name)\nheader = {'type':'header','version':2,'completionAuthority':'cli','samplePeriodMs':2000,'operationCapSeconds':180}\nph = dict(header, type='pipeline-header', sourceHashes=list(ns['PINS']), offerSettlementAvailable=0, queueOccupancyAvailable=0, rawByteCountsAvailable=0, allocationOwnershipAvailable=0, unshieldedPipelineAvailable=0)\nterminal = {'type':'terminal','elapsedMs':19.25,'complete':0,'provisional':1,'completionAuthority':'cli'}\npt = dict(terminal, type='pipeline-terminal')\nlanes = []\nfor lane in ('shielded','unshielded','dust'):\n    item = {'lane':lane,'emissions':0,'firstStateMs':None,'firstStrictMs':None,'sinceProgressMs':2.5,'connected':0,'strict':0,'ratePerSecond':None,'reset':0}\n    item.update({k:None for k in ('appliedId','highestTransactionId') if lane == 'unshielded'})\n    item.update({k:None for k in ('appliedIndex','highestRelevantWalletIndex','highestIndex','highestRelevantIndex') if lane != 'unshielded'})\n    lanes.append(item)\nbase_sample = dict(type='sample',elapsedMs=2.5,intervalMs=2.5,delayMs=0,rssBytes=123,heapUsedBytes=23,heapTotalBytes=30,externalBytes=1,arrayBuffersBytes=0,heapSizeLimitBytes=1000,cpuUserMicros=3,cpuSystemMicros=0,lanes=lanes)\n# This field list was transcribed independently from emptyLane/sample in the deployed helper.\npipe_keys = 'epochs activeEpochs latestEpoch closedEpochs lateCallbacks associationValid receivedPayloads offeredCalls offerSynchronousThrows decodeStarted decodeSucceeded decodeFailed decodeTotalMs decodeMaxMs applyCalls applyInputStarted applySucceeded applyFailed applyInputCompleted emptyBatches progressOnlyBatches replayBatches replayEventInputs applyTotalMs applyMaxMs occupancyAvailable'.split()\npipe_lanes=[]\nfor lane in ('shielded','dust'):\n    item=dict.fromkeys(pipe_keys,0); item.update(lane=lane,associationValid=1,pendingDecodeInputs=None,pendingApplyInputs=None,offerPending=None,offerSettled=None,offerRejected=None); pipe_lanes.append(item)\npipe_sample=dict(type='pipeline-sample',elapsedMs=3.75,baseElapsedMs=None,intervalMs=3.75,observerCalls=0,observerTotalMs=0,lanes=pipe_lanes)\nvalid=[(header,False),(ph,True),(terminal,False),(pt,True),(base_sample,False),(pipe_sample,True),({'type':'pipeline-prepared','durationMs':3.75},True)]\nfor i,(row,p) in enumerate(valid): check('valid-record-'+str(i), ns['validate'](row,p)==row)\nfor phase in ['profile.load','seed.read','imports','facade.init','facade.start','facade.stop','context','context.afterStart','context.close'] + ['import.'+x for x in ['ledger','facade','shielded','unshielded','dust','hd','rxjs','ws']] + [x+'.'+y for x in ['shielded','unshielded','dust'] for y in ['factory','start','stop','firstState','firstStrict']]:\n    row=dict(type='phase',phase=phase,startMs=0.125,durationMs=0.25,ok=1)\n    check('valid-phase-'+phase, ns['validate'](row,False)==row)\nfor i,(row,p) in enumerate(valid):\n    rejected('unknown-field-'+str(i), dict(row,privateValue='SYNTHETIC_CANARY'),p)\n    short=copy.deepcopy(row); short.pop(next(k for k in row if k!='type')); rejected('missing-field-'+str(i),short,p)\nfor value in [True,False,-1,float('nan'),float('inf'),'SYNTHETIC_CANARY',{},[],9007199254740992]:\n    row=copy.deepcopy(base_sample); row['heapUsedBytes']=value; rejected('invalid-numeric-'+repr(value),row)\nfor field,value in [('version',True),('version',1),('operationCapSeconds',181),('completionAuthority','stream')]: rejected('bad-header-'+field,dict(header,**{field:value}))\nfor field,value in [('complete',1),('complete',False),('provisional',True),('completionAuthority','stream')]: rejected('bad-terminal-'+field,dict(terminal,**{field:value}))\nwrong=copy.deepcopy(pipe_sample); wrong['lanes'][1]['lane']='unshielded'; rejected('pipeline-wrong-lane',wrong,True)\nwrong=copy.deepcopy(pipe_sample); wrong['lanes'][0]['offerPending']=0; rejected('pipeline-unavailable-offer',wrong,True)\nwrong=copy.deepcopy(base_sample); wrong['lanes'].reverse(); rejected('base-wrong-lane-order',wrong)\nwrong=dict(ph,sourceHashes=['0'*64]*3); rejected('pipeline-wrong-source-hashes',wrong,True)\ncli=dict(format='cabol-wallet-sync-observation',version=1,complete=True,code='COMPLETE')\nbase=[header,base_sample,terminal]; pipe=[ph,pipe_sample,pt]\ncheck('cli-completion-positive',ns['completed'](0,cli,base,pipe,False,True))\nfor name,diag in [('none',None),('integer-complete',dict(cli,complete=1)),('boolean-version',dict(cli,version=True)),('float-version',dict(cli,version=1.0)),('wrong-code',dict(cli,code='MEASUREMENT_FAILED')),('extra-key',dict(cli,extra=0)),('wrong-format',dict(cli,format='x')),('incomplete',dict(cli,complete=False))]:\n    check('completion-reject-'+name, not ns['completed'](0,diag,base,pipe,False,True))\nfor name,args in [('exit-nonzero',(1,cli,base,pipe,False,True)),('partial',(0,cli,base,pipe,True,True)),('owned-group-present',(0,cli,base,pipe,False,False)),('base-empty',(0,cli,[],pipe,False,True)),('pipeline-empty',(0,cli,base,[],False,True)),('no-base-terminal',(0,cli,base[:-1],pipe,False,True)),('no-pipeline-terminal',(0,cli,base,pipe[:-1],False,True))]:check('completion-reject-'+name,not ns['completed'](*args))\nwith tempfile.TemporaryDirectory(prefix='cabol-public-wrapper-review-') as scratch:\n    root=Path(scratch)\n    def data(name,blob,mode=0o600):\n        path=root/name;path.write_bytes(blob);path.chmod(mode);return path\n    encoded=lambda rows: b''.join(json.dumps(r,allow_nan=False).encode()+b'\\n' for r in rows)\n    check('read-valid-base',ns['read_rows'](data('base',encoded(base)),False)==(base,False))\n    check('read-valid-pipeline',ns['read_rows'](data('pipeline',encoded(pipe)),True)==(pipe,False))\n    check('read-partial',ns['read_rows'](data('partial',encoded(base)+b'{\"type\":'),False)==(base,True))\n    check('read-missing',ns['read_rows'](root/'absent',False)==([],True))\n    check('read-empty',ns['read_rows'](data('empty',b''),False)==([],False))\n    check('read-1024-boundary',len(ns['read_rows'](data('maxlines',encoded([header]*1024)),False)[0])==1024)\n    for name,blob,mode in [('records-overflow',encoded([header]*1025),0o600),('bytes-overflow',b' '*(2*1024*1024+1),0o600),('public-mode',encoded(base),0o644),('no-header',encoded([terminal]),0o600),('invalid-json',b'{\\n',0o600)]:\n        try:ns['read_rows'](data(name,blob,mode),False)\n        except ValueError:results.append('read-reject-'+name)\n        else:raise AssertionError(name)\n    linked=root/'link';linked.symlink_to(root/'base')\n    try:ns['read_rows'](linked,False)\n    except ValueError:results.append('read-reject-symlink')\n    else:raise AssertionError('symlink')\ncleanup_file=Path('scripts/test/midnight_product_acceptance.py')\nc={'__name__':'cleanup_review_only'};exec(compile(cleanup_file.read_bytes(),str(cleanup_file),'exec'),c)\nfor sig in (signal.SIGTERM,signal.SIGINT):\n    old=signal.getsignal(sig); after_guard=False\n    try:\n        with c['termination_guard']() as checkpoint:\n            signal.raise_signal(sig)\n            try:checkpoint()\n            except c['GateError']: pass\n            # This represents controller cleanup having finished before guard exit.\n        after_guard=True\n    except c['GateError']: pass\n    check('signal-no-publication-'+str(sig),not after_guard and signal.getsignal(sig)==old)\nclass Process:\n    pid=54321\n    def __init__(self,running):self.running=running;self.terminated=0;self.waits=[]\n    def poll(self):return None if self.running else 0\n    def terminate(self):self.terminated+=1;self.running=False\n    def wait(self,timeout):self.waits.append(timeout);return 0\nfor running in [False,True]:\n    calls=[]\n    def killpg(pid,sig):\n        calls.append((pid,sig))\n        if sig==0:raise ProcessLookupError\n    c['os']=types.SimpleNamespace(killpg=killpg)\n    p=Process(running)\n    check('cleanup-owned-only-'+str(running),c['stop_owned_process'](p) and all(pid==p.pid for pid,sig in calls) and calls==[(p.pid,signal.SIGKILL),(p.pid,0)] and p.terminated==int(running))\nprint(json.dumps({'sourceSha256':hashlib.sha256(raw).hexdigest(),'probeCount':len(results),'checks':results,'status':'PASS'},sort_keys=True))\nPY",
+      "wallClockCap": "signal.alarm(20); below the authorized 20+5 second ceiling",
+      "outcome": "PASS: 106 assertions; process exit 0",
+      "detail": "Synthetic fixtures only. Temporary files were created under a disposable probe directory and removed by TemporaryDirectory. No main invocation, SDK import, subprocess launch or network operation occurred."
+    },
+    {
+      "name": "Independent static guards, syntax and source hashes",
+      "command": "env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin python3 -B - <<'PY'\nimport ast, hashlib, json, signal\nfrom pathlib import Path\nsignal.alarm(20)\nroot=Path('.')\nwrapper=Path('/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py')\ntext=wrapper.read_text(); tree=ast.parse(text)\nmain=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='main')\nchecks=[]\ndef check(name,cond):\n    assert cond,name\n    checks.append(name)\nassign=next(n for n in ast.walk(main) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='env' for t in n.targets))\nkeys={k.value for k in assign.value.keys}\ncheck('child-env-allowlist',keys=={'PATH','MIDNIGHT_RUNTIME_OUTPUT','MIDNIGHT_WALLET_SYNC_PROFILE','MIDNIGHT_WALLET_SYNC_SECONDS','MIDNIGHT_WALLET_SYNC_METRICS_FILE','MIDNIGHT_WALLET_PIPELINE_METRICS_FILE'})\ncheck('default-heap',not any(k.startswith('NODE_') or k=='NODE_OPTIONS' for k in keys))\ncheck('new-owned-session','start_new_session=True' in text)\ncheck('fixed-make-command',\"['make', '--no-print-directory', '-j1', 'midnight-wallet-sync-metrics']\" in text)\ncheck('outer225-fail-closed','deadline = start + 225' in text and 'require(time.monotonic() < deadline)' in text)\ncheck('output4096','require(len(captured) <= 4096)' in text)\ncheck('exclusive-private-files',text.count('os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600')==2)\ncheck('signal-guard-spans-cleanup','with cleanup.termination_guard() as checkpoint:' in text and 'stopped = cleanup.stop_owned_process(process) if process else True' in text)\ncheck('fixed-oom-only',\"b'heap out of memory' in window or b'Reached heap limit' in window\" in text)\ncheck('fixed-failure-diagnostic',\"print(json.dumps({'measurement': 'preprod-pipeline-first', 'controllerFailure': True}), flush=True)\" in text)\ncheck('final-completion-conjunction','ended and not failure and valid and completed(process.returncode, diagnostic, base, pipeline, partial_base or partial_pipeline, stopped)' in text)\nmake=(root/'Makefile').read_text()\ncheck('make210plus10','env -i PATH=\"$$PATH\" timeout --kill-after=10s 210' in make)\nbase=(root/'scripts/test/midnight_wallet_sync_metrics.mjs').read_text()\ncheck('fresh-all-three',\"['shielded', 'unshielded', 'dust']\" in base and 'requiredTokenKinds: [...LANES]' in base)\ncheck('base-private-directory',\"(stat.mode & 0o077) || stat.uid !== process.getuid() || realpathSync(parent) !== parent\" in base)\ncheck('base-sink-bounds','maxRecords = 1024, maxBytes = 2 * 1024 * 1024' in base)\ncheck('terminal-provisional',\"complete: 0, provisional: 1, completionAuthority: 'cli'\" in base)\ncheck('exact-fixed-cli',\"format: 'cabol-wallet-sync-observation', version: 1, complete: ok, code: ok ? 'COMPLETE' : 'MEASUREMENT_FAILED'\" in base)\nfiles=['scripts/test/midnight_wallet_sync_metrics.mjs','scripts/test/midnight_wallet_pipeline_metrics.mjs','scripts/test/midnight_product_acceptance.py','Makefile']\nprint(json.dumps({'status':'PASS','staticChecks':len(checks),'checks':checks,'sha256':{p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in files},'wrapperSha256':hashlib.sha256(wrapper.read_bytes()).hexdigest()},sort_keys=True))\nPY",
+      "wallClockCap": "signal.alarm(20); below the authorized 20+5 second ceiling",
+      "outcome": "PASS: 17 static guard assertions; process exit 0",
+      "rawResult": {
+        "checks": [
+          "child-env-allowlist",
+          "default-heap",
+          "new-owned-session",
+          "fixed-make-command",
+          "outer225-fail-closed",
+          "output4096",
+          "exclusive-private-files",
+          "signal-guard-spans-cleanup",
+          "fixed-oom-only",
+          "fixed-failure-diagnostic",
+          "final-completion-conjunction",
+          "make210plus10",
+          "fresh-all-three",
+          "base-private-directory",
+          "base-sink-bounds",
+          "terminal-provisional",
+          "exact-fixed-cli"
+        ],
+        "sha256": {
+          "Makefile": "5c372cffbcced2307b780d85f19d80a6570960a2d7c43847b9c64e3e7ac8323c",
+          "scripts/test/midnight_product_acceptance.py": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+          "scripts/test/midnight_wallet_pipeline_metrics.mjs": "be6f89f7da2027024b9bf43203ef4f77b4e06719931469a2df64becfdb5a6354",
+          "scripts/test/midnight_wallet_sync_metrics.mjs": "649b745e4a2baa417690638dface9a84c7ddf691931fb4c048c38821f738bb0b"
+        },
+        "staticChecks": 17,
+        "status": "PASS",
+        "wrapperSha256": "ce5368d899c0bfa6c5075e544a1ce9d141926b01d0e7e4e90e99fc0f7c85785a"
+      }
+    }
+  ],
+  "limitations": [
+    "Acceptance binds only the exact wrapper and contract hashes recorded here at the review pin.",
+    "The repository's pipeline helper was read to compare its public row contract only. No statement in this report approves SDK source rewriting or replaces that separate review.",
+    "Actual current load, external private directory state, installed runtime contents and network availability were not inspected.",
+    "read_rows applies its total-byte check after reading the already producer-bounded private file; this review relies on the fixed bounded helper and controller custody, not hostile replacement of evidence files.",
+    "The wrapper's full main orchestration was assessed by source review; pure probes do not claim end-to-end live execution.",
+    "This ACCEPT verdict does not authorize a live run, push, funding, proof, signing or submission beyond existing user authorization."
+  ]
+}

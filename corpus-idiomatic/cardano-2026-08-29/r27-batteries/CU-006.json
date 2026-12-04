@@ -1,0 +1,16 @@
+{
+ "unit": "CU-006-cardano-foundation-template-auction-scal",
+ "corpus_row": "CC-0006",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "auction/fullstack/scalus/Auction.scala",
+  "note": "spend Start(fail)/Bid/End; Start spends always fail, Bid reads continuing outputs/payloads (Auction.scala:107-234)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'StartSpendHasNoAcceptingPath'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (guard-free Start/Bid accept source-rejects); located refusal, no artifact ships"
+}

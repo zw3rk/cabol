@@ -1,0 +1,36 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-legacy-phase-cli-signal-ownership",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": false
+  },
+  "base": "c85025702cfdbaa0193da88e575f113167059c04",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
+  "branch": "midnight/legacy-summary-digest-timers-20261004",
+  "preservation": "Original author is completed with no delivered followup; cf000e270 and c85025702 preserve all prior source/test partials. Bounded reuse by this new author exclusively. No concurrent writer or process in this task cwd.",
+  "acl": [
+    "test/midnight_product/phase_cli/test_legacy_phase_cli.py",
+    "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers-result.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "test/midnight_product/phase_cli/dune",
+    "test/midnight_product/phase_cli/test_legacy_phase_cli.py",
+    "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers-result.json",
+    "scripts/test/midnight_product_acceptance.py"
+  ],
+  "requirements": [
+    "Fix independent reviewer finding: SIGINT raises KeyboardInterrupt in Popen after separate-session child exists but before returned handle assignment; proc None prevents cleanup. Scoped handling must defer both SIGINT/SIGTERM through creation, then kill/reap only owned child, restore prior handlers, exit128+signal without continuing unittest. Keep explicit uncatchableSIGKILL and Popen scheduling limits.",
+    "Append meaningful NEW synthetic lifecycle paired guard(s) for normal completion, deterministic post-create/pre-assignment SIGINT and SIGTERM. All original two methods/6 modes/assertions preserved byte-for-byte, no production or Dune/Make change. Public synthetic child only, bounded owned sessions and cleanup, no external service/private input.",
+    "Commit before tests; report exact pin and smallest requested bounded lifecycle/actualCLI command. NO test/build/executable probe before controller serial grant. Current host5min>=40 prevents gate admission.",
+    "Source and test additions remain isolated/unintegrated. Fresh nonauthor independent review required after correction; no source21/native/install/proof/live/performance/readiness qualification."
+  ],
+  "restrictions": [
+    "No existing tests/goldens/fixtures changes, no weakening assertions or bounds, no installedSDK/private profiles/seed/state/nativewalletstderr/rawcaptures/cache, no network/wallet/proof/services, unrelatedprocesssignals, nestedagents, providerfallback orpush."
+  ],
+  "authorReuse": "Thread capacity rejected original-author resume and fresh spawn. Reuse existing completed Astra xhigh measurement reviewer as a bounded harness author. This author must not review their correction; fresh independent final review remains required."
+}

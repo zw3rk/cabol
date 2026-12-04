@@ -1,0 +1,169 @@
+{
+  "head": "ee3f54085858f0ad95faec7b2d816faba3499837",
+  "environment": {
+    "OCAMLPATH": "/Users/angerman/Projects/zw3rk/cabol-cardalog-astra-completion-20260908/_build/install/default/lib:/nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/lib/ocaml/5.3.0/site-lib/:/nix/store/gccaaagqw6kxns6jphxmp3arngl6vbcr-ocaml5.3.0-findlib-1.9.8/lib/ocaml/5.3.0/site-lib/:/nix/store/i8nhxnw0z1ddgq9371hawyyd1qb6swha-ocaml5.3.0-merlin-5.4.1-503/lib/ocaml/5.3.0/site-lib/:/nix/store/cniw9p59r35asr1ndd9f28mfjwghglzx-ocaml5.3.0-ocp-indent-1.8.2/lib/ocaml/5.3.0/site-lib/:/nix/store/70w55ay09y10a0202mcbynfammzhjma6-ocaml5.3.0-utop-2.15.0/lib/ocaml/5.3.0/site-lib/:/nix/store/8apz7m6m70i51js4pwrb06i9hdcjc9ms-ocaml5.3.0-lambda-term-3.3.2/lib/ocaml/5.3.0/site-lib/:/nix/store/znvhxg768dhc5vwmafli00ajxm5i666n-ocaml5.3.0-zed-3.2.3/lib/ocaml/5.3.0/site-lib/:/nix/store/4blqgd88acr70m20px24nfr5sgfhs0b8-ocaml-react-1.2.2/lib/ocaml/5.3.0/site-lib/:/nix/store/3iv32cj4wdws5x50c57233v1a7aqc9d2-ocaml5.3.0-result-1.5/lib/ocaml/5.3.0/site-lib/:/nix/store/1crckz9i41aaih4cls2h9wszl9rl4n53-ocaml5.3.0-uchar-0.0.2/lib/ocaml/5.3.0/site-lib/:/nix/store/jmp4hf5fb9ycs2r8qcakp8z2bmdgck7g-ocaml5.3.0-uutf-1.0.4/lib/ocaml/5.3.0/site-lib/:/nix/store/wbf3iqdz5igy3izb8h1q08wpdgzi73zy-ocaml5.3.0-uucp-16.0.0/lib/ocaml/5.3.0/site-lib/:/nix/store/jymlzzdvqfb9klz4gw8ysd985h25wrpz-ocaml5.3.0-uuseg-16.0.0/lib/ocaml/5.3.0/site-lib/:/nix/store/y8xlyypiihf27d002n7d6vbgvwp9g4l5-ocaml5.3.0-lwt_log-1.1.2/lib/ocaml/5.3.0/site-lib/:/nix/store/zac907wmy6qhyic9brjz7ccsg63s6qr6-ocaml5.3.0-lwt-5.9.1/lib/ocaml/5.3.0/site-lib/:/nix/store/62668ck2piwfk0bb17lbwvzclq95gfyj-ocaml5.3.0-ocplib-endian-1.2/lib/ocaml/5.3.0/site-lib/:/nix/store/3w8zgkp7dzbwq6dim0ayxwv0c67qc7kn-ocaml5.3.0-lwt_react-1.1.5/lib/ocaml/5.3.0/site-lib/:/nix/store/q7n0y4fr5pp011wzbmrfcpryw04qcqy8-ocaml5.3.0-mew_vi-0.5.0/lib/ocaml/5.3.0/site-lib/:/nix/store/baxjm1iczvw7f2430c1d1v008g3h1zyq-ocaml5.3.0-mew-0.1.0/lib/ocaml/5.3.0/site-lib/:/nix/store/7nhbnz9dz275jigf9z4aai55wxpplzjr-ocaml5.3.0-trie-1.0.0/lib/ocaml/5.3.0/site-lib/:/nix/store/ammgxrcn02sqadlw4gn89pc13qa550aw-ocaml5.3.0-logs-0.8.0/lib/ocaml/5.3.0/site-lib/:/nix/store/wcfxfc3bl29y75czcz2n4hc001ra0ya3-ocaml5.3.0-xdg-3.18.2/lib/ocaml/5.3.0/site-lib/:/nix/store/0ihrnx5gn7fvih636ynmc0ybnwrafgis-ocaml5.3.0-menhir-20240715/lib/ocaml/5.3.0/site-lib/:/nix/store/1j44rsj5d7smls0f9609rsjn3nc96sni-ocaml5.3.0-ppx_deriving-6.0.3/lib/ocaml/5.3.0/site-lib/:/nix/store/4ym1wzxxmls1mmrcp5xqsp9zf12mjr07-ocaml5.3.0-ppx_derivers-1.2.1/lib/ocaml/5.3.0/site-lib/:/nix/store/rpddlh749x6rxxamc7m0chvnpxz9p1hq-ocaml5.3.0-ppx_sexp_conv-0.17.0/lib/ocaml/5.3.0/site-lib/:/nix/store/3zls9vc3b8lwmn8ffjgf001sazp4656z-ocaml5.3.0-ppxlib-0.33.0/lib/ocaml/5.3.0/site-lib/:/nix/store/3sv56skbw767n2bdh0v5kr7y4nkqg21j-ocaml5.3.0-ocaml-compiler-libs-0.17.0/lib/ocaml/5.3.0/site-lib/:/nix/store/wpg8qn3znplclpdrqcism2dyq25zfwgs-ocaml5.3.0-stdio-0.17.0/lib/ocaml/5.3.0/site-lib/:/nix/store/mvs7qpq2ix79gn33kv61zspikd32x6jd-ocaml5.3.0-base-0.17.2/lib/ocaml/5.3.0/site-lib/:/nix/store/7v92i3rsi7lxm3jxvxqsipadr3pjq0h2-ocaml5.3.0-sexplib0-0.17.0/lib/ocaml/5.3.0/site-lib/:/nix/store/vhbzil2n0bi0y6m9d1nzjg6w5s0h9bss-ocaml5.3.0-ocaml_intrinsics_kernel-0.17.0/lib/ocaml/5.3.0/site-lib/:/nix/store/gnjzbyibricvcpf3ppbkhcv3d1iixpgi-ocaml5.3.0-stdlib-shims-0.3.0/lib/ocaml/5.3.0/site-lib/:/nix/store/a2lyrp6whk150k5qh2igp44n1hhrpc6y-ocaml5.3.0-ppxlib_jane-0.17.2/lib/ocaml/5.3.0/site-lib/:/nix/store/2yrk1cpccknd3w0w7x2rbr2lh4mmzy10-ocaml5.3.0-sexplib-0.17.0/lib/ocaml/5.3.0/site-lib/:/nix/store/9wvw8y9ac3yqpz3nxb070g6jmbx62n3v-ocaml5.3.0-num-1.1/lib/ocaml/5.3.0/site-lib/:/nix/store/v9fad9q96r74amllvq2mzfcsrnp457sb-ocaml5.3.0-parsexp-0.17.0/lib/ocaml/5.3.0/site-lib/:/nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/:/nix/store/4fr9jiqr8axlblc4shnq6f3xkv8pikzv-ocaml5.3.0-eqaf-0.10/lib/ocaml/5.3.0/site-lib/:/nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/:/nix/store/vpd7vmgl9kddfknxqs4kxwl2x7kx1f0k-ocaml5.3.0-linol-0.6/lib/ocaml/5.3.0/site-lib/:/nix/store/pqxd2iwxc514nxbgal6pmbl4fx6845ly-ocaml5.3.0-yojson-2.2.2/lib/ocaml/5.3.0/site-lib/:/nix/store/6462pr63nf3z8qphi6sspa8g3g6d50nh-ocaml5.3.0-seq-0.1/lib/ocaml/5.3.0/site-lib/:/nix/store/hdbf4nmf9ajz7pfbififbr7m48vacdqv-ocaml5.3.0-lsp-1.18.0/lib/ocaml/5.3.0/site-lib/:/nix/store/3jmdqx8fk21mhz4bziizdhxr8swm9fyi-ocaml5.3.0-jsonrpc-1.22.0/lib/ocaml/5.3.0/site-lib/:/nix/store/lx14fq70aq9dasbhvaxhcw8nrb5rb556-ocaml5.3.0-ppx_yojson_conv_lib-0.17.0/lib/ocaml/5.3.0/site-lib/:/nix/store/fr8cdc5as3gbsvlw9ih0ppl3nhirnj5j-ocaml5.3.0-trace-0.5/lib/ocaml/5.3.0/site-lib/:/nix/store/ijkw09bbkysq9af7hkvzx5m9n23b1vk4-ocaml5.3.0-linol-lwt-0.6/lib/ocaml/5.3.0/site-lib/:/nix/store/q23ki9fw7simrfbq8nkz3ghzgm8blyb3-ocaml5.3.0-ppx_yojson_conv-0.15.1/lib/ocaml/5.3.0/site-lib/:/nix/store/r3zkjsscq8g39mzhdjlvlg2wwhnfz4fh-ocaml5.3.0-ppx_js_style-0.17.0/lib/ocaml/5.3.0/site-lib/:/nix/store/wlilyyz86yaff9n211w7caw1swxvbf6r-ocaml5.3.0-octavius-1.2.2/lib/ocaml/5.3.0/site-lib/:/nix/store/bk084bcjp1px15rqgdqq5lbkwxy18p6h-ocaml5.3.0-fmt-0.10.0/lib/ocaml/5.3.0/site-lib/:/nix/store/5vl74sxgggyfqlci0hfs5wlrkpc46jjb-ocaml5.3.0-ounit2-2.2.7/lib/ocaml/5.3.0/site-lib/:/nix/store/q9gcwvkfc32qb1afh1wb8bhif6rwwzgv-ocaml5.3.0-qcheck-0.25/lib/ocaml/5.3.0/site-lib/:/nix/store/fhh42f73d0lnsycb5v65hh53lj7gwc5p-ocaml5.3.0-qcheck-ounit-0.25/lib/ocaml/5.3.0/site-lib/:/nix/store/7vhxnrwyfdqdb98zfkyajqshxyf9bgnv-ocaml5.3.0-qcheck-core-0.25/lib/ocaml/5.3.0/site-lib/",
+    "CAML_LD_LIBRARY_PATH": "/Users/angerman/Projects/zw3rk/cabol-cardalog-astra-completion-20260908/_build/install/default/lib/stublibs:/nix/store/8apz7m6m70i51js4pwrb06i9hdcjc9ms-ocaml5.3.0-lambda-term-3.3.2/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/zac907wmy6qhyic9brjz7ccsg63s6qr6-ocaml5.3.0-lwt-5.9.1/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/wcfxfc3bl29y75czcz2n4hc001ra0ya3-ocaml5.3.0-xdg-3.18.2/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/mvs7qpq2ix79gn33kv61zspikd32x6jd-ocaml5.3.0-base-0.17.2/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/vhbzil2n0bi0y6m9d1nzjg6w5s0h9bss-ocaml5.3.0-ocaml_intrinsics_kernel-0.17.0/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/9wvw8y9ac3yqpz3nxb070g6jmbx62n3v-ocaml5.3.0-num-1.1/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/izw6a0nzla840p0cgdifba4pnw5gzw1d-ocaml5.3.0-digestif-1.3.0/lib/ocaml/5.3.0/site-lib/stublibs:/nix/store/aciah1zry2na13jak1n6gx4s5n8d60ml-ocaml5.3.0-zarith-1.14/lib/ocaml/5.3.0/site-lib/stublibs"
+  },
+  "runs": [
+    {
+      "stem": "b05",
+      "compiler": "ocamlc",
+      "phase": "build",
+      "command": [
+        "timeout",
+        "--kill-after=5s",
+        "120s",
+        "ocamlfind",
+        "ocamlc",
+        "-package",
+        "cabol.cardalog,ounit2",
+        "-linkpkg",
+        "-o",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/b05-ocamlc.exe",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/b05.ml"
+      ],
+      "exit": 0,
+      "elapsed": 0.24136999994516373,
+      "source_sha256": "069f37e2e7e35a899f2f3ce91ea864e254f749c1c85b520f523eef956a8475f5",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+    },
+    {
+      "stem": "b05",
+      "compiler": "ocamlc",
+      "phase": "run",
+      "command": [
+        "timeout",
+        "--kill-after=5s",
+        "120s",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/b05-ocamlc.exe",
+        "-runner",
+        "sequential"
+      ],
+      "exit": 0,
+      "elapsed": 18.922867249697447,
+      "source_sha256": "069f37e2e7e35a899f2f3ce91ea864e254f749c1c85b520f523eef956a8475f5",
+      "stdout_sha256": "c0460cc403a966265f32a0e769c9b2297b1d7db71da1ab8b4675b41329f33987",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "stem": "b05",
+      "compiler": "ocamlopt",
+      "phase": "build",
+      "command": [
+        "timeout",
+        "--kill-after=5s",
+        "120s",
+        "ocamlfind",
+        "ocamlopt",
+        "-package",
+        "cabol.cardalog,ounit2",
+        "-linkpkg",
+        "-o",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/b05-ocamlopt.exe",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/b05.ml"
+      ],
+      "exit": 0,
+      "elapsed": 1.1064519169740379,
+      "source_sha256": "069f37e2e7e35a899f2f3ce91ea864e254f749c1c85b520f523eef956a8475f5",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+    },
+    {
+      "stem": "b05",
+      "compiler": "ocamlopt",
+      "phase": "run",
+      "command": [
+        "timeout",
+        "--kill-after=5s",
+        "120s",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/b05-ocamlopt.exe",
+        "-runner",
+        "sequential"
+      ],
+      "exit": 0,
+      "elapsed": 4.191230375319719,
+      "source_sha256": "069f37e2e7e35a899f2f3ce91ea864e254f749c1c85b520f523eef956a8475f5",
+      "stdout_sha256": "2813bede823b6a0857d224c1b8cc48debee1e1b0bd77885c690643d6fd05d459",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "stem": "h11",
+      "compiler": "ocamlc",
+      "phase": "build",
+      "command": [
+        "timeout",
+        "--kill-after=5s",
+        "120s",
+        "ocamlfind",
+        "ocamlc",
+        "-package",
+        "cabol.cardalog",
+        "-linkpkg",
+        "-o",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/h11-ocamlc.exe",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/h11.ml"
+      ],
+      "exit": 0,
+      "elapsed": 0.10276395827531815,
+      "source_sha256": "64f62d55e87d038e009eb9c115bfb446f9b0bb82cc7ade7090e1ceb3e9e3b9a4",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+    },
+    {
+      "stem": "h11",
+      "compiler": "ocamlc",
+      "phase": "run",
+      "command": [
+        "timeout",
+        "--kill-after=5s",
+        "120s",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/h11-ocamlc.exe"
+      ],
+      "exit": 0,
+      "elapsed": 0.7705917502753437,
+      "source_sha256": "64f62d55e87d038e009eb9c115bfb446f9b0bb82cc7ade7090e1ceb3e9e3b9a4",
+      "stdout_sha256": "0e0d547d1683f4252fcca1f47441ebdf2a2491e2e126dad3cf75b0033e065f53",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "stem": "h11",
+      "compiler": "ocamlopt",
+      "phase": "build",
+      "command": [
+        "timeout",
+        "--kill-after=5s",
+        "120s",
+        "ocamlfind",
+        "ocamlopt",
+        "-package",
+        "cabol.cardalog",
+        "-linkpkg",
+        "-o",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/h11-ocamlopt.exe",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/h11.ml"
+      ],
+      "exit": 0,
+      "elapsed": 0.669062833301723,
+      "source_sha256": "64f62d55e87d038e009eb9c115bfb446f9b0bb82cc7ade7090e1ceb3e9e3b9a4",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "add66680d496bee32a7c07a2f04b4daf511c96553521114582ed94513bbf7405"
+    },
+    {
+      "stem": "h11",
+      "compiler": "ocamlopt",
+      "phase": "run",
+      "command": [
+        "timeout",
+        "--kill-after=5s",
+        "120s",
+        "/private/tmp/cabol-completion-20260908/cardalog-final-installed-clients/h11-ocamlopt.exe"
+      ],
+      "exit": 0,
+      "elapsed": 0.5128919170238078,
+      "source_sha256": "64f62d55e87d038e009eb9c115bfb446f9b0bb82cc7ade7090e1ceb3e9e3b9a4",
+      "stdout_sha256": "0e0d547d1683f4252fcca1f47441ebdf2a2491e2e126dad3cf75b0033e065f53",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

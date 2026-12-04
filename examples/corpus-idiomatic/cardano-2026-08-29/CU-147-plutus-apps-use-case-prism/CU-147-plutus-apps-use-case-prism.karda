@@ -1,0 +1,150 @@
+/ unit-id: CU-147-plutus-apps-use-case-prism
+/ corpus-row: CC-0147
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs
+/ source-sha256: 56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0147-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): redeemer dispatch, the burn check and state/continuation legs are inexpressible on the locked surface, so the pre-gap form rejected every source-shaped input including the holder-signed PresentCredential the source accepts (value-proven: r34 battery CU-147-plutus-apps-use-case-prism.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no redeemer dispatch or continuation views), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-147-plutus-apps-use-case-prism.prefail (gap proof vs
+/ the pre-gap form) and CU-147-plutus-apps-use-case-prism.json (refusal, CLAIM-VERIFIED).
+
+/ Prism credential state machine (plutus-apps use case Prism,
+/ StateMachine.hs), translated onto the locked Karda surface. The
+/ on-chain subject is the spending validator typedValidator
+/ (:87-94): the V2 typed state machine credentialStateMachine
+/ (:79-85) over transition (:62-77), parameterized by a
+/ UserCredential record (:49-59) - the holder's payment-key hash
+/ ucAddress, the credential (its issuing authority plus token
+/ name, Credential.hs :35-47), and ucToken, the Value carrying one
+/ credential token (Credential.hs :66-73). The spent datum is the
+/ machine state State{stateData, stateValue} (:64) whose IDState
+/ is Active or Revoked (:36-38); the redeemer is IDAction
+/ (:42-44). The token itself is minted by the separate
+/ Prism.Credential minting policy (a different file and purpose,
+/ not part of this row).
+
+/ Source transitions (transition, :62-77):
+/ (Active, PresentCredential) (:66-70) - the transaction must be
+/   signed by the holder (mustBeSignedBy ucAddress, :68); the
+/   state stays Active and the locked value is preserved (:69).
+/ (Active, RevokeCredential) (:71-76) - the transaction must be
+/   signed by the credential authority (:73) and must mint the
+/   negated token value, destroying the token (mustMintValue (inv
+/   ucToken), :74, "Destroy the token"); the state becomes Revoked
+/   and the value empties (:75). isFinal Revoked = True (:84-85),
+/   and every other (state, action) pair returns Nothing (:77) -
+/   a Revoked credential can never be acted on again.
+
+/ Mapping: the spendingValidator combinator owns the spending
+/ purpose (stated at the call site), the raw ScriptContext decode,
+/ the required-Just datum handling, and the Boolean-to-Unit
+/ conversion - the state-machine wrapper plumbing
+/ (Scripts.mkUntypedValidator @ScriptContextV2, :93, and
+/ V2.mkTypedValidator, :94) is boundary machinery the combinator
+/ replaces. No redeemer reaches the locked policy (KRD-15(4)), so
+/ the PresentCredential | RevokeCredential dispatch has no carrier
+/ here (the CU-135 and CU-138 precedent), and one body would have
+/ to serve both actions.
+
+/ Inexpressible legs, recorded not silenced: every load-bearing
+/ leg of transition is outside the sanctioned surface. (1) The
+/ redeemer-indexed signatures - a redeemer-blind policy cannot
+/ require the holder for presents and the authority for revokes;
+/ each single-signer spelling admits the other action's refused
+/ spends (a holder-signed "revoke" burns nothing; an
+/ authority-signed "present" the holder never approved), and even
+/ the both-signers conjunction admits a double-signed transaction
+/ that neither re-locks the state value nor burns the token,
+/ refused by the source under both redeemers. (2) The burn check
+/ mustMintValue (inv ucToken) (:74) needs the tx mint view and a
+/ multi-asset Value type; neither is sanctioned (KRD-15(6); no
+/ Value type exists - the CU-154 disposition). (3) The state legs -
+/ the Active premise, the Revoked final guard ((Revoked, _) ->
+/ Nothing, :77 and :84-85), and the continuation output carrying
+/ the new state datum with the preserved or emptied value (:69,
+/ :75, stateValue=currentValue :64) - need the machine's
+/ structural continuation check and output traversal; no TxInfo
+/ output or value view is documented on this surface (KRD-15(5)),
+/ and the two-constructor IDState enum has no attested constrType
+/ spelling (the locked form attests single tag-0 records).
+
+/ Posture (KRD-17(b)): fail closed. The machine's acceptance is
+/ the conjunction of a redeemer dispatch, a state-datum premise,
+/ and structural continuation and burn legs; none is expressible,
+/ and accepting on the expressible signature residue would
+/ authorize unverified state transitions - exactly the token theft
+/ the machine's frame conditions exist to prevent. The body
+/ therefore admits nothing.
+
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Datum module: the source spent datum is the two-constructor
+/ machine state State IDState plus its Value payload (:64), which
+/ has no attested locked spelling. The combinator always requires
+/ a Just datum of a stated constrType type (KRD-15(3)), so
+/ PrismDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) carries
+/ the relocated validator parameter instead (KRD-19(3)):
+/ PrismDatum is constrType tag 0 with fields holder and authority,
+/ both PlutusV3.PubKeyHash, in source field order (ucAddress
+/ :51; credAuthority, a newtype over PaymentPubKeyHash,
+/ Credential.hs :35-38). A spend here additionally requires that
+/ datum on the spent UTxO where the source carried the machine
+/ state - a recorded deviation forced by the surface; the body
+/ reads no datum field. credName (TokenName) and ucToken (Value)
+/ have no locked-surface types (byte arrays and multi-asset Values
+/ are unattested; the CU-154 disposition), so the record omits
+/ them and the gaps are recorded - token selection is not
+/ configurable on this surface. Relocation is the disclosed
+/ instance/trust-model change: holder and authority selection move
+/ from the per-parameter script address of typedValidator
+/ (:87-94) to output-datum configuration, and that per-parameter
+/ address property does not survive.
+
+/ The module also ships client code - machineClient and
+/ mkMachineClient (:96-113) build the state-machine client for the
+/ off-chain Contract monad. The locked surface expresses on-chain
+/ validators only, so that machinery has no representation here;
+/ the on-chain validator subset is translated faithfully.
+
+imports:`PlutusV3`PrismDatumV1;
+
+/ Pure business logic receives checked TxInfo and PrismDatum
+/ values. Every source obligation is stated in the mapping
+/ comments above; none is enforceable soundly on this surface, so
+/ the body admits nothing.
+prismLogic:{[tx;datum]
+  / (Active, PresentCredential) - holder signature, state stays
+  / Active, value preserved; (Active, RevokeCredential) -
+  / authority signature, token burned, state becomes Revoked;
+  / (Revoked, anything) - refused. The redeemer dispatch, the
+  / state datum, the burn check, and the continuation output are
+  / all outside the sanctioned surface - fail closed.
+  require["the credential holder signed the present action (recorded gap: no redeemer dispatch)";
+    HolderSignedPresentCredential[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's IDAction redeemer stays at the
+/ boundary.
+compiledValidator:PlutusV3.spendingValidator[
+  PrismDatumV1.PrismDatum;
+  prismLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

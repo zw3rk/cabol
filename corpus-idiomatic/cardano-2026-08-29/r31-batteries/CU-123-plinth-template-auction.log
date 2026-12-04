@@ -1,0 +1,10 @@
+battery: conv-00/CU-123-plinth-template-auction.json
+unit: CU-123-plinth-template-auction  corpus-row: CC-0123
+oracle: {"repo": "IntersectMBO/plinth-template", "commit": "af68a89b968f597875804bda855ba57553f447", "path": "template/src/AuctionValidator.hs", "note": "fail closed: both fences parameter-relative, redeemer dispatch and output/value legs inexpressible (header :61-88); body admits nothing, strictly stronger (header :90-99); converted form refuses instead of shipping the reject-all policy"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 133, column 5-line 133, column 38: unknown function `AuctionSettlementOutputsPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

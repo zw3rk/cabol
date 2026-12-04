@@ -1,0 +1,23 @@
+diff --git a/scripts/test/family/test_common_findlib_link.sh b/scripts/test/family/test_common_findlib_link.sh
+--- a/scripts/test/family/test_common_findlib_link.sh
++++ b/scripts/test/family/test_common_findlib_link.sh
+@@ -278,7 +278,7 @@ common_requires_line="$(awk '
+ test -n "$common_requires_line"
+ echo "Installed cabol.common META dependency: $common_requires_line"
+ requires="$(printf '%s\n' "$common_requires_line" | awk -F '"' '{print $2}')"
+-test "$requires" = 'digestif.ocaml unix'
++test "$requires" = 'digestif.c unix'
+
+ fake_lib="$workdir/fake-ambient/lib"
+ fake_common="$fake_lib/cabol"
+@@ -359,8 +359,8 @@ mutated_meta="$workdir/META.mutated"
+ run_bounded awk '
+   /^package "common" \(/ { in_common=1; print; next }
+   in_common && /^package / { in_common=0 }
+-  in_common && /^[[:space:]]*requires[[:space:]]*=[[:space:]]*"digestif\.ocaml unix"[[:space:]]*$/ {
+-    sub(/digestif\.ocaml/, "digestif")
++  in_common && /^[[:space:]]*requires[[:space:]]*=[[:space:]]*"digestif\.c unix"[[:space:]]*$/ {
++    sub(/digestif\.c/, "digestif")
+     replacements++
+   }
+   { print }

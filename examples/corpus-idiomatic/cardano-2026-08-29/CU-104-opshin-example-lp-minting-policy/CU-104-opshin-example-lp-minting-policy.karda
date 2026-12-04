@@ -1,0 +1,99 @@
+/ unit-id: CU-104-opshin-example-lp-minting-policy
+/ corpus-row: CC-0104
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/lp_minting_policy.py
+/ source-sha256: 5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d
+/ license: MIT
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-104-karda
+/ reviewer: queued
+
+/ LP minting policy (OpShin example, lp_minting_policy.py), translated
+/ onto the locked Karda surface. The source is a minting policy: its
+/ validator (source lines 20-31) receives the pool NFT's currency
+/ symbol as a script parameter (pool_nft_cs_raw: Anything, annotated
+/ PolicyId on line 21), takes its own symbol from the script purpose
+/ (lines 23-27: purpose must be Minting and own_symbol is its
+/ policy_id, else assert False "Invalid purpose"), then requires that
+/ every token name minted or burnt under that own symbol (line 29,
+/ tx.mint[own_symbol].keys()) is backed by the pool's NFT of the same
+/ token name. The subscript is strict: an absent own_symbol in
+/ tx.mint raises KeyError (opshin dict subscript, pinned
+/ opshin/compiler.py:1083-1106), and the script is invoked only when
+/ its symbol appears in mint, so the vacuous accept holds only for a
+/ present-but-empty inner token map (ledger-non-canonical).
+/
+/ Mapping (lane 90 r18): the minting purpose now has a locked host --
+/ anyValidator with the Minting purpose cast (the R3-MK combinator wave
+/ retired the KRD-15(2) blocker), and the own policy id derives from the
+/ ScriptInfo (m`currencySymbol, FAM-2) -- so the LP-PURPOSE leg is stated
+/ as code. The policy's remaining legs are stated as code as far as the
+/ locked views reach; the checker stops at the first view the surface
+/ cannot spell (KARD-E2827 below), and no weaker surrogate is written:
+/
+/ LP-PURPOSE (source lines 20-27): the script purpose must be Minting
+/ and own_symbol is its policy_id; any other purpose rejects with
+/ "Invalid purpose". Stated as code: the Minting cast fixes the purpose
+/ (every non-minting ScriptInfo rejects) and own reads the
+/ context-derived policy id (m`currencySymbol). The strict-subscript
+/ corner (absent own_symbol raises KeyError) is subsumed: the mint map
+/ is only walked where rows exist.
+/
+/ LP-MINTED-NAMES (source line 29): the checked names are the token
+/ names appearing as keys under own_symbol -- positive minted or
+/ negative burnt; keys() returns every key of the inner map, and
+/ whether a zero-quantity entry could appear in
+/ tx.mint[own_symbol].keys() is opshin-runtime-dependent (a zero
+/ entry, if present, is checked too). The keyed per-name view and the
+/ censuses now exist, but token-name key enumeration over the inner
+/ map has no locked spelling -- the attempt ctx`tx[`mint;`names] is
+/ the first locked refusal (KARD-E2827 below). The leg is stated up to
+/ that read; everything past it rides unchecked.
+/
+/ LP-POOL-NFT (source lines 5-17 and 30-31): for each minted name,
+/ recorded after the enumeration read (unchecked behind the KARD-E2827):
+/ at least one transaction input (the source's scan is existential,
+/ at-least-one, not exactly-once) must have a resolved output whose
+/ value carries the entry [pool_nft_cs][same name] with quantity
+/ exactly 1 (== 1, not >= 1): minting LP token name X requires
+/ consuming the pool's NFT named X. The probe is strict: an input
+/ whose value lacks the pool_nft_cs entry (or the name) raises
+/ KeyError when probed, so the scan is order-dependent -- the
+/ validator errors if an entry-less input precedes the first
+/ quantity==1 input, and inputs after the ==1 match are never
+/ probed. Needs the tx inputs view, resolved-output value access,
+/ and a two-level symbol-key lookup with an arbitrary parameter key;
+/ none is attested on this surface.
+/
+/ The parameter pool_nft_cs has no locked destination: identity values
+/ are unsanctioned in source AND sidecar (KRD-12, SUB-PARAM-1;
+/ FAM-2 unchanged -- the FAM-2 0x literal spells key hashes, not
+/ parameter keys), the locked route has no params block, and pinning any
+/ concrete key would invent a deployment, so it remains a named contract
+/ parameter only. Its use in the two-level lookup would refuse KARD-E2821
+/ once reached.
+/
+/ Net acceptance relation: the checker refuses this module, so it
+/ deploys nothing and accepts nothing. The source's relation --
+/ accept iff every token name minted under the policy's own symbol
+/ is backed by a quantity-exactly-1 pool NFT of the same name in
+/ some spent input, probed in input order under strict dict
+/ subscripts (an entry-less input errors when reached; inputs after
+/ the first ==1 match are never probed) -- is preserved above as
+/ stated contract, neither weakened into a surrogate nor restated as
+/ a spending validator.
+imports:`PlutusV3;
+lpPolicy:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  minted_names: ctx`tx[`mint;`names];
+  backed: (+/ int[ctx`tx[`inputs;`value] = pool_nft_cs]) >= 1;
+  ok: backed;
+  require["lp minting policy: LP-MINTED-NAMES LP-POOL-NFT"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[lpPolicy];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

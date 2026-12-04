@@ -1,0 +1,21 @@
+3d8909e099e4f0d1b57f05d83d049676fd8bde8f618b9c164eff910ed9931f09  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.cabol
+d46686c99d3568eb531aa6d36ad90ad2cbce8964f686f6abecb18320afe4d020  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/SOURCE.md
+3b63742c50db9edfa693a9fbd25c3988eb0f22dd125406971cf826fc239522a4  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/LIMITATIONS.md
+bfbdd94bf51969b912a911d94e3a2d41f769ef4ffe101fcdf73cbee528c3e47d  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/VERIFICATION.md
+3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Auction.hs
+fc3ae13dbdf601a4859a2ad785ebbd356ffb58b538a9d599ec0ddac4093b9f17  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs
+11949c454085d91dac687dd2cd127ed471400469db9b22c3ccebfb6a4317ec7d  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-contract/src/Plutus/Contract/StateMachine/ThreadToken.hs
+cd58f54f67bba54eb2980dffc3a5253535b1ec16b9fd37a3ea0a3165e4efc4f4  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-tx-constraints/src/Ledger/Tx/Constraints/OnChain/V2.hs
+fbe3b6d3d790748e5b9058395aa0d6a633caa4da575ef89e7230db57805aa57e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-script-utils/src/Plutus/Script/Utils/Ada.hs
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+ba7ea0dd7013cdad9edc83e4b1ea7d3775d3eb995a46b3bf51a3f88f203aa237  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol
+df710b9d4ac3ebec74c00c31edac4a48da21477a111c73db7432bbb3b97711a3  examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.cabol
+6a2d151d797a4d6ef164ac7ec020730d129a4f089d29ef66c688fc7f425de66c  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.cabol
+f9a6a00008af68cc596f7b50d10437e3913cb9619a000405c3ffa82b5f13ca1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+35d078cf83ceb065d233460184263a7a758f7bf69766a49ba62531d8785ee3a2  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.cabol
+64cd4f159c6a2208e947283df21ffac1cc742f4f8b90a64d0d59907d40d88a73  src/cps/transform.ml
+526e228b45674767fbe8aefafb75f34e8f2a93a0ade945ef23e0644fd94abfde  src/cps/transform_v3_helpers.ml
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md

@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index.js",
+  "sourceRoot": "../../../../../../",
+  "sources": ["SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/src/c1_map_rw.compact"],
+  "names": [],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAMA;;;;;;;;;;MAGA,AAAA,MAEC;;;;;cAFqB,GAAY;cAAE,GAAW;;;;;;;;;;;;;;;;;;;;;;;;;yCAAzB,GAAY,+BAAE,GAAW;;;;;;;mEAAzB,GAAY,EAAE,GAAW;;;OAE9C;MAED,AAAA,IAEC;;;;;cAFmB,GAAY;;;;;;;;;;;;;;;;;;yCAAZ,GAAY;;;;;;;iEAAZ,GAAY;;;OAE/B;;;;;;;;;;GARA;EADD;;;;;;;;;;;;;;;;;;;;;;;;;;;IAFA;;;;;;;;;;yEAA0C;;;;;;;GAGzC;EAED,AAAA,SAEC,4BAFqB,GAAY,EAAE,GAAW;IAC7C;;;;;;;;;;2HAAkB,GAAC;;;2HAAY,GAAC;;;wEAA/B;;GACF;EAED,AAAA,OAEC,4BAFmB,GAAY;mCACvB;;;;;;;;;;;;;;8HAAkB,GAAC;;;wGAAlB;GACT;;;;;;;;;;;;;;;;IAXD;;;;;uCAAA;;;;;;;;;;;;;;;;4GAA0C;;;;;;uCAA1C;;;;;;;;;;;;4GAA0C;;;;;;;;;;;;;;uCAA1C;;;;;;;;;;;;;;;4GAA0C;;;;;;;;;;;;;;uCAA1C;;;;;;;;;;;;;;;;;4GAA0C;;;;;;;;;KAAA;;;;;;;;;;"
+}

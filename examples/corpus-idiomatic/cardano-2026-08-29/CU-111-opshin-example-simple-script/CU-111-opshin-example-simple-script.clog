@@ -1,0 +1,217 @@
+% REWRITE (lane 94 r29 batch 3): adds the RequireBefore leg over tx_validity_end/2.
+% REWRITE (lane 94 r31 agent-b5named): deployment discipline for the
+% single-form rule. BE-PARAM-ARITY forces every sidecar to bind all three
+% deployed_* relations, so a three-live-form deployment accepts as
+% "signature OR after OR before" (r30 CROSS rows 18-21: unsigned spends
+% accepted against a single-form deployment - the B5 finding). Each
+% deployment therefore activates exactly one form and neutralizes the
+% other two with unreachable sentinels (shipped sidecars
+% rewrites/cu111_{sig,after,before}.params.json): the idle time leg takes
+% After = 2^64-1 (no validity lower bound reaches it) or Before = -2^63
+% (no validity upper bound reaches it), and a non-signature deployment
+% binds the signature key to the dead key 00*28 (no private key exists
+% for it). r32: the Sig clause enforces the discipline in-clause
+% (sentinel guards), so the idle Sig binding can no longer fire under
+% an After/Before deployment. The unit policy text is unchanged; only
+% this header records the discipline.
+% unit-id: CU-111-opshin-example-simple-script
+% corpus-row: CC-0111
+% source-repo: OpShin/opshin
+% source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+% source-path: examples/smart_contracts/simple_script.py
+% source-sha256: 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c
+% license: MIT
+% purpose: any
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-111-cardalog
+% reviewer: queued
+%
+% Simple script (source simple_script.py): a Plutus re-implementation of
+% Cardano native "simple" scripts. The policy tree is NOT on-chain data:
+% Script = RequireSignature | RequireAllOf | RequireAnyOf | RequireMOf |
+% RequireBefore | RequireAfter (source lines 5-51) is a contract parameter
+% bound at build time ("the script is a contract parameter", source line
+% 112; opshin __main__.py:210,234 - PlutusV3 validators take one on-chain
+% ScriptContext argument, everything before it is a build parameter). The
+% validator accepts iff validate_script(script,
+% context.transaction.signatories, context.transaction.validity_range)
+% holds (source lines 113-116).
+%
+% Purpose: opshin builds at this commit record Purpose.any
+% (__main__.py:426, builder.py:26-33); the source's own note is to compile
+% with --force-three-params to "fully emulate simple script behaviour"
+% (source line 111) - native scripts attach to any purpose. The head
+% therefore leaves the ScriptInfo a checked named ignore _ScriptInfo (the
+% CU-201 pattern): script_context/3 still validates the position
+% completely (LD-D1), and a purpose-agnostic head is exact here - the
+% source gate is every purpose, so unlike CU-201 nothing is widened and
+% the purpose is never swapped to spending_script. The redeemer is never
+% read (the source touches only signatories and validity_range), so it
+% rides as _Redeemer (CLG-04, CLG-05). No datum module is imported: the
+% source declares no spent datum (CU-201 skeleton note).
+%
+% Validator parameter: the locked surface has no validator-parameter
+% syntax, so the deployment registers its parameter by extending the
+% deployment relations below (CLG-19.3, CU-019 factory_owner pattern:
+% values fixed at deployment, no hex literals fabricated). The source
+% parameter is one Script tree, so each deployment activates exactly one
+% clause family and neutralizes the other two per the header discipline
+% (r31 rewrite): a three-live-form sidecar is NOT a deployment of this
+% unit - it accepts unsigned spends no single-form deployment accepts.
+%
+% Leg mapping (CLG-17 posture ladder, rung (a) where expressible):
+% - RequireSignature(h) (source lines 60-61): h in signatories is the
+%   imported tx_signer/2 relation (CLG-06); h is typed payment_key_hash
+%   (source line 8: "either a PubKeyHash or a VerificationKeyHash";
+%   CU-112 typing precedent). Deployment extends
+%   deployed_require_signature/1 (in/semidet signer test, LD-D3).
+% - RequireAfter(t) (source lines 93-105): lower-bound check. The closed
+%   arm is exact: tx_validity_start/2 yields the closed lower bound
+%   (an open bound L normalizes to L + 1, LD-D1) and From >= t is the
+%   source's closed spelling (source line 99); a strict From > t is NOT
+%   the fix - it would falsely reject closed@t, which the source accepts
+%   (CU-112 reasoning; CLG-16 keeps opshin's inclusive family on >=).
+%   r32: exact on both arms via after_lower_ok/2 (closed L: L >= t,
+%   source line 99; open L: L > t, source lines 99-100). A +inf lower
+%   bound accepts in the source (lines 102-103) but matches no helper
+%   clause (LD-D1), so it rejects here (disclosed narrowing, as
+%   before); a -inf lower bound rejects in both (source lines
+%   104-105 vs no match). Deployment extends
+%   deployed_require_after/1 (out/semidet: it produces the deployed
+%   timestamp for the grounded comparison, LD-D3/CLG-07).
+% - RequireBefore(t) (source lines 80-92, r29 batch-3 rewrite): the
+%   validity UPPER bound with closed/open arms over tx_validity_end/2
+%   (upper_endpoint over the V3 range). r32: exact on both arms via
+%   before_upper_ok/2 (closed U: U <= t, source lines 84-85; open U:
+%   U < t, source lines 87-88, spelled T > B); +inf upper rejects in
+%   the source (lines 88-89: PosInf -> False) and matches no helper
+%   clause here too - match; -inf upper accepts in the source
+%   (lines 90-91) but matches nothing here (disclosed, mirroring the
+%   After-leg +inf note). Deployment extends
+%   deployed_require_before/1 (out/semidet, CLG-07).
+% - RequireAllOf / RequireAnyOf / RequireMOf (source lines 62-79):
+%   recursion over the sub-script list with all/any and a
+%   count-of-recursive threshold - unrestricted recursion, list-of-
+%   scripts iteration and all/any are all outside the locked surface
+%   (CLG-15; the source itself dodges the recursive type at lines 57-58).
+%   No relations or clauses are fabricated for these legs (CU-201 "no
+%   dead fact" precedent): every nested-form deployment rejects
+%   (fail-closed, CLG-17(b)). This includes the empty-list corners:
+%   RequireAllOf([]) and RequireMOf(0, _) accept in the source and
+%   reject here, within the same strictly-weaker disclosure.
+% Net acceptance relation (CLG-17, r32 rewrite, per single-form deployment):
+% RequireSignature deployments accept exactly when the source does (the
+% r31 dead-key class is closed: the Sig clause carries sentinel guards
+% confining it to the Sig-form sidecar, so a deadkey-signed After/Before
+% transaction no longer accepts through the idle binding);
+% RequireAfter deployments are exact on finite bounds and reject the
+% +inf-lower class the source accepts (disclosed narrowing);
+% RequireBefore deployments are exact on finite bounds and reject the
+% -inf-upper class the source accepts (disclosed narrowing);
+% RequireAllOf / RequireAnyOf /
+% RequireMOf deployments are strictly weaker (fail-closed reject-all where
+% the source conditionally accepts - disclosed). A three-live-form sidecar
+% is outside this relation (see header). The assert messages (source
+% lines 107, 116) are off-chain error strings with no on-chain counterpart
+% (CU-112 precedent); the failing check rejects as ordinary clause failure
+% (LD-D1).
+% The three entry clauses are the CLG-08 alternative-clause branching
+% with the discriminator in the body: which parameter form deployment
+% registered decides which clause can succeed (the Sig clause
+% additionally re-checks the time-leg sentinels, r32). Locked-form artifact:
+% accepted-pending-route per A6 - the locked fixture itself fails today's
+% check route (style guide Read-first 1; HARNESS.md baseline 2026-09-22,
+% exit 1 CLOG-LC2-E-PARSE).
+
+:- module(cu111_opshin_example_simple_script, [validate_script/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(validate_script/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Deployment relations (CLG-19.3, CU-019 pattern): declared here,
+% clause-less in the artifact; deployment extends exactly one of them
+% with the applied parameter's value. deployed_require_signature/1 is a
+% signer test over the deployed key, so it consumes a key: in and semidet
+% (LD-D3). deployed_require_after/1 produces the deployed timestamp for
+% the comparison, so it is out; the parameter is a single value, so
+% semidet (LD-D3).
+:- param(deployed_require_signature/1).
+:- argument(deployed_require_signature/1, 1, payment_key_hash, in).
+:- param(deployed_require_after/1).
+:- argument(deployed_require_after/1, 1, integer, out).
+
+% r9 (lane 91, :- param): both deployment relations are bound at deployment;
+% their values arrive from the deployment sidecar (SUB-PARAM-1) — no
+% literals are fabricated in source (CLG-19.3). The guarded legs enforce
+% the applied key and timestamp.
+
+% Raw-bound time checks (r32 rewrite of the r31 normalized reads; the
+% CU-214 recover_lower_bound precedent): the source compares the RAW
+% bound against the deployed timestamp (RequireAfter: closed L accepts
+% iff L >= t, open L iff L > t, source :98-101; RequireBefore: closed
+% U accepts iff U <= t, open U iff U < t, source :84-88), while
+% tx_validity_start/2 maps open L to L + 1 and tx_validity_end/2 maps
+% open U to U - 1 (the r31 1 ms slack on each leg). Matching the
+% closed/opened flag closes the slack exactly; infinite bounds match
+% no helper clause and fail fail-closed (LD-D1), which agrees with
+% the source on +inf-upper and -inf-lower and leaves the +inf-lower
+% and -inf-upper narrowings disclosed as before.
+:- predicate(after_lower_ok/2).
+:- argument(after_lower_ok/2, 1, validity_range, in).
+:- argument(after_lower_ok/2, 2, integer, in).
+:- determinism(after_lower_ok/2, semidet).
+:- predicate(before_upper_ok/2).
+:- argument(before_upper_ok/2, 1, validity_range, in).
+:- argument(before_upper_ok/2, 2, integer, in).
+:- determinism(before_upper_ok/2, semidet).
+
+after_lower_ok(interval(bound(finite(B), closed), _), T) :- B >= T.
+after_lower_ok(interval(bound(finite(B), opened), _), T) :- B > T.
+before_upper_ok(interval(_, bound(finite(B), closed)), T) :- B <= T.
+before_upper_ok(interval(_, bound(finite(B), opened)), T) :- T > B.
+
+% RequireSignature(h) (source lines 60-61): the deployed key must sign.
+% tx_signer/2 binds Required first so the in-mode deployment test is
+% called grounded (LD-D3), as CU-019 does for factory_owner/1. The
+% sentinel guards (r32) confine this clause to the single-form Sig
+% deployment: the idle time legs bind After = 2^64-1 (no validity
+% lower bound reaches it) and Before = -2^63, so demanding
+% IdleAfter >= 2^64-1 and IdleBefore <= 0 passes exactly the Sig-form
+% sidecar and fails the After/Before-form sidecars (whose live legs
+% bind 1000/2000). Without the guards a deadkey-signed After/Before
+% transaction accepts through the idle Sig binding - the r31
+% dead-key over-accept class, now closed.
+validate_script(
+    script_context(TxInfo, _Redeemer, _ScriptInfo)
+) :-
+    tx_signer(TxInfo, Required),
+    deployed_require_signature(Required),
+    deployed_require_after(IdleAfter),
+    IdleAfter >= 18446744073709551615,
+    deployed_require_before(IdleBefore),
+    IdleBefore <= 0.
+
+% RequireAfter(t) (source lines 93-105): the raw validity lower bound
+% clears the deployed timestamp per the flag (after_lower_ok/2);
+% comparison only after both sides are ground (CLG-07). Exact on
+% closed and open arms; the +inf-lower deviation is disclosed in the
+% header.
+validate_script(
+    script_context(TxInfo, _Redeemer, _ScriptInfo)
+) :-
+    tx_info_range(TxInfo, Range),
+    deployed_require_after(Before),
+    after_lower_ok(Range, Before).
+
+:- param(deployed_require_before/1).
+:- argument(deployed_require_before/1, 1, integer, out).
+
+validate_script(
+    script_context(TxInfo, _Redeemer, _ScriptInfo)
+) :-
+    tx_info_range(TxInfo, Range),
+    deployed_require_before(Bound),
+    before_upper_ok(Range, Bound).

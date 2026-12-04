@@ -1,0 +1,542 @@
+{
+  "format": "cabol-midnight-independent-source-eligibility-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewedCommit": "865ffbd99ea9a70120b731015843c5ab4adb9c59",
+  "remediationCommit": "64fd0b94ebf0ce4f69a7a2ce1d506268d6fd1fd7",
+  "branch": "midnight/product-review-source-20261003",
+  "reviewer": {
+    "agent": "/root/review_source_eligibility",
+    "provider": "gpt-6-astra",
+    "reasoningEffort": "xhigh",
+    "context": "fresh fork, no author context",
+    "provenance": "Controller confirmed explicit gpt-6-astra / xhigh / fork-none dispatch metadata during this review. Reviewer did not author the fix. No nested agents or fallback provider dispatch."
+  },
+  "verdict": "ACCEPT",
+  "releaseAcceptance": false,
+  "summary": "INTEGRATION-01 is resolved in the reviewed source. Offline checking and ordinary product compilation apply the same minor-0 native candidate selector used by lifecycle compilation to every structurally provable circuit. Unsupported cross-target working-state merges return located canonical INPUT/2 before profile loading and tool execution. Pure and witness-runtime circuits, including mixed programs, remain local and key-free. The explicit legacy trust gate remains fail-closed.",
+  "scope": {
+    "changedFiles": [
+      "src/midnight_product_commands.ml",
+      "test/midnight_product/cli/test_product_source.ml",
+      "scripts/test/midnight_product_cli.py"
+    ],
+    "supportingRead": [
+      "src/cabol.ml",
+      "src/midnight/direct_lifecycle.ml",
+      "src/midnight/direct_toolchain.ml",
+      "src/midnight/direct_executor_template.ml",
+      "src/midnight/direct_zkir_emit.ml",
+      "src/midnight/backend.ml",
+      "src/midnight/cli_summary.ml",
+      "test/midnight_product/cli/dune",
+      "examples/midnight/privacy_bulletin_board.cabol",
+      "test/midnight_product/fixtures/protocol-v1.json"
+    ],
+    "authorityRead": [
+      "User-supplied global AGENTS instructions",
+      "Repository AGENTS.md / CLAUDE.md",
+      "lode/STATE.md Midnight product section",
+      "lode/GAPS.md current Midnight entries",
+      "lode/ROADMAP.md status",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md offline check contract"
+    ],
+    "contextFiles": "No CONTEXT.md or additional nested AGENTS.md/CLAUDE.md was present along the repository-to-scoped-path ancestry; checked parent directories also had none.",
+    "method": "Read the remediation diff and supporting current source. Verify controller source bytes, available Dune implementation mirrors and copied test modules before exercising existing pinned binaries. Run only bounded sequential source/CLI tests and disposable offline probes. Write only this review dossier in the review worktree.",
+    "excluded": [
+      "INTEGRATION-02 runtime provenance remediation",
+      "Heavyweight/default/native/Nix builds",
+      "Actual key generation, proof-server execution, wallet access, network submissions and live outcomes",
+      "Installed closure qualification, whole-product or release acceptance",
+      "Source/test edits, commits, pushes, nested agents, secret/environment dumps"
+    ]
+  },
+  "sourcePins": {
+    "src/midnight_product_commands.ml": "78a36e5695e6282126af0ee43ba0ec3711798f3bc671025169fc5f664d526ac9",
+    "test/midnight_product/cli/test_product_source.ml": "3e665344c0a181952153d2acb36bb3c92a8d0bc4f17c7dfe27356c051c42952c",
+    "scripts/test/midnight_product_cli.py": "ab484a53de5001b0c5d595ca3cab13e6a8c7fa59f83fb2491ea189c6cebd7254",
+    "examples/midnight/privacy_bulletin_board.cabol": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+    "test/midnight_product/fixtures/protocol-v1.json": "1b04cab0f2ebb0cf6cc7bc3dfb6e2bc827d4561fe97e3d63807b9bdc0090a44b"
+  },
+  "binaryBinding": {
+    "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "controllerHeadAtComparison": "b2472ea659a22a4249d1839f114da5451c3be561",
+    "sourceAndFixtureFilesCompared": 642,
+    "sourceAndFixtureMismatches": [],
+    "availableImplementationMirrorsCompared": 274,
+    "implementationMirrorMismatches": [],
+    "sourceTestMirrorMatched": true,
+    "copiedTestModulesCompared": 12,
+    "copiedTestModuleMismatches": [],
+    "compilerSha256BeforeAndAfter": "deb644d5537c08756d77d570b390776d0417b36ffd68a7ca0926cf67bf9a28bd",
+    "sourceTestSha256BeforeAndAfter": "bac042b447ca1461c727d14501183dd775263fef43806654c567158e04a78c30",
+    "finalPinCheckUtc": "2026-10-03T05:27:35Z",
+    "qualification": "Existing incremental Dune binaries, not an independent rebuild. All 642 reviewed src files plus the chosen tests/fixtures matched the controller; all 274 available implementation mirrors matched. A broad 279-file mirror scan also found differences in generated src/parser/parser.conflicts and the unlinked runtime fixture test/midnight_product/fixtures/protocol-v1.json. Neither is linked implementation source. The CLI command explicitly used the review worktree fixture and the source suite explicitly used the review worktree board."
+  },
+  "findings": [],
+  "resolvedFindings": [
+    {
+      "id": "INTEGRATION-01",
+      "status": "resolved-in-reviewed-source",
+      "evidence": [
+        "src/midnight_product_commands.ml:35 filters only provable circuits; :41 uses official_text_json ~ir_minor:0; :44 uses official_ir_source_candidate_file_rows, the selector reused by Direct_lifecycle.compile through official_ir_source_candidate_files.",
+        "Direct_toolchain.profile_of_json rejects any product profile whose IR minor is not 0 (src/midnight/direct_toolchain.ml:44). There is no profile/native minor disagreement introduced by the explicit source check.",
+        "Direct_executor_template.validate requires unique, complete circuit/entry/boundary compact names (src/midnight/direct_executor_template.ml:127). Emitter rows are derived once from the same IR circuits. Membership coverage for every provable circuit therefore checks the needed eligible candidate set; pure/witness-only candidate absence does not reject valid local circuits.",
+        "src/midnight_product_commands.ml:63 emits the circuit source span and specific blocker with the audit prefix removed, followed by fail INPUT. Product compile calls lowered before Midnight_product_config.load and toolchain resolution (:219 onward).",
+        "The negative exact prior source returns INPUT/2 at blocked.cabol:24:0. The positive independent-assignment control checks successfully and reaches ENVIRONMENT/4 for a missing compile profile, showing the ordering distinction.",
+        "Pure and witness-runtime cross-target merge controls and mixed programs with a supported provable circuit pass source checks with empty requiredAssets on local circuits. A witness-runtime bundle compiles with no key or native IR files.",
+        "Blocked compile targeting a previously valid pure bundle preserves the owned output symlink and all file digests, starts zero tool processes, and the preserved bundle passes a subsequent check.",
+        "Explicit legacy minor-0 probes keep blocked candidate=false and control candidate=true while both exit 1 with MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED. The legacy backend source still conjunctively requires serializer promotion, key lifecycle, verified proof-runner status and digest completeness (src/midnight/backend.ml:16756)."
+      ]
+    }
+  ],
+  "redReproduction": {
+    "provenance": "Historical red evidence is read-only from the prior fresh integration review; it was not rerun using an old binary in this review.",
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-1.json",
+    "sha256": "f960ff123bccc72aa8dc04a5454bfeb754203c2560dde4d7e5db04b6db41b811",
+    "reviewedCommit": "3f4e054dd930ec1de481a0e7f41c9ea00981d316",
+    "finding": "INTEGRATION-01",
+    "previousCompilerSha256": "ec02e3e845c834375839d37036dd70b66e7068d123b041a84eda955a39f5e057",
+    "previousObserved": {
+      "blockedCheck": {
+        "exitCode": 0,
+        "sourceChecked": true,
+        "circuitClass": "provable"
+      },
+      "controlCheck": {
+        "exitCode": 0,
+        "sourceChecked": true,
+        "circuitClass": "provable"
+      },
+      "blockedNativeMinor0": {
+        "ready": false,
+        "blockers": [
+          "official-irsource-source-mutable-branch-state-merge-not-lowered"
+        ]
+      },
+      "controlNativeMinor0": {
+        "ready": true,
+        "blockers": []
+      },
+      "blockedProductCompile": {
+        "exitCode": 4,
+        "errorCode": "MIDNIGHT-PRODUCT-ENVIRONMENT",
+        "outputPublished": false
+      }
+    },
+    "currentReproduction": "The retained matrix below consumes the exact prior failingSource and pairedControlSource from that pinned raw review, confirms the same current emitter eligibility split at minor 0, and verifies the corrected public check/compile results.",
+    "caveat": "The prior compiler binary was not reconstructed. The available main-checkout binary had a different SHA and was not used as old-code evidence."
+  },
+  "verification": [
+    {
+      "check": "Sequential source OUnit suite",
+      "command": [
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/test/midnight_product/cli/test_product_source.exe",
+        "-runner",
+        "sequential"
+      ],
+      "environment": "Fresh explicit subprocess environment: PATH plus OCAMLPATH/CAML_LD_LIBRARY_PATH if present, OUNIT_RUNNER=sequential, CABOL_BOARD_SOURCE=/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-source-20261003/examples/midnight/privacy_bulletin_board.cabol. No environment values were dumped.",
+      "cwd": "Disposable temporary directory removed after completion",
+      "timeoutSeconds": 60,
+      "durationSeconds": 0.112,
+      "exitCode": 0,
+      "stdout": "......\nRan: 6 tests in: 0.07 seconds.\nOK\n",
+      "stderrEvidence": "Expected missing-file/parser errors and located MIDNIGHT-SOURCE-UNSUPPORTED for the negative working-state merge.",
+      "result": "PASS 6/6"
+    },
+    {
+      "check": "Unchanged full public CLI regression script",
+      "command": [
+        "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-source-20261003/scripts/test/midnight_product_cli.py",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-source-20261003/examples/midnight/privacy_bulletin_board.cabol",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-source-20261003/test/midnight_product/fixtures/protocol-v1.json"
+      ],
+      "environment": "Same fresh explicit parent environment as the source suite without CABOL_BOARD_SOURCE; script child environments contain PATH, plus only explicitly constructed synthetic HOME/legacy-runner variables for named tests.",
+      "cwd": "Disposable temporary directory removed after completion",
+      "timeoutSeconds": 180,
+      "childTimeoutSeconds": 20,
+      "durationSeconds": 3.128,
+      "exitCode": 0,
+      "stdout": "product CLI: offline checks, fixed errors, literal paths, legacy parse, compile deadline and cleanup passed\n",
+      "stderr": "",
+      "result": "PASS; existing deadlines and cleanup assertions unchanged"
+    },
+    {
+      "check": "Independent 15-command public source/compile/legacy matrix",
+      "parentTimeoutSeconds": 180,
+      "subprocessTimeoutSeconds": 20,
+      "environment": "Exactly PATH=/usr/bin:/bin; explicit CABOL_MIDNIGHT_IR_MINOR=0 only for legacy probes. Synthetic profile, state directory and recording fake tool live in one disposable temporary directory.",
+      "result": "PASS",
+      "observation": "The recording fake tool is identified test instrumentation and cannot generate native assets. No SDK/runtime, witness callback, wallet, real tool, proof, or network operation was invoked.",
+      "command": "python3 - <<'PY'\nimport hashlib,json,os,signal,subprocess,tempfile,time\nfrom pathlib import Path\nsignal.alarm(180)\nreview=Path.cwd()\nctrl=Path('/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003')\nbinary=ctrl/'_build/default/src/cabol.exe'\nold=json.loads((ctrl/'lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-1.json').read_text())\nfinding=next(f for f in old['findings'] if f['id']=='INTEGRATION-01')\nblocked=finding['reproduction']['failingSource']\ncontrol=finding['reproduction']['pairedControlSource']\npure=blocked.replace('LEDGER-STORAGE SECTION.\\n01 COUNTER PIC 9 VALUE 0.\\n','').replace('MOVE RESULT-A TO COUNTER WITH DISCLOSURE.\\n    EXIT-CIRCUIT.','GOBACK RETURNING RESULT-A.')\nwitness=pure.replace('LINKAGE SECTION.','WITNESS-STORAGE SECTION.\\n01 LOCAL-VALUE PIC 9.\\nLINKAGE SECTION.').replace('    EVALUATE MODE-IN','    CALL \"GET-LOCAL-WITNESS\" RETURNING LOCAL-VALUE.\\n    EVALUATE MODE-IN')\nend='END CONTRACT EVALUATE-CROSS-TARGET-WORKING-MERGE.'\nmixed=blocked.replace('MOVE RESULT-A TO COUNTER WITH DISCLOSURE.\\n    EXIT-CIRCUIT.','GOBACK RETURNING RESULT-A.').replace(end,'ENTRY-POINT SET-COUNTER USING THEN-VALUE.\\n    MOVE THEN-VALUE TO COUNTER WITH DISCLOSURE.\\n    EXIT-CIRCUIT.\\n'+end)\nmixed_witness=mixed.replace('LINKAGE SECTION.','WITNESS-STORAGE SECTION.\\n01 LOCAL-VALUE PIC 9.\\nLINKAGE SECTION.').replace('    EVALUATE MODE-IN','    CALL \"GET-LOCAL-WITNESS\" RETURNING LOCAL-VALUE.\\n    EVALUATE MODE-IN')\nenv={'PATH':'/usr/bin:/bin'}\nresults=[]\nwith tempfile.TemporaryDirectory(prefix='cabol-source-eligibility-review-') as tmp:\n root=Path(tmp)\n sources={}\n for name,content in [('blocked',blocked),('control',control),('pure',pure),('witness',witness),('mixed',mixed),('mixed_witness',mixed_witness)]:\n  p=root/(name+'.cabol');p.write_text(content);sources[name]=p\n def run(label,args,expected,more_env=None):\n  start=time.monotonic()\n  cp=subprocess.run([str(binary),*map(str,args)],env=env|(more_env or {}),cwd=root,capture_output=True,text=True,timeout=20)\n  row={'label':label,'command':[str(binary),*map(str,args)],'timeoutSeconds':20,'elapsedSeconds':round(time.monotonic()-start,3),'exitCode':cp.returncode,'stdout':cp.stdout,'stderr':cp.stderr}\n  results.append(row)\n  assert cp.returncode==expected,row\n  return cp,row\n for name in sources:\n  cp,row=run(name+' source check',['check',sources[name],'--profile',root/'missing-profile.json','--json'],2 if name=='blocked' else 0)\n  value=json.loads(cp.stdout)\n  if name=='blocked':\n   assert value['error']['code']=='MIDNIGHT-PRODUCT-INPUT'\n   assert str(sources[name])+':'+str(blocked.splitlines().index('ENTRY-POINT RUN USING MODE-IN THEN-VALUE ELSE-VALUE.')+1)+':0: error: [MIDNIGHT-SOURCE-UNSUPPORTED]' in cp.stderr, row\n   assert 'source-mutable-branch-state-merge-not-lowered' in cp.stderr and 'official' not in cp.stderr\n  else:\n   assert value['sourceChecked'] and not value['artifactReady'] and value['proofVerified']=='not-requested'\n   classes=[c['class'] for c in value['circuits']]\n   expect={'control':['provable'],'pure':['pure'],'witness':['witness-runtime'],'mixed':['pure','provable'],'mixed_witness':['witness-runtime','provable']}[name]\n   assert classes==expect,row\n   for c in value['circuits']:\n    if c['class']!='provable':assert c['requiredAssets']==[]\n for name in ['blocked','control']:\n  cp,row=run(name+' compile missing profile',['compile',sources[name],'-o',root/(name+'-output'),'--profile',root/'missing-profile.json','--json'],2 if name=='blocked' else 4)\n  assert json.loads(cp.stdout)['error']['code']==('MIDNIGHT-PRODUCT-INPUT' if name=='blocked' else 'MIDNIGHT-PRODUCT-ENVIRONMENT')\n  assert not (root/(name+'-output')).exists()\n # A known synthetic tool records every process start and can never make native assets.\n tool=root/'fake-tool';invocations=root/'invocations'\n tool.write_text('#!/bin/sh\\nprintf \"%s\\\\n\" \"$*\" >> \"'+str(invocations)+'\"\\nif [ \"$1\" = --version ]; then printf \"midnight-zkir 2.1.0\\\\n\"; else exit 86; fi\\n')\n tool.chmod(0o700)\n profile=json.loads((review/'test/midnight_product/fixtures/protocol-v1.json').read_text())['profile']\n profile['zkir']['path']=str(tool);profile['zkir']['sha256']=hashlib.sha256(tool.read_bytes()).hexdigest()\n profilepath=root/'profile.json';profilepath.write_text(json.dumps(profile))\n output=root/'previous-bundle'\n cp,row=run('compile valid pure prior bundle',['compile',sources['pure'],'-o',output,'--profile',profilepath,'--state-dir',root/'state','--json'],0)\n assert not json.loads(cp.stdout)['deploymentReady']\n cp,row=run('check valid prior bundle',['check',output,'--json'],0)\n def snapshot():\n  return {'symlink':os.readlink(output),'files':{str(p.relative_to(output)):hashlib.sha256(p.read_bytes()).hexdigest() for p in output.rglob('*') if p.is_file()}}\n before=snapshot();calls_before=invocations.read_text() if invocations.exists() else ''\n cp,row=run('blocked compile preserves valid bundle',['compile',sources['blocked'],'-o',output,'--profile',profilepath,'--state-dir',root/'state','--json'],2)\n assert json.loads(cp.stdout)['error']['code']=='MIDNIGHT-PRODUCT-INPUT'\n assert snapshot()==before\n assert (invocations.read_text() if invocations.exists() else '')==calls_before\n row['priorBundlePreserved']=True;row['newToolInvocations']=0\n cp,row=run('check preserved prior bundle',['check',output,'--json'],0)\n cp,row=run('compile witness-runtime without native assets',['compile',sources['witness'],'-o',root/'witness-bundle','--profile',profilepath,'--state-dir',root/'state','--json'],0)\n assert json.loads(cp.stdout)['circuits'][0]['class']=='witness-runtime'\n assert list((root/'witness-bundle/keys').iterdir())==[] and list((root/'witness-bundle/zkir').iterdir())==[]\n row['nativeAssetCount']=0\n for name in ['blocked','control']:\n  out=root/('legacy-'+name)\n  cp,row=run('legacy minor0 '+name,['compile',sources[name],'--midnight-summary-json','-o',out],1,{'CABOL_MIDNIGHT_IR_MINOR':'0'})\n  # Keep selected semantic evidence; the complete emitted summaries are much larger.\n  summary=json.loads(cp.stdout)\n  text=json.loads((out/'contract.direct-zkir-official-text.json').read_text())\n  circuits=text['circuits']\n  row['stdoutSummaryKeys']=list(summary)\n  row['stdout']='<large legacy summary parsed; selected evidence below>'\n  row['nativeCandidates']=[{k:c[k] for k in ['compactName','officialIrSourceJsonCandidateReady','officialIrSourceJsonCandidateBlockers']} for c in circuits]\n  assert circuits[0]['officialIrSourceJsonCandidateReady']==(name=='control')\n  assert 'MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED' in cp.stderr, row\n print(json.dumps({'binarySha256':hashlib.sha256(binary.read_bytes()).hexdigest(),'sourceDigests':{k:hashlib.sha256(p.read_bytes()).hexdigest() for k,p in sources.items()},'results':results},indent=2))\n\nPY",
+      "output": {
+        "binarySha256": "deb644d5537c08756d77d570b390776d0417b36ffd68a7ca0926cf67bf9a28bd",
+        "sourceDigests": {
+          "blocked": "a65ab580d233f8e17f486a1d04e35e663b0b2a71f08ef28ab499d9a2eb659df2",
+          "control": "3dde5776028dd25ace585a7cd05293f66e8c1c97319890694dcd50d4e0aa7028",
+          "pure": "c1868c46a0b88e45dc89c64c451d63f8ef9844dc6aed2864dfff2ad4d4cb8064",
+          "witness": "c536c1255471891a0bdd63bf28bace0022c38b9cdfd98f9f8ee80858640e2eed",
+          "mixed": "1f406b6c9ae93e86e47ef649cd9ceb6e671c38b575edfca686472ec7247896f2",
+          "mixed_witness": "a5776bec1d304c04bfc71f6917e8727879d34d95c458ac1a96e8e6d925b51e6d"
+        },
+        "results": [
+          {
+            "label": "blocked source check",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "check",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/blocked.cabol",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/missing-profile.json",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.184,
+            "exitCode": 2,
+            "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+            "stderr": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/blocked.cabol:24:0: error: [MIDNIGHT-SOURCE-UNSUPPORTED] Circuit RUN cannot be lowered by direct-zkir: source-mutable-branch-state-merge-not-lowered\n"
+          },
+          {
+            "label": "control source check",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "check",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/control.cabol",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/missing-profile.json",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.035,
+            "exitCode": 0,
+            "stdout": "{\"format\":\"cabol-source-check\",\"version\":1,\"kind\":\"source\",\"target\":\"MIDNIGHT-ZKIR-V1\",\"sourceChecked\":true,\"compileSucceeded\":false,\"artifactReady\":false,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"RUN\",\"compactName\":\"run\",\"class\":\"provable\",\"requiredAssets\":[\"zkir/run.bzkir\",\"keys/run.prover\",\"keys/run.verifier\"]}]}\n",
+            "stderr": ""
+          },
+          {
+            "label": "pure source check",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "check",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/pure.cabol",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/missing-profile.json",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.03,
+            "exitCode": 0,
+            "stdout": "{\"format\":\"cabol-source-check\",\"version\":1,\"kind\":\"source\",\"target\":\"MIDNIGHT-ZKIR-V1\",\"sourceChecked\":true,\"compileSucceeded\":false,\"artifactReady\":false,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"RUN\",\"compactName\":\"run\",\"class\":\"pure\",\"requiredAssets\":[]}]}\n",
+            "stderr": ""
+          },
+          {
+            "label": "witness source check",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "check",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/witness.cabol",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/missing-profile.json",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.041,
+            "exitCode": 0,
+            "stdout": "{\"format\":\"cabol-source-check\",\"version\":1,\"kind\":\"source\",\"target\":\"MIDNIGHT-ZKIR-V1\",\"sourceChecked\":true,\"compileSucceeded\":false,\"artifactReady\":false,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"RUN\",\"compactName\":\"run\",\"class\":\"witness-runtime\",\"requiredAssets\":[]}]}\n",
+            "stderr": ""
+          },
+          {
+            "label": "mixed source check",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "check",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/mixed.cabol",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/missing-profile.json",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.041,
+            "exitCode": 0,
+            "stdout": "{\"format\":\"cabol-source-check\",\"version\":1,\"kind\":\"source\",\"target\":\"MIDNIGHT-ZKIR-V1\",\"sourceChecked\":true,\"compileSucceeded\":false,\"artifactReady\":false,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"RUN\",\"compactName\":\"run\",\"class\":\"pure\",\"requiredAssets\":[]},{\"sourceName\":\"SET-COUNTER\",\"compactName\":\"set_counter\",\"class\":\"provable\",\"requiredAssets\":[\"zkir/set_counter.bzkir\",\"keys/set_counter.prover\",\"keys/set_counter.verifier\"]}]}\n",
+            "stderr": ""
+          },
+          {
+            "label": "mixed_witness source check",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "check",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/mixed_witness.cabol",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/missing-profile.json",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.088,
+            "exitCode": 0,
+            "stdout": "{\"format\":\"cabol-source-check\",\"version\":1,\"kind\":\"source\",\"target\":\"MIDNIGHT-ZKIR-V1\",\"sourceChecked\":true,\"compileSucceeded\":false,\"artifactReady\":false,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"RUN\",\"compactName\":\"run\",\"class\":\"witness-runtime\",\"requiredAssets\":[]},{\"sourceName\":\"SET-COUNTER\",\"compactName\":\"set_counter\",\"class\":\"provable\",\"requiredAssets\":[\"zkir/set_counter.bzkir\",\"keys/set_counter.prover\",\"keys/set_counter.verifier\"]}]}\n",
+            "stderr": ""
+          },
+          {
+            "label": "blocked compile missing profile",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "compile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/blocked.cabol",
+              "-o",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/blocked-output",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/missing-profile.json",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.046,
+            "exitCode": 2,
+            "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+            "stderr": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/blocked.cabol:24:0: error: [MIDNIGHT-SOURCE-UNSUPPORTED] Circuit RUN cannot be lowered by direct-zkir: source-mutable-branch-state-merge-not-lowered\n"
+          },
+          {
+            "label": "control compile missing profile",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "compile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/control.cabol",
+              "-o",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/control-output",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/missing-profile.json",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.036,
+            "exitCode": 4,
+            "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-ENVIRONMENT\",\"message\":\"Runtime environment unavailable\",\"exitCode\":4}}\n",
+            "stderr": ""
+          },
+          {
+            "label": "compile valid pure prior bundle",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "compile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/pure.cabol",
+              "-o",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/previous-bundle",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/profile.json",
+              "--state-dir",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/state",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.083,
+            "exitCode": 0,
+            "stdout": "{\"format\":\"cabol-bundle-check\",\"version\":1,\"kind\":\"bundle\",\"packageDigest\":\"cb3510fd265727ca24923ab64edb932aa932e998bf760ca4a635be13b3adacb5\",\"compileSucceeded\":true,\"artifactReady\":true,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"RUN\",\"compactName\":\"run\",\"class\":\"pure\",\"requiredAssets\":[]}]}\n",
+            "stderr": ""
+          },
+          {
+            "label": "check valid prior bundle",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "check",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/previous-bundle",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.077,
+            "exitCode": 0,
+            "stdout": "{\"format\":\"cabol-bundle-check\",\"version\":1,\"kind\":\"bundle\",\"packageDigest\":\"cb3510fd265727ca24923ab64edb932aa932e998bf760ca4a635be13b3adacb5\",\"compileSucceeded\":true,\"artifactReady\":true,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"RUN\",\"compactName\":\"run\",\"class\":\"pure\",\"requiredAssets\":[]}]}\n",
+            "stderr": ""
+          },
+          {
+            "label": "blocked compile preserves valid bundle",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "compile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/blocked.cabol",
+              "-o",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/previous-bundle",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/profile.json",
+              "--state-dir",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/state",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.058,
+            "exitCode": 2,
+            "stdout": "{\"format\":\"cabol-midnight-product-result\",\"version\":1,\"ok\":false,\"error\":{\"code\":\"MIDNIGHT-PRODUCT-INPUT\",\"message\":\"Invalid runtime input\",\"exitCode\":2}}\n",
+            "stderr": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/blocked.cabol:24:0: error: [MIDNIGHT-SOURCE-UNSUPPORTED] Circuit RUN cannot be lowered by direct-zkir: source-mutable-branch-state-merge-not-lowered\n",
+            "priorBundlePreserved": true,
+            "newToolInvocations": 0
+          },
+          {
+            "label": "check preserved prior bundle",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "check",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/previous-bundle",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.131,
+            "exitCode": 0,
+            "stdout": "{\"format\":\"cabol-bundle-check\",\"version\":1,\"kind\":\"bundle\",\"packageDigest\":\"cb3510fd265727ca24923ab64edb932aa932e998bf760ca4a635be13b3adacb5\",\"compileSucceeded\":true,\"artifactReady\":true,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"RUN\",\"compactName\":\"run\",\"class\":\"pure\",\"requiredAssets\":[]}]}\n",
+            "stderr": ""
+          },
+          {
+            "label": "compile witness-runtime without native assets",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "compile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/witness.cabol",
+              "-o",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/witness-bundle",
+              "--profile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/profile.json",
+              "--state-dir",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/state",
+              "--json"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.093,
+            "exitCode": 0,
+            "stdout": "{\"format\":\"cabol-bundle-check\",\"version\":1,\"kind\":\"bundle\",\"packageDigest\":\"88d246e5f33b9283498e0b60fd5b13a22a0b83c32f68a1d08b07b515f44bc873\",\"compileSucceeded\":true,\"artifactReady\":true,\"deploymentReady\":false,\"proofVerified\":\"not-requested\",\"chainOutcome\":\"not-requested\",\"circuits\":[{\"sourceName\":\"RUN\",\"compactName\":\"run\",\"class\":\"witness-runtime\",\"requiredAssets\":[]}]}\n",
+            "stderr": "",
+            "nativeAssetCount": 0
+          },
+          {
+            "label": "legacy minor0 blocked",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "compile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/blocked.cabol",
+              "--midnight-summary-json",
+              "-o",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/legacy-blocked"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.549,
+            "exitCode": 1,
+            "stdout": "<large legacy summary parsed; selected evidence below>",
+            "stderr": "info: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY] official-direct-zkir is selected. Supported subset: transcript-path circuits proven through proof-server 8.0.3 (Lane S/G4 evidence); legacy-path carve-outs for map inserts and index-access-over-transcript; map membership (MZK-K, upstream-blocked) and R7 unrolled loops (CURRENT-LIMITATIONS §6) stay open.\nerror: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED] official-direct-zkir was requested but the serializer/key/proof-runner gate chain did not fully pass; CABOL produced no trusted official ZKIR artifacts for this compile.\nWrote Midnight artifacts /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/legacy-blocked\n",
+            "stdoutSummaryKeys": [
+              "format",
+              "version",
+              "target",
+              "contract",
+              "outputDir",
+              "backendMode",
+              "backendModeStatus",
+              "effectiveBackendMode",
+              "officialZkir",
+              "rawZkirEmitted",
+              "proofSurface",
+              "diagnostics",
+              "artifactNavigation",
+              "artifactStatus",
+              "officialDirectBackendReadiness",
+              "officialDirectTextArtifact",
+              "officialDirectText",
+              "officialDirectProofArtifacts",
+              "proofFileDiscovery",
+              "artifactStalenessSummary",
+              "officialDirectProofRunnerReplay",
+              "officialDirectProofRunnerMachine",
+              "directZkirComparisonStatus",
+              "directZkirHandoffStatus",
+              "officialTextCandidateFileStatus",
+              "officialIrSourceCandidateFileStatus",
+              "rawTextCandidateFileStatus",
+              "rawPreviewFileStatus",
+              "rawEncoderFileStatus",
+              "rawArtifactFileStatus",
+              "officialProofCircuitArtifacts",
+              "redactionPolicy"
+            ],
+            "nativeCandidates": [
+              {
+                "compactName": "run",
+                "officialIrSourceJsonCandidateReady": false,
+                "officialIrSourceJsonCandidateBlockers": [
+                  "official-irsource-source-mutable-branch-state-merge-not-lowered"
+                ]
+              }
+            ]
+          },
+          {
+            "label": "legacy minor0 control",
+            "command": [
+              "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+              "compile",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/control.cabol",
+              "--midnight-summary-json",
+              "-o",
+              "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/legacy-control"
+            ],
+            "timeoutSeconds": 20,
+            "elapsedSeconds": 0.544,
+            "exitCode": 1,
+            "stdout": "<large legacy summary parsed; selected evidence below>",
+            "stderr": "info: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY] official-direct-zkir is selected. Supported subset: transcript-path circuits proven through proof-server 8.0.3 (Lane S/G4 evidence); legacy-path carve-outs for map inserts and index-access-over-transcript; map membership (MZK-K, upstream-blocked) and R7 unrolled loops (CURRENT-LIMITATIONS §6) stay open.\nerror: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED] official-direct-zkir was requested but the serializer/key/proof-runner gate chain did not fully pass; CABOL produced no trusted official ZKIR artifacts for this compile.\nWrote Midnight artifacts /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/cabol-source-eligibility-review-oevsmy13/legacy-control\n",
+            "stdoutSummaryKeys": [
+              "format",
+              "version",
+              "target",
+              "contract",
+              "outputDir",
+              "backendMode",
+              "backendModeStatus",
+              "effectiveBackendMode",
+              "officialZkir",
+              "rawZkirEmitted",
+              "proofSurface",
+              "diagnostics",
+              "artifactNavigation",
+              "artifactStatus",
+              "officialDirectBackendReadiness",
+              "officialDirectTextArtifact",
+              "officialDirectText",
+              "officialDirectProofArtifacts",
+              "proofFileDiscovery",
+              "artifactStalenessSummary",
+              "officialDirectProofRunnerReplay",
+              "officialDirectProofRunnerMachine",
+              "directZkirComparisonStatus",
+              "directZkirHandoffStatus",
+              "officialTextCandidateFileStatus",
+              "officialIrSourceCandidateFileStatus",
+              "rawTextCandidateFileStatus",
+              "rawPreviewFileStatus",
+              "rawEncoderFileStatus",
+              "rawArtifactFileStatus",
+              "officialProofCircuitArtifacts",
+              "redactionPolicy"
+            ],
+            "nativeCandidates": [
+              {
+                "compactName": "run",
+                "officialIrSourceJsonCandidateReady": true,
+                "officialIrSourceJsonCandidateBlockers": []
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "executionNotes": [
+    "No make/build target was run because the task explicitly authorized the existing pinned binaries and held heavyweight/native builds under host load. The small executable and Python gate commands are recorded above.",
+    "The first custom probe attempt stopped at an incorrect reviewer hard-coded source line 25; the fixture's entrypoint is line 24. The probe now derives the expected line from the exact source.",
+    "The second custom probe attempt passed source, compile, preservation, and local-circuit controls but stopped on an incorrect reviewer guess of the legacy error identifier. Reading backend.ml established the exact existing MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED identifier. The third retained run passed all 15 commands. No repository test or assertion was changed.",
+    "Both unsuccessful temporary probe attempts cleaned their temporary directories. They are not counted as passing verification.",
+    "Source/test files remained unchanged. No commit or push was made. This JSON is the sole repository write."
+  ],
+  "remainingQualification": [
+    "This ACCEPT resolves the source eligibility remediation only. It does not accept the concurrent runtime provenance fix or the whole integration.",
+    "Final installed/default/native Nix closure, outside-checkout gates, real proof and serial live-chain product cycles remain controller-scheduled and unqualified here.",
+    "No successful provable native bundle was generated in this review. The preserved prior bundle and local witness bundle are genuine locally checked pure/witness artifacts without proving assets.",
+    "The pre-remediation red result is attributed to the pinned prior review rather than represented as a new execution.",
+    "Committed tests cover the negative merge, positive native control and pure control. The added reviewer matrix supplies witness-runtime, mixed-program, valid-output-preservation, and legacy-fail-closed evidence as a reproducible script in this dossier."
+  ]
+}

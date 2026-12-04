@@ -1,0 +1,1303 @@
+[
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "()"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "()"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": 1,
+      "generalized": false,
+      "kind": "Constructor",
+      "nonconstants": 0,
+      "private": false,
+      "tag": {
+        "index": 0,
+        "kind": "Constant"
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "unit",
+        "uid": {
+          "kind": "Predef",
+          "name": "unit"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "::"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "::"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 2,
+      "constants": 1,
+      "generalized": false,
+      "kind": "Constructor",
+      "nonconstants": 1,
+      "private": false,
+      "tag": {
+        "index": 0,
+        "kind": "Block"
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "list",
+        "uid": {
+          "kind": "Predef",
+          "name": "list"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Assert_failure"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Assert_failure"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": false,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Assert_failure",
+          "uid": {
+            "kind": "Predef",
+            "name": "Assert_failure"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Continuation_already_taken"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Continuation_already_taken"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": true,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Continuation_already_taken",
+          "uid": {
+            "kind": "Predef",
+            "name": "Continuation_already_taken"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Division_by_zero"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Division_by_zero"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": true,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Division_by_zero",
+          "uid": {
+            "kind": "Predef",
+            "name": "Division_by_zero"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "End_of_file"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "End_of_file"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": true,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "End_of_file",
+          "uid": {
+            "kind": "Predef",
+            "name": "End_of_file"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Failure"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Failure"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": false,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Failure",
+          "uid": {
+            "kind": "Predef",
+            "name": "Failure"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Invalid_argument"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Invalid_argument"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": false,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Invalid_argument",
+          "uid": {
+            "kind": "Predef",
+            "name": "Invalid_argument"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Match_failure"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Match_failure"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": false,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Match_failure",
+          "uid": {
+            "kind": "Predef",
+            "name": "Match_failure"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "None"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "None"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": 1,
+      "generalized": false,
+      "kind": "Constructor",
+      "nonconstants": 1,
+      "private": false,
+      "tag": {
+        "index": 0,
+        "kind": "Constant"
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "option",
+        "uid": {
+          "kind": "Predef",
+          "name": "option"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Not_found"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Not_found"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": true,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Not_found",
+          "uid": {
+            "kind": "Predef",
+            "name": "Not_found"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Out_of_memory"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Out_of_memory"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": true,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Out_of_memory",
+          "uid": {
+            "kind": "Predef",
+            "name": "Out_of_memory"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Some"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Some"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "constants": 1,
+      "generalized": false,
+      "kind": "Constructor",
+      "nonconstants": 1,
+      "private": false,
+      "tag": {
+        "index": 0,
+        "kind": "Block"
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "option",
+        "uid": {
+          "kind": "Predef",
+          "name": "option"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Stack_overflow"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Stack_overflow"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": true,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Stack_overflow",
+          "uid": {
+            "kind": "Predef",
+            "name": "Stack_overflow"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Sys_blocked_io"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Sys_blocked_io"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": true,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Sys_blocked_io",
+          "uid": {
+            "kind": "Predef",
+            "name": "Sys_blocked_io"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Sys_error"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Sys_error"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": false,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Sys_error",
+          "uid": {
+            "kind": "Predef",
+            "name": "Sys_error"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "Undefined_recursive_module"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "Undefined_recursive_module"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "constants": -1,
+      "generalized": false,
+      "kind": "Exception",
+      "nonconstants": -1,
+      "private": false,
+      "tag": {
+        "constant": false,
+        "kind": "Extension",
+        "extension": {
+          "namespace": "constructor",
+          "name": "Undefined_recursive_module",
+          "uid": {
+            "kind": "Predef",
+            "name": "Undefined_recursive_module"
+          }
+        }
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "exn",
+        "uid": {
+          "kind": "Predef",
+          "name": "exn"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "[]"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "[]"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": 1,
+      "generalized": false,
+      "kind": "Constructor",
+      "nonconstants": 1,
+      "private": false,
+      "tag": {
+        "index": 0,
+        "kind": "Constant"
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "list",
+        "uid": {
+          "kind": "Predef",
+          "name": "list"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "false"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "false"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": 2,
+      "generalized": false,
+      "kind": "Constructor",
+      "nonconstants": 0,
+      "private": false,
+      "tag": {
+        "index": 0,
+        "kind": "Constant"
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "bool",
+        "uid": {
+          "kind": "Predef",
+          "name": "bool"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "constructor",
+      "name": "true"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "true"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "constants": 2,
+      "generalized": false,
+      "kind": "Constructor",
+      "nonconstants": 0,
+      "private": false,
+      "tag": {
+        "index": 1,
+        "kind": "Constant"
+      },
+      "parent": {
+        "namespace": "type",
+        "name": "bool",
+        "uid": {
+          "kind": "Predef",
+          "name": "bool"
+        }
+      }
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "array"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "array"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "bool"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "bool"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Variant",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "bytes"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "bytes"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "char"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "char"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "continuation"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "continuation"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 2,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "eff"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "eff"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "form": "Open",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "exn"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "exn"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Open",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "extension_constructor"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "extension_constructor"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "float"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "float"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "floatarray"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "floatarray"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "int"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "int"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "int32"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "int32"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "int64"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "int64"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "lazy_t"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "lazy_t"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "list"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "list"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "form": "Variant",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "nativeint"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "nativeint"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "option"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "option"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 1,
+      "form": "Variant",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "string"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "string"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Abstract",
+      "kind": "Type"
+    }
+  },
+  {
+    "key": {
+      "namespace": "type",
+      "name": "unit"
+    },
+    "uid": {
+      "kind": "Predef",
+      "name": "unit"
+    },
+    "location": {
+      "source": "_none_",
+      "span": [
+        -1,
+        -1,
+        true
+      ]
+    },
+    "descriptor": {
+      "arity": 0,
+      "form": "Variant",
+      "kind": "Type"
+    }
+  }
+]

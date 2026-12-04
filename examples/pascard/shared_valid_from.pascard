@@ -1,0 +1,16 @@
+# shared_valid_from.pascard — cross-language shared example.
+program SharedValidFrom;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  accept
+end.

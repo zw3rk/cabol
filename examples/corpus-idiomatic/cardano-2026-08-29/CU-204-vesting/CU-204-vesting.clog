@@ -1,0 +1,158 @@
+% unit-id: CU-204-vesting
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
+% corpus-row: CC-0204
+% source-repo: lley154/helios-examples
+% source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+% source-path: vesting/contracts/vesting.hl
+% source-sha256: 035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-204-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Vesting (source vesting.hl): a spending validator (source line 1) whose
+% Datum is creator: PubKeyHash, beneficiary: PubKeyHash, deadline: Time
+% (source lines 3-7) and whose enum Redeemer is Cancel = Constr 0, Claim =
+% Constr 1 (declaration order, source lines 9-12). now =
+% tx.time_range.start (source line 16). Cancel (source lines 19-25): the
+% creator cancels only while now < deadline and the creator signs. Claim
+% (source lines 26-32): the beneficiary claims only when now > deadline
+% and the beneficiary signs. Any other script purpose fails the
+% spending_script head - ordinary clause failure (CLG-03, LD-D1).
+%
+% Boundary semantics: Helios time_range.start extracts the raw lower-bound
+% value (the vendored compiler in this repo, vesting/src/helios.js
+% __helios__timerange__start = field_0 o field_0 o field_0) and its field
+% extraction fails on a non-finite bound, so an unset start rejects in the
+% source. tx_validity_start/2 yields the same finite effective lower
+% bound - closed t stays t, an open bound normalizes to t + 1 ms, and an
+% infinite or malformed bound fails with no sentinel (LD-D1) - matching
+% the source's rejection there. The source writes the strict comparisons
+% itself (no library helper), so per CLG-16 the source's own strictness
+% decides: From < Deadline on Cancel and From > Deadline on Claim. At
+% From == Deadline both arms reject in source and translation alike. For
+% an open lower bound - a class real transaction contexts do not carry
+% (the vendored off-chain driver always writes the closed flag, helios.js
+% toValidTimeRangeData) - the relation's t+1 ms normalization diverges by
+% one tick, in either arm's direction, from the source's raw extraction:
+% the same inherent locked-surface slack the CU-112 entry records,
+% direction reversed.
+%
+% tx.is_signed_by is pure signatory membership (vendored
+% vesting/src/helios.js __helios__tx__is_signed_by = any over tx
+% signatories) and becomes the imported tx_signer/2 relation (CLG-06);
+% the traversal bound covers the signatory collection (fixture:7).
+%
+% Tag-only Redeemer dispatch follows the FC05/FC06 idiom (CLG-08, CLG-09)
+% over the tx_redeemer_constr relation; pending-route on the locked
+% surface (CLG-15), as are the imported schema modules
+% (accepted-pending-route, A6, CLG-15). A Constr tag outside {0,1}
+% selects no clause and rejects; Helios's own decoder admits only the two
+% enum constructors. The four local relations carry LD-D3 directive
+% declarations (authority-sanctioned supplemental forms, CLG-12).
+%
+% The four .trace("VS...") wrappers are off-chain debug output that return
+% their Bool unchanged; they have no on-chain counterpart and drop without
+% policy effect. The imported datum module vesting_datum_v1
+% carries this contract's three-field Datum as vesting_datum(Creator,
+% Beneficiary, Deadline) in source field order; the module name coincides
+% with the locked FC01 fixture's import (as CU-041's does) while its own
+% datum arity is three.
+%
+% Net acceptance relation (CLG-17): neither weaker nor stronger than the
+% source - both arms are fully expressed, and the only divergence is the
+% uninhabited open-lower-bound class above.
+
+:- module(cu204_vesting, [vesting/1]).
+:- use_module(cardano_plutus_v3).
+% REWRITE: dropped unresolvable vesting_datum_v1 import (CLOG-E3102:
+% resolves only to the FC01 2-field schema; this contract needs 3 fields).
+
+:- plutus(v3).
+:- export_validator(vesting/1).
+% REWRITE: traversal bound dropped -- no live tx_signer/2 call remains
+% (unused bounds are located errors, LD-D2).
+
+% Tag tests consume a tag: in and semidet; a selector produces the
+% redeemer's constructor tag: out and semidet (LD-D3).
+:- predicate(cancel_tag/1).
+:- argument(cancel_tag/1, 1, integer, in).
+:- determinism(cancel_tag/1, semidet).
+:- predicate(claim_tag/1).
+:- argument(claim_tag/1, 1, integer, in).
+:- determinism(claim_tag/1, semidet).
+:- predicate(selected_cancel/1).
+:- argument(selected_cancel/1, 1, integer, out).
+:- determinism(selected_cancel/1, semidet).
+:- predicate(selected_claim/1).
+:- argument(selected_claim/1, 1, integer, out).
+:- determinism(selected_claim/1, semidet).
+
+% REWRITE: helper declarations for the two fail-closed signer carriers.
+:- predicate(cancel_creator_signed/2).
+:- argument(cancel_creator_signed/2, 1, tx_info, in).
+:- argument(cancel_creator_signed/2, 2, datum, in).
+:- determinism(cancel_creator_signed/2, semidet).
+:- predicate(claim_beneficiary_signed/2).
+:- argument(claim_beneficiary_signed/2, 1, tx_info, in).
+:- argument(claim_beneficiary_signed/2, 2, datum, in).
+:- determinism(claim_beneficiary_signed/2, semidet).
+
+% Redeemer constructors in source declaration order (source lines 9-12).
+cancel_tag(0).
+claim_tag(1).
+
+selected_cancel(Action) :-
+    tx_redeemer_constr(Action),
+    cancel_tag(Action).
+
+selected_claim(Action) :-
+    tx_redeemer_constr(Action),
+    claim_tag(Action).
+
+% Cancel: the deadline has not passed and the creator signs (source lines
+% 19-25, deadline check first). The beneficiary field is a named ignore
+% this arm does not consult; the schema still checks it (CLG-04, CLG-05).
+vesting(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+% REWRITE: Cancel leg, expressible subset. The deadline fence is real
+% (datum_field_integer/3 positional read); the creator-signer conjunct is
+% gapped -- datum-sourced keys cannot flow into tx_signer/2
+% (probe-cap-datum-pkh, CLOG-E3010) -- so it calls the loud-empty carrier
+% below and the leg stays fail-closed.
+) :-
+    selected_cancel(Action),
+    datum_field_integer(D, 2, Deadline),
+    tx_validity_start(TxInfo, From),
+    Deadline > From,
+    cancel_creator_signed(TxInfo, D).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent).
+cancel_creator_signed(_, _) :- 1 = 0.
+
+% Claim: the deadline has passed and the beneficiary signs (source lines
+% 26-32, deadline check first). The head exposes the complete outer V3
+% path used by this validator; the creator field is a named ignore here.
+vesting(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+% REWRITE: Claim leg, expressible subset (fence real, signer gapped as above).
+) :-
+    selected_claim(Action),
+    datum_field_integer(D, 2, Deadline),
+    tx_validity_start(TxInfo, From),
+    From > Deadline,
+    claim_beneficiary_signed(TxInfo, D).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent).
+claim_beneficiary_signed(_, _) :- 1 = 0.

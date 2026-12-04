@@ -1,0 +1,74 @@
+(**
+   unit-id: CU-016-cardano-foundation-template-editable-nft
+   corpus-row: CC-0016
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: editable-nft/fullstack/scalus/EditableNftValidator.scala
+   source-sha256: bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0016-pascard
+   reviewer: queued
+
+   CIP-68 style editable NFT (Cardano Foundation template, Scalus) under
+   the locked PasCard surface, spending purpose. The source is a
+   dual-purpose DataParameterizedValidator (mint policy + spend
+   validator, parameterized by a seed TxOutRef); this single-file
+   artifact keeps the spending redeemer ABI in source constructor order
+   SPEND/BURN (Constr 0/1). Both spend branches accept bare: every
+   source condition sits below the expressive subset - the Spend leg's
+   user-token presence (an input at a redeemer index holding quantity 1
+   of the policy under the label-prefixed name 000de140 ++ tokenId),
+   the continuing output at a redeemer index (same script address,
+   quantity 1 of 000643b0 ++ tokenId, inline datum), the seal policy
+   (sealed: whole-datum equality; unsealed: tokenId immutability -
+   field equality spells with = (CU-022/CU-058), while the
+   continuing-output datum those reads need is outside surface
+   addressing (PAS-15(6)/(8))), and the Burn leg's mint of exactly -1
+   for both token names (no mint accessor; PAS-11 forbids inventing
+   one).
+   Byte-string concatenation, Value and mint lookups, output indexing,
+   and address/credential inspection have no form here (PAS-15(6),
+   (10)-(12)). Net acceptance (pre-conversion refused body, evidenced by
+   r27-batteries/CU-016.prefail.json rows accept-spend-valid,
+   accept-burn-valid, reject-spend-no-user-token,
+   reject-spend-sealed-changed, reject-burn-noburn): the source is
+   stronger than the refused body - the refused body accepts every
+   spending execution, including every execution the source rejects; a
+   recorded deviation, not a silence. No artifact ships. The source
+   datum ReferenceNftDatum carries only ByteString and Boolean fields,
+   none declarable here (evidenced field types are PaymentKeyHash and
+   Integer only, PAS-15(10)), so no datum record is declared and the
+   datum ABI is uncarried. The minting policy - the paired mint of the
+   reference and user NFTs, its exact-quantity checks, the one-shot
+   seed-input equality, and its burn-side no-positive-mint guard - and
+   the seed TxOutRef parameter are unmapped; a minting purpose would be
+   a second program, which no fixture allows. The source proves
+   ownership by user-NFT possession, not signatures; it has no signer
+   checks, deadlines, or payment amounts, and none are added.
+
+    RECORDED GAP (lane 88 r27 batch B2): both arms are guard-free: Spend accepts with no user-token, continuation, or datum checks and Burn accepts with no burn checks; value-proven fail-open at default and -O1 (r27 battery CU-016.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-016.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-016.json (refusal, CLAIM-VERIFIED).
+*)
+program CardanoFoundationTemplateEditableNft;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  case ctx.Redeemer of
+    constr 0:
+      require(SpendPresentsUserTokenAndReturnsRefNft(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(BurnBurnsBothNfts(ctx.TxInfo));
+      accept;
+  end;
+end.

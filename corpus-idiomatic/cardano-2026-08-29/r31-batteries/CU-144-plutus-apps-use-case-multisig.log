@@ -1,0 +1,29 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-144-plutus-apps-use-case-multisig.json
+unit: CU-144-plutus-apps-use-case-multisig  corpus-row: CC-0144
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "note": "spend admitted iff >= minNumSignatures of the configured signatories signed (MultiSig.hs:62-65); datum ()/redeemer () ignored by both (SOURCE.md karda)"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9937
+compile o1 exit=0
+  diag: CPS optimizations: 9 substitutions
+row accept-2of3  expect=accept
+  why: source accepts: 2 of [AA,BB,CC] sign, threshold 2 met (MultiSig.hs:62-65); artifact count 2>=2
+  default=accept o1=accept OK
+row accept-1of1  expect=accept
+  why: source accepts: sole signatory DD signs, threshold 1 (MultiSig.hs:62-65); artifact count 1>=1
+  default=accept o1=accept OK
+row accept-extra-nonsigner  expect=accept
+  why: source accepts: AA,BB sign (threshold 2 met); extra DD signature is not a member so the count is unchanged (MultiSig.hs:63-65); artifact count 2>=2
+  default=accept o1=accept OK
+row reject-below-threshold  expect=reject
+  why: source rejects: only AA of [AA,BB] signs, threshold 2 unmet (MultiSig.hs:63-65); artifact count 1<2
+  default=reject o1=reject OK
+row reject-nonsigners-only  expect=reject
+  why: source rejects: only outsider DD signs, no configured signer present (MultiSig.hs:63-65); artifact count 0<1
+  default=reject o1=reject OK
+row reject-empty  expect=reject
+  why: source rejects: no signatures, threshold 1 unmet (MultiSig.hs:63-65); artifact count 0<1
+  default=reject o1=reject OK
+rows_tested=6 accepts_matched=3 rejects_matched=3
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,52 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PIC-EDIT-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Exercises COBOL editing PIC characters that the lexer accepts
+      * but the type-checker historically classified as alphanumeric:
+      * Z (zero suppression), * (asterisk fill), $ (currency), + / -
+      * (sign edit), . (decimal point), comma (thousands), B (blank),
+      * 0 / / (insertions). Edit characters are display-only in
+      * COBOL; on-chain we treat their underlying value as the
+      * numeric quantity and the edit pattern as a documentation /
+      * type-checking concern.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-EDITED.
+          05 WS-PRICE       PIC $$$,$$9.99 VALUE 0.
+          05 WS-COUNT       PIC ZZZZ9      VALUE 0.
+          05 WS-FILLED      PIC ****9      VALUE 0.
+          05 WS-SIGNED      PIC -9(5)      VALUE 0.
+          05 WS-COMMA       PIC 9,999      VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 D-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 D-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 D-DATUM.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    Arithmetic should still work on edit-numeric fields —
+      *    the edit pattern is documentation, the runtime value
+      *    is a plain integer.
+           ADD 1 TO WS-COUNT.
+           IF WS-COUNT > 0
+              ACCEPT
+           ELSE
+              REJECT BECAUSE "expected count to advance"
+           END-IF.
+
+       END CONTRACT PIC-EDIT-TEST.

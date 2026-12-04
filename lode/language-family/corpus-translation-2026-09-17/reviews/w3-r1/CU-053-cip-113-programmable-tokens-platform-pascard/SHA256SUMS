@@ -1,0 +1,20 @@
+# SHA256SUMS — CU-053-cip-113-programmable-tokens-platform × pascard, W3 round 1
+# All hashes computed this session with `shasum -a 256` from /Users/angerman/Projects/zw3rk/cabol.
+
+# Artifact under review (matches ask pin and artifact header :7)
+c7f4803514c7d186fc2857f0860e1987b5cd20df7954a3425b998f04d876cff9  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.pascard
+
+# Corpus source of record (matches ask pin, header, SOURCE.md; read in full)
+77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+
+# Style authorities
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208  examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+
+# Precedent artifacts cited (accepted verdicts verified in review-log.jsonl / w3-r1 dossiers)
+026782e21dd13104ee9e904a3c2514d707887b7ba82ff04f77f220d8943f3eba  examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.pascard
+646558195215bd4f308f346e2be164e60190cd5e948ef77b5c31e5e136309b4a  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.pascard
+64fb39ddc5903cf2c03823031a5ab0479e61d0794925eb473c803a088ce0df5d  examples/corpus-idiomatic/cardano-2026-08-29/CU-051-encoins-core-aiken/CU-051-encoins-core-aiken.pascard
+42514132df0615ec4460f7330f90c861ec3a79007a09ed5cc7e95d8ea93ae5e5  examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.pascard

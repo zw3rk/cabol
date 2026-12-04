@@ -1,0 +1,15 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n07-or-and-signers.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. Boolean OR/AND over signer + datum + ValidityStart legs compile.
+' r31 probe: boolean OR/AND of signer + time legs in one REQUIRE (claim: CU-041 LIM:9, CU-047, CU-207)
+CONTRACT N07
+TARGET PlutusV3
+USES VestingDatumV1
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM D AS VestingDatum = Ctx.Datum
+    REQUIRE PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a") IN Ctx.Signers OR (D.beneficiary IN Ctx.Signers AND Ctx.ValidityStart > D.deadline)
+    ACCEPT
+END VALIDATOR
+END CONTRACT

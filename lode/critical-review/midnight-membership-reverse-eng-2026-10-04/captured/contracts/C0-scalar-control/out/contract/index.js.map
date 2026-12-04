@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index.js",
+  "sourceRoot": "../../../../../../",
+  "sources": ["SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/src/c0_scalar_control.compact"],
+  "names": [],
+  "mappings": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;EAMA;;;;;;;;;;MAGA,AAAA,KAEC;;;;;cAFoB,GAAW;;;;;;;;;;;;;;;;;;yCAAX,GAAW;;;;;;;kEAAX,GAAW;;;OAE/B;MAED,AAAA,IAEC;;;;;;;;;;;;;;;;;;;;;;OAAA;;;;;;;;;;GARA;EADD;;;;;;;;;;;;;;;;;;;;;;;;;;;IAFA;;;;;;;;;yEAA8B;;;;;;;GAG7B;EAED,AAAA,QAEC,4BAFoB,GAAW;IAC9B;;;;;;;2HAAiB,GAAC;;yEAAb;;GACN;EAED,AAAA,OAEC;mCADQ;;;;;;;;;;;wGAAK;GACb;;;;;;;;;;;;;;;;IAXD;qCAAA;;;;;;;;;;;0GAA8B;KAAA;;;;;;;;;;"
+}

@@ -1,0 +1,295 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-reviewed-source-merge-and-phase-glue-review",
+  "verdict": "ACCEPT",
+  "summary": "Static ACCEPT of the complete source merge at 764d30e6 and the five-line Make phase-timing glue at ed967ffda. Every merged mode/blob matches the exact parent union, the approved registration fixture and accepted instrumentation remain exact, and all previous Make bytes remain intact. This is source-preservation and Make-glue acceptance only.",
+  "provenance": {
+    "reviewerProvider": "gpt-6-astra",
+    "reviewerReasoning": "xhigh",
+    "reviewerAgent": "/root/review_source_merge_and_phase_glue",
+    "freshContext": true,
+    "reviewerIsAuthor": false,
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-reviewed-source-merge-review-20261004",
+    "branch": "midnight/reviewed-source-merge-review-20261004",
+    "initialHead": "368ff583754d7d58ff396f65f8e3007a428c9b1c",
+    "sourcePin": "764d30e6b04419e94b81177652e329cde5afc8ca",
+    "sourceTree": "607e92364a3b0c75862e2a29d699b1fe063d026b",
+    "workOrder": "lode/midnight-product-work-orders/H-reviewed-source-merge-and-phase-glue-review.json",
+    "workOrderSHA256": "a33c68a233a37c0fef389de58872b6c6bdaae4516affa3a894491f31a71abed1",
+    "initialHeadDifference": "Only the assigned work order is added after the reviewed source pin.",
+    "instructionsRead": "Exact work order and CLAUDE.md; root AGENTS.md is a symlink to CLAUDE.md. No CONTEXT.md or nested AGENTS.md/CLAUDE.md exists in the checked source, test, work-order and review-path ancestry. Broader snapshots are outside this bounded allowlist.",
+    "evidenceMode": "Independent complete Git tree metadata comparison, allowlisted source/diff inspection, in-memory Python AST and independent character-based Dune token analysis. No test modules imported or executed."
+  },
+  "findings": [],
+  "scopeVerdicts": {
+    "completeParentModeBlobUnion": "ACCEPT",
+    "capturedCompilerSourceAndControllerRuntimeMetricsPreservation": "ACCEPT, MODE/BLOB IDENTITY",
+    "approvedTwoSelectionFixtureAndComplete78StanzaUnion": "ACCEPT, STATIC AND EXACT ACCEPTED-FIXTURE IDENTITY",
+    "acceptedTimingProductionAndTestPreservation": "ACCEPT, MODE/BLOB IDENTITY AND STATIC DIFF",
+    "fiveLineMakeGlueAndExistingRecipePreservation": "ACCEPT, STATIC",
+    "freshExecutionAtMergedPin": "NOT PERFORMED",
+    "fullBackendAndWholeCompilerCharacterization": "NOT QUALIFIED",
+    "nativeInstallProductProofLiveOrOriginalWorktreeIntegration": "NOT QUALIFIED"
+  },
+  "mergeEvidence": {
+    "sourcePin": "764d30e6b04419e94b81177652e329cde5afc8ca",
+    "controllerParent": "d6e216bbfe4021ff5d89470d6aaa3d746302d493",
+    "approvedFixtureParent": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "commonBase": "c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af",
+    "trees": {
+      "base": "b0fd2faaa54bf49259720ac17cad5d942b11644a",
+      "controller": "fbbab23b81e75c95b83f251178c72281444ce69a",
+      "fixture": "851e53acfa8a3ffdff36b85dc7afc9a160c4a031",
+      "merge": "607e92364a3b0c75862e2a29d699b1fe063d026b"
+    },
+    "trackedPathCounts": {
+      "base": 9715,
+      "controller": 9754,
+      "fixture": 9805,
+      "merge": 9842
+    },
+    "controllerDeltaPaths": 45,
+    "fixtureDeltaPaths": 203,
+    "identicalOverlapPaths": 2,
+    "completeUnionDeltaPaths": 246,
+    "unchangedBasePaths": 9596,
+    "mismatches": [],
+    "procedure": "Parse every git ls-tree -rz entry as path -> mode/type/blob. Compute both complete parent deltas against c12. Require equality on both overlap paths. Apply both deltas, including deletions, to the base map and compare the entire resulting map with the merge map. Independently require every parent-delta entry to survive exactly.",
+    "identicalOverlapEntries": {
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third.json": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "afa1047bea5796abaf876765daa3ab51eaba4d4d"
+      },
+      "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "14b5a0e5a5a32e4247fba8ef52a29d28c35a11dc"
+      }
+    },
+    "overlapContentAccess": "The proposal content was read. The historical report overlap was checked by mode/blob identity only.",
+    "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "capturedOriginalBase": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "capturedOriginalDeltaPaths": 198,
+    "capturedNonoverlapModeBlobMatches": 197,
+    "capturedCompilerSourceModeBlobMatches": 83,
+    "capturedException": "test/adabasic/dune is the accepted full controller 76-stanza file plus the complete captured IA and DA stanzas; it matches approved fixture 4801 exactly.",
+    "preservationConclusion": "No merge-added path, captured source modification, controller source loss, or runtime-metrics loss occurs outside the exact parent union."
+  },
+  "registrationEvidence": {
+    "approvedFixture": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "preApprovedFixture": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+    "approvedPatchSHA256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
+    "regeneratedOneContextLineDiffEqualsApprovedBytes": true,
+    "changedFileFullASTEqualAfterOnlyTwoApprovedRestorations": true,
+    "approvedMethods": [
+      "test_exhaustive_protected_deletions_and_exact_duplicates",
+      "test_dependency_action_and_helper_mutations_remain_rejected"
+    ],
+    "approvedExpression": "[s for s in inventory.stanzas(self.source) if inventory.digest(s) in inventory.EXPECTED]",
+    "restoredExpression": "inventory.stanzas(self.source)",
+    "historicalAssertions": "The full quoted-names file AST equals 737 after restoring only those two assignment values. Its count-76 assertion, deletion/exact-duplicate loops, dependency/action/target/targets mutation loop, mutation-count lower bound and rejection assertions remain unchanged. The inventory and additions guard modes/blobs equal c12, 737 and 4801, preserving their other 14 historical methods and all 76 pins.",
+    "protectedPinCount": 76,
+    "mergedStanzaCount": 78,
+    "allWholeStanzasOccurExactlyOnce": true,
+    "independentTokenAnalysis": "A character scanner preserves raw quoted tokens and escapes, skips comments outside strings, balances parentheses, and compares complete stanza Counters. The merge Counter equals c12 (76) plus b5 minus 678 (exactly IA and DA), with no previous captured stanza removed. Both whole-file fixture string constants match their exact source Git blobs. Both complete IA/DA constants match the captured additions.",
+    "nineCaptureMethods": [
+      "test_complete_union_is_accepted",
+      "test_omitted_ia_is_rejected",
+      "test_each_lost_protected_stanza_is_rejected",
+      "test_changed_ia_fields_are_rejected",
+      "test_exact_and_changed_ia_duplicates_are_rejected",
+      "test_omitted_da_is_rejected",
+      "test_changed_da_fields_are_rejected",
+      "test_exact_and_changed_da_duplicates_are_rejected",
+      "test_captured_addition_inventory_is_complete"
+    ],
+    "pairedCoverageAssessment": "The unchanged nine-method guard accepts the complete union and rejects every protected deletion, IA/DA omissions, module/library/dependency mutations, and exact or changed bare/quoted/decimal-escaped duplicate registrations in singular/plural test/executable forms. Its final method compares complete prior/captured inventories and requires the full protected-plus-additions Counter.",
+    "acceptedFixtureIdentities": {
+      "test/adabasic/dune": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "3e4052a7920992ecaa6aa80e1e4184934b70a314"
+      },
+      "test/adabasic/test_dune_registration_additions.py": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "203cf162cb6088ac9c7e53eae939ecdcc59b63b0"
+      },
+      "test/adabasic/test_dune_registration_capture_merge.py": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "d02bbd7557aaf6cb9d50e65b4bb37ba75c0ea9c7"
+      },
+      "test/adabasic/test_dune_registration_inventory.py": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "890025994d836cef01814d0ceb295470686f28b4"
+      },
+      "test/adabasic/test_dune_registration_quoted_names.py": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "e73542f1f8d5e53f54d51ed164a46dd730e39f6e"
+      }
+    },
+    "priorExecution": "The allowlisted final-fixture report records a fresh independent 33-test PASS at exact 4801: exit 0, zero failures/errors/skips. This review verifies preservation of those source identities and does not report a new run at 764d."
+  },
+  "timingEvidence": {
+    "acceptedSource": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+    "exactProductionDriverAndTestIdentities": {
+      "src/midnight/backend.ml": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "76e72dad2e921dabb1c974b4871d3c11e787a0e2"
+      },
+      "src/midnight/dune": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "ddb72f6bfcba24f11108ab6548f9ffe5377a7945"
+      },
+      "src/midnight/midnight_js_package.ml": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "415cb97c658f5a93f9f1a9134fd7c27589186d3f"
+      },
+      "src/midnight/phase_timings.ml": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "72b87b9e5609abfa6e5d3d56b2a83b676d297376"
+      },
+      "src/midnight/phase_timings.mli": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "30fa6134b41debb041fea46be2415474f5761b27"
+      },
+      "test/midnight_product/timings/dune": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "277881b604d14301ef36a98b5d793231041af062"
+      },
+      "test/midnight_product/timings/test_phase_timings.ml": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "4721ad196c91f160d2868ec9bc3dac58b98aacd3"
+      }
+    },
+    "exactDependencyMetadataOnlyIdentities": {
+      "scripts/test/midnight_ocaml_env.sh": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "daec4f26394c7a4d8752f0ddada671d0fa13c513"
+      },
+      "src/common/sha256.ml": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "e812a196e3ee38d341764d627b78479374fd8979"
+      },
+      "src/common/sha256.mli": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "dc326ded1db730766087ee74d862c8a2064bf3ac"
+      },
+      "src/midnight/midnight_js_package.mli": {
+        "mode": "100644",
+        "type": "blob",
+        "blob": "33bcafab7b98295dc2aa65cee83b68ef3d4abb82"
+      }
+    },
+    "staticAssessment": "The accepted production diff against a1548b37 adds local scopes around existing expressions. Branch predicates, argument values, operation order, writes, return construction, readiness/proof gates and deadline arguments remain intact. Existing digest calls, including both executor SHA256 calls, remain. The merge introduces no new crypto implementation or output/readiness/deadline semantic change.",
+    "defaultOff": "Only CABOL_MIDNIGHT_PHASE_TIMINGS=1 enables timing. Disabled scopes directly call the body. Enabled scopes emit only fixed labels/status/numeric elapsed time to stderr; clock/output exceptions are caught separately; body values and exception/backtrace propagation are retained.",
+    "testScope": "The exact accepted standalone driver copies the helper/package seam, explicitly depends on its executable, and clears the environment at test launch. Its four checks cover disabled silence/value and exception identity, enabled nesting/status, package off/on byte identity and digest, and package failure status. It does not build backend.ml.",
+    "priorExecution": "The allowlisted timing report records an independent four-check PASS at exact 8a, exit 0. No timing test was rerun by this reviewer.",
+    "limits": [
+      "The prior package identity fixture has no circuits/assets and is off/on at one pin, not a separately executed pre-instrumentation compiler comparison.",
+      "Whole-compiler output/control-flow preservation remains a static assessment pending exact public source characterization.",
+      "Elapsed scopes are inclusive and use a non-monotonic wall clock. No performance split, bottleneck, optimization or readiness finding follows from this review."
+    ]
+  },
+  "makeEvidence": {
+    "commit": "ed967ffdabba93752daacecb0b2567036fffe1df",
+    "changedPaths": [
+      "Makefile"
+    ],
+    "addedLines": 5,
+    "removedLines": 0,
+    "beforeBlob": "37261f8e0ed1c77baa93a0a63b82bd829df45d03",
+    "afterBlob": "3c7ac6648ea8d9231a50ca9d1718afe2b5d6624c",
+    "allExistingBytesAndRecipesPreserved": true,
+    "mergeMakeEqualsGlueMake": true,
+    "standaloneTarget": "test-midnight-product-phase-timings",
+    "phony": true,
+    "helpComment": "Check default-off compiler phase timers and package byte preservation offline",
+    "recipe": "@/bin/bash -p scripts/test/midnight_ocaml_env.sh timeout --kill-after=10s 120 dune runtest -j1 test/midnight_product/timings",
+    "timeoutSeconds": 120,
+    "killGraceSeconds": 10,
+    "duneJobs": 1,
+    "aggregateInsertion": "A separate synchronous recursive Make recipe line in test-midnight-product-unit, immediately after the OCaml environment gate and before the OCaml product gate. Existing recipe order and normal failure propagation remain intact.",
+    "procedure": "SequenceMatcher over complete byte lines reports only insertions; the five inserted lines equal the explicit expected PHONY declaration, documented target, bounded wrapper command, separator, and aggregate invocation. Removing only these additions yields every original Make byte. No Make evaluation or target execution was used."
+  },
+  "acceptedEvidenceReferences": {
+    "REVIEW-REGISTRATION-FINAL-APPROVED-FIXTURE-1.json": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-REGISTRATION-FINAL-APPROVED-FIXTURE-1.json",
+      "blob": "cc805a78530f5c8b8459aa70e985c4d3114e6888",
+      "sha256": "1310c10edb969f5d24e7d4067745eccb0e1dc3d23f6be6f59a1d8145e6cb867b"
+    },
+    "REVIEW-INTEGRATION-REFRESH-THIRD-DA-1.json": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-REFRESH-THIRD-DA-1.json",
+      "blob": "10571e803a6e252519b4474a0f82a0e3a9acf8ae",
+      "sha256": "88f4b606886510cfc4eab32cf2fc673aac6766f254f63ceb00ead5cc8258bd94"
+    },
+    "REVIEW-LEGACY-PHASE-TIMERS-1.json": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-TIMERS-1.json",
+      "blob": "270364593111ce8911ef029c82d74580b763d71c",
+      "sha256": "a2ae278aaa8e91269b15cd66026c8b251e013dd60c051e045c103e11cc57949d"
+    }
+  },
+  "commandsAndOutcomes": [
+    {
+      "command": "git status --short; git rev-parse HEAD; git branch --show-current; git show -s --format=%H%n%P%n%s 764d30e6b04419e94b81177652e329cde5afc8ca",
+      "outcome": "Initial worktree clean; exact assigned head/branch; both merge parents match the work order."
+    },
+    {
+      "command": "git ls-tree -rz <base/controller/fixture/merge/original/accepted-timing pins>",
+      "outcome": "Complete in-memory mode/type/blob union and all stated preservation comparisons pass; no unrelated blob content read."
+    },
+    {
+      "command": "python3 -B - (inline static metadata, AST, character-token, difflib and SHA256 analysis)",
+      "outcome": "Exit 0 in each invocation: exact approved patch; only two approved AST expressions; 76+IA+DA=78 whole stanzas; all nine guard methods; five Make insertions only; accepted source/dependency identities."
+    },
+    {
+      "command": "git diff a1548b37b06bf2d6638f52a1b16a432ac14d8035 8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52 -- src/midnight/backend.ml src/midnight/midnight_js_package.ml src/midnight/dune",
+      "outcome": "Read-only review confirms scope wrappers around the existing operations; no new source change in the merge."
+    },
+    {
+      "command": "git diff --check ed967ffda^ ed967ffda -- Makefile",
+      "outcome": "Exit 0; no whitespace diagnostics."
+    },
+    {
+      "command": "git diff --check 73790745f25fd8332cfbd6e1931404315c43fe2d 764d30e6b04419e94b81177652e329cde5afc8ca -- test/adabasic/dune test/adabasic/test_dune_registration_quoted_names.py test/adabasic/test_dune_registration_capture_merge.py src/midnight/backend.ml src/midnight/midnight_js_package.ml src/midnight/phase_timings.ml src/midnight/phase_timings.mli src/midnight/dune test/midnight_product/timings/dune test/midnight_product/timings/test_phase_timings.ml",
+      "outcome": "Exit 0; no whitespace diagnostics."
+    }
+  ],
+  "pendingAcceptanceBoundary": [
+    "Fresh bounded full backend build/typecheck at the merged source pin remains a separate controller-owned gate. Its parallel execution is not evidence supplied by this static review.",
+    "Exact public legacy-source characterization must establish whole-compiler artifact bytes/digests, diagnostics and exit status before production timing conclusions.",
+    "Affected compiler source gates, including IA/DA/VA/RA, remain required under bounded Dune -j1 and sequential OUnit scheduling.",
+    "Fresh installed/native product gates and matching source/bundle identities remain required. Prior source-only 33/4 passes do not qualify installed or native output.",
+    "Proof and live gates require their separate prerequisites and authorization; historical wq/proof/devnet evidence does not transfer to changed source.",
+    "Safe integration into the original worktree is separate controller-owned work. This review neither reads nor mutates that worktree and makes no original-integration claim."
+  ],
+  "boundaries": {
+    "writes": "Only this new review JSON and its Git commit metadata.",
+    "sourceExistingTestsOrMakeEdited": false,
+    "testsBuildsCompilerOrSDKExecuted": false,
+    "testModulesImported": false,
+    "makeEvaluated": false,
+    "networkOrLiveJobs": false,
+    "privateProfilesSeedsNativeStderrRawCapturesOrCacheContentsRead": false,
+    "broadArchivedCaptureSearch": false,
+    "nestedAgents": false,
+    "signals": false,
+    "push": false
+  }
+}

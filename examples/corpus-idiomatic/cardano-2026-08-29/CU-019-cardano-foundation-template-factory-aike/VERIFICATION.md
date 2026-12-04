@@ -1,0 +1,81 @@
+# Verification — CU-019-cardano-foundation-template-factory-aike
+
+- date: 2026-09-23 (regenerated after pilot revise round 1)
+- surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+- mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
+  accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
+  parsed-clean and their A3 sanction is the reviewer's call
+
+## adabasic
+
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyProductFactory | target: PlutusV3 | validators: 1 | validator 1: Factory (purpose: SPENDING, body items: 2)
+
+## cabol
+
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.cabol | Contract: CU-019-FACTORY | Author: PILOT-CU-0019-CABOL
+
+## cardalog
+
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: factory_create_product/1 | clauses: 3
+
+## karda
+
+- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- exit: 1
+- mechanical state: parse-rejected-route-prelock
+- diagnostic: KARD-E2830 line 70, column 18-line 70, column 30: type FactoryDatum is not declared by the imported module FactoryDatumV1 (FactoryDatumV1): the module's constrType records declare no recorded shape (the module is name-resolvable, shape-unrecorded) (KRD-14)
+
+## pascard
+
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: name: CardanoFoundationTemplateFactory | params: [ctx] | body: [require-cardano; require-cardano; accept]
+- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 1
+- diagnostic: CU-019-cardano-foundation-template-factory-aike.pascard:64:41: error: [PASC-EP-E008] 'MintsAssetExactly' needs a PaymentKeyHash const or parameter (the redeemer reads as bytes here)
+- `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 64:41 diagnostic)
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-019.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
+
+## R4-P2 R4P2A provenance
+
+- Row CU-019-cardano-foundation-template-factory-aike (adabasic), R4-P2 parameterization re-expression wave (2026-10-13): NO artifact change — `CU-019-cardano-foundation-template-factory-aike.abas` byte-frozen (sha256 80c839bb5b1329da0bef630a9b5b62825e68d3746e137fbc526525f2b8d86f76 before = after); state stays accepted. LIMITATIONS.md adabasic bullets 1–2 sharpened: the parameter-spelling blocker they name is lifted by the landed ABA-35 carrier (R4-P1) — owner (PaymentKeyHash scalar) declarable with the `--params` sidecar; factory_marker_policy residually blocked (PolicyId not in the six declared parameter types); the disclosed monomorphic rendering stands as history per goal §0.7. SS1 derivation (dossier R4-parameterization-design §1 method): this is the only adabasic bullet whose recorded parameter home is instantiation (one-instance rendering); adabasic owns 0 recorded-gap rows, so LIMITATIONS sharpening is the whole lane.
+
+## R4-P2 CU-019-cardano-foundation-template-factory-aike provenance (lane R4P2L, 2026-10-13)
+
+- LIMITATIONS.md cardalog section only: the owner/factory_marker_policy bullet sharpened to name the landed
+  CLG-28/SUB-PARAM-1 parameter channel — which of the unit's deployment
+  parameters are sidecar-bindable configuration versus identity-valued
+  (key hashes stay outside the sidecar per SUB-PARAM-1/FAM-2, clauseless
+  deployment-fact convention retained). The accepted artifact is byte-frozen
+  (goal §0.7): no artifact change, no state change; every other file and
+  section untouched.
+
+## R4-P2 R4P2P provenance
+
+- LIMITATIONS.md pascard section only: owner-parameter bullet sharpened — PAS-26 + SUB-PARAM-1 sidecar now spell the sanctioned substitution channel for exactly this shape (PaymentKeyHash through SignedBy on the era-clause route; probe-measured applied instance carries the 28-byte sidecar constant, ctx-only binder). Artifact bytes NOT touched (accepted row, goal §0.7).
+
+## R4-P2 R4P2K provenance
+
+- 2026-10-13 (lane R4P2K, branch family/r4p2k-res01): karda route re-run on this unit's artifact — exit 1 (KARD-E2830 line 70 col 18 (FactoryDatum not declared by shape-unrecorded FactoryDatumV1, KRD-14)); refusal confirmed as the row's terminal state (recorded-gap; artifact bytes unchanged). LIMITATIONS.md gained the 'karda — R4-P2 R4P2K residual disposition' section (note refreshed with the R4-P2 parameterization finding: why the landed KRD-29 params channel does not flip this row). No artifact, ledger, or sibling-language file was touched.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the adabasic, cabol, cardalog, karda blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.
+
+## RC H-3 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC H-3): artifact header convention rewrite (CU-019-cardano-foundation-template-factory-aike.abas: lane `pilot-cu-0019-adabasic` -> `pilot-cu-019-adabasic`; CU-019-cardano-foundation-template-factory-aike.cabol: lane `pilot-cu-0019-cabol` -> `pilot-cu-019-cabol`; CU-019-cardano-foundation-template-factory-aike.clog: lane `pilot-cu-0019-cardalog` -> `pilot-cu-019-cardalog`; CU-019-cardano-foundation-template-factory-aike.karda: lane `pilot-cu-0019-karda` -> `pilot-cu-019-karda`; CU-019-cardano-foundation-template-factory-aike.pascard: lane `pilot-cu-0019-pascard` -> `pilot-cu-019-pascard`); coverage.jsonl artifact_sha256 updated for the touched artifacts; route result (exit, diagnostic) checked unchanged; only the named header lines changed (scripts/test/family/convention_normalize.py).
+
+## Lane 88 r26 provenance
+
+- 2026-11-24 (lane 88 r26, review r23 B2): recorded gap. The r22 rewrite's fail-open (owner-signed no-mint and quantity-2 accepts, both source-rejected) is closed by refusal: the mint guard is inexpressible on the locked surface (redeemer-carried policy vs key-gated policy slot; MintsExactlyOne needs an unusable Minting cast). Artifact bytes CHANGED (the rewrite refuses; no artifact ships — the r22 accepted-row bytes are history). Header, LIMITATIONS.md pascard section, and coverage.jsonl row updated to recorded-gap with the live 64:41 refusal.

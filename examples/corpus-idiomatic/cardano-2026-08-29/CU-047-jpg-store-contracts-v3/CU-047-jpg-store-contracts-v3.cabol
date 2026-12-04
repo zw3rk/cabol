@@ -1,0 +1,153 @@
+      * unit-id: CU-047-jpg-store-contracts-v3
+      * corpus-row: CC-0047
+      * source-repo: jpg-store/contracts-v3
+      * source-commit: de7365cb3f06421002cb692b1f86631c9e6c1a9e
+      * source-path: validators/ask.ak
+      * source-sha256: e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-047-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-047-JPG-ASK.
+       AUTHOR. "W2-CU-047-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the JPG Store contracts-v3 ask
+      * validator (validators/ask.ak, fn spend): the listing
+      * contract that escrows an NFT sale. The listing datum
+      * carries the owner's payment-key hash and a payout list; a
+      * buyer transaction (Buy) must pay every payout to its
+      * listed address plus the marketplace fee, and the owner may
+      * cancel or update the listing at any time
+      * (WithdrawOrUpdate).
+      *
+      * Datum (Constr 0, two positional fields):
+      *   0 payouts  list of Payout; Payout = Constr 0
+      *              [Address, amount_lovelace]; Address = Constr 0
+      *              [Credential, Maybe Credential]. Excludes the
+      *              marketplace payout.
+      *   1 owner    payment-key hash of the key that listed the NFT
+      *
+      * Redeemer: Buy = Constr 0 [payout_outputs_offset] |
+      * WithdrawOrUpdate = Constr 1 []. The offset says where the
+      * outputs carrying the payouts start.
+      *
+      * Source policy, Buy: the spending output reference is
+      * serialised and blake2b-256 hashed into a datum tag for
+      * double satisfaction; the outputs from the redeemer offset
+      * onward are matched one-to-one against the datum payouts in
+      * order (first output carries the tag inline, the rest no
+      * datum; address equal, single ada asset, quantity >= amount
+      * > 0). When any marketplace authorizer key
+      *   15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb
+      *   53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4
+      * signed, that match alone suffices; otherwise the first
+      * payout output must be the marketplace payout, with
+      * quantity >= sum*50/49/50 (the on-chain fee approximation),
+      * at the hardcoded marketplace address (payment script hash
+      *   84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab
+      * with inline staking script hash
+      *   2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d).
+      * Source policy, WithdrawOrUpdate: the datum owner signed.
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required, redeemer
+      * dispatch, and the owner-signed WithdrawOrUpdate leg.
+      *   - Transaction outputs (TxInfo field 2) stay opaque: the
+      *     locked surface has no spelling for a dynamic list of
+      *     structured output records, no value-map introspection
+      *     (single-ada quantity), no output-datum extraction, and
+      *     no whole-address structural equality (CBL-25), so
+      *     find_payout_outputs, check_payouts,
+      *     check_marketplace_payout and the fee arithmetic
+      *     sum*50/49/50 cannot be restated. The redeemer's
+      *     payout_outputs_offset has no expressible use for the
+      *     same reason; the datum's payout list stays opaque for
+      *     lack of a list-of-records traversal spelling.
+      *   - The any-of-two authorizer discount needs a membership
+      *     scan of the dynamic signatory list; beyond
+      *     VALIDATE SIGNATURE such scans are a gap (CBL-25), and
+      *     there is no boolean-valued signature test to OR two
+      *     gates.
+      *   - Posture (CBL-28): the Buy leg cannot be expressed and
+      *     accepting it would authorize an unverified sale, so
+      *     Buy fails closed. Net acceptance relation: strictly
+      *     stronger than the source. WithdrawOrUpdate accepts
+      *     exactly when the owner signed (identical to source);
+      *     every Buy the source accepts is rejected here, and no
+      *     transaction the source rejects is accepted.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (payout scan; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (no time policy)
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * Buy = Constr 0 [payout_outputs_offset] |
+      * WithdrawOrUpdate = Constr 1 []
+      * SpendingScript = Constr 1 [TxOutRef, Maybe ListingDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just ListingDatum (Constr 0, two fields)
+             03 ASK-DATUM      USAGE DATA TAG 0 OPTIONAL.
+                04 PAYOUTS     USAGE DATA. *> list of Payout (scan; gap)
+                04 ASK-OWNER   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ASK.
+      *
+      *    A spending datum is required; the redeemer then picks
+      *    the action (Aiken: fn spend(datum, redeemer, ctx)).
+      *
+           IF ASK-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    Buy. Source pays the datum payouts plus the marketplace
+      *    fee out of the outputs at the redeemer offset, guarded
+      *    by the authorizer discount. Outputs, value and dynamic
+      *    signatory scans are gaps (see banner); accepting this
+      *    leg unverified would authorize an unverified sale, so
+      *    Buy fails closed.
+                     REJECT BECAUSE
+                        "BUY PAYOUT VERIFICATION NOT EXPRESSIBLE"
+                  WHEN CONSTR 1 ()
+      *    WithdrawOrUpdate. The owner may cancel or update the
+      *    listing at any time: the owner must have signed.
+                     VALIDATE SIGNATURE OF ASK-OWNER OF ASK-DATUM
+                         USING TX-INFO OF SCRIPT-CONTEXT
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED ASK REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-047-JPG-ASK.

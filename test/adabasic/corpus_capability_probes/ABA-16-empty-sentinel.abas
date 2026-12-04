@@ -1,0 +1,17 @@
+' Capability probe (r33 B3): correct-spelling twin for sentinel claims.
+' A Datum ByteString field compared against a CONST literal in a
+' REQUIRE leg compiles; only raw string literals in legs are refused
+' (E2210). Pinned by check_capability_positive (static cite) + live
+' compile in --reverify. If it ever refuses, every sentinel
+' rewording that relies on the CONST-literal spelling is false.
+CONTRACT ProbeSentinel
+TARGET PlutusV3
+USES FaucetDatumV1
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    DIM F AS FaucetDatum = Ctx.Datum
+    CONST E AS ByteString = ""
+    REQUIRE F.faucetTokenName = E
+    ACCEPT
+END VALIDATOR
+END CONTRACT

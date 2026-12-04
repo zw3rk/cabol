@@ -1,0 +1,92 @@
+' RECORDED GAP (lane 99 r24): paired-mint redeemer proof needs TxInfo.redeemers (encoins.ak:172-184); the surface refuses the projection below.
+' unit-id: CU-051-encoins-core-aiken
+' corpus-row: CC-0051
+' source-repo: encryptedcoins/encoins-core-aiken
+' source-commit: 76f05275cf4bf9aae78916ce74a4f9826acabe0a
+' source-path: validators/encoins.ak
+' source-sha256: a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb
+' license: MIT
+' purpose: minting/spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0051-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' ENCOINS core (encryptedcoins/encoins-core-aiken, validators/encoins.ak)
+' carries two validators. (1) The ENCOINS minting policy encoinsPolicyCheck
+' (lines 65-165), parameterized by par: EncoinsPolicyParams =
+' (beacon: Value, verifierPKH: ByteArray) (lines 21-22), runs under
+' expect Mint(encoinsSymb) = context.purpose (line 73) over the four-slot
+' redeemer EncoinsRedeemerOnChain = (TxParams, EncoinsInputOnChain,
+' ProofHash, ProofSignature) (lines 37-38), with TxParams = (ledgerAddr,
+' changeAddr, feesWithSign) (lines 24-25) and EncoinsInputOnChain = (v,
+' inputs), inputs a list of (ByteArray, Int) deposits (lines 28-29).
+' Conjoined at line 164: cond0 the tokens minted under the policy's own
+' symbol equal the redeemer's declared deposit list and no other policy
+' mints (lines 84-85); cond1 an offline verifier's ed25519 signature over
+' sha2_256(serialise_data((params, input, proofHash))) verifies (lines
+' 40-43, 88; fees = abs(feesWithSign), line 76); cond2 some reference
+' input at ledgerAddr holds the beacon value (lines 91-100); cond3 Wallet
+' mode - values produced at the ledger address (outputs there with
+' InlineDatum(Void), lines 117-124) equal the values spent from it
+' (inputs there, lines 103-115) plus v * 1000000 lovelace (lines 77,
+' 127); cond4 Ledger mode - the same balance plus the minted value plus
+' deposits * minAdaTxOutInLedger (lines 16, 79-80, 130); cond5 produced
+' ledger values keep the first at >= minMaxAdaTxOutInLedger = 1000000000
+' lovelace and <= 2 assets and every later one at exactly 4000000
+' lovelace and 2 assets (lines 18, 45-63, 132); cond6 the protocol skim
+' val + fees + (Ledger mode ? deposits : 0) has nonnegative lovelace or
+' is covered by an output to changeAddr (lines 134-151); cond7 every
+' minted or burnt quantity has abs == 1 (lines 154-161). (2) The Ledger
+' spending validator ledgerValidatorCheck (lines 172-184), parameterized
+' by EncoinsLedgerValidatorParams { policyId: PolicyId } (lines 168-170),
+' ignores its Void datum and redeemer and, in the source, the accepted set is exactly the transactions where
+' transaction's redeemers include one for the Mint purpose under that
+' policy id (has_key, lines 178-182). The helper
+' encoins_core_aiken/value_extra.isNonnegativeValue (line 14) sits
+' outside the pinned source path.
+'
+' Expressibility: the minting policy exceeds MINTING CONTEXT pins (probe ABA-20-minting-own.abas spells the boundary, not the census legs) on this locked
+' surface - MINTING CONTEXT validators spell and evaluate here, and re-heading the
+' policy as a spending validator would swap its purpose - so that leg
+' is not rendered by this file and is carried by this header. The ledger spending (probe ABA-20-minting-own.abas)
+' validator's boundary is the expressible half and is rendered below;
+' its datum and redeemer are Void and ignored, so no datum schema is
+' imported and no DIM is declared. Its sole condition reads the
+' transaction's redeemers, and the locked context exposes no such
+' projection (only Signers, ValidityStart, and the spent datum), so the
+' projection (input/output projections refuse per probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas), so the
+' verifierPKH: ByteArray, policyId: PolicyId) have no locked parameter form (bounded-scan PARAMETERs spell per probe ABA-13-foreach-ok.abas)
+' and are used only inside the gapped conditions; they are recorded
+' here, not relocated to a datum and not instantiated, and no key hash
+' or policy literal is fabricated. The source states no signer or
+' validity-interval constraint and none is added.
+'
+' Posture as written: accepting a spend of the ENCOINS ledger UTxO
+' without the paired-mint proof would authorize an unverified state
+' transition, so the rendered leg ends in REJECT.
+'
+' Recorded gap: the unit ships no artifact; check refuses first (see
+' the gap note at line 80), so nothing is accepted, rejected, or
+' fail-closed by it. The source conditionally accepts verifier-signed,
+' correctly balanced ENCOINS operations and their paired ledger spends.
+
+CONTRACT FamilyEncoinsCore
+TARGET PlutusV3
+
+VALIDATOR LedgerCheck
+    SPENDING CONTEXT Ctx
+    DIM LedgerInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 79 above;
+    ' the TxInfo.redeemers-projection gap needs a source guard per the
+    ' line-1 comment.
+
+    ' Source ledgerValidatorCheck (validators/encoins.ak:172-184): the
+    ' transaction must carry a mint redeemer for this policy
+    ' (has_key(info.redeemers, Mint(policyId)), lines 178-182). The
+    ' redeemers projection does not exist on this locked surface, so as
+' written the check cannot be spelled (unsanctioned context projections refuse per probe ABA-08-ctx-inputs.abas) and ends in REJECT.
+    REJECT "encoins ledger mint redeemer cannot be verified"
+END VALIDATOR
+END CONTRACT

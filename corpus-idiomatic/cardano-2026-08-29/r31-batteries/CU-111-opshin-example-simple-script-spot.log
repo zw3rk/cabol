@@ -1,0 +1,14 @@
+battery: /tmp/r31-spot/CU-111-opshin-example-simple-script-spot.json
+unit: CU-111-opshin-example-simple-script  corpus-row: CC-0111
+oracle: {"commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "spending validator(script, context); RequireSignature leaf exact (script.vkeyhash in signatories); other five Script constructors recorded gaps, reject at the combinator datum-type check", "path": "examples/smart_contracts/simple_script.py", "repo": "OpShin/opshin"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row spot-reject-required-signature-empty  expect=reject
+  why: source rejects: RequireSignature leaf asserts datum vkeyhash 11..11 in signatories; empty list fails the assert (simple_script.py validate_script base case); not among child rows (child tested 22..22 nonmember only)
+  default=reject o1=reject OK
+rows_tested=1 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-VERIFIED

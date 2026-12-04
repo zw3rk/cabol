@@ -1,0 +1,112 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-03-MULTISIG-TREASURY-FORGED-MULTISIG-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * 03_multisig_treasury/validators/treasury.ak.
+      *
+      * The vulnerable treasury trusts the datum of a multisig input:
+      * if that datum says all treasury owners have signed, treasury
+      * release can proceed. The companion multisig validator's Use
+      * branch only requires any listed signed user to sign the spend,
+      * so an attacker who controls one owner can spend a forged
+      * multisig UTxO whose signed-users field lists every owner.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT MULTISIG-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-MULTISIG-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-RELEASE-VALUE   PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-BENEFICIARY     USAGE DATA.
+       77 WS-SIGNED-USERS    USAGE DATA.
+       77 WS-DATA-MATCH      PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-PAYMENTS        PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TREASURY-TRANSACTION.
+          10 SCR-INPUTS      FIELD-INDEX INPUTS OCCURS 1 TIMES.
+          10 SCR-OUTPUTS     FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+      *
+       05 TREASURY-REDEEMER.
+          10 RELEASE-VALUE   PIC S9(18) USAGE LOVELACE.
+          10 BENEFICIARY-ADDRESS USAGE DATA.
+       05 SCRIPT-INFO.
+
+       10 TREASURY-DATUM.
+          15 TREASURY-VALUE  PIC S9(18) USAGE LOVELACE.
+          15 OWNERS          USAGE DATA.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM FORGED-MULTISIG-INPUT-CAN-UNLOCK-TREASURY.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO RELEASE-VALUE OF TREASURY-REDEEMER
+                COUNT 1
+             AND INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO BENEFICIARY-ADDRESS OF TREASURY-REDEEMER
+                COUNT 1
+             AND INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+                WITH DATUM-FIELD 3 EQUAL TO OWNERS OF TREASURY-DATUM
+                COUNT 1
+             AND OUTPUTS AT ADDRESS BENEFICIARY-ADDRESS OF TREASURY-REDEEMER
+                WITH LOVELACE AT LEAST RELEASE-VALUE OF TREASURY-REDEEMER
+                COUNT 1
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING MULTISIG-SCRIPT
+                RETURNING WS-MULTISIG-INPUTS.
+           IF WS-MULTISIG-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one multisig input"
+           END-IF.
+
+           CALL "read-input-datum-field-int"
+                USING MULTISIG-SCRIPT 0
+                RETURNING WS-RELEASE-VALUE.
+           IF WS-RELEASE-VALUE IS NOT EQUAL TO RELEASE-VALUE
+              REJECT BECAUSE "release value mismatch"
+           END-IF.
+
+           CALL "read-input-datum-field-data"
+                USING MULTISIG-SCRIPT 1
+                RETURNING WS-BENEFICIARY.
+           CALL "data-equals"
+                USING WS-BENEFICIARY BENEFICIARY-ADDRESS
+                RETURNING WS-DATA-MATCH.
+           IF WS-DATA-MATCH IS NOT EQUAL TO 1
+              REJECT BECAUSE "beneficiary mismatch"
+           END-IF.
+
+           CALL "read-input-datum-field-data"
+                USING MULTISIG-SCRIPT 3
+                RETURNING WS-SIGNED-USERS.
+           CALL "data-equals"
+                USING WS-SIGNED-USERS OWNERS
+                RETURNING WS-DATA-MATCH.
+           IF WS-DATA-MATCH IS NOT EQUAL TO 1
+              REJECT BECAUSE "owners not represented as signed users"
+           END-IF.
+
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                USING WS-BENEFICIARY WS-RELEASE-VALUE
+                RETURNING WS-PAYMENTS.
+           IF WS-PAYMENTS < 1
+              REJECT BECAUSE "beneficiary not paid"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT CTF-03-MULTISIG-TREASURY-FORGED-MULTISIG-DEFECT.

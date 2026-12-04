@@ -1,0 +1,139 @@
+/ unit-id: CU-095-mesh-nft-minting-machine
+/ corpus-row: CC-0095
+/ source-repo: MeshJS/mesh
+/ source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+/ source-path: packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak
+/ source-sha256: b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021
+/ license: Apache-2.0
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0095-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Mesh NFT minting machine (MeshJS plutus-nft, Aiken), translated onto
+/ the locked Karda surface. The source is a single minting validator,
+/ plutus_nft(collection_name: ByteArray, oracle_nft: PolicyId)
+/ (plutus_nft.ak:18-19): it declares only a mint endpoint, and its
+/ else(_) { fail } arm (plutus_nft.ak:38-40) fails every other script
+/ purpose, so minting is the file's whole on-chain purpose and it is
+/ preserved here, never swapped. The redeemer is the two-constructor
+/ enum MintPolarity, RMint and RBurn (plutus_nft.ak:13-16); the mint
+/ endpoint also receives the script's own policy id, which Aiken
+/ supplies from the ledger rather than from the caller, and the
+/ transaction (plutus_nft.ak:19). The source has no spending endpoint,
+/ no datum of its own, and no signer, deadline, payment or validity
+/ constraint, so the locked fixture's four-part validator skeleton has
+/ no counterpart.
+/
+/ Mapping (lane 90 r18): the minting purpose now has a locked host --
+/ anyValidator with the Minting purpose cast (the R3-MK combinator wave
+/ retired the KRD-15(2) blocker), and the own policy id derives from the
+/ ScriptInfo (m`currencySymbol, FAM-2). The RMint legs are stated as code
+/ as far as the locked views reach; the checker stops at the first view
+/ the surface cannot spell (KARD-E2801 below), and no weaker surrogate is
+/ written in their place:
+/
+/ RMint (plutus_nft.ak:21-31), the minting arm, is four chained
+/ expect-decisions and one guard:
+/ (1) exactly one transaction input carries an asset under the oracle
+/     NFT policy oracle_nft -- expect [auth_input] =
+/     inputs_with_policy(inputs, oracle_nft) (plutus_nft.ak:23) is
+/     exactly-once, so zero or several oracle inputs reject;
+/ (2) that input's output datum is inline (plutus_nft.ak:24);
+/ (3) the datum decodes as OracleDatum -- count: Int, lovelace_price:
+/     Int, fee_address: Address (validators/oracle.ak:21-25) -- and the
+/     count field is read while lovelace_price and fee_address are
+/     ignored by the source's { count, .. } pattern (plutus_nft.ak:25);
+/ (4) the minted asset name wraps the collection name around the
+/     count: collection_name ++ " (" ++ convert_int_to_bytes(count)
+/     ++ ")" (plutus_nft.ak:26-30), where convert_int_to_bytes renders
+/     the count's decimal digits, pinned by success_mint
+/     (plutus_nft.ak:43-64) whose count 0 mints the token name
+/     "collection (0)";
+/ (5) only_minted_token(mint, policy_id, asset_name, 1)
+/     (plutus_nft.ak:31) guards the transaction's entire minted value:
+/     it must equal exactly one token, quantity 1 of (policy_id,
+/     asset_name). Pinned by fail_mint_with_incorrect_name
+/     (plutus_nft.ak:66-87, wrong name rejects) and fail_mint_with_mix
+/     (plutus_nft.ak:89-111, a second quantity-1 mint under the oracle
+/     policy rejects as well), so the guard spans all minted policies,
+/     not just the own-policy slice.
+/
+/ RBurn (plutus_nft.ak:34), the burning arm, is
+/ check_policy_only_burn(tx.mint, policy_id): under this policy every
+/ quantity is a burn and none is a mint, while quantities under other
+/ policies are unconstrained. Pinned by success_burn (plutus_nft.ak:
+/ 113-123, a single -1 entry accepts), the file's own
+/ success_burn_with_other_minting (plutus_nft.ak:125-135, a second -1
+/ entry beside the first accepts), fail_burn_with_mint (plutus_nft.ak:
+/ 137-147, a +1 entry under the policy rejects), and fail_burn_with_mix
+/ (plutus_nft.ak:149-160, a -1 entry beside a +1 entry under the policy
+/ rejects); the sibling policy oracle_nft.ak:80-90, which calls the
+/ same helper, accepts a -1 entry under the own policy beside a -1
+/ entry under a different policy, confirming other policies are free.
+/
+/ Recorded capability gaps (never silenced): minting purpose itself
+/ has no combinator on the frozen extension list (KRD-15(2)); the
+/ mint-value inspections at plutus_nft.ak:22, :31 and :34 have no
+/ tx.mint view and no Value-to-token traversal (KRD-15(6)); the input
+/ scan by carried policy at plutus_nft.ak:23 has no input-value
+/ accessor (KRD-15(5)); another input's inline datum (plutus_nft.ak:
+/ 24-25) is outside the locked combinator, which fixes only a spending
+/ validator's own required-Just datum (KRD-15(3), KRD-15(5)); the
+/ asset-name derivation (plutus_nft.ak:26-30) needs byte concatenation
+/ and int-to-bytes forms with no locked spelling (KRD-12, KRD-15(1));
+/ and the redeemer dispatch (plutus_nft.ak:20-35) is in-policy
+/ constructor dispatch, attested only on the pre-lock route
+/ (KRD-15(4)) -- the family idiom of separate artifacts per decision
+/ path is unreachable here because the purpose itself cannot be
+/ stated.
+/
+/ Parameters collection_name: ByteArray and oracle_nft: PolicyId
+/ (plutus_nft.ak:18): the KRD-19(3) default relocates an unstated
+/ parameter into the datum module's constrType record, but this
+/ artifact states no entry and no datum module, so there is no
+/ relocation target, and no placeholder-literal spelling exists for a
+/ byte array or a policy id on this surface; both parameters stay
+/ documentation-only -- an instance and trust-model gap, recorded, not
+/ resolved.
+/
+/ Posture (lane 90 r18): the RMint arm is stated as code up to the
+/ derived-name slot (the located KARD-E2801): the oracle-input scan
+/ shape (per-input carried-policy view, KARD-E2827 behind it), the
+/ name derivation (concat is spellable; the count-to-decimal encode
+/ direction bytes[`fromint] refuses KARD-E2801) and the whole-mint
+/ singleton census ride in code behind the refusal. Not stated in
+/ code: the oracle inline-datum read and OracleDatum decode (no
+/ OracleDatum module is imported -- that would be its own located
+/ refusal -- and datum views are unsanctioned), and the RBurn
+/ only-burn check (needs the same name enumeration plus per-row
+/ negativity); both are contract prose above. The checker refuses the
+/ module, so it admits nothing; the source rule is contract prose.
+/ The recorded gap stays a gap, not a policy weakening or
+/ strengthening.
+/
+/ The seven mocktail test blocks (plutus_nft.ak:43-160) are off-chain
+/ scaffolding, not on-chain policy; they are not translated. The
+/ helper modules vodka_inputs, vodka_mints and vodka_converter are
+/ local modules absent from the corpus snapshot (the plutus-nft
+/ aiken-workspace carries only validators), and mocktail belongs to
+/ the pinned sidan-lab/vodka 0.1.1-beta dependency (aiken.lock); the
+/ helper semantics above are pinned from the validator's call sites
+/ and the seven tests, never from invented source.
+imports:`PlutusV3;
+meshMachine:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  is_mint: constrTag[ctx`redeemer] = 0;
+  is_burn: constrTag[ctx`redeemer] = 1;
+  oracle_once: (+/ int[ctx`tx[`inputs;`policy] = oracle_nft]) = 1;
+  derived: bytes[`concat(collection_name; count_suffix)];
+  mint_qty: ctx`tx[`mint;`asset(`script;derived)];
+  whole_singleton: ctx`tx[`mint;`count] = 1;
+  ok: is_mint & oracle_once & (mint_qty = 1) & whole_singleton;
+  require["mesh nft minting machine: RMint"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[meshMachine];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

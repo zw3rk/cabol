@@ -1,0 +1,4 @@
+PASS mutation root: INVALID CERTIFICATE: root must be a decision branch
+PASS mutation node-payload: INVALID CERTIFICATE: canonical node/node identity mismatch at node zero
+PASS mutation terminal: INVALID CERTIFICATE: root identity does not match expected root
+expected rejection for edge

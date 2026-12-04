@@ -1,0 +1,11 @@
+--- a/test/midnight_product/metrics/test_wallet_replay_observation.py
++++ b/test/midnight_product/metrics/test_wallet_replay_observation.py
+@@ -57,7 +57,7 @@
+                 elif name == 'pipeline':
+                     value = {k: 0 for k in o.PIPE_LANE}
+                     value.update(epochs=1, activeEpochs=1, latestEpoch=1, associationValid=1,
+-                        occupancyAvailable=1, applySucceeded=count, applyCalls=count,
++                        occupancyAvailable=1, applySucceeded=count, applyCalls=count, replayBatches=count,
+                         applyTotalMs=count * 150, applyMaxMs=150)
+                     value.update({k: None for k in ('offerPending', 'offerSettled', 'offerRejected')})
+                 else:

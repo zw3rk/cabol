@@ -1,0 +1,80 @@
+% unit-id: CU-125-hydra-on-chain-scripts
+% corpus-row: CC-0125
+% source-repo: cardano-scaling/hydra
+% source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
+% source-path: hydra-plutus/validators/deposit.ak
+% source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-10-13
+% lane: rc-cc0125-cardalog
+% reviewer: queued
+%
+% Hydra deposit (deposit.ak), round 2. The spending head binds the
+% datum. Claim reads head_id with datum_field_bytes(D, 0, Head) and
+% the deadline with datum_field_integer(D, 1, Deadline), then requires
+% a finite raw upper bound <= that deadline. Recover requires a finite
+% raw lower bound > that deadline. Both bounds come from a helper
+% clause over tx_info_range/2; the closure flag is the anonymous
+% second field of bound/2 and is not compared. tx_redeemer_constr/1
+% tests the tag only. claim_increment/2 and recover_outputs/1 have no
+% clause, so a fence that holds still has no solution. There is no
+% installed deposit or Commit schema, and datum_field_data/3 is not a
+% relation, so commits are not decoded.
+
+:- module(cu125_hydra_on_chain_scripts, [deposit/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(deposit/1).
+
+:- predicate(source_upper_bound/2).
+:- argument(source_upper_bound/2, 1, validity_range, in).
+:- argument(source_upper_bound/2, 2, integer, out).
+:- determinism(source_upper_bound/2, semidet).
+
+:- predicate(source_lower_bound/2).
+:- argument(source_lower_bound/2, 1, validity_range, in).
+:- argument(source_lower_bound/2, 2, integer, out).
+:- determinism(source_lower_bound/2, semidet).
+
+:- predicate(claim_increment/2).
+:- argument(claim_increment/2, 1, tx_info, in).
+:- argument(claim_increment/2, 2, string, in).
+:- determinism(claim_increment/2, semidet).
+
+:- predicate(recover_outputs/1).
+:- argument(recover_outputs/1, 1, tx_info, in).
+:- determinism(recover_outputs/1, semidet).
+
+% r7 (lane 91, B4/CLOG-E3013): a called relation needs a clause (or a
+% unary :- param deployment fact, which binary claim_increment/2 cannot
+% use). These helpers are not ported from deposit.ak (no installed
+% schema), so their clauses are explicitly empty: the port still has
+% no solution, exactly as the header documents, and the emptiness is
+% now loud instead of a silent false leg.
+claim_increment(_, _) :- 1 = 0.
+
+recover_outputs(_) :- 1 = 0.
+
+source_upper_bound(interval(_, bound(finite(Bound), _)), Bound).
+
+source_lower_bound(interval(bound(finite(Bound), _), _), Bound).
+
+deposit(script_context(Tx, _, spending_script(_, just(D)))) :-
+    tx_redeemer_constr(0),
+    tx_info_range(Tx, Range),
+    source_upper_bound(Range, Upper),
+    datum_field_integer(D, 1, Deadline),
+    Upper <= Deadline,
+    datum_field_bytes(D, 0, Head),
+    claim_increment(Tx, Head).
+
+deposit(script_context(Tx, _, spending_script(_, just(D)))) :-
+    tx_redeemer_constr(1),
+    tx_info_range(Tx, Range),
+    source_lower_bound(Range, Lower),
+    datum_field_integer(D, 1, Deadline),
+    Lower > Deadline,
+    recover_outputs(Tx).

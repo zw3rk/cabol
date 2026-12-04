@@ -1,0 +1,70 @@
+' unit-id: CU-116-muesliswap-on-chain-token-verification
+' corpus-row: CC-0116
+' source-repo: MuesliSwapTeam/onchain-token-verification
+' source-commit: 2714c9955eff7b6f08110949bbdf08b142bffeb7
+' source-path: onchain_token_verification/contracts/token_trust.py
+' source-sha256: cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf
+' license: unknown
+' purpose: spending/minting (dual-purpose; rendered as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0116-adabasic
+' reviewer: queued
+CONTRACT FamilyMuesliSwapTokenTrust
+TARGET PlutusV3
+USES RegistrationDatumV1
+
+VALIDATOR TokenTrust
+    SPENDING CONTEXT Ctx
+    ' MuesliSwap on-chain token verification (token_trust.py). The
+    ' source dispatches on the script purpose: under Minting it
+    ' takes own_addr = own_address(purpose.policy_id) and
+    ' pid = purpose.policy_id (:17-19); under Spending it asserts
+    ' the designated signer, then takes own_addr from the spent
+    ' UTxO's address and pid = policy_id_from_address(own_addr)
+    ' (:20-25); any other purpose asserts "Wrong purpose" (:26-27).
+    ' Every execution decodes a Registration datum (subject Token,
+    ' signer PubKeyHash, metadata Union[CIP68Datum, Nothing],
+    ' :5-9); the typed decode here mirrors that, and a missing or
+    ' malformed datum rejects. Subject and metadata are the
+    ' source's datum fields, but the source validator never reads
+    ' them; they stay in the datum shape.
+    DIM Registration AS RegistrationDatum = Ctx.Datum
+
+    ' Spending-leg expressible subset (ABA-15): the source asserts
+    ' datum.signer is among the transaction signatories (:21-23).
+    REQUIRE Registration.Signer IN Ctx.Signers
+
+    ' The rest of the policy scans every transaction output
+    ' (:28-48) and none of it is expressible on this surface:
+    ' general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas); no transaction-output, value, or
+    ' address access beyond the sanctioned projections (probes ABA-08-ctx-outputs.abas, ABA-08-ctx-inputs.abas); no value lookup by policy id and
+    ' the token name TOKENNAME = b"trusted" (:12, :32-33; no
+    ' bytestring-literal spelling exists here, ABA-16); no
+    ' output-datum discrimination between datum hash, inline
+    ' datum, and none, and no datum-hash resolution through
+    ' tx.data, where an absent hash defaults to Nothing()
+    ' (:36-45); and no signatories-or-mint-keys disjunction
+    ' (:46-48) -- Boolean OR is unattested on this surface, there
+    ' is no mint-map projection, and the source even compares a
+    ' PubKeyHash against mint policy ids. The Minting arm stays unrendered in this
+    ' spending shell (a MINTING CONTEXT twin spells per ABA-20-minting-own.abas but
+    ' cannot derive the policy-id-to-address mapping or scan outputs); the "Wrong
+    ' purpose" rejection (:26-27) needs purpose dispatch this shell does not render,
+    ' so it cannot be spelled here (no purpose dispatch or scan, ABA-13-foreach.abas).
+    '
+    ' Fail-closed (ABA-22(b)): accepting on the signer check alone
+    ' would authorize exactly the state transitions the source
+    ' forbids -- trusted tokens leaving the contract (the source's
+    ' own comment :29-31 says tokens not returned must be burned)
+    ' and outputs locked at the contract without a Registration
+    ' naming a signer who signed or minted.
+    '
+    ' Net relation: strictly stronger. This validator accepts
+    ' nothing; the source accepts spending executions that pass
+    ' the signer check plus both output invariants. It is a
+    ' spending-only rendering of a dual-purpose validator and must
+    ' not be deployed in the source's place.
+    REJECT "output token and registration policy cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

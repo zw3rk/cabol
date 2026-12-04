@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-163-plinth-plutarch-comparison-crowdfund-spe.prefail.log
+unit: CU-163-plinth-plutarch-comparison-crowdfund-spe  corpus-row: CC-0163
+oracle: {"blob_sha": "b765cef3cee31236a2d08629442aeadb989d3fe0", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "spend Withdraw; pre-gap form battery", "path": "src/Crowdfund/Contracts/Crowdfund.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_105_25290
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-withdraw-below-goal  expect=reject
+  why: PROBE fail-open: artifact guards (beneficiary signs, from 1000>=1000) pass so artifact ACCEPTS; source Withdraw REJECTS: wallets sum 5 < goal 100 (contractAmount >= goal, Crowdfund.hs:259-260)
+  default=accept o1=accept MISMATCH
+row reject-withdraw-early  expect=reject
+  why: source rejects: pmustStartBeforeTimeout negation fails (Crowdfund.hs:257-258); artifact rejects: from >= deadline fails
+  default=reject o1=reject OK
+row reject-withdraw-unsigned  expect=reject
+  why: source rejects: pmustBeSignedBy(recipient) fails (Crowdfund.hs:254-256); artifact rejects: beneficiary membership fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-withdraw-below-goal mismatch (default=accept o1=accept)

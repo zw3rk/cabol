@@ -1,0 +1,88 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ESCROW-ARBITRATION.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-02-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Multi-Party Escrow with Arbitration
+      *
+      * Real-world pattern: Dispute resolution for marketplace
+      * transactions (Agora, JPG.store). Buyer locks funds in
+      * escrow. Three possible outcomes:
+      *   RELEASE   - Buyer confirms receipt, funds go to seller
+      *   REFUND    - Seller cancels, funds return to buyer
+      *   ARBITRATE - After dispute deadline, arbiter decides
+      *
+      * Features exercised:
+      *   - EVALUATE/WHEN with 4 branches (3 actions + OTHER)
+      *   - Multiple VALIDATE SIGNATURE (buyer, seller, arbiter)
+      *   - VALIDATE TIME-RANGE IS AFTER (dispute deadline)
+      *   - Level 88 conditions for action dispatch
+      *   - Nested IF within EVALUATE branches
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 ESCROW-REDEEMER.
+          10 ACTION              PIC X(10).
+             88 RELEASE          VALUE "RELEASE".
+             88 REFUND           VALUE "REFUND".
+             88 ARBITRATE        VALUE "ARBITRATE".
+          10 DECISION            PIC X(10).
+             88 PAY-SELLER       VALUE "PAY".
+             88 REFUND-BUYER     VALUE "REFUND".
+      *
+      * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
+      * the V3 preamble; no need to declare subordinates.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Escrow parameters set when funds are locked.
+       10 ESCROW-DATUM.
+          15 SELLER-PKH          PIC X(28).
+          15 BUYER-PKH           PIC X(28).
+          15 ARBITER-PKH         PIC X(28).
+          15 DISPUTE-DEADLINE    PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Action to perform and arbiter's decision.
+       PROCEDURE DIVISION.
+       VALIDATE-ESCROW.
+      *
+           EVALUATE TRUE
+              WHEN RELEASE
+      *          Buyer confirms goods received, releasing to seller.
+                 VALIDATE SIGNATURE OF BUYER-PKH
+      *
+              WHEN REFUND
+      *          Seller cancels the escrow, refunding buyer.
+                 VALIDATE SIGNATURE OF SELLER-PKH
+      *
+              WHEN ARBITRATE
+      *          Arbiter resolves dispute after deadline.
+      *          Arbitration is only available after the deadline.
+                 VALIDATE TIME-RANGE IS AFTER DISPUTE-DEADLINE
+      *
+      *          Only the designated arbiter may resolve.
+                 VALIDATE SIGNATURE OF ARBITER-PKH
+      *
+      *          The arbiter's decision must be valid.
+                 IF NOT PAY-SELLER AND NOT REFUND-BUYER
+                    REJECT BECAUSE "Invalid arbiter decision"
+                 END-IF
+      *
+              WHEN OTHER
+                 REJECT BECAUSE "Invalid escrow action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       END CONTRACT ESCROW-ARBITRATION.

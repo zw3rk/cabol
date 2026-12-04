@@ -1,0 +1,79 @@
+(** Family CU-042 vesting: Scalus linear-vesting spend validator (Cardano
+    Foundation template) in the PasCard route register, shell 2 per the
+    vesting siblings CU-041/CU-112 (params/purpose, datum record,
+    route-register guards). Source: spending validator over datum Config
+    [beneficiary: PubKeyHash, startTimestamp: PosixTime, duration:
+    PosixTime, initialAmount: Lovelace] and redeemer Action [amount:
+    Lovelace]. Expressed prefix: the spend purpose and
+    findOwnInputOrFail become the purpose spending clause with the implicit
+    Datum binding; datum.getOrFail becomes that binding; isSignedBy(beneficiary)
+    becomes SignedBy(Datum.beneficiary); and the earliest-claim gate of
+    linearVesting becomes StartsAfter(Datum.startTimestamp):
+    linearVesting is 0 for t <= start and exactly 0 at t = start, so while
+    the contract holds no more than initialAmount (released >= 0) no
+    positive withdrawal is available at or before start. RECORDED GAP
+    (lane 88 r27): the unit ships no artifact. The r22 form carried the
+    expressible prefix above plus require(SignedBy(nobody)), which is
+    VACUOUS: it rejects every source-shaped transaction, including the
+    source-accepted releases (a beneficiary-signed, post-start,
+    within-cap withdrawal (requestedAmount under the linearvesting cap)
+    with well-formed remainder is accepted by the
+    source per VestingValidator.scala:51,75-81,124-131 and rejected by the
+    artifact — value-proven on source-shaped data at default and -O1,
+    r27 battery CU-042.prefail). The guard cannot be restored on the
+    locked surface — the redeemer's amount payload has no sanctioned
+    predicate for require(amount > 0) or the cap requested <= available,
+    and the linear schedule needs if/then/else and * - arithmetic — so
+    the unit refuses instead of shipping the vacuous compile: the honest
+    cap guard below spells the source's requested <= availableAmount
+    check (VestingValidator.scala:78-81), but the schedule/cap has no
+    surface predicate, so `pascard check` and `pascard compile`
+    (default and -O1) refuse with the located unknown-predicate
+    diagnostic and no artifact is written (the redeemer stands in as a
+    shape placeholder; the refusal is the unknown predicate itself,
+    independent of the operands).
+
+    unit-id: CU-042-cardano-foundation-template-vesting-scal
+    corpus-row: CC-0042
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: vesting/fullstack/scalus/VestingValidator.scala
+    source-sha256: 3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-042-pascard
+    reviewer: queued
+    r27 lane-88-b4 refusal: replaced the vacuous nobody-key fail-closed
+    body with the honest cap guard; parse stays exit 0, check/compile
+    refuse located PASC-EP-E008, no artifact ships; batteries
+    CU-042.prefail (vacuous proof) and CU-042 (refusal).
+*)
+program CardanoFoundationTemplateVestingScalus;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingConfig = record
+    beneficiary: PaymentKeyHash;
+    startTimestamp: Integer;
+    duration: Integer;
+    initialAmount: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingConfig;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingConfig;
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  require(StartsAfter(ctx.TxInfo.Validity, D.startTimestamp));
+  require(VestingCapAvailable(ctx.TxInfo, D.startTimestamp, ctx.Redeemer));
+  accept;
+end.

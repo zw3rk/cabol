@@ -1,0 +1,40 @@
+{
+  "id": "bank-10-transfer",
+  "workOrder": "C2 true second-output residual feasibility",
+  "target": "procedure-division substrate (output-datum read primitives)",
+  "question": "Can the residual CEK walk a TRUE second account-output datum (not a pin-reordered first account output)?",
+  "result": "Impossible — substrate cannot express a true second account-output datum read",
+  "verdict": "substrate-impossible",
+  "recordedAt": "2026-08-07T00:00:00Z",
+  "formalMethodsOnly": true,
+  "head": "d465b99dbae7",
+  "analysis": {
+    "datumPrimitive": "read-output-datum-field-{int,bytes,data}",
+    "datumPrimitiveSignature": "(script-hash, field-index) -> field value",
+    "datumPrimitiveHasOutputOrdinal": false,
+    "datumPrimitiveSemantics": "Scans txInfo.outputs in order; on the FIRST output whose payment credential is a ScriptCredential matching script-hash, it reads TxOut.datum (inline OutputDatum) and returns the requested field. On a hash match the on_match continuation is terminal (returns the field via an op-unwrap + TVar); it never continues to a subsequent match. A non-match falls through to the list tail.",
+    "datumPrimitiveAnchors": [
+      "src/cps/transform.ml:3221 ('finds the first output at [script-hash]')",
+      "src/cps/transform_v3_helpers.ml:4468 ('find the FIRST output at')",
+      "src/cps/transform_v3_helpers.ml:4520 (on_match terminal return; no continue past first match)"
+    ],
+    "positionalOccursPath": "OpArrayAccess on a FIELD-INDEX OUTPUTS OCCURS N group compiles to walk_to_head (PTailList chain) + constr_subfield. This indexes the ABSOLUTE txInfo.outputs list (outputs_txout_fields_uncached ctx n, transform_v3_helpers.ml:766), NOT a script-filtered sublist. The attacker controls output ordering, so no fixed absolute ordinal reliably targets the 'second output among those at ACCOUNT-SCRIPT'.",
+    "positionalOccursAnchors": [
+      "src/cps/transform_expr.ml:349 (walk_to_head)",
+      "src/cps/transform_expr.ml:447-448 (COBOL 1-based -> 0-based positional access)",
+      "src/cps/transform_v3_helpers.ml:766 (outputs_txout_fields_uncached: absolute index)"
+    ],
+    "filteredPositionalPrimitive": "None. The full procedure CALL dispatch table contains no nth-output-at-script, second-at-script, skip-first, kth-output, or any script-filtered positional datum primitive (0 matches for nth|second|skip|positional|kth).",
+    "iterationPath": "No residual-level construct lets the procedure loop over the script-filtered output sublist inspecting each datum. PERFORM VARYING over a filtered set is not expressible in the procedure division; only aggregate count/sum/value folds and the single first-match datum read exist."
+  },
+  "conclusion": "A true second account-output datum CEK-walk is not expressible in the bank-10 residual at HEAD. The only datum read is first-match at a script hash; positional OCCURS reads the absolute (attacker-controlled) output list, not a script-filtered sublist. The committed residual therefore reads the FIRST account output datum and the deep pin must order the negative account output first (documented residualization, not a fix). Closing this gap requires a new substrate primitive: a script-filtered indexed datum read (e.g. read-output-datum-field-int-at ordinal) or a scan-by-datum primitive — a controller-substrate change, not an in-lane FE edit.",
+  "notReopened": [
+    "pinSpecDirection stays reverse-only-by-proof (forward Falsified, not untried).",
+    "The reverse transport lemma bank10_pin_success_to_model remains the sound I2 transport; this finding does not re-open it.",
+    "No Isolation-A gutting; residual reject count unchanged (7)."
+  ],
+  "evidenceReceipts": [
+    "test/blaster_evidence/bank-10-transfer.json (product Valid; first-account datum CEK-walk)",
+    "test/blaster_evidence/bank-10-transfer-pinspec-falsified.json (forward reverse-only-by-proof)"
+  ]
+}

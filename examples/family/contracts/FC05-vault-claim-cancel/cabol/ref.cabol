@@ -1,0 +1,91 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MULTI-SHAPE-VAULT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-04".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * A spending validator whose datum is a sum type with three
+      * release modes:
+      *
+      *   Constr 0 — TIME-LOCK
+      *     Field 0 (PIC X(28)): owner pubkey hash
+      *     Field 1 (PIC S9):    unlock POSIX time
+      *     Released when tx-valid-from >= unlock time AND owner
+      *     signs.
+      *
+      *   Constr 1 — HASH-LOCK
+      *     Field 0 (PIC X(28)): receiver pubkey hash
+      *     Field 1 (PIC X(32)): SHA-256 preimage commitment
+      *     Released when receiver signs and the redeemer's
+      *     PREIMAGE hashes to the committed digest.
+      *
+      *   Constr 2 — REVOKE
+      *     Field 0 (PIC X(28)): admin pubkey hash
+      *     Released by admin signature alone (emergency
+      *     recovery).
+      *
+      * Distinct from existing single-mode vaults (joint_escrow,
+      * htlc_swap, etc.) in that ONE script consumes any of three
+      * datum shapes via the new EVALUATE MATCHING construct.
+      * Compiles to data-constr-tag dispatch + per-branch
+      * positional field destructuring with PIC-driven unwrap.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-WORK.
+          05 WS-NOW             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DIGEST          PIC X(32) VALUE
+              x"0000000000000000000000000000000000000000000000000000000000000000".
+      *    Per-arm bind targets; each WHEN CONSTR clause rebinds
+      *    only the subset it uses, but the declarations have to
+      *    live somewhere in DATA DIVISION.
+       01 WS-BIND-TL.
+          05 TL-OWNER-PK        PIC X(28).
+          05 TL-UNLOCK-TIME     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-HL.
+          05 HL-RECEIVER-PK     PIC X(28).
+          05 HL-DIGEST          PIC X(32).
+       01 WS-BIND-RV.
+          05 RV-ADMIN-PK        PIC X(28).
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VAULT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 VAULT-REDEEMER.
+          10 PREIMAGE           PIC X(32).
+       05 SCRIPT-INFO.
+
+       10 VAULT-DATUM.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VALIDATE-VAULT.
+           EVALUATE MATCHING VAULT-DATUM
+              WHEN CONSTR 0 (TL-OWNER-PK, TL-UNLOCK-TIME)
+                 CALL "tx-valid-from" RETURNING WS-NOW
+                 IF WS-NOW < TL-UNLOCK-TIME
+                    REJECT BECAUSE
+                       "TIME-LOCK has not yet released"
+                 END-IF
+                 VALIDATE SIGNATURE OF TL-OWNER-PK
+              WHEN CONSTR 1 (HL-RECEIVER-PK, HL-DIGEST)
+                 VALIDATE SIGNATURE OF HL-RECEIVER-PK
+                 MOVE FUNCTION SHA-256(PREIMAGE) TO WS-DIGEST
+                 IF WS-DIGEST IS NOT EQUAL TO HL-DIGEST
+                    REJECT BECAUSE
+                       "preimage does not match commitment"
+                 END-IF
+              WHEN CONSTR 2 (RV-ADMIN-PK)
+                 VALIDATE SIGNATURE OF RV-ADMIN-PK
+              WHEN OTHER
+                 REJECT BECAUSE
+                    "datum shape not recognised"
+           END-EVALUATE.
+           ACCEPT.
+      *
+       END CONTRACT MULTI-SHAPE-VAULT.

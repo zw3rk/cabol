@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-058-adasouls-cardano-evm-bridge.json
+unit: CU-058-adasouls-cardano-evm-bridge  corpus-row: CC-0058
+oracle: {"repo": "https://github.com/AdaSouls/cardano-evm-bridge", "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98", "path": "validators/bridge.ak", "note": "owner gate with the redeemer echo conjunct (bridge.ak:20); the echo has no locked-surface carrier, so the retained signer leg alone is fail-open; converted form refuses instead of shipping the gap"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 103, column 5-line 103, column 29: unknown function `RedeemerEchoMatchesOwner`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

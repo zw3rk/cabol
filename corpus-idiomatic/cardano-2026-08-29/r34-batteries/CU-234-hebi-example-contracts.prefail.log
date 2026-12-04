@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-234-hebi-example-contracts.prefail.log
+unit: CU-234-hebi-example-contracts  corpus-row: CC-0234
+oracle: {"blob_sha": "b79de4ddf0a1498191be009d483f330aea659e23", "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac", "note": "Buy pays vendor (marketplace.py:29-36,:63), Unlist needs owner sig (:51-52,:65), shared single-utxo guard (:39-48,:61); PRE-GAP form battery", "path": "examples/smart_contracts/marketplace.py", "repo": "OpShin/hebi", "sha256": "ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_98_10839
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-double-input-unlist  expect=reject
+  why: PROBE fail-open: owner AA signs Unlist (Constr 1, marketplace.py:20-23) so artifact ACCEPTS; source rejects: two contract inputs violate check_single_utxo_spent (marketplace.py:39-48, called at :61)
+  default=accept o1=accept MISMATCH
+row reject-unlist-unsigned  expect=reject
+  why: source Unlist rejects: owner does not sign (marketplace.py:51-52, :65); artifact rejects
+  default=reject o1=reject OK
+row reject-buy-unpaid  expect=reject
+  why: source Buy rejects: redeemer Constr 0 selects Buy (:14-17) but no output pays vendor SS the price (check_paid :29-36); teaching outputs pay 5 lovelace to bb; artifact rejects (owner absent)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-double-input-unlist mismatch (default=accept o1=accept)

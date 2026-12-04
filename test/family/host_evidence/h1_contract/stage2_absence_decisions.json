@@ -1,0 +1,64 @@
+{
+  "controls": [
+    {
+      "decision_id":"absence.later_default","failure_namespace":"value","missing_component":"later",
+      "negative":{"file":"absent_later_default.ml","owner":"structure/0/binding/0/rhs/parameter/0/default","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"later","span":[22,27,false]},
+      "diagnostic":"File \"absent_later_default.ml\", line 1, characters 22-27:\nError: Unbound value \"later\"\n",
+      "positive":{"file":"present_later_default.ml","owner":"structure/1/binding/0/rhs/parameter/0/default","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"later","span":[37,42,false],"typed_constructor":"Texp_ident","typed_namespace":"value","descriptor_span":[4,9,false]}
+    },
+    {
+      "decision_id":"absence.loop_binder","failure_namespace":"value","missing_component":"index",
+      "negative":{"file":"absent_loop_binder.ml","owner":"structure/1/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"index","span":[63,68,false]},
+      "diagnostic":"File \"absent_loop_binder.ml\", line 2, characters 12-17:\nError: Unbound value \"index\"\n",
+      "positive":{"file":"present_loop_binder.ml","owner":"structure/2/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"index","span":[78,83,false],"typed_constructor":"Texp_ident","typed_namespace":"value","descriptor_span":[4,9,false]}
+    },
+    {
+      "decision_id":"absence.effect_binder","failure_namespace":"value","missing_component":"continuation",
+      "negative":{"file":"absent_effect_binder.ml","owner":"structure/2/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"continuation","span":[176,188,false]},
+      "diagnostic":"File \"absent_effect_binder.ml\", line 5, characters 12-24:\nError: Unbound value \"continuation\"\n",
+      "positive":{"file":"present_effect_binder.ml","owner":"structure/3/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"continuation","span":[197,209,false],"typed_constructor":"Texp_ident","typed_namespace":"value","descriptor_span":[4,16,false]}
+    },
+    {
+      "decision_id":"absence.existential_type","failure_namespace":"type","missing_component":"a",
+      "negative":{"file":"absent_existential_type.ml","owner":"structure/2/binding/0/rhs/parameter/0/pattern/type","constructor":"Ptyp_constr","field":"type","namespace":"type","name":"a","span":[95,96,false]},
+      "diagnostic":"File \"absent_existential_type.ml\", line 3, characters 15-16:\nError: Unbound type constructor \"a\"\n",
+      "positive":{"file":"present_existential_type.ml","owner":"structure/3/binding/0/rhs/parameter/0/pattern/type","constructor":"Ptyp_constr","field":"type","namespace":"type","name":"a","span":[108,109,false],"typed_constructor":"Ttyp_constr","typed_namespace":"type","descriptor_span":[0,12,false]}
+    },
+    {
+      "decision_id":"absence.local_module","failure_namespace":"module","missing_component":"M",
+      "negative":{"file":"absent_local_module.ml","owner":"structure/1/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"M.value","span":[75,82,false]},
+      "diagnostic":"File \"absent_local_module.ml\", line 2, characters 12-19:\nError: Unbound module \"M\"\n",
+      "positive":{"file":"present_local_module.ml","owner":"structure/2/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"M.value","span":[111,118,false],"typed_constructor":"Texp_ident","typed_namespace":"value","descriptor_span":[22,27,false]}
+    },
+    {
+      "decision_id":"absence.functor_parameter","failure_namespace":"module","missing_component":"X",
+      "negative":{"file":"absent_functor_parameter.ml","owner":"structure/2/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"X.value","span":[103,110,false]},
+      "diagnostic":"File \"absent_functor_parameter.ml\", line 3, characters 12-19:\nError: Unbound module \"X\"\n",
+      "positive":{"file":"present_functor_parameter.ml","owner":"structure/3/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"X.value","span":[139,146,false],"typed_constructor":"Texp_ident","typed_namespace":"value","descriptor_span":[62,67,false]}
+    },
+    {
+      "decision_id":"absence.open_not_exported","failure_namespace":"value","missing_component":"value",
+      "negative":{"file":"absent_open_export.ml","owner":"structure/2/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"Opened.value","span":[114,126,false]},
+      "diagnostic":"File \"absent_open_export.ml\", line 3, characters 13-25:\nError: Unbound value \"Opened.value\"\n",
+      "positive":{"file":"present_open_export.ml","owner":"structure/2/binding/0/rhs","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"Opened.value","span":[118,130,false],"typed_constructor":"Texp_ident","typed_namespace":"value","descriptor_span":[27,32,false]}
+    },
+    {
+      "decision_id":"absence.constrained_hidden_member","failure_namespace":"value","missing_component":"hidden",
+      "negative":{"file":"absent_hidden_member.ml","owner":"structure/2/binding/0/rhs/body","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"Restricted.hidden","span":[175,192,false]},
+      "diagnostic":"File \"absent_hidden_member.ml\", line 3, characters 73-90:\nError: Unbound value \"Restricted.hidden\"\n",
+      "positive":{"file":"present_hidden_member.ml","owner":"structure/2/binding/0/rhs/body","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"Restricted.hidden","span":[193,210,false],"typed_constructor":"Texp_ident","typed_namespace":"value","descriptor_span":[162,178,false]}
+    },
+    {
+      "decision_id":"absence.later_instance_variable","failure_namespace":"instance_variable","missing_component":"later",
+      "negative":{"file":"absent_later_instance_variable.ml","owner":"structure/2/class/0/body/body/body/body/field/2/value/expression","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"later","span":[256,261,false]},
+      "diagnostic":"File \"absent_later_instance_variable.ml\", line 9, characters 17-22:\nError: Unbound value \"later\"\n",
+      "positive":{"file":"class_scopes.ml","owner":"structure/2/class/0/body/body/body/body/field/3/value/expression","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"later","span":[288,293,false],"typed_constructor":"Texp_instvar","typed_namespace":"instance_variable","descriptor_span":[243,270,false]}
+    },
+    {
+      "decision_id":"absence.field_self","failure_namespace":"value","missing_component":"self",
+      "negative":{"file":"absent_field_self.ml","owner":"structure/0/class/0/body/field/0/value","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"self","span":[42,46,false]},
+      "diagnostic":"File \"absent_field_self.ml\", line 1, characters 42-46:\nError: The self variable \"self\"\n       cannot be accessed from the definition of an instance variable\n",
+      "positive":{"file":"present_initializer_self.ml","owner":"structure/0/class/0/body/field/1/expression/argument/0","constructor":"Pexp_ident","field":"identifier","namespace":"value","name":"self","span":[64,68,false],"typed_constructor":"Texp_ident","typed_namespace":"value","descriptor_span":[23,29,false]}
+    }
+  ]
+}

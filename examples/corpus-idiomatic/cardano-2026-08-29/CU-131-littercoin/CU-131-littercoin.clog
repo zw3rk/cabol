@@ -1,0 +1,333 @@
+% unit-id: CU-131-littercoin
+% corpus-row: CC-0131
+% source-repo: lley154/littercoin
+% source-commit: 1e5a9a71d27d493292766601f76a2118124a4fac
+% source-path: src/lcValidator.hl
+% source-sha256: 85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0131-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Helios littercoin spending validator (source lcValidator.hl, declared
+% `spending validator` at source line 1): the contract custodies a single
+% thread-token UTxO and gates three redeemer legs (lines 12-19). The
+% spent output carries the two-integer Datum {adaAmount, lcAmount}
+% (lines 3-10); every leg requires exactly one continuation output
+% locked by this validator's own hash (ctx.get_current_validator_hash +
+% tx.outputs_locked_by(vHash), lines 59-62) whose datum is inline and
+% decodes (lines 66-69, 90-93, 118-121) - that decoded pair is outDat
+% throughout, distinct from the spent output's own datum parameter.
+% AddAda (lines 65-88): the total value locked by this validator equals
+% the thread token plus the continuation-output lovelace (LCV1, line
+% 79), the recorded ada increase outDat.adaAmount - datum.adaAmount is
+% at least minAda (LCV2, line 80), and the tx mints exactly the rewards
+% asset class times delta/1000000 (LCV3, lines 72, 81). Mint (lines
+% 89-116): the recorded ada is unchanged (LCV6, line 105), the same
+% custody equality (LCV7, line 106), the tx mints exactly the littercoin
+% asset class times (outLc - datumLc) (LCV8, lines 96-97, 107), the
+% owner signs (LCV9, line 108), and 0 < lcDelta < outDat.adaAmount
+% (LCV10, line 109). Burn (lines 117-160) with redeemer payload
+% {pkhBA, tnBA}: the littercoin burned is the datum decrease and the tx
+% mints exactly its negation (LCV16, lines 124-125, 148), the ada
+% withdrawal is lcDelta * ratio where ratio = datum.adaAmount /
+% datum.lcAmount (get_ratio, lines 7-9, 126-128; LCV15, line 147), both
+% the continuation ada and the withdrawal are at least minAda (LCV13/
+% LCV14, lines 145-146), at least two outputs go to the redeemer-chosen
+% merchant key with the first carrying exactly minAda plus one
+% redeemer-named merchant token (LCV17/LCV18, lines 129-135, 149-150)
+% and the second exactly the withdrawal lovelace (LCV19, line 151), and
+% the custody equality (LCV20, line 152) and owner signature (LCV21,
+% line 153) hold.
+%
+% purpose: spending - the source's only script purpose (line 1); any
+% other purpose fails the spending_script head match as ordinary clause
+% failure (CLG-03). The source validator is declared anonymously
+% (`spending validator`), so the entry name littercoin/1 is
+% policy-descriptive (CLG-03, CLG-14) and the module name is the unit's
+% snake identifier (CLG-02).
+%
+% Datum (lines 3-10): the imported datum module littercoin_datum_v1
+% carries the two fields in source field order as
+% littercoin_datum(AdaAmount, LcAmount), both integers; a Nothing datum
+% fails the just(...) head match (CLG-03, CLG-04). The struct method
+% get_ratio (lines 7-9) is adaAmount / lcAmount with Helios truncated
+% integer division (the CU-210 recorded compiler finding:
+% __helios__int____div = __core__quotientInteger); it is read only by
+% the Burn leg (line 126) and is preserved as written inside that leg's
+% carrier, including the source's own lcAmount = 0 division behavior.
+% The AddAda leg never reads lcAmount, so it is a named ignore there
+% (CLG-05). Datum schema modules are not yet resolvable route products
+% at the base commit (accepted-pending-route, A6, CLG-15).
+% Wire-shape note (r32 B1 sweep): the source Datum is a 2-field Helios
+% 0.12.x struct, so the true on-chain shape is List [I adaAmount,
+% I lcAmount], not Constr; the datum_constr_tag(D, 0) checks below encode
+% the r31 Constr assumption and fail on the true wire, keeping every leg
+% fail-closed (this unit is REJECT-ALL either way).
+%
+% Redeemer (lines 12-19): Helios enum constructor indices follow
+% declaration order - the campaign's recorded compiler finding (CU-210
+% header: pinned @helios-lang/compiler 0.17.0-74, EnumStatement.js
+% findEnumMember counts members in order); this repo's own lockfile
+% resolves @hyperionbt/helios 0.12.12 (app/package.json +
+% app/package-lock.json, read this session; the compiler was not
+% executed here). So AddAda = Constr 0, Mint = Constr 1, Burn = Constr
+% 2, dispatched by the FC05/FC06 tag idiom (CLG-08, CLG-09) over
+% tx_redeemer_constr; pending-route on the locked surface (CLG-15). The
+% Burn payload {pkhBA, tnBA} (lines 15-18) selects the merchant key
+% (PubKeyHash::new(red.pkhBA), line 129) and the merchant token name
+% (AssetClass::new(merchMph, red.tnBA), lines 131-134); redeemer-pattern
+% clause heads are a recorded gap (CLG-15; the CU-210 payload
+% precedent), so the payload rides inside the burn_merchant_paid
+% carrier and is disclosed here.
+%
+% Boundary semantics: the source reads no validity interval - none is
+% spelled and none is added (the CU-017 rule). The .trace("LCVn: ")
+% wrappers (lines 79-158) are print-only instrumentation around each
+% boolean (Helios Bool::trace returns its argument) with no policy
+% effect and are elided (the CU-208/CU-210 trace elision). The trailing
+% LC_DATUM / VAL_*_REDEEMER test constants (lines 167-174) are
+% off-chain scaffolding below main, not on-chain policy; nothing is
+% fabricated for them (A7).
+%
+% Constants: owner/1 is the LD-D4 typed payment-key fact for OWNER_PKH
+% (lines 54-55; exactly 56 hex, checked this session). The four policy
+% hashes TT_MPH, LC_MPH, REWARDS_MPH, MERCHANT_MPH (lines 25, 34, 42,
+% 50; each exactly 56 hex, checked this session) are MintingPolicyHashes
+% - the locked surface has no policy-hash constructor and pkh/1 would
+% mistype them (the CU-210 ruling), so each is a plain string fact; the
+% three UTF-8 token names (.encode_utf8(), lines 29, 38, 46) and
+% minAda = 2000000 (line 21) join them. These feed only the gapped
+% carriers below and have no call sites (the CU-019/CLG-19
+% deployment-fact convention; no fabricated literal - the merchant
+% token name is redeemer-carried, not a constant).
+%
+% Leg mapping (CLG-17): the expressible subset of every leg is spelled -
+% the redeemer tag dispatch and the owner signature over tx_signer/2
+% (LCV9, LCV21; CLG-06) - and every value-flow condition is a named
+% clauseless carrier (no defining clauses, so the clause yields no
+% solutions; ordinary clause failure, LD-D1; the CU-210/CU-138 carrier
+% framing): single_own_inline_output/1 carries the exactly-one
+% outputs_locked_by precondition and the inline-datum decode with its
+% LCV4/LCV5, LCV11/LCV12, LCV22/LCV23 else-arms (lines 62-87, 90-93,
+% 118-121); own_value_custody/1 carries the shared custody equality
+% LCV1/LCV7/LCV20 (value locked by this validator == thread token +
+% continuation-output lovelace; lines 79, 106, 152);
+% add_ada_rewards_minted/2 carries LCV2+LCV3 (lines 80-81) over
+% delta = outDat.adaAmount - datum.adaAmount;
+% mint_littercoin_minted/3 carries LCV6+LCV8+LCV10 (lines 105, 107, 109)
+% over the two datum deltas; burn_littercoin_burned/3 carries
+% LCV13-LCV16 (lines 145-148) over ratio and adaWithdraw (lines
+% 126-128); burn_merchant_paid/3 carries LCV17-LCV19 (lines 149-151)
+% with the redeemer payload inside. No locked relation reads tx outputs
+% locked by a validator hash, outputs sent to a key, the tx mint field
+% (TxInfo field 4; the CU-108 gap), or per-output values and list
+% indexing get(0)/get(1), and no Value arithmetic (+, times (-1),
+% division) exists on the surface (CLG-15).
+%
+% Net acceptance relation (CLG-17): strictly stronger than the source -
+% all six carriers are clauseless, so every admissible context is
+% rejected, including every context the source conditionally accepts,
+% and nothing is accepted where the source rejects. Fail-closed is the
+% faithful posture: accepting datum shape plus signature alone would
+% authorize unverified rewards minting, littercoin issuance, and ada
+% withdrawal to a redeemer-chosen merchant against the policy (the
+% CU-210 ruling). Per leg, once value-flow relations that also decode
+% the continuation output exist as route products, the three clauses
+% are complete spellings of their source legs.
+%
+% Route status: locked-form artifact, accepted-pending-route per A6 -
+% today's check route still rejects the locked fixture surface (style
+% guide read-first item 1, HARNESS.md baseline 2026-09-22). Per the work
+% order this lane ran no builds, parsers, or compilers - the controller
+% verifies; source provenance re-verified this session with
+% `shasum -a 256` (hash matched the work order).
+
+:- module(cu131_littercoin, [littercoin/1]).
+:- use_module(cardano_plutus_v3).
+% SHARD-2 REWRITE: phantom littercoin_datum_v1 dropped; integer datum fields read via datum_field_integer/3.
+
+:- plutus(v3).
+:- export_validator(littercoin/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts are signer-style tests: in and semidet (LD-D3); selectors
+% produce the matched tag (out and semidet). owner/1 produces the
+% deployment-fixed key for tx_signer/2: out and semidet (the LD-D4
+% allow/2 producer call shape). The other constant facts stay declared
+% in with no call sites. Carriers consume the tx info and the input
+% datum values they compare (all in; semidet is consistent with
+% relations that yield no solutions while undefined - the CU-123/
+% CU-210 carrier).
+:- predicate(add_ada_tag/1).
+:- argument(add_ada_tag/1, 1, integer, in).
+:- determinism(add_ada_tag/1, semidet).
+:- predicate(mint_tag/1).
+:- argument(mint_tag/1, 1, integer, in).
+:- determinism(mint_tag/1, semidet).
+:- predicate(burn_tag/1).
+:- argument(burn_tag/1, 1, integer, in).
+:- determinism(burn_tag/1, semidet).
+:- predicate(selected_add_ada/1).
+:- argument(selected_add_ada/1, 1, integer, out).
+:- determinism(selected_add_ada/1, semidet).
+:- predicate(selected_mint/1).
+:- argument(selected_mint/1, 1, integer, out).
+:- determinism(selected_mint/1, semidet).
+:- predicate(selected_burn/1).
+:- argument(selected_burn/1, 1, integer, out).
+:- determinism(selected_burn/1, semidet).
+:- predicate(owner/1).
+:- argument(owner/1, 1, payment_key_hash, out).
+:- determinism(owner/1, semidet).
+:- predicate(min_ada/1).
+:- argument(min_ada/1, 1, integer, in).
+:- determinism(min_ada/1, semidet).
+:- predicate(thread_token_policy_hash/1).
+:- argument(thread_token_policy_hash/1, 1, string, in).
+:- determinism(thread_token_policy_hash/1, semidet).
+:- predicate(thread_token_name/1).
+:- argument(thread_token_name/1, 1, string, in).
+:- determinism(thread_token_name/1, semidet).
+:- predicate(littercoin_policy_hash/1).
+:- argument(littercoin_policy_hash/1, 1, string, in).
+:- determinism(littercoin_policy_hash/1, semidet).
+:- predicate(littercoin_token_name/1).
+:- argument(littercoin_token_name/1, 1, string, in).
+:- determinism(littercoin_token_name/1, semidet).
+:- predicate(rewards_policy_hash/1).
+:- argument(rewards_policy_hash/1, 1, string, in).
+:- determinism(rewards_policy_hash/1, semidet).
+:- predicate(rewards_token_name/1).
+:- argument(rewards_token_name/1, 1, string, in).
+:- determinism(rewards_token_name/1, semidet).
+:- predicate(merchant_policy_hash/1).
+:- argument(merchant_policy_hash/1, 1, string, in).
+:- determinism(merchant_policy_hash/1, semidet).
+:- predicate(single_own_inline_output/1).
+:- argument(single_own_inline_output/1, 1, tx_info, in).
+:- determinism(single_own_inline_output/1, semidet).
+:- predicate(own_value_custody/1).
+:- argument(own_value_custody/1, 1, tx_info, in).
+:- determinism(own_value_custody/1, semidet).
+:- predicate(add_ada_rewards_minted/2).
+:- argument(add_ada_rewards_minted/2, 1, tx_info, in).
+:- argument(add_ada_rewards_minted/2, 2, integer, in).
+:- determinism(add_ada_rewards_minted/2, semidet).
+:- predicate(mint_littercoin_minted/3).
+:- argument(mint_littercoin_minted/3, 1, tx_info, in).
+:- argument(mint_littercoin_minted/3, 2, integer, in).
+:- argument(mint_littercoin_minted/3, 3, integer, in).
+:- determinism(mint_littercoin_minted/3, semidet).
+:- predicate(burn_littercoin_burned/3).
+:- argument(burn_littercoin_burned/3, 1, tx_info, in).
+:- argument(burn_littercoin_burned/3, 2, integer, in).
+:- argument(burn_littercoin_burned/3, 3, integer, in).
+:- determinism(burn_littercoin_burned/3, semidet).
+:- predicate(burn_merchant_paid/3).
+:- argument(burn_merchant_paid/3, 1, tx_info, in).
+:- argument(burn_merchant_paid/3, 2, integer, in).
+:- argument(burn_merchant_paid/3, 3, integer, in).
+:- determinism(burn_merchant_paid/3, semidet).
+
+% Redeemer: AddAda = Constr 0, Mint = Constr 1, Burn = Constr 2
+% (source declaration order, lines 12-19).
+add_ada_tag(0).
+mint_tag(1).
+burn_tag(2).
+
+selected_add_ada(Action) :- tx_redeemer_constr(Action), add_ada_tag(Action).
+selected_mint(Action) :- tx_redeemer_constr(Action), mint_tag(Action).
+selected_burn(Action) :- tx_redeemer_constr(Action), burn_tag(Action).
+
+% Policy constants (source lines 21, 25-55); see the header for the
+% typing and the no-call-site disclosures.
+owner(pkh('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682')).
+min_ada(2000000).
+thread_token_policy_hash("7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd").
+thread_token_name("Thread Token Littercoin").
+littercoin_policy_hash("1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04").
+littercoin_token_name("Littercoin").
+rewards_policy_hash("8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33").
+rewards_token_name("Donation Rewards Littercoin").
+merchant_policy_hash("10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686").
+
+% AddAda (source lines 65-88): the exactly-one own continuation output
+% with an inline datum (single_own_inline_output/1), the custody
+% equality (LCV1, line 79), and the delta-derived rewards mint
+% (LCV2+LCV3, lines 72, 80-81). The source requires no signature for
+% this leg; none is added.
+littercoin(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    datum_constr_tag(D, 0),
+    datum_field_integer(D, 0, AdaAmount),
+    selected_add_ada(Action),
+    single_own_inline_output(TxInfo),
+    own_value_custody(TxInfo),
+    add_ada_rewards_minted(TxInfo, AdaAmount).
+
+% Mint (source lines 89-116): the mint/bounds carrier over both datum
+% deltas (LCV6+LCV8+LCV10, lines 94-97, 105, 107, 109), the custody
+% equality (LCV7, line 106), and the owner signature (LCV9, line 108)
+% spelled over tx_signer/2 (CLG-06).
+littercoin(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    datum_constr_tag(D, 0),
+    datum_field_integer(D, 0, AdaAmount),
+    datum_field_integer(D, 1, LcAmount),
+    selected_mint(Action),
+    single_own_inline_output(TxInfo),
+    mint_littercoin_minted(TxInfo, AdaAmount, LcAmount),
+    own_value_custody(TxInfo),
+    owner(OwnerKey),
+    tx_signer(TxInfo, OwnerKey).
+
+% Burn (source lines 117-160): the burn/ratio carrier (LCV13-LCV16,
+% lines 122-128, 145-148), the merchant-payment carrier with the
+% redeemer payload inside (LCV17-LCV19, lines 129-135, 149-151), the
+% custody equality (LCV20, line 152), and the owner signature (LCV21,
+% line 153) spelled over tx_signer/2.
+littercoin(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    datum_constr_tag(D, 0),
+    datum_field_integer(D, 0, AdaAmount),
+    datum_field_integer(D, 1, LcAmount),
+    selected_burn(Action),
+    single_own_inline_output(TxInfo),
+    burn_littercoin_burned(TxInfo, AdaAmount, LcAmount),
+    burn_merchant_paid(TxInfo, AdaAmount, LcAmount),
+    own_value_custody(TxInfo),
+    owner(OwnerKey),
+    tx_signer(TxInfo, OwnerKey).
+
+% Reject-via-carriers posture (see header): the six carriers are
+% intentionally given no clauses - no leg's clause yields a solution,
+% and no solution rejects (LD-D1). Nothing is invented to close the
+% gapped value-flow legs (CLG-15); they are recorded capability gaps,
+% never a silent drop (A2).
+
+% SHARD-2 REWRITE: fail-closed stubs (CLG-17 rung b) for helper relations
+% with no locked-surface spelling (CU-125 claim_increment/2 precedent).
+single_own_inline_output(_) :- 1 = 0.
+own_value_custody(_) :- 1 = 0.
+add_ada_rewards_minted(_, _) :- 1 = 0.
+mint_littercoin_minted(_, _, _) :- 1 = 0.
+burn_littercoin_burned(_, _, _) :- 1 = 0.
+burn_merchant_paid(_, _, _) :- 1 = 0.

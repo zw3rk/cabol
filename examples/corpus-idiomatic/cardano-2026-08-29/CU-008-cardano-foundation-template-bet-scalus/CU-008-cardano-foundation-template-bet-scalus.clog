@@ -1,0 +1,173 @@
+% unit-id: CU-008-cardano-foundation-template-bet-scalus
+% corpus-row: CC-0008
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: bet/fullstack/scalus/BettingValidator.scala
+% source-sha256: 1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-008-cardalog
+% reviewer: queued
+%
+% Bet (source BettingValidator.scala): a two-player betting game - player1
+% creates the bet, player2 joins by matching the stake, a trusted oracle
+% announces the winner, and an unjoined or expired bet is reclaimable
+% (datum doc, source lines 18-29). The datum Config (source lines 30-36)
+% rides inline (OutputDatum match, lines 82-85; "Initial bet datum must be
+% inline", line 89) and carries, in source field order, player1, player2
+% and oracle (PubKeyHashes) and expiration (POSIX seconds, line 28).
+% player2's "not joined" state is the empty-bytes flat sentinel, not an
+% Option (lines 24, 110-111, 173, 226) - the same flat sentinel as the
+% Aiken sibling (bet/onchain/aiken/validators/bet.ak:20-27).
+%
+% The source defines two script purposes, spend (lines 71-242) and mint
+% (lines 261-305). The locked head schema attests only spending_script/2
+% (fixture family_vesting_claim.clog:14; CU-201, CU-006), so this artifact
+% covers the spending purpose. The whole minting purpose has no clause and
+% is a recorded capability gap (CLG-15, A2), never a silent drop: the mint
+% policy requires exactly one token type under the policy, minted or
+% burned (V003/V011 fix, lines 266-270), allows the -1 burn unconditionally
+% because consuming the bet token necessarily runs the spending validator
+% (lines 272-278), and on +1 requires exactly one token (line 280), a
+% single script output with the inline initial Config (lines 281-289),
+% player1's signature (lines 290-293), an empty player2 (lines 294-297),
+% oracle != player1 (lines 298-301), and a validity range entirely before
+% expiration (lines 302-305).
+%
+% The Action redeemer (source lines 40-56) is a payload-bearing enum in
+% Scalus declaration order: Join = Constr 0, AnnounceWinner(winner,
+% payoutOutputIdx) = Constr 1, Timeout = Constr 2. Only the constructor
+% tag is decodable on this surface (tx_redeemer_constr/1, pre-lock
+% attested FC05 dispatch.clog:21, pending-route; CLG-08/CLG-09), so the
+% payload fields winner and payoutOutputIdx are unreachable (CLG-15).
+%
+% Spending legs:
+% - Join (source lines 92-158) is FAIL-CLOSED (CLG-17 b, the CU-017
+%   RecipientDeposit posture): its expressible subset beyond the head and
+%   the tag is empty. Every source check reads what this surface cannot
+%   see - the single continuing script output and its inline Config
+%   (lines 93-108), the empty-player2 byte-length sentinel (lines
+%   109-112), the input and output bet tokens (lines 113-121, V002 fix),
+%   the full output address including staking credential (lines 122-126,
+%   V016 fix), the joiningPlayer signature read from the OUTPUT datum
+%   (lines 127-130), oracle/player1/expiration preservation across the
+%   output datum (lines 131-138, 151-154), the player2 exclusions needing
+%   negation (lines 139-146), the pot doubling against the input value
+%   (lines 147-150), and isEntirelyBefore(newExpiration) against the
+%   output datum with no upper-bound relation attested (lines 155-158;
+%   CLG-16). join_tag(0) keeps its tag fact but no clause selects it -
+%   no solution rejects (LD-D1); accepting on the empty subset would let
+%   the bet UTxO be spent with no verified continuation, an unverified
+%   state transition.
+% - AnnounceWinner (source lines 160-199) is translated on its
+%   expressible subset: txInfo.isSignedBy(oracle) (lines 185-188) is
+%   tx_signer/2 (fixture:18), and validRange.isEntirelyAfter(expiration)
+%   (lines 189-192) is the strict family and becomes
+%   tx_validity_strict_after/1 (pending-route, pre-lock FC06
+%   dispatch.clog:24; CLG-16; CU-006 and CU-040 map the same Scalus
+%   helper). Not carried for lack of any attested construct: the
+%   redeemer payload (payoutOutputIdx non-negativity lines 162-165),
+%   winner in {player1, player2} (lines 168-171), the player2-has-joined
+%   check (lines 172-175), the indexed payout output to the winner's
+%   address (lines 166-167, 176-179), payout >= the bet amount (lines
+%   180-184, V005 fix), and the one-shot NFT burn (lines 193-199).
+% - Timeout (source lines 201-242) is FAIL-CLOSED (CLG-17 b, the CU-040
+%   Cancel posture): the expressible subset is only the authorization -
+%   isEntirelyAfter(expiration) (lines 203-206) and either player's
+%   signature (lines 207-211, expressible as two alternative clauses) -
+%   while the leg's entire substance is not: exactly one bet input
+%   (lines 212-218), the NFT burn (lines 219-225), the player2-empty
+%   branch discrimination (line 226), and the refund accounting whose
+%   thresholds come from the input's own lovelace - the full pot to
+%   player1 (lines 227-231) or pot/2 to each player (lines 232-242, via
+%   the totalPaidTo helper, lines 250-255) - with no own-input value
+%   relation attested. The players are the adversarial parties (they bet
+%   against each other), so accepting the bare authorization would let
+%   the signer drain the pot with no refund constraint - an unverified
+%   state transition. timeout_tag(2) keeps its tag fact but no clause
+%   selects it.
+%
+% Net acceptance relation against the source (CLG-17): neither weaker nor
+% stronger. Join and Timeout reject here wherever the source conditionally
+% accepts (strictly stronger on those legs), while AnnounceWinner accepts
+% every source-accepted announce - oracle signature and strictly-after
+% range both carry - and additionally accepts oracle-signed, strictly-
+% after announces the source rejects on winner membership, payout
+% routing or amount, joined-ness, or the token burn (strictly weaker on
+% that leg), so neither acceptance set contains the other.
+%
+% The imported datum module bet_datum_v1 carries Config's four fields in
+% source order, typing the three key hashes as payment key hashes (as
+% CU-041/CU-040 do) and expiration as an integer; the source constructor
+% Config is carried contract-prefixed as bet_config/4 (the CU-006
+% auction_datum pattern for a generic source name). The module name
+% would coincide with Aiken sibling CU-007's BetDatum should that unit
+% land a cardalog lane - the datums are field-compatible (same four
+% fields, same empty-bytes player2 sentinel, bet.ak:20-27), but the
+% Scalus Action adds the Timeout constructor the Aiken enum lacks
+% (BettingValidator.scala:40-56 vs bet.ak:29-32); controller
+% reconciliation when schema products land. Per-contract datum schema
+% modules are not yet resolvable products at the base commit
+% (accepted-pending-route, A6, CLG-15). The inline error-string constants
+% have no message channel on this surface; every rejection is ordinary
+% clause failure (LD-D1). Local helper declarations use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects the
+% locked fixture surface (style guide read-first item 1, HARNESS.md
+% baseline 2026-09-22).
+
+:- module(cu008_cardano_foundation_template_bet_scalus, [bet_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(bet_datum_v1).
+
+:- plutus(v3).
+:- export_validator(bet_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Action constructor tags, Scalus declaration order (source lines 40-56).
+:- predicate(join_tag/1).
+:- argument(join_tag/1, 1, integer, in).
+:- determinism(join_tag/1, semidet).
+:- predicate(announce_winner_tag/1).
+:- argument(announce_winner_tag/1, 1, integer, in).
+:- determinism(announce_winner_tag/1, semidet).
+:- predicate(timeout_tag/1).
+:- argument(timeout_tag/1, 1, integer, in).
+:- determinism(timeout_tag/1, semidet).
+:- predicate(selected_announce_winner/1).
+:- argument(selected_announce_winner/1, 1, integer, out).
+:- determinism(selected_announce_winner/1, semidet).
+
+join_tag(0).
+announce_winner_tag(1).
+timeout_tag(2).
+
+% Join and Timeout keep their tag facts but have no selecting clause and
+% no policy clause: fail-closed legs (see header).
+selected_announce_winner(Action) :-
+    tx_redeemer_constr(Action),
+    announce_winner_tag(Action).
+
+% AnnounceWinner (source lines 160-199), expressible subset: the validity
+% range lies entirely after the recorded expiration and the oracle signs.
+% The head exposes the complete outer V3 path used by this validator:
+% spending purpose, just-present inline datum, and the full four-field
+% Config in source order. The imported datum schema checks the
+% constructor and every field position completely (LD-D1); a wrong datum
+% shape is clause failure.
+bet_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(bet_config(_Player1,
+                                        _Player2,
+                                        Oracle,
+                                        Expiration))))
+) :-
+    selected_announce_winner(Action),
+    tx_validity_strict_after(Expiration),
+    tx_signer(TxInfo, Oracle).

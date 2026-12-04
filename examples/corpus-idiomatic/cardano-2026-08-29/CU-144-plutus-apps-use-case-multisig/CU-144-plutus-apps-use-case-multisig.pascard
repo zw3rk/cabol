@@ -1,0 +1,69 @@
+(** CU-144 plutus-apps use-case MultiSig (spending purpose) PARTIAL
+    rewrite. The source policy validate MultiSig{signatories,
+    minNumSignatures} admits the spend iff the count of the
+    parameter-listed signatories that signed is at least minNumSignatures
+    (MultiSig.hs:62-65). The instance shape is fixed to a 3-entry
+    signatories list: s1, s2, s3 PaymentKeyHash script params (list
+    positions) with minNumSignatures an Integer param. The count >= minNum
+    over list positions is spelled as the position-wise boolean
+    and/or formula, which equals the source count for n = 3 (duplicate
+    entries count per position, like the source filter). Datum () is the
+    UnitDatum record DatumType MultiSig. The definition (MultiSig.hs:69);
+    the redeemer () is unread (CU-148 precedent). A non-spending purpose fails the SpendingScript cast. The
+    traceIfFalse message string is dropped (a failed require aborts; no
+    reject-with-message form). The off-chain endpoints lock/unlock are
+    wallet/PAB host effects, not on-chain policy: none is translated. Other
+    signatories-list lengths need their own formula.
+
+    unit-id: CU-144-plutus-apps-use-case-multisig
+    corpus-row: CC-0144
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+    source-sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-144-pascard
+    reviewer: queued
+    lane l88 r27 (RECORDED GAP, superseded r32): the pre-r27 form was
+    vacuous (the 56-zero instantiation placeholder admits no signature) and
+    the unit refused with the located unknown-predicate diagnostic, shipping
+    no artifact.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
+    — the 3-entry position-wise and/or formula over PaymentKeyHash params
+    s1..s3 with Integer param minNum; three deployment instances
+    (r32-batteries/CU-144.params.json, CU-144-dup.params.json,
+    CU-144-m0.params.json). Batteries r32-batteries/CU-144.json (pinned
+    pluc, default and -O1). Disclosure: () datum strictness; the redeemer
+    is unread (CU-148 precedent).
+*)
+program PlutusAppsUseCaseMultiSig;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; s1: PaymentKeyHash; s2: PaymentKeyHash; s3: PaymentKeyHash; minNum: Integer;
+
+type
+  UnitDatum = record
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: UnitDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as UnitDatum;
+
+  require((minNum <= 0)
+    or ((minNum <= 1) and (SignedBy(ctx.TxInfo, s1) or SignedBy(ctx.TxInfo, s2) or SignedBy(ctx.TxInfo, s3)))
+    or ((minNum <= 2) and ((SignedBy(ctx.TxInfo, s1) and SignedBy(ctx.TxInfo, s2))
+                        or (SignedBy(ctx.TxInfo, s1) and SignedBy(ctx.TxInfo, s3))
+                        or (SignedBy(ctx.TxInfo, s2) and SignedBy(ctx.TxInfo, s3))))
+    or ((minNum <= 3) and SignedBy(ctx.TxInfo, s1) and SignedBy(ctx.TxInfo, s2) and SignedBy(ctx.TxInfo, s3)));
+  accept
+end.

@@ -1,0 +1,229 @@
+      * unit-id: CU-205-donation
+      * corpus-row: CC-0205
+      * source-repo: lley154/helios-examples
+      * source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+      * source-path: donation/contracts/donation.hl
+      * source-sha256: 51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-205-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Helios donation example
+      * (donation/contracts/donation.hl, spending validator
+      * "vesting"): an order vault administered by a fixed admin
+      * key that either pays an order out as merchant share plus
+      * donation share, or refunds it.
+      *
+      * Source policy. Datum (donation.hl 3-7, Constr 0):
+      * orderAmount Int (field 0), orderId ByteArray (field 1),
+      * adaUsdPrce ByteArray (field 2, the source's own
+      * spelling). Redeemer (donation.hl 9-12): Spend = Constr
+      * 0, Refund = Constr 1 (Helios enum declaration order).
+      * Fixed keys (donation.hl 15-28): merchant
+      * 3d62bf..338c, donor b2b0a5..7a9f, refund a0aab2..29a9,
+      * admin b9abcf..7682. getDonationAmt (donation.hl 39-47):
+      * donation = orderAmount * (100 - SPLIT) / 100 with
+      * SPLIT = 90 (donation.hl 31), floored at minAda =
+      * 1000000 lovelace (donation.hl 34); the merchant
+      * receives the remainder (donation.hl 57). Spend
+      * (donation.hl 54-66): admin signed AND the first output
+      * sent to the merchant is exactly merchantAmt lovelace
+      * AND the first output sent to the donor is exactly
+      * donationAmt lovelace. Refund (donation.hl 67-74): admin
+      * signed AND the first output sent to the refund key is
+      * exactly orderAmount lovelace. version = 2
+      * (donation.hl 37) and the DN1..DN5 trace labels are
+      * declared by the source but never consulted; the trace
+      * labels are dropped as non-policy diagnostics.
+      *
+      * Disclosed proxy (CBL-28(a), CU-007/CU-024 idiom): each
+      * exact-payout leg is spelled as CALL "value-paid-to-
+      * pubkey" equality. The probe reads the TOTAL lovelace
+      * paid to a key across all outputs, while the source
+      * tests outputs_sent_to(key).head's whole Value. The
+      * proxy therefore (a) leaves the payout outputs' non-ADA
+      * tokens unconstrained (the source's Value::lovelace
+      * equality rejects a payout output carrying tokens) and
+      * (b) diverges from the head test only when more than
+      * one output pays the same key (sum == amt accepts some
+      * head != amt transactions and rejects some head == amt
+      * ones). With a single pure-lovelace payout per party
+      * the relations coincide. The probe additionally accepts
+      * when a payout leg's amount is zero and no output pays
+      * that key: Spend with orderAmount == 1000000
+      * (donationAmt raised to minAda, so merchantAmt == 0),
+      * and Refund with orderAmount == 0. In these cases the
+      * source's outputs_sent_to(key).head errors on the empty
+      * list and no on-chain output can equal
+      * Value::lovelace(0), so the source rejects where the
+      * artifact accepts. Net acceptance relation
+      * (CBL-28): neither strictly weaker nor strictly
+      * stronger than the source; it differs on multi-payout
+      * or token-carrying payout transactions and on these
+      * zero-amount empty-payout-set cases as recorded above.
+      * Non-Spending purposes reject at the
+      * TAG 1 boundary (LD-C3). No time policy exists in the
+      * source; TxInfo field 7 keeps the locked anchor's typed
+      * TIME-RANGE view unreferenced (CU-031 precedent).
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-205-DONATION.
+       AUTHOR. "W2-CU-205-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-SPLIT-POLICY.
+      *    donation.hl 31/34: SPLIT 90 (donation share is 10%),
+      *    minAda floor 1000000 lovelace.
+          05 WS-SPLIT           PIC S9(18) USAGE COMP-5 VALUE 90.
+          05 WS-MIN-ADA         PIC S9(18) USAGE COMP-5
+              VALUE 1000000.
+       01 WS-AMOUNTS.
+          05 WS-ORDER-AMT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DONATION-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MERCHANT-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-PARTIES.
+      *    donation.hl 15/19/23/27: fixed 28-byte key hashes
+      *    (source constants, not validator parameters).
+          05 WS-MERCHANT-PKH    PIC X(28) VALUE
+           x"3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c".
+          05 WS-DONOR-PKH       PIC X(28) VALUE
+           x"b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f".
+          05 WS-REFUND-PKH      PIC X(28) VALUE
+           x"a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9".
+          05 WS-ADMIN-PKH       PIC X(28) VALUE
+           x"b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682".
+      *    ADA operands for the payout probes: empty
+      *    bytestrings select lovelace (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-PAYOUT.
+          05 WS-PAID-MERCHANT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID-DONOR      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID-REFUND     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (probe reads)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * Redeemer = Constr 0 Spend | Constr 1 Refund
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      * OPTIONAL = Nothing | Just Datum(donation.hl 3-7):
+      * orderAmount Int; orderId and adaUsdPrce ByteArrays are
+      * unread in the source policy and stay opaque FILLERs
+      * (position preserved; CU-031 unread-field idiom). The
+      * opaque FILLERs also drop the source's ByteArray type
+      * check on fields 1/2 (donation.hl 5-6): datums with
+      * non-byte-string orderId/adaUsdPrce fields decode here
+      * and may be accepted where the source's struct decode
+      * rejects them (ABI leniency on the two unread fields).
+             03 DONATION-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 ORDER-AMOUNT  USAGE INTEGER.
+                04 FILLER        USAGE DATA. *> orderId (unread)
+                04 FILLER        USAGE DATA. *> adaUsdPrce (unread)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-DONATION.
+      *
+      *    A spending datum is required (the Helios spending
+      *    script always binds its typed datum).
+           IF DONATION-DATUM IS NOT OMITTED
+      *
+      *        Both arms require the admin signature first
+      *        (donation.hl 63, 72).
+               VALIDATE SIGNATURE OF WS-ADMIN-PKH
+                   USING TX-INFO OF SCRIPT-CONTEXT
+      *
+      *        The redeemer selects the path (donation.hl 53).
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *            SPEND (donation.hl 54-66): getDonationAmt
+      *            (39-47) splits orderAmount by the 90/10
+      *            SPLIT with the minAda donor floor (42-46);
+      *            the merchant takes the remainder (57).
+                       MOVE ORDER-AMOUNT OF DONATION-DATUM
+                           TO WS-ORDER-AMT
+                       COMPUTE WS-DONATION-AMT =
+                           (WS-ORDER-AMT * (100 - WS-SPLIT)) / 100
+                       IF WS-DONATION-AMT IS LESS THAN WS-MIN-ADA
+                           MOVE WS-MIN-ADA TO WS-DONATION-AMT
+                       END-IF
+                       COMPUTE WS-MERCHANT-AMT =
+                           WS-ORDER-AMT - WS-DONATION-AMT
+      *>            Exact merchant payout (64; disclosed sum
+      *>            proxy, see banner).
+                       CALL "value-paid-to-pubkey"
+                           USING WS-MERCHANT-PKH WS-ADA-POL
+                              WS-ADA-NAME RETURNING WS-PAID-MERCHANT
+                       IF WS-PAID-MERCHANT IS NOT EQUAL TO
+                              WS-MERCHANT-AMT
+                           REJECT BECAUSE
+                              "MERCHANT PAYOUT DOES NOT MATCH"
+                       END-IF
+      *            Exact donor payout (65).
+                       CALL "value-paid-to-pubkey"
+                           USING WS-DONOR-PKH WS-ADA-POL
+                              WS-ADA-NAME RETURNING WS-PAID-DONOR
+                       IF WS-PAID-DONOR IS NOT EQUAL TO
+                              WS-DONATION-AMT
+                           REJECT BECAUSE
+                              "DONOR PAYOUT DOES NOT MATCH"
+                       END-IF
+                   WHEN CONSTR 1 ()
+      *            REFUND (donation.hl 67-74): the whole order
+      *            amount returns to the fixed refund key
+      *            (69-73; disclosed sum proxy).
+                       MOVE ORDER-AMOUNT OF DONATION-DATUM
+                           TO WS-ORDER-AMT
+                       CALL "value-paid-to-pubkey"
+                           USING WS-REFUND-PKH WS-ADA-POL
+                              WS-ADA-NAME RETURNING WS-PAID-REFUND
+                       IF WS-PAID-REFUND IS NOT EQUAL TO
+                              WS-ORDER-AMT
+                           REJECT BECAUSE
+                              "REFUND PAYOUT DOES NOT MATCH"
+                       END-IF
+                   WHEN OTHER
+                       REJECT BECAUSE "INVALID REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-205-DONATION.

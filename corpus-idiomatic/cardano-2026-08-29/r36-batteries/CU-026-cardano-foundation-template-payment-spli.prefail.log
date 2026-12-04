@@ -1,0 +1,28 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-026-cardano-foundation-template-payment-spli.prefail.log
+unit: CU-026-cardano-foundation-template-payment-spli  corpus-row: CC-0026
+oracle: {"blob_sha": "3aee74295ca8e59ebb0db301decec7965372d13f", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "pool payout legs of NaivePaymentSplitterValidator (PaymentSplitterValidator.scala:56-126); battery covers source-rejected inputs only (KRD-17(b)); PRE-GAP form battery", "path": "payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_8346
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-unequal-split  expect=reject
+  why: source rejects: teaching outputs pay 5 lovelace to one address, not equal shares to every payee (:94-107); artifact rejects: 0b fail-closed body
+  default=reject o1=reject OK
+  encode: 
+row reject-unpaid-payee  expect=reject
+  why: source rejects: not all payees are paid, the all-paid rule (:109) fails on a single teaching output; artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row reject-excess-remainder  expect=reject
+  why: source rejects: unallocated remainder is the whole pool, above one lovelace per payee (:110-126); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row accept-equal-split  expect=accept
+  why: source accepts a compliant equal-split payout: every payee paid, equal shares, unallocated remainder below one lovelace per payee (PaymentSplitterValidator.scala:56-119, equal-split :94-107, all-paid :109, remainder :110-126); teaching shape models two payees with equal 5-lovelace shares, the closed payee set is script-param (disclosed); artifact rejects: 0b fail-closed body
+  default=reject o1=reject MISMATCH
+  encode: 
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-equal-split mismatch (default=reject o1=reject)

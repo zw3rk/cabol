@@ -1,0 +1,134 @@
+(**
+   unit-id: CU-115-teddyswap-uada
+   corpus-row: CC-0115
+   source-repo: teddy-swap/uada-contracts
+   source-commit: b961f5e9b2516d8aff3956af0bdb610c6e33a5a8
+   source-path: uada/onchain/uada.py
+   source-sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a
+   license: unknown
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0115-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   TeddySwap uADA (opshin PlutusData python) under the locked PasCard
+   surface, spending purpose, shell 2 of style-guide PAS-17 (params
+   before purpose, no era clause; the CU-110 dispatch arrangement).
+   The source validator (uada.py:119-215) is tri-purpose by dispatch:
+   minting (:138-145), spending with datum
+   Union[UAdaStakingPosition, Nothing] and redeemer
+   WithdrawUAdaStakingPosition (:147-162), and rewarding with redeemer
+   ContractInteractionRedeemer (:163-213); every other purpose, datum
+   or redeemer combination asserts False (:214-215). One program per
+   file (PAS-01) and one purpose clause (PAS-17) force a
+   single-purpose artifact: this artifact keeps the spending leg - the
+   deployment target of the source's own build module
+   (build/uada/blueprint.json in the pinned checkout: validators[0]
+   datum purpose "spend", the same datum and redeemer unions,
+   parameter purpose "spend") - and drops the minting leg (a spellable
+   purpose whose sole policy, the withdrawal invocation :142, is
+   inexpressible) as the disclosed dropped alternative; the rewarding
+   leg - the circulating-supply invariant and treasury-fee core
+   (:169-213) - is additionally an unexercised purpose on this surface
+   (PAS-15(13)), the CU-056/CU-113 wording. Purpose is preserved, not
+   swapped.
+
+   Expressible subset. The declared `purpose spending` clause is this
+   surface's structural form of the isinstance-Spending arm (:147-151):
+   a non-spending invocation never reaches a purpose-spending program.
+   The redeemer enum and exhaustive case (PAS-06) mirror the redeemer
+   union (:34); an undeclared redeemer matches no arm and rejects, the
+   structural counterpart of the final assert False (:214-215).
+
+   Redeemer ABI: the source's wire positions are pinned by its own
+   blueprint - WithdrawUAdaStakingPosition constructor index 1
+   (CONSTR_ID 1, :7), ContractInteractionRedeemer index 2 (CONSTR_ID
+   2, :14), Nothing index 6 - so the declared order below is wire
+   order (PAS-18). This surface's enum binds consecutive positions
+   from 0, so every arm is shifted (Withdraw 1->0,
+   ContractInteraction 2->1, Nothing 6->2), a recorded ABI deviation.
+   Fail directions: the source's spending endpoint accepts only
+   Withdraw-arm transactions (Nothing and ContractInteraction fall to
+   :214-215); here every declared branch bare-accepts, so
+   ContractInteraction-decoded transactions pass - fail-open - and
+   Nothing (index 6) matches no branch and rejects - aligned with the
+   source. Non-union constructors are decode-rejected by the source;
+   constructor 0 decodes into the Withdraw branch here and passes -
+   fail-open; 3, 4, 5 match no branch and reject - aligned.
+
+   Every policy demand is below the expressive subset. The spending
+   leg's withdrawal invocation (:155, check_withdrawal_invoked :70-80:
+   own staking credential in the tx withdrawals map) has no withdrawal
+   or credential accessor on this surface (PAS-15(10)); the unique-NFT
+   check (:159-162, token_present_in_output, plus input indexing via
+   only_one_input_from_address, util.py:170-179) needs
+   input indexing by the redeemer's integer operand (:159), value
+   dictionary lookups (PAS-15(12)), and a PolicyId/TokenName datum
+   (PAS-15(10): evidenced field types are PaymentKeyHash and Integer
+   only) - and this surface carries redeemer operands only through
+   predicate checks (PAS-13). The dropped rewarding core would add:
+   the lovelace locked/unlocked sums (:37-67), the
+   mint-exactly-the-diff check (:169-181) on b"uADA" under the own script
+   hash. The check uses check_mint_exactly_n_with_name (util.py:137).
+   The parameter_auth_nft reference-input check (:184-189), the
+   resolve_datum_unsafe UAdaFeeParams read (:190-193), and the
+   min/percent fee arithmetic with Fraction ceiling (:83-96), the
+   1_000_000 lovelace threshold (:110) and the treasury payout checks
+   (:99-116) - functions, if/else, arithmetic, Option-style datum
+   resolution and Value operations are all PAS-15(5)-(8), (11), (12)
+   gaps; the UAdaFeeParams datum (CONSTR_ID 5, :19-31) has no
+   declarable form.
+
+   Datum ABI uncarried: the spending datum is the union
+   [UAdaStakingPosition@1 (fields policy_id, token_name bytes),
+   Nothing@6] (blueprint datum anyOf); no union or bytes-field datum
+   form exists (PAS-15(3)/(8)/(10)) and no field would be consumed by
+   any expressible guard, so per the CU-016/CU-110 convention no
+   datum record is declared. The compile-time parameter
+   parameter_auth_nft_policy_id feeds only the rewarding leg, so no
+   datum field or const could consume it - per PAS-21(3) nothing is
+   fabricated; it stays unconsumed.
+
+   Posture: bare accept in every branch, documented fail-open
+   (PAS-19(c), the CU-084/CU-104/CU-110 precedents) - a recorded
+   deviation, not a silence. Net acceptance relation vs the source:
+   weaker. Every source-accepted spending transaction is accepted
+   (the artifact adds no constraint) and non-spending invocations
+   never reach the program, but source-rejected spending transactions
+   pass here: wrong-arm redeemers (ContractInteraction; constructor
+   0), transactions without the withdrawal invocation, without the
+   unique NFT in the named spent input, or with a missing or
+   malformed datum. Assert message strings are dropped (no reject
+   channel, PAS-07). The source has no signers, deadlines, or
+   validity-interval logic; none is added.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the Withdraw arm is value-proven fail-open on source-shaped scenarios (r27 battery CU-115.prefail: spends with no withdrawal invocation and no unique NFT in the named input are accepted here while the source rejects them - the withdrawal-map and value lookups the source demands (uada.py:155, :159-162) cannot be spelled on the locked surface; the ContractInteraction and Nothing UAdaRedeemer union (uada.py:34). Bare-accept at spending where the source asserts False (uada.py:214-215)). The honest guards above spell those source checks, but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-115.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-115.json (refusal, rows [], runner reports CLAIM-VERIFIED).
+*)
+program TeddySwapUada;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(WithdrawalInvokedForOwnStakingCredential(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(NoContractInteractionPathAtSpendingPurpose(ctx.TxInfo));
+      accept;
+    constr 2:
+      require(NoNothingDatumPathAtSpendingPurpose(ctx.TxInfo));
+      accept;
+  end;
+end.

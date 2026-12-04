@@ -1,0 +1,14 @@
+{
+  "id": "bank-09-twin-bank",
+  "target": "CabolBlaster.UniversalLift",
+  "deferredOutcome": "timeout",
+  "workdir": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-ul-rebuild/bank-09-twin-bank.blaster",
+  "logPath": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-ul-rebuild/bank-09-twin-bank-universallift.log",
+  "logDigest": "03bba94afc389595b231c004e2ceb54da2590689e9ebceb4e34f3266b21cc2f5",
+  "olean": "/Users/angerman/.cache/cabol-blaster/ws-8948b6fa1d32330f/.lake/build/lib/lean/CabolBlaster/UniversalLift.olean",
+  "oleanPresent": true,
+  "oleanSha256": "5401f62bf90f7f8a1502f927ec49aa28d1b89267bb46a9c215ac51fadb47632d",
+  "recordedAt": "2026-08-07T09:10:42Z",
+  "formalMethodsOnly": true,
+  "note": "Durable U1 rebuild DEFERRED: lake did not complete cleanly (timeout). See logDigest. Scaffolding (project + deep_pin) is staged; rerun to retry. Honest record \u2014 not product-closing; canonical receipt untouched."
+}

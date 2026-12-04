@@ -1,0 +1,110 @@
+(**
+   unit-id: CU-097-mesh-swap
+   corpus-row: CC-0097
+   source-repo: MeshJS/mesh
+   source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+   source-path: packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak
+   source-sha256: 054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-097-pascard
+   reviewer: queued
+
+   MeshJS mesh swap validator (Aiken spend validator, workspace v2) under
+   the locked PasCard surface, spending purpose, clauseless route shell
+   with case dispatch (CU-005/CU-094 precedent). Source policy: redeemer
+   Cancel/Swap over datum SwapDatum [initiator: Address, to_provide:
+   MValue, to_receive: MValue]; Swap demands exactly one transaction
+   input at the script's own address (swap.ak:41-46, the
+   double-satisfaction guard), that the value consumed from the script's
+   inputs covers datum.to_provide (swap.ak:51-53), and that the
+   transaction outputs pay the initiator at least datum.to_receive
+   (swap.ak:48-50); Cancel requires the initiator's signature via
+   address_pub_key + key_signed (swap.ak:56-59). The Aiken
+   else(_) { fail } arm is the purpose pinning of this artifact.
+
+   Expressible subset: the Cancel leg is faithful —
+   SignedBy(Datum.initiator) for the source's
+   key_signed(extra_signatories, address_pub_key(initiator)); the source
+   expect Some(pub_key) means only payment-pubkey initiator addresses can
+   cancel, which the PaymentKeyHash field spelling makes structural.
+   Swap keeps its constructor and wire position and carries the
+   strongest expressible leg, ValuePaidToAtLeast(Datum.initiator,
+   Datum.to_receive) for the source's
+   get_all_value_to(tx.outputs, initiator) >= from_asset_list(to_receive).
+
+   Recorded capability gaps, not silences: the exactly-one-script-input
+   condition needs input enumeration and counting; the token-unlocked
+   condition needs the consumed script inputs' values (find_input plus
+   get_all_value_from, an own-input value lookup in the FindOutput
+   family); and the multi-asset MValue shape of to_receive and to_provide
+   needs list/pair/Value operations — no such forms on this surface, so
+   both fields are spelled as the surface's Integer (lovelace-only) and
+   the Swap proceeds floor checks the Lovelace component only.
+   to_provide is carried in the datum but unconsumed here — its only
+   source use is the inexpressible token-unlocked leg. initiator is an
+   Address in the source, spelled as the surface's PaymentKeyHash.
+
+   Net acceptance relation: Cancel matches the source leg exactly on
+   expressible datums; Swap is strictly WEAKER than the source — its
+   proceeds floor is Datum.to_receive read as a Lovelace minimum where
+   the source demands full multi-asset coverage, and it drops the
+   one-script-input and token-unlocked conditions. A missing datum
+   still rejects at the binding (the source's expect Some(datum)
+   likewise rejects). The source has no validity-interval constraint
+   and none is added. Redeemer ABI preserved in source constructor
+   order (Cancel = Constr 0, Swap = Constr 1). The Aiken mocktail/vodka
+   test blocks (swap.ak:68-184) are off-surface (no host-language code).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus Swap arm is fail-open (lovelace-only
+    proceeds floor for a multi-asset to_receive, drops the
+    one-script-input and token-unlocked conditions, swap.ak:41-54; a
+    token-unpaid double-satisfaction Swap the source rejects is accepted,
+    value-proven by r27 battery CU-097.prefail), so the unit refuses instead
+    of shipping the weakened Swap: the arm keeps its corpus
+    ValuePaidToAtLeast floor and appends the honest gate
+    require(SwapInputsLockedAndSingle(ctx.TxInfo, D.to_provide,
+    D.to_receive)) spelling the source's single-input plus token-unlocked
+    check. The faithful Cancel arm is untouched. `pascard parse` stays exit
+    0; `pascard check` and `pascard compile` (default and -O1) refuse with
+    the located [PASC-EP-E008] unknown-predicate diagnostic (107:15) and no
+    artifact is written. Batteries: CU-097.prefail (fail-open proof) and
+    CU-097 (refusal).
+*)
+program MeshSwap;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  SwapDatum = record
+    initiator: PaymentKeyHash;
+    to_provide: Integer;
+    to_receive: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: SwapDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as SwapDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.initiator));
+      accept;
+    constr 1:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.initiator, D.to_receive));
+      require(SwapInputsLockedAndSingle(ctx.TxInfo, D.to_provide, D.to_receive));
+      accept;
+  end;
+end.

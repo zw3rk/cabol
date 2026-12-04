@@ -1,0 +1,41 @@
+% shared_signer_count.clog — locked module rewrite (lane 94 r25) of the
+% retired typed family port (marker: shared_signer_count), re-ported in
+% lane 94 r27 to the natural declarative count (review r25 N3: the r25
+% comment claiming a fact/imported-join miscount was false — the count
+% over the enrolled-join verifies at default and -O1).
+%
+% Policy: 2-of-3 threshold over the frozen enrolled keys a1/a2/a3 (no
+% teaching atoms). Any two of the three enrolled signers present accepts;
+% a single enrolled signer present rejects. Duplicates do not
+% double-count (the signatories walk is distinct).
+:- module(shared_signer_count, [threshold_met/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(threshold_met/1).
+:- predicate(authorized_signer/1).
+:- argument(authorized_signer/1, 1, payment_key_hash, out).
+:- determinism(authorized_signer/1, semidet).
+:- predicate(present/1).
+:- argument(present/1, 1, payment_key_hash, out).
+:- determinism(present/1, nondet).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+authorized_signer(pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')).
+authorized_signer(pkh('36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15')).
+authorized_signer(pkh('92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb')).
+
+present(S) :-
+    authorized_signer(S),
+    own_tx_info(Tx),
+    tx_signer(Tx, S).
+
+threshold_met(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_, _)
+    )
+) :-
+    count(present(_), N),
+    N >= 2.

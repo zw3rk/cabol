@@ -1,0 +1,1548 @@
+{
+  "format": "cabol-midnight-exec-ir",
+  "execIrVersion": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "PROBE-INSPECT-REPL-WIDE",
+  "compactContract": "probe_inspect_repl_wide",
+  "status": "ready",
+  "descriptors": [
+    { "compactType": "Bytes<1>", "kind": "bytes", "id": "d0", "length": 1 },
+    { "compactType": "Bytes<2>", "kind": "bytes", "id": "d1", "length": 2 },
+    { "compactType": "Bytes<9>", "kind": "bytes", "id": "d2", "length": 9 },
+    { "compactType": "Bytes<7>", "kind": "bytes", "id": "d3", "length": 7 },
+    { "compactType": "Bytes<4>", "kind": "bytes", "id": "d4", "length": 4 },
+    { "compactType": "Bytes<8>", "kind": "bytes", "id": "d5", "length": 8 },
+    { "compactType": "Bytes<5>", "kind": "bytes", "id": "d6", "length": 5 },
+    { "compactType": "Bytes<11>", "kind": "bytes", "id": "d7", "length": 11 },
+    { "compactType": "Boolean", "kind": "boolean", "id": "d8" },
+    { "compactType": "Bytes<10>", "kind": "bytes", "id": "d9", "length": 10 },
+    { "compactType": "Bytes<6>", "kind": "bytes", "id": "d10", "length": 6 },
+    {
+      "compactType": "Bytes<12>",
+      "kind": "bytes",
+      "id": "d11",
+      "length": 12
+    },
+    { "compactType": "Bytes<3>", "kind": "bytes", "id": "d12", "length": 3 },
+    {
+      "compactType": "Uint<64>",
+      "kind": "uint",
+      "id": "d13",
+      "bits": 64,
+      "max": "18446744073709551615"
+    }
+  ],
+  "cells": [],
+  "circuits": [
+    {
+      "sourceName": "RUN",
+      "compactName": "run",
+      "returnType": "Bytes<12>",
+      "returnDescriptor": "d11",
+      "publicInputs": [
+        {
+          "name": "SEARCH-TEXT",
+          "compactName": "search_text",
+          "descriptor": "d0",
+          "wire": "wire-0001",
+          "order": 0
+        }
+      ],
+      "wires": [
+        {
+          "id": "wire-0001",
+          "type": "Bytes<1>",
+          "role": "public-input",
+          "storage": "linkage",
+          "constant": null,
+          "name": "search_text",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0002",
+          "type": "Bytes<12>",
+          "role": "constant",
+          "storage": "working",
+          "constant": { "kind": "bytes", "hex": "414241424142414241424142" },
+          "name": "target_text",
+          "descriptor": "d11"
+        },
+        {
+          "id": "wire-0003",
+          "type": "Bytes<11>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_1_1",
+          "descriptor": "d7"
+        },
+        {
+          "id": "wire-0004",
+          "type": "Bytes<12>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_0_2",
+          "descriptor": "d11"
+        },
+        {
+          "id": "wire-0005",
+          "type": "Bytes<10>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_2_3",
+          "descriptor": "d9"
+        },
+        {
+          "id": "wire-0006",
+          "type": "Bytes<9>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_3_4",
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0007",
+          "type": "Bytes<8>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_4_5",
+          "descriptor": "d5"
+        },
+        {
+          "id": "wire-0008",
+          "type": "Bytes<7>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_5_6",
+          "descriptor": "d3"
+        },
+        {
+          "id": "wire-0009",
+          "type": "Bytes<6>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_6_7",
+          "descriptor": "d10"
+        },
+        {
+          "id": "wire-0010",
+          "type": "Bytes<5>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_7_8",
+          "descriptor": "d6"
+        },
+        {
+          "id": "wire-0011",
+          "type": "Bytes<4>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_8_9",
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0012",
+          "type": "Bytes<3>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_9_10",
+          "descriptor": "d12"
+        },
+        {
+          "id": "wire-0013",
+          "type": "Bytes<2>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_10_11",
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0014",
+          "type": "Bytes<1>",
+          "role": "working",
+          "storage": "working",
+          "constant": null,
+          "name": "__inspect_repl_11_12",
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0015",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0016",
+          "type": "Bytes<2>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0017",
+          "type": "Bytes<3>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d12"
+        },
+        {
+          "id": "wire-0018",
+          "type": "Bytes<4>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0019",
+          "type": "Bytes<5>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d6"
+        },
+        {
+          "id": "wire-0020",
+          "type": "Bytes<6>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d10"
+        },
+        {
+          "id": "wire-0021",
+          "type": "Bytes<7>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d3"
+        },
+        {
+          "id": "wire-0022",
+          "type": "Bytes<8>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d5"
+        },
+        {
+          "id": "wire-0023",
+          "type": "Bytes<9>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0024",
+          "type": "Bytes<10>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d9"
+        },
+        {
+          "id": "wire-0025",
+          "type": "Bytes<11>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d7"
+        },
+        {
+          "id": "wire-0026",
+          "type": "Bytes<12>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d11"
+        },
+        {
+          "id": "wire-0027",
+          "type": "Bytes<12>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d11"
+        },
+        {
+          "id": "wire-0028",
+          "type": "Bytes<12>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d11"
+        },
+        {
+          "id": "wire-0028_dup_1",
+          "type": "Bytes<12>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d11"
+        },
+        {
+          "id": "wire-0029",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0030",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0031",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0032",
+          "type": "Bytes<2>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0033",
+          "type": "Bytes<2>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0034",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0035",
+          "type": "Bytes<3>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d12"
+        },
+        {
+          "id": "wire-0036",
+          "type": "Bytes<3>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d12"
+        },
+        {
+          "id": "wire-0037",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0038",
+          "type": "Bytes<4>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0039",
+          "type": "Bytes<4>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0040",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0041",
+          "type": "Bytes<5>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d6"
+        },
+        {
+          "id": "wire-0042",
+          "type": "Bytes<5>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d6"
+        },
+        {
+          "id": "wire-0043",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0044",
+          "type": "Bytes<6>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d10"
+        },
+        {
+          "id": "wire-0045",
+          "type": "Bytes<6>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d10"
+        },
+        {
+          "id": "wire-0046",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0047",
+          "type": "Bytes<7>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d3"
+        },
+        {
+          "id": "wire-0048",
+          "type": "Bytes<7>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d3"
+        },
+        {
+          "id": "wire-0049",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0050",
+          "type": "Bytes<8>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d5"
+        },
+        {
+          "id": "wire-0051",
+          "type": "Bytes<8>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d5"
+        },
+        {
+          "id": "wire-0052",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0053",
+          "type": "Bytes<9>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0054",
+          "type": "Bytes<9>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0055",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0056",
+          "type": "Bytes<10>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d9"
+        },
+        {
+          "id": "wire-0057",
+          "type": "Bytes<10>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d9"
+        },
+        {
+          "id": "wire-0058",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0059",
+          "type": "Bytes<11>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d7"
+        },
+        {
+          "id": "wire-0060",
+          "type": "Bytes<11>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d7"
+        },
+        {
+          "id": "wire-0061",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0062",
+          "type": "Bytes<12>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d11"
+        },
+        {
+          "id": "wire-0063",
+          "type": "Bytes<12>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d11"
+        },
+        {
+          "id": "wire-0064",
+          "type": "Boolean",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d8"
+        },
+        {
+          "id": "wire-0065",
+          "type": "Uint<64>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d13"
+        },
+        {
+          "id": "wire-0066",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0067",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0068",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0069",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0070",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0071",
+          "type": "Bytes<2>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d1"
+        },
+        {
+          "id": "wire-0072",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0073",
+          "type": "Bytes<3>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d12"
+        },
+        {
+          "id": "wire-0074",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0075",
+          "type": "Bytes<4>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d4"
+        },
+        {
+          "id": "wire-0076",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0077",
+          "type": "Bytes<5>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d6"
+        },
+        {
+          "id": "wire-0078",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0079",
+          "type": "Bytes<6>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d10"
+        },
+        {
+          "id": "wire-0080",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0081",
+          "type": "Bytes<7>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d3"
+        },
+        {
+          "id": "wire-0082",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0083",
+          "type": "Bytes<8>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d5"
+        },
+        {
+          "id": "wire-0084",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0085",
+          "type": "Bytes<9>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d2"
+        },
+        {
+          "id": "wire-0086",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0087",
+          "type": "Bytes<10>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d9"
+        },
+        {
+          "id": "wire-0088",
+          "type": "Bytes<1>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d0"
+        },
+        {
+          "id": "wire-0089",
+          "type": "Bytes<11>",
+          "role": null,
+          "storage": null,
+          "constant": null,
+          "descriptor": "d7"
+        }
+      ],
+      "body": [
+        {
+          "step": "eval",
+          "into": "wire-0028",
+          "expr": { "kind": "reference", "wire": "wire-0002" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0029",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 11,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0067",
+          "expr": { "kind": "reference", "wire": "wire-0001" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0031",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0029" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0065",
+          "expr": { "kind": "uint-literal", "value": "1" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0066",
+          "expr": { "kind": "bytes-literal", "hex": "5a" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0030",
+          "expr": {
+            "kind": "pad-bytes",
+            "width": 1,
+            "value": { "wire": "wire-0066" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0015",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0031" },
+            "then": { "wire": "wire-0030" },
+            "else": { "wire": "wire-0029" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_11_12",
+          "targetWire": "wire-0014",
+          "valueWire": "wire-0015",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0068",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 10,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0034",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0068" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0069",
+          "expr": { "kind": "reference", "wire": "wire-0014" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0033",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0069" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0032",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0068" }, { "wire": "wire-0069" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0016",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0034" },
+            "then": { "wire": "wire-0033" },
+            "else": { "wire": "wire-0032" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_10_11",
+          "targetWire": "wire-0013",
+          "valueWire": "wire-0016",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0070",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 9,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0037",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0070" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0071",
+          "expr": { "kind": "reference", "wire": "wire-0013" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0036",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0071" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0035",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0070" }, { "wire": "wire-0071" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0017",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0037" },
+            "then": { "wire": "wire-0036" },
+            "else": { "wire": "wire-0035" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_9_10",
+          "targetWire": "wire-0012",
+          "valueWire": "wire-0017",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0072",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 8,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0040",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0072" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0073",
+          "expr": { "kind": "reference", "wire": "wire-0012" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0039",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0073" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0038",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0072" }, { "wire": "wire-0073" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0018",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0040" },
+            "then": { "wire": "wire-0039" },
+            "else": { "wire": "wire-0038" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_8_9",
+          "targetWire": "wire-0011",
+          "valueWire": "wire-0018",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0074",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 7,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0043",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0074" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0075",
+          "expr": { "kind": "reference", "wire": "wire-0011" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0042",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0075" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0041",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0074" }, { "wire": "wire-0075" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0019",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0043" },
+            "then": { "wire": "wire-0042" },
+            "else": { "wire": "wire-0041" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_7_8",
+          "targetWire": "wire-0010",
+          "valueWire": "wire-0019",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0076",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 6,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0046",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0076" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0077",
+          "expr": { "kind": "reference", "wire": "wire-0010" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0045",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0077" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0044",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0076" }, { "wire": "wire-0077" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0020",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0046" },
+            "then": { "wire": "wire-0045" },
+            "else": { "wire": "wire-0044" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_6_7",
+          "targetWire": "wire-0009",
+          "valueWire": "wire-0020",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0078",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 5,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0049",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0078" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0079",
+          "expr": { "kind": "reference", "wire": "wire-0009" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0048",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0079" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0047",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0078" }, { "wire": "wire-0079" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0021",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0049" },
+            "then": { "wire": "wire-0048" },
+            "else": { "wire": "wire-0047" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_5_6",
+          "targetWire": "wire-0008",
+          "valueWire": "wire-0021",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0080",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 4,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0052",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0080" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0081",
+          "expr": { "kind": "reference", "wire": "wire-0008" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0051",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0081" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0050",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0080" }, { "wire": "wire-0081" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0022",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0052" },
+            "then": { "wire": "wire-0051" },
+            "else": { "wire": "wire-0050" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_4_5",
+          "targetWire": "wire-0007",
+          "valueWire": "wire-0022",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0082",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 3,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0055",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0082" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0083",
+          "expr": { "kind": "reference", "wire": "wire-0007" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0054",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0083" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0053",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0082" }, { "wire": "wire-0083" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0023",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0055" },
+            "then": { "wire": "wire-0054" },
+            "else": { "wire": "wire-0053" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_3_4",
+          "targetWire": "wire-0006",
+          "valueWire": "wire-0023",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0084",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 2,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0058",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0084" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0085",
+          "expr": { "kind": "reference", "wire": "wire-0006" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0057",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0085" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0056",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0084" }, { "wire": "wire-0085" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0024",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0058" },
+            "then": { "wire": "wire-0057" },
+            "else": { "wire": "wire-0056" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_2_3",
+          "targetWire": "wire-0005",
+          "valueWire": "wire-0024",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0086",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 1,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0061",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0086" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0087",
+          "expr": { "kind": "reference", "wire": "wire-0005" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0060",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0087" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0059",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0086" }, { "wire": "wire-0087" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0025",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0061" },
+            "then": { "wire": "wire-0060" },
+            "else": { "wire": "wire-0059" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_1_1",
+          "targetWire": "wire-0003",
+          "valueWire": "wire-0025",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0088",
+          "expr": {
+            "kind": "slice",
+            "source": { "wire": "wire-0028" },
+            "offset": 0,
+            "width": 1
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0064",
+          "expr": {
+            "operatorKind": "equal",
+            "kind": "binary-op",
+            "operator": "==",
+            "left": { "wire": "wire-0088" },
+            "right": { "wire": "wire-0067" }
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0089",
+          "expr": { "kind": "reference", "wire": "wire-0003" }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0063",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0030" }, { "wire": "wire-0089" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0062",
+          "expr": {
+            "kind": "bytes-concat",
+            "parts": [ { "wire": "wire-0088" }, { "wire": "wire-0089" } ]
+          }
+        },
+        {
+          "step": "eval",
+          "into": "wire-0026",
+          "expr": {
+            "kind": "conditional",
+            "condition": { "wire": "wire-0064" },
+            "then": { "wire": "wire-0063" },
+            "else": { "wire": "wire-0062" }
+          }
+        },
+        {
+          "step": "assign",
+          "target": "__inspect_repl_0_2",
+          "targetWire": "wire-0004",
+          "valueWire": "wire-0026",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0027",
+          "expr": { "kind": "reference", "wire": "wire-0004" }
+        },
+        {
+          "step": "assign",
+          "target": "target_text",
+          "targetWire": "wire-0002",
+          "valueWire": "wire-0027",
+          "disclosure": false
+        },
+        {
+          "step": "eval",
+          "into": "wire-0028_dup_1",
+          "expr": { "kind": "reference", "wire": "wire-0002" }
+        },
+        {
+          "step": "return",
+          "wire": "wire-0028_dup_1",
+          "returnType": "Bytes<12>",
+          "returnDescriptor": "d11"
+        }
+      ],
+      "transcriptOrder": [
+        {
+          "seq": 0,
+          "kind": "input",
+          "wire": "wire-0001",
+          "descriptor": "d0"
+        },
+        { "seq": 1, "kind": "return", "stepIndex": "body[89]" }
+      ],
+      "status": "ready",
+      "unavailable": null
+    }
+  ],
+  "costModel": {
+    "runtime": "@midnight-ntwrk/compact-runtime@0.16.0",
+    "model": "onchain-runtime-v3 CostModel.initialCostModel",
+    "accrual": "queryLedgerState-only",
+    "note": "gasCost accrues exclusively inside queryLedgerState; pure evaluation is cost-free. Lane E reproduces gasCost by interpreting body steps in order through the runtime."
+  },
+  "notes": []
+}

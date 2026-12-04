@@ -1,0 +1,73 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AIKEN-NFT-MINTING.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Aiken-flavored one-shot NFT minting policy.
+      *
+      * Authorises the mint by consuming a specific UTxO (compiled
+      * into the policy via SELECT … UTXO-REFERENCE). The policy
+      * then enforces exactly one asset of CURRENT-POLICY-ID is
+      * minted with quantity 1.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+      *    The single UTxO whose consumption authorises the mint.
+           SELECT MINT-AUTH-UTXO ASSIGN TO
+               UTXO-REFERENCE "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2#0".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-MINT.
+          05 WS-COUNT             PIC 9(5) VALUE ZERO.
+          05 WS-QTY               PIC 9(18) VALUE ZERO.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 NFT-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 20 TIMES.
+             15 SCR-INPUT-TX-HASH PIC X(32).
+             15 SCR-INPUT-TX-IDX  PIC 9(5).
+          10 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
+             15 SCR-MINTED-POLICY PIC X(28).
+             15 SCR-MINTED-NAME   PIC X(32).
+             15 SCR-MINTED-QTY    PIC S9(18) USAGE COMP-5.
+      *
+
+      *    REDEEMER unused — the policy is one-shot.
+       05 MINT-REDEEMER.
+          10 FILLER               PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-NFT-MINT.
+      *
+      *    1. The authorising UTxO must be among the spent inputs.
+           INSPECT SCR-INPUTS
+               TALLYING WS-COUNT FOR MINT-AUTH-UTXO.
+           IF WS-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "Mint authority UTXO not spent"
+           END-IF.
+      *
+      *    2. Exactly one asset must be minted under our policy.
+           MOVE ZERO TO WS-COUNT.
+           INSPECT SCR-MINTED
+               TALLYING WS-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID.
+           IF WS-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "Must mint exactly one asset"
+           END-IF.
+      *
+      *    3. The minted quantity must be 1 (NFT semantics).
+           MOVE SCR-MINTED-QTY(1) TO WS-QTY.
+           IF WS-QTY IS NOT EQUAL TO 1
+              REJECT BECAUSE "NFT quantity must be 1"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT AIKEN-NFT-MINTING.

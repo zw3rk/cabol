@@ -1,0 +1,65 @@
+(** OpShin example simple script (examples/smart_contracts/simple_script.py)
+    under the locked PasCard surface. PARTIAL: one static tree instance
+    (the script parameter fixes the tree via validate_script,
+    simple_script.py:111-116):
+      RequireAllOf([RequireMOf(2, [Sig a, Sig b, Sig c]),
+                    RequireAnyOf([RequireAfter(t), Sig d])])
+    with the leaves as typed script parameters
+    (r32-batteries/CU-111.params.json). RequireSignature = membership
+    (:60-61), MOf = count >= num (:70-79), RequireAfter on a closed
+    finite lower bound = lower >= t (:93-99) spelled StartsAtOrAfter.
+    Purpose subset: Spending only (the opshin V3 validator runs for
+    every purpose; other purposes fail closed here via the
+    SpendingScript cast). The NegInf-lower-bound AnyOf row accepts
+    (lane l88 r33: an absent lower bound is leg-false, composing in
+    the `or`, in agreement with the original). Other tree instantiations,
+    RequireBefore leaves, and generic tree interpreters are dropped;
+    the millisecond timestamp t rides an Integer parameter (the
+    retired r27 claim that it was an unvalued source parameter was
+    false).
+
+    unit-id: CU-111-opshin-example-simple-script
+    corpus-row: CC-0111
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/simple_script.py
+    source-sha256: 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-111-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-111-opshin-example-simple-script
+    (pinned pluc, default and -O1).
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
+    ADDENDUM 16) — single static tree instance over leaf params with
+    Spending purpose only; compiles and value-matches the source on
+    all 9 tree-shaped rows plus 1 FAIL-CLOSED row (mint purpose;
+    the NegInf-lower AnyOf row now accepts) (r32-batteries/CU-111.json, pinned pluc,
+    default and -O1: rows acc-ab-after-t, acc-bc-signed-d-lower-500,
+    bc-signed-d-neginf-lower, acc-ac-after-bounded, rej-ab-before-t,
+    rej-ab-neginf, rej-only-a-after, rej-d-only, rej-foreign agree;
+    FAILCLOSED-mint-purpose rejects where the source accepts).
+*)
+program OpshinExampleSimpleScript;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; a: PaymentKeyHash; b: PaymentKeyHash; c: PaymentKeyHash; d: PaymentKeyHash; t: Integer;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require((SignedBy(ctx.TxInfo, a) and SignedBy(ctx.TxInfo, b))
+       or (SignedBy(ctx.TxInfo, a) and SignedBy(ctx.TxInfo, c))
+       or (SignedBy(ctx.TxInfo, b) and SignedBy(ctx.TxInfo, c)));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, t) or SignedBy(ctx.TxInfo, d));
+  accept
+end.

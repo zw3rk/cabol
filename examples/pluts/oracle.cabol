@@ -1,0 +1,74 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTS-ORACLE.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * plu-ts-flavored signature-authority oracle with bounded
+      * price updates.
+      *
+      *   UPDATE (action=0): the configured ORACLE-OWNER must sign,
+      *                      the new timestamp must strictly exceed
+      *                      LAST-UPDATED, and the new value must
+      *                      lie within [PRICE-MIN, PRICE-MAX].
+      *   READ   (action=1): unrestricted read endpoint.
+      *
+      * NB: the original example checked an oracle NFT among the
+      * spent input values; that requires a value-of-input-asset
+      * primitive which CABOL doesn't expose today. The
+      * signature-authority + bounded-update model exercises the
+      * canonical CABOL primitives.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER            PIC X(1).
+      *
+       05 ORACLE-REDEEMER.
+          10 ACTION            PIC 9(1).
+             88 UPDATE-VALUE   VALUE 0.
+             88 READ-VALUE     VALUE 1.
+          10 NEW-VALUE         PIC S9(18) USAGE COMP-5.
+          10 NEW-TIMESTAMP     PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 ORACLE-DATUM.
+          15 ORACLE-OWNER      PIC X(28).
+          15 CURRENT-VALUE     PIC S9(18) USAGE COMP-5.
+          15 LAST-UPDATED      PIC S9(18) USAGE COMP-5.
+          15 PRICE-MIN         PIC S9(18) USAGE COMP-5.
+          15 PRICE-MAX         PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-ORACLE.
+      *
+           EVALUATE TRUE
+              WHEN UPDATE-VALUE
+                 VALIDATE SIGNATURE OF ORACLE-OWNER
+                 IF NEW-TIMESTAMP <= LAST-UPDATED
+                    REJECT BECAUSE "Timestamp must increase"
+                 END-IF
+                 IF NEW-VALUE < PRICE-MIN
+                    REJECT BECAUSE "New value below floor"
+                 END-IF
+                 IF NEW-VALUE > PRICE-MAX
+                    REJECT BECAUSE "New value above ceiling"
+                 END-IF
+
+              WHEN READ-VALUE
+                 CONTINUE
+
+              WHEN OTHER
+                 REJECT BECAUSE "Unknown oracle action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+
+       END CONTRACT PLUTS-ORACLE.

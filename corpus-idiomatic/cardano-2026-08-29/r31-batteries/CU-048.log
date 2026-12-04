@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-09/CU-048.json
+unit: CU-048-nebula  corpus-row: CC-0048
+oracle: {"repo": "spacebudz/nebula", "commit": "4226eae252f35288e2f082ff72e1573f72f7e1", "path": "contract/src/nebula/validators/nebula.ak", "note": "spend Cancel owner-signs (nebula.ak:48-54, utils.ak:45-46); battery covers the Cancel arm only; Sell/Buy payment legs unrendered (KRD-15)"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-owner-cancel  expect=accept
+  why: source Cancel accepts: the datum owner signs (nebula.ak:48-54, utils.ak:45-46); artifact passes
+  default=accept o1=accept OK
+row reject-stranger-signs  expect=reject
+  why: source rejects: stranger is not the owner under Cancel; Sell needs royalty/protocol/buyer payments the teaching outputs lack (nebula.ak:21-31); artifact rejects
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: no owner signature for Cancel and no payments for Sell/Buy; artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

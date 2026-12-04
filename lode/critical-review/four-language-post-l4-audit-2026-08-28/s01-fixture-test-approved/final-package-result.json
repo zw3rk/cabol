@@ -1,0 +1,14 @@
+{
+  "head": "b6a6b11ba6e19fc0e093304002f1b967d47741e6",
+  "command": [
+    "timeout",
+    "--kill-after=30s",
+    "900s",
+    "make",
+    "test-family-l4-route-runner",
+    "test-validity-arity-pluc"
+  ],
+  "exit": 0,
+  "elapsed": 141.62133233295754,
+  "log_sha256": "7e122e0f8c5d92e5c1834f4fc4017f073b1ab9734ea798c4e834a81fa8a6f628"
+}

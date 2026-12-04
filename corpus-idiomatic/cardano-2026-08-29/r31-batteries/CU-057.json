@@ -1,0 +1,16 @@
+{
+ "unit": "CU-057-fluidswaps",
+ "corpus_row": "CC-0057",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.karda",
+ "oracle": {
+  "repo": "https://github.com/FluidTokens/ft-cardano-fluidswaps-sc",
+  "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56",
+  "path": "validators/swap.ak",
+  "note": "spend swap.ak; artifact reads datum key deadline the declared SwapDatum does not declare (KRD-06), locked check refuses located"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2826.*deadline",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships"
+}

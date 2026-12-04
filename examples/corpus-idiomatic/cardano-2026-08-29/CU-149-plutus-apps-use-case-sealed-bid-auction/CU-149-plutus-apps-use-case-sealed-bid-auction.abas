@@ -1,0 +1,142 @@
+' unit-id: CU-149-plutus-apps-use-case-sealed-bid-auction
+' corpus-row: CC-0149
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs
+' source-sha256: db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-149-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' Sealed-bid auction state machine (plutus-apps use case
+' SealedBidAuction.hs) under the locked AdaBasic surface. The on-chain
+' validator is SM.mkValidator over auctionStateMachine
+' (SealedBidAuction.hs:250-252), built by SM.mkStateMachine Nothing
+' (:245, no thread token) from auctionTransition (:168-240) as the
+' step function, with isFinal Finished (:247-248). Datum AuctionState
+' = Ongoing [SealedBid] | AwaitingPayout RevealedBid [SealedBid] |
+' Finished (:117-124); redeemer AuctionInput = PlaceBid SealedBid |
+' RevealBid RevealedBid | Payout (:131-136); the transition catch-all
+' (:239-240) rejects every other combination. hashInteger is sha2_256
+' over packInteger, a sign-prefixed little-endian byte string
+' (:142-154); sealBid hashes the revealed bid (:160-162) and
+' valueOfBid is the bid as lovelace (:164-166).
+'
+' The validator is parameterized by AuctionParams {apOwner, apAsset,
+' apEndTime, apPayoutTime} (:80-88), lifted in as script constants
+' (makeLift :90, mkTypedValidatorParam :254-261). This translation
+' relocates the three scalars, the proceeds recipient apOwner and the
+' two deadlines apEndTime and apPayoutTime, into the decoded datum
+' (campaign default, ABA-24(3), CU-135 pattern). apAsset is a
+' multi-asset Value (:83); it has no locked-surface type (ABA-20),
+' feeds only the gapped payout outputs (:204, :231), and is not
+' carried.
+'
+' PLACEBID (:178-187) is inexpressible: the redeemer payload SealedBid (probe ABA-20-redeemer-payload.abas)
+' is unreadable (redeemer binding beyond constructor selection is
+' unattested, ABA-20), the one-bid-per-bidder guard (:179) needs a
+' scan of the datum-carried bid list (no iteration or list machinery, (probe ABA-20-recursion.abas)
+' ABA-13/ABA-20), the seal requires sha2_256 (:142-154, :160-162;
+' crypto predicates are a gap, ABA-20), the fence Interval.lessThan
+' (apEndTime - 1) (:180) is an upper bound (LD-A3 exposes only
+' Ctx.ValidityStart; the separately exposed full validity interval has
+' no locked spelling, ABA-20), and the state write adding the bid
+' (:182-186) needs output and continuity access. Accepting an
+' unverifiable PlaceBid would let a transaction append an arbitrary
+' sealed bid without proof, so it fails closed (ABA-22 rung b).
+'
+' REVEALBID (:189-199, :212-225) is inexpressible: both legs guard on the committed payload values (probe ABA-20-redeemer-payload.abas):
+' hash membership, sealBid bid elem bids (:191) and its outbid form
+' (:215-216), which also compares the redeemer bid against the datum
+' highest; that needs the hash preimage, list membership and numeric
+' comparison against the unreadable payload. The escrow accounting,
+' the reveal deposit (+ valueOfBid :197), the refund of the outbid
+' highest (:219) and the noAda swap (:223), needs value access
+' (ABA-20). The two legs also fence differently: Interval.interval
+' apEndTime apPayoutTime (:192, a closed lower bound at apEndTime
+' plus a fenceable upper bound (ABA-21-validity-end-fence.abas)) versus Interval.lessThan
+' (1 + apPayoutTime) (:217, upper bound only), and discriminating the
+' datum state is inexpressible, so no fence is kept and the leg fails (only nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas, so this state keeps no fence)
+' closed (ABA-22 rung b).
+'
+' PAYOUT (:201-210, :227-237) keeps its one expressible leg: both
+' legs share the fence mustValidateInTimeRange (Interval.from
+' apPayoutTime) (:203, :229), a closed lower bound at the deadline,
+' which LD-A3 normalizes to Ctx.ValidityStart >= t (CU-112/CU-154
+' inclusive >= precedent). The payouts themselves, the asset to the
+' owner (:204) and the highest bid to the owner with the asset to the
+' winning bidder (:230-231), need output and value access and are
+' unenforceable, so the leg still fails closed after the time gate
+' (ABA-22 rung b; CU-005/CU-006 Settle posture). The source requires
+' no signatures, so none is added. isFinal Finished (:247-248) and
+' the catch-all (:239-240) reject every input on a Finished datum;
+' every artifact leg rejects unconditionally, so that class is covered
+' by the net relation.
+'
+' The off-chain surface stays off-chain here (client drivers out of scope): the
+' SecretArgument bid endpoint with escape_sha2_256 secret hashing
+' (:66, :156-158, :289-293), the reveal and payout endpoints
+' (:295-302), startAuction (:283-287) and the seller and bidder
+' contract drivers (:305-310). The source's own note (:53-64) warns
+' that unsalted integer bids are brute-forceable; this translation
+' does not change that exposure, since the seal is unenforceable
+' on-chain here.
+'
+' Net acceptance relation: the artifact rejects every spend,
+' while the source accepts well formed PlaceBid steps before apEndTime,
+' RevealBid steps inside the reveal windows and Payout steps at or
+' after apPayoutTime, so the artifact is strictly stronger than the
+' source.
+'
+' Schema note: USES SealedBidAuctionStateV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products resolve
+' at this base), named for the source data type AuctionState in
+' Plutus.Contracts.SealedBidAuction and deliberately distinct from
+' sibling CU-135's AuctionStateV1 (the Auction.hs state shares the
+' name). initialState is Ongoing [] (:127-128), so unlike sibling
+' CU-135 no seller-seeded highest bid exists. The flat record carries
+' the relocated Owner, EndTime and PayoutTime plus HighestBid
+' (lovelace) and HighestBidder, the AwaitingPayout payload
+' (RevealedBid :106-112, :119), carried for datum-shape faithfulness;
+' no expressible leg reads them. The source Ongoing, AwaitingPayout (probe ABA-08-ctx-outputs.abas)
+' and Finished constructors are flattened into that record (no in-file
+' type declarations on this surface, ABA-20); the sealed-bid list
+' [SealedBid] (:93-99, :118) is not carried: no datum-carried list-of-records
+' spelling exists on this surface (scalar predicates only, ABA-20-value-predicate.abas).
+
+CONTRACT FamilySealedBidAuction
+TARGET PlutusV3
+USES SealedBidAuctionStateV1
+
+VALIDATOR SealedBidAuction
+    SPENDING CONTEXT Ctx
+    DIM AuctionDatum AS SealedBidAuctionState = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE PlaceBid
+            ' The bid seal, the one-bid-per-bidder guard, the
+            ' deadline upper bound and the state write are all
+            ' unreadable on this surface (see the provenance notes).
+            REJECT "place bid cannot be verified"
+        CASE RevealBid
+            ' Neither reveal fence is faithful to the whole arm and
+            ' the hash-membership guard, the outbid comparison and
+            ' the escrow accounting are all unreadable (see the
+            ' provenance notes).
+            REJECT "reveal bid cannot be verified"
+        CASE Payout
+            ' Source Interval.from apPayoutTime (SealedBidAuction.hs
+            ' :203, :229): closed lower bound at the deadline, the
+            ' inclusive >= family.
+            REQUIRE Ctx.ValidityStart >= AuctionDatum.PayoutTime
+            ' The owner and winner payout legs are unenforceable, so
+            ' still fail closed.
+            REJECT "sealed bid auction payout cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

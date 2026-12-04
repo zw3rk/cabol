@@ -1,0 +1,53 @@
+' PARTIAL (lane 99 r34 N4, CONST-owner rewrite): the source is a
+' wallet validator parameterized by the owner key (funds.ak:20) over
+' an ignored datum (spend ignores _datum_opt, funds.ak:22) and an
+' Action redeemer (ExecuteTx Constr 0, Withdraw Constr 1,
+' funds.ak:15-18). This file renders the applied instance for the
+' battery key as a CONST (the applied script argument, mirroring the
+' source's applied instance), keeps the strict Action dispatch, runs
+' the Withdraw owner sweep (funds.ak:73-75), and fails the ExecuteTx
+' arm closed (its intent-input/marker/burn mechanics need
+' input/output/mint inspection inexpressible here). The source's
+' Withdraw-with-fields rejection (Aiken arity check) is the one
+' decided allowance: SELECT matches the tag and reads no fields.
+' unit-id: CU-031-cardano-foundation-template-simple-walle
+' corpus-row: CC-0031
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: simple-wallet/onchain/aiken/validators/funds.ak
+' source-sha256: 1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cc-0031-adabasic
+' reviewer: queued
+'
+' Battery: test/adabasic/corpus_batteries/CU-031-cardano-foundation-template-simple-walle_battery.py
+' (17 original-shaped rows; 15 agree, 2 disclosed differences: the
+' ExecuteTx intent arm fails closed and the Withdraw-with-fields
+' redeemer is accepted).
+CONTRACT Funds
+TARGET PlutusV3
+TYPE ExecuteTx AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+VALIDATOR Spend
+    SPENDING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")
+    SELECT CASE REDEEMER
+        CASE ExecuteTx
+            ' Intent mechanics (exactly-one intent input, inline
+            ' PaymentIntent decode, marker re-check, exact payment,
+            ' marker burn; funds.ak:35-63) need input/output/mint
+            ' inspection: fail closed (disclosed).
+            REJECT "intent mechanics cannot be verified"
+        CASE Withdraw
+            ' Owner sweep (funds.ak:73-75).
+            REQUIRE Owner IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' Not the source's Action (funds.ak:15-18).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

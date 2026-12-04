@@ -1,0 +1,23 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-041-cardano-foundation-template-vesting-aike.log
+unit: CU-041-cardano-foundation-template-vesting-aike  corpus-row: CC-0041
+oracle: {"blob_sha": "d2c8e30a07e5b288b14c44e246505eddba8154f9", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend is or{owner-clawback, and{beneficiary-signed, after-lock}} (vesting.ak:32-38; unit header :34-40); battery covers the beneficiary-claim arm only (vesting.ak:34-37); owner-clawback arm unrendered (KRD-15 dyadic-or gap)", "path": "vesting/onchain/aiken/validators/vesting.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_213_23295
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-beneficiary-after-lock  expect=accept
+  why: source accepts: beneficiary signs and validity starts (1000) strictly after lock_until (500) (claim arm, vesting.ak:34-37; header :34-36); artifact passes
+  default=accept o1=accept OK
+row reject-early  expect=reject
+  why: source rejects: validity start (100) at/before lock_until (500) (vesting.ak:34-37); artifact from > deadline fails
+  default=reject o1=reject OK
+row reject-stranger-signs  expect=reject
+  why: source rejects: signer is neither beneficiary nor owner (vesting.ak:32-38); artifact membership fails
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: nobody signs (vesting.ak:32-38); artifact membership fails
+  default=reject o1=reject OK
+rows_tested=4 accepts_matched=1 rejects_matched=3
+
+RESULT: CLAIM-VERIFIED

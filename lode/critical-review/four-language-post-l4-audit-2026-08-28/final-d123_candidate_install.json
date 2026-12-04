@@ -1,0 +1,22 @@
+{
+  "commit": "f7c6e047e6c42c86daef2795158a3109ce7a8f8e",
+  "tree": "84cf97a513a573659c9984374b7222fec62e70e6",
+  "executables": [
+    {
+      "name": "pascard",
+      "sha256": "7bde817d7456f4504cb5dc9a14ce37076043b847140d42532e901ba23a21b4a4"
+    },
+    {
+      "name": "adabasic",
+      "sha256": "641ab037910929653676ef83a6aefb19eae8a121238a52399db81f946f12d50b"
+    },
+    {
+      "name": "karda",
+      "sha256": "a118d3cfe0bed8db5961f5ed765e0f8fb546261e4bdce935bc901a4b77e41c8b"
+    },
+    {
+      "name": "cardalog",
+      "sha256": "831ab7d759d663f802d9731a95a19bebd885f69efdd001f2a2918e93376b982c"
+    }
+  ]
+}

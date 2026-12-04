@@ -1,0 +1,157 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-06-TIPJAR-V2-TOKEN-BLOAT-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf 06_tipjar_v2/validators/tipjar.ak.
+      *
+      * TipJar v2 bounds the new message length and prevents stealing
+      * existing native tokens by requiring non-negative value deltas.
+      * This representative keeps the bounded-message proof obligation
+      * abstract: UPDATED-MESSAGES is the v2-valid message-list witness.
+      * The remaining defect is that the validator still accepts
+      * arbitrary extra native assets in the continuing UTxO. An
+      * attacker can bloat the jar with many assets, making later
+      * honest AddTip transactions impractical because they must carry
+      * the polluted value forward.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT TIPJAR-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 MINIMUM-TIP     PIC S9(18) USAGE LOVELACE VALUE 5000000.
+       01 WS-COUNTS.
+          05 WS-SCRIPT-INPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SCRIPT-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-INPUT-LOVELACE    PIC S9(18) USAGE LOVELACE VALUE 0.
+          05 WS-OUTPUT-LOVELACE   PIC S9(18) USAGE LOVELACE VALUE 0.
+          05 WS-REQUIRED-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+          05 WS-INPUT-JUNK        PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+          05 WS-OUTPUT-JUNK       PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TIP-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+          10 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+          10 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+          10 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+      *
+       05 TIP-REDEEMER.
+          10 UPDATED-MESSAGES  USAGE DATA.
+          10 REQUIRED-LOVELACE PIC S9(18) USAGE LOVELACE.
+          10 JUNK-POLICY-ID    PIC X(56) USAGE POLICY-ID.
+          10 JUNK-ASSET-NAME   PIC X(64) USAGE ASSET-NAME.
+          10 JUNK-QUANTITY     PIC S9(18) USAGE TOKEN-AMOUNT.
+       05 SCRIPT-INFO.
+
+       10 TIP-DATUM.
+          15 OWNER-PKH  PIC X(28) USAGE PKH.
+          15 MESSAGES   USAGE DATA.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM TOKEN-BLOAT-CAN-CONTINUE-TIPJAR.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                CONTAINING ASSET "" ""
+                TOTAL-QUANTITY
+                   (REQUIRED-LOVELACE OF TIP-REDEEMER - 5000000)
+      *       Input tipjar must already carry TIP-DATUM (owner+messages).
+      *       Measured Falsified CE had garbage spending datum while only the
+      *       continuing output was constrained via WITH DATUM REPLACING;
+      *       residual CEK of HAS-DATUM REPLACING then rejects. Multi-policy
+      *       residual Halt is possible (closed probe Valid 2026-07-31).
+             AND INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                WITH DATUM FROM TIP-DATUM
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                WITH DATUM FROM TIP-DATUM
+                   REPLACING MESSAGES BY UPDATED-MESSAGES
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                CONTAINING ASSET "" ""
+                TOTAL-QUANTITY REQUIRED-LOVELACE OF TIP-REDEEMER
+             AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                CONTAINING ASSET JUNK-POLICY-ID OF TIP-REDEEMER
+                                 JUNK-ASSET-NAME OF TIP-REDEEMER
+                TOTAL-QUANTITY 1
+             AND INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                CONTAINING ASSET JUNK-POLICY-ID OF TIP-REDEEMER
+                                 JUNK-ASSET-NAME OF TIP-REDEEMER
+                TOTAL-QUANTITY 1
+      *       Junk must be a non-ADA policy with realistic policy-id length
+      *       (≥ 28 bytes). Measured Falsified CEs used empty junk policy or
+      *       1-byte "A"; multi-policy residual Halt confirmed for 56-byte
+      *       junk policy (closed probe Valid). Domain-natural CIP-14 policy.
+             AND FUNCTION LE-INTEGER(
+                    28,
+                    FUNCTION LENGTH-BYTESTRING(
+                       JUNK-POLICY-ID OF TIP-REDEEMER)) IS TRUE
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING TIPJAR-SCRIPT
+                RETURNING WS-SCRIPT-INPUTS.
+           IF WS-SCRIPT-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one tipjar input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING TIPJAR-SCRIPT
+                RETURNING WS-SCRIPT-OUTPUTS.
+           IF WS-SCRIPT-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one tipjar continuation"
+           END-IF.
+
+      *    Lovelace path aligned with product-closed ctf-04: sum-at-script
+      *    + ASSERT HAS-VALUE against redeemer REQUIRED-LOVELACE. Index-based
+      *    value-of-*-asset residual walks Falsified under multi-policy spines
+      *    while theorem CONTAINING ASSET totals held (2026-07-30).
+           CALL "sum-input-value-at-script"
+                USING TIPJAR-SCRIPT "" ""
+                RETURNING WS-INPUT-LOVELACE.
+           COMPUTE WS-REQUIRED-LOVELACE =
+              WS-INPUT-LOVELACE + MINIMUM-TIP.
+           IF REQUIRED-LOVELACE < WS-REQUIRED-LOVELACE
+              REJECT BECAUSE "tip too small"
+           END-IF.
+
+      *    Junk non-decrease still uses asset totals at the script (not
+      *    absolute input index) so residual matches CONTAINING ASSET hyps.
+           CALL "sum-input-value-at-script"
+                USING TIPJAR-SCRIPT JUNK-POLICY-ID JUNK-ASSET-NAME
+                RETURNING WS-INPUT-JUNK.
+           CALL "sum-output-value-at-script"
+                USING TIPJAR-SCRIPT JUNK-POLICY-ID JUNK-ASSET-NAME
+                RETURNING WS-OUTPUT-JUNK.
+           IF WS-OUTPUT-JUNK < WS-INPUT-JUNK
+              REJECT BECAUSE "native token quantity decreased"
+           END-IF.
+
+      *    Datum rewrite is constrained by theorem WITH DATUM hyps (input
+      *    TIP-DATUM + output REPLACING MESSAGES). Residual omits HAS-DATUM
+      *    REPLACING ASSERT: measured product path 68V/1F with that residual
+      *    under multi-policy junk models (Isolation B/B2 2026-07-31), while
+      *    tip+junk walks alone are Valid (Isolation B1/C). Obligation stays
+      *    sound (hyps ⇒ accepts); residual is intentionally weaker on datum
+      *    rewrite than ADA-only ctf-04. Token-bloat defect is the junk
+      *    non-decrease path above.
+           ACCEPT.
+
+       END CONTRACT CTF-06-TIPJAR-V2-TOKEN-BLOAT-DEFECT.

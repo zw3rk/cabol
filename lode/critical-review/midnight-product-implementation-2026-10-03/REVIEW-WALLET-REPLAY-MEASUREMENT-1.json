@@ -1,0 +1,213 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "scope": "Interpretation and public numeric consistency of H-wallet-replay-first-numeric-observation.json and H-wallet-replay-first-qualification.json only.",
+  "summary": "The new public closed numeric record and its qualification agree. All 260 rows pass the accepted pure validators, and each stream has the same 58 increasing base-clock sample keys. The declared observer, four helpers, five SDK source pins and execution source HEAD agree with the allowlisted public code. Make exited 2 after 173.822 seconds; executor exit 0 reports successful observation publication, not wallet success. The recorded native OOM signature invalidates both timing hypotheses under the accepted policy. Both ratios correctly remain null and both verdicts remain inconclusive. No finding requires a change within this interpretation scope.",
+  "reviewer": {
+    "role": "Fresh independent nonauthor numeric interpretation reviewer",
+    "agent": "/root/review_wallet_replay_measurement",
+    "controllerSpecifiedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "fork_turns": "none"
+    },
+    "provenance": "Controller confirmed the exact collaboration.spawn_agent arguments. These identify requested dispatch, not independent backend attestation.",
+    "actualBackendAttestationAvailable": false,
+    "implementationAuthored": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "persistentContentWrites": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-MEASUREMENT-1.json"
+    ]
+  },
+  "workOrder": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-replay-measurement-review.json",
+    "reviewBase": "8f00e303fcaae7dd42473c6d0eca612f46b3fbce",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-measurement-review-20261004",
+    "branch": "midnight/wallet-replay-measurement-review-20261004",
+    "instructions": "Read the work order and applicable root AGENTS.md/CLAUDE.md. No CONTEXT.md exists at the checked root-to-allowlisted-path directory levels. The explicit public read allowlist governs this bounded review."
+  },
+  "findings": [],
+  "pins": {
+    "executionSourceHead": "fa99bc3585c6bd439f90ed2de0f95a59609cb819",
+    "observerSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+    "publicObservationSha256": "ee36a77c56baa0e31953c3c4dd07d2993ec7ba5c10f9b113eefeaea02265d2ad",
+    "qualificationSha256": "398101d0e2602b0b5e4b86fb17a5c7b7dae5fe78010090d0d65ca6b71288a9c2",
+    "helperSha256": {
+      "scripts/test/midnight_wallet_sync_metrics.mjs": "46b15692d8818aeade0f4692d9931d99f979810f65a4aaa1a3c8d50c3a8ac0b4",
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs": "222d1adbd19ccc4d75f5be7b97594387d8d3e0b7ce7c258fa7167c52c0bee194",
+      "scripts/test/midnight_wallet_apply_metrics.mjs": "cdc92e81e421b8a290ee825be0e41b3678bfbf909c1b58c49bd13f8196759f03",
+      "scripts/test/midnight_wallet_replay_metrics.mjs": "6c92ad02e5c92facc34fa0452fa8c373adcf9d24ba10f74b03bcd1e8e5720e82"
+    },
+    "sdkSourceHashes": [
+      "49a9ef852f1714669d18134bcae885526948acf483a8a42268664e5181a94a2c",
+      "aed823dedc6bc885badfc7c86ae69f87ff5845231d81f868399078097e0fb0ca",
+      "deffa9157d9eb70fc5dd5e86157146f885b5758b604726fe622cb8429dad6ed9",
+      "326a1b38e94048d8414dd364efe1a5bd2ef75a9c7690a50d69d8deb167646b84",
+      "93d9dba83755bf1d082d449223a65413bb10cfa99f6a87abb1ba48e169546128"
+    ],
+    "sourceAndMakeBytesMatchExecutionHead": true,
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "limit": "SDK and runtime pins are checked as public declarations and recorded provenance. No installed runtime/SDK source or private input was read, hashed, copied or executed."
+  },
+  "independentPublicValidation": {
+    "closedTopLevelKeyCount": 32,
+    "duplicateObjectKeysRejected": true,
+    "recordCounts": {
+      "base": 82,
+      "pipeline": 60,
+      "apply": 59,
+      "replay": 59
+    },
+    "totalRows": 260,
+    "rowTypes": {
+      "base": {
+        "header": 1,
+        "phase": 23,
+        "sample": 58
+      },
+      "pipeline": {
+        "pipeline-header": 1,
+        "pipeline-prepared": 1,
+        "pipeline-sample": 58
+      },
+      "apply": {
+        "apply-header": 1,
+        "apply-sample": 58
+      },
+      "replay": {
+        "replay-header": 1,
+        "replay-sample": 58
+      }
+    },
+    "closedRowSchemasValid": true,
+    "matchedSamplesPerStream": 58,
+    "strictlyIncreasingMatchedKeys": true,
+    "firstBaseElapsedMs": 2155.1628330000003,
+    "lastBaseElapsedMs": 150622.411917,
+    "terminalRows": 0,
+    "partialFlagsAllFalse": true,
+    "streamValidationMethod": "Re-encode only the allowed public record rows to bounded JSONL in memory, then call parse_rows; no raw stream file is accessed. Reconstructed encoding is below 1024 rows and 2 MiB per stream. This checks persisted row contents and ordering, not original raw-file metadata or an unseen suffix.",
+    "pairedArithmetic": "Independently compare all four lists of 58 base-clock keys. For both lanes, check all points for unique stable active epoch, successful replay/apply/helper count agreement, batch decomposition, zero recorded failures and nested cumulative elapsed totals. Check all 57 adjacent intervals for nonnegative nested deltas and no elapsed increase without the corresponding completed call increase.",
+    "baseArithmetic": "For all 58 base samples, independently check intervalMs against adjacent elapsedMs, delayMs against max(0, intervalMs-2000), and each available lane rate against its adjacent applied-index delta divided by the actual interval. All checks passed.",
+    "laneChecks": [
+      {
+        "lane": "shielded",
+        "matchedPointsChecked": 58,
+        "adjacentIntervalsChecked": 57,
+        "finalCompletedReplayCalls": 487,
+        "finalElapsedTotalsMs": {
+          "pipeline": 35253.63125099985,
+          "helper": 35233.80874900006,
+          "replay": 35183.07559799996
+        }
+      },
+      {
+        "lane": "dust",
+        "matchedPointsChecked": 58,
+        "adjacentIntervalsChecked": 57,
+        "finalCompletedReplayCalls": 488,
+        "finalElapsedTotalsMs": {
+          "pipeline": 35266.53633599992,
+          "helper": 35226.09021500009,
+          "replay": 35156.82390599993
+        }
+      }
+    ],
+    "hypothesis": {
+      "id": "WALLET-INNER-REPLAY-SHARE-1",
+      "threshold": 0.8,
+      "lanes": [
+        {
+          "lane": "shielded",
+          "ratio": null,
+          "verdict": "inconclusive"
+        },
+        {
+          "lane": "dust",
+          "ratio": null,
+          "verdict": "inconclusive"
+        }
+      ]
+    },
+    "hypothesisMethod": "Call the accepted pure hypothesis function with disturbed=True, as required by nativeOomSignature=True. Independently check that its first gate rejects the whole window. Do not clear disturbance, cherry-pick an earlier subwindow or publish a numerical share from this run."
+  },
+  "executionInterpretation": {
+    "executorExitCode": 0,
+    "executorMeaning": "The public qualification records successful executor exit after publication. The observer main returns the record without propagating a nonzero Make status as its own exit.",
+    "makeExitCode": 2,
+    "elapsedSeconds": 173.822,
+    "finished": true,
+    "controllerFailure": false,
+    "nativeOomSignature": true,
+    "diagnosticOutcome": "UNCONFIRMED",
+    "complete": false,
+    "completionMeaning": "finished means the owned Make process finished. It is not whole-wallet completion. Make exit 2, absent CLI completion authority, zero terminal rows and the OOM disturbance preclude completion.",
+    "ownedPid": 72845,
+    "ownedPgid": 72845,
+    "ownedGroupAbsent": true,
+    "independentOwnedGroupAbsent": true,
+    "cleanupProvenance": "The record and qualification agree on owned identity 72845 and absence. The qualification records the controller independent absence confirmation. This reviewer did not re-query or signal any process; current PID reuse would not establish historical cleanup.",
+    "oomProvenance": "The executor alone scanned its new native stderr for two fixed signatures and exported a boolean. This review does not read native stderr, reconstruct its contents or identify the native cause.",
+    "bounds": {
+      "operationSeconds": 180,
+      "outerSeconds": 210,
+      "outerKillAfterSeconds": 10,
+      "controllerSeconds": 225,
+      "externalSeconds": 240
+    },
+    "boundsMeaning": "The public code and record preserve these configured bounds. The recorded duration is below them. Their presence and elapsed duration do not independently prove external-supervisor behavior."
+  },
+  "interpretationLimits": [
+    "Matching numeric rows and helper successes do not establish whole-wallet readiness, funding, proof generation, submission, chain acceptance or completion of the product goal.",
+    "The timers are nested synchronous elapsed spans. Their totals must not be summed as disjoint phase cost or interpreted as exclusive CPU ownership, allocation ownership, bottleneck proof or speed improvement.",
+    "Base CPU fields are already interval deltas in the producer, not cumulative CPU counters. Pipeline/apply/replay totals and call counts are cumulative; a rate or elapsed share would require valid adjacent differences.",
+    "The pipeline header explicitly reports allocation ownership, raw byte counts, queue occupancy and offer settlement unavailable. pendingDecodeInputs and pendingApplyInputs are differences of observed counters; they do not establish retained bytes, actual queue size or an allocation owner.",
+    "Memory growth, received counts and this OOM boolean cannot identify a root cause. No source fix, heap limit, operation deadline, batch size, event filter, TTL, readiness or cryptographic change follows from this record.",
+    "The last matched base timestamp and total executor elapsed duration have distinct origins and different coverage. No unseen tail behavior or last-sample-to-exit rate is inferred.",
+    "The accepted final-fixture review provides prior offline gate evidence. This review does not rerun or extend that gate and does not newly qualify the installed runtime or private readiness."
+  ],
+  "smallestNextFalsifiableExperiment": {
+    "status": "Proposal only; no implementation or run performed or authorized by this review.",
+    "question": "Can a bounded, default-off allocation sampler identify a dominant allocation-site category in a pre-registered undisturbed observation window?",
+    "instrumentFirst": "In a separate work order, add and commit the smallest independently reviewed allocation-sampling instrument before a run. Export only a closed aggregate schema keyed by a fixed allowlist of source-site categories, including other and unknown. Preserve the existing four numeric streams and semantic behavior. Do not collect payloads, heap object contents, secrets or raw heap dumps.",
+    "measurement": "Pre-register one early fixed window, sampling method, minimum coverage and a 0.5 dominance threshold before observing. Use the unchanged bounded read-only operation, source/runtime pins and controller serial scheduling. No heap/deadline/batch/filter/TTL/readiness/crypto change is part of this experiment.",
+    "falsifiableCriterion": "With adequate coverage and no disturbance, a category exceeding half of sampled live allocation bytes supports concentration at those allocation sites; no category exceeding half falsifies that narrow concentration hypothesis. Unknown coverage, OOM, loss or observer failure makes the result inconclusive. Allocation sites are not retaining owners or a native cause.",
+    "cpuFollowup": "If allocation sampling does not resolve a focused question, propose a separate bounded CPU sampling experiment. Do not infer a CPU split from these nested timers or call counts.",
+    "authorizationLimit": "A later separately scoped instrument and runtime run remain necessary. This report grants no private-data access, profiler output publication, tuning, optimization or product-readiness approval."
+  },
+  "verification": [
+    {
+      "command": "git rev-parse HEAD",
+      "exit": 0,
+      "outcome": "8f00e303fcaae7dd42473c6d0eca612f46b3fbce"
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Inline read-only public-record validation: import the allowlisted observer without main; parse the two allowed public JSON records with duplicate-key rejection; hash the observer/helpers/records; compare six allowlisted source paths with git show fa99bc3585c6bd439f90ed2de0f95a59609cb819:<path>; check the AST-derived 32-key envelope, declared pins and bounds; validate every persisted row; compare all sample keys; independently check counts, nested adjacent elapsed values and base marginal arithmetic; call disturbed hypothesis and incomplete completion predicates.",
+      "exit": 0,
+      "outcome": "All assertions passed. 260 valid rows, 58 paired samples per stream, zero terminal rows, both hypothesis ratios null/inconclusive. No files created by this validation."
+    },
+    {
+      "command": "git status --short",
+      "exit": 0,
+      "outcome": "Clean before review report creation."
+    }
+  ],
+  "notRun": "No build, compiler, project test gate, SDK import, actual observation, network call, wallet operation, runtime process query or private-data read. The controller owns the active Dune phase-timer test slot. This interpretation review needed only public static reads and pure in-memory checks.",
+  "restrictions": "Only this new review JSON is a persistent content write. No source/test edit, raw-stream/native-stderr/private-profile/seed/old-capture/cache-content read/hash/copy, broad dossier search, nested agent, service, signal, optimization or push.",
+  "scopeDecision": {
+    "numericInterpretationAccepted": true,
+    "recordConsistentWithAcceptedPolicy": true,
+    "walletComplete": false,
+    "timingHypothesisSupported": false,
+    "timingHypothesisFalsified": false,
+    "cpuAllocationAttribution": false,
+    "nativeRootCauseKnown": false,
+    "performanceImprovementClaim": false,
+    "privateReadinessQualified": false,
+    "productGoalComplete": false
+  }
+}

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-048-nebula",
+ "corpus_row": "CC-0048",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.pascard",
+ "oracle": {
+  "repo": "spacebudz/nebula",
+  "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1",
+  "path": "contract/src/nebula/validators/nebula.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; Sell/Buy arms demand fee trail + protocol + counterparty value (nebula.ak)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate '(NebulaTradeSettlementComplete)'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Sell arm + weakened Buy arm; honest settlement guard inexpressible, located refusal, no artifact ships"
+}

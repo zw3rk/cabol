@@ -1,0 +1,137 @@
+' RECORDED GAP (lane 99 r24): issuance arms need node-output/reference-input custody + delegate proofs (issuance_mint.ak:45-141); the surface refuses the projection below.
+' unit-id: CU-052-cip-113-programmable-tokens-core
+' corpus-row: CC-0052
+' source-repo: cardano-foundation/cip113-programmable-tokens
+' source-commit: 9db7e0629a1509cc9d41d069f0ef0ed251601173
+' source-path: validators/issuance_mint.ak
+' source-sha256: eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b
+' license: Apache-2.0
+' purpose: minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0052-adabasic
+' reviewer: queued
+'
+' CIP-113 programmable tokens issuance minting policy
+' (validators/issuance_mint.ak, validator issuance_mint, mint purpose,
+' issuance_mint.ak:20-141; helpers come from the assets, params,
+' registry_node, types and utils modules at the same commit). The
+' policy gates minting and burning of registered programmable tokens.
+' Four script parameters (:20-37): programmable_logic_base, the
+' credential every minted unit is pinned to; registry_node_cs, the
+' registry NFT policy; minting_logic_cred, the delegate validator
+' whose invocation proves the instance; and params_policy, the
+' one-shot protocol-params NFT policy that locates the coordination
+' UTxO. The redeemer MintingRegistryProof has two variants,
+' OutputIndex{index} and RefInput{index}, naming where the policy's
+' registry node lives.
+'
+' Policy each arm owes (issuance_mint.ak:39-141):
+' - Shared proof (:45-51, :128-135): some transaction withdrawal
+'   carries the minting_logic_cred credential, proving the
+'   minting-logic validator is invoked; it ANDs with the redeemer
+'   arm's custody check.
+' - OutputIndex arm (:88-105): the registry node sits at the named
+'   transaction OUTPUT. verify_registry_node (:178-198) requires the
+'   node output's value to carry the registry NFT with asset name
+'   equal to own_policy (the strict has_nft binds NFT identity to the
+'   datum key), an inline datum decoding to a RegistryNode whose key
+'   equals own_policy; then local custody.
+' - RefInput arm (:107-125): the node sits at the named REFERENCE
+'   INPUT, verified the same way; then EITHER a delegate validator
+'   covers this mint OR local custody.
+' - Local custody (no_escape, :143-176): every output either pays to
+'   the programmable_logic_base credential with an INLINE stake
+'   credential and a seizable shape (no datum hash, no reference
+'   script, so a minted UTxO stays seizable), or carries zero
+'   own_policy tokens; combined with ledger value conservation, no
+'   minted unit can leave the programmable-logic base.
+' - Delegation (:222-265): among reference inputs, find the
+'   coordination UTxO holding the params_policy protocol-params NFT
+'   (:228-238); read the LIVE delegate credentials from its datum
+'   (transfer_cred, third_party_cred; :242-259); the transfer
+'   delegate covers this mint iff its redeemer's proofs contain
+'   TokenExists(own_registry_node_idx) (:343-350); the third-party
+'   delegate covers it iff its redeemer's registry_node_idx equals
+'   this mint's node index (:273-283). Every miss (no coordination
+'   UTxO, delegate not invoked, a different node named) falls back to
+'   local custody - fail-safe (:216-221). The unfracking validator is
+'   deliberately not a delegate (:79, :339-342): it never mints.
+'
+' Every leg is inexpressible on this surface. The minting purpose exceeds MINTING CONTEXT pins (probe ABA-20-minting-own.abas spells the boundary, not the custody legs) and has
+' no rendering beyond that boundary here (probe ABA-20-minting-own.abas) - the registry-node custody and delegate-proof legs are unprojectable
+' (ABA-20) - so this validator is an unreached record of the owed
+' policy (check refuses at line 105; the unit ships nothing; nothing is
+' accepted, rejected, or fail-closed by it). Further gapped, per leg:
+' the four script parameters have no construct and no sanctioned constant-literal spelling beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas)
+' and the mint purpose reads no script
+' datum they could relocate into (ABA-16, ABA-20, ABA-24; no
+' placeholder consts, no fabricated hashes); the withdrawal proof
+' needs iteration and a withdrawals projection (ABA-13, ABA-08);
+' indexed output and reference-input access needs list indexing and
+' scans (ABA-08, ABA-13); the strict-NFT, token-dict-emptiness and
+' seizable-shape tests need value inspection (ABA-20; value
+' predicates are pre-lock); decoding arbitrary outputs' inline data
+' into RegistryNode / TransferRedeemer / ThirdPartyRedeemer needs
+' in-file type declarations and datum-variant discrimination beyond
+' bare CASE labels (ABA-20); the delegate-redeemer lookup with
+' Withdraw-purpose and credential equality has no redeemers-map (E2218 refusal class per probe ABA-08-ctx-inputs.abas)
+' projection (ABA-08). No USES schema is declared: the mint endpoint
+' reads no script datum, and the CASE labels below are the source's
+' own constructor names in LD-A4's bare SELECT CASE REDEEMER shape.
+'
+' The source's catch-all else(_) { fail } (:138-140) rejects every
+' non-mint purpose; as written the SPENDING boundary here likewise ends
+' non-spending executions in REJECT at the boundary (LD-A3).
+'
+' Recorded gap: the unit ships no artifact (check refuses at line 105),
+' so nothing is accepted, rejected, or fail-closed by it. The source
+' accepts correctly formed issuance mints under either custody mode;
+' the SPENDING shell here is not deployable as the minting policy's
+' replacement at all.
+
+CONTRACT FamilyIssuanceMint
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (MintingRegistryProof: RefInput = Constr 0, OutputIndex =
+' Constr 1, declaration order). The source is minting; this shell
+' is spending (see header). Arm bodies unchanged.
+TYPE RefInput AS CONSTR 0 ()
+TYPE OutputIndex AS CONSTR 1 ()
+
+VALIDATOR IssuanceMint
+    SPENDING CONTEXT Ctx
+    DIM IssuanceInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 105 above;
+    ' the registry-node custody and delegate-proof gaps need a source guard
+    ' per the line-1 comment.
+
+    ' The source's shared conjunct - a withdrawal carrying
+    ' minting_logic_cred (:45-51) ANDed with the arm's custody check
+    ' (:128-135) - gates both arms below and is itself inexpressible (probe ABA-13-foreach.abas)
+    ' (iteration plus a withdrawals projection; ABA-13, ABA-08), so as
+    ' written each arm ends in REJECT carrying that proof as owed.
+    SELECT CASE REDEEMER
+        CASE OutputIndex
+            ' Registry node at the named output (:88-105): strict-NFT
+            ' node verification and local no_escape custody are owed
+            ' here; none of it is expressible (gaps in the header),
+            ' and an unverified mint must not accept (ABA-22).
+            REJECT "output-index registry mint cannot be verified"
+        CASE RefInput
+            ' Registry node at the named reference input (:107-125):
+            ' node verification plus the delegate-covers-OR-local-
+            ' custody disjunction are owed here; none of it is
+            ' expressible (gaps in the header), and an unverified
+            ' mint must not accept (ABA-22).
+            REJECT "reference-input registry mint cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source: its two-variant match over
+            ' MintingRegistryProof is total; kept for explicit
+            ' totality (LD-A4, ABA-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,482 @@
+      * unit-id: CU-161-plinth-plutarch-comparison-smart-tokens-
+      * corpus-row: CC-0161
+      * source-repo: seungheonoh/plinth-plutarch-comparison
+      * source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+      * source-path: src/SmartTokens/Contracts/ProgrammableLogicBase.hs
+      * source-sha256: 3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0
+      * license: BSD-3-Clause
+      * purpose: rewarding
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0161-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-161-PROGRAMMABLE-LOGIC-GLOBAL.
+       AUTHOR. "W7-CU-0161-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+       SCRIPT-PURPOSE. ANY.
+      *
+      * CABOL implementation of the SmartTokens programmable-logic
+      * global validator (mkProgrammableLogicGlobal, source lines
+      * 1064-1161) from the Plinth-Plutarch comparison repo. The
+      * source module serves the SmartTokens programmable-token
+      * directory set: a linked directory of directory-node UTxOs
+      * (DirectorySetNode) carries per-policy transfer/issuer logic
+      * credentials; the global validator authorises TransferAct
+      * and SeizeAct redeemer acts over that directory from the
+      * rewarding (staking) context, reading a global-params
+      * reference input (ProgrammableLogicGlobalParams), the
+      * withdrawals, the mint, the redeemers map and the outputs.
+      *
+      * Subject choice (CBL-29): the module exports two rewarding
+      * validators. The artifact renders the stronger one,
+      * mkProgrammableLogicGlobal. The dropped alternative is
+      * mkProgrammableLogicBase (1037-1058): a stake validator
+      * accepting iff some withdrawal entry's credential equals its
+      * parameter — a parameterized-subroutine-free membership
+      * check that shares only the withdrawals surface already
+      * rendered here. One artifact carries one entry (CBL-01,
+      * CBL-24); the base validator is recorded, not rendered.
+      *
+      * Purpose (CBL-04/A9): rewarding. The source's TransferAct
+      * arm requires ScriptInfo constructor 2
+      * (isRewardingScriptInfo, 455, applied at 1125); the
+      * SeizeAct arm makes no ScriptInfo check. The artifact
+      * therefore declares no static boundary tag on the ScriptInfo
+      * position and checks the tag 2 leg dynamically inside the
+      * TransferAct arm only — a static REWARDING-INFO TAG 2 decode
+      * (the CU-060/CU-115 spelling) would strengthen SeizeAct
+      * beyond the source (A2).
+      *
+      * Boundary pins (authorities cited):
+      *   - ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo];
+      *     TxInfo 16 fields; rewarding ScriptInfo tag 2
+      *     (plutus_v3.ml:10-37, 64); TxOut = Constr 0 [address,
+      *     value, datum, referenceScript] (plutus_v3.ml:142-149);
+      *     TxInInfo = Constr 0 [TxOutRef, TxOut], field 1 the
+      *     resolved output (transform_v3_helpers.ml:2266);
+      *     OutputDatum inline = tag 2 (plutus_v3.ml:151-159);
+      *     ScriptCredential = Constr 1 [hash]
+      *     (transform_v3_helpers.ml:140-147).
+      *   - Redeemer ProgrammableLogicGlobalRedeemer:
+      *     TransferAct = Constr 0 [transferProofs, mintProofs];
+      *     SeizeAct = Constr 1 [directoryNodeIdx, inputIdxs,
+      *     outputsStartIdx, lengthInputIdxs] — DeriveAsDataStruct
+      *     declaration order (snapshot sibling
+      *     src/SmartTokens/Types/ProgrammableLogicGlobal.hs:70-83,
+      *     sha256 48cb823e1e971c8517a4c5cf2ccece73e9ee9c21880f2d6
+      *     91f7b4c5307f63fb8; cross-file pin, disclosed).
+      *   - DirectorySetNode = Constr 0 [key, next,
+      *     transferLogicScript, issuerLogicScript,
+      *     globalStateCS] (snapshot
+      *     sibling src/SmartTokens/Types/PTokenDirectory.hs:196-206,
+      *     sha256 8d729d132a081f0c47c04eed3e0bf93abd59a24e0caa78d6
+      *     4396c7ec0983448e; cross-file pin, disclosed).
+      *   - ScriptPurpose Spending = constr tag 1 is pinned BY THE
+      *     SOURCE ITSELF (enforceNSpendRedeemers, 1021-1030), so
+      *     the CU-083 purpose-tag gap does not arise here.
+      *
+      * Relocated/unavailable configuration (CBL-30(3)): the
+      * validator parameter protocolParamsCS locates the global-
+      * params reference input by its value's first non-Ada
+      * currency symbol (findReferenceInputByCS, 650-667). Reading
+      * a currency-symbol entry out of a Value map has no construct
+      * on this surface (the map-typed fields served to LINKAGE are
+      * withdrawals/mint/redeemers/datums/votes only,
+      * plutus_v3.ml:169-174; a dug Value payload is opaque Data
+      * with no map-entry intrinsic), so the locator is a recorded
+      * gap, not a placeholder: the params datum fields
+      * (directoryNodeCS, progLogicCred) are unavailable at run
+      * time and their consumer legs are recorded gaps below.
+      * Relocating them to VALUE SPACES placeholders would change
+      * the trust model from tx-selected (params UTxO chain) to
+      * deployer-baked, and is disclosed as dropped (the CU-083
+      * placeholder spelling stays unused for that reason).
+      *
+      * Rendered legs (CBL-28(a) expressible-subset default), in
+      * source order:
+      *   TransferAct (Constr 0):
+      *   - rewarding ScriptInfo (455, 1125): the ScriptInfo
+      *     position is declared opaque; the leg reads its
+      *     constructor tag (MOVE + data-constr-tag) and rejects
+      *     unless 2. Rendered inside this arm only, matching the
+      *     source's check site.
+      *   - first-withdrawal existence (1090:
+      *     cachedTransferScript0 = phead of the withdrawals): the
+      *     source errors on empty withdrawals; the artifact
+      *     rejects (fail-closed, equivalent). The first entry's
+      *     credential is bound (WS-CACHED-TRANSFER-SCRIPT) but
+      *     its consumers (722: the transfer-logic comparison) are
+      *     recorded gaps — bound but unconsumed (CU-083 form).
+      *   SeizeAct (Constr 1):
+      *   - directory-node reference input at directoryNodeIdx
+      *     (1135): positional walk (the CU-115 head/tail idiom
+      *     with the lead-byte-128 non-empty guard); a negative
+      *     index rejects (the source's dropFast descends forever
+      *     on negative n via dropR 86 — budget exhaustion, also a
+      *     rejection); a missing entry rejects (phead of empty).
+      *   - node datum decode (1136-1143): resolved TxInInfo field
+      *     1 -> TxOut field 2 -> inline OutputDatum (tag 2, else
+      *     the source's POutputDatum pmatch fails) -> datum tag 0
+      *     (DirectorySetNode); field 3 binds
+      *     issuerLogicScript; field 0 (key) is not bound — its
+      *     consumers below are gaps.
+      *   - issuer invocation (1156: isScriptInvokedEntries
+      *     issuerLogicScript withdrawalEntries): some withdrawal
+      *     key must data-equals the issuer-logic credential
+      *     (data-equals, the CU-115 spelling; exact on the whole
+      *     Credential data, no tag/hash split needed).
+      *   - enforceNSpendRedeemers (1017-1031, 1158): with n =
+      *     lengthInputIdxs, n < 1 rejects (the source's
+      *     dropFast (n-1) never terminates for n-1 < 0); the
+      *     redeemers-map entry at 0-based index n-1 must exist
+      *     and carry the Spending purpose tag 1; the immediately
+      *     following entry (0-based index n), if present, must not
+      *     carry the spend purpose tag 1 — the source's check
+      *     reads exactly one following entry (pelimList
+      *     head-of-tail, source:1029; the Plinth twin agrees,
+      *     ProgrammableLogicBasePlinth.hs:591-596); entries after
+      *     the immediate next one are unchecked, as in the
+      *     source; a missing target entry rejects (phead of the
+      *     dropped list).
+      *     Step-counted walk in serialization order, the CU-083
+      *     pattern.
+      *
+      * Recorded gaps (CBL-26), not silenced:
+      *   - the global-params locator (650-667) and with it the
+      *     params datum fields directoryNodeCS / progLogicCred
+      *     (see the relocation note): unrendered precondition for
+      *     both arms.
+      *   - TransferAct value algebra: valueFromCred (487-531,
+      *     incl. the staking-credential signature/invocation legs
+      *     at 510-527 — an unbounded inputs exhaustion walk with
+      *     no list-length intrinsic, CBL-25, and value
+      *     accumulation with no value algebra);
+      *     checkTransferLogicAndGetProgrammableValue (673-744,
+      *     the proof-driven directory-node walk and node-ordering
+      *     legs nodeKey < currCS < nodeNext / nodeKey == currCS);
+      *     checkMintLogicAndGetProgrammableValue (750-811); the
+      *     mint-proof exhaustion pairing (809); and
+      *     outputsContainExpectedValueAtCred (562-644, the
+      *     output-containment leg over the accumulated expected
+      *     value).
+      *   - SeizeAct transfer transformation:
+      *     processThirdPartyTransfer (938-1011) with
+      *     checkCorrespondingThirdPartyTransferInputsAndOutputs
+      *     (882-935), valueEqualsDeltaCurrencySymbol (818-875)
+      *     and the balance invariant (949-979) — selected against
+      *     the unavailable progLogicCred, with value-delta
+      *     algebra; the length-consistency leg
+      *     builtinListLengthFast inputIdxsLen == inputIdxsLen
+      *     (1159) — no list-length intrinsic (CBL-25), so the
+      *     rendered n bound is the redeemer's declared length,
+      *     unverified against the actual list; and the mint
+      *     extraction legs of seizeMintedTokens (1146-1147) —
+      *     consumed only inside the balance invariant.
+      *   - the redeemer's proof/index lists (transferProofs,
+      *     mintProofs, inputIdxs) are bound as opaque Data:
+      *     walking them is meaningless while their consumer legs
+      *     above are gaps.
+      *
+      * Net acceptance relation (CBL-28): against the source the
+      * artifact is strictly WEAKER — every rendered leg is a
+      * necessary condition the source enforces (same check, same
+      * site; the negative-index and empty-list postures coincide
+      * with the source's own error verdicts), so every source-
+      * acceptable transaction is accepted here, and transactions
+      * the source rejects on the unrendered legs (params locator,
+      * value algebra, transfer transformation, length
+      * consistency) are accepted here because those legs are
+      * unchecked. No direction in which this artifact is
+      * stronger exists: the rewarding tag is checked exactly
+      * where the source checks it.
+      *
+      * Flagged for review (unexercised compositions of attested
+      * forms): MOVE of the boundary ScriptInfo position into a
+      * WORKING-STORAGE Data item + data-constr-tag (the CU-115
+      * MOVE TX-OUTPUTS TO WS-OUTS form applied to the third
+      * ScriptContext field); EVALUATE MATCHING with mixed
+      * PIC/DATA binds (the CU-055 mixed-bind list applied to the
+      * snapshot-pinned redeemer shapes); the CU-115 walk idiom
+      * applied to the reference-inputs position; MAP-OF DATA TO
+      * INTEGER/DATA key typing (parser.mly map_type DATA; prior
+      * accepted artifacts typed only BYTESTRING keys, CU-084) —
+      * the post-lock re-gate must confirm this spelling.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Redeemer field binds (EVALUATE MATCHING in the
+      *    procedure). TransferAct's proof lists and SeizeAct's
+      *    inputIdxs list are bound opaque — see the gap note.
+       01 WS-REDEEMER-FIELDS.
+          05 WS-TRANSFER-PROOFS    USAGE DATA.
+          05 WS-MINT-PROOFS        USAGE DATA.
+          05 WS-DIRECTORY-NODE-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INPUT-IDXS         USAGE DATA.
+          05 WS-OUTPUTS-START-IDX  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LENGTH-INPUT-IDXS  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    TransferAct rewarding-purpose leg (isRewardingScriptInfo).
+       01 WS-SCRIPT-INFO-CHECK.
+          05 WS-SCRIPT-INFO        USAGE DATA.
+          05 WS-SI-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Withdrawals walk: the TransferAct first-entry binding
+      *    and the SeizeAct issuer-invocation scan.
+       01 WS-WITHDRAWALS-WALK.
+          05 WS-W-CRED             USAGE DATA.
+          05 WS-W-AMOUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-STEP             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-FOUND            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-W-EQ               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CACHED-TRANSFER-SCRIPT USAGE DATA.
+      *
+      *    Directory-node reference-input positional walk (the
+      *    CU-115 head/tail idiom) and datum decode.
+       01 WS-NODE-LOOKUP.
+          05 WS-REFS               USAGE DATA.
+          05 WS-SER                PIC X(2).
+          05 WS-SER-B0             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF-STEP           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF-TARGET         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF-FOUND          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NODE-TXIN          USAGE DATA.
+          05 WS-NODE-TXOUT         USAGE DATA.
+          05 WS-NODE-DATUM-ENV     USAGE DATA.
+          05 WS-ENV-TAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NODE-DATUM         USAGE DATA.
+          05 WS-NODE-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ISSUER-LOGIC-SCRIPT USAGE DATA.
+      *
+      *    Redeemers-map walk (enforceNSpendRedeemers). The
+      *    ScriptPurpose tag of each entry key is read per step.
+       01 WS-REDEEMERS-WALK.
+          05 WS-R-KEY              USAGE DATA.
+          05 WS-R-VAL              USAGE DATA.
+          05 WS-R-TAG              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R-STEP             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R-TARGET           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R-NEXT             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R-FOUND            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (walk — gap)
+      *       reference inputs: the directory-node positional leg
+      *       below; the params locator is a gap (banner).
+             03 TX-REF-INPUTS    USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (gaps)
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4): consumed only by the mint
+      *    logic and seizeMintedTokens legs, both recorded gaps.
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+      *    TxInfo withdrawals (position 6): the V3 wire serves a
+      *    Map (plutus_v3.ml:169-174); the source reads it as
+      *    Pairs<Credential, Lovelace> in serialization order.
+             03 WITHDRAWALS    USAGE DATA MAP-OF DATA TO INTEGER.
+             03 FILLER         USAGE DATA. *> validity range
+      *    Signatories: consumed only by valueFromCred's pubkey
+      *    staking leg (513-516) — recorded gap.
+             03 FILLER         USAGE DATA. *> signatories
+      *    TxInfo redeemers (position 9): Map ScriptPurpose
+      *    Redeemer on the V3 wire; walked for
+      *    enforceNSpendRedeemers.
+             03 TX-REDEEMERS   USAGE DATA MAP-OF DATA TO DATA.
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    ProgrammableLogicGlobalRedeemer, decoded by EVALUATE
+      *    MATCHING in the procedure (see banner for the tag pin).
+          02 REDEEMER          USAGE DATA.
+      *
+      *    The ScriptInfo position is declared opaque: the source
+      *    checks the rewarding tag only in its TransferAct arm
+      *    (455, 1125), so the tag leg is rendered there
+      *    dynamically and SeizeAct stays unconstrained, as in the
+      *    source. A static TAG 2 here would strengthen SeizeAct.
+          02 SCRIPT-INFO       USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-GLOBAL.
+      *
+      *    Dispatch on ProgrammableLogicGlobalRedeemer. Arity and
+      *    order are the snapshot pins (see banner); any other
+      *    shape is a policy failure (CBL-14 WHEN OTHER).
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0
+                 (WS-TRANSFER-PROOFS, WS-MINT-PROOFS)
+                 PERFORM VALIDATE-TRANSFER-ACT
+              WHEN CONSTR 1
+                 (WS-DIRECTORY-NODE-IDX, WS-INPUT-IDXS,
+                  WS-OUTPUTS-START-IDX, WS-LENGTH-INPUT-IDXS)
+                 PERFORM VALIDATE-SEIZE-ACT
+              WHEN OTHER
+                 REJECT BECAUSE
+                    "GLOBAL REDEEMER SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       VALIDATE-TRANSFER-ACT.
+      *
+      *    1. Rewarding-purpose leg (isRewardingScriptInfo, source
+      *       lines 455 and 1125): ScriptInfo constructor tag must
+      *       be 2. The tag is read from the boundary ScriptInfo
+      *       position; the check sits in this arm only, exactly
+      *       where the source makes it.
+           MOVE SCRIPT-INFO TO WS-SCRIPT-INFO
+           CALL "data-constr-tag" USING WS-SCRIPT-INFO
+              RETURNING WS-SI-TAG
+           IF WS-SI-TAG IS NOT EQUAL TO 2
+              REJECT BECAUSE
+                 "GLOBAL VALIDATOR NOT INVOKED AS REWARDING SCRIPT"
+           END-IF
+      *
+      *    2. First-withdrawal existence (source line 1090:
+      *       cachedTransferScript0 = head of the withdrawals).
+      *       The source errors on empty withdrawals; the reject
+      *       below is the same verdict. The entry's credential is
+      *       bound; its consumers are recorded gaps (banner).
+           PERFORM VARYING WS-W-CRED, WS-W-AMOUNT IN WITHDRAWALS
+              ADD 1 TO WS-W-STEP
+              IF WS-W-STEP IS EQUAL TO 1
+                 MOVE WS-W-CRED TO WS-CACHED-TRANSFER-SCRIPT
+                 MOVE 1 TO WS-W-FOUND
+              END-IF
+           END-PERFORM
+           IF WS-W-FOUND IS LESS THAN 1
+              REJECT BECAUSE "WITHDRAWALS ENTRY REQUIRED"
+           END-IF.
+      *
+       VALIDATE-SEIZE-ACT.
+      *
+      *    1. Directory-node reference input at directoryNodeIdx
+      *       (source line 1135: head of dropFast idx
+      *       referenceInputs). Negative index rejects (the
+      *       source's dropFast/dropR never terminates there);
+      *       a missing entry rejects (head of empty).
+           IF WS-DIRECTORY-NODE-IDX IS LESS THAN 0
+              REJECT BECAUSE "DIRECTORY NODE INDEX IS NEGATIVE"
+           END-IF
+           COMPUTE WS-REF-TARGET = WS-DIRECTORY-NODE-IDX + 1
+           MOVE TX-REF-INPUTS TO WS-REFS
+           PERFORM VARYING WS-REF-STEP FROM 1 BY 1
+                   UNTIL WS-REF-STEP IS GREATER THAN WS-REF-TARGET
+              MOVE FUNCTION SERIALISE-DATA(WS-REFS) TO WS-SER
+              COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS NOT EQUAL TO 128
+                 IF WS-REF-STEP IS EQUAL TO WS-REF-TARGET
+                    MOVE FUNCTION HEAD-LIST(WS-REFS)
+                       TO WS-NODE-TXIN
+                    MOVE 1 TO WS-REF-FOUND
+                 ELSE
+                    MOVE FUNCTION TAIL-LIST(WS-REFS) TO WS-REFS
+                 END-IF
+              END-IF
+           END-PERFORM
+           IF WS-REF-FOUND IS LESS THAN 1
+              REJECT BECAUSE
+                 "NO REFERENCE INPUT AT THE DIRECTORY NODE INDEX"
+           END-IF
+      *
+      *    2. Node datum decode (source lines 1136-1143): resolved
+      *       TxInInfo field 1 is the TxOut; its field 2 the
+      *       OutputDatum envelope, which must be the inline arm
+      *       (tag 2, plutus_v3.ml:151-159) or the source's
+      *       POutputDatum pattern fails; the datum itself must be
+      *       the DirectorySetNode constructor (tag 0). Field 3
+      *       binds issuerLogicScript; field 0 (key) is shape-
+      *       checked only — its consumers are recorded gaps.
+           CALL "data-constr-field-data" USING WS-NODE-TXIN 1
+              RETURNING WS-NODE-TXOUT
+           CALL "data-constr-field-data" USING WS-NODE-TXOUT 2
+              RETURNING WS-NODE-DATUM-ENV
+           CALL "data-constr-tag" USING WS-NODE-DATUM-ENV
+              RETURNING WS-ENV-TAG
+           IF WS-ENV-TAG IS NOT EQUAL TO 2
+              REJECT BECAUSE "DIRECTORY NODE DATUM NOT INLINE"
+           END-IF
+           CALL "data-constr-field-data" USING WS-NODE-DATUM-ENV 0
+              RETURNING WS-NODE-DATUM
+           CALL "data-constr-tag" USING WS-NODE-DATUM
+              RETURNING WS-NODE-TAG
+           IF WS-NODE-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "DIRECTORY NODE DATUM SHAPE NOT RECOGNISED"
+           END-IF
+           CALL "data-constr-field-data" USING WS-NODE-DATUM 3
+              RETURNING WS-ISSUER-LOGIC-SCRIPT
+      *
+      *    3. Issuer invocation (source line 1156:
+      *       isScriptInvokedEntries issuerLogicScript
+      *       withdrawalEntries): some withdrawal key must equal
+      *       the issuer-logic credential.
+           PERFORM VARYING WS-W-CRED, WS-W-AMOUNT IN WITHDRAWALS
+              CALL "data-equals" USING WS-W-CRED
+                 WS-ISSUER-LOGIC-SCRIPT RETURNING WS-W-EQ
+              IF WS-W-EQ IS EQUAL TO 1
+                 MOVE 1 TO WS-W-FOUND
+              END-IF
+           END-PERFORM
+           IF WS-W-FOUND IS LESS THAN 1
+              REJECT BECAUSE
+                 "ISSUER LOGIC SCRIPT NOT INVOKED BY A WITHDRAWAL"
+           END-IF
+      *
+      *    4. enforceNSpendRedeemers (source lines 1017-1031 and
+      *       1158): with n = lengthInputIdxs, n < 1 rejects (the
+      *       source's dropFast (n-1) never terminates); the
+      *       redeemers entry at 0-based index n-1 must exist and
+      *       carry the Spending purpose tag 1 (pinned by the
+      *       source itself); the immediately following entry
+      *       (0-based index n), if present, must not carry the
+      *       spend purpose tag 1 — the source's check reads
+      *       exactly one following entry (pelimList head-of-tail,
+      *       source:1029; the Plinth twin agrees,
+      *       ProgrammableLogicBasePlinth.hs:591-596); entries
+      *       after the immediate next one are unchecked, as in
+      *       the source; a missing target rejects (head of the
+      *       dropped list). Entries before the target are
+      *       unchecked, as in the source.
+           IF WS-LENGTH-INPUT-IDXS IS LESS THAN 1
+              REJECT BECAUSE "SPEND REDEEMER COUNT OUT OF RANGE"
+           END-IF
+           COMPUTE WS-R-TARGET = WS-LENGTH-INPUT-IDXS
+           COMPUTE WS-R-NEXT = WS-R-TARGET + 1
+           PERFORM VARYING WS-R-KEY, WS-R-VAL IN TX-REDEEMERS
+              ADD 1 TO WS-R-STEP
+              CALL "data-constr-tag" USING WS-R-KEY
+                 RETURNING WS-R-TAG
+              IF WS-R-STEP IS EQUAL TO WS-R-TARGET
+                 IF WS-R-TAG IS NOT EQUAL TO 1
+                    REJECT BECAUSE
+                       "REDEEMER NOT AT A SPEND PURPOSE"
+                 END-IF
+                 MOVE 1 TO WS-R-FOUND
+              END-IF
+              IF WS-R-STEP IS EQUAL TO WS-R-NEXT
+                 IF WS-R-TAG IS EQUAL TO 1
+                    REJECT BECAUSE
+                       "SPEND PURPOSE IMMEDIATELY AFTER THE CLAIMED INPUTS"
+                 END-IF
+              END-IF
+           END-PERFORM
+           IF WS-R-FOUND IS LESS THAN 1
+              REJECT BECAUSE
+                 "NO REDEEMER ENTRY AT THE CLAIMED INPUT COUNT"
+           END-IF.
+      *
+       END CONTRACT CU-161-PROGRAMMABLE-LOGIC-GLOBAL.

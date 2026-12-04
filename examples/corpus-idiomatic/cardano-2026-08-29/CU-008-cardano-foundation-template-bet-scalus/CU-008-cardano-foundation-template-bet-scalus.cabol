@@ -1,0 +1,438 @@
+      * unit-id: CU-008-cardano-foundation-template-bet-scalus
+      * corpus-row: CC-0008
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: bet/fullstack/scalus/BettingValidator.scala
+      * source-sha256: 1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322
+      * license: MIT
+      * purpose: spending/minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-008-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-008-BET.
+       AUTHOR. "W2-CU-008-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus bet
+      * template (BettingValidator.scala): a two-player, oracle-
+      * resolved wager. The minted bet token (the single asset
+      * under the script's own policy, held in the bet UTxO)
+      * anchors the bet's identity; the inline Config datum
+      * carries its state. Lifecycle: player1 creates the bet,
+      * player2 joins by doubling the pot, the oracle announces
+      * the winner after expiration, and an unclaimed bet is
+      * reclaimable by a player once expired.
+      *
+      * Datum (Config, Constr 0, four positional fields):
+      *   0 player1     payment-key hash of the bet creator
+      *   1 player2     payment-key hash of the joiner, or the
+      *                 source's empty-bytes sentinel before
+      *                 anyone joins (declared opaque here: the
+      *                 variable-length sentinel has no PIC, and
+      *                 sentinel equality is spelled through the
+      *                 data-equals probe against a zero-length
+      *                 bytestring operand)
+      *   2 oracle      payment-key hash of the trusted oracle
+      *   3 expiration  POSIX time bounding join and settlement
+      *
+      * Redeemer (Action): JOIN = Constr 0 (no fields),
+      * ANNOUNCE-WINNER = Constr 1 (field 0 winner pkh, field 1
+      * payout output index), TIMEOUT = Constr 2 (no fields).
+      *
+      * The source validator is multipurpose: a spending arm
+      * (JOIN, ANNOUNCE-WINNER, TIMEOUT) plus a minting arm
+      * (bet-token creation and the one-shot burn). One LINKAGE
+      * boundary declares exactly one ScriptInfo constructor
+      * (LD-C3: TAG 1 is the one purpose declaration), so the
+      * minting arm cannot share this entry; minting invocations
+      * reject at the boundary decode, as does every other
+      * non-spending purpose. The whole mint arm is a recorded
+      * capability gap (CBL-26), not a silent drop.
+      *
+      * Expressibility basis (CBL-25; the CU-007/CU-040 probe
+      * idiom): the shipped V3 ScriptContext probe CALL table
+      * (src/cps/transform.ml dispatch table at the base pin) is
+      * the expressible side; every source leg with a probe
+      * spelling is translated (CBL-28(a)). WS-OWN-HASH is this
+      * validator's own script hash (the bet token's policy id):
+      * a spending validator has no self-hash binding, so the
+      * CU-084 r2 disclosed-placeholder spelling (CBL-30(3))
+      * defers initialization to deployment; JOIN and TIMEOUT
+      * fail closed if it is unresolved (their censuses read 0
+      * and the output reads find no continuing output);
+      * ANNOUNCE-WINNER's expressed legs do not consult it.
+      *
+      * Time fences: Scalus Interval.isEntirelyAfter and
+      * isEntirelyBefore are strict on the effective finite
+      * bounds (vendored scalus ea3f939bdc3b, Contexts.scala
+      * 253-267: closed b -> b > t and b < t, open b -> b+1 > t
+      * and b-1 < t, non-finite -> false), so they spell IS
+      * AFTER and IS BEFORE per STYLE-GUIDE CBL-27. JOIN's
+      * isEntirelyBefore fence targets the continuing output's
+      * newExpiration: the artifact reads that field back (field
+      * 3), pins it equal to this datum's EXPIRATION (source
+      * :151-154), and spells the fence on this datum's
+      * EXPIRATION; the read fails closed when no continuing
+      * output or no inline datum exists (the source's inline-
+      * datum requirement, in that direction).
+      *
+      * Capability gaps on the locked surface (CBL-25/CBL-26;
+      * the probe-expressible subset is translated, the rest is
+      * disclosed here and in the unit limitations, never
+      * silenced):
+      *   - Bet-token identity and burn: the source derives a
+      *     single token NAME under the own policy (betTokenName
+      *     :244-248, with policyIds.contains(scriptHash)); the
+      *     probes read per-(policy, name) quantities only
+      *     (value-of-mint-asset itself is a typed mint view),
+      *     so enumerating the source-chosen name is the missing
+      *     primitive. JOIN's token presence on both sides
+      *     (V002, :113-121), the ANNOUNCE-WINNER one-shot burn
+      *     (:193-199) and the TIMEOUT burn (:219-225) are not
+      *     restated.
+      *   - Output-address equality including the staking
+      *     credential (V016, :122-126): no address-equality
+      *     probe exists; full input/output address equality is
+      *     not restated, and the payout leg below uses a
+      *     disclosed proxy.
+      * Disclosed proxy (CU-007 precedent): ANNOUNCE-WINNER's
+      * payout legs (:176-184 — the indexed output pays
+      * Address.fromPubKeyHash(winner) at least the bet value)
+      * are spelled value-paid-to-pubkey(winner, lovelace) > 0:
+      * any positive lovelace payment to the winner's payment
+      * credential accepts, so a payout carried among several
+      * outputs, a payout below the bet value, and a differing
+      * staking credential are accepted where the source
+      * rejects.
+      * Posture (CBL-28): TIMEOUT's signed-by-either-player leg
+      * is fail-closed tightened to player1 only — accepting an
+      * unsigned or oracle-only reclaim would authorize an
+      * unverified payout, and player2-only reclaims now reject.
+      * Net acceptance relation (CBL-28): weaker than the source
+      * on the token legs above, on the ANNOUNCE-WINNER payout
+      * proxy (indexed output shape and the >= bet-value floor
+      * unenforced), on address equality (no staking-credential
+      * comparison, in the proxy and in the TIMEOUT refund
+      * aggregation), and on datum presence (a resolved hashed
+      * datum is accepted where the source demands the inline
+      * one, source :84-89); exact on the sentinel, membership,
+      * unchanged-field, doubling, census, signature and fence
+      * legs, and on the refund-floor amounts themselves;
+      * stronger than the source only on the TIMEOUT signer leg
+      * (above) and when extra script inputs feed JOIN's
+      * doubling sums (the source doubles the spent input's
+      * value, the probes the aggregate). Non-spending purposes
+      * (the source's mint arm) reject at the TAG 1 boundary
+      * where the source conditionally accepts.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash (= the bet token's
+      *    policy id). Disclosed placeholder (CBL-30(3)); VALUE
+      *    SPACES defers initialization to deployment (CU-084
+      *    round-1 #151: the compiler rejects a VALUE literal
+      *    narrower than the PIC X(28) width).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    The source's empty-bytes player2 sentinel (""), as a
+      *    zero-length bytestring operand for data-equals.
+       01 WS-SENTINEL.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DOUBLE          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STAKE           PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-SCRATCH.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IS-PLAYER       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-EXPIRATION  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    JOIN reads the continuing output's inline Config back
+      *    through the probe walks (joiner, unchanged player1,
+      *    unchanged oracle).
+       01 WS-JOIN-READS.
+          05 WS-JOINER          PIC X(28).
+          05 WS-NEW-PLAYER1     PIC X(28).
+          05 WS-NEW-ORACLE      PIC X(28).
+      *    Per-arm bind targets (FC05 pattern).
+       01 WS-BIND-ANNOUNCE.
+          05 AW-WINNER          PIC X(28).
+          05 AW-PAYOUT-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census probe)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census probe)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (burn gap; banner)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Config]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe Config = Nothing | Just; the payload is the source
+      * Config datum (player1, player2, oracle, expiration) in
+      * source order.
+             03 CONFIG-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 PLAYER-1    PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 PLAYER-2    USAGE DATA. *> "" sentinel or pkh
+                04 ORACLE      PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 EXPIRATION  USAGE POSIX-TIME.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BET.
+      *
+      *    1. A spending datum is required: the source matches
+      *       the spent input's inline OutputDatum and fails
+      *       otherwise ("Initial bet datum must be inline");
+      *       this surface cannot separate inline from hashed
+      *       decode (unit limitations).
+      *    2. JOIN (Constr 0): exactly one continuing script
+      *       output carrying the inline updated Config; player2
+      *       still the empty sentinel; the joiner signs and
+      *       differs from player1 and oracle; player1, oracle
+      *       and expiration unchanged; the pot exactly doubled;
+      *       joining happens before expiration.
+      *    3. ANNOUNCE-WINNER (Constr 1): the payout output index
+      *       must be non-negative, the winner must be one of
+      *       the two players, the bet must already be joined,
+      *       the winner must be paid (disclosed proxy), the
+      *       oracle must sign, and settlement happens strictly
+      *       after expiration.
+      *    4. TIMEOUT (Constr 2): exactly one bet input; refund
+      *       floors hold (full pot to player1 unjoined, stake
+      *       each joined); reclaim happens strictly after
+      *       expiration; the source's signed-by-either-player
+      *       leg is tightened fail-closed to player1 (banner).
+      *
+           IF CONFIG-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    JOIN. The bet-token presence on both sides (:113-121)
+      *    and the output-address match incl. staking credential
+      *    (:122-126) are the recorded gaps (banner).
+      *    Exactly one continuing script output at the script
+      *    address (:97-108).
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "NOT EXACTLY ONE CONTINUING OUTPUT"
+                       END-IF
+      *    The bet must still be unjoined: player2 is the
+      *    empty-bytes sentinel (:109-112).
+                       CALL "data-equals"
+                          USING PLAYER-2 OF CONFIG-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS NOT EQUAL TO 1
+                           REJECT BECAUSE "BET ALREADY JOINED"
+                       END-IF
+      *    The joining player is the continuing output's inline
+      *    Config player2 (:127-130); the read probe fails
+      *    closed on a missing output or missing inline datum.
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 1 RETURNING WS-JOINER
+                       VALIDATE SIGNATURE OF WS-JOINER
+      *    Player1 and oracle are unchanged (:131-138).
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 0 RETURNING WS-NEW-PLAYER1
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-NEW-PLAYER1, PLAYER-1 OF CONFIG-DATUM)
+                           REJECT BECAUSE "BET PLAYER ONE CHANGED"
+                       END-IF
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 2 RETURNING WS-NEW-ORACLE
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-NEW-ORACLE, ORACLE OF CONFIG-DATUM)
+                           REJECT BECAUSE "BET ORACLE CHANGED"
+                       END-IF
+      *    Forbid self-bet and oracle-as-player conflicts of
+      *    interest (:139-146).
+                       CALL "data-equals"
+                          USING WS-JOINER PLAYER-1 OF CONFIG-DATUM
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           REJECT BECAUSE
+                              "PLAYER ONE CANNOT JOIN OWN BET"
+                       END-IF
+                       CALL "data-equals"
+                          USING WS-JOINER ORACLE OF CONFIG-DATUM
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           REJECT BECAUSE
+                              "ORACLE CANNOT JOIN THE BET"
+                       END-IF
+      *    Exact double — not >= — so the pot is provably
+      *    symmetric (:147-150). The output census pins the
+      *    output sum to the continuing output; the input sum
+      *    aggregates every script input, so extra bet inputs
+      *    only tighten the requirement (banner net relation).
+                       CALL "sum-input-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-IN-LOVELACE
+                       CALL "sum-output-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-OUT-LOVELACE
+                       COMPUTE WS-DOUBLE = WS-IN-LOVELACE * 2
+                       IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-DOUBLE
+                           REJECT BECAUSE "JOIN MUST DOUBLE THE POT"
+                       END-IF
+      *    Expiration is unchanged (:151-154), which backs the
+      *    fence below (banner).
+                       CALL "read-output-datum-field-int"
+                          USING WS-OWN-HASH 3
+                             RETURNING WS-NEW-EXPIRATION
+                       IF WS-NEW-EXPIRATION IS NOT EQUAL TO
+                              EXPIRATION OF CONFIG-DATUM
+                           REJECT BECAUSE
+                              "BET EXPIRATION MUST NOT CHANGE"
+                       END-IF
+      *    The open window closes before expiration (:155-158;
+      *    isEntirelyBefore is STRICT on the effective upper
+      *    bound, CBL-27).
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS BEFORE EXPIRATION OF CONFIG-DATUM
+                   WHEN CONSTR 1 (AW-WINNER, AW-PAYOUT-IDX)
+      *    ANNOUNCE-WINNER. The one-shot token burn (:193-199)
+      *    is the recorded gap (banner).
+                       IF AW-PAYOUT-IDX IS LESS THAN 0
+                           REJECT BECAUSE
+                               "PAYOUT OUTPUT INDEX IS NEGATIVE"
+                       END-IF
+      *    The winner must be one of the two players (:168-171):
+      *    data equality against each, OR-ed via a flag.
+                       MOVE 0 TO WS-IS-PLAYER
+                       CALL "data-equals"
+                          USING AW-WINNER PLAYER-1 OF CONFIG-DATUM
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           MOVE 1 TO WS-IS-PLAYER
+                       END-IF
+                       CALL "data-equals"
+                          USING AW-WINNER PLAYER-2 OF CONFIG-DATUM
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           MOVE 1 TO WS-IS-PLAYER
+                       END-IF
+                       IF WS-IS-PLAYER IS NOT EQUAL TO 1
+                           REJECT BECAUSE "WINNER IS NOT A BET PLAYER"
+                       END-IF
+      *    The bet must have been joined (:172-175).
+                       CALL "data-equals"
+                          USING PLAYER-2 OF CONFIG-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           REJECT BECAUSE "BET HAS NOT BEEN JOINED"
+                       END-IF
+      *    Payout legs (:176-184), spelled as the disclosed
+      *    proxy (banner): the winner's payment credential
+      *    receives lovelace; the indexed-output shape and the
+      *    >= bet-value floor are unenforced.
+                       CALL "value-paid-to-pubkey"
+                          USING AW-WINNER WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-PAID
+                       IF WS-PAID IS NOT GREATER THAN 0
+                           REJECT BECAUSE
+                              "PAYOUT MUST GO TO THE WINNER"
+                       END-IF
+      *    The oracle settles and settlement happens strictly
+      *    after expiration (expressed core, unchanged).
+                       VALIDATE SIGNATURE OF ORACLE OF CONFIG-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER EXPIRATION OF CONFIG-DATUM
+                   WHEN CONSTR 2 ()
+      *    TIMEOUT. The one-shot token burn (:219-225) is the
+      *    recorded gap (banner). Reclaim happens strictly after
+      *    expiration; the source's signed-by-either-player leg
+      *    is tightened fail-closed to player1 (banner).
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER EXPIRATION OF CONFIG-DATUM
+                       VALIDATE SIGNATURE OF PLAYER-1 OF CONFIG-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+      *    Exactly one bet input (:215-218); the census makes
+      *    the sum below the single bet UTxO's lovelace.
+                       CALL "count-tx-inputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-IN-COUNT
+                       IF WS-IN-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE "NOT EXACTLY ONE BET INPUT"
+                       END-IF
+                       CALL "sum-input-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-IN-LOVELACE
+      *    Refund floors (:226-242), split on the sentinel:
+      *    unjoined, player1 receives the full pot; joined, each
+      *    player receives at least the stake (pot / 2 by
+      *    truncated integer division).
+                       CALL "data-equals"
+                          USING PLAYER-2 OF CONFIG-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           CALL "value-paid-to-pubkey"
+                              USING PLAYER-1 OF CONFIG-DATUM
+                                 WS-ADA-POL WS-ADA-NAME
+                                 RETURNING WS-PAID
+                           IF WS-PAID IS LESS THAN WS-IN-LOVELACE
+                               REJECT BECAUSE
+                                  "REFUND MUST PAY THE FULL POT"
+                           END-IF
+                       ELSE
+                           COMPUTE WS-STAKE = WS-IN-LOVELACE / 2
+                           CALL "value-paid-to-pubkey"
+                              USING PLAYER-1 OF CONFIG-DATUM
+                                 WS-ADA-POL WS-ADA-NAME
+                                 RETURNING WS-PAID
+                           IF WS-PAID IS LESS THAN WS-STAKE
+                               REJECT BECAUSE
+                                  "PLAYER ONE STAKE REFUND MISSING"
+                           END-IF
+                           CALL "value-paid-to-pubkey"
+                              USING PLAYER-2 OF CONFIG-DATUM
+                                 WS-ADA-POL WS-ADA-NAME
+                                 RETURNING WS-PAID
+                           IF WS-PAID IS LESS THAN WS-STAKE
+                               REJECT BECAUSE
+                                  "PLAYER TWO STAKE REFUND MISSING"
+                           END-IF
+                       END-IF
+                   WHEN OTHER
+                       REJECT BECAUSE "BET ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "INITIAL BET DATUM MUST BE INLINE"
+           END-IF.
+       END CONTRACT CU-008-BET.

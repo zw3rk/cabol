@@ -1,0 +1,116 @@
+' unit-id: CU-214-reward-governance-votes
+' corpus-row: CC-0214
+' source-repo: HarmonicLabs/reward-gov-votes
+' source-commit: 84b7c677d4c7e31f06b0f7010519b2c656addcb2
+' source-path: src/index.pebble
+' source-sha256: 6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00
+' license: MIT
+' purpose: spending (dual spend entries; rendered as redeemer selection)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-0214-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' Reward governance votes (Pebble contract RewardVotes,
+' src/index.pebble:2). One validator address hosts two spend entries
+' (:8-16, :18-24) sharing three constructor parameters -- govActionId:
+' TxOutRef, expiry: int, ownerPkh: PubKeyHash (:4-6). rewardVote()
+' requires the spent output's datum to be Some of a Voter (:9-12:
+' optionalDatum: Some{ value: expectedVoter as Voter }) and then
+' requires the transaction to carry that voter's vote on the
+' parametric governance action (:14-15: tx.votes.lookup(expectedVoter)!
+' .lookup(govActionId), else "missing vote") -- tx.votes is the
+' transaction's votes map keyed by voter, of per-action votes, as the
+' double lookup uses it; the vote's kind is unconstrained, the assert
+' requires presence only (:14-15). recoverExpired() is the owner's
+' reclaim after the deadline: the validity interval's lower boundary
+' must be finite and strictly above expiry (:21), the transaction
+' must have exactly one output (:22), and that output's payment
+' credential must equal ownerPkh (:23).
+'
+' The two entries render as redeemer selection on this surface's one
+' spending boundary (LD-A4 shape; CU-017/CU-143 precedent). The
+' source datum is real but not a record: rewardVote pattern-matches
+' it to Some of a Voter, the Plutus V3 voter-credential sum, whose
+' payload has no surface spelling beyond scalar key views (ABA-08-redeemer-key-view.abas), and no schema module for this
+' contract resolves at this base; the datum is therefore carried by a
+' campaign stand-in record (fixture VestingDatumV1 pattern; CU-006
+' schema-note precedent): USES RewardVotesParamsV1 flattens the
+' source's Some(Voter) payload (ExpectedVoter, carried opaque -- the
+' artifact never reads it, the leg that consumed it being gapped
+' below) with the three relocated constructor parameters (ABA-24(3);
+' CU-154/CU-148/CU-041 pattern): GovActionId (TxOutRef), Expiry (int)
+' and OwnerPkh (PubKeyHash). Parameter selection moves to output-
+' datum configuration; in particular the recovery path, which in the
+' source reads no datum at all (:20), here requires the typed record
+' decode -- an instance and trust-model change, disclosed here and
+' in LIMITATIONS.
+'
+' Both legs fail closed (ABA-22 rung b):
+' - RewardVote (:8-16) is wholly inexpressible (votes-map lookup needs iteration per ABA-20-recursion.abas): its entire policy is
+'   the votes-map double lookup (:14-15), and the surface exposes no
+'   transaction field beyond the sanctioned Ctx.Signers and
+'   Ctx.ValidityStart projections (ABA-08) -- no votes map and no
+'   Voter-typed decode. Accepting would reward a vote claim no
+'   transaction evidence supports, so the arm rejects.
+' - RecoverExpired (:18-24) keeps its one expressible leg: the
+'   source reads the lower boundary's finite value and compares it
+'   strictly (> expiry, :21) -- the raw source comparison decides
+'   the spelling (ABA-21 helper-pinning method): REQUIRE
+'   Ctx.ValidityStart > Expiry. Bound classes coincide under LD-A3
+'   on the closed-bound and non-finite classes (closed t -> t, both
+'   sides compare t > expiry; an infinite lower bound rejects at
+'   evaluation here as the source's finite() unwrap fails there);
+'   on the open lower-bound class the LD-A3 normalization
+'   (open t -> t + 1 ms) makes the artifact's fence one tick more
+'   permissive than the source exactly at t == expiry. The remaining
+'   two legs -- the single-output count (:22) and the owner
+'   payment-credential pin on outputs[0] (:23) -- need output
+'   enumeration and an output-payment predicate (ABA-20; the FC05
+'   OUTPUT_PAID_TO form is pre-lock only), so with only the time
+'   fence spelled, accepting would let anyone sweep the expired
+'   deposit to any address: the arm fails closed after its
+'   expressible prefix (CU-006 Settle posture).
+'
+' Net acceptance relation: this validator accepts nothing. The
+' source accepts a reward-vote spend whose transaction contains the
+' datum-named voter's vote on govActionId, and an owner recovery
+' spend whose validity start is strictly past expiry with exactly
+' one output to the owner. The artifact is strictly stronger than
+' the source (accepts strictly fewer transactions): fail-closed
+' rather than manufacture an accept; the one-tick open-bound
+' divergence above sits inside an arm that rejects regardless.
+
+CONTRACT FamilyRewardVotes
+TARGET PlutusV3
+USES RewardVotesParamsV1
+
+VALIDATOR RewardVotes
+    SPENDING CONTEXT Ctx
+    ' Decode the record datum once; a missing or malformed datum
+    ' rejects here -- the reward-vote path's Some(Voter) requirement
+    ' (index.pebble:9-12) and the relocated-parameter record both
+    ' ride on this decode.
+    DIM VoteRecord AS RewardVotesParams = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE RewardVote
+            ' The whole policy is the votes-map double lookup
+            ' (:14-15); no tx-votes projection exists on this
+            ' surface (ABA-08/ABA-20 -- see the provenance notes).
+            REJECT "vote cannot be verified"
+        CASE RecoverExpired
+            ' Expressible prefix: the expiry fence (:21), strict by
+            ' the source's own comparison (ABA-21); the bound-class
+            ' divergence is disclosed in the provenance notes.
+            REQUIRE Ctx.ValidityStart > VoteRecord.Expiry
+            ' Single-output count (:22) and owner credential pin
+            ' (:23) are unspellable (ABA-20); still fail closed
+            ' (CU-006 Settle posture).
+            REJECT "expired recovery cannot be verified"
+        CASE ELSE
+' The source defines entries only for the listed redeemer shapes.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

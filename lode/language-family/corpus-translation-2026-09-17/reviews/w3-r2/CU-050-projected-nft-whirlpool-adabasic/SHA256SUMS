@@ -1,0 +1,28 @@
+# SHA256SUMS — W3 round-2 FINAL senior review, cell CU-050-projected-nft-whirlpool x adabasic
+# reviewer: model GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context, reasoning max; date 2026-09-28
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: b91113cfa0e24ea13467ef08689266bebb3f5af8
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Verdict ACCEPT (accepted-pending-route, a6_confirmed true). Campaign ledgers untouched (read or written).
+#
+# --- artifact under review (revised bytes; round-1 reviewed e78a453ddb8e120daaad821a3740c67ca315ea858a76fd6097b641547336ae15) ---
+1488f3eb7b85388deec81679fa523bcea5162e3d20ecadaa56f3c6d6c5a0d8de  examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md) ---
+b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/PaimaStudios/projected-nft-whirlpool/53f8840c2535/cardano/validators/hololocker.ak
+# --- unit companions as reviewed (audited as claims, never credited as proof) ---
+48c41178d3fc7c474d305a7d77be8019ca236c1537e13ce4d2221c4fc8e4378a  examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/SOURCE.md
+a2f8fa6ea5bb558cbb932e8ab2cba90bc9bcf6af8de18ab70bf7bb359bd55154  examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/LIMITATIONS.md
+1a40fcf478a1efb0f581c6aff2255dff2498fee9fe7df71f0a9b0dede0760ee9  examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/VERIFICATION.md
+# --- round-1 dossier (corrections source; REVISE) ---
+ef5e9e29e1d1096cf794e7563404a151e3a25a85f1197b2c3bbe98367ee4f01c  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r1/CU-050-projected-nft-whirlpool-adabasic/REVIEW.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent/sibling artifacts cited (CU-017 + CU-032 accepted-pilot reject-all precedents; CU-048 same-wave convention sibling cited by LIMITATIONS.md:59 — citation verified true; CU-016 same-wave sibling, NOT accepted — LIMITATIONS.md:62 citation verified true; CU-016 revised post-r1, no longer shares the old deviation) ---
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+8b80973087a611dc6e7fb53526798c16ae875b7cf203754804fcb05a0ad998a8  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.abas
+d94ae5e85c4f7e59144fd03ffe44f4fc1a2c8aa7769ffb75fd8509b521e96139  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.abas
+bde50b4140361d301151018aca2585a2546f3ef8e3ea2faa57571f6dc3aaffb2  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.abas
+# --- this dossier ---
+c9d703a18526cd082513e35aef85e23b1f8b1148710f47e8620eb7babbe612fb  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r2/CU-050-projected-nft-whirlpool-adabasic/REVIEW.md

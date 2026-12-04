@@ -1,0 +1,199 @@
+% unit-id: CU-117-vesting-permissioned-oracle
+% corpus-row: CC-0117
+% source-repo: cardano-apexpool/opshin-smart-contract-examples
+% source-commit: 686fa1a8fa2bb895400044f5a03e1df07d7022ce
+% source-path: vesting_oracle_fee/vesting/contract.py
+% source-sha256: d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-117-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Vesting with a permissioned oracle (source contract.py): an opshin
+% spending validator (validator(datum, redeemer, context), source lines
+% 51-55) over the six-field VestingParams datum [source: PubKeyHash,
+% beneficiary: PubKeyHash, fee_address: bytes, fee: int, deadline:
+% POSIXTime, limit: int] (source lines 4-22, fields 17-22) with a
+% tag-only redeemer: ClaimRedeemer = Constr 0, RefundRedeemer = Constr 1
+% (source lines 39-48). The beneficiary may claim the vested output once
+% the deadline has passed if the fee is paid to the fee address and a
+% permissioned oracle datum (PublishParams, source lines 25-36) read
+% from a reference input carries info > limit; the source may reclaim
+% the output at any time.
+%
+% The head exposes the complete outer V3 path used by this validator; a
+% non-spending purpose or a missing/malformed VestingParams datum fails
+% the spending_script/just head match — ordinary clause failure, the
+% source's rejection path (CLG-03). The imported datum module
+% vesting_params_v1 carries the six fields in source order, typing
+% source/beneficiary/fee_address as payment key hashes: the pinned
+% off-chain driver itself decodes the fee target as
+% VerificationKeyHash.from_primitive(datum_obj.fee_address)
+% (vesting/claim.py:41-43), so the bytes field is a payment-key hash by
+% the source's own use (a script-hash fee credential is outside this
+% typing — recorded narrowing, the pascard sibling's reading);
+% fee/deadline/limit keep the source integers (POSIX-ms deadline, no
+% unit conversion). Per-contract datum schema modules are not yet
+% resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15).
+%
+% Redeemer dispatch: the two tag facts mirror the redeemer constructors
+% in CONSTR_ID order (CLG-08); tx_redeemer_constr/1 is pre-lock attested
+% (FC05 dispatch.clog) and pending-route. An unknown redeemer tag
+% selects no clause and rejects, as the source's assert False (source
+% lines 94-95).
+%
+% Claim arm (source lines 56-91), in source trace order:
+% - beneficiary signature (datum.beneficiary in
+%   context.tx_info.signatories, source lines 61-63) is the imported
+%   tx_signer/2 relation (CLG-06), under the fixture's structural
+%   traversal bound.
+% - deadline fence contains(make_from(datum.deadline),
+%   context.tx_info.valid_range) (source lines 64-66) is INCLUSIVE per
+%   the by-helper rule (CLG-16: opshin make_from builds the closed
+%   [deadline, +inf) interval and contains holds iff the whole validity
+%   range lies at or after it, F >= d) — spelled From >= Deadline over
+%   tx_validity_start/2, the CU-112 r1-ACCEPT precedent for this exact
+%   helper (CU-112 .clog:92-93). The from-import of
+%   opshin.ledger.interval (source line 1) is library plumbing folded
+%   into this spelling. tx_validity_start/2 maps an open lower bound L
+%   to L+1, so open@(deadline-1) is accepted where contains() rejects —
+%   the 1 ms boundary slack inherent to the locked surface (CLG-07,
+%   CLG-15), the same record as CU-112.
+% - fee leg (source lines 70-78): the ff/fp scan holds iff SOME output's
+%   payment credential hash equals fee_address and THAT output's
+%   lovelace is >= fee (the fp test is nested per output, source lines
+%   72-76; value.get(b"", ...).get(b"", 0) is the lovelace quantity).
+%   The pre-lock FC05 output relation spells the existential directly:
+%   tx_output(FeeAddress, Paid), Paid >= Fee — per-output rather than
+%   summed, exactly the source's any-single-output semantics
+%   (tx_output/2: pre-lock attested, pending-route, CLG-11).
+% - oracle permission (source lines 82-91): the dc scan walks
+%   tx_info.reference_inputs for a non-script reference input carrying
+%   an inline output datum that decodes as PublishParams with
+%   info > datum.limit. No reference-input relation, resolved-output
+%   datum access, or second datum decode exists on this surface (the
+%   attested relation census is locked tx_signer/2 and
+%   tx_validity_start/2 plus pre-lock tx_signatory/1, tx_output/2,
+%   tx_redeemer_constr/1, tx_redeemer_message/1, tx_validity_lower/1,
+%   tx_validity_strict_after/1, sha256_eq/2), and PublishParams is not
+%   the spent datum, so no datum module declares it. Recorded gap
+%   (CLG-15), never silenced.
+%
+% Posture (CLG-17): rung (b), fail-closed on the claim arm. The
+% expressible conjuncts above are spelled in full and the gapped oracle
+% conjunct is carried by oracle_info_exceeds/2, declared with no
+% defining clauses (the CU-154 carrier form), so the claim clause
+% matches no admissible context and every claim rejects. Accepting a
+% claim without the oracle check would authorize spending vested funds
+% without the permission the limit gate exists to enforce — the
+% unverified state transition rung (b) exists to prevent — so the
+% fail-open reading (the pascard sibling's) is not taken here; the
+% adabasic sibling fails closed the same way.
+%
+% Refund arm (source lines 92-93): the source signs; fully expressible,
+% exactly the source relation (the pinned refund driver adds no other
+% policy, vesting/refund.py:23-32). The source reclaim has no time
+% fence in the source, and none is added.
+%
+% Net acceptance relation against the source (CLG-17): strictly
+% STRONGER. The refund arm accepts exactly the source-accepted refunds;
+% the claim arm rejects every context, including every claim the source
+% accepts; unknown redeemer tags reject on both sides. The artifact's
+% acceptance set is therefore a strict subset of the source's.
+%
+% The assert message strings (source lines 63, 66, 77-78, 91, 93, 95)
+% are off-chain error text with no on-chain counterpart; in both source
+% and translation the failing check rejects — here, ordinary clause
+% failure (LD-D1). Local helper declarations use the LD-D3 Prolog-shaped
+% directive forms (CLG-12: authority-sanctioned supplemental, not
+% fixture-attested). Locked-form artifact: accepted-pending-route per
+% A6 — today's check route still rejects the locked fixture surface
+% (style guide read-first item 1, HARNESS.md baseline 2026-09-22).
+
+:- module(cu117_vesting_permissioned_oracle, [vesting_oracle_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_params_v1).
+
+:- plutus(v3).
+:- export_validator(vesting_oracle_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts mirror ClaimRedeemer/RefundRedeemer CONSTR_ID 0/1 (source
+% lines 39-48); selected_* dispatch on the redeemer tag (CLG-08/CLG-09).
+:- predicate(claim_tag/1).
+:- argument(claim_tag/1, 1, integer, in).
+:- determinism(claim_tag/1, semidet).
+:- predicate(refund_tag/1).
+:- argument(refund_tag/1, 1, integer, in).
+:- determinism(refund_tag/1, semidet).
+:- predicate(selected_claim/1).
+:- argument(selected_claim/1, 1, integer, out).
+:- determinism(selected_claim/1, semidet).
+:- predicate(selected_refund/1).
+:- argument(selected_refund/1, 1, integer, out).
+:- determinism(selected_refund/1, semidet).
+% Fail-closed carrier of the inexpressible oracle-permission conjunct
+% (source lines 82-91): declared with one explicitly empty clause, so the
+% claim leg's expressible conjuncts still never succeed (CLG-17 b). The
+% r31 rewrite gives the carrier a loud-empty body (the CU-125
+% claim_increment/2 precedent): an empty body rejects every context
+% instead of refusing the whole unit at CLOG-E3013.
+:- predicate(oracle_info_exceeds/2).
+:- argument(oracle_info_exceeds/2, 1, tx_info, in).
+:- argument(oracle_info_exceeds/2, 2, integer, in).
+:- determinism(oracle_info_exceeds/2, semidet).
+
+claim_tag(0).
+refund_tag(1).
+
+% Loud-empty carrier body (r31; CU-125 precedent): the oracle permission
+% has no locked-surface spelling, so the carrier holds for no context.
+oracle_info_exceeds(_, _) :- 1 = 0.
+
+selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).
+selected_refund(Action) :- tx_redeemer_constr(Action), refund_tag(Action).
+
+% Claim (source lines 56-91): the head binds the five datum fields the
+% claim path reads (source order, _Source unread in this arm); the body
+% spells the expressible conjuncts in source trace order and fails
+% closed on the oracle permission (loud-empty carrier body above), so
+% this clause never succeeds (LD-D1; CLG-17 b).
+vesting_oracle_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_params(_Source,
+                                            Beneficiary,
+                                            FeeAddress,
+                                            Fee,
+                                            Deadline,
+                                            Limit))))
+) :-
+    selected_claim(Action),
+    tx_signer(TxInfo, Beneficiary),
+    tx_validity_start(TxInfo, From),
+    From >= Deadline,
+    tx_output(FeeAddress, Paid),
+    Paid >= Fee,
+    oracle_info_exceeds(TxInfo, Limit).
+
+% Refund (source lines 92-93): the source reclaims at any time by
+% signing; exactly the source relation.
+vesting_oracle_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_params(Source,
+                                            _Beneficiary,
+                                            _FeeAddress,
+                                            _Fee,
+                                            _Deadline,
+                                            _Limit))))
+) :-
+    selected_refund(Action),
+    tx_signer(TxInfo, Source).

@@ -1,0 +1,8 @@
+% W9-002 vault Stage S3 residual SC composite claim (product residual).
+% Multi-leg residual SC facts → ONE residual UPLC (compile_vault_s3_claim).
+% CLI stamp: [RESIDUAL-SC]
+
+tx_signed_by(ben).
+tx_lower_bound(1000).
+tx_paid_to(ben, 40).
+:- residual_sc.

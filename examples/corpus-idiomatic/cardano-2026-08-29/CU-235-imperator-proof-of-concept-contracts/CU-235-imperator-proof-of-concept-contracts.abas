@@ -1,0 +1,82 @@
+' RECORDED GAP (lane 99 r30 B3): the source passes the key hash positionally (bytes, not a Constr record).
+' unit-id: CU-235-imperator-proof-of-concept-contracts
+' corpus-row: CC-0235
+' source-repo: OpShin/imperator
+' source-commit: d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2
+' source-path: examples/validator/validator.pluto
+' source-sha256: 177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073
+' license: unknown
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0235-adabasic
+' reviewer: queued
+
+' OpShin/imperator is a proof-of-concept imperative language for
+' Plutus (README.md:4); examples/validator is its example spending
+' validator. The pinned artifact (validator.pluto) is the compiled
+' form of validator.imp:1-18: the entry "main" (0x6d61696e) takes
+' (pkh, _, ctx) in the datum/redeemer/context positions, reads
+' fields(ctx)[0] (validator.imp:2) and fields(tx_info)[7] - the
+' signatories (validator.imp:3) - counts the signatories equal to
+' pkh (sig =d pkh, validator.imp:8), and fails via error() with the
+' trace "beneficiary sig missing" when that count is < 1
+' (validator.imp:13-16). The compiled artifact carries the same
+' policy (trace strings "found sigs", "checking sig", "sig valid",
+' "beneficiary sig missing"; store names valid_sigs, sig, pkh; a
+' "VNI" error arm guards the entry-name dispatch).
+'
+' Mapping: the count < 1 failure holds exactly when the key hash is
+' absent from the signatories (membership form ABA-15), unreached
+' here (the DIM below refuses). Net acceptance relation: RECORDED
+' GAP — this unit ships no artifact and claims no acceptance. The
+' r29 one-field relocation is withdrawn: it decoded Constr 0 datums
+' the source rejects and rejected every bare key-hash datum the
+' source accepts. A factory-PARAMETER rewrite is not available
+' either: the source takes its redeemer positionally ("_", read by
+' position), which a datum/redeemer-blind parameter template would
+' mis-handle (class (c)).
+'
+' Recorded deviations: the source passes the key hash positionally
+' as the bare datum itself (function(pkh, _, ctx) at
+' validator.pluto:1); the locked DIM decodes only tag-0 Constr
+' records through USES modules, so the bare positional datum has no (probe ABA-03-bare-datum.abas)
+' checked lowering (refused at the DIM below). The counting loop
+' (validator.imp:6-12) and the four trace statements (general iteration refuses, probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas, but observability mechanics drop anyway; trace emission is unmanifested)
+' have no other locked-surface constructs (loop refused, probe ABA-13-foreach.abas);
+' they are observational mechanics that drop without changing
+' acceptance (expressible-subset posture, ABA-22(a)). The ignored
+' redeemer "_" needs no CASE. The compiled artifact's name-dispatch
+' shell is the compiler's entry harness, not policy, and is not
+' translated. The source ships as PlutusScriptV1
+' (validator.plutus, validator.addr); this surface fixes
+' TARGET PlutusV3 (ABA-03). The license is recorded as unknown - the
+' repo's corpus provenance file carries an empty license_files list.
+
+CONTRACT FamilyImperatorSigCheck
+TARGET PlutusV3
+USES BeneficiaryDatumV1
+
+' Schema note: USES BeneficiaryDatumV1 is kept for the datum census;
+' no DIM resolves through it since the deficit is the bare positional
+' datum shape, not the module.
+
+VALIDATOR SigCheck
+    SPENDING CONTEXT Ctx
+    ' The source passes the key hash positionally as the bare datum
+    ' (function(pkh, _, ctx), validator.pluto:1): bytes, not a Constr
+    ' record. The locked DIM decodes only tag-0 Constr records
+    ' through USES modules; a bare-bytes DIM has no checked lowering (probe ABA-03-bare-datum.abas)
+    ' and is refused with [ABAS-E2279] at the line below. Do not
+    ' "fix" this by re-adding the one-field DIM: that decodes Constr
+    ' 0 datums the source rejects and rejects every positional datum
+    ' the source accepts (lane 99 r29 B3).
+    DIM Pkh AS ByteString = Ctx.Datum
+
+    ' The key hash must be among the transaction's signatories
+    ' (validator.imp:8, sig =d pkh). Unreached (the DIM refuses).
+    REQUIRE Pkh IN Ctx.Signers
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

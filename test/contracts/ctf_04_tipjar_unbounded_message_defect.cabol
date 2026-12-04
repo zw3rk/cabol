@@ -1,0 +1,94 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-04-TIPJAR-UNBOUNDED-MESSAGE-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf 04_tipjar/validators/tipjar.ak.
+      *
+      * The vulnerable AddTip path checks that the owner is preserved,
+      * one continuation exists, and lovelace increases by the minimum
+      * tip. It does not bound the newly added message or the resulting
+      * datum size, so an attacker can leave the jar in a state that is
+      * impractical for later honest tippers to continue.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT TIPJAR-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 MINIMUM-TIP     PIC S9(18) USAGE LOVELACE VALUE 5000000.
+       01 WS-COUNTS.
+          05 WS-SCRIPT-INPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-INPUT-LOVELACE    PIC S9(18) USAGE LOVELACE VALUE 0.
+          05 WS-REQUIRED-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TIP-TRANSACTION.
+          10 SCR-INPUTS  FIELD-INDEX INPUTS OCCURS 1 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+      *
+       05 TIP-REDEEMER.
+          10 UPDATED-MESSAGES  USAGE DATA.
+          10 REQUIRED-LOVELACE PIC S9(18) USAGE LOVELACE.
+       05 SCRIPT-INFO.
+
+       10 TIP-DATUM.
+          15 OWNER-PKH  PIC X(28) USAGE PKH.
+          15 MESSAGES   USAGE DATA.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM UNBOUNDED-MESSAGE-CAN-CONTINUE-TIPJAR.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                CONTAINING ASSET "" ""
+                TOTAL-QUANTITY
+                   (REQUIRED-LOVELACE OF TIP-REDEEMER - 5000000)
+             AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                WITH DATUM FROM TIP-DATUM
+                   REPLACING MESSAGES BY UPDATED-MESSAGES
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                CONTAINING ASSET "" ""
+                TOTAL-QUANTITY REQUIRED-LOVELACE OF TIP-REDEEMER
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING TIPJAR-SCRIPT
+                RETURNING WS-SCRIPT-INPUTS.
+           IF WS-SCRIPT-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one tipjar input"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING TIPJAR-SCRIPT "" ""
+                RETURNING WS-INPUT-LOVELACE.
+           COMPUTE WS-REQUIRED-LOVELACE =
+              WS-INPUT-LOVELACE + MINIMUM-TIP.
+           IF REQUIRED-LOVELACE < WS-REQUIRED-LOVELACE
+              REJECT BECAUSE "tip too small"
+           END-IF.
+
+           ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH TIPJAR-SCRIPT
+              COUNT 1
+              HAS-DATUM FROM TIP-DATUM
+                 REPLACING MESSAGES BY UPDATED-MESSAGES
+              HAS-VALUE "" "" IS REQUIRED-LOVELACE
+              BECAUSE "bad tipjar continuation".
+
+           ACCEPT.
+
+       END CONTRACT CTF-04-TIPJAR-UNBOUNDED-MESSAGE-DEFECT.

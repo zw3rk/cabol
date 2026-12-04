@@ -1,0 +1,24 @@
+(library
+ (name cabol_uplc)
+ (public_name cabol.uplc)
+ (libraries zarith cabol.cps cabol.common)
+ (modules
+  uplc_ast
+  uplc_pp
+  codegen_textual
+  list_helpers
+  builtin_domain
+  totality
+  position_tracker
+  vlq_encoder
+  source_map_v3_writer
+  span_final_complete
+  span_tree_enhanced
+  span_flatten_stack
+  factor_model
+  flat_encode
+  optimize
+  share_post_factor
+  cse
+  validator
+  structural_validator))

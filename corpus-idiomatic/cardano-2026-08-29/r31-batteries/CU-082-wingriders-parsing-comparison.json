@@ -1,0 +1,16 @@
+{
+ "unit": "CU-082-wingriders-parsing-comparison",
+ "corpus_row": "CC-0082",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.karda",
+ "oracle": {
+  "repo": "https://github.com/WingRiders/parsing-education",
+  "commit": "017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f",
+  "path": "aiken/validators/pool.ak",
+  "note": "spending pool Evolve over redeemer request_indices (pool.ak:19-94); every conjunct needs request indexing, output-tail traversal, oil-floor quantity reads, datums-dict resolution, credential inspection, sha3_256 naming, validity-end fence; PARTIAL subset: rejection only (fail-closed 0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-082-wingriders-parsing-comparison.prefail.karda"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .EvolveAppliesIndexedRequestBatch.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

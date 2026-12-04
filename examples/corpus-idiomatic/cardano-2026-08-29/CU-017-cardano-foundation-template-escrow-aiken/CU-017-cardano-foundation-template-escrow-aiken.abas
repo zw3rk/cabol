@@ -1,0 +1,68 @@
+' unit-id: CU-017-cardano-foundation-template-escrow-aiken
+' corpus-row: CC-0017
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: escrow/onchain/aiken/validators/escrow.ak
+' source-sha256: b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cu-017-adabasic
+' reviewer: queued
+
+' Two-party asset swap escrow (Cardano Foundation Aiken template,
+' validator escrow/spend). Lifecycle: Initiation (the initiator
+' locks their side) -> ActiveEscrow (the recipient deposits their
+' side and is named in the datum) -> CompleteTrade (atomic crossed
+' swap to both addresses) or CancelTrade (return of funds). No
+' third-party arbitration.
+'
+' The locked AdaBasic surface exposes no transaction input/output
+' or value inspection, no address-to-key resolution, and no
+' datum-variant discrimination, so every redeemer path that cannot
+' be fully enforced fails closed (REJECT). The source policy each
+' arm owes is stated in its comments and in the lane limitations.
+
+CONTRACT FamilyEscrowSwap
+TARGET PlutusV3
+USES EscrowDatumV1
+
+VALIDATOR Escrow
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the escrow datum mirrors the source's
+    ' typed decode: a missing or malformed datum rejects here.
+    DIM EscrowState AS EscrowDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE RecipientDeposit
+            ' Initiation -> ActiveEscrow transition. The redeemer
+            ' names the recipient; the continuation output must sit
+            ' at this script address carrying an inline ActiveEscrow
+            ' datum that keeps the initiator and both asset bundles
+            ' unchanged, and its value must cover the locked input
+            ' value plus the recipient's deposit (extra ada riding
+            ' along is allowed). Transaction output, inline-datum,
+            ' and value-comparison access is not exposed on the
+            ' locked surface, so the deposit cannot be verified.
+            REJECT "recipient deposit cannot be verified"
+        CASE CancelTrade
+            ' Unwind. On an Initiation datum the initiator's
+            ' signature alone reclaims; on an ActiveEscrow datum
+            ' either party may trigger the unwind, but the
+            ' transaction must repay both parties their original
+            ' deposits. Needs datum-variant discrimination,
+            ' address-to-key resolution, signer-set disjunction,
+            ' and output value access.
+            REJECT "cancel trade cannot be verified"
+        CASE CompleteTrade
+            ' Atomic swap. Both parties must sign; the initiator
+            ' receives the recipient's bundle and the recipient
+            ' receives the initiator's bundle. Needs datum-variant
+            ' discrimination and output value access.
+            REJECT "complete trade cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

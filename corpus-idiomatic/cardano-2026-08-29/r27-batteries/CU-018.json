@@ -1,0 +1,16 @@
+{
+ "unit": "CU-018-cardano-foundation-template-escrow-scalu",
+ "corpus_row": "CC-0018",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "escrow/fullstack/scalus/EscrowValidator.scala",
+  "note": "spend Deposit/Pay/Refund; output/balance/exactness checks dropped (EscrowValidator.scala:59-184)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DepositKeepsSingleContractOutputWithDatum'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (sig-only Deposit/Pay, AtLeast Refund accept source-rejects); located refusal, no artifact ships"
+}

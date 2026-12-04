@@ -1,0 +1,76 @@
+{
+  "format": "cabol-midnight-controller-execution-grant",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-current-focused-make-execution",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "sourceHead": "66fdb775d",
+  "prerequisites": [
+    "Fresh summary/digest instrumentation ACCEPTd66, mock ACCEPT5cfc and static Make additions ACCEPTd66/4af. Candidate fast-forward preserves tracked current source, original untouched. No concurrent compiler/test/native profiler gate. Large compiler measurement retains scheduling priority."
+  ],
+  "commands": [
+    {
+      "name": "phase-cli",
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "timeout",
+        "--kill-after=10s",
+        "600",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-phase-cli"
+      ],
+      "controllerSeconds": 620
+    },
+    {
+      "name": "allocation-mock",
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "80",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-wallet-allocation-metrics"
+      ],
+      "controllerSeconds": 100
+    },
+    {
+      "name": "affected-metrics-aggregate",
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "180",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-wallet-apply-metrics"
+      ],
+      "controllerSeconds": 200
+    }
+  ],
+  "publicPins": {
+    "Makefile": "d9e70ca348535199d27eacec6d508f37f4d1c424cb1986d99bef58a37d75c792",
+    "src/cabol.ml": "ee09086a7bc306b43b4dbcc056cbc499685b6da669f1c6d7efb8c3488a97041e",
+    "src/midnight/backend.ml": "d19adef60ce303005d191d51d3cc25f0cc2390e0cb9f46d42cc2ed813581720f",
+    "src/midnight/phase_timings.ml": "7b80d220b21f46c26a549c66328a4491ebc5e7df4175290829b63940b66af7b8",
+    "src/midnight/phase_timings.mli": "b1be617a0ea86c92c87541a578e7cce693764c8b53ac7299aad84c878947fed5",
+    "test/midnight_product/phase_cli/test_legacy_phase_cli.py": "a2da3e3c9c753430e297274b854ade2af6e916f8f36efe45f3da73cc40cb8948",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df",
+    "test/midnight_product/metrics/allocation-metrics.test.mjs": "2fe333598357b3cd29404ddbfd5a1c66bd51c1d34e4d7c8146b1cdc3ea24bc63"
+  },
+  "runtimeOutput": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+  "publicOutputRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-current-focused-make-first",
+  "environment": "public OCaml five keys + validated Nix CC wrapper markers, OUNIT_RUNNER sequential, MIDNIGHT_RUNTIME_OUTPUT exact public path; Node recipes env-i PATH only",
+  "bounds": {
+    "freshFiveMinuteLoadLimitExclusive": 40
+  },
+  "requirements": [
+    "Admission before any gate log/process; recheck between sequential commands. Separate owned process groups only, accepted termination_guard/stop_owned_process, terminal metadata and independent group absence BEFORE parsing public logs. Preserve nonadmission/timeout/failures; no test/assertion/budget/fixture/corpus weakening.",
+    "Focused phaseCLI includes compiler rebuild at this exact candidate source and existing full five-method test. Mock focused exact nineteen; affected metrics wildcard and Python Make transport checks unchanged. Caching must be reported honestly. Do not count cached methods as rerun. No unrelated suite broadening absent new failure/concern.",
+    "Only exact new PUBLIC fixed-fixture gate logs/artifacts may be read/hash. No installed SDK source content/private wallet profiles/seeds/state/nativewalletstderr/rawcaptures/cache/network/wallet/proof; native capability test outside wildcard stays unexecuted by these Make gates. No native/install/proof/live/readiness or optimization qualification. No push/unrelatedsignals."
+  ]
+}

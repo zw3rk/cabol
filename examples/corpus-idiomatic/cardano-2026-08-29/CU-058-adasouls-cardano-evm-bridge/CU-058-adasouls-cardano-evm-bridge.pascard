@@ -1,0 +1,78 @@
+(** CU-058 AdaSouls Cardano-EVM bridge: owner-signed spend gate with a
+    redeemer-carried owner-hash check (Aiken spend validator
+    validators/bridge.ak) under the locked PasCard surface. The source
+    spends a bridge UTxO whose datum is Option<BridgeDatum> and resolves
+    it with "expect Some(BridgeDatum { owner })" (bridge.ak:13): a
+    Nothing or malformed datum aborts the validator. Option/Some has no
+    form on this surface (PAS-15(8)), so the BridgeDatum record below is
+    the datum carrier and the typed Datum binding rejects a missing or
+    mismatched spending datum — the same fail posture as the expect,
+    not a relaxation. The policy is two conjoined legs, equality plus
+    must_be_signed_by over transaction extra_signatories (bridge.ak:20,
+    28-30): the redeemer's provided_owner_hash must equal the datum
+    owner, and the owner's key must sign. The equality is spelled as
+    require(provided = D.owner): '=' between two byte-string reads
+    (datum field, redeemer payload field) is admitted on the shipped
+    surface, read from the constructor-payload binding
+    `constr 0 (provided: Bytes)` (CU-022 precedent). The r27
+    "inexpressible (PAS-13)" premise was false (review r31 B1). The
+    Aiken else(_) { fail }, which rejects every non-spend purpose, is
+    the purpose spending pinning of this artifact. License recorded as
+    unknown, exactly as the campaign row gives it.
+
+    unit-id: CU-058-adasouls-cardano-evm-bridge
+    corpus-row: CC-0058
+    source-repo: https://github.com/AdaSouls/cardano-evm-bridge
+    source-commit: ade81ee7a9215f7aa09b32a56c8e934ff16eed98
+    source-path: validators/bridge.ak
+    source-sha256: 866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80
+    license: unknown
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0058-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-058-adasouls-cardano-evm-bridge
+    (pinned pluc, default and -O1).
+    lane l88 r27 (RECORDED GAP, batch C4): the arm paired a satisfiable
+    owner signature with an unsatisfiable zero-key signature (vacuous:
+    rejected every source-shaped input); the redeemer-carried
+    owner-hash equality was claimed inexpressible (PAS-13) and spelled
+    honestly as require(BridgeRedeemerOwnerBinding) - an unknown
+    predicate - so the unit refused ([PASC-EP-E008]).
+    lane l88 r32 (2026-11-25): FAITHFUL rewrite (review r31 B1,
+    ADDENDUM 16) — the equality leg is expressible and value-matched
+    on all 11 original-shaped rows (r32-batteries/CU-058.json, pinned
+    pluc, default and -O1).
+*)
+program AdasoulsCardanoEvmBridge;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  BridgeDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: BridgeDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as BridgeDatum;
+
+  case ctx.Redeemer of
+    constr 0 (provided: Bytes):
+      require(provided = D.owner);
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+  end;
+end.

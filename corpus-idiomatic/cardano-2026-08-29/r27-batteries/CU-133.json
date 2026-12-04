@@ -1,0 +1,16 @@
+{
+ "unit": "CU-133-plutus-cardano-samples",
+ "corpus_row": "CC-133",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/CU-133-plutus-cardano-samples.pascard",
+ "oracle": {
+  "repo": "ernius/plutus-cardano-samples",
+  "commit": "3b5476e45725578622889114e1b36d9a6cf56535",
+  "path": "src/MathBounty.hs",
+  "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus header quotes (validateSolution x*x==y MathBounty.hs:60-62; emulator target 4 solution 2 :188-204)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'SolutionSquaresToTarget'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (any solution accepted, no arithmetic on surface); squaring check inexpressible; located refusal, no artifact ships"
+}

@@ -1,0 +1,99 @@
+' RECORDED GAP (lane 99 r24): mint-shape gate needs mint-value projection Ctx.Mint (Minting.hs:83-105); the surface refuses the projection below.
+' unit-id: CU-129-muesliswap-myield-contracts
+' corpus-row: CC-0129
+' source-repo: https://github.com/MuesliSwapTeam/muesliswap-myield-contracts
+' source-commit: ece98ab609a9c11f5329f5532038fb33504aaa73
+' source-path: src/MuesliSwapMYield/Minting.hs
+' source-sha256: 0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616
+' license: unknown
+' purpose: minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0129-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' MuesliSwap MYIELD minting policy (MuesliSwapTeam/muesliswap-myield-
+' contracts, src/MuesliSwapMYield/Minting.hs; (:N) below is that pinned
+' file). The policy is the whole on-chain life of the MuesliSwap DEX's
+' farming-reward token MYIELD: one currency symbol under which only the
+' token name MYIELD may ever be minted or burned (repo README: "Minting
+' must happen before the deadline ... Burning can happen at any point in
+' time").
+'
+' Three parameters are lifted in at compile time (MintingParams :49-55;
+' params :76-81): the token name MYIELD, hex 4d5949454c44 via mkTokenName
+' (:57-59); the owner PubKeyHash
+' a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274 (:79); and
+' the deadline POSIXTime 1661612400000, 2022-08-27T15:00:00Z (:80). The
+' shipped policy is the Plutonomy-optimized original (:61-63); its logic
+' is validateMint (:83-105). The redeemer is unused (:85) and the policy
+' carries no datum.
+'
+' One gate, then two legs. The gate nOfMYield (:97-102) binds n to the
+' minted quantity of (own currency symbol, MYIELD) in txInfoMint and
+' errors unless the lookup of the own symbol in the mint value equals
+' exactly the singleton map [(MYIELD, n)] -- no second token name, no
+' second entry. The legs then dispatch on the sign of n:
+' - burn (n < 0): accepted exactly when the owner has signed (:86).
+' - mint (n >= 0): accepted exactly when the owner has signed and
+'   after mpDeadline (txInfoValidRange info) holds (:88-90). Plutus's
+'   after is "check if a value is later than the end of an Interval"
+'   (upperBound h > t; IntersectMBO/plutus plutus-ledger-api
+'   V1/Interval.hs:429-431), so the validity range must end strictly
+'   before the deadline -- the README's minting window, closed since
+'   2022-08-27T15:00:00Z -- while burning stays open (README item 2).
+'
+' Expressibility. None of this is expressible on this surface. The
+' minting purpose is the first gap: MINTING CONTEXT shells spell (probe ABA-20-minting-own.abas),
+' but the owed mint legs exceed those pins, so the boundary below is a spending stand-in and this
+' file is an unreached record of the owed policy, not a rewrite of
+' it; it must not be deployed as either kind of script in the source's
+' place (CU-108 posture). The gate needs the mint value, the own policy
+' id, a per-token-name quantity and a map-shape equality; the only
+' sanctioned context readings here are Ctx.Signers and Ctx.ValidityStart
+' (ABA-08). The owner signature is the one leg whose check form exists
+' (typed membership in Ctx.Signers, ABA-15), but its operand is a
+' hardcoded key hash spells as a PaymentKeyHash CONST (ABA-20-keyhash-eq.abas); the
+' FAM-2 gap is policy/token-name literals (ABA-16), so relocating MintingParams
+' into a datum (ABA-24(3) default) is set aside (the CU-128 posture): the source
+' policy has no datum at all, and with the parameters bound the gate needs MINTING inspection that spells per probe ABA-20-minting-own.abas but has no datum to read;
+' and the deadline leg would stay inexpressible (MINTING CONTEXT spells per probe ABA-20-minting-own.abas, but the deadline leg belongs to the unrendered policy) -- relocation
+' would only distort the datum shape and the trust model. The deadline leg
+' reads the validity range's upper bound (after h (Interval _ t) =
+' upperBound h > t); this surface spells only the effective lower
+' bound Ctx.ValidityStart, and full interval access is a recorded gap
+' (ABA-08, ABA-20). Every acceptance is downstream of the gate, so no
+' leg can stand alone without authorizing unverified mints or burns
+' under the policy id (ABA-22 rung b).
+'
+' Posture note (ABA-22 rung b): nothing ships — check refuses at line 89,
+' so no fail-closed posture is deployed by this file (recorded intent).
+' The source accepts a mint or burn exactly when the mint under its own
+' symbol is the single entry (MYIELD, n), the owner has signed, and --
+' mints only (n >= 0) -- the validity range lies entirely before
+' 2022-08-27T15:00:00Z (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check/compile
+' (default, -O 1) with [ABAS-E2279] at line 89; source guard per line-1 comment: mint gate unproven; REJECT unreached.
+'
+' Schema note: the source defines no datum schema -- a minting policy
+' over MintingParams -> BuiltinData -> BuiltinData (:84) with the
+' parameters lifted at compile time (:72-74) -- so there is no USES and
+' no DIM, and the unused redeemer gives SELECT CASE nothing to dispatch
+' (CU-108 precedent).
+
+CONTRACT FamilyMuesliSwapMYield
+TARGET PlutusV3
+
+VALIDATOR Mint
+    SPENDING CONTEXT Ctx
+    DIM MintedUnderSymbol AS Integer = Ctx.Mint
+
+    ' The whole MYIELD policy -- mint-shape gate, owner signature, the
+    ' before-deadline mint window -- is inexpressible here (the MINTING pins spell per probe ABA-20-minting-own.abas;
+    ' see the provenance notes above): the exact single-entry mint-shape gate and the fixed-
+    ' deadline bound operand are gapped (ABA-08, ABA-16-const-key.abas, ABA-20-minting-own.abas); key-hash CONSTs
+    ' and upper-bound fences spell (ABA-20-keyhash-eq.abas, ABA-21-validity-end-fence.abas). No accept is spelled here;
+    ' the REJECT below is unreached (check refuses at line 89).
+    REJECT "myield mint policy cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

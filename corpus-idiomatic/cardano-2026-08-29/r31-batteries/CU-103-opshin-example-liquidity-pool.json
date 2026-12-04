@@ -1,0 +1,16 @@
+{
+ "unit": "CU-103-opshin-example-liquidity-pool",
+ "corpus_row": "CC-0103",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.karda",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/liquidity_pool.py",
+  "note": "AMM over PoolState with four redeemer arms (348-595); mint-view, input/output/value traversal and upper-bound fences are outside the locked surface, so no spend is admittable; converted form refuses instead of shipping the gap"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .LiquidityPoolTransitionValid.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1"
+}

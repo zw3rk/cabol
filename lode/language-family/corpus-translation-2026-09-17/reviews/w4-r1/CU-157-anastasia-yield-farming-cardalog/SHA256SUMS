@@ -1,0 +1,6 @@
+f06c4d967bbc629142a0df9044292693664b2aeeb02e674afb6d0ec20ca9a44d  CU-157-anastasia-yield-farming.clog (examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/ — artifact under review, r1 bytes)
+3ab20b721e672042e927d534ec9ff75a618091588b4ec502d7a490b4fb34a306  SOURCE.md (same unit directory — companion under audit)
+a9698d83a8be483199b35311bb0e432bb245f39f7ccc3ceb3fa86bf890c2fab9  LIMITATIONS.md (same unit directory — companion under audit)
+4104720c8a90cb9456725b50c28bf99d74936227fa566a3aaecdf24fd1829d98  VERIFICATION.md (same unit directory — companion under audit)
+e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08  src/YieldFarming.hs (corpus source of record, Anastasia-Labs/yieldfarming @ ec10ce6bbf1c20338c6b786555319aa51fb042e4 — equals expected row sha256, manifest/contract-files.jsonl:2203, and artifact header :6)
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog (locked fixture, style-guide pin cardalog.md:7 — re-verified unchanged)

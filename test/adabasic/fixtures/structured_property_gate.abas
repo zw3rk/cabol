@@ -1,0 +1,27 @@
+' Parser test input for test/adabasic/test_a2_properties.ml (not a sample
+' contract): the keywords inside the REM and ' comments below must stay
+' comments.
+CONTRACT StructuredPropertyGate
+TARGET Cardano.PlutusV3
+TYPE Values AS LIST OF Integer MAX 4
+TYPE Status AS ENUM (Open, Closed)
+REM CONTRACT ACCEPT END IF END SELECT must remain a comment.
+VALIDATOR Check SPENDING
+  PARAMETER Choice AS Integer
+  PARAMETER Items AS Values
+  ' CONTRACT ACCEPT END IF END SELECT must remain a comment.
+  FOR EACH Item IN Items
+    IF Item > 0 THEN
+      SELECT CASE Choice
+      CASE 1
+        REQUIRE Item >= 2 AND Item <= 3
+      CASE ELSE
+        REQUIRE Item >= 1
+      END SELECT
+    ELSE
+      REJECT "negative item"
+    END IF
+  NEXT Item
+  ACCEPT
+END VALIDATOR
+END CONTRACT

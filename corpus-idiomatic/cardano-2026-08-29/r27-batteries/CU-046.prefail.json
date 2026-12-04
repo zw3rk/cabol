@@ -1,0 +1,29 @@
+{
+ "unit": "CU-046-sundaeswap-yield-farming-v2-freezer",
+ "corpus_row": "CC-0046",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.pascard",
+ "artifact_sha256": "ccc766bdfb7ebf3fe6e28ad537b14e4548d8304291e6b4ec3935ba6968873f5b",
+ "oracle": {
+  "repo": "SundaeSwap-finance/sundae-yield-v2",
+  "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4",
+  "path": "contracts/freezer/validators/freezer.ak",
+  "note": "fetched at pinned commit 2026-11-24; can_unlock is multisig.satisfied(owner, extra_signatories, validity_range) (freezer.ak:27-31); test scaffold Spend shape (:66)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-signature-unlock",
+   "expect": "accept",
+   "why": "source accepts: Signature-leaf owner key present in extra_signatories (freezer.ak:27-31; scaffold datum owner Signature(X) with signatory X at :57-63)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, B #7061796c6f6164]]]]))"
+  },
+  {
+   "name": "reject-no-owner-signature",
+   "expect": "reject",
+   "why": "source rejects: owner key absent from extra_signatories (freezer.ak:27-31)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #78787878787878787878787878787878787878787878787878787878], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, B #7061796c6f6164]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence vacuous-on-source-data (declared 1-wide record rejects the source's 2-wide StakeDatum at B1)"
+}

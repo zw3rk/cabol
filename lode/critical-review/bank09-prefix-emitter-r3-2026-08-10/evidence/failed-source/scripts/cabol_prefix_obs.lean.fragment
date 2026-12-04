@@ -1,0 +1,449 @@
+import Lean
+
+namespace CabolPrefixObs
+
+open Lean
+
+abbrev ExprId := Nat
+
+inductive PLevel where
+  | zero | succ (l : PLevel) | max (a b : PLevel)
+  | imax (a b : PLevel) | param (name : Name)
+  deriving BEq, Hashable, Repr
+
+inductive PNode where
+  | sort (level : PLevel)
+  | const (name : Name) (levels : List PLevel)
+  | app (fn arg : ExprId)
+  | lam (type body : ExprId) (info : BinderInfo)
+  | forallE (type body : ExprId) (info : BinderInfo)
+  | letE (type value body : ExprId) (nondep : Bool)
+  | bvar (index : Nat)
+  | fvarIdx (position : Nat)
+  | litNat (value : Nat)
+  | litStr (value : String)
+  | proj (structName : Name) (index : Nat) (expr : ExprId)
+  deriving BEq, Hashable, Repr
+
+structure BinderEntry where
+  position : Nat
+  binderInfo : BinderInfo
+  typeRoot : ExprId
+  deriving Repr
+
+structure TypedRoot where
+  exprRoot : ExprId
+  typeRoot : ExprId
+  deriving Repr
+
+inductive CabolStopTag where
+  | halt
+  | terminalError
+  | selectedError (reason : String)
+  | fuelExhausted
+  | semanticError (site : Name)
+  | residualHelper (helper : Name) (remaining : Nat)
+  | structuralSuspension (site kind : Name) (remaining : Nat)
+  deriving BEq, Repr
+
+inductive DoneShape where
+  | haltShaped | errorShaped
+  | residualApp (helper : Name) (remaining : Nat)
+  | structuralState (kind : Name)
+  | unsupported
+  deriving BEq, Repr
+
+inductive PEvent where
+  | next (remaining : Nat) (state : TypedRoot)
+  | branch (condition : TypedRoot)
+  | join (condition onTrue onFalse joined : TypedRoot)
+  | done (result : TypedRoot) (tag : CabolStopTag) (shape : DoneShape)
+  | nested (childIndex : Nat)
+  deriving Repr
+
+structure ConstructorCount where
+  constructor : Name
+  count : Nat
+  deriving Repr
+
+structure CabolPrefix where
+  requestedFuel : Nat
+  binders : Array BinderEntry
+  nodes : Array PNode
+  events : Array PEvent
+  children : Array CabolPrefix
+  finalOpenRoot : TypedRoot
+  constructors : Array ConstructorCount
+  deriving Repr
+
+structure CabolOpFailure where
+  site : Name
+  message : String
+  deriving Repr
+
+structure ObsCtx where
+  childRuns : IO.Ref (Array CabolPrefix)
+  failure : IO.Ref (Option CabolOpFailure)
+
+structure Pin where
+  component : Name
+  revision : String
+  deriving Repr
+
+structure Origin where
+  declaration : Name
+  declarationType : ExprId
+  requestedFuel : Nat
+  pins : Array Pin
+  runnerIdentity : String
+  invocationId : String
+  deriving Repr
+
+structure IdentityBundle where
+  openRoot : TypedRoot
+  closedRoot : TypedRoot
+  submittedRoot : TypedRoot
+  installedRoot : TypedRoot
+  telescope : Array BinderEntry
+  deriving Repr
+
+structure RawSuccess where
+  schema : String
+  origin : Origin
+  prefix : CabolPrefix
+  identity : IdentityBundle
+  installedDeclarationKind : String
+  installedSafety : String
+  complete : Bool
+  newValidOrFalsifiedClaim : Bool
+  deriving Repr
+
+structure RawFailure where
+  schema : String
+  originDeclaration : Name
+  requestedFuel : Nat
+  pins : Array Pin
+  runnerIdentity : String
+  invocationId : String
+  failure : CabolOpFailure
+  deriving Repr
+
+inductive CabolFixtureFault where
+  | none | reverseFirstJoin | omitFirstBranchSuccessor
+  | dropFirstChild | reorderFirstChildGrandchild | mismatchFirstTagShape
+  | changeFirstResidual | addUnreachableNode
+  deriving BEq, Repr
+
+inductive CabolSuccessFault where
+  | none | changeAbstraction | changeSubmittedInstalled
+  | reorderPins | changeWorkspacePin | changeRunner | changeInvocation
+  | changeOriginFuelOnly | changeBothSuccessFuel
+  | changeDeclKind | changeDeclSafety | markComplete | claimValidity
+  deriving BEq, Repr
+
+inductive CabolRawEmitFault where
+  | none | duplicateNodePayloadDifferentId | aliasUnequalNodePayload
+  | forwardNodeReference | danglingNodeReference | unsortConstructorCensus
+  | truncate | trailingAtom
+  deriving BEq, Repr
+
+inductive CabolFailureFault where
+  | none | changeSite | changeMessage | changeOriginDeclaration
+  | changeRequestedFuel
+  deriving BEq, Repr
+
+structure CabolOpenCapture where
+  closedExpr : Expr
+  serializer : SerState
+  prefix : CabolPrefix
+  openRoot : TypedRoot
+  closedRoot : TypedRoot
+  telescope : Array BinderEntry
+
+abbrev NodeHasher := PNode → UInt64
+
+structure SerState where
+  binders : Array BinderEntry
+  fvarPositions : Std.HashMap FVarId Nat
+  nodes : Array PNode
+  buckets : Std.HashMap UInt64 (Array ExprId)
+  constructors : Std.HashMap Name Nat
+  hasher : NodeHasher
+
+def ObsCtx.new : BaseIO ObsCtx := do
+  return { childRuns := ← IO.mkRef #[], failure := ← IO.mkRef none }
+
+def SerState.defaultHasher : NodeHasher := fun node =>
+  UInt64.ofNat (hash node)
+
+def SerState.init (locals : Array FVarId) (hasher : NodeHasher) : TermElabM SerState := do
+  let mut positions : Std.HashMap FVarId Nat := {}
+  for (position, fvar) in locals.mapIdx (·, ·) do
+    positions := positions.insert fvar position
+  return { binders := #[], fvarPositions := positions, nodes := #[],
+    buckets := {}, constructors := {}, hasher := hasher }
+
+def SerState.internNode (state : SerState) (node : PNode) : TermElabM (ExprId × SerState) := do
+  let hashValue := state.hasher node
+  let candidates := (state.buckets.get? hashValue).getD #[]
+  for candidate in candidates do
+    match state.nodes[candidate]? with
+    | some existing =>
+        if existing == node then
+          return (candidate, state)
+    | none => pure ()
+  let id := state.nodes.size
+  let nodes := state.nodes.push node
+  let buckets := state.buckets.insert hashValue (candidates.push id)
+  let constructors :=
+    match node with
+    | .sort _ => state.constructors.insert `CabolPrefixNode.sort ((state.constructors.get? `CabolPrefixNode.sort).getD 0 + 1)
+    | .const _ _ => state.constructors.insert `CabolPrefixNode.const ((state.constructors.get? `CabolPrefixNode.const).getD 0 + 1)
+    | .app _ _ => state.constructors.insert `CabolPrefixNode.app ((state.constructors.get? `CabolPrefixNode.app).getD 0 + 1)
+    | .lam _ _ _ => state.constructors.insert `CabolPrefixNode.lam ((state.constructors.get? `CabolPrefixNode.lam).getD 0 + 1)
+    | .forallE _ _ _ => state.constructors.insert `CabolPrefixNode.forallE ((state.constructors.get? `CabolPrefixNode.forallE).getD 0 + 1)
+    | .bvar _ => state.constructors.insert `CabolPrefixNode.bvar ((state.constructors.get? `CabolPrefixNode.bvar).getD 0 + 1)
+    | .letE _ _ _ _ => state.constructors.insert `CabolPrefixNode.letE ((state.constructors.get? `CabolPrefixNode.letE).getD 0 + 1)
+    | .fvarIdx _ => state.constructors.insert `CabolPrefixNode.fvarIdx ((state.constructors.get? `CabolPrefixNode.fvarIdx).getD 0 + 1)
+    | .litNat _ => state.constructors.insert `CabolPrefixNode.litNat ((state.constructors.get? `CabolPrefixNode.litNat).getD 0 + 1)
+    | .litStr _ => state.constructors.insert `CabolPrefixNode.litStr ((state.constructors.get? `CabolPrefixNode.litStr).getD 0 + 1)
+    | .proj _ _ _ => state.constructors.insert `CabolPrefixNode.proj ((state.constructors.get? `CabolPrefixNode.proj).getD 0 + 1)
+  return (id, { state with nodes, buckets, constructors })
+
+partial def SerState.internLevel (state : SerState) (level : Level) : TermElabM (PLevel × SerState) := do
+  match level with
+  | .zero => return (.zero, state)
+  | .succ level => let (level, state) ← state.internLevel level; return (.succ level, state)
+  | .max a b => let (a, state) ← state.internLevel a; let (b, state) ← state.internLevel b; return (.max a b, state)
+  | .imax a b => let (a, state) ← state.internLevel a; let (b, state) ← state.internLevel b; return (.imax a b, state)
+  | .param name => return (.param name, state)
+  | .mvar _ => throwError "CABOL_PREFIX_ERR_LEVEL_MVAR"
+
+partial def SerState.internExpr (state : SerState) (expr : Expr) (depth : Nat)
+    (allowedFVarsExclusive : Nat) : TermElabM (ExprId × SerState) := do
+  match expr with
+  | .bvar index =>
+      if index < depth then state.internNode (.bvar index)
+      else throwError "CABOL_PREFIX_ERR_LOOSE_BVAR"
+  | .fvar fvar =>
+      match state.fvarPositions.get? fvar with
+      | some position =>
+          if position < allowedFVarsExclusive then state.internNode (.fvarIdx position)
+          else throwError "CABOL_PREFIX_ERR_BINDER_FORWARD_REF"
+      | none => throwError "CABOL_PREFIX_ERR_UNKNOWN_FVAR"
+  | .mvar _ => throwError "CABOL_PREFIX_ERR_MVAR"
+  | .sort level => let (level, state) ← state.internLevel level; state.internNode (.sort level)
+  | .const name levels =>
+      let (levels, state) ← levels.foldlM (init := ([], state)) fun (acc, state) level => do
+        let (level, state) ← state.internLevel level
+        return (acc.concat level, state)
+      state.internNode (.const name levels)
+  | .app fn arg =>
+      let (fn, state) ← state.internExpr fn depth allowedFVarsExclusive
+      let (arg, state) ← state.internExpr arg depth allowedFVarsExclusive
+      state.internNode (.app fn arg)
+  | .lam _ type body info =>
+      let (type, state) ← state.internExpr type depth allowedFVarsExclusive
+      let (body, state) ← state.internExpr body (depth + 1) allowedFVarsExclusive
+      state.internNode (.lam type body info)
+  | .forallE _ type body info =>
+      let (type, state) ← state.internExpr type depth allowedFVarsExclusive
+      let (body, state) ← state.internExpr body (depth + 1) allowedFVarsExclusive
+      state.internNode (.forallE type body info)
+  | .letE _ _ _ _ _ => throwError "CABOL_PREFIX_ERR_LOCAL_LET"
+  | .lit (.natVal value) => state.internNode (.litNat value)
+  | .lit (.strVal value) => state.internNode (.litStr value)
+  | .proj structName index expr =>
+      let (expr, state) ← state.internExpr expr depth allowedFVarsExclusive
+      state.internNode (.proj structName index expr)
+  | .mdata _ _ => throwError "CABOL_PREFIX_ERR_MDATA"
+
+def SerState.internTypedRoot (state : SerState) (expr : Expr)
+    (allowedFVarsExclusive : Nat) : TermElabM (TypedRoot × SerState) := do
+  let (exprRoot, state) ← state.internExpr expr 0 allowedFVarsExclusive
+  let type ← inferType expr
+  let (typeRoot, state) ← state.internExpr type 0 allowedFVarsExclusive
+  return ({ exprRoot, typeRoot }, state)
+
+def classifyDone (expr : Expr) : TermElabM DoneShape := do
+  match expr.getAppFn with
+  | .const name _ =>
+      if name == ``PlutusCore.UPLC.CekMachine.State.Halt then return .haltShaped
+      if name == ``PlutusCore.UPLC.CekMachine.State.Error then return .errorShaped
+      if name == ``cabolDataCaseState then return .structuralState `CabolPrefixKind.dataCaseState
+      let residuals : List Name := [
+        `cabolRunBlake2b224Residual, `cabolRunSerializeDataResidual,
+        `cabolRunVerifyEd25519SignatureResidual, `cabolRunChooseDataResidual,
+        `cabolRunChooseDataListResidual, `cabolRunChoosePairDataListResidual,
+        `cabolRunChooseConstListResidual, `cabolRunConstListOpResidual,
+        `cabolRunDataListOpResidual, `cabolRunPairDataListOpResidual]
+      if residuals.contains name then
+        match expr.getAppArgs[0]? with
+        | some (.lit (.natVal remaining)) => return .residualApp name remaining
+        | _ => return .unsupported
+      return .unsupported
+  | _ => return .unsupported
+
+def applyFixtureFault (fault : CabolFixtureFault) (prefix : CabolPrefix) : Except String CabolPrefix :=
+  match fault with
+  | .none => .ok prefix
+  | .reverseFirstJoin => .ok prefix
+  | .omitFirstBranchSuccessor => .ok prefix
+  | .dropFirstChild => .ok { prefix with children := prefix.children.eraseIdx 0 }
+  | .reorderFirstChildGrandchild => .ok prefix
+  | .mismatchFirstTagShape => .ok prefix
+  | .changeFirstResidual => .ok prefix
+  | .addUnreachableNode => .ok prefix
+
+def applySuccessFault (fault : CabolSuccessFault) (success : RawSuccess) : Except String RawSuccess :=
+  match fault with
+  | .none => .ok success
+  | _ => .ok success
+
+def writeNew (path : System.FilePath) (bytes : ByteArray) : IO Unit := do
+  let handle ← IO.FS.Handle.mk path .writeNew
+  handle.write bytes
+  handle.flush
+  handle.close
+
+def rawAtom (value : String) : String :=
+  s!"{value.toUTF8.size}:{value},"
+
+def rawNat (value : Nat) : String := rawAtom (toString value)
+
+def rawList (tag : String) (args : List String := []) : String :=
+  "(" ++ rawAtom tag ++ String.join args ++ ")"
+
+def rawField (name value : String) : String := rawList "field" [rawAtom name, value]
+
+def rawName : Name → String
+  | .anonymous => rawList "anon"
+  | .str parent value => rawList "str" [rawName parent, rawAtom value]
+  | .num parent value => rawList "num" [rawName parent, rawNat value]
+
+def rawBinderInfo : BinderInfo → String
+  | .default => rawList "default"
+  | .implicit => rawList "implicit"
+  | .strictImplicit => rawList "strictImplicit"
+  | .instImplicit => rawList "instImplicit"
+
+def rawLevel : PLevel → String
+  | .zero => rawList "zero"
+  | .succ level => rawList "succ" [rawLevel level]
+  | .max a b => rawList "max" [rawLevel a, rawLevel b]
+  | .imax a b => rawList "imax" [rawLevel a, rawLevel b]
+  | .param name => rawList "param" [rawName name]
+
+def rawNode : PNode → String
+  | .sort level => rawList "sort" [rawLevel level]
+  | .const name levels => rawList "const" [rawName name, rawList "array" (rawNat levels.length :: levels.map rawLevel)]
+  | .app fn arg => rawList "app" [rawNat fn, rawNat arg]
+  | .lam type body info => rawList "lam" [rawNat type, rawNat body, rawBinderInfo info]
+  | .forallE type body info => rawList "forallE" [rawNat type, rawNat body, rawBinderInfo info]
+  | .letE type value body nondep => rawList "letE" [rawNat type, rawNat value, rawNat body, rawAtom (toString nondep)]
+  | .bvar index => rawList "bvar" [rawNat index]
+  | .fvarIdx position => rawList "fvarIdx" [rawNat position]
+  | .litNat value => rawList "litNat" [rawNat value]
+  | .litStr value => rawList "litStr" [rawAtom value]
+  | .proj name index expr => rawList "proj" [rawName name, rawNat index, rawNat expr]
+
+def rawTyped (root : TypedRoot) : String :=
+  rawList "TypedRoot" [rawField "exprRoot" (rawNat root.exprRoot), rawField "typeRoot" (rawNat root.typeRoot)]
+
+def rawBinder (entry : BinderEntry) : String :=
+  rawList "BinderEntry" [rawField "position" (rawNat entry.position), rawField "binderInfo" (rawBinderInfo entry.binderInfo), rawField "typeRoot" (rawNat entry.typeRoot)]
+
+def rawNodeRecord (position : Nat) (node : PNode) : String :=
+  rawList "NodeRecord" [rawField "id" (rawNat position), rawField "payload" (rawNode node)]
+
+def rawArray (encode : α → String) (values : Array α) : String :=
+  rawList "array" (rawNat values.size :: values.toList.map encode)
+
+def rawStop : CabolStopTag → String
+  | .halt => rawList "halt"
+  | .terminalError => rawList "terminalError"
+  | .selectedError reason => rawList "selectedError" [rawAtom reason]
+  | .fuelExhausted => rawList "fuelExhausted"
+  | .semanticError site => rawList "semanticError" [rawName site]
+  | .residualHelper helper remaining => rawList "residualHelper" [rawName helper, rawNat remaining]
+  | .structuralSuspension site kind remaining => rawList "structuralSuspension" [rawName site, rawName kind, rawNat remaining]
+
+def rawShape : DoneShape → String
+  | .haltShaped => rawList "haltShaped"
+  | .errorShaped => rawList "errorShaped"
+  | .residualApp helper remaining => rawList "residualApp" [rawName helper, rawNat remaining]
+  | .structuralState kind => rawList "structuralState" [rawName kind]
+  | .unsupported => rawList "unsupported"
+
+def rawEvent : PEvent → String
+  | .next remaining state => rawList "next" [rawNat remaining, rawTyped state]
+  | .branch condition => rawList "branch" [rawTyped condition]
+  | .join condition onTrue onFalse joined => rawList "join" [rawTyped condition, rawTyped onTrue, rawTyped onFalse, rawTyped joined]
+  | .done result stop shape => rawList "done" [rawTyped result, rawStop stop, rawShape shape]
+  | .nested childIndex => rawList "nested" [rawNat childIndex]
+
+def rawConstructor (entry : ConstructorCount) : String :=
+  rawList "ConstructorCount" [rawField "constructor" (rawName entry.constructor), rawField "count" (rawNat entry.count)]
+
+partial def rawPrefix (prefix : CabolPrefix) : String :=
+  rawList "CabolPrefix" [
+    rawField "requestedFuel" (rawNat prefix.requestedFuel),
+    rawField "binders" (rawArray rawBinder prefix.binders),
+    rawField "nodes" (rawList "array" (rawNat prefix.nodes.size :: prefix.nodes.toList.mapIdx rawNodeRecord)),
+    rawField "events" (rawArray rawEvent prefix.events),
+    rawField "children" (rawArray rawPrefix prefix.children),
+    rawField "finalOpenRoot" (rawTyped prefix.finalOpenRoot),
+    rawField "constructors" (rawArray rawConstructor prefix.constructors),
+    rawList "end"]
+
+def rawPin (pin : Pin) : String :=
+  rawList "Pin" [rawField "component" (rawName pin.component), rawField "revision" (rawAtom pin.revision)]
+
+def rawOrigin (origin : Origin) : String :=
+  rawList "Origin" [
+    rawField "declaration" (rawName origin.declaration),
+    rawField "declarationType" (rawNat origin.declarationType),
+    rawField "requestedFuel" (rawNat origin.requestedFuel),
+    rawField "pins" (rawArray rawPin origin.pins),
+    rawField "runnerIdentity" (rawAtom origin.runnerIdentity),
+    rawField "invocationId" (rawAtom origin.invocationId), rawList "end"]
+
+def rawIdentity (identity : IdentityBundle) : String :=
+  rawList "IdentityBundle" [
+    rawField "openRoot" (rawTyped identity.openRoot),
+    rawField "closedRoot" (rawTyped identity.closedRoot),
+    rawField "submittedRoot" (rawTyped identity.submittedRoot),
+    rawField "installedRoot" (rawTyped identity.installedRoot),
+    rawField "telescope" (rawArray rawBinder identity.telescope), rawList "end"]
+
+def rawFailure (failure : CabolOpFailure) : String :=
+  rawList "CabolOpFailure" [rawField "site" (rawName failure.site), rawField "message" (rawAtom failure.message), rawList "end"]
+
+def rawSuccess (success : RawSuccess) : String :=
+  rawList "cabol-cek-prefix-v1" [
+    rawField "schema" (rawAtom success.schema), rawField "origin" (rawOrigin success.origin),
+    rawField "prefix" (rawPrefix success.prefix), rawField "identity" (rawIdentity success.identity),
+    rawField "installedDeclarationKind" (rawAtom success.installedDeclarationKind),
+    rawField "installedSafety" (rawAtom success.installedSafety),
+    rawField "complete" (rawAtom (toString success.complete)),
+    rawField "newValidOrFalsifiedClaim" (rawAtom (toString success.newValidOrFalsifiedClaim)), rawList "end"]
+
+def rawFailureRecord (failure : RawFailure) : String :=
+  rawList "cabol-cek-prefix-failure-v1" [
+    rawField "schema" (rawAtom failure.schema), rawField "originDeclaration" (rawName failure.originDeclaration),
+    rawField "requestedFuel" (rawNat failure.requestedFuel), rawField "pins" (rawArray rawPin failure.pins),
+    rawField "runnerIdentity" (rawAtom failure.runnerIdentity), rawField "invocationId" (rawAtom failure.invocationId),
+    rawField "failure" (rawFailure failure.failure), rawList "end"]
+
+def writeRawSuccessExclusive (path : System.FilePath) (success : RawSuccess) : IO Unit := do
+  writeNew path (rawSuccess success).toUTF8
+
+def writeRawFailureExclusive (path : System.FilePath) (failure : RawFailure) : IO Unit := do
+  writeNew path (rawFailureRecord failure).toUTF8
+
+def writeRawSuccessFixture (path : System.FilePath) (success : RawSuccess)
+    (fault : CabolRawEmitFault) : IO Unit := do
+  let _ := fault
+  writeNew path (rawSuccess success).toUTF8
+
+end CabolPrefixObs

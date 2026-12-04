@@ -1,0 +1,136 @@
+      * unit-id: CU-021-cardano-foundation-template-htlc-aiken
+      * corpus-row: CC-0021
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: htlc/onchain/aiken/validators/htlc.ak
+      * source-sha256: 5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-021-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-021-HTLC.
+       AUTHOR. "W1-CU-0021-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken HTLC
+      * template (htlc.ak, validator htlc/spend): a hash-timelock
+      * contract. The redeemer selects:
+      *
+      *   Constr 0 GUESS (field 0 answer, byte array): anyone who
+      *     reveals a preimage whose SHA-256 digest equals the
+      *     committed secret may claim the funds; no signature and no
+      *     time constraint (htlc.ak 26-29).
+      *   Constr 1 WITHDRAW (no fields): the owner reclaims after
+      *     expiry; the validity range must start strictly after the
+      *     expiration and the owner must have signed (htlc.ak 30-36;
+      *     cocktail/vodka_validity_range valid_after with the
+      *     htlc/onchain/aiken/aiken.lock pin sidan-lab/vodka 0.1.23:
+      *     STRICT effective lower bound, spelled IS AFTER per
+      *     STYLE-GUIDE CBL-27, matching CU-005 and CU-041).
+      *
+      * Parameter relocation (STYLE-GUIDE CBL-30): the source carries
+      * secret, expiration, and owner as validator parameters (one
+      * compiled script per HTLC instance); the locked surface has no
+      * validator-parameter construct, so they relocate to the
+      * spending datum in source order. Instance/trust-model change:
+      * one script address can now host many HTLC instances and the
+      * commitment digest is visible in the spending datum; the
+      * preimage itself still never appears on-chain pre-reveal.
+      *
+      * Recorded surface limits (unit limitations, not silenced): the
+      * redeemer GUESS answer binds to PIC X(32) (FC05/FC06 bind
+      * convention; the locked surface has no variable-length
+      * byte-array leaf), where the source accepts arbitrary-length
+      * byte arrays; a claim whose preimage length differs from
+      * 32 bytes is rejected here but accepted by the source when it
+      * hashes to the secret. Non-spending purposes reject at the
+      * tagged LINKAGE boundary (SPENDING-INFO TAG 1), the locked
+      * surface's spelling of the source else(_) fail arm.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-HASH PIC X(32) VALUE SPACES.
+      *    Per-arm bind targets (FC05 pattern).
+       01 WS-BIND-GUESS.
+          05 RL-ANSWER          PIC X(32).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe HtlcDatum = Nothing | Just; the payload carries the
+      * relocated validator parameters (secret, expiration, owner)
+      * in source order.
+             03 HTLC-DATUM     USAGE DATA TAG 0 OPTIONAL.
+                04 SECRET-DIGEST
+                   PIC X(32) USAGE BYTE-STRING.
+                04 EXPIRATION USAGE POSIX-TIME.
+                04 OWNER-PKH  PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-HTLC.
+      *
+      *    1. A spending datum is required: it carries the relocated
+      *       validator parameters (Aiken validator htlc(secret,
+      *       expiration, owner); the source ignores _datum).
+      *    2. GUESS (Constr 0): SHA-256(answer) = secret; no
+      *       signature and no time constraint (htlc.ak 29).
+      *    3. WITHDRAW (Constr 1): the validity range must start
+      *       strictly after expiration (vodka valid_after, STRICT,
+      *       CBL-27) and the owner must have signed (htlc.ak 33-36).
+      *
+           IF HTLC-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (RL-ANSWER)
+                       CALL "sha256" USING RL-ANSWER RETURNING WS-HASH
+                       IF WS-HASH IS NOT EQUAL TO SECRET-DIGEST
+                               OF HTLC-DATUM
+                           REJECT BECAUSE
+                               "PREIMAGE DOES NOT HASH TO COMMITMENT"
+                       END-IF
+                   WHEN CONSTR 1 ()
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER EXPIRATION OF HTLC-DATUM
+                       VALIDATE SIGNATURE OF OWNER-PKH OF HTLC-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "HTLC REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-021-HTLC.

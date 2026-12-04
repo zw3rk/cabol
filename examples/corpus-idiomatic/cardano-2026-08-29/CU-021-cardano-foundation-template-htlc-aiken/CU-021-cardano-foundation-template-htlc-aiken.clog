@@ -1,0 +1,168 @@
+% unit-id: CU-021-cardano-foundation-template-htlc-aiken
+% corpus-row: CC-0021
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: htlc/onchain/aiken/validators/htlc.ak
+% source-sha256: 5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-021-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Hash-timelock contract (source htlc.ak, spend validator): the owner locks
+% funds against a sha2_256 preimage and an expiry (source lines 6-10). The
+% validator carries three parameters baked in at lock time - secret (the
+% sha2_256 commitment digest, ByteArray), expiration (POSIX milliseconds
+% Int), owner (VerificationKeyHash) - as the repo's own drivers state them
+% (htlc/offchain/pycardano/htlc.py:8-11, htlc/offchain/meshjs/htlc.ts:23).
+% The Htlc redeemer is GUESS{answer: ByteArray} = Constr 0 or WITHDRAW =
+% Constr 1 (declaration order, source lines 12-15); any other script
+% purpose fails (source else(_) -> fail, lines 40-42), here the ordinary
+% clause failure of the spending_script head (LD-D1).
+%
+% GUESS (source lines 26-29, r31 rewrite) checks only sha2_256(answer)
+% == secret - no signature, no time fence (pycardano/htlc.py:428). The
+% locked surface now expresses it: redeemer_field_bytes/3 reads the payload
+% (G9b), sha256_eq/2 compares against the relocated digest (G5),
+% selected_guess pins Constr tag 0 and the B1 exact-arity gate
+% not(redeemer_field_value(Redeemer, 1, _)) pins exactly one field
+% (test_locked_claim_preimage idiom). The datum rides opaque with only
+% field 0 read (test_locked_sha256 idiom); the source ignores the datum on
+% this leg (htlc.ak:19).
+%
+% WITHDRAW (source lines 30-36) is fully expressed as one clause:
+% cocktail/vodka_validity_range.valid_after(expiration) and
+% cocktail/vodka_extra_signatories.key_signed(extra_signatories, owner).
+% The time-fence reading is pinned per helper (CLG-16): valid_after is
+% STRICT on the effective lower bound under the sidan-lab/vodka 0.1.23 pin
+% (htlc/onchain/aiken/aiken.toml:19-20), and the repo's own drivers
+% operationalize it as strictly after - "invalidBefore must be strictly
+% past expirationSlot" (meshjs/htlc.ts:222), "validity_start must be
+% strictly after expiration_slot ... validity_start =
+% max(expiration_slot + 1, ...)" (pycardano/htlc.py:503-504).
+% tx_validity_start/2 yields the closed lower bound (LD-D1), so the
+% faithful comparison is From > Expiration, as accepted in CU-041.
+% key_signed is pure list membership and becomes the imported tx_signer/2
+% relation (CLG-06). The source imports valid_before (line 4) but states
+% no upper-bound constraint in either arm; none is added.
+%
+% Parameters (CLG-19.3, ADDENDUM 16 rewrite r32): the source validator is
+% parameterised over secret (ByteArray commitment digest), expiration
+% (Int) and owner (VerificationKeyHash), baked into the script hash per
+% instance (source lines 8-10; htlc/offchain/pycardano/htlc.py:8-11). The
+% r31 datum relocation is retired: secret, expiration, owner are `:- param`
+% deployment relations bound from the battery sidecar (SUB-PARAM-1;
+% deployment configuration, never source literals), so the artifact judges
+% every spend under the deployed instance exactly as the applied script
+% does. The spent datum is the named ignore _Datum in both clause heads:
+% the source ignores its _datum entirely (Option<Data>, htlc.ak:19; the
+% driver locks/refunds with no datum, pycardano/htlc.py:402,510), so no
+% datum shape flips any verdict on either side.
+%
+% Net acceptance relation (CLG-17, r32 rewrite): WITHDRAW and GUESS are
+% exact - every row the source accepts is accepted, every row the source
+% rejects (strict-cast redeemer shapes, wrong preimages, boundary ticks,
+% wrong signers, non-spending purposes, other-instance values) is
+% rejected. No disclosed deltas remain: datum-less, non-Constr-datum and
+% other-instance-datum spends are judged on the redeemer and the deployed
+% parameters alone, as the source judges them. Non-spending purposes
+% reject in both. Tag dispatch over tx_redeemer_constr follows the
+% FC05/FC06 idiom (CLG-08, CLG-09) and is pending-route on the locked
+% surface (accepted-pending-route, A6, CLG-15).
+
+:- module(cu021_cardano_foundation_template_htlc_aiken, [htlc_redeem/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(htlc_redeem/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Instance parameters (CLG-19.3): value producers bound from the
+% deployment sidecar (out - the clauses bind and consume them; no source
+% literals, SUB-PARAM-1). htlc_secret is the sha2_256 commitment digest
+% (ByteArray, string-typed for sha256_eq), htlc_expiration the POSIX
+% deadline, htlc_owner the reclaim key.
+:- param(htlc_secret/1).
+:- argument(htlc_secret/1, 1, string, out).
+:- param(htlc_expiration/1).
+:- argument(htlc_expiration/1, 1, integer, out).
+:- param(htlc_owner/1).
+:- argument(htlc_owner/1, 1, payment_key_hash, out).
+
+% Tag facts for both Htlc constructors in source declaration order: GUESS =
+% Constr 0, WITHDRAW = Constr 1. guess_tag/1 is kept for the fail-closed
+% GUESS leg - no clause selects it (CU-017 deposit_tag precedent). Tag
+% tests consume a tag: in and semidet; the selector produces the redeemer's
+% constructor tag: out and semidet (LD-D3).
+:- predicate(guess_tag/1).
+:- argument(guess_tag/1, 1, integer, in).
+:- determinism(guess_tag/1, semidet).
+:- predicate(withdraw_tag/1).
+:- argument(withdraw_tag/1, 1, integer, in).
+:- determinism(withdraw_tag/1, semidet).
+:- predicate(selected_withdraw/1).
+:- argument(selected_withdraw/1, 1, integer, out).
+:- determinism(selected_withdraw/1, semidet).
+:- predicate(selected_guess/1).
+:- argument(selected_guess/1, 1, integer, out).
+:- determinism(selected_guess/1, semidet).
+
+guess_tag(0).
+withdraw_tag(1).
+
+selected_withdraw(Action) :-
+    tx_redeemer_constr(Action),
+    withdraw_tag(Action).
+
+selected_guess(Action) :-
+    tx_redeemer_constr(Action),
+    guess_tag(Action).
+
+% WITHDRAW - owner reclaim strictly after expiry (source lines 30-36).
+% The head exposes the complete outer V3 path used by this validator; the
+% spent datum is a named ignore (the source ignores it, htlc.ak:19) and
+% the instance values come from the `:- param` deployment relations.
+% Strict redeemer shape (r31 rewrite): the source casts the redeemer to
+% Htlc (htlc.ak:12-15), so WITHDRAW carries no fields - Constr 1 [I 5]
+% fails in the source. The arity gate not(redeemer_field_value(Redeemer,
+% 0, _)) is the attested B1 exact-arity idiom (test_locked_claim_preimage).
+htlc_redeem(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef,
+                        _Datum)
+    )
+) :-
+    selected_withdraw(Action),
+    not(redeemer_field_value(Redeemer, 0, _)),
+    htlc_owner(Owner),
+    tx_signer(TxInfo, Owner),
+    htlc_expiration(Expiration),
+    tx_validity_start(TxInfo, From),
+    From > Expiration.
+
+% GUESS - preimage claim (source lines 26-29, r31 rewrite). The source
+% accepts iff sha2_256(answer) == secret, with no signature or time fence
+% (pycardano/htlc.py:428). The locked surface now reads the payload
+% (redeemer_field_bytes/3, G9b) and compares hashes (sha256_eq/2, G5);
+% selected_guess pins tag 0 and not(redeemer_field_value(Redeemer, 1, _))
+% pins the redeemer to exactly Constr 0 [answer] (B1 exact-arity idiom,
+% test_locked_claim_preimage). The datum rides opaque: the source ignores
+% it on this leg too (htlc.ak:19). A wrong preimage, a non-bytes field,
+% a missing field or an extra field fails fail-closed.
+htlc_redeem(
+    script_context(
+        _TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef,
+                        _Datum)
+    )
+) :-
+    selected_guess(Action),
+    not(redeemer_field_value(Redeemer, 1, _)),
+    redeemer_field_bytes(Redeemer, 0, Answer),
+    htlc_secret(Secret),
+    sha256_eq(Answer, Secret).

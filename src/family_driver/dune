@@ -1,0 +1,24 @@
+(library
+ (name cabol_family_driver)
+ (public_name cabol.family_driver)
+ (wrapped true)
+ (modules driver_d1 driver_d2 driver_d3)
+ (libraries cabol.family_evidence cabol.common unix yojson)
+ ; Compile the shared infrastructure and the generic cores inside the sealed
+ ; facade implementations. Keep their sources and module artifacts out of the
+ ; installed package.
+ (preprocessor_deps driver_common.ml driver_d1_core.ml driver_d2_core.ml driver_d3_core.ml)
+ (preprocess
+  (per_module
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Driver_common = struct'; cat '%{dep:driver_common.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' 'module Driver_d1_core = struct'; cat '%{dep:driver_d1_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    driver_d1)
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Driver_common = struct'; cat '%{dep:driver_common.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' 'module Driver_d2_core = struct'; cat '%{dep:driver_d2_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    driver_d2)
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Driver_common = struct'; cat '%{dep:driver_common.ml}'; printf '\\n%s\\n' 'end'; printf '%s\\n' 'module Driver_d3_core = struct'; cat '%{dep:driver_d3_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    driver_d3))))

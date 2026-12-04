@@ -1,0 +1,42 @@
+battery: /tmp/CU-110.prefail.json
+unit: CU-110-opshin-example-pool-validator  corpus-row: CC-0110
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/pool_validator.py", "note": "fetched at pinned commit 2026-11-24, sha256 match; own-output and datum legs :71-106, arm math :107-128"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExamplePoolValidator
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-110.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x32 (post-opt x28, pre-opt x4); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row arm0-empty                                 expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS empty swap-shaped tx (missing own output with pool NFT :51-56,98); artifact ACCEPTS the bare arm -- fail-open (artifact-shaped Constr redeemer; source redeemer is int 0)
+  default exit=0 tail: ({cpu: 4847970 | mem: 23519})
+  o1 exit=0 tail: ({cpu: 29310329 | mem: 114805})
+row arm1-empty                                 expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS empty deposit-shaped tx (:51-56,98,107-112); artifact ACCEPTS -- fail-open
+  default exit=0 tail: ({cpu: 4996303 | mem: 24120})
+  o1 exit=0 tail: ({cpu: 29694711 | mem: 116407})
+row arm2-empty                                 expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS empty withdraw-shaped tx (:51-56,98,113-118); artifact ACCEPTS -- fail-open
+  default exit=0 tail: ({cpu: 5144636 | mem: 24721})
+  o1 exit=0 tail: ({cpu: 30079093 | mem: 118009})
+row bad-redeemer                               expect=reject default=reject o1=reject OK
+  why: source REJECTS unknown redeemer (:129-130); artifact rejects (no arm)
+row deposit-class                              expect=accept default=accept o1=accept OK
+  why: source ACCEPTS the DepositLiquidity class when the mint-tally minted_lp_tokens + new_minted_lp == out_minted_lp_tokens holds (pool_validator.py:107-112); row carries a well-formed deposit-shaped redeemer with funded outputs standing in for that class (exact math satisfaction off-surface, disclosed); artifact accepts every well-formed redeemer
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row arm0-empty mismatch (default=accept o1=accept)
+  - row arm1-empty mismatch (default=accept o1=accept)
+  - row arm2-empty mismatch (default=accept o1=accept)

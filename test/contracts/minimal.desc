@@ -1,0 +1,22 @@
+INPUT: test/contracts/minimal.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. Minimal.
+ENVIRONMENT DIVISION.
+DATA DIVISION.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+01 REDEEMER-RECORD.
+01 SCRIPT-CONTEXT-RECORD.
+PROCEDURE DIVISION.
+MAIN.
+    REJECT TRANSACTION.
+END CONTRACT Minimal.
+
+OUTPUT: test/contracts/minimal.uplc
+(program 1.0.0
+(error))
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[16,1,14,5,REJECT]                       # REJECT TRANSACTION
+[21,1,1,1,PROGRAM]                       # (program 1.0.0 ... )

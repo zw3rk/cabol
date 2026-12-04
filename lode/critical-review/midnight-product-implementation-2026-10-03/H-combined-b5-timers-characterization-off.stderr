@@ -1,0 +1,3 @@
+info: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-AVAILABILITY] official-direct-zkir is selected. Supported subset: transcript-path circuits proven through proof-server 8.0.3 (Lane S/G4 evidence); legacy-path carve-outs for map inserts and index-access-over-transcript; map membership (MZK-K, upstream-blocked) and R7 unrolled loops (CURRENT-LIMITATIONS §6) stay open.
+error: [MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED] official-direct-zkir was requested but the serializer/key/proof-runner gate chain did not fully pass; CABOL produced no trusted official ZKIR artifacts for this compile.
+Wrote Midnight artifacts /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-combined-b5-timers-characterization-second/output

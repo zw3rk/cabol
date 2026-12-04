@@ -1,0 +1,281 @@
+/ unit-id: CU-088-linked-list
+/ corpus-row: CC-0088
+/ source-repo: Anastasia-Labs/aiken-design-patterns
+/ source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+/ source-path: lib/aiken-design-patterns/linked-list.ak
+/ source-sha256: 987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0088-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Linked list (Anastasia Labs design patterns, linked-list.ak),
+/ translated onto the locked Karda surface (locked FC01 fixture
+/ layer: slash comments and q-shaped bindings). The source is a
+/ pattern LIBRARY, not a validator: it declares no validator entry,
+/ no datum, and no redeemer, so the fixture's four-part validator
+/ skeleton has no counterpart here -- nothing is imported and no
+/ entry is exported. Purpose is recorded spending/minting and is
+/ not swapped: the module's own usage guideline assigns both
+/ consumer purposes, "Implement list spend scripts so structural
+/ spends only use spend_for_adding_or_removing_an_element" (source
+/ line 33) and "Implement the list minting policy so structural
+/ mint/burn branches only succeed through this module's matching
+/ mint helpers" (source lines 36-38); the library fixes neither
+/ endpoint itself, and both are stated here so neither half is
+/ dropped or promoted over the other.
+
+/ Row subject: the whole module is on-chain helper code for consumer
+/ spend scripts and minting policies; no contract-free subject
+/ choice arises (no off-chain tx builder, native script, or wallet
+/ leg exists in the source to prefer or drop).
+
+/ Shape of the source (2022 lines). The module docstring fixes the
+/ pattern (lines 1-92): a linked list stores an unbounded
+/ collection as many UTxOs, each element one UTxO holding some ADA,
+/ exactly one list NFT, and an inline Element datum with a successor
+/ link (lines 4-9); the list NFT policy is the authentication
+/ boundary, and the spend-side gate is explicitly "not a standalone
+/ structural proof" -- the exact transition is proved only in the
+/ paired minting policy (lines 11-20, 38-40). Configuration arrives
+/ as constants the consumer pins: root_key, node_key_prefix, and
+/ node_key_prefix_length (types at lines 125-165, worked consts at
+/ 365-371), which the reader finalizers run_element_with,
+/ run_root_with, and run_node_with close readers over (lines
+/ 407-443). The operation helpers are init (519-565) and deinit
+/ (575-614), insert_ascending and insert_descending (648-691) over
+/ insert_ordered (1808-1906), append_unordered (720-804),
+/ prepend_unordered (829-884), remove (913-1038), fold_from_root
+/ (1067-1165), the spend helpers
+/ spend_for_adding_or_removing_an_element (1193-1198) and
+/ spend_for_updating_elements_data (1216-1314), the info readers
+/ get_element_info, get_root_element_info, get_node_element_info
+/ (1343-1458), and the low-level scanners
+/ validate_singular_authentic_input (1552-1605) and
+/ validate_dual_authentic_inputs (1627-1806) with the shared
+/ insertion precheck common_insertion_validations (1910-2022).
+
+/ Mapping -- what is kept as its contract, not as code. The
+/ scanners walk the complete input list as folds with per-input
+/ early failure (list.foldr state machines at lines 1558 and
+/ 1676-1799, fold state type at 1524-1530), decode raw Values with
+/ builtin.un_map_data, tail_list, and head_list (lines 1498-1508,
+/ 1564-1584, 1700-1740), and pin exact mint/burn quantities through
+/ the imported internal helper is_only_mint_under_policy (import
+/ block lines 98-101; applied at 548-554, 594-600, 979-984,
+/ 1130-1135, 1989-1995): the locked surface has no loops, folds, or
+/ early return (KRD-07), no sanctioned TxInfo view exposes the
+/ input list, the mint value, output values, addresses, or
+/ credentials (KRD-15(5)-(6)), and the internal helpers are not
+/ defined in this file. Element authentication expects a
+/ no-reference-script output of exactly ADA plus one list NFT and
+/ decodes the inline datum as a generic Element (lines 1473-1489),
+/ then dispatches Root versus Node constructors per operation arm
+/ (lines 542, 591, 761-801, 864, 975, 992-1035, 1101, 1123, 1126,
+/ 1253, 1272-1311, 2004): generic types with type parameters have
+/ no constrType spelling (the recorded CU-086 disposition in this
+/ same library and commit), in-policy constructor dispatch is
+/ pre-lock route only (KRD-15(4)), and expect-failure decoding is
+/ unattested. The ordered-insert rules -- root anchor "new <
+/ old_first", node anchor "anchor < new < old_next" (lines 626-627),
+/ enforced by the imported internal key_fits_between with Option
+/ bounds (lines 1850-1855, 1883-1888) -- need Option construction
+/ and comparison plus None-bound dispatch: no Option literal or
+/ constructor application exists on this surface and branching is
+/ not sanctioned (KRD-07). Namespace membership and key extraction
+/ use bytearray.take/drop against the prefix length (lines 783,
+/ 791, 962, 964, 1017, 1024, 1117, 1120, 1298, 1305, 1377, 1381,
+/ 1446, 1447, 1874, 1876, 1984, 1986): no byte-array take, drop,
+/ or concatenation is attested here.
+/ Terminality compares links against None and links name successors
+/ with Some(key) (lines 557, 606, 755, 758, 987, 1142, 1998): no
+/ None/Some spelling exists. The callbacks (root_validator,
+/ additional_validations, info_validations) and the reader aliases
+/ and finalizers are function-valued parameters over generics
+/ (lines 219-354, 407-443): outside the locked set, as in the
+/ CU-084/085/086/087 dispositions for this same repo. init and
+/ deinit (519-565, 575-614) are the one-time mint and the only burn
+/ of the policy-wide singleton root key: their authentication legs
+/ (singleton output, Root decode, exact +1/-1 mint through the
+/ internal helper, link terminality, root_validator callback) fall
+/ under the gaps above, the nonce_validated leg (526) is the
+/ caller's one-time authorization arriving as a Bool parameter --
+/ plumbing with no policy content of its own -- and their root-key
+/ legs (545, 603) are rendered once below. The Lovelace deltas
+/ (lines 958, 1154, 1271, 1980) carry no library policy -- "The
+/ library does not impose an application policy on this delta"
+/ (lines 172-177) -- and are value plumbing into the dropped
+/ callbacks. The docstring's usage guideline and design constraints
+/ (lines 22-92) are prose wiring preconditions, not policy, and are
+/ not translated.
+
+/ The module declares no datum type and no identity literal, so no
+/ datum module exists to import and the KRD-19(3) relocation
+/ default has no constrType record to relocate into. The
+/ configuration constants (root key, node prefix, prefix length)
+/ arrive by parameter exactly as in the source's own reader API
+/ (run_element_with/run_root_with/run_node_with, lines 407-443);
+/ the ledger-derived quantities, links, asset names, addresses,
+/ credentials, and data arrive by parameter -- a recorded relocation
+/ deviation as in CU-084's amounts and the CU-087 sibling unit's
+/ index projections for this repo's multi-utxo-indexer. A
+/ spendingValidator registration would fabricate an entry and a
+/ required-Just datum the source does not have (KRD-15(3)), and the
+/ frozen locked extension list is exactly module, imports:,
+/ constrType, cast, spendingValidator, exportValidator (authority
+/ lines 1266-1270) -- no minting combinator exists under which the
+/ mint half could be stated at all (KRD-15(2)), so the artifact
+/ records the gap and registers no entry.
+
+/ What the locked surface does express is the spend gate decision
+/ and the per-operation continuation identity and rewiring
+/ decisions, rendered as pure Boolean projections over relocated
+/ parameters. Scalar comparisons and the scalar & conjunction over
+/ short per-leg bindings are the attested family idiom (KRD-08,
+/ KRD-11; the CU-087 sibling pinning); each projection returns one
+/ scalar Boolean -- 1b admits the decision, 0b rejects it.
+
+/ structuralSpendGate: spend_for_adding_or_removing_an_element's
+/ whole body (source lines 1193-1198): a structural list spend is
+/ permitted only when at least one token moves under the list NFT
+/ policy -- "not assets.tokens(tx_mint, list_nft_policy_id) is
+/ empty". No sanctioned view exposes the mint value, so the
+/ policy's token quantities arrive by parameter (burn quantities
+/ negative; a token map holds no zero-quantity entries), making
+/ non-empty exactly "at least one non-zero quantity", counted with
+/ the threshold reduction idiom where an empty token set counts
+/ zero and rejects -- the twin of CU-084's rendering of this repo's
+/ tx-level-minter gate. This is the spend-side budget-compromise
+/ gate only: the source itself states it is "not a standalone
+/ structural proof" (lines 38-40, 1177-1181).
+structuralSpendGate:{[quantities]
+  movedCount:+/0<>quantities;
+  gate:movedCount>=1;
+  gate };
+
+/ rootElementMatchesKey: the root-identity decision repeated across
+/ every root arm -- the element's single NFT asset name must equal
+/ the configured root key: init (line 545), deinit (603),
+/ append_unordered's root arm (763), prepend_unordered (867),
+/ remove's root arm (995), fold_from_root (1148),
+/ spend_for_updating_elements_data's root arm (1278),
+/ get_element_info's root arm (1366), get_root_element_info
+/ (1412), and insert_ordered's root arm (1846). 1b: the
+/ authenticated element is this list's root; 0b: it
+/ is not. The node-side dual -- namespace membership via
+/ bytearray.take -- is kept as its contract above (no take).
+rootElementMatchesKey:{[assetName;rootKey]
+  matches:assetName=rootKey;
+  matches };
+
+/ insertionContinuationAdmissible: common_insertion_validations'
+/ continuation checks, shared by insert_ascending,
+/ insert_descending, append_unordered, and prepend_unordered. The
+/ continued anchor output must preserve the spent anchor's full
+/ address (line 1969), NFT asset name (1975), and datum data (1978,
+/ "The default module preserves anchor data"); the new node output
+/ must share the anchor payment credential (1972) and adopt the
+/ anchor's previous successor link (2001, new_node_link ==
+/ anchor_element_link). The shared precheck's remaining legs are
+/ contract above: cont_anchor_element_link == Some(new_node_key)
+/ (1998), the new node's namespace take (1984), and the exact mint
+/ of the new node NFT (1989-1995). 1b admits the (anchor, new
+/ node) rewiring shape; 0b rejects it.
+insertionContinuationAdmissible:{[anchorAddress;contAddress;anchorAssetName;contAssetName;anchorData;contData;anchorCredential;newNodeCredential;newNodeLink;anchorOldLink]
+  addressPreserved:contAddress=anchorAddress;
+  nodeSharesCredential:newNodeCredential=anchorCredential;
+  assetPreserved:contAssetName=anchorAssetName;
+  dataPreserved:contData=anchorData;
+  newNodeAdoptsChain:newNodeLink=anchorOldLink;
+  admissible:addressPreserved&nodeSharesCredential&assetPreserved&dataPreserved&newNodeAdoptsChain;
+  admissible };
+
+/ removalContinuationAdmissible: remove's continuation checks
+/ (lines 970-972): the continued anchor output must preserve the
+/ spent anchor's address, NFT asset name, and datum data, and skip
+/ over the removed node -- cont_anchor_link == removing_node_link
+/ (line 990). Contract above: anchor_link == Some(removing_node_key)
+/ (987), the removed node's namespace take (962), and the exact
+/ burn of the removed node NFT (979-984). 1b admits the removal
+/ shape; 0b rejects it.
+removalContinuationAdmissible:{[anchorAddress;contAddress;anchorAssetName;contAssetName;anchorData;contData;contLink;removedLink]
+  addressPreserved:contAddress=anchorAddress;
+  assetPreserved:contAssetName=anchorAssetName;
+  dataPreserved:contData=anchorData;
+  skipsRemovedNode:contLink=removedLink;
+  admissible:addressPreserved&assetPreserved&dataPreserved&skipsRemovedNode;
+  admissible };
+
+/ foldContinuationAdmissible: fold_from_root's continuation checks
+/ (lines 1138-1145): the continued root output must preserve the
+/ root address and NFT asset name and adopt the folded node's old
+/ link (cont_anchor_root_link == folding_node_link, line 1145).
+/ Fold deliberately changes the root datum -- the folded node's
+/ payload moves into the continued root data (lines 1126, 1161) --
+/ so no data-preservation leg exists here. Contract above: the Some
+/ link naming (1142), the folded node's namespace take (1117), the
+/ exact burn (1130-1135), and the root key (1148, rendered once as
+/ rootElementMatchesKey). 1b admits the fold shape; 0b rejects it.
+foldContinuationAdmissible:{[rootAddress;contAddress;rootAssetName;contAssetName;contLink;foldedLink]
+  addressPreserved:contAddress=rootAddress;
+  assetPreserved:contAssetName=rootAssetName;
+  adoptsFoldedLink:contLink=foldedLink;
+  admissible:addressPreserved&assetPreserved&adoptsFoldedLink;
+  admissible };
+
+/ updateContinuationAdmissible: spend_for_updating_elements_data's
+/ continuation checks (lines 1267-1269): a non-structural element
+/ update must preserve the address, the NFT asset name, and the
+/ link; only the Lovelace quantity and the datum data may change,
+/ and exactly those two are what the dropped UpdateValidation
+/ callback decides (lines 346-354). The one_to_one call's no-mint
+/ precondition is rendered below as updateExcludesStructuralMint.
+/ Contract above: the singular-utxo-indexer one_to_one call itself
+/ (import :102, call :1231; indexer machinery rendered by the
+/ CU-087 sibling unit), the generic Element decode (1253), and the
+/ root/node arm dispatch (1272-1311). 1b admits the update shape;
+/ 0b rejects it.
+updateContinuationAdmissible:{[elemAddress;contAddress;elemAssetName;contAssetName;elemLink;contLink]
+  addressPreserved:contAddress=elemAddress;
+  assetPreserved:contAssetName=elemAssetName;
+  linkPreserved:contLink=elemLink;
+  admissible:addressPreserved&assetPreserved&linkPreserved;
+  admissible };
+
+/ updateExcludesStructuralMint: the update path's no-mint
+/ precondition, the exact dual of structuralSpendGate above.
+/ spend_for_updating_elements_data's contract opens "No list-policy
+/ mint/burn is allowed" (source line 1202), enforced in-file by
+/ dict.is_empty(tx_mint |> assets.tokens(list_nft_policy_id))
+/ computed at line 1237 and passed as the
+/ double_satisfaction_prevented Bool that
+/ singular_utxo_indexer.one_to_one requires True. No sanctioned
+/ view exposes the mint value, so the policy's token quantities
+/ arrive by parameter exactly as for structuralSpendGate (burn
+/ quantities negative; a token map holds no zero-quantity entries),
+/ making the empty mint exactly "zero non-zero quantities" --
+/ counted with the same threshold reduction idiom and compared
+/ against zero. 1b: no token moves under the list policy; 0b: the
+/ update carries a structural mint or burn.
+updateExcludesStructuralMint:{[quantities]
+  movedCount:+/0<>quantities;
+  noneMoved:0=movedCount;
+  noneMoved };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ admits nothing on-chain -- it accepts nothing and rejects
+/ nothing. Against the source module (library functions, no
+/ validator of its own) the relation is neither weaker nor stronger
+/ as a policy: the source's checks live only inside consumer spend
+/ scripts and minting policies built on these helpers, every
+/ decision leg with policy content that the locked surface can
+/ spell is rendered above rather than dropped, and the omissions
+/ are library machinery and inexpressible legs (the input-list
+/ scanners, raw Value decoding, exact mint/burn quantities in an
+/ internal helper, generic datums and constructor dispatch, Option
+/ naming and terminality, byte-array take/drop namespace
+/ membership, Option-bound key ordering, callbacks) -- never a
+/ weaker surrogate that accepts a transition the source would
+/ reject.

@@ -1,0 +1,19 @@
+' Control twin for capability probe ABA-20/recursion (lane 99 r32 B7).
+' The probe with a non-recursive FUNCTION body and call: named
+' functions exist on the locked surface, so this twin MUST COMPILE.
+' If it refuses, the recursion probe result is inconclusive (a side
+' reason, not recursion).
+CONTRACT ProbeRecursion
+TARGET PlutusV3
+FUNCTION Loop(n AS Int) AS Int
+    RETURN n
+END FUNCTION
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    IF Loop(0) = 1 THEN
+        REJECT "no"
+    ELSE
+        REJECT "no"
+    END IF
+END VALIDATOR
+END CONTRACT

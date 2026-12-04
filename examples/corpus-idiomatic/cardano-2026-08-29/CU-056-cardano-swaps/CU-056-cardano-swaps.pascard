@@ -1,0 +1,151 @@
+(**
+   unit-id: CU-056-cardano-swaps
+   corpus-row: CC-0056
+   source-repo: fallen-icarus/cardano-swaps
+   source-commit: 5657d09c2f85dec74b28f57ec6e71cfd283620e9
+   source-path: aiken/validators/two_way_swap.ak
+   source-sha256: f3e6965eb4817d44d2ba2055c4f5d5c4e7c5344f9fa22f5374b1edcbf553c9f8
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0056-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Cardano Swaps two-way swap (fallen-icarus, Aiken) under the locked
+   PasCard surface, spending purpose, shell 2 of style-guide PAS-17
+   (params before purpose, no era clause; the CU-050/CU-095 dispatch
+   arrangement). The pinned source file carries two validators: the
+   swap_script spend validator (two_way_swap.ak:18-198), a four-arm
+   redeemer state machine over datum SwapDatum
+   (lib/cardano_swaps/two_way_swap/types.ak:5-20), and the
+   dapp_hash-parameterized beacon_script (two_way_swap.ak:200-303)
+   with three script purposes: publish/certifying, register-only
+   (two_way_swap.ak:201-209), minting, beacon issuance
+   (two_way_swap.ak:212-253), and withdraw/rewarding, in-place beacon
+   updates (two_way_swap.ak:256-302). One program per file (PAS-01)
+   and one purpose clause (PAS-17) force a single-purpose artifact:
+   this artifact keeps the swap_script spending leg, the exchange
+   state machine and the row's DeFi subject, and leaves the whole
+   beacon_script unmapped as the disclosed dropped alternative
+   (CU-050/CU-113 wording); certifying and rewarding are additionally
+   unexercised purposes on this surface (PAS-15(13)).
+
+   Redeemer ABI: type SwapAction = (SpendWithMint, SpendWithStake,
+   TakeAsset1, TakeAsset2) preserves the source declaration order
+   (two_way_swap/types.ak:22-27) - SpendWithMint binds Constr 0, SpendWithStake
+   Constr 1, TakeAsset1 Constr 2, TakeAsset2 Constr 3 (PAS-18); the
+   exhaustive case mirrors the source's total `when redeemer is`
+   dispatch (two_way_swap.ak:20-196; no else arm, PAS-06).
+
+   Recorded capability gaps, not silences: every arm's policy is
+   wholly below the expressive subset, so each branch is the dead
+   branch with bare accept (the CU-005/CU-095 pattern; PAS-19(c)
+   documented fail-open, posture set by senior review).
+   SpendWithMint demands the spent input address's staking-credential
+   approval (two_way_swap.ak:31-34) - the staking pubkey among
+   extra_signatories or the staking script among the withdrawals
+   (lib/cardano_swaps/common/utils.ak:36-59) - and the beacon
+   policy's execution as a minting policy, a non-empty token map
+   under the datum's beacon_id in the mint value (two_way_swap.ak:37-40,
+   common/utils.ak:71-76); SpendWithStake swaps the second leg for
+   the beacon script appearing as a withdrawal credential
+   (two_way_swap.ak:59-62, common/utils.ak:78-86). No address,
+   credential, withdrawal, or mint-value access exists on this
+   surface (PAS-15(10)/(12); PAS-11 forbids invented mint
+   accessors); the staking key hash is runtime-derived from the
+   input address, not a datum field or const, so SignedBy cannot
+   reach it; and MintsExactlyOne would fabricate a quantity
+   condition the source never states (CU-104 wording).
+   TakeAsset1/TakeAsset2 demand utils.valid_swap
+   (two_way_swap.ak:110-128/176-194): the corresponding-output
+   search, an output at the same address whose inline datum equals
+   the input's except prev_input == Some(input_ref)
+   (lib/cardano_swaps/two_way_swap/utils.ak:401-477; datum
+   construction via InlineDatum two_way_swap/utils.ak:500-514), the
+   per-UTxO beacon and extraneous-asset value scan
+   (two_way_swap/utils.ak:79-212), the rational price
+   inequality offer_taken * price.numerator <= ask_given *
+   price.denominator, the ask-not-taken and ada-only-deposited flux
+   checks (two_way_swap/utils.ak:563-591), and the expiration fence
+   invalid-hereafter <= expiration (two_way_swap/utils.ak:517-522). Output
+   iteration, recursion, Value operations, arithmetic, Option and
+   datum construction, address equality, and any upper-bound
+   validity predicate are all absent (PAS-15(5)/(6)/(7)/(8)/(11)/(12);
+   no upper-bound Validity predicate is evidenced anywhere on this
+   surface, PAS-10 - CU-050 wording); the Aiken trace strings are
+   dropped with the reject channel (PAS-07).
+
+   Datum SwapDatum beacon_id pair_beacon asset1_id asset1_name
+   asset1_beacon asset2_id asset2_name asset2_beacon asset1_price
+   asset2_price prev_input expiration PolicyId AssetName Rational
+   Option OutputReference Int
+   (two_way_swap/types.ak:5-20, common/types.ak:11-14; All twelve
+   SwapDatum fields
+   are typed outside the evidenced {PaymentKeyHash, Integer} set.
+   PAS-15(10)) -
+   and none feeds an expressible guard (the prices' only
+   comparison-shaped use, the >0 checks, lives in the unmapped
+   beacon_destination_check path: trace_if_false asset1_price_
+   asset2_price_ denominator numerator, two_way_swap/utils.ak:291-313),
+   so no datum
+   record is declared and nothing is fabricated (PAS-21(3); CU-104/
+   CU-113 wording). The source's expect Some(SwapDatum) binding in
+   every arm (two_way_swap.ak:28/50/94-107/160-173) rejects missing
+   or malformed datums; that rejection is not carried. The
+   beacon_script's dapp_hash: ScriptHash parameter has no
+   script-parameter form and feeds only dropped legs - recorded
+   here, not instantiated (CU-047 precedent). The 1-minute
+   expiration-interval discipline (two_way_swap/utils.ak:256-262, expir % 60000
+   == 0) sits in the same unmapped path. The source pins no signer,
+   deadline, or amount literal; none is added.
+
+   Net acceptance relation vs the source, on the artifact's redeemer
+   ABI: strictly weaker on the spending subject - every
+   source-accepted spending transaction is accepted (all four arms
+   add no constraint) and source-rejected transactions pass here:
+   swaps at any price, without a corresponding swap output, without
+   staking-credential approval, or without beacon-script execution,
+   and spends with a missing or malformed datum. Non-spending
+   invocations of swap_script never reach a purpose-spending
+   program; the beacon_script's three legs are neither accepted nor
+   rejected by this artifact. The source has no lower-bound validity
+   constraint and none is added.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): all four swap arms accept unconditionally (fail-open on guarded paths: staking approval + beacon execution + valid_swap terms). The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(SwapStakingMintApproved / SwapStakingStakeApproved / SwapTakeAsset1Valid / SwapTakeAsset2Valid) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
+   in CU-056.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-056.json (refusal) + CU-056.prefail.json (conversion evidence).
+*)
+program CardanoSwaps;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SwapStakingMintApproved(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(SwapStakingStakeApproved(ctx.TxInfo));
+      accept;
+    constr 2:
+      require(SwapTakeAsset1Valid(ctx.TxInfo));
+      accept;
+    constr 3:
+      require(SwapTakeAsset2Valid(ctx.TxInfo));
+      accept;
+  end;
+end.

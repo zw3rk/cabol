@@ -1,0 +1,363 @@
+{
+  "format": "cabol-midnight-independent-local-outcome-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewedCommit": "865ffbd99ea9a70120b731015843c5ab4adb9c59",
+  "reviewedFixCommits": [
+    "3be2e5787cc8451443cd81cc8bf812b3ad0803be",
+    "f07ae48c6388bda0f7c3d410b7b4134fd7ed8372"
+  ],
+  "reviewer": {
+    "agent": "/root/review_local_outcome",
+    "model": "gpt-6-astra",
+    "reasoningEffort": "xhigh",
+    "context": "fork_turns none; fresh independent review, no author overlap",
+    "provenance": "Model, reasoning effort, fresh context and independent worktree were explicitly confirmed by controller dispatch message; not self-detected. No nested agents or provider fallback."
+  },
+  "verdict": "ACCEPT",
+  "releaseAcceptance": false,
+  "findings": [],
+  "summary": "INTEGRATION-02 is resolved at the reviewed source pin. Local rejection/environment/cancellation provenance remains distinct from observed chain failure across later-process status and repeated resume. Actual pinned SDK fresh-query transport errors return ENVIRONMENT/4, genuine Compact assertions return REJECT/5, and unknown errors stay conservative. The bridge accepts the documented local result exits. Offline validation passed 93 Node tests and 16 prebuilt bridge tests, with no skips, plus a paired failure-identity probe.",
+  "scope": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-outcome-20261003",
+    "branch": "midnight/product-review-outcome-20261003",
+    "authorityRead": [
+      "User-supplied AGENTS.md global/project instructions",
+      "CLAUDE.md",
+      "lode/midnight-product-work-orders/D-local-outcome.json",
+      "lode/midnight-product-work-orders/D-local-outcome-result.json",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md (runtime bridge/submission contract)",
+      "lode/STATE.md (current Midnight product section)",
+      "test/midnight_product/fixtures/protocol-v1.json",
+      "Controller absolute REVIEW-INTEGRATION-1.json, finding INTEGRATION-02"
+    ],
+    "contextFiles": "No additional CONTEXT.md or nested AGENTS.md/CLAUDE.md found in scoped runtime/test/src/lode paths or checked ancestry.",
+    "method": "Read exact fix diffs, surrounding transaction/journal/reconciliation/call/bridge code, actual SDK error definitions/wrapping code and regression tests. All 24 source/test/authority pins below equal git HEAD. The runtime fix files are unchanged between 3be2e5787 and reviewed HEAD. Ran serialized bounded offline tests against source, explicit immutable fs-ext/SDK dependencies, and public synthetic or legacy fixtures.",
+    "testsApproval": "The controller assignment records explicit user approval for the five exact existing-test changes in f07ae48c6. Review confirms the changes are three synthetic local-rejection errors replaced with fail('REJECT') and two ambiguous/unsent exits changed 6 to 4. No no-proof, no-send, private-state, reservation or deadline assertion was removed or weakened.",
+    "writing": "Only this review JSON is written in the worktree. No source/test edits, commit or push. Tests and the one inline probe used disposable synthetic state; bridge OUnit output was confined to a removed temporary directory."
+  },
+  "resolution": [
+    {
+      "requirement": "Durable local provenance and stable exits",
+      "evidence": [
+        "runtime/midnight/transactions.mjs:144",
+        "runtime/midnight/journal.mjs:147",
+        "runtime/midnight/journal.mjs:297",
+        "runtime/midnight/deploy.mjs:89",
+        "runtime/midnight/reconcile.mjs:20",
+        "test/midnight_product/runtime/local-outcome.test.mjs"
+      ],
+      "result": "PASS",
+      "detail": "Unsent errors reconcile with an allowlisted localOutcome and no fabricated receipt; unsent prepared/signed resume records cancelled. Later-process status plus two resumes preserve the exact result without private/public provider creation. REJECT remains 5; environment, raw transport, unknown and local CHAIN-shaped errors remain 4; revision stays 7. Unsent reservations are released."
+    },
+    {
+      "requirement": "Actual SDK transport versus assertion classification",
+      "evidence": [
+        "runtime/midnight/config.mjs:38",
+        "test/midnight_product/runtime/sdk-local-outcome.test.mjs",
+        "compact-runtime 0.16.0/dist/error.js",
+        "midnight-js-contracts 4.0.4/dist/index.mjs:575",
+        "midnight-js-contracts 4.0.4/dist/index.mjs:956"
+      ],
+      "result": "PASS",
+      "detail": "Real prepareSdkCall composition rejects a fresh public-state query with ENVIRONMENT/4; actual CLEAR-MESSAGE contract assertion has Error -> ContractRuntimeError -> CompactError and yields REJECT/5. Actual accepted POST-MESSAGE is a paired preparation control. Failure cases have one query, zero proof/submission/private commit and no recovery stage. CompactError type failures, forged names/messages, and post-preparation Compact assertions map conservatively to 4. Only the actual class plus fixed assertion prefix qualifies the SDK assertion path."
+    },
+    {
+      "requirement": "Observed chain outcomes and conservative old records",
+      "evidence": [
+        "runtime/midnight/transactions.mjs:197",
+        "runtime/midnight/deploy.mjs:94",
+        "test/midnight_product/runtime/local-outcome.test.mjs",
+        "review paired failure-identity probe"
+      ],
+      "result": "PASS",
+      "detail": "A matching definitive watched failure remains 6; success remains 0 and commits once. The watch call is bound to the persisted submission txId; a returned explicit differing txId yields unknown, retains reservations and cannot commit. When the bound watch omits its redundant txId, the receipt retains the already queried operation txId. Legacy failure receipts without matching txId provenance return 4, including signed records. This does not reconstruct lost provenance."
+    },
+    {
+      "requirement": "Recovery, private state and no resubmission",
+      "evidence": [
+        "test/midnight_product/runtime/runtime.test.mjs",
+        "test/midnight_product/runtime/crash.test.mjs",
+        "test/midnight_product/deploy/deploy.test.mjs",
+        "test/midnight_product/contract-ops/operations.test.mjs"
+      ],
+      "result": "PASS",
+      "detail": "Existing paired guards pass for reservation concurrency, encrypted recovery and bootstrap, CAS and idempotent application, pending/unknown/partial barriers, post-send uncertainty, restart reconciliation and repeated resume without send. Crash checks pass at all eight journal boundaries plus dead lock-owner recovery. Neither private-state implementation nor observe-only resume submission surface changed."
+    },
+    {
+      "requirement": "Protocol v1 optional field and OCaml exit propagation",
+      "evidence": [
+        "test/midnight_product/fixtures/protocol-v1.json",
+        "src/midnight_product_bridge.ml:47",
+        "test/midnight_product/cli/test_product_bridge.ml:70"
+      ],
+      "result": "PASS",
+      "detail": "Version remains 1; required journal fields are unchanged and localOutcome is optional. Status/resume permit documented result exits 0 through 7 while preserving process-exit equality and operation-id binding. Other operations retain their existing successful-envelope exit set. New negative controls reject out-of-range and mismatched exits; all 16 bridge tests pass against source-matched prebuilt binary."
+    }
+  ],
+  "checks": [
+    {
+      "name": "local-outcome, actual SDK composition and existing crash guards",
+      "command": "env -i PATH=/usr/bin:/bin CABOL_TEST_LOCK_MODULE=/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/fs-ext/fs-ext.js CABOL_MIDNIGHT_SDK_ROOT=/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight CABOL_MIDNIGHT_BOARD_BUNDLE=/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 180 /nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 --test-timeout=60000 test/midnight_product/runtime/local-outcome.test.mjs test/midnight_product/runtime/sdk-local-outcome.test.mjs test/midnight_product/runtime/crash.test.mjs",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-outcome-20261003",
+      "timeoutSeconds": 180,
+      "nodeTestTimeoutMs": 60000,
+      "testConcurrency": 1,
+      "exitCode": 0,
+      "pass": 24,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 26070.366,
+      "rawOutput": "✔ SIGKILL at prepared preserves the operation and safe resume (937.414834ms)\n✔ SIGKILL at signed preserves the operation and safe resume (1106.484333ms)\n✔ SIGKILL at submitting preserves the operation and safe resume (1053.184417ms)\n✔ SIGKILL at pending preserves the operation and safe resume (1116.05575ms)\n✔ SIGKILL at unknown preserves the operation and safe resume (1485.156292ms)\n✔ SIGKILL at confirmed-success preserves the operation and safe resume (1432.854958ms)\n✔ SIGKILL at confirmed-failure preserves the operation and safe resume (1192.469667ms)\n✔ SIGKILL at reconciled preserves the operation and safe resume (1678.352042ms)\n✔ dead process lock owner cannot leave a permanent write lock (281.385ms)\n✔ contract rejection remains local across later-process status and repeated resume (1169.902167ms)\n✔ environment failure remains local across later-process status and repeated resume (925.956042ms)\n✔ transport failure remains local across later-process status and repeated resume (1140.213708ms)\n✔ unknown error remains local across later-process status and repeated resume (1030.761792ms)\n✔ local chain-shaped error remains local across later-process status and repeated resume (720.801292ms)\n✔ resume cancels unsent prepared idempotently without a chain receipt (709.220875ms)\n✔ resume cancels unsent signed idempotently without a chain receipt (996.951875ms)\n✔ observed chain failure retains definitive outcome (764.021708ms)\n✔ observed chain success retains definitive outcome (1238.14025ms)\n✔ legacy failure without observed transaction identity is not asserted to be on-chain (0.444958ms)\n✔ pre-send balance failure releases staged operation and does not commit or send (384.781875ms)\n✔ revision conflict remains revision conflict across resume without submission (960.513084ms)\n✔ local provenance is allowlisted and cannot mutate into chain failure (221.205458ms)\n✔ post-send uncertainty cannot be replaced with a local outcome or resubmitted (446.936833ms)\n✔ pinned SDK distinguishes fresh-query transport, genuine contract assertion and accepted circuit (4142.7255ms)\nℹ tests 24\nℹ suites 0\nℹ pass 24\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 26070.366\n",
+      "rawOutputSha256": "c46b43f114c1c11b32fa563ab43f642bf4d592bb14e1512495aa491952ea51a1"
+    },
+    {
+      "name": "existing runtime, deployment and contract-operation guards including five approved corrections",
+      "command": "env -i PATH=/usr/bin:/bin CABOL_TEST_LOCK_MODULE=/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/fs-ext/fs-ext.js /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 180 /nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --import ./test/midnight_product/runtime/test-lock-loader.mjs --test --test-concurrency=1 --test-timeout=60000 test/midnight_product/runtime/runtime.test.mjs test/midnight_product/deploy/deploy.test.mjs test/midnight_product/contract-ops/operations.test.mjs",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-outcome-20261003",
+      "timeoutSeconds": 180,
+      "nodeTestTimeoutMs": 60000,
+      "testConcurrency": 1,
+      "exitCode": 0,
+      "pass": 69,
+      "fail": 0,
+      "skipped": 0,
+      "durationMs": 27547.015584,
+      "rawOutput": "✔ scalar call preserves all scalar types, commits only after success, and reuses saved identity (1022.762542ms)\n✔ call failure does not commit private state (631.115917ms)\n✔ call pending does not commit private state (1004.715458ms)\n✔ call partial does not commit private state (739.212125ms)\n✔ reject unknown before private providers (89.763458ms)\n✔ reject pure before private providers (70.929958ms)\n✔ reject witness-runtime before private providers (45.94325ms)\n✔ reject unsupported before private providers (36.415792ms)\n✔ reject count before private providers (97.805583ms)\n✔ reject type before private providers (35.275375ms)\n✔ reject raw-string before private providers (64.282458ms)\n✔ reject network before private providers (17.274333ms)\n✔ reject digest before private providers (57.893959ms)\n✔ reject keys before private providers (62.960209ms)\n✔ reject missing-package before private providers (60.183916ms)\n✔ read returns complete typed public ledger and describe is offline without profile (87.364375ms)\n✔ deployed verifier check uses exact emitted names and public SDK check (97.985375ms)\n✔ dry proof records opaque public evidence and encrypted input/proofs; application state is untouched (192.227834ms)\n✔ dry empty cannot attest success (78.108333ms)\n✔ dry no-calls cannot attest success (83.579916ms)\n✔ dry replay cannot attest success (36.386ms)\n✔ dry proof cannot attest success (41.365333ms)\n✔ dry verification cannot attest success (127.346875ms)\n✔ state-changing real witness is isolated and its actual replay state remains encrypted (123.208167ms)\n✔ only an isolated constructor with one deploy and zero proof-bearing actions may erase proofs (1.181875ms)\n✔ ambiguous emitted aliases are refused before wallet even with an injected loader (99.000542ms)\n✔ a different wallet account cannot open the saved contract private store (59.916375ms)\n✔ public read excludes working, linkage and witness declarations even if a decoder exposes them (55.8195ms)\n✔ external scalar attaches after identity check, commits only on chain success and reconnects later (1571.814042ms)\n✔ external mismatched-key rejects before wallet and attachment (78.222125ms)\n✔ external missing-witness-config rejects before wallet and attachment (48.679291ms)\n✔ explicit witness bootstrap survives local rejection without changing application state (1084.210625ms)\n✔ attached pending preserves bootstrap, blocks writes and reconciles exactly once (918.298458ms)\n✔ attached lost-ack preserves bootstrap, blocks writes and reconciles exactly once (1084.047209ms)\n✔ attachment survives interruption before bootstrap and does not overwrite a different account (504.463792ms)\n✔ interruption after encrypted bootstrap reuses the configured secret without advancing application revision (818.2125ms)\n✔ concurrent external first use selects one durable account binding and one bootstrap (605.890083ms)\n✔ a corrupt registry record is not mistaken for an absent external binding (70.832292ms)\n✔ dry proof attestation retains the public devnet profile label (65.658291ms)\n✔ deployment persists before send and registers complete success; status is public-only (885.32475ms)\n✔ reject tamper before wallet and witnesses (38.990667ms)\n✔ reject missing-key before wallet and witnesses (62.087542ms)\n✔ reject pure before wallet and witnesses (17.489792ms)\n✔ reject network before wallet and witnesses (15.043458ms)\n✔ reject profile before wallet and witnesses (32.514625ms)\n✔ chain failure retains correct result and barriers (587.774667ms)\n✔ chain pending retains correct result and barriers (760.969166ms)\n✔ chain partial retains correct result and barriers (602.477833ms)\n✔ insufficient DUST aborts before send and closes wallet with a redacted error (591.765541ms)\n✔ lost acknowledgement resumes from cached recovery after original deletion, never resends (1574.786791ms)\n✔ interruption before registry save resumes idempotently (1773.3865ms)\n✔ interruption after registry save resumes idempotently (1477.1795ms)\n✔ pinned SDK preparation uses initializer, verifier assets and private constructor output (0.866458ms)\n✔ a missing or expired transaction stays unknown across bounded resumes (1519.551042ms)\n✔ partial outcome cannot commit state or signing authority on repeated resume (412.411042ms)\n✔ resume refuses another network before public or private providers (397.840958ms)\n✔ conflicting stored signing authority is never overwritten (695.507584ms)\n✔ interrupted unsent preparation is cancelled by resume without submit or observation (213.328375ms)\n✔ resume releases a reconciled journal barrier left by an interrupted release (89.330875ms)\n✔ deployment uses supplied bound proof assets without a path provider (819.920958ms)\n✔ deployment rejects malformed bound proof assets without a path provider (149.608792ms)\n✔ durable reservation blocks another process-shaped invocation and pending release (125.199459ms)\n✔ private state CAS is atomic and operation application is idempotent (42.852042ms)\n✔ send timeout retains barrier, restart reconciliation commits once and never sends (608.576292ms)\n✔ local rejection contacts no prover, and partial success retains reservations (237.067125ms)\n✔ redaction never forwards arbitrary provider diagnostics (0.472167ms)\n✔ parallel reservations allow exactly one writer (288.499083ms)\n✔ success-save interruption remains reserved and repeated resume repairs the hook (502.816792ms)\n✔ mismatched chain identity never commits private state (82.367417ms)\nℹ tests 69\nℹ suites 0\nℹ pass 69\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 27547.015584\n",
+      "rawOutputSha256": "2dc26dd89ffa49caa1620260f61371cace067c8c392b5067d9f0f7d95315a377"
+    },
+    {
+      "name": "prebuilt OCaml bridge with seven source-mirror comparisons and before/after executable SHA check",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 180 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 - <<'PY'\nimport subprocess,tempfile,hashlib\nfrom pathlib import Path\nroot=Path('/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003')\nexe=root/'_build/default/test/midnight_product/cli/test_product_bridge.exe'\nexpected='6112e5a09cbd013f67c0db57d8b4d6f843c320ba19972d2b93b4805d9e285314'\nassert hashlib.sha256(exe.read_bytes()).hexdigest()==expected\npairs=[('src/midnight_product_bridge.ml','test/midnight_product/cli/midnight_product_bridge.ml'),('src/midnight_product_bridge.mli','test/midnight_product/cli/midnight_product_bridge.mli'),('src/midnight_product_json.ml','test/midnight_product/cli/midnight_product_json.ml'),('src/midnight_product_json.mli','test/midnight_product/cli/midnight_product_json.mli'),('test/midnight_product/cli/test_product_bridge.ml','test/midnight_product/cli/test_product_bridge.ml'),('src/midnight/direct_toolchain.ml','src/midnight/direct_toolchain.ml'),('src/midnight/direct_toolchain.mli','src/midnight/direct_toolchain.mli')]\nfor source,mirror in pairs: assert Path(source).read_bytes()==(root/'_build/default'/mirror).read_bytes(),source\nwith tempfile.TemporaryDirectory(prefix='cabol-outcome-bridge-') as directory:\n result=subprocess.run([str(exe),'-runner','sequential'],cwd=directory,env={'PATH':'/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/usr/bin:/bin'},capture_output=True,text=True,timeout=30)\n print(result.stdout,end='');print(result.stderr,end='')\n assert hashlib.sha256(exe.read_bytes()).hexdigest()==expected\n raise SystemExit(result.returncode)\nPY",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-outcome-20261003",
+      "timeoutSeconds": 180,
+      "childTimeoutSeconds": 30,
+      "runner": "sequential",
+      "exitCode": 0,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0,
+      "durationSeconds": 1.8,
+      "rawOutput": "................\nRan: 16 tests in: 1.80 seconds.\nOK\n",
+      "rawOutputSha256": "e88eb44d112f3a071441b1584ee4f4cb24c6f593ea275f4e6b4bb1c7b571a7e6"
+    },
+    {
+      "name": "paired mismatched/matched chain failure identity, reservation and zero-commit controls",
+      "command": "env -i PATH=/usr/bin:/bin CABOL_TEST_LOCK_MODULE=/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/fs-ext/fs-ext.js /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 180 /nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --import ./test/midnight_product/runtime/test-lock-loader.mjs --input-type=module <<'NODE'\nimport assert from 'node:assert/strict';\nimport { mkdtemp,rm } from 'node:fs/promises';\nimport { join } from 'node:path';\nimport { tmpdir } from 'node:os';\nimport { createOperation,updateOperation } from './runtime/midnight/journal.mjs';\nimport { reconcileOperation } from './runtime/midnight/transactions.mjs';\nimport { operationResult } from './runtime/midnight/deploy.mjs';\nconst stateDirectory=await mkdtemp(join(tmpdir(),'cabol-review-failure-'));\ntry {\n const operation={kind:'call',operationId:'review-failure',networkId:'preprod',accountId:'public-fixture-account',contractAddress:'a'.repeat(64),privateStateId:'public-fixture-state',packageDigest:'b'.repeat(64),expectedStateRevision:0};\n const txId='c'.repeat(64);\n const opts={stateDirectory,operationId:operation.operationId,deadlineEpochMs:Date.now()+10000,privateStore:{networkId:operation.networkId,accountId:operation.accountId,commitOperation:async()=>assert.fail('failed chain must not commit')}};\n await createOperation({stateDirectory,operation});\n await updateOperation({...opts,patch:{phase:'signed',txId}});\n await updateOperation({...opts,patch:{phase:'submitting'}});\n const mismatched=await reconcileOperation({...opts,watch:async()=>({status:'failure',txId:'d'.repeat(64)})});\n assert.equal(mismatched.phase,'unknown');assert.equal(operationResult({operation:mismatched}).exitCode,7);\n await assert.rejects(createOperation({stateDirectory,operation:{...operation,operationId:'blocked'}}),{exitCode:7});\n const matched=await reconcileOperation({...opts,watch:async({txId:requested})=>{assert.equal(requested,txId);return{status:'failure',txId};}});\n assert.equal(matched.phase,'reconciled');assert.equal(operationResult({operation:matched}).exitCode,6);\n assert.equal(matched.localOutcome,undefined);\n await createOperation({stateDirectory,operation:{...operation,operationId:'released'}});\n console.log(JSON.stringify({mismatchedFailureExit:7,reservationRetained:true,matchingFailureExit:6,reservationReleased:true,privateCommits:0,submissions:0}));\n} finally { await rm(stateDirectory,{recursive:true,force:true}); }\nNODE",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-outcome-20261003",
+      "timeoutSeconds": 180,
+      "operationDeadlineMs": 10000,
+      "exitCode": 0,
+      "rawOutput": "{\"mismatchedFailureExit\":7,\"reservationRetained\":true,\"matchingFailureExit\":6,\"reservationReleased\":true,\"privateCommits\":0,\"submissions\":0}\n",
+      "rawOutputSha256": "2fbe4cdb68b68f48aa5349240c1b1738c384eae24138c6c2f9a9747df08ddcf0"
+    },
+    {
+      "name": "static diff hygiene",
+      "command": "git diff --check",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-outcome-20261003",
+      "exitCode": 0,
+      "rawOutput": "",
+      "rawOutputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "pins": {
+    "sourcePins": [
+      {
+        "path": "runtime/midnight/config.mjs",
+        "sha256": "d6abce05d0eabe38fda622b3da4114273e660d8356479dbd2788ce7e545530d2",
+        "equalsHead": true
+      },
+      {
+        "path": "runtime/midnight/journal.mjs",
+        "sha256": "ccbd6253a7ee1eb5136075aab670d6bfc421e5576db0c7d4b77023fa30bf418a",
+        "equalsHead": true
+      },
+      {
+        "path": "runtime/midnight/transactions.mjs",
+        "sha256": "e527d9f66ee9c620e867c5369f968f59667496d24d67b5d651ef68f6468499e6",
+        "equalsHead": true
+      },
+      {
+        "path": "runtime/midnight/deploy.mjs",
+        "sha256": "1ffa29b43c96ac97e99f8d88ba92059b15869eebc82e94f65f8a0dc52ce320a6",
+        "equalsHead": true
+      },
+      {
+        "path": "runtime/midnight/reconcile.mjs",
+        "sha256": "b583b9546a186e90b60057550e069ff5a2d287438f5c113bedd74e8c249a61b5",
+        "equalsHead": true
+      },
+      {
+        "path": "runtime/midnight/call.mjs",
+        "sha256": "cbe28dfcb600271aaff7bf5e84b139906681379d45dab8f2c6de408c124f9b1c",
+        "equalsHead": true
+      },
+      {
+        "path": "runtime/midnight/private-state.mjs",
+        "sha256": "6123894ea5c7b1e3c5f2a54d4f833e2242370476f7a4bfa0264be3630fc9dcb9",
+        "equalsHead": true
+      },
+      {
+        "path": "runtime/midnight/runner.mjs",
+        "sha256": "22630cf9b6998a7ab0f84a3523e25eda13146f370a461c1705b7d64db3866ab4",
+        "equalsHead": true
+      },
+      {
+        "path": "runtime/midnight/package.json",
+        "sha256": "f09eb0e8fbbcca022551a1f7ee7672c0f85215ca54469436e285ac2e1ba70a03",
+        "equalsHead": true
+      },
+      {
+        "path": "runtime/midnight/package-lock.json",
+        "sha256": "3c7abdc745a2800e3471c2a96222047be09487c0c9763db953f68d9b1a2892c8",
+        "equalsHead": true
+      },
+      {
+        "path": "test/midnight_product/runtime/local-outcome.test.mjs",
+        "sha256": "60ca1cf23c1b69ff7654ef09e618cefa9cb9c26774bdcd4dbb88025efc430772",
+        "equalsHead": true
+      },
+      {
+        "path": "test/midnight_product/runtime/sdk-local-outcome.test.mjs",
+        "sha256": "57307a88f20eba24b769ed316e999871fb68d275d6accf9312802ca49e95119b",
+        "equalsHead": true
+      },
+      {
+        "path": "test/midnight_product/runtime/test-lock-loader.mjs",
+        "sha256": "1d1b50d6af514887c33489d9af231b98902e54485c253ff2b9fabc80f2cf64b6",
+        "equalsHead": true
+      },
+      {
+        "path": "test/midnight_product/runtime/runtime.test.mjs",
+        "sha256": "b564af3280db30886eef59b22487418e5b56a4ee63129171a316f7c423d05dc6",
+        "equalsHead": true
+      },
+      {
+        "path": "test/midnight_product/runtime/crash.test.mjs",
+        "sha256": "d8933944a5501401c0508df266997c7f8822232d20495172ffb1a130ba0701f9",
+        "equalsHead": true
+      },
+      {
+        "path": "test/midnight_product/deploy/deploy.test.mjs",
+        "sha256": "098fd3e4c9d29537ba9692f6244c1ae04cc248a94d12a2ae86ce002d77b39ff3",
+        "equalsHead": true
+      },
+      {
+        "path": "test/midnight_product/contract-ops/operations.test.mjs",
+        "sha256": "100c6b5f706837dcdf593fcf414a37014ba6af65a63ac35923083df55c296bfe",
+        "equalsHead": true
+      },
+      {
+        "path": "src/midnight_product_bridge.ml",
+        "sha256": "7115b25b36b366bc7b1daf64665326371900ec03110c5c73c121c5cc9501d13f",
+        "equalsHead": true
+      },
+      {
+        "path": "src/midnight_product_json.ml",
+        "sha256": "a783731c4a6e14b6af001996bcd7d39d30bbcdb2638dca4ba1950dc0022a04e3",
+        "equalsHead": true
+      },
+      {
+        "path": "src/midnight/direct_toolchain.ml",
+        "sha256": "93f5022ea3c185d813d1c1e4a757898d6069d023df660edb6fc44ce5471d06e5",
+        "equalsHead": true
+      },
+      {
+        "path": "test/midnight_product/cli/test_product_bridge.ml",
+        "sha256": "ada3f2fd60f3bd9b5ccf9a6709c26688c98c4a9e3ed31d1794afc177554250f5",
+        "equalsHead": true
+      },
+      {
+        "path": "test/midnight_product/fixtures/protocol-v1.json",
+        "sha256": "1b04cab0f2ebb0cf6cc7bc3dfb6e2bc827d4561fe97e3d63807b9bdc0090a44b",
+        "equalsHead": true
+      },
+      {
+        "path": "lode/midnight-product-work-orders/D-local-outcome.json",
+        "sha256": "b1e7df015900e13b0023c5ba7264ae1b8f2cee8edab5a12516b1019d7791d0ef",
+        "equalsHead": true
+      },
+      {
+        "path": "lode/midnight-product-work-orders/D-local-outcome-result.json",
+        "sha256": "0a1390f4a84ce5e68deb483fd7a03b3352068eef2827591a5b03eb9c31562fdf",
+        "equalsHead": true
+      }
+    ],
+    "externalPins": [
+      {
+        "path": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+        "sha256": "8139c522dcdb26122fc6753507f9196fc2000429ae3e51cfb9914324d47121d3"
+      },
+      {
+        "path": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/fs-ext/fs-ext.js",
+        "sha256": "04372a7399c9abb187abc43ccb29ccae1a0692b7177cfff226f45acbda59dda3"
+      },
+      {
+        "path": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/compact-runtime/dist/error.js",
+        "sha256": "d8c33a222146c73d2ee59de1cce20d5ec937046b7be8e62fd196f642a3d5b893"
+      },
+      {
+        "path": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node_modules/@midnight-ntwrk/midnight-js-contracts/dist/index.mjs",
+        "sha256": "c2394c21129668fc35317c8383823211e245863ad775d0de7b9a6f05bec33bc2"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-1.json",
+        "sha256": "f960ff123bccc72aa8dc04a5454bfeb754203c2560dde4d7e5db04b6db41b811"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/test/midnight_product/cli/test_product_bridge.exe",
+        "sha256": "6112e5a09cbd013f67c0db57d8b4d6f843c320ba19972d2b93b4805d9e285314"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg/contract.midnight-abi.json",
+        "sha256": "021dca09b60bc9002712fa6685b6c4c5069dab3a70a614ce9baffbea977f891b"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg/contract.midnight-exec.json",
+        "sha256": "f745ea5564c5c6f3714c7328a4b44bd11448dbd92bceb7e07f6aefbabfafe98f"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg/contract/index.js",
+        "sha256": "a851706a29bfaa1464f25d47a60d252d3ebfab51ae0ae930294a2a8b42e92930"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg/zkir/clear_message.bzkir",
+        "sha256": "88097b3f91b74e78e25d86a6e0c6dba8773870e9f32a018cecc283be0c50b832"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg/zkir/post_message.bzkir",
+        "sha256": "403d464881a9f18a5a09f2c6c78e546883eb2d765e0520648fc56b389a58a03b"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg/keys/clear_message.verifier",
+        "sha256": "91638395418813c216eb351fa6ad60dac5b18c539aa1545223f7c2861903dcd0"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg/keys/clear_message.prover",
+        "sha256": "1a66b822856d3ef42b57da48d2c5dc6db15cf98e64a1b82ec6e0d7e71821acc3"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg/keys/post_message.verifier",
+        "sha256": "defe80d0affd00ddf61e88ab8cc0e92daf152dbfbf30a8df84367a7a3a096158"
+      },
+      {
+        "path": "/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg/keys/post_message.prover",
+        "sha256": "b14771b33c9fc3a2fef872cced147ac546624613b97a0990164f03f13282ea92"
+      }
+    ]
+  },
+  "pinCommand": "python3 - <<'PY'\nfrom pathlib import Path\nimport hashlib,json,subprocess\npaths=['runtime/midnight/config.mjs','runtime/midnight/journal.mjs','runtime/midnight/transactions.mjs','runtime/midnight/deploy.mjs','runtime/midnight/reconcile.mjs','runtime/midnight/call.mjs','runtime/midnight/private-state.mjs','runtime/midnight/runner.mjs','runtime/midnight/package.json','runtime/midnight/package-lock.json','test/midnight_product/runtime/local-outcome.test.mjs','test/midnight_product/runtime/sdk-local-outcome.test.mjs','test/midnight_product/runtime/test-lock-loader.mjs','test/midnight_product/runtime/runtime.test.mjs','test/midnight_product/runtime/crash.test.mjs','test/midnight_product/deploy/deploy.test.mjs','test/midnight_product/contract-ops/operations.test.mjs','src/midnight_product_bridge.ml','src/midnight_product_json.ml','src/midnight/direct_toolchain.ml','test/midnight_product/cli/test_product_bridge.ml','test/midnight_product/fixtures/protocol-v1.json','lode/midnight-product-work-orders/D-local-outcome.json','lode/midnight-product-work-orders/D-local-outcome-result.json']\nsource=[]\nfor p in paths:\n b=Path(p).read_bytes();assert b==subprocess.check_output(['git','show','HEAD:'+p]),p\n source.append({'path':p,'sha256':hashlib.sha256(b).hexdigest(),'equalsHead':True})\nclosure=Path('/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight')\nexternal=[Path('/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node'),closure/'node_modules/fs-ext/fs-ext.js',closure/'node_modules/@midnight-ntwrk/compact-runtime/dist/error.js',closure/'node_modules/@midnight-ntwrk/midnight-js-contracts/dist/index.mjs',Path('/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-1.json'),Path('/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/test/midnight_product/cli/test_product_bridge.exe')]\nboard=Path('/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg')\nexternal += [p for p in board.rglob('*') if p.is_file()]\nprint(json.dumps({'sourcePins':source,'externalPins':[{'path':str(p),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in external]},indent=2))\nPY",
+  "priorEvidence": {
+    "authorResult": "lode/midnight-product-work-orders/D-local-outcome-result.json",
+    "reviewerTreatment": "Author RED and earlier 78/83 plus 24/24 results were inspected for provenance, but are not counted as this reviewer's tests. This reviewer reran the exact current corrected cases with no skips.",
+    "priorReview": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-1.json",
+    "priorReviewSha256": "f960ff123bccc72aa8dc04a5454bfeb754203c2560dde4d7e5db04b6db41b811"
+  },
+  "limits": [
+    "ACCEPT covers INTEGRATION-02 source changes and the associated bridge/protocol/test corrections only; it does not close other integration findings.",
+    "The old immutable Nix closure was used solely as explicit offline SDK/native dependencies. The public legacy board fixture supplied executor, ABI and existing verifier assets only. This is not a final source installation, bundle qualification, real proof or chain acceptance.",
+    "The bridge check reused the existing controller binary after seven relevant available build-source mirrors matched and its SHA256 was pinned before/after; no fresh compile or full linked-closure provenance audit was performed.",
+    "No heavy build, Nix evaluation/build, key generation, wallet/credentials/real secret reads, prover, network, Docker, downloads, commits, push or child agents.",
+    "Full installed product, proof and live-chain gates remain controller-owned and pending. Smallest next useful product qualification is the controller's authorized final installed source closure gate, under its resource schedule."
+  ]
+}

@@ -1,0 +1,23 @@
+/ shared_signer_count.karda — locked Karda module form (FAM-1 forward surface).
+/ Cross-language shared example: at least 2 of the three authorized keys
+/ must have signed (lane 90 r33 review r30 B3: key slots take only 0x
+/ keys, declared keys, or ledger reads — the retired teaching labels
+/ "a1"/"a2"/"a3" were quoted strings, bytes never keys, and now refuse,
+/ so the three keys below keep the two of three policy). The Spending
+/ $ narrow
+/ keeps the retired `purpose: spending` gate (a non-Spending ScriptInfo
+/ rejects, as on the older envelope).
+imports:`PlutusV3;
+signedLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: [0x11111111111111111111111111111111111111111111111111111111; 0x22222222222222222222222222222222222222222222222222222222; 0x33333333333333333333333333333333333333333333333333333333];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  enough: count >= 2;
+  require["shared signer count"; enough];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[signedLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

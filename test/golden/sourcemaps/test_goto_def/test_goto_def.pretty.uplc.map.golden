@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-sourcemap-golden.9PhGJj/test_goto_def.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/test_goto_def/test_goto_def.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAsBI,KAAAC,K;EAAAC,a,C"
+}

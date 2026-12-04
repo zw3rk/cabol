@@ -1,0 +1,444 @@
+      * unit-id: CU-023-cardano-foundation-template-lottery-aike
+      * corpus-row: CC-0023
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: lottery/onchain/aiken/validators/lottery.ak
+      * source-sha256: 06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-023-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-023-LOTTERY.
+       AUTHOR. "W2-CU-023-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken lottery
+      * template (lottery.ak, validator lottery/spend): a commit-
+      * reveal two-player lottery. Both players commit blake2b_256
+      * hashes of numbers up-front (minted by the separate
+      * lottery_creator policy, not this file); lifecycle Reveal1 ->
+      * Reveal2 -> Settle with winner = (n1+n2) mod 2 (lottery.ak
+      * 11-16). Each reveal enforces player order (P1 first, then
+      * P2) so P2 cannot grind their reveal after seeing P1's
+      * (lottery.ak 86-88). Timeout1/Timeout2 hand the pot to the
+      * non-stalling player after end_reveal (Timeout2 after a
+      * +delta grace so P2 is not penalised by a reorg race,
+      * lottery.ak 28-31, 107-109). Closing arms burn the lottery
+      * token, ending the game.
+      *
+      * Purpose (A9): this source file is the spending side only;
+      * the token is minted by the separate lottery_creator policy.
+      *
+      * Datum (LotteryDatum, Constr 0, eight positional fields,
+      * lottery.ak 18-32):
+      *   0 player1     payment-key hash of player one
+      *   1 player2     payment-key hash of player two
+      *   2 commit1     blake2b_256 commitment of P1's number
+      *   3 commit2     blake2b_256 commitment of P2's number
+      *   4 n1          P1's revealed number, UTF-8 bytes; empty
+      *                 bytes "" = not yet revealed (the source's
+      *                 flat sentinel, lottery.ak 23-24); declared
+      *                 opaque USAGE DATA (no variable-length PIC)
+      *   5 n2          P2's revealed number, same sentinel
+      *   6 end_reveal  reveal deadline, POSIX ms (driver
+      *                 lottery.py 91: END_REVEAL_MS)
+      *   7 delta       grace duration in the same ms units
+      *                 (lottery.py 92: DELTA_MS), used only in
+      *                 the end_reveal + delta fence
+      *
+      * Redeemer (LotteryRedeemer, lottery.ak 34-40): Constr 0
+      * Reveal1 {n1}, Constr 1 Reveal2 {n2}, Constr 2 Timeout1,
+      * Constr 3 Timeout2, Constr 4 Settle (fieldless).
+      *
+      * Validator parameters (lottery.ak 42): policy_id is the
+      * lottery_creator script's hash - the mint policy of the
+      * LOTTERY_TOKEN (driver lottery.ts 193, 287: tokenUnit =
+      * creator.policyId + TOKEN_NAME; the -1 burn under it at
+      * lottery.ts 300), not this validator's own hash. It has no
+      * locked parameter construct, so it relocates to the
+      * WS-POLICY-ID disclosed placeholder (CBL-30(3)); _game_index
+      * is unused in the source and dropped. WS-OWN-HASH is this
+      * validator's own script hash for the address probes: a
+      * spending validator has no self-hash binding, so the
+      * CU-040/CU-007 disclosed placeholder spelling defers
+      * initialization to deployment. While a placeholder is
+      * unresolved the censuses and mint probe read 0 and every arm
+      * rejects (recorded, CU-040 banner).
+      *
+      * Expressibility basis (CU-007 banner, CBL-25): the shipped
+      * V3 ScriptContext probe CALL table (src/cps/transform.ml
+      * dispatch table at the base pin) is the expressible side;
+      * every source leg with a probe spelling is translated
+      * (CBL-28(a)).
+      *
+      * Time mapping (CBL-27): the fences are the templates'
+      * cocktail/vodka helpers (sidan-lab/vodka 0.1.23 pin).
+      * valid_after is STRICT on the effective lower bound, so it
+      * is spelled IS AFTER (lottery.ak 97, 111; CU-041:84-85,
+      * CU-005:142-143).
+      *
+      * Settle parity (lottery.ak 127-135): the source parses the
+      * revealed numbers with int.from_utf8; that intrinsic has no
+      * surface spelling, so the parity leg is spelled with the
+      * documented big-endian bytestring-to-integer CALL
+      * (builtin_extras_test.cabol 79-81). The substitution is
+      * parity-exact for every string the source's from_utf8
+      * accepts: 256 = 0 and '0' = 48 = 0 (mod 2), so each side's
+      * parity reduces to the last byte's parity, and (v1+v2)
+      * mod 2 agrees - the winner is unchanged. Recorded corner:
+      * a reveal that is not valid UTF-8 integer text fails the
+      * source's expect and deadlocks the game, while this
+      * spelling computes a parity and may settle - a weaker
+      * corner disclosed below.
+      *
+      * Recorded surface limits (CBL-26/CBL-28; unit limitations,
+      * not silenced):
+      *   - only_minted_token(tx.mint, policy_id, "LOTTERY_TOKEN",
+      *     -1) (lottery.ak 100-105, 114-119, 137-142): the -1
+      *     burn quantity is spelled via value-of-mint-asset; the
+      *     helper's "only" leg (no other assets minted/burned)
+      *     needs Value asset-map enumeration and the probes read
+      *     per-(policy, name) quantities only (CU-040/CU-007
+      *     recorded gap). Not restated.
+      *   - The common own-input leg (inputs_with_policy(inputs,
+      *     policy_id) |> find_input(oref), lottery.ak 52-53) is
+      *     spelled as the == 1 script-input census plus the
+      *     (policy_id, LOTTERY_TOKEN) quantity >= 1 over script
+      *     inputs: exact for the single-state-UTxO protocol, and
+      *     stronger when several lottery UTxOs are spent in one
+      *     transaction (the source resolves ownRef per input).
+      *   - script_utxo_consumed (outputs at the own address,
+      *     lottery.ak 71-76) is spelled as
+      *     count-tx-outputs-at-script: reveals require at least
+      *     one continuing output, closing arms require exactly
+      *     zero. The probe matches the script payment credential;
+      *     the source compares full output addresses (disclosed
+      *     granularity).
+      *   - commit1/commit2 are typed PIC X(32) BYTE-STRING
+      *     leaves: a malformed-length commit rejects at the
+      *     LINKAGE decode on every path (including the timeouts
+      *     that never inspect it) where the source's untyped
+      *     ByteArray would decode - the strict decode
+      *     strengthening of the locked boundary (Phase 8).
+      *
+      * Net acceptance relation (CBL-28): Reveal1/Reveal2 accept a
+      * superset of the source only where the continuing-output
+      * check is credential-granular, and reject multi-UTxO spends
+      * the source would judge per input; Timeout1/Timeout2 are
+      * exact on the signature, fence, close and -1 burn legs,
+      * never accept a malformed-commit datum (decode) and may
+      * accept a tx with extra minted assets (the unenumerated
+      * "only" leg); Settle is winner-exact for every well-formed
+      * reveal pair and weaker on the malformed-UTF-8 corner
+      * above. Non-spending purposes reject at the TAG 1 boundary
+      * (LD-C3); malformed datum/redeemer shapes reject at the
+      * LINKAGE decode and the WHEN OTHER arm; with placeholders
+      * unresolved, all arms reject (fail-closed).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash (address probes).
+      *    Disclosed placeholder (CBL-30(3)); VALUE SPACES defers
+      *    initialization to deployment (CU-040/CU-007).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    The relocated policy_id parameter (lottery.ak 42): the
+      *    lottery_creator script hash, mint policy of the
+      *    LOTTERY_TOKEN.
+       01 WS-POLICY.
+          05 WS-POLICY-ID       PIC X(28) VALUE SPACES.
+      *    The burned token's name, UTF-8 bytes of "LOTTERY_TOKEN"
+      *    (lottery.py 83, lottery.ts 35).
+       01 WS-TOKEN.
+          05 WS-TOKEN-NAME      PIC X(13) VALUE
+              x"4C4F54544552595F544F4B454E".
+      *    The source's empty-bytes sentinel (""), as a zero-length
+      *    bytestring operand for data-equals (CU-007 idiom).
+       01 WS-SENTINEL.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-TOKEN-QTY       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-HASH.
+          05 WS-DIGEST          PIC X(32) VALUE SPACES.
+       01 WS-SCRATCH.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-V1              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-V2              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUM             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PARITY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TIMEOUT2        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05 idiom): the reveal redeemer's
+      *    number bytes (variable length, opaque).
+       01 WS-BIND-REVEAL.
+          05 RD-N1              USAGE DATA.
+          05 RD-N2              USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census probe)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census probe)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (burn probe)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * LotteryRedeemer = Constr 0 Reveal1 {n1} | Constr 1 Reveal2
+      *   {n2} | Constr 2 Timeout1 | Constr 3 Timeout2 | Constr 4
+      *   Settle
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe LotteryDatum = Nothing | Just (Constr 0, eight
+      *   positional fields)
+             03 LOTTERY-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 PLAYER1      PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 PLAYER2      PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 COMMIT1      PIC X(32) USAGE BYTE-STRING.
+                04 COMMIT2      PIC X(32) USAGE BYTE-STRING.
+                04 N1           USAGE DATA. *> "" sentinel or number
+                04 N2           USAGE DATA. *> "" sentinel or number
+                04 END-REVEAL   USAGE POSIX-TIME.
+                04 DELTA        USAGE POSIX-TIME. *> grace, ms
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-LOTTERY.
+      *
+      *    A spending datum is required (Aiken: expect InlineDatum
+      *    on the spent input, lottery.ak 54); the redeemer then
+      *    drives the state machine.
+      *
+           IF LOTTERY-DATUM IS NOT OMITTED
+      *    Common own-input legs (lottery.ak 52-53, before the
+      *    redeemer dispatch): the spent state UTxO is found and
+      *    carries a LOTTERY_TOKEN under the creator policy.
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                   REJECT BECAUSE "OWN INPUT NOT FOUND"
+               END-IF
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-POLICY-ID WS-TOKEN-NAME
+                     RETURNING WS-TOKEN-QTY
+               IF WS-TOKEN-QTY IS NOT GREATER THAN 0
+                   REJECT BECAUSE
+                      "LOTTERY TOKEN NOT IN SPENT STATE"
+               END-IF
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (RD-N1)
+      *    Reveal1 (lottery.ak 81-84): P1 signs, P1 has not
+      *    revealed, the reveal is non-empty, it hashes to
+      *    commit1, and the state UTxO continues.
+                       VALIDATE SIGNATURE OF PLAYER1 OF LOTTERY-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       CALL "data-equals"
+                          USING N1 OF LOTTERY-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "PLAYER ONE ALREADY REVEALED"
+                       END-IF
+                       CALL "data-equals"
+                          USING RD-N1 WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           REJECT BECAUSE "EMPTY REVEAL"
+                       END-IF
+                       CALL "blake2b_256"
+                          USING RD-N1
+                             RETURNING WS-DIGEST
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-DIGEST, COMMIT1 OF LOTTERY-DATUM)
+                           REJECT BECAUSE
+                              "REVEAL DOES NOT MATCH COMMIT ONE"
+                       END-IF
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS LESS THAN 1
+                           REJECT BECAUSE
+                              "REVEAL MUST CONTINUE THE STATE"
+                       END-IF
+                   WHEN CONSTR 1 (RD-N2)
+      *    Reveal2 (lottery.ak 89-92): the anti-grinding ordering
+      *    leg n1 != "" forces P2 to reveal only after P1.
+                       VALIDATE SIGNATURE OF PLAYER2 OF LOTTERY-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       CALL "data-equals"
+                          USING N1 OF LOTTERY-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           REJECT BECAUSE
+                              "PLAYER ONE HAS NOT REVEALED"
+                       END-IF
+                       CALL "data-equals"
+                          USING N2 OF LOTTERY-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "PLAYER TWO ALREADY REVEALED"
+                       END-IF
+                       CALL "data-equals"
+                          USING RD-N2 WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           REJECT BECAUSE "EMPTY REVEAL"
+                       END-IF
+                       CALL "blake2b_256"
+                          USING RD-N2
+                             RETURNING WS-DIGEST
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-DIGEST, COMMIT2 OF LOTTERY-DATUM)
+                           REJECT BECAUSE
+                              "REVEAL DOES NOT MATCH COMMIT TWO"
+                       END-IF
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS LESS THAN 1
+                           REJECT BECAUSE
+                              "REVEAL MUST CONTINUE THE STATE"
+                       END-IF
+                   WHEN CONSTR 2 ()
+      *    Timeout1 (lottery.ak 96-105): P1 never revealed by
+      *    end_reveal; P2 takes the pot and the token burns.
+                       CALL "data-equals"
+                          USING N1 OF LOTTERY-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "PLAYER ONE ALREADY REVEALED"
+                       END-IF
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER END-REVEAL OF LOTTERY-DATUM
+                       VALIDATE SIGNATURE OF PLAYER2 OF LOTTERY-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 0
+                           REJECT BECAUSE
+                              "TIMEOUT MUST CLOSE THE GAME"
+                       END-IF
+                       PERFORM CHECK-BURN
+                   WHEN CONSTR 3 ()
+      *    Timeout2 (lottery.ak 110-119): P1 revealed, P2 did not
+      *    even after end_reveal + delta; P1 takes the pot.
+                       CALL "data-equals"
+                          USING N1 OF LOTTERY-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           REJECT BECAUSE
+                              "PLAYER ONE HAS NOT REVEALED"
+                       END-IF
+                       CALL "data-equals"
+                          USING N2 OF LOTTERY-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "PLAYER TWO ALREADY REVEALED"
+                       END-IF
+                       COMPUTE WS-TIMEOUT2 =
+                           END-REVEAL OF LOTTERY-DATUM +
+                           DELTA OF LOTTERY-DATUM
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AFTER WS-TIMEOUT2
+                       VALIDATE SIGNATURE OF PLAYER1 OF LOTTERY-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 0
+                           REJECT BECAUSE
+                              "TIMEOUT MUST CLOSE THE GAME"
+                       END-IF
+                       PERFORM CHECK-BURN
+                   WHEN CONSTR 4 ()
+      *    Settle (lottery.ak 124-143): parity of the number sum
+      *    picks the winner; only the winner can sign and the
+      *    token burns (see banner for the parity mapping).
+                       CALL "data-equals"
+                          USING N1 OF LOTTERY-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           REJECT BECAUSE
+                              "PLAYER ONE HAS NOT REVEALED"
+                       END-IF
+                       CALL "data-equals"
+                          USING N2 OF LOTTERY-DATUM WS-EMPTY
+                             RETURNING WS-EQ
+                       IF WS-EQ IS EQUAL TO 1
+                           REJECT BECAUSE
+                              "PLAYER TWO HAS NOT REVEALED"
+                       END-IF
+                       CALL "bytestring-to-integer"
+                          USING TRUE N1 OF LOTTERY-DATUM
+                             RETURNING WS-V1
+                       CALL "bytestring-to-integer"
+                          USING TRUE N2 OF LOTTERY-DATUM
+                             RETURNING WS-V2
+                       COMPUTE WS-SUM = WS-V1 + WS-V2
+                       COMPUTE WS-PARITY =
+                           FUNCTION MOD-INTEGER(WS-SUM, 2)
+                       IF WS-PARITY IS EQUAL TO 1
+                           VALIDATE SIGNATURE OF PLAYER1
+                               OF LOTTERY-DATUM
+                               USING TX-INFO OF SCRIPT-CONTEXT
+                       ELSE
+                           VALIDATE SIGNATURE OF PLAYER2
+                               OF LOTTERY-DATUM
+                               USING TX-INFO OF SCRIPT-CONTEXT
+                       END-IF
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 0
+                           REJECT BECAUSE
+                              "SETTLE MUST CLOSE THE GAME"
+                       END-IF
+                       PERFORM CHECK-BURN
+                   WHEN OTHER
+                       REJECT BECAUSE
+                          "LOTTERY REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CHECK-BURN.
+      *
+      *    The closing arms' burn leg (lottery.ak 100-105, 114-119,
+      *    137-142): the mint value carries exactly -1 of the
+      *    LOTTERY_TOKEN under the creator policy (see banner for
+      *    the unexpressed "only" enumeration leg).
+           CALL "value-of-mint-asset"
+              USING WS-POLICY-ID WS-TOKEN-NAME
+                 RETURNING WS-MINT
+           IF WS-MINT IS NOT EQUAL TO -1
+               REJECT BECAUSE "LOTTERY TOKEN MUST BURN"
+           END-IF.
+      *
+       END CONTRACT CU-023-LOTTERY.

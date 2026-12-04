@@ -1,0 +1,44 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-replay-count-elapsed",
+  "taskBaseCommit": "6443a5262c36b389381718f56cf2d4f915fe7b75",
+  "sourceBaseCommit": "156e8935314e96168e21e08e7ddd3fe54feb5572",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-count-elapsed-20261004",
+  "branch": "midnight/wallet-replay-count-elapsed-20261004",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "objective": "Fix independently verified R5 diagnostic count/duration inconsistency with NEW paired guards; preserve prior corrections and all existing fixtures/assertions. No actual measurement.",
+  "review": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-2.json",
+    "sha256": "0b2d940604021b60d44bf5c61480506f3ec400e5c3ca047b06c88f8b5bc173d2",
+    "verdict": "REVISE",
+    "resolved": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ],
+    "open": [
+      "R5"
+    ]
+  },
+  "acl": [
+    "scripts/test/midnight_wallet_replay_observation.py",
+    "test/midnight_product/metrics/test_wallet_replay_count_elapsed.py",
+    "lode/midnight-product-work-orders/H-wallet-replay-count-elapsed-result.json"
+  ],
+  "requirements": [
+    "Read applicable AGENTS/CLAUDE/CONTEXT, exact archived raw review and original WOs. Work only in named new task worktree and ACL. Preserve previous 156/6443 partials and review provenance.",
+    "TDD NEW paired regression file first. For EVERY adjacent matched interval require duration delta zero if the associated completed call/success delta is zero. Outer uses applyCalls/applySucceeded including empty/progress notifications; helper/replay use own calls/successes. Counts already reconcile under R1. Do not require positive duration for positive call growth.",
+    "Reject exact parsed phantom points (count,outer,helper,replay) [(2,150,100,85),(2,300,200,185),(3,450,300,255)] as inconclusive. Preserve paused control [(2,150,100,85),(2,150,100,85),(3,300,200,155)] as falsified0.70. Maxima monotone/bounded and totals<=calls*max so controls isolate coupling.",
+    "NEW paired guards cover outer-only phantom elapsed, helper/replay phantom elapsed, valid pause, valid empty/progress outer-only work, positive call growth with zero duration, supported/falsified/incomplete windows. Keep prior bad-middle105/100 rejection and all count/reset/type/failure logic.",
+    "Preserve every existing test including prior19 NEW correction guards, old34,13Make,3applyMake,81Python,83Node and4 metric helpers. No old fixture/assertion/test change. Pending proposal adds only replayBatches=count; do NOT apply until explicit root approval relay and exact scope grant. Earlier outcome/PID approvals do not cover this fixture.",
+    "Keep six old validator ASTs unchanged; source schemas, PID/PGID evidence, exact cleanup, exclusive0600 paths, CLI completion authority, valid incomplete timing windows, stdout4096 and operation180/outer210+10/controller225/external240 unchanged. No compiler/runtime/FE/Make/Nix, SDK behavior, crypto, heap, deadline, readiness, cache, batch/filter/TTL changes.",
+    "No SDK/network/profile/seed/native-stderr/environment dump, actual captures/outside writes, heavy Dune/Nix/jobs, services, nested agents/provider fallback/push. Exact old public wrapper source read/hash allowed only original authorized WO path; no historical measurements touched.",
+    "Run new pure guards under env-i/public PATH60+10, then combined replay target once with old fixture unchanged and expected2 old fixture-dependent failures; report exact totals honestly. Existing13Make/3applyMake/helper bytes unchanged, prior fresh review qualifies them; no broad rerun absent relevant change. Verify git diff --check and preservation. Commit source/new guards then exact red/green/result JSON. Fresh independent Astra xhigh review remains required before integration or actual measurement."
+  ]
+}

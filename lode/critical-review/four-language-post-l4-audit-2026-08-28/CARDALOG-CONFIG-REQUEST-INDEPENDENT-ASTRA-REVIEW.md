@@ -1,0 +1,49 @@
+REQUEST CHANGES — one verified scope regression in the exact candidate range. The default Residual diagnostic repair works, but the new private optimization context also changes Fixture_residual artifacts. That exceeds the authorized diagnostic-only repair.
+
+Reviewed on 2026-09-08 in `/Users/angerman/Projects/zw3rk/cabol-cardalog-astra-completion-20260908`, base `27eb489efc1b4ab1161e503e24325eb141403032`, candidate `0a8b39e6533b1a1da828a837de15951a0609be6f`. HEAD matched the candidate and the worktree was clean at both identity checks. Read root `CLAUDE.md`, the preserved `CARDALOG-CONFIG-REQUEST-ASTRA-REPAIR.md`, and `cardalog-config-scope-check.txt`. No applicable CONTEXT.md was found in the inspected working paths. No repository edits, nested agents, provider dispatch, push, full build, install, gate, or fresh Nix startup occurred. Only this requested report and temporary native review controls/evidence were written outside the worktree.
+
+1. **[P2] Restrict request forwarding to the approved diagnostic-only path.** Location: `src/cardalog/residual_sc_narrowing.ml:1795`, with entry at `src/cardalog/surface.ml:1644`. The new fallback reads `unmapped_optimization` for every `residual_mode`. A valid narrowing source can include `mode(fixture_residual).`; `Residual_sc_surface.try_compile` resolves that directive and passes `Fixture_residual` to narrowing. The shared backend raises optimization to O3 only for `Some Residual, false` (`src/backend/compile.ml:339`); it does not raise Fixture_residual. As a result, this candidate changes generated code and artifact metadata for explicit unmapped O0/O2/O3 in that existing route. At the base, the same route requested O1 regardless of the explicit unmapped optimization. The candidate's absent-config control still uses O1 and preserves that base behavior.
+
+The independent native reproducer prefixes the exact B05 spending source with `mode(fixture_residual).\n`, compiles once with absent configuration, then with `{ Backend_config.default () with optimization=L; emit_source_map=false }` for O0–O3. It uses the existing candidate native archives and performs no project build. Measured results:
+
+| Request | Effective optimization | UPLC text bytes | Equal to absent-config UPLC/artifact | Map |
+|---|---|---:|---|---|
+| absent | O1 | 156774 | baseline | None |
+| O0 | O0 | 159381 | false / false | None |
+| O1 | O1 | 156774 | true / true | None |
+| O2 | O2 | 67532 | false / false | None |
+| O3 | O3 | 52539 | false / false | None |
+
+These are measured string lengths and direct equality comparisons, not performance claims. Evidence: `cardalog-config-independent-zlebzubw/fixture_control.ml` and `fixture-control.json`. Both native link and run exited 0. The source path and unchanged backend condition explain the observed difference; no base rebuild was performed. The defect is the unauthorized artifact change, not a claim that respecting optimization for Fixture_residual is inherently undesirable. Keep this repair limited to default/explicit Residual request diagnostics and preserve the other mode's prior artifact behavior. Add paired coverage for Fixture_residual preservation and Residual request fidelity without modifying the seven original tests. A broader optimization-policy change needs separate scope.
+
+The rest of the bounded source review passed. The exact diff has four files, 67 insertions and two deletions: three implementation files and four additional B05 cases. Commit `6d7bea55e353b14c44d191118dc251c9cdb0d378` contains only the additive tests; `0a8b39e6533b1a1da828a837de15951a0609be6f` contains only the source repair. No .mli, Dune, CLI, backend, other-lane file, map or golden changed. `git diff --check 27eb489efc1b4ab1161e503e24325eb141403032..0a8b39e6533b1a1da828a837de15951a0609be6f` exited 0. Independently removing the new helper and four new registrations from the candidate test file reproduced the base test file byte for byte; the seven original cases and assertions are untouched.
+
+For the intended default Residual route, the implementation preserves the actual explicit no-map O0/O2 request in the exact BE-OPT-FORCE text, keeps the O1 positive control, and removes the spurious O3 force message. All four remain effectively O3 with None maps and artifacts equal to absent configuration. The unchanged raw-program test links that absent outcome to `Residual_sc_narrowing.compile`. The new cases check severity, diagnostic origin and exact force message, complete artifact equality, mapped/unmapped interleaving, and absent-config restoration. The original seven tests retain mapped O0–O3 occurrence ownership, repeated complete artifacts, layout-invariant UPLC, and the public tooling path. They do not cover the Fixture_residual scope regression above.
+
+The context itself is appropriately private and optimization-only. `src/cardalog/dune` already lists `cardalog_public_private` under private_modules. The new key stores only `Optimization_level.t option`; it neither changes output_key nor creates an output context. `with_unmapped_optimization` saves the exact prior value and uses `Fun.protect` to restore it on return or exception. Narrowing still prioritizes mapped output-context optimization. Its source maps, locations, source files, target, language identifiers, pretty setting, residual-mode ownership and remaining default config fields are otherwise unchanged. No public signature argument or public helper was introduced. The issue is the reach of optimization forwarding across existing modes, not forwarding of another config field.
+
+Independent native context controls passed normal return-value preservation, nested success, nested exception restoration to a nonempty outer value, outer exception restoration to None, one spawned domain starting with None and restoring its own value, preservation of the parent's value, mapped O2 precedence while unmapped O0 is active, and output-context separation/restoration. The client linked directly against existing native archives (5.283 seconds, 60-second bound), then ran successfully (1.521 seconds, 30-second bound). This is a small domain-isolation control, not a concurrency stress test or an installed-client gate. Exact source and full argv/output are in `context_control.ml` and `context-control.json` in the independent evidence directory.
+
+The preserved RED evidence records 11 executed cases and exactly three failures: O0/O2 requested-O1 text and O3's spurious force. O1 and the original seven passed. The preserved GREEN evidence records 11/11 passing. These logs used `nix develop -c bash -lc 'timeout 180 dune exec -j1 test/cardalog/test_b05_origins.exe -- -runner sequential'`; they were inspected, not rerun through Nix. Their reported outer durations are 18.933 and 23.140 seconds respectively.
+
+Independently checked all five SHA256 entries in `cardalog-config-request/attestation.json`: three changed source files, the test file, and the Dune-built native B05 executable matched exactly. Copied that executable to the independent evidence directory and ran:
+
+```text
+/private/tmp/cabol-completion-20260908/cardalog-config-independent-zlebzubw/test_b05_origins.exe -runner sequential
+```
+
+The copied run used that directory as cwd, Python subprocess timeout 120 seconds, and exited 0: 11/11, OUnit 8.60 seconds, outer 9.281 seconds. Its stdout, stderr and full identity/check record are retained in `b05.stdout`, `b05.stderr`, and `verification.json`. The copy kept OUnit files out of the repository.
+
+Public source-interface evidence also passed independent verification. Rehashed the preserved full inferred outputs against the unchanged H11 baseline table, then independently reran full `ocamlc.opt -i` on all three units with the already available candidate dependency include paths and `-open Cabol_cardalog`. Each inference exited 0 under a 30-second bound, without Nix entry or package build:
+
+| Unit | Independent full-output MD5 / protected H11 hash |
+|---|---|
+| residual_sc_narrowing | b37d938cc41caf0ec241b9849ee12bdd |
+| residual_sc_surface | 24f4fc9bd1f602a29cb837ab2cd25403 |
+| surface | eac066ee214c0af817f2b765c47d0f82 |
+
+Exact inference argv, timing and hashes are in `independent-interfaces.json`; complete independent .inferred.mli outputs and stderr files are retained beside it. This proves unchanged inferred source interfaces for the three affected public units. It does not prove raw binary identity. Independently rehashed all 40 preserved before CMIs and all 40 current after CMIs against `public-cmi-comparison.json`: 37 match across versions; Residual_sc_narrowing, Residual_sc_surface and Surface differ. The preserved objinfo/diff evidence records their self CRC and private/transitive import CRC changes. No claim is made that an old compiled client can be reused unchanged.
+
+Proof limits: no clean rebuild of the base or candidate, full lane suite, full install/archive/API gate, installed byte/native-client gate, frozen CLI/map corpus comparison, production evaluation, or PREP_CEK qualification was performed. Mapped preservation is supported by unchanged branch construction and the passing B05 origin/byte controls, not an exhaustive before/after corpus comparison. The RED run is preserved author evidence; candidate B05, private native controls, Fixture_residual reproducer and the three complete inferred interfaces were independently executed. All added local link/run/inference commands were bounded at 120 seconds or less. No expectations were refreshed. The original R2 review remains tied to its immutable base; this REQUEST CHANGES applies only to the two-commit optimization-request repair.
+
+Evidence directory: `/private/tmp/cabol-completion-20260908/cardalog-config-independent-zlebzubw/`. Full command arrays and outputs make the native controls and inference checks reproducible without relying on this summary.

@@ -1,0 +1,133 @@
+% unit-id: CU-150-plutus-apps-use-case-stablecoin
+% corpus-row: CC-0150
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs
+% source-sha256: 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: l94-r29-b8-cu-150-cardalog (batch-8 rewrite of the pilot artifact)
+% reviewer: queued
+%
+% Stablecoin state machine (source Stablecoin.hs): MintStablecoin
+% (293-298 via applyInput 284-306, step 308-314) and MintReserveCoin
+% (299-304) over the BankState datum (144-150, unstableMakeIsData 441).
+%
+% r29 batch-8 rewrite of the repo artifact (byte changes, same
+% verdicts): the four gapped-leg carriers (oracle_rate_verified/1,
+% stablecoin_mint_settled/1, reservecoin_mint_settled/1,
+% new_state_invariants_held/1) are given unsatisfiable stub clauses
+% (`_ :- 1 = 0`, the CU-169 shard-2 fail-closed-stub precedent), so the
+% repo form's CLOG-E3013 refusal (called-but-clauseless helpers) is
+% cured and both entry clauses yield no solutions. Nothing else
+% changes: tag facts, heads, and goals are byte-identical to the repo
+% artifact. The batch copy ships with authored stablecoin_state_v1.clog
+% (bank_state/4 in source field order, sibling-file resolution).
+%
+% Re-verified against the current locked surface this session:
+% - mint field (tx_mint/3, tx_info_mint/2), mint-policy identity
+%   (mint_policy_id/1, mints_exactly_one/2) and value sums now attest,
+%   so the pilot "no tx mint field" claim is FALSE as stated.
+% - The legs still refuse as a whole: the oracle leg needs an ed25519
+%   message-signature check (CAP-ED25519 refuses), the pricing/fee
+%   layer needs rational arithmetic with int_mul/div (CAP-INT-MUL
+%   refuses), and the mint settlement plus continuation relock need
+%   input-value marriage, own-output relocks and partial-pay math
+%   (CAP-FOLD refuses). No rewrite with existing features exists.
+%
+% Net acceptance relation (CLG-17, whole-policy rung (b)): reject-all -
+% strictly stronger than the source. Every context rejects, including
+% every valid MintStablecoin/MintReserveCoin transition the source
+% accepts. Must not be deployed in the source's place.
+
+:- module(cu150_plutus_apps_use_case_stablecoin, [stablecoin_step/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(stablecoin_state_v1).
+
+:- plutus(v3).
+:- export_validator(stablecoin_step/1).
+
+% The SCAction constructor tags in source declaration order
+% (unstableMakeIsData, source line 443): MintStablecoin = 0,
+% MintReserveCoin = 1. The tags live on the redeemer's nested field-0
+% constructor; tx_redeemer_constr/1 reads only the top-level Input tag
+% (Constr 0 in every admissible context), so no clause selects these
+% facts (the CU-017 tag-fact ladder / CU-149 place_bid_tag posture).
+% Tag tests consume a tag: in and semidet (LD-D3).
+:- predicate(mint_stablecoin_tag/1).
+:- argument(mint_stablecoin_tag/1, 1, integer, in).
+:- determinism(mint_stablecoin_tag/1, semidet).
+:- predicate(mint_reservecoin_tag/1).
+:- argument(mint_reservecoin_tag/1, 1, integer, in).
+:- determinism(mint_reservecoin_tag/1, semidet).
+
+% Carriers of the gapped oracle-proof / mint-settlement / post-state
+% checks recorded in the header; each consumes the tx info (in).
+% Batch-8 rewrite: unsatisfiable stubs (the CU-169 shard-2
+% fail-closed-stub precedent) cure the repo form's CLOG-E3013 refusal;
+% each yields no solutions (CLG-17 b).
+:- predicate(oracle_rate_verified/1).
+:- argument(oracle_rate_verified/1, 1, tx_info, in).
+:- determinism(oracle_rate_verified/1, semidet).
+:- predicate(stablecoin_mint_settled/1).
+:- argument(stablecoin_mint_settled/1, 1, tx_info, in).
+:- determinism(stablecoin_mint_settled/1, semidet).
+:- predicate(reservecoin_mint_settled/1).
+:- argument(reservecoin_mint_settled/1, 1, tx_info, in).
+:- determinism(reservecoin_mint_settled/1, semidet).
+:- predicate(new_state_invariants_held/1).
+:- argument(new_state_invariants_held/1, 1, tx_info, in).
+:- determinism(new_state_invariants_held/1, semidet).
+
+mint_stablecoin_tag(0).
+mint_reservecoin_tag(1).
+
+% MintStablecoin (source lines 293-298 via applyInput 284-306, step
+% 308-314), fail-closed: the oracle proof (290, Oracle.hs:171-182), the
+% fee/price Rational math (294, 252-260), the reserves update and
+% circulation delta (295-298), the mustMintCurrency mint (298) and the
+% post-state invariants (313, 332-349) ride the stubbed carriers, so
+% this clause yields no solutions and the validator rejects every
+% MintStablecoin context (LD-D1). The head exposes the complete outer
+% V3 path; the four BankState fields stay named ignores (the schema
+% validates them completely, LD-D1, CLG-05).
+stablecoin_step(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(bank_state(_Reserves,
+                                        _Stablecoins,
+                                        _Reservecoins,
+                                        _PolicyHash))))
+) :-
+    oracle_rate_verified(TxInfo),
+    stablecoin_mint_settled(TxInfo),
+    new_state_invariants_held(TxInfo).
+
+% MintReserveCoin (source lines 299-304), fail-closed: the same gapped
+% shape with the reservecoin price (300, 227-232), reserves update
+% (301-304) and mustMintCurrency mint (304), so this clause yields no
+% solutions (see header).
+stablecoin_step(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(bank_state(_Reserves,
+                                        _Stablecoins,
+                                        _Reservecoins,
+                                        _PolicyHash))))
+) :-
+    oracle_rate_verified(TxInfo),
+    reservecoin_mint_settled(TxInfo),
+    new_state_invariants_held(TxInfo).
+
+% Batch-8 fail-closed stubs (CLG-17 rung b): unsatisfiable bodies, the
+% CU-169 shard-2 precedent. Each carrier yields no solutions.
+oracle_rate_verified(_) :- 1 = 0.
+stablecoin_mint_settled(_) :- 1 = 0.
+reservecoin_mint_settled(_) :- 1 = 0.
+new_state_invariants_held(_) :- 1 = 0.

@@ -1,0 +1,364 @@
+{
+  "format": "cabol-midnight-composition-native-qualification",
+  "version": 1,
+  "candidate": "f3e217bdf1b8dc34ae48ed2e31b7a42743608926",
+  "capabilityHeader": {
+    "id": "c2-map-rmw-bytes32-uint64-v1",
+    "cell": 0,
+    "keyWidth": 32,
+    "valueWidth": 8
+  },
+  "proofServer": {
+    "observedVersion": "8.0.3",
+    "profileVersion": "8.0.3",
+    "status": "identity-matched",
+    "serviceIdentityMatched": true,
+    "nativeProofQualified": true,
+    "observedProvenance": "endpoint-probe",
+    "profileChecks": [
+      {
+        "check": "profile.runtime.object",
+        "expected": "object",
+        "observed": "object",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.nodeMajor",
+        "expected": 24,
+        "observed": 24,
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.compactRuntime",
+        "expected": "0.16.0",
+        "observed": "0.16.0",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.compactJs",
+        "expected": "2.5.0",
+        "observed": "2.5.0",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.midnightJs",
+        "expected": "4.0.4",
+        "observed": "4.0.4",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.walletFacade",
+        "expected": "3.0.0",
+        "observed": "3.0.0",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.proofServer",
+        "expected": "8.0.3",
+        "observed": "8.0.3",
+        "ok": true
+      },
+      {
+        "check": "profile.zkir.object",
+        "expected": "object",
+        "observed": "object",
+        "ok": true
+      },
+      {
+        "check": "profile.zkir.version",
+        "expected": "2.1.0",
+        "observed": "2.1.0",
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.object",
+        "expected": "object",
+        "observed": "object",
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.kind",
+        "expected": "cabol-ocaml",
+        "observed": "cabol-ocaml",
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.format",
+        "expected": "ir-source-v2",
+        "observed": "ir-source-v2",
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.major",
+        "expected": 2,
+        "observed": 2,
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.minor",
+        "expected": 0,
+        "observed": 0,
+        "ok": true
+      },
+      {
+        "check": "build-info.cargoPackageVersion",
+        "expected": "8.0.3",
+        "observed": "8.0.3",
+        "ok": true
+      },
+      {
+        "check": "build-info.successful-build",
+        "expected": {
+          "outcome": "success",
+          "buildExitCode": 0
+        },
+        "observed": {
+          "outcome": "success",
+          "buildExitCode": 0
+        },
+        "ok": true
+      },
+      {
+        "check": "build-info.binary-sha256",
+        "expected": "64 lowercase hexadecimal characters",
+        "observed": "7cac137c8c8688b73e3d8b2166a56956693363b520563ed89c56f800830adf74",
+        "ok": true
+      },
+      {
+        "check": "build-info.sourceRevision",
+        "expected": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+        "observed": "615be91b079ed8df4026c1fd75352ea6d49de1a4",
+        "ok": true
+      },
+      {
+        "check": "build-info.cargoLockSha256",
+        "expected": "48ea101a9e7e7b1f4733d642eb2caaae0be0b80bd5e470c1f3e466357643fba2",
+        "observed": "48ea101a9e7e7b1f4733d642eb2caaae0be0b80bd5e470c1f3e466357643fba2",
+        "ok": true
+      },
+      {
+        "check": "build-info.sourceRepository",
+        "expected": "midnightntwrk/midnight-ledger",
+        "observed": "midnightntwrk/midnight-ledger",
+        "ok": true
+      },
+      {
+        "check": "build-info.sourceTag",
+        "expected": "ledger-8.0.3",
+        "observed": "ledger-8.0.3",
+        "ok": true
+      },
+      {
+        "check": "build-info.zkirVersion",
+        "expected": "2.1.0",
+        "observed": "2.1.0",
+        "ok": true
+      }
+    ]
+  },
+  "source": {
+    "path": "test/midnight_family/fixtures/map_accounting.pas",
+    "sha256": "72a1b4c100a55e3002831c2143af75109885183bc17e93c2f13bfb01dac086ef",
+    "frontend": "pascard",
+    "cli": "_build/default/src/pascard/pascard_main.exe",
+    "cliSha256": "5b5328ec2fd9ddee3846c441ac8e90d77052556344e3928aa56763cf426bd2d8",
+    "cliRealpath": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015/_build/default/src/pascard/pascard_main.exe"
+  },
+  "packageDigest": "23c99163407cb4fd4d7a7208bfece4700fa7d5c4318116cf720fe141289ec72d",
+  "derivedCapability": {
+    "id": "c2-map-rmw-bytes32-uint64-v1",
+    "cell": 0,
+    "keyWidth": 32,
+    "valueWidth": 8,
+    "circuits": [
+      {
+        "compactName": "initialize",
+        "queryShape": "insert-present-read"
+      },
+      {
+        "compactName": "credit",
+        "queryShape": "credit-present-read"
+      },
+      {
+        "compactName": "debit",
+        "queryShape": "debit-present-read"
+      },
+      {
+        "compactName": "readbalance",
+        "queryShape": "present-read"
+      }
+    ]
+  },
+  "selectedEntries": {
+    "initialize": {
+      "sourceName": "initialize",
+      "compactName": "initialize",
+      "queryShape": "insert-present-read"
+    },
+    "credit": {
+      "sourceName": "credit",
+      "compactName": "credit",
+      "queryShape": "credit-present-read"
+    },
+    "debit": {
+      "sourceName": "debit",
+      "compactName": "debit",
+      "queryShape": "debit-present-read"
+    },
+    "read": {
+      "sourceName": "readBalance",
+      "compactName": "readbalance",
+      "queryShape": "present-read"
+    }
+  },
+  "acceptedCalls": [
+    "initialize",
+    "credit",
+    "debit",
+    "readBalance",
+    "initialize",
+    "credit",
+    "debit",
+    "debit",
+    "initialize",
+    "credit",
+    "debit",
+    "credit"
+  ],
+  "proofCount": 13,
+  "acceptedProofCount": 12,
+  "nativeContractProofVerification": {
+    "backend": "official-native-ledger-8.0.3",
+    "verifiedTransactions": 13,
+    "swappedAmountProofRejected": true
+  },
+  "refusals": {
+    "absentReadBeforeSeed": true,
+    "absentCreditBeforeSeed": true,
+    "absentDebitBeforeSeed": true,
+    "absentReadAfterSeed": true,
+    "absentCreditAfterSeed": true,
+    "absentDebitAfterSeed": true,
+    "absentCreditZeroBeforeSeed": true,
+    "absentDebitZeroBeforeSeed": true,
+    "absentCreditZeroAfterSeed": true,
+    "absentDebitZeroAfterSeed": true,
+    "underflowZeroMinusOne": true,
+    "overflowMaximumPlusOne": true,
+    "allRejectedBeforeProof": true,
+    "allStateUnchanged": true
+  },
+  "adversarialControls": {
+    "staleStateTransactionApplyRejected": true,
+    "crossAmountProofRejected": true,
+    "absentKeyReadRejected": true,
+    "alternateAmountResult": "171213",
+    "alternateAmountProofStrictlyVerified": true,
+    "fullWidthZeroPlusMaximum": true,
+    "fullWidthMaximumMinusMaximum": true,
+    "fullWidthMaximumPlusZero": true,
+    "fullWidthZeroMinusZero": true
+  },
+  "readbackEntries": {
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f": "171207",
+    "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf": "0",
+    "f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0": "18446744073709551615"
+  },
+  "localLedgerVerified": true,
+  "chainSubmitted": false,
+  "runtime": {
+    "nodeSha256": "8139c522dcdb26122fc6753507f9196fc2000429ae3e51cfb9914324d47121d3",
+    "nodeRealpath": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+    "descriptorCheckerSha256": "64d4ad7af5fc9c0380c03de3a427904bdfa992e0e6e6a9305eb285f18a1aad9a",
+    "descriptorCheckerRealpath": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015/_build/default/test/midnight_product/map_promotion/descriptor.exe",
+    "nativeVerifierSha256": "911e5d50619cc7c091441b8ee7ee3b9193f2cd849e7156345e65da140ee0d9dc",
+    "nativeVerifierRealpath": "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+    "runtimeRoot": "/nix/store/9sz74hkabx246zydhsl21h7sszr06b00-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+    "runtimeModules": {
+      "abi.mjs": "acdbfd60c983aefb179f6f414f5c8b6e76a317b1389a565c47b1964211492e25",
+      "call.mjs": "40dcf337c8c9870930b240ae76288454b2506d529492060ead3ee6bf5b5159d8",
+      "config.mjs": "d04cad036fc9a48f9140e50dc7741b54101229f20177f5d7f72c10fd37465b66",
+      "deploy.mjs": "1ffa29b43c96ac97e99f8d88ba92059b15869eebc82e94f65f8a0dc52ce320a6",
+      "describe.mjs": "3f1017a5db8151b8452c59a5fcc68decb16274ae59de159e5829bc7c399a7870",
+      "journal.mjs": "ccbd6253a7ee1eb5136075aab670d6bfc421e5576db0c7d4b77023fa30bf418a",
+      "loader.mjs": "82f51c069eca9200cbe8e42d45d08068d97b02515b89e2b3b8856bf79dee5c66",
+      "map-capability.mjs": "ed688b0156002f547870e144c54a70881c7f75f4d82c522d8f992df1388e37d3",
+      "private-state.mjs": "6123894ea5c7b1e3c5f2a54d4f833e2242370476f7a4bfa0264be3630fc9dcb9",
+      "prove.mjs": "59746ba674b82c7acdca3095f113029af933ccd522487740619bc74624b3daa9",
+      "read.mjs": "39d93f27d528eee234e06c9bab74350dac206aa4d8b8fb1bbc839719245a7041",
+      "reconcile.mjs": "b583b9546a186e90b60057550e069ff5a2d287438f5c113bedd74e8c249a61b5",
+      "registry.mjs": "9bef4c93844c9bcaabddbbcf016f2a436177c387ee2ce181d406b58832c4c554",
+      "runner.mjs": "22630cf9b6998a7ab0f84a3523e25eda13146f370a461c1705b7d64db3866ab4",
+      "transactions.mjs": "0e4a7dcdd72356c064499cc2e9a426441f702bb367346612aabf93ca11b9ba40",
+      "values.mjs": "4c4c5d49d01971e05caeef2364dad856fb3e0343fc676e32aa4519a820463768",
+      "wallet.mjs": "d80e752797f0a9f9c41a1d1db6785f48bf5cb0e42bd3696b933d36332bc95b15",
+      "witnesses.mjs": "ce4b21952ecbfbe72af6549e0e2e3fe9b159c02aaeac30bb0ea29235fa5e7119"
+    },
+    "harnessSha256": "b2191492a28fbd0bb9fb1027c7cad5e9d6a03b53050db0cc6581d0ec0e27c502"
+  },
+  "executedCommands": [
+    {
+      "label": "source-check",
+      "argv": [
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015/_build/default/src/pascard/pascard_main.exe",
+        "check",
+        "test/midnight_family/fixtures/map_accounting.pas",
+        "--json"
+      ]
+    },
+    {
+      "label": "compile",
+      "argv": [
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015/_build/default/src/pascard/pascard_main.exe",
+        "compile",
+        "test/midnight_family/fixtures/map_accounting.pas",
+        "-o",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/composition-bundle",
+        "--profile",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/profile.json",
+        "--timeout",
+        "120",
+        "--json"
+      ]
+    },
+    {
+      "label": "descriptor",
+      "argv": [
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015/_build/default/test/midnight_product/map_promotion/descriptor.exe",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/composition-bundle"
+      ]
+    },
+    {
+      "label": "runtime-flag-off",
+      "argv": [
+        "/nix/store/9sz74hkabx246zydhsl21h7sszr06b00-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015/scripts/test/midnight_composition_runtime.mjs",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/composition-bundle",
+        "/nix/store/9sz74hkabx246zydhsl21h7sszr06b00-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/composition-sdk",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/composition-mapping.json",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/descriptor.stdout.log",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/profile.json",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier",
+        "--runtime-flag-off"
+      ]
+    },
+    {
+      "label": "sdk-scenarios",
+      "argv": [
+        "/nix/store/9sz74hkabx246zydhsl21h7sszr06b00-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-native-composition-20261015/scripts/test/midnight_composition_runtime.mjs",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/composition-bundle",
+        "/nix/store/9sz74hkabx246zydhsl21h7sszr06b00-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/composition-sdk",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/composition-mapping.json",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/c2-pascard-run1/descriptor.stdout.log",
+        "/Users/angerman/.local/share/cabol-midnight-native-composition-20261015/profile.json",
+        "/Users/angerman/Projects/zw3rk/cabol-midnight-native-prover-20261015/build/midnight-proof-server/target/debug/cabol-midnight-native-verifier"
+      ]
+    }
+  ],
+  "privateData": "witnesses and raw SDK/proof payloads remain in the mode-0700 run directory",
+  "executionEnvironment": "credential and proxy variables removed; HOME and XDG/TMP isolated",
+  "auditRegistryEnrollment": false
+}

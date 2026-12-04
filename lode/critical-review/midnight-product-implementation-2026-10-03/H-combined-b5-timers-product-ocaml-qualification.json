@@ -1,0 +1,41 @@
+{
+  "format": "cabol-midnight-combined-source-gate",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "pass",
+  "sourceHead": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+  "command": [
+    "/bin/bash",
+    "-p",
+    "scripts/test/midnight_ocaml_env.sh",
+    "timeout",
+    "--kill-after=30s",
+    "900",
+    "make",
+    "--no-print-directory",
+    "-j1",
+    "test-midnight-product-ocaml",
+    "test-midnight-product-phase-timings"
+  ],
+  "startedUtc": "2026-10-04T02:26:47.831650+00:00",
+  "fiveMinuteLoad": 34.91796875,
+  "elapsedSeconds": 152.426,
+  "exitCode": 0,
+  "terminalExecSession": 37102,
+  "ownedPid": 42659,
+  "ownedGroupAbsent": true,
+  "independentKillpgAbsence": true,
+  "freshOunitRuns": [
+    5,
+    8,
+    16,
+    11,
+    6
+  ],
+  "freshOunitTotal": 46,
+  "phaseChecks": 4,
+  "otherOutput": "Source collision/ABI aliases, lifecycle/publication/package/exec-checker negatives and productCLI smoke completed with their expected diagnostics. Existing Dune caching was retained; do not claim old60unit or2Python counts as executed in this run.",
+  "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-product-ocaml-first.log",
+  "logSha256": "6436a32196b731d5c13c2b3a99cd2c05dc5b4f352a30dd9191cb92b3883c681b",
+  "scope": "Actual exactcombinedsource full backend build/typecheck plus productOCaml/standalonephase Make gates, with no existingtest changes or skips requested. No installed/native/proof/live/newperformancequalification yet."
+}

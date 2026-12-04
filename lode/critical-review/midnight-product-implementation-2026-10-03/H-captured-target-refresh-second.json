@@ -1,0 +1,55 @@
+{
+  "format": "cabol-midnight-captured-target-refresh",
+  "version": 1,
+  "date": "2026-10-03",
+  "status": "merged-source-preparation-not-qualified",
+  "candidate": "a83b9c44c56d29d066a990a78eb09779717add77",
+  "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+  "previousOriginal": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+  "controllerMerged": "6e11a3c57c2d08d5732a7e85cd8e29a2a5336549",
+  "sourceFilesetChangedPaths": [
+    "src/adabasic/basic_check.ml",
+    "src/adabasic/basic_context_residual.ml",
+    "src/adabasic/basic_core.ml",
+    "src/adabasic/basic_core.mli",
+    "src/adabasic/syntax_ast.ml",
+    "src/adabasic/syntax_ast.mli",
+    "src/adabasic/syntax_format.ml",
+    "src/adabasic/syntax_parser.ml",
+    "src/karda/constr_case_impl.ml",
+    "src/karda/constr_dispatch.ml",
+    "src/karda/constr_dispatch.mli",
+    "src/parser/parse.ml"
+  ],
+  "all29CapturedChangedPathsExact": true,
+  "runtimeToolsNixInputsUnchanged": true,
+  "originalTrackedWorkUntouched": true,
+  "mergeConflict": {
+    "path": "lode/language-family/gap-closure-2026-10-03/workflows/w1-review-r2.dwf.ts",
+    "kind": "add/add after original campaign history surgery",
+    "preservedCapturedOriginalBlob": "706228f1b18f14976a37e3c3e04476efad794ea2",
+    "priorCandidateBlob": "589338cb76114e8cd220fc8ee4e7bfeb1711f981",
+    "priorRecoverableCommit": "04da90d4c8dc2729927104298dec2d30ccfe7446",
+    "scope": "Exact original workflow retained; no campaign worker dispatch or FE authoring."
+  },
+  "inheritedFinding": {
+    "path": "test/adabasic/dune",
+    "priorLines": 848,
+    "capturedLines": 13,
+    "impact": "Prior registrations/support disappeared; captured file keeps onlyVA+RA. Exact captured merge preserves evidence, not correctness. Isolated frontend repair and fresh review before qualification.",
+    "workOrder": "lode/midnight-product-work-orders/H-adabasic-registration-preservation.json"
+  },
+  "existingQualificationScope": {
+    "compiler": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "source": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "original": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+    "offline": 12,
+    "sdk": 6,
+    "replaySteps": 18,
+    "proofs": 3,
+    "transactions": 0,
+    "retainedScopeOnly": true
+  },
+  "next": "Static refresh report; reviewed registration restoration; then new bounded native compiler and fresh exact installed offline/SDK/replay/devnet chain plus C07/OX/compatibility/source gates. Preprod accepted instrumentation can run separately with unchanged runtime after capacity preflight.",
+  "limits": "No new build, test execution, SDK import, proof, wallet, network or transaction. Source equality/merge does not prove behavior. Existing tests/assertions not changed by controller."
+}

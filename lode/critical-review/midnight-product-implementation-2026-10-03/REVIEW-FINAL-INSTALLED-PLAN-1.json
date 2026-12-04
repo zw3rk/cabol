@@ -1,0 +1,114 @@
+{
+  "format": "cabol-midnight-independent-static-execution-plan-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "status": "STATIC_PLAN_ACCEPTED_NO_EXECUTION_OR_PRODUCT_QUALIFICATION",
+  "summary": "The five serial commands use the existing bounded Make targets and preserve installed11, offline12, mandatory SDK6, replay18 and devnet42 semantics. The plan requires one current native compiler, fresh private workspaces and a new prerequisite chain. It does not promote historical compiler receipts. The separate approved installed-common rerun retains the existing test and controller lifecycle. No required plan correction or additional gate was identified.",
+  "reviewer": {
+    "agent": "/root/review_final_installed_plan",
+    "model": "gpt-6-astra",
+    "reasoningEffort": "xhigh",
+    "independent": true,
+    "authorOfPlanOrImplementation": false,
+    "freshContext": true,
+    "provenance": "The controller assignment identifies this review dispatch as gpt-6-astra xhigh. This records that selected provider, not an independent backend attestation. No provider substitution or nested agent was used."
+  },
+  "reviewedIdentity": {
+    "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "controllerHeadAtAssignment": "0658ea07d09765223710ef8566ba1141732f1408",
+    "planCommitReportedByController": "c8b5c712d",
+    "plan": "lode/midnight-product-work-orders/H-final-installed-execution-plan.json",
+    "planBytes": 26615,
+    "planSha256": "96b67dbd98c4e3cc81d6e046ee369d0bfcda060c5be730a1abc45b4f23d39833",
+    "frozenCompilerFileset": {
+      "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+      "src": "dddb6be00e45ccb201c99f15bad6c17c835eb429",
+      "dune-project": "c764da44f8c3028a13eb2db08c6f920eb9f856db",
+      "cabol.opam": "9510749c9145a94985fb31a0641a02bf08f42f21"
+    },
+    "reportedEvaluationOnly": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "nativeOutput": null,
+    "runtimeOutput": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "identityLimit": "Git was not used during this review. Commit and tree IDs and the evaluated derivation are controller-supplied identities, not newly reproduced evaluation results. All 18 individual file SHA-256 pins in the plan were independently recomputed from the named public source files and matched. The root must perform the plan's existing launch/terminal input checks and bind the actual new native output, real compiler and vi0 wrapper closure before dependent commands."
+  },
+  "findings": [],
+  "observations": [
+    {
+      "id": "FIP-01",
+      "result": "ACCEPT",
+      "subject": "One native build and unchanged production fileset",
+      "evidence": [
+        "nix/cabol.nix:6-9 limits the compiler source to src, dune-project and cabol.opam.",
+        "nix/cabol.nix:18-22 builds only src/cabol.exe with dune -j 1; lines 28-34 bind the runtime and tools through the installed wrapper.",
+        "flake.nix:171-175 passes the current midnight-runtime and midnight-tools packages to cabol.",
+        "Makefile:77-78 matches the plan's one build-midnight-product invocation, output override, 900-second timeout, 30-second kill grace, one Nix job and one core."
+      ],
+      "conclusion": "The approved two-line test-only correction does not enter the Nix compiler fileset. Recording actual launch HEAD while requiring exact production/build inputs is correct. Derivation912 is an expected evaluation identity only; the unknown output remains unfilled until root binds the completed build."
+    },
+    {
+      "id": "FIP-02",
+      "result": "ACCEPT",
+      "subject": "Exact serial gates and preserved assertions",
+      "evidence": [
+        "Makefile:119-121 and 137-155 preserve the installed prerequisite, offline, SDK, replay and explicit --live devnet targets.",
+        "scripts/test/midnight_product_acceptance.py:156-171 defines the exact12/18/42 step sets including the existing expected rejection exits.",
+        "scripts/test/midnight_product_acceptance.py:187-288 validates exact row identities, pass/cleanup flags, pins, bound proofs, five ordered distinct confirmed transactions, nine reads and three later status/resume observations.",
+        "scripts/test/midnight_product_sdk.py:51-66 requires six passes with zero failed, cancelled, skipped or todo tests."
+      ],
+      "conclusion": "No duplicate runtime-only suite is introduced. Installed11 remains the existing install prerequisite. Production command1800/total14400 defaults and SDK/installed180+10 bounds remain intact inside the accepted outer900+30/controller940 and SDK200 envelopes. An outer timeout remains failure/inconclusive, never PASS."
+    },
+    {
+      "id": "FIP-03",
+      "result": "ACCEPT",
+      "subject": "Fresh compiler and bundle prerequisite chain",
+      "evidence": [
+        "The plan binds MIDNIGHT_ACCEPTANCE_INSTALLED_CLI only from FINAL_NATIVE_STORE_OUTPUT and places offline.json and replay.json under a new attempt root.",
+        "scripts/test/midnight_product_acceptance.py:423-432 creates a fresh UUID workspace and digests the current board/scalar sources.",
+        "scripts/test/midnight_product_acceptance.py:457-474 validates each prerequisite, exact installed CLI path/digest, source and protocol pins, age, mode/network and report digest.",
+        "scripts/test/midnight_product_sdk.py:_run binds the current CLI, offline runId, exact board/scalar manifests and source digests, then rechecks both bundles before Node imports.",
+        "scripts/test/midnight_product_acceptance.py:692-729 recompiles each invocation's bundles and retains replay, post-proof, preservation, relocation and tamper controls."
+      ],
+      "conclusion": "Offline feeds SDK and replay; new offline/replay feed devnet. SDK6 reruns because it depends on new bundles. The historical reports are patterns/count evidence only. The unchanged runtime195 carry-forward agrees with REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json runtimeCarryForward and remains conditional on exact final wrapper/closure binding."
+    },
+    {
+      "id": "FIP-04",
+      "result": "ACCEPT",
+      "subject": "Public/private boundary and owned cleanup",
+      "evidence": [
+        "The plan uses structured allowlisted environments and literal path references, rejects unfilled placeholders, allocates fresh public evidence separately from private-state0700, and prohibits model reads of profile/witness/scenario/private/cache content.",
+        "scripts/test/midnight_product_acceptance.py:425-455 constructs private child environment and read-only profiles; :493-537 captures raw child streams privately and publishes only fixed progress and allowlisted report facts.",
+        "scripts/test/midnight_product_acceptance.py:61-99 and 291-317 retain cancellation guards and bounded owned CLI cleanup; SDK command cleanup uses the same functions.",
+        "scripts/test/midnight_product_acceptance.py:731-775 preserves exclusive report publication, complete validation before pass, and interruption retraction."
+      ],
+      "conclusion": "The controller must satisfy the plan's already stated prior-job absence, load admission, process ownership, terminal cleanup, completed-log checks and exact report validation. This acceptance does not start services, access credentials, create a transaction path or release execution."
+    },
+    {
+      "id": "FIP-05",
+      "result": "ACCEPT",
+      "subject": "Separate installed-common approved correction and rerun",
+      "evidence": [
+        "H-final-installed-common-source-execution.json binds source065, requires prior all21 terminal/absence, uses the existing test-common-findlib-link target and retains inner300/Make600/outer900+30/controller940 bounds.",
+        "The exact corrected scripts/test/family/test_common_findlib_link.sh SHA-256 is 808f674cb537403be01b92a4b00ffc96a6c8c65db666fb8eaefede2798c901c7; it retains ast_pp in the public-module guard and Cabol_common.Ast_pp.show_contract in the consumer.",
+        "The explicitly named external installed-common-driver.py is 4898 bytes with SHA-256 39e1fa2f5adee1c19e83084342a0609f73e0ff5a08062644911836014cf25833.",
+        "Static driver inspection confirms exact grant HEAD/clean tracked source/public pins, small allowlisted OCaml environment, load admission, exclusive log creation, stdin closed/new session, bounded wait, owned cleanup and independent group-absence probe before parsing."
+      ],
+      "conclusion": "The current driver/grant is consistent with the accepted lifecycle and approved correction. The controller reports the sole driver delta from its accepted configured driver is the literal grant pathname; this review confirms the exact resulting bytes and lifecycle, but did not reconstruct historical Git bytes. Installed-common remains a separate actual-result gate and is not passed by this plan review."
+    }
+  ],
+  "verification": {
+    "method": "Static public source/document reads and SHA-256 calculations only; no production Python module was imported or executed.",
+    "instructions": "Read applicable root AGENTS.md plus STATE/GAPS/ROADMAP, USAGE and relevant workflow-plan/current-runbook material. No CONTEXT.md was present at the explicitly checked ancestor and review paths; the prior tracked-inventory audit likewise records none.",
+    "publicPlanPins": "18 of 18 individual SHA-256 pins matched: dune-project, cabol.opam, three Nix recipes, flake.nix, flake.lock, Makefile, three production drivers, three SDK tests, loader, both source fixtures and protocol fixture.",
+    "installedCommonGrantSha256": "eb69df963b9790fe4b6a3410a33b0965bd127059b06900c248c347a027ace75e",
+    "notRun": [
+      "Builds or tests",
+      "Nix evaluation/build or installed binary execution",
+      "Docker, network, wallet or provider operations",
+      "Private/cache/unknown-untracked/live-log/mutable-binary reads"
+    ],
+    "activeRunBoundary": "The assignment reported source130 all21 session51270/group11968 active. This review did not inspect that run or its logs, signal any process, or infer completion from mutable status documentation. Root owns terminal evidence and scheduling.",
+    "gitScope": "No Git during source review. After root reported Git-ready at fe02, only the exact new review path was staged, diff-checked and committed; no implementation paths were staged."
+  },
+  "scopeLimit": "ACCEPT covers static correctness of the pinned plan and the named prepared installed-common driver/grant. It is not execution authorization, a native build receipt, a pass for all21 or installed-common, a final product qualification, preprod/mainnet readiness, integration approval or push permission. The existing release dependencies remain; no additional gate is imposed."
+}

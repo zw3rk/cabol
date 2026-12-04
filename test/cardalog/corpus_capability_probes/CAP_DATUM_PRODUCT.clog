@@ -1,0 +1,16 @@
+% CAP-DATUM-PRODUCT: per-contract datum schema modules are not resolvable
+% products (A6/CLG-25 boundary). Minimal locked module importing a
+% nonexistent datum schema: must refuse at compile (CLOG-E3102).
+:- module(cap_datum_product, [cap_entry/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(cap_nonexistent_datum_v1).
+
+:- plutus(v3).
+:- export_validator(cap_entry/1).
+
+cap_entry(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum))
+).

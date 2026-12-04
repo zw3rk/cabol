@@ -1,0 +1,13 @@
+' map_for_each.abas — FOR EACH RESIDUAL alias of REQUIRE MAP_SUM.
+'
+' `FOR EACH RESIDUAL v IN m >= N` is the ABAS-3 W12 alias for
+' `REQUIRE MAP_SUM m >= N`: it parses to the same [Residual_map_sum] node and
+' emits BYTE-IDENTICAL UPLC to map_sum.abas. Shown here with a threshold the
+' map's values (1 + 5 = 6) cannot meet, so the residual walk REJECTS at
+' UPLC runtime — the counterpart to map_sum.abas's accept. Both verdicts are
+' decided on-chain by the list walk, not host-folded.
+
+PROGRAM MapForEach
+DIM m AS MAP OF STRING TO INT = { "a" = 1, "b" = 5 }
+FOR EACH RESIDUAL v IN m >= 100
+ACCEPT

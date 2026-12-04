@@ -1,0 +1,82 @@
+/ unit-id: CU-201-nft-mint
+/ corpus-row: CC-0201
+/ source-repo: lley154/helios-examples
+/ source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+/ source-path: nft/contracts/nft.hl
+/ source-sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
+/ license: MIT
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-201-karda
+/ reviewer: queued
+
+/ One-shot NFT mint (helios examples, nft/contracts/nft.hl), translated
+/ onto the locked Karda surface. The source is a minting policy (line 1,
+/ "minting nft"): one transaction may mint exactly one token whose asset
+/ name is TN = "" (line 11) under this policy's own hash, and only by
+/ consuming one fixed UTxO, TxId #abc123 output index 0 (lines 7-10).
+/ That authority reference makes the mint unrepeatable: once the UTxO is
+/ spent, no later transaction can satisfy the input check again. The
+/ redeemer enum is Init (lines 3-5) and main discards it, so no redeemer
+/ parameter appears here either.
+
+/ Mapping: both conjuncts of main are stated as code on the locked
+/ surface (anyValidator with the Minting purpose cast, the FC04 one-shot
+/ port's locked shape; the redeemer is unread, exactly as the source
+/ discards it, and the ScriptInfo position carries the Minting cast so
+/ every non-minting purpose rejects):
+/
+/ NFT1 (source lines 17-23): the whole minted value equals exactly
+/ Value::new(AssetClass::new(get_current_minting_policy_hash, ""), 1).
+/ Four locked guards state the same singleton: under_current walks the
+/ mint map's policy rows against the context-derived own policy id
+/ (m`currencySymbol, FAM-2: identity from the ScriptInfo, never a
+/ literal); current_asset_count pins exactly one token name under it;
+/ empty_name_qty pins quantity 1 of the empty-named token
+/ (tx[`mint;`asset(`script;"")], the zero-length name the source's
+/ TN.encode_utf8() denotes); whole_singleton pins the whole-mint census
+/ tx[`mint;`count] = 1, so nothing is minted or burned under any other
+/ policy (KRD-30). The source's trace label "NFT1: " has no locked
+/ facility; the require message carries the leg.
+/ NFT2 (source lines 24-27): at least one input has output_id equal to
+/ TxOutputId::new(TxId::new(#abc123), 0) -- the source uses any, i.e.
+/ at-least-one, not exactly-once. The inputs txid/index walk with the
+/ authority_matches mask states the same check, but the authority bytes
+/ are a RECORDED GAP (lane 90 r20, review r18 B2): the source id
+/ #abc123 is the three bytes ab c1 23, which have no locked spelling --
+/ quoted strings support only \" and \\ escapes (KARD-E2800), 0x takes
+/ exactly 56 hex (28-byte keys, never a txid), and in the input-txid
+/ slot a short quoted literal such as "abc123" refuses located
+/ KARD-E2823 (ADDENDUM 10: only a 64-hex literal decoding to 32 bytes
+/ is accepted). The code below attempts the
+/ source bytes as hex escapes ("\xab\xc1\x23") so the unit refuses with
+/ the located KARD-E2800 naming exactly what is missing. The source's
+/ trace label "NFT2: " rides on the same require message.
+/ Net acceptance: RECORDED GAP -- the unit refuses at check/compile
+/ with KARD-E2800 and produces no artifact. NFT1 stands as code behind
+/ the refusal (whole-Value equality incl. the whole-mint census, which
+/ the source's Value::new comparison requires); NFT2's 3-byte authority
+/ reference is unspellable, so no accept-set is claimed.
+imports:`PlutusV3;
+mintOneShot:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+/ The source bytes ab c1 23 have no locked spelling: this hex-escape
+/ attempt refuses with the located KARD-E2800 (recorded gap, B2).
+  by_txid: ctx`tx[`inputs;`txid] = "\xab\xc1\x23";
+  by_index: ctx`tx[`inputs;`index] = 0;
+  authority_matches: by_txid & by_index;
+  authority_present: (+/ int[authority_matches]) >= 1;
+  under_current: ctx`tx[`mint;`policy] = m`currencySymbol;
+  current_asset_count: (+/ int[under_current]) = 1;
+  selected_qty: ctx`tx[`mint;`quantity] where under_current;
+  current_quantity: +/ selected_qty;
+  empty_name_qty: ctx`tx[`mint;`asset(`script;"")] = 1;
+  whole_singleton: ctx`tx[`mint;`count] = 1;
+  mint_exactly_one: current_asset_count & (current_quantity = 1);
+  ok: authority_present & mint_exactly_one & empty_name_qty & whole_singleton;
+  require["one-shot nft mint: NFT1 NFT2"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[mintOneShot];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

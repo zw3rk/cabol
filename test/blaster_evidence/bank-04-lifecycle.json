@@ -1,0 +1,12 @@
+{
+  "id": "bank-04-lifecycle",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_04_lifecycle_forged_account_defect.cabol",
+  "cabolHash": "a93b3ea068f4d9deb3c7351fdf2ae05da8e58c7fa008486686d61d0c88816471",
+  "wallClockSeconds": 240.0,
+  "logDigest": "19582c4b535f8054e46ff071f915972a69771bbfaafae8493734802c4e8aa54b",
+  "digest": "19582c4b535f8054e46ff071f915972a69771bbfaafae8493734802c4e8aa54b",
+  "recordedAt": "2026-08-06T05:08:56Z",
+  "note": "OCCURS-2 hybrid residual (counts + redeemer conservation). Theorems Valid. G_pin non-vacuous (pin_cons_fails). UniversalLift bank04_pinned_to_original. formalMethodsOnly.",
+  "formalMethodsOnly": true
+}

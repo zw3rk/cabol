@@ -1,0 +1,26 @@
+% proposing_deposit.clog — lane 94 r26 per-purpose evidence (proposing).
+%
+% Policy: this proposing validator accepts iff the carried proposal's
+% deposit is at least 5 lovelace. The head gates the proposing
+% purpose; the deposit bound is the real condition, not the tag.
+%
+% Field-index law (lane 94 r26 item B): the deposit is
+% ProposalProcedure field 0, NOT ScriptInfo field 0 — that position
+% is the proposal index. The value proof is a real proposal at index
+% 0 with deposit 10^11 (accepts) against deposit 0 at index 7
+% (rejects): an index-as-deposit read would flip both cells.
+:- module(proposing_deposit, [funded/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(funded/1).
+
+funded(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        Info
+    )
+) :-
+    proposal_deposit(Info, Deposit),
+    Deposit >= 5.

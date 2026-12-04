@@ -1,0 +1,95 @@
+(** OpShin example vesting (examples/smart_contracts/vesting.py) under the
+    locked PasCard surface, route-register forms. The source is a Spending
+    validator over datum VestingParams [beneficiary: bytes, deadline:
+    POSIXTime] that requires the beneficiary's signature and that the whole
+    transaction validity range lies at or after the deadline. Mapping:
+    assert isinstance(purpose, Spending) and the own_spent_utxo +
+    resolve_datum_unsafe datum resolution become the purpose spending clause
+    and the implicit spending Datum binding (a missing or malformed datum
+    rejects at the binding, as resolve_datum_unsafe fails); the helper
+    signed_by_beneficiary (beneficiary in tx.signatories) becomes
+    SignedBy(Datum.beneficiary); deadline_reached, which is
+    contains(make_from(deadline), validity_range), becomes StartsAtOrAfter:
+    make_from builds a closed lower bound at the deadline (interval.py:99-104
+    in the pinned source), so a validity lower bound exactly at the deadline
+    passes; the constructed upper bound is a closed +infinity, so the
+    containment reduces to the lower-bound comparison (contains,
+    interval.py:79-83) for every finite or closed transaction upper bound —
+    only an open +infinity transaction upper bound makes compare_upper_bound
+    (interval.py:54-63) yield 1, i.e. contains false, a corner unreachable
+    for a real Cardano transaction. The three helper functions are inlined into the two
+    require guards (no function declarations on this surface) and the assert
+    message strings are dropped (no reject-with-message form; a failed
+    require aborts). beneficiary is the source bytes verification-key hash
+    as PaymentKeyHash; deadline keeps the source POSIX-time integer in a
+    PosixTime field (no unit conversion). The source datum carries the
+    OpShin hash tag: VestingParams serialises as
+    Constr 1441327542 [beneficiary, deadline] (sha256 of the OpShin
+    record-type string, mod 2^32 — value-verified against the pinned
+    compiler in lane l88 r31), and the record below declares that tag
+    (`record constr 1441327542`), so the typed decode accepts exactly
+    the on-chain wire shape. The source itself reads datum fields by
+    index and never checks the tag, so off-tag datums are a disclosed
+    strictness difference (decided datum-shape rule, ADDENDUM 2):
+    the source accepts them, this artifact rejects them.
+    The source uses no redeemer and states no value, output, or mint
+    constraint; the redeemer stays unconstrained and none is added. The
+    opshin.ledger.interval and opshin.prelude imports are library plumbing,
+    not policy, and are not translated.
+    PARTIAL (lane 88 r27, ADDENDUM 13(3)): closed validity lower bounds
+    are exact (tick-exact at the deadline, both levels); open lower bounds
+    diverge by one tick — the route reads an open bound b as b+1, so an
+    open lower bound of deadline-1 is accepted here while the source's
+    compare_lower_bound tie-break rejects it (value-proven r27 battery
+    CU-112; the pilot-r1 F3 slack, now machine-checked). The open-bound
+    row is outside the battery subset; all other source-shaped rows match.
+
+    unit-id: CU-112-opshin-example-vesting
+    corpus-row: CC-0112
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/vesting.py
+    source-sha256: 9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885
+    license: MIT
+    purpose: spending
+    plutus-era: v3
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cu-112-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-112-opshin-example-vesting
+    (pinned pluc, default and -O1).
+    lane l88 r31 (2026-11-25): datum record declares the OpShin hash tag
+    (record constr 1441327542 — review r30 B1); the artifact now decodes
+    the original's wire shape. r31 battery r31-batteries/CU-112.json
+    rebuilds every row in that shape (pinned pluc, default and -O1).
+*)
+program OpshinExampleVesting;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingParams = record constr 1441327542
+    beneficiary: PaymentKeyHash;
+    deadline: PosixTime;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: VestingParams;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as VestingParams;
+
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+  accept
+end.

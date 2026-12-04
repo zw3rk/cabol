@@ -1,0 +1,336 @@
+      * unit-id: CU-060-pyth-crosschain-cardano-components
+      * corpus-row: CC-0060
+      * source-repo: pyth-network/pyth-crosschain
+      * source-commit: 465e8dcb5592c57b4909a6cb933d58d6d6b50a43
+      * source-path: lazer/contracts/cardano/validators/pyth_price.ak
+      * source-sha256: e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9
+      * license: Apache-2.0
+      * purpose: rewarding/certifying
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-060-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-060-PYTH-PRICE.
+       AUTHOR. "W5-CU-060-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+      * CABOL implementation of the Pyth Lazer cross-chain price
+      * feed validator for Cardano (validators/pyth_price.ak): the
+      * zero-withdraw stamping gate (DESIGN.md 129-142). The script
+      * is deployed as a programmable stake-reward address; a
+      * transaction may withdraw zero from it, which runs the
+      * withdraw branch and lets the transaction carry a redeemer
+      * list of Pyth Lazer update messages that the branch verifies
+      * on-chain; downstream consumers retrieve that redeemer and
+      * treat it as Pyth-attested price data. A second branch,
+      * publish, runs under the certifying purpose to witness the
+      * stake-credential registration in the deployment transaction.
+      *
+      * Source shape (pyth_price.ak): validator pyth_price(pyth_id:
+      * StateId) with two purpose branches and an else fail (16-45).
+      * withdraw(updates, credential, self) (22-40) is the rewarding
+      * branch: find the Pyth state among the transaction's
+      * REFERENCE inputs by its state NFT and decode its inline
+      * Pyth datum (23-24; state.ak find 17-33, keyed on
+      * assets.has_nft_strict with the config state NFT "Pyth
+      * State", pyth_state.ak 16-17); the rewarded credential must
+      * be the Script arm (25); the script hash must be the datum's
+      * current withdraw_script or a deprecated one whose validity
+      * window contains the tx validity range (26;
+      * is_active_withdraw_script 47-58); every redeemer message
+      * must parse and verify (27-38; pyth/message.ak
+      * parse_and_verify 43-56: the solana framing magic b9011a82
+      * (10, 65), 64-byte ed25519 signature, 32-byte key, u16-LE
+      * size, payload consumed to the end of the input (64-70),
+      * signature over the payload by the embedded key (49-53),
+      * and the key trusted with a validity window containing the
+      * tx range (15-30, 55)). publish(_: Never, certificate, _t)
+      * (17-20) is the certifying branch: the certificate must be
+      * RegisterCredential (18-19). Any other purpose fails
+      * (42-44). Support modules reach beyond the pinned file:
+      * lib/state.ak and validators/pyth_state.ak (config) in this
+      * repo, and the pyth.ak / pyth/message.ak types and parser in
+      * the dependency pyth-network/pyth-lazer-cardano @ main
+      * (corpus mirror pin 217b5917228b; the Pyth datum is the
+      * 4-field record governance / trusted_signers /
+      * deprecated_withdraw_scripts / withdraw_script, pyth.ak
+      * 31-36).
+      *
+      * Purpose boundary (LD-C3; CBL-29): one LINKAGE boundary
+      * declares exactly one ScriptInfo constructor (the CU-116/
+      * CU-051 idiom), and the rewarding branch is the declared
+      * subject — the row's strongest on-chain policy and the
+      * branch every downstream consumer trusts. The certifying
+      * publish branch is the dropped alternative, recorded here:
+      * its whole substance is the certificate-shape expect (18-19)
+      * whose RegisterCredential position inside the Aiken
+      * Certificate sum type is not attested anywhere readable at
+      * the pin (the stdlib is not mirrored in the corpus; guessing
+      * the tag would fabricate an encoding, CBL-09) — and a
+      * certifying invocation rejects at this boundary's
+      * REWARDING-INFO decode either way. The else fail (42-44) is
+      * the same boundary story.
+      *
+      * Boundary pins: REWARDING-INFO carries the branch's
+      * Credential argument at TAG 2 — the same USAGE DATA TAG
+      * mechanism as the attested MINTING-INFO TAG 0 (CU-051) and
+      * SPENDING-INFO TAG 1 (LOCK) siblings, at the ScriptInfo
+      * position the rewarding purpose occupies. The credential is
+      * pinned to its Script arm at TAG 1, exactly the source's
+      * expect Script(hash) = credential (25; the union order
+      * payment-key Constr 0 / script Constr 1 is the CU-117
+      * banner reading): a withdrawal keyed by a payment-key
+      * credential rejects at the decode, as the source's expect
+      * does. The redeemer is the updates list: unbounded opaque
+      * byte strings, framed per element (64-70).
+      *
+      * Translated subset (CBL-28(a)): the per-message framing and
+      * signature-consistency legs of parse_and_verify, walked
+      * under the declared bound WS-MAX-UPDATES (exceeding it
+      * rejects, never truncates — the CU-213 bound idiom; 16 is
+      * this artifact's bound, not a source policy, for the source
+      * list is unbounded): the solana magic (10, 65), the length
+      * floor protecting the byte reads, the u16-LE size law total
+      * length == 102 + size (64-70; the parser consumes the whole
+      * input), and the ed25519 signature over the payload by the
+      * embedded key (49-53), spelled with the shipped FUNCTION
+      * surface (GRAMMAR section 6 catalogue — LENGTH-BYTES,
+      * SLICE-BYTES, UN-B-DATA, VERIFY-ED25519-SIGNATURE,
+      * HEAD-LIST, TAIL-LIST, SERIALISE-DATA — plus INDEX-BYTES,
+      * the shipped extra CU-087/CU-213 recorded as sanctioned;
+      * the CU-051/CU-087/CU-213 idioms). These legs do not loosen
+      * the verdict (below).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - state.find (23-24; state.ak 17-33): the
+      *     reference-input scan is unrenderable — no
+      *     reference-input probe exists in the shipped registry
+      *     (CU-213 recorded it genuinely absent) — and the legs
+      *     it gates (the state-NFT-in-value descent, the
+      *     Script-credential address check, the inline-datum
+      *     assert, the 4-field Pyth decode) read that found
+      *     datum. The whole Pyth datum — trusted_signers,
+      *     deprecated_withdraw_scripts, withdraw_script — is
+      *     unreachable here.
+      *   - is_active_withdraw_script (26, 47-58): both arms
+      *     compare against the unreachable datum, and the
+      *     deprecated arm's interval.includes(validity, range)
+      *     is a range-containment relation with no verb on this
+      *     surface (VALIDATE TIME-RANGE compares bound points
+      *     only, CBL-18; the upper-bound relation is the CU-027
+      *     gap class).
+      *   - is_trusted (pyth/message.ak 15-30, 55): the message's
+      *     key must appear in the datum's trusted-signer list
+      *     with a validity window containing the tx range — the
+      *     unreachable datum again, plus the same containment
+      *     gap. The signature leg above therefore attests
+      *     self-consistency only: the key rides IN the message,
+      *     so a well-framed, self-signed message verifies without
+      *     any authority. Trust lives entirely in the gapped leg.
+      *   - publish (17-20): dropped at the purpose boundary
+      *     (LD-C3); recorded, not rendered.
+      *   - pyth_id (16): the validator parameter that keys
+      *     state.find has its only consumers in gapped legs, so
+      *     it is not relocated at all (the CU-016/CU-048
+      *     convention recorded in CU-051's banner); no policy-id
+      *     literal is fabricated.
+      *   - the Aiken test blocks (60-214) are test scaffolding,
+      *     not on-chain policy (the CU-041 test-block
+      *     disposition).
+      *
+      * Net acceptance relation (CBL-28): the artifact accepts
+      * nothing — strictly stronger than the source, which accepts
+      * zero-withdrawals whose state lookup, script-activity and
+      * per-update trust legs all hold; every such withdrawal
+      * rejects here (reject-all posture, the CU-051/CU-001
+      * shape). The spelled framing legs are exact on their own
+      * subject — the source's parser fails the same ill-framed
+      * messages — but cannot loosen the verdict because no
+      * ACCEPT path exists by policy. Fail-closed is the posture
+      * because the Script-credential pin alone would let any
+      * transaction stamp attacker-chosen bytes as Pyth-verified
+      * price data — precisely the unverified attestation the
+      * branch exists to prevent (CBL-28(b); DESIGN.md 139-142).
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran no
+      * builds, parsers, or compilers — the controller verifies.
+      *
+       SCRIPT-PURPOSE. REWARDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Solana framing magic (pyth/message.ak 10, 65).
+       01 WS-FRAMING.
+          05 WS-MAGIC           PIC X(4) VALUE x"b9011a82".
+          05 WS-MAGIC-READ      PIC X(4).
+      *    Per-message scratch: the u16-LE payload size and its
+      *    byte halves (68), the length law terms and the
+      *    signature verdict flag (CU-051 spelling).
+       01 WS-MESSAGE.
+          05 WS-SIZE-LO         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIZE-HI         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIZE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FRAMED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MSG-LEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIG-OK          PIC 9 VALUE 0.
+      *    The updates walk: LINKAGE-to-WS carrier (the CU-087
+      *    MOVE REDEEMER TO idiom), head element, the serialised
+      *    nil-tag sentinel (byte 0 = 128 pins emptiness without a
+      *    length intrinsic, CBL-25), the declared bound and the
+      *    step.
+       01 WS-UPDATE-WALK.
+          05 WS-UPDATES         USAGE DATA.
+          05 WS-UPDATE-EL       USAGE DATA.
+          05 WS-SER             PIC X(2).
+          05 WS-SER-B0          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MAX-UPDATES     PIC S9(18) USAGE COMP-5 VALUE 16.
+          05 WS-UPDATE-STEP     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs (state.find gap)
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates (publish; dropped)
+             03 FILLER         USAGE DATA. *> withdrawals (amount unchecked)
+             03 FILLER         USAGE DATA. *> validity range (containment; gap)
+             03 FILLER         USAGE DATA. *> signatories (no signer policy)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The updates redeemer (22): a Plutus list of opaque byte
+      *    strings, framed per element (pyth/message.ak 64-70);
+      *    walked in the procedure under WS-MAX-UPDATES.
+          02 REDEEMER          USAGE DATA.
+      *
+      * RewardingScript = Constr 2 [Credential]; the tag on this
+      * group is the one purpose declaration (LD-C3). The source's
+      * expect Script(hash) = credential (25) pins the credential
+      * to its Script arm (Constr 1), so the arm is pinned here: a
+      * payment-key withdrawal rejects at this decode, as the
+      * source's expect does (banner).
+          02 REWARDING-INFO    USAGE DATA TAG REWARDING.
+             03 REWARDED-CRED  USAGE DATA TAG 1.
+                04 WITHDRAW-HASH
+                   PIC X(28) USAGE BYTE-STRING.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-WITHDRAW.
+      *
+      *    1. The boundary decode above carried the source's
+      *       Script-credential expect (25). The updates redeemer
+      *       moves to the walk carrier and each message is
+      *       framed and self-verified (pyth/message.ak 43-56,
+      *       64-70) under the declared bound; the nil sentinel
+      *       makes the remaining iterations no-ops when the list
+      *       is shorter than the bound, and a longer list
+      *       rejects after the walk.
+      *
+           MOVE REDEEMER TO WS-UPDATES
+           PERFORM VARYING WS-UPDATE-STEP FROM 1 BY 1
+                   UNTIL WS-UPDATE-STEP IS GREATER THAN
+                   WS-MAX-UPDATES
+              MOVE FUNCTION SERIALISE-DATA(WS-UPDATES)
+                 TO WS-SER
+              COMPUTE WS-SER-B0 =
+                 FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS NOT EQUAL TO 128
+                  MOVE FUNCTION HEAD-LIST(WS-UPDATES)
+                     TO WS-UPDATE-EL
+      *            The solana magic (10, 65).
+                  MOVE FUNCTION SLICE-BYTES(0, 4,
+                     FUNCTION UN-B-DATA(WS-UPDATE-EL))
+                     TO WS-MAGIC-READ
+                  IF WS-MAGIC-READ IS NOT EQUAL TO WS-MAGIC
+                      REJECT BECAUSE
+                         "UPDATE MAGIC IS NOT THE SOLANA FORMAT"
+                  END-IF
+      *            The framing law: the parser consumes the whole
+      *            input, so total length == 102 + size (64-70);
+      *            the floor protects the byte reads at 100/101.
+                  MOVE FUNCTION LENGTH-BYTESTRING(
+                     FUNCTION UN-B-DATA(WS-UPDATE-EL))
+                     TO WS-MSG-LEN
+                  IF WS-MSG-LEN IS LESS THAN 102
+                      REJECT BECAUSE
+                         "UPDATE SHORTER THAN THE MESSAGE HEADER"
+                  END-IF
+                  MOVE FUNCTION INDEX-BYTES(
+                     FUNCTION UN-B-DATA(WS-UPDATE-EL), 100)
+                     TO WS-SIZE-LO
+                  MOVE FUNCTION INDEX-BYTES(
+                     FUNCTION UN-B-DATA(WS-UPDATE-EL), 101)
+                     TO WS-SIZE-HI
+                  COMPUTE WS-SIZE =
+                     WS-SIZE-LO + 256 * WS-SIZE-HI
+                  COMPUTE WS-FRAMED =
+                     WS-SIZE + 102
+                  IF WS-MSG-LEN IS NOT EQUAL TO WS-FRAMED
+                      REJECT BECAUSE
+                         "UPDATE LENGTH DOES NOT MATCH ITS PAYLOAD"
+                  END-IF
+      *            The embedded key's signature over the payload
+      *            (49-53): self-consistency only — trust is the
+      *            gapped is_trusted leg (banner).
+                  MOVE FUNCTION VERIFY-ED25519-SIGNATURE(
+                     FUNCTION SLICE-BYTES(68, 32,
+                        FUNCTION UN-B-DATA(WS-UPDATE-EL)),
+                     FUNCTION SLICE-BYTES(102, WS-SIZE,
+                        FUNCTION UN-B-DATA(WS-UPDATE-EL)),
+                     FUNCTION SLICE-BYTES(4, 64,
+                        FUNCTION UN-B-DATA(WS-UPDATE-EL)))
+                     TO WS-SIG-OK
+                  IF WS-SIG-OK IS NOT EQUAL TO 1
+                      REJECT BECAUSE
+                         "UPDATE SIGNATURE DOES NOT VERIFY"
+                  END-IF
+                  MOVE FUNCTION TAIL-LIST(WS-UPDATES)
+                     TO WS-UPDATES
+              END-IF
+           END-PERFORM
+      *
+      *    More updates than the declared walk bound (banner;
+      *    exceeding it rejects, never truncates).
+      *
+           MOVE FUNCTION SERIALISE-DATA(WS-UPDATES)
+              TO WS-SER
+           COMPUTE WS-SER-B0 =
+              FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS NOT EQUAL TO 128
+               REJECT BECAUSE
+                  "MORE UPDATES THAN THE DECLARED WALK BOUND"
+           END-IF
+      *
+      *    2. The verdict. The legs the source gates the stamp on
+      *       — the reference-input state lookup (23-24), the
+      *       script-activity check (26, 47-58) and the
+      *       trusted-signer containment (pyth/message.ak 55) —
+      *       have no locked spelling (banner gaps), and the
+      *       signature leg above attests self-consistency only.
+      *       Accepting the Script-credential pin alone would
+      *       stamp attacker-chosen bytes as Pyth-verified price
+      *       data; the branch fails closed (CBL-28(b)). No
+      *       ACCEPT path exists by policy (the CU-051 shape).
+      *
+           REJECT BECAUSE
+              "PYTH STATE AND SIGNER TRUST CANNOT BE VERIFIED".
+      *
+       END CONTRACT CU-060-PYTH-PRICE.

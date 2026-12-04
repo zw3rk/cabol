@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-094-mesh-marketplace.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0094",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "04880bed815dff3e53d36eaa410110b4c3d10ad9",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "note": "spend Close (seller key signs, marketplace.ak:53-56); Buy proceeds/fee legs (:32-52) dropped, Close guard applies redeemer-blind; PRE-GAP form battery",
+  "path": "packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak",
+  "repo": "MeshJS/mesh",
+  "sha256": "b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #33333333333333333333333333333333333333333333333333333333), (I 250), (B #11111111111111111111111111111111111111111111111111111111), (I 5000000), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (B #6e6674)])])])]))",
+   "expect": "reject",
+   "name": "probe-buy-unpaid-seller-signed",
+   "why": "PROBE fail-open: artifact ACCEPTS (seller signs, Close guard); source Buy REJECTS: teaching outputs pay 5 lovelace to bb, not seller proceeds >= price + spent lovelace (marketplace.ak:41-45) nor owner fee (marketplace.ak:46-50)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #33333333333333333333333333333333333333333333333333333333), (I 250), (B #11111111111111111111111111111111111111111111111111111111), (I 5000000), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (B #6e6674)])])])]))",
+   "expect": "reject",
+   "name": "reject-buy-unpaid-unsigned",
+   "why": "source Buy rejects (no proceeds/fee) and Close rejects (no seller signature, marketplace.ak:53-56); artifact rejects: seller not in signatories"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #33333333333333333333333333333333333333333333333333333333), (I 250), (B #11111111111111111111111111111111111111111111111111111111), (I 5000000), (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa), (B #6e6674)])])])]))",
+   "expect": "reject",
+   "name": "reject-buy-unpaid-wrong-signer",
+   "why": "source Buy rejects (no proceeds/fee) and Close rejects (signer is not the seller key, marketplace.ak:54-56); artifact rejects: seller not in signatories"
+  }
+ ],
+ "unit": "CU-094-mesh-marketplace"
+}

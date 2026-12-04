@@ -1,0 +1,263 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. GMX-PERP.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * GMX-style stripped perpetual futures position. Each
+      * position UTxO is a bilateral, fully-collateralised swap
+      * between a trader and a "house" counterparty (the
+      * GMX-equivalent of the GLP pool), priced against an oracle
+      * reference input.
+      *
+      * Stripping from full GMX:
+      *   - One position per UTxO (no shared multi-asset pool).
+      *   - Single collateral asset (ADA).
+      *   - No funding-rate / borrow-fee accrual.
+      *   - No insurance fund; LIQ-FEE comes out of the locked
+      *     collateral budget directly.
+      *   - LONG and SHORT directions both supported; PnL is
+      *     linear in (PRICE - ENTRY-PRICE) on the notional.
+      *
+      * What survives — the parts worth showing as a UPLC demo:
+      *   - Per-position state machine.
+      *   - Oracle-driven PnL (reference-input read; no contention
+      *     across many positions sharing the same oracle).
+      *   - Exact-integer PnL accounting via cross-multiplication
+      *     (the "user supplies solution, validator verifies
+      *     equation" idiom we used for Curve StableSwap and
+      *     Centrifuge NAV pricing).
+      *   - Anyone-can-liquidate: the only access control on the
+      *     LIQUIDATE path is the maintenance-margin inequality
+      *     against the live oracle price.
+      *
+      * Two actions on an existing position UTxO:
+      *
+      *   CLOSE-BY-TRADER (0):
+      *     TRADER-PKH signs. Trader supplies PAYOUT-TRADER in the
+      *     redeemer. Validator reads PRICE from the oracle
+      *     reference input and verifies the PnL equation:
+      *
+      *       PAYOUT-TRADER * ENTRY-PRICE = EQUITY-SCALED
+      *
+      *     where EQUITY-SCALED is computed as
+      *
+      *       LONG :  TRADER-COLL * ENTRY-PRICE
+      *               + NOTIONAL * (PRICE - ENTRY-PRICE)
+      *       SHORT:  TRADER-COLL * ENTRY-PRICE
+      *               + NOTIONAL * (ENTRY-PRICE - PRICE)
+      *
+      *     and 0 <= PAYOUT-TRADER <= TRADER-COLL + HOUSE-COLL.
+      *     PAYOUT-HOUSE = TRADER-COLL + HOUSE-COLL - PAYOUT-TRADER.
+      *
+      *   LIQUIDATE (1):
+      *     Anyone signs. Validator reads PRICE and asserts the
+      *     maintenance-margin inequality:
+      *
+      *       10000 * EQUITY-SCALED  <  MAINT-BPS * NOTIONAL
+      *                                          * ENTRY-PRICE
+      *
+      *     (strict less-than so a position exactly at the
+      *     threshold can still be closed by the trader at par).
+      *     Liquidator receives LIQ-FEE; house receives
+      *     TRADER-COLL + HOUSE-COLL - LIQ-FEE; trader receives
+      *     nothing.
+      *
+      * Note on OPEN: a position is created off-chain by paying
+      * the combined trader + house collateral into a UTxO at this
+      * script with the chosen ENTRY-PRICE recorded in the datum.
+      * No validator runs at UTxO creation; counterparties pick
+      * ENTRY-PRICE off-chain (real GMX sources it from the
+      * oracle). A malformed position only locks the creator's
+      * funds — the validator never lets a fake position drain
+      * anyone else.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    Oracle script — the validator reads the first reference
+      *    input at this address to obtain the live mark price.
+           SELECT ORACLE-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "0123456789abcdef0123456789abcdef0123456789abcdef01234567".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-CONST.
+          05 WS-BPS-DEN          PIC S9(18) USAGE COMP-5 VALUE 10000.
+       01 WS-PRICE-DATA.
+          05 WS-PRICE            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-EQUITY.
+      *    Scratch: equity-as-of-PRICE rescaled by ENTRY-PRICE so
+      *    no integer division enters the chain.
+          05 WS-DELTA            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PNL-SCALED       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COLL-SCALED      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQUITY-SCALED    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOTAL-COLL       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT-HOUSE     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-LHS              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MARGIN-LHS       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MARGIN-RHS-1     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MARGIN-RHS       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TRADER-PAID      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HOUSE-PAID       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LIQUIDATOR-PAID  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 PERP-DATUM.
+          05 TRADER-PKH          PIC X(28).
+          05 HOUSE-PKH           PIC X(28).
+          05 SIDE                PIC 9(1).
+             88 IS-LONG          VALUE 0.
+             88 IS-SHORT         VALUE 1.
+          05 NOTIONAL            PIC S9(18) USAGE COMP-5.
+          05 ENTRY-PRICE         PIC S9(18) USAGE COMP-5.
+          05 TRADER-COLL         PIC S9(18) USAGE COMP-5.
+          05 HOUSE-COLL          PIC S9(18) USAGE COMP-5.
+          05 MAINT-BPS           PIC S9(18) USAGE COMP-5.
+          05 LIQ-FEE             PIC S9(18) USAGE COMP-5.
+      *
+       01 PERP-REDEEMER.
+          05 ACTION              PIC 9(1).
+             88 ACT-CLOSE        VALUE 0.
+             88 ACT-LIQUIDATE    VALUE 1.
+          05 PAYOUT-TRADER       PIC S9(18) USAGE COMP-5.
+          05 LIQUIDATOR-PKH      PIC X(28).
+      *
+       01 PERP-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-PERP.
+      *
+      *    ============== ORACLE READ + SANITY ==============
+      *
+           CALL "read-reference-input-datum-field-int"
+              USING ORACLE-SCRIPT 0
+              RETURNING WS-PRICE.
+           IF WS-PRICE <= 0
+              REJECT BECAUSE "oracle reported non-positive price"
+           END-IF.
+           IF ENTRY-PRICE <= 0
+              REJECT BECAUSE "position has non-positive ENTRY-PRICE"
+           END-IF.
+           IF NOTIONAL <= 0
+              REJECT BECAUSE "position has non-positive NOTIONAL"
+           END-IF.
+           IF TRADER-COLL < 0 OR HOUSE-COLL < 0
+              REJECT BECAUSE "negative collateral"
+           END-IF.
+      *
+      *    =========== EQUITY (cross-mult, no division) ===========
+      *
+      *    EQUITY-SCALED = TRADER-COLL * ENTRY-PRICE
+      *                    + (LONG ? +1 : -1) * NOTIONAL
+      *                                       * (PRICE - ENTRY-PRICE)
+      *    Stored *scaled by ENTRY-PRICE* so all comparisons stay
+      *    integer.
+      *
+           EVALUATE TRUE
+              WHEN IS-LONG
+                 COMPUTE WS-DELTA = WS-PRICE - ENTRY-PRICE
+              WHEN IS-SHORT
+                 COMPUTE WS-DELTA = ENTRY-PRICE - WS-PRICE
+              WHEN OTHER
+                 REJECT BECAUSE "unknown SIDE"
+           END-EVALUATE.
+           COMPUTE WS-PNL-SCALED  = NOTIONAL * WS-DELTA.
+           COMPUTE WS-COLL-SCALED = TRADER-COLL * ENTRY-PRICE.
+           COMPUTE WS-EQUITY-SCALED =
+              WS-COLL-SCALED + WS-PNL-SCALED.
+           COMPUTE WS-TOTAL-COLL = TRADER-COLL + HOUSE-COLL.
+      *
+           EVALUATE TRUE
+              WHEN ACT-CLOSE
+                 PERFORM HANDLE-CLOSE
+              WHEN ACT-LIQUIDATE
+                 PERFORM HANDLE-LIQUIDATE
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+      *    ============== CLOSE-BY-TRADER ==============
+       HANDLE-CLOSE.
+           VALIDATE SIGNATURE OF TRADER-PKH.
+      *
+      *    Validator checks the user's PAYOUT-TRADER solves
+      *      PAYOUT-TRADER * ENTRY-PRICE = EQUITY-SCALED
+      *    exactly. Off-chain helper picks a rounded payout; the
+      *    test fixtures pick prices where this is exact.
+           COMPUTE WS-LHS = PAYOUT-TRADER * ENTRY-PRICE.
+           IF WS-LHS IS NOT EQUAL TO WS-EQUITY-SCALED
+              REJECT BECAUSE
+                 "trader payout does not match PnL equation"
+           END-IF.
+      *
+      *    Conservation + well-definedness clamping.
+           IF PAYOUT-TRADER < 0
+              REJECT BECAUSE "PAYOUT-TRADER must be non-negative"
+           END-IF.
+           IF PAYOUT-TRADER > WS-TOTAL-COLL
+              REJECT BECAUSE
+                 "PAYOUT-TRADER exceeds locked collateral budget"
+           END-IF.
+           COMPUTE WS-PAYOUT-HOUSE = WS-TOTAL-COLL - PAYOUT-TRADER.
+      *
+      *    Both principals must actually receive their lovelace.
+           CALL "value-paid-to-pubkey"
+              USING TRADER-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-TRADER-PAID.
+           IF WS-TRADER-PAID < PAYOUT-TRADER
+              REJECT BECAUSE "trader underpaid on CLOSE"
+           END-IF.
+           CALL "value-paid-to-pubkey"
+              USING HOUSE-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-HOUSE-PAID.
+           IF WS-HOUSE-PAID < WS-PAYOUT-HOUSE
+              REJECT BECAUSE "house underpaid on CLOSE"
+           END-IF.
+      *
+      *    ================= LIQUIDATE =================
+       HANDLE-LIQUIDATE.
+           VALIDATE SIGNATURE OF LIQUIDATOR-PKH.
+      *
+      *    Maintenance-margin inequality, strict less-than:
+      *      10000 * EQUITY-SCALED  <  MAINT-BPS * NOTIONAL
+      *                                         * ENTRY-PRICE
+           COMPUTE WS-MARGIN-LHS = WS-BPS-DEN * WS-EQUITY-SCALED.
+           COMPUTE WS-MARGIN-RHS-1 = MAINT-BPS * NOTIONAL.
+           COMPUTE WS-MARGIN-RHS = WS-MARGIN-RHS-1 * ENTRY-PRICE.
+           IF WS-MARGIN-LHS >= WS-MARGIN-RHS
+              REJECT BECAUSE
+                 "position still above maintenance margin"
+           END-IF.
+      *
+           IF LIQ-FEE < 0 OR LIQ-FEE > WS-TOTAL-COLL
+              REJECT BECAUSE "LIQ-FEE out of range"
+           END-IF.
+           COMPUTE WS-PAYOUT-HOUSE = WS-TOTAL-COLL - LIQ-FEE.
+      *
+           CALL "value-paid-to-pubkey"
+              USING LIQUIDATOR-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-LIQUIDATOR-PAID.
+           IF WS-LIQUIDATOR-PAID < LIQ-FEE
+              REJECT BECAUSE "liquidator underpaid LIQ-FEE"
+           END-IF.
+           CALL "value-paid-to-pubkey"
+              USING HOUSE-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-HOUSE-PAID.
+           IF WS-HOUSE-PAID < WS-PAYOUT-HOUSE
+              REJECT BECAUSE "house underpaid on LIQUIDATE"
+           END-IF.
+      *
+       END CONTRACT GMX-PERP.

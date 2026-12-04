@@ -1,0 +1,118 @@
+(**
+   unit-id: CU-162-plinth-plutarch-comparison-guardrail-pro
+   corpus-row: CC-0162
+   source-repo: seungheonoh/plinth-plutarch-comparison
+   source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+   source-path: src/Constitution/Contracts/ConstitutionSorted.hs
+   source-sha256: ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc
+   license: BSD-3-Clause
+   purpose: proposing (the source matches PProposingScript and fails every other ScriptInfo; this surface has no proposing purpose clause - gap 13 - so the clauseless shell carries the purpose in this header only, never swapped to spending)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-29
+   lane: w5-cu-0162-pascard
+   reviewer: queued
+
+   Family CU-162 constitution guardrail, proposing side (seungheonoh/ plinth-plutarch-comparison src/Constitution/Contracts/ ConstitutionSorted.hs, the Plutarch half of the comparison; the Plinth twin src/Constitution/Contracts/ConstitutionSortedPlinth.hs is a recorded variant, not translated - it is cited only to corroborate the governance-action wire indices and sits outside the row-pinned hash) under the locked PasCard surface, clauseless route-register shell (PAS-17(1)), proposing purpose. The source validator mkConstitutionValidator (ConstitutionSorted.hs:272-276) takes the constitution config in its V3 redeemer-slot first argument (named configData, coerced to a sorted config-entry list at :275) plus the script context, and pcheck's the guardrail decision (bool to unit, failure aborts, :32-33).
+
+   Source policy (every decision below is inexpressible on this surface;
+   recorded, not silenced): pwithChangedParams (:245-266) fails any
+   non-proposing ScriptInfo (:266); for a proposing script it decomposes
+   the proposal procedure's governance action with pasConstr (:250) and
+   switches on the constructor index: index 0 (ParameterChange; the name
+   corroborated by the Plinth twin, ConstitutionSortedPlinth.hs:164-165)
+   takes the changed parameters from constr field 1 (:256, head of tail),
+   coerces them (:258-260) to a list of (paramId, valueData) pairs and
+   runs prunRules against the config (:261); index 2 (TreasuryWithdrawals;
+   twin :170) accepts outright (:263); every other index fails (:265).
+   prunRules (:204-232) is a sorted merge-join, both sides ascending by
+   param id: equal ids validate the changed value and advance both sides
+   (:213-221); a config id below the changed id skips the config entry
+   (:222-224); a changed id below the config's - a change the constitution
+   does not list - fails (:225); an exhausted changed side leaves the
+   remaining config entries unchecked (:228); an exhausted config accepts
+   only when no changed parameter remains (:231). pvalidateParamValue
+   (:156-187): ParamInteger validates an integer predicate list (:160-161);
+   ParamRational reads the actual value as the [numerator, denominator]
+   list (:163-165) and validates a rational predicate list (:166);
+   ParamList recurses element-wise and fails on length mismatch (:167-186,
+   False at :181 and :184); ParamAny accepts (:187). Predicate keys:
+   MinValue expected <= actual, MaxValue expected >= actual, NotEqual
+   expected /= actual (:56-58 integers; :110-112 rationals, by
+   cross-multiplication), every expected entry required (walks :50-66 and
+   :103-121, base True :65/:120).
+
+   Mapping: the whole policy is below the expressive subset. No proposing
+   context narrowing exists - the only evidenced `as` downcast on this
+   surface is the locked fixture's SpendingScript (PAS-05) - and the
+   governance action, its constr decomposition and its changed-params map
+   have no surface accessors. The config rule list has no surface carrier
+   (no list or map types, gaps 9/6); the merge-join and the predicate-list
+   walks need loops or recursion (gaps 6/7); the bounds need <=, = and /=
+   while the '=' comparison form ships (CU-058 precedent) though the
+   bound operands stay out of its reach (gap 11), and the rational arm needs
+   arithmetic (gap 11). The config stays a documented deploy-time
+   parameter: datum relocation (the PAS-21(3) default) is not taken - an
+   ordered list of typed predicate entries has no record spelling here and
+   relocation would buy no enforceable check - and no rule, parameter id or
+   predicate literal is invented (A7). No redeemer enum is declared: the
+   source dispatches no redeemer constructor (the redeemer-slot data is
+   the config itself, read only at :275), so PAS-18 raises no wire
+   position to protect. The artifact is datum-blind: the source consumes
+   the context only through scriptInfo (:246-247) and reads no spend
+   datum.
+
+   Posture (PAS-19): fail-closed, rung (b), on the W5 governance
+   convention (the CU-143 sibling). Bare accept is barred: this is a
+   constitution guardrail, and a fail-open artifact would admit
+   ParameterChange proposals the constitution's bounds reject - plus the
+   non-proposing contexts, the unlisted parameter changes and every other
+   governance action class the source rejects - authorizing unverified
+   on-chain state transitions. No leg of the source policy is spellable,
+   so the single accepting path fails closed on the PAS-21(3)/CU-144
+   instantiation placeholder: signatory below is a 56-zero placeholder,
+   not a value taken from the source (the source fixes no key hash), and
+   no real key satisfies its signature - every transaction rejects. Net
+   acceptance relation against the source: strictly stronger - the
+   artifact rejects every transaction and accepts nothing the source
+   accepts (a disclosed liveness loss: the source's accepting legs,
+   bounded ParameterChange proposals and TreasuryWithdrawals proposals,
+   are all rejected).
+
+   date: 2026-09-29
+   lane: w5-cu-0162-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-162-plinth-plutarch-comparison-guardrail-pro
+    (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed placeholder-signer posture rejects every transaction, including every source-accepted governance action. The guard cannot be
+    restored on the locked surface (proposing purpose unexercised (gap 13), proposing-context narrowing inexpressible (PAS-05)), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (PProposingScript gate + ParameterChange rule run, ConstitutionSorted.hs:246-265), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-162.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-162.json (refusal,
+    CLAIM-VERIFIED).
+*)
+program PlinthPlutarchComparisonGuardrailPro;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  signatory: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(ProposingScriptAuthorizesParameterChange(ctx.TxInfo));
+  require(SignedBy(ctx.TxInfo, signatory));
+  accept
+end.

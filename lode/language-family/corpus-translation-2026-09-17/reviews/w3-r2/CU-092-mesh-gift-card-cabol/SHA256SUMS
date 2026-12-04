@@ -1,0 +1,5 @@
+# SHA256SUMS — CU-092-mesh-gift-card × cabol review (W3 r2 FINAL, 2026-09-28)
+6884dd5f8b25d8c6efe5bcd75ea8fe95f398a34514421b15594535b8d9206888  examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.cabol
+59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/MeshJS/mesh/bb18f6138413/packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
+# round-1 reviewed bytes (pre-correction blob b91113cfa^, chain-of-custody check):
+f7d1d2187435ba893b052ec71b91a1eab402b38342bb222352a71b42a7e7e170  (git show b91113cfa^:…CU-092-mesh-gift-card.cabol | shasum -a 256)

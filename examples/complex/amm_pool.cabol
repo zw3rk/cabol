@@ -1,0 +1,299 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AMM-POOL.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Production-grade constant-product AMM pool validator.
+      *
+      * One pool UTxO carries reserves of two assets (A and B) plus
+      * the global LP-token supply. Four redeemer actions:
+      *
+      *   SWAP-A-TO-B (0): user pays AMOUNT-IN-A of A, receives
+      *                    dy of B where dy is computed by the
+      *                    Uniswap-V2 constant-product formula
+      *                    with FEE-BPS basis-point fee. Must
+      *                    satisfy MIN-OUT-B slippage and the
+      *                    x*y >= k invariant.
+      *
+      *   SWAP-B-TO-A (1): symmetric: user pays B, receives A.
+      *
+      *   DEPOSIT     (2): user adds AMOUNT-IN-A of A and
+      *                    AMOUNT-IN-B of B in current-pool ratio
+      *                    (cross-multiply check, no division).
+      *                    LP tokens minted proportional to A
+      *                    contribution: delta_LP =
+      *                    AMOUNT-IN-A * LP-SUPPLY / RESERVE-A.
+      *                    Must satisfy MIN-OUT-B slippage on
+      *                    minted LP.
+      *
+      *   WITHDRAW    (3): user burns AMOUNT-IN-A of LP tokens,
+      *                    receives proportional A and B:
+      *                    A-out = LP-burn * RESERVE-A / LP-SUPPLY
+      *                    B-out = LP-burn * RESERVE-B / LP-SUPPLY.
+      *                    Must satisfy MIN-OUT-A / MIN-OUT-B
+      *                    slippage. Cannot burn more LP than
+      *                    LP-SUPPLY.
+      *
+      * Every action verifies the CONTINUING POOL UTxO at the
+      * pool's own script address:
+      *
+      *   - Pool stays at the same script address (output 0).
+      *   - Pool datum equals the input datum with three mutable
+      *     fields updated (reserves + LP supply); immutable
+      *     fields (token policies, names, fee) carry through.
+      *   - Pool value matches the new reserves exactly (no
+      *     siphoning via partial value transfer).
+      *   - The LP minting policy's mint/burn delta equals what
+      *     this action expects (0 for swaps, +mint for deposit,
+      *     -burn for withdraw).
+      *   - Exactly one continuing output exists at the pool
+      *     script (no creative tx structures with hidden
+      *     duplicate pool outputs).
+      *
+      * Pool initialization (first-time LP supply seed) is a
+      * separate concern handled off-chain: deploy a starting
+      * pool UTxO with non-zero reserves and supply. This
+      * validator assumes RESERVE-A > 0, RESERVE-B > 0,
+      * LP-SUPPLY > 0 throughout its lifecycle.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    Hash of THIS spending validator. Used to find the
+      *    continuing pool output. In production the script's
+      *    hash would be applied as a parameter via off-chain
+      *    tooling; for testing we hardcode a 28-byte placeholder.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababababababab".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CALC.
+          05 WS-DX-NUM          PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-DX-DEN          PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-NUM             PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-DEN             PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-DY              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-COMP        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-K-OLD           PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-K-NEW           PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-A-OUT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-B-OUT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LP-DELTA        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CROSS-AB        PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-CROSS-BA        PIC S9(36) USAGE COMP-5 VALUE 0.
+       01 WS-NEW.
+          05 WS-NEW-RESERVE-A   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-RESERVE-B   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-LP-SUPPLY   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-MINT   PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-ACTUAL-A        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-B        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-MINT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POOL-OUT-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CONST.
+          05 WS-BPS-DEN         PIC S9(18) USAGE COMP-5 VALUE 10000.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+          10 FILLER             PIC X(1).
+      *
+       05 POOL-REDEEMER.
+          10 ACTION             PIC 9(1).
+             88 ACT-SWAP-A-B    VALUE 0.
+             88 ACT-SWAP-B-A    VALUE 1.
+             88 ACT-DEPOSIT     VALUE 2.
+             88 ACT-WITHDRAW    VALUE 3.
+          10 AMOUNT-IN-A        PIC S9(18) USAGE COMP-5.
+          10 AMOUNT-IN-B        PIC S9(18) USAGE COMP-5.
+          10 MIN-OUT-A          PIC S9(18) USAGE COMP-5.
+          10 MIN-OUT-B          PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 POOL-DATUM.
+          15 TOKEN-A-POLICY     PIC X(28).
+          15 TOKEN-A-NAME       PIC X(2).
+          15 TOKEN-B-POLICY     PIC X(28).
+          15 TOKEN-B-NAME       PIC X(2).
+          15 LP-POLICY          PIC X(28).
+          15 LP-NAME            PIC X(2).
+          15 RESERVE-A          PIC S9(18) USAGE COMP-5.
+          15 RESERVE-B          PIC S9(18) USAGE COMP-5.
+          15 LP-SUPPLY          PIC S9(18) USAGE COMP-5.
+          15 FEE-BPS            PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-POOL.
+      *
+      *    fee_complement = 10000 - FEE-BPS  (used by SWAP paths).
+           COMPUTE WS-FEE-COMP = WS-BPS-DEN - FEE-BPS.
+      *
+           EVALUATE TRUE
+              WHEN ACT-SWAP-A-B
+                 PERFORM SWAP-A-TO-B-LOGIC
+              WHEN ACT-SWAP-B-A
+                 PERFORM SWAP-B-TO-A-LOGIC
+              WHEN ACT-DEPOSIT
+                 PERFORM DEPOSIT-LOGIC
+              WHEN ACT-WITHDRAW
+                 PERFORM WITHDRAW-LOGIC
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action tag"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT CHECKS ============
+      *
+      *    1. Exactly one continuing output at the pool script.
+           CALL "count-tx-outputs-at-script"
+              USING POOL-SCRIPT
+              RETURNING WS-POOL-OUT-COUNT.
+           IF WS-POOL-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "must produce exactly one pool output"
+           END-IF.
+      *
+      *    2. Pool output is at this script's address (output 0).
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+      *
+      *    3. Pool output datum carries:
+      *         - immutable config fields straight from input
+      *         - mutable fields = computed new state
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY WS-NEW-RESERVE-A
+                        RESERVE-B BY WS-NEW-RESERVE-B
+                        LP-SUPPLY BY WS-NEW-LP-SUPPLY.
+      *
+      *    4. Pool's aggregate value at the script matches new
+      *       reserves. Aggregate (sum-output-value-at-script)
+      *       defends against multi-output splitting; combined
+      *       with check #1 (count==1) it pins both magnitude
+      *       and structure.
+           CALL "sum-output-value-at-script"
+              USING POOL-SCRIPT TOKEN-A-POLICY TOKEN-A-NAME
+              RETURNING WS-ACTUAL-A.
+           IF WS-ACTUAL-A IS NOT EQUAL TO WS-NEW-RESERVE-A
+              REJECT BECAUSE "pool output value (A) mismatch"
+           END-IF.
+      *
+           CALL "sum-output-value-at-script"
+              USING POOL-SCRIPT TOKEN-B-POLICY TOKEN-B-NAME
+              RETURNING WS-ACTUAL-B.
+           IF WS-ACTUAL-B IS NOT EQUAL TO WS-NEW-RESERVE-B
+              REJECT BECAUSE "pool output value (B) mismatch"
+           END-IF.
+      *
+      *    5. LP mint/burn delta matches the action's expectation.
+           CALL "value-of-mint-asset"
+              USING LP-POLICY LP-NAME
+              RETURNING WS-ACTUAL-MINT.
+           IF WS-ACTUAL-MINT IS NOT EQUAL TO WS-EXPECTED-MINT
+              REJECT BECAUSE "LP mint delta does not match action"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ====================== ACTION BODIES ======================
+      *
+       SWAP-A-TO-B-LOGIC.
+      *    dx_with_fee = AMOUNT-IN-A * (10000 - FEE-BPS).
+           IF AMOUNT-IN-A <= 0
+              REJECT BECAUSE "swap input must be positive"
+           END-IF.
+           COMPUTE WS-NUM = RESERVE-B * AMOUNT-IN-A * WS-FEE-COMP.
+           COMPUTE WS-DEN =
+              RESERVE-A * WS-BPS-DEN + AMOUNT-IN-A * WS-FEE-COMP.
+           COMPUTE WS-DY  = WS-NUM / WS-DEN.
+           IF WS-DY < MIN-OUT-B
+              REJECT BECAUSE "swap A->B slippage: dy below MIN-OUT-B"
+           END-IF.
+           COMPUTE WS-NEW-RESERVE-A = RESERVE-A + AMOUNT-IN-A.
+           COMPUTE WS-NEW-RESERVE-B = RESERVE-B - WS-DY.
+           MOVE LP-SUPPLY TO WS-NEW-LP-SUPPLY.
+           MOVE 0 TO WS-EXPECTED-MINT.
+      *    Constant-product invariant: k_new must not shrink.
+           COMPUTE WS-K-OLD = RESERVE-A * RESERVE-B.
+           COMPUTE WS-K-NEW = WS-NEW-RESERVE-A * WS-NEW-RESERVE-B.
+           IF WS-K-NEW < WS-K-OLD
+              REJECT BECAUSE "constant-product invariant violated"
+           END-IF.
+      *
+       SWAP-B-TO-A-LOGIC.
+           IF AMOUNT-IN-B <= 0
+              REJECT BECAUSE "swap input must be positive"
+           END-IF.
+           COMPUTE WS-NUM = RESERVE-A * AMOUNT-IN-B * WS-FEE-COMP.
+           COMPUTE WS-DEN =
+              RESERVE-B * WS-BPS-DEN + AMOUNT-IN-B * WS-FEE-COMP.
+           COMPUTE WS-DY  = WS-NUM / WS-DEN.
+           IF WS-DY < MIN-OUT-A
+              REJECT BECAUSE "swap B->A slippage: dy below MIN-OUT-A"
+           END-IF.
+           COMPUTE WS-NEW-RESERVE-A = RESERVE-A - WS-DY.
+           COMPUTE WS-NEW-RESERVE-B = RESERVE-B + AMOUNT-IN-B.
+           MOVE LP-SUPPLY TO WS-NEW-LP-SUPPLY.
+           MOVE 0 TO WS-EXPECTED-MINT.
+           COMPUTE WS-K-OLD = RESERVE-A * RESERVE-B.
+           COMPUTE WS-K-NEW = WS-NEW-RESERVE-A * WS-NEW-RESERVE-B.
+           IF WS-K-NEW < WS-K-OLD
+              REJECT BECAUSE "constant-product invariant violated"
+           END-IF.
+      *
+       DEPOSIT-LOGIC.
+           IF AMOUNT-IN-A <= 0
+              REJECT BECAUSE "deposit A must be positive"
+           END-IF.
+           IF AMOUNT-IN-B <= 0
+              REJECT BECAUSE "deposit B must be positive"
+           END-IF.
+      *    Proportional check via cross-multiplication
+      *    (avoids division and its rounding noise):
+      *      AMOUNT-IN-A * RESERVE-B == AMOUNT-IN-B * RESERVE-A.
+           COMPUTE WS-CROSS-AB = AMOUNT-IN-A * RESERVE-B.
+           COMPUTE WS-CROSS-BA = AMOUNT-IN-B * RESERVE-A.
+           IF WS-CROSS-AB IS NOT EQUAL TO WS-CROSS-BA
+              REJECT BECAUSE "deposit not in pool ratio"
+           END-IF.
+      *    LP minted = AMOUNT-IN-A * LP-SUPPLY / RESERVE-A.
+           COMPUTE WS-LP-DELTA =
+              AMOUNT-IN-A * LP-SUPPLY / RESERVE-A.
+           IF WS-LP-DELTA < MIN-OUT-B
+              REJECT BECAUSE "deposit slippage: LP below MIN-OUT-B"
+           END-IF.
+           COMPUTE WS-NEW-RESERVE-A = RESERVE-A + AMOUNT-IN-A.
+           COMPUTE WS-NEW-RESERVE-B = RESERVE-B + AMOUNT-IN-B.
+           COMPUTE WS-NEW-LP-SUPPLY = LP-SUPPLY + WS-LP-DELTA.
+           MOVE WS-LP-DELTA TO WS-EXPECTED-MINT.
+      *
+       WITHDRAW-LOGIC.
+      *    AMOUNT-IN-A re-used as LP-burn amount.
+           IF AMOUNT-IN-A <= 0
+              REJECT BECAUSE "LP burn must be positive"
+           END-IF.
+           IF AMOUNT-IN-A > LP-SUPPLY
+              REJECT BECAUSE "cannot burn more LP than supply"
+           END-IF.
+      *    A-out = LP-burn * RESERVE-A / LP-SUPPLY.
+           COMPUTE WS-A-OUT =
+              AMOUNT-IN-A * RESERVE-A / LP-SUPPLY.
+           COMPUTE WS-B-OUT =
+              AMOUNT-IN-A * RESERVE-B / LP-SUPPLY.
+           IF WS-A-OUT < MIN-OUT-A
+              REJECT BECAUSE "withdraw slippage: A below MIN-OUT-A"
+           END-IF.
+           IF WS-B-OUT < MIN-OUT-B
+              REJECT BECAUSE "withdraw slippage: B below MIN-OUT-B"
+           END-IF.
+           COMPUTE WS-NEW-RESERVE-A = RESERVE-A - WS-A-OUT.
+           COMPUTE WS-NEW-RESERVE-B = RESERVE-B - WS-B-OUT.
+           COMPUTE WS-NEW-LP-SUPPLY = LP-SUPPLY - AMOUNT-IN-A.
+      *    Mint delta is negative (LP burn).
+           COMPUTE WS-EXPECTED-MINT = 0 - AMOUNT-IN-A.
+      *
+       END CONTRACT AMM-POOL.

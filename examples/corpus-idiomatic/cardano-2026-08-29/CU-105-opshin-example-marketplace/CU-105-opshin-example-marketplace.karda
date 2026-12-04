@@ -1,0 +1,125 @@
+/ unit-id: CU-105-opshin-example-marketplace
+/ corpus-row: CC-0105
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/marketplace.py
+/ source-sha256: 3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-105-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ RECORDED GAP (lane 90 r31): the Buy/Unlist below is
+/ guard-free on the source checks (the Buy payment leg and the single-contract-UTxO leg (marketplace.py:32-47); the pre-gap form ACCEPTED an owner-signed teaching spend paying no vendor and spending no contract UTxO, which the source REJECTS, value-proven:
+/ r34 battery CU-105.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-105.prefail (gap proof vs the pre-gap form) and CU-105-opshin-example-marketplace.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ Marketplace listing (OpShin example smart contract,
+/ marketplace.py), translated onto the locked Karda surface. One
+/ contract UTxO holds one Listing datum -- the price in lovelace,
+/ the vendor Address that must be paid, and the owner PubKeyHash
+/ allowed to withdraw the listing (marketplace.py:6-14, CONSTR_ID
+/ 0). The ListingAction redeemer (Buy CONSTR_ID 0, Unlist
+/ CONSTR_ID 1, marketplace.py:17-29) selects Buy -- some output
+/ pays the vendor address at least the datum price
+/ (check_paid, marketplace.py:32-38,71) -- or Unlist -- the owner
+/ signs (check_owner_signed, marketplace.py:50-53,73). Shared
+/ preconditions: the purpose is Spending (marketplace.py:64) and
+/ exactly one UTxO is unlocked from the contract address
+/ (check_single_utxo_spent, marketplace.py:41-47,68 -- the
+/ double-spend guard).
+/
+/ Mapping: the spendingValidator combinator owns the purpose
+/ assertion and spent-UTxO resolution (the source's
+/ resolve_spent_utxo, marketplace.py:65; purpose stated at the
+/ call site) and the required-Just datum decode (the source's
+/ own_datum_unsafe, marketplace.py:58 -- a missing datum rejects
+/ in both). check_integrity(datum) (marketplace.py:59) is carried
+/ by that nominal constrType decode (tag 0, arity, field types),
+/ the CU-111 disposition. The combinator passes no redeemer
+/ (KRD-15(4)), so the Buy/Unlist dispatch, check_integrity(
+/ redeemer) (marketplace.py:61), and the trailing "Wrong
+/ redeemer" else (marketplace.py:75) are inexpressible; this
+/ artifact states the Unlist path's expressible signer guard as
+/ the redeemer-blind policy -- the CU-021/CU-011 disposition. The
+/ choice is sound redeemer-blind: the source arms share no
+/ contradicting fence (no CU-006-style reject-all trigger), the
+/ policy reads only datum fields, and apart from the dropped
+/ shared guard and the dropped redeemer view (below) every
+/ admitted spend is source-admissible via the Unlist redeemer, so
+/ the blind guard fabricates no acceptance class of its own.
+/
+/ Dropped legs, all outside the locked contract: check_paid
+/ (marketplace.py:32-38) needs the tx.outputs traversal, an
+/ output-address equality, and a lovelace value lookup --
+/ unsanctioned views (KRD-15(5)); check_single_utxo_spent
+/ (marketplace.py:41-47) needs the tx.inputs traversal and
+/ own-address resolution (KRD-15(5)); check_integrity(redeemer)
+/ needs a redeemer view (KRD-15(6)). Their contracts are kept as
+/ comment, not code: "Did not send required amount of lovelace to
+/ vendor", and the exactly-one contract UTxO count. The stated
+/ guard keeps the source's message -- the constant prefix of
+/ check_owner_signed's f-string (marketplace.py:50-53); the
+/ interpolated hash echoes are host formatting, not policy.
+/
+/ Net acceptance relation against the source: neither weaker nor
+/ stronger. Weaker: an owner-signed transaction unlocking more
+/ than one contract UTxO is admitted here and source-rejected
+/ (the dropped single-UTxO guard), datum-integrity nuance beyond
+/ the nominal decode is unenforced, and an owner-signed spend
+/ whose redeemer fails the source's ListingAction integrity or
+/ dispatch (marketplace.py:61,70-75 -- a malformed tag, or a Buy
+/ tag with no vendor payment) is admitted here unchecked (the
+/ dropped redeemer view). Stronger: every source-valid anonymous
+/ Buy rejects here -- the payment leg has no render and the
+/ stated guard demands the owner's signature.
+/
+/ ListingDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1)
+/ declares Listing as constrType tag 0 -- the source's CONSTR_ID
+/ (marketplace.py:8) -- with the fields price, vendor, owner in
+/ source order. price is an arbitrary-precision lovelace integer
+/ (the source's int); vendor mirrors the source's Address, a
+/ payment-credential constructor union with no single-tag
+/ constrType spelling -- the module owns that field's spelling
+/ (the CU-006 module-record convention); owner is the attested
+/ PubKeyHash spelling. Only owner is read in-policy; price and
+/ vendor back the dropped Buy leg and are declared for
+/ datum-shape fidelity (the CU-011 convention). The bare-integer
+/ and address-union field spellings are module-record gaps
+/ recorded in the lane limitations.
+
+imports:`PlutusV3`ListingDatumV1;
+
+/ Pure business logic receives checked TxInfo and Listing values.
+marketplaceLogic:{[tx;datum]
+  / Shared precondition, unstatable here: check_single_utxo_spent
+  / -- exactly one input at the contract address; no tx.inputs
+  / traversal or own-address view exists on this surface
+  / (recorded gap).
+  / Unlist conjunct: check_owner_signed -- the listing owner signs.
+  require["Owner did not sign transaction";(datum`owner) in tx`signatories];
+  require["vendor paid at least datum price (recorded gap: no output traversal)";
+    VendorPaidAtLeastPrice[tx;datum]];
+
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the spent-input identification the
+/ source performs via resolve_spent_utxo (marketplace.py:65).
+compiledValidator:PlutusV3.spendingValidator[
+  ListingDatumV1.Listing;
+  marketplaceLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

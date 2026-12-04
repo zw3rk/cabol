@@ -1,0 +1,20 @@
+Committed as `b3d20cd4`. The plan is written and committed — stopping here as instructed.
+
+## Summary
+
+**Task done:** `lode/language-family/m2/glm-wave3/WIRE-KERNEL-PLAN.md` written and committed (no code changes, no push, no `Co-authored-by`).
+
+The doc answers the three D13 questions, grounded in what I verified at HEAD:
+
+**1. `purpose : string option` → `Script_context.purpose`**
+The field is *only* pass-through metadata today — `grep -n purpose src/backend/compile.ml` returns nothing; the backend never reads it. The target is `Script_context.purpose option` (the kernel owns the canonical ADT + wire tags). **Blocker found:** the string→purpose inverse doesn't exist (`purpose_of_string` is missing; only `purpose_to_string` is there), so it's a Step 0 prereq for migrating the string-holding call sites.
+
+**2. Where `Rejection` replaces free-form errors**
+It **doesn't**, and shouldn't — they're different things. `Diagnostic.t` classifies *compile-time* errors (returned in `compile_from_cps`'s `diagnostics`); `Rejection.t` classifies *on-chain policy outcomes*. The midnight/lsp grep hits were JSON field names (`rawArtifactRejectionPointCount`), not the module — `Rejection` is genuinely unconsumed. The kernel slices (`Bounds.check_len`, `Spending.of_purpose`) already *produce* it as `(…, Rejection.t) result`; adding a `rejections` field to the outcome is deferred to a later PR.
+
+**3. Should backend depend on `cabol.kernel`? — Yes**
+Required by the typed `purpose` field (decisive), and safe: `cabol.kernel` deps only `cabol.common` + `zarith`, so it sits *below* the backend — no cycle. Stack is `common → kernel → {cps, uplc} → backend`.
+
+**Minimal first PR (5 steps):** add `purpose_of_string` → add `cabol.kernel` to `src/backend/dune` → type the `purpose` field → migrate the `Backend_input.t` literals → doc the FE-HOWTO. Decoder migration and the `rejections` outcome field are explicitly out of scope.
+
+One note: the wave3 dir already had unrelated untracked files (other tasks' logs, a `NAME-SUPPLY-IMPL.md`, a modified batch file) — I committed only my plan doc.

@@ -1,0 +1,7 @@
+:- module(list_shadow, [go/1]).
+:- use_module(foreign_pkh).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(go/1).
+go(script_context(Tx, _, spending_script(_, _))) :-
+    tx_signer(Tx, Key).

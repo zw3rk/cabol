@@ -1,0 +1,163 @@
+{
+  "format": "cabol-midnight-focused-make-qualification",
+  "version": 1,
+  "status": "pass-make-gates-only",
+  "sourceHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "startedUtc": "2026-10-04T04:54:31.222899+00:00",
+  "grantSha256": "9572db98acef8c2aaf4aa631d39a4d3df357c0ba8c3950c27fd1d27534f73462",
+  "runs": [
+    {
+      "name": "phase-cli",
+      "argv": [
+        "/bin/bash",
+        "-p",
+        "scripts/test/midnight_ocaml_env.sh",
+        "timeout",
+        "--kill-after=10s",
+        "600",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-phase-cli"
+      ],
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 16.482783,
+      "ownedPid": 56128,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "observedPythonMethodCounts": [
+        5
+      ],
+      "observedNodeCounts": {
+        "tests": [],
+        "pass": [],
+        "fail": [],
+        "cancelled": [],
+        "skipped": [],
+        "todo": []
+      },
+      "publicFiles": {
+        "phase-cli.stdout": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "phase-cli.stderr": {
+          "bytes": 103,
+          "sha256": "7cb2363824b8b44c9e0b09524b545442f39bda3ec88c89ba41ae40aa0f3ff7b4"
+        }
+      }
+    },
+    {
+      "name": "allocation-mock",
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "80",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-wallet-allocation-metrics"
+      ],
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 0.982385,
+      "ownedPid": 57908,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "observedPythonMethodCounts": [],
+      "observedNodeCounts": {
+        "tests": [
+          19
+        ],
+        "pass": [
+          19
+        ],
+        "fail": [
+          0
+        ],
+        "cancelled": [
+          0
+        ],
+        "skipped": [
+          0
+        ],
+        "todo": [
+          0
+        ]
+      },
+      "publicFiles": {
+        "allocation-mock.stdout": {
+          "bytes": 4463,
+          "sha256": "57b38107d2c1a19409b2c716f6654b8496e5eb0339353b7b5fb05d8d603afa5a"
+        },
+        "allocation-mock.stderr": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "name": "affected-metrics-aggregate",
+      "argv": [
+        "timeout",
+        "--kill-after=10s",
+        "180",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-wallet-apply-metrics"
+      ],
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 13.951245,
+      "ownedPid": 57976,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "observedPythonMethodCounts": [
+        6
+      ],
+      "observedNodeCounts": {
+        "tests": [
+          53
+        ],
+        "pass": [
+          53
+        ],
+        "fail": [
+          0
+        ],
+        "cancelled": [
+          0
+        ],
+        "skipped": [
+          0
+        ],
+        "todo": [
+          0
+        ]
+      },
+      "publicFiles": {
+        "affected-metrics-aggregate.stdout": {
+          "bytes": 5681,
+          "sha256": "23c98ffa490701312fe8d562087cbc6c0bf371aa56639f49ecc4ae450d371e02"
+        },
+        "affected-metrics-aggregate.stderr": {
+          "bytes": 104,
+          "sha256": "0728b5679bb0848d177f1af14a1f02474b632c8896c0d6c8e5aabcf29762a508"
+        }
+      }
+    }
+  ],
+  "publicPins": {
+    "Makefile": "d9e70ca348535199d27eacec6d508f37f4d1c424cb1986d99bef58a37d75c792",
+    "src/cabol.ml": "ee09086a7bc306b43b4dbcc056cbc499685b6da669f1c6d7efb8c3488a97041e",
+    "src/midnight/backend.ml": "d19adef60ce303005d191d51d3cc25f0cc2390e0cb9f46d42cc2ed813581720f",
+    "src/midnight/phase_timings.ml": "7b80d220b21f46c26a549c66328a4491ebc5e7df4175290829b63940b66af7b8",
+    "src/midnight/phase_timings.mli": "b1be617a0ea86c92c87541a578e7cce693764c8b53ac7299aad84c878947fed5",
+    "test/midnight_product/phase_cli/test_legacy_phase_cli.py": "a2da3e3c9c753430e297274b854ade2af6e916f8f36efe45f3da73cc40cb8948",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df",
+    "test/midnight_product/metrics/allocation-metrics.test.mjs": "2fe333598357b3cd29404ddbfd5a1c66bd51c1d34e4d7c8146b1cdc3ea24bc63"
+  },
+  "scope": "Exact source Make glue and fixed-fixture metrics only. Cached methods counted zero if not observed. No installed compiler/native proof/live/readiness/performance qualification."
+}

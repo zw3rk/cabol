@@ -1,0 +1,147 @@
+/ unit-id: CU-024-cardano-foundation-template-lottery-scal
+/ corpus-row: CC-0024
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: lottery/fullstack/scalus/LotteryValidator.scala
+/ source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-024-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ RECORDED GAP (lane 90 r31 batch-07): lottery reveal/settle transition valid  -- the commit-reveal obligations over Empty/Revealed states (:86-294),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-024-cardano-foundation-template-lottery-scal.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-024-cardano-foundation-template-lottery-scal.prefail
+/ (gap proof vs the pre-gap form) and CU-024-cardano-foundation-template-lottery-scal.json (refusal,
+/ CLAIM-VERIFIED).
+
+/ Commit-reveal two-player lottery (Cardano Foundation Scalus template,
+/ validator LotteryValidator, spending purpose only), translated onto the
+/ locked Karda surface. Two players commit sha2_256 secrets and stake a
+/ bet into one contract UTxO whose inline datum (the source's State)
+/ carries playerOneSecret, playerTwoSecret, the revealDeadline, and the
+/ lotteryState: Empty, or PlayerOneRevealed / PlayerTwoRevealed with the
+/ revealed preimage's length and the revealer's key hash. A reveal in
+/ Empty state checks the preimage against the committed secret and
+/ requires exactly one continuation output at the script address with an
+/ inline State advanced to the revealer's PlayerOneRevealed /
+/ PlayerTwoRevealed (preimage length and signing key recorded, both
+/ secrets and the deadline unchanged). From a revealed state the winner
+/ is mod 2 of the two preimage lengths: the second player, who can
+/ already compute the outcome from the first reveal, either reveals and
+/ claims when the parity selects them (a fence entirely before the
+/ deadline), or concedes with Lose, paying the opponent's recorded key
+/ at least the whole spent lovelace; if the second player never
+/ reveals, a Timeout entirely after the deadline pays the revealer -
+/ the preimage is public by then, so anyone may submit, and the payout
+/ is pinned to the revealer so a third party cannot redirect it. The
+/ source recommends 32-byte preimages (:62-65); a documentation note
+/ with no policy leg.
+
+/ Mapping: the spendingValidator combinator owns the spent-input
+/ identification (the source's findOwnInputOrFail(ownRef) and the spent
+/ lovelace amount read, :76-77) and the required-Just State decode (the
+/ source's datum.getOrFail, :80), and it passes no redeemer, so the
+/ Action dispatch (RevealPlayerOne / RevealPlayerTwo / Lose / Timeout)
+/ is inexpressible on this surface (KRD-15-class gap); one body serves
+/ all four paths across all three datum states, and the lotteryState
+/ sum field cannot be dispatched on either (no constructor dispatch in
+/ artifact code, KRD-15(4)). Every path's identity proof is sha2_256 of
+/ the redeemer preimage (:88, :132, :192, :206, :224, :247, :262,
+/ :279), and every path's transition is verified through continuation-
+/ output traversal and inline output-datum reads (:91-103, :136-147),
+/ preimage lengths and the parity rule (:108, :152, :200-201,
+/ :256-257), indexed payout outputs with credential and lovelace reads
+/ (:210-219, :265-274), and the paysAtLeast output sweep (:299-305) -
+/ views this surface does not sanction (KRD-15(5),(6)). Of the two time
+/ fences, the winning reveal's isEntirelyBefore (:196-199, :252-255)
+/ needs a finite validity upper bound - no sanctioned view on this
+/ surface (the CU-040 gap) - and the Timeout legs' isEntirelyAfter
+/ (:227-230, :283-286) is the strict entirely-after family, the whole
+/ validity range after the instant: over the documented effective
+/ lower-bound view every finite arm reduces to > (closed b > deadline,
+/ open b >= deadline, KRD-16; the CU-008/CU-012 sibling precedent for
+/ the same Scalus helper at this source commit). That fence is the one
+/ individually spellable guard, but it belongs to the revealed states
+/ alone: stated unconditionally it admits after-deadline spends from
+/ Empty state, where the source has no fence and no payout path at all,
+/ and preimage-free Timeout claims that redirect the pot - the exact
+/ third-party redirection the source pins payouts against (:231-237,
+/ :287-293) - while the source's own Lose and Empty-reveal paths are
+/ fence-free, so no stated time guard is common to all source-accepted
+/ classes either. Accepting anything would authorize an unverified
+/ state transition for whichever Action the transaction actually
+/ carries, so the policy fails closed and never admits (KRD-17(b);
+/ the CU-040 karda posture).
+/ Net acceptance relation against the source: strictly stronger - this
+/ artifact rejects every transaction; it accepts nothing the source
+/ accepts and nothing it rejects. The after-deadline fence is spellable
+/ over the effective lower-bound view, and enforcing it without the
+/ redeemer and the datum state still admits source-rejected spends, so
+/ it is not enforced.
+
+/ StateV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1; the module set's
+/ declaration mined from this unit's own banner :147-149) is part of
+/ the product datum library's implementation contract, in the
+/ EscrowDatumV1 pattern: it declares State as constrType tag 0 with
+/ fields
+/ playerOneSecret, playerTwoSecret, revealDeadline, lotteryState in
+/ source order (:15-21). playerOneSecret and playerTwoSecret are the
+/ committed sha2_256 digest byte vectors and revealDeadline is a
+/ POSIX-millisecond time; only the POSIXTime field spelling is attested
+/ on the locked contract, so the module owns the byte-vector and sum-
+/ field spellings and the gaps are recorded (the adjudicated
+/ CU-019/CU-144 FactoryDatumV1 convention). The source's LotteryState
+/ sum (Empty = Constr 0, PlayerOneRevealed = Constr 1 with length and
+/ pubKeyHash, PlayerTwoRevealed = Constr 2 with the same shape, :23-26)
+/ has no single-tag constrType spelling (the CU-040 Status precedent);
+/ the module owns that field's spelling. No in-policy leg reads any
+/ datum field - the declaration is datum-shape fidelity only - and the
+/ required-Just State decode rejects every non-State datum payload.
+
+imports:`PlutusV3`StateV1;
+
+/ Pure business logic receives checked TxInfo and State values.
+lotteryLogic:{[tx;datum]
+  / Source obligations per Action redeemer (LotteryValidator.scala):
+  / Empty + RevealPlayerOne (:86-128) and Empty + RevealPlayerTwo
+  / (:130-172) - sha2_256(preimage) equals the player's committed
+  / secret; exactly one continuation output at the script address with
+  / an inline State whose lotteryState is the revealer's
+  / PlayerXRevealed(length, pkh) with length = preimage.length and the
+  / pkh among the signatories (:108-112, :152-156), keeping both
+  / secrets and the deadline (:117-128, :161-172); every other Action
+  / fails in Empty state (:174-175). PlayerOneRevealed (:186-238):
+  / RevealPlayerOne fails (:188-189); RevealPlayerTwo (:190-201) -
+  / sha2_256 matches, validity entirely before the deadline, the summed
+  / preimage lengths are even; Lose (:203-219) - sha2_256 matches, the
+  / indexed output pays the pubkey credential playerOnePkh at least the
+  / spent lovelace; Timeout (:221-237) - sha2_256 matches, validity
+  / entirely after the deadline, some output pays playerOnePkh at
+  / least the spent lovelace. PlayerTwoRevealed (:241-294) mirrors it
+  / for player two. The dispatch, the hash proofs, and every ledger
+  / traversal are outside the sanctioned surface, and the fences
+  / contradict across paths within one revealed state - so no
+  / transaction can be admitted soundly. Fail closed.
+  require["recorded gap: lottery reveal/settle transition valid (hash proof plus continuation-output and fence legs :86-294) (inexpressible operand)";
+    LotteryRevealTransitionValid[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  StateV1.State;
+  lotteryLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

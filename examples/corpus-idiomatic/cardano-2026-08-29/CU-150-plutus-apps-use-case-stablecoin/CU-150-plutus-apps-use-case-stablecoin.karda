@@ -1,0 +1,237 @@
+/ unit-id: CU-150-plutus-apps-use-case-stablecoin
+/ corpus-row: CC-0150
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs
+/ source-sha256: 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0150-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ RECORDED GAP (lane 90 r31 batch-07): stablecoin transition valid  -- the state-machine transition legs (288-314),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-150-plutus-apps-use-case-stablecoin.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-150-plutus-apps-use-case-stablecoin.prefail
+/ (gap proof vs the pre-gap form) and CU-150-plutus-apps-use-case-stablecoin.json (refusal,
+/ CLAIM-VERIFIED).
+
+/ plutus-apps use-case stablecoin (module docstring :15-57: a bank keeps
+/ a reserve of a base cryptocurrency, issues and redeems stablecoins
+/ pegged to an off-chain peg currency through an oracle rate, and
+/ issues reservecoins owning the equity, all under a minimum/maximum
+/ reserve-ratio band), spending side. The file's only authored on-chain
+/ subject is the state machine transition - applyInput (:288-306),
+/ step (:309-314), transition (:279-282) - compiled into the spending
+/ validator by stablecoinStateMachine (:361-365, mkStateMachine with
+/ isFinal _ = False :365, the machine never stops, the source's own
+/ prototype note) and typedValidator (:367-372); the machine client
+/ (:374-380), the initialise/run-step endpoints (contract :403-409)
+/ and the checkTransition logging driver (:413-429) are off-chain
+/ Contract-monad host code, not policy - translated onto the locked
+/ Karda surface in the CU-135/CU-138/CU-142/CU-145 sense: the on-chain
+/ validator subset is what is translated. machine builds
+/ SM.mkStateMachine Nothing (:362): the machinery's thread-token
+/ parameter is Nothing, whose threadTokenValueInner is const mempty
+/ (StateMachine/OnChain.hs:73-75, the pinned library copy at
+/ plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs), so the
+/ machinery adds no thread token of its own; the spent output's value
+/ is the state's own, bankReservesValue (:274-276) = the base-currency
+/ asset class carrying bsReserves.
+
+/ The instance is parameterized by Stablecoin (:193-203): scOracle, the
+/ oracle's PaymentPubKey (:195); scFee, the bank's fee fraction
+/ (:196); scMinReserveRatio and scMaxReserveRatio (:197-198); scReservecoinDefaultPrice
+/ (:199); scBaseCurrency, the asset class locked by the machine
+/ (:200); and the two token names scStablecoinTokenName /
+/ scReservecoinTokenName (:201-202). The spent datum is BankState
+/ (:144-151): bsReserves (base-currency amount :146), bsStablecoins
+/ (:147), bsReservecoins (:148) and bsMintingPolicyScript, the hash of
+/ the minting policy that forwards to this very validator (:149, set
+/ from V2.forwardingMintingPolicyHash in the initial state :161); the
+/ seed state is all-zero amounts (:155-162). The redeemer is Input
+/ (:263-269) = inpSCAction, an SCAction MintStablecoin (SC Integer) |
+/ MintReserveCoin (RC Integer) (:246-250, docstring :44-46: negative
+/ amounts redeem) plus inpConversionRate, a SignedMessage (Observation
+/ ConversionRate) (:266).
+
+/ Source transition, step (:309-314): applyInput (:288-306) first
+/ decodes the oracle message through verifySignedMessageConstraints
+/ scOracle (:290) - per the pinned Oracle copy
+/ (plutus-contract/src/Plutus/Contract/Oracle.hs) that is
+/ checkSignature (:138-154), an ed25519 verification
+/ verifyEd25519Signature of the message hash against the parameter
+/ public key (:152), plus the mustIncludeDatumInTxWithHash constraint
+/ binding the message datum to its hash (:168); then computes the
+/ bank's fees calcFees (:255-260) as nominal price x scFee x |amount|
+/ and, per arm: MintStablecoin sc' raises bsStablecoins by sc' and
+/ bsReserves by round of fee plus the stablecoin nominal price times
+/ the amount (:293-297) with mustMintCurrency under the forwarding
+/ policy hash of scStablecoinTokenName by sc' (:298); MintReserveCoin
+/ rc raises bsReservecoins and bsReserves the same way over the
+/ reservecoin nominal price (:299-304) with mustMintCurrency of
+/ scReservecoinTokenName (:304); both arms add mustValidateInTimeRange
+/ over Interval.from obsTime (:305), an inclusive lower-bound fence at
+/ the oracle observation time. step then guards isValidState on the
+/ NEW state (:313): checkValidState (:333-349) requires non-negative
+/ reservecoins, reserves and stablecoins (:336-338), non-negative
+/ liabilities (:173-179, min of reserves and the converted stablecoin
+/ amount) and equity (:184-190) (:339-340), and - once stablecoins
+/ exist - reserves inside the band minReserve..maxReserve (:210-215,
+/ :220-225, each ratio x the converted stablecoin amount) (:342-349).
+/ All arithmetic is Rational with round applied at the end (:54-55,
+/ :231, :240, :297, :303). The machinery re-locks a non-final next
+/ state at the script address with inline datum and runs the
+/ transition's constraints through checkScriptContext (the S4/S5 arms,
+/ OnChain.hs:131-139).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just decode
+/ of the spent datum - the state machine's Data unwrapping, its
+/ transition-constraint enforcement and next-state re-locking
+/ (OnChain.hs:112-150), and the untyped-wrapper plumbing
+/ (Scripts.mkUntypedValidator :371, V2.mkTypedValidator :367-372) are
+/ boundary machinery the combinator replaces. The locked policy
+/ receives only the checked TxInfo and the decoded datum; no redeemer
+/ reaches it, so the two-action dispatch, the oracle SignedMessage
+/ with its signature, the action amounts and the observed rate have no
+/ carrier here (KRD-15(4), KRD-15(6); the CU-135/CU-138/CU-142/CU-145
+/ same-family precedent). One body serves both actions, and a
+/ redeemer-blind policy is sound only if it holds for every redeemer
+/ the transaction could carry.
+
+/ Inexpressible legs, recorded not silenced: the oracle leg is triply
+/ out of reach - the SignedMessage and its signature travel in the
+/ redeemer, the ed25519 verification (Oracle.hs:152) has no sanctioned
+/ locked spelling (the CU-141/CU-142 hashing siblings; signature
+/ verification a fortiori), and the verifying key is the scOracle
+/ PaymentPubKey parameter (below). The message-datum binding
+/ mustIncludeDatumInTxWithHash (Oracle.hs:168) needs the tx datum
+/ views this surface does not sanction (KRD-15(6)). The time fence
+/ (:305) is an inclusive Interval.from lower bound and would spell as
+/ >= over the effective validity view (KRD-16; the CU-135 Payout
+/ reading), but its value obsTime is redeemer-carried - no policy
+/ carrier. The pricing, fee, liability, equity and band legs are
+/ Rational arithmetic - multiplication, recip, min and round (:231,
+/ :240, :255-260, :294-303) - outside the sanctioned operation set
+/ (KRD-15: bindings, lookup, membership, comparisons, +//&/ reductions,
+/ require, Boolean atoms, the extensions, the documented views), the
+/ band legs additionally multiplying the parameter ratios by the
+/ redeemer-carried rate, and the mint obligations mustMintCurrency
+/ (:298, :304) needing the tx mint view (KRD-15(6)). The only legs
+/ expressible in form are the three datum-carried non-negativity
+/ comparisons (:336-338, integer fields attested per the CU-135
+/ highestBid convention) - but the source applies validity to the NEW
+/ state computed from the redeemer-carried action and rate (:313), and
+/ spelled over the spent datum alone such a leg is unsound
+/ redeemer-blind: a transaction satisfying it while carrying a
+/ redeemer whose new state fails the band or non-negativity check -
+/ draining the reserves to an attacker output under a garbage rate, or
+/ redeeming coins with no mint backing - is refused by the source
+/ while the leg holds (the CU-145 AddSignature-leg pattern). The
+/ source states no signer condition anywhere - the oracle check is a
+/ direct ed25519 verification over the message, never a signatory
+/ requirement (verified by search over :288-314) - so there is not
+/ even a spellable signer guard to hold redeemer-blind (the CU-142
+/ finding). Posture (KRD-17(b)): fail closed.
+
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Minting side (dual-purpose disclosure): the file also ships the two
+/ coins' minting policy - the docstring (:51-52) states it outright -
+/ which is the forwarding policy of this state machine validator:
+/ bsMintingPolicyScript (:149) is initialized to
+/ V2.forwardingMintingPolicyHash of the typed validator (:161) and the
+/ mint constraints mint under it (:298, :304); the helpers
+/ stableCoins/reserveCoins (:317-326) build the same symbol. A
+/ forwarder whose on-chain body is library machinery built from the
+/ validator's hash, carrying no authored conjunct in this file; every
+/ authored policy leg above is checked at spending, so the file's
+/ actual script purpose stays spending and no purpose is swapped here
+/ (the CU-084/CU-142 disposition). The locked surface sanctions no
+/ minting combinator (KRD-15(2)), and the forwarder has no authored
+/ conjunct to record, so no entry is stated for it (the
+/ CU-201/CU-084/CU-142 no-export posture); its effect is covered by
+/ the spending-side record, because both mints validate through the
+/ very validator translated above.
+
+/ Datum module: BankStateV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named
+/ for the source's own datum type) declares BankState as constrType
+/ tag 0 with the record's four fields bsReserves, bsStablecoins,
+/ bsReservecoins and bsMintingPolicyScript in the source field order
+/ (:146-149). The SC/RC/BC amounts mirror arbitrary-precision integers
+/ (the CU-135 highestBid convention; the newtype wrappers fold into
+/ their integers - a recorded deviation forced by the module
+/ boundary), and bsMintingPolicyScript mirrors a MintingPolicyHash, a
+/ hash byte string with no attested locked field spelling (only
+/ PubKeyHash and POSIXTime are attested; the CU-142 secretHash
+/ convention) - the field types are the product datum library's
+/ implementation contract, and the gap is recorded. Unlike the
+/ CU-135/CU-142/CU-145 constructor sums, the source datum is a single
+/ -constructor record, so the tag-0 record is its direct mirror; the
+/ policy reads no datum field.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ The Stablecoin record (:193-203) has no locked construct: scOracle
+/ is a full ed25519 PaymentPubKey, scFee and the two ratios are
+/ Rationals, scReservecoinDefaultPrice a BC Integer, scBaseCurrency an
+/ AssetClass, and the token names TokenNames; their consumers all sit
+/ in the arithmetic, band and mint legs that are unsound redeemer-blind
+/ (above). Relocating any of them into the datum record would reshape
+/ the source's BankState and move instance configuration to
+/ output-datum configuration - for the oracle key, handing oracle
+/ selection to whoever writes the output datum, a trust-model change -
+/ while buying no expressible check (the CU-135/CU-138/CU-142/CU-145
+/ disposition, not the CU-144 relocation). The parameter record is a
+/ recorded gap - not relocated and not left an unresolved symbol. No
+/ identity or time literal is fabricated (KRD-12).
+
+/ The source module also ships the client machinery - initialState
+/ (:155-162), the state-machine client (:374-380), the initialise and
+/ run-step endpoints (:403-409) and the checkTransition driver
+/ (:413-429, whose old-state checkValidState probe :419-422 is an
+/ off-chain warning - the on-chain guard is the new-state check
+/ :313). The locked surface expresses on-chain validators only, so
+/ that machinery has no representation here; the on-chain validator
+/ subset is translated faithfully.
+
+imports:`PlutusV3`BankStateV1;
+
+/ Pure business logic receives checked TxInfo and BankState values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+stablecoinLogic:{[tx;datum]
+  / MintStablecoin - an oracle-signed rate, the stablecoins minted
+  / under the forwarding policy, reserves absorbing the rounded price
+  / plus fee. MintReserveCoin - the same over the reservecoin nominal
+  / price. Both arms relock a new state that must keep reserves, both
+  / coin amounts, liabilities and equity non-negative and the reserve
+  / ratio inside the parameter band, validating from the observation
+  / time. Redeemer dispatch, the oracle SignedMessage and its ed25519
+  / verification, the observation-time fence, the Rational
+  / arithmetic, the mint views, and the new-state construction are
+  / all outside the sanctioned surface - fail closed.
+  require["recorded gap: stablecoin transition valid (applyInput/step 288-314) (inexpressible operand)";
+    StablecoinTransitionValid[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  BankStateV1.BankState;
+  stablecoinLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-089-validity-range-handling",
+ "corpus_row": "CC-0089",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.karda",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/validity-range-normalization.ak",
+  "note": "standing refusal: locked module form applies no purpose combinator (KRD-03): file carries no locked entry, no overlay change"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "karda check/compile refuse with the located diagnostic and ship no artifact"
+}

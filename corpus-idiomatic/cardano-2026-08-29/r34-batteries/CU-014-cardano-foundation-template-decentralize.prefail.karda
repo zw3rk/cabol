@@ -1,0 +1,146 @@
+/ unit-id: CU-014-cardano-foundation-template-decentralize
+/ corpus-row: CC-0014
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: decentralized-identity/fullstack/DecentralizedIdentityValidator.scala
+/ source-sha256: 8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0014-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Decentralized identity, SSI (Cardano Foundation Scalus template;
+/ deliberate twin of the Aiken CU-013 row), translated onto the locked
+/ Karda surface. One DataParameterizedValidator hosts two endpoints:
+/ the minting policy mint (:84-253) over MintAction (:38-43) and the
+/ spending validator spend (:257-346) over SpendAction (:45-49).
+/ Token-name prefixes distinguish three token classes (:51-61):
+/ identity "i" ++ uniqueId (computed off-chain, 29 bytes), delegation
+/ "d" ++ blake2b_224(identityTn ++ delegatePkh), attribute
+/ "a" ++ blake2b_224(identityTn ++ key) (:68-80). Identity tokens
+/ carry IdentityDatum(ownerPkh) (:16); delegation and attribute
+/ tokens are non-transferable -- they stay at the script address or
+/ burn (:58-61).
+
+/ Source decisions, mint endpoint (:84-253): CreateIdentity (:87-116)
+/ is the one-shot -- the tx must spend the exact parameterized seed
+/ UTxO (the validator parameter decodes to TxOutRef, :89-91), the
+/ identity output must sit at the policy's own script address with an
+/ inline datum, and exactly one identity token is minted with no
+/ other token under the policy (:108-116). AddDelegate (:118-171)
+/ requires the identity UTxO as a reference input with inline datum,
+/ the identity owner's signature (:126-129), a delegation output at
+/ the script address with an inline DelegationDatum naming that
+/ identity (:136-150), and exactly one freshly minted delegation
+/ token carried by that output (:157-171); self-delegation is
+/ intentionally allowed so the owner can publish attributes through
+/ a delegate (:152-155). PublishAttribute (:173-244) requires the
+/ delegation UTxO as a reference input at the script address that
+/ actually holds its delegation token -- the anti-forgery leg that
+/ also makes revocation effective (:186-196) -- the delegate's
+/ signature (:199-202), the whole tx validity range inside the
+/ delegation window (txStartTime >= validFrom, :205-206; finite
+/ upper bound <= validUntil, :208-211), an attribute output at the
+/ script address with an inline AttributeDatum naming the same
+/ identity (:214-228), and exactly one minted attribute token
+/ carried by that output (:230-244). Burn (:246-251) requires every
+/ quantity under the policy to be negative.
+
+/ Source decisions, spend endpoint (:257-346): TransferOwnership
+/ (:271-307) spends an identity UTxO -- the current owner signs
+/ (:280-283), the new owner signs to accept (:285-289), and the
+/ identity token returns to the script address at redeemer index
+/ identityOutIndex with an inline IdentityDatum reflecting the new
+/ owner (:292-307). RevokeDelegate (:309-326) and RevokeAttribute
+/ (:328-344) spend a delegation or attribute UTxO, locate the
+/ identity owner through the reference inputs (findIdentityOwner,
+/ :370-384), require that owner's signature, and burn exactly -1 of
+/ the spent token (:322-326, :340-344). findTokenWithPrefix
+/ (:353-367) recovers the "i", "d" or "a" token name from a value.
+
+/ Mapping, and what is inexpressible (recorded, not silenced): the
+/ source declares two purposes, and the locked surface sanctions
+/ only the spendingValidator combinator (KRD-15(2)), so the whole
+/ mint endpoint -- including the DataParameterizedValidator
+/ seed-TxOutRef parameter, which only the mint endpoint reads -- is
+/ kept here as its contract, not as code (the recorded CU-084 and
+/ CU-201 disposition), and no minting entry is stated; the artifact's
+/ purpose stays the source's spending endpoint.
+
+/ The spend endpoint is the exported entry, but the locked policy
+/ receives only the checked TxInfo and the decoded datum -- no
+/ redeemer reaches the policy (KRD-15(4)), so the SpendAction
+/ dispatch and its operands (newOwnerPkh, identityOutIndex) are
+/ unreachable. The output, value, mint and reference-input views the
+/ arms read (tx.outputs.at, value.quantityOf, tx.mint,
+/ tx.referenceInputs) and the token-prefix search are ledger
+/ traversal and mint inspection outside the locked contract
+/ (KRD-15(5), KRD-15(6)), and blake2b_224 has no sanctioned view.
+/ The delegation validity window (:204-211) rides the unmapped mint
+/ endpoint; even as spelling, only the effective lower bound
+/ tx[`validity;`from] is a documented view (KRD-06, KRD-09) -- the
+/ source spells the lower fence >= directly (:206), so KRD-16 would
+/ keep >= -- while the finite-upper-bound fence has no sanctioned
+/ view at all.
+
+/ The one leg with a locked spelling is TransferOwnership's
+/ current-owner signature (:280-283): membership over the complete
+/ signatory list (KRD-10). Alone it would accept any owner-signed
+/ identity spend lacking the new owner's countersignature (:285-289),
+/ the token return to the script address (:292-301) and the updated
+/ inline datum (:303-307) -- exactly the transitions the arm exists
+/ to constrain -- so keeping it as an accept path would be
+/ fail-open. Both revoke legs additionally need findIdentityOwner
+/ over the reference inputs and the exact -1 burn, both outside the
+/ policy's reach.
+
+/ Posture (KRD-17(b)): fail closed. Every arm is a conjunct over
+/ inexpressible legs; no expressible subset admits a transaction
+/ without authorizing unverified state transitions (unaccepted
+/ ownership rotation, unrevoked delegations or attributes, or forged
+/ delegation and attribute reference payloads). The body admits
+/ nothing.
+/
+/ Net acceptance relation against the source: strictly stronger --
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts (dual-signed identity transfers, owner-signed
+/ revocations with the required reference inputs and exact burns)
+/ and nothing it rejects.
+
+/ IdentityDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ IdentityDatum as constrType tag 0 with the single field ownerPkh
+/ of type PubKeyHash (:16) -- fully attested constrType vocabulary,
+/ a 1:1 datum mapping at wire position 0. DelegationDatum (:19-26)
+/ and AttributeDatum (:29-34) carry ByteString fields
+/ (identityTokenName, delegateType, key, value) with no attested
+/ constrType spelling, so they are named in these comments only
+/ (KRD-14, KRD-15); the combinator fixes one datum type, so a
+/ delegation- or attribute-datum run rejects at the boundary before
+/ any policy leg. Since the policy rejects every input, the datum
+/ type never changes an acceptance decision.
+
+imports:`PlutusV3`IdentityDatumV1;
+
+/ Pure business logic receives checked TxInfo and IdentityDatum
+/ values. Every source leg beyond the current-owner signature reads
+/ the redeemer, an output or value view, the mint field or the
+/ reference inputs -- all outside the policy's reach -- so the body
+/ admits nothing (KRD-17(b)).
+identitySpendLogic:{[tx;datum]
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the raw context decode including the
+/ spent output reference the source recovers via findOwnInputOrFail
+/ (:264).
+compiledValidator:PlutusV3.spendingValidator[
+  IdentityDatumV1.IdentityDatum;
+  identitySpendLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

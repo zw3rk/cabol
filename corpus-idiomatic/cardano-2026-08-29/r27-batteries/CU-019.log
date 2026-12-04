@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-019.json
+unit: CU-019-cardano-foundation-template-factory-aike  corpus-row: CC-0019
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "factory/onchain/aiken/validators/factory.ak", "note": "r26 recorded gap; r27 re-verifies the refusal"}
+claim: RECORDED-GAP
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateFactory
+check exit=1
+  fail: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard:64:41: error: [PASC-EP-E008] 'MintsAssetExactly' needs a PaymentKeyHash const or parameter (the redeemer reads as bytes here)
+compile default exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard:64:41: error: [PASC-EP-E008] 'MintsAssetExactly' needs a PaymentKeyHash const or parameter (the redeemer reads as bytes here)
+compile -O1 exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard:64:41: error: [PASC-EP-E008] 'MintsAssetExactly' needs a PaymentKeyHash const or parameter (the redeemer reads as bytes here)
+rows_tested=0 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED RECORDED-GAP

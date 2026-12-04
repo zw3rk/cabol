@@ -1,0 +1,75 @@
+--- a/scripts/test/midnight_cli_machine_tokens.sh
++++ b/scripts/test/midnight_cli_machine_tokens.sh
+@@ -83,34 +83,49 @@
+     || fail "leg5 missing bracketed diagnostic-code token with location"
+ fi
+ 
+-# Leg 6 (MZK-Q, additive): --midnight-summary-json on a midnight target
+-# must exit 0 and navigate every official-artifact family.
+-if "$cabol" compile "$midnight_src" -o "$work/out6" --midnight-summary-json \
+-      >"$work/l6.out" 2>"$work/l6.err"; then
+-  for token in \
+-      '"directZkirPlan":"contract.direct-zkir-plan.json"' \
+-      '"directZkirBoundary":"contract.direct-zkir-boundary.json"' \
+-      '"directZkirOfficialEmitterMap":"contract.direct-zkir-official-emitter.map.json"' \
+-      '"officialTextDirectory":"direct-zkir/official-text/"' \
+-      '"zkirDirectory":"zkir/"' \
+-      '"keysDirectory":"keys/"' \
+-      '"officialProofCircuitArtifacts":[' \
+-      '"directZkirHandoffStatus":{' \
+-      '"officialTextCandidateFileStatus":[' ; do
+-    grep -q -F "$token" "$work/l6.out" \
+-      || fail "leg6 missing navigation token: $token"
+-  done
+-  grep -q '"zkir/post_message.zkir"' "$work/l6.out" \
+-    || fail "leg6 missing per-circuit zkir navigation"
+-  grep -q '"keys/post_message.prover"' "$work/l6.out" \
+-    || fail "leg6 missing per-circuit prover-key navigation"
++# Leg 6 (MZK-Q): an unconfigured legacy summary must fail closed while
++# retaining navigation for candidate and missing official artifacts.
++# Isolate this negative case from any caller-supplied legacy proof setup.
++if (
++  unset CABOL_MIDNIGHT_SERIALIZER_PIN CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN
++  unset CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL_VERSION_ARG
++  unset CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_VERSION_ARG
++  unset CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_CONTRACT_PIN
++  unset CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG
++  unset CABOL_MIDNIGHT_OFFICIAL_REPLAY_INPUT CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_PIN
++  unset CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERIFIED
++  unset CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_NAME CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERSION
++  unset CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_AUTHORITY
++  "$cabol" compile "$midnight_src" -o "$work/out6" --midnight-summary-json
++) >"$work/l6.out" 2>"$work/l6.err"; then
++  fail "leg6 unconfigured legacy summary exited 0 (want exit 1)"
+ else
+-  fail "leg6 --midnight-summary-json on midnight target failed (exit $?)"
++  ec=$?
++  [ "$ec" -eq 1 ] || fail "leg6 exit $ec (want 1)"
++  grep -q '\[MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED\]' "$work/l6.err" \
++    || fail "leg6 missing fail-closed diagnostic token"
+ fi
++for token in \
++    '"directZkirPlan":"contract.direct-zkir-plan.json"' \
++    '"directZkirBoundary":"contract.direct-zkir-boundary.json"' \
++    '"directZkirOfficialEmitterMap":"contract.direct-zkir-official-emitter.map.json"' \
++    '"officialTextDirectory":"direct-zkir/official-text/"' \
++    '"zkirDirectory":"zkir/"' \
++    '"keysDirectory":"keys/"' \
++    '"officialProofCircuitArtifacts":[' \
++    '"directZkirHandoffStatus":{' \
++    '"officialTextCandidateFileStatus":[' ; do
++  grep -q -F "$token" "$work/l6.out" \
++    || fail "leg6 missing navigation token: $token"
++done
++grep -q '"zkir/post_message.zkir"' "$work/l6.out" \
++  || fail "leg6 missing per-circuit zkir navigation"
++grep -q '"keys/post_message.prover"' "$work/l6.out" \
++  || fail "leg6 missing per-circuit prover-key navigation"
+ 
+ if [ "$failures" -gt 0 ]; then
+   echo "GUARD RESULT: FAIL ($failures failures)" >&2
+   exit 1
+ fi
+-echo "GUARD RESULT: PASS (6 legs: OUTPUT-001, SERIALIZER-PIN-001, SUMMARY-001, diagnostic tokens, parse-error code token, summary navigation)"
++echo "GUARD RESULT: PASS (6 legs: OUTPUT-001, SERIALIZER-PIN-001, SUMMARY-001, diagnostic tokens, parse-error code token, fail-closed summary navigation)"
+ exit 0

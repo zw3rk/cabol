@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-113-opshin-example-wrapped-token.log
+unit: CU-113-opshin-example-wrapped-token  corpus-row: CC-0113
+oracle: {"blob_sha": "03982c22297e10797c0ea21bf24816e24c92beed", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "mint+spend wrap/unwrap; artifact reads TxInfo view inputs/out_ref outside the sanctioned view list, check refuses located", "path": "examples/smart_contracts/wrapped_token.py", "repo": "OpShin/opshin", "sha256": "e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2827 line 109, column 19-line 109, column 37: unknown TxInfo view `tx[`inputs;`out_ref]`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.i
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2827 line 109, column 19-line 109, column 37: unknown TxInfo view `tx[`inputs;`out_ref]`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.i
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

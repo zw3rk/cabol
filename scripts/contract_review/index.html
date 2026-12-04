@@ -1,0 +1,677 @@
+<!doctype html>
+<!-- Copyright 2026 Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+     SPDX-License-Identifier: Apache-2.0
+     Page for scripts/contract_review/contract_review.py. No build step. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contract review</title>
+<style>
+:root {
+  --bg: #fbfaf7; --panel: #f2f0ea; --ink: #1f1d1a; --dim: #6f6a60; --rule: #dcd8ce;
+  --accent: #2f6fdb; --hl: rgba(255, 190, 0, .34); --hl2: rgba(255, 140, 0, .5);
+  --hl-res: rgba(120, 120, 120, .2); --draft: rgba(47, 111, 219, .28);
+  --ok: #2e8b57; --warn: #c77700; --bad: #c0392b;
+  --cabol: #2f6fdb; --pascard: #2e8b57; --adabasic: #c77700; --karda: #8e44ad; --cardalog: #c0392b;
+  --t-com: #8a8478; --t-str: #1f7a4d; --t-num: #a15c00; --t-kw: #2456b8; --t-sym: #8b3fa3;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17171a; --panel: #1f1f24; --ink: #e8e6e1; --dim: #9b978d; --rule: #34343c;
+    --accent: #6ea3ff; --hl: rgba(255, 190, 0, .26); --hl2: rgba(255, 140, 0, .42);
+    --hl-res: rgba(160, 160, 160, .18); --draft: rgba(110, 163, 255, .3);
+    --ok: #5fbf8a; --warn: #e0a040; --bad: #e8695a;
+    --cabol: #6ea3ff; --pascard: #5fbf8a; --adabasic: #e0a040; --karda: #c08be0; --cardalog: #e8695a;
+    --t-com: #7d7a72; --t-str: #7fca9f; --t-num: #e0a868; --t-kw: #7fb0ff; --t-sym: #cf9be8;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template-columns: 330px minmax(0, 1fr) 360px;
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button {
+  background: var(--bg); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 3px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.on { border-color: var(--ok); color: var(--ok); }
+kbd { font: 11px var(--mono); border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; color: var(--dim); }
+
+/* Left: files */
+#nav { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--rule); }
+#nav header { padding: 12px 14px 4px; }
+h1 { font-size: 15px; margin: 0; }
+#progress { color: var(--dim); font-size: 12px; margin-top: 2px; }
+.filters { display: grid; gap: 6px; padding: 8px 14px 10px; border-bottom: 1px solid var(--rule); }
+.filters input, .filters select {
+  width: 100%; background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 8px;
+}
+#langs { display: flex; gap: 4px; flex-wrap: wrap; }
+.badge {
+  font: 600 10.5px var(--mono); letter-spacing: .03em; border-radius: 4px; padding: 1px 5px;
+  color: var(--c); border: 1px solid var(--c); background: none;
+}
+.badge.off { opacity: .35; }
+.cabol { --c: var(--cabol); } .pascard { --c: var(--pascard); } .adabasic { --c: var(--adabasic); }
+.karda { --c: var(--karda); } .cardalog { --c: var(--cardalog); }
+#files { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+#files li {
+  display: grid; grid-template-columns: 14px auto minmax(0, 1fr) auto; gap: 6px; align-items: baseline;
+  padding: 4px 14px; cursor: pointer; border-left: 3px solid transparent;
+}
+#files li:hover { background: var(--bg); }
+#files li.cur { background: var(--bg); border-left-color: var(--accent); }
+#files .mark { font-size: 12px; text-align: center; }
+.reviewed .mark { color: var(--ok); } .changed .mark { color: var(--warn); }
+#files .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#files .dir { color: var(--dim); font-size: 11.5px; grid-column: 3 / 5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { font: 600 11px var(--mono); color: var(--warn); }
+.count.waiting { color: var(--accent); }
+.empty { color: var(--dim); padding: 14px; }
+
+/* Middle: source */
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#filebar { padding: 10px 16px; border-bottom: 1px solid var(--rule); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#path { font: 13px var(--mono); margin-right: auto; overflow-wrap: anywhere; }
+#path .dir { color: var(--dim); }
+#related { display: flex; gap: 4px; flex-wrap: wrap; flex-basis: 100%; }
+#related button { font: 12px var(--mono); padding: 1px 7px; }
+#code { flex: 1; overflow: auto; padding: 10px 0 40vh; font: 13px/1.5 var(--mono); tab-size: 4; }
+.ln { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 16px 0 62px; position: relative; min-height: 1.5em; }
+.ln::before {
+  content: attr(data-n); position: absolute; left: 0; width: 46px; text-align: right;
+  color: var(--dim); opacity: .7; user-select: none; -webkit-user-select: none;
+}
+.t-com { color: var(--t-com); font-style: italic; }
+.t-str { color: var(--t-str); } .t-num { color: var(--t-num); } .t-sym { color: var(--t-sym); }
+.t-kw { color: var(--t-kw); font-weight: 600; }
+#banner { padding: 6px 16px; background: var(--draft); border-bottom: 1px solid var(--rule); font-size: 13px; display: flex; gap: 10px; align-items: center; }
+.hl { background: var(--hl); border-radius: 2px; cursor: pointer; }
+.hl.hl2 { background: var(--hl2); }
+.hl.res { background: var(--hl-res); }
+.hl.draft { background: var(--draft); }
+.hl.flash { outline: 2px solid var(--accent); }
+#add { position: fixed; z-index: 5; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+[hidden] { display: none !important; }
+
+/* Right: comments */
+#side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--rule); }
+#side > header { padding: 12px 14px 8px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--rule); }
+#side h2 { font-size: 14px; margin: 0 auto 0 0; }
+#side label { color: var(--dim); font-size: 12px; }
+#cards { overflow-y: auto; flex: 1; padding: 10px 12px; display: grid; gap: 10px; align-content: start; }
+.card { background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 9px 11px; cursor: pointer; }
+.card.focus { border-color: var(--accent); }
+.card.resolved { opacity: .7; }
+.card header { display: flex; gap: 8px; align-items: baseline; font: 12px var(--mono); color: var(--dim); }
+.card .cid { color: var(--ink); font-weight: 600; }
+.card .state { margin-left: auto; }
+.card .state.moved { color: var(--warn); } .card .state.orphaned { color: var(--bad); }
+.card blockquote {
+  margin: 6px 0; padding-left: 8px; border-left: 3px solid var(--rule); color: var(--dim);
+  font: 12px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 5.6em; overflow: hidden;
+}
+.card p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card .res { color: var(--ok); font-size: 13px; }
+.card .rev { cursor: help; }
+.reply { border-left: 3px solid var(--rule); padding-left: 8px; margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply.agent { border-left-color: var(--accent); }
+.reply .who { font: 600 11.5px var(--mono); color: var(--dim); }
+.card footer { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.card footer button { font-size: 12px; padding: 1px 8px; white-space: nowrap; }
+textarea { width: 100%; min-height: 84px; background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+.error { color: var(--bad); font-size: 13px; }
+.hint { color: var(--dim); font-size: 12px; padding: 2px 2px 0; }
+</style>
+</head>
+<body>
+<aside id="nav">
+  <header><h1>Contract review</h1><div id="progress"></div></header>
+  <div class="filters">
+    <input id="q" type="search" placeholder="Filter by path ( / )" autocomplete="off">
+    <select id="scope" title="Folder"></select>
+    <select id="status" title="Review state">
+      <option value="all">Any state</option>
+      <option value="unreviewed">Not reviewed</option>
+      <option value="reviewed">Reviewed</option>
+      <option value="changed">Changed since review</option>
+      <option value="open">With open comments</option>
+      <option value="waiting">Agent replied</option>
+    </select>
+    <div id="langs"></div>
+  </div>
+  <ol id="files"></ol>
+</aside>
+<main>
+  <div id="filebar">
+    <span id="path"></span>
+    <button id="prev" title="Previous file (k)">Prev</button>
+    <button id="next" title="Next file (j)">Next</button>
+    <button id="reviewed" title="Toggle reviewed (r). Shift+R: mark and go to the next file"></button>
+    <div id="related"></div>
+  </div>
+  <div id="banner" hidden></div>
+  <div id="code"></div>
+</main>
+<aside id="side">
+  <header>
+    <h2>Comments</h2>
+    <label><input id="showres" type="checkbox"> resolved</label>
+  </header>
+  <div id="cards"></div>
+</aside>
+<button id="add" class="primary" hidden>Comment <kbd>c</kbd></button>
+
+<script src="/highlight.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const LANG = {
+  cabol: ["CBL", "CABOL"], pascard: ["PAS", "PasCard"], adabasic: ["ABA", "AdaBasic"],
+  karda: ["KRD", "Karda"], cardalog: ["CLG", "CardaLog"],
+};
+const saved = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem("cr." + key)) ?? fallback; } catch { return fallback; }
+};
+const save = (key, value) => { try { localStorage.setItem("cr." + key, JSON.stringify(value)); } catch {} };
+
+const state = {
+  files: [], shown: [], cur: null, draft: null, focus: null,
+  view: null,   // a comment's file as it was when commented (read-only), or null
+  showResolved: saved("showResolved", false),
+  filter: saved("filter", { q: "", scope: "examples/", status: "all", langs: Object.keys(LANG) }),
+};
+
+async function api(method, url, body) {
+  const headers = { "X-Contract-Review": "1" };
+  if (body) headers["Content-Type"] = "application/json";
+  const response = await fetch(url, { method, headers, body: body && JSON.stringify(body) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+
+// --- Offsets ------------------------------------------------------------------
+// The server counts Unicode code points; JavaScript strings count UTF-16 units.
+// The two differ only when the text holds characters outside the basic plane.
+function offsetIndex(text) {
+  if (!/[\uD800-\uDFFF]/.test(text)) return { u2c: i => i, c2u: i => i };
+  const toCp = new Uint32Array(text.length + 1), toU16 = [];
+  let cp = 0;
+  for (let i = 0; i < text.length; i++) {
+    toCp[i] = cp;
+    const unit = text.charCodeAt(i);
+    if (unit < 0xDC00 || unit > 0xDFFF) { toU16[cp] = i; cp++; }
+  }
+  toCp[text.length] = cp; toU16[cp] = text.length;
+  return { u2c: i => toCp[i], c2u: i => toU16[i] };
+}
+
+// --- File list ----------------------------------------------------------------
+function scopeOf(path) {
+  const parts = path.split("/");
+  if (parts[0] === "examples" && parts.length > 2) return `examples/${parts[1]}/`;
+  return parts.length > 1 ? parts[0] + "/" : "";
+}
+
+function renderScopes() {
+  const counts = new Map();
+  for (const f of state.files) counts.set(scopeOf(f.path), (counts.get(scopeOf(f.path)) || 0) + 1);
+  const examples = state.files.filter(f => f.path.startsWith("examples/")).length;
+  const options = [["", `All contracts (${state.files.length})`], ["examples/", `examples/ (${examples})`]];
+  for (const scope of [...counts.keys()].sort())
+    if (scope && scope !== "examples/") options.push([scope, `${scope} (${counts.get(scope)})`]);
+  const select = $("scope");
+  select.replaceChildren(...options.map(([value, label]) => {
+    const option = el("option", "", label); option.value = value; return option;
+  }));
+  if (!options.some(([value]) => value === state.filter.scope)) state.filter.scope = "";
+  select.value = state.filter.scope;
+}
+
+function renderLangs() {
+  $("langs").replaceChildren(...Object.entries(LANG).map(([id, [short, name]]) => {
+    const chip = el("button", `badge ${id}` + (state.filter.langs.includes(id) ? "" : " off"), short);
+    chip.title = name;
+    chip.onclick = () => {
+      const langs = state.filter.langs;
+      state.filter.langs = langs.includes(id) ? langs.filter(l => l !== id) : [...langs, id];
+      renderLangs(); renderFiles();
+    };
+    return chip;
+  }));
+}
+
+function renderFiles() {
+  const f = state.filter, q = f.q.toLowerCase();
+  save("filter", f);
+  state.shown = state.files.filter(x =>
+    x.path.startsWith(f.scope) && f.langs.includes(x.language) &&
+    (!q || x.path.toLowerCase().includes(q)) &&
+    (f.status === "all" || (f.status === "open" ? x.open > 0
+      : f.status === "waiting" ? x.waiting > 0 : x.review === f.status)));
+  const glyphs = { reviewed: "✓", changed: "↻", unreviewed: "" };
+  const list = $("files");
+  list.replaceChildren(...state.shown.map(x => {
+    const cut = x.path.lastIndexOf("/");
+    const item = el("li", x.review + (state.cur && state.cur.path === x.path ? " cur" : ""));
+    item.dataset.path = x.path;
+    item.title = x.path;
+    const count = el("span", "count" + (x.waiting ? " waiting" : ""), x.open ? String(x.open) : "");
+    if (x.waiting) count.title = `${x.waiting} thread${x.waiting === 1 ? "" : "s"} with a new agent reply`;
+    item.append(el("span", "mark", glyphs[x.review]), el("span", `badge ${x.language}`, LANG[x.language][0]),
+      el("span", "name", x.path.slice(cut + 1)), count,
+      el("span"), el("span"), el("span", "dir", x.path.slice(0, cut + 1)));
+    return item;
+  }));
+  if (!state.shown.length) list.append(el("div", "empty", "No contract matches the filters."));
+  const reviewed = state.shown.filter(x => x.review === "reviewed").length;
+  const open = state.shown.reduce((sum, x) => sum + x.open, 0);
+  $("progress").textContent = `${reviewed} of ${state.shown.length} reviewed · ${open} open comment${open === 1 ? "" : "s"}`;
+  list.querySelector(".cur")?.scrollIntoView({ block: "nearest" });
+}
+
+async function loadFiles() {
+  state.files = (await api("GET", "/api/files")).files;
+  renderScopes(); renderFiles();
+}
+
+// --- Source view --------------------------------------------------------------
+function marks() {
+  const cur = state.cur, out = [];
+  for (const c of cur.comments) {
+    if (c.anchor.state === "orphaned") continue;
+    if (c.status === "resolved" && !state.showResolved) continue;
+    const { c2u } = cur.index;
+    out.push({ id: c.id, s: c2u(c.anchor.start), e: c2u(c.anchor.end), resolved: c.status === "resolved" });
+  }
+  if (state.draft) out.push({ id: "draft", s: state.draft.s, e: state.draft.e, draft: true });
+  return out;
+}
+
+function renderCode() {
+  const view = state.view;
+  const text = view ? view.text : state.cur.text;
+  const tokens = view ? view.tokens : state.cur.tokens;
+  const ranges = view ? [{ id: view.id, s: view.s, e: view.e }] : marks();
+  const cuts = [...new Set([...ranges, ...tokens].flatMap(m => [m.s, m.e]))].sort((a, b) => a - b);
+  const lines = text.split("\n");
+  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+  const rows = [];
+  let pos = 0, ci = 0, ti = 0;
+  lines.forEach((line, index) => {
+    const start = pos, end = pos + line.length;
+    const row = el("div", "ln");
+    row.dataset.s = start; row.dataset.e = end; row.dataset.n = index + 1;
+    while (ci < cuts.length && cuts[ci] <= start) ci++;
+    const points = [start];
+    while (ci < cuts.length && cuts[ci] < end) points.push(cuts[ci++]);
+    points.push(end);
+    for (let i = 0; i + 1 < points.length; i++) {
+      const a = points[i], b = points[i + 1];
+      if (a === b) continue;
+      const span = el("span", "", text.slice(a, b));
+      span.dataset.o = a;
+      // Syntax colour: the token that covers this segment, if any.
+      while (ti < tokens.length && tokens[ti].e <= a) ti++;
+      let classes = ti < tokens.length && tokens[ti].s <= a ? "t-" + tokens[ti].kind : "";
+      const cover = ranges.filter(m => m.s < b && m.e > a);
+      if (cover.length) {
+        classes += " hl" + (cover.length > 1 ? " hl2" : "") +
+          (cover.every(m => m.resolved) ? " res" : "") + (cover.some(m => m.draft) ? " draft" : "");
+        span.dataset.ids = cover.map(m => m.id).join(" ");
+      }
+      if (classes) span.className = classes.trim();
+      row.append(span);
+    }
+    rows.push(row);
+    pos = end + 1;
+  });
+  $("code").replaceChildren(...rows);
+}
+
+// Map a DOM selection end point to a UTF-16 offset in the file text.
+function pointOffset(node, offset) {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const span = node.parentElement.closest("[data-o]");
+    return span ? Number(span.dataset.o) + offset : null;
+  }
+  if (node.dataset.o !== undefined) return Number(node.dataset.o) + (offset ? node.textContent.length : 0);
+  const child = node.childNodes[offset];
+  if (node.classList.contains("ln"))
+    return child ? Number(child.dataset.o) : Number(offset ? node.dataset.e : node.dataset.s);
+  if (node.id === "code")
+    return child ? Number(child.dataset.s) : state.cur.text.length;
+  return null;
+}
+
+// --- A comment's file as it was when commented --------------------------------
+function renderBanner() {
+  const view = state.view, banner = $("banner");
+  banner.hidden = !view;
+  if (!view) return;
+  const back = el("button", "", "Back to the current file");
+  back.onclick = closeView;
+  const where = view.commit ? `commit ${view.commit.slice(0, 9)}` : "an untracked version";
+  const note = view.text === null
+    ? `${view.id}: neither git nor a snapshot holds the commented text.`
+    : `Showing this file as it was for ${view.id}, at ${where}${view.commit && view.dirty ? " plus uncommitted changes" : ""}. Read-only.`;
+  banner.replaceChildren(el("span", "", note), back);
+}
+
+async function viewOriginal(comment) {
+  const original = await api("GET", "/api/original?id=" + comment.id);
+  const view = { id: comment.id, commit: original.commit, dirty: original.dirty, text: original.text };
+  if (original.available) {
+    const { c2u } = offsetIndex(original.text);
+    Object.assign(view, { s: c2u(original.start), e: c2u(original.end),
+                          tokens: tokenize(original.language, original.text) });
+  }
+  state.draft = null;
+  $("add").hidden = true;
+  state.view = view;
+  renderBanner();
+  if (original.available) { renderCode(); flash(comment.id); }
+  else state.view = null;   // nothing to show; the banner says why
+}
+
+function closeView() {
+  state.view = null;
+  renderBanner(); renderCode();
+}
+
+function selectedRange() {
+  const selection = getSelection();
+  if (!state.cur || state.view || !selection.rangeCount || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0);
+  if (!$("code").contains(range.commonAncestorContainer)) return null;
+  let s = pointOffset(range.startContainer, range.startOffset);
+  let e = pointOffset(range.endContainer, range.endOffset);
+  if (s === null || e === null) return null;
+  const text = state.cur.text;
+  while (e > s && text[e - 1] === "\n") e--;
+  while (s < e && text[s] === "\n") s++;
+  return e > s ? { s, e } : null;
+}
+
+function flash(id) {
+  const spans = [...$("code").querySelectorAll(`[data-ids~="${id}"]`)];
+  if (!spans.length) return;
+  spans[0].scrollIntoView({ block: "center" });
+  spans.forEach(span => span.classList.add("flash"));
+  setTimeout(() => spans.forEach(span => span.classList.remove("flash")), 1200);
+}
+
+// --- Comments -----------------------------------------------------------------
+function rangeLabel(c) {
+  const a = c.anchor.state === "orphaned" ? c : c.anchor;
+  return `${a.start_line}:${a.start_col}–${a.end_line}:${a.end_col}`;
+}
+
+function composer() {
+  const draft = state.draft, card = el("div", "card focus");
+  const quote = el("blockquote", "", state.cur.text.slice(draft.s, draft.e));
+  const input = el("textarea");
+  input.placeholder = "What should change here, and why?";
+  input.value = draft.body || "";
+  input.oninput = () => { draft.body = input.value; };
+  const error = el("div", "error", draft.error || "");
+  const footer = el("footer");
+  const send = el("button", "primary", "Save");
+  const cancel = el("button", "", "Cancel");
+  const submit = async () => {
+    if (!input.value.trim()) return input.focus();
+    try {
+      await api("POST", "/api/comments", {
+        path: state.cur.path, start: state.cur.index.u2c(draft.s), end: state.cur.index.u2c(draft.e),
+        quote: state.cur.text.slice(draft.s, draft.e), body: input.value,
+      });
+      state.draft = null;
+      await Promise.all([openFile(state.cur.path, true), loadFiles()]);
+    } catch (problem) { draft.error = problem.message; error.textContent = problem.message; }
+  };
+  send.onclick = submit;
+  cancel.onclick = cancelDraft;
+  input.onkeydown = event => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit();
+    if (event.key === "Escape") cancelDraft();
+  };
+  footer.append(send, cancel, el("span", "hint", "⌘/Ctrl+Enter saves"));
+  card.append(quote, input, error, footer);
+  card.id = "composer";
+  return card;
+}
+
+function commentCard(c) {
+  const card = el("article", `card ${c.status}` + (state.focus === c.id ? " focus" : ""));
+  const head = el("header");
+  head.append(el("span", "cid", c.id), el("span", "", rangeLabel(c)));
+  if (c.status === "resolved") head.append(el("span", "", "resolved"));
+  if (c.anchor.state !== "exact") head.append(el("span", `state ${c.anchor.state}`, c.anchor.state));
+  if (c.commit) {
+    const revision = el("span", "rev", "@" + c.commit.slice(0, 9) + (c.dirty ? "+" : ""));
+    revision.title = `Commented at commit ${c.commit}` + (c.dirty ? ", on uncommitted changes" : "");
+    head.append(revision);
+  }
+  const body = el("p", "", c.body);
+  card.append(head, el("blockquote", "", c.quote), body);
+  for (const reply of c.replies) {
+    const entry = el("div", "reply" + (reply.by === "reviewer" ? "" : " agent"));
+    entry.append(el("div", "who", `${reply.by} \u00B7 ${reply.at.slice(0, 16).replace("T", " ")}`),
+      el("div", "", reply.body));
+    card.append(entry);
+  }
+  if (c.resolution) card.append(el("p", "res", "Resolution: " + c.resolution));
+  const change = async (method, payload, suffix = "") => {
+    await api(method, "/api/comments/" + c.id + suffix, payload);
+    await Promise.all([openFile(state.cur.path, true), loadFiles()]);
+  };
+  // Swap the footer for a text box; `send` gets the text.
+  const write = (target, value, label, send) => {
+    const input = el("textarea"); input.value = value;
+    const ok = el("button", "primary", label), no = el("button", "", "Cancel");
+    ok.onclick = () => input.value.trim() && send(input.value);
+    no.onclick = renderCards;
+    input.onkeydown = event => {
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) ok.onclick();
+      if (event.key === "Escape") renderCards();
+    };
+    target(input); footer.replaceChildren(ok, no); input.focus();
+  };
+  const footer = el("footer");
+  const toggle = el("button", "", c.status === "open" ? "Resolve" : "Reopen");
+  toggle.onclick = () => change("POST", { status: c.status === "open" ? "resolved" : "open" });
+  const reply = el("button", "", "Reply");
+  reply.onclick = () => write(input => footer.before(input), "", "Reply",
+    text => change("POST", { body: text }, "/replies"));
+  const edit = el("button", "", "Edit");
+  edit.onclick = () => write(input => body.replaceWith(input), c.body, "Save",
+    text => change("POST", { body: text }));
+  const remove = el("button", "", "Delete");
+  remove.onclick = () => {
+    if (remove.dataset.armed) return change("DELETE");
+    remove.dataset.armed = "1"; remove.textContent = "Really delete?";
+    setTimeout(() => { delete remove.dataset.armed; remove.textContent = "Delete"; }, 3000);
+  };
+  footer.append(toggle, reply, edit, remove);
+  if (c.file_sha256 !== state.cur.sha256) {
+    const before = el("button", "", "As commented");
+    before.title = "Show the file as it was when this comment was made";
+    before.onclick = () => viewOriginal(c);
+    footer.append(before);
+  }
+  footer.onclick = event => event.stopPropagation();
+  card.append(footer);
+  card.onclick = () => {
+    state.focus = c.id; renderCards();
+    if (state.view) closeView();
+    flash(c.id);
+  };
+  return card;
+}
+
+function renderCards() {
+  const cards = [];
+  if (state.draft) cards.push(composer());
+  const list = state.cur.comments.filter(c => c.status === "open" || state.showResolved);
+  list.sort((a, b) => (a.status === b.status ? a.start - b.start : a.status === "open" ? -1 : 1));
+  cards.push(...list.map(commentCard));
+  if (!cards.length) cards.push(el("div", "hint", "Select text in the source, then press c or click Comment."));
+  const hidden = state.cur.comments.length - list.length;
+  if (hidden) cards.push(el("div", "hint", `${hidden} resolved comment${hidden === 1 ? "" : "s"} hidden.`));
+  $("cards").replaceChildren(...cards);
+  $("cards").querySelector(".card.focus")?.scrollIntoView({ block: "nearest" });
+  // Focus now, not on a timer: the next key the reviewer types belongs to the comment.
+  $("composer")?.querySelector("textarea").focus();
+}
+
+function startDraft() {
+  const range = selectedRange();
+  if (!range) return;
+  state.draft = range;
+  getSelection().removeAllRanges();
+  $("add").hidden = true;
+  renderCode(); renderCards();
+}
+
+function cancelDraft() {
+  state.draft = null;
+  renderCode(); renderCards();
+}
+
+// --- Navigation ---------------------------------------------------------------
+function renderBar() {
+  const cur = state.cur, cut = cur.path.lastIndexOf("/");
+  $("path").replaceChildren(el("span", "dir", cur.path.slice(0, cut + 1)), el("b", "", cur.path.slice(cut + 1)));
+  const button = $("reviewed");
+  button.textContent = { reviewed: "✓ Reviewed", changed: "↻ Changed since review", unreviewed: "Mark reviewed" }[cur.review];
+  button.className = cur.review === "reviewed" ? "on" : "";
+  const here = cur.path.split("/");
+  $("related").replaceChildren(...cur.related.map(path => {
+    const language = state.files.find(f => f.path === path)?.language;
+    // Label a related file by the part of its path that differs from this file.
+    const parts = path.split("/");
+    let shared = 0;
+    while (shared < parts.length - 1 && parts[shared] === here[shared]) shared++;
+    const chip = el("button", language ? `badge ${language}` : "", parts.slice(shared).join("/"));
+    chip.title = path;
+    chip.onclick = () => openFile(path);
+    return chip;
+  }));
+}
+
+async function openFile(path, keepScroll) {
+  // An unsaved comment keeps the reviewer on this file until it is saved or cancelled.
+  if (state.cur && path !== state.cur.path && state.draft?.body?.trim())
+    return $("composer")?.querySelector("textarea").focus();
+  const data = await api("GET", "/api/file?path=" + encodeURIComponent(path));
+  if (!state.cur || state.cur.path !== path) { state.draft = null; state.focus = null; }
+  state.cur = data;
+  state.view = null;
+  data.index = offsetIndex(data.text);
+  data.tokens = tokenize(data.language, data.text);
+  save("last", path);
+  if (decodeURIComponent(location.hash.slice(1)) !== path) history.replaceState(null, "", "#" + path);
+  const scroll = $("code").scrollTop;
+  renderBar(); renderBanner(); renderCode(); renderCards();
+  $("code").scrollTop = keepScroll ? scroll : 0;
+  document.title = path.split("/").pop() + " — Contract review";
+  for (const item of $("files").children) item.classList?.toggle("cur", item.dataset.path === path);
+  $("files").querySelector(".cur")?.scrollIntoView({ block: "nearest" });
+}
+
+function step(delta) {
+  const index = state.shown.findIndex(x => state.cur && x.path === state.cur.path);
+  const target = state.shown[index === -1 ? 0 : index + delta];
+  if (target) openFile(target.path);
+}
+
+async function toggleReviewed(thenNext) {
+  if (!state.cur) return;
+  const reviewed = thenNext || state.cur.review !== "reviewed";
+  await api("POST", "/api/reviewed", { path: state.cur.path, reviewed });
+  // Find the next file before the list changes: a filter may drop this one.
+  const index = state.shown.findIndex(x => x.path === state.cur.path);
+  const next = state.shown[index + 1];
+  await Promise.all([openFile(state.cur.path, true), loadFiles()]);
+  if (thenNext && next) openFile(next.path);
+}
+
+// --- Events -------------------------------------------------------------------
+$("files").onclick = event => {
+  const item = event.target.closest("li");
+  if (item) openFile(item.dataset.path);
+};
+$("q").value = state.filter.q;
+$("q").oninput = event => { state.filter.q = event.target.value; renderFiles(); };
+$("scope").onchange = event => { state.filter.scope = event.target.value; renderFiles(); };
+$("status").value = state.filter.status;
+$("status").onchange = event => { state.filter.status = event.target.value; renderFiles(); };
+$("showres").checked = state.showResolved;
+$("showres").onchange = event => {
+  state.showResolved = event.target.checked; save("showResolved", state.showResolved);
+  if (state.cur) { renderCode(); renderCards(); }
+};
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("reviewed").onclick = () => toggleReviewed(false);
+$("add").onclick = startDraft;
+$("add").onmousedown = event => event.preventDefault();   // keep the selection
+
+$("code").addEventListener("mouseup", event => setTimeout(() => {
+  const button = $("add");
+  button.hidden = !selectedRange();
+  button.style.left = Math.min(event.clientX + 10, innerWidth - 130) + "px";
+  button.style.top = Math.min(event.clientY + 14, innerHeight - 40) + "px";
+}));
+$("code").addEventListener("click", event => {
+  const span = event.target.closest(".hl");
+  if (!span || !getSelection().isCollapsed) return;
+  const id = span.dataset.ids.split(" ").find(x => x !== "draft");
+  if (id) { state.focus = id; renderCards(); }
+});
+document.addEventListener("mousedown", event => {
+  if (event.target !== $("add") && !$("code").contains(event.target)) $("add").hidden = true;
+});
+document.addEventListener("keydown", event => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) {
+    if (event.key === "Escape") event.target.blur();
+    return;
+  }
+  const keys = {
+    j: () => step(1), n: () => step(1), k: () => step(-1), p: () => step(-1),
+    r: () => toggleReviewed(false), R: () => toggleReviewed(true), c: startDraft,
+    "/": () => $("q").focus(),
+    Escape: () => (state.view ? closeView() : state.draft && cancelDraft()),
+  };
+  if (keys[event.key]) { event.preventDefault(); keys[event.key](); }
+});
+addEventListener("hashchange", () => {
+  const path = decodeURIComponent(location.hash.slice(1));
+  if (path && (!state.cur || state.cur.path !== path)) openFile(path);
+});
+
+(async () => {
+  renderLangs();
+  await loadFiles();
+  const wanted = decodeURIComponent(location.hash.slice(1)) || saved("last", "");
+  const first = state.files.some(f => f.path === wanted) ? wanted : state.shown[0]?.path;
+  if (first) openFile(first);
+})();
+</script>
+</body>
+</html>

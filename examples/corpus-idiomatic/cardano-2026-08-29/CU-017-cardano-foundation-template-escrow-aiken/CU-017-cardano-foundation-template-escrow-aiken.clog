@@ -1,0 +1,128 @@
+% unit-id: CU-017-cardano-foundation-template-escrow-aiken
+% corpus-row: CC-0017
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: escrow/onchain/aiken/validators/escrow.ak
+% source-sha256: b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cu-017-cardalog
+% reviewer: queued
+
+:- module(cu017_cardano_foundation_template_escrow_aiken, [escrow/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(escrow_datum_v1).
+
+:- plutus(v3).
+:- export_validator(escrow/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% CU-017 escrow — two-party asset swap with recipient opt-in (Cardano
+% Foundation Aiken template, spend validator) as one CardaLog Horn program.
+% Source datum: Initiation[initiator, initiator_assets] and
+% ActiveEscrow[initiator, initiator_assets, recipient, recipient_assets],
+% carried here by the escrow_datum_v1 constructors initiation/2 and
+% active_escrow/4. The source party fields are Addresses that the validator
+% reduces with address_pub_key/1 (expect-Some fails unless each is a plain
+% pubkey address), so the datum module types them as payment key hashes.
+%
+% Tag-only EscrowRedeemer: RecipientDeposit[recipient, recipient_assets] =
+% Constr 0, CancelTrade = Constr 1, CompleteTrade = Constr 2 (source
+% declaration order, escrow.ak:29-33). The three legs are discriminated by
+% the FC05/FC06 tag idiom (CLG-08, CLG-09) over the tx_redeemer_constr
+% relation; pending-route on the locked surface (CLG-15).
+:- predicate(deposit_tag/1).
+:- argument(deposit_tag/1, 1, integer, in).
+:- determinism(deposit_tag/1, semidet).
+:- predicate(cancel_tag/1).
+:- argument(cancel_tag/1, 1, integer, in).
+:- determinism(cancel_tag/1, semidet).
+:- predicate(complete_tag/1).
+:- argument(complete_tag/1, 1, integer, in).
+:- determinism(complete_tag/1, semidet).
+:- predicate(selected_cancel/1).
+:- argument(selected_cancel/1, 1, integer, out).
+:- determinism(selected_cancel/1, semidet).
+:- predicate(selected_complete/1).
+:- argument(selected_complete/1, 1, integer, out).
+:- determinism(selected_complete/1, semidet).
+
+deposit_tag(0).
+cancel_tag(1).
+complete_tag(2).
+
+selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).
+selected_complete(Action) :- tx_redeemer_constr(Action), complete_tag(Action).
+
+% Leg mapping. RecipientDeposit (escrow.ak:45-87) keeps no clause: every
+% condition it carries - the isolation expects, the inline-datum decodes,
+% the Initiation -> ActiveEscrow datum continuation and the value_geq
+% deposit check (escrow.ak:51-85) - is inexpressible on the locked surface,
+% so it has its tag fact but no clause selects it and the leg always
+% rejects (no solution rejects, LD-D1, FC05 WITHDRAW precedent). The
+% Initiation -> ActiveEscrow transition is therefore unreachable on-chain
+% in this translation. The initiation clause is CancelTrade on Initiation:
+% the initiator signs (escrow.ak:101-104). The active_escrow clauses are
+% CancelTrade on ActiveEscrow - either party signs, one_of_keys_signed
+% rendered as two alternative clauses (escrow.ak:126-131) - and
+% CompleteTrade - both parties sign, all_key_signed (escrow.ak:156-161).
+% Net acceptance is neither weaker nor stronger than the source: the
+% RecipientDeposit leg rejects where the source conditionally accepts,
+% while fully-signed spends that omit the inexpressible value and
+% isolation conditions are accepted where the source rejects them (e.g. a
+% CompleteTrade that repays neither bundle, escrow.ak:148-153,161). All
+% value conditions (deposited bundles, repayments, crossed swap amounts)
+% and the own-input/own-output isolation checks have no locked-surface
+% relation and are recorded gaps. The source has no validity-interval
+% constraint; none is added.
+% The head exposes the complete outer V3 path used by this validator; the
+% clauses dispatch on the escrow datum variant and the redeemer tag.
+escrow(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(initiation(Initiator, _InitiatorAssets)))
+    )
+) :-
+    selected_cancel(Action),
+    tx_signer(TxInfo, Initiator).
+
+escrow(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(active_escrow(Initiator, _InitiatorAssets,
+                                           _Recipient, _RecipientAssets)))
+    )
+) :-
+    selected_cancel(Action),
+    tx_signer(TxInfo, Initiator).
+
+escrow(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(active_escrow(_Initiator, _InitiatorAssets,
+                                           Recipient, _RecipientAssets)))
+    )
+) :-
+    selected_cancel(Action),
+    tx_signer(TxInfo, Recipient).
+
+escrow(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(active_escrow(Initiator, _InitiatorAssets,
+                                           Recipient, _RecipientAssets)))
+    )
+) :-
+    selected_complete(Action),
+    tx_signer(TxInfo, Initiator),
+    tx_signer(TxInfo, Recipient).

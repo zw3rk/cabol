@@ -1,0 +1,65 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-02-VESTING-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf 02_vesting/validators/vesting.ak.
+      *
+      * The defect is the same as the Aiken challenge: the validator
+      * checks that the transaction validity range END is after the
+      * lock time, but it does not require the START to be after the
+      * lock time. A wallet can submit the transaction immediately
+      * with a far-future valid-to bound.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-SIG-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VESTING-TRANSACTION.
+      *    Bound spending input so product Theorems pin ownTxOutRef ∈
+      *    txInfoInputs (without OCCURS, residual Falsifies unbound own).
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+          10 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.
+             15 SCR-SIGNATORY-PKH PIC X(56).
+          10 SCR-VALID-RANGE FIELD-INDEX VALID-RANGE.
+             15 SCR-RANGE-START   PIC S9(18) USAGE COMP-5.
+             15 SCR-RANGE-END     PIC S9(18) USAGE COMP-5.
+      *
+       05 VESTING-REDEEMER.
+          10 FILLER               PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 VESTING-DATUM.
+          15 LOCK-UNTIL-TIMESTAMP PIC S9(18) USAGE COMP-5.
+          15 BENEFICIARY-PKH      PIC X(56).
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM EARLY-WINDOW-CAN-UNLOCK.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF TRANSACTION SIGNED BY BENEFICIARY-PKH
+              AND VALIDITY-RANGE START IS BEFORE LOCK-UNTIL-TIMESTAMP
+              AND VALIDITY-RANGE END IS AFTER LOCK-UNTIL-TIMESTAMP
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+      *    Structural guard: a vesting unlock must witness at least one
+      *    signatory. This does not close the early-window attack (the
+      *    theorem supplies the beneficiary signature), so the
+      *    EARLY-WINDOW-CAN-UNLOCK path still ACCEPTs.
+           COMPUTE WS-SIG-COUNT = LENGTH OF SCR-SIGNATORIES.
+           IF WS-SIG-COUNT < 1
+              REJECT BECAUSE "expected at least one signatory"
+           END-IF.
+           VALIDATE SIGNATURE OF BENEFICIARY-PKH.
+           VALIDATE VALIDITY-RANGE END IS AFTER LOCK-UNTIL-TIMESTAMP.
+           ACCEPT.
+
+       END CONTRACT CTF-02-VESTING-DEFECT.

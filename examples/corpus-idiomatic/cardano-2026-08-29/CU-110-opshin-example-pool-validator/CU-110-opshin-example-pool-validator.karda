@@ -1,0 +1,174 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED valid Swaps/Deposits/Withdrawals the source ACCEPTS (pool_validator.py)
+/ (value-proven: r34 battery CU-110.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-110.prefail (gap proof vs the pre-gap form) and CU-110-opshin-example-pool-validator.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ unit-id: CU-110-opshin-example-pool-validator
+/ corpus-row: CC-0110
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/pool_validator.py
+/ source-sha256: 8fa5826aaffb55c75c89bab3c638e48bc0a1c06047630914099054bfe62241c7
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0110-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ OpShin example AMM pool validator (examples/smart_contracts/
+/ pool_validator.py), translated onto the locked Karda surface
+/ (locked FC01 fixture layer: slash comments and q-shaped bindings).
+/ One pool UTxO carries exactly one pool NFT (assert at source line
+/ 98) and the six-component datum (68-71): token_a, token_b, and
+/ pool_nft as AssetClass records (6-11, constructor 0 with fields
+/ symbol: PolicyId and name: TokenName), lp_token (a PolicyId),
+/ minted_lp_tokens, and swap_fee. The continuing pool output is
+/ identified solely by carrying exactly one of the pool NFT
+/ (find_own_output 51-56: the first match in output order, else
+/ assert "Missing own output"); it is not address-checked. The
+/ redeemer is a plain int (13-15: DexRedeemerSwap 0,
+/ DexRedeemerDepositLiquidity 1, DexRedeemerWithdrawLiquidity 2) and
+/ fee_den is the constant 1000 (36). The source declares no
+/ validator parameter and no signer check.
+/
+/ Purpose: spending -- the source's only entry asserts the Spending
+/ purpose and recovers the spent pool input through it (62-65;
+/ own_spent_utxo, prelude.py:111-122), else rejects with "Invalid
+/ purpose".
+/
+/ Shared prefix, every redeemer (73-105): the spent pool input
+/ carries exactly one pool NFT (98); the first output carrying
+/ exactly one pool NFT is the pool output (73, 51-56, "Missing own
+/ output"); the pool output carries no reference script (99-100,
+/ NoScriptHash); the pool output carries an inline datum (82-88,
+/ SomeOutputDatum, else "Missing inline output datum"); and the
+/ output datum preserves token_a, token_b, pool_nft, lp_token, and
+/ swap_fee exactly (101-105) -- minted_lp_tokens is deliberately not
+/ preserved. Value probes are strict subscripts (quantity_of_asset
+/ 18-19): a pool input or pool output lacking the token_a or
+/ token_b entry errors when probed (76-80).
+/
+/ Arm obligations. new_minted_lp is the mint field's entry
+/ [lp_token][pool_nft.name] with 0 for absent entries at both levels
+/ (74, quantity_of 22-26) -- the LP asset name is the pool NFT's
+/ name.
+/ DepositLiquidity (redeemer==1, 107-112): datum minted_lp_tokens +
+/ new_minted_lp == output minted_lp_tokens (108); new_minted_lp > 0
+/ (109); output_minted_lp^2 <= out_a * out_b (110-112).
+/ WithdrawLiquidity (redeemer==2, 113-118): the same cumulative
+/ equation (114); new_minted_lp < 0 (115); the same square-product
+/ inequality (116-118).
+/ Swap (redeemer==0, 119-128): datum minted_lp_tokens == output
+/ minted_lp_tokens (120); new_minted_lp == 0 (121); and
+/ check_swap(swap_fee, in_a, in_b, out_a, out_b) (122-128), i.e.
+/ fee_den^2 * old_a * old_b <= (new_a * fee_den - get_diff(new_a,
+/ old_a) * swap_fee) * (new_b * fee_den - get_diff(new_b, old_b) *
+/ swap_fee), where get_diff(new, old) is new - old clamped at 0
+/ (29-33): balance increases are fee-penalized, decreases are not:
+/ the factor subtracts get_diff(new, old) * swap_fee exactly when
+/ the reserve grew, and the clamp zeroes the term on a decrease.
+/ Any other redeemer rejects with "Invalid redeemer" (129-130).
+/
+/ Mapping: the spendingValidator combinator owns the boundary -- the
+/ spending purpose stated at the call site, the spent-input identity
+/ the source recovers through own_spent_utxo (62-65,
+/ prelude.py:111-122), and the required-Just datum decode matching
+/ the source's resolve_datum_unsafe (69, prelude.py:77-92; the
+/ source additionally admits a datum-hash-attached pool input
+/ resolved against tx.datums, prelude.py:81-83 -- a boundary nuance
+/ the adapter owns, recorded deviation). The redeemer is
+/ boundary-invisible: no redeemer reaches the policy (KRD-15(4),
+/ (6)), so the three legs are unreachable, and a redeemer-blind
+/ policy is sound only if it holds for every redeemer the
+/ transaction could carry. The legs have disjoint obligations with
+/ no common conjunct beyond the shared prefix above, and every leg
+/ additionally needs unsanctioned views end to end:
+/ input/output/value traversal and the pool output's inline-datum
+/ and reference-script reads (KRD-15(5)), and the tx mint view
+/ (KRD-15(6)). The constant-product arithmetic itself needs scalar
+/ multiplication and subtraction, unattested on this surface (the
+/ corpus code record carries comparisons, scalar + (CU-039:9), and
+/ the +/ &/ reductions), and its decisive operands -- both reserves
+/ on both sides of the pool boundary and the minted quantity -- are
+/ unreachable from [tx;datum] anyway. Per the KRD-17 ladder the
+/ policy therefore states no rule and fails closed: a 0b result
+/ rejects every spend (the CU-019/CU-056 posture, as in the CU-103
+/ sibling unit of this same repo and commit). The obligation each
+/ redeemer owes is stated in the policy comments below and in the
+/ lane limitations, not approximated by a surrogate.
+/
+/ Net acceptance relation: strictly stronger than the source -- the
+/ artifact admits no spend (empty acceptance set, liveness loss
+/ only), while the source admits invariant-satisfying swap,
+/ deposit-liquidity, and withdraw-liquidity spends over a pool UTxO
+/ holding exactly one pool NFT.
+/
+/ PoolDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares PoolDatum
+/ as constrType tag 0 with the six source components in source order
+/ (68-71): tokenA, tokenB, and poolNft (nested AssetClass records,
+/ source 6-11), lpToken (byte string), mintedLpTokens (integer), and
+/ swapFee (integer). Only PubKeyHash and POSIXTime field spellings
+/ are attested on the locked contract, and PoolDatum carries
+/ neither: the byte-string, nested-record, and named-record-for-
+/ tuple spellings are owned by the module record and the gaps are
+/ recorded in the lane limitations (the adjudicated
+/ CU-019/CU-103/CU-144 module convention). No expressible leg reads
+/ any field, so they are declared for datum-shape fidelity only.
+
+imports:`PlutusV3`PoolDatumV1;
+
+/ Pure business logic receives checked TxInfo and PoolDatum values.
+/ The source's three redeemer legs have disjoint obligations beyond
+/ the shared prefix, so no rule is stated and every spend rejects.
+poolLogic:{[tx;datum]
+  / Shared prefix (73-105): the spent pool input carries exactly one
+  / pool NFT (98); the first output carrying exactly one pool NFT is
+  / the pool output (51-56, "Missing own output"); that output has
+  / no reference script (99-100) and an inline datum (82-88,
+  / "Missing inline output datum"); its datum preserves token_a,
+  / token_b, pool_nft, lp_token, and swap_fee (101-105).
+  / DepositLiquidity (107-112): minted_lp_tokens + new_minted_lp ==
+  / out_minted_lp_tokens (108); new_minted_lp > 0 (109);
+  / out_minted_lp^2 <= out_a * out_b (110-112).
+  / WithdrawLiquidity (113-118): the same cumulative equation (114);
+  / new_minted_lp < 0 (115); the same square-product inequality
+  / (116-118).
+  / Swap (119-128): minted_lp_tokens == out_minted_lp_tokens (120);
+  / new_minted_lp == 0 (121); check_swap (122-128): fee_den^2 *
+  / old_a * old_b <= (new_a * fee_den - get_diff(new_a, old_a) *
+  / swap_fee) * (new_b * fee_den - get_diff(new_b, old_b) *
+  / swap_fee), get_diff clamped at 0 (29-33), fee_den = 1000 (36),
+  / new_minted_lp = mint[lp_token][pool_nft.name] default 0 (74).
+  / The redeemer itself, the mint view, the input/output/value
+  / traversals, the output-datum and reference-script reads, and the
+  / scalar * and - arithmetic are all outside the locked contract
+  / (recorded gaps); a surrogate condition would state a rule the
+  / source does not make, so the policy states none.
+  / RECORDED GAP honest guard: the source check "first pool output carries exactly one pool NFT (recorded gap: no output traversal)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["first pool output carries exactly one pool NFT (recorded gap: no output traversal)";
+    PoolOutputCarriesOneNft[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's resolve_datum_unsafe (69) matches the
+/ required-Just decode; the spent-input identity it recovers through
+/ own_spent_utxo (63) is boundary work.
+compiledValidator:PlutusV3.spendingValidator[
+  PoolDatumV1.PoolDatum;
+  poolLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

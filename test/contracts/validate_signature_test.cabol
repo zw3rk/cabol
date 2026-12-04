@@ -1,0 +1,49 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. VALIDATE-SIGNATURE-TEST.
+       AUTHOR. "CABOL-TEST".
+       DATE-WRITTEN. "2025-01-08".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Test VALIDATE SIGNATURE implementation
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-VARS.
+          05 WS-PKH-TO-CHECK   PIC X(28).
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 TX-INFO.
+             15 SIGNATORIES OCCURS 5 TIMES.
+                20 SIGNATORY  PIC X(28).
+      *
+       05 TEST-REDEEMER.
+          10 FILLER            PIC X(1).
+      *
+      * SCRIPT CONTEXT
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Simple test datum
+       10 TEST-DATUM.
+          15 TARGET-PKH        PIC X(28).
+      *
+      * REDEEMER: Not used
+       PROCEDURE DIVISION.
+       VALIDATE-TEST.
+      *
+      * Copy target PKH to check variable
+           MOVE TARGET-PKH TO WS-PKH-TO-CHECK.
+      *
+      * Validate that the target PKH signed the transaction
+           VALIDATE SIGNATURE OF WS-PKH-TO-CHECK.
+      *
+      * If we get here, validation passed
+           DISPLAY "Signature validated successfully".
+      *
+       END CONTRACT VALIDATE-SIGNATURE-TEST.

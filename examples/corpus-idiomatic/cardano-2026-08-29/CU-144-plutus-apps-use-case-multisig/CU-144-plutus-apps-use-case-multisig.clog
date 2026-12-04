@@ -1,0 +1,142 @@
+% unit-id: CU-144-plutus-apps-use-case-multisig
+% corpus-row: CC-0144
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+% source-sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-144-cardalog
+% reviewer: queued
+%
+% N-out-of-m multisig (source MultiSig.hs): validate (source lines 61-65)
+% succeeds iff the number of the validator parameter's signatories that
+% signed the spending transaction (txSignedBy over the script context's tx
+% info) is at least the parameter's minNumSignatures; the failing arm
+% traces "not enough signatures" (source line 65).
+%
+% purpose: spending — validate guards spending of the script output the
+% off-chain lock endpoint fills (mustPayToTheScriptWithDatumInTx, source
+% line 83); any other script purpose is ordinary clause failure of the
+% spending_script head (LD-D1, CLG-03).
+%
+% Validator parameter MultiSig { signatories :: [PaymentPubKeyHash],
+% minNumSignatures :: Integer } (source lines 46-54) is applied at
+% instantiation (mkTypedValidatorParam, source lines 71-74); the locked
+% surface has no validator-parameter syntax. Relocating the parameter into
+% the decoded datum would change the policy — the source datum is () and
+% never read, so a structured-datum head would demand a datum the source
+% flow never supplies — so the CU-019 deployment-relation disposition
+% applies (CLG-19.3). Lane 94 r29 (ADDENDUM 16) instantiates the deployed
+% MultiSig value: the signatory SET is enrolled as source facts (the
+% locked spelling for keys, FC06 buyer precedent; SUB-PARAM-1 forbids key
+% hashes in sidecars and one sidecar value per name cannot carry a set),
+% while min_num_signatures/1 stays a deployment integer bound from the
+% sidecar. The battery instantiates S = {s1, s2, s3} (below) with
+% threshold 2 (sidecar); the count logic is uniform over deployments, so
+% for the instantiated deployment the acceptance relation is exactly the
+% source's count check — neither weaker nor stronger (CLG-17).
+%
+% The count is length (filter (txSignedBy ...) signatories) >=
+% minNumSignatures (source lines 64-65): the signer enumeration walks the
+% imported tx_signer/2 relation under the structural signatories_of(1)
+% bound, each signer is tested against the deployed set, and count/2
+% aggregates before the single threshold comparison (FC03 idiom, CLG-06,
+% CLG-11). txSignedBy membership is tx_signer/2 (CLG-06). The source
+% states no validity-interval constraint; none is added.
+%
+% The source's datum and redeemer types are both () (ValidatorTypes
+% instance, RedeemerType MultiSig = () source line 66, DatumType
+% MultiSig = () source line 67) decoded by the typed-validator wrapper:
+% a non-unit datum or redeemer fails the () decode before validate runs
+% (validate ... _ _ p, source lines 62-63), and a missing datum fails
+% the spend decode. The head therefore requires a present datum
+% (just(D)) with constr tag 0, and tx_redeemer_constr(0) pins the
+% redeemer tag (CU-148 tag-level strict-shape precedent): tag-level
+% mismatches (bytes datum, Constr 5 redeemer) reject exactly where the
+% source () wrap fails to decode, but same-tag non-unit shapes
+% (Constr 0 [I 1] as datum or redeemer) accept here while the source
+% rejects - a disclosed tag-level gap; FAITHFUL is tag-level. The spent
+% output reference rides as the named ignore (CLG-05). No datum module
+% is imported: the source defines no datum schema, only the () envelope.
+%
+% The remainder of the source is off-chain PAB logic with no on-chain
+% locked-surface counterpart: the contract endpoint loop (source lines
+% 58-59), the lock endpoint (source lines 80-86), and the unlock
+% endpoint's UTxO selection and mustBeSignedBy tx assembly (source lines
+% 90-100). None of it is on-chain policy; the clause below is the
+% complete on-chain translation.
+%
+% The failing arm's traceIfFalse message ("not enough signatures") has no
+% attested relation on this surface; rejection is ordinary clause failure
+% (LD-D1).
+%
+% count/2 is route-carried on the locked check route since the L2A
+% aggregate landing (residual-closure 2026-10-05; the FC03:13 CLG-11
+% caveat is closed on this route). `cardalog check` accepts the locked
+% module surface (CLG-21 route landing); lowering remains
+% accepted-pending-route per A6 — `cardalog compile` still refuses locked
+% modules (CLOG-LOCKED-ROUTE).
+
+:- module(cu144_plutus_apps_use_case_multisig, [multisig_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(multisig_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Deployment relations for the applied MultiSig parameter (source lines
+% 46-54, 71-74); see header note. multisig_signer/1 is a signer test over
+% the deployed signatory set, so it consumes a key: in and semidet
+% (LD-D3). min_num_signatures/1 yields the deployed threshold.
+:- predicate(multisig_signer/1).
+:- argument(multisig_signer/1, 1, payment_key_hash, in).
+:- determinism(multisig_signer/1, semidet).
+:- param(min_num_signatures/1).
+:- argument(min_num_signatures/1, 1, integer, out).
+
+% r29 (lane 94, ADDENDUM 16 rewrite): the deployed signatory set
+% S = {s1, s2, s3} is enrolled here (frozen key facts, FC06 precedent);
+% min_num_signatures/1 stays a deployment integer from the sidecar
+% (SUB-PARAM-1). The guarded legs enforce the enrolled set and threshold.
+multisig_signer(pkh('11111111111111111111111111111111111111111111111111111111')).
+multisig_signer(pkh('22222222222222222222222222222222222222222222222222222222')).
+multisig_signer(pkh('33333333333333333333333333333333333333333333333333333333')).
+:- predicate(multisig_present/2).
+:- argument(multisig_present/2, 1, tx_info, in).
+:- argument(multisig_present/2, 2, payment_key_hash, out).
+:- determinism(multisig_present/2, nondet).
+:- predicate(enough_signatures/1).
+:- argument(enough_signatures/1, 1, tx_info, in).
+:- determinism(enough_signatures/1, semidet).
+
+% A deployed signatory that signed the spending transaction (source line
+% 64). The signer enumeration is the imported, bounded tx_signer/2 walk;
+% the deployed-set test keeps the fact enumeration out of the plan.
+multisig_present(TxInfo, Key) :-
+    tx_signer(TxInfo, Key),
+    multisig_signer(Key).
+
+% present >= minNumSignatures (source lines 64-65); both sides ground
+% before the comparison (CLG-07).
+enough_signatures(TxInfo) :-
+    min_num_signatures(Min),
+    count(multisig_present(TxInfo, _), Count),
+    Count >= Min.
+
+% The head exposes the complete outer V3 path used by this validator:
+% tag-level () datum/redeemer shape (CU-148 precedent, source lines
+% 66-68; same-tag non-unit shapes accept here, disclosed above)
+% plus the signature count (source lines 64-65).
+multisig_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, just(D))
+    )
+) :-
+    datum_constr_tag(D, 0),
+    tx_redeemer_constr(0),
+    enough_signatures(TxInfo).

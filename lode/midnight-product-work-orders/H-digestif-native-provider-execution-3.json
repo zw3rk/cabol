@@ -1,0 +1,58 @@
+{
+  "format": "cabol-midnight-controller-execution-grant",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-native-provider-execution-3",
+  "authorWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+  "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+  "reviewCommit": "f3aaf0a8a023fca94fb7fffa4c1c015cbb166972",
+  "baselineWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "scope": "Paired frozen NEW common digest characterization, unchanged SHA guard, actual native/byte link and C production compiler build only. No benchmark/all21/installed/live/readiness execution.",
+  "release": "RELEASED pending agent fresh below40 admission before NEW logs/process. No other heavyweight job is active. StaticretryACCEPTf3; actualpaired qualification stillpending.",
+  "executionRules": [
+    "Fresh five-minute load below40 before each NEW log/process; one serial executor only. Exact PUBLIC sanitized environment via scripts/test/midnight_ocaml_env.sh with validated Nix markers. No ambient profile/seed/state/cache/log access.",
+    "Bound whole command including environment startup; existing Nix shell is preferred. Each build timeout600+30/controller640, guard120+10/controller140. Dune-j1, OUNIT_RUNNER sequential, no broad dune runtest or implicit parallel Make test-sha256.",
+    "Publish ownedPID/PGID then terminal metadata BEFORE PUBLIC log parse. Use accepted stop_owned_process helper/termination_guard. Controller failures/timeouts stop remaining tests and retain evidence; independently recheck owned group absent. Do not signal unrelated processes.",
+    "Preserve exact source/review pins, public command/log SHA and binary SHA; no private-file hashes. Capture verbose final native and byte links and production src/cabol.exe link identifying digestif.c and C stubs; no metadata-only linking claim.",
+    "Baseline overlay: after controller release only, copy exactly the NEW test/midnight_product/digest_provider/dune and test_digest_provider.ml from2215 into previously absent baseline path. Verify byte identity and git tracked cleanliness before/after. Leave explicit overlay provenance in PUBLIC record; do not change original common/Dune/tests or baseline executable semantics. Use existing baseline build dir for native/byte guard and unchanged test/test_sha256.exe.",
+    "Candidate: source/review checkout must remain tracked clean. Build serial native/byte NEW guard, existing test/test_sha256.exe and production src/cabol.exe. Native and byte guard each must pass all7 common APIs/file status/positive and mutated/wrong controls; run unchanged SHA guard directly sequential. No existing test edit or source fix unless reported/reviewed first.",
+    "Test byte target is expected default Dune test .bc; if unavailable stop/report before changing stanza. Do not claim installation/platform portability; final installed consumer check remains separate. No assertions/fuel/failure/timeout/corpus/heap/TTL weakening.",
+    "Only NEW PUBLIC result dossier lode/midnight-product-work-orders/H-digestif-native-provider-execution-result-3.json may be written/committed in author cwd. Raw PUBLIC logs outside repo under separate owned H-digestif-provider-guards-first; no source/Make/newtest edits. No push, attribution footer, nested agent or fallback."
+  ],
+  "sourceHeadAtExecution": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+  "publicRawRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-third",
+  "previousFailedAttempt": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2: build/nativePASS; byte loader exit-6 beforeassertions; firstandsecondrawspreserved",
+  "renewedControllerAbsenceCheck": {
+    "utc": "2026-10-04T06:20:41.430400+00:00",
+    "groups": [
+      84717,
+      92213,
+      96429
+    ],
+    "absent": true
+  },
+  "retryAmendments": [
+    "Production/newtest source603a unchanged. Expected authorHEAD1ee is report-only after603a; sourcecode diff guardedempty. Separate independentREVIEWf3/GRANT pins only source-free template replacements allowed; beforepin changes SHA5149fac45b1975ec11c988cdea6bf45ad61cd93b1df87f93c19b12c4e2df3a86/9987bytes. Record finaldriveridentity.",
+    "Observe/verifysameknown two-file603a baselineoverlay without anyfile rewrite; verify carriedbaselinebinaries againstresult2 afterpriorownedabsence. Preservefirstandsecondraws/records.",
+    "Byte only: bounded Duneexec --no-build --no-config --cache=disabled-j1 -- test/...bc suppliesruntimeDLLenvironment and prohibitsbuild.120+10/controller140. Native directunchanged. Allbuilds600+30/controller640 --no-config --cache=disabled-j1; sequentialOUNIT.",
+    "No repeatedbaselinebuild/native required; exactly seven remainingcommands. Onfailurestopbeforenewsourcechanges, preserveownedterminalmetadata first, independentabsence beforeparse/hash/next.",
+    "Only NEW author H-digestif-native-provider-execution-result-3.json may bewritten/committed --only. No source/assertion/Make changes, benchmark/all21/finalcomposition/installed/network/SDK/private/proof/live/readiness execution."
+  ],
+  "steps": [
+    "observe-overlay",
+    "baseline-byte",
+    "baseline-sha",
+    "candidate-build",
+    "candidate-native",
+    "candidate-byte",
+    "candidate-sha",
+    "candidate-compiler"
+  ],
+  "carryForward": {
+    "recordCommit": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "scope": "Exact unchanged baselinebuild75.354016s andnativecharacterizationPASS, binaries/overlayhashes/linkargsverifiedindependentlyf3. No repeated gate withoutnewconcern.",
+    "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95"
+  }
+}

@@ -1,0 +1,577 @@
+      * unit-id: CU-128-muesliswap-pool-contracts
+      * corpus-row: CC-0128
+      * source-repo: MuesliSwapTeam/muesliswap-cardano-pool-contracts
+      * source-commit: 19f5418d385f698b5caa758b5dc9804d52e89aed
+      * source-path: dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs
+      * source-sha256: 7879dad21ac9261398fd5c932ed511f07db67eb07037310023e5ad1aadcfcbe7
+      * license: GPL-3.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0128-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-128-MUESLISWAP-POOL.
+       AUTHOR. "W7-CU-0128-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the MuesliSwap constant-product
+      * pool spending validator
+      * (dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs):
+      * one pool UTxO — locked at this script, holding exactly one
+      * pool NFT, one factory coin and its own LP tokens — continues
+      * through every transition. PoolDatum (Types.hs:24-32) =
+      * Constr 0 [coinA pair, coinB pair, totalLiquidity int,
+      * swapFee int], each coin a Constr 0 [CurrencySymbol,
+      * TokenName] pair. Redeemer PoolRedeemer (Types.hs:41-51):
+      *   Constr 0 ApplyPool(batcherAddress, licenseIndex)
+      *   Constr 1 DirectSwap(licenseIndex)
+      * PoolParams (Types.hs:53-59, lifted at OnChain.hs:97-103)
+      * pin the pool NFT policy (mkNFTSymbol,
+      * ConstantProductPoolNFT/OnChain.hs:41-43), the LP policy
+      * (mkLiquiditySymbol, ConstantProductLiquidity/OnChain.hs:
+      * 40-42), the factory coin (ConstantProductFactory/
+      * OnChain.hs:61-70 — token name the ASCII of hex
+      * 4d7565736c69537761705f414d4d = "MuesliSwap_AMM") and the
+      * batcher/swapper license policies (Factory/OnChain.hs:81-87).
+      * The source docblock (OnChain.hs:125-136) misnumbers its
+      * legs relative to the code (229-238); this artifact follows
+      * the code. The V2 source's TxInfo is declared in the locked
+      * V3 ScriptContext encoding (position is the encoding; the
+      * consulted fields bind through the probe registry).
+      *
+      * Arm posture (CBL-28(b); the CU-010 dropped-arm idiom):
+      * the ApplyPool arm (OnChain.hs:254-390) walks the user
+      * order inputs and outputs pairwise (applyOrders 359-376,
+      * applyStep 392-427, validateDeposit/validateWithdraw/
+      * validateOneSideDeposit 441-698), validating each order's
+      * fee, receiver, datum hash, minimum-out and refund legs and
+      * folding the pool state to the actual output. The locked
+      * surface has no input/output enumeration or list indexing
+      * (CBL-25: no list length intrinsic; the datum probes key on
+      * a script credential, read-input-datum-field-* walks to the
+      * FIRST input AT a hash, and value-of-input-asset takes an
+      * integer LITERAL index — transform.ml:2683-2716), so no
+      * per-order leg is expressible. The walk is the arm's
+      * anti-theft core: without it, leg 7's constraint (minted LP
+      * == totalLiquidityOut - totalLiquidityIn, 388) ties the mint
+      * only to the continuation DATUM, which the batcher also
+      * controls — accepting would authorize unverified LP
+      * issuance. The arm therefore fails closed at dispatch
+      * (REJECT BECAUSE, CBL-07) and its remaining legs — the
+      * batcher signature (383), the batcher license deadline
+      * (384), the factory/NFT custodies (385-386), the mint-delta
+      * tie (388) and the coinA/coinB/swapFee immutability
+      * (378-380) — are recorded here, not silenced. System
+      * consequence: LP tokens can never be minted or burned under
+      * this artifact alone (ApplyPool is the only LP-minting path
+      * and DirectSwap forbids minting, 234), so the
+      * Deposit/Withdraw/OneSideDeposit order flows
+      * (BatchOrder/Types.hs:25-44) cannot complete; the
+      * DirectSwap flow stays fully live.
+      *
+      * DirectSwap rendering (OnChain.hs:137-238), in code order.
+      * Leg 1 assertPoolValue (OnChainUtils.hs:29-43): a census of
+      * DISTINCT non-zero value entries of the pool output (4/5/6
+      * by ADA/LP shape) — no distinct-entry probe exists; not
+      * restated (fail-open: extra assets in the pool output pass
+      * here). The source permits no-LP pools (the count-4/5
+      * arms), so no LP-presence leg is invented. Legs 2-5: NFT
+      * identity and factory unity in input and output, LP
+      * conserved. poolNFTOf (ConstantProductPoolNFT/Utils.hs:
+      * 14-20) discovers the NFT as the single quantity-1 token
+      * under the NFT policy and lpCoin's name is that NFT's name
+      * (OnChain.hs:195); the artifact pins one disclosed
+      * placeholder name serving both (below). Leg 6 mint ==
+      * mempty (234): no enumeration of mint entries exists;
+      * restated partially as mint == 0 on the three pool-owned
+      * assets (LP, NFT, factory) — the state-bearing direction —
+      * recorded fail-open for any other asset. Leg 7 constant
+      * product (checkSwap 207-227): positivity of all four
+      * reserve quantities and
+      *   (newA*feeDen - inA*feeNum) * (newB*feeDen - inB*feeNum)
+      *     >= feeDen^2 * oldA * oldB,
+      * inA/inB = max(0, new-old) inlined twice, feeNum = the
+      * datum swapFee, feeDen = 10000 (224). Leg 8 datum ==
+      * outputPoolDatum (236): restated field-by-field via
+      * data-equals — NOTE the PoolDatum Eq instance
+      * (Types.hs:34-39) deliberately EXCLUDES pdSwapFee, so a
+      * DirectSwap may change the pool's swapFee; the artifact
+      * faithfully leaves swapFee unchecked (not an omission).
+      * Legs 9-10: dropped, see gaps.
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - ApplyPool arm (254-390): dropped per the arm posture
+      *     above; total (reject) on every ApplyPool invocation at
+      *     the dispatch.
+      *   - License deadline legs (DirectSwap 237; ApplyPool 384):
+      *     licenseDeadline (OnChainUtils.hs:88-97) takes the
+      *     input at the REDEEMER's runtime licenseIndex
+      *     (txInputs !! index), requires exactly one token under
+      *     the license policy and decodes its NAME as the
+      *     deadline (base-256 of the bytes, bsToInteger 79-86);
+      *     `after` then demands the validity range's lower bound
+      *     STRICTLY after it. No runtime-index input probe, no
+      *     token-name enumeration and no mint-free spelling of
+      *     the selection exist (the CBL-27 strict-after mapping
+      *     is pinned for any future spelling); dropped —
+      *     fail-open: transactions under expired licenses accept
+      *     here where the source rejects. The license policies'
+      *     constants are consequently not instantiated.
+      *   - hasNoInputFromBatcher (DirectSwap 238; Utils.hs:76-86):
+      *     rejects when ANY input's inline datum decodes to an
+      *     OrderDatum with odScriptVersion == "MuesliSwap_AMM"
+      *     (BatchOrder/Types.hs:60-62) — a datum-shape scan over
+      *     all inputs; inexpressible, dropped — fail-open.
+      *   - assertPoolValue leg 1: dropped as above — fail-open.
+      *   - Global mint emptiness (234): partially restated
+      *     (three pool-owned assets); minting any other asset
+      *     passes here where the source rejects — fail-open.
+      *   - NFT discovery (poolNFTOf): the source errors on a
+      *     missing or non-unity token under the NFT policy; the
+      *     placeholder name checks quantities of ONE configured
+      *     name — a value carrying two different quantity-1
+      *     tokens under the NFT policy passes here where the
+      *     source errors — fail-open corner.
+      *   - Own input/output identification: findOwnInputV2
+      *     (Utils.hs:94-102) keys the input on the purpose's
+      *     TxOutRef and ownOutput (180-186) is the single output
+      *     at the own address holding exactly one NFT; the
+      *     artifact pins both by the script-credential census
+      *     == 1 (the CU-110/CU-213 census-then-probe idiom) —
+      *     outputs at the credential without the NFT reject here
+      *     where the source filters them out (stronger), and
+      *     payment-credential matching admits different staking
+      *     credentials (the CU-116 corner).
+      *   - mustFindScriptDatum (OnChainUtils.hs:56-63) also
+      *     resolves hash-witnessed datums via findDatum; the
+      *     LINKAGE OPTIONAL decode and the read-output-datum-
+      *     field probes cover the INLINE datum only, so a
+      *     hash-datum pool rejects here (fail-closed; the CU-110
+      *     shape). Decode arity beyond the three bound fields is
+      *     not re-asserted (the CU-010 corner).
+      *   - Arithmetic width: the legs declare S9(18) COMP-5
+      *     (CBL-22); feeDen^2 * oldA * oldB and the LHS product
+      *     exceed 18 digits on large pools where the source's
+      *     unbounded Integer stays exact — beyond-ceiling
+      *     behavior is out-of-spec for the surface.
+      *   - ADA-side pools: a datum coin carrying the V2 adaCoin
+      *     ("", "lovelace") keys the custody folds differently
+      *     from the V3 ledger's lovelace entry ("", "") the
+      *     probes treat specially (transform.ml:2662-2666) —
+      *     such quantities read 0 and the positivity leg rejects
+      *     (fail-closed corner for ADA pools).
+      *
+      * Net acceptance relation (CBL-28): with WS-POOL-HASH and
+      * the placeholder parameters resolved, the artifact is exact
+      * on the rendered DirectSwap legs (the two censuses, NFT and
+      * factory unity 1 -> 1, LP conservation, the positivity and
+      * fee-curve legs, and the coinA/coinB/totalLiquidity
+      * continuity with swapFee deliberately free); weaker than
+      * the source on the dropped license-deadline,
+      * hasNoInputFromBatcher, entry-census and global-mint legs
+      * and the NFT-discovery corner; stronger on the census
+      * == 1 pinnings, the inline-only datum reads, and total
+      * (reject) on the whole ApplyPool subject where the source
+      * conditionally accepts. While WS-POOL-HASH or any
+      * placeholder is unresolved the censuses read 0 and every
+      * invocation rejects (fail-closed). Neither uniformly weaker
+      * nor stronger than the source.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Probe key: this pool validator's own script hash — the
+      *    payment credential of the pool address (the source keys
+      *    own input/output on the spent ref and the own address,
+      *    171-186). Disclosed deployment placeholder (CBL-30(3);
+      *    the CU-110 WS-OWN-HASH spelling): a spending validator
+      *    has no self-hash binding, VALUE SPACES defers
+      *    initialization, and unresolved every census reads 0
+      *    (fail-closed).
+       01 WS-POOL-IDENTITY.
+          05 WS-POOL-HASH      PIC X(28) VALUE SPACES.
+      *    PoolParams (Types.hs:53-59): the pool NFT policy
+      *    (mkNFTSymbol), the LP policy (mkLiquiditySymbol), the
+      *    factory policy and its token name. The NFT policy, LP
+      *    policy and factory policy are script-hash constants —
+      *    disclosed placeholders. The factory token name is the
+      *    source literal (Factory/OnChain.hs:65-66, hex
+      *    4d7565736c69537761705f414d4d). The pool NFT's token
+      *    name is runtime-discovered by poolNFTOf and is also
+      *    the LP token's name (OnChain.hs:195), so one
+      *    placeholder serves both; deployer substitutes it.
+       01 WS-POOL-PARAMS.
+          05 WS-NFT-POLICY     PIC X(28) VALUE SPACES.
+          05 WS-NFT-NAME       PIC X(32) VALUE SPACES.
+          05 WS-LP-POLICY      PIC X(28) VALUE SPACES.
+          05 WS-FACTORY-POLICY PIC X(28) VALUE SPACES.
+          05 WS-FACTORY-NAME   PIC X(14) VALUE "MuesliSwap_AMM".
+      *    checkSwap fee terms (207-227): feeDen = 10000 (224),
+      *    feeNum = the datum swapFee.
+       01 WS-FEE.
+          05 WS-FEE-DEN        PIC S9(18) USAGE COMP-5 VALUE 10000.
+          05 WS-FEE-DEN-SQ     PIC S9(18) USAGE COMP-5
+             VALUE 100000000.
+      *    The spent pool datum's scalar fields (totalLiquidity,
+      *    swapFee) lifted for the arithmetic.
+       01 WS-IN-STATE.
+          05 WS-IN-LIQUIDITY   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SWAP-FEE       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    coinA / coinB destructured from the spent datum pairs
+      *    (Constr 0 [CurrencySymbol, TokenName]).
+       01 WS-CLASSES.
+          05 WS-A-SYM          PIC X(28).
+          05 WS-A-NAME         PIC X(32).
+          05 WS-B-SYM          PIC X(28).
+          05 WS-B-NAME         PIC X(32).
+      *    Census pinning (count-tx-inputs/-outputs-at-script).
+       01 WS-CENSUS.
+          05 WS-IN-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    The continuation datum's reads (read-output-datum-
+      *    field-* on WS-POOL-HASH; fields 0/1 the coin pairs as
+      *    Data, field 2 totalLiquidity; swapFee NOT read — the
+      *    Eq instance frees it, Types.hs:34-39).
+       01 WS-OUT-DATUM.
+          05 WS-OUT-COIN-A     USAGE DATA.
+          05 WS-OUT-COIN-B     USAGE DATA.
+          05 WS-OUT-LIQUIDITY  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Custody folds (194-202): NFT, factory and LP
+      *    quantities in the own input and own output.
+       01 WS-CUSTODY.
+          05 WS-NFT-IN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NFT-OUT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FACT-IN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FACT-OUT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LP-IN          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LP-OUT         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    No-mint checks (234, partial restate of mint ==
+      *    mempty): the three pool-owned assets must not mint.
+       01 WS-MINT-CHECK.
+          05 WS-MINT-LP        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-NFT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-FACT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Datum continuity terms (236 via data-equals).
+       01 WS-DATUM-EQ.
+          05 WS-EQ-COIN-A      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ-COIN-B      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Reserve quantities (194-202: assetClassValueOf inVal/
+      *    outVal coinA/coinB, exact under the census pinning).
+       01 WS-RESERVES.
+          05 WS-IN-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-A          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-B          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    checkSwap arithmetic (207-227): max(0, new-old) legs
+      *    inlined twice (no parameterized subroutines, CBL-25),
+      *    the two fee-adjusted factors and both products.
+       01 WS-SWAP-MATH.
+          05 WS-CS-INA         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CS-INB         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CS-TERMA       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CS-SUBA        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CS-LEGA        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CS-TERMB       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CS-SUBB        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CS-LEGB        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CS-LHS         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CS-RHS         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm redeemer bind targets (FC05/CU-010 pattern);
+      *    the ApplyPool binds document the source shape (Types.hs:
+      *    42-45) — the arm rejects at dispatch; the DirectSwap
+      *    licenseIndex has no consumer (the deadline leg gap).
+       01 WS-BIND-APPLY-POOL.
+          05 AP-BATCHER-ADDR   USAGE DATA.
+          05 AP-LICENSE-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-DIRECT-SWAP.
+          05 DS-LICENSE-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census, folds)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census, folds, datum reads)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (no-mint checks)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; deadline leg gap
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * PoolRedeemer = Constr 0 ApplyPool(batcherAddress,
+      *   licenseIndex) | Constr 1 DirectSwap(licenseIndex)
+      *   (Types.hs:41-51).
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the tag
+      * on this group is the one purpose declaration (LD-C3; no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      *    PoolDatum (Types.hs:24-32). OPTIONAL = Nothing | Just
+      *    (Constr 0) — the inline spending datum. CoinA/coinB
+      *    stay opaque Data (destructured in the procedure);
+      *    totalLiquidity and swapFee are the state integers.
+             03 POOL-DATUM     USAGE DATA TAG 0 OPTIONAL.
+                04 COIN-A      USAGE DATA.
+                04 COIN-B      USAGE DATA.
+                04 TOTAL-LIQUIDITY USAGE INTEGER.
+                04 SWAP-FEE    USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-POOL-SPEND.
+      *
+      *    The spent pool datum carries the pool identity and
+      *    state (121: unsafeFromBuiltinData @PoolDatum; the
+      *    decode covers the INLINE datum — banner).
+      *
+           IF POOL-DATUM IS OMITTED
+               REJECT BECAUSE "POOL DATUM MISSING"
+           END-IF
+      *
+      *    Dispatch on the pool action (112-119). The ApplyPool
+      *    arm fails closed per the banner posture (CBL-28(b)).
+      *
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (AP-BATCHER-ADDR, AP-LICENSE-IDX)
+                   REJECT BECAUSE
+                       "BATCH ORDER APPLICATION NOT EXPRESSIBLE"
+               WHEN CONSTR 1 (DS-LICENSE-IDX)
+                   PERFORM CHECK-SWAP-CENSUS
+                   PERFORM CHECK-SWAP-DATUM
+                   PERFORM CHECK-SWAP-CUSTODY
+                   PERFORM CHECK-SWAP-NO-MINT
+                   PERFORM CHECK-SWAP-CONTINUITY
+                   PERFORM CHECK-CONSTANT-PRODUCT
+               WHEN OTHER
+                   REJECT BECAUSE "POOL ACTION NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-SWAP-CENSUS.
+      *
+      *    Own input and own output pinning (findOwnInputV2
+      *    171-174, ownOutput 180-186): exactly one input and one
+      *    output at the pool credential, so the custody folds
+      *    and the first-at-script datum reads below address the
+      *    source's own input and own output (the CU-110/CU-213
+      *    census-then-probe idiom; keying deviations in banner).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-POOL-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL INPUT NOT ISOLATED"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-POOL-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+              REJECT BECAUSE "POOL OUTPUT NOT FOUND"
+           END-IF
+           IF WS-OUT-COUNT IS GREATER THAN 1
+              REJECT BECAUSE "MULTIPLE POOL OUTPUTS FOUND"
+           END-IF.
+      *
+       CHECK-SWAP-DATUM.
+      *
+      *    Destructure coinA/coinB (Constr 0 [CurrencySymbol,
+      *    TokenName]) and lift the scalars; read the
+      *    continuation datum's coinA/coinB as Data and field 2
+      *    totalLiquidity (190: mustFindScriptDatum @PoolDatum
+      *    ownOutput; field 3 swapFee is free under the Eq
+      *    instance). The probes fail closed on a non-inline
+      *    datum (banner).
+      *
+           CALL "data-constr-field-bytes"
+              USING COIN-A OF POOL-DATUM 0
+                 RETURNING WS-A-SYM
+           CALL "data-constr-field-bytes"
+              USING COIN-A OF POOL-DATUM 1
+                 RETURNING WS-A-NAME
+           CALL "data-constr-field-bytes"
+              USING COIN-B OF POOL-DATUM 0
+                 RETURNING WS-B-SYM
+           CALL "data-constr-field-bytes"
+              USING COIN-B OF POOL-DATUM 1
+                 RETURNING WS-B-NAME
+           MOVE TOTAL-LIQUIDITY OF POOL-DATUM TO WS-IN-LIQUIDITY
+           MOVE SWAP-FEE OF POOL-DATUM TO WS-SWAP-FEE
+           CALL "read-output-datum-field-data"
+              USING WS-POOL-HASH 0 RETURNING WS-OUT-COIN-A
+           CALL "read-output-datum-field-data"
+              USING WS-POOL-HASH 1 RETURNING WS-OUT-COIN-B
+           CALL "read-output-datum-field-int"
+              USING WS-POOL-HASH 2 RETURNING WS-OUT-LIQUIDITY.
+      *
+       CHECK-SWAP-CUSTODY.
+      *
+      *    Legs 2-4 (229-232): the pool NFT (nftCoinInInput ==
+      *    nftCoinInOutput, each unity) and the factory coin
+      *    (quantity 1 on both sides).
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-HASH WS-NFT-POLICY WS-NFT-NAME
+                 RETURNING WS-NFT-IN
+           IF WS-NFT-IN IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL NFT MISSING FROM INPUT"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-HASH WS-NFT-POLICY WS-NFT-NAME
+                 RETURNING WS-NFT-OUT
+           IF WS-NFT-OUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL NFT MISSING FROM OUTPUT"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-HASH WS-FACTORY-POLICY
+                 WS-FACTORY-NAME RETURNING WS-FACT-IN
+           IF WS-FACT-IN IS NOT EQUAL TO 1
+              REJECT BECAUSE "FACTORY COIN MISSING FROM INPUT"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-HASH WS-FACTORY-POLICY
+                 WS-FACTORY-NAME RETURNING WS-FACT-OUT
+           IF WS-FACT-OUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "FACTORY COIN MISSING FROM OUTPUT"
+           END-IF
+      *
+      *    Leg 5 (233): LP tokens conserved across the transition
+      *    (lpCoin = the LP policy under the NFT's token name,
+      *    195). The source permits a no-LP pool (banner, leg 1):
+      *    0 == 0 conserves and passes, as in the source.
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-HASH WS-LP-POLICY WS-NFT-NAME
+                 RETURNING WS-LP-IN
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-HASH WS-LP-POLICY WS-NFT-NAME
+                 RETURNING WS-LP-OUT
+           IF WS-LP-IN IS NOT EQUAL TO WS-LP-OUT
+              REJECT BECAUSE "LP TOKENS NOT CONSERVED"
+           END-IF.
+      *
+       CHECK-SWAP-NO-MINT.
+      *
+      *    Leg 6 (234: txInfoMint info == mempty), on the
+      *    expressible subset: nothing may be minted under the
+      *    pool's own LP, NFT or factory policies; other assets'
+      *    mints are the recorded fail-open corner (banner).
+      *
+           CALL "value-of-mint-asset"
+              USING WS-LP-POLICY WS-NFT-NAME RETURNING WS-MINT-LP
+           IF WS-MINT-LP IS NOT EQUAL TO 0
+              REJECT BECAUSE "LP MINTING FORBIDDEN ON SWAP"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING WS-NFT-POLICY WS-NFT-NAME
+                 RETURNING WS-MINT-NFT
+           IF WS-MINT-NFT IS NOT EQUAL TO 0
+              REJECT BECAUSE "NFT MINTING FORBIDDEN ON SWAP"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING WS-FACTORY-POLICY WS-FACTORY-NAME
+                 RETURNING WS-MINT-FACT
+           IF WS-MINT-FACT IS NOT EQUAL TO 0
+              REJECT BECAUSE "FACTORY MINTING FORBIDDEN ON SWAP"
+           END-IF.
+      *
+       CHECK-SWAP-CONTINUITY.
+      *
+      *    Leg 8 (236: datum == outputPoolDatum) field-by-field:
+      *    coinA, coinB (data-equals on the whole pair Constrs)
+      *    and totalLiquidity. swapFee is deliberately NOT
+      *    checked — the PoolDatum Eq instance excludes it
+      *    (Types.hs:34-39), so a DirectSwap may re-fee the pool.
+      *
+           CALL "data-equals"
+              USING COIN-A OF POOL-DATUM WS-OUT-COIN-A
+                 RETURNING WS-EQ-COIN-A
+           IF WS-EQ-COIN-A IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL COIN A CHANGED"
+           END-IF
+           CALL "data-equals"
+              USING COIN-B OF POOL-DATUM WS-OUT-COIN-B
+                 RETURNING WS-EQ-COIN-B
+           IF WS-EQ-COIN-B IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL COIN B CHANGED"
+           END-IF
+           IF WS-OUT-LIQUIDITY IS NOT EQUAL TO WS-IN-LIQUIDITY
+              REJECT BECAUSE "POOL LIQUIDITY CHANGED"
+           END-IF.
+      *
+       CHECK-CONSTANT-PRODUCT.
+      *
+      *    Reserve quantities (199-202): coinA/coinB in the own
+      *    input and own output (exact under the census). Leg 1
+      *    (assertPoolValue, 229) is the recorded gap (banner).
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-HASH WS-A-SYM WS-A-NAME
+                 RETURNING WS-IN-A
+           CALL "sum-input-value-at-script"
+              USING WS-POOL-HASH WS-B-SYM WS-B-NAME
+                 RETURNING WS-IN-B
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-HASH WS-A-SYM WS-A-NAME
+                 RETURNING WS-OUT-A
+           CALL "sum-output-value-at-script"
+              USING WS-POOL-HASH WS-B-SYM WS-B-NAME
+                 RETURNING WS-OUT-B
+      *
+      *    Leg 7, positivity (209): all four reserves stay
+      *    positive.
+      *
+           IF WS-IN-A IS NOT GREATER THAN 0 OR
+              WS-IN-B IS NOT GREATER THAN 0 OR
+              WS-OUT-A IS NOT GREATER THAN 0 OR
+              WS-OUT-B IS NOT GREATER THAN 0
+              REJECT BECAUSE "SWAP RESERVES MUST STAY POSITIVE"
+           END-IF
+      *
+      *    Leg 7, fee curve (210-211): inA/inB = max(0, new-old)
+      *    (219-220) inlined twice; then
+      *      (newA*feeDen - inA*feeNum)
+      *        * (newB*feeDen - inB*feeNum)
+      *          >= feeDen^2 * oldA * oldB
+      *    with feeNum = the datum swapFee and feeDen = 10000
+      *    (223-224; Uniswap Eq 11).
+      *
+           IF WS-OUT-A IS GREATER THAN WS-IN-A
+               COMPUTE WS-CS-INA = WS-OUT-A - WS-IN-A
+           ELSE
+               MOVE 0 TO WS-CS-INA
+           END-IF
+           IF WS-OUT-B IS GREATER THAN WS-IN-B
+               COMPUTE WS-CS-INB = WS-OUT-B - WS-IN-B
+           ELSE
+               MOVE 0 TO WS-CS-INB
+           END-IF
+           COMPUTE WS-CS-TERMA = WS-OUT-A * WS-FEE-DEN
+           COMPUTE WS-CS-SUBA = WS-CS-INA * WS-SWAP-FEE
+           COMPUTE WS-CS-LEGA = WS-CS-TERMA - WS-CS-SUBA
+           COMPUTE WS-CS-TERMB = WS-OUT-B * WS-FEE-DEN
+           COMPUTE WS-CS-SUBB = WS-CS-INB * WS-SWAP-FEE
+           COMPUTE WS-CS-LEGB = WS-CS-TERMB - WS-CS-SUBB
+           COMPUTE WS-CS-LHS = WS-CS-LEGA * WS-CS-LEGB
+           COMPUTE WS-CS-RHS = WS-FEE-DEN-SQ * WS-IN-A * WS-IN-B
+           IF WS-CS-LHS IS LESS THAN WS-CS-RHS
+              REJECT BECAUSE "SWAP VIOLATES CONSTANT PRODUCT"
+           END-IF.
+      *
+       END CONTRACT CU-128-MUESLISWAP-POOL.

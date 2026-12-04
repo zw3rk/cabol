@@ -1,0 +1,16 @@
+{
+ "unit": "CU-213-cardano-masterpiece",
+ "corpus_row": "CC-0213",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-213-cardano-masterpiece/CU-213-cardano-masterpiece.karda",
+ "oracle": {
+  "repo": "HarmonicLabs/the-cardano-masterpiece",
+  "commit": "9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab",
+  "path": "src/masterpiece.pebble",
+  "note": "spend RootNft.commit (masterpiece.pebble:176); the commit is permissionless and timeless (no signer or validity fence); version pinned 1 at genesis and on every continuing root (:154 :244); genuine-root token legs on spent/continuing outputs (:186 :189-193); with no leaf indices the walk is vacuous and the continuation must reproduce the root datum verbatim (:204-235); converted form refuses instead of shipping the reject-all commit"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `MasterpieceCidSync."
+}

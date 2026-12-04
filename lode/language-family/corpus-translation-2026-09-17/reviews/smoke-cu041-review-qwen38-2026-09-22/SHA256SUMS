@@ -1,0 +1,26 @@
+4d70be0c5e939bc15ca928361ed220ce75ad6208f3b4a124115f09cda140d218  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol
+c18374f385635518e0e8f26ce3e9e5fa05f561e8932b0b18141a2c4310cfab67  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/SOURCE.md
+285e380dfd92707ae3be587e3f82e5a71cc789cc05591f8b6ef1f1700f227eb6  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/LIMITATIONS.md
+f916899536cf2735fde37460d4969f4ed19d26177d89916a4a44e6ffa6a60245  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+f419e2b671274824fd8614369b3e470f1e07f9e3104974efe2373a067ef5a67c  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+0592956b688fbb394736a1167062918734b2a9b97c2e6dd66706dfed9f5cb2af  lode/language-family/corpus-translation-2026-09-17/STYLE-GUIDE.md
+6bf371889a0a276d4f0259dd5e5e99128a3786f9c01a1c1568643f2c3b6395f7  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+db1f7131522e5bed506d6d5d9f50784423cb6b16b917fd47d5142bb83d84eb51  lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.plan
+8e40659318dc4bdfc95a2f6ecd57ebfa8af99aae024c487f259cf4acb579f185  lode/language-family/locked-surface-migration-2026-09-14/migration-ledger.json
+b9f35ce31c3f6104b5af854874113375261cfab357ca7a360ab6eca836bb0b17  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+824b9365b10ed375f9a5b02380e1aac6716bbaf5503ccd5f2b72afdf4fb5a3e5  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+82ef8ba78fc2c2865847118cb1ad35053d7030144fbf112c1d3732e1df57b10f  examples/family/contracts/FC00-always-accept/cabol/ref.cabol
+c2b48e25c69987855b3fa53fae84a9fe976a057ae0bdeac246a93b67f23863a3  examples/family/contracts/FC01-vesting/cabol/ref.cabol
+c5b9fd548254b83c7441fcbf7944fd46239d30b3c8c01fc3433c16460b48e1b6  examples/family/contracts/FC03-multisig-threshold/cabol/ref.cabol
+2b4f13773534a3f01f78878aa9f622ced65a10c138047cdf32fd4f13c05faad5  examples/family/contracts/FC04-nft-mint-one-shot/cabol/ref.cabol
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md
+6098cb0aaa27f51fae737eb4447b02223af48b231af17950d19296cc865c8dce  docs/CABOL_DATA_TYPES.md
+88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/validators/vesting.ak
+2339cc6c2662c61849cf238706bb835d89a21386ee37a65857c7fd305f327d5a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/aiken.toml
+a6c1f792d2a544900721eaa4b6cdc358e56f9bb2388f59fadb3b6d63c1314271  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/aiken.lock
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+3eadc3a4c1443fc6d215d31528d1082581be0f6b58c27df44d881ae6f8b3e982  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/manifest/contract-source-map.jsonl
+3b1e56256b928b4eec6d55bc32ae72f5e2022833e5f5995a9e2306039a2132bc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/manifest/pins.lock.json

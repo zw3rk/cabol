@@ -1,0 +1,115 @@
+/ unit-id: CU-203-nft-multisig
+/ corpus-row: CC-0203
+/ source-repo: lley154/helios-examples
+/ source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+/ source-path: nft-multisig/pages/index.tsx
+/ source-sha256: a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758
+/ license: MIT
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-203-karda
+/ reviewer: queued
+
+/ NFT multisig mint (lley154/helios-examples, nft-multisig), translated
+/ onto the locked Karda surface. The source is an off-chain Next.js page
+/ whose only on-chain artifact is a Helios minting policy embedded as a
+/ string and compiled in the browser (index.tsx lines 168-196, "minting
+/ nft"); the rest of the page is wallet and transaction plumbing. The
+/ row's subject is that embedded policy -- it is the source's only
+/ on-chain script, so no row-subject choice arises. Its purpose is
+/ minting and is preserved here: no spending entry is fabricated.
+
+/ The policy is specialized at build time by string interpolation of
+/ off-chain values, so one deployment fixes one instance: the txid and
+/ output index of a wallet-picked funding UTxO (lines 154, 170-172),
+/ BUYER and SELLER as the key hashes of two bech32 addresses (lines
+/ 142-143, 173-174), the fixed ADMIN key hash
+/ b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682 (lines 144
+/ and 175), and the user-supplied token name (line 183). main then
+/ reads only the script context's transaction (lines 178-179).
+
+/ Mapping (lane 90 r18): the minting purpose now has a locked host --
+/ anyValidator with the Minting purpose cast (the R3-MK combinator wave
+/ retired the KRD-15(2) blocker) -- and the own policy id derives from
+/ the ScriptInfo (m`currencySymbol, FAM-2). The policy's five conjuncts
+/ are stated as code as far as the locked views reach; the checker stops
+/ at the first view the surface cannot spell (KARD-E2801 below), and no
+/ weaker surrogate is written in their place:
+
+/ MINT-SHAPE (source lines 181-188, trace "NFT1: "): the whole minted
+/   value equals Value::new(AssetClass::new(current policy hash,
+/   name.encode_utf8()), 1) -- exactly one unit of this instance's
+/   token and nothing else. Helios Value == is whole-value equality
+/   (helios-book src/lang/builtins/value.md, "Returns true if two
+/   Values are the same"), so minting or burning anything under any
+/   other policy also rejects. The census halves are stated as code
+/   (single_name, whole_singleton); the per-name quantity needs the
+/   instance's user-supplied token name, and a non-literal name slot is
+/   a parse-level refusal -- the located KARD-E2801 below (bare and
+/   backtick names alike). The name is a per-mint instance value, so no
+/   literal can be pinned without inventing a deployment.
+
+/ FUNDING-UTXO (source lines 170-172, 189-191, trace "NFT2: "): at
+/   least one transaction input has output_id equal to
+/   TxOutputId::new(TxId::new(TX_ID), index) for the instance's fixed
+/   funding UTxO -- any, i.e. at-least-one, not exactly-once, and
+/   consuming the UTxO makes the instance's mint unrepeatable. The
+/   inputs txid/index walk now exists, but the per-input
+/   output-reference projection (ctx`tx[`inputs;`out_ref]) is still
+/   unsanctioned, and the funding pair is wallet-picked per mint (no
+/   literal, no parameter channel for it). Recorded after the name leg;
+/   the checker stops at the name slot first.
+
+/ TRI-SIGNATURE (source lines 192-194, traces "NFT3: " "NFT4: "
+/   "NFT5: "): the transaction is signed by all three of BUYER, SELLER
+/   and ADMIN -- a conjunction, not a threshold. The ADMIN subject is
+/   the source's one true constant and is now spellable on the locked
+/   surface (the FAM-2 0x key-hash literal, lane 90 r18 probe: a 56-hex
+/   0x literal checks as a 28-byte PubKeyHash in the membership slot).
+/   BUYER and SELLER are per-mint runtime values with no spelling
+/   (identity values unsanctioned in source AND sidecar, KRD-12 /
+/   SUB-PARAM-1); leaving them symbolic would refuse KARD-E2821 once
+/   reached. A caller-parameterized helper would state "every member
+/   of a caller-chosen set signed", a rule the source does not make.
+/   Recorded after the name leg; the checker stops at the name slot
+/   first.
+
+/ Under the locked guard idiom the five conjuncts would become five
+/ require guards with distinct messages carrying the source's own
+/ trace labels, "NFT1: " through "NFT5: "; that idiom is reachable
+/ only once the conjuncts' context views, identity literals and
+/ byte-array forms are themselves sanctioned.
+
+/ The redeemer is an empty ConstrData(0, []) that main never reads
+/ (line 212), so no redeemer parameter appears. The page's remaining
+/ decisions are transaction construction, not script policy, and are
+/ carried only as context: the NFT output to the buyer with the
+/ 2000000-lovelace minimum (lines 146, 222-225), the wallet's
+/ 3500000-lovelace pick floor minAda+maxTxFee+minChangeAmt (lines
+/ 147-150), CIP-721-style metadata under label 721 (lines 241-251),
+/ and the buyer-then-seller-then-back-end-ADMIN signing flow (lines
+/ 231-233, 262-307) that mirrors the on-chain TRI-SIGNATURE gate.
+
+/ With the checker refusing this module the artifact admits no
+/ transaction at all -- strictly stronger than the source, which admits
+/ exactly the instance's tri-signature one-shot mint shape and nothing
+/ else. The recorded gap stays a gap; the ADMIN literal spellability is
+/ recorded above as the one narrowed bar.
+imports:`PlutusV3;
+nftMultisig:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  single_name: ctx`tx[`mint;`count_at(`script)] = 1;
+  named_qty: ctx`tx[`mint;`asset(`script;`tokenName)];
+  whole_singleton: ctx`tx[`mint;`count] = 1;
+  funding_spent: (+/ int[ctx`tx[`inputs;`out_ref] = funding_ref]) >= 1;
+  admin_signed: 0xb9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682 in ctx`tx`signatories;
+  buyer_signed: buyerPkh in ctx`tx`signatories;
+  seller_signed: sellerPkh in ctx`tx`signatories;
+  ok: single_name & (named_qty = 1) & whole_singleton & funding_spent & admin_signed & buyer_signed & seller_signed;
+  require["nft multisig: NFT1 NFT2 NFT3 NFT4 NFT5"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[nftMultisig];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

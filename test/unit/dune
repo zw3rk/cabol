@@ -1,0 +1,6 @@
+; L61: interactive debug helper, not a test — labeled so its presence
+; without a (test) stanza is deliberate (see also make test-unit).
+(executable
+ (name debug_lexer)
+ (modules debug_lexer)
+ (libraries cabol_parser cabol_common))

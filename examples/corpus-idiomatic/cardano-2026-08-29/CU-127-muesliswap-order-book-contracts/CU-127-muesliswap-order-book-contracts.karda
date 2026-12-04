@@ -1,0 +1,80 @@
+/ unit-id: CU-127-muesliswap-order-book-contracts
+/ corpus-row: CC-0127
+/ source-repo: https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts
+/ source-commit: bdd5b2f344697b3d866d12918e1a03c9009bc3e9
+/ source-path: order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs
+/ source-sha256: 96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0127-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ PARTIAL (lane 90 r37, ADDENDUM-16 route): the source datum nests a one-field wrapper
+/ -- OrderDatum{odOrder :: Order} (OrderValidator.hs:72-74) around Order
+/ (OrderValidator.hs:48-52) -- so the wire shape is Constr 0 [Constr 0
+/ [creator, buyCurrency, buyToken, buyAmount]] (unstableMakeIsData,
+/ OrderValidator.hs:48-76, declaration order). The locked surface reads the
+/ nest with constrFields/first/field/constrTag/count (no nominal nested
+/ import needed): the OrderDatum wrapper is unwrapped by position,
+/ the Order tag and arity>=4 are gated, the creator key gates the
+/ signatories membership, and the unread Order fields are kind-forced
+/ (bytes, bytes, integer; OrderValidator.hs:48-53) so their malformations
+/ reject like the source.
+/ Recorded narrowings, forced by the locked surface:
+/ 1. Redeemer arity: the source reads the OrderAction tag only
+/    (unsafeFromBuiltinData ignores nullary-constructor fields,
+/    OrderValidator.hs:67-69), so a CancelOrder with extra fields
+/    accepts there; the artifact checks the tag (any arity) and accepts
+/    it too -- MATCH, no narrowing.
+/ 2. FullMatch leg: correctFull (OrderValidator.hs:90,141-146) and
+/    twoParties (OrderValidator.hs:89-91,151-156) need payment outputs,
+/    value views, and a second order input outside the locked contract
+/    (KRD-15(5),(6)), so this form states only the CancelOrder leg and
+/    fails FullMatch closed (disclosed liveness loss, proven by the
+/    fullmatch-proper row: source-accept, artifact-reject).
+/ 3. V1-in-V3 stance: the source is a Plutus V1 validator executed in a
+/    V3 ScriptContext encoding (own input inline datum read as Just for
+/    isOwnScriptInput, OrderValidator.hs:124-129); the battery rows carry
+/    that encoding and the V1-reasoned verdicts are marked as such.
+/ Net acceptance relation: PARTIAL. The CancelOrder leg coincides with
+/ the source on original-shaped nested spends (creator-signed accepts;
+/ wrong-signer, unsigned, malformed-datum/tag/arity/kinds, and flat-datum
+/ spends reject); FullMatch spends reject here (disclosed). No
+/ source-rejected original-shaped spend is accepted. Battery
+/ r36-batteries/CU-127-muesliswap-order-book-contracts.log pins 21 rows
+/ at default and -O1 (pinned pluc): 7 original accepts, 14 original
+/ rejects, 1 disclosed DIFF, 0 wrong-accepts.
+
+/ MuesliSwap order-book order validator (order-validator/src/
+/ Cardano/MuesliSwapOrderValidator/OrderValidator.hs), translated onto
+/ the locked Karda surface as far as it reaches. The source is a Plutus V1
+/ spending validator OrderDatum -> OrderAction -> ScriptContext (85,
+/ 160-165). CancelOrder leg (88): txSignedBy info (oCreator order)
+/ (148-149). FullMatch leg (89-91): correctFull (141-146) and twoParties
+/ (151-156). The redeemer is OrderAction = CancelOrder | FullMatch
+/ (67-70; unstableMakeIsData constr tags 0 and 1 in declaration order).
+
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  raw: s`datum;
+  od: first[constrFields[raw]];
+  rtag: constrTag[ctx`redeemer];
+  odtag: constrTag[od];
+  order: field[od; 0];
+  otag: constrTag[order];
+  oarity: count[constrFields[order]];
+  creator: field[order; 0];
+  cs: field[order; 1];
+  tn: field[order; 2];
+  amt: field[order; 3];
+  kinds: (bytes[`len(cs)]>=0)&(bytes[`len(tn)]>=0)&((amt+0)=amt);
+  shaped: (odtag=0)&(otag=0)&(oarity>3)&kinds;
+  signed: creator in ctx`tx`signatories;
+  require["signature does not match creator in datum";(rtag=0)&shaped&signed];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

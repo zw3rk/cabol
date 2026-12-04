@@ -1,0 +1,153 @@
+' RECORDED GAP (lane 99 r24): exampleConsumer needs ref-input value/datum/map legs (Plutus.hs:608-682); the surface refuses the projection below.
+' unit-id: CU-159-cardano-open-oracle-protocol
+' corpus-row: CC-0159
+' source-repo: mlabs-haskell/cardano-open-oracle-protocol
+' source-commit: 5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf
+' source-path: coop-plutus/src/Coop/Plutus.hs
+' source-sha256: 48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344
+' license: Apache-2.0
+' purpose: mixed (spending x3 + minting x3; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-159-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 144 (`DIM OracleInputs AS Integer = Ctx.Inputs`);
+' the reference-input value/datum/map legs named there are unspellable
+' per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Cardano Open Oracle Protocol (COOP) -- the pinned module
+' coop-plutus/src/Coop/Plutus.hs is the on-chain core of the
+' protocol's token roles (Plutus.hs:370-388): $AA is the
+' Authentication Authority token owned by the admin, $AUTH the
+' grant token minted in batches under $AA authorization, $CERT the
+' certificate token locked at @CertV that authenticating scripts
+' reference to validate $AUTH inputs, and $CERT-RDMR the collector
+' token for expired certificates; $FS is the Fact Statement token
+' -- the oracle datum carrier -- minted by FsMp and locked at @FsV
+' (:33-38, :99-104). Six script entries: three spending validators
+' and three minting policies dispatched on a Mint/Burn redeemer.
+' fsV (:39-43) and certV (:396-400) are thin "sinkhole" validators
+' that only require the spent own singleton value to be burned,
+' delegating the real checks to their mint policies (the source's
+' own TODOs at :37 and :394 record an untested
+' other-mint-redeemer vulnerability); exampleConsumer (:608-682)
+' is the oracle-consumption entry. pmustSpendAtLeastAa (:562-592)
+' is the shared $AA gate: it accumulates the spent $AA quantity
+' and derives a unique name by blake2b_256 over the concatenated
+' (idx, txId) pairs of the $AA inputs.
+'
+' Subject selection (disclosed): this artifact renders
+' exampleConsumer, the protocol's oracle-consumption boundary --
+' the one spending entry that reads oracle data. Only SPENDING
+' CONTEXT is sanctioned on this surface (ABA-20), a minting policy
+' cannot be purpose-swapped into a validator (header purpose:
+' preserves the source's own; no purpose swaps), and one locked
+' VALIDATOR is the file shape (ABA-01). The other five scripts are
+' recorded below as companions, not rewritten (CU-085
+' integration-point and CU-143 built-as-spending precedent).
+'
+' Subject policy (Plutus.hs:608-682), mapped: exampleConsumer is
+' parameterized by trustedCs, the trusted COOP oracle's
+' CurrencySymbol (:608); its spent datum and redeemer are bound
+' unused (:610). The policy takes the head of the transaction's
+' reference inputs (:612, :615), requires that output's value to
+' carry the trusted currency symbol (:619-620, phasCurrency,
+' Aux.hs:59), decodes the referenced output's datum as FsDatum
+' (:625; fields fd'fs : PData, fd'fsId : PByteString, fd'gcAfter :
+' a time bound, fd'submitter : PPubKeyHash -- Types.hs:44-55),
+' parses the fd'fs payload as a map from byte strings to Data
+' (:628), and asserts nine payload shapes: "array" = [1,2,3]
+' (:631-636), "boolean" = true (:639-641), "null" = Constr 2 []
+' (:644-647), "integer" = 123 (:650-652), "big_integer" = Constr 3
+' [12300000000000000000000000, 0] (:655-659), "real" = Constr 3
+' [123123, -3] (:662-666), "big_real" = Constr 3
+' [12300000000000000000000000123, -3] (:669-673), and "string" =
+' "Hello World" (:676-678). Every assertion aborts on mismatch;
+' a missing or untrusted Fact Statement reference input aborts at
+' (:682).
+'
+' Companion scripts, recorded not rendered. fsV/certV (:39-43,
+' :396-400): a $FS/$CERT UTxO may be spent only when the spent own
+' singleton is burned (pmustBurnOwnSingletonValue, Aux.hs:419-456:
+' the spent non-ADA value is one currency symbol with one token
+' whose minted quantity is exactly the negation of the spent
+' quantity). mkFsMp (:46-53): the burn branch (:66-97) walks every
+' spent input holding $FS and requires an FsDatum whose submitter
+' signed (:82, pmustBeSignedBy, Aux.hs:295-307) and whose gcAfter
+' fences the transaction (:85, pmustValidateAfter, Aux.hs:258-271,
+' a closed-lower-bound [gcAfter, +inf) containment), then requires
+' the mint to equal the accumulated negated $FS (:96); the mint
+' branch (:105-139) requires each $FS output to be paid to @FsV
+' with a valid FsDatum (:164-172) and a token name equal to
+' blake2b_256(idx ++ txId) of a distinct unused $AUTH input
+' (:176-206, phashInput :212-220), every $AUTH input consumed
+' (:132-136), and the mint to equal the accumulated $FS (:138);
+' $AUTH inputs are pre-validated against $CERT reference inputs
+' (:233-268) whose CertDatum must carry exactly one $CERT of
+' matching id (:356-361) and a validity range containing the
+' transaction's (:365-368). mkCertMp (:403-410): the mint branch
+' (:482-504) runs the same $AA gate, mints one $CERT named from
+' the derived bytes, and pays it to @CertV with a datum whose
+' cert'id matches (:496-504); the burn branch (:423-470) requires
+' each $CERT input to validate after the certificate's validity
+' end (:445-446), to spend the CertDatum's $CERT-RDMR asset class
+' at least once (:451), to carry exactly one $CERT of the datum's
+' id (:454-460), and the mint to equal the accumulated negated
+' $CERT (:468). mkAuthMp (:507-514): the mint branch (:522-536)
+' runs the $AA gate and requires at least one $AUTH token minted
+' under the derived name (:533-536); the burn branch (:542-555)
+' requires the mint's own $AUTH component to be entirely negative.
+'
+' None of that is expressible on this surface. The context exposes
+' only Ctx.Signers and Ctx.ValidityStart (ABA-08); there is no
+' reference-input access or list-head selection, no value or
+' currency predicate (ABA-20), no reference-output datum decode,
+' no map lookup or Data-shape inspection, no iteration (ABA-13),
+' ByteString literals spell (ABA-16-const-bytes.abas), but hash predicates, map lookup
+' and Data-shape inspection do not; currency symbols and token names carry no
+' predicate-usable literal spelling (FAM-2, ABA-16-const-key.abas). The only hashing
+' predicate on the surface is SHA2_256_EQ; the blake2b_256 seal checks are
+' inexpressible, with no broader hash support beyond the SHA2 shape that spells per probe ABA-20-sha2-ok.abas. The subject
+' exercises all of these; the companions additionally need input/output/mint
+' access and address equality.
+'
+' The trustedCs parameter is deployment-time configuration, recorded here rather
+' than spelled (a ByteString CONST spells the bytes per ABA-16-const-bytes.abas but
+' cannot select the trusted oracle); relocating it into a spender-supplied datum
+' would move trusted-oracle selection into transaction data, changing the policy
+' (ABA-24);
+' it is recorded, not relocated (CU-064/CU-060/CU-227 precedent).
+' No USES module is declared and no DIM is written: the source
+' binds its spent datum and redeemer unused (:610), and the
+' FsDatum it reads lives in a reference output this surface cannot
+' reach -- a stand-in schema would fabricate a construct with no
+' exercised counterpart (ABA-03; the CU-060/CU-064 no-USES
+' posture).
+'
+' The source's checks are expect-based gates: every one aborts the
+' transaction on failure (intended record; nothing ships -- see the
+' lane-99-r27 note above).
+'
+' Net acceptance relation: the source accepts a spending execution when the
+' transaction's first reference input carries the trusted oracle's
+' currency symbol and its datum decodes to an FsDatum whose fd'fs
+' map asserts all nine recorded payload shapes; the five companion
+' scripts' acceptance conditions are as mapped above.
+
+CONTRACT FamilyOpenOracle
+TARGET PlutusV3
+
+VALIDATOR Consumer
+    SPENDING CONTEXT Ctx
+    DIM OracleInputs AS Integer = Ctx.Inputs
+
+    ' Every leg of the oracle-authentication policy documented
+    ' above is unspellable here; the REJECT below authorizes nothing
+    ' without them (intended record).
+    REJECT "fact statement consumption cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

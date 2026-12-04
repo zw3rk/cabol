@@ -1,0 +1,196 @@
+' unit-id: CU-114-steak-protocol
+' corpus-row: CC-0114
+' source-repo: STEAKProtocol/STEAKProtocol
+' source-commit: aee5976e2fd2301854dfeac1c910e897de3df17d
+' source-path: steak_protocol/onchain/stakechain/stakechain_v1.py
+' source-sha256: 31b9aaabf08d4847dad92a9e94d1a389c4f81ade488e70c0b9a7bb7cc998fdd5
+' license: unknown
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0114-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' STEAK protocol stake chain v1 (steak_protocol/onchain/stakechain/
+' stakechain_v1.py, docstring :1-4: it "controls the addition of new
+' blocks and the distribution of miner rewards"; a spending validator,
+' get_spending_purpose :543): a linear state machine over one
+' chain-state UTxO. The validator's typed state argument (the spent
+' UTxO's datum under the opshin calling convention) is a
+' StakeChainV1State (types.py:140-150): params StakeChainV1Params
+' (:35-61), holder_state StakeHolderRegistrations (:64-69),
+' chain_state CoreChainState (:72-85), producer_state ProducerState
+' (:88-101), skip_holders int, and spent_for. The redeemer is one of
+' RegisterStake (CONSTR_ID 2, :14-20), DeregisterStake (3, :22-28),
+' UpdateStake (4, :31-38), MineBlockUpdateStake (5, :41-53), and
+' UpgradeProtocol (6, :56-58) (StateRedeemer, :61-67). Every
+' non-upgrade arm resolves the chain-state input and its continuation
+' output by redeemer index (resolve_linear_input :546-548,
+' resolve_linear_output :551-553), decodes the next state datum
+' (:554-556), and bounds the output size at 15000 (:558).
+'
+' RegisterStake (:560-603) appends a holder: the new holder output
+' (:564-567) must be owner-signed, carry exactly one stakeholder auth
+' NFT, match the params' stakeholder address, and carry the chain's
+' auth NFT (check_valid_stake_holder :111-132, applied :585-587); it
+' commits at least five 32-byte hashes (:589-595); the holder count
+' stays within max_holders (:570-573); the new weight and id are
+' prepended and skip_holders advances (:576-582, :314-343); the
+' register fee is added to the state value (:598-600, :287-302); no
+' holder token is spent anywhere in the transaction (:602, :481-497);
+' and exactly one auth NFT is minted (:603, :517-525).
+' DeregisterStake (:604-631) removes the holder at the given index --
+' or, for a negative index, requires the id absent and leaves the
+' lists unchanged, decrementing skip_holders only when the removed
+' holder was to be skipped (:612-619, :346-384); the holder's owner
+' signs and the token guards hold (:621-624); the register fee is
+' paid (:626-629); exactly one holder token is spent (:630); and the
+' auth NFT is burned (:631, :506-514). UpdateStake (:632-669) rewrites
+' one holder weight in place (:644-653, :387-421) with both holder
+' states valid, holder params unchanged (:655-664), value preserved
+' except an ada increase (:666-667, :305-311), one holder token spent
+' (:668), and no auth NFT mint (:669, :528-530).
+' MineBlockUpdateStake (:670-728) is the weight update plus block
+' production: the new chain state forces the validity range into the
+' slot's leader-interval window (check_slot_of_tx :83-108 over the
+' exclusive-bounds range of make_ex_range :70-80), strictly increases
+' the slot, keeps it a multiple of slot_leader_interval, and raises
+' the block number by one with a hash of the elected leader, the
+' previous chain state CBOR, and the previous producer signature
+' (:457-462, :135-182); the producing holder (resolved from a
+' reference input, :228-234) must be the weighted-sample slot leader
+' seeded by the elected leader number, the previous block hash, and
+' the slot number (compute_slot_leader :185-211; weighted_sample
+' utils/random.py:29-44), match the holder id at the elected index,
+' respect num_slot_leaders (:247-253), and reveal a secret whose hash
+' is the committed hash and whose signature covers the new chain
+' state CBOR (verify_commited_signature util.py:181-186, applied
+' :255-263); the committed-hash list rotates by one (:713-720); the
+' block reward floor(prev_reserve * fraction_per_block) leaves the
+' state value (:724-726, :266-284); skip_holders resets to zero
+' (:473-474); and one holder token is spent with no auth NFT mint
+' (:727-728). UpgradeProtocol (:538-541) requires only that the
+' params' upgrade approval authorize the transaction
+' (check_owner_signed_tx util.py:166-168 over owner_signed_tx
+' util.py:143-149: a pubkey credential's hash in the signatories, a
+' script credential via withdrawal-key membership), with the comment
+' "No other check required".
+'
+' Expressible subset, mapped: the Spending-purpose assert (:543) is
+' the SPENDING CONTEXT line (LD-A3 binds the spent UTxO and rejects a
+' non-Spending purpose there); the typed state decode is the DIM below
+' (a missing or malformed datum rejects at the DIM, CU-112 mapping);
+' the isinstance ladder (:538, :560, :604, :632, :670) is the SELECT
+' CASE, with CASE ELSE mirroring the source's assert False "Invalid
+' redeemer" (:729-730); the UpgradeProtocol conjunct is the sanctioned
+' typed membership (ABA-15). The source imports check_integrity (:6)
+' but never calls it, so no integrity step is mapped (unlike the
+' CU-103/CU-105 decode mapping).
+'
+' Fail-closed legs (ABA-22 rung b), one REJECT per action: all four
+' state-transition arms need machinery this surface does not have --
+' input, output, and reference-input selection by redeemer index, the
+' continuation output's datum decode, output size checks (ABA-08: the
+' sanctioned context members are Ctx.Signers and Ctx.ValidityStart
+' only), value-dictionary arithmetic with an ada-increase exception,
+' auth-NFT mint/burn scans, address comparison, and the
+' skip-holder-weighted list splicing of the holder registrations
+' (ABA-13: general iteration refuses while bounded scans spell per probe ABA-13-foreach-ok.abas; ABA-20: per-asset exact pins spell per probe ABA-20-value-predicate.abas but this ladder exceeds them), plus sha2_256 block
+' hashing and byte concatenation, the committed-signature reveal, and
+' the weighted-sample leader election (ABA-20: no crypto predicates;
+' weighted sums over unreadable holder weights (operators spell per probe ABA-20-let-arith.abas). Accepting on the decode alone would authorize
+' unverified chain-state transitions -- minting or burning the auth
+' NFT, rewriting holder weights, or extending the block chain without
+' a correct producer -- so every such arm rejects.
+'
+' Schema note: USES StakeChainStateV1 resolves (mined schema,
+' family_datums_data.ml:1000; fixture VestingDatumV1 pattern;
+' CU-103/CU-105 precedent). The source datum
+' StakeChainV1State (types.py:140-150) nests params (:35-61:
+' StakeholderAddress, StakeholderAuthNft, SlotLength, StakeCoin,
+' FractionPerBlock, AuthNft, GenesisTime, RegisterFee,
+' UpgradeApproval, NumSlotLeaders, MaxHolders, SlotLeaderInterval),
+' holder_state (:64-69: StakeHolderWeights, StakeHolderIds),
+' chain_state (:72-85: BlockNumber, BlockHash, SlotNumber),
+' producer_state (:88-101: ProducerSignature, Auxiliary,
+' PrevProducerStateHash), SkipHolders, and SpentFor; the stand-in
+' record flattens the one consumed field -- UpgradeApproval -- to top
+' level (CU-214 flattening precedent) and the others stay in the datum
+' type but are never read here: their only consumers are the
+' fail-closed legs. The source's UpgradeApproval is an
+' Owner = Union[PubKeyCredential, ScriptCredential] (types.py:4); the
+' stand-in carries the pubkey credential's hash, and the
+' script-credential arm of owner_signed_tx (util.py:146-147, a
+' withdrawal-key membership) has no surface spelling (ABA-08), so a
+' script-credential approval rejects at the DIM -- fail-closed for
+' that datum class. This lane spells the DIM type StakeChainState,
+' per the fixture's USES X...V1 / AS X pattern (CU-038 note).
+'
+' Net acceptance relation: RECORDED GAP — no artifact ships (check
+' and compile refuse with [ABAS-E2287] at :154:23, ledger
+' diagnostic). The kept text below is the unreached, fail-closed
+' record of the owed policies and must not be deployed in the
+' source's place. As written it would accept a transaction only under
+' the UpgradeProtocol arm when the state datum's upgrade approval is
+' a pubkey credential whose hash signed -- the source's condition for
+' the pubkey-credential class of genuine state-shaped datums
+' (:538-541; util.py:144-145); a forged flattened datum naming the
+' attacker's key would be accepted here and is rejected by the source
+' (nested params.upgrade_approval, types.py:54) -- and it would accept
+' nothing else; the source additionally accepts the four verified
+' state transitions and script-credential approvals authorized by a
+' matching withdrawal (util.py:146-147), every one of which the kept
+' text rejects.
+
+CONTRACT FamilySteakChain
+TARGET PlutusV3
+USES StakeChainStateV1
+
+VALIDATOR StakeChain
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the chain-state datum mirrors the
+    ' source's typed state argument on the spent UTxO; a missing or
+    ' malformed datum rejects here, before any redeemer arm.
+    DIM ChainState AS StakeChainState = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE RegisterStake
+            ' The holder-append policy (:560-603) needs index-based
+            ' input/output and mint access, value arithmetic, list
+            ' splicing, and the token/signature guards; all are
+            ' unspellable here (see the provenance notes). Fail closed
+            ' rather than mint an auth NFT against an unverified
+            ' registration.
+            REJECT "stake registration cannot be verified"
+        CASE DeregisterStake
+            ' The holder-removal policy (:604-631) needs the same
+            ' index, value, list, and mint/burn machinery; fail closed
+            ' rather than burn the auth NFT against an unverified
+            ' removal.
+            REJECT "stake deregistration cannot be verified"
+        CASE UpdateStake
+            ' The in-place weight rewrite (:632-669) needs value
+            ' preservation, list splicing, and the token guards; fail
+            ' closed rather than authorize an unverified restake.
+            REJECT "stake update cannot be verified"
+        CASE MineBlockUpdateStake
+            ' Block production (:670-728) needs the sha2_256 block
+            ' hash, the weighted-sample leader election, the
+            ' committed-signature reveal, and the reward distribution;
+            ' all are unspellable here. Fail closed rather than extend
+            ' the chain on an unverified block.
+            REJECT "block production cannot be verified"
+        CASE UpgradeProtocol
+            ' Intended record only (unreached — the DIM at line 154
+            ' refuses, so no artifact ships): the upgrade approval
+            ' authorizes the protocol upgrade; the source performs
+            ' no other check (:538-541).
+            REQUIRE ChainState.UpgradeApproval IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' The source's own else-arm (:729-730) fails unknown
+            ' redeemers.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

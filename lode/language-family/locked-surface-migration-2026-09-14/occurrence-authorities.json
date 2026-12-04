@@ -1,0 +1,16 @@
+{
+  "schema": "cabol.family.occurrence-authorities/v1",
+  "entries": [
+    {
+      "authority_id": "cardalog",
+      "schema": "cabol.cardalog-consumer-occurrences.v1",
+      "path": "lode/language-family/locked-surface-migration-2026-09-14/cardalog-consumer-occurrences.json",
+      "sha256": "1f4a74ca12a5c1d8a62bf087df372aa8180fbf8a5108711938c1b85c96baf796",
+      "census_commit": "e6827f7ef3aca40b685f08f7de10c36af280540e",
+      "languages": ["cardalog"],
+      "required_reconciliation_schema": "cabol.family.reconciliation/v1",
+      "source_report_sha256": "454725f90f8b40108bd29efad806ab40c3241dfaf8b43e7e231957ff8ed77b19",
+      "review_reference": "lode/critical-review/stage0-occurrence-checker-4edfdebe4-astra-2026-09-15/REVIEW.md"
+    }
+  ]
+}

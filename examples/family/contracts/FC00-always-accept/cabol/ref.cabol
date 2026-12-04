@@ -1,0 +1,33 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. FAMILY-ALWAYS-ACCEPT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * FC00 always accept, CABOL reference port.
+      *
+      * This file previously held only IDENTIFICATION + PROCEDURE with a
+      * bare `ACCEPT.` and no paragraph name, which does not parse. It came
+      * in that shape with f75594bf (wave10) and had never compiled; the
+      * compile-examples gate was reporting it, but its output was not being
+      * read. Restored to the minimal shape the parser accepts: environment
+      * and data divisions, then a named paragraph.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SPEND-TRANSACTION.
+          10 FILLER          PIC X(1).
+      *
+       05 SPEND-REDEEMER.
+          10 FILLER          PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 SPEND-DATUM.
+          15 FILLER          PIC X(1).
+       PROCEDURE DIVISION.
+       ALWAYS-ACCEPT.
+           ACCEPT.
+       END CONTRACT FAMILY-ALWAYS-ACCEPT.

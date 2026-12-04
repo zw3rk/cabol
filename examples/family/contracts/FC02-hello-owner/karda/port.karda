@@ -1,0 +1,22 @@
+/ FC02 hello owner — locked rewrite (lane 90 r2 item 4).
+/
+/ Policy: the redeemer must be exactly "Hello, World!" AND "owner" must
+/ have signed. The owner key is a 0x payment-key literal (FAM-2); the
+/ redeemer meets the raw redeemer cell bytewise (a non-bytes redeemer
+/ rejects, as on the older route).
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  owner: 0x0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898;
+  authorized: [owner];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  signer_ok: count >= 1;
+  message_ok: ctx`redeemer = "Hello, World!";
+  ok: signer_ok & message_ok;
+  require["hello owner"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

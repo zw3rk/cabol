@@ -1,0 +1,216 @@
+% unit-id: CU-171-marlowe-example-contract-for-difference
+% corpus-row: CC-0171
+% source-repo: marlowe-lang/marlowe-cardano
+% source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+% source-path: marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml
+% source-sha256: d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: l94-r29-b8-cu-171-cardalog (batch-8 rewrite of the pilot artifact)
+% reviewer: queued
+%
+% Marlowe example Contract for Differences (source
+% contract-for-differences.yaml): the Initialize source block (lines
+% 41-182) is the on-chain policy - the embedded Marlowe contract. A
+% four-stage nested when over the ada token pair with two `when []`
+% time-waits. Stage 1 waits for the party role's 20000000-lovelace
+% margin (:42-50); stage 2 for the counterparty's 30000000 margin
+% (:53-61); stage 3 is a `when []` wait (:63) whose timeout
+% 1645590825000 opens the first price window (:66-74); stage 5 is a
+% `when []` wait (:76) whose timeout 1645590885000 opens the second
+% price window (:79-87). Settlement (:89-174) compares the two prices.
+% Every stage timeout continuation is close (:175-182). Parties and
+% accounts are role tokens minted by the driver's Mint op (:25-32).
+%
+% r29 batch-8 rewrite of the repo artifact (byte changes, same
+% verdicts): the four bare-`<` fences (CLOG-LC2-E-PARSE refusal) are
+% spelled `From <= timeout - 1` (exact over integers, the CU-169
+% shard-2 precedent), and the eight gapped-leg carriers are given
+% unsatisfiable stub clauses (`_ :- 1 = 0`, the CU-169 fail-closed-stub
+% precedent), curing the repo form's CLOG-E3013 refusal. Heads, tag
+% facts, selectors, gates, and fences are otherwise byte-identical to
+% the repo artifact. The batch copy ships with authored cfd_state_v1.clog
+% (the four input-reachable pre-close stages, sibling-file resolution).
+%
+% Re-verified against the current locked surface this session: the
+% role-authorization, role-account custody/marriage, stage relock and
+% settlement legs need input-value marriage, own-output relocks and
+% partial-pay math (CAP-INPUT-INDEX, CAP-INT-MUL and CAP-FOLD refuse).
+% No rewrite with existing features exists.
+%
+% Net acceptance relation (CLG-17, whole-policy rung (b)): reject-all -
+% strictly stronger than the source. Every context rejects, including
+% every timely funded/choice/settlement transition the source accepts.
+% Must not be deployed in the source's place.
+
+:- module(cu171_marlowe_example_contract_for_difference, [contract_for_difference_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(cfd_state_v1).
+
+:- plutus(v3).
+:- export_validator(contract_for_difference_spend/1).
+
+% Tag tests consume a tag: in and semidet; the selectors produce the
+% redeemer's constructor tag: out and semidet (LD-D3). The carriers
+% stand for the gapped role-authorization / custody / relock /
+% settlement checks recorded in the header (CLG-17 b).
+:- predicate(party_margin_tag/1).
+:- argument(party_margin_tag/1, 1, integer, in).
+:- determinism(party_margin_tag/1, semidet).
+:- predicate(counterparty_margin_tag/1).
+:- argument(counterparty_margin_tag/1, 1, integer, in).
+:- determinism(counterparty_margin_tag/1, semidet).
+:- predicate(first_price_tag/1).
+:- argument(first_price_tag/1, 1, integer, in).
+:- determinism(first_price_tag/1, semidet).
+:- predicate(second_price_tag/1).
+:- argument(second_price_tag/1, 1, integer, in).
+:- determinism(second_price_tag/1, semidet).
+:- predicate(selected_party_margin/1).
+:- argument(selected_party_margin/1, 1, integer, out).
+:- determinism(selected_party_margin/1, semidet).
+:- predicate(selected_counterparty_margin/1).
+:- argument(selected_counterparty_margin/1, 1, integer, out).
+:- determinism(selected_counterparty_margin/1, semidet).
+:- predicate(selected_first_price/1).
+:- argument(selected_first_price/1, 1, integer, out).
+:- determinism(selected_first_price/1, semidet).
+:- predicate(selected_second_price/1).
+:- argument(selected_second_price/1, 1, integer, out).
+:- determinism(selected_second_price/1, semidet).
+:- predicate(party_margin_deposited/1).
+:- argument(party_margin_deposited/1, 1, tx_info, in).
+:- determinism(party_margin_deposited/1, semidet).
+:- predicate(counterparty_margin_stage_relocked/1).
+:- argument(counterparty_margin_stage_relocked/1, 1, tx_info, in).
+:- determinism(counterparty_margin_stage_relocked/1, semidet).
+:- predicate(counterparty_margin_deposited/1).
+:- argument(counterparty_margin_deposited/1, 1, tx_info, in).
+:- determinism(counterparty_margin_deposited/1, semidet).
+:- predicate(first_price_stage_relocked/1).
+:- argument(first_price_stage_relocked/1, 1, tx_info, in).
+:- determinism(first_price_stage_relocked/1, semidet).
+:- predicate(first_price_reported/1).
+:- argument(first_price_reported/1, 1, tx_info, in).
+:- determinism(first_price_reported/1, semidet).
+:- predicate(second_price_stage_relocked/1).
+:- argument(second_price_stage_relocked/1, 1, tx_info, in).
+:- determinism(second_price_stage_relocked/1, semidet).
+:- predicate(second_price_reported/1).
+:- argument(second_price_reported/1, 1, tx_info, in).
+:- determinism(second_price_reported/1, semidet).
+:- predicate(settlement_paid_and_closed/1).
+:- argument(settlement_paid_and_closed/1, 1, tx_info, in).
+:- determinism(settlement_paid_and_closed/1, semidet).
+
+% Party margin deposit = Constr 0, counterparty margin deposit =
+% Constr 1, first price report = Constr 2, second price report =
+% Constr 3 (source-appearance order). Tag dispatch follows the FC05/
+% FC06 idiom (CLG-08, CLG-09).
+party_margin_tag(0).
+counterparty_margin_tag(1).
+first_price_tag(2).
+second_price_tag(3).
+
+selected_party_margin(Action) :-
+    tx_redeemer_constr(Action),
+    party_margin_tag(Action).
+
+selected_counterparty_margin(Action) :-
+    tx_redeemer_constr(Action),
+    counterparty_margin_tag(Action).
+
+selected_first_price(Action) :-
+    tx_redeemer_constr(Action),
+    first_price_tag(Action).
+
+selected_second_price(Action) :-
+    tx_redeemer_constr(Action),
+    second_price_tag(Action).
+
+% Party-margin leg (source :41-50), fail-closed with the expressible
+% fence spelled: the outer when's case is applicable only before its
+% timeout 1929587625000 (:181-182). Batch-8: `From < Timeout` refused
+% (CLOG-LC2-E-PARSE), spelled `From <= 1929587624999` (exact over
+% integers). The PartyRoleToken-authorized deposit of 20000000 ada
+% into the party's own role account and the stage-2 relock ride the
+% stubbed carriers, so this clause yields no solutions (LD-D1).
+contract_for_difference_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(cfd_state_awaiting_party_margin)))
+) :-
+    selected_party_margin(Action),
+    tx_validity_start(TxInfo, From),
+    From <= 1929587624999,
+    party_margin_deposited(TxInfo),
+    counterparty_margin_stage_relocked(TxInfo).
+
+% Counterparty-margin leg (source :53-61), fail-closed with the
+% expressible fence spelled: applicable only before the inner when's
+% timeout 1961123625000 (:179-180); `From <= 1961123624999`.
+contract_for_difference_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(cfd_state_awaiting_counterparty_margin)))
+) :-
+    selected_counterparty_margin(Action),
+    tx_validity_start(TxInfo, From),
+    From <= 1961123624999,
+    counterparty_margin_deposited(TxInfo),
+    first_price_stage_relocked(TxInfo).
+
+% First-price leg (source :67-74), fail-closed with the expressible
+% window gate and fence spelled: the stage-3 wait's continuation takes
+% over once 1645590825000 <= interval start (gate :64), and the case is
+% applicable only before the stage-4 timeout 2024195625000 (:177-178);
+% `From <= 2024195624999`.
+contract_for_difference_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(cfd_state_awaiting_first_price)))
+) :-
+    selected_first_price(Action),
+    tx_validity_start(TxInfo, From),
+    From >= 1645590825000,
+    From <= 2024195624999,
+    first_price_reported(TxInfo),
+    second_price_stage_relocked(TxInfo).
+
+% Second-price leg (source :80-87), fail-closed with the expressible
+% window gate and fence spelled: the stage-5 wait's continuation takes
+% over once 1645590885000 <= interval start (gate :77), and the case is
+% applicable only before the stage-6 timeout 2087267625000
+% (:175-176); `From <= 2087267624999`.
+contract_for_difference_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(cfd_state_awaiting_second_price)))
+) :-
+    selected_second_price(Action),
+    tx_validity_start(TxInfo, From),
+    From >= 1645590885000,
+    From <= 2087267624999,
+    second_price_reported(TxInfo),
+    settlement_paid_and_closed(TxInfo).
+
+% Batch-8 fail-closed stubs (CLG-17 rung b): unsatisfiable bodies, the
+% CU-169 shard-2 precedent. Each carrier yields no solutions.
+party_margin_deposited(_) :- 1 = 0.
+counterparty_margin_stage_relocked(_) :- 1 = 0.
+counterparty_margin_deposited(_) :- 1 = 0.
+first_price_stage_relocked(_) :- 1 = 0.
+first_price_reported(_) :- 1 = 0.
+second_price_stage_relocked(_) :- 1 = 0.
+second_price_reported(_) :- 1 = 0.
+settlement_paid_and_closed(_) :- 1 = 0.

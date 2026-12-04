@@ -1,0 +1,248 @@
+% unit-id: CU-163-plinth-plutarch-comparison-crowdfund-spe
+% corpus-row: CC-0163
+% source-repo: seungheonoh/plinth-plutarch-comparison
+% source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+% source-path: src/Crowdfund/Contracts/Crowdfund.hs
+% source-sha256: d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f
+% license: BSD-3-Clause
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0163-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Plinth/Plutarch crowdfund (source Crowdfund.hs): one spending validator
+% over a per-donor ledger datum. CrowdfundDatum (Types/CrowdfundState.hs
+% :29-34) carries the recipient PubKeyHash, the goal Integer, the deadline
+% POSIXTime and cfWallets, a PubKeyHash=>Integer assoc map of pledged
+% per-donor amounts. mkCrowdfundValidator (Crowdfund.hs:361-372) is the
+% Spending-only entry: PSpendingScript with a Just datum proceeds (367-370),
+% PDNothing -> perror (371), non-Spending -> perror (372). pcrowdfundValidator
+% (:322-355) resolves the script's own input by the Spending output
+% reference (pfindOwnInput 37-52), takes the contract address from it
+% (:328-329), filters the transaction's inputs and outputs to that address
+% (pgetInputsByAddress 54-66, pgetOutputsByAddress 69-81), sums the datum
+% map's values into contractAmount (psumWallets 137-144, applied 334-335),
+% and opens with an umbrella conservation gate contractAmount ==
+% pgetAdaFromInputs contractInputs (:336-339; lovelace read pgetLovelace
+% 83-95, fold pgetAdaFromInputs 97-106) before dispatching on the redeemer
+% (Types/CrowdfundState.hs:50-55: Donate = Constr 0 with amount and donor
+% payload, Withdraw = Constr 1, Reclaim = Constr 2):
+% - Donate (pcheckDonate 182-242): exactly one contract output (:194) whose
+%   datum keeps recipient, goal and deadline and whose wallet map is the
+%   input map with only the donor's entry changed (pfilterOutKey equality
+%   214-216 over 149-168); the donor's new entry is amount for a first
+%   donation and previous + amount otherwise (plookup arms 217-223); the
+%   validity range's finite lower bound is strictly before the deadline
+%   (pmustStartBeforeTimeout 224-226 over 118-124); the donor signs
+%   (:227-229, pmustBeSignedBy 126-135); and the contract outputs hold
+%   contractAmount + amount lovelace (:230-233).
+% - Withdraw (pcheckWithdraw 248-260): the recipient signs (:254-256), the
+%   validity range's finite lower bound is NOT strictly before the deadline
+%   (pnot over pmustStartBeforeTimeout, 257-258), and contractAmount >=
+%   goal (:259-260).
+% - Reclaim (pcheckReclaim 266-316): the FIRST signatory (phead over the
+%   signatories, 280-281) must hold a wallets entry (plookup, 282-284)
+%   worth withdrawAmount; after the deadline (pnot clock, 285-286); with
+%   more than one wallet (pmapSize 146-147, test 288) exactly one contract
+%   output carries the unchanged recipient/goal/deadline and the map minus
+%   the signer (pfilterOutKey, 288-315) with outputs lovelace == inputs
+%   lovelace - withdrawAmount (:304-305), else zero contract outputs
+%   (:316).
+%
+% purpose is spending and is preserved: the source defines no other script
+% purpose (single mkCrowdfundValidator, Spending script info only, 361-372),
+% and spending_script/2 is the attested locked head constructor
+% (fixture family_vesting_claim.clog:14).
+%
+% Mapping: the Spending entry with a provided (PDJust) datum (365-370) is
+% the spending_script(_TxOutRef, just(...)) head - a head mismatch is
+% ordinary clause failure (CLG-03, LD-D1). The datum module
+% crowdfund_state_datum_v1 carries CrowdfundDatum's four fields in source
+% order (Types/CrowdfundState.hs:29-34); the recipient is typed as a
+% payment key hash - it is only ever compared against signatories, as
+% CU-041/CU-112/CU-204/CU-164 type their key-hash fields; goal and deadline
+% stay integers (the AsData shadow declares cfDeadlineD :: Integer,
+% Types/CrowdfundState.hs:66); cfWallets is carried as the module's
+% map-valued field (schema-checked position, opaque at this surface). The
+% module name is distinct from sibling CU-011's crowdfund_datum_v1 and
+% CU-012's crowdfunding_datum_v1 (different sources, different datums; the
+% CU-012 naming-disclosure convention; controller reconciliation when
+% schema products land). Datum schema modules are not yet resolvable
+% products at the base commit (accepted-pending-route, A6, CLG-15).
+%
+% Clock pin (CLG-16, by the source's own helper): pmustStartBeforeTimeout
+% (:118-124) matches the validity range's PLowerBound, takes its finite
+% time t (punsafeCoerced to an integer, :123) and requires t < deadline;
+% any non-finite bound yields False (:124). tx_validity_start/2 yields the
+% same closed lower bound t as a ground integer and fails for an infinite
+% or malformed bound (LD-D1), so the positive arm is From < Deadline. The
+% Withdraw/Reclaim arm is pnot over that same test (:257-258, 285-286) -
+% the total-order complement of a strict numeric comparison - spelled
+% From >= Deadline (the CU-164 complement practice; the CU-112 inclusive
+% family shape). Open-bound corner (the CU-112 disclosure): an open lower
+% bound carries no closure flag the source reads (Crowdfund.hs:121), and
+% tx_validity_start/2 maps an open lower bound L to L+1 (LD-D1), so the
+% Withdraw leg accepts open@(deadline-1), which the source's raw-t
+% pnot(t < deadline) rejects - a 1 ms boundary slack inherent to the
+% locked surface, which exposes no closed/open distinction (CLG-07,
+% CLG-15). A strict From > Deadline is NOT the fix: it would falsely
+% reject closed@deadline, which the source accepts (the CU-112 ground).
+%
+% Redeemer: Donate is payload-bearing (amount, donor;
+% Types/CrowdfundState.hs:44-48, 110-114) and the payload is unreachable on
+% this surface - redeemer-pattern clause heads are unattested (CLG-09/
+% CLG-15) and pre-lock tx_redeemer_constr/1 yields only the constructor tag
+% (the CU-012/CU-161 payload record). Tag dispatch over tx_redeemer_constr/1
+% is pre-lock attested (FC05/FC06 dispatch.clog) and pending-route.
+%
+% Spending legs:
+% - Withdraw (Constr 1), CLG-17(a) expressible-subset translation of
+%   pcheckWithdraw (248-260): the recipient's signature (254-256) is the
+%   imported tx_signer/2 relation (CLG-06) and the negated clock (257-258)
+%   is From >= Deadline (above). Inexpressible, recorded: the goal gate
+%   contractAmount >= goal (259-260) - contractAmount is the datum map's
+%   value sum (psumWallets 137-144, applied 334-335) and no map-value sum
+%   relation is attested (CLG-11 aggregate gap; the CU-012 goal gate was
+%   datum-internal, this one is map-derived); and the umbrella gate
+%   contractAmount == inputs lovelace (336-339) - own-input resolution by
+%   reference (37-52), address-filtered input enumeration (54-66) and
+%   lovelace extraction (83-95, 97-106) have no attested relations (the
+%   CU-019/CU-039 find_input gap). The dropped gates bound amounts, never
+%   the authority: the recipient is the source's sole Withdraw authority,
+%   so no spend to a non-entitled party becomes possible (the CU-012
+%   Withdraw reasoning, applied to this source's recipient-signed drain).
+% - Donate (Constr 0), CLG-17(b) fail-closed, the CU-011/CU-012 DONATE
+%   posture: donate_tag/1 is kept and no clause selects it. Every condition
+%   pcheckDonate carries is inexpressible: the donor and amount are
+%   redeemer payload (gap above), the one-contract-output check (:194) and
+%   the continuation output's datum decode/equality (pgetOutputDatum
+%   170-176, applied 198-241) have no output-datum relation, the wallet-map
+%   algebra (pfilterOutKey 149-168, plookup 217-223) has no map relations,
+%   and the contract-output lovelace sum (230-233, 108-116) has no
+%   output-value relation. A tag-only clause would let anyone consume the
+%   entire crowdfund pot - the spent contract UTxO IS the pot holder - an
+%   unverified state transition the source never allows.
+% - Reclaim (Constr 2), CLG-17(b) fail-closed, the CU-011/CU-012 RECLAIM
+%   posture: reclaim_tag/1 is kept and no clause selects it. Although the
+%   clock (285-286) is expressible in isolation, the source's reclaim
+%   authority is the first signatory's wallets entry (280-284) - a
+%   positional head read plus a map lookup, both gapped - and the leg's
+%   per-donor arithmetic (withdrawAmount subtraction, 304-305), the map
+%   rebuild (313), the map-size branch (288, 146-147), the output-count/
+%   continuation checks (288-315) and the zero-output close (:316) are all
+%   gapped. A clock-only clause would let any signer drain the whole pot
+%   after the deadline - accepting would authorize unverified state
+%   transitions, so the leg always rejects (no solution rejects, LD-D1).
+% - The umbrella gate (336-339) guards all three source legs and is gapped
+%   for all three (own-input resolution, address filtering, lovelace folds,
+%   map sum); for Donate/Reclaim it is subsumed by the fail-closed posture,
+%   for Withdraw it is folded into that leg's recorded widening.
+%
+% Parameters (CLG-19.3): mkCrowdfundValidator is unparameterized (361-362;
+% recipient, goal, deadline and the wallet map all ride the datum), so no
+% deployment relation is needed and no constant is fabricated.
+%
+% Net acceptance relation (CLG-17): neither weaker nor stronger than the
+% source overall. The Withdraw leg is strictly wider (it drops the map-sum
+% goal gate and the umbrella conservation gate while keeping the recipient
+% signature and the post-deadline fence; and it accepts open@(deadline-1),
+% which the source rejects - the open-bound slack recorded at the clock
+% pin); Donate and Reclaim always reject
+% where the source conditionally accepts - strictly narrower. Recorded for
+% the record: on a non-finite validity lower bound the source's pnot turns
+% pmustStartBeforeTimeout's False into True (:124, 257-258, 285-286) and can
+% accept Withdraw/Reclaim, while tx_validity_start/2 supplies no sentinel
+% and fails (LD-D1), so this artifact rejects that class too - strictly
+% narrower there; on the same class the source's Donate already rejects
+% (:124), matching this artifact.
+%
+% The redeemer is a named ignore _Redeemer and the Withdraw clause's _Goal
+% and _Wallets are named ignores (CLG-05): the source branch reads them
+% (:250, 253) but their consumers are the recorded gaps above; the schema
+% still checks their positions completely (LD-D1). The inline pcheck/perror
+% plumbing (26-27) has no message channel on this surface; every rejection
+% is ordinary clause failure (LD-D1). Local helper declarations use the
+% LD-D3 Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested). Skeleton notes (CLG-02):
+% traversal_bound is declared because the Withdraw clause enumerates
+% signatories (CLG-13). Verification: source sha256 recomputed this session
+% with shasum -a 256 and matches the pinned value above (the controller
+% pre-verified); the sibling type file CrowdfundState.hs is a same-commit
+% fact read off the pinned snapshot, off-surface (the CU-055/CU-161
+% sibling-citation practice). Locked-form artifact: accepted-pending-route
+% per A6 - today's check route still rejects the locked fixture surface
+% (style guide read-first item 1, HARNESS.md baseline 2026-09-22); per the
+% work order this lane ran no builds, parsers, or compilers - the
+% controller verifies.
+
+:- module(cu163_plinth_plutarch_comparison_crowdfund_spe,
+          [crowdfund_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(crowdfund_state_datum_v1).
+
+:- plutus(v3).
+:- export_validator(crowdfund_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% CrowdfundRedeemer constructor tags, PlutusTx.makeIsDataIndexed
+% declaration order (Types/CrowdfundState.hs:50-55): Donate = Constr 0,
+% Withdraw = Constr 1, Reclaim = Constr 2. donate_tag/1 and reclaim_tag/1
+% are kept for the fail-closed legs - no clause selects them (the CU-017
+% RecipientDeposit / CU-012 DONATE-RECLAIM precedents). Tag tests consume a
+% tag: in and semidet; the selector produces the redeemer's constructor
+% tag: out and semidet (LD-D3).
+:- predicate(donate_tag/1).
+:- argument(donate_tag/1, 1, integer, in).
+:- determinism(donate_tag/1, semidet).
+:- predicate(withdraw_tag/1).
+:- argument(withdraw_tag/1, 1, integer, in).
+:- determinism(withdraw_tag/1, semidet).
+:- predicate(reclaim_tag/1).
+:- argument(reclaim_tag/1, 1, integer, in).
+:- determinism(reclaim_tag/1, semidet).
+:- predicate(selected_withdraw/1).
+:- argument(selected_withdraw/1, 1, integer, out).
+:- determinism(selected_withdraw/1, semidet).
+
+donate_tag(0).
+withdraw_tag(1).
+reclaim_tag(2).
+
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
+selected_withdraw(Action) :-
+    tx_redeemer_constr(Action),
+    withdraw_tag(Action).
+
+% Withdraw (Constr 1; source pcheckWithdraw, Crowdfund.hs:248-260),
+% expressible subset (see header): the recipient signs (:254-256) and the
+% validity range's lower bound is not strictly before the deadline
+% (:257-258) - the total-order complement From >= Deadline of the source
+% helper's strict finite-bound test (clock pin above; CLG-16). The head
+% exposes the complete outer V3 path used by this validator (locked
+% fixture:10-17): Spending purpose, just-present CrowdfundDatum in source
+% field order (Types/CrowdfundState.hs:29-34). The imported datum schema
+% checks the constructor and every field position completely (LD-D1); a
+% wrong datum shape is clause failure. The dropped goal and conservation
+% gates are the recorded gaps in the header; they bound amounts, never the
+% authority.
+crowdfund_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(crowdfund_state_datum(Recipient,
+                                                   _Goal,
+                                                   Deadline,
+                                                   _Wallets))))
+) :-
+    selected_withdraw(Action),
+    tx_signer(TxInfo, Recipient),
+    tx_validity_start(TxInfo, From),
+    From >= Deadline.
+
+% Donate (Constr 0) and Reclaim (Constr 2) keep their tag facts but have no
+% selector and no entry clause: every entitlement, map and value check each
+% arm carries is a recorded gap (see header), and an unconstrained clause
+% would authorize draining the crowdfund pot, so both legs always reject
+% (no solution rejects, LD-D1; CLG-17(b)).

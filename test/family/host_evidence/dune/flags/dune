@@ -1,0 +1,1 @@
+(library (name flags) (modules flags) (flags (:standard -w -27)))

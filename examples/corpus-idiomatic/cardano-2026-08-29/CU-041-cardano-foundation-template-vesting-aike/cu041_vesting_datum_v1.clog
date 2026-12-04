@@ -1,0 +1,1 @@
+:- constructor(vesting_datum, 0, vesting_datum(integer, payment_key_hash, payment_key_hash)).

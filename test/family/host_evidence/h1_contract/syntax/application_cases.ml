@@ -1,0 +1,16 @@
+let direct x y = x + y
+let partial = direct 1
+let callback f x = f x
+let callback_use = callback direct 1
+let labelled ~left ~right x = left + right + x
+let labelled_use = labelled ~right:2 ~left:1 3
+let optional ?flag x = match flag with None -> x | Some y -> y
+let flag = Some 1
+let optional_use = optional ?flag 2
+let labelled_optional_use = optional ~flag:1 2
+let omitted_optional_use = optional 2
+let anonymous = (fun x -> x) 1
+let choose b f g = (if b then f else g) 1
+type callable = { evaluate : int -> int }
+let projection (direct : callable) = direct.evaluate 1
+let metadata = 1 [@host_evidence_payload callback direct 9]

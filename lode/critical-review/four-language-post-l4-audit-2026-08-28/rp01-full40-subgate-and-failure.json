@@ -1,0 +1,31 @@
+{
+  "head": "634bd36de5029b98cbe6b075ee955a8afb0507e2",
+  "full40_subgate": {
+    "attempted_routes": 40,
+    "required_routes": 40,
+    "generation_a_cases": 80,
+    "generation_b_cases": 80,
+    "generation_a_vectors": 568,
+    "generation_b_vectors": 568,
+    "required_vectors_each": 568,
+    "mismatches": 0
+  },
+  "suite": {
+    "cases": 32,
+    "tried": 32,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0,
+    "timeouts": 0,
+    "make_exit": 2,
+    "elapsed_test_seconds": 81.96
+  },
+  "failing_test": "live-d123-composition:13:r4 identity cardalog fc04",
+  "failed_vector": "abi-nft-mint-one-shot-malformed-consumed-txinfo-or-scriptinfo-field",
+  "failure_kind": "spawn-failed",
+  "message": "posix_spawn(/nix/store/2wj6ag35y9zwl0ci9kw7lnadlhmpg09b-pluc-0.1.0/bin/pluc): No such process",
+  "diagnostic_stage_limit": "C helper uses posix_spawn error label for actual spawn and post-spawn session confirmation; precise stage not established.",
+  "classification_unchanged": true,
+  "paired_fresh_contained_replay": "exact failed vector exit1 with expected type mismatch; positive fc04 exit0 unit; no source repair yet",
+  "evidence_root": "/private/tmp/cabol-completion-20260908/rp01-full40-failed-vector"
+}

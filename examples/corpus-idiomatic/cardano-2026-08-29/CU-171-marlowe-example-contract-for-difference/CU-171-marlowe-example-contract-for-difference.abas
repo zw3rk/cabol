@@ -1,0 +1,183 @@
+' RECORDED GAP (lane 99 r24): margins/prices/settlement need state/value/output legs; fences S1/P1/P2 (contract-for-differences.yaml:41-87); the surface refuses the projection below.
+' unit-id: CU-171-marlowe-example-contract-for-difference
+' corpus-row: CC-0171
+' source-repo: marlowe-lang/marlowe-cardano
+' source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+' source-path: marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml
+' source-sha256: d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w6-cu-0171-adabasic
+' reviewer: queued
+
+' Marlowe contract for difference (marlowe-cli inline role-based CLI test,
+' testName "Contract for Differences using CLI",
+' contract-for-differences.yaml:1). The YAML embeds the full Marlowe contract
+' (:41-182) and drives a lifecycle around it: the oracle mints the three role
+' tokens and distributes them (:25-32) and creates the contract downloaded
+' from the Marlowe Playground (:36); the party deposits the 20 ADA margin
+' (:210-224), the counterparty the 30 ADA margin (:237-251), the oracle
+' reports the first-window price 10 ADA (:264-274) and the second-window
+' price 25 ADA (:288-298); the scenario therefore exercises the increase
+' path -- the party pays min(increase, margin) = 15 of its 20 ADA and redeems
+' the remaining 5 (:310-321) while the counterparty redeems 45 (:323-334).
+' Wallet creation (:7-21), the balance checks (:186-334), and AutoRun are
+' marlowe-cli scenario plumbing with no on-chain counterpart. Ada is spelled
+' as the empty token (currency_symbol and token_name both "",
+' :46-47,:57-58,:122-123,:165-166).
+'
+' Contract shape (:41-182): a chain of six When nodes -- four action stages
+' interleaved with two bare When [] time gates (:63,:76); the four action
+' stages all close on timeout (:182,:180,:178,:176). Stage 1 waits for the
+' party's role to deposit 20000000 lovelace into the party's own role account
+' (:42-50) before 1929587625000 (:181). Stage 2 waits for the counterparty's
+' role to deposit 30000000 lovelace into the counterparty's own role account
+' (:53-61) before 1961123625000 (:179). The first bare gate (:63) holds until
+' 1645590825000 (:64). Stage 3 lets the oracle role choose
+' "Price in first window" in [0,1000000000] (:67-74) before 2024195625000
+' (:177); the second bare gate (:76) holds until 1645590885000 (:77). Stage 4
+' lets the oracle role choose "Price in second window" in [0,1000000000]
+' (:80-87) before 2087267625000 (:175). The settlement then compares the two
+' reported prices: if the first exceeds the second (:89-99), the decrease
+' (first minus second, :101-112) is paid from the counterparty's role account
+' to the party's, capped at the 30000000-lovelace counterparty margin
+' (:114-130); else if the second exceeds the first (:132-142), the increase
+' (second minus first, :144-155) is paid from the party's role account to the
+' counterparty's, capped at the 20000000-lovelace party margin (:157-173); a
+' tie pays nothing (:174). Every party, account, and choice owner in the
+' contract is a role token.
+'
+' W6 model-translation track: the source is a Marlowe contract definition,
+' not a hand-written Plutus validator. The artifact renders the contract's
+' on-chain policy as a locked-surface spending stand-in: Marlowe applies
+' inputs by spending the contract UTxO, so the artifact is built spending.
+' The role-payout redemptions (the test's Withdraw operations, :312,:325) run
+' on the separate role-payout spending validator (role token required in
+' valueSpent; withdrawn by spending the payout UTxO -- per Run.hs
+' withdrawFunds) and are a recorded second-script gap (ABA-20: no value
+' access, no pair-datum schema), while the role-token mint (:25-32) is the
+' one minting-purpose gap.
+'
+' The pinned semantics modules fix the on-chain algebra (the Plutus validator
+' wrapper itself is outside this snapshot; the row's policy is the contract
+' definition): InputContent = IDeposit AccountId Party Token Integer |
+' IChoice ChoiceId ChosenNum | INotify (marlowe/src/Language/Marlowe/Core/
+' V1/Semantics/Types.hs:337-340); ChoiceId carries the choice name and the
+' owning Party (:162); Party = Address | Role TokenName (:122-127); accounts
+' are keyed by Party (:140); Timeout = POSIXTime (:143). The redeemer is
+' MarloweInput = [MarloweTxInput] with MarloweTxInput = Input InputContent |
+' MerkleizedTxInput InputContent BuiltinByteString and constructor indices
+' 0/1 (marlowe/src/Language/Marlowe/Scripts/Types.hs:85,:88-89,:105). An
+' input applies only against a When arm (Semantics.hs:736-738); a non-When
+' contract or an unmatched input is ApplyAllNoMatchError (:733,:793). The
+' When reduction gate is: interval end < timeout -- wait for cases;
+' timeout <= interval start -- take the continuation; a timeout strictly
+' inside the interval is an ambiguity error (:620-630).
+'
+' No USES and no DIM: the on-chain datum of a Marlowe instance is the Marlowe
+' state -- accounts, bound values, choices, minTime -- plus the merkleized
+' remaining contract; no locked-surface schema or in-file record can carry a
+' continuation contract, and since every leg below is a REJECT record,
+' nothing reads a typed datum (CU-142 precedent; CU-169/CU-170 same-repo posture).
+' The policy constants (the margins 20000000 and 30000000, the choice bounds
+' 0 and 1000000000, the settlement caps 30000000 and 20000000, and the six
+' POSIX-millisecond timeout constants) therefore stay source literals
+' documented here instead of relocating into a datum (ABA-24(3) not
+' triggered: every leg below is datum-free).
+'
+' Leg records (ABA-22): every leg below is a REJECT record -- the CU-145
+' reject-all record, as in CU-169/CU-170. What each Marlowe input owes,
+' per the pinned
+' V1 semantics: a deposit applies only on an exact account/party/token/amount
+' match (Semantics.hs:684-694); the party is a role token whose holding
+' authorizes the input, and this surface has no role construct -- its nearest spellable legs are signer-membership OR/AND (probe ABA-20-or-and.abas),
+' but signer membership (ABA-15) is not rendered (CU-146 rule): every party
+' is a role token and no PaymentKeyHash appears anywhere in the row, so a
+' Ctx.Signers gate would both swap the source's role-token authorization for
+' signatures and require an invented identity (FAM-2, ABA-16). A choice
+' applies on the ChoiceId match with its number in bounds
+' (Semantics.hs:695-696); the stage state -- which margins have landed, which
+' windows have reported -- rides the unobservable Marlowe datum. The
+' settlement's value algebra -- the two choice observations, the difference,
+' both min-caps, and the capped account-to-account pays -- needs the state
+' and the value/output access this surface does not expose (ABA-08, ABA-20).
+' The six timeout fences are interval-end/interval-start conditions against
+' POSIX-millisecond contract constants; only Ctx.ValidityStart is exposed
+' (LD-A3), the full validity interval has no locked spelling (ABA-20), and no
+' sanctioned constant-literal spelling exists for the constants
+' (ABA-16/FAM-2 open decision; no corpus artifact compares ValidityStart
+' against a literal), so the fences are recorded gaps, not partial guards.
+' Rendering the fences as dead REQUIREs ahead of an unconditional reject
+' would verify nothing, so they are documented here rather than rendered
+' (CU-169 rule).
+'
+' Redeemer stand-in naming: Marlowe inputs are IDeposit/IChoice/INotify
+' records, not named actions; the CASE labels are the InputContent constructor
+' names (CU-170 precedent). The redeemer payload -- the choice name, its
+' chosen number, the deposit account, amount, and token -- is what would
+' discriminate this contract's two margin deposits and two price reports, and
+' payload binding beyond constructor selection is unattested (ABA-20; LD-A4
+' sanctions bare REDEEMER selection only). The contract defines no Notify
+' action, so every INotify input already fails the source's own case match
+' (Semantics.hs:733,:736-738); the arm documents that class and rejects it.
+' CASE ELSE covers every other input class; the timeout-close refunds at the
+' four closing fences (Semantics.hs:594-598 refundOne on Close) are value
+' movements this surface cannot verify either.
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 153
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM CfdInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, margins, prices, (probe ABA-03-bare-datum.abas)
+' and settlement still need state, value, and output legs; the
+' source guard stands. The source conditionally accepts the
+' scenario's input events at their stages; no acceptance is
+' claimed here.
+
+CONTRACT FamilyMarloweContractForDifference
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0/1 the two margin IDeposits,
+' Constr 2/3 the two price IChoices, Constr 4 timeout close);
+' the CASE labels are the InputContent constructor names, tagged
+' with the first model input of each class. Arm bodies unchanged.
+TYPE IDeposit AS CONSTR 0 ()
+TYPE IChoice AS CONSTR 2 ()
+TYPE INotify AS CONSTR 4 ()
+
+VALIDATOR ContractForDifference
+    SPENDING CONTEXT Ctx
+    DIM CfdInputs AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE IDeposit
+            ' A margin deposit (:42-50 party 20000000; :53-61 counterparty
+            ' 30000000) owes the stage check, the role-token authorization,
+            ' and the exact amount/token credit into the depositor's own
+            ' account; none is spellable here (see the provenance notes).
+            REJECT "contract for difference margin deposit cannot be verified"
+        CASE IChoice
+            ' An oracle price report ("Price in first window" :67-74;
+            ' "Price in second window" :80-87) owes the stage check, the
+            ' choice-name and bound match, the oracle role's authorization,
+            ' and ultimately the settlement algebra it feeds; none is
+            ' spellable here (see the provenance notes).
+            REJECT "contract for difference price report cannot be verified"
+        CASE INotify
+            ' The contract defines no Notify action, so the source itself
+            ' rejects this class (Semantics.hs:733,:736-738); the bare
+            ' When [] gates (:63,:76) advance by time reduction
+            ' (Semantics.hs:620-630), not by notify.
+            REJECT "contract for difference notification cannot be verified"
+        CASE ELSE
+' InputContent's constructor list ends here
+            ' (Semantics/Types.hs:337-340); this covers the redeemer-shape
+            ' class the typed decode rejects, including the timeout-close
+            ' refunds (Semantics.hs:594-598).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

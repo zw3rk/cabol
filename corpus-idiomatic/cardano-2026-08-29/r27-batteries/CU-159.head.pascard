@@ -1,0 +1,166 @@
+(**
+   unit-id: CU-159-cardano-open-oracle-protocol
+   corpus-row: CC-0159
+   source-repo: mlabs-haskell/cardano-open-oracle-protocol
+   source-commit: 5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf
+   source-path: coop-plutus/src/Coop/Plutus.hs
+   source-sha256: 48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-29
+   lane: w5-cu-0159-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Cardano Open Oracle Protocol (mlabs-haskell, Plutarch) under the
+   locked PasCard surface, spending purpose, shell 2 of style-guide
+   PAS-17 (params before purpose, no era clause; the CU-117/CU-050
+   oracle shape). The pinned file carries six on-chain entries: the
+   spending validators fsV (@FsV, Plutus.hs:39-43) and certV (@CertV,
+   :396-400), the minting policies mkFsMp (:46-53), mkCertMp
+   (:403-410) and mkAuthMp (:507-514), each dispatched on a
+   Burn/Mint redeemer (Coop/Plutus/Types.hs:64-66, 179-181, 149-151),
+   and the trusted-oracle-parameterized exampleConsumer (:608-682).
+   One program per file (PAS-01) and one purpose clause (PAS-17) force
+   a single-purpose artifact: this artifact keeps fsV - the Fact
+   Statement ($FS) spend gate and the row's oracle subject (PAS-20) -
+   and leaves the three minting policies unmapped (a minting purpose
+   would be a second program, which no fixture allows; the
+   CU-050/CU-016 wording), together with the twin certV validator and
+   the exampleConsumer demo (recorded per entry below). The choice
+   carries ABI, not policy: no entry of this source renders a single
+   policy leg on this surface - every check is wholly below the
+   expressive subset.
+
+   fsV's own policy is exactly pmustBurnOwnSingletonValue(ctx)
+   (Plutus.hs:42): the spent own input must carry a single non-ADA
+   currency symbol with a single token name of quantity q, and the tx
+   mint must burn exactly -q (Coop/Plutus/Aux.hs:419-457, outside the
+   pinned path). That is a value/mint read, below the expressive
+   subset (PAS-15(12) Value operations; PAS-11 forbids invented mint
+   accessors such as a Context.Tx.Mint read). The source's own note -
+   "@FsV delegates spending validation to FsMp" (Plutus.hs:64) - puts
+   the submitter-signature and gcAfter time legs in the FsMpBurn
+   minting-redeemer arm against the spent input's datum (:79-86), not
+   in fsV; they are not re-homed into this spending program (no entry
+   merging: the CU-056 precedent keeps the beacon-script checks out of
+   the swap arms). fsV ignores both its datum and its redeemer (:41,
+   the `\_ _ ctx` lambdas), so no redeemer is constrained here.
+
+   Datum ABI: FsDatum (Types.hs:44-57) is fd'fs: PData, fd'fsId:
+   PByteString, fd'gcAfter: PExtended PPOSIXTime, fd'submitter:
+   PPubKeyHash, in that order (:48-54). Only gcAfter (POSIX time
+   carried as an opaque Integer; no PosixTime type, PAS-15(10); no
+   unit conversion) and submitter (PPubKeyHash as PaymentKeyHash) have
+   evidenced field types; both are declared unread in source order to
+   preserve the datum shape (the CU-117 unread-limit-field precedent),
+   while fs and fsId are dropped (no Data or ByteString field type,
+   PAS-15(10)). The dropped fields shift the kept fields to declared
+   positions 0/1 where the source wire has them at 2/3, so this record
+   does not match a source-shaped FsDatum (the CU-047 position-shift
+   wording); no guard reads the datum, so no misread arises in this
+   artifact, and the record is disclosed as inert.
+
+   Posture (PAS-19): fsV's whole policy is inexpressible, and the
+   evidence it demands - the burn - has no spellable guard; the
+   evidenced fail-closed devices would invent non-source legs at this
+   entry (fsV pins no signer and no spent reference: the
+   placeholder-SignedBy and AuthoritySpent devices each add a
+   constraint the source never states here), so the body is the bare
+   accept - PAS-19(c) documented fail-open, the recorded CU-084 case
+   of a bare accept against a source spend validator that rejects when
+   the check fails, a recorded deviation not a silence. Net acceptance
+   relation against the source: strictly weaker - every transaction
+   spending at the @FsV script is accepted here, including spends that
+   burn nothing or mint freely, which the source rejects (fsV's own
+   burn check plus FsMpBurn's accumulation match, Plutus.hs:88-96).
+   The dropped entries are separate scripts: this purpose-spending
+   program neither accepts nor rejects their invocations.
+
+   Dropped entries, each a recorded capability gap, not a silence:
+   - mkFsMp, $FS mint/burn (Plutus.hs:46-53; redeemer FsMpBurn Constr
+     0 / FsMpMint Constr 1, Types.hs:64-66): the Burn arm (fsMpBurn,
+     :66-97) folds the tx inputs and, for each own-CS input, demands
+     the FsDatum-carried submitter signature (pmustBeSignedBy, :82),
+     the gcAfter fence (pmustValidateAfter, :85) and a mint ==
+     accumulated-burn match (:88-89, :96) - input iteration
+     (PAS-15(6)), input-datum access and value/mint operations
+     (PAS-15(11)/(12)) are all absent. The Mint arm (fsMpMint,
+     :105-139) validates $AUTH inputs against $CERT reference inputs
+     (validateAuthInputs, :233-263; parseCertReferences walks the
+     reference inputs with pfoldTxRefs, :330 - reference-input access,
+     the recorded CU-117 gap; the cert validity containment pcontains,
+     :365-368, has no interval form), then requires every $FS output
+     to sit at the parameter FsV address (:167-172) with a valid
+     FsDatum, quantity exactly 1 (:185) and token name
+     blake2b_256(idx ++ txId) of the paired $AUTH input (phashInput,
+     :212-220 - the only evidenced hash form on this surface is the
+     redeemer Sha256 predicate, PAS-13), with all $AUTH inputs used
+     (:131-136) and mint == accumulated (:138) - output scans
+     (PAS-12), hashing, list folding and Value operations are all
+     absent.
+   - certV (Plutus.hs:396-400): the @CertV twin of fsV - own spent
+     $CERT burned via the same helper (:399); same gap, dropped with
+     it.
+   - mkCertMp, $CERT mint/burn (Plutus.hs:403-410; redeemer Types.hs
+     :179-181): the Burn arm (certMpBurn, :423-470) demands validation
+     after the CertDatum validity upper bound (:445-446 - no
+     upper-bound Validity predicate is evidenced anywhere on this
+     surface, the recorded CU-145/CU-050 gap), at least 1 $CERT-RDMR
+     from the datum's redeemerAc (pmustSpendAtLeast, :451 - a value
+     check), a single-token spend (:454-460) and the burn match (:462,
+     :468). The Mint arm (certMpMint, :482-504) requires the $AA
+     quantity (pmustSpendAtLeastAa, :489; the helper folds the inputs,
+     accumulates $AA quantities and hashes the concatenated (idx,id)
+     bytes with blake2b_256, :562-592 - input iteration, hashing and
+     value accumulation, PAS-15(6)/(13)/(12)), mints 1 $CERT under
+     that hashed name (:493) and pays it to CertV with a CertDatum
+     whose cert'id equals the name (:496-503 - output scan plus datum
+     construction, no form).
+   - mkAuthMp, $AUTH mint/burn (Plutus.hs:507-514; redeemer Types.hs
+     :149-151): the Mint arm (authMpMint, :522-536) demands the $AA
+     quantity (:530) and a positive own-token mint quantity (:533-536
+     - a mint-field read, PAS-11); the Burn arm (authMpBurn,
+     :542-555) demands the own mint value be all-negative (:550-555 -
+     the same read). The redeemer tags (Burn = Constr 0, Mint =
+     Constr 1, Types.hs declaration order) go unmapped with the
+     policy.
+   - exampleConsumer (Plutus.hs:608-682): parameterized by a trusted
+     CurrencySymbol that has neither a parameter form nor a const type
+     on this surface (PAS-21(3); PAS-15(10) - only PaymentKeyHash and
+     Integer are evidenced, and no key hash or currency symbol is
+     invented); it reads the head of the reference inputs (:615 -
+     reference-input access, the recorded CU-117 gap), checks the
+     trusted CS in its value (:619-620 - Value ops), parses the
+     referenced output's FsDatum (:625 - other-input datum access) and
+     asserts the Fact Statement map fields array/boolean/null/integer/
+     big_integer/real/big_real/string against constants (:631-678 -
+     map lookups PAS-15(8), list and constr introspection, all
+     absent).
+
+   The trace strings are dropped with the reject channel (PAS-07); a
+   failed source check aborts, a failed require would abort here. The
+   Coop.Plutus.Aux helpers (outside the pinned path) are library
+   plumbing, not policy, and are not translated. No signer, policy id,
+   currency symbol, address or time literal appears in the source
+   entry; none is fabricated (PAS-21(3)).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-159-cardano-open-oracle-protocol
+    (pinned pluc, default and -O1).
+*)
+program CardanoOpenOracleProtocol;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

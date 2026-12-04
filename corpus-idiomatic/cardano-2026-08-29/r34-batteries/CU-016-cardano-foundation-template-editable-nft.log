@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-016-cardano-foundation-template-editable-nft.log
+unit: CU-016-cardano-foundation-template-editable-nft  corpus-row: CC-0016
+oracle: {"blob_sha": "1bc02c7cd3b543ff68eda24bd6d461d41f57a1fc", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend/burn arms of EditableNftValidator (EditableNftValidator.scala); battery covers source-rejected inputs only, no accept path is modeled (KRD-17(b)); converted form refuses instead of shipping the reject-all path", "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 139, column 145-line 139, column 166: unknown function `SpendPreservesTokenId`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 139, column 145-line 139, column 166: unknown function `SpendPreservesTokenId`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

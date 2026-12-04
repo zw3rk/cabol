@@ -1,0 +1,42 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. STAKE-VALIDATOR.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Owner-controlled stake/treasury UTxO.
+      *
+      * Plutarch's classic stake_validator uses the "withdraw zero"
+      * trick (a withdrawal script that always permits) to share
+      * minting authority across multiple endpoints. CABOL's
+      * SCRIPT-PURPOSE today only spans SPENDING and MINTING, so
+      * this example reframes the same intent as a spending
+      * validator: the UTxO can be unlocked only when the
+      * configured DELEGATION-OWNER signs the transaction.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER             PIC X(1).
+      *
+       05 STAKE-REDEEMER.
+          10 FILLER             PIC X(1).
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 STAKE-DATUM.
+          15 DELEGATION-OWNER   PIC X(28).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-STAKE.
+      *
+           VALIDATE SIGNATURE OF DELEGATION-OWNER.
+           ACCEPT.
+
+       END CONTRACT STAKE-VALIDATOR.

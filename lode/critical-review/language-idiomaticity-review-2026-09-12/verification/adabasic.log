@@ -1,0 +1,94 @@
+=== A1-version: adabasic version
+exit=0
+adabasic 0.0.0 (language_id=adabasic)
+
+=== A2-always-accept: adabasic compile examples/adabasic/always_accept.abas -o /tmp/a2.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x74x72x75x63x74x75x72x61x6cx2dx61x63x63x65x70x74_x70x75x72x70x6fx73x65_x73x69x67x6ex61x74x6fx72x69x65x73_0_1118
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x74x72x75x63x74x75x72x61x6cx2dx61x63x63x65x70x74_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_1116
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x74x72x75x63x74x75x72x61x6cx2dx61x63x63x65x70x74_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_1110
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x74x72x75x63x74x75x72x61
+=== A3-shared-signer: adabasic compile examples/adabasic/shared_signer.abas -o /tmp/a3.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_2485
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_2479
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_2469
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 60 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applicat
+=== A4-check-valid-from: adabasic check examples/adabasic/shared_valid_from.abas
+exit=0
+ok: examples/adabasic/shared_valid_from.abas
+
+=== A5-legacy-compile: adabasic compile examples/adabasic/legacy/vault_host_fold.abas -o /tmp/a5.uplc
+exit=1
+[ABAS-CLI-LEGACY-RETIRE] adabasic compile: legacy PROGRAM surface is retired; migrate to CONTRACT … END CONTRACT (model: examples/adabasic/identity/vesting_fc01.abas) or archive under examples/adabasic/legacy/
+
+=== A6-legacy-eval: adabasic eval examples/adabasic/legacy/hello_gate.abas
+exit=2
+[ABAS-CLI-LEGACY-RETIRE] adabasic eval: legacy PROGRAM surface is retired; migrate to CONTRACT … END CONTRACT (model: examples/adabasic/identity/vesting_fc01.abas) or archive under examples/adabasic/legacy/
+
+=== A7-eval-always-accept: adabasic eval examples/adabasic/always_accept.abas
+exit=0
+eval: accept (Success(unit)) mode=residual
+
+=== A8-eval-shared-signer: adabasic eval examples/adabasic/shared_signer.abas
+exit=2
+eval: reject (Failure("error term")) mode=residual
+
+=== A9-FC01-claim: adabasic compile examples/family/contracts/FC01-vesting/adabasic/claim.abas -o /tmp/a9.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 184 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 206 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 184 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 206 (consider optimizing)
+uplc_text length: 151894 mode=residual stamp=[RESIDUAL-SC] ok
+
+=== A10-FC05-port: adabasic compile examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas -o /tmp/a10.uplc
+exit=0
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx63x6fx6ex74x65x78x74x2dx76x61x75x6cx74_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74_x73x69x67x6ex61x74x6fx72x69x65x73_0_131995
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx63x6fx6ex74x65x78x74x2dx76x61x75x6cx74_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74_x76x61x6cx69x64x5fx72x61x6ex67x65_0_131993
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx63x6fx6ex74x65x78x74x2dx76x61x75x6cx74_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74_x6fx75x74x70x75x74x73_0_131987
+warning: [BE-UPLC-STRUCT-W
+=== A11-FC03-port: adabasic compile examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas -o /tmp/a11.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 64 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 106 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 64 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 106 (consider optimizing)
+uplc_text length: 30054 mode=residual stamp=[RESIDUAL-SC] ok
+
+=== A12-FC04-port: adabasic compile examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas -o /tmp/a12.uplc
+exit=0
+CPS optimizations: 5 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 62 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 90 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 62 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 90 (consider optimizing)
+uplc_text length: 43221 mode=residual stamp=[RESIDUAL-SC] ok
+
+=== A13-FC06-port: adabasic compile examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas -o /tmp/a13.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx63x6fx6ex74x65x78x74x2dx68x74x6cx63_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74_x73x69x67x6ex61x74x6fx72x69x65x73_0_67438
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx63x6fx6ex74x65x78x74x2dx68x74x6cx63_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74_x76x61x6cx69x64x5fx72x61x6ex67x65_0_67436
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx63x6fx6ex74x65x78x74x2dx68x74x6cx63_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74_x6fx75x74x70x75x74x73_0_67430
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 270 levels (
+=== A14-demo-enum: adabasic compile SCRATCH/langreview/adabasic_demoA.abas -o /tmp/a14.uplc
+exit=1
+SCRATCH/langreview/adabasic_demoA.abas:6:1: error: [ABAS-LOWER] [ABAS-E2401] checked validator body has no supported AdaBasic lowering
+
+=== A15-anti-no-endif: adabasic compile SCRATCH/langreview/adabasic_anti_noendif.abas
+exit=1
+SCRATCH/langreview/adabasic_anti_noendif.abas:5:1: error: [ABAS-CHECK] SCRATCH/langreview/adabasic_anti_noendif.abas:5:1: [ABAS-E2101] IF requires ELSE and END IF
+
+=== A16-garbage: adabasic compile SCRATCH/langreview/adabasic_garbage.abas
+exit=1
+[ABAS-CLI-LEGACY-RETIRE] adabasic compile: legacy PROGRAM surface is retired; migrate to CONTRACT … END CONTRACT (model: examples/adabasic/identity/vesting_fc01.abas) or archive under examples/adabasic/legacy/
+
+=== A17-mode-host-reject: adabasic compile examples/adabasic/always_accept.abas --mode=host
+exit=1
+adabasic compile: --mode=host rejects this program (stamped mode=residual)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x74x72x75x63x74x75x72x61x6cx2dx61x63x63x65x70x74_x70x75x72x70x6fx73x65_x73x69x67x6ex61x74x6fx72x69x65x73_0_1118
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x74x72x75x63x74x75x72x61x6cx2dx61x63x63x65x70x74_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_1116
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x74x72x75x63x74x75x72x61x6cx2dx61x63x63x65x70x74_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_1110
+warning: [BE-UPLC-STRUCT-W] [pre-opt]

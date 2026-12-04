@@ -1,0 +1,9 @@
+artifacts scanned: 770
+lane-id zero-padding mismatches (header vs coverage): 118
+lane-id form drift (pilot-/wave-/wN- or worse):        0
+purpose-token '+' separators (canonical '/'):          76
+date headers older than revision date:                 103
+stale catalogue-map rows (vs dispositions.jsonl):      3
+    CC-0165: map wave 'W1-candidate' vs dispositions wave 'W7'
+    CC-0181: map wave 'none' vs dispositions wave 'W7'
+    CC-0237: map wave 'W1' vs dispositions wave '?'

@@ -1,0 +1,31 @@
+cabal-version: 3.0
+name: ox-d04-extract
+version: 0.1.0.0
+build-type: Simple
+synopsis: Reproduce the OX-D04 Plutus V3 ScriptContext fixtures
+description: Official-ledger fixture extractor preserved with the OX-D04 dossier
+category: Testing
+maintainer: CABOL Team
+license: MIT
+
+executable ox-d04-extract
+  main-is: Main.hs
+  hs-source-dirs: app
+  default-language: GHC2021
+  ghc-options: -Wall
+  build-depends:
+    aeson,
+    base >=4.14 && <5,
+    base16-bytestring,
+    bytestring,
+    cardano-ledger-alonzo,
+    cardano-ledger-binary,
+    cardano-ledger-conway,
+    cardano-ledger-core,
+    cardano-slotting,
+    containers,
+    microlens,
+    plutus-ledger-api,
+    serialise,
+    text,
+    time

@@ -1,0 +1,36 @@
+# SHA256SUMS — w1-r1 senior review: CU-208-helios-time-lock x cabol (campaign plan T-14/T-21)
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# date: 2026-09-22 (dispatch pin; session executed 2026-09-23 host-local); campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: REVISE (F-1 class 2, F-2 class 1; a6_confirmed false — see REVIEW.md)
+# /tmp/helios-*-ir-defs.js: fetched read-only this session from raw.githubusercontent.com/Hyperion-BT/Helios tags v0.10.6 / v0.10.15 (evidence for the is_after verification; ephemeral paths)
+689adcf2429769d88605fa8003e8f514ce5bebd3e1ae26ecbc9ce199d3ea8ac0  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.cabol
+acaae84dedbc2631ab8389343289c241b975e8cb5f35e81fb263c530f6d244ea  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/SOURCE.md
+4042d6976c6745162307d1b7ec5c75ec6098a8984a90b023d2cbda738bbd648c  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/LIMITATIONS.md
+b574fd6c7ea35999f1c366e666cc4b0a5e1dcf047af932631a472b072e634fad  examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/VERIFICATION.md
+6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/validator.hl
+97cb5147760783005fdde6ff333a517f391d84bc434fd8430940af70f0a838b3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/validator.js
+9d3159e8420f795060c26476edc0e7e047302cdc9d30b41bd4850e1d07efbf3e  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/package.json
+f4e7c619b4e5d51a74832ddd73a5316ddb6578d63cfbdaddc7758ccbb8c0652a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/wowica/helios-time-lock/877a24b54b6d/package-lock.json
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+e3a265d59c4bfdfb68c7238d8696af4776a49192362209c3d976ec9fbb7aa9be  lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+97983ccb87026cafa1fe46b99fd97f1e3ab7a373c33e5283ae503fe26aaba797  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-001-cardano-foundation-template-anonymous-da-cabol/REVIEW.md
+c2b48e25c69987855b3fa53fae84a9fe976a057ae0bdeac246a93b67f23863a3  examples/family/contracts/FC01-vesting/cabol/ref.cabol
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+16adc3d749c64ad810f4caea36ffed3b8081188b6b88e5bae9b2d30806d6fbc0  examples/family/contracts/FC06-htlc-hashlock/cabol/ref.cabol
+1c951fafc6339a0210a6eb24bc09ef2a13328d0b7baf01a8dc4e53cf3628bb94  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+9babbc6b312576465fda4b530cbaaaa83552e3f9a8db4b494cc4fce4453f49be  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol
+ba7314927e17a822b1b30e8b2568863a252868d131da5b21214e1220f4166247  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/LIMITATIONS.md
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md
+676e7a952bd04c6e12efaa5a41ffd3696fd31d1e46b65afb0df8a8dd34097b55  src/parser/parser.mly
+64cd4f159c6a2208e947283df21ffac1cc742f4f8b90a64d0d59907d40d88a73  src/cps/transform.ml
+526e228b45674767fbe8aefafb75f34e8f2a93a0ade945ef23e0644fd94abfde  src/cps/transform_v3_helpers.ml
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+836762fc40c2212585d7cab6bc908e69394477d55ed6a4ef565be84a8355c83a  /tmp/helios-0.10.6-ir-defs.js
+21de74a154f372ed8e700277fe91cf3ac9d4dc906dc211c28aa99959c4f0dde6  /tmp/helios-0.10.15-ir-defs.js
+655e98cf3e4cfba89d57b241732957f9ec4c40bf1b3e2da57f78e88e4ffb1c94  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-208-helios-time-lock-cabol/REVIEW.md

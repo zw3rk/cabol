@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-138-plutus-apps-use-case-escrow.log
+unit: CU-138-plutus-apps-use-case-escrow  corpus-row: CC-0138
+oracle: {"blob_sha": "4fb5310800492e438d86eae35cfb9622a975498e", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend Redeem/Refund; both paths fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-138-plutus-apps-use-case-escrow.prefail.karda", "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 160, column 5-line 160, column 34: unknown function `RefundReturnsContributorFunds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 160, column 5-line 160, column 34: unknown function `RefundReturnsContributorFunds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

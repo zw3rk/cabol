@@ -1,0 +1,123 @@
+      * unit-id: CU-001-cardano-foundation-template-anonymous-da
+      * corpus-row: CC-0001
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: anonymous-data/onchain/aiken/validators/anonymous-data.ak
+      * source-sha256: 289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09
+      * license: MIT
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-001-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-001-ANONYMOUS-DATA.
+       AUTHOR. "W1-CU-0001-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation anonymous-data
+      * template (anonymous-data.ak, validator anonymous_data): a
+      * commit-reveal of an off-chain identifier that is never bound
+      * to a payment key hash on-chain. Commit (Aiken mint handler,
+      * lines 17-37): mint one marker token whose asset name is the
+      * commitment and store an inline-datum payload alongside it.
+      * Reveal (Aiken spend handler, lines 43-60): spend the marker
+      * and prove some extra signatory pkh satisfies
+      * blake2b_256(pkh || nonce) = committed_id, where committed_id
+      * is the asset name of the only non-ADA token in the spent
+      * UTxO and nonce is the spend redeemer. The datum payload is
+      * opaque; only its inline presence is checked.
+      *
+      * The source validator carries both purposes (mint = commit,
+      * spend = reveal). One LINKAGE boundary declares exactly one
+      * ScriptInfo constructor (LD-C3: TAG 1 is the one purpose
+      * declaration), so this artifact renders the spending (reveal)
+      * entry; a minting invocation rejects at the boundary decode,
+      * as does every other non-spending purpose (the source's
+      * else(_) fail).
+      *
+      * Capability gaps on the locked surface (per CBL-26/CBL-28).
+      * The reveal entry's two policy legs are inexpressible:
+      *   - Binding the commitment: the source recovers committed_id
+      *     from the spent UTxO's value, requiring exactly one
+      *     non-ADA token entry of quantity 1 (expect
+      *     [(pid, committed_id, 1)]). No attested construct selects
+      *     the spending validator's own input by reference, counts
+      *     a value's token entries, or binds a token name out of a
+      *     value (CBL-25).
+      *   - The ownership proof: list.any(extra_signatories,
+      *     pkh -> blake2b_256(pkh || nonce) == committed_id) is a
+      *     computed-key scan over a dynamic-count signatory list,
+      *     beyond VALIDATE SIGNATURE (CBL-25), and needs the
+      *     unbindable committed_id.
+      * With both legs inexpressible no positive reveal policy
+      * remains; accepting would authorize unverified reveals and a
+      * tightened signer check would fabricate policy beyond the
+      * source (A2), so the entry fails closed (CBL-28(b)).
+      * The mint purpose's legs are unrendered with it: the minted
+      * quantity check (token_minted: quantity 1 of (policy, id))
+      * and the output storage scan with inline-datum presence (the
+      * CU-005 output-introspection gap) have no entry to live in.
+      * Net acceptance relation (CBL-28): reject-all - the artifact
+      * accepts no invocation of any purpose; the source accepts
+      * well-formed commits and valid reveals. Strictly stronger
+      * (accepts nothing); no source acceptance is preserved.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own input; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (commit; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (commit qty; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * The spend redeemer (Aiken nonce: ByteArray) is
+      * variable-length bytes; no variable-length PIC exists, so it
+      * stays opaque.
+          02 REDEEMER          USAGE DATA. *> reveal nonce
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *    The source's spend datum (Aiken _datum_opt) is ignored;
+      *    carried opaque exactly as CU-084 carries its ignored
+      *    datum slot.
+             03 SPENDING-DATUM USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VERIFY-REVEAL.
+      *
+      *    1. The reveal proof cannot be stated: the commitment id
+      *       is not bindable from the spent UTxO's value and the
+      *       computed-key signatory scan has no construct (banner,
+      *       gaps). The source accepts only when both legs hold;
+      *       this surface states neither, so the entry rejects
+      *       rather than authorize an unverified reveal
+      *       (CBL-28(b) fail-closed).
+           REJECT BECAUSE "REVEAL COMMITMENT CANNOT BE VERIFIED".
+      *
+       END CONTRACT CU-001-ANONYMOUS-DATA.

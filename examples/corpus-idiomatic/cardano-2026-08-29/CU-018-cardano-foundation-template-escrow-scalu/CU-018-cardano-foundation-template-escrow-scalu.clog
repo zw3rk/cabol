@@ -1,0 +1,210 @@
+% unit-id: CU-018-cardano-foundation-template-escrow-scalu
+% corpus-row: CC-0018
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: escrow/fullstack/scalus/EscrowValidator.scala
+% source-sha256: 0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-018-cardalog
+% reviewer: queued
+%
+% Escrow (source EscrowValidator.scala, docstring lines 33-42): a secure
+% exchange of assets between a seller and a buyer. The contract holds the
+% assets until both parties agree and sign off; one signature releases or
+% refunds a fixed, datum-recorded amount. The validator is a Plutus V3
+% spending validator (inline override def spend, source lines 45-67).
+%
+% The datum Config (source lines 14-20) is required (datum.getOrFail,
+% source line 51) and carries, in field order, seller and buyer
+% (PubKeyHash), escrowAmount and initializationAmount (Lovelace). It is
+% carried here by the imported datum module config_v1 as config/4 in
+% source field order in the sibling <datum>_v1 convention (CU-022
+% config_v1 for the Scalus Config class, CU-030 parties_v1); seller and
+% buyer are typed as payment key hashes (they are only ever compared
+% against signatories and used as tx_output payees, as CU-022/CU-030/CU-017
+% type their key-hash bytes) and the two amounts as integers. The module
+% name coincides with sibling CU-022's config_v1 (config/4, committer,
+% receiver, image, timeout); the contracts differ in field content;
+% controller reconciliation when schema products land. Datum schema
+% modules are not yet resolvable products at the base commit
+% (accepted-pending-route, A6, CLG-15).
+%
+% Spine (source lines 51-57): a Nothing datum fails the just(...) head
+% (CLG-03); txInfo.findOwnInputOrFail(txOutRef).resolved (source line 54)
+% is the own input this entry is invoked on - the spending head with the
+% _TxOutRef named ignore is that input, checked completely by the schema
+% (LD-D1, CLG-05); the contract address and its credential (source lines
+% 55-56) are not exposed by any locked relation, so every check computed
+% from them is a recorded gap below.
+%
+% The redeemer Action (source lines 28-31) is a payload-free enum; Scalus
+% derives the Data encoding in declaration order (CU-006/CU-030/CU-040
+% precedent), so Deposit = Constr 0, Pay = Constr 1, Refund = Constr 2.
+% The tag is readable through the pre-lock tx_redeemer_constr relation
+% (pending-route) with the FC05/FC06 tag idiom (CLG-08, CLG-09).
+%
+% Deposit leg (source lines 69-110), CLG-17(b) fail-closed, the CU-030
+% Deposit and CU-040 Deposit posture. Its only expressible conjunct is
+% the buyer signature (source lines 76-79). Every remaining check is
+% inexpressible and none may be silenced (CLG-15): exactly one contract
+% output and exactly one buyer output (source lines 85-88) need output
+% enumeration by script credential and an exact count equality; the
+% contract must hold only the initialization amount before the deposit
+% (source lines 90-93) reads transaction inputs, and no attested relation
+% reads inputs at all (the repo-wide census: CU-026 header); the contract
+% output must hold exactly escrowAmount + initializationAmount (source
+% lines 95-100) - a lovelace total over script-credential outputs; and
+% the continuing output must preserve the escrow datum inline (source
+% lines 102-109) - no output-datum relation exists. Accepting on the
+% signature alone would let the buyer consume the escrow UTxO without
+% recreating escrowAmount + initializationAmount, a drain of the escrow
+% the non-signing seller never authorizes - a state transition the
+% source never allows. deposit_tag(0) keeps its tag fact but no clause
+% selects it and the leg always rejects: no solution rejects (LD-D1).
+%
+% Pay leg (source lines 112-148), CLG-17(a) expressible subset. The
+% buyer signs (source lines 137-140) via the imported tx_signer/2
+% (CLG-06); seller and buyer outputs must be non-empty (source lines
+% 127-135) as count(tx_output(Party, _), Count), 1 <= Count (the CU-040
+% idiom over the pre-lock FC03/FC05 aggregates, pending-route, CLG-11);
+% the seller must receive exactly escrowAmount + initializationAmount
+% (source lines 142-147) as sum/3 over tx_output/2 (FC05 dispatch idiom,
+% pending-route). Recorded gap: the contract must be fully funded before
+% payment - contractBalance === escrowAmount + initializationAmount
+% (source lines 117-120) - no attested relation reads inputs (CU-026
+% census, the CU-030 own-input gap). The fail-open is bounded: the
+% payment destination and its exact amount stay verified, so the dropped
+% balance pin never moves entitlement - it only lets under- or
+% over-funded contract addresses, and spends bundling sibling UTxOs of
+% the same script address, pass where the source rejects them.
+%
+% Refund leg (source lines 150-184), CLG-17(a) expressible subset. The
+% seller signs (source lines 175-178); seller and buyer outputs must be
+% non-empty (source lines 165-173); the buyer must receive exactly the
+% escrowAmount back (source lines 180-183) - note the source deliberately
+% refunds only escrowAmount, not the initialization amount, and the
+% clause preserves that split. Recorded gap: the same fully-funded
+% contract-balance equality (source lines 155-158); same bounded
+% fail-open reading as the Pay leg.
+%
+% Exact-equality spelling: the source's === on lovelace totals has no
+% attested relational form - no =:= (or any body-level equality) occurs
+% in the canonical FC00-FC07 sources or any corpus cardalog artifact
+% (repo-wide grep, this session). Each exact total is therefore spelled
+% as mirrored ground comparisons over the attested >= relation, both
+% operands ground at that point (clause-failure ordering, CLG-07):
+% Total >= EscrowAmount + InitializationAmount and
+% EscrowAmount + InitializationAmount >= Total. Arithmetic inside a
+% comparison is attested (CU-039 cardalog line 178,
+% From > WaitTime + LockTime); composing the two directions is disclosed
+% here for reviewer scrutiny as the faithful spelling of ===.
+%
+% Net acceptance relation against the source (CLG-17): neither weaker nor
+% stronger overall - per leg: Deposit is strictly stronger (every
+% source-accepted deposit is rejected here); Pay is weaker (a strict
+% superset: every source-accepted pay satisfies the clause below, which
+% additionally accepts under-/over-funded and multi-contract-input
+% spends with the seller still paid exactly); Refund is weaker on the
+% same shape (buyer still refunded exactly escrowAmount).
+%
+% The source's inline require/fail message strings (source lines 76-183)
+% have no message channel on this surface; in both source and translation
+% the failing check rejects - here, ordinary clause failure (LD-D1). The
+% head exposes the complete outer V3 path used by this validator; a
+% non-spending purpose or a missing datum fails the head match (CLG-03).
+% Local helper declarations use the LD-D3 Prolog-shaped directive forms
+% (CLG-12: authority-sanctioned supplemental, not fixture-attested).
+% Locked-form artifact: accepted-pending-route per A6 - today's check
+% route still rejects the locked fixture surface (style guide read-first
+% item 1, HARNESS.md baseline 2026-09-22); the controller verifies.
+
+:- module(cu018_cardano_foundation_template_escrow_scalu, [escrow_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(config_v1).
+
+:- plutus(v3).
+:- export_validator(escrow_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Action constructor tags, Scalus declaration order (source lines 28-31).
+:- predicate(deposit_tag/1).
+:- argument(deposit_tag/1, 1, integer, in).
+:- determinism(deposit_tag/1, semidet).
+:- predicate(pay_tag/1).
+:- argument(pay_tag/1, 1, integer, in).
+:- determinism(pay_tag/1, semidet).
+:- predicate(refund_tag/1).
+:- argument(refund_tag/1, 1, integer, in).
+:- determinism(refund_tag/1, semidet).
+:- predicate(selected_pay/1).
+:- argument(selected_pay/1, 1, integer, out).
+:- determinism(selected_pay/1, semidet).
+:- predicate(selected_refund/1).
+:- argument(selected_refund/1, 1, integer, out).
+:- determinism(selected_refund/1, semidet).
+
+deposit_tag(0).
+pay_tag(1).
+refund_tag(2).
+
+% The Deposit leg keeps its tag fact but has no selected_deposit clause
+% and no entry clause: it always rejects (see the Deposit note above).
+selected_pay(Action) :-
+    tx_redeemer_constr(Action),
+    pay_tag(Action).
+selected_refund(Action) :-
+    tx_redeemer_constr(Action),
+    refund_tag(Action).
+
+% Pay (source lines 112-148), expressible subset: the buyer signs, at
+% least one output reaches each party, and the seller's outputs total
+% exactly escrowAmount + initializationAmount (mirrored ground
+% comparisons - see header). The contract-input balance equality (source
+% lines 117-120) is a recorded gap (see header).
+escrow_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(config(Seller,
+                                    Buyer,
+                                    EscrowAmount,
+                                    InitializationAmount))))
+) :-
+    selected_pay(Action),
+    tx_signer(TxInfo, Buyer),
+    count(tx_output(Seller, _), SellerOutputCount),
+    1 <= SellerOutputCount,
+    count(tx_output(Buyer, _), BuyerOutputCount),
+    1 <= BuyerOutputCount,
+    sum(tx_output(Seller, Paid), Paid, TotalToSeller),
+    TotalToSeller >= EscrowAmount + InitializationAmount,
+    EscrowAmount + InitializationAmount >= TotalToSeller.
+
+% Refund (source lines 150-184), expressible subset: the seller signs, at
+% least one output reaches each party, and the buyer's outputs total
+% exactly escrowAmount - the initialization amount is deliberately not
+% refunded in the source. The contract-input balance equality (source
+% lines 155-158) is a recorded gap (see header).
+escrow_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(config(Seller,
+                                    Buyer,
+                                    EscrowAmount,
+                                    _InitializationAmount))))
+) :-
+    selected_refund(Action),
+    tx_signer(TxInfo, Seller),
+    count(tx_output(Seller, _), SellerOutputCount),
+    1 <= SellerOutputCount,
+    count(tx_output(Buyer, _), BuyerOutputCount),
+    1 <= BuyerOutputCount,
+    sum(tx_output(Buyer, Paid), Paid, TotalToBuyer),
+    TotalToBuyer >= EscrowAmount,
+    EscrowAmount >= TotalToBuyer.

@@ -1,0 +1,31 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-041.json
+unit: CU-041-cardano-foundation-template-vesting-aike  corpus-row: CC-041
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vesting/onchain/aiken/validators/vesting.ak", "note": "beneficiary claim path plus dropped owner clawback (vesting.ak:22-44)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateVesting
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x25 (post-opt x23, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-beneficiary-claim                   expect=accept default=accept o1=accept OK
+  why: source accepts: beneficiary signed, validity starts strictly after lock_until (vesting.ak:33-38; vodka valid_after STRICT) // original_verdict=accept (== lane expect)
+row reject-beneficiary-early                   expect=reject default=reject o1=reject OK
+  why: source rejects: lower bound 1000 is not strictly after lock_until 1000 (vesting.ak:36); artifact rejects: StartsAfter fails // original_verdict=reject (== lane expect)
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source rejects: neither owner nor beneficiary signed (vesting.ak:32-38); artifact rejects // original_verdict=reject (== lane expect)
+row reject-owner-clawback-dropped              expect=reject default=reject o1=reject OK
+  why: source ACCEPTS via the owner clawback path (vesting.ak:30-33; cf. test success_unlocking_with_only_owner_signature) but the artifact drops that path fail-closed: beneficiary-only gate, disclosed liveness loss // original_verdict=accept (vesting.ak:33)
+rows_tested=4 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED PARTIAL

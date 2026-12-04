@@ -1,0 +1,197 @@
+/ unit-id: CU-163-plinth-plutarch-comparison-crowdfund-spe
+/ corpus-row: CC-0163
+/ source-repo: seungheonoh/plinth-plutarch-comparison
+/ source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+/ source-path: src/Crowdfund/Contracts/Crowdfund.hs
+/ source-sha256: d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f
+/ license: BSD-3-Clause
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0163-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, batch-06): the Withdraw settlement path below is
+/ guard-free on the source's the contractAmount >= goal leg (Crowdfund.hs:259-260); the locked surface has no pair-list projection or reduction, so
+/ the pre-gap form ACCEPTED source-shaped a beneficiary-signed spend at/after the deadline with the pot below goal the source REJECTS
+/ (value-proven: r34 battery CU-163.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-163.prefail (gap proof vs the pre-gap form) and CU-163-plinth-plutarch-comparison-crowdfund-spe.json
+/ (refusal, CLAIM-VERIFIED).
+
+
+/ Plinth-Plutarch comparison -- crowdfund (the Plutarch side of the
+/ pair, src/Crowdfund/Contracts/Crowdfund.hs, the module's only
+/ export mkCrowdfundValidator, :11-13 and :361-372), translated onto
+/ the locked Karda surface (locked FC01 fixture layer: slash
+/ comments and q-shaped bindings). One script UTxO carries the
+/ campaign in its datum: CrowdfundDatum {recipient, goal, deadline,
+/ wallets} (CrowdfundState.hs:29-38, constr tag 0) -- a recipient
+/ PubKeyHash, a lovelace goal, a POSIX-millisecond deadline, and a
+/ wallets donor ledger (Map PubKeyHash Integer). The redeemer picks
+/ the path: Donate Integer PubKeyHash, Withdraw, Reclaim (constr
+/ tags 0/1/2, CrowdfundState.hs:44-50). The validator first checks
+/ the global precondition that the datum's wallets sum equals the
+/ lovelace held at the contract's own address (pcrowdfundValidator
+/ :322-355: contractAmount == pgetAdaFromInputs over the
+/ address-filtered inputs), then dispatches on the redeemer
+/ (:340-355).
+
+/ Mapping: the spendingValidator combinator owns the spending
+/ purpose (stated at the call site), the raw ABI, and the
+/ required-Just decode of the spent state datum -- the source's
+/ PSpendingScript narrowing and PDJust/PDNothing branch (:363-371;
+/ PDNothing -> perror :371) and its punsafeCoerce data casts
+/ (:368-369) are boundary and host machinery, as are the pcheck
+/ Boolean-to-Unit wrapper (:26-27) and the pfix/phoistAcyclic
+/ recursion plumbing (throughout). The locked policy receives only
+/ the checked TxInfo and the decoded CrowdfundDatum; no redeemer
+/ reaches the locked policy (KRD-15(4); the CU-011/CU-204
+/ precedent), so the three-way Donate/Withdraw/Reclaim dispatch
+/ cannot be preserved. This artifact states the expressible guard
+/ set of the Withdraw settlement path, the arm whose signer and
+/ time legs are expressible here, exactly as the CU-011 crowdfund
+/ sibling did for the same three-arm shape.
+
+/ Stated guards, in pcheckWithdraw's conjunct order (:248-260):
+/ (1) pmustBeSignedBy recipient (:254-256; the helper :126-135 is a
+/ walk over the complete signatory list, equivalent to locked
+/ membership, KRD-10); (2) pnot (pmustStartBeforeTimeout ...)
+/ (:257-258) -- the tx starts at or after the deadline; (3)
+/ contractAmount >= goal (:259-260), dropped: contractAmount is the
+/ sum of the wallets ledger values (psumWallets :137-144) and no
+/ sanctioned view projects a pair list's second components into a
+/ vector the +/ or &/ reductions could consume (KRD-15; the CU-011
+/ dropped goal leg). The deadline is read from the datum, never
+/ written into the source, so one artifact serves every campaign.
+
+/ Time mapping: pmustStartBeforeTimeout (:118-124) reads the RAW
+/ Finite validity lower bound, punsafeCoerced to an integer, and
+/ compares it strictly (< deadline); a non-finite bound maps to
+/ False (:124). Withdraw's leg is that helper's negation, so the
+/ comparison spells >= over the effective tx[`validity;`from] view
+/ (the source's own helper fixes the direction -- the KRD-16
+/ helper-pinned rule; the opshin CU-112 >= precedent for the
+/ inclusive family). Two recorded deviations, both live here (the
+/ policy ends 1b, unlike the CU-164 fail-closed sibling where the
+/ same pair was moot): the source lets a Withdraw through on a
+/ non-finite lower bound (the helper is False, its negation True)
+/ where the locked view rejects on access -- the artifact is
+/ stronger there; and the source compares the raw bound
+/ closure-blind where the locked view normalizes an open bound to
+/ t + 1 ms, so an open lower bound at deadline - 1 admits here and
+/ rejects in the source. The Donate pre-deadline leg (the helper
+/ un-negated, strict <) and the Reclaim after-deadline leg are
+/ unstated: the arms are unreachable.
+
+/ Inexpressible legs, recorded not silenced: the global
+/ wallets-sum-equals-on-chain-ADA precondition (:336-339) needs the
+/ wallets sum plus lovelace and address views over address-filtered
+/ collections (pfindOwnInput via the ScriptInfo PSpendingScript ref
+/ :37-52 -- ScriptInfo is not a TxInfo view at all, KRD-15(6);
+/ pgetInputsByAddress / pgetOutputsByAddress :54-81 -- no
+/ sanctioned inputs/outputs/address views and no list construction;
+/ pgetLovelace :83-95 -- the first-currency-first-token lovelace
+/ projection). The Donate arm (:182-242) is unreachable wholesale:
+/ the donor identity and amount are redeemer-carried (:343-350);
+/ the single-contract-output gate (:194-196) is a length intrinsic
+/ this surface lacks (the CU-162 INTEGERS note); the continuation
+/ equality on the output datum (recipient/goal/deadline unchanged,
+/ :234-239, read via pgetOutputDatum :170-176) needs output and
+/ inline-datum views; the donor-ledger arithmetic (:214-223:
+/ filter-out-key equality, output == previous + amount) needs map
+/ reads and addition over them; and the output-ADA equation
+/ (:230-233) needs the lovelace views again. The Reclaim arm
+/ (:266-316) is unreachable wholesale: the head-of-signatories read
+/ (:280-281) is positional access this surface lacks; the wallets
+/ lookup (:282-283) has no view; the mapSize > 1 branch (:287)
+/ needs branching (KRD-07) and a length intrinsic; the zero-output
+/ full-drain gate (:316) needs the outputs collection and a length;
+/ the ADA delta (:304-305) needs subtraction over lovelace sums;
+/ and the filter-out-key ledger rebuild (:149-168, :312-313)
+/ constructs a list.
+
+/ Net acceptance relation of the pre-gap form (value-proven by the r34
+/ prefail battery; the current gap form refuses everything, so it
+/ accepts nothing): neither weaker nor stronger (the CU-011
+/ wording). The pre-gap form accepted spends the source rejects: a
+/ recipient-signed, after-deadline spend under any redeemer while
+/ the pot is below goal -- including a full drain leaving no
+/ continuing output, and a spend whose datum wallets sum disagrees
+/ with the UTxO balance. It rejected spends the source accepts:
+/ pre-deadline donor-signed Donate contributions and post-deadline
+/ donor-signed Reclaims, which here need the recipient's signature
+/ and the after-deadline gate. The combinator's required-Just datum
+/ (KRD-15(3)) matches the source's PDNothing -> perror (:371).
+
+/ CrowdfundDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ CrowdfundDatum as constrType tag 0 with the fields, in declared
+/ order: beneficiary of type PubKeyHash; goal of an arbitrary-
+/ precision integer type; deadline of type POSIXTime (the source's
+/ POSIX-millisecond clock; the Plutarch record carries it as a
+/ bare integer, CrowdfundState.hs:94); and wallets, the source
+/ datum's Map PubKeyHash Integer donor ledger, as a list of
+/ (PubKeyHash, integer) pairs (the CU-011 adjudicated
+/ list-of-pairs spelling). Only PubKeyHash and POSIXTime field
+/ spellings are attested on the locked contract: the module record
+/ owns the bare-integer and list-of-pairs spellings, and the gaps
+/ are recorded in the lane limitations (the adjudicated
+/ CU-019/CU-144 FactoryDatumV1 convention). The installed record
+/ is the mined CU-011 canonical, whose first position this unit's
+/ own record names recipient (CrowdfundState.hs:29-33) -- the
+/ same PubKeyHash slot; this artifact reads that first position by
+/ its declared name beneficiary (R1 K4 alignment; the compiled
+/ read is field 0 either way). goal and wallets are declared for
+/ datum-shape fidelity; no in-policy leg can read them (no pair
+/ projection on this surface).
+
+/ Variant record: the repo's Plinth twin
+/ src/Crowdfund/Contracts/CrowdfundPlinth.hs (same commit, sha256
+/ b2aaf52b043309f497c9f0abda5bbdd947a68a836cb252c45624a812333111b4,
+/ plinthCrowdfundScript :313-315) is the unselected side of the
+/ comparison -- the same policy in typed form. It pins the
+/ semantics this record cites: the global contractAmount ==
+/ getAdaFromInputs invariant before dispatch (:266-267), the
+/ three-way redeemer dispatch (:268-284), and the SpendingScript /
+/ Just datum narrowing (:300). Only the row-pinned Plutarch source
+/ is translated.
+
+imports:`PlutusV3`CrowdfundDatumV1;
+
+/ Pure business logic receives checked TxInfo and CrowdfundDatum
+/ values. Both guards state the Withdraw arm; no Donate or Reclaim
+/ arm exists on this surface, and the deadline is read from the
+/ datum, never written into the source, so one artifact serves
+/ every campaign.
+crowdfundLogic:{[tx;datum]
+  / Crowdfund.hs:254-256 -- the recipient signs (pmustBeSignedBy,
+  / the complete checked signatory list).
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
+  / Crowdfund.hs:257-258 -- pnot (pmustStartBeforeTimeout): the tx
+  / starts at or after the datum deadline; the source helper's
+  / negated strict < fixes the inclusive >= over the effective
+  / validity view.
+  require["too early";tx[`validity;`from]>=datum`deadline];
+  / Crowdfund.hs:259-260 -- contractAmount >= goal -- has no
+  / locked-surface form: the wallets-ledger sum has no sanctioned
+  / pair projection or reduction view (recorded gap).
+  require["contractAmount (wallets-ledger sum) meets the goal (recorded gap: no pair projection)";
+    ContractAmountMeetsGoal[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the raw context decode including the
+/ redeemer and the spent output reference the source recovers from
+/ ScriptInfo (Crowdfund.hs:363-371).
+compiledValidator:PlutusV3.spendingValidator[
+  CrowdfundDatumV1.CrowdfundDatum;
+  crowdfundLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

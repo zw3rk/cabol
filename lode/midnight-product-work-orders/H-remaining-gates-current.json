@@ -1,0 +1,523 @@
+{
+  "format": "cabol-midnight-remaining-gates-current-supplement",
+  "version": 1,
+  "date": "2026-10-04",
+  "sourceBase": "0658ea07d09765223710ef8566ba1141732f1408",
+  "capturedCompilerFileset": "dddb6be00e45ccb201c99f15bad6c17c835eb429",
+  "capturedOriginal": "72038faa75f93dec2097ceb8f50521ab790bc123",
+  "candidate": "0658ea07d09765223710ef8566ba1141732f1408",
+  "historicalRunbook": {
+    "path": "lode/midnight-product-work-orders/H-remaining-gates-runbook.json",
+    "sha256": "158dff79580bea6ef676f73eaf76d9f07bbfd2f83df883b2ed15751bb6ec2b6b",
+    "scope": "Retained original cd9/488 scheduling snapshot with15C07/78acceptance. This supplement supplies current scheduling; no retroactive scope/count edits."
+  },
+  "passed": {
+    "nativeInstalledOfflineSdkReplayDevnet": "Current065/1bg/vi0: native build, installed11, offline12, SDK6, replay18/3realverifiedproofs, devnet42/5confirmedtransactions/9reads/3observations PASS. Exact current receipts retained; independent actualdevnet ACCEPT16b62dc7d.",
+    "acceptance": {
+      "methods": 81,
+      "scope": "Atcaptured770; unchanged fixtures/semantics. Future final Make source changes require affected validation; no automatic requalification."
+    },
+    "nodeAggregate": {
+      "tests": 195,
+      "scope": "Historical770 exact195 tests; unchanged runtime/source/loader/fixture/recipe inputs verified by audit3dba. Carry at exactvi0 closure; no fresh runtime195/native rebuild solely for docs/timer/helper changes."
+    },
+    "sourceC07": 17,
+    "sourceOX": 10,
+    "schema": 30
+  },
+  "pendingSerial": [],
+  "rules": [
+    "Only one heavyweight invocation, Make/Dune-j1, OUNIT_RUNNERsequential; fresh below40 five-minute preflight before log/process. Never stop unrelated processes.",
+    "Bound each heavy gate900+30 while retaining existing tighter inner180/900 bounds; timeout is inconclusive, nonzero stops dependent gates. Preserve new raw log each attempt and exact current source.",
+    "Use reviewed public environment wrapper for Dune, not inherited ambient private variables or the old env-i pattern that loses Nix link flags/roles. No existing assertion/fixture correction.",
+    "Candidate update only after owned job terminal and cleantrackedstate; preserve old compiler symlink/proofs/live records, no push.",
+    "Independent property/replay phase ran after verified CLI diagnostic reproduction; its pure schema/file consumers have no dependency on a successful legacy board proof path. CLI/unlowered corrections remain unqualified until reviewed, explicitly approved and executed."
+  ],
+  "wallet": {
+    "status": "preprod-all-three-sync-incomplete-funding-unverified",
+    "acceptedHelperMeasurement": "271rows78pairs,Make2/188.355s,helper share99.9606%shielded99.9526%DUST; no rootcause/improvementclaim",
+    "next": "PUBLICnativecapability2 PASS/ACCEPT206c8 APIschemaonly; optionalproductionprofiling/overhead/live unqualified. Allthree-readiness/fundingstillunverified. Changedmock/Make qualifiedatcandidate66.",
+    "liveSequenceAfterReadiness": [
+      "preprod offline",
+      "preprod mandatory SDK",
+      "preprod local proofs",
+      "preprod live smoke"
+    ],
+    "fourStreamObservation": "H-wallet-replay-first-numeric-observation.json:260rows58matchedsamples57adjacentintervals/lane; no terminalrows or completedwalletgate"
+  },
+  "closeout": [
+    "Required core implementation, source/install/proof/devnet/documentation reviews and original integration complete at exact qualified scopes. No source/Make/test/assertion changes in closeout metadata.",
+    "Preprod/mainnet/visual qualification remains conditional and unqualified. Wallet profiling is optional. No push."
+  ],
+  "currentSourceExecutionHead": "0658ea07d09765223710ef8566ba1141732f1408",
+  "latestSourceIntegration": {
+    "merge": "3ffb48abbacccfbea7971b4ba0a7125098249a0a",
+    "capture": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "qualification": "Actual complete controller/original union accepted4c17118a7; docs/17guard acceptede0b36c60f. Original branch safely fast-forwarded953bf4984 with clean tracked/index, four unknowns preserved, exact protected inputs and no push."
+  },
+  "pendingCombinedSourceGates": [],
+  "previousScheduleIdentifiers": {
+    "sourceBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
+    "capturedCompilerFileset": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "currentSourceExecutionHead": "9f92b53b97154e348a1a6a6f877d663a9d552211"
+  },
+  "currentAudit": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+  "qualifiedEarlierSourceGates": {
+    "test-midnight-product-ocaml": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-ocaml-04b-qualification.json"
+    },
+    "test-midnight-product-compatibility": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-compatibility-04b-qualification.json"
+    },
+    "test-property-midnight": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-property-midnight-04b-qualification.json"
+    },
+    "test-midnight-cli-tokens": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-cli-tokens-9f9-qualification.json"
+    }
+  },
+  "optionalSeparateGates": [
+    "H-wallet-allocation-runtime-capability-execution.json"
+  ],
+  "requiredFocusedExecutionGrants": [
+    "H-current-focused-make-execution.json"
+  ],
+  "requiredFocusedExecutionQualification": "candidate66 actualphaseCLI5/allocation19/affectedNode53/MakePython6 PASS, groupsabsent, H-current-focused-make-first-qualification.json",
+  "currentPerformanceInvestigation": "Matched local C-provider SHA/summary accepted55fede531; final source/native/byte/link/digest installed checks PASS. All33artifactbytes equal. Compile reduction remains unattributed; no extra diagnostic gate required.",
+  "finalComposition": "Candidate 0658ea07d qualification and controller integration are complete at their recorded scopes. The installed-product local-devnet workflow passed; installed-product preprod wallet sync/funding remains incomplete. This product-workflow record does not subsume the earlier native G5 public-preprod deployment. Current CABOL map-emission work is tracked in lode/MIDNIGHT_NEXT.md.",
+  "currentProviderQualification": {
+    "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "evidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+    "binaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "actualIndependentReview": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "scope": "Both providers passed native/byte all-seven-API and file characterization; both unchanged SHA suites passed3/3; actual C native/byte/production links and exact binary verified. No optimization or final composed-source claim.",
+    "candidateCompilerBytes": 17207272,
+    "candidateCompilerSha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8",
+    "warmupGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-warmup.json",
+    "warmupDriver": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/warmup-driver.py",
+    "warmupDriverBytes": 8779,
+    "warmupDriverSha256": "b3f09d63acb60158b4e3c6b952d80e8a5fa11f8491690974d9429eb8fe0049ef",
+    "warmupExecutor": "Completed by sole executor: 276.970999s, child1 legacy fail-closed, 220 rows, full33 byte identity plus stdout/non-timingstderr equal. Owned44226 independently absent before parsing. Exact raw preserved5add91e48. No performance or compiler success claim.",
+    "warmupRequiredChecks": "After terminal and independent group absence, require220 valid timing rows,33 artifacts, full byte equality with preserved original33, exact stdout and non-timing stderr. Warmup is ineligible for settled timing comparison.",
+    "preparedMeasuredDriver": {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/measured-driver.py",
+      "bytes": 10266,
+      "sha256": "c20d5ce1ac59939290170a207e0b63bb4ddc46069046a7544ea0dd549aeeabb6",
+      "status": "Independent static ACCEPT0cfe; released exact execution grant4cb. AuthorHEAD0128 frozen; fresh load5 below40 before approved warmup rename and new measured logs/process.",
+      "precondition": "Preserve successful verified C warmup full33 by authorized rename canonical-output to candidate-warmup-artifacts. Never alter baseline-artifacts. Driver expects preserved warmup33/220 and raw records, both prior groups absent, same canonical output absent before measured run."
+    },
+    "next": "Final source/all21/installed-common/native and freshinstalled/offline/SDK/proof/devnet passed. Documentation/evidence/original integration closeout remains.",
+    "warmupComparisonEligible": false,
+    "measuredGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-measured.json",
+    "measuredReview": "55fede531",
+    "sourceIntegration": [
+      "ab2daef98",
+      "4159ac374"
+    ]
+  },
+  "approvedDatumTestConfiguration": {
+    "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
+    "userApproval": "Approve the two module declarations",
+    "commit": "ea141030d",
+    "change": "Only two explicit module declarations; no assertions/source changes. Final source datum19/schemahook12 passed, independent ACCEPT96750d87e.",
+    "doNotAskAgain": true
+  },
+  "preparedFinalQualificationOrder": [
+    "Freeze final composed source after accepted measured C-provider result; preserve originalb7 and approved test declarations.",
+    "One bounded -j1 source build with disabled Dune config/cache: current compiler, NEW digest native/byte, unchanged SHA, existing C07/OX-D03 and both shared datum tests.",
+    "Run NEW canonical digest Make target and existing shared datum tests; verify approved Dune fix without changing assertions.",
+    "Run affected source/product/compatibility/CLI-token/property/schema/walkthrough gates once, with exact source pins. Use token gate prebuild for unchanged all21/fuel512 sourceguard under900+30; no timeout/corpus weakening.",
+    "Qualify installed common consumer native/byte linkage for global provider selection using existing driver; no hypothetical platform claim.",
+    "Build one new final native compiler and bind unchanged runtimevi0. Fresh offline12, SDK6, replay18/3proofs, devnet42 with current bundles; retain unchanged runtime195 scope.",
+    "Conditional separately authorized ready/funded preprod full-plan smoke. Mainnet/visual claims remain unqualified until their conditions are met.",
+    "Reconcile exact evidence, obtain independent final review and safely integrate after original metadata/overlap recheck. Preserve all unknown untracked contents and do not push."
+  ],
+  "approvedInstalledTestCorrection": {
+    "commit": "7c0f25f08",
+    "approval": "Approve the three-line correction",
+    "assertionsOtherwiseUnchanged": true
+  },
+  "firstSourceBatchControls": "c0dd092b39b4752aecd6208e648d5ab5d674337f: static ACCEPT only, requires exact frozen HEAD/pins and fresh admission.",
+  "approvedInstalledSerialBuildCorrection": {
+    "approval": "Approve the one-line scheduling correction",
+    "commit": "81a7d6131",
+    "scope": "Only dune build -j1 @install; existing assertions,300/600/900 bounds and cleanup unchanged. Applied and executed; build completed before separate stale printer consumer failure."
+  },
+  "finalComposedSourceQualification": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+    "head": "0658ea07d09765223710ef8566ba1141732f1408",
+    "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
+    "sourceProviderCandidateIntegrated": true,
+    "status": "source-affected-all21-installed-native-offline-sdk-replay-devnet-pass",
+    "originalChangedPathsPreservedOutsideOverlap": 461,
+    "controllerChangedPathsPreservedOutsideOverlap": 514,
+    "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
+    "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
+    "pending": "No required core implementation or integration work remains. Preprod/mainnet/visual qualification remains conditional and unqualified.",
+    "controllerIntegration": "fe0320086",
+    "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
+    "pendingTestConfigurationApproval": {
+      "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
+      "status": "Approved exact two-line change appliedea141030d; final source datum19/schemahook12 gates passed. Assertions and source unchanged.",
+      "finding": "Two existing test/family_datums Dune stanzas each claim both local modules. The independently accepted proposal explicitly assigns one module per stanza and preserves all tests and assertions.",
+      "source": "Original commit 5fa347b169e585573c3a686cfb81f1a1da574fa3; preserved by composition, not introduced by conflict resolution.",
+      "appliedCommit": "ea141030d"
+    },
+    "firstBatchControlsReview": "c0dd092b39b4752aecd6208e648d5ab5d674337f",
+    "firstSourceQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-source-first-qualification.json",
+    "firstSourceActualReview": "96750d87ee99fe18612975e7daa5858704a85210",
+    "firstSourceObserved": {
+      "OUnit": 61,
+      "digestModes": 2
+    },
+    "configuredQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-configured-first-qualification.json",
+    "affectedSourceObserved": {
+      "phaseChecks": 4,
+      "phaseCliPython": 5,
+      "productOUnit": 60,
+      "productPython": 2,
+      "compatibilitySelected": 41,
+      "compatibilityDeselected": 718,
+      "compatibilityForcedOUnit": 73,
+      "cliLegs": 6,
+      "propertyExactReplay": [
+        120,
+        18,
+        122
+      ],
+      "schemaNode": 30,
+      "walkthroughPython": 17
+    },
+    "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification.",
+    "affectedActualReview": "be563d69f: eight passing source scopes/evidence integrity ACCEPT; incomplete overallrequiredgates REVISE."
+  },
+  "latestConfiguredBatch": {
+    "allFiveGroupsIndependentlyAbsentBeforeParse": true,
+    "all26PublicPinsMatchedAtTerminal": true,
+    "sourceTrackedClean": true,
+    "cliLegs": 6,
+    "propertyExactReplayCounts": [
+      120,
+      18,
+      122
+    ],
+    "propertyInvalidSkippedUnsupported": [
+      0,
+      0,
+      0
+    ],
+    "propertyPhases": 9,
+    "nodeSchemaPass": 30,
+    "pythonWalkthroughPass": 17,
+    "installedCommon": {
+      "status": "failed",
+      "exitCode": 2,
+      "stage": "external-bytecode-consumer-compile",
+      "diagnostic": "Error: Unbound module \"Cabol_common.Ast_printer\"",
+      "notReached": [
+        "bytecode-run",
+        "native-compile-and-run",
+        "missing-provider-control"
+      ]
+    },
+    "all21": "not-attempted",
+    "compilerAtTerminal": {
+      "path": "_build/default/src/cabol.exe",
+      "bytes": 17563992,
+      "sha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a"
+    },
+    "scope": "Only four completed passing source gates. Installed-common failure preserved; all21/nativeNix/current-installed/proof/live/readiness remain unqualified.",
+    "historicalScope": "Earlier configured firstbatch/source130 failure retained; correctedinstalled-common andall21 later passed at their final* records. This object is historical."
+  },
+  "measuredCompilePhaseAnalysis": "a9216ae93 / H-measured-compile-phase-analysis.json:303.904250s measured direct scopes/0.727992s remainder; compile reduction remains unattributed, optional diagnostic conditional on actual failure.",
+  "finalUnloweredExecution": {
+    "status": "pass",
+    "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "grant": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
+    "releaseCommit": "b68580d86",
+    "session": 51270,
+    "ownedPid": 11968,
+    "startedUtc": "2026-10-04T09:07:47.137291+00:00",
+    "fiveMinuteLoad": 7.97509765625,
+    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads.",
+    "seconds": 498.811813,
+    "ownedGroupIndependentlyAbsent": true,
+    "sourceInvocations": 21,
+    "freshIrArtifacts": 21,
+    "observedCompileExitCodes": {
+      "1": 21
+    },
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-qualification.json",
+    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim.",
+    "actualReview": "7b00e6437"
+  },
+  "finalAffectedActualReview": "be563d69f: eight passing source scopes/evidence integrity ACCEPT; incomplete overallrequiredgates REVISE.",
+  "preparedFinalInstalledPlan": {
+    "commit": "c8b5c712d",
+    "path": "lode/midnight-product-work-orders/H-final-installed-execution-plan.json",
+    "status": "static-accepted-1cf096af0-all-five-stages-executed-pass",
+    "scope": "One finalnativecompiler and freshinstalled11/offline12/SDK6/replay18/devnet42; unchangedvi0runtime; no receiptpromotion."
+  },
+  "finalInstalledCommonExecution": {
+    "status": "pass",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-installed-common-source-execution.json",
+    "approvedCorrection": "0658ea07d",
+    "limits": "600Make/300commands/900+30outer/940controller; all assertions and cleanup retained.",
+    "seconds": 290.777049,
+    "ownedGroupIndependentlyAbsent": true,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-installed-common-second-qualification.json",
+    "bytecode": "passed",
+    "native": "passed",
+    "missingProviderNegativeExit": 2,
+    "scope": "Installed sharedlibrary externalclient guard; no productnativecompiler/proof/livequalification.",
+    "actualReview": "46817c6a6"
+  },
+  "finalNativeExecution": {
+    "status": "pass",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-native-source-execution.json",
+    "scope": "One final nativecompiler build only; expected912derivation, unchangedruntimevi0, no installedprooflivepromotion.",
+    "seconds": 192.262795,
+    "ownedPid": 12527,
+    "ownedGroupIndependentlyAbsent": true,
+    "actualDerivation": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "actualOutput": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-native-130-first-qualification.json",
+    "actualReview": "9d785d643"
+  },
+  "approvedInstalledPrinterTestCorrection": {
+    "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
+    "proposalCommit": "24628de14",
+    "independentReview": "be563d69f",
+    "status": "applied-and-gate-passed",
+    "scope": "Only remove orphan ast_printer interface guard and replace removedstub reference with live Ast_pp.show_contract; existingmodulecoverage/digest/native/byte/negativechecks/600/300 bounds otherwise unchanged.",
+    "reason": "Intentional historicdd427 stubremoval; originaldefectplan explicitly required consumer update. No sourcefix justified.",
+    "approval": "Approve the two-line printer correction",
+    "appliedCommit": "0658ea07d09765223710ef8566ba1141732f1408",
+    "afterSha256": "808f674cb537403be01b92a4b00ffc96a6c8c65db666fb8eaefede2798c901c7",
+    "doNotAskAgain": true
+  },
+  "finalInstalledWorkflowExecution": {
+    "status": "pass",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-installed-offline-replay-execution.json",
+    "stages": [
+      "installed11-offline12",
+      "SDK6",
+      "replay18-threeproofs"
+    ],
+    "currentCli": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "scope": "Current1bg compiler/vi0 runtime freshinstalled/offline/SDK/local3proofs qualified. No chain/preprod/mainnet/readiness.",
+    "session": 72524,
+    "ownedPids": [
+      60871,
+      62334,
+      62488
+    ],
+    "allGroupsIndependentlyAbsent": true,
+    "runtimeTests": 11,
+    "offlineSteps": 12,
+    "sdkTests": 6,
+    "sdkFailedSkipped": [
+      0,
+      0
+    ],
+    "replaySteps": 18,
+    "realVerifiedProofs": 3,
+    "transactions": 0,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-qualification.json",
+    "packages": {
+      "board": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+      "scalar": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067"
+    },
+    "actualReview": "9d785d643"
+  },
+  "finalDevnetExecution": {
+    "status": "pass",
+    "grant": "lode/midnight-product-work-orders/H-final-devnet-execution.json",
+    "scope": "Existinglocaldevnet42step workflow only/current1bg/fresh matchingoffline/replay; no mainnet/preprod.",
+    "staticIndependentReview": "gpt-6-astra xhigh native/offlineactualreviewer ACCEPT controls",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "session": 45098,
+    "ownedPid": 12867,
+    "startedUtc": "2026-10-04T09:45:52.375300+00:00",
+    "fiveMinuteLoad": 5.859375,
+    "limits": "Unchangedexisting42step workflow/900+30outer/940controller; no live log/private/binary reads.",
+    "seconds": 143.31683,
+    "steps": 42,
+    "confirmedTransactions": 5,
+    "reads": 9,
+    "laterObservations": 3,
+    "ownedGroupIndependentlyAbsent": true,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-qualification.json",
+    "rawReportSha256": "891ba3cb782068d35607f51dfa01a23884e3b20a8eed2a58a7efaf1b98fb031c",
+    "actualReview": "16b62dc7ddcae5013084380d2396ff69b484cb16"
+  },
+  "historicalScheduleAt66": {
+    "sourceBase": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "capturedCompilerFileset": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "candidate": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "latestSourceIntegration": {
+      "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
+      "capture": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+      "phaseSource": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+      "qualification": "Reviewed fullb5 capture plus both accepted timer slices integrated. Combined123a productOCaml46/phase4 PASS, fb14 primary/independent actualCLI5 PASS. New full21/install/composition/affected compiler gates pending at stablecandidate."
+    },
+    "currentPerformanceInvestigation": "Matched settled C-provider local SHA/summary ACCEPT55fede531; fresh composed source61OUnit+2digest PASS/ACCEPT967. Existing installed-common consumer fails at intentionally removed historic Ast_printer stub reference; no final installed/all21/current compiler proof/live qualification.",
+    "finalComposition": "8a1a5fc611bee6264cdc7af05a31e770bbe40fae staticACCEPTd000 and integratedfe032; preserves b7bf original newCPS/familydatum plus FE work, commentonly overlap. Finalcompilerfreeze aftervalidated Cprovider; no sourcegatesororiginalupdate yet.",
+    "finalComposedSourceQualification": {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+      "head": "130c839348d8bff1dd97a79fced30b4c258b095f",
+      "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+      "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
+      "sourceProviderCandidateIntegrated": true,
+      "status": "first-source-pass-affected-source-pass-installed-common-failed",
+      "originalChangedPathsPreservedOutsideOverlap": 461,
+      "controllerChangedPathsPreservedOutsideOverlap": 514,
+      "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
+      "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
+      "pending": "Resolve verified installed-consumer mismatch; full unchanged21/fuel512 guard, nativeNix compiler/current installed/offline/SDK/proof/devnet, final exact review/integration. Conditional preprod readiness remains incomplete.",
+      "controllerIntegration": "fe0320086",
+      "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
+      "pendingTestConfigurationApproval": {
+        "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
+        "status": "User explicitly approved both module declarations; exact two-line patch applied and committed. Assertions and source files unchanged. Actual test execution remains pending at final source.",
+        "finding": "Two existing test/family_datums Dune stanzas each claim both local modules. The independently accepted proposal explicitly assigns one module per stanza and preserves all tests and assertions.",
+        "source": "Original commit 5fa347b169e585573c3a686cfb81f1a1da574fa3; preserved by composition, not introduced by conflict resolution.",
+        "appliedCommit": "ea141030d"
+      },
+      "firstBatchControlsReview": "c0dd092b39b4752aecd6208e648d5ab5d674337f",
+      "firstSourceQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-source-first-qualification.json",
+      "firstSourceActualReview": "96750d87ee99fe18612975e7daa5858704a85210",
+      "firstSourceObserved": {
+        "OUnit": 61,
+        "digestModes": 2
+      },
+      "configuredQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-configured-first-qualification.json",
+      "affectedSourceObserved": {
+        "phaseChecks": 4,
+        "phaseCliPython": 5,
+        "productOUnit": 60,
+        "productPython": 2,
+        "compatibilitySelected": 41,
+        "compatibilityDeselected": 718,
+        "compatibilityForcedOUnit": 73,
+        "cliLegs": 6,
+        "propertyExactReplay": [
+          120,
+          18,
+          122
+        ],
+        "schemaNode": 30,
+        "walkthroughPython": 17
+      },
+      "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification."
+    },
+    "latestConfiguredBatch": {
+      "allFiveGroupsIndependentlyAbsentBeforeParse": true,
+      "all26PublicPinsMatchedAtTerminal": true,
+      "sourceTrackedClean": true,
+      "cliLegs": 6,
+      "propertyExactReplayCounts": [
+        120,
+        18,
+        122
+      ],
+      "propertyInvalidSkippedUnsupported": [
+        0,
+        0,
+        0
+      ],
+      "propertyPhases": 9,
+      "nodeSchemaPass": 30,
+      "pythonWalkthroughPass": 17,
+      "installedCommon": {
+        "status": "failed",
+        "exitCode": 2,
+        "stage": "external-bytecode-consumer-compile",
+        "diagnostic": "Error: Unbound module \"Cabol_common.Ast_printer\"",
+        "notReached": [
+          "bytecode-run",
+          "native-compile-and-run",
+          "missing-provider-control"
+        ]
+      },
+      "all21": "not-attempted",
+      "compilerAtTerminal": {
+        "path": "_build/default/src/cabol.exe",
+        "bytes": 17563992,
+        "sha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a"
+      },
+      "scope": "Only four completed passing source gates. Installed-common failure preserved; all21/nativeNix/current-installed/proof/live/readiness remain unqualified.",
+      "historicalScope": "Earlier configured firstbatch/source130 failure retained; correctedinstalled-common andall21 later passed at their final* records. This object is historical."
+    }
+  },
+  "conditionalSeparateQualification": [
+    "ready-funded-preprod-matching-prerequisites-and-separately-authorized-smoke",
+    "mainnet-compatible-profile-and-separately-authorized-smoke",
+    "desktop-mobile-visual-QA-when-authorized-preview-available"
+  ],
+  "finalWalkthroughDocExecution": {
+    "status": "pass",
+    "sourceHead": "66c64844c844226289fc7c84ecda3d477c659a52",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-walkthrough-doc-first-qualification.json",
+    "methods": 17,
+    "seconds": 0.397421,
+    "ownedGroupIndependentlyAbsentBeforeRootParse": true,
+    "sourceCompilerSha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a",
+    "allEightPublicPinsMatch": true,
+    "files": {
+      "H-final-walkthrough-doc-first-walkthrough.stdout": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "H-final-walkthrough-doc-first-walkthrough.stderr": {
+        "bytes": 116,
+        "sha256": "14075c2cbaea5efba45bc928f7d82eeae12eb156d3e599270dbd539c17227cd9"
+      },
+      "H-final-walkthrough-doc-first-qualification.json": {
+        "bytes": 2401,
+        "sha256": "40ab568fa343285ba8fcf50d7893109a8c3f08abda9e33393b21ceaccc945a32"
+      }
+    },
+    "scope": "Existing walkthrough/static/compiler-backed listing guard only; no recipe execution, compiler rebuild, chain, proof, private inputs, or rendered visual claim.",
+    "actualReview": "e0b36c60f882665a70c6e820cb3d3f6d35335216"
+  },
+  "finalDocumentationReview": {
+    "status": "ACCEPT",
+    "commit": "e0b36c60f882665a70c6e820cb3d3f6d35335216",
+    "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-WALKTHROUGH-CLOSEOUT-2.json",
+    "scope": "Current documentation plus preserved17-method guard evidence only; no new recipe/visual/preprod/mainnet claim."
+  },
+  "status": "core-workflow-implemented-qualified-local-devnet-integrated",
+  "originalIntegration": {
+    "status": "pass",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol",
+    "branch": "integration/corpus-idiomatic-translation-20260917",
+    "headBefore": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "headAfter": "953bf498435f26fa5576f35821ff39c70e4f457a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-original-fast-forward-qualification.json",
+    "trackedIndexClean": true,
+    "unknownNamesPreserved": 4,
+    "protectedInputsUnchanged": true,
+    "push": false,
+    "scope": "Actual reviewed original-checkout fast-forward. Follow-up closure metadata does not change tested production inputs."
+  },
+  "currentNativeContinuation": {
+    "handoff": "lode/MIDNIGHT_NEXT.md",
+    "nativeG4": "lode/critical-review/midnight-direct-fullcycle-2026-10-01/EVIDENCE.md",
+    "nativeG5": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/EVIDENCE.md",
+    "mreWorkOrder": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md",
+    "status": "M1/M2a/M2b and testable M3 landed; Rust preimage transcript extension, cell-binding investigation, asymmetric-key capture, wide-value builder check, M4 and M5 remain; DATA identity/transcript remains open."
+  }
+}

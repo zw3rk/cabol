@@ -1,0 +1,44 @@
+{
+  "format": "cabol-midnight-controller-characterization",
+  "version": 1,
+  "date": "2026-10-04",
+  "sourcePin": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "purpose": "Validate wholecompiler timer off/on artifact, stdout, non-timing stderr and exit identity on a tiny public offline fixture, then obtain an actual inclusive elapsed split for the known slow public legacy dynamic-if source. No optimization until measured evidence.",
+  "prerequisites": [
+    "Accepted phase instrumentation8a/independent4tests.",
+    "Accepted complete registrationfixture4801/independent33tests and exact mergeunion.",
+    "Actual combined source backend build/typecheck and bounded productOCaml gate terminal before this serial gate.",
+    "Fresh five-minute load below40, clean exact source pin, no other owned heavy job."
+  ],
+  "compiler": "_build/default/src/cabol.exe",
+  "route": [
+    "compile",
+    "--midnight-summary-json",
+    "-o",
+    "<fresh-public-output>",
+    "<public-source>"
+  ],
+  "environment": "Public wrapper scrubs all ambient profile/seed/private/tool variables. Enabled run sets only CABOL_MIDNIGHT_PHASE_TIMINGS=1 after scrub; off run leaves it unset. No SDK/wallet/prover/network operation.",
+  "smallPairedCharacterization": {
+    "source": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+    "offThenOn": true,
+    "outputHandling": "Use the same canonical output path for both fresh invocations; after the off invocation atomically rename its task-owned public output aside. Preserve both complete trees and compare all relative files, bytes/SHA256, stdout and stderr with only exact fixed numeric timing rows removed. No baseline overwrite/deletion.",
+    "required": "Both expected unconfigured proof-gate exit1; fresh nonemptyIR; exact artifacts/diagnostics/stdout/exit identity; off no timing rows and on fixed finite nonnegative timing rows. If any discrepancy stop dependent big measurement, preserve evidence."
+  },
+  "measuredLegacySource": "examples/midnight/r7_dyn_if_defer.cabol",
+  "measurement": {
+    "timeoutSeconds": 900,
+    "killGraceSeconds": 30,
+    "controllerSeconds": 940,
+    "loadThreshold": 40,
+    "rootClock": "Existing instrument uses nonmonotonic gettimeofday; controllermonotonic walltime supplies independent total. No CPU claim; clock-adjustment/contention/disturbed/timeout runs remain limited/inconclusive.",
+    "interpretation": "Inclusive scopes; count repeated labels independently in serial order. Do not sum parents with children. An .ok record means OCaml returned, not compiler/trust/proof success. No scope completion guaranteed on kill.",
+    "preservation": "New exclusive0600 public stdout/stderr/log/qualification paths, exact source/compiler digest and argv, all artifacts kept. No private data may be read/hash/copied."
+  },
+  "restrictions": [
+    "No changes to source semantics, audit artifact set,512unrollbound,digestalgorithms,crypto,tests,goldens or timeouts.",
+    "No heap changes, profile/wallet startup, SDK/proof services, privateprofiles/seeds/native stderr/rawwalletcaptures/cache content, or unrelated process signals.",
+    "This work order does not grant a compiler optimization or root-cause conclusion; any measured fix needs bounded isolated authoring and fresh nonauthor review."
+  ]
+}

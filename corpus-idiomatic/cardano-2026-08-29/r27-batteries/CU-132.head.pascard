@@ -1,0 +1,191 @@
+(**
+   unit-id: CU-132-cardano-options-catalyst-milestone
+   corpus-row: CC-0132
+   source-repo: geniusyield/cardano-options-catalyst-m2
+   source-commit: 5becc49909e32187a59f883ccde5e55d1fd388a5
+   source-path: aiken/options/validators/option.ak
+   source-sha256: fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b
+   license: Apache-2.0
+   purpose: spending/minting
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0132-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Cardano options Catalyst milestone (GeniusYield, Aiken; dual-validator
+   file) under the locked PasCard surface, spending purpose rendered,
+   shell 2 of style-guide PAS-17 (params before purpose, no era clause;
+   the CU-048/CU-055 shape) with the FC05 case dispatch. The pinned file
+   defines TWO validators: option_spend(nft_policy_id, fee_config_nft)
+   (option.ak:131-333, spending - governs Execute / Retrieve /
+   CancelEarly, :5, :125-130) and option_mint(nft_policy_id, spend_hash)
+   (option.ak:351-429, minting - governs option-token minting/burning,
+   :6, :344-350). Row subject: this single-artifact lane (I-6 rules out
+   the FC01/FC05 role-named sibling split, PAS-01) renders option_spend -
+   the file's first validator and the hub whose script hash option_mint
+   takes as a hard-coded parameter to derive the deposit address
+   (:349-351, :364-369; the CU-055 hub wording); option_mint is the
+   disclosed dropped subject (the CU-055 dual-purpose wording) whose
+   whole body sits below the surface even in the source (burn always
+   allowed :360-362; consumed-input test :380-382; unique deposit output
+   at a constructed Script-credential no-staking address :364-369,
+   :384-386; other-output inline-datum decode :388-396; NFT presence and
+   deposit sufficiency over min-ADA-subtracted values :398-411; positive
+   token-name quantity :413-414 - output scans, Value operations, Option
+   lookups, address construction: PAS-15(6)/(8)/(10)/(11)/(12)).
+
+   Source policy of the rendered subject, per redeemer (OptionRedeemer,
+   types.ak:58-65, sibling file cited for ABI facts only). Execute
+   (:168-264) demands the validity window inside [start, end] via
+   valid_from_at_least && valid_until_at_most (:55-68, :172-177), exactly
+   -amount option tokens burnt (:179-181), the derived NFT retained in
+   the single continuing deposit output at the own address
+   (:70-76, :152-162, :183-184), an unchanged inline datum (:186-194),
+   deposit taken <= amount with ADA taken only when a side is the ADA
+   sentinel (:196-212), payment >= price*amount by cross-multiplication
+   (:214-222), and, unless fee_config_nft is the ADA sentinel
+   (:32-35, :224-227), a fee-config reference input whose numerator<=0
+   short-circuits or whose fee = payment*numerator/denominator is paid
+   to fee_address (:229-253). Retrieve (:269-296) demands the NFT burnt
+   (:270-271), the seller's signature (:272-273), the validity lower
+   bound at or after end (:275-276), and an output paid to the seller's
+   key credential (:278-288). CancelEarly (:301-326) demands the
+   seller's signature (:302), the upper bound strictly before
+   cancel_cutoff (:304-305), all remaining deposit (lovelace minus
+   option_min_ada when the deposit is ADA, :29-30, :307-313) minted back
+   burnt (:314-315), and the NFT burnt (:317-318).
+
+   Expressed subset (PAS-19(a) faithful legs first): Execute keeps the
+   inclusive lower-bound leg as StartsAtOrAfter(Datum.start); Retrieve
+   keeps the seller signature as SignedBy(Datum.sellerKey) (the CU-112
+   extra_signatories mapping) and the inclusive lower-bound leg as
+   StartsAtOrAfter(Datum.endAt); CancelEarly keeps the seller signature.
+   Time fences follow the helper-boundary law (PAS-16): the source's own
+   helper valid_from_at_least is a literal Finite(lb) -> lb >= t
+   (:55-60) - inclusive, no vodka-style open-bound normalization - so
+   the >= family StartsAtOrAfter is spelled, not StartsAfter; the code
+   decides over the types.ak:62 "after end has passed" comment. Every
+   other conjunct of every branch is a recorded capability gap: the
+   mint-quantity reads (assets.quantity_of over tx.mint, :179-181,
+   :270-271, :314-315, :317-318 - no mint accessor may be invented,
+   PAS-11; Value operations, PAS-15(12)) with their ==/-amount,
+   ==-remaining_deposit and ==-1 equality/negation/arithmetic forms
+   (only >= is evidenced, PAS-15(11)); the continuing-output and
+   fee_output scans (find_deposit :70-76, funds_to_seller :278-288, the
+   fee fold :238-249, reference-input scan :229-230 - PAS-15(6));
+   find_fee_config's Option return and inline-datum decode (:78-98,
+   :186-194, :391-395 - PAS-15(8), (3)); the AssetClass/PolicyId/
+   OutputReference/Rational/Address vocabulary (:152-156, :196-211 -
+   no such field types, PAS-15(10)); the payment cross-multiplication
+   (:214-222) and the cancel_cutoff - 1 arithmetic (:304-305) - and the
+   upper-bound family valid_until_at_most itself (ub <= t, :62-68) has
+   NO form in any register (grep census over all 12 FC examples + every
+   accepted corpus artifact this session: only StartsAfter and
+   StartsAtOrAfter exist) - recorded as a NEW numbered gap alongside
+   PAS-15(11); ValuePaidToAtLeast is deliberately NOT substituted for
+   funds_to_seller, which pins no amount (the CU-104 don't-fabricate
+   reasoning). So Execute carries one leg, Retrieve two, CancelEarly
+   one; each kept require is a source conjunct, none is tightened.
+
+   Datum ABI: the 9-field OptionDatum (types.ak:31-52) flattens to the
+   four surface-typed fields in source relative order - start (field 2),
+   end (field 3, renamed endAt: end is a keyword on this Pascal-shaped
+   surface), cancel_cutoff (field 4, camelCase cancelCutoff, declared
+   unread: its only reader is the dropped cutoff leg, the CU-041
+   unread-field convention), seller_key (field 8, ByteArray
+   verification-key hash coarsened to PaymentKeyHash, the CU-041/CU-048
+   nominal mapping). ref/token/deposit/payment/price have no field
+   types (PAS-15(10)) and are not declared; against the byte-exact
+   source wire schema no datum decodes, so the acceptance relation is
+   stated on the artifact's re-spelled ABI, where start/endAt/
+   cancelCutoff/sellerKey read at fields 0/1/2/3 and a source-shaped
+   9-field datum fails the decode. expect Some(d) = datum_opt (:138)
+   becomes the spending Datum binding (a missing or malformed datum
+   rejects at the binding, the CU-112 reading) and else(_) { fail }
+   (:330-332) becomes the structural purpose clause (the CU-104
+   reading).
+
+   Redeemer ABI preserved in source declaration order (PAS-18,
+   types.ak:58-65): Execute = Constr 0, Retrieve = Constr 1, CancelEarly
+   = Constr 2; Execute's amount: Int payload has no form (PAS-15(3))
+   and the constructors stay bare (the CU-047 wording), so a source
+   Execute(amount) tx binds the Execute policy with the payload
+   unobserved.
+
+   Parameters and constants, recorded not relocated or instantiated (the
+   CU-048/CU-104 precedent - every consuming leg is a dropped leg, no
+   policy-id literal is fabricated, and a PaymentKeyHash placeholder
+   would be the wrong shape for a 64-hex policy id): option_spend's
+   nft_policy_id (derives the NFT asset class, :128, :152-156) and
+   fee_config_nft (:129, :224-227); option_mint's nft_policy_id and
+   spend_hash (:346-350) belong to the dropped subject;
+   option_min_ada = 3_000_000 (:29-30) and the empty-bytearray ADA
+   sentinels ada_policy_id/ada_asset_name (:32-35, ByteArray has no
+   surface form) whose is_ada tests (:206-211, :335-338) are dropped
+   legs. The helper has_required_sigs (:100-119) is dead code - neither
+   validator calls it (the fee-config signatories are never checked on
+   this path) - and is recorded, not translated. expected_token_name =
+   sha2_256(output_index_byte || transaction_id) (:41-47) feeds only
+   dropped asset-class identity tests and has no surface form (hash
+   over an output reference, not a redeemer payload; PAS-13 bounds
+   Redeemer.Sha256 to payload checks).
+
+   Net acceptance relation vs the source option_spend, on the artifact's
+   re-spelled ABI: strictly weaker on every branch - Execute accepts
+   every source-valid execution (which satisfies lb >= start) plus
+   executions violating any dropped conjunct; Retrieve accepts every
+   source-valid retrieval plus missing-NFT-burn or
+   no-seller-output txs signed by the seller; CancelEarly accepts any
+   seller-signed tx regardless of cutoff or burns. No compensating
+   strengthening exists on this surface. The dropped minting purpose is
+   preserved in this header only, never swapped (PAS-03). Trace/error
+   strings ("expected exactly one deposit output" :74, "fee config not
+   in reference inputs" :231) are dropped: a failed require aborts
+   silently (PAS-07). Modules the pinned file imports that the pinned
+   source-path does not pin (aiken/collection, aiken/crypto,
+   aiken/primitive/bytearray, cardano/address, cardano/assets,
+   cardano/transaction, geniusyield/options/types) are off-surface; the
+   sibling lib/geniusyield/options/types.ak is cited for ABI facts only
+   (datum/redeemer declaration order). The source states no signature
+   threshold on this path and none is added.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoOptionsCatalystMilestone;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  OptionDatum = record
+    start: Integer;
+    endAt: Integer;
+    cancelCutoff: Integer;
+    sellerKey: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: OptionDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as OptionDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.start));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.sellerKey));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.endAt));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.sellerKey));
+      accept;
+  end;
+end.

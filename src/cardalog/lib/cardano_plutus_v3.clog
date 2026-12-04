@@ -1,0 +1,883 @@
+% cardano_plutus_v3 — the CardaLog standard library schema module.
+%
+% Bare directive file (no module header, no clauses): it declares the Plutus
+% V3 script-context schema and the signatures of the imported relations.
+% The checker reads these declarations; nothing here is hard-coded in the
+% compiler. Indices are the ledger's (src/common/plutus_v3.ml).
+%
+% Data declarations (decided 2026-10-12):
+%   :- constructor(Type, Index, Term).
+% reads "Term is a shape of Type, on chain the Plutus Data constructor
+% Index with these field types in this order". Type parameters (uppercase)
+% substitute at the use site.
+
+% Named types with no on-chain wrapper (provisional spelling, M1):
+% a scalar is plain bytes or a plain integer on chain. `bytes(N)` is a
+% byte string of exactly N bytes. The locked boundary checks that width
+% when it decodes the scalar. A bare `bytes` scalar, such as a
+% transaction id, accepts any length.
+:- scalar(payment_key_hash, bytes(28)).
+:- scalar(currency_symbol, bytes).
+:- scalar(token_name, bytes).
+:- scalar(script_hash, bytes).
+:- scalar(datum_hash, bytes).
+
+% ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo].
+:- constructor(script_context, 0, script_context(tx_info, redeemer, script_info)).
+
+% ScriptInfo shapes at the ledger's indices.
+:- constructor(script_info, 0, minting_script(currency_symbol)).
+:- constructor(script_info, 1, spending_script(tx_out_ref, maybe(datum))).
+:- constructor(script_info, 2, rewarding_script(credential)).
+:- constructor(script_info, 3, certifying_script(integer, certificate)).
+:- constructor(script_info, 4, voting_script(voter)).
+:- constructor(script_info, 5, proposing_script(integer, proposal)).
+
+% TxOutRef = Constr 0 [TxId, index] (src/common/ledger_v3.ml). TxId is
+% bytes of any length; the index is any integer. Decoding a spending
+% script info validates this record on the spent output reference,
+% including when the clause does not read the fields. The check is the
+% record itself: constructor tag, field count, and the two field kinds.
+:- scalar(tx_out_id, bytes).
+:- constructor(tx_out_ref, 0, tx_out_ref(tx_out_id, integer)).
+
+% Maybe = Just (Constr 0 [a]) | Nothing (Constr 1 []).
+:- constructor(maybe(T), 0, just(T)).
+:- constructor(maybe(T), 1, nothing).
+
+% TxInfo = Constr 0, the 16 V3 fields in ledger order
+% (src/common/plutus_v3.ml): inputs, reference inputs, outputs, fee,
+% mint, certificates, withdrawals, validity range, signatories,
+% redeemers, datums, tx id, votes, proposals, treasury, donation.
+:- constructor(tx_info, 0,
+    tx_info(list(tx_in_info), list(tx_in_info), list(tx_out), integer,
+            map(currency_symbol, map(token_name, integer)), list(tx_cert),
+            map(staking_credential, integer), validity_range,
+            list(payment_key_hash), map(script_purpose, redeemer),
+            map(datum_hash, datum), tx_id,
+            map(voter, map(governance_action_id, vote)), list(proposal),
+            maybe(integer), maybe(integer))).
+
+% Imported relation signatures (M1: meanings stay compiler primitives).
+:- predicate(tx_signer/2).
+:- argument(tx_signer/2, 1, tx_info, in).
+:- argument(tx_signer/2, 2, payment_key_hash, out).
+:- determinism(tx_signer/2, nondet).
+
+:- predicate(tx_validity_start/2).
+:- argument(tx_validity_start/2, 1, tx_info, in).
+:- argument(tx_validity_start/2, 2, integer, out).
+:- determinism(tx_validity_start/2, semidet).
+
+:- predicate(tx_validity_end/2).
+:- argument(tx_validity_end/2, 1, tx_info, in).
+:- argument(tx_validity_end/2, 2, integer, out).
+:- determinism(tx_validity_end/2, semidet).
+
+:- predicate(tx_validity_strict_after/1).
+:- argument(tx_validity_strict_after/1, 1, integer, in).
+:- determinism(tx_validity_strict_after/1, semidet).
+
+:- predicate(tx_redeemer_constr/1).
+:- argument(tx_redeemer_constr/1, 1, integer, out).
+:- determinism(tx_redeemer_constr/1, semidet).
+
+:- predicate(tx_output/2).
+:- argument(tx_output/2, 1, payment_key_hash, out).
+:- argument(tx_output/2, 2, integer, out).
+:- determinism(tx_output/2, nondet).
+
+:- predicate(tx_output_value/4).
+:- argument(tx_output_value/4, 1, payment_key_hash, out).
+:- argument(tx_output_value/4, 2, currency_symbol, out).
+:- argument(tx_output_value/4, 3, token_name, out).
+:- argument(tx_output_value/4, 4, integer, out).
+:- determinism(tx_output_value/4, nondet).
+
+:- predicate(tx_output_lovelace/2).
+:- argument(tx_output_lovelace/2, 1, payment_key_hash, out).
+:- argument(tx_output_lovelace/2, 2, integer, out).
+:- determinism(tx_output_lovelace/2, nondet).
+
+:- predicate(tx_input_value/4).
+:- argument(tx_input_value/4, 1, payment_key_hash, out).
+:- argument(tx_input_value/4, 2, currency_symbol, out).
+:- argument(tx_input_value/4, 3, token_name, out).
+:- argument(tx_input_value/4, 4, integer, out).
+:- determinism(tx_input_value/4, nondet).
+
+:- predicate(tx_mint/3).
+:- argument(tx_mint/3, 1, currency_symbol, out).
+:- argument(tx_mint/3, 2, token_name, out).
+:- argument(tx_mint/3, 3, integer, out).
+:- determinism(tx_mint/3, nondet).
+
+:- predicate(sum_output_asset/4).
+:- argument(sum_output_asset/4, 1, payment_key_hash, in).
+:- argument(sum_output_asset/4, 2, currency_symbol, in).
+:- argument(sum_output_asset/4, 3, token_name, in).
+:- argument(sum_output_asset/4, 4, integer, out).
+:- determinism(sum_output_asset/4, det).
+
+:- predicate(sum_input_asset/4).
+:- argument(sum_input_asset/4, 1, payment_key_hash, in).
+:- argument(sum_input_asset/4, 2, currency_symbol, in).
+:- argument(sum_input_asset/4, 3, token_name, in).
+:- argument(sum_input_asset/4, 4, integer, out).
+:- determinism(sum_input_asset/4, det).
+
+:- predicate(own_script_hash/1).
+:- argument(own_script_hash/1, 1, script_hash, out).
+:- determinism(own_script_hash/1, semidet).
+
+:- predicate(tx_output_at_script/2).
+:- argument(tx_output_at_script/2, 1, script_hash, in).
+:- argument(tx_output_at_script/2, 2, integer, out).
+:- determinism(tx_output_at_script/2, nondet).
+
+:- predicate(tx_output_lovelace_at_script/2).
+:- argument(tx_output_lovelace_at_script/2, 1, script_hash, in).
+:- argument(tx_output_lovelace_at_script/2, 2, integer, out).
+:- determinism(tx_output_lovelace_at_script/2, nondet).
+
+:- predicate(tx_output_value_at_script/4).
+:- argument(tx_output_value_at_script/4, 1, script_hash, in).
+:- argument(tx_output_value_at_script/4, 2, currency_symbol, out).
+:- argument(tx_output_value_at_script/4, 3, token_name, out).
+:- argument(tx_output_value_at_script/4, 4, integer, out).
+:- determinism(tx_output_value_at_script/4, nondet).
+
+:- predicate(tx_input_value_at_script/4).
+:- argument(tx_input_value_at_script/4, 1, script_hash, in).
+:- argument(tx_input_value_at_script/4, 2, currency_symbol, out).
+:- argument(tx_input_value_at_script/4, 3, token_name, out).
+:- argument(tx_input_value_at_script/4, 4, integer, out).
+:- determinism(tx_input_value_at_script/4, nondet).
+
+:- predicate(sum_output_asset_at_script/4).
+:- argument(sum_output_asset_at_script/4, 1, script_hash, in).
+:- argument(sum_output_asset_at_script/4, 2, currency_symbol, in).
+:- argument(sum_output_asset_at_script/4, 3, token_name, in).
+:- argument(sum_output_asset_at_script/4, 4, integer, out).
+:- determinism(sum_output_asset_at_script/4, det).
+
+:- predicate(sum_input_asset_at_script/4).
+:- argument(sum_input_asset_at_script/4, 1, script_hash, in).
+:- argument(sum_input_asset_at_script/4, 2, currency_symbol, in).
+:- argument(sum_input_asset_at_script/4, 3, token_name, in).
+:- argument(sum_input_asset_at_script/4, 4, integer, out).
+:- determinism(sum_input_asset_at_script/4, det).
+
+:- predicate(tx_output_datum/2).
+:- argument(tx_output_datum/2, 1, payment_key_hash, out).
+:- argument(tx_output_datum/2, 2, integer, out).
+:- determinism(tx_output_datum/2, nondet).
+
+:- predicate(tx_output_datum_integer/4).
+:- argument(tx_output_datum_integer/4, 1, payment_key_hash, in).
+:- argument(tx_output_datum_integer/4, 2, integer, in).
+:- argument(tx_output_datum_integer/4, 3, integer, in).
+:- argument(tx_output_datum_integer/4, 4, integer, out).
+:- determinism(tx_output_datum_integer/4, semidet).
+
+:- predicate(tx_output_datum_bytes/4).
+:- argument(tx_output_datum_bytes/4, 1, payment_key_hash, in).
+:- argument(tx_output_datum_bytes/4, 2, integer, in).
+:- argument(tx_output_datum_bytes/4, 3, integer, in).
+:- argument(tx_output_datum_bytes/4, 4, string, out).
+:- determinism(tx_output_datum_bytes/4, semidet).
+
+% The minting purpose head (M1: the cross-purpose check needs one
+% purpose-specific relation; older surface: currency_symbol::out semidet).
+:- predicate(tx_mint_asset/3).
+:- argument(tx_mint_asset/3, 1, currency_symbol, in).
+:- argument(tx_mint_asset/3, 2, token_name, out).
+:- argument(tx_mint_asset/3, 3, integer, out).
+:- determinism(tx_mint_asset/3, nondet).
+
+:- predicate(mint_policy_id/1).
+:- argument(mint_policy_id/1, 1, currency_symbol, out).
+:- determinism(mint_policy_id/1, semidet).
+
+% EP-F1 M3: relation meanings as library clauses over the schema and
+% the primitives. Each family declares its helpers and primitives,
+% then defines the imported relations.
+
+% Signers: tx_signer/2 is membership in the TxInfo signatories list.
+% The element is payment_key_hash, a bytes(28) scalar. The locked
+% boundary checks every element of that list, including elements after
+% a match: a wrong kind or a wrong length is the script reject.
+:- predicate(signatories_member/2).
+:- argument(signatories_member/2, 1, list(payment_key_hash), in).
+:- argument(signatories_member/2, 2, payment_key_hash, out).
+:- determinism(signatories_member/2, nondet).
+:- primitive(signatories_member/2, list_member).
+
+:- predicate(tx_info_signatories/2).
+:- argument(tx_info_signatories/2, 1, tx_info, in).
+:- argument(tx_info_signatories/2, 2, list(payment_key_hash), out).
+:- determinism(tx_info_signatories/2, semidet).
+
+tx_info_signatories(
+    tx_info(_, _, _, _, _, _, _, _, Sigs, _, _, _, _, _, _, _),
+    Sigs).
+
+tx_signer(Tx, Key) :-
+    tx_info_signatories(Tx, Sigs),
+    signatories_member(Sigs, Key).
+
+% The validator's own context and transaction. Relations without a
+% TxInfo argument read the context's transaction through these.
+:- predicate(context/1).
+:- argument(context/1, 1, script_context, out).
+:- determinism(context/1, det).
+:- primitive(context/1, current_context).
+
+:- predicate(context_tx_info/2).
+:- argument(context_tx_info/2, 1, script_context, in).
+:- argument(context_tx_info/2, 2, tx_info, out).
+:- determinism(context_tx_info/2, semidet).
+
+context_tx_info(script_context(Tx, _, _), Tx).
+
+:- predicate(own_tx_info/1).
+:- argument(own_tx_info/1, 1, tx_info, out).
+:- determinism(own_tx_info/1, semidet).
+
+own_tx_info(Tx) :-
+    context(Ctx),
+    context_tx_info(Ctx, Tx).
+
+% Integer arithmetic.
+:- predicate(int_add/3).
+:- argument(int_add/3, 1, integer, in).
+:- argument(int_add/3, 2, integer, in).
+:- argument(int_add/3, 3, integer, out).
+:- determinism(int_add/3, det).
+:- primitive(int_add/3, int_add).
+
+:- predicate(int_sub/3).
+:- argument(int_sub/3, 1, integer, in).
+:- argument(int_sub/3, 2, integer, in).
+:- argument(int_sub/3, 3, integer, out).
+:- determinism(int_sub/3, det).
+:- primitive(int_sub/3, int_sub).
+
+% The validity interval (Plutus V3): Interval = Constr 0 [Lower,
+% Upper]; each bound is Constr 0 [Extended, Closure]; Extended is
+% NegInf (0), Finite (1) or PosInf (2); Closure is False/open (0) or
+% True/closed (1). An open finite bound excludes its instant, so the
+% effective lower endpoint is one millisecond after it and the
+% effective upper endpoint one millisecond before it. Infinite bounds
+% have no endpoint row: the read fails closed. A finite closure that
+% is not a 0-arity Bool (tag 0 or 1, no fields) is the script error.
+% A well-formed closure whose endpoint misses the comparison is only
+% a failed read.
+:- constructor(validity_range, 0, interval(interval_bound, interval_bound)).
+:- constructor(interval_bound, 0, bound(extended, closure)).
+:- constructor(extended, 0, neg_inf).
+:- constructor(extended, 1, finite(integer)).
+:- constructor(extended, 2, pos_inf).
+:- constructor(closure, 0, opened).
+:- constructor(closure, 1, closed).
+
+:- predicate(tx_info_range/2).
+:- argument(tx_info_range/2, 1, tx_info, in).
+:- argument(tx_info_range/2, 2, validity_range, out).
+:- determinism(tx_info_range/2, semidet).
+
+tx_info_range(
+    tx_info(_, _, _, _, _, _, _, Range, _, _, _, _, _, _, _, _),
+    Range).
+
+:- predicate(lower_endpoint/2).
+:- argument(lower_endpoint/2, 1, validity_range, in).
+:- argument(lower_endpoint/2, 2, integer, out).
+:- determinism(lower_endpoint/2, semidet).
+
+lower_endpoint(interval(bound(finite(B), closed), _), B).
+lower_endpoint(interval(bound(finite(B), opened), _), N) :-
+    int_add(B, 1, N).
+
+:- predicate(upper_endpoint/2).
+:- argument(upper_endpoint/2, 1, validity_range, in).
+:- argument(upper_endpoint/2, 2, integer, out).
+:- determinism(upper_endpoint/2, semidet).
+
+upper_endpoint(interval(_, bound(finite(B), closed)), B).
+upper_endpoint(interval(_, bound(finite(B), opened)), P) :-
+    int_sub(B, 1, P).
+
+tx_validity_start(Tx, From) :-
+    tx_info_range(Tx, Range),
+    lower_endpoint(Range, From).
+
+tx_validity_end(Tx, To) :-
+    tx_info_range(Tx, Range),
+    upper_endpoint(Range, To).
+
+tx_validity_strict_after(Fence) :-
+    own_tx_info(Tx),
+    tx_validity_start(Tx, Lower),
+    Lower > Fence.
+
+% The Constr tag of a Data value: redeemer shapes here, datum tags
+% with the datum family.
+:- predicate(redeemer_constr_tag/2).
+:- argument(redeemer_constr_tag/2, 1, redeemer, in).
+:- argument(redeemer_constr_tag/2, 2, integer, out).
+:- determinism(redeemer_constr_tag/2, semidet).
+:- primitive(redeemer_constr_tag/2, data_constr_tag).
+
+% Field existence on the redeemer, redeemer-typed end to end (lane 91):
+% the tag-only redeemer_constr_tag cannot see payloads, so locked
+% dispatches enforce exact nullary tags through this. The value column
+% is datum-typed (RData: no tag check), so a payload of any shape
+% counts as present and the dispatch rejects it fail-closed.
+:- predicate(redeemer_field_value/3).
+:- argument(redeemer_field_value/3, 1, redeemer, in).
+:- argument(redeemer_field_value/3, 2, integer, in).
+:- argument(redeemer_field_value/3, 3, datum, out).
+:- determinism(redeemer_field_value/3, semidet).
+:- primitive(redeemer_field_value/3, data_constr_field).
+
+% G9b (lane 91): the redeemer payload as bytes, the FC06 claim-leg
+% preimage read on the locked route. Same builtin path as
+% datum_field_bytes/3 (data_constr_field decoded to the declared
+% string type; the wrong kind is the goal's ordinary failure, as on
+% the older route's Datum_bytes redeemer-field read): a tag-1 refund
+% redeemer or a field-less Constr 0 fails the leg fail-closed.
+:- predicate(redeemer_field_bytes/3).
+:- argument(redeemer_field_bytes/3, 1, redeemer, in).
+:- argument(redeemer_field_bytes/3, 2, integer, in).
+:- argument(redeemer_field_bytes/3, 3, string, out).
+:- determinism(redeemer_field_bytes/3, semidet).
+:- primitive(redeemer_field_bytes/3, data_constr_field).
+
+:- predicate(context_redeemer/2).
+:- argument(context_redeemer/2, 1, script_context, in).
+:- argument(context_redeemer/2, 2, redeemer, out).
+:- determinism(context_redeemer/2, semidet).
+
+context_redeemer(script_context(_, Redeemer, _), Redeemer).
+
+tx_redeemer_constr(Tag) :-
+    context(Ctx),
+    context_redeemer(Ctx, Redeemer),
+    redeemer_constr_tag(Redeemer, Tag).
+
+% Minting: the policy is the minting ScriptInfo's field (decision
+% record, "What the library holds").
+:- predicate(minting_policy/2).
+:- argument(minting_policy/2, 1, script_context, in).
+:- argument(minting_policy/2, 2, currency_symbol, out).
+:- determinism(minting_policy/2, semidet).
+
+minting_policy(script_context(_, _, minting_script(Policy)), Policy).
+
+mint_policy_id(Policy) :-
+    context(Ctx),
+    minting_policy(Ctx, Policy).
+
+% Transaction outputs (Plutus V3): TxOut = Constr 0 [Address, Value,
+% Datum, ReferenceScript]; Address = Constr 0 [Credential, Staking];
+% Credential = PubKeyCredential (0) | ScriptCredential (1); Value =
+% Map CurrencySymbol (Map TokenName Integer); Lovelace is the ("", "")
+% entry. TxInInfo = Constr 0 [OutRef, Resolved].
+:- constructor(tx_out, 0,
+    tx_out(address, map(currency_symbol, map(token_name, integer)),
+           output_datum, reference_script)).
+:- constructor(address, 0, address(credential, maybe(staking_credential))).
+:- constructor(credential, 0, pubkey_credential(payment_key_hash)).
+:- constructor(credential, 1, script_credential(script_hash)).
+:- constructor(output_datum, 0, no_output_datum).
+:- constructor(output_datum, 1, output_datum_hash(datum_hash)).
+:- constructor(output_datum, 2, output_datum(datum)).
+:- constructor(tx_in_info, 0, tx_in_info(tx_out_ref, tx_out)).
+
+:- predicate(outputs_member/2).
+:- argument(outputs_member/2, 1, list(tx_out), in).
+:- argument(outputs_member/2, 2, tx_out, out).
+:- determinism(outputs_member/2, nondet).
+:- primitive(outputs_member/2, list_member).
+
+:- predicate(inputs_member/2).
+:- argument(inputs_member/2, 1, list(tx_in_info), in).
+:- argument(inputs_member/2, 2, tx_in_info, out).
+:- determinism(inputs_member/2, nondet).
+:- primitive(inputs_member/2, list_member).
+
+:- predicate(currency_entry/3).
+:- argument(currency_entry/3, 1, map(currency_symbol, map(token_name, integer)), in).
+:- argument(currency_entry/3, 2, currency_symbol, out).
+:- argument(currency_entry/3, 3, map(token_name, integer), out).
+:- determinism(currency_entry/3, nondet).
+:- primitive(currency_entry/3, map_member).
+
+:- predicate(token_entry/3).
+:- argument(token_entry/3, 1, map(token_name, integer), in).
+:- argument(token_entry/3, 2, token_name, out).
+:- argument(token_entry/3, 3, integer, out).
+:- determinism(token_entry/3, nondet).
+:- primitive(token_entry/3, map_member).
+
+:- predicate(tx_info_outputs/2).
+:- argument(tx_info_outputs/2, 1, tx_info, in).
+:- argument(tx_info_outputs/2, 2, list(tx_out), out).
+:- determinism(tx_info_outputs/2, semidet).
+
+tx_info_outputs(
+    tx_info(_, _, Outs, _, _, _, _, _, _, _, _, _, _, _, _, _),
+    Outs).
+
+:- predicate(tx_info_inputs/2).
+:- argument(tx_info_inputs/2, 1, tx_info, in).
+:- argument(tx_info_inputs/2, 2, list(tx_in_info), out).
+:- determinism(tx_info_inputs/2, semidet).
+
+tx_info_inputs(
+    tx_info(Ins, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _),
+    Ins).
+
+:- predicate(tx_info_mint/2).
+:- argument(tx_info_mint/2, 1, tx_info, in).
+:- argument(tx_info_mint/2, 2, map(currency_symbol, map(token_name, integer)), out).
+:- determinism(tx_info_mint/2, semidet).
+
+tx_info_mint(
+    tx_info(_, _, _, _, Mint, _, _, _, _, _, _, _, _, _, _, _),
+    Mint).
+
+:- predicate(output_pubkey/2).
+:- argument(output_pubkey/2, 1, tx_out, in).
+:- argument(output_pubkey/2, 2, payment_key_hash, out).
+:- determinism(output_pubkey/2, semidet).
+
+output_pubkey(
+    tx_out(address(pubkey_credential(Pkh), _), _, _, _),
+    Pkh).
+
+:- predicate(output_script/2).
+:- argument(output_script/2, 1, tx_out, in).
+:- argument(output_script/2, 2, script_hash, out).
+:- determinism(output_script/2, semidet).
+
+output_script(
+    tx_out(address(script_credential(Hash), _), _, _, _),
+    Hash).
+
+:- predicate(output_value/2).
+:- argument(output_value/2, 1, tx_out, in).
+:- argument(output_value/2, 2, map(currency_symbol, map(token_name, integer)), out).
+:- determinism(output_value/2, semidet).
+
+output_value(tx_out(_, Value, _, _), Value).
+
+:- predicate(input_resolved/2).
+:- argument(input_resolved/2, 1, tx_in_info, in).
+:- argument(input_resolved/2, 2, tx_out, out).
+:- determinism(input_resolved/2, semidet).
+
+input_resolved(tx_in_info(_, Out), Out).
+
+:- predicate(output_value_at/5).
+:- argument(output_value_at/5, 1, tx_out, in).
+:- argument(output_value_at/5, 2, payment_key_hash, out).
+:- argument(output_value_at/5, 3, currency_symbol, out).
+:- argument(output_value_at/5, 4, token_name, out).
+:- argument(output_value_at/5, 5, integer, out).
+:- determinism(output_value_at/5, nondet).
+
+output_value_at(Out, Pkh, Cs, Tn, Qty) :-
+    output_pubkey(Out, Pkh),
+    output_value(Out, Value),
+    currency_entry(Value, Cs, Inner),
+    token_entry(Inner, Tn, Qty).
+
+:- predicate(output_value_at_script/5).
+:- argument(output_value_at_script/5, 1, tx_out, in).
+:- argument(output_value_at_script/5, 2, script_hash, out).
+:- argument(output_value_at_script/5, 3, currency_symbol, out).
+:- argument(output_value_at_script/5, 4, token_name, out).
+:- argument(output_value_at_script/5, 5, integer, out).
+:- determinism(output_value_at_script/5, nondet).
+
+output_value_at_script(Out, Hash, Cs, Tn, Qty) :-
+    output_script(Out, Hash),
+    output_value(Out, Value),
+    currency_entry(Value, Cs, Inner),
+    token_entry(Inner, Tn, Qty).
+
+:- predicate(input_value_at/5).
+:- argument(input_value_at/5, 1, tx_in_info, in).
+:- argument(input_value_at/5, 2, payment_key_hash, out).
+:- argument(input_value_at/5, 3, currency_symbol, out).
+:- argument(input_value_at/5, 4, token_name, out).
+:- argument(input_value_at/5, 5, integer, out).
+:- determinism(input_value_at/5, nondet).
+
+input_value_at(In, Pkh, Cs, Tn, Qty) :-
+    input_resolved(In, Out),
+    output_value_at(Out, Pkh, Cs, Tn, Qty).
+
+:- predicate(input_value_at_script/5).
+:- argument(input_value_at_script/5, 1, tx_in_info, in).
+:- argument(input_value_at_script/5, 2, script_hash, out).
+:- argument(input_value_at_script/5, 3, currency_symbol, out).
+:- argument(input_value_at_script/5, 4, token_name, out).
+:- argument(input_value_at_script/5, 5, integer, out).
+:- determinism(input_value_at_script/5, nondet).
+
+input_value_at_script(In, Hash, Cs, Tn, Qty) :-
+    input_resolved(In, Out),
+    output_value_at_script(Out, Hash, Cs, Tn, Qty).
+
+% The Ada currency symbol is the empty byte string; the locked surface
+% has no empty-literal spelling, so the test is a primitive.
+:- predicate(empty_currency_symbol/1).
+:- argument(empty_currency_symbol/1, 1, currency_symbol, in).
+:- determinism(empty_currency_symbol/1, semidet).
+:- primitive(empty_currency_symbol/1, bytes_is_empty).
+
+tx_output_value(Pkh, Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_value_at(Out, Pkh, Cs, Tn, Qty).
+
+% The lovelace view shares the outputs: an output with no Ada entry
+% has no row here, so the read fails closed.
+tx_output(Pkh, Amt) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_value_at(Out, Pkh, Cs, "", Amt),
+    empty_currency_symbol(Cs).
+
+tx_output_lovelace(Pkh, Amt) :-
+    tx_output(Pkh, Amt).
+
+tx_input_value(Pkh, Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_inputs(Tx, Ins),
+    inputs_member(Ins, In),
+    input_value_at(In, Pkh, Cs, Tn, Qty).
+
+tx_mint(Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_mint(Tx, Mint),
+    currency_entry(Mint, Cs, Inner),
+    token_entry(Inner, Tn, Qty).
+
+tx_output_value_at_script(Hash, Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_value_at_script(Out, Hash, Cs, Tn, Qty).
+
+tx_output_at_script(Hash, Amt) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_value_at_script(Out, Hash, Cs, "", Amt),
+    empty_currency_symbol(Cs).
+
+tx_output_lovelace_at_script(Hash, Amt) :-
+    tx_output_at_script(Hash, Amt).
+
+tx_input_value_at_script(Hash, Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_inputs(Tx, Ins),
+    inputs_member(Ins, In),
+    input_value_at_script(In, Hash, Cs, Tn, Qty).
+
+% Asset totals: every ledger row contributes its quantity (no dedup —
+% each walk row is its own derivation, so equal values on distinct rows
+% total independently; e.g. four equal quantities on four outputs,
+% byte-identical or not, all count), and absent rows total zero.
+sum_output_asset(Pkh, Cs, Tn, Total) :-
+    sum(tx_output_value(Pkh, Cs, Tn, Qty), Qty, Total).
+
+sum_input_asset(Pkh, Cs, Tn, Total) :-
+    sum(tx_input_value(Pkh, Cs, Tn, Qty), Qty, Total).
+
+sum_output_asset_at_script(Hash, Cs, Tn, Total) :-
+    sum(tx_output_value_at_script(Hash, Cs, Tn, Qty), Qty, Total).
+
+sum_input_asset_at_script(Hash, Cs, Tn, Total) :-
+    sum(tx_input_value_at_script(Hash, Cs, Tn, Qty), Qty, Total).
+
+% Own-script identity: the running validator's own hash. A spending
+% validator reads it off the resolved own input (the input whose
+% outref the spending script info names); a minting policy is its own
+% currency symbol; a rewarding script carries its credential. Other
+% purposes have no row here (fail closed).
+:- predicate(context_script_info/2).
+:- argument(context_script_info/2, 1, script_context, in).
+:- argument(context_script_info/2, 2, script_info, out).
+:- determinism(context_script_info/2, semidet).
+
+context_script_info(script_context(_, _, Info), Info).
+
+:- predicate(spending_outref/2).
+:- argument(spending_outref/2, 1, script_info, in).
+:- argument(spending_outref/2, 2, tx_out_ref, out).
+:- determinism(spending_outref/2, semidet).
+
+spending_outref(spending_script(Ref, _), Ref).
+
+:- predicate(input_at_ref/3).
+:- argument(input_at_ref/3, 1, tx_in_info, in).
+:- argument(input_at_ref/3, 2, tx_out_ref, in).
+:- argument(input_at_ref/3, 3, tx_out, out).
+:- determinism(input_at_ref/3, semidet).
+
+input_at_ref(tx_in_info(Ref, Out), Ref, Out).
+
+% G4 (lane 91): input outref equality with exactly-once, the FC04
+% authority check on the locked route. The primitive walks the inputs
+% list and counts the inputs spent at the authority outref, succeeding
+% iff exactly one matches — the same property the older route's
+% `minting_authority_input_spent` core enforces (a second occurrence
+% rejects). The `authority_spent/2` clause mirrors the older
+% `authority_spent("hex", idx)` spelling over the transaction context.
+:- predicate(input_authority_spent/3).
+:- argument(input_authority_spent/3, 1, list(tx_in_info), in).
+:- argument(input_authority_spent/3, 2, tx_out_id, in).
+:- argument(input_authority_spent/3, 3, integer, in).
+:- determinism(input_authority_spent/3, semidet).
+:- primitive(input_authority_spent/3, input_authority_spent).
+
+:- predicate(authority_spent/2).
+:- argument(authority_spent/2, 1, tx_out_id, in).
+:- argument(authority_spent/2, 2, integer, in).
+:- determinism(authority_spent/2, semidet).
+authority_spent(TxId, Idx) :-
+    own_tx_info(Tx),
+    tx_info_inputs(Tx, Ins),
+    input_authority_spent(Ins, TxId, Idx).
+
+% G8 (lane 91): the one-shot mint's mint leg on the locked route. The
+% primitive walks the mint Value and checks the policy's own entry
+% holds exactly one token name with quantity one — the same property
+% the older route's `minting_exactly_one_token` core enforces (other
+% policies skipped; absent own entry fails; second own entry, second
+% token name, or non-one quantity rejects). There is no nullary clause:
+% import resolution is by name, so a `mints_exactly_one/0` clause would
+% be shadowed by the primitive (E3017); callers pass the policy (from
+% the minting head or `mint_policy_id/1`) and the mint (from
+% `tx_info_mint/2`) explicitly.
+:- predicate(mints_exactly_one/2).
+:- argument(mints_exactly_one/2, 1, currency_symbol, in).
+:- argument(mints_exactly_one/2, 2, map(currency_symbol, map(token_name, integer)), in).
+:- determinism(mints_exactly_one/2, semidet).
+:- primitive(mints_exactly_one/2, mints_exactly_one).
+
+own_script_hash(Hash) :-
+    context(Ctx),
+    context_script_info(Ctx, Info),
+    spending_outref(Info, Ref),
+    own_tx_info(Tx),
+    tx_info_inputs(Tx, Ins),
+    inputs_member(Ins, In),
+    input_at_ref(In, Ref, Out),
+    output_script(Out, Hash).
+
+:- predicate(policy_as_script_hash/2).
+:- argument(policy_as_script_hash/2, 1, currency_symbol, in).
+:- argument(policy_as_script_hash/2, 2, script_hash, out).
+:- determinism(policy_as_script_hash/2, det).
+:- primitive(policy_as_script_hash/2, bytes_identity).
+
+own_script_hash(Hash) :-
+    context(Ctx),
+    minting_policy(Ctx, Policy),
+    policy_as_script_hash(Policy, Hash).
+
+:- predicate(rewarding_credential/2).
+:- argument(rewarding_credential/2, 1, script_info, in).
+:- argument(rewarding_credential/2, 2, credential, out).
+:- determinism(rewarding_credential/2, semidet).
+
+rewarding_credential(rewarding_script(Cred), Cred).
+
+:- predicate(credential_script_hash/2).
+:- argument(credential_script_hash/2, 1, credential, in).
+:- argument(credential_script_hash/2, 2, script_hash, out).
+:- determinism(credential_script_hash/2, semidet).
+
+credential_script_hash(script_credential(Hash), Hash).
+
+own_script_hash(Hash) :-
+    context(Ctx),
+    context_script_info(Ctx, Info),
+    rewarding_credential(Info, Cred),
+    credential_script_hash(Cred, Hash).
+
+% Certifying: the TxCert the purpose carries (CertifyingScript field 1)
+% and its constructor tag — the certificate kind (Conway ledger:
+% reg-staking 0, unreg-staking 1, deleg-staking 2, reg-deleg 3,
+% reg-drep 4, update-drep 5, unreg-drep 6, pool-register 7,
+% pool-retire 8, auth-hot-committee 9, resign-cold-committee 10;
+% src/common/purpose_payload.ml keeps the bound).
+:- predicate(certifying_cert/2).
+:- argument(certifying_cert/2, 1, script_info, in).
+:- argument(certifying_cert/2, 2, certificate, out).
+:- determinism(certifying_cert/2, semidet).
+
+certifying_cert(certifying_script(_, Cert), Cert).
+
+:- predicate(certificate_constr_tag/2).
+:- argument(certificate_constr_tag/2, 1, certificate, in).
+:- argument(certificate_constr_tag/2, 2, integer, out).
+:- determinism(certificate_constr_tag/2, semidet).
+:- primitive(certificate_constr_tag/2, data_constr_tag).
+
+% Voting: the Voter the purpose carries (VotingScript field 0) and its
+% constructor tag — the voter role (committee 0, drep 1, pool 2).
+:- predicate(voting_voter/2).
+:- argument(voting_voter/2, 1, script_info, in).
+:- argument(voting_voter/2, 2, voter, out).
+:- determinism(voting_voter/2, semidet).
+
+voting_voter(voting_script(Voter), Voter).
+
+:- predicate(voter_constr_tag/2).
+:- argument(voter_constr_tag/2, 1, voter, in).
+:- argument(voter_constr_tag/2, 2, integer, out).
+:- determinism(voter_constr_tag/2, semidet).
+:- primitive(voter_constr_tag/2, data_constr_tag).
+
+% Proposing: the ProposalProcedure the purpose carries (ProposingScript
+% field 1, Constr 0 [deposit, returnAddress, governanceAction]) and the
+% deposit at procedure field 0. The deposit is ProposalProcedure field
+% 0, NOT ScriptInfo field 0 — that position is the proposal index
+% (lane 94 r26 item B; the AdaBasic r26 wrong-compile read the index
+% as the deposit, so the index is bound here and never used as money).
+:- predicate(proposing_proposal/2).
+:- argument(proposing_proposal/2, 1, script_info, in).
+:- argument(proposing_proposal/2, 2, proposal, out).
+:- determinism(proposing_proposal/2, semidet).
+
+proposing_proposal(proposing_script(_, Proposal), Proposal).
+
+:- predicate(proposal_field_integer/3).
+:- argument(proposal_field_integer/3, 1, proposal, in).
+:- argument(proposal_field_integer/3, 2, integer, in).
+:- argument(proposal_field_integer/3, 3, integer, out).
+:- determinism(proposal_field_integer/3, semidet).
+:- primitive(proposal_field_integer/3, data_constr_field).
+
+:- predicate(proposal_deposit/2).
+:- argument(proposal_deposit/2, 1, script_info, in).
+:- argument(proposal_deposit/2, 2, integer, out).
+:- determinism(proposal_deposit/2, semidet).
+
+proposal_deposit(Info, Deposit) :-
+    proposing_proposal(Info, Proposal),
+    proposal_field_integer(Proposal, 0, Deposit).
+
+% Output datums: raw Constr reads. tx_output_datum enumerates
+% (party, tag) over pubkey outputs carrying an inline datum; the
+% field reads take the ground (party, tag, index) key. Outputs with
+% no datum, or a datum hash only, have no row here.
+:- predicate(output_inline_datum/2).
+:- argument(output_inline_datum/2, 1, tx_out, in).
+:- argument(output_inline_datum/2, 2, datum, out).
+:- determinism(output_inline_datum/2, semidet).
+
+output_inline_datum(tx_out(_, _, output_datum(D), _), D).
+
+:- predicate(datum_constr_tag/2).
+:- argument(datum_constr_tag/2, 1, datum, in).
+:- argument(datum_constr_tag/2, 2, integer, out).
+:- determinism(datum_constr_tag/2, semidet).
+:- primitive(datum_constr_tag/2, data_constr_tag).
+
+:- predicate(datum_field_integer/3).
+:- argument(datum_field_integer/3, 1, datum, in).
+:- argument(datum_field_integer/3, 2, integer, in).
+:- argument(datum_field_integer/3, 3, integer, out).
+:- determinism(datum_field_integer/3, semidet).
+:- primitive(datum_field_integer/3, data_constr_field).
+
+:- predicate(datum_field_bytes/3).
+:- argument(datum_field_bytes/3, 1, datum, in).
+:- argument(datum_field_bytes/3, 2, integer, in).
+:- argument(datum_field_bytes/3, 3, string, out).
+:- determinism(datum_field_bytes/3, semidet).
+:- primitive(datum_field_bytes/3, data_constr_field).
+
+% G5 (lane 91): SHA-256 equality over byte strings, the FC06 hashlock
+% on the locked route. Both sides are bound strings (bytes); the
+% preimage hashes and the digest compares equal. A mismatch fails the
+% goal fail-closed. Mirrors the older route's (`String,`In) x2 semidet
+% `sha256_eq`, lowered through the same builtin core.
+:- predicate(sha256_eq/2).
+:- argument(sha256_eq/2, 1, string, in).
+:- argument(sha256_eq/2, 2, string, in).
+:- determinism(sha256_eq/2, semidet).
+:- primitive(sha256_eq/2, sha256).
+
+% G1 (lane 91): raw-bytes redeemer read, the FC02 hello message on the
+% locked route. The redeemer is opaque Data; a Constr redeemer faults in
+% the unwrap builtin, the same fault the older route raises. Compose
+% with context_redeemer/2, then test the bytes with a literal Out
+% unification or a later equality; see test_locked_redeemer.ml.
+:- predicate(redeemer_as_bytes/2).
+:- argument(redeemer_as_bytes/2, 1, redeemer, in).
+:- argument(redeemer_as_bytes/2, 2, string, out).
+:- determinism(redeemer_as_bytes/2, semidet).
+:- primitive(redeemer_as_bytes/2, redeemer_as_bytes).
+
+% R31 (review r30 B4): raw-bytes datum read, mirroring redeemer_as_bytes.
+% The datum is opaque Data; a Constr datum faults in the unwrap builtin
+% (straight unBData, no kind probe) — the same failure a typed validator
+% framework raises decoding a non-bytes datum. A leg that ignores its
+% datum value still calls this to hold the wire shape.
+:- predicate(datum_as_bytes/2).
+:- argument(datum_as_bytes/2, 1, datum, in).
+:- argument(datum_as_bytes/2, 2, string, out).
+:- determinism(datum_as_bytes/2, semidet).
+:- primitive(datum_as_bytes/2, datum_as_bytes).
+
+tx_output_datum(Pkh, Tag) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_pubkey(Out, Pkh),
+    output_inline_datum(Out, D),
+    datum_constr_tag(D, Tag).
+
+tx_output_datum_integer(Pkh, Tag, Idx, Val) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_pubkey(Out, Pkh),
+    output_inline_datum(Out, D),
+    datum_constr_tag(D, Tag),
+    datum_field_integer(D, Idx, Val).
+
+tx_output_datum_bytes(Pkh, Tag, Idx, Val) :-
+    own_tx_info(Tx),
+    tx_info_outputs(Tx, Outs),
+    outputs_member(Outs, Out),
+    output_pubkey(Out, Pkh),
+    output_inline_datum(Out, D),
+    datum_constr_tag(D, Tag),
+    datum_field_bytes(D, Idx, Val).
+
+% The keyed mint view: the policy selects its currency entry, the
+% token names enumerate (nondet: many names under one policy).
+:- predicate(mint_currency_lookup/3).
+:- argument(mint_currency_lookup/3, 1, map(currency_symbol, map(token_name, integer)), in).
+:- argument(mint_currency_lookup/3, 2, currency_symbol, in).
+:- argument(mint_currency_lookup/3, 3, map(token_name, integer), out).
+:- determinism(mint_currency_lookup/3, semidet).
+:- primitive(mint_currency_lookup/3, map_lookup).
+
+tx_mint_asset(Cs, Tn, Qty) :-
+    own_tx_info(Tx),
+    tx_info_mint(Tx, Mint),
+    mint_currency_lookup(Mint, Cs, Inner),
+    token_entry(Inner, Tn, Qty).

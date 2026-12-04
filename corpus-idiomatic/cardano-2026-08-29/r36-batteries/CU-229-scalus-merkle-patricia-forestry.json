@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0229",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "4b920efcb3bfb598ea375a07de9fa28ff2ee8769",
+  "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+  "note": "merkle-patricia forestry; locked module form applies a purpose combinator with no sanctioned entry for its purpose (KRD-03), check refuses located",
+  "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/trie/MerklePatriciaForestry.scala",
+  "repo": "scalus3/scalus",
+  "sha256": "56150c73c41559139a5bb5964eba21969666cd225861e1cd9702859ac15bebb3"
+ },
+ "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships",
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "unit": "CU-229-scalus-merkle-patricia-forestry"
+}

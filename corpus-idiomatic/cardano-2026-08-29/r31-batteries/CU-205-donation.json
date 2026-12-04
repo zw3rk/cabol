@@ -1,0 +1,16 @@
+{
+ "unit": "CU-205-donation",
+ "corpus_row": "CC-0205",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.karda",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "donation/contracts/donation.hl",
+  "note": "converted form refuses instead of shipping the payment-free admin-signature path (dropped exact-payment legs, donation.hl:63-73)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .ExactSplitPaymentsMade.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

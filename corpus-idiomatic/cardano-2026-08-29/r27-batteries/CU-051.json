@@ -1,0 +1,16 @@
+{
+ "unit": "CU-051-encoins-core-aiken",
+ "corpus_row": "CC-0051",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-051-encoins-core-aiken/CU-051-encoins-core-aiken.pascard",
+ "oracle": {
+  "repo": "encryptedcoins/encoins-core-aiken",
+  "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0a",
+  "path": "validators/encoins.ak",
+  "note": "pinned commit unfetchable from GitHub (404); logic per HEAD 2026-11-24 + LIMITATIONS.md pascard quotes (encoins.ak:40-43,73,84-161)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate '(EncoinsProofSignatureValid)'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (zero-key witness rejects source-accepted mints); ed25519-over-hash guard inexpressible, located refusal, no artifact ships"
+}

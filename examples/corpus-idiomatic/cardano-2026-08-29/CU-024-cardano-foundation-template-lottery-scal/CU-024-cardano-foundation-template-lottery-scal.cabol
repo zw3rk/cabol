@@ -1,0 +1,592 @@
+      * unit-id: CU-024-cardano-foundation-template-lottery-scal
+      * corpus-row: CC-0024
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: lottery/fullstack/scalus/LotteryValidator.scala
+      * source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-024-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-024-LOTTERY.
+       AUTHOR. "W2-CU-024-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus
+      * lottery template (LotteryValidator.scala, spending
+      * validator; scalus 0.18.2 per the source build.sbt): a
+      * two-player commit-reveal-punish lottery. The players
+      * pre-commit sha2_256 secrets in a multisig seed
+      * transaction (state Empty), then reveal preimages; the
+      * winner is the fair mod-2 of the total preimage length
+      * (docstring 35-65). State datum (Constr 0, four
+      * positional fields, 15-21): playerOneSecret, playerTwo
+      * Secret, revealDeadline, lotteryState. LotteryState
+      * (23-26): Empty = Constr 0; PlayerOneRevealed {length,
+      * pkh} = Constr 1; PlayerTwoRevealed {length, pkh} =
+      * Constr 2 (scalus serializes enums by case order).
+      * Action redeemer (29-33): RevealPlayerOne {preimage} =
+      * Constr 0; RevealPlayerTwo {preimage} = Constr 1;
+      * Lose {preimage, winnerOutputIdx} = Constr 2;
+      * Timeout {preimage} = Constr 3.
+      *
+      * State machine (dispatch 81-295): Empty accepts only a
+      * first reveal by either player — the preimage must hash
+      * to the committed secret (88-89, 132-133), exactly one
+      * continuation output must carry an inline State whose
+      * lotteryState is the matching PlayerXRevealed with
+      * length = preimage length and the declared pkh signed
+      * (91-114, 136-158), and secrets plus deadline must be
+      * unchanged (117-128, 161-172). A revealed state accepts
+      * the second reveal (preimage hashes; validity range
+      * entirely before the deadline; total length mod 2 = 0,
+      * the win — 190-201, 245-257), Lose (the conceding
+      * player's preimage hashes; the indexed output pays the
+      * revealer at least the spent pot — 203-219, 259-274), or
+      * Timeout (revealer's preimage hashes; validity range
+      * entirely after the deadline; the pot paid to the
+      * revealer — 221-237, 276-293). Re-revealing fails
+      * (188-189, 243-244); Lose/Timeout in Empty fail
+      * ("Too early", 174-175).
+      *
+      * Expressibility basis (CU-040 round-1 F-1, CBL-25): the
+      * shipped V3 ScriptContext probe CALL table (src/cps/
+      * transform.ml dispatch table at the base pin) is the
+      * expressible side; every source leg with a probe
+      * spelling is translated (CBL-28(a)). WS-OWN-HASH is this
+      * validator's own script hash: a spending validator has
+      * no self-hash binding, so the CU-084 r2 disclosed-
+      * placeholder spelling (CBL-30(3)) defers initialization
+      * to deployment; if unresolved, the censuses read 0 and
+      * every arm rejects (CU-040 banner).
+      *
+      * Time mapping (CBL-27, pinned by the helper; verified at
+      * the pinned snapshot scalus-core v1/Contexts.scala
+      * 253-270): isEntirelyBefore is STRICT on the effective
+      * upper bound, spelled IS BEFORE (the winning-reveal
+      * fences, 197 and 253); isEntirelyAfter is STRICT on the
+      * effective lower bound, spelled IS AFTER (the timeout
+      * fences, 228 and 284); non-finite bounds reject, the
+      * helpers' false arms.
+      *
+      * Recorded gaps and disclosed deviations (CBL-26/CBL-28;
+      * unit limitations, not silenced):
+      *   - The preimage binds are PIC X(32) (FC05/FC06/CU-022
+      *     convention; no variable-length byte-array leaf on
+      *     the locked surface) where the source accepts
+      *     arbitrary-length preimages (>= 32 recommended,
+      *     docstring 62-65); >32-byte preimages diverge at the
+      *     bind, which also feeds the parity leg's
+      *     LENGTH-BYTES read. The committed secrets are PIC
+      *     X(32) exactly: a sha2_256 digest is 32 bytes.
+      *   - findOwnInputOrFail + getLovelace (76-77, the pot)
+      *     is spelled as the == 1 input census plus CALL
+      *     "sum-input-value-at-script" with the empty ADA
+      *     literals; the census strengthens the source when
+      *     several lottery UTxOs are spent in one transaction
+      *     (the source resolves ownRef per input) — recorded,
+      *     fail-closed direction. The common preamble runs
+      *     after the datum guard (source order is input first;
+      *     both orders reject, only the diagnostic differs).
+      *   - The continuation-output census and reads key on the
+      *     script payment credential (WS-OWN-HASH) where the
+      *     source matches the spent input's full address
+      *     (92, 137); at a staking-distinguished address the
+      *     views diverge (CU-040 note). The source's inline-
+      *     datum expect (100-103, 144-147) is spelled by the
+      *     read probes' fail-closed NoInlineDatum behavior.
+      *   - Lose (210-219, 265-274): winnerOutputIdx is a
+      *     runtime value and every indexed probe takes a
+      *     compile-time literal, so the indexed-output legs
+      *     (pubkey credential = the revealer AND that
+      *     output's lovelace >= the pot) are spelled as the
+      *     disclosed proxy CALL "value-paid-to-pubkey"
+      *     (revealer, lovelace) >= pot: weaker where the pot
+      *     reaches the revealer across several outputs or in
+      *     a non-indexed output; the "Winner must be pubkey"
+      *     arm (214, 269) holds only because script-
+      *     credential outputs never count toward the proxy.
+      *   - paysAtLeast (299-305) requires ONE output of at
+      *     least the pot; value-paid-to-pubkey sums across
+      *     outputs — weaker at the split-payout corner
+      *     (Timeout 234-237, 290-293; Lose proxy above).
+      *   - The winning-reveal arms carry no payout leg in the
+      *     source (190-201, 245-257) — preserved, no
+      *     strengthening.
+      *   - FUNCTION LENGTH-BYTES and FUNCTION MOD-INTEGER are
+      *     GRAMMAR catalogue spellings implemented at the base
+      *     pin but unexercised by the FC set; the COMPUTE
+      *     FUNCTION composition is grammar-legal (factor) and
+      *     flagged for review like CU-006's compositions.
+      *
+      * Net acceptance relation (CBL-28): each arm is exactly
+      * its source legs' conjunction on the expressible legs,
+      * strengthened reject-only by the == 1 input census and
+      * the placeholder-unresolved reject-all corner, and
+      * weaker than the source exactly at the recorded proxy
+      * corners (Lose indexed-output legs, split payouts,
+      * >32-byte preimage binds). Non-spending purposes reject
+      * at the TAG 1 boundary (LD-C3; no SCRIPT-PURPOSE on the
+      * locked tagged LINKAGE, CBL-04).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash: disclosed
+      *    placeholder (CBL-30(3)); VALUE SPACES defers
+      *    initialization to deployment (CU-084 round-1 #151:
+      *    the compiler rejects a VALUE literal narrower than
+      *    the PIC X(28) width).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-POT             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CRYPTO.
+          05 WS-HASH            PIC X(32) VALUE SPACES.
+          05 WS-PRE-LEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOTAL           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PARITY          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Continuation-datum reads (the new State, fields 0-3).
+       01 WS-CONTINUATION.
+          05 WS-NEW-SECRET-ONE  PIC X(32).
+          05 WS-NEW-SECRET-TWO  PIC X(32).
+          05 WS-NEW-DEADLINE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-STATE       USAGE DATA.
+          05 WS-NEW-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-LEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-PKH         PIC X(28).
+      *    Per-arm bind targets (FC05 idiom). The outer state
+      *    match binds the revealed length and pkh; each
+      *    redeemer arm binds its own preimage (and Lose's
+      *    unenforceable winner output index, kept for shape).
+       01 WS-STATE-BINDS.
+          05 P1-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 P1-PKH             PIC X(28) USAGE PAYMENT-KEY-HASH.
+          05 P2-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 P2-PKH             PIC X(28) USAGE PAYMENT-KEY-HASH.
+       01 WS-EMPTY-BINDS.
+          05 E1-PREIMAGE        PIC X(32).
+          05 E2-PREIMAGE        PIC X(32).
+       01 WS-P1R-BINDS.
+          05 P1-AGAIN           PIC X(32).
+          05 W2-PREIMAGE        PIC X(32).
+          05 L2-PREIMAGE        PIC X(32).
+          05 L2-WINNER-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 T1-PREIMAGE        PIC X(32).
+       01 WS-P2R-BINDS.
+          05 W1-PREIMAGE        PIC X(32).
+          05 P2-AGAIN           PIC X(32).
+          05 L1-PREIMAGE        PIC X(32).
+          05 L1-WINNER-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 T2-PREIMAGE        PIC X(32).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census probe)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census probe)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Action = Constr 0 RevealPlayerOne {preimage} |
+      * Constr 1 RevealPlayerTwo {preimage} |
+      * Constr 2 Lose {preimage, winnerOutputIdx} |
+      * Constr 3 Timeout {preimage}
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe State = Nothing | Just; the payload is the source
+      * State datum in source field order (15-21).
+             03 STATE-DATUM    USAGE DATA TAG 0 OPTIONAL.
+                04 PLAYER-ONE-SECRET
+                   PIC X(32) USAGE BYTE-STRING.
+                04 PLAYER-TWO-SECRET
+                   PIC X(32) USAGE BYTE-STRING.
+                04 REVEAL-DEADLINE
+                   USAGE POSIX-TIME.
+      * LotteryState = Constr 0 Empty | 1 PlayerOneRevealed
+      * {length, pkh} | 2 PlayerTwoRevealed {length, pkh};
+      * dispatched via EVALUATE MATCHING in the procedure.
+                04 LOTTERY-STATE  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-LOTTERY.
+      *
+      *    1. A spending datum is required: it carries the
+      *       committed State (source getOrFail, "Datum not
+      *       found").
+      *    2. Common preamble (76-77): the own-input census
+      *       (findOwnInputOrFail) and the pot
+      *       (ownInput.resolved.value.getLovelace; the == 1
+      *       census makes the probe sum the spent input's
+      *       lovelace).
+      *    3. The datum's lotteryState drives the outer match,
+      *       the redeemer the inner one; each arm spells its
+      *       source legs with the documented probe CALL
+      *       spellings and falls through to ACCEPT.
+      *
+           IF STATE-DATUM IS NOT OMITTED
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                   REJECT BECAUSE "OWN INPUT NOT FOUND"
+               END-IF
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-POT
+               EVALUATE MATCHING LOTTERY-STATE OF STATE-DATUM
+                   WHEN CONSTR 0 ()
+      *    Empty (84-176): only a first reveal is possible;
+      *    Lose and Timeout are too early (174-175).
+                       EVALUATE MATCHING REDEEMER
+                           WHEN CONSTR 0 (E1-PREIMAGE)
+      *    RevealPlayerOne (86-128): the preimage must hash
+      *    to the committed secret (88-89).
+                               CALL "sha256"
+                                  USING E1-PREIMAGE RETURNING WS-HASH
+                               IF WS-HASH IS NOT EQUAL TO
+                                      PLAYER-ONE-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "FRAUDULENT ATTEMPT"
+                               END-IF
+      *    Exactly one continuation output at the script
+      *    (91-96); the state reads below fail closed when it
+      *    lacks an inline State datum (100-103).
+                               CALL "count-tx-outputs-at-script"
+                                  USING WS-OWN-HASH
+                                     RETURNING WS-OUT-COUNT
+                               IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                                   REJECT BECAUSE
+                                      "EXACTLY ONE CONTINUATION OUTPUT"
+                               END-IF
+      *    The continuation must carry the new
+      *    PlayerOneRevealed state (106-114): tag 1, the
+      *    declared length equal to the preimage's, and the
+      *    declared pkh signed.
+                               CALL "read-output-datum-field-data"
+                                  USING WS-OWN-HASH 3
+                                     RETURNING WS-NEW-STATE
+                               CALL "data-constr-tag"
+                                  USING WS-NEW-STATE
+                                     RETURNING WS-NEW-TAG
+                               IF WS-NEW-TAG IS NOT EQUAL TO 1
+                                   REJECT BECAUSE
+                                      "INVALID STATE TRANSITION"
+                               END-IF
+                               CALL "data-constr-field-int"
+                                  USING WS-NEW-STATE 0
+                                     RETURNING WS-NEW-LEN
+                               MOVE FUNCTION LENGTH-BYTESTRING(E1-PREIMAGE)
+                                  TO WS-PRE-LEN
+                               IF WS-NEW-LEN IS NOT EQUAL TO
+                                      WS-PRE-LEN
+                                   REJECT BECAUSE "LENGTH MISMATCH"
+                               END-IF
+                               CALL "data-constr-field-bytes"
+                                  USING WS-NEW-STATE 1
+                                     RETURNING WS-NEW-PKH
+                               VALIDATE SIGNATURE OF WS-NEW-PKH
+      *    Secrets and deadline unchanged (117-128).
+                               CALL "read-output-datum-field-bytes"
+                                  USING WS-OWN-HASH 0
+                                     RETURNING WS-NEW-SECRET-ONE
+                               IF WS-NEW-SECRET-ONE IS NOT EQUAL TO
+                                      PLAYER-ONE-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "PLAYER ONE SECRET UNCHANGED"
+                               END-IF
+                               CALL "read-output-datum-field-bytes"
+                                  USING WS-OWN-HASH 1
+                                     RETURNING WS-NEW-SECRET-TWO
+                               IF WS-NEW-SECRET-TWO IS NOT EQUAL TO
+                                      PLAYER-TWO-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "PLAYER TWO SECRET UNCHANGED"
+                               END-IF
+                               CALL "read-output-datum-field-int"
+                                  USING WS-OWN-HASH 2
+                                     RETURNING WS-NEW-DEADLINE
+                               IF WS-NEW-DEADLINE IS NOT EQUAL TO
+                                      REVEAL-DEADLINE OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "REVEAL DEADLINE MUST NOT CHANGE"
+                               END-IF
+                           WHEN CONSTR 1 (E2-PREIMAGE)
+      *    RevealPlayerTwo (130-172): the mirror of the
+      *    RevealPlayerOne arm for player two.
+                               CALL "sha256"
+                                  USING E2-PREIMAGE RETURNING WS-HASH
+                               IF WS-HASH IS NOT EQUAL TO
+                                      PLAYER-TWO-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "FRAUDULENT ATTEMPT"
+                               END-IF
+                               CALL "count-tx-outputs-at-script"
+                                  USING WS-OWN-HASH
+                                     RETURNING WS-OUT-COUNT
+                               IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                                   REJECT BECAUSE
+                                      "EXACTLY ONE CONTINUATION OUTPUT"
+                               END-IF
+                               CALL "read-output-datum-field-data"
+                                  USING WS-OWN-HASH 3
+                                     RETURNING WS-NEW-STATE
+                               CALL "data-constr-tag"
+                                  USING WS-NEW-STATE
+                                     RETURNING WS-NEW-TAG
+                               IF WS-NEW-TAG IS NOT EQUAL TO 2
+                                   REJECT BECAUSE
+                                      "INVALID STATE TRANSITION"
+                               END-IF
+                               CALL "data-constr-field-int"
+                                  USING WS-NEW-STATE 0
+                                     RETURNING WS-NEW-LEN
+                               MOVE FUNCTION LENGTH-BYTESTRING(E2-PREIMAGE)
+                                  TO WS-PRE-LEN
+                               IF WS-NEW-LEN IS NOT EQUAL TO
+                                      WS-PRE-LEN
+                                   REJECT BECAUSE "LENGTH MISMATCH"
+                               END-IF
+                               CALL "data-constr-field-bytes"
+                                  USING WS-NEW-STATE 1
+                                     RETURNING WS-NEW-PKH
+                               VALIDATE SIGNATURE OF WS-NEW-PKH
+                               CALL "read-output-datum-field-bytes"
+                                  USING WS-OWN-HASH 0
+                                     RETURNING WS-NEW-SECRET-ONE
+                               IF WS-NEW-SECRET-ONE IS NOT EQUAL TO
+                                      PLAYER-ONE-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "PLAYER ONE SECRET UNCHANGED"
+                               END-IF
+                               CALL "read-output-datum-field-bytes"
+                                  USING WS-OWN-HASH 1
+                                     RETURNING WS-NEW-SECRET-TWO
+                               IF WS-NEW-SECRET-TWO IS NOT EQUAL TO
+                                      PLAYER-TWO-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "PLAYER TWO SECRET UNCHANGED"
+                               END-IF
+                               CALL "read-output-datum-field-int"
+                                  USING WS-OWN-HASH 2
+                                     RETURNING WS-NEW-DEADLINE
+                               IF WS-NEW-DEADLINE IS NOT EQUAL TO
+                                      REVEAL-DEADLINE OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "REVEAL DEADLINE MUST NOT CHANGE"
+                               END-IF
+                           WHEN OTHER
+                               REJECT BECAUSE
+                                  "TOO EARLY TO GIVE UP OR TIMEOUT"
+                       END-EVALUATE
+                   WHEN CONSTR 1 (P1-LEN, P1-PKH)
+      *    PlayerOneRevealed (186-238).
+                       EVALUATE MATCHING REDEEMER
+                           WHEN CONSTR 0 (P1-AGAIN)
+      *    Player one already revealed (188-189).
+                               REJECT BECAUSE
+                                  "PLAYER ONE ALREADY REVEALED"
+                           WHEN CONSTR 1 (W2-PREIMAGE)
+      *    Winning reveal by player two (190-201): the
+      *    preimage hashes (191-193), the range closes
+      *    before the deadline (196-199), and even parity
+      *    of the total preimage length names player two
+      *    the winner (200-201). The source adds no payout
+      *    leg here (recorded).
+                               CALL "sha256"
+                                  USING W2-PREIMAGE RETURNING WS-HASH
+                               IF WS-HASH IS NOT EQUAL TO
+                                      PLAYER-TWO-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "FRAUDULENT ATTEMPT"
+                               END-IF
+                               VALIDATE TIME-RANGE OF TX-INFO
+                                  OF SCRIPT-CONTEXT
+                                  IS BEFORE REVEAL-DEADLINE
+                                  OF STATE-DATUM
+                               MOVE FUNCTION LENGTH-BYTESTRING(W2-PREIMAGE)
+                                  TO WS-PRE-LEN
+                               COMPUTE WS-TOTAL = P1-LEN + WS-PRE-LEN
+                               COMPUTE WS-PARITY =
+                                  FUNCTION MOD-INTEGER(WS-TOTAL, 2)
+                               IF WS-PARITY IS NOT EQUAL TO 0
+                                   REJECT BECAUSE "UNLUCKY"
+                               END-IF
+                           WHEN CONSTR 2 (L2-PREIMAGE, L2-WINNER-IDX)
+      *    Lose (203-219): player two concedes; the preimage
+      *    hashes (205-207). The indexed winner-output legs
+      *    (210-219) are spelled as the recorded proxy: the
+      *    revealer's pubkey-credential total reaches at
+      *    least the pot (the runtime winnerOutputIdx has no
+      *    indexed probe; L2-WINNER-IDX is kept for shape).
+                               CALL "sha256"
+                                  USING L2-PREIMAGE RETURNING WS-HASH
+                               IF WS-HASH IS NOT EQUAL TO
+                                      PLAYER-TWO-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "FRAUDULENT ATTEMPT"
+                               END-IF
+                               CALL "value-paid-to-pubkey"
+                                  USING P1-PKH WS-ADA-POL
+                                     WS-ADA-NAME RETURNING WS-PAID
+                               IF WS-PAID IS LESS THAN WS-POT
+                                   REJECT BECAUSE
+                                      "INSUFFICIENT PAYOUT"
+                               END-IF
+                           WHEN CONSTR 3 (T1-PREIMAGE)
+      *    Timeout (221-237): the revealer's preimage hashes
+      *    (223-225), the deadline has passed (227-230), and
+      *    the pot must reach the revealer (234-237; the
+      *    paysAtLeast sum corner is recorded).
+                               CALL "sha256"
+                                  USING T1-PREIMAGE RETURNING WS-HASH
+                               IF WS-HASH IS NOT EQUAL TO
+                                      PLAYER-ONE-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "FRAUDULENT ATTEMPT"
+                               END-IF
+                               VALIDATE TIME-RANGE OF TX-INFO
+                                  OF SCRIPT-CONTEXT
+                                  IS AFTER REVEAL-DEADLINE
+                                  OF STATE-DATUM
+                               CALL "value-paid-to-pubkey"
+                                  USING P1-PKH WS-ADA-POL
+                                     WS-ADA-NAME RETURNING WS-PAID
+                               IF WS-PAID IS LESS THAN WS-POT
+                                   REJECT BECAUSE
+                                      "TIMEOUT MUST PAY THE REVEALER"
+                               END-IF
+                           WHEN OTHER
+                               REJECT BECAUSE
+                                  "LOTTERY ACTION NOT RECOGNISED"
+                       END-EVALUATE
+                   WHEN CONSTR 2 (P2-LEN, P2-PKH)
+      *    PlayerTwoRevealed (241-294): the mirror of the
+      *    PlayerOneRevealed branch with the players swapped.
+                       EVALUATE MATCHING REDEEMER
+                           WHEN CONSTR 0 (W1-PREIMAGE)
+      *    Winning reveal by player one (245-257): even
+      *    parity of the total preimage length names player
+      *    one the winner. The source adds no payout leg
+      *    here (recorded).
+                               CALL "sha256"
+                                  USING W1-PREIMAGE RETURNING WS-HASH
+                               IF WS-HASH IS NOT EQUAL TO
+                                      PLAYER-ONE-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "FRAUDULENT ATTEMPT"
+                               END-IF
+                               VALIDATE TIME-RANGE OF TX-INFO
+                                  OF SCRIPT-CONTEXT
+                                  IS BEFORE REVEAL-DEADLINE
+                                  OF STATE-DATUM
+                               MOVE FUNCTION LENGTH-BYTESTRING(W1-PREIMAGE)
+                                  TO WS-PRE-LEN
+                               COMPUTE WS-TOTAL = P2-LEN + WS-PRE-LEN
+                               COMPUTE WS-PARITY =
+                                  FUNCTION MOD-INTEGER(WS-TOTAL, 2)
+                               IF WS-PARITY IS NOT EQUAL TO 0
+                                   REJECT BECAUSE "UNLUCKY"
+                               END-IF
+                           WHEN CONSTR 1 (P2-AGAIN)
+      *    Player two already revealed (243-244).
+                               REJECT BECAUSE
+                                  "PLAYER TWO ALREADY REVEALED"
+                           WHEN CONSTR 2 (L1-PREIMAGE, L1-WINNER-IDX)
+      *    Lose (259-274): player one concedes; the preimage
+      *    hashes (261-264); the indexed winner-output legs
+      *    are spelled as the recorded proxy in favor of
+      *    player two (L1-WINNER-IDX kept for shape).
+                               CALL "sha256"
+                                  USING L1-PREIMAGE RETURNING WS-HASH
+                               IF WS-HASH IS NOT EQUAL TO
+                                      PLAYER-ONE-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "FRAUDULENT ATTEMPT"
+                               END-IF
+                               CALL "value-paid-to-pubkey"
+                                  USING P2-PKH WS-ADA-POL
+                                     WS-ADA-NAME RETURNING WS-PAID
+                               IF WS-PAID IS LESS THAN WS-POT
+                                   REJECT BECAUSE
+                                      "INSUFFICIENT PAYOUT"
+                               END-IF
+                           WHEN CONSTR 3 (T2-PREIMAGE)
+      *    Timeout (276-293): the revealer's preimage
+      *    hashes, the deadline has passed, and the pot
+      *    must reach player two (290-293).
+                               CALL "sha256"
+                                  USING T2-PREIMAGE RETURNING WS-HASH
+                               IF WS-HASH IS NOT EQUAL TO
+                                      PLAYER-TWO-SECRET
+                                      OF STATE-DATUM
+                                   REJECT BECAUSE
+                                      "FRAUDULENT ATTEMPT"
+                               END-IF
+                               VALIDATE TIME-RANGE OF TX-INFO
+                                  OF SCRIPT-CONTEXT
+                                  IS AFTER REVEAL-DEADLINE
+                                  OF STATE-DATUM
+                               CALL "value-paid-to-pubkey"
+                                  USING P2-PKH WS-ADA-POL
+                                     WS-ADA-NAME RETURNING WS-PAID
+                               IF WS-PAID IS LESS THAN WS-POT
+                                   REJECT BECAUSE
+                                      "TIMEOUT MUST PAY THE REVEALER"
+                               END-IF
+                           WHEN OTHER
+                               REJECT BECAUSE
+                                  "LOTTERY ACTION NOT RECOGNISED"
+                       END-EVALUATE
+                   WHEN OTHER
+                       REJECT BECAUSE "LOTTERY STATE NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "DATUM NOT FOUND"
+           END-IF.
+       END CONTRACT CU-024-LOTTERY.

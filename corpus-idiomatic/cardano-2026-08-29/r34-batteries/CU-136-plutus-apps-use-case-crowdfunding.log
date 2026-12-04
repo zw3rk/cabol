@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-136-plutus-apps-use-case-crowdfunding.log
+unit: CU-136-plutus-apps-use-case-crowdfunding  corpus-row: CC-0136
+oracle: {"blob_sha": "645299e42c01d239d8fb8b4e4039056d78117576", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "converted form refuses instead of shipping the redeemer-blind Refund guards (Collect-labeled fail-open, Crowdfunding.hs:147-160)", "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 177, column 5-line 177, column 38: unknown function `CollectArmOwnerAndWindowAuthorize`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 177, column 5-line 177, column 38: unknown function `CollectArmOwnerAndWindowAuthorize`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

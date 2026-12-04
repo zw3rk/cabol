@@ -1,0 +1,105 @@
+' RECORDED GAP (lane 99 r24): withdraw-zero coupling needs tx.withdrawals + redeemer-pair lookup (stake-validator.ak:27-77); the surface refuses the projection below.
+' unit-id: CU-083-withdraw-zero-stake-validator
+' corpus-row: CC-0083
+' source-repo: Anastasia-Labs/aiken-design-patterns
+' source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+' source-path: lib/aiken-design-patterns/stake-validator.ak
+' source-sha256: 964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a
+' license: MIT
+' purpose: spending (source: library module, no validator declared; the helpers witness the withdraw-zero trick from the spending side)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0083-adabasic
+' reviewer: queued
+
+' Withdraw-zero staking pattern (Anastasia Labs
+' aiken-design-patterns). The source is a library, not a validator:
+' it lets a spending validator delegate its per-UTxO requirements to
+' a staking (withdrawal) script that executes only once per
+' transaction -- the "withdraw zero trick" (stake-validator.ak:1-10).
+' Row subject: the spending-side witness the library's own docs name
+' ("Helper function for implementing validation for spending UTxOs",
+' stake-validator.ak:19-26) is what this contract renders; the
+' repo's example instantiates the helpers inside a spend validator
+' (validators/examples/stake-validator.ak:15-43), which also shows
+' the trick's zero-amount withdrawal check (:40-42). The withdrawal
+' staking script of the trick is the delegated leg: it is not
+' defined in this source file, and its withdrawal leg exceeds REWARDING pins (probe ABA-20-rewarding.abas), so it has no purpose boundary here
+' (SPENDING is the chosen vehicle -- MINTING/REWARDING spell, probes
+' ABA-20-minting-own.abas, ABA-20-rewarding.abas, but the trick's
+' endpoint is a withdrawal check with no projectable legs) -- the
+' spending token is a row-subject choice, not a purpose swap. No
+' USES module is declared: the source defines no datum schema (all
+' three helpers are datum-agnostic), and a stand-in datum module
+' would fabricate a construct with no source counterpart (ABA-03),
+' per the CU-084/CU-085/CU-086/CU-087 same-repo precedent.
+
+CONTRACT FamilyStakeValidator
+TARGET PlutusV3
+
+VALIDATOR ValidateWithdraw
+    SPENDING CONTEXT Ctx
+    DIM WithdrawWitness AS Integer = Ctx.Withdrawals
+
+    ' The library owes, per function:
+    '
+    ' validate_withdraw (stake-validator.ak:27-39): fetch the
+    ' redeemer pair at withdraw_redeemer_index via
+    ' get_withdraw_scripts_redeemer_at (utils.ak:18-26; expect Some
+    ' -- the spend fails when the index is out of range); expect
+    ' that pair's script purpose to equal a Withdraw of the script
+    ' credential Script(withdraw_script_hash) (utils.ak:24), i.e. a
+    ' withdrawal of the given staking script must actually run in
+    ' this transaction; then run the caller-supplied
+    ' withdraw_redeemer_validator callback over that pair's
+    ' redeemer (stake-validator.ak:38).
+    '
+    ' validate_withdraw_with_amount (:44-64): the same redeemers
+    ' lookup and Withdraw purpose match, plus: coerce the script
+    ' hash into a script credential (:52); look up the withdrawal
+    ' at withdrawal_index in the transaction's withdrawals (expect
+    ' Some, :59); expect that withdrawal's credential to equal the
+    ' script credential (:61); then run the callback over (redeemer,
+    ' withdrawn lovelace) (:63).
+    '
+    ' validate_withdraw_minimal (:69-77): presence only -- the
+    ' withdrawal at withdrawal_index must carry the script
+    ' credential (:74-76), regardless of withdraw amount or
+    ' redeemer.
+    '
+    ' None of that policy is expressible on this surface. There is
+    ' no redeemers or withdrawals context projection, no indexed
+    ' list lookup, no pair projection, no script-purpose value or
+    ' equality test, no spelling for Withdraw(Script(hash)) (probe ABA-20-rewarding.abas) or
+    ' credential equality, and no higher-order callbacks to carry
+    ' withdraw_redeemer_validator (named FUNCTIONs exist, probe
+    ' ABA-20-function-ok.abas, but none take caller logic; ABA-20).
+    ' Only
+    ' Ctx.Signers and Ctx.ValidityStart, the surface reads only
+    ' datum/redeemer views and fenced bounds (scalar redeemer key view
+    ' in REQUIRE positions, probe ABA-08-redeemer-key-view.abas;
+    ' ABA-08); in this SPENDING CONTEXT shape record/indexed redeemer
+    ' access stays with bare SELECT CASE REDEEMER selection (ABA-12,
+    ' ABA-20) -- record fields bind only under MATCH Ctx.REDEEMER
+    ' WHEN AS (probe ABA-20-sha2-ok.abas) -- so no indexed lookup is
+    ' spellable; and the withdrawal endpoint of
+    ' the trick has no purpose boundary here (ABA-20 non-spending
+    ' purposes).
+    '
+    ' The source's checks are expect-based: they fail the transaction when
+    ' the withdraw coupling does not hold (recorded source policy, not
+    ' shipped behavior).
+    ' The source accepts a spend exactly when the redeemer at the given index
+    ' carries the Withdraw purpose of the given staking script -- plus, in the
+    ' amount variant, a withdrawal of that script at the given index whose
+    ' amount feeds the caller's callback; the minimal variant checks only that
+    ' withdrawal's presence (recorded source policy, not shipped behavior).
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 42. Needs
+    ' source guard per line-1 comment: tx.withdrawals and redeemer-pair lookup
+    ' remain unproven here, so no spend is authorized. The REJECT below is
+    ' unreached; check refuses first. Earlier drafts described a compiled
+    ' artifact that no longer ships; those descriptions are withdrawn.
+    REJECT "withdraw-zero coupling cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,47 @@
+      * probe-id: CAP-03
+      * unit: CU-183-marlowe-example-zero-coupon-bond-variant
+      * battery: close-shaped
+      * capability: continuation tag
+      * missing-builtin: read-output-datum
+      * expect: refuse at builtin resolution with Unknown function
+      * Negative probe: reading the whole continuation output datum
+      * is missing on the locked surface, so this program must be
+      * refused. A compiling probe falsifies the CU-183
+      * close-shaped gap claim. Honest narrowing (r5): the tag
+      * CALL "data-constr-tag" and the field reads
+      * CALL "read-output-datum-field-int/bytes/data" EXIST and
+      * compile, so the broad "no continuation tag read" claim is
+      * false; what is actually missing is the whole-datum read at
+      * a script hash, the natural sibling of the field reads
+      * (src/cps/transform.ml dispatch table). Valid CALL syntax
+      * reaches builtin resolution.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CAP-03-CONTINUATION-TAG.
+       AUTHOR. "CABOL-CORPUS".
+       DATE-WRITTEN. "2026-12-01".
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PROBE-FLAG PIC 9(1) VALUE 0.
+       01 WS-SCRIPT-HASH PIC X(28).
+       01 WS-DATUM USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-PROBE.
+      * Capability-targeted construct: the whole continuation
+      * datum read has no builtin spelling; resolution must fail
+      * with Unknown function (would pass if shipped).
+           CALL "read-output-datum"
+              USING WS-SCRIPT-HASH
+                 RETURNING WS-DATUM
+           IF WS-PROBE-FLAG = 1
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "continuation tag unprobeable"
+           END-IF.
+       END CONTRACT CAP-03-CONTINUATION-TAG.

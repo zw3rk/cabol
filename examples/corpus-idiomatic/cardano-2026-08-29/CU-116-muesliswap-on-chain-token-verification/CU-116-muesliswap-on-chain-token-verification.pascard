@@ -1,0 +1,121 @@
+(** Family CU-116 MuesliSwap on-chain token verification: the trust-list
+    registry validator token_trust.py under the locked PasCard surface,
+    route-register shell 2 per PAS-17 (the CU-112/CU-051 opshin shape:
+    program / params / purpose / datum record / begin, guards from the
+    route register only). Source pattern: a third-party token verification
+    registry — a Registration datum [subject: Token, signer: PubKeyHash,
+    metadata: Union[CIP68Datum, Nothing]] (:5-9) locked at the contract
+    with a factory "trusted" token (TOKENNAME = b"trusted", :12), minted
+    to certify and removed by spending to revoke (README:43-50).
+
+    Dual-purpose source: the repo builds this one validator for both
+    endpoints, `opshin build any` (build_contracts.sh:7), and the body
+    dispatches isinstance Minting (:17-19, own_addr = own_address of the
+    own policy id, util.py:9-11) / Spending (:20-25, own_addr = the spent
+    utxo's address, pid = its payment-credential hash, util.py:4-6) /
+    else assert False "Wrong purpose" (:26-27). Purpose preservation: the
+    single-purpose artifact renders the Spending leg — the leg carrying
+    this surface's only expressible policy content, the designated-signer
+    revocation gate (README:49 "The contracts allow spending a datum if
+    the key specified in signer signs the transaction") — and drops the
+    minting leg as the disclosed alternative; one program per file
+    (PAS-01, PAS-17) rules out carrying both, and a minting rendering
+    would be a bare fail-open accept with no declarable datum. Header
+    purpose is spending/minting, rendered leg first (the CU-051
+    dual-purpose convention).
+
+    Expressed subset, fail closed: the spending arm's signer assertion
+    datum.signer in ctx.tx_info.signatories (:21-23) becomes
+    require Context.Tx.SignedBy(Datum.signer) — every accepting path
+    demands the designated signer's witness. The purpose dispatch is
+    structural: the purpose spending clause is this surface's form of
+    the isinstance-Spending arm, the own_spent_utxo resolution (:24) is
+    the spending boundary itself, the credential-to-policy-id inversion
+    (:25, util.py:4-6) and the minting arm's own_address mapping (:18,
+    util.py:9-11) have no credential/address/OwnPolicyId form
+    (PAS-15(10), PAS-11), and a non-spending invocation never reaches a
+    purpose-spending program, holding the assert-False else arm (:26-27).
+
+    Dropped legs, every one below the surface: the shared per-output
+    scan for utxo in ctx.tx_info.outputs (:28) — PAS-15(6) collection
+    iteration; its token check utxo.value.get(pid, ...).get(TOKENNAME,
+    0) > 0 with utxo.address == own_addr (:32-33, minted and existing
+    trusted tokens must return to the contract address or be burned,
+    :29-31) — Value/dict lookups and address comparison (PAS-15(12),
+    PAS-15(11)); and the own-address output inspection (:35-48) — the
+    SomeOutputDatumHash/SomeOutputDatum resolution with the
+    ctx.tx_info.data hash lookup (:37-43, PAS-15(8)), the
+    outputs-need-a-datum assertion (:44-45), and the successor-datum
+    gate out_datum.signer in signatories or in ctx.tx_info.mint.keys()
+    (:46-48, or-operator PAS-15(11), mint-map membership PAS-15(12)).
+    TOKENNAME = b"trusted" (:12) is recorded here, not instantiated: its
+    only uses are the dropped legs (the CU-048/CU-051 precedent). Assert
+    message strings are dropped (no reject channel, PAS-07). The datum
+    ABI narrows to the one consumed field: subject (a policy-id +
+    token-name struct) and metadata (Union[CIP68Datum, Nothing], :9,
+    cip68.py:13-15) have no declarable record-field forms
+    (PAS-15(3)/(8)/(10)) and the policy never reads them; signer keeps
+    the source PubKeyHash as PaymentKeyHash (the CU-112 mapping). The
+    source takes NoRedeemer (:15): no redeemer is declared and
+    acceptance is redeemer-independent.
+
+    Posture (PAS-19): the arm carries the expressed signer guard plus an
+    unsatisfiable SignedBy(nobody) require (56-zero instantiation
+    placeholder const, PAS-21(3); CU-063 precedent) and fails closed
+    (PAS-19(b)) — the expressed signer subset alone would admit
+    source-rejected spends, e.g. trusted tokens delivered outside the
+    contract address, or outputs to the contract whose datums name a
+    signer that neither signed nor mints, since the whole output loop
+    (per-output scan, value/dict lookups, output-datum resolution,
+    successor gate) is unexpressible. Net acceptance relation vs the
+    source spending leg is strictly stronger: every source-accepted
+    spend is rejected here for want of the output legs, and nothing the
+    artifact accepts does the source reject. No signers, hashes, or
+    amounts beyond the datum's own signer field are fabricated; no
+    deadline exists in the source and none is added.
+
+    unit-id: CU-116-muesliswap-on-chain-token-verification
+    corpus-row: CC-0116
+    source-repo: MuesliSwapTeam/onchain-token-verification
+    source-commit: 2714c9955eff7b6f08110949bbdf08b142bffeb7
+    source-path: onchain_token_verification/contracts/token_trust.py
+    source-sha256: cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf
+    license: unknown
+    purpose: spending/minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0116-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-116-muesliswap-on-chain-token-verification
+    (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the spending arm is value-proven vacuous: the compiled form rejects every source-shaped input, including signer-signed revocations the source accepts (r27 battery CU-116.prefail accept rows mismatch), because the whole per-output loop is inexpressible - the minted and existing trusted-token return/burn scan (:28-33), the output-datum resolution (:37-43) and the successor-datum gate (:44-48). The honest guards above spell those source checks (oracle derived from SOURCE.md + LIMITATIONS.md quotes of the original: the upstream repo is gone, fetch 404 at pin and branches), but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-116.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-116.json (refusal, rows [], runner reports CLAIM-VERIFIED).
+*)
+program MuesliswapOnChainTokenVerification;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  Registration = record
+    signer: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: Registration;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as Registration;
+
+  require(SignedBy(ctx.TxInfo, D.signer));
+  require(TrustedTokensReturnToContractOrBurn(ctx.TxInfo, D.signer));
+  require(SuccessorDatumNamesConsentingSignerOrMinter(ctx.TxInfo, D.signer));
+  accept
+end.

@@ -1,0 +1,225 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CARDANO-LST-POOL.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Cardano-native LST (Liquid Staking Token) pool. This is
+      * the Cardano-shaped answer to Lido's stETH — a single pool
+      * UTxO holding ADA, with the stake credential delegated to a
+      * stake pool, and an LST token (stADA) tracking each
+      * depositor's claim on the pool's growing balance.
+      *
+      * Three actions, all driven by exact-integer NAV
+      * cross-multiplication (the same idiom as Curve and
+      * Centrifuge — user supplies the rounded solution, validator
+      * verifies the equation):
+      *
+      *   DEPOSIT (0):
+      *     User pays DELTA-LOVELACE into the pool and mints
+      *     DELTA-LST tokens out of the policy. Validator enforces
+      *     the NAV invariant:
+      *
+      *       LST-SUPPLY = 0:  DELTA-LST = DELTA-LOVELACE
+      *                        (1:1 NAV at genesis)
+      *       LST-SUPPLY > 0:  DELTA-LST * POOL-BALANCE
+      *                          = DELTA-LOVELACE * LST-SUPPLY
+      *
+      *     Continuing pool datum:
+      *       POOL-BALANCE' = POOL-BALANCE + DELTA-LOVELACE
+      *       LST-SUPPLY'   = LST-SUPPLY   + DELTA-LST
+      *
+      *   WITHDRAW (1):
+      *     User burns DELTA-LST and receives DELTA-LOVELACE.
+      *     Validator enforces the same NAV invariant:
+      *
+      *       DELTA-LST * POOL-BALANCE = DELTA-LOVELACE * LST-SUPPLY
+      *
+      *     Continuing pool datum:
+      *       POOL-BALANCE' = POOL-BALANCE - DELTA-LOVELACE
+      *       LST-SUPPLY'   = LST-SUPPLY   - DELTA-LST
+      *
+      *   ABSORB-REWARD (2):
+      *     Triggered jointly with the RewardingScript when stake
+      *     rewards are withdrawn. Pool absorbs REWARD-AMOUNT
+      *     directly into POOL-BALANCE — LST-SUPPLY unchanged, so
+      *     NAV climbs for every existing holder.
+      *
+      *     Continuing pool datum:
+      *       POOL-BALANCE' = POOL-BALANCE + REWARD-AMOUNT
+      *       LST-SUPPLY'   = LST-SUPPLY    (unchanged)
+      *
+      *     The reward-withdrawal validator
+      *     (cardano_lst_reward.cabol) enforces that this action
+      *     runs whenever the script-stake address withdraws
+      *     rewards, so the pool can't be skimmed.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafe99999999".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-NEW.
+          05 WS-NEW-BALANCE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-SUPPLY       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-MINT    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-EQN.
+          05 WS-NAV-LHS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NAV-RHS          PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 POOL-DATUM.
+          05 POOL-ADMIN-PKH      PIC X(28).
+          05 LST-POLICY          PIC X(28).
+          05 LST-NAME            PIC X(4).
+          05 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
+          05 LST-SUPPLY          PIC S9(18) USAGE COMP-5.
+      *
+       01 POOL-REDEEMER.
+          05 ACTION              PIC 9(1).
+             88 ACT-DEPOSIT      VALUE 0.
+             88 ACT-WITHDRAW     VALUE 1.
+             88 ACT-ABSORB       VALUE 2.
+          05 DELTA-LOVELACE      PIC S9(18) USAGE COMP-5.
+          05 DELTA-LST           PIC S9(18) USAGE COMP-5.
+          05 REWARD-AMOUNT       PIC S9(18) USAGE COMP-5.
+      *
+       01 POOL-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-POOL.
+           EVALUATE TRUE
+              WHEN ACT-DEPOSIT
+                 PERFORM HANDLE-DEPOSIT
+              WHEN ACT-WITHDRAW
+                 PERFORM HANDLE-WITHDRAW
+              WHEN ACT-ABSORB
+                 PERFORM HANDLE-ABSORB
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT GATE ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING POOL-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing pool output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING POOL-BALANCE BY WS-NEW-BALANCE
+                        LST-SUPPLY BY WS-NEW-SUPPLY.
+      *
+      *    Pool lovelace balance in the continuing output must
+      *    match the new POOL-BALANCE exactly.
+           CALL "sum-output-value-at-script"
+              USING POOL-SCRIPT WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-OUT-LOVELACE.
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-NEW-BALANCE
+              REJECT BECAUSE
+                 "continuing pool balance mismatch"
+           END-IF.
+      *
+      *    Mint delta in the tx must match the action's
+      *    expectation (positive on DEPOSIT, negative on WITHDRAW,
+      *    zero on ABSORB-REWARD).
+           CALL "value-of-mint-asset"
+              USING LST-POLICY LST-NAME
+              RETURNING WS-ACTUAL-MINT.
+           IF WS-ACTUAL-MINT IS NOT EQUAL TO WS-EXPECTED-MINT
+              REJECT BECAUSE
+                 "LST mint delta does not match action expectation"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ================== DEPOSIT ==================
+       HANDLE-DEPOSIT.
+           IF DELTA-LOVELACE <= 0
+              REJECT BECAUSE "DEPOSIT requires positive DELTA-LOVELACE"
+           END-IF.
+           IF DELTA-LST <= 0
+              REJECT BECAUSE "DEPOSIT requires positive DELTA-LST"
+           END-IF.
+      *
+      *    NAV invariant — cross-multiplied so no integer division.
+      *    Genesis branch: LST-SUPPLY = 0 ⇒ DELTA-LST must equal
+      *    DELTA-LOVELACE (1:1 anchor).
+           IF LST-SUPPLY = 0
+              IF DELTA-LST IS NOT EQUAL TO DELTA-LOVELACE
+                 REJECT BECAUSE
+                    "genesis deposit must be 1:1"
+              END-IF
+           ELSE
+              COMPUTE WS-NAV-LHS = DELTA-LST * POOL-BALANCE
+              COMPUTE WS-NAV-RHS = DELTA-LOVELACE * LST-SUPPLY
+              IF WS-NAV-LHS IS NOT EQUAL TO WS-NAV-RHS
+                 REJECT BECAUSE
+                    "DEPOSIT mint amount violates NAV"
+              END-IF
+           END-IF.
+      *
+           COMPUTE WS-NEW-BALANCE = POOL-BALANCE + DELTA-LOVELACE.
+           COMPUTE WS-NEW-SUPPLY  = LST-SUPPLY   + DELTA-LST.
+           MOVE DELTA-LST TO WS-EXPECTED-MINT.
+      *
+      *    ================== WITHDRAW ==================
+       HANDLE-WITHDRAW.
+           IF DELTA-LOVELACE <= 0
+              REJECT BECAUSE "WITHDRAW requires positive DELTA-LOVELACE"
+           END-IF.
+           IF DELTA-LST <= 0
+              REJECT BECAUSE "WITHDRAW requires positive DELTA-LST"
+           END-IF.
+           IF LST-SUPPLY <= 0
+              REJECT BECAUSE "cannot withdraw from empty pool"
+           END-IF.
+           IF DELTA-LST > LST-SUPPLY
+              REJECT BECAUSE "WITHDRAW amount exceeds supply"
+           END-IF.
+           IF DELTA-LOVELACE > POOL-BALANCE
+              REJECT BECAUSE "WITHDRAW amount exceeds pool balance"
+           END-IF.
+      *
+      *    NAV invariant (same equation as DEPOSIT, same idiom).
+           COMPUTE WS-NAV-LHS = DELTA-LST * POOL-BALANCE.
+           COMPUTE WS-NAV-RHS = DELTA-LOVELACE * LST-SUPPLY.
+           IF WS-NAV-LHS IS NOT EQUAL TO WS-NAV-RHS
+              REJECT BECAUSE
+                 "WITHDRAW amounts violate NAV"
+           END-IF.
+      *
+           COMPUTE WS-NEW-BALANCE = POOL-BALANCE - DELTA-LOVELACE.
+           COMPUTE WS-NEW-SUPPLY  = LST-SUPPLY   - DELTA-LST.
+           COMPUTE WS-EXPECTED-MINT = 0 - DELTA-LST.
+      *
+      *    ================ ABSORB-REWARD ================
+       HANDLE-ABSORB.
+           IF REWARD-AMOUNT <= 0
+              REJECT BECAUSE "ABSORB requires positive REWARD-AMOUNT"
+           END-IF.
+      *
+           COMPUTE WS-NEW-BALANCE = POOL-BALANCE + REWARD-AMOUNT.
+           MOVE LST-SUPPLY TO WS-NEW-SUPPLY.
+           MOVE 0 TO WS-EXPECTED-MINT.
+      *
+       END CONTRACT CARDANO-LST-POOL.

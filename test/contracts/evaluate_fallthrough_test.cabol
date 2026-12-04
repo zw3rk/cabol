@@ -1,0 +1,54 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EVALUATE-FALLTHROUGH-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+      *
+      * Regression test for the non-TRUE EVALUATE fall-through fix.
+      *
+      * The value-EVALUATE lowering used to encode each WHEN clause as
+      * a TCase arm. Condition and RangeCond arms were PWildcard arms
+      * guarded by an inner IF — but a PWildcard arm always "matches",
+      * so the FIRST such arm was terminal and every later WHEN clause
+      * (and WHEN OTHER) was dead. Only the first range was ever
+      * honoured.
+      *
+      * SUBJECT = 15 (a WS constant, so dispatch is deterministic
+      * regardless of the script context). Correct dispatch:
+      *   WHEN 0 THRU 9   -> 15 in [0,9]?   no  -> fall through
+      *   WHEN 10 THRU 19 -> 15 in [10,19]? yes -> REJECT "mid range"
+      * So this contract must REJECT.
+      *
+      * Pre-fix behaviour: the 10 THRU 19 arm was dead, 15 fell past
+      * the only live arm (0 THRU 9), and the contract ACCEPTed.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 SUBJECT PIC S9(4) USAGE IS COMP-5 VALUE 15.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 TEST-DATUM.
+          15 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           EVALUATE SUBJECT
+               WHEN 0 THRU 9
+                   REJECT BECAUSE "low range"
+               WHEN 10 THRU 19
+                   REJECT BECAUSE "mid range"
+               WHEN OTHER
+                   CONTINUE
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       END CONTRACT EVALUATE-FALLTHROUGH-TEST.

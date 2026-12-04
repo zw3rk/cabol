@@ -1,0 +1,114 @@
+(**
+   unit-id: CU-234-hebi-example-contracts
+   corpus-row: CC-0234
+   source-repo: OpShin/hebi
+   source-commit: c598196f2d20b5a053d1a0dedd7e551d74299cac
+   source-path: examples/smart_contracts/marketplace.py
+   source-sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w6-cu-234-pascard
+   reviewer: queued
+
+   Hebi example marketplace under the locked PasCard surface, spending
+   purpose, shell 2 of style-guide PAS-17 (params before purpose, no era
+   clause) with the FC05 case dispatch - the accepted CU-105
+   opshin-marketplace disposition applies, hebi being OpShin's example
+   repo and this pinned file the same Listing/Buy/Unlist contract. The
+   source pins spending via the purpose dispatch if
+   isinstance(purpose, Spending) (marketplace.py:58); its else assert
+   False "Wrong script purpose" (:68-69) is the rejection arm, and that
+   becomes the purpose spending clause. Datum Listing [price: int
+   lovelace, vendor: Address, owner: PubKeyHash] (marketplace.py:4-11)
+   is kept in source field order; redeemer Union[Buy, Unlist] is kept in
+   source constructor order Buy = Constr 0, Unlist = Constr 1
+   (marketplace.py:14-26, PAS-18).
+
+   Expressed. This source version carries no check_integrity calls
+   (unlike the opshin sibling at CU-105's pin); datum and redeemer shape
+   conformance lives in the surface's typed bindings - a malformed datum
+   rejects at the typed Datum decode, and the exhaustive case over the
+   declared enum rejects foreign constructors at decoding, with no
+   default branch on this surface (PAS-06); the else assert False "Wrong
+   redeemer" (:66-67) is that decode. Buy:
+   check_paid(tx_info.outputs, datum.vendor, datum.price)
+   (marketplace.py:29-36, applied at :63) - exists an output whose
+   lovelace bucket is at least price and whose address equals the
+   vendor - maps to the route-register payment idiom
+   ValuePaidToAtLeast(Datum.vendor, Datum.price) (FC05:19; CU-105 and
+   CU-094 marketplace precedents); AtLeast keeps the source's >= (no
+   exact-equality tightening, PAS-12). Unlist:
+   check_owner_signed(tx_info.signatories, datum.owner)
+   (marketplace.py:51-52, applied at :65) maps to
+   SignedBy(Datum.owner).
+
+   Recorded capability gap, not silenced: check_single_utxo_spent
+   (marketplace.py:39-48, called at :61) demands exactly one spent
+   input at the script's own address (count == 1, :48); this needs
+   input enumeration and counting plus own-input resolution.
+   resolve_spent_utxo tx_info inputs purpose own_utxo
+   (marketplace.py:59, defined hebi/prelude.py:60-62
+   - needed only for that check), and no loops, collection iteration,
+   or own-input predicate is evidenced (PAS-15(6)); the identical
+   condition is recorded in CU-105 and CU-094. The source applies this
+   conjunct before the redeemer dispatch, so both branches are
+   affected.
+
+   Net acceptance relation against the source: strictly weaker - each
+   kept require is a conjunct of the source's own branch condition and
+   nothing the source accepts is rejected here, but the shared
+   single-contract-UTxO guard is dropped on both branches (fail-open on
+   that leg; it is multi-unlock protection, not a per-branch gate).
+   Assert message strings are dropped (a failed require aborts; no
+   reject channel, PAS-15(4)/PAS-07). vendor is the source Address
+   spelled as the surface's PaymentKeyHash (no Address field type,
+   PAS-15(10); CU-105/CU-094 precedent) - the source's full-address
+   equality (payment plus optional staking credential) becomes
+   payment-credential matching through the predicate; owner maps
+   PubKeyHash to PaymentKeyHash; price keeps the lovelace integer in an
+   Integer field (no unit conversion, PAS-15(10)). The source states no
+   validity-interval or mint constraint and none is added. The
+   hebi.prelude star import (marketplace.py:1) is library plumbing,
+   not policy, and is not translated.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): both arms accept source-rejects - the exactly-one-own-address-input guard (marketplace.py:39-48) is dropped on Buy (constr 0) and Unlist (constr 1); value-proven fail-open at default and -O1 (r27 battery CU-234.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-234.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-234.json (refusal, CLAIM-VERIFIED).
+
+*)
+program HebiExampleContracts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  Listing = record
+    price: Integer;
+    vendor: PaymentKeyHash;
+    owner: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: Listing;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as Listing;
+  case ctx.Redeemer of
+    constr 0:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.vendor, D.price));
+      require(BuySpendsExactlyOneOwnInput(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      require(UnlistSpendsExactlyOneOwnInput(ctx.TxInfo));
+      accept;
+  end;
+end.

@@ -1,0 +1,35 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-apply-metrics",
+  "base": "96b7bc64f",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
+  "branch": "midnight/wallet-apply-metrics-20261003",
+  "provider": {"model": "gpt-6-astra", "reasoning": "high"},
+  "acl": [
+    "scripts/test/midnight_wallet_apply_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-apply-metrics-result.json"
+  ],
+  "objective": "Add default-off scalar timers for the original SDK CoreWallet helper inside each pinned Sync apply callback. Determine how much measured outer apply time is inside that unchanged helper before choosing an optimization.",
+  "evidence": "REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json ACCEPT for interpretation only at84d42b10e:70 paired samples, valid unique epochs, final incoming-minus-decoded31093/100486, helper ownership unmeasured, outer apply125650.323243ms summed versus decode8910.360068ms. Wallet remains incomplete. Summed stage timers are not unique walltime or CPU ownership.",
+  "hypothesis": {
+    "id": "WALLET-APPLY-HELPER-SHARE-1",
+    "statement": "In each lane, the original CoreWallet.replayEvents or CoreWallet.applyEvents helper accounts for at least80% of that lane's measured outer apply elapsed time over a matched valid sample window.",
+    "falsification": "Reject this statement for any lane whose matched ratio is below0.8, whose helper/outer call counts or epochs cannot be reconciled, or whose timers are invalid. An incomplete run can characterize its measured window but cannot prove full sync or identify allocation ownership.",
+    "measurementBeforeFix": true
+  },
+  "requirements": [
+    "Instrumentation only: no batching/configuration/SDK/crypto/runtime behavior change. Reuse original SDK calls exactly and leave installed store files untouched. No hand-written cryptography. Add a separate apply metric stream; existing phase and pipeline row schemas, 49 existing Node tests, 13 Make guards and all existing tests/fixtures/assertions remain unchanged.",
+    "New helper stays default-off. Add --apply-metrics PATH only when both existing base and pipeline metric sinks are requested; paths must be absolute, distinct and exclusive. Return the unchanged existing option/result shapes when the new flag is absent. Provide a bounded controller Make glue request in the result; do not edit Makefile.",
+    "Compose optional helper instrumentation inside existing preparePipeline before SDK module imports. Reuse the same three original full-source hash/anchor guards and cache detection. Validate all originals and new helper anchors before registering hooks or importing SDKs. No extra SDK module or application startup is needed to prepare these two original Sync callbacks.",
+    "Time only the original CoreWallet.replayEvents helper in shielded and CoreWallet.applyEvents helper in dust. Preserve expression/property/getter/receiver/argument evaluation order, single evaluation, return identity and original thrown error identity. Exclude helper argument preparation from helper elapsed timing and explain that limit. Do not store SDK objects, arguments, events, keys, balances, URLs or errors in recorders or output.",
+    "New separate bounded scalar JSONL stream: fixed header version1/completionAuthoritycli/sourceHashes, sample type apply-sample with elapsedMs/baseElapsedMs and ordered shielded,dust lanes containing helperCalls/helperSucceeded/helperFailed/helperTotalMs/helperMaxMs, provisional terminal complete0/provisional1/completionAuthoritycli. Sampling shares the existing base callback so sample windows can be paired. No new independent event timer or unbounded queue/history.",
+    "All sink, source/load, abort and cleanup failures must invalidate CLI completion after final disposal. New sink/hooks/active recorder cleanup is idempotent and late callbacks are no-ops. Fixed CLI diagnostic remains the sole completion authority. Make/operation deadlines remain210+10/180, default heap and all-three strict sync unchanged.",
+    "Add meaningful paired TDD guards only in the NEW metrics test file: default-off identity and schemas, pinned-source success versus changed/missing/duplicate anchors, exact whole-callback getter/argument/return/throw ordering, numeric-only output, nested timer interpretation, paired sampling, sink/setup/cache failures, final cleanup/abort/late callbacks. Run original49 plus new cases with pinned installed Node24.1 and90+10 bounds. No existing test-body corrections.",
+    "No actual wallet/SDK execution, network, profiles/private files, native stderr, environment dumps, Nix/Dune/heavy builds, services, other worktree/store writes, nested agents, provider fallback or pushes. Public installed source reads and mock imports are allowed. Request clarification promptly if a seam cannot preserve original semantics.",
+    "Commit instrumentation and honest RED/GREEN/provenance result using configured git identity, without attribution trailers. Record exact method counts, preservation hashes, new stream schema and recommended next measurement, not a performance fix. Fresh author-independent Astra xhigh review and controller wrapper/glue qualification precede any live measurement."
+  ]
+}

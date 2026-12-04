@@ -1,0 +1,72 @@
+[
+  {
+    "unit_id": "CU-011-cardano-foundation-template-crowdfund-ai",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: the LINKAGE SCRIPT-CONTEXT record mixed the 01/02/03/04 integer family (depths 1-4) with 05/06 spellings (depths 5-6); 05/06 desugar back onto Level05/Level10 so the source-expressed nesting (a 04 group parenting a 05/06 child) was not representable. Re-leveled to the canonical identity family 01/05/10/15/20/25 (CBL-33 one-consistent-family law); tree shape preserved exactly. dune exec cabol -- parse exits 0.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20/25 (30 entry lines renumbered; depth-5 to col 17, depth-6 to col 19 so every level lexeme starts before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-063-zklogin-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: same mixed-family shape (05 PROOF-PI-A/B/C under a 04 parent). Re-leveled to the canonical identity family 01/05/10/15/20 (record depth 5). dune exec cabol -- parse exits 0.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20 (31 entry lines renumbered; indents unchanged, all level lexemes already before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-085-merkleized-validator",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: same mixed-family shape (05 PAIR-PURPOSE/PAIR-REDEEMER under a 04 parent). Re-leveled to the canonical identity family 01/05/10/15/20 (record depth 5). dune exec cabol -- parse exits 0.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20 (29 entry lines renumbered; indents unchanged, all level lexemes already before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-094-mesh-marketplace",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: same mixed-family shape (05 SELLER-CREDENTIAL under a 04 parent, 06 SELLER-PKH beneath). Re-leveled to the canonical identity family 01/05/10/15/20/25; tree shape preserved exactly. dune exec cabol -- parse exits 0.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20/25 (30 entry lines renumbered; depth-5 to col 17, depth-6 to col 19 so every level lexeme starts before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-103-opshin-example-liquidity-pool",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: same mixed-family shape (05 TOKEN-A/TOKEN-B/POOL-NFT/POOL-LP-TOKEN under a 04 parent, 06 LP-POLICY/LP-NAME beneath). Re-leveled to the canonical identity family 01/05/10/15/20/25; tree shape preserved exactly. dune exec cabol -- parse exits 0.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20/25 (37 entry lines renumbered; depth-5 to col 17, depth-6 to col 19 so every level lexeme starts before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-105-opshin-example-marketplace",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: same mixed-family shape (05 VENDOR-CREDENTIAL/VENDOR-STAKE under a 04 parent). Re-leveled to the canonical identity family 01/05/10/15/20 (record depth 5). dune exec cabol -- parse exits 0.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20 (28 entry lines renumbered; indents unchanged, all level lexemes already before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-118-smart-contracts-for-ai-inference-payments",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: same mixed-family shape (05 NEXT-PAY-TIME/TOKEN-POLICY/TOKEN-NAME/PAUSE-START-TIME under 04 parents). Re-leveled to the canonical identity family 01/05/10/15/20 (record depth 5). dune exec cabol -- parse exits 0. NOTE: coverage.jsonl records this row's artifact with an absolute controller-repo path, so a sweep run outside the controller repo routes the controller's copy and shows HOLD; the worktree artifact parses clean and IMPROVEs under worktree-rebased paths.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20 (35 entry lines renumbered; indents unchanged, all level lexemes already before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-127-muesliswap-order-book-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: same mixed-family shape (05 O-CREATOR/O-BUY-CURRENCY/O-BUY-TOKEN/O-BUY-AMOUNT under a 04 parent). Re-leveled to the canonical identity family 01/05/10/15/20 (record depth 5). dune exec cabol -- parse exits 0. NOTE: coverage.jsonl records this row's artifact with an absolute controller-repo path, so a sweep run outside the controller repo routes the controller's copy and shows HOLD; the worktree artifact parses clean and IMPROVEs under worktree-rebased paths.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20 (28 entry lines renumbered; indents unchanged, all level lexemes already before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-132-cardano-options-catalyst-milestone",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: same mixed-family shape (ten 05 entries under 04 parents, record depth 5). Re-leveled to the canonical identity family 01/05/10/15/20. dune exec cabol -- parse exits 0.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20 (42 entry lines renumbered; indents unchanged, all level lexemes already before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  },
+  {
+    "unit_id": "CU-234-hebi-example-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-234-hebi-example-contracts/CU-234-hebi-example-contracts.cabol",
+    "disposition": "accepted",
+    "note": "PARSE-041 closed artifact-side: same mixed-family shape (05 VENDOR-CREDENTIAL/VENDOR-STAKE under a 04 parent). Re-leveled to the canonical identity family 01/05/10/15/20 (record depth 5). dune exec cabol -- parse exits 0. NOTE: coverage.jsonl records this row's artifact with an absolute controller-repo path, so a sweep run outside the controller repo routes the controller's copy and shows HOLD; the worktree artifact parses clean and IMPROVEs under worktree-rebased paths.",
+    "provenance": "Record re-leveled depth n -> 01/05/10/15/20 (28 entry lines renumbered; indents unchanged, all level lexemes already before col 20); one-line note appended under '## R1 C2 provenance' in the unit VERIFICATION.md."
+  }
+]

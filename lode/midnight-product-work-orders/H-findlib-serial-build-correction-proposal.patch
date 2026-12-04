@@ -1,0 +1,8 @@
+diff --git a/scripts/test/family/test_common_findlib_link.sh b/scripts/test/family/test_common_findlib_link.sh
+--- a/scripts/test/family/test_common_findlib_link.sh
++++ b/scripts/test/family/test_common_findlib_link.sh
+@@ -192,3 +192,3 @@
+   cd -- "$private_root"
+-  run_bounded env -u OCAMLFIND_DESTDIR dune build @install
++  run_bounded env -u OCAMLFIND_DESTDIR dune build -j1 @install
+   run_bounded env -u OCAMLFIND_DESTDIR dune install --prefix "$prefix"

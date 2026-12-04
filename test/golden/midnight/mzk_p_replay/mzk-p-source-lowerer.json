@@ -1,0 +1,77 @@
+{
+  "format": "cabol-generated-invalid-profile-replay",
+  "version": 1,
+  "requiresRandomGenerator": false,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "backendMode": "official-direct-zkir",
+  "family": "program",
+  "payloadKind": "source",
+  "replayKind": "lowerer",
+  "expectedFailure": {
+    "failureId": "mzk-p:failure:MIDNIGHT-UNSTRING-001",
+    "phase": "compile",
+    "code": "MIDNIGHT-UNSTRING-001",
+    "sourceConstruct": "UNSTRING",
+    "privateDataMustBeRedacted": false
+  },
+  "diagnosticRoundtrip": {
+    "schema": "stable-machine-diagnostic-v1",
+    "status": "captured",
+    "assertionSurface": "phase-code-location",
+    "humanMessageAsserted": false,
+    "observedDiagnosticCount": 1
+  },
+  "redaction": {
+    "privateDataMustBeRedacted": true,
+    "privatePayloadsRedacted": true
+  },
+  "boundaryPayloads": [],
+  "machineDiagnostics": [
+    {
+      "phase": "compile",
+      "layer": "lowerer",
+      "code": "MIDNIGHT-UNSTRING-001",
+      "locationKind": "source-span",
+      "location": {
+        "kind": "midnight-ir-diagnostic",
+        "filename": "MZK-P-SOURCE-LOWERER.invalid.generated.cabol",
+        "lineStart": 13,
+        "lineEnd": 13,
+        "columnStart": 4,
+        "columnEnd": 57,
+        "diagnosticCode": "MIDNIGHT-UNSTRING-001"
+      },
+      "sourceSpan": {
+        "kind": "midnight-ir-diagnostic",
+        "filename": "MZK-P-SOURCE-LOWERER.invalid.generated.cabol",
+        "lineStart": 13,
+        "lineEnd": 13,
+        "columnStart": 4,
+        "columnEnd": 57,
+        "diagnosticCode": "MIDNIGHT-UNSTRING-001"
+      },
+      "sourceConstruct": "UNSTRING",
+      "sourceConstructPresent": true
+    }
+  ],
+  "payload": {
+    "contractName": "MZK-P-SOURCE-LOWERER",
+    "source": "IDENTIFICATION DIVISION.\nCONTRACT-ID. UNSTRING-NON-BYTES-SOURCE.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 COUNT-V PIC 9 VALUE 12.\n01 D1 PIC X(1).\n01 T1 PIC X(2).\nPROCEDURE DIVISION.\nENTRY-POINT RUN.\n    UNSTRING COUNT-V DELIMITED BY D1 INTO T1 END-UNSTRING.\n    GOBACK RETURNING T1.\nEND CONTRACT UNSTRING-NON-BYTES-SOURCE.\n"
+  },
+  "artifactDigests": {
+    "replayPayload": {
+      "name": "replay-payload",
+      "byteLength": 478,
+      "nonEmpty": true,
+      "contentDigest": "021abc1106f172e68cbb5828e88f242b13f74bf21641f8396b5fe8779825fb40",
+      "digestAlgorithm": "sha256"
+    },
+    "source": {
+      "name": "MZK-P-SOURCE-LOWERER.invalid.generated.cabol",
+      "byteLength": 412,
+      "nonEmpty": true,
+      "contentDigest": "7e066339e920b4d48116c37f7a39fcbbafff278af299f55439c05a5135496e3e",
+      "digestAlgorithm": "sha256"
+    }
+  }
+}

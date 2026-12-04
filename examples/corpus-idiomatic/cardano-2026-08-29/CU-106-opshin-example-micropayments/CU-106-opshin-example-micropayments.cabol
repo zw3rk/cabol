@@ -1,0 +1,312 @@
+      * unit-id: CU-106-opshin-example-micropayments
+      * corpus-row: CC-0106
+      * source-repo: OpShin/opshin
+      * source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+      * source-path: examples/smart_contracts/micropayments.py
+      * source-sha256: 907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-106-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the OpShin micropayments example
+      * (examples/smart_contracts/micropayments.py, validator): a
+      * payment channel between Alice and Bob that moves funds by
+      * exchanging signed payment notes off-chain; either party
+      * can settle on-chain at any time. Setup is implicit — a
+      * UTxO sent to the script address carrying the channel
+      * datum (source 64).
+      *
+      * Datum PaymentChannel (Constr 0, five positional fields,
+      * source 14-22; cabol names in caps):
+      *   0 balance_alice    BALANCE-ALICE, owed to Alice
+      *   1 pubkeyhash_alice PUBKEYHASH-ALICE
+      *   2 balance_bob      BALANCE-BOB, owed to Bob
+      *   3 pubkeyhash_bob   PUBKEYHASH-BOB
+      *   4 nonce            CHANNEL-NONCE, high-water mark of
+      *                      applied notes
+      *
+      * Redeemer ChannelAction (source 46-65):
+      *   Micropayments = Constr 0 [payments] (49-54), payments
+      *     a list of MicropaymentAlice = Constr 0 [amount,
+      *     nonce, sig] (24-33) or MicropaymentBob = Constr 1
+      *     [amount, nonce, sig] (35-43); sig signs the decimal
+      *     string str(amount) + str(nonce) with the payer's
+      *     key.
+      *   TearDown = Constr 1 [] (57-61): close the channel and
+      *     pay every participant at least the datum balance.
+      *
+      * Purpose: the source asserts the Spending purpose (73);
+      * TAG 1 on SPENDING-INFO is the one purpose declaration on
+      * this surface (LD-C3; CBL-04 — no SCRIPT-PURPOSE beside a
+      * locked tagged LINKAGE).
+      *
+      * Expressibility basis (CU-040 round-1 F-1 basis): the
+      * shipped "V3 ScriptContext probes" CALL table (compiler
+      * sources at the base pin) is the shipped intrinsic
+      * catalogue for context introspection, so legs inside it
+      * are on the expressible side of CBL-25; under CBL-28(a)
+      * every expressible leg is translated.
+      *
+      * TearDown arm (source 85-107), expressed in full:
+      *   - either-party signature (86-90) via CONTAINS over
+      *     the signatory list;
+      *   - payout minimums (91-106): the source sums each
+      *     output's LOVELACE ONLY (empty policy id, empty
+      *     token name, 98/100) paid to each party's payment
+      *     credential and requires at least the datum balance
+      *     — CALL "value-paid-to-pubkey" with the empty ADA
+      *     literals selects exactly that lovelace sum.
+      *
+      * Micropayments arm (source 108-173): the payment batch
+      * is a list of union elements and no construct on this
+      * surface traverses it (no list-length intrinsic,
+      * CBL-25), so every per-payment leg is unreachable; the
+      * payload-independent continuation legs are expressed
+      * first, then the arm fails closed keyed to that batch
+      * gap (CBL-28(b)):
+      *   - the channel continues at the script address
+      *     (145-151; census == 1, a recorded strengthening —
+      *     the source takes the FIRST output at its address,
+      *     149-151);
+      *   - channel value must not decrease (152-157); the
+      *     probe pair covers the lovelace portion only (the
+      *     source compares every token of the spent UTxO's
+      *     value);
+      *   - the continuation datum must be inline (158-161;
+      *     the probe fails closed without an inline datum)
+      *     and its two key fields equal the datum's (key
+      *     conjuncts of the equality, 167-173).
+      *
+      * Recorded gaps and disclosed deviations (CBL-26/CBL-28):
+      *   - Payment-batch traversal (113-139): no list-length
+      *     or element-iteration construct exists (CBL-25), so
+      *     the strict nonce increase (115-117), positive
+      *     amount (118-120), per-payment constructor dispatch
+      *     (122/130), balance accumulation (128-129, 136-137)
+      *     and check_integrity's deep payment-list shape
+      *     check (71) are not restated. An empty batch (a
+      *     no-op the source accepts when datum and value are
+      *     preserved) also rejects.
+      *   - ed25519 payload signature (123-127, 131-135):
+      *     beyond the traversal gap, the signed message is
+      *     the decimal string str(amount) + str(nonce); this
+      *     surface has no integer-to-decimal-string builder
+      *     (append-string / encode-utf8 operate on String
+      *     Data), so the note cannot be reconstructed even
+      *     for a single payment.
+      *   - Continuation-datum equality (167-173): only the
+      *     two unchanged-key conjuncts are expressible; the
+      *     balance and nonce conjuncts depend on the batch.
+      *   - The value leg's input side sums all script inputs
+      *     (the spent channel UTxO is not isolable on this
+      *     surface); extra script inputs make the leg
+      *     stronger than the source's own-UTxO comparison.
+      *     Recorded, fail-closed direction.
+      *   - Key fields are typed PIC X(28) PAYMENT-KEY-HASH
+      *     (FAM-2): decode enforces exactly 28 bytes where
+      *     the source carries arbitrary bytes and fails later
+      *     at its legs. The source itself conflates the same
+      *     field with an ed25519 verification key (32 bytes)
+      *     in the batch path (123/131); the artifact types
+      *     the value as the payment-key hash the teardown
+      *     leg consumes.
+      *   - WS-OWN-HASH is the CBL-30(3) disclosed placeholder
+      *     (TO_BE_FILLED_BY_COMPILER + VALUE SPACES, CU-040
+      *     spelling): unresolved at deployment the probes
+      *     read 0 / fail and the Micropayments arm rejects
+      *     (narrow recorded gap; TearDown is probe-free).
+      *
+      * Net acceptance relation (CBL-28): TearDown accepts
+      * exactly its source legs' conjunction; the Micropayments
+      * arm accepts nothing where the source conditionally
+      * accepts verified batches (strictly stronger).
+      * Non-Spending purposes and a missing datum reject at the
+      * boundary; datums whose key bytes are not exactly 28
+      * bytes reject at decode (the source's TearDown also
+      * rejects there, its batch path might not). Overall the
+      * artifact's acceptance set is a strict subset of the
+      * source's.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-106-MICROPAYMENTS.
+       AUTHOR. "W2-CU-106-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Probe key: this validator's own script hash. A
+      *    spending validator has no self-hash binding, so the
+      *    deployer substitutes the 28-byte hash for the
+      *    TO_BE_FILLED_BY_COMPILER placeholder at deployment
+      *    (CBL-30(3)); VALUE SPACES defers initialization (the
+      *    compiler rejects a VALUE literal narrower than the
+      *    PIC width).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-PAYOUT.
+          05 WS-PAID-ALICE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID-BOB        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CONT-DATUM.
+          05 WS-CONT-KEY-A      PIC X(28) VALUE SPACES.
+          05 WS-CONT-KEY-B      PIC X(28) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (value probes)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (probe reads)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * ChannelAction = Constr 0 Micropayments [payments] |
+      * Constr 1 TearDown [] (source 49-65); the payload shape
+      * is a recorded traversal gap (see banner).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just PaymentChannel (source 14-22;
+      * balances and nonce are unbounded ledger integers)
+             03 PAYMENT-CHANNEL USAGE DATA TAG 0 OPTIONAL.
+                04 BALANCE-ALICE   USAGE INTEGER.
+                04 PUBKEYHASH-ALICE
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 BALANCE-BOB     USAGE INTEGER.
+                04 PUBKEYHASH-BOB
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 CHANNEL-NONCE  USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-CHANNEL.
+      *
+      *    1. A spending datum is required (source
+      *       resolve_datum_unsafe, 74-75; the LINKAGE decode
+      *       additionally enforces the PaymentChannel shape,
+      *       source check_integrity, 76).
+      *    2. The ChannelAction redeemer selects the transition
+      *       (source dispatch, 85/108); each arm spells its
+      *       expressible source legs with the documented probe
+      *       CALL spellings and falls through to ACCEPT.
+      *
+           IF PAYMENT-CHANNEL IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    MICROPAYMENTS (108-173). The batch list cannot be
+      *    traversed on this surface (CBL-25; banner), so the
+      *    per-payment legs are not restated. Expressed: the
+      *    payload-independent continuation legs — one channel
+      *    output at the script address (145-151; census == 1,
+      *    recorded strengthening: the source takes the first
+      *    such output), lovelace value not decreased (152-157;
+      *    lovelace portion only), an inline continuation datum
+      *    with Alice's and Bob's keys unchanged (158-165 and
+      *    the key conjuncts of 167-173) — then fail closed
+      *    keyed to the batch gap (CBL-28(b)): accepting would
+      *    settle an unverifiable state transition.
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "CHANNEL CONTINUATION OUTPUT NOT FOUND"
+                       END-IF
+                       CALL "sum-output-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-OUT-LOVELACE
+                       CALL "sum-input-value-at-script"
+                          USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                             RETURNING WS-IN-LOVELACE
+                       IF WS-OUT-LOVELACE IS LESS THAN
+                              WS-IN-LOVELACE
+                           REJECT BECAUSE
+                              "CHANNEL VALUE HAS DECREASED"
+                       END-IF
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 1
+                             RETURNING WS-CONT-KEY-A
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-CONT-KEY-A, PUBKEYHASH-ALICE)
+                           REJECT BECAUSE "ALICE KEY CHANGED"
+                       END-IF
+                       CALL "read-output-datum-field-bytes"
+                          USING WS-OWN-HASH 3
+                             RETURNING WS-CONT-KEY-B
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-CONT-KEY-B, PUBKEYHASH-BOB)
+                           REJECT BECAUSE "BOB KEY CHANGED"
+                       END-IF
+                       REJECT BECAUSE
+                          "PAYMENT BATCH CANNOT BE VERIFIED"
+                   WHEN CONSTR 1 ()
+      *    TEARDOWN (85-107). Either party may initiate, but a
+      *    party signature is required (86-90).
+                       IF SIGNATORY CONTAINS
+                              PUBKEYHASH-ALICE OF PAYMENT-CHANNEL
+                          OR SIGNATORY CONTAINS
+                              PUBKEYHASH-BOB OF PAYMENT-CHANNEL
+      *        Payout minimums (91-106): lovelace paid to each
+      *        party's payment credential must cover the
+      *        party's datum balance.
+                           CALL "value-paid-to-pubkey"
+                              USING PUBKEYHASH-ALICE WS-ADA-POL
+                                 WS-ADA-NAME
+                                 RETURNING WS-PAID-ALICE
+                           IF WS-PAID-ALICE IS LESS THAN
+                                  BALANCE-ALICE OF PAYMENT-CHANNEL
+                               REJECT BECAUSE
+                                  "ALICE DOES NOT RECEIVE ENOUGH"
+                           END-IF
+                           CALL "value-paid-to-pubkey"
+                              USING PUBKEYHASH-BOB WS-ADA-POL
+                                 WS-ADA-NAME
+                                 RETURNING WS-PAID-BOB
+                           IF WS-PAID-BOB IS LESS THAN
+                                  BALANCE-BOB OF PAYMENT-CHANNEL
+                               REJECT BECAUSE
+                                  "BOB DOES NOT RECEIVE ENOUGH"
+                           END-IF
+                       ELSE
+                           REJECT BECAUSE
+                              "NEITHER ALICE NOR BOB SIGNED"
+                       END-IF
+                   WHEN OTHER
+                       REJECT BECAUSE "WRONG REDEEMER PASSED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-106-MICROPAYMENTS.

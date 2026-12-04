@@ -1,0 +1,123 @@
+' unit-id: CU-139-plutus-apps-use-case-simple-escrow
+' corpus-row: CC-0139
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs
+' source-sha256: 04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-139-adabasic
+' reviewer: queued
+'
+' Simple escrow (plutus-apps use case SimpleEscrow.hs; on-chain policy
+' validate :109-126). The script holds one deposit of the paying value;
+' a Redeem transaction must pay the datum's payee at least the
+' expecting value while the validity range lies entirely before the
+' deadline, and from the deadline onward the payee may Refund. The
+' datum is EscrowParams itself (DatumType Escrow = EscrowParams :96;
+' :48-58: payee PaymentPubKeyHash, paying Value, expecting Value,
+' deadline POSIXTime) and RedeemerType = Action = Redeem | Refund
+' (:95, :67-68; unstableMakeIsData :186). The validator reads its
+' EscrowParams from the datum at validation time (:102-106); the
+' makeLift at :185 lifts the type for the wallet side only, so no
+' parameter relocates (ABA-24(3) not triggered). The lock, redeem and
+' refund endpoints (:131-182) are off-chain client code with no
+' on-chain counterpart on this surface.
+'
+' Redeem (:112-118) fails closed (ABA-22 rung b; CU-138 Redeem-arm
+' pattern):
+' - Fence (:114): deadline `after` txInfoValidRange. Pinned
+'   Interval.hs (plutus c3077e3665ff): after h (Interval _ t) =
+'   upperBound h > t (:553-558; upperBound :394-398, UpperBound Ord
+'   on inclusiveUpperBound :335-340): every validity instant strictly
+'   before the deadline -- an upper-bound test, while the surface
+'   exposes only the lower bound Ctx.ValidityStart; LD-A3 names a
+'   separately exposed full-validity spelling: the upper-bound fence
+'   (ABA-21-validity-end-fence.abas), unkeepable here for want of the deadline operand.
+' - Payment (:116): valuePaidTo txInfo (unPaymentPubKeyHash payee)
+'   `geq` expecting. valuePaidTo = mconcat (pubKeyOutputsAt pkh ptx)
+'   (pinned PlutusLedgerApi.V2.Contexts.hs:238-240) enumerates the
+'   transaction outputs and folds Values, and geq compares Values:
+'   output enumeration, value aggregation and value comparison are
+'   unsanctioned (ABA-13, ABA-20). No expressible leg bounds the arm,
+'   and accepting would let a transaction drain the escrow without
+'   paying the payee -- an unverified state transition -- so the arm
+'   rejects.
+'
+' Refund (:119-126); both legs are expressible, kept in source order:
+' - Signature (:121): txSignedBy is find ((==) k) txInfoSignatories
+'   (pinned PlutusLedgerApi.V2.Contexts.hs:223-227), i.e. typed
+'   membership in Ctx.Signers (LD-A3). The payee identity comes from
+'   the decoded datum; no identity literal is embedded
+'   (ABA-15/ABA-16).
+' - Fence (:123): (deadline - 1) `before` txInfoValidRange. Pinned
+'   Interval.hs: before h (Interval f _) = lowerBound h < f
+'   (:546-551; lowerBound :388-392, LowerBound Ord on
+'   inclusiveLowerBound :363-368, inclusiveLowerBound :276-283): the
+'   leg holds iff the validity range's inclusive lower bound is >=
+'   the deadline -- exactly Ctx.ValidityStart under LD-A3's
+'   normalization (closed t -> t, open t -> t + 1 ms), so >= is exact
+'   on both finite classes (derived per helper, the ABA-21 method;
+'   not a family default). A NegInf lower bound rejects on both sides
+'   (source False; surface evaluation rejects); a PosInf/empty range
+'   accepts in the source (Finite h < PosInf is True) and rejects
+'   here -- fail-closed on a class the ledger never emits. The refund
+'   driver's own mustValidateInTimeRange (Interval.from (deadline
+'   params)) (:173) agrees with the >= reading.
+'
+' Net acceptance relation: strictly stronger than the source (no artifact
+' ships). The recorded Refund shape -- redeemer Refund, the datum payee
+' signed, validity lower bound at or after the datum deadline -- is the
+' shape the source also accepts (the lower-bound fence is exactly the source's
+' whole-range fence on finite classes); every Redeem the source could accept
+' is refused, plus datum shapes narrowed out at the DIM (schema note below).
+'
+' Schema note: USES EscrowParamsV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base) named for the source data type EscrowParams,
+' deliberately distinct from sibling CU-138's EscrowDatumV1. The flat
+' record carries Payee PaymentKeyHash and Deadline PosixTime, the two
+' fields the expressible policy reads. The source's paying/expecting
+' Value fields (:52-54) have no locked-surface type (ABA-20) and feed
+' only the gapped Redeem legs and the off-chain lock endpoint (:133),
+' so they are not carried (CU-135 apAsset precedent); source-shaped
+' four-field datums narrow to the record at the DIM -- a disclosed
+' schema deviation, policy-neutral for the carried fields (no
+' relocation: payee and deadline are datum-carried in the source
+' too).
+
+CONTRACT FamilyPlutusAppsSimpleEscrow
+TARGET PlutusV3
+USES EscrowParamsV1
+
+VALIDATOR Escrow
+    SPENDING CONTEXT Ctx
+    ' Decode the escrow record once; a missing or malformed datum
+    ' rejects here before any policy runs (LD-A3).
+    DIM EscrowDatum AS EscrowParams = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Redeem
+            ' The before-deadline fence is an upper-bound test and the
+            ' payee-payment check needs output and value access; the
+            ' surface sanctions neither (grounding above), so the arm
+            ' fails closed (ABA-22).
+            REJECT "escrow redeem cannot be verified"
+        CASE Refund
+            ' The payee must be requesting the refund
+            ' (SimpleEscrow.hs:121; txSignedBy == IN Ctx.Signers).
+            REQUIRE EscrowDatum.Payee IN Ctx.Signers
+            ' And only from the deadline onward: the validity range's
+            ' inclusive lower bound must be at least the deadline
+            ' (:123; pinned before-derivation above).
+            REQUIRE Ctx.ValidityStart >= EscrowDatum.Deadline
+            ACCEPT
+        CASE ELSE
+            ' The source's Action IsData decode fails on any other
+            ' redeemer shape (SimpleEscrow.hs:67-68, :186).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

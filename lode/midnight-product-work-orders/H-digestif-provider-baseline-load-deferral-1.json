@@ -1,0 +1,41 @@
+{
+  "format": "cabol-midnight-load-deferral",
+  "version": 1,
+  "task": "H-digestif-provider-baseline-measured",
+  "sourceHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "utc": "2026-10-04T05:37:16.897486+00:00",
+  "fiveMinuteLoad": 44.90478515625,
+  "requiredBelow": 40,
+  "exitCode": 75,
+  "processStarted": false,
+  "logsCreated": false,
+  "canonicalArtifactsMutated": false,
+  "scope": "Preflight admission rejection only; no benchmark result.",
+  "additionalAttempts": [
+    {
+      "utc": "2026-10-04T05:39:54.781093+00:00",
+      "fiveMinuteLoad": 39.20556640625,
+      "exitCode": 1,
+      "cause": "Controller driver selected the execution grant instead of preserved warmup record for byte comparison; corrected exact public record path before mutation.",
+      "processStarted": false,
+      "logsCreated": false,
+      "canonicalArtifactsMutated": false
+    },
+    {
+      "utc": "2026-10-04T05:40:24.848296+00:00",
+      "fiveMinuteLoad": 40.46337890625,
+      "exitCode": 75,
+      "processStarted": false,
+      "logsCreated": false,
+      "canonicalArtifactsMutated": false
+    }
+  ],
+  "subsequentAdmission": {
+    "utc": "2026-10-04T05:43:31.899932+00:00",
+    "fiveMinuteLoad": 36.0849609375,
+    "verifiedWarmupArtifacts": 33,
+    "warmupGroupAbsent": true,
+    "ownedPid": 82609,
+    "session": 68705
+  }
+}

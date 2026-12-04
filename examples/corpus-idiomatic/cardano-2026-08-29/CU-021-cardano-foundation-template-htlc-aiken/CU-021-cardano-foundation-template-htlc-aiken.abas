@@ -1,0 +1,94 @@
+' unit-id: CU-021-cardano-foundation-template-htlc-aiken
+' corpus-row: CC-0021
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: htlc/onchain/aiken/validators/htlc.ak
+' source-sha256: 5068f8f728037e0958c3b1fdf20f51e3a55a771f33e8a42ab46acce4ab2f74ca
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-021-adabasic
+' reviewer: queued
+
+' Hash-timelock contract (Cardano Foundation Aiken template,
+' validator htlc/spend, htlc.ak:17-38). The owner locks funds
+' against a sha2_256 preimage and an expiry: anyone who reveals a
+' valid preimage claims the funds via GUESS, or the owner reclaims
+' after expiry via WITHDRAW. In the source the hash, expiry, and
+' owner are validator parameters (htlc.ak:17), so each HTLC
+' instance has its own script hash and the secret never appears
+' on-chain pre-reveal (htlc.ak:8-10).
+'
+' The three parameters are typed PARAMETERs (lane 99 r30 B3
+' rewrite of the r29 datum relocation): Secret, Expiration and
+' Owner travel in the --params deployment sidecar, never in
+' source text and never in the datum. The r29 HtlcDatum
+' relocation is withdrawn: one script address no longer hosts
+' many HTLC instances, and the digest is no longer published in
+' a lock datum. The WITH DATUM nest below is a surface
+' formality: the source ignores its datum (htlc.ak:19 _datum:
+' Option<Data>, driver htlc.py:402 locks with no datum), so the
+' arms never read the record. Datum-less spends and datums that
+' are not a single-bytes Constr 0 reject at the gate; both are
+' disclosed differences (datum-absent is the decided family
+' behaviour; wrong-shape is strictness).
+'
+' Net acceptance relation: PARTIAL. WITHDRAW matches the source
+' wherever a datum is present (owner signature plus a
+' strictly-after-expiry fence, htlc.ak:33-36); GUESS verifies the
+' preimage with SHA2_256_EQ against the instance digest
+' (htlc.ak:29), matching the source wherever a datum is present.
+' Datum-less spends reject here while the source accepts (decided
+' difference, disclosed); fields on nullary redeemers are
+' disclosed below. The source's catch-all else(_) fail
+' (htlc.ak:40-42) is covered by the SPENDING purpose constraint
+' and by WHEN OTHER below.
+
+CONTRACT FamilyHtlc
+TARGET PlutusV3
+
+' Redeemer tags from the source data type (htlc.ak:13-16:
+' GUESS { answer } = Constr 0, WITHDRAW = Constr 1). The GUESS
+' answer field is read by the arm below.
+TYPE Guess AS CONSTR 0 (answer AS ByteString)
+TYPE Withdraw AS CONSTR 1 ()
+
+' Formality record: the source ignores its datum, but the
+' CONTEXT route requires a WITH DATUM nest. A single-bytes
+' Constr 0 passes the gate; the arms never read the marker.
+TYPE HtlcIgnoredDatum AS RECORD
+  marker AS ByteString
+END TYPE
+
+VALIDATOR Htlc
+    SPENDING CONTEXT Ctx
+    PARAMETER Secret AS ByteString
+    PARAMETER Expiration AS PosixTime
+    PARAMETER Owner AS PaymentKeyHash
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS HtlcIgnoredDatum
+            MATCH Ctx.REDEEMER
+                WHEN AS Guess
+                    ' Claim by secret reveal (htlc.ak:29:
+                    ' sha2_256(answer) == secret), no signature
+                    ' or address constraint.
+                    REQUIRE SHA2_256_EQ(answer, Secret)
+                    ACCEPT
+                WHEN AS Withdraw
+                    ' Owner refund after expiry (htlc.ak:33-36).
+                    ' valid_after is strict on the lower bound
+                    ' (vodka 0.1.23; the pinned driver requires
+                    ' "validity_start > expiration_slot").
+                    REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(Expiration)
+                    REQUIRE TRANSACTION_SIGNED_BY(Owner)
+                    ACCEPT
+                WHEN OTHER
+                    ' The source's catch-all else(_) fail
+                    ' (htlc.ak:40-42).
+                    REJECT "unknown htlc action"
+            END MATCH
+        END WITH
+    END WITH
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,1 @@
+:- scalar(tx_info, integer).

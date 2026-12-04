@@ -1,0 +1,16 @@
+' Capability probe ABA-08/inputs (lane 99 r33 B3): unsanctioned input
+' projections are absent. Mirror of the sanctioned
+' `REQUIRE Owner IN Ctx.Signers` shape (probe ABA-08-ctx-outputs.abas)
+' with the unsanctioned TxInputs projection (Owner bound as a CONST so
+' the refusal is about the field, not the name; the Signers twin is the
+' control and compiles). Must refuse (unknown ScriptContext field);
+' if it ever compiles, every no-input-access gap claim is false.
+CONTRACT Probe08Inputs
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.TxInputs
+    ACCEPT
+END VALIDATOR
+END CONTRACT

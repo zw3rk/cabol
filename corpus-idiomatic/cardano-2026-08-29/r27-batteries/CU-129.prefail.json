@@ -1,0 +1,53 @@
+{
+ "unit": "CU-129-muesliswap-myield-contracts",
+ "corpus_row": "CC-129",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.pascard",
+ "artifact_sha256": "dc5f11f188d887d05eb90ed92380f5cf07d1d4af4ecc01479fc9b67a5eacde97",
+ "oracle": {
+  "repo": "MuesliSwapTeam/muesliswap-myield-contracts",
+  "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73",
+  "path": "src/MuesliSwapMYield/Minting.hs",
+  "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (nOfMYield Minting.hs:97-102; burn/mint split :86-90; deadline after :88; signedByOwner :104-105)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-burn-owner-signed",
+   "expect": "accept",
+   "why": "source accepts: owner burn at any time, post-deadline included (Minting.hs:86; unit header net relation)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d, Map [(B #4d5949454c44, I -5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612500000], Constr 1 []], Constr 0 [Constr 1 [I 1661612600000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]))"
+  },
+  {
+   "name": "accept-mint-in-window",
+   "expect": "accept",
+   "why": "source accepts: owner-signed in-window singleton {MYIELD: 1} mint (Minting.hs:88-90)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d, Map [(B #4d5949454c44, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]))"
+  },
+  {
+   "name": "reject-mint-wrong-composition",
+   "expect": "reject",
+   "why": "source rejects: nOfMYield errors on non-singleton/foreign composition (Minting.hs:97-102); artifact accepts (gap 1)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d, Map [(B #4f54484552, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]))"
+  },
+  {
+   "name": "reject-mint-post-deadline",
+   "expect": "reject",
+   "why": "source rejects: mpDeadline after validRange fails past 1661612400000 (Minting.hs:88); artifact accepts (gap 3)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d, Map [(B #4d5949454c44, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612500000], Constr 1 []], Constr 0 [Constr 1 [I 1661612600000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]))"
+  },
+  {
+   "name": "reject-mint-unsigned",
+   "expect": "reject",
+   "why": "source rejects: signedByOwner fails (Minting.hs:104-105); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d, Map [(B #4d5949454c44, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]))"
+  },
+  {
+   "name": "reject-wrong-purpose",
+   "expect": "reject",
+   "why": "source rejects: minting policy never fires at spending; artifact rejects: MintingScript cast fails on a spending program",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d, Map [(B #4d5949454c44, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

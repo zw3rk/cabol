@@ -1,0 +1,155 @@
+(** Configuration for [Compile.compile_from_cps]. *)
+
+type target =
+  | Cardano_uplc_v1
+  | Cardano_uplc_v2
+  | Cardano_uplc_v3
+
+let string_of_target = function
+  | Cardano_uplc_v1 -> "Plutus V1"
+  | Cardano_uplc_v2 -> "Plutus V2"
+  | Cardano_uplc_v3 -> "Plutus V3"
+
+type script_param = {
+  sp_name : string;
+  sp_data : Cabol_uplc.Uplc_ast.data option;
+}
+
+type t = {
+  target : target;
+  optimization : Cabol_common.Optimization_level.t;
+  pretty : bool;
+  validate_semantics : bool;
+  emit_source_map : bool;
+  emit_blueprint : bool;
+  emit_manifest : bool;
+  language_id : string;
+  language_version : string;
+  compiler_version : string;
+  deterministic_seed : string;
+  residual_mode : Backend_artifacts.residual_mode option;
+  script_params : script_param list;
+}
+
+let default () =
+  {
+    target = Cardano_uplc_v3;
+    optimization = Cabol_common.Optimization_level.default;
+    pretty = true;
+    validate_semantics = false;
+    emit_source_map = false;
+    emit_blueprint = false;
+    emit_manifest = false;
+    language_id = "cabol";
+    language_version = "0.0.0";
+    compiler_version = "dev";
+    deterministic_seed = "";
+    residual_mode = None;
+    script_params = [];
+  }
+
+(* CLI spelling shared by the four language compilers; same meaning and
+   messages as the CABOL flags ([src/cli_args.ml]): [-O LEVEL] with LEVEL in
+   0..3 (CABOL's Arg also accepts the attached [-O1]; the four hand-rolled
+   CLIs accept the attached [-O0]/[-O1]/[-O2]/[-O3] too), [--no-optimize] =
+   [-O0], an explicit [-O] wins over [--no-optimize], the last [-O] wins.
+
+   The two options are recognised only at flag positions of the command's
+   own grammar: [value_options] names the options of the selected route that
+   take a value, and the token after each is copied untouched (so a file
+   named [-O], or [-o --no-optimize], keeps its old meaning). Nothing after a
+   literal [--] is considered. Exit statuses follow CABOL: 2 for a missing
+   level (Arg's "needs an argument"), 1 for an invalid one. *)
+let extract_optimization_flags ~value_options args =
+  let rec go level no_opt acc = function
+    | [] ->
+        let level =
+          match (level, no_opt) with
+          | Some l, _ -> Some l
+          | None, true -> Some Cabol_common.Optimization_level.O0
+          | None, false -> None
+        in
+        Ok (level, List.rev acc)
+    | "--" :: _ as rest -> go_finish level no_opt acc rest
+    | "-O" :: [] -> Error (2, "option '-O' needs an argument.")
+    | "-O" :: value :: rest -> (
+        match Cabol_common.Optimization_level.of_string value with
+        | l -> go (Some l) no_opt acc rest
+        | exception Failure message -> Error (1, message))
+    | attached :: rest
+      when String.length attached = 3 && String.sub attached 0 2 = "-O" ->
+        let digit = attached.[2] in
+        if digit < '0' || digit > '3' then
+          go level no_opt (attached :: acc) rest
+        else
+          go
+            (Some
+               (Cabol_common.Optimization_level.of_string
+                  (String.make 1 digit)))
+            no_opt acc rest
+    | "--no-optimize" :: rest -> go level true acc rest
+    | opt :: value :: rest when List.mem opt value_options ->
+        go level no_opt (value :: opt :: acc) rest
+    | arg :: rest -> go level no_opt (arg :: acc) rest
+  and go_finish level no_opt acc rest =
+    let level =
+      match (level, no_opt) with
+      | Some l, _ -> Some l
+      | None, true -> Some Cabol_common.Optimization_level.O0
+      | None, false -> None
+    in
+    Ok (level, List.rev_append acc rest)
+  in
+  go None false [] args
+
+(* The route is the public profile when [--source] occurs at a flag position
+   of the union grammar (never as another option's value). *)
+let flag_position_mem flag ~value_options args =
+  let rec loop = function
+    | [] -> false
+    | "--" :: _ -> false
+    | token :: rest ->
+        if String.equal token flag then true
+        else if List.mem token value_options then
+          (match rest with [] -> false | _ :: tail -> loop tail)
+        else loop rest
+  in
+  loop args
+
+(* Public-profile (five-output) value-taking options, shared by all four. *)
+let public_profile_value_options =
+  [ "--source"; "--out"; "--compact-out"; "--map"; "--fingerprint";
+    "--blueprint" ]
+
+(* The one wrapper each language's [compile] command uses. [legacy_values]
+   are the value-taking options of the language's legacy [compile FILE]
+   grammar. Returns the requested level and the remaining arguments, or the
+   exit status after printing the diagnostic. *)
+let parse_optimization_flags ~tool ~legacy_values args =
+  let union = legacy_values @ public_profile_value_options in
+  let value_options =
+    if flag_position_mem "--source" ~value_options:union args then
+      public_profile_value_options
+    else legacy_values
+  in
+  match extract_optimization_flags ~value_options args with
+  | Error (code, message) ->
+      prerr_endline (Printf.sprintf "%s: %s" tool message);
+      Error code
+  | Ok _ as ok -> ok
+
+(* Said on stderr when a route finished at a level other than the one
+   requested (it never reached the shared backend with the request), so a
+   request can never be ignored silently. *)
+let warn_if_not_applied ~tool ~requested
+    (artifacts : Backend_artifacts.t option) =
+  match (requested, artifacts) with
+  | Some level, Some (a : Backend_artifacts.t)
+    when a.effective_optimization <> level ->
+      prerr_endline
+        (Printf.sprintf
+           "%s: warning: -O %s was not applied: this route compiled at %s"
+           tool
+           (Cabol_common.Optimization_level.to_string level)
+           (Cabol_common.Optimization_level.to_string a.effective_optimization))
+  | _ -> ()

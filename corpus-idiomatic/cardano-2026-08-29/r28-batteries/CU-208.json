@@ -1,0 +1,17 @@
+{
+ "unit": "CU-208-helios-time-lock",
+ "corpus_row": "CC-0208",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.pascard",
+ "oracle": {
+  "repo": "wowica/helios-time-lock",
+  "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973",
+  "path": "validator.hl",
+  "note": "main(datum, ctx): after-lock requires beneficiary sig, else owner sig (validator.hl:17-24); Helios encodes the 3-field Datum struct as a bare List"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'StartsBefore'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "disclosure": "unit header + LIMITATIONS.md pascard section: Helios List wire shape vs Constr-0-only surface decode (dispositive, wire-proven) + owner-arm not-after time condition has no before-form spelling (PAS-15(11))",
+ "reason": "wire-wrong artifact retired (accepts Constr-0 datums the source rejects, rejects every source-shaped List datum); located refusal, no artifact ships"
+}

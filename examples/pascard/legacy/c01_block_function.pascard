@@ -1,0 +1,12 @@
+# PASC-2 multi-stmt block function + statement call.
+# check_threshold inlines require-le then accept; continues to outer accept.
+program C01BlockFunction
+params ctx
+purpose spending
+function check_threshold need have
+  require-le need have
+  accept
+end-function
+call check_threshold 5 10
+require-eq 1 1
+accept

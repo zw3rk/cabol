@@ -1,0 +1,153 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AMM-DEMO.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Stage-1 demonstration AMM (constant-product, x*y = k).
+      *
+      * Pedagogical example only — NOT deployable. The pool's
+      * reserves live in the DATUM only; the validator does NOT
+      * verify the actual UTxO Value. A real AMM would additionally
+      * confirm pool_out.address = script_address and
+      * pool_out.value carries the right token amounts; both
+      * require surface CABOL doesn't yet have (see
+      * lode/RESEARCH_AMM.md Gaps 1, 2, 5).
+      *
+      * What this contract DOES exercise:
+      *  - read pool reserves from the input datum
+      *  - read swap direction + input amount + min output from the
+      *    redeemer (using 88-level condition names for direction)
+      *  - compute the constant-product output amount with a 0.3%
+      *    fee:    y_out = (y * x_in * 997) / (x * 1000 + x_in * 997)
+      *  - verify the invariant   x' * y' >= x * y   on the new
+      *    reserves
+      *  - verify the slippage bound  y_out >= min_output
+      *  - read the NEW datum's reserves from the redeemer (the
+      *    user proposes them; in Stage-2 we'd pull from the
+      *    output UTxO's datum) and verify they agree with our
+      *    computed new reserves
+      *
+      * Wide-integer arithmetic: x and y are PIC S9(18); the
+      * product x*y is PIC S9(36). Wide round-trip verified
+      * separately by test/contracts/wide_integer_test.cabol.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CALC.
+      *    Original reserves (pulled from input datum).
+          05 WS-X            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Y            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Input amount, in units of the source token.
+          05 WS-DX           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Effective input after the 0.3% fee multiplied by 1000
+      *    to stay in integer arithmetic:
+      *      dx_with_fee = dx * 997.
+          05 WS-DX-FEE       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Output amount (computed).
+          05 WS-DY           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Wide-integer scratch space for the product term.
+          05 WS-NUM          PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-DEN          PIC S9(36) USAGE COMP-5 VALUE 0.
+      *    New reserves after the swap (computed).
+          05 WS-X-NEW        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Y-NEW        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Invariant products.
+          05 WS-K-OLD        PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-K-NEW        PIC S9(36) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 AMM-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 AMM-REDEEMER.
+          10 SWAP-DIRECTION    PIC 9(1).
+             88 SWAP-A-TO-B    VALUE 0.
+             88 SWAP-B-TO-A    VALUE 1.
+          10 INPUT-AMOUNT      PIC S9(18) USAGE COMP-5.
+          10 MIN-OUTPUT        PIC S9(18) USAGE COMP-5.
+          10 PROPOSED-NEW-A    PIC S9(18) USAGE COMP-5.
+          10 PROPOSED-NEW-B    PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: pool state. Two reserves + a placeholder for the
+      * asset identifiers (which a real AMM would compare against
+      * incoming UTxO values; Stage-1 doesn't use them).
+       10 AMM-DATUM.
+          15 RESERVE-A       PIC S9(18) USAGE COMP-5.
+          15 RESERVE-B       PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: swap request. The user supplies the direction,
+      * input amount, slippage bound, and their proposed new
+      * reserves. Stage-2 would derive the proposed new reserves
+      * from the output UTxO's datum directly; Stage-1 trusts the
+      * redeemer and just verifies internal consistency.
+       PROCEDURE DIVISION.
+       VALIDATE-SWAP.
+      *
+      *    Pull pool state.
+           MOVE RESERVE-A TO WS-X.
+           MOVE RESERVE-B TO WS-Y.
+           MOVE INPUT-AMOUNT TO WS-DX.
+      *
+      *    Reject zero or negative input.
+           IF WS-DX <= 0
+              REJECT BECAUSE "input amount must be positive"
+           END-IF.
+      *
+      *    dx_with_fee = dx * 997 (the 0.3% fee path, scaled by 1000).
+           COMPUTE WS-DX-FEE = WS-DX * 997.
+      *
+           EVALUATE TRUE
+              WHEN SWAP-A-TO-B
+      *          y_out = (y * dx_with_fee) / (x * 1000 + dx_with_fee).
+                 COMPUTE WS-NUM = WS-Y * WS-DX-FEE
+                 COMPUTE WS-DEN = WS-X * 1000 + WS-DX-FEE
+                 COMPUTE WS-DY  = WS-NUM / WS-DEN
+                 COMPUTE WS-X-NEW = WS-X + WS-DX
+                 COMPUTE WS-Y-NEW = WS-Y - WS-DY
+              WHEN SWAP-B-TO-A
+      *          Symmetric: x_out = (x * dy_with_fee) / (y * 1000 + dy_with_fee).
+                 COMPUTE WS-NUM = WS-X * WS-DX-FEE
+                 COMPUTE WS-DEN = WS-Y * 1000 + WS-DX-FEE
+                 COMPUTE WS-DY  = WS-NUM / WS-DEN
+                 COMPUTE WS-Y-NEW = WS-Y + WS-DX
+                 COMPUTE WS-X-NEW = WS-X - WS-DY
+              WHEN OTHER
+                 REJECT BECAUSE "unknown swap direction"
+           END-EVALUATE.
+      *
+      *    Slippage protection: the computed output must meet the
+      *    user's minimum.
+           IF WS-DY < MIN-OUTPUT
+              REJECT BECAUSE "slippage: output below minimum"
+           END-IF.
+      *
+      *    Invariant: x' * y' must not shrink. With the fee in place
+      *    it should grow slightly on every trade.
+           COMPUTE WS-K-OLD = WS-X * WS-Y.
+           COMPUTE WS-K-NEW = WS-X-NEW * WS-Y-NEW.
+           IF WS-K-NEW < WS-K-OLD
+              REJECT BECAUSE "constant-product invariant violated"
+           END-IF.
+      *
+      *    The redeemer's proposed new reserves must match what we
+      *    computed (Stage-2 would derive these from the output
+      *    UTxO's datum instead of trusting the redeemer).
+           IF PROPOSED-NEW-A IS NOT EQUAL TO WS-X-NEW
+              REJECT BECAUSE "proposed new reserve A disagrees"
+           END-IF.
+           IF PROPOSED-NEW-B IS NOT EQUAL TO WS-Y-NEW
+              REJECT BECAUSE "proposed new reserve B disagrees"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT AMM-DEMO.

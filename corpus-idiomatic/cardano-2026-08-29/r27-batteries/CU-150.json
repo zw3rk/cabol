@@ -1,0 +1,16 @@
+{
+ "unit": "CU-150-plutus-apps-use-case-stablecoin",
+ "corpus_row": "CC-0150",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-150-plutus-apps-use-case-stablecoin/CU-150-plutus-apps-use-case-stablecoin.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending state-machine validator + forwarding minting policy; transition on MintStablecoin/MintReserveCoin with oracle-signed rate (278-310); isValidState reserve checks (317-335)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MintStablecoinKeepsPegWithOracleRate'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare accepts admit oracle-less/undercollateralized mints); oracle-sig + mint + reserve math inexpressible; located refusal, no artifact ships"
+}

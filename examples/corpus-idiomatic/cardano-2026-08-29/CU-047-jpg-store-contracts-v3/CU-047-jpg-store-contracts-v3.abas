@@ -1,0 +1,94 @@
+' unit-id: CU-047-jpg-store-contracts-v3
+' corpus-row: CC-0047
+' source-repo: jpg-store/contracts-v3
+' source-commit: de7365cb3f06421002cb692b1f86631c9e6c1a9e
+' source-path: validators/ask.ak
+' source-sha256: e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-047-adabasic
+' reviewer: queued
+
+' JPG Store marketplace ask/listing validator (validators/ask.ak,
+' validator spend, spending purpose; its policy helpers live in
+' lib/jpg/{constants,types,utils}.ak at the same commit). The
+' listing datum carries the owner's payment-key hash and the
+' royalty/seller payout list; the redeemer either buys (Buy, with
+' a payout-outputs offset) or cancels/updates the listing
+' (WithdrawOrUpdate).
+'
+' The source Buy arm owes: a blake2b-256 tag over the spent
+' input's own output reference, carried inline on payout outputs
+' as a double-satisfaction guard; dropping the first
+' payout_outputs_offset transaction outputs; per-payout checks in
+' datum order (output address equals the payout address, inline
+' datum tag on the first payout output, no datum on the rest,
+' ada-only single-asset value, quantity at least the payout
+' amount, amount positive); and, unless one of two hardcoded
+' marketplace-authorizer keys has signed, a first remaining output
+' at the hardcoded marketplace script address carrying the same
+' inline datum tag and at least the fee approximation
+' payouts_sum*50/49/50. The locked surface exposes none of this:
+' no per-output decomposition (asset predicates
+' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) spell, probe
+' ABA-20-value-predicate.abas, but not address/value decomposition); no
+' blake2b (SHA2_256 spells, probe ABA-20-sha2-ok.abas); no general scan
+' (bounded scans spell, probe ABA-13-foreach-ok.abas); arithmetic spells
+' (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas) but not the fee
+' pins; key-hash CONSTs spell (probe ABA-20-keyhash-eq.abas) but not
+' script-credential address literals; scalar redeemer views spell in
+' REQUIRE positions (probe ABA-08-redeemer-key-view.abas); record fields
+' bind only under MATCH Ctx.REDEEMER WHEN AS (probe ABA-20-sha2-ok.abas
+' reads preimage that way), which this SPENDING CONTEXT + SELECT CASE
+' arm cannot use, so record payloads stay unreadable here; boolean
+' combinations spell (probe ABA-20-or-and.abas) but not
+' over these operands. An
+' unverified buy must not accept (it could pay no seller), so the
+' arm fails closed.
+'
+' Net acceptance relation: RECORDED GAP — no artifact ships (check
+' and compile refuse with [ABAS-E2287] at :67:20, ledger
+' diagnostic). The kept text below is the unreached policy attempt:
+' WithdrawOrUpdate mirrors the source's conditions, and the Buy arm
+' is written fail-closed (as written it would reject even the
+' correctly-constructed buys the source accepts). The CASE ELSE arm
+' is unreachable in the source, whose two-variant match is total.
+
+CONTRACT FamilyJpgStoreAsk
+TARGET PlutusV3
+USES AskDatumV1
+
+VALIDATOR Ask
+    SPENDING CONTEXT Ctx
+    ' The source requires its typed listing datum in both
+    ' redeemers (payouts for Buy, owner for WithdrawOrUpdate); the
+    ' typed DIM rejects a missing or malformed datum before any
+    ' policy statement runs. The source's expect Spend(out_ref) =
+    ' purpose holds by construction under the SPENDING purpose
+    ' constraint above.
+    DIM Listing AS AskDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Buy
+            ' Every check the source Buy arm owes (see header) is
+            ' inexpressible on this surface (probe ABA-08-ctx-outputs.abas); fail closed rather
+            ' than authorize an unverified purchase.
+            REJECT "buy cannot be verified"
+        CASE WithdrawOrUpdate
+            ' The source lets an asset owner cancel or update their
+            ' listing at any time (source: list.has(extra_signatories,
+            ' datum.owner)); this arm would require the owner's
+            ' signature — unreached (the unit refuses with [ABAS-E2287]
+            ' at line 67, so no artifact ships); intended record,
+            ' unshipped.
+            REQUIRE Listing.Owner IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' Unreachable in the source (its two-variant match is
+            ' total); kept for explicit totality.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,195 @@
+      * unit-id: CU-147-plutus-apps-use-case-prism
+      * corpus-row: CC-0147
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs
+      * source-sha256: 56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0147-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-147-PRISM-CREDENTIAL.
+       AUTHOR. "W3-CU-147-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+      *
+      * CABOL implementation of the plutus-apps Prism credential
+      * state machine (Plutus/Contracts/Prism/StateMachine.hs).
+      * A credential token is held at the state-machine script
+      * address while the credential is Active; presenting the
+      * credential keeps the machine running, revoking it
+      * (authority only) burns the token and ends the machine.
+      *
+      * Validator parameter UserCredential (StateMachine.hs
+      * 49-60), compiled into the script (liftCode/applyCode,
+      * 91): ucAddress = holder key; ucCredential = authority
+      * key + token name; ucToken = exactly 1 token under the
+      * authority's own minting policy (Credential.hs 39-56).
+      *
+      * States IDState (36-38; IsData 118): Active = Constr 0 |
+      * Revoked = Constr 1. Actions IDAction (42-46; 119):
+      * PresentCredential = Constr 0 | RevokeCredential =
+      * Constr 1. The spending UTxO's datum is the state itself
+      * (OnChain.hs 98-100: DatumType = s), and the machine
+      * carries no thread token (mkStateMachine Nothing, 83),
+      * so there is no thread-token continuity to express.
+      *
+      * Source policy (transition, 62-77, on (state, action)):
+      *   - Active + PresentCredential: the holder must have
+      *     signed (mustBeSignedBy ucAddress, 68); the machine
+      *     continues Active with the same value — OnChain S5
+      *     requires a continuing output at the script address
+      *     with inline datum Active and the conserved value
+      *     (OnChain.hs 127-139).
+      *   - Active + RevokeCredential: the credential authority
+      *     must have signed (73); the transaction must mint
+      *     the inverse of ucToken, i.e. burn the credential
+      *     token (74); the machine reaches the final state
+      *     Revoked with zero value (S3, OnChain.hs 129-131;
+      *     isFinal, 83-85).
+      *   - every other (state, action) pair is an invalid
+      *     transition (Nothing, 77; OnChain S6 fails).
+      *
+      * Expressed subset: spending datum required; state and
+      * action dispatch; the two signature gates.
+      *
+      * Capability gaps on the locked surface (per CBL-26):
+      *   - Present-leg continuity (S5): the continuing output
+      *     at the script address, its inline datum, and value
+      *     conservation have no attested construct (output and
+      *     whole-Value introspection, CBL-25).
+      *   - Revoke-leg burn (mustMintValue inv ucToken, 74):
+      *     mint-field introspection and whole-Value equality
+      *     are not expressible, and the token's policy id is
+      *     the hash of the authority's own minting policy — a
+      *     cross-script identity this surface cannot compute
+      *     (Credential.hs 39-56). credName/ucToken feed only
+      *     this leg and are recorded here rather than declared
+      *     (CU-013 unused-parameter precedent).
+      *   - The final-state zero-value check (S3) is subsumed:
+      *     the Revoked state rejects every action here.
+      *
+      * Parameter disclosure (CBL-30(3)): relocating ucAddress/
+      * credAuthority into the datum would change the policy —
+      * the datum is the machine state (empty-argument enums),
+      * and a per-output datum would re-pick the authorizing
+      * identities at every transition. The disclosed-placeholder
+      * spelling (CU-084 r2) keeps them as deployment-time
+      * constants: WS-HOLDER-KEY/WS-AUTHORITY-KEY; VALUE SPACES
+      * defers initialization (the compiler rejects a VALUE
+      * literal narrower than the PIC X(28) width); if
+      * unresolved, both signature gates fail — a fail-closed
+      * direction.
+      *
+      * Net acceptance relation (CBL-28): both live arms are
+      * weaker than the source — the signature gates hold, the
+      * ledger-accounting legs (continuity, burn) are
+      * unexpressed, so the artifact accepts a strict superset
+      * of the source's transactions; a missing datum, the
+      * Revoked state, an unknown action, and an unknown state
+      * shape reject exactly as the source. Non-spending
+      * purposes reject at the TAG 1 boundary (LD-C3); the
+      * source validator is only ever invoked for spending.
+      *
+      * Surface compositions flagged for review: OPTIONAL on a
+      * plain USAGE DATA item without TAG (the state payload
+      * stays opaque); EVALUATE MATCHING on that OPTIONAL item
+      * under IS NOT OMITTED dominance; empty constructor
+      * binds; nested EVALUATE MATCHING (CU-014 precedent).
+      * No new tokens.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Validator-parameter placeholders (CBL-30(3), banner):
+      *    the holder and the credential authority as
+      *    deployment-time constants (CU-084/CU-011 spelling).
+       01 WS-CREDENTIAL-PARAMETERS.
+          05 WS-HOLDER-KEY      PIC X(28) VALUE SPACES.
+          05 WS-AUTHORITY-KEY   PIC X(28) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (state value; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuity; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (token burn; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer = IDAction: PresentCredential = Constr 0 |
+      * RevokeCredential = Constr 1 (StateMachine.hs 42-46).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just IDState; the state payload is
+      * Active = Constr 0 | Revoked = Constr 1 (36-38) and
+      * stays opaque for EVALUATE MATCHING dispatch.
+             03 CREDENTIAL-STATE
+                USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-CREDENTIAL.
+      *
+      *    A spending datum is required: it carries the machine
+      *    state (OnChain.hs decodes the datum as IDState; a
+      *    missing datum fails the decode, OnChain S6).
+      *
+           IF CREDENTIAL-STATE IS NOT OMITTED
+               EVALUATE MATCHING CREDENTIAL-STATE
+                  WHEN CONSTR 0 ()
+      *    Active. The credential token is held at the script
+      *    address; the action decides who must have signed.
+                     EVALUATE MATCHING REDEEMER
+                        WHEN CONSTR 0 ()
+      *    PresentCredential. The holder must have signed
+      *    (mustBeSignedBy ucAddress, StateMachine.hs 68). The
+      *    source also requires the machine to continue Active
+      *    at the script address with the conserved value
+      *    (OnChain.hs S5) — an output/value gap (see banner).
+                           VALIDATE SIGNATURE OF WS-HOLDER-KEY
+                        WHEN CONSTR 1 ()
+      *    RevokeCredential. The credential authority must have
+      *    signed (StateMachine.hs 73) and the transaction must
+      *    burn the credential token (mustMintValue inv ucToken,
+      *    74) — the burn leg is a gap (see banner); expressed:
+      *    the authority signature gate.
+                           VALIDATE SIGNATURE OF WS-AUTHORITY-KEY
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "UNRECOGNISED CREDENTIAL ACTION"
+                     END-EVALUATE
+                  WHEN CONSTR 1 ()
+      *    Revoked is final: no transition applies
+      *    (StateMachine.hs 77; OnChain S6).
+                     REJECT BECAUSE "CREDENTIAL IS REVOKED"
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED CREDENTIAL STATE"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-147-PRISM-CREDENTIAL.

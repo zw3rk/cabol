@@ -1,0 +1,12 @@
+== s1-c0-write-read: C0 write(7); read() ==
+initial state: Array(1) [<[-]: b8>]
+after write(7): Array(1) [<[07]: b8>]
+read result: 7n (expect 7n)
+-- bodies: c0read (honest) --
+c0read: {"base":"c0read","circuitName":"read","key_location":"read","preimageBytes":80,"checkBodyBytes":188,"proveBodyBytes":23999,"ops":"3 ops","output":"<aligned>","input":"<aligned>"}
+-- bodies: c0read-lie (popeq=8 AND output=8; state holds 7) --
+  original popeq result: [{"popeq":{"cached":false,"result":{"value":[[7]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":8}}]}}}]
+  doctored popeq result -> 8: [{"popeq":{"cached":false,"result":{"value":[[8]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":8}}]}}}]
+  doctored circuit output -> 8: [{"value":[[8]],"alignment":[{"tag":"atom","value":{"tag":"bytes","length":8}}]}]
+c0read-lie: {"base":"c0read-lie","circuitName":"read","key_location":"read","preimageBytes":80,"checkBodyBytes":188,"proveBodyBytes":23999,"ops":"3 ops","output":"<aligned>","input":"<aligned>"}
+s1 OK

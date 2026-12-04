@@ -1,0 +1,119 @@
+(**
+   unit-id: CU-149-plutus-apps-use-case-sealed-bid-auction
+   corpus-row: CC-0149
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs
+   source-sha256: db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-149-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Sealed-bid auction (plutus-apps use case, Plutus.Contract.StateMachine)
+   under the locked PasCard surface, spending purpose, shell 1 of
+   style-guide PAS-17 (CU-005/CU-135 sibling shape). The source seals
+   each bid as sha2_256 of the packed little-endian signed integer
+   (packInteger/hashInteger, SealedBidAuction.hs:142-154) and stores
+   [SealedBid] hash+bidder pairs in the state datum; the reveal compares
+   sha2_256 of the redeemer's public integer against that list. The
+   AuctionState sum (Ongoing [SealedBid] / AwaitingPayout RevealedBid
+   [SealedBid] / Finished, :117-121) and the AuctionParams validator
+   parameters (apOwner/apAsset/apEndTime/apPayoutTime, :80-86) flatten
+   into one Spending Just-datum [Constr 0 [owner, end_time, payout_time,
+   highest_bid, highest_bidder]]; the Finished arm produces no continuing
+   output, so the flattening is unobservable there. The redeemer enum
+   keeps the source constructor order PlaceBid=0/RevealBid=1/Payout=2
+   (:131-135, PAS-18). POSIXTime maps to Integer (PAS-15(10)); the
+   source Addresses map to PaymentKeyHash (recorded nominal coarsening,
+   CU-012 precedent); apOwner/apEndTime/apPayoutTime relocate from
+   validator parameters to the datum (PAS-21(3)), with a datum-provisioned
+   initial state highest_bid = 0 / highest_bidder = owner (CU-135
+   convention); apAsset drops with the inexpressible Value legs it gates.
+
+   PlaceBid keeps no leg (bare accept, CU-005 Bid posture): the
+   per-bidder uniqueness membership (:179), the bid-window upper fence
+   lessThan (apEndTime - 1) (:180; no upper-bound Validity predicate is
+   evidenced, PAS-10, and the +-1 arithmetic is unevidenced,
+   PAS-15(11)), and the state-list prepend are all inexpressible.
+   RevealBid keeps two legs: the reveal-window inclusive lower bound of
+   the Ongoing arm interval apEndTime apPayoutTime (:192) spelled
+   StartsAtOrAfter(end_time) (PAS-16 inclusive family), which
+   over-requires the AwaitingPayout re-reveal arm whose source range
+   lessThan (1 + apPayoutTime) (:217) is upper-bounded only - fail-closed
+   there; and the re-reveal payback mustPayToAddress (revealedBidBidder
+   highestBid) (valueOfBid highestBid) (:219) spelled ValuePaidToAtLeast
+   on the old-state datum fields - a weakening of the source's exact
+   payment (CU-135 Bid precedent), vacuous on a first reveal under the
+   0/owner sentinel (no if/else, PAS-15(5)). The sealed-hash membership
+   checks (:191,:216), the new > highest gate (:214-215; strict >
+   unevidenced, PAS-15(11), and the revealed integer has no redeemer
+   payload binding, PAS-13), the lovelace relocks (:197,:223), and the
+   re-reveal upper fence (:217) are recorded gaps, so the RevealBid
+   residual is fail-open. Payout keeps the two legs shared by both
+   source arms: the inclusive from apPayoutTime fence (:203,:229)
+   spelled StartsAtOrAfter(payout_time) and the owner payment
+   mustPayToAddress apOwner (valueOfBid highestBid) (:230) spelled
+   ValuePaidToAtLeast(owner, highest_bid) - vacuous on the no-reveal
+   payout under the 0 sentinel; the asset payout to the owner (:204)
+   and to the winning bidder (:231) are Value-operations gaps
+   (PAS-15(12)) and fail open. The source validator carries no
+   signature checks; authorization is the state-machine relock itself,
+   which is inexpressible here.
+
+   The state machine's continuing-output datum/value relock
+   (mkValidator/auctionStateMachine :242-252, no thread token, :245)
+   is inexpressible on this surface, so the flat datum ABI is advisory:
+   no branch verifies a state transition against the recorded
+   sealed-bid list. The off-chain endpoint/SecretArgument scaffolding
+   (:66-77,:283-310) is out of scope - no host-language code (A7); the
+   source's brute-force/salt disclaimer (:53-64) is documentation, not
+   policy. Net acceptance relation against the source: strictly weaker
+   on every branch (dropped legs fail-open, payments weakened
+   exact-to-AtLeast, relock checks absent), except RevealBid's lower
+   fence, which alone over-requires the re-reveal arm (fail-closed
+   there) - see lane limitations.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseSealedBidAuction;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  AuctionDatum = record
+    owner: PaymentKeyHash;
+    end_time: Integer;
+    payout_time: Integer;
+    highest_bid: Integer;
+    highest_bidder: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: AuctionDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as AuctionDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.end_time));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.highest_bidder, D.highest_bid));
+      accept;
+    constr 2:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.payout_time));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.highest_bid));
+      accept;
+  end;
+end.

@@ -1,0 +1,20 @@
+# SHA256SUMS — CU-231-pluto-assembler-examples × pascard senior review (W6 round 1)
+# reviewer: GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context, reasoning max
+#   (review provider per the user's 2026-09-28 fourth substitution direction; CLAUDE.md)
+# date: 2026-09-30; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# verdict: ACCEPT (zero findings, six classes; a6_confirmed true — parse gate reproduced exit 0)
+# All hashes computed this session with shasum -a 256 from /Users/angerman/Projects/zw3rk/cabol.
+#
+# this review
+5828d19f1eec6b1d4afd441c8b48748940e2e7401aa3238ead2b6edb00bb0572  lode/language-family/corpus-translation-2026-09-17/reviews/w6-r1/CU-231-pluto-assembler-examples-pascard/REVIEW.md
+#
+# the reviewed artifact (matches the ask's pin)
+df97ed2120c044af8b71319bd29bf380fe067c548482f45ebc85fa102e16cec0  examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/CU-231-pluto-assembler-examples.pascard
+#
+# unit companions (audited, none credited as proof)
+873650d818859722b4674f04f4fee199d50213ae70a28565d27c91dd2106ce41  examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/SOURCE.md
+6f3c5af6761a80410cad958fba6a2f8c2caecd1d039ec065b7a5f84cd1d67e16  examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/LIMITATIONS.md
+7eabd060f07ee1517bba1f442eb3ed6111bc0227ee4b09254eed314acd690e35  examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/VERIFICATION.md
+#
+# corpus source of record, read in full (corpus root: /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29)
+98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74  repositories/Plutonomicon/pluto/e0b326370232/examples/contracts/sample/validator.pluto

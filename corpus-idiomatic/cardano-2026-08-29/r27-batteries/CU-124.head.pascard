@@ -1,0 +1,117 @@
+(**
+   unit-id: CU-124-plinth-faucet-validator
+   corpus-row: CC-0124
+   source-repo: lley154/cardano-plinth-examples
+   source-commit: 3ee4607dc51bd63524238d81b42c38cb1d513dbe
+   source-path: src/FaucetValidator.hs
+   source-sha256: 1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0124-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Plinth faucet validator (PPBL-2024 token-drip example) under the
+   locked PasCard surface, spending purpose - the untyped entry pulls
+   its datum from the SpendingScript script info
+   (FaucetValidator.hs:184-186); the purpose is never swapped. Shell 4
+   of style-guide PAS-17 (bare era+purpose minimal, the CU-084 shape),
+   which is also the shape of the two direct precedents for this
+   posture: the Gimbalabs Helios port of this same faucet contract
+   (CU-207) and the same-wave wrapped-token unit (CU-113). The body is
+   the bare accept of PAS-19(c): every policy leg of the source sits
+   below the expressive subset, recorded leg by leg below - a recorded
+   deviation, not a silence.
+
+   Parameters. FaucetParams accessTokenSymbol and faucetTokenSymbol
+   (FaucetValidator.hs:82-85) are compile-time parameters applied with
+   unsafeApplyCode (:194-197); the surface has no parameterization
+   form, and their only consumers are the inexpressible value legs
+   recorded below, so the PAS-21(3) datum-relocation default is
+   declined per the CU-113 precedent: relocating them would fabricate
+   datum fields nothing reads and move deployer configuration into
+   output-datum configuration for no fidelity gain. CurrencySymbol has
+   no field or const type on this surface (PAS-15(10)); no symbol
+   value is invented and the two parameters remain unconsumed.
+
+   Datum and redeemer ABI. FaucetDatum (:92-95) is withdrawalAmount:
+   Integer plus faucetTokenName: TokenName; shell 4 states no datum
+   record, so the datum ABI is not carried. faucetTokenName has no
+   field type here (no ByteArray/TokenName among the evidenced field
+   types, PAS-15(10); CU-005 dropped ByteArray fields and the CU-207
+   sibling dropped this exact field), and withdrawalAmount's only uses
+   are the value-accounting legs below, so even a one-field record
+   would be inert - no predicate could consume it without inventing
+   policy. FaucetRedeemer (:105-108) is a single-constructor record
+   (senderPkh: PubKeyHash, accessTokenName: TokenName); constructor
+   payloads cannot bind (PAS-15(3), PAS-13), and case dispatch needs
+   an action enum whose fabricated constructors the source does not
+   declare (PAS-18; the CU-207 record for this same one-constructor
+   source shape), so the redeemer stays unconstrained: a redeemer
+   value the source's unsafeFromBuiltinData decode (:188-190) rejects
+   passes here.
+
+   Dropped policy legs, each a recorded capability gap, never
+   silenced. (1) inputHasAccessToken (:122-126) reads the symbols of
+   the value spent and tests membership - no value-symbol enumeration
+   or membership form exists (PAS-15(6)/(12)); AuthoritySpent is not a
+   reading: it pins a concrete policy-and-index input the source never
+   pins (the CU-104/CU-113 precedent). (2) outputHasAccessToken
+   (:131-132) and (3) outputHasFaucetToken (:134-135) are
+   token-quantity floors - at least 1 access token, at least
+   withdrawalAmount faucet tokens - on the value paid to the
+   redeemer's senderPkh; the only evidenced recipient form,
+   ValuePaidToAtLeast, is a lovelace floor (PAS-12) and would
+   fabricate a lovelace condition the source never states, and the
+   recipient itself is a redeemer payload (PAS-15(3)). (4)
+   faucetContractGetsRemainingTokens (:148-157) needs subtraction and
+   equality (only the >= comparison is evidenced, PAS-15(11)) over
+   per-token value lookups (PAS-15(12)). (5) The own-input /
+   own-output resolution (:137-146), including the
+   exactly-one-continuing-output check, has no output-enumeration form
+   (PAS-15(6)/(8)). (6) checkDatum (:159-169) - the continuation
+   output must carry an inline datum decoding to a FaucetDatum equal
+   to the input datum (the Eq instance :99-101 is its plumbing) -
+   needs output-datum inspection with inline-vs-hash discrimination
+   and record equality (the PAS-15(8) family; the CU-012/CU-207
+   record); likewise the spending-datum presence requirement ("No
+   datum found", :182-186) is unenforceable without a datum-consuming
+   predicate. (7) The traceIfFalse labels (:171-175) are dropped - a
+   failed require aborts silently (PAS-07, PAS-15(4)) - and here no
+   require survives at all. The remaining declarations, deriving,
+   makeLift/makeIsDataSchemaIndexed, blueprint plumbing and the
+   compile wrappers (:34-112, :178-197) are encoding and compilation
+   plumbing, not policy.
+
+   Posture. Bare accept, documented fail-open (PAS-19(c); the CU-084,
+   CU-113 and CU-207 precedents): the artifact accepts every spending
+   invocation, where the source admits only transactions that carry
+   the access token, pay the access token and the withdrawn faucet
+   tokens back to the sender, leave the remaining faucet tokens at the
+   contract, and preserve the datum. The source states no signer,
+   validity-interval or mint constraint; none is added. Net acceptance
+   relation against the source: unconditionally strictly weaker -
+   every source-accepted spending transaction is accepted and every
+   source-rejected one is accepted too. Review sets the posture
+   (PAS-19).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-124-plinth-faucet-validator
+    (pinned pluc, default and -O1).
+*)
+program PlinthFaucetValidator;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

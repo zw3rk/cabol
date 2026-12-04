@@ -1,0 +1,116 @@
+/ unit-id: CU-086-parameter-validation
+/ corpus-row: CC-0086
+/ source-repo: Anastasia-Labs/aiken-design-patterns
+/ source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+/ source-path: lib/aiken-design-patterns/parameter-validation.ak
+/ source-sha256: 5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-086-karda
+/ reviewer: queued
+
+/ Parameter validation (Anastasia Labs design patterns,
+/ parameter-validation.ak), translated onto the locked Karda
+/ surface. The source is a pattern LIBRARY, not a validator: it
+/ declares no validator block, no datum, and no entry. Its docstring
+/ fixes the pattern (lines 1-32): a dependent script -- the worked
+/ example is a minting script that must ensure its tokens'
+/ destinations are instances of one specific spending script,
+/ parameterized by the users' wallets (lines 4-6) -- verifies that
+/ an instance is the result of applying specific parameters to the
+/ parameterized script (lines 12-13) under four restrictions:
+/ constant-length parameters, achieved by hashing them (lines
+/ 16-17); the resolved parameter values carried in the redeemer
+/ each transaction (lines 18-19); CBOR bytes of the instance before
+/ and after each parameter (lines 20-21); and an outer wrapper so
+/ each parameter occurs once (lines 22-23).
+/
+/ Row subject: the wrapper family (wrapper, wrapper_2, wrapper_3,
+/ wrapper_no_redeemer, wrapper_no_redeemer_2, wrapper_no_redeemer_3;
+/ functions at lines 179-299 with their generic record types at
+/ lines 171-280) is the library's on-chain duty and this unit's
+/ rendered subject, matching the unit's AdaBasic lane: "use this
+/ inside your contracts" (lines 67-68), inside parameterized
+/ spending validators (lines 5-6). The dropped alternative is the
+/ apply_param family (apply_param, apply_prehashed_param, and the
+/ _2/_3 variants, lines 73-168, with the constants
+/ param_header_28_bytes #"004c011e581c" at line 38 and postfix
+/ #"0001" at line 40): it derives an instance's ScriptHash for the
+/ doc's dependent minting script, and its dummy-instance codegen use
+/ for obtaining prefix values (lines 29-32) is off-chain codegen by
+/ the campaign W1 row note, not translated; it is recorded here, not
+/ rendered. Purpose is recorded spending and is not swapped: the
+/ wrapper family is the on-chain half and wraps parameterized
+/ spending validators (lines 5-6), while the apply family serves the
+/ dependent minting example -- the CU-084 twin precedent from this
+/ same library and commit.
+/
+/ Mapping (lane 90 r18): the wrapper family's on-chain leg is stated
+/ as code on the locked host -- anyValidator with the Spending purpose
+/ cast (no datum is declared: the library is generic over user datums,
+/ and pinning one would fabricate a constraint the source does not
+/ have). The checker stops at the first facility the surface cannot
+/ spell (KARD-E2905 below); no weaker surrogate replaces the legs (a
+/ hash-less callback skeleton would accept any redeemer).
+/
+/ Wrapper family, the on-chain leg kept as its contract: destructure
+/ the outer redeemer record into the resolved parameter(s) and the
+/ caller's redeemer, expect blake2b_224(parameter_serialiser(param))
+/ == hashed_parameter once per parameter under and {} (one to three
+/ parameters), then dispatch to the caller's validator_function
+/ callback. That expect leg is exactly what makes a destination
+/ provably an instance of the parameterized script (lines 12-13).
+/ It needs generic record types (ParameterizedRedeemer<p, r>,
+/ Parameter<p> and kin), record destructuring, first-class function
+/ parameters (the serialisers and the validator callback),
+/ blake2b_224, hash equality under expect-failure, and the and {}
+/ conjunction. The sanctioned locked set is q bindings, lambdas and
+/ application, symbol-key lookup, index-at-depth, membership,
+/ comparisons, +/ and &/ reductions, require, Boolean atoms, and the
+/ frozen module extensions: no hashing facility, no generics, no
+/ function-valued parameters, no expect. Dropping the hash equality
+/ to keep a callback skeleton would accept any redeemer -- a
+/ strictly weaker rule than the source's -- so the family is kept as
+/ its contract, not as code.
+/
+/ Apply family, the off-chain codegen half kept as its contract:
+/ each instance hash is blake2b_224 over
+/ integer_to_bytearray(True, 1, version) ++ prefix ++
+/ blake2b_224(param_0), then the 28-byte CBOR header
+/ #"004c011e581c" and one blake2b_224 digest per further parameter,
+/ then the postfix #"0001" -- byte-exact CBOR framing that must
+/ reproduce the on-chain serialization of the parameterized script
+/ (the prehashed variants place the parameter bytes directly; the
+/ first parameter may be any length, further ones are expected 28
+/ bytes, lines 116-118 and 152-153). It needs
+/ builtin.integer_to_bytearray, bytearray.concat, blake2b_224, and
+/ ByteArray constant literals; the sanctioned surface has no
+/ byte-array construction, concatenation, or hashing facility, and
+/ constant-literal spellings for byte sequences remain an open
+/ decision outside the locked fixtures. Any surrogate derivation
+/ would compute a different address than the source's byte-exact
+/ one.
+/
+/ Net acceptance relation (lane 90 r18): the checker refuses this
+/ module, so the artifact admits nothing on-chain -- it accepts
+/ nothing and rejects nothing. Against the source the relation is
+/ neither weaker nor stronger as a policy: the source defines no
+/ endpoint of its own, its checks live only inside user validators
+/ built on this library, and no surrogate predicate replaces them;
+/ the omission is of library machinery (hashing, byte building,
+/ generics, callbacks), not of an expressible policy leg. The apply
+/ family stays contract prose (off-chain codegen; integer_to_bytearray
+/ and byte literals unsanctioned).
+imports:`PlutusV3;
+paramWrapper:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  outer: first constrFields ctx`redeemer;
+  hashed: blake2b_224(serialised_param);
+  ok: hashed = expected_hash;
+  require["parameter validation: wrapper"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[paramWrapper];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,19 @@
+% CAP-REFERENCE-INPUTS (lane 94 r29 probe): attempts to read the
+% transaction reference-inputs list (the CU-117 oracle-permission
+% conjunct scans reference inputs for an oracle datum, contract.py:82-91).
+% The locked library exposes tx_info_inputs/2 (spent inputs) but no
+% reference-input reader. Expected: check refuses (undeclared relation).
+% Record the actual code from the run below.
+:- module(probe_reference_inputs, [p/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(p/1).
+
+p(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    tx_info_reference_inputs(TxInfo, _Refs).

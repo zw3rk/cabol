@@ -1,0 +1,17 @@
+/ VaultDatumV1.q
+module VaultDatumV1;
+imports:`PlutusV3;
+
+/ The locked vault datum (beneficiary/custodian/deadline/minimum). The
+/ shared Family_datums registry records a different single-field layout
+/ under the same name for another unit; colliding names keep their own
+/ shapes here (KRD-14).
+VaultDatum:PlutusV3.constrType[
+  0;
+  `beneficiary`custodian`deadline`minimum!(
+    PlutusV3.PubKeyHash;
+    PlutusV3.PubKeyHash;
+    PlutusV3.POSIXTime;
+    PlutusV3.Integer
+   )
+ ];

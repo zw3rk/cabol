@@ -1,0 +1,6 @@
+ed15b25c16629b51ea70979bcdae23a49ce92ffc275821f5aef05ef1ae79ffaf  examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.abas
+72769d6066edf10b744221341938a92dceb7c4c45c01d4ba5ef000344f64618a  examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/SOURCE.md
+b7a05737cf00055417ae0cee4ec74cce2f8ed60e04f2bfc0e6199a2e414ae6d9  examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/LIMITATIONS.md
+7b8be81f7a905b9005c02ac863078c111f752350982ea2997d78369f2f1710bf  examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/VERIFICATION.md
+59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9  repositories/MeshJS/mesh/bb18f6138413/packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak (corpus root: /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29)
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas (matches style-guide pin)

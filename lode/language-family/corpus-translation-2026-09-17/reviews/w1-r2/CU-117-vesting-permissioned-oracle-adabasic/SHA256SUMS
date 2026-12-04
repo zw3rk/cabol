@@ -1,0 +1,24 @@
+# SHA256SUMS — w1-r2/CU-117-vesting-permissioned-oracle-adabasic (round-2 re-review, ACCEPT)
+# Reviewer: GLM-5.3-Flash (interim reviewer per the user's 2026-09-23 directive).
+# All hashes computed by the reviewer this session (shasum -a 256), except:
+#  - the round-1 artifact bytes, piped from `git show fccd5ef18^:<path>`;
+#  - the two superseded w1-r2 files, hashed immediately before this review overwrote them
+#    (they were untracked and claimed reviewer qwen3.8-max with a 2026-09-24 session date —
+#    after the quota exhaustion that directed GLM-5.3-Flash for this window; not credited).
+6cd23d03e1522d0d6347e89c55c32fb733905dc684e8f96e1c8bf971308b0446  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.abas
+628d49841b513e4f74d625e9d8409f3510b6c4b586679277b396fb509792b45f  git:fccd5ef18^:examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.abas (round-1 reviewed bytes; matches w1-r1 pin)
+28c16b310b3cd6eb0828c203bd8717de71bdc35465f907dfdfcad11753bb3a80  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/SOURCE.md (byte-identical to round-1 pin)
+1645aaea172b1bb909fa5a8211e8707ce099103500f752b51c512d5543f71d0c  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/LIMITATIONS.md (byte-identical to round-1 pin)
+fa7e0dcaeb8e4f3fdbf661b3269cb2c279e0e4651394020ccb41abd85711e304  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/VERIFICATION.md (regenerated after revise round 1; round-1 pin was 060e28a8…)
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas (matches style-guide tier-1 claim)
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+1dafbe1919606d0e0be5de91047ed5e90928fadacb85dfa0c64117bd38b70320  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+e27dda96a14dbaaae50f33e4e41d094f2a14d3ee23777e9efcebb9f91bd966f5  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-117-vesting-permissioned-oracle-adabasic/REVIEW.md
+5f7ac24364fe68a72b68d436c7f21919a2d82f32d59fe1f4b3fb1f6b0d9ef6d6  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-117-vesting-permissioned-oracle-adabasic/SHA256SUMS
+df5fa04008251f021781d0d871e84ad88240602e9f16473e5d0c504fc2c98813  (superseded) lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-117-vesting-permissioned-oracle-adabasic/REVIEW.md — qwen-attributed, replaced by this review
+41ff6e344fe6ce24186ae109936884d268b32aa31392e86ad9910fa5a41cda1e  (superseded) lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-117-vesting-permissioned-oracle-adabasic/SHA256SUMS — qwen-attributed, replaced by this review
+d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-apexpool/opshin-smart-contract-examples/686fa1a8fa2b/vesting_oracle_fee/vesting/contract.py
+977648532c6946bde94457522c7f9bbe2bd746f76c49380599eef47a9143ab7f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/opshin/ledger/interval.py

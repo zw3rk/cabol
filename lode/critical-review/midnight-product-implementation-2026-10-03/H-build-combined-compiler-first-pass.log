@@ -1,0 +1,26 @@
+warning: unable to download 'https://cache.nixos.org/f1c15kc4ny140kq4ln823m8467zxwns8.narinfo': Timeout was reached (28) Connection timed out after 15005 milliseconds; retrying in 58 ms (attempt 1/5)
+this derivation will be built:
+  /nix/store/33n5mzfyyd0r04sq2y5mjaq9q437sq9h-ocaml5.3.0-cabol-0.1.0-midnight-product.drv
+building '/nix/store/33n5mzfyyd0r04sq2y5mjaq9q437sq9h-ocaml5.3.0-cabol-0.1.0-midnight-product.drv'...
+ocaml5.3.0-cabol> Running phase: unpackPhase
+ocaml5.3.0-cabol> unpacking source archive /nix/store/5pqz5zqnqz2pls78nmvw53y8l588b002-source
+ocaml5.3.0-cabol> source root is source
+ocaml5.3.0-cabol> Running phase: patchPhase
+ocaml5.3.0-cabol> Running phase: updateAutotoolsGnuConfigScriptsPhase
+ocaml5.3.0-cabol> Running phase: configurePhase
+ocaml5.3.0-cabol> no configure script, doing nothing
+ocaml5.3.0-cabol> Running phase: buildPhase
+ocaml5.3.0-cabol> Warning: Cache directories could not be created: Read-only file system;
+ocaml5.3.0-cabol> disabling cache
+ocaml5.3.0-cabol> Hint: Make sure the directory /homeless-shelter/.cache/dune/db/temp can be
+ocaml5.3.0-cabol> created
+ocaml5.3.0-cabol> Warning: 5 states have shift/reduce conflicts.
+ocaml5.3.0-cabol> Warning: 6 states have reduce/reduce conflicts.
+ocaml5.3.0-cabol> Warning: 7 shift/reduce conflicts were arbitrarily resolved.
+ocaml5.3.0-cabol> Warning: 180 reduce/reduce conflicts were arbitrarily resolved.
+ocaml5.3.0-cabol> buildPhase completed in 3 minutes 28 seconds
+ocaml5.3.0-cabol> Running phase: installPhase
+ocaml5.3.0-cabol> Running phase: fixupPhase
+ocaml5.3.0-cabol> checking for references to /nix/var/nix/builds/nix-70999-1658602943/ in /nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product...
+ocaml5.3.0-cabol> patching script interpreter paths in /nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product
+ocaml5.3.0-cabol> stripping (with command strip and flags -S) in  /nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product/bin

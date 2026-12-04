@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/arithmetic_proper_span.uplc",
+  "sourceRoot": "",
+  "sources": ["test/contracts/arithmetic_proper.cabol"],
+  "names": ["PROGRAM", "ctx", "v3_ctx_pair", "v3_ctx_fields", "CALCULATION_CONTEXT", "v3_ctx_tail1", "CALCULATION_REDEEMER", "v3_ctx_tail2", "v3_scriptInfo", "v3_si_pair", "v3_si_fields", "v3_si_tail", "v3_maybeDatum", "v3_md_pair", "v3_md_fields", "CALCULATION_DATUM", "TOTAL_PRICE", "ignore_16", "?", "ifThenElse", "COMPUTE", "lessThanInteger", "headList", "sndPair", "unConstrData", "y_3", "+", "x_6", "divideInteger", "100", "multiplyInteger", "tailList"],
+  "mappings": "AAAAA,e,K,G,C,C,K,W,C,C,K,a,C,C,K,mB,C,C,K,Y,C,C,K,oB,C,C,K,Y,C,C,K,a,C,C,K,U,C,C,K,Y,C,C,K,U,C,C,K,a,C,C,K,U,C,C,K,Y,C,C,K,iB,C,C,K,W,C,C,K,S,C,a,C,C,O,C,O,oB,C,CAqBIoB,C,yB,C,C,O,kB,C,C,C,O,O,iB,C,C,C,C,sB,C,oB,C,C,C,C,W,C,C,O,O,C,C,O,a,C,C,C,C,C,C,C,K,G,CAAAA,CAA4BM,oB,C,C,O,kB,C,C,C,O,O,iB,C,C,C,C,sB,C,iB,C,C,C,C,G,C,C,C,C,K,G,CAA5BN,CAAgDQ,uB,C,G,CAAEC,iB,C,C,CAAlDT,CAAqCU,yB,C,C,O,kB,C,C,C,O,O,iB,C,C,C,C,sB,C,iB,C,C,C,C,C,O,kB,C,C,C,O,kB,C,C,C,O,O,iB,C,C,C,C,sB,C,iB,C,C,C,C,C,C,C,C,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,O,iB,C,C,C,U,C,C,C,C,C,sB,C,a,C,C,C,C,C,O,kB,C,C,U,C,C,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,O,iB,C,C,C,U,C,C,C,C,C,sB,C,a,C,C,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,kB,C,C,Y,C,C,C,C,C,O,kB,C,C,a,C,C,C,C,C,O,kB,C,C,a,C,C,C,C,C,O,O,iB,C,C,C,W,C,C,C,C,C,sB,C,G,C,C,C"
+}

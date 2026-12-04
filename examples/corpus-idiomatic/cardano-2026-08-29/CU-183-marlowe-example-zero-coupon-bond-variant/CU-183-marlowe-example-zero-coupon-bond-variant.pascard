@@ -1,0 +1,182 @@
+(**
+   unit-id: CU-183-marlowe-example-zero-coupon-bond-variant
+   corpus-row: CC-0183
+   source-repo: marlowe-lang/marlowe-cardano
+   source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+   source-path: marlowe-cli/test/inline/role-based/cli/zero-coupon-bond-delayed-timeout.yaml
+   source-sha256: 0c35e640030c169cdbba9276e763bc204a6cda57afdbd72b62f0c274572dec1f
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: wave-cu-0183-pascard
+   reviewer: queued
+
+   Marlowe example zero-coupon bond variant (delayed timeout) under the
+   locked PasCard surface, shell 2 of style-guide PAS-17 (params before
+   purpose, no era clause; the CU-112 datum-record arrangement, the
+   CU-139/CU-017 redeemer dispatch). Subject choice (PAS-20): the pinned
+   file is a marlowe-cli CLI test driver (zero-coupon-bond-delayed-timeout
+   .yaml:1-204, CreateWallet/Mint/Initialize/Prepare/AutoRun/
+   CheckBalance/Withdraw/ShouldFail/Sleep operations); its only on-chain
+   content is the Marlowe contract embedded in the Initialize source
+   (yaml:35-87), which is what this artifact translates - the lender
+   deposits a 50000000-lovelace loan (yaml:38-45), which is paid onward
+   to the borrower role (yaml:47-55); the borrower deposits 53000000,
+   the source's folded add(50000000, 3000000) principal-plus-interest
+   literal (yaml:62-63,71-72), which is paid to the lender role
+   (yaml:70-80). The driver's distinctive steps exercise the timeout
+   path, not the repayment: a close attempt must fail while the fence
+   holds (ShouldFail empty-input Prepare, yaml:162-170), Sleep 240
+   (yaml:175), then the empty-input close succeeds and returns the
+   lender's 2 ADA (yaml:177-186); those driver steps are harness
+   effects (PAS-15(14)) and are not translated.
+
+   Input ABI: the two deposit arms become the redeemer enum,
+   LenderDeposit = Constr 0 and BorrowerRepay = Constr 1, preserving
+   the when-tree arm order (PAS-18); the contract declares no other
+   input constructor (no IChoice/INotify arms exist to protect). The
+   driver's empty-input close is Marlowe's no-input reduction when the
+   timeout is past (timeout <= startTime reduces, endTime < timeout
+   stays NotReduced, a straddling interval errors, Semantics.hs:620-630),
+   not an input constructor,
+   and has no surface form here - the fence is unenforceable (recorded
+   below), so the artifact has no arm matching that path.
+
+   Roles: the role-token parties (LenderRoleToken, BorrowerRoleToken;
+   tokens minted and distributed by the driver, yaml:21-27) relocate
+   to datum PaymentKeyHash fields lender/borrower (PAS-21(3)):
+   authorization changes from role-token presentation to the tx
+   signature of the datum-named party - a disclosed trust-model
+   substitution; no key literals are invented (the source fixes no
+   keys; the wallets are created at test time, yaml:9-17). The ada
+   token pin (currency_symbol '' / token_name '', yaml:41-43 and
+   throughout) has no token-identity carrier on this surface and
+   stays implicit.
+
+   Source-semantics grounding (same-repo sibling reads, in-session,
+   outside the row-pinned hash): marlowe
+   src/Language/Marlowe/Core/V1/Semantics.hs:684-697 - a Deposit case
+   matches only an IDeposit with an EQUAL amount (exact, not
+   at-least); a When arm is appliable only while the interval endTime
+   is strictly before timeout (Semantics.hs:620-630), and the timeout
+   continuation takes over once timeout <= interval start;
+   Semantics.hs:600-612 - the pay leg transfers exactly the stated
+   amount capped by the account balance (paidAmount = min balance
+   amountToPay, ReducePartialPay);
+   src/Language/Marlowe/Analysis/Safety/Transaction.hs:167-175 - a
+   role-party input carries one token (rolesCurrency, roleName) among
+   the tx inputs. Role payments settle at the payout address. The
+   payoutHash hashScript payoutValidator and openRolesValidator hash
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221-1222). The
+   roles fmap over findRole inputs with rolesCurrency singleton
+   (src/Language/Marlowe/Analysis/Safety/Transaction.hs:171); the payout
+   carries the (rolesCurrency, role) datum.
+
+   Mapping. The pay legs become Context.Tx.ValuePaidToAtLeast on the
+   counterparty (the CU-139/CU-017 idiom); the at-least direction is
+   kept per PAS-12 even though the source's deposit match and pay
+   transfer are exact and balance-capped - a recorded widening, never
+   a silent tighten. The add(loan, interest) computation is folded to
+   the repaymentDue literal 53000000 (no arithmetic operators,
+   PAS-15(11)); interestAmount is carried for datum fidelity and, as
+   in the source's on-chain policy, never read (the CU-139 paying
+   precedent).
+
+   Recorded capability gaps (never silences): both timeout fences are
+   upper-bound requirements (interval end strictly before the
+   deadline) and no upper-bound Validity predicate is evidenced on
+   this surface (the CU-139 notLapsed precedent) - StartsAtOrAfter
+   and StartsAfter would both INVERT the fence direction, so no time
+   guard is rendered. The variant's specific blocker: the fences are
+   relative - timeout relative: 240 at both fences (inner yaml:82-84,
+   outer yaml:85-87, the same 240 s for both arms) - and a relative
+   fence has no source-fixed deadline at all: the marlowe-cli driver
+   resolves RelativeTimeout via someTimeoutToMilliseconds against the
+   wall clock at creation time
+   (marlowe-cli/src/Language/Marlowe/CLI/Types.hs:672-679), and this
+   surface has neither a clock
+   nor arithmetic to express or re-derive a relative fence (PAS-10,
+   PAS-15(11)). No deadline value exists in the source to carry, so -
+   unlike sibling CU-169, which carried its absolute fence deadlines
+   as datum fields - no deadline fields are declared (the CU-142
+   GameParam precedent: no zero-consumption fields) and the stand-in
+   datum is Constr 0 [lender, borrower, loanAmount, interestAmount,
+   repaymentDue]. The arms are fail-open in time and the
+   timeout_continuation close consequences are unenforceable -
+   including exactly the behavior this variant row tests, the
+   fail-closed close before the fence (yaml:162-170) and the
+   lender's 2 ADA refund close after it (yaml:177-186). The Marlowe
+   state machinery - the datum-carried contract/state hash, account
+   bookkeeping, role-payout outputs, merkleization - is the Marlowe
+   compiler's machinery, not translated; this datum record is a
+   campaign stand-in ABI, not the Marlowe datum (deadline fields
+   are Integer in any case (times are Integers on this surface, PAS-15(10)).
+
+   Net acceptance relation vs the source (PAS-19): neither weaker nor
+   stronger. On each arm the artifact is strictly weaker in time (the
+   source applies the deposit/repay legs only with the interval end
+   strictly before the fence and takes the close continuation at or
+   after it; the retired form accepted at any time (retired form) - here that dropped
+   fence is the row's tested behavior), incommensurable on
+   authorization (a party key signature is required where the source
+   demands role-token presentation: a token-bearing tx without the
+   party key's signature is rejected here and accepted there, a
+   signed tx without the token is accepted here and rejected there),
+   and incommensurable on settlement (a direct at-least payment to
+   the counterparty key is required where the source pays the role
+   payout exactly and balance-capped).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch E4): amounts are pinned only by the spent datum and the relative-240 fence is unenforceable; Value-proven by r27
+    battery CU-183.prefail (CLAIM-NOT-VERIFIED: 2
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-183.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-183.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
+program MarloweExampleZeroCouponBondVariant;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  ZeroCouponBondDatum = record
+    lender: PaymentKeyHash;
+    borrower: PaymentKeyHash;
+    loanAmount: Integer;
+    interestAmount: Integer;
+    repaymentDue: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: ZeroCouponBondDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as ZeroCouponBondDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(LenderDepositsFiftyAdaLoanExactly(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.lender));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.borrower, D.loanAmount));
+      accept;
+    constr 1:
+      require(BorrowerRepaysFiftyThreeAdaExactly(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.borrower));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.lender, D.repaymentDue));
+      accept;
+  end;
+end.

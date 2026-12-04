@@ -1,0 +1,9 @@
+% CAP-REFINPUTS: transaction reference inputs have no locked accessor
+% (input_at_ref/3 walks spent inputs only). Attempting the read refuses
+% (CLOG-E3008).
+:- module(cap_refinputs, [m/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(m/1).
+m(script_context(TxInfo, _, spending_script(_, _))) :-
+    tx_reference_inputs(TxInfo, _R).

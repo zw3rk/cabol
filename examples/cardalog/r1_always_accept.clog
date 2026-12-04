@@ -1,0 +1,15 @@
+% r1_always_accept.clog — lane 94 r26 per-purpose evidence (R1).
+%
+% Policy: none — this script accepts every transaction (no purpose
+% declared). It keeps compiling with exit 0 and a byte-identical
+% artifact, and prints one located warning on stderr from `compile`
+% (every -O level) and `check`: `cardalog compile: warning:
+% CLOG-W3105: ... this script accepts every transaction (no purpose
+% declared)`.
+:- module(r1_always_accept, [go/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(go/1).
+
+go(_Context).

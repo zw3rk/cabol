@@ -1,0 +1,66 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. VESTING-WITH-COPYBOOKS.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Vesting validator: beneficiary may claim once the deadline
+      * has passed; owner may cancel any time before. Demonstrates
+      * IF/ELSE branching plus VALIDATE SIGNATURE OF <pkh>.
+      *
+      * Historical note: this contract was originally written around
+      * the COPY ... REPLACING ==X== BY ==Y== directive. That family
+      * of macros is not currently supported in CABOL; the contract
+      * has been rewritten to inline the structures it needed. Plain
+      * COPY (without REPLACING) does work — see USAGE.md.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-FLAGS.
+          05 WS-CURRENT-SLOT   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VESTING-TRANSACTION.
+          10 TX-INFO.
+             15 CURRENT-SLOT   PIC S9(18) USAGE COMP-5.
+      *
+       05 VESTING-REDEEMER.
+          10 ACTION            PIC X(6).
+             88 CLAIM-ACTION   VALUE "CLAIM".
+             88 CANCEL-ACTION  VALUE "CANCEL".
+      *
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: vesting parameters.
+       10 VESTING-DATUM.
+          15 BENEFICIARY-PKH   PIC X(28).
+          15 OWNER-PKH         PIC X(28).
+          15 DEADLINE          PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: CLAIM / CANCEL discriminator.
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+           MOVE CURRENT-SLOT TO WS-CURRENT-SLOT.
+      *
+      *    After deadline: only the beneficiary's claim is allowed.
+      *    Before deadline: only the owner's cancel is allowed.
+           IF WS-CURRENT-SLOT >= DEADLINE
+              VALIDATE SIGNATURE OF BENEFICIARY-PKH
+           ELSE
+              IF CANCEL-ACTION
+                 VALIDATE SIGNATURE OF OWNER-PKH
+              ELSE
+                 REJECT BECAUSE "Cannot claim before deadline"
+              END-IF
+           END-IF.
+      *
+           ACCEPT.
+      *
+       END CONTRACT VESTING-WITH-COPYBOOKS.

@@ -1,0 +1,25 @@
+:- module(balances_map, [read_balance/1, insert_and_read/2]).
+:- use_module(midnight_zkir_v1).
+:- target(midnight_zkir_v1).
+:- new_ledger(balances, map(bytes32, uint64), empty_map).
+
+:- predicate(read_balance/1).
+:- argument(read_balance/1, 1, bytes32, in).
+:- determinism(read_balance/1, det).
+:- public_input(read_balance/1, 1, key, bytes32).
+:- read_after_success(read_balance/1, balances, key(argument(1)), once).
+:- entry(read_balance/1, uint64).
+
+:- predicate(insert_and_read/2).
+:- argument(insert_and_read/2, 1, bytes32, in).
+:- argument(insert_and_read/2, 2, uint64, in).
+:- determinism(insert_and_read/2, det).
+:- public_input(insert_and_read/2, 1, key, bytes32).
+:- public_input(insert_and_read/2, 2, amount, uint64).
+:- write_after_success(insert_and_read/2, balances, insert(argument(1), argument(2)), once, disclosed).
+:- read_after_success(insert_and_read/2, balances, key(argument(1)), once).
+:- entry(insert_and_read/2, uint64).
+
+% Universal Horn facts, specialized at validated ground entry calls.
+read_balance(Key).
+insert_and_read(Key, Value).

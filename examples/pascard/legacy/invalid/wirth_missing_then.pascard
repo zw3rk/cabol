@@ -1,0 +1,17 @@
+program ArithmeticGate;
+
+function combine(left, right) = left + right;
+
+begin
+  const seed = 4;
+  const total = combine(seed, 3);
+  if total > 6
+    begin
+      if total = 7 then
+        accept
+      else
+        reject("unexpected total")
+    end
+  else
+    reject("total too small")
+end.

@@ -1,0 +1,176 @@
+% unit-id: CU-231-pluto-assembler-examples
+% corpus-row: CC-0231
+% source-repo: Plutonomicon/pluto
+% source-commit: e0b3263702329be09a636a16b64251b15f5e1590
+% source-path: examples/contracts/sample/validator.pluto
+% source-sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w6-cu-231-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Pluto assembler sample validator (source validator.pluto, hash-verified
+% with `shasum -a 256` this session: matches the pinned 98ce993e...20b74):
+% a hand-written, low-level-UPLC-style validator authored in the Pluto
+% assembler language - a let-bound combinator prelude (source :1-47) over
+% raw UPLC builtins, closed by the three-argument entry lambda (source
+% :50). The prelude: the Z-combinator fix (source :2), compose (source
+% :3), the tracing helpers trace/traceIfTrue/traceIfFalse (source :6-8),
+% list utilities over NullList/MkCons/HeadList/TailList (source :11-15),
+% the recursive positional index atIndex (source :17-26), list membership
+% by structural Data equality hasElem (source :28-36, EqualsData at :33),
+% pair accessors fst/snd (source :39-40), and the product decoder
+% products (UnConstrData + SndPair, source :45) with atProduct (source
+% :47). The policy (source :50-62): txInfo = ctx field 0 (source :53);
+% the signatory list = UnListData of TxInfo field 7 (source :55); accept
+% iff the pkh argument is a member (source :56), with traceIfFalse
+% "beneficiary's sig missing" (source :58) and an explicit Error ()
+% otherwise (source :61).
+%
+% ABI and purpose (spending). A Pluto validator program takes the three
+% on-chain Data arguments datum, redeemer, script context - the repo's
+% own guide (GUIDE.md:781 "the type of the datum, the redeemer and the
+% script context"; the unit datum/redeemer note GUIDE.md:1151; the
+% runScript shape GUIDE.md:709) - so the entry lambda binds pkh = DATUM,
+% _ = REDEEMER, ctx = script context. The same-commit sample driver pins
+% this reading and the purpose: it translates the .pluto program into a
+% Validator with no parameter application
+% (src/Sample/Validator/Pluto.hs:11-19); the give endpoint locks
+% `Datum (PlutusTx.toBuiltinData beneficiary)` at the script address,
+% beneficiary :: PubKeyHash carried in the endpoint tuple
+% (src/Sample/Offchain.hs:39, :43-48); grab spends those outputs with a
+% unit redeemer `Redeemer (PlutusTx.toBuiltinData ())` (Offchain.hs:61);
+% the Haskell twin validator is mkValidator ::
+% BuiltinData -> BuiltinData -> BuiltinData -> () parsing the first
+% argument as the pkh and checking txSignedBy
+% (src/Sample/Validator/Haskell.hs:22-28); and the emulator smoke trace
+% gives to wallet w3, fails w2's grab ("Not a benefiary") and lets w3
+% grab (src/Main.hs:126-139). Any non-Spending purpose is ordinary
+% clause failure of the spending_script head (LD-D1, CLG-03). The
+% driver, twin, guide and trace files are read at the same pinned
+% commit for dependency facts only, per the CU-085 sibling-citation
+% practice; the two ABI-bearing ones are hash-verified this session:
+% Offchain.hs sha256 12ef87af54bc2db73927961b09f2b9de063e06f42c9af501348b6fe3097644e1,
+% Haskell.hs sha256 4310d3659b887ecd1b55dd75f1079da3c4bbe4007a210762d09bf894c68110dd.
+%
+% Datum shape (exact, no deviation). The source datum is a single Data
+% value - the beneficiary key hash as Data. Newtypes over
+% BuiltinByteString derive ToData/FromData as a newtype, so the datum
+% on chain is bare `B #pkh` (REVIEW.md:80, the CU-136 newtype reading;
+% the lane kernel fixture models signatories as a DataList of [B pkh],
+% W6-001). The head therefore binds just(Beneficiary) with Beneficiary
+% datum-typed and NO datum schema module imported - the CU-136
+% Refund-leg shape. The body unwraps with the locked Data/bytes `=`
+% (G6): tx_signer(TxInfo, Signer) binds the key hash, then
+% Signer = Beneficiary compares the raw bytes and faults fail-closed on
+% a Constr datum, exactly as the original's EqualsData does (source
+% :33). Measured on the locked compiler at default AND -O1
+% (verify_CU-231.py): the bare-bytes datum accepts iff its key signs;
+% Constr0[bytes], integer, absent and non-member datums reject exactly
+% as the source does; non-unit redeemers (Constr1[I5], I7, Constr0[])
+% accept exactly as the source's ignored second argument does (source
+% :50, pkh-datum with ignored redeemer and ctx). The bare single-Data
+% reading is grounded in the
+% driver's toBuiltinData round trip (Offchain.hs:47 with the twin's
+% unsafeFromBuiltinData parse, Haskell.hs:25);
+% Net acceptance relation (CLG-17): rung (a), the faithful one-clause
+% translation - neither weaker nor stronger than the source except one
+% decided tightening (disclosed, CU-112 N2 precedent): a 27-byte datum
+% key with a matching 27-byte signatory is accepted by the source (raw
+% Data comparison, no width check) but rejected by the artifact
+% (tx_signer yields bytes(28) keys only). All other width-mismatched
+% rows agree (reject both sides). The CU-148 alternative (ignored datum
+% plus a deployment-placeholder pkh fact) stays refused on trust-model
+% grounds: the key is chosen per gift by the giver (the give endpoint's
+% PubKeyHash argument, Offchain.hs:39, :43-48); rung (a) is available,
+% so CLG-17 requires it.
+%
+% Low-level authoring content (the row's subject), construct by
+% construct. (1) The positional product decode - products via
+% UnConstrData + SndPair (source :45), atProduct (source :47), ctx field
+% 0 (source :53) and TxInfo field 7 (source :55) - maps onto the
+% schema-checked clause head (CLG-04): hand positional accessors do not
+% exist on the surface, and the head schema checks the context tag and
+% arity, the Spending wrapper and the TxInfo tag and 16-field arity
+% completely (LD-D1), so the field-0/field-7 reads become the head's
+% bindings, not a lost decode. (2) The signatory walk - fix (source :2)
+% driving null/head/tail recursion (source :11-15, :17-26) inside
+% hasElem (source :28-36) over the UnListData list (source :55), with
+% membership by EqualsData (source :33) - maps onto the imported
+% tx_signer/2 relation (CLG-06): imported relations carry their checked
+% signatures, modes and determinism, and a contract does not repeat the
+% walk (LD-D3); the enumeration's traversal bound is declared (CLG-13).
+% The Z combinator itself (source :2) is general recursion, a gapped
+% CLG-15 construct - no hand recursion is written, because once the
+% relation carries the enumeration no walk remains to express (a
+% recorded disposition, not a silent drop). (3) traceIfFalse
+% "beneficiary's sig missing" (source :8, :58, message into ! Trace)
+% has no spelling on any .clog code line (sweep this session:
+% `sed 's/%.*//'` over the campaign tree then grep -i trace - zero hits
+% in code lines; 125 .clog files at sweep time, concurrent sibling
+% lanes still landing) - it is
+% instrumentation on exactly the rejection condition, so dropping it
+% changes no acceptance; recorded, not silenced (A2). (4) The explicit
+% Error () (source :61) is the source's rejection spelling; here
+% rejection is no-solution (LD-D1) - a failing tx_signer goal leaves
+% the clause without a solution, the ordinary-failure rejection path
+% (CLG-03). (5) The dead let-bindings compose, traceIfTrue, cons, nil,
+% fst, snd (each occurs exactly once in the source - its own
+% definition; occurrence-counted this session) carry no policy content
+% and are not translated (A2 traceability).
+%
+% Row subject (CLG-18): the pinned file is itself an on-chain spending
+% validator, so no contract-free subject choice arises; the same-commit
+% off-chain remainder (the give/grab endpoints' submit/await flow,
+% Offchain.hs:42-72, and the emulator trace, Main.hs:126-139) is
+% wallet-side choreography with no on-chain locked-surface counterpart
+% (the CU-148 off-chain-scope convention).
+%
+% Parameters (CLG-19.3): the validator takes no instantiation parameter
+% - Pluto.hs assembles the program into a Validator directly
+% (Pluto.hs:11-19) - and the beneficiary key is datum-borne, so no key
+% constant exists anywhere in the source and none is fabricated
+% (CLG-10); nothing relocates (the datum already carries the key).
+%
+% Sibling note (CLG-18, controller reconciliation): r31 re-verification
+% on the locked compiler supersedes the wrapped one-field datum: post-B1
+% a single-field fact literal decodes by its own Constr form, so the old
+% gift_datum_v1 wrap rejects the true bare-bytes grab and accepts a
+% foreign Constr wire (measured). The CU-136 bare-datum shape above is
+% the exact carrier; no datum schema module is imported or needed.
+%
+% Skeleton notes (CLG-02): no datum module is imported (see the
+% datum-shape note above); traversal_bound/2 is declared because the
+% body goal enumerates signatories (fixture:7, CLG-13); no LD-D3
+% directives are declared - the body defines no user-defined relations
+% and the imported relation carries its own contract (LD-D3); no
+% redeemer tag facts are kept - the redeemer is ignored Data with no
+% tagged ABI (source :50; Offchain.hs:61; the CU-227 note). The
+% Data/bytes `=` unwrap (G6) is the locked comparison primitive.
+
+:- module(cu231_pluto_assembler_examples, [beneficiary_grab/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(beneficiary_grab/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator
+% (CLG-04): the datum-borne beneficiary key binds in the head (bare
+% bytes, datum-typed, no schema) and is tested against the signatory
+% enumeration with the locked unwrap - the fixture's tx_signer leg
+% (fixture:18) minus the deadline leg this source does not have.
+% _Redeemer and _TxOutRef are named ignores, schema-checked completely
+% (LD-D1, CLG-05). Acceptance is exactly the source's single leg: the
+% datum's beneficiary key signs the spending transaction.
+beneficiary_grab(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(Beneficiary)))
+) :-
+    tx_signer(TxInfo, Signer),
+    Signer = Beneficiary.

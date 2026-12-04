@@ -1,0 +1,203 @@
+      * unit-id: CU-111-opshin-example-simple-script
+      * corpus-row: CC-0111
+      * source-repo: OpShin/opshin
+      * source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+      * source-path: examples/smart_contracts/simple_script.py
+      * source-sha256: 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-111-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-111-SIMPLE-SCRIPT.
+       AUTHOR. "W1-CU-111-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the OpShin simple-script example
+      * (examples/smart_contracts/simple_script.py, validator): a
+      * Plutus-data re-encoding of the native/simple-script
+      * constructors. validate_script walks a Script tree and the
+      * validator asserts it against the transaction signatories
+      * and validity range. The source deploys with
+      * --force-three-params, so the two-parameter signature
+      * (simple_script.py:111-116) is a spending validator whose
+      * datum and redeemer are ignored and the Script tree is a
+      * build-time contract parameter.
+      *
+      * Datum shapes (spending datum, Just payload); the Constr
+      * tags are the source CONSTR_IDs (simple_script.py:5-51):
+      *   Constr 0 REQUIRE-SIGNATURE  field 0 vkey hash (28 bytes)
+      *   Constr 1 REQUIRE-ALL-OF     field 0 sub-scripts (list)
+      *   Constr 2 REQUIRE-ANY-OF     field 0 sub-scripts (list)
+      *   Constr 3 REQUIRE-M-OF       field 0 num,
+      *                               field 1 sub-scripts (list)
+      *   Constr 4 REQUIRE-BEFORE     field 0 posix ms timestamp
+      *   Constr 5 REQUIRE-AFTER      field 0 posix ms timestamp
+      *
+      * Parameter relocation (STYLE-GUIDE CBL-30): the Script tree
+      * is a build-time parameter on the source ("pass it into the
+      * build command", simple_script.py:112); the locked surface
+      * has no validator-parameter construct, so it relocates to
+      * the spending datum. Instance/trust-model change: one
+      * script address now hosts many simple-script instances and
+      * policy selection moves to deposit-datum configuration. The
+      * redeemer stays ignored, as in the source. Consequence: a
+      * missing datum rejects here ("SPENDING DATUM IS REQUIRED")
+      * where the source has no datum dependence.
+      *
+      * Recorded surface limits (unit limitations, not silenced):
+      * validate_script recurses over arbitrary-depth sub-script
+      * lists; the locked surface has no user-defined recursive
+      * procedure, no list-length intrinsic, and no dynamic-count
+      * list traversal (CBL-25), so the compositional constructors
+      * fail closed (CBL-28 rung b): accepting without evaluating
+      * the children would authorize unverified signature/time
+      * policies. Constr 1 and 2 reject outright; Constr 3 keeps
+      * only its num <= 0 leg, which accepts exactly as the source
+      * does (the child count is non-negative, so sum >= num holds
+      * regardless of the list). Bound introspection is likewise
+      * closed: USAGE POSIX-TIME-RANGE is an opaque typed view
+      * (the CU-089 gap record), so the source's closed/open bound
+      * arms collapse onto the shared effective-bound verbs.
+      *
+      * Time mapping (STYLE-GUIDE CBL-27): opshin row, so the
+      * inclusive spelling carries RequireAfter — IS AT OR AFTER,
+      * exact on closed lower bounds; on an open lower bound the
+      * source requires the raw bound > t (effective start
+      * >= t + 2) while the verb accepts effective start >= t.
+      * RequireBefore takes the only attested strict upper-side
+      * verb, IS BEFORE (CU-005:128): exact on open upper bounds
+      * save the boundary tick, one tick stronger on closed upper
+      * bounds (the source accepts upper == t). Infinite bounds:
+      * evaluating the checked bound views rejects where the
+      * source classifies PosInf lower / NegInf upper as accept.
+      *
+      * Net acceptance relation (CBL-28): Constr 0 exact; Constr 1
+      * and 2 fail closed (strictly stronger, never weaker);
+      * Constr 3 strictly stronger on well-formed child lists
+      * (exact for num <= 0); weaker where a malformed child
+      * under num <= 0 would raise in the source; Constr 4 and 5
+      * neither weaker nor stronger overall (boundary-tick and
+      * infinite-bound divergences as itemised above); a missing
+      * datum rejects (relocated parameter; the source has no
+      * datum dependence).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind targets (FC05 pattern); every WHEN CONSTR
+      *    clause binds its full field list. The sub-script list
+      *    fields (AL-SCRIPTS, AY-SCRIPTS, MO-SCRIPTS) bind opaque
+      *    and read nowhere: child trees cannot be walked (see
+      *    the banner).
+       01 WS-BIND-SIMPLE-SCRIPT.
+          05 RS-VKEY-HASH       PIC X(28).
+          05 AL-SCRIPTS         USAGE DATA.
+          05 AY-SCRIPTS         USAGE DATA.
+          05 MO-NUM             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 MO-SCRIPTS         USAGE DATA.
+          05 RB-UNIX-TIME       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 RA-UNIX-TIME       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe SimpleScript = Nothing | Just (SimpleScript); the
+      * payload is itself a sum type (six constructors), so no TAG
+      * is stated here and EVALUATE MATCHING dispatches the arm.
+             03 SIMPLE-SCRIPT  USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-SIMPLE-SCRIPT.
+      *
+      *    A spending datum is required: it carries the relocated
+      *    Script tree (see the banner). The tree constructor is
+      *    dispatched per the source if/elif chain
+      *    (simple_script.py:60-107).
+      *
+           IF SIMPLE-SCRIPT IS NOT OMITTED
+               EVALUATE MATCHING SIMPLE-SCRIPT
+                   WHEN CONSTR 0 (RS-VKEY-HASH)
+      *    RequireSignature: the vkey hash must be among the
+      *    transaction signatories (simple_script.py:60-61);
+      *    VALIDATE SIGNATURE tests exactly that list membership
+      *    (Phase 8 LD-C3).
+                       VALIDATE SIGNATURE OF RS-VKEY-HASH
+                   WHEN CONSTR 1 (AL-SCRIPTS)
+      *    RequireAllOf: the source accepts only when every
+      *    child validates (simple_script.py:62-65); child trees
+      *    are unexplainable (gap), so fail closed (CBL-28 rung
+      *    b). The source's empty-list accept is lost with it.
+                       REJECT BECAUSE
+                           "NESTED REQUIRE-ALL-OF NOT EXPRESSIBLE"
+                   WHEN CONSTR 2 (AY-SCRIPTS)
+      *    RequireAnyOf: the source accepts when some child
+      *    validates (simple_script.py:66-69); fail closed. The
+      *    source's empty-list reject matches.
+                       REJECT BECAUSE
+                           "NESTED REQUIRE-ANY-OF NOT EXPRESSIBLE"
+                   WHEN CONSTR 3 (MO-NUM, MO-SCRIPTS)
+      *    RequireMOf: at least num children must validate
+      *    (simple_script.py:70-79). num <= 0 holds without the
+      *    children (the count is non-negative); num >= 1 needs
+      *    the child walk (gap) and fails closed.
+                       IF MO-NUM IS LESS THAN 1
+                           ACCEPT
+                       ELSE
+                           REJECT BECAUSE
+                               "NESTED REQUIRE-M-OF NOT EXPRESSIBLE"
+                       END-IF
+                   WHEN CONSTR 4 (RB-UNIX-TIME)
+      *    RequireBefore: the validity range must end at or
+      *    before the timestamp (simple_script.py:80-92). Strict
+      *    upper-side spelling IS BEFORE; see the banner for the
+      *    closed/open and infinite-bound divergences.
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS BEFORE RB-UNIX-TIME
+                   WHEN CONSTR 5 (RA-UNIX-TIME)
+      *    RequireAfter: the validity range must start at or
+      *    after the timestamp (simple_script.py:93-105); opshin
+      *    family inclusive spelling (CBL-27). See the banner.
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AT OR AFTER RA-UNIX-TIME
+                   WHEN OTHER
+      *    The source raises "Invalid simple script passed"
+      *    (simple_script.py:106-107).
+                       REJECT BECAUSE "INVALID SIMPLE SCRIPT PASSED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-111-SIMPLE-SCRIPT.

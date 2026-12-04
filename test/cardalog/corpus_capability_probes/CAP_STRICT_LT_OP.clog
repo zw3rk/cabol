@@ -1,0 +1,23 @@
+% CAP-STRICT-LT-OP (lane 94 r29 probe): attempts the strict
+% less-than goal operator `<` (the CU-181 structured-product fence
+% `From < IssueFence`). Expected: CLOG-LC2-E-PARSE
+% (invalid character `<`: expected the `<=` comparison operator) at
+% check and compile, default and -O1. The capability (strict upper
+% fence) is expressible as int_add(X, 1, X1), X1 <= Y, which compiles;
+% only the `<` spelling is refused.
+:- module(probe_strict_lt_op, [p/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(p/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+p(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    tx_signer(TxInfo, _S),
+    tx_validity_start(TxInfo, From),
+    From < 1000.

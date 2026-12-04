@@ -1,0 +1,38 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "Preserve local failure provenance in durable transaction outcomes",
+  "taskBaseCommit": "3f4e054dd930ec1de481a0e7f41c9ea00981d316",
+  "taskBaseProvenance": "Explicit isolated branch created from this controller commit before dispatch.",
+  "branch": "midnight/product-local-outcome-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-local-outcome-20261003",
+  "provider": {"model": "gpt-6-astra", "reasoning": "high"},
+  "writeAcl": [
+    "runtime/midnight/transactions.mjs",
+    "runtime/midnight/journal.mjs",
+    "runtime/midnight/deploy.mjs",
+    "runtime/midnight/reconcile.mjs",
+    "runtime/midnight/config.mjs",
+    "test/midnight_product/runtime/",
+    "test/midnight_product/deploy/",
+    "lode/midnight-product-work-orders/D-local-outcome-result.json"
+  ],
+  "findings": [
+    "Local REJECT/ENVIRONMENT and cancellation of an unsent prepared operation are currently persisted as confirmed chain failure and later reported as exit 6 despite no submission or transaction identifier.",
+    "Untyped preparation errors are classified as contract REJECT; a real SDK fresh public-state transport failure reaches this path."
+  ],
+  "requirements": [
+    "Retain a sanitized durable distinction between local rejection, local environment failure, unsent cancellation, and observed chain failure.",
+    "Only an observed definitive chain failure qualifies exit 6; later status/resume must retain the original local outcome and must not resubmit.",
+    "Map transport/unknown errors to ENVIRONMENT. Keep verified contract assertion rejection at exit 5 through the SDK preparation seam.",
+    "Preserve release of unsent reservations, encrypted recovery, idempotent reconciliation, revision checks, and all existing post-send uncertainty barriers.",
+    "Use paired tests before or with the fix, including zero proof/submission local cases, actual watched failure and complete success, repeated later-process status/resume, and SDK transport versus assertion controls.",
+    "Preserve readers for existing journal records. Version deliberately if a required schema change is necessary; request controller integration for shared bridge/schema edits."
+  ],
+  "limits": [
+    "No heavy builds, native key generation, wallet/credential/secret access, proving services, chain requests, downloads, pushes, or subagents.",
+    "Minimal child environment; bounded serial tests; no assertion or deadline weakening.",
+    "No custom cryptography. Independent review by a fresh reviewer is required after integration."
+  ]
+}

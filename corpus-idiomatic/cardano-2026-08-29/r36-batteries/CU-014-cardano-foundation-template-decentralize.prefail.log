@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-014-cardano-foundation-template-decentralize.prefail.log
+unit: CU-014-cardano-foundation-template-decentralize  corpus-row: CC-0014
+oracle: {"blob_sha": "0a1be8fa45554ec6cf892539ea3cac81751b38dd", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend TransferOwnership/RevokeDelegate/RevokeAttribute (DecentralizedIdentityValidator.scala:257-344); owner-signature, reference-input and burn legs inexpressible, policy fails closed (0b); PRE-GAP form battery", "path": "decentralized-identity/fullstack/DecentralizedIdentityValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-transfer-owner-signed  expect=accept
+  why: source TransferOwnership accepts when the current owner signs (DecentralizedIdentityValidator.scala:271-307, owner check DecentralizedIdentityValidator.scala:280-283); owner 11 signs here on the identity datum; the reference-input and burn legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-transfer-stranger  expect=reject
+  why: source TransferOwnership rejects: current owner does not sign (DecentralizedIdentityValidator.scala:271-307, owner check DecentralizedIdentityValidator.scala:280-283); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+row reject-revoke-unsigned  expect=reject
+  why: source RevokeDelegate/RevokeAttribute reject: identity owner located via reference inputs does not sign, and the tx carries no reference inputs or -1 burn (DecentralizedIdentityValidator.scala:309-344); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-transfer-owner-signed mismatch (default=reject o1=reject)

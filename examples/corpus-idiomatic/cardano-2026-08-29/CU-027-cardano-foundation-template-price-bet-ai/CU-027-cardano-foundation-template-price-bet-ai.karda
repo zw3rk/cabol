@@ -1,0 +1,133 @@
+/ unit-id: CU-027-cardano-foundation-template-price-bet-ai
+/ corpus-row: CC-0027
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: pricebet/onchain/aiken/validators/bet.ak
+/ source-sha256: f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0027-karda
+/ reviewer: queued
+/
+/ RECORDED GAP (lane 90 r31): the pre-gap form ACCEPTED owner-signed post-deadline spends the source Timeout REJECTS (no pot payout)
+/ (value-proven: r34 battery CU-027-cardano-foundation-template-price-bet-ai.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface: output/value traversal (pot payout to the owner) has no
+/ sanctioned spelling, so the unit refuses instead of shipping: the honest
+/ guard below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-027-cardano-foundation-template-price-bet-ai.prefail (gap proof vs the pre-gap form) and
+/ CU-027-cardano-foundation-template-price-bet-ai.json (refusal, CLAIM-VERIFIED).
+
+/ Oracle-resolved price bet (Cardano Foundation Aiken template, validator
+/ bet -- the thin spend entry in validators/bet.ak delegating to
+/ validate_bet in lib/price_bet.ak), translated onto the locked Karda
+/ surface. Lifecycle: the owner stakes against a target rate by a
+/ deadline; a player joins by matching the stake and is named in the
+/ datum; at settlement a referenced (never consumed) oracle UTxO is
+/ consulted -- price >= target means the player wins the pot; if the
+/ deadline passes unresolved, the owner reclaims via Timeout. The datum
+/ carries owner, player (the source's Option<VerificationKeyHash>, None
+/ until joined), oracle_vkh, target_rate, deadline, and bet_amount.
+
+/ Mapping: the combinator owns the required spending datum (the entry's
+/ expect Some(datum) -- "A missing datum is unconditionally rejected"),
+/ passes no redeemer (the Join/Win/Timeout dispatch is inexpressible,
+/ KRD-15(4); one body serves all three paths), and checks the spent
+/ output reference; the spending purpose is stated by the
+/ spendingValidator call site. This artifact states the expressible
+/ guard set of the Timeout reclaim path, in source order: the effective
+/ validity start strictly after the datum deadline, then the owner
+/ signature as membership over the complete signatory list. The Win
+/ path has no expressible guard on this surface: its player
+/ authorization reads the Option-typed player field, whose Some/None
+/ constructor spelling the datum module owns and the policy cannot read
+/ (the CU-006 highestBidder / CU-040 Status precedent); its price leg
+/ needs the referenced oracle UTxO (reference-input traversal,
+/ script-credential match, inline oracle datum, price-map key 0 -- no
+/ sanctioned TxInfo view, KRD-15(6)); and its deadline leg targets the
+/ validity UPPER bound (no sanctioned view; CU-089). The Join path is
+/ stated entirely on the rebuilt output -- single continuing script
+/ output, inline updated datum, unchanged fields, joining-player
+/ signature, doubled pot -- output traversal this surface does not
+/ sanction (KRD-15(5)). The payout legs of Win and Timeout (an output
+/ to the winner's or owner's key address carrying at least the pot,
+/ price_bet.ak:119-122 and :155-158) need the same missing
+/ output/address/value views.
+
+/ Net acceptance relation of the pre-gap form against the source (the
+/ shipped unit refuses instead of shipping either side): neither weaker
+/ nor stronger. The pre-gap policy accepted exactly the owner-signed
+/ spends whose effective validity start is strictly past the datum
+/ deadline.
+/ Stronger: every source-accepted Join and Win spend rejects -- each
+/ carries a finite validity upper bound at most the deadline, so its
+/ effective lower bound cannot be strictly past it (a range whose
+/ lower bound exceeds the deadline would contradict upper <= deadline).
+/ Weaker: an owner-signed spend past the deadline was accepted under any
+/ redeemer and whatever its payout routing, where the source's Timeout
+/ also demands the at-least-the-pot output to the owner. Time fence
+/ exactness: an infinite lower bound rejects on access, matching the
+/ source's non-Finite -> False arm (no acceptance difference on that
+/ class); over finite bounds the pinned effective-view reading is exact
+/ on closed bounds and one millisecond wider on open bounds (KRD-16:
+/ closed b > deadline, open b >= deadline, vs the source's raw
+/ b > deadline at price_bet.ak:146) -- the same disclosed widening
+/ accepted across the bet family (CU-007/CU-008).
+
+/ The imported datum module is part of the product datum library's
+/ implementation contract, in the EscrowDatumV1 pattern: constructor
+/ tag 0 with fields owner, player, oracleVkh, targetRate, deadline,
+/ betAmount in source declaration order. owner is a 28-byte payment-key
+/ hash (the source's VerificationKeyHash); player mirrors the source's
+/ Option<VerificationKeyHash> (Some = Constr 0, None = Constr 1), which
+/ has no single-tag constrType spelling -- the module owns that field's
+/ spelling and the policy reads no field of it; oracleVkh is a 28-byte
+/ script hash (the source's ScriptHash, Hash<Blake2b_224, Script>);
+/ targetRate and betAmount are arbitrary-precision integers; deadline
+/ is a POSIX-millisecond time, read from the datum, never written into
+/ the source, so one artifact serves every bet. The oracle library half
+/ (lib/oracle_datum.ak: GenericData price_map Pair(0,price),
+/ Pair(1,timestamp), Pair(2,expiry); is_oracle_valid now <= expiry) and
+/ the source's mocktail tests (validators/price_bet_test.ak) are host-
+/ side code with no locked-surface counterpart.
+
+imports:`PlutusV3`PriceBetDatumV1;
+
+/ Pure business logic receives checked TxInfo and PriceBetDatum values.
+/ Source obligations per redeemer (lib/price_bet.ak validate_bet),
+/ beyond the combinator's spent-input identification and required
+/ decode. Join -- input player still None (:54); single continuing
+/ script output with the inline updated datum (:56-64); the joining
+/ signer literally the new player (:70); owner, oracle, rate, deadline,
+/ and amount unchanged (:71-75); pot >= 2*bet_amount (:76); tx upper
+/ bound finite and <= deadline (:79-82). Win -- player set and signing
+/ (:92-94); a reference input at the oracle script hash with an inline
+/ oracle datum (:96-110); price >= target (:130); oracle unexpired at
+/ the tx upper bound (:124-127); payout to the player's key address
+/ covering the pot (:119-122); tx upper bound finite and <= deadline
+/ (:133-136). Timeout -- validity lower bound strictly past the
+/ deadline (:144-148); owner signs (:150); payout to the owner's key
+/ address covering the pot (:155-158). The dispatch, the output and
+/ reference-input/value traversals, the Option player read, and the
+/ upper-bound legs need views this surface does not sanction; only the
+/ two Timeout guards below are stated, in source order.
+betTimeoutLogic:{[tx;datum]
+  require["timeout only after the deadline";tx[`validity;`from]>datum`deadline];
+  require["timeout requires the owner";(datum`owner) in tx`signatories];
+  require["timeout pays the owner at least the pot (recorded gap: no output traversal)";
+    BetTimeoutPaysOwnerPot[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  PriceBetDatumV1.PriceBetDatum;
+  betTimeoutLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

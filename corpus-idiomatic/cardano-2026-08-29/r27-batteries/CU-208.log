@@ -1,0 +1,37 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-208.json
+unit: CU-208-helios-time-lock  corpus-row: CC-0208
+oracle: {"repo": "wowica/helios-time-lock", "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973", "path": "validator.hl", "note": "fetched at pinned commit 2026-11-24; main: after-lock->beneficiary, else owner"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: HeliosTimeLock
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-208-helios-time-lock/CU-208-helios-time-lock.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x25 (post-opt x23, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-beneficiary-after                   expect=accept default=accept o1=accept OK
+  why: source accepts: is_after(T+1>T), beneficiary sig (validator.hl:17-24)
+row reject-beneficiary-at                      expect=reject default=reject o1=reject OK
+  why: source rejects: is_after strict, T<T false
+row reject-beneficiary-before                  expect=reject default=reject o1=reject OK
+  why: source rejects: before-lock falls to owner arm, beneficiary unsigned there
+row reject-nosig-after                         expect=reject default=reject o1=reject OK
+  why: source rejects: beneficiary unsigned after lock
+row accept-beneficiary-open-at                 expect=accept default=accept o1=accept OK
+  why: source accepts: open bound b=T reads b+1=1001>1000; unit StartsAfter agrees (measured)
+row reject-beneficiary-open-below              expect=reject default=reject o1=reject OK
+  why: source rejects: open b=T-1 reads T, T>1000 false
+row reject-bad-datum-tag                       expect=reject default=reject o1=reject OK
+  why: source rejects: Datum decode fails on Constr 1; unit datum cast fails
+rows_tested=7 accepts_matched=2 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED PARTIAL

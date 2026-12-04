@@ -1,0 +1,106 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. WALLET-2-OF-3-MULTISIG.
+       AUTHOR. "SECURE-ASSET-MANAGEMENT-INC".
+       DATE-WRITTEN. "2025-11-10".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 5 v0 reference — 2-of-3 multisig wallet.
+      *
+      * Datum carries the three authorized signer PKHs; this script
+      * accepts iff at least 2 of those PKHs are present in
+      * txInfo.signatories. Updated 2026-05-25 to fix three latent
+      * bugs surfaced by the post-#157 review:
+      *
+      *  1. PIC X(56) → PIC X(28) — Cardano PKHs are 28 raw bytes
+      *     (their hex *display* is 56 chars). The earlier
+      *     declaration would have allocated a 56-byte field that
+      *     never matched real on-chain 28-byte PKHs.
+      *  2. SCR-SIGNATORIES gets FIELD-INDEX SIGNATORIES so it
+      *     points at txInfo field 8 (the actual list of required
+      *     signers); previously it landed at field 0 (inputs)
+      *     and CONTAINS would type-mismatch at runtime.
+      *  3. MAIN-LOGIC now PERFORMs CHECK-SIGNATURE-THRESHOLD —
+      *     it was a standalone paragraph that the CABOL runtime
+      *     (first-paragraph-is-entry) never invoked, so the
+      *     threshold check was dead and the contract accepted
+      *     every tx.
+      *
+      * The threshold-check path relies on #157 (PERFORM mutations
+      * persist post-loop): WS-SIGNATURE-COUNT accumulated inside
+      * the PERFORM VARYING must be visible to the IF in CHECK-
+      * SIGNATURE-THRESHOLD after the loop. The PERFORM-paragraph
+      * splice via substitute_paragraph_markers + #157's rest_term
+      * threading puts the CHECK-… body inside the loop's lambda,
+      * so the lambda's accumulator parameter shadows the outer
+      * initial-value binding for WS-SIGNATURE-COUNT.
+      *
+      * KNOWN REMAINING GAP (not in this fix):
+      *   `SCR-SIGNATORIES CONTAINS SIGNER-PKH(WS-SIGNER-INDEX)`
+      *   compiles but fails at runtime with "Type mismatch:
+      *   Expected list constant". Two compiler enhancements are
+      *   still needed:
+      *     (a) CondContainsOp must navigate FIELD-INDEX'd OCCURS
+      *         via with_iter_list / UnListData (currently treats
+      *         the LINKAGE-resolved Data as a raw UPLC list).
+      *     (b) The element comparison in CondContainsOp must use
+      *         a type-aware primop — PEqualsByteString for
+      *         bytestring-typed lists, PEqualsData for raw Data
+      *         lists, not the current hardcoded PEq (integer).
+      *   See lode/REVIEW-2026-05-24.md addendum.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-VALIDATION-VARS.
+          05 WS-SIGNATURE-COUNT     PIC 9(2) VALUE ZERO.
+          05 WS-SIGNER-INDEX        PIC 9(2) VALUE ZERO.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 MULTISIG-TRANSACTION.
+          10 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES
+                             PIC X(28) OCCURS 10 TIMES.
+      *
+       05 MULTISIG-REDEEMER.
+          10 FILLER                  PIC X(1).
+      *
+      * SCRIPT CONTEXT — SIGNATORIES at txInfo field 8.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM HOLDS THE LIST OF AUTHORIZED SIGNERS' PUBLIC KEY HASHES.
+       10 MULTISIG-DATUM.
+          15 SIGNER-PKH             PIC X(28) OCCURS 3 TIMES.
+      *
+      * REDEEMER IS UNUSED, ACTION IS IMPLICIT (SPEND).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *
+      *    Count how many of the 3 authorized signers actually signed.
+           PERFORM VARYING WS-SIGNER-INDEX FROM 1 BY 1
+               UNTIL WS-SIGNER-INDEX > 3
+      *>
+               IF SCR-SIGNATORIES CONTAINS SIGNER-PKH(WS-SIGNER-INDEX)
+                  ADD 1 TO WS-SIGNATURE-COUNT
+               END-IF
+      *
+           END-PERFORM.
+      *
+      *    Threshold check runs INSIDE the PERFORM's lambda after
+      *    rest_term splicing (#157), so WS-SIGNATURE-COUNT sees
+      *    the loop's final value rather than the initial 0.
+           PERFORM CHECK-SIGNATURE-THRESHOLD.
+      *
+       CHECK-SIGNATURE-THRESHOLD.
+      *
+           IF WS-SIGNATURE-COUNT IS LESS THAN 2
+              REJECT
+                  BECAUSE "INSUFFICIENT SIGNATURES: REQUIRES 2 OF 3"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT WALLET-2-OF-3-MULTISIG.

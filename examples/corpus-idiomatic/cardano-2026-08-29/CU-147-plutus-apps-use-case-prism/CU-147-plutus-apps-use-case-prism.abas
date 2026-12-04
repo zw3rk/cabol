@@ -1,0 +1,149 @@
+' RECORDED GAP (lane 99 r24) RevokeCredential leg needs mint-field access for the token burn (StateMachine.hs:71-76); the surface refuses the projection below.
+' unit-id: CU-147-plutus-apps-use-case-prism
+' corpus-row: CC-0147
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs
+' source-sha256: 56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0147-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 116 (`DIM BurnedToken AS Integer = Ctx.Mint`);
+' the mint-field projection named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Prism credential state machine (plutus-apps use case
+' Prism/StateMachine.hs). The on-chain entry is the state-machine
+' runner over credentialStateMachine (StateMachine.hs:79-94):
+' datum IDState = Active | Revoked (:36-40), redeemer IDAction =
+' PresentCredential | RevokeCredential (:42-46), transition
+' (:62-77) as the step function, and isFinal Revoked (:84-85). The
+' credential token rides as the machine's state value; it is issued
+' by the companion minting policy (Credential.hs:52-63), which is
+' authority-signature gated, and Credential.token (:66-73) is the
+' one-token value at that policy's own symbol. This unit is the
+' spending state machine only; the minting policy itself is not
+' this file and is not rendered here.
+'
+' Parameter relocation (ABA-24(3)): the validator is closed under a
+' lifted UserCredential parameter (:87-94, :115) -- the holder's
+' key hash (ucAddress, :51-52), the credential's authority key hash
+' (credAuthority, Credential.hs:35-38, unwrapped at :73) and the
+' credential token value (ucToken, :55-56, built at :111). No
+' parameter construct exists on this surface, so the two key hashes
+' relocate into the decoded datum, widening the state record to
+' {HolderAddress, AuthorityAddress} (CU-138/CU-148/CU-154
+' pattern). Disclosed trust-model change: the checked parties are
+' now whoever the spending datum names instead of compile-time
+' applied constants. The token name/value feed only the
+' inexpressible burn leg below, so they are not carried (MINTING CONTEXT spells per probe ABA-20-minting-own.abas, but the burn leg has no mint operand; CU-154
+' pattern: parameters feeding gapped legs stay out of the datum).
+'
+' IDState's Active/Revoked constructors carry no payload and have
+' no in-file spelling on this surface (ABA-20), so the flat record
+' models the live credential UTxO by its relocated parameters and
+' carries no state field: the artifact cannot discriminate a
+' Revoked continuation datum. The source rejects every transition
+' from Revoked (catch-all :77, isFinal :84-85); the artifact
+' approaches that class structurally, not by an enforced check --
+' no accepted transaction ever completes a Revoke, so a
+' post-revocation UTxO never arises through this entry (see the
+' net relation).
+'
+' PresentCredential (:66-70) keeps one expressible leg: the holder
+' must sign (:68), spelled as typed membership in Ctx.Signers
+' (LD-A3). But the source's transition also constrains the
+' outcome state -- State Active carrying the unchanged value
+' (:69) -- which the on-chain runner enforces as a continuing
+' output (mustPayToTheScriptWithInlineDatum, S5). A signature
+' alone does not prove the machine continues: accepting it
+' would authorize spends that consume the credential with no
+' continuing script output (funds to a key address), a class the
+' source rejects. Output and value access are unexposed
+' (ABA-08/ABA-20), so the arm below is an unconditional REJECT
+' (ABA-22 rung b, r4 A1 intended record; the file does not check).
+'
+' RevokeCredential (:71-76) keeps its one expressible leg -- the
+' credential authority must sign (:73) -- and is an unshipped REJECT
+' record (ABA-22 rung b; record only): the source destroys
+' the token with
+' mustMintValue (inv ucToken) (:74, "-- Destroy the token") and
+' moves to State Revoked with an empty value (:75). The continuation output
+' is unspellable here (ABA-08-ctx-outputs.abas), so the burn leg fails closed
+' with or without a mint inspection spelling, and
+' accepting a revoke without the burn proof would retire the
+' credential while its token stays live -- an unverified state
+' transition.
+'
+' machineClient and mkMachineClient (:96-113) are off-chain client
+' plumbing, and makeLift/unstableMakeIsData (:115-119) are
+' compile/codec plumbing; neither has an on-chain counterpart on
+' this surface.
+'
+' Net acceptance relation (revised r4 A1; intended record; nothing ships --
+' see the lane-99-r27 note above). The source's PresentCredential arm keeps
+' the credential alive only under a holder signature plus a continuing
+' State Active output, and its RevokeCredential arm additionally burns the
+' token. The arms below are unshipped REJECT records; no accept-leg evidence is claimed.
+' The holder is datum-named rather than instance-pinned
+' (ABA-24(3)); that relocation is moot under the intended reject-all
+' record.
+'
+' Schema note: USES IDStateV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base), named for the source state data type IDState (CU-135
+' method) and deliberately distinct from sibling schemas. The flat
+' record carries the relocated parameters HolderAddress
+' PaymentKeyHash and AuthorityAddress PaymentKeyHash; the source
+' Active/Revoked constructors are flattened away (no in-file type
+' declarations on this surface, ABA-20).
+
+CONTRACT FamilyPlutusAppsPrism
+TARGET PlutusV3
+TYPE PresentCredential AS CONSTR 0 ()
+TYPE RevokeCredential AS CONSTR 1 ()
+USES IDStateV1
+
+VALIDATOR Credential
+    SPENDING CONTEXT Ctx
+    DIM BurnedToken AS Integer = Ctx.Mint
+    ' Decode the credential record once; a missing or malformed
+    ' datum rejects here before any policy runs (LD-A3).
+    DIM CredentialDatum AS IDState = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE PresentCredential
+            ' The credential holder must sign
+            ' (StateMachine.hs:68), and the outcome must re-lock
+            ' State Active with the unchanged value (:69, runner
+            ' S5) -- which needs output and value access this
+            ' surface does not expose (ABA-08/ABA-20). The
+            ' signature alone does not prove the machine
+            ' continues, so the arm below is an unconditional REJECT
+            ' (ABA-22 rung b, r4 A1 intended record).
+            REJECT "credential continuation cannot be verified"
+        CASE RevokeCredential
+            ' The credential authority must sign
+            ' (StateMachine.hs:73).
+            REQUIRE CredentialDatum.AuthorityAddress IN Ctx.Signers
+            ' The source's revoke also burns the credential token
+            ' and parks the machine at Revoked
+            ' (StateMachine.hs:74-75, ABA-08-ctx-outputs.abas); the continuation output
+            ' has no sanctioned spelling on this surface (ABA-08-ctx-outputs.abas), so the
+            ' REJECT below stands after the signature gate (intended record; the file does not check).
+            REJECT "credential token burn cannot be verified"
+        CASE ELSE
+            ' Any other redeemer shape fails the source's IDAction
+            ' decode (StateMachine.hs:42-46, :119) and the
+            ' transition catch-all (:77).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

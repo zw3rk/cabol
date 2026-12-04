@@ -1,0 +1,16 @@
+{
+ "unit": "CU-225-hydrozoa",
+ "corpus_row": "CC-0225",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.karda",
+ "oracle": {
+  "repo": "cardano-hydrozoa/hydrozoa",
+  "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d",
+  "path": "cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala",
+  "note": "fail closed: vote/tally/resolve arms need reference inputs, multisig verification and output preservation with no locked form (header :29-80); body admits nothing; converted form refuses instead of shipping the reject-all policy"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .AbstainPeerSignedAndOutputPreserved.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

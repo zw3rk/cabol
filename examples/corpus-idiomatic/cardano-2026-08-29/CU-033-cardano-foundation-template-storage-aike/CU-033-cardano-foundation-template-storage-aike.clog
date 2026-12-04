@@ -1,0 +1,73 @@
+% REWRITE (lane 94 r29 batch 3): semantics-preserving repair of the repo artifact.
+% unit-id: CU-033-cardano-foundation-template-storage-aike
+% corpus-row: CC-0033
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: storage/onchain/aiken/validators/storage.ak
+% source-sha256: b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-033-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Storage validator (source storage.ak, spend validator): an append-only
+% audit registry (source lines 1-4). The paired minting policy (mint.ak,
+% outside this unit's pinned path) is the only writer: its validity gates
+% run at mint time, and the UTxOs it creates carry whatever data the
+% policy validated into the datum at creation. This validator's entire
+% design is immutability: the spend arm hard-fails with "Storage UTxOs
+% are immutable and cannot be spent" (source lines 11-13) so no storage
+% UTxO can ever leave the script, and the else arm fails every other
+% purpose with "Invalid purpose for storage validator" (source lines
+% 15-17). The policy accepts nothing, for every purpose.
+%
+% Mapping. On the locked surface, purpose lives in the clause head
+% (CLG-03) and acceptance is a solution of the exported entry (LD-D1: a
+% solution accepts, no solution rejects). Both source arms are
+% unconditional failure, so the faithful translation is the clauseless
+% reject-all entry (CU-025 cardalog precedent): storage/1 is exported and
+% carries NO clause, so it has no solution for any context. Spending
+% contexts reject exactly where the source's spend arm fails; every other
+% purpose also finds no solution, where the source's else(_) arm fails -
+% on this surface a non-Spending purpose would additionally fail the
+% spending-shaped head match, which is the same ordinary clause failure
+% (CLG-03). Net acceptance relation: IDENTICAL to the source - neither
+% weaker nor stronger; both accept nothing and reject everything. This is
+% an expressible faithful translation of a designed reject-all validator,
+% not a CLG-17(b) fail-closed posture taken for an inexpressible policy.
+%
+% The spend arm declares four arguments and consults none of them
+% (source line 11): _datum: Option<RegistryDatum> (the type comes from
+% storage/types via the source import at line 6), _redeemer: Data,
+% _output_ref: Data, _tx: Data. Nothing gates on the datum, the
+% redeemer, the output reference, or the transaction; neither Nothing
+% nor Some datums are distinguished in the source and none is
+% distinguished here, so no decode is added (CLG-04/CLG-05). No
+% signature, deadline, or time fence exists in the source: tx_signer/2
+% is never called, so NO traversal_bound/2 is declared - an unused bound
+% is a located error (LD-D2).
+%
+% The fail messages are diagnostics with no representation on this
+% surface; rejection is message-less ordinary failure. That is a
+% presentation deviation only, not a policy one. This locked-form
+% artifact is accepted-pending-route (A6): today's dune check route
+% still speaks the pre-lock surface (CLG-15 schema-module row).
+
+:- module(cu033_cardano_foundation_template_storage_aike, [storage/1]).
+:- use_module(cardano_plutus_v3).
+% storage_datum_v1 carries the source RegistryDatum (storage/types.ak,
+% imported at storage.ak:6); the source never decodes the spent datum
+% (spend's _datum, storage.ak:11), so no head pattern uses it here.
+% REWRITE: dropped unresolvable import for storage_datum_v1 (CLOG-E3102);
+% no code term references it (comment mentions only); reject-all posture unchanged.
+
+:- plutus(v3).
+:- export_validator(storage/1).
+
+% No clause is given for storage/1: the source's spend arm and else arm
+% both fail unconditionally (storage.ak:11-17), so the entry must have no
+% solution for any context (LD-D1: no solution rejects; semidet holds
+% trivially). A clause here would be a policy change - it would let some
+% spend succeed where the source forbids every spend.

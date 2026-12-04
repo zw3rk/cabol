@@ -1,0 +1,61 @@
+' RECORDED GAP (lane 99 r29 B3): the source datum is a Helios List.
+' unit-id: CU-208-helios-time-lock
+' corpus-row: CC-0208
+' source-repo: wowica/helios-time-lock
+' source-commit: 877a24b54b6dc087bcc8487e592090e59d8f8973
+' source-path: validator.hl
+' source-sha256: 6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893
+' license: unknown
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-208-adabasic
+' reviewer: queued
+CONTRACT FamilyHeliosTimeLock
+TARGET PlutusV3
+USES TimeLockDatumV1
+
+' The source's struct Datum (validator.hl:3-7: lockUntil, owner,
+' beneficiary) decodes on-chain as a List [lockUntil, owner,
+' beneficiary]: Helios reads struct fields with unListData plus the
+' tuple_field_i head/tail getters (pinned @hyperionbt/helios 0.10.6
+' per package-lock.json; __helios__common__tuple_field_i =
+' headList(unListData(self))). A Constr datum fails the source's
+' unListData; a List datum is the only shape the source accepts.
+' The locked surface decodes only tag-0 Constr records through USES
+' modules (the own-datum decode has no List spelling beyond tag-0 Constr decodes per ABA-03-zero-field-datum.abas; a non-zero tag
+' is ABAS-E2289), so the List shape is inexpressible here beyond the Constr-only surface that spells per probe ABA-03-zero-field-datum.abas. The record
+' below names the three List positions in source order; because it is
+' source-declared it does not resolve through the USES module above
+' (the attempted module, kept for the datum census), and the DIM is
+' refused with [ABAS-E2279] at the line below. Do not "fix" this by
+' re-adding a USES-only Constr DIM: that decodes Constr 0 datums the
+' source rejects (unListData on a Constr faults) and rejects every
+' List datum the source accepts (lane 99 r27 B3).
+TYPE TimeLockDatumList AS RECORD
+  LockUntil AS PosixTime
+  Owner AS PaymentKeyHash
+  Beneficiary AS PaymentKeyHash
+END TYPE
+
+VALIDATOR TimeLock
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS TimeLockDatumList = Ctx.Datum
+
+    ' Policy attempt (unreached: the DIM above refuses). Before
+    ' lock_until passes the owner may spend, after it only the
+    ' beneficiary may (validator.hl:19-28). The fence is strict
+    ' (TimeRange.is_after over the tx validity range: the range's
+    ' effective lower bound strictly after lock_until), and the
+    ' source's helpers (traceIfFalse, is_after, is_signed_by) would be
+    ' inlined into REQUIREs; a failed REQUIRE rejects where the
+    ' source's trace strings would have reported.
+    IF Ctx.ValidityStart > ClaimDatum.LockUntil THEN
+        REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    ELSE
+        REQUIRE ClaimDatum.Owner IN Ctx.Signers
+    END IF
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

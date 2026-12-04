@@ -1,0 +1,29 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-129-muesliswap-myield-contracts.json
+unit: CU-129-muesliswap-myield-contracts  corpus-row: CC-0129
+oracle: {"repo": "https://github.com/MuesliSwapTeam/muesliswap-myield-contracts", "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73", "path": "src/MuesliSwapMYield/Minting.hs", "note": "minting validateMint (84-105): MINT-SHAPE gate pins the own-policy map to exactly {MYIELD -> n} (97-102, r20 fix); BURN (n<0) needs the owner signature, no time condition (86); MINT (n>=0) needs owner sig AND the whole range strictly before mpDeadline 1661612400000 (87-90, Interval.after upperBound reading); SIGNER is txSignedBy over the parameter key hash (105)"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_fmc_count_185_93956
+compile o1 exit=0
+  diag: CPS optimizations: 40 substitutions
+row accept-burn-owner-signed  expect=accept
+  why: source accepts: burn of 50 MYIELD with the owner signature and no time condition (BURN arm, line 86); artifact burn_ok
+  default=accept o1=accept OK
+row accept-mint-before-deadline  expect=accept
+  why: source accepts: mint of 100 MYIELD with the owner signature and the whole validity range strictly before mpDeadline 1661612400000 (MINT arm, lines 87-90); the in-window single 100,000,000 MYIELD mint is the recorded mainnet instance (README line 3); artifact mint_ok
+  default=accept o1=accept OK
+row reject-mint-after-deadline  expect=reject
+  why: source rejects: mint range starts after mpDeadline, so `after` is false (lines 87-90); artifact rejects: before_deadline fence fails
+  default=reject o1=reject OK
+row reject-burn-unsigned  expect=reject
+  why: source rejects: burn without the owner signature fails the SIGNER leg (line 105); artifact rejects: owner_signed fails
+  default=reject o1=reject OK
+row reject-mint-unsigned  expect=reject
+  why: source rejects: pre-deadline mint without the owner signature fails the SIGNER leg (lines 87-90, 105); artifact rejects: owner_signed fails
+  default=reject o1=reject OK
+row reject-wrong-name-shape  expect=reject
+  why: source rejects: own-policy map {OTHER->100} is not the singleton {MYIELD->n}, so the MINT-SHAPE gate errors (lines 97-102); artifact rejects: name_exact fails
+  default=reject o1=reject OK
+rows_tested=6 accepts_matched=2 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED

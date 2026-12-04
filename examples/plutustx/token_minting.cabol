@@ -1,0 +1,73 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOKEN-MINTING.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * PlutusTx-flavored fungible token policy.
+      *
+      *   MINT (action=0): the configured OWNER-PKH must sign and
+      *                    the mint quantity must be positive.
+      *   BURN (action=1): the OWNER-PKH must sign and the mint
+      *                    quantity must be negative (burn).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-MINT.
+          05 WS-COUNT             PIC 9(5) VALUE ZERO.
+          05 WS-QTY               PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 NFT-TRANSACTION.
+          10 SCR-MINTED FIELD-INDEX MINT OCCURS 5 TIMES.
+             15 SCR-MINTED-POLICY PIC X(28).
+             15 SCR-MINTED-NAME   PIC X(32).
+             15 SCR-MINTED-QTY    PIC S9(18) USAGE COMP-5.
+      *
+
+       05 MINT-REDEEMER.
+          10 ACTION               PIC 9(1).
+             88 MINT-TOKENS       VALUE 0.
+             88 BURN-TOKENS       VALUE 1.
+          10 OWNER-PKH            PIC X(28).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-POLICY.
+      *
+      *    Owner authorisation required for every action.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+      *
+      *    Exactly one asset of our policy is minted/burned.
+           INSPECT SCR-MINTED
+               TALLYING WS-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID.
+           IF WS-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "Must mint or burn exactly one asset"
+           END-IF.
+      *
+           MOVE SCR-MINTED-QTY(1) TO WS-QTY.
+      *
+           EVALUATE TRUE
+              WHEN MINT-TOKENS
+                 IF WS-QTY <= 0
+                    REJECT BECAUSE "MINT requires positive quantity"
+                 END-IF
+
+              WHEN BURN-TOKENS
+                 IF WS-QTY >= 0
+                    REJECT BECAUSE "BURN requires negative quantity"
+                 END-IF
+
+              WHEN OTHER
+                 REJECT BECAUSE "Unknown minting action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+
+       END CONTRACT TOKEN-MINTING.

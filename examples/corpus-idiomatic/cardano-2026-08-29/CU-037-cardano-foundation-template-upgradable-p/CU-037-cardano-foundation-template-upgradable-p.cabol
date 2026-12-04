@@ -1,0 +1,160 @@
+      * unit-id: CU-037-cardano-foundation-template-upgradable-p
+      * corpus-row: CC-0037
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: upgradable-proxy/onchain/aiken/validators/proxy.ak
+      * source-sha256: 5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a
+      * license: MIT
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-037-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-037-UPGRADABLE-PROXY.
+       AUTHOR. "W1-CU-0037-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation upgradable
+      * proxy template (proxy.ak, validator proxy). A state token
+      * (name = sha3_256 of the seed utxo_ref's tx id plus the
+      * decimal output index; unique because the seed is spent once)
+      * anchors a state UTxO whose inline ProxyDatum points at the
+      * CURRENT logic script and its owner. Callers delegate
+      * enforcement by including a withdrawal from the pointed
+      * script, and UPDATE rotates the pointer/owner.
+      *
+      * Datum (Constr 0, two positional fields):
+      *   0 script_pointer  script hash of the live logic script
+      *                     (named SCRIPT-POINTER here)
+      *   1 script_owner    payment-key hash of the proxy owner
+      *                     (named OWNER-PKH, CU-021 convention)
+      *
+      * Redeemers: spending ProxySpendRedeemer SPEND = Constr 0,
+      * UPDATE = Constr 1; minting ProxyMintRedeemer MINT = Constr 0,
+      * INIT = Constr 1 (Aiken declaration order).
+      *
+      * One LINKAGE boundary declares exactly one ScriptInfo
+      * constructor (LD-C3: SPENDING-INFO TAG 1 is the one purpose
+      * declaration), so the source's mint purpose cannot share this
+      * entry: INIT/MINT invocations reject at the boundary decode,
+      * the locked surface's spelling of the source else(_) fail.
+      * Recorded, not silenced: INIT's seed-consumption bootstrap
+      * (one state token minted to the script with the initial
+      * inline datum, owner-signed; proxy.ak 67-100) and MINT's
+      * guards (no second state token, withdrawal from the pointed
+      * logic; proxy.ak 105-146) have no expressible leg here.
+      *
+      * Parameter (CBL-30, CBL-41): the validator parameter utxo_ref
+      * (the seed outref) is relocatable as a Data parameter — an
+      * outref is none of the FAM-2-barred identities — and its
+      * only use, the state-token name sha3_256(txid ++
+      * int.to_string(index)), is expressible: lane 53 r2 proves
+      * by execution the sha3_256 CALL (PK), the COMPUTE MOD/DIV
+      * decimal split (Q1/Q2), and the cons-bytestring digit
+      * prepend over an empty start (Q4R/Q5R). The INIT/UPDATE
+      * full-arm builds that would consume the name are deferred,
+      * so the parameter stays undeclared and both arms stay
+      * rung (b).
+      *
+      * Net acceptance relation (CBL-28, lane 53 r2): strictly
+      * stronger than source on UPDATE (every owner-signed update
+      * rejects — the state-token, continuing-output, and
+      * new-owner opt-in legs have attested constructs, lane 53
+      * r2 idioms and sha3 probes, but the arm is unbuilt, so it
+      * stays rung b); stronger on SPEND (rejects all — the
+      * pointed-logic withdrawal delegation has an attested
+      * Script-credential membership spelling (split
+      * LIST-DATA/CONSTR-DATA MOVEs build the Script Credential
+      * Constr for count-tx-withdrawals-at-credential —
+      * demonstrated by the lane 53 r3 focused review's
+      * closed_docs credential probe), but the full delegation
+      * arm is unbuilt, so it stays rung b);
+      * total on the minting purposes (boundary decode).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (scan; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (token scan; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawal scan; gap
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just ProxyDatum (Constr 0, two fields)
+             03 PROXY-DATUM    USAGE DATA TAG 0 OPTIONAL.
+                04 SCRIPT-POINTER
+                   PIC X(28) USAGE BYTE-STRING.
+                04 OWNER-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-PROXY.
+      *
+      *    1. The spending datum is required: the state UTxO carries
+      *       the inline ProxyDatum and the source's UPDATE branch
+      *       itself expects it (proxy.ak 222-226).
+      *    2. SPEND (Constr 0): withdraw a regular (non-state)
+      *       UTxO. Source guards — the spent UTxO must NOT carry
+      *       the state token (proxy.ak 186-187) and a withdrawal
+      *       from the currently pointed logic script must be
+      *       included (proxy.ak 265-273) — need input-value and
+      *       withdrawal-map introspection with no attested locked
+      *       construct; the source sets no signer check on this
+      *       path to fall back on, so the arm fails closed
+      *       (CBL-28 rung b) instead of accepting unverified
+      *       withdrawals.
+      *    3. UPDATE (Constr 1, lane 53 fail-closed, CBL-28
+      *       rung b): the current owner must sign (proxy.ak 230),
+      *       and the remaining UPDATE legs — the spent UTxO carries
+      *       the state token, a continuing output holds it at the
+      *       script address with the rotated inline ProxyDatum, and
+      *       a new owner co-signs to opt in (proxy.ak 195-235) —
+      *       have attested constructs (lane 53 r2 output/value/
+      *       datum walks and sha3 name probes) but the arm is
+      *       unbuilt. Accepting on the owner signature alone would
+      *       authorize unverified pointer rotation, so the arm
+      *       rejects.
+      *
+           IF PROXY-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       REJECT BECAUSE
+                           "SPEND DELEGATION CANNOT BE VERIFIED"
+                   WHEN CONSTR 1 ()
+                       REJECT BECAUSE
+                           "UPDATE CHECKS CANNOT BE VERIFIED"
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "PROXY REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-037-UPGRADABLE-PROXY.

@@ -1,0 +1,20 @@
+{
+  "schema": "host-evidence-negative-contract-v1",
+  "pairs": [
+    {"positive": "scope_entry_exit", "negative": "deleted scope exit", "expected": "missing_record"},
+    {"positive": "binding_groups", "negative": "recursive flag changed", "expected": "missing_record"},
+    {"positive": "ordered_defaults", "negative": "default moved after binder", "expected": "obligation"},
+    {"positive": "patterns", "negative": "missing Ppat_variant occurrence", "expected": "missing_record"},
+    {"positive": "guards_letop_loops", "negative": "deleted loop binder", "expected": "missing_record"},
+    {"positive": "modules_opens", "negative": "open source order changed", "expected": "obligation"},
+    {"positive": "module_views", "negative": "constrained member leaked", "expected": "obligation"},
+    {"positive": "namespaces", "negative": "value/type namespace merged", "expected": "missing_record"},
+    {"positive": "externals_signatures", "negative": "nested signature declaration deleted", "expected": "missing_record"},
+    {"positive": "functor_declarations", "negative": "fabricated functor result", "expected": "missing_record"},
+    {"positive": "classes_objects", "negative": "initializer treated as method", "expected": "obligation"},
+    {"positive": "metadata_extensions", "negative": "attribute treated as application", "expected": "missing_record"},
+    {"positive": "applications", "negative": "deleted labelled argument", "expected": "missing_record"},
+    {"positive": "dune_contexts", "negative": "directory ownership collision", "expected": "context_obligation"},
+    {"positive": "projection_callee", "negative": "projection rewritten as module path", "expected": "obligation"}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "head": "a6ca07392f739c47e35081d5cb082a3babcc58e8",
+  "production_diff_vs_ce2": "",
+  "source_status": "",
+  "approved_application": [
+    {
+      "file": "test/pascard/test_p3_surface_core.ml",
+      "approved_scratch_file": "/private/tmp/pascard-astra-completion-20260908/p3_exact_source_probe.ml",
+      "byte_identical": true,
+      "sha256": "503236154cd171910c4455c4376176557ba8b5ac0315e13b72be1a1e64632eb0"
+    },
+    {
+      "file": "test/pascard/test_pascard.ml",
+      "approved_scratch_file": "/private/tmp/pascard-astra-completion-20260908/raw_cps_shape_probe_r2.ml",
+      "byte_identical": true,
+      "sha256": "6faed002350288409ed2a2936481e801a7e3b15f2edb0e6eeb07483a44a71a68"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-106-opshin-example-micropayments.json
+unit: CU-106-opshin-example-micropayments  corpus-row: CC-0106
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/micropayments.py", "note": "spend Micropayments/TearDown (micropayments.py:85-176); TearDown lets either party close once each party's outputs pay at least its datum balance (karda header); TearDown redeemer is Constr 1 no fields (CU-106 cabol :38); datum in source order (karda header); converted form refuses instead of shipping the reject-all channel"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 105, column 5-line 105, column 27: unknown function `ChannelTearDownPayouts`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

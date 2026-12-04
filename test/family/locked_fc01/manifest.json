@@ -1,0 +1,37 @@
+{
+  "authority": "lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html",
+  "authority_sha256": "4dc356943bc7f7f969b37c6c15145c1b30eb7c564be65bfb08227e7c91aad9f7",
+  "fixtures": {
+    "adabasic": {
+      "bytes": 363,
+      "lines": 15,
+      "path": "test/family/locked_fc01/family_vesting_claim.abas",
+      "sha256": "964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9"
+    },
+    "cabol": {
+      "bytes": 2427,
+      "lines": 57,
+      "path": "test/family/locked_fc01/family_vesting_claim.cabol",
+      "sha256": "8d249a7e6ba3f89254539fdb643c9450851fdf458ae34a1efb48cd357ce84af5"
+    },
+    "cardalog": {
+      "bytes": 550,
+      "lines": 20,
+      "path": "test/family/locked_fc01/family_vesting_claim.clog",
+      "sha256": "a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5"
+    },
+    "karda": {
+      "bytes": 566,
+      "lines": 16,
+      "path": "test/family/locked_fc01/family_vesting_claim.karda",
+      "sha256": "ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153"
+    },
+    "pascard": {
+      "bytes": 477,
+      "lines": 20,
+      "path": "test/family/locked_fc01/family_vesting_claim.pascard",
+      "sha256": "3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196"
+    }
+  },
+  "schema": "cabol.locked-fc01-sources.v1"
+}

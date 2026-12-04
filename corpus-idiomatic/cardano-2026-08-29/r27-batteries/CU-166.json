@@ -1,0 +1,17 @@
+{
+ "unit": "CU-166-plinth-plutarch-comparison-certifying-vo",
+ "corpus_row": "CC-0166",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.pascard",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Certifying/Contracts/Certifying.hs",
+  "note": "certifying validator (PCertifyingScript match + cert dispatch :60-93)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'CertifyingScriptAuthorizesCertificate'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships",
+ "superseded_by": "r32-batteries/CU-166.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

@@ -1,0 +1,5 @@
+# purpose stamp on program (metadata only; still No_fields)
+program PurposeMinting
+purpose minting
+params ctx
+accept

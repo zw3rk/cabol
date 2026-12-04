@@ -1,0 +1,18 @@
+% Karda array showcase — MALFORMED MATE of array_showcase.karda (R5).
+%
+% This file must NOT compile. It is the negative control proving that a broken
+% array program is refused with the located KARD-SURFACE-RETIRED diagnostic
+% (FAM-1: the residual-vector route is retired before leg diagnostics run)
+% instead of being misclassified as retired-tabular migration input.
+%
+% The defect: VALID-LOWER takes an integer bound, and "nope" is not one. The
+% program contains no tabular token at all, so the compiler must report the
+% retirement diagnostic, never KARD-E1008.
+%
+%   karda compile test/karda/array_showcase_malformed.karda
+%   -> non-zero exit, located KARD-SURFACE-RETIRED (residual-vector route),
+%      no UPLC written
+
+ASSERT "ben" IN SIGNERS
+VALID-LOWER >= nope
+PAID-TO "ben" >= 40

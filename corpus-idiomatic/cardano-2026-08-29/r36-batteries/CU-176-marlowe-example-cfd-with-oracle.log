@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-176-marlowe-example-cfd-with-oracle.log
+unit: CU-176-marlowe-example-cfd-with-oracle  corpus-row: CC-0176
+oracle: {"blob_sha": "d73f3a5c79a4105c65c687468beb803e4eebfbd1", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "note": "CFD applied contract (contract-for-differences-with-oracle.yaml:41-191) over opaque Marlowe State/Contract records; input application, choice observations and role-payout traversal are outside the locked surface; converted form refuses instead of shipping the gap", "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml", "repo": "marlowe-lang/marlowe-cardano", "sha256": "b9d709ddef4d11ed03f0fed5e66951ec918f167cc66d2a321eb7d295776ce956"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 256, column 5-line 256, column 32: unknown function `MarloweStepAdvancesContract`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 256, column 5-line 256, column 32: unknown function `MarloweStepAdvancesContract`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-035-cardano-foundation-template-token-transf.log
+unit: CU-035-cardano-foundation-template-token-transf  corpus-row: CC-0035
+oracle: {"blob_sha": "49e21c547ae3dc78023346f00c48d62b0e2f18a3", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "receiver gate with the anti-batching sweep and assetName membership (token-transfer.ak:42-68); the sweep has no locked-surface spelling, so the retained signer leg alone is fail-open; converted form refuses instead of shipping the gap", "path": "token-transfer/onchain/aiken/validators/token-transfer.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 118, column 5-line 118, column 30: unknown function `TokenTransferOutputsClean`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 118, column 5-line 118, column 30: unknown function `TokenTransferOutputsClean`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

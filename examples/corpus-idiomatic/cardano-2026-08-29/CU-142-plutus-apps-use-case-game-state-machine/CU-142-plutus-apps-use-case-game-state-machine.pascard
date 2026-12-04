@@ -1,0 +1,70 @@
+(** Guessing-game state machine (plutus-apps use case, GameStateMachine)
+   under the locked PasCard surface, shell 1 of style-guide PAS-17.
+   RECORDED GAP — the unit refuses at check time with a located
+   diagnostic and ships no artifact.
+
+   The source pairs a spending state-machine validator with a forwarding
+   minting policy; the transition function (GameStateMachine.hs:192-219)
+   carries the entire policy. The source datum GameState is a
+   three-constructor variant — Initialised mph tn s / Locked mph tn s /
+   Finished (GameStateMachine.hs:156-165) — i.e. Constr 0/1/2 triples
+   whose payloads the legs consume (checkGuess, mustPayToAddress,
+   mustMintCurrency, value continuation). This surface binds spent datums
+   only as records of leg-readable fields (PaymentKeyHash/Bytes/Integer/
+   subrange); a constructor variant has no field spelling, so the honest
+   state-carrying declaration below refuses at check time (the variant/
+   Data field holds values the legs cannot read, PASC-EP-E008, or the
+   typename is unknown, PASC-EP-E005). The r22 one-field-record flattening
+   compiled but rejected every source-shaped datum at the tag/arity gate
+   — the real Locked Constr 1 triple, the real Initialised triple with
+   MintToken, and every source-accepting Guess — while its MintToken arm
+   was a bare fail-open accept on non-source shapes. Rather than ship
+   that, this unit records the gap: the expressed Guess-leg digest check
+   is kept in the body as the documented policy core, but the unit as a
+   whole refuses and ships no artifact. GameParam is not translated (see
+   CU-141); off-chain endpoints are wallet/PAB plumbing (PAS-15(14), A7).
+   The forwarding minting policy has no second program to live in
+   (PAS-01). `pascard parse` still exits 0; `pascard check` and `pascard
+   compile` (default and -O1) exit 1 with no artifact.
+
+   unit-id: CU-142-plutus-apps-use-case-game-state-machine
+   corpus-row: CC-0142
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
+   source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
+   license: Apache-2.0
+   purpose: spending/minting (the source pairs a spending state-machine validator with a forwarding minting policy over it; the transition policy - the source's only on-chain policy - lives in the spending validator rendered here, and the source evaluates the transition's mint constraints there too; the forwarder adds no policy of its own)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0142-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+*)
+
+program PlutusAppsUseCaseGameStateMachine;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  GameDatum = record
+    current_mph: Bytes;
+    current_tn: Bytes;
+    current_secret: Bytes;
+    state: Data;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: GameDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as GameDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1 (guess: Bytes):
+      require(Sha256Of(ctx.TxInfo, guess, D.current_secret));
+      accept;
+  end;
+end.

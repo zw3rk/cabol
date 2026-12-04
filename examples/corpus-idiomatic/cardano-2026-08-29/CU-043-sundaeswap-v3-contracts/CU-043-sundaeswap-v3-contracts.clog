@@ -1,0 +1,300 @@
+% unit-id: CU-043-sundaeswap-v3-contracts
+% corpus-row: CC-0043
+% source-repo: https://github.com/SundaeSwap-finance/sundae-contracts
+% source-commit: be33466b7dbe0f8e6c0e0f46ff23737897f45835
+% source-path: validators/pool.ak
+% source-sha256: ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a
+% license: unknown
+% purpose: spending/minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0043-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% SundaeSwap v3 pooled-AMM pool validator (source pool.ak; (:N) below is
+% that pinned file unless another path is given) as one CardaLog Horn
+% program under the locked surface. The file's docstring calls it "The
+% core / base 'pooled AMM' script for the SundaeSwap v3 protocol" (:25-50):
+% one dual-purpose validator pool (:51-561), parameterized by
+% manage_stake_script_hash and settings_policy_id (:51-54), plus a
+% companion withdraw-zero stake validator manage (:703-871).
+%
+% spend (:55-335) requires a present spent datum (:61) and dispatches on
+% PoolRedeemer (lib/types/pool.ak:37-61; PoolScoop = Constr 0 carries
+% signatory_index/scooper_index/input_order, Manage = Constr 1).
+% PoolScoop (:96-304): the pool output is found as the FIRST output with
+% an inline PoolDatum (find_pool_output, :110 over :563-573); its address
+% must keep the pool script credential (:117-118); the global settings
+% UTXO is resolved from the FIRST reference input by its settings-NFT
+% policy (find_settings_datum, :88-89 over lib/types/settings.ak:88-101);
+% count_orders (:132 over lib/shared.ak:144-159) counts script-credential
+% inputs minus the constant at shared.ak:130; the base fee is amortized
+% by ceiling division (:137-140); pool_input_to_state (:148-161 over
+% lib/calculation/process.ak:25) extracts the reserves, LP and
+% linear-decay fees; process_orders (:166-217 over lib/calculation/
+% process.ak:331-375) is a 22-argument recursive order engine
+% (continuation callback, per-order datum-dict lookups, withdrawals, the
+% scooper's input_order walk, a uniqueness bit-flag) whose simple and
+% strategy counts must match the counted orders (:221); the collected
+% protocol fee is checked twice (:230-231, :291-292); the minted LP
+% tokens are checked against the datum's circulating_lp
+% (minted_correct_pool_tokens, :236-237 over :577-599, a tx mint-field
+% read); the scooper must sit at the redeemer-given indexes in BOTH the
+% extra signatories and the settings datum's authorized_scoopers
+% (:243-255); the validity interval must be entirely after the datum's
+% market_open (:261); the pool output value must be exactly the final
+% reserves, the pool NFT and the protocol fees (has_expected_pool_value,
+% :269-282 over :603-681); and identifier/assets/bid and ask fees/
+% market_open plus the stake credential must be unchanged (:288, :295-303).
+% Manage (:305-333): a fold over the transaction-level redeemers map
+% requiring a Withdraw(Script(manage_stake_script_hash)) withdrawal whose
+% ManageRedeemer payload's pool_input equals this input's index
+% (:314-315, :322 over lib/shared.ak:65-83).
+%
+% mint (:337-556) dispatches on PoolMintRedeemer (lib/types/pool.ak:64-88;
+% MintLP = Constr 0, CreatePool = Constr 1, BurnPool = Constr 2).
+% CreatePool (:343-517): the pool output at the redeemer's index carries
+% an inline PoolDatum (:345-349); the asset pair is canonically ordered
+% (:359-361 over compare_asset_class :684-692); the pool identifier is
+% blake2b_256 of the first input's txid, the "#" byte and its index, four
+% bytes dropped (:386-391); the three CIP-68 token names carry the
+% 000643b0 / 000de140 / 0014df10 prefixes (lib/shared.ak:217-241); the
+% settings datum is re-resolved (:401-403); the pool creation fee is
+% collected (:412-422); the initial LP is verified to be the integer
+% square root of the reserve product (shared.is_sqrt, :430-432 over
+% lib/shared.ak:162-164); the mint value and pool output value are
+% constructed and compared (:435-459); the metadata (100) token goes to
+% the settings datum's metadata_admin at the redeemer's index with a Void
+% inline datum (:464-479); the datum is initialized correctly (:489-499);
+% and the pool output is paid to the script with an authorized staking
+% key (:503-508). MintLP (:533-546) checks the pool NFT is on the first
+% output and not minted; BurnPool (:547-554) requires the mint to be
+% exactly one burn of the pool NFT.
+%
+% manage (:703-871), the companion withdraw-zero stake script, dispatches
+% on ManageRedeemer (lib/types/pool.ak:91-96; WithdrawFees = Constr 0,
+% UpdatePoolFees = Constr 1): WithdrawFees (:723-815) caps the withdrawal
+% at the earned fees (:741), gates on the treasury-admin multisig
+% (:744-750 over sundae/multisig), splits off the percentage allowance
+% (:758-759), pays the treasury output its address and Void datum
+% (:766-775), and on a live pool requires the datum and value to decrease
+% by exactly the amount (:800-807) with an authorized staking key
+% (:809-812), or on an empty pool requires everything withdrawn and the
+% pool NFT burned (:777-784); UpdatePoolFees (:817-869) checks the new
+% fees are in legal range (shared.fees_in_legal_range, :841-842 over
+% lib/shared.ak:309-314), the output datum changes only the fees and
+% manager (:844-851), the current fee_manager multisig signs (:854-861),
+% and the value is untouched (:864-867).
+%
+% purpose is dual - spending (:55-335) and minting (:337-556) - and is
+% preserved as spending+minting (the CU-061/CU-165 dual-purpose record,
+% never swapped). export_validator/1 selects one entry and the locked
+% head schema attests only spending_script (fixture
+% test/family/locked_fc01/family_vesting_claim.clog:14; this session's
+% sweep over all 141 campaign .clog artifacts: 199 code-position
+% occurrences of spending_script(, zero of minting_script(/
+% rewarding_script(/certifying_script(/voting_script(/proposing_script(/
+% withdraw_script(). With the reject-all posture below, no clause accepts
+% any context of either purpose.
+%
+% Subject selection (the CU-161 practice): the exported entry renders the
+% pool validator - the row's subject and the file's documented core
+% (:25). The file's second validator, manage (:703-871), is NOT rendered:
+% the locked skeleton carries one export per module (the CU-083 one-entry
+% practice), its withdrawal purpose has no attested purpose constructor
+% (a would-be withdraw_script/1, the CU-085 record; sweep above), and
+% every one of its policy legs is gapped below; the drop is disclosed
+% here and in the lane's returned limitations, never silent (A2).
+%
+% Locked-surface expressibility (CLG-15). Exactly one conjunct of the
+% whole file is expressible: the PoolScoop market-open gate (:261).
+% interval.is_entirely_after(validity_range, datum.market_open) is STRICT
+% on the effective lower bound (aiken-lang/stdlib v2, pinned by
+% aiken.lock:4-7,20-23,38; the v2 interval body: closed bound -> point <
+% low, open bound -> point <= low, non-finite -> False), and
+% tx_validity_start/2 yields the closed lower bound with open bounds
+% normalized to t+1 (LD-D1), so both finite arms reduce to
+% From > MarketOpen - the CLG-16 strict pin, spelled exactly as CU-041
+% (:92-93). It is deliberately NOT spelled as a clause: a PoolScoop
+% clause carrying only the datum head, the tag and this time gate would
+% accept order-batch executions with no fee accounting, no authorized
+% scooper and no reserve/value/LP check - and no expressible conjunction
+% is sufficient for PoolScoop in the source, so no clause is written
+% (the CU-047 discount-branch ruling; the same reason its authorizer
+% constants stayed header facts). Every other leg rides on gapped
+% constructs. 1. The own-input credential read and script-hash binding
+% (:83) - no credential-read relation (the CU-165 gap-3 record). 2. The
+% settings reference-input resolution (:88-89 over settings.ak:88-101) -
+% reference inputs are unexposed (the CU-165 gap-1/2 record). 3.
+% find_pool_output's first-output walk plus inline output-datum decode
+% (:110 over :563-573) - positional list walks and output datums have no
+% attested relations (the CU-083 indexing record; the CU-018/CU-050
+% sweeps). 4. Output address/credential equality (:117-118) - gap 1.
+% 5. count_orders (:132 over shared.ak:144-159) - recursion over inputs
+% with per-input credential inspection (no input-field relations, the
+% CU-128 leg-5 record; recursion, the CLG-15 row). 6. The amortized base
+% fee (:137-140) and every fee/count/total equality (:221, :226-231,
+% :291-292) - arithmetic construction beyond ground comparisons (the
+% CU-025/CU-026/CU-205 census; CU-128 leg 3), with gapped operands.
+% 7. pool_input_to_state's reserve/fee extraction (:148-161 over
+% process.ak:25) and has_expected_pool_value's flatten-and-fold token
+% accounting (:269-282 over :603-681; NFT-name prefix shared.ak:222-224)
+% - the value algebra (the CU-050/CU-026/CU-161 records). 8.
+% process_orders (:166-217 over process.ak:331-375) - unrestricted
+% recursion, a higher-order continuation (call/1 excluded), per-order
+% datum-dict lookups, the withdrawals field and the input_order walk
+% (the CLG-15 recursion row; the CU-161 withdrawals record; the CU-083
+% redeemers-map record). 9. minted_correct_pool_tokens (:236-237 over
+% :577-599) - the tx mint field (the CU-084/CU-104/CU-108/CU-113
+% record). 10. The authorized-scooper gate (:243-255) - tx_signer/2 is
+% attested, but the required key sits at redeemer-payload indexes in the
+% extra signatories AND in the settings datum's authorized_scoopers
+% list, both unreachable (redeemer-pattern heads, the CLG-15 row;
+% positional list.at, the CU-083 gap-5 record; the settings list, gap 2),
+% so no tx_signer goal is spelled - an unbound key would only assert
+% non-empty signatories, not the source's policy (the CLG-10/LD-D4
+% never-unify-where-you-mean-to-call rule; CU-128 leg 7). 11. The
+% circulating-lp continuity (:288) and the unchanged-field conjunction
+% (:295-303) - the output-datum read (gap 3) and stake-credential reads
+% on both addresses (gap 1). 12. The Manage leg (:305-333) - a fold over
+% the transaction-level redeemers map, the Withdraw(Script(..)) purpose
+% vocabulary (a would-be withdraw purpose constructor, the CU-085
+% record), the ManageRedeemer payload cast (the redeemer-pattern row)
+% and own_input_index's positional scan (:322 over shared.ak:65-83) -
+% all gapped. 13. The mint purpose has no head constructor at all
+% (sweep above) and every body leg is gapped: positional output indexing
+% (:345, :464-465), the inline output-datum decode (:348-349), canonical
+% pair ordering (:359-361 over :684-692), the blake2b_256 identifier
+% derivation with bytearray concat/drop (:386-391), quantity reads
+% (:406-409), the is_sqrt check (:430-432), mint-value construction and
+% equality (:435-443), the Void-datum and address checks (:464-479), the
+% datum-correctness conjunction (:489-499) and the authorized-staking-
+% keys any (:504-508). 14. The manage validator's legs (:723-869) are
+% the same gaps plus the multisig tree interpretation (:744-750,
+% :854-861; the CU-061 signed_within_threshold ruling), the Rational
+% allowance arithmetic (:758-759), the value negation/merge algebra
+% (:784, :806) and the datum-update equality (:800-802, :844-851).
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all with the tag-fact
+% ladder - export_validator declares the entry, the two PoolRedeemer
+% facts carry the source constructor ids (PoolScoop 0, Manage 1,
+% lib/types/pool.ak:37-61), and NO clause satisfies the entry, so no
+% admissible context matches (a solution accepts, no solution rejects,
+% LD-D1; the CU-017 RecipientDeposit leg pattern and the CU-110/CU-128/
+% CU-165 whole-policy precedents). A clause carrying the expressible
+% subset would accept scoop transactions on a time check alone -
+% precisely the reserve-draining transitions the fee accounting, scooper
+% authorization and value checks exist to veto (the CU-128 refusal) -
+% so rung (b) is taken for both spend legs, the unrenderable mint legs
+% and the unrendered manage validator alike. Rung (c) fail-open is
+% reserved for no-op-ish source accepts, which none of these is. Net
+% acceptance relation (CLG-17): strictly STRONGER than the source - the
+% artifact's acceptance set is empty; every context rejects, including
+% every context the source conditionally accepts (an authorized,
+% fee-accounted, market-open scoop, :96-304; a manage-script-driven fee
+% withdrawal or fee update routed through the Manage leg, :305-333; a
+% CreatePool mint, :343-517; a MintLP mint, :533-546; a BurnPool burn,
+% :547-554; a WithdrawFees or UpdatePoolFees withdrawal invocation of
+% the manage validator, :723-869) - and nothing is accepted where the
+% source rejects. Fail-closed is the faithful posture; this artifact
+% must not be deployed in the source's place.
+%
+% Parameters (CLG-19.3): manage_stake_script_hash (:52) and
+% settings_policy_id (:53) are deployment-applied policy anchors.
+% Relocation into the datum is declined: they are the fixed anchors the
+% policy runs AGAINST - the settings policy authenticates the settings
+% UTXO (:88-89) and the manage stake hash names the only withdrawal
+% script whose redeemer can drive Manage (:313-315) - so moving them
+% into the rewritten PoolDatum would let every transition rewrite its
+% own anchor (the CU-150/CU-142 trust-model reasoning via CU-128), and
+% every consuming leg is gapped anyway, so they have no cardalog call
+% site here - no deployment relation is declared and no hash or
+% policy-id literal is fabricated (CLG-10; script hashes and policy
+% ids, not key hashes, so no pkh/1 form applies, LD-D4).
+%
+% Datum note: the spending leg consumes the inline spent datum (:61) and
+% reads seven of its eight fields; the PoolDatum contract is eight
+% fields in source field order (lib/types/pool.ak:6-34): identifier
+% (Ident = ByteArray, shared.ak:17-18), assets ((PolicyId, AssetName),
+% shared.ak:21-23), circulating_lp, bid_fees_per_10_thousand,
+% ask_fees_per_10_thousand, fee_manager (an Option of the gapped
+% sundae/multisig MultisigScript), market_open (a UNIX-millisecond Int,
+% the market-open gate's operand) and protocol_fees. The datum module
+% stand-in pool_datum_v1 is imported but no head pattern uses it (the
+% CU-019/CU-025/CU-061 datum-module treatment); the would-be head is
+% spelled in the trailing comment. The SettingsDatum contract (twelve
+% fields, lib/types/settings.ak:11-71) rides the gapped settings scan
+% and is recorded here only. Datum schema modules are named
+% locked-surface imports but not yet resolvable products at the base
+% commit (CLG-15 last row).
+%
+% Skeleton notes (CLG-02): no traversal_bound is declared because no
+% clause calls tx_signer/2 - unused bounds are located errors (LD-D2,
+% CLG-13). Only the PoolRedeemer ladder is kept as facts, in declaration
+% order; the PoolMintRedeemer ladder (MintLP 0, CreatePool 1, BurnPool
+% 2, lib/types/pool.ak:64-88) and the ManageRedeemer payload shape
+% (WithdrawFees 0 / UpdatePoolFees 1, lib/types/pool.ak:91-96) are
+% recorded in this header rather than kept as unused facts (the CU-047
+% authorizer-constants practice). No selected_* relation over the
+% pre-lock tx_redeemer_constr/1 is defined because no leg is expressible
+% (the CU-128 form; contrast CU-047's selected_withdraw, whose leg was
+% fully expressible). The LD-D3 predicate/argument/determinism
+% declarations are authority-sanctioned supplemental forms, not
+% fixture-attested (CLG-12). No aggregate, negation, cut, if-then-else,
+% disjunction or recursion appears anywhere (CLG-11/CLG-15). The
+% aiken/collection, aiken/crypto, aiken/primitive, cardano/*,
+% calculation/*, sundae/multisig and types/* imports are library
+% plumbing, not policy, and are not translated (the CU-089 note).
+%
+% Verification: source sha256 recomputed this session with shasum -a 256
+% and matches the pinned value above (the controller pre-verified). The
+% sibling files cited above (lib/types/pool.ak, lib/types/settings.ak,
+% lib/shared.ak, lib/calculation/process.ak, aiken.lock, aiken.toml) are
+% same-commit facts read off the pinned snapshot, off-surface (the
+% CU-055/CU-161 sibling-citation practice); .corpus-provenance.json:9
+% records license_files as empty, the pinned tree contains no
+% lib/sundae/ module (find), so sundae/multisig is recorded from its
+% call sites (:744-750, :854-861) and its absence noted, and
+% aiken.toml:3 declares "Apache-2.0" while the corpus row pins unknown -
+% the license token above is recorded exactly as the controller's row
+% pins it, never invented, upgraded, or omitted. The CLG-16 pin is
+% grounded in the aiken-lang/stdlib v2 interval module read this session
+% (aiken.lock:38 etags aiken-lang/stdlib@v2). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22; the controller verifies
+% the route; per the work order this lane ran no builds, parsers, or
+% compilers).
+
+:- module(cu043_sundaeswap_v3_contracts, [pool/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(pool_datum_v1).
+
+:- plutus(v3).
+:- export_validator(pool/1).
+
+% PoolRedeemer tag-fact ladder (LD-D3 declarations in the CU-017/CU-037
+% spelling). Tags follow declaration order (lib/types/pool.ak:37-61):
+% PoolScoop = Constr 0, Manage = Constr 1. The facts are kept per the
+% CLG-17 reject-all posture; no clause selects either (see header).
+:- predicate(pool_scoop_tag/1).
+:- argument(pool_scoop_tag/1, 1, integer, in).
+:- determinism(pool_scoop_tag/1, semidet).
+:- predicate(manage_tag/1).
+:- argument(manage_tag/1, 1, integer, in).
+:- determinism(manage_tag/1, semidet).
+
+pool_scoop_tag(0).
+manage_tag(1).
+
+% No clause is given for pool/1 (CLG-17(b) fail-closed, the header
+% ruling): with zero solutions every context - spending or minting -
+% rejects (LD-D1: no solution rejects; semidet holds trivially), matching
+% the source only in its else(_) { fail } arm (pool.ak:558-560). The
+% would-be spending head for the datum shape is
+% spending_script(_TxOutRef, just(pool_datum(Identifier, Assets,
+% CirculatingLp, BidFeesPer10Thousand, AskFeesPer10Thousand, FeeManager,
+% MarketOpen, ProtocolFees))), whose only spellable body conjunct - the
+% strict market-open validity check From > MarketOpen (the header CLG-16
+% pin) - is withheld under the CU-047 sufficiency ruling (no expressible
+% conjunction is sufficient for PoolScoop in the source). This
+% locked-form artifact is accepted-pending-route (A6).

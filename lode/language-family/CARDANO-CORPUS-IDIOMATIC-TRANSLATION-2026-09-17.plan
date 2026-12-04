@@ -1,0 +1,479 @@
+# Cardano Corpus Idiomatic Five-Language Translation — Plan
+
+**Date:** 2026-09-17
+**Status:** Ready for execution; implementation not started
+**Authority:** This plan. Companion kickoff prompt: `CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.goal`
+**CORPUS_ROOT:** `/Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29`
+**REPO_ROOT:** `/Users/angerman/Projects/zw3rk/cabol` (branch `integration/four-language-completion-20260908`)
+
+---
+
+## 1. Mission
+
+Translate independently specified on-chain contracts from the 2026-08-29 Cardano
+smart-contract corpus into **idiomatic source** in each of the five family
+languages — **CABOL, PasCard, AdaBasic, Karda, CardaLog** — under the locked
+language surfaces, using **many concurrent worker lanes (glm-5.3-flash, one
+fresh context per smart contract)** and **independent senior review per artifact
+(GLM-5.3)**, with mechanical syntax verification against the five public
+compiler routes.
+
+This campaign produces reviewed idiomatic source translations. It is a
+**style-and-coverage campaign**. It is NOT the L0–L4 semantic porting programme
+(`CARDANO-CORPUS-FIVE-LANGUAGE-PORTING-2026-09-01.plan`), it promotes nothing in
+`FAMILY-CONTRACT-COVERAGE.md`, and it makes no semantic-equivalence claims
+beyond what each artifact's fidelity notes state explicitly.
+
+### Completion boundary (short form)
+
+The campaign is complete when: every catalogue row selected for translation has
+five reviewed, parse-verified idiomatic artifacts (or an explicit, reviewed
+disposition record explaining why it is not translatable today); the campaign
+registry reconciles 1:1 with the corpus catalogue; a final independent
+whole-campaign senior review is accepted; and the user has accepted the close
+package.
+
+---
+
+## 2. Lock-state verdict — what this campaign may and may not assume
+
+Verified 2026-09-17 against the tracked tree. Two different things are called
+"locked"; they must not be conflated.
+
+### 2.1 Surface/design lock: YES for all five languages
+
+- **Normative authority:** `lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html`
+  (sha256 `454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4`,
+  pinned in `test/family/locked_fc01/manifest.json` and
+  `locked-surface-migration-2026-09-14/phase8-action-ledger.json`).
+- **Byte-locked idiomatic anchors:** the five FC01 vesting-claim fixtures under
+  `test/family/locked_fc01/` with pinned digests (see §5). These define the
+  locked surface per language and are the primary style exemplars.
+- **Drift gate:** `scripts/test/family/check_locked_fc01_sources.py` re-extracts
+  the five blocks from the HTML authority and compares hashes.
+- **Shared ABI pin:** `lode/language-family/locked-surface-migration-2026-09-14/plutus-v3-abi-pin.json`,
+  checked by `scripts/test/family/check_plutus_v3_abi_pin.py`.
+- **Frozen per-language file surfaces:** `locked-surface-migration-2026-09-14/write-acl.json`
+  (schema `cabol.locked-surface-write-acl.v1`) — exact path sets per lane. For
+  this campaign these are **read-only boundaries**: the campaign writes nothing
+  under any ACL path.
+- **Per-language style/spec sources:** dossiers `lode/language-family/dossier/03-CABOL-BASELINE-AND-INTEGRATION.md`,
+  `06-CABOL-LANGUAGE-ROLE.md`, `07-PASCARD-LANGUAGE-PLAN.md`, `08-ADABASIC-LANGUAGE-PLAN.md`,
+  `09-CARDALOG-LANGUAGE-PLAN.md`, `10-KARDA-LANGUAGE-PLAN.md`, `11-CROSS-LANGUAGE-EXAMPLE-CONTRACTS.md`;
+  `docs/CABOL - Formal Grammar Specification.md` and the CABOL spec documents;
+  the canonical per-language example sets under `examples/family/contracts/FC00-always-accept … FC07-gift-simple/<lang>/`.
+
+**Verdict:** the five language surfaces are locked by pinned authority and
+byte-pinned fixtures. That is exactly the dependency an idiomatic translation
+campaign needs. **Planning may proceed.**
+
+### 2.2 Implementation/migration state: mid-Stage-0, red — and irrelevant to this campaign's writes, but relevant to its verification
+
+- All 21 Phase 8 actions are `"status": "active"` with empty evidence in
+  `phase8-action-ledger.json`; all 2,282 rows of `migration-ledger.json` have
+  `baseline_status: open`.
+- Latest Stage 0 candidate reviews (all 2026-09-17) are REJECT: PasCard R21,
+  AdaBasic slice27, CardaLog R7a15, Karda R17 (under `lode/critical-review/`).
+- There is a **user-approval hold** on the shared-schema R19 fixture repair
+  (one-line diff at `test_locked_surface_occurrence_schema.py:7187`, recorded in
+  `lode/critical-review/cabol-shared-schema-r19-astra-2026-09-17/REVIEW.md`).
+  **This hold blocks the locked-surface migration's cumulative integration; it
+  does not block this campaign.** Do not conflate the two. The hold decision
+  remains with the user and is out of scope here.
+- The five per-language worktrees (`cabol-{lang}-locked-surface-20260914`) have
+  zero commits beyond base `15f01615b` — the locked FC01 verticals are not yet
+  implemented on any route. The routes that exist today on the dev branches
+  still compile the **pre-lock** surfaces.
+
+**Consequence for this campaign:** idiomatic artifacts are authored against the
+**locked fixtures + Phase 8 authority + dossiers** (the target style), and are
+mechanically **syntax-verified against the current routes** with the explicit
+caveat that a route today may still accept/reject per the older surface. Every
+artifact therefore carries a **surface-baseline pin** (the campaign base commit)
+and the integration gate re-runs the parse check at integration time. If the
+locked-surface migration lands mid-campaign, only the re-verification step
+changes, not the artifacts.
+
+### 2.3 Hard interlocks (non-negotiable)
+
+- [ ] **I-1** Never edit any path listed in `write-acl.json`, nor `src/**`,
+      `Makefile`, `test/family/**`, or any other language's campaign files.
+      This campaign only **adds** files under `examples/corpus-idiomatic/`,
+      `corpus-idiomatic/`, and `lode/language-family/corpus-translation-2026-09-17/`.
+- [ ] **I-2** `lode/language-family/locked-surface-migration-2026-09-14/migration-ledger.json`
+      is currently dirty in the main checkout. It is a protected file. Never
+      stage, commit, or modify it from this campaign.
+- [ ] **I-3** This campaign must not claim or bump any L-level, must not edit
+      `FAMILY-CONTRACT-COVERAGE.md`, `LANGUAGE-READINESS.md`, or any Stage 0
+      review dossier of the locked-surface migration.
+- [ ] **I-4** Campaign work happens on its own branch, created fresh from the
+      campaign base commit (§5), so locked-surface lane commits never interleave
+      with campaign commits.
+- [ ] **I-5** Never execute corpus code. The corpus is evidence, not trusted
+      software. Only read corpus text and hash it.
+      (Historical note, 2026-11-03, lane 48: this interlock is kept as
+      written for the translation campaign. Later compiler lanes
+      supersede it in their own scope: they compile tracked `.clog`
+      corpus sources with the production compiler as a matter of course
+      (the corpus survey compiles every tracked program at -O 1 and
+      default), and value tests execute the compiled UPLC under the
+      pinned evaluator. Nothing above is rewritten.)
+- [ ] **I-6** One worker owns exactly one output artifact at a time; no two
+      lanes ever write the same file; review is always a different agent
+      instance than the author ("one worker cannot accept its own work").
+
+---
+
+## 3. Non-goals
+
+- No compiler, parser, backend, test, or route changes.
+- No semantic-vector qualification, no oracle construction, no L0–L4 promotion.
+- No replacement of `CARDANO-CORPUS-FIVE-LANGUAGE-PORTING-2026-09-01.plan`;
+  that programme stays queued and fenced (`external_240_row_corpus_in_scope: false`).
+- No deployment, no network mutation of the corpus, no license violations.
+- No new language features to make a contract fit. If the locked surface cannot
+  express a source behavior, the artifact records the gap in `LIMITATIONS.md`
+  and translates the expressible subset faithfully — it never invents syntax or
+  silently drops policy.
+
+---
+
+## 4. Scope decisions
+
+1. **Corpus of record:** the 2026-08-29 bundle at CORPUS_ROOT (240 catalogue
+   rows, 15,447 selected files, 149 pinned repositories).
+2. **"The file inventory is not the contract inventory."** Translation units are
+   derived from the catalogue (`manifest/contracts.jsonl`) and the source map
+   (`manifest/contract-source-map.jsonl`), deduplicated by content hash, not
+   from raw file counts.
+3. **Selection for translation** (each unit must satisfy all):
+   - `completeness: complete-source` (not an illustrative fragment);
+   - retained in a repository with a permissive or attributed license recorded
+     in the corpus (`licenses/`, `LICENSES-AND-REDISTRIBUTION.md`);
+   - on-chain Plutus-relevant per catalogue row (skip pure-off-chain rows with
+     an explicit disposition record);
+   - feature set plausibly expressible in ≥ 1 family language per the locked
+     surface and dossier capability lists.
+4. **All five languages per unit by default.** A unit may skip a language only
+   with a recorded capability gap (which is still a five-cell registry row, two
+   of them disposition records).
+5. **Waves:** pilot (10 units) → capability waves W1–W6 (20–40 units each) →
+   gap sweep. Wave order follows the porting plan's category ladder:
+   W1 authorization/timelocks/native-policy; W2 stateful spending (escrow,
+   auction, crowdfunding, marketplace); W3 tokens/NFTs/factories/mint-spend
+   bundles; W4 AMM/lending/stablecoin/protocol state machines; W5
+   governance/voting/oracle/advanced crypto; W6 Marlowe and formal/compiler
+   artifacts as labelled model-translation tracks.
+
+---
+
+## 5. Frozen starting facts (Stage 0 must recompute; fail on mismatch)
+
+Corpus digests (must match exactly; no silent rebaseline):
+
+```
+63d5ac3d193e41106ccbac69e8bd31504c06432a52f809896e6bf439d7f9e4be  STATUS.md
+3b1e56256b928b4eec6d55bc32ae72f5e2022833e5f5995a9e2306039a2132bc  manifest/pins.lock.json
+777369bd2750d336c5e12fa64fd319bee1be42ba4ee00963c3e042e85be533f1  manifest/bundle-state.json
+3eadc3a4c1443fc6d215d31528d1082581be0f6b58c27df44d881ae6f8b3e982  manifest/contract-source-map.jsonl
+3fbeda7f252835dcc57c661f8e51fa6eaf010cbd8c1bb9c94f5aafe7236cd442  manifest/contract-file-summary.json
+```
+
+Locked-surface anchors (from `test/family/locked_fc01/manifest.json`):
+
+```
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  PHASE8-DESIGN-ACTIONS.html (authority)
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  family_vesting_claim.cabol
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  family_vesting_claim.pascard
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  family_vesting_claim.abas
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  family_vesting_claim.karda
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  family_vesting_claim.clog
+```
+
+Per-language file extensions and CLIs (single dune project `(name cabol)`):
+`.cabol` → `cabol`, `.pascard` → `pascard`, `.abas` → `adabasic`,
+`.karda` → `karda`, `.clog` → `cardalog`; all built by `make build` /
+`dune build`, invoked as `dune exec <name>.exe -- parse <file>` (exact flags to
+be recorded in Stage 0 — see T-08).
+
+**Campaign base commit:** the controller HEAD at campaign start (currently
+`c771debd9` on `integration/four-language-completion-20260908`). Record the
+actual value at Stage 0; all artifacts carry it as their surface-baseline pin.
+
+---
+
+## 6. Campaign registry and layout
+
+All new files live under three campaign-owned roots:
+
+```
+corpus-idiomatic/cardano-2026-08-29/           # campaign registry (machine-readable)
+  campaign.lock.json        # base commit, digests, schema version, lane policy
+  catalogue-map.jsonl       # 240 rows → unit id or disposition
+  units.jsonl               # selected units: provenance, source hashes, category, wave
+  coverage.jsonl            # one row per (unit × language) cell with state
+  review-log.jsonl          # every review verdict, reviewer id, artifact hash
+  STATUS.md                 # human-readable rolling status (controller-maintained)
+
+examples/corpus-idiomatic/cardano-2026-08-29/<UNIT-ID>/
+  SOURCE.md                 # provenance: row id, repo, pinned commit, path, license, source sha256
+  <UNIT-ID>.<ext>           # per language: .cabol .pascard .abas .karda .clog
+  LIMITATIONS.md            # per language: expressibility gaps, fidelity notes
+  VERIFICATION.md           # parse/compile commands run, exit codes, dates, baseline pin
+
+lode/language-family/corpus-translation-2026-09-17/
+  STYLE-GUIDE.md            # per-language idiomatic rules (authored Stage 0)
+  HARNESS.md                # exact build/parse/verify invocations per CLI
+  WORK-ORDER-TEMPLATE.md    # the per-lane prompt template
+  REVIEW-RUBRIC.md          # the senior-review rubric (§9)
+  waves/W< n >-selection.md # per-wave selection rationale
+```
+
+Unit IDs: `CU-<row-number, zero-padded 3>` plus short slug, e.g. `CU-012-vesting`.
+If one catalogue row expands to multiple independent scripts, each becomes
+`CU-012a-…`, `CU-012b-…` with the row recorded in `catalogue-map.jsonl`.
+
+---
+
+## 7. Agent model (lanes)
+
+| Role | Agent | Model | Context policy |
+|---|---|---|---|
+| Controller (this session) | main ZCode session | glm-5.3-flash | persistent; owns registry, selection, dispatch, mechanical verification, integration |
+| Translation lane | `worker` subagent | glm-5.3-flash | **fresh context per smart contract per language**; gets only: work order, source excerpt, locked fixture exemplar, style-guide extract, output path |
+| Senior review | `senior-reviewer` subagent | GLM-5.3 (best GLM) | fresh context per artifact; gets artifact, source excerpt, style guide, rubric; never the translator's reasoning |
+| Mechanical verify | controller-run scripts | — | deterministic; no LLM |
+
+Lane law:
+
+- **L-1** One translation lane = one (unit × language) pair = one fresh worker
+  spawn. No lane sees another lane's output or review history.
+- **L-2** Concurrency cap: 8 worker lanes in flight (tune after pilot).
+  Dispatch a full unit's five languages together when possible.
+- **L-3** Work orders are generated from `WORK-ORDER-TEMPLATE.md` and contain:
+  unit id, source excerpt(s) with provenance, the language's locked fixture
+  (`test/family/locked_fc01/family_vesting_claim.<ext>`), style-guide extract,
+  dossier extract, output path, header template, and the non-goals (§3).
+- **L-4** A lane returns the artifact text plus a self-report (feature map,
+  uncertainties). Lanes do not run builds; the controller verifies (keeps lanes
+  cheap and prevents unreviewed tooling drift).
+- **L-5** Review: every artifact gets a fresh `senior-reviewer` spawn with
+  verdict `ACCEPT | REVISE | REJECT` and evidence-backed notes. `REVISE` goes
+  back to a **new** worker with the review notes attached (the original lane is
+  not resumed). Max 2 revise rounds, then `REJECT` + escalation to the user.
+- **L-6** `REJECT` reasons are recorded verbatim in `review-log.jsonl`.
+- **L-7** No lane (worker or reviewer) edits the registry; only the controller
+  writes `corpus-idiomatic/` ledgers.
+- **L-8** If the repo-native lane dispatcher (`/.grok/skills/glm-lane/scripts/glm-dispatch.sh`)
+  is preferred for a wave, it may substitute for ZCode Agent spawns, but the
+  same fresh-context, single-writer, independent-review laws apply.
+
+---
+
+## 8. Per-artifact acceptance checklist (verification contract)
+
+Every (unit × language) artifact must satisfy **all** of the following before
+its coverage row may be set to `accepted`:
+
+- [ ] A1 Header provenance block: unit id, corpus row id, upstream repo + pinned
+      commit + path, source sha256, license identifier, campaign base commit,
+      translation date, author lane id, reviewer id.
+- [ ] A2 Source fidelity: the artifact's policy decisions (signers, deadlines,
+      amounts, hashes, mint policy logic, state transitions) are traceable to
+      the source; every intentional deviation is a documented `LIMITATIONS.md`
+      entry, never a silent simplification.
+- [ ] A3 Locked-surface conformance: uses only syntax/forms present in the
+      locked fixture, the Phase 8 authority, and the style guide for that
+      language; no invented syntax, no cross-language imports.
+- [ ] A4 Idiomaticity: naming, layout, and idiom follow the language's style
+      guide and read like the FC00–FC07 canonical examples for that language.
+- [ ] A5 Mechanical parse gate: the language CLI parses the artifact with exit 0
+      (or records the precise diagnostic when the current route predates the
+      locked surface — see A6); commands and exit codes recorded in
+      `VERIFICATION.md` with the baseline pin.
+- [ ] A6 Surface-baseline caveat: if the route rejects a locked-surface form,
+      the artifact may still be `accepted-pending-route` **only** when the
+      senior reviewer confirms the form is sanctioned by the locked fixture and
+      the parse failure is reproduced and logged. These rows re-verify at each
+      wave's integration gate.
+- [ ] A7 No fabrication: no host-language code, no expected-answer tables, no
+      embedded UPLC, no pseudo-`import` of nonexistent modules.
+- [ ] A8 License hygiene: upstream license preserved in the header; no GPL/agpl
+      source translated without an explicit recorded user decision.
+- [ ] A9 Purpose preservation: a Spending validator stays spending, a Minting
+      policy stays minting; purpose is stated in the header.
+- [ ] A10 `LIMITATIONS.md` exists even when empty (explicit "none").
+- [ ] A11 Registry row updated: coverage state, artifact sha256, review verdict,
+      review id.
+- [ ] A12 Senior review verdict `ACCEPT` recorded in `review-log.jsonl`.
+
+---
+
+## 9. Senior-review rubric (goes to `REVIEW-RUBRIC.md`)
+
+The reviewer scores each artifact and returns one verdict with evidence:
+
+1. **Fidelity (blocking):** any policy-bearing literal, branch, or operator in
+   the source that is missing, altered, or inverted in the translation without
+   a limitations entry → `REVISE`/`REJECT`.
+2. **Surface legality (blocking):** any construct not sanctioned by the locked
+   fixture/authority/style guide → `REVISE`.
+3. **Idiomaticity (quality):** does it read like the canonical FC00–FC07
+   example for the language? Non-idiomatic but legal → `REVISE` with concrete
+   rewrite suggestions.
+4. **Honesty (blocking):** overstated fidelity claims, missing limitations,
+   fake verification data → `REJECT` outright.
+5. **License/provenance (blocking):** missing or wrong header data → `REVISE`.
+6. **Parse evidence (blocking):** missing `VERIFICATION.md` data or unlogged
+   failures → `REVISE`.
+
+Verdicts are per artifact. The reviewer never sees the translator's self-report
+before forming the verdict (bias control); the self-report is checked in step 6
+by the controller afterwards.
+
+---
+
+## 10. Stages and full task checklist
+
+### Stage 0 — Freeze, scaffold, and pilot selection
+
+- [ ] T-01 Recompute the five corpus digests (§5); record in
+      `corpus-idiomatic/cardano-2026-08-29/campaign.lock.json`. **Stop and
+      prepare a reviewed plan revision if any differs.**
+- [ ] T-02 Verify the five locked FC01 fixture digests and the Phase 8 authority
+      digest; run `python3 scripts/test/family/check_locked_fc01_sources.py` and
+      `check_plutus_v3_abi_pin.py`; record results in `campaign.lock.json`.
+- [ ] T-03 Record the campaign base commit; create branch
+      `integration/corpus-idiomatic-translation-20260917` from it in the main
+      checkout (the campaign writes only new files; no worktree spin-up is
+      required, but register the branch per repo convention).
+- [ ] T-04 Confirm the dirty `migration-ledger.json` is untouched and unstaged;
+      add nothing to any commit from `lode/language-family/locked-surface-migration-2026-09-14/`.
+- [ ] T-05 `make build` (or `dune build`) all five CLIs; record exact
+      `dune exec` invocations and `--help`/usage output per CLI in
+      `HARNESS.md`, including the parse subcommand and any `--dump`/`ast` flags
+      useful as stronger syntax gates.
+- [ ] T-06 Author `STYLE-GUIDE.md`: per language, distill idiomatic rules from
+      (a) the locked fixture, (b) the FC00–FC07 canonical examples,
+      (c) dossiers 06–10, (d) for CABOL also the grammar/spec docs. One page
+      per language, concrete do/don't examples.
+- [ ] T-07 Build the unit inventory: parse `manifest/contracts.jsonl` +
+      `contract-source-map.jsonl` + `deduplication.jsonl`; apply §4 selection;
+      emit `catalogue-map.jsonl` (all 240 rows) and `units.jsonl` (selected
+      units with source hashes and categories). Target: every row resolved to
+      `selected`, `deferred-<reason>`, or `excluded-<reason>` — none silently
+      dropped.
+- [ ] T-08 Smoke-test the harness end-to-end on **one** unit in **one** language
+      (CABOL): hand-translate, parse, review, registry-row it; fix template
+      friction before any dispatch.
+- [ ] T-09 Select the pilot: 10 units spanning the §4 category ladder
+      (≥1 signer/time, ≥1 stateful, ≥1 minting, ≥1 multi-validator, ≥1
+      native-script-era row), biased to `complete-source` and clean licenses.
+      Record rationale in `waves/W0-pilot-selection.md`.
+- [ ] T-10 Write `WORK-ORDER-TEMPLATE.md` and `REVIEW-RUBRIC.md` (§8, §9).
+- [ ] T-11 Stage 0 exit review: senior-reviewer confirms digests, selection
+      honesty, and template quality before any wave dispatch.
+
+### Stage 1 — Pilot wave (W0: 10 units × 5 languages = 50 artifacts)
+
+- [ ] T-12 Dispatch per (unit × language) worker lanes (L-1, L-2) with generated
+      work orders; collect artifacts + self-reports.
+- [ ] T-13 Controller mechanical gate per artifact: A1/A5/A7/A10 checks scripted
+      where possible (header linter, parse runner writing `VERIFICATION.md`,
+      registry updater).
+- [ ] T-14 Dispatch senior-reviewer per artifact; process verdicts per L-5
+      (≤ 2 revise rounds, then escalate).
+- [ ] T-15 Integrate accepted artifacts: registry rows to `accepted` (or
+      `accepted-pending-route` per A6); commit per unit (artifact + docs + one
+      registry amendment) with message `corpus-idiomatic(<unit>): accept <lang> translation`.
+- [ ] T-16 Pilot retrospective: acceptance rate, revise-round histogram,
+      per-language defect classes, lane throughput (wall-clock per artifact),
+      style-guide gaps. Update `STYLE-GUIDE.md` → v1.1 and templates.
+- [ ] T-17 Senior review of the pilot as a whole (cross-language consistency of
+      the same five units; do the five artifacts of one unit tell the same
+      policy story?). Record in `review-log.jsonl`.
+- [ ] T-18 Go/no-go checkpoint with the user: present pilot results before
+      scaling to full waves.
+
+### Stage 2 — Capability waves W1–W6 (20–40 units per wave)
+
+Per wave, repeat the wave loop:
+
+- [ ] T-19 Select wave units from `units.jsonl` per the category ladder; record
+      `waves/W< n >-selection.md`.
+- [ ] T-20 Dispatch translation lanes (cap 8 concurrent); process mechanical
+      gates continuously as artifacts land.
+- [ ] T-21 Senior review per artifact; revise loop per L-5.
+- [ ] T-22 Per-wave integration gate: re-run parse for every
+      `accepted-pending-route` row from earlier waves (surface-drift re-check,
+      §2.2); re-verify fixture digests still match; run a registry↔filesystem
+      reconciliation (every accepted row's artifact exists, hashes match).
+- [ ] T-23 Per-wave status update in `STATUS.md` (counts by state, new
+      limitation classes, model/tooling observations) and a short user report.
+- [ ] T-24 Wave exit: senior-reviewer spot-audit of 10% of the wave's accepted
+      artifacts (fresh context); any systemic finding opens a revise sweep
+      before the next wave starts.
+
+### Stage 3 — Gap sweep and honest dispositions
+
+- [ ] T-25 Walk every non-selected row in `catalogue-map.jsonl`; for each
+      `deferred`/`excluded` row write a disposition record: blocker class
+      (fragment-only, license, off-chain-only, capability gap, duplicate), the
+      evidence path, and the deciding rule from §4.
+- [ ] T-26 For capability-gap dispositions that are near-misses, record the
+      exact missing feature per language — this feeds the family backlog
+      without claiming anything.
+- [ ] T-27 Senior review of the disposition set (are exclusions honest? any row
+      excluded for convenience?).
+- [ ] T-28 User acceptance of the disposition set (explicit, like the porting
+      plan's `accepted_exclusion` law).
+
+### Stage 4 — Closure
+
+- [ ] T-29 Regenerate `coverage.jsonl` from the filesystem and compare 1:1 with
+      the registry (no hand-edited drift).
+- [ ] T-30 Whole-campaign mechanical matrix: parse every accepted artifact once
+      more at final HEAD; fixture + authority digests re-verified; campaign
+      touched zero forbidden paths (verify with `git diff --name-only` against
+      base commit intersected with the §2.3 interlock paths = ∅).
+- [ ] T-31 Final independent senior review: sampling across all waves +
+      cross-language story consistency + disposition honesty.
+- [ ] T-32 Close package: `STATUS.md` final, counts, lessons learned, backlog
+      items (capability gaps, route-dependent re-verification), open decision
+      reminders (R19 fixture repair remains with the user; this campaign did
+      not touch it).
+- [ ] T-33 Present close package to the user for acceptance. **Campaign ends
+      only on explicit user acceptance.**
+
+---
+
+## 11. Reporting cadence
+
+- `STATUS.md` updated by the controller at every stage transition and per wave.
+- Every dispatch batch logs: unit ids, lane ids, dispatch time, artifact return
+  time (throughput evidence).
+- Every review verdict lands in `review-log.jsonl` the moment it is received.
+- The user sees: pilot report (T-18), per-wave reports (T-23), and the close
+  package (T-32).
+
+## 12. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Locked-surface migration lands mid-campaign; routes change under us | Artifacts pin the base commit; integration gate re-runs parse per wave (T-22, T-30); artifacts are source-only, so re-verification is mechanical |
+| Current routes reject locked-surface forms | A6 `accepted-pending-route` state with reproduced diagnostics; never weaken the artifact to satisfy an old route |
+| Worker quality variance (flash-tier model) | Fresh-context senior review per artifact, rubric-blocking classes, ≤ 2 revise rounds, pilot calibrates template before scaling |
+| Dedup traps — same contract via many repos/files | Unit inventory dedupes by content hash with provenance retained (T-07); alias rows cross-link |
+| License contamination | §4 selection filter + A8 header gate + disposition class for blocked licenses |
+| Scope inversion ("15,447 files = 15,447 contracts") | §4.2 law + catalogue-map covering all 240 rows explicitly |
+| Accidental interference with the red Stage 0 migration | Interlocks I-1..I-6; campaign owns only new directories; separate branch |
+| Reviewer bias / self-acceptance | L-5 independent fresh reviewer, never the author lane; reviewer blind to self-report initially (§9 step 6) |
+
+## 13. Estimation (re-baselined after pilot)
+
+- Pilot: 50 artifacts; expected to calibrate minutes-per-artifact and
+  acceptance rate. Assume revise round on ≥ 30% of artifacts until proven
+  otherwise.
+- Full programme: bounded by the T-07 unit count; with 8 concurrent lanes and
+  one reviewer per artifact, waves are throughput-bound, not negotiation-bound.
+- Do not promise a completion date before T-16 numbers exist.

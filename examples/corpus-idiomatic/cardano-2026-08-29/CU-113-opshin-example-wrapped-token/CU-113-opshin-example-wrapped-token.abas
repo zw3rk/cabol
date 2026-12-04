@@ -1,0 +1,69 @@
+' unit-id: CU-113-opshin-example-wrapped-token
+' corpus-row: CC-0113
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/wrapped_token.py
+' source-sha256: e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268
+' license: MIT
+' purpose: spending/minting (dual-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0113-adabasic
+' reviewer: queued
+CONTRACT FamilyOpshinWrappedToken
+TARGET PlutusV3
+
+VALIDATOR WrappedToken
+    SPENDING CONTEXT Ctx
+
+    ' Parameterized wrapped-token contract (OpShin example
+    ' wrapped_token.py). Three compilation parameters pick the
+    ' wrapped asset (token_policy_id, token_name) and the decimal
+    ' wrapping_factor; the source builds it as a spending script
+    ' (--force-three-params) but dispatches on the purpose: under
+    ' Minting it reconstructs its own address from the policy id
+    ' (Address(ScriptCredential(purpose.policy_id),
+    ' NoStakingCredential())); under Spending it resolves the spent
+    ' UTxO by out_ref and takes its address and, from a script
+    ' payment credential, the policy id it mints under; any other
+    ' purpose asserts. Both branches then enforce one invariant
+    ' over the wrapped token: with all_locked = the token amount
+    ' summed over outputs at the contract's own address (each such
+    ' output must also carry the inline datum SomeOutputDatum(b""))
+    ' and all_unlocked = the amount summed over inputs at that
+    ' address, (all_locked - all_unlocked) * wrapping_factor must
+    ' equal the "w" + token_name amount minted under the own policy
+    ' id -- newly locked tokens mint w-tokens at the wrapping
+    ' factor, and unlocked tokens force w-tokens to be burned.
+    '
+    ' None of that policy is expressible on this surface. Only the
+    ' SPENDING CONTEXT boundary exists here, so the Minting branch
+    ' is the first gap and there is no purpose dispatch; there is
+    ' no policy-id projection from the script purpose, no address
+    ' or payment-credential construction, no spent-UTxO resolution
+    ' by out_ref, no transaction input or output access, no (probe ABA-08-ctx-inputs.abas)
+    ' iteration over inputs or outputs, no value lookup by policy
+' id and token name, no mint census beyond own-policy pins (probe ABA-20-minting-own.abas), no bytestring
+' concatenation for "w" + token_name, with no readable operands for quantity arithmetic over (subtraction, multiplication) or equality over amounts; the census reads refuse per probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas, and no
+    ' (subtraction, multiplication) or equality over amounts, no
+    ' helper functions, and no output-datum check. The source
+    ' carries no datum schema, so there is no USES and no DIM; the
+    ' three parameters are not relocated into a datum either: this
+' surface has no schema module beyond flat in-file TYPEs (probe ABA-20-infile-type.abas spells those); none
+    ' exists for this contract, and binding them would still leave
+    ' the whole invariant unspellable.
+    '
+    ' The source accepts a purpose execution exactly when the wrapping
+    ' invariant holds, including the burn direction where the mint
+    ' amount is negative (recorded source policy, not shipped behavior).
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2218] at line 66. Needs
+    ' source guard per the in-body RECORDED GAP comment (lines 62-65): wrapping invariant unproven; REQUIRE (LockedMinusUnlocked) refused.
+    ' RECORDED GAP (lane 99 r24): the source enforces
+    ' (all_locked - all_unlocked) * wrapping_factor == all_minted over
+    ' inputs, outputs and mint (wrapped_token.py:86-98). No input,
+    ' output, value, mint, or quantity-arithmetic projection exists here.
+    REQUIRE Ctx.LockedMinusUnlocked >= 0
+    REJECT "wrapped token invariant cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

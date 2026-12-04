@@ -1,0 +1,235 @@
+      * unit-id: CU-064-cardano-ambassador-tool-validators
+      * corpus-row: CC-0064
+      * source-repo: cardano-foundation/cardano-ambassador-tool
+      * source-commit: 77297436704b93ba53887a0284203a4b264e64ad
+      * source-path: on-chain/validators/proposal/spend.ak
+      * source-sha256: ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-064-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-064-PROPOSAL-SPEND.
+       AUTHOR. "W5-CU-064-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+      * CABOL implementation of the Cardano Ambassador Tool
+      * proposal spend validator (on-chain/validators/
+      * proposal/spend.ak): spending a proposal UTxO is
+      * authorised only to burn the proposal token. The source
+      * is parameterized by oracle_nft (spend.ak 7); the pin's
+      * own spec states the single action "Proposal token in
+      * own input is burnt" (spec/5_proposal/spend.md 16-18)
+      * and the repo's tests pin the shapes (validators/tests/
+      * proposal/spend.ak 19-123).
+      *
+      * Source policy (spend.ak 8-24), in order:
+      *   1. The oracle datum is read from a REFERENCE input:
+      *      get_oracle_nft_datum (utils.ak 13-33) finds the
+      *      first reference input holding exactly 1 of
+      *      (oracle_nft, "") (17-23), requires its output
+      *      datum to be inline (25-30), and decodes it as
+      *      OracleDatum (types.ak 19-39, a 19-field record);
+      *      proposal_token (field 13, 0-based, a PolicyId) is
+      *      projected (spend.ak 18, types.ak 33).
+      *   2. The own input is found by its out-ref (spend.ak
+      *      19, find_input) and value_policy_info extracts
+      *      the (policy_id, asset_name) of the FIRST asset
+      *      under proposal_token in the own input's value
+      *      (spend.ak 21-22); None fails.
+      *   3. policy_only_minted_token(mint, policy_id,
+      *      asset_name, -1) (spend.ak 23) requires the mint
+      *      under that policy to be exactly {asset_name:
+      *      -1} — burn exactly one proposal token and
+      *      nothing else under the policy.
+      * The spending datum and the redeemer are bound but
+      * never read (spend.ak 9-10).
+      *
+      * Purpose boundary (LD-C3; CBL-04): SPENDING-INFO TAG 1
+      * is the one purpose declaration; a minting invocation
+      * rejects at the boundary decode. No SCRIPT-PURPOSE on
+      * the locked tagged LINKAGE.
+      *
+      * Expressibility basis (CBL-25): the shipped V3 probe
+      * CALL registry (src/cps/transform.ml dispatch table at
+      * the base pin) carries read-reference-input-datum-
+      * field-bytes (transform.ml 3323-3343; the helper
+      * transform_v3_helpers.ml 2576-2709 selects the first
+      * reference input whose address payment credential is
+      * ScriptCredential == the supplied hash, asserts the
+      * inline OutputDatum, and reads the requested field of
+      * the inner Constr, erroring on no match or a
+      * non-inline datum) and count-tx-inputs-at-script
+      * (transform.ml 2799-2815). Every value probe is
+      * (policy, name)-keyed (transform.ml 2645-2731,
+      * 2758-2775); there is no value/mint key enumeration —
+      * the locked ordered-children LINKAGE keeps mint as
+      * opaque Data (the CU-116 banner finding).
+      *
+      * Recorded surface limits (CBL-26/CBL-28; unit
+      * limitations, not silenced):
+      *   - Reference-input selection (utils.ak 17-23): the
+      *     source keys on NFT membership; the probe keys on
+      *     the input's script credential, so WS-ORACLE-REF-
+      *     HASH (deployment-filled) names the oracle UTxO's
+      *     address payment credential (the CU-132 WS-FEE-
+      *     REF-HASH convention) and the NFT-membership leg
+      *     is not restated: a reference input at that
+      *     address WITHOUT the NFT is read here where the
+      *     source fails (fail-open corner). The inline-
+      *     datum requirement is probe-enforced (aligned);
+      *     field 13 is checked as bytes only, the full
+      *     OracleDatum shape is not (a wrong-shape inline
+      *     datum whose Constr carries bytes at 13 is read
+      *     here where the source's typed decode fails; the
+      *     CU-116 wrong-shape note).
+      *   - oracle_nft (spend.ak 7) has no validator-
+      *     parameter construct; relocation to the datum
+      *     would put the trust anchor in attacker-reachable
+      *     data, so the disclosed-placeholder spelling
+      *     applies (CBL-30(3), the CU-084/CU-086
+      *     convention): WS-ORACLE-NFT PIC X(28) VALUE
+      *     SPACES. Its single source use is the replaced
+      *     selection leg above, so the placeholder is
+      *     declared for provenance and deployment and is
+      *     not consumed in the procedure.
+      *   - Own input by oref (spend.ak 19) has no oref-keyed
+      *     input probe; the census count-tx-inputs-at-script
+      *     == 1 at WS-OWN-HASH stands in (the CU-132/CU-007
+      *     convention; a spending validator has no self-hash
+      *     binding): a second script input at the same
+      *     credential rejects here where the source's
+      *     per-oref lookup tolerates it (stronger corner).
+      *   - Token presence + exact burn (spend.ak 21-23):
+      *     inexpressible. The (policy, name) pair is derived
+      *     at runtime from the own input's value; every
+      *     value probe needs both parts (no name-free or
+      *     enumeration spelling; mint stays opaque Data),
+      *     and the name is recorded nowhere else reachable —
+      *     the oracle carries only the PolicyId (types.ak
+      *     33) and the spending datum carries
+      *     fund_requested/receiver/member/metadata (types.ak
+      *     102-107). The "only that asset under the policy"
+      *     half of policy_only_minted_token would likewise
+      *     need mint-key enumeration. Both legs gate the
+      *     burn authorization, so accepting without them
+      *     would authorize unverified state transitions;
+      *     the artifact FAILS CLOSED after the expressible
+      *     oracle and census checks (rung b; the CU-117
+      *     shape).
+      *
+      * Net acceptance relation (CBL-28): the artifact is
+      * total — it rejects every invocation — so it is
+      * strictly stronger than the source, which accepts
+      * exactly the well-formed single-token burns; the
+      * artifact never accepts a transaction the source
+      * would reject, and the recorded fail-open corners
+      * govern only which failure fires first, never an
+      * acceptance. As shipped (placeholders unfilled) and
+      * in every deployment it accepts nothing.
+      *
+
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Compile-time parameter oracle_nft (spend.ak 7): the
+      *    oracle NFT's minting policy id. Disclosed placeholder
+      *    (CBL-30(3)); VALUE SPACES defers initialization to
+      *    deployment (the CU-084 spelling). Declared for
+      *    provenance; its single source use is the replaced
+      *    reference-input selection leg (see banner).
+       01 WS-ORACLE-PARAM.
+          05 WS-ORACLE-NFT      PIC X(28) VALUE SPACES.
+      *    The oracle UTxO's address payment credential — the
+      *    reference-datum probe's selection key (the CU-132
+      *    WS-FEE-REF-HASH stand-in for an NFT-membership scan).
+       01 WS-ORACLE-REF.
+          05 WS-ORACLE-REF-HASH PIC X(28) VALUE SPACES.
+      *    This validator's own script hash (spend.ak 19
+      *    find_input stand-in; a spending validator has no
+      *    self-hash binding, the CU-007/CU-132 convention).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    Own-input census and the oracle-read proposal token
+      *    (OracleDatum field 13, a PolicyId).
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PROPOSAL-TOKEN  PIC X(28).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census;
+      *                          no oref-keyed probe, banner)
+             03 FILLER         USAGE DATA. *> reference inputs
+      *                          (oracle read; banner)
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (burn leg; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range;
+      *                          unused
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *    The redeemer is unconstrained: the source never
+      *    inspects it (spend.ak 10).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *    The spending datum is unconstrained: the source binds
+      *    _datum and never reads it (spend.ak 9); carried
+      *    opaque (the CU-084/CU-086 ignored-datum spelling).
+             03 SPENDING-DATUM USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-PROPOSAL-BURN.
+      *
+      *    1. The oracle read (spend.ak 16-18): the reference
+      *       input at the oracle address (WS-ORACLE-REF-HASH)
+      *       must carry an inline datum whose field 13
+      *       (proposal_token) is bytes. The probe fails closed
+      *       on a missing reference input, a hash-only datum,
+      *       or a non-bytes field (see banner for the
+      *       address-keyed and wrong-shape corners).
+      *
+           CALL "read-reference-input-datum-field-bytes"
+              USING WS-ORACLE-REF-HASH 13
+                 RETURNING WS-PROPOSAL-TOKEN
+      *
+      *    2. Own-input census (spend.ak 19 stand-in; the CU-132
+      *       convention): exactly one input at the own
+      *       credential, so the spent UTxO is the counted one.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN PROPOSAL INPUT NOT FOUND"
+           END-IF
+      *
+      *    3. Token presence and exact burn (spend.ak 21-23)
+      *       have no locked spelling (banner: the (policy,
+      *       name) pair is runtime-derived; no value/mint key
+      *       enumeration). The legs gate the burn
+      *       authorization, so the artifact fails closed
+      *       (CBL-28 rung b).
+      *
+           REJECT BECAUSE "PROPOSAL TOKEN BURN CANNOT BE VERIFIED".
+      *
+       END CONTRACT CU-064-PROPOSAL-SPEND.

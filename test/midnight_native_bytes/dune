@@ -1,0 +1,6 @@
+(test
+ (name test_native_byte_constants)
+ (libraries cabol.parser cabol.common cabol.validation cabol.midnight ounit2 yojson unix zarith)
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential (run %{test})))))

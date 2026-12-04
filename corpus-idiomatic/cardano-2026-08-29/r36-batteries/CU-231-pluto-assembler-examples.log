@@ -1,0 +1,46 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-231-pluto-assembler-examples.log
+unit: CU-231-pluto-assembler-examples  corpus-row: CC-0231
+oracle: {"blob_sha": "feec5828e939ebfe2cab935b5b9293cb9d26027e", "commit": "e0b3263702329be09a636a16b64251b15f5e1590", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/contracts/sample/validator.pluto", "repo": "Plutonomicon/pluto", "sha256": "98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74", "source_lines": {"validator.pluto": 62}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 57 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 150 backend warnings [BE-UPLC-STRUCT-W]
+row accept-beneficiary-signed  expect=accept artifact=accept
+  why: datum-carried key among signatories (hasElem, validator.pluto:56; decision validator.pluto:58)
+  arg-sha: b48a5fa5a8a9a6dcb7e3b0cb448595b49de8c2f9c602e8c39e7f942a6a2baa91
+  default=accept o1=accept OK
+  encode: datum bare key-hash bytes bound at validator.pluto:49-50; redeemer ignored, validator.pluto:49-50; def: single beneficiary-signature gate; PubKeyHash datum binder pkh (validator.pluto:49-50)
+row accept-beneficiary-I0-redeemer  expect=accept artifact=accept
+  why: redeemer ignored by both twins (validator.pluto:50; examples/contracts/sample/src/Sample/Validator/Haskell.hs:25); membership holds
+  arg-sha: 6d258af11a6058d99cbfcfc44358c1441b94515e9f764ed720c89bf482bcf9b7
+  default=accept o1=accept OK
+  encode: datum bare key-hash bytes, validator.pluto:49-50; this row uses I 0 redeemer; def: single beneficiary-signature gate; PubKeyHash datum binder pkh (validator.pluto:49-50)
+row reject-stranger-signed  expect=reject artifact=reject
+  why: key not among signatories (validator.pluto:56-58)
+  arg-sha: 358b06a05dfd34f2b3ff49df50c1f98bb129a3e99e962d9ca861bc477e88ce23
+  default=reject o1=reject OK
+  encode: datum bare key-hash bytes, validator.pluto:49-50; redeemer ignored, validator.pluto:49-50; def: single beneficiary-signature gate; PubKeyHash datum binder pkh (validator.pluto:49-50)
+row reject-unsigned  expect=reject artifact=reject
+  why: empty signatory list fails hasElem (validator.pluto:28-35,58)
+  arg-sha: 92bf286cb36029f26632e98c97efd9cfc2b70919c1fa1fc10cacd09465e69752
+  default=reject o1=reject OK
+  encode: datum bare key-hash bytes, validator.pluto:49-50; def: single beneficiary-signature gate; PubKeyHash datum binder pkh (validator.pluto:49-50)
+row reject-no-datum  expect=reject artifact=reject
+  why: datum position empty; pkh binds from the datum position (validator.pluto:50)
+  arg-sha: 78eba3cd65d2e70abf86ebaf90b627c8edaed637eb22ad79e15ebcea8953424a
+  default=reject o1=reject OK
+  encode: datum position (spent-output datum); validator.pluto:49-50; def: single beneficiary-signature gate; PubKeyHash datum binder pkh (validator.pluto:49-50)
+row reject-constr-datum  expect=reject artifact=reject
+  why: EqualsData walk finds no match for Constr datum (validator.pluto:33); signatories carry key-hash bytes
+  arg-sha: 0651009a9259a37bb64a9121c2cc1ef9475a253575dc8689dc5a1bbe58e9e63f
+  default=reject o1=reject OK
+  encode: datum bare key-hash bytes, validator.pluto:49-50; this row uses Constr 0 [B aa] datum; def: single beneficiary-signature gate; PubKeyHash datum binder pkh (validator.pluto:49-50)
+row reject-minting-purpose  expect=reject artifact=reject
+  why: spending validator (validator.pluto:50); Minting ScriptInfo fails the Spending cast
+  arg-sha: a6ac9a6fc5039d63566d00ae7a00e3eb660e5266c4d8c51f09bd56ff791bb558
+  default=reject o1=reject OK
+  encode: ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Spending-only validator read (validator.pluto:49-50 entry narrow).; def: single beneficiary-signature gate; PubKeyHash datum binder pkh (validator.pluto:49-50)
+rows_tested=7 accepts_matched=2 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED

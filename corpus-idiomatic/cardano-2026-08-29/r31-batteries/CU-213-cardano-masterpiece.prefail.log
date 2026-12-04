@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-213-cardano-masterpiece.prefail.json
+unit: CU-213-cardano-masterpiece  corpus-row: CC-0213
+oracle: {"repo": "HarmonicLabs/the-cardano-masterpiece", "commit": "9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab", "path": "src/masterpiece.pebble", "note": "spend RootNft.commit (masterpiece.pebble:176); the commit is permissionless and timeless (no signer or validity fence); version pinned 1 at genesis and on every continuing root (:154 :244); genuine-root token legs on spent/continuing outputs (:186 :189-193); with no leaf indices the walk is vacuous and the continuation must reproduce the root datum verbatim (:204-235); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9782
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-verbatim-commit  expect=accept
+  why: source commit accepts the verbatim path: version-1 root datum (:154 :244), spent and continuing outputs each hold the (100) reference token under the probe instantiation of the minting-policy symbol (:186 :189-193; policy bytes and CIP-67 name are probe instantiations per the karda header :48-59 note), the continuing script output carries the inline root datum verbatim (no leaf indices in the redeemer so the :204-235 walk is vacuous); no signer or fence exists to fail (permissionless/timeless); artifact 0b rejects (version guard passes, then the fail-closed result)
+  default=reject o1=reject MISMATCH
+row reject-bad-version  expect=reject
+  why: source rejects: version must be 1 at genesis and on every continuing root (masterpiece.pebble:154 :244); artifact rejects (version guard, then 0b)
+  default=reject o1=reject OK
+row reject-no-token  expect=reject
+  why: source rejects: genuine-root token check fails on a spent input holding no reference token (masterpiece.pebble:186); artifact rejects (0b)
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-verbatim-commit mismatch (default=reject o1=reject)

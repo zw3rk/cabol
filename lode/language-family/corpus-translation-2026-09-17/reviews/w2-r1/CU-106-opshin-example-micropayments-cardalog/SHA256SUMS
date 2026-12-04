@@ -1,0 +1,13 @@
+# SHA256SUMS — CU-106-opshin-example-micropayments x cardalog (W2 round 1 review)
+# Reviewer: moonshot-kimi/k3, 2026-09-26. All hashes recomputed this session with `shasum -a 256`.
+
+## Artifact under review
+e2a5835bfec4e9bc1bd020c9ced890f724f6e2505b7477c522d0f63c82224f3d  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.clog
+
+## Unit companions (under audit; not credited as proof)
+b6cb998365f1f67842dcebd0560787a48ab1e5704946b3b9e4636a52c2152532  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/SOURCE.md
+9c31907b9e749a075ae8ed8dc5697af40daa49d68d5030751fc635897ce4751c  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/LIMITATIONS.md
+3bcf31657dd0669e77c58aebb81489980cc476aed2a03ae763f9d2fd578822b1  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/VERIFICATION.md
+
+## Corpus source of record (read in full; hash verified against the expected value)
+907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3  cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/micropayments.py

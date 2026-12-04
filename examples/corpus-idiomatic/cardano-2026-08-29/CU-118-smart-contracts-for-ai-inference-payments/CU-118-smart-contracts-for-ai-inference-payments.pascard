@@ -1,0 +1,82 @@
+(** CU-118 Smart-Contracts-for-AI subscription validator
+    (onchain/contract.py, spending purpose) PARTIAL rewrite. The
+    UpdateSubscription arm (contract.py:68-73) is kept exact — the
+    subscription owner's signature — over the SubscriptionDatum at its full
+    8-field source wire width (contract.py:44-52: owner and model-owner key
+    hashes, two FinitePOSIXTime Constr-1 times, interval, amount, Token
+    Constr-0 pair, Bool, pause-start time). The six unread fields carry
+    scalar placeholder types and are never decoded (fields the body never
+    reads are never decoded, USAGE.md:506-519), so the source 8-field datum
+    binds exactly. UnlockPayment (contract.py:75-116) and
+    PauseResumeSubscription (contract.py:118-175) are dropped fail-closed
+    (no case branch): their indexed own-input/own-output lookups,
+    arithmetic, constructed datums, and output equalities have no surface
+    form. The final assert False (contract.py:178-179) is the case
+    exhaustiveness: an undeclared redeemer constructor matches no branch
+    and rejects, as the source does (battery row rej-redeemer-constr3).
+    CAVEAT: the datum tag is assumed 0 —
+    requirements.txt pins no opshin version (r30 SOURCE SHAPE recorded tag
+    0; a modern opshin default hash would differ).
+
+    unit-id: CU-118-smart-contracts-for-ai-inference-payments
+    corpus-row: CC-0118
+    source-repo: https://github.com/unboundedmarket/Smart-Contracts-for-AI
+    source-commit: 85fd9d2bf2632e517fcfc701291a37e3a7c84bf0
+    source-path: onchain/contract.py
+    source-sha256: b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017
+    license: GPL-3.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0118-pascard
+    reviewer: queued
+    lane l88 r27 (PARTIAL, superseded r32): the retired 6-field record was
+    withdrawn — it rejected every source-shaped 8-field datum at the binding
+    and accepted 6-field datums the source never produces.
+    lane l88 r30 (RECORDED GAP, superseded r32): the retired form shipped no
+    artifact; the honest DatumHasEightFields guard refused with the located
+    unknown-predicate diagnostic.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
+    — the 8-field wire-width record binds the source datum; the
+    UpdateSubscription arm is exact (rows acc-update-owner-signed,
+    acc-update-owner-signed-paused agree); the Pause arm and the 6-field
+    strict row are dropped fail-closed (rows
+    FAILCLOSED-pause-model-owner-valid and
+    FAILCLOSED-strict-decode-6field-datum reject where the source
+    accepts).
+    Battery r32-batteries/CU-118.json (pinned pluc, default and -O1). Disclosure:
+    Pause arm dropped; datum strictness (the exact-arity 8-field record
+    rejects the source-accepted 6-field datum shape).
+*)
+program SmartContractsForAiInferencePayments;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  SubscriptionDatum = record
+    owner_pubkeyhash: PaymentKeyHash;
+    model_owner_pubkeyhash: PaymentKeyHash;
+    next_payment_date: Integer;
+    payment_intervall: Integer;
+    payment_amount: Integer;
+    payment_token: Integer;
+    is_paused: Integer;
+    pause_start_time: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: SubscriptionDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as SubscriptionDatum;
+  case ctx.Redeemer of
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner_pubkeyhash));
+      accept;
+  end;
+end.

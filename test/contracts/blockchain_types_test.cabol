@@ -1,0 +1,74 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TOKEN-SALE-CONTRACT.
+       AUTHOR. "CABOL-DEMO".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      * Include common type definitions
+       COPY common/types.
+      *
+      * Contract-specific variables using blockchain types
+       01 SALE-CONFIG.
+          05 SELLER-PKH            USAGE IS PKH.
+          05 PRICE-PER-TOKEN       USAGE IS LOVELACE.
+          05 SALE-END-TIME         USAGE IS TIMESTAMP.
+          05 TOKEN-POLICY          USAGE IS POLICY-ID.
+          05 TOKEN-NAME            USAGE IS ASSET-NAME.
+      *
+       01 CALCULATION-VARS.
+          05 TOKENS-REQUESTED      USAGE IS TOKEN-AMOUNT.
+          05 PAYMENT-REQUIRED      USAGE IS LOVELACE.
+          05 PAYMENT-RECEIVED      USAGE IS LOVELACE.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SALE-TRANSACTION.
+          10 TX-TIMESTAMP          USAGE IS TIMESTAMP.
+          10 BUYER-SIGNATURE       USAGE IS PKH.
+      *
+       05 PURCHASE-REDEEMER.
+          10 AMOUNT-TO-BUY         USAGE IS TOKEN-AMOUNT.
+      *
+       05 SCRIPT-INFO.
+
+       10 SALE-DATUM.
+          15 SELLER                USAGE IS PKH.
+          15 PRICE                 USAGE IS LOVELACE.
+          15 END-TIME              USAGE IS TIMESTAMP.
+          15 POLICY                USAGE IS POLICY-ID.
+          15 ASSET-NAME            USAGE IS ASSET-NAME.
+          15 REMAINING-TOKENS      USAGE IS TOKEN-AMOUNT.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-PURCHASE.
+      *
+      * Copy datum values to working storage
+           MOVE SELLER OF SALE-DATUM TO SELLER-PKH.
+           MOVE PRICE OF SALE-DATUM TO PRICE-PER-TOKEN.
+           MOVE END-TIME OF SALE-DATUM TO SALE-END-TIME.
+      *
+      * Check sale is still active
+           IF TX-TIMESTAMP OF SALE-TRANSACTION > SALE-END-TIME
+               REJECT BECAUSE "Sale has ended"
+           END-IF.
+      *
+      * Calculate payment required
+           MOVE AMOUNT-TO-BUY OF PURCHASE-REDEEMER 
+                TO TOKENS-REQUESTED.
+           COMPUTE PAYMENT-REQUIRED = 
+                TOKENS-REQUESTED * PRICE-PER-TOKEN.
+      *
+      * Verify sufficient tokens remain
+           IF TOKENS-REQUESTED > REMAINING-TOKENS OF SALE-DATUM
+               REJECT BECAUSE "Insufficient tokens available"
+           END-IF.
+      *
+      * Additional validation would check outputs, minting, etc.
+           ACCEPT.
+      *
+       END CONTRACT TOKEN-SALE-CONTRACT.

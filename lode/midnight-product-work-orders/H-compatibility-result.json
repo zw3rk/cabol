@@ -1,0 +1,88 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-compatibility",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-compatibility-20261003",
+  "branch": "midnight/product-compatibility-20261003",
+  "taskBaseCommit": "865ffbd99ea9a70120b731015843c5ab4adb9c59",
+  "workOrderCommit": "b2472ea65",
+  "workOrderPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-compatibility.json",
+  "sourceCommit": "285a28cc67ef6bc9f78eadb4785931cc80bf6cb0",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "fork": "none",
+    "provenance": "Controller-confirmed dispatch; no nested agents or provider fallback."
+  },
+  "scope": "Source and marked mock orchestration only. No actual compatibility qualification.",
+  "implemented": [
+    "Resolve 16 stable existing leaf paths and four existing named groups from each fresh -list-test inventory; require unique nonempty matches and unique selected leaf labels.",
+    "Run only selected leaves with OUnit sequential runner. Validate each selected success, each unselected Test disabled result, all result identities and exact totals. Never count deselected cases as passes.",
+    "Reuse existing SDK gate bounded subprocess capture, 2 MiB output limit, shared total deadline and owned process-group cleanup. Launch with only PATH plus isolated HOME/TMPDIR and C locale.",
+    "Cover managed selection/modes/artifacts/pure parity, pure managed no-proof success, missing/stale/empty managed controls, stale direct assets, verified replay coverage gate, replay/verifier/schema/machine groups, binary serializer golden and fail-closed controls.",
+    "Add 17 marked mock tests covering selection changes/missing/ambiguous/duplicate/noisy inventories, runtime errors and selected skips/failures/errors/timeouts/todo, result totals/duplicates/truncation, noisy output/overflow, literal argv, minimal environment, deadlines and owned cleanup with unrelated-process survival."
+  ],
+  "verification": [
+    {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 180 python3 -m unittest discover -s test/midnight_product/acceptance -p test_compatibility_gate.py",
+      "phase": "red before implementation",
+      "exitCode": 1,
+      "outcome": "Expected missing helper import failure."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 180 python3 -m unittest discover -s test/midnight_product/acceptance -p test_compatibility_gate.py",
+      "phase": "initial implementation",
+      "exitCode": 1,
+      "outcome": "15 tests; two fixture errors. Nix Python startup extends child environment beyond supplied minimal launch environment. Replaced fixture assertion with exact launch-boundary assertion; child still rejects named synthetic ambient inputs. No existing test or deadline changed."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 180 python3 -m unittest discover -s test/midnight_product/acceptance -p test_compatibility_gate.py",
+      "phase": "focused green",
+      "exitCode": 0,
+      "tests": 15,
+      "seconds": 8.047,
+      "outcome": "OK. Two further deadline/unrelated-process guards were then added and covered by the final full mock run."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 180 python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'",
+      "phase": "final full marked mock suite",
+      "exitCode": 0,
+      "tests": 52,
+      "seconds": 105.879,
+      "outcome": "OK, no skips. Includes all 17 new compatibility tests; existing deadlines unchanged."
+    },
+    {
+      "command": "git diff --cached --check",
+      "exitCode": 0,
+      "outcome": "Passed before source commit."
+    }
+  ],
+  "controllerMakeIntegration": {
+    "editedMakefile": false,
+    "proposedPatch": "--- a/Makefile\n+++ b/Makefile\n@@ -4,6 +4,7 @@\n \n MIDNIGHT_BUILD_TIMEOUT_SECONDS ?= 900\n MIDNIGHT_TEST_TIMEOUT_SECONDS ?= 180\n+MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS ?= 900\n MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime\n MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol\n MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS ?= 1800\n@@ -28,9 +29,11 @@\n export MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE MIDNIGHT_ACCEPTANCE_REPLAY_EVIDENCE MIDNIGHT_ACCEPTANCE_DEVNET_EVIDENCE\n export MIDNIGHT_ACCEPTANCE_WITNESS_CONFIG MIDNIGHT_ACCEPTANCE_WRONG_WITNESS_CONFIG\n export MIDNIGHT_ACCEPTANCE_SCENARIOS MIDNIGHT_ACCEPTANCE_SCALAR_SCENARIOS\n-export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS\n+export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS\n \n .PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product\n+\n+.PHONY: test-midnight-product-compatibility\n \n define run_midnight_acceptance\n \t@test -n \"$$MIDNIGHT_ACCEPTANCE_PROFILE\" && test -n \"$$MIDNIGHT_ACCEPTANCE_STATE_DIR\" || { echo \"Set MIDNIGHT_ACCEPTANCE_PROFILE and MIDNIGHT_ACCEPTANCE_STATE_DIR (outside a checkout).\" >&2; exit 2; }\n@@ -111,10 +114,16 @@\n \t@$(MAKE) --no-print-directory test-midnight-product-unit\n \t@$(MAKE) --no-print-directory test-midnight-product-installed\n \n+test-midnight-product-compatibility: ## Run focused managed/replay/serializer, Cardano and asserted LSP compatibility gates\n+\t@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/test_midnight.exe\n+\t@env -i PATH=\"$$PATH\" timeout --kill-after=10s \"$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS\" python3 scripts/test/midnight_product_compatibility.py --timeout \"$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS\"\n+\t@env -i PATH=\"$$PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s \"$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS\" dune runtest -j1 --force test/integration test/lsp\n+\n verify-midnight-product: ## Run serial unit/install/compatibility gates; live network gates remain explicit\n \t@$(MAKE) --no-print-directory test-midnight-product-unit\n \t@$(MAKE) --no-print-directory test-midnight-product-install\n \t@$(MAKE) --no-print-directory test-midnight-product-sdk\n+\t@$(MAKE) --no-print-directory test-midnight-product-compatibility\n \t@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-midnight-cli-tokens\n \t@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-midnight-unlowered-guard\n \t@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) $(MAKE) --no-print-directory test-property-midnight\n",
+    "notes": [
+      "Apply in controller only; the worktree ACL prohibits Makefile edits. All new recipes are serial and bounded, and Dune uses -j1.",
+      "Existing test-midnight-product-acceptance-driver discovers test_compatibility_gate.py automatically; no extra mock target is needed.",
+      "test/integration/dune contains the asserted test_compilation.exe and test_basic_compilation.exe. test/unit/test_compilation.exe does not exist; controller confirmed correction. @test/integration/runtest excludes build-only test_compilation_simple.",
+      "test/lsp/runtest runs twelve asserted OUnit suites, including compile_helper, diagnostics_parity, pretty_sourcemap, semantic_tokens, document_sync and settings_toggle. It excludes the legacy build-only smoke executables. OUNIT_RUNNER=sequential and -j1 serialize them.",
+      "The 900-second value bounds only focused source compatibility commands, never the full test_midnight suite. Actual required time and actual selected count must be observed under controller scheduling; do not increase protected assertion deadlines for load."
+    ]
+  },
+  "verifiedFindings": [
+    "Installed ounit2 2.2.7 oUnitLoggerJUnit.ml renders RSkip like RSuccess. Do not accept JUnit success alone. oUnitLoggerStd.ml supplies the exact per-case result summary and counts used here.",
+    "OUnit -only-test leaves deselected cases in results with Skip Test disabled; Ran/Tried/Cases include them. The helper separates selected successes from these deselections.",
+    "The SDK helper currently labels its fixed periodic progress message SDK gate; this compatibility helper reuses that runner without duplicating its process-management implementation."
+  ],
+  "pending": [
+    "Controller Make integration and independent fresh source review.",
+    "Bounded serial real focused Midnight, Cardano and asserted LSP gates after controller scheduling permits builds.",
+    "Installed/native/proof/live qualification remains separate and was not attempted."
+  ],
+  "constraintsObserved": [
+    "Only ACL files changed.",
+    "No frontend/runtime or protected existing test changes.",
+    "No real compiler or full test_midnight execution, native/heavy builds, key generation, wallet, proof, submission or network activity.",
+    "No environment or credentials dumped.",
+    "No push."
+  ]
+}

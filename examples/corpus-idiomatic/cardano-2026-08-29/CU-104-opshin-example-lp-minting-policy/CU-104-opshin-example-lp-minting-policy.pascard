@@ -1,0 +1,92 @@
+(** Family CU-104 OpShin LP minting policy: a liquidity-provider token
+    policy parameterized on the pool NFT's PolicyId, bound to PolicyId.
+    pool_nft_cs_raw Anything PolicyId (lp_minting_policy.py:20-21). At the
+    Minting purpose own_symbol = purpose.policy_id (:24-25); any other
+    purpose asserts False ("Invalid purpose", :27). For every token name
+    minted under the own symbol (tx.mint[own_symbol].keys(), :29) some
+    spent input must carry exactly quantity 1 of (pool_nft_cs, that same
+    token name) (has_nft :5-8, spends_pool_nft :11-17, asserted per
+    minted name :30-31). Purpose stays minting; it is never swapped.
+
+    Expressible subset - the purpose contract alone: the declared
+    `purpose minting` is this surface's structural form of the source's
+    isinstance-Minting-or-assert leg (a non-minting invocation never
+    reaches a purpose-minting program). The mint-backing core is wholly
+    below the expressive subset: iteration over the minted names
+    (PAS-15(6) collection iteration), the mint-field lookup
+    tx.mint[own_symbol] itself (PAS-15(12) Value operations; PAS-11
+    forbids invented mint accessors and OwnPolicyId), the per-input
+    value-membership scan with early return (PAS-15(7) functions and
+    return, (8) partial lookups, (6) loops), and the quantity == 1
+    comparison (PAS-15(11): the '=' comparison form ships, CU-058
+    precedent, but the minted-quantity operand stays out of reach,
+    PAS-15(12)). The evidenced mint
+    guards are not reused: MintsExactlyOne() would fabricate a one-shot
+    quantity condition the source does not state - it would reject
+    source-valid multi-name LP mints and accept unbacked single-name
+    mints - and AuthoritySpent pins a concrete (txid, index) reference
+    the source never pins (its demand is value membership in any input).
+    The pool_nft_cs parameter has no surface form: the minting endpoint
+    carries no datum to relocate it to and no PolicyId identity or const
+    type is evidenced (PAS-15(10)), so per PAS-21(3) nothing is
+    fabricated - the parameter is unconsumed; the minted-name == pool
+    NFT-name coupling likewise has no binding form.
+
+    Posture: bare accept, documented fail-open (PAS-19(c), the CU-084
+    precedent) - a recorded deviation, not a silence. Net acceptance
+    relation vs the source: weaker. Every source-accepted minting
+    transaction is accepted (the artifact adds no mint-side constraint)
+    and non-minting invocations never reach the program (the source's
+    assert-False leg, held structurally), but source-rejected unbacked
+    LP mints pass here. The source's "Invalid purpose" message is
+    dropped: the purpose leg is structural and no reject channel exists
+    (PAS-07). The source has no signers, deadlines, outputs, or datum;
+    none is added.
+
+    unit-id: CU-104-opshin-example-lp-minting-policy
+    corpus-row: CC-0104
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/lp_minting_policy.py
+    source-sha256: 5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d
+    license: MIT
+    purpose: minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0104-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-104-opshin-example-lp-minting-policy
+    (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus body is a bare accept, fail-open --
+    every source-rejected unbacked LP mint passes (lp_minting_policy.py:30-31
+    loop over minted names demanding spends_pool_nft; documented fail-open
+    in the corpus LIMITATIONS is superseded by the r27 fail-open bar), so
+    the unit refuses instead of shipping the guardless accept: the body keeps
+    the purpose cast and appends the honest gate
+    require(EachMintedLpSpendsPoolNft(ctx.TxInfo)) spelling the source's
+    per-name pool-NFT backing check; no key is fabricated (PAS-21(3)) and no
+    evidenced guard is reused (MintsExactlyOne/AuthoritySpent would fabricate
+    conditions the source never states). `pascard parse` stays exit 0;
+    `pascard check` and `pascard compile` (default and -O1) refuse with the
+    located [PASC-EP-E008] unknown-predicate diagnostic (88:11) and no
+    artifact is written. Batteries: CU-104.prefail (fail-open proof) and
+    CU-104 (refusal).
+*)
+program OpshinExampleLpMintingPolicy;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  MintScript: PlutusV3.MintingScript;
+
+begin
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+
+  require(EachMintedLpSpendsPoolNft(ctx.TxInfo));
+  accept
+end.

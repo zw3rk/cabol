@@ -1,0 +1,41 @@
+{
+ "unit": "CU-048-nebula",
+ "corpus_row": "CC-0048",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.pascard",
+ "artifact_sha256": "027370967357c6d7c81ba820a3eacac849a9600a6002ee19699b1fdb00a4b5fd",
+ "oracle": {
+  "repo": "spacebudz/nebula",
+  "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1",
+  "path": "contract/src/nebula/validators/nebula.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; Sell arm demands Bid datum + paid_fee + paid_protocol + paid_buyer (nebula.ak Sell); Buy arm demands Listing datum + paid_fee + private-listing + paid_protocol + paid_seller (nebula.ak Buy); Cancel demands owner signature (tx_signed_by_address)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-sell-no-evidence-artifact-accepts",
+   "expect": "reject",
+   "why": "source REJECTS a Sell with no fee trail, protocol payment or buyer value (paid_fee/paid_protocol/paid_buyer fail, nebula.ak Sell); artifact Sell arm accepts unconditionally \u2014 MISMATCH proves fail-open",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 5000000]]]]))"
+  },
+  {
+   "name": "reject-buy-seller-paid-no-fees-artifact-accepts",
+   "expect": "reject",
+   "why": "source REJECTS a Buy that pays the seller but omits the royalty fee trail (paid_fee fails, nebula.ak Buy); artifact accepts on ValuePaidToAtLeast alone \u2014 MISMATCH proves weakened guard",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 5000000]]]]))"
+  },
+  {
+   "name": "accept-cancel-owner-signed",
+   "expect": "accept",
+   "why": "source accepts Cancel with owner key signature (tx_signed_by_address key arm); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 5000000]]]]))"
+  },
+  {
+   "name": "reject-cancel-no-sig",
+   "expect": "reject",
+   "why": "source rejects unsigned Cancel; artifact rejects (SignedBy fails)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 5000000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open Sell arm + weakened Buy arm (source rejects rows the artifact accepts)"
+}

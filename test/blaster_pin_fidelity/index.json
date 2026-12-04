@@ -1,0 +1,115 @@
+[
+  {
+    "bank": "01",
+    "fixtureId": "bank-01-deposit",
+    "pinnedFields": [
+      "scriptContextRedeemer",
+      "scriptContextScriptInfo",
+      "scriptContextTxInfo",
+      "txInfoFee",
+      "txInfoInputs",
+      "txInfoOutputs",
+      "txInfoReferenceInputs"
+    ],
+    "universalLiftPresent": true,
+    "coverage": "lifted",
+    "source": "test/blaster_bank01_deep_pin/PinnedConversion.lean"
+  },
+  {
+    "bank": "04",
+    "fixtureId": "bank-04-lifecycle",
+    "pinnedFields": [
+      "scriptContextRedeemer",
+      "scriptContextScriptInfo",
+      "scriptContextTxInfo",
+      "txInfoFee",
+      "txInfoInputs",
+      "txInfoOutputs",
+      "txInfoReferenceInputs"
+    ],
+    "universalLiftPresent": true,
+    "coverage": "lifted",
+    "source": "test/blaster_bank04_deep_pin/PinnedConversion.lean"
+  },
+  {
+    "bank": "05",
+    "fixtureId": "bank-05-misconfiguration",
+    "pinnedFields": [
+      "scriptContextRedeemer",
+      "scriptContextScriptInfo",
+      "scriptContextTxInfo",
+      "txInfoFee",
+      "txInfoInputs",
+      "txInfoOutputs",
+      "txInfoReferenceInputs"
+    ],
+    "universalLiftPresent": true,
+    "coverage": "lifted",
+    "source": "test/blaster_bank05_deep_pin/PinnedConversion.lean"
+  },
+  {
+    "bank": "07",
+    "fixtureId": "bank-07-no-mint-no-problem",
+    "pinnedFields": [
+      "scriptContextRedeemer",
+      "scriptContextScriptInfo",
+      "scriptContextTxInfo",
+      "txInfoFee",
+      "txInfoInputs",
+      "txInfoOutputs",
+      "txInfoReferenceInputs"
+    ],
+    "universalLiftPresent": true,
+    "coverage": "lifted",
+    "source": "test/blaster_bank07_deep_pin/PinnedConversion.lean"
+  },
+  {
+    "bank": "08",
+    "fixtureId": "bank-08-self-collision",
+    "pinnedFields": [
+      "scriptContextRedeemer",
+      "scriptContextScriptInfo",
+      "scriptContextTxInfo",
+      "txInfoFee",
+      "txInfoInputs",
+      "txInfoOutputs",
+      "txInfoReferenceInputs"
+    ],
+    "universalLiftPresent": true,
+    "coverage": "lifted",
+    "source": "test/blaster_bank08_deep_pin/PinnedConversion.lean"
+  },
+  {
+    "bank": "09",
+    "fixtureId": "bank-09-twin-bank",
+    "pinnedFields": [
+      "scriptContextRedeemer",
+      "scriptContextScriptInfo",
+      "scriptContextTxInfo",
+      "txInfoFee",
+      "txInfoInputs",
+      "txInfoOutputs",
+      "txInfoReferenceInputs"
+    ],
+    "universalLiftPresent": true,
+    "coverage": "lifted",
+    "source": "test/blaster_bank09_deep_pin/PinnedConversion.lean"
+  },
+  {
+    "bank": "10",
+    "fixtureId": "bank-10-transfer",
+    "pinnedFields": [
+      "scriptContextRedeemer",
+      "scriptContextScriptInfo",
+      "scriptContextTxInfo",
+      "txInfoFee",
+      "txInfoInputs",
+      "txInfoOutputs",
+      "txInfoReferenceInputs",
+      "txInfoSignatories"
+    ],
+    "universalLiftPresent": true,
+    "coverage": "lifted",
+    "source": "test/blaster_bank10_deep_pin/PinnedConversion.lean"
+  }
+]

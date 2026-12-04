@@ -1,0 +1,14 @@
+# PASC-2: nested if inside block function (Menhir primary path).
+program C01NestedBlock
+params ctx
+purpose spending
+function gate tag
+  if-eq tag 0
+  require-lt 500 1000
+  accept
+  else
+  reject bad-tag
+  end-if
+end-function
+call gate 0
+accept

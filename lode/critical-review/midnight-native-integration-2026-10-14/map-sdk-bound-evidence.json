@@ -1,0 +1,122 @@
+{
+  "format": "cabol-midnight-map-sdk-qualification-results",
+  "version": 1,
+  "source_candidate": "716d3f32649b003841fdc89024e298d523197d31",
+  "binary_sha256": "642fd113c48e389f1fb572f8fe2a5a1eb3d0d62911f4fb00c396816a8940d2f6",
+  "case_count": 10,
+  "completed_case_count": 10,
+  "passed": true,
+  "cases": [
+    {
+      "case": "positive-insert_and_read",
+      "outcome": "passed",
+      "verified": true,
+      "outputs_present": true,
+      "proof_digest_sha256": "b925a9043a3c06ef86bd940362aa0ddab23fee832e9e6f4f97d59eaa0a4346df",
+      "statement_digest_sha256": "ddb694f8acc4ffcae144c2882886f182b786250472c79050a14504c50b8c06ff",
+      "paired_check_verified": true,
+      "sdk_proof_verified": true,
+      "binding_override_applied": true,
+      "no_skipped_public_inputs": true,
+      "artifacts_verified": true,
+      "return_value_bytes_match": true
+    },
+    {
+      "case": "positive-read_balance",
+      "outcome": "passed",
+      "verified": true,
+      "outputs_present": true,
+      "proof_digest_sha256": "3c701b5131a24623bc769213b91e98f659835ede74e75dd007232b096a66fdff",
+      "statement_digest_sha256": "774a5585561fd8013818b643e410e0922f0400f392b3fb023028b3a7bac56775",
+      "paired_check_verified": true,
+      "sdk_proof_verified": true,
+      "binding_override_applied": true,
+      "no_skipped_public_inputs": true,
+      "artifacts_verified": true,
+      "return_value_bytes_match": true
+    },
+    {
+      "case": "cross-circuit-prove-pair",
+      "outcome": "passed",
+      "error_code": "map-sdkprove-pair-mismatch",
+      "outputs_absent": true
+    },
+    {
+      "case": "valid-other-sdk-reply",
+      "outcome": "passed",
+      "error_code": "map-sdkproof-mismatch",
+      "outputs_absent": true
+    },
+    {
+      "case": "malformed-prove-body",
+      "outcome": "passed",
+      "error_code": "map-sdkprove-malformed",
+      "outputs_absent": true
+    },
+    {
+      "case": "malformed-prove-reply",
+      "outcome": "passed",
+      "error_code": "map-sdkreply-malformed",
+      "outputs_absent": true
+    },
+    {
+      "case": "changed-claim",
+      "outcome": "passed",
+      "error_code": "map-program-mismatch",
+      "outputs_absent": true
+    },
+    {
+      "case": "changed-key",
+      "outcome": "passed",
+      "error_code": "map-program-mismatch",
+      "outputs_absent": true
+    },
+    {
+      "case": "read-missing-state",
+      "outcome": "passed",
+      "error_code": "map-replay-failed",
+      "outputs_absent": true
+    },
+    {
+      "case": "read-wrong-state-value",
+      "outcome": "passed",
+      "error_code": "map-replay-failed",
+      "outputs_absent": true
+    }
+  ],
+  "sdk_capture_provenance": {
+    "insert_and_read": {
+      "check": {
+        "sha256": "3db0a720b8781aa60dce34e1af0930d6d2a2b4cdad7e5ceeb69e266e83b12988",
+        "bytes": 499
+      },
+      "prove": {
+        "sha256": "71d6ccd1595d523f3510d61c51a501429ccec90bb5a522b7f42c2aa068dbd0e1",
+        "bytes": 149008
+      },
+      "response": {
+        "sha256": "a156efa71fbb99e78d1602381e4fa30d50b3b97a9742c633765582961173bc4d",
+        "bytes": 2940
+      }
+    },
+    "read_balance": {
+      "check": {
+        "sha256": "898fd00f65201dd7fbbede3ead1b28947f1b0dfa83ae3a38c418062d68b65a93",
+        "bytes": 346
+      },
+      "prove": {
+        "sha256": "8387446ca01feb33fa7065da66d5e6d1ad37b9d9c7eb925dd07452fae422bbb8",
+        "bytes": 148536
+      },
+      "response": {
+        "sha256": "93d6208cd5616180d25640d6e35e9d18e9c80207699ae25caa8c34e1c53285e2",
+        "bytes": 2940
+      }
+    }
+  },
+  "limits": {
+    "proof_claim": "qualified only if both SDK-linked positive cases and every refusal control passes",
+    "public_map_admission": "not tested by this audit route",
+    "deployment": "not requested"
+  }
+}

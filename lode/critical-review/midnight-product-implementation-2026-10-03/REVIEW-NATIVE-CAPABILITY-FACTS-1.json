@@ -1,0 +1,119 @@
+{
+  "format": "cabol-midnight-independent-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-native-capability-facts-review",
+  "verdict": "ACCEPT",
+  "status": "ACCEPT_PUBLIC_NATIVE_API_SCHEMA_FACTS_ONLY",
+  "summary": "The pinned PUBLIC outputs, qualification record, execution grant and unchanged reviewed source agree. The primary recorded two passing native tests on Node v24.1.0 / V8 13.6.233.10-node.16 and 21 synthetic sample entries. Accept callback API and closed numeric reducer schema compatibility for that run only. No blocking correction is required. This reviewer performed static checks and did not repeat the native execution.",
+  "reviewer": {
+    "agent": "/root/review_native_capability_facts",
+    "role": "Fresh independent evidence reviewer; neither source author nor executor",
+    "controllerSelectedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "fork_turns": "none"
+    },
+    "provenance": "Dispatch identity is the controller-selected configuration, not independent backend attestation.",
+    "actualBackendAttestationAvailable": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "scope": {
+    "workOrder": "lode/midnight-product-work-orders/H-native-capability-facts-review.json",
+    "workOrderSha256": "fd98e3c07ae39ae0020e1578d5bc6d8fad7c3b6295e2af301a0453b96adbbac9",
+    "workOrderState": "Controller-authorized new working file at review time; not claimed to be part of the fact pin.",
+    "factPin": "c93100e884b47774d04bbde3f3fc3d77a018ad97",
+    "authorSourcePin": "60de825a9093c6fd8c0abd32d288f3f622f9f35b",
+    "staticAcceptance": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71",
+    "controllerSourcePin": "a9d78c21a2066f405529a1117b771b433c087eb6",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-NATIVE-CAPABILITY-FACTS-1.json"
+    ],
+    "readBoundary": "Assigned work order, its allowlisted public files, applicable instructions and Git metadata only. CLAUDE.md was read. No CONTEXT.md was returned by repository rule-file discovery."
+  },
+  "findings": [],
+  "requiredCorrections": [],
+  "assessments": [
+    {
+      "topic": "Source and review identity",
+      "result": "PASS",
+      "evidence": "All eleven allowlisted working files match the fact-pin bytes. The capability test and reducer match their recorded SHA256 at the author, static-acceptance, controller-source and fact pins. The prior static ACCEPT dossier matches its exact 4af9add51 bytes. The authored result is unchanged from 60de825a; its historical execution-pending status is not a current runtime result."
+    },
+    {
+      "topic": "PUBLIC output integrity and runtime identity",
+      "result": "PASS",
+      "evidence": "All four public output byte lengths and SHA256 match qualification.publicFiles. Identity stdout contains exactly node, v8 and executable, agrees with qualification.identity, and matches the grant's expected Node version and executable. Both allowlisted synthetic stderr files are empty. The qualification grantSha256 matches the exact execution grant. This checks the primary's recorded execution evidence, not an independent executable-binary attestation."
+    },
+    {
+      "topic": "Native positive and negative controls",
+      "result": "PASS_API_SCHEMA_ONLY",
+      "evidence": "The TAP plan is 1..2 with two ok results, two passes and zero failures, cancellations, skips or todos. The pinned source's first test requires successful enable/start/stop, closed numeric reduction, retained PUBLIC fixture and disable/disconnect cleanup. The second requires an invalid-method callback error with undefined response, then successful enable in the same session and cleanup. A synchronous throw cannot satisfy its negative callback assertion. The single scalar diagnostic exactly matches qualification.numericObservation."
+    },
+    {
+      "topic": "Terminal evidence provenance",
+      "result": "PASS_RECORDED_FACTS",
+      "evidence": "The qualification records identity PID/group 64524 and capability PID/group 64568 at terminal-before-parse, each exit 0, no controller failure, ownedGroupAbsent:true and independentGroupAbsent:true. Recorded durations are 0.516778 and 0.512257 seconds. The controller assignment additionally reports that the primary rechecked both groups absent. This reviewer checked the record's consistency, did not inspect live processes or independently repeat those absence observations, and did not send signals."
+    },
+    {
+      "topic": "Observation limits",
+      "result": "PASS_SCOPE_PRESERVED",
+      "evidence": "Twenty-one entries establish a nonempty PUBLIC synthetic observation only. samplingObservationInconclusive:false refers solely to nonemptiness. The unchanged reducer's separate coverage rule requires at least 200 entries plus effective weight, timing, classification and paired-stream conditions; this capability test does not invoke that qualification. Empty registry, immediate synthetic start/stop and provisional provider-loss/GC fields support no 20-second, coverage, ownership or live-wallet claim."
+    }
+  ],
+  "verifiedIdentity": {
+    "node": "v24.1.0",
+    "v8": "13.6.233.10-node.16",
+    "executable": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node",
+    "provenance": "Pinned fixed PUBLIC stdout from the primary's authorized identity command, consistent with test identity assertions and the execution record."
+  },
+  "verifiedHashes": {
+    "test/midnight_product/allocation_runtime/test_allocation_runtime.mjs": "4c60294438efb30de80686ff1b94be951b01527ec5b7d6670915b8867da492ce",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs": "d0a36d3838ac2d098be266dde2ae99c27d0bc9121f5e8c63902a2ed46fe4b3df",
+    "executionGrant": "9dae0cdc368af0eb4587b996ebee5843841fafe87edeb6e790235f3d63282945",
+    "qualificationRecord": "19ac1aa15cbb6acc60fba04046c6060f80ae96f13e6e357b25c157425718b0fd",
+    "priorStaticReview": "c09b7ba3610beb9f7952e25c929feda8c883b2ef09a76f68d1e7b6b3d7c53c82",
+    "identity.stdout": "bd1394191bbb53f3756566d660daea837d28058d105f3b4f34f30c19834718dc",
+    "capability.stdout": "663c9baf94573676c01c185f3171675a90ac34891f03f876e65efafa7f3ca6b1",
+    "identity.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "capability.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "verification": [
+    {
+      "command": "git show c93100e88:<each allowlisted path>",
+      "exit": 0,
+      "outcome": "Read pinned public records, outputs, source and instructions without application execution."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Standard-library static checks: duplicate-key JSON rejection, SHA256 and byte lengths, exact Git/source/review identity comparisons, closed identity projection, TAP counts and diagnostic, grant binding and terminal-record consistency.",
+      "exit": 0,
+      "outcome": "PASS_STATIC_FACT_IDENTITY_CHECKS. All eleven allowlisted files match the fact pin; all source pins, output hashes, identity fields, TAP counts and scalar observations agree. No application or test imports or execution."
+    }
+  ],
+  "unqualified": [
+    "Statistical coverage, 200-sample threshold, effective sample population or allocation/retention ownership.",
+    "20-second lifecycle, timing windows, source registry identity, observer or five-stream integration.",
+    "Collected-object flag semantics, implicit collection GC count or cost, and zero hidden provider loss.",
+    "Hard total-memory bounds, profiler/native/RSS limits, production resource behavior and profiler overhead.",
+    "Installed SDK or private behavior, live privacy, wallet operation, root cause, optimization justification and readiness."
+  ],
+  "scopeDecision": {
+    "primaryRecordedTests": 2,
+    "primaryRecordedPasses": 2,
+    "publicSyntheticSampleEntries": 21,
+    "nativeCallbackApiAndNumericSchemaFactsAccepted": true,
+    "reviewerNativeTestsRun": 0,
+    "runtimeExecutableOrApplicationImportsExecuted": false,
+    "testsBuildsNodeInspectorOrSdkExecuted": false,
+    "installedFilesPrivateProfilesSeedsStateAccessed": false,
+    "nativeWalletStderrRawProfilesRawCapturesCacheAccessed": false,
+    "networkWalletOrProofAccessed": false,
+    "processSignalsSent": false,
+    "sourceOrExistingTestsChanged": false,
+    "productionAdapterAuthorized": false,
+    "liveExecutionAuthorized": false,
+    "walletReadinessEstablished": false,
+    "pushed": false
+  }
+}

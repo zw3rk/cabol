@@ -1,0 +1,87 @@
+(** Family CU-026 payment splitter: Cardano Foundation Scalus template
+    (NaivePaymentSplitterValidator.spend) under the locked PasCard surface,
+    spending purpose, minimal sanctioned shell with bare accept (CU-084
+    precedent; sibling CU-025 renders the same template's Aiken validator).
+    The source splits the contract UTxOs' lovelace equally among a
+    parameter-fixed payee set: the paying transaction may contain only
+    contract inputs, each lovelace-only
+    (PaymentSplitterValidator.scala:63-71), plus exactly one input from a
+    payee, the fee payer (Scala:56-62, 75-77); any other input fails
+    (Scala:72). Every output must go to a pubkey credential, script
+    outputs failing (Scala:85-87), and to a payee (Scala:98); all payees
+    must be paid (Scala:109); the non-fee-payer payees must each receive
+    one identical split (Scala:94-107); and for multi-payee payouts the
+    lovelace remainder sumContractInputs - (sumOutput - feePayerShare +
+    split) must lie in the half-open range [0, nPayed) (Scala:110-127).
+    The whole acceptance predicate is below the expressive subset: the
+    input partition, the output scan and the per-payee accumulation fold
+    are collection iteration and if/else (PAS-15(6), (5)); the lovelace
+    sums need Value operations (PAS-15(12)); the split equality needs an
+    equality operator (PAS-15(11) — only >= is evidenced); the remainder
+    bound needs + - < arithmetic (PAS-15(11)); the fee-payer, change and
+    split Option plumbing has no declared form (PAS-15(8)); runtime
+    payee-list membership and length are undeclarable (PAS-15(9), with
+    the per-payee AssocMap likewise); and the source's fail(...)
+    rejections have no channel on this surface (no reject statement,
+    PAS-15(4)). The expressible subset is therefore the spending program
+    shell alone; its bare accept fails OPEN where the source accepts only
+    compliant equal splits and rejects everything else. Fail-closed
+    cannot be spelled either (no reject statement, PAS-15(4); no
+    always-false guard form), so the PAS-19 posture ruling is left for
+    the queued senior review. Net acceptance relation: strictly WEAKER
+    than the source, a recorded deviation, not a silence. The payees are
+    a validator parameter (payeesData: Data on a
+    DataParameterizedValidator, PaymentSplitterValidator.scala:37,40,47-49;
+    each splitter group bakes its own payee list into the script), the
+    surface has no validator-parameter construct, and the artifact
+    neither instantiates it nor fabricates payee key hashes, and does not
+    relocate it into the datum: nothing on-chain consults it, no
+    expressible check could consume a runtime payee collection, and
+    binding a typed datum would tighten the source's accept-anything
+    datum (datum: Option[Data], Scala:41, never read) — the CU-025
+    sibling resolution, with the PAS-21(3) default considered and
+    declined. The datum and the redeemer (redeemer: Data, Scala:42) are
+    declared by the source but never consulted; both absent and present
+    datums pass in the source, so neither gates this artifact and no
+    decode or redeemer dispatch is added. The source policy demands no
+    explicit signature, deadline, or minimum amount (the fee payer
+    authorizes only because its input is key-locked at the ledger level);
+    none is added. The source's own-input credential lookup
+    (findOwnInputOrFail, Scala:51-52) has no self-inspection form here;
+    the spending purpose clause is the closest sanctioned pinning. The
+    naive-versus-optimized note and the meshjs reference in the source
+    doc comment (Scala:16-35) are off-surface commentary; this file
+    contains only the naive validator that the pinned source defines.
+
+    unit-id: CU-026-cardano-foundation-template-payment-spli
+    corpus-row: CC-0026
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala
+    source-sha256: 78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-026-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-026-cardano-foundation-template-payment-spli
+    (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplatePaymentSplitterScalus;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

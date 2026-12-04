@@ -1,0 +1,9 @@
+% W6-051 teaching host-fold vault (stage S1).
+% Finite facts stand in for signed claim conditions; host folds sum, stamps HOST-FOLD.
+% The route is selected by the parsed MODE HOST-FOLD statement below, never
+% by comment text (adversarial review S4).
+% Not residual SC vault (see VAULT-VESTED-SPEC.md stage S3).
+MODE HOST-FOLD.
+FACT claim_paid(60).
+FACT claim_paid(0).
+THRESHOLD 50.

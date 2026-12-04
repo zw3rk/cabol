@@ -1,0 +1,1 @@
+:- constructor(payment_channel, 0, payment_channel(integer, payment_key_hash, integer, payment_key_hash, integer)).

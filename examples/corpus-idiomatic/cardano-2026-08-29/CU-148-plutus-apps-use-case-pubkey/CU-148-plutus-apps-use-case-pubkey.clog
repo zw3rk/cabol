@@ -1,0 +1,91 @@
+% unit-id: CU-148-plutus-apps-use-case-pubkey
+% corpus-row: CC-0148
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+% source-sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cu-148-cardalog
+% reviewer: queued
+%
+% Pay-to-pubkey-as-script (source PubKey.hs): funds are locked at a script
+% address whose validator, mkValidator (source lines 38-39), succeeds iff
+% the transaction is signed by the validator's PaymentPubKeyHash parameter
+% (txSignedBy over the script context's tx info) — a pay-to-pubkey output
+% that wallets do not recognise as one (source lines 13-16). Datum and
+% redeemer are both () and pattern-ignored (source `_ _`), so the whole
+% on-chain policy is the single signature check.
+%
+% purpose: spending — mkValidator guards spending of the script output the
+% off-chain driver locks (mustPayToTheScriptWithDatumInTx, source line 79);
+% any other script purpose is ordinary clause failure of the spending_script
+% head (LD-D1, CLG-03).
+%
+% The key is a validator parameter applied at instantiation
+% (typedValidator = mkTypedValidatorParam, source lines 47-52); no key
+% literal exists anywhere in the source (the off-chain driver receives it
+% as an argument, source lines 68-75). The pkh/1 fact below is therefore a
+% 56-zero instantiation placeholder, not a source value; each real
+% deployment instantiates a distinct program (LD-D4 typed constant, CLG-10)
+% — the recorded CU-029 disposition.
+%
+% txSignedBy (source line 39) is membership of the key in the transaction's
+% signatories and becomes the imported tx_signer/2 relation (CLG-06); the
+% parameter flows from the fact into it, the LD-D4 allow/2 shape. The head
+% exposes the complete outer V3 path used by this validator (CLG-04).
+%
+% The source's datum and redeemer types are both () (ValidatorTypes
+% instance, source lines 42-44) decoded by the typed-validator wrapper
+% (Scripts.mkUntypedValidator, source lines 47-52): a non-unit datum or
+% redeemer fails the () decode before mkValidator runs, and a missing
+% datum fails the V2 spend decode. The head therefore requires a present
+% datum (just(D)) with constr tag 0, and tx_redeemer_constr(0) requires
+% the unit redeemer; the spent output reference rides as the named
+% ignore (CLG-05). No datum module is imported: the source defines no
+% datum schema, only the () envelope.
+%
+% The remainder of the source is off-chain PAB logic with no on-chain
+% locked-surface counterpart: the pubKeyContract lock/submit/await flow
+% with its chain-index sync workaround (pubKeyContract source lines 66-116,
+% awaitChainIndexSlot source lines 118-132) and the PubKeyError type
+% (source lines 54-64). None of it is on-chain policy; the clause below is
+% the complete on-chain translation.
+%
+% r31 REWRITE (lane 94 r31, B6): datum/redeemer () decoding + spending-only
+% head narrowing added. Battery
+% CU-148-plutus-apps-use-case-pubkey_battery.py: 11/11 rows match the
+% pinned original (2 accept, 9 reject), default and -O1. Class FAITHFUL
+% on the deployed instance (key = 56-zero placeholder, see header note).
+% The r30 named-ignore datum posture is SUPERSEDED.
+
+:- module(cu148_plutus_apps_use_case_pubkey, [pubkey_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(pubkey_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Validator parameter pk :: PaymentPubKeyHash (source lines 38, 47-52).
+% Instantiation placeholder, not a source literal — see header note.
+:- predicate(pub_key/1).
+:- argument(pub_key/1, 1, payment_key_hash, out).
+:- determinism(pub_key/1, semidet).
+
+pub_key(
+    pkh('00000000000000000000000000000000000000000000000000000000')
+).
+
+% The whole on-chain policy: unit datum + unit redeemer decode and the
+% parameter key signs the spending transaction (source lines 38-39, 42-44).
+pubkey_spend(
+    script_context(TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef, just(D)))
+) :-
+    datum_constr_tag(D, 0),
+    tx_redeemer_constr(0),
+    pub_key(Key),
+    tx_signer(TxInfo, Key).

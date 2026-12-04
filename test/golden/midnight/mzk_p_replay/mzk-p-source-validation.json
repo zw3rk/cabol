@@ -1,0 +1,77 @@
+{
+  "format": "cabol-generated-invalid-profile-replay",
+  "version": 1,
+  "requiresRandomGenerator": false,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "backendMode": "official-direct-zkir",
+  "family": "program",
+  "payloadKind": "source",
+  "replayKind": "validation",
+  "expectedFailure": {
+    "failureId": "mzk-p:failure:STMT001",
+    "phase": "compile",
+    "code": "STMT001",
+    "sourceConstruct": "MOVE",
+    "privateDataMustBeRedacted": false
+  },
+  "diagnosticRoundtrip": {
+    "schema": "stable-machine-diagnostic-v1",
+    "status": "captured",
+    "assertionSurface": "phase-code-location",
+    "humanMessageAsserted": false,
+    "observedDiagnosticCount": 1
+  },
+  "redaction": {
+    "privateDataMustBeRedacted": true,
+    "privatePayloadsRedacted": true
+  },
+  "boundaryPayloads": [],
+  "machineDiagnostics": [
+    {
+      "phase": "compile",
+      "layer": "validation",
+      "code": "STMT001",
+      "locationKind": "source-span",
+      "location": {
+        "kind": "frontend-validation-diagnostic",
+        "filename": "MZK-P-SOURCE-VALIDATION.invalid.generated.cabol",
+        "lineStart": 11,
+        "lineEnd": 11,
+        "columnStart": 8,
+        "columnEnd": 21,
+        "diagnosticCode": "STMT001"
+      },
+      "sourceSpan": {
+        "kind": "frontend-validation-diagnostic",
+        "filename": "MZK-P-SOURCE-VALIDATION.invalid.generated.cabol",
+        "lineStart": 11,
+        "lineEnd": 11,
+        "columnStart": 8,
+        "columnEnd": 21,
+        "diagnosticCode": "STMT001"
+      },
+      "sourceConstruct": "MOVE",
+      "sourceConstructPresent": true
+    }
+  ],
+  "payload": {
+    "contractName": "MZK-P-SOURCE-VALIDATION",
+    "source": "IDENTIFICATION DIVISION.\nCONTRACT-ID. PROBE-STMT.\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 WS-FIELD PIC X(4).\nPROCEDURE DIVISION.\n    MAIN.\n        MOVE 3 TO \"X\"\n        GO-BACK.\nEND CONTRACT PROBE-STMT.\n"
+  },
+  "artifactDigests": {
+    "replayPayload": {
+      "name": "replay-payload",
+      "byteLength": 362,
+      "nonEmpty": true,
+      "contentDigest": "791a7b8bdfa65f3bae67deffa36409f9dbb443baf851e8661b3682c73033bae8",
+      "digestAlgorithm": "sha256"
+    },
+    "source": {
+      "name": "MZK-P-SOURCE-VALIDATION.invalid.generated.cabol",
+      "byteLength": 293,
+      "nonEmpty": true,
+      "contentDigest": "52e814dcd3be591182ea4ce0cfb6ad72044d9ca8eeb4ad9ef244f4f4d49dd7e4",
+      "digestAlgorithm": "sha256"
+    }
+  }
+}

@@ -1,0 +1,210 @@
+(**
+    unit-id: CU-128-muesliswap-pool-contracts
+    corpus-row: CC-0128
+    source-repo: MuesliSwapTeam/muesliswap-cardano-pool-contracts
+    source-commit: 19f5418d385f698b5caa758b5dc9804d52e89aed
+    source-path: dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs
+    source-sha256: 7879dad21ac9261398fd5c932ed511f07db67eb07037310023e5ad1aadcfcbe7
+    license: GPL-3.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0128-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+Family CU-128 MuesliSwap pool contracts: the constant-product AMM pool
+    spending validator (dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs,
+    mkPoolScript :89-103) under the locked PasCard surface, spending purpose,
+    shell 2 of style-guide PAS-17 (params before purpose, no era clause; the
+    CU-103/CU-110 AMM-pool sibling shape: const + action enum + case dispatch).
+    The source is MuesliSwap's batched-order AMM pool: one continuing pool
+    output carrying the pool NFT (the unique quantity-1 token under the
+    compile-time NFT policy, poolNFTOf, ConstantProductPoolNFT/Utils.hs:14-20),
+    the LP tokens under the liquidity policy and the two reserves; the datum
+    PoolDatum [coinA, coinB: (CurrencySymbol, TokenName); totalLiquidity,
+    swapFee: Integer] (ConstantProductPool/Types.hs:24-29). Fee
+    (feeNum = swapFee over feeDen = 10000, OnChain.hs:222-224). It pins
+    the traded pair and the fee; the
+    redeemer PoolRedeemer = ApplyPool(batcherAddress, licenseIndex) |
+    DirectSwap(licenseIndex) (ConstantProductPool/Types.hs:41-51) dispatches two legs: DirectSwap
+    validates an immediate swap against the fee-adjusted constant-product
+    bound (validateDirectSwap :137-238) and ApplyPool validates a
+    batcher-executed application of user orders - deposit, withdraw, one-side
+    deposit - folded over the transaction's user inputs/outputs with the LP
+    mint/burn quantity checked against the liquidity delta
+    (validateApplyPool :254-390, applyOrders :359-376, applyStep :392-427,
+    validateDeposit :441-530, validateWithdraw :540-610,
+    validateOneSideDeposit :625-698).
+
+    Expressible subset. The purpose leg: the source is a Plutus V2 Validator
+    (:89-95) whose own-input resolution pattern-matches the Spending purpose -
+    findOwnInputV2 (ConstantProductPool/Utils.hs:94-102) matches
+    V2.Spending txOutRef and yields Nothing otherwise, which both branches
+    via findOwnInputV2 turn into error () (OnChain.hs:172-174, :295-297); the declared
+    `purpose spending` clause is this surface's structural form of that leg -
+    a non-spending invocation never reaches a purpose-spending program (the
+    CU-110/CU-112 reading). The redeemer dispatch becomes the two-arm case in
+    source constructor order (PAS-18); an undeclared redeemer matches no arm
+    and rejects, the structural counterpart of the source's decode. The
+    redeemer unsafeFromBuiltinData PoolRedeemer definition (OnChain.hs:122).
+    And its else-error dispatch arm (:113-119).
+
+    The whole per-branch policy sits below the expressive subset. DirectSwap's
+    ten implemented conjunctions (:229-238): (1) validPoolValue =
+    assertPoolValue coinA coinB lpCoin outVal (OnChainUtils.hs:29-43) -
+    the output value flattened and counted (4/5/6 entries by LP presence and
+    ADA-side), Value length/lookup algebra (PAS-15(12)); (2) pool NFT identity
+    between input and output (poolNFTOf errors unless exactly one quantity-1
+    token under the NFT policy, ConstantProductPoolNFT/Utils.hs:14-20, read at :178, :193);
+    (3)-(4) factory coin quantity 1 in input and output (:194, :198);
+    (5) LP quantity unchanged (:195-197) - all asset-class quantity lookups
+    over input/output values (PAS-15(12)); (6) no mint - txInfoMint ==
+    mempty (:234): no mints-nothing form is evidenced and the evidenced
+    MintsExactlyOne/AuthoritySpent guards would fabricate conditions the
+    source never states (PAS-11; the CU-104/CU-113 wording); (7) the
+    fee-adjusted constant-product bound (checkSwap :207-227): positivity of
+    all four reserves, clamped inputs inA/inB = max 0 (new - old) (:219-220),
+    (newA*feeDen - inA*feeNum)*(newB*feeDen - inB*feeNum) >=
+    feeDen*feeDen*oldA*oldB with feeNum = pdSwapFee, feeDen = 10000 (the
+    Uniswap Eq (11) the source cites, :222) - multiplication, subtraction,
+    max and if/then/else (PAS-15(5)/(11)); (8) output-datum continuity
+    datum == outputPoolDatum (:190, :236) - mustFindScriptDatum's
+    inline-or-hash resolution with error on absence (OnChainUtils.hs:56-63)
+    is a partial lookup (PAS-15(8)) plus record equality (PAS-15(11));
+    (9) the strict license fence after (licenseDeadline licenseInput
+    ppSwapperLicenseSymbol) (:237): the deadline is bsToInteger's
+    byte-accumulating decode (OnChainUtils.hs:79-97) of the single token
+    name under the swapper-license symbol in the licenseIndex-th input
+    (:204-205) - input-by-index through the redeemer's Integer payload
+    (PAS-15(6), PAS-13), value lookup (PAS-15(12)), byte decode; on this
+    surface the strict reading would spell StartsAfter (PAS-16's
+    helper-pinned boundary law), but the operand has no expressible form and
+    no deadline const is fabricated (PAS-21(3)); (10) hasNoInputFromBatcher
+    (:238, ConstantProductPool/Utils.hs:76-86) - the orderbook-V2 isolation
+    demand that no input carry an inline datum decoding to OrderDatum with
+    odScriptVersion == "MuesliSwap_AMM" - list scan (PAS-15(6)),
+    inline-datum decode (PAS-15(8)), bytes comparison (PAS-15(10)/(11)).
+
+    ApplyPool's nine implemented conjunctions (:382-390): output value
+    classification as above (:313); the batcher signature batcherPubKeyHash
+    elem signatories (:334-336, :383) - the signer is toPubKeyHash of the
+    redeemer's Address payload, and this surface carries redeemer operands
+    only through predicate checks (PAS-13) with SignedBy restricted to datum
+    fields or consts (PAS-08); relocating the batcher into a fabricated
+    PoolDatum field the source never reads is barred (PAS-21(3)); the
+    batcher-license fence, constructed as the swapper one above (:338-339,
+    :384); NFT identity and factory quantities (:314-315, :385-386); the LP
+    mint quantity == totalDeltaLiquidity = pdTotalLiquidity output datum -
+    pdTotalLiquidity (:317, :326, :388) - value lookup and arithmetic;
+    untamperedDatum (:378-380, :390) - the coinA/coinB/swapFee field
+    equalities against the output datum; and applySuccess (:328-332,
+    :359-376) - the fold over userInputs/userOutputs (inputs that are
+    neither the pool's own input nor the batcher address, outputs that are
+    neither the pool output nor the batcher, :341-355), each order's value
+    and inline OrderDatum (:372-374) stepped by applyStep (:392-427) through
+    OrderStep Deposit/Withdraw/OneSideDeposit (BatchOrder/Types.hs:25-44,
+    wire 0/1/2) into validateDeposit (:441-530), validateWithdraw
+    (:540-610) and validateOneSideDeposit (:625-698), threading the
+    (amountA, amountB, totalLiquidity, liquidityShare) state quadruple to a
+    final equality with the output readings (:364-368); the
+    calculateDepositAmount divide min Just
+    (ConstantProductPool/Utils.hs:57-74). The per-step bodies add its
+    proportional rebalance with Maybe. The ADA batcher-fee/outputADA
+    adjustments (:483-490, :504-519), the proportional withdraw divides
+    (:582-584). One-side-deposit closed form: calculateSwapAmount +
+    getAmountOut over calSqrt Newton iteration (:678-680). calSqrt divide
+    go (ConstantProductPool/Utils.hs:33-46, :106-124). Receiver and
+    receiver-datum-hash gates (:520, :599, :685; validOutDatum
+    ConstantProductPool/Utils.hs:126-130) and the minimum floors (:523, :602, :691) - loops and
+    recursion (PAS-15(6)/(7)), order-datum decode and variant dispatch
+    (PAS-15(3)/(8)/(10)), address comparisons and every arithmetical step
+    are below the surface.
+
+    Datum ABI uncarried: PoolDatum is not declared - coinA/coinB are
+    asset-class pairs and the evidenced datum field types are PaymentKeyHash
+    and Integer only (PAS-04/PAS-15(10)); totalLiquidity/swapFee feed only
+    the inexpressible continuity and arithmetic legs; no field would be
+    consumed by any expressible guard (the only expressible guard consumes
+    no datum), so per the CU-016/CU-110 convention no datum record is
+    declared. The datum unsafeFromBuiltinData PoolDatum (OnChain.hs:121)
+    from rawDatum. The source decode-reject of missing or malformed datums
+    is not carried. The
+    order datum OrderDatum (BatchOrder/Types.hs:46-55 - sender/receiver
+    Addresses, a Maybe DatumHash, the OrderStep variant, the pool NFT
+    TokenName and the ByteString scriptVersion) has no declarable form and
+    feeds only dropped legs. The compile-time poolParams (mkNFTSymbol,
+    mkLiquiditySymbol, mkFactoryCoin, mkBatcherLicenseSymbol,
+    mkSwapperLicenseSymbol, OnChain.hs:97-103) feed only inexpressible legs -
+    nothing is fabricated (PAS-21(3); the CU-110 fee_den precedent).
+
+    Redeemer ABI: exact wire match - the source pins ApplyPool 0 and
+    DirectSwap 1. The makeIsDataIndexed ApplyPool DirectSwap (ConstantProductPool/Types.hs:41-51,
+    makeIsDataIndexed) and the declared order
+    binds ApplyPool to Constr 0 and DirectSwap to Constr 1: no shift. The
+    payloads apBatcherAddress/apLicenseIndex/dsLicenseIndex have no
+    constructor-payload form (PAS-15(3); PAS-13) - the batcher-signature and
+    license-index legs die with them. Assert/error strings are dropped (no
+    reject channel, PAS-07).
+
+    Posture: both branches are load-bearing - DirectSwap authorizes reserve
+    movement, ApplyPool authorizes batched user deposits, withdrawals and
+    one-side deposits with LP mint and burn - so documented fail-open
+    (PAS-19(c)) is barred; each branch fails closed per PAS-19(b) with the
+    CU-106/CU-103 mechanism (the review-endorsed accepted line, w4-r1
+    CU-103-pascard review class 3, followed by the W7 CU-114/CU-062
+    siblings): it requires the signature of the 56-zero const nobody
+    (PAS-21(3) instantiation placeholder, not a source value), which no real
+    key satisfies. The source pins no literal key hash (its batcher signer
+    is a per-tx redeemer payload); the numeric literals it pins (feeDen =
+    10000 :224, the quantity-1 factory checks :231-232, :386-387) feed only
+    inexpressible value legs; none is added beyond the placeholder.
+
+    Net acceptance relation against the source: strictly stronger. The
+    artifact accepts nothing - every well-formed redeemer lands on a
+    fail-closed branch or matches no branch - while the source accepts
+    correctly licensed, correctly signed and correctly priced swaps and
+    batched order applications; source-rejected transactions are rejected
+    here too, so no class is loosened. The disclosed cost is the pool's
+    entire liveness: direct swaps and batched deposits/withdrawals are
+    unreachable on this artifact.
+
+    Source quirks recorded, not repaired: (a) validateDirectSwap's docstring
+    (:125-136) numbers its ten demands in a different order than the
+    implemented conjunction (:229-238) - the same ten checks appear (the
+    docstring's "8. All value being used as input for swapping must come
+    from orderbook V2" is implemented as conjunction 10,
+    hasNoInputFromBatcher); the implemented conjunction is ground truth and
+    is what is recorded above. (b) The hand-written PoolDatum Eq
+    (ConstantProductPool/Types.hs:34-40) compares only coinA/coinB/totalLiquidity and omits
+    pdSwapFee, so DirectSwap's datum-continuity leg (:236) does not pin the
+    fee while ApplyPool's untamperedDatum (:380) checks it explicitly; both
+    legs are inexpressible here and the asymmetry is recorded. (c)
+    Imported-but-unused helpers are plumbing, not policy: fromJust (:15),
+    calSqrt (:53) and hasSwapperLicense (:56) are never called in this file.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): both arms are value-proven vacuous: the compiled form rejects every source-shaped input, including correctly licensed and priced swaps and batched order applications the source accepts (r27 battery CU-128.prefail accept rows mismatch), because the whole per-branch policy - value algebra, the fee-adjusted constant-product bound, datum continuity, the license fences and the order fold (OnChain.hs:229-390) - is inexpressible. The honest guards above spell those source checks (ApplyPool first, DirectSwap second, in source arm order), but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-128.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-128.json (refusal, rows [], runner reports CLAIM-VERIFIED).
+*)
+program MuesliswapPoolContracts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(BatcherOrdersConserveValueAndMintLiquidityDelta(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(FeeAdjustedConstantProductBoundHoldsWithLicensedSwapper(ctx.TxInfo));
+      accept;
+  end;
+end.

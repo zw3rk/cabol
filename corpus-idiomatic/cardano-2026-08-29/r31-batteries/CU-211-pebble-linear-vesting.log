@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-02/CU-211-pebble-linear-vesting.json
+unit: CU-211-pebble-linear-vesting  corpus-row: CC-0211
+oracle: {"repo": "HarmonicLabs/pebble", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "path": "examples/linear-vesting/src/index.pebble", "note": "spend vesting (index.pebble): beneficiary signature (:45) plus start fence (:48-52) as requires; amount/continuation legs unspellable, policy fails closed (0b); converted form refuses instead of shipping the reject-all path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 134, column 141-line 134, column 165: unknown function `VestingScheduleContinues`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

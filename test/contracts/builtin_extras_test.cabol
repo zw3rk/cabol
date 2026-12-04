@@ -1,0 +1,88 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BUILTIN-EXTRAS-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Smoke test for the V3-era CALL builtins:
+      *
+      *   cons-bytestring          (Integer, ByteString)              → ByteString
+      *   xor-bytestring           (Bool, ByteString, ByteString)     → ByteString
+      *   integer-to-bytestring    (Bool, Integer, Integer)           → ByteString
+      *   bytestring-to-integer    (Bool, ByteString)                 → Integer
+      *
+      * Bool flags are passed as TRUE / FALSE literals — added to the
+      * operand grammar in the 2026-05-19 round so CABOL can drive
+      * builtins that take a Bool argument at the UPLC layer.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      * Cons round-trip: byte 65 ('A') prepended to "BCD" → "ABCD".
+       01 WS-PREFIX     PIC 9(3) VALUE 65.
+       01 WS-TAIL       PIC X(3) VALUE "BCD".
+       01 WS-EXPECTED   PIC X(4) VALUE "ABCD".
+       01 WS-RESULT     PIC X(4) VALUE SPACES.
+      *
+      * XOR self-inverse: (A XOR B) XOR B = A.
+       01 WS-A          PIC X(2) VALUE "AB".
+       01 WS-B          PIC X(2) VALUE "CD".
+       01 WS-XOR-AB     PIC X(2) VALUE SPACES.
+       01 WS-XOR-RT     PIC X(2) VALUE SPACES.
+      *
+      * Integer↔ByteString round-trip via big-endian 4-byte encoding.
+       01 WS-VALUE      PIC 9(6) VALUE 12345.
+       01 WS-ENCODED    PIC X(4) VALUE SPACES.
+       01 WS-DECODED    PIC 9(6) VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 D-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 D-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 D-DATUM.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    1. cons-bytestring.
+           CALL "cons-bytestring"
+              USING WS-PREFIX WS-TAIL
+              RETURNING WS-RESULT.
+           IF WS-RESULT IS NOT EQUAL TO WS-EXPECTED
+              REJECT BECAUSE "cons-bytestring produced wrong result"
+           END-IF.
+      *
+      *    2. xor-bytestring round-trip (FALSE = don't extend-to-left,
+      *       since A and B are the same length).
+           CALL "xor-bytestring"
+              USING FALSE WS-A WS-B
+              RETURNING WS-XOR-AB.
+           CALL "xor-bytestring"
+              USING FALSE WS-XOR-AB WS-B
+              RETURNING WS-XOR-RT.
+           IF WS-XOR-RT IS NOT EQUAL TO WS-A
+              REJECT BECAUSE "xor-bytestring round-trip failed"
+           END-IF.
+      *
+      *    3. integer-to-bytestring + bytestring-to-integer round-trip
+      *       (TRUE = big-endian; width = 4 bytes).
+           CALL "integer-to-bytestring"
+              USING TRUE 4 WS-VALUE
+              RETURNING WS-ENCODED.
+           CALL "bytestring-to-integer"
+              USING TRUE WS-ENCODED
+              RETURNING WS-DECODED.
+           IF WS-DECODED IS NOT EQUAL TO WS-VALUE
+              REJECT BECAUSE "integer-bytestring round-trip failed"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT BUILTIN-EXTRAS-TEST.

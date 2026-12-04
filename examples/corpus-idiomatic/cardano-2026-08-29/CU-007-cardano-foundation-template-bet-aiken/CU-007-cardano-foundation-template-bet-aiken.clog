@@ -1,0 +1,131 @@
+% unit-id: CU-007-cardano-foundation-template-bet-aiken
+% corpus-row: CC-0007
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: bet/onchain/aiken/validators/bet.ak
+% source-sha256: fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-007-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Two-player oracle-resolved bet (source bet.ak:15-18): mint = CREATE, where
+% player1 stakes and the minted token is the bet's identity; spend then drives
+% JOIN (player2 matches the stake into a continuing script UTxO) and
+% ANNOUNCE_WINNER (oracle settles strictly after expiration). Any other script
+% purpose fails (source else(_) -> fail, bet.ak:149-151); here that is the
+% ordinary clause failure of the spending_script head (LD-D1).
+%
+% Datum: BetDatum[player1, player2, oracle, expiration] (bet.ak:20-27),
+% carried by bet_datum_v1 as bet_datum/4 in source field order. player2 uses
+% an empty-bytes "" sentinel for "no opponent yet" (bet.ak:22-24); a
+% bytestring literal in a VerificationKeyHash position has no locked spelling
+% (FAM-2/LD-D4), so both the sentinel test and its negation are inexpressible
+% (CU-005 precedent).
+%
+% Redeemer: Action JOIN = Constr 0 (no fields), ANNOUNCE_WINNER[winner] =
+% Constr 1 (declaration order, bet.ak:29-32). The legs are discriminated by
+% the FC05/FC06 tag idiom (CLG-08, CLG-09) over tx_redeemer_constr;
+% pending-route on the locked surface (CLG-15).
+%
+% CREATE (mint arm, bet.ak:38-61) is unrepresentable: the minting purpose has
+% no attested constructor in the locked head schema (a would-be
+% minting_script/1), mirroring CU-005/CU-084. All six of its checks are
+% recorded gaps, never silent drops: the single output to the script address
+% (bet.ak:41-47), the inline BetDatum decode (bet.ak:51-52), the player1
+% signature (bet.ak:55), the player2 == "" sentinel (bet.ak:56), the
+% oracle != player1 disequality (bet.ak:58), and valid_before expiration
+% (bet.ak:59).
+%
+% JOIN (bet.ak:79-119) takes the CLG-17(b) fail-closed posture, the CU-021
+% GUESS / CU-017 RecipientDeposit pattern: every condition it carries is
+% inexpressible - the current player2 == "" sentinel (bet.ak:106), the
+% bet-token identity in the input value (policies of the value, bet.ak:82-86;
+% value/mint fields are unexposed), the joining player's signature (read from
+% the NEW continuing output's datum, bet.ak:101-104; no output-shape relation
+% reaches it), unchanged oracle/player1/expiration (new datum unreachable,
+% bet.ak:109-110,116), joining_player != player1 and != oracle (disequality
+% unattested and unreachable, bet.ak:112-113), the exact lovelace doubling
+% (no lovelace-of relation, bet.ak:115), and valid_before (no upper-bound
+% validity relation; the CLG-16 mirror reading has no spelling). A tag-only
+% JOIN clause would accept an unconstrained spend of the pot - the source's
+% continuing-output and doubling checks are precisely what is missing -
+% authorizing an unverified fund transfer, so join_tag/1 is kept and no
+% clause selects it: the leg always rejects (no solution rejects, LD-D1).
+%
+% ANNOUNCE_WINNER (bet.ak:125-145) carries the expressible subset. The
+% head's just(bet_datum/4) requires the present, well-formed spent datum
+% (source expect Some, bet.ak:126). key_signed(extra_signatories, oracle) is
+% the imported tx_signer/2 relation (CLG-06, bet.ak:140). The time fence is
+% cocktail/vodka_validity_range.valid_after(expiration), STRICT on the
+% effective lower bound under the sidan-lab/vodka 0.1.23 pin
+% (bet/onchain/aiken/aiken.toml); tx_validity_start/2 yields the closed
+% bound (LD-D1), so the faithful comparison is From > Expiration, as
+% accepted in CU-041 and CU-021 (bet.ak:141-143). Inexpressible, recorded:
+% exactly one output (bet.ak:130), winner in {player1, player2} (winner
+% rides in the redeemer payload - redeemer-payload gap, CLG-15;
+% bet.ak:133-136), player2 != "" (negated sentinel, bet.ak:137), payout
+% datum == NoDatum (bet.ak:138), and payout address ==
+% from_verification_key(winner) (bet.ak:139).
+%
+% Net acceptance relation (CLG-17): neither weaker nor stronger than the
+% source overall - the ANNOUNCE leg is strictly wider (it accepts
+% oracle-signed, strictly-post-expiry tag-1 spends regardless of payout
+% routing, winner identity, or whether the bet was ever joined), while the
+% JOIN leg always rejects and the CREATE leg is unrepresentable, both
+% strictly narrower than the source.
+%
+% Skeleton notes (CLG-02): the validator has no free parameters - policy_id
+% is the validator's own minting hash and spent_output_ref the context's
+% output reference - so no CLG-19.3 relocation applies. traversal_bound is
+% declared because the ANNOUNCE clause enumerates signatories (CLG-13).
+% Locked-form artifact: accepted-pending-route per A6 (the locked fixture
+% itself fails today's check route; HARNESS.md baseline 2026-09-22).
+
+:- module(cu007_cardano_foundation_template_bet_aiken, [bet_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(bet_datum_v1).
+
+:- plutus(v3).
+:- export_validator(bet_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts for both Action constructors in source declaration order:
+% JOIN = Constr 0, ANNOUNCE_WINNER = Constr 1. join_tag/1 is kept for the
+% fail-closed JOIN leg - no clause selects it (CU-021 guess_tag precedent).
+% Tag tests consume a tag: in and semidet; the selector produces the
+% redeemer's constructor tag: out and semidet (LD-D3).
+:- predicate(join_tag/1).
+:- argument(join_tag/1, 1, integer, in).
+:- determinism(join_tag/1, semidet).
+:- predicate(announce_tag/1).
+:- argument(announce_tag/1, 1, integer, in).
+:- determinism(announce_tag/1, semidet).
+:- predicate(selected_announce/1).
+:- argument(selected_announce/1, 1, integer, out).
+:- determinism(selected_announce/1, semidet).
+
+join_tag(0).
+announce_tag(1).
+
+selected_announce(Action) :-
+    tx_redeemer_constr(Action),
+    announce_tag(Action).
+
+% ANNOUNCE_WINNER - the oracle settles strictly after expiration
+% (bet.ak:125-145). The head exposes the complete outer V3 path used by
+% this validator; the winner payload and player1/player2 have no expressible
+% check here and stay named schema-checked ignores (CLG-04, CLG-05).
+bet_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(bet_datum(_Player1, _Player2, Oracle, Expiration))))
+) :-
+    selected_announce(Action),
+    tx_signer(TxInfo, Oracle),
+    tx_validity_start(TxInfo, From),
+    From > Expiration.

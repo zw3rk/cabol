@@ -1,0 +1,41 @@
+{
+ "unit": "CU-174-marlowe-example-escrow-with-collateral",
+ "corpus_row": "CC-0174",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.pascard",
+ "artifact_sha256": "4fbe853f95557b09d50021f67885ba01f914688e660aca0efc9576699af4adee",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/escrow-with-collateral.yaml",
+  "note": "sha256 verified 4d704e58 vs SOURCE.md; deposit/choice/timeout legs yaml:38-149"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-seller-collateral-valid",
+   "expect": "accept",
+   "why": "source accepts: seller posts 10000000 collateral into SellerRoleToken inside fence 1929587625000 (yaml:40-49); artifact arm0 accepts (seller sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1900000000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, B #73737373737373737373737373737373737373737373737373737373, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  },
+  {
+   "name": "reject-seller-collateral-past-fence",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects past timeout 1929587625000 (past-timeout close takes over: Reduced ReduceNoWarning ReduceNoPayment, Semantics.hs:620-630); artifact arm0 has no fence and accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000000000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, B #73737373737373737373737373737373737373737373737373737373, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  },
+  {
+   "name": "reject-close-past-all-fences",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects EverythingIsAlright past fences 2024195625000/2055731625000 (yaml:73-81, :111-118); artifact arm3 (buyer sig + 50M to seller) accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2100000000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, B #73737373737373737373737373737373737373737373737373737373, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  },
+  {
+   "name": "reject-seller-arm-nosig",
+   "expect": "reject",
+   "why": "source rejects: seller-owned deposit without seller role (yaml:42-44); artifact rejects: SignedBy(seller) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1900000000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, B #73737373737373737373737373737373737373737373737373737373, B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

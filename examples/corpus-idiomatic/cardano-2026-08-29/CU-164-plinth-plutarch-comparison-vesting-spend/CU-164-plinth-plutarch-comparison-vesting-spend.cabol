@@ -1,0 +1,163 @@
+      * unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
+      * corpus-row: CC-0164
+      * source-repo: seungheonoh/plinth-plutarch-comparison
+      * source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+      * source-path: src/Vesting/Contracts/Vesting.hs
+      * source-sha256: ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5
+      * license: BSD-3-Clause
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-164-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Plinth-Plutarch comparison
+      * vesting validator (src/Vesting/Contracts/Vesting.hs,
+      * mkVestingValidator, spending purpose): a linear vesting
+      * schedule over one contract UTxO. The beneficiary signs a
+      * Release claim whose declared lovelace must equal
+      * vested(txEarliest) - released, the beneficiary's net ADA
+      * gain must equal declared - fee, and a partial release must
+      * continue the contract in exactly one output restating the
+      * inline datum unchanged (Vesting.hs 199, 239-247).
+      * Variant record (W1-selection.md row 12): the repo's Plinth
+      * twin src/Vesting/Contracts/VestingPlinth.hs (same commit) is
+      * the unselected variant; this artifact translates only the
+      * row-pinned Plutarch source Vesting.hs.
+      *
+      * Wire shapes are pinned by the source's own derives and
+      * test builders (src/Vesting/Types/VestingState.hs 24-45 and
+      * 49-78, same repo and commit, verified in the lane record;
+      * test/Vesting/Test/Vesting.hs 64-71, 118-120): datum =
+      * Constr 0 [beneficiary pkh, startTimestamp, duration,
+      * amount (integers)], redeemer = Release = Constr 0 [amount
+      * (integer)]; the contract continuation output carries the
+      * datum inline (Test/Vesting.hs 127, 149).
+      *
+      * Expressed policy, in source order: the spending datum must
+      * be present (PDJust, Vesting.hs 171, 250); the redeemer
+      * must be the Release constructor tag 0 (pmatch, 209); the
+      * beneficiary must have signed (pmustBeSignedBy gate, 199,
+      * 115-121).
+      *
+      * Capability gaps on the locked surface (per CBL-26, not
+      * silenced). The release accounting that authorizes the
+      * payout is inexpressible:
+      *   1. Own-input lookup and locked lovelace (pfindOwnInput
+      *      36-43; pgetLovelaceAmount 52-64, a first-entry /
+      *      first-token value read): contractAmount is never
+      *      formed here.
+      *   2. released = amount - contractAmount (213) and
+      *      releaseAmount = linearVesting - released (214-220;
+      *      formula 143-153): the linear formula is plain integer
+      *      arithmetic, but its comparison target declared ==
+      *      releaseAmount (241-242) depends on contractAmount, so
+      *      no COMPUTE is emitted - a dead computation would
+      *      misstate the policy as enforced.
+      *   3. Payment leg beneAdaOut == declared + beneAdaIn - fee
+      *      (243-246): ADA sums over outputs and inputs at the
+      *      beneficiary's payment credential (67-99) and the fee
+      *      read (212) have no value algebra on this surface.
+      *   4. Continuation leg (223-238): filtering outputs by the
+      *      contract address, the exactly-one count, the inline-
+      *      datum read-back (131-137), and whole-record datum
+      *      equality are all inexpressible (CBL-25).
+      *   5. txEarliestTime (211; pgetEarliestTime 123-129) maps a
+      *      non-finite validity lower bound to 0, where the
+      *      locked lower-bound view (CALL "tx-valid-from",
+      *      FC05 ref.cabol 70) rejects it; the source still
+      *      rejects nonzero claims on unbounded ranges through
+      *      the formula's zero arm (Test/Vesting.hs 656-657), so
+      *      the divergence is moot under this artifact's
+      *      fail-closed posture.
+      *
+      * Posture (CBL-28(b), fail-closed): after the expressed
+      * legs, accepting would let the beneficiary drain the whole
+      * contract UTxO with any declared amount at any time - the
+      * unverified state transition the source's accounting
+      * prevents - so the release path rejects. Net acceptance
+      * relation: strictly STRONGER than the source - the artifact
+      * accepts nothing where the source conditionally accepts
+      * compliant release claims; no input is accepted that the
+      * source would reject. Non-spending purposes reject at the
+      * TAG 1 boundary (LD-C3), realizing the source's purpose
+      * else -> perror (251); a Nothing datum rejects via
+      * IS OMITTED, realizing PDNothing -> perror (250).
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-164-VESTING.
+       AUTHOR. "W1-CU-164-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-RELEASE-WORK.
+          05 WS-DECLARED-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (scan; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (scan; gap)
+             03 FILLER         USAGE DATA. *> fee (gap)
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe VestingDatum = Nothing | Constr 0 [beneficiary pkh,
+      *   startTimestamp, duration, amount]
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 BENEFICIARY
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 START-TIMESTAMP USAGE POSIX-TIME.
+                04 DURATION       USAGE INTEGER.
+                04 AMOUNT         USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VESTING.
+      *
+      *    Expressed legs in source order (see banner): the
+      *    spending datum must be present; the redeemer must be
+      *    the Release constructor; the beneficiary must have
+      *    signed. The release accounting legs have no locked-
+      *    surface construct (banner, CBL-26) and are realized
+      *    fail-closed (CBL-28(b)): every release path rejects.
+      *
+           IF VESTING-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (WS-DECLARED-AMOUNT)
+                       VALIDATE SIGNATURE OF BENEFICIARY
+                           OF VESTING-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       REJECT BECAUSE
+                           "RELEASE ACCOUNTING NOT EXPRESSIBLE"
+                   WHEN OTHER
+                       REJECT BECAUSE "VESTING REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-164-VESTING.

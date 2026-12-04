@@ -1,0 +1,9 @@
+      * collision padding 1
+      * collision padding 2
+      * collision padding 3
+      * collision padding 4
+      * collision padding 5
+      * collision padding 6
+      * collision padding 7
+      * collision padding 8
+       01 COPY-FIELD PIC X(1).

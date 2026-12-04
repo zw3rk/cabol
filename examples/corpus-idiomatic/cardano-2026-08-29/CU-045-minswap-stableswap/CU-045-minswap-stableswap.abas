@@ -1,0 +1,185 @@
+' unit-id: CU-045-minswap-stableswap
+' corpus-row: CC-0045
+' source-repo: https://github.com/minswap/minswap-stableswap
+' source-commit: 0f093d57f158572437f7fb02b967672508867a19
+' source-path: validators/pool_validator.ak
+' source-sha256: 3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc
+' license: GPL-3.0-only
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0045-adabasic
+' reviewer: queued
+
+' Minswap StableSwap pool validator (minswap/minswap-stableswap,
+' validators/pool_validator.ak, spending). One parameterized
+' validator, validator(params: PoolParams) (:19-60), guards the
+' pool UTxO of a stableswap AMM: it asserts a Spending purpose
+' (:27), resolves the spent input by that purpose's own reference
+' (:28), and dispatches on a three-variant PoolRedeemer
+' (lib/stableswap/types.ak:52-56). The spent datum is a PoolDatum
+' (types.ak:45-50): balances (one integer per pool asset),
+' total_liquidity, amp, order_hash. The pool configuration lives
+' in the validator parameter PoolParams (types.ak:58-69):
+' nft_asset, lp_asset, license_symbol, admin_asset,
+' maximum_deadline_range, assets, multiples, fee, admin_fee,
+' fee_denominator.
+'
+' Owed policy, by redeemer:
+'
+' - ApplyPool (batched order application; :30-40, :63-256): the
+'   transaction touches the pool exactly once -- exactly one pool
+'   output at the pool's full address (:95-102) and exactly one
+'   input at its payment credential (:107-116). The pool output's
+'   datum is decoded inline or from the transaction datum map
+'   (:118-128). The pool NFT appears with quantity 1 in both pool
+'   values (:140-143), the pool value carries only minimum ADA,
+'   the NFT and the configured stable assets (check_pool_value,
+'   :1171-1189), and amp and order_hash are unchanged (:148-149).
+'   The input at the redeemer's license_index is the batcher
+'   (:151-154); it must carry exactly one license token under
+'   license_symbol whose token name, read as an integer
+'   (find_license_deadline, :1191-1198), is a deadline satisfying
+'   deadline >= validity upper bound and deadline <= validity
+'   lower bound + maximum_deadline_range (:156-165). The order
+'   inputs are the transaction inputs paid to a script credential
+'   equal to the datum's order_hash (:166-178), reordered by the
+'   redeemer's reversed input_indexes (:184-189); the user
+'   outputs are the outputs at neither the pool nor the batcher
+'   address (:190-197); the indexes must be unique and every
+'   list length must align (:199-209). apply_orders (:454-616)
+'   then walks the (order input, order output) pairs: each spent
+'   order datum decodes inline or from the datum map (:487-491),
+'   the receiver address, positive batcher_fee and output_ada,
+'   and the receiver datum hash coupling must hold (:492-514),
+'   and each OrderStep applies one stableswap transition --
+'   Exchange (:517-534, :810-918), Deposit (:535-551, :618-740),
+'   Withdraw (:552-563, :742-808), WithdrawImbalance (:564-580,
+'   :920-1043), WithdrawOneCoin (:581-598, :1045-1161) -- each
+'   computing new datum balances, value balances and liquidity
+'   with the get_d/get_y/get_y_d invariant math of
+'   lib/stableswap/pool_utils.ak under the configured multiples,
+'   fee, admin_fee and fee_denominator, each gated by its
+'   minimum/positivity guards (:518, :536, :553, :565, :582).
+'   Finally the observed output state must equal the calculated
+'   state and the mint must be exactly the LP delta (:240-255).
+'
+' - WithdrawAdminFee (:41-49, :259-352): exactly one script runs
+'   (dict.size(redeemers) == 1, :310); the pool NFT is preserved
+'   with quantity 1 in both pool values (:312-313); the pool
+'   value is well-formed (:315); the pool datum is unchanged
+'   (:317); after withdrawal the pool value equals the datum
+'   balances (:319). The withdrawable admin fee per asset is the
+'   pool value minus the datum balance (:324-329); the output at
+'   fee_to_index must receive exactly those amounts (:330-340);
+'   the input at admin_index must hold the admin asset with
+'   quantity 1 (:341-348); nothing is minted (:350).
+'
+' - UpdateAmpOrStakeCredential (:50-57, :355-452): exactly one
+'   script runs (:412); the pool NFT is preserved (:414-415); the
+'   pool value is well-formed (:417); only amp may change --
+'   balances, total_liquidity and order_hash are unchanged
+'   (:420-422) and the pool value balances are unchanged (:441);
+'   the input at admin_index holds the admin asset with quantity
+'   1 (:442-448); nothing is minted (:450).
+'
+' The expressible shell is the purpose boundary, the spent-datum
+' decode and the redeemer dispatch: the SPENDING CONTEXT line
+' enforces the source's Spend assertion (:27; a non-Spending
+' purpose rejects at the boundary), the typed DIM below mirrors
+' the entry decode of the spent PoolDatum (:21; a missing or
+' malformed datum rejects before any policy), and SELECT CASE
+' REDEEMER keeps the three-variant discrimination (:29-58).
+'
+' Every policy leg is inexpressible. There is no transaction (probe ABA-08-ctx-outputs.abas)
+' input, output or reference access, no find_input and no indexed
+' lookup (:28, :151-154, :184-189, :330, :341, :442; ABA-08,
+' ABA-13), no output inline-datum or datum-map read (:118-128,
+' :280-284, :386-390, :487-491), no address or credential
+' projection or comparison (:88-89, :107-116, :166-178,
+' :374-382), no value quantity, flatten or minted-value access
+' (:139-150, :210-225, :254, :348, :350, :448, :450), no
+' redeemer-map size test (:310, :412), no list
+' filter/map/zip/indexed-map/reduce/fold or length/uniqueness
+' checks (throughout; ABA-13), no Option destructuring
+' (:500-507), no token-name byte-array to integer read (:1197),
+' no whole-interval projection -- the license window reasons over both bounds as one interval object (:156-165); each fence direction alone spells (probe ABA-21-validity-end-fence.abas), and the lower-bound-only note below is superseded --
+' both bounds (:156-165) and only the effective lower bound is
+' exposed (ABA-08, ABA-20) -- and no integer arithmetic at all,
+' so the get_d/get_y/get_y_d stableswap invariant and every
+' balance delta are out of reach (ABA-20). The redeemer variants
+' carry the indices and lists the policy indexes by; redeemer
+' access here is bare SELECT CASE selection and no field of them
+' can be read (ABA-12, ABA-20).
+'
+' PoolParams cannot be carried either (string policy literals lack a sanctioned spelling, probe ABA-16-const-key.abas; key-hash and bytestring CONSTs spell, probes ABA-20-keyhash-eq.abas, ABA-16-const-bytes.abas): no
+' sanctioned constant-literal spelling (ABA-16, ABA-24), and
+' relocating the ten configuration fields into the mutable pool
+' datum would change the trust model -- the source pins them at
+' deployment while the spend datum is rewritten by every
+' ApplyPool transaction -- so no datum relocation exists (ABA-24)
+' and the parameter selection is a recorded gap (ABA-20).
+'
+' Posture: fail-closed (ABA-22 rung b) -- each leg that cannot be
+' expressed rejects rather than accept an unverified pool-state
+' transition, fee withdrawal, or parameter update.
+'
+' Net relation: this validator accepts nothing. The source
+' accepts a spending execution exactly when the selected
+' redeemer's continuity, licensing, order-application and fee
+' checks above all hold. Fail-closed rather than manufacture an
+' accept; this validator must not be deployed in the source's
+' place.
+'
+' Schema note: USES PoolDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base), named for the source's PoolDatum record
+' (lib/stableswap/types.ak:45-50) -- fields Balances,
+' TotalLiquidity, Amp, OrderHash.
+
+CONTRACT FamilyMinswapStableSwap
+TARGET PlutusV3
+USES PoolDatumV1
+
+VALIDATOR Pool
+    SPENDING CONTEXT Ctx
+    ' Decode the spent pool datum once; mirrors the source's typed
+    ' entry datum (datum: PoolDatum, pool_validator.ak:21). A
+    ' missing or malformed datum rejects here, in every action.
+    DIM PoolState AS PoolDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE ApplyPool
+            ' Batched order application (:30-40, :63-256): pool
+            ' UTxO continuity, pool NFT and value shape, the
+            ' batcher license window, per-order stableswap
+            ' transitions over the redeemer's indices, and the
+            ' final state/mint equality. Input, output, value,
+            ' mint, list and arithmetic access is missing (see
+            ' above), so the application cannot be verified.
+            REJECT "apply pool cannot be verified"
+        CASE WithdrawAdminFee
+            ' Admin fee withdrawal (:41-49, :259-352): single
+            ' script run, datum unchanged, pool value reduced
+            ' exactly to the datum balances, the output at the
+            ' redeemer's fee_to_index paid exactly the value-minus-
+            ' balance surplus, admin asset at admin_index, no
+            ' mint. The same missing machinery, so the withdrawal
+            ' cannot be verified.
+            REJECT "admin fee withdrawal cannot be verified"
+        CASE UpdateAmpOrStakeCredential
+            ' Amp/stake-credential update (:50-57, :355-452):
+            ' single script run, only amp may change, value
+            ' balances unchanged, admin asset at the redeemer's
+            ' admin_index, no mint. The same missing machinery,
+            ' so the update cannot be verified.
+            REJECT "amp or stake credential update cannot be verified"
+        CASE ELSE
+            ' The source's when is total over PoolRedeemer
+            ' (types.ak:52-56); any other shape fails the typed
+            ' redeemer decode before the body. CASE ELSE keeps
+            ' the surface's totality explicit (ABA-12).
+            REJECT "invalid pool redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,131 @@
+{
+  "name": "CABOL",
+  "scopeName": "source.cabol",
+  "fileTypes": ["cabol"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#divisions" },
+    { "include": "#statements" },
+    { "include": "#data-types" },
+    { "include": "#literals" },
+    { "include": "#keywords" },
+    { "include": "#identifiers" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.asterisk.cabol",
+          "match": "^\\s*\\*.*$"
+        }
+      ]
+    },
+    "divisions": {
+      "patterns": [
+        {
+          "name": "keyword.control.division.cabol",
+          "match": "\\b(IDENTIFICATION|ENVIRONMENT|DATA|PROCEDURE)\\s+DIVISION\\b"
+        },
+        {
+          "name": "keyword.control.section.cabol",
+          "match": "\\b(CONFIGURATION|WORKING-STORAGE|LINKAGE|LOCAL-STORAGE)\\s+SECTION\\b"
+        }
+      ]
+    },
+    "statements": {
+      "patterns": [
+        {
+          "name": "keyword.control.statement.cabol",
+          "match": "\\b(CONTRACT-ID|AUTHOR|VERSION|DATE-WRITTEN)\\b"
+        },
+        {
+          "name": "keyword.control.flow.cabol",
+          "match": "\\b(IF|THEN|ELSE|END-IF|PERFORM|VARYING|FROM|BY|UNTIL|END-PERFORM|EVALUATE|WHEN|END-EVALUATE|GOBACK|RETURNING)\\b"
+        },
+        {
+          "name": "keyword.operator.arithmetic.cabol",
+          "match": "\\b(MOVE|TO|ADD|SUBTRACT|MULTIPLY|DIVIDE|COMPUTE|GIVING)\\b"
+        },
+        {
+          "name": "keyword.control.copy.cabol",
+          "match": "\\b(COPY|REPLACING|BY)\\b"
+        },
+        {
+          "name": "keyword.control.io.cabol",
+          "match": "\\b(DISPLAY|ACCEPT)\\b"
+        },
+        {
+          "name": "keyword.control.contract.cabol",
+          "match": "\\b(REJECT|BECAUSE|VALIDATE|SIGNATURE|OF)\\b"
+        },
+        {
+          "name": "keyword.control.contract-end.cabol",
+          "match": "\\b(END\\s+CONTRACT)\\b"
+        }
+      ]
+    },
+    "data-types": {
+      "patterns": [
+        {
+          "name": "storage.type.numeric.cabol",
+          "match": "\\bPIC\\s+(S?9+(?:\\([0-9]+\\))?(?:V9+(?:\\([0-9]+\\))?)?)\\b"
+        },
+        {
+          "name": "storage.type.alphanumeric.cabol",
+          "match": "\\bPIC\\s+(X+(?:\\([0-9]+\\))?)\\b"
+        },
+        {
+          "name": "storage.type.data-level.cabol",
+          "match": "^\\s*(01|05|10|15|20|49|66|77|88)\\s+"
+        },
+        {
+          "name": "keyword.other.data.cabol",
+          "match": "\\b(OCCURS|TIMES|FILLER|VALUE|VALUES)\\b"
+        },
+        {
+          "name": "storage.type.blockchain.cabol",
+          "match": "\\b(PKH|POLICY-ID|TX-HASH|SCRIPT-HASH|ASSET-NAME|DATUM-HASH|LOVELACE|TOKEN-AMOUNT|TIMESTAMP|SLOT|EPOCH)\\b"
+        }
+      ]
+    },
+    "literals": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.cabol",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.cabol",
+              "match": "\"\""
+            }
+          ]
+        },
+        {
+          "name": "constant.numeric.cabol",
+          "match": "\\b[0-9]+(?:\\.[0-9]+)?\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.other.cabol",
+          "match": "\\b(IS|ARE|NOT|AND|OR|THAN|EQUAL|GREATER|LESS|ZERO|SPACE|SPACES|TRUE|FALSE)\\b"
+        },
+        {
+          "name": "support.function.builtin.cabol",
+          "match": "\\b(LENGTH|TRIM|UPPER-CASE|LOWER-CASE|REVERSE|CURRENT-DATE)\\b"
+        }
+      ]
+    },
+    "identifiers": {
+      "patterns": [
+        {
+          "name": "variable.other.cabol",
+          "match": "\\b[A-Z][A-Z0-9-]*\\b"
+        }
+      ]
+    }
+  }
+}

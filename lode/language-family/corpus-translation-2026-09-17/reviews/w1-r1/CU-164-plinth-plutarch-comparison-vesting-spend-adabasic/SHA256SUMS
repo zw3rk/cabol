@@ -1,0 +1,59 @@
+# SHA256SUMS — W1 senior review round 1, cell CU-164-plinth-plutarch-comparison-vesting-spend x adabasic
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh; mandate identity date 2026-09-22; review executed 2026-09-23
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 6697c680e
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Ledger files (coverage.jsonl, review-log.jsonl, units.jsonl, catalogue-map.jsonl, campaign.lock.json) were READ ONLY and are pinned
+# as read; integration may rewrite them after this review (expected drift).
+#
+# --- this dossier ---
+e9380ecf0e6f7856a024a229827d9be541982e4d5884567b0a803c3a0524561a  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-164-plinth-plutarch-comparison-vesting-spend-adabasic/REVIEW.md
+#
+# --- artifact under review and its unit companions (companions audited, credited as no proof) ---
+ad87a6b31ca76c9fdad2f39526a477f52fb48e717d5cbcfb7eefc7db6d048ef8  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.abas
+2e261bae08b1855f6723f4c1ddf58189929e8abf210147acc625e89d57500b33  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/SOURCE.md
+7035d44d9eb0520b525d7de21b73701a0d2f80f2752cc4d25a0773975e53c278  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/LIMITATIONS.md
+bf7626719b0a802471658fe40f65bf93a03b833c759e9b681d88ffeed5f45575  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/VERIFICATION.md
+# artifact sha256 == the ask's stated hash == coverage.jsonl artifact_sha256 (no post-gate drift)
+#
+# --- sibling artifacts of the same unit (read only for the O-4/O-5 cross-references; NOT scored here, each has its own reviewer) ---
+a3ddaf5f01eba100b53561c1ccddce160520cb9283bbc07f926b7b74c9f3fe1c  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.pascard
+499620e9fb2f54cddbd66aa097162164a615445fb459102f4b7596e5be89bb9e  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.cabol
+33701712f052df9669c5ff64ee91cdebd79e02fc4e17c7a1945af501aa270821  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.clog
+b0df67a710afd42746bec5b3521dba62c29f93d09c0aa19ab66e6c311f1fcfcc  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.karda
+#
+# --- precedent cells cited (adabasic) ---
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+ed4de418203a7129017b150501182592dde8dd21c0ec47d7eabaa8bb6472f59c  examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.abas
+# CU-017.abas hash == coverage.jsonl pilot row artifact_sha256 (accepted-pending-route, pilot round 2 ACCEPT) — precedent cell unmodified since acceptance
+#
+# --- locked surface / language authority ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+db1f7131522e5bed506d6d5d9f50784423cb6b16b917fd47d5142bb83d84eb51  lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.plan
+# test/family/locked_fc01/family_vesting_claim.abas == campaign.lock.json locked_fixture_digests pin 964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9 (fixture unmodified)
+#
+# --- tier-3 canonical example read for the ABA-06 REJECT citation (C13) ---
+ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc  examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas
+#
+# --- campaign registries and the W1 work-order generator (READ ONLY; O-1/O-2 evidence) ---
+9cd9d6338210a14db70c4844c82582f5518c5d0f279fa948142fdfba310900f8  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+46d719c8bf7661a9baf6063a926d75e1716309dc974ec9ba985fa0c6c7d152f0  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+cfa73eef3ec06ade6f48da9f2789949ce4d1277374fb03dfa29c1675d3b7abce  .zcode/workflow-drafts/w1-authoring.dwf.ts
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+#
+# --- corpus source of record (read + hashed only, never executed; absolute paths under campaign.lock.json corpus_root) ---
+ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/Vesting.hs
+9d1a79aad655becb80876f45f77982226974267664a8ef50a60c16752d15ec59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Types/VestingState.hs
+07857c7e06ec152f3532c2825c3f118eb10d8a8487bdc5152427e67bde2a6704  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/plinth-plutarch-paper-code.cabal
+d0d59f65e364a87bf55980e174fa305ffe984d45eac9674b683948f2a8ff8c16  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/manifest/contract-files.jsonl
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/manifest/contracts.jsonl
+# Vesting.hs sha256 ed3a77b0... == artifact header :6 == SOURCE.md:9 == units.jsonl/catalogue-map source_sha256 == manifest CF-0014086 sha256 == the ask's stated pin
+# VestingState.hs sha256 9d1a79aa... == the in-session hash quoted in LIMITATIONS.md (cabol section :32); sibling outside the row-pinned hash, disclosed
+# plinth-plutarch-paper-code.cabal:5 `license:       BSD-3-Clause` (no LICENSE file in the pinned snapshot; user promotion decision recorded in units.jsonl reason)

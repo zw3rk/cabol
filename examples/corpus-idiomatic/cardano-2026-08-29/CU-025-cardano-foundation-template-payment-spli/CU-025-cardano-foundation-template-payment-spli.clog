@@ -1,0 +1,96 @@
+% unit-id: CU-025-cardano-foundation-template-payment-spli
+% corpus-row: CC-0025
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: payment-splitter/onchain/aiken/validators/payment-splitter.ak
+% source-sha256: e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-025-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Payment splitter (source payment-splitter.ak, spend validator): a
+% parameterized spending validator split_payment(script_hashes:
+% List<VerificationKeyHash>) (source lines 23-29) pays an equal share of
+% whatever the spent UTxO holds to a fixed payee list baked in at
+% deployment, so each splitter group has its own script hash (source
+% lines 10-13); any payee can trigger settlement.
+%
+% Acceptance condition (source lines 96-99) is two conjuncts. (1) Closed
+% payee set: every distinct output payment credential is a payee, spelled
+% list.unique(output_credentials) - payees == [] (source lines 38-41),
+% which prevents skimming to outside addresses. (2) Equal split with fee
+% correction: per payee, their output lovelace total (filter outputs by
+% payment credential, sum lovelace_of, source lines 51-62) minus their
+% input total minus the fee when they fund the transaction
+% (payee_input_sum > 0 branch, source lines 64-84), and every payee's
+% corrected net equal to the first (list.head with option.or_else 0,
+% source lines 87-94).
+%
+% Both conjuncts are wholly inexpressible on the locked surface (CLG-15,
+% never silenced). The closed-set leg is a universal over output payment
+% credentials with a set-difference emptiness test: negation and
+% universals have no locked form, and no attested relation yields output
+% payment credentials. The equal-split leg: sum/3 over tx_output/2 is
+% attested only on the pre-lock surface (CLG-11 caveat, pending-route);
+% per-payee input sums by source credential and the fee have no attested
+% relation; the correction out - (in - fee) has no arithmetic
+% construction form (only ground comparisons are attested, CLG-07); the
+% payee_input_sum > 0 branch is if-then-else (excluded, CLG-08); and the
+% all-nets-equal test needs equality of computed values across the payee
+% set - no locked form.
+%
+% Posture (CLG-17(b), fail-closed reject-all): the whole policy is
+% inexpressible, and an unconstrained spending shell would accept exactly
+% the skims the closed-set rule exists to prevent, so the exported entry
+% split_payment/1 carries NO satisfying clause: zero solutions reject
+% every admissible context (LD-D1: no solution rejects; semidet holds
+% trivially). Net acceptance relation: strictly STRONGER than the source
+% - every spend the source conditionally accepts is rejected here, and
+% nothing the source rejects is accepted. The sibling cabol unit artifact
+% is likewise fail-closed; the pascard sibling is forced fail-open and
+% discloses it.
+%
+% Datum and redeemer are declared by the source but never consulted
+% (_datum: Option<Datum> with owner: VerificationKeyHash, source lines
+% 15-17, 25; _redeemer: Redeemer with message: ByteArray, source lines
+% 19-21, 26): both Nothing and Some datums pass in the source, so neither
+% gates this artifact and no decode is added. The source demands no
+% signature, deadline, or time fence (the tests' extra_signatories is
+% transaction construction, not policy, source lines 221-223, 330-332),
+% so tx_signer/2 is never called and NO traversal_bound/2 is declared -
+% an unused bound is a located error (LD-D2).
+%
+% Parameter treatment (CLG-19.3): the locked surface has no
+% validator-parameter construct for script_hashes. Datum relocation is
+% declined: it would tighten the source's accept-any-datum handling (a
+% just(...) head rejects datumless spends the source accepts) and a
+% variable-length payee list has no datum field form (CLG-15). Since both
+% of the parameter's policy consumers are gapped, it has no call site and
+% no deployment relation is declared (CU-019 factory_marker_policy
+% treatment); no hex literal is fabricated - the five-payee
+% instantiations in the source's own test blocks (source lines 226-233,
+% 335-342) stay source-side. Any other script purpose fails in the source
+% (else(_) -> fail, source lines 102-104); here every purpose,
+% spending included, rejects by the clauseless entry.
+
+:- module(cu025_cardano_foundation_template_payment_spli, [split_payment/1]).
+:- use_module(cardano_plutus_v3).
+% payment_splitter_datum_v1 carries the source Datum (owner:
+% VerificationKeyHash, source lines 15-17); the source never decodes its
+% spent datum (spend's _datum, source line 25), so no head pattern uses
+% it here.
+:- use_module(payment_splitter_datum_v1).
+
+:- plutus(v3).
+:- export_validator(split_payment/1).
+
+% No clause is given for split_payment/1 (CLG-17(b) reject-all): both
+% conjuncts of the source's acceptance condition are inexpressible, and
+% an unconstrained spending clause would accept any spend on this script.
+% With zero clauses the entry has no solution for any context, so every
+% spend rejects (LD-D1: no solution rejects). This locked-form artifact
+% is accepted-pending-route (A6): today's dune check route still speaks
+% the pre-lock surface (CLG-15 schema-module row).

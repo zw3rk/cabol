@@ -1,0 +1,132 @@
+/ unit-id: CU-233-julc-java-examples
+/ corpus-row: CC-0233
+/ source-repo: bloxbean/julc
+/ source-commit: 4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6
+/ source-path: julc-playground/src/main/resources/examples/VestingValidator.java
+/ source-sha256: 8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w6-cu-233-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ JuLC Java playground vesting example (the beneficiary signature
+/ gate), translated onto the locked Karda surface (locked FC01
+/ fixture layer: slash comments, q-shaped bindings, the
+/ spendingValidator/exportValidator pair). The pinned source is the
+/ julc-playground resource VestingValidator.java (sha256 8e95f696...
+/ 74fb5, hash-verified and read this session, never executed): a
+/ @SpendingValidator class (:3) declaring the datum record
+/ VestingDatum(PlutusData beneficiary, PlutusData deadline) (:5), a
+/ static helper isPastDeadline(BigInteger currentTime, BigInteger
+/ deadline) returning currentTime > deadline (:7-9), and the
+/ @Entrypoint validate(VestingDatum datum, PlutusData redeemer,
+/ ScriptContext ctx) (:11-16), which binds txInfo =
+/ ContextsLib.getTxInfo(ctx) (:13), reads pkh = datum.beneficiary()
+/ (:14) and returns ContextsLib.signedBy(txInfo, pkh) (:15); the
+/ redeemer parameter is ignored.
+
+/ The repo's own stdlib grounds the helpers: getTxInfo is
+/ ctx.txInfo() (julc-stdlib/src/main/java/com/bloxbean/cardano/
+/ julc/stdlib/lib/ContextsLib.java:39-41, read this session) and
+/ the single signedBy overload (:107-117) walks
+/ txInfo.signatories() (JulcList<PubKeyHash>, :63-65) admitting
+/ when Builtins.equalsByteString(sig.hash(), pkh) matches
+/ (:109-111) -- signatory-list membership. The repo's README
+/ vesting twin types the same record by role, record
+/ VestingDatum(PubKeyHash beneficiary, BigInteger deadline)
+/ (README.md:212), with signatories().contains(datum.beneficiary())
+/ as the signature check (README.md:219).
+
+/ Mapping. The @SpendingValidator purpose is stated by the call
+/ site of spendingValidator (LD-K3); the raw ctx decode (getTxInfo,
+/ :13) and the signatory walk (signedBy, :15) are boundary work the
+/ imported combinator owns -- the policy has no raw boundary
+/ operations (authority lines 896-898); the checked TxInfo view
+/ tx`signatories is the sanctioned spelling of the same field
+/ (fixture:4). The library's boolean walk is membership: `in`
+/ traverses the complete decoded signatory list with its runtime
+/ length and no numeric cap, validating every element before the
+/ result is used (authority lines 969-971). The entrypoint's bare
+/ boolean return is require -- one scalar Boolean, aborts on false,
+/ preserves statement order, returns ledger Unit on true (authority
+/ lines 936-940) -- and the admitted path is the trailing 1b
+/ (fixture:6). The source states no failure message; the guard
+/ adopts the locked fixture's message for the identical leg
+/ (require["unauthorized"; ...], fixture:4).
+
+/ Dead helper, no deadline leg. isPastDeadline (:7-9) is never
+/ referenced by the entrypoint -- dead code, not policy; the pinned
+/ file authorizes a spend by the beneficiary's signature alone, at
+/ any ledger time. The helper drops (the CU-231 posture for dead
+/ source utilities); nothing is inlined because nothing calls it.
+/ The deadline datum field is preserved in the datum module -- it
+/ is the source's own record shape (:5), decoded at the source's
+/ boundary by the typed entrypoint -- but constrains no guard, and
+/ none is added: adding a deadline guard would reject spends the
+/ source accepts. (For the record, the helper's own reading is
+/ strict -- currentTime > deadline, :8-9 -- the KRD-16 strict
+/ family; the point is moot with no live leg.) This cell
+/ deliberately carries no validity guard, unlike sibling vesting
+/ cells CU-041 and CU-112, whose source entrypoints do check the
+/ deadline.
+
+/ Datum module. VestingDatumV1 (the locked module form, resolved
+/ from the installed module set like the fixture's own import,
+/ fixture:2) declares VestingDatum as constrType tag 0 with ordered
+/ fields beneficiary: PlutusV3.PubKeyHash and deadline:
+/ PlutusV3.POSIXTime (authority lines 947-953) -- the source's own
+/ record name, field names, and field order (:5). The pinned fields
+/ are raw PlutusData; the module types them by role: beneficiary is
+/ consumed only as a key hash (passed to signedBy, :14-15), and
+/ deadline is a BigInteger time position (the helper compares it,
+/ :7-9), POSIXTime being the authority's arbitrary-precision
+/ integer time type. The typing seam is recorded, not silently
+/ smoothed: the example passes a PlutusData datum field to the
+/ byte[]-parameterized signedBy (ContextsLib.java:107 is the only
+/ overload); the stdlib's own comment (:103-106) fixes the intended
+/ semantics as byte-string-equality membership, the reading
+/ translated here. The redeemer is ignored (:12), so no redeemer
+/ carrier arises (KRD-15(4)); no validator parameter exists to
+/ relocate (KRD-19(3)) -- the key travels in the datum in the
+/ source itself.
+
+/ Net acceptance relation against the source: PARTIAL. Each accepts a
+/ spend iff the transaction is signed by the datum-carried beneficiary
+/ key, with an ignored redeemer and no other constraint -- except a
+/ non-integer deadline (bytes, Constr, List): the source's PlutusData
+/ fields carry no guard (StrictBoundaryGenerator.java:166) so the source
+/ accepts while the artifact's POSIXTime carrier typing rejects
+/ (disclosed wrong-reject, fail-closed). On malformed datum shapes both
+/ sides reject (source: the record decode at the typed entrypoint;
+/ artifact: the combinator's required-Just decode); on malformed
+/ signatory content the artifact is never more permissive -- membership
+/ validates every element (authority lines 969-971) -- while the
+/ source-side behavior there is the JuLC runtime's own decode concern,
+/ not pinned by the example. Claim: PARTIAL.
+
+imports:`PlutusV3`VestingDatumV1;
+
+/ Pure business logic receives checked TxInfo and VestingDatum
+/ values.
+vestingLogic:{[tx;datum]
+  / Signature gate (source: signedBy(txInfo, datum.beneficiary),
+  / :13-15; library: ContextsLib.java:107-117): the beneficiary's
+  / key hash must be among the transaction signatories. The source
+  / entrypoint states no deadline leg; isPastDeadline (:7-9) is
+  / dead there and adds no guard here.
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  vestingLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special
+/ meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

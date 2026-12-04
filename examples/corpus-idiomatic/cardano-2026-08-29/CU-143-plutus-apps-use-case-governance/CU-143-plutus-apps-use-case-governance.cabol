@@ -1,0 +1,838 @@
+      * unit-id: CU-143-plutus-apps-use-case-governance
+      * corpus-row: CC-0143
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/Governance.hs
+      * source-sha256: 82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-0143-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-143-GOVERNANCE.
+       AUTHOR. "W5-CU-0143-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+      * CABOL implementation of the plutus-apps governance
+      * contract (Governance.hs): "a basic governance contract"
+      * (19) where the contract mints tokens that represent
+      * voting rights, token holders propose changes and vote,
+      * and after the deadline the proposal is rejected or
+      * accepted (69-71). The on-chain subject is the
+      * state-machine validator (mkValidator 157-158 = the
+      * framework's SM.mkValidator over machine 151-154, built
+      * with NO thread token: mkStateMachine Nothing, 152, and
+      * isFinal _ = False, 154 - no state is final, so the S3
+      * whole-value tail never applies and every step takes the
+      * framework's S5 continuation check). The spent input's
+      * value is the machine's state value (plutus-contract
+      * StateMachine/OnChain.hs 118, 122-126; with smThreadToken
+      * = Nothing the thread-token check is the always-true
+      * pass-through, ThreadToken.hs 99), the datum is the
+      * GovState and the redeemer the GovInput (ValidatorTypes
+      * instance, OnChain.hs 98-100). The framework's S1 smCheck
+      * hook is the always-true default (OnChain.hs 94), so no
+      * extra policy leg arises from it. The module's forwarding
+      * minting policy (mph = Scripts.forwardingMintingPolicyHash,
+      * 223) is framework boilerplate that only forwards to this
+      * validator; every policy leg it gates is enforced inside
+      * this spending validation (the MINT arm's record, below),
+      * so the artifact's purpose is spending (A9) and
+      * non-spending invocations reject at the TAG 1 boundary
+      * decode (LD-C3; no SCRIPT-PURPOSE on the locked tagged
+      * LINKAGE, CBL-04; the CU-142/CU-145 forwarder posture).
+      *
+      * Datums and redeemers (unstableMakeIsData declaration
+      * order, 246-256). Law (73-75) is a newtype wrapped by
+      * unstableMakeIsData (247): Constr 0 [bytes]. Proposal
+      * (78-85): Constr 0 [newLaw Law, tokenName, votingDeadline]
+      * - tokenName is a ledger TokenName and votingDeadline a
+      * POSIXTime, both transparent raw encodings at this pin
+      * (deriving newtype ToData: plutus-ledger-api V1/Value.hs
+      * 154-170 TokenName, V1/Time.hs 62-68 POSIXTime, read in
+      * the vendored dependency plutus @ c3077e3665ff). Voting
+      * (89-94): Constr 0 [proposal, votes] where votes is an
+      * AssocMap TokenName Bool (a Data map; opaque below).
+      * Spending datum payload = GovState (96-102):
+      *   Constr 0 [law Law, mph MintingPolicyHash,
+      *             voting Maybe Voting]
+      * where Just = Constr 0 [Voting] / Nothing = Constr 1 []
+      * (PHASE8 wire facts). mph: the datum's MintingPolicyHash
+      * is read as raw 28 bytes - the CU-142/CU-145 same-repo
+      * convention for this exact import (Plutus.Script.Utils.
+      * V2.Scripts, GameStateMachine.hs 58); the defining module
+      * (Plutus.V1.Ledger.Scripts) is not vendored in the corpus
+      * tree so its instance could not be read - under the
+      * wrapped alternative encoding the bytes reads error and
+      * the arm rejects (fail-closed either way, never unsound).
+      * Redeemer = GovInput (104-111):
+      *   Constr 0 MINT-TOKENS    [token-name list]
+      *   Constr 1 PROPOSE-CHANGE [owner Address, proposal]
+      *   Constr 2 ADD-VOTE       [owner Address, token-name,
+      *                            vote Bool]
+      *   Constr 3 FINISH-VOTING  []
+      *   Constr 4 CHECK          []
+      * (Bool: True = Constr 0 [] / False = Constr 1 [].)
+      * Addresses are full nested records (Constr 0 [credential,
+      * Maybe staking]; PubKeyCredential = Constr 0 [pkh],
+      * ScriptCredential = Constr 1 [sh]), bound opaque except in
+      * the token-delivery legs where the credential is
+      * dispatched (no address-typed field exists, CBL-25; the
+      * CU-135/CU-142/CU-145 opaque-Address note).
+      *
+      * Machine policy (transition 184-208). The Params parameter
+      * (baseTokenName, initialHolders, requiredVotes; 125-132,
+      * makeLift'd 246) gates the legs; only four (state, input)
+      * pairs step the machine, every other pair is Nothing (208)
+      * and rejects (OnChain.hs S6, 140):
+      *   (GovState{mph}, MintTokens tns) - matches ANY state,
+      *     voting open or closed (187; the record-wildcard
+      *     pattern constrains only mph): for each (holder, nm)
+      *     in zip initialHolders tns the tx must pay votingValue
+      *     mph nm = 1 of (mph, nm) to the holder (188-190,
+      *     mustPayToAddress; votingValue 174-177 with mpsSymbol
+      *     = the hash bytes), plus mustMintValue (noAdaValue
+      *     total) = an exact per-asset mint of 1 of each
+      *     redeemer token name under mph (191; noAdaValue strips
+      *     ada, so L9 equalities only, V2.hs 105-107 via
+      *     TxConstraints.hs 802-808 per-asset fold); the
+      *     continuation is the SAME state (State s stateValue,
+      *     191).
+      *   (law, mph, Nothing, ProposeChange owner proposal)
+      *     (193-195): the tx must pay 1 of (mph, proposal's
+      *     tokenName) to the owner (ownsVotingToken 179-181
+      *     applied at 194); the continuation opens voting:
+      *     Just (Voting proposal AssocMap.empty) (195).
+      *   (law, mph, Just (Voting p oldMap), AddVote owner tn
+      *     vote) (197-202): the tx must pay 1 of (mph, tn) to
+      *     the owner (200; the VOTER's token from the redeemer)
+      *     and mustValidateInTimeRange (lessThan (votingDeadline
+      *     p - 1)) (199); the continuation's votes map is insert
+      *     tn vote oldMap (198, 202; AssocMap.insert overwrites,
+      *     so no double-vote guard exists in the source).
+      *   (oldLaw, mph, Just (Voting p votes), FinishVoting)
+      *     (204-206): no constraints (mempty, 206); ayes = the
+      *     count of True values in the votes map (205, foldMap
+      *     Sum); the continuation keeps mph, resets voting to
+      *     Nothing, and sets the law to newLaw p iff ayes >=
+      *     requiredVotes else oldLaw (206).
+      *
+      * Framework tails (OnChain.hs mkValidator 114-141): S5 a
+      * non-final continuation output at the script restating the
+      * new state as its inline datum and locking at least the
+      * new value (132-139 with mustPayToTheScriptWithInlineDatum
+      * 137; V2.hs L1 63-74); S6 the undefined-transition reject
+      * (140); S1/S2 pass (94, ThreadToken.hs 99); S3/S4 never
+      * apply (isFinal always False, 154). Constraint semantics
+      * (plutus-tx-constraints OnChain/V2.hs at the pin): L9
+      * MustMintValue is an exact per-asset mint equality
+      * (105-107); La MustPayToAddress is valuePaidTo >= amount
+      * plus a vacuous datum restatement when no datum is stated
+      * (108-125, mdv = Nothing here); L3 MustValidateInTimeRange
+      * is containment: toPlutusInterval interval `contains`
+      * txInfoValidRange (82-84; Interval.hs contains 398-408, the
+      * second interval entirely contains the first - read in the
+      * vendored plutus @ c3077e3665ff).
+      * ValidityInterval.lessThan u is the open-high [-inf,u)
+      * half-open form (ValidityInterval.hs 78-82, the half-open
+      * note 56-61), lowered to an open Finite upper bound - hence
+      * the VOTE fence is "the validity range's effective upper
+      * bound is before deadline - 1": MOVE/SUBTRACT build the
+      * operand and the IS BEFORE spelling (CU-145 Pay-arm /
+      * CU-008 idiom); both verbs read only the bound they check
+      * and honor its closure boolean, and an infinite bound on
+      * the read side errors the verb (reject) where the source's
+      * containment also rejects (the CU-089 forced-tightening
+      * note).
+      *
+      * Expressibility basis (accepted CU-142/CU-145 W4 rulings):
+      * the shipped V3 ScriptContext probe CALL table
+      * (src/cps/transform.ml dispatch table, read at HEAD
+      * 3555-3658) is the expressible catalogue; the probes used
+      * here - censuses, mint equality, per-(policy,name) value
+      * reads, per-pkh payment reads (PubKeyCredential outputs
+      * only; transform_v3_helpers.ml 994-1011), continuation
+      * datum field reads (FIRST output at the script), and the
+      * data-constr-tag / data-constr-field-{int,bytes,data} /
+      * data-equals destructuring family (transform.ml
+      * 2893-3027) - match the CU-142/CU-145 leg spellings. The
+      * state-machine continuations here carry the SAME
+      * constructor with changed payloads, so unlike CU-142's
+      * continuation-tag gap the payload fields are checkable
+      * field-wise via the destructuring probes.
+      *
+      * Params disposition (CBL-30(3); CU-145 convention). All
+      * three params have consumers only inside gapped legs, so
+      * none is relocated and no placeholder is declared (a
+      * placeholder needs an expressible consumer - the CU-145
+      * mspRequiredSigs law; the CU-060 pyth_id convention):
+      * baseTokenName (126-127) feeds only the off-chain
+      * mkTokenName generation (171-172, 225); initialHolders
+      * (128-129) feeds only the MINT zip payments (gapped,
+      * below); requiredVotes (130-131) feeds only the FINISH
+      * threshold (gapped, below). WS-OWN-HASH is this
+      * validator's own script hash: a spending validator has no
+      * self-hash binding, so the CU-084/CU-040 disclosed-
+      * placeholder spelling (VALUE SPACES defers initialization
+      * because the compiler rejects a VALUE literal narrower
+      * than the PIC width) defers to deployment; if unresolved,
+      * the censuses read 0 and every arm rejects.
+      *
+      * Keyed fail-closed legs (CBL-28(b)), each after the arm's
+      * full expressible prefix:
+      *   MINT - (a) the L9 per-asset mint equalities run over
+      *     the redeemer's token-name list: a runtime Data list
+      *     has no length, element or construction primitive
+      *     (CBL-25; the CU-145 datum-borne list-scan gap), and
+      *     the total-mint value is exactly the per-asset
+      *     equalities' conjunction, so nothing weaker is
+      *     spelled; (b) the zip(initialHolders, tns) payments
+      *     pair a (gapped, undeclared) params holder table with
+      *     the same redeemer list, and mustPayToAddress has no
+      *     probe for a runtime arbitrary Address (value-paid-
+      *     to-pubkey matches PubKeyCredential only).
+      *   PROPOSE - the continuation's empty votes map (195,
+      *     AssocMap.empty): no probe asserts a map's emptiness
+      *     (the CU-137 map-decomposition gap class). The Just
+      *     tag and the proposal payload ARE checked.
+      *   VOTE - the continuation's votes map = insert vote
+      *     oldMap (198, 202): no map read, write or
+      *     construction primitive (the CU-137 map gap); the
+      *     redeemer's vote Bool and token name are bound for
+      *     the arm's shape, and their consuming legs are this
+      *     gap.
+      *   FINISH - ayes = foldMap Sum over the votes map (205;
+      *     no map scan), requiredVotes rides on it (206), and
+      *     the conditional law update (206: newLaw p vs oldLaw)
+      *     turns on that comparison, so the continuation's law
+      *     field is uncheckable - the mph and voting-reset
+      *     checks ARE decision-exact.
+      *
+      * Recorded strengthenings / narrowings (CBL-26, disclosed,
+      * none silent):
+      *   - The == 1 input census scopes the sum probes to a
+      *     single state UTxO where the source reads findOwnInput
+      *     per validation (OnChain.hs 118; the CU-040/CU-142/
+      *     CU-145 census note).
+      *   - read-output-datum-field-* reads the FIRST output at
+      *     the script; the source's S5 own-output check accepts
+      *     the restatement at any output to the own address
+      *     (V2.hs 63-74 with OnChain.hs 137-138).
+      *   - Token delivery is expressed for PubKeyCredential
+      *     owners/voters via the pkh probe and ignores the
+      *     staking credential, where the source's valuePaidTo
+      *     matches the full address (V2.hs 124); Script-
+      *     Credential recipients reject (a recorded
+      *     strengthening; the source pays any stated address,
+      *     181).
+      *   - The MINT arm's continuation equality checks all three
+      *     fields of the unchanged state, which is decision-
+      *     exact (State s, 191); no weaker whole-datum form is
+      *     claimed.
+      *
+      * Surface compositions flagged for review: EVALUATE MATCHING
+      * nested inside WHEN branches on the OPTIONAL datum and its
+      * Just payload, each Constr binding exactly its
+      * constructor's field count, with the redeemer dispatches
+      * hoisted into PERFORM'd paragraphs under the WHEN arms;
+      * data-constr-tag on a
+      * probe-returned Data value
+      * (read-output-datum-field-data feeding data-constr-tag for
+      * the Just/Nothing resets - CU-142 recorded the whole-datum
+      * gap while the field-level tag read is this cell's
+      * composition); chained data-constr-field-data drills (the
+      * CU-088 chaining shape) and data-constr-field-{bytes,int}
+      * on EVALUATE MATCHING bind targets; USAGE DATA bind targets
+      * for the Law/Proposal/Voting/map/list/Address/Bool
+      * payloads; a nominal PIC X(64) width for arbitrary token
+      * names (the bind unwrap keeps the full bytestring; the PIC
+      * selects the unwrap only - the CU-142 guess idiom,
+      * transform semantics at the base pin); VALIDATE TIME-RANGE
+      * IS BEFORE on a WORKING-STORAGE operand (the CU-145
+      * Pay-arm idiom).
+      *
+      * Net acceptance relation (CBL-28): every arm enforces its
+      * full expressible prefix decision-for-decision and then
+      * rejects on the keyed gaps, so the artifact accepts
+      * nothing where the source conditionally accepts -
+      * strictly stronger. Non-spending purposes reject at the
+      * TAG 1 boundary decode (LD-C3; no SCRIPT-PURPOSE on the
+      * locked tagged LINKAGE, CBL-04; purpose recorded above).
+      *
+      * Off-chain scope dropped per the campaign's on-chain
+      * subject rule, disclosed not silenced: the endpoint schema
+      * (120-122), the new-law/add-vote contract loop (211-226),
+      * proposalContract's propose/await/finish driver (229-244),
+      * the state-machine client (167-168), mkTokenName (171-172),
+      * getLaw (113-114), GovError and its prisms (134-146), and
+      * covIdx (258-262, coverage instrumentation) are wallet
+      * driver / tooling code with no on-chain form.
+      *
+      * Locked-form artifact: accepted-pending-route per A6 -
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran no
+      * builds, parsers, or compilers - the controller verifies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    WS-OWN-HASH is this validator's own script hash: the
+      *    deployer substitutes the 28-byte hash for the FC04-
+      *    style TO_BE_FILLED_BY_COMPILER placeholder at
+      *    deployment (CBL-30(3); banner note).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040/CU-135 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-SCRATCH.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Deadline scratch: the in-flight proposal's deadline
+      *    (field 2 of Proposal, POSIX ms) and the VOTE fence
+      *    operand deadline - 1 (199).
+       01 WS-DEADLINE.
+          05 WS-P-DEADLINE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VOTE-BY         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05 pattern). WS-LAW binds the
+      *    Law constructor Data, WS-MPH the 28-byte policy hash
+      *    (banner encoding note), WS-VOTING the whole Maybe,
+      *    WS-VOTING-P the opened Voting constructor, and
+      *    WS-PROPOSAL/WS-VOTES its payload (the votes map
+      *    opaque Data; no map probe exists, CBL-25 - banner).
+       01 WS-BIND-STATE.
+          05 WS-LAW             USAGE DATA.
+          05 WS-MPH             PIC X(28).
+          05 WS-VOTING          USAGE DATA.
+          05 WS-VOTING-P        USAGE DATA.
+          05 WS-PROPOSAL        USAGE DATA.
+          05 WS-VOTES           USAGE DATA.
+      *    Redeemer bind targets: WS-TOKENS the MINT-TOKENS list
+      *    (opaque; its consuming legs are the MINT gap),
+      *    WS-OWNER the PROPOSE-CHANGE / ADD-VOTE address,
+      *    WS-NEW-PROP the proposed Proposal, WS-V-TN the voter's
+      *    token name (raw bytes; nominal X(64) width - the bind
+      *    unwrap keeps the full bytestring), WS-V-VOTE the vote
+      *    Bool (its consuming leg is the VOTE gap).
+       01 WS-BIND-REDEEMER.
+          05 WS-TOKENS          USAGE DATA.
+          05 WS-OWNER           USAGE DATA.
+          05 WS-NEW-PROP        USAGE DATA.
+          05 WS-V-TN            PIC X(64).
+          05 WS-V-VOTE          USAGE DATA.
+      *    Owner-address dispatch scratch (the CU-142 spelling).
+       01 WS-ADDR-SCRATCH.
+          05 WS-CRED            USAGE DATA.
+          05 WS-STAKING         USAGE DATA.
+          05 WS-OWNER-PKH       PIC X(28).
+          05 WS-OWNER-SH        PIC X(28).
+      *    Continuation reads: law (field 0), mph (field 1),
+      *    voting (field 2), the opened Voting payload and its
+      *    proposal field. WS-PROP-TN is the proposal's token
+      *    name drilled out of the redeemer's Proposal (field 1,
+      *    transparent raw bytes).
+       01 WS-CONT-SCRATCH.
+          05 WS-C-LAW           USAGE DATA.
+          05 WS-C-MPH           PIC X(28) VALUE SPACES.
+          05 WS-C-VOTING        USAGE DATA.
+          05 WS-C-VOTING-P      USAGE DATA.
+          05 WS-C-PROP          USAGE DATA.
+          05 WS-PROP-TN         PIC X(64).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (state UTxO)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (probe-read)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * GovInput = Constr 0 MintTokens [token-name list] |
+      *            Constr 1 ProposeChange [owner Address,
+      *                                 proposal Proposal] |
+      *            Constr 2 AddVote [owner Address,
+      *                             tokenName, vote Bool] |
+      *            Constr 3 FinishVoting [] |
+      *            Constr 4 Check []
+      * (unstableMakeIsData order, 104-111, 255-256).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just GovState; the payload is a
+      * single-constructor record whose voting field is itself a
+      * Maybe (Just | Nothing Voting), so no TAG is stated here
+      * and EVALUATE MATCHING dispatches the layers (the
+      * CU-017/CU-135/CU-142/CU-145 spelling).
+             03 GOV-STATE      USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-GOVERNANCE-MACHINE.
+      *
+      *    The machine state is required (the typed validator
+      *    decodes the spending datum before policy). The (state,
+      *    input) pair selects the transition; every pair the
+      *    source's transition function leaves undefined rejects
+      *    (transition _, 208; OnChain.hs S6, 140).
+      *
+           IF GOV-STATE IS NOT OMITTED
+               EVALUATE MATCHING GOV-STATE
+                  WHEN CONSTR 0 (WS-LAW, WS-MPH, WS-VOTING)
+      *    GovState (96-102): law, mph, voting Maybe. The voting
+      *    layer selects the arms (99, 187, 193, 197, 204);
+      *    Just carries ONE field (the whole Voting
+      *    constructor), so it binds WS-VOTING-P and the payload
+      *    dispatch is one level down (the CU-142 two-level bind
+      *    pattern); the redeemer dispatches live in PERFORM'd
+      *    paragraphs.
+                     EVALUATE MATCHING WS-VOTING
+                        WHEN CONSTR 1 ()
+      *    Nothing (99, Nothing = Constr 1): MintTokens and
+      *    ProposeChange step the machine (187, 193).
+                           PERFORM VALIDATE-CLOSED-VOTING
+                        WHEN CONSTR 0 (WS-VOTING-P)
+      *    Just (99, Just = Constr 0, ONE field): the Voting
+      *    payload dispatches (proposal, votes).
+                           EVALUATE MATCHING WS-VOTING-P
+                              WHEN CONSTR 0 (WS-PROPOSAL,
+                                      WS-VOTES)
+      *    Just (Voting p oldMap): every GovInput but
+      *    ProposeChange steps the machine (187, 197, 204);
+      *    MintTokens matches ANY state per the record-
+      *    wildcard pattern (187).
+                                 PERFORM VALIDATE-OPEN-VOTING
+                              WHEN OTHER
+                                 REJECT BECAUSE
+                                     "OPEN VOTING PAYLOAD NOT RECOGNISED"
+                           END-EVALUATE
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "VOTING STATE NOT RECOGNISED"
+                     END-EVALUATE
+                  WHEN OTHER
+                     REJECT BECAUSE "GOVERNANCE STATE NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-CLOSED-VOTING.
+      *
+      *    The redeemer dispatch from a Nothing voting state
+      *    (187, 193): MintTokens and ProposeChange step the
+      *    machine; every other GovInput is Nothing (208, S6).
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (WS-TOKENS)
+                 PERFORM VALIDATE-MINT
+              WHEN CONSTR 1 (WS-OWNER, WS-NEW-PROP)
+                 PERFORM VALIDATE-PROPOSE
+              WHEN CONSTR 2 (WS-OWNER, WS-V-TN, WS-V-VOTE)
+                 REJECT BECAUSE
+                     "VOTE WITHOUT OPEN VOTING NOT A TRANSITION"
+              WHEN CONSTR 3 ()
+                 REJECT BECAUSE
+                     "FINISH WITHOUT OPEN VOTING NOT A TRANSITION"
+              WHEN CONSTR 4 ()
+                 REJECT BECAUSE
+                     "CHECK IS NOT A TRANSITION"
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "UNRECOGNISED ACTION ON A CLOSED STATE"
+           END-EVALUATE.
+      *
+       VALIDATE-OPEN-VOTING.
+      *
+      *    The redeemer dispatch from a Just (Voting p oldMap)
+      *    state (187, 197, 204): every GovInput but
+      *    ProposeChange steps the machine; MintTokens matches
+      *    ANY state per the record-wildcard pattern (187).
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (WS-TOKENS)
+                 PERFORM VALIDATE-MINT
+              WHEN CONSTR 1 (WS-OWNER, WS-NEW-PROP)
+                 REJECT BECAUSE
+                     "RE-PROPOSAL WHILE VOTING NOT A TRANSITION"
+              WHEN CONSTR 2 (WS-OWNER, WS-V-TN, WS-V-VOTE)
+                 PERFORM VALIDATE-VOTE
+              WHEN CONSTR 3 ()
+                 PERFORM VALIDATE-FINISH
+              WHEN CONSTR 4 ()
+                 REJECT BECAUSE
+                     "CHECK IS NOT A TRANSITION"
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "UNRECOGNISED ACTION ON AN OPEN STATE"
+           END-EVALUATE.
+      *
+       VALIDATE-MINT.
+      *
+      *    (GovState{mph}, MintTokens tns), source 187-191;
+      *    matches any state. The expressible prefix, each leg
+      *    decision-exact:
+      *    1. Census: the state UTxO is the single input at this
+      *       script (OnChain.hs 118 reads findOwnInput's own
+      *       value; the == 1 census scopes the sum probes - a
+      *       recorded strengthening, CU-040 note).
+      *    2. S5 continuation presence (OnChain.hs 132-139).
+      *    3. The continuation restates the SAME state (State s,
+      *       191): law (field 0, data-equals), mph (field 1,
+      *       EQUALS-BYTES), voting (field 2, data-equals).
+      *    4. La ada leg (V2.hs 108-125): the outputs at the
+      *       script pay back at least the input's lovelace
+      *       (stateValue unchanged, 191).
+      *    The arm then fails closed keyed to the two
+      *    inexpressible legs (banner): the L9 per-asset mint
+      *    equalities over the redeemer token list (V2.hs
+      *    105-107; no runtime list scan, CBL-25) and the
+      *    zip(initialHolders, tns) payments (188-190).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-C-LAW
+           CALL "data-equals"
+              USING WS-C-LAW WS-LAW RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION LAW CHANGED"
+           END-IF
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 1 RETURNING WS-C-MPH
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-C-MPH, WS-MPH)
+               REJECT BECAUSE "CONTINUATION POLICY ID CHANGED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2 RETURNING WS-C-VOTING
+           CALL "data-equals"
+              USING WS-C-VOTING WS-VOTING RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION VOTING STATE CHANGED"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
+               REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
+           END-IF
+           REJECT BECAUSE
+               "TOKEN MINT AND HOLDER PAYMENTS NOT EXPRESSIBLE".
+      *
+       VALIDATE-PROPOSE.
+      *
+      *    (law, mph, Nothing, ProposeChange owner proposal),
+      *    source 193-195. The expressible prefix, each leg
+      *    decision-exact:
+      *    1. Census (the sum-probe scoping; CU-040 note).
+      *    2. La token delivery (ownsVotingToken 179-181 applied
+      *       at 194; V2.hs 108-125, mdv vacuous): at least 1 of
+      *       (mph, the proposal's tokenName - field 1 of the
+      *       redeemer's Proposal) paid to the owner. Expressed
+      *       for PubKeyCredential owners via the pkh probe
+      *       (staking credential ignored - banner);
+      *       Script-Credential owners fail closed keyed to the
+      *       runtime-address gap (the CU-142 note).
+      *    3. S5 continuation presence (OnChain.hs 132-139);
+      *       law/mph unchanged (195).
+      *    4. The continuation opens voting (195): the voting
+      *       field is Just (tag 0) carrying Voting whose
+      *       proposal payload equals the redeemer's proposal
+      *       (data-equals).
+      *    5. La ada leg (V2.hs 108-125): the outputs at the
+      *       script pay back at least the input's lovelace
+      *       (stateValue unchanged, 195).
+      *    The arm then fails closed keyed to the inexpressible
+      *    payload leg (banner): the continuation's empty votes
+      *    map (195, AssocMap.empty).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING WS-NEW-PROP 1 RETURNING WS-PROP-TN
+           EVALUATE MATCHING WS-OWNER
+              WHEN CONSTR 0 (WS-CRED, WS-STAKING)
+                 EVALUATE MATCHING WS-CRED
+                    WHEN CONSTR 0 (WS-OWNER-PKH)
+                       CALL "value-paid-to-pubkey"
+                          USING WS-OWNER-PKH WS-MPH WS-PROP-TN
+                             RETURNING WS-PAID
+                       IF WS-PAID IS LESS THAN 1
+                           REJECT BECAUSE
+                               "VOTING TOKEN NOT DELIVERED TO THE PROPOSER"
+                       END-IF
+                    WHEN CONSTR 1 (WS-OWNER-SH)
+                       REJECT BECAUSE
+                           "TOKEN TO SCRIPT ADDRESS NOT EXPRESSIBLE"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "OWNER CREDENTIAL SHAPE NOT RECOGNISED"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "OWNER ADDRESS SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-C-LAW
+           CALL "data-equals"
+              USING WS-C-LAW WS-LAW RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION LAW CHANGED"
+           END-IF
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 1 RETURNING WS-C-MPH
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-C-MPH, WS-MPH)
+               REJECT BECAUSE "CONTINUATION POLICY ID CHANGED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2 RETURNING WS-C-VOTING
+           CALL "data-constr-tag"
+              USING WS-C-VOTING RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "CONTINUATION VOTING NOT OPENED"
+           END-IF
+           CALL "data-constr-field-data"
+              USING WS-C-VOTING 0 RETURNING WS-C-VOTING-P
+           CALL "data-constr-field-data"
+              USING WS-C-VOTING-P 0 RETURNING WS-C-PROP
+           CALL "data-equals"
+              USING WS-C-PROP WS-NEW-PROP RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION PROPOSAL CHANGED"
+           END-IF
+      *    5. La ada leg (V2.hs 108-125): the outputs at the
+      *       script pay back at least the input's lovelace
+      *       (stateValue unchanged, 195).
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
+               REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
+           END-IF
+           REJECT BECAUSE
+               "EMPTY CONTINUATION VOTE MAP NOT EXPRESSIBLE".
+      *
+       VALIDATE-VOTE.
+      *
+      *    (law, mph, Just (Voting p oldMap), AddVote owner tn
+      *    vote), source 197-202. The expressible prefix, each
+      *    leg decision-exact:
+      *    1. Census (the sum-probe scoping; CU-040 note).
+      *    2. L3 time fence (199; V2.hs 82-84 with
+      *       ValidityInterval.hs 78-82): the constraint interval
+      *       is lessThan (votingDeadline p - 1) = the open-high
+      *       [-inf, d-1) form, so containment reads "the
+      *       validity range's effective upper bound is before
+      *       d - 1"; the deadline is materialized from the
+      *       state's in-flight proposal (field 2 of Proposal,
+      *       83-84) - a malformed state proposal errors the
+      *       probe (fail closed); MOVE/SUBTRACT build the
+      *       operand and IS BEFORE spells the check (CU-145
+      *       Pay-arm / CU-008 idiom).
+      *    3. La token delivery (200): at least 1 of (mph, the
+      *       VOTER's token name from the redeemer) paid to the
+      *       owner (address dispatch as in VALIDATE-PROPOSE).
+      *    4. S5 continuation presence; law/mph unchanged; the
+      *       voting field stays Just (tag 0) carrying the
+      *       in-flight proposal unchanged (202: Voting p ...,
+      *       data-equals against the bound WS-PROPOSAL).
+      *    5. La ada leg (V2.hs 108-125): the outputs at the
+      *       script pay back at least the input's lovelace
+      *       (stateValue unchanged, 202).
+      *    The arm then fails closed keyed to the inexpressible
+      *    payload leg (banner): the continuation's votes map =
+      *    insert vote oldMap (198, 202; no map read or write).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-PROPOSAL 2 RETURNING WS-P-DEADLINE
+           MOVE WS-P-DEADLINE TO WS-VOTE-BY
+           SUBTRACT 1 FROM WS-VOTE-BY
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE WS-VOTE-BY
+           EVALUATE MATCHING WS-OWNER
+              WHEN CONSTR 0 (WS-CRED, WS-STAKING)
+                 EVALUATE MATCHING WS-CRED
+                    WHEN CONSTR 0 (WS-OWNER-PKH)
+                       CALL "value-paid-to-pubkey"
+                          USING WS-OWNER-PKH WS-MPH WS-V-TN
+                             RETURNING WS-PAID
+                       IF WS-PAID IS LESS THAN 1
+                           REJECT BECAUSE
+                               "VOTING TOKEN NOT DELIVERED TO THE VOTER"
+                       END-IF
+                    WHEN CONSTR 1 (WS-OWNER-SH)
+                       REJECT BECAUSE
+                           "TOKEN TO SCRIPT ADDRESS NOT EXPRESSIBLE"
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "OWNER CREDENTIAL SHAPE NOT RECOGNISED"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "OWNER ADDRESS SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-C-LAW
+           CALL "data-equals"
+              USING WS-C-LAW WS-LAW RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION LAW CHANGED"
+           END-IF
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 1 RETURNING WS-C-MPH
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-C-MPH, WS-MPH)
+               REJECT BECAUSE "CONTINUATION POLICY ID CHANGED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2 RETURNING WS-C-VOTING
+           CALL "data-constr-tag"
+              USING WS-C-VOTING RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "CONTINUATION VOTING NOT OPEN"
+           END-IF
+           CALL "data-constr-field-data"
+              USING WS-C-VOTING 0 RETURNING WS-C-VOTING-P
+           CALL "data-constr-field-data"
+              USING WS-C-VOTING-P 0 RETURNING WS-C-PROP
+           CALL "data-equals"
+              USING WS-C-PROP WS-PROPOSAL RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION PROPOSAL CHANGED"
+           END-IF
+      *    5. La ada leg (V2.hs 108-125): the outputs at the
+      *       script pay back at least the input's lovelace
+      *       (stateValue unchanged, 202).
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
+               REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
+           END-IF
+           REJECT BECAUSE
+               "CONTINUATION VOTE MAP UPDATE NOT EXPRESSIBLE".
+      *
+       VALIDATE-FINISH.
+      *
+      *    (oldLaw, mph, Just (Voting p votes), FinishVoting),
+      *    source 204-206. The expressible prefix, each leg
+      *    decision-exact:
+      *    1. Census (the sum-probe scoping; CU-040 note).
+      *    2. S5 continuation presence (OnChain.hs 132-139).
+      *    3. mph unchanged (206).
+      *    4. The voting reset (206: voting := Nothing): the
+      *       continuation's voting field is Nothing (tag 1) -
+      *       decision-exact, FinishVoting always closes voting.
+      *    5. La ada leg (V2.hs 108-125): the outputs at the
+      *       script pay back at least the input's lovelace
+      *       (stateValue unchanged, 206).
+      *    The arm then fails closed keyed to the inexpressible
+      *    legs (banner): ayes = foldMap Sum over the votes map
+      *    (205; no map scan), requiredVotes rides on it (130-131,
+      *    206), and the conditional law update (newLaw p vs
+      *    oldLaw, 206) turns on that comparison, so the
+      *    continuation's law field is uncheckable.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 1 RETURNING WS-C-MPH
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-C-MPH, WS-MPH)
+               REJECT BECAUSE "CONTINUATION POLICY ID CHANGED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2 RETURNING WS-C-VOTING
+           CALL "data-constr-tag"
+              USING WS-C-VOTING RETURNING WS-TAG
+           IF WS-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION VOTING NOT CLOSED"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
+               REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
+           END-IF
+           REJECT BECAUSE
+               "VOTE THRESHOLD AND LAW UPDATE NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-143-GOVERNANCE.

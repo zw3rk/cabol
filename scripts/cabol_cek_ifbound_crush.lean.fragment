@@ -1,0 +1,270 @@
+import Lean
+import PlutusCore.UPLC.CekMachine
+import PlutusCore.UPLC.CekValue
+
+/-!
+# Robust residual ifBoundOtherwiseError discharge
+
+`simp [cabol_ifBound_head/skip]` works on small envs but fails to match
+on huge residual goals (heartbeats / maxSteps / expensive unification
+against nested CekValue). This tactic finds `ifBoundOtherwiseError` in
+the goal and rewrites with head/skip lemmas by **structural** Expr
+matching and explicit `mkAppM` lemma applications — no re-unification
+of the whole environment spine.
+-/
+
+open Lean Meta Elab Tactic
+open PlutusCore.UPLC.CekMachine
+open PlutusCore.UPLC.CekValue
+
+/-- True if this constant is CEK *data* (env/value/term), not machine state.
+    We must not search for ifBound inside these — nested dbi envs steal drive rounds. -/
+def isCekDataConst (n : Name) : Bool :=
+  let s := n.toString
+  s.startsWith "PlutusCore.UPLC.CekValue" ||
+  s.startsWith "PlutusCore.UPLC.Term" ||
+  n == ``Environment.NonEmptyEnvironment ||
+  n == ``Environment.EmptyEnvironment ||
+  n == ``CekValue.VDelay ||
+  n == ``CekValue.VLam ||
+  n == ``CekValue.VBuiltin ||
+  n == ``CekValue.VCon ||
+  n == ``CekValue.VConstr
+
+/-- True when this is a CEK *machine state* constructor / evaluator that may
+    embed Terms/Values in its arguments — never walk into those args for ifBound. -/
+def isCekStateConst (n : Name) : Bool :=
+  n == ``State.Return ||
+  n == ``State.Eval ||
+  n == ``State.Halt ||
+  n == ``State.Error ||
+  n == ``evalBuiltin ||
+  let s := n.toString
+  s.endsWith "State.Return" ||
+  s.endsWith "State.Eval" ||
+  s.endsWith "State.Halt" ||
+  s.endsWith "State.Error" ||
+  s.endsWith "evalBuiltin"
+
+/-- Walk an expression looking for `ifBoundOtherwiseError s env x` as CEK **state**.
+
+    Only searches the machine-state spine (`runSteps`/`step`/`isSuccessful`).
+    Does **not** descend into:
+    - Environment / CekValue / Term (P11d)
+    - State.Return / Eval / Halt / evalBuiltin args (P11e: nested dbi envs
+      inside LeftApp terms were stealing drive rounds without consuming fuel)
+    Returns `(app, s, env, x)`. -/
+partial def findIfBound (e : Expr) : MetaM (Option (Expr × Expr × Expr × Expr)) := do
+  match e with
+  | .app .. =>
+      let fn := e.getAppFn
+      let args := e.getAppArgs
+      -- State head is ifBound itself
+      if fn.constName? == some ``ifBoundOtherwiseError && args.size ≥ 3 then
+        let s := args[args.size - 3]!
+        let env := args[args.size - 2]!
+        let x := args[args.size - 1]!
+        return some (e, s, env, x)
+      -- Machine-state spine only
+      if fn.constName? == some ``runSteps && args.size ≥ 3 then
+        return (← findIfBound args[args.size - 2]!)
+      if fn.constName? == some ``step && args.size ≥ 2 then
+        return (← findIfBound args[args.size - 1]!)
+      if let some n := fn.constName? then
+        let s := n.toString
+        if (s.endsWith "isSuccessful" || s.endsWith "isHaltState") && args.size ≥ 1 then
+          return (← findIfBound args[0]!)
+        -- Do not walk into Return/Eval/Halt/evalBuiltin payloads (stack, terms, values)
+        if isCekStateConst n then return none
+        if isCekDataConst n then return none
+      -- Generic descent only for wrappers (not state/data)
+      for a in args do
+        if let some r ← findIfBound a then return some r
+      return none
+  | .lam _ _ b _ => findIfBound b
+  | .forallE _ _ b _ => findIfBound b
+  | .letE _ _ v b _ =>
+      if let some r ← findIfBound v then return some r
+      else findIfBound b
+  | .mdata _ b => findIfBound b
+  | .proj _ _ b => findIfBound b
+  | _ => return none
+
+/-- Build `¬ x = y` for concrete string literals via `decide`. -/
+def mkStringNe (x y : Expr) : MetaM Expr := do
+  let neType ← mkAppM ``Ne #[x, y]
+  try
+    mkDecideProof neType
+  catch _ =>
+    -- Fall back: reduce then decide
+    let x' ← whnf x
+    let y' ← whnf y
+    let neType' ← mkAppM ``Ne #[x', y']
+    mkDecideProof neType'
+
+/-- Extract a closed string literal from an expression, if any. -/
+def stringLit? : Expr → Option String
+  | .lit (.strVal s) => some s
+  | _ => none
+
+/-- One head-hit or skip step on residual ifBound, via explicit rewrite.
+
+    Important: the goal may still mention a folded env def (`env3`), while
+    lemmas are stated on `NonEmptyEnvironment ρ y V`. We apply the lemma to
+    the expanded ctor form, then re-hint the proof at the *exact* residual
+    `ifBound` app so `rewrite`/`kabstract` finds a structural match. -/
+def crushIfBoundOnce : TacticM Bool := do
+  let g ← getMainGoal
+  g.withContext do
+    let t ← g.getType
+    let some (app, s, env, x) ← findIfBound t | return false
+    let envWhnf ← whnf env
+    unless envWhnf.isAppOf ``Environment.NonEmptyEnvironment do
+      logInfo m!"ifBound env not NonEmpty (head={envWhnf.getAppFn.constName?})"
+      return false
+    let ea := envWhnf.getAppArgs
+    -- NonEmptyEnvironment ρ y V  (3 ctor args)
+    if ea.size < 3 then
+      logInfo m!"NonEmpty arity {ea.size}"
+      return false
+    let ρ := ea[ea.size - 3]!
+    let y := ea[ea.size - 2]!
+    let V := ea[ea.size - 1]!
+    -- Prefer string-literal comparison when possible (avoids heavy isDefEq)
+    let litSame :=
+      match stringLit? x, stringLit? y with
+      | some xs, some ys => xs == ys
+      | _, _ => false
+    let same ← if litSame then pure true else isDefEq x y
+    let pfExpanded ←
+      if same then
+        mkAppM ``cabol_ifBound_head #[s, ρ, x, V]
+      else
+        let hNe ← mkStringNe x y
+        mkAppM ``cabol_ifBound_skip #[s, ρ, x, y, V, hNe]
+    -- RHS of the lemma step
+    let rhs ←
+      if same then
+        mkAppM ``State.Return #[s, V]
+      else
+        mkAppM ``ifBoundOtherwiseError #[s, ρ, x]
+    -- Re-hint at the exact residual app so rewrite matches folded envs
+    let eqTy ← mkEq app rhs
+    let eqProof ← try
+      mkExpectedTypeHint pfExpanded eqTy
+    catch e =>
+      logInfo m!"ifBound type-hint failed: {e.toMessageData}"
+      return false
+    try
+      let r ← g.rewrite t eqProof (symm := false)
+      let g' ← g.replaceTargetEq r.eNew r.eqProof
+      replaceMainGoal (g' :: r.mvarIds)
+      return true
+    catch e =>
+      logInfo m!"ifBound rewrite failed: {e.toMessageData}"
+      return false
+
+/-- Optional defeq equality helper. -/
+def mkDefeqEq? (a b : Expr) : MetaM (Option Expr) := do
+  unless ← withTransparency .default (isDefEq a b) do return none
+  let eqTy ← mkEq a b
+  let pf ← mkExpectedTypeHint (← mkEqRefl b) eqTy
+  try check pf; return some pf
+  catch _ => return none
+
+/-- Prove `ifBound s env x = rhs` by walking env, returning `(rhs, proof)`.
+
+    Single multi-step proof — avoids N rewrites that thrash elaborator stack. -/
+partial def proveIfBoundLookup (s env x : Expr) (fuel : Nat := 64) :
+    MetaM (Option (Expr × Expr)) := do
+  if fuel == 0 then return none
+  let envW ← whnf env
+  unless envW.isAppOf ``Environment.NonEmptyEnvironment do return none
+  let ea := envW.getAppArgs
+  if ea.size < 3 then return none
+  let ρ := ea[ea.size - 3]!
+  let y := ea[ea.size - 2]!
+  let V := ea[ea.size - 1]!
+  let litSame :=
+    match stringLit? x, stringLit? y with
+    | some xs, some ys => xs == ys
+    | _, _ => false
+  let same ← if litSame then pure true else isDefEq x y
+  if same then
+    match ← observing? (mkAppM ``cabol_ifBound_head #[s, ρ, x, V]) with
+    | some pf =>
+        let rhs ← mkAppM ``State.Return #[s, V]
+        try check pf; return some (rhs, pf)
+        catch _ => return none
+    | none => return none
+  else
+    let hNe ← try mkStringNe x y catch _ => return none
+    let some eqSkip ← observing? (mkAppM ``cabol_ifBound_skip #[s, ρ, x, y, V, hNe]) |
+      return none
+    match ← proveIfBoundLookup s ρ x (fuel - 1) with
+    | none => return none
+    | some (rhs, eqRest) =>
+        match ← observing? (mkEqTrans eqSkip eqRest) with
+        | some eq =>
+            try check eq; return some (rhs, eq)
+            catch _ => return none
+        | none => return none
+
+/-- One deep ifBound rewrite: whole env walk → Return in a single step. -/
+def crushIfBoundDeep : TacticM Bool := do
+  let g ← getMainGoal
+  g.withContext do
+    let t ← g.getType
+    let some (app, s, env, x) ← findIfBound t | return false
+    let envW ← whnf env
+    let some (rhs, pf0) ← proveIfBoundLookup s envW x | return false
+    let lhsW ← mkAppM ``ifBoundOtherwiseError #[s, envW, x]
+    let pf ← do
+      if ← withTransparency .default (isDefEq app lhsW) then
+        match ← mkDefeqEq? app lhsW with
+        | some eqL =>
+            match ← observing? (mkEqTrans eqL pf0) with
+            | some p => pure p
+            | none => pure pf0
+        | none => pure pf0
+      else pure pf0
+    let eqTy ← mkEq app rhs
+    let eqProof ← try mkExpectedTypeHint pf eqTy catch _ => return false
+    try
+      check eqProof
+      let r ← g.rewrite t eqProof (symm := false)
+      let g' ← g.replaceTargetEq r.eNew r.eqProof
+      replaceMainGoal (g' :: r.mvarIds)
+      return true
+    catch _ => return false
+
+/-- Crush ifBound until stuck (max `n` steps, default 40).
+
+    Prefer deep one-shot env walk; fall back to single head/skip steps. -/
+elab "cabol_crush_ifbound" n:(num)? : tactic => do
+  let maxN : Nat :=
+    match n with
+    | some nStx => nStx.getNat
+    | none => 40
+  if ← crushIfBoundDeep then
+    logInfo "cabol_crush_ifbound: deep HIT"
+    return
+  let mut steps : Nat := 0
+  for _ in [:maxN] do
+    let progressed ← crushIfBoundOnce
+    if !progressed then
+      if steps == 0 then
+        throwError "cabol_crush_ifbound: no ifbound progress"
+      else
+        logInfo m!"cabol_crush_ifbound: stopped after {steps} step(s)"
+        return
+    steps := steps + 1
+  logInfo m!"cabol_crush_ifbound: hit max {maxN} steps"
+
+/-- Fallback: plain simp loop (works when residual is small enough). -/
+macro "cabol_crush_ifbound_simp" : tactic => `(tactic|
+  (repeat (first
+    | simp (config := { failIfUnchanged := true, maxSteps := 200 })
+        only [cabol_ifBound_head, cabol_ifBound_skip]
+    | rw [cabol_ifBound_head]
+    | rw [cabol_ifBound_skip])))

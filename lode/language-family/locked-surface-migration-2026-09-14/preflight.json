@@ -1,0 +1,63 @@
+{
+  "schema": "cabol.locked-surface-migration.preflight.v1",
+  "recorded_at": "2026-09-14T20:47:54+09:00",
+  "migration_census_commit": "e6827f7ef3aca40b685f08f7de10c36af280540e",
+  "controller": {
+    "root": "/Users/angerman/Projects/zw3rk/cabol",
+    "branch": "integration/four-language-completion-20260908",
+    "head": "15f01615b962c0fb53c20926a8921881294911db",
+    "tracked_status": "clean"
+  },
+  "authorities": {
+    "goal": {
+      "path": "lode/language-family/GOAL-FIVE-LANGUAGE-LOCKED-SURFACE-MIGRATION-2026-09-14.goal",
+      "sha256": "5f657047658c14489947b9fedd1d1008203f514de74276aa0247ddadffc9b402"
+    },
+    "design": {
+      "path": "lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html",
+      "sha256": "1d42d9b7b408d2e3627007a175d5c43d73feed2ca9af6f49e31d2f27755b3228"
+    }
+  },
+  "language_worktrees": [
+    {
+      "language": "CABOL",
+      "path": "/Users/angerman/Projects/zw3rk/cabol-cabol-locked-surface-20260914",
+      "branch": "family/cabol-locked-surface-20260914",
+      "head": "15f01615b962c0fb53c20926a8921881294911db",
+      "status": "clean"
+    },
+    {
+      "language": "PasCard",
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-locked-surface-20260914",
+      "branch": "family/pascard-locked-surface-20260914",
+      "head": "15f01615b962c0fb53c20926a8921881294911db",
+      "status": "clean"
+    },
+    {
+      "language": "AdaBasic",
+      "path": "/Users/angerman/Projects/zw3rk/cabol-adabasic-locked-surface-20260914",
+      "branch": "family/adabasic-locked-surface-20260914",
+      "head": "15f01615b962c0fb53c20926a8921881294911db",
+      "status": "clean"
+    },
+    {
+      "language": "CardaLog",
+      "path": "/Users/angerman/Projects/zw3rk/cabol-cardalog-locked-surface-20260914",
+      "branch": "family/cardalog-locked-surface-20260914",
+      "head": "15f01615b962c0fb53c20926a8921881294911db",
+      "status": "clean"
+    },
+    {
+      "language": "Karda",
+      "path": "/Users/angerman/Projects/zw3rk/cabol-karda-locked-surface-20260914",
+      "branch": "family/karda-locked-surface-20260914",
+      "head": "15f01615b962c0fb53c20926a8921881294911db",
+      "status": "clean"
+    }
+  ],
+  "observed_environment": {
+    "registered_worktree_count": 150,
+    "unrelated_long_lived_fe_guard_process_count": 20,
+    "disposition": "preserve; do not signal, clean, prune, or reuse"
+  }
+}

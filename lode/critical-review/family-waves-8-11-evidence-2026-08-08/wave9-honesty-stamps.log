@@ -1,0 +1,10 @@
+=== Wave 9 honesty stamps ===
+OK vault_s3_residual_sc.pascard [RESIDUAL-SC]
+OK vault_s3_cancel.pascard [RESIDUAL-SC]
+OK vault_s3_residual_sc.abas [RESIDUAL-SC]
+OK vault_s3_cancel.abas [RESIDUAL-SC]
+OK vault_s3_residual_sc.clog [RESIDUAL-SC]
+OK vault_s3_cancel.clog [RESIDUAL-SC]
+OK vault_s3_residual_sc.karda [RESIDUAL-SC]
+OK vault_s3_cancel.karda [RESIDUAL-SC]
+OK vault_host_fold.abas [HOST-FOLD]

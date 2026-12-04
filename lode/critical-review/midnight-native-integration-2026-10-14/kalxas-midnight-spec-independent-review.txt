@@ -1,0 +1,45 @@
+Kalxas -> Midnight adapter specification: independent second source verification
+
+Reviewer identity: /root/kalxas_midnight_spec_verify; inherited session model, no model override.
+No narrower runtime model identifier is exposed; no model variant is inferred.
+Reviewed commit: adb110f508367b03236e81940b720a552e04f7ee
+Branch: midnight/kalxas-adapter-spec-20261014
+Worktree: /Users/angerman/Projects/zw3rk/cabol-kalxas-midnight-spec-20261014
+Scope: lode/MIDNIGHT_NEXT.md lines 707-1180, read-only document/source assurance (HARDEN), session BUILD.
+Verdict: REQUEST CHANGES for the two bounded corrections below. The recommended architecture and staged acceptance design otherwise match the independently prepared source checklist.
+
+Required findings
+
+F1 (consequential configuration/startup omission): Specify raw candidate-cache security configuration and effective network selection.
+Document refs: lines 789, 800-808, 999-1008, 1069-1089, 1148-1156 and 1162-1166.
+The draft pins Mainnet k/f/margin and asks to retain preset clock anchors, but never names CARDANO_SECURITY_PARAMETER or explains that candidate caching reads it independently from raw environment. CFG_PRESET=mainnet alone supplies the node's MidnightCfg value, but does not supply CandidateDataSourceCacheConfig. Both normal constructor and public permissioned-candidates genesis constructor invoke .cached(...), which calls new_from_env and Figment Env::raw. Missing raw value can abort initialization; an environment value differing from the intended network changes both effective node configuration and candidate cache stability behavior. The recipe's candidate command is incomplete without that environment requirement.
+Pinned source refs (Midnight 3acfd2edecdcd91373b6a506933f4c14ad3f0308):
+- primitives/mainchain-follower/src/data_source/candidates_data_source/cached.rs:96-106,131-136,188-206.
+- node/src/main_chain_follower.rs:174-194,218-222,393-395.
+- node/src/cfg/mod.rs:419-434; default -> selected preset -> environment -> CLI config sources.
+- res/cfg/mainnet.toml:19-27; actual Mainnet clock is timestamp1596059091000, epoch208, slot4492800, epoch duration432000000ms, slot duration1000ms, k2160, f.05, margin10.
+- res/cfg/default.toml:20-28 differs (k432 and Preview-like epoch/clock defaults).
+Required fix: add an explicit activation/configuration contract that resolves CFG_PRESET, actual chain spec/genesis, effective k/f/margin/epoch clock and mock selection after overrides; require raw CARDANO_SECURITY_PARAMETER to be present and equal to the accepted network/effective k before constructing any candidate cache. Include the raw variable in the example recipe (or an explicit protected-profile prerequisite that supplies it). Add planned cold-start negatives for omitted/mismatched value and wrong/default/overridden network configuration. This is specification work, not a request to change upstream code or execute infrastructure.
+
+F2 (exact SQL error): Missing latest k-behind row does not necessarily return None.
+Document ref: line823, get_latest_stable_epoch inventory row.
+The SQL applies INNER JOIN across all numbered block pairs, then ORDER BY block.block_no DESC LIMIT1. If the absolute latest block's k-behind partner is missing, that latest row is excluded; an older qualifying pair may still win. None is returned only when no qualifying pair exists (assuming remaining selected values decode). The draft's statement that a missing joined block gives no result is too strong as a database-wide outcome.
+Pinned source ref: primitives/mainchain-follower/src/data_source/candidates_data_source/db_model.rs:252-266, especially256-260.
+Required fix: describe the highest numbered qualifying joined pair and distinguish older-pair fallback from no qualifying pair. Plan an exact-source negative/control probe for both a missing latest partner with an older pair and absence of all pairs. Maintain readiness's independent complete-history/gap rejection; do not treat source fallback as acceptable projection completeness.
+
+Checks that matched the independently established source contract
+
+- Normal node constructs exactly six sources. The normal SQL closure is eleven data tables including bridge tx_metadata; toolkit stake_address/governed-map extensions are not normal-node claims. Cargo.lock records partner-chains-db-sync-data-sources1.8.1 and db-sync-sqlx as local workspace packages inside the same pinned source tree.
+- Required columns, PostgreSQL wire types, raw hash/policy/name encodings, UTC timestamp-without-time-zone interpretation, historical tx_in linkage (originating tx.id, not tx_out.id), BIGINT casts, present NULL nonce decode failure and source fallback distinctions are represented correctly.
+- cNIGHT includes all four event/bounds paths, mandatory tx_in, start-inclusive/end-exclusive positions, full tx_count, per-query64*capacity limits, capacity-minus-one truncation and unspecified tie handling. Candidate E-2/consumed mode, governance deliberate spentness omission and bridge normal cached LIMITNULL distinction are correct.
+- Candidate startup index creation failures versus warning-only expression index creation, genesis index helper, catalog probes, SELECT-only role qualification and SSL modes are covered. No claim that permissions alone prove actual startup success.
+- db-sync13.7.2.1 pin resolves to db8cdf668cda632e9a09c30e1159fcb9fb34e952. Invalid-phase2 collateral input/return substitution, original output indexing, omitted normal metadata/mint processing, ledger stake mark/current+1 slicing and consensus-derived nonce match inspected pinned source. Authoritative epoch completeness/API availability remain explicit implementation blockers rather than fabricated facts.
+- Kalxas source pin and immutable Bean artifact tuple remain separate from moving producer source. Raw retained blocks versus match/snapshot history, default Conway versus explicit all-era settled path, skipped EBB/unparsed era limitations, bounded ledger history and unsupported historical nonce are acknowledged. Public export closure is proposed rather than claimed shipped.
+- The frozen generation requires complete P=H, not a settled-only tip or virtual/header-only tail; confirmation and time-window formulas match source. It binds all pools/caches to one generation and limits initial readiness to supportable historical references. Later full-generation cold turnover, imported-chain invalidation handling and sustained cadence/outage qualification are explicit pending work. A per-block transaction is correctly not claimed to create cross-query read consistency.
+- A0-A5 require independent authentic db-sync values and actual pinned follower/node routes, real intended events, recovery/partial publication/epoch failures, enabled mainchain checks and later live liveness measurement. Documentation does not claim these lanes have executed, and this review does not demand implementation evidence for this documentation-only task.
+- No optimization/capacity/deployment claim follows from source inspection or live resource samples; default-off instrumentation-first policy is preserved.
+
+Evidence and limits
+
+Used independently fetched pinned source cache and checklist at /tmp/kalxas-midnight-verifier, prepared before reading the committed draft. Examined the committed document with nl/sed/rg and focused source reads. git diff HEAD^ HEAD --check passed; git status --short was empty. No repository edits, broad builds, credential reads, live probes, deployments or server changes were performed.
+Source review is not runtime interoperability, replay, continuous service, capacity, image reproducibility or binary build-flag qualification. Recheck the author fixes at their completed commit before the distinct requested final Astra validation.

@@ -1,0 +1,22 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0031",
+ "expect_compiles": true,
+ "oracle": {
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend Withdraw (unconditional owner-only sweep, funds.ak:75) covers every owner-signed flow; ExecuteTx intent machinery (funds.ak:34-71) inexpressible, Withdraw admits the same flows",
+  "path": "simple-wallet/onchain/aiken/validators/funds.ak",
+  "repo": "cardano-foundation/cardano-templates"
+ },
+ "reason": "r31 independent spot probe: one new source-rejecting row derived from the original source (funds.ak:75 Withdraw owner-only sweep (ExecuteTx owner leg :34-71); header :17-31), byte-distinct from every child battery row",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 3000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111110)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "spot-reject-nearmiss-owner",
+   "why": "source rejects: signer 11..10 is not the datum owner 11..11 (Withdraw fails; ExecuteTx owner leg fails, funds.ak:34-75); not among child rows (child tested unsigned, 22..22 non-owner)"
+  }
+ ],
+ "unit": "CU-031-cardano-foundation-template-simple-walle"
+}

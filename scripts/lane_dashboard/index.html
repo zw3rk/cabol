@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lane dashboard</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2330; --soft: #5d6878; --line: #dfe3ea;
+    --done: #2f9e63; --work: #d98a00; --todo: #d5dae3; --bad: #c8453b; --fresh: #fff4cf;
+    --c0: #7a8494; --c1: #7b5bd6; --c2: #0f9a94; --c3: #c97a0b; --c4: #d2456f; --c5: #2f77d0; --c6: #5a8f2a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1b2029; --ink: #e6e9ef; --soft: #98a3b3; --line: #2c3442;
+      --done: #46c282; --work: #f0ad3a; --todo: #343d4c; --bad: #ef6a5f; --fresh: #3a3215;
+      --c0: #8b95a6; --c1: #a58bf2; --c2: #35c2bb; --c3: #eaa540; --c4: #f07a9d; --c5: #6aa7f5; --c6: #8fc55a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 18px 24px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 14px; margin: 0 0 10px; color: var(--soft); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .meta { color: var(--soft); display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+  .live { display: inline-flex; align-items: center; gap: 6px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--done); animation: pulse 2s infinite; }
+  .live.off i { background: var(--bad); animation: none; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  main { padding: 10px 24px 40px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+          border-top: 3px solid var(--lane); min-width: 0; }
+  .card h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .pill { margin-left: auto; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px;
+          border: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+  .pill.running { color: var(--done); border-color: var(--done); }
+  .pill.running::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+          background: var(--done); margin-right: 6px; animation: pulse 1.6s infinite; }
+  .pill.done { background: var(--done); border-color: var(--done); color: #fff; }
+  .pill.blocked, .pill.stopped { color: var(--bad); border-color: var(--bad); }
+  .pill.review, .pill.fix-up { color: var(--work); border-color: var(--work); }
+  .pill.ready { color: var(--done); border-color: var(--done); }
+  .steps { display: flex; gap: 4px; margin: 12px 0 6px; }
+  .step { flex: 1; text-align: center; font-size: 11px; font-weight: 600; color: var(--soft); }
+  .step b { display: block; height: 8px; border-radius: 4px; background: var(--todo); margin-bottom: 3px; }
+  .step.done b { background: var(--done); }
+  .step.work b { background: repeating-linear-gradient(45deg, var(--work) 0 6px, transparent 6px 10px), var(--todo);
+                 background-size: 28px 28px, auto; animation: slide 1.2s linear infinite; }
+  .step.work { color: var(--ink); }
+  /* The open milestone of a lane that no session works on: same stripes, no motion. */
+  .step.open b { background: repeating-linear-gradient(45deg, var(--work) 0 6px, transparent 6px 10px), var(--todo); }
+  .step.open { color: var(--ink); }
+  @keyframes slide { to { background-position: 28px 0, 0 0; } }
+  .now { font-weight: 600; margin: 2px 0 8px; }
+  .stats { color: var(--soft); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 8px; }
+  .stats b { color: var(--ink); font-weight: 600; }
+  .stats .warn b { color: var(--bad); }
+  dl { margin: 0; font-size: 12.5px; }
+  dt { color: var(--soft); font-weight: 600; float: left; width: 58px; }
+  dd { margin: 0 0 4px 62px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .foot { margin-top: 8px; color: var(--soft); font: 11.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .note { color: var(--soft); font-size: 12px; margin: 10px 2px 26px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; color: var(--soft); font-size: 12.5px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+          background: var(--lane); margin-right: 6px; }
+  .graph { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+           overflow-x: auto; }
+  .graph svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .row { height: 28px; display: flex; align-items: center; gap: 10px; white-space: nowrap; padding-right: 14px;
+         border-bottom: 1px solid transparent; }
+  .row:hover { background: color-mix(in srgb, var(--line) 45%, transparent); }
+  .row.fresh { background: var(--fresh); }
+  .row time, .row code { color: var(--soft); font: 12px var(--mono); }
+  .row .tag { font-size: 11px; font-weight: 600; color: var(--lane); min-width: 74px; }
+  .row .subject { overflow: hidden; text-overflow: ellipsis; }
+  .ring { fill: none; stroke-width: 2; animation: ring 1.4s ease-out infinite; }
+  @keyframes ring { from { r: 5; opacity: .9; } to { r: 12; opacity: 0; } }
+  .empty { padding: 18px; color: var(--soft); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Lane dashboard</h1>
+  <div class="meta">
+    <span class="live" id="live"><i></i><span id="live-text">connecting</span></span>
+    <span id="host"></span>
+    <span id="totals"></span>
+  </div>
+</header>
+<main>
+  <h2>Lanes</h2>
+  <div class="cards" id="cards"></div>
+  <p class="note">The milestone position is read from each lane's own progress note. It is the lane's claim, not a review result.</p>
+  <h2>Commits</h2>
+  <div class="legend" id="legend"></div>
+  <div class="graph" id="graph"><div class="empty">Waiting for the first state.</div></div>
+</main>
+<script>
+"use strict";
+const POLL_MS = 5000, FRESH_MS = 120000, ROW = 28, COL = 18, PAD = 16;
+let seen = null;                 // hashes known from earlier polls
+const freshUntil = new Map();    // hash -> time until which the row is highlighted
+let lastOk = null;
+
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const clock = (seconds) => new Date(seconds * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hour12: false});
+const ago = (seconds, now) => {
+  const minutes = Math.max(0, Math.round((now - seconds) / 60));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return minutes + " min ago";
+  return Math.floor(minutes / 60) + " h " + (minutes % 60) + " min ago";
+};
+
+function card(lane, index, now) {
+  const node = el("section", "card");
+  node.style.setProperty("--lane", `var(--c${index + 1})`);
+  const head = el("h3", null, lane.name);
+  head.append(el("span", "pill " + lane.activity.replace(/ .*/, ""), lane.activity));
+  node.append(head);
+
+  const steps = el("div", "steps");
+  const all = [{id: "Setup", title: "Reading and baseline", state: lane.position >= 1 ? "done" : "work"}, ...lane.milestones];
+  // The stripes move only while a session runs in the lane. The open
+  // milestone of a stopped lane (blocked, in review, ready) stands still.
+  const live = lane.activity === "running";
+  for (const step of all) {
+    const cell = el("div", "step " + (step.state === "work" && !live ? "open" : step.state));
+    cell.title = step.title;
+    cell.append(el("b"), document.createTextNode(step.id));
+    steps.append(cell);
+  }
+  node.append(steps);
+
+  const count = lane.milestones.length;
+  let now_text = "Setup: reading and baseline";
+  if (lane.position > count) now_text = "All milestones done";
+  else if (lane.position >= 1) now_text = `M${lane.position} of ${count}${live ? "" : ", open"}: ${lane.milestones[lane.position - 1].title}`;
+  if (!lane.exists) now_text = "Not started";
+  node.append(el("div", "now", now_text));
+
+  const stats = el("div", "stats");
+  const stat = (label, value, warn) => {
+    const item = el("span", warn ? "warn" : null);
+    item.append(el("b", null, String(value)), document.createTextNode(" " + label));
+    stats.append(item);
+  };
+  stat(lane.commits.length === 1 ? "commit" : "commits", lane.commits.length);
+  if (lane.commits.length) stat("", "last " + ago(lane.commits[0].time, now));
+  if (lane.loop.round) stat(lane.loop.round_started ? "since " + lane.loop.round_started.slice(11, 16) : "", "round " + lane.loop.round);
+  if (lane.loop.timeouts) stat(lane.loop.timeouts === 1 ? "provider timeout" : "provider timeouts", lane.loop.timeouts, true);
+  if (lane.uncommitted) stat(lane.uncommitted === 1 ? "file in work" : "files in work", lane.uncommitted);
+  node.append(stats);
+
+  const list = el("dl");
+  for (const [label, key] of [["Done", "done"], ["In work", "in_work"], ["Next", "next"]]) {
+    const text = lane.progress[key];
+    if (!text) continue;
+    const value = el("dd", null, text);
+    value.title = text;
+    list.append(el("dt", null, label), value);
+  }
+  if (lane.loop.stop_reason) list.append(el("dt", null, "Loop"), el("dd", null, lane.loop.stop_reason));
+  if (lane.review) {
+    const review = el("dd", "review", lane.review);
+    review.title = lane.review;
+    list.append(el("dt", null, "Review"), review);
+  }
+  node.append(list);
+  node.append(el("div", "foot", lane.branch + (lane.work_order ? "  ·  " + lane.work_order : "")));
+  return node;
+}
+
+function graph(state) {
+  const box = document.getElementById("graph");
+  const columns = [{name: "integration", commits: state.integration.commits, base: null, running: false},
+                   ...state.lanes.map((lane) => ({name: lane.name, commits: lane.commits, base: lane.base, running: lane.activity === "running"}))];
+  const rows = [];
+  columns.forEach((column, index) => column.commits.forEach((commit) => rows.push({...commit, col: index, lane: column.name})));
+  rows.sort((a, b) => b.time - a.time);   // stable: keeps each branch's own order
+  if (!rows.length) { box.replaceChildren(el("div", "empty", "No commits yet.")); return; }
+
+  const position = new Map(rows.map((row, index) => [row.hash, index]));
+  const x = (col) => PAD + col * COL, y = (index) => index * ROW + ROW / 2;
+  const width = PAD * 2 + (columns.length - 1) * COL, height = rows.length * ROW;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", width); svg.setAttribute("height", height);
+  const shape = (tag, attrs) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    svg.append(node);
+    return node;
+  };
+  columns.forEach((column, col) => {
+    const own = rows.map((row, index) => row.col === col ? index : -1).filter((index) => index >= 0);
+    const color = `var(--c${col})`;
+    if (col === 0) {
+      if (own.length) shape("path", {d: `M${x(0)},${y(own[0])} V${height}`, stroke: color, "stroke-width": 2, fill: "none"});
+      return;
+    }
+    const fork = column.base ? position.get(column.base) : undefined;
+    const top = own.length ? own[0] : fork, bottom = own.length ? own[own.length - 1] : fork;
+    if (top === undefined) return;
+    let d = `M${x(col)},${y(top)} V${y(bottom)}`;
+    if (fork !== undefined && fork >= bottom) {
+      const turn = Math.max(y(bottom), y(fork) - ROW * 0.6);
+      d += ` V${turn} C${x(col)},${y(fork)} ${x(col)},${y(fork)} ${x(0)},${y(fork)}`;
+    }
+    shape("path", {d, stroke: color, "stroke-width": 2, fill: "none"});
+    if (column.running) shape("path", {d: `M${x(col)},${y(top)} V0`, stroke: color, "stroke-width": 2, "stroke-dasharray": "3 4", fill: "none"});
+  });
+  const stamp = Date.now();
+  const list = document.createDocumentFragment();
+  rows.forEach((row, index) => {
+    const color = `var(--c${row.col})`;
+    const fresh = (freshUntil.get(row.hash) || 0) > stamp;
+    if (fresh) shape("circle", {cx: x(row.col), cy: y(index), r: 5, stroke: color, class: "ring"});
+    shape("circle", {cx: x(row.col), cy: y(index), r: 4.5, fill: color, stroke: "var(--panel)", "stroke-width": 1.5});
+    const line = el("div", "row" + (fresh ? " fresh" : ""));
+    line.style.paddingLeft = (width + 6) + "px";
+    line.style.setProperty("--lane", color);
+    const subject = el("span", "subject", row.subject);
+    subject.title = row.subject;
+    line.append(el("time", null, clock(row.time)), el("code", null, row.hash.slice(0, 9)), el("span", "tag", row.lane), subject);
+    list.append(line);
+  });
+  box.replaceChildren(svg, list);
+}
+
+function render(state) {
+  document.title = state.title;
+  document.getElementById("title").textContent = state.title;
+  const hashes = [...state.integration.commits, ...state.lanes.flatMap((lane) => lane.commits)].map((commit) => commit.hash);
+  if (seen) for (const hash of hashes) if (!seen.has(hash)) freshUntil.set(hash, Date.now() + FRESH_MS);
+  seen = new Set(hashes);
+
+  const total = state.lanes.reduce((sum, lane) => sum + lane.commits.length, 0);
+  const milestones = state.lanes.reduce((sum, lane) => sum + lane.milestones.length, 0);
+  const finished = state.lanes.reduce((sum, lane) => sum + lane.milestones.filter((step) => step.state === "done").length, 0);
+  const running = state.lanes.filter((lane) => lane.activity === "running").length;
+  document.getElementById("host").textContent = `load ${state.load.join(" / ")} on ${state.cores} cores`;
+  document.getElementById("totals").textContent =
+    `${running} of ${state.lanes.length} lanes running · ${finished} of ${milestones} milestones claimed done · ${total} lane commits`;
+
+  document.getElementById("cards").replaceChildren(...state.lanes.map((lane, index) => card(lane, index, state.now)));
+  const legend = ["integration", ...state.lanes.map((lane) => lane.name)].map((name, index) => {
+    const item = el("span", null, name);
+    item.style.setProperty("--lane", `var(--c${index})`);
+    return item;
+  });
+  document.getElementById("legend").replaceChildren(...legend);
+  graph(state);
+}
+
+async function tick() {
+  const live = document.getElementById("live"), text = document.getElementById("live-text");
+  try {
+    const response = await fetch("/api/state", {cache: "no-store"});
+    if (!response.ok) throw new Error(String(response.status));
+    render(await response.json());
+    lastOk = new Date();
+    live.classList.remove("off");
+    text.textContent = "live · updated " + lastOk.toLocaleTimeString([], {hour12: false});
+  } catch (error) {
+    live.classList.add("off");
+    text.textContent = "server not reachable" + (lastOk ? " · last update " + lastOk.toLocaleTimeString([], {hour12: false}) : "");
+  }
+}
+tick();
+setInterval(tick, POLL_MS);
+</script>
+</body>
+</html>

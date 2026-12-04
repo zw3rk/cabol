@@ -1,0 +1,9 @@
+[
+  {
+    "unit_id": "CU-230-scalus-bilinear-accumulators",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.karda",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap — note refresh on the R1 K2 posture (comment-only library-row recording, no library-entry form on the locked surface, KARD-E2400 fail-closed at route selection). The R4 list-traversal wave LANDED its class slice: the list-LENGTH walk now exists as the count[...] operator over byte-list values (a datum's T_list field, tx`signatories; elements never inspected; value-tested in test/karda/test_karda_count_route.ml) — the LIMITATIONS 'No fold/recursion/list traversal' bullet names the landed slice. The row's own blocking form is UNCHANGED and now narrower: every leg of both functions needs unsanctioned machinery — BLS12-381 miller-loop/final-verify/mulMlResult/G2 primitives, positional list indexing (setup !! 0), tuple projection (._1/._2), element-wise arithmetic/equality folds, cons construction, and user-defined recursion; count[...] reads a length, it does not walk elements with policy code. Unblocking stage: queued controller decision (library-row entry form; curve-primitive sanction).",
+    "provenance": "no artifact change — correct posture; LIMITATIONS.md bullet sharpened (the landed count[...] slice named, the row's unsanctioned shapes kept) + VERIFICATION.md '## R4CL provenance' line; zero artifact bytes"
+  }
+]

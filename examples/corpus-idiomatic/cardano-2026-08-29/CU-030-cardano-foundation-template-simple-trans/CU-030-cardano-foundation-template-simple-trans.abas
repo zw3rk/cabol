@@ -1,0 +1,115 @@
+' RECORDED GAP (lane 99 r24): deposit/withdraw legs need own-input/output enumeration, amount payloads and value/datum accounting (SimpleTransferValidator.scala:52-53 findOwnInputs/OutputsByCredential, :57 exactly-one-own-input, :66/:81 isPositive, :73-78/:85-97 value+datum legs); the surface refuses the projection below; the surface refuses the projection below.
+' unit-id: CU-030-cardano-foundation-template-simple-trans
+' corpus-row: CC-0030
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: simple-transfer/fullstack/scalus/SimpleTransferValidator.scala
+' source-sha256: 69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-030-adabasic
+' reviewer: queued
+
+' Simple transfer (Cardano Foundation Scalus template, validator
+' SimpleTransferValidator, SimpleTransferValidator.scala:39-100). The
+' owner deposits native cryptocurrency into the contract and the
+' recipient withdraws arbitrary fractions of the balance (docstring,
+' SimpleTransferValidator.scala:23-38). The datum carries both parties
+' (Parties, :12-16); the redeemer is Deposit(amount) or Withdraw(amount)
+' (Action, :19-21). The datum is the source's own datum type and the
+' validator takes no parameters, so no ABA-24(3) parameter relocation
+' applies.
+'
+' The source opens every spend with datum decode (getOrFail plus
+' to[Parties], :48-49) and two double-satisfaction guards: exactly one
+' own input (:57) and at most one own output (:58-61), found via
+' findOwnInputsByCredential/findOwnOutputsByCredential (:52-53). The
+' DIM decode carries the datum decode (LD-A3). Own-input/output
+' enumeration and counting need context projections the locked surface
+' does not expose (the sanctioned members are Ctx.Signers and
+' Ctx.ValidityStart, ABA-08), so both guards are recorded gaps (ABA-20)
+' and are not approximated.
+'
+' Deposit arm (Action.Deposit, :64-78). Expressible: the owner
+' signature; Scalus isSignedBy is signatories.contains (pinned library
+' copy scalus3/scalus ea3f939b, v3 Contexts.scala:1093), so
+' IN Ctx.Signers is exact. Inexpressible: the redeemer payload binding
+' (amount, so isPositive at :66 is uncheckable), the per-arm
+' exactly-one-own-output guard (:68-71), the output-value equality
+' balance + amount (:73-76), and output-datum preservation (:77-78);
+' value arithmetic and output access are unsanctioned (ABA-20). As
+' written the arm ends in REJECT (ABA-22 rung b): the owner signature is a
+' necessary condition, not an entitlement to move value, and the
+' source's Deposit legs confine every owner-signed spend to a
+' value-preserving-and-increasing continuation, so accepting on the
+' signature alone would authorize unverified state transitions
+' (CU-022 Reveal precedent).
+'
+' Withdraw arm (Action.Withdraw, :79-98). Expressible: the recipient
+' signature (:80). Inexpressible: payload binding and isPositive
+' (:81), the withdraw-all no-own-output arm (:82-84), the
+' partial-withdraw residual accounting balance - withdraw with
+' unchanged datum (:85-97), and the exceeds-balance failure (:98).
+' The amount leg is unbindable on this bindless arm, so as written the
+' arm ends in REJECT (ABA-22 rung b, r4 A1) rather than accepting on
+' the signature alone (no rung-a entitlement: the signature never
+' suffices without the positive amount).
+'
+' Recorded gap (r4 A1): the unit ships no artifact; check refuses first
+' (see the gap note), so no posture is deployed and nothing is accepted,
+' rejected, or fail-closed by it. The source accepts deposits whose gating
+' legs hold (SimpleTransferValidator.scala:66, :68-71, :73-76, :77-78) and
+' withdraws with signature plus a positive amount (:80-81); the accounting
+' and amount legs are inexpressible here (see the arm notes). (probe ABA-08-ctx-outputs.abas)
+'
+' Schema note: USES PartiesDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at this
+' base). Shape: Owner PaymentKeyHash, Recipient PaymentKeyHash
+' (Parties, :12-16). Deliberately distinct from pilot sibling CU-029's
+' SimpleTransferDatumV1: the aiken dialect of this template bakes the
+' receiver as a validator parameter and carries no datum
+' (simple-transfer.ak:5-11).
+
+CONTRACT FamilySimpleTransfer
+TARGET PlutusV3
+TYPE Deposit AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+USES PartiesDatumV1
+
+VALIDATOR SimpleTransfer
+    SPENDING CONTEXT Ctx
+    DIM OwnInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 83 above;
+    ' the own-input/output and amount-payload gaps need a source guard per
+    ' the line-1 comment.
+    ' Decode the spent datum once; as written a missing or malformed datum
+    ' ends in REJECT here, as the source's getOrFail("Datum not found") and
+    ' to[Parties] decode failure do (SimpleTransferValidator.scala:48-49).
+    DIM Parties AS PartiesDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Deposit
+            ' Deposit requires the owner's signature
+            ' (SimpleTransferValidator.scala:65) plus the positivity,
+            ' own-output-count, output-value and output-datum legs
+            ' (:66, :68-71, :73-76, :77-78), all inexpressible on the (probe ABA-08-ctx-outputs.abas)
+            ' locked surface (ABA-20). Accepting on the signature alone
+            ' would let an owner-signed spend drain the balance, a
+            ' state transition the source never authorizes, so as written
+            ' the arm ends in REJECT (ABA-22 rung b; CU-022 Reveal precedent).
+            REJECT "deposit accounting cannot be verified"
+        CASE Withdraw
+            ' Withdraw must be signed by the recipient AND move a
+            ' positive amount (SimpleTransferValidator.scala:80-81).
+            ' The amount payload is unbindable on this bindless arm,
+            ' so as written the arm ends in REJECT (ABA-22 rung b,
+            ' r4 A1): the signature alone does not entail the transition.
+            REJECT "withdrawal accounting cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

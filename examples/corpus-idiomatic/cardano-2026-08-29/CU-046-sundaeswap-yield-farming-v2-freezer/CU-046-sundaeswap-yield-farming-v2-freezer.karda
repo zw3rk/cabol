@@ -1,0 +1,250 @@
+/ unit-id: CU-046-sundaeswap-yield-farming-v2-freezer
+/ corpus-row: CC-0046
+/ source-repo: https://github.com/SundaeSwap-finance/sundae-yield-v2
+/ source-commit: 2c17e3005eab4a81a70cc91946f0339e38959eb4
+/ source-path: contracts/freezer/validators/freezer.ak
+/ source-sha256: 572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0046-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ RECORDED GAP (lane 90 r31 batch-07): multisig approval tree satisfied  -- the datum-carried MultisigScript satisfied walk (21-33),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-046-sundaeswap-yield-farming-v2-freezer.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-046-sundaeswap-yield-farming-v2-freezer.prefail
+/ (gap proof vs the pre-gap form) and CU-046-sundaeswap-yield-farming-v2-freezer.json (refusal,
+/ CLAIM-VERIFIED).
+
+/ SundaeSwap Yield Farming v2 -- the freezer validator
+/ (SundaeSwap-finance/sundae-yield-v2,
+/ contracts/freezer/validators/freezer.ak), translated onto the
+/ locked Karda surface (locked FC01 fixture layer: slash comments
+/ and q-shaped bindings). The file is one spending validator,
+/ can_unlock (lines 21-33): a yield position frozen at the script
+/ address unlocks exactly when the owner multisig tree carried in
+/ the datum is satisfied by the spending transaction. StakeDatum
+/ (lines 9-12) carries owner: MultisigScript -- the approval tree --
+/ and data: Data, arbitrary payload the validator never reads. The
+/ redeemer is _r: Void (line 24), never read. Purpose is spending:
+/ the file's own harness test constructs transaction.Spend(out_ref)
+/ as the script purpose (line 66); that test body is commented out
+/ behind the Aiken compiler bug aiken-lang/aiken#591 (lines 36-67)
+/ and the live body returns True (line 68) -- test scaffolding, not
+/ policy, and not translated; the file's remaining imports (dict,
+/ hash, interval, transaction, credential, value) serve that
+/ disabled harness and the ABI.
+/
+/ The Delegation type (lines 15-19: program: String, pool_ident:
+/ ByteArray, weight: Int) is declared but unused; the source's own
+/ NOTE (line 14) says it is the type intended to be stored in the
+/ datum's data field. The repo's Go builder mirror refines data into
+/ Delegations []Delegation (types/datum.go lines 9-13, same pinned
+/ commit); the pinned Aiken file is the subject translated here, and
+/ both the unused type and the unread field are carried as contract
+/ below, not dropped silently.
+/
+/ Purpose mapping: a single-purpose spending script, so the one
+/ spendingValidator entry states the source's purpose at the call
+/ site (the CU-164/CU-165 posture; no dual-purpose split arises).
+/ The Void redeemer and the raw ScriptContext never reach the policy
+/ -- context decoding is the combinator's and adapter's boundary
+/ machinery (LD-K3) and no redeemer reaches a locked policy
+/ (KRD-15(4); the CU-203 record) -- so no redeemer parameter appears.
+/ The source's typed datum parameter demands a decodable StakeDatum
+/ on the spent UTxO; the combinator's required-Just datum is exactly
+/ that boundary.
+/
+/ Multisig library. MultisigScript and satisfied live in the sundae
+/ package: the freezer's aiken.toml pins SundaeSwap-finance/aicone
+/ (branch main; aiken.lock records no revision), and the corpus's
+/ aicone snapshot (repositories/SundaeSwap-finance/aicone/
+/ 753436d6caea, lib/sundae/multisig.ak) grounds the walk below.
+/ The tree has seven leaves (multisig.ak lines 11-19): Signature,
+/ AllOf, AnyOf, AtLeast(required, scripts), Before, After and
+/ Script. satisfied walks it (lines 21-63): Signature membership via
+/ list.has (line 28), AllOf and AnyOf via list.all and list.any
+/ (lines 29-38), AtLeast via required <= list.count (lines 39-43),
+/ Before and After against the validity range's finite bounds
+/ (lines 44-59: inclusive arms hi <= time and time <= lo, exclusive
+/ arms hi < time and time < lo, non-finite False), and Script via a
+/ withdrawals keyed lookup (lines 60-62). Provenance mismatch,
+/ disclosed not resolved: the snapshot's satisfied takes a fourth
+/ withdrawals argument (line 25) that freezer.ak's call site
+/ (lines 27-31) does not pass, and the branch pin is not
+/ reproducible from the repo, so the linked revision's exact
+/ signature is unrecorded. The Go builder mirror's tree carries six
+/ variants, tags 121-126, no Script leaf (types/multisig.go lines
+/ 12-19, 38-59) -- the builder-side type; the linked Aiken library's
+/ seven-leaf tree is the on-chain semantics rendered here.
+/
+/ Inexpressibility of the policy. The validator's entire acceptance
+/ condition is that tree walk: a recursive evaluation with
+/ constructor dispatch over the datum-carried MultisigScript tree
+/ (KRD-15(4)), whose Before leaves need the validity upper bound and
+/ whose Script leaf needs the withdrawals view -- neither a
+/ sanctioned TxInfo view (KRD-15(6); only the signatories and the
+/ effective validity lower bound are documented, KRD-06). The
+/ sanctioned views carry the signatories (tx`signatories -- the
+/ source's ctx.transaction.extra_signatories, the identification the
+/ accepted CU-061 record renders) and the effective lower bound
+/ (tx[`validity;`from]); even the signature cores' key hashes sit
+/ inside the datum's tree, unreachable without constructor dispatch.
+/ There is no directly expressible leg to state as a require.
+/
+/ Posture (KRD-17(b)): fail closed. The exported policy rejects
+/ every spend. Net acceptance relation against the source's spending
+/ endpoint: strictly stronger -- this artifact accepts nothing, and
+/ rejects everything the source accepts as well as everything it
+/ rejects; never weaker (the CU-165 sibling disposition).
+/
+/ Time mapping: freezer.ak calls no validity-interval helper of its
+/ own -- the only time constructs are the tree's Before and After
+/ leaves, datum-carried fences evaluated inside the walk -- so the
+/ KRD-16 by-helper pins do not arise; the two comparisons are
+/ carried by the beforeHolds and afterHolds kernels below, which
+/ spell the snapshot's inclusive arms (multisig.ak lines 46-47 and
+/ 54-55) with the exclusive arms (lines 48-49 and 56-57) and the
+/ non-finite False (lines 50 and 58) recorded there. The kernels
+/ take the raw finite bounds by parameter; the documented
+/ tx[`validity;`from] view normalizes an open lower bound to
+/ t + 1 ms, a reading the snapshot's raw destructure does not
+/ perform (the CU-165 raw-bound caveat).
+/
+/ StakeDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares StakeDatum
+/ as constrType tag 0 with the two source fields in order (lines
+/ 9-12): owner, the MultisigScript constructor tree, and data, raw
+/ Data. The fixture module form attests only the PubKeyHash and
+/ POSIXTime field types, so the recursive-tree and Data spellings
+/ are the product datum library's implementation contract; the gap
+/ is recorded. data and the Delegation type have no in-policy
+/ consumer; no surrogate is fabricated for either (the CU-025/CU-061
+/ posture). The validator carries no parameters (KRD-19(3) does not
+/ arise). Arrangement: the kernel-records-plus-exported-entry
+/ composition follows the W7 wave convention (CU-165/CU-161,
+/ disclosed there as novel and under review — no accepted karda
+/ artifact to date combines the two); its constituents are accepted
+/ precedent: kernel records per CU-162 (W5 ACCEPT) and the
+/ fail-closed 0b exported policy per CU-164 (W1 r2 ACCEPT); the
+/ export is the file's last form (KRD-01, KRD-03).
+
+imports:`PlutusV3`StakeDatumV1;
+
+/ What the surface does express: the decision cores of the seven
+/ leaves of the linked satisfied walk, rendered as pure Boolean
+/ kernels over relocated operands (the CU-165/CU-043 wave
+/ convention; the CU-083 device -- every operand arrives in an
+/ already-comparable spelling by parameter, because this surface
+/ fetches none of them from wire data and cannot reach into the
+/ datum's tree). The kernels are contract records, not the exported
+/ policy: the canUnlockLogic below is self-contained and touches
+/ only its checked tx and datum.
+
+/ keySigns: satisfied's Signature leaf (multisig.ak line 28,
+/ list.has over the complete list): a leaf key hash is among the
+/ transaction's signatories (KRD-10). The key arrives by parameter
+/ because it sits inside the datum's tree, unreachable without
+/ constructor dispatch. 1b: the key signed; 0b: it did not.
+keySigns:{[key;signatories]
+  signed:key in signatories;
+  signed };
+
+/ allHold: the AllOf leaf (lines 29-33): every sub-policy holds -- a
+/ universal over the already-resolved sub-satisfaction flags (&/,
+/ the CU-162/CU-165 shape). The source's list.all on an empty list
+/ is True; the behavior of &/ on an empty vector is unattested on
+/ this surface, so the empty case is recorded, not claimed.
+allHold:{[subSatisfied]
+  hold:&/subSatisfied;
+  hold };
+
+/ anyHold: the AnyOf leaf (lines 34-38): at least one sub-policy
+/ holds, counted with the threshold reduction idiom (KRD-08). An
+/ empty vector counts 0 and rejects, matching the source's list.any
+/ empty base False.
+anyHold:{[subSatisfied]
+  count:+/subSatisfied;
+  found:count>=1;
+  found };
+
+/ countSatisfies: the AtLeast leaf (lines 39-43): the required count
+/ is at most the number of satisfied sub-policies, in the source's
+/ own operand order required <= count. The tree walk producing the
+/ flags is the recorded recursion gap above.
+countSatisfies:{[required;flags]
+  count:+/flags;
+  enough:required<=count;
+  enough };
+
+/ beforeHolds: the Before leaf (lines 44-51): the validity range's
+/ finite upper bound does not pass the datum's time fence. The
+/ inclusive arm is spelled below (hi <= time, line 47); the
+/ exclusive arm (hi < time, line 49) is the same decision under <;
+/ a non-finite bound is False in the source (line 50) and cannot
+/ arise here because the bound arrives resolved by parameter. No
+/ sanctioned TxInfo view exposes the validity upper bound
+/ (KRD-15(6)).
+beforeHolds:{[finiteUpper;timeLimit]
+  before:finiteUpper<=timeLimit;
+  before };
+
+/ afterHolds: the After leaf (lines 52-59): the datum's time fence
+/ does not pass the validity range's finite lower bound. The
+/ inclusive arm is spelled below (time <= lo, line 55); the
+/ exclusive arm (time < lo, line 57) is the same decision under <;
+/ a non-finite bound is False in the source (line 58). Same
+/ raw-bound caveat: the documented tx[`validity;`from] view
+/ normalizes an open bound to t + 1 ms, a reading the snapshot's
+/ raw destructure does not perform.
+afterHolds:{[timeLimit;finiteLower]
+  after:timeLimit<=finiteLower;
+  after };
+
+/ credInWithdrawals: the Script leaf (lines 60-62, pairs.has_key
+/ over the withdrawals keyed on the script credential): the leaf's
+/ script hash appears among the transaction's withdrawal
+/ credentials. The withdrawals view is a recorded gap (KRD-15(6)),
+/ so the credential and the resolved withdrawal-credential vector
+/ arrive by parameter (the CU-165 kernel of the same name, shape
+/ and justification; the Go mirror's tree lacks this leaf -- the
+/ divergence recorded above). 1b: the script was invoked by a
+/ withdrawal; 0b: it was not.
+credInWithdrawals:{[scriptCred;withdrawalCreds]
+  present:scriptCred in withdrawalCreds;
+  present };
+
+/ Pure business logic receives checked TxInfo and StakeDatum values.
+/ Every acceptance leg of can_unlock is the datum-carried tree walk
+/ recorded above -- beyond this surface -- so, like the CU-165
+/ sibling, there is no directly expressible leg to state as a
+/ require. The policy fails closed (KRD-17(b)): 0b rejects every
+/ spend of a frozen UTxO.
+canUnlockLogic:{[tx;datum]
+  require["recorded gap: multisig approval tree satisfied (satisfied walk, multisig.ak:21-63) (inexpressible operand)";
+    MultisigTreeSatisfied[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type -- the source's typed StakeDatum parameter demands
+/ exactly this decodable-datum boundary.
+compiledValidator:PlutusV3.spendingValidator[
+  StakeDatumV1.StakeDatum;
+  canUnlockLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+
+/ Locked-form artifact: accepted-pending-route per A6 (the locked
+/ fixture itself fails the campaign-base check route; style-guide
+/ verification note 2026-09-22); this lane ran no route check (the
+/ work order forbids running the compiler), and the controller
+/ verifies the route at the integration gate.

@@ -1,0 +1,78 @@
+(** Two-player commit-reveal-punish lottery (Cardano Foundation template,
+   Scalus) under the locked PasCard surface, spending purpose, route
+   register shell (program/params Context/type declarations, FC05 case
+   dispatch and FC06 Sha256 redeemer predicate). RECORDED GAP — the unit
+   refuses at check time with a located diagnostic and ships no artifact.
+
+   The source datum State is Constr 0 [s1, s2, deadline, lotteryState]
+   (LotteryValidator.scala), where lotteryState is a nested constructor
+   variant (Empty | PlayerOneRevealed(len,pkh) |
+   PlayerTwoRevealed(len,pkh), :23-26). The locked datum record keeps the
+   source State field order for the expressible fields, but the fourth
+   field has no spelling: record fields must hold values the legs can
+   read (PaymentKeyHash/Bytes/Integer/subrange), and a nested
+   constructor variant is none of those — the honest four-field
+   declaration below refuses at check time (PASC-EP-E008 at the program,
+   or PASC-EP-E005 on the field typename). The r22 three-field rewrite
+   compiled but, the locked cast being arity- and tag-strict, rejected
+   every source-shaped four-field State datum — including every
+   source-accepting RevealPlayerOne transaction. Rather than ship that
+   reject-all, this unit records the gap.
+
+   The state-blind branches, the dropped continuation/output/inline-datum/
+   transition/upper-fence/parity guards, and the mirrored-leg fail-closeds
+   of the r22 rendering are documented in LIMITATIONS.md as the expressed
+   subset that a future variant-datum surface would restore; they are not
+   re-argued here because no artifact ships. `pascard parse` still exits
+   0; `pascard check` and `pascard compile` (default and -O1) exit 1
+   with no artifact.
+
+   unit-id: CU-024-cardano-foundation-template-lottery-scal
+   corpus-row: CC-0024
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: lottery/fullstack/scalus/LotteryValidator.scala
+   source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-024-pascard
+   reviewer: queued
+*)
+
+program CardanoFoundationTemplateLotteryScal;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  LotteryDatum = record
+    player_one_secret: Bytes;
+    player_two_secret: Bytes;
+    reveal_deadline: Integer;
+    lottery_state: Data;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: LotteryDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as LotteryDatum;
+  case ctx.Redeemer of
+    constr 0 (preimage: Bytes):
+      require(Sha256Of(ctx.TxInfo, preimage, D.player_one_secret));
+      accept;
+    constr 1 (preimage: Bytes):
+      require(Sha256Of(ctx.TxInfo, preimage, D.player_two_secret));
+      accept;
+    constr 2 (preimage: Bytes, winner_idx: Integer):
+      require(Sha256Of(ctx.TxInfo, preimage, D.player_two_secret));
+      accept;
+    constr 3 (preimage: Bytes):
+      require(Sha256Of(ctx.TxInfo, preimage, D.player_one_secret));
+      require(StartsAfter(ctx.TxInfo.Validity, D.reveal_deadline));
+      accept;
+  end;
+end.

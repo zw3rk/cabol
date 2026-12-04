@@ -1,0 +1,19 @@
+fe8aa1942ec5f73a5f2e6c28d6c2e4a5b9c68fbecdc4e2e9685cb7ed7ebd8374  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.cabol
+37830599eeedae3412ab43025bd11107650c4cd1e24817e0cca81ee3a3bbb0c2  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/SOURCE.md
+ab3195283477a02cbf56709f1312dcf7d7802de842f5337fa38e474f956133ae  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/LIMITATIONS.md
+bab52be8c703c566497b5e1984a51b44bf551596c5e0f8310dc80494dff320ba  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md
+c482952e4795479e014e78f96dea5180aac39401389bff32a44a57af931b2900  src/cps/transform.ml
+8bcc2028b3d247e94380a4e8803d28f4d0cb98b716c2bdefb0a73504d98d0933  src/cps/transform_v3_helpers.ml
+ac44909cd5806b8688357a35ad226f84e2825f31780ff1eb7aba5727351b21f3  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.cabol
+3dcdc69b99f26f24f4e42d79e8c7b484278e92a1422e3fcb19199d5821efe0c6  examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.cabol
+5d42674cca0312d32f78e32bf05c9ba2ce6cfd07554872629b38572f17902ee9  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.cabol
+81684e12535704446a5b3dda0a0e779848126e62f1783920fcb3b5e257705485  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.cabol
+bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/editable-nft/fullstack/scalus/EditableNftValidator.scala
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+a68de4cc1f88c757eb742c28e6722d09e15542c76e5465e2228d284285d3edd0  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/uplc/builtin/ToData.scala
+1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/bet/fullstack/scalus/BettingValidator.scala

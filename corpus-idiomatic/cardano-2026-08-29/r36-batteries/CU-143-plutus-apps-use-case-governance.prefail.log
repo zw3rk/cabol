@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-143-plutus-apps-use-case-governance.prefail.log
+unit: CU-143-plutus-apps-use-case-governance  corpus-row: CC-0143
+oracle: {"blob_sha": "31cb6f3dbbf7ba653132691c8d5331fdf85af4af", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "spend MintTokens/ProposeChange/AddVote/FinishVoting (Governance.hs:185-208); FinishVoting from a vote-open state carries no constraints (Governance.hs:204-206 mempty); GovInput order MintTokens|ProposeChange|AddVote|FinishVoting|Check (Governance.hs:104-111) so FinishVoting is Constr 3; Check has no arm (:109); PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-finish-voting  expect=accept
+  why: source FinishVoting accepts from a vote-open state with no constraints (Governance.hs:204 transition, :206 mempty; tally off-chain); FinishVoting redeemer is Constr 3 (Governance.hs:104-111); artifact fails closed (0b) so it rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-finish-closed  expect=reject
+  why: source rejects: FinishVoting needs voting == Just (Governance.hs:204); a closed (Nothing) state falls to the catch-all (Governance.hs:208); artifact rejects (0b)
+  default=reject o1=reject OK
+  encode: 
+row reject-check-dead  expect=reject
+  why: source rejects: Check has no transition arm (Governance.hs:109, catch-all :208, machinery S6 rejection); artifact rejects (0b)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-finish-voting mismatch (default=reject o1=reject)

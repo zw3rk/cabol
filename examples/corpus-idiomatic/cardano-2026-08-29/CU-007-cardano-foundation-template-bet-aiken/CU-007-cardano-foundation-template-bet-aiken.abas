@@ -1,0 +1,100 @@
+' RECORDED GAP (lane 99 r24): JOIN needs bet-token value, output datum + upper-bound legs and ANNOUNCE_WINNER needs payout shape (bet.ak:93-143); the surface refuses the projection below.
+' unit-id: CU-007-cardano-foundation-template-bet-aiken
+' corpus-row: CC-0007
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: bet/onchain/aiken/validators/bet.ak
+' source-sha256: fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-26
+' lane: w2-cu-007-adabasic
+' reviewer: queued
+
+' Two-player oracle-resolved bet (Cardano Foundation Aiken
+' template). Lifecycle: mint = CREATE (player1 stakes), JOIN
+' (player2 matches the stake), then ANNOUNCE_WINNER (the oracle
+' picks a side after expiration). The minted token is the bet's
+' identity and must travel with the UTxO until settlement. The
+' datum's player2 field doubles as a flat sentinel: empty bytes
+' mean no opponent has joined yet.
+'
+' The source validator is multipurpose: a mint arm (CREATE;
+' one script output carrying the inline BetDatum, player1's
+' signature, no opponent yet, oracle distinct from player1,
+' creation inside the open window) plus this spending arm
+' (JOIN, ANNOUNCE_WINNER). Only the spending purpose is
+' expressible on this surface; the mint arm is a recorded
+' capability gap. The source catch-all else(_) fail is covered
+' by the SPENDING purpose constraint and by CASE ELSE below.
+
+CONTRACT FamilyBet
+TARGET PlutusV3
+USES BetDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU (Action:
+' JOIN = Constr 0 fieldless, ANNOUNCE_WINNER = Constr 1); the winner
+' field stays unread — see the arm note. As written both arms end in
+' REJECT (r4 A1); the unit ships no artifact (see the gap note below):
+' the REJECT statements are unreached since check refuses first, so
+' nothing is accepted, rejected, or fail-closed by it.
+TYPE Join AS CONSTR 0 ()
+TYPE AnnounceWinner AS CONSTR 1 ()
+
+VALIDATOR Bet
+    SPENDING CONTEXT Ctx
+    ' The source spend arm requires its typed input datum in
+    ' both redeemers (Aiken: expect Some(input_datum)); as written
+    ' the decode ends in REJECT on a missing or malformed datum
+    ' before any policy statement runs.
+    DIM BetState AS BetDatum = Ctx.Datum
+    DIM BetInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 52 above;
+    ' the JOIN/ANNOUNCE_WINNER leg gaps need a source guard per the
+    ' line-1 comment.
+
+    SELECT CASE REDEEMER
+        CASE Join
+            ' JOIN owes all of: the current datum still shows no (probe ABA-16-empty-sentinel.abas; CONST-literal sentinel comparison spells, raw literals refuse)
+            ' opponent (empty-bytes sentinel; no bytestring
+            ' literal spelling exists on this surface), the spent
+            ' value carries the bet token whose policy equals the
+            ' owning script address, the joining player (read
+            ' from the continuing output's updated datum, which
+            ' this surface cannot inspect) has signed, oracle,
+            ' player1, and expiration are unchanged in that
+            ' updated datum, the joiner is neither player1 nor
+            ' the oracle, the output lovelace is exactly double
+            ' the input, and the tx upper validity bound is
+            ' before expiration (source valid_before; the
+' validity upper bound fence spells here (probe ABA-21-validity-end-fence.abas), but the value/output co-legs below do not (probe ABA-08-ctx-outputs.abas). Nothing
+            ' of the leg is enforceable, so as written it ends in REJECT.
+            REJECT "join cannot be verified"
+        CASE AnnounceWinner
+            ' Source action ANNOUNCE_WINNER, spelled in this
+            ' surface's PascalCase action-label style. The source
+            ' settles real value (bet.ak:126-143): the oracle has
+            ' signed, settlement is strictly after expiration
+            ' (source valid_after; the pinned vodka 0.1.23 helper
+            ' is strict, hence > and not >=), the bet was joined,
+            ' the winner is one of the players, and the single
+            ' payout output pays the winner's key address carrying
+            ' no datum. Only the oracle signature and the time
+            ' fence are expressible here; the redeemer's winner
+            ' field (no redeemer-field access beyond bare SELECT: the scalar key view spells per probe ABA-08-redeemer-key-view.abas, record-field reads do not)
+            ' CASE), the joined-bet precondition (empty-bytes
+            ' sentinel again), and the payout-shape checks
+            ' (exactly one output, winner key address, NoDatum)
+            ' need transaction output inspection this surface
+            ' does not have. Accepting on signature and time alone
+            ' would authorize unpaid or misrouted settlements the
+            ' source rejects, so as written the arm ends in REJECT
+            ' (ABA-22 rung b, r4 A1).
+            REJECT "settlement legs cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

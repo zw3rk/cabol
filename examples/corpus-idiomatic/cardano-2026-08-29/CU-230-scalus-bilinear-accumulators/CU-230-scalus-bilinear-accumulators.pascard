@@ -1,0 +1,87 @@
+(** Family CU-230 Scalus bilinear accumulators: on-chain bilinear
+    accumulator library with the accumulator value on G1 (scalus3/scalus,
+    @Compile object G1Accumulator) under the locked PasCard surface. The
+    source ships two public Boolean functions and no script of its own.
+    verifyMembership(setup, acc, subset, proof) (:36-48) reads g2 as
+    setup !! 0 (:41) - aborting on an empty setup - and checks the pairing
+    equation e(acc, g2) == e(proof, getG2Commitment(setup, subset)) via two
+    bls12_381_millerLoop calls (:42-43) joined by bls12_381_finalVerify
+    (:44). verifyNonMembership(setup, g1, acc, disjointSet, proof)
+    (:66-78) checks e(acc, proof._1) * e(proof._2,
+    getG2Commitment(setup, disjointSet)) == e(g1, g2) via three
+    millerLoop calls (:69-70, :73), one bls12_381_mulMlResult (:71), and
+    finalVerify (:74), projecting the (G2Element, G1Element) proof pair
+    (:73-74).
+
+    Subject choice for a library row (PAS-20): the source is a compiled
+    library object, not a validator - it declares no script purpose, no
+    datum, and no redeemer, and both exports are purpose-agnostic (usable
+    from a spending validator, a minting policy, or any other script), so
+    no purpose clause is written: clauseless shell 1, the CU-085/CU-089
+    cross-repo (Anastasia-Labs/aiken-design-patterns) disposition for
+    purpose-less library rows. The artifact is the one entry-program
+    skeleton alone. The alternative reading - instantiating a spending
+    validator with setup/acc/subset/proof relocated to datum and redeemer
+    (PAS-21(3)) - was dropped: relocation is for parameters whose policy
+    survives the move, and here every leg of both pairing equations is
+    below the expressive subset regardless of where the operands live, so
+    the instantiation would fabricate an acceptance relation the subset
+    cannot enforce. Sibling-language lanes pick their own subject; the
+    controller reconciles per unit.
+
+    Every policy leg is below the locked surface's expressive subset: the
+    BLS12-381 builtins bls12_381_millerLoop, bls12_381_mulMlResult, and
+    bls12_381_finalVerify have no surface spelling (the locked surface
+    knows no pairing or curve builtins; only the Sha256/Sha256Of hash
+    family is evidenced); the G1Element/G2Element curve-element parameter
+    types (:36-40, :66-71) are inexpressible (PAS-15(10): evidenced field
+    types are PaymentKeyHash and Integer only); the (G2Element, G1Element)
+    non-membership proof pair with ._1/._2 projection (:73-74) needs tuple
+    types and projection (no tuple form on the surface); setup !! 0 list
+    indexing (:41, :68) and the getG2Commitment fold over setup/subset
+    have no list-index or fold spelling (PAS-15(7)); and the BigInt
+    subset/disjointSet elements have no bignum form beyond Integer. No leg
+    survives, so the whole policy is inexpressible; per PAS-19 this record
+    says so and review sets the posture: bare accept, documented fail-open
+    (PAS-19(c)) - a recorded deviation, not a silence. Net acceptance
+    relation: the source module defines no acceptance relation of its own
+    (it is a function library, never a transaction gate), so the artifact
+    is neither stronger nor weaker against the module itself, and strictly
+    weaker (accepts a strict superset) against any validator that would
+    call verifyMembership/verifyNonMembership as a gate, whose failing
+    transactions pass here with no check at all. The source has no
+    signers, deadlines, amounts, hash literals, or mint logic - setup, acc,
+    subset, and proof are function parameters with no literal values in
+    the source, recorded here and not instantiated (A7).
+
+    unit-id: CU-230-scalus-bilinear-accumulators
+    corpus-row: CC-0230
+    source-repo: scalus3/scalus
+    source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+    source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
+    source-sha256: ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8
+    license: Apache-2.0
+    purpose: none (library module - no validator or script purpose declared in source; both exports verifyMembership/verifyNonMembership are purpose-agnostic, so no purpose clause is written)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: wave-cu-0230-pascard
+    reviewer: queued
+    r27 batch E5 proposal (lane 88): the body is the locked-surface
+    spending shell (uses PlutusV3, params ctx: PlutusV3.ScriptContext,
+    checked as-casts).
+    RECORDED GAP (lane 88 r27 batch E5): the artifact bare-accepts every well-formed spending context while the source aborts on an empty setup (setup !! 0, G1Accumulator.scala:41) and returns false on pairing-equation failure (:44, :74); value-proven fail-open at default and -O1 (r27 battery CU-230.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but its predicate is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-230.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-230.json (refusal, CLAIM-VERIFIED).
+*)
+program ScalusBilinearAccumulators;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(AccumulatorPairingVerifiesMembership(ctx.TxInfo));
+  accept;
+end.

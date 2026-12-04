@@ -1,0 +1,40 @@
+(** Family FC05 vault: one artifact, Constr Claim/Cancel redeemer dispatch,
+    operands read from the Spending Just-datum
+    [Constr 0 [beneficiary, custodian, deadline, minimum]].
+
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, Claim/Cancel as constr 0/1
+    in source arm order). Checks unchanged; the family fc05-dispatch and
+    datum-field-names cells agree BASE-vs-HEAD (pinned pluc). *)
+
+program VaultClaimCancelV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  VaultDatum = record
+    beneficiary: PaymentKeyHash;
+    custodian: PaymentKeyHash;
+    deadline: Integer;
+    minimum: Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VaultDatum;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VaultDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.beneficiary, D.minimum));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.custodian));
+      accept;
+  end;
+end.

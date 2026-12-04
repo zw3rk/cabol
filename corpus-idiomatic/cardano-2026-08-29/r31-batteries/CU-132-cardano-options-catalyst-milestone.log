@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-132-cardano-options-catalyst-milestone.json
+unit: CU-132-cardano-options-catalyst-milestone  corpus-row: CC-0132
+oracle: {"repo": "geniusyield/cardano-options-catalyst-m2", "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5", "path": "aiken/options/validators/option.ak", "note": "spend Execute/Retrieve/CancelEarly (option.ak:131-333); Retrieve needs the derived NFT burnt once (option.ak:270-271, name recipe option.ak:44-47), the seller signature (273), validity lower bound >= end (276), and an output paying a seller-key credential (279-288); Retrieve redeemer is Constr 1 (types.ak:58-65); datum fields per CU-132 cabol :46-53; converted form refuses instead of shipping the reject-all option spend"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 212, column 5-line 212, column 25: unknown function `OptionRetrieveChecks`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

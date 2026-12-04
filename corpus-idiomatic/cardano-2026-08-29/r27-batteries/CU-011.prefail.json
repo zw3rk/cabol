@@ -1,0 +1,41 @@
+{
+ "unit": "CU-011-cardano-foundation-template-crowdfund-ai",
+ "corpus_row": "CC-0011",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.pascard",
+ "artifact_sha256": "2cc634b6c9aedd92f1cf056261fbce4c85ffa8e3a483a1b8823a5f4bb4fea5b0",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "crowdfund/onchain/aiken/validators/crowdfund.ak",
+  "note": "spend DONATE/WITHDRAW/RECLAIM (crowdfund.ak:43-117); datum-less UTxOs unlock unconditionally (crowdfund.ak:119-121)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-donate-valid",
+   "expect": "accept",
+   "why": "PROBE vacuous: source accepts a valid DONATE (pot grows, datum-sum == balance, crowdfund.ak:100-116); artifact requires the nobody key and rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 1 [Constr 0 [List [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Map [(B #, Map [(B #, I 4000000)])], Constr 1 [Constr 0 [List [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-withdraw-valid",
+   "expect": "accept",
+   "why": "PROBE vacuous: source accepts goal-met late beneficiary WITHDRAW (crowdfund.ak:47-50); artifact requires the nobody key and rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 1 [Constr 0 [List [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-withdraw-early",
+   "expect": "reject",
+   "why": "source rejects: valid_after fence (crowdfund.ak:48); artifact rejects (nobody sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-reclaim-goal-met",
+   "expect": "reject",
+   "why": "source rejects: RECLAIM needs goal failed lovelace_of (crowdfund.ak:67,91); artifact rejects (nobody sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as vacuous-unit conversion evidence"
+}

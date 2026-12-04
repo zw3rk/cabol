@@ -1,0 +1,73 @@
+' PARTIAL (lane 99 r34 B2, CONST-key rewrite): the source is a pay-to-pubkey validator parameterized by the key over a unit datum and unit redeemer; this file renders the applied instance for the battery key as a CONST (the applied script argument, mirroring the source's applied instance mkValidator K), decodes the unit datum through the mined USES module PingPongStateV1 (nullary tag-0 Constr, probe ABA-03-zero-field-datum.abas), and dispatches on the unit redeemer tag (CONSTR 0 tag runs the signer check; anything else rejects).
+' unit-id: CU-148-plutus-apps-use-case-pubkey
+' corpus-row: CC-0148
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+' source-sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cu-148-adabasic
+' reviewer: queued
+' The source (plutus-apps PubKey.hs) is a "pay-to-pubkey" output
+' shaped as a Plutus contract: its spending validator mkValidator
+' succeeds exactly when the spending transaction is signed by the
+' payment key hash the validator was compiled against
+' (V2.txSignedBy). Membership in Ctx.Signers is that same check
+' on the locked surface.
+'
+' The source carries the key hash as a validator parameter over a
+' unit datum and a unit redeemer (PubKey.hs:39,44-52). The r30
+' datum relocation is WITHDRAWN (it decoded flat datums the source
+' rejects and rejected every nested datum the source accepts); the
+' CONST below carries the applied instance key instead (no key is
+' invented: it is the battery's instance key, mirroring the
+' source's applied instance). The off-chain half of the source
+' (building and submitting the locking transaction, awaiting
+' confirmation, and the chain-index sync loop) is client code with
+' no on-chain counterpart on this surface.
+'
+' The source decodes its unit datum and redeemer through
+' mkUntypedValidator (PubKey.hs:52), which applies
+' unsafeFromBuiltinData: the TH unsafeReconstructCase tests only the
+' constructor index for nullary constructors, so Constr 0 [B ...]
+' still decodes to () (fields unread, as the source leaves nullary ()
+' args unread). The unit therefore dispatches on the redeemer tag
+' (lane 99 r27 B3): tag 0 runs the signer check, anything else
+' rejects — matching the source on every redeemer shape. The DIM only
+' decodes the nullary tag-0 datum, so datum Constr 0 [B] is the one
+' stricter row: the source accepts it, this file rejects (disclosed).
+'
+' Battery: test/adabasic/corpus_batteries/CU-148-plutus-apps-use-case-pubkey_battery.py
+' (16 original-shaped rows; 15 agree, 1 disclosed stricter-datum row:
+' datum Constr 0 [B] accepted by the source's index-only () decode,
+' rejected by the DIM).
+CONTRACT PlutusAppsPubKey
+TARGET PlutusV3
+USES PingPongStateV1
+
+' Unit redeemer (the source's () redeemer, PubKey.hs:44).
+TYPE UnitRedeemer AS CONSTR 0 ()
+
+VALIDATOR Spend
+    SPENDING CONTEXT Ctx
+    DIM UnitDatum AS pinged = Ctx.Datum
+    CONST Key AS PaymentKeyHash = PaymentKeyHash("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1")
+
+    SELECT CASE REDEEMER
+        CASE UnitRedeemer
+            ' Source: txSignedBy the parameter key (PubKey.hs:44-52).
+            ' The CONST above is the applied instance key (the key the
+            ' source validator was compiled against for this battery).
+            REQUIRE Key IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' Not the source's unit redeemer (wrong tag or
+            ' non-constructor): the source fails its strict ()
+            ' decode, so this arm rejects.
+            REJECT "non-unit redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

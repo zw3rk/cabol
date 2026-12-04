@@ -1,0 +1,6 @@
+% vault_datum_v1 — the datum schema for the locked FC05 vault dispatch.
+%
+% Bare directive file: one closed type. Index and field types come from the
+% family's FC05 contract: the vault datum is Constr 0 holding the
+% beneficiary key, the custodian key, the deadline, and the minimum paid.
+:- constructor(vault_datum, 0, vault_datum(payment_key_hash, payment_key_hash, integer, integer)).

@@ -1,0 +1,21 @@
+{
+  "command": "timeout 900 make test-pascard",
+  "head": "ce2abd6464e05cd323ea4ed2dad70ff5b766c5f2",
+  "exit_code": 2,
+  "timed_out": false,
+  "failures": [
+    "pascard-pc03-installed-api:0:Lower and Pascard CMI digests match approved PC-03",
+    "recovery-vault-v2:20:v2 FC05 retained artifact evidence",
+    "flagship-envelope:5:native artifact and sizes",
+    "p3-surface-core:11:public FC01 typed authority fail-closed",
+    "threshold-v2:15:v2 size and cost envelopes",
+    "threshold-v2:11:negative diagnostics",
+    "threshold-v2:8:FC01 runtime differentials"
+  ],
+  "compile_errors": [
+    "test_pascard.ml cps_has_primop missing TLocated",
+    "test_pascard.ml cps_has_value_builtin missing TLocated"
+  ],
+  "unexecuted_suite": "test_pascard.exe could not compile at ce2; subsequently repaired test-only729d4f2d2 and paired selected1/1 GREEN, full408 still pending",
+  "protected_data_unchanged": true
+}

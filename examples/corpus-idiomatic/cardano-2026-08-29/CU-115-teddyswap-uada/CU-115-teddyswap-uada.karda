@@ -1,0 +1,208 @@
+/ unit-id: CU-115-teddyswap-uada
+/ corpus-row: CC-0115
+/ source-repo: teddy-swap/uada-contracts
+/ source-commit: b961f5e9b2516d8aff3956af0bdb610c6e33a5a8
+/ source-path: uada/onchain/uada.py
+/ source-sha256: 2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a
+/ license: unknown
+/ purpose: minting/spending/rewarding (one tri-purpose script; no locked combinator for minting or rewarding -- no entry registered)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0115-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ TeddySwap uADA (teddy-swap/uada-contracts, uada/onchain/uada.py),
+/ translated onto the locked Karda surface (locked FC01 fixture
+/ layer: slash comments and q-shaped bindings). One parameterized
+/ script serves three purposes from the same compiled bytes. Under
+/ Minting (source lines 138-145) the body is only
+/ check_withdrawal_invoked: "No need to validate anything further
+/ (withdrawal takes care of the circulating supply invariant)"
+/ (line 144). Under Spending with a UAdaStakingPosition datum and a
+/ WithdrawUAdaStakingPosition redeemer (lines 147-162) the body adds
+/ the unique-NFT check: the resolved input at the redeemer's
+/ unique_nft_input_index (line 159) must contain the token the datum
+/ names. Under Rewarding with a ContractInteractionRedeemer (lines
+/ 163-213) the script enforces the circulating-supply invariant --
+/ the uADA mint under its own policy id must equal the lovelace
+/ difference the transaction moves across the script address -- and
+/ routes a mint or withdrawal fee to the treasury. The
+/ withdrawal-map demand ("It controls the circulating supply
+/ invariant", lines 140 and 153) is the shared leg that gives the
+/ script supply control on every purpose; every other purpose,
+/ datum, or redeemer combination rejects (lines 214-215).
+/
+/ Mapping: no entry is stated and nothing is exported -- the
+/ recorded CU-084/CU-113/CU-201 no-export disposition. The frozen
+/ extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (PHASE8 authority, "Karda"
+/ freeze paragraph; KRD-15(2)): no minting or rewarding combinator
+/ exists, so two of the three arms are unstatable. A
+/ spendingValidator registration for the remaining arm was rejected
+/ as unfaithful, not merely unhelpful: (1) the accepted combination
+/ requires the datum to be a UAdaStakingPosition whose fields
+/ policy_id and token_name are byte strings ("the fields specify
+/ the token that is able to unlock the staking position",
+/ uada/onchain/util.py lines 36-46, cited for facts only,
+/ off-surface), and the authority names only PubKeyHash and
+/ POSIXTime as constrType field types, so the datum module cannot
+/ be honestly declared (the CU-113 ground); (2) both policy legs of
+/ the arm need unsanctioned ledger views (below), so the policy
+/ body would be empty -- the forbidden fail-open posture, since the
+/ source's spending leg is a real check, not a no-op (KRD-17). The
+/ datum union Union[UAdaStakingPosition, Nothing] (line 121) and
+/ the UAdaRedeemer union Union[WithdrawUAdaStakingPosition, Nothing,
+/ ContractInteractionRedeemer] (line 34; CONSTR_IDs 1 and 2, lines
+/ 5-15) are in-policy constructor dispatch, pre-lock route only
+/ (KRD-15(4)); the family idiom is separate artifacts per decision
+/ path.
+/
+/ Inexpressible legs, recorded not silenced:
+/
+/ WITHDRAWAL (lines 70-80, called at 142 and 155): the script's own
+/   staking credential -- StakingHash(ScriptCredential(
+/   get_script_hash(context)), lines 77 and 135 -- must be a key of
+/   tx_info.wdrl. Needs purpose-dependent own-hash extraction
+/   (util.py get_script_hash, lines 21-33), credential wrapping,
+/   and the withdrawals-map view; none is sanctioned
+/   (KRD-15(2),(5),(6)). The decision itself is rendered below as
+/   withdrawalInvoked.
+/
+/ POSITION-NFT (lines 159-162): token_present_in_output(datum,
+/   spent_input.resolved) (util.py lines 158-167) asks the resolved
+/   input's value for the datum's (policy_id, token_name) token.
+/   Needs the tx inputs view, positional indexing by the redeemer's
+/   index, and the two-level value lookup; none is sanctioned
+/   (KRD-15(5),(6)). The comparison decision is rendered below as
+/   positionTokenPresent.
+/
+/ SUPPLY-SUMS (lines 37-67, 169-178): all_lovelace_unlocked_from_
+/   script and all_lovelace_locked_in_script sum the ADA entries
+/   (value.get(b"", ...).get(b"", 0)) of inputs and outputs whose
+/   payment credential equals the script credential, and
+/   expected_diff = locked - unlocked (line 178). Needs the inputs
+/   and outputs views, payment-credential inspection, value lookup,
+/   and scalar subtraction (outside the locked contract, the CU-105
+/   record); none is sanctioned. Value plumbing with no Boolean
+/   content of its own (the CU-083 note); kept as contract.
+/
+/ MINT-EXACTLY (lines 179-181, applying check_mint_exactly_n_with_
+/   name, util.py lines 137-145): mint[own_script_hash][b"uADA"]
+/   must equal expected_diff and no other token may be minted under
+/   the policy. The policy id is the script's own hash (line 169)
+/   and the token name is the byte literal b"uADA" (line 170); byte
+/   literals have no frozen locked spelling (KRD-12) and the tx
+/   mint view is unsanctioned (KRD-15(6)). The two conjuncts are
+/   rendered below as uAdaMintMatchesDiff over relocated
+/   quantities.
+/
+/ FEE-PARAMS (lines 184-193): the reference input at the redeemer's
+/   parameter_auth_nft_ref_utxo_index must carry the
+/   parameter_auth_nft_policy_id token and resolve to a
+/   UAdaFeeParams datum (CONSTR_ID 5, lines 18-31: the two minimum
+/   fees, the two Union[Fraction, Nothing] percents,
+/   treasury_address, treasury_out_datum). Needs the
+/   reference-inputs view, token presence, and resolve_datum_unsafe;
+/   the fee-params shape has no constrType spelling (byte-string and
+/   Fraction-union fields, KRD-14); none is sanctioned. The
+/   validator parameter parameter_auth_nft_policy_id (line 120) is a
+/   32-byte identity with no frozen literal spelling (KRD-12) and no
+/   datum module to relocate into on this no-export path
+/   (KRD-19(3)); it remains a named contract parameter only (the
+/   CU-104/CU-060 disposition).
+/
+/ FEE-COMPUTE (lines 83-96, applied at 194-213): compute_fee returns
+/   max(min_fee, ceil_fraction(mul_fraction_int(fee_percent,
+/   volume))) when the percent is a Fraction, else min_fee;
+/   mul_fraction_int is Fraction(a.numerator * b, a.denominator)
+/   (uada/onchain/utils/ext_fraction.py lines 4-6) and ceil_fraction
+/   belongs to opshin.std.fractions (the pinned opshin dependency,
+/   not vendored at this commit; contract taken from the call site:
+/   the fraction's ceiling). Needs scalar multiplication, division,
+/   and ceiling, and the max selection -- a conditional this surface
+/   does not spell (KRD-07); kept as contract, no weaker surrogate.
+/
+/ TREASURY-PAYOUT (lines 99-116): when expected_fee >= 1_000_000
+/   (line 110), the output at treasury_payout_tx_out_index must pay
+/   treasury_address with datum treasury_out_datum and at least
+/   expected_fee lovelace. The gate is an implication and the
+/   surface spells no scalar | (the CU-088/CU-060 note), so the body
+/   cannot stand alone without overstating sub-threshold behavior;
+/   its address, datum, and lovelace inspections additionally need
+/   the outputs view and positional indexing (KRD-15(5),(6)). Kept
+/   as contract, not rendered.
+/
+/ What the locked surface does express are three decision kernels,
+/ rendered as pure Boolean lambdas over relocated parameters (the
+/ CU-084 amounts / CU-085 inputs / CU-089 resolved-bounds / CU-060
+/ window device): each kernel states its decision conditionally on
+/ the caller having performed the fetch the surface cannot spell;
+/ equality, membership, the <> comparison, the +/ reduction, and the
+/ scalar & conjunction are the attested idiom.
+
+/ withdrawalInvoked: check_withdrawal_invoked's whole decision
+/ (source lines 70-80), the supply-control leg shared by the
+/ minting arm (line 142) and the spending arm (line 155): the
+/ script's own staking credential must be a key of the transaction's
+/ withdrawal map. The credential construction (StakingHash(
+/ ScriptCredential(own_script_hash)), lines 77 and 135) and the
+/ withdrawals-map view have no sanctioned spelling, so the
+/ already-built credential and the already-fetched withdrawal keys
+/ arrive by parameter, in already-comparable spellings (the CU-083
+/ device); membership is a sanctioned operation. 1b: the withdrawal
+/ is invoked; 0b: it is not.
+withdrawalInvoked:{[ownStakingCredential;withdrawalKeys]
+  invoked:ownStakingCredential in withdrawalKeys;
+  invoked
+ };
+
+/ positionTokenPresent: the spending arm's unique-NFT decision
+/ (source lines 159-162, applying token_present_in_output,
+/ uada/onchain/util.py lines 158-167): the datum's (policy_id,
+/ token_name) token must be present in the resolved output of the
+/ input at the redeemer's unique_nft_input_index. The inputs view,
+/ positional indexing, and the two-level value lookup are
+/ unsanctioned (KRD-15(5),(6)), so the resolved quantity of the
+/ datum's token arrives by parameter and the helper's own
+/ comparison is kept: quantity > 0. 1b: the NFT is present; 0b: it
+/ is not.
+positionTokenPresent:{[positionQty]
+  present:0<positionQty;
+  present
+ };
+
+/ uAdaMintMatchesDiff: the rewarding arm's mint check (source lines
+/ 179-181, applying check_mint_exactly_n_with_name,
+/ uada/onchain/util.py lines 137-145): exactly expected_diff uADA
+/ tokens move under the script's own policy and no other token is
+/ minted under that policy. The mint view, the own-policy id, and
+/ the b"uADA" name are unstatable (above), and expected_diff itself
+/ is a scalar subtraction, so the minted uADA quantity, the
+/ expected difference, and the quantities of the policy's minted
+/ tokens arrive by parameter. Mint dictionaries carry no
+/ zero-quantity entries, so exactly-one-token is exactly one
+/ non-zero quantity (the CU-084 reasoning): the count reduction and
+/ both comparisons are the attested idiom. 1b: the mint matches the
+/ supply difference; 0b: it does not.
+uAdaMintMatchesDiff:{[mintedUAda;expectedDiff;underPolicyQuantities]
+  qtyOk:mintedUAda=expectedDiff;
+  movedCount:+/0<>underPolicyQuantities;
+  alone:movedCount=1;
+  ok:qtyOk&alone;
+  ok
+ };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ deploys nothing -- it accepts nothing and rejects nothing.
+/ Against the source the relation is strictly stronger, never
+/ weaker: the source admits exactly the withdrawal-controlled mint,
+/ spend, and reward transactions satisfying the supply invariant and
+/ the fee rules above, and this artifact authorizes no transaction;
+/ the three kernels are contract records, not entries, and the
+/ source's else-reject for every other combination (lines 214-215)
+/ is subsumed by the same absence. Locked-form artifact:
+/ accepted-pending-route per A6 (the locked fixture itself fails the
+/ campaign-base check route; style-guide verification note
+/ 2026-09-22); this lane ran no route check (the work order forbids
+/ running the compiler), and the controller verifies the route at
+/ the integration gate.

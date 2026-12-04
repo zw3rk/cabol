@@ -1,0 +1,9 @@
+(library
+ (name vlq_decoder)
+ (modules vlq_decoder))
+
+(executable
+ (public_name cabol-sourcemap-viz)
+ (name sourcemap_viz)
+ (libraries str vlq_decoder)
+ (modules sourcemap_viz))

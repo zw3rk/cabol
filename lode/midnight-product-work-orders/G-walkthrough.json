@@ -1,0 +1,27 @@
+{
+  "format": "cabol-midnight-product-work-order", "version": 1, "lane": "G",
+  "task": "Explain the contract, naming and privacy; prepare a clean four-step HTML walkthrough and accurate usage documentation",
+  "provider": "gpt-6-astra", "reasoning": "high",
+  "taskWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-20261003",
+  "taskBranch": "midnight/product-walkthrough-20261003",
+  "readFirst": ["CLAUDE.md", "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md", "test/midnight_product/fixtures/protocol-v1.json", "src/midnight_product_cli.mli", "runtime/midnight/witnesses.mjs", "runtime/midnight/config.mjs", "runtime/midnight/abi.mjs"],
+  "writeOnly": ["lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html", "examples/midnight/privacy_bulletin_board.cabol", "USAGE.md", "scripts/test/midnight_product_walkthrough.py"],
+  "doNotWrite": ["REPORT.html", "compiler/runtime implementation", "shared schemas", "Makefile/flake", "STATE.md/CURRENT-LIMITATIONS.md", "historical evidence", "tests/goldens from other campaigns"],
+  "acceptance": [
+    "Implement the exact lane G checklist from the accepted plan. Inspect actual implementation; do not invent commands, values, callback signatures or flags.",
+    "Align complete COBOL source declarations and retain semantic bytes; use proper *> comments. Explain level88 named predicates sharing parent value; board defaults uint0, PICX SPACES currently64 zero bytes and OCTET LOW-VALUES32 zero bytes. No language semantics change.",
+    "Explain CALL GET-LOCAL-WITNESS -> get_local_witness and source entrypoint POST-MESSAGE -> post_message, exact ABI lookup, JS itself does not rename properties, complete Compact naming rule in expandable detail.",
+    "Self-contained accessible SVG shows local decrypted state/author secret/witness/domain hash/local prover/encrypted DB/password; wallet seed separate; chain proof verification/message/status/derivedkey/metadata/indexer public. Prover sees secret, repeated fixed-domain hash linkable, hash not encryption, clear cannot erase history, plaintext backups not protected by DB encryption, no anonymity claim.",
+    "Keep explanatory edits ready now. Four-step supported CLI block replacing historical manual repair/client steps MUST wait until root confirms installed/live acceptance gates; prepare proposed commands separately in agent report, do not publish unverified flow as working.",
+    "Keep REPORT.html historical. WALKTHROUGH full listing highlighted without remote CDN. Clean minimal noise. Actual profile/witness setup commands and funding/prover prerequisites may be concise expandable reference, no wallet seed/password contents.",
+    "Static QA source extraction equality/compiler parse, link checks, SVG accessibility, mobile CSS/keyboard semantics. Prior visual preview was blocked; do not bypass or retry another preview tool. Record visual QA unavailable.",
+    "USAGE document implemented command syntax/defaults/errors/readiness and separate legacy replay behavior honestly; no mainnet compatibility claim. User-facing prose brief precise. No extra Markdown docs."
+  ],
+  "execution": ["Separate worktree only, no subagents, no heavy native/keygen/SDK/network jobs, sanitized child environment, coordinate integration and source digest change with root, meaningful owned commits, no push/trailers."],
+  "taskBaseCommit": "967cd9a0792b93846dd3e6b7d95331831ae7d4dc",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
+}

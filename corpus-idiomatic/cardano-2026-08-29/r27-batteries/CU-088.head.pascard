@@ -1,0 +1,120 @@
+(** Family CU-088 linked list: Anastasia-Labs Aiken design pattern storing an
+    unbounded collection as many UTxOs instead of one growing datum (source
+    doc :1-93). One root UTxO holds the policy's reserved root NFT and one
+    UTxO per node holds a node NFT named node_key_prefix ++ node_key; every
+    element carries an inline Element datum - a Root or Node payload plus a
+    successor Link (Option<NodeKey>) - at a shared list payment credential
+    (:460-473, :197-203). The module is a library, not a validator: init
+    (:519) mints exactly the one root NFT into an empty list behind a
+    caller-supplied nonce authorization (:495-497); deinit (:575) burns it
+    from a linkless root; insert_ascending/insert_descending (:648/:676,
+    through insert_ordered :1808 and key_fits_between) insert a new node at
+    the byte-array-ordered position between anchor and successor;
+    append_unordered (:720) and prepend_unordered (:829) wire a terminal or
+    first node; remove (:913) burns the linked node NFT and splices the
+    anchor past it; fold_from_root (:1067) folds the first node into the
+    root; spend_for_updating_elements_data (:1216) continues one element
+    non-structurally with address, NFT, constructor, and link preserved;
+    spend_for_adding_or_removing_an_element (:1193) is the spend-side gate -
+    merely "some mint/burn exists under the list policy" (:1197) - and the
+    structural proof lives in the paired minting policy running the matching
+    helper (:36-40 calls the spend/mint split "a deliberate budget
+    compromise"; :386-402 frames the helpers inside a minting policy);
+    get_element_info/get_root_element_info/get_node_element_info
+    (:1343/:1396/:1425) are authentication readers. The scanners
+    validate_singular_authentic_input (:1552) and
+    validate_dual_authentic_inputs (:1627) fold the complete ledger-order
+    inputs list to authenticate exactly one/two authentic list inputs.
+
+    Subject choice for this library row (PAS-20): the module is rendered as
+    one entry program - this surface has no library/module form (PAS-15(1))
+    and exactly one file is authored (interlock I-6) - and no on-chain
+    policy leg exists to prefer, since every helper body is wholly below
+    the expressive subset (below); the expressible subset is the program
+    shell alone. Purpose: the module spans both consumer purposes by design
+    - spend-side helpers gate spending validators, structural helpers
+    authenticate minting-policy mint/burns - and declares no validator or
+    script purpose of its own, so no purpose clause is written (clauseless
+    shell 1, the CU-085 same-repo precedent for purpose-less library rows;
+    CU-084/CU-086/CU-087 took `purpose spending` only where all exports
+    served spending validators, which is not the case here); the header
+    token records the spending/minting split. Sibling-language lanes pick
+    their own subject; the controller reconciles per unit (PAS-20).
+
+    Every policy leg is below the locked surface's expressive subset: the
+    helpers and their higher-order callbacks (root_validator,
+    additional_validations, the ElementEval/RootEval/NodeEval reader
+    aliases and the OrderedInsertValidation/AppendValidation/
+    PrependValidation/RemoveValidation/FoldValidation/UpdateValidation
+    callback types, :219-354) are function declarations (PAS-15(7)); the
+    generic Element<root_data, node_data>/ElementData Root-Node variants
+    and GenericElement aliases (:460-488) are not declarable with field
+    types that would be fabricated (PAS-04 generics; PAS-15(3), (10)); the
+    Link = Option<NodeKey> successor pointers (:197-203) need Option
+    (PAS-15(8)); the input scanners' list.foldr walks, list take/drop, and
+    dict reads need loops and collection access (PAS-15(6)) and no
+    evidenced accessor exposes the transaction's inputs, outputs, or mint
+    value (the CU-087 same-repo precedent); mint inspection
+    is_only_mint_under_policy(tx_mint, policy, asset, +1/-1) and the
+    spend-gate's !(assets.tokens(tx_mint, policy) |> dict.is_empty)
+    (:1197) need Value operations (PAS-15(12)) and invented mint accessors
+    are barred (PAS-11); asset-name/address/key equality, byte-array
+    ordering in key_fits_between, bytearray.take/drop/length/concat, and
+    negation sit outside the operator surface (only >= is evidenced,
+    PAS-15(11)); Address{payment_credential} destructuring and
+    credential/Script-hash equality read address internals no evidenced
+    form reaches. The builtin.un_map_data/un_b_data/i_data/head_list/
+    tail_list decoders (:1498-1512) have no byte-level surface. No datum
+    record is declared: Element's fields (generic payload, Option link)
+    have no declarable types. The source declares no redeemer enum - its
+    "redeemers" are the callback parameters - so PAS-18 has no constructor
+    order to preserve. No policy id, root key, node prefix, or nonce
+    literal exists in the source (all are parameters); none is fabricated
+    (A7), and PAS-21(3) datum relocation has no landing place (no
+    expressible datum field). The singular_utxo_indexer dependency
+    (:102) is the separate CU-087 unit and is not translated here.
+
+    Posture: bare accept, documented fail-open (PAS-19(c), the CU-084 and
+    CU-085 precedents) - a recorded deviation, not a silence; no
+    fail-closed spelling exists (no reject channel, PAS-15(4)) and no leg
+    has an expressible guard. Net acceptance relation: the source module
+    defines no acceptance relation of its own, so the artifact is neither
+    stronger nor weaker against the module itself, and strictly weaker
+    (accepts a strict superset) against any consumer spend script or
+    minting policy built on these helpers - transactions pass here with
+    no structural, namespace, singleton-root, or spend/mint-split check
+    at all. The source has no concrete signers, deadlines, amounts, or
+    hash literals; none is added (A7).
+
+    unit-id: CU-088-linked-list
+    corpus-row: CC-0088
+    source-repo: Anastasia-Labs/aiken-design-patterns
+    source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+    source-path: lib/aiken-design-patterns/linked-list.ak
+    source-sha256: 987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095
+    license: MIT
+    purpose: spending/minting (library module - no validator or script purpose declared in source; its helpers serve consumer spending validators and minting policies per the source's own spend/mint split; no single purpose clause written)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-28
+    lane: w4-cu-0088-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-088-linked-list
+    (pinned pluc, default and -O1).
+*)
+program LinkedList;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

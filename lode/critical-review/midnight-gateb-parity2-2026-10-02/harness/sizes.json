@@ -1,0 +1,8 @@
+{"size_fee_mapping": {"6572": 12996000001, "6573": 12998000001, "6579": 13010000001},
+ "samples": [
+  {"call": "direct-set7", "block": 35, "fee": 12996000001, "tx_bytes": 6572},
+  {"call": "direct-set42", "block": 38, "fee": 12998000001, "tx_bytes": 6573},
+  {"call": "direct-set100", "block": 73, "fee": 12998000001, "tx_bytes": 6573},
+  {"call": "managed-set7", "block": 56, "fee": 12996000001, "tx_bytes": 6572},
+  {"call": "managed-set42", "block": 59, "fee": 13010000001, "tx_bytes": 6579},
+  {"call": "managed-set100", "block": 78, "fee": 12996000001, "tx_bytes": 6572}]}

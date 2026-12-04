@@ -1,0 +1,91 @@
+{
+  "format": "midnight-direct-zkir-plan-projection",
+  "version": 1,
+  "contract": "r7_inspect_tally",
+  "blockedCircuits": [],
+  "readyCircuits": [ "run" ],
+  "circuits": [
+    {
+      "compactName": "run",
+      "allOperationsSupported": true,
+      "allExpressionsSupported": true,
+      "unsupportedReasons": [],
+      "diagnosticCodes": [],
+      "valueCount": 15,
+      "syntheticValues": [
+        {
+          "compactName": "__inspect_count_1_1",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_0_2",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_2_3",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_3_4",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_4_5",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_5_6",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_6_7",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_7_8",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_8_9",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_9_10",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_10_11",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        },
+        {
+          "compactName": "__inspect_count_11_12",
+          "type": "Uint<64>",
+          "storage": "working",
+          "syntheticKind": "loop-temp"
+        }
+      ]
+    }
+  ]
+}

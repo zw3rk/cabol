@@ -1,0 +1,14 @@
+' map_sum.abas — MAP OF STRING TO INT with a residual on-chain sum.
+'
+' A host-declared map { "a"=1, "b"=5 } whose values are summed ON-CHAIN by
+' the residual list walk (headList/tailList/unIData + addInteger +
+' lessThanEqualsInteger). REQUIRE MAP_SUM m >= 6 is genuine residual sugar:
+' the emitted UPLC carries the real Cardano list builtins, and the
+' accept/reject verdict is decided at UPLC runtime — not host-folded. This is
+' the BE-009 residual-evidence path. Compare the tiny host-folded
+' hello_gate.abas, which emits only (con unit ()).
+
+PROGRAM MapSum
+DIM m AS MAP OF STRING TO INT = { "a" = 1, "b" = 5 }
+REQUIRE MAP_SUM m >= 6
+ACCEPT

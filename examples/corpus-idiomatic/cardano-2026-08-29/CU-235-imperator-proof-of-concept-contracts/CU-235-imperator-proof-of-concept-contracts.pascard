@@ -1,0 +1,125 @@
+(**
+   unit-id: CU-235-imperator-proof-of-concept-contracts
+   corpus-row: CC-0235
+   source-repo: OpShin/imperator
+   source-commit: d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2
+   source-path: examples/validator/validator.pluto
+   source-sha256: 177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073
+   license: unknown
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0235-pascard
+   reviewer: queued
+
+   RECORDED GAP (lane 88 r30; the r27 FAITHFUL below is superseded):
+   the unit refuses at check time with a located diagnostic and ships
+   no artifact. The source's on-chain body binds the first argument as
+   the bare key-hash datum pkh and compares it with the signatory
+   entries (validator.pluto: bound pkh/ctxt, UnListData field-7 sig
+   walk, `==d` count, "beneficiary sig missing"); a Constr never equals
+   a `B` signatory, so a one-field record datum is rejected by the
+   source. The surface's datum cast decodes a Constr-0 record only and
+   has no bare key-hash spelling — a scalar `as PaymentKeyHash` bind
+   refuses with [PASC-EP-E005] (lane 88 r30 probe) — so the retired r27
+   artifact decoded a one-field Constr-0 record the source never
+   produces: it rejected every source-shaped transaction (bare `B`
+   datum) and accepted Constr-0 datums the source rejects (lane 88
+   r30 wire probes, r30-batteries/cu231_235_bare.r30.log, default and
+   -O1). The honest DatumIsBareKeyHash guard below names the missing
+   wire-shape capability and trips the located unknown-predicate
+   refusal. The current unit ships no artifact, so the net relation is
+   liveness-only; review sets the posture (PAS-19).
+
+   Imperator proof-of-concept validator (the gift-style beneficiary
+   signature gate) under the locked PasCard surface, shell 3 of
+   style-guide PAS-17 (FC07-exact era+purpose preamble, single-line
+   datum record, typed params, unconstrained redeemer; the
+   CU-148/CU-032/CU-231 signature-gate arrangement). The pinned
+   source is the compiled Pluto IR of the imperative example
+   validator (sibling validator.imp: main := function(pkh, _, ctx),
+   reading fields(ctx)[0] as the TxInfo and fields(tx_info)[7] as
+   the signatory list, folding valid_sigs := 0 with +1 per entry
+   Data-equal to pkh under the traces "found sigs"/"checking
+   sig"/"sig valid", and erroring with "beneficiary sig missing"
+   when valid_sigs <i 1). The program is the name dispatcher applied
+   to "main" over three on-chain arguments: the first (pkh) is the
+   datum-carried beneficiary key hash, the second (_) the ignored
+   redeemer, the third (ctx) the ScriptContext - a spending
+   validator (examples/validator ships a PlutusScriptV1
+   validator.plutus and a script-address validator.addr; a minting
+   policy takes two on-chain arguments, this program takes three).
+   The beneficiary key is datum-carried in the source itself as bare
+   Data, so the retired one-field datum record was not a faithful
+   carrier (retired claim; superseded): it changed the wire shape the
+   source reads.
+
+   Mapping. The fold/count machinery - the g fix-fold over
+   UnListData tx_sigs, the indexed SndPair/UnConstrData reads of the
+   ScriptContext and TxInfo Constr fields, and the valid_sigs <i 1
+   gate - is the source's encoding of one policy: datum key member
+   txInfoSignatories. It renders as the single evidenced signer gate
+   Context.Tx.SignedBy(Context.Datum.beneficiary) (PAS-08); manual
+   signer counting has no loop form on this surface (PAS-09,
+   PAS-15(6)), and count >= 1 is exactly membership. The source
+   reads signatories at V1-TxInfo field 7 (its era's layout - the
+   compiled script is PlutusScriptV1); the V3 context this surface
+   targets carries signatories at field 8 (Phase 8 authority, common
+   FC01 validation profile). The era-correct decode lives inside
+   SignedBy, so the artifact is position-correct by construction.
+   The Error fail path is a failed require abort - the surface's
+   only fail path; no reject statement exists (PAS-15(4)).
+
+   Dropped with the surface: the trace labels "found sigs",
+   "checking sig", "sig valid" and "beneficiary sig missing" have no
+   trace form (PAS-07) - a failed require aborts silently; "VNI" and
+   the "main" equality dispatch are imperator's entry-name
+   machinery, not policy; the fold's "OOB" error path is
+   indexed-decode plumbing rendered by SignedBy's checked decode.
+   The source has no validity-interval, value, output or mint
+   constraint; none is added. The datum carrier differs by surface
+   ABI: the source locks the bare key-hash Data as the whole
+   spending datum where this surface decodes the campaign stand-in
+   one-field record - not a wire-identical datum. Malformed datum
+   and context shapes reject on both sides (source: the
+   UnConstrData/UnListData plumbing and the fold walking off the
+   list; artifact: the typed boundary decode).
+
+   Net acceptance relation of the retired r27 artifact against the
+   source (retired form; superseded by the RECORDED GAP paragraph
+   above): on its Constr-0 record encoding it matched the signatory
+   gate, but that encoding is not the source wire shape — the retired
+   form rejected every source-shaped (bare key-hash) datum and accepted
+   Constr-0 datums the source rejects, so the "neither weaker nor
+   stronger" claim is withdrawn and no artifact ships now.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-235-imperator-proof-of-concept-contracts
+    (pinned pluc, default and -O1).
+*)
+program ImperatorProofOfConceptContracts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  BeneficiaryDatum = record
+    beneficiary: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: BeneficiaryDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as BeneficiaryDatum;
+
+  require(DatumIsBareKeyHash(D.beneficiary));
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  accept
+end.

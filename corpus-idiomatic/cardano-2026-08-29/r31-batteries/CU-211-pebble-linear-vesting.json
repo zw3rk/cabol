@@ -1,0 +1,16 @@
+{
+ "unit": "CU-211-pebble-linear-vesting",
+ "corpus_row": "CC-0211",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda",
+ "oracle": {
+  "repo": "HarmonicLabs/pebble",
+  "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",
+  "path": "examples/linear-vesting/src/index.pebble",
+  "note": "spend vesting (index.pebble): beneficiary signature (:45) plus start fence (:48-52) as requires; amount/continuation legs unspellable, policy fails closed (0b); converted form refuses instead of shipping the reject-all path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .VestingScheduleContinues.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

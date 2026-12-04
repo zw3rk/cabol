@@ -1,0 +1,74 @@
+(**
+   unit-id: CU-005-cardano-foundation-template-auction-aike
+   corpus-row: CC-0005
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: auction/onchain/aiken/validators/auction.ak
+   source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-22
+   lane: pilot-cu-005-pascard
+   reviewer: queued
+
+   English auction (Cardano Foundation template, Aiken) under the locked
+   PasCard surface, spending purpose. The source couples a minting START
+   policy with a spending BID, WITHDRAW, END state machine in one Aiken
+   validator; this single-purpose artifact keeps the spending redeemer ABI
+   (Bid, Withdraw, Settle in source constructor order BID/WITHDRAW/END) and
+   expresses the settlement path. End requires the validity lower bound
+   strictly after the datum expiration (source valid_after), the seller
+   signature, and a payment of at least the highest bid to the seller. The
+   source applies the
+   signature only to a no-bid settlement and the payment only to a
+   won-auction settlement; both are flattened unconditionally here, which
+   fails closed (see lane limitations). The Bid and Withdraw branches carry
+   no policy: every source condition on them lives in the continuing
+   output's datum, the validity upper bound, the transaction values, or an
+   unconditional-failure statement, none of which the locked surface can
+   express, so those two branches currently accept. The datum record types
+   the four expressible fields; the source ByteArray fields asset_policy and
+   asset_name, the empty-highest_bidder sentinel, the minting START branch,
+   and the three Aiken test blocks are recorded capability gaps, not
+   silences.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateAuction;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  AuctionDatum = record
+    seller: PaymentKeyHash;
+    highest_bidder: PaymentKeyHash;
+    highest_bid: Integer;
+    expiration: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: AuctionDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as AuctionDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, D.expiration));
+      require(SignedBy(ctx.TxInfo, D.seller));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.highest_bid));
+      accept;
+  end;
+end.

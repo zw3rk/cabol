@@ -1,0 +1,47 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. UX-LOW-RISK-SYNTAX.
+       SCRIPT-PURPOSE. PROPOSING.
+      *
+      * Positive coverage for additive UX syntax:
+      *   - USAGE DATA for raw Plutus Data variables.
+      *   - USAGE LOVELACE / USAGE BPS unit aliases.
+      *   - numeric separators in integer literals.
+      *   - omitted dummy CONTEXT linkage record.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-ACTION          USAGE DATA.
+          05 WS-ACTION-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MIN-DEPOSIT     USAGE LOVELACE VALUE 1_000_000.
+          05 WS-BPS-DENOM       USAGE BPS VALUE 10_000.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+
+       05 PROP-REDEEMER.
+          10 ADMIN-PKH          PIC X(28).
+      *
+       05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "data-constr-field-data"
+              USING CURRENT-PROPOSAL 2
+              RETURNING WS-ACTION.
+           CALL "data-constr-tag"
+              USING WS-ACTION
+              RETURNING WS-ACTION-TAG.
+           IF WS-MIN-DEPOSIT IS NOT EQUAL TO 1000000
+              REJECT BECAUSE "numeric separator lovelace mismatch"
+           END-IF.
+           IF WS-BPS-DENOM IS NOT EQUAL TO 10000
+              REJECT BECAUSE "numeric separator bps mismatch"
+           END-IF.
+           IF WS-ACTION-TAG IS LESS THAN 0
+              REJECT BECAUSE "raw data tag extraction failed"
+           END-IF.
+           ACCEPT.
+       END CONTRACT UX-LOW-RISK-SYNTAX.

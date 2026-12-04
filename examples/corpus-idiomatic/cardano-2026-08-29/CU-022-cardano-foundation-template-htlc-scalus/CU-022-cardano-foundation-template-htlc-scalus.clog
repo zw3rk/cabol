@@ -1,0 +1,172 @@
+% unit-id: CU-022-cardano-foundation-template-htlc-scalus
+% corpus-row: CC-0022
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: htlc/fullstack/scalus/HtlcValidator.scala
+% source-sha256: a5e945cfa5bb41c676e33d8daeffb0bdd9c69ba6d7e9c049
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-022-cardalog
+% reviewer: queued
+%
+% HTLC (source HtlcValidator.scala): a spent output carries the four-field
+% Config datum (committer: PubKeyHash, receiver: PubKeyHash, image:
+% ByteString, timeout: PosixTime; source lines 14-20, field order confirmed
+% by the off-chain driver HtlcTransactions.scala:30) and the redeemer
+% Action is Timeout or Reveal(preimage) (source lines 23-25; Scalus derives
+% the Data encoding in declaration order, so Timeout = Constr 0 and
+% Reveal = Constr 1). Before the timeout the receiver claims by revealing a
+% sha3_256 preimage of the datum image (source lines 61-66); at or after
+% the timeout the committer reclaims (source lines 56-60).
+%
+% validate() fails unless the purpose is SpendingScript (source lines
+% 40-43, fail(MustBeSpending)); that gate is the spending_script head, and
+% any other purpose is ordinary clause failure (CLG-03). datum.getOrFail
+% (source line 54, InvalidDatum) makes a Nothing datum fail the just(...)
+% head the same way. The source error strings (source lines 70-77) are
+% diagnostics with no on-chain counterpart; in both source and translation
+% the failing check rejects - here, ordinary clause failure (LD-D1).
+%
+% The two legs are discriminated by the FC05/FC06 tag idiom (CLG-08,
+% CLG-09) over the tx_redeemer_constr relation; the Timeout leg additionally
+% enforces the exact nullary shape through not(has_timeout_field/1) -
+% redeemer Constr 0 with any payload field fails the source's to[Action]
+% decode (source line 55) and is rejected here too (the FC06 dispatch
+% pattern, phase-8 ADDENDUM 3).
+%
+% Timeout leg (source lines 56-60): the source reads validFrom =
+% tx.validRange.from.finite(0) and requires config.timeout <= validFrom;
+% its own comment pins the reading as inclusive ("validFrom is inclusive,
+% hence 10 <= 10 is correct", source line 58). The r32 spelling is the
+% raw-bound helper timeout_lower_bound/2 below (finite raw bound, open or
+% closed; non-finite bounds have no clause, so the goal fails fail-closed,
+% LD-D1): From is the RAW n, exactly the source's comparison operand -
+% the r31 one-tick over-accept (open lower bound read at the normalized
+% effective bound by tx_validity_start/2, the CU-112 inclusive family)
+% is closed, since the source ignores isInclusive here just as CU-214's
+% source does (the CU-214 recover_lower_bound pattern). The committer
+% signature (source line 60) is the imported tx_signer/2 relation
+% (CLG-06). Recorded deviation: .finite(0) substitutes 0 when the lower
+% validity bound is infinite, so the source accepts a Timeout spend with
+% unbounded-below validity iff timeout <= 0, while the raw-bound helper
+% has no clause for non-finite bounds (LD-D1) - the translation rejects
+% that sentinel corner (battery row 9, disclosed under-accept).
+%
+% Reveal leg (source lines 61-66): the receiver claims before the timeout
+% by revealing a preimage whose sha3_256 equals the datum image. Two of
+% its three conditions have no locked-surface spelling: the validity
+% upper-bound read (validTo = tx.validRange.to.finiteOrFail, then
+% validTo <= timeout, source lines 62-64) has no relation at all, locked
+% or pre-lock (the CU-005 record: "validity upper bound ... no attested
+% relations"); and the sha3_256 preimage equality (source line 66) has no
+% hash relation - the only attested spelling is the pre-lock sha2_256
+% pair sha256_eq/2 (FC06 dispatch.clog:12,23), a different hash function
+% that is not substituted. With only the receiver signature expressible,
+% accepting would authorize unverified state transitions (funds released
+% with neither the preimage proof nor the deadline), so the leg takes the
+% CLG-17(b) fail-closed posture: it keeps its tag fact but no clause
+% selects it, and the leg always rejects - no solution rejects (LD-D1).
+% Net acceptance relation (CLG-17): STRICTLY STRONGER than the source - a
+% narrowing, never a widening; nothing is accepted that the source
+% rejects. The Timeout leg is exact on every ledger-conventional context
+% (closed bounds compare raw; open bounds compare raw, closing the r31
+% one-tick slack; the infinite-lower sentinel corner rejects where the
+% source's .finite(0) accepts at timeout <= 0 - battery row 9, disclosed).
+% The Reveal leg rejects where the source conditionally accepts (battery
+% row 6, disclosed). "Weaker" in the campaign vocabulary means
+% accepts-more (this unit's cabol/karda/adabasic sections; CU-017
+% LIMITATIONS:48); this program is never weaker.
+%
+% The head exposes the complete outer V3 path used by this validator:
+% Spending purpose and the present Config datum, carried by the sibling
+% datum module config_v1 as config/4 in source field order (committer,
+% receiver, image, timeout) (sibling <datum>_v1 convention,
+% vesting_params_v1, escrow_datum_v1); committer/receiver are typed as
+% payment key hashes (they are only ever compared against signatories, as
+% CU-112/CU-017 type their key-hash bytes), image as bytes, timeout as a
+% POSIX time.
+%
+% R31 REWRITE (lane 94 r31, agent-b5rest/w1): the recorded E3102 blocker
+% ("import config_v1 unresolvable; inline barred") is closed by the
+% sibling config_v1.clog next to this file (sibling-before-stdlib,
+% locked_schema.ml:776-784; the cu041a pattern, review-r30 B6). The
+% Timeout clause additionally pins the nullary redeemer through
+% not(has_timeout_field/1) (FC06 dispatch pattern), closing the
+% Constr-0-with-payload over-accept against the source's to[Action]
+% decode (HtlcValidator.scala:55). Reveal stays fail-closed (sha3_256 has
+% no locked spelling; sha256_eq/2 is sha2_256 and is not substituted).
+% Net relation unchanged from the header: strictly stronger (narrowing),
+% exact on the Timeout leg over ledger-conventional contexts.
+%
+% R32 REWRITE (lane 94 r32, review r31 B2/B5): the Timeout clock moves
+% from tx_validity_start/2 (normalized effective bound, one tick wide on
+% open lower bounds - the r31 battery row 16 over-accept) to the
+% timeout_lower_bound/2 raw-bound helper below (finite raw bound, open or
+% closed; the CU-214 recover_lower_bound pattern). The Timeout leg is
+% now exact on every ledger-conventional context; the sentinel corner
+% (row 9) and the Reveal leg (row 6) stay disclosed under-accepts.
+
+:- module(cu022_cardano_foundation_template_htlc_scalus, [htlc_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(config_v1).
+
+:- plutus(v3).
+:- export_validator(htlc_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag-only dispatch surface. The Reveal leg keeps its tag fact but has no
+% selected_reveal clause and no entry clause: it always rejects (see the
+% Reveal note above).
+:- predicate(timeout_tag/1).
+:- argument(timeout_tag/1, 1, integer, in).
+:- determinism(timeout_tag/1, semidet).
+:- predicate(reveal_tag/1).
+:- argument(reveal_tag/1, 1, integer, in).
+:- determinism(reveal_tag/1, semidet).
+:- predicate(selected_timeout/1).
+:- argument(selected_timeout/1, 1, integer, out).
+:- determinism(selected_timeout/1, semidet).
+% Nullary-redeemer guard (FC06 dispatch pattern, phase-8 ADDENDUM 3):
+% has_timeout_field holds iff the redeemer carries field 0, so not(...)
+% accepts exactly the payload-free Constr 0 redeemer the source decodes
+% as Timeout (source line 55).
+:- predicate(has_timeout_field/1).
+:- argument(has_timeout_field/1, 1, redeemer, in).
+:- determinism(has_timeout_field/1, semidet).
+% The r32 raw-bound helper takes the validity range (in) and yields its
+% finite raw lower bound (out), open or closed; non-finite bounds have no
+% clause, so the goal fails fail-closed (the CU-214 recover_lower_bound
+% pattern; the CU-208 lower_is_neginf fact pattern is not needed since
+% no sentinel is spelled - row 9 stays a disclosed under-accept).
+:- predicate(timeout_lower_bound/2).
+:- argument(timeout_lower_bound/2, 1, validity_range, in).
+:- argument(timeout_lower_bound/2, 2, integer, out).
+:- determinism(timeout_lower_bound/2, semidet).
+
+timeout_tag(0).
+reveal_tag(1).
+
+selected_timeout(Action) :- tx_redeemer_constr(Action), timeout_tag(Action).
+
+has_timeout_field(Redeemer) :-
+    redeemer_field_value(Redeemer, 0, _).
+
+timeout_lower_bound(interval(bound(finite(B), _), _), B).
+
+% Timeout: the transaction's raw validity lower bound is at or after the
+% datum timeout (inclusive, source lines 56-60) and the committer signs.
+htlc_spend(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef,
+                        just(config(Committer, _Receiver, _Image, Timeout))))
+) :-
+    selected_timeout(Action),
+    not(has_timeout_field(Redeemer)),
+    tx_signer(TxInfo, Committer),
+    tx_info_range(TxInfo, Range),
+    timeout_lower_bound(Range, From),
+    From >= Timeout.

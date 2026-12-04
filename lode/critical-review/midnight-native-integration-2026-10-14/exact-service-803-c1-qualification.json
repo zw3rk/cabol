@@ -1,0 +1,182 @@
+{
+  "format": "cabol-midnight-exact-service-native-qualification",
+  "version": 1,
+  "compilerSourceCandidate": "f43f9458ef15997d5bbffe120560addbc71bb842",
+  "scope": "original qualified CABOL C1 baseline against official 8.0.3 image; pending integrated family candidate remains separate",
+  "service": {
+    "format": "cabol-midnight-owned-service",
+    "version": 1,
+    "image": "midnightntwrk/proof-server@sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab",
+    "containerId": "d468955a2cb302a948d32bafee5708bc35bb5d7e93e49c9c3f61e6633d787245",
+    "containerName": "cabol-remaining-proof-803-20261014",
+    "binaryPath": "/nix/store/5wc0kc1qa3pbxzcsh6llsxjlzvlgnk5i-ledger-8.0.3/bin/midnight-proof-server",
+    "binarySha256": "e518b6119bb47053a9a9d398cfe5689766316d22238371220bb8d47f96ececd9",
+    "observedVersion": "8.0.3",
+    "endpoint": "http://127.0.0.1:16300",
+    "arguments": [
+      "--port",
+      "6300",
+      "--num-workers",
+      "1",
+      "--job-capacity",
+      "1",
+      "--job-timeout",
+      "300",
+      "--no-fetch-params"
+    ],
+    "lifetimeSeconds": 1800,
+    "nativeProofQualified": false,
+    "imageAndLaunchObserved": true
+  },
+  "identity": {
+    "checks": [
+      {
+        "check": "profile.runtime.object",
+        "expected": "object",
+        "observed": "object",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.nodeMajor",
+        "expected": 24,
+        "observed": 24,
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.compactRuntime",
+        "expected": "0.16.0",
+        "observed": "0.16.0",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.compactJs",
+        "expected": "2.5.0",
+        "observed": "2.5.0",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.midnightJs",
+        "expected": "4.0.4",
+        "observed": "4.0.4",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.walletFacade",
+        "expected": "3.0.0",
+        "observed": "3.0.0",
+        "ok": true
+      },
+      {
+        "check": "profile.runtime.proofServer",
+        "expected": "8.0.3",
+        "observed": "8.0.3",
+        "ok": true
+      },
+      {
+        "check": "profile.zkir.object",
+        "expected": "object",
+        "observed": "object",
+        "ok": true
+      },
+      {
+        "check": "profile.zkir.version",
+        "expected": "2.1.0",
+        "observed": "2.1.0",
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.object",
+        "expected": "object",
+        "observed": "object",
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.kind",
+        "expected": "cabol-ocaml",
+        "observed": "cabol-ocaml",
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.format",
+        "expected": "ir-source-v2",
+        "observed": "ir-source-v2",
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.major",
+        "expected": 2,
+        "observed": 2,
+        "ok": true
+      },
+      {
+        "check": "profile.serializer.minor",
+        "expected": 0,
+        "observed": 0,
+        "ok": true
+      }
+    ],
+    "endpoint": "http://127.0.0.1:16300",
+    "expectedImage": "midnightntwrk/proof-server:8.0.3",
+    "format": "cabol-midnight-proof-service-qualification",
+    "mock": false,
+    "nativeProofQualified": false,
+    "notes": [],
+    "observedProvenance": "endpoint-probe",
+    "observedVersion": "8.0.3",
+    "profilePath": "/private/tmp/cabol-midnight-remaining-20261014-nqem7yeo/profile.json",
+    "profilePin": "8.0.3",
+    "profilePins": {
+      "proofServer": "8.0.3",
+      "serializer": {
+        "format": "ir-source-v2",
+        "kind": "cabol-ocaml",
+        "major": 2,
+        "minor": 0
+      },
+      "zkir": "2.1.0"
+    },
+    "qualified": true,
+    "serviceIdentityMatched": true,
+    "status": "identity-matched",
+    "version": 2
+  },
+  "native": {
+    "format": "cabol-midnight-c1-public-qualification",
+    "version": 1,
+    "source": "map_read_js.cabol",
+    "sourceSha256": "7f42f474d5d53e793920b858209e6eb09fee1c4d80bf43be065aaeebafd4fe65",
+    "cliSha256": "fc8cfa6039209459dc26659b6749e58297f49e39003e87f555591d604e184958",
+    "runtimeNodeSha256": "8139c522dcdb26122fc6753507f9196fc2000429ae3e51cfb9914324d47121d3",
+    "descriptorCheckerSha256": "c381ea6368d32499ade8efa2a75534a4d139d1f038bf0e8a96a3d8d0b47c1027",
+    "packageDigest": "617407749b86965e8c247e611161b0f24d48609dc9f2977544450a8fd91c7401",
+    "mapCapability": {
+      "id": "c1-map-bytes32-uint64-v1",
+      "cell": 0,
+      "keyWidth": 32,
+      "valueWidth": 8,
+      "circuits": [
+        {
+          "compactName": "insert_and_read",
+          "queryShape": "insert-present-read"
+        },
+        {
+          "compactName": "read_balance",
+          "queryShape": "present-read"
+        }
+      ]
+    },
+    "acceptedCircuits": [
+      "insert_and_read",
+      "read_balance"
+    ],
+    "proofCount": 2,
+    "localLedgerVerified": true,
+    "emptyStateRead": true,
+    "publicReadback": true,
+    "readbackProvenance": "strict-local-sdk-ledger-state",
+    "chainSubmitted": false
+  },
+  "nativeProofQualified": true,
+  "chainSubmitted": false,
+  "earlier810CompatibilityEvidenceUnchanged": true
+}

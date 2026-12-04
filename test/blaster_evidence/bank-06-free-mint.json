@@ -1,0 +1,12 @@
+{
+  "id": "bank-06-free-mint",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_06_free_mint_extra_account_token_defect.cabol",
+  "cabolHash": "c2d9258fcae020b3da7c5e4f367e2f801b3cbadd4751070f936097af12590d34",
+  "wallClockSeconds": 156.0,
+  "logDigest": "8ed74797c59692d69ab9259928d12c6d7a093f9ab9ae04acc5569620d1edd07c",
+  "digest": "8ed74797c59692d69ab9259928d12c6d7a093f9ab9ae04acc5569620d1edd07c",
+  "recordedAt": "2026-07-30T11:42:25Z",
+  "note": "residual mint qty positive-check; theorem still free-mints qty 2; 2026-08-07 harden",
+  "formalMethodsOnly": true
+}

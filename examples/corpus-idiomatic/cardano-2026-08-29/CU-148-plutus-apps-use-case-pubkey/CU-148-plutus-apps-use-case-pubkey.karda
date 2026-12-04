@@ -1,0 +1,41 @@
+/ unit-id: CU-148-plutus-apps-use-case-pubkey
+/ corpus-row: CC-0148
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+/ source-sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-25
+/ lane: r39
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Route (ADDENDUM-16): the review-r38 route probe adapted as the new
+/ translation. Probe logic kept byte-identical: PlutusV3.anyValidator
+/ with an explicit Spending cast of ctx`scriptInfo (non-spend purposes
+/ fail the cast -- the same boundary the source's typed validator owns),
+/ the 0xaa deployment-key instance literal, and constrTag gates on the
+/ redeemer (0=constrTag ctx`redeemer) and the datum (0=constrTag md on
+/ the Maybe cell, then 0=constrTag inn on the first constr field). The
+/ tag-only gates are the index-only equivalent of the source's derived
+/ () decoder (TH.hs:88-101): extra-field Constr 0 datums/redeemers are
+/ accepted, exactly as the original accepts them. The source module's
+/ wallet-side client code (pubKeyContract, awaitChainIndexSlot,
+/ PubKeyError, PubKey.hs:55-122) has no on-chain locked-surface
+/ representation; the on-chain validator subset is translated faithfully.
+/ Claim: FAITHFUL (20-row battery, 20 MATCH + 0 disclosed DIFFs, default and -O1 agree).
+
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  md: s`datum;
+  require["redeemer is unit";0=constrTag ctx`redeemer];
+  require["datum must be present";0=constrTag md];
+  inn:first constrFields md;
+  require["datum is unit";0=constrTag inn];
+  require["unauthorized";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

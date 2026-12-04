@@ -1,0 +1,101 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-03-INCREASE-BALANCE-WITHOUT-DEPOSIT-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_03_increase_balance/validators/account.ak.
+      *
+      * Bank 03 patches the redeemer mutual-exclusion bug by making
+      * the account script check whether an IncreaseBalance spend
+      * actually increases the account balance. It still does not
+      * require the bank UTxO to be spent or require any matching
+      * deposit into the bank. An attacker can therefore spend their
+      * own zero-balance account, recreate it with a large artificial
+      * balance, and later withdraw funds that belong to other accounts.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "12345612345612345612345612345612345612345612345612345653".
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef53".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-ACCOUNT-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-OUTPUT-BALANCE  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-OUTPUT-OWNER    PIC X(28) USAGE PKH.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 ACCOUNT-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+      *
+       05 ACCOUNT-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 ACCOUNT-DATUM.
+          15 ACCOUNT-BALANCE PIC S9(18) USAGE LOVELACE.
+          15 OWNER-PKH       PIC X(28) USAGE PKH.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM INCREASE-BRANCH-CAN-MINT-ACCOUNT-BALANCE.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF CURRENT-REDEEMER CONSTR-TAG IS 0
+             AND INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 0
+             AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 0
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO 0
+                COUNT 1
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO 70000000
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 IS GREATER THAN ACCOUNT-BALANCE
+                     OF ACCOUNT-DATUM
+                COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM
+                COUNT 1
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS < 1
+              REJECT BECAUSE "expected account continuation"
+           END-IF.
+
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-OUTPUT-BALANCE.
+           IF WS-OUTPUT-BALANCE IS NOT GREATER THAN ACCOUNT-BALANCE
+              REJECT BECAUSE "increase branch did not increase balance"
+           END-IF.
+
+           CALL "read-output-datum-field-bytes"
+                USING ACCOUNT-SCRIPT 1
+                RETURNING WS-OUTPUT-OWNER.
+           IF WS-OUTPUT-OWNER IS NOT EQUAL TO OWNER-PKH
+              REJECT BECAUSE "account owner not preserved"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-03-INCREASE-BALANCE-WITHOUT-DEPOSIT-DEFECT.

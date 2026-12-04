@@ -1,0 +1,116 @@
+% unit-id: CU-232-purus-example-contracts
+% corpus-row: CC-0232
+% source-repo: mlabs-haskell/purus
+% source-commit: f4d50126ecccb92cf4d939f0c0a18dc5294c4692
+% source-path: tests/purus/passing/CoreFn/Validator/Validator.purs
+% source-sha256: c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d
+% license: BSD-3-Clause
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w6-cu-232-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Purus example contracts (source Validator.purs): the validator source
+% of a Purus (PureScript-to-Plutus) CoreFn compiler passing test; the
+% pinned file is the row's whole subject (the unit's pascard and
+% adabasic siblings record the same scope). Its whole on-chain policy
+% is one signer leg: equalsPKH (purs:39-40) compares two PubKeyHash by
+% their underlying ByteStrings (Builtin.equalsByteString),
+% validateIfSignedBy (purs:42-48) deserializes the script context
+% (Prim.deserializeScriptContext, purs:45), destructures ScriptContext
+% and TxInfo (purs:46-47), reads info.signatories (purs:48), and
+% admits when anyList (equalsPKH pkh) signatories (purs:43); validate
+% (purs:50-53) pins pkh = PubKeyHash (Builtin.encodeUtf8 "woop")
+% (purs:53) and ignores the datum and redeemer (`_ _`, purs:43).
+%
+% purpose is spending, inferred from the three-positional-BuiltinData
+% (datum, redeemer, script context) entry shape; the source names no
+% purpose explicitly (the CU-148 posture). A non-Spending purpose is
+% ordinary clause failure of the spending_script head (LD-D1, CLG-03).
+%
+% Key constant: the source pins the key in the module (purs:53) --
+% Builtin.encodeUtf8 "woop" is the 4 bytes 776f6f70 (verified this
+% session: printf 'woop' | xxd -p -> 776f6f70), a compiler-test
+% stand-in, not a well-formed key hash. No faithful literal exists on
+% this surface: pkh/1 validates exactly 56 hexadecimal characters
+% (LD-D4), and inventing a 56-hex key would fabricate an identity the
+% source does not carry (CLG-19.3). Datum relocation (CLG-19.3's
+% default, the CU-032/CU-148 move) would change the policy -- the
+% source ignores its datum, so key selection would move from validator
+% configuration to output-datum configuration (the unit's pascard
+% sibling records the same reasoning) -- so the CU-148 cardalog
+% instantiation-placeholder shape applies: pub_key/1 carries the
+% 56-zero placeholder, each real deployment instantiating a distinct
+% program with its key; the source's own stand-in bytes are recorded
+% here, never rewritten into the artifact. (The unit's adabasic
+% sibling relocated the key into the datum because its surface has no
+% sanctioned key literal at all; cardalog has pkh/1, so that
+% language-specific carve-out does not apply here.)
+%
+% The signature leg: membership of the pinned key in the transaction's
+% signatories becomes the imported tx_signer/2 relation under its
+% structural bound (CLG-06, CLG-13) with the key flowing from the fact
+% into it -- the LD-D4 allow/2 shape, the CU-148 rendering. The same
+% relation call is the anyList (equalsPKH pkh) signatories predicate,
+% with the equalsByteString payload equality (purs:40) subsumed by
+% typed key unification. Lane 94 r34 DEMOTE: the membership clause
+% carrying that rendering is removed (CLG-17(b) fail-closed, above) —
+% the paragraph stands as the recorded shape of the dropped leg. No
+% datum module is imported: the source defines no datum schema (the
+% CU-148 precedent).
+%
+% Recorded capability gaps (never silenced, CLG-15): named helper
+% functions and where-bindings (equalsPKH / validateIfSignedBy /
+% validate, purs:39-53) have no locked-surface form; their bodies are
+% inline-expressible and are fully covered by the single tx_signer/2
+% membership clause (the sibling languages record the same). The
+% deserialize/destructure where-chain (purs:45-48) and the anyList
+% traversal are likewise subsumed by the spending_script head pattern
+% plus tx_signer/2 under its declared bound. The commented-out sketch
+% block (not, foo/go, and the aTest/go CoreFn list-map and map-map
+% helpers, purs:6-38) is inactive source commentary with no on-chain
+% counterpart -- untranslated. None of these is disqualifying; the
+% translation is complete.
+%
+% Net acceptance relation against the source (CLG-17): STRICTLY STRONGER
+% than the source — a narrowing, never a widening; nothing is accepted
+% that the source rejects. Lane 94 r34 DEMOTE to CLG-17(b) fail-closed:
+% the placeholder-key leg accepted zero-key-signed spends the source
+% rejects (zero key present, "woop" absent), and no locked spelling
+% distinguishes the 56-zero instantiation placeholder from the source's
+% 4-byte stand-in (776f6f70); the bytes-datum row is likewise closed
+% only by failing everything, since the source ignores its datum. The
+% entry predicate signed_spend/1 has no clause: every context rejects
+% (no solution rejects, LD-D1). The source's "woop"-signed accepts
+% (battery row 1) are disclosed under-accepts.
+%
+% Skeleton notes (CLG-02, CLG-12): local helper declarations use the
+% LD-D3 Prolog-shaped directive forms (authority-sanctioned
+% supplemental, not fixture-attested). Locked-form artifact:
+% accepted-pending-route per A6 -- today's check route still rejects
+% the locked fixture surface (style guide read-first item 1,
+% HARNESS.md baseline 2026-09-22); per the work order this lane ran no
+% builds, parsers, or compilers -- the controller verifies.
+
+:- module(cu232_purus_example_contracts, [signed_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(signed_spend/1).
+
+% The module-pinned key pkh = PubKeyHash (Builtin.encodeUtf8 "woop")
+% (purs:53). Instantiation placeholder, not a source literal -- see
+% header note; the source's own stand-in bytes are 776f6f70. The fact
+% is kept for its wire position with no selecting clause (the CU-012
+% posture): the entry predicate signed_spend/1 has no clause, so every
+% spending context rejects (no solution rejects, LD-D1; CLG-17(b)).
+% No traversal_bound: no clause enumerates signatories (unused bounds
+% are located errors, LD-D2, CLG-13).
+:- predicate(pub_key/1).
+:- argument(pub_key/1, 1, payment_key_hash, out).
+:- determinism(pub_key/1, semidet).
+
+pub_key(
+    pkh('00000000000000000000000000000000000000000000000000000000')
+).

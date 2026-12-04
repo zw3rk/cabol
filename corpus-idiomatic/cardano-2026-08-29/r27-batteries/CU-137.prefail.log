@@ -1,0 +1,38 @@
+battery: /tmp/CU-137.prefail.json
+unit: CU-137-plutus-apps-use-case-currency  corpus-row: CC-137
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs", "note": "C0 expected==minted (Currency.hs:92-99), C1 spendsOutput refHash refIdx (Currency.hs:101-105); k may be 0 (:148-152); verified at pinned commit this session"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseCurrency
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-137.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x18 (post-opt x17, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-arbitrary-mint                      expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: C0 exact-value leg fails on arbitrary {A:100} amounts (Currency.hs:92-99); artifact accepts on placeholder spend alone
+  default exit=0 tail: ({cpu: 5736561 | mem: 25711})
+  o1 exit=0 tail: ({cpu: 24127240 | mem: 95677})
+row reject-empty-mint                          expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: C1 designated output unspent for any real deployment and C0 fails on empty mint of a non-empty issue; artifact accepts
+  default exit=0 tail: ({cpu: 5736561 | mem: 25711})
+  o1 exit=0 tail: ({cpu: 24127240 | mem: 95677})
+row reject-mint-unspent                        expect=reject default=reject o1=reject OK
+  why: source rejects: C1 fails (designated output unspent); artifact rejects: AuthoritySpent fails
+row reject-wrong-purpose                       expect=reject default=reject o1=reject OK
+  why: source rejects: minting policy never fires at spending; artifact rejects: MintingScript cast fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-arbitrary-mint mismatch (default=accept o1=accept)
+  - row reject-empty-mint mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

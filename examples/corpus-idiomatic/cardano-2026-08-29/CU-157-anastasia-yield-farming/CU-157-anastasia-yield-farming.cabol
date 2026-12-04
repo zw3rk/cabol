@@ -1,0 +1,455 @@
+      * unit-id: CU-157-anastasia-yield-farming
+      * corpus-row: CC-0157
+      * source-repo: Anastasia-Labs/yieldfarming
+      * source-commit: ec10ce6bbf1c20338c6b786555319aa51fb042e4
+      * source-path: src/YieldFarming.hs
+      * source-sha256: e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0157-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-157-YIELD-FARMING.
+       AUTHOR. "W4-CU-0157-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the Anastasia Labs yield-farming
+      * validator (src/YieldFarming.hs, pvalidateYieldFarmW 183-189):
+      * a batched farm UTxO state machine. One farm UTxO — locked at
+      * this script, carrying an inline datum of owner address plus
+      * the LP asset class — continues through HarvestRewards and
+      * AddRewards transitions and is closed by Terminate. AddRewards
+      * is authorised by a batcher NFT (the validator parameters
+      * batcherCS/batcherTN); the redeemer carries the input/output
+      * indexes the source reads positionally. TAG 1 on SPENDING-INFO
+      * is the one purpose declaration (LD-C3; SCRIPT-PURPOSE cannot
+      * accompany the locked tagged LINKAGE, CBL-04).
+      *
+      * Datum YieldFarmingDatum = Constr 0 (49-56):
+      *   0 owner   Address — the farm owner; only its payment
+      *             credential is read (133, 149-152)
+      *   1 lpCS    CurrencySymbol — LP policy id
+      *   2 lpTN    TokenName — LP token name
+      * lpCS/lpTN are declared but never read by the source's
+      * validation logic (only datum.owner is read, 146-147); they
+      * are kept as opaque fields here and still participate in the
+      * datum-continuity probes below, which restate the source's
+      * whole-datum equality (153, 172).
+      * Redeemer YieldFarmRedeemer (80-92), Constr tags:
+      *   0 Terminate
+      *   1 HarvestRewards  [ownIndex]
+      *   2 AddRewards      [ownIndex, authIndex]
+      * other tags fail the redeemer decode (PTryFrom, 104) —
+      * WHEN OTHER rejects (CBL-15); same-tag arity/typing is
+      * not checked by EVALUATE MATCHING (LIMITATIONS).
+      *
+      * Source policy (validator 129-175). Terminate (129-134): the
+      * owner address's payment credential must be a PubKeyCredential
+      * (a ScriptCredential fails the pmatch, 133 — total failure)
+      * whose pkh is among txInfo.signatories (134). HarvestRewards
+      * (136-154): ownInput is the spending input, keyed by the
+      * purpose's TxOutRef (ptryOwnInput 109-117, 142-144); ownOutput
+      * is txInfo.outputs[ownIndex] (145); signedByOwner repeats the
+      * pubkey-credential owner-signature check (149-152, perror on
+      * ScriptCredential); correctOutput requires own output address
+      * == own input address and own output datum == own input datum,
+      * whole OutputDatum equality (153). AddRewards (156-175): the
+      * input at ownIndex must BE the spending input (correctIdx,
+      * 171); the input at authTokenIndex must hold exactly one
+      * (batcherCS, batcherTN) token (hasAuth, 173); the own output
+      * (outputs[ownIndex], 169) must keep the datum, keep the
+      * address, strictly GROW the whole Value (ownInput.value <
+      * ownOutput.value, PValue map order) and hold at most five
+      * unique tokens (pcountOfUniqueTokens 37-47, 172). There is no
+      * signer gate and no time policy in the source.
+      *
+      * Surface mapping. The three-way redeemer dispatches with
+      * EVALUATE MATCHING / WHEN CONSTR / WHEN OTHER (CBL-15, CBL-14;
+      * the CU-103 shape), every arm's fields bound (the FC05
+      * pattern). The owner Address destructures through two nested
+      * EVALUATE MATCHING walks to the payment pkh (the CU-142
+      * idiom; staking credential ignored — the source reads only
+      * the payment credential); the owner-signature leg is VALIDATE
+      * SIGNATURE OF WS-OWNER-PKH USING TX-INFO OF SCRIPT-CONTEXT
+      * (CBL-17; the CU-031/CU-050 spelling). The ScriptCredential
+      * and malformed-shape arms spell the source's perror / decode
+      * failure as keyed rejects. Datum continuity restates whole-
+      * datum equality as field-wise data-equals over the inline
+      * continuation reads (the CU-110/CU-007 probe walks). Probe
+      * discipline is the CU-110/CU-213 census-then-probe idiom:
+      * count-tx-inputs-at-script == 1 and count-tx-outputs-at-
+      * script == 1 pin the source's purpose-keyed own input
+      * (109-117) and its ownIndex-selected own output (145, 169)
+      * to the first — and only — farm input/output at this script.
+      *
+      * Instantiation (CBL-30(3)). WS-OWN-HASH is this validator's
+      * own script hash — the payment credential of the farm
+      * address; a spending validator has no self-hash binding, so
+      * the deployer substitutes the 28-byte hash at deployment
+      * (the CU-110/CU-142 spelling); VALUE SPACES defers
+      * initialization, and unresolved, the censuses read 0 and
+      * the census-gated arms (Harvest, AddRewards) reject;
+      * Terminate needs no hash and remains live, as in the
+      * source. WS-BATCHER-CS /
+      * WS-BATCHER-TN are the validator parameters batcherCS /
+      * batcherTN (183-189): the locked surface has no validator-
+      * parameter construct, so they relocate to deployment-time
+      * placeholders (datum relocation would put the farm's
+      * authority token under datum control — the policy-changing
+      * direction CBL-30(3) reserves placeholders for). TokenName
+      * is arbitrary-length; the nominal PIC X(32) selects the
+      * substitution width only (the CU-142 note). Unresolved
+      * placeholders read 0 on the batcher probe and reject.
+      *
+      * Recorded gaps and disclosed deviations (CBL-26/CBL-28):
+      *   - Whole-Value strict-less (ownInput.value <
+      *     ownOutput.value, 172): PValue map-order comparison has
+      *     no locked spelling — the probe table reads per-asset
+      *     quantities only, and no intrinsic walks a Value's token
+      *     map (CBL-25; the CU-103 whole-Value note). The express-
+      *     ible lovelace subset (implied by the source order when
+      *     both maps carry the ada entry) is restated
+      *     decision-exactly; AddRewards then fails closed
+      *     (CBL-28(b)): accepting without the order leg would
+      *     authorise draining the farm under a valid redeemer.
+      *   - pcountOfUniqueTokens <= 5 (37-47, 172): counting
+      *     distinct (policy, name) pairs across the output Value
+      *     needs map enumeration plus a list-length intrinsic,
+      *     both absent (CBL-25). Not restated; the arm already
+      *     fails closed on the order leg.
+      *   - Index plumbing: ownIndex (145, 164, 169) and
+      *     authTokenIndex (173) are redeemer-driven and every
+      *     indexed read intrinsic takes an integer literal
+      *     (transform.ml dispatch at the base pin). The indexes
+      *     are bound but never validated (the CU-103 note):
+      *     correctIdx (171) is boundary-subsumed — SPENDING-REF
+      *     binds the purpose identity the source compares against
+      *     — and the own input/output selection is the census
+      *     pinning, which is stronger: a second farm UTxO spent,
+      *     or a second farm-address output present, rejects here
+      *     where the source indexes past it.
+      *   - Batcher auth (173): the source reads the token off the
+      *     input at authTokenIndex; the artifact requires
+      *     value-spent-of-asset == 1 across ALL spent inputs —
+      *     a strict subset of the source's exists-an-index
+      *     reading (a tx spending two batcher tokens rejects here
+      *     and can pass the source; no source-rejected tx passes
+      *     here).
+      *   - Datum decode: the source's decode accepts a hash-
+      *     witnessed datum (PTryFrom on the passed datum, 185-188);
+      *     the OPTIONAL boundary decode covers the INLINE datum
+      *     only, so hash-witnessed farms reject "SPENDING DATUM IS
+      *     REQUIRED" (weaker; the CU-110 disclosure). Likewise the
+      *     continuity probes assert inline datums on both sides:
+      *     the source's hash==hash continuation corner (equal
+      *     OutputDatum hashes, 153/172) accepts there and rejects
+      *     here (weaker), and a continuation datum with extra
+      *     trailing fields beyond the three field probes is
+      *     accepted by harvest here where the source's whole-
+      *     datum equality rejects (weaker corner).
+      *   - Whole-record equality is otherwise field-exact: the
+      *     three fields (owner, lpCS, lpTN) are probed pairwise,
+      *     so a changed dead field rejects as the source does.
+      *   - Arithmetic width: S9(18) COMP-5 guards (CBL-22) against
+      *     the source's unbounded ints — the legs compare only,
+      *     no products, so only absurd >18-digit quantities are
+      *     out-of-spec (recorded).
+      *   - Rejection precedence (diagnostic only): the source
+      *     folds the legs with && in its own order; this artifact
+      *     runs the census, then the signature/auth legs, then the
+      *     continuity legs (the CU-103 idiom). Acceptance is
+      *     unchanged.
+      *
+      * Net acceptance relation (CBL-28): Terminate and
+      * HarvestRewards accept exactly the source-accepted transitions
+      * whose farm UTxO is the only input and the continuation the
+      * only output at this script (stronger on that pinning), and
+      * reject the hash-witnessed datum/continuation corners the
+      * source accepts (weaker there); a continuation with a
+      * changed staking credential likewise accepts here — the
+      * census matches the payment credential only, while the
+      * source's full-Address equality (153, 172) rejects it
+      * (weaker; LIMITATIONS). AddRewards accepts nothing —
+      * strictly stronger than the source, which accepts batcher-
+      * authorised reward additions. Overall the artifact is neither
+      * uniformly weaker nor uniformly stronger than the source.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Farm identity (banner, Instantiation): this validator's
+      *    own script hash, substituted at deployment.
+       01 WS-FARM-IDENTITY.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    Validator parameters batcherCS/batcherTN (183-189),
+      *    relocated deployment placeholders (banner).
+       01 WS-BATCHER.
+          05 WS-BATCHER-CS      PIC X(28) VALUE SPACES.
+          05 WS-BATCHER-TN      PIC X(32) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040/CU-135 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Owner Address destructure walk (the CU-142 idiom):
+      *    Address = Constr 0 [credential, maybe staking];
+      *    Credential = Constr 0 [pkh] | Constr 1 [script hash].
+       01 WS-OWNER-WALK.
+          05 WS-OWNER-CRED      USAGE DATA.
+          05 WS-OWNER-STAKE     USAGE DATA.
+          05 WS-OWNER-PKH       PIC X(28).
+          05 WS-OWNER-SH        PIC X(28).
+      *    Census counters (count-tx-inputs/-outputs-at-script).
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Continuity probes: the three datum fields read back off
+      *    the farm input and the farm output, pairwise compared.
+       01 WS-CONTINUITY.
+          05 WS-IN-FIELD-0      USAGE DATA.
+          05 WS-IN-FIELD-1      USAGE DATA.
+          05 WS-IN-FIELD-2      USAGE DATA.
+          05 WS-OUT-FIELD-0     USAGE DATA.
+          05 WS-OUT-FIELD-1     USAGE DATA.
+          05 WS-OUT-FIELD-2     USAGE DATA.
+          05 WS-EQ-FIELD-0      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ-FIELD-1      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ-FIELD-2      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Value probes: the batcher token total across spent
+      *    inputs (banner, auth leg) and the lovelace subset of
+      *    the value-order leg.
+       01 WS-VALUE-PROBES.
+          05 WS-AUTH-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-ADA          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-ADA         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm redeemer bind targets (FC05 pattern). The
+      *    indexes are bound to enforce the redeemer shape; the
+      *    indexed reads they would drive are the recorded gap
+      *    (banner, Index plumbing).
+       01 WS-BIND-HARVEST.
+          05 HS-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-ADD.
+          05 AR-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 AR-AUTH-IDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census, probes)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census, probes)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint; unused
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories (VALIDATE SIGNATURE)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    YieldFarmRedeemer (80-92): Constr 0 Terminate |
+      *    Constr 1 HarvestRewards [ownIndex] | Constr 2 AddRewards
+      *    [ownIndex, authIndex]; other shapes reject (WHEN OTHER).
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the tag
+      * on this group is the one purpose declaration (LD-C3) and
+      * the banner carries the purpose (CBL-04).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      *    YieldFarmingDatum (49-56): Constr 0 [owner, lpCS, lpTN].
+      *    OPTIONAL = Nothing | Just — the inline spending datum
+      *    (hash-witnessed corners: banner). OWNER-ADDR stays
+      *    opaque (Address; destructured in the procedure); lpCS /
+      *    lpTN stay opaque (dead fields in the source logic,
+      *    banner).
+             03 SPENDING-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 OWNER-ADDR  USAGE DATA.
+                04 LP-CS       USAGE DATA.
+                04 LP-TN       USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-YIELD-FARM.
+      *
+      *    1. A spending datum is required: it carries the owner
+      *       whose signature closes or harvests the farm (the
+      *       source's decode, 56/185-188; hash-witnessed corners
+      *       are the recorded deviation, banner).
+      *    2. Dispatch on the redeemer (177-182); each arm runs
+      *       its source legs in order.
+      *
+           IF SPENDING-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    Terminate (129-134): the owner must have signed; no
+      *    other leg (the source checks nothing else).
+                       PERFORM CHECK-OWNER-SIGNED
+                   WHEN CONSTR 1 (HS-OWN-IDX)
+      *    HarvestRewards (136-154): census pinning, owner
+      *    signature (149-152), address + datum continuity
+      *    (153).
+                       PERFORM CHECK-HARVEST
+                   WHEN CONSTR 2 (AR-OWN-IDX, AR-AUTH-IDX)
+      *    AddRewards (156-175): census pinning, batcher auth
+      *    (173), datum continuity (172), the lovelace subset
+      *    of the value-order leg — then the fail-closed tail
+      *    on the inexpressible whole-Value order and token
+      *    census (banner).
+                       PERFORM CHECK-ADD-REWARDS
+                   WHEN OTHER
+      *    Other redeemer shapes fail the source's decode
+      *    (PTryFrom, 104).
+                       REJECT BECAUSE "UNRECOGNISED FARM ACTION"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CHECK-OWNER-SIGNED.
+      *
+      *    The owner's payment credential must be a
+      *    PubKeyCredential whose pkh is a tx signatory (133-134,
+      *    149-152). A ScriptCredential fails the source's pmatch
+      *    (133, 152) — total failure, spelled as the keyed
+      *    reject. The staking credential is ignored (the source
+      *    reads the payment credential only).
+      *
+           EVALUATE MATCHING OWNER-ADDR OF SPENDING-DATUM
+               WHEN CONSTR 0 (WS-OWNER-CRED, WS-OWNER-STAKE)
+                   EVALUATE MATCHING WS-OWNER-CRED
+                       WHEN CONSTR 0 (WS-OWNER-PKH)
+                           VALIDATE SIGNATURE OF WS-OWNER-PKH
+                               USING TX-INFO OF SCRIPT-CONTEXT
+                       WHEN CONSTR 1 (WS-OWNER-SH)
+                           REJECT BECAUSE
+                              "FARM OWNER MUST BE A KEY HOLDER"
+                       WHEN OTHER
+                           REJECT BECAUSE
+                              "OWNER CREDENTIAL SHAPE NOT RECOGNISED"
+                   END-EVALUATE
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "OWNER ADDRESS SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       CHECK-HARVEST.
+      *
+      *    HarvestRewards legs (136-154), in source order:
+      *    ownInput (142-144, purpose-keyed) and ownOutput
+      *    (145, outputs[ownIndex]) are pinned by the census;
+      *    signedByOwner (149-152); correctOutput (153) address
+      *    and datum continuity.
+      *
+               PERFORM CHECK-FARM-CENSUS
+               PERFORM CHECK-OWNER-SIGNED
+               PERFORM CHECK-DATUM-CONTINUES.
+      *
+       CHECK-ADD-REWARDS.
+      *
+      *    AddRewards legs (156-175), in source order: correctIdx
+      *    (171) is boundary-subsumed and the own input/output
+      *    selection is the census (banner); hasAuth (173); the
+      *    correctOutput legs (172): datum equality, address
+      *    equality (census), value order, token census.
+      *
+               PERFORM CHECK-FARM-CENSUS
+               CALL "value-spent-of-asset"
+                  USING WS-BATCHER-CS WS-BATCHER-TN
+                     RETURNING WS-AUTH-QTY
+               IF WS-AUTH-QTY IS NOT EQUAL TO 1
+                  REJECT BECAUSE
+                     "BATCHER TOKEN NOT SPENT EXACTLY ONCE"
+               END-IF
+               PERFORM CHECK-DATUM-CONTINUES
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-IN-ADA
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-OUT-ADA
+               IF WS-OUT-ADA IS LESS THAN WS-IN-ADA
+                  REJECT BECAUSE "FARM VALUE MUST NOT DECREASE"
+               END-IF
+      *    The whole-Value strict-less and the <=5 unique-token
+      *    census have no locked spelling (banner); accepting
+      *    without them would authorise draining the farm under
+      *    a valid redeemer — fail closed (CBL-28(b)).
+               REJECT BECAUSE
+                  "ADD VALUE ORDER AND TOKEN CENSUS NOT EXPRESSIBLE".
+      *
+       CHECK-FARM-CENSUS.
+      *
+      *    Exactly one input and one output at the farm script,
+      *    so the probe reads below address the source's
+      *    purpose-keyed own input (109-117, 142-144) and its
+      *    ownIndex-selected own output (145, 169). The
+      *    strengthening over the source's positional reads is
+      *    the recorded census deviation (banner).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "FARM INPUT NOT ISOLATED"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "FARM OUTPUT NOT FOUND"
+           END-IF.
+      *
+       CHECK-DATUM-CONTINUES.
+      *
+      *    ownOutput.datum == ownInput.datum (153, 172), restated
+      *    as pairwise data-equals over the three datum fields
+      *    read back through the inline probe walks (the
+      *    CU-110/CU-007 idiom; hash-datum corners: banner).
+      *    Address continuity rides the census pinning.
+      *
+           CALL "read-input-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-IN-FIELD-0
+           CALL "read-input-datum-field-data"
+              USING WS-OWN-HASH 1 RETURNING WS-IN-FIELD-1
+           CALL "read-input-datum-field-data"
+              USING WS-OWN-HASH 2 RETURNING WS-IN-FIELD-2
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-FIELD-0
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 1 RETURNING WS-OUT-FIELD-1
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2 RETURNING WS-OUT-FIELD-2
+           CALL "data-equals"
+              USING WS-IN-FIELD-0 WS-OUT-FIELD-0
+                 RETURNING WS-EQ-FIELD-0
+           IF WS-EQ-FIELD-0 IS NOT EQUAL TO 1
+              REJECT BECAUSE "FARM OWNER CHANGED"
+           END-IF
+           CALL "data-equals"
+              USING WS-IN-FIELD-1 WS-OUT-FIELD-1
+                 RETURNING WS-EQ-FIELD-1
+           IF WS-EQ-FIELD-1 IS NOT EQUAL TO 1
+              REJECT BECAUSE "FARM LP POLICY CHANGED"
+           END-IF
+           CALL "data-equals"
+              USING WS-IN-FIELD-2 WS-OUT-FIELD-2
+                 RETURNING WS-EQ-FIELD-2
+           IF WS-EQ-FIELD-2 IS NOT EQUAL TO 1
+              REJECT BECAUSE "FARM LP TOKEN CHANGED"
+           END-IF.
+      *
+       END CONTRACT CU-157-YIELD-FARMING.

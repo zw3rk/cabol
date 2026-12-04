@@ -1,0 +1,20 @@
+' Capability probe ABA-20/let: LET has a working spelling in legacy
+' validator bodies (LET x = 5 compiles), but a CONTEXT arm admits only
+' REQUIRE legs, so named intermediates must inline. Must refuse; if it
+' ever compiles, every named-intermediate gap claim is false.
+CONTRACT ProbeLet
+TARGET PlutusV3
+TYPE VADatum AS RECORD
+  Beneficiary AS PaymentKeyHash
+END TYPE
+VALIDATOR Claim SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS VADatum
+    LET x = 5
+    REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
+    ACCEPT
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT

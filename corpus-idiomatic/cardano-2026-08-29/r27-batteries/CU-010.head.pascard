@@ -1,0 +1,105 @@
+(** Family CU-010 constant-product AMM: Cardano Foundation template, Scalus
+    (AmmValidator.scala) under the locked PasCard surface, route-register
+    shell 1 per PAS-17 (program / params / type section / begin; the purpose
+    lives in this header only). Source shape: one dual-endpoint
+    DataParameterizedValidator - spend is the pool spending validator, mint
+    is the LP minting policy of the same script (the LP token policyId
+    equals the validator scriptHash, AmmValidator.scala:41-45), parameterized
+    by AmmParams(t0, t1, feeNumerator, feeDenominator) (:14-20). Purpose
+    preservation: the source is dual-purpose spending/minting; this
+    single-file artifact renders the spending leg - the invariant carrier
+    per the source's own contract ("All invariant checks are performed by
+    the spending endpoint", :45) - and drops the minting endpoint as the
+    disclosed alternative: the I-6 one-artifact lane law rules out the
+    FC01/FC05 role-named sibling split (PAS-01), following the same-repo
+    dual-purpose precedents CU-005/CU-006/CU-008, and the mint leg's
+    expressible content on this surface is nil (its pool-input scan by
+    script credential :68-73, unique-continuing-output lookup :57-63,
+    LP-delta == minted-quantity check :81-85, and pool-datum reads all need
+    input/output collection scans and mint/value lookups - PAS-15(6),
+    PAS-15(12), PAS-11).
+
+    The redeemer ABI is kept in source constructor order Deposit/Redeem/Swap
+    (Constr 0/1/2, :36-39); the payloads x0/x1, lp, and
+    (t0In, amountIn, minAmountOut) have no constructor-payload binding form
+    (PAS-13, PAS-15(3)) and are dropped. AmmDatum is declared with its
+    three expressible Integer fields (:22-27) - the shape needs no type gap
+    - but no branch can read it: every source policy leg is arithmetic over
+    those payloads and datums (deposit LP mint via sqrt, min, and the
+    ratio x0*r1 == x1*r0 :133-144; redeem pro-rata division :164-175; swap
+    fee curve and k-invariant :191-207 - PAS-15(11): no + - * div on this
+    surface, only >= is evidenced, and no sqrt/min), a unique
+    continuing-output lookup (findPoolOutput :57-63 - PAS-15(6), PAS-15(8)),
+    the datum-transition equality checks (:151, :175, :207), and the
+    reserve binding quantityOf(t0) == r0 / quantityOf(t1) == r1 (:116-123 -
+    PAS-15(12) Value operations), which is the pool's own anti-drain guard;
+    the source's comment at :113-115 names exactly this guard as the
+    barrier against writing a valid-looking datum while draining the real
+    reserves, and it is unrenderable here. AmmParams has no
+    validator-parameter form on this surface (PAS-21(3)); feeNumerator and
+    feeDenominator are unconsumed and nothing is fabricated for them.
+
+    Posture: all three branches are bare accept - documented fail-open
+    (PAS-19(c), the CU-084 spending-leg precedent for a validator whose
+    checks are wholly below the expressive subset); this surface has no
+    reject channel (PAS-07). Net acceptance relation vs the source spending
+    validator: weaker. Every source-valid Deposit, Redeem, and Swap is
+    accepted, and so is every source-invalid one: forged output datums,
+    zero-amount and supply-exceeding redeems, deposit ratio mismatches,
+    slippage and k-invariant violations, and reserve-draining outputs all
+    pass; the artifact rejects nothing the source rejects and adds nothing
+    the source omits (the source has no signers or time fences; none is
+    added). The datum record and the action enum type the wire ABI but
+    enforce nothing: beyond the redeemer label, acceptance is datum- and
+    payload-independent. The source's error strings (:210-211) are dropped
+    - a failed require would abort silently and no require is expressible.
+    The off-chain driver and tests are host scaffolding, not translated.
+
+    unit-id: CU-010-cardano-foundation-template-constant-pro
+    corpus-row: CC-0010
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: constant-product-amm/fullstack/scalus/AmmValidator.scala
+    source-sha256: 9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d
+    license: MIT
+    purpose: spending/minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-28
+    lane: w4-cu-0010-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateConstantPro;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  AmmDatum = record
+    r0: Integer;
+    r1: Integer;
+    lp_supply: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: AmmDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as AmmDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      accept;
+  end;
+end.

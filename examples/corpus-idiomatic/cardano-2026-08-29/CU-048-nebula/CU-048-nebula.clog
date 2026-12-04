@@ -1,0 +1,184 @@
+% unit-id: CU-048-nebula
+% corpus-row: CC-0048
+% source-repo: spacebudz/nebula
+% source-commit: 4226eae252f35288e2f082ebff72e1573f72f7e1
+% source-path: contract/src/nebula/validators/nebula.ak
+% source-sha256: 090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0048-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% CU-048 - Nebula NFT marketplace bid/listing spend validator (SpaceBudz,
+% Aiken; policy spans validators/nebula.ak plus lib/nebula/{types,utils,
+% validation,constants}.ak) as one CardaLog Horn program under the locked
+% surface. Source policy: a three-way TradeAction dispatch Sell/Buy/Cancel
+% (declaration order, types.ak:76-80 = Constr 0/1/2) over a two-variant
+% TradeDatum Listing|Bid (types.ak:71-74 = Constr 0/1), both variants
+% carrying an owner Address (types.ak:17,23). Sell (nebula.ak:21-31, accept
+% a bid) expects the Bid datum (nebula.ak:22), takes accepted_lovelace from
+% the spent output's own value (nebula.ak:23, via get_own_input
+% utils.ak:14-22), and demands paid_fee (nebula.ak:24-25), paid_protocol
+% and paid_buyer (nebula.ak:26-30). Buy (nebula.ak:32-47, accept a listing)
+% expects the Listing datum (nebula.ak:33), runs the same fee trail over
+% listing_details.requested_lovelace (nebula.ak:34), keeps
+% remaining_lovelace, demands the private_listing owner's signature when
+% set (nebula.ak:37-40), paid_protocol, and paid_seller (nebula.ak:41-46).
+% Cancel (nebula.ak:48-54) reads owner from either datum variant
+% (nebula.ak:49-52) and demands tx_signed_by_address(tx, owner)
+% (nebula.ak:53).
+%
+% The delegated fee/value helpers are all below the locked surface:
+% paid_fee (validation.ak:76-102) scans reference inputs for exactly one
+% royalty token, decodes the RoyaltyInfo datum, then checked_fee_recipients
+% (validation.ak:18-55) recurses per recipient over fee = accepted * 10 /
+% fee (validation.ak:28, multiplication/division) clamped to min/max
+% (utils.ak:153-199) with a unique inline-PaymentDatum output scan per
+% recipient (utils.ak:91-107) - no reference-input, value, output, or
+% output-datum relations, no dict/Option decode, no arithmetic beyond
+% comparisons, and no recursion exist on the locked surface (CLG-15).
+% paid_protocol (validation.ak:57-74) scans outputs for the
+% Option<PublicKeyHash> protocol key. paid_buyer (validation.ak:168-258)
+% matches the bid's requested_option: exact without-lovelace value
+% equality, or a same-policy asset under CIP-68 label/type/trait
+% constraints against a metadata reference input (bytearray take/compare,
+% dict.get, list any/all over Included/Excluded traits; constants.ak:1-25).
+% paid_seller (validation.ak:332-341) needs the lovelace paid to the owner
+% to cover remaining_lovelace = accepted - fees, which is uncomputable
+% here. Sell and Buy therefore keep their tag facts but no clause selects
+% them: every conjunct of both legs is inexpressible and accepting on
+% tag+head alone would authorize unverified payment state transitions
+% (CLG-17(b); the CU-047 Buy / CU-017 RecipientDeposit / CU-007 join_tag
+% posture). No partial Buy spelling exists: paid_seller's amount cannot be
+% spelled without the fee subtraction (the CU-047 declined-partial
+% precedent), and the dropped legs' expect decodes (nebula.ak:22,33) have
+% no clause to live in while the datum schema still checks both variant
+% shapes. The own-input payment-datum tagging (nebula.ak:16-18: paid
+% outputs must carry the inline PaymentDatum{ output reference of the spent
+% input } and be the unique such output for the address, utils.ak:91-107)
+% rides the same gaps.
+%
+% Cancel is the expressible leg (r32 rewrite, both arms of
+% tx_signed_by_address, utils.ak:43-49): VerificationKeyCredential(keyhash)
+% -> list.has(tx.extra_signatories, keyhash) (utils.ak:46) is the imported
+% tx_signer/2 relation (CLG-06; the CU-041 key_signed/extra_signatories
+% reading, the CU-047 WithdrawOrUpdate spelling). The ScriptCredential arm
+% (signed_with_input, utils.ak:47-66: an input from the same script hash)
+% is the input_from_script/2 helper over tx_info_inputs/2 +
+% inputs_member/2 + input_resolved/2 + output_script/2. The two datum
+% variants become two clauses of the exported entry, one per owner
+% position; a datum of the wrong variant fails the head match, which is
+% the source's expect decode (LD-D1). Sell and Buy keep no clause
+% (CLG-17(b)): every conjunct of both legs is inexpressible, so tag 0/1
+% spends fail.
+%
+% Datum module trade_datum_v1 mirrors TradeDatum on the ORIGINAL wire shape
+% (r32 rewrite, types.ak:16-25,57-74): trade_datum = Listing(ListingDetails)
+% Constr 0 [ListingDetails] | Bid(BiddingDetails) Constr 1 [BiddingDetails];
+% ListingDetails = Constr 0 [Address, Int, Option<Address>];
+% BiddingDetails = Constr 0 [Address, BidOption]; BidOption = SpecificValue
+% (Value) Constr 0 | SpecificPolicyIdWithConstraints Constr 1. owner is the
+% full source Address (no CU-041 coarsening): the key-credential arm matches
+% through tx_signer/2, the script-credential arm through the same-script
+% input scan (utils.ak:51-66). The sibling module resolves as a unit-dir
+% file (locked_schema.ml resolves siblings before the embedded set); the
+% r31 lane-flat ABI is retired.
+%
+% Validator parameters protocol_key: Option<PublicKeyHash> and
+% royalty_token: RoyaltyToken (nebula.ak:11-12) have no locked-surface
+% parameter form (CLG-19.3); their only policy uses live inside the dropped
+% legs (paid_protocol, paid_fee), so they are recorded here, not relocated
+% and not instantiated - no deployment facts, no key-hash or policy-id
+% literal fabricated (the CU-149 apOwner/apAsset no-call-site convention).
+%
+% Redeemer tags in source declaration order: Sell = Constr 0, Buy = 1,
+% Cancel = 2 (types.ak:76-80). sell_tag(0)/buy_tag(1) are kept for the
+% fail-closed legs with no selecting clause (no solution rejects, LD-D1);
+% cancel_tag(2) selects via selected_cancel/1 (CLG-08/CLG-09 FC05/FC06
+% dispatch, pending-route over the pre-lock tx_redeemer_constr/1). Local
+% helper declarations use the LD-D3 Prolog-shaped directive forms (CLG-12:
+% authority-sanctioned supplemental, not fixture-attested). The source
+% states no validity-interval constraint and none is added (no
+% tx_validity_start/2 goal); tx_signer/2 has call sites, so the fixture's
+% traversal_bound/2 line is kept (LD-D2: unused bounds are located errors).
+%
+% Net acceptance relation against the source (CLG-17): Cancel matches the
+% source on both credential arms (15-row battery, all match); Sell and Buy
+% always reject here (fail-closed, CLG-17(b)) where the source conditionally
+% accepts a correctly paying trade - the paid_fee/paid_protocol/paid_buyer/
+% paid_seller legs are inexpressible (no reference-input, value, output or
+% output-datum relations, no dict/Option decode, no arithmetic beyond
+% comparisons, no recursion). No transaction is accepted here that the source
+% would reject. The Aiken test blocks (utils.ak:68-87, validation.ak:104-166,
+% 260-330, 343-391), fixture.ak, and the sibling oneshot.ak validator
+% (outside this unit's pinned source-path) are off-chain scaffolding or out
+% of scope.
+
+:- module(cu048_nebula, [nebula_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(trade_datum_v1).
+
+:- plutus(v3).
+:- export_validator(nebula_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Redeemer tag facts (CLG-08) and the Cancel selector (CLG-09): tag tests
+% consume a tag (in/semidet), the selector produces the redeemer's
+% constructor tag (out/semidet) - LD-D3 declarations for the local helpers
+% (CLG-12).
+% Redeemer tag facts (CLG-08) and the Cancel selector (CLG-09): tag tests
+% consume a tag (in/semidet), the selector produces the redeemer's
+% constructor tag (out/semidet) - LD-D3 declarations for the local helpers
+% (CLG-12). Sell (tag 0) and Buy (tag 1) keep no clause: every spend under
+% those tags fails (CLG-17(b)).
+:- predicate(cancel_tag/1).
+:- argument(cancel_tag/1, 1, integer, in).
+:- determinism(cancel_tag/1, semidet).
+:- predicate(selected_cancel/1).
+:- argument(selected_cancel/1, 1, integer, out).
+:- determinism(selected_cancel/1, semidet).
+:- predicate(signed_by_address/2).
+:- argument(signed_by_address/2, 1, tx_info, in).
+:- argument(signed_by_address/2, 2, address, in).
+:- determinism(signed_by_address/2, semidet).
+:- predicate(input_from_script/2).
+:- argument(input_from_script/2, 1, tx_info, in).
+:- argument(input_from_script/2, 2, script_hash, in).
+:- determinism(input_from_script/2, semidet).
+
+cancel_tag(2).
+selected_cancel(Action) :-
+    tx_redeemer_constr(Action),
+    cancel_tag(Action).
+
+
+% tx_signed_by_address (utils.ak:43-49)
+signed_by_address(TxInfo, address(pubkey_credential(Key), _)) :-
+    tx_signer(TxInfo, Key).
+signed_by_address(TxInfo, address(script_credential(Hash), _)) :-
+    input_from_script(TxInfo, Hash).
+
+% signed_with_input (utils.ak:51-66): some input whose payment credential is
+% that script hash.
+input_from_script(TxInfo, Hash) :-
+    tx_info_inputs(TxInfo, Ins),
+    inputs_member(Ins, In),
+    input_resolved(In, Out),
+    output_script(Out, Hash).
+
+% Cancel over a Listing (nebula.ak:48-53); Cancel is a nullary constructor:
+% no payload field, so the selected tag plus the owner signature decide.
+nebula_spend(script_context(TxInfo, Redeemer,
+        spending_script(_Ref, just(listing(listing_details(Owner, _Lovelace, _Private)))))) :-
+    selected_cancel(Action),
+    not(redeemer_field_value(Redeemer, 0, _)),
+    signed_by_address(TxInfo, Owner).
+
+% Cancel over a Bid (nebula.ak:51-53); same policy, second variant.
+nebula_spend(script_context(TxInfo, Redeemer,
+        spending_script(_Ref, just(bid(bidding_details(Owner, _Option)))))) :-
+    selected_cancel(Action),
+    not(redeemer_field_value(Redeemer, 0, _)),
+    signed_by_address(TxInfo, Owner).

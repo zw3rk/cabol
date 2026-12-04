@@ -1,0 +1,13 @@
+031a8ca27efc0092ed4f15e9a23b95d100772af208587458360863fb0f0bfaa3  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.karda
+37eb18710ba4a5b0032adccb68ca831d0fc819160487c9bac85fa8c5c983fb2c  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/SOURCE.md
+aff800b7051becea08c787320bf8e46260fd938346ebdf320b9a3a7b07bf754e  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/LIMITATIONS.md
+e6a8d959755b9d78da83693b027a541a7a23e72be9cd4d2ee6e5ea96b10287a3  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+520b9b1ec229c2da4147241eeead90e1ea7a348f50066093a8415160cfe1e04b  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-144-plutus-apps-use-case-multisig-karda/REVIEW.md
+6f90cb2f2949f1171dc85ef6273b2af9e2cd2ea3dc8bc5ef923ef5c4c67fcb9f  examples/family/contracts/FC03-multisig-threshold/karda/port.karda
+1979796f73fed558014e049d10dbf85134263ddc18eecd5e99754ae71b983b30  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda
+7a4df03659515839e34b889f17938a84cba5b4ca61f61534ead49ed67940c244  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.karda
+648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/MultiSig.hs

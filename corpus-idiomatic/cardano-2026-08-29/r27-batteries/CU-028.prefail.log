@@ -1,0 +1,35 @@
+battery: /tmp/CU-028.prefail.json
+unit: CU-028-cardano-foundation-template-price-bet-sc  corpus-row: CC-028
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "pricebet/fullstack/scalus/PricebetValidator.scala", "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplatePriceBetSc
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-028.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x32 (post-opt x29, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-Win-valid                           expect=accept default=accept o1=accept OK
+  why: source accepts: player signed, before deadline, oracle script match + beacon present, rate beats target (PricebetValidator.scala:101-145)
+row reject-Win-low-rate                        expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: oracle rate does not exceed the rate to beat (PricebetValidator.scala:140-145); artifact accepts on player signature alone
+  default exit=0 tail: ({cpu: 7755623 | mem: 36664})
+  o1 exit=0 tail: ({cpu: 40732982 | mem: 162746})
+row accept-Join-valid                          expect=accept default=reject o1=reject MISMATCH
+  why: source accepts: no player yet, exactly one continuation output with doubled pot and player set (PricebetValidator.scala:60-99); artifact Join arm demands the zero key and rejects
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-028.prefail/prog-default.uplc:141:285: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-028.prefail/prog-o1.uplc:139:503: Evaluation error: Encountered error term
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-Win-low-rate mismatch (default=accept o1=accept)
+  - row accept-Join-valid mismatch (default=reject o1=reject)

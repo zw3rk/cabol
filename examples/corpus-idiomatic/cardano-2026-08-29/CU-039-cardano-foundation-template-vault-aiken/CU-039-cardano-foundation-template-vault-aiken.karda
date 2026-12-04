@@ -1,0 +1,96 @@
+/ unit-id: CU-039-cardano-foundation-template-vault-aiken
+/ corpus-row: CC-0039
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: vault/onchain/aiken/validators/vault.ak
+/ source-sha256: 7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-24
+/ lane: w1-cu-039-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Time-locked vault with a two-step withdrawal (Cardano Foundation Aiken
+/ template, validator vault/spend, vault.ak:30-104). The validator is
+/ parameterised by owner: VerificationKeyHash and waitTime: Int, so every
+/ vault has its cool-down baked into its address (vault.ak:30). Three
+/ redeemer arms over the Action type (vault.ak:20-23): WITHDRAW schedules
+/ a withdrawal -- the lovelace returning to the script address must equal
+/ what was spent, every datum-bearing output back to that address must
+/ stamp a lock_time the transaction already starts strictly after, and
+/ the owner must sign (vault.ak:45-67); FINALIZE collects the funds once
+/ the transaction starts strictly after lock_time + waitTime, with no
+/ output checks (vault.ak:74-78); CANCEL aborts a scheduled withdrawal
+/ under the same conservation and owner-signature legs as WITHDRAW
+/ (vault.ak:85-97). "else(_) { fail }" (vault.ak:101-103) rejects every
+/ other purpose.
+
+/ Mapping (lane 90 r36 fix): the spendingValidator combinator never
+/ passes the redeemer to the policy (KRD-15(4)), so the prior form stated
+/ the FINALIZE arm as an unconditional policy and wrong-accepted
+/ WITHDRAW- and CANCEL-redeemer spends the source refuses on its
+/ conservation legs. This form uses the purpose-agnostic combinator
+/ instead: PlutusV3.anyValidator with an explicit Spending cast of
+/ ctx`scriptInfo (non-spend purposes fail the cast -- the source's
+/ else(_) fail purpose pin, vault.ak:101-103, is the same boundary), and
+/ dispatches on ctx`redeemer with the source's own three constructors --
+/ WITHDRAW as Constr 0 [], FINALIZE as Constr 1 [], CANCEL as Constr 2 []
+/ (vault.ak:20-23) -- plus an other arm that rejects. A non-Constr
+/ redeemer (I 0) matches no arm and rejects, exactly as the source's
+/ `when redeemer is` (vault.ak:38) cannot match it.
+
+/ The WITHDRAW arm rejects fail-closed (disclosed): its conservation leg
+/ (lovelace returning to the script equals the spent lovelace,
+/ vault.ak:45-59) and its per-continuing-output InlineDatum inspection
+/ (vault.ak:60-64) need ledger traversal views outside the locked
+/ contract (KRD-15(5),(6)). The CANCEL arm rejects fail-closed
+/ (disclosed) for the same conservation leg (vault.ak:85-96). The
+/ FINALIZE arm states exactly what is statable: owner-signed
+/ (key_signed, vault.ak:77) and the strict cool-down fence
+/ (valid_after, vault.ak:78) -- the cool-down sum computed from the
+/ datum, in the source's conjunct order (vault.ak:76-78).
+
+/ Parameter relocation (KRD-19(3)): owner and waitTime travel as the
+/ first two constrType fields of the decoded spending datum beside the
+/ source's own lockTime -- the standard instance/trust-model change:
+/ parameter selection moves to output-datum configuration, so the
+/ source's per-instance script address and baked-in cool-down do not
+/ survive (the CU-021/CU-144 sibling precedent). The source datum is
+/ Option<WithdrawDatum> and the idle vault state is datum-less; the
+/ locked form always requires the decoded WithdrawDatum, and CANCEL's
+/ revert-to-datum-less transition is dropped with its arm. Datum field
+/ names normalise to lowerCamelCase (lock_time becomes lockTime).
+
+/ WithdrawDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares WithdrawDatum
+/ as constrType tag 0 with the fields owner of type PubKeyHash, waitTime
+/ of type POSIXTime, and lockTime of type POSIXTime -- validator
+/ parameters first in their source order, then the source datum field.
+
+/ Net acceptance relation: strictly stronger than the source. FINALIZE
+/ accepts here are source FINALIZE accepts under matching datum contents
+/ (vault.ak:74-78, no output checks) -- except tag-1 and extra-field
+/ WithdrawDatum variants, which the source's field reads accept and this
+/ form's exact-shape gate rejects (disclosed, fail-closed); WITHDRAW
+/ schedulings and CANCEL aborts reject here (disclosed); every source
+/ rejection (early or stranger FINALIZE, wrong purpose, junk redeemer)
+/ rejects here. Claim: PARTIAL.
+
+imports:`PlutusV3`WithdrawDatumV1;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  d: WithdrawDatumV1.WithdrawDatum $ s`datum;
+  Withdraw: Constr 0 [];
+  Finalize: Constr 1 [];
+  Cancel: Constr 2 [];
+  on[ctx`redeemer;
+     Withdraw: [require["withdrawal scheduling needs output conservation (vault.ak:45-67)";0b];];
+     Finalize: [require["unauthorized";(d`owner) in ctx`tx`signatories];
+                require["too early";ctx`tx[`validity;`from]>(d`waitTime)+d`lockTime];];
+     Cancel: [require["cancel needs output conservation (vault.ak:85-97)";0b];];
+     other: reject "unknown action"];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

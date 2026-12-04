@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-060-pyth-crosschain-cardano-components.log
+unit: CU-060-pyth-crosschain-cardano-components  corpus-row: CC-0060
+oracle: {"blob_sha": "d91b7c5ea3e0b2f5a1dd80115b9fe8bbfd51dabe", "commit": "465e8dcb5592c57b4909a6cb933d58d6d6b50a43", "note": "publish/withdraw endpoints (pyth_price.ak:16-44); no locked spending, certifying, or rewarding combinator exists, so no entry is registered (KRD-15(2), KRD-17 no-export posture)", "path": "lazer/contracts/cardano/validators/pyth_price.ak", "repo": "pyth-network/pyth-crosschain", "sha256": "e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

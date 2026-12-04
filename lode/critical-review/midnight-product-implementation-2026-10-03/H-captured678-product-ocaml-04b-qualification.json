@@ -1,0 +1,62 @@
+{
+  "format": "cabol-midnight-source-gate-qualification",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "pass",
+  "target": "test-midnight-product-ocaml",
+  "candidateWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+  "argv": [
+    "/bin/bash",
+    "-p",
+    "scripts/test/midnight_ocaml_env.sh",
+    "timeout",
+    "--kill-after=30s",
+    "900",
+    "make",
+    "--no-print-directory",
+    "-j1",
+    "test-midnight-product-ocaml"
+  ],
+  "startedUtc": "2026-10-04T00:03:31.859124+00:00",
+  "fiveMinuteLoad": 23.56689453125,
+  "threshold": 40,
+  "outerSeconds": 900,
+  "outerKillAfterSeconds": 30,
+  "innerProductTestSeconds": 180,
+  "duneJobs": 1,
+  "ounitRunner": "sequential",
+  "terminalExecSession": 4034,
+  "terminal": {
+    "phase": "terminal",
+    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "exitCode": 0,
+    "controllerFailure": false,
+    "ownedPid": 75565,
+    "ownedPgid": 75565,
+    "ownedGroupAbsent": true,
+    "elapsedSeconds": 69.479
+  },
+  "independentOwnedGroupAbsent": true,
+  "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-ocaml-04b-first-pass.log",
+  "rawLogSha256": "98baf6b362c2b5ac07e398775918ffbb452a1cd11823c59f4cefb5bfd9e155c4",
+  "observedOunitSuiteCounts": [
+    5,
+    14,
+    8,
+    16,
+    11,
+    6
+  ],
+  "observedOunitLeaves": 60,
+  "observedPythonTests": 2,
+  "standaloneCoverage": [
+    "source name collisions and ABI aliases",
+    "toolchain positive/negative",
+    "lifecycle and atomic publication",
+    "nonexecuting package integrity and regeneration",
+    "public CLI offline checks/errors/literal paths/legacy parsing/deadline/cleanup"
+  ],
+  "scope": "Actual current candidate Make compiler/CLI/ABI/toolchain/lifecycle gate. Native and public CLI source checks only; no new installed/proof/network/mainnet or diagnostic63 gate qualification. Dune may use its valid content cache; no --force claim.",
+  "setupCorrection": "Initial admitted controller attempt stopped before log/process due missing public log directory; created task-owned0700 directory and retried. No product/test/source change."
+}

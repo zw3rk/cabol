@@ -1,0 +1,656 @@
+% unit-id: CU-174-marlowe-example-escrow-with-collateral
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
+% corpus-row: CC-0174
+% source-repo: marlowe-lang/marlowe-cardano
+% source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+% source-path: marlowe-cli/test/inline/role-based/cli/escrow-with-collateral.yaml
+% source-sha256: 4d704e58647e96ab1e0b69cc321d65aedc48df2c75fd29149f4c707809c809fe
+%   (recomputed with shasum -a 256 this session; matches the work order)
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w6-cu-174-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Marlowe example Escrow with collateral (source
+% escrow-with-collateral.yaml): a marlowe-cli inline test whose
+% operation list is the test driver and whose Initialize source block
+% (op :34-149, the embedded contract :38-149) is the on-chain policy -
+% the Marlowe contract, downloaded from Marlowe Playground per the
+% driver's own comment (:23, "The purchase price is 50 ADA, and each
+% party must deposit 10 ADA of collateral"). A five-stage nested when
+% tree over 70 ada of escrowed principal - both 10000000-lovelace
+% collaterals and the 50000000-lovelace price - of the ada token pair
+% "" "" (:45-46, :56-57, :69-70, :93-94, :122-123, :132-133). Stage 1
+% (the outer when, :39) waits for the seller role to deposit
+% 10000000 lovelace of collateral into its own role account (:40-48).
+% Stage 2 (the inner when, :50) waits for the buyer role's
+% 10000000 collateral into its own role account (:51-59). Stage 3
+% (the when, :61) waits for the buyer's 50000000 purchase price into
+% the seller role's ACCOUNT (:62-70). Stage 4 (the when, :72) is the
+% buyer's resolution: "Everything is alright" pinned to 0 by its
+% bounds [0,0] (:74-76) closes (:81), or "Report problem" pinned to 1
+% by [1,1] (:83-85) (:82-90) pays the 50000000 price from the seller
+% account to the buyer ACCOUNT (:91-99, an internal ledger move) and
+% opens stage 5 (:100-101). Stage 5 (the when, :101) is the seller's
+% confirm/dispute window: "Confirm problem" pinned to 1 by [1,1]
+% (:103-105) closes (:110), or "Dispute problem" pinned to 0 by
+% [0,0] (:112-114) (:111-118) pays 10000000 from the seller account
+% to the mediator PARTY (:120-128), then 10000000 from the buyer
+% account to the mediator PARTY (:130-138), then closes (:139).
+% Every stage's timeout continuation is close: 2055731625000 (:140-141,
+% stage 5), 2024195625000 (:142-143, stage 4), 1992659625000 (:144-145,
+% stage 3), 1961123625000 (:146-147, stage 2) and 1929587625000
+% (:148-149, stage 1). Every party and account in the contract is a
+% role token: the driver mints one SellerRoleToken, BuyerRoleToken
+% and MediatorRoleToken under a runtime-minted RoleTokenCurrency
+% (Mint op :25-32, distribution :30-32) and binds it at Initialize
+% (roleCurrency, :36).
+%
+% Subject selection (CLG-18): the on-chain policy this row contains is
+% the embedded Marlowe contract; the remaining ops are the marlowe-cli
+% driver's off-chain choreography - wallet creation (:5-21), the role
+% mint (:25-32), the Initialize submission (:34-37), the five
+% Prepare/AutoRun applies (:177-190/:192, :204-217/:219,
+% :231-244/:246, :258-268/:270, :282-292/:294), the two payout
+% withdrawals (:306 "the mediator redeems the 22 ADA from the payout
+% script", :318 "the buyer redeems the 50 ADA from the payout
+% script") and the CheckBalance narrations (:153-173, :194-200,
+% :221-227, :248-254, :272-278, :296-302, :308-314, :320-326) - with
+% no on-chain locked-surface counterpart (the off-chain-scope
+% convention, as applied at the CU-169/CU-170/CU-171/CU-172 cardalog;
+% the same subject the unit's adabasic sibling selects, its
+% provenance block "The on-chain policy is the contract definition").
+% The Mint op delegates role-token minting to the CLI's one-time
+% mint: the yaml defines no minting-policy logic, so no minting leg
+% is translated and purpose stays spending (A9). The two payout
+% redemptions run on the Marlowe protocol's separate payout script,
+% whose checks this yaml does not define; they are not policy content
+% of this row.
+%
+% purpose is spending and is not swapped: the embedded contract is
+% applied by spending the Marlowe contract UTxO (the five
+% Prepare+AutoRun applies, :177-190/:192 through :282-292/:294). Any
+% other script purpose is ordinary clause failure of the
+% spending_script head (LD-D1, CLG-03).
+%
+% Model-translation track (the wave's own registry note:
+% W6-selection.md "Marlowe contracts are labelled model-translation
+% tracks ... the source is the Marlowe contract definition, not raw
+% Plutus", row 174 listed at its table, both read this session): the
+% Marlowe protocol stores the contract definition and evolving state
+% in the contract UTxO's datum; the model datum carries the
+% policy-relevant stage. The imported datum module
+% escrow_collateral_state_v1 declares the five reachable pre-close
+% stages in evaluation order:
+% escrow_collateral_state_awaiting_seller_collateral = Constr 0 (the
+% outer when, :39-149),
+% escrow_collateral_state_awaiting_buyer_collateral = Constr 1 (the
+% stage-2 when, :50-147), escrow_collateral_state_awaiting_purchase =
+% Constr 2 (the stage-3 when, :61-145),
+% escrow_collateral_state_awaiting_resolution = Constr 3 (the
+% buyer's choice window, :72-143) and
+% escrow_collateral_state_dispute_window = Constr 4 (the seller's
+% confirm/dispute window, :101-141). No close constructor is
+% invented (the CU-169 no-close-constructor convention, as applied at
+% the CU-170/CU-171/CU-172 cardalog): close is the continuation of
+% both choices of stage 4, of the seller's confirm, of the dispute
+% leg's final pay chain and of all five timeouts - the contract ends
+% there and the state datum ceases to exist. The source's Marlowe
+% account ledger (which role account holds which principal between
+% the deposits) has no rendered counterpart beyond the stage itself;
+% the per-leg records below name the custody movements the stage
+% transitions imply. The five timeout constants are embedded contract
+% data in the source (:140, :142, :144, :146, :148); they are modeled
+% as the source's own fixed constants in the fences below, not as
+% datum fields or deployment relations - the contract carries no
+% validator parameters (no pkh exists anywhere in the yaml: the
+% parties are role tokens, :25-32/:36; nothing fabricated, CLG-19.3).
+%
+% Redeemer model encoding: a Marlowe apply transaction carries the
+% input list as its redeemer (each input is applied against the
+% current when's cases, applyInput at Semantics.hs:736-738 of the
+% pinned commit, read this session); this driver's five Prepare ops
+% each carry exactly one input (the seller collateral :179-186, the
+% buyer collateral :205-213, the purchase price :233-240, the
+% "Report problem" choice :260-264 and the "Dispute problem" choice
+% :284-288). The model encodes the contract's seven-input alphabet
+% as constructor tags in source-appearance order - the same order the
+% driver applies its five exercised inputs: seller collateral deposit
+% = Constr 0, buyer collateral deposit = Constr 1, purchase deposit =
+% Constr 2, everything-is-alright = Constr 3, report-problem =
+% Constr 4, seller confirm-problem = Constr 5, dispute-problem =
+% Constr 6 - dispatched through the FC05/FC06 pre-lock idiom over
+% tx_redeemer_constr/1 (CLG-08, CLG-09; pending-route, CLG-15). Every
+% choose_between is a singleton range (:75-76, :84-85, :104-105,
+% :113-114) and every deposit amount is the contract's own constant
+% (:43, :54, :65), so the tag alone determines which modeled input is
+% meant; no payload channel exists to carry or verify the actual
+% choice name/owner/number or deposit amount of a real redeemer (no
+% redeemer-payload relation is attested; the payload-unreachable
+% record as carried by the CU-145/CU-170 headers), and a multi-input
+% apply (several inputs in one tx) has no tag in this flat alphabet -
+% both are ABI deviations disclosed here and carried by the no-clause
+% input carriers, never silenced (CLG-15). The interpreter matches a
+% deposit only on EQUAL account, party, token and amount
+% (Semantics.hs:684-685, read this session) and a choice only on
+% choice id and bounds (:695-696), but no input-value read is
+% attested on this surface, so the tags do not carry the amounts
+% either: they ride the deposit carriers below. The contract declares
+% no notify arm - all seven of its cases are Deposits or Choices
+% (:40, :51, :62, :73, :82, :102, :111) - so no notify input exists
+% to protect. No close tag is invented: the yaml pins no redeemer
+% form for a timeout close (no op exercises one - the driver's five
+% applies are the five inputs above) and none of its cases is a
+% timeout continuation; the close paths are covered by the
+% fail-closed posture and the fences below.
+%
+% Role authorization gap: Marlowe authorizes each input by custody of
+% the owning role token (the deposits' input_from_party, the choices'
+% choice_owner; exercised by the driver's five Prepare ops :179-180,
+% :205-206, :233-234, :262-263 and :286-287), and this surface has no
+% token-custody relation; the parties are roles, not key hashes, so
+% tx_signer/2 has no faithful target and inventing a signature
+% requirement the source lacks is a trust-model change (the yaml
+% defines no signer fields anywhere; the wallets are created at test
+% time, :5-21; the unit's adabasic sibling declines a Ctx.Signers
+% gate on the same reasoning, its provenance block). Each leg's
+% *_honoured/1 carrier carries the role-custody authorization and the
+% unexpressible payload checks of its input.
+%
+% The When gate and the fences (CLG-16 by-source rule: no
+% vodka/opshin time-fence helper is involved, so the source's own
+% applicability direction decides): a when's cases stay applicable
+% only while the evaluation interval ends strictly before the stage's
+% timeout - endTime < timeout (Semantics.hs:620-624 of the pinned
+% commit, read this session); once timeout <= startTime the
+% continuation replaces the cases (:627-628), and a timeout strictly
+% inside the interval is an AmbiguousTimeIntervalReductionError
+% (:630). The five stage fences are therefore strict
+% before-the-timeout requirements, the source's own direction (the
+% source-own-strict precedent as applied at the CU-169/CU-170/CU-171/
+% CU-172 cardalog), spelled From < Timeout over the attested
+% lower-bound view tx_validity_start/2: From < 1929587625000 for the
+% seller-collateral leg (stage-1 timeout :148),
+% From < 1961123625000 for the buyer-collateral leg (stage-2 timeout
+% :146), From < 1992659625000 for the purchase leg (stage-3 timeout
+% :144), From < 2024195625000 for the two stage-4 legs (timeout
+% :142) and From < 2055731625000 for the two stage-5 legs (timeout
+% :140). Fence edge disclosure: tx_validity_start/2 yields the
+% effective validity lower bound (LD-D1); the cases' applicability
+% test is made against the interval end and the continuation's
+% takeover test against the interval start (:623, :627), whose edges
+% this test yaml does not pin - it fixes only the timeout constants
+% (:140-148) and the driver's prepare offsets (:187-190, :214-217,
+% :241-244, :265-268, :289-292). A tx whose start is before a stage's
+% timeout but whose window reaches past it passes the spelled fence
+% where the source's end-side gate would reduce the continuation or
+% raise the ambiguity error; the residual one-tick/edge class is
+% disclosed here rather than silently resolved (the fence-edge
+% disclosure as applied at the CU-169/CU-170/CU-171/CU-172 cardalog;
+% the CU-112/CU-204 one-tick class). The timeout policy the fences
+% carry is the source's own: an input at or after its stage's timeout
+% no longer selects the case.
+%
+% Per-leg postures, all CLG-17(b) fail-closed with the expressible
+% fence spelled (the CU-145 reject-all standard, as applied at the
+% CU-169/CU-170/CU-171/CU-172 cardalog; the unit's adabasic sibling
+% likewise rejects in every SELECT arm). The no-clause carriers stand
+% for the gapped checks, none silenced (CLG-15):
+%
+% Seller-collateral leg (source :40-48, stage
+% awaiting_seller_collateral, fence :148): (1) role authorization -
+% input_from_party SellerRoleToken (:41-42, driver :179-180): gapped,
+% no token-custody relation (above); (2) deposit custody - 10000000
+% lovelace of the ada token pair (:43-46) must enter the contract and
+% be credited to the seller role's own account (:47-48), matched
+% EQUAL by the interpreter (Semantics.hs:684-685): needs input/
+% own-output value reads, none attested (the deposit-custody gap
+% census as recorded at the CU-170/CU-172 deposit legs); (3) relock -
+% the continuation advances to the stage-2 when (:49-50) at the
+% script's own address: no own-output relation (the same census's
+% relock item). seller_collateral_honoured/1 carries (1)+(2) and
+% buyer_collateral_stage_relocked/1 carries (3): declared, no
+% defining clauses.
+%
+% Buyer-collateral leg (source :51-59, stage
+% awaiting_buyer_collateral, fence :146): (1) role authorization -
+% input_from_party BuyerRoleToken (:52-53, driver :205-206): gapped
+% (above); (2) deposit custody - 10000000 lovelace ada (:54-57) into
+% the buyer role's own account (:58-59), matched EQUAL
+% (Semantics.hs:684-685): the same input/own-output gap; (3) relock -
+% the continuation advances to the stage-3 when (:60-61): no
+% own-output relation. buyer_collateral_honoured/1 carries (1)+(2)
+% and purchase_stage_relocked/1 carries (3): declared, no defining
+% clauses.
+%
+% Purchase leg (source :62-70, stage awaiting_purchase, fence :144):
+% (1) role authorization - input_from_party BuyerRoleToken (:63-64,
+% driver :233-234): gapped (above); (2) deposit custody - 50000000
+% lovelace ada (:65, :68-70) must enter the contract and be credited
+% to the SELLER role's account (:66-67), matched EQUAL
+% (Semantics.hs:684-685): the same input/own-output gap; (3) relock -
+% the continuation advances to the stage-4 when (:71-72): no
+% own-output relation. purchase_deposit_honoured/1 carries (1)+(2)
+% and resolution_stage_relocked/1 carries (3): declared, no defining
+% clauses.
+%
+% Everything-is-alright leg (source :73-81, stage
+% awaiting_resolution, fence :142): (1) role authorization - choice
+% owner BuyerRoleToken, chosen number 0 (:74-80): gapped (above);
+% (2) close payout - the contract ends and both accounts are
+% released to their role holders (via the payout script, driver
+% :304-326): at this stage the seller account holds 60000000 (its
+% 10000000 collateral plus the 50000000 price, :62-70) and the buyer
+% account 10000000, while the attested tx_output/2 is keyed by a pkh
+% beneficiary (FC05) and the roles have no pkh; an amount-only
+% partial match is declined (the declined-partial precedent as
+% applied at the CU-170 everything-is-alright leg and the CU-172 swap
+% leg; the CU-169 role-payout gap cited there).
+% everything_alright_choice_honoured/1 carries (1) and
+% accounts_paid_out/1 carries (2): declared, no defining clauses.
+%
+% Report-problem leg (source :82-100, stage awaiting_resolution,
+% fence :142): (1) role authorization - choice owner BuyerRoleToken,
+% chosen number 1 (:83-89, driver :260-264): gapped (above);
+% (2) internal pay - 50000000 moves from the seller account to the
+% buyer ACCOUNT (:91-99): a Marlowe ledger move with no tx output at
+% apply time, visible only through the state datum's accounts, which
+% the model does not render (above); (3) relock - the continuation
+% advances to the stage-5 when (:100-101): no own-output relation.
+% report_problem_choice_honoured/1 carries (1) and
+% price_moved_to_buyer/1 carries (2)+(3): declared, no defining
+% clauses.
+%
+% Seller-confirm leg (source :102-110, stage dispute_window, fence
+% :140): (1) role authorization - choice owner SellerRoleToken,
+% chosen number 1 (:103-109): gapped (above); (2) close payout - the
+% contract ends and both accounts are released (after the
+% report-problem pay the buyer account holds 60000000 - its
+% 10000000 collateral plus the refunded 50000000 price, :91-99 - and
+% the seller account its 10000000 collateral): the same role-payout
+% gap. Never exercised by the driver (its five applies are the three
+% deposits and the report/dispute choices).
+% seller_confirm_choice_honoured/1 carries (1) and the shared
+% accounts_paid_out/1 carries (2): declared, no defining clauses.
+%
+% Dispute leg (source :111-139, stage dispute_window, fence :140):
+% (1) role authorization - choice owner SellerRoleToken, chosen
+% number 0 (:112-118, driver :284-288): gapped (above); (2) mediator
+% pay - 10000000 moves from the seller account to the mediator PARTY
+% (:120-128): a role payout, the pkh-keyed tx_output/2 gap again;
+% (3) mediator pay - 10000000 moves from the buyer account to the
+% mediator PARTY (:130-138): the same gap; (4) close (:139) - the
+% contract ends. dispute_problem_choice_honoured/1 carries (1) and
+% mediator_paid_both_collaterals/1 carries (2)+(3)+(4): declared, no
+% defining clauses.
+%
+% Timeout-close path (:140-149): every stage's timeout continuation
+% is close - the contract releases its custody and ends. No accepting
+% clause and no close tag is invented (above): the release outputs to
+% the role holders have no attested output/value relation, and the
+% same drain reasoning applies. The timeout policy the fences carry
+% is the source's own (above).
+%
+% Why fail-closed (CLG-17 b; the CU-145/CU-169/CU-170/CU-171/CU-172
+% standard): the contract takes custody of up to 72 ada - the 70 ada
+% of collateral and price principal plus the 2 ada creation deposit -
+% and holds the principal through the choice stages (the driver
+% narrates the custody: the seller's 27 ADA become 17 after its
+% collateral, :194-200; the buyer's 92 become 82 after its collateral
+% (:221-227) and 32 after the price (:248-254); on the exercised
+% dispute path the mediator redeems the 22 ADA - the 2 ada creation
+% deposit plus both collaterals (:304-308) - reaching 36 (:310-314),
+% and the buyer redeems the 50 ADA price (:316-318) reaching 82
+% (:322-326) = 32 + 50; the source's own final comment (:320) names
+% the seller while its CheckBalance op (:322-326) checks the Buyer at
+% 82 - a source-side narration slip, disclosed here rather than
+% smoothed over, whose check corroborates that the refund reached the
+% buyer). Accepting any input on head+tag+fence alone would let any
+% transaction spend the contract UTxO at a valid time while
+% performing neither the role-authorized input action, nor the
+% custody movement, nor the relock/pays - a drain of the escrowed
+% collateral and price, not a no-op accept.
+%
+% Net acceptance relation against the source (CLG-17): stronger than
+% the source - every clause rides at least one no-clause carrier, so
+% no admissible context yields a solution and the artifact rejects
+% every context, including every context the source accepts (the
+% five driver-exercised applies and the two unexercised inputs
+% alike); nothing is accepted where the source rejects. Fail-closed
+% is the faithful posture here, where this surface can spell the
+% stage fences but neither the role authorization, nor the deposits,
+% nor the internal pay, nor the role payouts, nor the close (the
+% reasoning above).
+%
+% Skeleton notes (CLG-02): no traversal_bound/2 is declared - the
+% source defines no signature requirement (no signer fields in the
+% contract block or ops; authorization rides the role tokens, :25-32/
+% :36), so no reachable tx_signer/2 goal exists and an unused bound
+% is a located error (LD-D2; the CU-145/CU-169/CU-170/CU-171/CU-172
+% precedent). Tag tests consume a tag: in and semidet; the selectors
+% produce the redeemer's constructor tag: out and semidet (LD-D3).
+% The thirteen carriers consume the tx info (in) and have no defining
+% clauses, so they yield no solutions (the CU-145/CU-169/CU-170/
+% CU-171/CU-172 carrier framing, CLG-17 b); accounts_paid_out/1 is
+% shared by the two legs whose close releases both role accounts.
+% Local helper declarations use the LD-D3 Prolog-shaped directive
+% forms (CLG-12: authority-sanctioned supplemental, not
+% fixture-attested). The datum module shape is lane-declared pending
+% resolvable schema products (A6, CLG-15); its name
+% escrow_collateral_state_v1 is deliberately distinct from the
+% sibling datum modules (the CU-169 zcb_state_v1, CU-170
+% escrow_state_v1, CU-171 cfd_state_v1 and CU-172 swap_state_v1 -
+% different sources, different datums) and from the earlier-wave
+% escrow_datum_v1 (CU-017/CU-018), escrow_contributor_datum_v1
+% (CU-138) and escrow_params_v1 (CU-139). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects
+% the locked fixture surface (style guide read-first item 1,
+% HARNESS.md baseline 2026-09-22); per the work order this lane ran
+% no builds, parsers, or compilers - the controller verifies.
+
+:- module(cu174_marlowe_example_escrow_with_collateral,
+          [escrow_with_collateral_spend/1]).
+:- use_module(cardano_plutus_v3).
+% REWRITE: dropped unresolvable escrow_collateral_state_v1 import (CLOG-E3102).
+% Stage discrimination is re-spelled with datum_constr_tag/2 (imported,
+% locked): the five stage constructors are nullary, so the tag is the
+% whole stage shape (first-appearance order 0-4, disclosed).
+
+:- plutus(v3).
+:- export_validator(escrow_with_collateral_spend/1).
+
+% The seven-input alphabet in source-appearance order (see header).
+% Tag tests consume a tag: in and semidet; the selectors produce the
+% redeemer's constructor tag: out and semidet (LD-D3). The carriers
+% stand for the gapped role-authorization / custody / payout / relock
+% checks recorded in the header; they consume the tx info (in) and
+% have no defining clauses, so they yield no solutions (CLG-17 b).
+:- predicate(seller_collateral_tag/1).
+:- argument(seller_collateral_tag/1, 1, integer, in).
+:- determinism(seller_collateral_tag/1, semidet).
+:- predicate(buyer_collateral_tag/1).
+:- argument(buyer_collateral_tag/1, 1, integer, in).
+:- determinism(buyer_collateral_tag/1, semidet).
+:- predicate(purchase_deposit_tag/1).
+:- argument(purchase_deposit_tag/1, 1, integer, in).
+:- determinism(purchase_deposit_tag/1, semidet).
+:- predicate(everything_alright_tag/1).
+:- argument(everything_alright_tag/1, 1, integer, in).
+:- determinism(everything_alright_tag/1, semidet).
+:- predicate(report_problem_tag/1).
+:- argument(report_problem_tag/1, 1, integer, in).
+:- determinism(report_problem_tag/1, semidet).
+:- predicate(seller_confirm_problem_tag/1).
+:- argument(seller_confirm_problem_tag/1, 1, integer, in).
+:- determinism(seller_confirm_problem_tag/1, semidet).
+:- predicate(dispute_problem_tag/1).
+:- argument(dispute_problem_tag/1, 1, integer, in).
+:- determinism(dispute_problem_tag/1, semidet).
+:- predicate(selected_seller_collateral/1).
+:- argument(selected_seller_collateral/1, 1, integer, out).
+:- determinism(selected_seller_collateral/1, semidet).
+:- predicate(selected_buyer_collateral/1).
+:- argument(selected_buyer_collateral/1, 1, integer, out).
+:- determinism(selected_buyer_collateral/1, semidet).
+:- predicate(selected_purchase_deposit/1).
+:- argument(selected_purchase_deposit/1, 1, integer, out).
+:- determinism(selected_purchase_deposit/1, semidet).
+:- predicate(selected_everything_alright/1).
+:- argument(selected_everything_alright/1, 1, integer, out).
+:- determinism(selected_everything_alright/1, semidet).
+:- predicate(selected_report_problem/1).
+:- argument(selected_report_problem/1, 1, integer, out).
+:- determinism(selected_report_problem/1, semidet).
+:- predicate(selected_seller_confirm_problem/1).
+:- argument(selected_seller_confirm_problem/1, 1, integer, out).
+:- determinism(selected_seller_confirm_problem/1, semidet).
+:- predicate(selected_dispute_problem/1).
+:- argument(selected_dispute_problem/1, 1, integer, out).
+:- determinism(selected_dispute_problem/1, semidet).
+:- predicate(seller_collateral_honoured/1).
+:- argument(seller_collateral_honoured/1, 1, tx_info, in).
+:- determinism(seller_collateral_honoured/1, semidet).
+:- predicate(buyer_collateral_stage_relocked/1).
+:- argument(buyer_collateral_stage_relocked/1, 1, tx_info, in).
+:- determinism(buyer_collateral_stage_relocked/1, semidet).
+:- predicate(buyer_collateral_honoured/1).
+:- argument(buyer_collateral_honoured/1, 1, tx_info, in).
+:- determinism(buyer_collateral_honoured/1, semidet).
+:- predicate(purchase_stage_relocked/1).
+:- argument(purchase_stage_relocked/1, 1, tx_info, in).
+:- determinism(purchase_stage_relocked/1, semidet).
+:- predicate(purchase_deposit_honoured/1).
+:- argument(purchase_deposit_honoured/1, 1, tx_info, in).
+:- determinism(purchase_deposit_honoured/1, semidet).
+:- predicate(resolution_stage_relocked/1).
+:- argument(resolution_stage_relocked/1, 1, tx_info, in).
+:- determinism(resolution_stage_relocked/1, semidet).
+:- predicate(everything_alright_choice_honoured/1).
+:- argument(everything_alright_choice_honoured/1, 1, tx_info, in).
+:- determinism(everything_alright_choice_honoured/1, semidet).
+:- predicate(accounts_paid_out/1).
+:- argument(accounts_paid_out/1, 1, tx_info, in).
+:- determinism(accounts_paid_out/1, semidet).
+:- predicate(report_problem_choice_honoured/1).
+:- argument(report_problem_choice_honoured/1, 1, tx_info, in).
+:- determinism(report_problem_choice_honoured/1, semidet).
+:- predicate(price_moved_to_buyer/1).
+:- argument(price_moved_to_buyer/1, 1, tx_info, in).
+:- determinism(price_moved_to_buyer/1, semidet).
+:- predicate(seller_confirm_choice_honoured/1).
+:- argument(seller_confirm_choice_honoured/1, 1, tx_info, in).
+:- determinism(seller_confirm_choice_honoured/1, semidet).
+:- predicate(dispute_problem_choice_honoured/1).
+:- argument(dispute_problem_choice_honoured/1, 1, tx_info, in).
+:- determinism(dispute_problem_choice_honoured/1, semidet).
+:- predicate(mediator_paid_both_collaterals/1).
+:- argument(mediator_paid_both_collaterals/1, 1, tx_info, in).
+:- determinism(mediator_paid_both_collaterals/1, semidet).
+
+% Seller collateral deposit = Constr 0, buyer collateral deposit =
+% Constr 1, purchase deposit = Constr 2, everything-is-alright =
+% Constr 3, report-problem = Constr 4, seller confirm-problem =
+% Constr 5, dispute-problem = Constr 6 (source-appearance order, the
+% same order the driver applies its five exercised inputs - see
+% header). Tag dispatch follows the FC05/FC06 idiom (CLG-08, CLG-09).
+seller_collateral_tag(0).
+buyer_collateral_tag(1).
+purchase_deposit_tag(2).
+everything_alright_tag(3).
+report_problem_tag(4).
+seller_confirm_problem_tag(5).
+dispute_problem_tag(6).
+
+selected_seller_collateral(Action) :-
+    tx_redeemer_constr(Action),
+    seller_collateral_tag(Action).
+
+selected_buyer_collateral(Action) :-
+    tx_redeemer_constr(Action),
+    buyer_collateral_tag(Action).
+
+selected_purchase_deposit(Action) :-
+    tx_redeemer_constr(Action),
+    purchase_deposit_tag(Action).
+
+selected_everything_alright(Action) :-
+    tx_redeemer_constr(Action),
+    everything_alright_tag(Action).
+
+selected_report_problem(Action) :-
+    tx_redeemer_constr(Action),
+    report_problem_tag(Action).
+
+selected_seller_confirm_problem(Action) :-
+    tx_redeemer_constr(Action),
+    seller_confirm_problem_tag(Action).
+
+selected_dispute_problem(Action) :-
+    tx_redeemer_constr(Action),
+    dispute_problem_tag(Action).
+
+% Seller-collateral leg (source :40-48), fail-closed with the
+% expressible fence spelled: the outer when's case is applicable only
+% before its timeout 1929587625000 (:148-149; the When gate, see
+% header). The SellerRoleToken-authorized deposit of 10000000 ada
+% into its own role account (gaps 1-2) and the stage-2 relock (gap 3)
+% ride the no-clause carriers, so this clause yields no solutions and
+% the validator rejects every seller-collateral context (LD-D1; net
+% relation in the header). The head exposes the
+% awaiting_seller_collateral stage (Constr 0); a non-Spending purpose
+% or a malformed datum fails the head match (CLG-03).
+escrow_with_collateral_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    selected_seller_collateral(Action),
+    tx_validity_start(TxInfo, From),
+    1929587625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 0),  % REWRITE: nullary stage tag (disclosed order).
+    seller_collateral_honoured(TxInfo),
+    buyer_collateral_stage_relocked(TxInfo).
+
+% Buyer-collateral leg (source :51-59), fail-closed with the
+% expressible fence spelled: the stage-2 when's case is applicable
+% only before its timeout 1961123625000 (:146-147). The
+% BuyerRoleToken-authorized deposit of 10000000 ada into its own role
+% account (gaps 1-2) and the stage-3 relock (gap 3) ride the
+% no-clause carriers, so this clause yields no solutions (see
+% header).
+escrow_with_collateral_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    selected_buyer_collateral(Action),
+    tx_validity_start(TxInfo, From),
+    1961123625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 1),  % REWRITE: nullary stage tag (disclosed order).
+    buyer_collateral_honoured(TxInfo),
+    purchase_stage_relocked(TxInfo).
+
+% Purchase leg (source :62-70), fail-closed with the expressible
+% fence spelled: the stage-3 when's case is applicable only before
+% its timeout 1992659625000 (:144-145). The BuyerRoleToken-authorized
+% deposit of 50000000 ada into the seller role's account (gaps 1-2)
+% and the stage-4 relock (gap 3) ride the no-clause carriers, so this
+% clause yields no solutions (see header).
+escrow_with_collateral_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    selected_purchase_deposit(Action),
+    tx_validity_start(TxInfo, From),
+    1992659625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 2),  % REWRITE: nullary stage tag (disclosed order).
+    purchase_deposit_honoured(TxInfo),
+    resolution_stage_relocked(TxInfo).
+
+% Everything-is-alright leg (source :73-81), fail-closed with the
+% expressible fence spelled: the stage-4 when's case is applicable
+% only before its timeout 2024195625000 (:142-143). The
+% BuyerRoleToken-authorized choice (gap 1) and the close payout of
+% both role accounts (gap 2) ride the no-clause carriers, so this
+% clause yields no solutions (see header).
+escrow_with_collateral_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    selected_everything_alright(Action),
+    tx_validity_start(TxInfo, From),
+    2024195625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 3),  % REWRITE: nullary stage tag (disclosed order).
+    everything_alright_choice_honoured(TxInfo),
+    accounts_paid_out(TxInfo).
+
+% Report-problem leg (source :82-100), fail-closed with the
+% expressible fence spelled: the same stage-4 fence 2024195625000
+% (:142-143). The BuyerRoleToken-authorized choice (gap 1) and the
+% internal seller-account-to-buyer-account pay plus the stage-5
+% relock (gaps 2-3) ride the no-clause carriers, so this clause
+% yields no solutions (see header).
+escrow_with_collateral_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    selected_report_problem(Action),
+    tx_validity_start(TxInfo, From),
+    2024195625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 3),  % REWRITE: nullary stage tag (disclosed order).
+    report_problem_choice_honoured(TxInfo),
+    price_moved_to_buyer(TxInfo).
+
+% Seller-confirm leg (source :102-110), fail-closed with the
+% expressible fence spelled: the stage-5 when's case is applicable
+% only before its timeout 2055731625000 (:140-141). The
+% SellerRoleToken-authorized choice (gap 1) and the close payout of
+% both role accounts (gap 2) ride the no-clause carriers, so this
+% clause yields no solutions (see header).
+escrow_with_collateral_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    selected_seller_confirm_problem(Action),
+    tx_validity_start(TxInfo, From),
+    2055731625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 4),  % REWRITE: nullary stage tag (disclosed order).
+    seller_confirm_choice_honoured(TxInfo),
+    accounts_paid_out(TxInfo).
+
+% Dispute leg (source :111-139), fail-closed with the expressible
+% fence spelled: the same stage-5 fence 2055731625000 (:140-141). The
+% SellerRoleToken-authorized choice (gap 1), both 10000000 mediator
+% pays and the close (gaps 2-4) ride the no-clause carriers, so this
+% clause yields no solutions (see header).
+escrow_with_collateral_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(D)))
+) :-
+    selected_dispute_problem(Action),
+    tx_validity_start(TxInfo, From),
+    2055731625000 > From,  % REWRITE: strict < unparsed (CLOG-LC2-E-PARSE); flipped operands.
+    datum_constr_tag(D, 4),  % REWRITE: nullary stage tag (disclosed order).
+    dispute_problem_choice_honoured(TxInfo),
+    mediator_paid_both_collaterals(TxInfo).
+
+% REWRITE: loud-empty fail-closed carriers (CU-125 precedent). The role-custody
+% authorization, deposit-amount custody, choice-authentication and payout legs
+% they carry have no locked relation (role-keyed output relation, another-UTxO
+% value reads keyed by role account, choice redeemer payloads); the fences and
+% stage tags above are real, the custody conjuncts fail here.
+seller_collateral_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+buyer_collateral_stage_relocked(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+buyer_collateral_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+purchase_stage_relocked(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+purchase_deposit_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+resolution_stage_relocked(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+everything_alright_choice_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+accounts_paid_out(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+report_problem_choice_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+price_moved_to_buyer(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+seller_confirm_choice_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+dispute_problem_choice_honoured(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.
+mediator_paid_both_collaterals(TxInfo) :- 1 = 0. % REWRITE: no clauses in repo artifact (located CLOG-E3013); fail-closed.

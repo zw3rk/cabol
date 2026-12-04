@@ -1,0 +1,430 @@
+{
+  "install_manifest": {
+    "head": "33e070788278e87b6b47f7fd66416b512d15ea4b",
+    "command": [
+      "timeout",
+      "--kill-after=30s",
+      "900s",
+      "dune",
+      "build",
+      "-j1",
+      "@install"
+    ],
+    "status": "finished",
+    "started_at": "2026-09-08T03:41:41.552594+00:00",
+    "log": "/private/tmp/cabol-completion-20260908/four-language-final-install.log",
+    "exit": 0,
+    "elapsed": 250.0930548752658,
+    "sha256": "c39d7a98d102fd510a1a291f8fb2652189988be1903bca9d393916415fd121ac"
+  },
+  "common_source_unchanged_install_head_to_current": true,
+  "installed_ml_match_current": true,
+  "copied_files": {
+    "common/ast.ml": {
+      "sha256": "b4acaeb9c74f85599e3f658a41c8484c85f6077dca36f51e3e6cc57042855124",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/ast.ml",
+      "length": 31377
+    },
+    "common/ast.mli": {
+      "sha256": "a16b97f6e95c6ad48a4307aef9d31e7a25f2307667e9383f515c0547c3c30573",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/ast.mli",
+      "length": 28695
+    },
+    "common/ast_pp.ml": {
+      "sha256": "f87a75e27409be4b56eb970343c74052a7a1650fed4d74852a07247c330b5dc7",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/ast_pp.ml",
+      "length": 63703
+    },
+    "common/ast_pp.mli": {
+      "sha256": "e9d48b29d3ff1291790f085dc732b290af8d4787b85088aa74b57bce75eb8cab",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/ast_pp.mli",
+      "length": 450
+    },
+    "common/ast_printer.ml": {
+      "sha256": "8c3f8f26bde4e8142266042b25596ebf8d85d1c85ccb93d11e684770b20184af",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/ast_printer.ml",
+      "length": 723
+    },
+    "common/ast_printer.mli": {
+      "sha256": "e9a7a8c1f52c92c55b4d71624a39e53b53c404b8d419938c916f491d724860a2",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/ast_printer.mli",
+      "length": 457
+    },
+    "common/cabol_common.a": {
+      "sha256": "fbed7d72703c149aa06e67761f62cd1859e4c07982262b11b52f4a0f6014db15",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/cabol_common.a",
+      "length": 510600
+    },
+    "common/cabol_common.cma": {
+      "sha256": "d9838a50a5dd0b697da1bfb0460dcfd8ddff92510a46a062860b163131fa67fc",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/cabol_common.cma",
+      "length": 506262
+    },
+    "common/cabol_common.cmi": {
+      "sha256": "e62ed50d17fd9374060bb2286131a73b843816a9275b97012d965367fbad6675",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common.cmi",
+      "length": 1351
+    },
+    "common/cabol_common.cmt": {
+      "sha256": "b83e4b366e5c7216b0946da6436472b5b7dd97b5ec81fcde7b3a1c2c877ec04c",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common.cmt",
+      "length": 8770
+    },
+    "common/cabol_common.cmx": {
+      "sha256": "1445c2219efbaca8e8cef83ebf1265780e9f43f5ae86a3cc886640b783621229",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common.cmx",
+      "length": 428
+    },
+    "common/cabol_common.cmxa": {
+      "sha256": "0c047581a91a8d521f781ec7d0ea192a9270f8a7fac6e8b549c22ebfa96524ee",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/cabol_common.cmxa",
+      "length": 6563
+    },
+    "common/cabol_common.cmxs": {
+      "sha256": "85ec0b09752f7bd1df97867b89aef5cb3c5f8bcc245689c2abe8a7413b9e4f1e",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/cabol_common.cmxs",
+      "length": 425232
+    },
+    "common/cabol_common.ml": {
+      "sha256": "4fc18124d033c55d42db0b16e4bb7ca3ff7d5420580f3f134047b3dbc5b6d9d5",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/cabol_common.ml-gen",
+      "length": 1044
+    },
+    "common/cabol_common__Ast.cmi": {
+      "sha256": "84b6da5aae8cb5d6ba19e4d91cb5d77db48d0bf8a8c08bba35beb5d5f225732c",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ast.cmi",
+      "length": 48657
+    },
+    "common/cabol_common__Ast.cmt": {
+      "sha256": "2e88b0cdd4d1e787c86cc6104280a5e73d60c4638fc378f875ebecfcd71d671c",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ast.cmt",
+      "length": 179779
+    },
+    "common/cabol_common__Ast.cmti": {
+      "sha256": "e2b57752a22b626a793054a43264fbac9a711f716bb8d22bc23859ff62164048",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ast.cmti",
+      "length": 207018
+    },
+    "common/cabol_common__Ast.cmx": {
+      "sha256": "5f83b96411354db6ea5119d28ba1166a202bd64f3ee9861779801ecb839b3c78",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Ast.cmx",
+      "length": 242
+    },
+    "common/cabol_common__Ast_pp.cmi": {
+      "sha256": "6841d1997559864fcedfe4eb21e15e721a6c1762772d02ae573a1e4374191c82",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ast_pp.cmi",
+      "length": 876
+    },
+    "common/cabol_common__Ast_pp.cmt": {
+      "sha256": "7461302617e340809f5fbab6d6cc7a2dcf28c1d326bed6e9d5be23b1343440b3",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ast_pp.cmt",
+      "length": 862338
+    },
+    "common/cabol_common__Ast_pp.cmti": {
+      "sha256": "518ec2a4b97f45ba763c4cf6117c7da0b67116872d61f6dac895c632365c7403",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ast_pp.cmti",
+      "length": 6359
+    },
+    "common/cabol_common__Ast_pp.cmx": {
+      "sha256": "23a6e7f6c33c1aec162508e705eea8b759b66ee3ca300da168255374b35eb150",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Ast_pp.cmx",
+      "length": 732
+    },
+    "common/cabol_common__Ast_printer.cmi": {
+      "sha256": "09b3d0c12d2849f848a8fd9364aa5524c21569c0a37015554d96f07820fb5903",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ast_printer.cmi",
+      "length": 1041
+    },
+    "common/cabol_common__Ast_printer.cmt": {
+      "sha256": "3a61253ae2b28ff066f669e0a6eee598df2f8d6da6abf548c647494e70537c67",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ast_printer.cmt",
+      "length": 6835
+    },
+    "common/cabol_common__Ast_printer.cmti": {
+      "sha256": "3d2afd9e38ca4db993414e0c6cdaa8cbabcb97d47927cb0b063a365b3cceb938",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ast_printer.cmti",
+      "length": 6674
+    },
+    "common/cabol_common__Ast_printer.cmx": {
+      "sha256": "fc83a2b2b40351f0c420200f2bb4f4b66e9206e889aa161b15460b12e29088b8",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Ast_printer.cmx",
+      "length": 221
+    },
+    "common/cabol_common__Cip171.cmi": {
+      "sha256": "9982a0274434a72a01834ad675dfe2824b453fbab1226397674aafdb665774ab",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Cip171.cmi",
+      "length": 1486
+    },
+    "common/cabol_common__Cip171.cmt": {
+      "sha256": "30f90ddf46f2ef7401c2459d45f47519be4f29512d22292e63e77b61632866c1",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Cip171.cmt",
+      "length": 27810
+    },
+    "common/cabol_common__Cip171.cmti": {
+      "sha256": "95ad0792f12e7d4887e59371d5ed91e1a5277b63fc5e5c0db12ecb8c19b2d901",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Cip171.cmti",
+      "length": 7627
+    },
+    "common/cabol_common__Cip171.cmx": {
+      "sha256": "0151235de218bd98c546736ccab8510e6e3953a4f6998d85305d0d668d390864",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Cip171.cmx",
+      "length": 601
+    },
+    "common/cabol_common__Cip57.cmi": {
+      "sha256": "f0019d90203168678b7569462cbe395bf55733773a39017835dd9778d540be22",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Cip57.cmi",
+      "length": 2808
+    },
+    "common/cabol_common__Cip57.cmt": {
+      "sha256": "70549cda19be549469dacec5aafc4fdb09d9e665216aec514a0612e927bb6340",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Cip57.cmt",
+      "length": 111519
+    },
+    "common/cabol_common__Cip57.cmti": {
+      "sha256": "72a094ba435bc252d1e5b4408eb97c2742c5bc5930f15c312f507c747f9b898f",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Cip57.cmti",
+      "length": 13290
+    },
+    "common/cabol_common__Cip57.cmx": {
+      "sha256": "b2ae6f7e474a57de8cdce3e8f6c382738dd77336eb851ce64456e3ae744b6924",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Cip57.cmx",
+      "length": 868
+    },
+    "common/cabol_common__Ledger_v3.cmi": {
+      "sha256": "89e4c0242f653e079599fce10be61a6426771eb7d78770ea80e0442040d8f5e1",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ledger_v3.cmi",
+      "length": 4228
+    },
+    "common/cabol_common__Ledger_v3.cmt": {
+      "sha256": "d0a617b1d6ee7b659f58abd009986d6b3f26bcdb541a06ee479efc7a799c56c1",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ledger_v3.cmt",
+      "length": 83578
+    },
+    "common/cabol_common__Ledger_v3.cmti": {
+      "sha256": "3deac2200ee32581db9944275a7a2cd9cf18b7c178c7274edd993bf6ec843587",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Ledger_v3.cmti",
+      "length": 27905
+    },
+    "common/cabol_common__Ledger_v3.cmx": {
+      "sha256": "27aca79b32638961a40f4fdd86bdba3eaa7b8db0a57b971f3780922a28c9f0f8",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Ledger_v3.cmx",
+      "length": 558
+    },
+    "common/cabol_common__Linkage_role.cmi": {
+      "sha256": "b23e50e01193323ba8eb83e133ba82015f3ee48e25316ddc465e58048a2fbecf",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Linkage_role.cmi",
+      "length": 3087
+    },
+    "common/cabol_common__Linkage_role.cmt": {
+      "sha256": "7fb970ce00cd9aa2e75ac6b4846321c26638fef1300e740abd4bc2fb25546888",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Linkage_role.cmt",
+      "length": 41439
+    },
+    "common/cabol_common__Linkage_role.cmti": {
+      "sha256": "d54e0eb02fb9876a5dd5714ecdc14867df41c36f9a8d865003cb42e4d52a7e90",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Linkage_role.cmti",
+      "length": 14822
+    },
+    "common/cabol_common__Linkage_role.cmx": {
+      "sha256": "0c7c635cf5789b8e064794b8ad61becf9bfa0106126f197969dd8585dc4efb2b",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Linkage_role.cmx",
+      "length": 529
+    },
+    "common/cabol_common__Optimization_level.cmi": {
+      "sha256": "4f9163a9d7fa58e7730ab8fc1ac8fb716febb657adcd219bb0a2396d0ac49415",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Optimization_level.cmi",
+      "length": 946
+    },
+    "common/cabol_common__Optimization_level.cmt": {
+      "sha256": "019aa009cd2582bb10125e69f24f6d6aef3af648ab9fcc2ce05a23b355161c8c",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Optimization_level.cmt",
+      "length": 11508
+    },
+    "common/cabol_common__Optimization_level.cmti": {
+      "sha256": "8ed7d51297facd9038812b23a7bf8929cdf224aacf61ae99ace4c2390ec760ca",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Optimization_level.cmti",
+      "length": 6043
+    },
+    "common/cabol_common__Optimization_level.cmx": {
+      "sha256": "b141c5547f8f603c9080559cb97496ed2ef3430b2330a654134dde06a5308bb8",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Optimization_level.cmx",
+      "length": 464
+    },
+    "common/cabol_common__Plutus_v3.cmi": {
+      "sha256": "9a411a2c495cbb3c12aeed981fba7375d4cb5c8261c0350862234f4cc0986792",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Plutus_v3.cmi",
+      "length": 5517
+    },
+    "common/cabol_common__Plutus_v3.cmt": {
+      "sha256": "b9b7c8d917f40fcd2ac6643bab532a23da2e9edecd9d7e59ba9dc100040fb7c8",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Plutus_v3.cmt",
+      "length": 34244
+    },
+    "common/cabol_common__Plutus_v3.cmti": {
+      "sha256": "44215280787271e84c46da9559df7694d6e42fd4b82b8d1cbfcdb8b9cb2a8297",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Plutus_v3.cmti",
+      "length": 25645
+    },
+    "common/cabol_common__Plutus_v3.cmx": {
+      "sha256": "ea20fb063cf2baab3fe32a7a8cc3822f5b126df4d28429966f5846a971f181a1",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Plutus_v3.cmx",
+      "length": 219
+    },
+    "common/cabol_common__Secure_os.cmi": {
+      "sha256": "4a2c097652332273068abb70d033cf21ad2ec9a9eb3e2522c7b86fb87150956a",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Secure_os.cmi",
+      "length": 7683
+    },
+    "common/cabol_common__Secure_os.cmt": {
+      "sha256": "d9bd49efc6554f7a128922358fb92781baf93bd01ff04252c93476103aa6bb1e",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Secure_os.cmt",
+      "length": 152012
+    },
+    "common/cabol_common__Secure_os.cmti": {
+      "sha256": "b878cba9426333764617914f9c54b365da5d3c713916aa0fcf8697b42562f751",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Secure_os.cmti",
+      "length": 33199
+    },
+    "common/cabol_common__Secure_os.cmx": {
+      "sha256": "ca47396c110d985210b8055202090e716ab15a67868cbf0fdad0b8a798f7e928",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Secure_os.cmx",
+      "length": 831
+    },
+    "common/cabol_common__Sha256.cmi": {
+      "sha256": "1850ea6b1878c7c1d1fd3f407d5b3f4800b4a4a90ebf0ffdbe100ea8f8358473",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Sha256.cmi",
+      "length": 935
+    },
+    "common/cabol_common__Sha256.cmt": {
+      "sha256": "cd1c9bc579366af4df48d64c3cefa465fde08b52cbc1a5336c605690976d32e4",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Sha256.cmt",
+      "length": 14912
+    },
+    "common/cabol_common__Sha256.cmti": {
+      "sha256": "7cde357372e382f6b7cbf211b8d6c9d5e26682bb69fdb3087d26ce39b1e47706",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Sha256.cmti",
+      "length": 7601
+    },
+    "common/cabol_common__Sha256.cmx": {
+      "sha256": "588808cfe5d04c6fdcdf22de4d4177d1f5fe9136330c32cc4068e7890d65695f",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Sha256.cmx",
+      "length": 641
+    },
+    "common/cabol_common__Type_expansion.cmi": {
+      "sha256": "4189da40a239f3fc4d356e6568cd9bc95ede093ab0d246187f87c70d2a912783",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Type_expansion.cmi",
+      "length": 1719
+    },
+    "common/cabol_common__Type_expansion.cmt": {
+      "sha256": "8e5c312954ad1c5348a0eb29d2937ccea1474caa584ea95020e185fd16d6445d",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Type_expansion.cmt",
+      "length": 28647
+    },
+    "common/cabol_common__Type_expansion.cmti": {
+      "sha256": "d9011b7b446e871cc5b09ad181f6b4f6f9540e27bb5759490e04363a6be2cecd",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/byte/cabol_common__Type_expansion.cmti",
+      "length": 9008
+    },
+    "common/cabol_common__Type_expansion.cmx": {
+      "sha256": "e34cfe131c001f5df49053c1c063fd2643f0d20034e00abd0c36025c01d70189",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/.cabol_common.objs/native/cabol_common__Type_expansion.cmx",
+      "length": 539
+    },
+    "common/cip171.ml": {
+      "sha256": "a2817a81af3bf3900a51fa6b57b001cf4ec09170f8516cff53d7f59f8c98d57c",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/cip171.ml",
+      "length": 2272
+    },
+    "common/cip171.mli": {
+      "sha256": "6b34767a41228107a031a738d5562ef50a97e7c526ac634bd5abdce53e1766af",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/cip171.mli",
+      "length": 494
+    },
+    "common/cip57.ml": {
+      "sha256": "9c0e8d336b63e83c873fbd57c3bc982ba7e6aaa62ffb5348508a5cf6f9c17ffc",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/cip57.ml",
+      "length": 10979
+    },
+    "common/cip57.mli": {
+      "sha256": "9c90f9fa5e327bc858d5dfd47a49fa6d6c30a704a09a873104433175d1c66e0f",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/cip57.mli",
+      "length": 933
+    },
+    "common/ledger_v3.ml": {
+      "sha256": "db60ddb59674b91b6db63d38241ce60511988f8580a8770d5a939605e99e897a",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/ledger_v3.ml",
+      "length": 8549
+    },
+    "common/ledger_v3.mli": {
+      "sha256": "74d721d2872cf6f5b4d2958fb8ce72d2da3df06b1c28686bf31c435d67f24961",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/ledger_v3.mli",
+      "length": 4936
+    },
+    "common/libcabol_common_stubs.a": {
+      "sha256": "f298678804f136e9d77ba41f961b4c95bda6b39ebb8e418f6eb07a5f5dac4325",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/libcabol_common_stubs.a",
+      "length": 81176
+    },
+    "common/linkage_role.ml": {
+      "sha256": "e3e8b2c9c1872c8b9efa0150192ef967eef5976b128e32ccde0d4aea51f9dea3",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/linkage_role.ml",
+      "length": 3869
+    },
+    "common/linkage_role.mli": {
+      "sha256": "832856c5480a19363800d9e4f47603a4be5b702a4fcf65752e8ea68dbd74d267",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/linkage_role.mli",
+      "length": 1016
+    },
+    "common/optimization_level.ml": {
+      "sha256": "7eed3eeca2977a8a8d0823ea34eb0353e305be3cf15c62518e5acddb1d4978f4",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/optimization_level.ml",
+      "length": 820
+    },
+    "common/optimization_level.mli": {
+      "sha256": "79d8181aea00fb8a6a9e662bd5aa93e128dcce181403f5c4b7e11dee900fe5f6",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/optimization_level.mli",
+      "length": 221
+    },
+    "common/plutus_v3.ml": {
+      "sha256": "06e993b0687d4a72267b024f3544dee6647c082e2d1262988829437219bc1257",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/plutus_v3.ml",
+      "length": 6036
+    },
+    "common/plutus_v3.mli": {
+      "sha256": "4fb543bead2f0f6c41b93b199c9a0fb9b2fcabf3fbe03c495871a0f410e436cb",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/plutus_v3.mli",
+      "length": 2112
+    },
+    "common/secure_os.ml": {
+      "sha256": "7fb26b2287c5ad5a7e5112d97136c77cc8397f4104c8f936567e9320aadb8823",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/secure_os.ml",
+      "length": 3047
+    },
+    "common/secure_os.mli": {
+      "sha256": "a067263cd5a63f0110673d7b95245a95755733d48a9b52c7604bc91b7e1dc5ee",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/secure_os.mli",
+      "length": 2922
+    },
+    "common/sha256.ml": {
+      "sha256": "99269d2046429559eb09b3e52b4b91d12cd63a199fc968300d7820e55d689994",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/sha256.ml",
+      "length": 1151
+    },
+    "common/sha256.mli": {
+      "sha256": "708a1243176c539a35beb8dbd955fb3a2fb4b403319ee5edcb94a65d5fc4c5d6",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/sha256.mli",
+      "length": 891
+    },
+    "common/type_expansion.ml": {
+      "sha256": "854379b570cbd02fb88d936a28fcf914afa3a0b14c4ba9139a1ccab68ff8486d",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/type_expansion.ml",
+      "length": 2284
+    },
+    "common/type_expansion.mli": {
+      "sha256": "388d36331b7a5d09abdda42386ccba21ae686f5aa025a61521b5fc07ffc0fc5a",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-four-language-final-20260908/_build/default/src/common/type_expansion.mli",
+      "length": 598
+    }
+  },
+  "meta_sha256": "7c2ba78806964cf9fc50a29108d47b60a3d47e735fafc73ac5fae67f5908281a"
+}

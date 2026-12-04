@@ -1,0 +1,27 @@
+' Capability probe (lane 99 r34): redeemer record field read as a
+' signer under match-when. Compiles at default and -O1; pinned by
+' check_capability_positive (static cite) + live compile in --reverify.
+' In-file RECORD and CONSTR types feed WITH DATUM AS and MATCH WHEN
+' AS; the bound redeemer field signs: provided=OTHER with OTHER
+' signing -> ACCEPT, K signing -> REJECT (evaluated with pluc).
+CONTRACT RedeemerFieldSigned
+TARGET PlutusV3
+TYPE SpendRedeemer AS CONSTR 0 (provided AS PaymentKeyHash)
+TYPE Owned AS RECORD
+  owner AS PaymentKeyHash
+END TYPE
+VALIDATOR V
+    SPENDING CONTEXT Ctx
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS Owned
+            MATCH Ctx.REDEEMER
+              WHEN AS SpendRedeemer
+                REQUIRE TRANSACTION_SIGNED_BY(provided)
+                ACCEPT
+              WHEN OTHER
+                REJECT "no"
+            END MATCH
+        END WITH
+    END WITH
+END VALIDATOR
+END CONTRACT

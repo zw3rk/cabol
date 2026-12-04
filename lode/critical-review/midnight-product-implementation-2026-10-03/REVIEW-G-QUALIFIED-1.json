@@ -1,0 +1,169 @@
+{
+  "format": "cabol-independent-lane-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "modelProvenance": "Controller confirmed explicit spawn model gpt-6-astra, reasoning_effort xhigh, fork_turns none.",
+    "agentTask": "/root/review_qualified_walkthrough",
+    "independent": true,
+    "author": false,
+    "freshContext": true
+  },
+  "reviewedSnapshot": "6c1dd7fcc470d784d6f3b4b7d0e173ac5dec0636",
+  "baseSnapshot": "6fbf47b3365ce315899c87c06e40716d1d5d05e1",
+  "contentCommit": "f035c6cca4b2a2d2862436310f78ed2c57f51f19",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-qualified-walkthrough-20261003",
+  "branch": "midnight/product-review-qualified-walkthrough-20261003",
+  "scope": {
+    "task": "G-qualified-cli-walkthrough",
+    "authority": [
+      "Supplied global/project AGENTS.md and repository CLAUDE.md",
+      "lode/midnight-product-work-orders/G-qualified-cli-walkthrough.json",
+      "Controller task authorizes review of the replacement after captured installed offline/SDK/replay/devnet acceptance; it does not authorize new runtime qualification"
+    ],
+    "context": "No CONTEXT.md found in the repository or applicable parent paths.",
+    "reviewedPaths": [
+      "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html",
+      "USAGE.md",
+      "docs/DEPLOYMENT.md",
+      "scripts/test/midnight_product_walkthrough.py",
+      "lode/midnight-product-work-orders/G-qualified-walkthrough-result.json"
+    ],
+    "previousRawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-2.json",
+    "writeACL": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-1.json"
+    ]
+  },
+  "verdict": "REVISE",
+  "summary": "The captured acceptance supports replacing the manual recipe, and the source, historical report, privacy explanations and evidence limits are preserved. One published command fails under the documented fresh devnet setup: --describe omits the profile and therefore selects the installed preprod fallback. Correct that command in all three guides and add a paired regression without changing the existing sixteen tests or their deadlines.",
+  "findings": [
+    {
+      "id": "G-QUALIFIED-01",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "title": "The devnet describe command selects the preprod fallback",
+      "locations": [
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:389",
+        "USAGE.md:87",
+        "docs/DEPLOYMENT.md:36"
+      ],
+      "publishedCommand": "cabol contract \"$BOARD_ADDRESS\" --describe --package \"$BOARD_BUNDLE\"",
+      "trigger": "Follow the documented setup with the installed wrapper, board-profile.json selecting devnet, the new board-devnet state directory, and no ambient or active profile. Compile and deploy explicitly select board-profile.json. The following describe command does not.",
+      "evidence": [
+        "src/midnight_product_commands.ml:174 unconditionally calls Midnight_product_config.load for every Contract action before choosing Read, Describe or Call.",
+        "src/midnight_product_config.ml load chooses an explicit profile, then network/active/environment selection, then CABOL_MIDNIGHT_DEFAULT_PROFILE. Compilation/deployment do not make the explicitly passed profile active for subsequent processes.",
+        "nix/cabol.nix sets CABOL_MIDNIGHT_DEFAULT_PROFILE to its pinned preprod.json. The actual captured installed wrapper was read and has the same preprod default.",
+        "src/midnight_product_config.ml checked_bundle rejects a bundle whose manifest.profile.networkId differs from the selected network, even when --package is supplied. The newly compiled bundle is devnet, so this path returns MIDNIGHT-PRODUCT-PACKAGE (exit 3) before the runtime description operation.",
+        "runtime/midnight/runner.mjs deliberately avoids loading a profile for its describe operation, but this does not bypass the earlier native CLI profile selection and bundle network check.",
+        "All sixteen static documentation tests pass. test_installed_recipe_uses_public_commands requires --describe but not its profile, while test_markdown_quickstarts_match_walkthrough_commands only confirms that the same incomplete command appears in all three guides.",
+        "The captured board-describe acceptance step is not evidence for this exact command: scripts/test/midnight_product_acceptance.py:485 adds --profile, --network and --state-dir to every command, including describe at line 657."
+      ],
+      "requiredChange": "Add --profile board-profile.json to describe-command and the identical USAGE/DEPLOYMENT quickstarts. Explain that offline describes still need matching profile selection through this CLI. Add a new guard that rejects the current omitted-profile form and accepts the corrected form; preserve the existing sixteen test methods, assertions and deadlines. No deployed runtime behavior change is needed.",
+      "correctedCommand": "cabol contract \"$BOARD_ADDRESS\" --describe --package \"$BOARD_BUNDLE\" --profile board-profile.json",
+      "validation": "An independent in-memory shell-token audit found describe-command as the only executable compile/deploy/contract/transaction block without --profile. Its corrected positive control carries the exact board-profile.json argument. Source inspection proves the selection and rejection path; no describe, SDK or provider operation was executed."
+    }
+  ],
+  "acceptedEvidence": [
+    {
+      "topic": "Replacement authorization and captured qualification",
+      "assessment": "The work order explicitly authorizes the public CLI replacement after the captured product gates. Direct reads and assertions on the raw version-2 reports confirm 12/18/42 passed steps, every expected exit code and owned-process-group stop, matching prerequisite hashes, the captured wrapper identity and the exact board source digest. Replay records three verified local proofs; live records five distinct successful transaction IDs and nine reads with ledger assertions and verifier-key checks. Board transactions are deploy/POST/CLEAR; scalar transactions are deploy/set. The documentation states these boundaries and does not relabel the evidence as a later combined-source run.",
+      "reports": [
+        {
+          "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-offline-devnet-pass.json",
+          "sha256": "742be7e4b8ea582926a9e065842424e839b0db1bea420ee023524937453296c4",
+          "passedSteps": 12
+        },
+        {
+          "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-replay-devnet-second-pass.json",
+          "sha256": "bef7dcefe50982cdc9855dad1fa902cd33a4e9a6c3576d621ca8e6b529654ee3",
+          "passedSteps": 18
+        },
+        {
+          "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-devnet-first-pass.json",
+          "sha256": "8cb02207d7d32cd0ac65984c4d32d8a1d195d6ef9e4b1554ee5e4fc5b5ff6275",
+          "passedSteps": 42
+        }
+      ]
+    },
+    {
+      "topic": "SDK and preprod provenance",
+      "assessment": "mandatorySdk in MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json records the exact command, exit 0 and six passed/zero failed/zero skipped SDK composition tests. No raw six-test log is available. WALKTHROUGH explicitly calls this controller-recorded evidence and distinguishes it from the runtime unit suite. H-node-unit-final-sdk-pass.log independently reports 146 tests/146 passed/zero failed/zero skipped; it is not the SDK6 result. H-preprod-funding-first-inconclusive.json records exit 134, heap exhaustion, incomplete shielded/DUST synchronization, no completed funding report and zero transactions/proofs. The guides preserve that limit and make no mainnet claim."
+    },
+    {
+      "topic": "Installed profile and tool fallback",
+      "assessment": "The complete non-secret profile passes runtime validateProfile with requireWallet true and the negative missing-seed-reference case rejects. Node pins match the supported set, devnet maps to undeployed, and serializer revision is normalized by validateProfile. Direct_toolchain.profile_of_json accepts null zkir.path/sha256; resolve chooses CLI > profile > environment > installed metadata for each. Midnight_product_config.toolchain reads CABOL_MIDNIGHT_INSTALLED_TOOLS; both nix/cabol.nix and the captured installed wrapper supply it. validate_tool verifies file SHA-256 and version. The existing installed-fallback/precedence tests were inspected, not run. Tool resolution was verified from source; source-only check does not exercise key generation or tool resolution.",
+      "references": [
+        "src/midnight/direct_toolchain.ml:38",
+        "src/midnight/direct_toolchain.ml:61",
+        "src/midnight/direct_toolchain.ml:179",
+        "src/midnight_product_config.ml:100",
+        "runtime/midnight/config.mjs:120",
+        "nix/cabol.nix:24",
+        "test/midnight_product/toolchain/test_toolchain.ml:18"
+      ]
+    },
+    {
+      "topic": "Commands, source and witness state",
+      "assessment": "Apart from G-QUALIFIED-01, the executable recipe blocks match the current CLI: compile/deploy/POST/read/CLEAR/status/resume explicitly select the devnet profile; source/package checks correctly need none. The recipes use the installed CLI and omit manual serializers, copied keys, handwritten clients, staging, backend flags and experimental hash recipes. The complete highlighted source matches all source bytes and parses with the captured installed compiler. Level-88/default explanations and the complete Compact naming rule agree with preserved source/prior accepted review and the current naming implementation. The witness configuration initializes a missing 32-byte field with the existing node:crypto random source; current deploy/call/private-state code stores and reuses encrypted author state across processes. The deterministic positive reuse and negative callback-name tests pass. Public reads preserve typed byte/integer JSON and no text-view command is invented."
+    },
+    {
+      "topic": "Privacy and static accessibility",
+      "assessment": "The retained SVG/prose correctly distinguish author secret, wallet seed, encrypted storage and password, decrypted client/witness/prover inputs, public message/status/derived key/metadata and persistent history. Remote proving exposes the same private inputs; a hash is not encryption, fixed-domain secret reuse links posts, CLEAR does not erase history/copies, and no network anonymity is claimed. No private values are in the setup; private paths and loopback endpoints are explicit templates. Static source/listing, local-link, SVG-label, keyboard-semantics, responsive-CSS and shell/JavaScript syntax guards pass. Rendered layout and assistive technology behavior remain unverified."
+    }
+  ],
+  "preservation": {
+    "baseline": "6fbf47b3365ce315899c87c06e40716d1d5d05e1",
+    "originalTestMethodsAstIdentical": 12,
+    "newTestMethods": [
+      "test_documented_profile_configuration",
+      "test_installed_recipe_uses_public_commands",
+      "test_markdown_quickstarts_match_walkthrough_commands",
+      "test_setup_and_captured_scope_are_explicit"
+    ],
+    "sourceSha256": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+    "reportSha256": "dcbb8abef9d6639ea1b23e8ce6a55313cf47c13caf26bb1b9abae74470ed559f",
+    "sourceAndReportBytesUnchanged": true,
+    "assertionsAndDeadlinesUnchanged": true
+  },
+  "verification": [
+    {
+      "command": "env -i PATH=/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin:/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 60 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 scripts/test/midnight_product_walkthrough.py --compiler /nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol -v",
+      "outcome": "PASS: 16 tests, zero skips, 7.171 seconds, exit 0.",
+      "bounds": "Outer 60 seconds plus 10-second forced-kill grace; unchanged 30-second parser and 10-second shell/Node child bounds.",
+      "boundary": "PATH-only public environment; existing installed compiler used for parse only. Node executes pure profile validation and deterministic injected-byte witness mapping; no SDK/provider initialization."
+    },
+    {
+      "command": "env -i PATH=/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin:/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 60 /nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol check examples/midnight/privacy_bulletin_board.cabol --json",
+      "outcome": "PASS exit 0. sourceChecked true; POST-MESSAGE and CLEAR-MESSAGE provable; compileSucceeded/artifactReady/deploymentReady false and proofVerified/chainOutcome not-requested."
+    },
+    {
+      "command": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --version",
+      "outcome": "v24.1.0, exit 0."
+    },
+    {
+      "method": "Read-only Python ast/pathlib/hashlib assertions using git show at the baseline; each git child bounded to 10 seconds.",
+      "outcome": "PASS: all twelve original test methods AST-identical; source and REPORT bytes/digests preserved. Four new methods only."
+    },
+    {
+      "method": "Read-only Python JSON/hash assertions on all three raw acceptance reports and the installed wrapper; HTMLParser/shlex audit of current executable blocks with an in-memory corrected describe control.",
+      "outcome": "PASS for evidence identity/count/prerequisite assertions. Command audit isolates G-QUALIFIED-01 in all three docs. The corrected token control passes; no CLI runtime operation was executed."
+    },
+    {
+      "command": "git diff --check 6fbf47b33..HEAD",
+      "outcome": "PASS exit 0."
+    }
+  ],
+  "limits": [
+    "This review does not accept the walkthrough while G-QUALIFIED-01 is open, and does not qualify any later combined source or installed build.",
+    "The old captured installed executable was used only for source check and parse. No compiler rebuild, compile, key generation, SDK execution, wallet/private provider access, proof request, network fetch or chain operation was performed.",
+    "The profileless describe failure is established by pinned source and actual wrapper inspection, not a live/provider execution. The corrected command has only a static positive control in this review.",
+    "SDK6 is a controller-recorded result without a separate raw log. Runtime unit146, replay18 and live42 retain their distinct scope.",
+    "No private files or outside acceptance state were read. Captured public reports and the public installed wrapper were read without changing them.",
+    "Host heavy-work hold remains respected; only small static/read-only checks ran. No Nix/native/heavy build, nested agent, provider fallback, push or unrelated process signal occurred.",
+    "Visual QA remains unavailable after the prior blocked preview. No visual preview retry, alternate renderer or bypass occurred. Static checks do not establish actual text fit, keyboard interaction or screen-reader behavior.",
+    "Fresh preprod synchronization/funding and mainnet compatibility remain unqualified."
+  ],
+  "nextUsefulCheck": "Author adds the explicit describe profile in all three guides and new paired command guards; a fresh nonauthor pass reviews the correction with the existing sixteen methods/deadlines preserved. Controller separately owns later combined-source qualification."
+}

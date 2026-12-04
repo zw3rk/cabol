@@ -1,0 +1,102 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form ACCEPTED redeemer-mislabeled post-deadline spends the source REJECTS (vesting.hl:16) and REJECTED Cancel clawbacks the source ACCEPTS (vesting.hl:19-25)
+/ (value-proven: r34 battery CU-204.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-204.prefail (gap proof vs the pre-gap form) and CU-204-vesting.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ unit-id: CU-204-vesting
+/ corpus-row: CC-0204
+/ source-repo: lley154/helios-examples
+/ source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+/ source-path: vesting/contracts/vesting.hl
+/ source-sha256: 035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-204-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Time-locked vesting with a creator clawback (helios examples,
+/ contract "vesting", vesting.hl:1), translated onto the locked Karda
+/ surface. The spending datum carries the creator and beneficiary
+/ payment-key hashes and the deadline (vesting.hl:3-7), and the
+/ redeemer enum is Cancel | Claim (vesting.hl:9-12). main takes now
+/ from the transaction validity lower bound, tx.time_range.start
+/ (vesting.hl:16), and dispatches on the redeemer: Cancel requires
+/ the deadline not to have passed (now < deadline, trace "VS1: ")
+/ plus the creator's signature (trace "VS2: ", vesting.hl:19-25);
+/ Claim requires the deadline to have passed (now > deadline, trace
+/ "VS3: ") plus the beneficiary's signature (trace "VS4: ",
+/ vesting.hl:26-32).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the required-Just datum decode, and the
+/ raw ABI; the locked policy receives only the checked TxInfo and the
+/ decoded datum -- no redeemer reaches the policy (KRD-15(4)), so the
+/ source's two-way dispatch is inexpressible, and the one-artifact
+/ lane interlock forecloses the family idiom of one artifact per
+/ decision path. The Claim path is translated: the vesting's primary
+/ path and the locked FC01 fixture's shape, the CU-041 sibling
+/ precedent (beneficiary claim over owner clawback). The deadline is
+/ read from the datum, never written into the source, and the
+/ source's own strict comparison (now > deadline, vesting.hl:28)
+/ pins the strict spelling per KRD-16, over the documented effective
+/ finite lower-bound view tx[`validity;`from] (closed t -> t, open
+/ t -> t+1, infinite bounds reject); the beneficiary signature is
+/ membership over the complete checked signatory list (vesting.hl:31).
+/ The source's trace labels are diagnostics of this surface's absent
+/ trace facility, so they become the two distinct require messages
+/ "VS3: " and "VS4: " (the CU-201 helios-family mapping). The Cancel
+/ path is dropped fail-closed (KRD-17): every pre-deadline
+/ creator-signed clawback rejects here. Net acceptance relation:
+/ neither weaker nor stronger than the source -- every source Claim
+/ acceptance is accepted, every source Cancel acceptance rejects, and
+/ redeemer-blindness extends acceptance to a post-deadline
+/ beneficiary-signed spend however its redeemer is labeled (including
+/ the one-tick class raw start == deadline under an open lower bound,
+/ which the raw Helios reading rejects and the effective view
+/ accepts).
+
+/ VestingDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1; this unit's shape
+/ carries the source's third field, creator) declares VestingDatum as
+/ constrType tag 0 with the fields creator of type PubKeyHash,
+/ beneficiary of type PubKeyHash, and deadline of type POSIXTime, in
+/ the source field order (vesting.hl:4-6); Helios Time is POSIX
+/ milliseconds, POSIXTime's arbitrary-precision integer.
+
+imports:`PlutusV3`VestingDatumV1;
+
+/ Pure business logic receives checked TxInfo and VestingDatum values.
+/ Both guards state the Claim leg; no Cancel arm exists on this
+/ surface, and the deadline is read from the datum, never written
+/ into the source, so one artifact serves every agreement.
+vestingLogic:{[tx;datum]
+  / Claim conjunct 1 (trace VS3): strictly after the deadline.
+  require["VS3: ";tx[`validity;`from]>datum`deadline];
+  / Claim conjunct 2 (trace VS4): the beneficiary signs.
+  require["VS4: ";(datum`beneficiary) in tx`signatories];
+  / RECORDED GAP honest guard: the source check "redeemer dispatch admits this spend as a Claim (recorded gap: no redeemer read)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["redeemer dispatch admits this spend as a Claim (recorded gap: no redeemer read)";
+    RedeemerDispatchSelectsClaim[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  vestingLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

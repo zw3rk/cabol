@@ -1,0 +1,51 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SCHNORR-SECP256K1-SMOKE.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Smoke test for BIP-340 Schnorr signature verification on
+      * secp256k1, via the FUNCTION VERIFY-SCHNORR-SECP256K1-
+      * SIGNATURE dispatch. Bitcoin Taproot and several modern
+      * cross-chain bridges use BIP-340 Schnorr; CABOL now
+      * exposes the Plutus V3 builtin so contracts wanting
+      * Bitcoin-compatible attestations can use it directly.
+      *
+      * Plutus's verifySchnorrSecp256k1Signature signature:
+      *   (32-byte x-only pubkey, 32-byte message, 64-byte sig).
+      * coincurve.PrivateKey.sign_schnorr produces a BIP-340
+      * compatible 64-byte signature.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    32-byte x-only pubkey for seed 0x02..02.
+       01 WS-XPK PIC X(32) VALUE
+           x"4d4b6cd1361032ca9bd2aeb9d900aa4d45d9ead80ac9423374
+             c451a7254d0766".
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 D-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 D-REDEEMER.
+           10 MSG      PIC X(32).
+           10 SIG      PIC X(64).
+       05 SCRIPT-INFO.
+
+       10 D-DATUM.
+           15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VERIFY-SCHNORR.
+           IF FUNCTION VERIFY-SCHNORR-SECP256K1-SIGNATURE(
+                  WS-XPK, MSG, SIG)
+                  IS EQUAL TO FALSE
+              REJECT BECAUSE "BIP-340 Schnorr signature invalid"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT SCHNORR-SECP256K1-SMOKE.

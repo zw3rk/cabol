@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-226.json
+unit: CU-226-bifrost-bridge  corpus-row: CC-0226
+oracle: {"repo": "FluidTokens/ft-bifrost-bridge", "commit": "3a6f29eb7c3458a73b67df632d2be902760e", "path": "onchain/validators/bitcoin/peg-in.ak", "note": "standing check refusal; no artifact ships"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

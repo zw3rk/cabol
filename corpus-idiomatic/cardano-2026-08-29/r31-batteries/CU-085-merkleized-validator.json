@@ -1,0 +1,16 @@
+{
+ "unit": "CU-085-merkleized-validator",
+ "corpus_row": "CC-0085",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.karda",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/merkelized-validator.ak",
+  "note": "library module with no validator entry (merkelized-validator.ak); locked form states no purpose combinator; standing refusal"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal; no artifact ships"
+}

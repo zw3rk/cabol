@@ -1,0 +1,13 @@
+a0ae7a5e5c32b0c42528903470743bb5e1a2f1ce6a9b4930853c6fbe93cb7a5e  examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.abas
+3fd9abf1d2c2ce54a1b3524898d69a0c6fb3d11afb2dc65e3117d23d1124e334  examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/SOURCE.md
+5178ed9a69f544e36352e98dd36c0a055a90fa56aeeaccd6e975d9cdf5e60c61  examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/LIMITATIONS.md
+5f1e139ec5ec541a9131760504cf9c86ac5b3a149410d5b16a5d56f5695661f7  examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/VERIFICATION.md
+db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+99bb314836ad0e520922bd75179cc211333286ed2857efdd136d90bf442f0d17  examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.abas
+bc1b2fd9cf8a8982e98448cd542829e2d774cfffc4a0b899eee540fdcf290ba1  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.abas
+ba7ea0dd7013cdad9edc83e4b1ea7d3775d3eb995a46b3bf51a3f88f203aa237  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol
+ee5b3261aa25262a231782ad5b823b4e0b57282c9979a911d4127ac523a00791  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.abas

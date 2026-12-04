@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-059-charli3-pull-oracle-contracts/CU-059-charli3-pull-oracle-contracts.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0059",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "482b509f15b47dbb1931266cd5125ddbacb2d67d",
+  "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335",
+  "note": "spend oracle_manager (validators/oracle.ak:209-541) over (redeemer, datum) arms (:250-535); all legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-059-charli3-pull-oracle-contracts.prefail.karda",
+  "path": "validators/oracle.ak",
+  "repo": "https://github.com/Charli3-Official/charli3-pull-oracle-contracts",
+  "sha256": "4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470"
+ },
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .NodeMultisigAuthorizesSettingsUpdate.",
+ "rows": [],
+ "unit": "CU-059-charli3-pull-oracle-contracts"
+}

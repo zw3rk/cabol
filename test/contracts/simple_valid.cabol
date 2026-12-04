@@ -1,0 +1,36 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIMPLE-VALID.
+       AUTHOR. "CABOL-TEST".
+       DATE-WRITTEN. "2025-01-08".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Simple contract that should generate valid UPLC
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 CONTEXT.
+          10 FILLER         PIC X(1).
+      *
+       05 REDEEMER.
+          10 EXPECTED       PIC 9(9).
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 DATUM.
+          15 DATUM-VALUE    PIC 9(9).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VALUE.
+      *
+      * Simple validation: check if datum value equals redeemer expected
+           IF NOT DATUM-VALUE = EXPECTED
+              REJECT BECAUSE "Value mismatch"
+           END-IF.
+      *
+       END CONTRACT SIMPLE-VALID.

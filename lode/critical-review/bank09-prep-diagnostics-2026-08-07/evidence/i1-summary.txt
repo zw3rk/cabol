@@ -1,0 +1,13 @@
+tag=i1 cap=300s build_rc=124 wall=304s
+build_log=/Users/angerman/Projects/zw3rk/cabol-blaster-w4-b09diag/SCRATCH/bank09-diag/i1-prepared-build.log
+samples=/Users/angerman/Projects/zw3rk/cabol-blaster-w4-b09diag/SCRATCH/bank09-diag/i1-samples.csv  rows=62
+--- build log tail ---
+⚠ [268/302] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+--- sample: peak rss rows ---
+24476,1786108068,R,99.9,3756496,/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lean,268,
+24476,1786108088,R,100.0,3787888,/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lean,288,
+24476,1786108093,R,100.0,3824912,/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lean,293,
+24476,1786108073,R,100.0,3833968,/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lean,273,
+24476,1786108078,R,99.7,3954080,/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lean,278,
+24476,1786108083,R,100.0,4085136,/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lean,283,

@@ -1,0 +1,34 @@
+{
+ "unit": "CU-176-marlowe-example-cfd-with-oracle",
+ "corpus_row": "CC-0176",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.karda",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences-with-oracle.yaml",
+  "note": "Marlowe V1 applied to the CFD contract: party deposits the 20 ADA margin (yaml:51-60), counterparty the 30 ADA margin (62-72), oracle reports ADA/USD then USD/ADA by IChoice (78-98), settlement pays the capped price move (118-182), close redeems margins plus profit (321-343); spent datum is MarloweData, ToData tag 0 (Semantics.hs:419-424, :1039); PRE-GAP battery (accept row is scenario-level: the yaml-trace deposit the Marlowe semantics accepts cannot be byte-exhibited through the opaque State/Contract records, so the row documents the divergence at scenario level while reject rows are byte-exact)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-party-margin-deposit",
+   "expect": "accept",
+   "why": "source accepts (scenario-level): the party's 20 ADA margin deposit into their role account, the first yaml-trace step the applied Marlowe semantics admits (yaml:51-60, 238-244); the teaching context carries the locked-shape MarloweData with placeholder State/Contract records; artifact rejects every ctx (fail-closed 0b), proving the gap",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #abababababababababababababababababababababababababababab), (Constr 0 []), (Constr 0 [])])])])]))"
+  },
+  {
+   "name": "reject-garbled-input",
+   "expect": "reject",
+   "why": "source rejects: a malformed contract input applies no Marlowe transition (Semantics.hs applyInput); artifact rejects: 0b",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 9 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #abababababababababababababababababababababababababababab), (Constr 0 []), (Constr 0 [])])])])]))"
+  },
+  {
+   "name": "reject-wrong-party-signed",
+   "expect": "reject",
+   "why": "source rejects: role-token Spend by a party holding no role token fails the Marlowe role check (Types.hs:122-125); artifact rejects: 0b",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])])]), (List [(B #33333333333333333333333333333333333333333333333333333333)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #abababababababababababababababababababababababababababab), (Constr 0 []), (Constr 0 [])])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as gap-conversion evidence (artifact rejects a source-accepted scenario and/or accepts a source-rejected one)"
+}

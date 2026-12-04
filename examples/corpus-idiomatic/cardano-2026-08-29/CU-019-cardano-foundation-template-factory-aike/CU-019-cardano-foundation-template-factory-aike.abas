@@ -1,0 +1,66 @@
+' unit-id: CU-019-cardano-foundation-template-factory-aike
+' corpus-row: CC-0019
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: factory/onchain/aiken/validators/factory.ak
+' source-sha256: da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cu-019-adabasic
+' reviewer: queued
+
+' Stateful product factory (Cardano Foundation Aiken template,
+' validator factory/spend with parameters owner and
+' factory_marker_policy). The factory UTxO carries the
+' FACTORY_MARKER NFT; its FactoryDatum tracks the set of authorised
+' product policy ids. CreateProduct is the only transition: the
+' owner signs, the marker carries over to exactly one continuing
+' output at the same address, the new product token is minted, and
+' the continuing output carries an inline FactoryDatum whose
+' products list grows by one entry. The marker's continuity is what
+' makes an authorised product verifiable downstream.
+'
+' The locked AdaBasic surface exposes no transaction input, output,
+' value or mint inspection, no validator parameters or identity
+' constant spelling, and no redeemer field access, so none of the (probe ABA-08-redeemer-key-view.abas)
+' CreateProduct policy can be enforced and the arm fails closed
+' (REJECT). The source policy each path owes is stated in its
+' comments and in the lane limitations.
+
+CONTRACT FamilyProductFactory
+TARGET PlutusV3
+USES FactoryDatumV1
+
+VALIDATOR Factory
+    SPENDING CONTEXT Ctx
+    ' The source receives the spent factory UTxO's datum typed
+    ' Option<FactoryDatum> but deliberately ignores it (_datum_opt);
+    ' the decode here pins the factory datum shape and fails closed
+    ' where the source would tolerate a missing or malformed datum.
+    DIM FactoryState AS FactoryDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE CreateProduct
+            ' CreateProduct (fields product_policy_id and
+            ' product_id) owes all of:
+            ' - the parameterised owner has signed;
+            ' - the spent UTxO carries the FACTORY_MARKER NFT under
+            '   factory_marker_policy (blocks look-alike spoofs);
+            ' - exactly one output at the factory address carries
+            '   the marker (continuity, no fork or loss);
+            ' - exactly one (product_policy_id, product_id) token
+            '   is minted;
+            ' - the continuing output carries an inline FactoryDatum
+            '   whose products list contains product_policy_id.
+            ' No value, output, mint, redeemer-field, or owner-key
+            ' access exists on the locked surface, so the transition
+            ' cannot be verified and fails closed.
+            REJECT "create product cannot be verified"
+        CASE ELSE
+            ' Mirrors the source validator's else(_) fail arm.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

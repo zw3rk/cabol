@@ -1,0 +1,828 @@
+{
+  "visible_summary_count": 44,
+  "visible_case_total": 875,
+  "counts_in_log_order": [
+    10,
+    18,
+    1,
+    9,
+    22,
+    6,
+    18,
+    128,
+    13,
+    8,
+    16,
+    9,
+    9,
+    17,
+    209,
+    31,
+    50,
+    21,
+    14,
+    11,
+    8,
+    7,
+    13,
+    10,
+    6,
+    8,
+    6,
+    11,
+    9,
+    6,
+    12,
+    14,
+    12,
+    7,
+    14,
+    25,
+    11,
+    5,
+    3,
+    26,
+    2,
+    13,
+    1,
+    26
+  ],
+  "ounit_logs": [
+    {
+      "file": "oUnit-FC07 exact datum shape-MacBook-Air.local#00.log",
+      "sha256": "31275d4ee05f9c30f1ad3797b4cd6759387c61371899ee375321a3fe7815a278",
+      "terminal": [
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: End test FC07 exact datum shape:0:same public artifact.",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: ==============",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Summary:",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Test FC07 exact datum shape:0:same public artifact is successful.",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Ran: 1 tests in: 0.06 seconds.",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Cases: 1.",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Tried: 1.",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:13+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-array-live-fusion-MacBook-Air.local#00.log",
+      "sha256": "a898bc34a0952b954df617070ef37717fb926398dc629afc294839dc2fafcb0a",
+      "terminal": [
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test array-live-fusion:3:layout multiple require is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test array-live-fusion:2:layout nonterminal require is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test array-live-fusion:1:layout missing require is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test array-live-fusion:0:layout accepts arbitrary names is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Ran: 17 tests in: 0.10 seconds.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Cases: 17.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Tried: 17.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-audit-plan-MacBook-Air.local#00.log",
+      "sha256": "6f41acf608123d0e2ce5a59a2c8c1850a839796d07e8d1555deb16ae219b1250",
+      "terminal": [
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Test audit-plan:3:FC05 duplicate multiplicity is successful.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Test audit-plan:2:FC05 is successful.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Test audit-plan:1:FC03 is successful.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Test audit-plan:0:FC01 is successful.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Ran: 6 tests in: 0.46 seconds.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Cases: 6.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Tried: 6.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:31+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-compatibility-MacBook-Air.local#00.log",
+      "sha256": "f89b4364d128168662a2a0e0592b9fa53b6270d6c527a678219406cdc67fe8e9",
+      "terminal": [
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test compatibility:3:dynamic-guard is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test compatibility:2:static-literal-shape is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test compatibility:1:unbounded-projection is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test compatibility:0:top-level-and-nested-aliases is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Ran: 14 tests in: 0.01 seconds.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Cases: 14.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Tried: 14.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-datum bound-MacBook-Air.local#00.log",
+      "sha256": "4b38bda8b813bc2d5d8d9f7fab633d6123fb6a678f8827d48e0a00b275c161ec",
+      "terminal": [
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test datum bound:3:minting context rejects is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test datum bound:2:one artifact, many datums is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test datum bound:1:artifact is residual is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test datum bound:0:parse and pretty round trip is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Ran: 8 tests in: 0.16 seconds.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Cases: 8.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Tried: 8.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-fc01 live-MacBook-Air.local#00.log",
+      "sha256": "8ab164575e8e8a7c5de7b7295867dffe07e26c9a35bf334c6be41b55b19b2f72",
+      "terminal": [
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test fc01 live:3:specialization probe accepts the compiled artifact is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test fc01 live:2:deadline comes from the datum, not the CLI is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test fc01 live:1:live evaluation matrix is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test fc01 live:0:canonical plan is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Ran: 11 tests in: 0.30 seconds.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Cases: 11.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Tried: 11.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-fc01 residual-MacBook-Air.local#00.log",
+      "sha256": "0f13ae7ca1e5101630dfa2e09769e96a75c0d8c9a8162aa1b27e6189083fdf6d",
+      "terminal": [
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test fc01 residual:3:full values and order is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test fc01 residual:2:differential decisions is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test fc01 residual:1:checked graph and IR is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test fc01 residual:0:parse/types is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Ran: 6 tests in: 0.03 seconds.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Cases: 6.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Tried: 6.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-fc03 live-MacBook-Air.local#00.log",
+      "sha256": "251d89404922b628b2997ae4ba6eed8008ffb3422e783d02aafd1cff0ea33044",
+      "terminal": [
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc03 live:3:artifact metadata and structure is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc03 live:2:malformed and overflow order is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc03 live:1:live evaluation matrix is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc03 live:0:plan and limits is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Ran: 8 tests in: 0.10 seconds.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Cases: 8.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Tried: 8.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-fc0304-exact-bindings-MacBook-Air.local#00.log",
+      "sha256": "f178daf8b6be2f6dcebbe86671396d84fec0c47f2ad9e8152fe5bdb3abd23575",
+      "terminal": [
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test fc0304-exact-bindings:3:keyhash nonhex located is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test fc0304-exact-bindings:2:keyhash wrong width located is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test fc0304-exact-bindings:1:FC04 exact public route is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test fc0304-exact-bindings:0:FC03 exact hex public route is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Ran: 9 tests in: 0.06 seconds.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Cases: 9.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Tried: 9.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-fc05 dispatch-MacBook-Air.local#00.log",
+      "sha256": "1068d0d1de6d438c7c0048cb73d3af909da81482ea0565dc8e50e29bbb74bb54",
+      "terminal": [
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test fc05 dispatch:3:cancel branch is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test fc05 dispatch:2:claim branch is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test fc05 dispatch:1:canonical Constr redeemer not integer action is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Test fc05 dispatch:0:artifact is residual is successful.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Ran: 9 tests in: 1.38 seconds.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Cases: 9.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Tried: 9.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:22+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-fc05 live-MacBook-Air.local#00.log",
+      "sha256": "2f7dd61aaae9610ca2a63e637bc3b8a772baf331f07c2e00519f550f538dbced",
+      "terminal": [
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc05 live:3:bounded signers and outputs is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc05 live:2:lazy dispatch and malformed is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc05 live:1:three-way same artifact is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc05 live:0:plan and metadata is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Ran: 13 tests in: 0.40 seconds.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Cases: 13.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Tried: 13.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-fc05-residual-MacBook-Air.local#00.log",
+      "sha256": "b449fd07ef0a0c40b9a38e3af000748127ef9ea02f716ac6a64f7fd39a5c400b",
+      "terminal": [
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc05-residual:3:reference-ir-residual is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc05-residual:2:scalar-operators-forged-plan is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc05-residual:1:types-ir is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test fc05-residual:0:parse-pretty-precedence is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Ran: 7 tests in: 0.20 seconds.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Cases: 7.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Tried: 7.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-fl-w2-compile-located-MacBook-Air.local#00.log",
+      "sha256": "755761c03929c41ccdf980c39582a1b5fa402b6efa8ed96a85ae4e6381c87ad5",
+      "terminal": [
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Test fl-w2-compile-located:3:auto-legacy-syntax is successful.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Test fl-w2-compile-located:2:auto-legacy-threshold-validity is successful.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Test fl-w2-compile-located:1:auto-legacy-redeemer-validity is successful.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Test fl-w2-compile-located:0:auto-legacy-vector-empty is successful.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Ran: 128 tests in: 0.26 seconds.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Cases: 128.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Tried: 128.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-fl-w2-installed-client-MacBook-Air.local#00.log",
+      "sha256": "7b10d5bb2417ae6ec05434803f3eb6ced971f35ca26ab6dfae7d3a559cea313f",
+      "terminal": [
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Test fl-w2-installed-client:3:no public helper CMI is successful.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Test fl-w2-installed-client:2:OX-B05 Fc05_cps API client is successful.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Test fl-w2-installed-client:1:api compat client is successful.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Test fl-w2-installed-client:0:install client is successful.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Ran: 10 tests in: 6.36 seconds.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Cases: 10.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Tried: 10.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-k1b-semantic-specialization-MacBook-Air.local#00.log",
+      "sha256": "480f7ef456ab28a21d45dbba5aa2bbf0fc0492c10f29b94ee7e6778397a0f6dd",
+      "terminal": [
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test k1b-semantic-specialization:3:semantic positives retain source and canonical live plan is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test k1b-semantic-specialization:2:empty FC03 message keeps semantic routing is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test k1b-semantic-specialization:1:reordered semantic positives select live residual is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test k1b-semantic-specialization:0:semantic positives round-trip and select live residual is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Ran: 7 tests in: 0.54 seconds.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Cases: 7.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Tried: 7.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-k1f-fc05-cli-MacBook-Air.local#00.log",
+      "sha256": "53bbefade46d61a631c4a9bd8b8963340faf952ff17dfd54fc92347200a75b4f",
+      "terminal": [
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Test k1f-fc05-cli:3:flagship in legacy value positions is successful.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Test k1f-fc05-cli:2:FC03 flagship output compatibility is successful.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Test k1f-fc05-cli:1:legacy token compatibility is successful.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Test k1f-fc05-cli:0:compatibility controls is successful.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Ran: 14 tests in: 3.80 seconds.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Cases: 14.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Tried: 14.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda FC01 scalar foundation-MacBook-Air.local#00.log",
+      "sha256": "1cc11fe496314d738b5b6ca46dec4799620431104eccf917dfcf772104b42bc8",
+      "terminal": [
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test karda FC01 scalar foundation:3:IR wiring is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test karda FC01 scalar foundation:2:schema isolation and conflicts is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test karda FC01 scalar foundation:1:schema and types is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test karda FC01 scalar foundation:0:syntax and spans is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Ran: 8 tests in: 0.01 seconds.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Cases: 8.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Tried: 8.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda array ir-MacBook-Air.local#00.log",
+      "sha256": "2a79cfea4414f804171ff617c314be523279fca7fb61635d5d50a724959c4220",
+      "terminal": [
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda array ir:3:K1A specialized each nodes remain is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda array ir:2:K1A generic each shape and pretty is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda array ir:1:K1A generic each parses is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda array ir:0:parse pretty spans is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Ran: 21 tests in: 0.02 seconds.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Cases: 21.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Tried: 21.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda fc03 residual-MacBook-Air.local#00.log",
+      "sha256": "c1737c6aa2745998c5826e12bb1aa971a6035826f82858ad504a2a7bb09d1dd3",
+      "terminal": [
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test karda fc03 residual:3:zero threshold is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test karda fc03 residual:2:Array IR differential is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test karda fc03 residual:1:residual differential is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test karda fc03 residual:0:source pipeline is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Ran: 11 tests in: 0.02 seconds.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Cases: 11.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Tried: 11.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda flagship envelope-MacBook-Air.local#00.log",
+      "sha256": "af6fb52205bd77872ca017bdd358e3c8d6884cb1dea96af56a2bf0a07dd7f997",
+      "terminal": [
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Test karda flagship envelope:3:source map decoder rejects malformed maps is successful.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Test karda flagship envelope:2:opaque evidence binds exact artifact is successful.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Test karda flagship envelope:1:repeat measurement deterministic is successful.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Test karda flagship envelope:0:six representative reports is successful.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Ran: 9 tests in: 0.93 seconds.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Cases: 9.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Tried: 9.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:30+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda output mask residual-MacBook-Air.local#00.log",
+      "sha256": "81460e1f75ba6034a152d93569ec29739ad023a36003040c9b5ddb66d5fb2b99",
+      "terminal": [
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test karda output mask residual:3:CPS and UPLC anti-theater is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test karda output mask residual:2:full Value reference and lovelace projection is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test karda output mask residual:1:differential matrix is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Test karda output mask residual:0:exact graph is successful.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Ran: 6 tests in: 1.34 seconds.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Cases: 6.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Tried: 6.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:29+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda reference-MacBook-Air.local#00.log",
+      "sha256": "e8f39a7dbe6d8b41f6525648b70d31ce261e4d448351cd43a261c5067f739226",
+      "terminal": [
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda reference:3:require over forward dependency is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda reference:2:forward dependency diamond is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda reference:1:forward dependency multi hop is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda reference:0:forward dependency one step is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Ran: 50 tests in: 0.03 seconds.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Cases: 50.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Tried: 50.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda serializer core-MacBook-Air.local#00.log",
+      "sha256": "9341a12389c2e99833098819d58c6af8303c3dba1fcd0170f6663ac7b61c1ff4",
+      "terminal": [
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Test karda serializer core:3:unrepresentable shapes rejected is successful.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Test karda serializer core:2:generic each array argument distinction is successful.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Test karda serializer core:1:equal precedence and mixed nesting is successful.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Test karda serializer core:0:all public expressions round trip is successful.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Ran: 12 tests in: 0.01 seconds.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Cases: 12.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Tried: 12.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:42+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda-MacBook-Air.local#00.log",
+      "sha256": "e5ed9d90f60018629342065a6850c04d93a7d29a53c3ea7c354c5a245ef5800e",
+      "terminal": [
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Test karda:3:Karda vector compile_auto singleton legs is successful.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Test karda:2:Karda vector compile_auto whole-source strictness is successful.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Test karda:1:W8-003 vector residual SC + JOIN refuse + SCHEMA dual-parse is successful.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Test karda:0:W8-001 residual SC wrappers + S3 claim multi-blob is successful.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Ran: 209 tests in: 2.80 seconds.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Cases: 209.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Tried: 209.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:25+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda-cli-honesty-remediation-MacBook-Air.local#00.log",
+      "sha256": "a026136ed7e4ea03e98cb372370c463460bb102d1b6496b416ac8f8e60232ba0",
+      "terminal": [
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Test karda-cli-honesty-remediation:3:FC05 four-field teaching datum is successful.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Test karda-cli-honesty-remediation:2:FC01/FC05 Conway TxInfo 16-field structure is successful.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Test karda-cli-honesty-remediation:1:compile_located Script_argument refusal code/span is successful.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Test karda-cli-honesty-remediation:0:compile_located Narrowing refusal code/span is successful.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Ran: 6 tests in: 0.11 seconds.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Cases: 6.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Tried: 6.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda-enrolled-bounds-purpose-MacBook-Air.local#00.log",
+      "sha256": "03015dc63bf3715fbb8755901284a0371ab1dd3cd34b67b2d83cc16d35a64f15",
+      "terminal": [
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Test karda-enrolled-bounds-purpose:3:signatory bound matrix (40) is successful.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Test karda-enrolled-bounds-purpose:2:ten installed/direct route identities is successful.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Test karda-enrolled-bounds-purpose:1:census selects exactly the audited ten sources is successful.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Test karda-enrolled-bounds-purpose:0:installed bounds profile is S8 O8 I64 P64 is successful.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Ran: 13 tests in: 4.10 seconds.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Cases: 13.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Tried: 13.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:57+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda-installed-source-truth-client-MacBook-Air.local#00.log",
+      "sha256": "1845ab0f00fe84071ce3143d488e3cd14872200e48bb202c0aec87695f2e3504",
+      "terminal": [
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: ==============",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Summary:",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Test karda-installed-source-truth-client:1:installed FC03 prepared seams hidden is successful.",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Test karda-installed-source-truth-client:0:installed Surface signatures + specialization independence is successful.",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Ran: 2 tests in: 2.40 seconds.",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Cases: 2.",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Tried: 2.",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:52+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda-l4-public-compile-gate-MacBook-Air.local#00.log",
+      "sha256": "a902c69a92182bb7e10c0e7b767606b7530199a8977cab629cd56f26d68a1879",
+      "terminal": [
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: End test karda-l4-public-compile-gate:0:test_l4_public_compile.exe exists and passes.",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: ==============",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Summary:",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Test karda-l4-public-compile-gate:0:test_l4_public_compile.exe exists and passes is successful.",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Ran: 1 tests in: 5.55 seconds.",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Cases: 1.",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Tried: 1.",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:40:03+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda-public-compile-profile-MacBook-Air.local#00.log",
+      "sha256": "81f1a96d9fa3d82042f9683554abfdee7fb9ee5ecfb644b550222f45ab4bea8e",
+      "terminal": [
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Test karda-public-compile-profile:3:FC07 invalid datum arity is structured and artifact-free is successful.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Test karda-public-compile-profile:2:enrolled FC07 installed route publishes one typed artifact is successful.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Test karda-public-compile-profile:1:all ten enrolled routes are silent successes is successful.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Test karda-public-compile-profile:0:exact installed five-output profile is successful.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Ran: 26 tests in: 4.95 seconds.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Cases: 26.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Tried: 26.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:40:07+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda-public-compile-publish-MacBook-Air.local#00.log",
+      "sha256": "5835e3eb9c76f29bce39ffb4452afd6facd81a67aa73d8d768eb9b2cec68eb91",
+      "terminal": [
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Test karda-public-compile-publish:3:pre-effect restore exception is contained is successful.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Test karda-public-compile-publish:2:post-effect first backup is fully rolled back is successful.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Test karda-public-compile-publish:1:publish failures at stages two through five restore all destinations is successful.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Test karda-public-compile-publish:0:successful publish replaces files and cleans temporaries is successful.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Ran: 18 tests in: 0.08 seconds.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Cases: 18.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Tried: 18.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:12+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda_constr_case_review-MacBook-Air.local#00.log",
+      "sha256": "750ed99529fdb74909cb9de2823edb11fb24b8899361ab0a8ce0beeeea9e0720",
+      "terminal": [
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Test karda_constr_case_review:3:arbitrary_equality_refused is successful.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Test karda_constr_case_review:2:script_argument_cannot_weaken_gt is successful.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Test karda_constr_case_review:1:ge_accepts_equality is successful.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Test karda_constr_case_review:0:strict_gt_rejects_equality is successful.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Ran: 18 tests in: 0.70 seconds.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Cases: 18.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Tried: 18.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:19+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda_contract_context_fc0506-MacBook-Air.local#00.log",
+      "sha256": "6956000d2813f1e6d99d6a5074445939be400ddb6530c45a7a8d2cb85784fb9c",
+      "terminal": [
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Test karda_contract_context_fc0506:3:fc06_anti_specialization is successful.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Test karda_contract_context_fc0506:2:fc05_anti_specialization is successful.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Test karda_contract_context_fc0506:1:fc06_one_artifact_frozen_exact is successful.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Test karda_contract_context_fc0506:0:fc05_one_artifact_frozen_exact is successful.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Ran: 9 tests in: 2.34 seconds.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Cases: 9.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Tried: 9.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:16+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda_family_policy-MacBook-Air.local#00.log",
+      "sha256": "82af9ba3e018bc34102a221f21873d271d453ad5380ee480011581bdd52e65b6",
+      "terminal": [
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test karda_family_policy:3:unrecognised conjunct rejects is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test karda_family_policy:2:threshold is carried is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test karda_family_policy:1:signer only has no deadline is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test karda_family_policy:0:reads through the binding chain is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Ran: 16 tests in: 0.02 seconds.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Cases: 16.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Tried: 16.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-karda_migration-MacBook-Air.local#00.log",
+      "sha256": "b7a4680cdeac5c5d5645ea37a690a445bce614dd81ae9528eb211639ce717f5e",
+      "terminal": [
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda_migration:3:empty source still fails closed is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda_migration:2:empty and-reduce cannot mix with guards is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda_migration:1:empty and-reduce evaluates to unit is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Test karda_migration:0:empty and-reduce accepts is successful.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Ran: 31 tests in: 1.03 seconds.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Cases: 31.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Tried: 31.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:26+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-narrowing-MacBook-Air.local#00.log",
+      "sha256": "08bdef13b1de8193ef3e115441d5e56456a47059dfa08a73016619dcbfdefa31",
+      "terminal": [
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test narrowing:3:signatories derivation is canonical (index, name, shape agree) is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test narrowing:2:incompatible datum schema aliases are located is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test narrowing:1:identical datum schema aliases is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test narrowing:0:design example compiles is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Ran: 25 tests in: 0.25 seconds.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Cases: 25.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Tried: 25.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-output-mask-MacBook-Air.local#00.log",
+      "sha256": "0421a8a152b4bcad63ef76989e86cb25b23efe1954351d5f5a709547f9ee3d1c",
+      "terminal": [
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test output-mask:3:negative-bound is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test output-mask:2:ir is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test output-mask:1:types is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Test output-mask:0:canonical is successful.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Ran: 10 tests in: 0.01 seconds.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Cases: 10.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Tried: 10.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:27+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-ox-karda-cps-spans-MacBook-Air.local#00.log",
+      "sha256": "2e5579ae9302e7721bd1f81f6bd6b0ec0c719fdb779fe14fef9fc0b22e31e4f8",
+      "terminal": [
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Test ox-karda-cps-spans:3:Array_core fusion constructor stays unlocated is successful.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Test ox-karda-cps-spans:2:programmatic fusion rejects fixed lines 1-3 is successful.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Test ox-karda-cps-spans:1:programmatic fusion rejects karda:fusion is successful.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Test ox-karda-cps-spans:0:programmatic fusion map unavailable is successful.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Ran: 22 tests in: 2.00 seconds.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Cases: 22.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Tried: 22.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:18+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-ox-owned-overflow-p0-MacBook-Air.local#00.log",
+      "sha256": "ffe8515bb43b28a205206cc0e7f6d5677e43aa2f73d7d5dd012e6e672a37c5d0",
+      "terminal": [
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Test ox-owned-overflow-p0:3:FC05 near-miss structural ownership is successful.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Test ox-owned-overflow-p0:2:FC05 host-domain matrix is successful.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Test ox-owned-overflow-p0:1:FC03 host-domain matrix is successful.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Test ox-owned-overflow-p0:0:FC01 host-domain matrix is successful.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Ran: 5 tests in: 0.96 seconds.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Cases: 5.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Tried: 5.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-ox-review-blockers-p0-MacBook-Air.local#00.log",
+      "sha256": "ea2a0f7c2109a376776ecc492986a994ed770b2afa3e837a87af9f1ca7f0d19c",
+      "terminal": [
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Summary:",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Test ox-review-blockers-p0:2:publication restores UPLC symlink not its target is successful.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Test ox-review-blockers-p0:1:publication preserves broken UPLC destination symlink is successful.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Test ox-review-blockers-p0:0:publication rollback map-symlink-dir with UPLC below is successful.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Ran: 3 tests in: 0.22 seconds.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Cases: 3.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Tried: 3.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:45+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-ox-source-truth-p0-MacBook-Air.local#00.log",
+      "sha256": "4bccf4ca3c72a38fa3cac789862bf482a5142435d25fc1058c844ad0b2a653a7",
+      "terminal": [
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Test ox-source-truth-p0:3:FC05 datum controls claim and cancel is successful.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Test ox-source-truth-p0:2:FC05 specialization-independent UPLC is successful.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Test ox-source-truth-p0:1:FC01 datum controls verdict is successful.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Test ox-source-truth-p0:0:FC01 specialization-independent UPLC is successful.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Ran: 11 tests in: 0.89 seconds.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Cases: 11.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Tried: 11.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:44+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-residual-operation-origins-MacBook-Air.local#00.log",
+      "sha256": "dc20bf6832103b782dee1e4f971b0f185a796bf4244dc532dc446a2fbc9186f5",
+      "terminal": [
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test residual-operation-origins:3:FC05 repeated signer siblings is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test residual-operation-origins:2:output mask repeated outputs is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test residual-operation-origins:1:FC05 repeated outputs is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Test residual-operation-origins:0:FC01 repeated outputs is successful.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Ran: 13 tests in: 1.49 seconds.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Cases: 13.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Tried: 13.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:21+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-script argument-MacBook-Air.local#00.log",
+      "sha256": "c2a3ce29f121bdbffe39b2838895f27892d37c36e33b9de9e79fbcef75f65f58",
+      "terminal": [
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test script argument:3:minting cannot name the datum is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test script argument:2:v1 and v2 surface the backend refusal is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test script argument:1:missing version is located is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Test script argument:0:old sources still compile is successful.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Ran: 14 tests in: 0.14 seconds.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Cases: 14.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Tried: 14.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:43+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    },
+    {
+      "file": "oUnit-tooling-cli-MacBook-Air.local#00.log",
+      "sha256": "c6229d2db13a9531882e392a6d05199e018e5a6f7c662a4cd65632a97bd49874",
+      "terminal": [
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Test tooling-cli:3:cross-flag errors is successful.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Test tooling-cli:2:parser errors is successful.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Test tooling-cli:1:Source Map fail closed and normalization is successful.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Test tooling-cli:0:exact Source Map joins is successful.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Ran: 12 tests in: 7.39 seconds.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Cases: 12.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Tried: 12.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Errors: 0.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Failures: 0.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Skip: 0.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Todo: 0.",
+        "2026-09-08T03:39:38+00:00 MacBook-Air.local#00 I: Timeout: 0."
+      ]
+    }
+  ],
+  "wrapper_note": "test_public_compile_profile and test_l4_public_compile each run the 26-case shared suite; test_l4_public_compile_gate adds one visible case and captures another full 26-case subprocess internally. Its captured stdout is discarded on success by existing helper. 875 is visible OUnit count, not unique assertions.",
+  "rb01_line": "............RB-01 counters: installed_direct_identities=10 signatory=40 output=4 input=4 policy=4 policy_inner=1 noninterference=4 purpose_positive=10 purpose_wrong=50 mutants_diagnosed=10 mutants_compiled=0 bound_walks=52"
+}

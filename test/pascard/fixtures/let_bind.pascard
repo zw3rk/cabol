@@ -1,0 +1,5 @@
+# Surface let <id> = <int> desugars to Ast.Let
+program LetBind
+params ctx
+let x = 1
+accept

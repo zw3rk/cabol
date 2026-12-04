@@ -1,0 +1,9 @@
+% probe-cap-tx-votes.clog -- lane 94 r29 batch 5.
+% Minimal locked module attempting exactly the claimed feature.
+
+:- module(probe_cap_tx_votes, [probe_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe_spend/1).
+probe_spend(script_context(TxInfo, _Redeemer, spending_script(_Ref, _Datum))) :-
+    tx_votes_lookup(TxInfo, Voter, Action).

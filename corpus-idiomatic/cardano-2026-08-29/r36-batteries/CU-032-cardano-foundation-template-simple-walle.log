@@ -1,0 +1,51 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-032-cardano-foundation-template-simple-walle.log
+unit: CU-032-cardano-foundation-template-simple-walle  corpus-row: CC-0032
+oracle: {"blob_sha": "3a83e6ce5df2dff0f1f98340266cf6162fdb6744  # r37: was stale, pin fetched", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359", "source_lines": {"SimpleWalletTransactions.scala": 88}}
+claim: PARTIAL
+compile default exit=0
+  diag: 57 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 150 backend warnings [BE-UPLC-STRUCT-W]
+row owner-spends  expect=accept artifact=accept
+  why: source model accepts: owner-signed transfer/withdrawAll; owner's signature is the only authorization (SimpleWalletTransactions.scala:35)
+  arg-sha: 0d28b1a6f454d80765d5c1b4712a79db43a525ad6c293a9de2dddd03bf6c3239
+  default=accept o1=accept OK
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13); datum None = the only source-compatible shape; def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row owner-spends-late  expect=accept artifact=accept
+  why: source model accepts: same owner authorization, later validity window; no time policy in source
+  arg-sha: 43679930832fa6e6bfadedb952efdead463ccd5f4e5cdcc2437fad480b1f88ac
+  default=accept o1=accept OK
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape; SimpleWalletTransactions.scala:21-33; def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row owner-spends-constr-redeemer  expect=accept artifact=accept
+  why: source model accepts: no on-chain redeemer exists (SimpleWalletTransactions.scala:11-13); policy ignores redeemer shape
+  arg-sha: 6efad892954783d4ba1fc115d0d43f446a6f236ceccae45b0b697b7f60c91c09
+  default=accept o1=accept OK
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (owner-spends-constr-redeemer); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row owner-spends-with-datum  expect=accept artifact=accept
+  why: source model accepts: owner-signed; policy never reads datum (datumless form)
+  arg-sha: 1c7088875d66fc3b7f2449a44165a1f150ebda4a67c2313c7eea228376cb29eb
+  default=accept o1=accept OK
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (owner-spends-with-datum); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row stranger-spends  expect=reject artifact=reject
+  why: source model rejects: stranger cannot spend the owner's UTxOs (owner's signature is the only authorization, SimpleWalletTransactions.scala:35)
+  arg-sha: 740b26db59ca9d132f97a18f6f85eb14bef7922a0d6107d2a9296844eb6fedc7
+  default=reject o1=reject OK
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape; no datum/redeemer schema exists (SimpleWalletTransactions.scala:11-13); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row unsigned-spends  expect=reject artifact=reject
+  why: source model rejects: no owner signature (SimpleWalletTransactions.scala:35)
+  arg-sha: 78eb02af3e15914d4699344b16d3feb91398f8914d5983532574c9b69b06151c
+  default=reject o1=reject OK
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (unsigned-spends); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row minting-purpose  expect=reject artifact=reject
+  why: source defines no minting path (off-chain TxBuilder only, SimpleWalletTransactions.scala:11-13,21-44); artifact pins spending purpose
+  arg-sha: 4707764b318f1a890f73fb6837a9979f0395878218e4bcce9503afd87864a36c
+  default=reject o1=reject OK
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13,21-33); datum None = Constr 1 [] is the only source-compatible shape (minting-purpose); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)
+row source-built-no-required-signers  expect=accept artifact=reject
+  why: DISCLOSED DIFF: source-built spends are witness-signed with empty required-signers (.sign, SimpleWalletTransactions.scala:31,45); the witness never appears in txInfo.signatories, so the artifact owner-in-signatories gate (artifact line 54) rejects them. Accept rows populate signatories to exercise the gate.
+  arg-sha: e95bd9f3051172dee895f7ed616d1bf670541c618314538ae6e6146a543e72b0
+  default=reject o1=reject OK
+  encode: no datum/redeemer schema in the original (off-chain-only; SimpleWalletTransactions.scala:11-13); empty required-signers is the source-built shape, authorization by witness .sign (SimpleWalletTransactions.scala:31,45); def: SimpleWallet datum (owner); case class SimpleWalletTransactions(env: CardanoInfo) (SimpleWalletTransactions.scala:15); owner-signature-only authorization (SimpleWalletTransactions.scala)
+rows_tested=8 accepts_matched=5 rejects_matched=3
+
+RESULT: CLAIM-VERIFIED

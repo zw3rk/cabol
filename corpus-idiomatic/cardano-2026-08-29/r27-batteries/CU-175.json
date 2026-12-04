@@ -1,0 +1,16 @@
+{
+ "unit": "CU-175-marlowe-example-guaranteed-coupon-bond",
+ "corpus_row": "CC-0175",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/CU-175-marlowe-example-guaranteed-coupon-bond.pascard",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml",
+  "note": "sha256 4ee19fab verified; 62M escrow / 50M advance / coupons yaml:31-177"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'GuarantorPostsSixtyTwoAdaEscrowDeposit'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (guarantor arm accepts with no 62M escrow, every arm drops its fence); exact-amount legs inexpressible; located refusal, no artifact ships"
+}

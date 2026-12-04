@@ -1,0 +1,148 @@
+' unit-id: CU-118-smart-contracts-for-ai-inference-payments
+' corpus-row: CC-0118
+' source-repo: https://github.com/unboundedmarket/Smart-Contracts-for-AI
+' source-commit: 85fd9d2bf2632e517fcfc701291a37e3a7c84bf0
+' source-path: onchain/contract.py
+' source-sha256: b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017
+' license: GPL-3.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0118-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' AI-inference payment subscriptions (unboundedmarket
+' Smart-Contracts-for-AI; onchain/contract.py, validator :58-179,
+' OpShin). A subscriber locks funds at the script address under a
+' SubscriptionDatum (:43-52) naming the subscription owner, the
+' model owner, the next payment date, the payment interval and
+' amount, the payment token (policy id and token name, counted by
+' the module helper amount_of_token_in_output :55-56), a pause
+' flag and the pause start time. Three redeemers (:8-40) drive
+' the life cycle: UnlockPayment (CONSTR_ID 0, carries the input
+' and output indices), UpdateSubscription (CONSTR_ID 1, bare)
+' and PauseResumeSubscription (CONSTR_ID 2, carries a pause
+' bool). The source asserts a Spending purpose (:66); the
+' SPENDING CONTEXT line below enforces the same boundary, and
+' the typed DIM decodes the spent UTxO's datum once -- a missing
+' or malformed datum rejects there, as the source's
+' resolve_datum_unsafe decode does (CU-112, CU-106 precedent).
+'
+' Leg policies the source owes:
+' - UpdateSubscription (:68-73): the subscription owner's
+'   signature, and nothing else -- the docstring's "update
+'   (e.g. increase subscription payment, cancel subscription,
+'   add funds)" is off-chain freedom, not an on-chain check.
+'   Fully expressible here.
+' - UnlockPayment (:75-116): (1) the model owner's signature
+'   (:82-85); (1.5) the subscription must not be paused
+'   (:87-88); (2) the next payment date must be past, as
+'   after_ext(valid_range, next_payment_date) (:90-92); (3) the
+'   continuation output must keep more of the payment token than
+'   the input held minus one installment (:94-100); (4)-(5) the
+'   continuation datum was meant to equal the rolled-forward
+'   datum (next_payment_date + payment_intervall, :102-116) --
+'   but the equality assert is absent upstream:
+'   new_subscription_datum and output_datum are computed and
+'   never compared (the PauseResume branch asserts at :170; this
+'   branch does not). Recorded, not repaired.
+' - PauseResumeSubscription (:118-175): the model owner's
+'   signature (:120-124); the source assumes a single script
+'   input and output (:127-128) and reads the raw validity lower
+'   bound as the current time (:131); pausing requires an
+'   unpaused datum and sets pause_start_time to now (:133-146);
+'   resuming requires a paused datum, extends next_payment_date
+'   by the pause duration and resets pause_start_time to 0
+'   (:147-166); the output datum must equal the expected datum
+'   (:169-170) and the payment-token balance must be unchanged
+'   (:173-175).
+' - Any other redeemer fails ("Invalid Redeemer", :178-179).
+'
+' The after_ext fence pins strict: onchain/utils.py:11-17
+' returns true iff the whole validity range lies after t --
+' compare_upper_lower_bound of an upper bound taken at t
+' (closed) against the range's lower bound == 1, with equal
+' limits passing only when the lower bound is open. LD-A3 fixes
+' Ctx.ValidityStart as exactly that effective lower bound
+' (closed t yields t, open t yields t + 1 millisecond), so the
+' fence reduces to the strict spelling below -- the ABA-21
+' valid_after family, pinned by the helper (T-17 F-2; CU-005,
+' CU-041 precedent), not the opshin-contains inclusive one.
+'
+' Nothing else is expressible on this surface. The redeemer
+' payloads (the input/output indices, the pause bool) are
+' unreadable beyond the bare CASE labels (ABA-20), so the
+' pause/resume fork cannot even be selected. Reading or negating
+' the datum's boolean is unattested -- no boolean literal,
+' comparison or negation exists on the locked surface (ABA-20).
+' Transaction inputs and outputs by index, other UTxOs' resolved
+' data, and value counts by policy id and token name have no (probe ABA-08-ctx-inputs.abas)
+' sanctioned context projection (ABA-08), and there is no
+' arithmetic for the interval advance or the pause-duration
+' extension. The two model-owner legs therefore keep their
+' expressible REQUIREs in source order and fail closed (ABA-22
+' rung b, CU-012 precedent): a signed, matured spend could
+' still drain the contract or corrupt the datum, so the kept
+' REQUIREs bound nothing. The datum's two key hashes are the
+' only parties; no identity literal is embedded (ABA-16,
+' FAM-2).
+'
+' Net acceptance relation vs the source: this validator accepts
+' exactly the owner-signed UpdateSubscription spends -- the
+' same class the source accepts on that leg -- and rejects
+' everything else, where the source also accepts
+' model-owner-signed unlocks and pause/resumes under their
+' funds and datum gates (on UnlockPayment without any
+' continuation-datum assert at all). The artifact is strictly
+' stronger than the source overall.
+
+CONTRACT FamilyAiInferencePayments
+TARGET PlutusV3
+USES SubscriptionDatumV1
+
+VALIDATOR Subscription
+    SPENDING CONTEXT Ctx
+    DIM SubscriptionState AS SubscriptionDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE UpdateSubscription
+            ' The source lets the subscription owner update the
+            ' subscription on the owner's signature alone
+            ' (contract.py:68-73); this leg would be fully
+            ' expressible — unreached (the DIM at line 105 refuses
+            ' with [ABAS-E2287], so no artifact ships);
+            ' intended record, unshipped.
+            REQUIRE SubscriptionState.OwnerPubKeyHash IN Ctx.Signers
+            ACCEPT
+        CASE UnlockPayment
+            ' The model owner unlocks one matured installment
+            ' (contract.py:75-116). Signature and time fence in
+            ' source order; the fence is after_ext, strict on
+            ' the effective validity lower bound (grounding
+            ' above).
+            REQUIRE SubscriptionState.ModelOwnerPubKeyHash IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart > SubscriptionState.NextPaymentDate
+            ' Not enforceable here: the not-paused gate
+            ' (:87-88), the funds floor on the continuation
+            ' output (:94-100), and the rolled-forward
+            ' continuation datum (:102-116, its assert absent
+            ' upstream). A signed, matured spend could still
+            ' drain the contract, so the leg fails closed
+            ' (ABA-22 rung b); the kept REQUIREs bound nothing.
+            REJECT "unlock payment cannot be verified"
+        CASE PauseResumeSubscription
+            ' The model owner pauses or resumes the subscription
+            ' (contract.py:118-175); only the signature gate is
+            ' expressible -- the pause bool is a redeemer
+            ' payload, and the pause/resume datum transition,
+            ' its output-datum equality and the unchanged
+            ' balance are not (see the provenance notes).
+            REQUIRE SubscriptionState.ModelOwnerPubKeyHash IN Ctx.Signers
+            REJECT "pause resume cannot be verified"
+        CASE ELSE
+            ' The source rejects every other redeemer
+            ' ("Invalid Redeemer", contract.py:178-179).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

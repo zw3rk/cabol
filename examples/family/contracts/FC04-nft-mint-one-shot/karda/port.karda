@@ -1,0 +1,27 @@
+/ FC04 one-shot NFT mint — locked rewrite (lane 90 r2 item 4).
+/
+/ Authority TxOutRef (64x'1' hex, index 0) must occur exactly once among
+/ inputs. Under the Minting ScriptInfo current policy, exactly one
+/ asset row must be minted with quantity 1. Unrelated policies are
+/ ignored by the masked-quantity leg; an extra zero-quantity token
+/ under the current policy rejects. Inputs and mint rows walk in
+/ ledger order (walk-order invariant, so the where mask aligns on
+/ multi-row mints).
+imports:`PlutusV3;
+p:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  by_txid: ctx`tx[`inputs;`txid] = "1111111111111111111111111111111111111111111111111111111111111111";
+  by_index: ctx`tx[`inputs;`index] = 0;
+  authority_matches: by_txid & by_index;
+  authority_once: (+/ int[authority_matches]) = 1;
+  under_current: ctx`tx[`mint;`policy] = m`currencySymbol;
+  current_asset_count: (+/ int[under_current]) = 1;
+  selected_qty: ctx`tx[`mint;`quantity] where under_current;
+  current_quantity: +/ selected_qty;
+  mint_exactly_one: current_asset_count & (current_quantity = 1);
+  ok: authority_once & mint_exactly_one;
+  require["one-shot mint"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

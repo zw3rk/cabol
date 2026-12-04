@@ -1,0 +1,115 @@
+# CABOL agent instructions
+
+Shared defaults: ~/.config/ai/AGENTS.md. AGENTS.md points to this file.
+The user approved this Build/Harden policy on 2026-10-12.
+
+## Execution policy
+
+- Default to BUILD: get the requested behavior running through a real public
+  route. Use the optional iterate-fast skill when useful.
+- For BUILD, this policy replaces older controller/frontend prohibitions,
+  mandatory GLM/ZCode offloads, provider ladders, per-artifact red approval,
+  per-commit full suites, review clocks, and frozen workflow/receipt ceremonies.
+  Goal files retain technical outcomes and explicit semantic requirements.
+- The active author may edit any task-relevant frontend, substrate, tests, or
+  examples authorized by the user. Give concurrent writers isolated task
+  worktrees and clear ownership; never share one writable checkout.
+- Delegate coherent batches and keep authors through fixes. Use the available
+  session model unless the current task names a provider. Record actual reviewer
+  identity; never silently substitute for an explicitly requested reviewer.
+- Prove one authentic end-to-end contract through a shared seam before
+  multiplying it across languages or corpus cells. Preserve language idioms and
+  the user's selected syntax.
+- Run focused checks for changed behavior. Use broad checks once on an integrated
+  batch when warranted; reuse unchanged evidence. Report/comment-only fixes do
+  not reopen executable qualification.
+- Repair fixture metadata, mocks, selectors, build setup and cleanup directly
+  when expected behavior is preserved. Never weaken semantic, rejection,
+  timeout, or cleanup assertions to hide a defect.
+- Put unrelated findings in the existing backlog. Do not invent a new census,
+  ledger, approval packet, or workflow to finish a bounded feature.
+- HARDEN starts on an explicit audit, release, proof-qualification, or readiness
+  task. Freeze agreed behavior then, independently review consequential compiler,
+  contract and security behavior, and run the full relevant integrated gates.
+  Existing sealed evidence remains historical and truthful.
+- Ask before changing a user-selected public language contract unless the task
+  authorizes that change. Private refactors need no separate approval. Do not
+  push, publish, or deploy without authorization.
+
+## Compiler and language invariants
+
+- CABOL is Cardano Business Oriented Language: follow COBOL in spirit and compile
+  to UPLC. The OCaml pipeline is source → parser/AST → CPS → compile_from_cps →
+  UPLC with uplc.map. Preserve the single lowering path and backend diagnostics.
+- Produce precise, actionable parser/compiler errors with source locations.
+  Keep the source map consistent with generated UPLC.
+- Expose applicable UPLC builtins through the language. Use established
+  libraries for cryptography instead of inventing incompatible semantics.
+- Preserve Plutus V3 SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, and
+  PROPOSING semantics, including purpose-specific ScriptInfo and rejection rules.
+- Preserve shipped map lookup/iteration, Constr matching/Data destructuring,
+  and signature/BLS builtin semantics when changing their paths.
+- Check consequential behavior at value level through authentic production
+  seams. Source-text matches, synthetic dictionaries, reconstructed outputs,
+  stale artifacts, and setup failures do not establish runtime correctness.
+- Keep accept/reject behavior distinct from corpus status. HOLD can mean an
+  unchanged rejection; a recorded gap is not shipped capability. Prepared
+  artifacts are not completed proofs.
+- Measure on-chain optimization in execution CPU/memory units with the relevant
+  evaluator/cost model. Compiler/tool latency is a separate metric. Follow the
+  shared measure-before-optimization policy and report comparable results.
+
+## Relevant context and commands
+
+Read only what the active slice needs:
+
+- USAGE.md and make help: invocations, flags, runtime paths, and targets.
+- lode/STATE.md: living feature/status snapshot; verify affected rows against
+  the tree. Dated snapshots and early implementation stages are historical.
+- lode/GAPS.md, lode/ROADMAP.md, lode/DEBT.md: relevant open work and backlog.
+- Latest applicable lode/SESSION-*.md: continuity for resumed work.
+- lode/ARCHITECTURE.md and lode/SUBSTRATE_OVERVIEW.md: shared boundaries and
+  substrate reuse; lode/language-family/: the active language contract.
+- lode/BLASTER_STATUS.{json,md}, lode/BLASTER_NEXT.md, and
+  lode/BLASTER_CORPUS_WRITEUP.md: proof/product claims and affected fixtures.
+- lode/critical-review/: original review evidence. Preserve external/Fable
+  architecture reviews verbatim here when they inform an actual decision.
+
+Prefer nix develop -c make <target>. Use the relevant lane target for focused
+checks. Full gates belong to an integrated assurance milestone, not every edit.
+Keep USAGE and existing status/handoff current when behavior or commands change;
+avoid duplicating per-commit history in status files.
+
+## Bounded builds and resource use
+
+- Serialize heavyweight builds/full campaign gates when the host is contended.
+  Use explicit small Dune job limits, normally -j 1, and sequential OUnit runners.
+  Independent edits and read-only work may continue in parallel.
+- Preserve interrupted/contended timings as inconclusive. Rerun the smallest
+  affected check when useful; never weaken assertions for scheduling.
+- Always bound lake/Lean commands with existing wrappers:
+  - BLASTER_LAKE_TIMEOUT_SECONDS=1200 scripts/run_blaster_manifest.sh <workdir>
+  - scripts/run_lake_timeout.sh 900 -- lake build CabolBlaster.Theorems
+  - scripts/run_lake_timeout.sh 600 -- lake env lean CabolBlaster/Foo.lean
+- Keep live progress with tee or line-buffered logs. Reassess a job with no
+  progress for about 10–15 minutes. Never signal unrelated user processes.
+
+## Contract review comments
+
+User comments from make review are task feedback. Read make review-comments or
+lode/contract-review/comments.jsonl; USAGE.md describes the fields.
+
+- Each CR-NNNN thread records the original commit/blob. If the file moved, read
+  that version with scripts/contract_review/contract_review.py original CR-NNNN.
+- Reply when acting on an authorized comment:
+  python3 scripts/contract_review/contract_review.py reply CR-NNNN --by claude
+  --body "<text>".
+- Cite CR-NNNN in the addressing commit and close the thread:
+  python3 scripts/contract_review/contract_review.py resolve CR-NNNN
+  --note "<commit or decision>". Never delete a comment.
+- For an orphaned quote, read the original and ask if its meaning stays unclear.
+  Comments do not authorize unrelated changes to semantic requirements or
+  protected evidence.
+
+Use the configured user identity without agent attribution in commits, PRs, or
+changelogs. Preserve existing work and review provenance.

@@ -1,0 +1,82 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. LINEAR-VESTING.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Linear vesting with cliff — releases TOTAL-AMOUNT to the
+      * beneficiary in proportion to elapsed time:
+      *
+      *   - Before CLIFF-TIME: nothing unlocks.
+      *   - Between CLIFF-TIME and END-TIME:
+      *       unlocked = TOTAL * (now - CLIFF) / (END - CLIFF)
+      *   - After END-TIME: TOTAL is fully unlocked.
+      *
+      * Uses the [tx-valid-from] CALL primitive to read the
+      * transaction validity range's lower bound as an integer
+      * (asserting Finite at the wallet/tx layer). Continuing-
+      * output checks for residual locked funds are out of scope
+      * here; a production contract would also assert any
+      * non-zero remainder is paid back to the script address.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-NOW             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ELAPSED         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DURATION        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-UNLOCKED        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER             PIC X(1).
+      *
+       05 VESTING-REDEEMER.
+          10 WITHDRAW-AMOUNT    PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 VESTING-DATUM.
+          15 BENEFICIARY-PKH    PIC X(28).
+          15 TOTAL-AMOUNT       PIC S9(18) USAGE COMP-5.
+          15 CLIFF-TIME         PIC S9(18) USAGE COMP-5.
+          15 END-TIME           PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-LINEAR-WITHDRAWAL.
+      *
+      *    Beneficiary must sign.
+           VALIDATE SIGNATURE OF BENEFICIARY-PKH.
+      *
+      *    Read tx-valid-from as the canonical "now".
+           CALL "tx-valid-from" RETURNING WS-NOW.
+      *
+      *    No unlock before the cliff.
+           IF WS-NOW < CLIFF-TIME
+              REJECT BECAUSE "Cliff period not yet reached"
+           END-IF.
+      *
+      *    Past END: full unlock. Otherwise linear interpolation.
+           IF WS-NOW >= END-TIME
+              MOVE TOTAL-AMOUNT TO WS-UNLOCKED
+           ELSE
+              COMPUTE WS-ELAPSED  = WS-NOW   - CLIFF-TIME
+              COMPUTE WS-DURATION = END-TIME - CLIFF-TIME
+              COMPUTE WS-UNLOCKED =
+                 TOTAL-AMOUNT * WS-ELAPSED / WS-DURATION
+           END-IF.
+      *
+      *    Requested withdrawal must not exceed unlocked.
+           IF WITHDRAW-AMOUNT > WS-UNLOCKED
+              REJECT BECAUSE "Withdrawal exceeds unlocked amount"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT LINEAR-VESTING.

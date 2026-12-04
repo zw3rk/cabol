@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-117-vesting-permissioned-oracle.log
+unit: CU-117-vesting-permissioned-oracle  corpus-row: CC-0117
+oracle: {"blob_sha": "386cd36a6db08f05fc2b7c74449360e288ce90c5", "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce", "note": "spend Claim/Refund (contract.py:56-93); Claim needs the beneficiary signature, the whole validity range at/after the deadline, a fee output, and an oracle ref input (contract.py:56-91); Refund needs the source signature alone (contract.py:92-93); datum is the six-field VestingParams in source order (contract.py:17-22; karda header); converted form refuses instead of shipping the reject-all vesting", "path": "vesting_oracle_fee/vesting/contract.py", "repo": "cardano-apexpool/opshin-smart-contract-examples", "sha256": "d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 106, column 5-line 106, column 29: unknown function `VestingClaimFeeAndOracle`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 106, column 5-line 106, column 29: unknown function `VestingClaimFeeAndOracle`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

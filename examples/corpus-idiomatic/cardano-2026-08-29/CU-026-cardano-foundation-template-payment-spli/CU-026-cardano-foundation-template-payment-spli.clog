@@ -1,0 +1,119 @@
+% unit-id: CU-026-cardano-foundation-template-payment-spli
+% corpus-row: CC-0026
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala
+% source-sha256: 78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-026-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Payment splitter, naive Scalus variant (source PaymentSplitterValidator.scala,
+% NaivePaymentSplitterValidator.spend, source lines 36-45): a Plutus V3
+% spending validator parameterized by payeesData, a Data-encoded list of
+% payment key hashes decoded to pub-key credentials (source lines 47-49).
+% A payout transaction is funded by exactly one payee-owned input (the
+% "fee payer") plus the contract's own UTxOs, and distributes the contract
+% lovelace equally over the payee list.
+%
+% Policy legs (source line refs):
+% (a) Input classification fold (source lines 56-73): every input is
+%     either (i) a payee-owned UTxO - allowed only once, it is the fee
+%     payer; a second one fails "Already found a fee payer" (source lines
+%     59-62); (ii) a contract-owned UTxO, its credential equal to the
+%     script's own input credential (source lines 51-52, 63), which must
+%     hold lovelace only ("Contract input must contain only ADA", source
+%     lines 67-70) and adds its lovelace to sumContractInputs (source line
+%     71); or (iii) rejected ("Input not from the contract or payer",
+%     source line 72).
+% (b) The fee payer must exist ("Fee payer not found in inputs", source
+%     lines 75-77).
+% (c) Output fold (source lines 79-92): every output address must be a
+%     pub-key credential ("Output to script is not allowed", source lines
+%     85-87); lovelace totals accumulate per output payee (source lines
+%     84, 88-91) and in sumOutput.
+% (d) Payee-set checks (source lines 94-107): every distinct output payee
+%     is in the parameterized payee list ("Output must be to a payee",
+%     source line 98); the fee payer's output total is their change
+%     (source lines 99-100); every other payee's total equals one common
+%     split ("Payee must receive exact split", source line 105).
+% (e) All payees paid: payees.length === nPayed ("Not all payees were
+%     paid", source line 109).
+% (f) Split arms (source lines 110-126): a single payee (optSplit None)
+%     passes with no further constraint; otherwise split must be the
+%     floor division of the contract inputs over the payee count -
+%     reminder = sumContractInputs - (sumOutput - payeeSumWithChange +
+%     split) with 0 <= reminder < nPayed ("value to be payed to payees is
+%     too low", source lines 113-119; rationale comment source lines
+%     120-126).
+%
+% Every leg is inexpressible on the locked surface (CLG-15, never
+% silenced). (a), (b) and the sumContractInputs term of (f) read
+% transaction inputs: no attested relation reads inputs at all - the
+% repo-wide census is locked tx_signer/2 and tx_validity_start/2 plus
+% pre-lock tx_signatory/1, tx_output/2, tx_redeemer_constr/1,
+% tx_redeemer_message/1, tx_validity_lower/1, tx_validity_strict_after/1
+% and sha256_eq/2 - and the lovelace-only value inspection
+% (withoutLovelace.isZero) has no value form. (c)-(e) need the payee
+% set, a universal over output credentials, per-payee aggregation and a
+% cross-payee all-equal test: the parameter has no locked construct
+% (CLG-19.3), negation and universals have no locked form, and sum/3
+% over tx_output/2 is attested only on the pre-lock surface (CLG-11
+% caveat, pending-route). (f) needs arithmetic construction over
+% computed aggregates - only ground comparisons are attested (CLG-07) -
+% and depends on the gapped sumContractInputs.
+%
+% Posture (CLG-17(b), fail-closed reject-all): the whole policy is
+% inexpressible, and an unconstrained spending shell would accept
+% exactly the skims the closed-set and equal-split rules exist to
+% prevent, so the exported entry split_payment/1 carries NO satisfying
+% clause: zero solutions reject every admissible context (LD-D1: no
+% solution rejects; semidet holds trivially). Net acceptance relation:
+% strictly STRONGER than the source - every spend the source
+% conditionally accepts is rejected here, and nothing the source rejects
+% is accepted. The sibling CU-025 unit (same template's aiken variant)
+% is likewise fail-closed.
+%
+% Parameter treatment (CLG-19.3): payeesData has no validator-parameter
+% construct. Datum relocation is declined: it would tighten the source's
+% accept-any-datum handling and a variable-length payee list has no
+% datum field form (CLG-15). No deployment relation is declared: every
+% policy consumer of the parameter is gapped, so it has no call site
+% (CU-019 factory_marker_policy treatment), and this source file
+% instantiates no concrete payees - no hex literal is fabricated.
+%
+% Datum and redeemer are declared but never consulted (datum:
+% Option[Data], source line 41; redeemer, source line 42; neither is
+% read in the body): both Nothing and Some datums pass in the source, so
+% neither gates this artifact and no head pattern is added. The source
+% declares no datum schema at all (untyped Option[Data]), so unlike
+% sibling CU-025 (whose aiken source declares a typed one-field Datum)
+% NO datum module is imported - importing one would fabricate a schema
+% this source does not have. The source demands no signature, deadline,
+% or time fence, so tx_signer/2 is never called and NO traversal_bound/2
+% is declared - an unused bound is a located error (LD-D2).
+%
+% Purpose: spend is the only purpose method of this validator; any other
+% purpose never reaches this body in the source. Here every purpose,
+% spending included, rejects by the clauseless entry (the net relation
+% above). The source's fail(...) diagnostic strings have no on-chain
+% counterpart; in both source and translation the failing check rejects.
+%
+% This locked-form artifact is accepted-pending-route (A6): today's
+% dune exec cardalog -- check route still speaks the pre-lock surface
+% (CLG-15 schema-module row); the controller verifies the route.
+
+:- module(cu026_cardano_foundation_template_payment_spli, [split_payment/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(split_payment/1).
+
+% No clause is given for split_payment/1 (CLG-17(b) reject-all): all six
+% legs (a)-(f) of the source's acceptance condition are inexpressible,
+% and an unconstrained spending clause would accept any spend on this
+% script. With zero clauses the entry has no solution for any context,
+% so every spend rejects (LD-D1: no solution rejects).

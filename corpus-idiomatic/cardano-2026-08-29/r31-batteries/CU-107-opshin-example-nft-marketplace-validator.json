@@ -1,0 +1,16 @@
+{
+ "unit": "CU-107-opshin-example-nft-marketplace-validator",
+ "corpus_row": "CC-0107",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.karda",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/nft_marketplace_validator.py",
+  "note": "Cancel admits a spend iff the cancel key signs (:43-45); Buy needs seller paid the exact price with spent-outref inline datum (:14-26,:42); converted form refuses instead of shipping the guard-free Buy path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .HasValidPayment.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open payment path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

@@ -1,0 +1,265 @@
+/ unit-id: CU-062-payment-subscription
+/ corpus-row: CC-0062
+/ source-repo: Anastasia-Labs/payment-subscription
+/ source-commit: b3bbba982d20610189c58cdddd39ef6e3554ee47
+/ source-path: validators/payment-multi-validator.ak
+/ source-sha256: af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15
+/ license: Apache-2.0
+/ purpose: minting and spending (dual-purpose validator; both endpoints authored in the source file)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0062-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ every path below is guard-free on the source's spent-reference,
+/ continuation-datum, value-delta, mint, and credential checks
+/ (Extend datum advance, MerchantWithdraw installment accounting,
+/ Unsubscribe penalty/burn, SubscriberWithdraw burns), so the pre-gap
+/ form REJECTED source-shaped Unsubscribe spends the source ACCEPTS
+/ (value-proven: r34 battery CU-062.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no input, reference-input, output, value, mint, or credential
+/ traversal; no list folds), so the unit refuses instead of shipping:
+/ the honest guard below spells the source Extend check, but the
+/ operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-062-payment-subscription.prefail (gap proof vs the pre-gap form) and CU-062-payment-subscription.json (refusal, CLAIM-VERIFIED).
+
+
+/ License caveat (W7 law): the corpus license record for this repository is
+/ empty (.corpus-provenance.json carries license_files: [] and the pinned
+/ snapshot holds no license file); Apache-2.0 is recorded exactly as the user
+/ license ruling states (row CC-0062 promoted 2026-09-23,
+/ W7-makeup-selection.md:44) -- the corpus stayed read-only (read/hash only).
+
+/ Payment subscription (Anastasia Labs payment-subscription, the payment
+/ multi-validator), translated onto the locked Karda surface (locked FC01
+/ fixture layer: slash comments and q-shaped bindings). The source is ONE
+/ parameterized Aiken validator payment(service_policy_id, account_policy_id)
+/ (payment-multi-validator.ak:13) serving two purposes from one script hash
+/ under else(_) { fail } (payment-multi-validator.ak:146-148): a mint
+/ endpoint (payment-multi-validator.ak:14-46) and a spend endpoint
+/ (payment-multi-validator.ak:48-144). Both endpoints delegate their bodies
+/ to lib/payment-subscription/payment-multi-validator/validation.ak and
+/ payment-multi-validator/utils.ak of the same pinned tree (cited as sibling
+/ facts only, off-surface, like the CU-083/CU-095 helper citations); the
+/ datum and redeemer types live in lib/payment-subscription/common/types.ak,
+/ the CIP-68 token-name conversion in lib/payment-subscription/common/
+/ utils.ak. The sibling account and service multi-validators and the test
+/ modules are outside the pinned source path and are not translated.
+/
+/ MINT ENDPOINT (no entry stated): the locked surface sanctions only the
+/ spendingValidator combinator (its frozen extension list is exactly module,
+/ imports:, constrType, cast, spendingValidator, exportValidator); no
+/ minting combinator exists to state this purpose, and registering a
+/ spendingValidator would swap it, so no entry is stated for the mint
+/ endpoint and nothing is exported for it -- the recorded
+/ CU-084/CU-201/CU-095 disposition for minting-endpoint logic. The mint
+/ redeemer is the two-constructor MintPayment enum -- InitSubscripton
+/ {service_ref_input_index; subscriber_input_index; payment_output_index}
+/ (types.ak:56-61, the source's own spelling of the constructor) and
+/ TerminateSubscription (types.ak:62) -- so the endpoint is itself in-policy
+/ constructor dispatch (KRD-15(4)). Every leg below is kept as its contract,
+/ not as code, and no weaker surrogate is written in its place:
+/
+/ InitSubscripton -> validate_initial_subscription (validation.ak:96-211):
+/ (1) the subscriber input at the redeemer-carried subscriber_input_index
+/     carries exactly 1 of (account_policy_id, the CIP-68 user token name
+/     convert_ref_tn_to_user of the payment datum's
+/     subscriber_reference_tokenname -- common/utils.ak:4-18, the "222"
+/     user prefix concatenated before the reference name minus its prefix
+/     bytes) (validation.ak:109-110, 130-139);
+/ (2) the payment output at payment_output_index pays this script's own
+/     credential with an inline Payment datum (validation.ak:112-118,
+/     148-149);
+/ (3) the service reference input at service_ref_input_index carries an
+/     inline ServiceDatum holding exactly 1 of (service_policy_id, the
+/     payment datum's service_reference_tokenname) (validation.ak:120-128,
+/     141-146);
+/ (4) the payment datum matches the service
+/     (payment-multi-validator/utils.ak:4-42): subscription_start >=
+/     tx_time_upperbound(validity_range) (validation.ak:150, 24-27),
+/     subscription_end - subscription_start == num_intervals *
+/     interval_length, original_subscription_end == subscription_end, and
+/     the installments fold -- each claimable_at equal to the running end
+/     and each claimable_amount equal to service_fee, stepping back
+/     interval_length -- lands on subscription_start (utils.ak:17-35);
+/ (5) the payment output value folds under check_correct /
+/     check_correct_tell (validation.ak:34-48) to exactly the fee asset
+/     worth num_intervals * service_fee, one (own_policy, "subscription")
+/     token, and ada -- any other policy rejects -- counting 2 policies
+/     when the fee is ada and 3 otherwise (validation.ak:158-197);
+/ (6) the mint under own_policy is exactly [("subscription", 1)]
+/     (validation.ak:199-200). The token-name constant is
+/     payment_tokenname = "subscription" (validation.ak:22).
+/
+/ TerminateSubscription -> validate_terminate_subscription
+/ (validation.ak:214-220): the mint under own_policy is exactly
+/ [("subscription", -1)] -- the payment token burns.
+/
+/ Mint-side capability gaps (recorded, never silenced): the minting purpose
+/ itself (KRD-15(2)); the mint-value view and the ledger-supplied own_policy
+/ (KRD-15(6)); the inputs, reference_inputs and outputs views, positional
+/ list.at under expect, and quantity_of value inspection (KRD-15(5));
+/ another utxo's inline datum (KRD-15(3), KRD-15(5)); the Script(own_policy)
+/ credential construction and credential equality (KRD-15(5));
+/ tx_time_upperbound -- only the effective finite LOWER bound
+/ tx[`validity;`from] is a documented checked view (KRD-15(6); the CU-149
+/ upper-bound finding); the "subscription" byte-array literal and the CIP-68
+/ prefix concatenation/drop byte forms (KRD-12, KRD-15(1)); and the mint
+/ redeemer dispatch (KRD-15(4)).
+/
+/ SPEND ENDPOINT (registered, fail-closed): the spendingValidator combinator
+/ owns the spending purpose (stated at the call site), the raw ABI, and the
+/ required-Just decode of the spent datum -- the source's
+/ expect Some(datum) = datum_option (payment-multi-validator.ak:54) makes
+/ the combinator's required-Just datum match the source, and the source's
+/ non-spend else(_) { fail } is the same boundary's purpose pinning (the
+/ CU-094 reading). The spend redeemer is the four-constructor SpendPayment
+/ enum (types.ak:65-90) and the locked policy receives no redeemer
+/ (KRD-15(4), KRD-15(6)); the spent datum is the two-constructor
+/ PaymentValidatorDatum sum (types.ak:51-54) and the policy receives a
+/ decoded record with no constructor dispatch (KRD-15(4)). One body would
+/ serve all four inputs, and a redeemer-blind policy is sound only if it
+/ holds for every redeemer the transaction could carry (the CU-142/CU-149
+/ rule). The arms contradict outright: Unsubscribe-without-penalty and
+/ SubscriberWithdraw require the payment token burned (mint quantity -1)
+/ while Extend requires it relocked on the continuation output with
+/ quantity 1 (validation.ak:66-72); MerchantWithdraw requires the fee value
+/ to fall by at most the withdrawn installments' sum (validation.ak:435-436)
+/ while Extend requires it to rise by at least
+/ additional_intervals * service_fee (utils.ak:51, 76-77); and the time
+/ fences are arm-specific -- none for Extend or SubscriberWithdraw, strict
+/ claimable_at < lower bound per withdrawn installment for MerchantWithdraw
+/ (validation.ak:424-434), inclusive original_subscription_end <= lower
+/ bound only as the Unsubscribe branch selector (validation.ak:551-553).
+/ The shared prelude legs are all traversal: the spent-output reference
+/ equality against the input at a redeemer-carried index -- a reference the
+/ combinator itself ignores (authority LD-K3, the ignored output reference)
+/ -- the spent input's Script(own_policy) credential equality, the
+/ quantity-1 payment token on the spent input, and the service reference
+/ input's token count and inline ServiceDatum.
+/
+/ No leg of any arm is expressible, and no surrogate is rendered (the CU-094
+/ no-surrogate law). One datum-carried comparison would spell --
+/ Unsubscribe's original_subscription_end <= tx[`validity;`from]
+/ (validation.ak:551-553), a POSIXTime datum field against the documented
+/ lower-bound view -- but it selects which check-set applies under one
+/ redeemer; stated unconditionally it would veto early penalty-unsubscribes
+/ the source admits and every other arm's early spends, stating a rule no
+/ arm makes; it is recorded, not rendered.
+/
+/ Posture (KRD-17(b)): fail closed.
+/
+/ Net acceptance relation against the source: on the spending purpose,
+/ strictly stronger -- the registered entry rejects every transaction; it
+/ accepts nothing the source accepts and nothing it rejects. On the minting
+/ purpose, no entry is stated, so there is no acceptance domain to compare;
+/ the purpose is unrepresentable on this surface, and that absence is the
+/ recorded gap, not a policy weakening or strengthening (the CU-095
+/ wording).
+/
+/ Datum module: PaymentValidatorDatumV1 (the locked module form, resolved
+/ from the installed module set like the fixture's VestingDatumV1; named for
+/ the source's datum type) declares PaymentValidatorDatum as constrType tag
+/ 0 with the Payment variant's payload (types.ak:37-44), the variant all
+/ four spend arms destructure: service_reference_tokenname and
+/ subscriber_reference_tokenname of byte-array types, installments as a
+/ list of Installment{claimable_at; claimable_amount} records
+/ (types.ak:32-35), and subscription_start, subscription_end and
+/ original_subscription_end of POSIXTime (the attested arbitrary-precision
+/ integer). Only PubKeyHash and POSIXTime field spellings are attested on
+/ the locked contract, so the module record owns the byte-array,
+/ bare-integer and list-of-records spellings and the gaps are recorded (the
+/ CU-094 module convention). The module likewise owns the source's two-way
+/ Payment/Penalty tag distinction (declaration order, types.ak:51-54),
+/ whose constructors carry different payloads and have no single-tag
+/ constrType spelling, and the policy reads no datum field (the
+/ CU-142/CU-149 precedent). A spend here additionally requires the declared
+/ constructor-wrapped record where the source's datum was a
+/ two-constructor sum -- a recorded deviation forced by the module
+/ boundary, not the body's (the CU-142 wording).
+/
+/ Validator parameters: service_policy_id and account_policy_id
+/ (payment-multi-validator.ak:13, ByteArray policy ids) fix which service
+/ and account collections this payment script serves and parameterize the
+/ script hash; the mint endpoint receives the script's own policy id from
+/ the ledger (payment-multi-validator.ak:14) and the spend endpoint
+/ recovers it from the spent input's credential (validation.ak:243, 339,
+/ 522, 653). The locked combinator takes none (KRD-19(3)): the two
+/ parameters have no locked construct, relocating them into the datum would
+/ reshape the source's PaymentValidatorDatum, which carries no policy ids,
+/ and buy no enforceable check (no leg reading them is expressible here),
+/ and no placeholder byte-array literal exists (KRD-12); they stay
+/ documentation-only contract parameters -- a recorded instance and
+/ trust-model gap, not relocated and not left unresolved symbols (the
+/ CU-149 disposition).
+/
+/ The pinned repository also ships the off-chain drivers and test modules;
+/ the locked surface expresses on-chain validators only, so the on-chain
+/ validator subset above is what is translated.
+/
+/ Locked-form artifact: accepted-pending-route per A6 (the locked fixture
+/ itself fails the campaign-base check route; style-guide verification
+/ note 2026-09-22); the controller verifies the route at the integration
+/ gate.
+
+imports:`PlutusV3`PaymentValidatorDatumV1;
+
+/ Pure business logic receives checked TxInfo and PaymentValidatorDatum
+/ values. Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits nothing.
+paymentLogic:{[tx;datum]
+  / Extend (validation.ak:223-312): the spent reference equals the input at
+  / the redeemer's payment_input_index; the spent and continuation outputs
+  / sit on this script's credential; the service reference input carries
+  / the service token and an active ServiceDatum; the continuation Payment
+  / datum equals the old one with subscription_end advanced by
+  / additional_intervals * interval_length and the new installments fold
+  / matching; the fee value rises by at least additional_intervals *
+  / service_fee. A Penalty spent datum rejects (validation.ak:310).
+  / MerchantWithdraw (validation.ak:315-480): spent-reference and
+  / credential identity; quantity-1 payment token on the spent input;
+  / service token and active service; the merchant input carries the
+  / service owner's user token; the continuation Payment datum equals the
+  / old one minus the withdrawn installments; every withdrawn installment
+  / is claimable strictly before the tx's lower time bound; the fee value
+  / falls by at most their sum. The Penalty arm instead burns: mint
+  / quantity -1 of the payment token under the own policy
+  / (validation.ak:451-478).
+  / Unsubscribe (validation.ak:483-604): spent-reference and credential
+  / identity; the subscriber input carries the user token; quantity-1
+  / payment token; service token and penalty-fee fields. Past
+  / original_subscription_end (inclusive) or an inactive service: burn
+  / exactly [("subscription", -1)] under the own policy
+  / (validation.ak:555-567). Otherwise pay the penalty: a continuation
+  / output at this script's credential carrying a Penalty datum of the
+  / service and subscriber token names and at least penalty_fee of the
+  / penalty asset (validation.ak:568-599). A Penalty spent datum rejects
+  / (validation.ak:602).
+  / SubscriberWithdraw (validation.ak:607-686): spent-reference and
+  / credential identity with the token names read from either datum
+  / variant; subscriber user token; quantity-1 payment token; service
+  / token; the service is inactive; the payment token burns (mint quantity
+  / -1).
+  / Redeemer dispatch, the redeemer-carried indexes and counts, the input,
+  / reference-input, output, value, mint, credential, and other-datum
+  / views, the own policy identity, list folds over installments, the
+  / byte-array token-name literals, and the upper-bound time view are all
+  / outside the sanctioned surface -- fail closed.
+  require["extend advances subscription end (recorded gap: no output/reference-input traversal)";
+    PaymentExtendAdvancesSubscription[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence, and
+/ datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  PaymentValidatorDatumV1.PaymentValidatorDatum;
+  paymentLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,86 @@
+(** Family CU-203 NFT multisig: the Helios "minting nft" policy embedded in
+    the nft-multisig dApp page (pages/index.tsx:168-196), the row's only
+    on-chain artifact. Purpose stays minting; it is never swapped. The
+    policy admits a transaction iff (source trace "NFT1: ") tx.minted equals
+    exactly one unit of AssetClass(current minting policy, utf8(name)),
+    ("NFT2: ") some consumed input's output id is the pinned
+    TxOutputId(TxId(TX_ID), utxoIdx), and ("NFT3: "-"NFT5: ") the
+    transaction is signed by all three of BUYER, SELLER and ADMIN — a
+    3-of-3 conjunction, not a threshold, so the FC03 CountUnique idiom is
+    not used and each signer gets its own require line. The policy never
+    inspects the redeemer (the driver always sends ConstrData(0, [])), so
+    no redeemer declaration or dispatch is emitted and acceptance is
+    identical for every redeemer value. Translation maps NFT1 to
+    Context.Tx.MintsExactlyOne() (the CU-201 convention): the minted asset
+    identity — token name and own policy id — has no expressible form on
+    this locked surface (PAS-15(12) Value operations; PAS-11 forbids
+    invented mint accessors such as Context.OwnPolicyId or value
+    construction/comparison), so exactly-one-token is the expressible
+    subset and the gap is recorded, not silenced. NFT2 maps to
+    Context.Tx.AuthoritySpent(txid, index). TX_ID, utxoIdx, BUYER and
+    SELLER are runtime values the dApp injects per mint (the wallet-picked
+    UTXO's txid and index, and pub key hashes of two bech32 addresses,
+    index.tsx:142-144,170-174) with no literal anywhere in the source;
+    datum relocation is unavailable under minting, so per PAS-21(3) the
+    inline 64-zero txid literal, the index 0, and the buyer/seller consts
+    below are instantiation placeholders, not values taken from the source
+    — instantiated per mint with the driver's values they reproduce the
+    source guards' shape. ADMIN is a source literal
+    (index.tsx:144) and is preserved verbatim. The dApp layers around the
+    policy (wallet connect and signing UI, min-Ada 2000000 output
+    construction, CIP-721 metadata label 721, collateral picking, the
+    buyer/seller/back-end signing flow) are off-chain transaction plumbing
+    with no on-chain content and no PasCard form; none is translated and
+    none is fabricated. Net acceptance relation: as written, at the
+    placeholder instantiation, this artifact accepts nothing — a strict
+    subset of the source (stronger, vacuously); instantiated per mint with
+    the driver's values it is strictly weaker than the source (a proper
+    superset) on exactly one leg — MintsExactlyOne does not pin the minted
+    asset class, so a single-token mint of another name under the same
+    policy also passes — and matches the source on the pinned input and
+    the three signer legs.
+
+    unit-id: CU-203-nft-multisig
+    corpus-row: CC-0203
+    source-repo: lley154/helios-examples
+    source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+    source-path: nft-multisig/pages/index.tsx
+    source-sha256: a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758
+    license: MIT
+    purpose: minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0203-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+*)
+program NftMultisig;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  buyer: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+  seller: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+  admin: PaymentKeyHash =
+    PaymentKeyHash('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682');
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
+  require(SignedBy(ctx.TxInfo, buyer));
+  require(SignedBy(ctx.TxInfo, seller));
+  require(SignedBy(ctx.TxInfo, admin));
+  accept;
+end.

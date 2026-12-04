@@ -1,0 +1,16 @@
+{
+ "unit": "CU-154-plutus-apps-use-case-vesting",
+ "corpus_row": "CC-0154",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.karda",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs",
+  "note": "standing refusal at check/compile; the artifact reads datum field `owner`, but VestingDatum declares no such field (karda :108)"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal, no overlay change; no artifact ships",
+ "refusal_re": "KARD-E2826.*unknown datum key `owner`"
+}

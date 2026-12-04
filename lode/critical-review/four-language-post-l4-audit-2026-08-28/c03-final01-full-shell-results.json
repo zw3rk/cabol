@@ -1,0 +1,42 @@
+[
+  {
+    "head": "25ffc22723715f003a73d6d9fb0b64dc4a07c0a6",
+    "command": [
+      "timeout",
+      "--kill-after=30s",
+      "900s",
+      "make",
+      "GLM_TEST_BASH=bash",
+      "test-glm-four-launchers"
+    ],
+    "env": {
+      "GLM_TEST_KEEP_WORKDIR": "1",
+      "GLM_TEST_TRACE_PHASES": "1"
+    },
+    "started_at": "2026-09-08T02:37:26.619684+00:00",
+    "elapsed": 118.62829766701907,
+    "exit": 0,
+    "log": "/private/tmp/cabol-completion-20260908/c03-final01-full-bash5.log",
+    "sha256": "b866cc555920867e55dbfcc73f5ccc7fc85b88a49b4e1fac6ea04a0a5e7525b2"
+  },
+  {
+    "head": "25ffc22723715f003a73d6d9fb0b64dc4a07c0a6",
+    "command": [
+      "timeout",
+      "--kill-after=30s",
+      "900s",
+      "make",
+      "GLM_TEST_BASH=/bin/bash",
+      "test-glm-four-launchers"
+    ],
+    "env": {
+      "GLM_TEST_KEEP_WORKDIR": "1",
+      "GLM_TEST_TRACE_PHASES": "1"
+    },
+    "started_at": "2026-09-08T02:39:25.250345+00:00",
+    "elapsed": 114.64951508399099,
+    "exit": 0,
+    "log": "/private/tmp/cabol-completion-20260908/c03-final01-full-bash3.log",
+    "sha256": "15aa64ad57bf470b888c411af345108f9a147cbb9c2fd02ad2a2de1eee508b68"
+  }
+]

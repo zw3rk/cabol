@@ -1,0 +1,133 @@
+/ unit-id: CU-013-cardano-foundation-template-decentralize
+/ corpus-row: CC-0013
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: decentralized-identity/onchain/aiken/validators/identity.ak
+/ source-sha256: 8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0013-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ RECORDED GAP (lane 90 r31 batch-07): ownership/delegate/value transition preserved  -- the owner-only TransferOwner/AddDelegate/RemoveDelegate conjuncts over the identity cell (ak:75-109),
+/ so the pre-gap form is recorded, not shipped (value-proven: r31 battery
+/ CU-013-cardano-foundation-template-decentralize.prefail, CLAIM-NOT-VERIFIED, default and -O1). The guard cannot
+/ be restored on the locked surface, so the unit refuses instead of
+/ shipping: the honest guard below spells the source check, but the
+/ operand is inexpressible, so `karda check` and `karda compile` (default
+/ and -O1) refuse with the located KARD-E2905 unknown-function diagnostic
+/ and no artifact is written. Battery refs: r34 battery CU-013-cardano-foundation-template-decentralize.prefail
+/ (gap proof vs the pre-gap form) and CU-013-cardano-foundation-template-decentralize.json (refusal,
+/ CLAIM-VERIFIED).
+
+/ Self-sovereign identity UTxO (Cardano Foundation Aiken template,
+/ validator identity/spend). "Datum holds the owner pkh and a list of
+/ time-bounded delegates. Owner-only transitions: transfer ownership,
+/ add delegate, remove delegate. Value never moves -- the UTxO is
+/ purely a state cell" (:15-18). The datum is IdentityDatum with
+/ owner: VerificationKeyHash and delegates: List of Delegate, where
+/ Delegate carries key: VerificationKeyHash and expires: Int
+/ (:20-28); the redeemer is a three-way Action -- TransferOwner with
+/ new_owner, AddDelegate with delegate and expires, RemoveDelegate
+/ with delegate (:30-34). Off-chain callers use the UTxO as an
+/ address book / capability list.
+
+/ Source structure: the spend handler recovers the spent input via
+/ find_input on the spent output reference (:50) and re-decodes its
+/ own output datum with expect InlineDatum then expect IdentityDatum
+/ (:51-55) -- the same required-Just typed-datum boundary the locked
+/ combinator owns, so datum presence and datum type are faithful
+/ here, not a deviation. It filters the outputs to the spent input's
+/ own address, requires exactly one continuing UTxO ("duplicating
+/ the state cell would create two competing identities sharing the
+/ same address", :57-63), and decodes that output's inline datum as
+/ new_state: IdentityDatum (:63-68). owner_signed is
+/ key_signed(extra_signatories, owner) (:70).
+
+/ Every arm is a conjunct over new_state and the redeemer fields:
+/ TransferOwner -- owner signed, new_state.owner equals new_owner,
+/ delegates and value carry over unchanged (:75-82); AddDelegate --
+/ owner signed, owner unchanged, delegate absent before and present
+/ after, list length grows by exactly one, delegate is not the owner
+/ (no self-delegation), valid_before(validity_range, expires)
+/ refuses to anchor an already-expired delegate, value unchanged
+/ (:86-97); RemoveDelegate -- owner signed, owner unchanged,
+/ delegate present before and absent after, length shrinks by
+/ exactly one (one delegate per transaction), value unchanged
+/ (:100-109). The when-dispatch over Action (:72-110) is the whole
+/ policy.
+
+/ Mapping, and what is inexpressible (recorded, not silenced): the
+/ locked policy receives only the checked TxInfo and the decoded
+/ datum -- no redeemer reaches the policy (KRD-15(4)), so the
+/ three-way Action dispatch and its operands (new_owner, delegate,
+/ expires) are unreachable. The continuing-output filter, the
+/ exactly-one count, the continuing output's inline-datum decode,
+/ and the three input_value == output_value conservation legs are
+/ ledger traversal views outside the locked contract (KRD-15(5),
+/ KRD-15(6)). valid_before(validity_range, expires) (:94) is doubly
+/ unspelled: it consumes the redeemer's expires, and only the
+/ effective validity lower bound tx[`validity;`from] is a documented
+/ view (KRD-06) -- KRD-16 pins the helper's strict upper-bound
+/ reading, but neither operand has a sanctioned spelling here. The
+/ has_delegate membership and the length-delta legs compute over the
+/ new state, which no view exposes. The one leg with a locked
+/ spelling is owner_signed, spelled as membership over the complete
+/ signatory list (KRD-10) -- but alone it would accept any
+/ owner-signed spend carrying an arbitrary new_state, exactly the
+/ transitions all three arms exist to constrain, so keeping it as
+/ an accept path would be fail-open.
+
+/ Posture (KRD-17(b)): fail closed. The whole policy is a conjunct
+/ over inexpressible legs; no expressible subset admits a
+/ transaction without authorizing unverified state transitions
+/ (unconstrained ownership rotation, delegate-list rewrites, or
+/ value movement). The body admits nothing.
+/
+/ Net acceptance relation against the source: strictly stronger --
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts (owner-signed, well-formed owner-only transitions)
+/ and nothing it rejects.
+
+/ IdentityDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ IdentityDatum as constrType tag 0 with the fields owner of type
+/ PubKeyHash and delegates beside it. The source's delegates field
+/ is List of Delegate with key: VerificationKeyHash and expires:
+/ Int (:20-28) -- key hashes are 28-byte PubKeyHash values and
+/ expires carries the delegate's POSIX-millisecond expiry, but the
+/ locked constrType vocabulary attests scalar nominal field types
+/ (PubKeyHash, POSIXTime), so the list-of-records shape has no
+/ attested module spelling and the module owns that structure -- a
+/ recorded capability gap (KRD-14, KRD-15), not an invented type.
+/ Since the policy rejects every input, the datum type never
+/ changes an acceptance decision.
+
+/ The two mocktail tests (:116-202) and their cocktail/mocktail
+/ helpers are host-side Aiken test scaffolding with no
+/ locked-surface counterpart.
+
+imports:`PlutusV3`IdentityDatumV1;
+
+/ Pure business logic receives checked TxInfo and IdentityDatum
+/ values. Every source leg beyond the owner signature reads the
+/ redeemer or the continuing output -- both outside the policy's
+/ reach -- so the body admits nothing (KRD-17(b)).
+identityLogic:{[tx;datum]
+  require["recorded gap: ownership/delegate/value transition preserved (TransferOwner conjunct ak:75-82, delegate legs ak:86-109, value conservation) (inexpressible operand)";
+    IdentityTransitionPreserved[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the raw context decode including the
+/ spent output reference the source recovers via find_input.
+compiledValidator:PlutusV3.spendingValidator[
+  IdentityDatumV1.IdentityDatum;
+  identityLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

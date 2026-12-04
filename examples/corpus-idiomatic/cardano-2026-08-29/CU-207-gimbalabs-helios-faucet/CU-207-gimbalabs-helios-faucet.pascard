@@ -1,0 +1,101 @@
+(** Family CU-207 Gimbalabs Helios faucet: token-drip spending validator
+    (Gimbalabs PPBL-2024 Helios example, spending purpose). No artifact
+    ships (RECORDED GAP, lane 88 r27 batch E4; see below). The retired
+    pre-r27 route-register form (PAS-17 shell 4 (CU-084-exact)) declared
+    the redeemer unconstrained (redeemer _). The source datum is [withdrawalAmount: Int, faucetTokenName:
+    ByteArray]; the redeemer is the single constructor Withdraw
+    {senderPkh: PubKeyHash, accessTokenName: ByteArray}; two
+    empty-ByteArray consts (ACCESS_TOKEN_SYMBOL, FAUCET_TOKEN_SYMBOL —
+    Helios '#' is the empty byte string) hold deployment-placeholder
+    currency symbols. The retired form's expressed subset was the spending
+    purpose; and the withdrawalAmount field, typed Integer but unread (its
+    only uses are the value-accounting legs, cf. CU-041's unread owner
+    field). The current body declares no datum record, so no field exists
+    to be unread. Dropped
+    as recorded capability gaps, never silenced: the redeemer dispatch —
+    the surface's case form requires an action type declaring at least
+    two constructors and the source enum has exactly one (Withdraw), so
+    no >=2-constructor action type can be formed without fabricating ABI
+    (PAS-18, A7); SPV6 (the source's redeemer.switch whose
+    else => false is "SPV6: wrong redeemer", faucet.hl:59) is therefore
+    a dropped capability gap — the unconstrained redeemer accepts every
+    redeemer value and the surface admits no reject statement
+    (PAS-15(4)); the redeemer constructor payloads (PAS-15(3) — the
+    withdrawer-supplied senderPkh and accessTokenName can no longer bind
+    behavior); faucetTokenName (no ByteArray field type on this surface,
+    so the retired form's record ABI was one field where the source has
+    two, cf. CU-005's dropped ByteArray fields; the current body declares
+    no record, so no ABI relation exists); the two symbol consts (no
+    ByteArray or MintingPolicyHash const form; placeholders, and no
+    symbol value is fabricated); tx.outputs_locked_by(vHash) with its
+    length == 1 continuing-output check and
+    tx.outputs_sent_to(senderPkh) with length >= 1 (no output
+    enumeration, no own-validator output filter, no collection length,
+    PAS-15(6)/(8); the only evidenced recipient form,
+    ValuePaidToAtLeast, is a lovelace-at-least check, not a token-exact
+    output filter); ctx.get_current_input().value and the asset-class
+    .get() legs SPV1/SPV2/SPV3 (no current-input value read, no Value
+    or asset-class operations, PAS-15(12); no subtraction, and the '='
+    comparison form ships (CU-058 precedent) though the value operands
+    stay out of its reach - only >= evidenced over arithmetic operands
+    (PAS-15(11)); and the SPV4 inline-datum decode
+    plus datum equality (no inline-datum inspection or record equality
+    on this surface). The trace labels SPV1..SPV6 are dropped (no trace
+    or reject-with-message form; a failed require aborts silently). The
+    source has no signer or validity-interval constraint; none is
+    added. The retired form was therefore a bare accept: the whole source
+    policy sat below the expressive subset, so it failed open where the
+    source fails closed — a recorded deviation, not a silence (cf.
+    CU-084). Net acceptance relation of the current unit: nothing ships
+    (no artifact), so the only cost is liveness; the retired form was
+    unconditionally strictly weaker than the source — every
+    source-accepted transaction was accepted, and every transaction the
+    source rejects through SPV1..SPV6 was accepted too; review sets the
+    posture (PAS-19).
+
+    unit-id: CU-207-gimbalabs-helios-faucet
+    corpus-row: CC-0207
+    source-repo: gimbalabs/ppbl-2024-helios-examples
+    source-commit: 59037411336a80e8e48555a0b6173aa5ff55dddd
+    source-path: contracts/faucet.hl
+    source-sha256: aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-207-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged at port time (the r27 batch-E4 recorded-gap refusal
+    below supersedes it); BASE-vs-HEAD verdict battery pairs-2.json CU-207-gimbalabs-helios-faucet
+    (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch E4): the body is a bare accept: every transaction the source rejects via SPV1..SPV6 passes; Value-proven by r27
+    battery CU-207.prefail (CLAIM-NOT-VERIFIED: 3
+    accept-of-reject at default and -O1). The guard cannot be restored
+    on the locked surface, so the unit refuses instead of shipping it:
+    the honest guard(s) below spell the source check, but the operand
+    is inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery
+    refs: r27 battery CU-207.prefail (gap proof vs the current
+    form, CLAIM-NOT-VERIFIED) and CU-207.json (refusal, rows [],
+    CLAIM-VERIFIED).
+ *)
+program GimbalabsHeliosFaucet;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(WithdrawalConservesContractBalanceAndAccessToken(ctx.TxInfo));
+  accept
+end.

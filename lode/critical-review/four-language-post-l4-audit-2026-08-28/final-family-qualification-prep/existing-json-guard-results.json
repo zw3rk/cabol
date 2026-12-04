@@ -1,0 +1,29 @@
+[
+  {
+    "case": "{\"l4_facts\":1,\"l4_facts\":2}",
+    "expected_parse": false,
+    "actual_parse": false,
+    "pass": true,
+    "message": "PREP-DUPLICATE-KEY:l4_facts"
+  },
+  {
+    "case": "{\"l4_facts\":{\"x\":1,\"x\":2}}",
+    "expected_parse": false,
+    "actual_parse": false,
+    "pass": true,
+    "message": "PREP-DUPLICATE-KEY:x"
+  },
+  {
+    "case": "{\"x\":1,\"l4_facts\":{\"y\":2}}",
+    "expected_parse": true,
+    "actual_parse": true,
+    "pass": true,
+    "message": "accepted"
+  },
+  {
+    "case": "neutral merge twice byte idempotence",
+    "pass": true,
+    "sha256": "1c38256679d1605418f0f8d32175ca79b858a335c724cd37748e71f209e99348",
+    "limitation": "existing helper only; real producer not implemented"
+  }
+]

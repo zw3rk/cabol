@@ -1,0 +1,10 @@
+# PASC-4: list literals against bound — injects signers_len + present
+# (non-zero count), then residual threshold need ≤ present.
+# Cost: uncosted / not deployment-ready (host list fold, no CPS loop).
+program C04ListThreshold
+params ctx
+purpose spending
+bound signers 8
+list signers 1 1 1 0 1
+threshold 3 of present
+accept

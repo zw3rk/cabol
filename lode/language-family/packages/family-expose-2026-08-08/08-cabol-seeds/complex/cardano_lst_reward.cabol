@@ -1,0 +1,61 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CARDANO-LST-REWARD.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. REWARDING.
+      *
+      * Reward-withdrawal validator for the Cardano-native LST.
+      *
+      * The pool's stake credential is this script's hash; stake
+      * rewards accrue against that credential on the protocol
+      * side. When the operator wants to absorb the accrued reward
+      * into the pool (raising the LST NAV for every holder),
+      * they submit a transaction that
+      *
+      *   1. withdraws the reward from the pool stake credential
+      *      (which makes this RewardingScript run), AND
+      *
+      *   2. spends the pool UTxO with action = ABSORB-REWARD,
+      *      which makes the pool spending validator enforce that
+      *      the new pool datum reflects POOL-BALANCE += reward.
+      *
+      * The reward validator's job is simply to require step (2):
+      * if the pool UTxO is not spent, the absorbed lovelace would
+      * disappear into the operator's wallet, undetected. Forcing
+      * a pool spend means the pool validator gets a chance to
+      * arithmetic-check the absorption.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafe99999999".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-POOL-INPUT-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 REW-DATUM.
+          05 FILLER PIC X(1).
+       01 REW-REDEEMER.
+          05 FILLER PIC X(1).
+       01 REW-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-REWARD.
+           CALL "count-tx-inputs-at-script"
+              USING POOL-SCRIPT
+              RETURNING WS-POOL-INPUT-COUNT.
+           IF WS-POOL-INPUT-COUNT < 1
+              REJECT BECAUSE
+                 "reward withdrawal requires the pool UTxO to be spent"
+           END-IF.
+           ACCEPT.
+      *
+       END CONTRACT CARDANO-LST-REWARD.

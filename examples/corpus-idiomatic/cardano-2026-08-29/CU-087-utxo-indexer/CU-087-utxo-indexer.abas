@@ -1,0 +1,93 @@
+' RECORDED GAP (lane 99 r24): one-to-one walk needs indexed tx.inputs/outputs (multi-utxo-indexer.ak:15-55); the surface refuses the projection below.
+' unit-id: CU-087-utxo-indexer
+' corpus-row: CC-0087
+' source-repo: Anastasia-Labs/aiken-design-patterns
+' source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+' source-path: lib/aiken-design-patterns/multi-utxo-indexer.ak
+' source-sha256: 1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420
+' license: MIT
+' purpose: spending (source: library module, no validator declared)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0087-adabasic
+' reviewer: queued
+
+' Multi-UTxO indexer (Anastasia Labs aiken-design-patterns). The
+' source is a library, not a validator. Row subject: the spending
+' validator integration point both helpers document ("Helper function
+' for performing spending validation on multiple inputs from a given
+' script", multi-utxo-indexer.ak:9-11) is what this contract renders.
+' The withdraw-0 staking script of the second variant is a coupling
+' element inside that spending validation, disclosed below - not a
+' purpose swap. No USES module is declared: the source defines no
+' datum schema (both helpers are datum-agnostic), and a stand-in
+' datum module would fabricate a construct with no source
+' counterpart (ABA-03), per the CU-084/CU-086 same-repo precedent.
+
+CONTRACT FamilyUtxoIndexer
+TARGET PlutusV3
+
+VALIDATOR OneToOne
+    SPENDING CONTEXT Ctx
+    DIM IndexedInputs AS Integer = Ctx.Inputs
+
+    ' The source library's two helpers owe the following policy.
+    '
+    ' one_to_one_no_redeemer (multi-utxo-indexer.ak:18-56) walks the
+    ' transaction inputs in order, tracking the last processed input
+    ' and output indices (seeded at -1, -1). For each input whose
+    ' address payment credential equals Script(spending_script_hash)
+    ' (:25, :34) it pops the next (input, output) index pair from the
+    ' caller's list - an empty list fails "More UTxOs of the script
+    ' are spent than specified" (:36); requires the input index to
+    ' equal the current input position and both indices to strictly
+    ' ascend beyond the previously processed pair, else fails "Input
+    ' and output indices must be in ascending orders" (:38, :46);
+    ' looks up the output at the paired index (expect Some, :39); and
+    ' runs the caller-supplied validation_logic over the pair, failing
+    ' "Validation failed" when it returns false (:40-44). After the
+    ' walk the remaining index list must be empty, so an unconsumed
+    ' pair fails the spend (:54).
+    '
+    ' one_to_one_with_redeemer (:68-132) adds a withdraw-0 coupling:
+    ' it keeps only Spend-purpose redeemers whose caller-coerced
+    ' staking credential equals Script(stake_script_hash) (:81-100),
+    ' pairs one surviving redeemer with each index pair, requires both
+    ' indices to strictly ascend (:112), looks up the input and output
+    ' at the paired indices (expect Some, :113-114), requires the
+    ' input's payment credential to equal the spending script's
+    ' credential (:115-116), and runs validation_logic over (input,
+    ' coerced redeemer, output) (:117). An exhausted redeemer list
+    ' fails "Too many indices specified" (:109) and unconsumed
+    ' redeemers fail the spend (:130).
+    '
+    ' None of that is rendered by this file. General iteration and
+    ' folds refuse (probes ABA-13-foreach.abas, ABA-20-recursion.abas)
+    ' while the bounded paid-to+SUM scan spells (probe
+    ' ABA-13-foreach-ok.abas); no list values, indexed lookup or
+    ' list destructuring, no pairs, no generic types. Named FUNCTIONs
+    ' spell (probe ABA-20-function-ok.abas) but cannot carry
+    ' validation_logic, the redeemer coercer, or higher-order
+    ' callbacks; no context projection for inputs, outputs,
+    ' addresses, credentials, script purposes or redeemers - only
+    ' Ctx.Signers and Ctx.ValidityStart are sanctioned (ABA-08) - no
+    ' ScriptHash values or Script credential construction, and no
+    ' script-hash constant spelling (FAM-2 open decision, ABA-16).
+    ' Redeemer access is limited to bare SELECT CASE REDEEMER
+    ' selection, so the Spend purpose test and the Data coercion are
+    ' unspellable (ABA-12, ABA-20).
+    '
+    ' Both helpers' checks are expect/fail-based: they abort the spend
+    ' when the one-to-one binding does not hold (recorded source policy,
+    ' not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 32. Needs
+    ' source guard per line-1 comment: the indexed tx.inputs/outputs
+    ' one-to-one walk remains unproven here, so no spend is authorized.
+    ' The REJECT below is unreached; check refuses first. Earlier drafts
+    ' described a compiled artifact that no longer ships; those
+    ' descriptions are withdrawn.
+    REJECT "multi-UTxO indexing cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

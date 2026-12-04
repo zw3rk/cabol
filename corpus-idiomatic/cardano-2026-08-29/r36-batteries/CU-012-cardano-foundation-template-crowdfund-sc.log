@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-012-cardano-foundation-template-crowdfund-sc.log
+unit: CU-012-cardano-foundation-template-crowdfund-sc  corpus-row: CC-0012
+oracle: {"blob_sha": "fc10d5efcd2b12a6c75a6f51a2a3883a7a1e6782", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Withdraw settlement path (Crowdfunding.scala:442-458); converted form refuses instead of shipping the guard-free Withdraw settlement path", "path": "crowdfund/fullstack/scalus/Crowdfunding.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "b5e1b0d12b8be1038a7445414cdc3c1a94ae5418383b46651c89c9d18d5155b1"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 143, column 5-line 143, column 39: unknown function `RecipientPayoutCoversWithdrawTotal`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 143, column 5-line 143, column 39: unknown function `RecipientPayoutCoversWithdrawTotal`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

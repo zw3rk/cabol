@@ -1,0 +1,939 @@
+import Lean
+import PlutusCore.UPLC.CekMachine
+import PlutusCore.UPLC.CekValue
+import PlutusCore.UPLC.Term
+import PlutusCore.UPLC.Builtins
+import PlutusCore.Default
+
+/-!
+# Structural residual ForceFrame discharge
+
+Residual often lands at `runSteps (Return (ForceFrame :: s) V) n` where
+`V` is an `ite` that WHNFs to `VDelay`. Peeling via `simp [step]` leaves a
+stuck `match`. This tactic:
+1. Optionally peels fuel + `runSteps_return_succ` to expose `step (Return …)`
+2. WHNFs only V's head and applies `cabol_step_return_force_delay` /
+   `force_builtin_argq_*` by explicit rewrite + defeq type-hint.
+-/
+
+open Lean Meta Elab Tactic
+open PlutusCore.UPLC.CekMachine
+open PlutusCore.UPLC.CekValue
+open PlutusCore.UPLC.Term
+open PlutusCore.UPLC.Builtins
+open PlutusCore.Default (BuiltinSemanticsVariant)
+
+/-- Head/tail of `List.cons` (implicit type arg ok). -/
+def listConsHT? (e : Expr) : MetaM (Option (Expr × Expr)) := do
+  let tryOne (e : Expr) : Option (Expr × Expr) :=
+    if e.isAppOf ``List.cons then
+      let args := e.getAppArgs
+      if args.size ≥ 2 then some (args[args.size - 2]!, args[args.size - 1]!)
+      else none
+    else none
+  match tryOne e with
+  | some r => return some r
+  | none =>
+      let e ← whnf e
+      return tryOne e
+
+def isForceFrame (e : Expr) : MetaM Bool := do
+  if e.isAppOf ``Frame.ForceFrame || e.constName? == some ``Frame.ForceFrame then
+    return true
+  let e ← whnf e
+  pure (e.isAppOf ``Frame.ForceFrame || e.constName? == some ``Frame.ForceFrame)
+
+def isBoolTrue (e : Expr) : Bool :=
+  e.isAppOf ``Bool.true || e.constName? == some ``Bool.true
+
+def isBoolFalse (e : Expr) : Bool :=
+  e.isAppOf ``Bool.false || e.constName? == some ``Bool.false
+
+/-- Reduce every `Data.equalsData` sub-application (computable on concrete Data). -/
+partial def reduceEqualsDataApps (e : Expr) : MetaM Expr := do
+  match e with
+  | .app .. =>
+      let fn := e.getAppFn
+      let args := e.getAppArgs
+      if fn.constName? == some ``PlutusCore.Data.equalsData then
+        try
+          withTransparency .default <|
+            reduce e (explicitOnly := false) (skipTypes := true) (skipProofs := false)
+        catch _ => pure e
+      else
+        let fn' ← reduceEqualsDataApps fn
+        let args' ← args.mapM reduceEqualsDataApps
+        pure (mkAppN fn' args')
+  | .lam n d b info =>
+      pure (.lam n (← reduceEqualsDataApps d) (← reduceEqualsDataApps b) info)
+  | .forallE n d b info =>
+      pure (.forallE n (← reduceEqualsDataApps d) (← reduceEqualsDataApps b) info)
+  | .letE n t v b nd =>
+      pure (.letE n (← reduceEqualsDataApps t) (← reduceEqualsDataApps v)
+        (← reduceEqualsDataApps b) nd)
+  | .mdata m b => pure (.mdata m (← reduceEqualsDataApps b))
+  | .proj s i b => pure (.proj s i (← reduceEqualsDataApps b))
+  | _ => pure e
+
+/-- Reduce nested `Bool.rec onFalse onTrue b` when `b` is concrete. -/
+partial def reduceBoolRec (e : Expr) : MetaM Expr := do
+  let e ← whnf e.headBeta
+  if !e.isAppOf ``Bool.rec then return e
+  let args := e.getAppArgs
+  -- Bool.rec motive? onFalse onTrue b  — last three are f/t/b when motive present
+  if args.size < 3 then return e
+  let b := args[args.size - 1]!
+  let onTrue0 := args[args.size - 2]!
+  let onFalse0 := args[args.size - 3]!
+  -- Bottom-up: reduce nested Bool.rec branches first
+  let onTrue ← reduceBoolRec (← whnf onTrue0.headBeta)
+  let onFalse ← reduceBoolRec (← whnf onFalse0.headBeta)
+  let bW ← whnf (← reduceEqualsDataApps b)
+  if isBoolTrue bW then pure (← whnf onTrue.headBeta)
+  else if isBoolFalse bW then pure (← whnf onFalse.headBeta)
+  else do
+    let b2 ← reduceBoolRec bW
+    let b2 ← whnf b2
+    if isBoolTrue b2 then pure (← whnf onTrue.headBeta)
+    else if isBoolFalse b2 then pure (← whnf onFalse.headBeta)
+    else pure e
+
+/-- `Bool.decEq a b` → `isTrue` / `isFalse` for concrete bools. -/
+def reduceBoolDecEq (e : Expr) : MetaM (Option Expr) := do
+  let e ← whnf e
+  unless e.isAppOf ``Bool.decEq do return none
+  let args := e.getAppArgs
+  if args.size < 2 then return none
+  let a ← whnf args[args.size - 2]!
+  let b ← whnf args[args.size - 1]!
+  if (isBoolTrue a && isBoolTrue b) || (isBoolFalse a && isBoolFalse b) then
+    -- isTrue rfl — build via decide
+    try
+      let eq ← mkEq a b
+      some <$> mkDecideProof eq
+    catch _ =>
+      pure none
+  else if (isBoolTrue a && isBoolFalse b) || (isBoolFalse a && isBoolTrue b) then
+    try
+      let eq ← mkEq a b
+      let ne ← mkAppM ``Ne #[a, b]
+      let hne ← mkDecideProof ne
+      -- isFalse hne
+      some <$> mkAppM ``isFalse #[eq, hne]
+    catch _ => pure none
+  else pure none
+
+/-- Decide `Decidable p` instance: return `(true, proof_of_p)` or `(false, proof_of_not_p)`. -/
+def decideDecidableBranch (inst0 : Expr) : MetaM (Option (Bool × Expr)) := do
+  let ty ← try whnf (← inferType inst0) catch _ => return none
+  if !ty.isAppOf ``Decidable then return none
+  let p := ty.getAppArgs[ty.getAppArgs.size - 1]!
+  -- Try prove p
+  match (← observing? (mkDecideProof p)) with
+  | some pf => return some (true, pf)
+  | none =>
+    match (← observing? (do
+        let notP ← mkAppM ``Not #[p]
+        mkDecideProof notP)) with
+    | some pf => return some (false, pf)
+    | none =>
+        logInfo m!"force: mkDecideProof could not decide p"
+        return none
+
+/-- Cheap reduction of residual V past `ite`/`dite`/`Decidable.rec`.
+    Never runs unbounded `Meta.reduce` on huge CekValues. -/
+def reduceCekValue (V : Expr) : MetaM Expr := do
+  let V1 ← whnf V
+  if V1.isAppOf ``CekValue.VDelay || V1.isAppOf ``CekValue.VBuiltin ||
+     V1.isAppOf ``CekValue.VCon || V1.isAppOf ``CekValue.VLam then
+    return V1
+  let n? := V1.getAppFn.constName?
+  if n? == some ``ite || n? == some ``dite then
+    let args := V1.getAppArgs
+    -- ite/dite : [α, c, inst, t, e]
+    if args.size ≥ 5 then
+      let c := args[args.size - 4]!
+      let t := args[args.size - 2]!
+      let e := args[args.size - 1]!
+      try
+        let cW ← whnf c
+        if cW.isAppOf ``Bool.true || cW.constName? == some ``Bool.true ||
+           cW.isAppOf ``True || cW.constName? == some ``True then
+          return (← whnf t)
+        if cW.isAppOf ``Bool.false || cW.constName? == some ``Bool.false ||
+           cW.isAppOf ``False || cW.constName? == some ``False then
+          return (← whnf e)
+        -- `decide p` form
+        if cW.isAppOf ``decide then
+          let p := cW.getAppArgs[cW.getAppArgs.size - 1]!
+          try
+            let pf ← mkDecideProof p
+            -- isTrue / isFalse
+            let pfW ← whnf pf
+            if pfW.isAppOf ``isTrue then return (← whnf t)
+            if pfW.isAppOf ``isFalse then return (← whnf e)
+            pure V1
+          catch _ => pure V1
+        else pure V1
+      catch _ => pure V1
+    else pure V1
+  else if V1.isAppOf ``Decidable.rec then
+    let args := V1.getAppArgs
+    -- Decidable.rec onFalse onTrue inst
+    --   onFalse : ¬p → motive (isFalse …)
+    --   onTrue  :  p → motive (isTrue …)
+    -- (isFalse ctor is first, isTrue second — same as Nat.rec zero/succ order)
+    if args.size ≥ 3 then
+      let onFalse := args[args.size - 3]!
+      let onTrue := args[args.size - 2]!
+      let inst0 := args[args.size - 1]!
+      -- Preferred: mkDecideProof p succeeds ⇒ p is true; Not p ⇒ false.
+      -- (mkDecideProof returns a proof of the prop, not a Decidable value.)
+      let branch ← decideDecidableBranch inst0
+      match branch with
+      | some (true, pf) =>
+          return (← whnf (mkApp onTrue pf))
+      | some (false, pf) =>
+          return (← whnf (mkApp onFalse pf))
+      | none =>
+          -- Fallback: structural reduce of the Decidable instance
+          let mut inst ← reduceEqualsDataApps inst0
+          inst ← whnf inst
+          try
+            inst ← withTransparency .default <|
+              reduce inst (explicitOnly := false) (skipTypes := true) (skipProofs := false)
+          catch _ => pure ()
+          for _ in [:20] do
+            if inst.isAppOf ``isTrue || inst.isAppOf ``isFalse then break
+            if inst.isAppOf ``Bool.rec then
+              inst ← reduceBoolRec inst
+              continue
+            if let some d ← reduceBoolDecEq inst then
+              inst := d; continue
+            match (← reduceMatcher? inst) with
+            | .reduced e' => inst ← whnf e'; continue
+            | _ => pure ()
+            if let some e' ← unfoldDefinition? inst then
+              inst ← whnf e'
+              continue
+            let inst' ← withTransparency .all (whnf inst)
+            if inst' == inst then break
+            inst := inst'
+          inst ← whnf inst
+          if inst.isAppOf ``isTrue then
+            let ia := inst.getAppArgs
+            let prf := if ia.size ≥ 1 then ia[ia.size - 1]! else mkConst ``True.intro
+            return (← whnf (mkApp onTrue prf))
+          else if inst.isAppOf ``isFalse then
+            let ia := inst.getAppArgs
+            if ia.size ≥ 1 then
+              return (← whnf (mkApp onFalse ia[ia.size - 1]!))
+            else pure V1
+          else
+            logInfo m!"force: Decidable.rec inst head={inst.getAppFn.constName?} nargs={inst.getAppArgs.size} pp={(← ppExpr inst).pretty.take 300}"
+            pure V1
+    else pure V1
+  else
+    pure V1
+
+/-- Match `State.Return (ForceFrame :: rest) V` → `(rest, V)`. -/
+def matchForceReturn (st : Expr) : MetaM (Option (Expr × Expr)) := do
+  let st ← whnf st
+  unless st.isAppOf ``State.Return do return none
+  let sa := st.getAppArgs
+  if sa.size < 2 then return none
+  let some (head, rest) ← listConsHT? sa[sa.size - 2]! | return none
+  unless ← isForceFrame head do return none
+  return some (rest, sa[sa.size - 1]!)
+
+/-- `(stepApp?, returnApp, rest, V)` — stepApp is `some` when under `step`.
+
+    Only searches machine-state positions (runSteps/step/Return), not CEK data. -/
+partial def findForce (e : Expr) :
+    MetaM (Option (Option Expr × Expr × Expr × Expr)) := do
+  match e with
+  | .app .. =>
+      let fn := e.getAppFn
+      let args := e.getAppArgs
+      -- Prefer step (Return (ForceFrame::rest) V)
+      if fn.constName? == some ``step && args.size ≥ 2 then
+        if let some (rest, V) ← matchForceReturn args[args.size - 1]! then
+          let st ← whnf args[args.size - 1]!
+          return some (some e, st, rest, V)
+      -- Bare Return (ForceFrame::rest) V
+      if fn.constName? == some ``State.Return && args.size ≥ 2 then
+        if let some (rest, V) ← matchForceReturn e then
+          return some (none, e, rest, V)
+      -- runSteps sv state fuel — only state
+      if fn.constName? == some ``runSteps && args.size ≥ 3 then
+        return (← findForce args[args.size - 2]!)
+      -- isSuccessful / wrappers
+      if let some n := fn.constName? then
+        let s := n.toString
+        if (s.endsWith "isSuccessful" || s.endsWith "isHaltState") && args.size ≥ 1 then
+          return (← findForce args[0]!)
+        -- Do not descend into CEK data
+        if s.startsWith "PlutusCore.UPLC.CekValue" || s.startsWith "PlutusCore.UPLC.Term" then
+          return none
+      for a in args do
+        if let some r ← findForce a then return some r
+      return none
+  | .lam _ _ b _ | .forallE _ _ b _ | .mdata _ b | .proj _ _ b => findForce b
+  | .letE _ _ v b _ =>
+      if let some r ← findForce v then return some r
+      else findForce b
+  | _ => return none
+
+/-- Peel bare nat fuel to `Nat.succ` when needed (inline, no macro). -/
+partial def findRunStepsFuel (e : Expr) : Option Expr :=
+  match e with
+  | .app .. =>
+      let fn := e.getAppFn
+      let args := e.getAppArgs
+      if fn.constName? == some ``runSteps && args.size ≥ 3 then some args[2]!
+      else args.findSome? findRunStepsFuel
+  | .lam _ _ b _ | .forallE _ _ b _ | .mdata _ b | .proj _ _ b => findRunStepsFuel b
+  | .letE _ _ v b _ => findRunStepsFuel v <|> findRunStepsFuel b
+  | _ => none
+
+def fuelSuccOnce : TacticM Bool := do
+  let g ← getMainGoal
+  g.withContext do
+    let t ← g.getType
+    let some fuelE0 := findRunStepsFuel t | return false
+    -- Already succ?
+    let fuelW ← whnf fuelE0
+    if fuelW.isAppOf ``Nat.succ then return false
+    let n? : Option Nat :=
+      match fuelW.rawNatLit? with
+      | some n => some n
+      | none =>
+          if fuelW.isAppOf ``OfNat.ofNat then
+            let args := fuelW.getAppArgs
+            if args.size ≥ 2 then args[1]!.rawNatLit? else none
+          else none
+    let some n := n? | return false
+    if n == 0 then return false
+    let succPred ← mkAppM ``Nat.succ #[mkNatLit (n - 1)]
+    let eqTy ← mkEq fuelE0 succPred
+    let pf ← mkFreshExprMVar eqTy
+    setGoals [pf.mvarId!]
+    try evalTactic (← `(tactic| native_decide))
+    catch _ => setGoals [g]; return false
+    setGoals [g]
+    try
+      let r ← g.rewrite t pf (symm := false)
+      let g' ← g.replaceTargetEq r.eNew r.eqProof
+      replaceMainGoal (g' :: r.mvarIds)
+      return true
+    catch _ => return false
+
+def returnSuccOnce : TacticM Bool := do
+  try
+    evalTactic (← `(tactic| rw [cabol_runSteps_return_succ]))
+    pure true
+  catch _ => pure false
+
+/-- Kernel-safe: prove `a = b` when defeq, via `Eq.refl b` type-hinted. -/
+def mkDefeqEq (a b : Expr) : MetaM (Option Expr) := do
+  let defeq ← do
+    if ← withTransparency .default (isDefEq a b) then pure true
+    else withTransparency .all (isDefEq a b)
+  unless defeq do return none
+  let eqTy ← mkEq a b
+  let pf ← mkExpectedTypeHint (← mkEqRefl b) eqTy
+  try
+    check pf
+    return some pf
+  catch _ =>
+    return none
+
+/-- True when expr is a CEK value constructor head. -/
+def isCekCtor (e : Expr) : Bool :=
+  e.isAppOf ``CekValue.VDelay || e.isAppOf ``CekValue.VBuiltin ||
+  e.isAppOf ``CekValue.VCon || e.isAppOf ``CekValue.VLam
+
+/-- Attach expected type to a proof term. -/
+def hintProof (pf expectedTy : Expr) : MetaM Expr :=
+  mkExpectedTypeHint pf expectedTy
+
+/-- Kernel-checked proof of Prop `p` via `native_decide` (exact type `p`). -/
+def nativeDecideProp (p : Expr) : TacticM (Option Expr) := do
+  let mvar ← mkFreshExprSyntheticOpaqueMVar p
+  let g0 ← getMainGoal
+  setGoals [mvar.mvarId!]
+  let ok ← try
+    evalTactic (← `(tactic| native_decide))
+    pure true
+  catch _ =>
+    try
+      evalTactic (← `(tactic| decide))
+      pure true
+    catch _ => pure false
+  setGoals [g0]
+  if !ok then return none
+  let pf ← instantiateMVars mvar
+  if pf.hasExprMVar then return none
+  try
+    check pf
+    return some pf
+  catch _ =>
+    -- still return; consumer may accept
+    return some pf
+
+/-- Prove `c` or `¬c` for an ite/dite condition (Prop).
+
+    Prefer `native_decide` so the proof has exact type `c` (kernel-valid for
+    `if_pos`/`isTrue`). `mkDecideProof` often yields `Eq.refl true` which only
+    *defeq*-matches `equalsData … = true` and fails kernel application. -/
+def decidePropBranch (c : Expr) : TacticM (Option (Bool × Expr)) := do
+  -- native_decide on c
+  match ← nativeDecideProp c with
+  | some pf => return some (true, pf)
+  | none => pure ()
+  let notC ← mkAppM ``Not #[c]
+  match ← nativeDecideProp notC with
+  | some pf => return some (false, pf)
+  | none => pure ()
+  -- Fallback: mkDecideProof + type hint
+  match (← observing? (mkDecideProof c)) with
+  | some pf =>
+      let pf' ← hintProof pf c
+      return some (true, pf')
+  | none => pure ()
+  match (← observing? (mkDecideProof notC)) with
+  | some pf =>
+      let pf' ← hintProof pf notC
+      return some (false, pf')
+  | none => pure ()
+  IO.println s!"[force] decideProp: cannot decide cond head={c.getAppFn.constName?}"
+  return none
+
+/-- Subsingleton path: prove `ite α c inst t e = branch` by rewriting the Decidable
+    instance to `isTrue`/`isFalse` then definitional reduction. -/
+def peelIteSubsingleton (V1 inst t e : Expr) (isPos : Bool) (cpf : Expr) :
+    TacticM (Option (Expr × Expr)) := do
+  let branch := if isPos then t else e
+  -- Build isTrue/isFalse with explicit Prop from the Decidable instance type
+  let instTy ← whnf (← inferType inst)
+  let p? :=
+    if instTy.isAppOf ``Decidable && instTy.getAppArgs.size ≥ 1 then
+      some instTy.getAppArgs[instTy.getAppArgs.size - 1]!
+    else none
+  -- Fallback Prop from ite spine: [α, c, inst, t, e]
+  let spineArgs := V1.getAppArgs
+  let cFallback :=
+    if spineArgs.size ≥ 5 then spineArgs[spineArgs.size - 4]! else instTy
+  let p := p?.getD cFallback
+  -- Hint the *proof arg* to p so isTrue stays a bare ctor head.
+  let cpfTy ← if isPos then pure p else mkAppM ``Not #[p]
+  let cpfH ← hintProof cpf cpfTy
+  let ctor? ←
+    if isPos then observing? (mkAppOptM ``isTrue #[some p, some cpfH])
+    else observing? (mkAppOptM ``isFalse #[some p, some cpfH])
+  let some ctor := ctor? |
+    IO.println "[force] peelIte: isTrue/isFalse mkAppM failed"; return none
+  let some eqInst ← observing? (mkAppM ``Subsingleton.elim #[inst, ctor]) |
+    IO.println "[force] peelIte: Subsingleton.elim failed"; return none
+  let recFn := V1.getAppFn
+  let args := V1.getAppArgs
+  -- Use the SAME ctor expr in congrArg RHS and in V1'
+  let f ← withLocalDeclD `i (← inferType inst) fun i => do
+    let argsI := args.set! (args.size - 3) i
+    mkLambdaFVars #[i] (mkAppN recFn argsI)
+  let some eqCongr ← observing? (mkCongrArg f eqInst) |
+    IO.println "[force] peelIte: mkCongrArg failed"; return none
+  let V1' := mkAppN recFn (args.set! (args.size - 3) ctor)
+  let V1'w ← whnf V1'
+  IO.println s!"[force] peelIte: V1' whnf-fn={V1'w.getAppFn.constName?}"
+  -- Chain: V1 = V1' = V1'w (or branch)
+  let tryChain (tgt : Expr) (label : String) : TacticM (Option (Expr × Expr)) := do
+    match ← mkDefeqEq V1' tgt with
+    | none =>
+        IO.println s!"[force] peelIte: mkDefeqEq V1'!= {label}"
+        return none
+    | some eqR =>
+        match ← observing? (mkEqTrans eqCongr eqR) with
+        | none =>
+            IO.println s!"[force] peelIte: trans failed for {label}"
+            return none
+        | some eq =>
+            try
+              check eq
+              IO.println s!"[force] peelIte: Subsingleton→{label} OK"
+              return some (tgt, eq)
+            catch e =>
+              let msg ← e.toMessageData.toString
+              IO.println s!"[force] peelIte: check failed {label}: {msg.take 160}"
+              return none
+  if isCekCtor V1'w then
+    if let some r ← tryChain V1'w "V1'w" then return some r
+  if let some r ← tryChain branch "branch" then return some r
+  let branchW ← whnf branch
+  if branchW != branch then
+    if let some r ← tryChain branchW "branchW" then return some r
+  IO.println s!"[force] peelIte: chain exhausted (branch-fn={branch.getAppFn.constName?})"
+  return none
+
+/-- Apply Subsingleton.elim / if_pos / if_neg to peel one ite/dite layer.
+
+    Returns `(branch, proof of ite = branch)`. -/
+def peelIteOnce (V1 : Expr) : TacticM (Option (Expr × Expr)) := do
+  let n? := V1.getAppFn.constName?
+  unless n? == some ``ite || n? == some ``dite do return none
+  let args := V1.getAppArgs
+  -- Fully-applied ite/dite: [α, c, inst, t, e]
+  if args.size < 5 then
+    IO.println s!"[force] peelIte: arity {args.size}"; return none
+  let α := args[args.size - 5]!
+  let c := args[args.size - 4]!
+  let inst := args[args.size - 3]!
+  let t := args[args.size - 2]!
+  let e := args[args.size - 1]!
+  let some (isPos, cpf) ← decidePropBranch c |
+    let cPp ← try pure (← ppExpr c).pretty catch _ => pure "?"
+    IO.println s!"[force] peelIte: undecided cond pp={cPp.take 200}"
+    return none
+  IO.println s!"[force] peelIte: isPos={isPos} n={n?} nargs={args.size}"
+  let branch := if isPos then t else e
+  -- Path A: Subsingleton.elim (preferred for residual)
+  if n? == some ``ite then
+    if let some r ← peelIteSubsingleton V1 inst t e isPos cpf then
+      return some r
+  -- Path B: if_pos / if_neg with explicit implicits
+  if n? == some ``ite then
+    let lemma := if isPos then ``if_pos else ``if_neg
+    match ← observing? (mkAppOptM lemma #[some c, some inst, some cpf, some α, some t, some e]) with
+    | some eq =>
+        try
+          check eq
+          IO.println s!"[force] peelIte: {lemma} OK"
+          return some (branch, eq)
+        catch e =>
+          let msg ← e.toMessageData.toString
+          IO.println s!"[force] peelIte: {lemma} check failed: {msg.take 200}"
+    | none =>
+        IO.println s!"[force] peelIte: {lemma} mkAppOptM failed"
+  -- Path C: dite
+  if n? == some ``dite then
+    let dLemma := if isPos then ``dif_pos else ``dif_neg
+    let dBranch := if isPos then mkApp t cpf else mkApp e cpf
+    match ← observing? (mkAppOptM dLemma #[some c, some inst, some cpf, some α, some t, some e]) with
+    | some eq =>
+        try
+          check eq
+          return some (dBranch, eq)
+        catch _ => return none
+    | none => return none
+  return none
+
+/-- Prove `Decidable.rec onFalse onTrue inst = branch pf` via Subsingleton.elim.
+
+    Kernel-valid: Subsingleton.elim gives `inst = isTrue/isFalse pf`, then
+    rec computes definitionally to the selected branch. -/
+def mkDecidableRecEq (V Vw : Expr) : MetaM (Option Expr) := do
+  let V1 ← whnf V
+  unless V1.isAppOf ``Decidable.rec do
+    logInfo m!"mkDecidableRecEq: not Decidable.rec after whnf ({V1.getAppFn.constName?})"
+    return none
+  let args := V1.getAppArgs
+  if args.size < 3 then
+    logInfo m!"mkDecidableRecEq: arity {args.size}"; return none
+  let onFalse := args[args.size - 3]!
+  let onTrue := args[args.size - 2]!
+  let inst0 := args[args.size - 1]!
+  let some (isTrueBranch, pf) ← decideDecidableBranch inst0 |
+    logInfo "mkDecidableRecEq: decideDecidableBranch failed"; return none
+  logInfo m!"mkDecidableRecEq: branch isTrue={isTrueBranch}"
+  -- Build isTrue pf / isFalse pf : Decidable p
+  let ctor ←
+    if isTrueBranch then
+      observing? (mkAppM ``isTrue #[pf])
+    else
+      observing? (mkAppM ``isFalse #[pf])
+  let some ctor := ctor |
+    logInfo "mkDecidableRecEq: isTrue/isFalse mkAppM failed"; return none
+  -- inst0 = ctor  (Subsingleton (Decidable p))
+  let eqInst ← observing? (mkAppM ``Subsingleton.elim #[inst0, ctor])
+  let some eqInst := eqInst |
+    logInfo "mkDecidableRecEq: Subsingleton.elim failed"; return none
+  -- V1' = Decidable.rec … ctor  (replace last arg)
+  let recFn := V1.getAppFn
+  let args' := args.set! (args.size - 1) ctor
+  let V1' := mkAppN recFn args'
+  -- cong : V1 = V1' by congrArg (fun i => rec … i) eqInst
+  let decTy ← inferType inst0
+  let f ← withLocalDeclD `i decTy fun i => do
+    let argsI := args.set! (args.size - 1) i
+    let body := mkAppN recFn argsI
+    mkLambdaFVars #[i] body
+  let eqCongr ← observing? (mkCongrArg f eqInst)
+  let some eqCongr := eqCongr |
+    logInfo "mkDecidableRecEq: mkCongrArg failed"; return none
+  -- V1' = selected branch (definitional rec computation)
+  let branchVal :=
+    if isTrueBranch then mkApp onTrue pf else mkApp onFalse pf
+  let branchVal ← whnf branchVal
+  let some eqReduce ← mkDefeqEq V1' branchVal |
+    logInfo m!"mkDecidableRecEq: V1' ≠ branchVal (head {branchVal.getAppFn.constName?})"; return none
+  -- V1 = branchVal
+  let eqV ← observing? (mkEqTrans eqCongr eqReduce)
+  let some eqV := eqV | return none
+  -- Prefer V1 = Vw when branchVal defeq Vw
+  if ← withTransparency .default (isDefEq branchVal Vw) then
+    match ← mkDefeqEq branchVal Vw with
+    | some eqW =>
+        match ← observing? (mkEqTrans eqV eqW) with
+        | some pf =>
+            try check pf; logInfo "mkDecidableRecEq: OK"; return some pf
+            catch _ => logInfo "mkDecidableRecEq: trans failed check"; return none
+        | none => return none
+    | none =>
+        try check eqV; logInfo "mkDecidableRecEq: OK (eqV only)"; return some eqV
+        catch _ => return none
+  else
+    logInfo m!"mkDecidableRecEq: branchVal ̸defeq Vw"
+    try check eqV; return some eqV
+    catch _ => return none
+
+/-- Prove V reduces to a CEK constructor, returning `(Vw, proof V = Vw)`.
+
+    Handles nested ite/dite (via if_pos/if_neg + decide) and Decidable.rec.
+    Important: peel surface `ite` **before** `whnf`, which unfolds ite → Decidable.rec
+    and loses the if_pos path. -/
+partial def proveCekValueReduce (V : Expr) (fuel : Nat := 8) : TacticM (Option (Expr × Expr)) := do
+  if fuel == 0 then
+    IO.println "[force] proveReduce: fuel exhausted"; return none
+  IO.println s!"[force] proveReduce: enter V-fn={V.getAppFn.constName?} fuel={fuel}"
+  -- 1. Surface ite/dite FIRST (before whnf unfolds ite → Decidable.rec)
+  let nSurf := V.getAppFn.constName?
+  if nSurf == some ``ite || nSurf == some ``dite then
+    let some (branch, eqIte) ← peelIteOnce V | return none
+    let branchB ← whnf branch.headBeta
+    if isCekCtor branchB then
+      match ← mkDefeqEq branch branchB with
+      | some eqB =>
+          let eq ← mkEqTrans eqIte eqB
+          try
+            check eq
+            IO.println "[force] proveReduce: surface-ite→ctor OK"
+            return some (branchB, eq)
+          catch _ => return none
+      | none =>
+          try check eqIte
+          catch _ => return none
+          IO.println "[force] proveReduce: surface-ite→branch OK"
+          return some (branch, eqIte)
+    -- nested
+    match ← proveCekValueReduce branch (fuel - 1) with
+    | some (Vw, eqRest) =>
+        let eq ← mkEqTrans eqIte eqRest
+        try
+          check eq
+          IO.println "[force] proveReduce: surface-ite nested OK"
+          return some (Vw, eq)
+        catch _ =>
+          IO.println "[force] proveReduce: surface-ite nested check failed"
+          return none
+    | none =>
+        -- try branchB if different
+        if branchB != branch then
+          match ← proveCekValueReduce branchB (fuel - 1) with
+          | some (Vw, eqRest) =>
+              match ← mkDefeqEq branch branchB with
+              | some eqB =>
+                  let eq ← mkEqTrans (← mkEqTrans eqIte eqB) eqRest
+                  try check eq; return some (Vw, eq)
+                  catch _ => return none
+              | none => return none
+          | none => return none
+        else return none
+  -- 2. Surface Decidable.rec
+  if V.isAppOf ``Decidable.rec then
+    let VwMeta ← reduceCekValue V
+    IO.println s!"[force] proveReduce: Decidable.rec → {VwMeta.getAppFn.constName?}"
+    match ← mkDecidableRecEq V VwMeta with
+    | some pf =>
+        try check pf
+        catch _ =>
+          IO.println "[force] proveReduce: Decidable.rec pf check failed"
+          return none
+        IO.println "[force] proveReduce: Decidable.rec OK"
+        -- pf : V = rhs; continue if rhs is not yet a ctor
+        let ty ← whnf (← inferType pf)
+        let rhs :=
+          if ty.isAppOf ``Eq && ty.getAppArgs.size ≥ 2 then
+            ty.getAppArgs[ty.getAppArgs.size - 1]!
+          else VwMeta
+        let rhsW ← whnf rhs.headBeta
+        if isCekCtor rhsW then
+          match ← mkDefeqEq rhs rhsW with
+          | some eqB =>
+              let eq ← mkEqTrans pf eqB
+              try check eq; return some (rhsW, eq)
+              catch _ => return some (rhs, pf)
+          | none => return some (rhs, pf)
+        else if isCekCtor VwMeta then
+          return some (VwMeta, pf)
+        else
+          match ← proveCekValueReduce rhs (fuel - 1) with
+          | some (Vw2, eq2) =>
+              let eq ← mkEqTrans pf eq2
+              try check eq; return some (Vw2, eq)
+              catch _ => return none
+          | none => return some (rhs, pf)
+    | none =>
+        IO.println "[force] proveReduce: mkDecidableRecEq failed on surface"
+        return none
+  -- 3. whnf-based paths (ctors, or residual after mild reduction)
+  let V1 ← whnf V
+  if isCekCtor V1 then
+    match ← mkDefeqEq V V1 with
+    | some pf => return some (V1, pf)
+    | none =>
+        if V == V1 then return some (V1, ← mkEqRefl V1)
+        else return none
+  -- 4. whnf exposed ite/Decidable.rec (e.g. let-bound)
+  if V1 != V then
+    match ← proveCekValueReduce V1 (fuel - 1) with
+    | some (Vw, eqRest) =>
+        match ← mkDefeqEq V V1 with
+        | some eqWhnf =>
+            let eq ← mkEqTrans eqWhnf eqRest
+            try check eq; return some (Vw, eq)
+            catch _ => return none
+        | none =>
+            IO.println "[force] proveReduce: V not defeq whnf(V)"
+            return none
+    | none => return none
+  IO.println s!"[force] proveReduce: stuck head={V1.getAppFn.constName?}"
+  return none
+
+/-- Propositional equality a = b via limited simp (ite/decide/equalsData). -/
+def mkSimpEq (a b : Expr) : TacticM (Option Expr) := do
+  let eqTy ← mkEq a b
+  let mvar ← mkFreshExprSyntheticOpaqueMVar eqTy
+  let g0 ← getMainGoal
+  setGoals [mvar.mvarId!]
+  let ok ← try
+    evalTactic (← `(tactic|
+      (first
+        | rfl
+        | (apply if_pos; decide)
+        | (apply if_neg; decide)
+        | (apply dif_pos; decide)
+        | (apply dif_neg; decide)
+        | (have h := Subsingleton.elim (α := Decidable _) ‹_› ‹_›; subst h; rfl)
+        | simp (config := { maxSteps := 256, failIfUnchanged := false }) only
+            [↓reduceIte, ↓reduceDIte, decide_eq_true_eq, decide_false_iff,
+             if_pos, if_neg, dif_pos, dif_neg,
+             Bool.false_eq_true, Bool.true_eq_false,
+             PlutusCore.Data.equalsData] <;> (first | rfl | decide | native_decide))))
+    pure true
+  catch _ => pure false
+  setGoals [g0]
+  if ok then
+    let pf ← instantiateMVars mvar
+    if pf.hasExprMVar then return none
+    try
+      check pf
+      return some pf
+    catch _ => return none
+  else return none
+
+/-- Apply force_delay / force_argq to `step (Return ForceFrame V)`.
+
+    Two-step kernel-safe path for ite/Decidable V:
+    1. Reduce V → VDelay M ρ (via mkDecideProof)
+    2. Rewrite V = VDelay in the goal (defeq proof, kernel-checked)
+    3. Apply cabol_step_return_force_delay on the clean constructor form -/
+def crushForceStepOnce : TacticM Bool := do
+  let g ← getMainGoal
+  g.withContext do
+    let t ← g.getType
+    let some (stepApp?, _ret, _rest, V) ← findForce t |
+      return false
+    let some _app := stepApp? |
+      IO.println "[force] step: bare Return (need peel)"
+      logInfo "crush_force: have bare Return ForceFrame — peel fuel/return first"
+      return false
+    IO.println s!"[force] step: under step, V-fn={V.getAppFn.constName?}"
+    logInfo m!"crush_force: step(Return ForceFrame V) V-fn={V.getAppFn.constName?}"
+    let Vw ← reduceCekValue V
+    IO.println s!"[force] step: Vw-fn={Vw.getAppFn.constName?}"
+    logInfo m!"crush_force: Vw-fn={Vw.getAppFn.constName?}"
+    unless Vw.isAppOf ``CekValue.VDelay || Vw.isAppOf ``CekValue.VBuiltin do
+      IO.println s!"[force] step: bad Vw head {Vw.getAppFn.constName?}"
+      return false
+    -- Step 1: rewrite V → Vw in the goal when not already constructor-equal
+    let mut gWork := g
+    let mut tWork := t
+    -- Prefer a self-contained reduce+proof (handles non-defeq ite via if_pos)
+    let mut Vtarget := Vw
+    if ← withTransparency .reducible (isDefEq V Vw) then
+      IO.println "[force] step: V reducible-defeq Vw"
+      logInfo "crush_force: V reducible-defeq Vw"
+    else
+      let pfVV? ← do
+        match ← mkDefeqEq V Vw with
+        | some p =>
+            IO.println "[force] step: mkDefeqEq ok"
+            logInfo "crush_force: mkDefeqEq ok"; pure (some (Vw, p))
+        | none =>
+          match ← proveCekValueReduce V with
+          | some (Vw2, p) =>
+              IO.println s!"[force] step: proveCekValueReduce ok → {Vw2.getAppFn.constName?}"
+              logInfo "crush_force: proveCekValueReduce ok"
+              pure (some (Vw2, p))
+          | none =>
+            match ← mkDecidableRecEq V Vw with
+            | some p =>
+                IO.println "[force] step: mkDecidableRecEq ok"
+                pure (some (Vw, p))
+            | none =>
+                IO.println "[force] step: trying mkSimpEq"
+                match ← mkSimpEq V Vw with
+                | some p => pure (some (Vw, p))
+                | none => pure none
+      let some (VwFinal, pfVV) := pfVV? |
+        IO.println "[force] step: cannot prove V=Vw"
+        logInfo m!"force: cannot prove V = reduced (defeq/ite/subsingleton/simp)"
+        return false
+      Vtarget := VwFinal
+      unless Vtarget.isAppOf ``CekValue.VDelay || Vtarget.isAppOf ``CekValue.VBuiltin do
+        IO.println s!"[force] step: proved reduce but bad head {Vtarget.getAppFn.constName?}"
+        return false
+      try
+        let r ← gWork.rewrite tWork pfVV (symm := false)
+        let g' ← gWork.replaceTargetEq r.eNew r.eqProof
+        replaceMainGoal (g' :: r.mvarIds)
+        gWork := g'
+        tWork ← gWork.getType
+        IO.println "[force] step: V=Vw rewrite ok"
+      catch e =>
+        IO.println s!"[force] step: V=Vw rewrite failed"
+        logInfo m!"force: V=Vw rewrite failed: {e.toMessageData}"
+        return false
+    -- Step 2: apply force lemma via rw so Lean unifies rest/M/ρ from the goal
+    -- (explicit mkAppM with whnf'd `rest` fails to match the residual stack).
+    try
+      -- ensure main goal is gWork
+      setGoals [gWork]
+      if Vtarget.isAppOf ``CekValue.VDelay then
+        evalTactic (← `(tactic| rw [cabol_step_return_force_delay]))
+      else
+        evalTactic (← `(tactic|
+          first
+          | rw [cabol_step_return_force_builtin_argq_more]
+          | rw [cabol_step_return_force_builtin_argq_final]))
+      IO.println "[force] step: force_delay HIT (rw)"
+      logInfo "crush_force: force_delay HIT"
+      return true
+    catch e =>
+      IO.println "[force] step: force rw failed"
+      logInfo m!"force rewrite failed: {e.toMessageData}"
+      return false
+
+/-- Fallback: limited simp for ite + force_delay (no bare nested step loops). -/
+def crushForceSimpOnce : TacticM Bool := do
+  let g ← getMainGoal
+  let t0 ← g.withContext do pure (← g.getType)
+  try
+    evalTactic (← `(tactic|
+      simp (config := { maxSteps := 80, failIfUnchanged := true }) only
+        [↓reduceIte, decide_eq_true_eq, cabol_step_return_force_delay,
+         cabol_step_return_force_builtin_argq_more,
+         cabol_step_return_force_builtin_argq_final]))
+    let g' ← getMainGoal
+    let t1 ← g'.withContext do pure (← g'.getType)
+    pure (t0 != t1)
+  catch _ => pure false
+
+/-- One full force unit: fuel-succ? → return-succ? → force-step / simp. -/
+def crushForceOnce : TacticM Bool := do
+  -- Only peel fuel when ForceFrame is present
+  let hasForce ← do
+    let g ← getMainGoal
+    g.withContext do
+      pure (← findForce (← g.getType)).isSome
+  if ← crushForceStepOnce then return true
+  if ← crushForceSimpOnce then return true
+  unless hasForce do
+    IO.println "[force] once: no ForceFrame"
+    return false
+  let peeledFuel ← fuelSuccOnce
+  let peeledRet ← returnSuccOnce
+  IO.println s!"[force] once: peel fuel={peeledFuel} ret={peeledRet}"
+  if peeledFuel then logInfo "crush_force: peeled fuel→succ"
+  if peeledRet then logInfo "crush_force: peeled return_succ"
+  if peeledRet || peeledFuel then
+    if ← crushForceStepOnce then return true
+    if ← crushForceSimpOnce then return true
+    IO.println "[force] once: peel ok but step force failed"
+    logInfo "crush_force: peel ok but step/simp force failed"
+  return false
+
+def runCrushForce (maxN : Nat) : TacticM Unit := do
+  let g0 ← getMainGoal
+  let has0 ← g0.withContext do pure (← findForce (← g0.getType)).isSome
+  -- IO.println survives tactic rollback (logInfo does not)
+  IO.println s!"[force] enter max={maxN} hasForce={has0}"
+  logInfo m!"cabol_crush_force: enter max={maxN} hasForce={has0}"
+  let mut steps : Nat := 0
+  for _ in [:maxN] do
+    let progressed ← crushForceOnce
+    if !progressed then
+      if steps == 0 then
+        IO.println "[force] no progress (throw)"
+        throwError "cabol_crush_force: no force progress"
+      else
+        IO.println s!"[force] stopped after {steps}"
+        logInfo m!"cabol_crush_force: stopped after {steps} step(s)"
+        return
+    steps := steps + 1
+    IO.println s!"[force] step {steps} ok"
+  logInfo m!"cabol_crush_force: hit max {maxN} steps"
+
+elab "cabol_crush_force" n:(num)? : tactic => do
+  let maxN : Nat :=
+    match n with
+    | some nStx => nStx.getNat
+    | none => 8
+  runCrushForce maxN
+
+/-- Drain ForceFrames; succeeds even if already none (for try-chains). -/
+elab "cabol_force_drain" : tactic => do
+  let g0 ← getMainGoal
+  let has0 ← g0.withContext do pure (← findForce (← g0.getType)).isSome
+  if !has0 then
+    logInfo "cabol_force_drain: no ForceFrame (ok)"
+    return
+  try
+    runCrushForce 16
+  catch _ =>
+    -- one more peel cycle
+    try runCrushForce 16
+    catch e =>
+      logInfo m!"cabol_force_drain: stopped with {e.toMessageData}"
+
+elab "probe_force" : tactic => do
+  let gs ← getGoals
+  if gs.isEmpty then logInfo "probe_force: no goals"; return
+  let g := gs[0]!
+  g.withContext do
+    let t ← g.getType
+    match ← findForce t with
+    | none => logInfo "probe_force: no ForceFrame found"
+    | some (stepApp?, _ret, rest, V) =>
+        logInfo m!"probe_force: underStep={stepApp?.isSome}"
+        logInfo m!"  V-fn={V.getAppFn.constName?}"
+        try
+          let Vw ← reduceCekValue V
+          logInfo m!"  V-reduced={Vw.getAppFn.constName?}"
+          if Vw.isAppOf ``CekValue.VDelay then
+            let va := Vw.getAppArgs
+            if va.size ≥ 2 then
+              logInfo m!"  delay-M={(← ppExpr va[va.size-2]!).pretty.take 200}"
+          logInfo m!"  V-pp={(← ppExpr Vw).pretty.take 300}"
+        catch e => logInfo m!"  V-reduce failed: {e.toMessageData}"
+        logInfo m!"  rest0={(← ppExpr rest).pretty.take 200}"

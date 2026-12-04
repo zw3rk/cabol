@@ -1,0 +1,96 @@
+' RECORDED GAP (lane 99 r24): spend needs oracle reference lookup, own-input value + single-token burn (spend.ak:16-23); the surface refuses the projection below.
+' unit-id: CU-064-cardano-ambassador-tool-validators
+' corpus-row: CC-0064
+' source-repo: cardano-foundation/cardano-ambassador-tool
+' source-commit: 77297436704b93ba53887a0284203a4b264e64ad
+' source-path: on-chain/validators/proposal/spend.ak
+' source-sha256: ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-064-adabasic
+' reviewer: queued
+
+' Cardano Ambassador Tool proposal-spend validator
+' (cardano-foundation/cardano-ambassador-tool,
+' on-chain/validators/proposal/spend.ak). One parameterized spending
+' entry, proposal(oracle_nft: PolicyId) (spend.ak:7), guarding
+' consumption of a proposal UTxO behind a burn: the UTxO may be
+' spent only when its proposal token is burned in the same
+' transaction. The spent datum (_datum: Option<ProposalDatum>,
+' spend.ak:9) and the redeemer (spend.ak:10) are both bound unused;
+' the policy is a single linear gate with no redeemer selection and
+' no datum decode.
+'
+' Source policy, mapped (spend.ak:14-23):
+' - Oracle lookup (spend.ak:16-18): the transaction's reference
+'   inputs are scanned for the one input whose value holds quantity 1
+'   of the parameter-policy token (utils.ak get_oracle_nft_datum:13-32,
+'   quantity_of == 1 at :21); its datum must be inline (:25-30) and
+'   decode as OracleDatum (:31), from which the proposal_token
+'   PolicyId is read (types.ak:19-38, field at :33).
+' - Own input (spend.ak:19): find_input must resolve the spent
+'   OutputReference to its Input.
+' - Token identification (spend.ak:21-22): the own input's value must
+'   carry a token under the oracle's proposal_token policy
+'   (value_policy_info yields the policy id and asset name).
+' - Burn gate (spend.ak:23): policy_only_minted_token(mint,
+'   policy_id, asset_name, -1) reads as the mint field consisting
+'   solely of that one token at quantity -1, i.e. exactly one
+'   proposal token burned and nothing minted. The cocktail package is
+'   not vendored in the corpus snapshot (the repo's aiken.lock pins
+'   only aiken-lang/stdlib v2.2.0 and sidan-lab/vodka 0.1.13), so
+'   this reading is from the call site alone.
+' - Other purposes fail in the source's else arm (spend.ak:26-28);
+'   here the SPENDING CONTEXT boundary rejects them (the other purpose shells spell per probes ABA-20-minting-own.abas and ABA-20-rewarding.abas,
+'   but re-heading a non-spending validator would swap its purpose).
+'
+' None of that gate is expressible on this surface. Reference-input
+' access, own-input value inspection and mint-field access are not
+' exposed by the locked context, whose sanctioned projections are
+' Ctx.Signers and Ctx.ValidityStart (ABA-08); value/token predicates
+' have no locked spelling (ABA-20), and no iteration exists to scan
+' the reference-input list (ABA-13). The source carries no signer or
+' time condition, so none is added -- a Ctx.Signers or
+' Ctx.ValidityStart gate would strengthen the policy.
+'
+' No USES module is declared and no DIM is written: the source binds
+' its spending datum as _datum (spend.ak:9) and never reads it, so a
+' stand-in ProposalDatumV1 record would add a reject condition the
+' source never imposes (a None-datum spend is accepted upstream) and fabricate
+' policy content with no exercised counterpart (ABA-03; the
+' CU-085/CU-087/CU-060 no-USES posture). The oracle_nft parameter is
+' deployment-time configuration: the CONTEXT surface offers no parameter form (legacy PARAMETER spells per probe ABA-13-foreach-ok.abas); no
+' construct for it and no policy-id literal spelling (ByteString CONSTs spell per probe ABA-16-const-bytes.abas; FAM-2,
+' ABA-16), and relocating it into a spender-supplied datum would move
+' trusted oracle selection into transaction data, changing the policy
+' (ABA-24); it is recorded, not relocated (CU-227/CU-060 precedent).
+'
+' The source's checks are expect-based gates: a spend whose oracle
+' reference input is missing or malformed, whose own input cannot be
+' resolved, whose value misses the proposal token, or whose mint is not
+' the single-token burn aborts (recorded source policy, not shipped).
+' The source accepts the spend when a reference input carries exactly
+' one oracle-NFT token under the parameter policy with an inline
+' OracleDatum, the spent input's value carrying a token under the
+' datum's proposal_token policy and the mint solely that token at -1
+' (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 90. Needs
+' source guard per line-1 comment: oracle reference lookup, own-input
+' value, and single-token burn remain unproven here, so no spend is
+' authorized. The REJECT below is unreached; check refuses first.
+
+CONTRACT FamilyAmbassadorProposal
+TARGET PlutusV3
+
+VALIDATOR Proposal
+    SPENDING CONTEXT Ctx
+    DIM ProposalInputs AS Integer = Ctx.Inputs
+
+    ' Every leg of the burn gate documented above is unspellable
+    ' here; nothing is authorized without them.
+    REJECT "proposal burn cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

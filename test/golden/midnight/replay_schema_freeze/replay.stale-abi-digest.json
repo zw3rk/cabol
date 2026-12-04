@@ -1,0 +1,14 @@
+{
+  "format": "cabol-midnight-replay-input",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "PURE-HASH-COMMITMENT",
+  "backendMode": "official-direct-zkir",
+  "circuit": "commit",
+  "midnightAbiDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "entryArguments": [
+    { "compactName": "passing_secret", "value": { "bytesHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" } }
+  ],
+  "ledgerSnapshots": [],
+  "witnessReturns": []
+}

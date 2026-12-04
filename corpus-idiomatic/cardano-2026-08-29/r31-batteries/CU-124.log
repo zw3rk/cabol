@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-124.json
+unit: CU-124-plinth-faucet-validator  corpus-row: CC-0124
+oracle: {"repo": "lley154/cardano-plinth-examples", "commit": "3ee4607dc51bd635238d81b42c38cb1d513dbe", "path": "src/FaucetValidator.hs", "note": "converted form refuses instead of shipping the guard-free path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 142, column 5-line 142, column 31: unknown function `FaucetPaysWithdrawalAmount`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

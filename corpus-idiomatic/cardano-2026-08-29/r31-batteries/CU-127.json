@@ -1,0 +1,18 @@
+{
+ "unit": "CU-127-muesliswap-order-book-contracts",
+ "corpus_row": "CC-0127",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.pascard",
+ "oracle": {
+  "repo": "https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts",
+  "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9",
+  "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs",
+  "note": "fetched at pinned commit (review r30 spot/B/orig, sha256 == SOURCE.md); source datum is nested OrderDatum = Constr 0 [Order], Order = Constr 0 [oCreator, oBuyCurrency, oBuyToken, oBuyAmount] (:48-53, :72-74); retired r27 artifact narrowed to the flat [creator] ABI, rejecting every source-shaped datum and accepting flat datums the source rejects (review r30 B1 wire probes)",
+  "fetched_blob_sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DatumHasNestedOrder'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "disclosure": "unit header + LIMITATIONS.md pascard section (lane l88 r31)",
+ "reason": "wire-shape-wrong retired artifact (flat [creator] ABI rejects every nested source-shaped datum); located refusal, no artifact ships"
+}

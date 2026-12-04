@@ -1,0 +1,46 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-summary-digest-measurement-review",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "role": "Fresh independent nonauthor PUBLIC measurement interpretation reviewer; no optimization authoring/execution",
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "factPin": "bdfd9e19a20d55cf78be5ce540b687b78960a165",
+  "sourcePin": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+  "sourceWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SUMMARY-DIGEST-MEASUREMENT-1.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "lode/midnight-product-work-orders/H-legacy-summary-digest-measurement.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-summary-digest-fb14-large-public-measurement.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-summary-digest-fb14-large-public-measurement.stdout",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-summary-digest-fb14-large-public-measurement.stderr",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-legacy-phase-measurement.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-SUMMARY-DIGEST-TIMERS-2.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-STATUS-RECONCILIATION-1.json",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+    "lode/midnight-product-work-orders/H-remaining-gates-current.json",
+    "lode/STATE.md"
+  ],
+  "additionalSourceReadAllowlist": [
+    "src/cabol.ml",
+    "src/midnight/cli_summary.ml",
+    "src/midnight/backend.ml",
+    "src/midnight/phase_timings.ml",
+    "src/midnight/phase_timings.mli",
+    "src/midnight/midnight_js_package.ml"
+  ],
+  "requirements": [
+    "Check exact new PUBLIC raw/record numeric timing fidelity, all fixed labels/statuses/pins/source/compiler identity, declared walltime excludes post-command inventory hashing, terminal-before-parse and independent groupabsence25828 controller facts. Retained expected child1 is completed failclosed notproof/compilertrustsuccess.220rows/33files782989842bytes facts. No new execution required.",
+    "Assess inclusive/repeated timing groups correctly. Legacy summary47.448268 sits outside compile240.586335 in command288.603641; difference48.017306 leaves0.569038 after summary. FileSHAread2.253281/hash45.325077 are22calls and MD512.936485119calls; these are nested inclusive parent costs, do not add them to compile/parent totals. Do not infer CPU/allocation/crypto cause/sourceguardPASS or speedup from old vsnew measurements at different source/load/warm state. Identify only measured opportunity and exact next minimum investigation seam if useful; no implementation.",
+    "Also bounded static correction check of ac4b55098 vs status reviewf4b5c6069: focusedMake validation nowrequired pending grant, only actualnativeprofiler capability investigationoptional. Preserve priorREVISE, use pinnedGitreads ifdocsadvance. Do not re-review unrelated product source.",
+    "Only NEW assigned reportJSON write/commit, verdictACCEPT|REVISE|REJECT with evidence. No tests/build/Node/SDK/profiler/network/wallet/proof/private profiles/seeds/state/nativewalletstderr/rawcaptures/cache access, installed files or artifactfullcontents. No sourcechanges/nestedagents/fallback/push/unrelatedsignals."
+  ]
+}

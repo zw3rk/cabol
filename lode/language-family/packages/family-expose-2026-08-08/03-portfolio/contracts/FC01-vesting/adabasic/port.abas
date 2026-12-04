@@ -1,0 +1,5 @@
+' FC01 vesting residual SC
+PROGRAM FamilyVesting
+REQUIRE HAS_SIGNER ben
+REQUIRE TX_LOWER_BOUND >= 1000
+ACCEPT

@@ -1,0 +1,266 @@
+{
+  "format": "cabol-midnight-wallet-sync-source-analysis",
+  "version": 1,
+  "date": "2026-10-03",
+  "status": "Source analysis complete; instrumentation and measurement required before a performance hypothesis or fix",
+  "sourcePinRequested": "24267552a",
+  "analysisWorktreeBase": "c0cb9cc93",
+  "installedRuntime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+  "sourceAgreement": "git show 24267552a:runtime/midnight/wallet.mjs | cmp runtime/midnight/wallet.mjs - exited 0. The installed adapter was read directly.",
+  "scope": "Read-only source, installed SDK code and public controller observation. This report is the only new file. No actual SDK execution, private file contents, secret hashes, wallet state, network, service, build or performance test was accessed or run by this analyst.",
+  "observation": {
+    "source": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-funding-first-inconclusive.json",
+    "recordedSourcePin": "f151a5cf4",
+    "network": "preprod",
+    "nodeVersion": "24.1.0",
+    "exitCode": 134,
+    "result": "Inconclusive: funding and full synchronization not qualified",
+    "lastProgressElapsedSeconds": 171,
+    "lastStrictFlags": {
+      "shielded": false,
+      "unshielded": true,
+      "dust": false
+    },
+    "lastGcElapsedMs": 200735,
+    "lastGcHeapUsedBeforeMb": 4089.7,
+    "lastGcHeapUsedAfterMb": 4089.1,
+    "lastMarkCompactMs": 1764.58,
+    "proofsRequested": 0,
+    "transactionsSubmitted": 0,
+    "ownedNodeAbsent": true,
+    "conclusion": "A JavaScript heap OOM occurred before full strict sync. The allocating component, live-object ownership, received-event backlog, apply cost and reason for missed completion are not established.",
+    "comparisonLimit": "Controller separately reports all three devnet pipelines completed in 22 seconds and the devnet acceptance passed 42 steps, 5 confirmed transactions and 9 reads. These are distinct network observations, not a controlled performance comparison or evidence about the preprod allocation source."
+  },
+  "installedDependencyVersions": {
+    "wallet-sdk-facade": "3.0.0",
+    "wallet-sdk-shielded": "2.1.0",
+    "wallet-sdk-dust-wallet": "3.0.0",
+    "wallet-sdk-unshielded-wallet": "2.1.0",
+    "wallet-sdk-indexer-client": "1.2.0",
+    "wallet-sdk-runtime": "1.0.2",
+    "wallet-sdk-abstractions": "2.0.0",
+    "wallet-sdk-capabilities": "3.2.0",
+    "wallet-sdk-hd": "3.0.3",
+    "ledger-v8": "8.1.2",
+    "effect": "3.22.2",
+    "rxjs": "7.8.2",
+    "graphql-ws": "6.3.0",
+    "ws": "8.18.1"
+  },
+  "sourcePathConvention": "SDK paths below are relative to the installed runtime's share/cabol/midnight/node_modules/@midnight-ntwrk directory.",
+  "adapterCallPath": [
+    {
+      "source": "runtime/midnight/wallet.mjs:184",
+      "operation": "createWalletContext validates the profile, transport and required token kinds; reads the seed through readSecret; computes a sync deadline bounded by the operation deadline."
+    },
+    {
+      "source": "runtime/midnight/wallet.mjs:35",
+      "operation": "buildSdkWallet imports ledger/facade/shielded/unshielded/dust/HD/RxJS/WebSocket modules concurrently, derives account-0 keys for Zswap/NightExternal/Dust, resolves endpoints and builds the public configuration."
+    },
+    {
+      "source": "runtime/midnight/wallet.mjs:92",
+      "operation": "WalletFacade.init receives fresh ShieldedWallet.startWithSeed, UnshieldedWallet.startWithPublicKey and DustWallet.startWithSeed factories plus an InMemoryTransactionHistoryStorage. There is no wallet snapshot restore or save in this adapter."
+    },
+    {
+      "source": "wallet-sdk-facade/dist/index.js:119",
+      "operation": "Facade.init initializes submission, pending-transaction and proving services, then shielded, unshielded and dust wallet factories in sequence."
+    },
+    {
+      "source": "wallet-sdk-facade/dist/index.js:485",
+      "operation": "Facade.start uses Promise.all to start shielded, unshielded, dust and pending-transaction services. Each wallet start dispatches RunningV1Variant.startSyncInBackground, which forks a scoped Effect stream. A resolved start promise is not completion of catch-up."
+    },
+    {
+      "source": "wallet-sdk-facade/dist/index.js:176",
+      "operation": "Facade.state combines the three shared wallet state observables and pending-transaction state. The adapter waits for each required token kind's isStrictlyComplete(), with the existing deadline. Shielded/dust progress is under state.progress; unshielded exposes progress directly."
+    },
+    {
+      "source": "runtime/midnight/wallet.mjs:251",
+      "operation": "Normal close and error cleanup call wallet.stop under a separate bounded deadline. Facade.stop stops all three wallets, closes submission service and stops pending-transaction service/subscription."
+    }
+  ],
+  "pipelines": {
+    "shielded": {
+      "sources": [
+        "wallet-sdk-shielded/dist/v1/Sync.js:80",
+        "wallet-sdk-shielded/dist/v1/RunningV1Variant.js:62",
+        "wallet-sdk-shielded/dist/v1/CoreWallet.js:109"
+      ],
+      "path": "ZswapEvents.run from appliedIndex -> WebSocket subscription -> hex/ledger.Event decoding -> groupedWithin(default batch 10, 1 ms) -> 4 ms stream schedule -> serialized SubscriptionRef update -> syncCapability.applyUpdate -> CoreWallet.replayEvents -> ledger ZswapLocalState.replayEvents and coin-hash map update -> progress/state emission",
+      "numericProgress": [
+        "appliedIndex",
+        "highestRelevantWalletIndex",
+        "highestIndex",
+        "highestRelevantIndex",
+        "isConnected",
+        "isStrictlyComplete()"
+      ],
+      "strictDefinition": "isConnected and absolute(highestRelevantWalletIndex - appliedIndex) == 0"
+    },
+    "dust": {
+      "sources": [
+        "wallet-sdk-dust-wallet/dist/v1/Sync.js:70",
+        "wallet-sdk-dust-wallet/dist/v1/RunningV1Variant.js:76",
+        "wallet-sdk-dust-wallet/dist/v1/CoreWallet.js:51"
+      ],
+      "path": "DustLedgerEvents.run from appliedIndex -> WebSocket subscription -> hex/ledger.Event decoding -> groupedWithin(batch 10, 1 ms) -> 4 ms stream schedule -> serialized SubscriptionRef update -> syncCapability.applyUpdate -> CoreWallet.applyEvents -> ledger DustLocalState.replayEvents/processTtls -> progress/state emission",
+      "numericProgress": [
+        "appliedIndex",
+        "highestRelevantWalletIndex",
+        "highestIndex",
+        "highestRelevantIndex",
+        "isConnected",
+        "isStrictlyComplete()"
+      ],
+      "strictDefinition": "isConnected and absolute(highestRelevantWalletIndex - appliedIndex) == 0"
+    },
+    "unshielded": {
+      "sources": [
+        "wallet-sdk-unshielded-wallet/dist/v1/Sync.js:22",
+        "wallet-sdk-unshielded-wallet/dist/v1/RunningV1Variant.js:73",
+        "wallet-sdk-unshielded-wallet/dist/v1/SyncProgress.js:1"
+      ],
+      "path": "UnshieldedTransactions.run with wallet address and appliedId -> WebSocket subscription -> schema decode -> serialized SubscriptionRef update -> progress-only update or CoreWallet UTxO update -> transaction-history service create -> progress/state emission",
+      "numericProgress": [
+        "appliedId",
+        "highestTransactionId",
+        "isConnected",
+        "isStrictlyComplete()"
+      ],
+      "strictDefinition": "isConnected and absolute(highestTransactionId - appliedId) == 0",
+      "privacyLimit": "The query address, UTxOs, transactions and history entries are not metrics. Do not retain or publish them."
+    },
+    "common": {
+      "source": "wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js:18",
+      "path": "graphql-ws client.subscribe invokes next(data), which calls Effect Stream.async emit.single(data.data). The sync streams retry errors with bounded exponential delay and log raw errors through Effect Console.error.",
+      "measurementLimit": "The source identifies receive, decode and apply boundaries. It does not establish a growing queue, leak or hot phase. A tap after the default sync service measures delivered updates, not all WebSocket messages or queue depth. Existing runner console suppression also hides SDK retry diagnostics."
+    }
+  },
+  "serializationApiInventory": {
+    "allThree": "wallet.serializeState(): Promise<string> obtains the most recent state and serializes it. A specific emitted ShieldedWalletState/DustWalletState/UnshieldedWalletState has serialize(): string, which is preferable when binding to an exact state.",
+    "restore": [
+      "ShieldedWallet(config).restore(serializedState)",
+      "DustWallet(config).restore(serializedState)",
+      "UnshieldedWallet(config).restore(serializedState)"
+    ],
+    "facade": "WalletFacade has no whole-facade serialize/restore method. Restored component wallets can be supplied through its init factories; start still needs the appropriate secret keys and normal strict synchronization.",
+    "shieldedSnapshot": "Public-key fields, serialized ZswapLocalState, protocol version, network identity, applied offset and coin-hash mapping. Restore resets connection/high-water progress before reconnecting.",
+    "dustSnapshot": "Public-key field, serialized DustLocalState, protocol version, network identity and applied offset. Restore starts with an empty pendingDust list and connection progress defaults.",
+    "unshieldedSnapshot": "Public-key/address fields, available and pending UTxOs, protocol version, network identity and appliedId. Transaction history is separate.",
+    "transactionHistory": "InMemoryTransactionHistoryStorage.serialize() and static fromSerialized(serializedHistory) exist separately. The facade pending-transaction service is another lifecycle component; the three wallet snapshots do not constitute an atomic full-facade checkpoint.",
+    "sources": [
+      "wallet-sdk-shielded/dist/ShieldedWallet.js:82",
+      "wallet-sdk-dust-wallet/dist/DustWallet.js:83",
+      "wallet-sdk-unshielded-wallet/dist/UnshieldedWallet.js:67",
+      "wallet-sdk-shielded/dist/v1/Serialization.js:48",
+      "wallet-sdk-dust-wallet/dist/v1/Serialization.js:51",
+      "wallet-sdk-unshielded-wallet/dist/v1/Serialization.js:20",
+      "wallet-sdk-unshielded-wallet/dist/storage/InMemoryTransactionHistoryStorage.js:51"
+    ],
+    "limits": "These SDK APIs encode private wallet material; they do not encrypt or authenticate an application persistence envelope. This inventory is not a recommendation to enable persistence before measurement, and does not authorize copying or qualifying historical spike state. Do not call serialization to measure state size: that would create sensitive artifacts and additional allocation."
+  },
+  "instrumentationProposal": {
+    "sequence": "Implement default-off measurement only; add paired tests and commit it; controller runs the same bounded preprod setup; report actual phase split and memory/progress series; form a hypothesis only from those measurements; then fix and rerun comparable measurements.",
+    "activation": "Explicit --metrics FILE enables measurement; default is off. With the flag absent, use the installed adapter without measurement wrappers, timers, metrics observers or subscriptions. Do not add a runtime environment flag or alter public request/result schemas.",
+    "sink": "Write bounded append-only JSONL records to a new absolute task-owned file opened with exclusive creation, no symlink following, mode 0600 under an existing private directory. Use a dedicated file descriptor, not console/stdout/stderr. Emit a fixed schema/version header, completed phase records, a sample every 2-5 seconds and an optional terminal record. Partial complete records must survive OOM; absence of a terminal record means incomplete measurement. Bound record count/size and pending writes; retain no growing in-memory sample list.",
+    "lifecycleSpans": [
+      "profile load in the developer script",
+      "injected seed-file read without inspecting the value",
+      "each SDK import and total observed import interval",
+      "facade init total",
+      "unchanged shielded/unshielded/dust factory callbacks passed to facade init",
+      "each returned component start promise",
+      "facade start total",
+      "first state and first strict completion per component",
+      "interval from facade start completion until createWalletContext resolves/rejects",
+      "overall createWalletContext",
+      "component/facade stop and cleanup"
+    ],
+    "spanSemantics": "Use a monotonic clock. Concurrent import/start spans overlap; do not add their wall times as if sequential. Start-promise timing is startup timing, not catch-up timing. Record phase success/failure only with fixed allowlisted product codes. State-emission counts are neither network-event counts nor apply-operation counts.",
+    "processSamples": [
+      "elapsedMs",
+      "rssBytes",
+      "heapUsedBytes",
+      "heapTotalBytes",
+      "externalBytes",
+      "arrayBuffersBytes",
+      "V8 heapSizeLimitBytes",
+      "CPU user/system deltas for the sample interval",
+      "actual sample interval and pulse delay",
+      "optional event-loop delay numeric summary"
+    ],
+    "pipelineSamples": [
+      "fixed lane name",
+      "state emission count",
+      "first state elapsedMs",
+      "first strict completion elapsedMs or null",
+      "latest allowlisted numeric progress fields",
+      "connected and strict-complete booleans",
+      "time since last progress change"
+    ],
+    "projection": "For metrics-enabled runs only, subscribe once to each captured component shared state observable. Project the allowed numeric progress fields immediately and store only these scalars. Do not keep a last full wallet state, event, transaction, key or promise result for metrics. The current outside funding probe last=v is not needed for performance metrics; its presence is not asserted to cause OOM.",
+    "rateRules": "Compute rates from differences between timestamped samples. A cumulative index or event count is not a rate. Detect an index reset and start a new interval instead of reporting a negative rate. Keep each lane's index units separate. Whole-process heap samples cannot be attributed to a lane by temporal correlation alone.",
+    "forbiddenMetricMaterial": [
+      "seed/password/credential values or hashes",
+      "private wallet state or serialized snapshots",
+      "balances/coin values/UTxOs/transaction history",
+      "addresses/account IDs/transaction IDs",
+      "endpoint URLs or headers",
+      "raw SDK messages, causes or stack traces",
+      "heap snapshots or object dumps"
+    ],
+    "cleanup": "Dispose metrics subscriptions/timer and close the sink on every normal/error path. Keep the existing strict all-token readiness, sync and outer wall-clock deadlines, cleanup behavior and Node heap limit. Do not enable balancing, signing, proof or submission in the read-only measurement.",
+    "deliverable": "Developer-only scripts/test/midnight_wallet_sync_metrics.mjs, with source/mock tests and a controller-owned Make target later. The first measurement uses the installed adapter through its existing dependency injection. No runtime, bridge, profile, SDK source or readiness change.",
+    "unavailableLifecycleSpans": "Key derivation and endpoint resolution occur inside private buildSdkWallet without dedicated injection seams. They may contribute to unassigned startup time; do not report them as individually timed phases."
+  },
+  "deeperApplyTimingSeams": {
+    "verifiedApis": "The shielded and unshielded packages export CustomShieldedWallet/CustomUnshieldedWallet and V1Builder.withDefaults().withSync(serviceFactory,capabilityFactory). All three /v1 builders support withSync.",
+    "dustLimitation": "DustWallet(config) hardcodes new V1Builder().withDefaults() and has no CustomDustWallet export or builder parameter.",
+    "installedAdapterLimitation": "The installed adapter uses standard constructors. Their lexical imports invoke default sync factories internally. Returning a decorated exported Sync factory from the developer script does not redirect those internal calls. A no-op wrapper must not be reported as instrumenting apply work.",
+    "firstMeasurementScope": "Do not use custom wallet construction, prototype mutation, SDK overlays or invented APIs in this first external-only deliverable. It can measure component lifecycle and numeric progress, plus whole-process heap/CPU/event-loop samples. Per-lane synchronous apply time, network receive/decode time, retry counts and queue depth remain unmeasured.",
+    "interpretation": "Memory growth correlated with a lane progressing cannot establish ownership or a root cause. Report the limits. If measurement identifies a useful next boundary, request a separate instrumentation-only scope for that boundary before any optimization."
+  },
+  "minimumInstrumentationTests": [
+    "Default-off: no sink creation, timer or metrics observer; installed adapter receives no measurement dependencies and keeps its normal behavior.",
+    "Enabled fake-clock/fake-stream case: all three field mappings, component/facade factory and lifecycle spans, separate startup/strict-completion times and exact marginal-rate calculations.",
+    "Sensitive sentinel values in config, state, callback results and thrown SDK errors never appear in metrics or protocol stdout/stderr; output has a closed field and label allowlist.",
+    "ESM import test uses an import-only mock package and preserves the original module namespace behavior; facade wrappers preserve factory arguments, method receiver, results and rejections.",
+    "Timeout, cancellation, observer errors and sink failure leave no metrics observer/timer/write queue active; partial JSONL is parseable and incomplete, never qualified as success."
+  ],
+  "controllerMeasurementPlan": [
+    "Commit the reviewed developer-only default-off script and source/mock tests before measurement. Root schedules a single heavyweight run after current review/build activity; this analyst runs none.",
+    "Use the same installed dependency closure, wallet identity, preprod endpoints, fresh-state behavior, heap limit, effective profile sync deadline, existing 180-second operation cap and 210-second outer bound. Keep all three strict readiness checks and read-only guards.",
+    "Record only source/runtime identity, fixed run conditions and numeric metrics. Preserve the original OOM observation and the incomplete/new measurement separately.",
+    "Report actual observed initialization/lifecycle times, per-lane first/progress/strict times, marginal progress, memory trajectory, CPU and sample-delay observations. State explicitly that synchronous apply, receive/decode, retries and queue depth were not directly measured.",
+    "Only then select a measured hypothesis and its smallest change. Re-measure with comparable starting state and network conditions. Treat fresh and restored state as distinct workloads; never compare a settled system with a warming one as an optimization result."
+  ],
+  "historicalProvenance": {
+    "source": "lode/critical-review/midnight-direct-parity-2026-10-01/harness/direct-dapp/src/wallet.mjs",
+    "finding": "The historical recipe also starts fresh component wallets and filters all three strict-completion flags. Its timeout recipe and funding helpers differ from the product adapter; it establishes provenance only.",
+    "restriction": "No spike balances, receipts, saved wallet state, seed or other private material was read. Historical sync success is not current installed-product or preprod acceptance."
+  },
+  "verification": [
+    "Read the public OOM observation, outside funding-probe source only, installed adapter and SDK source/type declarations/package metadata.",
+    "Verified exact phase and serialization APIs from installed code; corrected an interim assumption about a nonexistent CustomDustWallet API before this report.",
+    "No optimization, runtime implementation, heap increase, token/readiness/deadline change, warm-state reuse, provider dispatch, actual SDK/network call or heavyweight test was performed."
+  ],
+  "externalInjectionFeasibility": {
+    "entrypoint": "Import installed config.mjs, loader.mjs and wallet.mjs by their absolute installed ESM file URLs. Call installRuntimeResolver and the real createWalletContext. Do not copy its implementation.",
+    "esmResolution": "A registerHooks resolve hook can anchor SDK imports made by the developer script to the installed wallet.mjs parent URL while preserving the ESM import conditions. Match the script parent URL narrowly. Do not use CommonJS require.resolve for import-only package exports or modify transitive SDK identities.",
+    "imports": "dependencies.importModule wraps each actual await import(specifier) and reports only a fixed package label and numeric duration. It returns the original namespace except for the facade namespace adapter required to intercept WalletFacade.init.",
+    "facade": "The facade namespace adapter returns WalletFacade.init(options). It wraps the three original init factory callbacks, passes their arguments unchanged, times them, captures each actual wallet, then calls the real facade init. Capture only component references for lifecycle control; project state immediately to numeric fields.",
+    "lifecycle": "For metrics enabled only, wrap actual component start/stop and facade start/stop by calling the original with its original receiver and arguments. Preserve promise return/rejection behavior and record fixed phase labels. Observe createWalletContext itself to bound the overall wait; do not replace waitForSync or call waitForSyncedState with different tolerance.",
+    "observables": "The installed ShieldedWallet, DustWallet and UnshieldedWallet state properties each map rawState through shareReplay({refCount:true,bufferSize:1}). Read shielded/dust emission.state.progress and unshielded emission.progress; no balances, coins, address, history or serialization getter is needed.",
+    "cleanup": "Keep a bounded list of at most three metrics subscriptions plus one timer. Dispose them in finally and call normal context.close or bounded captured facade.stop if context construction failed. Root retains process-group timeout and read-only guards.",
+    "sourceReferences": [
+      "runtime/midnight/wallet.mjs:35",
+      "runtime/midnight/wallet.mjs:92",
+      "runtime/midnight/wallet.mjs:184",
+      "wallet-sdk-facade/dist/index.js:119",
+      "wallet-sdk-facade/dist/index.js:176",
+      "wallet-sdk-facade/dist/index.js:485",
+      "wallet-sdk-shielded/dist/ShieldedWallet.js:87",
+      "wallet-sdk-dust-wallet/dist/DustWallet.js:88",
+      "wallet-sdk-unshielded-wallet/dist/UnshieldedWallet.js:72"
+    ]
+  }
+}

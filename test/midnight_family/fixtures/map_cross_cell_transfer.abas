@@ -1,0 +1,32 @@
+CONTRACT MapCrossCellTransfer
+TARGET MidnightZkirV1
+LEDGER Balances AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+LEDGER Reserves AS MAP<BYTES32, UINT64> INITIAL EMPTY-MAP
+VALIDATOR SeedBalance
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT Amount AS UINT64
+    WRITE Balances(AccountKey) := Amount WITH DISCLOSURE
+    RETURN Balances(AccountKey)
+END VALIDATOR
+VALIDATOR SeedReserve
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT Amount AS UINT64
+    WRITE Reserves(AccountKey) := Amount WITH DISCLOSURE
+    RETURN Reserves(AccountKey)
+END VALIDATOR
+VALIDATOR ReadBalance
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Balances(AccountKey)
+END VALIDATOR
+VALIDATOR ReadReserve
+    ARGUMENT AccountKey AS BYTES32
+    RETURN Reserves(AccountKey)
+END VALIDATOR
+VALIDATOR MoveToReserve
+    ARGUMENT AccountKey AS BYTES32
+    ARGUMENT Amount AS UINT64
+    WRITE Balances(AccountKey) := Balances(AccountKey) - Amount WITH DISCLOSURE
+    WRITE Reserves(AccountKey) := Reserves(AccountKey) + Amount WITH DISCLOSURE
+    RETURN Reserves(AccountKey)
+END VALIDATOR
+END CONTRACT

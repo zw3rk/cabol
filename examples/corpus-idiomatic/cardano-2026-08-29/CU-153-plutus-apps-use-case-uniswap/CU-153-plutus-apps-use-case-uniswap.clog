@@ -1,0 +1,441 @@
+% unit-id: CU-153-plutus-apps-use-case-uniswap
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
+% corpus-row: CC-0153
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
+% source-sha256: 4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2
+% license: Apache-2.0
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0153-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% plutus-apps use-case Uniswap (source OnChain.hs): a Uniswap-v2-style
+% AMM over a factory UTXO and per-pool UTXOs. The factory UTXO carries
+% the datum Factory [LiquidityPool] and always holds unity of the
+% factory coin usCoin; each pool UTXO carries the datum Pool lp a - the
+% exchanged LiquidityPool and the outstanding Liquidity amount - and
+% holds unity of its pool-state coin c (a Coin PoolState). The file
+% defines TWO on-chain validators: the spending validator
+% mkUniswapValidator (source lines 291-303) with six dispatch rows
+% (297-302) and the catch-all False (303), and the minting policy
+% validateLiquidityMinting (306-318) whose unit redeemer is ignored.
+% Compilation sites in the pinned sibling OffChain.hs (read this
+% session for purpose attribution only): uniswapInstance =
+% mkTypedValidator @Uniswapping over PlutusTx.compile [||
+% mkUniswapValidator ||] (OffChain.hs:105-107, a V2 TypedValidator =
+% spending) and liquidityPolicy = mkMintingPolicyScript over
+% mkUntypedMintingPolicy (validateLiquidityMinting u t)
+% (OffChain.hs:126-128, a V2 MintingPolicy).
+%
+% Data shapes (pinned sibling Types.hs, read this session, sha256
+% 82b798da72a5f8165b2163003a54737da652e0564166667a2245e5c1e10e3f91):
+% UniswapAction = Create LiquidityPool | Close | Swap | Remove | Add
+% with makeIsDataIndexed tags Create 0, Close 1, Swap 2, Remove 3,
+% Add 4 (Types.hs:126-133) - textual order and tag order coincide.
+% UniswapDatum = Factory [LiquidityPool] (Constr 0) | Pool
+% LiquidityPool (Amount Liquidity) (Constr 1) (Types.hs:136-142).
+% LiquidityPool is the record LiquidityPool { lpCoinA :: Coin A,
+% lpCoinB :: Coin B } = Constr 0, two fields (Types.hs:112-118), with
+% the source's orientation-insensitive custom Eq ((A==B && B==A) ||
+% crossed, Types.hs:120-124) used by the list/equality legs below.
+% Coin t is a newtype over AssetClass (Types.hs:68-72), Amount t a
+% newtype over Integer (Types.hs:76-82), isUnity v c = amountOf v c
+% == 1 (Types.hs:92-94), and the deployment parameter Uniswap is a
+% newtype carrying usCoin :: Coin U (Types.hs:104-110).
+%
+% purpose is minting+spending and is not swapped (the CU-142/CU-113
+% header convention): the file defines both endpoints, each with its
+% own policy. The exported entry carries the spending half, because
+% spending_script/2 is the only attested purpose head and
+% mkUniswapValidator is where the factory/pool transitions genuinely
+% run; the spending head is therefore not a swap of the minting half.
+% The minting half is NOT a pure forwarding wrapper (unlike CU-142's):
+% validateLiquidityMinting (306-318) accepts exactly when the count of
+% transaction inputs whose value holds unity of usCoin OR of the own
+% pool-state coin lpC = mkCoin (V2.ownCurrencySymbol ctx) tn (317-318)
+% is 1 or 2 (the [_]/[_,_] rows, 313-314), else traceError "pool state
+% minting without Uniswap input" (315). That half is whole-policy
+% gapped AND has no attested entry shape: the minting-purpose narrowing
+% (a would-be minting_script/1) is unattested in every canonical .clog
+% (the CU-201/CU-084/CU-095/CU-108/CU-104/CU-137 recorded disposition),
+% the tx inputs field walk with a per-input value-unity predicate
+% exposes no relation (the CU-137 C1 / CU-110 input-scan record), the
+% ownCurrencySymbol self-reference has no construct (the CU-142
+% policy-id self-reference record), and its count-1-or-2 rides the same
+% gapped domain. It is recorded here and never approximated by a
+% spending head or an every-purpose ignore.
+%
+% Locked-surface expressibility of the spending half (CLG-15) - the
+% dispatch matrix IS the expressible subset: the datum has two
+% constructors and the redeemer five constructor tags, so the six
+% source dispatch rows are spelled as six clauses whose heads
+% discriminate the datum constructor and whose bodies dispatch the tag
+% (the CU-142/CU-150 carrier framing; contrast the CU-103/CU-110
+% reject-all, whose single-constructor datums left a head+tag clause
+% nothing to discriminate). Every guarded check of every leg rides
+% unattested forms:
+% - Create leg (validateCreate, 104-121): the factory-coin unity in the
+%   own input (105); both Constraints.checkScriptContext
+%   mustPayToTheScriptWithDatumInTx emissions - the Factory (lp:lps)
+%   factory output (106-110) and the Pool lp liquidity pool output
+%   (117-121); the redeemer-payload comparison lpCoinA /= lpCoinB
+%   (111); the datum-list membership notElem lp lps (112, needing the
+%   custom Eq); the minted unity isUnity minted c (113); the exact
+%   initial-liquidity mint amountOf minted liquidityCoin' == liquidity
+%   (114) with liquidityCoin' = mkCoin (policy cs) (lpTicker lp) (136);
+%   the pool-output scan "expected exactly one pool output" (124-126)
+%   with outA > 0 / outB > 0 (115-116) and calculateInitialLiquidity
+%   (130). Value reads, the tx mint field, output scans, output-datum
+%   constraints, datum-list membership and the sqrt arithmetic all
+%   have no locked form (the CU-110 leg census, the CU-137 C0 mint
+%   record, the CU-104 records; arithmetic construction beyond ground
+%   comparisons unattested, the CU-025/CU-026/CU-205 wave census); the
+%   Create payload lp is redeemer payload, unreachable without a
+%   redeemer-pattern clause head (CLG-15). create_validated/1 carries
+%   the leg.
+% - Swap leg (validateSwap, 45-84): checkSwap oldA oldB newA newB (47;
+%   pinned Pool.hs:64-90 - positivity of all four reserves plus the
+%   product-increase fee inequality ((newA*feeDen - inA*feeNum) *
+%   (newB*feeDen - inB*feeNum)) >= feeDen*feeDen*oldA*oldB with
+%   inX = max 0 (newX - oldX), feeNum = 3, feeDen = 1000, Pool.hs:83-90);
+%   the pool-state unity pass-through in input and output (48-49); the
+%   no-Uniswap-minting check over the mint field's symbols (50, 78-84);
+%   the own-output scan by datum hash (59-64). All gapped (the mint
+%   field CU-084/CU-104/CU-108/CU-137/CU-142 record; output scans
+%   CU-110; arithmetic the wave census; the fee constants are recorded
+%   here and in no fact, the CU-110 fee_den convention).
+%   swap_validated/1 carries the leg.
+% - Close-on-Factory leg (validateCloseFactory, 140-172): the
+%   factory-coin unity (142); the exact burn txInfoMint == negate
+%   (unitValue c <> valueOf lC (snd lpLiquidity)) (143, value equality
+%   plus negation over the gapped mint read); the filtered factory
+%   output Factory (filter (/= fst lpLiquidity) lps) (144-150, datum-
+%   list filter plus output constraint); the pool-input scan with its
+%   datum decode lpLiquidity (155-172, findPoolDatum 283-288). All
+%   gapped (inputs field CU-137 C1; output datums CU-110 leg 5; the
+%   value algebra CU-050/CU-026). factory_close_validated/1 carries
+%   the leg.
+% - Close-on-Pool leg (validateClosePool, 176-185): the single check
+%   isUnity (V2.valueSpent info) (usCoin us) (183-185) reads the spent
+%   aggregate of all inputs - the inputs field plus the value algebra,
+%   gapped (CU-137 C1). factory_input_present/1 carries the leg.
+% - Remove leg (validateRemove, 189-231): 0 < diff < liquidity
+%   (191-192, diff = liquidity - snd lpLiquidity, 226); the pool-state
+%   unity in input and output (193, 195); the output-datum decode
+%   lpLiquidity (215-221 via findPoolDatum); the lp match
+%   fst lpLiquidity == lp (194, the custom Eq); the exact burn
+%   txInfoMint == negate (valueOf lC diff) (196); positivity
+%   outA > 0 && outB > 0 (197); the proportional payout
+%   outA' == outA && outB' == outB (198) over calculateRemoval (231;
+%   Pool.hs:50-62, x - divide (x * diff) liquidity). All gapped (the
+%   same value/mint/datum/arithmetic records). removal_validated/1
+%   carries the leg.
+% - Add leg (validateAdd, 235-280): the pool-state unity in input
+%   (237); the lp match lp == fst outDatum (238); delA >= 0 &&
+%   delB >= 0 (239); delL >= 0 (240); delL ==
+%   calculateAdditionalLiquidity oldA oldB liquidity delA delB (241;
+%   Pool.hs:30-48, rsqrt of a ratio minus liquidity); the exact mint
+%   txInfoMint == valueOf lC delL (242) - over the own-output scan
+%   (251-256) and its datum decode (258-264). All gapped (the same
+%   records; the Pool.hs ratio/rsqrt arithmetic is far outside ground
+%   comparisons). addition_validated/1 carries the leg.
+%
+% The Pool.hs helpers consumed by the legs (pinned sibling Pool.hs,
+% read this session, sha256
+% 5a124a1f9e93635b4500dfcacfcbaf1eea41f79a6d7ed074e04d6dcb41dfced8):
+% calculateInitialLiquidity = ceil(sqrt(x*y)) with the > 0 guards
+% (Pool.hs:19-28, the Uniswap-v2 Eq. 13); calculateAdditionalLiquidity
+% = rsqrt(liquidity^2 * newProd / oldProd) - liquidity (Pool.hs:30-48);
+% calculateRemoval as above (Pool.hs:50-62); checkSwap as above
+% (Pool.hs:64-90); and lpTicker = sha2_256 over the ordered sha2_256
+% digests of the two asset classes' token names and currency symbols
+% (Pool.hs:92-108) - the LP-token name derivation is the CU-108
+% name-derivation gap; no derived token name or hash literal is
+% fabricated (CLG-10).
+%
+% Posture (CLG-17(b)): the CU-142/CU-150 carrier framing - the six
+% clauses below carry the expressible dispatch matrix, and every
+% guarded check rides a no-clause carrier (declared with the LD-D3
+% directive forms, consuming the tx info, in and semidet, with no
+% defining clauses), so each clause yields no solutions and no
+% admissible context is accepted (a solution accepts, no solution
+% rejects, LD-D1). The source's catch-all False (303) is ordinary
+% clause failure here: any datum x action combination outside the six
+% rows (Create on a Pool datum, Swap on a Factory datum, an unknown
+% tag) matches no clause and rejects. Net acceptance relation against
+% the source on the spending purpose (CLG-17): strictly stronger -
+% every context rejects where the source conditionally accepts a
+% create, swap, factory close, pool close, remove or add, and nothing
+% is accepted where the source rejects. Fail-closed is the faithful
+% posture: accepting a head+tag match without the value, mint,
+% output-datum and arithmetic checks would authorize unverified pool
+% drainage, unbacked LP mint/burn and unlicensed factory rewrites (the
+% CU-142/CU-150 reasoning); rung (c) fail-open is reserved for
+% no-op-ish source accepts, which none of these legs is. On the
+% minting purpose the exported entry never runs (a Minting script
+% purpose fails the spending_script head as ordinary clause failure,
+% LD-D1/CLG-03); the minting half's gate is disclosed above and
+% spelled nowhere.
+%
+% Validator parameters (CLG-19.3): the locked surface has no
+% validator-parameter syntax for the three applied parameters -
+% us :: Uniswap (the factory coin; 291, 297-300, 306), c :: Coin
+% PoolState (the pool's own pool-state coin; 291-302) and tn ::
+% TokenName (the pool-state token name under the minting policy's own
+% symbol; 306-307). Relocation into the datum is declined: usCoin and
+% c are the factory/pool identities the value-unity checks are run
+% AGAINST at a fixed deployment choice (moving them into the rewritten
+% Factory/Pool datums would let every transition rewrite its own
+% anchor, the CU-150/CU-142 trust-model reasoning), and tn would feed
+% only the gapped mint half. Every leg consuming them is gapped, so
+% they have no cardalog call site here - no deployment relation is
+% declared and no asset-class, token-name or hash literal is fabricated
+% (the CU-019/CU-137/CU-142/CU-150 no-call-site posture; these are
+% asset classes, not key hashes, so no pkh/1 form applies, LD-D4).
+%
+% No tx signer and no validity interval exists anywhere in the source
+% policy: a grep of this session over OnChain.hs for signat/signature
+% matched nothing and for validity/interval/mustValidate matched
+% nothing; authentication is the value-unity thread-token scheme, not
+% signing. No tx_signer/2 goal exists, so the fixture's
+% traversal_bound/2 line is omitted - an unused bound is a located
+% error (LD-D2, CLG-13; the CU-142/CU-150 precedent).
+%
+% The imported datum module uniswap_datum_v1 mirrors the source datum
+% type (makeIsDataIndexed, Types.hs:136-142) in source field order:
+% uniswap_factory(Pools) = Factory, Constr 0, whose single field is
+% the [LiquidityPool] list, and uniswap_pool(liquidity_pool(CoinA,
+% CoinB), Liquidity) = Pool, Constr 1, whose first field is the
+% LiquidityPool record Constr 0 [Coin A, Coin B] (Types.hs:112-118)
+% and whose second is the Amount Liquidity integer (Types.hs:76-82).
+% The list field and the coin fields stay named ignores in every head -
+% the schema validates them completely (LD-D1, CLG-05); no clause
+% consumes a list form. The module shape is lane-declared pending
+% resolvable schema products (A6, CLG-15); its name is deliberately
+% distinct from the sibling datum modules (CU-142's game_state_v1,
+% CU-145's multisig_state_v1, CU-150's stablecoin_state_v1 - different
+% datums: this is the two-constructor factory/pool datum).
+%
+% Off-chain scope: the pinned sibling OffChain.hs holds the PAB
+% contract - the create/close/remove/add/swap endpoints, the tx
+% builders, findUniswapFactoryAndPool and the coverage index
+% (OffChain.hs:133) - all off-chain contract-monad logic with no
+% on-chain locked-surface counterpart (the CU-148 convention); this
+% row pins OnChain.hs alone. The six clauses below are the complete
+% on-chain translation of mkUniswapValidator; validateLiquidityMinting
+% is disclosed-only (the minting-half record above).
+%
+% Skeleton notes (CLG-02): redeemer tag dispatch follows the FC05/FC06
+% pre-lock idiom (CLG-08, CLG-09) over tx_redeemer_constr/1 -
+% pending-route on the locked surface (the CU-142 disclosure). Local
+% helper declarations use the LD-D3 Prolog-shaped directive forms
+% (CLG-12: authority-sanctioned supplemental, not fixture-attested).
+% The datum module is imported after cardano_plutus_v3 in the
+% fixture:1-7 order; no traversal_bound is declared (the census
+% above); no aggregate, negation, cut, if-then-else or disjunction
+% appears anywhere (CLG-11/CLG-15). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects
+% the locked fixture surface (style guide read-first item 1, HARNESS.md
+% baseline 2026-09-22); per the work order this lane ran no builds,
+% parsers, or compilers - the controller verifies.
+
+:- module(cu153_plutus_apps_use_case_uniswap, [uniswap_validator/1]).
+:- use_module(cardano_plutus_v3).
+% REWRITE: dropped unresolvable uniswap_datum_v1 import (would-be CLOG-E3102:
+% lane-declared pending schema product). Datum discrimination is dropped with it
+% (nested pool records have no positional reader for coin lists); heads take
+% just(_Datum) and every validation leg calls its loud-empty carrier below.
+
+:- plutus(v3).
+:- export_validator(uniswap_validator/1).
+
+% UniswapAction tags in makeIsDataIndexed order (Types.hs:128-133):
+% Create = 0, Close = 1, Swap = 2, Remove = 3, Add = 4. Tag tests
+% consume a tag: in and semidet; the selectors produce the redeemer's
+% constructor tag: out and semidet (LD-D3). The Create payload (the
+% LiquidityPool being created) is redeemer payload - unreachable
+% without a redeemer-pattern clause head (CLG-15); its tag is still
+% the top-level Constr tag tx_redeemer_constr/1 reads.
+:- predicate(create_tag/1).
+:- argument(create_tag/1, 1, integer, in).
+:- determinism(create_tag/1, semidet).
+:- predicate(close_tag/1).
+:- argument(close_tag/1, 1, integer, in).
+:- determinism(close_tag/1, semidet).
+:- predicate(swap_tag/1).
+:- argument(swap_tag/1, 1, integer, in).
+:- determinism(swap_tag/1, semidet).
+:- predicate(remove_tag/1).
+:- argument(remove_tag/1, 1, integer, in).
+:- determinism(remove_tag/1, semidet).
+:- predicate(add_tag/1).
+:- argument(add_tag/1, 1, integer, in).
+:- determinism(add_tag/1, semidet).
+:- predicate(selected_create/1).
+:- argument(selected_create/1, 1, integer, out).
+:- determinism(selected_create/1, semidet).
+:- predicate(selected_close/1).
+:- argument(selected_close/1, 1, integer, out).
+:- determinism(selected_close/1, semidet).
+:- predicate(selected_swap/1).
+:- argument(selected_swap/1, 1, integer, out).
+:- determinism(selected_swap/1, semidet).
+:- predicate(selected_remove/1).
+:- argument(selected_remove/1, 1, integer, out).
+:- determinism(selected_remove/1, semidet).
+:- predicate(selected_add/1).
+:- argument(selected_add/1, 1, integer, out).
+:- determinism(selected_add/1, semidet).
+
+% Carriers of the gapped legs recorded in the header (one per source
+% dispatch row's validator function); each consumes the tx info (in)
+% and has no defining clauses, so it yields no solutions (the CU-142/
+% CU-150 carrier framing, CLG-17 b).
+:- predicate(create_validated/1).
+:- argument(create_validated/1, 1, tx_info, in).
+:- determinism(create_validated/1, semidet).
+:- predicate(swap_validated/1).
+:- argument(swap_validated/1, 1, tx_info, in).
+:- determinism(swap_validated/1, semidet).
+:- predicate(factory_close_validated/1).
+:- argument(factory_close_validated/1, 1, tx_info, in).
+:- determinism(factory_close_validated/1, semidet).
+:- predicate(factory_input_present/1).
+:- argument(factory_input_present/1, 1, tx_info, in).
+:- determinism(factory_input_present/1, semidet).
+:- predicate(removal_validated/1).
+:- argument(removal_validated/1, 1, tx_info, in).
+:- determinism(removal_validated/1, semidet).
+:- predicate(addition_validated/1).
+:- argument(addition_validated/1, 1, tx_info, in).
+:- determinism(addition_validated/1, semidet).
+
+create_tag(0).
+close_tag(1).
+swap_tag(2).
+remove_tag(3).
+add_tag(4).
+
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
+selected_create(Action) :-
+    tx_redeemer_constr(Action),
+    create_tag(Action).
+
+selected_close(Action) :-
+    tx_redeemer_constr(Action),
+    close_tag(Action).
+
+selected_swap(Action) :-
+    tx_redeemer_constr(Action),
+    swap_tag(Action).
+
+selected_remove(Action) :-
+    tx_redeemer_constr(Action),
+    remove_tag(Action).
+
+selected_add(Action) :-
+    tx_redeemer_constr(Action),
+    add_tag(Action).
+
+% Create (source dispatch row 297 -> validateCreate 104-121),
+% fail-closed: all nine conjuncts ride the no-clause carrier, so this
+% clause yields no solutions and the validator rejects every Create
+% context (LD-D1; net relation in the header). The Factory head
+% discriminates the datum constructor; the list field stays a named
+% ignore (the schema validates it completely, LD-D1, CLG-05).
+uniswap_validator(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(_Datum)))
+) :-
+    selected_create(Action),
+    create_validated(TxInfo).
+
+% Swap (source dispatch row 298 -> validateSwap 45-84), fail-closed:
+% checkSwap's fee inequality (Pool.hs:64-90), the pool-state
+% pass-through and the no-Uniswap-minting check ride the no-clause
+% carrier (see header). The Pool datum's liquidity-pool and amount
+% fields feed only the gapped value reads and stay named ignores.
+uniswap_validator(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(_Datum)))
+) :-
+    selected_swap(Action),
+    swap_validated(TxInfo).
+
+% Close on the factory UTXO (source dispatch row 299 ->
+% validateCloseFactory 140-172), fail-closed: the exact burn, the
+% filtered factory output and the pool-input datum decode ride the
+% no-clause carrier (see header).
+uniswap_validator(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(_Datum)))
+) :-
+    selected_close(Action),
+    factory_close_validated(TxInfo).
+
+% Close on a pool UTXO (source dispatch row 300 -> validateClosePool
+% 176-185), fail-closed: the spent-value factory-coin unity rides the
+% no-clause carrier (see header).
+uniswap_validator(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(_Datum)))
+) :-
+    selected_close(Action),
+    factory_input_present(TxInfo).
+
+% Remove (source dispatch row 301 -> validateRemove 189-231),
+% fail-closed: the 0 < diff < liquidity bounds, the unity
+% pass-through, the exact burn and the proportional payout ride the
+% no-clause carrier (see header).
+uniswap_validator(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(_Datum)))
+) :-
+    selected_remove(Action),
+    removal_validated(TxInfo).
+
+% Add (source dispatch row 302 -> validateAdd 235-280), fail-closed:
+% the liquidity-token deltas, the additional-liquidity equation and
+% the exact mint ride the no-clause carrier (see header).
+uniswap_validator(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(_Datum)))
+) :-
+    selected_add(Action),
+    addition_validated(TxInfo).
+
+% REWRITE: loud-empty fail-closed carriers (CU-125 precedent; located CLOG-E3013
+% on addition_validated/1 in the repo artifact). Value/output/mint reads exist
+% now but the six legs stay fail-closed: liquidity math needs multiply/divide
+% and roots (probe-cap-int-mul, probe-cap-int-sqrt), the lp-token-name sha2_256
+% derivation needs byte concat (probe-cap-bytes-concat), datum coin-list
+% membership and orientation-insensitive equality have no list algebra, and
+% the Create payload comparison rides the gapped redeemer-pattern heads.
+create_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+swap_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+factory_close_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+factory_input_present(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+removal_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.
+addition_validated(TxInfo) :- 1 = 0. % REWRITE: fail-closed.

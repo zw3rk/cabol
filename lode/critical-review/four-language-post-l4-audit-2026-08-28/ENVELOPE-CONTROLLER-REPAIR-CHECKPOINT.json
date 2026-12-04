@@ -1,0 +1,122 @@
+{
+  "evidence": [
+    {
+      "bytes": 673,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-process-characterization.json",
+      "sha256": "824f75c9a0e2e4ab3f6592842e853ba5d321bf9b5de1d4113a40ffe2b7211cd2"
+    },
+    {
+      "bytes": 789,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-process-repaired-results.json",
+      "sha256": "795f869a6d67193e815c82c295b3a11c86b55f4a0bc12841fc3bca8f507cc1cb"
+    },
+    {
+      "bytes": 0,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-process-red.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 936,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-process-red.stderr",
+      "sha256": "4e08e4ccea747cdbcf4309ffc1c6e638a9bcb1c708b0e529e076f293cae49cd0"
+    },
+    {
+      "bytes": 0,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-process-green.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 105,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-process-green.stderr",
+      "sha256": "21c7e48d0b1ec908feef784bbce1fa55f2c9a7acf76382fa7578754a78bd1ed8"
+    },
+    {
+      "bytes": 0,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-unit-return-red.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 951,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-unit-return-red.stderr",
+      "sha256": "e3cb73c2bce4e042d0d184c012dc008a98ccef8926e321eb51f4f56659d6de4f"
+    },
+    {
+      "bytes": 0,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-unit-return-green.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 105,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-unit-return-green.stderr",
+      "sha256": "670a39115e7523a8984e4842e16547cb2094b03fad392b037b4b9dc8b2656e62"
+    },
+    {
+      "bytes": 233,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-unit-return-real.stdout",
+      "sha256": "0974d53c26d570286eb9bbc6a0a5b5adc7b30d5aaf3896eced5eabe869770221"
+    },
+    {
+      "bytes": 0,
+      "path": "/private/tmp/cabol-completion-20260908/envelope-unit-return-real.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1072429,
+      "path": "/private/tmp/cabol-completion-20260908/retained-evaluator-result-census.json",
+      "sha256": "2b3f05afd2194e97c017acfb72cbf4c1c201beadfc41b4f79703278b62ebddb3"
+    },
+    {
+      "bytes": 984118,
+      "path": "/private/tmp/cabol-completion-20260908/retained-evaluator-only-result-census.json",
+      "sha256": "345083c918a2410809bcb08d262253f58520f6b638e176bb5e336d37eb4aaef4"
+    },
+    {
+      "bytes": 371,
+      "path": "/private/tmp/cabol-completion-20260908/retained-evaluator-only-result-census.stderr",
+      "sha256": "b82c3e63c66d144c3b57a1395f370bdd94690bf43192d275d0fd9fd6030b6a4f"
+    },
+    {
+      "bytes": 535,
+      "path": "/private/tmp/cabol-completion-20260908/retained-evaluator-only-result-census-final.stdout",
+      "sha256": "c4648756435d9e57ce2d7d523a7857300d968efca83ee28d0a04dc1f701a659b"
+    },
+    {
+      "bytes": 0,
+      "path": "/private/tmp/cabol-completion-20260908/retained-evaluator-only-result-census-final.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2750,
+      "path": "/private/tmp/cabol-completion-20260908/check-retained-evaluator-only-result-census-first.py",
+      "sha256": "afe13abdf22b3c44cb697e23f8c136fe6535563d9090af47b91b11bbefc0d9c4"
+    },
+    {
+      "bytes": 2744,
+      "path": "/private/tmp/cabol-completion-20260908/check-retained-evaluator-only-result-census.py",
+      "sha256": "a7a06ea0200a119a6c26c45e4693e23fd7f7f936b7462824e5c97859399d7475"
+    },
+    {
+      "bytes": 19731,
+      "path": "/private/tmp/cabol-completion-20260908/FINAL-POST-REPAIR-GATE-PLAN.md",
+      "sha256": "04fab9e4cdc0360ba36433ded6d335907e047a1324c283acab8d3e36e753f7bb"
+    },
+    {
+      "bytes": 2578,
+      "path": "/private/tmp/cabol-completion-20260908/FINAL-POST-REPAIR-PRIVATE-WIRING-PROPOSAL.patch",
+      "sha256": "6c5e7998755a6a370feecbb33dea8b5020e895f451a93d15ae67d9ad9a476fac"
+    }
+  ],
+  "limits": [
+    "Independent review candidate remains unchanged. Post-candidate source fixes need review.",
+    "Unit parser is deliberately stricter private validation per direct supervisor steering; public R3/R4 unchanged.",
+    "Historical1325 evaluator records:315 exact returned Unit,1010 actual evaluation/type diagnostics,zero conflicts. Initial broad1515 included190 compiler records and is preserved as mixed census, not evaluator failure evidence.",
+    "First evaluator-only census harness guessed source_path; actual compiler schema uses route. Original failure/script retained; corrected closed-shape selection is recorded.",
+    "Actual one-route component validation and in-memory mutations are implementation evidence, not a final full40 candidate.",
+    "Foreign cwd and further independent source/process-control findings are assigned to Astra repair; no closure claim."
+  ],
+  "original_review_candidate": "b7e3471d4aec38dfd5971d26f81fde26336b05ba",
+  "schema": "cabol.private-envelope-controller-checkpoint/1",
+  "source_fix": "8be9f7702",
+  "status": "UNACCEPTED",
+  "wiring_commit": "b64507bca"
+}

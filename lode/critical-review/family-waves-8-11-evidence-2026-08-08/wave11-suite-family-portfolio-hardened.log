@@ -1,0 +1,27 @@
+Running family portfolio tests (test/family/test_portfolio)...
+....FF.......
+==============================================================================
+Error: family-portfolio:5:FC03 pascard multisig threshold residual.
+
+File "/Users/angerman/Projects/zw3rk/cabol/_build/oUnit-family-portfolio-MacBook-Air.local#02.log", line 8, characters 1-1:
+Error: family-portfolio:5:FC03 pascard multisig threshold residual (in the log).
+
+File "test/family/test_portfolio.ml", line 186, characters 1-1:
+Error: family-portfolio:5:FC03 pascard multisig threshold residual (in the code).
+
+FC03 pascard: no artifacts: error: [PC-RESIDUAL-SC] residual SC surface: unknown line (not ignored): "' FC03 multisig threshold residual SC"
+------------------------------------------------------------------------------
+==============================================================================
+Error: family-portfolio:4:FC01 claim/refund residual ×4 FE.
+
+File "/Users/angerman/Projects/zw3rk/cabol/_build/oUnit-family-portfolio-MacBook-Air.local#01.log", line 8, characters 1-1:
+Error: family-portfolio:4:FC01 claim/refund residual ×4 FE (in the log).
+
+File "test/family/test_portfolio.ml", line 126, characters 1-1:
+Error: family-portfolio:4:FC01 claim/refund residual ×4 FE (in the code).
+
+FC01 pascard claim: no artifacts: error: [PC-RESIDUAL-SC] residual SC surface: unknown line (not ignored): "' FC01 vesting claim residual SC"
+------------------------------------------------------------------------------
+Ran: 13 tests in: 0.11 seconds.
+FAILED: Cases: 13 Tried: 13 Errors: 0 Failures: 2 Skip:  0 Todo: 0 Timeouts: 0.
+make: *** [Makefile:215: test-family-portfolio] Error 1

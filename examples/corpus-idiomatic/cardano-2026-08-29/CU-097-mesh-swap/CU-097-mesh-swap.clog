@@ -1,0 +1,123 @@
+% unit-id: CU-097-mesh-swap
+% corpus-row: CC-0097
+% source-repo: MeshJS/mesh
+% source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+% source-path: packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak
+% source-sha256: 054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-097-cardalog
+% reviewer: queued
+%
+% Mesh swap (source swap.ak, spend validator): a UTxO at the script
+% address escrows the initiator's offer, recorded in the SwapDatum
+% (swap.ak:20-22) as initiator Address, to_provide MValue and to_receive
+% MValue, where MValue = Pairs<PolicyId, Pairs<AssetName, Int>>
+% (swap.ak:17-18). Swap (swap.ak:38-55) settles the escrow: the script
+% address funds exactly one input (inputs_at matching [_], swap.ak:41-46,
+% over the find_input own-input lookup swap.ak:39-40), the total value of
+% the inputs at the script address covers to_provide
+% (get_all_value_from |> value_geq(from_asset_list(...)), swap.ak:51-53),
+% and the outputs pay the initiator at least to_receive
+% (get_all_value_to |> value_geq(from_asset_list(...)), swap.ak:48-50);
+% all three must hold (swap.ak:54). Cancel (swap.ak:56-59) lets the
+% initiator reclaim the escrow by signature. Any other script purpose
+% fails (source else(_) -> fail, swap.ak:63-65); here that is the
+% ordinary clause failure of the spending_script head (LD-D1).
+%
+% Redeemer: tag-only SwapRedeemer, Cancel = Constr 0, Swap = Constr 1
+% (source declaration order, swap.ak:24-27). The two legs dispatch by the
+% FC05/FC06 tag idiom (CLG-08, CLG-09) over tx_redeemer_constr;
+% pending-route on the locked surface (CLG-15).
+%
+% Cancel is the expressible leg: address_pub_key(datum.initiator)
+% (swap.ak:57) reduces the initiator Address to its payment key
+% (expect-Some fails unless it is a plain pubkey address), so the datum
+% module types initiator as a payment key hash (CU-017 precedent), and
+% key_signed(tx.extra_signatories, pub_key) (swap.ak:58) is the imported
+% tx_signer/2 relation (CLG-06).
+%
+% Swap carries only the expressible subset: the required present datum
+% (expect Some(datum) = datum_opt, swap.ak:36 -> the just(...) head;
+% Nothing, a malformed datum, or a foreign purpose is clause failure) and
+% the Swap tag. Its conditions have no attested locked-surface relations
+% and are recorded capability gaps (CLG-15), never silent drops: the
+% own-input resolution (find_input and own_input.output.address,
+% swap.ak:39-40), the exactly-one-input-from-script double-satisfaction
+% guard (inputs_at matching [_], swap.ak:42-46), the to_provide coverage
+% of the script inputs (get_all_value_from |>
+% value_geq(from_asset_list(to_provide)), swap.ak:51-53), and the
+% to_receive payment to the initiator (get_all_value_to |>
+% value_geq(from_asset_list(to_receive)), swap.ak:48-50). Input
+% enumeration and multi-asset value sums have no locked spelling (no
+% tx_output-style relation or aggregate is attested on the locked
+% surface), so the clause binds no policy field: Initiator, ToProvide and
+% ToReceive feed only the gapped arithmetic (named ignores, CLG-05).
+%
+% The source states no validity-interval constraint; none is added.
+%
+% Net acceptance relation (CLG-17): weaker than the source on the Swap
+% leg - a Swap-tag spend over any present, well-formed datum is accepted
+% with none of the source's value guarantees - and equal on Cancel; the
+% datum-schema typing of initiator as a payment key hash additionally
+% fail-closes datums whose initiator is not a plain pubkey address, which
+% the source checks only on the Cancel path (swap.ak:57).
+%
+% The head exposes the complete outer V3 path used by this validator; the
+% clauses dispatch on the Swap/Cancel redeemer tag.
+
+:- module(cu097_mesh_swap, [swap/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(swap_datum_v1).
+
+:- plutus(v3).
+:- export_validator(swap/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Cancel = Constr 0, Swap = Constr 1 (source declaration order). Tag facts
+% are signer-style tests: in and semidet (LD-D3).
+:- predicate(cancel_tag/1).
+:- argument(cancel_tag/1, 1, integer, in).
+:- determinism(cancel_tag/1, semidet).
+:- predicate(swap_tag/1).
+:- argument(swap_tag/1, 1, integer, in).
+:- determinism(swap_tag/1, semidet).
+:- predicate(selected_cancel/1).
+:- argument(selected_cancel/1, 1, integer, out).
+:- determinism(selected_cancel/1, semidet).
+:- predicate(selected_swap/1).
+:- argument(selected_swap/1, 1, integer, out).
+:- determinism(selected_swap/1, semidet).
+
+cancel_tag(0).
+swap_tag(1).
+
+selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).
+selected_swap(Action) :- tx_redeemer_constr(Action), swap_tag(Action).
+
+% Swap (swap.ak:38-55): the present, well-formed datum and the tag are the
+% whole expressible subset; the value conditions above are recorded gaps,
+% so the clause demands only what the source's expect requires.
+swap(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(swap_datum(_Initiator, _ToProvide,
+                                        _ToReceive))))
+) :-
+    selected_swap(Action).
+
+% Cancel (swap.ak:56-59): the initiator's payment key signs.
+swap(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(swap_datum(Initiator, _ToProvide,
+                                        _ToReceive))))
+) :-
+    selected_cancel(Action),
+    tx_signer(TxInfo, Initiator).

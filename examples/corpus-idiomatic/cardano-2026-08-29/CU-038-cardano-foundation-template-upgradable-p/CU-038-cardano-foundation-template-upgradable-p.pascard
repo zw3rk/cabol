@@ -1,0 +1,95 @@
+(** Family CU-038 upgradable proxy: Cardano Foundation Scalus template
+    (UpgradeableProxyValidator.scala) under the locked PasCard surface,
+    spending purpose. The source is a single-purpose spend validator
+    (inline override def spend, UpgradeableProxyValidator.scala:43-48) for
+    the upgradeable-proxy pattern: the proxy UTxO carries
+    ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash)
+    (UpgradeableProxyValidator.scala:26) and the ProxyRedeemer enum
+    Call | Upgrade(newLogicHash: ValidatorHash)
+    (UpgradeableProxyValidator.scala:28-31) selects between continuing
+    under the delegated logic stake script and rotating the delegated
+    logic hash. Purpose preservation: the source defines only the spend
+    entry, so the artifact is a single spending program; the pattern's
+    stake-side "logic" script is a separate validator not contained in
+    this source file and is not rendered — its invocation is only
+    OBSERVED by the source, via the withdrawals check recorded below as
+    a capability gap.
+
+    Expressible subset: datum presence/shape (source :49, enforced
+    where a datum field is read — the Upgrade branch; the Call branch
+    reads none) and Upgrade's owner gate (:88,
+    Context.Tx.SignedBy(Datum.owner)); every other leg is recorded in
+    LIMITATIONS §pascard with its source line.
+
+    Posture (PAS-19): Call fail-closed (rung (b), the 56-zero const
+    nobody — rejects all, including source-valid Calls; strictly
+    stronger), Upgrade keeps its expressible owner gate (rung (a);
+    strictly weaker); net relation vs the source spend entry: neither
+    weaker nor stronger overall — detail in LIMITATIONS §pascard.
+
+    Nominal coarsenings (recorded): ValidatorHash is typed
+    PaymentKeyHash for logic_hash (no script-hash field type on this
+    surface; the 28-byte hash typed as the evidenced key-hash type;
+    CU-037 sibling precedent) and PubKeyHash is typed PaymentKeyHash
+    for owner (CU-029 precedent); both are 56-hex 28-byte values. The
+    ProxyDatum record preserves source field order (logicHash, owner;
+    UpgradeableProxyValidator.scala:26) with snake_case multiword field
+    spelling (CU-005 convention). Redeemer ABI: type ProxyAction =
+    (Invoke, Upgrade) preserves source constructor order, so wire
+    positions 0/1 keep their own policies (PAS-18); the source
+    constructor (UpgradeableProxyValidator.scala:29) is unspellable on
+    this surface. Call is a reserved word of the PasCard lexer
+    (src/pascard/lexer.mll:38) — rendered Invoke at declaration
+    position 0; the wire ABI (Call=0, Upgrade=1) is unchanged.
+
+    unit-id: CU-038-cardano-foundation-template-upgradable-p
+    corpus-row: CC-0038
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala
+    source-sha256: 6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-23
+    lane: w1-cu-038-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateUpgradableProxy;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  ProxyDatum = record
+    logic_hash: PaymentKeyHash;
+    owner: PaymentKeyHash;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: ProxyDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as ProxyDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1 (newLogicHash: ValidatorHash):
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+  end;
+end.

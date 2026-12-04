@@ -1,0 +1,348 @@
+      * unit-id: CU-138-plutus-apps-use-case-escrow
+      * corpus-row: CC-0138
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/Escrow.hs
+      * source-sha256: 90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-138-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-138-PLUTUS-ESCROW.
+       AUTHOR. "W2-CU-138-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the plutus-apps use-case escrow
+      * (Escrow.hs): a general-purpose multi-party escrow defined
+      * by a list of targets (public keys and script addresses,
+      * each with a value) plus a deadline (EscrowParams, 143-153).
+      * Contributions are paid independently; the funds unlock
+      * only through a transaction that pays the correct amount to
+      * every target (Redeem), and each contributor can reclaim
+      * its own deposit after the deadline (Refund). The typed
+      * validator (177-183) is parameterized per instance by
+      * mkTypedValidatorParam over EscrowParams DatumHash (217-222):
+      * the deadline and the whole target list are baked compile-
+      * time constants, while the per-UTxO datum is the
+      * contributor's PaymentPubKeyHash (DatumType Escrow, 180) and
+      * the redeemer is Action (179, 182).
+      *
+      * Datum: PaymentPubKeyHash - a bare 28-byte key hash, NOT a
+      *   constructor record (its Data encoding is B <pkh>).
+      * Redeemer (Action, unstableMakeIsData declaration order):
+      *   Constr 0 REDEEM  []
+      *   Constr 1 REFUND  []
+      *
+      * On-chain basis (pinned repo, this commit): validate
+      * (206-215) dispatches on Action.
+      *   Redeem (210-212): the deadline must be "after" the tx
+      *   validity range and every target must be met by the
+      *   spending transaction (all meetsTarget, 212).
+      *   Refund (213-215): (deadline - 1) must be "before" the tx
+      *   validity range and the transaction must be signed by the
+      *   datum's contributor key (txSignedBy, 215).
+      * meetsTarget (185-204):
+      *   PaymentPubKeyTarget pkh vl: valuePaidTo tx pkh >= vl
+      *   (198) - the target may be exceeded so change paid to a
+      *   target address cannot poison the contract (187-194).
+      *   ScriptTarget vh dh vl: scriptOutputsAt vh tx must be a
+      *   singleton [(datum, value)] (199-204) whose datum is
+      *   OutputDatumHash equal to the target's datum hash ("data-
+      *   Value" trace, 202) and whose value is >= vl ("value"
+      *   trace, 203).
+      *
+      * Time-helper mapping (CBL-27, pinned by the helper at the
+      * pinned plutus checkout IntersectMBO/plutus c3077e3665ff,
+      * plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs
+      * 425-432): before h (Interval f _) = lowerBound h < f and
+      * after h (Interval _ t) = upperBound h > t, so with a point
+      * deadline d: the Redeem fence is "validity effective upper
+      * bound strictly below d" (accept iff closed upper u <= d-1,
+      * open upper u <= d, i.e. effective upper <= d-1; infinite
+      * upper rejects), and the Refund fence is "validity
+      * effective lower bound >= d" (accept iff closed lower
+      * lb >= d, open lower lb >= d-1, i.e. effective lower >= d;
+      * per Phase 8 an open lower bound reads lb+1, infinite or
+      * malformed rejects when the view is evaluated). Spellings:
+      * the redeem fence uses CALL "tx-valid-to" with IS NOT LESS
+      * THAN d as the reject guard (CU-135/CU-089 upper-bound
+      * idiom, exact under both bound moods); the refund fence
+      * uses the locked VALIDATE TIME-RANGE IS AT OR AFTER form
+      * (CBL-18), the inclusive lower fence.
+      *
+      * Deployment placeholders (CBL-30(3), CU-084/CU-135
+      * convention; VALUE SPACES/VALUE 0 defer initialisation
+      * because the compiler rejects a narrower VALUE literal):
+      * the validator parameters EscrowParams (deadline + target
+      * list) have no per-instance parameter construct on this
+      * surface and relocate to WORKING-STORAGE deployment
+      * constants.
+      *   WS-ESCROW-DEADLINE - escrowDeadline, POSIX ms.
+      *   WS-TARGET-COUNT - length of escrowTargets; the table
+      *     capacity is 4, so source instances with more than 4
+      *     targets cannot be deployed here (the source admits any
+      *     list length; a disclosed deployment-scope narrowing -
+      *     the compiled check is exact over the deployed list).
+      *   Per slot WS-TGT-KIND: 1 = PaymentPubKeyTarget, 2 =
+      *     ScriptTarget, 0 = unused (referencing an unused slot
+      *     rejects: deployment error, fail-closed).
+      *   WS-TGT-PKH - the pkh target's PaymentPubKeyHash.
+      *   WS-TGT-SCRIPT - the script target's ValidatorHash.
+      *   WS-TGT-POL/WS-TGT-NAME - the target Value narrowed to a
+      *     single (policy, name) asset class (CU-135 disclosed
+      *     narrowing); a lovelace target supplies the empty
+      *     policy and name at deployment (CU-040 flash-loan-pool
+      *     idiom).
+      *   WS-TGT-AMT - the target's required quantity of that
+      *     asset class.
+      * As shipped (placeholder values), the redeem arm rejects
+      * every transaction (deadline 0 fences out every finite
+      * validity end) and the target scan is vacuous (count 0);
+      * the refund arm admits any validity range at/after time 0
+      * subject to the contributor signature. With the deployment
+      * constants substituted both arms are exact (see the net
+      * acceptance relation below).
+      *
+      * Keyed fail-closed leg (CBL-28(b)), after the full
+      * expressible prefix: the script target's datum-hash
+      * equality (Escrow.hs 199-204) - no shipped probe returns an
+      * output's datum hash, so the singleton-output and value
+      * legs are checked and the arm then rejects keyed to exactly
+      * that gap. The ScriptTarget parameter's datum-hash component
+      * therefore has no declared placeholder (nothing consumes
+      * it; CBL-30(3) placeholder spelling needs a consumer). A
+      * source instance containing a script target can never
+      * redeem on this surface.
+      *
+      * Net acceptance relation (CBL-28): with deployment
+      * constants substituted, every expressible leg is decision-
+      * exact (fences exact under both bound moods per the mapping
+      * above; pkh targets exact per asset class - Value geq
+      * against a single-asset target value reduces to the asset
+      * quantity comparison; refund signature exact), and the
+      * script-target arm rejects after its prefix, so the
+      * artifact is strictly stronger than the source exactly
+      * wherever a script target is present, and neither weaker
+      * nor stronger otherwise. As shipped (placeholder values)
+      * the redeem arm is strictly stronger (rejects all) and the
+      * refund arm is neither weaker nor stronger relative to a
+      * zero-deadline reading.
+      *
+      * Surface compositions flagged for review: the datum is a
+      * bare bytestring, so it is typed directly on the OPTIONAL
+      * slot - 03 ESCROW-DATUM PIC X(28) USAGE PAYMENT-KEY-HASH
+      * OPTIONAL. - with no TAG and no nested group (LOCK/FC/
+      * corpus precedent covers only TAGged group datums and the
+      * untagged opaque USAGE DATA OPTIONAL of CU-017/CU-019);
+      * VALIDATE SIGNATURE OF ESCROW-DATUM applies the locked verb
+      * to that whole-datum typed leaf (LOCK qualifies into a
+      * group). WORKING-STORAGE-level OCCURS tables (with VALUE
+      * initialisers) carry the validator parameters - the corpus
+      * attests OCCURS only at LINKAGE level (FC03) - and the
+      * target scan indexes them with FC03's subscripted
+      * reference (WS-TGT-... (WS-IDX)) inside CALL USING operand
+      * lists and IF conditions, with PERFORM <paragraph> inside
+      * the PERFORM VARYING body.
+      *
+      * Off-chain scope note: the endpoint schema, pay/redeem/
+      * refund/escrowContract/payRedeemRefund drivers, targetTotal
+      * client-side check and the coverage index are wallet-client
+      * or tooling code and are not part of this on-chain
+      * translation.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Deployment placeholders (CBL-30(3)); see banner.
+       01 WS-ESCROW-PARAMS.
+          05 WS-ESCROW-DEADLINE
+                               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TARGET-COUNT   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Target table: escrowTargets, capacity 4 (see banner).
+       01 WS-TARGETS.
+          05 WS-TGT-KIND       PIC S9(18) USAGE COMP-5
+                               OCCURS 4 TIMES VALUE 0.
+          05 WS-TGT-PKH        PIC X(28)
+                               OCCURS 4 TIMES VALUE SPACES.
+          05 WS-TGT-SCRIPT     PIC X(28)
+                               OCCURS 4 TIMES VALUE SPACES.
+          05 WS-TGT-POL        PIC X(28)
+                               OCCURS 4 TIMES VALUE SPACES.
+          05 WS-TGT-NAME       PIC X(32)
+                               OCCURS 4 TIMES VALUE SPACES.
+          05 WS-TGT-AMT        PIC S9(18) USAGE COMP-5
+                               OCCURS 4 TIMES VALUE 0.
+      *    Probe receivers and loop index (CBL-21; FC03 index).
+       01 WS-PROBES.
+          05 WS-IDX            PIC 9(2) VALUE 0.
+          05 WS-VALID-TO       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TGT-PAID       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (redeem spends)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (targets)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Action = Constr 0 Redeem [] | Constr 1 Refund []
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just <bare 28-byte contributor pkh>;
+      * the source datum type is PaymentPubKeyHash itself
+      * (DatumType Escrow, Escrow.hs 180), so no TAG is stated and
+      * the typed leaf carries the whole datum (flagged; banner).
+             03 ESCROW-DATUM   PIC X(28) USAGE PAYMENT-KEY-HASH
+                               OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ESCROW.
+      *
+      *    The typed validator decodes the spending datum (the
+      *    contributor key) before policy; a missing datum rejects
+      *    on the boundary exactly as the source's decode failure
+      *    does. The redeemer then selects the action.
+      *
+           IF ESCROW-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    Redeem: pay every target before the deadline.
+                     PERFORM CHECK-REDEEM
+                  WHEN CONSTR 1 ()
+      *    Refund: the contributor reclaims after the deadline.
+                     PERFORM CHECK-REFUND
+                  WHEN OTHER
+                     REJECT BECAUSE
+                         "ESCROW ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CHECK-REDEEM.
+      *
+      *    Escrow.hs 210-212. The expressible legs, decision-exact:
+      *    1. Time fence: deadline "after" the validity range
+      *       (Interval.hs after) - the validity range must end
+      *       strictly before the deadline (effective upper bound
+      *       <= deadline - 1; see banner mapping).
+      *    2. all meetsTarget: every configured target must be
+      *       met by this transaction's outputs.
+      *
+           CALL "tx-valid-to" RETURNING WS-VALID-TO
+           IF WS-VALID-TO IS NOT LESS THAN WS-ESCROW-DEADLINE
+               REJECT BECAUSE "REDEEM MUST PRECEDE THE DEADLINE"
+           END-IF
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > WS-TARGET-COUNT
+              PERFORM CHECK-TARGET
+           END-PERFORM.
+      *
+       CHECK-TARGET.
+      *
+      *    One escrowTargets element (slot WS-IDX); the kind code
+      *    selects the target constructor (1 = PaymentPubKeyTarget,
+      *    2 = ScriptTarget, 0 = unused slot - a deployment error,
+      *    rejected).
+      *
+           IF WS-TGT-KIND (WS-IDX) IS EQUAL TO 1
+               PERFORM CHECK-PKH-TARGET
+           ELSE
+               IF WS-TGT-KIND (WS-IDX) IS EQUAL TO 2
+                   PERFORM CHECK-SCRIPT-TARGET
+               ELSE
+                   REJECT BECAUSE
+                       "TARGET TABLE CONFIGURATION INVALID"
+               END-IF
+           END-IF.
+      *
+       CHECK-PKH-TARGET.
+      *
+      *    meetsTarget, PaymentPubKeyTarget arm (Escrow.hs 197-198):
+      *    valuePaidTo tx pkh >= vl. The probe reads one asset
+      *    class, which is exact for the declared single-asset
+      *    narrowing of the target value; exceeding the target is
+      *    allowed exactly as in the source (change to a target
+      *    address cannot poison the contract).
+      *
+           CALL "value-paid-to-pubkey"
+              USING WS-TGT-PKH (WS-IDX)
+                    WS-TGT-POL (WS-IDX)
+                    WS-TGT-NAME (WS-IDX)
+                 RETURNING WS-TGT-PAID
+           IF WS-TGT-PAID IS LESS THAN WS-TGT-AMT (WS-IDX)
+               REJECT BECAUSE "PUBLIC-KEY TARGET UNDERPAID"
+           END-IF.
+      *
+       CHECK-SCRIPT-TARGET.
+      *
+      *    meetsTarget, ScriptTarget arm (Escrow.hs 199-204): the
+      *    expressible prefix - exactly one output at the target
+      *    script (scriptOutputsAt singleton) carrying at least
+      *    the required quantity of the target asset class - then
+      *    fail closed keyed to the datum-hash equality leg (no
+      *    probe reads an output datum hash; see banner).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-TGT-SCRIPT (WS-IDX)
+                 RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                   "SCRIPT TARGET NEEDS EXACTLY ONE OUTPUT"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-TGT-SCRIPT (WS-IDX)
+                    WS-TGT-POL (WS-IDX)
+                    WS-TGT-NAME (WS-IDX)
+                 RETURNING WS-TGT-PAID
+           IF WS-TGT-PAID IS LESS THAN WS-TGT-AMT (WS-IDX)
+               REJECT BECAUSE "SCRIPT TARGET UNDERPAID"
+           END-IF
+           REJECT BECAUSE
+               "TARGET DATUM-HASH EQUALITY NOT EXPRESSIBLE".
+      *
+       CHECK-REFUND.
+      *
+      *    Escrow.hs 213-215. Decision-exact:
+      *    1. Time fence: (deadline - 1) "before" the validity
+      *       range (Interval.hs before) - the validity range must
+      *       start at or after the deadline (effective lower
+      *       bound >= deadline; locked inclusive spelling, see
+      *       banner mapping).
+      *    2. txSignedBy contributor: the datum IS the contributor
+      *       key, so the locked verb checks it directly.
+      *
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER WS-ESCROW-DEADLINE
+           VALIDATE SIGNATURE OF ESCROW-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+       END CONTRACT CU-138-PLUTUS-ESCROW.

@@ -1,0 +1,156 @@
+% unit-id: CU-213-cardano-masterpiece
+% corpus-row: CC-0213
+% source-repo: HarmonicLabs/the-cardano-masterpiece
+% source-commit: 9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab
+% source-path: src/masterpiece.pebble
+% source-sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c
+% license: unknown
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0213-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Masterpiece (source masterpiece.pebble, contract Masterpiece, source line
+% 91): the on-chain collaborative canvas. One flat script under its own
+% policy mints, once at genesis, the (100)masterpiece CIP-68 reference NFT
+% locked forever with the root datum, the freely tradeable (222)masterpiece
+% user token, and N_LEAFS empty-named leaf markers (source lines 48-52,
+% 113-116); three states — RootNft (line 165), LeafNode (line 253), Nursery
+% (line 342) — then maintain the canvas: 84 leaf UTxOs each hold one
+% 12096-byte chunk of 12 pixel rows (constants N_LEAFS=84, LINE_LENGTH=1008,
+% ROWS_PER_LEAF=12, CHUNK_SIZE=12096, source lines 43-46; MAINNET.md:18
+% "1008x1008, 84 leaves" confirms the constants govern — the file-top
+% comment's 1024/128/8192 figures, source lines 2-22, are stale docs), the
+% root tracks every chunk CID, recomputes the whole-image IPFS CID, and pins
+% the CIP-68 metadata, and a nursery hatches the leaves one per tx.
+%
+% Four entry points, all redeemer tag 0 (single method per state/mint =>
+% Constr 0 [args], the repo's own offchain ABI module offchain/contracts.ts:
+% 218-229):
+% 1. mint init(genesisUtxoIdx) (source lines 103-161; redeemer Constr 0
+%    [idx], contracts.ts:221-222): the input at the given index is the
+%    genesisUtxo parameter (line 108); the mint is EXACTLY N_LEAFS
+%    empty-name markers + one (100) + one (222) under the own policy
+%    (lines 113-117); one output at the own script address holds all N_LEAFS
+%    markers with inline Nursery{nextIdx:0} (lines 119-130); one output at
+%    the own address holds the (100) NFT with inline RootNft: version 1,
+%    metadata exactly the three keys name/"The Cardano Masterpiece",
+%    image/ipfs-URI-of-the-whole-image-CID, mediaType/"image/bmp"
+%    (lines 55-59, 151-158), every leafsCids entry equal to the CID of the
+%    all-white initial chunk (lines 69-72, 146-149), and rawCid equal to
+%    wholeImageCidOf(bmpHeader, leafsCids) (lines 76-89, 151-152). The (222)
+%    token goes anywhere (line 160).
+% 2. RootNft.spend commit(commitRefIdxs) (source lines 176-249; redeemer
+%    Constr 0 [ascending refIdx list], contracts.ts:225-226): the spent root
+%    carries the (100) NFT (lines 181-186); exactly one continuing root
+%    output (lines 189-193) whose new list has length N_LEAFS (line 197);
+%    a position walk over 0..N_LEAFS-1 replaces each committed leaf's CID —
+%    read from REFERENCE inputs at the own address, each carrying a leaf
+%    marker, indices strictly ascending, every committed index matched
+%    (lines 204-235) — keeping every other position byte-identical; rawCid
+%    is recomputed (lines 237-238); metadata: version 1, name and mediaType
+%    unchanged, image tracks the new CID (lines 244-248).
+% 3. LeafNode.spend edit(stewardRects) (source lines 264-336; redeemer
+%    Constr 0 [rects], contracts.ts:227-228): the spent leaf carries a leaf
+%    marker (lines 269-274); exactly one continuing leaf output
+%    (lines 278-285) with idx unchanged (line 287), chunk length CHUNK_SIZE
+%    (line 288), rawCid == cidV1Raw(chunk) (line 289); stewardship: every
+%    rect (sorted by x0) is formatted into its asset name
+%    "masterpiece-x0-y0-x1-y1" (lib/rect.pebble rectName; offchain
+%    website/app/lib/chain.ts:164) and that NFT must sit in a reference
+%    input whose pub-key holder signed the tx — script-held stewardship
+%    cannot edit (lines 294-307); every byte outside the half-open
+%    [x0,x1)x[y0,y1) rects must be unchanged, walked row by row
+%    (lines 314-335).
+% 4. Nursery.spend hatch() (source lines 345-391; redeemer Constr 0 [],
+%    contracts.ts:229): the spent nursery carries exactly remaining =
+%    N_LEAFS - nextIdx markers (lines 355-356); the first marker output is
+%    the hatched leaf — 1 marker, idx == nextIdx, chunk == the all-white
+%    initial chunk, rawCid == its CID (lines 372-378); while nextIdx <
+%    N_LEAFS-1 a second output continues the nursery with remaining-1
+%    markers and nextIdx+1, otherwise exactly one marker output remains
+%    (lines 380-390).
+%
+% Datum ABI (recorded, no clause consumes it): RootNft = Constr 0
+% [metadata map, version, extra], RootState = Constr 0 [leafsCids, rawCid],
+% LeafNode = Constr 1 [idx, rawCid, chunk], Nursery = Constr 2 [nextIdx]
+% (source lines 62-65, 165-168, 253-257, 342-344; offchain/contracts.ts:
+% 176-204, which also pins the metadata key/value bytes).
+%
+% Posture (CLG-17, whole-policy rung (b) reject-all, the CU-052/CU-095
+% disposition): every body conjunct of all four legs rides on context
+% relations with no attested locked form — the exact mint-value equality
+% (tx.mint toData, source lines 113-117), the genesis-input consumption by
+% index (line 108), the own-address output scans and exactly-one filters
+% (lines 125-130, 135-140, 189-193, 278-285, 365-368), the continuing
+% outputs' inline-datum decodes (lines 139-140, 194-196, 283-285, 374-375,
+% 384-385), the CID/IPFS byte algebra (cidV1Raw, cidToIpfsUri,
+% wholeImageCid, replicateByte, bytes.concat/slice/length; source lines
+% 40-41, 69-89, 146-147, 237, 289, 328-334), the metadata map pin
+% (lines 154-158, 244-248), the stewardship chain (rect-name formatting,
+% reference-input token lookup, address payment-credential decode,
+% requiredSigners membership; lines 294-307 — even this signer check is
+% gapped: its key is data-dependent, so tx_signer/2 has no ground call
+% site), the row/rect byte-slice walk (lines 314-335), and the hatch
+% marker arithmetic (lines 355-356, 380-390). The init leg is additionally
+% a MINTING purpose with no attested head constructor (a would-be
+% minting_script/1; the CU-005/CU-084/CU-201/CU-050/CU-052 recorded
+% disposition). The source states no validity-interval constraint and no
+% fixed-key signer, so tx_signer/2 and tx_validity_start/2 have no call
+% site and none is invented. Accepting any bare head would authorize
+% unverified canvas rewrites — chunk bytes, root CID, the whole token
+% supply, leaf hatching — so the entry carries NO satisfying clause: a
+% solution accepts, no solution rejects (LD-D1).
+%
+% Net acceptance relation (CLG-17): strictly stronger than the source —
+% every context rejects where the source conditionally accepts an honest
+% genesis/commit/edit/hatch, and nothing is accepted where the source
+% rejects. Fail-closed is the faithful posture for an integrity-guarded
+% state machine.
+%
+% Parameters (CLG-19.3): stewardshipContractHash: bytes, genesisUtxo:
+% TxOutRef, bmpHeader: bytes are deployment-applied validator parameters in
+% declaration order (source lines 93-96; offchain/contracts.ts:155-162
+% applyParams); every leg that would consume them is a recorded gap, so
+% they have no cardalog call site here — values are fixed at deployment and
+% no hex literal is fabricated (CLG-10, CLG-19.3).
+%
+% Skeleton notes (CLG-02): no datum module is imported because no clause
+% consumes a datum or redeemer schema (the CU-084/CU-052 precedent); no
+% traversal_bound is declared because no clause enumerates signatories —
+% unused bounds are located errors (LD-D2, CLG-13). The four tag facts
+% record the per-leg redeemer ABI pinned by offchain/contracts.ts:218-229;
+% the four legs are separate per-validator redeemer spaces (mint methods
+% and each state's methods dispatch independently), so four facts repeating
+% tag 0 is intentional, not one enum. Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
+
+:- module(cu213_cardano_masterpiece, [masterpiece_canvas/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(masterpiece_canvas/1).
+
+% Per-leg redeemer tags (single method per state/mint => Constr 0 [args],
+% offchain/contracts.ts:218-229). Each is a semidet tag test over its own
+% validator's redeemer space; no clause selects any of them (reject-all
+% posture above), per the LD-D3 directive forms.
+:- predicate(init_tag/1).
+:- argument(init_tag/1, 1, integer, in).
+:- determinism(init_tag/1, semidet).
+:- predicate(commit_tag/1).
+:- argument(commit_tag/1, 1, integer, in).
+:- determinism(commit_tag/1, semidet).
+:- predicate(edit_tag/1).
+:- argument(edit_tag/1, 1, integer, in).
+:- determinism(edit_tag/1, semidet).
+:- predicate(hatch_tag/1).
+:- argument(hatch_tag/1, 1, integer, in).
+:- determinism(hatch_tag/1, semidet).
+
+init_tag(0).
+commit_tag(0).
+edit_tag(0).
+hatch_tag(0).

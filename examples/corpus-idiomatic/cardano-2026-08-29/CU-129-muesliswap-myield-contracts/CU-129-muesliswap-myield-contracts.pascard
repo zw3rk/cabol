@@ -1,0 +1,138 @@
+(**
+    unit-id: CU-129-muesliswap-myield-contracts
+    corpus-row: CC-0129
+    source-repo: https://github.com/MuesliSwapTeam/muesliswap-myield-contracts
+    source-commit: ece98ab609a9c11f5329f5532038fb33504aaa73
+    source-path: src/MuesliSwapMYield/Minting.hs
+    source-sha256: 0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616
+    license: unknown
+    purpose: minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0129-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+Family CU-129 MuesliSwap mYield contracts: the MYIELD minting policy
+    (src/MuesliSwapMYield/Minting.hs, originalPolicy :69-81 feeding
+    validateMint :83-105) under the locked PasCard surface, minting
+    purpose, shell 2 of style-guide PAS-17 (params before purpose, no era
+    clause; the CU-137 Plutus-mint sibling shape: consts + bare guard, no
+    datum record, no redeemer dispatch). The source is a one-token mint
+    policy compiled at three lifted constants (MintingParams :49-53, the
+    params block :76-81): the token name "MYIELD" (mkTokenName :57-59,
+    hex 4d5949454c44), the owner key hash
+    a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274 (:79) and
+    the deadline POSIXTime 1661612400000 (ms) = 2022-08-27T15:00:00Z
+    (:80). validateMint first pins the minted composition (nOfMYield
+    :97-102): the transaction's mint entry under the policy's own
+    currency must be exactly the singleton map {MYIELD: n} with
+    n = valueOf mint ownSymbol MYIELD, erroring on absence, extra tokens
+    or any non-singleton shape; it then splits on the sign of n (:86-90):
+    n < 0 (a burn) accepts iff signedByOwner (:86, :104-105), while
+    n >= 0 (a mint) accepts iff signedByOwner AND mpDeadline `after`
+    txInfoValidRange (:88-90). The redeemer argument is ignored (_ :85);
+    the minting purpose is structural on this surface (purpose minting,
+    PAS-03; the Phase 8 purpose law).
+
+    Expressed. signedByOwner is the unconditional conjunct of BOTH
+    source branches, so it carries alone and exactly:
+    require Context.Tx.SignedBy(owner) (PAS-08 const form, the FC02
+    precedent) over the source-pinned key hash - a real source value,
+    not a placeholder (PAS-21(3) not invoked).
+
+    Capability gaps (recorded, never silenced). (1) The whole nOfMYield
+    composition leg (:97-102) is below the expressive subset: txInfoMint
+    introspection, per-asset valueOf and the singleton-map equality are
+    Value algebra (PAS-15(12)) and a mint-field accessor is a PAS-11
+    DON'T. Context.Tx.MintsExactlyOne() is deliberately NOT added (the
+    CU-137 reasoning: it would overconstrain the transaction globally
+    and underconstrain the token identity) and no AuthoritySpent leg is
+    fabricated (the source spends no reference output). Fail-open
+    direction: the retired form accepted owner-signed mints of any quantity
+    and any token composition under the policy's own currency, including
+    classes the source errors on. (2) The burn/mint split on sign(n)
+    (:86-90) has no carrier in its retired wording (retired form,
+    superseded r32): the if-expression form ships, but there is no
+    minted-quantity operand to branch on (PAS-15(12)) [CAP:MINT];
+    the deadline leg applies to the
+    mint branch only, so it cannot be carried even as a shared guard
+    without misplacing it onto burns. (3) The deadline leg itself,
+    mpDeadline after (txInfoValidRange info) (:88), is an UPPER-bound
+    requirement: per the corpus-vendored plutus
+    plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs:430-431,
+    after h (Interval _ t) = upperBound h > t, i.e. the whole validity
+    range strictly before the deadline (the mint window CLOSES at
+    1661612400000; only burns escape it). This surface evidences only
+    the lower-bound StartsAtOrAfter/StartsAfter forms - no ends-before
+    predicate and no not/inversion operator to derive one
+    (PAS-15(11); the CU-138 Redeem-leg and CU-204 before-form gap
+    precedents) - so the leg is dropped and the mint residual is
+    fail-open in time. Spelling StartsAfter would INVERT the fence
+    (demanding the range start after the deadline, the opposite of the
+    source) and is never done. The deadline literal feeds only this
+    dropped leg, so no const is fabricated for it (the CU-128
+    convention); the MYIELD token name likewise feeds only the dropped
+    composition leg and has no declarable field type (PAS-15(10)) -
+    both values are recorded here, in prose, not in code.
+
+    Net acceptance relation against the source: strictly weaker. The
+    owner signature is the source's unconditional conjunct, so every
+    source-accepted class (owner burns at any time; owner mints inside
+    the window with the singleton MYIELD composition) is accepted here;
+    the artifact additionally accepts owner-signed mints outside the
+    window (gap 3) and with arbitrary minted compositions (gap 1). No
+    transaction the source accepts is rejected. Posture per PAS-19(a)
+    expressible-subset translation with the dropped legs' fail-open
+    directions disclosed above; the policy's authorizing evidence (the
+    owner signature) is never dropped.
+
+    Source details recorded, not repaired: the nOfMYield lookup errors
+    when the mint entry under the own currency is missing or
+    non-singleton (:99-100), ledger-reachable whenever the policy fires
+    beside a non-MYIELD companion token - part of gap 1; Plutonomy
+    optimizeUPLC (:63) and the TemplateHaskell lifting (:72-74) are
+    compilation plumbing, not policy; the fromJust/decodeHex token-name
+    computation (:59) is a compile-time constant, evaluated to "MYIELD"
+    for the record; the exclusivity corner of the strict upper-bound
+    comparison (an exclusive range end exactly at the deadline passes
+    Interval.hs:430-431) dies with the dropped leg.
+
+    License: the corpus record for this row is empty; the work order
+    pins license: unknown and the value is recorded exactly as given
+    (W7 user-ruling promotion, disclosed in the lane record).
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-129-muesliswap-myield-contracts
+    (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-129.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-129.prefail (gap proof vs the current compiling form) and
+    CU-129.json (refusal, CLAIM-VERIFIED).
+*)
+program MuesliswapMyieldContracts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  owner: PaymentKeyHash =
+    PaymentKeyHash('a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274');
+
+var
+  MintScript: PlutusV3.MintingScript;
+
+begin
+  MintScript :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+
+  require(SignedBy(ctx.TxInfo, owner));
+  require(MintedCompositionIsSingletonMyield(ctx.TxInfo));
+  require(MintWindowClosesAtDeadline(ctx.TxInfo.Validity));
+  accept
+end.

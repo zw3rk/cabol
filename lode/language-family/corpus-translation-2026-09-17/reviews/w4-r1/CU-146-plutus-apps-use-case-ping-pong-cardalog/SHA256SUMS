@@ -1,0 +1,6 @@
+147052105f3e3dfe494f74a5b2e274cbffeb5883f08074ee13919fbfa61284fc  CU-146-plutus-apps-use-case-ping-pong.clog (examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/ — artifact under review, r1 bytes)
+8e4a65681777c7d4759daea2864cc84c01d64e9ec13c6ca85589019b5aeec894  SOURCE.md (same unit directory — companion under audit)
+1f751d70028ba3b7a6aaa3990054bcb4e52b44c519ce503996d243de1e1e75e5  LIMITATIONS.md (same unit directory — companion under audit)
+a3aae8cb351eeef6ec9692ba72ceaddd66219eb99a83bc0bb8f34d4eff96636a  VERIFICATION.md (same unit directory — companion under audit)
+8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f  plutus-use-cases/src/Plutus/Contracts/PingPong.hs (corpus source of record, IntersectMBO/plutus-apps @ dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a — equals expected row sha256 and artifact header :6)
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog (locked fixture, style-guide pin cardalog.md:7 — re-verified unchanged)

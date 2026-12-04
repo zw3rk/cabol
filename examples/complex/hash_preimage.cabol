@@ -1,0 +1,83 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HASH-PREIMAGE-SWAP.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-02-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Hash-Verified Preimage Contract (HTLC Atomic Swap)
+      *
+      * Real-world pattern: Cross-chain atomic swaps (SundaeSwap,
+      * WingRiders). Sender locks funds with a hash lock. Recipient
+      * claims by revealing the preimage; sender can reclaim after
+      * the refund deadline.
+      *
+      * Features exercised:
+      *   - CALL "sha256" crypto builtin
+      *   - EVALUATE/WHEN for CLAIM vs REFUND dispatch
+      *   - VALIDATE SIGNATURE + VALIDATE TIME-RANGE
+      *   - ByteString hash comparison
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    SHA-256 output is 32 raw bytes (64 hex chars when displayed).
+       01 WS-HASH-RESULT PIC X(32) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 HTLC-REDEEMER.
+          10 ACTION              PIC X(10).
+             88 CLAIM            VALUE "CLAIM".
+             88 REFUND           VALUE "REFUND".
+          10 PREIMAGE            PIC X(32).
+      *
+      * SCRIPT CONTEXT — VALIDATE TIME-RANGE / SIGNATURE consult
+      * txInfo automatically; no need to declare these subordinates.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Parameters of the hash-locked swap.
+       10 HTLC-DATUM.
+          15 RECIPIENT-PKH       PIC X(28).
+          15 SENDER-PKH          PIC X(28).
+          15 HASH-LOCK           PIC X(32).
+          15 REFUND-DEADLINE     PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Action and optional preimage bytes.
+       PROCEDURE DIVISION.
+       VALIDATE-HTLC.
+      *
+           EVALUATE TRUE
+              WHEN CLAIM
+      *          Compute the SHA-256 hash of the revealed preimage.
+                 CALL "sha256" USING PREIMAGE
+                    RETURNING WS-HASH-RESULT
+      *
+      *          The computed hash must match the hash lock in datum.
+                 IF WS-HASH-RESULT IS NOT EQUAL TO HASH-LOCK
+                    REJECT BECAUSE "Preimage does not match hash lock"
+                 END-IF
+      *
+      *          Only the designated recipient may claim.
+                 VALIDATE SIGNATURE OF RECIPIENT-PKH
+      *
+              WHEN REFUND
+      *          Refund is only allowed after deadline has passed.
+                 VALIDATE TIME-RANGE IS AFTER REFUND-DEADLINE
+      *
+      *          Only the original sender may reclaim.
+                 VALIDATE SIGNATURE OF SENDER-PKH
+      *
+              WHEN OTHER
+                 REJECT BECAUSE "Invalid HTLC action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       END CONTRACT HASH-PREIMAGE-SWAP.

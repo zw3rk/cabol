@@ -1,0 +1,16 @@
+{
+ "unit": "CU-128-muesliswap-pool-contracts",
+ "corpus_row": "CC-0128",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.karda",
+ "oracle": {
+  "repo": "MuesliSwapTeam/muesliswap-cardano-pool-contracts",
+  "commit": "19f5418d385f698b5caa758b5dc9804d52e89aed",
+  "path": "dex/src/MuesliSwapPools/ConstantProductPool/OnChain.hs",
+  "note": "spend DirectSwap/ApplyPool; both legs fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-128-muesliswap-pool-contracts.prefail.karda"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .SwapSatisfiesFeeInvariant.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

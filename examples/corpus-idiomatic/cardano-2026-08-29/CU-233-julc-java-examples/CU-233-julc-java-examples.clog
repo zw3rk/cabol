@@ -1,0 +1,99 @@
+% unit-id: CU-233-julc-java-examples
+% corpus-row: CC-0233
+% source-repo: bloxbean/julc
+% source-commit: 4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6
+% source-path: julc-playground/src/main/resources/examples/VestingValidator.java
+% source-sha256: 8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: wave-cu-233-julc-java-examples-cardalog
+% reviewer: queued
+%
+% JuLC Java examples (source VestingValidator.java): the vesting example
+% validator of the JuLC (Java-to-UPLC) playground; the pinned file is the
+% row's whole subject (units.jsonl CC-0233). Its whole on-chain policy is
+% one signer leg: validate (source lines 11-16) reads the tx info
+% (ContextsLib.getTxInfo, source line 13), takes the datum's beneficiary
+% (source line 14), and admits iff ContextsLib.signedBy(txInfo, pkh)
+% (source line 15) -- membership of the beneficiary in the transaction's
+% signatories. The redeemer is received (source line 12) and never read.
+%
+% purpose is spending, stated explicitly by the @SpendingValidator
+% annotation (source line 3); a non-Spending purpose is ordinary clause
+% failure of the spending_script head (LD-D1, CLG-03).
+%
+% Datum: record VestingDatum(PlutusData beneficiary, PlutusData deadline)
+% (source line 5) is the typed, non-null first entrypoint parameter
+% (source line 12), so a present, correctly-shaped datum is required:
+% just(vesting_datum(Beneficiary, _Deadline)) in the head, and a Nothing
+% or wrong-shape datum fails the head match (CLG-03, CLG-04). The fields
+% are opaque PlutusData in the source; the imported datum module types
+% beneficiary as a payment key hash (its only use is signedBy) and
+% deadline as an integer (the helper's BigInteger signature, source line
+% 7) -- the CU-041 schema-typing move. The deadline field is decoded but
+% never read by validate, so it is a named ignore exactly like the
+% fixture's _TxOutRef: the schema still checks that position completely
+% (LD-D1, CLG-05; the CU-041 _LockUntil precedent).
+%
+% The source's static helper isPastDeadline (source lines 7-9) is never
+% invoked by the entrypoint -- dead source code with no on-chain effect;
+% it is not translated as policy, because wiring it in would strengthen
+% acceptance where the source admits every beneficiary-signed spend
+% regardless of the deadline. For the record, its comparison is strict
+% (currentTime > deadline, source line 8), so had the source called it
+% over the tx validity start, the CLG-16 helper-pinned spelling would be
+% From > Deadline -- no comparison belongs in this artifact.
+%
+% signedBy (source line 15) becomes the imported tx_signer/2 relation
+% under its structural bound (CLG-06, CLG-13), with the beneficiary
+% flowing from the decoded datum into it -- the LD-D4 allow/2 shape, the
+% locked fixture's own rendering. ContextsLib.getTxInfo (source line 13)
+% is subsumed by the head's TxInfo binding (CLG-04). The redeemer and
+% the spent output reference are named ignores exactly as the source
+% ignores the redeemer (source line 12); their enclosing schemas still
+% check them fully (LD-D1, CLG-05). The host-language import
+% java.math.BigInteger (source line 1) has no cardalog counterpart
+% (CLG-02); the integer typing it supports rides in the datum module.
+%
+% Recorded capability gaps (never silenced, CLG-15): the named Java
+% constructs -- class, record, static helper, annotations (source lines
+% 3-16) -- have no locked-surface form; their content is fully covered
+% by the export_validator/1 selection, the spending_script head pattern,
+% and the single tx_signer/2 membership clause (the CU-232 recorded
+% subsumption). The datum module is a named locked-surface import but
+% not yet a resolvable product at the base commit (plan 2.2, CLG-15).
+%
+% Net acceptance relation against the source (CLG-17): neither weaker
+% nor stronger -- both accept exactly the Spending-purpose spends whose
+% signatory set contains the decoded beneficiary; the single clause is
+% guarded by tx_signer/2 (fail-closed on a missing signature); no source
+% leg is dropped and none added (the source enforces no deadline and
+% neither does this artifact).
+%
+% Skeleton notes (CLG-02): no local helper relations exist -- the
+% beneficiary comes from the decoded datum -- so no LD-D3 directives are
+% needed. Locked-form artifact: accepted-pending-route per A6 -- today's
+% check route still rejects the locked fixture surface (style guide
+% read-first item 1, HARNESS.md baseline 2026-09-22); per the work order
+% this lane ran no builds, parsers, or compilers -- the controller
+% verifies.
+
+:- module(cu233_julc_java_examples, [vesting_claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+
+:- plutus(v3).
+:- export_validator(vesting_claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator.
+vesting_claim(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vesting_datum(Beneficiary, _Deadline))))
+) :-
+    tx_signer(TxInfo, Beneficiary).

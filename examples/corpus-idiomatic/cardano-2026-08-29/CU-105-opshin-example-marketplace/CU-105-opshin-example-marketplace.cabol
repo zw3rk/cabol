@@ -1,0 +1,165 @@
+      * unit-id: CU-105-opshin-example-marketplace
+      * corpus-row: CC-0105
+      * source-repo: OpShin/opshin
+      * source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+      * source-path: examples/smart_contracts/marketplace.py
+      * source-sha256: 3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-105-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-105-MARKETPLACE.
+       AUTHOR. "W2-CU-105-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the OpShin marketplace example
+      * (examples/smart_contracts/marketplace.py, validator): a
+      * fixed-price listing escrow. The spending datum is a
+      * Listing record; the redeemer picks Buy (the listing is
+      * purchased) or Unlist (the owner withdraws the listing).
+      *
+      * Datum Listing (Constr 0, three positional fields,
+      * marketplace.py:6-14):
+      *   0 price  lovelace price (Int)
+      *   1 vendor vendor Address; the Buy leg pays it >= price
+      *   2 owner  PubKeyHash allowed to withdraw the listing
+      *
+      * Redeemer ListingAction: Buy = Constr 0 [] |
+      * Unlist = Constr 1 [] (marketplace.py:17-29).
+      *
+      * Source policy (validator, marketplace.py:56-75): the
+      * datum is resolved with own_datum_unsafe and shape-checked
+      * with check_integrity; the purpose must be Spending
+      * (shebang line 1 plus the isinstance assert, line 64);
+      * and check_single_utxo_spent requires exactly one spent
+      * input from the contract's own address (lines 41-47, the
+      * double-spend guard). Buy then requires some output worth
+      * at least price lovelace to the vendor address (check_paid,
+      * lines 32-38: value map .get(b"", {b"": 0}).get(b"", 0)
+      * >= price plus whole-address equality); Unlist requires
+      * the owner key hash among the signatories
+      * (check_owner_signed, lines 50-53); any other redeemer
+      * asserts "Wrong redeemer" (lines 74-75).
+      *
+      * Surface mapping. opshin check_integrity checks the
+      * constructor id, the presence of the declared fields and
+      * that no extra fields are present (std/integrity.py:10-17).
+      * The LINKAGE TAG/arity decode restates it for the datum
+      * (Listing TAG 0 with exactly three fields; the vendor
+      * Address TAG 0 with exactly its two fields, credential
+      * alternatives left opaque because the source compares
+      * whole addresses and never inspects the credential sort),
+      * and EVALUATE MATCHING with WHEN OTHER restates it for the
+      * redeemer union together with the final assert. The
+      * Spending assert is the TAG 1 purpose declaration; the
+      * own_datum_unsafe raise is the IS OMITTED reject branch.
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required,
+      * redeemer dispatch, and the owner-signed Unlist leg.
+      *   - Transaction inputs and outputs (TxInfo fields 0 and
+      *     2) stay opaque: the locked surface has no spelling
+      *     for a dynamic list of structured input/output
+      *     records, no value-map introspection or lovelace
+      *     extraction, no whole-address structural equality,
+      *     and no runtime list count (CBL-25), so check_paid
+      *     and check_single_utxo_spent cannot be restated.
+      *   - Posture (CBL-28): the Buy leg cannot be expressed
+      *     and accepting it would authorize an unverified sale,
+      *     so Buy fails closed. The single-own-UTxO guard is
+      *     lost on both legs. Net acceptance relation: neither
+      *     weaker nor stronger overall. Every Buy rejects here
+      *     (strictly stronger than the source); Unlist is exact
+      *     wherever the transaction spends at most one
+      *     own-address UTxO and weaker exactly where more than
+      *     one own-address UTxO is spent (the source's
+      *     count == 1 guard would reject; the owner-signature
+      *     policy still holds).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs (count guard; gap)
+             10 FILLER         USAGE DATA. *> reference inputs
+             10 FILLER         USAGE DATA. *> outputs (payment; gap)
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 FILLER         USAGE DATA. *> validity range (unused)
+             10 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
+          05 REDEEMER          USAGE DATA.
+      * Buy = Constr 0 [] | Unlist = Constr 1 []
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Listing]
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just Listing (Constr 0)
+             10 LISTING-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                15 PRICE        USAGE INTEGER.
+      * Address = Constr 0 [Credential, Maybe StakingCredential]
+      * (opshin ledger api_v3:186-194); shape-checked at decode,
+      * credential and stake alternatives stay opaque
+                15 VENDOR       USAGE DATA TAG 0.
+                   20 VENDOR-CREDENTIAL USAGE DATA.
+                   20 VENDOR-STAKE      USAGE DATA.
+                15 OWNER        PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-MARKETPLACE.
+      *
+      *    A spending datum is required: it carries the Listing
+      *    record (opshin own_datum_unsafe raises when the datum
+      *    cannot be resolved); decode enforces the Listing and
+      *    Address shapes (check_integrity) and the Spending
+      *    purpose (line 64) before the body runs.
+      *
+           IF LISTING-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    Buy. Source runs check_paid over tx_info.outputs:
+      *    some output must carry >= price lovelace to the
+      *    vendor address (marketplace.py:32-38, 70-71).
+      *    Outputs, value introspection and whole-address
+      *    equality are gaps (see banner); accepting this leg
+      *    unverified would authorize an unverified sale, so
+      *    Buy fails closed (CBL-28 rung b).
+                     REJECT BECAUSE
+                        "VENDOR PAYMENT CHECK NOT EXPRESSIBLE"
+                  WHEN CONSTR 1 ()
+      *    Unlist. The owner payment key must have signed
+      *    (check_owner_signed: owner in tx_info.signatories,
+      *    marketplace.py:50-53, 72-73); VALIDATE SIGNATURE
+      *    tests exactly that list membership (Phase 8 LD-C3).
+                     VALIDATE SIGNATURE OF OWNER OF LISTING-DATUM
+                         USING TX-INFO OF SCRIPT-CONTEXT
+                  WHEN OTHER
+      *    The source asserts "Wrong redeemer" after the
+      *    Buy/Unlist isinstance chain (marketplace.py:74-75).
+                     REJECT BECAUSE "WRONG REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-105-MARKETPLACE.

@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  # Hermetic static-release build: works on public runners and forks
+  # without PLUC_DEPLOY_KEY (uses the no-pluc stub override).
+  static-build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build standalone static binaries
+        run: nix build --override-input pluc path:./nix/no-pluc .#cabol-static -o static-bin -L
+
+      - name: Verify zero /nix/store runtime deps
+        run: bash scripts/check_static_release.sh static-bin/bin
+
+      - name: Smoke-test all five binaries
+        run: bash scripts/smoke_static_release.sh static-bin/bin
+
+  # Full OCaml/UPLC/Midnight/Blaster/corpus suite. Needs the private pluc
+  # input over SSH, so it runs only when repo variable ENABLE_PLUC_SUITE=true
+  # (alongside secrets.PLUC_DEPLOY_KEY) is configured, and stays skipped on
+  # public forks without the secret.
+  full-test-suite:
+    if: vars.ENABLE_PLUC_SUITE == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.PLUC_DEPLOY_KEY }}
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build compiler
+        run: nix develop -c dune build -j 1
+
+      - name: Run unit / integration dune tests
+        # family_driver D1/D2/D3 are (test) stanzas; they run here (H9).
+        run: nix develop -c dune build @runtest --force -j 1
+
+      - name: Midnight unlowered-emission guard
+        # MZK-O: no retired generic fallback token may survive in official Midnight emission.
+        run: nix develop -c make test-midnight-unlowered-guard
+
+      - name: Midnight CLI machine-token contract
+        # MZK-N G1: CLI failure pre-checks fail with exit 1 + stable bracketed machine tokens.
+        run: nix develop -c make test-midnight-cli-tokens
+
+      - name: Golden UPLC recompile and diff
+        # H6: test/golden/*.uplc is not covered by sourcemap goldens.
+        run: nix develop -c make test-golden-uplc
+
+      - name: Family native identity
+        # H10: make test identity gate. Not covered by dune @runtest.
+        run: nix develop -c make test-family-native-identity
+
+      - name: Family contract coverage self-test
+        run: nix develop -c make test-family-contract-coverage-self-test
+
+      - name: Refresh family cell evidence
+        run: nix develop -c make emit-cell-evidence
+
+      - name: Family contract coverage audit
+        run: nix develop -c make test-family-contract-coverage-audit
+
+      - name: Language sample parity audit
+        run: nix develop -c make test-language-sample-parity-audit
+
+      - name: Pluc-parse all golden UPLC files
+        run: nix develop -c make test-pluc-parse
+
+      - name: Pluc integration tests (semantic correctness)
+        run: nix develop -c make test-pluc-integration
+
+      - name: O3 correctness (optimizations are semantics-preserving)
+        run: nix develop -c make test-o3-correctness
+
+      - name: Source-map golden tests
+        run: nix develop -c make test-golden-sourcemaps
+
+      - name: CIP-57 Plutus blueprint generation
+        run: nix develop -c make test-blueprints
+
+      - name: Cross-language equivalence (CABOL vs Aiken)
+        # Aiken is fetched at runtime via `nix run nixpkgs#aiken`,
+        # so the runner only needs the nix shell. The pre-compiled
+        # Aiken UPLC under comparison/compiled/ is checked into git,
+        # so we don't need to re-run `aiken build` here. Mark this
+        # non-blocking for now — Aiken/Pluc V3 incompatibility means
+        # some scenarios are gated by external tooling.
+        continue-on-error: true
+        run: nix develop -c make test-equivalence
+
+      - name: UPLC execution-cost regression check (advisory)
+        # Cost envelopes are not a semantic gate. A bench miss must not
+        # hide census/parity/identity or golden-UPLC failures above.
+        # Keep continue-on-error: this step does not claim those gates.
+        continue-on-error: true
+        run: nix develop -c make bench-check
+
+      # Formal-methods product integrity:
+      # - structural: axiom allowlist, heartbeats, runner policy (always)
+      # - product-optimize: hermetic in-repo fixture (third-mode/stale upgrade);
+      #   Lean NC skipped unless CABOL_BANK04_WORKDIR + lake present (not required here)
+      - name: Blaster product integrity (structural)
+        run: nix develop -c make test-blaster-product-integrity-structural
+
+      - name: Blaster product Optimize characterization (hermetic fixture)
+        run: nix develop -c make test-blaster-product-optimize
+
+      - name: Blaster fast aggregate (hermetic)
+        # WO-B-FAST / interfaces-freeze v1.1 §7: one self-documenting hermetic
+        # fast gate — generator suite, status drift/vacuity/anti-fake-close +
+        # self-test, status-v3 + provenance-v2 units, axiom policy, selector
+        # strictness, manifest validator + runner, workspace lock, prep-CEK
+        # qualification + matrix units, structural integrity, direct-matrix
+        # caps unit, generator-identity unit (tree/diff logic only), pin
+        # fidelity, residual structural checks. No Nix realization here:
+        # checks that need realized Nix outputs live in
+        # test-blaster-fast-integration. Generator identity (the real
+        # 24-project generation) joins only at B4 exit.
+        run: nix develop -c make test-blaster-fast

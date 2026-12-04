@@ -1,0 +1,22 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0144",
+ "expect_compiles": true,
+ "oracle": {
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "spend admitted iff >= minNumSignatures of the configured signatories signed (MultiSig.hs:62-65); datum ()/redeemer () ignored by both (SOURCE.md karda)",
+  "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs",
+  "repo": "IntersectMBO/plutus-apps"
+ },
+ "reason": "r31 independent spot probe: one new source-rejecting row derived from the original source (MultiSig.hs:62-65 count>=threshold; header :16-24), byte-distinct from every child battery row",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(List [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222), (B #33333333333333333333333333333333333333333333333333333333)]), (I 3)])])])]))",
+   "expect": "reject",
+   "name": "spot-reject-one-short-of-three",
+   "why": "source rejects: only AA,BB of [AA,BB,CC] sign with threshold 3, count 2<3 (MultiSig.hs:62-65); not among child rows (child tested 2of3-accept, 1of1-accept, extra-nonsigner-accept, 1-of-2 reject, outsider-only reject, empty reject)"
+  }
+ ],
+ "unit": "CU-144-plutus-apps-use-case-multisig"
+}

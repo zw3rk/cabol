@@ -1,0 +1,1 @@
+:- constructor(vesting_params, 0, vesting_params(payment_key_hash, payment_key_hash, payment_key_hash, integer, integer, integer)).

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-047-jpg-store-contracts-v3",
+ "corpus_row": "CC-0047",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.pascard",
+ "oracle": {
+  "repo": "jpg-store/contracts-v3",
+  "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e",
+  "path": "validators/ask.ak",
+  "note": "fetched at pinned commit 2026-11-24; Buy payout-verification policy (check_payouts/check_marketplace_payout), WithdrawOrUpdate owner leg"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'JpgPayoutsVerified'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare-accept Buy admits source-rejected purchases); payout policy inexpressible; located refusal, no artifact ships"
+}

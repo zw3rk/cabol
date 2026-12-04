@@ -1,0 +1,68 @@
+module R = Cabol_backend.Residual_sc_pred
+module Arts = Cabol_backend.Backend_artifacts
+module Dsl = Cabol_backend.Residual_line_dsl
+val ci_equal : string -> string -> bool
+val adabasic_fe : Dsl.fe
+type leg =
+  Residual_sc_legs.leg =
+    Signer of string
+  | Valid of int
+  | Paid of string * int
+  | Redeemer_message of string
+  | Redeemer_sha256 of string
+  | Valid_from_datum
+  | Signer_from_datum of string * int
+  | Deadline_from_datum of string * int
+  | Always_accept
+type count_clause =
+  Residual_sc_legs.count_clause = {
+  threshold : int;
+  authorized : string list;
+}
+type mint_clause =
+  Residual_sc_legs.mint_clause = {
+  mint_one : bool;
+  authority : (string * int) option;
+}
+type parse_result =
+  Residual_sc_legs.parse_result =
+    Not_residual
+  | Residual of leg list
+  | Residual_count of count_clause
+  | Residual_mint of mint_clause
+  | Residual_error of string * int option
+val strip_q : string -> string
+val decode_hex : string -> bytes option
+val is_reserved_authorized_token : string -> bool
+val is_operator_token : string -> bool
+val has_balanced_quotes : string -> bool
+val is_valid_authorized_token : string -> string -> bool
+val is_noise : string -> bool
+val line_tokens : string -> string list
+val numbered_lines : string -> (int * string) list
+val mode_argument : string -> string option
+val explode_token : string -> string list
+val explode_tokens : string list -> string list
+val token_is_has_signer : string -> bool
+val tokens_have_has_signer : string list -> bool
+val tokens_have_in : string list -> bool
+val is_residual_candidate : string -> bool
+val parse_has_signer_call : string list -> (string * string list) option
+val signer_collection_name : string -> bool
+val parse_in_membership : string list -> (string * string list) option
+val parse_membership_expr : string list -> (string * string list) option
+val then_reject_rest : string list -> bool
+val parse_legs_lines : (int * string) list -> parse_result
+val narrowing_retired_message : string
+val legacy_program_retired_message : string
+val is_narrowing_candidate : string -> bool
+val is_record_candidate : string -> bool
+val try_compile_with :
+  ?requested_optimization:'a ->
+  ?residual_mode:Arts.residual_mode ->
+  ?output_file:string ->
+  ?filename:string -> string -> Cabol_backend.Compile.compile_outcome option
+val try_compile :
+  ?residual_mode:Arts.residual_mode ->
+  ?output_file:string ->
+  ?filename:string -> string -> Cabol_backend.Compile.compile_outcome option

@@ -1,0 +1,68 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-212.json
+unit: CU-212-pebble-two-party-escrow  corpus-row: CC-0212
+oracle: {"repo": "HarmonicLabs/pebble", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "path": "examples/two-party-escrow/src/index.pebble", "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PebbleTwoPartyEscrow
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-212.params.json
+params sha256: 11556366368026d780d5f92ba8f5c1940452885ab11dd2ec2c81411352f2feca
+params body: {"params": [{"name": "buyer", "data": "581cb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"}, {"name": "seller", "data": "581c5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"}, {"name": "price", "data": "1a004c4b40"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x29 (post-opt x26, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x281 (post-opt x140, pre-opt x141); rerun with --verbose for the full list
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-212.params.json
+params sha256: 11556366368026d780d5f92ba8f5c1940452885ab11dd2ec2c81411352f2feca
+params body: {"params": [{"name": "buyer", "data": "581cb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"}, {"name": "seller", "data": "581c5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"}, {"name": "price", "data": "1a004c4b40"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x29 (post-opt x26, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x281 (post-opt x140, pre-opt x141); rerun with --verbose for the full list
+row acc-refund-after-deadline                expect=accept default=accept o1=accept OK
+  why: original=accept (buyer signed (index.pebble:76) + Finite from n=1001 > 1000 (:80-81)); artifact=accept
+row acc-refund-after-deadline-openub         expect=accept default=accept o1=accept OK
+  why: original=accept (upper bound unread (:80-81); ledger PosInf upper); artifact=accept
+row rej-refund-at-deadline                   expect=reject default=reject o1=reject OK
+  why: original=reject (n=1000 > 1000 false (:81)); artifact=reject
+row rej-refund-neginf                        expect=reject default=reject o1=reject OK
+  why: original=reject (Finite destructure fails on NegInf lower bound (:80)); artifact=reject
+row rej-refund-seller-signed                 expect=reject default=reject o1=reject OK
+  why: original=reject (refund needs buyer, not seller (:76)); artifact=reject
+row acc-settle-both                          expect=accept default=accept o1=accept OK
+  why: original=accept (buyer and seller signed, any time (:87-88)); artifact=accept
+row rej-settle-buyer-only                    expect=reject default=reject o1=reject OK
+  why: original=reject (seller signature missing (:88)); artifact=reject
+row rej-settle-wrong-pair                    expect=reject default=reject o1=reject OK
+  why: original=reject (signers are not the instance pair (:87-88)); artifact=reject
+row rej-redeemer-constr3                     expect=reject default=reject o1=reject OK
+  why: original=reject (no Constr 3 endpoint (escrow.ts:12-17)); artifact=reject
+row FAILCLOSED-accept-arm-dropped            expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept (DROPPED ARM: source accepts seller-signed, txLatest<=deadline, one own input, seller paid >=price with TxOutRef tag (:41-70); probe rejects (fail-closed)); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (pebble spend contract; non-spend purpose fails); artifact=reject
+row FAILCLOSED-recover-malformed-datum-constr0 expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept (DISCLOSED fail-closed: datum Constr 1 [] does not parse into the contract state -> bare recover {} accepts (index.pebble:95, escrow.ts:16-17); probe typed decode rejects); artifact=reject
+row rej-refund-datum-wrong-tag               expect=reject default=reject o1=reject OK
+  why: original=reject (datum Constr 1 [I 1000] is not state Escrow; refund not reached; recover only on Constr 0 redeemer (escrow.ts:16-17) -- assumed reject); artifact=reject
+
+rows_tested=13 accepts_matched=3 rejects_matched=8
+
+RESULT: CLAIM-VERIFIED PARTIAL

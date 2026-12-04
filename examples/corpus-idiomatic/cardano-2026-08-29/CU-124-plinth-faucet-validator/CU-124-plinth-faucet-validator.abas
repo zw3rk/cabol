@@ -1,0 +1,110 @@
+' RECORDED GAP (lane 99 r24): spent-value currency-symbol scan needs Ctx.Inputs (FaucetValidator.hs:122-126); the surface refuses the projection below.
+' unit-id: CU-124-plinth-faucet-validator
+' corpus-row: CC-0124
+' source-repo: lley154/cardano-plinth-examples
+' source-commit: 3ee4607dc51bd63524238d81b42c38cb1d513dbe
+' source-path: src/FaucetValidator.hs
+' source-sha256: 1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0124-adabasic
+' reviewer: queued
+
+' Plinth faucet spending validator (faucetTypedValidator,
+' FaucetValidator.hs:117-175), a controlled token-distribution tap
+' from the PPBL 2024 ecosystem. Parameters are lifted into the
+' script (:82-89, makeLift; applied at :194-197 via unsafeApplyCode
+' liftCode): the access-token currency symbol and the faucet-token
+' currency symbol. The datum carries the per-withdrawal amount and
+' the faucet token name (:92-95); the single record redeemer
+' FaucetRedeemer names the recipient key hash and the access token
+' name (:105-108).
+'
+' The source conjunction (:171-175) owes five legs: (1) the spent
+' value's currency symbols include the access-token symbol
+' (:122-126); (2) the value paid to the redeemer's sender key hash
+' carries at least one access token of the redeemer's token name
+' (:128-132); (3) that same payment carries at least the datum's
+' withdrawal amount of faucet tokens of the datum's token name
+' (:134-135); (4) the exactly-one continuing output (own input
+' found via findOwnInput :137-146, traceError "faucet input
+' missing" / "expected exactly one faucet output") keeps exactly
+' its input faucet-token balance minus the withdrawal amount
+' (:154-157); (5) the continuing output's inline datum decodes to
+' a datum equal to the spend datum (:159-169, the source's own
+' field-wise Eq at :99-101, "Cannot change datum").
+'
+' None of that policy is expressible on this surface. The locked
+' context exposes only the signers and the validity lower bound
+' (ABA-08): no spent-value or currency-symbol access, no
+' value-paid-to or quantity lookup, no own-input or
+' continuing-output access, no value arithmetic, no datum of an (probe ABA-08-ctx-outputs.abas)
+' output or datum equality, and no iteration for the symbols scan (probe ABA-20-recursion.abas)
+' (ABA-13); the redeemer's fields cannot be read either (bare
+' SELECT CASE selection is the only sanctioned redeemer access,
+' ABA-20) (recorded gap). Every inexpressible leg keeps its REJECT below
+' (unreached — check refuses at line 90; nothing ships, so no ABA-22 rung b
+' posture is deployed). The source accepts well-formed withdrawals whose
+' five legs hold (recorded source policy, not shipped behavior; prior
+' shipped-behavior claims are withdrawn).
+' RECORDED GAP (lane 99 r27):
+' ships no artifact; refuses at check/compile (default, -O 1) with [ABAS-E2279]
+' at line 90; source guard per line-1 comment: spent-value scan unproven; REJECTs unreached.
+'
+' Parameter relocation (ABA-24(3)): both lifted currency symbols
+' are consumed only by inexpressible legs and relocate nowhere; (probe ABA-08-ctx-outputs.abas)
+' no currency-symbol literal spelling exists to hold them as (probe ABA-16-const-key.abas)
+' constants (ABA-16, FAM-2).
+'
+' Schema note: USES FaucetDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base), named for the source's FaucetDatum
+' newtype: WithdrawalAmount integer, FaucetTokenName token-name
+' bytes. Both fields are consumed only by inexpressible legs, but (probe ABA-08-ctx-outputs.abas)
+' the typed decode leg itself is kept: the source's untyped
+' wrapper reads the spend datum from the SpendingScript purpose
+' and traceErrors "No datum found" otherwise (:178-190), and the
+' DIM below mirrors that decode.
+'
+' CASE FaucetRedeemer is the source's single record constructor;
+' CASE ELSE covers redeemer decode failure (unsafeFromBuiltinData,
+' :188-190) and is unreachable for well-formed redeemers.
+
+CONTRACT FamilyPlinthFaucet
+TARGET PlutusV3
+USES FaucetDatumV1
+
+' Redeemer tag mined from the CABOL translation of this CU
+' (FaucetRedeemer = Constr 0); the payload fields stay unread —
+' see the arm note. Arm bodies unchanged.
+TYPE FaucetRedeemer AS CONSTR 0 ()
+
+VALIDATOR Faucet
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the faucet datum mirrors the
+    ' source's SpendingScript datum match: a missing or malformed
+    ' datum rejects here, as the source's "No datum found" does.
+    DIM FaucetState AS FaucetDatum = Ctx.Datum
+    DIM SpentSymbols AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE FaucetRedeemer
+            ' The arm owes the five conjuncts listed in the
+            ' provenance notes above: spent-value symbol scan,
+            ' access-token and faucet-token payment to the
+            ' redeemer's sender key hash, the continuing output
+            ' retaining input balance minus withdrawal amount, and
+            ' the unchanged continuing datum. Output, value,
+            ' own-input, redeemer-field, and datum-equality access
+            ' is not exposed on the locked surface, so the
+            ' withdrawal cannot be verified.
+            REJECT "faucet withdrawal cannot be verified on this surface"
+        CASE ELSE
+            ' Redeemer decode failure; unreachable for the
+            ' source's own constructor.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

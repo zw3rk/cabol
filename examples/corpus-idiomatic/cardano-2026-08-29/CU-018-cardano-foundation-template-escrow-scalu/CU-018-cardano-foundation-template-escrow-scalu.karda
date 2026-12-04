@@ -1,0 +1,120 @@
+/ unit-id: CU-018-cardano-foundation-template-escrow-scalu
+/ corpus-row: CC-0018
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: escrow/fullstack/scalus/EscrowValidator.scala
+/ source-sha256: 0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-018-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Deposit/Pay paths below are guard-free on the source's balance,
+/ output-collection, and inline-datum checks (exactly one contract and
+/ buyer output, exact lovelace sums, datum preservation), so the pre-gap
+/ form ACCEPTED source-shaped buyer-signed spends the source REJECTS
+/ (value-proven: r34 battery CU-018.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no output, value-sum, or inline-datum traversal), so the unit refuses
+/ instead of shipping: the honest guard below spells the source
+/ payment check, but the operand is inexpressible, so `karda check`
+/ and `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-018-cardano-foundation-template-escrow-scalu.prefail (gap proof vs the pre-gap form) and CU-018-cardano-foundation-template-escrow-scalu.json (refusal, CLAIM-VERIFIED).
+
+
+/ Two-party ada escrow (Cardano Foundation Scalus template, object
+/ EscrowValidator carrying the spend handler, EscrowValidator.scala),
+/ translated onto the locked Karda surface. Lifecycle: Deposit -- the
+/ buyer funds the contract on top of its initialization amount
+/ (:69-110); next Pay -- the buyer releases the full balance to the
+/ seller (:112-148) -- or Refund -- the seller returns the escrow
+/ amount to the buyer (:150-184). The datum (the source's Config)
+/ carries seller, buyer, escrowAmount, and initializationAmount
+/ (:14-20); the redeemer selects one of the three Action arms
+/ (:28-31, :59-66). No deadline or time fence exists anywhere in the
+/ source.
+
+/ Mapping: the locked spendingValidator combinator owns the spent-input
+/ identification (the source's findOwnInputOrFail(txOutRef) and
+/ script-credential narrowing, :54-56) and the required-Just Config
+/ decode (the source's datum.getOrFail + to[Config], :51-52), and it
+/ passes no redeemer, so the Action dispatch is inexpressible on this
+/ surface (KRD-15(4)); one body serves all three paths. This artifact
+/ states the expressible guard shared by the Deposit and Pay paths --
+/ the buyer's signature (:76-79, :137-140) -- as membership over the
+/ complete signatory list. The Refund path's signer leg (the seller
+/ signs, :175-178) cannot be stated beside it: no disjunction idiom is
+/ attested on the locked surface (the CU-008 precedent), and conjoining
+/ it would fabricate a both-parties guard that no source arm makes.
+/
+/ Dropped legs, all output-collection, value-sum, or inline-datum views
+/ outside the locked contract (KRD-15(5),(6)): Deposit -- exactly one
+/ contract output (:85), exactly one buyer output (:88), contract
+/ balance exactly the initialization amount before the deposit
+/ (:90-93), the continuation output's lovelace exactly escrowAmount +
+/ initializationAmount (:95-100), and inline-datum preservation on that
+/ output (:102-109); Pay -- contract balance exactly escrowAmount +
+/ initializationAmount (:117-120), seller and buyer outputs non-empty
+/ (:127-130, :132-135), and the seller paid exactly escrowAmount +
+/ initializationAmount (:142-147); Refund -- contract balance exactly
+/ escrowAmount + initializationAmount (:155-158), seller and buyer
+/ outputs non-empty (:165-168, :170-173), and the buyer repaid exactly
+/ escrowAmount (:180-183).
+/
+/ Net acceptance relation against the source: neither weaker nor
+/ stronger. Weaker: any buyer-signed spend of the escrow input is
+/ admitted here whatever it pays, to whom, or whether the continuation
+/ datum is preserved, where the source rejects on the dropped legs.
+/ Stronger: every source-valid Refund spend the buyer does not co-sign
+/ rejects here (the source's Refund arm requires only the seller's
+/ signature, :175-178; the stated guard requires the buyer's
+/ membership in the signatory list). A buyer-co-signed source-valid
+/ Refund spend is admitted here -- the weaker sentence covers it.
+/ Aligned, not a divergence: spending with a missing or non-Config
+/ datum rejects in both (the combinator's required-Just decode vs the
+/ source's getOrFail + to[Config], :51-53).
+/
+/ EscrowConfigV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares Config as
+/ constrType tag 0 with the fields seller, buyer, escrowAmount,
+/ initializationAmount in source order -- the BettingConfigV1 pattern
+/ for a source case class named Config. seller and buyer are 28-byte
+/ payment-key hashes (the source's PubKeyHash, an attested locked
+/ spelling); escrowAmount and initializationAmount are
+/ arbitrary-precision integers (the source's Lovelace; the module
+/ record owns the bare-integer spelling, the recorded CU-011/CU-008
+/ gap). Neither integer field is read in-policy (no value view exists
+/ on this surface); both are declared for datum-shape fidelity.
+
+imports:`PlutusV3`EscrowConfigV1;
+
+/ Pure business logic receives checked TxInfo and Config values. The
+/ single stated guard is the Deposit and Pay signer obligation; the
+/ Refund arm's seller-signature guard is unstated (no disjunction
+/ idiom on this surface). Error strings are the source's own: the
+/ stated string is the Deposit arm's (:78); the same predicate is the
+/ Pay arm's "Only buyer can release payment" (:139).
+escrowLogic:{[tx;datum]
+  / Deposit (:76-79) and Pay (:137-140) conjunct: isSignedBy(buyer).
+  / All balance, output-collection, and inline-datum legs of the three
+  / arms have no locked-surface view (recorded gaps, above).
+  require["Buyer must sign deposit transaction";(datum`buyer) in tx`signatories];
+  require["release pays seller full balance (recorded gap: no output/value traversal)";
+    EscrowPaysSellerFullBalance[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the spent-input identification the source
+/ performs via findOwnInputOrFail(txOutRef) (:54).
+compiledValidator:PlutusV3.spendingValidator[
+  EscrowConfigV1.Config;
+  escrowLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,13 @@
+# W6-013 teaching form: real Wirth `program P; begin accept end.` dual-parse
+# is deferred to W6-010 (needs `;`/`begin`/`end.` tokens + newline-free body);
+# this file uses already-supported syntax + the new block comments and compiles
+# green via the current Menhir+RD parser. Same accept AST as always_accept.
+program WirthAccept      (* paren block comment, single-line *)
+params ctx               // line comment, C++/JS style
+purpose spending         # line comment, original hash style
+{
+  brace block comment —
+  may span multiple lines
+}
+require-eq 1 1           (* require survives inline paren comment *)
+accept                   { trailing brace note }

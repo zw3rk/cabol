@@ -1,0 +1,64 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. OPSHIN-VESTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of OpShin vesting
+      * Time-locked vesting with fee payment
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Ada token-class — empty policy + empty token name match
+      *    the Plutus V3 Value Map's lovelace key.
+       01 WS-ADA.
+          05 WS-ADA-POLICY    PIC X(1) VALUE SPACES.
+          05 WS-ADA-NAME      PIC X(1) VALUE SPACES.
+       01 WS-PAID PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * DATUM: Vesting parameters with fee. FEE-PKH is a 28-byte
+      * Cardano PubKeyHash; the contract enforces the fee is paid
+      * to that PKH via value-paid-to-pubkey, not by iterating
+      * outputs manually.
+       01 VESTING-DATUM.
+          05 BENEFICIARY      PIC X(28).
+          05 DEADLINE         PIC S9(18) COMP-5.
+          05 FEE-PKH          PIC X(28).
+          05 FEE-AMOUNT       PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Not used
+       01 VESTING-REDEEMER.
+          05 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — VALIDATE primitives + value-paid-to-pubkey
+      * consult txInfo via the V3 preamble.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+      * Check beneficiary signed
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+      * Check deadline passed (canonical primitive)
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+      * Check fee is paid via value-paid-to-pubkey, summing
+      * lovelace transferred to FEE-PKH across all outputs.
+           CALL "value-paid-to-pubkey"
+              USING FEE-PKH WS-ADA-POLICY WS-ADA-NAME
+              RETURNING WS-PAID.
+           IF WS-PAID IS LESS THAN FEE-AMOUNT
+              REJECT BECAUSE "Fee not paid"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT OPSHIN-VESTING.

@@ -1,0 +1,2 @@
+PASS 17 targeted common/distinct/nested/substitution/identity/codegen checks
+PASS 800 deterministic baseline-vs-repaired exact serialization comparisons

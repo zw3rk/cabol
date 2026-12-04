@@ -1,0 +1,96 @@
+/ unit-id: CU-227-scalus-starter-hello-cardano
+/ corpus-row: CC-0227
+/ source-repo: scalus3/scalus-starter
+/ source-commit: 8b2a87ea971a12155c55b54ef99d6a785b64e420
+/ source-path: src/main/scala/starter/MintingPolicy.scala
+/ source-sha256: 73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a
+/ license: unknown
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-227-karda
+/ reviewer: queued
+
+/ Hello-Cardano starter minting policy (Scalus starter,
+/ MintingPolicy.scala), translated onto the locked Karda surface. The
+/ source is a parameterized minting policy: deployment bakes in a
+/ MintingConfig of adminPubKeyHash and tokenName (source lines 24-28,
+/ unique per deployment, each giving its own policy id), the ledger
+/ entry mint(param, redeemer, policyId, tx) decodes param to that
+/ config and discards the redeemer (source lines 114-122), and
+/ mintingPolicy (source lines 73-98) then gates every mint and burn
+/ of the policy's own tokens.
+
+/ Mapping (lane 90 r18): the minting purpose now has a locked host --
+/ anyValidator with the Minting purpose cast (the R3-MK combinator wave
+/ retired the KRD-15(2) blocker), and the own policy id derives from
+/ the ScriptInfo (m`currencySymbol, FAM-2). SINGLE-TOKEN's census half
+/ is hostable (R3-MK report section 5): exactly one token name under
+/ the own policy (ctx`tx[`mint;`count_at(`script)] = 1). The checker
+/ is stopped at the TOKEN-NAME leg first: a non-literal name slot is
+/ a parse-level refusal (KARD-E2801 below), which fires before any
+/ check-level refusal. Behind it stands the ADMIN-SIGNER bar (located
+/ KARD-E2821 unknown name once the name slot is passable) -- the
+/ recorded-gap note's KRD-12 bar in located form. What each leg
+/ needs:
+
+/ SINGLE-TOKEN (source lines 81-94): the tokens minted or burnt under
+/ this policy's own id must match exactly one (tokName, amount) pair.
+/ The census half is stated as code (single_name); the name half needs
+/ the configured tokenName bytes, a deployment parameter with no locked
+/ spelling (no byte literal for a parameter value; the scalar view
+/ takes only a string-literal name, a computed name refuses KARD-E2801).
+/ Without the deployment's name the exact pair cannot be stated, so the
+/ name leg is recorded after the ADMIN refusal and never reached.
+
+/ TOKEN-NAME (source line 87): the single pair's token name must equal
+/ the configured tokenName, else "Token name not found". Recorded after
+/ the ADMIN refusal (same parameter bar); the FAM-2 0x literal spells
+/ key hashes, not token names, and no parameter channel carries a bytes
+/ value (KRD-12/SUB-PARAM-1).
+
+/ MINT-DEADLINE (source lines 50 and 88-92): only when amount > 0 --
+/ minting; burning (negative amount) is exempt at any time -- the
+/ transaction validity range must have a finite upper bound and that
+/ bound must be <= mintDeadline = PosixTime 1893456000000 (exactly
+/ 2030-01-01 00:00:00 UTC), else "Minting deadline passed". The upper
+/ bound view now exists on the locked surface (tx[`validity;`to]
+/ checks clean in isolation, 2026-11-22 probe) and the constant is a
+/ plain integer literal, so this leg is hostable in isolation -- its
+/ finiteOrFail equivalence is NOT value-established here, and it rides
+/ unchecked behind the ADMIN refusal in any case.
+
+/ ADMIN-SIGNER (source line 97): the transaction must be signed by
+/ the configured adminPubKeyHash, else "Not signed by admin". The
+/ membership idiom is sanctioned, but the subject is a deployment
+/ parameter: identity values are unsanctioned in source AND sidecar
+/ (KRD-12, SUB-PARAM-1; FAM-2 unchanged -- the script's own policy id
+/ arrives only from the context), the locked route has no params block
+/ (lambda binders only), and pinning any concrete key would invent a
+/ deployment. First refusal: KARD-E2821 unknown name `adminPubKeyHash`.
+
+/ ENTRY-PARAMS (source lines 24-28 and 114-122): the two config
+/ parameters have no locked destination, as above. The redeemer is
+/ discarded by the source itself ("unused here", source line 117).
+
+/ Net acceptance relation: the checker refuses this module, so it
+/ states no acceptance relation -- the source's rule (exactly one
+/ (tokenName, amount) pair under the own id, positive mints fenced by
+/ the deadline, admin signed) is preserved above as stated contract,
+/ neither weakened into a surrogate nor restated as a spending
+/ validator. The recorded gap stays a gap.
+imports:`PlutusV3;
+helloCardano:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  single_name: ctx`tx[`mint;`count_at(`script)] = 1;
+  admin_ok: adminPubKeyHash in ctx`tx`signatories;
+  named_qty: ctx`tx[`mint;`asset(`script;`tokenName)];
+  positive_mint: named_qty > 0;
+  fenced: ctx`tx[`validity;`to] <= 1893456000000;
+  ok: single_name & admin_ok & positive_mint & fenced;
+  require["hello-cardano: SINGLE-TOKEN ADMIN-SIGNER"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[helloCardano];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

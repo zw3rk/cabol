@@ -1,0 +1,128 @@
+(**
+   unit-id: CU-107-opshin-example-nft-marketplace-validator
+   corpus-row: CC-0107
+   source-repo: OpShin/opshin
+   source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+   source-path: examples/smart_contracts/nft_marketplace_validator.py
+   source-sha256: fe7c23baefdea5f90a5f935f8f0c64d47d0ede1591c01f334d353fbab30d31e4
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0107-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   OpShin NFT marketplace validator under the locked PasCard surface,
+   spending purpose, shell 2 of style-guide PAS-17 (params before
+   purpose, no era clause; the CU-105 sibling shape) with the FC05 case
+   dispatch. The source pins spending once - assert
+   isinstance(purpose, Spending), else assert False "Invalid purpose"
+   (nft_marketplace_validator.py:32-35); the assert becomes the purpose
+   spending clause, and its own_input = purpose.tx_out_ref extraction
+   (:33) feeds only the dropped continuation conjunct recorded below.
+   Datum Tuple[Value, Address, PubKeyHash]
+   (nft_marketplace_validator.py:11, destructured :39) becomes a record
+   in source field order price, address, cancel_key; redeemer int with
+   constants Buy = 0 and Cancel = 1 (:7-9) becomes the enum
+   (Buy, Cancel) in the same order.
+
+   Datum ABI: price is the source multi-asset Value coarsened to a
+   lovelace Integer field (no Value field type or value operations,
+   PAS-15(10)/(12); the CU-097 lovelace reading) - a source datum whose
+   price carries native tokens has no representation on this ABI and
+   rejects at the binding; address is the source full Address spelled
+   as the surface's PaymentKeyHash (no Address field type,
+   PAS-15(10); CU-105/CU-094 precedent) - the source's full-address
+   equality (payment plus optional staking credential) becomes
+   payment-credential matching through the payment predicate; cancel_key
+   maps PubKeyHash to PaymentKeyHash. Datum fields keep the source
+   names and order (CU-106 convention).
+
+   Expressed. own_datum_unsafe(context) (:37) becomes the typed
+   implicit Datum binding: a missing or malformed datum rejects at the
+   binding (CU-112 precedent). The has_valid_payment helper (:14-26)
+   is inlined into the Buy guard (no function declarations,
+   PAS-15(7); the CU-112 inlining precedent); its expressible leg -
+   exists an output paid to the datum address of at least the datum
+   price - is spelled the route-register payment idiom
+   ValuePaidToAtLeast(Datum.address, Datum.price) (FC05:19; the
+   CU-105:85 marketplace precedent), keeping the surface's at-least
+   semantics rather than inventing an exact-equality form (PAS-12).
+   Cancel: cancel_key in tx.signatories (:44-45) maps to
+   SignedBy(Datum.cancel_key) - faithful.
+
+   Recorded capability gaps, not silences, both on the Buy branch:
+   (1) the source demands exact value equality
+   equals_data(output.value, price) (:20); the surface's only payment
+   predicate is at-least, so the exactness conjunct loosens to a floor
+   - over-payment or payment carrying extra native tokens satisfies
+   this artifact where the source rejects it; (2) the lot-continuation
+   conjunct - the paying output must carry an inline datum
+   (SomeOutputDatum, :22-24) whose datum data-equals the spent input's
+   own TxOutRef (:17-18, :23-24) - needs output enumeration
+   (PAS-15(6)) and output-datum inspection with inline-vs-hash
+   discrimination plus TxOutRef data conversion and equality (the
+   PAS-15(8) family); this conjunct is what consumes a lot exactly
+   once, and it is dropped fail-open on this branch. The helper's
+   early-return exists-shape dies with the same two gaps. assert
+   message strings are dropped (a failed require aborts; no reject
+   channel, PAS-07/PAS-15(4)).
+
+   Redeemer ABI: the source redeemer is a data Integer, so the wire
+   shape changes to Constr while the source constant order is
+   preserved (Buy = 0 -> Constr 0, Cancel = 1 -> Constr 1, PAS-18); a
+   redeemer constructor outside the two declared branches matches no
+   case arm and rejects, as the source's final assert False "Invalid
+   redeemer" (:46-47); a source-ABI Integer redeemer does not decode
+   into the declared enum on this surface - a recorded ABI deviation
+   whose fail direction is set by senior review.
+
+   Net acceptance relation against the source: neither weaker nor
+   stronger on the source's full datum domain - datums whose price is
+   a native-token Value reject at the artifact's datum binding where
+   the source accepts them; on the artifact's decodable
+   (lovelace-price) domain, strictly weaker - Cancel matches the
+   source leg exactly on expressible datums, and Buy accepts every
+   source-accepted Buy (exact value equality implies the lovelace
+   floor, and payment-credential matching subsumes the address
+   equality) plus partial or over payments without the continuation
+   datum. The source states no validity-interval or mint constraint
+   and none is added. The typing import and the opshin.prelude /
+   opshin.std.builtins imports are library plumbing, not policy, and
+   are not translated.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+*)
+program OpshinExampleNftMarketplaceValidator;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  NftMarketplaceDatum = record
+    price: Integer;
+    address: PaymentKeyHash;
+    cancel_key: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: NftMarketplaceDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as NftMarketplaceDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.address, D.price));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.cancel_key));
+      accept;
+  end;
+end.

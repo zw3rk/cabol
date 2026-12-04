@@ -1,0 +1,13 @@
+CONTRACT BooleanLedgerTransition
+TARGET MidnightZkirV1
+LEDGER Accepting AS BOOLEAN INITIAL FALSE
+VALIDATOR Transition
+    ARGUMENT Proposed AS BOOLEAN
+    IF Accepting = Proposed THEN
+        REJECT "STATE IS UNCHANGED"
+    ELSE
+        WRITE Accepting := Proposed
+        RETURN UNIT
+    END IF
+END VALIDATOR
+END CONTRACT

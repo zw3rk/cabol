@@ -1,0 +1,95 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum is a bare key hash (bytes, not a Constr record).
+' unit-id: CU-231-pluto-assembler-examples
+' corpus-row: CC-0231
+' source-repo: Plutonomicon/pluto
+' source-commit: e0b3263702329be09a636a16b64251b15f5e1590
+' source-path: examples/contracts/sample/validator.pluto
+' source-sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w6-cu-0231-adabasic
+' reviewer: queued
+
+' The Plutonomicon/pluto assembler's sample validator (loaded as the
+' on-chain script by Sample/Validator/Pluto.hs:12). It is written in
+' raw low-level UPLC-authoring style: the file hand-rolls its own
+' fixpoint combinator (validator.pluto:2), composition (:3), trace
+' wrappers (:6-8), list utilities (:11-15 and atIndex :17-26), a
+' hasElem membership scan (:28-36), and pair/product accessors
+' (:39-40, :45-47) in order to unpack the script context positionally:
+' txInfo = field 0 of ctx (:53), signatories = field 7 of txInfo (:55).
+'
+' The policy is one leg (validator.pluto:50-62): of the three on-chain
+' arguments, the first -- the datum slot -- is the beneficiary's
+' PubKeyHash; the validator accepts iff that key appears in the
+' transaction's signatory list, and otherwise traces "beneficiary's
+' sig missing" (:58) and errors (:60). The repo's Haskell twin pins
+' the ABI: mkValidator decodes argument 1 to pkh
+' (Sample/Validator/Haskell.hs:24), ignores the redeemer (:25), and
+' checks scriptContextTxInfo ctx `txSignedBy` pkh (:27) before the
+' else branch errors (:29).
+'
+' Rendering: Ctx.Signers is the locked surface's target-declared
+' projection of TxInfo.signatories (LD-A3), so it replaces the
+' positional ctx unpacking and the hand-rolled hasElem scan alike;
+' typed IN membership is the sanctioned spelling (ABA-15). The
+' extensional membership relation is unchanged -- the runtime
+' validates the complete signatory list before membership evaluates
+' (LD-A3), so the source's short-circuiting scan admits the same set.
+'
+' Datum gap: the source datum is the bare beneficiary PubKeyHash
+' (Offchain.hs:47 "Datum $ PlutusTx.toBuiltinData beneficiary";
+' decoded at Haskell.hs:24). The r29 record carried the key in the
+' one-field record BeneficiaryDatum; that relocation is WITHDRAWN in
+' r30 (see the net-relation note below). A factory-PARAMETER rewrite
+' is not available either: the source strictly decodes its unit
+' redeemer, which a datum/redeemer-blind parameter template would
+' accept (class (c)).
+'
+' Redeemer: ignored unit in the source (Haskell.hs:25; the grab
+' endpoint applies Redeemer () at Offchain.hs:61), so no CASE is
+' spelled (CU-148 precedent: the unit redeemer needs no CASE).
+'
+' Trace: the source's trace plumbing -- traceIfFalse
+' "beneficiary's sig missing" (validator.pluto:58) -- is debug
+' annotation wrapped around the policy boolean, not on-chain policy
+' (CU-204 trace disposition); the on-chain failure is the failed
+' REQUIRE, and the source's message is quoted in the policy comment.
+'
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r29 one-field relocation is
+' withdrawn: it decoded Constr 0 datums the source rejects and
+' rejected every bare-pkh datum the source accepts. The give/grab
+' endpoints (Offchain.hs:42-90) are wallet/PAB client code with no
+' on-chain locked-surface counterpart; not translated.
+
+CONTRACT FamilyPlutoSignerCheck
+TARGET PlutusV3
+USES BeneficiaryDatumV1
+
+' Schema note: USES BeneficiaryDatumV1 is kept for the datum census;
+' no DIM resolves through it since the deficit is the bare-bytes
+' datum shape, not the module.
+
+VALIDATOR Spend
+    SPENDING CONTEXT Ctx
+    ' The on-chain datum is the bare beneficiary key hash
+    ' (Offchain.hs:47; Haskell.hs:24): bytes, not a Constr record.
+    ' The locked DIM decodes only tag-0 Constr records through USES
+    ' modules; a bare-bytes DIM (probe ABA-03-bare-datum.abas) has no checked lowering and is
+    ' refused with [ABAS-E2279] at the line below. Do not "fix" this
+    ' by re-adding the one-field DIM: that decodes Constr 0 datums
+    ' the source rejects and rejects every bare-pkh datum the source
+    ' accepts (lane 99 r29 B3).
+    DIM Beneficiary AS ByteString = Ctx.Datum
+
+    ' Only the holder of the beneficiary key may spend; the source
+    ' fails with "beneficiary's sig missing" otherwise
+    ' (validator.pluto:58). Unreached (the DIM above refuses).
+    REQUIRE Beneficiary IN Ctx.Signers
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

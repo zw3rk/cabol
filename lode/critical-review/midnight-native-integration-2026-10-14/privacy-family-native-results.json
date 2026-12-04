@@ -1,0 +1,198 @@
+{
+  "format": "cabol-midnight-privacy-family-native-validation",
+  "version": 1,
+  "candidate": "18901db67f047f5a8cea9d7062ada6b225325a46",
+  "proofServer": {
+    "observedVersion": "8.1.0",
+    "profileVersion": "8.0.3",
+    "qualification": "local-compatibility-probe",
+    "profileVersionQualified": false
+  },
+  "languages": [
+    {
+      "frontend": "cabol",
+      "source": "examples/midnight/privacy_bulletin_board.cabol",
+      "sourceSha256": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+      "sourceChecked": true,
+      "packageDigest": "d6cec33638fb4d1701bb4a20c11179bf8842bea05ffb6f9f9cfce7c572258f11",
+      "proof": {
+        "proofVerified": true,
+        "proofCount": 2,
+        "scenarioCount": 1,
+        "packageDigest": "d6cec33638fb4d1701bb4a20c11179bf8842bea05ffb6f9f9cfce7c572258f11",
+        "networkId": "preprod"
+      },
+      "sdk": {
+        "format": "cabol-midnight-privacy-sdk-cycle",
+        "outcomes": [
+          "vacant-clear-refused",
+          "post-accepted",
+          "duplicate-post-refused",
+          "wrong-author-clear-refused",
+          "owner-clear-accepted"
+        ],
+        "counts": {
+          "witnessCalls": 3,
+          "acceptedCalls": 2,
+          "refusedCalls": 3
+        },
+        "network": {
+          "profile": "preprod",
+          "sdk": "preprod"
+        },
+        "proofVerified": false,
+        "chainSubmitted": false
+      }
+    },
+    {
+      "frontend": "adabasic",
+      "source": "test/midnight_family/fixtures/privacy_bulletin_board.abas",
+      "sourceSha256": "f9fabb64e03657a50f4dcd8e480a827b7e8b48b4e1d8c71ba5fd14743454a308",
+      "sourceChecked": true,
+      "packageDigest": "ce03675158577b76f9208eec6b5b3ee17930e5adda15cf912690c9c09318786e",
+      "proof": {
+        "proofVerified": true,
+        "proofCount": 2,
+        "scenarioCount": 1,
+        "packageDigest": "ce03675158577b76f9208eec6b5b3ee17930e5adda15cf912690c9c09318786e",
+        "networkId": "preprod"
+      },
+      "sdk": {
+        "format": "cabol-midnight-privacy-sdk-cycle",
+        "outcomes": [
+          "vacant-clear-refused",
+          "post-accepted",
+          "duplicate-post-refused",
+          "wrong-author-clear-refused",
+          "owner-clear-accepted"
+        ],
+        "counts": {
+          "witnessCalls": 3,
+          "acceptedCalls": 2,
+          "refusedCalls": 3
+        },
+        "network": {
+          "profile": "preprod",
+          "sdk": "preprod"
+        },
+        "proofVerified": false,
+        "chainSubmitted": false
+      }
+    },
+    {
+      "frontend": "pascard",
+      "source": "test/midnight_family/fixtures/privacy_bulletin_board.pas",
+      "sourceSha256": "757b241487780adab9781bdd4db77bd1f5f8508d90cf91430dbb124189d666e9",
+      "sourceChecked": true,
+      "packageDigest": "0e08ccc9c42a8aed20b155acf43a12c2eff1e7f339b5074da3a6ee1d841646c1",
+      "proof": {
+        "proofVerified": true,
+        "proofCount": 2,
+        "scenarioCount": 1,
+        "packageDigest": "0e08ccc9c42a8aed20b155acf43a12c2eff1e7f339b5074da3a6ee1d841646c1",
+        "networkId": "preprod"
+      },
+      "sdk": {
+        "format": "cabol-midnight-privacy-sdk-cycle",
+        "outcomes": [
+          "vacant-clear-refused",
+          "post-accepted",
+          "duplicate-post-refused",
+          "wrong-author-clear-refused",
+          "owner-clear-accepted"
+        ],
+        "counts": {
+          "witnessCalls": 3,
+          "acceptedCalls": 2,
+          "refusedCalls": 3
+        },
+        "network": {
+          "profile": "preprod",
+          "sdk": "preprod"
+        },
+        "proofVerified": false,
+        "chainSubmitted": false
+      }
+    },
+    {
+      "frontend": "karda",
+      "source": "test/midnight_family/fixtures/privacy_bulletin_board.karda",
+      "sourceSha256": "cd987b8d1e6ebe18813085be1fcc5b4edd544ed097d89a650e0f07e15807b6e0",
+      "sourceChecked": true,
+      "packageDigest": "e6b8f40f32834aeebf7121eb4aa445f1ef0947c3471321f438b1321a18149b8c",
+      "proof": {
+        "proofVerified": true,
+        "proofCount": 2,
+        "scenarioCount": 1,
+        "packageDigest": "e6b8f40f32834aeebf7121eb4aa445f1ef0947c3471321f438b1321a18149b8c",
+        "networkId": "preprod"
+      },
+      "sdk": {
+        "format": "cabol-midnight-privacy-sdk-cycle",
+        "outcomes": [
+          "vacant-clear-refused",
+          "post-accepted",
+          "duplicate-post-refused",
+          "wrong-author-clear-refused",
+          "owner-clear-accepted"
+        ],
+        "counts": {
+          "witnessCalls": 3,
+          "acceptedCalls": 2,
+          "refusedCalls": 3
+        },
+        "network": {
+          "profile": "preprod",
+          "sdk": "preprod"
+        },
+        "proofVerified": false,
+        "chainSubmitted": false
+      }
+    },
+    {
+      "frontend": "cardalog",
+      "source": "test/midnight_family/fixtures/privacy_bulletin_board.clog",
+      "sourceSha256": "ecf230dedeb76d66336cdc8bb09795b295a597304121f4ca53c4e6220b573908",
+      "sourceChecked": true,
+      "packageDigest": "84af008444f8b3918f67d6fab87017b6145f86836fcb8b0b2b4c0cac6373cc52",
+      "proof": {
+        "proofVerified": true,
+        "proofCount": 2,
+        "scenarioCount": 1,
+        "packageDigest": "84af008444f8b3918f67d6fab87017b6145f86836fcb8b0b2b4c0cac6373cc52",
+        "networkId": "preprod"
+      },
+      "sdk": {
+        "format": "cabol-midnight-privacy-sdk-cycle",
+        "outcomes": [
+          "vacant-clear-refused",
+          "post-accepted",
+          "duplicate-post-refused",
+          "wrong-author-clear-refused",
+          "owner-clear-accepted"
+        ],
+        "counts": {
+          "witnessCalls": 3,
+          "acceptedCalls": 2,
+          "refusedCalls": 3
+        },
+        "network": {
+          "profile": "preprod",
+          "sdk": "preprod"
+        },
+        "proofVerified": false,
+        "chainSubmitted": false
+      }
+    }
+  ],
+  "limits": {
+    "chainSubmission": "not-requested",
+    "privacyMapProductAdmission": "not-claimed",
+    "privateStateAndWitnessValues": "kept outside the public report"
+  },
+  "validationBatches": {
+    "cabol": "successful CABOL leg of preceding batch",
+    "family": "four-privacy-family-results.json",
+    "reuseReason": "subsequent SDK helper change only corrected Boolean snapshot kind; CABOL status is Uint"
+  }
+}

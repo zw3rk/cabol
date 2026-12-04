@@ -1,0 +1,16 @@
+292d3d89faa6cda32097943f6ee39e7049fc93ea5bba7a6934b27307bf08d1e7  examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/CU-055-cardano-options.cabol
+43c373fa99345b9022dbb270f3e0d43e35a42e7b32c9b22110c5ff3dfcea3d14  examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/SOURCE.md
+b2d495fdbe9d8667cbf773b4f477b1bf0737829e030e7651e5f110d388c0411a  examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/LIMITATIONS.md
+ef00293e62b303a8018385c1e6bf81edf9345e42ebc2a7ae1e9639b7b8a1a5d5  examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/VERIFICATION.md
+0b8be87670b2eb40b15b2ab7f2fae7c809502e82a193c4443239598e906867ab  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/fallen-icarus/cardano-options/b69127fd6db0/aiken/validators/cardano-options.ak
+89462644c302fd63dfa1331b488192384f753e545ce0c21f6a7a181530ac62eb  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/fallen-icarus/cardano-options/b69127fd6db0/aiken/lib/cardano-options/data/datums.ak
+496722161c54ece883d89f0235c8ac7dbb73f112d9cf33757a0eaa721e0a0851  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/fallen-icarus/cardano-options/b69127fd6db0/aiken/lib/cardano-options/data/redeemers.ak
+cdb29642cc2379364b16b778d9cc284990a3cb5e32cf0bf131424307d1dfb2f5  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/fallen-icarus/cardano-options/b69127fd6db0/aiken/lib/cardano-options/utils.ak
+90317e5dd3adf68cd5cd4a04029afb68d83021fcc10b24569c6b128fabd8f8de  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/fallen-icarus/cardano-options/b69127fd6db0/aiken/lib/cardano-options/data/core.ak
+aaaab1fe2acd441767922f169350c9b51143e072df85afbea10a40716f75edb8  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/fallen-icarus/cardano-options/b69127fd6db0/aiken/lib/cardano-options/proposal_validation.ak
+90c782ee24f1e64e6294110378a704532683859881b02c838ab17a29751dae0a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/fallen-icarus/cardano-options/b69127fd6db0/aiken/lib/cardano-options/purchase_execute_or_close_expired_validation.ak
+9a8522423b07d51dd27237fedd3ed2fc4464590a72a532ec64914eda75966949  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/fallen-icarus/cardano-options/b69127fd6db0/aiken/lib/cardano-options/address_update_validation.ak
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md

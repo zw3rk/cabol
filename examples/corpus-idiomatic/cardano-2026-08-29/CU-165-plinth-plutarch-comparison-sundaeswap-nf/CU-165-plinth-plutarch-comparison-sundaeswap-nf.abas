@@ -1,0 +1,188 @@
+' RECORDED GAP (lane 99 r24): settings/treasury multisig + continuation-output/datum/value envelope unspellable (Settings.hs:198-288); the surface refuses the projection below.
+' unit-id: CU-165-plinth-plutarch-comparison-sundaeswap-nf
+' corpus-row: CC-0165
+' source-repo: https://github.com/seungheonoh/plinth-plutarch-comparison
+' source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+' source-path: src/Settings/Contracts/Settings.hs
+' source-sha256: b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34
+' license: BSD-3-Clause
+' purpose: spending/minting (dual-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0165-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 160 (`DIM SettingsInputs AS Integer = Ctx.Inputs`);
+' the settings/treasury multisig and continuation-output/datum/value legs
+' named there are unspellable per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' The SundaeSwap-style protocol settings contract of the
+' seungheonoh/plinth-plutarch-comparison repo (the Plutarch side of
+' the Plinth-vs-Plutarch comparison; the same-commit Plinth twin is
+' SettingsPlinth.hs). The row's NFT/minting subject is the settings
+' bootstrap token this contract's minting arm mints exactly once.
+' The single entry point mkSettingsValidator (:408-422) takes one
+' script parameter, bootUtxo :: PTxOutRef (:408-409), and dispatches
+' on the script info: the spending arm (:412-418) requires the spent
+' script datum to be present (PDNothing -> perror, :418), decodes it
+' as PSettingsDatum and the context redeemer as PSettingsRedeemer,
+' and runs psettingsValidator (:294-323); the minting arm
+' (:419-421) runs psettingsMintValidator (:382-402) with the policy
+' id the script info itself reports; every other purpose errors
+' (:422). The datum and redeemer types live in the same-commit
+' sibling module Settings/Types/SettingsState.hs: SettingsDatum is a
+' twelve-field record (settings, metadata and treasury admins as
+' MultisigScript, treasury address, treasury allowance pair,
+' authorized scoopers, authorized staking keys, four fees,
+' extensions; :181-194, Plinth mirror :52-65), MultisigScript is the
+' seven-constructor recursive sum Signature | AllOf | AnyOf |
+' AtLeast | Before | After | ScriptWit (:145-170, indices 0-6 at
+' :37-46), and SettingsRedeemer is SettingsAdminUpdate |
+' TreasuryAdminUpdate (:208-213).
+'
+' The spending envelope psettingsValidator (:294-323) locates the
+' script's own input by its output reference (pfindOwnInput
+' :135-150), reads the resolved output's address and value
+' (:299-302), takes the FIRST transaction output as the continuation
+' (plistHeadOutput :174-179, applied :304) with its address, value
+' and inline datum (pgetOutputDatum :152-158, erroring when the
+' datum is not inline), and then requires (:311-315): the
+' continuation output at the same address (:312), the value
+' unchanged outside the lovelace column (pvalueWithoutLovelace
+' :160-171, compared :308), an empty mint (pvalueIsZero :181-184,
+' :309-310), and the redeemer's arm below.
+'
+' The two update legs:
+' - SettingsAdminUpdate (pcheckSettingsAdminUpdate :198-225): the
+'   input datum's settingsAdmin MultisigScript must be satisfied
+'   (pmultisigSatisfied :80-129) against the transaction's
+'   signatories, validity range and withdrawals (:215-218), and the
+'   output datum must keep authorizedStakingKeys, treasuryAddress
+'   and treasuryAllowance equal (:219-221). The settings admin may
+'   thus rewrite the remaining datum fields, including the admins.
+' - TreasuryAdminUpdate (pcheckTreasuryAdminUpdate :231-288): the
+'   treasuryAdmin multisig must be satisfied (:269), and the output
+'   datum must keep settingsAdmin, metadataAdmin, treasuryAdmin,
+'   authorizedScoopers, baseFee, simpleFee, strategyFee,
+'   poolCreationFee and extensions equal (:270-278) - leaving the
+'   treasury address, allowance and staking keys as the fields a
+'   treasury update may change.
+'
+' Multisig satisfaction (pmultisigSatisfied :80-129), evaluated
+' recursively over the datum's script tree with the list helpers
+' plistElem/plistAll/plistAny/plistCount/ppairsHasKey (:37-78):
+' Signature - key-hash membership among the signatories (:91-92);
+' AllOf / AnyOf - recursive conjunction / disjunction over the
+' sub-scripts (:93-100); AtLeast n - at least n sub-scripts
+' satisfied (:101-106); Before t - a finite validity upper bound at
+' or before t, strictly before when the bound is open (:107-116);
+' After t - a finite validity lower bound at or after t, strictly
+' after when open (:117-126); ScriptWit h - a withdrawal whose
+' credential is the script credential h (:127-129).
+'
+' The minting arm psettingsMintValidator (:382-402) requires
+' (:399-402): a mint of exactly one token - the mint map's single
+' currency entry equal to the own policy id, carrying a single
+' token entry named "settings" of quantity 1 (pmintsExactlyOneToken
+' :329-358; the token name literal :387); some input spending the
+' bootUtxo parameter (:389-396); and some output paying to a script
+' credential equal to the own policy id while carrying an inline
+' datum (pfindSettingsOutput :360-380, payload unused :372). This
+' is the one-shot bootstrap that threads the settings NFT.
+'
+' MINTING CONTEXT shells spell on this surface (probe ABA-20-minting-own.abas), but the owed mint legs exceed those pins, so
+' the artifact is built as spending and the whole minting half is a
+' recorded capability gap, not a rewrite; this validator is not
+' deployable as the minting policy's replacement (CU-052, CU-113,
+' CU-142, CU-150, CU-062 precedent). Nothing of the spending policy
+' is expressible either. The envelope needs input lookup by output
+' reference, the outputs list and its head, output inline datums,
+' address equality, value comparison modulo lovelace and the mint
+' field - no context projection beyond Ctx.Signers and
+' Ctx.ValidityStart exists (ABA-08) and no value, address or mint
+' predicate is sanctioned (ABA-20). Both update legs conjunct the
+' multisig satisfaction with unchanged-field equalities against the
+' OUTPUT datum; that datum is unreachable (ABA-08), so no conjunct
+' of either leg is checkable, and rendering the signer conjunct
+' alone would authorize unverified admin rewrites - each leg fails
+' closed (ABA-22 rung b). The multisig evaluation itself needs
+' recursion over the datum's MultisigScript sum (ABA-13),
+' constructor dispatch over datum values beyond the bare SELECT
+' CASE REDEEMER labels (ABA-20), withdrawal inspection (ABA-08),
+' and the validity upper bound / full validity interval (LD-A3
+' names it without a locked spelling; ABA-20); only the Signature
+' leg maps to the ABA-15 membership idiom, and its key hash is
+' unobservable inside the sum. The Before/After inclusive flag
+' rides on the transaction's interval bounds, so no ABA-21 helper
+' mapping is spelled.
+'
+' The script parameter bootUtxo (:408-409) is recorded, not
+' relocated: there is no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas; no decoded datum
+' position to receive it (no USES/DIM below), no sanctioned
+' constant-literal spelling (ABA-16, FAM-2), and its only consumer
+' sits in the minting arm unrendered beyond MINTING CONTEXT inspection (ABA-20-minting-own.abas) (CU-161, CU-150, CU-062
+' precedent). No USES module and no DIM: the spending datum type is
+' real but lives in the same-commit sibling module, no schema
+' module resolves at this campaign base, and since every leg below
+' is an unshipped REJECT record (record only) nothing reads the datum
+' as a typed record; the source's missing-datum error (PDNothing ->
+' perror, :418) has no checker to reach it (the file is refused at the (probe ABA-03-bare-datum.abas)
+' DIM; CU-062, CU-142, CU-150 precedent). The CASE labels below are the source's own redeemer
+' constructor names in LD-A4's bare SELECT CASE shape (ABA-12,
+' CU-052 posture); the source's match over PSettingsRedeemer is
+' total, and the explicit CASE ELSE records that totality (LD-A4).
+'
+' Net acceptance relation vs the source (intended record; nothing ships --
+' see the lane-99-r27 note above; minting half unexercised on this surface,
+' different purpose). The source accepts a spending invocation when the
+' envelope holds - the first output sits at the script's own
+' address, the value is unchanged outside the lovelace column, the
+' mint is empty - and the redeemer's admin multisig is satisfied by
+' signatures, validity range and withdrawals with the owed fields
+' unchanged; or a minting invocation that bootstraps exactly one
+' "settings" token from bootUtxo into a settings-script output.
+
+CONTRACT FamilySettings
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (SettingsRedeemer: SettingsAdminUpdate = Constr 0,
+' TreasuryAdminUpdate = Constr 1, DeriveAsDataStruct declaration
+' order). Arm bodies unchanged.
+TYPE SettingsAdminUpdate AS CONSTR 0 ()
+TYPE TreasuryAdminUpdate AS CONSTR 1 ()
+
+VALIDATOR Settings
+    SPENDING CONTEXT Ctx
+    DIM SettingsInputs AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE SettingsAdminUpdate
+            ' The settings-admin multisig must be satisfied by this
+            ' transaction's signatures, validity range and
+            ' withdrawals, and the continuation output must keep the
+            ' authorized staking keys, treasury address and treasury
+            ' allowance unchanged (:198-225). Multisig evaluation,
+            ' output-datum access and the value envelope are all
+            ' unspellable here (see the provenance notes), and an
+            ' unverified admin update must not accept (ABA-22).
+            REJECT "settings admin update cannot be verified"
+        CASE TreasuryAdminUpdate
+            ' The treasury-admin multisig must be satisfied, and the
+            ' continuation output must keep both admins, the metadata
+            ' admin, the scoopers, the four fees and the extensions
+            ' unchanged (:231-288); none of it is expressible (see
+            ' the provenance notes), and an unverified treasury
+            ' update must not accept (ABA-22).
+            REJECT "treasury admin update cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source: its match over
+            ' PSettingsRedeemer is total (SettingsState.hs:208-213);
+            ' kept for explicit totality (LD-A4, ABA-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

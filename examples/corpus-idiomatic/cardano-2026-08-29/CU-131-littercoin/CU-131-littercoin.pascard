@@ -1,0 +1,122 @@
+(**
+   unit-id: CU-131-littercoin
+   corpus-row: CC-0131
+   source-repo: lley154/littercoin
+   source-commit: 1e5a9a71d27d493292766601f76a2118124a4fac
+   source-path: src/lcValidator.hl
+   source-sha256: 85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0131-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Littercoin reward-pool spending validator (lley154/littercoin, Helios
+   lcValidator.hl, declared "spending validator" at :1) under the locked
+   PasCard surface, route-register shell 2 of style-guide PAS-17
+   (params-before-purpose with const + record + case; CU-021/CU-035/CU-210
+   shape). The source dispatches a three-constructor redeemer — AddAda=0,
+   Mint=1, Burn{pkhBA, tnBA}=2 (lcValidator.hl:12-19); the constructor
+   order is the wire ABI and is preserved exactly (PAS-18), while the Burn
+   payload — the merchant key hash and merchant token name — has no
+   surface form (PAS-15(3); PAS-13 forbids constructor payload binding),
+   so merchant selection is dropped as a recorded capability gap.
+
+   Every source policy leg is evaluated against the single continuing
+   output locked at the validator address (tx.outputs_locked_by(vHash)
+   with length == 1 and an inline-datum decode, lcValidator.hl:62-87,
+   90-115, 118-156) and against transaction value equality and integer
+   arithmetic, none of which this surface can express (no output scan
+   PAS-15(6); no Option match PAS-15(8); no Value operations PAS-15(12);
+   no arithmetic operators PAS-15(11); no minted-value comparison). The
+   dropped legs, by source line: the locked-value equalities
+   tx.value_locked_by(vHash) == ttVal + adaVal (LCV1 :79, LCV7 :106,
+   LCV20 :152); the minted-value equalities (LCV3 :81, LCV8 :107, LCV16
+   :148, with lcBurnVal = lcAssetClass x lcDatumAmt * (-1) at :125); the
+   datum-delta arithmetic and floors (LCV2 :80, LCV6 :105, LCV10 :109,
+   LCV13 :145, LCV14 :146, LCV15 :147), including the ada/lc ratio
+   get_ratio (:7-9) consumed at :126-127; and the merchant legs
+   (outputs_sent_to(merchPkh) length >= 2 at :130,149, merchant output
+   value equalities LCV18 :150, LCV19 :151). Constants without a surface
+   carrier are dropped: minAda 2,000,000 lovelace (:21-22) and the four
+   28-byte policy hashes TT_MPH (:25), LC_MPH (:34), REWARDS_MPH (:42),
+   MERCHANT_MPH (:50) with the "Thread Token Littercoin", "Littercoin",
+   "Donation Rewards Littercoin" token-name byte strings (:27-47) — no
+   PolicyId/AssetClass/ByteArray const forms exist on this surface
+   (CU-035 precedent). The trace labels LCV1-LCV23 are dropped (no trace
+   form; a failed require aborts silently).
+
+   Expressed: the owner signature leg — tx.is_signed_by(ownerPkh) on Mint
+   (LCV9 :108) and Burn (LCV21 :153) — via the typed 56-hex const below,
+   a real source value (OWNER_PKH :54), not a placeholder. The datum
+   record keeps the source field order (adaAmount, lcAmount, :3-10) but
+   is unread in policy: every datum-consuming leg is one of the dropped
+   gaps, so the record documents the datum wire ABI only. AddAda has no
+   expressible leg at all and takes the documented fail-open bare accept —
+   a recorded deviation, not a silence (PAS-19; CU-005 dead-branch
+   precedent): the source demands the donation-rewards mint and the
+   locked thread-token + ada value there, and this artifact does not.
+
+   Net acceptance relation against the source (PAS-19): strictly weaker
+   on every branch — AddAda accepts unconditionally where the source
+   demands the single-continuing-output inline-datum gate, the locked
+   thread-token + ada equality, the 2-ada delta floor, and the exact
+   donation-rewards mint; Mint and Burn reduce to the owner signature
+   alone, losing the ada-unchanged, mint-quantity-range, burn-value,
+   merchant-payment, and continuing-output legs. No constraint is added
+   anywhere, so no branch is stronger than the source. Review sets the
+   posture.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-131.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-131.prefail (gap proof vs the current compiling form) and
+    CU-131.json (refusal, CLAIM-VERIFIED).
+*)
+program Littercoin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  LittercoinDatum = record
+    adaAmount: Integer;
+    lcAmount: Integer;
+  end;
+
+const
+  owner: PaymentKeyHash =
+    PaymentKeyHash('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: LittercoinDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as LittercoinDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(AddAdaLocksThreadTokenAndMintsRewards(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, owner));
+      require(MintPreservesLockedAdaValue(ctx.TxInfo, D.lcAmount));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, owner));
+      require(BurnPaysMerchantAndPreservesValue(ctx.TxInfo, D.lcAmount));
+      accept;
+  end;
+end.

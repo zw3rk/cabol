@@ -1,0 +1,125 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CTF-07-MULTISIG-TREASURY-V2-TOKEN-ESCAPE-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * 07_multisig_treasury_v2/validators/multisig.ak.
+      *
+      * The v2 multisig protects its datum with a validation token, but
+      * the Use branch only checks that the token is present in the
+      * consumed multisig input. It does not force the token to be
+      * burned, nor does it ensure the token remains locked under a
+      * validated multisig continuation. An attacker can spend a valid
+      * one-signer multisig UTxO against a fake one-owner treasury and
+      * pay the validation token to an attacker address. That escaped
+      * token can later be attached to a forged multisig datum.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT MULTISIG-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37".
+           SELECT TREASURY-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "12345612345612345612345612345612345612345612345612345612".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-MULTISIG-INPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-MULTISIG-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-TREASURY-INPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-INPUT-TOKEN      PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       77 WS-ESCAPED-TOKEN    PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 MULTISIG-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+          10 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 1 TIMES.
+          10 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+          10 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+          10 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+      *
+       05 MULTISIG-REDEEMER.
+          10 VALIDATION-POLICY-ID  PIC X(56) USAGE POLICY-ID.
+          10 VALIDATION-TOKEN-NAME PIC X(56) USAGE ASSET-NAME.
+          10 ATTACKER-PKH          PIC X(28) USAGE PKH.
+          10 ATTACKER-ADDRESS      USAGE DATA.
+       05 SCRIPT-INFO.
+
+       10 MULTISIG-DATUM.
+          15 RELEASE-VALUE       PIC S9(18) USAGE LOVELACE.
+          15 BENEFICIARY-ADDRESS USAGE DATA.
+          15 REQUIRED-SIGNERS    USAGE DATA.
+          15 SIGNED-USERS        USAGE DATA.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM VALIDATION-TOKEN-CAN-ESCAPE-MULTISIG.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF TRANSACTION SIGNED BY ATTACKER-PKH OF MULTISIG-REDEEMER
+             AND INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+                CONTAINING ASSET VALIDATION-POLICY-ID OF MULTISIG-REDEEMER
+                                 VALIDATION-TOKEN-NAME OF MULTISIG-REDEEMER
+                TOTAL-QUANTITY 1
+             AND INPUTS AT SCRIPT-HASH TREASURY-SCRIPT COUNT 1
+             AND OUTPUTS AT SCRIPT-HASH MULTISIG-SCRIPT COUNT 0
+             AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF MULTISIG-REDEEMER
+                CONTAINING ASSET VALIDATION-POLICY-ID OF MULTISIG-REDEEMER
+                                 VALIDATION-TOKEN-NAME OF MULTISIG-REDEEMER
+                TOTAL-QUANTITY 1
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-inputs-at-script"
+                USING MULTISIG-SCRIPT
+                RETURNING WS-MULTISIG-INPUTS.
+           IF WS-MULTISIG-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one multisig input"
+           END-IF.
+
+           CALL "count-tx-inputs-at-script"
+                USING TREASURY-SCRIPT
+                RETURNING WS-TREASURY-INPUTS.
+           IF WS-TREASURY-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one treasury input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING MULTISIG-SCRIPT
+                RETURNING WS-MULTISIG-OUTPUTS.
+           IF WS-MULTISIG-OUTPUTS IS NOT EQUAL TO 0
+              REJECT BECAUSE "unexpected multisig continuation"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING MULTISIG-SCRIPT
+                      VALIDATION-POLICY-ID
+                      VALIDATION-TOKEN-NAME
+                RETURNING WS-INPUT-TOKEN.
+           IF WS-INPUT-TOKEN IS NOT EQUAL TO 1
+              REJECT BECAUSE "validation token missing from multisig input"
+           END-IF.
+
+           CALL "sum-output-value-at-address"
+                USING ATTACKER-ADDRESS
+                      VALIDATION-POLICY-ID
+                      VALIDATION-TOKEN-NAME
+                RETURNING WS-ESCAPED-TOKEN.
+           IF WS-ESCAPED-TOKEN IS NOT EQUAL TO 1
+              REJECT BECAUSE "validation token did not escape"
+           END-IF.
+
+           VALIDATE SIGNATURE OF ATTACKER-PKH.
+
+           ACCEPT.
+
+       END CONTRACT CTF-07-MULTISIG-TREASURY-V2-TOKEN-ESCAPE-DEFECT.

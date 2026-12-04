@@ -1,0 +1,100 @@
+[
+  {
+    "unit_id": "CU-001-cardano-foundation-template-anonymous-da",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: the artifact is a deliberate comment-only gap recording (KRD-17 no-export posture), so its significant source is EMPTY — no list operand exists anywhere in it and the R4 list-traversal class is not what refuses it. No route owns a code-less file; the vector-legs fallback scans zero non-comment lines and refuses fail-closed KARD-E2400 'karda vector: empty' (single producer src/karda/surface.ml:447, lines=[]). Actual blocking form: whole-policy inexpressibility — the commit half needs a minting combinator (absent; KRD-15(2)), mint/output views and inline-datum inspection, the reveal half needs blake2b_256, byte concatenation and redeemer access, none sanctioned. Unblocking stage: R3 purposes, plus a queued controller decision for hash/crypto primitives. Refusal is the correct posture under KRD-22's no-export law (records the gap, does not check green).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-051-encoins-core-aiken",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-051-encoins-core-aiken/CU-051-encoins-core-aiken.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 'karda vector: empty' at route selection (src/karda/surface.ml:447), not by R4 list-traversal. Actual blocking form: both endpoints wholly inexpressible — the mint endpoint's seven conditions need mint inspection, Value algebra and ed25519/sha2_256 crypto; the spend endpoint's datum is the source's Void (no attested constrType spelling) and its sole check needs the TxInfo redeemers view and ScriptPurpose construction. Unblocking stage: R3 purposes plus a queued controller decision (crypto + Value algebra).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-053-cip-113-programmable-tokens-platform",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: minting purpose with no combinator to host any leg (KRD-15(2)); the manager-signature leg is exactly the sanctioned membership form, but it is reachable only inside a combinator-verified policy and no minting combinator exists; node-list traversal, byte-array comparison and inline-datum extraction are additionally unsanctioned. Unblocking stage: R3 purposes (unblocks hosting the membership leg); the traversal legs then await the R4 census class.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-086-parameter-validation",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only library-row recording (the source is a pattern LIBRARY declaring no validator, no datum, no entry) — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: no library-entry form exists on the locked surface (the frozen extension list has no combinator under which library machinery registers), and the wrapper family needs generic record types, function-valued parameters, blake2b_224 and expect-failure; the apply family needs byte-array construction/concatenation and byte literals (KRD-12). Unblocking stage: queued controller decision (library-row entry form; byte-literal spelling decision).",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-095-mesh-nft-minting-machine",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: minting purpose with no combinator (KRD-15(2)); every leg needs unsanctioned views/forms — the tx mint view, input scan by carried policy, another input's inline datum, byte concatenation and int-to-bytes (KRD-12/KRD-15(1)), and in-policy redeemer dispatch (KRD-15(4)). Unblocking stage: R3 purposes; the traversal views then await the R4 census class.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-104-opshin-example-lp-minting-policy",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: minting purpose with no combinator (KRD-15(2)); the three legs need the mint view keyed by the own policy, token-name enumeration over it, input traversal with resolved-output value access, and a parameter-keyed two-level lookup — none sanctioned. Unblocking stage: R3 purposes; the traversal legs then await the R4 census class.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-108-opshin-example-nft-minting-policy",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: minting purpose with no combinator (KRD-15(2)); the legs need the tx mint view, per-input out_ref access, script-purpose/own-policy-hash discrimination, redeemer access, TxOutRef equality and byte-array construction/concatenation (KRD-12). Unblocking stage: R3 purposes.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-113-opshin-example-wrapped-token",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: dual-purpose (minting+spending) endpoint logic — purpose discrimination beyond spending, own-policy-hash and own-address derivation, input/output traversal by out_ref and address, the tx mint view, inline-datum inspection, byte concatenation, and datum-less spending (unattested, KRD-15(3)) are all unsanctioned; a spendingValidator composition would swap the purpose and fabricate a datum. Unblocking stage: R3 purposes; the count legs then await the R4 census class.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-129-muesliswap-myield-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: minting purpose with no combinator (KRD-15(2)); the MINT-SHAPE gate (every other leg stands on it) needs the mint value's whole-map census under the own symbol; the SIGNER membership leg is the sanctioned form but its subject — the 28-byte owner key hash — has no literal spelling (KRD-12 open decision) and no datum relocation target. Sharpening: the header's deadline-leg premise 'no upper-bound view' is superseded by KRD-41's tx[`validity;`to] (T-K, 2026-10-03; verified exit 0 in this worktree), but the fence stays unreachable without a hosting entry. Unblocking stage: R3 purposes plus the KRD-12 controller decision.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-137-plutus-apps-use-case-currency",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: minting purpose with no combinator (KRD-15(2)); C0 needs the tx mint view, own-policy hash, Value construction and whole-Value equality; C1 needs input traversal with per-input output-reference access against the parameter (TxId, index) pair. Unblocking stage: R3 purposes; C1 then awaits the R4 census class.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-201-nft-mint",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: minting purpose with no combinator (KRD-15(2)); NFT1 needs the tx.minted view, current-policy hash, Value/AssetClass equality and the empty token-name bytes; NFT2 needs the tx.inputs view with per-input output-id access and TxId/TxOutputId literals (KRD-12). Unblocking stage: R3 purposes; NFT2 then awaits the R4 census class.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-203-nft-multisig",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: minting purpose with no combinator (KRD-15(2)); the TRI-SIGNATURE leg is the sanctioned membership conjunction but its three subjects are build-time-injected 28-byte key hashes with no literal spelling (KRD-12) and no datum relocation target on a minting policy; MINT-SHAPE and FUNDING-UTXO need the mint view and per-input output-id access. Unblocking stage: R3 purposes plus the KRD-12 controller decision.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-227-scalus-starter-hello-cardano",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only KRD-17 gap recording — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: minting purpose with no combinator (KRD-15(2)); the ADMIN-SIGNER membership leg is the sanctioned idiom but its subject is a deployment parameter with no entry or datum module to live in; SINGLE-TOKEN needs the mint view keyed by the own policy and an exactly-one shape match. Sharpening: the header's MINT-DEADLINE premise 'no upper-bound view' is superseded by KRD-41's tx[`validity;`to] (T-K, 2026-10-03; verified exit 0 in this worktree) and the PosixTime 1893456000000 constant is spellable, but both stay inert without a hosting entry. Unblocking stage: R3 purposes.",
+    "provenance": "no artifact change — correct posture"
+  },
+  {
+    "unit_id": "CU-230-scalus-bilinear-accumulators",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.karda",
+    "disposition": "recorded-gap",
+    "note": "vector-empty sharpened: comment-only library-row recording (a crypto LIBRARY object declaring no validator, no datum, no purpose; its sole Boolean producers are bls12_381_finalVerify calls) — zero significant lines, no list operand; refused fail-closed KARD-E2400 at route selection, not by R4 list-traversal. Actual blocking form: no library-entry form exists on the locked surface, and every leg needs unsanctioned machinery — BLS12-381 miller-loop/final-verify/mulMlResult/G2 primitives, positional list indexing (setup !! 0), tuple projection (._1/._2), and fold/recursion over lists. Unblocking stage: queued controller decision (library-row entry form; curve-primitive sanction).",
+    "provenance": "no artifact change — correct posture"
+  }
+]

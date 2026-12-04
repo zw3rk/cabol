@@ -1,0 +1,5 @@
+# FC02 PARTIAL: owner sig only (message check NOT residual-ported)
+# residual_mode: Residual — incomplete policy (W10-D001)
+program FamilyHelloPartial
+require-tx-signed-by owner
+accept

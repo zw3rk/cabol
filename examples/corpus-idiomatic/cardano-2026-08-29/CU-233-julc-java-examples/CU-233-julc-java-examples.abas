@@ -1,0 +1,96 @@
+' unit-id: CU-233-julc-java-examples
+' corpus-row: CC-0233
+' source-repo: bloxbean/julc
+' source-commit: 4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6
+' source-path: julc-playground/src/main/resources/examples/VestingValidator.java
+' source-sha256: 8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w6-cu-0233-adabasic
+' reviewer: queued
+
+' The vesting example of bloxbean/julc's playground (JuLC is
+' bloxbean's Java-to-UPLC compiler). The row pins this one file --
+' sha256-verified by this lane against the campaign record; the
+' examples directory's other resources (MintingPolicy.java,
+' SimpleSpending.java, seven .jrl scripts) are outside the pinned path
+' and not translated. The class carries @SpendingValidator
+' (VestingValidator.java:3), so the boundary is a spending validator;
+' @Entrypoint validate (VestingValidator.java:11-16) takes the three
+' on-chain arguments (datum, redeemer, script context).
+'
+' The policy is one leg: read the transaction info
+' (ContextsLib.getTxInfo, VestingValidator.java:13; the stdlib
+' spelling is ctx.txInfo(), ContextsLib.java:38-41), take the
+' beneficiary key from the datum (:14), and accept iff
+' ContextsLib.signedBy(txInfo, pkh) (:15). The stdlib signedBy
+' (ContextsLib.java:106-118) scans txInfo.signatories() comparing
+' each PubKeyHash.hash() to pkh with Builtins.equalsByteString
+' (:110-116) -- a signatory-membership test whose loop walks the
+' complete list (no early exit).
+'
+' Rendering: Ctx.Signers is the locked surface's declared projection
+' of TxInfo.signatories with type LIST OF PaymentKeyHash (LD-A3), and
+' IN is the ordinary typed membership operator (ABA-15), so
+' signedBy's byte-equality scan is exactly membership of the datum's
+' key in Ctx.Signers; the scan's full-list walk matches the locked
+' runtime's complete-list validation before membership evaluates
+' (LD-A3), so the admitted set is unchanged. getTxInfo is the
+' SPENDING CONTEXT binding itself (CU-231 precedent).
+'
+' Datum: record VestingDatum(PlutusData beneficiary, PlutusData
+' deadline) (VestingValidator.java:5). USES VestingDatumV1 is the
+' campaign datum-module stand-in (fixture pattern; no schema products
+' resolve at this base), shaped to the source record: Beneficiary AS
+' PaymentKeyHash (field 0 -- signedBy consumes it as a key-hash byte
+' string) and Deadline AS PosixTime (field 1 -- the isPastDeadline
+' domain is BigInteger time). This is the same two-field shape the
+' Phase 8 authority describes for VestingDatum (a 28-byte payment-key
+' hash at field 0, an arbitrary-precision integer POSIX time at
+' field 1). The source types both fields as raw PlutusData, so any
+' Data decodes there; under the typed stand-in a datum whose deadline
+' field fails to decode as PosixTime rejects at the DIM (LD-A3)
+' where the source would ignore it -- a carrier-typing deviation,
+' disclosed here rather than silenced.
+'
+' The deadline is absent from the policy legs: validate never reads it,
+' and the helper isPastDeadline(currentTime, deadline) =
+' currentTime > deadline (VestingValidator.java:7-9) is dead code --
+' compiled but never called from the entry point. The artifact adds
+' no deadline REQUIRE (that would invent a policy leg and strengthen
+' the source); since no policy time fence exists, no ABA-21 boundary
+' reading is chosen -- the helper's > belongs to dead code, not to
+' the acceptance relation.
+'
+' Redeemer: ignored parameter (VestingValidator.java:12), so no
+' SELECT CASE is spelled (CU-231/CU-232 precedent, following CU-148).
+'
+' Posture: rung (a) of the ABA-22 ladder -- the policy leg is fully
+' expressible; nothing is dropped or tightened.
+'
+' Net acceptance relation: on data that decodes as the stand-in
+' VestingDatum shape, the artifact accepts exactly what the source
+' accepts -- the spending transaction signed by the beneficiary key
+' the datum names, any redeemer, deadline unconsulted; neither
+' weaker nor stronger. Against data whose deadline field does not
+' decode as a POSIX time the artifact is stronger (it rejects at the
+' DIM while the source would accept a signed spend).
+
+CONTRACT FamilyJulcVesting
+TARGET PlutusV3
+USES VestingDatumV1
+
+VALIDATOR Vesting
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+
+    ' The spend must be signed by the beneficiary key the datum
+    ' names; the source's deadline field is never read (see the
+    ' provenance notes).
+    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

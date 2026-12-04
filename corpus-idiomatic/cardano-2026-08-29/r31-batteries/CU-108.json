@@ -1,0 +1,16 @@
+{
+ "unit": "CU-108-opshin-example-nft-minting-policy",
+ "corpus_row": "CC-0108",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.karda",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/nft_minting_policy.py",
+  "note": "standing refusal: bare `redeemer` name unresolvable on locked surface (lambda binds [tx;policy], KRD-06); no overlay change"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2821.*unknown name .redeemer.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "karda check/compile refuse with the located diagnostic and ship no artifact"
+}

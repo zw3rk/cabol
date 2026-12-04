@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-09/CU-116.json
+unit: CU-116-muesliswap-on-chain-token-verification  corpus-row: CC-0116
+oracle: {"repo": "MuesliSwapTeam/onchain-token-verification", "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7", "path": "onchain_token_verification/contracts/token_trust.py", "note": "spend Spending arm (token_trust.py:20-48); converted form refuses instead of shipping the guard-free path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 111, column 5-line 111, column 28: unknown function `TrustedTokensReturnHome`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

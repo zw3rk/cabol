@@ -1,0 +1,16 @@
+{
+ "unit": "CU-052-cip-113-programmable-tokens-core",
+ "corpus_row": "CC-0052",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cip113-programmable-tokens",
+  "commit": "9db7e0629a1509cc9d41d069f0ef0ed251601173",
+  "path": "validators/issuance_mint.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; OutputIndex/RefInput registry-proof + no_escape custody arms (issuance_mint.ak:88-155)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate '(RegistryNodeOutputAndCustodyValid|RegistryNodeDelegateCoverValid)'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous fail-closed (zero-key witness rejects source-accepted issuance); registry/custody guards inexpressible, located refusal, no artifact ships"
+}

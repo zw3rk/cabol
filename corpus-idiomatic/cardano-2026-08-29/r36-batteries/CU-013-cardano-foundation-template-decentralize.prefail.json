@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-013-cardano-foundation-template-decentralize.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0013",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend TransferOwner/AddDelegate/RemoveDelegate, owner-only, value never moves (identity.ak:15-18); TransferOwner needs owner sig + new_state.owner == new_owner with delegates/value unchanged (identity.ak:75-82); AddDelegate needs valid_before(validity_range, expires) (identity.ak:94); PRE-GAP battery",
+  "path": "decentralized-identity/onchain/aiken/validators/identity.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as gap-conversion evidence (artifact rejects a source-accepted scenario and/or accepts a source-rejected one)",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 2 [(Constr 0 [(B #22222222222222222222222222222222222222222222222222222222), (List [])])]), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (List [])])])])]))",
+   "expect": "accept",
+   "name": "accept-owner-transfer",
+   "why": "source accepts: owner-signed TransferOwner rotating owner to a new key with delegates (empty) and value (2M lovelace) carried unchanged into the single continuing output whose inline datum is the new IdentityDatum (identity.ak:75-82); the teaching continuation output stands in for the source's own-address output (identity.ak:57-63); artifact rejects (fail-closed 0b), proving the gap"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 2000000))]))]), (Constr 2 [(Constr 0 [(B #22222222222222222222222222222222222222222222222222222222), (List [])])]), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (List [])])])])]))",
+   "expect": "reject",
+   "name": "reject-stranger-transfer",
+   "why": "source rejects: stranger-signed rotation fails owner_signed (identity.ak:70, identity.ak:75-82); artifact rejects: 0b"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 5000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 [(B #22222222222222222222222222222222222222222222222222222222), (I 1000)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (List [])])])])]))",
+   "expect": "reject",
+   "name": "reject-expired-delegate-add",
+   "why": "source rejects: AddDelegate anchoring an already-expired delegate fails valid_before(validity_range, expires) (identity.ak:94, identity.ak:86-97); artifact rejects: 0b"
+  }
+ ],
+ "unit": "CU-013-cardano-foundation-template-decentralize"
+}

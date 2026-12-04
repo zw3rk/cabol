@@ -1,0 +1,135 @@
+=== K1-version: karda version
+exit=0
+karda 0.0.0 (language_id=karda)
+
+=== K2-shared-signer: karda compile examples/karda/shared_signer.karda -o /tmp/k2.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 57 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 64 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 57 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 64 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+
+=== K3-shared-paid-to: karda compile examples/karda/shared_paid_to.karda -o /tmp/k3.uplc
+exit=0
+CPS optimizations: 1 substitutions
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 104 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 123 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 104 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 123 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+
+=== K4-shared-valid-from: karda compile examples/karda/shared_valid_from.karda -o /tmp/k4.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 79 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 90 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 79 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 90 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+
+=== K5-FC03-port: karda compile examples/family/contracts/FC03-multisig-threshold/karda/port.karda -o /tmp/k5.uplc
+exit=0
+stamp=[RESIDUAL-SC] ok
+
+=== K6-FC06-constr-case: karda compile examples/family/contracts/FC06-htlc-hashlock/karda/port.karda -o /tmp/k6.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x6bx61x72x64x61x2dx63x6fx6ex73x74x72x2dx63x61x73x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6e_x73x69x67x6ex61x74x6fx72x69x65x73_0_55015
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x6bx61x72x64x61x2dx63x6fx6ex73x74x72x2dx63x61x73x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6e_x76x61x6cx69x64x5fx72x61x6ex67x65_0_55013
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x6bx61x72x64x61x2dx63x6fx6ex73x74x72x2dx63x61x73x65_x72x65x64x65x65x6dx65x72x2dx70x72x6fx6ax65x63x74x69x6fx6e_x6fx75x74x70x75x74x73_0_55007
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 229 levels (recommend
+=== K7-FC04-mint: karda compile examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda -o /tmp/k7.uplc
+exit=0
+stamp=[RESIDUAL-SC] ok
+CPS optimizations: 5 substitutions
+
+=== K8-FC00-always-accept: karda compile examples/family/contracts/FC00-always-accept/karda/port.karda -o /tmp/k8.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x6bx61x72x64x61x2dx66x63x30x30x2dx61x63x63x65x70x74_x66x63x30x30x2dx70x75x72x70x6fx73x65_x73x69x67x6ex61x74x6fx72x69x65x73_0_1118
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x6bx61x72x64x61x2dx66x63x30x30x2dx61x63x63x65x70x74_x66x63x30x30x2dx70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_1116
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x6bx61x72x64x61x2dx66x63x30x30x2dx61x63x63x65x70x74_x66x63x30x30x2dx70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_1110
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x6bx61x72x64x61x2dx66x63x30x30x2dx61x63x63x65x70x74_x66x63x30x30x2dx70x75x72x70x6fx73x65_x
+=== K9-vector-legacy: karda compile examples/karda/legacy/vector_paid_to.karda -o /tmp/k9.uplc
+exit=0
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 75 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 92 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 32 levels (recommended max: 20)
+stamp=[RESIDUAL-SC] ok
+
+=== K10-mode-stamp: karda compile examples/karda/legacy/vault_fixture_residual.karda -o /tmp/k10.uplc
+exit=0
+CPS O3 optimizations: 2 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 75 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 92 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 32 levels (recommended max: 20)
+stamp=[FIXTURE-RESIDUAL] ok
+
+=== K11-mode-conflict: karda compile examples/karda/legacy/vault_fixture_residual.karda --mode residual
+exit=1
+KARD-E2470 line 5, column 1-line 5, column 1: the source declares MODE fixture-residual (line 5) but the caller requested mode residual; remove one of them
+
+=== K12-anti-tabular: karda compile SCRATCH/langreview/karda_anti_tabular.karda
+exit=1
+SCRATCH/langreview/karda_anti_tabular.karda:1:1: KARD-E1008: the tabular dialect is not Karda: "TABLE" belongs to the retired TABLE/ROW/SCHEMA/THRESHOLD/CONSTRAINT surface, which the public Karda route no longer accepts. Karda is an APL/K/q-inspired array language; rewrite this program with array syntax. A SQL-like table language (CardaSQL) is separate future work and is not part of Karda.
+
+=== K13-anti-scan: karda compile SCRATCH/langreview/karda_anti_scan.karda
+exit=1
+KARD-E2213 line 3, column 10-line 3, column 20: sum scan is not supported by the current Karda type layer
+
+=== K14-anti-boolred: karda compile SCRATCH/langreview/karda_anti_boolred.karda
+exit=1
+KARD-E2213 line 2, column 1-line 2, column 44: canonical lowering through Surface.compile_auto is not yet supported
+
+=== K15-demo-min: karda compile SCRATCH/langreview/karda_demo_min.karda -o /tmp/k15.uplc
+exit=0
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 79 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 90 (consider optimizing)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 79 levels (recommended max: 20)
+warning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 90 (consider optimizing)
+stamp=[RESIDUAL-SC] ok
+
+=== K16-demo-paid-datum: karda compile SCRATCH/langreview/karda_demo_paid.karda -o /tmp/k16.uplc
+exit=1
+KARD-E2015 line 9, column 14-line 9, column 56: lovelace' requires scalar Value, got Value[output[unbounded]]
+
+=== K17-anti-purpose: karda compile SCRATCH/langreview/karda_anti_purpose.karda
+exit=1
+KARD-E2506 line 3, column 1-line 3, column 1: the datum exists only under a spending purpose; a minting script has no datum to declare
+
+=== K18-anti-no-other: karda compile SCRATCH/langreview/karda_anti_noother.karda
+exit=1
+SCRATCH/langreview/karda_anti_noother.karda:14:1: error: [KARD-E2626] Constr-case body ends without `other: reject "..."`
+
+=== K19-eval-vault-s3: karda eval examples/karda/vault_s3_cancel.karda
+exit=1
+eval: fixture=[FIXTURE-RESIDUAL] (Failure("error term"))
+
+=== K20-eval-shared-signer: karda eval examples/karda/shared_signer.karda
+exit=1
+eval: fixture=[FIXTURE-RESIDUAL] (Failure("error term"))
+
+=== K21-check-shared-signer: karda check examples/karda/shared_signer.karda
+exit=0
+ok: examples/karda/shared_signer.karda
+
+=== K22-flagship-mismatch: karda compile examples/karda/shared_signer.karda --flagship fc05
+exit=0
+(program 1.1.0 (lam ctx_0
+  [(lam z1_2232
+    [(lam z3_2233
+      [(lam z5_2234
+        [(lam z7_2235
+          [(lam z9_2236
+            [(lam z11_2237
+              [(lam z13_2238
+                [(lam z15_2239
+                  (force [(force (builtin ifThenElse)) z15_2239 (delay [(lam z17_2240
+                      [(lam z19_2241
+                        [(lam z21_2242
+                          [(lam z23_2243
+                            (force [(force (builtin ifThenElse)) z23_2243 (delay [(lam a4g_x6bx61x72x64x61x2dx66x61x6dx69x6cx79x2dx73x63x2dx6cx65x67x73_x66x61x6dx69x6cx79x2dx73x63x2dx73x69x67x6ex65x72x2dx30_x63x6fx6ex74x65x78x74x5fx70x61x69x72_0_2244
+                                [
+=== K16b-demo-paid-fixed: karda compile SCRATCH/langreview/karda_demo_paid.karda -o /tmp/k16.uplc
+exit=1
+KARD-E2511 line 12, column 10-line 12, column 40: this route lowers signer membership and validity bounds over the declared datum and redeemer fields; the conjunct is not one of them
+

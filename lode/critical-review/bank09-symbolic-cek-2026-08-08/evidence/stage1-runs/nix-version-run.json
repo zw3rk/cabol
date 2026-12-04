@@ -1,0 +1,31 @@
+{
+  "command": [
+    "nix",
+    "develop",
+    "/Users/angerman/Projects/zw3rk/cabol-w10-symcek-core",
+    "--command",
+    "lake",
+    "--version"
+  ],
+  "command_text": "nix develop /Users/angerman/Projects/zw3rk/cabol-w10-symcek-core --command lake --version",
+  "crossing_rss_bytes": null,
+  "elapsed_seconds": 0.0679349999409169,
+  "escaped_pids": [],
+  "max_live_processes": 1,
+  "max_rss_bytes": 17383424,
+  "outcome": "command_failure",
+  "peak_members": [
+    {
+      "command": "nix",
+      "pid": 10130,
+      "rss_bytes": 17383424
+    }
+  ],
+  "peak_pids": [
+    10130
+  ],
+  "root_pid": 10130,
+  "rss_bytes": 1073741824,
+  "status": 1,
+  "wall_seconds": 30.0
+}

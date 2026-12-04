@@ -1,0 +1,257 @@
+      * unit-id: CU-092-mesh-gift-card
+      * corpus-row: CC-0092
+      * source-repo: MeshJS/mesh
+      * source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+      * source-path: packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
+      * source-sha256: 59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9
+      * license: Apache-2.0
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0092-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-092-MESH-GIFT-CARD.
+       AUTHOR. "W3-CU-0092-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the MeshJS mesh gift-card
+      * validators (giftcard/aiken-workspace-v2/validators/
+      * oneshot.ak): a bearer gift card. The gift_card minting
+      * policy (30-50) mints exactly one card named by the
+      * token_name parameter, authorises the mint by consuming
+      * one specific UTxO (the utxo_ref parameter — the one-shot
+      * guarantee), and re-opens the same name at -1 for the
+      * redeem/burn leg. The companion redeem spending validator
+      * (10-23) re-states that burn condition at spend time.
+      *
+      * Subject choice (CBL-29): the source file carries the
+      * gift_card minting policy and the companion redeem
+      * spending validator. One LINKAGE boundary declares
+      * exactly one ScriptInfo constructor (LD-C3: MINTING-INFO
+      * TAG 0 is the one purpose declaration; no SCRIPT-PURPOSE
+      * on the locked tagged LINKAGE, CBL-04), so the redeem
+      * spending validator cannot share this entry and is the
+      * dropped alternative: the minting side is the row's
+      * strongest on-chain policy (the one-shot consumption
+      * census, the mint census, and both the +1 and -1
+      * quantity legs, vs the redeem side's single re-statement
+      * of the -1 leg), and a spending invocation rejects at
+      * the boundary decode. The redeem side's leg — the mint
+      * restricted to the passed policy carries exactly one
+      * entry whose name matches and whose amount is -1 (13-17)
+      * — is recorded here, not silenced; consequence: the
+      * full redeem flow (redeem.spend && gift_card.mint(Burn),
+      * success_redeem 121-134) cannot complete through this
+      * artifact alone, its spend half rejecting at the
+      * boundary.
+      *
+      * Redeemer (Action, 25-28): Mint = Constr 0, Burn =
+      * Constr 1; any other shape fails the source's enum
+      * decode (37-44) and rejects in WHEN OTHER. The source's
+      * else(_) fail for non-matching purposes is expressed by
+      * the TAG declaration itself.
+      *
+      * Validator parameters: policy_id (31) is Aiken's own
+      * minting-policy hash argument, spelled CURRENT-POLICY-ID:
+      * compiler-bound from the MintingScript payload (Constr 0
+      * [CurrencySymbol]; the CU-201/CU-020 idiom). token_name
+      * (30) is variable-length ByteArray bytes — no
+      * variable-length PIC exists (CBL-25) — so it takes the
+      * WS-CARD-NAME disclosed placeholder (CBL-30(3)) at the
+      * canonical-set token-name width (FC04 SCR-MINTED-NAME
+      * PIC X(32)); deployment must fill the exact card-name
+      * bytes. Unresolved, WS-CARD-NAME is the empty token
+      * name: the Mint arm still rejects (fail-closed on its
+      * authorising-input census below), but a Burn of exactly
+      * one empty-name token accepts — the pinned source
+      * requires the authorising UTxO only for Mint
+      * (oneshot.ak 30-44; independent fixed-evaluator probe,
+      * review round 1) — so the template is not globally
+      * fail-closed. utxo_ref (30) is the one-shot authorising
+      * UTxO: the locked construct for a fixed consumption
+      * authorisation is SELECT … UTXO-REFERENCE (FC04:21-22;
+      * the DEPLOYMENT.md one-shot pattern), so the parameter
+      * resolves in the SELECT literal at deployment
+      * (CBL-38 FC04 tally). The source carries no fixed
+      * value (a validator parameter; tests use mock
+      * scaffolding), so the template pins the all-zero txid
+      * + index 0 — the disclosed instantiation stand-in,
+      * same value as the unit's pascard artifact.
+      * Deployment re-pins; unfilled it matches no spent
+      * input, so the Mint arm rejects (fail-closed on
+      * Mint's input census — VALIDATE-BURN takes no
+      * authorising-input check, per the source).
+      *
+      * Expressibility basis (CBL-25; the CU-013/CU-016 probe
+      * idiom): the shipped V3 ScriptContext probe CALL table
+      * (src/cps/transform.ml dispatch table at the base pin)
+      * is the expressible side; every source leg with a probe
+      * spelling is translated (CBL-28(a)).
+      *
+      * Recorded surface limits (CBL-26; unit limitations, not
+      * silenced):
+      *   - The Aiken test module (52-164, the mocktail harness
+      *     and its six tests) is test harness, not on-chain
+      *     policy; not translated.
+      *   - The name/amount conjunction (41, 43) is spelled as
+      *     the single-name census plus value-of-mint-asset over
+      *     the parameterized name: quantity 1 (or -1) for the
+      *     configured name together with the census is exact
+      *     for the source's destructured single entry. Minting
+      *     under OTHER policies is unconstrained in both (the
+      *     source's assets.tokens(policy_id) filter).
+      *   - The outRef census is the FC04/CU-201 INSPECT
+      *     TALLYING idiom; DEPLOYMENT.md GAP-H8 records a
+      *     TxInInfo/TxOutRef tally mismatch on the pre-locked
+      *     route, and the locked-surface idiom is taken as
+      *     attested by CU-201:137-141.
+      *
+      * Net acceptance relation (CBL-28): with the placeholders
+      * resolved at deployment, exact on the rendered gift_card
+      * policy — the mint census, the one-shot consumption
+      * (find, at least one), and the +1/-1 quantity-and-name
+      * legs; weaker only on the dropped redeem spending
+      * endpoint (boundary decode, LD-C3); stronger on the
+      * Mint arm while a placeholder is unresolved (rejects,
+      * fail-closed on its census). The Burn arm accepts a
+      * burn of exactly one empty-name token even unresolved,
+      * so the template is not globally fail-closed.
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+      *    The single UTxO whose consumption authorises the
+      *    gift-card mint (the source's utxo_ref parameter,
+      *    oneshot.ak 30, 40). Disclosed instantiation
+      *    template (banner): the all-zero txid + index 0
+      *    stand-in; deployment re-pins its own authorising
+      *    UTxO here, as FC04/CU-201 pin theirs.
+           SELECT MINT-AUTH-UTXO ASSIGN TO
+               UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#0".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    The gift card's token name (the source's token_name
+      *    parameter, oneshot.ak 30): variable-length bytes;
+      *    the locked surface has no variable-length PIC
+      *    (CBL-25), so the name takes the disclosed placeholder
+      *    (CBL-30(3)); VALUE SPACES defers initialization to
+      *    deployment.
+       01 WS-CARD.
+          05 WS-CARD-NAME        PIC X(32) VALUE SPACES.
+      *    Census counters (oneshot.ak 33-36, 39-40).
+       01 WS-CENSUS.
+          05 WS-ASSET-COUNT      PIC 9(2) VALUE 0.
+          05 WS-AUTH-COUNT       PIC 9(2) VALUE 0.
+      *    Mint-asset probe result (oneshot.ak 41, 43).
+       01 WS-MINT.
+          05 WS-MINT-QTY         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 TX-INPUTS      FIELD-INDEX INPUTS USAGE DATA
+                               OCCURS DYNAMIC. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map
+      *    from policy id to the per-asset token map of that
+      *    policy (oneshot.ak 12, 32).
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Action = Constr 0 Mint | Constr 1 Burn (oneshot.ak 25-28)
+          02 REDEEMER          USAGE DATA.
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on
+      * this group is the one purpose declaration (LD-C3) and
+      * binds the policy's own currency symbol as
+      * CURRENT-POLICY-ID — the source's policy_id parameter
+      * (oneshot.ak 31), supplied by Aiken as the minting
+      * policy's own hash.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-GIFT-CARD.
+      *
+      *    The mint restricted to this policy must carry
+      *    exactly one token entry (oneshot.ak 33-36: expect
+      *    [Pair(asset_name, amount)] over
+      *    assets.tokens(policy_id)); common to both arms.
+      *
+           INSPECT MINT-VALUE
+               TALLYING WS-ASSET-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID.
+           IF WS-ASSET-COUNT IS LESS THAN 1
+               REJECT BECAUSE "NO GIFT CARD MINTED UNDER THIS POLICY"
+           END-IF
+           IF WS-ASSET-COUNT IS GREATER THAN 1
+               REJECT BECAUSE "MUST MINT EXACTLY ONE GIFT CARD NAME"
+           END-IF
+      *
+      *    Action dispatch (oneshot.ak 37-44).
+      *
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+                   PERFORM VALIDATE-MINT
+               WHEN CONSTR 1 ()
+                   PERFORM VALIDATE-BURN
+               WHEN OTHER
+                   REJECT BECAUSE "UNRECOGNISED GIFT CARD ACTION"
+           END-EVALUATE
+      *
+           ACCEPT.
+      *
+       VALIDATE-MINT.
+      *
+      *    The authorising UTxO must be among the spent inputs
+      *    (oneshot.ak 39-40: find over output_reference, at
+      *    least one).
+      *
+           INSPECT TX-INPUTS
+               TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO.
+           IF WS-AUTH-COUNT IS LESS THAN 1
+               REJECT BECAUSE "AUTHORISING UTXO MUST BE SPENT"
+           END-IF
+      *
+      *    The single card is minted at quantity 1 under the
+      *    parameterized name (oneshot.ak 41: amount == 1 &&
+      *    asset_name == token_name); a different name reads 0
+      *    and rejects.
+      *
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-CARD-NAME
+                 RETURNING WS-MINT-QTY
+           IF WS-MINT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "GIFT CARD QUANTITY MUST BE 1"
+           END-IF.
+      *
+       VALIDATE-BURN.
+      *
+      *    The same card is burned at quantity -1 (oneshot.ak
+      *    43: amount == -1 && asset_name == token_name).
+      *
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-CARD-NAME
+                 RETURNING WS-MINT-QTY
+           IF WS-MINT-QTY IS NOT EQUAL TO -1
+               REJECT BECAUSE "GIFT CARD REDEEM MUST BURN ONE"
+           END-IF.
+      *
+       END CONTRACT CU-092-MESH-GIFT-CARD.

@@ -1,0 +1,83 @@
+; Legacy smoke tests kept as build-only executables.
+; New tests below run automatically via `dune build @runtest`.
+
+(executables
+ (names
+  test_vscode_extension
+  test_locations
+  test_word_extraction
+  test_symbol_lookup
+  test_linkage_symbols
+  test_group_items
+  test_pic_types
+  test_custom_linkage
+  test_debug_locations
+  test_detailed_locations
+  test_folding_ranges
+  test_hover_corrected)
+ (modules
+  test_vscode_extension
+  test_locations
+  test_word_extraction
+  test_symbol_lookup
+  test_linkage_symbols
+  test_group_items
+  test_pic_types
+  test_custom_linkage
+  test_debug_locations
+  test_detailed_locations
+  test_folding_ranges
+  test_hover_corrected)
+ (libraries cabol.lsp cabol.parser cabol.common lsp lwt lwt.unix)
+ (preprocess
+  (pps ppx_yojson_conv)))
+
+; OUnit2-based regression tests — assertions on real behaviour.
+; Each suite is built AND run by @runtest, so CI's `dune build
+; @runtest --force` step covers them.
+
+(library
+ (name lsp_test_helper)
+ (modules lsp_test_helper))
+
+(tests
+ (names
+  test_diagnostics_parity
+  test_compile_helper
+  test_inlay_hints
+  test_rename
+  test_semantic_tokens
+  test_code_actions
+  test_pretty_sourcemap
+  test_workspace_symbols
+  test_settings_toggle
+  test_workspace_cache
+  test_document_sync
+  test_symbol_locations)
+ (modules
+  test_diagnostics_parity
+  test_compile_helper
+  test_inlay_hints
+  test_rename
+  test_semantic_tokens
+  test_code_actions
+  test_pretty_sourcemap
+  test_workspace_symbols
+  test_settings_toggle
+  test_workspace_cache
+  test_document_sync
+  test_symbol_locations)
+ (libraries
+  cabol.lsp
+  cabol.parser
+  cabol.common
+  lsp
+  lsp_test_helper
+  ounit2
+  str
+  yojson
+  unix)
+ (deps
+  (source_tree ../contracts))
+ (preprocess
+  (pps ppx_yojson_conv)))

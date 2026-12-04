@@ -1,0 +1,363 @@
+      * unit-id: CU-016-cardano-foundation-template-editable-nft
+      * corpus-row: CC-0016
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: editable-nft/fullstack/scalus/EditableNftValidator.scala
+      * source-sha256: bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59
+      * license: MIT
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0016-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-016-EDITABLE-NFT.
+       AUTHOR. "W3-CU-0016-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus
+      * editable-NFT template (EditableNftValidator.scala): a
+      * CIP-68 style pair of tokens under this script's own
+      * policy — the reference NFT (name "000643b0" ++ tokenId,
+      * label 100) locked at the script address carrying the
+      * state, and the user NFT (name "000de140" ++ tokenId,
+      * label 222) proving ownership. The reference NFT's
+      * inline datum may be edited by whoever holds the user
+      * NFT until the datum is sealed; sealing is irreversible
+      * (docstring 39-47).
+      *
+      * Datum (ReferenceNftDatum, Constr 0, three positional
+      * fields, 13-18): tokenId (variable-length bytes; named
+      * TOKEN-ID here), data (the editable payload; named
+      * DATA-PAYLOAD here — DATA alone collides with the
+      * division keyword), isSealed (a Scalus Boolean; named
+      * IS-SEALED here, opaque: true = Constr 1 and false =
+      * Constr 0 per the vendored scalus ea3f939bdc3b,
+      * scalus-core/shared/src/main/scala/scalus/uplc/builtin/
+      * ToData.scala:25 "constrData(if a then 1 else 0)").
+      *
+      * Redeemers. SpendRedeemer (34-37) drives the rendered
+      * spending entry: Spend {userNftInputIndex,
+      * refNftOutputIndex} = Constr 0; Burn {userNftInputIndex}
+      * = Constr 1 (the field is bound at 162 but never
+      * consulted by the source's Burn branch — kept for
+      * shape). MintRedeemer (29-32) belongs to the dropped
+      * mint arm: Mint {seedIndex, refNftOutIndex} = Constr 0;
+      * Burn = Constr 1 (scalus serializes enums by case
+      * order).
+      *
+      * One LINKAGE boundary declares exactly one ScriptInfo
+      * constructor (LD-C3: SPENDING-INFO TAG 1 is the one
+      * purpose declaration; no SCRIPT-PURPOSE on the locked
+      * tagged LINKAGE, CBL-04), so the source's minting
+      * purpose cannot share this entry: mint invocations
+      * reject at the boundary decode. Recorded, not silenced:
+      * the mint arm's policy — the parameterized seed UTxO
+      * must be spent at the redeemer index (MustSpendSeed,
+      * 63-67), the reference output carries an inline
+      * ReferenceNftDatum at a script address whose credential
+      * hash equals the policy id and holds exactly one ref
+      * NFT (73-88), exactly one ref and one user token are
+      * minted under the policy (91-100), and the Burn
+      * redeemer permits no positive mint (101-110) — has no
+      * expressible leg here (CBL-26). The mint entry's
+      * parameter (the seed TxOutRef, 59) has no locked
+      * construct and its only consumer is the dropped arm, so
+      * it is not relocated to the datum (CBL-30(3)).
+      *
+      * Expressibility basis (CBL-25; the CU-008/CU-024 probe
+      * idiom): the shipped V3 ScriptContext probe CALL table
+      * (src/cps/transform.ml dispatch table at the base pin)
+      * is the expressible side; every source leg with a probe
+      * spelling is translated (CBL-28(a)). WS-OWN-HASH is
+      * this validator's own script hash (= the tokens' policy
+      * id, derived from the spent input's script credential,
+      * 126-130): a spending validator has no self-hash
+      * binding, so the CU-084 r2 disclosed-placeholder
+      * spelling (CBL-30(3)) defers initialization to
+      * deployment; if unresolved, the census reads 0 and the
+      * read probes find no output, so every Spend-arm check
+      * rejects (fail closed).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - CIP-68 token names: the source checks quantities
+      *     of "000de140" ++ tokenId (139, 146) and
+      *     "000643b0" ++ tokenId (84, 92, 98, 166, 168).
+      *     FUNCTION APPEND-BYTES exists (GRAMMAR section 6),
+      *     but it consumes fixed-width PIC bytes and TOKEN-ID
+      *     is variable-length: a fixed PIC X(n) leaf would
+      *     demand exactly n bytes at the boundary decode and
+      *     reject every shorter CIP-68-valid tokenId (the
+      *     common case; source ByteString is unbounded), a
+      *     worse deviation than the gap. TOKEN-ID stays
+      *     opaque USAGE DATA (CU-008 PLAYER-2 convention), so
+      *     no name operand is constructible and the four
+      *     quantity legs — the user token present in the
+      *     redeemer-named input (MustPresentUserToken,
+      *     137-141), the ref token returned with quantity 1
+      *     (correctQuantity, 145-148), and the Burn arm's
+      *     mint == -1 for both names (MustBurnRefNft /
+      *     MustBurnUserNft, 166-169) — are not restated.
+      *   - Redeemer-carried indices: value-of-input-asset /
+      *     value-of-output-asset take a compile-time integer
+      *     literal index (src/cps/transform.ml usage guards),
+      *     and userNftInputIndex / refNftOutputIndex are
+      *     redeemer-carried BigInts, so no indexed probe can
+      *     consume them; the binds are kept for shape
+      *     (CU-024 convention) and feed no probe.
+      *   - Output-address equality including the staking
+      *     credential (correctAddress, 144): no
+      *     address-equality probe exists (CU-008 record); the
+      *     census below keys on the payment credential only.
+      * Disclosed proxy (CU-008/CU-024 idiom): the
+      * continuation legs (143-152) are spelled as the == 1
+      * census of script-credential outputs plus the inline
+      * datum read-back (the read probes fail closed on a
+      * missing output and on a hash-locked datum, restating
+      * ContinuationMustHaveInlineDatum's direction); the
+      * census strengthens the source where several outputs
+      * sit at the script address (the source checks only the
+      * redeemer-named one) and weakens it where the first
+      * script-credential output is not the redeemer-named
+      * continuation.
+      * Sealed branch (155-157): the source compares the whole
+      * newDatum. The LINKAGE pins the spending datum's shape
+      * at the boundary decode, so three-field data-equals is
+      * whole-datum equality for the spending datum; the
+      * continuation datum is probe-read, and the read probes
+      * check only the inline-OutputDatum tag, not the
+      * continuation's own Constr tag or arity
+      * (src/cps/transform_v3_helpers.ml:4644-4657; no
+      * whole-datum read probe exists in the base-pin dispatch
+      * table). Recorded slack: sealed accepts a re-tagged or
+      * wider-arity continuation whose three read fields match;
+      * unsealed pins field 0 with no shape/arity/type check
+      * on the remaining fields; the source rejects all of
+      * these at .to[ReferenceNftDatum]
+      * (EditableNftValidator.scala:150-151). Unsealed branch
+      * (158-160): only tokenId is pinned. The branch condition
+      * spells the Scalus Boolean as its Constr tag
+      * (true = 1, ToData.scala:25); a tag outside {0, 1}
+      * rejects, matching the source's decode of isSealed as
+      * Boolean.
+      *
+      * Net acceptance relation (CBL-28): weaker than the
+      * source on the token-quantity legs above, on redeemer
+      * index placement (the first script-credential output
+      * read instead of the redeemer-named one), and on the
+      * staking-credential half of address equality — a tx
+      * that spends the ref NFT and returns any inline-datum
+      * shell to the script address, pocketing both tokens,
+      * is accepted where the source's quantity checks reject
+      * it; stronger than the source on the == 1 output
+      * census, on the placeholder-unresolved corner (every
+      * arm rejects), and total on the Burn spend arm (rejects
+      * all burns; the source accepts well-formed ones) — a
+      * liveness loss taken fail-closed (CBL-28b) because the
+      * arm's only content is the unnameable mint checks;
+      * exact on datum presence (IS OMITTED rejects the
+      * Nothing the source's getOrFail rejects), on the datum
+      * payload shape (boundary decode vs .to[ReferenceNftDatum]),
+      * on redeemer arm selection, and on the continuation's
+      * inline-datum requirement at the matched script output;
+      * on the sealed/unsealed immutability predicates exact
+      * up to the continuation datum's Constr tag and arity,
+      * which the field-read probes do not pin (slack above);
+      * total on the minting purpose (boundary decode, LD-C3).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash (= the token
+      *    pair's policy id). Disclosed placeholder
+      *    (CBL-30(3)); VALUE SPACES defers initialization to
+      *    deployment (CU-084 round-1 #151: the compiler
+      *    rejects a VALUE literal narrower than the PIC
+      *    X(28) width).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+       01 WS-CENSUS.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Scratch: data-equals 1/0 probe and the isSealed
+      *    Constr tag.
+       01 WS-SCRATCH.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEAL-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Continuation-datum reads (the new ReferenceNftDatum,
+      *    fields 0-2, raw Data targets).
+       01 WS-CONTINUATION.
+          05 WS-NEW-TOKEN-ID    USAGE DATA.
+          05 WS-NEW-PAYLOAD     USAGE DATA.
+          05 WS-NEW-SEAL        USAGE DATA.
+      *    Per-arm bind targets (FC05 idiom): the redeemer's
+      *    indices, kept for shape — every indexed probe on
+      *    this surface takes a compile-time literal, so the
+      *    binds feed no probe (banner).
+       01 WS-BIND-SPEND.
+          05 SP-USER-IN-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 SP-REF-OUT-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-BURN.
+          05 BR-USER-IN-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (indexed reads; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census + reads)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (quantity legs; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * SpendRedeemer = Constr 0 Spend {userNftInputIndex,
+      * refNftOutputIndex} | Constr 1 Burn {userNftInputIndex}
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe ReferenceNftDatum = Nothing | Just; the payload
+      * is the source datum in source field order (13-18).
+      * TOKEN-ID and DATA-PAYLOAD are variable-length bytes:
+      * opaque, no fixed PIC would decode them faithfully
+      * (banner). IS-SEALED: true = Constr 1, false = Constr 0
+      * (ToData.scala:25).
+             03 REF-NFT-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 TOKEN-ID    USAGE DATA.
+                04 DATA-PAYLOAD USAGE DATA.
+                04 IS-SEALED   USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-EDITABLE-NFT.
+      *
+      *    1. A spending datum is required: the source's
+      *       d.getOrFail(DatumRequired) rejects the Nothing a
+      *       hash-locked input carries; IS OMITTED is true
+      *       only for a valid Nothing (LD-C3), so the ELSE
+      *       rejects with the source's message.
+      *    2. Spend (Constr 0): exactly one continuing output
+      *       at this script's own address (census proxy for
+      *       correctAddress + correctQuantity, banner), an
+      *       inline continuation datum (read-probe fail
+      *       closed), then the edit-until-sealed rule — the
+      *       whole datum pinned when sealed, only the token
+      *       id pinned when unsealed.
+      *    3. Burn (Constr 1): fail closed (CBL-28b) — both
+      *       legs need the CIP-68 names (banner).
+      *
+           IF REF-NFT-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (SP-USER-IN-IDX, SP-REF-OUT-IDX)
+      *    Spend. The user-token presence leg
+      *    (MustPresentUserToken, 137-141) and the ref-token
+      *    return quantity (145-148) are the recorded gaps
+      *    (banner).
+      *    Exactly one continuing output at the script
+      *    address (143-148, census proxy).
+                       CALL "count-tx-outputs-at-script"
+                          USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+                       IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "MUST RETURN REFERENCE NFT"
+                       END-IF
+      *    The continuation must carry an inline datum
+      *    (150-152); the read probe fails closed on a
+      *    missing or hash-locked output.
+                       CALL "read-output-datum-field-data"
+                          USING WS-OWN-HASH 0
+                             RETURNING WS-NEW-TOKEN-ID
+      *    The edit-until-sealed rule branches on this
+      *    datum's isSealed: true = Constr 1, false =
+      *    Constr 0 (ToData.scala:25); any other tag is not
+      *    a Boolean and rejects as the source's decode does.
+                       CALL "data-constr-tag"
+                          USING IS-SEALED OF REF-NFT-DATUM
+                             RETURNING WS-SEAL-TAG
+                       IF WS-SEAL-TAG IS EQUAL TO 1
+      *>    Sealed: the entire datum is immutable (155-157).
+      *>    Whole-datum equality holds for the spending datum
+      *>    (the LINKAGE pins its shape at the boundary
+      *>    decode); the continuation's Constr tag and arity
+      *>    are unpinned by the field-read probes (banner).
+                           CALL "data-equals"
+                              USING WS-NEW-TOKEN-ID
+                                 TOKEN-ID OF REF-NFT-DATUM
+                                 RETURNING WS-EQ
+                           IF WS-EQ IS NOT EQUAL TO 1
+                               REJECT BECAUSE
+                                  "SEALED NFTS ARE IMMUTABLE"
+                           END-IF
+                           CALL "read-output-datum-field-data"
+                              USING WS-OWN-HASH 1
+                                 RETURNING WS-NEW-PAYLOAD
+                           CALL "data-equals"
+                              USING WS-NEW-PAYLOAD
+                                 DATA-PAYLOAD OF REF-NFT-DATUM
+                                 RETURNING WS-EQ
+                           IF WS-EQ IS NOT EQUAL TO 1
+                               REJECT BECAUSE
+                                  "SEALED NFTS ARE IMMUTABLE"
+                           END-IF
+                           CALL "read-output-datum-field-data"
+                              USING WS-OWN-HASH 2
+                                 RETURNING WS-NEW-SEAL
+                           CALL "data-equals"
+                              USING WS-NEW-SEAL
+                                 IS-SEALED OF REF-NFT-DATUM
+                                 RETURNING WS-EQ
+                           IF WS-EQ IS NOT EQUAL TO 1
+                               REJECT BECAUSE
+                                  "SEALED NFTS ARE IMMUTABLE"
+                           END-IF
+                       ELSE
+                           IF WS-SEAL-TAG IS EQUAL TO 0
+      *>    Unsealed: only the token id is immutable
+      *>    (158-160); the payload and seal flag may
+      *>    change.
+                               CALL "data-equals"
+                                  USING WS-NEW-TOKEN-ID
+                                     TOKEN-ID OF REF-NFT-DATUM
+                                     RETURNING WS-EQ
+                               IF WS-EQ IS NOT EQUAL TO 1
+                                   REJECT BECAUSE
+                                      "TOKEN ID IS IMMUTABLE"
+                               END-IF
+                           ELSE
+                               REJECT BECAUSE
+                                  "IS-SEALED IS NOT A BOOLEAN"
+                           END-IF
+                       END-IF
+                   WHEN CONSTR 1 (BR-USER-IN-IDX)
+      *    Burn (spend arm; the source binds
+      *    userNftInputIndex but never consults it, 162).
+      *    Both legs — mint quantity -1 for the ref name
+      *    and the user name (166-169) — need the CIP-68
+      *    names constructible from the datum tokenId
+      *    (banner); fail closed rather than authorize an
+      *    unverified burn (CBL-28b).
+                       REJECT BECAUSE
+                          "BURN CANNOT BE VERIFIED WITHOUT TOKEN NAMES"
+                   WHEN OTHER
+                       REJECT BECAUSE "SPEND REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "DATUM REQUIRED"
+           END-IF.
+       END CONTRACT CU-016-EDITABLE-NFT.

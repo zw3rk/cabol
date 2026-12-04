@@ -1,0 +1,222 @@
+INPUT: test/contracts/loop_test.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LoopTest.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 MAX-COUNT PIC 9(10).
+   05 TOTAL PIC 9(10).
+
+PROCEDURE DIVISION.
+MAIN.
+    * Simple loop to test variable naming
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > MAX-COUNT
+        ADD I TO TOTAL
+    END-PERFORM.
+    
+    * Nested loops
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+        PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+            ADD J TO TOTAL
+        END-PERFORM
+    END-PERFORM.
+    
+END CONTRACT LoopTest.
+
+OUTPUT: test/contracts/loop_test.uplc
+(program 1.0.0
+(lam DATUM_RECORD
+  [(lam i
+     [(lam j [j (con integer 1)])
+       [(lam f [(lam x [f (delay [x x])]) (lam x [f (delay [x x])])])
+         (lam self
+           (lam I
+             (force
+               [(builtin ifThenElse)
+                 [(builtin lessThanInteger) (con integer 3) I]
+                 (delay (con unit ()))
+                 (delay
+                   [(lam h
+                      [(lam I [self I])
+                        [(builtin addInteger) I (con integer 1)]])
+                     [(lam k [k (con integer 1)])
+                       [(lam f
+                          [(lam x [f (delay [x x])]) (lam x [f (delay [x x])])])
+                         (lam self
+                           (lam J
+                             (force
+                               [(builtin ifThenElse)
+                                 [(builtin lessThanInteger) (con integer 3) J]
+                                 (delay (con unit ()))
+                                 (delay
+                                   [(lam g
+                                      [(lam J [self J])
+                                        [(builtin addInteger)
+                                          J
+                                          (con integer 1)]])
+                                     [(lam f (con unit ()))
+                                       [(builtin addInteger)
+                                         [(builtin headList)
+                                           [(builtin tailList)
+                                             [(builtin sndPair)
+                                               [(builtin unConstrData)
+                                                 DATUM_RECORD]]]]
+                                         J]]])])))]]])])))]])
+    [(lam f [(lam x [f (delay [x x])]) (lam x [f (delay [x x])])])
+      (lam self
+        (lam I
+          (force
+            [(builtin ifThenElse)
+              [(builtin lessThanInteger)
+                [(builtin headList)
+                  [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]
+                I]
+              (delay (con unit ()))
+              (delay
+                [(lam a
+                   [(lam I [self I]) [(builtin addInteger) I (con integer 1)]])
+                  [(lam z (con unit ()))
+                    [(builtin addInteger)
+                      [(builtin headList)
+                        [(builtin tailList)
+                          [(builtin sndPair)
+                            [(builtin unConstrData) DATUM_RECORD]]]]
+                      I]]])]))])]))
+
+# 1-based absolute indices
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[16,1,8,1,DATUM-RECORD]                  # 01 DATUM-RECORD
+[30]                                     # [(lam i
+[31,1,20,5,PERFORM]                      # PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+[36,1,20,17,I]                           # I
+[41]                                     # [(lam j [j (con integer 1)])
+[42,1,21,9,PERFORM]                      # PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+[47,1,21,21,J]                           # J
+[50,1,21,21,J]                           # J  
+[52,1,21,31,1]                           # 1
+[68]                                     # [(lam f [(lam x [f (delay [x x])]) (lam x [f (delay [x x])])])
+[69,1,21,9,PERFORM]                      # PERFORM loop setup
+[154]                                    # (lam self
+[155,1,21,9,PERFORM]                     # PERFORM loop
+[164]                                    # (lam I
+[165,1,20,17,I]                          # I
+[175]                                    # (force
+[181]                                    # [(builtin ifThenElse)
+[182,1,20,41,>]                          # I > 3
+[203]                                    # [(builtin lessThanInteger) (con integer 3) I]
+[204,1,20,41,>]                          # >
+[226,1,20,43,3]                          # 3
+[240,1,20,17,I]                          # I
+[242]                                    # (delay (con unit ()))
+[249,1,25,5]                             # End of outer PERFORM
+[260]                                    # (delay
+[267]                                    # [(lam h
+[268,1,20,5,PERFORM]                     # PERFORM loop continuation
+[279]                                    # [(lam I [self I])
+[280,1,20,17,I]                          # I
+[285,1,20,17,I]                          # I recurring
+[301]                                    # [(builtin addInteger) I (con integer 1)]
+[302,1,20,27,BY 1]                       # BY 1
+[322,1,20,17,I]                          # I
+[324,1,20,27,1]                          # 1
+[340]                                    # ])
+[346]                                    # [(lam k [k (con integer 1)])
+[347,1,21,9,PERFORM]                     # Inner PERFORM VARYING J
+[352,1,21,21,J]                          # J
+[355,1,21,21,J]                          # J
+[357,1,21,31,1]                          # 1
+[373]                                    # ])
+[379]                                    # [(lam f
+[380,1,21,9,PERFORM]                     # PERFORM loop setup
+[465]                                    # (lam self
+[466,1,21,9,PERFORM]                     # PERFORM loop
+[475]                                    # (lam J
+[476,1,21,21,J]                          # J
+[486]                                    # (force
+[492]                                    # [(builtin ifThenElse)
+[493,1,21,45,>]                          # J > 3
+[514]                                    # [(builtin lessThanInteger) (con integer 3) J]
+[515,1,21,45,>]                          # >
+[537,1,21,47,3]                          # 3
+[551,1,21,21,J]                          # J
+[553]                                    # (delay (con unit ()))
+[560,1,24,5]                             # End of inner PERFORM
+[571]                                    # (delay
+[578]                                    # [(lam g
+[579,1,21,9,PERFORM]                     # PERFORM loop continuation
+[590]                                    # [(lam J [self J])
+[591,1,21,21,J]                          # J
+[596,1,21,21,J]                          # J recurring
+[612]                                    # [(builtin addInteger)
+[613,1,21,35,BY 1]                       # BY 1
+[634,1,21,21,J]                          # J
+[650,1,21,35,1]                          # 1
+[666]                                    # ]
+[672]                                    # [(lam f (con unit ()))
+[673,1,22,13,ADD]                        # ADD J TO TOTAL
+[695]                                    # [(builtin addInteger)
+[696,1,22,13,ADD]                        # ADD
+[717]                                    # [(builtin headList)
+[718,1,22,22,TOTAL]                      # TOTAL
+[736]                                    # [(builtin tailList)
+[756]                                    # [(builtin sndPair)
+[777]                                    # [(builtin unConstrData)
+[825,1,8,1,DATUM-RECORD]                 # DATUM_RECORD
+[841,1,22,17,J]                          # J
+[843]                                    # ]]
+[844]                                    # ])
+[845]                                    # ))
+[846]                                    # ]
+[847]                                    # ]]
+[848]                                    # ])
+[849]                                    # ))
+[850]                                    # ])
+[856]                                    # [(lam f [(lam x [f (delay [x x])]) (lam x [f (delay [x x])])])
+[857,1,15,5,PERFORM]                     # PERFORM VARYING I FROM 1 BY 1 UNTIL I > MAX-COUNT
+[942]                                    # (lam self
+[943,1,15,5,PERFORM]                     # PERFORM loop
+[952]                                    # (lam I
+[953,1,15,17,I]                          # I
+[963]                                    # (force
+[969]                                    # [(builtin ifThenElse)
+[970,1,15,41,>]                          # I > MAX-COUNT
+[991]                                    # [(builtin lessThanInteger)
+[992,1,15,41,>]                          # >
+[1014]                                   # [(builtin headList)
+[1015,1,15,43,MAX-COUNT]                 # MAX-COUNT
+[1033]                                   # [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]
+[1077,1,8,1,DATUM-RECORD]                # DATUM_RECORD
+[1092,1,15,17,I]                         # I
+[1094]                                   # (delay (con unit ()))
+[1101,1,17,5]                            # End of first PERFORM
+[1112]                                   # (delay
+[1119]                                   # [(lam a
+[1120,1,15,5,PERFORM]                    # PERFORM loop continuation
+[1131]                                   # [(lam I [self I]) [(builtin addInteger) I (con integer 1)]]
+[1132,1,15,17,I]                         # I
+[1137,1,15,17,I]                         # I recurring
+[1153]                                   # [(builtin addInteger) I (con integer 1)]
+[1154,1,15,27,BY 1]                      # BY 1
+[1174,1,15,17,I]                         # I
+[1176,1,15,27,1]                         # 1
+[1192]                                   # ])
+[1198]                                   # [(lam z (con unit ()))
+[1199,1,16,9,ADD]                        # ADD I TO TOTAL
+[1221]                                   # [(builtin addInteger)
+[1222,1,16,9,ADD]                        # ADD
+[1243]                                   # [(builtin headList)
+[1244,1,16,18,TOTAL]                     # TOTAL
+[1262]                                   # [(builtin tailList)
+[1282]                                   # [(builtin sndPair)
+[1303]                                   # [(builtin unConstrData) DATUM_RECORD]
+[1347,1,8,1,DATUM-RECORD]                # DATUM_RECORD
+[1363,1,16,13,I]                         # I
+[1365]                                   # ]]
+[1366]                                   # ])
+[1367]                                   # ))
+[1368]                                   # ])
+[1369]                                   # )
+[1370,1,1,1,PROGRAM]                     # (program 1.0.0 ... )

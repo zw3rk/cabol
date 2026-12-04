@@ -1,0 +1,15 @@
+' Control twin for capability probe ABA-03/address (lane 99 r33 B3).
+' The probe without its Address-typed declaration: every other binding
+' is valid, so this twin MUST COMPILE. If it refuses, the address
+' probe result is inconclusive (a side reason, not the Address type).
+' (A compiling record DIM is pinned separately by probe
+' ABA-03-zero-field-datum.abas.)
+CONTRACT ProbeAddressControl
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Owner AS PaymentKeyHash = PaymentKeyHash("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    REQUIRE Owner IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

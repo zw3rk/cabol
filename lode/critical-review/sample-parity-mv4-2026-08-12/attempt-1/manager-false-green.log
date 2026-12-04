@@ -1,0 +1,4 @@
+FALSE-GREEN invalid-source: schema accepts 16/16 with no invalid-source authority
+FALSE-GREEN Unit review: all four seam patterns replaced by generic contract marker in 6 groups; manifest accepted
+FALSE-GREEN origin receipt: missing=artifact_group_digest,artifact_group_id,execution_binding_digest,vector_id
+manager structured false-green controls: PASS

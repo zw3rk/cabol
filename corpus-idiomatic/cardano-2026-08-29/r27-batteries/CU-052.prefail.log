@@ -1,0 +1,35 @@
+battery: /tmp/CU-052.prefail.json
+unit: CU-052-cip-113-programmable-tokens-core  corpus-row: CC-0052
+oracle: {"repo": "cardano-foundation/cip113-programmable-tokens", "commit": "9db7e0629a1509cc9d41d069f0ef0ed251601173", "path": "validators/issuance_mint.ak", "note": "fetched at pinned commit 2026-11-24, sha256 match; OutputIndex arm verifies registry node output + no_escape custody (issuance_mint.ak:88-106,157-180), RefInput arm verifies reference node + delegate cover (issuance_mint.ak:107-155)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Cip113ProgrammableTokensCore
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-052.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x23 (post-opt x21, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 6 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-outputindex-genuine                 expect=accept default=reject o1=reject MISMATCH
+  why: PROBE for mismatch: source accepts OutputIndex mints whose node output verifies with custody held (issuance_mint.ak:88-106); artifact rejects (zero-key)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-052.prefail/prog-default.uplc:77:139: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-052.prefail/prog-o1.uplc:95:377: Evaluation error: Encountered error term
+row accept-refinput-delegated                  expect=accept default=reject o1=reject MISMATCH
+  why: PROBE for mismatch: source accepts RefInput mints covered by a delegate (issuance_mint.ak:107-155); artifact rejects (zero-key)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-052.prefail/prog-default.uplc:77:139: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-052.prefail/prog-o1.uplc:148:381: Evaluation error: Encountered error term
+row reject-no-mint                             expect=reject default=reject o1=reject OK
+  why: source rejects: empty mint satisfies no arm; artifact rejects
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-outputindex-genuine mismatch (default=reject o1=reject)
+  - row accept-refinput-delegated mismatch (default=reject o1=reject)

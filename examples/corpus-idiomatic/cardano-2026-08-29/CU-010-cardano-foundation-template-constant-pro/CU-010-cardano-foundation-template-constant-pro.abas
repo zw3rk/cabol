@@ -1,0 +1,122 @@
+' RECORDED GAP (lane 99 r24): spend needs pool-output scan, value quantityOf + reserve arithmetic (AmmValidator.scala:87-208); the surface refuses the projection below.
+' unit-id: CU-010-cardano-foundation-template-constant-pro
+' corpus-row: CC-0010
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: constant-product-amm/fullstack/scalus/AmmValidator.scala
+' source-sha256: 9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d
+' license: MIT
+' purpose: spending/minting (dual-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0010-adabasic
+' reviewer: queued
+
+' Constant-product AMM pool as one dual-purpose script (Cardano
+' Foundation Scalus template, AmmValidator.scala: the script hash is
+' the LP token policy id, :41-46). The minting endpoint (:66-86) only
+' binds the minted/burned LP delta to the continuation pool datum's
+' lpSupply change; the spending endpoint (:87-124) owns every
+' invariant. Validator parameter AmmParams (:14-20) fixes the traded
+' pair t0/t1 and the fee fraction feeNumerator/feeDenominator; the
+' pool datum AmmDatum (:22-27) carries reserves r0, r1 and LP supply
+' lpSupply; the redeemer AmmRedeemer (:36-39) discriminates
+' Deposit(x0, x1), Redeem(lp) and Swap(t0In, amountIn, minAmountOut).
+'
+' Spending is not the only purpose shell on this surface (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas),
+' but the minting endpoint exceeds those pins, so the artifact renders spend alone; the minting endpoint is a
+' recorded capability gap: it needs the minting boundary, its own
+' policy-id projection, an input scanned by script credential
+' (:68-73), the minted value under that policy (:82-84) and the
+' continuation output lookup -- none sanctioned here.
+'
+' The spending endpoint keeps its expressible shell: the pool datum
+' decode and the redeemer dispatch. Every policy leg is inexpressible. (probe ABA-08-ctx-outputs.abas)
+' The redeemer payloads (x0/x1, lp, t0In/amountIn/minAmountOut) are
+' unreadable beyond constructor selection (ABA-20). The continuing
+' pool output is the unique output at the pool address, found by
+' filtering all outputs (:57-63, :101); no output access or iteration (probe ABA-13-foreach.abas)
+' exists (ABA-13), and neither does a second datum decode from that
+' output (:51-54) or a value quantityOf(t0/t1) probe on it (:116-123).
+' The three handlers (:126-208) are integer arithmetic over payloads
+' and reserves -- multiplication, division, min, sqrt -- closed by
+' datum equality against the continuation datum; neither arithmetic
+' nor datum equality is spellable on the locked surface.
+'
+' The source accepts a spending execution exactly when the chosen
+' action's datum transition holds and the continuing pool output holds
+' exactly the new reserves, and a minting execution exactly when the
+' LP delta matches the datum's supply change. This unit ships no
+' artifact — check refuses first (see the gap note) — so no fail-closed
+' posture is deployed and nothing is accepted, rejected, or
+' fail-closed by it; nothing here may be deployed in the source's place.
+'
+' AmmParams is not relocated into the datum (ABA-24(3) default set
+' aside, CU-113 posture): no leg could consume the pair or the fee (probe ABA-08-ctx-outputs.abas)
+' fraction even if bound -- every consuming leg already needs the
+' output, value and arithmetic machinery above -- so relocation would
+' only distort the datum shape and the trust model.
+'
+' Schema note: USES AmmDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at this
+' base), named for the source case class AmmDatum -- fields R0, R1,
+' LpSupply (source r0, r1, lpSupply).
+
+CONTRACT FamilyConstantProductAmm
+TARGET PlutusV3
+USES AmmDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (AmmRedeemer = Constr 0 Deposit | Constr 1 Redeem | Constr 2 Swap).
+' Arm bodies unchanged.
+TYPE Deposit AS CONSTR 0 ()
+TYPE Redeem AS CONSTR 1 ()
+TYPE Swap AS CONSTR 2 ()
+
+VALIDATOR AmmPool
+    SPENDING CONTEXT Ctx
+    ' Decode the spent pool datum once; as written a missing or malformed
+    ' datum ends in REJECT here, as the source's d.getOrFail(...).to[AmmDatum]
+    ' decode does (:100).
+    DIM PoolState AS AmmDatum = Ctx.Datum
+    DIM PoolInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 82 above;
+    ' the pool-output-scan and reserve-arithmetic gaps need a source guard
+    ' per the line-1 comment.
+
+    SELECT CASE REDEEMER
+        CASE Deposit
+            ' Source Deposit(x0, x1): amounts must be positive
+            ' (:133); a fresh pool mints sqrt(x0*x1) LP, otherwise
+            ' the ratio x0*r1 = x1*r0 must hold and the minted LP is
+            ' min(x0*lp/r0, x1*lp/r1) (:135-144); the continuation
+            ' datum must be exactly (r0+x0, r1+x1, lp+lpMinted)
+            ' (:146-151). Payloads, arithmetic and the continuation
+            ' datum are unreadable here (see above).
+            REJECT "deposit cannot be verified"
+        CASE Redeem
+            ' Source Redeem(lp): 0 < lp <= lpSupply, payouts
+            ' lp*r0/lpSupply and lp*r1/lpSupply, continuation datum
+            ' (r0-out0, r1-out1, lpSupply-lp) (:164-175). Payload
+            ' binding, quotient arithmetic and the continuation
+            ' datum are unreadable here.
+            REJECT "redeem cannot be verified"
+        CASE Swap
+            ' Source Swap(t0In, amountIn, minAmountOut): the
+            ' fee-adjusted constant-product quote
+            ' out = rOther*dx*feeN / (rIn*feeD + dx*feeN), the
+            ' slippage floor out >= minAmountOut and the invariant
+            ' newR0*newR1 >= r0*r1 (:191-204); the spend epilogue
+            ' then pins quantityOf(t0/t1) on the pool output to the
+            ' new reserves (:116-123). Payloads, fee arithmetic,
+            ' value lookup and the continuation datum are unreadable
+            ' here.
+            REJECT "swap cannot be verified"
+        CASE ELSE
+            ' Covers the redeemer decode failure of
+            ' redeemer.to[AmmRedeemer] (:95).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

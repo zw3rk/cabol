@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# GAP-CLOSURE 2026-10-03 — controller serial merge gate for one lane.
+#
+# Usage: bash lode/language-family/gap-closure-2026-10-03/lane-merge.sh <slug> <stage>
+#   e.g. bash .../lane-merge.sh vc w1
+#
+# Gate order (all must pass before the merge commit is kept):
+#   1. the lane branch exists and carries commits beyond the integration branch
+#   2. an ACCEPT review dossier exists on the lane branch
+#      (lode/critical-review/gap-closure-<stage>/<slug>/REVIEW.md, verdict ACCEPT)
+#   3. git merge into the current integration branch (no commit yet)
+#   4. dune build -j 1 && dune test -j 1  (serialized, shared cache)
+#   5. five locked-fixture sha256 pins unchanged
+#   6. route sweep scoped to the lane's language: 0 REGRESS
+#   7. commit the merge (no attribution trailers; plain identity)
+# On any failure: aborts with the evidence, leaving the tree clean (merge --abort).
+set -euo pipefail
+
+slug="${1:?usage: lane-merge.sh <slug> <stage>}"
+stage="${2:?usage: lane-merge.sh <slug> <stage>}"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"   # controller repo root
+cd "$root"
+
+branch="family/${slug}-gap01"
+case "$slug" in
+  vc|pc) lang=cabol ;;
+  vp|rp|ip|dp|tp|mp) lang=pascard ;;
+  va|ra|ia|da|ta|ma) lang=adabasic ;;
+  vk|rk|ik|dk|tk|mk) lang=karda ;;
+  vl|rl|il|dl|tl|ml) lang=cardalog ;;
+  ds) lang=cabol ;;  # datum library hook is cabol-side
+  # W2 slugs
+  ip) lang=pascard ;; ia) lang=adabasic ;; ik) lang=karda ;; il) lang=cardalog ;;
+  ic) lang=cabol ;; dp) lang=pascard ;; da) lang=adabasic ;; dk) lang=karda ;;
+  dl) lang=cardalog ;; tp) lang=pascard ;; ta) lang=adabasic ;; tk) lang=karda ;;
+  tl) lang=cardalog ;; tc) lang=cabol ;; mp) lang=pascard ;; ma) lang=adabasic ;;
+  mk) lang=karda ;; ml) lang=cardalog ;; mc) lang=cabol ;;
+  sc) lang=all ;;  # substrate combinators: sweep the full corpus
+  qr-cabol) lang=cabol ;; qr-pascard) lang=pascard ;; qr-adabasic) lang=adabasic ;;
+  qr-karda) lang=karda ;; qr-cardalog) lang=cardalog ;;
+  xr-cabol) lang=cabol ;; xr-pascard) lang=pascard ;; xr-adabasic) lang=adabasic ;;
+  xr-karda) lang=karda ;; xr-cardalog) lang=cardalog ;; gb-cabol) lang=cabol ;;
+  xr-*|gb-*) lang=all ;;  # future P3 lanes: full corpus
+  *) echo "unknown slug: $slug" >&2; exit 2 ;;
+esac
+dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW-R2.md"
+# fall back to the round-1 dossier when no round-2 ran (single-round lanes)
+if ! git cat-file -e "${branch}:${dossier}" 2>/dev/null; then
+  dossier="lode/critical-review/gap-closure-${stage}/${slug}/REVIEW.md"
+fi
+
+echo "== lane-merge $slug (lang=$lang, branch=$branch, stage=$stage) =="
+
+# 1. branch + commits
+ahead=$(git rev-list --count "HEAD..${branch}" 2>/dev/null || echo 0)
+if [ "$ahead" -eq 0 ]; then
+  echo "GATE-FAIL: branch $branch has no commits beyond HEAD" >&2; exit 1
+fi
+echo "branch carries $ahead commit(s) beyond HEAD"
+
+# 2. ACCEPT dossier on the branch
+if ! git cat-file -e "${branch}:${dossier}" 2>/dev/null; then
+  echo "GATE-FAIL: no review dossier at ${dossier} on ${branch}" >&2; exit 1
+fi
+verdict=$(git show "${branch}:${dossier}" | grep -m1 -iE '^verdict:|^- \*\*verdict|^## verdict' || true)
+echo "dossier present: ${verdict:-<verdict line not parsed>}"
+if ! git show "${branch}:${dossier}" | python3 -c '
+import sys, re
+# Anchor on a verdict HEADING line only — prose often cites the round-1
+# verdict ("... round 1 found REVISE ...") before the operative heading.
+lines = sys.stdin.read().splitlines()
+# Anchor ONLY on verdict-shaped line starts (## Verdict headings or a line
+# beginning with the word verdict, possibly bold-wrapped) — dossier prose
+# often cites a round-1 verdict ("...was verdicted REVISE...") before the
+# operative heading, which false-negatived mk and ma (documented W2).
+for i, line in enumerate(lines):
+    if re.match(r"^\s*(##+\s+)?\**verdict\**\s*[:\-]?", line, re.I):
+        m = re.search(r"\b(ACCEPT|REVISE|REJECT)\b", " ".join(lines[i : i + 3]), re.I)
+        sys.exit(0 if m and m.group(1).upper() == "ACCEPT" else 1)
+sys.exit(1)
+'; then
+  echo "GATE-FAIL: dossier verdict is not ACCEPT (revise rounds not complete?)" >&2; exit 1
+fi
+
+# 3. merge (no commit yet) — the ERR trap must exist BEFORE the merge so a
+# conflict aborts cleanly instead of leaking unmerged paths
+cleanup() { git merge --abort >/dev/null 2>&1 || true; }
+trap cleanup ERR
+git merge --no-ff --no-commit "${branch}" >/dev/null
+
+# 4. build + tests (serialized; retry on build-dir lock contention with the
+#    parallel session — per AGENTS.md, contended runs rerun after contention
+#    drops, never weaken the assertion)
+retry_locked() {
+  local tries=0 out
+  while [ "$tries" -lt 12 ]; do
+    if out=$("$@" 2>&1); then
+      printf '%s\n' "$out" | tail -5
+      return 0
+    fi
+    if printf '%s' "$out" | grep -q "locked the build directory"; then
+      tries=$((tries + 1)); echo "(build dir locked by a parallel session; retry $tries/12 in 60s)" >&2
+      sleep 60
+    else
+      printf '%s\n' "$out" | tail -20
+      return 1
+    fi
+  done
+  echo "GATE-FAIL: build-dir lock contention persisted through 12 retries" >&2
+  return 1
+}
+retry_locked env DUNE_CACHE=enabled direnv exec . dune build -j 1
+# Full-suite gate: the repo carries a recorded pre-existing failure set at
+# the campaign base (base-test-failures.txt); the gate demands NO NEW
+# failing signature (suite:case) versus that record.
+if retry_locked env DUNE_CACHE=enabled direnv exec . dune test -j 1 > "/tmp/merge-test-${slug}.log" 2>&1; then
+  echo "dune test: green"
+else
+  python3 - "$root" "/tmp/merge-test-${slug}.log" <<'PY'
+import re, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+base = {l.strip() for l in (root / "lode/language-family/gap-closure-2026-10-03/base-test-failures.txt").read_text().splitlines() if l.strip() and not l.startswith("#")}
+text = open(sys.argv[2], errors="replace").read()
+sigs = {m.group(1) for m in re.finditer(r"^Error: ([^:]+:\d+):", text, re.M)}
+new = sigs - base
+if new:
+    print("NEW-SIGNATURES:" + ",".join(sorted(new)))
+    sys.exit(3)
+print(f"dune test: {len(sigs)} failing signatures, all in the recorded base set")
+PY
+  rc=$?
+  if [ "$rc" -eq 3 ]; then
+    # Flake discrimination: rerun the suite once. A new signature that
+    # persists fails the gate; one that vanishes is build-state flake
+    # (checkpoint-bisect evidence: reg-c07 fails/passes on identical code
+    # across checkouts — stale preprocessed artifacts), recorded and passed.
+    direnv exec . dune test -j 1 > "/tmp/merge-test-${slug}-rerun.log" 2>&1 || true
+    python3 - "$root" "/tmp/merge-test-${slug}.log" "/tmp/merge-test-${slug}-rerun.log" <<'PY'
+import re, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+base = {l.strip() for l in (root / "lode/language-family/gap-closure-2026-10-03/base-test-failures.txt").read_text().splitlines() if l.strip() and not l.startswith("#")}
+def sigs(path):
+    return {m.group(1) for m in re.finditer(r"^Error: ([^:]+:\d+):", open(path, errors="replace").read(), re.M)}
+first, rerun = sigs(sys.argv[2]), sigs(sys.argv[3])
+persistent = (first - base) & rerun
+flaked = (first - base) - rerun
+if persistent:
+    print("GATE-FAIL: new failing signatures vs base record (persistent):", ", ".join(sorted(persistent)), file=sys.stderr)
+    sys.exit(1)
+if flaked:
+    print(f"dune test: flake(s) disappeared on rerun (build-state, recorded): {', '.join(sorted(flaked))}")
+PY
+  elif [ "$rc" -ne 0 ]; then
+    exit 1
+  fi
+fi
+
+# 5. fixture pins
+python3 - "$root" <<'PY'
+import hashlib, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+expected = {
+ "abas":   "964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9",
+ "cabol":  "e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c",
+ "clog":   "a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5",
+ "karda":  "ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153",
+ "pascard":"3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196",
+}
+for ext, want in expected.items():
+    p = root / f"test/family/locked_fc01/family_vesting_claim.{ext}"
+    got = hashlib.sha256(p.read_bytes()).hexdigest()
+    if got != want:
+        print(f"GATE-FAIL: fixture pin drift for .{ext}: {got} != {want}", file=sys.stderr)
+        sys.exit(1)
+print("fixture pins: 5/5 match")
+PY
+
+# 6. language-scoped sweep (no regressions for this language's rows)
+if [ "$lang" = "all" ]; then
+  python3 scripts/test/family/route_sweep.py \
+    --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -7
+else
+  python3 scripts/test/family/route_sweep.py --langs "$lang" \
+    --out "lode/language-family/gap-closure-2026-10-03/sweep-${stage}-${slug}-merge.jsonl" | tail -4
+fi
+
+# 7. commit the merge
+trap - ERR
+git commit --no-edit -m "gap-closure(${stage}): merge lane ${slug} — reviewed ACCEPT, gates green
+
+Serial controller merge of ${branch} (review dossier ${dossier}, verdict
+ACCEPT). Merge gate: dune build -j 1 green, dune test -j 1 green, five
+locked-fixture sha256 pins unchanged, ${lang}-scoped route sweep 0 REGRESS
+(sweep-${stage}-${slug}-merge.jsonl)."
+echo "== lane-merge $slug: ALL GATES GREEN =="

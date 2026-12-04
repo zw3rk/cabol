@@ -1,0 +1,109 @@
+{
+ "write": [
+  {
+   "push": {
+    "storage": false,
+    "value": {
+     "tag": "cell",
+     "content": {
+      "value": [
+       []
+      ],
+      "alignment": [
+       {
+        "tag": "atom",
+        "value": {
+         "tag": "bytes",
+         "length": 1
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "push": {
+    "storage": true,
+    "value": {
+     "tag": "cell",
+     "content": {
+      "value": [
+       [
+        7
+       ]
+      ],
+      "alignment": [
+       {
+        "tag": "atom",
+        "value": {
+         "tag": "bytes",
+         "length": 8
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "ins": {
+    "cached": false,
+    "n": 1
+   }
+  }
+ ],
+ "read": [
+  {
+   "dup": {
+    "n": 0
+   }
+  },
+  {
+   "idx": {
+    "cached": false,
+    "pushPath": false,
+    "path": [
+     {
+      "tag": "value",
+      "value": {
+       "value": [
+        []
+       ],
+       "alignment": [
+        {
+         "tag": "atom",
+         "value": {
+          "tag": "bytes",
+          "length": 1
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "popeq": {
+    "cached": false,
+    "result": {
+     "value": [
+      [
+       7
+      ]
+     ],
+     "alignment": [
+      {
+       "tag": "atom",
+       "value": {
+        "tag": "bytes",
+        "length": 8
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

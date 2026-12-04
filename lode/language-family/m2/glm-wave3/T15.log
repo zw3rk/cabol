@@ -1,0 +1,7 @@
+Done.
+
+**Added** two edge-case tests to `test/kernel/test_kernel.ml` only:
+- `test_interval_edges` — open ends (`None` = ±∞ admitting far-negative/large), `never` excludes its own canonical endpoints (0 and 1), a distinct inverted empty shape contains nothing but is not `equal never`, and `before`/`after` closed-boundary inclusivity.
+- `test_bounds_edges` — `len 0` and `len = max_len` accepted; `len = max_len+1`, negative `len`, and `max_int` rejected as `BOUND_EXCEEDED`; a negative-`max_len` bound (stored as-is) rejects every non-negative length.
+
+**Result:** `make test-kernel` → 42 tests, OK (40 → 42). Committed as `3b510886` on `audit/2026-06-17-findings`. No push, no attribution trailer. Stopping.

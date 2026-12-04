@@ -1,0 +1,5 @@
+(library
+ (name cabol_validation)
+ (public_name cabol.validation)
+ (libraries cabol.common str)
+ (modules validator type_checker))

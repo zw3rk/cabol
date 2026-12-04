@@ -1,0 +1,72 @@
+(** plutus-apps use-case Crowdfunding (the fully parallel collection
+    version) under the locked PasCard surface, spending purpose. The
+    source spending validator is parameterized by the Campaign record
+    {campaignDeadline, campaignCollectionDeadline, campaignOwner} and
+    dispatches on the CampaignAction redeemer; the source constructor
+    order Collect=0 / Refund=1 is kept. PARTIAL: the Collect arm is exact
+    over the script parameters (PAS-26): the ValidityInterval window
+    from deadline to collectionDeadline contains the tx range
+    (Crowdfunding.hs:126-127, 155-160) and the owner signs (:160). The
+    upper fence is the literal EndsBefore(ctx.TxInfo, 2000) — EndsBefore
+    refuses an Integer param (the stored probe with the
+    campaignCollectionDeadline param call does not compile, same
+    instantiation route as the CU-021 const), so the collection deadline
+    is bound at instantiation to the sidecar's per-instance value (2000).
+    Refund (:147-152) takes the bare PaymentPubKeyHash datum, which
+    has no surface cast: dropped fail-closed (no case branch; battery
+    row FAILCLOSED-refund-contributor-after). The datum is unread on
+    Collect: a non-bytes datum the source's typed decode rejects is
+    accepted here (row DISCLOSED-collect-nonbytes-datum).
+
+    unit-id: CU-136-plutus-apps-use-case-crowdfunding
+    corpus-row: CC-0136
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
+    source-sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-24
+    lane: w2-cu-136-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4, retired form): the body
+    was the locked spelling of the same checks (uses PlutusV3, params
+    ctx, checked as-casts, constr dispatch in source arm order). Verdict
+    battery pairs-3.json agreed (pinned pluc, default and -O1).
+    R27 E1 FIX (lane 88 r27 batch E1, retired form): the then-compiling
+    form was value-proven fail-open past the window's upper edge; the
+    EndsBefore upper fence closed it on the artifact's datum ABI.
+    Lane l88 r31 (2026-11-25, RECORDED GAP, superseded r32): the bare
+    contributor datum was claimed to have no surface spelling; honest
+    DatumIsBareKeyHash guard, located refusal, no artifact.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
+    16) — Collect exact with the campaign deadline/owner as script
+    params and the collection deadline as the per-instance literal 2000;
+    Refund dropped fail-closed (row FAILCLOSED-refund-contributor-after);
+    datum unread (probe/CU-136, 11 rows, the literal form verifies 11/11).
+    Battery r32-batteries/CU-136.json (rows acc-collect-in-window-owner,
+    acc-collect-inner-window, rej-collect-early-lower,
+    rej-collect-upper-past, rej-collect-no-upper, rej-collect-wrong-signer,
+    FAILCLOSED-refund-contributor-after, DISCLOSED-collect-nonbytes-datum);
+    disclosed: Refund dropped; datum unread.
+*)
+program PlutusAppsUseCaseCrowdfunding;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; campaignDeadline: Integer; campaignOwner: PaymentKeyHash;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, campaignDeadline));
+      require(EndsBefore(ctx.TxInfo, 2000));
+      require(SignedBy(ctx.TxInfo, campaignOwner));
+      accept;
+  end;
+end.

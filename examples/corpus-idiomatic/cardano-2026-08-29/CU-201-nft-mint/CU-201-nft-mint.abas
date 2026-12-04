@@ -1,0 +1,52 @@
+' RECORDED GAP (lane 99 r24): one-shot mint boundary needs mint-value projection Ctx.Mint (nft.hl:17-27); the surface refuses the projection below.
+' unit-id: CU-201-nft-mint
+' corpus-row: CC-0201
+' source-repo: lley154/helios-examples
+' source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+' source-path: nft/contracts/nft.hl
+' source-sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
+' license: MIT
+' purpose: minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cu-201-adabasic
+' reviewer: queued
+
+CONTRACT FamilyNftMint
+TARGET PlutusV3
+
+VALIDATOR MintNft
+    SPENDING CONTEXT Ctx
+    DIM MintedNft AS Integer = Ctx.Mint
+
+    ' One-shot UTxO-bound NFT minting policy (Helios example nft.hl,
+    ' declared `minting nft`). The source ignores its single-variant
+    ' Init redeemer and accepts only when both of the following hold:
+    ' - the minted value equals exactly one token of the asset class
+    '   (current minting policy hash, empty token name), so the
+    '   transaction mints this NFT and nothing else; and
+    ' - some transaction input spends the fixed authority UTxO with
+    '   id #abc123 at index 0, which binds the NFT to that UTxO and
+    '   gives it its one-shot lifetime.
+    ' The source's trace labels ("NFT1: ", "NFT2: ") are diagnostics
+    ' with no policy effect. This file records the owed policy only.
+    '
+    ' No part of that policy is expressible on this surface. Only the
+    ' SPENDING CONTEXT boundary exists here; the minting purpose is
+    ' the first and largest gap. RECORDED GAP (lane 99 r27): this
+    ' unit ships no artifact. Check and compile (default and -O1)
+    ' (probe ABA-03-bare-datum.abas pins the refused shape) refuse with [ABAS-E2279] at line 20 ("initialized DIM has no
+    ' checked lowering for this shape"): the Ctx.Mint projection
+    ' at line 20 (DIM MintedNft AS Integer = Ctx.Mint) has no checked (probe ABA-03-bare-datum.abas)
+    ' lowering. Per the line-1 guard, the one-shot mint boundary
+    ' still needs the mint-value projection; the source guard
+    ' stands. There is no
+    ' minted-value or transaction-input access, no current-policy-hash
+    ' projection, no asset-class or value construction and equality,
+' no TxId or TxOutputId spelling (input projections refuse per ABA-08-ctx-inputs.abas), no bytestring literal use for the token-name bytes beyond ByteString CONSTs (ABA-16-const-bytes.abas) for
+    ' #abc123, and no iteration over inputs. With every policy (probe ABA-20-recursion.abas)
+    ' condition unverifiable here, no acceptance is claimed (see
+    ' the RECORDED GAP note above).
+    REJECT "one-shot nft mint policy cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,9 @@
+(test
+ (name test_privacy_input)
+ (libraries cabol.midnight ounit2 yojson str)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+(test
+ (name test_privacy_adapter)
+ (libraries cabol.midnight cabol.parser yojson str)
+ (deps ../../midnight_product/boolean/boolean_transition.cabol ../../../examples/midnight/privacy_bulletin_board.cabol)
+ (action (chdir %{workspace_root} (run %{test}))))

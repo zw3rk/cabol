@@ -1,0 +1,10 @@
+{
+  "t": "2026-10-02T06:31:17.268Z",
+  "step": "funded",
+  "addr": "mn_addr_preprod12mekyplhc3s8k6z762mjv2jvcslkn7exhw43twgcu6d03j2zgwms2g8hu7",
+  "night_unshielded": "5000000000",
+  "night_shielded": "0",
+  "dust": "7065019534999991991",
+  "dustCoins": 1,
+  "elapsedMs": 191739
+}

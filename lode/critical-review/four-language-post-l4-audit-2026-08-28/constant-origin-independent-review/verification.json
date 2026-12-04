@@ -1,0 +1,22 @@
+{
+  "source_head": "613428689eac2831b330cae6f639bd5e694a3e41",
+  "manifest_actual_files": 525,
+  "changed_paths": [
+    "src/uplc/codegen_textual.ml",
+    "src/uplc/optimize.ml",
+    "src/uplc/span_final_complete.ml",
+    "test/backend/dune",
+    "test/backend/test_constant_provenance.ml"
+  ],
+  "source_interfaces_actual_equal": 225,
+  "new_test_identical_to_RED_commit": true,
+  "exact_UPLC_pairs": 64,
+  "equal_UPLC_bytes_one_side": 748570,
+  "map_decode_crosschecks": 128,
+  "generated_coordinate_equal_pairs": 64,
+  "repaired_position_checks": 64,
+  "source_aware_occurrences": 40,
+  "wrong_owner_mutation_rejections": 44,
+  "author_occurrence_records_actual_verified": 136,
+  "tracked_status_clean": true
+}

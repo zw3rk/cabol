@@ -1,0 +1,120 @@
+' RECORDED GAP (lane 99 r24): release needs beneficiary-amount math + value/fee/output legs (Vesting.hs:199-246); the surface refuses the projection below.
+' unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
+' corpus-row: CC-0164
+' source-repo: seungheonoh/plinth-plutarch-comparison
+' source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+' source-path: src/Vesting/Contracts/Vesting.hs
+' source-sha256: ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5
+' license: BSD-3-Clause
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-164-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 94 (`DIM ReleaseInputs AS Integer = Ctx.Inputs`;
+' the sanctioned datum DIM above it is kept); the beneficiary-amount math
+' and value/fee/output legs named there are unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Linear vesting spending validator of the seungheonoh/
+' plinth-plutarch-comparison repo (mkVestingValidator,
+' Vesting.hs:159). The datum fixes a beneficiary, a start
+' timestamp, a vesting duration, and a total lovelace amount;
+' the single-variant redeemer Release carries the declared
+' claim. A spend is valid when the beneficiary signed, the
+' declared amount equals the schedule's releasable amount
+' minus what has already left the contract, the beneficiary's
+' ada balance moves by exactly the declared amount net of the
+' fee, and a partial claim returns the remainder to the script
+' under a preserved datum (a full-balance claim needs no
+' continuation output).
+'
+' The locked AdaBasic surface exposes no redeemer payload
+' access beyond bare variant selection (the declared claim
+' rides in the Release payload), no transaction input/output
+' inspection (the own-input lookup, the per-beneficiary ada
+' sums over inputs and outputs, the continuation-output
+' search and its exactly-one count), no value or fee access beyond the threshold predicates that spell per probe ABA-20-value-predicate.abas,
+' no integer arithmetic for the schedule vested(t) = total * beyond the legacy SELECT bodies whose Int arithmetic spells per probe ABA-20-let-arith.abas; CONTEXT arms admit only REQUIRE legs per ABA-20-let.abas)
+' (t - start) / duration clamped to [0, total]
+' (Vesting.hs:143-153), and no inline-datum decode of a
+' continuation output. Rendering the beneficiary signature
+' alone would authorize draining the contract ahead of the
+' schedule -- an unverified state transition -- so the release
+' arm is an unshipped REJECT record (posture ladder rung b, ABA-22;
+' record only; nothing ships -- see the lane-99-r27 note above).
+'
+' Expressible legs recorded, not rendered: signer membership
+' (ABA-15) and the validity lower-bound projection
+' Ctx.ValidityStart (LD-A3) are exposed, but without the
+' declared claim amount they bound nothing (intended record; nothing ships
+' -- see the lane-99-r27 note above). The source reads
+' the validity range's finite lower bound and defaults a
+' non-finite bound to time 0 (Vesting.hs:123-129); the locked
+' projection instead rejects infinite or malformed bounds
+' (LD-A3) -- recorded as a deviation.
+'
+' Net acceptance relation (intended record): the
+' source accepts a non-empty subset of beneficiary-signed
+' transactions on every (datum, redeemer, tx) triple.
+'
+' Schema note: USES VestingDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). Shape: Beneficiary PaymentKeyHash
+' (the source's PubKeyHash) and StartTimestamp, Duration,
+' Amount Int (POSIX milliseconds and lovelace;
+' VestingState.hs:51-56), fields PascalCased per house style.
+' Requiring and decoding the datum mirrors the source's typed
+' decode (Just envelope unwrapped at Vesting.hs:171-184): a
+' missing or malformed datum rejects at the DIM, before any
+' policy statement runs.
+
+CONTRACT FamilyPlinthVesting
+TARGET PlutusV3
+USES VestingDatumV1
+
+' Redeemer tag mined from the CABOL translation of this CU
+' (Release = Constr 0 [amount, ...]); the amount field stays
+' unread. Arm bodies unchanged.
+TYPE Release AS CONSTR 0 ()
+
+VALIDATOR Vesting
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the vesting datum mirrors the
+    ' source's typed decode; a missing or malformed datum
+    ' rejects here. The source's Nothing-envelope and
+    ' non-Spending script-info cases fail the same way
+    ' (Vesting.hs:250-251), enforced by the purpose line and
+    ' this DIM.
+    DIM VestingState AS VestingDatum = Ctx.Datum
+    DIM ReleaseInputs AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE Release
+            ' The source owes this arm: the beneficiary must
+            ' sign (Vesting.hs:199); the declared amount must
+            ' equal vested(txEarliest) - (total - contract
+            ' balance) (Vesting.hs:211-220); the beneficiary's
+            ' output ada must equal declared + input ada - fee
+            ' (Vesting.hs:243-246); and a partial claim must
+            ' leave exactly one output at the script address
+            ' carrying an unchanged datum, while a full-balance
+            ' claim (declared == contract balance) needs no
+            ' continuation output (Vesting.hs:223-238).
+            ' Redeemer payload, arithmetic, value/fee, and
+            ' output/datum access are all unexposed, so the arm
+            ' cannot be enforced.
+            REJECT "release cannot be verified"
+        CASE ELSE
+            ' The source redeemer has exactly one variant,
+            ' Release (VestingState.hs:42,70); CASE ELSE is the
+            ' sanctioned totality spelling (LD-A4) and is
+            ' unreachable for the source's own redeemer type.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

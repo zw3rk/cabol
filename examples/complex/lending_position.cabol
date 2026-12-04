@@ -1,0 +1,281 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. LENDING-POSITION.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-30".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Morpho-style single-borrower collateralised lending
+      * position. Each UTxO at this script IS one position: it
+      * holds the borrower's collateral, the datum tracks debt
+      * (in lovelace) plus the accrual / health-check parameters.
+      *
+      * Centrepiece: the validator reads an oracle UTxO as a
+      * REFERENCE input (no spend, no contention) to obtain the
+      * collateral price in lovelace per collateral unit. This is
+      * the first CABOL contract to exercise
+      * `read-reference-input-datum-field-int` — the primitive
+      * flagged across DEX, lending, and prediction-market research
+      * as the highest-leverage unblock for Tier 3 contracts.
+      *
+      * Three redeemer actions:
+      *
+      *   ADD-COLLATERAL (0):
+      *     anyone (typically the borrower) deposits DELTA more
+      *     collateral; new datum carries the updated total. Debt
+      *     just accrues by the elapsed-time formula. No health
+      *     check — adding collateral can only improve the ratio.
+      *
+      *   REPAY (1):
+      *     anyone pays DELTA lovelace to the LOAN-AUTHORITY-PKH
+      *     to reduce the position's debt. Useful as a public good
+      *     and for third-party reorg recovery. DELTA must not
+      *     exceed accrued debt; new datum reflects the lower
+      *     balance.
+      *
+      *   LIQUIDATE (2):
+      *     anyone may close out an unhealthy position. The
+      *     position is unhealthy when the oracle-priced
+      *     collateral value × LLTV-BPS is less than the accrued
+      *     debt × 10000. The liquidator pays DELTA lovelace to
+      *     LOAN-AUTHORITY-PKH and receives DELTA × (10000 +
+      *     LIQ-BONUS-BPS) / 10000 worth of collateral at the
+      *     oracle price (rounded down). The continuing output
+      *     UTxO reflects the post-liquidation collateral and
+      *     debt.
+      *
+      * Interest accrual is simple-interest (linear in elapsed
+      * seconds) — sidesteps the need for a power / exp builtin.
+      * Real-world contracts use compound interest via Taylor
+      * expansion; for this demonstration the linear form is
+      * sufficient to show the time-accumulator pattern.
+      *
+      *   interest = DEBT × INTEREST-RATE-BPS × elapsed
+      *              / (10000 × 31_536_000)
+      *
+      * where 31_536_000 = seconds in a year. The denominator
+      * is the constant `WS-SECONDS-BPS-DEN` (315_360_000_000).
+      *
+      * Oracle datum convention: Constr 0 [I PRICE] — single
+      * integer field at index 0 holding "lovelace per collateral
+      * unit" as a scaled integer. A real Charli3 / Orcfax feed
+      * would be richer (timestamp, confidence interval, …); the
+      * CABOL reader is field-indexed so adapting to the real
+      * format is a one-line change.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    Hash of THIS lending validator (gates continuing output).
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "ababababababababababababababababababababababcafe22222222".
+      *    Hash of the oracle script — the validator reads the
+      *    first reference input at this address to fetch PRICE.
+           SELECT ORACLE-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "0123456789abcdef0123456789abcdef0123456789abcdef01234567".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-CONST.
+          05 WS-BPS-DEN          PIC S9(18) USAGE COMP-5 VALUE 10000.
+      *    10_000 × 31_536_000  (BPS-denominator × seconds/year)
+          05 WS-SECONDS-BPS-DEN  PIC S9(18) USAGE COMP-5
+                                 VALUE 315360000000.
+       01 WS-CALC.
+          05 WS-NOW              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ELAPSED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INTEREST         PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-ACCRUED          PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COLLAT-VALUE     PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-HEALTH-LHS       PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-HEALTH-RHS       PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-BONUS            PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-SEIZE-VALUE      PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-SEIZED-COLLAT    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEW.
+          05 WS-NEW-COLLATERAL   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-DEBT         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COLLAT-AT-OUT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AUTHORITY-PAID   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LIQUIDATOR-RECV  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POSITION-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 POSITION-REDEEMER.
+          10 ACTION              PIC 9(1).
+             88 ACT-ADD-COLL     VALUE 0.
+             88 ACT-REPAY        VALUE 1.
+             88 ACT-LIQUIDATE    VALUE 2.
+          10 DELTA               PIC S9(18) USAGE COMP-5.
+          10 LIQUIDATOR-PKH      PIC X(28).
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 POSITION-DATUM.
+          15 BORROWER-PKH        PIC X(28).
+          15 COLLATERAL-POLICY   PIC X(28).
+          15 COLLATERAL-NAME     PIC X(2).
+          15 LOAN-AUTHORITY-PKH  PIC X(28).
+          15 COLLATERAL-AMOUNT   PIC S9(18) USAGE COMP-5.
+          15 DEBT                PIC S9(18) USAGE COMP-5.
+          15 LAST-ACCRUAL        PIC S9(18) USAGE COMP-5.
+          15 INTEREST-RATE-BPS   PIC S9(18) USAGE COMP-5.
+          15 LLTV-BPS            PIC S9(18) USAGE COMP-5.
+          15 LIQ-BONUS-BPS       PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-POSITION.
+      *
+      *    ============== COMMON ACCRUAL + ORACLE READ ==============
+      *
+      *    1. Read tx-valid-from as the canonical "now".
+           CALL "tx-valid-from" RETURNING WS-NOW.
+      *
+      *    2. Accrue interest since LAST-ACCRUAL.
+           COMPUTE WS-ELAPSED = WS-NOW - LAST-ACCRUAL.
+           IF WS-ELAPSED < 0
+              REJECT BECAUSE "validity range earlier than last accrual"
+           END-IF.
+           COMPUTE WS-INTEREST =
+              DEBT * INTEREST-RATE-BPS * WS-ELAPSED
+              / WS-SECONDS-BPS-DEN.
+           COMPUTE WS-ACCRUED = DEBT + WS-INTEREST.
+      *
+      *    3. Read the oracle's reported price from a reference
+      *       input. Field 0 of the oracle's inline datum is the
+      *       integer "lovelace per collateral unit".
+           CALL "read-reference-input-datum-field-int"
+              USING ORACLE-SCRIPT 0
+              RETURNING WS-PRICE.
+           IF WS-PRICE <= 0
+              REJECT BECAUSE "oracle reported non-positive price"
+           END-IF.
+      *
+           EVALUATE TRUE
+              WHEN ACT-ADD-COLL
+                 PERFORM HANDLE-ADD
+              WHEN ACT-REPAY
+                 PERFORM HANDLE-REPAY
+              WHEN ACT-LIQUIDATE
+                 PERFORM HANDLE-LIQUIDATE
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT CHECKS ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING POOL-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one position output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM POSITION-DATUM
+              REPLACING COLLATERAL-AMOUNT BY WS-NEW-COLLATERAL
+                        DEBT BY WS-NEW-DEBT
+                        LAST-ACCRUAL BY WS-NOW.
+      *
+      *    Continuing UTxO holds exactly the post-action collateral.
+           CALL "sum-output-value-at-script"
+              USING POOL-SCRIPT COLLATERAL-POLICY COLLATERAL-NAME
+              RETURNING WS-COLLAT-AT-OUT.
+           IF WS-COLLAT-AT-OUT IS NOT EQUAL TO WS-NEW-COLLATERAL
+              REJECT BECAUSE
+                 "continuing collateral does not match new datum"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ================ ADD-COLLATERAL =================
+       HANDLE-ADD.
+           IF DELTA <= 0
+              REJECT BECAUSE "ADD-COLLATERAL delta must be positive"
+           END-IF.
+           COMPUTE WS-NEW-COLLATERAL = COLLATERAL-AMOUNT + DELTA.
+           MOVE WS-ACCRUED TO WS-NEW-DEBT.
+      *
+      *    ==================== REPAY ======================
+       HANDLE-REPAY.
+           IF DELTA <= 0
+              REJECT BECAUSE "REPAY delta must be positive"
+           END-IF.
+           IF DELTA > WS-ACCRUED
+              REJECT BECAUSE "REPAY exceeds accrued debt"
+           END-IF.
+           CALL "value-paid-to-pubkey"
+              USING LOAN-AUTHORITY-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-AUTHORITY-PAID.
+           IF WS-AUTHORITY-PAID < DELTA
+              REJECT BECAUSE "loan authority underpaid on REPAY"
+           END-IF.
+           MOVE COLLATERAL-AMOUNT TO WS-NEW-COLLATERAL.
+           COMPUTE WS-NEW-DEBT = WS-ACCRUED - DELTA.
+      *
+      *    ================== LIQUIDATE ====================
+       HANDLE-LIQUIDATE.
+           IF DELTA <= 0
+              REJECT BECAUSE "LIQUIDATE delta must be positive"
+           END-IF.
+           IF DELTA > WS-ACCRUED
+              REJECT BECAUSE "LIQUIDATE exceeds accrued debt"
+           END-IF.
+      *
+      *    Position must be UNHEALTHY:
+      *      WS-ACCRUED * 10000 > COLLATERAL × PRICE × LLTV-BPS
+      *
+           COMPUTE WS-COLLAT-VALUE = COLLATERAL-AMOUNT * WS-PRICE.
+           COMPUTE WS-HEALTH-LHS = WS-ACCRUED * WS-BPS-DEN.
+           COMPUTE WS-HEALTH-RHS = WS-COLLAT-VALUE * LLTV-BPS.
+           IF WS-HEALTH-LHS <= WS-HEALTH-RHS
+              REJECT BECAUSE
+                 "position still healthy; cannot liquidate"
+           END-IF.
+      *
+      *    Liquidator pays DELTA lovelace to the loan authority.
+           CALL "value-paid-to-pubkey"
+              USING LOAN-AUTHORITY-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-AUTHORITY-PAID.
+           IF WS-AUTHORITY-PAID < DELTA
+              REJECT BECAUSE
+                 "loan authority underpaid on LIQUIDATE"
+           END-IF.
+      *
+      *    Liquidator receives DELTA × (10000 + LIQ-BONUS-BPS) /
+      *    10000 / PRICE  units of collateral.
+           COMPUTE WS-BONUS = DELTA * LIQ-BONUS-BPS / WS-BPS-DEN.
+           COMPUTE WS-SEIZE-VALUE = DELTA + WS-BONUS.
+           COMPUTE WS-SEIZED-COLLAT = WS-SEIZE-VALUE / WS-PRICE.
+           IF WS-SEIZED-COLLAT > COLLATERAL-AMOUNT
+              REJECT BECAUSE
+                 "seizure exceeds available collateral"
+           END-IF.
+      *
+           CALL "value-paid-to-pubkey"
+              USING LIQUIDATOR-PKH COLLATERAL-POLICY COLLATERAL-NAME
+              RETURNING WS-LIQUIDATOR-RECV.
+           IF WS-LIQUIDATOR-RECV < WS-SEIZED-COLLAT
+              REJECT BECAUSE
+                 "liquidator not paid the seized collateral"
+           END-IF.
+      *
+           COMPUTE WS-NEW-COLLATERAL =
+              COLLATERAL-AMOUNT - WS-SEIZED-COLLAT.
+           COMPUTE WS-NEW-DEBT = WS-ACCRUED - DELTA.
+      *
+       END CONTRACT LENDING-POSITION.

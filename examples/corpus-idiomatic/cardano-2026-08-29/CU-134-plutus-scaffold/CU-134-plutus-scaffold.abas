@@ -1,0 +1,127 @@
+' RECORDED GAP (lane 99 r24): one-shot UTxO-consumed leg needs input outRef scan Ctx.Inputs (ExampleContracts.hs:27-29); password guard needs SHA3-256 (:75-78); the surface refuses the projection below.
+' unit-id: CU-134-plutus-scaffold
+' corpus-row: CC-0134
+' source-repo: https://github.com/mlabs-haskell/the-plutus-scaffold
+' source-commit: 26ff37dca7a529f3370b7a109f6bde8975d2ee7e
+' source-path: onchain/src/Plutarch/ExampleContracts.hs
+' source-sha256: 82215416c4005e45f6628d0c6c32338e1b1c53814da48be428bd052a8892ae9b
+' license: unknown
+' purpose: mixed (spending x2 + minting x2; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0134-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 117 (`DIM SpentOutRef AS Integer = Ctx.Inputs`);
+' the input outRef scan named there is unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' The example-contract scaffold of mlabs-haskell/the-plutus-scaffold
+' -- the pinned module onchain/src/Plutarch/ExampleContracts.hs
+' exports four scripts (:6): alwaysSucceeds (:17-18), the one-shot
+' NFT minting policy nftMp (:20-32), the mint/burn token policy
+' mkSimpleMP (:41-59, redeemer PMintRedeemer :34-39), and the
+' password-protected spending validator mkPasswordValidator
+' (:66-85, inner pmkPasswordValidator). Two spending entries, two
+' minting policies; the shared guard helper pguardC aborts the
+' script with a trace message when its condition is false
+' (:89-90), the Plutarch analog of a failed REQUIRE.
+'
+' Subject selection (disclosed): this artifact renders the password
+' validator -- the file's only policy-bearing spending entry and
+' its own stated "good nontrivial example" (:64-65). alwaysSucceeds
+' is trivially expressible (it would be a bare ACCEPT), but
+' rendering the accept-all script as the file's one locked
+' VALIDATOR (ABA-01) would leave the substantive policy
+' unrendered, so it and both mint policies are recorded below as
+' companions, not rewritten (CU-159 subject-selection precedent).
+' MINTING CONTEXT shells spell on this surface (probe ABA-20-minting-own.abas), but
+' a minting policy is never purpose-swapped into a validator (the
+' header purpose: preserves the source's own).
+'
+' Subject policy, mapped. mkPasswordValidator is parameterized by
+' the plaintext password as data (PAsData PByteString, :80; the
+' inner signature marks the plaintext leg "bad!", :71). At
+' parameterization the wrapper computes pwHash = sha3_256 of that
+' password (:82) and embeds the hash in the compiled script; the
+' spent datum is PUnit (:70, applied :85) and the redeemer is the
+' password attempt, a raw bytestring decoded from its data
+' (pasByteStr, :83). The whole policy is one guard
+' (pmkPasswordValidator :75-78): sha3_256(redeemer) == pwHash,
+' tracing "Incorrect password" on failure (:76-77). The source
+' itself warns never to deploy this shape: an attacker with the
+' serialized script can brute-force the password against the
+' embedded hash (:61-65).
+'
+' Nothing of that guard is expressible here (SHA3-256 lacks a locked predicate, ABA-20-crypto-sha3.abas);
+' the pre-lock FC06 spelling is not locked-surface syntax, while hash and password
+' operands spell as ByteString CONSTs (ABA-16-const-bytes.abas); no PARAMETER is
+' bound in this shell (PARAMETERs spell in legacy shells, ABA-13-foreach-ok.abas).
+' The redeemer is a constructor-less bytestring, so even LD-A4's
+' bare SELECT CASE shape would fabricate a redeemer ABI the source
+' does not have (CU-133/CU-081 posture). The password parameter
+' cannot relocate into a datum either: the source datum is PUnit,
+' and moving the secret's selection into spender-supplied
+' transaction data would change the trust model the source's own
+' warning describes (ABA-24; CU-159/CU-165 record-not-relocate
+' posture). The hash check is the only guard on acceptance, so the
+' password leg below is an unshipped REJECT record, not an
+' acceptance of an unverified preimage (ABA-22 rung b; CU-001
+' blake2b-preimage and CU-133 math-check precedent) -- record only;
+' nothing ships (see the lane-99-r27 note above).
+'
+' Companion scripts, recorded not rendered. alwaysSucceeds
+' (:17-18) ignores datum, redeemer and context and returns unit --
+' it accepts every spend on its boundary. nftMp (:20-32) is
+' parameterized by a UTxO reference and a token name (its first
+' PScriptHash parameter is unused, :21; the own symbol comes from
+' the Minting purpose itself, :24-25) and requires, under that
+' purpose, some input's outRef equal to the parameter reference
+' ("UTxO not consumed", :27-29) and mint valueOf(ownSym, tn) == 1
+' ("Wrong NFT mint amount", :30-31) -- the one-shot UTxO-bound NFT
+' pattern (the opshin sibling, CU-108). mkSimpleMP (:41-59) is
+' parameterized by a token name (:41, wrapper :57-59), dispatches
+' its redeemer PMintTokens | PBurnTokens (:34-39), takes the own
+' symbol from the Minting purpose (:45-46), and requires mint
+' valueOf(ownSym, tn) > 0 under MintTokens ("Tokens minted <= 0
+' with 'MintTokens' redeemer", :50-51; the #> helper is strict
+' greater-than, :101-103) and < 0 under BurnTokens ("Tokens minted
+' >= 0 with 'BurnTokens' redeemer", :53-54). None of those policies
+' is exercisable or expressible here: the minting purpose itself
+' (ABA-20), input scanning and TxOutRef equality (ABA-08, ABA-13),
+' mint-value access and quantity comparison (ABA-20), and
+' constructor dispatch beyond the bare SELECT CASE REDEEMER labels
+' (ABA-20).
+'
+' No USES module and no DIM: the source's spent datum is PUnit,
+' there is no datum schema to stand in for, and nothing below reads
+' a typed record (ABA-03; the CU-108/CU-159 no-USES posture).
+'
+' Net acceptance relation vs the source, per boundary (intended record;
+' nothing ships -- see the lane-99-r27 note above). The source's password
+' validator accepts a spend exactly when the SHA3-256 of the redeemer
+' bytestring equals the parameterization-time SHA3-256 of the password
+' (:75-85). The three companions are not exercised on this surface:
+' alwaysSucceeds accepts all spends, and both mint policies are
+' minting-purpose scripts no spending validator can stand in for.
+
+CONTRACT FamilyPasswordCheck
+TARGET PlutusV3
+
+VALIDATOR PasswordCheck
+    SPENDING CONTEXT Ctx
+    DIM SpentOutRef AS Integer = Ctx.Inputs
+
+    ' The whole policy is one guard: SHA3-256 of the redeemer
+    ' bytestring equal to the hash embedded at parameterization
+    ' (pmkPasswordValidator :75-78, wrapper :80-85). No hashing,
+    ' bytestring or parameter construct exists here (see header),
+    ' and accepting an unverified preimage would authorize every
+    ' spend if it checked, so the entry below is an unconditional
+    ' REJECT (kept; the file does not check).
+    REJECT "password authorization cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

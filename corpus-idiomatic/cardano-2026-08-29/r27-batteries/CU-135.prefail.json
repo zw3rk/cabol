@@ -1,0 +1,47 @@
+{
+ "unit": "CU-135-plutus-apps-use-case-auction",
+ "corpus_row": "CC-135",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-135-plutus-apps-use-case-auction/CU-135-plutus-apps-use-case-auction.pascard",
+ "artifact_sha256": "0ae224ba3b94941252d5d6ab98685bf44e40c2d8337683c4bc31ad46bbfa301f",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Auction.hs",
+  "note": "Bid newBid>highestBid + payback + window + relock (Auction.hs:131-140); Payout from apEndTime + owner/asset payments (Auction.hs:146-148); verified at pinned commit this session"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-bid-valid",
+   "expect": "accept",
+   "why": "source accepts: higher bid stipulated, previous highestBid 1000 paid back, validity inside window (Auction.hs:131-134)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 5000, I 1000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  },
+  {
+   "name": "reject-bid-low",
+   "expect": "reject",
+   "why": "source rejects: newBid 500 < highestBid 1000 (Auction.hs:131) though payback present; artifact accepts on payback alone",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 5000, I 1000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  },
+  {
+   "name": "reject-bid-late",
+   "expect": "reject",
+   "why": "source rejects: validity lower 6000 past 1+apEndTime 5001 (Auction.hs:134) though payback present; artifact accepts (no upper fence)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 5000, I 1000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  },
+  {
+   "name": "accept-payout-valid",
+   "expect": "accept",
+   "why": "source accepts: late payout, owner paid 1000, stipulated apAsset paid to bidder (Auction.hs:146-148)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #61616161616161616161616161616161616161616161616161616161, Map [(B #746f6b, I 5)]), (B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 6000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 5000, I 1000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  },
+  {
+   "name": "reject-payout-early",
+   "expect": "reject",
+   "why": "source rejects: validity lower 100 before apEndTime 5000 (Auction.hs:146); artifact rejects: StartsAtOrAfter fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 1 [I 200], Constr 0 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 5000, I 1000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

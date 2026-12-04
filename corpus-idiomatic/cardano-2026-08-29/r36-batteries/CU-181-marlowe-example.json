@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0181",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "77f4231f9bb9541cd6769a3838cbc2c409569e70",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "note": "spend structured products (StructuredProducts.hs): deposit, choice, observation, payout and re-lock legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path",
+  "path": "marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs",
+  "repo": "marlowe-lang/marlowe-cardano",
+  "sha256": "3b510887c5c9621278169f5c2b8ba8c8f1218358f06cbac0f001d4f995f6c0f7"
+ },
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .MarloweDepositApplies.",
+ "rows": [],
+ "unit": "CU-181-marlowe-example"
+}

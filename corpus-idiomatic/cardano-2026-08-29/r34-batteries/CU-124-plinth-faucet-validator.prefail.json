@@ -1,0 +1,30 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-124-plinth-faucet-validator.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0124",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "9d069a119bfafbcc3220e3dac7cb269e83872afa",
+  "commit": "3ee4607dc51bd63524238d81b42c38cb1d513dbe",
+  "note": "faucet spend (FaucetValidator.hs:118-175); access-token values, receiver payout, continuing output inexpressible; fail-closed 0b; PRE-GAP form battery",
+  "path": "src/FaucetValidator.hs",
+  "repo": "lley154/cardano-plinth-examples",
+  "sha256": "1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 5000000), (B #666175636574)])])])]))",
+   "expect": "accept",
+   "name": "accept-faucet-withdraw",
+   "why": "source accepts: access-token-held spend paying receiver >= withdrawalAmount with the faucet stock conserved (FaucetValidator.hs:118-175); artifact rejects: fail-closed 0b"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 5000000), (B #666175636574)])])])]))",
+   "expect": "reject",
+   "name": "reject-no-access-token",
+   "why": "source rejects: no access token among spent values (FaucetValidator.hs:118-175); artifact rejects: 0b rejects every spend"
+  }
+ ],
+ "unit": "CU-124-plinth-faucet-validator"
+}

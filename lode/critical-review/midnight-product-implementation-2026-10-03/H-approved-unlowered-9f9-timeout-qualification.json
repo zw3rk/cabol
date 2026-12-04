@@ -1,0 +1,40 @@
+{
+  "format": "cabol-midnight-source-gate-qualification",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "inconclusive-timeout",
+  "target": "test-midnight-unlowered-guard",
+  "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+  "fiveMinuteLoad": 25.9345703125,
+  "argv": [
+    "/bin/bash",
+    "-p",
+    "scripts/test/midnight_ocaml_env.sh",
+    "timeout",
+    "--kill-after=30s",
+    "900",
+    "make",
+    "--no-print-directory",
+    "-j1",
+    "test-midnight-unlowered-guard"
+  ],
+  "startedUtc": "2026-10-04T01:24:10.861388+00:00",
+  "terminalExecSession": 84481,
+  "controllerExitCode": 70,
+  "terminal": {
+    "phase": "terminal",
+    "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "exitCode": 124,
+    "controllerFailure": true,
+    "ownedPid": 81119,
+    "ownedPgid": 81119,
+    "ownedGroupAbsent": false,
+    "elapsedSeconds": 900.139
+  },
+  "independentOwnedGroupAbsentAfterTerminal": true,
+  "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-unlowered-9f9-first.log",
+  "rawLogSha256": "35df1d5509ae07359ab02711f4d34be2934e2292e9cc1f1a3015af6f80d61e03",
+  "completedSourceInvocations": 14,
+  "expectedSourceInvocations": 21,
+  "scope": "Actual full-corpus sweep reached900s before complete21-source and token sweep. Fourteen invocations completed with intended nonzeroexit; no fullguardPASS. Cleanup helper raisedPermissionError atterminal; originalfooter preserved, later independentkill0 andps confirm group81119absent. No rootcause,crypto,proof,wallet/chain/mainnet orperformance-improvementclaim."
+}

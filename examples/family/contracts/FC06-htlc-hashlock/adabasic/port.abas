@@ -1,0 +1,30 @@
+CONTRACT FamilyHashlockPort
+TARGET Cardano.PlutusV3
+TYPE Claim AS CONSTR 0 (preimage AS ByteString)
+TYPE Refund AS CONSTR 1 ()
+TYPE HtlcDatum AS RECORD
+  seller AS PaymentKeyHash
+  buyer AS PaymentKeyHash
+  hashlock AS ByteString
+  deadline AS PosixTime
+END TYPE
+VALIDATOR Htlc SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS HtlcDatum
+    MATCH Ctx.REDEEMER
+      WHEN AS Claim
+        REQUIRE SHA2_256_EQ(preimage, hashlock)
+        REQUIRE TRANSACTION_SIGNED_BY(buyer)
+        ACCEPT
+      WHEN AS Refund
+        REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(deadline)
+        REQUIRE TRANSACTION_SIGNED_BY(seller)
+        ACCEPT
+      WHEN OTHER
+        REJECT "unknown htlc action"
+    END MATCH
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT

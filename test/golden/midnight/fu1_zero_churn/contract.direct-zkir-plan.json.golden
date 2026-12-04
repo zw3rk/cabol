@@ -1,0 +1,537 @@
+{
+  "format": "cabol-direct-zkir-plan",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "status": "plan-only",
+  "rawZkirEmitted": false,
+  "analysisScope": "deterministic-boundary-circuit",
+  "contract": "FU1-ZERO-CHURN",
+  "eligibleCircuits": [ "run" ],
+  "eligibleCircuitCount": 1,
+  "emitterReadyCircuits": [ "run" ],
+  "emitterReadyCircuitCount": 1,
+  "emitterBlockedCircuits": [],
+  "emitterBlockedCircuitCount": 0,
+  "skippedCircuits": [],
+  "circuits": [
+    {
+      "eligible": true,
+      "sourceName": "RUN",
+      "compactName": "run",
+      "returnType": "Uint<64>",
+      "values": [
+        {
+          "sourceName": "IN-X",
+          "compactName": "in_x",
+          "type": "Uint<64>",
+          "usage": null,
+          "occursCount": null,
+          "vectorElementType": null,
+          "storage": "linkage",
+          "role": "public-input",
+          "constantValue": null
+        },
+        {
+          "sourceName": "FOO",
+          "compactName": "foo",
+          "type": "Uint<64>",
+          "usage": null,
+          "occursCount": null,
+          "vectorElementType": null,
+          "storage": "working",
+          "role": "constant",
+          "constantValue": "1"
+        },
+        {
+          "sourceName": "BAR",
+          "compactName": "bar",
+          "type": "Uint<64>",
+          "usage": null,
+          "occursCount": null,
+          "vectorElementType": null,
+          "storage": "working",
+          "role": "constant",
+          "constantValue": "2"
+        }
+      ],
+      "publicInputs": [
+        {
+          "sourceName": "IN-X",
+          "compactName": "in_x",
+          "type": "Uint<64>",
+          "usage": null,
+          "storage": "linkage"
+        }
+      ],
+      "constants": [
+        {
+          "sourceName": "FOO",
+          "compactName": "foo",
+          "type": "Uint<64>",
+          "value": "1"
+        },
+        {
+          "sourceName": "BAR",
+          "compactName": "bar",
+          "type": "Uint<64>",
+          "value": "2"
+        }
+      ],
+      "expressionOrder": [
+        "expr-0001", "expr-0002", "expr-0003", "expr-0004"
+      ],
+      "expressions": [
+        {
+          "id": "expr-0001",
+          "source": "FOO + IN-X",
+          "compact": "(foo + in_x)",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 18,
+            "line_end": 18,
+            "col_start": 4,
+            "col_end": 19
+          },
+          "type": "Uint<64>",
+          "childExpressionIds": [ "expr-0002", "expr-0004" ],
+          "dependencies": [ "foo", "in_x" ],
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "binary-op",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "node": {
+            "kind": "binary-op",
+            "operator": "+",
+            "operatorKind": "add",
+            "resultType": "Uint<64>",
+            "leftExpressionId": "expr-0002",
+            "leftType": "Uint<64>",
+            "rightExpressionId": "expr-0004",
+            "rightType": "Uint<64>",
+            "left": {
+              "id": "expr-0002",
+              "source": "foo",
+              "compact": "foo",
+              "type": "Uint<64>"
+            },
+            "right": {
+              "id": "expr-0004",
+              "source": "in_x",
+              "compact": "in_x",
+              "type": "Uint<64>"
+            }
+          }
+        },
+        {
+          "id": "expr-0002",
+          "source": "FOO",
+          "compact": "foo",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 18,
+            "line_end": 18,
+            "col_start": 4,
+            "col_end": 19
+          },
+          "type": "Uint<64>",
+          "childExpressionIds": [],
+          "dependencies": [ "foo" ],
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "reference",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "node": {
+            "kind": "reference",
+            "name": "foo",
+            "sourceName": "FOO",
+            "type": "Uint<64>",
+            "storage": "working"
+          }
+        },
+        {
+          "id": "expr-0003",
+          "source": "BAR",
+          "compact": "bar",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 20,
+            "line_end": 20,
+            "col_start": 4,
+            "col_end": 24
+          },
+          "type": "Uint<64>",
+          "childExpressionIds": [],
+          "dependencies": [ "bar" ],
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "reference",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "node": {
+            "kind": "reference",
+            "name": "bar",
+            "sourceName": "BAR",
+            "type": "Uint<64>",
+            "storage": "working"
+          }
+        },
+        {
+          "id": "expr-0004",
+          "source": "in_x",
+          "compact": "in_x",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 18,
+            "line_end": 18,
+            "col_start": 4,
+            "col_end": 19
+          },
+          "type": "Uint<64>",
+          "childExpressionIds": [],
+          "dependencies": [ "in_x" ],
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "reference",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "node": {
+            "kind": "reference",
+            "name": "in_x",
+            "sourceName": "IN-X",
+            "type": "Uint<64>",
+            "storage": "linkage"
+          }
+        }
+      ],
+      "operationOrder": [ "op-0001", "op-0002", "op-0003" ],
+      "operationTable": [
+        {
+          "id": "op-0001",
+          "reads": [ "expr-0001" ],
+          "writes": [ "foo" ],
+          "expressionReads": [ "expr-0001" ],
+          "valueReads": [ "foo", "in_x" ],
+          "valueWrites": [ "foo" ],
+          "op": "assign",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 18,
+            "line_end": 18,
+            "col_start": 4,
+            "col_end": 19
+          },
+          "target": "foo",
+          "targetSource": "FOO",
+          "targetType": "Uint<64>",
+          "sourceType": "Uint<64>",
+          "disclosure": false,
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "assign",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "expression": {
+            "id": "expr-0001",
+            "source": "FOO + IN-X",
+            "compact": "(foo + in_x)",
+            "type": "Uint<64>"
+          }
+        },
+        {
+          "id": "op-0002",
+          "reads": [ "expr-0002" ],
+          "writes": [ "bar" ],
+          "expressionReads": [ "expr-0002" ],
+          "valueReads": [ "foo" ],
+          "valueWrites": [ "bar" ],
+          "op": "assign",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 19,
+            "line_end": 19,
+            "col_start": 4,
+            "col_end": 19
+          },
+          "target": "bar",
+          "targetSource": "BAR",
+          "targetType": "Uint<64>",
+          "sourceType": "Uint<64>",
+          "disclosure": false,
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "assign",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "expression": {
+            "id": "expr-0002",
+            "source": "FOO",
+            "compact": "foo",
+            "type": "Uint<64>"
+          }
+        },
+        {
+          "id": "op-0003",
+          "reads": [ "expr-0003" ],
+          "writes": [],
+          "expressionReads": [ "expr-0003" ],
+          "valueReads": [ "bar" ],
+          "valueWrites": [],
+          "op": "return",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 20,
+            "line_end": 20,
+            "col_start": 4,
+            "col_end": 24
+          },
+          "value": {
+            "id": "expr-0003",
+            "source": "BAR",
+            "compact": "bar",
+            "type": "Uint<64>"
+          },
+          "returnType": "Uint<64>",
+          "inferredValueType": "Uint<64>",
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "return",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          }
+        }
+      ],
+      "valueFlow": [
+        {
+          "operationId": "op-0001",
+          "reads": [
+            {
+              "sourceName": "FOO",
+              "compactName": "foo",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "constant",
+              "constantValue": "1"
+            },
+            {
+              "sourceName": "IN-X",
+              "compactName": "in_x",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "linkage",
+              "role": "public-input",
+              "constantValue": null
+            }
+          ],
+          "writes": [
+            {
+              "sourceName": "FOO",
+              "compactName": "foo",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "constant",
+              "constantValue": "1"
+            }
+          ]
+        },
+        {
+          "operationId": "op-0002",
+          "reads": [
+            {
+              "sourceName": "FOO",
+              "compactName": "foo",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "constant",
+              "constantValue": "1"
+            }
+          ],
+          "writes": [
+            {
+              "sourceName": "BAR",
+              "compactName": "bar",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "constant",
+              "constantValue": "2"
+            }
+          ]
+        },
+        {
+          "operationId": "op-0003",
+          "reads": [
+            {
+              "sourceName": "BAR",
+              "compactName": "bar",
+              "type": "Uint<64>",
+              "usage": null,
+              "occursCount": null,
+              "vectorElementType": null,
+              "storage": "working",
+              "role": "constant",
+              "constantValue": "2"
+            }
+          ],
+          "writes": []
+        }
+      ],
+      "emitterReadiness": {
+        "allOperationsSupported": true,
+        "allExpressionsSupported": true,
+        "emitAlignedAllExpressionsSupported": false,
+        "emitAlignedUnsupportedReasons": [
+          "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
+        ],
+        "supportedOperationIds": [ "op-0001", "op-0002", "op-0003" ],
+        "unsupportedOperations": [],
+        "supportedExpressionIds": [
+          "expr-0001", "expr-0002", "expr-0003", "expr-0004"
+        ],
+        "unsupportedExpressions": [],
+        "unsupportedReasons": [],
+        "failurePhases": [],
+        "diagnosticCodes": [],
+        "unsupportedDiagnostics": []
+      },
+      "operations": [
+        {
+          "id": "op-0001",
+          "reads": [ "expr-0001" ],
+          "writes": [ "foo" ],
+          "expressionReads": [ "expr-0001" ],
+          "valueReads": [ "foo", "in_x" ],
+          "valueWrites": [ "foo" ],
+          "op": "assign",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 18,
+            "line_end": 18,
+            "col_start": 4,
+            "col_end": 19
+          },
+          "target": "foo",
+          "targetSource": "FOO",
+          "targetType": "Uint<64>",
+          "sourceType": "Uint<64>",
+          "disclosure": false,
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "assign",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "expression": {
+            "id": "expr-0001",
+            "source": "FOO + IN-X",
+            "compact": "(foo + in_x)",
+            "type": "Uint<64>"
+          }
+        },
+        {
+          "id": "op-0002",
+          "reads": [ "expr-0002" ],
+          "writes": [ "bar" ],
+          "expressionReads": [ "expr-0002" ],
+          "valueReads": [ "foo" ],
+          "valueWrites": [ "bar" ],
+          "op": "assign",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 19,
+            "line_end": 19,
+            "col_start": 4,
+            "col_end": 19
+          },
+          "target": "bar",
+          "targetSource": "BAR",
+          "targetType": "Uint<64>",
+          "sourceType": "Uint<64>",
+          "disclosure": false,
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "assign",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          },
+          "expression": {
+            "id": "expr-0002",
+            "source": "FOO",
+            "compact": "foo",
+            "type": "Uint<64>"
+          }
+        },
+        {
+          "id": "op-0003",
+          "reads": [ "expr-0003" ],
+          "writes": [],
+          "expressionReads": [ "expr-0003" ],
+          "valueReads": [ "bar" ],
+          "valueWrites": [],
+          "op": "return",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+            "line_start": 20,
+            "line_end": 20,
+            "col_start": 4,
+            "col_end": 24
+          },
+          "value": {
+            "id": "expr-0003",
+            "source": "BAR",
+            "compact": "bar",
+            "type": "Uint<64>"
+          },
+          "returnType": "Uint<64>",
+          "inferredValueType": "Uint<64>",
+          "emitterSupport": {
+            "supported": true,
+            "emitterKind": "return",
+            "unsupportedReasons": [],
+            "failurePhase": null,
+            "diagnosticCodes": [],
+            "diagnostics": []
+          }
+        }
+      ]
+    }
+  ]
+}

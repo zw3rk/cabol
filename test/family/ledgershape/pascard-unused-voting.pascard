@@ -1,0 +1,10 @@
+program LsUnusedVoting;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Si: PlutusV3.VotingScript;
+begin
+  Si := ctx.ScriptInfo as PlutusV3.VotingScript;
+  accept
+end.

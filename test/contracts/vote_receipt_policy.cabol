@@ -1,0 +1,90 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. VOTE-RECEIPT-POLICY.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Phase 5 v2 — vote-receipt NFT minting policy.
+      *
+      * Mints a single soul-bound voting NFT whose asset name is
+      * sha256(PROPOSAL-ID || VOTER-PKH). The unique asset name per
+      * (proposal, voter) pair makes the NFT a one-shot voting
+      * receipt; the voter's wallet holds it after the vote tx
+      * lands.
+      *
+      * What the policy enforces:
+      *   1. Voter signed the tx (VOTER-PKH ∈ tx_info.signatories).
+      *   2. Exactly 1 unit of the expected (CURRENT-POLICY-ID,
+      *      expected-name) is minted in this tx — prevents
+      *      same-tx duplicate mints and any-quantity mints.
+      *
+      * What the policy does NOT enforce (queued as v3):
+      *   - Cross-tx replay: a voter who already minted in a
+      *     previous tx can mint again here (qty=1 still passes).
+      *     True one-shot replay needs the proposal_validator's
+      *     VOTE action to consume the previously-minted NFT, or
+      *     a separate vote-receipt UTxO at a script that tracks
+      *     "already-tallied" state.
+      *   - Vote-weight encoding: the receipt is qty 1 regardless
+      *     of the voter's stake. Token-weighted variants either
+      *     mint qty = stake (semantically ambiguous for an NFT)
+      *     or rely on a separate snapshot reference UTxO.
+      *   - Coupling to the proposal_validator: the policy doesn't
+      *     check that a proposal UTxO is being consumed. v3 adds
+      *     ASSERT TX-INPUT AT SCRIPT-HASH PROPOSAL-SCRIPT.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-DIGEST.
+           05 WS-CONCAT       PIC X(56) VALUE SPACES.
+           05 WS-EXPECTED     PIC X(32) VALUE SPACES.
+       01 WS-MINT.
+           05 WS-MINT-AMOUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VRP-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 VRP-REDEEMER.
+      *    The 28-byte proposal identifier (e.g. proposer-pkh + an
+      *    incrementing nonce, or simply the proposal-creation
+      *    TxOutRef's hash truncated to 28 bytes — the policy is
+      *    agnostic to the encoding).
+           10 PROPOSAL-ID     PIC X(28).
+           10 VOTER-PKH       PIC X(28).
+       05 SCRIPT-INFO.
+
+       10 VRP-DATUM.
+           15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VALIDATE-VOTE-MINT.
+      *    1. Voter must sign the tx.
+           VALIDATE SIGNATURE OF VOTER-PKH.
+      *
+      *    2. Compute the canonical asset-name digest:
+      *       expected-name = sha256(PROPOSAL-ID || VOTER-PKH)
+      *    Both operands are LINKAGE PIC X(28); the #121 auto-
+      *    unwrap fires inside the FUNCTION calls so we pass them
+      *    directly without MOVE-to-WS staging.
+           MOVE FUNCTION APPEND-BYTESTRING(PROPOSAL-ID, VOTER-PKH)
+              TO WS-CONCAT.
+           MOVE FUNCTION SHA-256(WS-CONCAT) TO WS-EXPECTED.
+      *
+      *    3. Mint must contain exactly 1 unit of
+      *       (CURRENT-POLICY-ID, expected-name).
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-EXPECTED
+              RETURNING WS-MINT-AMOUNT.
+           IF WS-MINT-AMOUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "exactly one vote-receipt NFT must be minted"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT VOTE-RECEIPT-POLICY.

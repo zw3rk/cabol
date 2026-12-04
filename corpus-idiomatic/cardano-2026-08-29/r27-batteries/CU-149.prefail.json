@@ -1,0 +1,53 @@
+{
+ "unit": "CU-149-plutus-apps-use-case-sealed-bid-auction",
+ "corpus_row": "CC-0149",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-149-plutus-apps-use-case-sealed-bid-auction/CU-149-plutus-apps-use-case-sealed-bid-auction.pascard",
+ "artifact_sha256": "3b4f240c6b5b392f5323d6f9cf627ffae6c2bdc4dc14d40659de663f328a1ceb",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending state-machine validator (SealedBidAuction.hs:256-261); transition Ongoing/AwaitingPayout/Finished x PlaceBid/RevealBid/Payout (175-240); hash-sealed bids + value accounting"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-placebid-first",
+   "expect": "accept",
+   "why": "source accepts: (Ongoing [], PlaceBid fresh-bidder) in lessThan (endTime-1) window (SealedBidAuction.hs:178-187); artifact accepts (bare arm)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 1000, I 2000, I 5000000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  },
+  {
+   "name": "accept-reveal-valid",
+   "expect": "accept",
+   "why": "source accepts: (AwaitingPayout hb, RevealBid b) with higher bid + commitment in [endTime, payoutTime] (:214-226); artifact accepts (time+pay only)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1200], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 1000, I 2000, I 5000000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  },
+  {
+   "name": "accept-placebid-duplicate",
+   "expect": "reject",
+   "why": "source rejects: bidder already bid (fresh-bidder guard :180); artifact ACCEPTS (FAIL-OPEN row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 1000, I 2000, I 5000000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  },
+  {
+   "name": "reject-reveal-early",
+   "expect": "reject",
+   "why": "source rejects: validity outside [endTime, payoutTime] (:192); artifact rejects (fence)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 1000, I 2000, I 5000000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  },
+  {
+   "name": "reject-payout-early",
+   "expect": "reject",
+   "why": "source rejects: validity before payoutTime (from payoutTime, :203); artifact rejects (fence)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 1000, I 2000, I 5000000, B #62626262626262626262626262626262626262626262626262626262]]]]))"
+  },
+  {
+   "name": "reject-mint-purpose-twin",
+   "expect": "reject",
+   "why": "source auctionTransition is spending-only; artifact cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
+}

@@ -1,0 +1,133 @@
+/ unit-id: CU-087-utxo-indexer
+/ corpus-row: CC-0087
+/ source-repo: Anastasia-Labs/aiken-design-patterns
+/ source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+/ source-path: lib/aiken-design-patterns/multi-utxo-indexer.ak
+/ source-sha256: 1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0087-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ UTxO indexer (Anastasia Labs design patterns, multi-utxo-indexer,
+/ the "One-to-One" helpers), translated onto the locked Karda
+/ surface (locked FC01 fixture layer: slash comments and q-shaped
+/ bindings). The source is a pattern LIBRARY, not a validator: it
+/ declares no validator entry, no datum, and no redeemer, so the
+/ fixture's four-part validator skeleton has no counterpart here --
+/ nothing is imported and no entry is exported. Purpose stays
+/ spending and is not swapped: both helpers exist to validate
+/ spending of multiple UTxOs of one script (one_to_one_no_redeemer's
+/ docstring, source lines 9-11), and the second helper's withdraw-0
+/ staking script is a coupling element inside that spending
+/ validation (source lines 58-67), disclosed below -- not a purpose
+/ swap.
+
+/ Row subject: both helpers are the module's whole on-chain duty and
+/ both are rendered; no contract-free subject choice arises (no
+/ off-chain tx builder, native script, or wallet leg exists in the
+/ source to prefer or drop). one_to_one_no_redeemer (source lines
+/ 18-56) walks the transaction inputs in order and, for each input
+/ whose payment credential equals Script(spending_script_hash)
+/ (lines 25,34), consumes the next (input, output) index pair from
+/ the caller's indices list: an exhausted list fails "More UTxOs of
+/ the script are spent than specified" (line 36); the pair must sit
+/ exactly at the current input position (line 38, i == in1, where i
+/ is the running input-list position, seeded 0 and advanced for
+/ every walked input, lines 31,33,41,50) with both indices strictly
+/ ascending against the previously processed pair (line 38,
+/ in1 > in0 && out1 > out0), else "Input and output indices must be
+/ in ascending orders" (line 46); the output at the paired index is
+/ looked up (line 39, expect Some) and the validation_logic callback
+/ decides the pair (line 40), failing "Validation failed" on false
+/ (line 43); leftover pairs fail the spend (line 54).
+/ one_to_one_with_redeemer (source lines 68-132) adds the staking
+/ coupling: the transaction redeemers are filtered to Spend(_)
+/ purposes (line 87), passed through a caller coercer returning the
+/ coerced redeemer and its staking credential (lines 75-76,88-90),
+/ and kept only when that credential equals Script(stake_script_hash)
+/ (lines 79-80,91); the surviving redeemer sequence is consumed one
+/ per index pair under the same strict ascending discipline (line
+/ 112), with an expect of the spending credential on each spent
+/ input (lines 113-116) and callback validation (line 117); an
+/ exhausted redeemer list fails "Too many indices specified" (line
+/ 109) and leftover redeemers fail the spend (line 130).
+
+/ Mapping -- what is kept as its contract, not as code. The
+/ per-input walk is list_extra.foldl4 (lines 26-32,101-107), a
+/ higher-order four-accumulator fold with a CPS return; the locked
+/ surface has no loops, folds, or early return -- its control flow
+/ is guard-clause require (KRD-07). The walk reads the transaction's
+/ inputs and outputs and each output's address payment credential
+/ (lines 34,113-116); no sanctioned TxInfo view exposes the input
+/ list, the output list's addresses, or credentials (KRD-15(5)-(6)),
+/ and positional list lookups with expect-failure (list.at + expect
+/ Some, lines 39,113-114) are unattested. The redeemer traversal and
+/ its Spend(_) purpose dispatch (lines 81-99) inspect the redeemer
+/ map, a pre-lock-route-only view (KRD-15(6)). Both helpers take
+/ caller callbacks (validation_logic, lines 23,77; the coercer
+/ returning (a, Credential), lines 75-76), and generics, tuples,
+/ Data, and function-valued parameters (Pairs<Int, Int>,
+/ fn(Data) -> (a, Credential)) are outside the locked set, as are
+/ fail @"..." aborts (lines 36,43,46,109,120,124) and the leftover
+/ emptiness checks (lines 54,130 -- no sanctioned count of a list).
+/ The source declares no datum and no redeemer, so no datum module
+/ exists to import and the KRD-19(3) relocation default has no
+/ constrType record to relocate into; a spendingValidator
+/ registration would fabricate an entry and a required-Just datum
+/ the source does not have (KRD-15(3); the recorded CU-084/CU-086
+/ disposition for this same-repo library).
+
+/ What the locked surface does express is each helper's per-pair
+/ admissibility condition, rendered as pure Boolean projections:
+/ one_to_one_no_redeemer's three conjuncts of line 38 (position plus
+/ strict ascent) and one_to_one_with_redeemer's two conjuncts of
+/ line 112 (strict ascent alone -- the source states no position leg
+/ there). The five indices and the position counter arrive by
+/ parameter, a recorded relocation deviation as in CU-084's amounts
+/ and CU-089's resolved bounds: they are produced by the
+/ inexpressible fold, so the projections state the per-pair decision
+/ the fold would apply, not the walk itself. Each conjunct ships as
+/ its own require guard with a distinct message grounded in the
+/ source's ascending-orders abort, and the projection ends in the
+/ Boolean atom 1b -- the KRD-07 canonical conjunction shape.
+
+/ pairAdmissibleAtPosition: one_to_one_no_redeemer's per-pair
+/ condition (source line 38). Arguments are the current input's
+/ position i, the previously consumed pair (in0, out0), and the
+/ candidate pair (in1, out1). Each leg is a require guard with a
+/ distinct message grounded in the source's "Input and output
+/ indices must be in ascending orders" abort (line 46) -- the
+/ position leg fails under that same abort; the terminal 1b admits
+/ consuming the pair at this input.
+pairAdmissibleAtPosition:{[i;in0;out0;in1;out1]
+  require["input position mismatch";i=in1];
+  require["input index must ascend";in1>in0];
+  require["output index must ascend";out1>out0];
+  1b
+ };
+
+/ indexPairsAscending: one_to_one_with_redeemer's per-pair condition
+/ (source line 112). Each leg is a require guard grounded in the
+/ same ascending-orders abort (line 124); the terminal 1b admits
+/ the pair. The redeemer that travels with each pair, its coercer,
+/ and the stake-credential equality that filtered it (lines 81-99)
+/ are kept as their contract above.
+indexPairsAscending:{[in0;out0;in1;out1]
+  require["input index must ascend";in1>in0];
+  require["output index must ascend";out1>out0];
+  1b
+ };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ admits nothing on-chain -- it accepts nothing and rejects nothing.
+/ Against the source module (library functions, no validator of its
+/ own) the relation is neither weaker nor stronger as a policy: the
+/ source's checks live only inside consumer validators built on
+/ these helpers, both expressible conjunct-chains are rendered
+/ rather than dropped, and the omissions are library machinery (the
+/ fold walk, the callbacks, the ledger and redeemer views, the
+/ expect and fail effects), not expressible policy legs replaced by
+/ a weaker surrogate.

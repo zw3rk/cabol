@@ -1,0 +1,36 @@
+# SHA256SUMS — W3 round-1 senior review, cell CU-048-nebula x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; dispatch date 2026-09-27 (session ran 2026-09-28 host time)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 1422ac6e4be74cec0d4a350ad008c66ffe5004ae
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl / units.jsonl pinned as READ ONLY (audited for header<->ledger consistency per ABA-24(2) and the W1/W2 precedent); integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT; a6_confirmed true; recommended recording: accepted-pending-route) ---
+d94ae5e85c4f7e59144fd03ffe44f4fc1a2c8aa7769ffb75fd8509b521e96139  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md + units.jsonl) ---
+090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/contract/src/nebula/validators/nebula.ak
+# --- corpus lib helpers cited by banner/LIMITATIONS (READ ONLY; never executed; types.ak:16-25 ListingDetails/BiddingDetails, :71-74 TradeDatum, :76-80 TradeAction; utils.ak:43-49 tx_signed_by_address, :51-66 signed_with_input, :91-107 value_paid_to_with_datum; validation.ak:18-55 checked_fee_recipients, :57-74 paid_protocol, :76-102 paid_fee, :168-258 paid_buyer, :332-341 paid_seller; constants.ak label_length/label_100/label_500/label_600/type_key/traits_key — all verified line-exact) ---
+d46f95b77323559078d70569ac63543a3d15c51167f6dc9f84b55fb43176e4cf  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/contract/src/nebula/lib/nebula/types.ak
+41427ebe04afa5f9a127150e573589ae633557839eaff8def0766377b180a5cc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/contract/src/nebula/lib/nebula/utils.ak
+77db2de119d3bf9b705fc6a0b0890bb48451a37b8c1ac5d461b12921a3c77673  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/contract/src/nebula/lib/nebula/validation.ak
+90bfd11ef25e988cc261514d7ed515867e37088fb79e8fdc06010cbeb3d45b74  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/contract/src/nebula/lib/nebula/constants.ak
+ce6f6ae46400b45e66195feb372533dbe8f42323bb2e44b3c020a98c5ba1d623  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/spacebudz/nebula/4226eae252f3/LICENSE
+# --- unit companions as reviewed (audited, not credited as proof) ---
+8884d747153146252f370183bddf9a1c5eaa28c641a9ea8bbc1a87c104ff1cad  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/SOURCE.md
+a270e102e582154eb752afb976cd1fef5be9de3c200a383a69f468436d175bef  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/LIMITATIONS.md
+09064cd6c3ff5b12b4dea0c1aff5e1ee51fa51558b1c80e2db96f38094a5103a  examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited (CU-047 accepted signer-leg-plus-fail-closed posture + banner structure; CU-017 accepted fail-closed ladder; CU-094 accepted ABA-24(3) relocation declination; CU-105 accepted owner-signer leg + Address/PubKeyHash datum conventions) ---
+0e1f96a6d66a9f6dc245c8944448ff18121646bd614c806783887b52f999cc06  examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.abas
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+418c16316786e40436f01598a5b3bebe0286131ae6827a08b50958ef4f0a8405  examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.abas
+95852277c94c3afadc32e846d0f2dcae244afd761fb712b270b5f6a79212ecdc  examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.abas
+# --- campaign ledgers as read (READ ONLY) ---
+2200ded9ac99980d8b54d1c0cbe7cabda80d80937f6e64dc4372368b361a0a25  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+3a57f3ec6af0e9a7b5d425531f404810ef726ebce4452fe01b685702bc0333a5  lode/language-family/corpus-translation-2026-09-17/waves/W3-selection.md
+# --- this dossier ---
+c8850327a0263614efbcd02618f9916c5635d935fc94876f13be6606b97f2ae0  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r1/CU-048-nebula-adabasic/REVIEW.md

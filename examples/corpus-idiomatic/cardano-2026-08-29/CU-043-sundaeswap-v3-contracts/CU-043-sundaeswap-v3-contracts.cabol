@@ -1,0 +1,1029 @@
+      * unit-id: CU-043-sundaeswap-v3-contracts
+      * corpus-row: CC-0043
+      * source-repo: https://github.com/SundaeSwap-finance/sundae-contracts
+      * source-commit: be33466b7dbe0f8e6c0e0f46ff23737897f45835
+      * source-path: validators/pool.ak
+      * source-sha256: ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a
+      * license: unknown
+      * purpose: spending/minting/rewarding
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0043-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-043-SUNDAESWAP-V3-CONTRACTS.
+       AUTHOR. "W7-CU-0043-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the SundaeSwap v3 pooled-AMM
+      * validator (validators/pool.ak): ONE script plays both the
+      * spending guard of the pool UTxO and the minting policy of
+      * the pool's three CIP-68 tokens — the (222) pool NFT, the
+      * (333) fungible LP token and the (100) reference token —
+      * parameterized by the settings policy id, with a companion
+      * "manage" stake script (withdraw-zero trick) handling fee
+      * withdrawal and fee updates. The source file ships the pool
+      * validator (spend 55-335, mint 337-556, else fail
+      * 558-560) AND the manage validator (703-871); the row's
+      * pinned path is this file.
+      *
+      * Subject choice (CBL-29; LD-C3; the CU-113 idiom): one
+      * LINKAGE boundary declares exactly one ScriptInfo
+      * constructor, so only one purpose can be rendered. The
+      * declared subject is the MINTING boundary (MINTING-INFO
+      * TAG 0, plutus_v3.ml:62/75-78): it binds the policy's own
+      * id as CURRENT-POLICY-ID — the source's own_policy_id,
+      * which the mint arms consume directly (pool.ak:436, 439,
+      * 441, 503, 535, 539, 543, 552) — and every mint-arm leg is
+      * expressible. The dropped alternatives, recorded not
+      * rendered:
+      *   - the spend entry (55-335): total (reject) at the
+      *     boundary decode. Its PoolScoop arm (96-304) is the
+      *     protocol's core, but its anti-theft core is
+      *     process_orders (calculation/process.ak, called at
+      *     166-217): a recursive batch executor that sorts,
+      *     replays and prices every order and produces the
+      *     unique legal final state (final_a, final_b, final_lp,
+      *     simple_count, strategy_count). The locked surface has
+      *     no recursion, no sorting, no per-order enumeration
+      *     (CBL-25; the CU-128 ApplyPool analysis), and without
+      *     the computed final state the residual legs —
+      *     reserves, protocol-fee accounting (226-231,
+      *     290-292), circulating-LP consistency (288) and
+      *     minted_correct_pool_tokens (236-237, 577-599) — tie
+      *     to nothing: accepting a scoop would authorize
+      *     attacker-chosen reserve movements (total drain), so
+      *     no safe live subset exists and the arm would be
+      *     total-reject (CBL-28(b), the CU-128/CU-104 posture)
+      *     — which the boundary decode already gives. The
+      *     arm's remaining policies are recorded here: the
+      *     order-count census (count_orders, shared.ak:130-159
+      *     — script-input count minus one), the amortized base
+      *     fee (137-140), the authorized-scooper check
+      *     (243-255), the market-open gate
+      *     interval.is_entirely_after (261), the expected
+      *     pool value (269-282, 603-681), the stake-credential
+      *     immutability (302) and the datum immutability legs
+      *     (295-303). The Manage spend arm (305-333) folds the
+      *     redeemers map for a Withdraw(Script(
+      *     manage_stake_script_hash)) entry whose redeemer
+      *     points at this pool input — the ScriptPurpose
+      *     constructor shape is not pinned by any in-repo
+      *     authority (the CU-083 gap), so the arm is likewise
+      *     dropped.
+      *   - the manage validator (703-871): a separate stake
+      *     script (the rewarding subject) invoked by the
+      *     withdraw-zero trick; its WithdrawFees/UpdatePoolFees
+      *     legs lean on sundae/multisig.satisfied over
+      *     settings-borne MultisigScript trees (744-750,
+      *     855-861), inexpressible here. Total (reject) on
+      *     that subject via the boundary decode.
+      *
+      * Source shapes (lib/types/pool.ak; Aiken declaration
+      * order pins the constructor tags):
+      *   - PoolDatum (6-34), Constr 0 with 8 fields: identifier
+      *     (bytes), assets ((policy,name) x 2), circulating_lp,
+      *     bid_fees_per_10_thousand, ask_fees_per_10_thousand,
+      *     fee_manager (Option<MultisigScript>), market_open
+      *     (unix ms), protocol_fees.
+      *   - PoolMintRedeemer (64-88): MintLP = Constr 0
+      *     [identifier]; CreatePool = Constr 1 [assets,
+      *     pool_output, metadata_output]; BurnPool = Constr 2
+      *     [identifier].
+      *   - SettingsDatum (types/settings.ak:11-71), Constr 0
+      *     with 12 fields; find_settings_datum
+      *     (types/settings.ak:88-101) assumes the settings UTxO
+      *     is the HEAD reference input and authenticates it by
+      *     the (settings_policy_id, "settings", 1) NFT — not by
+      *     address.
+      *   - Token names (shared.ak:217-241): CIP-68 prefixes
+      *     000643b0 (100, reference), 000de140 (222, NFT),
+      *     0014df10 (333, LP), each concatenated onto the
+      *     pool identifier.
+      *
+      * Translated subset (CBL-28(a)), the three mint arms in
+      * source order.
+      * MintLP (533-546): the pool NFT named by the redeemer
+      * identifier must sit on the FIRST output with quantity 1
+      * (value-of-output-asset at literal index 0 — list.head is
+      * output 0) and must not be minted (value-of-mint-asset ==
+      * 0). Both legs exact.
+      * BurnPool (547-554): the mint of (own, nft_name) must be
+      * exactly -1 (restated per-name; the whole-mint equality
+      * is the recorded fail-open corner). Burning defers to the
+      * pool spending validator (548-550); the spending subject
+      * is total (reject) here, so no burn can complete under
+      * this artifact alone (system consequence, the CU-128
+      * note).
+      * CreatePool (343-517), leg by leg:
+      *   - the indexed pool output (345 expect list.at): the
+      *     counted head/tail walk with the serialised nil-tag
+      *     sentinel (the CU-115 walk); negative indices reject
+      *     (Aiken list.at bottoms out at None; the CU-115
+      *     treatment).
+      *   - census pinning: count-tx-outputs-at-script == 1, the
+      *     CU-110/CU-128/CU-213 census-then-probe idiom binding
+      *     the script-keyed probes to the indexed output (two
+      *     outputs at the script reject here where the source
+      *     would check only the indexed one — stronger).
+      *   - inline PoolDatum decode (347-349): the
+      *     read-output-datum-field probes assert the inline
+      *     wrapper and fail closed on a hash-carried datum (the
+      *     CU-128 note); fields 0-4 and 7 are consumed, fields
+      *     5 (fee_manager) and 6 (market_open) have no
+      *     CreatePool consumer; decode arity beyond the read
+      *     fields is not re-asserted (the CU-010/CU-128
+      *     corner).
+      *   - canonical ordering (359-361 via compare_asset_class
+      *     684-692): lexicographic on policy then name
+      *     (FUNCTION LT-BYTES / EQUALS-BYTES, the CU-053/CU-145
+      *     spellings; exact Aiken bytearray.compare semantics,
+      *     and it rejects an X/X pool).
+      *   - pool identity (365-391): each input element is a
+      *     Constr whose field 0 is the OutputReference, whose
+      *     nested TxOutRef = Constr 0 [tx-id, index] is the
+      *     locked SPENDING-REF shape; preimage tx-id ++ 0x23 ++
+      *     index-byte built in source order by APPEND-BYTES
+      *     (the '#'/index bytes cons-bytestring'd onto an
+      *     empty base, the CU-008 x"" spelling; int_to_ident's
+      *     expect n < 256 at 695-698 rendered as guards);
+      *     crypto.blake2b_256 via CALL "blake2b" (the dispatch
+      *     table's blake2b_256); bytearray.drop(4) as FUNCTION
+      *     SLICE-BYTES(4, 28) (start, length, bytes) on the
+      *     32-byte digest.
+      *   - token names (397-398): the three CIP-68 prefixes
+      *     appended onto the identifier (FUNCTION APPEND-BYTES,
+      *     GRAMMAR section 6; the prefix VALUE literals are
+      *     width-exact x-literals — CU-059/CU-060 spelling at
+      *     PIC X(4)).
+      *   - settings reads (401-403): the source authenticates
+      *     the settings UTxO by NFT on the reference inputs; no
+      *     reference-input asset probe exists (the CU-115 gap),
+      *     so the reads key on the settings script's address —
+      *     a disclosed parameter relocation (CBL-30(3)) — and
+      *     take the first reference input AT that address (the
+      *     probe's own first-at-hash rule; the source's own
+      *     head-of-list assumption is types/settings.ak:85-87).
+      *     Fields 1 (metadata_admin) and 10 (pool_creation_fee)
+      *     are read. As shipped the placeholder hash errors and
+      *     the entry rejects all (fail closed; the CU-115
+      *     posture).
+      *   - creation fee (411-413): initial protocol_fees >=
+      *     pool_creation_fee.
+      *   - initial reserves and the ada-side fee subtraction
+      *     (405-422): quantities on the census-pinned output;
+      *     the ada test is LENGTH-BYTES == 0 (exact empty
+      *     bytes; only ada has a null policy).
+      *   - initial LP (429-432 via is_sqrt, shared.ak:162-164):
+      *     lq*lq <= a*b AND (lq+1)^2 > a*b — the floor-square
+      *     check, exact.
+      *   - expected mint (434-443): one ref token, one NFT,
+      *     initial_lq LP under the own policy — restated
+      *     per-name; extra mint entries are the recorded
+      *     fail-open corner (whole-value equality inexpressible,
+      *     the CU-128 leg-6 idiom).
+      *   - pooled funds (445-459 via has_expected_pool_value
+      *     603-681): the raw A reserve (the source's CreatePool ada branch has no A-quantity slot; its a-slot reads are self-referential), the B reserve,
+      *     the NFT, and exactly the protocol fees in ada — the
+      *     ada amount folding fees + A when A is ada (616-647);
+      *     the zero-LP corner (638-641/672-675) expects empty
+      *     reserves and fees-only ada. The distinct-token-count
+      *     legs are inexpressible (no value enumeration; the
+      *     CU-128 leg-1 gap) — junk tokens in the pool output
+      *     pass (fail-open; the pool.ak:268 freeze concern).
+      *   - metadata output (464-479): the counted walk to the
+      *     redeemer index; whole-Address structural equality
+      *     against settings metadata_admin (data-equals, the
+      *     CU-115 idiom); the output datum must be the inline
+      *     Void — OutputDatum inline = tag 2 (plutus_v3.ml:
+      *     151-159), Aiken Void = single constructor = Constr 0
+      *     (the CU-083 record rule; flagged). The reference-
+      *     token quantity leg (467-472) is the recorded gap:
+      *     the walked output's value map has no probe (the
+      *     CU-115 value-map-walk note).
+      *   - custody (501-503): the pool output's payment
+      *     credential is Script(own_policy_id) — Credential
+      *     Script = Constr 1 (transform_v3_helpers.ml:140-147,
+      *     the CU-083 pin); the credential bytes equal
+      *     CURRENT-POLICY-ID (the CU-104 comparison).
+      *   - the authorized_staking_keys leg (504-508) is the
+      *     recorded gap: list.any over an unbounded settings
+      *     list with no list-length intrinsic (CBL-25), plus
+      *     StakingCredential/Credential arm tags no in-repo
+      *     authority pins (the CU-083 no-fabrication rule).
+      *   - datum initialization (489-499): identifier and
+      *     assets legs rendered; the circulating-lp leg (492)
+      *     is the source's self-comparison (initial_lq IS
+      *     pool_output_datum.circulating_lp, 430) and is not
+      *     restated; fees_in_legal_range on both fee fields
+      *     (493-498 via shared.ak:309-314).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - the whole spend entry and the manage validator:
+      *     dropped subjects (above); total (reject) where the
+      *     source conditionally accepts — scoops, manages, fee
+      *     withdrawals and fee updates cannot run under this
+      *     artifact, and therefore neither can LP deposits or
+      *     withdrawals nor pool burns (the NFT can never be
+      *     validly spent here).
+      *   - mint whole-value equality (443, 553): per-name
+      *     restate only; a mint carrying extra entries under
+      *     the own policy (or any other policy) passes here
+      *     where the source rejects (fail-open).
+      *   - settings authentication (types/settings.ak:88-101):
+      *     NFT gate dropped; reads re-keyed from "head reference
+      *     input carrying the settings NFT anywhere" to "first
+      *     reference input at the settings script address" — a
+      *     trust-model relocation (CBL-30(3)): a fake datum
+      *     paid to that address authenticates here where the
+      *     NFT gate would reject (fail-open), while a settings
+      *     UTxO elsewhere fails (fail-closed).
+      *   - authorized_staking_keys (504-508): dropped — a pool
+      *     output with an unauthorized (or absent) stake
+      *     credential passes here (fail-open).
+      *   - metadata ref-token quantity (467-472): dropped — the
+      *     admin output need not carry the (100) token
+      *     (fail-open).
+      *   - distinct-token-count legs of
+      *     has_expected_pool_value (616-647/651-679): dropped —
+      *     junk tokens in the pool output pass (fail-open).
+      *   - inline-only settings and pool-datum decodes: hash-
+      *     carried datums error here where the source's own
+      *     expect InlineDatum also fails (same verdict); the
+      *     datum-arity cast is not re-asserted beyond the read
+      *     fields (extra-field datums pass, the CU-010 corner).
+      *   - arithmetic width: S9(18) COMP-5 legs (CBL-22); the
+      *     is_sqrt products exceed 18 digits on large pools
+      *     where Aiken's unbounded Int stays exact — beyond-
+      *     ceiling behavior is out-of-spec for the surface
+      *     (the CU-128 corner).
+      *   - the source's TODO comments (234-235, 259-260, 590,
+      *     764-772) are dropped: non-policy annotations.
+      *
+      * Placeholder posture (CBL-30(3)): WS-SETTINGS-HASH takes
+      * the CU-084/CU-086/CU-115 VALUE SPACES spelling — the
+      * compiler rejects a VALUE literal narrower than the PIC
+      * width, so SPACES defers initialization to deployment; as
+      * shipped the settings reads error and the CreatePool arm
+      * rejects all (fail closed). No other placeholder exists:
+      * the pool identifier is derived on-chain, and the three
+      * CIP-68 prefixes are source constants (shared.ak:218,
+      * 223, 228).
+      *
+      * Net acceptance relation (CBL-28): on the minting
+      * subject, MintLP is exact; BurnPool is exact on the named
+      * mint entry and weaker on other entries; CreatePool is
+      * exact on the non-ada reserve leg (the ada branch folds every ada-policy asset into the lovelace slot, so the a-slot comparison is trivial/self-referential there) and exact on the ordering, identity-derivation, token-name,
+      * creation-fee, reserve, floor-sqrt, per-name-mint,
+      * ada-amount, custody and datum legs, weaker than the
+      * source on the extra-mint, settings-authentication,
+      * staking-keys, metadata-quantity and token-count corners,
+      * stronger on the census==1 pinning and the negative-index
+      * guards (same verdict as the source's expects), and
+      * fail-closed as shipped while WS-SETTINGS-HASH is
+      * unfilled. On the spending and rewarding subjects it is
+      * total (reject) where the source conditionally accepts.
+      * Neither uniformly weaker nor stronger than the source.
+      *
+      * Flagged for review (unexercised compositions of attested
+      * forms): FUNCTION SLICE-BYTES arg order (start, length,
+      * bytes — the Plutus sliceByteString order; attested by
+      * accepted CU-060/CU-213/CU-228/CU-229); FUNCTION
+      * APPEND-BYTES with width-exact
+      * x-literal VALUE prefixes (PIC X(4) VALUE x"000643b0");
+      * the Void = Constr 0 pin (Aiken single-constructor rule,
+      * not an in-repo wire pin); TxOutRef reads of TX-INPUTS
+      * (each input element is a Constr whose field 0 is the
+      * OutputReference; the locked SPENDING-REF form applies
+      * to that nested field); data-equals on whole Address
+      * payloads (the CU-115 flagged, pending-review idiom);
+      * the length-zero ada test (LENGTH-BYTES on a
+      * probe-returned bytestring).
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran
+      * no builds, parsers, or compilers — the controller
+      * verifies.
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    PoolMintRedeemer bind targets (types/pool.ak:64-88),
+      *    decoded by EVALUATE MATCHING in the procedure.
+       01 WS-MINT-BINDS.
+          05 WS-LP-IDENT        PIC X(28).
+          05 WS-BURN-IDENT      PIC X(28).
+          05 WS-CREATE-ASSETS   USAGE DATA.
+          05 WS-ASSET-A         USAGE DATA.
+          05 WS-ASSET-B         USAGE DATA.
+          05 WS-POOL-OUT-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-METADATA-OUT-IDX PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The three CIP-68 token names (shared.ak:217-241):
+      *    prefixes are source constants; names are built by
+      *    APPEND-BYTES onto the pool identifier.
+       01 WS-TOKEN-NAMES.
+          05 WS-REF-PREFIX      PIC X(4) VALUE x"000643b0".
+          05 WS-NFT-PREFIX      PIC X(4) VALUE x"000de140".
+          05 WS-LP-PREFIX       PIC X(4) VALUE x"0014df10".
+          05 WS-REF-NAME        PIC X(32).
+          05 WS-NFT-NAME        PIC X(32).
+          05 WS-LP-NAME         PIC X(32).
+      *
+      *    Pool identity (pool.ak:365-391): first input, hash
+      *    preimage, digest, truncated identifier.
+       01 WS-POOL-IDENTITY.
+          05 WS-FIRST-INPUT     USAGE DATA.
+          05 WS-FIRST-OUTREF    USAGE DATA.
+          05 WS-FIRST-TXID      PIC X(32).
+          05 WS-FIRST-IDX       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+          05 WS-IDX-BYTE        PIC X(1).
+          05 WS-HASH-BYTE       PIC X(1).
+          05 WS-PREIMAGE        PIC X(34).
+          05 WS-BLAKE-32        PIC X(32).
+          05 WS-NEW-POOL-ID     PIC X(28).
+      *
+      *    The settings reads (types/settings.ak:11-71): the
+      *    disclosed placeholder (CBL-30(3)) is the settings
+      *    script's own hash — see banner; as shipped the entry
+      *    rejects all (fail closed).
+       01 WS-SETTINGS-READS.
+          05 WS-SETTINGS-HASH   PIC X(28) VALUE SPACES.
+          05 WS-METADATA-ADMIN  USAGE DATA.
+          05 WS-CREATE-FEE      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The redeemer's asset classes (AssetClass =
+      *    (PolicyId, AssetName), shared.ak:21-22).
+       01 WS-ASSET-CLASSES.
+          05 WS-A-POL           PIC X(28).
+          05 WS-A-NAME          PIC X(32).
+          05 WS-B-POL           PIC X(28).
+          05 WS-B-NAME          PIC X(32).
+          05 WS-A-POL-LEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The pool output datum's consumed fields
+      *    (PoolDatum fields 0-4, 7).
+       01 WS-DATUM-READS.
+          05 WS-DATUM-IDENT     PIC X(28).
+          05 WS-DATUM-ASSETS    USAGE DATA.
+          05 WS-INIT-LQ         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BID-FEES        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASK-FEES        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INIT-FEES       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASSETS-EQ       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The census pinning (count-tx-outputs-at-script == 1).
+       01 WS-CENSUS.
+          05 WS-SCRIPT-OUT-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The two counted head/tail walks (the CU-115 idiom):
+      *    the pool output and the metadata output, with the
+      *    serialised nil-tag sentinel.
+       01 WS-OUTPUT-WALK.
+          05 WS-PW-REST         USAGE DATA.
+          05 WS-POOL-OUT        USAGE DATA.
+          05 WS-MW-REST         USAGE DATA.
+          05 WS-META-OUT        USAGE DATA.
+          05 WS-SER             PIC X(2).
+          05 WS-SER-B0          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PW-STEP         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PW-TARGET       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PW-FOUND        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MW-STEP         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MW-TARGET       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MW-FOUND        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Initial-liquidity arithmetic (pool.ak:405-432).
+       01 WS-LIQUIDITY-MATH.
+          05 WS-A-AMT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-B-AMT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-A-SANS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRODUCT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LQ-SQ           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LQ-P1           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LQ-P1-SQ        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The per-name mint legs (pool.ak:434-443, 553).
+       01 WS-MINT-CHECK.
+          05 WS-MINT-REF        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-NFT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-LP         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Pooled-funds legs (has_expected_pool_value
+      *    603-681): the ("","") ada keys are the CU-008/CU-115
+      *    x"" spelling.
+       01 WS-FUNDS-CHECK.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+          05 WS-LOVELACE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-LOVELACE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-A-OUT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-B-OUT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NFT-OUT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NFT-OUT-0       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Address and datum-wrap legs (TxOut fields 0/2,
+      *    plutus_v3.ml:142-149).
+       01 WS-ADDRESS-LEGS.
+          05 WS-POOL-ADDR       USAGE DATA.
+          05 WS-PAY-CRED        USAGE DATA.
+          05 WS-PAY-CRED-TAG    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAY-CRED-BYTES  PIC X(28).
+          05 WS-META-ADDR       USAGE DATA.
+          05 WS-META-ADDR-EQ    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-META-OD         USAGE DATA.
+          05 WS-META-OD-TAG     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-META-DATUM      USAGE DATA.
+          05 WS-META-DATUM-TAG  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 TX-INPUTS      USAGE DATA. *> inputs (first-input pool id)
+             03 FILLER         USAGE DATA. *> reference inputs (settings via probes)
+             03 TX-OUTPUTS     USAGE DATA. *> outputs (pool/metadata walks)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (value-of-mint-asset probes)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (scoop-arm gate)
+             03 FILLER         USAGE DATA. *> signatories (scoop-arm check)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The pool mint action (PoolMintRedeemer, types/pool.ak:
+      *    64-88), decoded by EVALUATE MATCHING in the procedure.
+          02 REDEEMER          USAGE DATA.
+      *
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on
+      * this group is the one purpose declaration (LD-C3) and
+      * binds the policy's own currency symbol as
+      * CURRENT-POLICY-ID — the source's own_policy_id (the
+      * CU-104/CU-113 shape).
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-POOL-MINT.
+      *
+      *    Dispatch on the pool mint action (pool.ak:339-555).
+      *    Aiken declaration order pins the tags: MintLP = Constr
+      *    0, CreatePool = Constr 1, BurnPool = Constr 2
+      *    (types/pool.ak:64-88). Any other shape is a decode
+      *    failure (CBL-14 WHEN OTHER).
+      *
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-LP-IDENT)
+                   PERFORM BUILD-LP-NFT-NAME
+                   PERFORM VALIDATE-MINT-LP
+               WHEN CONSTR 1
+                    (WS-CREATE-ASSETS, WS-POOL-OUT-IDX, WS-METADATA-OUT-IDX)
+                   PERFORM LOCATE-CREATE-OUTPUTS
+                   PERFORM EXTRACT-CREATE-ASSETS
+                   PERFORM DERIVE-POOL-IDENTITY
+                   PERFORM DECODE-CREATE-DATUM
+                   PERFORM CHECK-CREATE-ORDERING
+                   PERFORM READ-CREATE-SETTINGS
+                   PERFORM CHECK-CREATE-LIQUIDITY
+                   PERFORM CHECK-CREATE-MINT
+                   PERFORM CHECK-CREATE-POOLED-FUNDS
+                   PERFORM CHECK-CREATE-METADATA
+                   PERFORM CHECK-CREATE-CUSTODY
+               WHEN CONSTR 2 (WS-BURN-IDENT)
+                   PERFORM BUILD-BURN-NFT-NAME
+                   PERFORM VALIDATE-BURN-POOL
+               WHEN OTHER
+                   REJECT BECAUSE "POOL MINT ACTION NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       BUILD-LP-NFT-NAME.
+      *
+      *    pool_nft_name (shared.ak:222-224): the CIP-68 (222)
+      *    prefix on the MintLP redeemer identifier.
+      *
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NFT-PREFIX, WS-LP-IDENT)
+              TO WS-NFT-NAME.
+      *
+       BUILD-BURN-NFT-NAME.
+      *
+      *    The same name construction for the BurnPool redeemer
+      *    identifier.
+      *
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NFT-PREFIX, WS-BURN-IDENT)
+              TO WS-NFT-NAME.
+      *
+       VALIDATE-MINT-LP.
+      *
+      *    MintLP (pool.ak:533-546): the pool NFT named by the
+      *    redeemer identifier must be on the FIRST output with
+      *    quantity 1 and must not be minted. list.head is
+      *    output 0 and value-of-output-asset takes the literal
+      *    index; both legs are exact.
+      *
+           CALL "value-of-output-asset"
+              USING 0 CURRENT-POLICY-ID WS-NFT-NAME
+                 RETURNING WS-NFT-OUT-0
+           IF WS-NFT-OUT-0 IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL NFT NOT ON FIRST OUTPUT"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-NFT-NAME
+                 RETURNING WS-MINT-NFT
+           IF WS-MINT-NFT IS NOT EQUAL TO 0
+              REJECT BECAUSE "POOL NFT MINTED ON LP MINT"
+           END-IF.
+      *
+       VALIDATE-BURN-POOL.
+      *
+      *    BurnPool (pool.ak:547-554): the mint must be exactly
+      *    to_value((own_policy, nft_name, -1)) — restated as the
+      *    named entry (WS-MINT-NFT + 1 == 0); extra mint entries
+      *    are the recorded fail-open corner (banner). Burning
+      *    defers to the spending validator (548-550); the
+      *    spending subject is total (reject) here, so no burn
+      *    can complete under this artifact alone (banner).
+      *
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-NFT-NAME
+                 RETURNING WS-MINT-NFT
+           IF WS-MINT-NFT + 1 IS NOT EQUAL TO 0
+              REJECT BECAUSE "POOL BURN IS NOT EXACTLY NEGATIVE ONE"
+           END-IF.
+      *
+       LOCATE-CREATE-OUTPUTS.
+      *
+      *    The indexed pool output (pool.ak:345 expect Some
+      *    list.at): negative indices reject (the Aiken list.at
+      *    bottoms out at None — same verdict; the CU-115
+      *    treatment), then the counted head/tail walk to the
+      *    redeemer index with the serialised nil-tag sentinel.
+      *
+           IF WS-POOL-OUT-IDX IS LESS THAN 0
+              REJECT BECAUSE "POOL OUTPUT INDEX IS NEGATIVE"
+           END-IF
+           COMPUTE WS-PW-TARGET = WS-POOL-OUT-IDX + 1
+           MOVE TX-OUTPUTS TO WS-PW-REST
+           PERFORM VARYING WS-PW-STEP FROM 1 BY 1
+                   UNTIL WS-PW-STEP IS GREATER THAN WS-PW-TARGET
+              MOVE FUNCTION SERIALISE-DATA(WS-PW-REST) TO WS-SER
+              COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS NOT EQUAL TO 128
+                  IF WS-PW-STEP IS EQUAL TO WS-PW-TARGET
+                      MOVE FUNCTION HEAD-LIST(WS-PW-REST)
+                         TO WS-POOL-OUT
+                      MOVE 1 TO WS-PW-FOUND
+                  ELSE
+                      MOVE FUNCTION TAIL-LIST(WS-PW-REST)
+                         TO WS-PW-REST
+                  END-IF
+              END-IF
+           END-PERFORM
+           IF WS-PW-FOUND IS LESS THAN 1
+              REJECT BECAUSE "NO OUTPUT AT THE POOL OUTPUT INDEX"
+           END-IF
+      *
+      *    The census pinning (the CU-110/CU-128/CU-213
+      *    census-then-probe idiom): exactly one output at the
+      *    pool script, so the script-keyed datum and value
+      *    probes below address the indexed pool output. Two
+      *    outputs at the script reject here where the source
+      *    would check only the indexed one (stronger; banner).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING CURRENT-POLICY-ID RETURNING WS-SCRIPT-OUT-COUNT
+           IF WS-SCRIPT-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL OUTPUT NOT UNIQUE AT THE SCRIPT"
+           END-IF.
+      *
+       EXTRACT-CREATE-ASSETS.
+      *
+      *    The redeemer's (AssetClass, AssetClass) pair
+      *    (pool.ak:343; AssetClass = (PolicyId, AssetName),
+      *    shared.ak:21-22): Constr 0 [policy, name] pairs.
+      *
+           CALL "data-constr-field-data"
+              USING WS-CREATE-ASSETS 0 RETURNING WS-ASSET-A
+           CALL "data-constr-field-data"
+              USING WS-CREATE-ASSETS 1 RETURNING WS-ASSET-B
+           CALL "data-constr-field-bytes"
+              USING WS-ASSET-A 0 RETURNING WS-A-POL
+           CALL "data-constr-field-bytes"
+              USING WS-ASSET-A 1 RETURNING WS-A-NAME
+           CALL "data-constr-field-bytes"
+              USING WS-ASSET-B 0 RETURNING WS-B-POL
+           CALL "data-constr-field-bytes"
+              USING WS-ASSET-B 1 RETURNING WS-B-NAME.
+      *
+       DERIVE-POOL-IDENTITY.
+      *
+      *    The first input (pool.ak:365: expect Some list.at 0):
+      *    the serialised nil-tag sentinel rejects an empty
+      *    inputs list where the source's expect fails. Each
+      *    input element is a Constr whose field 0 is the
+      *    OutputReference; the nested TxOutRef = Constr 0
+      *    [tx-id, output-index] carries the locked SPENDING-REF
+      *    shape.
+      *
+           MOVE FUNCTION SERIALISE-DATA(TX-INPUTS) TO WS-SER
+           COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS EQUAL TO 128
+              REJECT BECAUSE "NO INPUT TO HASH THE POOL FROM"
+           END-IF
+           MOVE FUNCTION HEAD-LIST(TX-INPUTS) TO WS-FIRST-INPUT
+           CALL "data-constr-field-data"
+              USING WS-FIRST-INPUT 0 RETURNING WS-FIRST-OUTREF
+           CALL "data-constr-field-bytes"
+              USING WS-FIRST-OUTREF 0 RETURNING WS-FIRST-TXID
+           CALL "data-constr-field-int"
+              USING WS-FIRST-OUTREF 1 RETURNING WS-FIRST-IDX
+      *
+      *    int_to_ident (pool.ak:695-698): expect n < 256 — the
+      *    index becomes one byte.
+      *
+           IF WS-FIRST-IDX IS GREATER THAN 255
+              REJECT BECAUSE "FIRST INPUT INDEX EXCEEDS 255"
+           END-IF
+           IF WS-FIRST-IDX IS LESS THAN 0
+              REJECT BECAUSE "FIRST INPUT INDEX IS NEGATIVE"
+           END-IF
+      *
+      *    new_pool_id (pool.ak:386-391): tx-id ++ '#' (0x23) ++
+      *    index-byte, crypto.blake2b_256, drop(4). The two
+      *    single bytes are cons-bytestring'd onto the empty
+      *    base WS-EMPTY (the CU-008 x"" spelling) and appended
+      *    in source order; SLICE-BYTES (start 4, length 28) is
+      *    the drop of the first four bytes of the 32-byte
+      *    digest.
+      *
+           CALL "cons-bytestring"
+              USING WS-FIRST-IDX WS-EMPTY RETURNING WS-IDX-BYTE
+           CALL "cons-bytestring"
+              USING 35 WS-EMPTY RETURNING WS-HASH-BYTE
+           MOVE FUNCTION APPEND-BYTESTRING(WS-FIRST-TXID,
+                 FUNCTION APPEND-BYTESTRING(WS-HASH-BYTE, WS-IDX-BYTE))
+              TO WS-PREIMAGE
+           CALL "blake2b_256" USING WS-PREIMAGE RETURNING WS-BLAKE-32
+           MOVE FUNCTION SLICE-BYTES(4, 28, WS-BLAKE-32)
+              TO WS-NEW-POOL-ID
+      *
+      *    pool_token_names (shared.ak:235-241): the CIP-68
+      *    (100)/(222)/(333) prefixes on the identifier
+      *    (pool.ak:397-398).
+      *
+           MOVE FUNCTION APPEND-BYTESTRING(WS-REF-PREFIX, WS-NEW-POOL-ID)
+              TO WS-REF-NAME
+           MOVE FUNCTION APPEND-BYTESTRING(WS-NFT-PREFIX, WS-NEW-POOL-ID)
+              TO WS-NFT-NAME
+           MOVE FUNCTION APPEND-BYTESTRING(WS-LP-PREFIX, WS-NEW-POOL-ID)
+              TO WS-LP-NAME.
+      *
+       DECODE-CREATE-DATUM.
+      *
+      *    The pool output's INLINE PoolDatum (pool.ak:347-349):
+      *    the read-output-datum-field probes assert the inline
+      *    wrapper and decode at the census-pinned script output
+      *    (fail closed on a hash-carried datum — the CU-128
+      *    note). Fields 0-4 and 7 are consumed; fields 5
+      *    (fee_manager) and 6 (market_open) have no CreatePool
+      *    consumer; decode arity beyond the read fields is not
+      *    re-asserted (the CU-010/CU-128 corner).
+      *
+           CALL "read-output-datum-field-bytes"
+              USING CURRENT-POLICY-ID 0 RETURNING WS-DATUM-IDENT
+           CALL "read-output-datum-field-data"
+              USING CURRENT-POLICY-ID 1 RETURNING WS-DATUM-ASSETS
+           CALL "read-output-datum-field-int"
+              USING CURRENT-POLICY-ID 2 RETURNING WS-INIT-LQ
+           CALL "read-output-datum-field-int"
+              USING CURRENT-POLICY-ID 3 RETURNING WS-BID-FEES
+           CALL "read-output-datum-field-int"
+              USING CURRENT-POLICY-ID 4 RETURNING WS-ASK-FEES
+           CALL "read-output-datum-field-int"
+              USING CURRENT-POLICY-ID 7 RETURNING WS-INIT-FEES
+      *
+      *    The datum is initialized correctly (pool.ak:489-499):
+      *    the identifier leg (490) and the assets leg (491,
+      *    whole-pair structural equality). The circulating-lp
+      *    leg (492) is the source's self-comparison
+      *    (initial_lq IS pool_output_datum.circulating_lp,
+      *    pool.ak:430) and is not restated.
+      *
+           IF NOT FUNCTION EQUALS-BYTES
+                 (WS-DATUM-IDENT, WS-NEW-POOL-ID)
+              REJECT BECAUSE "POOL DATUM IDENTIFIER MISMATCH"
+           END-IF
+           CALL "data-equals"
+              USING WS-DATUM-ASSETS WS-CREATE-ASSETS
+                 RETURNING WS-ASSETS-EQ
+           IF WS-ASSETS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL DATUM ASSETS MISMATCH"
+           END-IF
+      *
+      *    fees_in_legal_range on both fee fields (493-498 via
+      *    shared.ak:309-314): 0 <= fees <= 10000.
+      *
+           IF WS-BID-FEES IS LESS THAN 0
+              REJECT BECAUSE "BID FEE IS NEGATIVE"
+           END-IF
+           IF WS-BID-FEES IS GREATER THAN 10000
+              REJECT BECAUSE "BID FEE EXCEEDS 10000"
+           END-IF
+           IF WS-ASK-FEES IS LESS THAN 0
+              REJECT BECAUSE "ASK FEE IS NEGATIVE"
+           END-IF
+           IF WS-ASK-FEES IS GREATER THAN 10000
+              REJECT BECAUSE "ASK FEE EXCEEDS 10000"
+           END-IF.
+      *
+       CHECK-CREATE-ORDERING.
+      *
+      *    Canonical coin-pair ordering (pool.ak:351-361 via
+      *    compare_asset_class 684-692): compare_asset_class(a, b)
+      *    == Less — lexicographic on the policy, then on the
+      *    name (FUNCTION LT-BYTES, the CU-053 spelling; exact
+      *    Aiken bytearray.compare semantics). This also rejects
+      *    an X/X pool: equal classes never sort strictly less.
+      *
+           IF NOT FUNCTION LT-BYTES(WS-A-POL, WS-B-POL)
+              IF FUNCTION EQUALS-BYTES(WS-A-POL, WS-B-POL)
+                 IF NOT FUNCTION LT-BYTES(WS-A-NAME, WS-B-NAME)
+                    REJECT BECAUSE
+                       "POOL ASSETS NOT IN CANONICAL ORDER"
+                 END-IF
+              ELSE
+                 REJECT BECAUSE
+                    "POOL ASSETS NOT IN CANONICAL ORDER"
+              END-IF
+           END-IF.
+      *
+       READ-CREATE-SETTINGS.
+      *
+      *    find_settings_datum (types/settings.ak:88-101): the
+      *    source authenticates the settings UTxO by its NFT
+      *    (settings_policy_id, "settings", 1) on the reference
+      *    inputs, assuming the head. No reference-input asset
+      *    probe exists (the CU-115 gap); the reads below key on
+      *    the settings script's address — the disclosed
+      *    parameter relocation (CBL-30(3)) — and take the first
+      *    reference input AT that address. As shipped the
+      *    placeholder hash errors and the entry rejects all
+      *    (fail closed; the CU-115 posture). Consumed fields:
+      *    1 metadata_admin, 10 pool_creation_fee (SettingsDatum,
+      *    types/settings.ak:11-71). The authorized_staking_keys
+      *    consumer (pool.ak:504-508) is the recorded gap.
+      *
+           CALL "read-reference-input-datum-field-data"
+              USING WS-SETTINGS-HASH 1 RETURNING WS-METADATA-ADMIN
+           CALL "read-reference-input-datum-field-int"
+              USING WS-SETTINGS-HASH 10 RETURNING WS-CREATE-FEE.
+      *
+       CHECK-CREATE-LIQUIDITY.
+      *
+      *    The pool pays the creation fee (pool.ak:411-413): the
+      *    initial protocol_fees must cover it.
+      *
+           IF WS-INIT-FEES IS LESS THAN WS-CREATE-FEE
+              REJECT BECAUSE
+                 "INITIAL PROTOCOL FEES BELOW CREATION FEE"
+           END-IF
+      *
+      *    Initial reserves (pool.ak:405-409): the two asset
+      *    quantities on the census-pinned pool output.
+      *
+           CALL "sum-output-value-at-script"
+              USING CURRENT-POLICY-ID WS-A-POL WS-A-NAME
+                 RETURNING WS-A-AMT
+           CALL "sum-output-value-at-script"
+              USING CURRENT-POLICY-ID WS-B-POL WS-B-NAME
+                 RETURNING WS-B-AMT
+      *
+      *    The ada-side fee subtraction (pool.ak:415-422): only
+      *    ada has a null policy id; LENGTH-BYTES == 0 is the
+      *    exact empty-bytes test.
+      *
+           COMPUTE WS-A-POL-LEN = FUNCTION LENGTH-BYTESTRING(WS-A-POL)
+           IF WS-A-POL-LEN IS EQUAL TO 0
+              COMPUTE WS-A-SANS = WS-A-AMT - WS-INIT-FEES
+           ELSE
+              MOVE WS-A-AMT TO WS-A-SANS
+           END-IF
+      *
+      *    The initial LP check (pool.ak:429-432 via is_sqrt,
+      *    shared.ak:162-164): initial_lq is the FLOOR of the
+      *    square root of the reserve product —
+      *    lq*lq <= product AND (lq+1)^2 > product. Width: the
+      *    products exceed 18 digits on large pools where the
+      *    source's unbounded Int stays exact (the CU-128
+      *    corner).
+      *
+           COMPUTE WS-PRODUCT = WS-A-SANS * WS-B-AMT
+           COMPUTE WS-LQ-SQ = WS-INIT-LQ * WS-INIT-LQ
+           COMPUTE WS-LQ-P1 = WS-INIT-LQ + 1
+           COMPUTE WS-LQ-P1-SQ = WS-LQ-P1 * WS-LQ-P1
+           IF WS-LQ-SQ IS GREATER THAN WS-PRODUCT
+              REJECT BECAUSE "INITIAL LP IS NOT THE SQUARE ROOT"
+           END-IF
+           IF WS-LQ-P1-SQ IS NOT GREATER THAN WS-PRODUCT
+              REJECT BECAUSE "INITIAL LP IS NOT THE SQUARE ROOT"
+           END-IF.
+      *
+       CHECK-CREATE-MINT.
+      *
+      *    expected_mint (pool.ak:434-443): exactly one reference
+      *    token, one pool NFT and initial_lq LP tokens under the
+      *    own policy. Restated per-name (value-of-mint-asset);
+      *    extra mint entries under any other name are the
+      *    recorded fail-open corner — the whole-value equality
+      *    is inexpressible (the CU-128 leg-6 idiom).
+      *
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-REF-NAME
+                 RETURNING WS-MINT-REF
+           IF WS-MINT-REF IS NOT EQUAL TO 1
+              REJECT BECAUSE "REFERENCE TOKEN MINT IS NOT ONE"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-NFT-NAME
+                 RETURNING WS-MINT-NFT
+           IF WS-MINT-NFT IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL NFT MINT IS NOT ONE"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-LP-NAME
+                 RETURNING WS-MINT-LP
+           IF WS-MINT-LP IS NOT EQUAL TO WS-INIT-LQ
+              REJECT BECAUSE "LP MINT IS NOT THE INITIAL SUPPLY"
+           END-IF.
+      *
+       CHECK-CREATE-POOLED-FUNDS.
+      *
+      *    funds_spent_to_pool (pool.ak:445-459 via
+      *    has_expected_pool_value, 603-681): the pool output
+      *    holds the raw A reserve (the source's CreatePool ada branch has no A-quantity slot; its a-slot reads are self-referential), the B reserve, the
+      *    pool NFT, and exactly the protocol fees in ada — with
+      *    the ada amount folding fees + A when A is ada
+      *    (616-647). The zero-LP corner (638-641/672-675)
+      *    expects empty reserves and fees-only ada. The
+      *    distinct-token-count legs (2/3/4 entries) are
+      *    inexpressible — no value enumeration (the CU-128
+      *    leg-1 gap) — so junk tokens in the pool output pass
+      *    here (fail-open; the pool.ak:268 freeze concern).
+      *
+           IF WS-INIT-LQ IS EQUAL TO 0
+              IF WS-A-SANS IS NOT EQUAL TO 0
+                 REJECT BECAUSE
+                    "ZERO-LP POOL MUST HAVE EMPTY RESERVES"
+              END-IF
+              IF WS-B-AMT IS NOT EQUAL TO 0
+                 REJECT BECAUSE
+                    "ZERO-LP POOL MUST HAVE EMPTY RESERVES"
+              END-IF
+              MOVE WS-INIT-FEES TO WS-EXPECTED-LOVELACE
+           ELSE
+              IF WS-A-POL-LEN IS EQUAL TO 0
+                 COMPUTE WS-EXPECTED-LOVELACE =
+                    WS-INIT-FEES + WS-A-SANS
+              ELSE
+                 MOVE WS-INIT-FEES TO WS-EXPECTED-LOVELACE
+              END-IF
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING CURRENT-POLICY-ID WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-LOVELACE
+           IF WS-LOVELACE IS NOT EQUAL TO WS-EXPECTED-LOVELACE
+              REJECT BECAUSE "POOL ADA IS NOT THE PROTOCOL FEES"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING CURRENT-POLICY-ID WS-A-POL WS-A-NAME
+                 RETURNING WS-A-OUT
+           IF WS-A-OUT IS NOT EQUAL TO WS-A-AMT
+              REJECT BECAUSE "POOL RESERVE A IS WRONG"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING CURRENT-POLICY-ID WS-B-POL WS-B-NAME
+                 RETURNING WS-B-OUT
+           IF WS-B-OUT IS NOT EQUAL TO WS-B-AMT
+              REJECT BECAUSE "POOL RESERVE B IS WRONG"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING CURRENT-POLICY-ID CURRENT-POLICY-ID WS-NFT-NAME
+                 RETURNING WS-NFT-OUT
+           IF WS-NFT-OUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL NFT NOT ON THE POOL OUTPUT"
+           END-IF.
+      *
+       CHECK-CREATE-METADATA.
+      *
+      *    The indexed metadata output (pool.ak:464-466): the
+      *    counted walk with the sentinel; negative indices
+      *    reject.
+      *
+           IF WS-METADATA-OUT-IDX IS LESS THAN 0
+              REJECT BECAUSE "METADATA OUTPUT INDEX IS NEGATIVE"
+           END-IF
+           COMPUTE WS-MW-TARGET = WS-METADATA-OUT-IDX + 1
+           MOVE TX-OUTPUTS TO WS-MW-REST
+           PERFORM VARYING WS-MW-STEP FROM 1 BY 1
+                   UNTIL WS-MW-STEP IS GREATER THAN WS-MW-TARGET
+              MOVE FUNCTION SERIALISE-DATA(WS-MW-REST) TO WS-SER
+              COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS NOT EQUAL TO 128
+                  IF WS-MW-STEP IS EQUAL TO WS-MW-TARGET
+                      MOVE FUNCTION HEAD-LIST(WS-MW-REST)
+                         TO WS-META-OUT
+                      MOVE 1 TO WS-MW-FOUND
+                  ELSE
+                      MOVE FUNCTION TAIL-LIST(WS-MW-REST)
+                         TO WS-MW-REST
+                  END-IF
+              END-IF
+           END-PERFORM
+           IF WS-MW-FOUND IS LESS THAN 1
+              REJECT BECAUSE "NO OUTPUT AT THE METADATA INDEX"
+           END-IF
+      *
+      *    Paid to the metadata admin (pool.ak:466): whole-
+      *    Address structural equality (data-equals; the CU-115
+      *    idiom).
+      *
+           CALL "data-constr-field-data"
+              USING WS-META-OUT 0 RETURNING WS-META-ADDR
+           CALL "data-equals"
+              USING WS-METADATA-ADMIN WS-META-ADDR
+                 RETURNING WS-META-ADDR-EQ
+           IF WS-META-ADDR-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "METADATA TOKEN NOT PAID TO THE ADMIN"
+           END-IF
+      *
+      *    The reference-token quantity leg (pool.ak:467-472) is
+      *    the recorded gap: the walked output's value map has
+      *    no probe (the CU-115 value-map-walk note); the admin
+      *    output need not carry the (100) token here
+      *    (fail-open).
+      *
+      *    The void inline datum (pool.ak:479): OutputDatum
+      *    inline = tag 2 (plutus_v3.ml:151-159); Aiken's Void
+      *    is a single-constructor type, Constr 0 (the CU-083
+      *    record rule; flagged for review).
+      *
+           CALL "data-constr-field-data"
+              USING WS-META-OUT 2 RETURNING WS-META-OD
+           CALL "data-constr-tag" USING WS-META-OD
+              RETURNING WS-META-OD-TAG
+           IF WS-META-OD-TAG IS NOT EQUAL TO 2
+              REJECT BECAUSE "METADATA DATUM IS NOT INLINE"
+           END-IF
+           CALL "data-constr-field-data"
+              USING WS-META-OD 0 RETURNING WS-META-DATUM
+           CALL "data-constr-tag" USING WS-META-DATUM
+              RETURNING WS-META-DATUM-TAG
+           IF WS-META-DATUM-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "METADATA DATUM IS NOT VOID"
+           END-IF.
+      *
+       CHECK-CREATE-CUSTODY.
+      *
+      *    The pool output is paid into the pool script itself
+      *    (pool.ak:501-503): the payment credential is
+      *    Script(own_policy_id) — Credential Script = Constr 1
+      *    [hash] (transform_v3_helpers.ml:140-147, the CU-083
+      *    pin); the credential bytes equal CURRENT-POLICY-ID
+      *    (the CU-104 comparison). The authorized_staking_keys
+      *    leg (504-508) is the recorded gap (banner): a pool
+      *    output with an unauthorized stake credential passes
+      *    here (fail-open).
+      *
+           CALL "data-constr-field-data"
+              USING WS-POOL-OUT 0 RETURNING WS-POOL-ADDR
+           CALL "data-constr-field-data"
+              USING WS-POOL-ADDR 0 RETURNING WS-PAY-CRED
+           CALL "data-constr-tag" USING WS-PAY-CRED
+              RETURNING WS-PAY-CRED-TAG
+           IF WS-PAY-CRED-TAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL OUTPUT NOT AT THE POOL SCRIPT"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING WS-PAY-CRED 0 RETURNING WS-PAY-CRED-BYTES
+           IF WS-PAY-CRED-BYTES IS NOT EQUAL TO CURRENT-POLICY-ID
+              REJECT BECAUSE "POOL OUTPUT NOT AT THE POOL SCRIPT"
+           END-IF.
+      *
+       END CONTRACT CU-043-SUNDAESWAP-V3-CONTRACTS.

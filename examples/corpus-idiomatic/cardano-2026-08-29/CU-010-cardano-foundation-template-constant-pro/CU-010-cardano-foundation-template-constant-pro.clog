@@ -1,0 +1,152 @@
+% unit-id: CU-010-cardano-foundation-template-constant-pro
+% corpus-row: CC-0010
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: constant-product-amm/fullstack/scalus/AmmValidator.scala
+% source-sha256: 9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0010-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Cardano Foundation constant-product AMM (Scalus, source
+% AmmValidator.scala): a SINGLE-SCRIPT dual-purpose validator — "acts as
+% both pool spending validator and LP minting policy", where the LP
+% token's policyId equals this validator's own scriptHash (source lines
+% 41-46). Validator parameter AmmParams(t0, t1, feeNumerator,
+% feeDenominator) fixes the traded (PolicyId, TokenName) pair and the fee
+% fraction (source lines 14-20); the pool datum AmmDatum(r0, r1,
+% lpSupply) is read INLINE only — readPoolDatum fails unless the output
+% carries OutputDatum(d) (source lines 22-27, 51-54). The redeemer is a
+% payload-bearing enum: Deposit(x0, x1), Redeem(lp), Swap(t0In,
+% amountIn, minAmountOut) (source lines 36-39).
+%
+% Mint endpoint (source lines 66-86): locate the pool input whose
+% resolved address credential is ScriptCredential(sh) with sh ===
+% policyId (source lines 68-73), read its datum, find the unique
+% continuation output at the pool address (findPoolOutput, source lines
+% 57-63: exactly-one match, fail on zero or several), and require the
+% minted/burned LP delta under the policy — the sum of tx.mint.tokens
+% (policyId) — to equal lpSupply' - lpSupply across the two datums
+% (source lines 81-85). All invariant checks are delegated to the
+% spending endpoint (source lines 44-45).
+%
+% Spend endpoint (source lines 87-124): resolve the own input
+% (findOwnInputOrFail, source line 97), require the present datum
+% (d.getOrFail, source line 100), read the unique pool continuation
+% output and its inline datum (source lines 101-102), then dispatch:
+% Deposit requires positive x0/x1 (line 133), bootstraps lpMinted =
+% sqrt(x0 * x1) when lpSupply = 0 (line 136) else the ratio check
+% x0 * r1 === x1 * r0 with lpMinted = min(x0 * S / r0, x1 * S / r1)
+% (lines 138-141) and lpMinted > 0 (line 144), against the expected
+% datum r0+x0, r1+x1, S+lpMinted (lines 146-151); Redeem requires
+% 0 < lp <= S (lines 164-165) and the pro-rata transition
+% r0 - lp*r0/S, r1 - lp*r1/S, S - lp (lines 167-175); Swap requires
+% amountIn > 0 (line 191), computes the fee-adjusted output
+% out = r_out * (amountIn * feeNumerator) / (r_in * feeDenominator +
+% amountIn * feeNumerator) per direction (lines 193-201), requires
+% amountOut >= minAmountOut (line 203) and the constant-product
+% invariant newR0 * newR1 >= r0 * r1 (line 204), with lpSupply
+% unchanged (line 206). Every leg ends in a newDatum === expectedDatum
+% equality, and spend finally binds the datum reserves to the tokens
+% actually held: quantityOf(t0) === r0' and quantityOf(t1) === r1'
+% (source lines 116-123) — without which, per the source's own comment,
+% "an attacker can write a valid-looking datum while sending the real
+% reserve tokens elsewhere, draining the pool" (source lines 113-115).
+%
+% purpose is minting+spending (the CU-084/CU-113 header convention) and
+% is preserved: both endpoints of the single script are recorded here,
+% and neither is swapped.
+%
+% Locked-surface expressibility (CLG-15) — every policy leg of both
+% endpoints rides on unattested forms. 1. Purpose: the locked head
+% schema attests only spending_script (fixture family_vesting_claim.clog:14);
+% a minting-purpose constructor (a would-be minting_script/1) is
+% unattested in every canonical .clog (the CU-201/CU-084/CU-052/CU-095/
+% CU-104/CU-108/CU-050/CU-113 recorded disposition), so the mint
+% endpoint has no entry spelling. 2. Redeemer: the three cases carry
+% payloads (source lines 36-39); redeemer-pattern clause heads are
+% unattested (CLG-15 — the locked fixture ignores the redeemer) and the
+% pre-lock tag idiom (tx_redeemer_constr, FC05/FC06) dispatches the tag
+% only, binding none of x0/x1/lp/t0In/amountIn/minAmountOut, so no leg
+% can read its own inputs (CLG-09: payload-bearing legs are not
+% tag-only dispatch). 3. Arithmetic: every handler constructs values —
+% sqrt, min, multiplication, division, addition, subtraction (source
+% lines 136-141, 167-168, 193-201) — and the invariant and slippage
+% comparisons range over computed terms (lines 203-204); only ground
+% comparisons are attested (fixture:20, FC03:13, FC05 dispatch:22; the
+% CU-113/CU-025/CU-026/CU-205 census), so the expectedDatum
+% constructions and their equalities are inexpressible. 4. Inputs walk:
+% locating the pool input by script credential (lines 68-73) and
+% findOwnInputOrFail (line 97) need input enumeration with
+% credential/address inspection — no attested relation reads inputs at
+% all (the repo-wide census; CU-026/CU-097/CU-113). 5. Outputs walk:
+% findPoolOutput's address filter and exactly-one requirement (lines
+% 57-63, 77, 101) and the continuation outputs' inline-datum read
+% (lines 78, 102) have no locked spelling — the head's just(...) covers
+% only the SPENT input's datum (CU-097/CU-113). 6. Value algebra: the
+% reserve bindings quantityOf(policyId, tokenName) === reserve (lines
+% 116-123) need per-token quantities of an output value; the value
+% algebra has no form (CU-050/CU-026/CU-113). No leg is expressible, so
+% there is no expressible subset beyond the entry declaration.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all —
+% export_validator declares the entry and NO clause is given, so no
+% admissible context matches (a solution accepts, no solution rejects,
+% LD-D1; the CU-104/CU-113 whole-policy precedents — this lane's named
+% closest W3 token/mint precedents). A spending-shell clause (the
+% datum-shape head alone) is refused exactly as CU-113 refused its
+% shell: it would accept every spending-purpose context carrying a
+% well-shaped pool datum — precisely the "valid-looking datum" drain
+% the source's reserve bindings and datum-transition equalities exist
+% to prevent (source lines 113-123) — and rung (c) fail-open is
+% reserved for no-op-ish source accepts, which an AMM is not. Because
+% no clause exists, the unattested minting narrowing is never
+% approximated and the purpose is never swapped to spending_script.
+% Net acceptance relation (CLG-17): strictly stronger than the source —
+% every context rejects where the source conditionally accepts a
+% conforming deposit, redeem, swap, or LP mint/burn under either
+% endpoint, and nothing is accepted where the source rejects.
+% Fail-closed is the faithful posture: accepting without the datum
+% transitions, invariant, and reserve bindings would authorize
+% unverified pool state transitions and pool drainage against the
+% policy.
+%
+% Parameters (CLG-19.3): t0, t1, feeNumerator and feeDenominator
+% (AmmParams, source lines 14-20) are deployment-applied validator
+% parameters; every leg that would consume them is a recorded gap, so
+% they have no cardalog call site here — values are fixed at deployment
+% and no hex literal is fabricated (CLG-10; the CU-019/CU-095/CU-104/
+% CU-113 parameter disposition).
+%
+% Skeleton notes (CLG-02): no datum module is imported although the
+% source declares AmmDatum (source lines 22-27) — no clause exists to
+% read a datum, so the import would be dead (the CU-104 skeleton-note
+% precedent, extended to a declared-but-unread datum); no
+% traversal_bound is declared because no clause enumerates signatories
+% — unused bounds are located errors (LD-D2, CLG-13); no LD-D3
+% directives are declared because there are no user-defined relations.
+% The source has no signer and no validity-interval constraint; none is
+% added. The mint endpoint's delegation of invariant checks to the
+% spending endpoint (source lines 44-45) preserves the single-script
+% design: this translation records one entry for the one script, not
+% two. Locked-form artifact: accepted-pending-route per A6 (the locked
+% fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22; the controller verifies the route).
+
+:- module(cu010_cardano_foundation_template_constant_pro, [amm_pool/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(amm_pool/1).
+
+% Reject-all posture (see header): amm_pool/1 is intentionally given no
+% clause - the exported entry has no solution in any context, and no
+% solution rejects (LD-D1). Nothing is invented to close the gapped legs
+% (CLG-15): the LP-mint endpoint, the redeemer payload reads, the
+% handlers' arithmetic and expected-datum equalities, the
+% inputs/outputs walks, the inline-datum read of the continuation pool
+% output, and the quantityOf reserve bindings are recorded capability
+% gaps, never silent drops (A2).

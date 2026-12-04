@@ -1,0 +1,141 @@
+type host_type = TInt | TBool | TEnum of string | TMap
+type map_decl = { mname : string; entries : (string * int) list; }
+type tx_output_decl = { txoname : string; amounts : int list; }
+type expr =
+    Lit_int of int
+  | Lit_bool of bool
+  | Lit_enum of string
+  | Var of string
+  | Gt of expr * expr
+  | Ge of expr * expr
+  | Eq of expr * expr
+  | Lt of expr * expr
+  | Le of expr * expr
+  | Neq of expr * expr
+  | Add of expr * expr
+  | Call of string * expr list
+type func_def = { name : string; params : string list; body : expr; }
+type cardano_predicate =
+    Ada_always_accept
+  | Ada_has_signer of string
+  | Ada_lower_bound of int
+  | Ada_value_paid_to of string * int
+  | Ada_signer_count of int * string list
+  | Ada_redeemer_message of string
+  | Ada_redeemer_sha256 of string
+  | Ada_authority of string * int
+  | Ada_mints_one
+type stmt =
+    Accept
+  | Reject of string
+  | Require_cardano of cardano_predicate * stmt
+  | Dim of { name : string; ty : host_type; init : expr; body : stmt; }
+  | Require of { cond : expr; message : string; cont : stmt; }
+  | If_then of { cond : expr; then_s : stmt; else_s : stmt; }
+  | Evaluate of { scrutinee : expr; cases : (expr * stmt) list;
+      otherwise : stmt;
+    }
+  | For_each of { var : string; from_e : expr; to_e : expr; up_to : int;
+      body : stmt; cont : stmt;
+    }
+  | Residual_sum of { items : int list; threshold : int;
+      reject_message : string option; cont : stmt;
+    }
+  | Residual_for of { var : string; from_i : int; to_i : int;
+      threshold : int; reject_message : string option; cont : stmt;
+    }
+  | Map_dim of { name : string; decl : map_decl; body : stmt; }
+  | Residual_map_sum of { map_name : string; threshold : int;
+      reject_message : string option; cont : stmt;
+    }
+  | Tx_output_dim of { name : string; decl : tx_output_decl; body : stmt; }
+  | Residual_tx_outputs of { txo_name : string; threshold : int;
+      reject_message : string option; cont : stmt;
+    }
+  | Residual_sc_outputs_foreach of { threshold : int;
+      reject_message : string option; cont : stmt;
+    }
+type program = {
+  name : string;
+  params : string list;
+  body : stmt;
+  type_table : Basic_types.type_table;
+  functions : func_def list;
+  consts : (string * int) list;
+  maps : map_decl list;
+  tx_outputs : tx_output_decl list;
+  purpose : Cabol_kernel.Script_context.purpose option;
+}
+type env = (string * expr) list
+val span_for : string -> Cabol_backend.Diagnostic.loc
+val lookup : env -> string -> expr option
+val host_type_to_surface : host_type -> Basic_types.surface
+val lit_kind : expr -> (Basic_types.host_kind, string) result
+val lookup_func : func_def list -> string -> func_def option
+val lookup_map : map_decl list -> string -> map_decl option
+val map_values : map_decl -> int list
+val map_lookup : map_decl -> string -> int option
+val lookup_tx_outputs :
+  tx_output_decl list -> string -> tx_output_decl option
+val tx_output_amounts : tx_output_decl -> int list
+val const_env : (string * int) list -> env
+val fold_expr : func_def list -> env -> expr -> (expr, string) result
+val require_fail_message : string -> string
+val cond_truthy : expr -> bool option
+val lit_equal : expr -> expr -> bool option
+type fold_outcome = Fold_accept | Fold_reject of string
+val fold_stmt :
+  func_def list ->
+  Basic_types.type_table ->
+  map_decl list ->
+  tx_output_decl list -> env -> stmt -> (fold_outcome, string) result
+val explain : program -> (string list, string) result
+val fold_reject_message : program -> (string option, string) result
+val to_cps : program -> (Cabol_cps.Cps_ast.program, string) result
+val replace_success_halt :
+  Cabol_cps.Cps_ast.term -> Cabol_cps.Cps_ast.term -> Cabol_cps.Cps_ast.term
+val residual_config_for : string -> Cabol_backend.Backend_config.t
+val require_positive : name:string -> x:int -> program
+val typed_dim_status_ok : name:string -> amount:int -> program
+val if_then_gate : name:string -> x:int -> program
+val c01_evaluate_status_gate :
+  name:string -> amount:int -> status:string -> program
+val coerce_fail_int_into_bool : name:string -> program
+val for_each_require_lt :
+  name:string -> from_:int -> to_:int -> up_to:int -> limit:int -> program
+val for_each_nested_require :
+  name:string ->
+  outer_from:int ->
+  outer_to:int ->
+  outer_up:int ->
+  inner_from:int ->
+  inner_to:int -> inner_up:int -> inner_limit:int -> program
+val for_each_nested_outer_var_require :
+  name:string ->
+  outer_from:int ->
+  outer_to:int ->
+  outer_up:int -> inner_from:int -> inner_to:int -> inner_up:int -> program
+val function_add2_gate :
+  name:string -> a:int -> b:int -> expect:int -> program
+val residual_sum_program :
+  name:string ->
+  items:int list ->
+  threshold:int -> ?reject_message:string -> unit -> program
+val residual_for_program :
+  name:string ->
+  var:string ->
+  from_i:int ->
+  to_i:int -> threshold:int -> ?reject_message:string -> unit -> program
+val residual_map_sum_program :
+  name:string ->
+  map_name:string ->
+  map:map_decl -> threshold:int -> ?reject_message:string -> unit -> program
+val residual_tx_outputs_program :
+  name:string ->
+  txo_name:string ->
+  txo:tx_output_decl ->
+  threshold:int -> ?reject_message:string -> unit -> program
+val purpose_accept :
+  name:string -> purpose:Cabol_kernel.Script_context.purpose -> program
+val purpose_minting_accept : name:string -> program
+val all_script_purposes : Cabol_kernel.Script_context.purpose list

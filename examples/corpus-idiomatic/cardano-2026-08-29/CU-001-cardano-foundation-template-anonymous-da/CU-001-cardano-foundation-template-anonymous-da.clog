@@ -1,0 +1,117 @@
+% unit-id: CU-001-cardano-foundation-template-anonymous-da
+% corpus-row: CC-0001
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: anonymous-data/onchain/aiken/validators/anonymous-data.ak
+% source-sha256: 289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-001-cardalog
+% reviewer: queued
+%
+% Anonymous data (source anonymous-data.ak, source lines 9-12): commit-reveal
+% of an off-chain identifier without binding it to a pkh on-chain — commit by
+% minting a marker token whose asset name is blake2b_256(pkh || nonce),
+% reveal by spending that token and proving some signer can reconstruct the
+% same hash. COMMIT — the mint branch (source lines 17-37): the redeemer IS
+% the commitment id; the tx must mint exactly quantity 1 of (own policy id,
+% id) (token_minted(mint, policy_id, id, 1), source line 20) and one output
+% must carry exactly quantity 1 of that same asset (list.find +
+% quantity_of == 1, source lines 22-27) with an InlineDatum whose payload is
+% never inspected (source line 30; the template's own tests pin the payload
+% as "arbitrary user data (NOT the id)", validators/tests/
+% anonymous-data-test.ak const user_data). No signature is checked at
+% commit: anonymity comes from the commitment hash hiding which pkh produced
+% it until reveal time (source lines 14-16). REVEAL — the spend branch
+% (source lines 43-60): the committed id is recovered from the asset name of
+% the only non-ADA token in the spent UTxO (find_input + expect
+% [(_policy_id, committed_id, 1)] over value_tokens, source lines 51-54),
+% not from the redeemer, so a spender cannot claim a different commitment;
+% acceptance requires SOME required extra signatory pkh with
+% blake2b_256(pkh || nonce) == committed_id (list.any, source lines 56-59);
+% the template tests fail wrong nonce, wrong signer, and missing id token.
+% Every other purpose fails (else(_) { fail }, source lines 62-64).
+%
+% purpose is minting+spending because the source is one validator with both
+% endpoints (mint lines 17-37, spend lines 43-60). The exported entry below
+% carries the reveal (spend) half — the branch whose purpose has a locked
+% head spelling (spending_script, fixture family_vesting_claim.clog:14) —
+% mirroring pilot CU-084, which likewise exported the spending half of a
+% minting+spending source.
+%
+% Locked-surface expressibility (CLG-15; dispositions mirror pilots CU-201,
+% CU-084, CU-019): 1. Minting leg unrenderable — the locked head schema
+% attests only spending_script; a minting-purpose constructor (a would-be
+% minting_script/1; V3 Minting = Constr 0 [CurrencySymbol]) is unattested in
+% every canonical and corpus .clog (repo-wide grep, this session), and all
+% three mint conjuncts have no attested relation besides: the tx mint field,
+% tx outputs with per-asset quantities, and an output's inline-datum
+% presence are all unexposed (CU-201 gap 2). The mint leg therefore has NO
+% rendering in this language; it cannot authorize commits through this entry
+% because the head matches only spending contexts (a non-Spending purpose is
+% ordinary clause failure, LD-D1) — a coverage gap, recorded here, never a
+% silent drop (A2). 2. Reveal hash equality unexpressible —
+% blake2b_256(concat(pkh, nonce)) == committed_id has no locked construct
+% (no hash or byte-concat relation in any .clog; even sha256_eq/2 is
+% pre-lock FC06-only, pending-route), so the reveal reduces to its
+% expressible conjunct: existence of an extra signatory, spelled
+% tx_signer(TxInfo, _Signer) — the locked signer-membership relation
+% (CLG-06) standing for the source's list.any over extra_signatories (the
+% tx required-signers collection per the template tests). 3. Own-input
+% token decomposition unexpressible — find_input + value_tokens (source
+% lines 51-54) has no locked relation (tx inputs and output values are
+% unexposed; the pre-lock FC04 residual fact authority_spent/2 has no
+% locked counterpart and none is fabricated here).
+%
+% Net acceptance relation (CLG-17): the exported entry accepts a
+% spending-purpose context iff at least one extra signatory is present.
+% Within the spending branch that is strictly weaker than the source (the
+% source additionally required the one-token decomposition and the blake2b
+% reveal); across purposes the entry never fires where the source's commit
+% branch governs, so against the source validator as a whole the entry is
+% neither weaker nor stronger: it rejects all minting contexts (which the
+% source may accept) and accepts spending contexts the source would reject
+% (signer present, commitment structure absent). Lane 94 r34 DEMOTE
+% to CLG-17(b) fail-closed (was CLG-17(a) expressible subset): the one
+% expressible conjunct (some extra signatory exists) accepted spends the
+% source rejects on the own-input token decomposition (source lines 51-54)
+% and the blake2b nonce preimage (source lines 56-59), and neither
+% coupling has a locked spelling, so no guard closes the gap. The entry
+% predicate reveal/1 has no clause: every context rejects (no solution
+% rejects, LD-D1); live Rule 10 rests on the compiler CLG-17(b) "no entry
+% clauses" warning at both compile levels (battery carries zero
+% original-accept rows). The mint leg is unrenderable as recorded above — no fail-closed clause is added because
+% the unrepresented leg governs a different script purpose than the one
+% this entry exports.
+%
+% Skeleton notes (CLG-02): no datum module is imported — the source declares
+% no datum schema; the payload is opaque on both branches (spend _datum_opt
+% ignored, source line 44; mint InlineDatum presence-only, source line 30).
+% The traversal_bound mirrors fixture:7 because the clause enumerates
+% tx_signer/2 (LD-D2: unused bounds are located errors — this one is used).
+% No user-defined relations, tag dispatch, or deployment facts: the
+% redeemer is payload on both branches (no Constr tag — CLG-09
+% separate-program rule; redeemer-pattern heads unattested, CLG-15), the
+% source states no key constants (policy_id is the validator's own policy
+% id, the standard mint argument, not a parameter), and no time fence
+% exists to map (CLG-16). Locked-form artifact: accepted-pending-route per
+% A6 — the locked fixture itself fails today's check route (HARNESS.md
+% baseline 2026-09-22: cardalog check exit 1, CLOG-LC2-E-PARSE 1:33
+% invalid character '[').
+
+:- module(cu001_cardano_foundation_template_anonymous_da, [reveal/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(reveal/1).
+
+% No entry clause (CLG-17(b) fail-closed, the CU-012 posture): every
+% conjunct the reveal leg carries beyond bare signer presence — the
+% own-input single-token decomposition (source lines 51-54) and the
+% blake2b_256(concat(pkh, nonce)) preimage (source lines 56-59) — is a
+% recorded gap with no locked spelling, so the entry predicate reveal/1
+% has no clause and every spending context rejects (no solution rejects,
+% LD-D1). No traversal_bound: no clause enumerates signatories (unused
+% bounds are located errors, LD-D2, CLG-13).

@@ -1,0 +1,154 @@
+# SHA256SUMS — pilot-t17 whole-pilot senior review (campaign plan T-17)
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, reasoning xhigh
+# date: 2026-09-23; campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 27ccab319a5bc9da9fa2567855774881db658fe2  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: REVISE (5 named cells: REVIEW.md §2 F-1..F-5)
+# All hashes computed this session with: shasum -a 256 <path> (or hashlib.sha256 for the batch checks)
+#
+# this review
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+#
+# the 50 reviewed artifacts
+1c951fafc6339a0210a6eb24bc09ef2a13328d0b7baf01a8dc4e53cf3628bb94  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+de9202c31a5662035c4f951394cb1a0e0ada35d3dbbc1a5f977140da2edcf570  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.cabol
+3833b4a2c8d7f4bd63b114eb0cb71c27a2221779ecc2b88327c0bec3791484b9  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.cabol
+32775f8509ea8e613057f002275fb35dad842966bedd8fcb46bd8e51dba3726d  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.cabol
+9611091a95701ad4e8da3232df7339b5205aaf902c19cf6d01ff7a715fee6819  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.cabol
+6831cf796f3f6634729c1bd678460e5b5d2f2efe656ec44f8b2e53e91e6f3f19  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol
+47ee745e617adc83ba53925714539887a236ab1408d9da22894c47396aa3cdc9  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.cabol
+139b03cef5f309f0679c009cd5e84073bfe0aaf73096022a0fb0c4fdfd608993  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.cabol
+2bcbcfd3a79d0aba6b5e98480935eabc88e8c62494e0ded1eebbd6e8e8900621  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.cabol
+5f00a715d9bd02e2653fc932b911d084e0c8f7721f1058464184946acbf4c6b0  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.cabol
+2a84d258eda3b7a7762a7c981bc6b76fa513b0f5f9a726cdd4818be9f135caa2  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard
+2826834803b71e0a49c9cd20654a3fc4a3b23f9643dc70a935586b0c1d62d55a  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.pascard
+f989ee7b42fda580ac03e040358a78c5be7a44ebfe067ae99a1fa936c91948f4  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard
+2a16b91e1bf58d424cc2644da86b000da5a453a7479d4be1520cb4b3602d705d  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.pascard
+ba23eeee00c50abbcc58f7e15311bf1ac0cd564ab674cee7ab7f684c089037fe  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard
+d7dda8f01f7ff4cba9fa75a157751ce7b2b106ae8d88d2e40b69375de3ab6b50  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard
+c8d392483ed5dc0f6fea376a542f50bc1f781c71e82889a46509874e4cdcbb23  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard
+77ea4be071f842c509818f8d16d89bc5e241a0e79f4d8e5ffef8b868e11109bf  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard
+92a3752aa182d1d048e191122e7e95bc41be320a053a490266c85b23ac9e0081  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.pascard
+a2a7b42ef145a9b43d4913e84538a04f10f06afa2c715f6617d0db4c00adda9e  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard
+9d0e35eb04aae3ae57c961f230385d55b3d8364fecb13e2d49c88ec684bc81c9  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.abas
+b3b68e17a14db70141eff6511c283f01370eedcb55910febe407c0bf5fab5296  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+94d7a27bb0aacf008e2cbaab4986dd4c536eebb5ab5790a1fe8a1f69dac1c2ce  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.abas
+f980839c1312dab637afd0464cffab68372afc8c9099a8a7a65facec52a5c62a  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.abas
+cc3d6651c082b3c7d6f8b4c1fa2138be8f87c3abfb957b9d99c6f910fd238a3d  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.abas
+27af14d39ccf0e972eeca20011c936a6dbb22476ede134a460bef9cb210f5e35  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.abas
+8cea4f8164a2e50b7f165f748ff6fd4f1ca4b73a6bb211c1085283b74b2a87ed  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.abas
+1dafbe1919606d0e0be5de91047ed5e90928fadacb85dfa0c64117bd38b70320  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.abas
+a93c5e021e7d14531df8ca0469e4496311afe90fd9d06c9dd320ba8f93b8928a  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.abas
+a92c0ea5810c65ab02216d753f063d9e57cb18866b63582c08c71195d57203e6  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.abas
+aa392aa9b275d59bfec2a8312f533f44e9973e74af6204a5bc0563575e620908  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.karda
+f0cf048d4ba19784970e5fa8aa18b1a0b719ce9a035f81641c645fd0356de4c4  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.karda
+74f5bdd03b736b4c44ead8dfbb31b6f101281dcb562286f06e62f04a8aeec4c7  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.karda
+fe929f6552c7077d28c47b2c8854ed43f311666de0297ba08c015f06ffc4e9ba  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.karda
+9fc579efe3cb514f64e6885b8b915fd20b656f23ab739cdcbb4866be900c4e33  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.karda
+4ab4436c85b037037a0b9d925db4dc12a7087c519ee00db0cc1a30522a835095  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.karda
+1979796f73fed558014e049d10dbf85134263ddc18eecd5e99754ae71b983b30  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda
+8f67ceedc0f4d864810f7cbf548d923e65512a99f29f629712f2a53e172aa610  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.karda
+7a4df03659515839e34b889f17938a84cba5b4ca61f61534ead49ed67940c244  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.karda
+829cd4471e6835e13f2ff034d916a62328cab5730a2dac6a946c001b4f073c88  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda
+a3be1e158bd8d9ab743031bc187f52b4c5b78303694edd9342103a39096d6257  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.clog
+a6b71a009e4ebd29962d71942061efac085f37894d785933485bba15064ed723  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.clog
+27ba64302abdf4659ab0b4e1a5ca1dc755942ab942a961997f1e6046fac5fd6f  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.clog
+64623e0844be4db62a3753fd24e8610fed9ca079fae4a29298f7b20fefcb36db  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.clog
+82784c51817645e0be4b7d9d0356309e5670dba29f094f6ad1cd882f0bbeb050  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.clog
+337425dd74ac04cbe99ee4b181b8e7c1416934fe62a3646890242845540ab799  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.clog
+18cc898983b1f0da8a849f34902955f0d2da23f846d35ef3a4187cfe472b21c7  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.clog
+3616bdc592bc7d4ddff28bcbc80a82fd77fb53c80e0c44a441036bd5bc726501  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.clog
+699f82c70de184f24c73f55716222c9d340186345e4076269abcf499da68fa9b  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.clog
+ffcc44d9d29d19592bbc1501c9623b729ff39531322df9e5b9c622230a1732fc  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.clog
+#
+# the 30 unit docs (SOURCE/LIMITATIONS/VERIFICATION x 10)
+b6af2ace127d457cc91a12dae9cbd00a218af2cdf7bcc9d49345ee176bbce95e  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/SOURCE.md
+7b1e0ca8e9b99e035ab0fb33d149bfeca84a609807f9a806cf0df22cff3e6bcd  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/SOURCE.md
+ae50eb28f2cf5c17b86fb9e54852e73066f474a089005a67039b51c17097201c  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/SOURCE.md
+6b32f85304d5d9029a1f7d3c5c790b670c59882dfff2cf10df06921bee73b199  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/SOURCE.md
+5ee8b6e0931bfba5eb2b86e90830f5e2952df3ea8d4261d5e323c1e9c7594ca5  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/SOURCE.md
+f12e0fac03613ed051a10cd6c9be07790cde68166c5236e2c9a73b53b83816f9  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/SOURCE.md
+b038f31c7ac349cc5fb006d1536d70a329b9ca751e56d2484b2ffe7d4ac86aa3  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/SOURCE.md
+9e8e7aac234bf166014b090c3a0ea5127de5909ab429789957779974249dc95e  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/SOURCE.md
+efac6879824879c1b19a13218abdc44a0082e7a82ae2a67c347ed233b05e0373  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/SOURCE.md
+05f885b6f0349c59fa0e4e69d7bf06aee6545a84019aa15fc824e7ab13ca2205  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/SOURCE.md
+b9ecb5518c5e68d24d1a90db1b0654ea0ecf35c892e0865b5f00561992d93495  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/LIMITATIONS.md
+1729a76a629eff6b6f7ea028dc7218d5b52271ea3d29327b56ec96d77c5ddbbb  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/LIMITATIONS.md
+385d53d994becb57b146f57469a53534f8936f8387a07e20770585be9d3e90a2  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/LIMITATIONS.md
+6b30ba5ff00d64b7a0355887489236883ffc439e52c7a944e928d2edba747e3c  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/LIMITATIONS.md
+46ef8c7f0d121009caac5c51ee23746a34633ca11238b9ce83d8ee62636b19be  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/LIMITATIONS.md
+39139297cbb792499674e4579fc761ef0a463395eea021a3301a0de44acad122  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/LIMITATIONS.md
+264f14a07abd1ba2a430dc0147a96f7c94a86f19f5dc37712eb41b7fd85ceace  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/LIMITATIONS.md
+00c9610ee9a1acaeb2ced961581b6b4ae02e7e8c2ea0b5b19b3adec63910eb38  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/LIMITATIONS.md
+22048b1ea68e15f62c41335a688b9ecfd881c9a43be513a24914608613b390a4  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/LIMITATIONS.md
+7df5861dff94261e48f0900d40ce717548f1e3cc807be7645821b4908671b259  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/LIMITATIONS.md
+ba3c066eb0e05ea5eb471056a3d94d29a5c4abafd5d4948b4193fb9c1821e9a2  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/VERIFICATION.md
+83640afe6cdb31a9f6179c8eb3046e8ec05164464a0874a7dd51174a13bbe2bc  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/VERIFICATION.md
+f6ffe7b5c91b6cdb37157f0256e8f744f15f4c8305dd32864948c2bc39a86a17  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/VERIFICATION.md
+e16d5f4a1d269867956f77b975a83aac3f7ce7b5370e7f0b30dc8a6ea251ce62  examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/VERIFICATION.md
+de7e44a26afd37004200d9039779022f6285d667e01f5c4b7d29418d26039c16  examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/VERIFICATION.md
+48dace58e3373102f7f348c6390fd84504fa49526407eecb3544d6f2651f777f  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/VERIFICATION.md
+a94e6adaeff14896a6a8daa49eb1b0e9dfd151de53788cbb7fae9ba55a83ccf8  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/VERIFICATION.md
+20129b3ce8441214f7dca26dff65caf77745ea025921e086f5cb1792a44eb6f5  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/VERIFICATION.md
+fc614d371cbfceb4f970be7f3440692b34f2a4d10f096468c0838bf1ec523fb8  examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/VERIFICATION.md
+5bac27bbaaa166c61c5e48bacf49100fdcdf12b13f05470dd6eab95b74e0410e  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/VERIFICATION.md
+#
+# campaign ledgers (read, never written by this review)
+6c206916bfdfa89dc295c04741a07f534062de4f7a1c2553a7414df229684876  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+f627d2852ed9ddbbc9dbca75e7aa56b4a2387bbed798cbb72995244ba9102683  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+c66cc9539a85faf98d8bc530d9a6e645d51f2e92b15c832b720b03dfdcf9fd51  corpus-idiomatic/cardano-2026-08-29/STATUS.md
+f9167bc4c00f4943c7f005ddbb2f58c045965acb0f574d353f116e0add5e64c7  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+14fea1744a7d7d713e6c0b187dbe55c39ef7b803c7a72b02d4f9f4c42df98999  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+#
+# corpus sources of record (READ ONLY, never executed, never written)
+eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/auction/onchain/aiken/validators/auction.ak
+b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/escrow/onchain/aiken/validators/escrow.ak
+da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/factory/onchain/aiken/validators/factory.ak
+63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-transfer/onchain/aiken/validators/simple-transfer.ak
+689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vesting/onchain/aiken/validators/vesting.ak
+b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/tx-level-minter.ak
+9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/vesting.py
+c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/nft/contracts/nft.hl
+#
+# campaign authority docs consulted
+db1f7131522e5bed506d6d5d9f50784423cb6b16b917fd47d5142bb83d84eb51  lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.plan
+3c3d39c1e7a68a06379724448702465e1c0df153455bf28d29eb64014cc1a169  lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.goal
+3025d77084c0d3c8e936692d0dc25820b9e1fa24579c2cbc4ce86a1b1955272d  lode/language-family/corpus-translation-2026-09-17/STYLE-GUIDE.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+473e276fef5b2b13a5cd0f414881ac03048637287da3b867b458658b4068ec10  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+61676010d00ea3c7e5f8c5d10de3ef2c27c8be3130a44787339a447309945b6c  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+e3a8dcdd2edbab9465b067a83bf706cbfc2eb529e5a236fb869af0ef743194d6  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+2d030f5f0abf5d3f5b69391b0e4ad57ff96e4421ebb6a52aff2ac99f2b297e08  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+56d9a6f09fb90762f6719d56bd4fccdc09b46ac2889b91eea3722c044fd95595  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+38f81c9e967e566ad0320acbf4e284b6629bb83d03ae4ed4a2aaec18149b9334  lode/language-family/corpus-translation-2026-09-17/waves/W0-pilot-selection.md
+e3a265d59c4bfdfb68c7238d8696af4776a49192362209c3d976ec9fbb7aa9be  lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json
+#
+# locked fixtures + semantics sources cited
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+cde67675f2ad33dcc3125ea400e2e49da78d7616cd6ac6508dda40387601c792  src/cps/transform_validate.ml
+676e7a952bd04c6e12efaa5a41ffd3696fd31d1e46b65afb0df8a8dd34097b55  src/parser/parser.mly
+429515db59a5c4fb60e3651540d1f25cc3c2d8fc022a2ba2c69af764fa9d826c  docs/CABOL - COBOL for Cardano Smart Contracts.md
+#
+# per-artifact dossiers cited in this review
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md
+5dc139dc164266d18455eb0a0caf9d6064bc49d51adfb36a41ecdb679720499c  lode/language-family/corpus-translation-2026-09-17/reviews/pilot-t17/REVIEW.md

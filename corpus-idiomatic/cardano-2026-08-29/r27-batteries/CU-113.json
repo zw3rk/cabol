@@ -1,0 +1,16 @@
+{
+ "unit": "CU-113-opshin-example-wrapped-token",
+ "corpus_row": "CC-0113",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/wrapped_token.py",
+  "note": "dual-purpose (minting+spending) invariant (locked-unlocked)*factor==minted; r22 bare-accept fail-open proven by CU-113.prefail (2 accept-of-reject at default and -O1)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E011.*conflicting purpose casts",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare accept admits wrong-amount mints/burns, undocumented-datums, pubkey-credential addrs); value traversal inexpressible; policy spans minting+spending so one file cannot host it; located dual-cast refusal, no artifact ships"
+}

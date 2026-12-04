@@ -1,0 +1,152 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BATCHED-POOL-V5.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-24".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 3 v5 — batched pool with per-script aggregate
+      * flow verification (one-directional A→B batch).
+      *
+      * v5 adds the new CALL "sum-input-value-at-script" — a
+      * fold over txInfo.inputs that sums an asset-class
+      * quantity across every input whose payment credential
+      * matches a target script-hash. The pool now verifies:
+      *
+      *   1.  NEW-RESERVE-A == OLD-RESERVE-A + Σ A-from-orders
+      *       (pool A grew by exactly the aggregate order
+      *        inflow of asset A — no inflation, no skim).
+      *   2.  Σ B-from-orders == 0
+      *       (this batch is A→B only; bidirectional would
+      *        need direction-tagged order datums, deferred
+      *        to v6).
+      *   3.  Constant-product invariant: new_A × new_B ≥
+      *       old_A × old_B  (Uniswap-V2 lower bound — trades
+      *       may improve k via fees, never reduce it).
+      *   4.  Pool output value at this script carries
+      *       exactly NEW-RESERVE-A of A and NEW-RESERVE-B
+      *       of B; output datum restates the new reserves.
+      *
+      * Trust handoff: per-order min-out is enforced by
+      * order_listing.cabol on the orderer side (value-paid-
+      * to-pubkey ≥ MIN-WANT). The pool side now pins the
+      * AGGREGATE A inflow so a batcher who skims from one
+      * order would need to inflate another order's payout
+      * to compensate — defeated by order_listing's per-
+      * orderer min-out.
+      *
+      * The v4 loophole closed by v5: previously the
+      * batcher could claim ANY (new_A, new_B) satisfying
+      * x·y ≥ k_old (e.g. new_A=10000, new_B=200 when the
+      * batched orders only carried 100 of A inflow). v5
+      * pins new_A to the exact A inflow from order UTxOs.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababababababab".
+           SELECT ORDER-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "fefefefefefefefefefefefefefefefefefefefefefefefefefefefe".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ASSETS.
+           05 WS-POLICY-A   PIC X(28) VALUE
+               x"41414141414141414141414141414141414141414141414141414141".
+           05 WS-NAME-A     PIC X(2) VALUE "TA".
+           05 WS-POLICY-B   PIC X(28) VALUE
+               x"42424242424242424242424242424242424242424242424242424242".
+           05 WS-NAME-B     PIC X(2) VALUE "TB".
+       01 WS-FLOWS.
+      *    Aggregate inflows from order UTxOs (computed by
+      *    the new sum-input-value-at-script primitive).
+           05 WS-IN-A       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-IN-B       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-DELTA-A    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CALC.
+      *    S9(36) intermediates absorb the constant-product
+      *    multiplication without overflow even at maximum
+      *    S9(18) reserves.
+           05 WS-K-OLD      PIC S9(36) USAGE COMP-5 VALUE 0.
+           05 WS-K-NEW      PIC S9(36) USAGE COMP-5 VALUE 0.
+           05 WS-OUT-A      PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-OUT-B      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 POOL-REDEEMER.
+      *    Batcher-claimed new reserves. v5 pins these to
+      *    actual on-chain flows.
+           10 NEW-RESERVE-A   PIC S9(18) USAGE COMP-5.
+           10 NEW-RESERVE-B   PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+       10 POOL-DATUM.
+           15 RESERVE-A       PIC S9(18) USAGE COMP-5.
+           15 RESERVE-B       PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-BATCH.
+      *    1. Aggregate inflows from order UTxOs.
+           CALL "sum-input-value-at-script"
+              USING ORDER-SCRIPT WS-POLICY-A WS-NAME-A
+              RETURNING WS-IN-A.
+           CALL "sum-input-value-at-script"
+              USING ORDER-SCRIPT WS-POLICY-B WS-NAME-B
+              RETURNING WS-IN-B.
+      *
+      *    2. A-inflow must explain the pool A delta exactly.
+           COMPUTE WS-DELTA-A = NEW-RESERVE-A - RESERVE-A.
+           IF WS-IN-A IS NOT EQUAL TO WS-DELTA-A
+              REJECT BECAUSE
+                 "pool A delta does not match order A inflow"
+           END-IF.
+      *
+      *    3. One-directional batch: orders must not contain B.
+           IF WS-IN-B IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "order inflow contains B (use v6 for bidir)"
+           END-IF.
+      *
+      *    4. Constant-product invariant.
+           COMPUTE WS-K-OLD = RESERVE-A * RESERVE-B.
+           COMPUTE WS-K-NEW = NEW-RESERVE-A * NEW-RESERVE-B.
+           IF WS-K-NEW IS LESS THAN WS-K-OLD
+              REJECT BECAUSE
+                 "constant-product invariant violated"
+           END-IF.
+      *
+      *    5. Pool output value carries the new reserves.
+           CALL "value-of-output-asset"
+              USING 0 WS-POLICY-A WS-NAME-A
+              RETURNING WS-OUT-A.
+           IF WS-OUT-A IS NOT EQUAL TO NEW-RESERVE-A
+              REJECT BECAUSE
+                 "pool output value (A) mismatch with new reserve"
+           END-IF.
+           CALL "value-of-output-asset"
+              USING 0 WS-POLICY-B WS-NAME-B
+              RETURNING WS-OUT-B.
+           IF WS-OUT-B IS NOT EQUAL TO NEW-RESERVE-B
+              REJECT BECAUSE
+                 "pool output value (B) mismatch with new reserve"
+           END-IF.
+      *
+      *    6. Pool continuation stays at this same script with
+      *       the batcher's claimed new reserves as inline datum.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY NEW-RESERVE-A
+                        RESERVE-B BY NEW-RESERVE-B.
+      *
+           ACCEPT.
+
+       END CONTRACT BATCHED-POOL-V5.

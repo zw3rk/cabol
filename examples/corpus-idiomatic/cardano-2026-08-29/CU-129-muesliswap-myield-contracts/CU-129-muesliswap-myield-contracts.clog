@@ -1,0 +1,119 @@
+% unit-id: CU-129-muesliswap-myield-contracts
+% corpus-row: CC-0129
+% source-repo: https://github.com/MuesliSwapTeam/muesliswap-myield-contracts
+% source-commit: ece98ab609a9c11f5329f5532038fb33504aaa73
+% source-path: src/MuesliSwapMYield/Minting.hs
+% source-sha256: 0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616
+% license: unknown
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0129-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% MuesliSwap mYield minting policy (source Minting.hs; (:N) below is that
+% pinned file) as one CardaLog Horn program under the locked surface. One
+% Plutus V1 pure minting policy (mkScript :65-67 over originalPolicy
+% :69-74, Plutonomy-optimized :63) gates MYIELD token issuance and
+% retirement on the project owner's signature, with a time fence on the
+% mint side. The policy is parameterized at deployment by the inlined
+% MintingParams (:49-55, lifted and applied at :72-73, :76-81):
+% mpTokenName = mkTokenName (:57-59), the TokenName decoded from the hex
+% bytestring "4d5949454c44" = "MYIELD"; mpOwnerPkh =
+% a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274 (:79); and
+% mpDeadline = POSIXTime 1661612400000 (:80, 2022-08-27T15:00:00Z). The
+% redeemer is ignored (_ at :85). Well-formedness guard nOfMYield
+% (:97-102): the tx mint field restricted to the policy's own currency
+% symbol must be EXACTLY the singleton map {MYIELD: n} - Map.lookup
+% ownSymbol (getValue mintValue) == Just (Map.fromList [(mpTokenName,
+% n)]) with n = valueOf mintValue ownSymbol mpTokenName - so any other
+% token name minted under this symbol, or an ownSymbol key absent from
+% the mint field altogether (Nothing /= Just ...), errors the policy
+% before either branch is reached. Branches (:86-90): burn (nOfMYield <
+% 0) requires only signedByOwner = txSignedBy info mpOwnerPkh (:104-105);
+% otherwise (n >= 0, mint) requires signedByOwner AND after mpDeadline
+% (txInfoValidRange info).
+%
+% Time-fence direction (CLG-16, pinned BY THE HELPER): the helper is
+% Plutus's own `after :: a -> Interval a -> Bool`, imported from Ledger
+% (:28). In the corpus-vendored Plutus source
+% (IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/
+% PlutusLedgerApi/V1/Interval.hs) `after h (Interval _ t) = upperBound h
+% > t` (:430-432) with the inclusive point bounds upperBound a =
+% UpperBound (Finite a) True (:304-306) compared on inclusive-normalized
+% bounds (:261-263): `deadline `after` range` is True iff the range's
+% closed-form upper bound is strictly below the deadline - the point is
+% later than the interval's end ("Check if a value is later than the end
+% of an 'Interval'", :429). Corpus usage corroborates the direction in
+% era-matched code: IntersectMBO/plutus-apps/dbafa0ffdc1b
+% /plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs:110-114 reads
+% `deadline params `after` txInfoValidRange txInfo` as notLapsed under
+% the comment "Can't redeem after the deadline", and Escrow.hs:209-216
+% pairs `escrowDeadline `after` ...` ("escrowDeadline-after", Redeem)
+% with `(escrowDeadline - 1) `before` ...` ("escrowDeadline-before",
+% Refund, "only refund after the deadline has passed"). So the source's
+% mint-side fence requires the transaction's validity range to END
+% strictly before POSIXTime 1661612400000: minting is a pre-deadline
+% window, and the default unbounded validity range (PosInf upper bound)
+% never satisfies it; burns are exempt from the fence.
+%
+% purpose is minting and is preserved (minting_script/1 head).
+%
+% r31 REWRITE (lane 94 r31, B6): the whole validateMint (:84-105) is now
+% rendered. Expressible on the locked surface: the minting-purpose
+% narrowing (minting_script/1); the owner-signer test (tx_signer/2 idiom
+% over LD-D4 owner/1); the only-token singleton guard
+% (count(tx_mint_asset(Policy, _, _)) <= 1, so two names under the own
+% policy reject, plus the "4d5949454c44" MYIELD pin so a wrong-name-only
+% mint finds no amount fact); the burn/mint sign split (N <= -1 /
+% N >= 0 over tx_mint_asset/3); the deadline fence (tx_validity_end/2,
+% To <= 1661612399999 = D-1, per the pinned `after` direction above).
+% Gapped: none on this validator - MintingParams are compile-time source
+% constants baked into the artifact (owner/1 fact, MYIELD literal, D-1
+% fence); no sidecar. Battery
+% CU-129-muesliswap-myield-contracts_battery.py: 16/16 rows match the
+% pinned original (5 accept, 11 reject), default and -O1.
+% Net acceptance relation (CLG-17), r31: faithful on the battery.
+% The r30 expressible-subset posture (owner leg only, _ScriptInfo head)
+% is SUPERSEDED.
+
+:- module(cu129_muesliswap_myield_contracts, [myield_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(myield_mint/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Signer-test relation consumes a key: in and semidet (LD-D3).
+:- predicate(owner/1).
+:- argument(owner/1, 1, payment_key_hash, in).
+:- determinism(owner/1, semidet).
+
+% mpOwnerPkh is fixed in the source (Minting.hs:79); pkh/1 validates the
+% 56-hex literal and stores the decoded 28-byte value (LD-D4).
+owner(pkh('a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274')).
+
+% burn (n < 0): owner only, no range check (Minting.hs:86).
+myield_mint(
+    script_context(TxInfo, _Redeemer, minting_script(Policy))
+) :-
+    count(tx_mint_asset(Policy, _, _), Names),
+    Names <= 1,
+    tx_mint_asset(Policy, "4d5949454c44", N),
+    N <= -1,
+    tx_signer(TxInfo, Owner),
+    owner(Owner).
+
+% mint (n >= 0): owner and mpDeadline `after` range (Minting.hs:87-90),
+% i.e. the range closes at or before D-1.
+myield_mint(
+    script_context(TxInfo, _Redeemer, minting_script(Policy))
+) :-
+    count(tx_mint_asset(Policy, _, _), Names),
+    Names <= 1,
+    tx_mint_asset(Policy, "4d5949454c44", N),
+    N >= 0,
+    tx_signer(TxInfo, Owner),
+    owner(Owner),
+    tx_validity_end(TxInfo, To),
+    To <= 1661612399999.

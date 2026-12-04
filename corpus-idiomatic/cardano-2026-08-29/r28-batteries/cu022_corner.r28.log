@@ -1,0 +1,14 @@
+compile default exit=0
+compile o1 exit=0
+default	R-closed-upper-at-timeout reveal recv upper=CLOSED 1000 (source ACCEPT 1000<=1000)	artifact=reject	OK
+o1	R-closed-upper-at-timeout reveal recv upper=CLOSED 1000 (source ACCEPT 1000<=1000)	artifact=reject	OK
+default	R-open-upper-at-timeout reveal recv upper=OPEN 1000 (source ACCEPT 1000<=1000)	artifact=accept	OK
+o1	R-open-upper-at-timeout reveal recv upper=OPEN 1000 (source ACCEPT 1000<=1000)	artifact=accept	OK
+default	C-open-lower-999 commit committer lower=OPEN 999 (source REJECT 1000<=999 fails)	artifact=accept	OK
+o1	C-open-lower-999 commit committer lower=OPEN 999 (source REJECT 1000<=999 fails)	artifact=accept	OK
+default	C-closed-lower-1000 commit committer lower=CLOSED 1000 (source ACCEPT)	artifact=accept	OK
+o1	C-closed-lower-1000 commit committer lower=CLOSED 1000 (source ACCEPT)	artifact=accept	OK
+default	C-unbounded-timeout0 commit committer lower=-INF datum timeout 0 (source ACCEPT finite(0) 0<=0)	artifact=reject	OK
+o1	C-unbounded-timeout0 commit committer lower=-INF datum timeout 0 (source ACCEPT finite(0) 0<=0)	artifact=reject	OK
+default	C-unbounded-timeout1000 commit committer lower=-INF datum timeout 1000 (source REJECT 1000<=0 fails)	artifact=reject	OK
+o1	C-unbounded-timeout1000 commit committer lower=-INF datum timeout 1000 (source REJECT 1000<=0 fails)	artifact=reject	OK

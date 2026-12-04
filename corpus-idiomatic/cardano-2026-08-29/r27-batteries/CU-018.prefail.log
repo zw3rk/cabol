@@ -1,0 +1,44 @@
+battery: /tmp/CU-018.prefail.json
+unit: CU-018-cardano-foundation-template-escrow-scalu  corpus-row: CC-0018
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/fullstack/scalus/EscrowValidator.scala", "note": "spend Deposit/Pay/Refund (EscrowValidator.scala:59-184)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateEscrowScalu
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-018.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x47 (post-opt x32, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 9 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-deposit-valid                       expect=accept default=accept o1=accept OK
+  why: source accepts: buyer-signed, exactly one contract output with preserved datum, balances exact (EscrowValidator.scala:69-110)
+row reject-deposit-no-contract-output          expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: buyer-signed deposit with no contract output; source rejects (Expected exactly one contract output, EscrowValidator.scala:85); artifact accepts
+  default exit=0 tail: ({cpu: 7911290 | mem: 37963})
+  o1 exit=0 tail: ({cpu: 40348600 | mem: 161144})
+row accept-pay-valid                           expect=accept default=accept o1=accept OK
+  why: source accepts: fully funded, buyer-signed, seller gets escrow+init (EscrowValidator.scala:112-148)
+row reject-pay-unfunded-diverted               expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: buyer-signed Pay with no seller output and no funding; source rejects (funding 118, seller outputs 127); artifact accepts
+  default exit=0 tail: ({cpu: 8059623 | mem: 38564})
+  o1 exit=0 tail: ({cpu: 40732982 | mem: 162746})
+row reject-refund-overpay                      expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: seller-signed refund overpaying the buyer; source rejects (exact escrow amount, EscrowValidator.scala:181); artifact ValuePaidToAtLeast accepts
+  default exit=0 tail: ({cpu: 17334971 | mem: 75203})
+  o1 exit=0 tail: ({cpu: 63416547 | mem: 255750})
+row reject-refund-unsigned                     expect=reject default=reject o1=reject OK
+  why: source rejects: seller sig required (EscrowValidator.scala:176); artifact rejects: SignedBy fails
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-deposit-no-contract-output mismatch (default=accept o1=accept)
+  - row reject-pay-unfunded-diverted mismatch (default=accept o1=accept)
+  - row reject-refund-overpay mismatch (default=accept o1=accept)

@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binding the Script Arguments</title>
+<style>
+:root {
+  --paper:#f2f4f3; --panel:#ffffff; --sunk:#e7ebe9; --ink:#141a19;
+  --muted:#566360; --faint:#85918e; --rule:#c2ccc9; --hairline:#dbe2df;
+  --gutter:#aab4b0;
+  --family:#4a5b72; --cabol:#0f6b5c; --aiken:#6b4a8a;
+  --warn:#8f5410; --warn-bg:#f4ece0;
+  --c-com:#8a948f; --c-kw:#2f5c8f; --c-str:#3f6b4a; --c-num:#8a5a2b; --c-typ:#6b4a8a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:#111614; --panel:#181f1d; --sunk:#0e1312; --ink:#e1e9e6;
+    --muted:#97a5a1; --faint:#6a7874; --rule:#2f3a37; --hairline:#232c2a;
+    --gutter:#4e5a56;
+    --family:#96a8c2; --cabol:#5fc0ab; --aiken:#b394d6;
+    --warn:#d8a763; --warn-bg:#241d12;
+    --c-com:#6f7a76; --c-kw:#8ab0dd; --c-str:#86bf98; --c-num:#d3a45c; --c-typ:#b394d6;
+  }
+}
+:root[data-theme="dark"] {
+  --paper:#111614; --panel:#181f1d; --sunk:#0e1312; --ink:#e1e9e6;
+  --muted:#97a5a1; --faint:#6a7874; --rule:#2f3a37; --hairline:#232c2a;
+  --gutter:#4e5a56;
+  --family:#96a8c2; --cabol:#5fc0ab; --aiken:#b394d6;
+  --warn:#d8a763; --warn-bg:#241d12;
+  --c-com:#6f7a76; --c-kw:#8ab0dd; --c-str:#86bf98; --c-num:#d3a45c; --c-typ:#b394d6;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font-size:16px; line-height:1.62;
+  font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased; }
+.wrap { max-width:1100px; margin:0 auto; padding:0 clamp(16px,4vw,56px); }
+.column { max-width:66ch; }
+.mono,th,.label,.tab,.pane-name,.pane-meta,.provenance,footer,td.name,td.num,th.num {
+  font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace; }
+.masthead { padding:clamp(48px,8vw,92px) 0 0; }
+.eyebrow { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--faint);
+  margin:0 0 20px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+h1 { font-family:Georgia,"Iowan Old Style","Times New Roman",ui-serif,serif; font-weight:400;
+  font-size:clamp(34px,5.2vw,54px); line-height:1.08; letter-spacing:-.015em;
+  text-wrap:balance; margin:0 0 24px; }
+.standfirst { font-family:Georgia,"Iowan Old Style","Times New Roman",ui-serif,serif;
+  font-size:clamp(17px,2vw,21px); line-height:1.55; color:var(--muted); margin:0 0 34px; max-width:62ch; }
+.masthead-rule { border:0; border-top:1px solid var(--rule); margin:0 0 12px; }
+.provenance { display:flex; flex-wrap:wrap; gap:8px 28px; padding-bottom:40px; font-size:11.5px; color:var(--faint); }
+.provenance b { color:var(--muted); font-weight:500; }
+section { padding:clamp(38px,5vw,62px) 0; border-top:1px solid var(--hairline); }
+h2 { font-family:Georgia,"Iowan Old Style","Times New Roman",ui-serif,serif; font-weight:400;
+  font-size:clamp(24px,3vw,32px); line-height:1.2; letter-spacing:-.01em; margin:0 0 18px; text-wrap:balance; }
+h3 { font-family:Georgia,"Iowan Old Style","Times New Roman",ui-serif,serif; font-weight:400;
+  font-size:19px; margin:0 0 10px; }
+p { margin:0 0 18px; } p:last-child { margin-bottom:0; }
+a { color:inherit; }
+:focus-visible { outline:2px solid var(--cabol); outline-offset:2px; }
+.label { font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); }
+
+:not(pre) > code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:.88em; background:var(--sunk); padding:.12em .36em; border-radius:2px; }
+
+.pair { margin-top:8px; }
+.tabs { display:flex; flex-wrap:wrap; gap:0; }
+.tabs.contracts { border-bottom:1px solid var(--hairline); }
+.tabs.languages { border-bottom:1px solid var(--rule); }
+.tab { appearance:none; background:none; border:0; border-bottom:2px solid transparent;
+  padding:11px 16px; font-size:12px; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--faint); cursor:pointer; margin-bottom:-1px; }
+.tab:hover { color:var(--ink); }
+.tab[aria-selected="true"] { color:var(--accent,var(--ink)); border-bottom-color:var(--accent,var(--ink)); }
+.tabpanel { padding-top:22px; }
+.tabpanel[hidden] { display:none; }
+.policy { color:var(--muted); margin:18px 0 0; max-width:66ch; }
+
+.argcard { border:1px solid var(--hairline); border-left:3px solid var(--accent);
+  background:var(--panel); padding:15px 20px; }
+.argcard p { font-size:14px; color:var(--muted); margin:0; }
+.pane { background:var(--panel); border:1px solid var(--hairline);
+  border-left:3px solid var(--accent); margin-top:16px; }
+.pane-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px;
+  padding:10px 14px 8px; border-bottom:1px solid var(--hairline); }
+.pane-name { font-size:11px; letter-spacing:.09em; text-transform:uppercase; color:var(--accent); }
+.pane-meta { font-size:10.5px; color:var(--faint); font-variant-numeric:tabular-nums; }
+
+pre { margin:0; padding:14px 16px; overflow-x:auto; background:none;
+  font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  font-size:12.4px; line-height:1.72; tab-size:2; counter-reset:line; }
+pre code { background:none; padding:0; font:inherit; }
+.line { counter-increment:line; display:block; white-space:pre; }
+.line::before { content:counter(line); display:inline-block; width:2.4em; margin-right:1.15em;
+  text-align:right; color:var(--gutter); font-variant-numeric:tabular-nums;
+  -webkit-user-select:none; user-select:none; }
+.c { color:var(--c-com); font-style:italic; }
+.k { color:var(--c-kw); font-weight:600; }
+.s { color:var(--c-str); }
+.n { color:var(--c-num); }
+.t { color:var(--c-typ); }
+
+.callout { border:1px solid var(--rule); border-left:3px solid var(--warn); background:var(--warn-bg);
+  padding:18px 22px; margin:26px 0 0; max-width:78ch; }
+.callout .label { color:var(--warn); margin-bottom:8px; }
+.callout p { font-size:14.5px; color:var(--ink); margin:0; }
+.callout p + p { margin-top:12px; }
+.shape { border:1px solid var(--rule); background:var(--panel); padding:18px 22px; margin-top:24px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.6px;
+  line-height:1.75; overflow-x:auto; white-space:pre; }
+.shape b { color:var(--cabol); font-weight:600; }
+.shape i { color:var(--faint); font-style:normal; }
+.compare { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:24px; }
+@media (max-width:720px) { .compare { grid-template-columns:1fr; } }
+.compare .shape { margin-top:0; }
+.compare h4 { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11px;
+  letter-spacing:.12em; text-transform:uppercase; color:var(--faint); font-weight:500; margin:0 0 10px; }
+.table-scroll { overflow-x:auto; margin-top:24px; }
+table { border-collapse:collapse; width:100%; min-width:560px; font-size:13.5px; }
+th,td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--hairline); vertical-align:baseline; }
+thead th { font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint);
+  font-weight:500; border-bottom:1px solid var(--rule); }
+td.num,th.num { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+td.name { white-space:nowrap; }
+tbody tr:last-child td { border-bottom:0; }
+.notes { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:26px; margin-top:24px; }
+.note h4 { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11px;
+  letter-spacing:.12em; text-transform:uppercase; color:var(--faint); font-weight:500; margin:0 0 10px; }
+.note p { font-size:14px; color:var(--muted); }
+footer { border-top:1px solid var(--rule); padding:26px 0 56px; font-size:11.5px; color:var(--faint); }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="masthead">
+  <div class="column">
+    <p class="eyebrow">CABOL language family · the V3 script argument</p>
+    <h1>Binding the script arguments</h1>
+    <p class="standfirst">Plutus V3 hands a script one value. Here is the same
+    argument, read in six languages, across several policies — four of which
+    reach it by narrowing: one operation that proves a constructor and rejects
+    otherwise.</p>
+  </div>
+  <hr class="masthead-rule">
+  <div class="provenance">
+    <span><b>Languages</b> 6</span>
+    <span><b>Policies</b> 6</span>
+    <span><b>Size metric</b> flat bytes via pluc, vesting only</span>
+    <span><b>Measured</b> 2026-08-20</span>
+  </div>
+</header>
+<section><div class="column">
+<h2>What the script is called with</h2>
+<p>One argument. The redeemer is its second field; the datum is three levels
+below, inside the Spending variant of ScriptInfo, wrapped in a <code>Maybe</code>, with the
+TxOutRef as its actual sibling. A surface that declares a datum and a redeemer side by side
+is modelling V1 and V2, where they really were separate arguments.</p>
+</div>
+<div class="shape">ctx : <b>ScriptContext</b>
+├── ctx.tx        <i>TxInfo — inputs, outputs, mint, validity, signatories, …</i>
+├── ctx.redeemer  <i>Data</i>
+└── ctx.script    <i>ScriptInfo — a six-way sum</i>
+      <b>Spending</b>    <i>ref : TxOutRef,  datum : Maybe D</i>
+      <b>Minting</b>     <i>policy : CurrencySymbol</i>
+      <b>Rewarding</b>   <i>credential</i>
+      <b>Certifying</b>  <i>index, certificate</i>
+      <b>Voting</b>      <i>voter</i>
+      <b>Proposing</b>   <i>index, procedure</i></div>
+<div class="column" style="margin-top:26px">
+<p>Narrowing <code>ctx.script</code> to a variant is what states the script's purpose, and
+the gate follows from it rather than from a separate declaration that could disagree. The
+same operation appears again one level down, because <code>Maybe Datum</code> is a sum too:
+proving it is present is how a program says it requires a datum, and a context carrying
+<code>Nothing</code> is rejected by that proof rather than by luck.</p>
+<p>So there is no <code>purpose</code> declaration, no <code>datum</code> declaration, and
+no marker for an argument you are not using — with one argument there is nothing to leave
+unbound. Each language spells the narrowing its own way.</p></div>
+</section>
+<section id="karda-cast"><div class="column">
+<h2>Karda’s <code>$</code>, and stock k/q</h2>
+<p>In k and in q, dyadic <code>$</code> is <b>cast</b>. The left operand
+names a type; the right operand is the value; the result is that value at the new type.
+You almost always bind it.</p>
+<p>q writes the type three equivalent ways — a letter, a type number, or a symbol:</p>
+</div>
+<div class="shape">q)"i"$3.3          / 3i     char name of the type
+q)`int$3.3         / 3i     symbol name
+q)6h$3.3           / 3i     type number
+q)i:`int$3.3       / bind the result; nothing is in scope until you do
+
+q)$[x&gt;0;x;0]        / a different overload: cond, not cast
+q)"J"$"42"         / tok: parse a string, uppercase letter
+q)`$"abc"          / symbol from string</div>
+<div class="column" style="margin-top:26px">
+<p>k is the same family. Monadic <code>$x</code> is string; dyadic <code>t$x</code> is
+cast. Neither form opens fields. A dictionary is still indexed after the cast:</p>
+</div>
+<div class="shape">d:`a`b!1 2
+d`a                / 1     lookup; `a is not a bare name
+d.a                / 1     q's later dot form; still a path</div>
+<div class="column" style="margin-top:26px">
+<p>The only stock q construct that injects names without writing an assignment is
+q-sql, and it is not <code>$</code>:</p>
+</div>
+<div class="shape">t:([]a:1 2; b:3 4)
+select a+b from t  / a and b are in scope <i>inside the query</i></div>
+<div class="column" style="margin-top:26px">
+<p>Karda follows that. <code>$</code> is a cast you bind; fields stay behind a
+path. Pascal <code>with</code> (and AdaBasic <code>WITH</code>) is the right
+bargain for those two languages and a bad fit here.</p></div>
+<div class="compare">
+<div><h4>Karda — cast, then path</h4>
+<div class="shape">s: Spending $ ctx`script
+d: VestingDatum $ s`datum
+signed: d`beneficiary in ctx`tx`signatories
+unlocked: ctx`tx`validity`from >= d`deadline
+require["vesting claim failed"] signed &amp; unlocked</div></div>
+<div><h4>PasCard — with, fields in scope</h4>
+<div class="shape">with ctx.script as Spending do
+  with datum as VestingDatum do
+  begin
+    require ctx.tx.SignedBy(beneficiary);
+    require ctx.tx.Validity.StartsAtOrAfter(deadline);
+    accept
+  end</div></div>
+</div>
+<div class="column" style="margin-top:26px">
+<p>`` ` `` is k's lookup. <code>.</code> is apply-at-depth and special names
+(<code>.z</code>, <code>.Q</code>), not a second field operator. A bare
+<code>Spending $ ctx`script</code> is a located error: bind the result.</p>
+<p>Failed casts in q usually yield a null (<code>"I"$"x"</code> is
+<code>0Ni</code>). Karda cannot do that on chain: a ScriptInfo that is not
+Spending must reject. So the operator is spelled like cast and fails like a
+pattern match.</p></div>
+</section>
+<section><div class="column">
+<h2>The same argument, six policies</h2>
+<p>Pick a contract, then a language. Always-accept names nothing on the
+argument. Gift opens one datum field. Vesting opens two. Hello also reads the
+redeemer. Multisig counts. One-shot mint narrows to <code>Minting</code> instead.</p>
+</div>
+<div class="pair" data-pair>
+<div class="tabs contracts" role="tablist" aria-label="Contract" data-axis="contract">
+<button class="tab" role="tab" data-key="always" data-policy="The script succeeds. It names no fields of the argument, so it does not narrow." aria-selected="true" style="--accent:var(--ink)">Always accept</button>
+<button class="tab" role="tab" data-key="gift" data-policy="The beneficiary named by the datum has signed. One field, one path." aria-selected="false" style="--accent:var(--ink)">Gift</button>
+<button class="tab" role="tab" data-key="vesting" data-policy="The beneficiary named by the datum has signed, and the validity lower bound has reached the datum&#x27;s deadline." aria-selected="false" style="--accent:var(--ink)">Vesting</button>
+<button class="tab" role="tab" data-key="hello" data-policy="The owner named by the datum has signed, and the redeemer is the bytes Hello, World!" aria-selected="false" style="--accent:var(--ink)">Hello owner</button>
+<button class="tab" role="tab" data-key="multisig" data-policy="At least two of three authorized keys have signed. CardaLog keeps the keys as facts; the others read them from the datum." aria-selected="false" style="--accent:var(--ink)">Multisig</button>
+<button class="tab" role="tab" data-key="mint" data-policy="Minting purpose. The authority UTxO is spent, and this policy mints exactly one token." aria-selected="false" style="--accent:var(--ink)">One-shot mint</button>
+</div>
+<div class="tabs languages" role="tablist" aria-label="Language" data-axis="language">
+<button class="tab" role="tab" data-key="cabol" aria-selected="true" style="--accent:var(--cabol)">CABOL</button>
+<button class="tab" role="tab" data-key="pascard" aria-selected="false" style="--accent:var(--family)">PasCard</button>
+<button class="tab" role="tab" data-key="adabasic" aria-selected="false" style="--accent:var(--family)">AdaBasic</button>
+<button class="tab" role="tab" data-key="cardalog" aria-selected="false" style="--accent:var(--family)">CardaLog</button>
+<button class="tab" role="tab" data-key="karda" aria-selected="false" style="--accent:var(--family)">Karda</button>
+<button class="tab" role="tab" data-key="aiken" aria-selected="false" style="--accent:var(--aiken)">Aiken</button>
+</div>
+<p class="policy" id="policy-blurb">The script succeeds. It names no fields of the argument, so it does not narrow.</p>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="always" data-language="cabol" style="--accent:var(--cabol)">
+<div class="argcard"><p>The parent language. LINKAGE names the datum, redeemer and script context as typed records — V3 still passes one argument; the records are how COBOL reads it.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Always accept · CABOL</span><span class="pane-meta">source as written</span></div><pre><code><span class="line">       <span class="k">IDENTIFICATION</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONTRACT-ID</span>. <span class="t">FAMILY-ALWAYS-ACCEPT</span>.</span><span class="line">       <span class="k">SCRIPT-PURPOSE</span>. <span class="k">SPENDING</span>.</span><span class="line">       <span class="k">ENVIRONMENT</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONFIGURATION</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="k">COMPILER-TARGET</span>. <span class="t">CARDANO-UPLC-V3</span>.</span><span class="line">       <span class="k">DATA</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">LINKAGE</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="n">01</span> <span class="t">SCRIPT-CONTEXT</span>.</span><span class="line">       <span class="n">05</span> <span class="t">SPEND-TRANSACTION</span>.</span><span class="line">          <span class="n">10</span> <span class="k">FILLER</span>          <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="n">05</span> <span class="t">SPEND-REDEEMER</span>.</span><span class="line">          <span class="n">10</span> <span class="k">FILLER</span>          <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="n">05</span> <span class="t">SCRIPT-INFO</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="n">10</span> <span class="t">SPEND-DATUM</span>.</span><span class="line">          <span class="n">15</span> <span class="k">FILLER</span>          <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="k">PROCEDURE</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="t">ALWAYS-ACCEPT</span>.</span><span class="line">           <span class="k">ACCEPT</span>.</span><span class="line">       <span class="k">END</span> <span class="t">CONTRACT</span> <span class="t">FAMILY-ALWAYS-ACCEPT</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="always" data-language="pascard" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>Pascal's <code>with</code> already opens a record into scope; <code>as</code> adds the proof obligation. Nested <code>with</code> is nested narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Always accept · PasCard</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">program</span> <span class="t">AlwaysAccept</span>;</span><span class="line"><span class="k">begin</span></span><span class="line">  <span class="k">accept</span></span><span class="line"><span class="k">end</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="always" data-language="adabasic" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>A <code>WITH … END WITH</code> block bounds the scope. Literals are quoted, so a bare name that resolves to nothing is an error rather than a key.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Always accept · AdaBasic</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">PROGRAM</span> <span class="t">AlwaysAccept</span></span><span class="line"><span class="k">ACCEPT</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="always" data-language="cardalog" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>No cast keyword: unification already is narrowing. A context that does not match the term simply fails. Variables <em>are</em> the fields.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Always accept · CardaLog</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="c">% The script succeeds. Nothing else is required.</span></span><span class="line"><span class="k">accept</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="always" data-language="karda" style="--accent:var(--family)" hidden>
+<div class="argcard"><p><code>$</code> is q's cast: bind it, then path. <code>s: Spending $ ctx`script</code> then <code>d: VestingDatum $ s`datum</code>. No implicit field opening — that is Pascal <code>with</code>, not k.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Always accept · Karda</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">require</span>[<span class="s">&quot;always accept&quot;</span>] <span class="k">true</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="always" data-language="aiken" style="--accent:var(--aiken)" hidden>
+<div class="argcard"><p>An outside reference. Aiken presents purpose-shaped parameters and compiles them to the single V3 argument. <code>expect Some(datum)</code> is the same Maybe-narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Always accept · Aiken</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">use</span> cardano/transaction.{<span class="t">OutputReference</span>, <span class="t">Transaction</span>}</span><span class="line">&nbsp;</span><span class="line"><span class="k">validator</span> always_accept {</span><span class="line">  spend(</span><span class="line">    _datum: <span class="k">Option</span>&lt;<span class="k">Data</span>&gt;,</span><span class="line">    _redeemer: <span class="k">Data</span>,</span><span class="line">    _input: <span class="t">OutputReference</span>,</span><span class="line">    _self: <span class="t">Transaction</span>,</span><span class="line">  ) {</span><span class="line">    <span class="k">True</span></span><span class="line">  }</span><span class="line">}</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="gift" data-language="cabol" style="--accent:var(--cabol)" hidden>
+<div class="argcard"><p>The parent language. LINKAGE names the datum, redeemer and script context as typed records — V3 still passes one argument; the records are how COBOL reads it.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Gift · CABOL</span><span class="pane-meta">source as written</span></div><pre><code><span class="line">       <span class="k">IDENTIFICATION</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONTRACT-ID</span>. <span class="t">GIFT</span>.</span><span class="line">       <span class="k">AUTHOR</span>. <span class="s">&quot;CABOL-EXAMPLES&quot;</span>.</span><span class="line">       <span class="k">DATE-WRITTEN</span>. <span class="s">&quot;2025-01-21&quot;</span>.</span><span class="line">       <span class="k">SCRIPT-PURPOSE</span>. <span class="k">SPENDING</span>.</span><span class="line">       <span class="k">ENVIRONMENT</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONFIGURATION</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="k">COMPILER-TARGET</span>. <span class="t">CARDANO-UPLC-V3</span>.</span><span class="line">       <span class="k">DATA</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">LINKAGE</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="n">01</span> <span class="t">SCRIPT-CONTEXT</span>.</span><span class="line">       <span class="n">05</span> <span class="t">SCRIPT-TRANSACTION</span>.</span><span class="line">          <span class="n">10</span> <span class="k">FILLER</span> <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="n">05</span> <span class="t">GIFT-REDEEMER</span>.</span><span class="line">          <span class="n">10</span> <span class="k">FILLER</span>           <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="n">05</span> <span class="t">SCRIPT-INFO</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="n">10</span> <span class="t">GIFT-DATUM</span>.</span><span class="line">          <span class="n">15</span> <span class="t">BENEFICIARY</span>      <span class="k">PIC</span> <span class="t">X</span>(<span class="n">28</span>).</span><span class="line">       <span class="k">PROCEDURE</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="t">VALIDATE-GIFT</span>.</span><span class="line">           <span class="k">VALIDATE</span> <span class="k">SIGNATURE</span> <span class="k">OF</span> <span class="t">BENEFICIARY</span>.</span><span class="line">           <span class="k">ACCEPT</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="k">END</span> <span class="t">CONTRACT</span> <span class="t">GIFT</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="gift" data-language="pascard" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>Pascal's <code>with</code> already opens a record into scope; <code>as</code> adds the proof obligation. Nested <code>with</code> is nested narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Gift · PasCard</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">program</span> <span class="t">Gift</span>;</span><span class="line"><span class="k">plutus</span> v3</span><span class="line"><span class="k">type</span> <span class="t">GiftDatum</span> <span class="k">record</span> beneficiary:<span class="t">PubKeyHash</span></span><span class="line"><span class="k">params</span> ctx: <span class="t">ScriptContext</span></span><span class="line"><span class="k">begin</span></span><span class="line">  <span class="k">with</span> ctx.script <span class="k">as</span> <span class="t">Spending</span> <span class="k">do</span></span><span class="line">    <span class="k">with</span> <span class="k">datum</span> <span class="k">as</span> <span class="t">GiftDatum</span> <span class="k">do</span></span><span class="line">    <span class="k">begin</span></span><span class="line">      <span class="k">require</span> ctx.tx.<span class="t">SignedBy</span>(beneficiary);</span><span class="line">      <span class="k">accept</span></span><span class="line">    <span class="k">end</span></span><span class="line"><span class="k">end</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="gift" data-language="adabasic" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>A <code>WITH … END WITH</code> block bounds the scope. Literals are quoted, so a bare name that resolves to nothing is an error rather than a key.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Gift · AdaBasic</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">PLUTUS</span> <span class="t">V3</span></span><span class="line"><span class="k">TYPE</span> <span class="t">GiftDatum</span> beneficiary <span class="k">AS</span> <span class="k">KEYHASH</span></span><span class="line"><span class="k">CONTEXT</span> <span class="t">CTX</span> <span class="k">AS</span> <span class="t">SCRIPTCONTEXT</span></span><span class="line"><span class="k">WITH</span> <span class="t">CTX</span>.<span class="t">SCRIPT</span> <span class="k">AS</span> <span class="k">SPENDING</span></span><span class="line">  <span class="k">WITH</span> <span class="k">DATUM</span> <span class="k">AS</span> <span class="t">GiftDatum</span></span><span class="line">    <span class="k">REQUIRE</span> beneficiary <span class="k">IN</span> <span class="t">CTX</span>.<span class="t">TX</span>.<span class="t">SIGNATORIES</span></span><span class="line">    <span class="k">ACCEPT</span></span><span class="line">  <span class="k">END</span> <span class="k">WITH</span></span><span class="line"><span class="k">END</span> <span class="k">WITH</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="gift" data-language="cardalog" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>No cast keyword: unification already is narrowing. A context that does not match the term simply fails. Variables <em>are</em> the fields.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Gift · CardaLog</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>(v3).</span><span class="line"><span class="k">context</span>(<span class="t">Ctx</span>).</span><span class="line">&nbsp;</span><span class="line"><span class="k">accept</span> :-</span><span class="line">  <span class="k">script</span>(<span class="t">Ctx</span>, <span class="k">spending</span>(_Ref, <span class="k">just</span>(<span class="t">D</span>))),</span><span class="line">  <span class="k">datum</span>(<span class="t">D</span>, gift_datum(<span class="t">Beneficiary</span>)),</span><span class="line">  <span class="k">tx</span>(<span class="t">Ctx</span>, <span class="t">Tx</span>),</span><span class="line">  <span class="k">signatories</span>(<span class="t">Tx</span>, <span class="t">Signers</span>),</span><span class="line">  <span class="k">member</span>(<span class="t">Beneficiary</span>, <span class="t">Signers</span>).</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="gift" data-language="karda" style="--accent:var(--family)" hidden>
+<div class="argcard"><p><code>$</code> is q's cast: bind it, then path. <code>s: Spending $ ctx`script</code> then <code>d: VestingDatum $ s`datum</code>. No implicit field opening — that is Pascal <code>with</code>, not k.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Gift · Karda</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>: v3</span><span class="line"><span class="k">ctx</span>: <span class="t">ScriptContext</span></span><span class="line"><span class="t">GiftDatum</span>: [beneficiary: <span class="t">PaymentKeyHash</span>]</span><span class="line">&nbsp;</span><span class="line">s: <span class="t">Spending</span> $ <span class="k">ctx</span>`script</span><span class="line">d: <span class="t">GiftDatum</span> $ s`datum</span><span class="line">&nbsp;</span><span class="line"><span class="k">signed</span>: d`beneficiary <span class="k">in</span> <span class="k">ctx</span>`<span class="k">tx</span>`signatories</span><span class="line"><span class="k">require</span>[<span class="s">&quot;the beneficiary must sign&quot;</span>] <span class="k">signed</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="gift" data-language="aiken" style="--accent:var(--aiken)" hidden>
+<div class="argcard"><p>An outside reference. Aiken presents purpose-shaped parameters and compiles them to the single V3 argument. <code>expect Some(datum)</code> is the same Maybe-narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Gift · Aiken</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">use</span> aiken/collection/list</span><span class="line"><span class="k">use</span> cardano/transaction.{<span class="t">OutputReference</span>, <span class="t">Transaction</span>}</span><span class="line">&nbsp;</span><span class="line"><span class="k">pub</span> <span class="k">type</span> <span class="t">GiftDatum</span> {</span><span class="line">  beneficiary: <span class="t">ByteArray</span>,</span><span class="line">}</span><span class="line">&nbsp;</span><span class="line"><span class="k">validator</span> gift {</span><span class="line">  spend(</span><span class="line">    datum_opt: <span class="k">Option</span>&lt;<span class="t">GiftDatum</span>&gt;,</span><span class="line">    _redeemer: <span class="k">Data</span>,</span><span class="line">    _input: <span class="t">OutputReference</span>,</span><span class="line">    self: <span class="t">Transaction</span>,</span><span class="line">  ) {</span><span class="line">    <span class="k">expect</span> <span class="k">Some</span>(datum) = datum_opt</span><span class="line">    list.has(self.extra_signatories, datum`beneficiary)</span><span class="line">  }</span><span class="line">}</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="vesting" data-language="cabol" style="--accent:var(--cabol)" hidden>
+<div class="argcard"><p>The parent language. LINKAGE names the datum, redeemer and script context as typed records — V3 still passes one argument; the records are how COBOL reads it.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Vesting · CABOL</span><span class="pane-meta">source as written</span></div><pre><code><span class="line">       <span class="k">IDENTIFICATION</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONTRACT-ID</span>. <span class="t">AIKEN-VESTING</span>.</span><span class="line">       <span class="k">AUTHOR</span>. <span class="s">&quot;CABOL-EXAMPLES&quot;</span>.</span><span class="line">       <span class="k">DATE-WRITTEN</span>. <span class="s">&quot;2025-01-21&quot;</span>.</span><span class="line">       <span class="k">SCRIPT-PURPOSE</span>. <span class="k">SPENDING</span>.</span><span class="line">       <span class="k">ENVIRONMENT</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONFIGURATION</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="k">COMPILER-TARGET</span>. <span class="t">CARDANO-UPLC-V3</span>.</span><span class="line">       <span class="k">DATA</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">LINKAGE</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="n">01</span> <span class="t">SCRIPT-CONTEXT</span>.</span><span class="line">       <span class="n">05</span> <span class="t">SCRIPT-TRANSACTION</span>.</span><span class="line">          <span class="n">10</span> <span class="k">FILLER</span> <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="n">05</span> <span class="t">VESTING-REDEEMER</span>.</span><span class="line">          <span class="n">10</span> <span class="k">FILLER</span>           <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="n">05</span> <span class="t">SCRIPT-INFO</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="n">10</span> <span class="t">VESTING-DATUM</span>.</span><span class="line">          <span class="n">15</span> <span class="t">BENEFICIARY</span>      <span class="k">PIC</span> <span class="t">X</span>(<span class="n">28</span>).</span><span class="line">          <span class="n">15</span> <span class="t">DEADLINE</span>         <span class="k">PIC</span> <span class="t">S9</span>(<span class="n">18</span>) <span class="k">COMP-5</span>.</span><span class="line">       <span class="k">PROCEDURE</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="t">VALIDATE-VESTING</span>.</span><span class="line">           <span class="k">VALIDATE</span> <span class="k">SIGNATURE</span> <span class="k">OF</span> <span class="t">BENEFICIARY</span>.</span><span class="line">           <span class="k">VALIDATE</span> <span class="k">TIME-RANGE</span> <span class="k">IS</span> <span class="k">AFTER</span> <span class="t">DEADLINE</span>.</span><span class="line">           <span class="k">ACCEPT</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="k">END</span> <span class="t">CONTRACT</span> <span class="t">AIKEN-VESTING</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="vesting" data-language="pascard" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>Pascal's <code>with</code> already opens a record into scope; <code>as</code> adds the proof obligation. Nested <code>with</code> is nested narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Vesting · PasCard</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">program</span> <span class="t">Vesting</span>;</span><span class="line"><span class="k">plutus</span> v3</span><span class="line"><span class="k">type</span> <span class="t">VestingDatum</span> <span class="k">record</span> beneficiary:<span class="t">PubKeyHash</span> deadline:<span class="t">PosixTime</span></span><span class="line"><span class="k">params</span> ctx: <span class="t">ScriptContext</span></span><span class="line"><span class="k">begin</span></span><span class="line">  <span class="k">with</span> ctx.script <span class="k">as</span> <span class="t">Spending</span> <span class="k">do</span></span><span class="line">    <span class="k">with</span> <span class="k">datum</span> <span class="k">as</span> <span class="t">VestingDatum</span> <span class="k">do</span></span><span class="line">    <span class="k">begin</span></span><span class="line">      <span class="k">require</span> ctx.tx.<span class="t">SignedBy</span>(beneficiary);</span><span class="line">      <span class="k">require</span> ctx.tx.<span class="t">Validity</span>.<span class="t">StartsAtOrAfter</span>(deadline);</span><span class="line">      <span class="k">accept</span></span><span class="line">    <span class="k">end</span></span><span class="line"><span class="k">end</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="vesting" data-language="adabasic" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>A <code>WITH … END WITH</code> block bounds the scope. Literals are quoted, so a bare name that resolves to nothing is an error rather than a key.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Vesting · AdaBasic</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">PLUTUS</span> <span class="t">V3</span></span><span class="line"><span class="k">TYPE</span> <span class="t">VestingDatum</span> beneficiary <span class="k">AS</span> <span class="k">KEYHASH</span>, deadline <span class="k">AS</span> <span class="k">TIME</span></span><span class="line"><span class="k">CONTEXT</span> <span class="t">CTX</span> <span class="k">AS</span> <span class="t">SCRIPTCONTEXT</span></span><span class="line"><span class="k">WITH</span> <span class="t">CTX</span>.<span class="t">SCRIPT</span> <span class="k">AS</span> <span class="k">SPENDING</span></span><span class="line">  <span class="k">WITH</span> <span class="k">DATUM</span> <span class="k">AS</span> <span class="t">VestingDatum</span></span><span class="line">    <span class="k">REQUIRE</span> beneficiary <span class="k">IN</span> <span class="t">CTX</span>.<span class="t">TX</span>.<span class="t">SIGNATORIES</span></span><span class="line">    <span class="k">REQUIRE</span> <span class="t">CTX</span>.<span class="t">TX</span>.<span class="t">VALIDITY</span>.<span class="t">FROM</span> &gt;= deadline</span><span class="line">    <span class="k">ACCEPT</span></span><span class="line">  <span class="k">END</span> <span class="k">WITH</span></span><span class="line"><span class="k">END</span> <span class="k">WITH</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="vesting" data-language="cardalog" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>No cast keyword: unification already is narrowing. A context that does not match the term simply fails. Variables <em>are</em> the fields.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Vesting · CardaLog</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>(v3).</span><span class="line"><span class="k">context</span>(<span class="t">Ctx</span>).</span><span class="line">&nbsp;</span><span class="line"><span class="k">accept</span> :-</span><span class="line">  <span class="k">script</span>(<span class="t">Ctx</span>, <span class="k">spending</span>(_Ref, <span class="k">just</span>(<span class="t">D</span>))),</span><span class="line">  <span class="k">datum</span>(<span class="t">D</span>, vesting_datum(<span class="t">Beneficiary</span>, <span class="t">Deadline</span>)),</span><span class="line">  <span class="k">tx</span>(<span class="t">Ctx</span>, <span class="t">Tx</span>),</span><span class="line">  <span class="k">signatories</span>(<span class="t">Tx</span>, <span class="t">Signers</span>),</span><span class="line">  <span class="k">member</span>(<span class="t">Beneficiary</span>, <span class="t">Signers</span>),</span><span class="line">  validity_from(<span class="t">Tx</span>, <span class="t">From</span>),</span><span class="line">  <span class="t">From</span> &gt;= <span class="t">Deadline</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="vesting" data-language="karda" style="--accent:var(--family)" hidden>
+<div class="argcard"><p><code>$</code> is q's cast: bind it, then path. <code>s: Spending $ ctx`script</code> then <code>d: VestingDatum $ s`datum</code>. No implicit field opening — that is Pascal <code>with</code>, not k.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Vesting · Karda</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>: v3</span><span class="line"><span class="k">ctx</span>: <span class="t">ScriptContext</span></span><span class="line"><span class="t">VestingDatum</span>: [beneficiary: <span class="t">PaymentKeyHash</span>; deadline: <span class="t">PosixTime</span>]</span><span class="line">&nbsp;</span><span class="line">s: <span class="t">Spending</span> $ <span class="k">ctx</span>`script</span><span class="line">d: <span class="t">VestingDatum</span> $ s`datum</span><span class="line">&nbsp;</span><span class="line"><span class="k">signed</span>:   d`beneficiary <span class="k">in</span> <span class="k">ctx</span>`<span class="k">tx</span>`signatories</span><span class="line"><span class="k">unlocked</span>: <span class="k">ctx</span>`<span class="k">tx</span>`validity`from &gt;= d`deadline</span><span class="line"><span class="k">require</span>[<span class="s">&quot;vesting claim failed&quot;</span>] <span class="k">signed</span> &amp; <span class="k">unlocked</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="vesting" data-language="aiken" style="--accent:var(--aiken)" hidden>
+<div class="argcard"><p>An outside reference. Aiken presents purpose-shaped parameters and compiles them to the single V3 argument. <code>expect Some(datum)</code> is the same Maybe-narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Vesting · Aiken</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">use</span> aiken/collection/list</span><span class="line"><span class="k">use</span> aiken/interval.{<span class="t">Finite</span>}</span><span class="line"><span class="k">use</span> cardano/transaction.{<span class="t">OutputReference</span>, <span class="t">Transaction</span>}</span><span class="line">&nbsp;</span><span class="line"><span class="c">/// Vesting datum — field order matches CABOL LINKAGE encoding.</span></span><span class="line"><span class="k">pub</span> <span class="k">type</span> <span class="t">VestingDatum</span> {</span><span class="line">  beneficiary: <span class="t">ByteArray</span>,</span><span class="line">  deadline: <span class="k">Int</span>,</span><span class="line">}</span><span class="line">&nbsp;</span><span class="line"><span class="k">validator</span> vesting {</span><span class="line">  spend(</span><span class="line">    datum_opt: <span class="k">Option</span>&lt;<span class="t">VestingDatum</span>&gt;,</span><span class="line">    _redeemer: <span class="k">Data</span>,</span><span class="line">    _input: <span class="t">OutputReference</span>,</span><span class="line">    self: <span class="t">Transaction</span>,</span><span class="line">  ) {</span><span class="line">    <span class="k">expect</span> <span class="k">Some</span>(datum) = datum_opt</span><span class="line">&nbsp;</span><span class="line">    <span class="c">// Check 1: beneficiary must have signed the transaction</span></span><span class="line">    <span class="k">let</span> must_be_signed =</span><span class="line">      list.has(self.extra_signatories, datum.beneficiary)</span><span class="line">&nbsp;</span><span class="line">    <span class="c">// Check 2: validity range lower bound must be strictly after deadline</span></span><span class="line">    <span class="c">// Uses strict &lt; to match CABOL&#x27;s lessThanInteger(deadline, range_start)</span></span><span class="line">    <span class="k">let</span> must_be_after_deadline =</span><span class="line">      <span class="k">when</span> self.validity_range.lower_bound.bound_type <span class="k">is</span> {</span><span class="line">        <span class="t">Finite</span>(tx_earliest_time) -&gt; datum.deadline &lt; tx_earliest_time</span><span class="line">        _ -&gt; <span class="k">False</span></span><span class="line">      }</span><span class="line">&nbsp;</span><span class="line">    must_be_signed &amp;&amp; must_be_after_deadline</span><span class="line">  }</span><span class="line">}</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="hello" data-language="cabol" style="--accent:var(--cabol)" hidden>
+<div class="argcard"><p>The parent language. LINKAGE names the datum, redeemer and script context as typed records — V3 still passes one argument; the records are how COBOL reads it.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Hello owner · CABOL</span><span class="pane-meta">source as written</span></div><pre><code><span class="line">       <span class="k">IDENTIFICATION</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONTRACT-ID</span>. <span class="t">HELLO-WORLD</span>.</span><span class="line">       <span class="k">AUTHOR</span>. <span class="s">&quot;CABOL-EXAMPLES&quot;</span>.</span><span class="line">       <span class="k">DATE-WRITTEN</span>. <span class="s">&quot;2025-01-21&quot;</span>.</span><span class="line">       <span class="k">SCRIPT-PURPOSE</span>. <span class="k">SPENDING</span>.</span><span class="line">       <span class="k">ENVIRONMENT</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONFIGURATION</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="k">COMPILER-TARGET</span>. <span class="t">CARDANO-UPLC-V3</span>.</span><span class="line">       <span class="k">DATA</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">LINKAGE</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="n">01</span> <span class="t">SCRIPT-CONTEXT</span>.</span><span class="line">       <span class="n">05</span> <span class="t">SCRIPT-TRANSACTION</span>.</span><span class="line">          <span class="n">10</span> <span class="k">FILLER</span> <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="n">05</span> <span class="t">HELLO-REDEEMER</span>.</span><span class="line">          <span class="n">10</span> <span class="t">MESSAGE</span>          <span class="k">PIC</span> <span class="t">X</span>(<span class="n">20</span>).</span><span class="line">       <span class="n">05</span> <span class="t">SCRIPT-INFO</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="n">10</span> <span class="t">HELLO-DATUM</span>.</span><span class="line">          <span class="n">15</span> <span class="t">OWNER</span>            <span class="k">PIC</span> <span class="t">X</span>(<span class="n">28</span>).</span><span class="line">       <span class="k">PROCEDURE</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="t">VALIDATE-HELLO</span>.</span><span class="line">           <span class="k">IF</span> <span class="k">NOT</span> <span class="t">MESSAGE</span> = <span class="s">&quot;Hello, World!&quot;</span></span><span class="line">              <span class="k">REJECT</span> <span class="k">BECAUSE</span> <span class="s">&quot;Wrong message&quot;</span></span><span class="line">           <span class="t">END-IF</span>.</span><span class="line">           <span class="k">VALIDATE</span> <span class="k">SIGNATURE</span> <span class="k">OF</span> <span class="t">OWNER</span>.</span><span class="line">&nbsp;</span><span class="line">           <span class="k">ACCEPT</span>.</span><span class="line">       <span class="k">END</span> <span class="t">CONTRACT</span> <span class="t">HELLO-WORLD</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="hello" data-language="pascard" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>Pascal's <code>with</code> already opens a record into scope; <code>as</code> adds the proof obligation. Nested <code>with</code> is nested narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Hello owner · PasCard</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">program</span> <span class="t">HelloOwner</span>;</span><span class="line"><span class="k">plutus</span> v3</span><span class="line"><span class="k">type</span> <span class="t">OwnerDatum</span> <span class="k">record</span> owner:<span class="t">PubKeyHash</span></span><span class="line"><span class="k">params</span> ctx: <span class="t">ScriptContext</span></span><span class="line"><span class="k">begin</span></span><span class="line">  <span class="k">with</span> ctx.script <span class="k">as</span> <span class="t">Spending</span> <span class="k">do</span></span><span class="line">    <span class="k">with</span> <span class="k">datum</span> <span class="k">as</span> <span class="t">OwnerDatum</span> <span class="k">do</span></span><span class="line">      <span class="k">with</span> ctx.<span class="k">redeemer</span> <span class="k">as</span> <span class="t">Bytes</span> <span class="k">do</span></span><span class="line">      <span class="k">begin</span></span><span class="line">        <span class="k">require</span> ctx.tx.<span class="t">SignedBy</span>(owner);</span><span class="line">        <span class="k">require</span> ctx.<span class="k">redeemer</span>.<span class="t">Equals</span>(<span class="s">&quot;Hello, World!&quot;</span>);</span><span class="line">        <span class="k">accept</span></span><span class="line">      <span class="k">end</span></span><span class="line"><span class="k">end</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="hello" data-language="adabasic" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>A <code>WITH … END WITH</code> block bounds the scope. Literals are quoted, so a bare name that resolves to nothing is an error rather than a key.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Hello owner · AdaBasic</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">PLUTUS</span> <span class="t">V3</span></span><span class="line"><span class="k">TYPE</span> <span class="t">OwnerDatum</span> owner <span class="k">AS</span> <span class="k">KEYHASH</span></span><span class="line"><span class="k">CONTEXT</span> <span class="t">CTX</span> <span class="k">AS</span> <span class="t">SCRIPTCONTEXT</span></span><span class="line"><span class="k">WITH</span> <span class="t">CTX</span>.<span class="t">SCRIPT</span> <span class="k">AS</span> <span class="k">SPENDING</span></span><span class="line">  <span class="k">WITH</span> <span class="k">DATUM</span> <span class="k">AS</span> <span class="t">OwnerDatum</span></span><span class="line">    <span class="k">WITH</span> <span class="t">CTX</span>.<span class="k">REDEEMER</span> <span class="k">AS</span> <span class="t">BYTES</span></span><span class="line">      <span class="k">REQUIRE</span> owner <span class="k">IN</span> <span class="t">CTX</span>.<span class="t">TX</span>.<span class="t">SIGNATORIES</span></span><span class="line">      <span class="k">REQUIRE</span> <span class="t">CTX</span>.<span class="k">REDEEMER</span> = <span class="s">&quot;Hello, World!&quot;</span></span><span class="line">      <span class="k">ACCEPT</span></span><span class="line">    <span class="k">END</span> <span class="k">WITH</span></span><span class="line">  <span class="k">END</span> <span class="k">WITH</span></span><span class="line"><span class="k">END</span> <span class="k">WITH</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="hello" data-language="cardalog" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>No cast keyword: unification already is narrowing. A context that does not match the term simply fails. Variables <em>are</em> the fields.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Hello owner · CardaLog</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>(v3).</span><span class="line"><span class="k">context</span>(<span class="t">Ctx</span>).</span><span class="line">&nbsp;</span><span class="line"><span class="k">accept</span> :-</span><span class="line">  <span class="k">script</span>(<span class="t">Ctx</span>, <span class="k">spending</span>(_Ref, <span class="k">just</span>(<span class="t">D</span>))),</span><span class="line">  <span class="k">datum</span>(<span class="t">D</span>, hello_datum(<span class="t">Owner</span>)),</span><span class="line">  <span class="k">redeemer</span>(<span class="t">Ctx</span>, <span class="s">&quot;Hello, World!&quot;</span>),</span><span class="line">  <span class="k">tx</span>(<span class="t">Ctx</span>, <span class="t">Tx</span>),</span><span class="line">  <span class="k">signatories</span>(<span class="t">Tx</span>, <span class="t">Signers</span>),</span><span class="line">  <span class="k">member</span>(<span class="t">Owner</span>, <span class="t">Signers</span>).</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="hello" data-language="karda" style="--accent:var(--family)" hidden>
+<div class="argcard"><p><code>$</code> is q's cast: bind it, then path. <code>s: Spending $ ctx`script</code> then <code>d: VestingDatum $ s`datum</code>. No implicit field opening — that is Pascal <code>with</code>, not k.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Hello owner · Karda</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>: v3</span><span class="line"><span class="k">ctx</span>: <span class="t">ScriptContext</span></span><span class="line"><span class="t">OwnerDatum</span>: [owner: <span class="t">PaymentKeyHash</span>]</span><span class="line">&nbsp;</span><span class="line">s: <span class="t">Spending</span> $ <span class="k">ctx</span>`script</span><span class="line">d: <span class="t">OwnerDatum</span> $ s`datum</span><span class="line">&nbsp;</span><span class="line"><span class="k">signed</span>: d`owner <span class="k">in</span> <span class="k">ctx</span>`<span class="k">tx</span>`signatories</span><span class="line">hello:  <span class="k">ctx</span>`redeemer = <span class="s">&quot;Hello, World!&quot;</span></span><span class="line"><span class="k">require</span>[<span class="s">&quot;hello owner&quot;</span>] <span class="k">signed</span> &amp; hello</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="hello" data-language="aiken" style="--accent:var(--aiken)" hidden>
+<div class="argcard"><p>An outside reference. Aiken presents purpose-shaped parameters and compiles them to the single V3 argument. <code>expect Some(datum)</code> is the same Maybe-narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Hello owner · Aiken</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">use</span> aiken/collection/list</span><span class="line"><span class="k">use</span> cardano/transaction.{<span class="t">OutputReference</span>, <span class="t">Transaction</span>}</span><span class="line">&nbsp;</span><span class="line"><span class="k">pub</span> <span class="k">type</span> <span class="t">OwnerDatum</span> {</span><span class="line">  owner: <span class="t">ByteArray</span>,</span><span class="line">}</span><span class="line">&nbsp;</span><span class="line"><span class="k">validator</span> hello_owner {</span><span class="line">  spend(</span><span class="line">    datum_opt: <span class="k">Option</span>&lt;<span class="t">OwnerDatum</span>&gt;,</span><span class="line">    redeemer: <span class="t">ByteArray</span>,</span><span class="line">    _input: <span class="t">OutputReference</span>,</span><span class="line">    self: <span class="t">Transaction</span>,</span><span class="line">  ) {</span><span class="line">    <span class="k">expect</span> <span class="k">Some</span>(datum) = datum_opt</span><span class="line">    <span class="k">and</span> {</span><span class="line">      redeemer == <span class="s">&quot;Hello, World!&quot;</span>,</span><span class="line">      list.has(self.extra_signatories, datum.owner),</span><span class="line">    }</span><span class="line">  }</span><span class="line">}</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="multisig" data-language="cabol" style="--accent:var(--cabol)" hidden>
+<div class="argcard"><p>The parent language. LINKAGE names the datum, redeemer and script context as typed records — V3 still passes one argument; the records are how COBOL reads it.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Multisig · CABOL</span><span class="pane-meta">source as written</span></div><pre><code><span class="line">       <span class="k">IDENTIFICATION</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONTRACT-ID</span>. <span class="t">AIKEN-MULTISIG</span>.</span><span class="line">       <span class="k">AUTHOR</span>. <span class="s">&quot;CABOL-EXAMPLES&quot;</span>.</span><span class="line">       <span class="k">DATE-WRITTEN</span>. <span class="s">&quot;2025-01-21&quot;</span>.</span><span class="line">       <span class="k">SCRIPT-PURPOSE</span>. <span class="k">SPENDING</span>.</span><span class="line">       <span class="k">ENVIRONMENT</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONFIGURATION</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="k">COMPILER-TARGET</span>. <span class="t">CARDANO-UPLC-V3</span>.</span><span class="line">       <span class="k">DATA</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">WORKING-STORAGE</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="n">01</span> <span class="t">WS-COUNTERS</span>.</span><span class="line">          <span class="n">05</span> <span class="t">WS-PRESENT</span>       <span class="k">PIC</span> <span class="n">9</span>(<span class="n">2</span>) <span class="k">VALUE</span> <span class="n">0</span>.</span><span class="line">          <span class="n">05</span> <span class="t">WS-IDX</span>           <span class="k">PIC</span> <span class="n">9</span>(<span class="n">2</span>) <span class="k">VALUE</span> <span class="n">0</span>.</span><span class="line">       <span class="k">LINKAGE</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="n">01</span> <span class="t">SCRIPT-CONTEXT</span>.</span><span class="line">       <span class="n">05</span> <span class="t">MULTISIG-TRANSACTION</span>.</span><span class="line">          <span class="n">10</span> <span class="t">TX-SIGNATORY</span> <span class="k">FIELD-INDEX</span> <span class="k">SIGNATORIES</span></span><span class="line">                          <span class="k">PIC</span> <span class="t">X</span>(<span class="n">28</span>) <span class="k">OCCURS</span> <span class="n">10</span> <span class="k">TIMES</span>.</span><span class="line">       <span class="n">05</span> <span class="t">MULTISIG-REDEEMER</span>.</span><span class="line">          <span class="n">10</span> <span class="k">FILLER</span>           <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="n">05</span> <span class="t">SCRIPT-INFO</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="n">10</span> <span class="t">MULTISIG-DATUM</span>.</span><span class="line">          <span class="n">15</span> <span class="t">SIGNATORY</span>        <span class="k">PIC</span> <span class="t">X</span>(<span class="n">28</span>) <span class="k">OCCURS</span> <span class="n">5</span> <span class="k">TIMES</span>.</span><span class="line">          <span class="n">15</span> <span class="t">THRESHOLD</span>        <span class="k">PIC</span> <span class="t">S9</span>(<span class="n">18</span>) <span class="k">USAGE</span> <span class="k">COMP-5</span>.</span><span class="line">       <span class="k">PROCEDURE</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="t">VALIDATE-MULTISIG</span>.</span><span class="line">           <span class="k">PERFORM</span> <span class="k">VARYING</span> <span class="t">WS-IDX</span> <span class="k">FROM</span> <span class="n">1</span> <span class="k">BY</span> <span class="n">1</span></span><span class="line">                   <span class="k">UNTIL</span> <span class="t">WS-IDX</span> &gt; <span class="n">5</span></span><span class="line">              <span class="k">IF</span> <span class="t">TX-SIGNATORY</span> <span class="k">CONTAINS</span> <span class="t">SIGNATORY</span>(<span class="t">WS-IDX</span>)</span><span class="line">                 <span class="k">ADD</span> <span class="n">1</span> <span class="k">TO</span> <span class="t">WS-PRESENT</span></span><span class="line">              <span class="t">END-IF</span></span><span class="line">           <span class="t">END-PERFORM</span>.</span><span class="line">           <span class="k">PERFORM</span> <span class="t">CHECK-THRESHOLD</span>.</span><span class="line">       <span class="t">CHECK-THRESHOLD</span>.</span><span class="line">           <span class="k">IF</span> <span class="t">WS-PRESENT</span> <span class="k">IS</span> <span class="k">LESS</span> <span class="k">THAN</span> <span class="t">THRESHOLD</span></span><span class="line">              <span class="k">REJECT</span> <span class="k">BECAUSE</span> <span class="s">&quot;Insufficient signatures&quot;</span></span><span class="line">           <span class="t">END-IF</span>.</span><span class="line">           <span class="k">ACCEPT</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="k">END</span> <span class="t">CONTRACT</span> <span class="t">AIKEN-MULTISIG</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="multisig" data-language="pascard" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>Pascal's <code>with</code> already opens a record into scope; <code>as</code> adds the proof obligation. Nested <code>with</code> is nested narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Multisig · PasCard</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">program</span> <span class="t">Multisig</span>;</span><span class="line"><span class="k">plutus</span> v3</span><span class="line"><span class="k">type</span> <span class="t">MultisigDatum</span> <span class="k">record</span> a1:<span class="t">PubKeyHash</span> a2:<span class="t">PubKeyHash</span> a3:<span class="t">PubKeyHash</span></span><span class="line"><span class="k">params</span> ctx: <span class="t">ScriptContext</span></span><span class="line"><span class="k">begin</span></span><span class="line">  <span class="k">with</span> ctx.script <span class="k">as</span> <span class="t">Spending</span> <span class="k">do</span></span><span class="line">    <span class="k">with</span> <span class="k">datum</span> <span class="k">as</span> <span class="t">MultisigDatum</span> <span class="k">do</span></span><span class="line">    <span class="k">begin</span></span><span class="line">      <span class="k">require</span> ctx.tx.<span class="t">SignerCountAtLeast</span>(<span class="n">2</span>, a1, a2, a3);</span><span class="line">      <span class="k">accept</span></span><span class="line">    <span class="k">end</span></span><span class="line"><span class="k">end</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="multisig" data-language="adabasic" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>A <code>WITH … END WITH</code> block bounds the scope. Literals are quoted, so a bare name that resolves to nothing is an error rather than a key.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Multisig · AdaBasic</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">PLUTUS</span> <span class="t">V3</span></span><span class="line"><span class="k">TYPE</span> <span class="t">MultisigDatum</span> a1 <span class="k">AS</span> <span class="k">KEYHASH</span>, a2 <span class="k">AS</span> <span class="k">KEYHASH</span>, a3 <span class="k">AS</span> <span class="k">KEYHASH</span></span><span class="line"><span class="k">CONTEXT</span> <span class="t">CTX</span> <span class="k">AS</span> <span class="t">SCRIPTCONTEXT</span></span><span class="line"><span class="k">WITH</span> <span class="t">CTX</span>.<span class="t">SCRIPT</span> <span class="k">AS</span> <span class="k">SPENDING</span></span><span class="line">  <span class="k">WITH</span> <span class="k">DATUM</span> <span class="k">AS</span> <span class="t">MultisigDatum</span></span><span class="line">    <span class="k">REQUIRE</span> <span class="n">2</span> <span class="k">OF</span> a1, a2, a3 <span class="k">IN</span> <span class="t">CTX</span>.<span class="t">TX</span>.<span class="t">SIGNATORIES</span></span><span class="line">    <span class="k">ACCEPT</span></span><span class="line">  <span class="k">END</span> <span class="k">WITH</span></span><span class="line"><span class="k">END</span> <span class="k">WITH</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="multisig" data-language="cardalog" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>No cast keyword: unification already is narrowing. A context that does not match the term simply fails. Variables <em>are</em> the fields.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Multisig · CardaLog</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>(v3).</span><span class="line"><span class="k">context</span>(<span class="t">Ctx</span>).</span><span class="line">&nbsp;</span><span class="line">authorized(a1).</span><span class="line">authorized(a2).</span><span class="line">authorized(a3).</span><span class="line">&nbsp;</span><span class="line">present(<span class="t">Signers</span>, <span class="t">S</span>) :-</span><span class="line">  authorized(<span class="t">S</span>),</span><span class="line">  <span class="k">member</span>(<span class="t">S</span>, <span class="t">Signers</span>).</span><span class="line">&nbsp;</span><span class="line"><span class="k">accept</span> :-</span><span class="line">  <span class="k">script</span>(<span class="t">Ctx</span>, <span class="k">spending</span>(_Ref, _)),</span><span class="line">  <span class="k">tx</span>(<span class="t">Ctx</span>, <span class="t">Tx</span>),</span><span class="line">  <span class="k">signatories</span>(<span class="t">Tx</span>, <span class="t">Signers</span>),</span><span class="line">  count(present(<span class="t">Signers</span>, _), <span class="t">N</span>),</span><span class="line">  <span class="n">2</span> &lt;= <span class="t">N</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="multisig" data-language="karda" style="--accent:var(--family)" hidden>
+<div class="argcard"><p><code>$</code> is q's cast: bind it, then path. <code>s: Spending $ ctx`script</code> then <code>d: VestingDatum $ s`datum</code>. No implicit field opening — that is Pascal <code>with</code>, not k.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Multisig · Karda</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>: v3</span><span class="line"><span class="k">ctx</span>: <span class="t">ScriptContext</span></span><span class="line"><span class="t">MultisigDatum</span>: [a1: <span class="t">PaymentKeyHash</span>; a2: <span class="t">PaymentKeyHash</span>; a3: <span class="t">PaymentKeyHash</span>]</span><span class="line">&nbsp;</span><span class="line">s: <span class="t">Spending</span> $ <span class="k">ctx</span>`script</span><span class="line">d: <span class="t">MultisigDatum</span> $ s`datum</span><span class="line">&nbsp;</span><span class="line"><span class="k">authorized</span>: (d`a1; d`a2; d`a3)</span><span class="line"><span class="k">signed</span>: <span class="k">authorized</span> <span class="k">in</span> <span class="k">ctx</span>`<span class="k">tx</span>`signatories</span><span class="line"><span class="k">enough</span>: (+/ int&#x27; <span class="k">signed</span>) &gt;= <span class="n">2</span></span><span class="line"><span class="k">require</span>[<span class="s">&quot;at least two of the three authorized signers&quot;</span>] <span class="k">enough</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="multisig" data-language="aiken" style="--accent:var(--aiken)" hidden>
+<div class="argcard"><p>An outside reference. Aiken presents purpose-shaped parameters and compiles them to the single V3 argument. <code>expect Some(datum)</code> is the same Maybe-narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">Multisig · Aiken</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">use</span> aiken/collection/list</span><span class="line"><span class="k">use</span> cardano/transaction.{<span class="t">OutputReference</span>, <span class="t">Transaction</span>}</span><span class="line">&nbsp;</span><span class="line"><span class="k">pub</span> <span class="k">type</span> <span class="t">MultisigDatum</span> {</span><span class="line">  signatories: <span class="t">List</span>&lt;<span class="t">ByteArray</span>&gt;,</span><span class="line">  threshold: <span class="k">Int</span>,</span><span class="line">}</span><span class="line">&nbsp;</span><span class="line"><span class="k">fn</span> present(signers: <span class="t">List</span>&lt;<span class="t">ByteArray</span>&gt;, pkh: <span class="t">ByteArray</span>) -&gt; <span class="k">Int</span> {</span><span class="line">  if list.has(signers, pkh) {</span><span class="line">    <span class="n">1</span></span><span class="line">  } <span class="k">else</span> {</span><span class="line">    <span class="n">0</span></span><span class="line">  }</span><span class="line">}</span><span class="line">&nbsp;</span><span class="line"><span class="k">validator</span> multisig {</span><span class="line">  spend(</span><span class="line">    datum_opt: <span class="k">Option</span>&lt;<span class="t">MultisigDatum</span>&gt;,</span><span class="line">    _redeemer: <span class="k">Data</span>,</span><span class="line">    _input: <span class="t">OutputReference</span>,</span><span class="line">    self: <span class="t">Transaction</span>,</span><span class="line">  ) {</span><span class="line">    <span class="k">expect</span> <span class="k">Some</span>(datum) = datum_opt</span><span class="line">&nbsp;</span><span class="line">    <span class="k">let</span> votes =</span><span class="line">      list.foldl(</span><span class="line">        datum.signatories,</span><span class="line">        <span class="n">0</span>,</span><span class="line">        <span class="k">fn</span>(signer, total) { total + present(self.extra_signatories, signer) },</span><span class="line">      )</span><span class="line">&nbsp;</span><span class="line">    votes &gt;= datum.threshold</span><span class="line">  }</span><span class="line">&nbsp;</span><span class="line">  <span class="k">else</span>(_) {</span><span class="line">    <span class="k">fail</span></span><span class="line">  }</span><span class="line">}</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="mint" data-language="cabol" style="--accent:var(--cabol)" hidden>
+<div class="argcard"><p>The parent language. LINKAGE names the datum, redeemer and script context as typed records — V3 still passes one argument; the records are how COBOL reads it.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">One-shot mint · CABOL</span><span class="pane-meta">source as written</span></div><pre><code><span class="line">       <span class="k">IDENTIFICATION</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONTRACT-ID</span>. <span class="t">AIKEN-NFT-MINTING</span>.</span><span class="line">       <span class="k">AUTHOR</span>. <span class="s">&quot;Moritz Angermann &lt;moritz@zw3rk.com&gt;&quot;</span>.</span><span class="line">       <span class="k">DATE-WRITTEN</span>. <span class="s">&quot;2026-05-26&quot;</span>.</span><span class="line">       <span class="k">MINTING-POLICY-OF</span> <span class="s">&quot;TO_BE_FILLED_BY_COMPILER&quot;</span>.</span><span class="line">       <span class="k">SCRIPT-PURPOSE</span>. <span class="k">MINTING</span>.</span><span class="line">       <span class="k">ENVIRONMENT</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">CONFIGURATION</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="k">COMPILER-TARGET</span>. <span class="t">CARDANO-UPLC-V3</span>.</span><span class="line">       <span class="k">ON-CHAIN-IO</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="k">REFERENCE-INPUT-CONTROL</span>.</span><span class="line">           <span class="k">SELECT</span> <span class="t">MINT-AUTH-UTXO</span> <span class="k">ASSIGN</span> <span class="k">TO</span></span><span class="line">               <span class="k">UTXO-REFERENCE</span> <span class="s">&quot;a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4#0&quot;</span>.</span><span class="line">       <span class="k">DATA</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="k">WORKING-STORAGE</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="n">01</span> <span class="t">WS-MINT</span>.</span><span class="line">          <span class="n">05</span> <span class="t">WS-COUNT</span>             <span class="k">PIC</span> <span class="n">9</span>(<span class="n">5</span>) <span class="k">VALUE</span> <span class="k">ZERO</span>.</span><span class="line">          <span class="n">05</span> <span class="t">WS-QTY</span>               <span class="k">PIC</span> <span class="n">9</span>(<span class="n">18</span>) <span class="k">VALUE</span> <span class="k">ZERO</span>.</span><span class="line">       <span class="k">LINKAGE</span> <span class="k">SECTION</span>.</span><span class="line">       <span class="n">01</span> <span class="t">SCRIPT-CONTEXT</span>.</span><span class="line">       <span class="n">05</span> <span class="t">NFT-TRANSACTION</span>.</span><span class="line">          <span class="n">10</span> <span class="t">SCR-INPUTS</span> <span class="k">FIELD-INDEX</span> <span class="k">INPUTS</span> <span class="k">OCCURS</span> <span class="n">20</span> <span class="k">TIMES</span>.</span><span class="line">             <span class="n">15</span> <span class="t">SCR-INPUT-TX-HASH</span> <span class="k">PIC</span> <span class="t">X</span>(<span class="n">32</span>).</span><span class="line">             <span class="n">15</span> <span class="t">SCR-INPUT-TX-IDX</span>  <span class="k">PIC</span> <span class="n">9</span>(<span class="n">5</span>).</span><span class="line">          <span class="n">10</span> <span class="t">SCR-MINTED</span> <span class="k">FIELD-INDEX</span> <span class="k">MINT</span> <span class="k">OCCURS</span> <span class="n">5</span> <span class="k">TIMES</span>.</span><span class="line">             <span class="n">15</span> <span class="t">SCR-MINTED-POLICY</span> <span class="k">PIC</span> <span class="t">X</span>(<span class="n">28</span>).</span><span class="line">             <span class="n">15</span> <span class="t">SCR-MINTED-NAME</span>   <span class="k">PIC</span> <span class="t">X</span>(<span class="n">32</span>).</span><span class="line">             <span class="n">15</span> <span class="t">SCR-MINTED-QTY</span>    <span class="k">PIC</span> <span class="t">S9</span>(<span class="n">18</span>) <span class="k">USAGE</span> <span class="k">COMP-5</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="n">05</span> <span class="t">MINT-REDEEMER</span>.</span><span class="line">          <span class="n">10</span> <span class="k">FILLER</span>               <span class="k">PIC</span> <span class="t">X</span>(<span class="n">1</span>).</span><span class="line">       <span class="k">PROCEDURE</span> <span class="k">DIVISION</span>.</span><span class="line">       <span class="t">VALIDATE-NFT-MINT</span>.</span><span class="line">           <span class="k">INSPECT</span> <span class="t">SCR-INPUTS</span></span><span class="line">               <span class="k">TALLYING</span> <span class="t">WS-COUNT</span> <span class="k">FOR</span> <span class="t">MINT-AUTH-UTXO</span>.</span><span class="line">           <span class="k">IF</span> <span class="t">WS-COUNT</span> <span class="k">IS</span> <span class="k">NOT</span> <span class="k">EQUAL</span> <span class="k">TO</span> <span class="n">1</span></span><span class="line">              <span class="k">REJECT</span> <span class="k">BECAUSE</span> <span class="s">&quot;Mint authority UTXO not spent&quot;</span></span><span class="line">           <span class="t">END-IF</span>.</span><span class="line">           <span class="k">MOVE</span> <span class="k">ZERO</span> <span class="k">TO</span> <span class="t">WS-COUNT</span>.</span><span class="line">           <span class="k">INSPECT</span> <span class="t">SCR-MINTED</span></span><span class="line">               <span class="k">TALLYING</span> <span class="t">WS-COUNT</span> <span class="k">FOR</span> <span class="k">ANY</span> <span class="k">ASSET</span></span><span class="line">               <span class="k">OF</span> <span class="t">CURRENT-POLICY-ID</span>.</span><span class="line">           <span class="k">IF</span> <span class="t">WS-COUNT</span> <span class="k">IS</span> <span class="k">NOT</span> <span class="k">EQUAL</span> <span class="k">TO</span> <span class="n">1</span></span><span class="line">              <span class="k">REJECT</span> <span class="k">BECAUSE</span> <span class="s">&quot;Must mint exactly one asset&quot;</span></span><span class="line">           <span class="t">END-IF</span>.</span><span class="line">           <span class="k">MOVE</span> <span class="t">SCR-MINTED-QTY</span>(<span class="n">1</span>) <span class="k">TO</span> <span class="t">WS-QTY</span>.</span><span class="line">           <span class="k">IF</span> <span class="t">WS-QTY</span> <span class="k">IS</span> <span class="k">NOT</span> <span class="k">EQUAL</span> <span class="k">TO</span> <span class="n">1</span></span><span class="line">              <span class="k">REJECT</span> <span class="k">BECAUSE</span> <span class="s">&quot;NFT quantity must be 1&quot;</span></span><span class="line">           <span class="t">END-IF</span>.</span><span class="line">           <span class="k">ACCEPT</span>.</span><span class="line">&nbsp;</span><span class="line">       <span class="k">END</span> <span class="t">CONTRACT</span> <span class="t">AIKEN-NFT-MINTING</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="mint" data-language="pascard" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>Pascal's <code>with</code> already opens a record into scope; <code>as</code> adds the proof obligation. Nested <code>with</code> is nested narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">One-shot mint · PasCard</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">program</span> <span class="t">OneShotMint</span>;</span><span class="line"><span class="k">plutus</span> v3</span><span class="line"><span class="k">params</span> ctx: <span class="t">ScriptContext</span></span><span class="line"><span class="k">begin</span></span><span class="line">  <span class="k">with</span> ctx.script <span class="k">as</span> <span class="t">Minting</span> <span class="k">do</span></span><span class="line">  <span class="k">begin</span></span><span class="line">    <span class="k">require</span> ctx.tx.<span class="t">SpendsRef</span>(authTx, <span class="n">0</span>);</span><span class="line">    <span class="k">require</span> ctx.tx.<span class="t">MintsOne</span>;</span><span class="line">    <span class="k">accept</span></span><span class="line">  <span class="k">end</span></span><span class="line"><span class="k">end</span>.</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="mint" data-language="adabasic" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>A <code>WITH … END WITH</code> block bounds the scope. Literals are quoted, so a bare name that resolves to nothing is an error rather than a key.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">One-shot mint · AdaBasic</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">PLUTUS</span> <span class="t">V3</span></span><span class="line"><span class="k">CONTEXT</span> <span class="t">CTX</span> <span class="k">AS</span> <span class="t">SCRIPTCONTEXT</span></span><span class="line"><span class="k">WITH</span> <span class="t">CTX</span>.<span class="t">SCRIPT</span> <span class="k">AS</span> <span class="k">MINTING</span></span><span class="line">  <span class="k">REQUIRE</span> <span class="t">CTX</span>.<span class="t">TX</span> <span class="t">SPENDS</span> authTx, <span class="n">0</span></span><span class="line">  <span class="k">REQUIRE</span> <span class="t">CTX</span>.<span class="t">TX</span> <span class="t">MINTS</span> <span class="t">ONE</span></span><span class="line">  <span class="k">ACCEPT</span></span><span class="line"><span class="k">END</span> <span class="k">WITH</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="mint" data-language="cardalog" style="--accent:var(--family)" hidden>
+<div class="argcard"><p>No cast keyword: unification already is narrowing. A context that does not match the term simply fails. Variables <em>are</em> the fields.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">One-shot mint · CardaLog</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>(v3).</span><span class="line"><span class="k">context</span>(<span class="t">Ctx</span>).</span><span class="line">&nbsp;</span><span class="line"><span class="k">accept</span> :-</span><span class="line">  <span class="k">script</span>(<span class="t">Ctx</span>, <span class="k">minting</span>(<span class="t">Policy</span>)),</span><span class="line">  <span class="k">tx</span>(<span class="t">Ctx</span>, <span class="t">Tx</span>),</span><span class="line">  spent(<span class="t">Tx</span>, auth_tx, <span class="n">1</span>),</span><span class="line">  mints_one(<span class="t">Tx</span>, <span class="t">Policy</span>).</span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="mint" data-language="karda" style="--accent:var(--family)" hidden>
+<div class="argcard"><p><code>$</code> is q's cast: bind it, then path. <code>s: Spending $ ctx`script</code> then <code>d: VestingDatum $ s`datum</code>. No implicit field opening — that is Pascal <code>with</code>, not k.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">One-shot mint · Karda</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">plutus</span>: v3</span><span class="line"><span class="k">ctx</span>: <span class="t">ScriptContext</span></span><span class="line">&nbsp;</span><span class="line">s: <span class="t">Minting</span> $ <span class="k">ctx</span>`script</span><span class="line">&nbsp;</span><span class="line">by_txid:  <span class="k">ctx</span>.<span class="k">tx</span>`inputs`txid = <span class="s">&quot;auth-tx&quot;</span></span><span class="line">by_index: <span class="k">ctx</span>.<span class="k">tx</span>`inputs`index = <span class="n">1</span></span><span class="line"><span class="k">spent</span>:    |/ by_txid &amp; by_index</span><span class="line"><span class="k">one</span>:      (+/ <span class="k">ctx</span>.<span class="k">tx</span>`mint`quantity) = <span class="n">1</span></span><span class="line"><span class="k">require</span>[<span class="s">&quot;one-shot mint&quot;</span>] <span class="k">spent</span> &amp; <span class="k">one</span></span></code></pre></div>
+</div>
+<div class="tabpanel" role="tabpanel" data-panel data-contract="mint" data-language="aiken" style="--accent:var(--aiken)" hidden>
+<div class="argcard"><p>An outside reference. Aiken presents purpose-shaped parameters and compiles them to the single V3 argument. <code>expect Some(datum)</code> is the same Maybe-narrowing.</p></div>
+<div class="pane"><div class="pane-head"><span class="pane-name">One-shot mint · Aiken</span><span class="pane-meta">source as written</span></div><pre><code><span class="line"><span class="k">use</span> aiken/collection/list</span><span class="line"><span class="k">use</span> cardano/assets</span><span class="line"><span class="k">use</span> cardano/transaction.{<span class="t">Input</span>, <span class="t">OutputReference</span>, <span class="t">Transaction</span>}</span><span class="line">&nbsp;</span><span class="line"><span class="k">const</span> mint_auth_ref: <span class="t">OutputReference</span> =</span><span class="line">  <span class="t">OutputReference</span>(</span><span class="line">    #<span class="s">&quot;a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4&quot;</span>,</span><span class="line">    <span class="n">0</span>,</span><span class="line">  )</span><span class="line">&nbsp;</span><span class="line"><span class="k">fn</span> count_auth_inputs(inputs: <span class="t">List</span>&lt;<span class="t">Input</span>&gt;) -&gt; <span class="k">Int</span> {</span><span class="line">  list.count(inputs, <span class="k">fn</span>(input) { input.output_reference == mint_auth_ref })</span><span class="line">}</span><span class="line">&nbsp;</span><span class="line"><span class="k">fn</span> policy_asset_count(</span><span class="line">  minted_assets: <span class="t">List</span>&lt;(<span class="t">ByteArray</span>, <span class="t">ByteArray</span>, <span class="k">Int</span>)&gt;,</span><span class="line">  policy_id: <span class="t">ByteArray</span>,</span><span class="line">) -&gt; <span class="k">Int</span> {</span><span class="line">  list.count(</span><span class="line">    minted_assets,</span><span class="line">    <span class="k">fn</span>(minted_asset) {</span><span class="line">      <span class="k">let</span> (asset_policy, _asset_name, _quantity) = minted_asset</span><span class="line">      asset_policy == policy_id</span><span class="line">    },</span><span class="line">  )</span><span class="line">}</span><span class="line">&nbsp;</span><span class="line"><span class="k">fn</span> policy_quantity(</span><span class="line">  minted_assets: <span class="t">List</span>&lt;(<span class="t">ByteArray</span>, <span class="t">ByteArray</span>, <span class="k">Int</span>)&gt;,</span><span class="line">  policy_id: <span class="t">ByteArray</span>,</span><span class="line">) -&gt; <span class="k">Int</span> {</span><span class="line">  list.foldl(</span><span class="line">    minted_assets,</span><span class="line">    <span class="n">0</span>,</span><span class="line">    <span class="k">fn</span>(minted_asset, total) {</span><span class="line">      <span class="k">let</span> (asset_policy, _asset_name, quantity) = minted_asset</span><span class="line">      if asset_policy == policy_id {</span><span class="line">        total + quantity</span><span class="line">      } <span class="k">else</span> {</span><span class="line">        total</span><span class="line">      }</span><span class="line">    },</span><span class="line">  )</span><span class="line">}</span><span class="line">&nbsp;</span><span class="line"><span class="k">validator</span> nft_minting {</span><span class="line">  mint(_redeemer: <span class="k">Data</span>, policy_id: <span class="t">ByteArray</span>, self: <span class="t">Transaction</span>) {</span><span class="line">    <span class="k">let</span> minted_assets = assets.flatten(self.mint)</span><span class="line">&nbsp;</span><span class="line">    <span class="k">and</span> {</span><span class="line">      count_auth_inputs(self.inputs) == <span class="n">1</span>,</span><span class="line">      policy_asset_count(minted_assets, policy_id) == <span class="n">1</span>,</span><span class="line">      policy_quantity(minted_assets, policy_id) == <span class="n">1</span>,</span><span class="line">    }</span><span class="line">  }</span><span class="line">&nbsp;</span><span class="line">  <span class="k">else</span>(_) {</span><span class="line">    <span class="k">fail</span></span><span class="line">  }</span><span class="line">}</span></code></pre></div>
+</div>
+</div></section>
+<section><div class="column">
+<h2>What vesting costs</h2>
+<p>Measured on the vesting policy only. All four sibling surfaces compile
+that contract to the same <b>999 flat bytes</b> — they share one backend, so the
+notation differs and the lowering does not. CABOL and Aiken sit a little under,
+at 832 and 845.</p>
+</div>
+<div class="table-scroll"><table>
+<thead><tr><th>Language</th><th>Reaches the datum by</th><th class="num">Flat bytes</th><th class="num">CPU</th><th class="num">Memory</th></tr></thead><tbody>
+<tr><td class="name" style="color:var(--cabol)">CABOL</td><td>a LINKAGE record</td><td class="num">832</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td class="name" style="color:var(--family)">PasCard</td><td>narrowing ctx.script, then the Maybe</td><td class="num">999</td><td class="num">20,676,004</td><td class="num">58,165</td></tr>
+<tr><td class="name" style="color:var(--family)">AdaBasic</td><td>narrowing ctx.script, then the Maybe</td><td class="num">999</td><td class="num">20,676,004</td><td class="num">58,165</td></tr>
+<tr><td class="name" style="color:var(--family)">CardaLog</td><td>narrowing ctx.script, then the Maybe</td><td class="num">999</td><td class="num">20,676,004</td><td class="num">58,165</td></tr>
+<tr><td class="name" style="color:var(--family)">Karda</td><td>narrowing ctx`script, then the Maybe</td><td class="num">999</td><td class="num">20,676,004</td><td class="num">58,165</td></tr>
+<tr><td class="name" style="color:var(--aiken)">Aiken</td><td>a function parameter</td><td class="num">845</td><td class="num">—</td><td class="num">—</td></tr>
+</tbody></table></div>
+<div class="column" style="margin-top:22px">
+<p>Sizes are the flat encoding via pluc — what goes on chain. Textual UPLC byte
+counts are not comparable across these emitters and are not used anywhere on this
+page.</p>
+<p>The other five policies are shown as source. Their artifacts are not quoted
+here: several family spellings are still landing, and a size that cannot be
+reproduced from the bytes on the page would be decoration.</p></div>
+<div class="callout"><div class="label">Why two cells are empty</div>
+<p>Not an omission. <b>CABOL</b> refuses the shared vesting fixture: its contract
+reads a different ScriptContext layout, so the shared context fails at
+<code>unConstrData</code> rather than producing a cost.</p>
+<p><b>Aiken</b> cannot be evaluated by this tool: pluc rejects its artifact with
+"cannot force polymorphic builtin that already has arguments". The flat size is
+still comparable, because encoding is not evaluation.</p></div>
+</section>
+<section><div class="column"><h2>Notes</h2></div><div class="notes">
+<div class="note"><h4>Agreement is worth less than it looks</h4>
+<p>The four siblings share one backend, so they are not four independent
+implementations. A test vector they all pass is still mostly one lowering
+exercised four times.</p></div>
+<div class="note"><h4>The ledger types are not the author's</h4>
+<p>ScriptContext, Spending, PubKeyHash and the rest are fixed by the Plutus
+version. VestingDatum is the opposite: the datum's shape was chosen by whoever
+locked the UTxO, so the source states it, and the narrowing is a claim about
+untyped Data checked at run time.</p></div>
+<div class="note"><h4>A name that resolves to nothing is an error</h4>
+<p>Narrowing opens fields directly into scope, which makes bare names common.
+So an unresolved name is never quietly read as a literal — a rule added after
+a compiler bug baked a case-folded key into an artifact.</p></div>
+<div class="note"><h4>$ does not open scope in k, or here</h4>
+<p>Stock <code>$</code> returns a value. Names enter k/q scope by assignment
+(<code>a:1</code>) or, in q only, inside a select. Karda does the same:
+<code>s: Spending $ ctx`script</code>, then <code>s`datum</code>. Pascal
+<code>with</code> stays in PasCard.</p></div>
+</div></section>
+<footer>Sources as written · vesting flat sizes measured with pluc 0.1.0 · CABOL · 2026-08-21</footer>
+</div>
+<script>
+(function () {
+  var root = document.querySelector("[data-pair]");
+  if (!root) return;
+  var cTabs = Array.prototype.slice.call(root.querySelectorAll('[data-axis="contract"] [role="tab"]'));
+  var lTabs = Array.prototype.slice.call(root.querySelectorAll('[data-axis="language"] [role="tab"]'));
+  var panels = Array.prototype.slice.call(root.querySelectorAll("[data-panel]"));
+  var policy = document.getElementById("policy-blurb");
+  var policies = {};
+  cTabs.forEach(function (t) { policies[t.getAttribute("data-key")] = t.getAttribute("data-policy"); });
+  var contract = cTabs[0].getAttribute("data-key");
+  var language = lTabs[0].getAttribute("data-key");
+
+  function mark(tabs, key) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("data-key") === key;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+    });
+  }
+  function show() {
+    mark(cTabs, contract);
+    mark(lTabs, language);
+    if (policy) policy.textContent = policies[contract] || "";
+    panels.forEach(function (p) {
+      p.hidden = !(p.getAttribute("data-contract") === contract &&
+                   p.getAttribute("data-language") === language);
+    });
+  }
+  function bind(tabs, which) {
+    tabs.forEach(function (t, i) {
+      t.addEventListener("click", function () {
+        if (which === "c") contract = t.getAttribute("data-key");
+        else language = t.getAttribute("data-key");
+        show();
+      });
+      t.addEventListener("keydown", function (e) {
+        var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        var n = (i + d + tabs.length) % tabs.length;
+        tabs[n].focus();
+        tabs[n].click();
+      });
+    });
+  }
+  bind(cTabs, "c");
+  bind(lTabs, "l");
+  show();
+})();
+</script>
+</body></html>

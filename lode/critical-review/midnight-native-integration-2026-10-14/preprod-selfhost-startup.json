@@ -1,0 +1,343 @@
+{
+  "checks": {
+    "composeSchema": "PASS",
+    "focusedPythonTests": {
+      "command": "python3 -m unittest scripts.test.test_preprod_cardano scripts.test.test_preprod_stack -v",
+      "passed": 9
+    },
+    "graphqlHttpGenesis": "PASS",
+    "graphqlWebSocketAcknowledgement": "PASS",
+    "midnightNodeHttp": "PASS",
+    "midnightNodeWebSocketGenesis": "PASS",
+    "postgresAuthenticatedTcpCorrectPassword": "PASS",
+    "postgresRestartDatabasesRetained": [
+      "cexplorer",
+      "midnight_indexer"
+    ],
+    "postgresTcpWrongPassword": "REJECT_exit_2",
+    "repeatPreparationWithoutSecretRotation": "PASS"
+  },
+  "dataLocation": "~/.local/share/cabol-midnight-preprod",
+  "dockerDesktopMemoryMiB": 16384,
+  "memoryChangeBackupKeptPrivately": true,
+  "observedAtUtc": "2026-10-14T11:34:35.131414+00:00",
+  "observedContainers": [
+    {
+      "exitCode": 0,
+      "imageId": "sha256:eeaf8e3c5b6bb4a6eb53daa3d15c66e68e751014890fb76f42f3c021da7cebf5",
+      "name": "cabol-preprod-node",
+      "oomKilled": false,
+      "restartCount": 0,
+      "state": "running"
+    },
+    {
+      "exitCode": 0,
+      "imageId": "sha256:d3e567e800a4912fc4f99d76b745133abb84d85d378d2fb7d7d118a56e2c815a",
+      "name": "cabol-preprod-nats",
+      "oomKilled": false,
+      "restartCount": 0,
+      "state": "running"
+    },
+    {
+      "exitCode": 0,
+      "imageId": "sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24",
+      "name": "cabol-preprod-postgres",
+      "oomKilled": false,
+      "restartCount": 0,
+      "state": "running"
+    },
+    {
+      "exitCode": 0,
+      "imageId": "sha256:48bc757bc57e4a81671201f0c626a3297a3b8819b5d48c4e53bcaa2d80f3e662",
+      "name": "cabol-preprod-wallet-indexer",
+      "oomKilled": false,
+      "restartCount": 2,
+      "state": "running"
+    },
+    {
+      "exitCode": 0,
+      "imageId": "sha256:eaf0eeeaeb3733f474e602ead0e02b68e23004a826953a5e7c976a226da9acff",
+      "name": "cabol-preprod-indexer-api",
+      "oomKilled": false,
+      "restartCount": 2,
+      "state": "running"
+    },
+    {
+      "exitCode": 0,
+      "imageId": "sha256:1421fc5a2e80a093ccf64e4f4f704beb8ad43cb934915cd65136fbfd3d167e00",
+      "name": "cabol-preprod-cardano-db-sync",
+      "oomKilled": false,
+      "restartCount": 0,
+      "state": "running"
+    },
+    {
+      "exitCode": 0,
+      "imageId": "sha256:2b61161177dee38e43ef2ff04211bd33cf9900f5c8652c360318ae116dcb067c",
+      "name": "cabol-preprod-chain-indexer",
+      "oomKilled": false,
+      "restartCount": 1,
+      "state": "running"
+    },
+    {
+      "exitCode": 0,
+      "imageId": "sha256:c526d01a6d5c866a05109f0e79cca6a4c0e90fd359f846cc983a788f320bf570",
+      "name": "cabol-preprod-cardano-node",
+      "oomKilled": false,
+      "restartCount": 0,
+      "state": "running"
+    }
+  ],
+  "observedStatus": {
+    "cardano": {
+      "block": 68782,
+      "epoch": 7,
+      "era": "Alonzo",
+      "hash": "6918b19d207189dce22d1ff60836262fcc410ec3604c365a0bdb10d5bc38148c",
+      "slot": 1460081,
+      "slotInEpoch": 77681,
+      "slotsToEpochEnd": 354319,
+      "syncProgress": "2.25"
+    },
+    "containers": [
+      {
+        "name": "cabol-preprod-node",
+        "state": "running",
+        "status": "Up 4 minutes"
+      },
+      {
+        "name": "cabol-preprod-nats",
+        "state": "running",
+        "status": "Up 7 minutes"
+      },
+      {
+        "name": "cabol-preprod-postgres",
+        "state": "running",
+        "status": "Up 9 minutes (healthy)"
+      },
+      {
+        "name": "cabol-preprod-wallet-indexer",
+        "state": "running",
+        "status": "Up 7 minutes"
+      },
+      {
+        "name": "cabol-preprod-indexer-api",
+        "state": "running",
+        "status": "Up 7 minutes"
+      },
+      {
+        "name": "cabol-preprod-cardano-db-sync",
+        "state": "running",
+        "status": "Up 9 minutes"
+      },
+      {
+        "name": "cabol-preprod-chain-indexer",
+        "state": "running",
+        "status": "Up 4 minutes"
+      },
+      {
+        "name": "cabol-preprod-cardano-node",
+        "state": "running",
+        "status": "Up 19 minutes (healthy)"
+      }
+    ],
+    "dbSync": {
+      "block_no": 68808,
+      "slot_no": 1460527,
+      "time": "2022-07-06T21:42:07"
+    },
+    "dbSyncTipAgeSeconds": 134833947.977438,
+    "deploymentQualified": false,
+    "expectedGenesis": "0xdf831b09a8baa92badf47762ce5ac439b7e47e3ed3d39600cfdd44fad552361b",
+    "genesisMatched": true,
+    "indexer": {
+      "data": {
+        "block": {
+          "hash": "df831b09a8baa92badf47762ce5ac439b7e47e3ed3d39600cfdd44fad552361b",
+          "height": 0
+        }
+      }
+    },
+    "indexerAtNodeBest": true,
+    "indexerWebSocket": {
+      "protocol": "graphql-transport-ws",
+      "state": "acknowledged"
+    },
+    "mainchainCaughtUp": false,
+    "network": "preprod",
+    "node": {
+      "chain_getBlockHash": "0xdf831b09a8baa92badf47762ce5ac439b7e47e3ed3d39600cfdd44fad552361b",
+      "chain_getBlockHash_best": "0xdf831b09a8baa92badf47762ce5ac439b7e47e3ed3d39600cfdd44fad552361b",
+      "chain_getHeader": {
+        "digest": {
+          "logs": [
+            "0x044d4e535610f0550000"
+          ]
+        },
+        "extrinsicsRoot": "0x95d634559031c845aa0def324151757cf9c52bf32747164d84e612901f4c474b",
+        "number": "0x0",
+        "parentHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "stateRoot": "0xf65155ad0b8861db6d0398d84bb6943b75fe7ea37b9db6cf428410f84846d0e9"
+      },
+      "state_getRuntimeVersion": {
+        "apis": [
+          [
+            "0xf78b278be53f454c",
+            2
+          ],
+          [
+            "0x279a32908e96410d",
+            1
+          ],
+          [
+            "0xbc9d89904f5b923f",
+            1
+          ],
+          [
+            "0xdd718d5cc53262d4",
+            1
+          ],
+          [
+            "0xa897625b130086bd",
+            1
+          ],
+          [
+            "0xfbc577b9d747efd6",
+            1
+          ],
+          [
+            "0xdf6acb689907609b",
+            5
+          ],
+          [
+            "0x49eaaf1b548a0cb0",
+            5
+          ],
+          [
+            "0x393b2599ea57bca2",
+            1
+          ],
+          [
+            "0xa0c89371ec56244c",
+            1
+          ],
+          [
+            "0xab3c0572291feb8b",
+            1
+          ],
+          [
+            "0x2a5e924655399e60",
+            1
+          ],
+          [
+            "0x37e397fc7c91f5e4",
+            2
+          ],
+          [
+            "0xc3c222f40af6f42b",
+            1
+          ],
+          [
+            "0x22a0eaa81c05f0d3",
+            1
+          ],
+          [
+            "0x0093e736d7484c30",
+            1
+          ],
+          [
+            "0xd9bc84ac3bfb8a0c",
+            1
+          ],
+          [
+            "0xd2bc9897eed08f15",
+            3
+          ],
+          [
+            "0x40fe3ad401f8959a",
+            6
+          ],
+          [
+            "0xed99c5acb25eedf5",
+            3
+          ],
+          [
+            "0xc7805fd5ec973a86",
+            1
+          ],
+          [
+            "0x19dba14093498f16",
+            2
+          ],
+          [
+            "0x7d699da8a672e867",
+            5
+          ],
+          [
+            "0x91d5df18b0d2cf58",
+            2
+          ]
+        ],
+        "authoringVersion": 1,
+        "implName": "midnight",
+        "implVersion": 0,
+        "specName": "midnight",
+        "specVersion": 22000,
+        "stateVersion": 1,
+        "systemVersion": 1,
+        "transactionVersion": 2
+      },
+      "system_chain": "Midnight Preprod",
+      "system_health": {
+        "isSyncing": false,
+        "peers": 0,
+        "shouldHavePeers": true
+      },
+      "system_syncState": {
+        "currentBlock": 0,
+        "highestBlock": 0,
+        "startingBlock": 0
+      }
+    },
+    "observedEpochSeconds": 1791977674,
+    "providerReady": false,
+    "walletReady": "not-tested"
+  },
+  "persistentServicesLeftRunning": true,
+  "pins": {
+    "chainSpecSha256": "fe96d5070ab4b624f114087482a373c3c210310449c1253bcc0261822f941560",
+    "expectedGenesis": "0xdf831b09a8baa92badf47762ce5ac439b7e47e3ed3d39600cfdd44fad552361b",
+    "images": {
+      "cardano-db-sync": "ghcr.io/intersectmbo/cardano-db-sync@sha256:1421fc5a2e80a093ccf64e4f4f704beb8ad43cb934915cd65136fbfd3d167e00",
+      "cardano-node": "ghcr.io/intersectmbo/cardano-node@sha256:c526d01a6d5c866a05109f0e79cca6a4c0e90fd359f846cc983a788f320bf570",
+      "chain-indexer": "midnightntwrk/chain-indexer@sha256:2b61161177dee38e43ef2ff04211bd33cf9900f5c8652c360318ae116dcb067c",
+      "indexer-api": "midnightntwrk/indexer-api@sha256:eaf0eeeaeb3733f474e602ead0e02b68e23004a826953a5e7c976a226da9acff",
+      "nats": "registry-1.docker.io/library/nats@sha256:d3e567e800a4912fc4f99d76b745133abb84d85d378d2fb7d7d118a56e2c815a",
+      "node": "midnightntwrk/midnight-node@sha256:eeaf8e3c5b6bb4a6eb53daa3d15c66e68e751014890fb76f42f3c021da7cebf5",
+      "postgres": "registry-1.docker.io/library/postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24",
+      "wallet-indexer": "midnightntwrk/wallet-indexer@sha256:48bc757bc57e4a81671201f0c626a3297a3b8819b5d48c4e53bcaa2d80f3e662"
+    },
+    "indexer": "4.3.800-rc.1",
+    "indexerReleaseClass": "security-release-candidate",
+    "network": "preprod",
+    "node": "1.0.400"
+  },
+  "purpose": "Persistent public Preprod infrastructure startup; not catch-up/wallet/deployment qualification",
+  "qualification": {
+    "deploymentQualified": false,
+    "providerReady": false,
+    "walletReady": false
+  },
+  "schemaVersion": 1,
+  "sourceCommit": "45757df205a235b558c7a9ac319e9f3c59d57a3d",
+  "startupRepairs": [
+    "NATS scratch image has no shell; use original server binary with private authentication config",
+    "PostgreSQL initial bind-root ownership failure skipped application initialization; cluster backed up, repaired in place and moved intact into PGDATA subdirectory",
+    "Require SCRAM for TCP including localhost; healthcheck executes real authenticated database query",
+    "Compose shell dollars preserved",
+    "RPC forwarded host rejected until CORS all; RPC stays Safe and loopback-published",
+    "Strict hash comparison accounts for RPC 0x prefix and bare indexer hex"
+  ],
+  "transactionsSubmitted": false,
+  "walletMounted": false,
+  "walletSyncAttempted": false
+}

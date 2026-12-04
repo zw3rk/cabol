@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CABOL family — the 102 route residuals, class by class</title>
+<style>
+:root { --ink:#1a2233; --mut:#5b6577; --line:#dfe3ea; --acc:#0d5c63; --err:#b3261e; --bg:#f7f8fa; --card:#fff; }
+* { box-sizing:border-box }
+body { margin:0; font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); }
+header { background:linear-gradient(135deg,#0d3b3e,#0d5c63 55%,#117a82); color:#fff; padding:40px clamp(20px,6vw,72px); }
+header h1 { margin:0 0 6px; font-size:clamp(22px,3.4vw,34px); line-height:1.2 }
+header p { margin:4px 0; max-width:74ch; color:#dff2f3 }
+header .meta { margin-top:14px; font-size:13px; color:#bfe4e6 }
+main { padding:28px clamp(16px,5vw,64px) 64px; max-width:1180px; margin:0 auto }
+h2 { font-size:22px; margin:38px 0 12px; border-bottom:2px solid var(--acc); padding-bottom:6px }
+h2 .count, h3 .count { float:right; font-size:13px; font-weight:600; color:#fff; background:var(--acc); border-radius:999px; padding:2px 10px; margin-top:4px }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:18px; margin:18px 0 }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px }
+.stat b { font-size:26px; display:block; color:var(--acc) }
+.stat span { color:var(--mut); font-size:13px }
+.bar-row { display:flex; align-items:center; gap:10px; margin:7px 0 }
+.bar-lang { width:76px; font-weight:600; font-size:14px }
+.bar-track { flex:1; background:#e8ecf1; border-radius:6px; height:16px; overflow:hidden }
+.bar-fill { height:100%; background:linear-gradient(90deg,#117a82,#0d5c63) }
+.bar-n { width:30px; text-align:right; font-variant-numeric:tabular-nums; font-weight:600 }
+table { border-collapse:collapse; width:100%; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; font-size:14px }
+th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top }
+th { background:#eef3f5; font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--mut) }
+td.n { text-align:right; font-variant-numeric:tabular-nums; font-weight:700 }
+.class-card { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--acc); border-radius:10px; padding:16px 18px; margin:16px 0 }
+.class-card h3 { margin:0 0 8px; font-size:16.5px }
+.lane { font-size:14px; color:var(--mut); background:#f0f5f6; border-radius:8px; padding:8px 12px }
+details.row { margin:10px 0; border:1px solid var(--line); border-radius:8px; background:#fbfcfd }
+details.row summary { cursor:pointer; padding:8px 12px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13.5px }
+details.row[open] summary { border-bottom:1px solid var(--line) }
+.diag, .path { margin:8px 12px; font-size:13px; word-break:break-all }
+.what { margin:10px 12px 2px; font-size:14px; background:#f2f7f4; border-radius:8px; padding:8px 12px }
+.diag code { background:#fdecec; color:var(--err); padding:1px 5px; border-radius:4px }
+.trunc { color:var(--err); font-size:12px }
+figure { margin:8px 12px 12px }
+pre { background:#101828; color:#dbe4f0; border-radius:8px; padding:12px 14px; overflow-x:auto; font-size:12.8px; line-height:1.5 }
+pre code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre }
+.ln { color:#5d6b85; user-select:none }
+.errline { background:#4d1d1b; color:#ffd9d6; border-left:3px solid var(--err); padding-left:6px; margin-left:-9px }
+.phase-chip { display:inline-block; color:#fff; font-size:13px; font-weight:600; border-radius:999px; padding:5px 14px; margin:4px 8px 4px 0 }
+.phase-badge { display:inline-block; color:#fff; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; border-radius:6px; padding:2px 9px; vertical-align:2px }
+.phase-mini { display:inline-block; color:#fff; font-size:11px; font-weight:600; border-radius:5px; padding:1px 7px }
+.why { font-size:14.5px; background:#fdf6ec; border:1px solid #ecd9b8; border-radius:8px; padding:10px 14px; margin:10px 0 }
+.accepted { margin:10px 0 6px; border:1px solid #bfe0d4; border-radius:10px; overflow:hidden }
+.acc-head { background:#e8f5ef; color:#0b4b3f; font-weight:700; font-size:13.5px; padding:7px 12px }
+.acc-head .phasetag { float:right; font-weight:600; font-size:11.5px; color:#0b4b3f; opacity:.75; text-transform:uppercase; letter-spacing:.04em }
+pre.acc { background:#f4faf7; color:#123a31; margin:0; border-radius:0; font-size:13px }
+.acc-note { font-size:13px; color:var(--mut); margin:0; padding:7px 12px; background:#fbfefc; border-top:1px solid #d9eee5 }
+.rownote { margin:8px 12px; font-size:13.5px; background:#fff8f0; border:1px solid #ecdcc8; border-radius:8px; padding:8px 12px }
+.rownote code { background:#fdecec; color:var(--err); padding:1px 5px; border-radius:4px }
+figcaption { color:var(--mut); font-size:12px; margin-top:4px }
+.nosrc { margin:8px 12px; color:var(--err) }
+section.open { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 22px }
+section.open ul { padding-left:20px } section.open li { margin:6px 0 }
+footer { color:var(--mut); font-size:13px; padding:22px clamp(16px,5vw,64px); border-top:1px solid var(--line) }
+code.inline { background:#eef1f5; padding:1px 5px; border-radius:4px; font-size:.92em }
+</style></head><body>
+<header>
+<h1>The 102 route residuals — every class, every row, with source</h1>
+<p>After the GAP-CLOSURE 2026-10-03 campaign closed (2026-10-05, HEAD dc16389fb), 516 of the 618
+accepted-pending-route corpus artifacts flipped to <code class="inline">accepted</code> on the shipped base
+routes. The remaining <strong>102</strong> are honest capability gaps: each still route-rejects, each carries
+a recorded first-error class, and each is a work item in the
+<code class="inline">RESIDUAL-CLOSURE-2026-10-05</code> continuation goal (R1 lanes K1–P1).</p>
+<p class="meta">Generated 2026-10-05 · classes from the coverage ledger's QR notes ·
+diagnostics re-derived live at close HEAD by the durable sweep (no truncation; 71/102 rows carry a
+source span) · error semantics verified against source, file:line cited per class</p>
+</header>
+<main>
+<div class="grid">
+<div class="stat"><b>102</b><span>residual artifacts across 5 languages (13.2% of the 770-row corpus)</span></div>
+<div class="stat"><b>516</b><span>flipped to accepted by the Q-R route landing</span></div>
+<div class="stat"><b>13</b><span>distinct first-error classes after live re-derivation</span></div>
+<div class="stat"><b>71</b><span>rows with a located failing line (highlighted below)</span></div>
+<div class="stat"><b>1</b><span>internal crash — uncaught int_of_string (defect class, see CABOL section)</span></div>
+</div>
+<h2>Where they refuse — pipeline phase per class</h2>
+<p style="color:var(--mut);font-size:14px">Every residual is a <em>correct, located refusal</em> except one
+(the CABOL literal crash). The phase tells you which stage of the pipeline refuses — and therefore where the
+fix lives: parser-phase rows are mostly corpus re-expression into sanctioned spellings, checker-phase rows are
+missing declarations or mode fixes, lowering rows are genuinely missing features.</p>
+<span class="phase-chip" style="background:#7c4a03">parser · 45</span> <span class="phase-chip" style="background:#0d5c63">checker (semantic) · 42</span> <span class="phase-chip" style="background:#3547a0">lowering · 14</span> <span class="phase-chip" style="background:#8b1d1d">compiler defect · 1</span>
+<h2>Distribution by language</h2>
+<div class="bar-row"><span class="bar-lang">Karda</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-n">53</span></div><div class="bar-row"><span class="bar-lang">CardaLog</span><div class="bar-track"><div class="bar-fill" style="width:38%"></div></div><span class="bar-n">20</span></div><div class="bar-row"><span class="bar-lang">CABOL</span><div class="bar-track"><div class="bar-fill" style="width:45%"></div></div><span class="bar-n">24</span></div><div class="bar-row"><span class="bar-lang">AdaBasic</span><div class="bar-track"><div class="bar-fill" style="width:6%"></div></div><span class="bar-n">3</span></div><div class="bar-row"><span class="bar-lang">PasCard</span><div class="bar-track"><div class="bar-fill" style="width:4%"></div></div><span class="bar-n">2</span></div>
+<h2>Class index (with continuation-goal lane)</h2>
+<table><thead><tr><th>Language</th><th>Class</th><th>Phase</th><th>Rows</th><th>Lane</th></tr></thead>
+<tbody><tr><td>Karda</td><td><code>KARD-E2832</code></td><td><span class="phase-mini" style="background:#0d5c63">checker (semantic)</span></td><td class="n">17</td><td>R1 / K1</td></tr><tr><td>Karda</td><td><code>KARD-E-VECTOREMPTY</code></td><td><span class="phase-mini" style="background:#3547a0">lowering</span></td><td class="n">14</td><td>R1 / K2</td></tr><tr><td>Karda</td><td><code>KARD-E2830</code></td><td><span class="phase-mini" style="background:#0d5c63">checker (semantic)</span></td><td class="n">13</td><td>R1 / K3</td></tr><tr><td>Karda</td><td><code>KARD-E2826</code></td><td><span class="phase-mini" style="background:#0d5c63">checker (semantic)</span></td><td class="n">9</td><td>R1 / K4</td></tr><tr><td>CardaLog</td><td><code>CLOG-LC2-E-PARSE</code></td><td><span class="phase-mini" style="background:#7c4a03">parser</span></td><td class="n">14</td><td>R1 / L1</td></tr><tr><td>CardaLog</td><td><code>CLG-11</code></td><td><span class="phase-mini" style="background:#7c4a03">parser</span></td><td class="n">4</td><td>R1 / L2a</td></tr><tr><td>CardaLog</td><td><code>CLOG-E3009</code></td><td><span class="phase-mini" style="background:#0d5c63">checker (semantic)</span></td><td class="n">2</td><td>R1 / L2b</td></tr><tr><td>CABOL</td><td><code>CABOL-SYNTAX-ERROR</code></td><td><span class="phase-mini" style="background:#7c4a03">parser</span></td><td class="n">13</td><td>R1 / C1</td></tr><tr><td>CABOL</td><td><code>CABOL-PARSE-041</code></td><td><span class="phase-mini" style="background:#7c4a03">parser</span></td><td class="n">10</td><td>R1 / C2</td></tr><tr><td>CABOL</td><td><code>CABOL-CRASH-INT-OF-STRING</code></td><td><span class="phase-mini" style="background:#8b1d1d">compiler defect</span></td><td class="n">1</td><td>R1 stage 0 (defect)</td></tr><tr><td>AdaBasic</td><td><code>ABAS-E2101</code></td><td><span class="phase-mini" style="background:#7c4a03">parser</span></td><td class="n">3</td><td>R1 / A1</td></tr><tr><td>PasCard</td><td><code>PASC-P5-E010</code></td><td><span class="phase-mini" style="background:#0d5c63">checker (semantic)</span></td><td class="n">1</td><td>R1 / P1</td></tr><tr><td>PasCard</td><td><code>PASC-E2001</code></td><td><span class="phase-mini" style="background:#7c4a03">parser</span></td><td class="n">1</td><td>R1 / P1</td></tr></tbody></table>
+<section id="karda"><h2>Karda <span class="count">53 residuals</span></h2><div class="class-card"><h3><code>KARD-E2832</code> <span class="phase-badge" style="background:#0d5c63">checker (semantic) phase</span> <span class="count">17 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> The locked karda module form is a closed four-part shape (KRD-03): imports, a policy lambda, exactly one purpose combinator, and an explicit exportValidator registration. The checker validates the whole module's shape before lowering anything and refuses at the module span when a part is absent — shipping a partial form would be surface without semantics, which KRD-17 prohibits.</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">checker (semantic)</span></div><pre class="acc">imports:`PlutusV3`VestingDatumV1;
+claimLogic:{[tx;datum]
+  require[&quot;unauthorized&quot;;(datum`beneficiary) in tx`signatories];
+  require[&quot;too early&quot;;tx[`validity;`from]&gt;=datum`deadline];
+  1b
+ };
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  claimLogic
+ ];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</pre><p class="acc-note">The locked fixture's own shape (KRD-22) — route-verified: check/compile/plan/audit-normalize all accept it.</p></div><details class="row"><summary>CU-052-cip-113-programmable-tokens-core · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.karda</p><figure><pre><code><span class="line"><span class="ln">  86</span>  / TokenExists(idx) in the source&#x27;s own equality, so filtering it out first
+</span><span class="line"><span class="ln">  87</span>  / cannot change the verdict). The any is spelled in the threshold-count
+</span><span class="line"><span class="ln">  88</span>  / reduction idiom (KRD-08), which matches the source on the empty edge:
+</span><span class="line"><span class="ln">  89</span>  / list.any over an empty proof list is False, and an empty index list
+</span><span class="line"><span class="ln">  90</span>  / counts zero.
+</span><span class="line"><span class="ln">  91</span>  
+</span><span class="line"><span class="ln">  92</span>  transferScopeCovers:{[proofNodeIndices;ownRegistryNodeIdx]
+</span><span class="line"><span class="ln">  93</span>    coveredCount:+/ownRegistryNodeIdx=proofNodeIndices;
+</span><span class="line"><span class="ln">  94</span>    coveredCount&gt;=1
+</span><span class="line"><span class="ln">  95</span>   };
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-060-pyth-crosschain-cardano-components · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.karda</p><figure><pre><code><span class="line"><span class="ln"> 163</span>  / Net acceptance relation: no entry is registered, so the artifact
+</span><span class="line"><span class="ln"> 164</span>  / deploys nothing -- it accepts nothing and rejects nothing.
+</span><span class="line"><span class="ln"> 165</span>  / Against the source the relation is neither weaker nor stronger as
+</span><span class="line"><span class="ln"> 166</span>  / a policy: the source defines no spending endpoint (its checks
+</span><span class="line"><span class="ln"> 167</span>  / live in a certifying and a rewarding endpoint, which no locked
+</span><span class="line"><span class="ln"> 168</span>  / combinator can state), every decision leg with policy content
+</span><span class="line"><span class="ln"> 169</span>  / that the surface can spell is rendered above, and the omissions
+</span><span class="line"><span class="ln"> 170</span>  / are ledger views, constructor inspection, binary message parsing,
+</span><span class="line"><span class="ln"> 171</span>  / and signature-verification machinery -- never a weaker surrogate
+</span><span class="line"><span class="ln"> 172</span>  / that would accept a transaction the source rejects.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-083-withdraw-zero-stake-validator · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.karda</p><figure><pre><code><span class="line"><span class="ln"> 123</span>  / checks live only inside user validators built on this library, and
+</span><span class="line"><span class="ln"> 124</span>  / no surrogate predicate replaces the fetch protocol or the
+</span><span class="line"><span class="ln"> 125</span>  / callbacks; the omission is of library machinery (redeemer-list and
+</span><span class="line"><span class="ln"> 126</span>  / withdrawals-list traversal, positional indexing under expect, pair
+</span><span class="line"><span class="ln"> 127</span>  / projection, purpose construction and inspection, credential
+</span><span class="line"><span class="ln"> 128</span>  / wrapping, function-valued parameters), not of an expressible
+</span><span class="line"><span class="ln"> 129</span>  / policy leg. Locked-form artifact: accepted-pending-route per A6
+</span><span class="line"><span class="ln"> 130</span>  / (the locked fixture itself fails the campaign-base check route;
+</span><span class="line"><span class="ln"> 131</span>  / style-guide verification note 2026-09-22); the controller verifies
+</span><span class="line"><span class="ln"> 132</span>  / the route at the integration gate.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-084-transaction-level-minting · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda</p><figure><pre><code><span class="line"><span class="ln">  52</span>  / (the values of its Dict&lt;AssetName, Int&gt;): burnt quantities are
+</span><span class="line"><span class="ln">  53</span>  / negative, and a token map holds no zero-quantity entries, so
+</span><span class="line"><span class="ln">  54</span>  / non-empty is exactly &quot;at least one non-zero quantity&quot; -- counted
+</span><span class="line"><span class="ln">  55</span>  / with the threshold reduction idiom, where an empty token set counts
+</span><span class="line"><span class="ln">  56</span>  / zero and rejects.
+</span><span class="line"><span class="ln">  57</span>  validateMintMinimal:{[amounts]
+</span><span class="line"><span class="ln">  58</span>    movedCount:+/0&lt;&gt;amounts;
+</span><span class="line"><span class="ln">  59</span>    mintedOrBurnt:movedCount&gt;=1;
+</span><span class="line"><span class="ln">  60</span>    mintedOrBurnt
+</span><span class="line"><span class="ln">  61</span>   };
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-085-merkleized-validator · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.karda</p><figure><pre><code><span class="line"><span class="ln"> 122</span>  
+</span><span class="line"><span class="ln"> 123</span>  / Net acceptance relation: no entry is registered, so the artifact
+</span><span class="line"><span class="ln"> 124</span>  / admits nothing on-chain -- it accepts nothing and rejects nothing.
+</span><span class="line"><span class="ln"> 125</span>  / Against the source the relation is neither weaker nor stronger as
+</span><span class="line"><span class="ln"> 126</span>  / a policy: the source defines no endpoint of its own, its checks
+</span><span class="line"><span class="ln"> 127</span>  / live only inside user validators built on this library, and no
+</span><span class="line"><span class="ln"> 128</span>  / surrogate predicate replaces the fetch protocol or the callbacks;
+</span><span class="line"><span class="ln"> 129</span>  / the omission is of library machinery (redeemer-list traversal,
+</span><span class="line"><span class="ln"> 130</span>  / purpose inspection, generics, function-valued parameters, Data
+</span><span class="line"><span class="ln"> 131</span>  / coercion under expect), not of an expressible policy leg.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-087-utxo-indexer · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.karda</p><figure><pre><code><span class="line"><span class="ln"> 124</span>  / Net acceptance relation: no entry is registered, so the artifact
+</span><span class="line"><span class="ln"> 125</span>  / admits nothing on-chain -- it accepts nothing and rejects nothing.
+</span><span class="line"><span class="ln"> 126</span>  / Against the source module (library functions, no validator of its
+</span><span class="line"><span class="ln"> 127</span>  / own) the relation is neither weaker nor stronger as a policy: the
+</span><span class="line"><span class="ln"> 128</span>  / source&#x27;s checks live only inside consumer validators built on
+</span><span class="line"><span class="ln"> 129</span>  / these helpers, both expressible conjunct-chains are rendered
+</span><span class="line"><span class="ln"> 130</span>  / rather than dropped, and the omissions are library machinery (the
+</span><span class="line"><span class="ln"> 131</span>  / fold walk, the callbacks, the ledger and redeemer views, the
+</span><span class="line"><span class="ln"> 132</span>  / expect and fail effects), not expressible policy legs replaced by
+</span><span class="line"><span class="ln"> 133</span>  / a weaker surrogate.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-088-linked-list · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.karda</p><figure><pre><code><span class="line"><span class="ln"> 272</span>  / scripts and minting policies built on these helpers, every
+</span><span class="line"><span class="ln"> 273</span>  / decision leg with policy content that the locked surface can
+</span><span class="line"><span class="ln"> 274</span>  / spell is rendered above rather than dropped, and the omissions
+</span><span class="line"><span class="ln"> 275</span>  / are library machinery and inexpressible legs (the input-list
+</span><span class="line"><span class="ln"> 276</span>  / scanners, raw Value decoding, exact mint/burn quantities in an
+</span><span class="line"><span class="ln"> 277</span>  / internal helper, generic datums and constructor dispatch, Option
+</span><span class="line"><span class="ln"> 278</span>  / naming and terminality, byte-array take/drop namespace
+</span><span class="line"><span class="ln"> 279</span>  / membership, Option-bound key ordering, callbacks) -- never a
+</span><span class="line"><span class="ln"> 280</span>  / weaker surrogate that accepts a transition the source would
+</span><span class="line"><span class="ln"> 281</span>  / reject.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-089-validity-range-handling · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.karda</p><figure><pre><code><span class="line"><span class="ln">  72</span>  / closedRangeValid: the source&#x27;s lower &gt;= upper InvalidRange
+</span><span class="line"><span class="ln">  73</span>  / re-check as a Boolean projection. Arguments are the resolved
+</span><span class="line"><span class="ln">  74</span>  / inclusive lower and upper bounds; 1b means the range classifies
+</span><span class="line"><span class="ln">  75</span>  / as ClosedRange, 0b means InvalidRange (equal bounds included).
+</span><span class="line"><span class="ln">  76</span>  / The other four NormalizedTimeRange classes have no Boolean
+</span><span class="line"><span class="ln">  77</span>  / projection here.
+</span><span class="line"><span class="ln">  78</span>  closedRangeValid:{[lower;upper]
+</span><span class="line"><span class="ln">  79</span>    ordered:lower&lt;upper;
+</span><span class="line"><span class="ln">  80</span>    ordered
+</span><span class="line"><span class="ln">  81</span>   };
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-115-teddyswap-uada · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.karda</p><figure><pre><code><span class="line"><span class="ln"> 199</span>  / spend, and reward transactions satisfying the supply invariant and
+</span><span class="line"><span class="ln"> 200</span>  / the fee rules above, and this artifact authorizes no transaction;
+</span><span class="line"><span class="ln"> 201</span>  / the three kernels are contract records, not entries, and the
+</span><span class="line"><span class="ln"> 202</span>  / source&#x27;s else-reject for every other combination (lines 214-215)
+</span><span class="line"><span class="ln"> 203</span>  / is subsumed by the same absence. Locked-form artifact:
+</span><span class="line"><span class="ln"> 204</span>  / accepted-pending-route per A6 (the locked fixture itself fails the
+</span><span class="line"><span class="ln"> 205</span>  / campaign-base check route; style-guide verification note
+</span><span class="line"><span class="ln"> 206</span>  / 2026-09-22); this lane ran no route check (the work order forbids
+</span><span class="line"><span class="ln"> 207</span>  / running the compiler), and the controller verifies the route at
+</span><span class="line"><span class="ln"> 208</span>  / the integration gate.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-160-wsc-programmable-token-proof-of-concept · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.karda</p><figure><pre><code><span class="line"><span class="ln"> 236</span>  / machinery (withdrawal, input, output, reference-input, mint,
+</span><span class="line"><span class="ln"> 237</span>  / script-info, and value-map views; constructor dispatch; value
+</span><span class="line"><span class="ln"> 238</span>  / arithmetic; identity literals), not of an expressible policy leg
+</span><span class="line"><span class="ln"> 239</span>  / left silent.
+</span><span class="line"><span class="ln"> 240</span>  /
+</span><span class="line"><span class="ln"> 241</span>  / Locked-form artifact: accepted-pending-route per A6 (the locked
+</span><span class="line"><span class="ln"> 242</span>  / fixture itself fails the campaign-base check route; style-guide
+</span><span class="line"><span class="ln"> 243</span>  / verification note 2026-09-22); this lane ran no route check (the work
+</span><span class="line"><span class="ln"> 244</span>  / order forbids running the compiler), and the controller verifies the
+</span><span class="line"><span class="ln"> 245</span>  / route at the integration gate.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-161-plinth-plutarch-comparison-smart-tokens- · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.karda</p><figure><pre><code><span class="line"><span class="ln"> 315</span>  / nothing. Against the source the relation is neither weaker nor
+</span><span class="line"><span class="ln"> 316</span>  / stronger as a policy: the artifact states no endpoint at all, and
+</span><span class="line"><span class="ln"> 317</span>  / the source&#x27;s endpoints are rewarding validators no locked
+</span><span class="line"><span class="ln"> 318</span>  / combinator can state (KRD-15(2)), so there is no input class on
+</span><span class="line"><span class="ln"> 319</span>  / which both decide. Every decision leg with policy content the
+</span><span class="line"><span class="ln"> 320</span>  / surface can spell is rendered above, and the omissions are ledger
+</span><span class="line"><span class="ln"> 321</span>  / views, redeemer dispatch, recursion algebra, positional
+</span><span class="line"><span class="ln"> 322</span>  / traversals, constructor decoding, the scalar disjunction and the
+</span><span class="line"><span class="ln"> 323</span>  / length gate -- never a weaker surrogate that would accept a
+</span><span class="line"><span class="ln"> 324</span>  / transaction the source rejects.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-162-plinth-plutarch-comparison-guardrail-pro · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.karda</p><figure><pre><code><span class="line"><span class="ln"> 176</span>  / deploys nothing on-chain -- it accepts nothing and rejects
+</span><span class="line"><span class="ln"> 177</span>  / nothing. Against the source the relation is neither weaker nor
+</span><span class="line"><span class="ln"> 178</span>  / stronger as a policy: the artifact states no endpoint at all, and
+</span><span class="line"><span class="ln"> 179</span>  / the source&#x27;s sole endpoint is a proposing validator no locked
+</span><span class="line"><span class="ln"> 180</span>  / combinator can state (KRD-15(2)), so there is no input class on
+</span><span class="line"><span class="ln"> 181</span>  / which both decide. Every decision leg with policy content the
+</span><span class="line"><span class="ln"> 182</span>  / surface can spell is rendered above, and the omissions are ledger
+</span><span class="line"><span class="ln"> 183</span>  / views, constructor dispatch, data-map traversal, rational
+</span><span class="line"><span class="ln"> 184</span>  / cross-multiplication and recursion -- never a weaker surrogate
+</span><span class="line"><span class="ln"> 185</span>  / that would accept a transaction the source rejects.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-166-plinth-plutarch-comparison-certifying-vo · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.karda</p><figure><pre><code><span class="line"><span class="ln"> 165</span>  / deploys nothing on-chain -- it accepts nothing and rejects
+</span><span class="line"><span class="ln"> 166</span>  / nothing. Against the source the relation is neither weaker nor
+</span><span class="line"><span class="ln"> 167</span>  / stronger as a policy: the artifact states no endpoint at all, and
+</span><span class="line"><span class="ln"> 168</span>  / the source&#x27;s sole endpoint is a certifying validator no locked
+</span><span class="line"><span class="ln"> 169</span>  / combinator can state (KRD-15(2)), so there is no input class on
+</span><span class="line"><span class="ln"> 170</span>  / which both decide. Every decision leg with policy content the
+</span><span class="line"><span class="ln"> 171</span>  / surface can spell is rendered above, and the omissions are
+</span><span class="line"><span class="ln"> 172</span>  / script-info access, constructor dispatch, data-list traversal and
+</span><span class="line"><span class="ln"> 173</span>  / the constant accept/fall-through arms -- never a weaker surrogate
+</span><span class="line"><span class="ln"> 174</span>  / that would accept a transaction the source rejects.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-167-plinth-plutarch-comparison-voting-hot-co · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.karda</p><figure><pre><code><span class="line"><span class="ln"> 154</span>  / nothing. Against the source the relation is neither weaker nor
+</span><span class="line"><span class="ln"> 155</span>  / stronger as a policy: the artifact states no endpoint at all, and
+</span><span class="line"><span class="ln"> 156</span>  / the source&#x27;s sole endpoint is a voting validator no locked
+</span><span class="line"><span class="ln"> 157</span>  / combinator can state (KRD-15(2)), so there is no input class on
+</span><span class="line"><span class="ln"> 158</span>  / which both decide. Every decision leg with policy content the
+</span><span class="line"><span class="ln"> 159</span>  / surface can spell is rendered above (the exactly-one quantity
+</span><span class="line"><span class="ln"> 160</span>  / test), and the omissions are script-info access, the input-list
+</span><span class="line"><span class="ln"> 161</span>  / traversal, the TxInInfo/TxOut/value projections, the data-map
+</span><span class="line"><span class="ln"> 162</span>  / walk and the cs/tn equality carriers -- never a weaker surrogate
+</span><span class="line"><span class="ln"> 163</span>  / that would accept a transaction the source rejects.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-226-bifrost-bridge · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.karda</p><figure><pre><code><span class="line"><span class="ln"> 283</span>  / records, not entries, and the source&#x27;s else-reject for every other
+</span><span class="line"><span class="ln"> 284</span>  / combination (lines 210, 521-523) is subsumed by the same absence.
+</span><span class="line"><span class="ln"> 285</span>  / The kernels never accept a transaction the source would reject:
+</span><span class="line"><span class="ln"> 286</span>  / each restates one conjunct of the source&#x27;s own and-blocks over
+</span><span class="line"><span class="ln"> 287</span>  / operands the source derives under the recorded gaps. Locked-form
+</span><span class="line"><span class="ln"> 288</span>  / artifact: accepted-pending-route per A6 (the locked fixture itself
+</span><span class="line"><span class="ln"> 289</span>  / fails the campaign-base check route; style-guide verification note
+</span><span class="line"><span class="ln"> 290</span>  / 2026-09-22); this lane ran no route check (the work order forbids
+</span><span class="line"><span class="ln"> 291</span>  / running the compiler), and the controller verifies the route at
+</span><span class="line"><span class="ln"> 292</span>  / the integration gate.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-228-scalus-merkle-tree · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.karda</p><figure><pre><code><span class="line"><span class="ln"> 127</span>  / nothing. Against the source module (library functions, no
+</span><span class="line"><span class="ln"> 128</span>  / validator of its own) the relation is neither weaker nor
+</span><span class="line"><span class="ln"> 129</span>  / stronger as a policy: the source defines no endpoint of its
+</span><span class="line"><span class="ln"> 130</span>  / own, its check lives only inside consumer validators that call
+</span><span class="line"><span class="ln"> 131</span>  / verifyMembership, every decision leg with policy content that
+</span><span class="line"><span class="ln"> 132</span>  / the locked surface can spell is rendered above rather than
+</span><span class="line"><span class="ln"> 133</span>  / dropped, and the omissions are library machinery (hashing,
+</span><span class="line"><span class="ln"> 134</span>  / byte-string length/index/slice/append, modulo, branching,
+</span><span class="line"><span class="ln"> 135</span>  / recursion) -- never a weaker surrogate that accepts a membership
+</span><span class="line"><span class="ln"> 136</span>  / claim the source would reject.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details><details class="row"><summary>CU-229-scalus-merkle-patricia-forestry · line 1</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; — this artifact applies none</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.karda</p><figure><pre><code><span class="line"><span class="ln"> 206</span>  / own, its checks live only inside consumer validators that call
+</span><span class="line"><span class="ln"> 207</span>  / these operations, every decision leg with policy content that
+</span><span class="line"><span class="ln"> 208</span>  / the locked surface can spell is rendered above rather than
+</span><span class="line"><span class="ln"> 209</span>  / dropped, and the omissions are library machinery (blake2b_256
+</span><span class="line"><span class="ln"> 210</span>  / hashing, byte-string length/index/slice/append/cons, nibble
+</span><span class="line"><span class="ln"> 211</span>  / extraction with mod/quotient, the recursive proof walk,
+</span><span class="line"><span class="ln"> 212</span>  / constructor dispatch over the three ProofStep arms, the
+</span><span class="line"><span class="ln"> 213</span>  / FromData/ToData proof types, and the NullHash constants) --
+</span><span class="line"><span class="ln"> 214</span>  / never a weaker surrogate that accepts a trie transition the
+</span><span class="line"><span class="ln"> 215</span>  / source would reject.
+</span></code></pre><figcaption>module tail — the E2832 refusal spans the whole form; the message names the missing part</figcaption></figure></details></div><div class="class-card"><h3><code>KARD-E-VECTOREMPTY</code> <span class="phase-badge" style="background:#3547a0">lowering phase</span> <span class="count">14 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> List-shaped operands have no locked lowering: the membership/threshold walk starts but never materializes entries, so the vector ledger comes back empty — fail-closed (no wrong answer), but no sanctioned spelling exists for a raw list walk yet.</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">lowering</span></div><pre class="acc">require[&quot;unauthorized&quot;;(datum`beneficiary) in tx`signatories];
+/ membership over tx views is the sanctioned form; a list-left
+/ operand is only legal as the KRD-08 threshold vector, consumed
+/ by a fused +/ or &amp;/ reduction</pre><p class="acc-note">Raw list traversal is the R4 census class (194 bullets corpus-wide) — no accepted form until that lane lands.</p></div><details class="row"><summary>CU-001-cardano-foundation-template-anonymous-da · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-001-cardano-foundation-template-anonymous-da
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0001
+</span><span class="line"><span class="ln">   3</span>  / source-repo: cardano-foundation/cardano-templates
+</span><span class="line"><span class="ln">   4</span>  / source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+</span><span class="line"><span class="ln">   5</span>  / source-path: anonymous-data/onchain/aiken/validators/anonymous-data.ak
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: 289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09
+</span><span class="line"><span class="ln">   7</span>  / license: MIT
+</span><span class="line"><span class="ln">   8</span>  / purpose: spending/minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-22
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-051-encoins-core-aiken · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-051-encoins-core-aiken/CU-051-encoins-core-aiken.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-051-encoins-core-aiken
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0051
+</span><span class="line"><span class="ln">   3</span>  / source-repo: encryptedcoins/encoins-core-aiken
+</span><span class="line"><span class="ln">   4</span>  / source-commit: 76f05275cf4bf9aae78916ce74a4f9826acabe0a
+</span><span class="line"><span class="ln">   5</span>  / source-path: validators/encoins.ak
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb
+</span><span class="line"><span class="ln">   7</span>  / license: MIT
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting/spending
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-27
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-053-cip-113-programmable-tokens-platform · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-053-cip-113-programmable-tokens-platform
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0053
+</span><span class="line"><span class="ln">   3</span>  / source-repo: cardano-foundation/cip113-programmable-tokens-platform
+</span><span class="line"><span class="ln">   4</span>  / source-commit: e63fa0af433ee39b2069521c2dd7579e1c919f89
+</span><span class="line"><span class="ln">   5</span>  / source-path: src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327
+</span><span class="line"><span class="ln">   7</span>  / license: Apache-2.0
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-27
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-086-parameter-validation · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-086-parameter-validation
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0086
+</span><span class="line"><span class="ln">   3</span>  / source-repo: Anastasia-Labs/aiken-design-patterns
+</span><span class="line"><span class="ln">   4</span>  / source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+</span><span class="line"><span class="ln">   5</span>  / source-path: lib/aiken-design-patterns/parameter-validation.ak
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: 5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b
+</span><span class="line"><span class="ln">   7</span>  / license: MIT
+</span><span class="line"><span class="ln">   8</span>  / purpose: spending
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-22
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-095-mesh-nft-minting-machine · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-095-mesh-nft-minting-machine
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0095
+</span><span class="line"><span class="ln">   3</span>  / source-repo: MeshJS/mesh
+</span><span class="line"><span class="ln">   4</span>  / source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+</span><span class="line"><span class="ln">   5</span>  / source-path: packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021
+</span><span class="line"><span class="ln">   7</span>  / license: Apache-2.0
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-27
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-104-opshin-example-lp-minting-policy · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-104-opshin-example-lp-minting-policy
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0104
+</span><span class="line"><span class="ln">   3</span>  / source-repo: OpShin/opshin
+</span><span class="line"><span class="ln">   4</span>  / source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+</span><span class="line"><span class="ln">   5</span>  / source-path: examples/smart_contracts/lp_minting_policy.py
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: 5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d
+</span><span class="line"><span class="ln">   7</span>  / license: MIT
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-27
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-108-opshin-example-nft-minting-policy · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-108-opshin-example-nft-minting-policy
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0108
+</span><span class="line"><span class="ln">   3</span>  / source-repo: OpShin/opshin
+</span><span class="line"><span class="ln">   4</span>  / source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+</span><span class="line"><span class="ln">   5</span>  / source-path: examples/smart_contracts/nft_minting_policy.py
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: 32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3
+</span><span class="line"><span class="ln">   7</span>  / license: MIT
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-27
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-113-opshin-example-wrapped-token · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-113-opshin-example-wrapped-token
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0113
+</span><span class="line"><span class="ln">   3</span>  / source-repo: OpShin/opshin
+</span><span class="line"><span class="ln">   4</span>  / source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+</span><span class="line"><span class="ln">   5</span>  / source-path: examples/smart_contracts/wrapped_token.py
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268
+</span><span class="line"><span class="ln">   7</span>  / license: MIT
+</span><span class="line"><span class="ln">   8</span>  / purpose: spending and minting (dual-purpose script; source build command declares spending)
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-27
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-129-muesliswap-myield-contracts · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-129-muesliswap-myield-contracts
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0129
+</span><span class="line"><span class="ln">   3</span>  / source-repo: https://github.com/MuesliSwapTeam/muesliswap-myield-contracts
+</span><span class="line"><span class="ln">   4</span>  / source-commit: ece98ab609a9c11f5329f5532038fb33504aaa73
+</span><span class="line"><span class="ln">   5</span>  / source-path: src/MuesliSwapMYield/Minting.hs
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: 0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616
+</span><span class="line"><span class="ln">   7</span>  / license: unknown
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-30
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-137-plutus-apps-use-case-currency · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-137-plutus-apps-use-case-currency
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0137
+</span><span class="line"><span class="ln">   3</span>  / source-repo: IntersectMBO/plutus-apps
+</span><span class="line"><span class="ln">   4</span>  / source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+</span><span class="line"><span class="ln">   5</span>  / source-path: plutus-use-cases/src/Plutus/Contracts/Currency.hs
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: 8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28
+</span><span class="line"><span class="ln">   7</span>  / license: Apache-2.0
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-27
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-201-nft-mint · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-201-nft-mint
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0201
+</span><span class="line"><span class="ln">   3</span>  / source-repo: lley154/helios-examples
+</span><span class="line"><span class="ln">   4</span>  / source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+</span><span class="line"><span class="ln">   5</span>  / source-path: nft/contracts/nft.hl
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
+</span><span class="line"><span class="ln">   7</span>  / license: MIT
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-22
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-203-nft-multisig · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-203-nft-multisig
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0203
+</span><span class="line"><span class="ln">   3</span>  / source-repo: lley154/helios-examples
+</span><span class="line"><span class="ln">   4</span>  / source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+</span><span class="line"><span class="ln">   5</span>  / source-path: nft-multisig/pages/index.tsx
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758
+</span><span class="line"><span class="ln">   7</span>  / license: MIT
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-27
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-227-scalus-starter-hello-cardano · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-227-scalus-starter-hello-cardano
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0227
+</span><span class="line"><span class="ln">   3</span>  / source-repo: scalus3/scalus-starter
+</span><span class="line"><span class="ln">   4</span>  / source-commit: 8b2a87ea971a12155c55b54ef99d6a785b64e420
+</span><span class="line"><span class="ln">   5</span>  / source-path: src/main/scala/starter/MintingPolicy.scala
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: 73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a
+</span><span class="line"><span class="ln">   7</span>  / license: unknown
+</span><span class="line"><span class="ln">   8</span>  / purpose: minting
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-27
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details><details class="row"><summary>CU-230-scalus-bilinear-accumulators · no span</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>karda vector: empty</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.karda</p><figure><pre><code><span class="line"><span class="ln">   1</span>  / unit-id: CU-230-scalus-bilinear-accumulators
+</span><span class="line"><span class="ln">   2</span>  / corpus-row: CC-0230
+</span><span class="line"><span class="ln">   3</span>  / source-repo: scalus3/scalus
+</span><span class="line"><span class="ln">   4</span>  / source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+</span><span class="line"><span class="ln">   5</span>  / source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
+</span><span class="line"><span class="ln">   6</span>  / source-sha256: ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8
+</span><span class="line"><span class="ln">   7</span>  / license: Apache-2.0
+</span><span class="line"><span class="ln">   8</span>  / purpose: none (library module -- no validator or script purpose in source)
+</span><span class="line"><span class="ln">   9</span>  / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+</span><span class="line"><span class="ln">  10</span>  / date: 2026-09-29
+</span></code></pre><figcaption>artifact head — no span in the diagnostic</figcaption></figure></details></div><div class="class-card"><h3><code>KARD-E2830</code> <span class="phase-badge" style="background:#0d5c63">checker (semantic) phase</span> <span class="count">13 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> Combinator type references resolve through the installed module set: the imported module's constrType records must actually declare the named type, because the combinator fixes the datum's Constr tag and exact arity from that declaration. An undeclared type refuses located rather than guessing a wire shape (KRD-14).</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">checker (semantic)</span></div><pre class="acc">imports:`PlutusV3`VestingDatumV1;    / module that declares the type
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;        / declared: tag + arity fixed
+  claimLogic
+ ];</pre><p class="acc-note">Fix per row: provision the missing datum-module declaration (the D-S library already mines 135 modules) or import one that declares the shape.</p></div><details class="row"><summary>CU-006-cardano-foundation-template-auction-scal · line 131</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 131, column 18-line 131, column 23: type Datum is not declared by the imported module AuctionStateV1 (AuctionStateV1): the module&#x27;s constrType records declare AuctionState (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.karda</p><figure><pre><code><span class="line"><span class="ln"> 128</span>  / The combinator fixes purpose (spending), raw ABI, datum presence,
+</span><span class="line"><span class="ln"> 129</span>  / and datum type.
+</span><span class="line"><span class="ln"> 130</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln"> 131</span>    AuctionStateV1.Datum;
+</span><span class="line"><span class="ln"> 132</span>    auctionLogic
+</span><span class="line"><span class="ln"> 133</span>   ];
+</span><span class="line"><span class="ln"> 134</span>  
+</span></code></pre><figcaption>lines 128–134 — failing line 131 highlighted</figcaption></figure></details><details class="row"><summary>CU-017-cardano-foundation-template-escrow-aiken · line 63</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 63, column 17-line 63, column 28: type EscrowDatum is not declared by the imported module EscrowDatumV1 (EscrowDatumV1): the module&#x27;s constrType records declare initiation, active_escrow (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.karda</p><figure><pre><code><span class="line"><span class="ln">  60</span>  / The combinator fixes purpose (spending), raw ABI, datum presence,
+</span><span class="line"><span class="ln">  61</span>  / and datum type.
+</span><span class="line"><span class="ln">  62</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln">  63</span>    EscrowDatumV1.EscrowDatum;
+</span><span class="line"><span class="ln">  64</span>    escrowLogic
+</span><span class="line"><span class="ln">  65</span>   ];
+</span><span class="line"><span class="ln">  66</span>  
+</span></code></pre><figcaption>lines 60–66 — failing line 63 highlighted</figcaption></figure></details><details class="row"><summary>CU-019-cardano-foundation-template-factory-aike · line 70</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 70, column 18-line 70, column 30: type FactoryDatum is not declared by the imported module FactoryDatumV1 (FactoryDatumV1): the module&#x27;s constrType records declare no recorded shape (the module is name-resolvable, shape-unrecorded) (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.karda</p><figure><pre><code><span class="line"><span class="ln">  67</span>  / type, so a factory spend must carry a decodable FactoryDatum on the
+</span><span class="line"><span class="ln">  68</span>  / spent UTxO here -- a recorded deviation forced by the surface.
+</span><span class="line"><span class="ln">  69</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln">  70</span>    FactoryDatumV1.FactoryDatum;
+</span><span class="line"><span class="ln">  71</span>    factoryLogic
+</span><span class="line"><span class="ln">  72</span>   ];
+</span><span class="line"><span class="ln">  73</span>  
+</span></code></pre><figcaption>lines 67–73 — failing line 70 highlighted</figcaption></figure></details><details class="row"><summary>CU-024-cardano-foundation-template-lottery-scal · line 127</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 127, column 18-line 127, column 23: type State is not declared by the imported module LotteryDatumV1 (LotteryDatumV1): the module&#x27;s constrType records declare LotteryDatum (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.karda</p><figure><pre><code><span class="line"><span class="ln"> 124</span>  / The combinator fixes purpose (spending), raw ABI, datum presence,
+</span><span class="line"><span class="ln"> 125</span>  / and datum type.
+</span><span class="line"><span class="ln"> 126</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln"> 127</span>    LotteryDatumV1.State;
+</span><span class="line"><span class="ln"> 128</span>    lotteryLogic
+</span><span class="line"><span class="ln"> 129</span>   ];
+</span><span class="line"><span class="ln"> 130</span>  
+</span></code></pre><figcaption>lines 124–130 — failing line 127 highlighted</figcaption></figure></details><details class="row"><summary>CU-033-cardano-foundation-template-storage-aike · line 58</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 58, column 19-line 58, column 32: type RegistryDatum is not declared by the imported module RegistryDatumV1 (RegistryDatumV1): the module&#x27;s constrType records declare no recorded shape (the module is name-resolvable, shape-unrecorded) (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.karda</p><figure><pre><code><span class="line"><span class="ln">  55</span>  / the policy rejects every input, the named type never changes an
+</span><span class="line"><span class="ln">  56</span>  / acceptance decision.
+</span><span class="line"><span class="ln">  57</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln">  58</span>    RegistryDatumV1.RegistryDatum;
+</span><span class="line"><span class="ln">  59</span>    storageLogic
+</span><span class="line"><span class="ln">  60</span>   ];
+</span><span class="line"><span class="ln">  61</span>  
+</span></code></pre><figcaption>lines 55–61 — failing line 58 highlighted</figcaption></figure></details><details class="row"><summary>CU-047-jpg-store-contracts-v3 · line 61</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 61, column 18-line 61, column 30: type ListingDatum is not declared by the imported module ListingDatumV1 (ListingDatumV1): the module&#x27;s constrType records declare Listing (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.karda</p><figure><pre><code><span class="line"><span class="ln">  58</span>  / The datum is the source listing datum: payouts (royalty and seller
+</span><span class="line"><span class="ln">  59</span>  / payouts, unread on this path) and owner (the key that listed the NFT).
+</span><span class="line"><span class="ln">  60</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln">  61</span>    ListingDatumV1.ListingDatum;
+</span><span class="line"><span class="ln">  62</span>    withdrawOrUpdateLogic
+</span><span class="line"><span class="ln">  63</span>   ];
+</span><span class="line"><span class="ln">  64</span>  
+</span></code></pre><figcaption>lines 58–64 — failing line 61 highlighted</figcaption></figure></details><details class="row"><summary>CU-048-nebula · line 145</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 145, column 16-line 145, column 26: type TradeDatum is not declared by the imported module TradeDatumV1 (TradeDatumV1): the module&#x27;s constrType records declare trade_datum_listing, trade_datum_bid (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.karda</p><figure><pre><code><span class="line"><span class="ln"> 142</span>  / and datum type, and owns the spent-output identification the source
+</span><span class="line"><span class="ln"> 143</span>  / performs via get_own_input (utils.ak:14-22).
+</span><span class="line"><span class="ln"> 144</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln"> 145</span>    TradeDatumV1.TradeDatum;
+</span><span class="line"><span class="ln"> 146</span>    cancelLogic
+</span><span class="line"><span class="ln"> 147</span>   ];
+</span><span class="line"><span class="ln"> 148</span>  
+</span></code></pre><figcaption>lines 142–148 — failing line 145 highlighted</figcaption></figure></details><details class="row"><summary>CU-061-aiken-upgradable-multisig · line 126</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 126, column 19-line 126, column 32: type MultisigDatum is not declared by the imported module MultisigDatumV1 (MultiSigDatumV1): the module&#x27;s constrType records declare MultiSigDatum (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.karda</p><figure><pre><code><span class="line"><span class="ln"> 123</span>  / and datum type. The source&#x27;s mint handler has no counterpart here:
+</span><span class="line"><span class="ln"> 124</span>  / the minting half is recorded above, not re-rendered as a spend.
+</span><span class="line"><span class="ln"> 125</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln"> 126</span>    MultisigDatumV1.MultisigDatum;
+</span><span class="line"><span class="ln"> 127</span>    multisigLogic
+</span><span class="line"><span class="ln"> 128</span>   ];
+</span><span class="line"><span class="ln"> 129</span>  
+</span></code></pre><figcaption>lines 123–129 — failing line 126 highlighted</figcaption></figure></details><details class="row"><summary>CU-118-smart-contracts-for-ai-inference-payments · line 243</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 243, column 23-line 243, column 40: type SubscriptionDatum is not declared by the imported module SubscriptionDatumV1 (SubscriptionDatumV1): the module&#x27;s constrType records declare subscription_datum (KRD-14)</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.karda</p><figure><pre><code><span class="line"><span class="ln"> 240</span>  / and datum type -- the required-Just decode mirrors the source&#x27;s
+</span><span class="line"><span class="ln"> 241</span>  / typed entry datum (contract.py:58-60).
+</span><span class="line"><span class="ln"> 242</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln"> 243</span>    SubscriptionDatumV1.SubscriptionDatum;
+</span><span class="line"><span class="ln"> 244</span>    subscriptionLogic
+</span><span class="line"><span class="ln"> 245</span>   ];
+</span><span class="line"><span class="ln"> 246</span>  
+</span></code></pre><figcaption>lines 240–246 — failing line 243 highlighted</figcaption></figure></details><details class="row"><summary>CU-138-plutus-apps-use-case-escrow · line 146</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 146, column 17-line 146, column 28: type EscrowDatum is not declared by the imported module EscrowDatumV1 (EscrowDatumV1): the module&#x27;s constrType records declare initiation, active_escrow (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.karda</p><figure><pre><code><span class="line"><span class="ln"> 143</span>  / The combinator fixes purpose (spending), raw ABI, datum presence,
+</span><span class="line"><span class="ln"> 144</span>  / and datum type.
+</span><span class="line"><span class="ln"> 145</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln"> 146</span>    EscrowDatumV1.EscrowDatum;
+</span><span class="line"><span class="ln"> 147</span>    escrowLogic
+</span><span class="line"><span class="ln"> 148</span>   ];
+</span><span class="line"><span class="ln"> 149</span>  
+</span></code></pre><figcaption>lines 143–149 — failing line 146 highlighted</figcaption></figure></details><details class="row"><summary>CU-146-plutus-apps-use-case-ping-pong · line 144</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 144, column 19-line 144, column 32: type PingPongState is not declared by the imported module PingPongStateV1 (PingPongStateV1): the module&#x27;s constrType records declare pinged, ponged, stopped (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.karda</p><figure><pre><code><span class="line"><span class="ln"> 141</span>  / The combinator fixes purpose (spending), raw ABI, datum presence,
+</span><span class="line"><span class="ln"> 142</span>  / and datum type.
+</span><span class="line"><span class="ln"> 143</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln"> 144</span>    PingPongStateV1.PingPongState;
+</span><span class="line"><span class="ln"> 145</span>    pingPongLogic
+</span><span class="line"><span class="ln"> 146</span>   ];
+</span><span class="line"><span class="ln"> 147</span>  
+</span></code></pre><figcaption>lines 141–147 — failing line 144 highlighted</figcaption></figure></details><details class="row"><summary>CU-153-plutus-apps-use-case-uniswap · line 268</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 268, column 18-line 268, column 30: type UniswapDatum is not declared by the imported module UniswapDatumV1 (UniswapDatumV1): the module&#x27;s constrType records declare uniswap_factory, uniswap_pool (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-153-plutus-apps-use-case-uniswap/CU-153-plutus-apps-use-case-uniswap.karda</p><figure><pre><code><span class="line"><span class="ln"> 265</span>  / (findPoolDatum, 282-288) are traversal the boundary does not
+</span><span class="line"><span class="ln"> 266</span>  / sanction.
+</span><span class="line"><span class="ln"> 267</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln"> 268</span>    UniswapDatumV1.UniswapDatum;
+</span><span class="line"><span class="ln"> 269</span>    uniswapLogic
+</span><span class="line"><span class="ln"> 270</span>   ];
+</span><span class="line"><span class="ln"> 271</span>  
+</span></code></pre><figcaption>lines 265–271 — failing line 268 highlighted</figcaption></figure></details><details class="row"><summary>CU-212-pebble-two-party-escrow · line 138</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2830 line 138, column 17-line 138, column 28: type EscrowDatum is not declared by the imported module EscrowDatumV1 (EscrowDatumV1): the module&#x27;s constrType records declare initiation, active_escrow (KRD-14)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.karda</p><figure><pre><code><span class="line"><span class="ln"> 135</span>  / The combinator fixes purpose (spending), raw ABI, datum presence,
+</span><span class="line"><span class="ln"> 136</span>  / and datum type.
+</span><span class="line"><span class="ln"> 137</span>  compiledValidator:PlutusV3.spendingValidator[
+</span><span class="line errline"><span class="ln"> 138</span>    EscrowDatumV1.EscrowDatum;
+</span><span class="line"><span class="ln"> 139</span>    escrowLogic
+</span><span class="line"><span class="ln"> 140</span>   ];
+</span><span class="line"><span class="ln"> 141</span>  
+</span></code></pre><figcaption>lines 135–141 — failing line 138 highlighted</figcaption></figure></details></div><div class="class-card"><h3><code>KARD-E2826</code> <span class="phase-badge" style="background:#0d5c63">checker (semantic) phase</span> <span class="count">9 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> Schema-typed datum reads carry the imported record's declared field set; a read naming a key outside that set refuses located — no default, no silent omission (the datum machinery at locked_surface.ml:1186).</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">checker (semantic)</span></div><pre class="acc">require[&quot;unauthorized&quot;;(datum`beneficiary) in tx`signatories];
+/ `beneficiary must be a key the imported record declares</pre><p class="acc-note">Fix per row: align the artifact's field name with the declared record (drift between artifact and mined module).</p></div><details class="row"><summary>CU-038-cardano-foundation-template-upgradable-p · line 93</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2826 line 93, column 65-line 93, column 71: unknown datum key `owner`: the declared datum type ProxyDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.karda</p><figure><pre><code><span class="line"><span class="ln">  90</span>  / Call/Upgrade dispatch exists on this surface.
+</span><span class="line"><span class="ln">  91</span>  proxyLogic:{[tx;datum]
+</span><span class="line"><span class="ln">  92</span>    / Upgrade conjunct: tx.isSignedBy -- the current owner signs.
+</span><span class="line errline"><span class="ln">  93</span>    require[&quot;Transaction must be signed by the proxy owner&quot;;(datum`owner) in tx`signatories];
+</span><span class="line"><span class="ln">  94</span>    1b
+</span><span class="line"><span class="ln">  95</span>   };
+</span><span class="line"><span class="ln">  96</span>  
+</span></code></pre><figcaption>lines 90–96 — failing line 93 highlighted</figcaption></figure></details><details class="row"><summary>CU-041-cardano-foundation-template-vesting-aike · line 44</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2826 line 44, column 48-line 44, column 59: unknown datum key `lock_until`: the declared datum type VestingDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.karda</p><figure><pre><code><span class="line"><span class="ln">  41</span>  / Pure business logic receives checked TxInfo and VestingDatum values.
+</span><span class="line"><span class="ln">  42</span>  vestingLogic:{[tx;datum]
+</span><span class="line"><span class="ln">  43</span>    require[&quot;unauthorized&quot;;(datum`beneficiary) in tx`signatories];
+</span><span class="line errline"><span class="ln">  44</span>    require[&quot;too early&quot;;tx[`validity;`from]&gt;datum`lock_until];
+</span><span class="line"><span class="ln">  45</span>    1b
+</span><span class="line"><span class="ln">  46</span>   };
+</span><span class="line"><span class="ln">  47</span>  
+</span></code></pre><figcaption>lines 41–47 — failing line 44 highlighted</figcaption></figure></details><details class="row"><summary>CU-043-sundaeswap-v3-contracts · line 300</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2826 line 300, column 54-line 300, column 65: unknown datum key `marketOpen`: the declared datum type PoolDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.karda</p><figure><pre><code><span class="line"><span class="ln"> 297</span>    / datum.market_open): the market must have opened; strict &gt; over
+</span><span class="line"><span class="ln"> 298</span>    / the effective finite lower bound (the KRD-16 by-helper pin
+</span><span class="line"><span class="ln"> 299</span>    / above).
+</span><span class="line errline"><span class="ln"> 300</span>    require[&quot;market not open&quot;;tx[`validity;`from]&gt;datum`marketOpen];
+</span><span class="line"><span class="ln"> 301</span>    / pool.ak lines 96-303 -- the settings fetch, the pool-output and
+</span><span class="line"><span class="ln"> 302</span>    / credential checks, the order-batch state walk, the fee, mint and
+</span><span class="line"><span class="ln"> 303</span>    / value reconciliations and the Manage arm are unspellable on this
+</span></code></pre><figcaption>lines 297–303 — failing line 300 highlighted</figcaption></figure></details><details class="row"><summary>CU-057-fluidswaps · line 117</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2826 line 117, column 55-line 117, column 64: unknown datum key `deadline`: the declared datum type SwapDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.karda</p><figure><pre><code><span class="line"><span class="ln"> 114</span>  swapLogic:{[tx;datum]
+</span><span class="line"><span class="ln"> 115</span>    / Cancel conjunct 1: validate_swap_expired -- the effective validity
+</span><span class="line"><span class="ln"> 116</span>    / start is strictly after the deadline (swap.ak:57-63).
+</span><span class="line errline"><span class="ln"> 117</span>    require[&quot;swap not expired&quot;;tx[`validity;`from]&gt;datum`deadline];
+</span><span class="line"><span class="ln"> 118</span>    / Cancel conjunct 2: the owner signs (swap.ak:47).
+</span><span class="line"><span class="ln"> 119</span>    require[&quot;owner must sign&quot;;(datum`owner_ada_pubkey_hash) in tx`signatories];
+</span><span class="line"><span class="ln"> 120</span>    1b
+</span></code></pre><figcaption>lines 114–120 — failing line 117 highlighted</figcaption></figure></details><details class="row"><summary>CU-097-mesh-swap · line 88</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2826 line 88, column 39-line 88, column 49: unknown datum key `initiator`: the declared datum type SwapDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.karda</p><figure><pre><code><span class="line"><span class="ln">  85</span>    / Cancel: key_signed(tx.extra_signatories,
+</span><span class="line"><span class="ln">  86</span>    / address_pub_key(datum.initiator)) -- the initiator&#x27;s payment key
+</span><span class="line"><span class="ln">  87</span>    / signs (swap.ak:56-59).
+</span><span class="line errline"><span class="ln">  88</span>    require[&quot;initiator must sign&quot;;(datum`initiator) in tx`signatories];
+</span><span class="line"><span class="ln">  89</span>    / Swap conjuncts -- exactly one script-address input (swap.ak:41-46),
+</span><span class="line"><span class="ln">  90</span>    / script inputs covering to_provide (swap.ak:51-53), and outputs
+</span><span class="line"><span class="ln">  91</span>    / paying the initiator at least to_receive (swap.ak:48-50), conjoined
+</span></code></pre><figcaption>lines 85–91 — failing line 88 highlighted</figcaption></figure></details><details class="row"><summary>CU-154-plutus-apps-use-case-vesting · line 108</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2826 line 108, column 46-line 108, column 52: unknown datum key `owner`: the declared datum type VestingDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.karda</p><figure><pre><code><span class="line"><span class="ln"> 105</span>  
+</span><span class="line"><span class="ln"> 106</span>  / Pure business logic receives checked TxInfo and VestingDatum values.
+</span><span class="line"><span class="ln"> 107</span>  vestingLogic:{[tx;datum]
+</span><span class="line errline"><span class="ln"> 108</span>    require[&quot;vesting owner did not sign&quot;;(datum`owner) in tx`signatories];
+</span><span class="line"><span class="ln"> 109</span>    require[&quot;tranche 1 not fully released, remaining-value check not expressible, failing closed&quot;;tx[`validity;`from]&gt;=datum`tranche1Date];
+</span><span class="line"><span class="ln"> 110</span>    require[&quot;tranche 2 not fully released, remaining-value check not expressible, failing closed&quot;;tx[`validity;`from]&gt;=datum`tranche2Date];
+</span><span class="line"><span class="ln"> 111</span>    1b
+</span></code></pre><figcaption>lines 105–111 — failing line 108 highlighted</figcaption></figure></details><details class="row"><summary>CU-163-plinth-plutarch-comparison-crowdfund-spe · line 158</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2826 line 158, column 32-line 158, column 42: unknown datum key `recipient`: the declared datum type CrowdfundDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.karda</p><figure><pre><code><span class="line"><span class="ln"> 155</span>  crowdfundLogic:{[tx;datum]
+</span><span class="line"><span class="ln"> 156</span>    / Crowdfund.hs:254-256 -- the recipient signs (pmustBeSignedBy,
+</span><span class="line"><span class="ln"> 157</span>    / the complete checked signatory list).
+</span><span class="line errline"><span class="ln"> 158</span>    require[&quot;unauthorized&quot;;(datum`recipient) in tx`signatories];
+</span><span class="line"><span class="ln"> 159</span>    / Crowdfund.hs:257-258 -- pnot (pmustStartBeforeTimeout): the tx
+</span><span class="line"><span class="ln"> 160</span>    / starts at or after the datum deadline; the source helper&#x27;s
+</span><span class="line"><span class="ln"> 161</span>    / negated strict &lt; fixes the inclusive &gt;= over the effective
+</span></code></pre><figcaption>lines 155–161 — failing line 158 highlighted</figcaption></figure></details><details class="row"><summary>CU-211-pebble-linear-vesting · line 108</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2826 line 108, column 65-line 108, column 71: unknown datum key `start`: the declared datum type VestingDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda</p><figure><pre><code><span class="line"><span class="ln"> 105</span>    / index.pebble:48-52, 55-57 -- a certain finite lower bound
+</span><span class="line"><span class="ln"> 106</span>    / strictly after start, the entitlement&#x27;s precondition (strict
+</span><span class="line"><span class="ln"> 107</span>    / `&gt;` per the time mapping above).
+</span><span class="line errline"><span class="ln"> 108</span>    require[&quot;claim before vesting start&quot;;tx[`validity;`from]&gt;datum`start];
+</span><span class="line"><span class="ln"> 109</span>    / index.pebble:46, 55-61, 64-101 -- the withdrawal amount and the
+</span><span class="line"><span class="ln"> 110</span>    / continuation schedule are unspellable on this surface; tx and
+</span><span class="line"><span class="ln"> 111</span>    / datum carry the combinator&#x27;s checked types. Fail closed: a 0b
+</span></code></pre><figcaption>lines 105–111 — failing line 108 highlighted</figcaption></figure></details><details class="row"><summary>CU-235-imperator-proof-of-concept-contracts · line 81</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>KARD-E2826 line 81, column 43-line 81, column 47: unknown datum key `pkh`: the declared datum type BeneficiaryDatum declares no such field (KRD-06: unknown keys fail checking; there is no fallback)</code></p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-235-imperator-proof-of-concept-contracts/CU-235-imperator-proof-of-concept-contracts.karda</p><figure><pre><code><span class="line"><span class="ln">  78</span>    / increments valid_sigs once per signatory data-equal to pkh and
+</span><span class="line"><span class="ln">  79</span>    / rejects when valid_sigs &lt;i 1): the beneficiary key hash must be
+</span><span class="line"><span class="ln">  80</span>    / among the transaction signatories.
+</span><span class="line errline"><span class="ln">  81</span>    require[&quot;beneficiary sig missing&quot;;(datum`pkh) in tx`signatories];
+</span><span class="line"><span class="ln">  82</span>    1b
+</span><span class="line"><span class="ln">  83</span>   };
+</span><span class="line"><span class="ln">  84</span>  
+</span></code></pre><figcaption>lines 78–84 — failing line 81 highlighted</figcaption></figure></details></div></section><section id="cardalog"><h2>CardaLog <span class="count">20 residuals</span></h2><div class="class-card"><h3><code>CLOG-LC2-E-PARSE</code> <span class="phase-badge" style="background:#7c4a03">parser phase</span> <span class="count">14 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> The LC2 checker's grammar is the closed locked module surface (CLG-21). Two constructs in these artifacts are outside it: the strict `<` upper bound — only `From > t` (strict lower) and `>=` (inclusive) check, because the typed route's `<` contract is pinned by an existing test — and expression arithmetic inside comparisons (`A + B`), which the mode/grounding design refuses.</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">parser</span></div><pre class="acc">    tx_validity_start(TxInfo, From),
+    From &gt;= Deadline.        % inclusive bound: checks clean (CLG-16)
+    % strict lower: From &gt; Deadline also checks;
+    % strict UPPER (&lt;) has no accepted spelling on the route yet</pre><p class="acc-note">The strict-upper `<` mirror is a recorded queued controller decision (named in the CLG-21 register row), not a lane omission — 11 of these 14 rows are exactly that Marlowe-class shape.</p></div><details class="row"><summary>CU-018-cardano-foundation-template-escrow-scalu · line 184</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.clog:184:35-184:35: invalid character &#x27;+&#x27;</code></p><p class="rownote"><strong>At the failing line:</strong> <code>TotalToSeller &gt;= EscrowAmount + InitializationAmount,</code> → expression arithmetic inside the comparison (A + B) — decompose into helper facts / separate goals; the mode design refuses inline arithmetic</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.clog</p><figure><pre><code><span class="line"><span class="ln"> 181</span>      count(tx_output(Buyer, _), BuyerOutputCount),
+</span><span class="line"><span class="ln"> 182</span>      1 &lt;= BuyerOutputCount,
+</span><span class="line"><span class="ln"> 183</span>      sum(tx_output(Seller, Paid), Paid, TotalToSeller),
+</span><span class="line errline"><span class="ln"> 184</span>      TotalToSeller &gt;= EscrowAmount + InitializationAmount,
+</span><span class="line"><span class="ln"> 185</span>      EscrowAmount + InitializationAmount &gt;= TotalToSeller.
+</span><span class="line"><span class="ln"> 186</span>  
+</span><span class="line"><span class="ln"> 187</span>  % Refund (source lines 150-184), expressible subset: the seller signs, at
+</span></code></pre><figcaption>lines 181–187 — failing line 184 highlighted</figcaption></figure></details><details class="row"><summary>CU-023-cardano-foundation-template-lottery-aike · line 217</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.clog:217:22-217:22: invalid character &#x27;+&#x27;</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &gt; EndReveal + Delta.</code> → expression arithmetic inside the comparison (A + B) — decompose into helper facts / separate goals; the mode design refuses inline arithmetic</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.clog</p><figure><pre><code><span class="line"><span class="ln"> 214</span>      selected_timeout2(Action),
+</span><span class="line"><span class="ln"> 215</span>      tx_signer(TxInfo, Player1),
+</span><span class="line"><span class="ln"> 216</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 217</span>      From &gt; EndReveal + Delta.
+</span><span class="line"><span class="ln"> 218</span>  
+</span><span class="line"><span class="ln"> 219</span>  % Settle (Constr 4) - both players co-sign the closing settlement
+</span><span class="line"><span class="ln"> 220</span>  % (lottery.ak:124-143). The parity winner selection (byte decode + mod +
+</span></code></pre><figcaption>lines 214–220 — failing line 217 highlighted</figcaption></figure></details><details class="row"><summary>CU-039-cardano-foundation-template-vault-aiken · line 178</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.clog:178:21-178:21: invalid character &#x27;+&#x27;</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &gt; WaitTime + LockTime.</code> → expression arithmetic inside the comparison (A + B) — decompose into helper facts / separate goals; the mode design refuses inline arithmetic</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.clog</p><figure><pre><code><span class="line"><span class="ln"> 175</span>      vault_owner(Owner),
+</span><span class="line"><span class="ln"> 176</span>      vault_wait_time(WaitTime),
+</span><span class="line"><span class="ln"> 177</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 178</span>      From &gt; WaitTime + LockTime.
+</span><span class="line"><span class="ln"> 179</span>  
+</span><span class="line"><span class="ln"> 180</span>  % CANCEL (Constr 2) — abort a scheduled withdrawal. The owner-signature
+</span><span class="line"><span class="ln"> 181</span>  % half is expressed; the conservation half (same rule as WITHDRAW,
+</span></code></pre><figcaption>lines 175–181 — failing line 178 highlighted</figcaption></figure></details><details class="row"><summary>CU-169-marlowe-example-zero-coupon-bond · line 247</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.clog:247:10-247:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; 1929587625000,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.clog</p><figure><pre><code><span class="line"><span class="ln"> 244</span>  ) :-
+</span><span class="line"><span class="ln"> 245</span>      selected_lender_deposit(Action),
+</span><span class="line"><span class="ln"> 246</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 247</span>      From &lt; 1929587625000,
+</span><span class="line"><span class="ln"> 248</span>      lender_deposit_honoured(TxInfo),
+</span><span class="line"><span class="ln"> 249</span>      loan_paid_to_borrower(TxInfo).
+</span><span class="line"><span class="ln"> 250</span>  
+</span></code></pre><figcaption>lines 244–250 — failing line 247 highlighted</figcaption></figure></details><details class="row"><summary>CU-170-marlowe-example-escrow · line 443</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-170-marlowe-example-escrow/CU-170-marlowe-example-escrow.clog:443:10-443:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; 1929587625000,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-170-marlowe-example-escrow/CU-170-marlowe-example-escrow.clog</p><figure><pre><code><span class="line"><span class="ln"> 440</span>  ) :-
+</span><span class="line"><span class="ln"> 441</span>      selected_deposit(Action),
+</span><span class="line"><span class="ln"> 442</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 443</span>      From &lt; 1929587625000,
+</span><span class="line"><span class="ln"> 444</span>      deposit_input_honoured(TxInfo),
+</span><span class="line"><span class="ln"> 445</span>      deposit_continuation_relocked(TxInfo).
+</span><span class="line"><span class="ln"> 446</span>  
+</span></code></pre><figcaption>lines 440–446 — failing line 443 highlighted</figcaption></figure></details><details class="row"><summary>CU-171-marlowe-example-contract-for-difference · line 437</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.clog:437:10-437:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; 1929587625000,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.clog</p><figure><pre><code><span class="line"><span class="ln"> 434</span>  ) :-
+</span><span class="line"><span class="ln"> 435</span>      selected_party_margin(Action),
+</span><span class="line"><span class="ln"> 436</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 437</span>      From &lt; 1929587625000,
+</span><span class="line"><span class="ln"> 438</span>      party_margin_deposited(TxInfo),
+</span><span class="line"><span class="ln"> 439</span>      counterparty_margin_stage_relocked(TxInfo).
+</span><span class="line"><span class="ln"> 440</span>  
+</span></code></pre><figcaption>lines 434–440 — failing line 437 highlighted</figcaption></figure></details><details class="row"><summary>CU-172-marlowe-example-atomic-swap · line 318</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-172-marlowe-example-atomic-swap/CU-172-marlowe-example-atomic-swap.clog:318:10-318:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; 1929587625000,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-172-marlowe-example-atomic-swap/CU-172-marlowe-example-atomic-swap.clog</p><figure><pre><code><span class="line"><span class="ln"> 315</span>  ) :-
+</span><span class="line"><span class="ln"> 316</span>      selected_ada_deposit(Action),
+</span><span class="line"><span class="ln"> 317</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 318</span>      From &lt; 1929587625000,
+</span><span class="line"><span class="ln"> 319</span>      ada_deposit_honoured(TxInfo),
+</span><span class="line"><span class="ln"> 320</span>      other_deposit_stage_relocked(TxInfo).
+</span><span class="line"><span class="ln"> 321</span>  
+</span></code></pre><figcaption>lines 315–321 — failing line 318 highlighted</figcaption></figure></details><details class="row"><summary>CU-174-marlowe-example-escrow-with-collateral · line 509</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.clog:509:10-509:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; 1929587625000,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-174-marlowe-example-escrow-with-collateral/CU-174-marlowe-example-escrow-with-collateral.clog</p><figure><pre><code><span class="line"><span class="ln"> 506</span>  ) :-
+</span><span class="line"><span class="ln"> 507</span>      selected_seller_collateral(Action),
+</span><span class="line"><span class="ln"> 508</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 509</span>      From &lt; 1929587625000,
+</span><span class="line"><span class="ln"> 510</span>      seller_collateral_honoured(TxInfo),
+</span><span class="line"><span class="ln"> 511</span>      buyer_collateral_stage_relocked(TxInfo).
+</span><span class="line"><span class="ln"> 512</span>  
+</span></code></pre><figcaption>lines 506–512 — failing line 509 highlighted</figcaption></figure></details><details class="row"><summary>CU-175-marlowe-example-guaranteed-coupon-bond · line 474</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/CU-175-marlowe-example-guaranteed-coupon-bond.clog:474:10-474:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; 1929587625000,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-175-marlowe-example-guaranteed-coupon-bond/CU-175-marlowe-example-guaranteed-coupon-bond.clog</p><figure><pre><code><span class="line"><span class="ln"> 471</span>  ) :-
+</span><span class="line"><span class="ln"> 472</span>      selected_guarantor_collateral(Action),
+</span><span class="line"><span class="ln"> 473</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 474</span>      From &lt; 1929587625000,
+</span><span class="line"><span class="ln"> 475</span>      guarantor_collateral_honoured(TxInfo),
+</span><span class="line"><span class="ln"> 476</span>      loan_stage_relocked(TxInfo).
+</span><span class="line"><span class="ln"> 477</span>  
+</span></code></pre><figcaption>lines 471–477 — failing line 474 highlighted</figcaption></figure></details><details class="row"><summary>CU-176-marlowe-example-cfd-with-oracle · line 470</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.clog:470:10-470:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; 1929587625000,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-176-marlowe-example-cfd-with-oracle/CU-176-marlowe-example-cfd-with-oracle.clog</p><figure><pre><code><span class="line"><span class="ln"> 467</span>  ) :-
+</span><span class="line"><span class="ln"> 468</span>      selected_party_margin(Action),
+</span><span class="line"><span class="ln"> 469</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 470</span>      From &lt; 1929587625000,
+</span><span class="line"><span class="ln"> 471</span>      party_margin_deposited(TxInfo),
+</span><span class="line"><span class="ln"> 472</span>      counterparty_margin_stage_relocked(TxInfo).
+</span><span class="line"><span class="ln"> 473</span>  
+</span></code></pre><figcaption>lines 467–473 — failing line 470 highlighted</figcaption></figure></details><details class="row"><summary>CU-181-marlowe-example · line 503</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.clog:503:10-503:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; IssueFence,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.clog</p><figure><pre><code><span class="line"><span class="ln"> 500</span>  ) :-
+</span><span class="line"><span class="ln"> 501</span>      selected_rc_issue(Action),
+</span><span class="line"><span class="ln"> 502</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 503</span>      From &lt; IssueFence,
+</span><span class="line"><span class="ln"> 504</span>      issue_deposit_honoured(TxInfo),
+</span><span class="line"><span class="ln"> 505</span>      issue_stage_relocked(TxInfo).
+</span><span class="line"><span class="ln"> 506</span>  
+</span></code></pre><figcaption>lines 500–506 — failing line 503 highlighted</figcaption></figure></details><details class="row"><summary>CU-182-marlowe-example-financial-swap · line 349</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.clog:349:10-349:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; 1929587625000,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-182-marlowe-example-financial-swap/CU-182-marlowe-example-financial-swap.clog</p><figure><pre><code><span class="line"><span class="ln"> 346</span>  ) :-
+</span><span class="line"><span class="ln"> 347</span>      selected_ada_deposit(Action),
+</span><span class="line"><span class="ln"> 348</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 349</span>      From &lt; 1929587625000,
+</span><span class="line"><span class="ln"> 350</span>      ada_deposit_honoured(TxInfo),
+</span><span class="line"><span class="ln"> 351</span>      other_deposit_stage_relocked(TxInfo).
+</span><span class="line"><span class="ln"> 352</span>  
+</span></code></pre><figcaption>lines 346–352 — failing line 349 highlighted</figcaption></figure></details><details class="row"><summary>CU-183-marlowe-example-zero-coupon-bond-variant · line 337</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.clog:337:10-337:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; LoanTimeout,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-183-marlowe-example-zero-coupon-bond-variant/CU-183-marlowe-example-zero-coupon-bond-variant.clog</p><figure><pre><code><span class="line"><span class="ln"> 334</span>  ) :-
+</span><span class="line"><span class="ln"> 335</span>      selected_lender_deposit(Action),
+</span><span class="line"><span class="ln"> 336</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 337</span>      From &lt; LoanTimeout,
+</span><span class="line"><span class="ln"> 338</span>      lender_deposit_honoured(TxInfo),
+</span><span class="line"><span class="ln"> 339</span>      loan_paid_to_borrower(TxInfo).
+</span><span class="line"><span class="ln"> 340</span>  
+</span></code></pre><figcaption>lines 334–340 — failing line 337 highlighted</figcaption></figure></details><details class="row"><summary>CU-204-vesting · line 114</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.clog:114:10-114:10: invalid character `&lt;`: expected the `&lt;=` comparison operator</code></p><p class="rownote"><strong>At the failing line:</strong> <code>From &lt; Deadline,</code> → the strict-upper `&lt;` comparison — no accepted spelling on the check route yet (the queued `&lt;`-routing decision, recorded in the CLG-21 row); inclusive &gt;= and strict From &gt; t do check</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.clog</p><figure><pre><code><span class="line"><span class="ln"> 111</span>  ) :-
+</span><span class="line"><span class="ln"> 112</span>      selected_cancel(Action),
+</span><span class="line"><span class="ln"> 113</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 114</span>      From &lt; Deadline,
+</span><span class="line"><span class="ln"> 115</span>      tx_signer(TxInfo, Creator).
+</span><span class="line"><span class="ln"> 116</span>  
+</span><span class="line"><span class="ln"> 117</span>  % Claim: the deadline has passed and the beneficiary signs (source lines
+</span></code></pre><figcaption>lines 111–117 — failing line 114 highlighted</figcaption></figure></details></div><div class="class-card"><h3><code>CLG-11</code> <span class="phase-badge" style="background:#7c4a03">parser phase</span> <span class="count">4 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> The Q-R wave classified these against register rule CLG-11: the bounded aggregate relations (count/2, sum/3) are not carried by the check route. At close HEAD they fail even earlier, in the LC2 parse phase — the head shapes must parse before the aggregate goal is reached.</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">parser</span></div><pre class="acc">threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.
+% the CLG-11 sanctioned shape — pending-route until the
+% aggregate relations land on the check route</pre><p class="acc-note">No accepted form on the route today; the register shape above is what lands with lane L2a.</p></div><details class="row"><summary>CU-032-cardano-foundation-template-simple-walle · line 79</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.clog:79:5-79:5: aggregate `count` is not accepted on the locked module surface (attested only on the pre-lock typed route; CLG-11/CLG-15): record the gap and keep the leg fail-closed</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.clog</p><figure><pre><code><span class="line"><span class="ln">  76</span>  
+</span><span class="line"><span class="ln">  77</span>  signature_threshold_met(TxInfo) :-
+</span><span class="line"><span class="ln">  78</span>      signature_threshold(Required),
+</span><span class="line errline"><span class="ln">  79</span>      count(owner_signed(TxInfo, _), Count),
+</span><span class="line"><span class="ln">  80</span>      Required &lt;= Count.
+</span><span class="line"><span class="ln">  81</span>  
+</span><span class="line"><span class="ln">  82</span>  % The head exposes the complete outer V3 path used by this validator.
+</span></code></pre><figcaption>lines 76–82 — failing line 79 highlighted</figcaption></figure></details><details class="row"><summary>CU-040-cardano-foundation-template-vault-scalus · line 145</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.clog:145:5-145:5: aggregate `count` is not accepted on the locked module surface (attested only on the pre-lock typed route; CLG-11/CLG-15): record the gap and keep the leg fail-closed</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.clog</p><figure><pre><code><span class="line"><span class="ln"> 142</span>  ) :-
+</span><span class="line"><span class="ln"> 143</span>      selected_finalize_withdrawal(Action),
+</span><span class="line"><span class="ln"> 144</span>      tx_validity_strict_after(FinalizationDeadline),
+</span><span class="line errline"><span class="ln"> 145</span>      count(tx_output(Owner, _), OwnerOutputCount),
+</span><span class="line"><span class="ln"> 146</span>      1 &lt;= OwnerOutputCount,
+</span><span class="line"><span class="ln"> 147</span>      sum(tx_output(Owner, Paid), Paid, TotalToOwner),
+</span><span class="line"><span class="ln"> 148</span>      TotalToOwner &gt;= Amount.
+</span></code></pre><figcaption>lines 142–148 — failing line 145 highlighted</figcaption></figure></details><details class="row"><summary>CU-144-plutus-apps-use-case-multisig · line 106</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.clog:106:5-106:5: aggregate `count` is not accepted on the locked module surface (attested only on the pre-lock typed route; CLG-11/CLG-15): record the gap and keep the leg fail-closed</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.clog</p><figure><pre><code><span class="line"><span class="ln"> 103</span>  % before the comparison (CLG-07).
+</span><span class="line"><span class="ln"> 104</span>  enough_signatures(TxInfo) :-
+</span><span class="line"><span class="ln"> 105</span>      min_num_signatures(Min),
+</span><span class="line errline"><span class="ln"> 106</span>      count(multisig_present(TxInfo, _), Count),
+</span><span class="line"><span class="ln"> 107</span>      Count &gt;= Min.
+</span><span class="line"><span class="ln"> 108</span>  
+</span><span class="line"><span class="ln"> 109</span>  % The head exposes the complete outer V3 path used by this validator.
+</span></code></pre><figcaption>lines 103–109 — failing line 106 highlighted</figcaption></figure></details><details class="row"><summary>CU-214-reward-governance-votes · line 229</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-LC2-E-PARSE: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.clog:229:5-229:5: aggregate `count` is not accepted on the locked module surface (attested only on the pre-lock typed route; CLG-11/CLG-15): record the gap and keep the leg fail-closed</code></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.clog</p><figure><pre><code><span class="line"><span class="ln"> 226</span>      expiry(Expiry),
+</span><span class="line"><span class="ln"> 227</span>      tx_validity_start(TxInfo, From),
+</span><span class="line"><span class="ln"> 228</span>      From &gt; Expiry,
+</span><span class="line errline"><span class="ln"> 229</span>      count(tx_output(_, _), OutputCount),
+</span><span class="line"><span class="ln"> 230</span>      OutputCount &lt;= 1,
+</span><span class="line"><span class="ln"> 231</span>      owner_pkh(Pkh),
+</span><span class="line"><span class="ln"> 232</span>      tx_output(Pkh, _).
+</span></code></pre><figcaption>lines 226–232 — failing line 229 highlighted</figcaption></figure></details></div><div class="class-card"><h3><code>CLOG-E3009</code> <span class="phase-badge" style="background:#0d5c63">checker (semantic) phase</span> <span class="count">2 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> A declared ::in relation argument must be bound before its goal (and no anonymous `_` in an In position). This is Mercury-style mode checking: the scheduler refuses to guess which goal should produce the value — a determinism/mode error, correctly refused (LD-D3).</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">checker (semantic)</span></div><pre class="acc">:- pred campaign_collection_deadline(posix_time::out) is semidet.
+% declare the producer ::out — then the call binds its value:</pre><p class="acc-note">Fix per row: declare the producer ::out, or bind the variable from the context head before the goal.</p></div><details class="row"><summary>CU-136-plutus-apps-use-case-crowdfunding · line 184</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-E3009: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.clog:184:34-184:52: In argument 1 of `campaign_collection_deadline` is not bound before this goal (variable `CollectionDeadline`)</code></p><p class="rownote"><strong>At the failing line:</strong> <code>campaign_collection_deadline(CollectionDeadline),</code> → a ::in argument not yet bound — declare the producer ::out or bind from the context head first</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.clog</p><figure><pre><code><span class="line"><span class="ln"> 181</span>      selected_refund(Action),
+</span><span class="line"><span class="ln"> 182</span>      tx_signer(TxInfo, Contributor),
+</span><span class="line"><span class="ln"> 183</span>      tx_validity_start(TxInfo, From),
+</span><span class="line errline"><span class="ln"> 184</span>      campaign_collection_deadline(CollectionDeadline),
+</span><span class="line"><span class="ln"> 185</span>      From &gt;= CollectionDeadline.
+</span><span class="line"><span class="ln"> 186</span>  
+</span><span class="line"><span class="ln"> 187</span>  % Collect (source lines 154-160), expressible subset: the owner signs
+</span></code></pre><figcaption>lines 181–187 — failing line 184 highlighted</figcaption></figure></details><details class="row"><summary>CU-212-pebble-two-party-escrow · line 242</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>cardalog check: CLOG-E3009: /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.clog:242:19-242:25: In argument 1 of `escrow_seller` is not bound before this goal (variable `Seller`)</code></p><p class="rownote"><strong>At the failing line:</strong> <code>escrow_seller(Seller),</code> → a ::in argument not yet bound — declare the producer ::out or bind from the context head first</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.clog</p><figure><pre><code><span class="line"><span class="ln"> 239</span>                          just(escrow(_Deadline))))
+</span><span class="line"><span class="ln"> 240</span>  ) :-
+</span><span class="line"><span class="ln"> 241</span>      selected_accept(Action),
+</span><span class="line errline"><span class="ln"> 242</span>      escrow_seller(Seller),
+</span><span class="line"><span class="ln"> 243</span>      tx_signer(TxInfo, Seller),
+</span><span class="line"><span class="ln"> 244</span>      escrow_price(Price),
+</span><span class="line"><span class="ln"> 245</span>      tx_output(Seller, Paid),
+</span></code></pre><figcaption>lines 239–245 — failing line 242 highlighted</figcaption></figure></details></div></section><section id="cabol"><h2>CABOL <span class="count">24 residuals</span></h2><div class="class-card"><h3><code>CABOL-SYNTAX-ERROR</code> <span class="phase-badge" style="background:#7c4a03">parser phase</span> <span class="count">13 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> The locked grammar is closed: CBL-33 enumerates exactly the word-forms that parse (typed USAGEs, tagged LINKAGE, OCCURS DYNAMIC, VALIDATE SIGNATURE/TIME-RANGE, IS [NOT] OMITTED, qualified EVALUATE MATCHING…). Anything else fails at the offending token with a span — fail-closed by design, never a guessed parse.</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">parser</span></div><pre class="acc">       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       CLAIM.
+           IF VESTING-DATUM IS NOT OMITTED
+               VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                   IS AT OR AFTER DEADLINE OF VESTING-DATUM
+               ACCEPT
+           END-IF.</pre><p class="acc-note">The CBL-33 DO block (LOCK:10-22 shape) — parses exit 0 at HEAD. Per-row sanctioned spellings are noted inside each row below.</p></div><details class="row"><summary>CU-041-cardano-foundation-template-vesting-aike · line 78</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol:78:65</code></p><p class="rownote"><strong>At the failing line:</strong> <code>IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS</code> → the CONTAINS membership condition is not on the surface — the sanctioned spelling is VALIDATE SIGNATURE OF &lt;pkh&gt; [OF &lt;rec&gt;] USING TX-INFO OF SCRIPT-CONTEXT (CBL-33)</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.cabol</p><figure><pre><code><span class="line"><span class="ln">  75</span>        *       correction per T-17 review F-1, matching CU-005 cabol).
+</span><span class="line"><span class="ln">  76</span>        *
+</span><span class="line"><span class="ln">  77</span>             IF VESTING-DATUM IS NOT OMITTED
+</span><span class="line errline"><span class="ln">  78</span>                 IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
+</span><span class="line"><span class="ln">  79</span>                         OWNER-PKH OF VESTING-DATUM
+</span><span class="line"><span class="ln">  80</span>                     ACCEPT
+</span><span class="line"><span class="ln">  81</span>                 ELSE
+</span></code></pre><figcaption>lines 75–81 — failing line 78 highlighted</figcaption></figure></details><details class="row"><summary>CU-061-aiken-upgradable-multisig · line 211</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.cabol:211:64</code></p><p class="rownote"><strong>At the failing line:</strong> <code>IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS</code> → the CONTAINS membership condition is not on the surface — the sanctioned spelling is VALIDATE SIGNATURE OF &lt;pkh&gt; [OF &lt;rec&gt;] USING TX-INFO OF SCRIPT-CONTEXT (CBL-33)</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.cabol</p><figure><pre><code><span class="line"><span class="ln"> 208</span>             MOVE ZERO TO WS-PRESENT.
+</span><span class="line"><span class="ln"> 209</span>             PERFORM VARYING WS-IDX FROM 1 BY 1
+</span><span class="line"><span class="ln"> 210</span>                     UNTIL WS-IDX &gt; 5
+</span><span class="line errline"><span class="ln"> 211</span>                IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
+</span><span class="line"><span class="ln"> 212</span>                        MULTISIG-SIGNATORY(WS-IDX)
+</span><span class="line"><span class="ln"> 213</span>                   ADD 1 TO WS-PRESENT
+</span><span class="line"><span class="ln"> 214</span>                END-IF
+</span></code></pre><figcaption>lines 208–214 — failing line 211 highlighted</figcaption></figure></details><details class="row"><summary>CU-092-mesh-gift-card · line 212</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.cabol:212:27</code></p><p class="rownote"><strong>At the failing line:</strong> <code>INSPECT TX-INPUT</code> → INSPECT traversal is not on the locked surface (list-traversal gap) — the sanctioned reads are the CALL probes, e.g. CALL &quot;count-tx-inputs-at-script&quot; RETURNING WS-N</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.cabol</p><figure><pre><code><span class="line"><span class="ln"> 209</span>        *    (oneshot.ak 39-40: find over output_reference, at
+</span><span class="line"><span class="ln"> 210</span>        *    least one).
+</span><span class="line"><span class="ln"> 211</span>        *
+</span><span class="line errline"><span class="ln"> 212</span>             INSPECT TX-INPUT
+</span><span class="line"><span class="ln"> 213</span>                 TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO.
+</span><span class="line"><span class="ln"> 214</span>             IF WS-AUTH-COUNT IS LESS THAN 1
+</span><span class="line"><span class="ln"> 215</span>                 REJECT BECAUSE &quot;AUTHORISING UTXO MUST BE SPENT&quot;
+</span></code></pre><figcaption>lines 209–215 — failing line 212 highlighted</figcaption></figure></details><details class="row"><summary>CU-106-opshin-example-micropayments · line 276</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.cabol:276:38</code></p><p class="rownote"><strong>At the failing line:</strong> <code>CONTAINS PUBKEYHASH-ALICE</code> → the CONTAINS membership condition is not on the surface — the sanctioned spelling is VALIDATE SIGNATURE OF &lt;pkh&gt; [OF &lt;rec&gt;] USING TX-INFO OF SCRIPT-CONTEXT (CBL-33)</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.cabol</p><figure><pre><code><span class="line"><span class="ln"> 273</span>        *    TEARDOWN (85-107). Either party may initiate, but a
+</span><span class="line"><span class="ln"> 274</span>        *    party signature is required (86-90).
+</span><span class="line"><span class="ln"> 275</span>                         IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT
+</span><span class="line errline"><span class="ln"> 276</span>                                CONTAINS PUBKEYHASH-ALICE
+</span><span class="line"><span class="ln"> 277</span>                                   OF PAYMENT-CHANNEL
+</span><span class="line"><span class="ln"> 278</span>                            OR SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT
+</span><span class="line"><span class="ln"> 279</span>                                CONTAINS PUBKEYHASH-BOB
+</span></code></pre><figcaption>lines 273–279 — failing line 276 highlighted</figcaption></figure></details><details class="row"><summary>CU-134-plutus-scaffold · line 167</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-134-plutus-scaffold/CU-134-plutus-scaffold.cabol:167:27</code></p><p class="rownote"><strong>At the failing line:</strong> <code>INSPECT TX-INPUT</code> → INSPECT traversal is not on the locked surface (list-traversal gap) — the sanctioned reads are the CALL probes, e.g. CALL &quot;count-tx-inputs-at-script&quot; RETURNING WS-N</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-134-plutus-scaffold/CU-134-plutus-scaffold.cabol</p><figure><pre><code><span class="line"><span class="ln"> 164</span>        *       at least one input whose outRef equals the ref
+</span><span class="line"><span class="ln"> 165</span>        *       parameter; the tally projects each input&#x27;s outRef
+</span><span class="line"><span class="ln"> 166</span>        *       for the comparison, the CU-201 idiom).
+</span><span class="line errline"><span class="ln"> 167</span>             INSPECT TX-INPUT
+</span><span class="line"><span class="ln"> 168</span>                 TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO.
+</span><span class="line"><span class="ln"> 169</span>             IF WS-AUTH-COUNT IS LESS THAN 1
+</span><span class="line"><span class="ln"> 170</span>                REJECT BECAUSE &quot;UTXO NOT CONSUMED&quot;
+</span></code></pre><figcaption>lines 164–170 — failing line 167 highlighted</figcaption></figure></details><details class="row"><summary>CU-144-plutus-apps-use-case-multisig · line 123</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.cabol:123:64</code></p><p class="rownote"><strong>At the failing line:</strong> <code>IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS</code> → the CONTAINS membership condition is not on the surface — the sanctioned spelling is VALIDATE SIGNATURE OF &lt;pkh&gt; [OF &lt;rec&gt;] USING TX-INFO OF SCRIPT-CONTEXT (CBL-33)</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.cabol</p><figure><pre><code><span class="line"><span class="ln"> 120</span>        *    signatories); FC03 canonical N-of-M pattern).
+</span><span class="line"><span class="ln"> 121</span>             PERFORM VARYING WS-IDX FROM 1 BY 1
+</span><span class="line"><span class="ln"> 122</span>                     UNTIL WS-IDX &gt; 5
+</span><span class="line errline"><span class="ln"> 123</span>                IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT CONTAINS
+</span><span class="line"><span class="ln"> 124</span>                        MULTISIG-SIGNATORY(WS-IDX)
+</span><span class="line"><span class="ln"> 125</span>                   ADD 1 TO WS-PRESENT
+</span><span class="line"><span class="ln"> 126</span>                END-IF
+</span></code></pre><figcaption>lines 120–126 — failing line 123 highlighted</figcaption></figure></details><details class="row"><summary>CU-160-wsc-programmable-token-proof-of-concept · line 305</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.cabol:305:10</code></p><p class="rownote"><strong>At the failing line:</strong> <code>END CONTRACT CU-160-WSC-PROGRAMMABLE-TOKEN-PROOF-OF-CONCEPT.</code> → a word-form outside the CBL-33 catalogue — see the accepted block above</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.cabol</p><figure><pre><code><span class="line"><span class="ln"> 302</span>                   &quot;NO WITHDRAWAL ENTRY AT THE WITNESSED INDEX&quot;
+</span><span class="line"><span class="ln"> 303</span>             END-IF
+</span><span class="line"><span class="ln"> 304</span>        *
+</span><span class="line errline"><span class="ln"> 305</span>         END CONTRACT CU-160-WSC-PROGRAMMABLE-TOKEN-PROOF-OF-CONCEPT.
+</span></code></pre><figcaption>lines 302–305 — failing line 305 highlighted</figcaption></figure></details><details class="row"><summary>CU-165-plinth-plutarch-comparison-sundaeswap-nf · line 267</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.cabol:267:27</code></p><p class="rownote"><strong>At the failing line:</strong> <code>INSPECT TX-INPUT</code> → INSPECT traversal is not on the locked surface (list-traversal gap) — the sanctioned reads are the CALL probes, e.g. CALL &quot;count-tx-inputs-at-script&quot; RETURNING WS-N</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-165-plinth-plutarch-comparison-sundaeswap-nf/CU-165-plinth-plutarch-comparison-sundaeswap-nf.cabol</p><figure><pre><code><span class="line"><span class="ln"> 264</span>        *       389-396: some input&#x27;s outRef equals the bootUtxo
+</span><span class="line"><span class="ln"> 265</span>        *       parameter; plistAnyInput, at least one).
+</span><span class="line"><span class="ln"> 266</span>        *
+</span><span class="line errline"><span class="ln"> 267</span>             INSPECT TX-INPUT
+</span><span class="line"><span class="ln"> 268</span>                 TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO
+</span><span class="line"><span class="ln"> 269</span>             IF WS-AUTH-COUNT IS LESS THAN 1
+</span><span class="line"><span class="ln"> 270</span>                 REJECT BECAUSE &quot;BOOT UTXO MUST BE SPENT&quot;
+</span></code></pre><figcaption>lines 264–270 — failing line 267 highlighted</figcaption></figure></details><details class="row"><summary>CU-201-nft-mint · line 137</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.cabol:137:27</code></p><p class="rownote"><strong>At the failing line:</strong> <code>INSPECT TX-INPUT</code> → INSPECT traversal is not on the locked surface (list-traversal gap) — the sanctioned reads are the CALL probes, e.g. CALL &quot;count-tx-inputs-at-script&quot; RETURNING WS-N</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.cabol</p><figure><pre><code><span class="line"><span class="ln"> 134</span>        *       (Helios: tx.inputs.any(input =&gt; input.output_id ==
+</span><span class="line"><span class="ln"> 135</span>        *       outputId); the tally projects each input&#x27;s TxOutRef
+</span><span class="line"><span class="ln"> 136</span>        *       for the comparison).
+</span><span class="line errline"><span class="ln"> 137</span>             INSPECT TX-INPUT
+</span><span class="line"><span class="ln"> 138</span>                 TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO.
+</span><span class="line"><span class="ln"> 139</span>             IF WS-AUTH-COUNT IS LESS THAN 1
+</span><span class="line"><span class="ln"> 140</span>                REJECT BECAUSE &quot;AUTHORISING UTXO MUST BE SPENT&quot;
+</span></code></pre><figcaption>lines 134–140 — failing line 137 highlighted</figcaption></figure></details><details class="row"><summary>CU-203-nft-multisig · line 208</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.cabol:208:27</code></p><p class="rownote"><strong>At the failing line:</strong> <code>INSPECT TX-INPUT</code> → INSPECT traversal is not on the locked surface (list-traversal gap) — the sanctioned reads are the CALL probes, e.g. CALL &quot;count-tx-inputs-at-script&quot; RETURNING WS-N</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.cabol</p><figure><pre><code><span class="line"><span class="ln"> 205</span>        *    NFT2 (189-191): the authorising UTxO must be among the
+</span><span class="line"><span class="ln"> 206</span>        *    spent inputs (source: tx.inputs.any over output_id
+</span><span class="line"><span class="ln"> 207</span>        *    equality; at least one).
+</span><span class="line errline"><span class="ln"> 208</span>             INSPECT TX-INPUT
+</span><span class="line"><span class="ln"> 209</span>                 TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO.
+</span><span class="line"><span class="ln"> 210</span>             IF WS-AUTH-COUNT IS LESS THAN 1
+</span><span class="line"><span class="ln"> 211</span>                REJECT BECAUSE &quot;AUTHORISING UTXO MUST BE SPENT&quot;
+</span></code></pre><figcaption>lines 205–211 — failing line 208 highlighted</figcaption></figure></details><details class="row"><summary>CU-210-helios-escrow · line 243</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.cabol:243:35</code></p><p class="rownote"><strong>At the failing line:</strong> <code>CONTAINS BENEFACTOR-PKH OF ESCROW-DATUM</code> → the CONTAINS membership condition is not on the surface — the sanctioned spelling is VALIDATE SIGNATURE OF &lt;pkh&gt; [OF &lt;rec&gt;] USING TX-INFO OF SCRIPT-CONTEXT (CBL-33)</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.cabol</p><figure><pre><code><span class="line"><span class="ln"> 240</span>        *            The refund/fee value legs are gaps: fail
+</span><span class="line"><span class="ln"> 241</span>        *            closed under the matching signature test.
+</span><span class="line"><span class="ln"> 242</span>                     IF SIGNATORY OF TX-INFO OF SCRIPT-CONTEXT
+</span><span class="line errline"><span class="ln"> 243</span>                             CONTAINS BENEFACTOR-PKH OF ESCROW-DATUM
+</span><span class="line"><span class="ln"> 244</span>                         REJECT BECAUSE
+</span><span class="line"><span class="ln"> 245</span>        *                &quot;2&quot;/&quot;3&quot;/&quot;4&quot;
+</span><span class="line"><span class="ln"> 246</span>                             &quot;CANCEL REFUND/FEE LEGS NOT EXPRESSIBLE&quot;
+</span></code></pre><figcaption>lines 240–246 — failing line 243 highlighted</figcaption></figure></details><details class="row"><summary>CU-225-hydrozoa · line 469</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.cabol:469:46</code></p><p class="rownote"><strong>At the failing line:</strong> <code>IF WS-SEC-MINOR NOT GREATER THAN WS-PREV-MINOR</code> → word-form negated comparison without IS — the sanctioned spelling is IF X IS NOT GREATER THAN Y (the IS-word forms, CBL-33)</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-225-hydrozoa/CU-225-hydrozoa.cabol</p><figure><pre><code><span class="line"><span class="ln"> 466</span>                     VALIDATE SIGNATURE OF WS-VOTE-PEER
+</span><span class="line"><span class="ln"> 467</span>                         USING TX-INFO OF SCRIPT-CONTEXT
+</span><span class="line"><span class="ln"> 468</span>                 WHEN CONSTR 1 (WS-VOTED-COMMIT, WS-PREV-MINOR)
+</span><span class="line errline"><span class="ln"> 469</span>                     IF WS-SEC-MINOR NOT GREATER THAN WS-PREV-MINOR
+</span><span class="line"><span class="ln"> 470</span>                         REJECT BECAUSE
+</span><span class="line"><span class="ln"> 471</span>                            &quot;RATCHET MUST STRICTLY INCREASE VERSION MINOR&quot;
+</span><span class="line"><span class="ln"> 472</span>                     END-IF
+</span></code></pre><figcaption>lines 466–472 — failing line 469 highlighted</figcaption></figure></details><details class="row"><summary>CU-230-scalus-bilinear-accumulators · line 320</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [CABOL-SYNTAX-ERROR] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.cabol:320:28</code></p><p class="rownote"><strong>At the failing line:</strong> <code>VERIFY-NON-MEMBERSHIP.</code> → an invented VERIFY-&lt;something&gt; verb — non-membership is a recorded gap; restate via the count probes (CALL &quot;count-&quot;… = 0) or record per the register</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-230-scalus-bilinear-accumulators/CU-230-scalus-bilinear-accumulators.cabol</p><figure><pre><code><span class="line"><span class="ln"> 317</span>        *    e(g1, g2) with the extended-GCD proof pair (S on G2,
+</span><span class="line"><span class="ln"> 318</span>        *    T on G1) (docstring 47-63); the Miller-loop products
+</span><span class="line"><span class="ln"> 319</span>        *    multiply (75) before the final verify.
+</span><span class="line errline"><span class="ln"> 320</span>         VERIFY-NON-MEMBERSHIP.
+</span><span class="line"><span class="ln"> 321</span>             MOVE FUNCTION BLS12-381-G2-UNCOMPRESS (G2-POWER (1))
+</span><span class="line"><span class="ln"> 322</span>                 TO WS-G2-GEN
+</span><span class="line"><span class="ln"> 323</span>             MOVE FUNCTION BLS12-381-G1-UNCOMPRESS
+</span></code></pre><figcaption>lines 317–323 — failing line 320 highlighted</figcaption></figure></details></div><div class="class-card"><h3><code>CABOL-PARSE-041</code> <span class="phase-badge" style="background:#7c4a03">parser phase</span> <span class="count">10 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> Integer-spelled data levels (02..06) desugar to the nearest deeper token level; where that would change the nesting the source expresses — a 04 group parenting a 05 child — the entry refuses rather than building a silently mis-nested tree. The refusal is the honest behavior; the artifact's record must use one consistent level family.</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">parser</span></div><pre class="acc">       01 VESTING-DATUM.
+          02 BENEFICIARY  PIC X(28) USAGE PAYMENT-KEY-HASH.
+          02 DEADLINE     USAGE POSIX-TIME.</pre><p class="acc-note">One consistent family (01/02, or 01/05/10) — every child's parent is then the nearest shallower entry, and the desugar preserves it.</p></div><details class="row"><summary>CU-011-cardano-foundation-template-crowdfund-ai · line 189</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.cabol:189:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 DONATION   USAGE DATA TAG 0. *&gt; pair Constr 0</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.cabol</p><figure><pre><code><span class="line"><span class="ln"> 186</span>                  04 GOAL          USAGE INTEGER.
+</span><span class="line"><span class="ln"> 187</span>                  04 DEADLINE      USAGE POSIX-TIME.
+</span><span class="line"><span class="ln"> 188</span>                  04 WALLETS       OCCURS DYNAMIC.
+</span><span class="line errline"><span class="ln"> 189</span>                     05 DONATION   USAGE DATA TAG 0. *&gt; pair Constr 0
+</span><span class="line"><span class="ln"> 190</span>                        06 DONOR   PIC X(28) USAGE PAYMENT-KEY-HASH.
+</span><span class="line"><span class="ln"> 191</span>                        06 AMOUNT  USAGE INTEGER.
+</span><span class="line"><span class="ln"> 192</span>        *
+</span></code></pre><figcaption>lines 186–192 — failing line 189 highlighted</figcaption></figure></details><details class="row"><summary>CU-063-zklogin-aiken · line 181</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.cabol:181:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 PROOF-PI-A USAGE DATA.  *&gt; ByteArray</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.cabol</p><figure><pre><code><span class="line"><span class="ln"> 178</span>        *    records (ByteArray x 3, unbounded on the source type).
+</span><span class="line"><span class="ln"> 179</span>               03 PROOFS         OCCURS DYNAMIC.
+</span><span class="line"><span class="ln"> 180</span>                  04 PROOF       USAGE DATA TAG 0. *&gt; pair-less record
+</span><span class="line errline"><span class="ln"> 181</span>                     05 PROOF-PI-A USAGE DATA.  *&gt; ByteArray
+</span><span class="line"><span class="ln"> 182</span>                     05 PROOF-PI-B USAGE DATA.  *&gt; ByteArray
+</span><span class="line"><span class="ln"> 183</span>                     05 PROOF-PI-C USAGE DATA.  *&gt; ByteArray
+</span><span class="line"><span class="ln"> 184</span>        *
+</span></code></pre><figcaption>lines 178–184 — failing line 181 highlighted</figcaption></figure></details><details class="row"><summary>CU-085-merkleized-validator · line 173</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.cabol:173:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 PAIR-PURPOSE   USAGE DATA. *&gt; pair field 0</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.cabol</p><figure><pre><code><span class="line"><span class="ln"> 170</span>               03 DELEGATED-REDEEMERS
+</span><span class="line"><span class="ln"> 171</span>                  OCCURS DYNAMIC. *&gt; (purpose, redeemer) pairs
+</span><span class="line"><span class="ln"> 172</span>                  04 RDMR-PAIR     USAGE DATA TAG 0. *&gt; pair Constr 0
+</span><span class="line errline"><span class="ln"> 173</span>                     05 PAIR-PURPOSE   USAGE DATA. *&gt; pair field 0
+</span><span class="line"><span class="ln"> 174</span>                     05 PAIR-REDEEMER  USAGE DATA. *&gt; pair field 1
+</span><span class="line"><span class="ln"> 175</span>               03 FILLER         USAGE DATA. *&gt; datums
+</span><span class="line"><span class="ln"> 176</span>               03 FILLER         USAGE DATA. *&gt; transaction ID
+</span></code></pre><figcaption>lines 170–176 — failing line 173 highlighted</figcaption></figure></details><details class="row"><summary>CU-094-mesh-marketplace · line 121</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.cabol:121:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 SELLER-CREDENTIAL USAGE DATA TAG 0.</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.cabol</p><figure><pre><code><span class="line"><span class="ln"> 118</span>        * (the Script alternative, Constr 1, rejects at decode,
+</span><span class="line"><span class="ln"> 119</span>        * where the source&#x27;s address_pub_key expect fails)
+</span><span class="line"><span class="ln"> 120</span>                  04 SELLER             USAGE DATA TAG 0.
+</span><span class="line errline"><span class="ln"> 121</span>                     05 SELLER-CREDENTIAL USAGE DATA TAG 0.
+</span><span class="line"><span class="ln"> 122</span>                        06 SELLER-PKH
+</span><span class="line"><span class="ln"> 123</span>                           PIC X(28) USAGE PAYMENT-KEY-HASH.
+</span><span class="line"><span class="ln"> 124</span>        * stake credential unused — any Maybe shape accepted
+</span></code></pre><figcaption>lines 118–124 — failing line 121 highlighted</figcaption></figure></details><details class="row"><summary>CU-103-opshin-example-liquidity-pool · line 256</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.cabol:256:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 TOKEN-A     USAGE DATA. *&gt; opaque (reserves gap)</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.cabol</p><figure><pre><code><span class="line"><span class="ln"> 253</span>        * Fraction = Constr 1 [numerator, denominator].
+</span><span class="line"><span class="ln"> 254</span>               03 POOL-DATUM     USAGE DATA TAG 0 OPTIONAL.
+</span><span class="line"><span class="ln"> 255</span>                  04 IM-POOL-PARAMS USAGE DATA TAG 0.
+</span><span class="line errline"><span class="ln"> 256</span>                     05 TOKEN-A     USAGE DATA. *&gt; opaque (reserves gap)
+</span><span class="line"><span class="ln"> 257</span>                     05 TOKEN-B     USAGE DATA. *&gt; opaque
+</span><span class="line"><span class="ln"> 258</span>                     05 POOL-NFT    USAGE DATA. *&gt; opaque
+</span><span class="line"><span class="ln"> 259</span>                     05 POOL-LP-TOKEN USAGE DATA TAG 0.
+</span></code></pre><figcaption>lines 253–259 — failing line 256 highlighted</figcaption></figure></details><details class="row"><summary>CU-105-opshin-example-marketplace · line 123</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.cabol:123:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 VENDOR-CREDENTIAL USAGE DATA.</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.cabol</p><figure><pre><code><span class="line"><span class="ln"> 120</span>        * (opshin ledger api_v3:186-194); shape-checked at decode,
+</span><span class="line"><span class="ln"> 121</span>        * credential and stake alternatives stay opaque
+</span><span class="line"><span class="ln"> 122</span>                  04 VENDOR       USAGE DATA TAG 0.
+</span><span class="line errline"><span class="ln"> 123</span>                     05 VENDOR-CREDENTIAL USAGE DATA.
+</span><span class="line"><span class="ln"> 124</span>                     05 VENDOR-STAKE      USAGE DATA.
+</span><span class="line"><span class="ln"> 125</span>                  04 OWNER        PIC X(28) USAGE PAYMENT-KEY-HASH.
+</span><span class="line"><span class="ln"> 126</span>        *
+</span></code></pre><figcaption>lines 120–126 — failing line 123 highlighted</figcaption></figure></details><details class="row"><summary>CU-118-smart-contracts-for-ai-inference-payments · line 243</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.cabol:243:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 NEXT-PAY-TIME</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.cabol</p><figure><pre><code><span class="line"><span class="ln"> 240</span>                     PIC X(28) USAGE PAYMENT-KEY-HASH.
+</span><span class="line"><span class="ln"> 241</span>                  04 NEXT-PAYMENT
+</span><span class="line"><span class="ln"> 242</span>                     USAGE DATA TAG 0.
+</span><span class="line errline"><span class="ln"> 243</span>                     05 NEXT-PAY-TIME
+</span><span class="line"><span class="ln"> 244</span>                        USAGE POSIX-TIME.
+</span><span class="line"><span class="ln"> 245</span>                  04 PAYMENT-INTERVALL
+</span><span class="line"><span class="ln"> 246</span>                     USAGE INTEGER.
+</span></code></pre><figcaption>lines 240–246 — failing line 243 highlighted</figcaption></figure></details><details class="row"><summary>CU-127-muesliswap-order-book-contracts · line 210</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.cabol:210:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 O-CREATOR</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.cabol</p><figure><pre><code><span class="line"><span class="ln"> 207</span>        *    disclosed corners (banner).
+</span><span class="line"><span class="ln"> 208</span>               03 ORDER-DATUM    USAGE DATA TAG 0 OPTIONAL.
+</span><span class="line"><span class="ln"> 209</span>                  04 ORDER       USAGE DATA TAG 0.
+</span><span class="line errline"><span class="ln"> 210</span>                     05 O-CREATOR
+</span><span class="line"><span class="ln"> 211</span>                        PIC X(28) USAGE PAYMENT-KEY-HASH.
+</span><span class="line"><span class="ln"> 212</span>                     05 O-BUY-CURRENCY
+</span><span class="line"><span class="ln"> 213</span>                        PIC X(28) USAGE BYTE-STRING.
+</span></code></pre><figcaption>lines 207–213 — failing line 210 highlighted</figcaption></figure></details><details class="row"><summary>CU-132-cardano-options-catalyst-milestone · line 302</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.cabol:302:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 OD-REF-TXID</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.cabol</p><figure><pre><code><span class="line"><span class="ln"> 299</span>        * (types.ak 31-52).
+</span><span class="line"><span class="ln"> 300</span>               03 OPTIONS-DATUM  USAGE DATA TAG 0 OPTIONAL.
+</span><span class="line"><span class="ln"> 301</span>                  04 OD-REF      USAGE DATA TAG 0.
+</span><span class="line errline"><span class="ln"> 302</span>                     05 OD-REF-TXID
+</span><span class="line"><span class="ln"> 303</span>                        PIC X(32) USAGE BYTE-STRING.
+</span><span class="line"><span class="ln"> 304</span>                     05 OD-REF-TXIDX
+</span><span class="line"><span class="ln"> 305</span>                        USAGE INTEGER.
+</span></code></pre><figcaption>lines 299–305 — failing line 302 highlighted</figcaption></figure></details><details class="row"><summary>CU-234-hebi-example-contracts · line 152</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>error: [PARSE-041] /Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-234-hebi-example-contracts/CU-234-hebi-example-contracts.cabol:152:22</code></p><p class="rownote"><strong>At the failing line:</strong> <code>05 VENDOR-CREDENTIAL USAGE DATA.</code> → a 05-level entry under a parent of another integer family — re-express the record into one consistent family</p><p class="path">/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-234-hebi-example-contracts/CU-234-hebi-example-contracts.cabol</p><figure><pre><code><span class="line"><span class="ln"> 149</span>        * (hebi ledger api_v2.py:164-171); shape-checked at decode,
+</span><span class="line"><span class="ln"> 150</span>        * credential and stake alternatives stay opaque
+</span><span class="line"><span class="ln"> 151</span>                  04 VENDOR       USAGE DATA TAG 0.
+</span><span class="line errline"><span class="ln"> 152</span>                     05 VENDOR-CREDENTIAL USAGE DATA.
+</span><span class="line"><span class="ln"> 153</span>                     05 VENDOR-STAKE      USAGE DATA.
+</span><span class="line"><span class="ln"> 154</span>                  04 OWNER        PIC X(28) USAGE PAYMENT-KEY-HASH.
+</span><span class="line"><span class="ln"> 155</span>        *
+</span></code></pre><figcaption>lines 149–155 — failing line 152 highlighted</figcaption></figure></details></div><div class="class-card"><h3><code>CABOL-CRASH-INT-OF-STRING</code> <span class="phase-badge" style="background:#8b1d1d">compiler defect phase</span> <span class="count">1 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> Not a refusal at all: the literal parser calls int_of_string on the digit run, 9223372036854775807 (2³63−1) overflows OCaml's 63-bit int, and the Failure escapes uncaught — no located diagnostic, no structured code, a bare crash.</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">compiler defect</span></div><pre class="acc">       MOVE 9223372036854775807 TO WS-MAX-LQ-CAP.
+       % after the defect fix: Z-range literal, parses as-is
+       % until then: a literal within ±(2^62-1), or the value
+       % read from a datum/redeemer operand</pre><p class="acc-note">The one residual where the fix is in the compiler, not the corpus or the surface (R1 stage 0 defect item).</p></div><details class="row"><summary>CU-130-spectrum-finance-cardano-dex · line 362</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-130-spectrum-finance-cardano-dex/CU-130-spectrum-finance-cardano-dex.cabol:362:35: int_of_string</code> <span class="trunc">ledger class was a truncated dump — resolved live</span></p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-130-spectrum-finance-cardano-dex/CU-130-spectrum-finance-cardano-dex.cabol</p><figure><pre><code><span class="line"><span class="ln"> 359</span>        *    1. The pool constant maxLqCap = 0x7fffffffffffffff
+</span><span class="line"><span class="ln"> 360</span>        *       (Contracts/Pool.hs 66-68; 19 digits — banner).
+</span><span class="line"><span class="ln"> 361</span>        *
+</span><span class="line errline"><span class="ln"> 362</span>             MOVE 9223372036854775807 TO WS-MAX-LQ-CAP
+</span><span class="line"><span class="ln"> 363</span>        *
+</span><span class="line"><span class="ln"> 364</span>        *    2. Decode the redeemer record (Constr 0 [action,
+</span><span class="line"><span class="ln"> 365</span>        *       selfIx], 91-100): the tag pin mirrors the source&#x27;s
+</span></code></pre><figcaption>lines 359–365 — failing line 362 highlighted</figcaption></figure></details></div></section><section id="adabasic"><h2>AdaBasic <span class="count">3 residuals</span></h2><div class="class-card"><h3><code>ABAS-E2101</code> <span class="phase-badge" style="background:#7c4a03">parser phase</span> <span class="count">3 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> The locked skeleton is flat REQUIRE lines (ABA-27): one VALIDATOR header with a purpose line, then REQUIRE/ACCEPT. Block and branch constructs (CASE arms, IF/END IF) are not in the grammar, so the parser fails at the identifier or closer where the unsupported construct sits.</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">parser</span></div><pre class="acc">CONTRACT FamilyVestingClaim
+TARGET PlutusV3
+USES VestingDatumV1
+
+VALIDATOR Claim
+    SPENDING CONTEXT Ctx
+    DIM ClaimDatum AS VestingDatum = Ctx.Datum
+
+    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
+    REQUIRE Ctx.ValidityStart &gt;= ClaimDatum.Deadline
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT</pre><p class="acc-note">The ABA-27 DO skeleton — parses exit 0 at HEAD.</p></div><details class="row"><summary>CU-028-cardano-foundation-template-price-bet-sc · line 150</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.abas:150:13: [ABAS-E2101] IF requires ELSE before END IF</code></p><p class="rownote"><strong>At the failing line:</strong> <code>END IF</code> → no IF blocks in the skeleton — remove the block; guards are flat REQUIRE lines</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.abas</p><figure><pre><code><span class="line"><span class="ln"> 147</span>              REQUIRE BetState.Player IN Ctx.Signers
+</span><span class="line"><span class="ln"> 148</span>              IF Ctx.ValidityStart &gt; BetState.Deadline THEN
+</span><span class="line"><span class="ln"> 149</span>                  REJECT &quot;deadline passed&quot;
+</span><span class="line errline"><span class="ln"> 150</span>              END IF
+</span><span class="line"><span class="ln"> 151</span>              &#x27; Not enforceable here: the oracle reference input at
+</span><span class="line"><span class="ln"> 152</span>              &#x27; the Win index (:110), its script-credential match
+</span><span class="line"><span class="ln"> 153</span>              &#x27; against oracleScriptHash (:111-115), the one-shot
+</span></code></pre><figcaption>lines 147–153 — failing line 150 highlighted</figcaption></figure></details><details class="row"><summary>CU-132-cardano-options-catalyst-milestone · line 160</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.abas:160:56: [ABAS-E2101] expected an identifier</code></p><p class="rownote"><strong>At the failing line:</strong> <code>REQUIRE Ctx.ValidityStart &gt;= ContractDatum.End</code> → a construct outside the ABA-27 skeleton — the parser anchors at the identifier position; see the accepted block</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-132-cardano-options-catalyst-milestone/CU-132-cardano-options-catalyst-milestone.abas</p><figure><pre><code><span class="line"><span class="ln"> 157</span>              &#x27; Seller signature (:273) and the deadline leg (:276,
+</span><span class="line"><span class="ln"> 158</span>              &#x27; the same valid_from_at_least helper).
+</span><span class="line"><span class="ln"> 159</span>              REQUIRE ContractDatum.SellerKey IN Ctx.Signers
+</span><span class="line errline"><span class="ln"> 160</span>              REQUIRE Ctx.ValidityStart &gt;= ContractDatum.End
+</span><span class="line"><span class="ln"> 161</span>              &#x27; The NFT burn (:270-271) and the payout to an output
+</span><span class="line"><span class="ln"> 162</span>              &#x27; keyed by the seller credential (:279-288) need
+</span><span class="line"><span class="ln"> 163</span>              &#x27; mint-value and output/address access (ABA-08, ABA-20);
+</span></code></pre><figcaption>lines 157–163 — failing line 160 highlighted</figcaption></figure></details><details class="row"><summary>CU-212-pebble-two-party-escrow · line 112</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.abas:112:14: [ABAS-E2101] CASE expects an integer, boolean, or string literal</code></p><p class="rownote"><strong>At the failing line:</strong> <code>CASE Accept</code> → CASE arms are not in the grammar — restate as flat REQUIRE lines (the skeleton has no branches)</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.abas</p><figure><pre><code><span class="line"><span class="ln"> 109</span>      DIM EscrowState AS TwoPartyEscrowDatum = Ctx.Datum
+</span><span class="line"><span class="ln"> 110</span>  
+</span><span class="line"><span class="ln"> 111</span>      SELECT CASE REDEEMER
+</span><span class="line errline"><span class="ln"> 112</span>          CASE Accept
+</span><span class="line"><span class="ln"> 113</span>              &#x27; The seller completes the trade and is paid. The
+</span><span class="line"><span class="ln"> 114</span>              &#x27; source owes this arm: the seller must sign
+</span><span class="line"><span class="ln"> 115</span>              &#x27; (index.pebble:45); the tx must be incapable of
+</span></code></pre><figcaption>lines 109–115 — failing line 112 highlighted</figcaption></figure></details></div></section><section id="pascard"><h2>PasCard <span class="count">2 residuals</span></h2><div class="class-card"><h3><code>PASC-P5-E010</code> <span class="phase-badge" style="background:#0d5c63">checker (semantic) phase</span> <span class="count">1 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> The checked route validates dotted fields against the locked predicate lattice; aggregate-style datum fields (a computed totalSum) are unknown forms — arithmetic beyond +/- over datum fields is a recorded PAS-15(11) gap (record, never invent).</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">checker (semantic)</span></div><pre class="acc">  require(Context.Tx.SignedBy(Context.RewardCred));
+  % sanctioned: locked predicates with literal/const operands;
+  % a computed aggregate field has no accepted form yet</pre><p class="acc-note">Fix rides the R4 census classes (aggregates/arithmetic), not a pascard parser change.</p></div><details class="row"><summary>CU-012-cardano-foundation-template-crowdfund-sc · line 123</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard:123:13: error: [PASC-P5-E010] unknown v2 requirement &quot;Datum&quot;</code> <span class="trunc">ledger class was a truncated dump — resolved live</span></p><p class="rownote"><strong>At the failing line:</strong> <code>require Datum.totalSum &gt;= Datum.goal;</code> → an aggregate-style computed datum field — outside the locked predicate lattice (PAS-15(11) recorded gap)</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard</p><figure><pre><code><span class="line"><span class="ln"> 120</span>    end;
+</span><span class="line"><span class="ln"> 121</span>    Withdraw: begin
+</span><span class="line"><span class="ln"> 122</span>      require Context.Validity.StartsAfter(Datum.deadline);
+</span><span class="line errline"><span class="ln"> 123</span>      require Datum.totalSum &gt;= Datum.goal;
+</span><span class="line"><span class="ln"> 124</span>      require Context.Tx.SignedBy(Datum.recipient);
+</span><span class="line"><span class="ln"> 125</span>      accept
+</span><span class="line"><span class="ln"> 126</span>    end;
+</span></code></pre><figcaption>lines 120–126 — failing line 123 highlighted</figcaption></figure></details></div><div class="class-card"><h3><code>PASC-E2001</code> <span class="phase-badge" style="background:#7c4a03">parser phase</span> <span class="count">1 rows</span></h3><div class="why"><strong>Why this is rejected (the underlying reason):</strong> Dotted forms are closed to the locked assignment/require shapes (PAS-05 amended): the two `as` bindings and the parenthesized locked predicates. An invented dotted helper fails at its token — mint views in particular are a recorded unexercised class (PAS-11/PAS-15).</div><div class="accepted"><div class="acc-head">✅ Accepted / sanctioned form <span class="phasetag">parser</span></div><pre class="acc">  require(SignedBy(ctx.TxInfo, ClaimDatum.beneficiary));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, ClaimDatum.deadline));
+  accept</pre><p class="acc-note">The locked twin predicates (PAS-05 amended) — parse on the shipped route. MintsExactlyOne has no accepted form until the mint wave (R3).</p></div><details class="row"><summary>CU-201-nft-mint · line 36</summary><p class="diag"><strong>Route output at close HEAD:</strong> <code>/Users/angerman/Projects/zw3rk/cabol/examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard:36:39: error: [PASC-E2001] syntax error near unexpected token or incomplete construct; check if/case/function closers, require-*/when patterns, and subrange bounds</code></p><p class="rownote"><strong>At the failing line:</strong> <code>require Context.Tx.MintsExactlyOne();</code> → mint views are a recorded unexercised class (PAS-11/PAS-15) — no accepted dotted form until the R3 mint wave</p><p class="path">examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard</p><figure><pre><code><span class="line"><span class="ln">  33</span>  purpose minting
+</span><span class="line"><span class="ln">  34</span>  params Context
+</span><span class="line"><span class="ln">  35</span>  begin
+</span><span class="line errline"><span class="ln">  36</span>    require Context.Tx.MintsExactlyOne();
+</span><span class="line"><span class="ln">  37</span>    require Context.Tx.AuthoritySpent(&quot;abc123&quot;, 0);
+</span><span class="line"><span class="ln">  38</span>    accept
+</span><span class="line"><span class="ln">  39</span>  end.
+</span></code></pre><figcaption>lines 33–39 — failing line 36 highlighted</figcaption></figure></details></div></section>
+<section class="open" id="beyond">
+<h2 style="border:none;margin-top:0">Beyond the 102 — the other recorded open items at close</h2>
+<p>Not corpus rows, but recorded gaps the continuation goal also closes (its §0 items 2–6):</p>
+<ul>
+<li><strong>Lowering gates (3):</strong> cardalog <code class="inline">compile</code> on locked modules (CLOG-LOCKED-ROUTE), cabol <code class="inline">IS [NOT] OMITTED</code> compile-lowering (CBL-33 boundary a), adabasic initialized <code class="inline">DIM</code> gate (ABAS-E2279, datum modules).</li>
+<li><strong>Remaining purposes (4):</strong> MINTING (incl. karda's declined-with-record combinator — policy leg first), CERTIFYING, VOTING, PROPOSING; the identity-from-context (FAM-2) law unchanged.</li>
+<li><strong>Never-backlogged census classes:</strong> script parameterization (583 bullets), list traversal (194), mint-field views (177), map operations (145), reference-input access (126), positional I/O (101), bytestring remainder (79), higher-order callbacks (109 — recorded re-derivation posture, CC-0238).</li>
+<li><strong>CC-0125 Hydra deposit.ak carve</strong> — never dispositioned; absent from the ledger entirely.</li>
+<li><strong>Corpus closure:</strong> H-3 conventions apply (118/76/103), VERIFICATION re-baselines (N-1, CU-045/057), register collision renumber (PAS-23 ×2, CLG-20 ×2) with citation audit, N-3 CU-128 karda fence flag.</li>
+</ul>
+</section>
+</main>
+<footer>
+Sources: corpus-idiomatic/cardano-2026-08-29/coverage.jsonl (QR notes, per-row classes) ·
+gap-closure-2026-10-03/sweep-w3-boundary.jsonl (live diagnostics at close HEAD dc16389fb) ·
+error semantics verified at src/karda/locked_surface.ml:118,1186,1463-1474,1636-1640 · src/parser/parser.mly (qr_check_level_shape) ·
+src/cardalog/locked_surface.ml:1044-1062 · src/cardalog/bounded_auth_plan.ml:139 · src/adabasic/syntax_for_parser.ml:36-131 ·
+src/pascard/parse_checked.ml:373 · close report gap-closure-2026-10-03/CLOSE-REPORT.md · goal RESIDUAL-CLOSURE-2026-10-05.goal
+</footer></body></html>

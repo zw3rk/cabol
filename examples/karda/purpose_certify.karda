@@ -1,0 +1,23 @@
+/ purpose_certify.karda — locked Karda module form (FAM-1 forward surface).
+/ Certifying-purpose release evidence (ADDENDUM 12(4)): the registered
+/ credential of a real Plutus V3 RegStaking certificate
+/ (Constr 0 [Credential, Maybe Lovelace]) must be the 28-byte key
+/ 0xbbbb...bb (28 0xbb bytes). The declared record
+/ StakeDatumV1.StakeDatum is the same shape (Constr tag 0, two
+/ unchecked fields), so the cast binds the certificate and `owner
+/ reads the credential Constr; first[constrFields[...]] unwraps it to
+/ the 28-byte credential key. Certificates of any other tag fail the
+/ declared-shape tag check fail-closed.
+imports:`PlutusV3`StakeDatumV1;
+certPolicy:{[tx;cert]
+  k: first[constrFields[cert`owner]];
+  require["credential matches"; k = 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb];
+  1b
+ };
+/ The combinator fixes the certifying purpose and the declared certificate record.
+compiledValidator:PlutusV3.certifyingValidator[
+  StakeDatumV1.StakeDatum;
+  certPolicy
+ ];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

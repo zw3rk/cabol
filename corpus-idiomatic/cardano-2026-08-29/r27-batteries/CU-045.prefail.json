@@ -1,0 +1,35 @@
+{
+ "unit": "CU-045-minswap-stableswap",
+ "corpus_row": "CC-0045",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.pascard",
+ "artifact_sha256": "095fc72489c067111171238c5ffb2982ffcb5e5b51102a13d673ae4f8992b366",
+ "oracle": {
+  "repo": "minswap/minswap-stableswap",
+  "commit": "0f093d57f158572437f7fb02b967672508867a19",
+  "path": "validators/pool_validator.ak",
+  "note": "fetched at pinned commit 2026-11-24; ApplyPool arm (:30-40), single pool input/output continuity (:95-116), license window (:140-165), mint==LP-delta (:241-255), WithdrawAdminFee single-script (:308-352)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-licensed-apply",
+   "expect": "accept",
+   "why": "source accepts: the valid apply (pool_validator.ak:30-40,140-165,241-255). Licensed, correctly priced ApplyPool with well-formed remainder",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 0], I 1], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-unlicensed-apply",
+   "expect": "reject",
+   "why": "source rejects: no license token satisfies the deadline window (pool_validator.ak:151-165,1191-1198)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [I 0], I 1], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-bad-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: PoolRedeemer when is total over 3 arms; tag 9 matches none",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (nobody key rejects source-accepted pool transitions)"
+}

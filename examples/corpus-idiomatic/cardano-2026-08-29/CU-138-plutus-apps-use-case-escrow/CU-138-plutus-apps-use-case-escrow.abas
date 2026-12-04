@@ -1,0 +1,126 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum is a bare key hash (bytes, not a Constr record).
+' unit-id: CU-138-plutus-apps-use-case-escrow
+' corpus-row: CC-0138
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Escrow.hs
+' source-sha256: 90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-138-adabasic
+' reviewer: queued
+'
+' General-purpose escrow (plutus-apps use case Escrow.hs; on-chain
+' policy validate :206-215). Deposits accumulate as UTxOs at the
+' script address, each carrying its contributor's payment key hash as
+' the datum (DatumType Escrow = PaymentPubKeyHash, :180); funds unlock
+' only through a Redeem transaction that pays every configured target
+' at least its amount, and each contributor may Refund from the
+' deadline onward. The redeemer Action is Redeem | Refund (:175;
+' unstableMakeIsData :182, tags 0/1). The pay/redeem/refund endpoints,
+' payRedeemRefund and the validator plumbing (:217-378) are off-chain
+' client code with no on-chain counterpart on this surface.
+'
+' The deadline and the target list ride in EscrowParams, a makeLift
+' validator parameter (:143-153), not in the datum. The r29 record
+' relocated the deadline into the decoded datum and widened the datum
+' from a bare key hash to the record {Contributor, Deadline}; that
+' relocation is WITHDRAWN in r30 (see the net-relation note below).
+'
+' Redeem (:210-212): wholly inexpressible, so the arm fails closed (probe ABA-13-foreach.abas)
+' (ABA-22 rung b; CU-012/CU-017 pattern). The fence (escrowDeadline
+' `after` txInfoValidRange, :211) is an upper-bound test -- pinned
+' Interval.hs (plutus c3077e3665ff): after h (Interval _ t) =
+' upperBound h > t (:430-431), i.e. every validity instant strictly
+' before the deadline. The fence direction compiles on the locked
+' surface (REQUIRE Ctx.ValidityEnd < bound, probe
+' ABA-21-validity-end-fence.abas); the after-fence is not the blocker.
+' meetsTarget (:195-204) stays inexpressible, which requires each (probe ABA-13-foreach.abas)
+' target paid at least its amount: to a pubkey via valuePaidTo
+' (:197-198), or to a script address as its single output with the
+' matching datum hash via scriptOutputsAt and OutputDatumHash
+' equality (:199-204) -- output enumeration, value comparison and
+' iteration over the target list are all unsanctioned (ABA-13,
+' ABA-20). The one expressible necessary condition (the lower bound
+' of the validity range sitting before the deadline) bounds nothing,
+' since a range starting before the deadline may still extend past
+' it. No expressible leg bounds the arm, and accepting would
+' authorize unverified state transitions.
+'
+' Refund (:213-215); both legs are expressible, kept in source order:
+' - Fence (:214): (escrowDeadline - 1) `before` txInfoValidRange.
+'   Pinned Interval.hs: before h (Interval f _) = lowerBound h < f
+'   (:425-426), with lowerBound a = LowerBound (Finite a) True
+'   (:298-299) and LowerBound's Ord comparing inclusiveLowerBound
+'   values (:277-280; :225-231): the leg holds iff the validity
+'   range's inclusive lower bound is >= the deadline -- exactly
+'   Ctx.ValidityStart under LD-A3's normalization (closed t -> t,
+'   open t -> t+1 ms), so >= is exact on both finite classes (derived
+'   per helper, the ABA-21 method; not a family default). A NegInf
+'   lower bound rejects on both sides (source False; surface
+'   evaluation rejects); a PosInf/empty range accepts in the source
+'   (Finite h < PosInf is True) and rejects here -- fail-closed on a
+'   class the ledger never emits.
+' - Signature (:215): txSignedBy is find (== k) txInfoSignatories
+'   (pinned PlutusLedgerApi.V2.Contexts.hs:223-226, re-exported via
+'   Script.Utils.V2.Contexts), i.e. typed membership in Ctx.Signers
+'   (LD-A3). The source's on-chain Refund constrains neither the
+'   refund destination nor the spent set (that filtering, :341-345,
+'   is off-chain and stays there); the artifact adds nothing beyond it.
+'
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r29 2-field relocation is
+' withdrawn: it decoded Constr 0 datums the source rejects and
+' rejected every bare-key datum the source accepts. The Redeem arm
+' below stays fail-closed (unreached); what the Refund arm owes is
+' stated in its comments and in the lane limitations.
+'
+' Schema note: USES EscrowDatumV1 is kept for the datum census
+' (named for the source's lifted parameter record EscrowParams);
+' no DIM resolves through it since the deficit is the bare-bytes
+' datum shape, not the module.
+
+CONTRACT FamilyPlutusAppsEscrow
+TARGET PlutusV3
+TYPE Redeem AS CONSTR 0 ()
+TYPE Refund AS CONSTR 1 ()
+USES EscrowDatumV1
+
+VALIDATOR Escrow
+    SPENDING CONTEXT Ctx
+    ' The on-chain datum is the contributor's bare payment key
+    ' hash (DatumType Escrow = PaymentPubKeyHash, Escrow.hs:180):
+    ' bytes, not a Constr record. The locked DIM decodes only tag-0
+    ' Constr records through USES modules; a bare-bytes DIM has no (probe ABA-03-bare-datum.abas)
+    ' checked lowering and is refused with [ABAS-E2279] at the line
+    ' below. Do not "fix" this by re-adding the 2-field DIM: that
+    ' decodes Constr 0 datums the source rejects and rejects every
+    ' bare-key datum the source accepts (lane 99 r29 B3).
+    DIM Contributor AS ByteString = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Redeem
+            ' The redeem fence direction compiles on the locked surface
+            ' (REQUIRE Ctx.ValidityEnd < bound, probe
+            ' ABA-21-validity-end-fence.abas); every meetsTarget leg
+            ' needs output/value decomposition plus target iteration; none of
+            ' that is sanctioned on this surface
+            ' (grounding above), so the arm fails closed (ABA-22).
+            REJECT "redeem cannot be verified"
+        CASE Refund
+            ' Source: refund from the deadline onward (Escrow.hs:213-215),
+            ' unreached (the DIM above refuses): the contributor signs
+            ' and the validity range starts at/after the instance
+            ' deadline (:214). First gate kept as the policy attempt;
+            ' the fence owes the EscrowParams deadline.
+            REQUIRE Contributor IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' The source's Action IsData decode fails on any other
+            ' redeemer shape (Escrow.hs:175, :182).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

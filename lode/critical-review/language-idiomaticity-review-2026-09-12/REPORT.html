@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- REMEDIATED at commit 2a52e488c (2026-09-13): RT-*/LD-*/FAM-* items are
+     resolved or explicitly deferred per CHECKLIST.md + lode/GAPS.md; see
+     REMEDIATION-LOG.md and PHASE5-VERIFICATION-REPORT.txt (91 re-runs:
+     84 exact, 7 predicted, 0 unexplained). Design actions pending user
+     sign-off (GOAL §8). -->
+<title>The CABOL Language Family — Idiomaticity &amp; Canonicality Review (2026-09-12)</title>
+<style>
+:root{--ink:#1a1d23;--muted:#5b6472;--bg:#fafbfc;--card:#ffffff;--line:#e3e7ee;--cabol:#8e44ad;--pascard:#2980b9;--adabasic:#27ae60;--karda:#d35400;--cardalog:#c0392b;--ok:#1e8e3e;--warn:#b45309;--bad:#c62828;--accent:#2c3e50;}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header.hero{background:linear-gradient(135deg,#1f2a44 0%,#2c3e50 60%,#3b4d6b 100%);color:#fff;padding:48px 24px 40px}
+.hero h1{margin:0 0 8px;font-size:30px;line-height:1.25}
+.hero p{margin:4px 0;color:#c9d4e4;max-width:980px}
+.hero .meta{margin-top:14px;font-size:13px;color:#9fb0c9}
+main{max-width:1080px;margin:0 auto;padding:24px 20px 80px}
+nav.toc{position:sticky;top:0;z-index:5;background:rgba(250,251,252,.97);border-bottom:1px solid var(--line);padding:10px 20px;font-size:13.5px}
+nav.toc a{color:var(--accent);text-decoration:none;margin-right:14px;white-space:nowrap}
+nav.toc a:hover{text-decoration:underline}
+h2{font-size:24px;margin:44px 0 10px;padding-top:10px;border-top:2px solid var(--line)}
+h2 .langtag{font-size:12px;vertical-align:middle;color:#fff;border-radius:4px;padding:2px 8px;margin-left:8px}
+h3{font-size:18.5px;margin:26px 0 8px}
+p{margin:8px 0}
+.lede{font-size:17.5px;color:#333c49}
+section{margin-bottom:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin:14px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+pre{background:#f4f6f9;border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font:12.8px/1.5 "SF Mono",SFMono-Regular,Menlo,Consolas,monospace;margin:8px 0}
+pre .cap{display:block;font:600 11.5px/1.4 -apple-system,sans-serif;color:var(--muted);border-bottom:1px dashed var(--line);padding-bottom:5px;margin-bottom:7px}
+code{font:0.92em "SF Mono",Menlo,Consolas,monospace;background:#eef1f5;border-radius:4px;padding:1px 5px}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;font-size:13.8px;margin:10px 0}
+th{background:#eef1f6;text-align:left}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top}
+td.cmd{font:11.8px "SF Mono",Menlo,monospace;word-break:break-all}
+.badge{display:inline-block;font:600 11px/1.7 -apple-system,sans-serif;border-radius:10px;padding:0 9px;white-space:nowrap}
+.ok{background:#e2f3e7;color:var(--ok)}
+.fix{background:#fdf0dd;color:var(--warn)}
+.bad{background:#fbe4e4;color:var(--bad)}
+.info{background:#e7eef8;color:#2b5dad}
+.c-cabol{background:var(--cabol)} .c-pascard{background:var(--pascard)} .c-adabasic{background:var(--adabasic)} .c-karda{background:var(--karda)} .c-cardalog{background:var(--cardalog)}
+.verdict{border-left:4px solid var(--accent);background:#fff;padding:10px 14px;margin:10px 0;border-radius:0 8px 8px 0}
+.verdict.agree{border-color:var(--ok)} .verdict.refine{border-color:var(--warn)}
+.verdict .head{font-weight:700;font-size:13.5px;letter-spacing:.3px}
+.callout{background:#f2f7ee;border:1px solid #d8e8cc;border-radius:8px;padding:12px 16px;margin:12px 0;font-size:14.5px}
+.callout.warn{background:#fdf6ec;border-color:#eedcb8}
+.correction{background:#fdeeee;border:1px solid #f2cfcf;border-radius:8px;padding:10px 14px;margin:10px 0;font-size:14px}
+.small{font-size:13px;color:var(--muted)}
+.kv{font-size:13.5px}
+.kv b{color:var(--accent)}
+.footer{margin-top:60px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <h1>The CABOL Language Family</h1>
+  <p style="font-size:19px;color:#e8eef7">Idiomaticity &amp; Canonicality Review — CABOL · PasCard · AdaBasic · Karda · CardaLog</p>
+  <p>A design-level review of the five languages: what each one is, what its blessed form looks like, how faithfully it speaks its inspiration's idiom (COBOL, Pascal, Ada, k/APL, Datalog), and how strictly its compiler enforces one canonical way — with every example contract and every refusal claim executed against the real compilers.</p>
+  <div class="meta">2026-09-12 · baseline <code style="background:#33415e;color:#dfe7f3">fa9ca8e22</code> (branch <code style="background:#33415e;color:#dfe7f3">integration/four-language-completion-20260908</code>) · method: 5 language-review subagents → 92 runtime verifications through the built CLIs → GLM-5.3 adjudication of 20 design questions · all artifacts archived under <code style="background:#33415e;color:#dfe7f3">verification/</code> and <code style="background:#33415e;color:#dfe7f3">contracts/</code></div>
+</header>
+
+<nav class="toc">
+  <a href="#summary">Summary</a><a href="#method">Method</a><a href="#family">Family at a glance</a><a href="#showcase">One policy, five languages</a>
+  <a href="#cabol">CABOL</a><a href="#pascard">PasCard</a><a href="#adabasic">AdaBasic</a><a href="#karda">Karda</a><a href="#cardalog">CardaLog</a>
+  <a href="#adjudication">Design verdicts</a><a href="#synthesis">Synthesis</a><a href="#appendix">Verification appendix</a>
+</nav>
+
+<main>
+
+<!-- ============ 1. SUMMARY ============ -->
+<section id="summary">
+<h2>1 · Executive summary</h2>
+<p class="lede">The CABOL project ships five real, working Cardano validator languages over one compiler substrate. All five compile today; all five have a blessed skeleton you can write from memory in a minute; all five fail closed with located, stable diagnostic codes. Where they differ — sharply — is in how much of their inspiration's idiom they genuinely speak, and in how many competing "canonical" surfaces they ask an auditor to hold in mind.</p>
+
+<div class="card">
+<table>
+<tr><th>Language</th><th>Inspiration</th><th>Canonical surface (verified)</th><th>Idiom verdict</th><th>Canonicality verdict</th></tr>
+<tr><td><b>CABOL</b> <span class="langtag c-cabol">root</span></td><td>COBOL</td><td>Divisions + positional <code>SCRIPT-CONTEXT</code> linkage + <code>VALIDATE</code>/<code>ASSERT</code>/<code>REJECT BECAUSE</code></td><td>The most faithful idiom match in the family — corpus files could pass for 1985 batch COBOL. Warts: a silent 20-column cliff, a dead <code>SET</code> verb, two builtin namespaces, decorative record names.</td><td>Conventionally canonical, not enforcedly canonical: four spellings per concept survive; a curated handful of refusals (<code>CABOL-TARGET-*</code>) are hard-enforced.</td></tr>
+<tr><td><b>PasCard</b> <span class="langtag c-pascard">Pascal</span></td><td>Pascal/Modula</td><td><code>program …; params Context begin require …; accept end.</code></td><td>Earns Pascal on the skeleton (declarations, <code>case…of</code>, sets, subranges), but is honestly a closed policy-recognizer with Pascal syntax — loops, recursion, general booleans are nongoals with dedicated refusals.</td><td>Strongest <i>enforcement</i> in the family: non-goal preflight (<code>PASC-E24xx</code>), closed requirement vocabulary, and the one true spec-level bound check ("runtime signatory bound must equal the enrolled bound 8"). Undermined by two differently-typed v2 sub-dialects split by token sniffing.</td></tr>
+<tr><td><b>AdaBasic</b> <span class="langtag c-adabasic">Ada/BASIC</span></td><td>Ada + structured BASIC</td><td><code>CONTRACT … TARGET Cardano.PlutusV3 … VALIDATOR V SPENDING … END CONTRACT</code></td><td>"BASIC chassis, Ada trim, Cardano engine": nominal typed declarations, no coercion, <code>END</code>-terminators and <code>REQUIRE</code> discipline are Ada-ish; <code>DIM</code>/<code>NEXT</code>/<code>&lt;&gt;</code>/<code>_</code>-continuations are BASIC; ranges/subtypes/<code>mod</code> are absent.</td><td>Best retirement story (legacy <code>PROGRAM</code> refused everywhere with a migration pointer) — but three surfaces are still classifier-reachable, and the skeleton over-promises: bodies that check clean can still fail lowering (<code>ABAS-E2401</code>).</td></tr>
+<tr><td><b>Karda</b> <span class="langtag c-karda">k/APL</span></td><td>k/APL/q + Plutus</td><td>Bindings + array algebra + terminal <code>require["msg"] ok</code>; narrowing <code>Spending $ ctx`script</code>; constr-case <code>on Arm:</code></td><td>~60% vocabulary, 40% policy-DSL: the mask-and-fold idiom (<code>value where matches</code>, <code>+/</code>) is genuinely array-flavored, but scan/align/each/lookup don't lower, so fluent k is a refusal waiting to happen. Diagnostic quality is best-in-family.</td><td>Most rigorous <i>mechanics</i> (route ownership, MODE stamps, typed refusals), most fragmented <i>outcome</i>: one vesting policy has four spellings with a 10.8× artifact-size spread.</td></tr>
+<tr><td><b>CardaLog</b> <span class="langtag c-cardalog">Datalog</span></td><td>Datalog/Horn + Mercury declarations</td><td>Typed facts + one bounded rule (allow−deny over signatories); narrowing <code>script(Ctx, spending(_Ref, just(D))).</code></td><td>Genuinely Datalog where it counts (stratified <code>not</code>, <code>count</code> aggregates, machine-checked join-order plans); Mercury modes are ceremony; the narrowing clause is the most elegant line in the family — and not reachable from the public CLI.</td><td>Most coherent <i>product</i> canonicality (one admitted rule shape, byte-pinned flagship plans), with honesty disclaimers so thorough the docs spend more words disclaiming power than describing it.</td></tr>
+</table>
+</div>
+
+<div class="callout">
+<b>The one-sentence family diagnosis:</b> every language in the family suffers from the same disease at different severities — <i>multiple surfaces per language, unified only by route ownership rather than by grammar</i> (CABOL's four-spellings-per-concept, Karda's four vesting spellings, PasCard's token-sniffed sub-dialects, AdaBasic's third narrowing grammar, CardaLog's unreachable narrowing port). The single highest-leverage family fix is a hard one-canonical-surface rule per language, promoting the good ideas of the auxiliary surfaces into it. The runner-up: a shared identity-literal discipline — no bare name or atom should ever denote a key hash (this same flaw appears in PasCard, CardaLog and CABOL in three different syntaxes).
+</div>
+</section>
+
+<!-- ============ 2. METHOD ============ -->
+<section id="method">
+<h2>2 · Method &amp; ground-truthing</h2>
+<p>Five language-review subagents (one per language) read the grammars, spec documents, examples, family ports (<code>examples/family/contracts/FC00…FC07</code>) and the largest test suites, and produced design critiques with example portfolios and explicit <i>claims-to-verify</i>. This review deliberately does <b>not</b> repeat the 2026-09-12 implementation code-quality review; it judges the languages, not the code.</p>
+<p>Then the controller <b>built all five compilers</b> (<code>cabol</code>, <code>pascard</code>, <code>adabasic</code>, <code>karda</code>, <code>cardalog</code>) and executed <b>92 verification invocations</b>: every quoted example portfolio piece, every authored demo contract (25, archived in <a href="#appendix"><code>contracts/</code></a>), and every refusal claim. Outcomes:</p>
+<div class="card kv">
+<b>84 of 92 runs matched the reviewer's prediction exactly.</b>
+<b>8 runs corrected or nuanced the record</b> — each is marked <span class="badge fix">corrected</span> where it appears below and in the appendix:
+<ul>
+<li><b>Karda eval fidelity:</b> <code>karda eval</code> faults with <code>Failure("error term")</code> (exit 1) on both sampled canonical programs rather than producing the predicted accept/reject verdicts — eval currently certifies fixture-vs-source agreement, not policy.</li>
+<li><b>Karda <code>--flagship</code> is accepted-and-ignored by <code>compile</code></b> (a non-FC05 program compiled fine under <code>--flagship fc05</code>) — the strict-plan/loose-compile split CardaLog has, Karda has silently too.</li>
+<li><b>CardaLog narrowing ports are not CLI-compilable:</b> the FC01/FC07 <code>script(Ctx, …)</code> ports — the family's showcase for the narrowing surface — are refused by <code>cardalog compile</code> with <code>CLOG-LC2-E-SHAPE</code> ("bounded-auth selects its derived authorization rule"). They compile only through test harnesses.</li>
+<li><b>AdaBasic's skeleton over-promises (verified):</b> an enum-dispatch <code>IF</code> contract passes the type check and then fails lowering with <code>ABAS-E2401 "no supported AdaBasic lowering"</code>.</li>
+<li><b>AdaBasic's ABAS-CHECK envelope (verified):</b> a missing-<code>END IF</code> contract surfaces code <code>ABAS-CHECK</code> with the precise <code>[ABAS-E2101]</code> preserved only inside the message text.</li>
+<li><b>AdaBasic's classifier conflates garbage with legacy:</b> a file starting <code>%%% nope</code> is told the <i>legacy PROGRAM surface is retired</i>.</li>
+<li><b>Karda's type layer catches real errors (verified, twice):</b> two authored demos were refused with precise typing/route diagnostics (<code>KARD-E2015</code>, <code>KARD-E2511</code>) — the refusals are the feature.</li>
+<li><b>CABOL's <code>preprocess</code> resolves COPYBOOKs relative to cwd</b> (<code>copybook not found: test_suppress (searched in: .)</code>) — a workflow nuance, not a language defect.</li>
+</ul>
+</div>
+<p>Finally, the twenty genuinely debatable design questions the reviewers raised were escalated to a GLM-5.3 adjudication subagent, which grounded each verdict in the source (§<a href="#adjudication">9</a>).</p>
+</section>
+
+<!-- ============ 3. FAMILY AT A GLANCE / SHOWCASE ============ -->
+<section id="family">
+<h2>3 · One policy, five languages (all cells runtime-verified)</h2>
+<p>The family's own qualification corpus expresses eight frozen policies (FC00–FC07) in every language. FC03 — a 2-of-3 multisig threshold — compiles in <b>all five</b> (verified: <code>cabol</code> V3, <code>karda</code> K5, <code>pascard</code> P7, <code>adabasic</code> A11, <code>cardalog</code> C12). Side by side:</p>
+
+<div class="grid2">
+<div class="card"><span class="langtag c-cabol">CABOL</span>
+<pre><span class="cap">examples/family/contracts/FC03-multisig-threshold/cabol/ref.cabol (excerpt)</span><code>       01 SCRIPT-CONTEXT.
+       05 MULTISIG-TRANSACTION.
+          10 TX-SIGNATORY FIELD-INDEX SIGNATORIES
+                          PIC X(28) OCCURS 10 TIMES.
+       05 MULTISIG-REDEEMER.
+          10 FILLER           PIC X(1).
+       05 SCRIPT-INFO.
+       10 MULTISIG-DATUM.
+          15 SIGNATORY        PIC X(28) OCCURS 5 TIMES.
+          15 THRESHOLD        PIC S9(18) USAGE COMP-5.
+       PROCEDURE DIVISION.
+       CHECK-SIGNERS.
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+              UNTIL WS-IDX > THRESHOLD
+              ...
+       CHECK-THRESHOLD.</code></pre>
+<p class="small">COBOL virtues on display: level numbers, PIC, <code>OCCURS</code>, <code>FIELD-INDEX</code> pinning a real V3 tx field, paragraph split. Cost: positional linkage ceremony and <code>FILLER</code> placeholders.</p></div>
+
+<div class="card"><span class="langtag c-pascard">PasCard</span>
+<pre><span class="cap">examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard (verbatim)</span><code>program FamilyMultisigThreshold;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const Authorizers: AuthorizerSet =
+  set("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3",
+      "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15",
+      "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb");
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) &gt;= 2;
+  accept
+end.</code></pre>
+<p class="small">The family's most compact full program. A declared-capacity set, a typed const, and one clause. The <code>bounded 8</code> is not decoration — <code>bounded 9</code> is refused (<code>PASC-P5-E010</code>, verified P13).</p></div>
+
+<div class="card"><span class="langtag c-adabasic">AdaBasic</span>
+<pre><span class="cap">examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas (excerpt)</span><code>CONTRACT FamilyMultisigThreshold
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Port SPENDING
+PARAMETER TxSigners AS Signers
+REQUIRE (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerB)) _
+  OR (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerC)) _
+  OR (TRANSACTION_SIGNED_BY(SignerB) AND TRANSACTION_SIGNED_BY(SignerC))
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+<p class="small">The most verbose of the five: 2-of-3 spelled as an OR-of-ANDs because canonical AdaBasic has no threshold idiom. The trailing <code>_</code> continuation is Visual Basic, not Ada.</p></div>
+
+<div class="card"><span class="langtag c-karda">Karda</span>
+<pre><span class="cap">examples/family/contracts/FC03-multisig-threshold/karda/port.karda (excerpt)</span><code>authorized: ["070aaad3…"; "36609c44…"; "92f78a99…"]
+signed: authorized in tx`signatories
+flags: int' signed
+count: +/ flags
+enough: count &gt;= 2
+require["at least two of the three authorized signers"] enough</code></pre>
+<p class="small">Real array thinking — membership, cast-to-flags, sum-reduce, compare — but it is a fixed five-line ritual, and the port's own comment records the cost: <b>61,848 bytes canonical vs 5,722 for the one-line vector spelling (<code>SIGNER-COUNT 2 OF …</code>) — 10.8×.</b></p></div>
+
+<div class="card"><span class="langtag c-cardalog">CardaLog</span>
+<pre><span class="cap">examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog (verbatim)</span><code>pred tx_signatory(payment_key_hash::out) is nondet.
+pred authorized_signer(payment_key_hash::in) is semidet.
+pred present(payment_key_hash::out) is nondet.
+pred threshold_met(integer::out) is semidet.
+
+authorized_signer("070aaad3…").
+authorized_signer("36609c44…").
+authorized_signer("92f78a99…").
+
+present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
+threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
+<p class="small">Textbook Datalog threshold — <code>count</code> aggregate and stratified join — with Mercury-style modes as opening ceremony. Note the backwards <code>2 &lt;= Count</code>: the grammar only has <code>&gt;=</code> and <code>&lt;=</code>.</p></div>
+</div>
+</section>
+
+<!-- ============ 4. CABOL ============ -->
+<section id="cabol">
+<h2>4 · CABOL <span class="langtag c-cabol">COBOL for Cardano</span></h2>
+<p class="lede">The root language: divisions, level numbers, PIC clauses, English verbs — compiled to a single Plutus V3 validator that evaluates to ACCEPT or REJECT. Its spec states the philosophy plainly: <i>"abstract the functional, minimalist nature of UPLC into a familiar, imperative, and highly structured format."</i> The corpus (~500 contracts) uses it as intended — <code>test/contracts/amm_stage2.cabol</code> could drop into a 1985 batch-report program with only the REJECT verbs raising eyebrows.</p>
+
+<h3>4.1 Canonical form (verified)</h3>
+<p>Every contract is poured into one skeleton — IDENTIFICATION (CONTRACT-ID, SCRIPT-PURPOSE), ENVIRONMENT (mandatory <code>COMPILER-TARGET. CARDANO-UPLC-V3.</code>), DATA (positional <code>01 SCRIPT-CONTEXT</code> linkage), PROCEDURE (paragraphs), <code>END CONTRACT</code>. The minimal honest validator:</p>
+<pre><span class="cap">examples/family/contracts/FC07-gift-simple/cabol/ref.cabol — verified: compiles (V2-class run)</span><code>       IDENTIFICATION DIVISION.
+       CONTRACT-ID. FAMILY-GIFT-SIMPLE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 GIFT-TRANSACTION.
+          10 FILLER           PIC X(1).
+       05 GIFT-REDEEMER.
+          10 FILLER           PIC X(1).
+       05 SCRIPT-INFO.
+       10 GIFT-DATUM.
+          15 BENEFICIARY      PIC X(28).
+       PROCEDURE DIVISION.
+       VALIDATE-GIFT.
+           VALIDATE SIGNATURE OF BENEFICIARY.
+           ACCEPT.
+       END CONTRACT FAMILY-GIFT-SIMPLE.</code></pre>
+<p>The authored miniature of this exact shape compiled first try (V9, <span class="badge ok">verified</span>); so did an 88-level EVALUATE vault with <code>VALIDATE SIGNATURES OF A, B AT LEAST 2</code> (V10) and a <code>MOVE FUNCTION SHA-256(P) TO D</code> hashlock (V11).</p>
+
+<h3>4.2 Where the COBOL idiom is real — and worth keeping</h3>
+<ul>
+<li><b>88-levels as enums + <code>EVALUATE TRUE</code>:</b> numeric 88s dispatch a redeemer action exactly like 1985 COBOL (<code>amm_stage2.cabol</code>), with <code>WHEN OTHER REJECT BECAUSE "…"</code> as the total arm.</li>
+<li><b><code>PERFORM VARYING K, V IN MAP</code>:</b> a genuinely nice coinage — COBOL phrasing that folds a Plutus map (<code>conway_treasury_propose.cabol</code>, compiles, V7 <span class="badge ok">verified</span>).</li>
+<li><b><code>INSPECT … TALLYING</code> for asset counting</b> and <b><code>ASSERT OUTPUT 1 HAS-DATUM FROM record REPLACING f BY v</code></b> — a structural output assertion with no COBOL ancestor that reads better than anything comparable in Aiken (<code>lp_token_policy.cabol</code>, compiles, V6).</li>
+<li><b>The <code>VALIDATE</code> verb pair</b> — <code>VALIDATE SIGNATURE OF X.</code> / <code>VALIDATE TIME-RANGE IS AFTER DEADLINE.</code> — is exactly the sentence an auditor wants to read, and <code>REJECT BECAUSE "reason"</code> gives rejections an audit-friendly voice.</li>
+<li><b>A VERIFICATION DIVISION.</b> Machine-checkable Blaster theorems in English logic ("IF TRANSACTION SIGNED BY X AND VALIDITY-RANGE START IS BEFORE T THEN SCRIPT ACCEPTS") — CABOL's one genuinely novel invention; theorems parse in the ordinary compiler (V16 <span class="badge ok">verified</span>).</li>
+<li><b>Quiet good calls:</b> <code>S9(18) USAGE COMP-5</code> as the unanimous big-integer spelling (181 corpus files, zero rivals), hex literals <code>x"…"</code> with wrap tolerance, FILE SECTION killed in favor of the honest positional ScriptContext.</li>
+</ul>
+
+<h3>4.3 The warts (with verified receipts)</h3>
+<div class="correction">
+<b>The 20-column cliff.</b> Level numbers and <code>*</code> comments are recognized only before column 20 — silently. A deliberately over-indented <code>05 DEEP-FIELD</code> (authored <code>anti_column.cabol</code>) fails with a generic message at the wrong altitude (V12 <span class="badge fix">verified refusal</span>):
+<pre>cabol_anti_column.cabol:10:31: Syntax error
+  10 |                              05 DEEP-FIELD PIC X(5).
+     |                               ^
+Error: Unexpected token or missing punctuation
+Possible issues:
+  - Missing period (.) at end of statement ...</pre>
+Nothing tells the author the real rule. COBOL's fixed format was a contract; this shard of it is a landmine.
+</div>
+<div class="correction">
+<b><code>EXIT PERFORM</code> lies.</b> The grammar's own comment says it lowers to a no-op — the loop continues. The authored trap compiled without warning (V13 <span class="badge fix">verified: compiles — that is the trap</span>). A verb whose name promises termination and whose semantics deny it should not parse.
+</div>
+<ul>
+<li><b>SET is a ghost.</b> <code>docs/MOVE-vs-SET.md</code> spends 180 lines arguing SET must exist; zero corpus contracts use it; the doc's claimed MOVE error behavior does not match the grammar.</li>
+<li><b>Two builtin namespaces, five alias spellings.</b> <code>CALL "sha256" USING P RETURNING H</code> vs <code>MOVE FUNCTION SHA-256(P) TO H</code> vs <code>FUNCTION SHA2-256/SHA_256/SHA2_256/SHA256</code> — all verified to compile; nothing marks a canonical form.</li>
+<li><b>Positional linkage with decorative names.</b> Roles come from 05-position, never names; the datum hides as "first named child of <code>SCRIPT-INFO</code>", formatted in the corpus with a blank line so it visually dedents out of its parent. Auditors count 05s.</li>
+<li><b>Verb creep:</b> <code>GOBACK RETURNING</code>, <code>REJECT-TRANSACTION CODE</code>, <code>SEARCH</code>, <code>LEDGER-STORAGE</code>, even <code>REDEFINES</code> (subject of its own design doc) — zero or near-zero corpus use.</li>
+</ul>
+
+<h3>4.4 Canonicality enforcement: hard edges exist, and they teach</h3>
+<p>The enforced set is small but exemplary. Both target refusals fired verbatim (V14/V15 <span class="badge ok">verified</span>):</p>
+<pre>cabol_anti_target.cabol:7:16: Unknown COMPILER-TARGET PLUTUS-UPLC-V3. PLUTUS-UPLC-V3
+is not an alias; use CARDANO-UPLC-V3 for the Cardano UPLC backend or
+MIDNIGHT-ZKIR-V1 for Midnight.
+
+cabol_anti_notarget.cabol:6:16: CONFIGURATION SECTION requires COMPILER-TARGET.
+Expected COMPILER-TARGET. CARDANO-UPLC-V3. or COMPILER-TARGET. MIDNIGHT-ZKIR-V1.</pre>
+<p>Everything else is enforced by convention: <code>PIC</code>/<code>PICTURE</code>, four comparison spellings, three hash spellings, col-0 vs col-7 indentation (the corpus splits 189/166) — all accepted. CABOL is <b>conventionally canonical</b>. The spec docs also lag the implementation badly: <code>PROGRAM-ID</code>, FILE SECTION/FD, fixed linkage names and the three-lam 1.0.0 entry of the early docs do not exist in the compiler (two CABOL spec docs contradict each other on the first one).</p>
+
+<h3>4.5 Verified example portfolio</h3>
+<table>
+<tr><th>Contract</th><th>Teaches</th><th>Run</th></tr>
+<tr><td class="cmd">always_accept.cabol</td><td>Emits <code>(program 1.1.0 (lam ctx …</code> — the V3 single-context entry the early docs still get wrong</td><td><span class="badge ok">compiles</span></td></tr>
+<tr><td class="cmd">FC01/FC03/FC05/FC06 cabol ref.cabol</td><td>Vesting verbs; CONTAINS+PERFORM; EVALUATE MATCHING WHEN CONSTR; CALL "sha256" dispatch</td><td><span class="badge ok">compiles ×4</span></td></tr>
+<tr><td class="cmd">lp_token_policy.cabol</td><td>FUNCTION VALUE-OF-MINT-ASSET; ASSERT … HAS-DATUM FROM … REPLACING</td><td><span class="badge ok">compiles</span></td></tr>
+<tr><td class="cmd">conway_treasury_propose.cabol</td><td>MAP-OF + PERFORM VARYING K,V IN MAP under a PROPOSING purpose</td><td><span class="badge ok">compiles</span></td></tr>
+<tr><td class="cmd">demo1/demo2/demo3 (authored)</td><td>Minimal gift; 88-level EVALUATE vault + threshold verb; FUNCTION hashlock</td><td><span class="badge ok">compiles ×3</span></td></tr>
+<tr><td class="cmd">anti_column (authored)</td><td>The column cliff — and that the error does not explain it</td><td><span class="badge fix">refused, generically</span></td></tr>
+<tr><td class="cmd">anti_exit (authored)</td><td>EXIT PERFORM is a no-op — and compiles anyway</td><td><span class="badge fix">compiles (trap)</span></td></tr>
+<tr><td class="cmd">anti_target / anti_notarget (authored)</td><td>The target refusal pair — the model for what every CABOL refusal should look like</td><td><span class="badge ok">refused, verbatim messages</span></td></tr>
+</table>
+
+<h3>4.6 Adjudicated design verdicts</h3>
+<div class="verdict refine"><div class="head">C1 · The column cliff — REFINE</div>Don't just drop the rule: naive dropping trades a silent trap for a grammar ambiguity (a line-initial <code>05</code> would become an expression statement). Anchor level-number and <code>*</code> recognition to statement/line start and emit a <i>loud</i> diagnostic when the fixed-form reading fails — the current silent <code>&lt; col 20</code> check is indefensible, but the lexer must still say <i>why</i> it refused.</div>
+<div class="verdict refine"><div class="head">C2 · MOVE/SET — REFINE</div>Retire <code>SET id TO operand</code> (MOVE covers it), but keep <code>SET id TO TRUE/FALSE</code> as the sole writer for 88-level condition-names — that is the one place COBOL semantics genuinely need SET. Then make the docs match the surviving grammar exactly.</div>
+<div class="verdict agree"><div class="head">C3 · Positional linkage — AGREE</div>Bind roles by recognized names with position fallback — but the fallback must be a diagnosed warning, never silent; a renamed <code>my-txinfo</code> silently falling back to position is exactly the misbinding class this kills.</div>
+<div class="verdict agree"><div class="head">C4 · Two builtin namespaces — AGREE</div>Keep CALL and FUNCTION as distinct positional forms (statement vs expression context is real COBOL structure), but pick one canonical spelling per builtin and refuse the alias spellings the way <code>PLUTUS-UPLC-V3</code> is refused today.</div>
+</section>
+
+<!-- ============ 5. PASCARD ============ -->
+<section id="pascard">
+<h2>5 · PasCard <span class="langtag c-pascard">Pascal</span></h2>
+<p class="lede">The audit-first dialect: <i>"contracts that look like specifications, behave like programs, and audit like financial controls."</i> The shipped product is the canonical v2 surface (plus a script-record/narrowing sub-surface); the retired line DSL lives archived under <code>examples/pascard/legacy/</code>. Pointers, files, exceptions, objects and self-recursion are not missing features — they are <i>refused with named diagnostics</i>.</p>
+
+<h3>5.1 Canonical form (verified)</h3>
+<pre><span class="cap">examples/family/contracts/FC00-always-accept/pascard/port.pascard — verbatim, entire file; compiles (P6)</span><code>program FamilyAlwaysAccept;
+params Context
+begin
+  accept
+end.</code></pre>
+<p>Five lines wide, and everything the canonical surface can say is visible in its flagship (<code>canonical_threshold_v2.pascard</code> — compiles and checks, P3/P4 <span class="badge ok">verified</span>; <code>pascard parse</code> prints <code>name: CanonicalThresholdV2 / params: [Context] / body: [require; accept]</code>). The datum-driven FC05 vault shows real Pascal cadence — declaration section, <code>case Context.Redeemer of</code> with <code>begin…end</code> arms, per-arm require chains — and compiles (P8).</p>
+
+<h3>5.2 What is genuinely Pascal — and genuinely good</h3>
+<ul>
+<li><b>Sets and subranges.</b> The two most underappreciated Wirth inventions are the right imports for a budgeted chain: <code>set of PaymentKeyHash max 3</code>, and <code>type Deadline = 1..16;</code> — the honest version of what most languages do with a runtime assert.</li>
+<li><b>OX-E10 subranges are the most semantically honest feature in the family.</b> Nominal, inclusive, Z-arbitrary-precision bounds, compiled <i>into the retained UPLC</i> as datum-boundary legs; the bound folds into the schema fingerprint so <code>1..16</code> vs <code>1..17</code> are different ABIs. Verified end to end: the subrange program compiles (P14), and reversed bounds are refused with a naming-the-fix diagnostic (P15 <span class="badge ok">verified</span>):
+<pre>pascard_oxe10_rev.pascard:4:17: error: [PASC-E2501] subrange Deadline has reversed
+bounds 16..1 (require lower ≤ upper)</pre>
+The test suite pins boundary evaluation on the retained artifact: deadline 1 and 16 accept, 0 and 17 reject.</li>
+<li><b>Refusals with a pedagogy.</b> The authored pointer trap fired exactly as documented (P16 <span class="badge ok">verified</span>):
+<pre>pascard_anti_pointer.pascard:3:14: error: [PASC-E2401] pointer types (^) are not PasCard;
+on-chain validators have no manual memory</pre></li>
+<li><b>The one true spec-level bound check.</b> <code>bounded 9</code> parses — and is refused anyway (P13 <span class="badge ok">verified</span>):
+<pre>error: [PASC-P5-E010] runtime signatory bound must equal the enrolled bound 8</pre></li>
+</ul>
+
+<h3>5.3 The warts</h3>
+<ul>
+<li><b>Bare identifiers are key literals.</b> <code>require Context.Tx.SignedBy(ben)</code> bakes the UTF-8 bytes of <code>ben</code> as a PaymentKeyHash. The adjudicator's sharpening: this is <i>silent identity forgery in a validator language</i> — a typo mints a different on-chain key hash — and it inverts Pascal's core rule that identifiers denote variables. The authored sequential-requires demo compiled (P17 <span class="badge ok">verified</span>) using exactly this teaching-atom idiom, which is how the ambiguity propagates.</li>
+<li><b>Two v2 sub-dialects, split by token sniffing.</b> Sets/consts/actions exist only on the canonical route; OX-E10 subranges only on the script-record route; record syntax differs between them (<code>record f:T; g:T end;</code> vs space-separated <code>record beneficiary:PubKeyHash deadline:PosixTime</code>). An author learns a route, not a language.</li>
+<li><b>Legacy retirement is a parse error, not a message.</b> Where AdaBasic's retirement diagnostic names the migration target, PasCard's legacy file just fails: <code>[PASC-P5-E010] expected ';'</code> (P11 <span class="badge fix">verified — functional, unkind</span>).</li>
+<li><b>No general boolean expressions</b> on the canonical route — conditions exist only inside closed policy clauses; sequential <code>require</code>s are the only AND-combinator.</li>
+</ul>
+
+<h3>5.4 Verified example portfolio</h3>
+<table>
+<tr><th>Contract</th><th>Teaches</th><th>Run</th></tr>
+<tr><td class="cmd">FC00/FC03/FC05/FC06/FC04 pascard ports + canonical_claim/threshold/recovery_vault</td><td>The full closed policy vocabulary: sets, consts, CountUnique, case dispatch, Sha256 redeemer checks, AuthoritySpent/MintsExactlyOne minting</td><td><span class="badge ok">compiles ×9</span></td></tr>
+<tr><td class="cmd">pascard_oxe10 (authored)</td><td>Nominal inclusive subranges end-to-end</td><td><span class="badge ok">compiles</span></td></tr>
+<tr><td class="cmd">pascard_th9 / oxe10_rev / anti_pointer (authored)</td><td>The enforcement story: bound equality, reversed bounds, non-goals</td><td><span class="badge ok">refused with exact codes ×3</span></td></tr>
+<tr><td class="cmd">pascard_demo_two_signers (authored)</td><td>Sequential requires as the only AND — and the bare-identifier literal trap in one line</td><td><span class="badge ok">compiles</span></td></tr>
+</table>
+
+<h3>5.5 Adjudicated design verdicts — all four AGREE</h3>
+<div class="verdict agree"><div class="head">P1 · Pascal name — AGREE (state it)</div>Keep the name for affordance — begin/end, <code>:=</code>, declarations genuinely aid audit readability — but the docs should promise a recognizer, not a Pascal. The code says it first: the nongoal refusals define the language.</div>
+<div class="verdict agree"><div class="head">P2 · Two v2 dialects — AGREE (merge the type sections)</div>Token sniffing means certain programs are unparsable purely because their opening tokens look like the other dialect. Merging subranges, sets, consts and actions into one grammar moves route selection from lexer tokens to semantics — the single highest-value move in PasCard, and the same work as P4.</div>
+<div class="verdict agree"><div class="head">P3 · Bare identifiers as keys — AGREE (deprecate)</div>A typo in a name mints a different on-chain key hash. Require quoted/hex literals or a checked const-map binding; free identifiers should never denote key material.</div>
+<div class="verdict agree"><div class="head">P4 · Subranges on the minority route — AGREE (promote)</div>The flagship typing feature is stranded where the flagship contracts can't use it. Promote subranges to the canonical surface (same work as P2) or stop marketing them as a language property.</div>
+</section>
+
+<!-- ============ 6. ADABASIC ============ -->
+<section id="adabasic">
+<h2>6 · AdaBasic <span class="langtag c-adabasic">Ada / structured BASIC</span></h2>
+<p class="lede">The teaching frontend grown up: a canonical <code>CONTRACT / TARGET / VALIDATOR … END CONTRACT</code> surface with typed validators, statically checked, lowered by enrolled bounded routes or refused with located <code>ABAS-E2xxx</code> codes. The retired line-oriented <code>PROGRAM</code> surface is refused on every public subcommand — with the best retirement diagnostic in the family.</p>
+
+<h3>6.1 Canonical form (verified)</h3>
+<pre><span class="cap">examples/adabasic/always_accept.abas — verbatim; compiles (A2) and evals accept (A7)</span><code>CONTRACT AlwaysAccept
+TARGET Cardano.PlutusV3
+VALIDATOR Main SPENDING
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+<pre><span class="cap">examples/adabasic/shared_signer.abas — verbatim; compiles (A3)</span><code>CONTRACT SharedSigner
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Main SPENDING
+PARAMETER TxSigners AS Signers
+REQUIRE SIGNER_PRESENT(TxSigners, "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3")
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+
+<h3>6.2 The idiom, honestly</h3>
+<p><b>"BASIC chassis, Ada trim, Cardano engine" (adjudicated).</b> What is Ada-ish: nominal typed declarations (<code>TYPE VestingDatum AS RECORD … END TYPE</code>), no implicit coercion (mismatch messages name both sides), case-insensitivity, mandatory <code>END</code> terminators, and a SPARK-like <code>REQUIRE/ACCEPT/REJECT</code> discipline with fail-closed teeth. What is BASIC: <code>DIM</code>, optional <code>LET</code>, <code>NEXT Output</code>, <code>REM</code>/<code>'</code> comments, <code>&lt;&gt;</code>, <code>SELECT CASE</code>, trailing-<code>_</code> continuations. What is missing that makes Ada Ada: ranges/subtypes, <code>mod</code>/<code>rem</code> (the surface has division only), packages, generics, exceptions. The datum-bound scope discipline is the gem:</p>
+<pre><span class="cap">examples/family/contracts/FC01-vesting/adabasic/claim.abas — verbatim; compiles (A9)</span><code>TYPE VestingDatum AS RECORD
+  beneficiary AS PaymentKeyHash
+  deadline AS PosixTime
+END TYPE
+VALIDATOR Claim SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS VestingDatum
+    REQUIRE TRANSACTION_SIGNED_BY(beneficiary)
+    REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(deadline)
+    ACCEPT
+  END WITH
+END WITH</code></pre>
+<p><code>WITH DATUM AS Record</code> both proves the Constr-0 datum shape and opens its fields as scoped bindings that vanish at <code>END WITH</code>. Redeemer dispatch uses <code>MATCH … WHEN AS Claim … WHEN OTHER REJECT "…"</code> — an un-Ada hybrid, but consistently fail-closed across the corpus.</p>
+
+<h3>6.3 The warts (with verified receipts)</h3>
+<div class="correction">
+<b>The skeleton over-promises — verified.</b> The authored enum-dispatch contract (<code>adabasic_demoA.abas</code>) passes the type check and fails only at lowering (A14 <span class="badge fix">verified</span>):
+<pre>adabasic_demoA.abas:6:1: error: [ABAS-LOWER] [ABAS-E2401] checked validator body
+has no supported AdaBasic lowering</pre>
+The information needed to refuse exists at check time; the refusal should carry a span there, the way Karda's typed refusals do.
+</div>
+<div class="correction">
+<b>The ABAS-CHECK envelope flattens precision — verified.</b> The missing-<code>END IF</code> trap surfaces the generic code with the precise one preserved only inside the message (A15 <span class="badge fix">verified</span>):
+<pre>error: [ABAS-CHECK] …:5:1: [ABAS-E2101] IF requires ELSE and END IF</pre>
+Machine consumers keying on the code field get one opaque bucket on the most common routes.
+</div>
+<div class="correction">
+<b>The classifier conflates garbage with legacy — verified.</b> A file starting <code>%%% nope</code> is told the legacy PROGRAM surface is retired (A16 <span class="badge fix">verified</span>) — misleading for a file that was never AdaBasic.
+</div>
+<div class="correction">
+<b>The eval exit-code collision — verified.</b> <code>adabasic eval</code> on a legacy file exits <b>2</b> (A6) — the same code as an honest <i>reject</i> verdict (A8: <code>eval: reject (Failure("error term")) mode=residual</code>, exit 2). Automation cannot distinguish "surface error" from "policy outcome" by exit status alone.
+</div>
+<ul>
+<li><b>Mandatory ELSE manufactures noise.</b> Structured <code>IF</code> requires an ELSE arm, so the FC05 flagship ships <code>ELSE REQUIRE TRUE</code> fillers. Adjudicated: drop it for IF (the implicit else is "no effect"); keep mandatory <code>WHEN OTHER/REJECT</code> for MATCH, where totality is real exhaustiveness.</li>
+<li><b>No threshold idiom on the canonical surface</b> — FC03 must spell 2-of-3 as OR-of-ANDs; <code>SIGNER_COUNT</code> never left the retired/narrowing routes.</li>
+<li><b>Three enum spellings across generations</b> and a still-reachable third (<code>PLUTUS V3 …</code>) narrowing surface against the stated one-surface policy.</li>
+</ul>
+
+<h3>6.4 What it gets right that pure Ada-flavor would not</h3>
+<p>Honesty stamps on every artifact line: <code>mode=residual stamp=[RESIDUAL-SC]</code> (A2), eval against a deliberately vacuous context — "nothing is signed, nothing is paid, time has not advanced" — so <code>always_accept</code> evals accept (A7) and <code>shared_signer</code> honestly rejects (A8); a <code>--mode=host</code> filter that refuses mismatches before writing artifacts (A17: <code>--mode=host rejects this program (stamped mode=residual)</code>); floor-division semantics matching the chain since the DEBT-ABAS-SUB1 fix; and the retirement refusal that names its migration model file (A5, verbatim):</p>
+<pre>[ABAS-CLI-LEGACY-RETIRE] adabasic compile: legacy PROGRAM surface is retired; migrate to
+CONTRACT … END CONTRACT (model: examples/adabasic/identity/vesting_fc01.abas) or archive
+under examples/adabasic/legacy/</pre>
+
+<h3>6.5 Verified portfolio &amp; verdicts</h3>
+<table>
+<tr><th>Contract</th><th>Run</th></tr>
+<tr><td class="cmd">always_accept / shared_signer / shared_valid_from + FC01, FC03, FC04, FC05, FC06 ports</td><td><span class="badge ok">compiles ×8, check ×1</span></td></tr>
+<tr><td class="cmd">eval matrix: always_accept → accept 0; shared_signer → reject 2; legacy eval → 2 (collision)</td><td><span class="badge ok">as predicted</span></td></tr>
+<tr><td class="cmd">demoA enum (authored) — the skeleton over-promise</td><td><span class="badge fix">ABAS-E2401 at lowering</span></td></tr>
+<tr><td class="cmd">anti_noendif / garbage / mode=host (authored)</td><td><span class="badge ok">refused; envelope + classifier + mode filter all verified</span></td></tr>
+</table>
+<div class="verdict agree"><div class="head">A1–A4 · All four questions AGREE</div>Keep the Ada name only with an honest feature list (A1); the CONTRACT/VALIDATOR/PARAMETER skeleton is right but must not certify what the lowerer cannot honor — move <code>ABAS-E2401</code>-class refusals to check time with a span (A2); port narrowing's genuinely good ideas (ledger paths, thresholds) into canonical and then retire the third surface (A3); drop mandatory ELSE, keep MATCH totality (A4).</div>
+</section>
+
+<!-- ============ 7. KARDA ============ -->
+<section id="karda">
+<h2>7 · Karda <span class="langtag c-karda">k / APL</span></h2>
+<p class="lede">The family's array-language wager: <i>"transactions are tables. Values are keyed vectors. Validators are equations."</i> k symbols (<code>+/</code>, <code>'</code>), q words (<code>where</code>, <code>in</code>), and Cardano-native projections (<code>tx`signatories</code>, <code>datum`beneficiary</code>) in one grammar. Its diagnostic culture is the best in the family; its surface honesty is the most complicated.</p>
+
+<h3>7.1 Canonical forms — a family of five blessed shapes</h3>
+<pre><span class="cap">Canonical array syntax — examples/karda/shared_paid_to.karda (verbatim); compiles (K3)</span><code>credentials: credential' tx`outputs`address
+matches: credentials = "ben"
+selected: tx`outputs`value where matches
+paid: +/ selected
+paid_lovelace: lovelace' paid
+ok: paid_lovelace &gt;= 40
+require["shared paid to"] ok</code></pre>
+<pre><span class="cap">Constr-case surface — examples/family/contracts/FC06-htlc-hashlock/karda/port.karda (excerpt); compiles (K6)</span><code>s: Spending $ ctx`script
+d: HtlcDatum $ s`datum
+
+on Claim:
+  digest_ok: sha256' preimage = d`hashlock
+  signed: d`buyer in ctx`tx`signatories
+  ok: digest_ok &amp; signed
+  require["hashlock claim unauthorized"] ok
+on Refund:
+  unlocked: ctx`tx`validity`from &gt; d`deadline
+  ...
+other: reject "unknown htlc action"</code></pre>
+<p>Plus narrowing (<code>Spending $ ctx`script</code> as the purpose proof), script-argument headers (<code>plutus: v3 / purpose: / datum: […] / redeemer: _</code>), and the vector sugar (<code>PAID-TO "ben" &gt;= 40</code>, <code>SIGNER-COUNT 2 OF …</code>). One policy, five spellings — see §<a href="#synthesis">10</a>.</p>
+
+<h3>7.2 Where the k idiom is real</h3>
+<p><code>selected: tx`outputs`value where matches</code> then <code>paid: +/ selected</code> is a true whole-vector statement — no loop mechanics, exactly the dossier's "bulk relationship primary". The each-adverbs as unit coercions (<code>int'</code>, <code>credential'</code>, <code>lovelace'</code>) are the right k instinct, and the lexer's contiguity rule for <code>int'</code> plus the refusal of <code>a.b</code> ("<code>.</code> is apply-at-depth, not lookup; write <code>a`b</code> not <code>a.b</code>") show someone actually read the k manuals. The narrowing surface encodes honest Plutus V3 epistemology: one argument, <code>ScriptInfo</code> variants gating field access, the Maybe datum explicit — <code>just(D)</code> rejects a context with no datum, and one that does not narrow accepts it.</p>
+
+<h3>7.3 Where it isn't k — and the refusal culture that shows it</h3>
+<p>The signature operators are precisely the ones that don't lower. The authored scan trap (<code>running: +\ amounts</code>) was refused with the exact predicted diagnostic (K13 <span class="badge ok">verified</span>):</p>
+<pre>KARD-E2213 line 3, column 10-line 3, column 20: sum scan is not supported by the
+current Karda type layer</pre>
+<p>And the retired tabular dialect gets the single best error message in the family (K12 <span class="badge ok">verified</span>):</p>
+<pre>KARD-E1008: the tabular dialect is not Karda: "TABLE" belongs to the retired
+TABLE/ROW/SCHEMA/THRESHOLD/CONSTRAINT surface, which the public Karda route no longer
+accepts. Karda is an APL/K/q-inspired array language; rewrite this program with array
+syntax. A SQL-like table language (CardaSQL) is separate future work and is not part of Karda.</pre>
+<p>The type layer genuinely types: an authored paid-to demo that misapplied <code>lovelace'</code> to a vector was refused <code>KARD-E2015 "lovelace' requires scalar Value, got Value[output[unbounded]]"</code>; the corrected form (matching <code>shared_paid_to.karda</code>) compiles. And the enforcement lattice is verifiable: <code>KARD-E2470</code> MODE-conflict (K11, verbatim message), <code>KARD-E2506</code> datum-under-minting (K17), <code>KARD-E2626</code> missing <code>other: reject</code> (K18), <code>KARD-E2511</code> "the conjunct is not one of them" when the script-argument header route is asked to lower a paid-to leg it cannot.</p>
+
+<h3>7.4 Ground-truth corrections the runtime exposed</h3>
+<div class="correction">
+<b><code>karda eval</code> is currently fixture-bound to the point of faulting.</b> Both sampled programs — <code>shared_signer.karda</code> and <code>vault_s3_cancel.karda</code> — evaluate to <code>eval: fixture=[FIXTURE-RESIDUAL] (Failure("error term"))</code>, exit 1 (K19/K20 <span class="badge fix">verified</span>), rather than the predicted verdicts. Adjudicated: an exit code that mostly measures fixture-vs-source agreement is close to noise — either substitute the teaching keys into the source's own literals (printed), or refuse with the existing exit-3 "unsupported" machinery.
+</div>
+<div class="correction">
+<b><code>--flagship</code> is accepted-and-ignored by <code>karda compile</code>.</b> A non-FC05 program compiled successfully under <code>--flagship fc05</code> (K22 <span class="badge fix">verified</span>) — the strict-plan/loose-compile split CardaLog has openly, Karda has silently.
+</div>
+
+<h3>7.5 Verified portfolio &amp; verdicts</h3>
+<table>
+<tr><th>Contract</th><th>Run</th></tr>
+<tr><td class="cmd">shared_signer / shared_paid_to / shared_valid_from; FC00, FC03, FC04, FC06 ports; vector + MODE-stamped legacy</td><td><span class="badge ok">compiles ×10</span></td></tr>
+<tr><td class="cmd">anti_scan / anti_tabular / anti_noother / anti_purpose (authored)</td><td><span class="badge ok">refused with exact codes (E2213, E1008, E2626, E2506)</span></td></tr>
+<tr><td class="cmd">demo_min (authored)</td><td><span class="badge ok">compiles</span> — the smallest honest program</td></tr>
+<tr><td class="cmd">demo_paid v1 / v2 (authored)</td><td><span class="badge fix">E2015 (typed refusal), then E2511 (route limit)</span> — the type layer and the surface limits are both real and both loud</td></tr>
+<tr><td class="cmd">eval matrix</td><td><span class="badge fix">Failure("error term") ×2 — fixture fidelity gap</span></td></tr>
+</table>
+<div class="verdict agree"><div class="head">K1–K4 · All four questions AGREE</div>A surface that scans like k but lowers membership/sum/mask/compare teaches k programmers the wrong language — commit to real k or rename the honest fragment (K1). Pick canonical-array as the only forward surface, demote the rest to migration-only, and put the "which surface when" table in the manual where a rule belongs (K2). Purpose-from-type (<code>Spending $ ctx`script</code>) is strictly better than purpose headers — it cannot disagree with the legs because it <i>is</i> the legs; keep headers only as cross-check diagnostics during migration (K3). Eval must either adopt the source's own literals or refuse with exit 3 (K4).</div>
+</section>
+
+<!-- ============ 8. CARDALOG ============ -->
+<section id="cardalog">
+<h2>8 · CardaLog <span class="langtag c-cardalog">Datalog / Horn</span></h2>
+<p class="lede">"Contracts as relations, transactions as proofs." The ambition is Mercury-grade typed Datalog; the shipped product is a deliberately shrunken subset — a typed Horn surface, a flagship <b>bounded-auth</b> specialization (allow-list minus deny-list over signatories, negation completed in a strictly lower stratum), exact family-port matchers, and a narrowing surface. Design goal in one sentence: <i>the deduction happens at compile time, host-side, bounded — the on-chain residual is a dumb, honest fold, never a search engine.</i></p>
+
+<h3>8.1 Canonical form (verified, with real planner output)</h3>
+<pre><span class="cap">examples/cardalog/bounded_auth.clog — verbatim; compiles (C2), checks (C3), plans (C4), evals (C5/C6)</span><code>pred tx_signatory(payment_key_hash::out) is nondet.
+pred allow_member(payment_key_hash::in) is semidet.
+pred blocked_member(payment_key_hash::in) is semidet.
+pred authorized_now(payment_key_hash::out) is semidet.
+
+allow_member(alice).
+allow_member(bob).
+allow_member(carol).
+blocked_member(bob).
+
+authorized_now(Key) :- tx_signatory(Key), allow_member(Key), not blocked_member(Key).</code></pre>
+<p>The plan is real evidence, not decoration — <code>cardalog plan</code> emits <code>cardalog.lc1a.plan.v1</code> with the relation table, bounds (8/8/8/8), eligible keys (<code>["alice","carol"]</code>), a <b>scheduled goal order with per-goal binding sets</b>, and the NAF completion proof. Rule order in the source is not semantics; the compiler reorders and proves it. And the honesty extends to cost: <code>cardalog cost</code> reports <code>"cost_status":"Uncosted"</code> with <i>"the in-tree evaluator is unmetered; no Cardano execution-unit meter was run"</i> rather than inventing numbers (C7, verbatim).</p>
+<p>Eval is a real accept/reject decision over the compiled residual (C5/C6 <span class="badge ok">verified</span>): <code>--tx-signer alice</code> → <code>{"runtime":{"status":"Accept"}}</code> exit 0; <code>--tx-signer bob</code> (allowed but blocked) → exit 2.</p>
+
+<h3>8.2 The narrowing clause — the family's most elegant line, and its accessibility scandal</h3>
+<pre><span class="cap">examples/family/contracts/FC07-gift-simple/cardalog/port.clog — verbatim; NOT CLI-compilable (see below)</span><code>:- plutus(v3).
+:- context(Ctx).
+
+script(Ctx, spending(_Ref, just(D))),
+datum(D, gift_datum(Beneficiary)),
+tx(Ctx, Tx),
+signatories(Tx, Signers), member(Beneficiary, Signers).</code></pre>
+<p>Unification <i>is</i> the semantics: <code>just(D)</code> fails a Nothing context; <code>vesting_datum(B, Deadline)</code> narrows the datum; a page of accessor boilerplate from the other four languages becomes one clause. Its design header is the best writing in the codebase. And yet —</p>
+<div class="correction">
+<b>Ground truth: the narrowing surface is not reachable from the public CLI.</b> Both narrowing family ports fail <code>cardalog compile</code> (C13/C14 <span class="badge fix">verified</span>):
+<pre>cardalog compile: CLOG-LC2-E-SHAPE: FC01…/port.clog:2:1-2:15: bounded-auth selects its
+derived authorization rule; source queries are outside this finite route</pre>
+The bounded-auth route claims the file and mis-describes the <code>:- context(Ctx).</code> prelude as a "source query". These ports compile only through test harnesses. The family's most logical surface is, at CLI level, a museum piece.
+</div>
+
+<h3>8.3 Idiom critic: earns the "-Log", pays Mercury rent</h3>
+<p>Genuinely Datalog: the closed-world <code>not blocked_member(Key)</code> anti-join is the textbook allow-minus-deny; stratification is machine-checked (<code>CLOG-LC2-E-STRATUM</code>); <code>count(present(_), Count)</code> is the canonical counting idiom; aggregates cannot be negated (<code>CLOG-E2020</code>). Not Datalog: the determinism ladder (<code>is nondet.</code> / <code>is semidet.</code>) functions as shape-checking ceremony — the refusals it produces (<code>CLOG-LC2-E-DERIVED</code>) read like bureaucracy, not types. Not Datalog and not COBOL: only <code>&gt;=</code> and <code>&lt;=</code> exist, so canonical FC03 writes the backwards-reading <code>2 &lt;= Count</code>. The Prolog non-goals are enforced at the lexer and checker with teaching messages (verified C9):</p>
+<pre>cardalog compile: CLOG-E2815: …: positive recursion on `path` is planned as deferred and
+is not admitted on the public retained compiler/evaluator route (no unbounded DFS /
+on-chain Prolog resolution)</pre>
+
+<h3>8.4 Enforcement &amp; honesty — the family's most elaborate story</h3>
+<ul>
+<li><b>One rule shape, enforced:</b> bounded-auth admission demands exactly one rule, one negated goal, four declarations, no aggregates/comparisons, deduplicated keys, ≥1 and ≤8 eligible keys — every miss a located code.</li>
+<li><b>Legacy is dead, not deprecated:</b> <code>CLOG-LC2-E-LEGACY</code> on <code>examples/cardalog/legacy/payment_threshold.clog</code> (C8 <span class="badge ok">verified</span>); <code>--native</code> is "retired option --native (bounded-auth is the default route)" (C18).</li>
+<li><b>Flagship plans are byte-pinned — for <code>plan</code> only.</b> <code>plan --flagship fc01</code> on anything but the retained canonical source refuses with a paragraph explaining the pin and naming the first differing line (C17, verbatim). <code>compile --flagship</code> ignores the flag entirely — a split the CLI honesty tests pin deliberately, and the single hardest thing in the family CLI to explain.</li>
+<li><b>The plan's bounds are evidence-shaped, not contract-shaped:</b> the code's own header admits <code>bounds.signatories = 8</code> is "an example default planner bound… not a teaching overflow ceiling" for the runtime walk.</li>
+<li><b>Identity-literal schizophrenia:</b> <code>bounded_auth.clog</code> ships teaching atoms (<code>allow_member(alice).</code>); the FC03 port insists on 56-hex literals ("no teaching a1/a2/a3 atoms"); FC05/FC06 claim legs still ship <code>beneficiary(ben).</code> and <code>buyer(buyer).</code> — the same auditor-hostile flaw as PasCard's P3 in Datalog skin. Adjudicated fix: a validated <code>pkh("…")</code> constructor; free atoms denoting key hashes become a parse error.</li>
+</ul>
+
+<h3>8.5 Verified portfolio &amp; verdicts</h3>
+<table>
+<tr><th>Contract</th><th>Run</th></tr>
+<tr><td class="cmd">bounded_auth: compile / check / plan / eval(2) / cost / explain</td><td><span class="badge ok">all as documented — the full honesty pipeline</span></td></tr>
+<tr><td class="cmd">FC03 port compile+plan; FC05 dispatch compile; authored demo_vault (typed paid-sum claim)</td><td><span class="badge ok">compiles ×4</span></td></tr>
+<tr><td class="cmd">FC01/FC07 narrowing ports</td><td><span class="badge fix">CLOG-LC2-E-SHAPE — unreachable from the CLI (corrected)</span></td></tr>
+<tr><td class="cmd">anti_recursion / anti_query / legacy / --native / plan --flagship mismatch (authored)</td><td><span class="badge ok">refused with exact codes and verbatim teaching messages</span></td></tr>
+</table>
+<div class="verdict refine"><div class="head">D1 · The Datalog sweet spot — REFINE (sequential, not alternative)</div>Brand honestly as typed allow-minus-deny policy clichés with a Datalog skin <i>now</i>, and make narrowing-promotion the explicit roadmap endpoint — contingent on making it compile-reachable first; promoting an unreachable surface today would just relocate the dishonesty.</div>
+<div class="verdict agree"><div class="head">D2–D4 · AGREE</div>One canonical-plan builder shared by plan and compile — "plan prints exactly what compile will lower, plus evidence" — and replace or omit the not-real signatories bound (D2). Wire the modes to the planner output visibly or cut to the two that matter (D3). A parse-time-validated <code>pkh("…")</code> constructor; free atoms denoting key hashes become a parse error (D4 — the same fix as PasCard P3).</div>
+</section>
+
+<!-- ============ 9. ADJUDICATION ============ -->
+<section id="adjudication">
+<h2>9 · Adjudicated design verdicts (20 questions)</h2>
+<p class="small">Escalated to a GLM-5.3 adjudication subagent; every verdict grounded in source citations. 18 AGREE · 2 REFINE · 0 DISAGREE. Full text in §4–8 above; summary:</p>
+<div class="card">
+<table>
+<tr><th>Q</th><th>Question</th><th>Verdict</th><th>Position</th></tr>
+<tr><td>C1</td><td>CABOL column cliff</td><td><span class="badge fix">REFINE</span></td><td>Loud statement-anchored diagnostic, not naive removal (ambiguity risk)</td></tr>
+<tr><td>C2</td><td>CABOL MOVE/SET</td><td><span class="badge fix">REFINE</span></td><td>Retire <code>SET … TO operand</code>; keep <code>SET … TO TRUE/FALSE</code> for 88s; fix docs</td></tr>
+<tr><td>C3</td><td>Positional linkage</td><td><span class="badge ok">AGREE</span></td><td>Named roles, position fallback — fallback must diagnose, never silently bind</td></tr>
+<tr><td>C4</td><td>Two builtin namespaces</td><td><span class="badge ok">AGREE</span></td><td>Keep CALL/FUNCTION positional forms; one spelling per builtin; refuse aliases</td></tr>
+<tr><td>K1</td><td>k-notation vs lowering</td><td><span class="badge ok">AGREE</span></td><td>Full grammar + partial algebra is the worst contract; commit or rename</td></tr>
+<tr><td>K2</td><td>Multi-surface canonicality</td><td><span class="badge ok">AGREE</span></td><td>Canonical-array forward; others migration-only; the rule goes in the manual</td></tr>
+<tr><td>K3</td><td>Purpose mechanisms ×3</td><td><span class="badge ok">AGREE</span></td><td>Purpose-from-type is the endpoint; headers as migration cross-checks only</td></tr>
+<tr><td>K4</td><td><code>karda eval</code> fixture binding</td><td><span class="badge ok">AGREE</span></td><td>Adopt source literals (printed) or refuse exit-3; current exit code lies</td></tr>
+<tr><td>P1</td><td>Pascal name</td><td><span class="badge ok">AGREE</span></td><td>Keep for affordance; promise a recognizer, not a Pascal</td></tr>
+<tr><td>P2</td><td>Two v2 dialects</td><td><span class="badge ok">AGREE</span></td><td>Merge type sections; route by semantics, not token sniffing</td></tr>
+<tr><td>P3</td><td>Bare identifiers as keys</td><td><span class="badge ok">AGREE</span></td><td>Deprecate — silent identity forgery; inverts Pascal's identifier rule</td></tr>
+<tr><td>P4</td><td>Subranges stranded</td><td><span class="badge ok">AGREE</span></td><td>Promote to canonical (same work as P2) or stop marketing</td></tr>
+<tr><td>A1</td><td>Ada name</td><td><span class="badge ok">AGREE</span></td><td>"BASIC chassis, Ada trim, Cardano engine" — enumerate missing pillars in docs</td></tr>
+<tr><td>A2</td><td>CONTRACT/VALIDATOR skeleton</td><td><span class="badge ok">AGREE</span></td><td>Right skeleton; must refuse unlowerable shapes at check time with a span</td></tr>
+<tr><td>A3</td><td>Narrowing surface survival</td><td><span class="badge ok">AGREE</span></td><td>Port paths+thresholds into canonical; keep route_source as telemetry; retire</td></tr>
+<tr><td>A4</td><td>Mandatory ELSE</td><td><span class="badge ok">AGREE</span></td><td>Drop for IF; keep MATCH exhaustiveness — ELSE mandate is boilerplate in totality's costume</td></tr>
+<tr><td>D1</td><td>Horn-boundedness vs one shape</td><td><span class="badge fix">REFINE</span></td><td>Brand honestly now; narrowing promotion is the roadmap endpoint, after it becomes CLI-reachable</td></tr>
+<tr><td>D2</td><td>plan/compile flagship split</td><td><span class="badge ok">AGREE</span></td><td>One canonical-plan builder; fix or omit the not-real bound</td></tr>
+<tr><td>D3</td><td>Mercury modes as ceremony</td><td><span class="badge ok">AGREE</span></td><td>Wire to planner output visibly or cut to two</td></tr>
+<tr><td>D4</td><td>Teaching atoms vs hex</td><td><span class="badge ok">AGREE</span></td><td>Validated <code>pkh("…")</code> constructor; free atoms denoting keys = parse error</td></tr>
+</table>
+</div>
+</section>
+
+<!-- ============ 10. SYNTHESIS ============ -->
+<section id="synthesis">
+<h2>10 · Cross-language synthesis &amp; recommendations</h2>
+<div class="card">
+<p><b>Most coherent canonicality story: CardaLog</b> — its product admits exactly one rule shape; its incoherence is branding and tooling (the plan/compile split, the unreachable narrowing surface) rather than surface multiplicity, and one plan builder plus honest naming essentially closes its gaps. <b>Opposite pole: Karda</b> — four spellings of one policy with a 10.8× artifact spread.</p>
+<p><b>The family's recurring disease</b> is identical everywhere: multiple surfaces per language unified only by route ownership — CABOL's four-spellings-per-concept, Karda's five shapes, PasCard's token-sniffed sub-dialects, AdaBasic's orphaned third grammar, CardaLog's harness-only narrowing. <b>The highest-leverage family fix</b> is a hard one-canonical-surface rule per language, with the auxiliary surfaces' genuinely good ideas promoted into it: purpose-from-type and constr-casing (Karda), ledger paths and thresholds (AdaBasic narrowing), subranges (PasCard script-record), the narrowing clause (CardaLog).</p>
+<p><b>The runner-up, nearly as cheap and orthogonal:</b> a shared identity-literal discipline. No bare name or atom should ever denote a key hash — CABOL's <code>SignedBy(ben)</code>-style teaching atoms in PasCard/Karda examples, PasCard's bare-identifier PKHs, and CardaLog's <code>beneficiary(ben).</code> are the same auditor-hostile flaw wearing three syntaxes. A validated <code>pkh("hex")</code> constructor everywhere, plus refusing free identifiers/atoms as key material, closes C3, P3 and D4 in one sweep.</p>
+</div>
+<div class="callout">
+<b>If only five things ship from this review:</b>
+<ol style="margin:6px 0 0 20px">
+<li>Fix the CABOL column cliff with a loud statement-anchored diagnostic (C1) — the family's most dangerous silent behavior.</li>
+<li>One canonical spelling per CABOL builtin, refused like <code>PLUTUS-UPLC-V3</code> is refused (C4) — the refusal machinery is already exemplary.</li>
+<li>Make AdaBasic refuse unlowerable bodies at check time (A2) — the skeleton must not certify what the lowerer cannot honor.</li>
+<li>Promote PasCard subranges into a merged canonical type section (P2+P4) — the family's best semantic feature, currently stranded.</li>
+<li>Make every surface CLI-reachable or visibly retired — Karda eval fixtures (K4) and the CardaLog narrowing ports (D1) currently promise in docs what the compiler refuses at the door.</li>
+</ol>
+</div>
+</section>
+
+<!-- ============ APPENDIX ============ -->
+<section id="appendix">
+<h2>Appendix · Verification appendix</h2>
+<p class="small">92 CLI invocations against the built compilers (<code>dune exec -- &lt;cli&gt; …</code>, repo root, serialized). Full raw logs: <code>verification/*.log</code>; all 25 authored contracts: <code>contracts/</code>. Legend: <span class="badge ok">confirmed</span> = outcome matched the reviewer's claim; <span class="badge fix">corrected</span> = outcome differed (details above).</p>
+
+<h3>CABOL — <code>cabol</code> (17 runs)</h3>
+<table>
+<tr><th>Run</th><th>Invocation (abbreviated)</th><th>Expected</th><th>Actual</th></tr>
+<tr><td>V1</td><td class="cmd">cabol compile --stdout test/contracts/always_accept.cabol</td><td>exit 0; <code>(program 1.1.0 (lam ctx …)</code></td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>V2–V7</td><td class="cmd">cabol compile -o /tmp/vN.uplc {FC01,FC03,FC05,FC06 ref.cabol, lp_token_policy, conway_treasury_propose}</td><td>exit 0</td><td><span class="badge ok">confirmed ×6</span></td></tr>
+<tr><td>V8</td><td class="cmd">cabol preprocess test/contracts/test_copy_suppressing.cabol</td><td>expanded source</td><td><span class="badge fix">copybook not found (searched in: .) — cwd-relative copybook dirs; passes when run from test/contracts</span></td></tr>
+<tr><td>V9–V11</td><td class="cmd">cabol compile {demo1,demo2,demo3} (authored)</td><td>exit 0</td><td><span class="badge ok">confirmed ×3</span></td></tr>
+<tr><td>V12</td><td class="cmd">cabol compile anti_column (authored)</td><td>refusal for col≥20 level number</td><td><span class="badge ok">refused</span> — but generic "Syntax error" message, not the column rule</td></tr>
+<tr><td>V13</td><td class="cmd">cabol compile anti_exit (authored)</td><td>compiles (EXIT PERFORM = no-op trap)</td><td><span class="badge ok">confirmed — compiles</span></td></tr>
+<tr><td>V14</td><td class="cmd">cabol compile anti_target (PLUTUS-UPLC-V3)</td><td>"is not an alias" refusal</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>V15</td><td class="cmd">cabol compile anti_notarget (no target)</td><td>CABOL-TARGET-MISSING refusal</td><td><span class="badge ok">refused with teaching message</span></td></tr>
+<tr><td>V16</td><td class="cmd">cabol parse test/contracts/ctf_02_vesting_defect.cabol</td><td>VERIFICATION DIVISION parses</td><td><span class="badge ok">confirmed</span></td></tr>
+</table>
+
+<h3>PasCard — <code>pascard</code> (17 runs)</h3>
+<table>
+<tr><th>Run</th><th>Invocation (abbreviated)</th><th>Expected</th><th>Actual</th></tr>
+<tr><td>P1</td><td class="cmd">pascard version</td><td>exit 0</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>P2–P10</td><td class="cmd">compile canonical_claim/threshold/recovery_vault + FC00/FC03/FC05/FC06/FC04 ports; check/parse threshold</td><td>exit 0 / artifacts</td><td><span class="badge ok">confirmed ×9</span></td></tr>
+<tr><td>P11</td><td class="cmd">pascard compile legacy/always_accept.pascard</td><td>refusal</td><td><span class="badge ok">refused</span> — as generic <code>PASC-P5-E010 "expected ';'"</code>, not a dedicated retirement message</td></tr>
+<tr><td>P12</td><td class="cmd">pascard compile --language-version 2 …</td><td>"retired" message</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>P13</td><td class="cmd">pascard check th9 (bounded 9, authored)</td><td>bound-equality refusal</td><td><span class="badge ok">PASC-P5-E010 verbatim at 6:54</span></td></tr>
+<tr><td>P14</td><td class="cmd">pascard compile oxe10 (authored subrange)</td><td>exit 0</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>P15</td><td class="cmd">pascard check oxe10_rev (16..1)</td><td>PASC-E2501</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>P16</td><td class="cmd">pascard compile anti_pointer (authored)</td><td>PASC-E2401</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>P17</td><td class="cmd">pascard compile demo_two_signers (authored)</td><td>exit 0 (teaching atoms compile)</td><td><span class="badge ok">confirmed — which demonstrates P3's trap</span></td></tr>
+</table>
+
+<h3>AdaBasic — <code>adabasic</code> (17 runs)</h3>
+<table>
+<tr><th>Run</th><th>Invocation (abbreviated)</th><th>Expected</th><th>Actual</th></tr>
+<tr><td>A1–A4</td><td class="cmd">version; compile always_accept/shared_signer; check shared_valid_from</td><td>exit 0; mode/stamp line</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>A5</td><td class="cmd">adabasic compile legacy/vault_host_fold.abas</td><td>ABAS-CLI-LEGACY-RETIRE</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>A6</td><td class="cmd">adabasic eval legacy/hello_gate.abas</td><td>exit 2 (collision with reject)</td><td><span class="badge ok">confirmed — exit 2</span></td></tr>
+<tr><td>A7–A8</td><td class="cmd">adabasic eval always_accept / shared_signer</td><td>accept 0 / reject 2 (vacuous context)</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>A9–A13</td><td class="cmd">compile FC01 claim + FC03/FC04/FC05/FC06 ports</td><td>exit 0</td><td><span class="badge ok">confirmed ×5</span></td></tr>
+<tr><td>A14</td><td class="cmd">adabasic compile demoA (enum dispatch, authored)</td><td>possibly unlowerable</td><td><span class="badge fix">ABAS-E2401 at lowering — skeleton over-promise verified</span></td></tr>
+<tr><td>A15</td><td class="cmd">adabasic compile anti_noendif (authored)</td><td>ABAS-CHECK envelope</td><td><span class="badge ok">confirmed — code ABAS-CHECK, [ABAS-E2101] preserved in text</span></td></tr>
+<tr><td>A16</td><td class="cmd">adabasic compile garbage (authored)</td><td>classifier conflation</td><td><span class="badge ok">confirmed — legacy-retire narrative for non-AdaBasic input</span></td></tr>
+<tr><td>A17</td><td class="cmd">adabasic compile always_accept --mode=host</td><td>mode-filter refusal</td><td><span class="badge ok">verbatim</span></td></tr>
+</table>
+
+<h3>Karda — <code>karda</code> (23 runs)</h3>
+<table>
+<tr><th>Run</th><th>Invocation (abbreviated)</th><th>Expected</th><th>Actual</th></tr>
+<tr><td>K1</td><td class="cmd">karda version</td><td>0.0.0 (language_id=karda)</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>K2–K10</td><td class="cmd">compile shared_signer/paid_to/valid_from + FC00/FC03/FC04/FC06 ports + vector legacy + MODE-stamped legacy</td><td>exit 0, stamps</td><td><span class="badge ok">confirmed ×9</span></td></tr>
+<tr><td>K11</td><td class="cmd">karda compile vault_fixture_residual --mode residual</td><td>KARD-E2470</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>K12</td><td class="cmd">karda compile anti_tabular (authored)</td><td>KARD-E1008</td><td><span class="badge ok">verbatim teaching message</span></td></tr>
+<tr><td>K13</td><td class="cmd">karda compile anti_scan (authored)</td><td>KARD-E2213</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>K14</td><td class="cmd">karda compile anti_boolred (authored, <code>&amp;/</code> on canonical route)</td><td>Boolean-reduction refusal</td><td><span class="badge fix">"canonical lowering through Surface.compile_auto is not yet supported" — route-dependent, as the review noted</span></td></tr>
+<tr><td>K15</td><td class="cmd">karda compile demo_min (authored)</td><td>exit 0</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>K16</td><td class="cmd">karda compile demo_paid v1/v2 (authored)</td><td>exit 0</td><td><span class="badge fix">v1: KARD-E2015 type refusal (demo error, caught by the type layer); v2: KARD-E2511 — the header route only lowers signer/validity legs. Both refusals precise.</span></td></tr>
+<tr><td>K17</td><td class="cmd">karda compile anti_purpose (minting + datum, authored)</td><td>KARD-E2216</td><td><span class="badge fix">KARD-E2506 "the datum exists only under a spending purpose" — different code, equally precise</span></td></tr>
+<tr><td>K18</td><td class="cmd">karda compile anti_noother (constr-case minus <code>other:</code>)</td><td>KARD-E2626</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>K19–K20</td><td class="cmd">karda eval vault_s3_cancel / shared_signer</td><td>Success / reject verdicts</td><td><span class="badge fix">both <code>Failure("error term")</code> exit 1 — eval is fixture-bound to faulting on these programs</span></td></tr>
+<tr><td>K21</td><td class="cmd">karda check shared_signer</td><td>ok</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>K22</td><td class="cmd">karda compile shared_signer --flagship fc05</td><td>KARD-E2400 refusal</td><td><span class="badge fix">exit 0 — flag accepted and ignored by compile</span></td></tr>
+</table>
+
+<h3>CardaLog — <code>cardalog</code> (18 runs)</h3>
+<table>
+<tr><th>Run</th><th>Invocation (abbreviated)</th><th>Expected</th><th>Actual</th></tr>
+<tr><td>C1</td><td class="cmd">cardalog version</td><td>exit 0</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>C2–C4</td><td class="cmd">cardalog compile/check/plan bounded_auth.clog</td><td>artifacts; manifest; plan JSON (bounds 8/8/8/8, eligible keys, NAF proof)</td><td><span class="badge ok">confirmed — full honesty pipeline</span></td></tr>
+<tr><td>C5–C6</td><td class="cmd">cardalog eval bounded_auth --tx-signer alice / bob</td><td>Accept 0 / Reject 2</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>C7</td><td class="cmd">cardalog cost bounded_auth --tx-signer alice</td><td>Uncosted + reason</td><td><span class="badge ok">verbatim — "the in-tree evaluator is unmetered…"</span></td></tr>
+<tr><td>C8</td><td class="cmd">cardalog compile legacy/payment_threshold.clog</td><td>CLOG-LC2-E-LEGACY</td><td><span class="badge ok">verbatim</span></td></tr>
+<tr><td>C9</td><td class="cmd">cardalog compile anti_recursion (authored)</td><td>CLOG-E2815</td><td><span class="badge ok">verbatim teaching message</span></td></tr>
+<tr><td>C10</td><td class="cmd">cardalog compile anti_query (authored <code>?-</code>)</td><td>query refusal</td><td><span class="badge ok">CLOG-LC2-E-SHAPE verbatim</span></td></tr>
+<tr><td>C11–C12</td><td class="cmd">cardalog plan/compile FC03 port</td><td>route=general plan; compile ok</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>C13–C14</td><td class="cmd">cardalog compile FC01/FC07 narrowing ports</td><td>narrowing route lowers</td><td><span class="badge fix">CLOG-LC2-E-SHAPE — bounded-auth claims the file; narrowing not CLI-reachable</span></td></tr>
+<tr><td>C15</td><td class="cmd">cardalog compile FC05 dispatch.clog</td><td>exit 0</td><td><span class="badge ok">confirmed</span></td></tr>
+<tr><td>C16</td><td class="cmd">cardalog compile demo_vault (authored typed paid-sum)</td><td>exit 0</td><td><span class="badge ok">confirmed — stamp=[RESIDUAL-SC] ok</span></td></tr>
+<tr><td>C17</td><td class="cmd">cardalog plan --flagship fc01 bounded_auth.clog</td><td>canonical-source mismatch</td><td><span class="badge ok">verbatim paragraph naming first differing line</span></td></tr>
+<tr><td>C18</td><td class="cmd">cardalog compile bounded_auth --native</td><td>"retired option --native"</td><td><span class="badge ok">verbatim</span></td></tr>
+</table>
+
+<div class="footer">
+Compiled 2026-09-12 · controller: ZCode/GLM-5.3 session · inputs: 5 language-review subagents (read-only), 92 runtime verifications, 1 adjudication subagent (GLM-5.3) · raw evidence: <code>verification/{cabol,karda,pascard,adabasic,cardalog}.log</code>, authored contracts in <code>contracts/</code> · companion implementation review: <code>lode/critical-review/controller-full-code-review-2026-09-12/REPORT.md</code>. Review artifacts only — no compiler source was modified.
+</div>
+</section>
+
+</main>
+</body>
+</html>

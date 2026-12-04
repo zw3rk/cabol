@@ -1,0 +1,120 @@
+% unit-id: CU-035-cardano-foundation-template-token-transf
+% corpus-row: CC-0035
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: token-transfer/onchain/aiken/validators/token-transfer.ak
+% source-sha256: b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0035-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Token transfer (source token-transfer.ak, spend validator): a
+% single-asset receiver script parameterised on (receiver, policy,
+% assetName) so each script address corresponds to one specific token
+% (source comment, lines 15-19). The spend arm locates the spent input by
+% its output reference (find_input + expect Some, source line 32) and asks
+% whether the parameterized policy id is among the spent output's value
+% policies (assets.policies + list.find, source lines 33-35). When it is
+% (Some arm, source lines 40-69) the spend succeeds iff NO output
+% departing the script address carries any non-lovelace token of a foreign
+% policy, or of the expected policy under a foreign asset name (the
+% anti-batching sweep, source lines 42-62; outputs returning to the script
+% address are exempt, so re-locking is fine, source comment lines 37-39),
+% the spent output actually holds the (policy, assetName) token
+% (dict.has_key, source line 66), and the receiver's key signs
+% (key_signed, source line 67). When the policy id is absent (None arm,
+% source line 73) the source returns True: dust or unrelated tokens
+% accidentally sent here are retrievable by anyone (source comment, lines
+% 70-72). Every other purpose fails (else(_) -> fail, source lines 77-79).
+%
+% Leg mapping. The receiver-signature conjunct of the Some arm was this
+% translation's expressible subset (r31 rung (a)): key_signed(
+% tx.extra_signatories, k) is pure list membership
+% (vodka_extra_signatories.ak) and becomes the imported tx_signer/2
+% relation (CLG-06), as CU-041 records for the same helper. The remaining
+% conjuncts and the None-arm guard are inexpressible on the locked
+% surface (CLG-15): they need the spent output's value and address reads
+% (find_input -> spent_input.output.value / .address, source lines 32-41),
+% per-output value decomposition (assets.without_lovelace,
+% assets.policies, assets.tokens, source lines 46-52), dict key scans
+% (dict.keys, dict.has_key, source lines 55, 66), inequality over policy
+% ids, asset names and addresses (source lines 48, 54, 58), and the
+% negated any-scan "no departing output" (list.any + == False, source
+% lines 42-64); the tx inputs/outputs fields have no attested relations
+% (the CU-019 recorded sweep), negation and disjunction are outside the
+% locked ordinary-Prolog form list, and universal output scans have no
+% bounded aggregate form (CLG-11).
+%
+% Posture (CLG-17), r32 DROPPED (CU-214 precedent). The r31 Some-arm
+% subset clause is removed: it accepted a receiver-signed spend batching
+% a foreign token to another address, which the source's anti-batching
+% conjuncts reject (source lines 42-68) - an over-accept no guard on the
+% locked surface can close (CLG-11/CLG-15: negation and universal output
+% scans are outside the form list), so the leg is dropped, not
+% approximated: token_withdraw/1 has no clause and rejects fail-closed.
+% The None arm keeps its r31 rung (b) fail-closed (no clause carries it;
+% the CU-017 RecipientDeposit posture; the CU-084-style documented
+% fail-open was rejected for exactly this reason). Net acceptance
+% relation (CLG-17): strictly stronger than the source - nothing is
+% accepted where the source rejects. The three source accepts
+% (receiver-signed dust retrieval, the anyone-may-spend dust escape
+% hatch, and the clean asset-present withdrawal) are disclosed
+% under-accepts; every row the source rejects is rejected here.
+%
+% Validator parameters (CLG-19.3). The source is applied at script
+% creation with receiver: VerificationKeyHash, policy: PolicyId,
+% assetName: ByteArray. The locked surface has no validator-parameter
+% syntax and the source declares no datum type to relocate into, so the
+% applied receiver is the extension of the deployment relation
+% token_receiver/1 (CLG-10 constant-fact pattern; values fixed at
+% deployment, no fabricated hex literals - the CU-019 factory_owner
+% precedent), and policy and assetName feed only the gapped value-shape
+% checks, so they have no cardalog call site here (the CU-019
+% marker-policy precedent). All three parameters are recorded limitations
+% of this unit.
+%
+% The source's mocktail/cocktail test block (source lines 82-218) is
+% Aiken property-test scaffolding, not on-chain policy, and has no
+% locked-surface counterpart; the clause below is the complete on-chain
+% translation (CU-041 precedent). The source states no validity-interval
+% constraint; none is added. The source declares no datum type - spend's
+% _datum_opt is generic Option<Data> (source line 26) and its tests use
+% NoDatum - so no datum schema module exists to import; inventing one
+% would fabricate a schema (CLG-02, CLG-15 inline-schema row). Datum
+% schema modules are not yet resolvable products at the campaign base
+% commit and the locked forms themselves fail today's check route -
+% accepted-pending-route (A6, CLG-15; HARNESS.md baseline 2026-09-22,
+% exit 1 CLOG-LC2-E-PARSE).
+
+:- module(cu035_cardano_foundation_template_token_transf, [token_withdraw/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(token_withdraw/1).
+
+% token_receiver/1 is a signer test over the deployment-applied receiver
+% keys, so it consumes a key: in and semidet (LD-D3). It carries no clause
+% here - the applied receiver key hash is fixed at deployment and none is
+% fabricated (CLG-19.3, the CU-019 factory_owner form).
+:- param(token_receiver/1).
+:- argument(token_receiver/1, 1, payment_key_hash, in).
+
+% r9 (lane 91, :- param): the receiver key is fixed at deployment; its value
+% arrives from the deployment sidecar (SUB-PARAM-1) — no literal is
+% fabricated in source (CLG-19.3). The declaration is kept for the deployment
+% record; r32 drops the receiver-gated clause, so no leg consumes it.
+
+% r32 (CU-214 precedent): token_withdraw/1 carries no clause. The r31
+% receiver-gated clause (source Some arm, lines 40-69) is dropped: its
+% expressible conjunct (the receiver signature) could not be guarded by
+% the inexpressible anti-batching sweep and dict.has_key target-token
+% check (recorded CLG-15 gaps above; the source's expected_policy ==
+% policy conjunct, source line 65, is tautological after list.find), so
+% the entry predicate fails closed on every spend. The asset-absent
+% branch (source None arm, line 73) keeps rung (b) fail-closed: no
+% clause, see header. The module, export, and deployment declarations
+% below are kept so the unit still checks and compiles to a rejecting
+% artifact.

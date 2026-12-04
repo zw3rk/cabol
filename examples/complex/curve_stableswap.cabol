@@ -1,0 +1,299 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CURVE-STABLESWAP.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-31".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Curve StableSwap-2 (swap-only) AMM. Two assets trade
+      * against the Curve invariant — for n = 2 reserves the
+      * canonical equation
+      *
+      *   An^n · Σx_i + D  =  An^n · D + D^(n+1) / (n^n · Πx_i)
+      *
+      * multiplies out (n = 2) to the pure-integer form
+      *
+      *   16A·x·y·(x+y) + 4D·x·y  =  16A·D·x·y + D³
+      *
+      * Define f(x, y, D) := LHS − RHS. The validator uses the
+      * inequality form rather than strict equality because
+      * f(x, y, D) = 0 rarely has integer solutions — but f is
+      * STRICTLY DECREASING in D (∂f/∂D = −4xy(4A−1) − 3D² < 0
+      * for A ≥ 1), so f(x, y, D) ≥ 0 means "state (x, y) can
+      * support a true invariant ≥ D".
+      *
+      * ─── Why this design ───
+      *
+      * Solving for D via Newton iteration on chain is possible
+      * but eats gas and complicates the bounded-cost model. We
+      * sidestep iteration by storing the pool's bootstrap D in
+      * the datum and using the inequality test on every swap:
+      *
+      *   1. Datum carries D as part of the immutable pool config.
+      *      An admin bootstrap tx fixes (RESERVE-A, RESERVE-B, D)
+      *      consistent with f(a, b, D) ≥ 0 once at deployment.
+      *
+      *   2. The user supplies DY-NO-FEE — the maximum B output
+      *      consistent with preserving the invariant. The
+      *      validator checks
+      *        f(new_a, b − DY-NO-FEE, D) ≥ 0
+      *      i.e. the proposed no-fee state still supports D.
+      *      Users compute DY-NO-FEE off-chain (any method —
+      *      Newton, bisection, lookup).
+      *
+      *   3. The pool captures FEE-BPS of DY-NO-FEE; the user's
+      *      AMOUNT-OUT equals
+      *        DY-NO-FEE × (10000 − FEE-BPS) / 10000
+      *      (integer truncation favours the pool).
+      *
+      *   4. MIN-OUT bounds AMOUNT-OUT from below (slippage).
+      *
+      * This is the same "user supplies claimed result + validator
+      * verifies via inequality" pattern that Curve and Liquity
+      * use in production. It generalises cleanly to any
+      * iteratively-solved invariant.
+      *
+      * ─── Wide arithmetic ───
+      *
+      * f's terms grow as max(x, y, D)^4 when balanced. For
+      * (x, y, D) up to 10^18 the products approach 10^72. The
+      * PIC S9(72) widths declared below are advisory at the type
+      * level; UPLC integers are arbitrary precision so the
+      * runtime arithmetic is exact regardless.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "ababababababababababababababababababababababcafe44444444".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-BPS-DEN          PIC S9(18) USAGE COMP-5 VALUE 10000.
+          05 WS-FOUR             PIC S9(18) USAGE COMP-5 VALUE 4.
+          05 WS-SIXTEEN          PIC S9(18) USAGE COMP-5 VALUE 16.
+       01 WS-INV.
+          05 WS-XY               PIC S9(72) USAGE COMP-5 VALUE 0.
+          05 WS-S                PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-LHS-A            PIC S9(72) USAGE COMP-5 VALUE 0.
+          05 WS-LHS-B            PIC S9(72) USAGE COMP-5 VALUE 0.
+          05 WS-LHS              PIC S9(72) USAGE COMP-5 VALUE 0.
+          05 WS-RHS-A            PIC S9(72) USAGE COMP-5 VALUE 0.
+          05 WS-D-CUBED          PIC S9(72) USAGE COMP-5 VALUE 0.
+          05 WS-RHS              PIC S9(72) USAGE COMP-5 VALUE 0.
+          05 WS-F                PIC S9(72) USAGE COMP-5 VALUE 0.
+       01 WS-SWAP.
+          05 WS-NEW-A            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-B            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-B-NOFEE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-A-NOFEE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-OUT     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-A         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-B         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Working buffers populated by COMPUTE-F before each
+      *    inequality check. The contract calls COMPUTE-F with
+      *    three operands (X-IN, Y-IN, D-IN) via the working-
+      *    storage stage variables below.
+       01 WS-F-IN.
+          05 WS-X-IN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Y-IN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-D-IN             PIC S9(36) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 POOL-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 POOL-REDEEMER.
+          10 ACTION              PIC 9(1).
+             88 ACT-SWAP-A-B     VALUE 0.
+             88 ACT-SWAP-B-A     VALUE 1.
+          10 AMOUNT-IN           PIC S9(18) USAGE COMP-5.
+          10 AMOUNT-OUT          PIC S9(18) USAGE COMP-5.
+          10 MIN-OUT             PIC S9(18) USAGE COMP-5.
+          10 DY-NO-FEE           PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 POOL-DATUM.
+          15 TOKEN-A-POLICY      PIC X(28).
+          15 TOKEN-A-NAME        PIC X(2).
+          15 TOKEN-B-POLICY      PIC X(28).
+          15 TOKEN-B-NAME        PIC X(2).
+          15 LP-POLICY           PIC X(28).
+          15 LP-NAME             PIC X(2).
+          15 RESERVE-A           PIC S9(18) USAGE COMP-5.
+          15 RESERVE-B           PIC S9(18) USAGE COMP-5.
+          15 LP-SUPPLY           PIC S9(18) USAGE COMP-5.
+          15 AMP                 PIC S9(18) USAGE COMP-5.
+          15 FEE-BPS             PIC S9(18) USAGE COMP-5.
+          15 INVARIANT-D         PIC S9(36) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-POOL.
+      *
+      *    Sanity: pool's stored D is consistent with current
+      *    reserves (state can support D). Guards against admin-
+      *    tx datum-tampering at bootstrap time.
+           MOVE RESERVE-A TO WS-X-IN.
+           MOVE RESERVE-B TO WS-Y-IN.
+           MOVE INVARIANT-D TO WS-D-IN.
+           PERFORM COMPUTE-F.
+           IF WS-F < 0
+              REJECT BECAUSE
+                 "stored INVARIANT-D inconsistent with reserves"
+           END-IF.
+      *
+           EVALUATE TRUE
+              WHEN ACT-SWAP-A-B
+                 PERFORM HANDLE-SWAP-A-B
+              WHEN ACT-SWAP-B-A
+                 PERFORM HANDLE-SWAP-B-A
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT CHECKS ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING POOL-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "must produce exactly one pool output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+      *
+      *    INVARIANT-D unchanged: the fee captured by the swap
+      *    means the pool's true invariant grows, but we hold D
+      *    constant in the datum for simplicity. (Production
+      *    deployments would update D via the off-chain solver and
+      *    pass it through the redeemer.)
+           ASSERT OUTPUT 0 HAS-DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY WS-NEW-A
+                        RESERVE-B BY WS-NEW-B.
+      *
+           CALL "sum-output-value-at-script"
+              USING POOL-SCRIPT TOKEN-A-POLICY TOKEN-A-NAME
+              RETURNING WS-ACTUAL-A.
+           IF WS-ACTUAL-A IS NOT EQUAL TO WS-NEW-A
+              REJECT BECAUSE "pool A value mismatch"
+           END-IF.
+      *
+           CALL "sum-output-value-at-script"
+              USING POOL-SCRIPT TOKEN-B-POLICY TOKEN-B-NAME
+              RETURNING WS-ACTUAL-B.
+           IF WS-ACTUAL-B IS NOT EQUAL TO WS-NEW-B
+              REJECT BECAUSE "pool B value mismatch"
+           END-IF.
+      *
+      *    No LP mint on swaps.
+           CALL "value-of-mint-asset"
+              USING LP-POLICY LP-NAME RETURNING WS-ACTUAL-MINT.
+           IF WS-ACTUAL-MINT IS NOT EQUAL TO 0
+              REJECT BECAUSE "swap must not mint LP"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ============ COMPUTE-F (inv residual) =============
+      *      f(x, y, D) := LHS - RHS
+      *        LHS = 16A·x·y·(x+y) + 4D·x·y
+      *        RHS = 16A·D·x·y + D³
+      *      f ≥ 0 ⇔ state (x, y) can support invariant ≥ D.
+      *    Inputs:  WS-X-IN, WS-Y-IN, WS-D-IN.
+      *    Output:  WS-F.
+       COMPUTE-F.
+           COMPUTE WS-XY = WS-X-IN * WS-Y-IN.
+           COMPUTE WS-S  = WS-X-IN + WS-Y-IN.
+           COMPUTE WS-LHS-A =
+              WS-SIXTEEN * AMP * WS-XY * WS-S.
+           COMPUTE WS-LHS-B = WS-FOUR * WS-D-IN * WS-XY.
+           COMPUTE WS-LHS   = WS-LHS-A + WS-LHS-B.
+           COMPUTE WS-RHS-A =
+              WS-SIXTEEN * AMP * WS-D-IN * WS-XY.
+           COMPUTE WS-D-CUBED = WS-D-IN * WS-D-IN * WS-D-IN.
+           COMPUTE WS-RHS   = WS-RHS-A + WS-D-CUBED.
+           COMPUTE WS-F     = WS-LHS - WS-RHS.
+      *
+      *    ============== FEE + SLIPPAGE GATE ================
+       VERIFY-FEE-AND-SLIPPAGE.
+           COMPUTE WS-EXPECTED-OUT =
+              DY-NO-FEE * (WS-BPS-DEN - FEE-BPS) / WS-BPS-DEN.
+           IF AMOUNT-OUT IS NOT EQUAL TO WS-EXPECTED-OUT
+              REJECT BECAUSE
+                 "AMOUNT-OUT must equal fee-adjusted DY-NO-FEE"
+           END-IF.
+           IF AMOUNT-OUT < MIN-OUT
+              REJECT BECAUSE "slippage: output below MIN-OUT"
+           END-IF.
+      *
+      *    ==================== SWAP-A-TO-B ====================
+       HANDLE-SWAP-A-B.
+           IF AMOUNT-IN <= 0
+              REJECT BECAUSE "AMOUNT-IN must be positive"
+           END-IF.
+           IF DY-NO-FEE <= 0
+              REJECT BECAUSE "DY-NO-FEE must be positive"
+           END-IF.
+           COMPUTE WS-NEW-A = RESERVE-A + AMOUNT-IN.
+           COMPUTE WS-NEW-B-NOFEE = RESERVE-B - DY-NO-FEE.
+           IF WS-NEW-B-NOFEE <= 0
+              REJECT BECAUSE "DY-NO-FEE would drain pool B"
+           END-IF.
+      *
+      *    Verify the no-fee post-state can still support D.
+           MOVE WS-NEW-A TO WS-X-IN.
+           MOVE WS-NEW-B-NOFEE TO WS-Y-IN.
+           MOVE INVARIANT-D TO WS-D-IN.
+           PERFORM COMPUTE-F.
+           IF WS-F < 0
+              REJECT BECAUSE
+                 "DY-NO-FEE breaks the Curve invariant at D"
+           END-IF.
+      *
+           PERFORM VERIFY-FEE-AND-SLIPPAGE.
+      *
+      *    Actual pool B reserve = pre-swap B − fee-adjusted output.
+      *    The fee = DY-NO-FEE − AMOUNT-OUT stays in the pool.
+           COMPUTE WS-NEW-B = RESERVE-B - AMOUNT-OUT.
+      *
+      *    ==================== SWAP-B-TO-A ====================
+       HANDLE-SWAP-B-A.
+           IF AMOUNT-IN <= 0
+              REJECT BECAUSE "AMOUNT-IN must be positive"
+           END-IF.
+           IF DY-NO-FEE <= 0
+              REJECT BECAUSE "DY-NO-FEE must be positive"
+           END-IF.
+           COMPUTE WS-NEW-B = RESERVE-B + AMOUNT-IN.
+           COMPUTE WS-NEW-A-NOFEE = RESERVE-A - DY-NO-FEE.
+           IF WS-NEW-A-NOFEE <= 0
+              REJECT BECAUSE "DY-NO-FEE would drain pool A"
+           END-IF.
+      *
+      *    Symmetric invariant check on the new no-fee state.
+      *    f is symmetric in x and y (x and y enter only via xy
+      *    and x+y), so the same COMPUTE-F handles both
+      *    directions with (a, b) swapped.
+           MOVE WS-NEW-A-NOFEE TO WS-X-IN.
+           MOVE WS-NEW-B TO WS-Y-IN.
+           MOVE INVARIANT-D TO WS-D-IN.
+           PERFORM COMPUTE-F.
+           IF WS-F < 0
+              REJECT BECAUSE
+                 "DY-NO-FEE breaks the Curve invariant at D"
+           END-IF.
+      *
+           PERFORM VERIFY-FEE-AND-SLIPPAGE.
+      *
+           COMPUTE WS-NEW-A = RESERVE-A - AMOUNT-OUT.
+      *
+       END CONTRACT CURVE-STABLESWAP.

@@ -1,0 +1,46 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-208-helios-time-lock.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0208",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "02b978b5840713748225e9b2e7d5442a4a2b9636",
+  "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973",
+  "note": "PRE-GAP form battery: Constr-datum beneficiary-arm form; rows are non-original-shaped (Constr datum) inputs the source rejects at validator.hl:20 and the pre-gap form wrong-admitted",
+  "path": "validator.hl",
+  "repo": "wowica/helios-time-lock",
+  "sha256": "6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [I 1000000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe]]]]))",
+   "encoder": "validator.hl:3-7 struct Datum{lockUntil, owner, beneficiary}; Helios 0.10.6 multi-field structs encode as Data LIST [I lockUntil, B owner, B beneficiary] (StructStatement constr-index -1, use []Data); this row uses the Constr 0 (I,B,B) datum the source rejects",
+   "expect": "reject",
+   "name": "CONSTR/after-closed-ben",
+   "why": "source rejects: datum.lockUntil reads headList(unListData(datum)) at validator.hl:20, so a Constr datum errors; pre-gap Constr form admits (validator.hl:20 datum.lockUntil -> unListData(Constr) error)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333, B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [I 1000000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe]]]]))",
+   "encoder": "validator.hl:3-7 struct Datum{lockUntil, owner, beneficiary}; Helios 0.10.6 multi-field structs encode as Data LIST [I lockUntil, B owner, B beneficiary] (StructStatement constr-index -1, use []Data); this row uses the Constr 0 (I,B,B) datum the source rejects",
+   "expect": "reject",
+   "name": "CONSTR/after-closed-ben+other",
+   "why": "source rejects: datum.lockUntil reads headList(unListData(datum)) at validator.hl:20, so a Constr datum errors; pre-gap Constr form admits (validator.hl:20 datum.lockUntil -> unListData(Constr) error)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [I 1000000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe]]]]))",
+   "encoder": "validator.hl:3-7 struct Datum{lockUntil, owner, beneficiary}; Helios 0.10.6 multi-field structs encode as Data LIST [I lockUntil, B owner, B beneficiary] (StructStatement constr-index -1, use []Data); this row uses the Constr 0 (I,B,B) datum the source rejects",
+   "expect": "reject",
+   "name": "CONSTR/eq+1-closed-ben",
+   "why": "source rejects: datum.lockUntil reads headList(unListData(datum)) at validator.hl:20, so a Constr datum errors; pre-gap Constr form admits (validator.hl:20 datum.lockUntil -> unListData(Constr) error)"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [I 1000000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [I 1000000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe]]]]))",
+   "encoder": "validator.hl:3-7 struct Datum{lockUntil, owner, beneficiary}; Helios 0.10.6 multi-field structs encode as Data LIST [I lockUntil, B owner, B beneficiary] (StructStatement constr-index -1, use []Data); this row uses the Constr 0 (I,B,B) datum the source rejects",
+   "expect": "reject",
+   "name": "CONSTR/eq-open-ben",
+   "why": "source rejects: datum.lockUntil reads headList(unListData(datum)) at validator.hl:20, so a Constr datum errors; pre-gap Constr form admits (validator.hl:20 datum.lockUntil -> unListData(Constr) error)"
+  }
+ ],
+ "unit": "CU-208-helios-time-lock"
+}

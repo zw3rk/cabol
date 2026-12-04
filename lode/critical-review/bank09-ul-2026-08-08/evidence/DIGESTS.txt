@@ -1,0 +1,29 @@
+# bank-09 UniversalLift CEK rebuild attempts 2026-08-08
+
+## bank-09-cek-build.log
+sha256: f20afcc38f73d21071250d8914652f5906abdf3e9d06d6233992dcf3d0ea3e9d
+info: CabolBlaster/Prepared.lean:23:0: [cabol-prep-cek] specialized fuel=10000
+info: CabolBlaster/PinSpecModel.lean:23:23: ✅ Valid
+[0;31mBlaster Lake build CabolBlaster.UniversalLift timed out after 1200s:[0m /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake build CabolBlaster.UniversalLift
+
+## bank-09-cek-build-retry.log
+sha256: 82d28c3b87a008914ff70df2f8ce734a6cacc4aabf4db15c22736c8256f8974f
+info: CabolBlaster/Prepared.lean:23:0: [cabol-prep-cek] specialized fuel=10000
+info: CabolBlaster/PinSpecModel.lean:23:23: ✅ Valid
+[0;31mBlaster Lake build CabolBlaster.UniversalLift timed out after 1500s:[0m /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake build CabolBlaster.UniversalLift
+
+## bank-09-cek-build-fullcpu.log
+sha256: 202e7746f153ce8f4d3e67bfd4b40a459822541a85bf5047b0c44bce6e5f4a60
+info: CabolBlaster/Prepared.lean:23:0: [cabol-prep-cek] specialized fuel=10000
+info: CabolBlaster/PinSpecModel.lean:23:23: ✅ Valid
+[0;31mBlaster Lake build CabolBlaster.UniversalLift timed out after 2400s:[0m /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake build CabolBlaster.UniversalLift
+
+## cabol-ul-cek-final-run.log
+sha256: 8e674314ac07ccd9ca88c1f3a7a53a72c8a7efcdd00ab0629cf5daa085e1118d
+deferred: bank-09-twin-bank outcome=error (lake rc=143) (canonical receipt untouched)
+[1;33mwarn:[0m bank-09-twin-bank deferred: error (lake rc=143) (see /tmp/cabol-ul-cek-final/bank-09-twin-bank-universallift.log)
+rebuilt:  0
+deferred: 1
+  deferred banks: bank-09-twin-bank(error (lake rc=143))
+deferred manifest: /tmp/cabol-ul-cek-final/u1-deferred.json
+

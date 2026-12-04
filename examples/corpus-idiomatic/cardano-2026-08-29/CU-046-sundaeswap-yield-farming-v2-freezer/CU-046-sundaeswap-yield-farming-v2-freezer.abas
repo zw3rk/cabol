@@ -1,0 +1,90 @@
+' unit-id: CU-046-sundaeswap-yield-farming-v2-freezer
+' corpus-row: CC-0046
+' source-repo: https://github.com/SundaeSwap-finance/sundae-yield-v2
+' source-commit: 2c17e3005eab4a81a70cc91946f0339e38959eb4
+' source-path: contracts/freezer/validators/freezer.ak
+' source-sha256: 572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d
+' license: unknown
+' purpose: spending (corpus row CC-0046 pins Spending; the source's own test scaffolding builds a Spend context, freezer.ak:66)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0046-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' SundaeSwap Yield Farming v2 freezer (SundaeSwap-finance/sundae-yield-v2,
+' contracts/freezer/validators/freezer.ak; (:N) below is that pinned file).
+' The freezer holds frozen yield-farming staking positions: a spending
+' execution of a frozen position is accepted exactly when the position
+' owner's multisig script is satisfied (:21-33). The one policy leg is
+' multisig.satisfied(datum.owner, ctx.transaction.extra_signatories,
+' ctx.transaction.validity_range) (:27-31) -- the owner script, carried
+' in the datum, is evaluated against the transaction's extra signatories
+' and its validity range. The redeemer is Void (:24): the source spells
+' no redeemer policy and there is nothing to dispatch.
+'
+' StakeDatum (:9-12) carries owner (a MultisigScript -- a script value
+' carried in the datum; the sundae/multisig module that evaluates it is
+' not part of the pinned file) and data (opaque Data). The source's own
+' note records the intended content of data as a Delegation record --
+' program (String), pool_ident (ByteArray), weight (Int) -- but the
+' type is declared but never referenced in this file (:14-19); the satisfaction leg reads only the datum fields it enforces. The
+' source's test is commented out upstream behind a TODO compiler-bug
+' note (:36-67); its scaffolding nonetheless pins the Spend purpose
+' (:66).
+'
+' Expressibility. The satisfaction leg is wholly inexpressible. It is (probe ABA-20-recursion.abas)
+' data-driven script evaluation: the policy to enforce is a value
+' inside the datum; carrying the script as data needs recursive traversal, which refuses (probe ABA-20-recursion.abas), so the counterpart
+' type, no traversal of a carried script tree, and no destructuring of (probe ABA-20-recursion.abas)
+' an opaque datum field to reach an operand (ABA-20); only Ctx.Signers
+' and Ctx.ValidityStart are sanctioned context projections (ABA-08),
+' and boolean AND/OR spells (probe ABA-20-or-and.abas), but no threshold combination over the unreadable script-tree operands exists to reassemble the
+' tree's decision (ABA-20). The source also hands the whole validity
+' range to the evaluation -- timelock arms range over both bounds --
+' while both validity bounds spell on this surface (probes ABA-21-validity-start-fence.abas, ABA-21-validity-end-fence.abas), the fenced rendering covers only the effective lower bound
+' Ctx.ValidityStart; full interval access is a recorded gap (ABA-08,
+' ABA-20). The degenerate single-signature subset (one datum key hash
+' checked against Ctx.Signers) is not rendered either: the owner field
+' has no key-hash projection on this surface, and where such a subset (probe ABA-03-address-field.abas)
+' existed it was refused as a weakening of a multi-party rule to 1-of-1
+' (CU-144 posture); the freezer's policy is precisely the owner script,
+' so accepting without it would unlock a frozen position unverified.
+'
+' Posture: fail-closed (ABA-22 rung b).
+'
+' Net relation: this validator accepts nothing. The source accepts a
+' spending execution exactly when the datum's owner multisig script is
+' satisfied by the transaction's extra signatories within the validity
+' range. The artifact is strictly stronger -- it accepts strictly fewer
+' transactions than the source -- and must not be deployed in the
+' source's place.
+'
+' Schema note: USES StakeDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at this
+' base), named for the source record StakeDatum -- fields Owner and
+' Data, both carried opaque: the artifact never reads either, the
+' satisfaction leg that would consume them being gapped above (CU-214
+' opaque-payload precedent). The typed DIM below mirrors Aiken's typed
+' datum decode: a datum that does not decode as StakeDatum fails before
+' the body, as in the source.
+
+CONTRACT FamilySundaeFreezer
+TARGET PlutusV3
+USES StakeDatumV1
+
+VALIDATOR Unlock
+    SPENDING CONTEXT Ctx
+    ' Decode the frozen position's datum once; mirrors the source's
+    ' typed datum parameter (StakeDatum, freezer.ak:22-23). A missing
+    ' or malformed datum rejects here.
+    DIM Stake AS StakeDatum = Ctx.Datum
+
+    ' The source's one leg is multisig.satisfied(datum.owner,
+    ' extra_signatories, validity_range) (freezer.ak:27-31): the owner
+    ' script carried in the datum, evaluated over the signatories and
+    ' the range. Data-driven script evaluation has no spelling here (probe ABA-20-recursion.abas)
+    ' (ABA-08, ABA-20 -- see the provenance notes), and an unverified
+    ' unlock of a frozen position must not accept (ABA-22).
+    REJECT "freezer unlock cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

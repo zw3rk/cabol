@@ -1,0 +1,53 @@
+(** Family CU-201 NFT mint: one-shot Helios minting policy (nft.hl). The
+    transaction's minted value must equal exactly one unit of the current
+    policy's asset class, Value::new(AssetClass(current_mph, ""), 1) with the
+    empty token name (source trace "NFT1: "), and some spent input must carry
+    the pinned output reference TxOutputId(TxId(#abc123), 0) (source trace
+    "NFT2: "). Purpose stays minting (source `minting nft`); it is never
+    swapped. The single-constructor Init redeemer is bound to _ in main and
+    never inspected, so no redeemer declaration or dispatch is emitted and
+    acceptance is identical for every redeemer value. Translation maps the
+    minted-value equality to the canonical own-policy singleton guard
+    Context.Tx.MintsExactlyOne() and the pinned-input test to
+    Context.Tx.AuthoritySpent(txid, 0). The empty token name has no operand
+    on this locked surface; the pinned TxId literal is preserved verbatim (#abc123 ->
+    "abc123"); the locked authority-txid slot is an allow-list by origin
+    (lane 88 r21, ADDENDUM 12 (8); r23 review fix): only a 64-hex
+    literal is accepted — no 32-byte constant spelling exists — so this
+    6-character literal refuses located [PASC-EP-E015] at 51:38
+    (compile default, -O1, and check all exit 1, no artifact; parse
+    still exits 0) — padding stays forbidden; file changed since BASE.
+
+    unit-id: CU-201-nft-mint
+    corpus-row: CC-0201
+    source-repo: lley154/helios-examples
+    source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+    source-path: nft/contracts/nft.hl
+    source-sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
+    license: MIT
+    purpose: minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cu-201-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-6.json agrees (pinned pluc, default and -O1).
+*)
+program NftMint;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  require(AuthoritySpent(ctx.TxInfo, 'abc123', 0));
+  accept;
+end.

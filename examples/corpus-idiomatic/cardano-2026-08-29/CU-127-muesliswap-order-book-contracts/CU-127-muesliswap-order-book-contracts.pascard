@@ -1,0 +1,166 @@
+(**
+    unit-id: CU-127-muesliswap-order-book-contracts
+    corpus-row: CC-0127
+    source-repo: https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts
+    source-commit: bdd5b2f344697b3d866d12918e1a03c9009bc3e9
+    source-path: order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs
+    source-sha256: 96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748
+    license: unknown
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0127-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+    RECORDED GAP (lane 88 r31; the r27 PARTIAL below is superseded):
+    the unit refuses at check time with a located diagnostic and ships no
+    artifact. The source datum is nested — OrderDatum = Constr 0 [Order],
+    Order = Constr 0 [oCreator, oBuyCurrency, oBuyToken, oBuyAmount]
+    (:48-53, :72-74) — and the CancelOrder leg reads oCreator through the
+    nesting (checkSig :148-149). The surface decodes a Constr-0 record
+    but has no nested-datum read: a deep path (`D.order.creator`)
+    refuses with [PASC-EP-E008], and recasting a bound field
+    (`O := D.order as Order`) refuses with [PASC-EP-E009] (lane 88 r31
+    probes). So the retired r27 artifact narrowed the ABI to the flat
+    one-field record [creator]: it rejected every source-shaped datum
+    (field 0 is a Constr, not B) and accepted flat datums the source
+    rejects (review r30 B1 wire probes, default and -O1). The honest
+    DatumHasNestedOrder guard below names the missing wire-shape
+    capability and trips the located unknown-predicate refusal. The
+    current unit ships no artifact, so the net relation is liveness-only;
+    review sets the posture (PAS-19).
+
+Retired r27 PARTIAL record (superseded by the RECORDED GAP paragraph
+above). Family CU-127 MuesliSwap order-book contracts: the order spending
+    validator (order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs,
+    mkOrderValidator :85-91) under the locked PasCard surface, spending
+    purpose, shell 2 of style-guide PAS-17 (params before purpose, no era
+    clause; the CU-128 MuesliSwap sibling shape: const + action enum + case
+    dispatch). The source is MuesliSwap's order-book escrow: one order UTxO
+    holding the offered funds, with datum OrderDatum [odOrder: Order]
+    (:72-74), Order [oCreator: PubKeyHash; oBuyCurrency: CurrencySymbol;
+    oBuyToken: TokenName; oBuyAmount: Integer] (:48-53); the redeemer
+    OrderAction = CancelOrder | FullMatch (:67) dispatches two legs:
+    CancelOrder returns the order to its creator on the creator's signature
+    (checkSig :148-149), and FullMatch settles the order - the creator must
+    receive at least the ordered assets plus 1.5 ADA (correctFull
+    :141-146, orderedValue :100-102, getsValue :113-118) out of a match
+    that pairs exactly two own-script order inputs (twoParties :151-156).
+
+    Expressible subset. The purpose leg: the source is a typed Plutus V1
+    spending validator (ValidatorTypes OrderScript :79-82, wrapValidator
+    :164-165) whose own-input resolution (findOwnInput :105, :121) is the
+    Spending boundary; the declared `purpose spending` clause is this
+    surface's structural form of that leg (the CU-110/CU-112/CU-128
+    reading). The redeemer dispatch becomes the two-arm case in source
+    constructor order (PAS-18): CancelOrder = Constr 0, FullMatch =
+    Constr 1 (unstableMakeIsData :69); an undeclared redeemer matches no
+    arm and rejects. CancelOrder is fully expressed:
+    traceIfFalse "signature does not match creator in datum" checkSig
+    (:87-88) with checkSig = txSignedBy info (oCreator order) (:148-149)
+    becomes require Context.Tx.SignedBy(Datum.creator).
+
+    The whole FullMatch policy sits below the expressive subset, and the
+    branch is load-bearing - it authorizes consuming the order UTxO and
+    paying out its contents - so documented fail-open (PAS-19(c)) is
+    barred and the branch fails closed per PAS-19(b) with the CU-128
+    mechanism (the w4-r1 CU-103-pascard review class 3 line, followed by
+    the W7 CU-114/CU-062 siblings): it requires the signature of the
+    56-zero const nobody (PAS-21(3) instantiation placeholder, not a
+    source value), which no real key satisfies. Dropped legs, every one
+    below the surface: (1) getsAtLeastValue creator
+    (orderedValue <> lovelaceValueOf 1500000) (:144) - the demanded value
+    is the asset-class singleton Value.singleton oBuyCurrency oBuyToken
+    oBuyAmount (:100-102) union a lovelace floor, while this surface's
+    payment predicate takes a lovelace Integer only (FC05:19; CU-105) and
+    no Value construction, union or geq is evidenced (PAS-15(12)); the
+    source-pinned 1500000 (:144, :146) feeds only these dropped value
+    legs and is recorded, not fabricated; (2) the output-side sum
+    getsValue (:113-118) - txInfoOutputs scanned and summed, each
+    filtered by resolvePubKeyHash (toPubKeyHash (txOutAddress o'))
+    (:108-111) - output-address to pubkey resolution (PAS-15(8)/(10))
+    plus list summation (PAS-15(6)); (3) the own-input conservation
+    conjunct inputValueFromScript geq orderedValue <> ownInValue <>
+    lovelaceValueOf 1500000 (:145-146) - isOwnScriptInput's
+    datum-hash-presence and address-equality test (:124-129) over
+    txInfoInputs, scriptAddress from findOwnInput (:120-122) and
+    ownInValue (:104-106) - input filtering and summation (PAS-15(6))
+    with address comparison (PAS-15(10)/(11)); (4) twoParties'
+    exactly-two list pattern [_,_] (:151-156) - input counting
+    (PAS-15(6)). Accepting a weakened fragment of (1) alone would let a
+    "match" consume the order for a 1.5-ADA pittance, which is why the
+    whole branch is held shut rather than partially expressed.
+
+    Datum ABI: the source datum is nested - OrderDatum = Constr 0 [Order],
+    Order = Constr 0 [oCreator, oBuyCurrency, oBuyToken, oBuyAmount]
+    (:48-53, :72-74, unstableMakeIsData :64, :76); the artifact narrows
+    the ABI to the one field an expressible guard consumes, a flat
+    OrderDatum record [creator: PaymentKeyHash] (the CU-116/CU-128
+    consumed-field convention): oBuyCurrency and oBuyToken have no
+    declarable field type (evidenced datum field types are PaymentKeyHash
+    and Integer only, PAS-04/PAS-15(10)), and oBuyAmount is
+    Integer-declarable but feeds only the dropped FullMatch legs, so it is
+    not declared - the source's exact nested wire shape is not carried,
+    and a source-shaped datum rejects at the typed decode (fail-closed on
+    the ABI class, the CU-112/CU-105 binding semantics).
+
+    Redeemer ABI: exact wire match, no shift (PAS-18). Trace and error
+    strings are dropped (no reject channel, PAS-07): "signature does not
+    match creator in datum" (:88), "expected creator to get all of what
+    she ordered" (:90), "only matches of pairs of orders allowed" (:91),
+    "invalid public key hash" (:111).
+
+    (Retired form, superseded r31) Net acceptance relation was:
+    CancelOrder neither weaker nor stronger (the same creator-signature
+    condition); FullMatch strictly stronger - the retired artifact
+    accepted nothing where the source accepts correctly priced two-party
+    matches; overall its acceptance set was a subset of the source's and
+    no class was loosened. The disclosed cost was the order book's
+    entire match liveness. No artifact ships in this shape any more
+    (r31 RECORDED GAP: nested-datum refusal, no artifact). The source
+    pins no literal key hash; the numeric literals it pins (1500000
+    lovelace, :144 and :146) feed only the dropped value legs and none
+    is fabricated beyond the placeholder.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    (Retired form: the paragraphs above describe the r27 artifact, which
+    decoded the flat [creator] ABI and is superseded.)
+*)
+program MuesliswapOrderBookContracts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  OrderDatum = record
+    creator: PaymentKeyHash;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: OrderDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as OrderDatum;
+
+  require(DatumHasNestedOrder(D.creator));
+
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.creator));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
+end.

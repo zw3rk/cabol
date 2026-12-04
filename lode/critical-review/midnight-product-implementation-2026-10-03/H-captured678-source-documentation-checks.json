@@ -1,0 +1,22 @@
+{
+  "format": "cabol-midnight-captured678-source-documentation-checks",
+  "version": 1,
+  "status": "pass",
+  "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+  "sourceHead": "2c35ace7d",
+  "compilerFilesetPin": "a83b9c44c56d29d066a990a78eb09779717add77",
+  "sourceChecks": 2,
+  "sourceCheckCommand": "cabol check SOURCE --json",
+  "sourceCheckWitnessReference": "/nonexistent-cabol-source-check-witness",
+  "sourceCheckExecution": "env-i publicPATH, direct newinstalled CLI, each subprocess10s, controller30+5; no SDK/network or witness access",
+  "sourceCheckRawSha256": "fa2a7488206aedc12bb24a68dcc56425de9fd8090a70ea7581f9580f7f141826",
+  "walkthrough": {
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 60 python3 -B scripts/test/midnight_product_walkthrough.py --compiler /nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "tests": 17,
+    "elapsedSeconds": 2.181,
+    "exitCode": 0,
+    "terminalExecSession": 72524,
+    "logSha256": "f6edd7fee3a690a430c34fcf32a06a1054f968d70d1d3c8fb8a979df1126c9b0"
+  },
+  "scope": "Public board/scalar source checks and static full-source/recipe/privacy graph checks with currentcaptured compiler. No compilation/proof/transaction or visual qualification."
+}

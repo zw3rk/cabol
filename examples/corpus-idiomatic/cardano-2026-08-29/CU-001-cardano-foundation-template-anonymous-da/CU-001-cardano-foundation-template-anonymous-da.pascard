@@ -1,0 +1,91 @@
+(** Family CU-001 anonymous data: Cardano Foundation Aiken template under the
+    locked PasCard surface. The source is one Aiken validator carrying two
+    purposes. Commit (mint handler): mint exactly one marker token whose
+    asset name is the redeemer id — by the template's convention the
+    blake2b_256 of a pkh concatenated with a nonce, which the source itself
+    never re-checks on-chain — and require some output to hold exactly one
+    of that token under the own policy with an inline datum whose opaque
+    payload is never inspected. Reveal (spend handler): the spent UTxO must
+    carry exactly one non-ADA token — the marker (policy, committed_id, 1),
+    recovered from the input value rather than the redeemer so a spender
+    cannot claim a different commitment — and some extra signatory pkh must
+    satisfy blake2b_256(pkh || nonce) == committed_id for the redeemer
+    nonce; the spend datum is ignored.
+    Purpose preservation: this single-purpose artifact renders the spending
+    (reveal) leg — the leg the W1 selection names — and drops the minting
+    (commit) leg as the disclosed alternative; the one-artifact-per-lane
+    constraint also rules out the FC01/FC05-style role-named sibling split
+    a two-leg source would otherwise take (PAS-01).
+    The whole reveal policy is below the expressive subset: the own-input
+    marker shape expect [(_policy_id, committed_id, 1)] = value_tokens has
+    no own-input value accessor and no Value form (PAS-15(12), PAS-15(8);
+    PAS-12 forbids manual output scans), and the existential signer test
+    list.any(extra_signatories, fn(pkh) { blake2b_256(concat(pkh, nonce))
+    == committed_id }) has no evidenced blake2b or byte-concat form
+    (PAS-13 names blake2b as a gap; only Context.Redeemer.Sha256 is
+    evidenced), no function literals (PAS-15(7)); equality itself ships
+    (= over key hashes, bytes and Integers — CU-022/CU-058 precedent)
+    and is not the blocker here: the leg fails on the missing blake2b,
+    byte-concat and value forms above. No fixed pkh
+    exists to feed SignedBy — anonymity is the design, nothing binds the
+    committer on-chain — so no datum-field or const signer approximation is
+    possible (PAS-08; PAS-21(3) forbids invented key hashes). The redeemer
+    is a bare ByteArray nonce, not a constructor, so no redeemer ABI exists
+    to preserve (PAS-18 untriggered) and no case dispatch is written.
+    The expressible subset is the spending program shell alone; its bare
+    accept failed OPEN (retired form) where the source spend validator rejects a reveal
+    that lacks the marker UTxO or a preimage-knowing signer — net
+    acceptance relation vs the source spend entry: strictly weaker (it
+    accepts a superset) — and the source minting entry is not rendered at
+    all. This is a recorded deviation, not a silence (PAS-19). The FC04
+    mint-shaped approximation MintsExactlyOne is evidenced only under the
+    minting purpose and would render the other leg under the wrong purpose,
+    so it is not reused here. RECORDED GAP (lane 88 r27): the unit ships
+    no artifact. The r22 form kept the spending shell with a bare accept,
+    which is fail-OPEN: a reveal with no marker UTxO, or with no
+    preimage-knowing signatory, is accepted by the artifact and rejected
+    by the source (value-proven on source-shaped data at default and -O1,
+    r27 battery CU-001.prefail). The guard cannot be restored on the
+    locked surface, so the unit refuses instead of shipping the fail-open:
+    the honest reveal guard below spells the source's blake2b preimage
+    check, but blake2b has no surface predicate, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written (the
+    committed-id operand is unwritable — no input-value accessor exists —
+    so the redeemer stands in as a shape placeholder; the refusal is the
+    unknown predicate itself, independent of the operands). The purpose
+    clause pins spending, playing the role the source else(_) { fail }
+    plays for every other purpose.
+
+    unit-id: CU-001-cardano-foundation-template-anonymous-da
+    corpus-row: CC-0001
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: anonymous-data/onchain/aiken/validators/anonymous-data.ak
+    source-sha256: 289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-001-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-001-cardano-foundation-template-anonymous-da
+    (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateAnonymousData;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(Blake2bOf(ctx.TxInfo, ctx.Redeemer, ctx.Redeemer));
+  accept
+end.

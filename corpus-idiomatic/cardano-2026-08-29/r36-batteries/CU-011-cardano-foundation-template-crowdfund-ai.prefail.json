@@ -1,0 +1,39 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-011-cardano-foundation-template-crowdfund-ai.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0011",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "e2e8577a7ad95113d481ecdbe973bf56cc627802",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "PRE-GAP form battery (authentic-Aiken-context rows): guard-free WITHDRAW form over relocated datum; rows are original-shaped inputs the source rejects and the pre-gap form admits",
+  "path": "crowdfund/onchain/aiken/validators/crowdfund.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe, I 6000000, I 1000000, List [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 2000000]]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Constr 1 []], Map [(B #, Map [(B #, I 1800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1400000], Constr 0 []]], List [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe, I 6000000, I 1000000, List [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 2000000]]]]]]))",
+   "encoder": "crowdfund.ak:19-22 Action (DONATE Constr 0, WITHDRAW Constr 1, RECLAIM Constr 2) + crowdfund.ak:23-25 CrowdfundDatum (Constr 0 [wallets: Pairs<VerificationKeyHash,Int>]) with params beneficiary/goal/deadline (crowdfund.ak:27-31); rows use the relocated Constr 0 [beneficiary, goal, deadline, wallets] datum the source decode rejects",
+   "expect": "reject",
+   "name": "RELOC-List/withdraw-below-goal",
+   "why": "source rejects: pot 2000000 below goal 6000000 (crowdfund.ak:48, params crowdfund.ak:27-31); relocated List-wallets datum never passes the source datum decode; pre-gap form admits"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe, I 6000000, I 1000000, Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 2000000)]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Constr 1 []], Map [(B #, Map [(B #, I 1800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1400000], Constr 0 []]], List [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe, I 6000000, I 1000000, Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 2000000)]]]]]))",
+   "encoder": "crowdfund.ak:19-22 Action (DONATE Constr 0, WITHDRAW Constr 1, RECLAIM Constr 2) + crowdfund.ak:23-25 CrowdfundDatum (Constr 0 [wallets: Pairs<VerificationKeyHash,Int>]) with params beneficiary/goal/deadline (crowdfund.ak:27-31); rows use the relocated Constr 0 [beneficiary, goal, deadline, wallets] datum the source decode rejects",
+   "expect": "reject",
+   "name": "RELOC-Map/withdraw-below-goal",
+   "why": "source rejects: pot below goal (crowdfund.ak:48); wallets as Aiken Pairs=Map still miss the source shape (no relocated params); pre-gap form admits"
+  },
+  {
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe, I 6000000, I 1000000, List [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 2000000]]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Constr 1 []], Map [(B #, Map [(B #, I 1800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1400000], Constr 0 []]], List [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe, I 6000000, I 1000000, List [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 2000000]]]]]]))",
+   "encoder": "crowdfund.ak:19-22 Action (DONATE Constr 0, WITHDRAW Constr 1, RECLAIM Constr 2) + crowdfund.ak:23-25 CrowdfundDatum (Constr 0 [wallets: Pairs<VerificationKeyHash,Int>]) with params beneficiary/goal/deadline (crowdfund.ak:27-31); rows use the relocated Constr 0 [beneficiary, goal, deadline, wallets] datum the source decode rejects",
+   "expect": "reject",
+   "name": "RELOC-List/reclaim-below-goal-ben-signs",
+   "why": "source rejects: beneficiary is not a donor so donated is 0, and the False arm needs a continuing output (crowdfund.ak:56-68,72-92 with :75); pre-gap form admits"
+  }
+ ],
+ "unit": "CU-011-cardano-foundation-template-crowdfund-ai"
+}

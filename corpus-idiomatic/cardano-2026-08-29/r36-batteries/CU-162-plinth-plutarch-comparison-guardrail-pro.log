@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-162-plinth-plutarch-comparison-guardrail-pro.log
+unit: CU-162-plinth-plutarch-comparison-guardrail-pro  corpus-row: CC-0162
+oracle: {"blob_sha": "df507da29ef4b8b6e6d370e617e40400681f8954", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "note": "no purpose combinator applies: library/module shape outside the locked module form (E2832)", "path": "src/Constitution/Contracts/ConstitutionSorted.hs", "repo": "seungheonoh/plinth-plutarch-comparison", "sha256": "ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

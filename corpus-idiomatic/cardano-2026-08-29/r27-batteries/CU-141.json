@@ -1,0 +1,16 @@
+{
+ "unit": "CU-141-plutus-apps-use-case-game",
+ "corpus_row": "CC-0141",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs",
+  "note": "r26 recorded gap; r27 re-verifies the refusal"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E005.*unknown type 'Bytes'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "r26 recorded gap (review r23 B2 / r26 B2); r27 battery re-verifies the located refusal"
+}

@@ -1,0 +1,9 @@
+/ always_accept.karda — R1: no purpose declared, nullary policy, reads no
+/ context. Release evidence (ADDENDUM 13(6)): compiles with the located
+/ warning KARD-W001 at the validator header ("this script accepts every
+/ transaction (no purpose declared)") and accepts any argument, at
+/ default and -O1.
+imports:`PlutusV3;
+alwaysAccept:{[] 1b};
+compiledValidator:PlutusV3.validator[alwaysAccept];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

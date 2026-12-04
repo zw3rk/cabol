@@ -1,0 +1,91 @@
+% unit-id: CU-236-pyscc-prototype-example
+% corpus-row: CC-0236
+% source-repo: OpShin/pyscc
+% source-commit: 252a1e091b03785ac0d8240fabcdf6bee8020246
+% source-path: examples/real_sc.py
+% source-sha256: 117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0236-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% PySCC prototype example (source real_sc.py): a PoC validator over a
+% one-field datum and an empty redeemer whose entire on-chain policy is
+% `any(datum.pubkeyhash == s.value for s in context.tx_info.signatories)`
+% (source line 14) — the spending transaction must be signed by the key
+% hash carried in the datum. CancelDatum is CONSTR_ID 0 with the single
+% bytes field pubkeyhash (source lines 4-6); CancelRedeemer is CONSTR_ID 0
+% with no fields (source lines 9-10) and is never read. One action, so the
+% entry is one clause.
+%
+% The purpose is spending: the source carries no explicit purpose assert,
+% and the datum/redeemer/context three-argument validator form is the
+% Plutus-model spending shape (a policy without a datum parameter is a
+% minting policy); pyscc's own ledger model defines ScriptPurpose =
+% Minting|Spending|Rewarding|Certifying with Spending(tx_out_ref)
+% (pyscc/prelude.py:150-162) and TxInfo.signatories: List[PubKeyHash]
+% (prelude.py:185), the field the check walks. The Cancel* naming marks
+% the cancel leg of a locked-output pattern.
+%
+% The membership check (source line 14) is the imported tx_signer/2
+% relation (CLG-06) — the same membership the locked fixture states as
+% tx_signer(TxInfo, Beneficiary) (fixture:18) and CU-112 records for
+% opshin's `params.beneficiary in context.transaction.signatories`. The
+% s.value unwrap (PubKeyHash.value: bytes, prelude.py:14-15) and the
+% datum's bytes field become one payment-key-hash-typed position each:
+% the datum field is only ever compared against signatories (the
+% CU-112/CU-041/CU-017 typing precedent for key-hash bytes).
+%
+% r31: the CancelDatum schema rides in the sibling cancel_datum_v1.clog
+% module next to this unit (sibling modules resolve before the stdlib,
+% locked_schema.ml:776-784), which makes the clause below compile
+% unchanged (E3102 retired). The policy
+% reads the datum, so the head binds it through just(cancel_datum(Key)) —
+% the locked fixture's own spelling (fixture:14-15); a Nothing datum
+% fails the head match, ordinary clause failure (CLG-03). No key literal
+% is fabricated: the source defines no key constant — the authorized key
+% is datum configuration, so no CLG-19.3 parameter relocation applies.
+%
+% The redeemer is the named ignore _Redeemer (CLG-05): the policy never
+% reads it and its empty constructor carries no payload; the position is
+% still checked by its enclosing schema (LD-D1), the fixture's own shape
+% (fixture:13). The spent output reference is likewise ignored.
+%
+% Everything else in the pinned repo is off-surface tooling: the PySCC
+% compiler, rewriters, and type inferencer (pyscc/compiler.py et al.;
+% compiler.py:616 still reads "TODO pass program arguments to the
+% validator") and sibling PoC examples. None is on-chain policy; the
+% clause below is the complete on-chain translation.
+%
+% Posture (CLG-17): rung (a), expressible-subset faithful. Net acceptance
+% relation: neither weaker nor stronger than the source — a solution
+% accepts exactly when the datum's key hash signs the transaction; any
+% other purpose, an absent datum, or a non-signing key is ordinary clause
+% failure, as the empty generator is False in the source.
+%
+% r31: compiles on the locked compiler at default and -O1 (the r30 A6
+% route note is retired). Net acceptance tightens once: the schema types
+% pubkeyhash as payment_key_hash, so a non-28-byte datum key rejects
+% here while the source compares raw bytes (disclosed, battery row 5;
+% unreachable on chain — signatories are 28-byte key hashes).
+
+:- module(cu236_pyscc_prototype_example, [cancel_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(cancel_datum_v1).
+
+:- plutus(v3).
+:- export_validator(cancel_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator:
+% Spending purpose, present CancelDatum datum.
+cancel_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(cancel_datum(Key))))
+) :-
+    tx_signer(TxInfo, Key).

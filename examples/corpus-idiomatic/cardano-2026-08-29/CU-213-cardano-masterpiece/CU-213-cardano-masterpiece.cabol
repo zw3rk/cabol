@@ -1,0 +1,931 @@
+      * unit-id: CU-213-cardano-masterpiece
+      * corpus-row: CC-0213
+      * source-repo: HarmonicLabs/the-cardano-masterpiece
+      * source-commit: 9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab
+      * source-path: src/masterpiece.pebble
+      * source-sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c
+      * license: unknown
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0213-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of HarmonicLabs' the-cardano-masterpiece
+      * (src/masterpiece.pebble): a collaborative 1008x1008 8-bit BMP
+      * painted on-chain. Pixel rows live in 84 leaf UTxOs of 12 rows
+      * (12096 bytes) each under one script address; the CIP-68 root
+      * (the (100)masterpiece reference NFT's inline datum) tracks the
+      * 84 leaf-chunk CIDs and, on every commit, recomputes the
+      * whole-image dag-pb CID on-chain so the metadata `image` URI is
+      * provably the CID of the last committed canvas. Edits are
+      * decoupled from the root: one leaf per tx, changed bytes covered
+      * by Stewardship NFTs held in reference inputs whose holders
+      * signed. Constants follow the source CODE (N_LEAFS 84,
+      * LINE_LENGTH 1008, ROWS_PER_LEAF 12, CHUNK_SIZE 12096;
+      * masterpiece.pebble 43-46); the source's own header comments
+      * (1024x1024, 128 leaves, 8192-byte chunks, rows [8i,8i+8),
+      * masterpiece.pebble 5-8) are stale prose from the earlier 1024
+      * design and are not policy — rect.pebble 5-8 confirms the
+      * 1008x1008/84x12 geometry.
+      *
+      * Wire shapes. The contract declares three states and four
+      * entries. Datum = state sum in state-declaration order:
+      * RootNft = Constr 0 [metadata: Map bytes bytes, version: int,
+      * extra: RootState] (RootNft is deliberately the FIRST state,
+      * masterpiece.pebble 18-19, 163-165, so tag 0 is pinned by the
+      * source itself), RootState = Constr 0 [leafsCids: List bytes,
+      * rawCid: bytes]; LeafNode = Constr 1 [idx: int, rawCid: bytes,
+      * chunk: bytes] and Nursery = Constr 2 [nextIdx: int] follow
+      * declaration order (masterpiece.pebble 165/253/342; pinned by
+      * the repo's own offchain ABI: contracts.ts 197/203 build
+      * leafDatum = Constr 1, nurseryDatum = Constr 2). Spend
+      * redeemers are ALL Constr 0 — one spend method per state, so
+      * on the wire the STATE datum's tag selects the entry, not a
+      * redeemer tag: commit = Constr 0 [commitRefIdxs: List int],
+      * edit = Constr 0 [stewardRects: List Coordinates], hatch =
+      * Constr 0 [] (contracts.ts 217-229 states the encoding law
+      * and builds mpCommit/mpEdit/mpHatch; chain.ts 194-195 and
+      * masterpieceRoot.ts 127 agree). This artifact therefore keeps
+      * a single WHEN CONSTR 0 redeemer arm and branches on the
+      * state tag (WS-STATE-TAG). Coordinates = Constr 0
+      * [x0, y0, x1, y1] (rect.pebble 14-19). Mint redeemer (separate
+      * purpose) = Constr 0 [genesisUtxoIdx: int] (contracts.ts 221).
+      *
+      * Purpose boundary (LD-C3): the source couples one minting entry
+      * (init) and three spending entries (commit/edit/hatch). One
+      * LINKAGE record declares exactly one ScriptInfo constructor and
+      * SPENDING-INFO TAG 1 is the one purpose declaration (no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04), so the
+      * spending purpose is rendered and every mint invocation rejects
+      * at the boundary decode. Recorded, not silenced (CBL-26): the
+      * mint arm's policy — the spent genesis UTxO check (108), the
+      * exact-mint equality of 84 leaf markers + one (100) + one (222)
+      * token (111-117), the Nursery/RootNft output shape checks
+      * (124-140), the genesis CID-list honesty check (146-149), the
+      * whole-image CID pin (151-152), and the version/metadata pins
+      * (154-158) — has no expressible leg here. The (222) user token
+      * is freely tradeable in the source and carries no check anywhere.
+      *
+      * Relocated parameters (CBL-30(3)). bmpHeader (95) feeds the
+      * whole-image CID and relocates to WS-BMP-HEADER: the CU-084
+      * disclosed-placeholder spelling, VALUE SPACES deferring to
+      * deployment — the deployer substitutes the real BMP header
+      * before compiling. DEVIATION: the source header length is
+      * dynamic ("~1078 bytes"); this surface pins it to the declared
+      * PIC X(1078), and the framing constants below assume 1078 — a
+      * header of any other length rejects (fail closed). An
+      * unresolved placeholder makes every commit's CID check reject.
+      * stewardshipContractHash (93) and genesisUtxo (94) have their
+      * only consumers in legs that are themselves gapped (the
+      * stewardship value lookups and the dropped mint arm), so —
+      * per the CU-016 convention — they are not relocated at all.
+      *
+      * Probe idioms. WS-OWN-HASH is this validator's own script hash
+      * (= the policy id of all three token kinds, since every state
+      * output sits at this one script address): the CU-084/CU-016
+      * disclosed-placeholder spelling. State reads go through the
+      * shipped V3 ScriptContext probes keyed on that hash; the
+      * "first script input/output at the address" ordering that the
+      * read probes use is pinned exact by census checks — the
+      * artifact requires count-tx-inputs-at-script == 1 for every
+      * arm and count-tx-outputs-at-script == 1 (edit, commit) or
+      * 2/1 (hatch, by remaining). The census counts pair with the
+      * sum-input/sum-output-value-at-script custody folds (below)
+      * which restate the source's token-filtered output filters
+      * (191-193, 278-282, 365-368) in aggregate form: the census
+      * alone counts every output at the script address regardless
+      * of tokens and cannot distinguish which token a counted
+      * output carries. The inputs == 1 requirement strengthens the source,
+      * whose checks key on SPENDING-REF and tolerate extra script
+      * inputs; it matches the source's stated design intent ("spends
+      * ONE leaf (one per tx)", 25-27; "spends ONLY the root", 32-33).
+      *
+      * Whole-image CID (source 74-89 + lib/ipfs.pebble). cidV1Raw(b)
+      * = 01551220 ++ sha256(b) (ipfs.pebble 37-39) is spelled with
+      * FUNCTION SHA-256 + APPEND-BYTES. The dag-pb root node framing
+      * is constant for this contract's geometry and is pinned in
+      * WS-CONSTS, each derived: uvarint(12096)=c05e, so one leaf
+      * PBLink = 122b 0a24 <36-byte CID> 120018 c05e (ipfs.pebble
+      * 41-45; body length 43 -> 2b); uvarint(1078)=b608 (pinned
+      * header length) for the header link; UnixFS Data field =
+      * 0802 18 <uvarint filesize> 20 <uvarint 1078> then 84x
+      * 20 c05e, filesize = 1078 + 84*12096 = 1017142 ->
+      * uvarint = b68a3e, Data length 261 -> 8502, field key 0a
+      * (ipfs.pebble 47-59, 61-76). The 84 committed CIDs are walked
+      * head/tail under the source's own fixed N_LEAFS bound; a short
+      * or long list rejects — this restates the source's
+      * leafsCids.length() == N_LEAFS check (197), which is otherwise
+      * the CBL-25 list-length gap.
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - Mint entry: dropped at the purpose boundary (LD-C3, above).
+      *   - State-token custody: the genuine-root/leaf/nursery marker
+      *     checks — amountOf(ownPolicy, <token>) == 1 / == remaining
+      *     (186, 274, 356) and the token-filtered output filters
+      *     (191-193, 278-282, 365-368) — ARE enforced, via
+      *     sum-input-value-at-script / sum-output-value-at-script
+      *     (registered at the campaign base commit; the CU-007/
+      *     CU-131 idiom): the (policy, name) amount folded across
+      *     ALL inputs/outputs at the script address must equal 1
+      *     (commit root, edit leaf), remaining (hatch input), and
+      *     remaining in aggregate on hatch outputs (373's ==1 and
+      *     383's ==remaining-1 restated only as the conservation
+      *     sum 1 + (remaining-1), not per output). Still missing
+      *     and recorded: the reference-input value probe (218 —
+      *     genuinely absent from the registry), so the custody of
+      *     the leaves commit REFERENCES is unchecked.
+      *   - commit's leaf-sync legs (204-235): commitRefIdxs are
+      *     redeemer-carried integers while the indexed probes take
+      *     compile-time literals (CU-016 gap); the reference-input
+      *     leaf-marker check (218) needs the missing reference-input
+      *     value probe; the strict-ascending position walk needs
+      *     indexed reference reads. The redeemer payload
+      *     (WS-REDEEMER-PAYLOAD) is bound but feeds no probe
+      *     (CU-024 keep-for-shape convention).
+      *   - edit's stewardship legs (294-307): the asset name
+      *     "masterpiece-x0-y0-x1-y1" formatting (rect.pebble 51-90)
+      *     needs canonical-decimal integer-to-ASCII encoding (CBL-25
+      *     STRING/encoder family); the reference-input NFT lookup
+      *     needs the missing value probe; the holder-signer leg
+      *     (requiredSigners.includes, 305) cannot name the holder.
+      *     None restated. Compensating disclosed strengthening in
+      *     lieu of that dropped authorization: the redeemer's rects
+      *     must be well-formed half-open rects on the 1008 canvas
+      *     (isValidRect, rect.pebble 21-24) and sorted/disjoint per
+      *     row (the source's own cursor rule, 327).
+      *   - edit/hatch rect cardinality: the source walks an
+      *     unbounded redeemer list; this surface walks to the
+      *     declared bound WS-MAX-RECTS = 32 (a real policy limit in
+      *     the CBL-25 sense — exceeding it rejects, never truncates).
+      *   - CIP-68 image CONTENT (157, 248): cidToIpfsUri is
+      *     "ipfs://" ++ base32(CID) (ipfs.pebble 89-122). The base32
+      *     URI body is NOT IMPLEMENTED here — recorded as a policy
+      *     gap, not an expressibility fact: the needed primitives
+      *     (INDEX-BYTES, QUOTIENT/REMAINDER/MOD-INTEGER,
+      *     REPLICATE-BYTE, APPEND-BYTES, bounded PERFORM) are all
+      *     sanctioned and the CID is a fixed 36 bytes -> 58 output
+      *     chars, so the comparison leg is buildable on this
+      *     surface; the artifact checks the image key's presence
+      *     and its 7-byte "ipfs://" prefix only. The integrity the
+      *     source routes through the URI is still enforced on the
+      *     datum's rawCid leg (whole-image CID comparison, 238).
+      *   - hatch: marker conservation (352-356, 361-390) IS
+      *     restated in aggregate: sum-input == remaining (356) and
+      *     sum-output == remaining (373's ==1 and 383's
+      *     ==remaining-1 as one conservation sum; the census == 2/1
+      *     still pins the output count). Still missing: the
+      *     continuing nursery's datum (384-386) has no
+      *     second-output read probe, so nextIdx continuity of the
+      *     continuation nursery is not restated. Compensating
+      *     strengthening: the nursery index is bounded 0..83 (the
+      *     source's conservation arithmetic rejects out-of-range
+      *     indices implicitly; here the bound is explicit).
+      *
+      * Metadata pins (commit, 244-248): the source pins the new
+      * name/mediaType to the OLD values; the old values are the
+      * constants genesis pinned (init is boundary-dropped here, and
+      * every commit preserves them), so this artifact pins the
+      * constants directly — equal on all source-valid histories,
+      * stricter only on a history whose genesis was itself invalid.
+      * The map walk (PERFORM VARYING key, value IN — the CU-084
+      * MAP-OF surface) plus the three seen-flags and count == 3
+      * restate md.length() == 3 and the three lookup pins.
+      *
+      * Net acceptance relation (CBL-28): weaker than the source on
+      * commit's leaf-sync truth chain, on edit's stewardship
+      * authorization (anyone may claim any well-formed rects;
+      * pixels outside claimed rects are still frozen), on the image
+      * URI content, and on hatch's continuation-nursery datum;
+      * stronger than the source on the census counts, the
+      * one-script-input requirement, rect well-formedness/sortedness,
+      * the explicit nursery index bound, and the 32-rect policy
+      * bound; exact on the state-token custody legs in their
+      * aggregate/conservation form (spent-input markers 186/274/356,
+      * token-filtered outputs 191-193/278-282/365-368, hatch
+      * conservation 373+383), on the chunk shape/integrity legs
+      * (chunk length 12096, chunk CID = cidV1Raw(chunk), hatched
+      * chunk = all-white genesis, leaf index immutability, hatch
+      * ordering), on the whole-image CID self-consistency (read
+      * from the CONTINUING root output, 189-248), on the metadata
+      * key-set pins, and total on the minting purpose (rejects all
+      * genesis mints; the source accepts well-formed ones) — a
+      * liveness loss taken fail-closed because the arm's entire
+      * content is beyond the boundary (CBL-28b).
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-213-CARDANO-MASTERPIECE.
+       AUTHOR. "W3-CU-0213-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash (= the policy id of the
+      *    (100)/(222)/leaf tokens). Disclosed placeholder
+      *    (CBL-30(3)); VALUE SPACES defers initialization to
+      *    deployment (CU-084 round-1 #151: the compiler rejects a
+      *    VALUE literal narrower than the PIC X(28) width).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    Relocated bmpHeader parameter (95): deployer substitutes
+      *    the real 1078-byte top-down BMP header + palette before
+      *    compiling (banner).
+       01 WS-BMP.
+          05 WS-BMP-HEADER      PIC X(1078) VALUE SPACES.
+      *    Byte constants, each hex value verified against the source
+      *    literals: CIP-68 metadata keys "name"/"image"/"mediaType"
+      *    (55-57), display name (58), "image/bmp" (59), the
+      *    "ipfs://" URI prefix (ipfs.pebble 121), the state-token
+      *    names (ROOT_REF_NFT_NAME 51 = CIP-67 label (100) ++
+      *    "masterpiece"; LEAF_NFT_NAME 48 = the empty name, spelled
+      *    by the CU-007 empty-bytestring precedent), the CIDv1
+      *    prefixes (ipfs.pebble 9, 13), and the dag-pb framing
+      *    constants derived in the banner.
+       01 WS-CONSTS.
+          05 WS-KEY-NAME        PIC X(4) VALUE x"6E616D65".
+          05 WS-KEY-IMAGE       PIC X(5) VALUE x"696D616765".
+          05 WS-KEY-MEDIA       PIC X(9) VALUE x"6D6564696154797065".
+          05 WS-DISPLAY-NAME    PIC X(23)
+             VALUE x"5468652043617264616E6F204D61737465727069656365".
+          05 WS-MEDIA-BMP       PIC X(9) VALUE x"696D6167652F626D70".
+          05 WS-URI-PREFIX      PIC X(7) VALUE x"697066733A2F2F".
+          05 WS-ROOT-NFT-NAME   PIC X(15)
+             VALUE x"000643B06D61737465727069656365".
+          05 WS-LEAF-NFT-NAME   PIC X(1) VALUE x"".
+          05 WS-RAW-CID-PREFIX  PIC X(4) VALUE x"01551220".
+          05 WS-ROOT-CID-PREFIX PIC X(4) VALUE x"01701220".
+          05 WS-LINK-HEAD       PIC X(4) VALUE x"122B0A24".
+          05 WS-LINK-MID-LEAF   PIC X(5) VALUE x"120018C05E".
+          05 WS-LINK-MID-HDR    PIC X(5) VALUE x"120018B608".
+          05 WS-UNIXFS-HEAD     PIC X(9) VALUE x"080218B68A3E20B608".
+          05 WS-CHUNK-TAG       PIC X(3) VALUE x"20C05E".
+          05 WS-DATA-FIELD-HDR  PIC X(3) VALUE x"0A8502".
+      *
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Marker custody folds: the (policy, name) asset amount
+      *    summed across all inputs/outputs at the script address
+      *    (sum-input/sum-output-value-at-script; banner).
+          05 WS-MK-IN-QTY       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MK-OUT-QTY      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MD-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEEN-NAME       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEEN-IMAGE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEEN-MEDIA      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CID-STEP        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DAT-STEP        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROW             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RECT-STEP       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Declared policy bound for the redeemer's rect list
+      *    (banner): exceeding it rejects, never truncates.
+          05 WS-MAX-RECTS       PIC S9(18) USAGE COMP-5 VALUE 32.
+      *
+       01 WS-STATE-SCRATCH.
+          05 WS-STATE-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEXT-IDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REMAINING       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HATCH-IDX       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       01 WS-ROOT-SCRATCH.
+          05 WS-NEW-VER         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SHA-TMP         PIC X(32).
+          05 WS-HDR-CID         PIC X(36).
+          05 WS-LINK-BODY       PIC X(45).
+          05 WS-LINKS-ACC       PIC X(3825).
+          05 WS-DAT-ACC         PIC X(261).
+          05 WS-DAT-FIELD       PIC X(264).
+          05 WS-ROOT-NODE       PIC X(4089).
+          05 WS-WHOLE-CID       PIC X(36).
+          05 WS-NEW-RAW-CID     PIC X(36).
+          05 WS-CID-EL          PIC X(36).
+          05 WS-HEAD-EL         USAGE DATA.
+          05 WS-CIDS            USAGE DATA.
+          05 WS-NEW-EXTRA       USAGE DATA.
+          05 WS-NEW-CIDS        USAGE DATA.
+          05 WS-NEW-MD          USAGE DATA MAP-OF BYTESTRING TO DATA.
+          05 WS-MD-KEY          PIC X(32).
+          05 WS-MD-VAL          USAGE DATA.
+          05 WS-MD-VAL-B        PIC X(66).
+          05 WS-IMG-PREFIX      PIC X(7).
+      *
+       01 WS-EDIT-SCRATCH.
+          05 WS-LEAF-IDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-LEAF-IDX    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-CHUNK-LEN   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEAF-CID-FIELD  PIC X(36).
+          05 WS-LEAF-CID-CALC   PIC X(36).
+          05 WS-OLD-CHUNK       PIC X(12096).
+          05 WS-NEW-CHUNK       PIC X(12096).
+          05 WS-OLD-GAP         PIC X(12096).
+          05 WS-NEW-GAP         PIC X(12096).
+          05 WS-ROW-RECTS       USAGE DATA.
+          05 WS-RECT-D          USAGE DATA.
+          05 WS-ROW-LEFT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SER             PIC X(2).
+          05 WS-SER-B0          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-Y               PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROW-OFF         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CURSOR          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COVERS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RX0             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RY0             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RX1             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RY1             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GAP-END         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GAP-START       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-GAP-LEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       01 WS-HATCH-SCRATCH.
+          05 WS-INIT-HALF       PIC X(6048).
+          05 WS-INIT-CHUNK      PIC X(12096).
+          05 WS-INIT-CID        PIC X(36).
+          05 WS-HATCH-CID       PIC X(36).
+          05 WS-HATCH-CHUNK     PIC X(12096).
+      *
+      *    State payload = the state sum inside the Maybe datum.
+      *    Redeemer payload = the single field every spend redeemer
+      *    carries (commit [List<int>] | edit [List<Coordinates>] |
+      *    hatch [] — empty: the hatch path never references the
+      *    bind; reasoned from the CPS continuation lowering, not
+      *    executed — same caveat class as the serialise probe).
+       01 WS-BINDS.
+          05 WS-STATE-PAYLOAD   USAGE DATA.
+          05 WS-REDEEMER-PAYLOAD USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (custody via the sum-input probe)
+             03 FILLER         USAGE DATA. *> reference inputs (leaf sync + stewardship; gap)
+             03 FILLER         USAGE DATA. *> outputs (read-backs go through probes)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (exact-mint genesis leg; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (no time policy in source)
+             03 FILLER         USAGE DATA. *> signatories (stewardship holder; gap)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Spend redeemer = Constr 0 [payload] for EVERY spend entry —
+      * commit [refIdxs] | edit [rects] | hatch [] (banner;
+      * offchain/contracts.ts 217-229)
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe state: Just = Constr 0 [payload] | Nothing = Constr 1
+      * []. The payload is the state sum RootNft Constr 0
+      * [metadata, version, extra] | LeafNode Constr 1
+      * [idx, rawCid, chunk] | Nursery Constr 2 [nextIdx] — a sum,
+      * so the payload is declared opaque and dispatched by tag
+      * (banner); Nothing rejects as the source's always-inline
+      * state datums require.
+             03 STATE-DATUM    USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-MASTERPIECE.
+      *
+      *    The state datum must be present (Just). Nothing — and any
+      *    other shape — rejects; payload fields are only touched on
+      *    this dominated path.
+           EVALUATE MATCHING STATE-DATUM
+               WHEN CONSTR 0 (WS-STATE-PAYLOAD)
+      *
+      *    Every spend redeemer is Constr 0 (banner): the entry is
+      *    selected by the STATE datum's tag — RootNft = 0 ->
+      *    commit, LeafNode = 1 -> edit, Nursery = 2 -> hatch — not
+      *    by a redeemer tag. The single arm binds the redeemer
+      *    payload; an unrecognised state tag rejects (the source's
+      *    per-entry dispatch, fail-closed).
+                   EVALUATE MATCHING REDEEMER
+                       WHEN CONSTR 0 (WS-REDEEMER-PAYLOAD)
+                           CALL "data-constr-tag"
+                              USING WS-STATE-PAYLOAD
+                                 RETURNING WS-STATE-TAG
+                           IF WS-STATE-TAG IS EQUAL TO 0
+                               PERFORM VALIDATE-COMMIT
+                           ELSE
+                               IF WS-STATE-TAG IS EQUAL TO 1
+                                   PERFORM VALIDATE-EDIT
+                               ELSE
+                                   IF WS-STATE-TAG IS EQUAL TO 2
+                                       PERFORM VALIDATE-HATCH
+                                   ELSE
+                                       REJECT BECAUSE
+                                          "SPEND STATE NOT RECOGNISED"
+                                   END-IF
+                               END-IF
+                           END-IF
+                       WHEN OTHER
+                           REJECT BECAUSE "SPEND REDEEMER NOT RECOGNISED"
+                   END-EVALUATE
+               WHEN OTHER
+                   REJECT BECAUSE "STATE DATUM REQUIRED"
+           END-EVALUATE
+      *
+           ACCEPT.
+      *
+       VALIDATE-COMMIT.
+      *
+      *    COMMIT — RootNft.commit (176-249). The redeemer payload
+      *    (the List<int> of reference-input indices) is bound but
+      *    its indexed leaf-sync legs are the recorded gap (banner).
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "COMMIT MUST SPEND ONLY THE ROOT"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "COMMIT MUST RETURN ONLY THE ROOT"
+           END-IF
+      *    Genuine root (186): the spent input carries the (100)
+      *    reference NFT, and exactly one root-marker output
+      *    continues (191-193) — the aggregate folds over all
+      *    inputs/outputs at the address; the census pins the count.
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-OWN-HASH WS-ROOT-NFT-NAME
+                 RETURNING WS-MK-IN-QTY
+           IF WS-MK-IN-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "SPENT INPUT MUST CARRY THE ROOT NFT"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-OWN-HASH WS-ROOT-NFT-NAME
+                 RETURNING WS-MK-OUT-QTY
+           IF WS-MK-OUT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "CONTINUING ROOT MUST CARRY THE ROOT NFT"
+           END-IF
+      *    The CONTINUING root output's fields (194-198): metadata
+      *    (0), version (1), extra (2) — the read probes key on the
+      *    single counted output at the address (census == 1 above).
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-NEW-MD
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 1 RETURNING WS-NEW-VER
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2 RETURNING WS-NEW-EXTRA
+           IF WS-NEW-VER IS NOT EQUAL TO 1
+               REJECT BECAUSE "ROOT VERSION MUST BE 1"
+           END-IF
+           CALL "data-constr-field-data"
+              USING WS-NEW-EXTRA 0 RETURNING WS-NEW-CIDS
+           CALL "data-constr-field-bytes"
+              USING WS-NEW-EXTRA 1 RETURNING WS-NEW-RAW-CID
+      *    Whole-image CID (237-238): header link, then the 84
+      *    committed leaf CIDs each framed as one PBLink. Walking
+      *    exactly 84 positions enforces the source's list length
+      *    (197): short rejects inside the loop, long after it.
+           MOVE FUNCTION SHA-256(WS-BMP-HEADER)
+              TO WS-SHA-TMP
+           MOVE FUNCTION APPEND-BYTESTRING
+              (WS-RAW-CID-PREFIX, WS-SHA-TMP)
+              TO WS-HDR-CID
+           MOVE FUNCTION APPEND-BYTESTRING
+              (WS-LINK-HEAD, WS-HDR-CID)
+              TO WS-LINK-BODY
+           MOVE FUNCTION APPEND-BYTESTRING
+              (WS-LINK-BODY, WS-LINK-MID-HDR)
+              TO WS-LINKS-ACC
+           MOVE WS-NEW-CIDS TO WS-CIDS
+           PERFORM VARYING WS-CID-STEP FROM 1 BY 1
+                   UNTIL WS-CID-STEP > 84
+              MOVE FUNCTION SERIALISE-DATA(WS-CIDS)
+                 TO WS-SER
+              COMPUTE WS-SER-B0 =
+                 FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS EQUAL TO 128
+                  REJECT BECAUSE
+                     "COMMITTED CID LIST TOO SHORT"
+              END-IF
+              MOVE FUNCTION HEAD-LIST(WS-CIDS)
+                 TO WS-HEAD-EL
+              MOVE FUNCTION UN-B-DATA(WS-HEAD-EL)
+                 TO WS-CID-EL
+              MOVE FUNCTION APPEND-BYTESTRING
+                 (WS-LINK-HEAD, WS-CID-EL)
+                 TO WS-LINK-BODY
+              MOVE FUNCTION APPEND-BYTESTRING
+                 (WS-LINK-BODY, WS-LINK-MID-LEAF)
+                 TO WS-LINK-BODY
+              MOVE FUNCTION APPEND-BYTESTRING
+                 (WS-LINKS-ACC, WS-LINK-BODY)
+                 TO WS-LINKS-ACC
+              MOVE FUNCTION TAIL-LIST(WS-CIDS)
+                 TO WS-CIDS
+           END-PERFORM
+           MOVE FUNCTION SERIALISE-DATA(WS-CIDS)
+              TO WS-SER
+           COMPUTE WS-SER-B0 =
+              FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS NOT EQUAL TO 128
+               REJECT BECAUSE
+                  "COMMITTED CID LIST TOO LONG"
+           END-IF
+      *    The UnixFS Data field (0802 18 <filesize> 20 <header
+      *    size> + 84 chunk sizes), then the root node and its CID.
+           MOVE WS-UNIXFS-HEAD TO WS-DAT-ACC
+           PERFORM VARYING WS-DAT-STEP FROM 1 BY 1
+                   UNTIL WS-DAT-STEP > 84
+              MOVE FUNCTION APPEND-BYTESTRING
+                 (WS-DAT-ACC, WS-CHUNK-TAG)
+                 TO WS-DAT-ACC
+           END-PERFORM
+           MOVE FUNCTION APPEND-BYTESTRING
+              (WS-DATA-FIELD-HDR, WS-DAT-ACC)
+              TO WS-DAT-FIELD
+           MOVE FUNCTION APPEND-BYTESTRING
+              (WS-LINKS-ACC, WS-DAT-FIELD)
+              TO WS-ROOT-NODE
+           MOVE FUNCTION SHA-256(WS-ROOT-NODE)
+              TO WS-SHA-TMP
+           MOVE FUNCTION APPEND-BYTESTRING
+              (WS-ROOT-CID-PREFIX, WS-SHA-TMP)
+              TO WS-WHOLE-CID
+           IF WS-NEW-RAW-CID IS NOT EQUAL TO WS-WHOLE-CID
+               REJECT BECAUSE "WHOLE-IMAGE CID MISMATCH"
+           END-IF
+      *    CIP-68 metadata (244-248): exactly three keys; name and
+      *    mediaType pinned; the image key must carry an ipfs://
+      *    URI (its base32 body is the recorded gap, banner).
+           PERFORM VARYING WS-MD-KEY, WS-MD-VAL
+                   IN WS-NEW-MD
+              IF WS-MD-KEY IS EQUAL TO WS-KEY-NAME
+                  MOVE FUNCTION UN-B-DATA(WS-MD-VAL)
+                     TO WS-MD-VAL-B
+                  IF WS-MD-VAL-B IS NOT EQUAL TO
+                     WS-DISPLAY-NAME
+                      REJECT BECAUSE
+                         "METADATA NAME IS PINNED"
+                  END-IF
+                  MOVE 1 TO WS-SEEN-NAME
+              ELSE
+                  IF WS-MD-KEY IS EQUAL TO WS-KEY-MEDIA
+                      MOVE FUNCTION UN-B-DATA(WS-MD-VAL)
+                         TO WS-MD-VAL-B
+                      IF WS-MD-VAL-B IS NOT EQUAL TO
+                         WS-MEDIA-BMP
+                          REJECT BECAUSE
+                             "METADATA MEDIA TYPE IS PINNED"
+                      END-IF
+                      MOVE 1 TO WS-SEEN-MEDIA
+                  ELSE
+                      IF WS-MD-KEY IS EQUAL TO
+                         WS-KEY-IMAGE
+                          MOVE FUNCTION
+                             UN-B-DATA(WS-MD-VAL)
+                             TO WS-MD-VAL-B
+                          MOVE FUNCTION SLICE-BYTES
+                             (0, 7, WS-MD-VAL-B)
+                             TO WS-IMG-PREFIX
+                          IF WS-IMG-PREFIX IS NOT EQUAL
+                             TO WS-URI-PREFIX
+                              REJECT BECAUSE
+                                 "IMAGE URI MUST BE IPFS"
+                          END-IF
+                          MOVE 1 TO WS-SEEN-IMAGE
+                      END-IF
+                  END-IF
+              END-IF
+              ADD 1 TO WS-MD-COUNT
+           END-PERFORM
+           IF WS-MD-COUNT IS NOT EQUAL TO 3
+               REJECT BECAUSE
+                  "METADATA MUST HAVE EXACTLY THREE KEYS"
+           END-IF
+           IF WS-SEEN-NAME IS LESS THAN 1
+               REJECT BECAUSE
+                  "METADATA NAME KEY REQUIRED"
+           END-IF
+           IF WS-SEEN-IMAGE IS LESS THAN 1
+               REJECT BECAUSE
+                  "METADATA IMAGE KEY REQUIRED"
+           END-IF
+           IF WS-SEEN-MEDIA IS LESS THAN 1
+               REJECT BECAUSE
+                  "METADATA MEDIA TYPE KEY REQUIRED"
+           END-IF.
+      *
+       VALIDATE-EDIT.
+      *
+      *    EDIT — LeafNode.edit (264-336). The redeemer payload binds
+      *    the claimed stewardship rects (Constr 0 [x0,y0,x1,y1]
+      *    each); the stewardship-NFT and holder-signer legs are the
+      *    recorded gap (banner).
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "EDIT MUST SPEND ONE LEAF"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "EDIT MUST RETURN ONE LEAF"
+           END-IF
+      *    Genuine leaf (274): the spent input carries its leaf
+      *    marker, and exactly one marker-bearing output continues
+      *    (278-282) — aggregate folds; the census pins the count.
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-OWN-HASH WS-LEAF-NFT-NAME
+                 RETURNING WS-MK-IN-QTY
+           IF WS-MK-IN-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "SPENT INPUT MUST CARRY ITS LEAF MARKER"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-OWN-HASH WS-LEAF-NFT-NAME
+                 RETURNING WS-MK-OUT-QTY
+           IF WS-MK-OUT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "CONTINUING LEAF MUST CARRY THE LEAF MARKER"
+           END-IF
+      *    Spent leaf fields (idx, rawCid, chunk at 0/1/2) and the
+      *    continuing leaf's fields — the census == 1 on both sides
+      *    pins the read probes to this leaf (banner).
+           CALL "read-input-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-LEAF-IDX
+           CALL "read-input-datum-field-bytes"
+              USING WS-OWN-HASH 2 RETURNING WS-OLD-CHUNK
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-NEW-LEAF-IDX
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 1 RETURNING WS-LEAF-CID-FIELD
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 2 RETURNING WS-NEW-CHUNK
+      *    Leaf identity and chunk integrity (287-289).
+           IF WS-NEW-LEAF-IDX IS NOT EQUAL TO WS-LEAF-IDX
+               REJECT BECAUSE "LEAF INDEX IS IMMUTABLE"
+           END-IF
+           COMPUTE WS-NEW-CHUNK-LEN =
+              FUNCTION LENGTH-BYTESTRING(WS-NEW-CHUNK)
+           IF WS-NEW-CHUNK-LEN IS NOT EQUAL TO 12096
+               REJECT BECAUSE
+                  "CHUNK MUST BE 12096 BYTES"
+           END-IF
+           MOVE FUNCTION SHA-256(WS-NEW-CHUNK)
+              TO WS-SHA-TMP
+           MOVE FUNCTION APPEND-BYTESTRING
+              (WS-RAW-CID-PREFIX, WS-SHA-TMP)
+              TO WS-LEAF-CID-CALC
+           IF WS-LEAF-CID-FIELD IS NOT EQUAL TO
+              WS-LEAF-CID-CALC
+               REJECT BECAUSE
+                  "LEAF CID MUST BE CIDV1RAW OF THE CHUNK"
+           END-IF
+      *    Pixel stewardship (309-335): every byte outside the
+      *    claimed rects must be unchanged. Walk the 12 rows of
+      *    this leaf; per row walk the rects in order with the
+      *    source's cursor rule (must be sorted and disjoint);
+      *    compare each unclaimed gap between old and new chunk.
+           PERFORM VARYING WS-ROW FROM 0 BY 1
+                   UNTIL WS-ROW > 11
+              COMPUTE WS-Y = WS-LEAF-IDX * 12 + WS-ROW
+              COMPUTE WS-ROW-OFF = WS-ROW * 1008
+              MOVE 0 TO WS-CURSOR
+              MOVE WS-REDEEMER-PAYLOAD TO WS-ROW-RECTS
+              MOVE FUNCTION SERIALISE-DATA(WS-ROW-RECTS)
+                 TO WS-SER
+              COMPUTE WS-SER-B0 =
+                 FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS EQUAL TO 128
+                  MOVE 0 TO WS-ROW-LEFT
+              ELSE
+                  MOVE 1 TO WS-ROW-LEFT
+              END-IF
+              PERFORM VARYING WS-RECT-STEP FROM 1 BY 1
+                      UNTIL WS-RECT-STEP > WS-MAX-RECTS
+                  IF WS-ROW-LEFT IS EQUAL TO 1
+                      MOVE FUNCTION HEAD-LIST
+                         (WS-ROW-RECTS) TO WS-RECT-D
+                      CALL "data-constr-field-int"
+                         USING WS-RECT-D 0
+                         RETURNING WS-RX0
+                      CALL "data-constr-field-int"
+                         USING WS-RECT-D 1
+                         RETURNING WS-RY0
+                      CALL "data-constr-field-int"
+                         USING WS-RECT-D 2
+                         RETURNING WS-RX1
+                      CALL "data-constr-field-int"
+                         USING WS-RECT-D 3
+                         RETURNING WS-RY1
+      *    Rect well-formedness (isValidRect, rect.pebble 21-24)
+      *    — the compensating strengthening recorded in the
+      *    banner.
+                      IF WS-RX0 IS LESS THAN 0
+                          REJECT BECAUSE
+                             "RECT X0 NEGATIVE"
+                      END-IF
+                      IF WS-RX0 IS NOT LESS THAN WS-RX1
+                          REJECT BECAUSE
+                             "RECT X1 MUST EXCEED X0"
+                      END-IF
+                      IF WS-RX1 IS GREATER THAN 1008
+                          REJECT BECAUSE
+                             "RECT X1 EXCEEDS CANVAS"
+                      END-IF
+                      IF WS-RY0 IS LESS THAN 0
+                          REJECT BECAUSE
+                             "RECT Y0 NEGATIVE"
+                      END-IF
+                      IF WS-RY0 IS NOT LESS THAN WS-RY1
+                          REJECT BECAUSE
+                             "RECT Y1 MUST EXCEED Y0"
+                      END-IF
+                      IF WS-RY1 IS GREATER THAN 1008
+                          REJECT BECAUSE
+                             "RECT Y1 EXCEEDS CANVAS"
+                      END-IF
+      *    covers = y0 <= y < y1 (325); a non-covering rect
+      *    contributes an empty gap and leaves the cursor.
+                      MOVE 0 TO WS-COVERS
+                      IF WS-RY0 IS NOT GREATER THAN WS-Y
+                          IF WS-Y IS LESS THAN WS-RY1
+                              MOVE 1 TO WS-COVERS
+                          END-IF
+                      END-IF
+                      IF WS-COVERS IS EQUAL TO 1
+                          MOVE WS-RX0 TO WS-GAP-END
+                      ELSE
+                          MOVE WS-CURSOR TO WS-GAP-END
+                      END-IF
+                      IF WS-CURSOR IS GREATER THAN WS-GAP-END
+                          REJECT BECAUSE
+                             "RECTS MUST BE SORTED AND DISJOINT"
+                      END-IF
+                      COMPUTE WS-GAP-LEN =
+                         WS-GAP-END - WS-CURSOR
+                      IF WS-GAP-LEN IS GREATER THAN 0
+                          COMPUTE WS-GAP-START =
+                             WS-ROW-OFF + WS-CURSOR
+                          MOVE FUNCTION SLICE-BYTES
+                             (WS-GAP-START, WS-GAP-LEN,
+                              WS-OLD-CHUNK)
+                             TO WS-OLD-GAP
+                          MOVE FUNCTION SLICE-BYTES
+                             (WS-GAP-START, WS-GAP-LEN,
+                              WS-NEW-CHUNK)
+                             TO WS-NEW-GAP
+                          IF WS-OLD-GAP IS NOT EQUAL TO
+                             WS-NEW-GAP
+                              REJECT BECAUSE
+                                 "PIXELS OUTSIDE CLAIMED RECTS CHANGED"
+                          END-IF
+                      END-IF
+                      IF WS-COVERS IS EQUAL TO 1
+                          MOVE WS-RX1 TO WS-CURSOR
+                      END-IF
+                      MOVE FUNCTION TAIL-LIST
+                         (WS-ROW-RECTS)
+                         TO WS-ROW-RECTS
+                      MOVE FUNCTION SERIALISE-DATA
+                         (WS-ROW-RECTS) TO WS-SER
+                      COMPUTE WS-SER-B0 =
+                         FUNCTION INDEX-BYTES(WS-SER, 0)
+                      IF WS-SER-B0 IS EQUAL TO 128
+                          MOVE 0 TO WS-ROW-LEFT
+                      ELSE
+                          MOVE 1 TO WS-ROW-LEFT
+                      END-IF
+                  END-IF
+              END-PERFORM
+              IF WS-ROW-LEFT IS EQUAL TO 1
+                  REJECT BECAUSE
+                     "MORE THAN 32 STEWARDSHIP RECTS"
+              END-IF
+      *    The tail gap [cursor, 1008) must be unchanged too.
+              COMPUTE WS-GAP-LEN = 1008 - WS-CURSOR
+              IF WS-GAP-LEN IS GREATER THAN 0
+                  COMPUTE WS-GAP-START =
+                     WS-ROW-OFF + WS-CURSOR
+                  MOVE FUNCTION SLICE-BYTES
+                     (WS-GAP-START, WS-GAP-LEN,
+                      WS-OLD-CHUNK)
+                     TO WS-OLD-GAP
+                  MOVE FUNCTION SLICE-BYTES
+                     (WS-GAP-START, WS-GAP-LEN,
+                      WS-NEW-CHUNK)
+                     TO WS-NEW-GAP
+                  IF WS-OLD-GAP IS NOT EQUAL TO
+                     WS-NEW-GAP
+                      REJECT BECAUSE
+                         "PIXELS OUTSIDE CLAIMED RECTS CHANGED"
+                  END-IF
+              END-IF
+           END-PERFORM.
+      *
+       VALIDATE-HATCH.
+      *
+      *    HATCH — Nursery.hatch (345-391): peel exactly one
+      *    all-white leaf off the nursery, in index order. Marker
+      *    custody/conservation is enforced via the aggregate folds;
+      *    the continuation-nursery datum leg is the recorded gap
+      *    (banner).
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "HATCH MUST SPEND THE NURSERY"
+           END-IF
+           CALL "read-input-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-NEXT-IDX
+           IF WS-NEXT-IDX IS LESS THAN 0
+               REJECT BECAUSE "NURSERY INDEX NEGATIVE"
+           END-IF
+           IF WS-NEXT-IDX IS GREATER THAN 83
+               REJECT BECAUSE
+                  "NURSERY INDEX PAST THE LAST LEAF"
+           END-IF
+           COMPUTE WS-REMAINING = 84 - WS-NEXT-IDX
+      *>    Genuine nursery (356): it holds exactly the undistributed
+      *>    markers — the aggregate fold over all inputs at the
+      *>    address must equal remaining.
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-OWN-HASH WS-LEAF-NFT-NAME
+                 RETURNING WS-MK-IN-QTY
+           IF WS-MK-IN-QTY IS NOT EQUAL TO WS-REMAINING
+               REJECT BECAUSE
+                  "NURSERY MUST HOLD EXACTLY THE FREE MARKERS"
+           END-IF
+      *    Output census: leaf + continuing nursery while leaves
+      *    remain, leaf alone on the last hatch (365-389; the
+      *    aggregate fold below restates the token filter).
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-REMAINING IS GREATER THAN 1
+               IF WS-OUT-COUNT IS NOT EQUAL TO 2
+                   REJECT BECAUSE
+                      "HATCH MUST RETURN LEAF AND NURSERY"
+               END-IF
+           ELSE
+               IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "LAST HATCH MUST RETURN ONLY THE LEAF"
+               END-IF
+           END-IF
+      *    Marker conservation (365-389): the outputs at the address
+      *    carry the full marker supply back — 1 + (remaining-1) —
+      *    so none leak (aggregate fold; census pins the count).
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-OWN-HASH WS-LEAF-NFT-NAME
+                 RETURNING WS-MK-OUT-QTY
+           IF WS-MK-OUT-QTY IS NOT EQUAL TO WS-REMAINING
+               REJECT BECAUSE
+                  "LEAF MARKERS MUST BE CONSERVED"
+           END-IF
+      *    The all-white genesis chunk (67-72): two 6048-byte
+      *    0xFF halves, and its CID.
+           MOVE FUNCTION REPLICATE-BYTE(6048, 255)
+              TO WS-INIT-HALF
+           MOVE FUNCTION APPEND-BYTESTRING
+              (WS-INIT-HALF, WS-INIT-HALF)
+              TO WS-INIT-CHUNK
+           MOVE FUNCTION SHA-256(WS-INIT-CHUNK)
+              TO WS-SHA-TMP
+           MOVE FUNCTION APPEND-BYTESTRING
+              (WS-RAW-CID-PREFIX, WS-SHA-TMP)
+              TO WS-INIT-CID
+      *    The hatched leaf is the first output at the address
+      *    (census pins it): index order and genesis content
+      *    (372-378).
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-HATCH-IDX
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 1 RETURNING WS-HATCH-CID
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 2 RETURNING WS-HATCH-CHUNK
+           IF WS-HATCH-IDX IS NOT EQUAL TO WS-NEXT-IDX
+               REJECT BECAUSE
+                  "LEAVES HATCH IN INDEX ORDER"
+           END-IF
+           IF WS-HATCH-CID IS NOT EQUAL TO WS-INIT-CID
+               REJECT BECAUSE
+                  "HATCHED CHUNK MUST BE ALL-WHITE GENESIS"
+           END-IF
+           IF WS-HATCH-CHUNK IS NOT EQUAL TO WS-INIT-CHUNK
+               REJECT BECAUSE
+                  "HATCHED CHUNK MUST BE ALL-WHITE GENESIS"
+           END-IF.
+      *
+       END CONTRACT CU-213-CARDANO-MASTERPIECE.

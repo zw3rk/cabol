@@ -1,0 +1,35 @@
+{
+ "unit": "CU-043-sundaeswap-v3-contracts",
+ "corpus_row": "CC-0043",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-043.head.pascard",
+ "artifact_sha256": "85e8910cab116adaf79be6325c140513a7da3af2d92f5a5dedf769f601d46b88",
+ "oracle": {
+  "repo": "SundaeSwap-finance/sundae-contracts",
+  "commit": "be33466b7dbe0f8e6c0e0f46ff23737897f45835",
+  "path": "validators/pool.ak",
+  "note": "fetch at pinned commit returns 404 this round; oracle derived from the SOURCE.md pin plus LIMITATIONS.md pascard-section line quotes (scooper leg pool.ak:243-255, market-open fence :261, manage leg :305-333)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-authorized-scoop",
+   "expect": "accept",
+   "why": "source accepts: authorized, correctly priced post-market-open PoolScoop with well-formed remainder (scooper leg authorized_scoopers, pool.ak:243-255, :261 fence; market_open=1000 t=2000)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 0, I 1, I 2, I 3, I 4]]]]))"
+  },
+  {
+   "name": "reject-pre-market-open",
+   "expect": "reject",
+   "why": "source rejects: interval.is_entirely_after fails before market_open (pool.ak:261; market_open=1000 t=500)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 0, I 1, I 2, I 3, I 4]]]]))"
+  },
+  {
+   "name": "reject-bad-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: no PoolRedeemer arm matches tag 5. redeemer reference (pool.ak:57,558-560). Else fail.",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 0, I 1, I 2, I 3, I 4]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (nobody key + arity reject source-accepted scoops)"
+}

@@ -1,0 +1,15 @@
+' Capability probe ABA-13: only the IF/SUM reduction shape checks on a
+' live output loop; a general per-output scan has no spelling. The
+' body below is otherwise valid (sanctioned predicate, sanctioned
+' leg), so the only refusal is the loop restriction. Must refuse; if
+' it ever compiles, every ABA-13 iteration-gap claim is false.
+CONTRACT Probe13
+TARGET PlutusV3
+VALIDATOR Claim SPENDING
+PARAMETER Beneficiary AS PaymentKeyHash
+FOR EACH Output IN TRANSACTION OUTPUTS UP TO 8
+    REQUIRE OUTPUT_PAID_TO(Output, Beneficiary)
+NEXT Output
+ACCEPT
+END VALIDATOR
+END CONTRACT

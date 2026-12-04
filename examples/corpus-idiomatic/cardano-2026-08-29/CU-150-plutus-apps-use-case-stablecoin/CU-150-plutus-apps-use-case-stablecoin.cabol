@@ -1,0 +1,538 @@
+      * unit-id: CU-150-plutus-apps-use-case-stablecoin
+      * corpus-row: CC-0150
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs
+      * source-sha256: 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0150-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-150-STABLECOIN.
+       AUTHOR. "W4-CU-0150-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the plutus-apps Stablecoin
+      * (Stablecoin.hs 15-57): a bank "keeps a reserve of an
+      * underlying base cryptocurrency" and "issues and redeems
+      * stablecoins and reservecoins" at an oracle-supplied peg
+      * rate, charging a fee as a fraction of the transaction
+      * volume; a minimum/maximum reserve-ratio band must hold
+      * after every step. The on-chain subject is the state-
+      * machine validator (typedValidator 367-372 = the
+      * framework's SM.mkValidator over transition 278-282,
+      * built with NO thread token, mkStateMachine Nothing 362;
+      * isFinal is constantly False 361-365, so the machine
+      * never stops and the framework's final-state arms S3/S4
+      * never fire). The two coins' minting policy is the
+      * forwarding policy for this validator (51-52; the datum's
+      * bsMintingPolicyScript 149 is seeded from
+      * forwardingMintingPolicyHash 155-162) — framework
+      * boilerplate that only checks "this validator ran in the
+      * transaction"; every policy leg it gates is enforced
+      * inside this spending validation (the L9 mint equality
+      * below), so the artifact's purpose is spending (A9) and
+      * non-spending invocations reject at the TAG 1 boundary
+      * decode (LD-C3; no SCRIPT-PURPOSE on the locked tagged
+      * LINKAGE, CBL-04).
+      *
+      * Datums and redeemers (makeIsData declaration order,
+      * 431-444). Spending datum payload = BankState (144-150):
+      *   Constr 0 [reserves BC Integer, stablecoins SC Integer,
+      *             reservecoins RC Integer, minting policy hash]
+      * (integers, integers, integers, 28 bytes; the newtype
+      * amounts unwrap to plain integers). Redeemer = Input
+      * (262-267):
+      *   Constr 0 [action SCAction, signedMessage
+      *             SignedMessage (Observation rate)]
+      * where SCAction (245-250) is
+      *   Constr 0 MINT-STABLECOIN [amount] |
+      *   Constr 1 MINT-RESERVECOIN [amount]
+      * (negative amounts are redemptions, 45-46), and the
+      * SignedMessage (Oracle.hs 111-117, makeIsDataIndexed 259)
+      * is
+      *   Constr 0 [signature, message hash, datum]
+      * (64-byte ed25519 signature, 32-byte datum hash, raw
+      * Data) whose datum payload is the Observation (Oracle.hs
+      * 97-102, 262):
+      *   Constr 0 [rate, observation time]
+      * where rate is a Rational (an integer pair under ToData)
+      * bound opaque — no rational arithmetic exists on this
+      * surface (CBL-25) and the rate's only consumers are the
+      * recorded gap legs below.
+      *
+      * Policy legs. On-chain the framework validator (OnChain.hs
+      * 114-141) runs S1/S2 (the default check is the always-
+      * true 94; the thread-token check is the Nothing pass-
+      * through, ThreadToken.hs 99), then step (308-314) and the
+      * S5 constraint check; a Nothing transition rejects (S6,
+      * OnChain.hs 140). step = applyInput (284-306) plus the
+      * guard isValidState 313 = checkValidState 332-349 on the
+      * NEW state. applyInput:
+      *   1. verifySignedMessageConstraints scOracle (290 =
+      *      Oracle.hs 171-182): checkSignature (Oracle.hs
+      *      138-154) verifies the ed25519 signature of the
+      *      oracle parameter over the message hash carried in
+      *      the redeemer (verifyEd25519Signature pk h sig,
+      *      152); checkHashConstraints (Oracle.hs 156-169)
+      *      decodes the observation and contributes
+      *      mustIncludeDatumInTxWithHash (168) — checked
+      *      on-chain as Lc (V2.hs 126-128): the tx must carry
+      *      exactly that datum at exactly that hash.
+      *   2. The action case (292-304). MintStablecoin sc'
+      *      (293-298): stablecoins += sc', reserves +=
+      *      round(fees + stablecoinNominalPrice * sc') (297),
+      *      mustMintCurrency mph scStablecoinTokenName sc'
+      *      (298). MintReserveCoin rc (299-304): symmetric
+      *      with scReservecoinTokenName and
+      *      reservecoinNominalPrice. calcFees (252-260) is
+      *      nominalPrice * scFee * |amount|; the nominal
+      *      prices are Rationals in the oracle rate
+      *      (stablecoinNominalPrice 234-243 =
+      *      min(1-coin-value, liabilities) per coin;
+      *      reservecoinNominalPrice 227-232 = equity/rc, or
+      *      scReservecoinDefaultPrice when none circulate;
+      *      liabilities 171-179 = min(reserves, rate*sc);
+      *      equity 181-190 = reserves - liabilities).
+      *   3. mustValidateInTimeRange (Interval.from obsTime)
+      *      (305) — checked on-chain as L3 containment
+      *      (V2.hs 82-84): the whole tx validity range lies
+      *      at or after the observation time.
+      * The guard (checkValidState 332-349) on the new state:
+      * reservecoins >= 0 (336), reserves >= 0 (337),
+      * stablecoins >= 0 (338), liabilities >= 0 (339),
+      * equity >= 0 (340), and when stablecoins > 0 the
+      * reserve band minRatio*rate*sc <= reserves <=
+      * maxRatio*rate*sc (342-348; minReserve 207-215,
+      * maxReserve 217-225). The S5 constraint check replaces
+      * the own-output with mustPayToTheScriptWithInlineDatum
+      * newBankState (bankReservesValue 271-276) (OnChain.hs
+      * 132-139): an output at the script restates the new
+      * state as its inline datum (V2.hs 119-120) and pays at
+      * least assetClassValue scBaseCurrency newReserves
+      * (V2.hs 124).
+      *
+      * Expressibility basis (the CU-040/CU-142 ruling): the
+      * shipped V3 ScriptContext probe CALL table (src/cps/
+      * transform.ml dispatch table at the base pin) is the
+      * expressible catalogue. Used here: verify-ed25519-
+      * signature (pubkey, message, signature; transform.ml
+      * 3564-3565) — exactly the source's verifyEd25519Signature;
+      * value-of-mint-asset (3611); count-tx-outputs-at-script
+      * (3618); read-output-datum-field-int/bytes (3626-3627,
+      * first output at the script with an inline datum,
+      * positional field index); data-equals (3644); FUNCTION
+      * EQUALS-BYTES (the CU-142 spelling); COMPUTE integer
+      * arithmetic (GRAMMAR §5; the CU-110 spelling). The Lc
+      * membership check is expressed by binding the TxInfo
+      * datums map at position 10 as MAP-OF BYTESTRING TO DATA
+      * (the CU-104 mint-value spelling) and scanning for an
+      * entry whose hash equals the signed message hash and
+      * whose payload data-equals the signed datum. The L3
+      * containment is spelled IS AT OR AFTER (the CBL-27
+      * contains mapping; the CU-112 r1-ACCEPT form, with the
+      * WS-bound time of CU-135/CU-138) — the probe returns the
+      * effective lower bound (transform_v3_helpers.ml
+      * 2144-2177).
+      *
+      * Keyed fail-closed legs (CBL-28(b)), after the full
+      * expressible prefix, each arm:
+      *   The rational reserve accounting (CBL-25 integers
+      *   only): the reserves update round(fees + price*amount)
+      *   (297/303), calcFees (252-260), both nominal prices
+      *   (227-243), liabilities (171-179), equity (181-190),
+      *   and the reserve band (342-348) all need exact
+      *   rational arithmetic plus the source's round; an
+      *   integer approximation would silently change the
+      *   rounding-sensitive policy (the CU-104 sum-substitute
+      *   refusal, A2), so none is restated. Consumed legs:
+      *   NegativeReserves (337), NegativeLiabilities (339),
+      *   NegativeEquity (340), the band, the La continuation
+      *   value (valuePaidTo >= assetClassValue base newReserves,
+      *   V2.hs 124 — the target value is not computable), and
+      *   the continuation datum's reserves field (0).
+      *   The continuation datum's constr tag: BankState is
+      *   single-constructor, but read-output-datum-field-*
+      *   indexes payload fields positionally without checking
+      *   the tag (transform_v3_helpers.ml 4699-4772), so a
+      *   non-Constr-0 forgery with matching field positions
+      *   would pass the field reads where the source's whole-
+      *   datum equality (V2.hs 119-120) rejects (the CU-142
+      *   continuation-tag gap class).
+      *
+      * Recorded narrowings / disclosures (CBL-26, none
+      * silent):
+      *   - read-output-datum-field-* reads the FIRST output at
+      *     the script; the source's inline-datum equality holds
+      *     at the own-output constraint's any-output datum rest
+      *     (V2.hs 119-125) (the CU-142 note).
+      *   - The datums-map scan accepts when ANY carried entry
+      *     matches (hash, datum); the source's findDatum looks
+      *     up the first entry at the key (V2.hs 128) — the
+      *     scan is the expressible form of the equality;
+      *     duplicate keys are not serializer-canonical.
+      *   - The observed rate binds opaque (a Rational pair in
+      *     Data); its consumers are the gap legs above.
+      *   - Validator parameters (the whole Stablecoin record
+      *     is the applied parameter, liftCode 367-372).
+      *     scOracle (195, 32-byte ed25519 public key),
+      *     scStablecoinTokenName (201) and scReservecoin-
+      *     TokenName (202, arbitrary token names; nominal
+      *     widths — the bind unwrap keeps the full byte-
+      *     string, the CU-142 note) take the disclosed-
+      *     placeholder spelling (CBL-30(3); VALUE SPACES
+      *     defers initialization because the compiler rejects
+      *     a VALUE literal narrower than the PIC width); a
+      *     datum relocation would change the trust model. The
+      *     remaining parameters — scFee (196), the ratios
+      *     (197-198), scReservecoinDefaultPrice (199),
+      *     scBaseCurrency (200) — have only gap-consumed legs
+      *     and are recorded here without declarations.
+      *   - The enforced prefix is checked against redeemer-
+      *     supplied observation data exactly as the source's
+      *     on-chain code does; its trust rests on the Lc carry
+      *     check expressed below, so no soundness claim rides
+      *     on it (the artifact accepts nothing).
+      *   - Off-chain scope dropped: the contract endpoints and
+      *     checkTransition logging (401-429), initialState
+      *     (155-162), the stableCoins/reserveCoins value
+      *     builders (316-326), machineClient (374-380) and the
+      *     schema/error types (382-399) are wallet driver /
+      *     tooling code with no on-chain form.
+      *
+      * Net acceptance relation (CBL-28): both arms enforce
+      * their full expressible prefix decision-for-decision and
+      * then reject on the keyed gaps, so the artifact accepts
+      * nothing where the source conditionally accepts —
+      * strictly stronger. Non-spending purposes reject at the
+      * TAG 1 boundary (LD-C3).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Deployment placeholders (CBL-30(3)); VALUE SPACES
+      *    defers initialization (banner).
+       01 WS-DEPLOY-PARAMETERS.
+          05 WS-ORACLE-PK       PIC X(32) VALUE SPACES.
+          05 WS-SC-TN           PIC X(32) VALUE SPACES.
+          05 WS-RC-TN           PIC X(32) VALUE SPACES.
+      *    This validator's own script hash for the
+      *    continuation probes (the CU-084/CU-040 spelling).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    Oracle signature and carry checks.
+       01 WS-ORACLE-CHECK.
+          05 WS-SIG-OK          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DATUM-HASH      PIC X(32).
+          05 WS-DATUM-BODY      USAGE DATA.
+          05 WS-DATUM-HITS      PIC 9(2) VALUE 0.
+          05 WS-DEQ             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    L9 mint equality.
+       01 WS-MINT-CHECK.
+          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    State bind targets (FC05 pattern). RESERVES/
+      *    STABLECOINS/RESERVECOINS are signed S9(18) COMP-5
+      *    amounts (CBL-22); MPH is the datum-bound 28-byte
+      *    minting policy hash; the redeemer's amount is signed
+      *    (negative = redemption, 45-46).
+       01 WS-BIND-STATE.
+          05 WS-RESERVES        PIC S9(18) USAGE COMP-5.
+          05 WS-STABLECOINS     PIC S9(18) USAGE COMP-5.
+          05 WS-RESERVECOINS    PIC S9(18) USAGE COMP-5.
+          05 WS-MPH             PIC X(28).
+       01 WS-BIND-REDEEMER.
+          05 WS-ACTION          USAGE DATA.
+          05 WS-SIGNED          USAGE DATA.
+          05 WS-AMOUNT          PIC S9(18) USAGE COMP-5.
+       01 WS-BIND-ORACLE.
+          05 WS-SIG             PIC X(64).
+          05 WS-MSG-HASH        PIC X(32).
+          05 WS-ORACLE-DATUM    USAGE DATA.
+          05 WS-RATE            USAGE DATA.
+          05 WS-OBS-TIME        PIC S9(18) USAGE COMP-5.
+      *    New-state counters (the expressible integer legs of
+      *    the 297/303 update).
+       01 WS-NEW-STATE.
+          05 WS-SC-NEW          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RC-NEW          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Continuation-output scratch (the CU-142 pattern).
+       01 WS-OUT-SCRATCH.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-STABLECOINS PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-RESERVECOINS PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-MPH         PIC X(28) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (L9 probe-read)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (L3 verb)
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+      *    TxInfo datums (position 10) — the hash -> datum map
+      *    the Lc carry check scans (the CU-104 map spelling).
+             03 DATUMS         USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Input = Constr 0 [SCAction, SignedMessage (Observation)]
+      * (unstableMakeIsData order, 262-267, 431-444).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just BankState; BankState is a
+      * single-constructor record (Constr 0, 144-150), so no TAG
+      * is stated here and EVALUATE MATCHING dispatches the arm
+      * (the CU-017/CU-135 spelling, CU-142 note).
+             03 BANK-STATE     USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-STABLECOIN-STEP.
+      *
+      *    The machine state is required (the typed validator
+      *    decodes the spending datum before policy). The
+      *    redeemer's action selects the transition; every
+      *    shape the source's transition function leaves
+      *    undefined rejects (OnChain.hs S6, 140).
+      *
+           IF BANK-STATE IS NOT OMITTED
+               EVALUATE MATCHING BANK-STATE
+                  WHEN CONSTR 0 (WS-RESERVES, WS-STABLECOINS,
+                          WS-RESERVECOINS, WS-MPH)
+                     EVALUATE MATCHING REDEEMER
+                        WHEN CONSTR 0 (WS-ACTION, WS-SIGNED)
+                           PERFORM VALIDATE-ORACLE-SIGNATURE
+                           EVALUATE MATCHING WS-ACTION
+                              WHEN CONSTR 0 (WS-AMOUNT)
+                                 PERFORM VALIDATE-STABLECOIN-ARM
+                              WHEN CONSTR 1 (WS-AMOUNT)
+                                 PERFORM VALIDATE-RESERVECOIN-ARM
+                              WHEN OTHER
+                                 REJECT BECAUSE
+                                     "STABLECOIN ACTION NOT RECOGNISED"
+                           END-EVALUATE
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "STABLECOIN INPUT NOT RECOGNISED"
+                     END-EVALUATE
+                  WHEN OTHER
+                     REJECT BECAUSE "BANK STATE NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "BANK STATE DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-ORACLE-SIGNATURE.
+      *
+      *    verifySignedMessageConstraints (290 = Oracle.hs
+      *    171-182). checkSignature (Oracle.hs 138-154) first:
+      *    the ed25519 signature of the oracle parameter over
+      *    the message hash carried in the redeemer (152).
+      *    checkHashConstraints (Oracle.hs 156-169) then
+      *    decodes the observation — a decode failure is a
+      *    Nothing transition (S6).
+      *
+           EVALUATE MATCHING WS-SIGNED
+              WHEN CONSTR 0 (WS-SIG, WS-MSG-HASH, WS-ORACLE-DATUM)
+                 CALL "verify-ed25519-signature"
+                    USING WS-ORACLE-PK WS-MSG-HASH WS-SIG
+                       RETURNING WS-SIG-OK
+                 IF WS-SIG-OK IS NOT EQUAL TO 1
+                     REJECT BECAUSE "ORACLE SIGNATURE INVALID"
+                 END-IF
+                 EVALUATE MATCHING WS-ORACLE-DATUM
+                    WHEN CONSTR 0 (WS-RATE, WS-OBS-TIME)
+      *    Decoded. The carry-scan counter is initialized here,
+      *    at the decode point; the scan below consumes it once
+      *    per transition.
+                       MOVE 0 TO WS-DATUM-HITS
+                    WHEN OTHER
+                       REJECT BECAUSE
+                           "ORACLE OBSERVATION NOT RECOGNISED"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE "ORACLE MESSAGE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-STABLECOIN-ARM.
+      *
+      *    (state, MintStablecoin amount), source 293-298 with
+      *    the step guard 308-314. The expressible prefix, in
+      *    on-chain order (OnChain.hs 127-139), each leg
+      *    decision-exact:
+      *    1. Guard integer legs (checkValidState 336-349 on
+      *       the new state): reservecoins are unchanged;
+      *       stablecoins becomes old + amount (COMPUTE).
+      *       NegativeReserves (337) rides the keyed gap.
+      *    2. Lc oracle-datum carry (Oracle.hs 168, V2.hs
+      *       126-128): the tx carries the signed datum at its
+      *       signed hash.
+      *    3. L9 mint equality (298, V2.hs 105-107): the tx
+      *       mints exactly amount of (datum mph,
+      *       scStablecoinTokenName); a negative amount is a
+      *       burn equality.
+      *    4. L3 freshness (305, V2.hs 82-84): the whole
+      *       validity range lies at or after the observation
+      *       time (the CBL-27 contains spelling, CU-112 form).
+      *    5. S5 continuation (OnChain.hs 132-139, V2.hs
+      *       119-120): an output at the script restates the
+      *       new state's stablecoin count, reservecoin count
+      *       and policy hash (BankState fields 1-3).
+      *    The arm then fails closed keyed to the rational
+      *    reserve accounting and the continuation tag (banner).
+      *
+           IF WS-RESERVECOINS IS LESS THAN 0
+               REJECT BECAUSE "NEW STATE RESERVECOINS NEGATIVE"
+           END-IF
+           COMPUTE WS-SC-NEW = WS-STABLECOINS + WS-AMOUNT
+           IF WS-SC-NEW IS LESS THAN 0
+               REJECT BECAUSE "NEW STATE STABLECOINS NEGATIVE"
+           END-IF
+           PERFORM VALIDATE-ORACLE-DATUM-CARRIED
+           CALL "value-of-mint-asset"
+              USING WS-MPH WS-SC-TN RETURNING WS-MINT-QTY
+           IF WS-MINT-QTY IS NOT EQUAL TO WS-AMOUNT
+               REJECT BECAUSE "STABLECOIN MINT QUANTITY MISMATCH"
+           END-IF
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER WS-OBS-TIME
+           PERFORM VALIDATE-CONTINUATION-STABLECOIN
+           REJECT BECAUSE
+               "RATIONAL RESERVES AND CONTINUATION TAG NOT EXPRESSIBLE".
+      *
+       VALIDATE-CONTINUATION-STABLECOIN.
+      *
+      *    S5 inline-datum restatement for the MintStablecoin
+      *    continuation (293-298; OnChain.hs 132-139, V2.hs
+      *    119-120): BankState field 1 = new stablecoin count,
+      *    field 2 = unchanged reservecoin count, field 3 =
+      *    unchanged policy hash. Field 0 (reserves) rides the
+      *    keyed gap; the payload constr tag is the recorded
+      *    tag gap (banner).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 1 RETURNING WS-OUT-STABLECOINS
+           IF WS-OUT-STABLECOINS IS NOT EQUAL TO WS-SC-NEW
+               REJECT BECAUSE "CONTINUATION STABLECOIN COUNT MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 2 RETURNING WS-OUT-RESERVECOINS
+           IF WS-OUT-RESERVECOINS IS NOT EQUAL TO WS-RESERVECOINS
+               REJECT BECAUSE "CONTINUATION RESERVECOIN COUNT MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 3 RETURNING WS-OUT-MPH
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-OUT-MPH, WS-MPH)
+               REJECT BECAUSE "CONTINUATION POLICY HASH MISMATCH"
+           END-IF.
+      *
+       VALIDATE-RESERVECOIN-ARM.
+      *
+      *    (state, MintReserveCoin amount), source 299-304 with
+      *    the step guard 308-314. Symmetric to the stablecoin
+      *    arm: the reservecoin counter moves (299-304), the
+      *    stablecoin counter is unchanged, and the mint
+      *    equality is against scReservecoinTokenName. The same
+      *    keyed gaps close the arm (banner).
+      *
+           COMPUTE WS-RC-NEW = WS-RESERVECOINS + WS-AMOUNT
+           IF WS-RC-NEW IS LESS THAN 0
+               REJECT BECAUSE "NEW STATE RESERVECOINS NEGATIVE"
+           END-IF
+           IF WS-STABLECOINS IS LESS THAN 0
+               REJECT BECAUSE "NEW STATE STABLECOINS NEGATIVE"
+           END-IF
+           PERFORM VALIDATE-ORACLE-DATUM-CARRIED
+           CALL "value-of-mint-asset"
+              USING WS-MPH WS-RC-TN RETURNING WS-MINT-QTY
+           IF WS-MINT-QTY IS NOT EQUAL TO WS-AMOUNT
+               REJECT BECAUSE "RESERVECOIN MINT QUANTITY MISMATCH"
+           END-IF
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER WS-OBS-TIME
+           PERFORM VALIDATE-CONTINUATION-RESERVECOIN
+           REJECT BECAUSE
+               "RATIONAL RESERVES AND CONTINUATION TAG NOT EXPRESSIBLE".
+      *
+       VALIDATE-CONTINUATION-RESERVECOIN.
+      *
+      *    S5 inline-datum restatement for the MintReserveCoin
+      *    continuation (299-304): BankState field 2 = new
+      *    reservecoin count, field 1 = unchanged stablecoin
+      *    count, field 3 = unchanged policy hash. The same
+      *    field-0 and tag gaps apply (banner).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 2 RETURNING WS-OUT-RESERVECOINS
+           IF WS-OUT-RESERVECOINS IS NOT EQUAL TO WS-RC-NEW
+               REJECT BECAUSE "CONTINUATION RESERVECOIN COUNT MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 1 RETURNING WS-OUT-STABLECOINS
+           IF WS-OUT-STABLECOINS IS NOT EQUAL TO WS-STABLECOINS
+               REJECT BECAUSE "CONTINUATION STABLECOIN COUNT MISMATCH"
+           END-IF
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 3 RETURNING WS-OUT-MPH
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-OUT-MPH, WS-MPH)
+               REJECT BECAUSE "CONTINUATION POLICY HASH MISMATCH"
+           END-IF.
+      *
+       VALIDATE-ORACLE-DATUM-CARRIED.
+      *
+      *    Lc (Oracle.hs 156-169, V2.hs 126-128): the tx must
+      *    carry the signed message's datum at its signed hash
+      *    (findDatum dvh == Just dv). The datums map (TxInfo
+      *    position 10) is scanned for an entry whose hash
+      *    equals the signed message hash and whose payload
+      *    data-equals the signed datum (banner: any-entry
+      *    narrowing; the counter was initialized at the
+      *    observation decode).
+      *
+           PERFORM VARYING WS-DATUM-HASH, WS-DATUM-BODY IN DATUMS
+              IF FUNCTION EQUALS-BYTES(WS-DATUM-HASH, WS-MSG-HASH)
+                  CALL "data-equals"
+                     USING WS-DATUM-BODY WS-ORACLE-DATUM
+                        RETURNING WS-DEQ
+                  IF WS-DEQ IS EQUAL TO 1
+                      ADD 1 TO WS-DATUM-HITS
+                  END-IF
+              END-IF
+           END-PERFORM
+           IF WS-DATUM-HITS IS LESS THAN 1
+               REJECT BECAUSE "ORACLE DATUM NOT CARRIED AT ITS HASH"
+           END-IF.
+      *
+       END CONTRACT CU-150-STABLECOIN.

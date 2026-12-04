@@ -1,0 +1,20 @@
+% CAP-NOCLAUSE-CARRIER: declared helper relations with no clauses that are
+% called in the module (the CLG-17(b) fail-closed carrier idiom) refuse at
+% check (CLOG-E3013). Minimal locked module: must refuse.
+:- module(cap_carrier, [cap_entry/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(cap_entry/1).
+
+:- predicate(cap_carrier_holds/1).
+:- argument(cap_carrier_holds/1, 1, tx_info, in).
+:- determinism(cap_carrier_holds/1, semidet).
+
+cap_entry(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    cap_carrier_holds(TxInfo).

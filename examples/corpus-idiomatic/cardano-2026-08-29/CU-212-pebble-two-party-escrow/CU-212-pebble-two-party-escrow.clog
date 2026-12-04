@@ -1,0 +1,285 @@
+% unit-id: CU-212-pebble-two-party-escrow
+% corpus-row: CC-0212
+% source-repo: HarmonicLabs/pebble
+% source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
+% source-path: examples/two-party-escrow/src/index.pebble
+% source-sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: l94-r29-b8-cu-212-cardalog (batch-8 rewrite of the pilot artifact)
+% reviewer: queued
+%
+% Two-party escrow (source index.pebble): buyer locks `price` lovelace
+% for seller. accept - seller signs and takes payment, available until
+% the deadline (41-70); refund - buyer signs and reclaims, only after
+% the deadline has certainly passed (73-82); settle - both parties sign
+% and split as agreed (85-89); recover - bare fallback accepting when
+% the datum does not parse as the state (92-95, escrow.ts:16-17).
+% Buyer, seller and price are contract PARAMETERS (parameterized script
+% address, one pair per deployment).
+%
+% r29 batch-8 rewrite of the repo artifact (byte changes):
+% - escrow_buyer/1 and escrow_seller/1 move from `:- param` binders to
+%   enrolled deployment facts (the CU-144 multisig_signer precedent):
+%   SUB-PARAM-1 forbids identity literals in source AND sidecars, so a
+%   key-holding sidecar cannot deploy this instance; the deployed pair
+%   is fixed in source facts and only the integer escrow_price/1 stays
+%   a sidecar param (bound in the batch sidecar).
+% - the accept leg gains the upper-bound fence `tx_validity_end/2, To
+%   <= Deadline`: the pilot "no upper-bound validity relation" claim
+%   is FALSE (tx_validity_end/2 attests) - rewritten, not gapped. The
+%   source reads the raw boundary ignoring isInclusive, so the locked
+%   opened-bound mapping (B -> B-1) discloses a 1-tick accept-more
+%   (battery row, same class as the refund leg's recorded slack).
+% - the accept leg gains the own-credential input count
+%   `own_script_hash(H), count(tx_input_value_at_script(H, "", "", _),
+%   Inputs), Inputs <= 1`: the pilot CAP-INPUT-COUNT claim is FALSE -
+%   rewritten, not gapped (row A10 now rejects).
+% - recover-on-nothing: an absent datum (the `nothing` constructor at
+%   the datum position) with the Constr-0 redeemer accepts, rendering
+%   the source's missing-datum recover accept (row V1). A malformed
+%   PRESENT datum still matches no head and rejects (row A12,
+%   disclosed narrower recover: the surface has no negation for
+%   "present but malformed").
+% - r34 repair: the accept/refund fences read the RAW boundary via the
+%   structural raw_upper/raw_lower helpers (interval/bound/finite
+%   head patterns through tx_info_range/2), ignoring closure exactly
+%   as the source does - the 1-tick open-bound slacks (rows A3/R3)
+%   are closed, not gapped. The accept leg pins the payout to the
+%   spending ref: ref_parts splits spending_script's TxOutRef and
+%   payout_pinned matches the same output's inline datum field by
+%   field (tag 0, bytes field 0 = txid, int field 1 = index; the tag-2
+%   wrapper is stripped by output_inline_datum/2) joined with the
+%   per-output lovelace check (output_value_at/5) - rows A8/A9/A13-A15
+%   closed.
+%   Positional first-match find stays inexpressible (CAP-OUTPUT-INDEX
+%   refuses; no positional output read attests): the accept leg
+%   requires at most one seller output (count(tx_output/2) <= 1), so
+%   the A11 split shape rejects, and multi-seller-output spends the
+%   source would accept reject fail-closed (disclosed narrowing, no
+%   battery row covers that class).
+%
+% Net acceptance relation (CLG-17, rung (a)), r34: refund exact for
+% closed and open bounds; settle exact; recover accepts absent-datum
+% spends and is strictly narrower on malformed present datums (row
+% A12, fail-closed); accept matches except the disclosed
+% multi-seller-output narrowing (no battery row; the A11 split shape
+% rejects). Battery
+% CU-212-pebble-two-party-escrow_battery.py: 25/26 match + 1 disclosed,
+% default and -O1.
+
+:- module(cu212_pebble_two_party_escrow, [escrow_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(escrow_v1).
+
+:- plutus(v3).
+:- export_validator(escrow_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts in source declaration order (offchain/escrow.ts:12-16,45-47):
+% accept = Constr 0, refund = Constr 1, settle = Constr 2. recover
+% shares Constr 0 with accept and is kept as its own fact with no
+% selecting clause (fail-closed; see the header). Tag tests consume a
+% tag: in and semidet; the selectors produce the redeemer's
+% constructor tag: out and semidet (LD-D3). Batch-8: the buyer/seller
+% deployment relations are enrolled facts (fixed at deployment, the
+% CU-144 precedent); the price stays a sidecar integer. Each clause
+% binds the key from the context (tx_signer/2) BEFORE the deployment
+% filter goal - a declared ::in argument must be bound before its goal
+% (CLOG-E3009).
+:- predicate(accept_tag/1).
+:- argument(accept_tag/1, 1, integer, in).
+:- determinism(accept_tag/1, semidet).
+:- predicate(refund_tag/1).
+:- argument(refund_tag/1, 1, integer, in).
+:- determinism(refund_tag/1, semidet).
+:- predicate(settle_tag/1).
+:- argument(settle_tag/1, 1, integer, in).
+:- determinism(settle_tag/1, semidet).
+:- predicate(recover_tag/1).
+:- argument(recover_tag/1, 1, integer, in).
+:- determinism(recover_tag/1, semidet).
+:- predicate(selected_accept/1).
+:- argument(selected_accept/1, 1, integer, out).
+:- determinism(selected_accept/1, semidet).
+:- predicate(selected_refund/1).
+:- argument(selected_refund/1, 1, integer, out).
+:- determinism(selected_refund/1, semidet).
+:- predicate(selected_settle/1).
+:- argument(selected_settle/1, 1, integer, out).
+:- determinism(selected_settle/1, semidet).
+% r34 repair guards: the raw validity bound readers (source reads the raw
+% boundary ignoring isInclusive, index.pebble:49-50,80-81) and the
+% spent-ref payout pin (source lines 61-69: first seller output pays at
+% least price with an inline TxOutRef datum equal to the spending ref).
+% raw_upper/raw_lower match the interval structurally and ignore the
+% closure flag, so closed and open bounds read their exact source value
+% (no B-1/B+1 normalization). ref_parts splits the spending ref;
+% payout_pinned matches the payout datum field by field (tag 0, bytes
+% field 0 = txid, int field 1 = index). All helpers bind from the
+% context (CLOG-E3009).
+:- predicate(raw_upper/2).
+:- argument(raw_upper/2, 1, validity_range, in).
+:- argument(raw_upper/2, 2, integer, out).
+:- determinism(raw_upper/2, semidet).
+:- predicate(raw_lower/2).
+:- argument(raw_lower/2, 1, validity_range, in).
+:- argument(raw_lower/2, 2, integer, out).
+:- determinism(raw_lower/2, semidet).
+:- predicate(ref_parts/3).
+:- argument(ref_parts/3, 1, tx_out_ref, in).
+:- argument(ref_parts/3, 2, tx_out_id, out).
+:- argument(ref_parts/3, 3, integer, out).
+:- determinism(ref_parts/3, semidet).
+:- predicate(payout_pinned/3).
+:- argument(payout_pinned/3, 1, datum, in).
+:- argument(payout_pinned/3, 2, tx_out_id, in).
+:- argument(payout_pinned/3, 3, integer, in).
+:- determinism(payout_pinned/3, semidet).
+% G7 nominal cast (lane 94 r34 fix): datum_field_bytes/3 yields string
+% while ref_parts binds tx_out_id, and E3010 refuses `=` across the two
+% nominals, so the pin wires bytes_identity (the policy_as_script_hash
+% precedent) instead of unifying the datum bytes with the ref txid.
+:- predicate(tx_id_bytes/2).
+:- argument(tx_id_bytes/2, 1, tx_out_id, in).
+:- argument(tx_id_bytes/2, 2, string, out).
+:- determinism(tx_id_bytes/2, det).
+:- primitive(tx_id_bytes/2, bytes_identity).
+:- predicate(escrow_buyer/1).
+:- argument(escrow_buyer/1, 1, payment_key_hash, in).
+:- determinism(escrow_buyer/1, semidet).
+:- predicate(escrow_seller/1).
+:- argument(escrow_seller/1, 1, payment_key_hash, in).
+:- determinism(escrow_seller/1, semidet).
+:- param(escrow_price/1).
+:- argument(escrow_price/1, 1, integer, out).
+
+accept_tag(0).
+refund_tag(1).
+settle_tag(2).
+recover_tag(0).
+
+% The deployed counterparties (frozen key facts, FC06/CU-144 precedent).
+escrow_buyer(pkh('11111111111111111111111111111111111111111111111111111111')).
+escrow_seller(pkh('22222222222222222222222222222222222222222222222222222222')).
+
+selected_accept(Action) :-
+    tx_redeemer_constr(Action),
+    accept_tag(Action).
+selected_refund(Action) :-
+    tx_redeemer_constr(Action),
+    refund_tag(Action).
+selected_settle(Action) :-
+    tx_redeemer_constr(Action),
+    settle_tag(Action).
+
+raw_upper(interval(_, bound(finite(B), _)), B).
+raw_lower(interval(bound(finite(B), _), _), B).
+ref_parts(tx_out_ref(TxId, Idx), TxId, Idx).
+% The payout inline datum is raw Data (tag 2 wraps the tag value, whose
+% Constr 0 [txid bytes, index] mirrors the spending ref): tag + field
+% readers (CU-125 precedent), not a tx_out_ref surface-term match.
+payout_pinned(D, TxId, Idx) :-
+    datum_constr_tag(D, 0),
+    datum_field_bytes(D, 0, TxBytes),
+    datum_field_integer(D, 1, Idx),
+    tx_id_bytes(TxId, TxBytes).
+
+% Accept (Constr 0, source lines 41-70): the deployed seller signs,
+% the raw upper boundary is at or before the datum deadline (r34: the
+% source reads the raw boundary ignoring isInclusive, so the fence is
+% the structural raw_upper read, exact for closed and open bounds),
+% exactly one own-credential input is spent, and the SAME seller
+% output both pays at least the deployed price and carries the inline
+% TxOutRef tag equal to the spending ref (source lines 61-69; r34
+% same-output join). At most one seller output may exist (r34:
+% positional first-match find is inexpressible - CAP-OUTPUT-INDEX
+% refuses - so multi-seller-output spends reject fail-closed;
+% disclosed below, no battery row covers that class).
+escrow_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(TxOutRef,
+                        just(escrow(Deadline))))
+) :-
+    selected_accept(Action),
+    tx_signer(TxInfo, Seller),
+    escrow_seller(Seller),
+    escrow_price(Price),
+    tx_info_range(TxInfo, Range),
+    raw_upper(Range, RawTo),
+    RawTo <= Deadline,
+    own_script_hash(Own),
+    count(tx_input_value_at_script(Own, "", "", _), Inputs),
+    Inputs <= 1,
+    count(tx_output(Seller, _), SellerOuts),
+    SellerOuts <= 1,
+    ref_parts(TxOutRef, TxId, Idx),
+    tx_info_outputs(TxInfo, Outs),
+    outputs_member(Outs, Out),
+    output_pubkey(Out, Seller),
+    output_value_at(Out, Seller, "", "", Paid),
+    Paid >= Price,
+    output_inline_datum(Out, D),
+    payout_pinned(D, TxId, Idx).
+
+% Refund (Constr 1, source lines 73-82), exact for closed and open
+% bounds (r34): the deployed buyer signs and the RAW finite lower
+% boundary is strictly after the datum deadline - the source's own
+% strict > on the raw boundary (source lines 80-81; the structural
+% raw_lower read replaces tx_validity_start/2 and its B+1
+% normalization). raw_lower/2 fails a non-finite lower bound exactly
+% as the source's Finite{} destructure does.
+escrow_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(escrow(Deadline))))
+) :-
+    selected_refund(Action),
+    tx_signer(TxInfo, Buyer),
+    escrow_buyer(Buyer),
+    tx_info_range(TxInfo, Range),
+    raw_lower(Range, RawFrom),
+    RawFrom > Deadline.
+
+% Settle (Constr 2, source lines 85-89), exact: both deployed parties
+% sign, buyer then seller in source order; the source reads only tx
+% (source line 86), so the deadline field stays the named ignore
+% _Deadline. The state must still parse - settle is an Escrow endpoint.
+escrow_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(escrow(_Deadline))))
+) :-
+    selected_settle(Action),
+    tx_signer(TxInfo, Buyer),
+    escrow_buyer(Buyer),
+    tx_signer(TxInfo, Seller),
+    escrow_seller(Seller).
+
+% Recover (source lines 92-95, escrow.ts:16-17): r31 renders the
+% missing-datum accept via the maybe(T) `nothing` constructor at the
+% datum position with the Constr-0 redeemer (row V1 accepts). A malformed
+% PRESENT datum still matches no head and rejects (row A12, disclosed
+% narrower recover: "present but malformed" needs a negation the surface
+% does not have, CLG-15; fail-closed, LD-D1).
+:- predicate(selected_recover/1).
+:- argument(selected_recover/1, 1, integer, out).
+:- determinism(selected_recover/1, semidet).
+selected_recover(Action) :-
+    tx_redeemer_constr(Action),
+    recover_tag(Action).
+escrow_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, nothing))
+) :-
+    selected_recover(Action).

@@ -1,0 +1,82 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AMM-LP-MINT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * LP token minting policy paired with examples/complex/amm_pool.
+      *
+      * Design rationale (eUTXO, deterministic fees):
+      *
+      *   The pool spending validator already enforces that any LP
+      *   mint/burn delta in txInfo.mint matches the action being
+      *   performed on the pool UTxO (deposit mints +delta,
+      *   withdraw burns -delta, swaps must mint 0). All the
+      *   arithmetic and continuity invariants live there.
+      *
+      *   Consequently the LP minting policy is THIN: it only has
+      *   to ensure that whenever LP tokens of this policy are
+      *   minted or burned, a pool UTxO is being spent at the
+      *   AMM-POOL spending script. That single check delegates
+      *   authority to the pool validator, which then performs the
+      *   full transition check.
+      *
+      *   If a malicious user tries to mint LP without spending a
+      *   pool UTxO, this policy rejects. If they DO spend a pool
+      *   UTxO, the pool validator runs and forces the mint delta
+      *   to match the chosen action — preventing inflation or
+      *   unauthorised burns.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    Hash of the AMM-POOL spending validator (the policy is
+      *    parameterised by this hash at deploy time). Hardcoded
+      *    here for the integration fixture; real deployment would
+      *    apply the value via off-chain tooling.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababababababab".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-POOL-INPUT-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 LP-TRANSACTION.
+          10 FILLER             PIC X(1).
+      *
+       05 LP-REDEEMER.
+          10 FILLER             PIC X(1).
+      *
+       05 SCRIPT-INFO.
+
+      *    Minting policies have no datum; the REDEEMER is unused
+      *    because all per-action logic happens in the pool
+      *    spending validator. The validator destructures
+      *    ScriptInfo internally to bind CURRENT-POLICY-ID.
+       10 LP-DATUM.
+          15 FILLER             PIC X(1).
+       PROCEDURE DIVISION.
+       VALIDATE-LP-MINT.
+      *
+      *    A pool UTxO must be spent in the same tx. The pool
+      *    validator then enforces that the mint delta in
+      *    txInfo.mint for CURRENT-POLICY-ID matches the action.
+           CALL "count-tx-inputs-at-script"
+              USING POOL-SCRIPT
+              RETURNING WS-POOL-INPUT-COUNT.
+      *
+           IF WS-POOL-INPUT-COUNT < 1
+              REJECT
+                 BECAUSE "LP mint/burn requires AMM-POOL spend"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT AMM-LP-MINT.

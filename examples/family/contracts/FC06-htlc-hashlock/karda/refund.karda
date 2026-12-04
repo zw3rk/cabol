@@ -1,0 +1,49 @@
+/ FC06 HTLC refund — locked rewrite (lane 90 r2 item 4, subset read,
+/ lane 90 r33 B3).
+/
+/ Policy: the seller key
+/ 0x91919191919191919191919191919191919191919191919191919191 signed,
+/ and the validity lower bound reached the datum deadline (`>=`: equal
+/ accepts). Lane 90 r33 review r30 B3: the retired "seller" string list
+/ was bytes, never a key, and now refuses; the list spells the 0x
+/ seller key. The retired legs (quoted verbatim from the array route):
+/   authorized: ["seller"]
+/   signed: authorized in tx`signatories
+/   flags: int' signed
+/   count: +/ flags
+/   signer_ok: count >= 1
+/   unlocked: tx`validity`from >= datum`deadline
+/   ok: signer_ok & unlocked
+/   require["refund"] ok
+/ The locked form spells the same legs with shipped prims plus the 3G
+/ subset projection. The retired ambient `datum`deadline` reads field 1
+/ of the datum Constr (any tag, arity >= 2); the locked form spells that
+/ read with the shipped Maybe unwrap (Just tag 0, arity 1, named checks
+/ matching the retired envelope strictness) plus `field[datum; 1]`
+/ (positional, any tag, arity at least 2, faulting out-of-range exactly
+/ like the older route's per-field read). An exact whole-datum cast
+/ cannot serve here: it pins tag 0 and 28-byte key width, rejecting the
+/ short teaching labels and tag-1 datums the retired route accepts.
+/ The port's Refund arm is a different program (real datum seller key,
+/ strict `>` bound).
+imports:`PlutusV3;
+refundLogic:{[ctx]
+  authorized: [0x91919191919191919191919191919191919191919191919191919191];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  hits: +/ flags;
+  signer_ok: hits >= 1;
+  s: Spending $ ctx`scriptInfo;
+  rawDatum: s`datum;
+  require["datum must be present"; 0 = constrTag[rawDatum]];
+  maybeFields: constrFields[rawDatum];
+  require["datum must be present"; 1 = count[maybeFields]];
+  datum: first[maybeFields];
+  deadline: field[datum; 1];
+  unlocked: ctx`tx[`validity;`from] >= deadline;
+  ok: signer_ok & unlocked;
+  require["refund"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[refundLogic];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

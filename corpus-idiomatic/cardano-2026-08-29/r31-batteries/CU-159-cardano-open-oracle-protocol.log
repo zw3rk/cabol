@@ -1,0 +1,10 @@
+battery: conv-00/CU-159-cardano-open-oracle-protocol.json
+unit: CU-159-cardano-open-oracle-protocol  corpus-row: CC-0159
+oracle: {"repo": "mlabs-haskell/cardano-open-oracle-protocol", "commit": "5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf", "path": "coop-plutus/src/Coop/Plutus.hs", "note": "fail closed: @FsV burn sinkhole needs own-input/value/mint views with no locked form (header :57-66); body admits nothing; minting policies and consumer record their gaps (header :38-52); converted form refuses instead of shipping the reject-all policy"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 142, column 5-line 142, column 37: unknown function `SingletonBurnQuantityMatchesMint`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

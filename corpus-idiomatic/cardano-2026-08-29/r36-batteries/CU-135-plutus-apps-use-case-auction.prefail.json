@@ -1,0 +1,30 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-135-plutus-apps-use-case-auction.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0135",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "0dfa558eb939fff1ca411b4a89e4b9fee6dc65b1",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "note": "auction Bid/Payout (Auction.hs:131-148); redeemer bid, upper-bound fence, output/value traversal inexpressible; fail-closed 0b; PRE-GAP form battery",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Auction.hs",
+  "repo": "IntersectMBO/plutus-apps",
+  "sha256": "3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (I 6000000), (I 500), (B #6e6674)])])])]))",
+   "expect": "accept",
+   "name": "accept-valid-bid",
+   "why": "source accepts: Bid refunding the previous bidder and locking the new bid before apEndTime (Auction.hs:131-140 Bid leg); artifact rejects: fail-closed 0b"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 100)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (I 6000000), (I 500), (B #6e6674)])])])]))",
+   "expect": "reject",
+   "name": "reject-late-bid",
+   "why": "source rejects: Bid past apEndTime (Auction.hs:131-134 Bid leg); artifact rejects: 0b rejects every spend"
+  }
+ ],
+ "unit": "CU-135-plutus-apps-use-case-auction"
+}

@@ -1,0 +1,131 @@
+(**
+   unit-id: CU-052-cip-113-programmable-tokens-core
+   corpus-row: CC-0052
+   source-repo: cardano-foundation/cip113-programmable-tokens
+   source-commit: 9db7e0629a1509cc9d41d069f0ef0ed251601173
+   source-path: validators/issuance_mint.ak
+   source-sha256: eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b
+   license: Apache-2.0
+   purpose: minting
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0052-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   CIP-113 programmable-token issuance minting policy (Cardano Foundation,
+   Aiken) under the locked PasCard surface, minting purpose, shell 2 of
+   style-guide PAS-17 (params before purpose, no era clause; the FC04
+   minting clause order, the CU-048 shell-2 type-declaration arrangement)
+   with the CU-005 dead-branch case dispatch. The source is the mint
+   endpoint of validator issuance_mint with custody_ok and no_escape
+   (issuance_mint.ak:39-136), whose
+   else(_) { fail } (issuance_mint.ak:138-140) pins every other purpose -
+   that else branch is the purpose pinning of this artifact (CU-019
+   wording).
+
+   Source policy: a conjunction of (1) minting_logic_invoked - some
+   withdrawal whose credential equals the validator parameter
+   minting_logic_cred, the proof of instance (issuance_mint.ak:45-51,
+   128-135); and (2) valid_minting by redeemer (issuance_mint.ak:87-126).
+   OutputIndex{index}: the registry node at outputs[index] must pass
+   verify_registry_node - has_nft_strict binds the registry NFT asset name
+   to own_policy (issuance_mint.ak:194) and an inline RegistryNode datum
+   must carry key == own_policy (issuance_mint.ak:195-197) - and custody
+   must hold: no_escape (issuance_mint.ak:58-60,157-176) forbids an
+   own_policy token at any non-programmable-logic-base output and demands
+   an inline stake credential plus the seizable output shape
+   (prog_assets.is_seizable_output_shape, issuance_mint.ak:166-170) on
+   every PLB output. RefInput{index}: the node at reference_inputs[index]
+   passes the same verification, then a delegate may cover custody or the
+   local rule applies (or, issuance_mint.ak:114-124):
+   delegate_covers_own_registry_node (issuance_mint.ak:222-265) passes
+   when the transfer or third_party validator's redeemer names the SAME
+   registry-node index (transfer proofs walk TokenExists{node_idx},
+   issuance_mint.ak:343-350; third_party carries registry_node_idx,
+   issuance_mint.ak:273-283), with the LIVE delegate credentials read from
+   the params coordination UTxO datum located by NFT protocol_params_token
+   = "ProtocolParams" (params.ak:9; accessor functions
+   params.ak:131,138; the
+   validator's own comment fixes them at datum fields 2 and 3,
+   issuance_mint.ak:28-36); every None case falls back to local custody.
+
+   Expressed subset: the redeemer ABI only. type MintingRegistryProof =
+   (RefInput, OutputIndex) follows the source's DECLARATION order
+   (lib/types.ak:115-118: RefInput Constr 0, OutputIndex Constr 1); the
+   validator's match arms run OutputIndex-then-RefInput. OutputIndex
+   index definition (issuance_mint.ak:88,107-110), but match order is
+   not wire order (PAS-18).
+   Both branches carry no policy - every conjunct of every proof mode sits
+   below the surface - so each branch carries an unsatisfiable
+   SignedBy(nobody) require and fails closed (PAS-19(b); the CU-063
+   precedent): the bare accept would otherwise let anyone mint under
+   either proof mode with no registry proof, custody, or withdrawal
+   invocation. nobody is the 56-zero instantiation placeholder const
+   (PAS-21(3)), not a source value. Dropped legs, each below the
+   surface: the
+   withdrawal scan (no withdrawal vocabulary, no collection iteration;
+   PAS-15(6)/(7); PAS-11 forbids invented accessors), list.at + expect
+   Some partial lookups (PAS-15(8)), the arbitrary output and
+   reference-input datum reads with inline decode (PAS-15(6)/(8)), the
+   NFT/token-membership and empty-value checks (PAS-15(12), PAS-11),
+   address/credential equality and the or/and branch structure (only >=
+   is evidenced, PAS-15(11); no Credential/Address field type,
+   PAS-15(10)), the helper functions and their recursion (PAS-15(7)), and
+   the index: Int payload of both constructors (variant payloads are
+   PAS-15(3)).
+
+   Validator parameters programmable_logic_base, registry_node_cs,
+   minting_logic_cred and params_policy have no form on this surface
+   (PAS-21(3)); their only policy uses live inside the dropped legs, so
+   they are recorded here, not relocated or instantiated - no credential
+   or policy-id literal is fabricated (CU-048 precedent). Modules the
+   pinned file imports that this unit's pinned source-path does not pin
+   (assets.is_seizable_output_shape, registry_node.RegistryNode, types,
+   utils.expect_inline_datum, programmable_logic/params) are off-surface;
+   sibling files of the pinned snapshot are cited for ABI facts only
+   (types.ak:115-118, params.ak:9,131,138).
+
+   Net acceptance relation vs the source, on the artifact's re-spelled
+   redeemer ABI: strictly stronger on every path - both proof modes fail
+   closed, so each source accept (a proven registry node with custody
+   and withdrawal invocation) becomes a reject here, and nothing the
+   artifact accepts does the source reject. The source has no datum at
+   the mint endpoint and no signer, deadline, payment-amount or
+   mint-quantity constraint; the only added leg is the unsatisfiable
+   nobody signature that closes the arms. The FC04
+   one-shot guards are deliberately not reused: the source mints and burns
+   arbitrary quantities of own_policy tokens under both proof modes, so
+   MintsExactlyOne/AuthoritySpent would twist, not translate, the policy
+   (CU-084 precedent).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): both issuance arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); registry-node proof + PLB custody inexpressible. The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(RegistryNodeOutputAndCustodyValid / RegistryNodeDelegateCoverValid) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic naming 'RegistryNodeOutputAndCustodyValid / RegistryNodeDelegateCoverValid' (measured line:col recorded
+   in CU-052.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-052.json (refusal) + CU-052.prefail.json (conversion evidence).
+*)
+program Cip113ProgrammableTokensCore;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(RegistryNodeOutputAndCustodyValid(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(RegistryNodeDelegateCoverValid(ctx.TxInfo));
+      accept;
+  end;
+end.

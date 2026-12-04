@@ -1,0 +1,19 @@
+program CapList2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+type
+  L2 = record
+    members: List of Integer;
+  end;
+var
+  Spend: PlutusV3.SpendingScript;
+  Ld2: L2;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Ld2 :=
+    Spend.Datum as L2;
+  require((Ld2.members = Ld2.members));
+  accept
+end.

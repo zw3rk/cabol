@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-130-spectrum-finance-cardano-dex.log
+unit: CU-130-spectrum-finance-cardano-dex  corpus-row: CC-0130
+oracle: {"blob_sha": "e1aa7f50b9d544acec58b613e1d9dff04423d860", "commit": "c25c8ab7daf52871d29efd00d3dac236cc9d6a36", "note": "spend pool arms SELF-ID/DESTROY/SWAP/STAKE-CHANGE/DEPOSIT/REDEEM (PPool.hs); input/output/value/mint traversals inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path", "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs", "repo": "spectrum-finance/cardano-dex-contracts", "sha256": "d938ba79bff5c4fde578b48f73fbaf72f66757b85ead18d7ff69064b28a63391"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 164, column 126-line 164, column 156: unknown function `PoolDestroyMeetsLiquidityBound`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 164, column 126-line 164, column 156: unknown function `PoolDestroyMeetsLiquidityBound`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

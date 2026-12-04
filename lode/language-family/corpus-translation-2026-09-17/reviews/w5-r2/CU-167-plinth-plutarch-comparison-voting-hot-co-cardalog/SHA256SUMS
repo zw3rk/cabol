@@ -1,0 +1,4 @@
+53983e94cfa1e5cfcd0e0cedc7e4ea835e5b317ca5f6caca38f53fc22ab65958  examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.clog
+ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed  repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Voting/Contracts/Voting.hs
+755961a8e7dd134442db73da457efc0d9432fddf8fcfcfce01bc7c9594f38bb7  repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Voting/Contracts/VotingPlinth.hs
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog

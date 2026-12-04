@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-116-muesliswap-on-chain-token-verification.log
+unit: CU-116-muesliswap-on-chain-token-verification  corpus-row: CC-0116
+oracle: {"blob_sha": "21a4e606ea5ef14668a02200f190631ce4187b78", "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7", "note": "spend Spending arm (token_trust.py:20-48); converted form refuses instead of shipping the guard-free path", "path": "onchain_token_verification/contracts/token_trust.py", "repo": "MuesliSwapTeam/onchain-token-verification", "sha256": "cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 111, column 5-line 111, column 28: unknown function `TrustedTokensReturnHome`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 111, column 5-line 111, column 28: unknown function `TrustedTokensReturnHome`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

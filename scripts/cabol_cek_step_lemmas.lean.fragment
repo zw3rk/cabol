@@ -1,0 +1,168 @@
+/-! ## CABOL residual bridges: CEK step equations for Return/builtin frames -/
+
+open PlutusCore.UPLC.Builtins
+open PlutusCore.UPLC.Builtins.ExpectedArgNotations
+open PlutusCore.Default (BuiltinSemanticsVariant)
+
+theorem cabol_step_return_nil (V : CekValue) :
+    step (default : BuiltinSemanticsVariant) (State.Return [] V) = State.Halt V := by
+  simp only [step]
+
+theorem cabol_step_return_right_app_builtin_argv_more
+    (s : Stack) (b : BuiltinFun) (Vs : List CekValue)
+    (η : ExpectedBuiltinArgs) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue (CekValue.VBuiltin b Vs (ExpectedBuiltinArg.ArgV ⊙ η)) :: s) V) =
+      State.Return s (CekValue.VBuiltin b (V :: Vs) η) := by
+  simp only [step, ifArgVOtherwiseError]
+
+theorem cabol_step_return_right_app_builtin_one_argv
+    (s : Stack) (b : BuiltinFun) (Vs : List CekValue) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue (CekValue.VBuiltin b Vs (a[ExpectedBuiltinArg.ArgV])) :: s) V) =
+      evalBuiltin (default : BuiltinSemanticsVariant) s b (V :: Vs) := by
+  simp only [step, ifArgVOtherwiseError]
+
+theorem cabol_runSteps_return_nil_succ (V : CekValue) (n : Nat) :
+    runSteps default (State.Return [] V) (n + 1) = State.Halt V := by
+  simp only [runSteps, step]
+
+theorem cabol_step_return_left_app_term
+    (s : Stack) (M : Term) (ρ : Environment) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return (Frame.LeftApplicationToTerm M ρ :: s) V) =
+      State.Eval (Frame.RightApplicationOfValue V :: s) ρ M := by
+  simp only [step]
+
+/-- Apply argument to a lambda (CPS fold / application spine). -/
+theorem cabol_step_return_right_app_vlam
+    (s : Stack) (x : String) (M : Term) (ρ : Environment) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue (CekValue.VLam x M ρ) :: s) V) =
+      State.Eval s (Environment.NonEmptyEnvironment ρ x V) M := by
+  simp only [step]
+
+/-- Apply a saturated left-value frame to a returned lambda. -/
+theorem cabol_step_return_left_app_value_vlam
+    (s : Stack) (x : String) (M : Term) (ρ : Environment) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return (Frame.LeftApplicationToValue V :: s) (CekValue.VLam x M ρ)) =
+      State.Eval s (Environment.NonEmptyEnvironment ρ x V) M := by
+  simp only [step]
+
+theorem cabol_step_eval_delay
+    (s : Stack) (ρ : Environment) (M : Term) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Delay M)) =
+      State.Return s (CekValue.VDelay M ρ) := by
+  simp only [step]
+
+
+theorem cabol_step_eval_lam
+    (s : Stack) (ρ : Environment) (x : String) (M : Term) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Lam x M)) =
+      State.Return s (CekValue.VLam x M ρ) := by
+  simp only [step]
+
+theorem cabol_step_eval_force
+    (s : Stack) (ρ : Environment) (M : Term) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Force M)) =
+      State.Eval (Frame.ForceFrame :: s) ρ M := by
+  simp only [step]
+
+theorem cabol_step_eval_apply
+    (s : Stack) (ρ : Environment) (M N : Term) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Apply M N)) =
+      State.Eval (Frame.LeftApplicationToTerm N ρ :: s) ρ M := by
+  simp only [step]
+
+theorem cabol_step_eval_const
+    (s : Stack) (ρ : Environment) (c : Const) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Term.Const c)) =
+      State.Return s (CekValue.VCon c) := by
+  simp only [step]
+
+theorem cabol_step_eval_builtin
+    (s : Stack) (ρ : Environment) (b : BuiltinFun) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Builtin b)) =
+      State.Return s (CekValue.VBuiltin b [] (α(b))) := by
+  simp only [step]
+
+/-- Open `step (Eval … (Var x))` to residual `ifBoundOtherwiseError` (most common residual path; for crush). -/
+theorem cabol_step_eval_var
+    (s : Stack) (ρ : Environment) (x : String) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Var x)) =
+      ifBoundOtherwiseError s ρ x := by
+  simp only [step]
+
+/-- Head env binding lookup (most common residual path). -/
+theorem cabol_step_eval_var_head
+    (s : Stack) (ρ : Environment) (x : String) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s (Environment.NonEmptyEnvironment ρ x V) (Term.Var x)) =
+      State.Return s V := by
+  simp only [step, ifBoundOtherwiseError, ↓reduceIte]
+
+/-- Skip a non-matching head binding; `h` defaults to `decide` on concrete dbi_* strings. -/
+theorem cabol_step_eval_var_skip
+    (s : Stack) (ρ : Environment) (x y : String) (V : CekValue)
+    (h : ¬ x = y := by decide) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s (Environment.NonEmptyEnvironment ρ y V) (Term.Var x)) =
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Var x)) := by
+  simp only [step, ifBoundOtherwiseError]
+  rw [if_neg h]
+
+/-- Residual `ifBoundOtherwiseError` when the head name matches. -/
+@[simp] theorem cabol_ifBound_head
+    (s : Stack) (ρ : Environment) (x : String) (V : CekValue) :
+    ifBoundOtherwiseError s (Environment.NonEmptyEnvironment ρ x V) x =
+      State.Return s V := by
+  simp only [ifBoundOtherwiseError, ↓reduceIte]
+
+/-- Residual `ifBoundOtherwiseError` when the head name mismatches.
+    Default `h` is discharged by `decide` on concrete dbi_* strings. -/
+@[simp] theorem cabol_ifBound_skip
+    (s : Stack) (ρ : Environment) (x y : String) (V : CekValue)
+    (h : ¬ x = y := by decide) :
+    ifBoundOtherwiseError s (Environment.NonEmptyEnvironment ρ y V) x =
+      ifBoundOtherwiseError s ρ x := by
+  simp only [ifBoundOtherwiseError]
+  simp [h]
+theorem cabol_step_return_force_delay
+    (s : Stack) (M : Term) (ρ : Environment) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return (Frame.ForceFrame :: s) (CekValue.VDelay M ρ)) =
+      State.Eval s ρ M := by
+  simp only [step]
+
+/-- Force peels one ArgQ from a partial builtin (UnConstrData / HeadList / …). -/
+theorem cabol_step_return_force_builtin_argq_more
+    (s : Stack) (b : BuiltinFun) (Vs : List CekValue) (η : ExpectedBuiltinArgs) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.ForceFrame :: s)
+        (CekValue.VBuiltin b Vs (ExpectedBuiltinArg.ArgQ ⊙ η))) =
+      State.Return s (CekValue.VBuiltin b Vs η) := by
+  simp only [step, ifArgQOtherwiseError]
+
+/-- Final ArgQ force completes builtin with no value args (e.g. forced nullary-Q). -/
+theorem cabol_step_return_force_builtin_argq_final
+    (s : Stack) (b : BuiltinFun) (Vs : List CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.ForceFrame :: s)
+        (CekValue.VBuiltin b Vs (a[ExpectedBuiltinArg.ArgQ]))) =
+      evalBuiltin (default : BuiltinSemanticsVariant) s b Vs := by
+  simp only [step, ifArgQOtherwiseError]
+

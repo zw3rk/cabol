@@ -1,0 +1,35 @@
+{
+ "unit": "CU-228-scalus-merkle-tree",
+ "corpus_row": "CC-0228",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.pascard",
+ "artifact_sha256": "e5191f29526afbe5749e94c109878bbcffb4894a0e56c34aa577d30bb6d41da4",
+ "oracle": {
+  "repo": "scalus3/scalus",
+  "commit": "ea3f939bdc3beb9e7390b4609c46420d3a53c8e6",
+  "path": "scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 8c0f9b16. verifyMembership aborts on malformed proof length (:33) and on root mismatch (:35); consumer-level rows per the module documented use as a membership gate"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-malformed-proof",
+   "expect": "reject",
+   "why": "PROBE fail-open (consumer-level): source aborts MerkleTree: malformed proof length (:33); artifact bare-accepts every well-formed spending context",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d626174746572792d70726f62652d303030303030303030303030310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-non-member",
+   "expect": "reject",
+   "why": "PROBE fail-open (consumer-level): source aborts MerkleTree: not a member (:35); artifact bare-accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d3232382d6e6f6e6d656d6265722d303030303030303030303031310000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-valid-membership",
+   "expect": "accept",
+   "why": "source returns Unit (no abort) for a valid proof; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #45352d3232382d76616c69642d30303030303030303030303030303031320000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7370656e642d7265662d45352d303030303030303030303030303031, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

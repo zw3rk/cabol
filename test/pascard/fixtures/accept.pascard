@@ -1,0 +1,4 @@
+# Minimal always-accept surface fixture
+program AcceptFixture
+params ctx
+accept

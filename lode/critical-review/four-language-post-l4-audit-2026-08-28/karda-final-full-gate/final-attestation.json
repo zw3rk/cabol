@@ -1,0 +1,285 @@
+{
+  "head": "c74fed19dcd48ad145ebf5783a1280f3206d5692",
+  "status": "",
+  "artifacts": [
+    {
+      "path": "_build/default/test/karda/test_array_ir.exe",
+      "bytes": 8548384,
+      "sha256": "8f05c2e0788aa943fdd70852c2f12895a0965181c385622c4bac8236deed81cc"
+    },
+    {
+      "path": "_build/default/test/karda/test_array_live.exe",
+      "bytes": 7773472,
+      "sha256": "1beaa3396bc92ae3a59aa8fc5299431382ca565ff01ed90d42c2ad35b88f9f9b"
+    },
+    {
+      "path": "_build/default/test/karda/test_audit_plan.exe",
+      "bytes": 7253536,
+      "sha256": "3e50411f5106282945fb9b9778fedb76887fa2a8e8ed9c3bbc0048eaab1b2ac1"
+    },
+    {
+      "path": "_build/default/test/karda/test_compatibility.exe",
+      "bytes": 8496280,
+      "sha256": "7f13523f1f758e1ea7210f733aef97fa546e50f8b0f4d94e9021de5cfd44c0dc"
+    },
+    {
+      "path": "_build/default/test/karda/test_constr_case_review.exe",
+      "bytes": 8526296,
+      "sha256": "455a7ad8dd14c8bcd83d405af0bd748d4e8963cce7b5b22997e1ea0a2ee5dc29"
+    },
+    {
+      "path": "_build/default/test/karda/test_contract_context_fc0506.exe",
+      "bytes": 8570880,
+      "sha256": "b2fa70063bc5238b3866c69df5aacb6216a141c23cb027313aecc8f82394f0b0"
+    },
+    {
+      "path": "_build/default/test/karda/test_datum_bound.exe",
+      "bytes": 8495848,
+      "sha256": "694ef23cd5e18a64a9ed806247aa7599f182642e867593c8c5ffbd4f6b54d598"
+    },
+    {
+      "path": "_build/default/test/karda/test_enrolled_bounds_purpose.exe",
+      "bytes": 8268656,
+      "sha256": "2fefac8d6f228ace51d106bccd372b1ab07e9a014ec690c39abc1843ae9176a8"
+    },
+    {
+      "path": "_build/default/test/karda/test_family_policy.exe",
+      "bytes": 2624088,
+      "sha256": "f8fcc1d29c09167200c25dbb9227cb9934d8a5cd1230cdfb82e3b142e5cca745"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc01_live.exe",
+      "bytes": 6945712,
+      "sha256": "9ee8db6e08d8235506e20880b4f2305e514a46b789ce2523c1badf95a0b3b850"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc01_residual.exe",
+      "bytes": 8542584,
+      "sha256": "cc8addf8857029f2fddf1b2d311b5b2e1b05037adebf8cc8db545e6d01561abd"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc01_scalar.exe",
+      "bytes": 8518504,
+      "sha256": "a53da895f3fa1fe37254a605d3e975dc3ae3e299fdf09fbf3cafd8101871ce2b"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc0304_exact_bindings.exe",
+      "bytes": 7756000,
+      "sha256": "f4638d20fc7f4c0f2e8e6abcae29a94266356a3ad9204b0bb5d6c6b9a77ceb15"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc03_live.exe",
+      "bytes": 6796624,
+      "sha256": "f6d7c20370f3a318d67ea49a7b5d0c9ca3a896e11acf43f283117e30dea65520"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc03_residual.exe",
+      "bytes": 8522040,
+      "sha256": "d158b12a6d717b9843f78989d5da2901bb9da1b1a6e044379b0244d68faf5ca8"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc05_dispatch.exe",
+      "bytes": 8499768,
+      "sha256": "fcc17595dd1d1a3ee07de5d66fbf9bf7db2298a867d7bab8d890142239e388ea"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc05_live.exe",
+      "bytes": 7057712,
+      "sha256": "b64092d11df283f2b4ec210070a19c81541a1b783ec900046247529abcf942a2"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc05_residual.exe",
+      "bytes": 8521816,
+      "sha256": "a8e10a844986d25e8d9c3b006037c0a55cd5ea9a3453c927108f693d8f1626ce"
+    },
+    {
+      "path": "_build/default/test/karda/test_fc07_datum_arity.exe",
+      "bytes": 8498248,
+      "sha256": "c227b6955f6f6ae676e45cf97d608c3f10cff7f058dc0b7132ac7f24c0292f32"
+    },
+    {
+      "path": "_build/default/test/karda/test_fl_w2_compile_located.exe",
+      "bytes": 8061456,
+      "sha256": "dd588a334000ee370e20e8d0322e07f86cae186637ebd8512f133c629fb7c34d"
+    },
+    {
+      "path": "_build/default/test/karda/test_fl_w2_installed_client.exe",
+      "bytes": 2690240,
+      "sha256": "62c789dd8aa0cf6787c07914db088a9fb044bdc738246cb4ddc9f30648f8e7e7"
+    },
+    {
+      "path": "_build/default/test/karda/test_flagship_envelope.exe",
+      "bytes": 8545976,
+      "sha256": "5b1788e3d44f8daf4ac20e75277bfdfb09f498f9a1a0982781b07c87d520cee0"
+    },
+    {
+      "path": "_build/default/test/karda/test_installed_source_truth_client.exe",
+      "bytes": 2333448,
+      "sha256": "3e6d4d101bb79f46607e09cd490b5fd07ae1d53b4bca8168e92fe9ed099edafd"
+    },
+    {
+      "path": "_build/default/test/karda/test_k1a_serializer_core.exe",
+      "bytes": 8541216,
+      "sha256": "8c59175faab16d845a3e0a109d5d5be3f7bf2630c471d157f935349c090c4377"
+    },
+    {
+      "path": "_build/default/test/karda/test_k1b_semantic_specialization.exe",
+      "bytes": 8538248,
+      "sha256": "32686a4b1e39ca40a7f0af70addf8a9cf29a3b4d9e2f805b7ad5352c8443f204"
+    },
+    {
+      "path": "_build/default/test/karda/test_k1f_fc05_cli.exe",
+      "bytes": 7854168,
+      "sha256": "8485f577f5e71efdd90fc637132172f371bfbb1816e81be1a540e864c43801c5"
+    },
+    {
+      "path": "_build/default/test/karda/test_karda.exe",
+      "bytes": 9468848,
+      "sha256": "8bd9d7d028d402c178db9b87cd79883f45ebbe60cf161c0e596a7b683587d309"
+    },
+    {
+      "path": "_build/default/test/karda/test_karda_cli_honesty.exe",
+      "bytes": 7776760,
+      "sha256": "619767c405b25ea0978697679e4b120340742bc9c98db6e613e60d4264c6c79f"
+    },
+    {
+      "path": "_build/default/test/karda/test_karda_migration.exe",
+      "bytes": 8579576,
+      "sha256": "6f053d9f8bafc9f6af588cd70d32a235b6bf7ca734306c91f5d80f56b7bde626"
+    },
+    {
+      "path": "_build/default/test/karda/test_l4_public_compile.exe",
+      "bytes": 8108680,
+      "sha256": "7c6466ce570a71c89e5939b4e20a85a13b587412c088949873925936687ab807"
+    },
+    {
+      "path": "_build/default/test/karda/test_l4_public_compile_gate.exe",
+      "bytes": 2306224,
+      "sha256": "122afb8ab2b78a4de8aca352f88d14c87c38065dc34721668864ee2cc5d8ccb1"
+    },
+    {
+      "path": "_build/default/test/karda/test_narrowing.exe",
+      "bytes": 8525056,
+      "sha256": "94587eab91339c0b6fb42b854ac0fc43508586e966cf4aa1bcf150e3021854d2"
+    },
+    {
+      "path": "_build/default/test/karda/test_output_mask.exe",
+      "bytes": 8566360,
+      "sha256": "2dcc6f84c952f7c540ef51a30e65b48e624f71f13a8a0e9d8c7d57810a1aef8c"
+    },
+    {
+      "path": "_build/default/test/karda/test_output_mask_residual.exe",
+      "bytes": 8568480,
+      "sha256": "81c89545e54576afcbd6116a99bd7905f5096624f286624720d061cbbb8e6b7e"
+    },
+    {
+      "path": "_build/default/test/karda/test_ox_cps_spans.exe",
+      "bytes": 8573560,
+      "sha256": "db8a159d796339e81a2e59ba955b599ca111dc1c34ccfd66969e359ae60890a0"
+    },
+    {
+      "path": "_build/default/test/karda/test_ox_owned_overflow_p0.exe",
+      "bytes": 7818048,
+      "sha256": "3b86ddc2afd6d1eb060b100acd8f6674d948af3b2f13047ba54174d1ab6e923f"
+    },
+    {
+      "path": "_build/default/test/karda/test_ox_review_blockers_p0.exe",
+      "bytes": 2373968,
+      "sha256": "f26cac77977a36785cc694d57732354b9a47a75139c4cb6c1855abebe30adc1e"
+    },
+    {
+      "path": "_build/default/test/karda/test_ox_single_route_linkall.exe",
+      "bytes": 11260816,
+      "sha256": "d86db39a1d78170ef1d26e813de63933560abac2b4cc24f7f59e8bb77ea96ce4"
+    },
+    {
+      "path": "_build/default/test/karda/test_ox_source_truth_p0.exe",
+      "bytes": 7823848,
+      "sha256": "9a5de8c14fd815b53a5af1c035a638561a5f0da8345562bc6e8f4d44e97ccde7"
+    },
+    {
+      "path": "_build/default/test/karda/test_public_compile_profile.exe",
+      "bytes": 8108736,
+      "sha256": "2b73adb3c1d646aaf635e36c24e2c3350ff0afd6a064dbd170f7c37293de7cc4"
+    },
+    {
+      "path": "_build/default/test/karda/test_public_compile_publish.exe",
+      "bytes": 2366064,
+      "sha256": "fe637e59d635c070243b17c7f50cdb67b37397ac2345c8ec59891afb48413430"
+    },
+    {
+      "path": "_build/default/test/karda/test_reference.exe",
+      "bytes": 8619504,
+      "sha256": "7f0be514baf5ddcdf22eaa0b1951756fefc411a01ca6267a1d044369e3bddb53"
+    },
+    {
+      "path": "_build/default/test/karda/test_residual_operation_origins.exe",
+      "bytes": 6860384,
+      "sha256": "edf8d1036af3ebe86db3dc06f28ee412bdc2600e49984653812d2c5be33cf1e3"
+    },
+    {
+      "path": "_build/default/test/karda/test_script_argument.exe",
+      "bytes": 8517512,
+      "sha256": "c9de50ff312f9df700eeab85c95e0b063612502b3a8d503978cef92d47ec4046"
+    },
+    {
+      "path": "_build/default/test/karda/test_tooling_cli.exe",
+      "bytes": 7772088,
+      "sha256": "80fff88882755c0d5b5230d1b83b131c7ecbcd5e30e91c3e1198acfc040acec6"
+    },
+    {
+      "path": "_build/default/src/karda/karda_main.exe",
+      "bytes": 8296656,
+      "sha256": "a318525a5e9e75ebcd178f0af050eceee1d5fd92222509372b7f2be506805694"
+    },
+    {
+      "path": "/tmp/karda_ex_shared_paid_to.karda.uplc",
+      "retained_copy": "/private/tmp/cabol-completion-20260908/karda-artifact-approved-application/full-gate/examples-artifacts/karda_ex_shared_paid_to.karda.uplc",
+      "bytes": 102154,
+      "sha256": "4caae8e94f16f9b91ce315354064f7df68b329fb6959446dc3fcb7850ee2df23"
+    },
+    {
+      "path": "/tmp/karda_ex_shared_signer.karda.uplc",
+      "retained_copy": "/private/tmp/cabol-completion-20260908/karda-artifact-approved-application/full-gate/examples-artifacts/karda_ex_shared_signer.karda.uplc",
+      "bytes": 32041,
+      "sha256": "8896162c0bffaaaf2e1737dd3e7b7847183e0ebafac788fc879af171e733b701"
+    },
+    {
+      "path": "/tmp/karda_ex_shared_signer_count.karda.uplc",
+      "retained_copy": "/private/tmp/cabol-completion-20260908/karda-artifact-approved-application/full-gate/examples-artifacts/karda_ex_shared_signer_count.karda.uplc",
+      "bytes": 63209,
+      "sha256": "8c8b69543b9e95e7108e48e6c78efe9ef3fe0747a5d1a4ae566be644393021a8"
+    },
+    {
+      "path": "/tmp/karda_ex_shared_valid_from.karda.uplc",
+      "retained_copy": "/private/tmp/cabol-completion-20260908/karda-artifact-approved-application/full-gate/examples-artifacts/karda_ex_shared_valid_from.karda.uplc",
+      "bytes": 36038,
+      "sha256": "a2c9157ca3a277aded5db6063db99cc8a98f2b6196a85e4f0ee29bfd8e468f76"
+    },
+    {
+      "path": "/tmp/karda_ex_vault_s3_cancel.karda.uplc",
+      "retained_copy": "/private/tmp/cabol-completion-20260908/karda-artifact-approved-application/full-gate/examples-artifacts/karda_ex_vault_s3_cancel.karda.uplc",
+      "bytes": 58553,
+      "sha256": "a2143febfb8761cc583597bb7e7cba86abfeff19cdc9096171d308147ad2de9b"
+    },
+    {
+      "path": "/private/tmp/cabol-completion-20260908/karda-artifact-approved-application/full-gate/full.log",
+      "bytes": 21689,
+      "sha256": "83e15770fc4ff1b1e370407ba81e9eb70a67398cddc0e890412d063c166ffc57"
+    },
+    {
+      "path": "/private/tmp/cabol-completion-20260908/karda-artifact-approved-application/full-gate/examples.log",
+      "bytes": 1746,
+      "sha256": "388fd763e6c19af8c007796577540770e716cc7190bb202006651ac49e75b038"
+    },
+    {
+      "path": "/private/tmp/cabol-completion-20260908/karda-artifact-approved-application/full-gate/dune.log",
+      "bytes": 696,
+      "sha256": "282ffb09bace4a3157bcc616f52593901c020dc78111a5bf0bace845cb80a66d"
+    }
+  ],
+  "notes": [
+    "Native inventory hashes all 46 present test/CLI executables; execution census is separately derived from this full gate log.",
+    "dune.log is the final example-target Dune invocation; full gate command and merged stdout/stderr are preserved by start.json/result.json/full.log."
+  ]
+}

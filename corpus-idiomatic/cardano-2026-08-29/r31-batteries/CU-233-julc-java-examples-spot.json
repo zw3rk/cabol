@@ -1,0 +1,22 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-233-julc-java-examples/CU-233-julc-java-examples.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0233",
+ "expect_compiles": true,
+ "oracle": {
+  "commit": "4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6",
+  "note": "spend VestingValidator.validate (VestingValidator.java:12-15); the single gate is signedBy(txInfo, datum.beneficiary) (:13-15, ContextsLib.java:107-117 byte-string signatory membership); isPastDeadline (:7-9) is dead code never called from the entrypoint; no deadline leg exists so none is stated",
+  "path": "julc-playground/src/main/resources/examples/VestingValidator.java",
+  "repo": "bloxbean/julc"
+ },
+ "reason": "r31 independent spot probe: one new source-rejecting row derived from the original source (VestingValidator.java:13-15 signedBy gate; ContextsLib.java:107-117 byte-string equality; header :32-47), byte-distinct from every child battery row",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 100)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111110)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (I 500)])])])]))",
+   "expect": "reject",
+   "name": "spot-reject-nearmiss-beneficiary",
+   "why": "source rejects: signatory 11..10 differs from datum beneficiary 11..11 in one byte; signedBy is byte-string-equality membership (VestingValidator.java:13-15; ContextsLib.java:107-117); not among child rows (child tested cc..cc stranger, empty sigs)"
+  }
+ ],
+ "unit": "CU-233-julc-java-examples"
+}

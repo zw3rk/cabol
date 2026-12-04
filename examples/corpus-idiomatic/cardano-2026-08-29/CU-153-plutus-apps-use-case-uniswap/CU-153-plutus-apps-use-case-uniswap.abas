@@ -1,0 +1,187 @@
+' RECORDED GAP (lane 99 r24) action legs need the mint-symbol scan and mint value (OnChain.hs:78-84); the surface refuses the projection below.
+' unit-id: CU-153-plutus-apps-use-case-uniswap
+' corpus-row: CC-0153
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
+' source-sha256: 4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2
+' license: Apache-2.0
+' purpose: spending/minting (dual-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0153-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 141 (`DIM PoolMint AS Integer = Ctx.Mint`);
+' the mint-symbol scan and mint value named there are unspellable per the
+' line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Uniswap-style constant-product AMM (plutus-apps use case;
+' Uniswap/OnChain.hs). One spending validator, mkUniswapValidator
+' (:290-303), serves two script states through its datum
+' UniswapDatum = Factory [LiquidityPool] | Pool LiquidityPool
+' (Amount Liquidity) (Types.hs:136-143): the Factory state holds the
+' registry of live pools; each Pool state holds one pool's coin pair
+' and its LP supply. The redeemer UniswapAction = Create
+' LiquidityPool | Close | Swap | Remove | Add (Types.hs:126-133)
+' selects the action; dispatch pairs datum and redeemer (:297-302)
+' and every unmatched combination falls through to False (:303).
+' The validator is parameterized by the factory config -- usCoin,
+' the "Uniswap coin" (Types.hs:104-110) -- and by the pool-state
+' coin c, the pool NFT (Coin PoolState, Types.hs:49-51).
+'
+' Policy per action. Create (validateCreate :86-136) requires the
+' Uniswap coin at unity on the spent input (:105), a new pair of
+' distinct coins (:111-112), exactly one pool output carrying the
+' minted pool NFT (:113, :123-126), an initial LP mint of
+' ceil(sqrt(a*b)) (calculateInitialLiquidity, Pool.hs:19-28; Eq. 13
+' of the Uniswap v2 paper), positive amounts of both coins
+' (:115-116), re-locks the factory datum with the new pool appended
+' (:106-110) and funds the pool output with both coins plus the NFT
+' (:117-121). Swap (validateSwap :42-84) keeps the pool NFT at unity
+' on the input and the continuing output (:48-49), applies the
+' 0.3%-fee constant-product inequality (checkSwap, Pool.hs:64-90;
+' Eq. 11 of the whitepaper; fee numerator 3, denominator 1000) and
+' forbids any mint under the pool NFT's own symbol (:50, :78-84).
+' Close is datum-selected: on the Factory (validateCloseFactory
+' :138-172) the pool NFT and the pool's whole recorded LP supply are
+' burnt exactly (:143) and the factory datum re-locks without the
+' pool (:144-150); on the Pool (validateClosePool :174-185) the
+' Uniswap coin must appear at unity among the spent inputs
+' (:182-185). Remove (validateRemove :187-231) forbids zero and
+' over-removal (:191-192), keeps the pool NFT on both sides
+' (:193, :195), re-locks the same pool (:194), burns exactly the
+' withdrawn LP amount (:196) and pays out the pro-rata share
+' (calculateRemoval, Pool.hs:50-62; g x = x - x*diff/liquidity)
+' with positive proceeds (:197-198). Add (validateAdd :233-280)
+' keeps the pool NFT (:237), re-locks the same pair (:238), and
+' mints exactly the growth-implied LP amount
+' (calculateAdditionalLiquidity, Pool.hs:30-48) (:239-242). The LP
+' token name is derived from the pool's coin pair by sha2_256 over
+' the ordered, individually hashed asset-class components (lpTicker,
+' Pool.hs:92-108); pool datums travel by hash and are re-resolved
+' through findPoolDatum (:282-288).
+'
+' The module's second script is the liquidity minting policy
+' validateLiquidityMinting (:305-318): under its own currency symbol
+' it allows a mint of the LP token named tn only when the
+' transaction's inputs include exactly one or exactly two UTxOs
+' carrying either the Uniswap coin or that same LP coin (:308-314),
+' and fails with "pool state minting without Uniswap input"
+' otherwise (:315). Only SPENDING is sanctioned on this surface
+' (ABA-20), so the artifact is built as spending and the minting
+' policy is a recorded capability gap, not a rewrite (CU-150/CU-142
+' same-repo precedent): it is neither rendered nor replaced by a
+' spending look-alike.
+'
+' The datum is not decoded. UniswapDatum is a two-constructor sum
+' whose Factory arm carries a list of pools; no schema module for it
+' resolves at this base (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no stand-in module is carried),
+' so a stand-in record cannot carry the Factory/Pool
+' discrimination (CU-141/CU-142/CU-146 same-repo precedent), and
+' since every leg below is an unshipped REJECT record (record only)
+' nothing reads the datum as a typed record either. The file therefore
+' has no USES and no DIM for this datum (nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas),
+' and the source's datum-side dispatch -- which rejects
+' mismatched datum/redeemer pairs at :303 -- is structurally
+' invisible here; on those pairs both renderings reject, and the
+' one class beyond the source's decode (a
+' datum that is not a UniswapDatum) stays refused because every leg
+' rejects anyway; no artifact ships.
+'
+' The parameters -- the factory's usCoin, the pool-state coin c, and
+' the minting policy's token name tn -- relocate by default into the
+' decoded datum (ABA-24(3)), but there is no datum position here
+' (no DIM above for this datum; only nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas), every consumer is an inexpressible leg, and no
+' constant-literal spelling exists to hold them (ABA-16, FAM-2), so
+' nothing relocates (CU-145/CU-150/CU-152 precedent).
+'
+' Leg postures (ABA-22; intended record). Every action leg below is an
+' unconditional REJECT (rung b): accepting any of them on redeemer
+' selection alone would authorize exactly the unverified mint, burn,
+' and reserve-moving transitions the source exists to police. Their gates need transaction input,
+' output, and mint-value access (ABA-08; value predicates are
+' pre-lock, ABA-20), asset-class equality and membership over the
+' factory registry (:111-112), integer arithmetic including the
+' square-root and ratio rounds of Pool.hs (:23, :38, :62), and
+' tx-constraint checks binding the continuing outputs' values and
+' datums (:106-110, :117-121, :144-149); none is exposed on the
+' locked surface. The mint-symbol scan of :78-84 and the input filter of :308-311 need a general traversal that refuses
+' (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas but cannot carry these filters), and crypto
+' hashing for lpTicker (Pool.hs:92-108) exceeds the sha2 pin that spells (probe ABA-20-sha2-ok.abas).
+'
+' No signer or time constraint exists anywhere in OnChain.hs, so
+' none is added -- a fabricated Ctx.Signers or Ctx.ValidityStart
+' gate would strengthen the policy (CU-142/CU-146 precedent).
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source accepts Create, Swap, Add, Remove
+' and both Close forms when their respective mint, value,
+' datum-continuity, and arithmetic conditions hold, and rejects
+' everything else.
+
+CONTRACT FamilyPlutusAppsUniswap
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (UniswapAction, Types.hs 126-133: Create = Constr 0, Close =
+' Constr 1, Swap = Constr 2, Remove = Constr 3, Add = Constr 4).
+' Arm bodies unchanged.
+TYPE Create AS CONSTR 0 ()
+TYPE Close AS CONSTR 1 ()
+TYPE Swap AS CONSTR 2 ()
+TYPE Remove AS CONSTR 3 ()
+TYPE Add AS CONSTR 4 ()
+
+VALIDATOR Uniswap
+    SPENDING CONTEXT Ctx
+    DIM PoolMint AS Integer = Ctx.Mint
+
+    SELECT CASE REDEEMER
+        CASE Create
+            ' The Factory-datum leg (validateCreate :86-136); the
+            ' pool pair it names is a redeemer payload, not bindable
+            ' here (ABA-20). Its conditions need value, mint,
+            ' output-datum, and sqrt machinery this surface lacks beyond the Int arithmetic that spells per probe ABA-20-let-arith.abas
+            ' (see the provenance notes); the REJECT below stands rather
+            ' than authorize an unverified pool creation (intended).
+            REJECT "pool creation cannot be verified"
+        CASE Swap
+            ' The Pool-datum leg (validateSwap :42-84); the fee'd
+            ' constant-product check, the pool-NFT continuity on both
+            ' sides, and the no-mint scan are unspellable here; the REJECT
+            ' below stands rather than settle an unverified swap (intended).
+            REJECT "swap cannot be verified"
+        CASE Close
+            ' Shared by two datum-selected source legs:
+            ' validateCloseFactory (:138-172) and validateClosePool
+            ' (:174-185); the factory leg burns the pool NFT and LP
+            ' supply exactly, the pool leg needs the Uniswap coin
+            ' among spent inputs; both need value/mint machinery this
+            ' surface lacks, so the REJECT below stands rather than (probe ABA-08-ctx-inputs.abas)
+            ' authorize an unverified shutdown (intended record).
+            REJECT "close cannot be verified"
+        CASE Remove
+            ' The Pool-datum leg (validateRemove :187-231); the
+            ' pro-rata payout and the exact LP burn are unspellable;
+            ' the REJECT below stands rather than authorize an
+            ' unverified withdrawal (intended record).
+            REJECT "liquidity removal cannot be verified"
+        CASE Add
+            ' The Pool-datum leg (validateAdd :233-280); the
+            ' growth-implied LP mint is unspellable; the REJECT below
+            ' stands rather than mint against an unverified deposit
+            ' (intended record).
+            REJECT "liquidity addition cannot be verified"
+        CASE ELSE
+            ' UniswapAction's constructor list ends here
+            ' (Types.hs:126-133); this covers the redeemer-shape
+            ' class the typed decode rejects, mirroring the source's
+            ' False fall-through for unmatched pairs (:303).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

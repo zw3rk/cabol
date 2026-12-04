@@ -1,0 +1,17 @@
+fc61a5e29985d58d61595244c815c47712d59abe5ca3152381c61adfe520c4b7  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard
+05f885b6f0349c59fa0e4e69d7bf06aee6545a84019aa15fc824e7ab13ca2205  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/SOURCE.md
+f1f7cad39cb62a17da1039b59c59fafe74b13e87ed5aa5fbec4c75bafe121012  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/LIMITATIONS.md
+1e06531a468381a432b12b10435145f88f1931d5f96a5a378d01ff2e6650df94  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/VERIFICATION.md
+2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208  examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+56d9a6f09fb90762f6719d56bd4fccdc09b46ac2889b91eea3722c044fd95595  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+3025d77084c0d3c8e936692d0dc25820b9e1fa24579c2cbc4ce86a1b1955272d  lode/language-family/corpus-translation-2026-09-17/STYLE-GUIDE.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+f9167bc4c00f4943c7f005ddbb2f58c045965acb0f574d353f116e0add5e64c7  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+ac638cc524bc74823a931f9ae48efa800125d104df9b70ea4f71cf9175c2dff5  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+d3c25b2a652d85ad0cb9ca07bd80977accbb99dd36b1143601b500715ef78ff6  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+14fea1744a7d7d713e6c0b187dbe55c39ef7b803c7a72b02d4f9f4c42df98999  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/nft/contracts/nft.hl
+e523e8266b36d02954b3b4b1d0a83f78b1229da9c38f87e7b92c6b7038da9e5f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Hyperion-BT/helios-book/234a50e8d6d9/src/lang/builtins/value.md

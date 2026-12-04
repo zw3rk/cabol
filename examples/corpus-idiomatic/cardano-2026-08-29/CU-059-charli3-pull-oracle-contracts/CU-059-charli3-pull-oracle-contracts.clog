@@ -1,0 +1,326 @@
+% unit-id: CU-059-charli3-pull-oracle-contracts
+% corpus-row: CC-0059
+% source-repo: https://github.com/Charli3-Official/charli3-pull-oracle-contracts
+% source-commit: b5e1ecdefc6e3aae324d59898884bcab7d6e0335
+% source-path: validators/oracle.ak
+% source-sha256: 4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470
+% license: AGPL-3.0-only
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0059-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Charli3 pull oracle (source validators/oracle.ak, repo license AGPL-3):
+% the whole pinned file is the unit - two validators, in source order.
+% oracle_nfts (oracle.ak:51-207) is a minting policy parameterized by
+% nfts_config: NftsConfiguration (oracle.ak:51; datum.ak:66-73 - utxo_ref
+% OutputReference, oracle_conf OracleConfiguration, oracle_script_hash
+% ScriptHash), one-time mint policy for the CoreSettings and
+% RewardAccount tokens and scaling policy for RewardTransport and
+% AggState (oracle.ak:1-3), with Aiken's mint handler and else fail
+% @"E1" (204-207). oracle_manager (209-541) is a spending validator
+% parameterized by oracle_conf: OracleConfiguration (209; datum.ak:81-90
+% - platform_auth_nft PolicyId, pause_period_length and
+% reward_dismissing_period_length PosixTimeDiff, fee_token
+% Option<Asset>), with Aiken's spend handler and else fail @"E2"
+% (538-541). purpose records the two script purposes the file runs;
+% neither render besides spending is spelled below.
+%
+% Redeemer shapes (redeemer.ak, sibling module cited for facts only).
+% MintingRedeemer = MintToken | ScaleToken | BurnToken (7-11), tag-only,
+% constructor ids 0/1/2 in declaration order (Aiken assigns constructor
+% ids in declaration order - the CU-089 record). OracleRedeemer =
+% OdvAggregate(AggregateMessage) | OdvAggregateMsg | RedeemRewards{
+% collector: RewardRedeemer, corresponding_out_ix: Int } |
+% ManageSettings(SettingsRedeemer) | ScaleDown | DismissRewards (35-42),
+% ids 0-5, of which OdvAggregate, RedeemRewards and ManageSettings carry
+% payloads. Nested payload enums: SettingsRedeemer = UpdateSettings |
+% AddNodes | DelNodes | PauseOracle | ResumeOracle | RemoveOracle
+% (26-33, ids 0-5) and RewardRedeemer = NodeCollect | PlatformCollect
+% (46-49, ids 0/1).
+%
+% Datum contracts (datum.ak, sibling module cited for facts only).
+% OracleDatum = AggState(PriceData) | OracleSettings(OracleSettingsDatum)
+% | RewardAccount(RewardAccountDatum) (55-59, ids 0/1/2). PriceData =
+% SharedData | ExtendedData | GenericData{price_map: Pairs<Int,Int>}
+% (23-27; create_price_data pairs 0=price 1=time_creation
+% 2=time_expiration, 36-44). RewardAccountDatum{nodes_to_rewards:
+% Pairs<FeedVkh,Int>, last_update_time: PosixTime} (126-133).
+% OracleSettingsDatum (98-123) carries nodes: List<FeedVkh>,
+% required_node_signatures_count, fee_info, aggregation_liveness_period,
+% time_uncertainty_aggregation, time_uncertainty_platform,
+% iqr_fence_multiplier, median_divergency_factor,
+% utxo_size_safety_buffer, pause_period_started_at: Option<PosixTime>
+% (is_oracle_paused = is_some of that field, 152-154). Module constants
+% (aiken.toml [config.default], the `use config` module oracle.ak:16):
+% core_settings_token_name "C3CS", reward_account_token_name "C3RA",
+% aggstate_token_name "C3AS", iqr_applicability_threshold 4.
+%
+% oracle_nfts leg census, in source order. MintToken (65-107): exactly
+% 1 core-settings token minted (66-67); positive reward-account and
+% aggstate mint deltas (68-71, 84-86); the pinned utxo_ref must appear
+% among the transaction inputs (72-76); exactly one output to the oracle
+% script carrying the core NFT with an OracleSettings datum that passes
+% validate_settings_form (77-82, 105); reward-account/aggstate outputs
+% empty, counted by delta and the settings' utxo_size_safety_buffer
+% (87-99); platform authentication by NFT presence across inputs and
+% outputs (100-104). ScaleToken (108-188): core token not minted (109);
+% for each transport family independently (111, 150, absence allowed at
+% 146-148, 184-186; both families required, 187) - a positive delta
+% reads the core settings datum from REFERENCE inputs (115-120, 154-159)
+% and requires platform auth, an unpaused oracle (127, 166) and empty
+% counted outputs (128-134, 167-172); a negative delta is a burn arm
+% that requires an oracle_manager input spending a ScaleDown redeemer
+% with the matching NFT (spends_protocol_nft_inputs, 137-144, 175-182).
+% BurnToken (189-200): exactly -1 core token (190-191) and an
+% oracle_manager input spending ManageSettings(RemoveOracle) with the
+% core NFT (193-199).
+%
+% oracle_manager leg census, in source order. Shared prologue (216-248):
+% own datum required (216); own hash from the own input's script payment
+% credential (228-230); token name by datum variant (234-239); own NFT
+% policy id recovered from the spent value by that token name
+% (find_own_protocol_policy_id, protocol_token.ak:11-28). Leg
+% (OdvAggregateMsg, AggState) (252-265): exactly one aggstate output to
+% own hash (253-254); one reward-account utxo spent for the aggregation
+% (256-261); the aggstate expired against the validity range (262;
+% checks.ak:349-361 - price_map key 2 with the whole range entirely
+% after it); strict value conservation (263). Leg
+% (OdvAggregate(message), RewardAccount) (266-353): core settings datum
+% from reference inputs (267-268); account output with the fee-token
+% allowance (270-276); the message validated and counted
+% (validate_message_and_count_nodes, 278; checks.ak:557-583 - strictly
+% ascending FeedVkh order); consensus median of the node feeds
+% (279-282; consensus.ak:10); the output AggState datum must carry
+% price=median, creation=current time, expiration=creation+liveness
+% (284-305; get_current_time, time.ak:11-25 - both validity bounds
+% finite, range size <= time_uncertainty_aggregation, midpoint); oracle
+% unpaused (316); fee-token net change >= minimum fee for the feed
+% count (317-321); node multisig (322-328; multisig.ak:4-85 - each
+% message feed vkh both a tx signatory and an unconsumed entry of the
+% datum node list, count >= required_node_signatures_count); utxo size
+% buffer (329-332); reward distribution under IQR fences and the median
+% divergency factor (333-343; checks.ak:475-542, consensus.ak:63-96);
+% the aggstate input spent with OdvAggregateMsg (344-350); datum
+% equalities (351). Leg (RedeemRewards{collector, corresponding_out_ix},
+% RewardAccount) (355-397): in-to-out account mapping over inputs,
+% outputs and redeemers (362-371); the output at the carried index
+% (373); PlatformCollect: platform reward check plus NFT auth
+% (376-383); NodeCollect: the node found by signature among the tx
+% signatories (384-395; find_node_by_signature, checks.ak:634-642). Leg
+% (ManageSettings(action), OracleSettings) (399-473): RemoveOracle
+% (401-418) - platform auth, no own-NFT outputs, and the validity range
+% entirely after pause_period_started_at + oracle_conf.
+% pause_period_length (402-412; interval.is_entirely_after); every
+% other action (419-472) - core output datum and value (420-421),
+% platform auth, value conservation; UpdateSettings settings sanity
+% (426-434), AddNodes/DelNodes node-list updates (435-444), PauseOracle
+% strict conservation + settings unchanged + was unpaused + pause start
+% = current time (445-459), ResumeOracle strict conservation + settings
+% unchanged + was paused + becomes unpaused (460-469), others fail
+% (470). Leg (ScaleDown, RewardAccount) (476-496): platform auth, no
+% own-NFT outputs, and rewards empty or the dismissal period elapsed
+% (480-489; validate_dismissing_period, checks.ak:826-837). Leg
+% (ScaleDown, AggState) (497-501): platform auth, no own-NFT outputs,
+% aggstate expired. Leg (DismissRewards, RewardAccount) (503-532): core
+% datum from reference inputs (507-508); dismissed input accounts
+% counted (510-516; checks.ak:235-260); outputs empty counted by the
+% total (517-524); platform auth; dismissal period elapsed (525-531).
+% Unmatched (redeemer, datum) pairs fail @"E3" (534).
+%
+% Locked-surface expressibility (CLG-15) - no conjunct of any leg is
+% expressible. 1. Purpose - the locked head schema attests only
+% spending_script (fixture family_vesting_claim.clog:14; CLG-03); no
+% minting purpose constructor is attested in any canonical .clog (the
+% CU-201/CU-084/CU-055/CU-056/CU-085/CU-159 recorded dispositions), and
+% the purpose is never silently swapped, which would invert the gate:
+% oracle_nfts' whole policy is a recorded gap. 2. The mint field
+% (oracle.ak:53, 56-71, 109, 111, 113, 150, 151, 190-191) - TxInfo's
+% mint is unexposed (the CU-084/CU-104/CU-108/CU-113/CU-110 leg-3
+% dispositions). 3. Input enumeration and find-by-output-reference
+% (72-76) and every redeemers-list scan (spends_protocol_nft_inputs,
+% spends_one_script_utxo_with_nft,
+% spends_one_account_utxo_for_aggregation, count_dismissed_reward_
+% accounts; oracle.ak:137-144, 175-182, 193-199, 256-261, 344-350,
+% 362-371, 510-516; checks.ak:32-95, 235-260) - no attested relation
+% reads inputs or redeemers. 4. Output enumeration with datum+value
+% (find_out_datum_and_value* and list.at, oracle.ak:77-82, 253-254,
+% 270-276, 373, 420-421; checks.ak:144-192) and reference-input datum
+% reads (find_referenced_datum, oracle.ak:115-120, 154-159, 267-268,
+% 507-508; checks.ak:193-211) - unattested (the CU-117 recorded gap);
+% the locked head binds only the spent datum. 5. Value algebra and
+% value-carried identity - auth_by_nft's token-dict equality and
+% address round-trip (nft_based_auth.ak:7-34), conserves_utxo_value and
+% conserves_utxo_value_strict (checks.ak:447-463), fee net change and
+% minimum fee (checks.ak:405-446), utxo_size_safety_buffer (464-474),
+% does_not_produce_own_nft_outputs (334-348), and policy-id/token-name
+% identity (protocol_token.ak:11-28, 85-115) - unattested (the
+% CU-050/CU-026/CU-103/CU-110 records); addresses, token names and own
+% hash (oracle.ak:228-230) are unexposed as values. 6. Redeemer
+% payloads - no redeemer-pattern clause head exists (CLG-15 row; the
+% locked fixture ignores the redeemer), so OdvAggregate's message,
+% RedeemRewards' collector/out_ix and ManageSettings' action are
+% unreachable; the tag facts below record constructor ids only. 7.
+% Map/pairs iteration and arithmetic over data-carried collections -
+% AggregateMessage, nodes_to_rewards and price_map walks, the median,
+% IQR fences, reward distribution and node-list updates (checks.ak:
+% 475-583, 585-633, 644-825; consensus.ak:10-96) - no iteration
+% construct (CLG-15). 8. Node multisig (multisig.ak:4-85) - each feed
+% vkh must be both a tx signatory and an unconsumed entry of the core
+% datum's node list with the distinct count >= the required number;
+% the node list and required count live in a reference-input datum
+% (leg 4) and the feeds in the redeemer payload (leg 6), so even
+% tx_signer/2 (CLG-06) cannot reach them - no signer leg is
+% expressible, and no traversal_bound is declared for enumerations
+% that do not exist (unused bounds are located errors, LD-D2, CLG-13).
+% 9. Time fences (CLG-16) - get_current_time needs both validity bounds
+% finite, a size cap and midpoint arithmetic (time.ak:11-25); no form
+% reads both bounds or does arithmetic, and inventing a clock read is
+% forbidden (CLG-07). is_aggstate_expired, validate_dismissing_period
+% and RemoveOracle's is_time_to_be_removed need the whole validity
+% range entirely after a datum-borne instant (checks.ak:349-361,
+% 826-837; oracle.ak:402-412); unlike CU-117's [d,+inf) reduction to
+% F >= d, full-range containment needs the unexposed upper bound - no
+% helper-boundary mapping lands on the surface, tx_validity_start/2 is
+% never called, and the strict-vs-inclusive readings are recorded
+% here, not spelled. 10. NodeCollect's signer find (checks.ak:634-642)
+% and PlatformCollect's auth ride on legs 3-5.
+%
+% The only attested shape any component could carry is the
+% spending_script head gate (fixture:14) - and a shell clause over the
+% gate plus a bound OracleDatum variant alone would accept EVERY
+% well-formed spending context carrying that datum shape, including
+% every context the source's guarded legs reject. That shell is refused
+% exactly as CU-103 (:90-95), CU-110 (:78-83) and CU-159 refused
+% theirs: the purpose gate and context shape alone are not a policy.
+% The datum shapes themselves are additionally unspellable without a
+% resolvable product datum module (CLG-15 last row). No leg is
+% expressible, so there is no expressible subset beyond the entry
+% declaration.
+%
+% Posture (CLG-17, whole-row rung (b)): reject-all with the tag-fact
+% ladder - export_validator declares the entry, the facts carry the two
+% APPLIED redeemers' constructor ids in source declaration order
+% (MintingRedeemer MintToken=0/ScaleToken=1/BurnToken=2,
+% redeemer.ak:7-11; OracleRedeemer OdvAggregate=0/OdvAggregateMsg=1/
+% RedeemRewards=2/ManageSettings=3/ScaleDown=4/DismissRewards=5,
+% redeemer.ak:35-42), and NO clause satisfies the entry, so no
+% admissible context matches and every context rejects (a solution
+% accepts, no solution rejects, LD-D1; the CU-017/CU-103/CU-110/CU-159
+% whole-policy precedent). For OracleRedeemer the facts record only the
+% constructor-index surface: OdvAggregate, RedeemRewards and
+% ManageSettings carry payloads this surface cannot read (leg 6), so a
+% tag does not capture the whole redeemer - disclosed here, never
+% silent (the CU-110 facts-carry-the-action-vocabulary rule). The
+% nested SettingsRedeemer (0-5) and RewardRedeemer (0/1) ids are
+% recorded in this header only: they are payload vocabulary, never an
+% applied redeemer (the CU-159 applied-redeemer census rule). Rung (c)
+% documented fail-open is reserved for no-op-ish source accepts, which
+% neither validator is - the mint policy gates oracle bootstrap,
+% scaling and removal; the spending validator gates aggregation
+% authenticity, fees, reward distribution and the settings lifecycle.
+% Net acceptance relation (CLG-17): strictly STRONGER than the source -
+% every context rejects where the source conditionally accepts (a gated
+% oracle bootstrap mint, a scaling mint or burn, a burn-on-remove, an
+% ODV aggregation under node multisig, fee, liveness and
+% reward-distribution gates, node/platform reward collection, settings
+% update/add/del/pause/resume/remove, transport scale-down and reward
+% dismissal), and nothing is accepted where the source rejects.
+% Fail-closed is the faithful posture; this artifact must not be
+% deployed in the source's place.
+%
+% Parameters (CLG-19.3): oracle_nfts' nfts_config: NftsConfiguration
+% (datum.ak:66-73) and oracle_manager's oracle_conf: OracleConfiguration
+% (datum.ak:81-90) are deployment-applied with no locked construct and
+% every consuming leg a recorded gap: recorded, not relocated, and no
+% hex literal is fabricated (CLG-10; the CU-055/CU-060 parameter
+% disposition). The config constants "C3CS"/"C3RA"/"C3AS" and
+% iqr_applicability_threshold = 4 (aiken.toml [config.default]) are
+% recorded in this header and in no fact (the CU-110 fee_den pattern).
+%
+% Skeleton notes (CLG-02): one module, the schema module import only;
+% no datum module because no clause references a datum shape (the
+% CU-104/CU-113/CU-110/CU-159 skeleton precedent) - the OracleDatum,
+% PriceData, OracleSettingsDatum and RewardAccountDatum contracts are
+% recorded in this header. No traversal_bound because no clause
+% enumerates signatories (leg 8; LD-D2, CLG-13). The LD-D3
+% predicate/argument/determinism declarations carry the tag facts (the
+% CU-017 pattern); they are authority-sanctioned supplemental forms,
+% not fixture-attested (CLG-12). The aiken/*, cardano/*, ext/*,
+% services/*, core/* and config imports are library plumbing or
+% sibling modules cited for facts only, off-surface per the CU-055
+% sibling-citation practice (A7; the CU-060 note); the oracle.test.*
+% files are test scaffolding, not translated.
+%
+% Verification: source sha256 recomputed this session with
+% shasum - a 256 and matches the pinned value above. Locked-form
+% artifact: accepted-pending-route per A6 (the locked fixture itself
+% fails today's check route; HARNESS.md baseline 2026-09-22; the
+% controller verifies the route; this lane ran no builds, parsers, or
+% compilers).
+
+:- module(cu059_charli3_pull_oracle_contracts, [oracle_validator/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(oracle_validator/1).
+
+% MintingRedeemer tag-fact ladder (CLG-17 reject-all form; LD-D3
+% declarations in the CU-017 pattern). Tag-only constructors in source
+% declaration order (redeemer.ak:7-11). Nothing selects them: no
+% selected_* relation is defined and no entry clause exists.
+:- predicate(mint_token_tag/1).
+:- argument(mint_token_tag/1, 1, integer, in).
+:- determinism(mint_token_tag/1, semidet).
+:- predicate(scale_token_tag/1).
+:- argument(scale_token_tag/1, 1, integer, in).
+:- determinism(scale_token_tag/1, semidet).
+:- predicate(burn_token_tag/1).
+:- argument(burn_token_tag/1, 1, integer, in).
+:- determinism(burn_token_tag/1, semidet).
+
+% OracleRedeemer tag-fact ladder (CLG-17 reject-all form). Constructor
+% ids in source declaration order (redeemer.ak:35-42); OdvAggregate
+% (0), RedeemRewards (2) and ManageSettings (3) carry payloads this
+% surface cannot read - the facts record the constructor-index surface
+% only (see header, leg 6).
+:- predicate(odv_aggregate_tag/1).
+:- argument(odv_aggregate_tag/1, 1, integer, in).
+:- determinism(odv_aggregate_tag/1, semidet).
+:- predicate(odv_aggregate_msg_tag/1).
+:- argument(odv_aggregate_msg_tag/1, 1, integer, in).
+:- determinism(odv_aggregate_msg_tag/1, semidet).
+:- predicate(redeem_rewards_tag/1).
+:- argument(redeem_rewards_tag/1, 1, integer, in).
+:- determinism(redeem_rewards_tag/1, semidet).
+:- predicate(manage_settings_tag/1).
+:- argument(manage_settings_tag/1, 1, integer, in).
+:- determinism(manage_settings_tag/1, semidet).
+:- predicate(scale_down_tag/1).
+:- argument(scale_down_tag/1, 1, integer, in).
+:- determinism(scale_down_tag/1, semidet).
+:- predicate(dismiss_rewards_tag/1).
+:- argument(dismiss_rewards_tag/1, 1, integer, in).
+:- determinism(dismiss_rewards_tag/1, semidet).
+
+mint_token_tag(0).
+scale_token_tag(1).
+burn_token_tag(2).
+
+odv_aggregate_tag(0).
+odv_aggregate_msg_tag(1).
+redeem_rewards_tag(2).
+manage_settings_tag(3).
+scale_down_tag(4).
+dismiss_rewards_tag(5).
+
+% Reject-all posture (see header): oracle_validator/1 is intentionally
+% given no clause - the exported entry has no solution in any context,
+% and no solution rejects (LD-D1). Nothing is invented to close the
+% gapped legs (CLG-15): the minting purpose itself, the mint-field
+% reads, the input/output/reference-input and redeemers scans, the
+% value algebra and NFT authentication, the redeemer-payload reads,
+% the node multisig over datum-carried node lists, the median/IQR
+% consensus arithmetic, the map iterations, and every datum-borne
+% time fence are recorded capability gaps, never silent drops (A2).

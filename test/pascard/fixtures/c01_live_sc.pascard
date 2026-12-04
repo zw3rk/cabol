@@ -1,0 +1,9 @@
+# PASC-3 live SC: residual checks on with_sc_fixture flat params.
+# Compile path: Parse → with_sc_fixture → compile/eval (not bare CLI).
+program C01LiveSc
+params ctx
+purpose spending
+require-eq redeemer_tag 0
+require-lt 500 deadline_ms
+require-le lovelace_need lovelace_have
+accept

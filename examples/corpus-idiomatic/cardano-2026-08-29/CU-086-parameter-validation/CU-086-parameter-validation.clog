@@ -1,0 +1,94 @@
+% unit-id: CU-086-parameter-validation
+% corpus-row: CC-0086
+% source-repo: Anastasia-Labs/aiken-design-patterns
+% source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+% source-path: lib/aiken-design-patterns/parameter-validation.ak
+% source-sha256: 5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-086-cardalog
+% reviewer: queued
+%
+% Parameter validation (source parameter-validation.ak): a design-pattern
+% LIBRARY, not a validator. It couples a dependent script with instances of
+% a parameterized script (source lines 1-33): in the source's own example
+% a minting script gates its token destinations to instances of a spending
+% script parameterized by users' wallets (lines 4-6). Two function
+% families: the apply_* family (lines 38-168) builds an instance preimage
+% from the version byte (1, 2, or 3), the instance prefix, the
+% blake2b_224 digests of the supplied parameters, the 28-byte CBOR
+% parameter headers, and the #"0001" postfix, and returns its blake2b_224
+% digest as the instance ScriptHash, for the dependent validator to check
+% destinations against; the wrapper* family (lines 170-299) is the
+% parameterized script's own gate (lines 176-178): destruct the outer
+% redeemer record (ParameterizedRedeemer/2/3, Parameter/2/3), expect
+% blake2b_224(parameter_serialiser(param)) == hashed_parameter, then call
+% the validator_function callback over the resolved parameter(s) and the
+% custom redeemer.
+%
+% purpose is minting+spending because the pattern couples both endpoints
+% (dependent minting script, parameterized spending script in the source's
+% example, lines 4-6); the exported entry below carries the wrapper half,
+% the parameterized (spending) script's documented gate. No minting_script
+% head constructor is attested on the locked surface, mirroring CU-005's
+% and CU-084's recorded disposition for the dependent (minting) side.
+%
+% Locked-surface expressibility: every body construct of both families is
+% gapped. blake2b_224 hashing has no attested relation (sha256_eq/2 is
+% pre-lock FC06 surface, sha256, and would be an algorithm swap — never
+% taken); bytearray construction (concat, integer_to_bytearray) has no
+% bytearray surface; the parameter_serialiser and validator_function
+% callbacks have no Horn spelling (higher-order; call/1 excluded,
+% CLG-15); and the redeemer payload binding
+% ParameterizedRedeemer{param, redeemer} has no attested head pattern
+% (redeemer-pattern heads unattested, CLG-15; only tag dispatch over
+% pre-lock relations exists, CLG-09). Every body construct of both
+% families is therefore gapped, so the wrapper shell is DROPPED r32 (was
+% the expressible subset: the spending-purpose boundary head). The r31
+% subset clause accepted every well-formed spending-purpose context —
+% strictly WEAKER than the source wrapper gate, which additionally
+% required the resolved-parameter hash equality and the callback verdict,
+% while the apply half's instance-hash construction was not rendered at
+% all (5 over-accept rows: every spending row the library defines no
+% verdict for). The dropped shell is a recorded capability gap (CLG-15),
+% never a silent drop. Net acceptance relation against the source
+% (CLG-17): the source is a design-pattern LIBRARY with no validator
+% subject and accepts nothing on any purpose; the clauseless entry
+% rejects every context, so the artifact matches exactly and no honored
+% accept exists by source semantics.
+%
+% Parameters: hashed_parameter (the baked-in script parameter hash),
+% parameter_serialiser, validator_function, and the apply_* version byte
+% are source parameters with no locked construct and, in this unit, no
+% expressible call site at all (they feed only gapped checks), so none is
+% relocated to a datum (the CLG-19.3 default applies where a call site
+% exists) and no constant is fabricated (CLG-10); all are recorded
+% parameters of this unit, exactly as CU-084 recorded mint_script_hash and
+% mint_validator.
+%
+% Skeleton notes (CLG-02): no datum module is imported because the library
+% is datum-agnostic — _Datum is a named ignore at the option position and
+% matches both just(...) and nothing while its enclosing schema still
+% checks the position completely (LD-D1, CLG-04, CLG-05); no
+% traversal_bound is declared because no clause enumerates signatories,
+% and unused bounds are located errors (LD-D2, CLG-13). The multi-argument
+% source functions map onto the one ground context argument of
+% export_validator/1 (LD-D1); the arity change is nominal, not semantic.
+% Locked-form artifact: accepted-pending-route per A6 (the locked fixture
+% itself fails today's check route; HARNESS.md baseline 2026-09-22).
+
+:- module(cu086_parameter_validation, [wrapper/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(wrapper/1).
+
+% No clause is given for wrapper/1 (CLG-17(b) reject-all): every body
+% construct of both the apply_* and wrapper* families is inexpressible
+% (paragraph above), and an unconstrained spending clause accepts spends
+% the source never accepts — the source is a library with no validator
+% subject. With zero clauses the entry has no solution for any context,
+% so every spend rejects fail-closed (LD-D1: no solution rejects).
+% Non-spending purposes reject in both source and artifact.

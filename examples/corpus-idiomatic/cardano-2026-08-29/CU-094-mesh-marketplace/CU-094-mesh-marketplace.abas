@@ -1,0 +1,131 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum carries an Address field (no Address spelling; probe ABA-03-address-field.abas).
+' unit-id: CU-094-mesh-marketplace
+' corpus-row: CC-0094
+' source-repo: MeshJS/mesh
+' source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+' source-path: packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak
+' source-sha256: b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-094-adabasic
+' reviewer: queued
+
+' MeshJS mesh marketplace listing validator (validators/marketplace.ak
+' under packages/mesh-contract/src/marketplace/aiken-workspace-v2,
+' validator marketplace, spend purpose; its helpers come from the vodka
+' workspace modules imported at the same commit). One fixed-price
+' listing UTxO: the datum carries the seller address, the lovelace
+' price, and the sale token's policy id and name (the source never
+' reads policy/tokenName on-chain; they identify the asset). Buy routes
+' the payment; Close lets the seller reclaim the listing UTxO.
+
+' The source Buy arm owes (marketplace.ak:32-52): exactly one script
+' input at the script's own address (find_input plus inputs_at
+' single-match, :33-39); value paid to the seller at least price plus
+' the spent UTxO's own lovelace (get_all_value_to then value_geq over
+' from_lovelace, :41-45); and value paid to the validator's owner
+' parameter at least the fee, price * fee_percentage_basis_point
+' / 10000 (:46-50), all conjoined at :51. The source Close arm
+' (:53-56) extracts the payment key hash from the seller address
+' (address_pub_key, :54) and requires that key among the transaction
+' signatories (key_signed, :55).
+
+' Buy owes per-output decomposition beyond the pins that spell (asset at-least predicates per probe ABA-20-value-predicate.abas; bounded
+' output scans that spell per probe ABA-13-foreach-ok.abas): general input/output enumeration, address lookup, and exact-amount pins refuse
+' (probes ABA-13-foreach.abas, ABA-03-address-field.abas; CU-047 gap family).
+' Asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
+' (probe ABA-20-value-predicate.abas), bounded
+' output scans (probe ABA-13-foreach-ok.abas) and Int arithmetic incl. MOD
+' (probes ABA-20-let-arith.abas, ABA-20-int-mod.abas) exist, but the
+' asset-name/address decomposition and quantity pins do not (the CU-047
+' gap family). An unverified buy
+' must not accept (it could pay no seller), so Buy fails closed: one
+' REJECT arm (disclosed gap, value legs inexpressible beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas).
+'
+' Close was restored in r24 (RECORDED GAP FIX): the mined datum
+' narrowed the Address-typed seller to a PaymentKeyHash in a relocated
+' MarketplaceDatumV1 seller field, with a signer check before ACCEPT.
+' That relocation is WITHDRAWN (r27/r30, see the net-relation note below
+' and LIMITATIONS): an address is not a key hash, the relocated decode
+' rejected the source shape, and the file refuses at :98:13 ([ABAS-E2201]
+' unknown type "Address") with no artifact shipped, so the Close text
+' below is an unreached policy attempt, not an accept set.
+
+' The validator parameters owner (Address) and fee_percentage_basis_point
+' (Int) are pinned at script-hash time (marketplace.ak:23). The mined
+' MarketplaceDatumV1 schema is kept for the datum census only (no DIM
+' resolves through it, :66-67); the r27 relocation that moved them first
+' (owner PaymentKeyHash, fee Int, then seller, price, policy, tokenName)
+' is withdrawn -- an address is not a key hash (LIM:9). Neither arm reads
+' the validator parameters (Buy fails closed; Close checks only the
+' seller). Key selection for Close
+' moves from the source's embedded datum Address to the relocated
+' datum key hash; the source's stake-carrying and script seller
+' addresses are unrepresentable (seller is narrowed Address ->
+' PaymentKeyHash).
+
+' Schema note: USES MarketplaceDatumV1 is kept for the datum census
+' (named for the source datum); no DIM resolves through it since the
+' deficit is the source datum shape itself: Constr 0 [seller Address,
+' price, policy, tokenName] (marketplace.ak:9-16). The surface has no Address spelling (probe ABA-03-address-field.abas);
+' the source-declared record below is
+' refused with [ABAS-E2201] (unknown type "Address") at the field
+' line. Do not "fix" this with a PaymentKeyHash seller: an address
+' is not a key hash, and the relocated decode would reject the
+' source shape (lane 99 r29 B3).
+
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r27 6-field relocation is
+' withdrawn: it decoded relocated datums the source rejects and
+' rejected every source-shaped 4-field datum. The Buy arm stays
+' fail-closed (unreached); what the Close arm owes (the seller)
+' is stated in its comments and in the lane limitations.
+
+CONTRACT FamilyMeshMarketplace
+TARGET PlutusV3
+USES MarketplaceDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (Buy = Constr 0 [], Close = Constr 1 []). Arm bodies kept as the
+' unreached policy attempt: Buy fails closed (value legs
+' inexpressible beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas); Close owes the seller signature.
+TYPE Buy AS CONSTR 0 ()
+TYPE Close AS CONSTR 1 ()
+
+' The source datum (marketplace.ak:9-16): seller Address, price,
+' policy, tokenName. The declaration below is refused (no Address
+' spelling, probe ABA-03-address-field.abas); Close owes the seller, Buy owes the value legs (all
+' unreached; probe ABA-20-value-predicate.abas).
+TYPE MarketplaceDatum AS RECORD
+  seller AS Address
+  price AS Integer
+  policy AS ByteString
+  tokenName AS ByteString
+END TYPE
+
+VALIDATOR Marketplace
+    SPENDING CONTEXT Ctx
+
+    SELECT CASE REDEEMER
+        CASE Buy
+            ' Every check the source Buy arm owes (see header: the
+            ' single-script-input guard, the seller proceeds, the
+            ' owner fee) is inexpressible on this surface beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas; fail
+            ' closed rather than authorize an unverified sale.
+            REJECT "buy cannot be verified"
+        CASE Close
+            ' Seller-signed close (marketplace.ak:53-56), unreached
+            ' (the datum declaration above refuses): the seller owes
+            ' the Address-typed datum field. Buy stays REJECT (value
+            ' legs inexpressible beyond the at-least predicates that spell per probe ABA-20-value-predicate.abas).
+            REQUIRE Listing.Seller IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' Unreachable in the source (its two-variant match is
+            ' total); kept for explicit totality.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

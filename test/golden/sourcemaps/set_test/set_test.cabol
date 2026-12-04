@@ -1,0 +1,43 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SET-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 IDX PIC 9(2) VALUE 0.
+       01 STATUS-FLAG PIC X.
+          88 IS-VALID VALUE "Y".
+          88 IS-INVALID VALUE "N".
+       01 COUNTER PIC 9(3) VALUE 0.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+      *    TEST SET FOR INDEX VARIABLE.
+           SET IDX TO 10.
+           DISPLAY IDX.
+      *
+      *    TEST SET FOR CONDITION NAMES.
+           SET IS-VALID TO TRUE.
+      *
+           IF IS-VALID
+               DISPLAY "Status is valid"
+           END-IF.
+      *
+           SET IS-INVALID TO TRUE.
+      *
+           IF IS-INVALID
+               DISPLAY "Status is invalid"
+           END-IF.
+      *
+      *    TEST SET WITH OPERAND.
+           SET COUNTER TO IDX.
+           DISPLAY COUNTER.
+      *
+           GO-BACK.
+
+       END CONTRACT SET-TEST.

@@ -1,0 +1,263 @@
+      * unit-id: CU-082-wingriders-parsing-comparison
+      * corpus-row: CC-0082
+      * source-repo: https://github.com/WingRiders/parsing-education
+      * source-commit: 017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f
+      * source-path: aiken/validators/pool.ak
+      * source-sha256: a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e7464425b4caddf3d327a5353dd
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0082-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-082-WINGRIDERS-POOL.
+       AUTHOR. "W7-CU-0082-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the WingRiders AMM pool spending
+      * validator (aiken/validators/pool.ak:19-37), the pool half
+      * of the parsing-education cross-language benchmark. One
+      * pool UTxO is spent under an Evolve redeemer carrying
+      * request_indices: List<Int> (types.ak:18-20); the validator
+      * walks the selected request inputs pairwise against the
+      * compensation outputs and admits the pool spend only when
+      * every request parses, is compensated and is authorized.
+      * The pool is parameterized by PoolConfig (types.ak:6-15:
+      * validity_policy_id, staking_rewards_policy_id,
+      * enforced_script_output_datum_hash,
+      * treasury_holder_script_hash). The companion request
+      * validator (aiken/validators/request.ak) is off the pinned
+      * path and is not this artifact's subject.
+      *
+      * Expressed subset (CBL-26/CBL-28), in source order:
+      *   1. Datum required (pool.ak:27-28: expect Some + the
+      *      PoolDatum downcast): the LINKAGE OPTIONAL envelope
+      *      (Nothing = Constr 1, Just = Constr 0; LD-C3) with the
+      *      IS OMITTED guard. The decode covers the INLINE datum
+      *      only — a hash-witnessed pool datum rejects here
+      *      where the source's Option<Data> also resolves
+      *      witness datums (the CU-110/CU-128 recorded shape;
+      *      fail-closed). REQUEST-HASH / A-POLICY-ID /
+      *      B-POLICY-ID decode as exact 28-byte byte strings
+      *      (ScriptHash / PolicyId; the CU-110 width-disclosure
+      *      shape). The two AssetName leaves stay opaque USAGE
+      *      DATA — asset names are variable-length byte arrays,
+      *      and a fabricated width would mis-reject valid pools;
+      *      the weaker corner is that non-ByteArray data in a
+      *      name slot passes the decode where the source's
+      *      PoolDatum downcast rejects.
+      *   2. Redeemer shape (pool.ak:29-30: the PoolRedeemer
+      *      downcast + Evolve destructure): TAG 0 — the single
+      *      Aiken constructor — with REQUEST-INDICES USAGE
+      *      INTEGER OCCURS DYNAMIC, the locked self-delimiting
+      *      list spelling: one parent field, every element
+      *      checked as an integer, zero elements accepted
+      *      (LD-C3). Malformed redeemers reject at the decode —
+      *      the structural counterpart of the source's expect.
+      *   3. Finite validity range (pool.ak:57-58 +
+      *      utils.ak:135-148): the source extracts both Finite
+      *      bounds before the walk and fails otherwise; the
+      *      tx-valid-from / tx-valid-to probes reject at
+      *      evaluation on an infinite bound.
+      *
+      * Posture (CBL-28(b), fail-closed): the request walk
+      * (pool.ak:60-93) is the validator's anti-theft core — the
+      * source's own comment names the duplicate-index theft it
+      * guards (pool.ak:89) — and no leg of it is expressible on
+      * this surface: no runtime-index input probe
+      * (value-of-input-asset N is a compile-time literal,
+      * transform.ml:2683-2716), no output pairing, no per-input
+      * datum or address read, no value arithmetic, and no list
+      * length or traversal (CBL-25). The walk therefore rejects
+      * at dispatch (REJECT BECAUSE, CBL-07) after the
+      * expressible legs above; the artifact is total (reject) on
+      * every spending invocation — the CU-128 ApplyPool-arm
+      * posture. The pascard sibling cell of this unit took the
+      * documented fail-open posture under its own PAS-19(c)
+      * ladder; the cross-language posture difference is
+      * disclosed here for controller reconciliation.
+      *
+      * Recorded gaps on the locked surface (CBL-26; every leg
+      * listed, never silenced):
+      *   - Request-input selection (pool.ak:62-69): list.at at
+      *     the redeemer's runtime indices, failing the lookup on
+      *     an out-of-range index. Inexpressible (literal-index
+      *     probes; no list traversal).
+      *   - Output pairing (pool.ak:70-71 + utils.ak:80-91):
+      *     tail_list drops the pool output; zip pairs each
+      *     request with a compensation output and FAILS when the
+      *     outputs run short — every request needs one.
+      *     Inexpressible.
+      *   - Request-datum decode (pool.ak:222-238): inline datum
+      *     OR a tx.datums witness-dict lookup by hash, then the
+      *     RequestDatum downcast. The probes read the FIRST
+      *     input at a script hash, INLINE only, and no dict
+      *     access exists. Inexpressible.
+      *   - Oil / flat-assets accounting (utils.ak:15-63 +
+      *     constants.ak:2-5): the request value is checked under
+      *     request_oil_ada + agent_fee_ada = 4_000_000 lovelace,
+      *     the compensation under 2_000_000; lovelace-minus-oil
+      *     arithmetic and quantity_of lookups, failing on a
+      *     shortfall. Inexpressible per request. The constants
+      *     are recorded, not declared — they feed only
+      *     inexpressible legs (the CU-110 convention).
+      *   - Compensation-address leg (pool.ak:165-167):
+      *     output.address == request_datum.beneficiary, the
+      *     beneficiary a full Address. Inexpressible.
+      *   - Deadline leg (pool.ak:169): the effective validity
+      *     END strictly before the request deadline (the repo's
+      *     own summary, README.md:70 "the upper range limit of
+      *     the transaction must be before the request
+      *     deadline"). The CBL-27 upper-bound mirror is pinned
+      *     STRICTLY BEFORE for any future spelling. Inexpressible
+      *     (the deadline lives in the per-request datum).
+      *   - Request-hash leg (pool.ak:137, 171): the request
+      *     input's payment-credential script hash equals the
+      *     pool datum's request_hash. Inexpressible per input.
+      *   - A/B identity legs (pool.ak:172-179): the request
+      *     datum's four policy-id / asset-name fields equal the
+      *     pool datum's. Inexpressible.
+      *   - Compensation-datum leg (pool.ak:139-146, 180): script
+      *     beneficiaries require the output datum to equal
+      *     DatumHash(config.enforced_script_output_datum_hash),
+      *     key beneficiaries NoDatum. No output-datum-hash probe
+      *     exists. Inexpressible.
+      *   - Action gate (pool.ak:148-163, 201-220):
+      *     ExtractTreasury only when the beneficiary's script
+      *     hash equals config.treasury_holder_script_hash;
+      *     AddStakingRewards only for an ADA pool
+      *     (ada_policy_id == a_policy_id — the empty policy,
+      *     assets.ak:19) whose reward token — policy
+      *     config.staking_rewards_policy_id, name the pool's
+      *     share asset name — has quantity exactly 1 in BOTH the
+      *     request and compensation values; every other
+      *     RequestAction is allowed. Inexpressible.
+      *   - Duplicate-index guard (utils.ak:119-133) and
+      *     at-least-one-request guard (pool.ak:88-93): need list
+      *     traversal and a list length intrinsic (CBL-25).
+      *     Inexpressible.
+      *   - Share-class derivation (utils.ak:150-171):
+      *     sha3_256(sha3_256(a) <> sha3_256(b)) over the four
+      *     datum fields — pure, never fails, and its only
+      *     consumers are the inexpressible value and reward
+      *     legs, so it is not restated (it has no acceptance
+      *     effect in the source either).
+      *   - Config parameters (types.ak:6-15): recorded, not
+      *     relocated or instantiated — no policy-id, datum-hash
+      *     or script-hash literal is fabricated; each feeds only
+      *     inexpressible legs (the CU-048/CU-128 precedent,
+      *     CBL-30(3) alternative).
+      *   - trace @"Pool run" (pool.ak:26) and the else(_) { fail
+      *     } arm (pool.ak:34-36): the trace has no acceptance
+      *     effect and no corpus precedent renders one; the else
+      *     arm is this surface's own rejection path.
+      *
+      * Net acceptance relation (CBL-28): total (reject) on every
+      * spending invocation — stronger than the source, which
+      * conditionally accepts well-formed evolutions. Malformed
+      * datums, non-Evolve redeemers and non-integer index lists
+      * reject at the decode, aligned with the source's expects;
+      * everything else rejects at the walk dispatch where the
+      * source would evaluate the request legs.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Finite validity-range bounds (pool.ak:57-58 +
+      *    utils.ak:135-148). The probes reject at evaluation on
+      *    an infinite bound; the end bound's deadline consumer
+      *    (pool.ak:169) is the recorded gap (banner).
+       01 WS-VALIDITY.
+          05 WS-VALID-FROM     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VALID-TO       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (request selection)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (compensations)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums (witness lookup)
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    PoolRedeemer = Evolve { request_indices: List<Int> }
+      *    (types.ak:18-20) — a single constructor, Aiken tag 0;
+      *    TAG 0 here is the redeemer decode, not a purpose
+      *    declaration.
+          02 REDEEMER          USAGE DATA TAG 0.
+             03 REQUEST-INDICES
+                USAGE INTEGER
+                OCCURS DYNAMIC.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the tag
+      * on this group is the one purpose declaration (LD-C3; the
+      * banner token carries the purpose, CBL-04).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      *    PoolDatum (types.ak:23-36). OPTIONAL = Nothing | Just
+      *    (Constr 0) — the inline spending datum. REQUEST-HASH is
+      *    the stored request-validator ScriptHash; A/B policy ids
+      *    are PolicyIds (exact 28 bytes); the two AssetNames stay
+      *    opaque USAGE DATA (variable-length byte arrays, banner).
+             03 SPENDING-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 REQUEST-HASH PIC X(28) USAGE BYTE-STRING.
+                04 A-POLICY-ID  PIC X(28) USAGE BYTE-STRING.
+                04 A-ASSET-NAME USAGE DATA.
+                04 B-POLICY-ID  PIC X(28) USAGE BYTE-STRING.
+                04 B-ASSET-NAME USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-POOL-EVOLVE.
+      *
+      *    1. The spent datum carries the pool configuration
+      *       (pool.ak:27-28: expect Some + the PoolDatum
+      *       downcast; the OPTIONAL decode covers the INLINE
+      *       datum only — recorded deviation, banner).
+      *
+           IF SPENDING-DATUM IS OMITTED
+               REJECT BECAUSE "POOL DATUM IS REQUIRED"
+           END-IF
+      *
+      *    2. The validity range must be finite at both ends
+      *       (pool.ak:57-58 + utils.ak:135-148: both Finite
+      *       bounds are extracted before the walk; an infinite
+      *       bound fails). The end bound's deadline consumer is
+      *       the recorded gap (banner, Deadline leg).
+      *
+           CALL "tx-valid-from" RETURNING WS-VALID-FROM
+           CALL "tx-valid-to" RETURNING WS-VALID-TO
+      *
+      *    3. The request walk (pool.ak:60-93): select the request
+      *       inputs at the redeemer's indices, pair each with a
+      *       compensation output, decode the request datum and
+      *       gate on address, deadline, request hash, A/B
+      *       identity, compensation datum and the action rules.
+      *       No leg is expressible (banner, Recorded gaps) and
+      *       accepting without the walk would authorize
+      *       unverified pool spends — the theft the source
+      *       guards (pool.ak:89) — so the walk fails closed
+      *       (CBL-28(b)).
+      *
+           REJECT BECAUSE "REQUEST WALK NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-082-WINGRIDERS-POOL.

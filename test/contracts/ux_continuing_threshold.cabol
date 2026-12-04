@@ -1,0 +1,61 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. UX-CONTINUING-THRESHOLD.
+       SCRIPT-PURPOSE. SPENDING.
+
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POOL-SCRIPT ASSIGN TO
+               SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 PAY-POLICY PIC X(1) VALUE "".
+          05 PAY-NAME   PIC X(1) VALUE "".
+          05 SIGNER-0   PIC X(28) VALUE
+             x"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".
+          05 SIGNER-1   PIC X(28) VALUE
+             x"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".
+          05 SIGNER-2   PIC X(28) VALUE
+             x"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc".
+       01 WS-STATE.
+          05 WS-A        PIC S9(18) USAGE COMP-5 VALUE 10.
+          05 WS-B        PIC S9(18) USAGE COMP-5 VALUE 20.
+          05 WS-EXPECTED PIC S9(18) USAGE COMP-5 VALUE 30.
+          05 PRESENT-0   PIC 9 VALUE 1.
+          05 PRESENT-1   PIC 9 VALUE 1.
+          05 PRESENT-2   PIC 9 VALUE 0.
+          05 THRESHOLD   PIC 9 VALUE 2.
+
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 UX-TRANSACTION.
+          10 FILLER PIC X(1).
+
+       05 UX-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 UX-DATUM.
+          15 UX-A PIC S9(18) USAGE COMP-5.
+          15 UX-B PIC S9(18) USAGE COMP-5.
+       PROCEDURE DIVISION.
+       MAIN.
+           VALIDATE SIGNATURES OF SIGNER-0, SIGNER-1, SIGNER-2
+              WHERE PRESENT-0, PRESENT-1, PRESENT-2
+              AT LEAST THRESHOLD.
+
+           ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+              COUNT 1
+              HAS-DATUM FROM UX-DATUM
+                 REPLACING UX-A BY WS-A
+                           UX-B BY WS-B
+              HAS-VALUE PAY-POLICY PAY-NAME IS WS-EXPECTED
+              BECAUSE "bad continuation".
+
+           ACCEPT.
+
+       END CONTRACT UX-CONTINUING-THRESHOLD.

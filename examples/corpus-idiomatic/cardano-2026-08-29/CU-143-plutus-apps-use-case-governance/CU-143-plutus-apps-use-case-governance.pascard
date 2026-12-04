@@ -1,0 +1,178 @@
+(** Family CU-143 basic governance (plutus-apps use case, Governance) under the
+    locked PasCard surface, params-before-purpose shell (PAS-17(2), the
+    CU-144/CU-145 arrangement), spending purpose. The source's only on-chain
+    subject is the state-machine transition (transition, Governance.hs:184-208)
+    compiled into the spending validator mkValidator (:156-158) through machine
+    (:151-154: SM.mkStateMachine Nothing - no thread token, the instance rides
+    on its script address alone, the pinned StateMachine/OnChain.hs "S2" path)
+    and typedValidator (:160-164); the pinned machinery enforces the
+    transition's TxConstraints inside the spending validator (checkScriptContext,
+    OnChain.hs "S4"/"S5") and rejects any input with no transition arm ("S6").
+    The new-law and add-vote endpoints (initLaw :222-226, addVote :219-220),
+    the selectList schema (:120-122), the client (:167-168), the
+    proposalContract driver (:229-244), mkTokenName (:171-172, client-side
+    token-name derivation), getLaw (:113-114), isFinal (:154, the machine is
+    never final) and covIdx/covIdx' (:258-262) are off-chain Contract-monad
+    host code or helpers, not policy: none is translated (PAS-15(14), A7).
+
+    Dual-purpose disclosure: the voting tokens are minted under mph =
+    Scripts.forwardingMintingPolicyHash (typedValidator params) (:223) by the
+    MintTokens arm's mustMintValue (:191) - a transition constraint enforced
+    inside the spending validator, not by a separate policy script: this file
+    ships no minting-policy binding (the only forwarding-policy occurrence is
+    the hash at :223), so the forwarder is library machinery with no authored
+    conjunct here. The file's script purpose stays spending and no purpose is
+    swapped (the CU-084/CU-142 disposition).
+
+    Datum: the state GovState (:96-102) = { law :: Law (a newtype over
+    BuiltinByteString, :73), mph :: MintingPolicyHash, voting :: Maybe Voting }
+    with Voting (:89-94) = { proposal :: Proposal (:78-85: newLaw :: Law,
+    tokenName, votingDeadline :: POSIXTime), votes :: AssocMap.Map TokenName
+    Bool }. This surface spells datums only as records with PaymentKeyHash and
+    Integer fields (PAS-04/PAS-15(3)/(10)), and Maybe, assoc maps, bare byte
+    strings and policy hashes are unevidenced field shapes (the CU-142/CU-145
+    flattening); since the render below consumes no datum field at all, no
+    datum record is declared and the artifact is datum-blind: the machinery's
+    required decode of the spent GovState (OnChain.hs oldState/currentState)
+    has no input accessor on this surface (the CU-087/CU-088 precedent,
+    recorded by the CU-142/CU-145 siblings) and is a recorded gap, so the
+    artifact demands nothing of the datum where the source demands a decodable
+    machine state.
+
+    Redeemer ABI: type GovInput = (MintTokens, ProposeChange, AddVote,
+    FinishVoting, Check) preserves the source declaration order (:104-111), so
+    the wire positions are Constr 0..4 (PAS-18). The constructor payloads
+    (MintTokens' [TokenName], ProposeChange's Address + Proposal, AddVote's
+    Address + TokenName + Bool) have no channel - redeemer operands ride only
+    through predicate checks (PAS-13) and none fits an evidenced predicate -
+    so only the constructor tags dispatch.
+
+    Validator parameters: Params (:125-132) = { baseTokenName (client-side
+    derivation stem, consumed on-chain by no transition arm), initialHolders
+    ([Address], consumed by the MintTokens arm :189-190), requiredVotes
+    (Integer, consumed by the FinishVoting tally :206) } has no surface form.
+    Datum relocation is not taken: it would reshape the source's GovState with
+    configuration its fields do not carry and move instance configuration to
+    output-datum configuration while buying no enforceable check (the
+    CU-135/CU-138/CU-145/CU-149 disposition, not the CU-144 relocation); no
+    address, token name or threshold literal is invented (A7/PAS-21(3)).
+
+    Per-leg rendering (transition :184-208; every other state/input
+    combination is rejected, the :208 catch-all falling to the machinery's
+    "S6"):
+    - MintTokens, from any state (the arm pattern GovState{mph} :187 binds a
+      field every state carries): the tx must mint the summed voting tokens
+      under mph with no ada component (:191, mustMintValue over
+      Value.noAdaValue) and pay one voting token votingValue mph nm =
+      Value.singleton (Value.mpsSymbol mph) nm 1 (:174-177) to each
+      (addr, nm) of zip initialHolders tokenNames (:189-190) - mint accessors
+      are evidenced only under the canonical minting shell (the W4 r1 F-1
+      ruling, the CU-142 record) and policy-symbol value construction has no
+      surface form (PAS-15(12)).
+    - ProposeChange, only from a state with voting == Nothing (:193): the tx
+      must pay one voting token under mph with the proposal's tokenName to
+      owner (:194, ownsVotingToken :180-181) - the same token-identity value
+      gap.
+    - AddVote, only from voting == Just (Voting p oldMap) (:197): the same
+      token payment (:200) plus mustValidateInTimeRange (Interval.lessThan
+      (votingDeadline p - 1)) (:199, :201): the pinned lessThan s =
+      ValidityInterval Nothing (Just s) (ValidityInterval.hs:78-82), the
+      exclusive upper bound [-inf, s); open upper bound via toUpperBound
+      :103-105 over deadline - 1 - an upper-bound fence plus arithmetic
+      (PAS-15(11));
+      no upper-bound Validity predicate exists on this surface (the recorded
+      CU-135/CU-136/CU-138/CU-145 gap) and no Starts* spelling may stand in
+      for an upper fence (the CU-145 ruling).
+    - FinishVoting, only from voting == Just (Voting p votes) (:204): no tx
+      constraints at all (mempty, :206); the policy content is the aye tally
+      over the datum-carried votes map (:205) selecting newLaw vs oldLaw for
+      the continuation (:206) - a continuing-output datum write with no
+      surface form (PAS-12/PAS-15(6)), consumed by nothing this artifact can
+      observe.
+    - Check (:109) has no transition arm: it falls to the :208 catch-all and
+      the machinery rejects it (OnChain.hs "S6") - a rejecting leg.
+
+    Posture (PAS-19): no arm has a spellable guard, and bare accept is barred
+    on every arm under the CU-061/CU-145 bar - each arm steps the machine
+    UTxO, and together they authorize the full unverified authority chain:
+    re-minting voting tokens under the forwarding policy (MintTokens),
+    opening a vote on arbitrary law text (ProposeChange), recording arbitrary
+    votes (AddVote) and swapping or preserving the law (FinishVoting), none
+    of which the source authorizes without the token-custody, time-fence and
+    threshold evidence recorded above; Check the source rejects outright. So
+    every branch fails closed (PAS-19(b)) on the PAS-21(3)/CU-144
+    instantiation placeholder: the const below is a 56-zero placeholder, not
+    a value taken from the source (the source fixes no key hash), and no real
+    key satisfies its signature - each branch rejects every transaction.
+
+    Net acceptance relation against the source: strictly stronger - the
+    artifact rejects every transaction; it accepts nothing the source accepts
+    and nothing it rejects (a disclosed liveness loss, the CU-144/CU-145
+    posture; the parallel karda sibling of this unit renders the same
+    reject-all relation).
+
+    unit-id: CU-143-plutus-apps-use-case-governance
+    corpus-row: CC-0143
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/Governance.hs
+    source-sha256: 82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b
+    license: Apache-2.0
+    purpose: spending (the forwarding minting policy over the machine is library machinery with no authored conjunct in this file; the dual purpose is disclosed above and never swapped)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: w5-cu-0143-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-143.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-143.prefail (gap proof vs the current compiling form) and
+    CU-143.json (refusal, CLAIM-VERIFIED).
+*)
+program PlutusAppsUseCaseGovernance;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  signatory: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(MintTokensMintVotingTokensToHolders(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, signatory));
+      accept;
+    constr 1:
+      require(ProposeChangePaysVotingTokenToOwner(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, signatory));
+      accept;
+    constr 2:
+      require(AddVoteCastsVoteBeforeDeadline(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, signatory));
+      accept;
+    constr 3:
+      require(FinishVotingTalliesVotesToLaw(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, signatory));
+      accept;
+    constr 4:
+      require(NoCheckTransitionExists(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, signatory));
+      accept;
+  end;
+end.

@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-225-hydrozoa.log
+unit: CU-225-hydrozoa  corpus-row: CC-0225
+oracle: {"blob_sha": "aac22e8a1253a7881532929785938ae55a71ef17", "commit": "c75b9d7c06272020edd5bc61e95e7de64da0456d", "note": "fail closed: vote/tally/resolve arms need reference inputs, multisig verification and output preservation with no locked form (header :29-80; DisputeResolutionScript.scala:188-206); body admits nothing; converted form refuses instead of shipping the reject-all policy", "path": "cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala", "repo": "cardano-hydrozoa/hydrozoa", "sha256": "ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 223, column 5-line 223, column 40: unknown function `AbstainPeerSignedAndOutputPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 223, column 5-line 223, column 40: unknown function `AbstainPeerSignedAndOutputPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

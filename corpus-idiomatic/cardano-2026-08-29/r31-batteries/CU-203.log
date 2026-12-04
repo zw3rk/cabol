@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-02/CU-203.json
+unit: CU-203-nft-multisig  corpus-row: CC-0203
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff669b1dc28f322e6d67150d", "path": "nft-multisig/pages/index.tsx", "note": "standing refusal: raw hex literal for the token name where the mint view requires the `script;\"6e6674\"` spelling (KRD surface spelling gap); no overlay change"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2801 line 104, column 42-line 104, column 52: expected the token name string in the mint view, as in tx[`mint;`asset(`script;"6e6674")]
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

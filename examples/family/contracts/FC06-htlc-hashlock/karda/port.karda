@@ -1,0 +1,43 @@
+/ FC06 HTLC hashlock — locked rewrite (lane 90 r2 item 4).
+/
+/ One Constr-dispatch program: Claim checks the preimage digests to the
+/ datum hashlock and the buyer signed; Refund checks the validity lower
+/ bound passed the datum deadline and the seller signed. Unknown actions
+/ reject. The envelope is strict exactly like the retired route: the
+/ Spending narrow gates the purpose, the Maybe unwrap requires Just
+/ tag 0 arity 1, and the inner datum requires tag 0 arity 4 (named
+/ checks, same rejection kinds as the retired declared-shape checks).
+/ Datum reads are then per-arm positional subset projections
+/ (`field`), so each arm ignores the other arm's malformed fields
+/ exactly like the retired constr-case route did. Redeemer tags and
+/ arity are declared.
+imports:`PlutusV3;
+p:{[ctx]
+  Claim: Constr 0 [preimage: ByteString];
+  Refund: Constr 1 [];
+  s: Spending $ ctx`scriptInfo;
+  rawDatum: s`datum;
+  require["datum must be present"; 0 = constrTag[rawDatum]];
+  maybeFields: constrFields[rawDatum];
+  require["datum must be present"; 1 = count[maybeFields]];
+  datum: first[maybeFields];
+  require["htlc datum shape"; 0 = constrTag[datum]];
+  require["htlc datum shape"; 4 = count[constrFields[datum]]];
+  on[ctx`redeemer;
+     Claim: [digest_ok: sha256[preimage] = field[datum; 2];
+             buyer: field[datum; 1];
+             signed: buyer in ctx`tx`signatories;
+             ok: digest_ok & signed;
+             require["hashlock claim unauthorized"; ok];];
+     Refund: [seller: field[datum; 0];
+              deadline: field[datum; 3];
+              unlocked: ctx`tx[`validity;`from] > deadline;
+              signed: seller in ctx`tx`signatories;
+              ok: unlocked & signed;
+              require["hashlock refund unauthorized"; ok];];
+     other: reject "unknown htlc action"];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

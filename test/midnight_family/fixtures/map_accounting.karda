@@ -1,0 +1,26 @@
+imports:`MidnightV1;
+
+balances:MidnightV1.ledgerMap[`balances;MidnightV1.emptyMap[]];
+
+initialize:{[k;v]
+  action:MidnightV1.disclosedInsert[`balances;k;v];
+  MidnightV1.insertThenRead[action;`balances;k]
+};
+credit:{[k;v]
+  action:MidnightV1.disclosedCredit[`balances;k;v];
+  MidnightV1.insertThenRead[action;`balances;k]
+};
+debit:{[k;v]
+  action:MidnightV1.disclosedDebit[`balances;k;v];
+  MidnightV1.insertThenRead[action;`balances;k]
+};
+readBalance:{[k] MidnightV1.mapRead[`balances;k]};
+
+initializeEntry:MidnightV1.mapEntry[`initialize;initialize;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];
+creditEntry:MidnightV1.mapEntry[`credit;credit;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];
+debitEntry:MidnightV1.mapEntry[`debit;debit;MidnightV1.params[MidnightV1.publicBytes32[`k];MidnightV1.publicUint64[`v]]];
+readEntry:MidnightV1.mapEntry[`read;readBalance;MidnightV1.params[MidnightV1.publicBytes32[`k]]];
+MidnightV1.export[`initialize;initializeEntry];
+MidnightV1.export[`credit;creditEntry];
+MidnightV1.export[`debit;debitEntry];
+MidnightV1.export[`read;readEntry];

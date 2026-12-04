@@ -1,0 +1,140 @@
+% unit-id: CU-031-cardano-foundation-template-simple-walle
+% corpus-row: CC-0031
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: simple-wallet/onchain/aiken/validators/funds.ak
+% source-sha256: 1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-031-cardalog
+% reviewer: queued
+%
+% Funds vault of the simple-wallet template (source funds.ak, spend
+% validator, paired with the intent/wallet scripts): two redeemer paths.
+% ExecuteTx (Constr 0) consumes the single intent UTxO marked INTENT_MARKER
+% under the wallet_script_hash policy, decodes its inline PaymentIntent
+% datum, pays the recipient exactly lovelace_amt (equality, not >=), burns
+% the marker (mint quantity -1), and still requires the owner's signature —
+% co-authorisation, not delegation; the intent describes WHAT, the owner
+% authorises WHEN. Withdraw (Constr 1) is an unconditional owner-only sweep
+% for recovery or closing. The source states no validity-interval
+% constraint; none is added.
+%
+% Validator parameters: the source is applied at script creation with
+% owner: VerificationKeyHash and wallet_script_hash: ScriptHash. The locked
+% surface has no validator-parameter syntax. Datum relocation would change
+% the policy here — the spent datum is Option<Data> and the source neither
+% demands it present nor decodes it (_datum_opt, funds.ak:22) — so owner
+% takes the disclosed-placeholder alternative: the deployment relation
+% funds_owner/1 (CLG-10 constant-fact pattern; values fixed at deployment,
+% no fabricated hex literals), tested through tx_signer/2 exactly as the
+% source's key_signed(tx.extra_signatories, owner) (funds.ak:67-70,75).
+% wallet_script_hash feeds only intent-input selection, value-shape, and
+% mint checks that have no attested relation, so it has no cardalog call
+% site here; both parameters are recorded limitations of this unit.
+%
+% This locked-surface translation carries the expressible subset: the
+% spending head with the spent datum option left uninspected (the schema
+% still checks the position completely, LD-D1), the ExecuteTx/Withdraw
+% redeemer tag selection (source declaration order, funds.ak:15-18;
+% FC05/FC06 tag idiom, CLG-08/CLG-09, pending-route per CLG-15), and the
+% owner-signs check on both paths. Inexpressible, recorded as capability
+% gaps (CLG-15), never silent drops: the exactly-one intent-input selection
+% (inputs |> inputs_with + expect, funds.ak:35-36), the inline-datum decode
+% of that other UTxO's datum (expect InlineDatum, funds.ak:37), the
+% PaymentIntent destructuring (funds.ak:38), the marker policy re-bind
+% (flatten |> list.find + expect Some((wallet_script_hash, ...)),
+% funds.ak:41-48), the exact payment equality amt_to_recipient ==
+% lovelace_amt (outputs fold with lovelace_of, funds.ak:49-67), and the
+% marker burn token_minted(mint, wallet_script_hash, "INTENT_MARKER", -1)
+% (funds.ak:62-63). No datum module is imported: the spent datum is untyped
+% Option<Data>, and PaymentIntent (intent.ak:11-15) belongs to the companion
+% intent UTxO whose decode is gapped. Any other script purpose fails (source
+% else(_) -> fail, funds.ak:79-81); here that is ordinary clause failure of
+% the spending_script head (LD-D1).
+%
+% Net acceptance relation (CLG-17, r31 rewrite): STRICTLY STRONGER than
+% the source (narrowing only, never a widening). The Withdraw leg is
+% exactly the source's owner-only sweep (funds.ak:75) with strict Constr 1
+% [] shape; non-Spending purposes and non-Action redeemers reject
+% identically; the ExecuteTx leg always rejects (fail-closed, above), so
+% every honest intent flow the source accepts is a disclosed narrowing
+% here. Nothing this program accepts is rejected by the source.
+
+:- module(cu031_cardano_foundation_template_simple_walle, [funds/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(funds/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% ExecuteTx and Withdraw are the two constructors of Action (source
+% declaration order, funds.ak:15-18), hence Constr 0 and Constr 1.
+% funds_owner/1 is a signer test over the deployment-applied owner keys,
+% so it consumes a key: in and semidet (LD-D3).
+:- predicate(execute_tx_tag/1).
+:- argument(execute_tx_tag/1, 1, integer, in).
+:- determinism(execute_tx_tag/1, semidet).
+:- predicate(withdraw_tag/1).
+:- argument(withdraw_tag/1, 1, integer, in).
+:- determinism(withdraw_tag/1, semidet).
+:- predicate(selected_execute_tx/1).
+:- argument(selected_execute_tx/1, 1, integer, out).
+:- determinism(selected_execute_tx/1, semidet).
+:- predicate(selected_withdraw/1).
+:- argument(selected_withdraw/1, 1, integer, out).
+:- determinism(selected_withdraw/1, semidet).
+:- param(funds_owner/1).
+:- argument(funds_owner/1, 1, payment_key_hash, in).
+
+% r9 (lane 91, :- param): the owner key is fixed at deployment; its value
+% arrives from the deployment sidecar (SUB-PARAM-1) — no literal is
+% fabricated in source (CLG-19.3). Owner-gated legs enforce the applied key.
+
+execute_tx_tag(0).
+withdraw_tag(1).
+
+selected_execute_tx(Action) :-
+    tx_redeemer_constr(Action),
+    execute_tx_tag(Action).
+
+selected_withdraw(Action) :-
+    tx_redeemer_constr(Action),
+    withdraw_tag(Action).
+
+% The head exposes the complete outer V3 path used by this validator. The
+% spent datum option stays a named underscore exactly as the source ignores
+% it (_datum_opt: Option<Data>, funds.ak:22): the schema still validates
+% the position completely (LD-D1), a non-Spending purpose fails the head
+% match, and binding a datum constructor here would wrongly require a
+% present, well-formed spent datum the source never demands.
+%
+% ExecuteTx (Constr 0) takes the CLG-17(b) fail-closed posture (r31
+% rewrite, the CU-017 deposit_tag pattern): the tag fact is kept, no
+% clause selects it, and the leg always rejects. The source's ExecuteTx
+% conjunction (exactly-one intent input, inline PaymentIntent decode,
+% marker re-bind, exact payment equality, marker burn, funds.ak:34-70)
+% has no attested relation on the locked surface (see header), and an
+% owner-signature-only clause would authorize draining the vault without
+% the continuation the source requires (cabol CBL-28(b) precedent). Every
+% honest ExecuteTx flow the source accepts is therefore a disclosed
+% narrowing here; nothing accepted here is rejected by the source.
+%
+% Withdraw — unconditional owner-only sweep (funds.ak:75); this clause
+% carries the same expressible owner-signature condition as the source.
+% The redeemer arity gate not(redeemer_field_value(Redeemer, 0, _)) pins
+% Constr 1 [] (B1 idiom; the source casts the redeemer to Action,
+% funds.ak:15-18, so Constr 1 [I 5] fails there - r30 row 14).
+funds(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef, _OwnDatum)
+    )
+) :-
+    selected_withdraw(Action),
+    not(redeemer_field_value(Redeemer, 0, _)),
+    tx_signer(TxInfo, Owner),
+    funds_owner(Owner).

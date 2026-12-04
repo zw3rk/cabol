@@ -1,0 +1,63 @@
+INPUT: test/contracts/optimize_test.cabol
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OptimizeTest.
+
+ENVIRONMENT DIVISION.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 DATUM-RECORD.
+   05 AMOUNT PIC 9(10).
+
+PROCEDURE DIVISION.
+MAIN.
+    * This should optimize away the lambda
+    IF AMOUNT > 1000
+        REJECT TRANSACTION
+    END-IF.
+    
+END CONTRACT OptimizeTest.
+
+OUTPUT: test/contracts/optimize_test.uplc (O0 - no optimization)
+(program 1.0.0
+(lam DATUM_RECORD
+  (force
+    [(builtin ifThenElse)
+      [(lam x [(lam y [(builtin lessThanInteger) y x]) (con integer 1000)])
+        [(builtin headList)
+          [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]
+      (delay (error))
+      (delay (con unit ()))])))
+
+OUTPUT: test/contracts/optimize_test.uplc (O2 - full optimization) 
+(program 1.0.0
+(lam DATUM_RECORD
+  (force
+    [(builtin ifThenElse)
+      [(builtin lessThanInteger)
+        (con integer 1000)
+        [(builtin headList)
+          [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]]]
+      (delay (error))
+      (delay (con unit ()))])))
+
+# 1-based absolute indices (for O2 optimized version)
+[1,1,1,1,PROGRAM]                        # (program 1.0.0 ... )
+[16,1,8,1,DATUM-RECORD]                  # 01 DATUM-RECORD
+[30]                                     # (force
+[36]                                     # [(builtin ifThenElse)
+[37,1,14,5,IF]                           # IF AMOUNT > 1000
+[58]                                     # [(builtin lessThanInteger)
+[59,1,14,15,>]                           # >
+[81,1,14,17,1000]                        # 1000
+[98]                                     # [(builtin headList)
+[99,1,14,8,AMOUNT]                       # AMOUNT
+[117]                                    # [(builtin sndPair) [(builtin unConstrData) DATUM_RECORD]]
+[161,1,8,1,DATUM-RECORD]                 # DATUM_RECORD
+[174]                                    # ]]
+[176]                                    # (delay (error))
+[183,1,15,9,REJECT]                      # REJECT TRANSACTION
+[189]                                    # (delay (con unit ()))
+[196,1,12,1,MAIN]                        # MAIN (success path)
+[207]                                    # ])))
+[208,1,1,1,PROGRAM]                      # (program 1.0.0 ... )

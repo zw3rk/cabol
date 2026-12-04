@@ -1,0 +1,164 @@
+' RECORDED PARTIAL (lane 99 r30 B3): buyer/seller are typed PARAMETERs; the datum is the source one-field deadline.
+' unit-id: CU-212-pebble-two-party-escrow
+' corpus-row: CC-0212
+' source-repo: HarmonicLabs/pebble
+' source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
+' source-path: examples/two-party-escrow/src/index.pebble
+' source-sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-212-adabasic
+' reviewer: queued
+
+' Two-party ada escrow from the HarmonicLabs/pebble repo (contract
+' TwoPartyEscrow, state Escrow, spend actions accept, refund,
+' settle, recover). A buyer locks price lovelace for a named
+' seller; buyer, seller, and price are contract PARAMETERS, not
+' datum fields, so one script address serves exactly one pair
+' (index.pebble:33-35) and the datum carries only the deadline
+' (index.pebble:37-39). Four endpoints: accept -- the seller signs
+' and is paid at least price before the deadline (index.pebble:41-
+' 70); refund -- the buyer reclaims only once the deadline has
+' certainly passed (index.pebble:73-82); settle -- both parties
+' sign and split freely (index.pebble:85-89); recover -- a
+' check-free endpoint that keeps value with a malformed or missing
+' datum from accumulating at the address; as written it accepts
+' unconditionally, live escrows included (index.pebble:92-95).
+'
+' Time handling reads opposite bounds on purpose: accept needs the
+' deadline not passed and destructures the Finite UPPER bound,
+' requiring it at or before the deadline (index.pebble:49-50);
+' refund needs the deadline certainly passed and destructures the
+' Finite LOWER bound, strictly greater than the deadline
+' (index.pebble:80-81). Reading the convenient bound either way
+' would let a counterparty pick a wide interval and satisfy both
+' branches at once (index.pebble:28-29).
+'
+' The locked AdaBasic surface exposes the validity interval's
+' effective LOWER bound (Ctx.ValidityStart, LD-A3) and UPPER-bound
+' fences (Ctx.ValidityEnd, ABA-46), the typed value predicates
+' (ABA-25), and continuation output-datum reads (ABA-45); there is
+' still no transaction input/output inspection or census (ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas), and no
+' output inline-datum decode beyond the continuation scan. The
+' accept arm therefore still owes legs inexpressible on the input/value side (ABA-08-ctx-inputs.abas, ABA-20-value-predicate.abas) beside its
+' signer leg: exactly one escrow input counted by payment
+' credential (index.pebble:54-56), which no census spelling beyond input iteration (ABA-08-ctx-inputs.abas, ABA-20-recursion.abas)
+' counts, and the payment output's inline datum tagging it with
+' the spent UTxO's own ref (index.pebble:66-69), whose own-ref
+' operand has no sanctioned spelling (own-ref needs the input projection per ABA-08-ctx-inputs.abas). The upper-bound fence
+' (index.pebble:49-50) and the seller-payment floor
+' (index.pebble:61-64) have sanctioned spellings now (ABA-46,
+' ABA-25) but are not rendered while the arm's remaining legs
+' stay unverifiable. Accepting on the signer leg alone would
+' let a datum-configured seller take the escrow after the
+' deadline -- an unverified state transition -- so the arm fails
+' closed (posture ladder rung b, ABA-22; CU-017/CU-211 posture).
+'
+' Expressible legs rendered: refund renders both source legs --
+' signer membership (ABA-15) and the strict lower-bound comparison
+' REQUIRE Ctx.ValidityStart > Deadline, matching the source's own
+' strict > on the Finite lower bound (index.pebble:81; ABA-21: the
+' source's operator decides). Deviation: the source's Finite
+' destructure takes the raw lower-bound point ignoring closure
+' (index.pebble:80) and the strict > rejects the equality case
+' there, while the locked projection maps a finite open bound to
+' t + 1 ms (LD-A3) -- so the artifact can accept an open-bound
+' refund at the deadline the source rejects. In short: for a
+' finite open lower bound, which the ledger does not produce,
+' this translation reads t+1 per LD-A3 where the source reads t;
+' for every ledger-built (closed) lower bound the fences agree.
+' settle renders both signer legs and nothing else --
+' exactly the source's policy. recover renders the source's
+' check-free accept.
+'
+' Buyer and seller are typed PARAMETERs (lane 99 r30 B3 rewrite of
+' the r27 relocation): the instance keys travel in the --params
+' deployment sidecar, never in source text and never in the datum.
+' Price is consumed only by the accept arm inexpressible on the input/value side (ABA-08-ctx-inputs.abas, ABA-20-value-predicate.abas) and is not
+' declared. The r27 four-field relocation is withdrawn: the datum is
+' the source's one-field deadline again, so refund/settle fire on
+' source-shaped deposits and the script address proves the pair.
+' Relocated four-field datums now reject at the arity-strict gate
+' (disclosed datum-arity strictness); the recover sweeps of
+' malformed/missing datums reject at the same gate (disclosed).
+'
+' Net acceptance relation: PARTIAL. Refund matches the source
+' wherever a datum is present (buyer signature plus the
+' strictly-past-deadline fence, index.pebble:73-82); settle matches
+' wherever a datum is present (both signatures, :85-89). Accept
+' fails closed (value/input/output legs inexpressible beyond attested predicates/projections (ABA-20-value-predicate.abas, ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas), :41-70).
+' Recover's malformed/missing-datum sweeps reject at the datum gate
+' (:92-95). Refund accepts the open-bound-at-deadline tick the
+' source's raw-point strict > rejects (decided LD-A3 corner,
+' disclosed). Over-long datums reject at the arity-strict gate
+' where the source reads positionally (disclosed strictness).
+'
+' Schema note: USES TwoPartyEscrowDatumV1 is kept for the datum
+' census (named for the source state); no DIM resolves through it
+' since the datum is the source-declared one-field deadline record
+' below. Endpoint names keep the house form (accept/refund/settle
+' become AcceptTrade/Refund/Settle; the accept arm label takes the
+' CU-017 compound-label house form because the bare Accept is the
+' case-insensitive ACCEPT keyword (ABA-18) and cannot head a CASE
+' label -- R1 A1 rename, spelling only, no policy change).
+
+CONTRACT FamilyPebbleTwoPartyEscrow
+TARGET PlutusV3
+TYPE AcceptTrade AS CONSTR 0 ()
+TYPE Refund AS CONSTR 1 ()
+TYPE Settle AS CONSTR 2 ()
+USES TwoPartyEscrowDatumV1
+
+' The source datum is the one-field deadline state (escrow.ts:4-17:
+' Constr 0 [I deadline]); buyer, seller, price are script parameters
+' (index.pebble:33-35). The declaration below mirrors the source
+' datum exactly; buyer/seller travel in the sidecar.
+TYPE EscrowDatum AS RECORD
+  deadline AS PosixTime
+END TYPE
+
+VALIDATOR TwoPartyEscrow
+    SPENDING CONTEXT Ctx
+    PARAMETER Buyer AS PaymentKeyHash
+    PARAMETER Seller AS PaymentKeyHash
+    WITH Ctx.SCRIPT AS SPENDING
+        WITH DATUM AS EscrowDatum
+
+        MATCH Ctx.REDEEMER
+            WHEN AS Refund
+                    ' Buyer reclaims the funds once the seller has run
+                    ' out of time (index.pebble:73-82): the buyer must
+                    ' sign, and the tx cannot be on-chain before its
+                    ' lower bound, so that bound must already be past
+                    ' the deadline -- strictly, per the source's own >.
+                    ' Buyer is the instance key from the sidecar.
+                    REQUIRE TRANSACTION_SIGNED_BY(Buyer)
+                    REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(deadline)
+                    ACCEPT
+                WHEN AS Settle
+                    ' Both parties agree on an outcome -- any split, any
+                    ' time (index.pebble:85-89). Both must sign; the
+                    ' source adds no other check. Keys from the sidecar.
+                    REQUIRE TRANSACTION_SIGNED_BY(Buyer)
+                    REQUIRE TRANSACTION_SIGNED_BY(Seller)
+                    ACCEPT
+            WHEN OTHER
+                ' Tag 0 (accept with a parsing datum, recover without
+                ' one: index.pebble:41-70,92-95; escrow.ts:13,16-17)
+                ' is deliberately unrouted: the accept legs
+                ' (upper-bound fence, input census, seller payment,
+' inline-datum tag) are inexpressible beyond the attested fence/predicate shapes (ABA-21-validity-end-fence.abas, ABA-20-value-predicate.abas; input projections refuse per ABA-08-ctx-inputs.abas), and MATCH arms
+                ' must end with ACCEPT, so no honest WHEN AS
+                ' AcceptTrade arm exists. Do not add one. Tag-0
+                ' spends reject here; the source's accept path would
+                ' need its five legs and its recover path needs an
+                ' unparsable datum the gate already rejects.
+                ' Unknown tags likewise reject (LD-A4 totality).
+                REJECT "unverifiable spend"
+        END MATCH
+        END WITH
+    END WITH
+END VALIDATOR
+END CONTRACT

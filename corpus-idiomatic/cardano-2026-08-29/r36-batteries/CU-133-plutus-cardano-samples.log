@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-133-plutus-cardano-samples.log
+unit: CU-133-plutus-cardano-samples  corpus-row: CC-0133
+oracle: {"blob_sha": "5774ab2b3bc80cc5c90f94b69909e4edb0f5d33c", "commit": "3b5476e45725578622889114e1b36d9a6cf56535", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-133-plutus-cardano-samples.prefail.karda", "path": "src/MathBounty.hs", "repo": "ernius/plutus-cardano-samples", "sha256": "b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 106, column 5-line 106, column 28: unknown function `SolutionSquaresToTarget`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 106, column 5-line 106, column 28: unknown function `SolutionSquaresToTarget`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

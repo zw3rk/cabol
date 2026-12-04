@@ -1,0 +1,23 @@
+% payment_forbid.clog — CardaLog residual NAF stand-in example.
+%
+% A [FORBID <pred>] directive selects the residual NAF stand-in path: the
+% accept/reject outcome is decided ON-CHAIN by the CONJUNCTION of an
+% allow-sum fold ([PLte threshold sum]) AND a forbid-bag [PNullList] null
+% check (accept iff the forbidden bag is empty). This is the stand-in for a
+% Datalog rule like [ok :- payment(X), X >= 10, not forbidden(_).] (no
+% rule/variable surface here — see the audit open items).
+%
+% This file exercises the W9 residual NAF stand-in path
+% (a FORBID directive is present).
+%
+%   FACT payment(10).       allow amounts 10, 20
+%   FACT payment(20).       allow sum 30
+%   THRESHOLD 25.           sum 30 >= 25 AND forbid bag empty -> ACCEPT
+%   FORBID forbidden.       forbidden predicate has no facts -> empty bag
+
+PREDICATE payment.
+COLUMN 0.
+FACT payment(10).
+FACT payment(20).
+THRESHOLD 25.
+FORBID forbidden.

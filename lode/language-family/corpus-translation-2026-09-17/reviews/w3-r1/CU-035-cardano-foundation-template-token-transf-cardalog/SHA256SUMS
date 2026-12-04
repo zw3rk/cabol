@@ -1,0 +1,28 @@
+# SHA256SUMS — W3 round-1 senior review: CU-035-cardano-foundation-template-token-transf x cardalog
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max
+# identity date 2026-09-27 (per dispatch); review session executed 2026-09-28
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 1422ac6e4be74cec0d4a350ad008c66ffe5004ae  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (record as accepted-pending-route; a6_confirmed=true) — REVIEW.md §9
+# All hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+9d53d98512c4b73adfe449a90a1816bfb687e65f7f5c2cc23f676f53ffb2879f  lode/language-family/corpus-translation-2026-09-17/reviews/w3-r1/CU-035-cardano-foundation-template-token-transf-cardalog/REVIEW.md
+# artifact under review (matches ask)
+733f7e0cee2c02923ab155856b0b2713b88d40c38e3cb8b8da2491dfa38e3d0b  examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.clog
+# unit companions as reviewed (controller-assembled claims; audited, not credited as proof)
+44aafac1fb63963f9ebe746270d31e94f7bb56a9f0464ac1271641838735d0cc  examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/SOURCE.md
+1c5a7c4eb853598f84176f7583f2ab1b31e149da6971ef25bb3548089f5d9f61  examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/LIMITATIONS.md
+cb3d56989c2ea296cc5dab43331278b2057c3d009589cc370ea1226f53c18b8e  examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/VERIFICATION.md
+# corpus source of record (matches pinned sha256; read-only, never executed)
+b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/token-transfer/onchain/aiken/validators/token-transfer.ak
+# style authorities consulted
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+# cited accepted precedents read this session
+54f63a407be579e9bd2e33ecdd46e5cc529a35ef98af7bf6f6069f77023f6fdb  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.clog
+f7333344ec2749f059ac4c8fbac81992b45ae2eed0c6e7c6acd2f12f3f2762aa  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.clog
+8ee064698661809c0947645f8fa7647ba149cdd739a907c228c8b06dbc25d03b  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.clog
+b95df54c070223b4aa5ba8dfef9171833516bedbc77bf1beb5d79625993ef694  examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.clog
+18cbdaa73c6f971c59941444e77332f1bb82f867efc7c19640724652f52afc81  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.clog

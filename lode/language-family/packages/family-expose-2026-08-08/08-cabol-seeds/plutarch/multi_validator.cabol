@@ -1,0 +1,57 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MULTI-VALIDATOR.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-26".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Two-endpoint spending validator: CLAIM and CANCEL.
+      *
+      * Plutarch's multi_validator combines spending and minting
+      * inside one source unit. CABOL contracts are
+      * single-purpose, so this example demonstrates the same
+      * "one validator, many endpoints" idea via an integer
+      * action discriminator on the redeemer:
+      *
+      *   CLAIM  (action=0): tx must be AFTER UNLOCK-TIME and the
+      *                      BENEFICIARY must sign.
+      *   CANCEL (action=1): SELLER may always reclaim the UTxO
+      *                      (e.g. mis-listed escrow) by signing.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+       01 MULTI-DATUM.
+          05 SELLER             PIC X(28).
+          05 BENEFICIARY        PIC X(28).
+          05 UNLOCK-TIME        PIC S9(18) USAGE COMP-5.
+      *
+       01 MULTI-REDEEMER.
+          05 ACTION             PIC 9(1).
+             88 CLAIM-ACTION    VALUE 0.
+             88 CANCEL-ACTION   VALUE 1.
+      *
+       01 SCRIPT-CONTEXT.
+          05 FILLER             PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MULTI.
+      *
+           EVALUATE TRUE
+              WHEN CLAIM-ACTION
+                 VALIDATE TIME-RANGE IS AFTER UNLOCK-TIME
+                 VALIDATE SIGNATURE OF BENEFICIARY
+
+              WHEN CANCEL-ACTION
+                 VALIDATE SIGNATURE OF SELLER
+
+              WHEN OTHER
+                 REJECT BECAUSE "Unknown action"
+           END-EVALUATE.
+      *
+           ACCEPT.
+
+       END CONTRACT MULTI-VALIDATOR.

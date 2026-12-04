@@ -1,0 +1,17 @@
+fe6fb305bba83da5acd0aabc7f974af641233ff31a9355f02bebf9a8843141d7  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-089-validity-range-handling-karda/REVIEW.md
+ff607fc8fae578bd10947e04c90e4e8c1722f7da7cdce93fdbfff810ce0a3cac  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.karda
+40386321a7183206e7aab1db05f621632b4ad71e5f1f277fc39e9e6d4911b6ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/SOURCE.md
+00a72b30128b1acf15a79943ee269866a48f61296ecf7ab1c18fbb82f349c996  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/LIMITATIONS.md
+1e21d2a969459718e39ac3e0ee755b675499f1eb0c35f99e99c2530a21a6012d  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/VERIFICATION.md
+ec5ef3543a1bdba2d62a4fab5eb49007d402ad4edd7e2469363601b550408aa5  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.pascard
+1078f462740926e086393fe59ce1d8fb6fd78f0ae747a03b3a9d0626680cfb1e  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-089-validity-range-handling-karda/REVIEW.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+1979796f73fed558014e049d10dbf85134263ddc18eecd5e99754ae71b983b30  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/validity-range-normalization.ak
+# Round-1 pinned artifact bytes (git blob at commit 6697c680e, `git show | shasum -a 256`):
+# 7fecb5b69891bbcd840295934fbc722bd89051330641ae3b92d22e894b4e7bd7  (blob) examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.karda
+# Reviewer: GLM-5.3-Flash (interim provider per 2026-09-23 directive), fresh context, W1 re-review round 2, 2026-09-24 session.
+# Supersedes the predecessor invocation's REVIEW.md sha256 56895e5d589e1f8d5ea49529cd949c5bbb364aea1a353d48304931de91a4dd05 (disclosed in REVIEW.md).

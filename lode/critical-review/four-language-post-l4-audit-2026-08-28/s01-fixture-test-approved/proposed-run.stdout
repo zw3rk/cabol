@@ -1,0 +1,33 @@
+S-01 PluC version: pluc version 0.2.0
+Supported Plutus Core versions: 1.0.0, 1.1.0
+AdaBasic FC01 Claim exact-two status=0 stderr=
+AdaBasic FC01 Claim malformed-empty status=1 stderr=Evaluation error: headList: empty list
+AdaBasic FC01 Claim malformed-one status=1 stderr=Evaluation error: tailList: empty list
+AdaBasic FC01 Claim malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_05dfc7.uplc:226:428: Evaluation error: Encountered error term
+AdaBasic FC01 Claim negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_92c8b0.uplc:202:500: Evaluation error: Encountered error term
+AdaBasic FC05 Claim exact-two status=0 stderr=
+AdaBasic FC05 Claim malformed-empty status=1 stderr=Evaluation error: headList: empty list
+AdaBasic FC05 Claim malformed-one status=1 stderr=Evaluation error: tailList: empty list
+AdaBasic FC05 Claim malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_62e474.uplc:506:200: Evaluation error: Encountered error term
+AdaBasic FC05 Claim negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_caceb2.uplc:287:281: Evaluation error: Encountered error term
+PasCard FC01 Claim exact-two status=0 stderr=
+PasCard FC01 Claim malformed-empty status=1 stderr=Evaluation error: headList: empty list
+PasCard FC01 Claim malformed-one status=1 stderr=Evaluation error: tailList: empty list
+PasCard FC01 Claim malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_a7b5f7.uplc:203:374: Evaluation error: Encountered error term
+PasCard FC01 Claim negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_b1f4cd.uplc:179:446: Evaluation error: Encountered error term
+PasCard FC05 Claim exact-two status=0 stderr=
+PasCard FC05 Claim malformed-empty status=1 stderr=Evaluation error: headList: empty list
+PasCard FC05 Claim malformed-one status=1 stderr=Evaluation error: tailList: empty list
+PasCard FC05 Claim malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_bb2b05.uplc:513:210: Evaluation error: Encountered error term
+PasCard FC05 Claim negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_ef10a2.uplc:296:376: Evaluation error: Encountered error term
+AdaBasic checked-in portfolio FC01 exact-two status=0 stderr=
+AdaBasic checked-in portfolio FC01 malformed-empty status=1 stderr=Evaluation error: headList: empty list
+AdaBasic checked-in portfolio FC01 malformed-one status=1 stderr=Evaluation error: tailList: empty list
+AdaBasic checked-in portfolio FC01 malformed-three status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_4b6167.uplc:226:428: Evaluation error: Encountered error term
+AdaBasic checked-in portfolio FC01 negative status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_1aed66.uplc:202:500: Evaluation error: Encountered error term
+.AdaBasic FC05 under-applied status=0 stderr=({cpu: 64100 | mem: 500})
+.PasCard raw teaching credential status=0 stderr=({cpu: 33725513 | mem: 134780})
+PasCard wrong canonical credential status=1 stderr=/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/s01_pluc_848983.uplc:74:327: Evaluation error: Encountered error term
+.
+Ran: 3 tests in: 1.91 seconds.
+OK

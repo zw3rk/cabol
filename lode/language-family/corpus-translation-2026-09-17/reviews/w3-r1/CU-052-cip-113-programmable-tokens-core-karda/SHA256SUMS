@@ -1,0 +1,15 @@
+c82820bcc421d7f64dbebe9118ca2ee7b466a2eb1be3074246cec98aee8ed8ae  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.karda
+b61a189d004ccbf8769c38077ab48dabae973b7cecf5c68f50630e1963a384c4  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/SOURCE.md
+1166aad10a2f635cb7afd389c458f4b83628bf5b19778cdd3873fc067c8a2905  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/LIMITATIONS.md
+b98e006b794a05bb47416e960bd89abe66aceed26b45a0dea06038bf2298583b  examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/VERIFICATION.md
+eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens/9db7e0629a15/validators/issuance_mint.ak
+0fbfe9ba710d8662050afbb3a90ee9189cc52aafa4966593273aa9727a0d1f5a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens/9db7e0629a15/lib/types.ak
+a29b69fa527dfc5c4f61306101aef9637f26f39b2abfde28128208308c2a67c7  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cip113-programmable-tokens/9db7e0629a15/LICENSE
+a29b69fa527dfc5c4f61306101aef9637f26f39b2abfde28128208308c2a67c7  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/licenses/cardano-foundation/cip113-programmable-tokens/9db7e0629a15/LICENSE
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+e26127303c3102d1f18c2e610a8c1a1fe80784cfbf273b460077962a702c084b  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda
+72dc1e1ad9b7586f7e95556a0ec90cb53f36131be4cf38f922c5302eeef8ca52  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda
+6f90cb2f2949f1171dc85ef6273b2af9e2cd2ea3dc8bc5ef923ef5c4c67fcb9f  examples/family/contracts/FC03-multisig-threshold/karda/port.karda

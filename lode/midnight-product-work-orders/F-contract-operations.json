@@ -1,0 +1,37 @@
+{
+  "format": "cabol-midnight-product-work-order", "version": 1, "lane": "F",
+  "task": "Generic contract calls, read/describe and explicit isolated proof checking",
+  "provider": "gpt-6-astra", "reasoning": "high",
+  "taskWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-contract-ops-20261003",
+  "taskBranch": "midnight/product-contract-ops-20261003",
+  "readFirst": ["CLAUDE.md", "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md", "test/midnight_product/fixtures/protocol-v1.json", "runtime/midnight/deploy.mjs", "runtime/midnight/reconcile.mjs", "runtime/midnight/abi.mjs", "runtime/midnight/values.mjs", "runtime/midnight/witnesses.mjs", "runtime/midnight/private-state.mjs", "runtime/midnight/wallet.mjs"],
+  "writeOnly": ["runtime/midnight/call.mjs", "runtime/midnight/read.mjs", "runtime/midnight/describe.mjs", "runtime/midnight/prove.mjs", "test/midnight_product/contract-ops/"],
+  "doNotWrite": ["OCaml/checker/CLI/shared build files", "C ABI/values", "D foundation", "E deployment/reconcile", "H loader/runner/package locks", "legacy tests/goldens"],
+  "interfaces": {
+    "request": "Runner dispatches exported call/read/describe/prove functions with frozen request fields + validated runtime profile, map request.address to contractAddress. Coordinate exact exports with implement_installed. arguments are already OCaml-validated typed wire scalars; Node must validate values again against ABI before decode/execution, not reconstruct names.",
+    "read": "cabol contract ADDRESS --read has no entrypoint: return full lossless public ledger/state and useful public identity. --describe returns ABI/public metadata. No wallet/private witness/prover construction.",
+    "loader": "H loadCheckedContract({validatedBundle}) -> {module,abi,root,packageDigest,circuits}. abi normalized C {raw,entries,witnessCallbacks,storage}. Contract.initialState method; module ledger decode.",
+    "registry": "Root resolves package from explicit --package or network/address registry and invokes authoritative OCaml check before runner. Node verifies deployed identity/verifier keys before writes, optional explicit-package unregistered calls require explicit private state configuration or refuse clearly; no ABI discovery assumption.",
+    "transactions": "Use D runTransaction/sdkTransactionSteps and encrypted privateStore, same path for board and scalar. Review ID/TTL/lock fixes pending: consume dependency commits without editing D.",
+    "proof": "scenariosFile explicit JSON runtime inputs/state format propose early and freeze with root. Generic SDK createUnprovenCallTx/fromInitialStates and proof provider, verify actual proof acceptance. No audit commit-only adapter. Dry run cannot change application state; encrypted scenario evidence/public opaque record bound to package."
+  },
+  "acceptance": [
+    "Every Lane F checklist item, while root owns parser/sourcecheck/offlinecheck CLI glue and H owns installed runner",
+    "Reject unsupported/pure/local chain-call entrypoints, unknown/ambiguous aliases, wrong counts/types/network, mismatched package/deployed verifier keys before wallet/proof startup",
+    "Calls reconnect saved network/account/contract/privateStateID state; require matching package; persist recovery before submission and apply once only complete success",
+    "Read and describe with unavailable seed/password/witness/proof services; return lossless decimal/hex/bool typed values and public IDs, never private state",
+    "Explicit generic proof test handles state-changing witnesses in isolated cloned state; application DB/bundle/package identity unchanged; public attestation has opaque evidence reference, no private values/guessed-input digests",
+    "Paired tests cover tamper/missing key/schema/circuit, pure/local refusal, empty/failing replay, wrong-secret clear/occupied post/vacant clear, scalar Uint64/bytes/bool/Field calls, pending/failed recovery",
+    "Use real public pinned SDK adapters in defaults. Inspect official installed source/API for offline preparation; do not claim real proof or chain success from mocks"
+  ],
+  "execution": [
+    "Minimal-env Node tests, no real wallet seed loading/proof requests/chain writes in initial slice. Heavy Nix/native build slot currently H; request before any heavyweight gate.",
+    "Share interface/scenario proposals early with root and H. No further agents/provider dispatch. Semantic commits/no push/trailers. Exact commits/tests/limits in handoff, independent review later."
+  ],
+  "taskBaseCommit": "0080126acf62027044e5990d286a356eb6cd5549",
+  "taskBaseProvenance": {
+    "source": "local branch creation reflog",
+    "recordedOn": "2026-10-03",
+    "note": "Exact task base recorded after implementation; distinct from the shared research baseline and interface freeze commit. This does not alter earlier dispatch chronology."
+  }
+}

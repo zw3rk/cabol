@@ -1,0 +1,74 @@
+(** Family CU-046 SundaeSwap yield farming v2 freezer
+   (contracts/freezer/validators/freezer.ak) under the locked PasCard
+   surface, spending purpose, shell 2 of style-guide PAS-17. The pinned
+   file holds exactly one validator, can_unlock(datum: StakeDatum, _r:
+   Void, ctx) (freezer.ak:21-33), whose whole policy is the delegation
+   multisig.satisfied(datum.owner, ctx.transaction.extra_signatories,
+   ctx.transaction.validity_range) (freezer.ak:27-31). Datum ABI: the
+   record keeps the consumed subset only (owner: PaymentKeyHash,
+   coarsened from the source's MultisigScript tree per the
+   CU-145/CU-157 nominal-coarsening precedent); note: the StakeDatum
+   Data above is an unused store type (freezer.ak:9-14). The data
+   field is never read on-chain. No redeemer dispatch: the source
+   redeemer is Void and never read. RECORDED GAP (lane 88 r27): the unit
+   ships no artifact. The r22 form requires SignedBy(Datum.owner) and
+   compiles, but it is VACUOUS on source-shaped data: the declared
+   record is 1-wide while the source is 2-wide. Source StakeDatum
+   declares owner and data (freezer.ak:9-12), so every source-shaped
+   datum rejects
+   at the B1 tag-and-arity boundary, including the source-accepted
+   Signature-leaf unlocks (owner Signature key present in
+   extra_signatories, freezer.ak:27-31 with the test scaffold's Spend
+   shape at :63-67 — value-proven on source-shaped data at default and
+   -O1, r27 battery CU-046.prefail). The guard cannot be restored on
+   the locked surface — the MultisigScript tree has no carrier, no
+   recursion or loops evaluate it, and the Before/After fence legs have
+   no carrier — so the unit refuses instead of shipping the vacuous
+   compile: the honest guard below spells the source's
+   multisig.satisfied call, but it has no surface predicate, so `pascard
+   check` and `pascard compile` (default and -O1) refuse with the located
+   unknown-predicate diagnostic and no artifact is written (the datum
+   owner stands in as a shape placeholder; the refusal is the unknown
+   predicate itself, independent of the operands).
+
+   unit-id: CU-046-sundaeswap-yield-farming-v2-freezer
+   corpus-row: CC-0046
+   source-repo: https://github.com/SundaeSwap-finance/sundae-yield-v2
+   source-commit: 2c17e3005eab4a81a70cc91946f0339e38959eb4
+   source-path: contracts/freezer/validators/freezer.ak
+   source-sha256: 572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d
+   license: unknown
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0046-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+   r27 lane-88-b4 refusal: replaced the vacuous coarsened-owner body with
+   the honest multisig guard; parse stays exit 0, check/compile refuse
+   located PASC-EP-E008, no artifact ships; batteries CU-046.prefail
+   (vacuous proof) and CU-046 (refusal).
+*)
+program SundaeswapYieldFarmingV2Freezer;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  StakeDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: StakeDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as StakeDatum;
+
+  require(MultisigSatisfied(ctx.TxInfo, D.owner));
+  accept
+end.

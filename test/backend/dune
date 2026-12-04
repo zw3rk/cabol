@@ -1,0 +1,324 @@
+; Backend package tests (BE-006 / BE-010 / BE-011):
+(test
+ (name test_located_backend)
+ (modules test_located_backend)
+ (libraries cabol.backend cabol.cps cabol.common ounit2))
+
+(test
+ (name test_uplc_provenance)
+ (modules test_uplc_provenance)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_C3_divide_floor_fold)
+ (modules reg_C3_divide_floor_fold)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A1_divide_truncating)
+ (modules reg_A1_divide_truncating)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+            cabol.parser ounit2))
+
+(test
+ (name test_constant_provenance)
+ (modules test_constant_provenance)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser ounit2 str)
+ (deps
+  (glob_files ../golden/sourcemaps/array_assign_test/*)
+  (glob_files ../golden/sourcemaps/array_assign_dynamic_test/*)
+  (glob_files ../golden/sourcemaps/inspect_all_test/*)
+  (glob_files ../golden/sourcemaps/search_all_test/*)
+  (glob_files ../golden/sourcemaps/search_test/*)
+  (glob_files ../golden/sourcemaps/size_error_test/*)
+  (glob_files ../golden/sourcemaps/test_replace_directive/*)))
+
+(test
+ (name test_cps_producer_seams)
+ (modules test_cps_producer_seams)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser ounit2 str)
+ (deps
+  (glob_files ../golden/sourcemaps/perform_until_test/*)
+  (glob_files ../golden/sourcemaps/evaluate_range_test/*)
+  (glob_files ../golden/sourcemaps/array_assign_dynamic_test/*)
+  ../../examples/complex/hydra_channel.cabol))
+
+; Mock determinism + BE-E010; real compile_from_cps C00 / BE-E010 / invariant.
+
+(tests
+ (names test_backend)
+ (modules test_backend)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+            cabol.parser ounit2 str unix)
+ (package cabol))
+
+(test
+ (name test_ox_d04_live_chain)
+ (modules test_ox_d04_live_chain)
+ (deps (glob_files ../kernel/fixtures/ox-d04-live-chain/*))
+ (libraries cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol))
+
+(tests
+ (names test_residual_sc_fragment)
+ (modules test_residual_sc_fragment)
+ ; cabol.parser is needed by the S1 cross-path parity test, which
+ ; compiles a real CABOL TX-VALID-FROM/TO lookup program to exercise
+ ; src/cps/transform_v3_helpers.ml bound_effective_endpoint.
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+            cabol.parser ounit2 str)
+ (package cabol))
+
+(tests
+ (names test_residual_line_dsl)
+ (modules test_residual_line_dsl)
+ (libraries cabol.backend cabol.common ounit2 str)
+ (package cabol))
+
+(tests
+ (names test_source_map_v3)
+ (modules test_source_map_v3)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2 yojson)
+ (package cabol))
+
+; G07S functional cores are copied into tests only.  Their production
+; instantiations are sealed inside cabol.backend.
+(rule
+ (target pluc_process_contained_core_testable.ml)
+ (deps ../../src/backend/pluc_process_contained_core.ml)
+ (action
+  (copy %{dep:../../src/backend/pluc_process_contained_core.ml} %{target})))
+
+(rule
+ (target publication_fs_core_testable.ml)
+ (deps ../../src/backend/publication_fs_core.ml)
+ (action (copy %{dep:../../src/backend/publication_fs_core.ml} %{target})))
+
+(test
+ (name test_pluc_contained)
+ (libraries cabol.backend cabol.common ounit2 unix)
+ (modules test_pluc_contained pluc_process_contained_core_testable))
+
+(test
+ (name test_publication_fs)
+ (libraries cabol.backend cabol.common ounit2 unix)
+ (modules test_publication_fs publication_fs_core_testable))
+
+(test
+ (name test_enrolled_route_bounds)
+ (modules test_enrolled_route_bounds)
+ (libraries cabol.backend cabol.common cabol.cps cabol.kernel cabol.uplc ounit2))
+(test
+ (name test_cps_map_snapshot)
+ (modules test_cps_map_snapshot)
+ (libraries cabol.backend cabol.common cabol.cps ounit2 str))
+
+(test
+ (name test_paid_phase_spans)
+ (modules test_paid_phase_spans)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A2_validate_forced_builtins)
+ (modules reg_A2_validate_forced_builtins)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.parser
+            ounit2 str))
+
+(test
+ (name test_eval_force)
+ (modules test_eval_force)
+ (libraries cabol.backend cabol.uplc ounit2 zarith))
+
+(test
+ (name reg_A3_dead_binding_totality)
+ (modules reg_A3_dead_binding_totality)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A5_church_chain_guard)
+ (modules reg_A5_church_chain_guard)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2 str))
+
+(test
+ (name reg_A6_sourcemap_determinism)
+ (modules reg_A6_sourcemap_determinism)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A7_compute_span_borrow)
+ (modules reg_A7_compute_span_borrow)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A8_missing_delay_warning)
+ (modules reg_A8_missing_delay_warning)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+(test
+ (name reg_A9_string_literal_escapes)
+ (modules reg_A9_string_literal_escapes)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2))
+
+; DEF-D-04: [tails_to] is module-internal, so reg_D4 compiles a copy of
+; residual_sc_fragment.ml (with its Purpose_gate_names injection, as the
+; backend library's preprocessor does) and tests the helper directly.
+(rule
+ (target residual_sc_fragment_testable.ml)
+ (deps
+  ../../src/backend/residual_sc_fragment.ml
+  ../../src/backend/purpose_gate_names.ml)
+ (action
+  (bash
+   "printf '%s\\n' 'module Purpose_gate_names = struct' > %{target} && cat %{dep:../../src/backend/purpose_gate_names.ml} >> %{target} && printf '\\n%s\\n' 'end' >> %{target} && printf '%s\\n%s\\n%s\\n' 'module Cps_builder = Cabol_backend.Cps_builder' 'module Purpose_gate = Cabol_backend.Purpose_gate' 'module Backend_input = Cabol_backend.Backend_input' >> %{target} && cat %{dep:../../src/backend/residual_sc_fragment.ml} >> %{target}")))
+
+(test
+ (name reg_D4_tails_to_guard)
+ (modules reg_D4_tails_to_guard residual_sc_fragment_testable)
+ (libraries cabol.backend cabol.cps cabol.common ounit2))
+
+; PV11 round 2: safety guards of the O3-only ifThenElse->case and
+; tailList-chain->dropList rewrites (failing branch, unknown/non-Bool
+; condition, short/long tailList chains).
+(test
+ (name reg_PV11_rewrite_guards)
+ (modules reg_PV11_rewrite_guards)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith unix ounit2))
+
+; PV11 round 3 (review F2): Bool case cardinality through the real pluc —
+; both Bool values with 0, 1, 2 and 3 branches, values and costs.
+(test
+ (name test_pluc_case_arity)
+ (modules test_pluc_case_arity)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
+
+; PV11b: Pair/List/Integer/Unit case semantics through the real pluc —
+; every probe row must agree with the reference evaluator, and the
+; applied/direct cost shapes match the probe matrix.
+(test
+ (name test_pluc_case_pair_list)
+ (modules test_pluc_case_pair_list)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
+
+; PV11b: optimizer pair/list rewrites and the extended ifThenElse
+; guard — rewrite occurrence, no-rewrite guards, equal verdicts
+; through pluc and the reference evaluator, O3 end to end.
+(test
+ (name reg_PV11b_rewrites)
+ (modules reg_PV11b_rewrites)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith unix ounit2))
+
+; O3 code factoring: repeated alpha-equivalent subtrees become one
+; shared definition just inside the forced-builtin prelude — positive
+; closed/open cases, laziness under delay/lambda/case, equal failures,
+; shadowing and same-text/different-unique guards, unprofitable
+; no-change, prelude placement, and O-level gating.
+(test
+ (name reg_factor_code_sharing)
+ (modules reg_factor_code_sharing)
+ (libraries cabol.backend cabol.uplc cabol.common zarith unix ounit2))
+
+; O3 lazycase: Bool-case delay elision — positives (both Bool values,
+; dormant error branch, one-branch form, nesting, beta-bound
+; condition, locations), refused shapes (pair/list/constr-data,
+; integer/unknown scrutinees, bare branch, non-direct force, wrong
+; branch counts), O-level gating, and the disable control.
+(test
+ (name reg_lazycase_delay_elision)
+ (modules reg_lazycase_delay_elision)
+ (libraries cabol.backend cabol.uplc cabol.common zarith unix ounit2))
+
+; O3 choosedata: kind-test rewrite — R1 (k = 0, 2, 4, both argument
+; orders), R2 (integer and Bool branches), each over all five Data
+; kinds with identical values and no cost rise; refused shapes (delay
+; branch, error body, parameter-using body, 6/8 arguments,
+; non-constant k, bare/over-forced heads); typeof Bool result,
+; idempotence, locations, composition with pv11case/lazycase, O-level
+; gating, and the disable control.
+(test
+ (name reg_choosedata_kind_test)
+ (modules reg_choosedata_kind_test)
+ (libraries cabol.backend cabol.uplc cabol.common zarith unix ounit2))
+
+; O3 beta2: one beta_reduce round plus dead-binding cleanup after the
+; single-shot passes — pv11list/pv11pair var-arg leftovers reduced,
+; single-use var redex inlined, capture-blocked and non-total
+; multi-use left alone, O3 end to end, disable control, idempotence.
+(test
+ (name reg_beta2_post_single_shot)
+ (modules reg_beta2_post_single_shot)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith unix ounit2))
+
+; S-C gap01: value-level tests for the additive substrate combinators
+; (leaf_term / bound_int_at_least / bound_int_greater_than /
+; bounded_authorized_signer_count_at_least_bound{,_in_context}).
+(test
+ (name test_sc_gap_combinators)
+ (modules test_sc_gap_combinators)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+            ounit2))
+
+; R4-P0: compile-time script-parameter application (design review option
+; i-a). Value-level tests through the real pipeline + committed byte
+; goldens under test/golden/params/ (regenerate with
+; `make update-r4p0-params-golden`).
+(test
+ (name test_apply_params)
+ (modules test_apply_params)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
+            ounit2)
+ (deps (glob_files ../golden/params/*)))
+
+; F1 of the optimization-flag review: the request is an argument of one
+; compile_from_cps call, never ambient state.
+(test
+ (name test_requested_optimization)
+ (modules test_requested_optimization)
+ (libraries cabol.backend cabol.common ounit2 threads.posix))
+
+; Forwarding audit (optimization-flag review round 2): inside every NAME_with
+; implementation, a call to a value that has a _with sibling, or to
+; Compile.compile_from_cps, must use the sibling and pass the request.
+(rule
+ (alias runtest)
+ (deps audit_request_forwarding.py (source_tree ../../src))
+ (action
+  (run python3 %{dep:audit_request_forwarding.py})))
+
+; Evaluator regression: chooseData / unConstrData over all constructor tags
+; through the real pluc (catches a pin regression such as aff38dcc).
+(test
+ (name test_pluc_data_kinds)
+ (modules test_pluc_data_kinds)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
+
+; Cost-exp run 4 one-compare regression: the shared validity-range check
+; emits one deadline compare (closure-flag-chosen bound) through the real
+; AdaBasic compiler, with pluc verdicts for closed/open bounds, deadline
+; equal to the bound, infinities, and a non-0/1 closure tag.
+(test
+ (name test_validity_one_compare)
+ (modules test_validity_one_compare)
+ (libraries cabol.backend cabol.adabasic cabol.kernel cabol.uplc cabol.common
+            ounit2 unix zarith))
+
+; O3 round 4: seeded differential for the UPLC optimizer — generated
+; small well-typed closed terms (plus every blocking reviewer witness
+; from rounds 1-2 as fixed seeds) must agree across unoptimized, O1,
+; O3 and O3-with-beta2-disabled through the reference evaluator.
+(test
+ (name test_o3_optimizer_differential)
+ (modules test_o3_optimizer_differential)
+ (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
+
+; Lane 34 round 2: non-Bool IF condition verdict pin — value-level
+; through the real CABOL compile path and the fixed pluc: an integer
+; FUNCTION call as IF condition rejects with the bool-condition type
+; mismatch at every level O0..O3, each level's verdict equal to O0's.
+(test
+ (name reg_totality_nonbool_condition)
+ (modules reg_totality_nonbool_condition)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.backend ounit2 unix)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

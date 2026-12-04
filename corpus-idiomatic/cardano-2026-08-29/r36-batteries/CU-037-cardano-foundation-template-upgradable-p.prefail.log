@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-037-cardano-foundation-template-upgradable-p.prefail.log
+unit: CU-037-cardano-foundation-template-upgradable-p  corpus-row: CC-0037
+oracle: {"blob_sha": "fbf52b01a7ba9bd62160808d24aeba30ecd99490", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend UPDATE/SPEND (proxy.ak); single UPDATE key_signed conjunct (222-226) as the redeemer-blind policy; continuation/delegation legs unmodeled; PRE-GAP form battery", "path": "upgradable-proxy/onchain/aiken/validators/proxy.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_95_9984
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-update-owner-signed  expect=accept
+  why: source UPDATE accepts owner-signed rotation with the state-token continuation, inline continuation datum and opt-in legs (proxy.ak:222-226, :194-235); owner aa signs here on the matching ProxyDatum; the continuation/delegation legs are beyond the teaching ctx (the recorded gap); artifact rejects regardless (reject-all: the pre-gap form admits nothing at value level)
+  default=reject o1=reject MISMATCH
+  encode: 
+row probe-update-owner-no-continuation  expect=reject
+  why: source UPDATE rejects: owner-signed but no state-token continuation at the script address, no inline continuation datum and no delegation withdrawal from the pointed script (proxy.ak:194-235, :137,141-145,265-273); artifact rejects (reject-all)
+  default=reject o1=reject OK
+  encode: 
+row reject-update-unsigned  expect=reject
+  why: source UPDATE rejects: owner key_signed missing (proxy.ak:222-226); artifact rejects: script_owner not in signatories
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-update-owner-signed mismatch (default=reject o1=reject)

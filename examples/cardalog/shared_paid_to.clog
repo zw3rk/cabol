@@ -1,0 +1,27 @@
+% shared_paid_to.clog — locked module rewrite (lane 94 r25) of the retired
+% typed family port (marker: shared_paid_to).
+%
+% Policy: the outputs paying the enrolled key ben (28-byte printable name
+% 'ben' padded with '_', spelled as 56-hex inside pkh/1) must total at
+% least 40 lovelace. Reaching 40 accepts; anything below rejects.
+:- module(shared_paid_to, [shared_paid_to/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(shared_paid_to/1).
+:- predicate(ben/1).
+:- argument(ben/1, 1, payment_key_hash, out).
+:- determinism(ben/1, semidet).
+
+ben(pkh('62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f')).
+
+shared_paid_to(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_, _)
+    )
+) :-
+    ben(Ben),
+    sum(tx_output(Ben, Amount), Amount, Paid),
+    Paid >= 40.

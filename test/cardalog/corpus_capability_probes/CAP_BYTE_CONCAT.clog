@@ -1,0 +1,9 @@
+% CAP-BYTE-CONCAT probe (lane 94 r29 shard 2): concatenate two byte strings
+% (asset-name construction family: CU-095 collection ++ " (" ++ dec ++ ")",
+% CU-016 refNftName/userNftName). Expected: refusal (no concat relation).
+:- module(cap_byte_concat, [probe_c/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe_c/1).
+probe_c(script_context(_Tx, _R, spending_script(_Ref, _D))) :-
+    concat_bytes("ab", "cd", _Out).

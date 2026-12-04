@@ -1,0 +1,462 @@
+      * unit-id: CU-123-plinth-template-auction
+      * corpus-row: CC-0123
+      * source-repo: IntersectMBO/plinth-template
+      * source-commit: af68a89b968f5978758047f6da855ba57553f447
+      * source-path: template/src/AuctionValidator.hs
+      * source-sha256: c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-123-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-123-PLINTH-AUCTION.
+       AUTHOR. "W2-CU-123-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the IntersectMBO plinth-template
+      * auction (AuctionValidator.hs, auctionTypedValidator): a
+      * first-price single-lot English auction spending validator.
+      * AuctionParams (20-33) carries the seller key hash, the
+      * auctioned asset's currency symbol and token name, the
+      * minimum first bid, and the auction end time. The datum is
+      * the highest bid so far (AuctionDatum = Maybe Bid, 62-72);
+      * the redeemer is NewBid Bid = Constr 0 [Bid] or Payout =
+      * Constr 1 [] (78-82). A Bid (40-52) is Constr 0 [address
+      * bytes, pkh, amount]; its Eq (54-60) compares pkh and
+      * amount only.
+      *
+      * Datum relocation (CBL-30(3), the CU-154 default): the five
+      * makeLift AuctionParams have no validator-parameter
+      * construct on the locked surface, so they are carried in
+      * the spending datum — Constr 0 [seller, currencySymbol,
+      * tokenName, minBid, endTime, highestBid]. Disclosed
+      * instance/trust-model change: parameter selection moves to
+      * output-datum configuration, and a source-encoded datum
+      * (a bare Maybe Bid) rejects at the boundary decode (extra
+      * fields).
+      *
+      * Source policy, NewBid (111-123): the bid must exceed the
+      * standing highest bid or, as the first bid, meet the
+      * minimum (132-135); the validity range must lie within
+      * to endTime (136-137); the outbid bidder is refunded
+      * exactly (138-149); and exactly one continuing output must
+      * restate the new bid in its inline datum and carry the bid
+      * lovelace plus one of the lot token (156-184). The source
+      * checks no signature on bids; none is added (A2).
+      * Source policy, Payout (124-131): the validity range must
+      * lie within from endTime (185-186); the seller receives
+      * the highest bid, if any (188-199); the lot token goes to
+      * the highest bidder, or back to the seller when there was
+      * no bid (201-214).
+      *
+      * Expressibility basis (CU-040 round 1, F-1): the shipped
+      * V3 ScriptContext probe CALL table is the shipped
+      * intrinsic catalogue, so every leg inside it is translated
+      * (CBL-28(a)).
+      *
+      * Time mapping (CBL-27, pinned by the helper): Plutus
+      * Interval.contains is the inclusive containment that the
+      * opshin pin spells IS AT OR AFTER on the effective lower
+      * bound (CU-154), and validPayoutTime uses the LOCK verb.
+      * The bid leg is the mirror upper bound: to endTime
+      * contains the range iff the range's effective upper
+      * endpoint is at or before endTime; CALL "tx-valid-to"
+      * returns that closure-adjusted endpoint, so the word
+      * relational IS GREATER THAN rejects exactly the late bids.
+      * On a non-finite upper bound the probe errors at runtime;
+      * the source rejects the same shapes.
+      *
+      * Flagged surface compositions for review (neither token is
+      * new): WHEN CONSTR 0 (WS-NEW-BID) binds a constructor
+      * payload into a USAGE DATA target (FC05 per-arm binds;
+      * CU-040 probe-reads the bound opaque Data), and EVALUATE
+      * MATCHING dispatches the declared datum sub-field
+      * HIGHEST-BID (CU-006 idiom).
+      *
+      * Recorded gaps and disclosed deviations (CBL-26/CBL-28):
+      *   - The refund, seller-payout and winner-asset probes
+      *     read the TOTAL paid to a key (value-paid-to-pubkey),
+      *     the proxy CU-007 records for the source's
+      *     single-output List.find: payments split across
+      *     several outputs to the same key pass here and reject
+      *     in the source; the totals are exact, and only
+      *     public-key-credential outputs count, matching
+      *     toPubKeyHash == Just _.
+      *   - The continuing-output legs need the script's own
+      *     hash; a spending validator has no self-hash binding,
+      *     so the CU-084 r2 disclosed placeholder (CBL-30(3),
+      *     TO_BE_FILLED_BY_COMPILER + VALUE SPACES) defers
+      *     initialization to deployment; unresolved, the census
+      *     reads 0 and every arm rejects (fail-closed narrow
+      *     gap).
+      *   - The continuing output's inline datum is read
+      *     field-wise: fields 0, 1, 3 and 4 must restate the
+      *     spending datum's SELLER, CURRENCY-SYMBOL, MIN-BID
+      *     and END-TIME (AuctionParams are script-immutable in
+      *     the source, applied 228-233; relocation makes the
+      *     output datum their carrier, so a bidder-constructed
+      *     datum must not mutate them), and field 5 must be
+      *     Just a Bid equal field-wise to the new bid (pkh,
+      *     amount; the source Bid Eq, address ignored); Nothing
+      *     rejects (the source's traceError, 165-166) and a
+      *     hashed or missing inline datum aborts the probe
+      *     (169-172), same fail-closed direction. TOKEN-NAME
+      *     (field 2, USAGE DATA) has no sanctioned equality
+      *     form on this surface and is unchecked (LIMITATIONS).
+      *   - Bid payloads (redeemer and datum) decode as opaque
+      *     Data whose fields are typed only at the probe (tag
+      *     and field-type mismatches abort — the source's
+      *     fromBuiltinData failures); byte widths are not
+      *     enforced, so a wider-than-28-byte pkh compares on
+      *     its X(28) prefix where the source compares full
+      *     Data.
+      *
+      * Net acceptance relation (CBL-28): neither weaker nor
+      * stronger. On the relocated datum configuration the
+      * artifact accepts the expressible-leg conjunction of the
+      * source strengthened by reject-only probes (the output
+      * census, the WS-OWN-HASH placeholder, the probe runtime
+      * aborts) and by the continuing datum's parameter-equality
+      * probes (fields 0, 1, 3 and 4 restate the spending
+      * datum; the source holds AuctionParams script-immutable),
+      * and weakened only by the total-paid payout proxies, the
+      * untyped bid-payload corner, and the unchecked TOKEN-NAME
+      * field of the continuing datum (field 2); every
+      * source-encoded datum rejects at the boundary (the
+      * relocation instance change). Non-spending purposes reject
+      * at the TAG 1 boundary (LD-C3; no SCRIPT-PURPOSE on the
+      * locked tagged LINKAGE, CBL-04).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash: no self-hash
+      *    binding exists, so the deployer substitutes the
+      *    28-byte hash for the FC04-style
+      *    TO_BE_FILLED_BY_COMPILER placeholder at deployment
+      *    (CBL-30(3)); VALUE SPACES defers initialization
+      *    (CU-084 round-1 #151 VALUE-width lesson).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-BID-BINDS.
+          05 WS-NEW-BID         USAGE DATA.
+          05 WS-HB-BID          USAGE DATA.
+       01 WS-NEW-BID-FIELDS.
+          05 WS-NEW-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-PKH         PIC X(28) VALUE SPACES.
+          05 WS-NEW-AMT         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-HB-FIELDS.
+          05 WS-HB-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HB-PKH          PIC X(28) VALUE SPACES.
+          05 WS-HB-AMT          PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CENSUS.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CONTINUING.
+          05 WS-OUT-MAYBE       USAGE DATA.
+          05 WS-OUT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-SELLER      PIC X(28) VALUE SPACES.
+          05 WS-OUT-SYMBOL      PIC X(28) VALUE SPACES.
+          05 WS-OUT-MIN-BID     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-END-TIME    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-BID         USAGE DATA.
+          05 WS-OUT-PKH         PIC X(28) VALUE SPACES.
+          05 WS-OUT-AMT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-TOKEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-PAYOUT.
+          05 WS-REFUND          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-PAID     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WINNER-TOKEN    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-TIME.
+          05 WS-VALID-TO        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census probe)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (probe-scanned)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * NewBid Bid = Constr 0 [Bid] | Payout = Constr 1 []
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe AuctionDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just the relocated AuctionDatum
+      * (Constr 0, six positional fields; see banner)
+             03 AUCTION-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 SELLER       PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 CURRENCY-SYMBOL
+                   PIC X(28) USAGE BYTE-STRING.
+                04 TOKEN-NAME   USAGE DATA. *> variable-length bytes
+                04 MIN-BID      USAGE INTEGER.
+                04 END-TIME     USAGE POSIX-TIME.
+      * highestBid = Maybe Bid: Just = Constr 0 [Bid], where
+      * Bid = Constr 0 [addr, pkh, amount]; Nothing = Constr 1 []
+                04 HIGHEST-BID  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-AUCTION.
+      *
+      *    A spending datum is required (source: SpendingScript
+      *    with datum, 104-109); the redeemer picks the action.
+      *
+           IF AUCTION-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 (WS-NEW-BID)
+      *    NewBid. The bid payload is Constr 0 [addr, pkh,
+      *    amount]; addr is carried only (the source Bid Eq
+      *    compares pkh and amount).
+                     CALL "data-constr-tag"
+                        USING WS-NEW-BID
+                        RETURNING WS-NEW-TAG
+                     IF WS-NEW-TAG IS NOT EQUAL TO 0
+                        REJECT BECAUSE
+                           "BID PAYLOAD SHAPE NOT RECOGNISED"
+                     END-IF
+                     CALL "data-constr-field-bytes"
+                        USING WS-NEW-BID 1
+                        RETURNING WS-NEW-PKH
+                     CALL "data-constr-field-int"
+                        USING WS-NEW-BID 2
+                        RETURNING WS-NEW-AMT
+      *    sufficientBid (132-135): exceed the standing highest
+      *    bid, or meet the minimum bid as the first bid.
+                     EVALUATE MATCHING HIGHEST-BID OF AUCTION-DATUM
+                        WHEN CONSTR 0 (WS-HB-BID)
+                           CALL "data-constr-tag"
+                              USING WS-HB-BID
+                              RETURNING WS-HB-TAG
+                           IF WS-HB-TAG IS NOT EQUAL TO 0
+                              REJECT BECAUSE
+                                 "HIGHEST BID SHAPE NOT RECOGNISED"
+                           END-IF
+                           CALL "data-constr-field-bytes"
+                              USING WS-HB-BID 1
+                              RETURNING WS-HB-PKH
+                           CALL "data-constr-field-int"
+                              USING WS-HB-BID 2
+                              RETURNING WS-HB-AMT
+                           IF WS-NEW-AMT IS NOT GREATER THAN
+                                  WS-HB-AMT
+                              REJECT BECAUSE
+                                 "NEW BID DOES NOT EXCEED THE HIGHEST BID"
+                           END-IF
+      *    refundsPreviousHighestBid (138-149): the outbid
+      *    bidder receives exactly the bid amount (total paid
+      *    to the key; banner proxy note).
+                           CALL "value-paid-to-pubkey"
+                              USING WS-HB-PKH WS-ADA-POL WS-ADA-NAME
+                                 RETURNING WS-REFUND
+                           IF WS-REFUND IS NOT EQUAL TO
+                                  WS-HB-AMT
+                              REJECT BECAUSE
+                                 "REFUND TO OUTBID BIDDER NOT FOUND"
+                           END-IF
+                        WHEN CONSTR 1 ()
+                           IF WS-NEW-AMT IS LESS THAN MIN-BID
+                                  OF AUCTION-DATUM
+                              REJECT BECAUSE
+                                 "FIRST BID IS BELOW THE MINIMUM BID"
+                           END-IF
+                        WHEN OTHER
+                           REJECT BECAUSE
+                              "HIGHEST BID SHAPE NOT RECOGNISED"
+                     END-EVALUATE
+      *    validBidTime (136-137): the validity range lies
+      *    within to endTime (banner time mapping).
+                     CALL "tx-valid-to" RETURNING WS-VALID-TO
+                     IF WS-VALID-TO IS GREATER THAN END-TIME
+                            OF AUCTION-DATUM
+                        REJECT BECAUSE "BID PLACED AFTER AUCTION END"
+                     END-IF
+      *    correctOutput (156-184): exactly one continuing
+      *    output, restating the new bid inline and carrying
+      *    the bid lovelace plus one of the lot token. On the
+      *    relocated datum the output also carries the auction
+      *    parameters (script-immutable in the source, applied
+      *    228-233), so fields 0-4 must restate the spending
+      *    datum's values; TOKEN-NAME (field 2, USAGE DATA) has
+      *    no sanctioned equality form and is left unchecked
+      *    (LIMITATIONS). HIGHEST-BID (field 5) is the Maybe
+      *    Bid: tag-gate Just = Constr 0 (Nothing rejects - the
+      *    source's traceError, 165-166), unwrap the Bid, then
+      *    compare fields 1 and 2 (the source Bid Eq).
+                     CALL "count-tx-outputs-at-script"
+                        USING WS-OWN-HASH
+                        RETURNING WS-OUT-COUNT
+                     IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                        REJECT BECAUSE
+                           "NOT EXACTLY ONE CONTINUING OUTPUT"
+                     END-IF
+                     CALL "read-output-datum-field-bytes"
+                        USING WS-OWN-HASH 0
+                        RETURNING WS-OUT-SELLER
+                     IF NOT FUNCTION EQUALS-BYTES(
+                            WS-OUT-SELLER, SELLER OF AUCTION-DATUM)
+                        REJECT BECAUSE
+                           "OUTPUT DATUM SELLER DOES NOT MATCH"
+                     END-IF
+                     CALL "read-output-datum-field-bytes"
+                        USING WS-OWN-HASH 1
+                        RETURNING WS-OUT-SYMBOL
+                     IF NOT FUNCTION EQUALS-BYTES(
+                            WS-OUT-SYMBOL,
+                            CURRENCY-SYMBOL OF AUCTION-DATUM)
+                        REJECT BECAUSE
+                           "OUTPUT DATUM CURRENCY DOES NOT MATCH"
+                     END-IF
+                     CALL "read-output-datum-field-int"
+                        USING WS-OWN-HASH 3
+                        RETURNING WS-OUT-MIN-BID
+                     IF WS-OUT-MIN-BID IS NOT EQUAL TO MIN-BID
+                            OF AUCTION-DATUM
+                        REJECT BECAUSE
+                           "OUTPUT DATUM MINIMUM BID DOES NOT MATCH"
+                     END-IF
+                     CALL "read-output-datum-field-int"
+                        USING WS-OWN-HASH 4
+                        RETURNING WS-OUT-END-TIME
+                     IF WS-OUT-END-TIME IS NOT EQUAL TO END-TIME
+                            OF AUCTION-DATUM
+                        REJECT BECAUSE
+                           "OUTPUT DATUM END TIME DOES NOT MATCH"
+                     END-IF
+                     CALL "read-output-datum-field-data"
+                        USING WS-OWN-HASH 5
+                        RETURNING WS-OUT-MAYBE
+                     CALL "data-constr-tag"
+                        USING WS-OUT-MAYBE
+                        RETURNING WS-OUT-TAG
+                     IF WS-OUT-TAG IS NOT EQUAL TO 0
+                        REJECT BECAUSE
+                           "OUTPUT DATUM HAS NO HIGHEST BID"
+                     END-IF
+                     CALL "data-constr-field-data"
+                        USING WS-OUT-MAYBE 0
+                        RETURNING WS-OUT-BID
+                     CALL "data-constr-field-bytes"
+                        USING WS-OUT-BID 1
+                        RETURNING WS-OUT-PKH
+                     CALL "data-constr-field-int"
+                        USING WS-OUT-BID 2
+                        RETURNING WS-OUT-AMT
+                     IF NOT FUNCTION EQUALS-BYTES(
+                            WS-OUT-PKH, WS-NEW-PKH)
+                        REJECT BECAUSE
+                           "OUTPUT DATUM BIDDER DOES NOT MATCH"
+                     END-IF
+                     IF WS-OUT-AMT IS NOT EQUAL TO WS-NEW-AMT
+                        REJECT BECAUSE
+                           "OUTPUT DATUM AMOUNT DOES NOT MATCH"
+                     END-IF
+                     CALL "sum-output-value-at-script"
+                        USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                           RETURNING WS-OUT-LOVELACE
+                     IF WS-OUT-LOVELACE IS NOT EQUAL TO
+                            WS-NEW-AMT
+                        REJECT BECAUSE
+                           "OUTPUT LOVELACE DOES NOT MATCH THE BID"
+                     END-IF
+                     CALL "sum-output-value-at-script"
+                        USING WS-OWN-HASH
+                           CURRENCY-SYMBOL OF AUCTION-DATUM
+                           TOKEN-NAME OF AUCTION-DATUM
+                           RETURNING WS-OUT-TOKEN
+                     IF WS-OUT-TOKEN IS NOT EQUAL TO 1
+                        REJECT BECAUSE
+                           "CONTINUING OUTPUT MUST CARRY THE LOT"
+                     END-IF
+                  WHEN CONSTR 1 ()
+      *    Payout. validPayoutTime (185-186): the validity
+      *    range lies within from endTime.
+                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                         IS AT OR AFTER END-TIME OF AUCTION-DATUM
+      *    sellerGetsHighestBid (188-199) and
+      *    highestBidderGetsAsset (201-214): the seller
+      *    receives the highest bid; the lot goes to the
+      *    highest bidder, or back to the seller when no bid
+      *    was placed (totals; banner proxy note).
+                     EVALUATE MATCHING HIGHEST-BID OF AUCTION-DATUM
+                        WHEN CONSTR 0 (WS-HB-BID)
+                           CALL "data-constr-tag"
+                              USING WS-HB-BID
+                              RETURNING WS-HB-TAG
+                           IF WS-HB-TAG IS NOT EQUAL TO 0
+                              REJECT BECAUSE
+                                 "HIGHEST BID SHAPE NOT RECOGNISED"
+                           END-IF
+                           CALL "data-constr-field-int"
+                              USING WS-HB-BID 2
+                              RETURNING WS-HB-AMT
+                           CALL "value-paid-to-pubkey"
+                              USING SELLER OF AUCTION-DATUM
+                                 WS-ADA-POL WS-ADA-NAME
+                                 RETURNING WS-SELLER-PAID
+                           IF WS-SELLER-PAID IS NOT EQUAL TO
+                                  WS-HB-AMT
+                              REJECT BECAUSE
+                                 "SELLER PAYOUT NOT FOUND"
+                           END-IF
+                           CALL "data-constr-field-bytes"
+                              USING WS-HB-BID 1
+                              RETURNING WS-HB-PKH
+                           CALL "value-paid-to-pubkey"
+                              USING WS-HB-PKH
+                                 CURRENCY-SYMBOL OF AUCTION-DATUM
+                                 TOKEN-NAME OF AUCTION-DATUM
+                                 RETURNING WS-WINNER-TOKEN
+                           IF WS-WINNER-TOKEN IS NOT EQUAL TO 1
+                              REJECT BECAUSE
+                                 "LOT NOT PAID TO THE HIGHEST BIDDER"
+                           END-IF
+                        WHEN CONSTR 1 ()
+                           CALL "value-paid-to-pubkey"
+                              USING SELLER OF AUCTION-DATUM
+                                 CURRENCY-SYMBOL OF AUCTION-DATUM
+                                 TOKEN-NAME OF AUCTION-DATUM
+                                 RETURNING WS-WINNER-TOKEN
+                           IF WS-WINNER-TOKEN IS NOT EQUAL TO 1
+                              REJECT BECAUSE
+                                 "LOT NOT RETURNED TO THE SELLER"
+                           END-IF
+                        WHEN OTHER
+                           REJECT BECAUSE
+                              "HIGHEST BID SHAPE NOT RECOGNISED"
+                     END-EVALUATE
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED AUCTION REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-123-PLINTH-AUCTION.

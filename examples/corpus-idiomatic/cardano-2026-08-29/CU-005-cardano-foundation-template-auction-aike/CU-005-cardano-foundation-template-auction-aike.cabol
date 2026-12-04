@@ -1,0 +1,588 @@
+      * unit-id: CU-005-cardano-foundation-template-auction-aike
+      * corpus-row: CC-0005
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: auction/onchain/aiken/validators/auction.ak
+      * source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
+      * license: MIT
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: pilot-cu-005-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-005-AUCTION.
+       AUTHOR. "PILOT-CU-0005-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken auction
+      * template (auction.ak, validator auction). An English auction
+      * state machine: the minted lot NFT anchors the auction's
+      * identity and the datum carries its state.
+      *
+      * Datum (Constr 0, six positional fields):
+      *   0 seller          payment-key hash of the seller
+      *   1 highest_bidder  payment-key hash of the current highest
+      *                     bidder, or empty bytes ("") before the
+      *                     first bid (the source's sentinel)
+      *   2 highest_bid     current highest bid in lovelace
+      *   3 expiration      POSIX time bounding the bidding phase
+      *   4 asset_policy    28-byte policy id of the auctioned NFT
+      *   5 asset_name      token name of the auctioned NFT
+      *
+      * Redeemer (Action): BID = Constr 0, WITHDRAW = Constr 1,
+      * END = Constr 2.
+      *
+      * State machine: mint = START (one script output carries the
+      * lot NFT and the initial datum; seller signs; no bidder yet;
+      * bid >= 0; expiration still ahead; asset present in the
+      * value), then BID* (one continuing output at the script
+      * address, strictly higher bid, previous bidder refunded
+      * inline, seller/asset/expiration unchanged, asset present on
+      * both sides, ada not drained), then END after expiration
+      * (lot to the winner, or back to the seller when unsold;
+      * highest bid to the seller; no continuing output). WITHDRAW
+      * always fails in the source: refunds happen inside BID.
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required, redeemer
+      * dispatch, WITHDRAW fails. BID and END are fully translated
+      * (CBL-28 rung a, lane 53 r2; shape/selection lane 53 r3;
+      * redeemer/asset_name lane 53 r4): PLACE-BID and
+      * SETTLE-AUCTION restate every source leg — fences,
+      * continuation and payout selection (first seller output),
+      * whole-datum shape, signatures, asset membership, and the
+      * lovelace legs.
+      *
+      * Net acceptance relation (CBL-28, lane 53 r4): exact on BID
+      * and END on every value leg, datum field kind, and
+      * redeemer shape (verified per leg: valid first/second
+      * bids and sold/unsold settlements accept; unsigned,
+      * stale, drained, seller-changed, refund-missing, early,
+      * continuing, assetless, underpaid, misdelivered,
+      * integer-asset-name and redeemer-arity cases reject);
+      * minting invocations reject at the boundary decode.
+      *   - One LINKAGE boundary declares exactly one ScriptInfo
+      *     constructor (LD-C3: TAG 1 is the one purpose
+      *     declaration), so the source's mint (START) purpose
+      *     cannot share this entry; minting invocations reject at
+      *     the boundary decode, as does every other non-spending
+      *     purpose (the source's else(_) fail).
+      *   - Output and value introspection rides the LINKAGE
+      *     OCCURS walks with data-equals (the CU-157 probing
+      *     idiom): the own input is identified by its outref,
+      *     the continuation by whole-Address equality, asset
+      *     membership by map-contains-key on the value Map, and
+      *     enterprise payouts (from_verification_key /
+      *     from_script shapes: payment credential plus absent
+      *     staking) by credential/staking destructuring.
+      *   - highest_bidder's empty-bytes sentinel and asset_name
+      *     are variable-length bytes; no variable-length PIC
+      *     exists, so both stay opaque USAGE DATA, decoded as
+      *     bytes where read (asset_name at entry, lane 53 r4).
+      *     SELLER and ASSET-POLICY are typed at the standard
+      *     28-byte widths where the Aiken ByteArray is
+      *     length-untyped.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-008/CU-056 idiom); WS-EMPTY also
+      *    spells the "" first-bid sentinel.
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+      *    Bid/settle walks (PLACE-BID, SETTLE): 1-based
+      *    subscripts; WS-NTH carries the 0-based index for the
+      *    nth probes.
+       01 WS-AUCTION-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-IDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ITEM-IDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-IDX      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-COUNT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDRESS     USAGE DATA.
+          05 WS-OWN-VALUE       USAGE DATA.
+          05 WS-OTHER-ADDRESS   USAGE DATA.
+          05 WS-OTHER-CRED      USAGE DATA.
+          05 WS-OTHER-STAKE     USAGE DATA.
+          05 WS-CRED-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STAKE-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INLINE-D        USAGE DATA.
+          05 WS-NEW-DATUM       USAGE DATA.
+          05 WS-EXPECTED        USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-NEW-SELLER      PIC X(28).
+          05 WS-NEW-BIDDER      USAGE DATA.
+          05 WS-NEW-BIDDER-B    PIC X(28).
+          05 WS-BIDDER-B        PIC X(28).
+          05 WS-SCRATCH         PIC X(28).
+          05 WS-NEW-BID         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-EXP         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-POL         PIC X(28) USAGE BYTE-STRING.
+          05 WS-NEW-NAME        USAGE DATA.
+          05 WS-IN-LOVE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-LOVE     PIC S9(18) USAGE COMP-5 VALUE 0.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+      *    Inputs/outputs are walked for the outref-identified
+      *    own input, the continuation, and the payouts.
+             03 AUCTION-INPUTS   USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 AUCTION-OUTPUTS  USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe AuctionDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just AuctionDatum (Constr 0, six fields)
+             03 AUCTION-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 SELLER       PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 HIGHEST-BIDDER
+                   USAGE DATA. *> "" sentinel or pkh (variable bytes)
+                04 HIGHEST-BID  USAGE INTEGER.
+                04 EXPIRATION   USAGE POSIX-TIME.
+                04 ASSET-POLICY PIC X(28) USAGE BYTE-STRING.
+                04 ASSET-NAME   USAGE DATA. *> variable-length bytes
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-AUCTION.
+      *
+      *    A spending datum is required (Aiken: expect Some(datum));
+      *    the redeemer then drives the state machine.
+      *
+           IF AUCTION-DATUM IS NOT OMITTED
+      *    Datum field kind (lane 53 r4): asset_name is
+      *    ByteArray (auction.ak 28-29), so it must decode as
+      *    bytes — an integer asset_name rejects here, in BID
+      *    and in END alike.
+               CALL "data-as-bytestring"
+                   USING ASSET-NAME OF AUCTION-DATUM
+                      RETURNING WS-SCRATCH
+      *    Nullary redeemer shape (lane 53 r4): every Action
+      *    constructor (BID/WITHDRAW/END, auction.ak 32-36) is
+      *    nullary, so the redeemer must equal Constr tag []
+      *    whole-Data — a trailing field rejects.
+               CALL "data-constr-tag"
+                   USING REDEEMER RETURNING WS-CRED-TAG
+               MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(WS-CRED-TAG, WS-FIELDS)
+                   TO WS-EXPECTED
+               CALL "data-equals"
+                   USING REDEEMER WS-EXPECTED RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "AUCTION REDEEMER NOT EXACT"
+               END-IF
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 ()
+      *    BID (lane 53 r2 rung a): rebuild the auction UTxO at
+      *    the same script address with a strictly higher bid
+      *    (auction.ak BID arm).
+                       PERFORM PLACE-BID
+                  WHEN CONSTR 1 ()
+      *    WITHDRAW. The source fails unconditionally; refunds are
+      *    paid inline in BID.
+                     REJECT BECAUSE "WITHDRAW IS NOT SUPPORTED"
+                  WHEN CONSTR 2 ()
+      *    END / Settle (lane 53 r2 rung a): settle after
+      *    expiration, asset to the winner (or back to the
+      *    seller), highest bid to the seller, no continuing
+      *    UTxO (auction.ak END arm).
+                       PERFORM SETTLE-AUCTION
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED AUCTION ACTION"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       FIND-OWN-INPUT.
+      *
+      *    The own input (find_input): the tx input whose outref
+      *    equals the spending ref. Its resolved full address and
+      *    value anchor the continuation and asset legs.
+      *
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF AUCTION-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING AUCTION-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       MOVE WS-IDX TO WS-OWN-IDX
+                       CALL "data-constr-field-data"
+                           USING AUCTION-INPUTS(WS-IDX) 1
+                              RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "AUCTION INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDRESS
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 1 RETURNING WS-OWN-VALUE.
+      *
+       FIND-CONTINUATION.
+      *
+      *    The continuation outputs: every output whose full
+      *    address data-equals the own input's resolved address.
+      *    BID needs exactly one; SETTLE forbids all.
+      *
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF AUCTION-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING AUCTION-OUTPUTS(WS-IDX) 0
+                      RETURNING WS-OTHER-ADDRESS
+               CALL "data-equals"
+                   USING WS-OTHER-ADDRESS WS-OWN-ADDRESS
+                      RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+                   MOVE WS-IDX TO WS-CONT-IDX
+               END-IF
+           END-PERFORM.
+      *
+       READ-NEW-DATUM.
+      *
+      *    The continuing output's inline new AuctionDatum: the
+      *    Constr-2 inline match, then the new bidder (bytes)
+      *    and the new bid. Seller, expiration, policy and name
+      *    are not read positionally: CHECK-NEW-DATUM rebuilds
+      *    the expected Constr-0 six-field datum from the old
+      *    datum and the new bid and compares whole-Data, which
+      *    also enforces the constructor and the exact arity
+      *    (auction.ak 127 expect new_datum: AuctionDatum).
+      *
+           CALL "data-constr-field-data"
+               USING AUCTION-OUTPUTS(WS-CONT-IDX) 2
+                  RETURNING WS-INLINE-D
+           EVALUATE MATCHING WS-INLINE-D
+               WHEN CONSTR 2 (WS-NEW-DATUM)
+                   CONTINUE
+               WHEN OTHER
+                   REJECT BECAUSE "CONTINUATION MUST HAVE INLINE DATUM"
+           END-EVALUATE
+           CALL "data-constr-field-data"
+               USING WS-NEW-DATUM 1 RETURNING WS-NEW-BIDDER
+           CALL "data-as-bytestring"
+               USING WS-NEW-BIDDER RETURNING WS-NEW-BIDDER-B
+           CALL "data-constr-field-int"
+               USING WS-NEW-DATUM 2 RETURNING WS-NEW-BID.
+      *
+       PLACE-BID.
+      *
+      *    BID (auction.ak BID arm): bidding still open; exactly
+      *    one continuation at the full own address carrying the
+      *    inline new datum — rebuilt whole-Data-equal (Constr 0,
+      *    six fields) with a strictly higher bid — and the new
+      *    bidder's signature; the asset present on both sides;
+      *    the outbid bidder refunded exactly highest_bid at
+      *    their enterprise address (skipped on the "" first
+      *    bid); no ada drained.
+      *
+           PERFORM FIND-OWN-INPUT
+           CALL "data-as-bytestring"
+               USING HIGHEST-BIDDER OF AUCTION-DATUM
+                  RETURNING WS-BIDDER-B
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE EXPIRATION OF AUCTION-DATUM
+           PERFORM FIND-CONTINUATION
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST HAVE EXACTLY ONE CONTINUATION"
+           END-IF
+           PERFORM READ-NEW-DATUM
+           PERFORM CHECK-NEW-DATUM
+           IF WS-NEW-BID IS NOT GREATER THAN HIGHEST-BID
+                   OF AUCTION-DATUM
+               REJECT BECAUSE "BID MUST BE HIGHER"
+           END-IF
+           CALL "map-contains-key"
+               USING WS-OWN-VALUE ASSET-POLICY OF AUCTION-DATUM
+                  RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "AUCTION ASSET NOT IN INPUT"
+           END-IF
+           CALL "data-constr-field-data"
+               USING AUCTION-OUTPUTS(WS-CONT-IDX) 1
+                  RETURNING WS-OWN-VALUE
+           CALL "map-contains-key"
+               USING WS-OWN-VALUE ASSET-POLICY OF AUCTION-DATUM
+                  RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "AUCTION ASSET NOT IN OUTPUT"
+           END-IF
+           VALIDATE SIGNATURE OF WS-NEW-BIDDER-B
+           CALL "data-equals"
+               USING HIGHEST-BIDDER OF AUCTION-DATUM WS-EMPTY
+                  RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               PERFORM CHECK-REFUND
+           END-IF
+           COMPUTE WS-NTH = WS-OWN-IDX - 1
+           CALL "value-of-nth-input-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-IN-LOVE
+           COMPUTE WS-NTH = WS-CONT-IDX - 1
+           CALL "value-of-nth-output-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-OUT-LOVE
+           IF WS-OUT-LOVE IS LESS THAN WS-IN-LOVE
+               REJECT BECAUSE "ADA MUST NOT DRAIN"
+           END-IF.
+      *
+       CHECK-NEW-DATUM.
+      *
+      *    New-datum shape (lane 53 r3): the source first casts
+      *    the continuation payload with expect new_datum:
+      *    AuctionDatum (auction.ak 127, Constr 0 with six
+      *    fields at :21-30) and then checks each leg. The
+      *    rebuild below restates both: the expected datum is
+      *    Constr 0 of seller, new bidder, new bid, expiration,
+      *    asset policy and asset name, and whole-Data equality
+      *    enforces the constructor, the exact arity and every
+      *    field at once (source :159-172 cross-checked legs).
+      *
+           MOVE FUNCTION LIST-DATA(
+              SELLER OF AUCTION-DATUM, WS-NEW-BIDDER-B, WS-NEW-BID,
+              EXPIRATION OF AUCTION-DATUM, ASSET-POLICY OF AUCTION-DATUM,
+              ASSET-NAME OF AUCTION-DATUM) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+               TO WS-EXPECTED
+           CALL "data-equals"
+               USING WS-NEW-DATUM WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "NEW DATUM SHAPE WRONG"
+           END-IF.
+      *
+       CHECK-REFUND.
+      *
+      *    The outbid bidder is refunded exactly highest_bid at
+      *    their enterprise address (from_verification_key:
+      *    pubkey payment credential, no staking).
+      *
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF AUCTION-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING AUCTION-OUTPUTS(WS-IDX) 0
+                      RETURNING WS-OTHER-ADDRESS
+               CALL "data-constr-field-data"
+                   USING WS-OTHER-ADDRESS 0 RETURNING WS-OTHER-CRED
+               CALL "data-constr-tag"
+                   USING WS-OTHER-CRED RETURNING WS-CRED-TAG
+               IF WS-CRED-TAG IS EQUAL TO 0
+                   CALL "data-constr-field-bytes"
+                       USING WS-OTHER-CRED 0 RETURNING WS-SCRATCH
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-SCRATCH, WS-BIDDER-B)
+                       CALL "data-constr-field-data"
+                           USING WS-OTHER-ADDRESS 1
+                              RETURNING WS-OTHER-STAKE
+                       CALL "data-constr-tag"
+                           USING WS-OTHER-STAKE RETURNING WS-STAKE-TAG
+                       IF WS-STAKE-TAG IS EQUAL TO 1
+                           COMPUTE WS-NTH = WS-IDX - 1
+                           CALL "value-of-nth-output-asset"
+                               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                                  RETURNING WS-OUT-LOVE
+                           IF WS-OUT-LOVE IS EQUAL TO HIGHEST-BID
+                                   OF AUCTION-DATUM
+                               MOVE 1 TO WS-FOUND
+                           END-IF
+                       END-IF
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "OUTBID BIDDER NOT REFUNDED"
+           END-IF.
+      *
+       SETTLE-AUCTION.
+      *
+      *    END (auction.ak END arm): expired; exactly one
+      *    asset-bearing output; no continuing output at the
+      *    full own address; the item to the winner's enterprise
+      *    address (or the seller's when unsold, with the
+      *    seller's signature); the FIRST seller enterprise
+      *    output (list.head) carries at least the highest bid
+      *    (lane 53 r3: first match kept, not the last).
+      *
+           PERFORM FIND-OWN-INPUT
+           CALL "data-as-bytestring"
+               USING HIGHEST-BIDDER OF AUCTION-DATUM
+                  RETURNING WS-BIDDER-B
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AFTER EXPIRATION OF AUCTION-DATUM
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF AUCTION-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING AUCTION-OUTPUTS(WS-IDX) 1
+                      RETURNING WS-OWN-VALUE
+               CALL "map-contains-key"
+                   USING WS-OWN-VALUE ASSET-POLICY OF AUCTION-DATUM
+                      RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+                   MOVE WS-IDX TO WS-ITEM-IDX
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST HAVE EXACTLY ONE ASSET OUTPUT"
+           END-IF
+           PERFORM FIND-CONTINUATION
+           IF WS-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "AUCTION MUST NOT CONTINUE"
+           END-IF
+           CALL "data-equals"
+               USING HIGHEST-BIDDER OF AUCTION-DATUM WS-EMPTY
+                  RETURNING WS-EQ
+           IF WS-EQ IS EQUAL TO 1
+               PERFORM CHECK-ENTERPRISE-PAYOUT
+               CALL "data-constr-field-data"
+                   USING AUCTION-OUTPUTS(WS-ITEM-IDX) 0
+                      RETURNING WS-OTHER-ADDRESS
+               CALL "data-constr-field-data"
+                   USING WS-OTHER-ADDRESS 0 RETURNING WS-OTHER-CRED
+               CALL "data-constr-field-bytes"
+                   USING WS-OTHER-CRED 0 RETURNING WS-SCRATCH
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-SCRATCH, SELLER OF AUCTION-DATUM)
+                   REJECT BECAUSE "ITEM MUST GO TO SELLER"
+               END-IF
+               VALIDATE SIGNATURE OF SELLER OF AUCTION-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+           ELSE
+               PERFORM CHECK-ENTERPRISE-PAYOUT
+               CALL "data-constr-field-data"
+                   USING AUCTION-OUTPUTS(WS-ITEM-IDX) 0
+                      RETURNING WS-OTHER-ADDRESS
+               CALL "data-constr-field-data"
+                   USING WS-OTHER-ADDRESS 0 RETURNING WS-OTHER-CRED
+               CALL "data-constr-field-bytes"
+                   USING WS-OTHER-CRED 0 RETURNING WS-SCRATCH
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-SCRATCH, WS-BIDDER-B)
+                   REJECT BECAUSE "ITEM MUST GO TO WINNER"
+               END-IF
+               MOVE 0 TO WS-SELLER-COUNT
+               COMPUTE WS-LEN = LENGTH OF AUCTION-OUTPUTS
+               PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > WS-LEN
+                   CALL "data-constr-field-data"
+                       USING AUCTION-OUTPUTS(WS-IDX) 0
+                          RETURNING WS-OTHER-ADDRESS
+                   CALL "data-constr-field-data"
+                       USING WS-OTHER-ADDRESS 0
+                          RETURNING WS-OTHER-CRED
+                   CALL "data-constr-tag"
+                       USING WS-OTHER-CRED RETURNING WS-CRED-TAG
+                   IF WS-CRED-TAG IS EQUAL TO 0
+                       CALL "data-constr-field-bytes"
+                           USING WS-OTHER-CRED 0
+                              RETURNING WS-SCRATCH
+                       IF FUNCTION EQUALS-BYTES(
+                              WS-SCRATCH,
+                              SELLER OF AUCTION-DATUM)
+                           CALL "data-constr-field-data"
+                               USING WS-OTHER-ADDRESS 1
+                                  RETURNING WS-OTHER-STAKE
+                           CALL "data-constr-tag"
+                               USING WS-OTHER-STAKE
+                                  RETURNING WS-STAKE-TAG
+                           IF WS-STAKE-TAG IS EQUAL TO 1
+                               IF WS-SELLER-COUNT IS EQUAL TO 0
+                                   MOVE WS-IDX TO WS-SELLER-IDX
+                               END-IF
+                               ADD 1 TO WS-SELLER-COUNT
+                           END-IF
+                       END-IF
+                   END-IF
+               END-PERFORM
+               IF WS-SELLER-COUNT IS LESS THAN 1
+                   REJECT BECAUSE "SELLER NOT PAID"
+               END-IF
+               COMPUTE WS-NTH = WS-SELLER-IDX - 1
+               CALL "value-of-nth-output-asset"
+                   USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                      RETURNING WS-SELLER-LOVE
+               IF WS-SELLER-LOVE IS LESS THAN HIGHEST-BID
+                       OF AUCTION-DATUM
+                   REJECT BECAUSE "SELLER UNDERPAID"
+               END-IF
+           END-IF.
+      *
+       CHECK-ENTERPRISE-PAYOUT.
+      *
+      *    The item output sits at an enterprise address
+      *    (pubkey payment credential, no staking); the
+      *    credential bytes are checked by the caller.
+      *
+           CALL "data-constr-field-data"
+               USING AUCTION-OUTPUTS(WS-ITEM-IDX) 0
+                  RETURNING WS-OTHER-ADDRESS
+           CALL "data-constr-field-data"
+               USING WS-OTHER-ADDRESS 0 RETURNING WS-OTHER-CRED
+           CALL "data-constr-tag"
+               USING WS-OTHER-CRED RETURNING WS-CRED-TAG
+           IF WS-CRED-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "ITEM ADDRESS NOT PUBKEY"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OTHER-ADDRESS 1 RETURNING WS-OTHER-STAKE
+           CALL "data-constr-tag"
+               USING WS-OTHER-STAKE RETURNING WS-STAKE-TAG
+           IF WS-STAKE-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "ITEM ADDRESS HAS STAKING"
+           END-IF.
+      *
+       END CONTRACT CU-005-AUCTION.

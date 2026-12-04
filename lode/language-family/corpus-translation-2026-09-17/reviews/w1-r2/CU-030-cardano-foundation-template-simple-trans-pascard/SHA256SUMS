@@ -1,0 +1,29 @@
+# SHA256SUMS — W1 round-2 (FINAL) re-review dossier, CU-030-cardano-foundation-template-simple-trans × pascard
+# Reviewer: GLM-5.3-Flash (interim, 2026-09-23 directive), fresh context; hashes computed this session.
+# Replaced pre-existing dossier files (present from the interrupted prior run, identity claimed as
+# qwen3.8-max; see REVIEW.md §0) hashed before replacement:
+# 98d69cf714f481586c2f86aa84aea72c16dc4b6012027729475832d45467026f  REVIEW.md (replaced)
+# b6ab21d66bdee743eccc266e67bd858572f848c761c2e62e47bdaca627611d1f  SHA256SUMS (replaced)
+10d068ca37c640aa152e96c8f4fcc258072366b3bbdf9fcc5e88f950d1eb6ba4  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.pascard
+ae88d16d483f17aaaed2bb3b8e87eaa92b58a65796479a32fdd4b8d67863aa53  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/SOURCE.md
+643e7aa6993d3ee6aae8e75ee1bfb4ddf6b9570361cb11857111201d98aa7899  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/LIMITATIONS.md
+75e1d0a55b88823f8551b3d99792cab6bb31853de79b475a77e1df455ac54810  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/VERIFICATION.md
+fbc16e21c261ca41d75d9350a50712987e411b71188e312005c253ae9fd192f3  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.abas
+c0f607195e75cdfcc29cf1bccbd19c5814cfd615f39efe94cd89a142f273ca59  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.clog
+69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-transfer/fullstack/scalus/SimpleTransferValidator.scala
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+816c4cce7d33596b1115918823ddd63349e438e0ec929810b0dcde28248282f8  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-030-cardano-foundation-template-simple-trans-pascard/REVIEW.md
+db2738255a7984d4de1d0aaad37d81c281b60f4c8afd1f858590bf04bc11e817  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-030-cardano-foundation-template-simple-trans-pascard/SHA256SUMS
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+80ff71031341a3f6dcf305b3c31c406efe47a7666b5e5727335b0fbd7443d780  examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard
+81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+fa9f552078ff707a16a59324041331f901e5b21d3f41a77bd6ed7f9165c3cf40  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+28627765bd73b11b5302d3392724e9c3d13c6bcff8bb8aff36fd1654532a769a  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+9f111ff1475ce726774d0828993dbdf209d07c07d9be40697804e65102b38ebf  src/pascard/canonical_v2.ml
+28fa1bfa6d05290da0b11948fbdbf0b50a5df945db6dab6cb5e3d5ba23619efb  src/backend/residual_sc_fragment.ml

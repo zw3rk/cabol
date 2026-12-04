@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-210-helios-escrow.prefail.json
+unit: CU-210-helios-escrow  corpus-row: CC-0210
+oracle: {"repo": "PiotrNap/escrow-smart-contract", "commit": "e037ac7ea5433eae147bdcb3d3350062a7", "path": "src/Escrow/helios/EscrowContract.hl", "note": "spend escrow_contract (line 1) with now = time_range.start (70): Cancel needs the window fence (84) plus benefactor/beneficiary value legs (77-106); Complete needs beneficiary sig (118), now > releaseDate strictly (120), value to beneficiary >= escrowed (122) and the exact treasury fee (125, zero with a beta-tester token input, 51-53); Recycle needs treasury sig plus now > createdAt + one year (128-132); PRE-GAP battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_115_16500
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-complete-beneficiary-paid  expect=accept
+  why: source accepts: Complete with beneficiary signature (118), now 6000 strictly after releaseDate 5000 (120), full 10M lovelace to the beneficiary (122) and zero service fee covered by the beta-tester token input (51-53, 125); artifact rejects (fail-closed 0b), proving the gap
+  default=reject o1=reject MISMATCH
+row reject-complete-too-early  expect=reject
+  why: source rejects: now 3000 is not strictly after releaseDate 5000 (120); artifact rejects: 0b
+  default=reject o1=reject OK
+row reject-complete-unsigned  expect=reject
+  why: source rejects: beneficiary signature missing (118); artifact rejects: 0b
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-complete-beneficiary-paid mismatch (default=reject o1=reject)

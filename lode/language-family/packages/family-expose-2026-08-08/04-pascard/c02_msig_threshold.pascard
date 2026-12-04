@@ -1,0 +1,15 @@
+# PASC-2/C02: multi-sig threshold teaching policy (residual compare).
+# [let n_signers = <present>] binds the count of present signers
+# (host-injected scalar), then [threshold <need> of n_signers]
+# residual-lowers to a CPS PLte (lessThanEqualsInteger in UPLC), so the
+# generated validator performs the comparison on-chain rather than
+# host-folding two constants. Matches multi_sig_threshold_c02_ast shape:
+#   Let (n_signers, Int present, Seq (Require (Le (Int need, Var n_signers)), Accept))
+# Accept path shown: need 3 <= present 5. Cost: uncosted / not deployment-ready
+# (residual n_signers is a host-injected scalar, not on-chain SC signatory decode).
+program C02MsigThreshold
+params ctx
+purpose spending
+let n_signers = 5
+threshold 3 of n_signers
+accept

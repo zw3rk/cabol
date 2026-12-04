@@ -1,0 +1,19 @@
+57e9844425e973b216ac9961684c96265a98d47a557f72b0d09e7157aeecaabe  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.cabol
+40386321a7183206e7aab1db05f621632b4ad71e5f1f277fc39e9e6d4911b6ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/SOURCE.md
+fc88951d6946d6f73358b8d0a249bd18e203fadfe898f180ef6debf4b1fe4160  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/LIMITATIONS.md
+2d947daa60609230dc38ef446f3486171b0a1fe34ef74999ce3521706f851bce  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/VERIFICATION.md
+6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/validity-range-normalization.ak
+27e3513485103675d498de779bd779ac90c617d1b80573eb83f7de9bc896e1e4  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/LICENSE
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+738133fb52a08ee8fafa43234e0218d5f1947a1c4977c5590a19da42d37ea714  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.cabol
+b1f173d5477444cef49bf5e792d9bb617c83bda8609024454e0ce16f4f0e432f  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-022-cardano-foundation-template-htlc-scalus-cabol/REVIEW.md
+7c2ab9bedfc3e4cb83f33ef235afed201e25af77086d8fd389fcb68b4ca2a98b  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-040-cardano-foundation-template-vault-scalus-cabol/REVIEW.md
+64cd4f159c6a2208e947283df21ffac1cc742f4f8b90a64d0d59907d40d88a73  src/cps/transform.ml
+526e228b45674767fbe8aefafb75f34e8f2a93a0ade945ef23e0644fd94abfde  src/cps/transform_v3_helpers.ml
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md

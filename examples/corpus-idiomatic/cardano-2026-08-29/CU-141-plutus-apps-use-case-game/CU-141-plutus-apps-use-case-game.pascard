@@ -1,0 +1,56 @@
+(** Guessing game (plutus-apps use case, the Alonzo version) under the
+   locked PasCard surface, spending purpose, shell 1 of style-guide
+   PAS-17. RECORDED GAP — the unit refuses at check time with a located
+   diagnostic and ships no artifact.
+
+   The source validator is mkValidator _ hs cs _ = isGoodGuess hs cs
+   (Game/Alonzo.hs:120-121) with isGoodGuess (HashedString actual)
+   (ClearString guess') = actual == sha2_256 guess' (Alonzo.hs:125):
+   the spend of the game output is admitted iff sha2_256 of the
+   ClearString guess in redeemer position equals the HashedString
+   digest in datum position. The source datum HashedString is a newtype
+   over BuiltinByteString (Alonzo.hs:82-83), i.e. a bare on-chain
+   bytestring with no constructor tag. This surface binds spent datums
+   only as records (the locked surface knows PaymentKeyHash and
+   PosixTime besides records), so the honest datum cast below — the
+   digest as its real bare-bytes shape — refuses at check time
+   (PASC-EP-E005 on the typename). The r22 one-field-record wrap
+   compiled but, the locked cast being tag-strict, rejected the real
+   bare-bytes datum on every source-shaped input — including the
+   source-accepting correct-guess spend. Rather than ship that
+   reject-all, this unit records the gap. GameParam (ignored by the
+   source validator, script-address parameterization only) is not
+   translated; the source carries no signature, validity-interval,
+   value, output, or mint constraint and none is added. `pascard parse`
+   still exits 0; `pascard check` and `pascard compile` (default and
+   -O1) exit 1 with no artifact.
+
+   unit-id: CU-141-plutus-apps-use-case-game
+   corpus-row: CC-0141
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs
+   source-sha256: 7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0141-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+*)
+
+program PlutusAppsUseCaseGame;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Spend: PlutusV3.SpendingScript;
+  D: Bytes;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as Bytes;
+  require(Sha256Of(ctx.TxInfo, ctx.Redeemer, D));
+  accept
+end.

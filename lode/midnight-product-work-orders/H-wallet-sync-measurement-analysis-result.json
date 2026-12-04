@@ -1,0 +1,355 @@
+{
+  "format": "cabol-midnight-wallet-sync-measurement-analysis",
+  "version": 1,
+  "date": "2026-10-03",
+  "status": "First measurement analyzed; incomplete deadline run. Second instrumentation scope proposed; no performance fix justified yet.",
+  "analysisBase": "1c1763bd04d7d36044712590abba5ad7eaeded0f",
+  "measurementSourceCommit": "aacaab0f4",
+  "installedRuntime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+  "scope": {
+    "writes": [
+      "lode/midnight-product-work-orders/H-wallet-sync-measurement-analysis-result.json"
+    ],
+    "reads": "Applicable checkout instructions, plan, prior source analysis, helper/tests/Make target, the two explicitly authorized numeric observation files, and explicitly authorized pinned installed node_modules source. No other external data read.",
+    "notPerformed": [
+      "SDK/prototype/runtime mutation",
+      "network or wallet execution",
+      "proof, balancing, signing or submission",
+      "build or test execution",
+      "private file, native stderr, seed, password, profile-value, environment-value or snapshot inspection",
+      "nested agent dispatch",
+      "push"
+    ],
+    "instructions": "Read root AGENTS.md/CLAUDE.md. No CONTEXT.md was present on the working paths checked."
+  },
+  "evidence": {
+    "observation": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/wallet-metrics/preprod-first-observation.json",
+    "jsonl": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/wallet-metrics/preprod-first.jsonl",
+    "observationSamplesExactlyMatchJsonl": true,
+    "recordCount": 85,
+    "sampleCount": 60,
+    "phaseCount": 24,
+    "partialTrailingRecord": false,
+    "terminalRecords": 0,
+    "jsonlSha256": "87dbb98cdd4ee33beab52ca16f79c04bee15526c16331f870e6620e95ba276b0"
+  },
+  "outcome": {
+    "classification": "timeout/incomplete; not strict all-three synchronization; not funding or live-product acceptance",
+    "operationCapSeconds": 180,
+    "outerTimeoutSeconds": 210,
+    "outerKillGraceSeconds": 10,
+    "observedMakeElapsedSeconds": 220.967,
+    "makeExitCode": 2,
+    "ownedProcessGroupAbsent": true,
+    "nativeOomSignatureReported": false,
+    "terminalComplete": false,
+    "interpretation": "The configured Make target sends its outer timeout at 210 seconds with a further 10-second kill grace. The 220.967-second controller elapsed time is consistent with that budget plus overhead; it is not a 220-second sync allowance. Make exit 2 alone does not identify the child exit or which deadline fired. Missing context/cleanup completion records do not prove a cleanup root cause.",
+    "provenanceLimit": "Owned-group absence and lack of a native OOM signature are controller observations in the safe JSON. This analyst did not inspect native stderr or independently inspect the process group. The earlier separate OOM observation remains separate evidence.",
+    "lastSampleMs": 181327.32995900002,
+    "lastCompletedPhase": {
+      "type": "phase",
+      "phase": "unshielded.stop",
+      "startMs": 181335.422125,
+      "durationMs": 1154.2816250000033,
+      "ok": 1
+    },
+    "missingCompletedPhases": [
+      "context",
+      "context.afterStart",
+      "context.close",
+      "facade.stop",
+      "shielded.stop",
+      "dust.stop"
+    ],
+    "lastLanes": [
+      {
+        "lane": "shielded",
+        "emissions": 385,
+        "firstStateMs": 8587.969374999999,
+        "firstStrictMs": null,
+        "sinceProgressMs": 1075.0258750000212,
+        "appliedIndex": 22192,
+        "highestRelevantWalletIndex": 1583285,
+        "highestIndex": 0,
+        "highestRelevantIndex": 0,
+        "connected": 1,
+        "strict": 0,
+        "ratePerSecond": 27.336904166916607,
+        "reset": 0
+      },
+      {
+        "lane": "unshielded",
+        "emissions": 9,
+        "firstStateMs": 8601.180459,
+        "firstStrictMs": 10810.3775,
+        "sinceProgressMs": 170516.95245900002,
+        "appliedId": 632929,
+        "highestTransactionId": 632929,
+        "connected": 1,
+        "strict": 1,
+        "ratePerSecond": 0,
+        "reset": 0
+      },
+      {
+        "lane": "dust",
+        "emissions": 385,
+        "firstStateMs": 8687.310749999999,
+        "firstStrictMs": null,
+        "sinceProgressMs": 1171.0681250000198,
+        "appliedIndex": 4714,
+        "highestRelevantWalletIndex": 1583291,
+        "highestIndex": 0,
+        "highestRelevantIndex": 0,
+        "connected": 1,
+        "strict": 0,
+        "ratePerSecond": 11.885610507355047,
+        "reset": 0
+      }
+    ]
+  },
+  "phaseAnalysis": {
+    "clock": "Monotonic time relative to recorder initialization. FirstState/firstStrict phase records are milestones measured from origin, not independent service spans.",
+    "profileLoadMs": 6.26095799999996,
+    "seedReadMs": 2.757333000000017,
+    "importEnvelopeMs": 7601.7188750000005,
+    "facadeInitMs": 777.7430000000004,
+    "facadeStartMs": 219.62583300000006,
+    "facadeStartCompletedAtMs": 8815.325166999999,
+    "observedPostStartUntilLastSampleMs": 172512.00479200002,
+    "componentFactoryMs": {
+      "shielded": 197.5254589999986,
+      "unshielded": 45.02612500000032,
+      "dust": 35.50025000000096
+    },
+    "componentStartMs": {
+      "shielded": 104.83125000000109,
+      "unshielded": 196.84300000000076,
+      "dust": 208.34891699999935
+    },
+    "firstStateMs": {
+      "shielded": 8587.969374999999,
+      "unshielded": 8601.180459,
+      "dust": 8687.310749999999
+    },
+    "firstStrictMs": {
+      "shielded": null,
+      "unshielded": 10810.3775,
+      "dust": null
+    },
+    "accounting": "The eight import promises overlap inside the 7.602-second import envelope. Factory times are nested within facade.init. Component starts overlap inside facade.start. Do not sum those nested/concurrent spans. Start completion near 8.815 seconds launches background sync; it is not sync completion. At least 172.512 seconds after start are observed without all-three strict completion. This is observed elapsed catch-up time, not measured CPU/apply time.",
+    "unassigned": "Key derivation, endpoint resolution, scheduler waits, receiver/decode/apply work, garbage collection, retries and stop latency have no distinct complete timing span here."
+  },
+  "sampleAnalysis": {
+    "firstSampleMs": 8924.409416999999,
+    "lastSampleMs": 181327.32995900002,
+    "firstSampleHeapUsedBytes": 258327944,
+    "lowestObservedHeapUsedBytes": 86313696,
+    "lastAndMaxObservedHeapUsedBytes": 3978127520,
+    "heapSizeLimitBytes": 4496293888,
+    "lastHeapUsedFractionOfLimit": 0.8847570063462898,
+    "sampledRssRangeBytes": [
+      155336704,
+      2258288640
+    ],
+    "firstPulseDelayMs": 6924.409416999999,
+    "postFirstSampleIntervalMs": {
+      "min": 2117.4395409999997,
+      "median": 2391.968624999994,
+      "max": 6285.600707999998
+    },
+    "observedCpuUserSeconds": 83.665697,
+    "observedCpuSystemSeconds": 27.677621,
+    "marginalWindows": [
+      {
+        "fromMs": 11051.961,
+        "toMs": 29202.869084,
+        "durationSeconds": 18.150908084,
+        "heapUsedDeltaBytes": 825574208,
+        "shieldedIndexDelta": 3230,
+        "shieldedIndexUnitsPerSecond": 177.95252915457382,
+        "dustIndexDelta": 614,
+        "dustIndexUnitsPerSecond": 33.827508638052116
+      },
+      {
+        "fromMs": 29202.869084,
+        "toMs": 60675.3375,
+        "durationSeconds": 31.472468415999998,
+        "heapUsedDeltaBytes": 1173205064,
+        "shieldedIndexDelta": 13812,
+        "shieldedIndexUnitsPerSecond": 438.8597620445381,
+        "dustIndexDelta": 1382,
+        "dustIndexUnitsPerSecond": 43.9113952465647
+      },
+      {
+        "fromMs": 60675.3375,
+        "toMs": 90123.801375,
+        "durationSeconds": 29.448463874999995,
+        "heapUsedDeltaBytes": 793683016,
+        "shieldedIndexDelta": 1962,
+        "shieldedIndexUnitsPerSecond": 66.62486737264493,
+        "dustIndexDelta": 1151,
+        "dustIndexUnitsPerSecond": 39.085230553473146
+      },
+      {
+        "fromMs": 90123.801375,
+        "toMs": 121961.169834,
+        "durationSeconds": 31.837368459000004,
+        "heapUsedDeltaBytes": 624395728,
+        "shieldedIndexDelta": 1685,
+        "shieldedIndexUnitsPerSecond": 52.92522848331306,
+        "dustIndexDelta": 1018,
+        "dustIndexUnitsPerSecond": 31.975004508019406
+      },
+      {
+        "fromMs": 121961.169834,
+        "toMs": 147606.20579200002,
+        "durationSeconds": 25.645035958000022,
+        "heapUsedDeltaBytes": 252251408,
+        "shieldedIndexDelta": 1015,
+        "shieldedIndexUnitsPerSecond": 39.57880978066512,
+        "dustIndexDelta": 322,
+        "dustIndexUnitsPerSecond": 12.55603620627997
+      },
+      {
+        "fromMs": 147606.20579200002,
+        "toMs": 181327.32995900002,
+        "durationSeconds": 33.721124167,
+        "heapUsedDeltaBytes": 222704400,
+        "shieldedIndexDelta": 478,
+        "shieldedIndexUnitsPerSecond": 14.175090890587153,
+        "dustIndexDelta": 226,
+        "dustIndexUnitsPerSecond": 6.702030421072587
+      }
+    ],
+    "windowSelection": "Endpoints use actual samples nearest 30/60/90/120/150 seconds, plus the 11.052-second and final samples. No interpolated samples or constant-rate extrapolation.",
+    "rateDefinition": "IndexUnitsPerSecond = (index at B - index at A) / ((elapsedMs B - elapsedMs A) / 1000). Applied indexes are cursors, not event counts, transaction throughput or network receipt counts. Shielded and DUST units remain separate. State emissions are not apply operations.",
+    "findings": "Heap use rises from 86,313,696 bytes at 11.052 seconds to 3,978,127,520 at 181.327 seconds, with intervening decreases. Shielded marginal cursor progress is 438.860 units/s in the 29.203-60.675-second window and 14.175 in the 147.606-181.327-second window. DUST is 43.911 then 6.702 units/s in those same windows. These are observed changes within one fresh catch-up workload, not an optimization comparison or a settled-system rate.",
+    "samplingLimits": "The requested 2-second pulse first ran at 8.924 seconds; subsequent actual intervals reach 6.286 seconds. Pulse lateness is not a measured breakdown of GC, synchronous apply, CPU contention or timer scheduling. CPU values are already per-interval deltas; summing them gives 83.666 user plus 27.678 system seconds through the last sample. They are whole-process values. RSS may be lower than heap accounting and fluctuates; these counters do not identify live objects or resident ownership. No samples cover the final cleanup/kill interval."
+  },
+  "measuredHypothesisBoundary": {
+    "finding": "Most observed elapsed time follows startup. Shielded and DUST remain far behind their high-water cursors while sampled process heap grows. Unshielded first becomes strict at 10.810 seconds and remains strict in the remaining samples.",
+    "unverifiedHypothesisToTest": "The second pass tests whether received payloads await decode or decoded updates await apply in growing numbers. This is a measurement question; the first pass does not establish accumulation, a leak, a backpressure failure or an allocation source.",
+    "notMeasured": [
+      "Actual received payload/event counts and byte sizes",
+      "Per-lane schema/hex/ledger decode time",
+      "Per-lane synchronous apply time and batch/event counts",
+      "Pending emit operations and pre-decode/pre-apply occupancy",
+      "Retry/reconnect counts and discarded epochs",
+      "GC time, allocation stacks or retained object ownership",
+      "Strict all-three completion or funding"
+    ]
+  },
+  "installedSdkBoundary": {
+    "versions": {
+      "wallet-sdk-shielded": "2.1.0",
+      "wallet-sdk-dust-wallet": "3.0.0",
+      "wallet-sdk-unshielded-wallet": "2.1.0",
+      "wallet-sdk-indexer-client": "1.2.0",
+      "effect": "3.22.2",
+      "graphql-ws": "6.3.0"
+    },
+    "exactCandidateSourceSha256": {
+      "@midnight-ntwrk/wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js": "49a9ef852f1714669d18134bcae885526948acf483a8a42268664e5181a94a2c",
+      "@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.js": "aed823dedc6bc885badfc7c86ae69f87ff5845231d81f868399078097e0fb0ca",
+      "@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.js": "deffa9157d9eb70fc5dd5e86157146f885b5758b604726fe622cb8429dad6ed9"
+    },
+    "receiver": "wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js:24-42: subscribe returns Stream.async; GraphQL next(data) calls void emit.single(data.data) at line 31. This boundary is after WebSocket/GraphQL JSON parsing, not wire receipt or JSON decoding.",
+    "effectQueue": "effect/dist/esm/internal/stream.js:173-208: Stream.async uses Queue.bounded(16) when no size is passed. emit.single runs Queue.offer through a promise. A bounded queue does not bound the number of outstanding producers if next callbacks do not await those promises. This source fact identifies an observation seam only; outstanding offers were not measured.",
+    "shieldedDecode": "wallet-sdk-shielded/dist/v1/Sync.js:93: Stream.mapEffect evaluates Schema.decodeUnknownEither(EventsSyncUpdateFromPayload); lines 44-71 include hex conversion and ledger.Event.deserialize.",
+    "shieldedApply": "Same file:97-120 makeEventsSyncCapability().applyUpdate is synchronous. RunningV1Variant.js:52-60 invokes it inside SubscriptionRef.updateEffect. Count batch update length separately from cursor delta; duplicates can take a progress-only path.",
+    "dustDecode": "wallet-sdk-dust-wallet/dist/v1/Sync.js:108-113 makeIndexerSyncService().subscribeWallet evaluates Schema.decodeUnknownEither(SyncEventsUpdateSchema); lines 35-55 include hex and ledger decode.",
+    "dustApply": "Same file:116-139 makeDefaultSyncCapability().applyUpdate is synchronous. RunningV1Variant.js:65-73 invokes it inside SubscriptionRef.updateEffect. Default batching is 10/1 ms and schedule spacing is 4 ms; preserve them.",
+    "publicBuilders": "ShieldedWallet.js:66-80 exports CustomShieldedWallet(configuration,builder), with /v1 V1Builder.withDefaults().withSync(serviceFactory,capabilityFactory). Unshielded also exports its custom wallet. Those APIs can wrap delivered sync updates and apply in custom construction, but do not reveal raw receive or a private decoder inside the default service.",
+    "dustPublicApiLimit": "DustWallet.js:71-78 directly builds new V1Builder().withDefaults(). It exports no CustomDustWallet and accepts no builder argument. A /v1 V1Builder export does not create a DustWallet override seam.",
+    "externalHelperLimit": "runtime/midnight/wallet.mjs importModule injection only intercepts its eight top-level imports. Default constructors use lexical SDK imports for Sync factories. Decorating a separately imported Sync namespace cannot redirect those calls. Private RunningV1Variant contexts cannot be inspected through state observables. No compliant external-only wrapper for all requested DUST boundaries was found."
+  },
+  "secondInstrumentationProposal": {
+    "disposition": "Proposal for a new controller-owned instrumentation-only work order. The controller can separately authorize a registered Node load hook that verifies exact installed source hashes and applies guarded numeric probes to module source in memory. The first-pass external-only scope does not permanently prohibit that next scope. This analyst made no SDK/runtime change or live run. Independent review must accept the implementation before the second measurement.",
+    "smallestUsefulScope": "Instrument the common subscription receiver plus shielded and DUST Sync.js only. Keep ordinary unshielded wallet construction and first-pass lifecycle/progress observations, since it already reaches strict completion. All three wallets still start fresh and all three strict checks remain required. A fourth unshielded Sync.js probe is optional only if a later question needs its decode/apply timing.",
+    "packaging": "Use a developer-only, default-off, hash-checked registered Node load hook on exactly the three candidate source URLs in the pinned installed closure, before their first import. Transform returned source bytes in memory only. Fail closed if any source hash or unique probe anchor differs. Keep on-disk Nix store SDK/runtime files untouched. Do not mutate prototypes/module namespaces, replace wallet algorithms, supply invented constructors, patch Effect, or create a second ledger/runtime module identity. The work order and run provenance must name this in-memory source instrumentation. It is not an optimization or an unchanged-in-memory-SDK run.",
+    "defaultOff": "With no explicit second-pass flag, install no additional loader hook, counters, probes, subscriptions or timers. Preserve the existing first-pass flag and behavior. With second-pass flag, reuse the private bounded scalar sink and pulse; do not write a record for each event.",
+    "probes": [
+      "Receiver: identify only fixed ZswapEvents and DustLedgerEvents operation labels from the static subscription document. At each successful GraphQL data callback, increment receivedPayloads and a rawHexCharacters scalar if the known raw field is a string; never copy, print, hash or serialize its content. Time only callback bookkeeping if needed; receipt timing is inter-arrival time, not network transit time.",
+      "Before decode: increment decodeStarted and consumedRawHexCharacters at the existing schema call. Around that exact synchronous call use monotonic try/finally timing; increment decodeSucceeded/decodeFailed based on Either outcome and synchronous throws without changing the original value, error or Effect conversion. Decode timing includes schema+hex+ledger work and excludes GraphQL JSON parse, upstream waiting and downstream apply.",
+      "Around existing shielded/DUST applyUpdate: accumulate applyCalls, inputUpdateCount, completedUpdateCount, failedUpdateCount, applyTotalMs and applyMaxMs with the original receiver/arguments/result/throw preserved. Distinguish successful progress-only/duplicate batches using allowed numeric progress comparison, if needed. CompletedUpdateCount means inputs handled by the capability, not distinct on-chain events.",
+      "At the common Stream.async boundary count emitOfferedCalls, emitSettledCalls, emitSynchronousThrows, outstandingEmitCalls and its high-water count. Observe the original emit.single promise exactly once without awaiting it or applying producer backpressure. Completion callbacks capture only the fixed scalar epoch token and numeric start time, never data, keys, state, result or error. Settled means promise settled, not successfully queued: this Effect implementation converts interruption to a fulfilled result. Forward any original rejection unchanged; do not log it or suppress it. Record total/max offer-settlement elapsed time as waiting latency, not synchronous work or queue residence. Tests must verify errors and cancellation retain their outcome.",
+      "Track active/closed numeric subscription epochs for each fixed lane. At closure/retry record outstanding counts and mark discarded/unknown work; do not infer drained queues or use cross-epoch subtraction. Require closed-epoch callbacks to affect only that scalar token. If active epoch association becomes ambiguous, invalidate occupancy rather than retain an unbounded map; count and time work separately without a false depth claim."
+    ],
+    "occupancySemantics": [
+      "Within an active valid epoch, receivedPayloads - decodeStarted counts callback payloads not yet entering decode. This includes queued and pending-emission work; it is not the size of the bounded Effect queue alone.",
+      "decodeSucceeded - applyInputStarted counts successfully decoded updates not yet passed to apply, including grouping/scheduling buffers. Subtract failed/discarded work explicitly and invalidate cross-epoch comparisons. Compare counts in matching update units; never subtract cursor indexes from event counts.",
+      "Raw hex character deltas quantify outstanding source content length, not retained heap bytes. emitOfferedCalls - emitSettledCalls (with synchronous throws accounted for) measures unsettled emission calls. Promise settlement can lag downstream consumption and interruption can fulfill the promise, so settled-minus-consumed is not exact Queue.size. The actual bounded queue occupancy remains unmeasured; never relabel pending emit calls as queue depth.",
+      "Snapshot cumulative counters at the existing pulse, then compute received, decode and apply marginal rates from differences divided by actual elapsed intervals. Report duration totals/deltas separately from elapsed spans; synchronous phase totals do not include all SDK work."
+    ],
+    "boundedness": "Fixed scalar slots for two lanes, bounded epoch summaries, no event/transaction/state histories, no per-message timing arrays or payload WeakMaps, no stack/error dumps and no per-event sink writes. Per-emit observers necessarily add one completion reaction per outstanding SDK emission; each captures only the scalar epoch token and numeric start time. Record that perturbation and test bounded per-offer metadata. Never retain a second raw payload in instrumentation. If the completion observer materially perturbs the run, retain the observation as inconclusive and use the receiver/consumer counter differences without that observer in the next bounded scope.",
+    "privacyAllowlist": [
+      "fixed format/version and lane/phase labels",
+      "source/runtime identities and public source hashes",
+      "monotonic elapsed/interval/duration values",
+      "nonnegative numeric counts, lengths, high-water and epoch values",
+      "fixed booleans/status enums and numeric error counters",
+      "existing allowed progress cursors and memory/CPU samples"
+    ],
+    "forbidden": [
+      "seed/password/token/key values or hashes",
+      "profiles or endpoint values, request variables and addresses",
+      "wallet state, coins, balances, UTxOs or transaction/history contents",
+      "raw event strings/bytes, JSON payloads, GraphQL errors and stack traces",
+      "heap snapshots, object dumps, serialized wallet state"
+    ],
+    "pairedTests": [
+      "Positive: exact pinned synthetic module graph reaches receiver/decode/apply probes and returns the exact original objects/results. Negative: wrong source hash, moved/duplicate anchor, unrelated import URL and modules already imported cannot silently produce a claimed deep measurement.",
+      "Positive: default-off is byte/behavior identical with no added hook or metrics activity. Negative: malformed second-pass flag or unsafe/private sink fails before wallet startup; no implicit enablement.",
+      "Positive: burst producer plus deliberately slow decode then slow apply gives exact marginal receive/decode/apply counts, durations and nonnegative occupancy at fake-clock samples. Negative: drained producer has zero pending input; cursor jumps, duplicate batches and progress-only updates do not become fake event rates.",
+      "Positive: normal epoch completion reconciles received/decoded/applied counts. Negative: decode throw, Either.Left, apply throw, retry, interruption and unexpected same-lane overlap preserve original outcomes and mark discarded/incomplete occupancy without false success or negative rates.",
+      "Positive: schema+ledger decode and apply wrappers preserve scheduling, 10/1 ms grouping and 4 ms spacing and all original arguments/receivers. Negative: fixture tests ensure neither a mocked exported Sync wrapper nor absent CustomDustWallet can be accepted as a live probe.",
+      "Positive: successful close disposes observations and emits complete only after all-three strict and normal cleanup. Negative: the 180-second operation/210-second outer/10-second kill-grace behavior, failure and sink exhaustion never loosen readiness or publish acceptance.",
+      "Positive: output keys are a closed scalar allowlist and sizes stay bounded under many mocked messages. Negative: sentinel secrets in payloads, document variables, states and errors never reach files/stdout/stderr; getters outside the allowed numeric projection are never touched."
+    ],
+    "successCriteria": [
+      "Independent source review and paired offline tests pass before the controller commits and runs the instrumentation. Exact runtime/source hashes and transform identity are recorded.",
+      "One controller-scheduled comparable preprod run, fresh state for shielded/unshielded/DUST, unchanged wallet/endpoints and SDK versions, default heap, unchanged effective profile timeout, 180-second operation cap and 210-second outer timeout plus existing 10-second kill grace. Preserve all-three strict readiness and zero proof/sign/submission scope.",
+      "Produce valid partial-or-complete JSONL with actual sample intervals, per-epoch received/decode/apply totals and timing, and numeric pending-input/buffer occupancy. Distinguish missing/failed probes from zero work. Missing terminal remains incomplete.",
+      "If same-epoch receive-minus-decode or decode-minus-apply grows in matching units across consecutive samples, with retries/failures accounted for, report accumulation at that measured boundary and its marginal rates. Report offered/settled outstanding independently; it is not Queue.size. These results still do not establish allocation ownership or a leak.",
+      "If those occupancies remain bounded while heap grows, state that the measured pending-input boundaries do not explain the growth. Report the decode/apply timing split and remaining unmeasured stages. Do not select a performance change from a code-reading conjecture.",
+      "Only after that result select a narrowly measured fix and repeat comparable instrumentation. No heap increase, deadline relaxation, token-kind reduction, warm snapshot reuse or batching/queue change belongs to this second instrumentation pass."
+    ],
+    "exactAnchors": [
+      {
+        "file": "@midnight-ntwrk/wallet-sdk-indexer-client/dist/effect/WsSubscriptionClient.js",
+        "anchors": [
+          "subscribe(document, variables) {",
+          "return Stream.async((emit) => {",
+          "next: (data) => {",
+          "void emit.single(data.data);",
+          "return Effect.sync(dispose);"
+        ],
+        "scope": "Static operation-label selection at subscribe; numeric epoch registration at Stream.async execution; successful data callback counters and original emit promise completion observation; epoch closure in the existing cancellation finalizer. Preserve createClient options, documents, variables, callback flow and returned disposer."
+      },
+      {
+        "file": "@midnight-ntwrk/wallet-sdk-shielded/dist/v1/Sync.js",
+        "anchors": [
+          "return pipe(ZswapEvents.run({ id: Number(appliedIndex) })",
+          "Schema.decodeUnknownEither(EventsSyncUpdateFromPayload)",
+          "applyUpdate: (state, wrappedUpdate) => {"
+        ],
+        "scope": "Associate an epoch token with each actual subscription/retry execution, measure the exact synchronous schema call, and enter/exit the original synchronous apply capability. Preserve all pipe operators, batching and spacing."
+      },
+      {
+        "file": "@midnight-ntwrk/wallet-sdk-dust-wallet/dist/v1/Sync.js",
+        "anchors": [
+          "subscribeWallet(state) {",
+          "Schema.decodeUnknownEither(SyncEventsUpdateSchema)(subscription.dustLedgerEvents)",
+          "applyUpdate(state, wrappedUpdate) {"
+        ],
+        "scope": "Associate the same numeric epoch token as the receiver with the subscribed stream; measure schema call and original apply capability. Preserve the default service, builder, batching, spacing and blockData behavior."
+      }
+    ],
+    "epochAssociation": "Allocate a numeric epoch lazily at each actual subscription/retry execution; keep fixed scalar slots for shielded and DUST. Receiver callbacks close over only their scalar epoch token. Consumer probes use the current lane epoch only while exactly one epoch is active and no prior-epoch callback/work can still arrive; fixture tests must prove that cancellation/retry sequencing for this pinned stream. If that cannot be proved with the three files, mark occupancy unavailable on retry and retain lifetime counters/timings, rather than guess association or expand source scope. Do not modify payloads, retain identities in object maps or silently attribute old work to a new epoch."
+  },
+  "verification": {
+    "performed": "Read-only Python JSON parsing/arithmetic and exact source inspection; observation samples exactly match JSONL; record counts and phase arithmetic independently derived. Only this report was written.",
+    "skipped": "No tests/builds/live runs were permitted or needed for this analysis-only report. Proposed instrumentation tests are requirements for a future implementation, not passed results.",
+    "nextUsefulCheck": "Controller writes the bounded three-file in-memory-probe work order; fresh independent review checks source pins, epoch accounting and privacy before measurement. The author must supply the paired offline tests; this analyst has run none."
+  }
+}

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-001-cardano-foundation-template-anonymous-da",
+ "corpus_row": "CC-0001",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak",
+  "note": "reveal (spend) leg: marker UTxO + preimage-knowing extra signatory; fail-open of r22 form proven by CU-001.prefail battery (2 accept-of-reject at default and -O1)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'Blake2bOf'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (accepts marker-less and signer-less reveals the source rejects); blake2b preimage guard + input-value marker inexpressible on the locked surface; located refusal, no artifact ships"
+}

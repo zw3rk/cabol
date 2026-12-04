@@ -1,0 +1,3430 @@
+{
+ "schema": {
+  "name": "cabol.language-sample-parity",
+  "version": 2
+ },
+ "repository": {
+  "base": "204b14f5db67f9f075e0f4434b79fdc6c2c6539f",
+  "phase": "0",
+  "claim": "truthful inventory; final parity is not claimed"
+ },
+ "baseline": {
+  "captured_at": "2026-08-11T14:45:34Z",
+  "controller_worktree": "/Users/angerman/Projects/zw3rk/cabol",
+  "lane_worktree": "/Users/angerman/Projects/zw3rk/cabol-sample-parity-matrix-20260811",
+  "base_head": "204b14f5db67f9f075e0f4434b79fdc6c2c6539f",
+  "registered_worktree_count": 94,
+  "controller_dirt": "unrelated untracked .glm-wo/.scratch/generated evidence was present and preserved",
+  "active_processes": "ZCode controller processes and an independent bounded gpt-5.6-luna S-02B.1 lane were active; no parity-lane process was reused",
+  "tools": {
+   "python": "Python 3.12.10",
+   "dune": "3.18.2",
+   "git": "git version 2.49.0",
+   "pluc": "pluc 0.2.0"
+  },
+  "baseline_gates": [
+   {
+    "command": "make test-karda",
+    "timeout_seconds": 1200,
+    "exit": 0,
+    "fact": "242-test core suite and separate tooling suites passed"
+   },
+   {
+    "command": "make test-language-sample-parity-audit",
+    "timeout_seconds": 1200,
+    "exit": 0,
+    "fact": "live four-language inventory probes passed"
+   },
+   {
+    "command": "make test-language-sample-parity",
+    "timeout_seconds": 1200,
+    "exit": 2,
+    "fact": "expected Make wrapper RED; underlying checker exit 1 listed all 16 cells"
+   }
+  ]
+ },
+ "state_semantics": {
+  "example": "final-strength public coverage with human files, live public positive and negative runtime vectors, a located invalid-source diagnostic, retained evidence, and byte-checked determinism",
+  "test-only": "supporting human or test material exists, but the complete public portfolio is not live-checked",
+  "absent": "no supporting human source or test material is recorded"
+ },
+ "required_portfolio": {
+  "FC01": [
+   {
+    "id": "mature-claim-accept",
+    "kind": "positive",
+    "case": "mature claim accepts"
+   },
+   {
+    "id": "early-claim-reject",
+    "kind": "negative",
+    "case": "early claim rejects"
+   },
+   {
+    "id": "wrong-claim-reject",
+    "kind": "negative",
+    "case": "wrong claimant or witness rejects"
+   }
+  ],
+  "FC03": [
+   {
+    "id": "two-of-three-accept",
+    "kind": "positive",
+    "case": "two authorized signers out of three accept"
+   },
+   {
+    "id": "one-of-three-reject",
+    "kind": "negative",
+    "case": "one authorized signer rejects"
+   },
+   {
+    "id": "duplicate-signer-reject",
+    "kind": "negative",
+    "case": "one signer repeated does not count twice"
+   },
+   {
+    "id": "over-bound-input-reject",
+    "kind": "negative",
+    "case": "input over the reviewed signer bound fails closed"
+   }
+  ],
+  "FC05": [
+   {
+    "id": "claim-accept",
+    "kind": "positive",
+    "case": "valid Claim accepts"
+   },
+   {
+    "id": "claim-reject",
+    "kind": "negative",
+    "case": "invalid Claim rejects"
+   },
+   {
+    "id": "cancel-accept",
+    "kind": "positive",
+    "case": "valid Cancel accepts"
+   },
+   {
+    "id": "cancel-reject",
+    "kind": "negative",
+    "case": "invalid Cancel rejects"
+   },
+   {
+    "id": "unknown-action-reject",
+    "kind": "negative",
+    "case": "unknown action rejects"
+   }
+  ],
+  "native-showcase": [
+   {
+    "id": "native-positive",
+    "kind": "positive",
+    "case": "language-native showcase accepts its positive input"
+   },
+   {
+    "id": "native-negative",
+    "kind": "negative",
+    "case": "language-native showcase rejects its negative input"
+   }
+  ]
+ },
+ "languages": [
+  {
+   "id": "pascard",
+   "display_name": "PasCard",
+   "language_version": "0.1.0-rc1",
+   "source_discovery": {
+    "extension": ".pascard",
+    "recursive_count": 54,
+    "public_top_level_count": 13,
+    "make_target": "examples-pascard",
+    "human_sources": [
+     "examples/pascard/always_accept.pascard",
+     "examples/pascard/canonical_claim_v2.pascard",
+     "examples/pascard/canonical_recovery_vault.pascard",
+     "examples/pascard/canonical_threshold_v2.pascard",
+     "examples/pascard/legacy/always_accept.pascard",
+     "examples/pascard/legacy/c01_block_function.pascard",
+     "examples/pascard/legacy/c01_case_redeemer.pascard",
+     "examples/pascard/legacy/c01_deadline_alias.pascard",
+     "examples/pascard/legacy/c01_function_threshold.pascard",
+     "examples/pascard/legacy/c01_nested_block.pascard",
+     "examples/pascard/legacy/c01_payload_when.pascard",
+     "examples/pascard/legacy/c01_record_schema.pascard",
+     "examples/pascard/legacy/c01_require_and.pascard",
+     "examples/pascard/legacy/c01_require_between.pascard",
+     "examples/pascard/legacy/c01_require_gt.pascard",
+     "examples/pascard/legacy/c01_sc_vesting.pascard",
+     "examples/pascard/legacy/c01_variant_action.pascard",
+     "examples/pascard/legacy/c02_msig_threshold.pascard",
+     "examples/pascard/legacy/c03_schema_lock.pascard",
+     "examples/pascard/legacy/c04_bound_threshold.pascard",
+     "examples/pascard/legacy/c04_list_threshold.pascard",
+     "examples/pascard/legacy/c04_threshold_host.pascard",
+     "examples/pascard/legacy/c06_mint_sc.pascard",
+     "examples/pascard/legacy/invalid/wirth_missing_then.pascard",
+     "examples/pascard/legacy/let_and_redeemer.pascard",
+     "examples/pascard/legacy/minting_policy_c06.pascard",
+     "examples/pascard/legacy/reject.pascard",
+     "examples/pascard/legacy/require_chain.pascard",
+     "examples/pascard/legacy/require_eq_var.pascard",
+     "examples/pascard/legacy/shared_paid_to.pascard",
+     "examples/pascard/legacy/shared_signer.pascard",
+     "examples/pascard/legacy/shared_signer_count.pascard",
+     "examples/pascard/legacy/shared_valid_from.pascard",
+     "examples/pascard/legacy/vault_fixture_residual.pascard",
+     "examples/pascard/legacy/vault_host_fold.pascard",
+     "examples/pascard/legacy/vault_s3_cancel.pascard",
+     "examples/pascard/legacy/vault_s3_residual_sc.pascard",
+     "examples/pascard/legacy/vesting_refund.pascard",
+     "examples/pascard/legacy/wirth_accept.pascard",
+     "examples/pascard/legacy/wirth_arithmetic_gate.pascard",
+     "examples/pascard/legacy/wirth_arithmetic_reject.pascard",
+     "examples/pascard/legacy/wirth_begin_end.pascard",
+     "examples/pascard/legacy/wirth_case_of.pascard",
+     "examples/pascard/legacy/wirth_minting_scalar.pascard",
+     "examples/pascard/legacy/wirth_variant_portfolio.pascard",
+     "examples/pascard/purpose_certifying.pascard",
+     "examples/pascard/purpose_minting.pascard",
+     "examples/pascard/purpose_proposing.pascard",
+     "examples/pascard/purpose_rewarding.pascard",
+     "examples/pascard/purpose_voting.pascard",
+     "examples/pascard/shared_paid_to.pascard",
+     "examples/pascard/shared_signer.pascard",
+     "examples/pascard/shared_signer_count.pascard",
+     "examples/pascard/shared_valid_from.pascard"
+    ],
+    "supplemental_family_count": 12,
+    "total_language_source_count": 66,
+    "supplemental_family_sources": [
+     "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
+     "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
+     "examples/family/contracts/FC01-vesting/pascard/port.pascard",
+     "examples/family/contracts/FC01-vesting/pascard/refund.pascard",
+     "examples/family/contracts/FC02-hello-owner/pascard/port.pascard",
+     "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
+     "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard",
+     "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
+     "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
+     "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard",
+     "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
+     "examples/family/contracts/FC07-gift-simple/pascard/port.pascard"
+    ],
+    "expected_omitted_from_public_target": [
+     "examples/pascard/legacy/always_accept.pascard",
+     "examples/pascard/legacy/c01_block_function.pascard",
+     "examples/pascard/legacy/c01_case_redeemer.pascard",
+     "examples/pascard/legacy/c01_deadline_alias.pascard",
+     "examples/pascard/legacy/c01_function_threshold.pascard",
+     "examples/pascard/legacy/c01_nested_block.pascard",
+     "examples/pascard/legacy/c01_payload_when.pascard",
+     "examples/pascard/legacy/c01_record_schema.pascard",
+     "examples/pascard/legacy/c01_require_and.pascard",
+     "examples/pascard/legacy/c01_require_between.pascard",
+     "examples/pascard/legacy/c01_require_gt.pascard",
+     "examples/pascard/legacy/c01_sc_vesting.pascard",
+     "examples/pascard/legacy/c01_variant_action.pascard",
+     "examples/pascard/legacy/c02_msig_threshold.pascard",
+     "examples/pascard/legacy/c03_schema_lock.pascard",
+     "examples/pascard/legacy/c04_bound_threshold.pascard",
+     "examples/pascard/legacy/c04_list_threshold.pascard",
+     "examples/pascard/legacy/c04_threshold_host.pascard",
+     "examples/pascard/legacy/c06_mint_sc.pascard",
+     "examples/pascard/legacy/invalid/wirth_missing_then.pascard",
+     "examples/pascard/legacy/let_and_redeemer.pascard",
+     "examples/pascard/legacy/minting_policy_c06.pascard",
+     "examples/pascard/legacy/reject.pascard",
+     "examples/pascard/legacy/require_chain.pascard",
+     "examples/pascard/legacy/require_eq_var.pascard",
+     "examples/pascard/legacy/shared_paid_to.pascard",
+     "examples/pascard/legacy/shared_signer.pascard",
+     "examples/pascard/legacy/shared_signer_count.pascard",
+     "examples/pascard/legacy/shared_valid_from.pascard",
+     "examples/pascard/legacy/vault_fixture_residual.pascard",
+     "examples/pascard/legacy/vault_host_fold.pascard",
+     "examples/pascard/legacy/vault_s3_cancel.pascard",
+     "examples/pascard/legacy/vault_s3_residual_sc.pascard",
+     "examples/pascard/legacy/vesting_refund.pascard",
+     "examples/pascard/legacy/wirth_accept.pascard",
+     "examples/pascard/legacy/wirth_arithmetic_gate.pascard",
+     "examples/pascard/legacy/wirth_arithmetic_reject.pascard",
+     "examples/pascard/legacy/wirth_begin_end.pascard",
+     "examples/pascard/legacy/wirth_case_of.pascard",
+     "examples/pascard/legacy/wirth_minting_scalar.pascard",
+     "examples/pascard/legacy/wirth_variant_portfolio.pascard"
+    ]
+   },
+   "gates": [
+    "examples-pascard",
+    "test-pascard",
+    "test-family-portfolio",
+    "test-family-native-identity"
+   ],
+   "inventory_probes": [
+    {
+     "id": "pascard-human-source",
+     "source": "examples/pascard/canonical_claim_v2.pascard",
+     "source_facts": {
+      "length": 746,
+      "sha256": "6dbef66c03df0669497342736ab433ff257cc55a440f0c1df7aa98aa7187d55e"
+     },
+     "compile_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "pascard",
+       "compile",
+       "{source}",
+       "-o",
+       "{artifact}"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "stamp=[RESIDUAL-SC] ok\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": "warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x83 (post-opt x33, pre-opt x50); rerun with --verbose for the full list\n"
+      },
+      "expected_files": [
+       "{artifact}"
+      ]
+     },
+     "artifact": {
+      "path": "{artifact}",
+      "length": 48168,
+      "sha256": "70bad476c80a034f412a8ab82e72037c76c06e7e9cd00bbb14c07647b96a9b9e"
+     },
+     "version_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "pascard",
+       "version"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "pascard 0.1.0-rc1 (language_id=pascard)\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": ""
+      }
+     },
+     "route_evidence": {
+      "compile_stdout": "stamp=[RESIDUAL-SC] ok\n"
+     }
+    },
+    {
+     "id": "pascard-human-source-o1",
+     "source": "examples/pascard/canonical_claim_v2.pascard",
+     "source_facts": {
+      "length": 746,
+      "sha256": "6dbef66c03df0669497342736ab433ff257cc55a440f0c1df7aa98aa7187d55e"
+     },
+     "compile_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "pascard",
+       "compile",
+       "{source}",
+       "-o",
+       "{artifact}",
+       "-O",
+       "1"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "stamp=[RESIDUAL-SC] ok\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": "CPS optimizations: 15 substitutions\nCPS optimizations: 26 substitutions\nwarning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x208 (post-opt x104, pre-opt x104); rerun with --verbose for the full list\n"
+      },
+      "expected_files": [
+       "{artifact}"
+      ]
+     },
+     "artifact": {
+      "path": "{artifact}",
+      "length": 140500,
+      "sha256": "6eec065b9121aa03a06a9b75f11d03d44cf58c52c6c68aadbf7fd73037d37f2f"
+     },
+     "version_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "pascard",
+       "version"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "pascard 0.1.0-rc1 (language_id=pascard)\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": ""
+      }
+     },
+     "route_evidence": {
+      "compile_stdout": "stamp=[RESIDUAL-SC] ok\n"
+     }
+    }
+   ]
+  },
+  {
+   "id": "adabasic",
+   "display_name": "AdaBasic",
+   "language_version": "0.0.0",
+   "source_discovery": {
+    "extension": ".abas",
+    "recursive_count": 24,
+    "public_top_level_count": 9,
+    "make_target": "examples-adabasic",
+    "human_sources": [
+     "examples/adabasic/always_accept.abas",
+     "examples/adabasic/certifying_credential.abas",
+     "examples/adabasic/identity/multisig_fc03.abas",
+     "examples/adabasic/identity/recovery_vault_fc05.abas",
+     "examples/adabasic/identity/vesting_fc01.abas",
+     "examples/adabasic/legacy/hello_gate.abas",
+     "examples/adabasic/legacy/map_for_each.abas",
+     "examples/adabasic/legacy/map_sum.abas",
+     "examples/adabasic/legacy/sc_outputs_sum.abas",
+     "examples/adabasic/legacy/shared_paid_to.abas",
+     "examples/adabasic/legacy/shared_signer_count.abas",
+     "examples/adabasic/legacy/structured_property_gate.abas",
+     "examples/adabasic/legacy/tx_outputs_host.abas",
+     "examples/adabasic/legacy/vault_fixture_residual.abas",
+     "examples/adabasic/legacy/vault_host_fold.abas",
+     "examples/adabasic/legacy/vault_s3_cancel.abas",
+     "examples/adabasic/legacy/vault_s3_residual_sc.abas",
+     "examples/adabasic/mint_once.abas",
+     "examples/adabasic/proposing_deposit.abas",
+     "examples/adabasic/rewarding_credential.abas",
+     "examples/adabasic/shared_signer.abas",
+     "examples/adabasic/shared_valid_from.abas",
+     "examples/adabasic/spending_signer.abas",
+     "examples/adabasic/voting_credential.abas"
+    ],
+    "supplemental_family_count": 13,
+    "total_language_source_count": 37,
+    "supplemental_family_sources": [
+     "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
+     "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
+     "examples/family/contracts/FC01-vesting/adabasic/port.abas",
+     "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
+     "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
+     "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
+     "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
+     "examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas",
+     "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas",
+     "examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas",
+     "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
+     "examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas",
+     "examples/family/contracts/FC07-gift-simple/adabasic/port.abas"
+    ],
+    "expected_omitted_from_public_target": [
+     "examples/adabasic/identity/multisig_fc03.abas",
+     "examples/adabasic/identity/recovery_vault_fc05.abas",
+     "examples/adabasic/identity/vesting_fc01.abas",
+     "examples/adabasic/legacy/hello_gate.abas",
+     "examples/adabasic/legacy/map_for_each.abas",
+     "examples/adabasic/legacy/map_sum.abas",
+     "examples/adabasic/legacy/sc_outputs_sum.abas",
+     "examples/adabasic/legacy/shared_paid_to.abas",
+     "examples/adabasic/legacy/shared_signer_count.abas",
+     "examples/adabasic/legacy/structured_property_gate.abas",
+     "examples/adabasic/legacy/tx_outputs_host.abas",
+     "examples/adabasic/legacy/vault_fixture_residual.abas",
+     "examples/adabasic/legacy/vault_host_fold.abas",
+     "examples/adabasic/legacy/vault_s3_cancel.abas",
+     "examples/adabasic/legacy/vault_s3_residual_sc.abas"
+    ]
+   },
+   "gates": [
+    "examples-adabasic",
+    "test-adabasic",
+    "test-family-portfolio",
+    "test-family-native-identity"
+   ],
+   "inventory_probes": [
+    {
+     "id": "adabasic-human-source",
+     "source": "examples/adabasic/shared_signer.abas",
+     "source_facts": {
+      "length": 290,
+      "sha256": "88e49c9cdefcf8782719550951cbe4ff79b07b96138fa1ab96dffb512a2eef47"
+     },
+     "compile_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "adabasic",
+       "compile",
+       "{source}",
+       "-o",
+       "{artifact}"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "uplc_text length: 11125 mode=residual stamp=[RESIDUAL-SC] ok\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_122\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_123\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_124\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_125\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_126\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_127\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_116\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_117\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_118\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_119\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_120\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_121\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_110\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_111\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_112\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_113\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_114\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_115\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_104\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_105\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_106\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_107\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_108\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_109\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_98\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_99\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_100\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_101\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_102\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_103\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_58\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_52\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_42\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 83 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 105 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_58\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_52\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_42\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_t_147\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_148\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_150\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_t_153\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_154\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_156\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 44 levels (recommended max: 20)\n"
+      },
+      "expected_files": [
+       "{artifact}"
+      ]
+     },
+     "artifact": {
+      "path": "{artifact}",
+      "length": 11126,
+      "sha256": "655232146763b5b94511018ddad23e7a4c4cbd6ff285faea75fd210882f27f5e"
+     },
+     "version_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "adabasic",
+       "version"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "adabasic 0.0.0 (language_id=adabasic)\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": ""
+      }
+     },
+     "route_evidence": {
+      "compile_stdout": "uplc_text length: 11125 mode=residual stamp=[RESIDUAL-SC] ok\n"
+     }
+    },
+    {
+     "id": "adabasic-human-source-o1",
+
+      "history": "r12b re-pin: -O1 residual grows 52794->71122 (artifact 52795->71123 B) carrying the r11 D2 named checks for ABAS-D2-FAULTS plus the r12 deeper-field D2 residue rows and flat projected paid arm; default probe bytes unchanged (stdout/stderr/artifact byte-identical). -O1 stderr 94->106 lines, same warning families (choose_data_case renumbered, same 3 shared_signer purpose bindings; Deep nesting 85->102, Excessive builtins 109->143). Exact text pinned, comparison stays exact.",
+     "source": "examples/adabasic/shared_signer.abas",
+     "source_facts": {
+      "length": 290,
+      "sha256": "88e49c9cdefcf8782719550951cbe4ff79b07b96138fa1ab96dffb512a2eef47"
+     },
+     "compile_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "adabasic",
+       "compile",
+       "{source}",
+       "-o",
+       "{artifact}",
+       "-O",
+       "1"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "uplc_text length: 70529 mode=residual stamp=[RESIDUAL-SC] ok\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_159\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_160\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_161\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_162\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_163\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_164\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_153\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_154\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_155\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_156\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_157\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_158\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_147\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_148\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_149\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_150\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_151\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_152\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_141\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_142\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_143\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_144\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_145\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_146\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_135\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_136\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_137\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_138\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_139\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_140\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_129\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_130\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_131\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_132\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_133\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_134\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_123\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_124\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_125\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_126\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_127\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_128\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_112\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_113\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_114\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_115\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_116\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_117\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_67\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_56\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_42\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 102 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 143 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_159\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_160\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_161\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_162\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_163\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_164\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_153\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_154\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_155\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_156\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_157\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_158\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_147\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_148\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_149\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_150\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_151\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_152\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_141\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_142\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_143\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_144\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_145\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_146\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_135\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_136\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_137\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_138\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_139\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_140\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_129\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_130\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_131\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_132\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_133\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_134\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_123\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_124\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_125\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_126\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_127\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_128\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_112\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_113\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_114\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_115\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_116\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_117\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x76x61x6cx69x64x5fx72x61x6ex67x65_0_67\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x6fx75x74x70x75x74x73_0_56\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: a4g_x61x64x61x62x61x73x69x63x2dx73x68x61x72x65x64x2dx73x69x67x6ex65x72_x70x75x72x70x6fx73x65_x72x65x64x65x65x6dx65x72_0_42\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 102 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 143 (consider optimizing)\n"
+      },
+      "expected_files": [
+       "{artifact}"
+      ]
+     },
+     "artifact": {
+      "path": "{artifact}",
+      "length": 70530,
+      "sha256": "6f92a5a035238919e77390bfad47fa53a8ab294d27759ac795009030eb1ab399"
+     },
+     "version_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "adabasic",
+       "version"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "adabasic 0.0.0 (language_id=adabasic)\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": ""
+      }
+     },
+     "route_evidence": {
+      "compile_stdout": "uplc_text length: 70529 mode=residual stamp=[RESIDUAL-SC] ok\n"
+     }
+    }
+   ]
+  },
+  {
+   "id": "cardalog",
+   "display_name": "CardaLog",
+   "language_version": "0.0.0",
+   "source_discovery": {
+    "extension": ".clog",
+    "recursive_count": 24,
+    "public_top_level_count": 13,
+    "make_target": "examples-cardalog",
+    "human_sources": [
+     "examples/cardalog/bounded_auth.clog",
+     "examples/cardalog/certifying_kind.clog",
+     "examples/cardalog/legacy/payment_bare.clog",
+     "examples/cardalog/legacy/payment_forbid.clog",
+     "examples/cardalog/legacy/payment_rule.clog",
+     "examples/cardalog/legacy/payment_threshold.clog",
+     "examples/cardalog/legacy/shared_paid_to.clog",
+     "examples/cardalog/legacy/shared_signer_count.clog",
+     "examples/cardalog/legacy/shared_valid_from.clog",
+     "examples/cardalog/legacy/vault_fixture_residual.clog",
+     "examples/cardalog/legacy/vault_host_fold.clog",
+     "examples/cardalog/legacy/vault_s3_cancel.clog",
+     "examples/cardalog/legacy/vault_s3_residual_sc.clog",
+     "examples/cardalog/line_always_accept.clog",
+     "examples/cardalog/minting_one_shot.clog",
+     "examples/cardalog/proposing_deposit.clog",
+     "examples/cardalog/r1_always_accept.clog",
+     "examples/cardalog/rewarding_credential.clog",
+     "examples/cardalog/shared_paid_to.clog",
+     "examples/cardalog/shared_signer.clog",
+     "examples/cardalog/shared_signer_count.clog",
+     "examples/cardalog/shared_valid_from.clog",
+     "examples/cardalog/spending_paid_to.clog",
+     "examples/cardalog/voting_role.clog"
+    ],
+    "supplemental_family_count": 15,
+    "total_language_source_count": 39,
+    "supplemental_family_sources": [
+     "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
+     "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
+     "examples/family/contracts/FC01-vesting/cardalog/port.clog",
+     "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
+     "examples/family/contracts/FC02-hello-owner/cardalog/port.clog",
+     "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
+     "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
+     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
+     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
+     "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog",
+     "examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog",
+     "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+     "examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog",
+     "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog",
+     "examples/family/contracts/FC07-gift-simple/cardalog/port.clog"
+    ],
+    "expected_omitted_from_public_target": [
+     "examples/cardalog/legacy/payment_bare.clog",
+     "examples/cardalog/legacy/payment_forbid.clog",
+     "examples/cardalog/legacy/payment_rule.clog",
+     "examples/cardalog/legacy/payment_threshold.clog",
+     "examples/cardalog/legacy/shared_paid_to.clog",
+     "examples/cardalog/legacy/shared_signer_count.clog",
+     "examples/cardalog/legacy/shared_valid_from.clog",
+     "examples/cardalog/legacy/vault_fixture_residual.clog",
+     "examples/cardalog/legacy/vault_host_fold.clog",
+     "examples/cardalog/legacy/vault_s3_cancel.clog",
+     "examples/cardalog/legacy/vault_s3_residual_sc.clog"
+    ]
+   },
+   "gates": [
+    "examples-cardalog",
+    "test-cardalog",
+    "test-family-portfolio",
+    "test-family-native-identity"
+   ],
+   "inventory_probes": [
+    {
+     "id": "cardalog-human-source",
+     "source": "examples/cardalog/bounded_auth.clog",
+     "source_facts": {
+      "length": 1564,
+      "sha256": "7d1d335f43492c4fd0bb53b13e293a1c393ca799e6c0f49c4607da87b249f580"
+     },
+     "compile_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "cardalog",
+       "compile",
+       "{source}",
+       "-o",
+       "{artifact}"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "stamp=[RESIDUAL-SC] ok\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": ""
+      },
+      "expected_files": [
+       "{artifact}"
+      ]
+     },
+     "artifact": {
+      "path": "{artifact}",
+      "length": 24185,
+      "sha256": "7bdcbee0c0d0db95a7d775f18d026526589f410e878cabacb1803b47b3846d24"
+     },
+     "version_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "cardalog",
+       "version"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "cardalog 0.0.0 (language_id=cardalog)\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": ""
+      }
+     },
+     "route_evidence": {
+      "compile_stdout": "stamp=[RESIDUAL-SC] ok\n"
+     }
+    }
+   ]
+  },
+  {
+   "id": "karda",
+   "display_name": "Karda",
+   "language_version": "0.0.0",
+   "source_discovery": {
+    "extension": ".karda",
+    "recursive_count": 15,
+    "public_top_level_count": 11,
+    "make_target": "examples-karda",
+    "human_sources": [
+     "examples/karda/always_accept.karda",
+     "examples/karda/legacy/array_showcase.karda",
+     "examples/karda/legacy/vault_fixture_residual.karda",
+     "examples/karda/legacy/vault_s3_residual_sc.karda",
+     "examples/karda/legacy/vector_paid_to.karda",
+     "examples/karda/purpose_certify.karda",
+     "examples/karda/purpose_mint.karda",
+     "examples/karda/purpose_propose.karda",
+     "examples/karda/purpose_reward.karda",
+     "examples/karda/purpose_vote.karda",
+     "examples/karda/shared_paid_to.karda",
+     "examples/karda/shared_signer.karda",
+     "examples/karda/shared_signer_count.karda",
+     "examples/karda/shared_valid_from.karda",
+     "examples/karda/vault_s3_cancel.karda"
+    ],
+    "supplemental_family_count": 13,
+    "total_language_source_count": 28,
+    "supplemental_family_sources": [
+     "examples/family/contracts/FC00-always-accept/karda/port.karda",
+     "examples/family/contracts/FC01-vesting/karda/claim.karda",
+     "examples/family/contracts/FC01-vesting/karda/port.karda",
+     "examples/family/contracts/FC01-vesting/karda/refund.karda",
+     "examples/family/contracts/FC02-hello-owner/karda/port.karda",
+     "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
+     "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
+     "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
+     "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
+     "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda",
+     "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+     "examples/family/contracts/FC06-htlc-hashlock/karda/refund.karda",
+     "examples/family/contracts/FC07-gift-simple/karda/port.karda"
+    ],
+    "expected_omitted_from_public_target": [
+     "examples/karda/legacy/array_showcase.karda",
+     "examples/karda/legacy/vault_fixture_residual.karda",
+     "examples/karda/legacy/vault_s3_residual_sc.karda",
+     "examples/karda/legacy/vector_paid_to.karda"
+    ]
+   },
+   "gates": [
+    "examples-karda",
+    "test-karda",
+    "test-family-portfolio",
+    "test-family-native-identity"
+   ],
+   "inventory_probes": [
+    {
+     "id": "karda-human-source",
+
+      "history": "r13 re-pin 2026-11-18 (controller APPROVED the r12b re-pin ask): default stderr keeps 2 Unused-binding lines for lk_shape_int_163_8426 (pre-opt + post-opt) and 2 for lk_shape_head_9_8307 (pre-opt + post-opt). They stay deliberately: the lk_shape_int binders are D2 fault-preservation probes (removing them reclasses unIData faults to error terms and broke test_guard_flags_eval x2 and test_karda_boundary_strict, violating the verdict-identical rule); the lk_shape_head binds are shrink-only (skipping them re-duplicates one unConstr+access per later reader, +526 B on FC02, violating shrink-only). Same advisory family main already emits (choose_data, pv11_list_h). Overall stderr shrank vs the gate-r97 baseline (180->57 lines); vs the r12 pin: choose_data -6, pv11 -1, Deep 108->106, Excessive 169->166. Artifact 14444->14487 B (+43 B: the restored fault-preserving unwraps).",
+     "source": "examples/karda/shared_signer.karda",
+     "source_facts": {
+      "length": 817,
+      "sha256": "7be25180b5509ba5be2c689da6ce2bf50d69611153efa402a1e7ce1e64f56e73"
+     },
+     "compile_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "karda",
+       "compile",
+       "{source}",
+       "-o",
+       "{artifact}"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "stamp=[RESIDUAL-SC] ok\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": "warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_176\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_177\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_178\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_179\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_180\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_181\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_170\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_171\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_172\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_173\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_174\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_175\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_164\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_165\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_166\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_167\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_168\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_169\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_158\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_159\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_160\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_161\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_162\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_163\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_136\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_137\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_138\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_139\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_140\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_141\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_163_130\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_9_41\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 106 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 166 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: lk_shape_int_163_130\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_198\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_202\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_204\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_206\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_208\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_210\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_212\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_214\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_216\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_218\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_220\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_224\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_226\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_228\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_230\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_232\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_234\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_236\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_238\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: lk_shape_head_9_41\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: pv11_list_h_242\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 72 levels (recommended max: 20)\n"
+      },
+      "expected_files": [
+       "{artifact}"
+      ]
+     },
+     "artifact": {
+      "path": "{artifact}",
+      "length": 14310,
+      "sha256": "6585f22bdc17a33e9af66517bac46c7df34dfb7427db5fefe1b81e3411ff7a14"
+     },
+     "version_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "karda",
+       "version"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "karda 0.0.0 (language_id=karda)\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": ""
+      }
+     },
+     "route_evidence": {
+      "compile_stdout": "stamp=[RESIDUAL-SC] ok\n"
+     }
+    },
+    {
+     "id": "karda-human-source-o1",
+
+      "history": "r13 re-pin 2026-11-18 (controller APPROVED the r12b re-pin ask): -O1 stderr keeps 2 Unused-binding lines for lk_shape_head_9_12517 (pre-opt + post-opt); no lk_shape_int (-O1 probes integer shapes by design). lk_shape_head stays deliberately: shrink-only binds (skipping them re-duplicates one unConstr+access per later reader, +526 B on FC02 default). Same advisory family main already emits (choose_data); overall stderr shrank vs the gate-r97 baseline (693->151 lines); vs the r12 pin only the 2 deliberate additions plus mechanical renumbering (Deep 121->120 x2 pre+post, Excessive 185->184 x2 pre+post). Artifact 81888->81007 B (-881 B).",
+     "source": "examples/karda/shared_signer.karda",
+     "source_facts": {
+      "length": 817,
+      "sha256": "7be25180b5509ba5be2c689da6ce2bf50d69611153efa402a1e7ce1e64f56e73"
+     },
+     "compile_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "karda",
+       "compile",
+       "{source}",
+       "-o",
+       "{artifact}",
+       "-O",
+       "1"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "stamp=[RESIDUAL-SC] ok\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": "CPS optimizations: 20 substitutions\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_34\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_35\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_36\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_37\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_38\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_39\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_231\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_232\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_233\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_234\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_235\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_236\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_225\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_226\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_227\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_228\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_229\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_230\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_219\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_220\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_221\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_222\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_223\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_224\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_212\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_213\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_214\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_215\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_216\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_217\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_206\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_207\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_208\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_209\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_210\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_211\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_199\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_200\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_201\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_202\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_203\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_204\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_193\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_194\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_195\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_196\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_197\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_198\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_187\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_188\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_189\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_190\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_191\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_192\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_168\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_169\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_170\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_171\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_172\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_173\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_162\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_163\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_164\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_165\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_166\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_167\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_156\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_157\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_158\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_159\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_160\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_161\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_9_51\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Deep nesting detected: 120 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [pre-opt] Excessive builtin applications: 184 (consider optimizing)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_34\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_35\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_36\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_37\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_38\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_39\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_231\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_232\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_233\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_234\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_235\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_236\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_225\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_226\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_227\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_228\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_229\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_230\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_219\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_220\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_221\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_222\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_223\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_224\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_212\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_213\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_214\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_215\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_216\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_217\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_206\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_207\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_208\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_209\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_210\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_211\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_199\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_200\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_201\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_202\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_203\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_204\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_193\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_194\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_195\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_196\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_197\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_198\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_187\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_188\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_189\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_190\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_191\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_192\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_168\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_169\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_170\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_171\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_172\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_173\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_162\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_163\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_164\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_165\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_166\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_167\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_156\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_157\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_158\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_159\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_160\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: choose_data_case_161\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Unused binding: lk_shape_head_9_51\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Deep nesting detected: 120 levels (recommended max: 20)\nwarning: [BE-UPLC-STRUCT-W] [post-opt] Excessive builtin applications: 184 (consider optimizing)\n"
+      },
+      "expected_files": [
+       "{artifact}"
+      ]
+     },
+     "artifact": {
+      "path": "{artifact}",
+      "length": 80079,
+      "sha256": "e5ce48c6b7cd25f6fbd590b1e65e76590d9dcd37f575c89b31877c37fa326a41"
+     },
+     "version_command": {
+      "argv": [
+       "dune",
+       "exec",
+       "--no-build",
+       "--",
+       "karda",
+       "version"
+      ],
+      "expected_exit": 0,
+      "stdout": {
+       "mode": "exact",
+       "value": "karda 0.0.0 (language_id=karda)\n"
+      },
+      "stderr": {
+       "mode": "exact",
+       "value": ""
+      }
+     },
+     "route_evidence": {
+      "compile_stdout": "stamp=[RESIDUAL-SC] ok\n"
+     }
+    }
+   ]
+  }
+ ],
+ "cells": [
+  {
+   "language": "pascard",
+   "cell": "FC01",
+   "category": "FC01",
+   "state": "test-only",
+   "reason": "Human canonical claim source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "PasCard surface canonical v2 vesting",
+   "typed_ir": "Pascard.Ast -> Lower.to_cps",
+   "backend_route": "Cabol_backend.Compile.compile_from_cps / Residual_sc",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "pascard-fc01-claim-v2",
+     "source_paths": [
+      "examples/pascard/canonical_claim_v2.pascard"
+     ],
+     "test_only_paths": [
+      "test/pascard/test_vesting_portfolio.ml"
+     ],
+     "selector": "compile --language-version 2",
+     "language_version": "0.1.0-rc1 / surface-v2",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-family-portfolio"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "mature-claim",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "canonical ScriptContext is test-only"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "early-or-wrong-claim",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "test-only canonical ScriptContext vector"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/pascard/canonical_claim_v2.pascard",
+        "bytes": 746,
+        "sha256": "6dbef66c03df0669497342736ab433ff257cc55a440f0c1df7aa98aa7187d55e"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "public compile writes the requested UPLC"
+      },
+      "compact_uplc": {
+       "status": "not-requested",
+       "reason": "public PasCard compile route does not retain compact output"
+      },
+      "source_map": {
+       "status": "not-requested",
+       "reason": "Phase 0 probe uses the documented compile route without --source-map"
+      },
+      "fingerprint": {
+       "status": "not-recorded",
+       "reason": "public compile summary does not retain a fingerprint"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no retained receipt exists in this phase"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "canonical ScriptContext vectors live in family tests"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "public CLI compile does not evaluate"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "no accepted public cost route for this sample"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not emitted by this public route"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "no validated Flat artifact retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "no Flat input retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "determinism is covered by family tests, not this public probe"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "--language-version 2 is executed"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "public pascard compile route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-pascard",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-family-portfolio",
+       "path": "test/family/test_portfolio.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "pascard",
+   "cell": "FC03",
+   "category": "FC03",
+   "state": "test-only",
+   "reason": "Human canonical threshold source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "PasCard surface canonical v2 bounded signer set",
+   "typed_ir": "Pascard.Ast -> Lower.to_cps",
+   "backend_route": "Cabol_backend.Compile.compile_from_cps / Residual_sc",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "pascard-fc03-threshold-v2",
+     "source_paths": [
+      "examples/pascard/canonical_threshold_v2.pascard"
+     ],
+     "test_only_paths": [
+      "test/family/test_native_identity.ml"
+     ],
+     "selector": "compile --language-version 2",
+     "language_version": "0.1.0-rc1 / surface-v2",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-family-native-identity"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "two-of-three",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "test-only signer ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "one-or-duplicate-signer",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "test-only signer ScriptContext"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/pascard/canonical_threshold_v2.pascard",
+        "bytes": 973,
+        "sha256": "e30781e6a73de504f2dfd25db510a166e19526b903b58a1ba9b667eeaa9a64af"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "public compile writes the requested UPLC"
+      },
+      "compact_uplc": {
+       "status": "not-requested",
+       "reason": "not emitted by this route"
+      },
+      "source_map": {
+       "status": "not-requested",
+       "reason": "not requested in Phase 0 probe"
+      },
+      "fingerprint": {
+       "status": "not-recorded",
+       "reason": "not in public compile output"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no retained receipt exists"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "family tests own canonical vectors"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "compile route does not evaluate"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "no accepted public cost route"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not emitted"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "no Flat artifact"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "covered by family identity tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "--language-version 2 is executed"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "public pascard compile route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-pascard",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-family-native-identity",
+       "path": "test/family/test_native_identity.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "pascard",
+   "cell": "FC05",
+   "category": "FC05",
+   "state": "test-only",
+   "reason": "Human recovery-vault source exists, but Phase 0 has no public Claim/Cancel/unknown-action runtime portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "PasCard surface recovery-vault case",
+   "typed_ir": "Pascard.Ast -> Lower.to_cps",
+   "backend_route": "Cabol_backend.Compile.compile_from_cps / Residual_sc",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "pascard-fc05-recovery-vault",
+     "source_paths": [
+      "examples/pascard/canonical_recovery_vault.pascard"
+     ],
+     "test_only_paths": [
+      "test/pascard/test_ep_int_dispatch.ml"
+     ],
+     "selector": "compile",
+     "language_version": "0.1.0-rc1 / default-v1 parser route",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-pascard"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "claim-or-cancel-valid",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "test-only recovery ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "unknown-action-or-wrong-witness",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "test-only recovery ScriptContext"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/pascard/canonical_recovery_vault.pascard",
+        "bytes": 1253,
+        "sha256": "3127c57a175ee7b7cff1fb2be90eb5813ab25086ad211904944c42780dbe7091"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "public compile writes the requested UPLC"
+      },
+      "compact_uplc": {
+       "status": "not-requested",
+       "reason": "not emitted by this route"
+      },
+      "source_map": {
+       "status": "not-requested",
+       "reason": "not requested in Phase 0 probe"
+      },
+      "fingerprint": {
+       "status": "not-recorded",
+       "reason": "not in public compile output"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no retained receipt exists"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "recovery vectors are owned by tests"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "compile route does not evaluate"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "no accepted public cost route"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not emitted"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "no Flat artifact"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "covered by recovery-vault tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "default public compile selector"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "public pascard compile route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-pascard",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-pascard",
+       "path": "test/pascard/test_ep_int_dispatch.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "pascard",
+   "cell": "native-showcase",
+   "category": "native-showcase",
+   "state": "test-only",
+   "reason": "A current canonical-v2 Pascal-shaped policy source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "PasCard v2 bounded Pascal policy surface",
+   "typed_ir": "Surface_ast -> Surface_bridge -> Canonical_v2",
+   "backend_route": "Canonical_v2.compile_surface -> Cabol_backend.Compile.compile_from_cps",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "pascard-native-v2",
+     "source_paths": [
+      "examples/pascard/canonical_claim_v2.pascard"
+     ],
+     "test_only_paths": [
+      "test/pascard/test_pascard.ml"
+     ],
+     "selector": "compile",
+     "language_version": "0.1.0-rc1 / canonical-v2",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-pascard"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "canonical-v2-accept",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "test-owned canonical-v2 ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "canonical-v2-reject",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "test-owned opposite-verdict canonical-v2 ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/pascard/canonical_claim_v2.pascard",
+        "bytes": 746,
+        "sha256": "6dbef66c03df0669497342736ab433ff257cc55a440f0c1df7aa98aa7187d55e"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "test-only canonical-v2 compile writes a UPLC artifact"
+      },
+      "compact_uplc": {
+       "status": "not-requested",
+       "reason": "not emitted"
+      },
+      "source_map": {
+       "status": "not-requested",
+       "reason": "not requested"
+      },
+      "fingerprint": {
+       "status": "not-recorded",
+       "reason": "not public output"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no receipt"
+      },
+      "runtime_input": {
+       "status": "not-executed",
+       "reason": "public route is compile-only"
+      },
+      "runtime_outcome": {
+       "status": "not-executed",
+       "reason": "public route is compile-only"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "no public cost route"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not emitted"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "no Flat artifact"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "covered by frontend tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "public canonical-v2 compile route"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "public pascard compile route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-pascard",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-pascard",
+       "path": "test/pascard/test_pascard.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "adabasic",
+   "cell": "FC01",
+   "category": "FC01",
+   "state": "test-only",
+   "reason": "Human AdaBasic FC01 source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/map/Flat evidence receipt, or live determinism check for this cell.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "AdaBasic CONTRACT vesting surface",
+   "typed_ir": "Basic_check -> Basic_core",
+   "backend_route": "Basic_fc01_residual -> compile_from_cps",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "adabasic-fc01-vesting",
+     "source_paths": [
+      "examples/adabasic/identity/vesting_fc01.abas"
+     ],
+     "test_only_paths": [
+      "test/adabasic/test_a4h_fc01_live.ml"
+     ],
+     "selector": "compile-contract --validator Vesting",
+     "language_version": "0.0.0 / a4h-fc01",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-adabasic"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "mature-claim",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "test-only ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "early-or-wrong-claim",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "test-only ScriptContext"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/adabasic/identity/vesting_fc01.abas",
+        "bytes": 401,
+        "sha256": "75475080c2fdfe15bba465320a69a052cdc43047bab160de261622c156e726db"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "compile-contract writes the requested artifact"
+      },
+      "compact_uplc": {
+       "status": "test-only",
+       "reason": "compile-contract writes the derived compact sidecar"
+      },
+      "source_map": {
+       "status": "test-only",
+       "reason": "compile-contract writes the map sidecar"
+      },
+      "fingerprint": {
+       "status": "test-only",
+       "reason": "compile-contract summary includes build_fingerprint"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no retained receipt"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "live ScriptContext is owned by tests"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "public route compiles but does not evaluate"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "this probe does not request cost"
+      },
+      "raw_flat": {
+       "status": "not-requested",
+       "reason": "--emit-flat is not used"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained by this probe"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained by this probe"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "covered by AdaBasic CLI tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "compile-contract --validator Vesting"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "public AdaBasic canonical route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-adabasic",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-family-portfolio",
+       "path": "test/family/test_portfolio.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "adabasic",
+   "cell": "FC03",
+   "category": "FC03",
+   "state": "test-only",
+   "reason": "Human AdaBasic FC03 source exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/map/Flat evidence receipt, or live determinism check for this cell.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "AdaBasic CONTRACT multisig surface",
+   "typed_ir": "Basic_check -> Basic_core",
+   "backend_route": "Basic_fc03_residual -> compile_from_cps",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "adabasic-fc03-multisig",
+     "source_paths": [
+      "examples/adabasic/identity/multisig_fc03.abas"
+     ],
+     "test_only_paths": [
+      "test/adabasic/test_a4g_fc03_live.ml"
+     ],
+     "selector": "compile-contract --validator Authorize",
+     "language_version": "0.0.0 / a4g-fc03-s4",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-adabasic"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "two-of-three",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "test-only ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "one-or-duplicate-or-over-bound",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "test-only ScriptContext"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/adabasic/identity/multisig_fc03.abas",
+        "bytes": 440,
+        "sha256": "4c95d10eeaca6930c45be9097482102252c4fb44a53323f0ab31bbbe56101e36"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "compile-contract writes the requested artifact"
+      },
+      "compact_uplc": {
+       "status": "test-only",
+       "reason": "compile-contract writes the derived compact sidecar"
+      },
+      "source_map": {
+       "status": "test-only",
+       "reason": "compile-contract writes the map sidecar"
+      },
+      "fingerprint": {
+       "status": "test-only",
+       "reason": "compile-contract summary includes build_fingerprint"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no retained receipt"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "live vectors are test-owned"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "public route compiles only"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "not requested"
+      },
+      "raw_flat": {
+       "status": "not-requested",
+       "reason": "--emit-flat is not used"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "covered by AdaBasic CLI tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "compile-contract --validator Authorize"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "public AdaBasic canonical route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-adabasic",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-adabasic",
+       "path": "test/adabasic/test_a4g_fc03_live.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "adabasic",
+   "cell": "FC05",
+   "category": "FC05",
+   "state": "test-only",
+   "reason": "Human AdaBasic FC05 source exists, but Phase 0 has no public Claim/Cancel/unknown-action runtime portfolio, located invalid-source diagnostic, retained artifact/map/Flat evidence receipt, or live determinism check for this cell.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "AdaBasic CONTRACT recovery-vault surface",
+   "typed_ir": "Basic_check -> Basic_core",
+   "backend_route": "Basic_fc05_residual -> compile_from_cps",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "adabasic-fc05-recovery-vault",
+     "source_paths": [
+      "examples/adabasic/identity/recovery_vault_fc05.abas"
+     ],
+     "test_only_paths": [
+      "test/adabasic/test_a4g_fc05_cli.ml"
+     ],
+     "selector": "compile-contract --validator Claim (Cancel is a second selector)",
+     "language_version": "0.0.0 / a4g-fc05-s2b",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-adabasic"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "claim-or-cancel-accept",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "test-only recovery ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "claim-cancel-reject-or-unknown-action",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "test-only recovery ScriptContext"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/adabasic/identity/recovery_vault_fc05.abas",
+        "bytes": 628,
+        "sha256": "a2867589bdda927497a927564267360bd160d829c34523abe8e94df9db3895f1"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "Claim compile-contract writes the requested artifact"
+      },
+      "compact_uplc": {
+       "status": "test-only",
+       "reason": "Claim compile-contract writes the compact sidecar"
+      },
+      "source_map": {
+       "status": "test-only",
+       "reason": "Claim compile-contract writes the map sidecar"
+      },
+      "fingerprint": {
+       "status": "test-only",
+       "reason": "summary includes build_fingerprint"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no retained receipt"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "live Claim/Cancel vectors are test-owned"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "public route compiles only"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "not requested"
+      },
+      "raw_flat": {
+       "status": "not-requested",
+       "reason": "--emit-flat is not used"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "covered by AdaBasic FC05 tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "Claim selector is executed; Cancel is documented in source and CLI help"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "public AdaBasic canonical route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-adabasic",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-adabasic",
+       "path": "test/adabasic/test_a4g_fc05_cli.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "adabasic",
+   "cell": "native-showcase",
+   "category": "native-showcase",
+   "state": "test-only",
+   "reason": "A current canonical CONTRACT structured-control fixture exists, but Phase 0 has no public runtime accept/reject portfolio, located invalid-source diagnostic, retained artifact/evidence receipt, or live determinism check for this cell.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "AdaBasic CONTRACT/FOR EACH/IF/SELECT structured surface",
+   "typed_ir": "Syntax_parser -> Basic_check -> Basic_core",
+   "backend_route": "checked/reference semantics only for the complete structured source; no general lowering",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "adabasic-native-structured",
+     "source_paths": [
+      "test/adabasic/fixtures/structured_property_gate.abas"
+     ],
+     "test_only_paths": [
+      "test/adabasic/test_adabasic.ml"
+     ],
+     "selector": "compile",
+     "language_version": "0.0.0 / canonical CONTRACT route",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-adabasic"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "structured-positive",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "unit or residual fixture is route-dependent"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "invalid-structured-source",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "test-only invalid source"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "test/adabasic/fixtures/structured_property_gate.abas",
+        "bytes": 771,
+        "sha256": "0863d5e77b975d92a5364fddf3b098535385a63e97d0a729192f2949a2cf3330"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "test suite characterizes the canonical source; no public retained artifact is bound to this cell"
+      },
+      "compact_uplc": {
+       "status": "not-requested",
+       "reason": "no compact artifact is retained for this test-only checked-core cell"
+      },
+      "source_map": {
+       "status": "not-requested",
+       "reason": "not requested"
+      },
+      "fingerprint": {
+       "status": "not-recorded",
+       "reason": "not public output"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no receipt"
+      },
+      "runtime_input": {
+       "status": "not-executed",
+       "reason": "test-only checker/reference coverage; no live public runtime probe"
+      },
+      "runtime_outcome": {
+       "status": "not-executed",
+       "reason": "test-only checker/reference coverage; no live public runtime probe"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "not requested"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not emitted"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "no Flat artifact"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "covered by AdaBasic tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "canonical CONTRACT parser/check selector"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "canonical CONTRACT checked route; no general checked-core lowering"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-adabasic",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-adabasic",
+       "path": "test/adabasic/test_adabasic.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "cardalog",
+   "cell": "FC01",
+   "category": "FC01",
+   "state": "test-only",
+   "reason": "Human FC01 sources exist in the supplemental family corpus, but they are outside examples-cardalog and no public example gate runs their canonical flagship runtime portfolio.",
+   "gaps": [
+    "public-routed-human-source",
+    "public-compile-command",
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "CardaLog canonical FC01 residual source",
+   "typed_ir": "Fc01_live_plan -> Fc01_live_cps",
+   "backend_route": "compile_from_cps / Residual_sc_fragment",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "cardalog-fc01-test-only",
+     "source_paths": [
+      "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
+      "examples/family/contracts/FC01-vesting/cardalog/port.clog",
+      "examples/family/contracts/FC01-vesting/cardalog/refund.clog"
+     ],
+     "test_only_paths": [
+      "lode/language-family/packages/family-expose-2026-08-08/03-portfolio/contracts/FC01-vesting/cardalog/port.clog",
+      "test/cardalog/test_fc01_live.ml"
+     ],
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-cardalog"
+      ],
+      "expected_exit": 0
+     },
+     "selector": "compile --flagship fc01 (test-only source)",
+     "language_version": "0.0.0 / fc01-live",
+     "public_command": null,
+     "vectors": [
+      {
+       "id": "mature-claim",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "accept",
+         "input": "family FC01 ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "early-or-wrong-claim",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "family FC01 ScriptContext"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/family/contracts/FC01-vesting/cardalog/port.clog",
+        "bytes": 750,
+        "sha256": "81df499f800fb038fba44ee662aa53c56e982c153c0a58aa57d080c29a5d2462"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "family test artifact"
+      },
+      "compact_uplc": {
+       "status": "test-only",
+       "reason": "not a public human sample"
+      },
+      "source_map": {
+       "status": "test-only",
+       "reason": "canonical tooling tests"
+      },
+      "fingerprint": {
+       "status": "test-only",
+       "reason": "canonical tooling tests"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no public receipt"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "family test fixture"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "test-only route"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "no public CardaLog cost command"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not retained by the accepted route"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "test/cardalog determinism suites"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "flagship selector exists only in tests for this cell"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "Fc01_live_plan/Fc01_live_cps"
+      }
+     },
+     "checks": [
+      {
+       "command": "make test-cardalog",
+       "path": "test/cardalog/test_fc01_live.ml"
+      },
+      {
+       "command": "make test-family-portfolio",
+       "path": "test/family/test_portfolio.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "cardalog",
+   "cell": "FC03",
+   "category": "FC03",
+   "state": "test-only",
+   "reason": "A human FC03 source exists in the supplemental family corpus, but it is outside examples-cardalog and no public example gate runs its canonical multisig runtime portfolio.",
+   "gaps": [
+    "public-routed-human-source",
+    "public-compile-command",
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "CardaLog canonical FC03 signer residual",
+   "typed_ir": "Fc03_live_plan/Fc03_fixture_plan -> Fc03_*_cps",
+   "backend_route": "compile_from_cps / Residual_sc_fragment",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "cardalog-fc03-test-only",
+     "source_paths": [
+      "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog"
+     ],
+     "test_only_paths": [
+      "test/cardalog/test_fc03_live.ml",
+      "test/cardalog/test_fc03_fixture.ml"
+     ],
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-cardalog"
+      ],
+      "expected_exit": 0
+     },
+     "selector": "compile --flagship fc03 (test-only source)",
+     "language_version": "0.0.0 / fc03-live",
+     "public_command": null,
+     "vectors": [
+      {
+       "id": "two-of-three",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "accept",
+         "input": "family FC03 ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "one-or-duplicate-or-over-bound",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "family FC03 ScriptContext"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
+        "bytes": 1426,
+        "sha256": "74005b9b85147dc79a60d3ccfabd33a82f8cd9207d8fffe36b900e8312bac95b"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "compact_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "source_map": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "fingerprint": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no public receipt"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "family test fixture"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "test-only route"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "no public CardaLog cost command"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "test suite only"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "canonical selector is not a human sample"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "Fc03 live/fixture CPS route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make test-cardalog",
+       "path": "test/cardalog/test_fc03_live.ml"
+      },
+      {
+       "command": "make test-family-portfolio",
+       "path": "test/family/test_portfolio.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "cardalog",
+   "cell": "FC05",
+   "category": "FC05",
+   "state": "test-only",
+   "reason": "Human FC05 Claim, Cancel, and combined Dispatch sources exist in the supplemental family corpus, but they are outside examples-cardalog and none of the five current top-level examples runs the FC05 runtime portfolio.",
+   "gaps": [
+    "public-routed-human-source",
+    "public-compile-command",
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "CardaLog canonical FC05 Claim/Cancel dispatch",
+   "typed_ir": "Fc05_dispatch_plan -> Fc05_dispatch_cps",
+   "backend_route": "compile_from_cps / Residual_sc_fragment",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "cardalog-fc05-test-only",
+     "source_paths": [
+      "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
+      "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
+      "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog"
+     ],
+     "test_only_paths": [
+      "test/cardalog/test_fc05_claim_live.ml",
+      "test/cardalog/test_fc05_cancel_live.ml",
+      "test/cardalog/test_fc05_dispatch_live.ml"
+     ],
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-cardalog"
+      ],
+      "expected_exit": 0
+     },
+     "selector": "compile --flagship fc05 (test-only source)",
+     "language_version": "0.0.0 / fc05-dispatch",
+     "public_command": null,
+     "vectors": [
+      {
+       "id": "claim-or-cancel-accept",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "accept",
+         "input": "family FC05 ScriptContext"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "claim-cancel-unknown-reject",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "family FC05 ScriptContext"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
+        "bytes": 1013,
+        "sha256": "cf743133709e47e235fb2f4a1ede394956cf543721d5f04bb93d0e5bf0b837ed"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "compact_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "source_map": {
+       "status": "test-only",
+       "reason": "tooling test evidence"
+      },
+      "fingerprint": {
+       "status": "test-only",
+       "reason": "tooling test evidence"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no public receipt"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "family fixture"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "test-only route"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "no accepted public CardaLog cost route"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "test suite only"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "canonical selector is not a human sample"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "Fc05 dispatch CPS route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make test-cardalog",
+       "path": "test/cardalog/test_fc05_dispatch_live.ml"
+      },
+      {
+       "command": "make test-family-native-identity",
+       "path": "test/family/test_native_identity.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "cardalog",
+   "cell": "native-showcase",
+   "category": "native-showcase",
+   "state": "test-only",
+   "reason": "A current typed-Horn bounded-authorization source exists and compiles through the public route, but Phase 0 has no complete public runtime accept/reject portfolio, located invalid-source diagnostic, retained evidence receipt, or live determinism check for this cell.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "CardaLog typed Horn rules with modes, determinism, and ground NAF",
+   "typed_ir": "Syntax -> Checked -> Planner -> Bounded_auth_plan",
+   "backend_route": "Cardalog_tooling.compile_bounded_auth -> Bounded_auth_cps",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "cardalog-native-bounded-auth",
+     "source_paths": [
+      "examples/cardalog/bounded_auth.clog"
+     ],
+     "test_only_paths": [
+      "test/cardalog/test_bounded_auth.ml"
+     ],
+     "selector": "compile",
+     "language_version": "0.0.0 / typed bounded-auth route",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-cardalog"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "allow-bag-with-empty-forbid",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "bounded allow/deny facts and transaction signers"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "forbidden-bag-or-invalid-source",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "test-only residual/runtime vector"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/cardalog/bounded_auth.clog",
+        "bytes": 1564,
+        "sha256": "7d1d335f43492c4fd0bb53b13e293a1c393ca799e6c0f49c4607da87b249f580"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "test-only typed bounded-auth compile writes a UPLC artifact"
+      },
+      "compact_uplc": {
+       "status": "not-requested",
+       "reason": "the bounded-auth test-only route retains one pretty artifact"
+      },
+      "source_map": {
+       "status": "unavailable",
+       "reason": "no source map is retained by this test-only cell"
+      },
+      "fingerprint": {
+       "status": "not-recorded",
+       "reason": "not public output"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no receipt"
+      },
+      "runtime_input": {
+       "status": "not-executed",
+       "reason": "compile-only public probe"
+      },
+      "runtime_outcome": {
+       "status": "not-executed",
+       "reason": "compile-only public probe"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "no public CardaLog cost command"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not emitted"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "covered by CardaLog tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "typed bounded-auth compile selector"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "Cardalog_tooling bounded-auth specialization"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-cardalog",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-cardalog",
+       "path": "test/cardalog/test_bounded_auth.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "karda",
+   "cell": "FC01",
+   "category": "FC01",
+   "state": "test-only",
+   "reason": "Human FC01 sources exist in the supplemental family corpus, but they are outside examples-karda; none of the five current canonical-array top-level examples runs the FC01 runtime portfolio, and K2 live eval/cost is not accepted.",
+   "gaps": [
+    "public-routed-human-source",
+    "public-compile-command",
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "Karda canonical FC01 live array surface",
+   "typed_ir": "Fc01_live -> Typed/Array_ir",
+   "backend_route": "Surface.compile_auto / compile_from_cps",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "karda-fc01-test-only",
+     "source_paths": [
+      "examples/family/contracts/FC01-vesting/karda/claim.karda",
+      "examples/family/contracts/FC01-vesting/karda/port.karda",
+      "examples/family/contracts/FC01-vesting/karda/refund.karda"
+     ],
+     "test_only_paths": [
+      "test/karda/test_fc01_live.ml",
+      "test/karda/test_fc01_residual.ml"
+     ],
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-karda"
+      ],
+      "expected_exit": 0
+     },
+     "selector": "Surface.compile_auto (test-only canonical source)",
+     "language_version": "0.0.0 / fc01-live",
+     "public_command": null,
+     "vectors": [
+      {
+       "id": "mature-claim",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "accept",
+         "input": "Karda live ScriptContext Data"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "early-or-wrong-claim",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "Karda live ScriptContext Data"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/family/contracts/FC01-vesting/karda/port.karda",
+        "bytes": 1556,
+        "sha256": "fa657fe2930e5e11eeed6ecc995b87746b699c03e964b521e315795bc1d1cca1"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "compact_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "source_map": {
+       "status": "test-only",
+       "reason": "test tooling evidence"
+      },
+      "fingerprint": {
+       "status": "test-only",
+       "reason": "test tooling evidence"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no public receipt"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "live fixture"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "test-only route"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "K2 live cost route is rejected/not integrated"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "Karda tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "canonical source is not public human sample"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "Fc01_live Typed/Array_ir route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make test-karda",
+       "path": "test/karda/test_fc01_live.ml"
+      },
+      {
+       "command": "make test-family-portfolio",
+       "path": "test/family/test_portfolio.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "karda",
+   "cell": "FC03",
+   "category": "FC03",
+   "state": "test-only",
+   "reason": "A human FC03 source exists in the supplemental family corpus, but it is outside examples-karda and no public example gate exposes its canonical signer portfolio route.",
+   "gaps": [
+    "public-routed-human-source",
+    "public-compile-command",
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "Karda canonical FC03 signer array surface",
+   "typed_ir": "Fc03_live -> Typed/Array_ir",
+   "backend_route": "Surface.compile_auto / compile_from_cps",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "karda-fc03-test-only",
+     "source_paths": [
+      "examples/family/contracts/FC03-multisig-threshold/karda/port.karda"
+     ],
+     "test_only_paths": [
+      "test/karda/test_fc03_live.ml",
+      "test/karda/test_fc03_residual.ml"
+     ],
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-karda"
+      ],
+      "expected_exit": 0
+     },
+     "selector": "Surface.compile_auto (test-only canonical source)",
+     "language_version": "0.0.0 / fc03-live",
+     "public_command": null,
+     "vectors": [
+      {
+       "id": "two-of-three",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "accept",
+         "input": "Karda live ScriptContext Data"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "one-or-duplicate-or-over-bound",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "Karda live ScriptContext Data"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
+        "bytes": 837,
+        "sha256": "80076dcd779e8de3163e69f5a7688b4c7c06ea412a3642cec4d77b7b2a3d4bee"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "compact_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "source_map": {
+       "status": "test-only",
+       "reason": "test tooling evidence"
+      },
+      "fingerprint": {
+       "status": "test-only",
+       "reason": "test tooling evidence"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no public receipt"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "live fixture"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "test-only route"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "K2 live cost route is not accepted"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "Karda tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "canonical source is not public human sample"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "Fc03_live Typed/Array_ir route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make test-karda",
+       "path": "test/karda/test_fc03_live.ml"
+      },
+      {
+       "command": "make test-family-portfolio",
+       "path": "test/family/test_portfolio.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "karda",
+   "cell": "FC05",
+   "category": "FC05",
+   "state": "test-only",
+   "reason": "Human FC05 Claim, Cancel, and combined Port sources exist in the supplemental family corpus, but they are outside examples-karda and there is no accepted public live fixture eval/cost route.",
+   "gaps": [
+    "public-routed-human-source",
+    "public-compile-command",
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "Karda canonical FC05 recovery-vault array surface",
+   "typed_ir": "Fc05_live -> Typed/Array_ir",
+   "backend_route": "Surface.compile_auto / compile_from_cps",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "karda-fc05-test-only",
+     "source_paths": [
+      "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
+      "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
+      "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda"
+     ],
+     "test_only_paths": [
+      "test/karda/test_fc05_live.ml",
+      "test/karda/test_k1f_fc05_cli.ml"
+     ],
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-karda"
+      ],
+      "expected_exit": 0
+     },
+     "selector": "Surface.compile_auto (test-only canonical source)",
+     "language_version": "0.0.0 / fc05-live",
+     "public_command": null,
+     "vectors": [
+      {
+       "id": "claim-or-cancel-accept",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "accept",
+         "input": "Karda live ScriptContext Data"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "claim-cancel-unknown-reject",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "Karda live ScriptContext Data"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
+        "bytes": 1792,
+        "sha256": "041d55a29b1dca02ec1a04e3f243e29362791d406b2e01cbc0a3a14710679618"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "compact_uplc": {
+       "status": "test-only",
+       "reason": "test artifact only"
+      },
+      "source_map": {
+       "status": "test-only",
+       "reason": "test tooling evidence"
+      },
+      "fingerprint": {
+       "status": "test-only",
+       "reason": "test tooling evidence"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no public receipt"
+      },
+      "runtime_input": {
+       "status": "test-only",
+       "reason": "live fixture"
+      },
+      "runtime_outcome": {
+       "status": "test-only",
+       "reason": "test-only route"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "K2 live cost route is rejected/not integrated"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "Karda tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "canonical source is not public human sample"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "Fc05_live Typed/Array_ir route"
+      }
+     },
+     "checks": [
+      {
+       "command": "make test-karda",
+       "path": "test/karda/test_fc05_live.ml"
+      },
+      {
+       "command": "make test-family-native-identity",
+       "path": "test/family/test_native_identity.ml"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "language": "karda",
+   "cell": "native-showcase",
+   "category": "native-showcase",
+   "state": "test-only",
+   "reason": "A current canonical immutable-array payment source exists and compiles through the public route, but Phase 0 has no complete public runtime accept/reject portfolio, located invalid-source diagnostic, retained evidence receipt, or live determinism check for this cell. The archived vector and retired table dialects are not product evidence.",
+   "gaps": [
+    "public-positive-runtime-vector",
+    "public-negative-runtime-vector",
+    "located-invalid-source-diagnostic",
+    "retained-artifact-evidence-schema",
+    "live-determinism"
+   ],
+   "native": "Karda canonical immutable arrays with filter and reduction",
+   "typed_ir": "Syntax -> Typed -> Array_ir",
+   "backend_route": "Array_live -> Cabol_backend.Compile.compile_from_cps",
+   "field_strategy": "Backend_input.No_fields",
+   "purpose": "Spending",
+   "samples": [
+    {
+     "id": "karda-native-canonical-array",
+     "source_paths": [
+      "examples/karda/shared_paid_to.karda"
+     ],
+     "test_only_paths": [
+      "test/karda/test_karda.ml"
+     ],
+     "selector": "compile",
+     "language_version": "0.0.0 / canonical array surface",
+     "public_command": null,
+     "test_only_command": {
+      "argv": [
+       "make",
+       "test-karda"
+      ],
+      "expected_exit": 0
+     },
+     "vectors": [
+      {
+       "id": "canonical-array-accept",
+       "kind": "positive",
+       "expected": {
+        "process_exit": 0,
+        "runtime": {
+         "outcome": "not-evaluated-by-public-compile",
+         "input": "test-owned ScriptContext output/value arrays"
+        },
+        "diagnostic": {
+         "status": "not-applicable"
+        }
+       }
+      },
+      {
+       "id": "malformed-or-underpaid-array-reject",
+       "kind": "negative",
+       "expected": {
+        "process_exit": 1,
+        "runtime": {
+         "outcome": "reject",
+         "input": "test-only residual/runtime vector"
+        },
+        "diagnostic": {
+         "status": "test-only",
+         "reason": "diagnostic location is not live-checked by the public example gate"
+        }
+       }
+      }
+     ],
+     "retained_evidence": {
+      "exact_source": {
+       "status": "present",
+       "value": {
+        "path": "examples/karda/shared_paid_to.karda",
+        "bytes": 1082,
+        "sha256": "79571ca346cf5d8dbca9ac2470658d222dd51538b9e2680232f23373c3ce00e3"
+       }
+      },
+      "pretty_uplc": {
+       "status": "test-only",
+       "reason": "test-only canonical-array compile writes a UPLC artifact"
+      },
+      "compact_uplc": {
+       "status": "not-requested",
+       "reason": "array route emits one file"
+      },
+      "source_map": {
+       "status": "unavailable",
+       "reason": "map output not requested by this probe"
+      },
+      "fingerprint": {
+       "status": "not-recorded",
+       "reason": "not public output"
+      },
+      "digests": {
+       "status": "not-recorded",
+       "reason": "no receipt"
+      },
+      "runtime_input": {
+       "status": "not-executed",
+       "reason": "compile-only public probe"
+      },
+      "runtime_outcome": {
+       "status": "not-executed",
+       "reason": "compile-only public probe"
+      },
+      "cost": {
+       "status": "Uncosted",
+       "reason": "cost needs pluc and is not retained here"
+      },
+      "raw_flat": {
+       "status": "unavailable",
+       "reason": "not emitted"
+      },
+      "validated_flat": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "double_cbor": {
+       "status": "unavailable",
+       "reason": "not retained"
+      },
+      "determinism": {
+       "status": "test-only",
+       "reason": "covered by Karda tests"
+      },
+      "selector_version": {
+       "status": "test-only",
+       "reason": "public array compile selector"
+      },
+      "route_identity": {
+       "status": "test-only",
+       "reason": "current canonical Array_live route; no retired vector or HOST-FOLD claim"
+      }
+     },
+     "checks": [
+      {
+       "command": "make examples-karda",
+       "path": "Makefile"
+      },
+      {
+       "command": "make test-karda",
+       "path": "test/karda/test_karda.ml"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "capabilities": [
+  {
+   "id": "native-syntax",
+   "status": "test-only",
+   "evidence": [
+    "examples/pascard/canonical_claim_v2.pascard",
+    "test/adabasic/fixtures/structured_property_gate.abas",
+    "examples/cardalog/bounded_auth.clog",
+    "examples/karda/shared_paid_to.karda"
+   ]
+  },
+  {
+   "id": "typed-ir",
+   "status": "test-only",
+   "evidence": [
+    "src/pascard/pascard.mli",
+    "src/adabasic/basic_core.ml",
+    "src/cardalog/checked.ml",
+    "src/karda/typed.ml"
+   ]
+  },
+  {
+   "id": "FC01",
+   "status": "partial",
+   "evidence": [
+    "test/family/test_portfolio.ml",
+    "lode/language-family/m6/DECISION-FOUR-LANGUAGE-FINAL-CLOSE-2026-08-11.md"
+   ]
+  },
+  {
+   "id": "FC03",
+   "status": "partial",
+   "evidence": [
+    "test/family/test_portfolio.ml",
+    "test/family/test_native_identity.ml"
+   ]
+  },
+  {
+   "id": "FC05",
+   "status": "partial",
+   "evidence": [
+    "test/family/test_portfolio.ml",
+    "lode/FULL-COMPLETION-STATUS.md"
+   ]
+  },
+  {
+   "id": "maps",
+   "status": "partial",
+   "evidence": [
+    "src/adabasic/adabasic_main.ml",
+    "examples/cardalog/README.md",
+    "examples/karda/README.md"
+   ]
+  },
+  {
+   "id": "format-check-compile",
+   "status": "partial",
+   "evidence": [
+    "src/pascard/pascard_main.ml",
+    "src/adabasic/adabasic_main.ml",
+    "src/cardalog/cardalog_main.ml",
+    "src/karda/karda_main.ml"
+   ]
+  },
+  {
+   "id": "retained-eval-cost",
+   "status": "test-only",
+   "evidence": [
+    "lode/language-family/m6/DECISION-FOUR-LANGUAGE-FINAL-CLOSE-2026-08-11.md",
+    "src/karda/karda_main.ml"
+   ]
+  },
+  {
+   "id": "exact-accept-reject-vectors",
+   "status": "test-only",
+   "evidence": [
+    "test/family/test_portfolio.ml",
+    "test/family/test_native_identity.ml"
+   ]
+  },
+  {
+   "id": "located-diagnostics",
+   "status": "partial",
+   "evidence": [
+    "src/pascard/pascard_main.ml",
+    "src/adabasic/adabasic_main.ml",
+    "src/cardalog/cardalog_main.ml",
+    "src/karda/karda_main.ml"
+   ]
+  },
+  {
+   "id": "determinism",
+   "status": "test-only",
+   "evidence": [
+    "test/family/test_native_identity.ml",
+    "lode/FULL-COMPLETION-STATUS.md"
+   ]
+  },
+  {
+   "id": "human-files",
+   "status": "covered",
+   "evidence": [
+    "examples/pascard/README.md",
+    "examples/adabasic/README.md",
+    "examples/cardalog/README.md",
+    "examples/karda/README.md"
+   ]
+  },
+  {
+   "id": "artifact-map-cost-flat-fields",
+   "status": "partial",
+   "evidence": [
+    "src/adabasic/adabasic_main.ml",
+    "examples/cardalog/README.md",
+    "examples/karda/README.md"
+   ]
+  },
+  {
+   "id": "selector-version",
+   "status": "partial",
+   "evidence": [
+    "src/pascard/pascard_main.ml",
+    "src/adabasic/adabasic_main.ml",
+    "src/cardalog/cardalog_main.ml",
+    "src/karda/karda_main.ml"
+   ]
+  },
+  {
+   "id": "route-identity",
+   "status": "test-only",
+   "evidence": [
+    "src/backend/backend_input.mli",
+    "test/family/test_native_identity.ml"
+   ]
+  }
+ ]
+}

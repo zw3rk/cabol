@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CABOL Language Family — Cardano Frontends</title>
+<meta name="description" content="Four Cardano frontends compiling to UPLC via shared OCaml kernel — PasCard, AdaBasic, Karda, CardaLog. Pre-release research.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <div class="brand">CABOL <span>λ</span></div>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="index.html" class="active">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="vault.html">Vault</a>
+  <a href="portfolio.html">Portfolio</a>
+      <a href="binding.html">Binding</a>
+      <a href="#residual-bar">About residual bar</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Pre-release research.</strong> Not commercial BASIC / ISO Pascal / Datalog. Residual teaching fixtures ≠ full Plutus V3 multi-script product. Product-hard residual bar: 2026-08-07. Examples are copied from repo fixtures/tests.
+  </section>
+
+  <section class="hero">
+    <h1>CABOL Family of Cardano Frontends</h1>
+    <p class="lead">Four language surfaces — each compiling to UPLC via a shared OCaml kernel and backend. One philosophy: <em>honest residuals, measurable progress, production at the core.</em></p>
+    <div class="hero-grid">
+      <div class="stat"><strong>4</strong> frontends</div>
+      <div class="stat"><strong>1</strong> shared kernel</div>
+      <div class="stat"><strong>1</strong> LSP (CABOL)</div>
+      <div class="stat"><strong>~771</strong> OUnit tests</div>
+    </div>
+  </section>
+
+  <section class="language-grid">
+    <article class="language-card" id="pascard">
+      <div class="card-header">
+        <h2><a href="pascard.html">PasCard</a></h2>
+        <span class="badge product">Product track</span>
+      </div>
+      <p class="ext"><code>.pascard</code> — Pascal-ish line surface</p>
+      <p>Twelve locked capabilities (redeemer case, value/mint views, sha256, time bounds), CLI with blueprint/pluc.</p>
+      <ul class="quick-facts">
+        <li>✅ CLI: compile / check / parse (+ --source-map --cost-report --blueprint)</li>
+        <li>✅ Six Plutus purposes parse+compile</li>
+        <li>⬜ No FE LSP</li>
+      </ul>
+      <div class="example-caption">examples/pascard/canonical_claim_v2.pascard</div>
+      <pre><code class="language-pascard"># canonical_claim_v2: ben is the family&#x27;s frozen ben credential
+# (test/family/test_portfolio.ml frozen_ben), declared per FAM-2
+# (user decision 2026-11-03) and PAS-08.
+# r2 locked-surface rewrite (lane 88, item 4): same checks, locked
+# spelling (uses PlutusV3, SpendingScript cast).
+program CanonicalClaimV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash(&#x27;82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b&#x27;);
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SignedBy(ctx.TxInfo, ben));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
+  accept;
+end.</code></pre>
+    </article>
+
+    <article class="language-card" id="adabasic">
+      <div class="card-header">
+        <h2><a href="adabasic.html">AdaBasic</a></h2>
+        <span class="badge proto">Prototype→product</span>
+      </div>
+      <p class="ext"><code>.abas</code> — canonical CONTRACT teaching surface</p>
+      <p>Canonical CONTRACT sources, enrolled contract compile for parameterized validators, blueprint when pluc present.</p>
+      <ul class="quick-facts">
+        <li>✅ CLI: compile/eval/cost/check/parse/explain/format</li>
+        <li>✅ enrolled <code>adabasic contract compile --validator …</code></li>
+        <li>⬜ No LSP</li>
+      </ul>
+      <div class="example-caption">examples/adabasic/identity/vesting_fc01.abas</div>
+      <pre><code class="language-adabasic">CONTRACT Fc01Vesting
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Claim SPENDING
+PARAMETER TxSigners AS Signers
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER TxValidityLower AS PosixTime
+PARAMETER Deadline AS PosixTime
+REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+    </article>
+
+    <article class="language-card" id="karda">
+      <div class="card-header">
+        <h2><a href="karda.html">Karda</a></h2>
+        <span class="badge lib">Locked module</span>
+      </div>
+      <p class="ext">Locked module form over ScriptContext</p>
+      <p>Policy lambda over checked values, purpose combinator, exportValidator entry; retired routes refuse located.</p>
+      <ul class="quick-facts">
+        <li>✅ CLI: version / compile / eval / cost</li>
+        <li>✅ locked module ports (FC00/FC01/FC03/FC05/FC07)</li>
+        <li>⬜ No LSP</li>
+      </ul>
+      <div class="example-caption">examples/family/contracts/FC03-multisig-threshold/karda/port.karda</div>
+      <pre><code class="language-karda">/ FC03 multisig threshold — locked rewrite (lane 90 r2 item 4).
+/
+/ Policy: at least 2 of the three authorized keys must have signed.
+/ Exact 56-hex payment-key-hash literals decode to 28 bytes (FAM-2
+/ key discipline: no label hashing, no ASCII teaching constants as
+/ qualifying keys).
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: [0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3; 0x36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15; 0x92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  enough: count &gt;= 2;
+  require[&quot;at least two of the three authorized signers&quot;; enough];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
+    </article>
+
+    <article class="language-card" id="cardalog">
+      <div class="card-header">
+        <h2><a href="cardalog.html">CardaLog</a></h2>
+        <span class="badge proto">Prototype residual</span>
+      </div>
+      <p class="ext"><code>:- module</code> — bounded typed policy Horn modules</p>
+      <p>Schema-scoped heads, argument modes, bounded traversals, fail-closed rejection; the locked route is check/compile/cost/map.</p>
+      <ul class="quick-facts">
+        <li>✅ CLI: check / compile / cost / map</li>
+        <li>✅ N&gt;8 recursive residual fold</li>
+        <li>⬜ No LSP · residual maps often None by policy</li>
+      </ul>
+      <div class="example-caption">src/cardalog/fc03_live_plan.ml</div>
+      <pre><code class="language-cardalog">pred tx_signatory(payment_key_hash::out) is nondet.
+pred authorized_signer(payment_key_hash::in) is semidet.
+pred present(payment_key_hash::out) is nondet.
+pred threshold_met(integer::out) is semidet.
+authorized_signer(
+alice
+).
+authorized_signer(
+bob
+).
+authorized_signer(
+carol
+).
+present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).
+threshold_met(Count) :- count(present(_), Count), 2 &lt;= Count.</code></pre>
+    </article>
+  </section>
+
+  <section class="parent-language" id="cabol-host">
+    <h2>CABOL Host <span class="badge main">Main + LSP</span></h2>
+    <p><code>.cabol</code> — COBOL-for-Cardano substrate parent: full compiler pipeline, <code>cabol-lsp</code>, Blaster (formal proofs: none current). Family frontends share the same kernel/backend. CABOL LSP is the <em>only</em> language server in the family today.</p>
+    <p class="small">Product residual SC for C01 agreement is <code>Residual_c01</code> (family CPS). Host-IF vesting fixtures (below) are a teaching parallel — not the residual product path.</p>
+    <div class="example-caption">examples/family/contracts/FC01-vesting/cabol/ref.cabol</div>
+    <pre><code class="language-cabol">       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AIKEN-VESTING.
+       AUTHOR. &quot;CABOL-EXAMPLES&quot;.
+       DATE-WRITTEN. &quot;2025-01-21&quot;.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of Aiken vesting contract
+      * Time-locked funds for beneficiary
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 VESTING-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — VALIDATE SIGNATURE / VALIDATE TIME-RANGE
+      * consult txInfo via the V3 preamble.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Vesting parameters
+       10 VESTING-DATUM.
+          15 BENEFICIARY      PIC X(28).
+          15 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Generic data (not used)
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+      * Must be signed by beneficiary
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+      * Must be at or after deadline (inclusive fence: the validity
+      * lower bound is at least the deadline)
+           VALIDATE TIME-RANGE IS AT OR AFTER DEADLINE.
+      *
+           ACCEPT.
+
+       END CONTRACT AIKEN-VESTING.</code></pre>
+  </section>
+
+  <section id="residual-bar">
+    <h2>About the Residual Bar</h2>
+    <p>The residual bar is our <strong>product-hard honesty standard</strong> (2026-08-07). Every capability is exactly one of:</p>
+    <ul class="residual-legend">
+      <li><span class="symbol">✅</span> shipped</li>
+      <li><span class="symbol">🟡</span> partial</li>
+      <li><span class="symbol">⬜</span> absent</li>
+      <li><span class="symbol">🔬</span> residual-only</li>
+      <li><span class="symbol">📚</span> teaching</li>
+    </ul>
+    <p>Teaching Constr Value is secondary; Map_ada exists. Residual SC Data CEK uses fixtures — not a claim of full commercial multi-script Plutus V3 product.</p>
+    <a href="matrix.html" class="button">See full feature matrix →</a>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>CABOL language family — research / pre-release — residual product-hard bar 2026-08-07</p>
+    <p class="small">No commercial BASIC / ISO Pascal / Datalog affiliation. Not a Plutus V3 multi-script product.</p>
+  </div>
+</footer>
+</body>
+</html>

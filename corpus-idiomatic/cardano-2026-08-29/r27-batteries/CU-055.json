@@ -1,0 +1,16 @@
+{
+ "unit": "CU-055-cardano-options",
+ "corpus_row": "CC-0055",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-055-cardano-options/CU-055-cardano-options.pascard",
+ "oracle": {
+  "repo": "fallen-icarus/cardano-options",
+  "commit": "b69127fd6db0bc48d49aa1f7ab278fc4095b68a8",
+  "path": "aiken/validators/cardano-options.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; five arms each demand beacon co-execution (cardano-options.ak:61-219)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate '(OptionsProposalBeaconValid|OptionsPurchaseBeaconValid|OptionsExecuteBeaconValid|OptionsExpiryBeaconValid|AddressObserverPresent)'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open arms; beacon co-execution guards inexpressible, located refusal, no artifact ships"
+}

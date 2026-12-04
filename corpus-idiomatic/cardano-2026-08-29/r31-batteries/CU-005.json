@@ -1,0 +1,16 @@
+{
+ "unit": "CU-005-cardano-foundation-template-auction-aike",
+ "corpus_row": "CC-0005",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "auction/onchain/aiken/validators/auction.ak",
+  "note": "spend BID/WITHDRAW/END; END settles only with expiry passed, continuing-output + seller-payment checks (ak:210-238); BID needs higher bid + bidder sig (ak:160-162); WITHDRAW always fails (ak:179); converted form refuses instead of shipping the guard-free settlement path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .SettlementPaysSellerAtLeastBid.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open settlement path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

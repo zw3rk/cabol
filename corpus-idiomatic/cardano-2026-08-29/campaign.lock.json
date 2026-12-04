@@ -1,0 +1,134 @@
+{
+  "schema": "cabol.corpus-idiomatic.campaign-lock.v1",
+  "recorded": "2026-09-22",
+  "authority_plan": "lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.plan",
+  "authority_goal": "lode/language-family/CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.goal",
+  "campaign_branch": "integration/corpus-idiomatic-translation-20260917",
+  "campaign_base_commit": "2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f",
+  "campaign_base_commit_note": "Plan \u00a75 mentioned c771debd9 as the then-HEAD; the plan requires recording the actual HEAD at Stage 0, which is 2c2700dcc (includes the accepted Stage 0 exit of the locked-surface migration). All artifacts pin this commit as their surface-baseline.",
+  "corpus_root": "/Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29",
+  "corpus_digests": {
+    "STATUS.md": "63d5ac3d193e41106ccbac69e8bd31504c06432a52f809896e6bf439d7f9e4be",
+    "manifest/pins.lock.json": "3b1e56256b928b4eec6d55bc32ae72f5e2022833e5f5995a9e2306039a2132bc",
+    "manifest/bundle-state.json": "777369bd2750d336c5e12fa64fd319bee1be42ba4ee00963c3e042e85be533f1",
+    "manifest/contract-source-map.jsonl": "3eadc3a4c1443fc6d215d31528d1082581be0f6b58c27df44d881ae6f8b3e982",
+    "manifest/contract-file-summary.json": "3fbeda7f252835dcc57c661f8e51fa6eaf010cbd8c1bb9c94f5aafe7236cd442"
+  },
+  "locked_fixture_digests": {
+    "family_vesting_claim.cabol": "8d249a7e6ba3f89254539fdb643c9450851fdf458ae34a1efb48cd357ce84af5",
+    "family_vesting_claim.pascard": "3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196",
+    "family_vesting_claim.abas": "964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9",
+    "family_vesting_claim.karda": "ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153",
+    "family_vesting_claim.clog": "a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5"
+  },
+  "phase8_authority_digest": "4dc356943bc7f7f969b37c6c15145c1b30eb7c564be65bfb08227e7c91aad9f7",
+  "t02_drift_checks": {
+    "check_locked_fc01_sources.py": "pass \u2014 locked FC01 sources match the Phase 8 authority",
+    "check_plutus_v3_abi_pin.py": "pass \u2014 Plutus V3 ABI pin matches cardano-ledger 6176e413b2be9880c23cedbdaa899f9752693b22"
+  },
+  "route_baseline_observation": {
+    "date": "2026-09-22",
+    "note": "Corrected in Qwen review round 1 (stage0-exit dossier F-2/F-3): `parse` is a subcommand only of cabol, pascard, and adabasic; karda and cardalog have no parse subcommand (exit 1 'unknown command'), and their real syntax route is `check`, which produces located diagnostics on the locked fixtures. All five routes reject the locked FC01 surface (pre-lock routes). Acceptance checklist law A6 (accepted-pending-route) applies to artifacts using locked-surface forms; never weaken an artifact to satisfy a current route.",
+    "per_language_baseline": {
+      "cabol": {
+        "command": "dune exec cabol -- parse <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "10:36 Error: Unknown keyword '0'"
+      },
+      "pascard": {
+        "command": "dune exec pascard -- parse <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "2:5 [PASC-E2001] syntax error near unexpected token"
+      },
+      "adabasic": {
+        "command": "dune exec adabasic -- parse <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "2:1 [ABAS-E2101] TARGET requires a dotted target name"
+      },
+      "karda": {
+        "command": "dune exec karda -- check <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "karda syntax line 1, column 1: unexpected character"
+      },
+      "cardalog": {
+        "command": "dune exec cardalog -- check <file>",
+        "exit_on_locked_fixture": 1,
+        "diagnostic": "CLOG-LC2-E-PARSE ... 1:33 invalid character '['"
+      }
+    }
+  },
+  "interlocks": [
+    "I-1",
+    "I-2",
+    "I-3",
+    "I-4",
+    "I-5",
+    "I-6"
+  ],
+  "protected_files": [
+    "lode/language-family/locked-surface-migration-2026-09-14/migration-ledger.json"
+  ],
+  "stage0_tasks_done": [
+    "T-01",
+    "T-02",
+    "T-03",
+    "T-04",
+    "T-05",
+    "T-06",
+    "T-07",
+    "T-08",
+    "T-09",
+    "T-10"
+  ],
+  "stage0_tasks_open": [],
+  "stage0_t11_status": "EXITED 2026-09-22 \u2014 Qwen round-3 re-check ACCEPT (dossier: lode/language-family/corpus-translation-2026-09-17/reviews/stage0-exit-r3-recheck-qwen38-2026-09-22/). All round-2 corrections verified applied; counts exact (240 = 134 selected + 86 deferred + 20 excluded); scope and protection invariants intact. Pilot-dispatch gate opens; user T-18 go/no-go is the next campaign gate.",
+  "stage0_exit": {
+    "date": "2026-09-22",
+    "verdict": "ACCEPT",
+    "reviewer_model": "qwen3.8-max (xhigh, fresh context)",
+    "rounds": [
+      "r1 REVISE",
+      "r2 REVISE",
+      "r3 recheck ACCEPT"
+    ]
+  },
+  "user_decisions": [
+    {
+      "decision": "license-rulings",
+      "date": "2026-09-23",
+      "directive": "all",
+      "rows_promoted": [
+        "CC-0081",
+        "CC-0128",
+        "CC-0061",
+        "CC-0062",
+        "CC-0114",
+        "CC-0115",
+        "CC-0116",
+        "CC-0117",
+        "CC-0133",
+        "CC-0160",
+        "CC-0161",
+        "CC-0162",
+        "CC-0163",
+        "CC-0164",
+        "CC-0165",
+        "CC-0166",
+        "CC-0167",
+        "CC-0208",
+        "CC-0213",
+        "CC-0226",
+        "CC-0227",
+        "CC-0235",
+        "CC-0236",
+        "CC-0237"
+      ],
+      "gpl_rows": [
+        "CC-0081",
+        "CC-0128"
+      ],
+      "law": "plan A8 explicit recorded user decision; campaign artifacts carry full provenance; corpus is read-only evidence",
+      "recorded_in": "campaign.lock.json user_decisions + STATUS.md"
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+(**
+   unit-id: CU-044-minswap-dex-v2
+   corpus-row: CC-0044
+   source-repo: https://github.com/minswap/minswap-dex-v2
+   source-commit: c3293ad435792ba502f5a2b1691c6736e5f167e6
+   source-path: validators/pool_validator.ak
+   source-sha256: f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4
+   license: GPL-3.0-only
+   purpose: spending/rewarding (the spending validate_pool is rendered here; validate_pool_batching executes as WithdrawFrom/rewarding and is the disclosed dropped sibling, unexercised on this surface per PAS-15(13); never swapped)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0044-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Family CU-044 Minswap DEX V2: the AMM pool state validator
+   (validators/pool_validator.ak) under the locked PasCard surface,
+   spending purpose, shell 2 of style-guide PAS-17 (params before
+   purpose, no era clause; the CU-110/CU-055 pool-validator shape:
+   action enum + FC05 case dispatch). The pinned Aiken file defines
+   TWO validators: validate_pool (pool_validator.ak:22-139, spending,
+   parameterized on the Authen minting policy id, :24) and
+   validate_pool_batching (:141-391, a WithdrawFrom stake validator
+   parameterized on the pool payment credential, :145).
+
+   Subject choice (PAS-20/CU-055): the spending validate_pool is
+   rendered here - the file's namesake pool-UTxO state machine and the
+   only purpose-exercised entry; validate_pool_batching is the
+   disclosed dropped sibling (PAS-01 one program per file; its
+   WithdrawFrom execution purpose is additionally unexercised on this
+   surface, PAS-15(13)) whose substantive body delegates to helper
+   modules outside the pinned path (pool_validation.
+   get_and_validate_global_setting pool_validation.ak:19-39,
+   get_batching_pool, order_validation.apply_orders,
+   order_validation.validate_swap_multi_routing_order). Never swapped.
+
+   Source policy of the rendered subject, per redeemer (PoolRedeemer,
+   types.ak:58-62, cited for ABI facts only - off the pinned path):
+   Batching (:34-38) demands a transaction withdrawal keyed at the
+   datum's pool_batching_stake_credential (dict.has_key over the
+   withdrawals, :37). UpdatePoolParameters (:39-93) re-finds the spent
+   pool input by output reference (:49), reads the GlobalSetting from
+   a reference input whose payment credential is
+   ScriptCredential(authen_policy_id) (:52-56,
+   pool_validation.ak:23-39), picks the authorizer by action -
+   UpdatePoolFee -> pool_fee_updater, UpdateDynamicFee ->
+   pool_dynamic_fee_updater, UpdatePoolStakeCredential ->
+   pool_stake_key_updater (:63-68; action declaration order
+   types.ak:52-56) - and conjunctively requires (:69-92):
+   authorize_pool_license (utils.ak:518-547 - a key authorizer via
+   extra_signatories membership, a spend-script authorizer via an
+   input carrying its payment credential, a withdraw-script authorizer
+   via a withdrawals-dict key), has_only_pool_and_author (:78-82 - no
+   script inputs besides the pool and the author), a zero mint (:84),
+   and validate_update_pool_parameters (:85-91 - the continuing pool
+   output's datum re-validation). WithdrawFeeSharing (:94-136)
+   repeats the same conjunctive shape with authorizer
+   fee_sharing_taker and validate_withdraw_fee_sharing (:129-134) in
+   place of the parameter-update leg.
+
+   Expressed subset: the purpose leg becomes the `purpose spending`
+   clause - a non-spending invocation never reaches a purpose-spending
+   program (the CU-112/CU-107 structural form) - and the redeemer ABI
+   (below). All three branches carry no policy - every conjunct of
+   every leg sits below the surface: the withdrawals-dict probe (no
+   withdrawal vocabulary, PAS-15(6)/(7)) keyed by a StakeCredential
+   datum field (no ledger-credential type form, PAS-15(10)); the
+   GlobalSetting reference-input read and the per-action authorizer
+   derivation (reference-input scans and partial lookups,
+   PAS-15(6)/(8); the authorizer is runtime-derived from another
+   contract's datum, not a datum field or const, so SignedBy cannot
+   bind it, PAS-08); the three-way PoolAuthorizationMethod disjunction
+   (variants with payloads, PAS-15(3), types.ak:300-307); the
+   has_only_pool_and_author input scan (PAS-15(6)); the zero-mint
+   checks (PAS-11 forbids invented mint accessors standing where the
+   source states none; no Value form, PAS-15(12)); and the
+   continuing-output datum re-validations (output scans plus data
+   reconstruction, PAS-15(6)/(3)).
+
+   Datum ABI: no datum record is declared. PoolDatum (types.ak:28-50)
+   fields are a StakeCredential, two Asset nested records (policy_id +
+   asset_name, types.ak:20-23), five Ints, an Option<Int> and a Bool;
+   the evidenced datum field types are PaymentKeyHash and Integer only
+   (PAS-15(10)), Option has no form (PAS-15(8)), and no expressible
+   guard consumes any field - so per the CU-110/CU-016 convention no
+   record is flattened and no field is declared.
+
+   Redeemer ABI preserved in source declaration order (PAS-18):
+   Batching = Constr 0, UpdatePoolParameters = Constr 1,
+   WithdrawFeeSharing = Constr 2; the payload (action:
+   UpdatePoolParametersAction, itself UpdatePoolFee = 0,
+   UpdateDynamicFee = 1, UpdatePoolStakeCredential = 2,
+   types.ak:52-56) has no payload form (PAS-15(3)) and the
+   constructors stay bare (the CU-047 wording).
+
+   Parameters: authen_policy_id: PolicyId (:24) is recorded, not
+   relocated or instantiated - no policy-id literal is fabricated
+   (the CU-048/CU-055 precedent); it feeds only inexpressible legs
+   (the GlobalSetting authentication). The dropped sibling's
+   pool_payment_cred: Credential (:145) is likewise recorded, not
+   instantiated.
+
+   Posture: bare accept in every branch, documented fail-open
+   (PAS-19(c), the CU-084/CU-110/CU-055 precedents) - a recorded
+   deviation, not a silence; the whole policy is inexpressible, so
+   review sets the posture. Net acceptance relation vs the source
+   validate_pool, on the artifact's re-spelled redeemer ABI: strictly
+   weaker on every path - all three branches accept unconditionally,
+   so each source reject (a Batching transaction without the
+   pool-batching withdrawal, an unlicensed or mis-authorized pool-fee,
+   dynamic-fee or stake-credential update, a foreign script input, any
+   non-zero mint, an altered pool-parameter or fee-sharing output set)
+   becomes an accept here, and no compensating strengthening exists on
+   this surface. The rendered subject states no validity-interval
+   constraint (the validity_range read at :160 and :179-180 belongs to
+   the dropped sibling's time-approximation leg) and none is added;
+   the source has no deadline, signer or payment check expressible
+   here and none is added.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program MinswapDexV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+    constr 2:
+      accept;
+  end;
+end.

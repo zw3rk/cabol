@@ -1,0 +1,153 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MARKETPLACE-LISTING-CIP68.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 6 v3 — marketplace listing that reads royalty info
+      * from a CIP-68 (100) reference NFT instead of carrying it
+      * in the listing datum.
+      *
+      * Closes the loop between cip68_metadata_validator.cabol
+      * (Phase 6 v2) and marketplace_listing.cabol (Phase 6 v1):
+      * the metadata UTxO is the canonical place for an NFT's
+      * royalty terms, so each new listing of the SAME NFT
+      * (whether to relist after cancel, or a new listing for
+      * the next owner) automatically picks up the current
+      * royalty terms. Updating royalty for an entire collection
+      * is then a single CIP-68 metadata-update tx instead of
+      * touching every listing.
+      *
+      * BUY redeemer flow:
+      *   1. Royalty info is bound to METADATA from the metadata
+      *      UTxO at the SELECT REFERENCE-INPUT hash.
+      *   2. Compute royalty + market-fee splits via BPS math
+      *      (S9(36) intermediates).
+      *   3. Three value-paid-to-pubkey checks ensure seller,
+      *      royalty recipient, and marketplace are each paid.
+      *
+      * CANCEL is seller-signed (same as v1).
+      *
+      * Limitation: SELECT REFERENCE-INPUT finds the FIRST UTxO
+      * at the metadata script. With multiple NFTs in the same
+      * collection, each tx must include exactly the right
+      * metadata UTxO as a reference input. v4 would extend the
+      * SELECT to filter by reference-token presence (e.g.
+      * "the ref UTxO whose value carries token (100, suffix)").
+      * For demo: assume the tx already includes the right one.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+      *    CIP-68 metadata UTxO at the cip68_metadata_validator
+      *    script — used to source royalty terms for the NFT
+      *    being sold.
+           SELECT METADATA ASSIGN TO REFERENCE-INPUT
+               AT SCRIPT-HASH
+               "decafdecafdecafdecafdecafdecafdecafdecafdecafdecafdecaff".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+           05 WS-BPS-DENOM     PIC S9(18) USAGE COMP-5 VALUE 10000.
+       01 WS-CACHE.
+           05 WS-PRICE-CACHE   PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-ROY-BPS-CACHE PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-MKT-BPS-CACHE PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-AMOUNTS.
+           05 WS-ROYALTY-AMT   PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-MARKET-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-SELLER-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-PAID-CHECK    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 LISTING-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+      *    Shape of the CIP-68 (100) metadata UTxO's inline datum.
+      *    Must match the layout of cip68_metadata_validator's
+      *    META-DATUM. Owner-PKH is the metadata's update key
+      *    (not the marketplace's concern); royalty fields are
+      *    what the marketplace consumes.
+       05 LISTING-REDEEMER.
+           10 ACTION-TAG       PIC 9(1).
+              88 ACTION-BUY       VALUE 0.
+              88 ACTION-CANCEL    VALUE 1.
+      *
+       05 SCRIPT-INFO.
+
+      *    Listing datum no longer carries royalty info — that's
+      *    sourced from the METADATA reference UTxO.
+       10 LISTING-DATUM.
+           15 SELLER-PKH       PIC X(28).
+           15 PRICE            PIC S9(18) USAGE COMP-5.
+           15 PAY-POLICY       PIC X(28).
+           15 PAY-NAME         PIC X(32).
+           15 MARKET-FEE-BPS   PIC S9(18) USAGE COMP-5.
+           15 MARKET-FEE-PKH   PIC X(28).
+      *
+       01 METADATA.
+           05 META-OWNER-PKH   PIC X(28).
+           05 ROYALTY-PKH      PIC X(28).
+           05 ROYALTY-BPS      PIC S9(18) USAGE COMP-5.
+           05 NFT-NAME         PIC X(32).
+      *
+       PROCEDURE DIVISION.
+       DISPATCH.
+           EVALUATE TRUE
+              WHEN ACTION-BUY      PERFORM HANDLE-BUY
+              WHEN ACTION-CANCEL   PERFORM HANDLE-CANCEL
+              WHEN OTHER REJECT BECAUSE "unknown listing action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      * --- CANCEL ----------------------------------------------------
+       HANDLE-CANCEL.
+           VALIDATE SIGNATURE OF SELLER-PKH.
+      *
+      * --- BUY -------------------------------------------------------
+       HANDLE-BUY.
+      *    Cache the relevant integers into native WS scalars.
+      *    PRICE + MARKET-FEE-BPS come from the listing datum.
+      *    ROYALTY-BPS comes from the CIP-68 metadata UTxO.
+           MOVE PRICE          TO WS-PRICE-CACHE.
+           MOVE ROYALTY-BPS    TO WS-ROY-BPS-CACHE.
+           MOVE MARKET-FEE-BPS TO WS-MKT-BPS-CACHE.
+      *
+      *    BPS splits.
+           COMPUTE WS-ROYALTY-AMT =
+              (WS-PRICE-CACHE * WS-ROY-BPS-CACHE) / WS-BPS-DENOM.
+           COMPUTE WS-MARKET-AMT =
+              (WS-PRICE-CACHE * WS-MKT-BPS-CACHE) / WS-BPS-DENOM.
+           COMPUTE WS-SELLER-AMT =
+              WS-PRICE-CACHE - WS-ROYALTY-AMT - WS-MARKET-AMT.
+      *
+      *    Seller payout check.
+           CALL "value-paid-to-pubkey"
+              USING SELLER-PKH PAY-POLICY PAY-NAME
+              RETURNING WS-PAID-CHECK.
+           IF WS-PAID-CHECK IS LESS THAN WS-SELLER-AMT
+              REJECT BECAUSE "seller underpaid"
+           END-IF.
+      *
+      *    Royalty payout check — recipient and BPS come from the
+      *    METADATA reference UTxO (Phase 0.1 SELECT REFERENCE-INPUT).
+           CALL "value-paid-to-pubkey"
+              USING ROYALTY-PKH PAY-POLICY PAY-NAME
+              RETURNING WS-PAID-CHECK.
+           IF WS-PAID-CHECK IS LESS THAN WS-ROYALTY-AMT
+              REJECT BECAUSE "royalty recipient underpaid"
+           END-IF.
+      *
+      *    Marketplace fee payout check.
+           CALL "value-paid-to-pubkey"
+              USING MARKET-FEE-PKH PAY-POLICY PAY-NAME
+              RETURNING WS-PAID-CHECK.
+           IF WS-PAID-CHECK IS LESS THAN WS-MARKET-AMT
+              REJECT BECAUSE "marketplace fee underpaid"
+           END-IF.
+
+       END CONTRACT MARKETPLACE-LISTING-CIP68.

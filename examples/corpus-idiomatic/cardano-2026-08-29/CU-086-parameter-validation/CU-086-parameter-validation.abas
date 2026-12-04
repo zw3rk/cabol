@@ -1,0 +1,64 @@
+' RECORDED GAP (lane 99 r24): wrapper needs dependent instance bytes + redeemer params from tx (parameter-validation.ak); the surface refuses the projection below.
+' unit-id: CU-086-parameter-validation
+' corpus-row: CC-0086
+' source-repo: Anastasia-Labs/aiken-design-patterns
+' source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+' source-path: lib/aiken-design-patterns/parameter-validation.ak
+' source-sha256: 5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-086-adabasic
+' reviewer: queued
+
+' Parameter validation (Anastasia Labs aiken-design-patterns). The
+' source is a library, not a validator. Row subject: the wrapper
+' family, the library's stated on-chain duty of validating resolved
+' parameter hashes inside a parameterized spending validator, is
+' what this contract renders. The dropped alternative is the apply
+' family of instance-hash derivations, used by the doc's dependent
+' minting policy and classed as off-chain codegen by the campaign
+' row note; it is recorded in the lane limitations.
+
+CONTRACT FamilyParameterValidation
+TARGET PlutusV3
+
+VALIDATOR Wrapper
+    SPENDING CONTEXT Ctx
+    DIM DependentInstanceInputs AS Integer = Ctx.Inputs
+
+    ' Each wrapper variant owes: destructure the outer redeemer into
+    ' the resolved parameter(s) and the caller's redeemer; expect
+    ' blake2b_224(serialised parameter) to equal the script's hashed
+    ' parameter, one expect per parameter across wrapper, wrapper_2,
+    ' wrapper_3 and the wrapper_no_redeemer variants (up to three);
+    ' then run the caller-supplied validator function over the
+    ' resolved values. The companion apply functions derive an
+    ' instance's script hash: blake2b_224 over a version byte, the
+    ' caller's CBOR prefix, one 28-byte blake2b_224 digest per
+    ' parameter (raw bytes for the prehashed variants) separated by
+    ' the 0x004c011e581c header and closed by the 0x0001 postfix.
+    '
+    ' None of that is expressible on this surface. There is no hash
+    ' builtin spelling (no blake2b_224; crypto predicates are
+' pre-lock), no byte-array concatenation or hash-builtin form (hash builtins refuse per probe ABA-20-crypto-sha3.abas; no
+    ' sanctioned constant-literal spelling exists at all), no
+    ' functions or higher-order callbacks to carry the caller's
+    ' validator logic, no generic types, and no record-typed
+    ' redeemer access beyond bare SELECT CASE REDEEMER selection.
+    '
+    ' The source's own parameter check is expect-based: it fails the
+    ' transaction when a resolved parameter does not hash to the
+    ' recorded value (recorded source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 29. Needs
+    ' source guard per line-1 comment: dependent instance bytes and
+    ' redeemer params from tx remain unproven here, so no spend is
+    ' authorized. The REJECT below is unreached; check refuses first.
+    ' Earlier drafts described a compiled artifact that no longer
+    ' ships; those descriptions are withdrawn.
+    REJECT "parameter binding cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

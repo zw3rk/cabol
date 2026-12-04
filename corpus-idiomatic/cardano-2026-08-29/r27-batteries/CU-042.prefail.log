@@ -1,0 +1,32 @@
+battery: /tmp/CU-042.prefail.json
+unit: CU-042-cardano-foundation-template-vesting-scal  corpus-row: CC-0042
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vesting/fullstack/scalus/VestingValidator.scala", "note": "fetched at pinned commit 2026-11-24; spend(): amount>0 (:51), single-input (:59-62), beneficiary sig (:75-77), cap requested<=available (:78-81), linearVesting (:124-131)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateVestingScalus
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-042.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x26 (post-opt x24, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-valid-release                       expect=accept default=reject o1=reject MISMATCH
+  why: source accepts: beneficiary-signed post-start within-cap release computed by linearvesting with well-formed remainder (VestingValidator.scala:51,75-81,124-131; start=1000 duration=5000 t=2000 amount=100)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-042.prefail/prog-default.uplc:126:333: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-042.prefail/prog-o1.uplc:205:669: Evaluation error: Encountered error term
+row reject-no-beneficiary-sig                  expect=reject default=reject o1=reject OK
+  why: source rejects: NoBeneficiarySignature (VestingValidator.scala:75-77)
+row reject-early-claim                         expect=reject default=reject o1=reject OK
+  why: source rejects: t=500<=start so linearVesting=0 and the cap rejects in the normal state (VestingValidator.scala:72,78-81,124-131)
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-valid-release mismatch (default=reject o1=reject)

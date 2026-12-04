@@ -1,0 +1,17 @@
+{
+  "candidate": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+  "status": "inconclusive-timeout",
+  "ownedExecSession": null,
+  "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-build-logs/combined-compiler-current.log",
+  "derivation": "/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+  "source": "/nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source",
+  "startedBelowThreshold": "18:25 load20.17/36.36/51.05; no new heavy gate while above40",
+  "qualification": "The900s timeout ended the client. No new compiler output or qualification; cause unknown. Do not restart an apparently live handle: session69587 is authoritatively terminal. Further build only after loadgate, no protected deadline weakening.",
+  "exitCode": 124,
+  "terminalSession": 69587,
+  "log": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-timeout.log",
+    "sha256": "36b31f2a511959ebcf5e0bdae4cbfc09019107959014898e0e5782c1ee9284d5"
+  },
+  "outputLinkRetained": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product"
+}

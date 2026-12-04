@@ -1,0 +1,82 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. VALUE-OF-ASSET-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Exercises the CALL "value-of-output-asset" builtin added in
+      * the Stage-2 AMM round. The pluc fixture provides outputs[0]
+      * whose value Map carries:
+      *   policy-A → { name-A1 → 100, name-A2 → 50 }
+      *   policy-B → { name-B1 → 7 }
+      *
+      * The contract looks up four cases and accepts iff all four
+      * return the expected amount:
+      *   (policy-A, name-A1) → 100        ; in-pool
+      *   (policy-A, name-A2) → 50         ; same policy, different name
+      *   (policy-B, name-B1) → 7          ; different policy
+      *   (policy-X, name-X)  → 0          ; absent policy → 0
+      *   (policy-A, name-X)  → 0          ; present policy, absent name → 0
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-POLICY-A   PIC X(2) VALUE "AA".
+       01 WS-NAME-A1    PIC X(2) VALUE "N1".
+       01 WS-NAME-A2    PIC X(2) VALUE "N2".
+       01 WS-POLICY-B   PIC X(2) VALUE "BB".
+       01 WS-NAME-B1    PIC X(2) VALUE "M1".
+       01 WS-POLICY-X   PIC X(2) VALUE "ZZ".
+       01 WS-NAME-X     PIC X(2) VALUE "QQ".
+      *
+       01 WS-AMOUNT-A1  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-AMOUNT-A2  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-AMOUNT-B1  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-AMOUNT-XX  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-AMOUNT-AX  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 D-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 D-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 D-DATUM.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "value-of-output-asset" USING 0 WS-POLICY-A WS-NAME-A1
+              RETURNING WS-AMOUNT-A1.
+           CALL "value-of-output-asset" USING 0 WS-POLICY-A WS-NAME-A2
+              RETURNING WS-AMOUNT-A2.
+           CALL "value-of-output-asset" USING 0 WS-POLICY-B WS-NAME-B1
+              RETURNING WS-AMOUNT-B1.
+           CALL "value-of-output-asset" USING 0 WS-POLICY-X WS-NAME-X
+              RETURNING WS-AMOUNT-XX.
+           CALL "value-of-output-asset" USING 0 WS-POLICY-A WS-NAME-X
+              RETURNING WS-AMOUNT-AX.
+      *
+           IF WS-AMOUNT-A1 IS NOT EQUAL TO 100
+              REJECT BECAUSE "expected policy-A/name-A1 = 100"
+           END-IF.
+           IF WS-AMOUNT-A2 IS NOT EQUAL TO 50
+              REJECT BECAUSE "expected policy-A/name-A2 = 50"
+           END-IF.
+           IF WS-AMOUNT-B1 IS NOT EQUAL TO 7
+              REJECT BECAUSE "expected policy-B/name-B1 = 7"
+           END-IF.
+           IF WS-AMOUNT-XX IS NOT EQUAL TO 0
+              REJECT BECAUSE "expected absent policy = 0"
+           END-IF.
+           IF WS-AMOUNT-AX IS NOT EQUAL TO 0
+              REJECT BECAUSE "expected present policy/absent name = 0"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT VALUE-OF-ASSET-TEST.

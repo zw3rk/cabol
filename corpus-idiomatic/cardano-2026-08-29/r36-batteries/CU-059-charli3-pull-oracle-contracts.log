@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-059-charli3-pull-oracle-contracts.log
+unit: CU-059-charli3-pull-oracle-contracts  corpus-row: CC-0059
+oracle: {"blob_sha": "482b509f15b47dbb1931266cd5125ddbacb2d67d", "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335", "note": "spend oracle_manager (validators/oracle.ak:209-541) over (redeemer, datum) arms (:250-535); all legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-059-charli3-pull-oracle-contracts.prefail.karda", "path": "validators/oracle.ak", "repo": "Charli3-Official/charli3-pull-oracle-contracts", "sha256": "4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 239, column 5-line 239, column 41: unknown function `NodeMultisigAuthorizesSettingsUpdate`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 239, column 5-line 239, column 41: unknown function `NodeMultisigAuthorizesSettingsUpdate`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

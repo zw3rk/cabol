@@ -1,0 +1,71 @@
+; Karda prototype frontend (Gate 4 start).
+; Vertical smoke only: Cps_builder → compile_from_cps under No_fields.
+; Not product-complete — same shape as PasCard smoke skeleton.
+
+(library
+ (name cabol_karda)
+ (public_name cabol.karda)
+ (libraries cabol.backend cabol.cps cabol.common cabol.kernel cabol.family_datums cabol.midnight
+   yojson unix)
+ ; Option A (FL-W2 xhigh): Structured_refuse in private typed_schema;
+ ; semantic cores in private narrowing_impl / script_argument_impl /
+ ; family_policy_impl (located recognition sidecar — not installed API).
+ ; Public Narrowing / Script_argument / Family_policy are thin mli-sealed facades.
+ ; Installed .ml is not an API boundary; helpers have no public CMI.
+ (private_modules array_live_impl compile_stage_probe constr_case_impl
+   family_policy_impl fc01_cps
+   fc03_residual_core narrowing_impl reference_scalar
+   script_argument_impl semantic_specialization locked_ast locked_lex
+   locked_parse locked_check locked_resolve locked_program locked_emit
+   locked_decode locked_lib
+   locked_prim
+   typed_refusal_boundary typed_schema)
+ (modules array_core array_ir array_live array_live_impl audit_plan compatibility
+   compile_stage_probe migration family_policy family_policy_impl fc01 fc01_cps
+   fc01_live fc01_residual fc03_live fc03_residual
+   fc03_residual_core fc05 fc05_cps fc05_live fc05_residual
+   flagship_envelope hex_literal karda karda_cli_honesty karda_tooling narrowing
+   narrowing_impl constr_dispatch constr_case constr_case_impl
+   output_mask
+   reference reference_scalar smoke residual_sc
+   script_argument script_argument_impl semantic_specialization surface syntax typed
+   typed_refusal_boundary typed_schema value_view locked_surface locked_ast
+   locked_lex locked_parse locked_check locked_resolve locked_program
+   locked_emit locked_decode locked_lib
+   locked_prim locked_lib_text midnight_check midnight_syntax midnight_privacy_syntax midnight_privacy_check midnight_map_syntax midnight_map_check midnight_vector_syntax midnight_vector_check midnight_frontend))
+; The embedded locked libraries are generated from src/karda/lib/*.karda
+; (the files stay the source of truth; no hand copy to keep in sync).
+(rule
+ (targets locked_lib_text.ml)
+ (deps lib/PlutusV3.karda lib/VestingDatumV1.karda lib/GiftDatumV1.karda
+   lib/VaultDatumV1.karda lib/HtlcDatumV1.karda lib/HashlockDatumV1.karda)
+ (action
+  (with-stdout-to
+   locked_lib_text.ml
+   (progn
+    (echo "(* Generated from src/karda/lib/*.karda by src/karda/dune. *)\n")
+    (echo "let plutus_v3 = {karda|")
+    (cat lib/PlutusV3.karda)
+    (echo "|karda}\n")
+    (echo "let vesting_datum_v1 = {karda|")
+    (cat lib/VestingDatumV1.karda)
+    (echo "|karda}\n")
+    (echo "let gift_datum_v1 = {karda|")
+    (cat lib/GiftDatumV1.karda)
+    (echo "|karda}\n")
+    (echo "let vault_datum_v1 = {karda|")
+    (cat lib/VaultDatumV1.karda)
+    (echo "|karda}\n")
+    (echo "let htlc_datum_v1 = {karda|")
+    (cat lib/HtlcDatumV1.karda)
+    (echo "|karda}\n")
+    (echo "let hashlock_datum_v1 = {karda|")
+    (cat lib/HashlockDatumV1.karda)
+    (echo "|karda}\n")))))
+
+; K4 — Karda CLI: version / compile (residual) / eval / cost. Mirrors cardalog.
+(executable
+ (public_name karda)
+ (name karda_main)
+ (libraries cabol.karda cabol.midnight.frontend cabol_karda_public_publish cabol.backend cabol.common unix yojson)
+ (modules karda_main))

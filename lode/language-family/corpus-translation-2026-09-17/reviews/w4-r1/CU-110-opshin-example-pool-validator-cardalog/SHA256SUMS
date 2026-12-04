@@ -1,0 +1,5 @@
+3b2cb53ef33ca1d07668e3d31c27b57e250139f33276eee9b8d18f7f54e086be  examples/corpus-idiomatic/cardano-2026-08-29/CU-110-opshin-example-pool-validator/SOURCE.md
+6f57a0314b90b029763823df75bd1b68637f31470142ee5c5b368ed637827460  examples/corpus-idiomatic/cardano-2026-08-29/CU-110-opshin-example-pool-validator/LIMITATIONS.md
+4c1374d1174f72b4c7996bfebf4611e61e55439c99d4d2911e6a9431b39d788f  examples/corpus-idiomatic/cardano-2026-08-29/CU-110-opshin-example-pool-validator/VERIFICATION.md
+4218e9c1d4b8c8c186c560d13626f9637ed72ce6e1c1a7b682be3ade80da6bfa  examples/corpus-idiomatic/cardano-2026-08-29/CU-110-opshin-example-pool-validator/CU-110-opshin-example-pool-validator.clog
+8fa5826aaffb55c75c89bab3c638e48bc0a1c06047630914099054bfe62241c7  repositories/OpShin/opshin/870817746fec/examples/smart_contracts/pool_validator.py

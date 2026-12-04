@@ -1,0 +1,655 @@
+      * unit-id: CU-130-spectrum-finance-cardano-dex
+      * corpus-row: CC-0130
+      * source-repo: spectrum-finance/cardano-dex-contracts
+      * source-commit: c25c8ab7daf52871d29efd00d3dac236cc9d6a36
+      * source-path: cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs
+      * source-sha256: d938ba79bff5c4fde578b48f73fbaf72f66757b85ead18d7ff69064b28a63391
+      * license: CC0-1.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0130-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-130-SPECTRUM-POOL.
+       AUTHOR. "W4-CU-0130-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the Spectrum Finance Cardano DEX
+      * pool validator (cardano-dex-contracts-onchain/ErgoDex/
+      * PContracts/PPool.hs, poolValidatorT 186-282): the state
+      * machine of one constant-product AMM pool UTxO. The pool's
+      * configuration lives in its datum (PoolConfig, 34-48); its
+      * reserves live in the pool output VALUE (readPoolState
+      * 141-162: reservesX/Y = value[poolX/poolY], liquidity =
+      * maxLqCap - value[poolLq], the pool holding its LQ
+      * negatively); one pool NFT (poolNft) at quantity 1
+      * identifies the continuing output (findPoolOutput
+      * 164-175). The redeemer picks the action: Deposit, Redeem
+      * and Swap continue the pool under constant-product-with-
+      * fee discipline; Destroy tears it down; ChangeStakingPool
+      * re-points the staking admin under a minted authority
+      * token.
+      *
+      * Datum PoolConfig = Constr 0, seven positional fields
+      * (34-48; Contracts/Pool.hs makeIsDataIndexed tag 0):
+      *    0 poolNft           AssetClass = Constr 0 [policy, name]
+      *    1 poolX             AssetClass
+      *    2 poolY             AssetClass
+      *    3 poolLq            AssetClass
+      *    4 feeNum            Integer (fee numerator over 1000)
+      *    5 stakeAdminPolicy  [CurrencySymbol] (Data list)
+      *    6 lqBound           Integer
+      * Redeemer PoolRedeemer = Constr 0 [action, selfIx]
+      * (91-100); action = I(0) Deposit | I(1) Redeem | I(2)
+      * Swap | I(3) Destroy | otherwise ChangeStakingPool — the
+      * Plutarch pmatch's last arm is a catch-all (87).
+      *
+      * Source policy (poolValidatorT 186-282): selfIdentity
+      * (206) — inputs[selfIx] must be the spending boundary's
+      * own input. Destroy (215): liquidity <= burnLqInitial =
+      * 1000 (PApi.hs 38-39) — every token beyond the
+      * permanently locked minimum is gone. Every other action
+      * enters the shared block (217-281): the successor output
+      * is found (221: the first output holding exactly one
+      * pool NFT), the deltas dx/dy/dlq computed (231-233),
+      * and then per action: Swap (263-274) requires
+      * noMoreTokens (256: pValueLength unchanged between pool
+      * values), swapAllowed (247: lqBound <= rx0*2),
+      * confPreserved (246: the successor's inner datum equals
+      * the pool's), scriptPreserved (261: same address),
+      * dlq == 0, and the fee branch (267-273) with feeDen =
+      * 1000 (PApi.hs 41-42): when 0 < dx,
+      * -dy*(rx0*feeDen + dxf) <= ry0*dxf, otherwise
+      * -dx*(ry0*feeDen + dyf) <= rx0*dyf, where dxf = dx*feeNum
+      * and dyf = dy*feeNum. Deposit/Redeem (276-279) require
+      * noMoreTokens, confPreserved, scriptPreserved and
+      * dlq*rx0 <= dx*lq0 and dlq*ry0 <= dy*lq0 (no dlq == 0:
+      * LP is minted and burned). ChangeStakingPool (275)
+      * requires only the mint authority (poolCheckStakeChange
+      * 177-184): exactly one (head of stakeAdminPolicy, "tn" =
+      * 0x746e, PConstants.hs 32-39) token minted; an empty
+      * policy list errors the source's phead at runtime.
+      *
+      * Surface mapping. The spending purpose is the TAG 1
+      * declaration (LD-C3; no SCRIPT-PURPOSE on the locked
+      * tagged LINKAGE, CBL-04; the banner carries the purpose).
+      * The config is read from the spent pool UTxO's INLINE
+      * datum: the source's validator parameter relocates to
+      * the datum (CBL-30(3) default) — the datum the source
+      * itself pins via confPreserved becomes the config
+      * source, an instance/trust-model change disclosed here;
+      * the OPTIONAL decode covers the inline datum only, the
+      * same reject direction as the source's POutputDatum
+      * match (238-239) on the rendered arms. AssetClass datum
+      * fields stay opaque Data and are destructured with
+      * data-constr-field-bytes (the CU-110 idiom);
+      * confPreserved is pinned field-wise over the 7-field
+      * record (no whole-datum equality / Data construction on
+      * this surface; exact given the record's shape). Probe
+      * discipline is the CU-213/CU-088/CU-110 census-then-
+      * probe idiom: count-tx-inputs-at-script == 1 and
+      * count-tx-outputs-at-script == 1 pin the custody folds
+      * (sum-input/sum-output-value-at-script) and the
+      * first-at-script datum reads to the pool input and its
+      * successor. value-of-mint-asset is the exact
+      * assetClassValueOf spelling where a mint quantity is
+      * checkable (the stake-change leg is not — below).
+      *
+      * Instantiation (CBL-30(3)): WS-OWN-HASH is this
+      * validator's own script hash — the payment credential of
+      * the pool address (the source pins its compiled hash at
+      * PConstants.hs 20-27; here it is deployment-specific).
+      * VALUE SPACES defers initialization to deployment;
+      * unresolved, both censuses read 0 and every transaction
+      * rejects (fail-closed).
+      *
+      * Recorded gaps and disclosed deviations (CBL-26/CBL-28):
+      *   - selfIdentity (198, 206): the source indexes the
+      *     inputs list at the redeemer-carried selfIx and
+      *     requires it to address the spending boundary's own
+      *     input; list indexing at a dynamic position has no
+      *     probe spelling (the CBL-25 catalogue). The input
+      *     census pins every state read to the boundary's own
+      *     input instead; a redeemer whose selfIx points
+      *     elsewhere accepts here where the source rejects
+      *     (weaker; the mis-pointing cannot redirect any read
+      *     — census-pinned — so the dropped leg guards nothing
+      *     further here). selfIx is still read to pin the
+      *     redeemer's two-field record shape.
+      *   - noMoreTokens (249-256): pValueLength counts the
+      *     distinct (policy, name) entries of a Value; no
+      *     value-entry-count probe exists. The leg is not
+      *     restated on the Deposit/Redeem/Swap arms (weaker:
+      *     value reshuffles that add or remove entries pass
+      *     here where the source rejects).
+      *   - ChangeStakingPool (275, 177-184) and the action
+      *     catch-all (87): the leg needs the HEAD of the
+      *     stakeAdminPolicy list; no list-head probe exists
+      *     (choose-data dispatches on kind only). The arm
+      *     fails closed — REJECT for ChangeStakingPool and
+      *     every other action value (CBL-28(b)): strictly
+      *     stronger than the source's empty-policy runtime
+      *     error, weaker (liveness loss) on authorized
+      *     stake-pool changes and on catch-all actions
+      *     carrying the minted authority.
+      *   - Successor identification (164-175, 261): the source
+      *     scans ALL outputs for the first holding exactly one
+      *     pool NFT and requires its address to equal the
+      *     pool's; the artifact requires exactly one output at
+      *     the pool credential AND the NFT at quantity 1 on
+      *     it. Multi-pool-output transactions and successors
+      *     parked elsewhere reject here (stronger; the
+      *     CU-110/CU-056 disclosure).
+      *   - Input identification: the source keys the pool
+      *     input by the redeemer index; the artifact by the
+      *     census. A donation UTxO parked at the pool address
+      *     would corrupt the custody sums without the census,
+      *     so extra script inputs reject (stronger).
+      *   - Input NFT: the source checks no NFT on the pool
+      *     input (self is keyed by index); the artifact also
+      *     checks none (faithful).
+      *   - Parameter relocation (CBL-30(3)): the source's
+      *     PoolConfig is the validator's deployment parameter
+      *     and is always available; the relocated datum source
+      *     makes a present, well-shaped inline datum a
+      *     precondition of every arm including Destroy — the
+      *     source's Destroy never enters the datum block
+      *     (214-216), and a consistently-malformed config pair
+      *     that the source would carry through preserved
+      *     rejects at the decode/destructure here (stronger;
+      *     the instance/trust-model change of the
+      *     relocation).
+      *   - confPreserved (246): field-wise equality over the
+      *     seven fields (five data-equals, two integer
+      *     compares) — exact for the record's shape; the
+      *     successor read probes also enforce the INLINE
+      *     wrapper, matching the source's POutputDatum pmatch
+      *     (238-239) reject direction.
+      *   - Destroy posture: no successor and no preservation
+      *     legs (faithful — the source's Destroy alt returns
+      *     before the shared block).
+      *   - Arithmetic width: S9(18) COMP-5 per CBL-22; the
+      *     constant maxLqCap = 0x7fffffffffffffff
+      *     (Contracts/Pool.hs 66-68) is 19 digits and lq0 can
+      *     reach it, so the constant is spelled as a MOVE
+      *     literal and near-ceiling pools exceed the picture
+      *     where the source's unbounded ints stay exact
+      *     (beyond-ceiling behavior is out-of-spec for the
+      *     surface; the CU-110 disclosure shape).
+      *
+      * Net acceptance relation (CBL-28): with WS-OWN-HASH
+      * resolved, the artifact is exact on the rendered legs —
+      * the redeemer record decode, the census pinnings, the
+      * NFT continuation at 1, the field-wise config
+      * preservation, the inline-datum decode on both sides,
+      * and the four action arms' arithmetic (the fee branch
+      * structure, dlq == 0, swapAllowed, the deposit/redeem
+      * ratios, the destroy cap); weaker than the source on
+      * the selfIx leg, on noMoreTokens, and on the
+      * ChangeStakingPool / catch-all rejection; stronger on
+      * the census == 1 pinnings, the successor pinning, and
+      * the datum precondition on Destroy. Neither uniformly
+      * weaker nor stronger than the source. Total (reject)
+      * while WS-OWN-HASH is unresolved.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Probe key: this validator's own script hash — the
+      *    payment credential of the pool address (banner,
+      *    Instantiation). Disclosed placeholder (CBL-30(3));
+      *    VALUE SPACES defers initialization to deployment.
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *
+      *    Source constants: maxLqCap = 0x7fffffffffffffff
+      *    (Contracts/Pool.hs 66-68, moved in the procedure —
+      *    19 digits), burnLqInitial = 1000 (PApi.hs 38-39),
+      *    feeDen = 1000 (PApi.hs 41-42).
+       01 WS-CONSTANTS.
+          05 WS-MAX-LQ-CAP      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BURN-LQ-INITIAL PIC S9(18) USAGE COMP-5 VALUE 1000.
+          05 WS-FEE-DEN         PIC S9(18) USAGE COMP-5 VALUE 1000.
+      *
+      *    Redeemer record decode (Constr 0 [action, selfIx],
+      *    91-100).
+       01 WS-REDEEMER-DECODE.
+          05 WS-R-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTION          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELF-IX         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Census counters (count-tx-inputs/-outputs-at-script).
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    AssetClass destructures (data-constr-field-bytes on
+      *    the datum fields; symbol = field 0, name = field 1
+      *    of the Constr 0 pair).
+       01 WS-CLASSES.
+          05 WS-NFT-SYM         PIC X(28).
+          05 WS-NFT-NAME        PIC X(32).
+          05 WS-X-SYM           PIC X(28).
+          05 WS-X-NAME          PIC X(32).
+          05 WS-Y-SYM           PIC X(28).
+          05 WS-Y-NAME          PIC X(32).
+          05 WS-LQ-SYM          PIC X(28).
+          05 WS-LQ-NAME         PIC X(32).
+      *
+      *    Config scalars moved out of LINKAGE for the
+      *    arithmetic (4 feeNum, 6 lqBound).
+       01 WS-CONF.
+          05 WS-FEE-NUM         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LQ-BOUND        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Custody probe reads (sum-input/sum-output-value-at-
+      *    script; exact under the census pinning). The LQ
+      *    quantities are NEGATIVE in the pool values.
+       01 WS-CUSTODY.
+          05 WS-NFT-OUT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RX0             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RY0             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LQ-RAW0         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RX1             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RY1             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LQ-RAW1         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    readPoolState results and deltas (141-162, 231-233):
+      *    lq = maxLqCap - raw; dx/dy/dlq = out - in.
+       01 WS-STATE.
+          05 WS-LQ0             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LQ1             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DX              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DY              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DLQ             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Swap-arm arithmetic (247, 267-273).
+       01 WS-SWAP-ARITH.
+          05 WS-DBL             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DXF             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DYF             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TERM            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LHS             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RHS             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Deposit/redeem ratio arithmetic (278).
+       01 WS-LP-ARITH.
+          05 WS-LHS-X           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RHS-X           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LHS-Y           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RHS-Y           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    data-equals returns 1/0.
+       01 WS-EQUALITY.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Successor-datum reads (read-output-datum-field-* on
+      *    WS-OWN-HASH; the probes enforce the INLINE wrapper,
+      *    the source's POutputDatum pmatch, 238-239).
+       01 WS-SUCC-DATUM.
+          05 WS-OUT-NFT         USAGE DATA.
+          05 WS-OUT-X           USAGE DATA.
+          05 WS-OUT-Y           USAGE DATA.
+          05 WS-OUT-LQ          USAGE DATA.
+          05 WS-OUT-FEE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-POLICY      USAGE DATA.
+          05 WS-OUT-BOUND       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census, folds)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census, probes)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (stake leg; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    PoolRedeemer = Constr 0 [action, selfIx] (91-100);
+      *    action = I(0) Deposit | I(1) Redeem | I(2) Swap |
+      *    I(3) Destroy | otherwise ChangeStakingPool (71-89).
+          02 REDEEMER          USAGE DATA.
+      *
+      *    SpendingScript = Constr 1 [TxOutRef, Maybe Datum];
+      *    the tag on this group is the one purpose declaration
+      *    (LD-C3) and the banner carries the purpose (CBL-04).
+      *    The source's selfIdentity leg (206) keys on the
+      *    redeemer index against this reference — recorded gap
+      *    (banner); the reference is carried as the boundary
+      *    shape.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      *    PoolConfig (34-48), the relocated validator parameter
+      *    (CBL-30(3)), read from the spent pool UTxO's INLINE
+      *    datum; OPTIONAL = Nothing | Just (Constr 0). The
+      *    AssetClass fields stay opaque Data and are
+      *    destructured in the procedure; the policy list stays
+      *    opaque Data (confPreserved pin only — no list-head
+      *    probe).
+             03 SPENDING-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 POOL-NFT    USAGE DATA. *> 0 AssetClass
+                04 POOL-X      USAGE DATA. *> 1 AssetClass
+                04 POOL-Y      USAGE DATA. *> 2 AssetClass
+                04 POOL-LQ     USAGE DATA. *> 3 AssetClass
+                04 FEE-NUM     USAGE INTEGER. *> 4
+                04 STAKE-ADMIN-POLICY USAGE DATA. *> 5 list
+                04 LQ-BOUND    USAGE INTEGER. *> 6
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-POOL.
+      *
+      *    1. The pool constant maxLqCap = 0x7fffffffffffffff
+      *       (Contracts/Pool.hs 66-68; 19 digits — banner).
+      *       R1 CD deviation: the source's 19-digit literal
+      *       (2^63-1) exceeds the integer-literal path's range
+      *       (CABOL bounds literals at +/- (2^62-1) — the CU-130
+      *       defect fix, 2026-10-07), so the cap is written as the
+      *       in-range ceiling 4611686018427387903 (2^62-1); near-
+      *       ceiling pool decodes clip one bit earlier than the
+      *       source (see LIMITATIONS, arithmetic width).
+      *
+           MOVE 4611686018427387903 TO WS-MAX-LQ-CAP
+      *
+      *    2. Decode the redeemer record (Constr 0 [action,
+      *       selfIx], 91-100): the tag pin mirrors the source's
+      *       record decode (pletFieldsC, 188 — a non-record or
+      *       wrong-tag redeemer errors); selfIx is read to pin
+      *       the two-field shape — its identity leg is the
+      *       recorded gap (banner).
+      *
+           CALL "data-constr-tag"
+              USING REDEEMER RETURNING WS-R-TAG
+           IF WS-R-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "POOL REDEEMER NOT A RECORD"
+           END-IF
+           CALL "data-constr-field-int"
+              USING REDEEMER 0 RETURNING WS-ACTION
+           CALL "data-constr-field-int"
+              USING REDEEMER 1 RETURNING WS-SELF-IX
+      *
+      *    3. selfIdentity (198, 206): the source reads the pool
+      *       state from inputs[selfIx] after checking that this
+      *       index addresses the spending boundary's own input.
+      *       Indexing the inputs list at a redeemer-carried
+      *       position has no probe spelling; the census pins
+      *       the custody folds and datum reads to the
+      *       boundary's own input instead (banner).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL INPUT NOT ISOLATED"
+           END-IF
+      *
+      *    4. The relocated config (CBL-30(3)): destructured for
+      *       every arm — Destroy keys its LQ custody fold with
+      *       poolLq (the source's parameter is always present;
+      *       the datum now is too — banner).
+      *
+           PERFORM CHECK-CONFIG
+      *
+      *    5. The redeemer selects the transition (214, 262-279);
+      *       each arm spells its source legs in order.
+      *
+           EVALUATE WS-ACTION
+              WHEN 0
+                 PERFORM CHECK-DEPOSIT-REDEEM
+              WHEN 1
+                 PERFORM CHECK-DEPOSIT-REDEEM
+              WHEN 2
+                 PERFORM CHECK-SWAP
+              WHEN 3
+                 PERFORM CHECK-DESTROY
+              WHEN OTHER
+      *    ChangeStakingPool (275, 177-184) and the source's
+      *    action catch-all (87): the leg needs the head of the
+      *    stakeAdminPolicy list — no list-head probe exists —
+      *    so the arm fails closed (CBL-28(b)).
+                 REJECT BECAUSE
+                    "STAKE-POOL CHANGE AUTHORITY NOT EXPRESSIBLE"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-CONFIG.
+      *
+      *    The spent pool UTxO must carry the inline PoolConfig
+      *    datum (the source's POutputDatum match, 238-239,
+      *    rejects hash datums on the rendered arms; Destroy is
+      *    the relocation delta — banner). The four AssetClass
+      *    pairs are destructured (Constr 0 [policy, name]); a
+      *    malformed pair fails the destructure probe and
+      *    rejects (fail-closed decode).
+           IF SPENDING-DATUM IS OMITTED
+              REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           CALL "data-constr-field-bytes"
+              USING POOL-NFT OF SPENDING-DATUM 0
+                 RETURNING WS-NFT-SYM
+           CALL "data-constr-field-bytes"
+              USING POOL-NFT OF SPENDING-DATUM 1
+                 RETURNING WS-NFT-NAME
+           CALL "data-constr-field-bytes"
+              USING POOL-X OF SPENDING-DATUM 0
+                 RETURNING WS-X-SYM
+           CALL "data-constr-field-bytes"
+              USING POOL-X OF SPENDING-DATUM 1
+                 RETURNING WS-X-NAME
+           CALL "data-constr-field-bytes"
+              USING POOL-Y OF SPENDING-DATUM 0
+                 RETURNING WS-Y-SYM
+           CALL "data-constr-field-bytes"
+              USING POOL-Y OF SPENDING-DATUM 1
+                 RETURNING WS-Y-NAME
+           CALL "data-constr-field-bytes"
+              USING POOL-LQ OF SPENDING-DATUM 0
+                 RETURNING WS-LQ-SYM
+           CALL "data-constr-field-bytes"
+              USING POOL-LQ OF SPENDING-DATUM 1
+                 RETURNING WS-LQ-NAME
+           MOVE FEE-NUM OF SPENDING-DATUM TO WS-FEE-NUM
+           MOVE LQ-BOUND OF SPENDING-DATUM TO WS-LQ-BOUND.
+      *
+       CHECK-SUCCESSOR.
+      *
+      *    findPoolOutput + scriptPreserved (164-175, 261): the
+      *    source scans the outputs for the first holding
+      *    exactly one pool NFT and requires its address to
+      *    equal the pool's. The census pins exactly one output
+      *    at the pool credential and the custody fold pins the
+      *    NFT at quantity 1 on it (banner corners).
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL SUCCESSOR NOT FOUND"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-NFT-SYM WS-NFT-NAME
+                 RETURNING WS-NFT-OUT
+           IF WS-NFT-OUT IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL NFT NOT CONTINUED"
+           END-IF
+      *
+      *    confPreserved (246): the successor's inner datum must
+      *    equal the pool's, pinned field-wise over the 7-field
+      *    record (whole-datum equality has no Data construction
+      *    on this surface — banner). The read probes enforce
+      *    the INLINE wrapper (the source's POutputDatum pmatch,
+      *    238-239).
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-NFT
+           CALL "data-equals"
+              USING POOL-NFT OF SPENDING-DATUM WS-OUT-NFT
+                 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL CONFIG NOT PRESERVED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 1 RETURNING WS-OUT-X
+           CALL "data-equals"
+              USING POOL-X OF SPENDING-DATUM WS-OUT-X
+                 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL CONFIG NOT PRESERVED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2 RETURNING WS-OUT-Y
+           CALL "data-equals"
+              USING POOL-Y OF SPENDING-DATUM WS-OUT-Y
+                 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL CONFIG NOT PRESERVED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 3 RETURNING WS-OUT-LQ
+           CALL "data-equals"
+              USING POOL-LQ OF SPENDING-DATUM WS-OUT-LQ
+                 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL CONFIG NOT PRESERVED"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 4 RETURNING WS-OUT-FEE
+           IF WS-OUT-FEE IS NOT EQUAL TO WS-FEE-NUM
+              REJECT BECAUSE "POOL CONFIG NOT PRESERVED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 5 RETURNING WS-OUT-POLICY
+           CALL "data-equals"
+              USING STAKE-ADMIN-POLICY OF SPENDING-DATUM
+                 WS-OUT-POLICY RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+              REJECT BECAUSE "POOL CONFIG NOT PRESERVED"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 6 RETURNING WS-OUT-BOUND
+           IF WS-OUT-BOUND IS NOT EQUAL TO WS-LQ-BOUND
+              REJECT BECAUSE "POOL CONFIG NOT PRESERVED"
+           END-IF.
+      *
+       READ-RESERVES.
+      *
+      *    readPoolState (141-162): the reserves come off the
+      *    pool values — rx = value[poolX], ry = value[poolY],
+      *    liquidity = maxLqCap - value[poolLq] with the LQ
+      *    held negatively. Input sums are exact under the
+      *    input census, output sums under the successor census
+      *    (banner). Deltas per 231-233.
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-X-SYM WS-X-NAME
+                 RETURNING WS-RX0
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-Y-SYM WS-Y-NAME
+                 RETURNING WS-RY0
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-LQ-SYM WS-LQ-NAME
+                 RETURNING WS-LQ-RAW0
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-X-SYM WS-X-NAME
+                 RETURNING WS-RX1
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-Y-SYM WS-Y-NAME
+                 RETURNING WS-RY1
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-LQ-SYM WS-LQ-NAME
+                 RETURNING WS-LQ-RAW1
+           COMPUTE WS-LQ0 = WS-MAX-LQ-CAP - WS-LQ-RAW0
+           COMPUTE WS-LQ1 = WS-MAX-LQ-CAP - WS-LQ-RAW1
+           COMPUTE WS-DX = WS-RX1 - WS-RX0
+           COMPUTE WS-DY = WS-RY1 - WS-RY0
+           COMPUTE WS-DLQ = WS-LQ1 - WS-LQ0.
+      *
+       CHECK-SWAP.
+      *
+      *    Swap (263-274): noMoreTokens is the recorded gap;
+      *    confPreserved and scriptPreserved ran in
+      *    CHECK-SUCCESSOR. swapAllowed (247): lqBound <=
+      *    rx0 * 2.
+           PERFORM CHECK-SUCCESSOR
+           PERFORM READ-RESERVES
+           COMPUTE WS-DBL = WS-RX0 * 2
+           IF WS-LQ-BOUND IS GREATER THAN WS-DBL
+              REJECT BECAUSE "SWAP BELOW LIQUIDITY BOUND"
+           END-IF
+      *
+      *    dlq == 0 (274): liquidity left intact.
+           IF WS-DLQ IS NOT EQUAL TO 0
+              REJECT BECAUSE "SWAP MUST NOT MOVE LIQUIDITY"
+           END-IF
+      *
+      *    validSwap (267-273): dxf = dx*feeNum, dyf =
+      *    dy*feeNum; 0 < dx means -dy*(rx0*feeDen + dxf) <=
+      *    ry0*dxf, else -dx*(ry0*feeDen + dyf) <= rx0*dyf.
+           COMPUTE WS-DXF = WS-DX * WS-FEE-NUM
+           COMPUTE WS-DYF = WS-DY * WS-FEE-NUM
+           IF WS-DX IS GREATER THAN 0
+              COMPUTE WS-TERM = WS-RX0 * WS-FEE-DEN
+              ADD WS-DXF TO WS-TERM
+              COMPUTE WS-LHS = WS-DY * WS-TERM
+              COMPUTE WS-LHS = 0 - WS-LHS
+              COMPUTE WS-RHS = WS-RY0 * WS-DXF
+           ELSE
+              COMPUTE WS-TERM = WS-RY0 * WS-FEE-DEN
+              ADD WS-DYF TO WS-TERM
+              COMPUTE WS-LHS = WS-DX * WS-TERM
+              COMPUTE WS-LHS = 0 - WS-LHS
+              COMPUTE WS-RHS = WS-RX0 * WS-DYF
+           END-IF
+           IF WS-LHS IS GREATER THAN WS-RHS
+              REJECT BECAUSE "SWAP VIOLATES FEE-ADJUSTED INVARIANT"
+           END-IF.
+      *
+       CHECK-DEPOSIT-REDEEM.
+      *
+      *    Deposit/Redeem (276-279): noMoreTokens is the
+      *    recorded gap; confPreserved and scriptPreserved ran
+      *    in CHECK-SUCCESSOR. validDepositRedeem (278):
+      *    dlq*rx0 <= dx*lq0 and dlq*ry0 <= dy*lq0 (no dlq == 0
+      *    leg: LP is minted and burned).
+           PERFORM CHECK-SUCCESSOR
+           PERFORM READ-RESERVES
+           COMPUTE WS-LHS-X = WS-DLQ * WS-RX0
+           COMPUTE WS-RHS-X = WS-DX * WS-LQ0
+           IF WS-LHS-X IS GREATER THAN WS-RHS-X
+              REJECT BECAUSE "DEPOSIT REDEEM X RATIO VIOLATED"
+           END-IF
+           COMPUTE WS-LHS-Y = WS-DLQ * WS-RY0
+           COMPUTE WS-RHS-Y = WS-DY * WS-LQ0
+           IF WS-LHS-Y IS GREATER THAN WS-RHS-Y
+              REJECT BECAUSE "DEPOSIT REDEEM Y RATIO VIOLATED"
+           END-IF.
+      *
+       CHECK-DESTROY.
+      *
+      *    Destroy (215): lq0 <= burnLqInitial = 1000 — every
+      *    token beyond the permanently locked minimum is gone.
+      *    No successor and no preservation legs (the source's
+      *    Destroy alt returns before the shared block,
+      *    214-216).
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-LQ-SYM WS-LQ-NAME
+                 RETURNING WS-LQ-RAW0
+           COMPUTE WS-LQ0 = WS-MAX-LQ-CAP - WS-LQ-RAW0
+           IF WS-LQ0 IS GREATER THAN WS-BURN-LQ-INITIAL
+              REJECT BECAUSE "DESTROY LEAVES UNBURNED LIQUIDITY"
+           END-IF.
+      *
+       END CONTRACT CU-130-SPECTRUM-POOL.

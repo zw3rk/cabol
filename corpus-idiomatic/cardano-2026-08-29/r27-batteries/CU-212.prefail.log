@@ -1,0 +1,34 @@
+battery: /tmp/CU-212.prefail.json
+unit: CU-212-pebble-two-party-escrow  corpus-row: CC-0212
+oracle: {"repo": "HarmonicLabs/pebble", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "path": "examples/two-party-escrow/src/index.pebble", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 01a193df. accept needs seller sig + upper-bound txLatest <= deadline + exactly-one-input + seller payment >= price with inline-datum pin (index.pebble:41-70)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PebbleTwoPartyEscrow
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-212.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x48 (post-opt x33, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 13 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-accept-late                         expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (txLatest 6000 > deadline 1000, index.pebble:49-50); artifact accept arm has no upper-bound check, SignedBy+ValuePaidToAtLeast pass
+  default exit=0 tail: ({cpu: 16990305 | mem: 73701})
+  o1 exit=0 tail: ({cpu: 62647783 | mem: 252546})
+row reject-accept-unpinned-payment             expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (payment output carries no InlineDatum spent-ref tag, index.pebble:66-69 destructure fails); artifact accepts (ValuePaidToAtLeast checks payee+amount only)
+  default exit=0 tail: ({cpu: 16990305 | mem: 73701})
+  o1 exit=0 tail: ({cpu: 62647783 | mem: 252546})
+rows_tested=2 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-accept-late mismatch (default=accept o1=accept)
+  - row reject-accept-unpinned-payment mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

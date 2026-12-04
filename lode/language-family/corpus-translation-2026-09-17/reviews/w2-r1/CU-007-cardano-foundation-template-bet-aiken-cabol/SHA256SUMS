@@ -1,0 +1,18 @@
+dceeddf560f24addec3ca1472a347394384c07c4b7c2fd0b75eda64f55a425c1  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.cabol
+1c35e35286e70e8da19342c0d9567425dcbeb157a62ef55d4ff11def2bfd6937  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/SOURCE.md
+20337a57e37e200fbd6dfbab81c036b387a00f0fe0c357554878449928fb02a3  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/LIMITATIONS.md
+d0618c39a39ffcd1affb61c9ca3b5951b8aae6bfa4d73ba5075fccd48472cf0c  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+f9a6a00008af68cc596f7b50d10437e3913cb9619a000405c3ffa82b5f13ca1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.cabol
+ba7ea0dd7013cdad9edc83e4b1ea7d3775d3eb995a46b3bf51a3f88f203aa237  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol
+846fe6d2e8ef410670237aa8abbad202160302155d1e5c577dea3fe503c41a02  docs/CABOL - Formal Grammar Specification.md
+64cd4f159c6a2208e947283df21ffac1cc742f4f8b90a64d0d59907d40d88a73  src/cps/transform.ml
+539d7e5ef532e5f118d06fbe4467858f8aae15908e8c1fc33c6ca1d6077cb78d  src/cps/transform_expr.ml
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+ce93234636287ee6c9a21b61700ebbaa89eae85eae8d2b75983a0b83e5081279  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/bet/onchain/aiken/validators/bet.ak
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE

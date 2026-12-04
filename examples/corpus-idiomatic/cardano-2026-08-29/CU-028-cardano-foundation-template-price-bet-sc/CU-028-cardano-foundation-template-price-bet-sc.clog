@@ -1,0 +1,291 @@
+% unit-id: CU-028-cardano-foundation-template-price-bet-sc
+% corpus-row: CC-0028
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: pricebet/fullstack/scalus/PricebetValidator.scala
+% source-sha256: 30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-29
+% lane: w5-cu-028-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Cardano Foundation price-bet template, Scalus fullstack entry (source
+% PricebetValidator.scala): an oracle-resolved exchange-rate wager. The
+% owner stakes against a target rate by a deadline; a player joins by
+% doubling the stake into the same script UTxO; at settlement a
+% beacon-authenticated oracle UTxO - carried among the REFERENCE inputs,
+% indexed by the Win redeemer payload - is consulted: if the oracle's
+% rate strictly exceeds the target before the deadline, the player wins
+% the pot; if the deadline passes unresolved, the owner reclaims it
+% (source doc lines 19-29). The pinned entry is a single spending
+% validator, DataParameterizedValidator.spend (lines 47-53); no minting
+% entry exists in the pinned file, so purpose preservation is exact. The
+% Option[BuiltinData] datum envelope and its getOrFail (line 54) become
+% the just-present datum in the head - a Nothing datum fails the head
+% match, the ordinary clause failure that IS the rejection path (CLG-03,
+% LD-D1). The source's require(<msg>) gates are the Horn body, and its
+% fail(...) aborts and inline error strings (lines 84, 112, 114, 130,
+% 161-164) have no message channel on this surface - every rejection is
+% ordinary clause failure (LD-D1).
+%
+% Datum: PricebetState(owner, player, deadline, exchangeRate) (lines
+% 30-36), carried by pricebet_state_v1 as pricebet_state/4 in source
+% field order. owner is a PubKeyHash - a payment key hash position (the
+% CU-040/CU-041 typing precedent); it rides in each bet's own datum, no
+% source constant pins one. player is Option[PubKeyHash] - an option
+% position over a payment key hash; no clause constrains it because the
+% legs that read it (Join's None sentinel line 62, Win's Some line 103)
+% are fail-closed here, and Some/None discrimination on a datum FIELD
+% position has no attested head spelling (the CU-006 record: "no
+% attested some/1 or none/0 head spelling"; the CU-088 named-ignore
+% treatment) - so it stays the named ignore _Player, which matches both
+% just(...) and nothing while its enclosing schema still checks the
+% position completely (LD-D1, CLG-04, CLG-05). deadline is PosixTime -
+% the same PosixTime the validity range bounds carry, integer under the
+% schema, no unit conversion. exchangeRate is a Rational - declared but
+% never dereferenced: its only source uses are Join's unchanged-field
+% equality by cross-multiplication (lines 95-99) and Win's
+% cross-multiplied rate comparison (lines 140-145), both fail-closed
+% legs; the cross-multiplication semantics themselves are unspellable on
+% this integer-comparison surface (recorded, never silenced). A wrong
+% datum shape is clause failure at the schema (LD-D1).
+%
+% Redeemer: Action Join / Win(oracleOut) / Timeout (lines 39-42) in
+% Scalus declaration order = Constr 0 / 1 / 2 (the CU-006/CU-008 Scalus
+% enum convention). The legs are discriminated by the FC05/FC06 tag
+% idiom (CLG-08, CLG-09) over tx_redeemer_constr/1 - pre-lock attested,
+% pending-route. Only the constructor tag is decodable on this surface,
+% so Win's payload oracleOut - the oracle reference-input index (line
+% 41) - is unreachable (the CU-008 payload record; CLG-15
+% redeemer-pattern heads); it feeds only the gapped oracle selection
+% (line 110), so nothing else is lost by it.
+%
+% Validator parameter: PricebetConfig(oracleScriptHash: ByteString)
+% (lines 14-17). Both its consumption sites sit in the fail-closed Win
+% leg - the credential equality (line 114) and the beacon quantityOf
+% (line 124) - so the parameter has no expressible call site at all: it
+% is NOT relocated to the datum (the CLG-19.3 default has no live
+% consumer to relocate for; the CU-088 gapped-parameter treatment) and
+% no constant is fabricated (CLG-19.3). It is a script hash (a plain
+% ByteString), not a payment key hash - pkh/1 would mistype it, and no
+% bytes-constant constructor is attested for this position (LD-D4).
+%
+% Join (source lines 60-99) takes the CLG-17(b) fail-closed posture,
+% the CU-027 Join / CU-017 RecipientDeposit / CU-040 Cancel lineage:
+% its substance authorizes the pot-doubling datum rewrite, so
+% documented fail-open is barred, and every check reads what this
+% surface cannot see. Recorded, never silenced: the current player ==
+% None sentinel (line 62; field-position option discrimination,
+% CU-006 record), the spent input located by the context's output
+% reference to read its address and lovelace (lines 57, 66, 73 - no
+% own-input relation beyond the head's schema-checked _TxOutRef), the
+% exactly-one continuing output at the own address (lines 65-70 - no
+% output enumeration or address equality), the exact lovelace doubling
+% (lines 76-79 - no value/lovelace or arithmetic relation), the
+% continuing output's inline new-datum decode (lines 82-85 - the head
+% decode is the only attested decode and reads the SPENT datum), the
+% new player Some plus the joiner signature read from the CONTINUING
+% datum (lines 88-90 - unreachable), and the unchanged
+% owner/deadline/exchange-rate equalities (lines 93-99 - unreachable,
+% and the Rational equality is itself cross-multiplied, line 97).
+% join_tag(0) is kept and no clause selects it: a head+tag Join clause
+% on this surface would accept an unconstrained spend of the pot - the
+% continuing-output and doubling checks are precisely what is missing,
+% an unverified state transition; no solution rejects (LD-D1).
+%
+% Win (source lines 101-145) is FAIL-CLOSED (CLG-17(b), the CU-027 Win
+% posture - the CU-008 Timeout adversarial-party reasoning): the signer
+% is the PLAYER, the leg's own beneficiary, and the leg's substance is
+% the oracle verdict, all gapped. Recorded, never silenced: the
+% player-has-joined guard (line 103; the Some discrimination above),
+% the player signature (lines 104-105 - expressible only after the
+% unreachable guard, and alone it would authorize the drain), the
+% deadline fence !validRange.isEntirelyAfter(deadline) (line 108) -
+% the negated strict helper reduces to the inclusive before-direction,
+% F <= deadline on finite lower bounds (and vacuous accept on a
+% non-finite one, since Scalus's case _ => false negates to true);
+% that inclusive before spelling IS attested on this surface:
+% tx_validity_start(TxInfo, From), Deadline >= From - >= over
+% tx_validity_start/2 is the locked fixture's own form
+% (family_vesting_claim.clog:19-20 From >= Deadline), the operand
+% swap is attested in code (CU-210 line 301 CancelWindowStart > From
+% over tx_validity_start; "<" in code at CU-204 line 114), and direct
+% <= is corpus code (CU-032:80 Required <= Count, CU-040:146
+% 1 <= OwnerOutputCount, CU-018:180, CU-214:230, canonical FC03
+% port.clog:13 2 <= Count) - this lane's earlier repo grep keyed on
+% the ISO token "=<" and found nothing because "=<" is not the corpus
+% token (corrected record: "<=" in 26+ cardalog artifacts, ">=" in
+% the locked fixture). Exact on every finite arm including the
+% boundary tick (the source accepts F = deadline; Deadline >= From
+% accepts it too); the only divergence is the non-finite-lower-bound
+% corner - the source vacuously accepts, the spelled view fails - a
+% disclosed strengthening, the same corner the cabol and adabasic
+% siblings of this unit disclose for the same fence. The fence is
+% therefore expressible but NOT carried (no Win clause exists to
+% carry it), and Win's fail-closed posture re-grounds on the remaining
+% gaps alone;
+% the oracle input
+% selected among REFERENCE inputs by index (line 110 - no
+% reference-input relation on the locked surface; only tx_signer/2 and
+% tx_validity_start/2 are attested on the LOCKED surface (LD-D1/
+% CLG-06/CLG-07), while tx_redeemer_constr/1, tx_validity_strict_after/1
+% and tx_validity_lower/1 are pre-lock attested (tx_redeemer_constr/1
+% FC05 dispatch.clog:20, FC06 dispatch.clog:21; tx_validity_strict_after/1
+% FC06 dispatch.clog:24; tx_validity_lower/1 FC05 claim.clog:15 +
+% dispatch.clog:22, FC06 refund.clog:12); the
+% CU-008/CU-027 sweep), the script-credential check against the
+% parameter (lines 111-115 - no credential inspection; a pubkey
+% credential fails the leg outright, line 112), the beacon-NFT
+% authentication quantityOf(oracleScriptHash, OracleBeaconName) === 1
+% (lines 117-126 - no token/value relation; the fixed beacon name
+% "ORACLE" (line 159) is an unrenderable ByteString convention), the
+% oracle's inline OracleState datum (lines 128-131 - no other-input
+% datum decode; OracleState(timestamp, exchangeRate) lives at
+% OracleValidator.scala:21-25, support code reachable only through
+% this gapped read - never imported, the CU-027 oracle_datum.ak
+% disposition), the oracle-timestamp fence (lines 134-138 - itself the
+% strict family, but its subject is unreachable), and the
+% cross-multiplied rate comparison oracleState.exchangeRate >
+% rateToBeat (lines 140-145 - the oracle side unreachable, and the
+% Rational ordering is unspellable). The expressible residue is the
+% player's signature plus the deadline fence above, and accepting even
+% that pair would let the player drain the whole pot with no joiner
+% guard and no oracle, price or routing evidence - exactly the
+% unverified transfer the CU-027/CU-008 reasoning rejects - so
+% win_tag(1) is kept and no clause selects it: the leg always rejects
+% (LD-D1).
+%
+% Timeout (source lines 147-152) is translated on its expressible
+% subset - which here is the WHOLE leg (CLG-17(a), the CU-027/CU-041
+% owner-clawback treatment: the signer is the leg's own beneficiary,
+% unlike Win's adversarial player, and the source's Timeout gate is
+% exactly the two checks below - the Scalus template pays the full pot
+% to the owner with no output/routing check to carry). Carried, in
+% source order: signed-by-owner (line 149) is tx_signer/2 (CLG-06);
+% validRange.isEntirelyAfter(deadline) (line 152) is STRICT per the
+% by-helper rule (CLG-16), verified by this lane against the vendored
+% Scalus source the pinned file compiles against - scalus3/scalus
+% ea3f939bdc3b, scalus-core .../plutus/v1/Contexts.scala:253-259
+% (isEntirelyAfter: Finite lower bound - inclusive => accept iff time
+% < fromTime; exclusive => accept iff time <= fromTime, i.e.
+% fromTime + 1 > time; case _ => false on non-finite bounds), with the
+% v3 surface re-exporting the v1 Interval (v3/Contexts.scala:31) and
+% TxInfo.validRange: Interval (v3/Contexts.scala:881) - every finite
+% arm reduces to effective-lower-bound > deadline, so it is spelled
+% tx_validity_strict_after/1 (pending-route, pre-lock attested FC06
+% dispatch.clog:24; the CU-006/CU-008/CU-040 Scalus-lineage mapping;
+% CLG-16). The validity view fails on an infinite or malformed lower
+% bound exactly where Scalus's case _ => false does, so the strict
+% spelling is faithful on every arm. The same source helper under
+% negation is Win's fence above - the per-helper pin (CLG-16) keeps
+% the two readings distinct.
+%
+% Net acceptance relation against the source (CLG-17): neither weaker
+% nor stronger. Strictly stronger on the Join and Win legs - both
+% always reject here where the source conditionally accepts (a
+% liveness loss on Join and Win, disclosed) - and on the ordinary
+% Timeout class, which the Timeout leg accepts exactly as the source
+% does: owner-signed, validity lower bound strictly past the recorded
+% deadline, present and decodable datum, Timeout tag (neither weaker
+% nor stronger on that leg); strictly wider on the surface-boundary
+% corner where the redeemer is matched by constructor tag only (a
+% payload-carrying Constr 2 the source's decoder rejects would still
+% select the timeout clause here - the CU-008 tag-only-decode record).
+%
+% Skeleton notes (CLG-02): traversal_bound is declared because the
+% Timeout clause enumerates signatories via tx_signer/2 (CLG-13). The
+% imported datum module pricebet_state_v1 is lane-declared pending
+% resolvable schema products (accepted-pending-route, A6, CLG-15); its
+% name follows the source type PricebetState (not generic, so no
+% contract-prefix contraction - the CU-006/CU-008 rule applies only to
+% generic source names). Local helper declarations use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested). OracleValidator.scala is the
+% oracle's own validator - separate on-chain script, support code only
+% (see the Win record); test/PricebetValidatorTest.scala is test
+% scaffolding, and PricebetContracts.scala / PricebetTransactions.scala
+% are off-chain wiring - none is on-chain policy in the pinned file.
+% Twin note (the CU-007 convention; CU-027's header left this for this
+% lane): the Aiken twin CU-027 carries a DIFFERENT state shape -
+% PriceBetDatum(owner, player, oracle_vkh, target_rate, deadline,
+% bet_amount) with no validator parameter and a payload-less Win - not
+% field-compatible with this unit's four-field PricebetState +
+% PricebetConfig; controller reconciliation when schema products land.
+% This unit's Timeout spells the Scalus helper with the strict view
+% (tx_validity_strict_after/1) where CU-027's raw aiken interval match
+% spells tx_validity_start/2 + From > Deadline - the same strict
+% family under CLG-16's by-helper rule, different sanctioned
+% spellings. Process note (L-1): the unit directory already carried
+% this wave's sibling-language artifacts (.pascard, .abas); this lane
+% read the pascard sibling but grounded every disposition above in the
+% cardalog authorities and prior-wave cardalog precedents only -
+% cross-language reconciliation is controller-owned. Locked-form
+% artifact: accepted-pending-route per A6 - today's check route still
+% rejects the locked fixture surface (style guide read-first item 1,
+% HARNESS.md baseline 2026-09-22); per the work order and lane law L-4
+% this lane ran no builds, parsers, or compilers - the controller
+% verifies.
+
+:- module(cu028_cardano_foundation_template_price_bet_sc, [price_bet_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(pricebet_state_v1).
+
+:- plutus(v3).
+:- export_validator(price_bet_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag facts for the three Action constructors in Scalus declaration
+% order: Join = Constr 0, Win = Constr 1, Timeout = Constr 2 (source
+% lines 39-42). join_tag/1 and win_tag/1 are kept for the fail-closed
+% legs - no clause selects them (the CU-027 join_tag/win_tag, CU-040
+% cancel_tag and CU-008 timeout_tag precedent). Tag tests consume a
+% tag: in and semidet; the selector produces the redeemer's constructor
+% tag: out and semidet (LD-D3).
+:- predicate(join_tag/1).
+:- argument(join_tag/1, 1, integer, in).
+:- determinism(join_tag/1, semidet).
+:- predicate(win_tag/1).
+:- argument(win_tag/1, 1, integer, in).
+:- determinism(win_tag/1, semidet).
+:- predicate(timeout_tag/1).
+:- argument(timeout_tag/1, 1, integer, in).
+:- determinism(timeout_tag/1, semidet).
+:- predicate(selected_timeout/1).
+:- argument(selected_timeout/1, 1, integer, out).
+:- determinism(selected_timeout/1, semidet).
+
+join_tag(0).
+win_tag(1).
+timeout_tag(2).
+
+% Join and Win keep their tag facts but have no selecting clause and no
+% policy clause: fail-closed legs (see header).
+selected_timeout(Action) :-
+    tx_redeemer_constr(Action),
+    timeout_tag(Action).
+
+% Timeout - owner reclaim after the deadline (source lines 147-152),
+% expressible subset = the whole leg: the owner signs (line 149) and
+% the transaction's validity lower bound lies strictly past the
+% recorded deadline (line 152, the Scalus isEntirelyAfter helper -
+% strict per CLG-16, Contexts.scala:253-259). The head exposes the
+% complete outer V3 path used by this validator: spending purpose,
+% just-present datum (the source's getOrFail, line 54), and the full
+% four-field PricebetState in source order; the player option and the
+% Rational rate stay named schema-checked ignores because no carried
+% leg reads them (CLG-04, CLG-05).
+price_bet_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(pricebet_state(Owner,
+                                            _Player,
+                                            Deadline,
+                                            _ExchangeRate))))
+) :-
+    selected_timeout(Action),
+    tx_signer(TxInfo, Owner),
+    tx_validity_strict_after(Deadline).

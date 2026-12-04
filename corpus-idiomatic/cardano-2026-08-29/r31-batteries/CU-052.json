@@ -1,0 +1,16 @@
+{
+ "unit": "CU-052-cip-113-programmable-tokens-core",
+ "corpus_row": "CC-0052",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cip113-programmable-tokens",
+  "commit": "9db7e0629a1509cc9d041d0ef0ed251601173",
+  "path": "validators/issuance_mint.ak",
+  "note": "standing refusal: locked module form applies no purpose combinator (KRD-03): file carries no locked entry, no overlay change"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2832.*purpose combinator",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "karda check/compile refuse with the located diagnostic and ship no artifact"
+}

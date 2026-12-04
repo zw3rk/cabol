@@ -1,0 +1,51 @@
+(**
+   unit-id: CU-159-cardano-open-oracle-protocol
+   corpus-row: CC-0159
+   source-repo: mlabs-haskell/cardano-open-oracle-protocol
+   source-commit: 5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf
+   source-path: coop-plutus/src/Coop/Plutus.hs
+   source-sha256: 48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-29
+   lane: w5-cu-0159-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Cardano Open Oracle Protocol (mlabs-haskell, Plutarch) under the
+   locked PasCard surface, spending purpose, shell 2 of style-guide
+   PAS-17 (params before purpose, no era clause; the CU-117/CU-050
+   oracle shape). The pinned file carries six on-chain entries: the
+   spending validators. fsV (Plutus.hs:39-43, @FsV) and certV (@CertV,
+   :396-400), the minting policies mkFsMp (:46-53), mkCertMp
+   (:403-410) and mkAuthMp (:507-514), each dispatched on a
+   Burn/Mint redeemer spelling PFsMpBurn/PFsMpMint, PCertMpBurn/PCertMpMint
+   and PAuthMpBurn/PAuthMpMint (Coop/Plutus/Types.hs:64-66, 179-181, 149-151),
+   and the trusted-oracle-parameterized exampleConsumer (:608-682).
+   One (**
+   RECORDED GAP (lane 88 r27 batch E2): the body is a bare accept: it admits unsigned, early and auth-less spends that the source FsMp/CertV gates reject (mustBeSignedBy submitter, time validation, mint currency, auth-input validation, Coop/Plutus.hs:60-138 and certV gates :396-530; FsV delegates spending validation to FsMp, :64). The honest guard spells the Fs basket authorization, which has no surface form (no sig/time/mint/auth-input legs jointly).
+   Value-proven fail-open (whole body) on source-shaped scenarios at default and -O1
+   (r27 battery CU-159.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-159.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-159.json (refusal, CLAIM-VERIFIED).
+*)
+program CardanoOpenOracleProtocol;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(FsVSpendAuthorisedByFsMp(ctx.TxInfo));
+  accept
+end.

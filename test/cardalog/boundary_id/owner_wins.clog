@@ -1,0 +1,10 @@
+:- module(owner_wins, [go/1]).
+:- use_module(foreign_pkh).
+:- use_module(owner_datum).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(go/1).
+go(script_context(Tx, _, spending_script(_, just(claim_datum(Key, Deadline))))) :-
+    tx_signer(Tx, Key),
+    tx_validity_start(Tx, From),
+    From >= Deadline.

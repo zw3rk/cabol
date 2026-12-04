@@ -1,0 +1,11 @@
+# C01 vesting showcase (standalone-compilable host constants).
+# Live fixture-bound Vars live in test/pascard/fixtures/c01_live_sc.pascard
+# and are exercised via with_sc_fixture / eval_with_sc_fixture.
+program C01ScVesting
+params ctx
+purpose spending
+redeemer 0
+require-eq redeemer_tag 0
+require-lt 500 1000
+lovelace-leq 5 10
+accept

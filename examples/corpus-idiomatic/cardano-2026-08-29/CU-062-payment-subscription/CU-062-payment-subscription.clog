@@ -1,0 +1,238 @@
+% unit-id: CU-062-payment-subscription
+% corpus-row: CC-0062
+% source-repo: Anastasia-Labs/payment-subscription
+% source-commit: b3bbba982d20610189c58cdddd39ef6e3554ee47
+% source-path: validators/payment-multi-validator.ak
+% source-sha256: af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15
+% license: Apache-2.0
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0062-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Payment subscription (source validators/payment-multi-validator.ak plus
+% its library modules lib/payment-subscription/common/types.ak,
+% lib/payment-subscription/common/utils.ak,
+% lib/payment-subscription/common/cip68.ak,
+% lib/payment-subscription/payment-multi-validator/validation.ak, and
+% lib/payment-subscription/payment-multi-validator/utils.ak; cites below
+% use the short names): a subscription payment state machine serving two
+% purposes from one validator parameterized by service_policy_id and
+% account_policy_id (payment-multi-validator.ak:13), with the payment
+% token name fixed as "subscription" (validation.ak:22). mint
+% (payment-multi-validator.ak:14-46) drives InitSubscripton (sic, the
+% source spelling; types.ak:56-63) to validate_initial_subscription
+% (validation.ak:96-211): the subscriber input holds the CIP-68
+% ref-to-user form of the datum's subscriber reference token name
+% (validation.ak:130-139 over common/utils.ak:4-6 and cip68.ak:3-9) with
+% quantity 1 under account_policy_id; the service reference input holds
+% the service token and an inline ServiceDatum (validation.ak:120-128);
+% the payment output at the redeemer's payment_output_index sits at the
+% script credential Script(own_policy) with an inline Payment datum
+% (validation.ak:112-118, :148-149) whose fields pass
+% validate_initial_payment_against_service (utils.ak:4-42: subscription
+% start >= the tx upper-bound time estimate, validation.ak:24-27; end -
+% start == num_intervals * interval_length; original end == end; the
+% installments chain backward by interval_length at service_fee each,
+% landing on subscription_start); the output value carries exactly the
+% service fee (num_intervals * service_fee of the fee asset), one
+% "subscription" token under own_policy, and ada, and nothing else
+% (validation.ak:167-197); and the tx mints exactly one "subscription"
+% token under own_policy (:199-200). TerminateSubscription
+% (payment-multi-validator.ak:44) to validate_terminate_subscription
+% (validation.ak:214-220) burns exactly one "subscription" token under
+% own_policy. spend (payment-multi-validator.ak:48-144) requires a
+% present spent datum (:54 expect Some) and drives Extend
+% (validation.ak:223-312): the spent input is the payment input at the
+% script credential, the service reference input is present and active,
+% the payment output stays at the same credential, and
+% validate_extension_datum (utils.ak:44-103) requires positive
+% additional amount and intervals, the datum unchanged except
+% subscription_end extended by additional_intervals * interval_length,
+% fee paid >= additional_intervals * service_fee, and the appended
+% installments chained backward from the new end; MerchantWithdraw
+% (validation.ak:315-480): the merchant input holds the service owner's
+% user token, installments_withdrawn > 0, the output datum equals the
+% old one with the withdrawn installments dropped, every withdrawn
+% installment is past the tx lower-bound time (validation.ak:29-32, :431)
+% and the fee decrease stays within the sum of withdrawn amounts
+% (:435-436); its Penalty arm instead requires the payment token burnt
+% (quantity -1 under own_policy in the tx mint, :467-468); Unsubscribe
+% (validation.ak:483-604): the subscriber holds the user token, and when
+% the original subscription end is past the tx lower bound or the
+% service is inactive the token is burnt (:551-559), else a penalty
+% output at the script credential carries an inline Penalty datum and at
+% least penalty_fee of the penalty asset (:569-590); SubscriberWithdraw
+% (validation.ak:607-686): the subscriber holds the user token, the
+% service is inactive (:673), and the payment token is burnt (:675-676).
+% Any other shape fails (payment-multi-validator.ak:146-148 else(_) ->
+% fail).
+%
+% Purpose coverage: the source is genuinely dual-purpose (mint at
+% payment-multi-validator.ak:14-46, spend at :48-144), so the header
+% keeps minting+spending (A9, never swapped). export_validator/1 selects
+% one entry and the locked head schema attests only spending_script
+% (fixture family_vesting_claim.clog:14), so the mint legs have no
+% attested purpose constructor (a would-be minting_script/1, unattested
+% in every canonical .clog; CU-005/CU-037/CU-061 precedent) and no
+% clause accepts any minting-purpose context - fail-closed where the
+% source conditionally accepts (CLG-17(b)).
+%
+% Locked-surface expressibility (CLG-15) - every body construct of all
+% six legs is gapped:
+% 1. Token and value checks have no attested relation: quantity_of
+%    over subscriber/service/owner/fee/penalty assets
+%    (validation.ak:134-146, :341-342, :371-385, :513-525, :585-590,
+%    :644-656, :675-676), the value-composition folds
+%    calculate_service_fee_in_value (validation.ak:50-93) and the init
+%    output fold (:167-197), and every mint/burn read of the tx mint
+%    field (:199, :218, :467-468, :556-559, :675-676) - the mint field
+%    is unexposed (the CU-061 record), and the corpus sweep attests only
+%    signer/validity/output/redeemer-tag relations in use (the CU-084
+%    record).
+% 2. Address credentials have no vocabulary: payment_credential ==
+%    Script(own_policy) (:148-149, :242-243, :337-339, :396-397,
+%    :520-522, :578-579) - no self-policy accessor exists (the CU-083
+%    record), and the policy ids are caller parameters (CLG-10, FAM-2).
+% 3. Positional list.at lookups with expect-Some binding over inputs,
+%    reference_inputs, and outputs (:109-127, :236-266, :330-351, :387-
+%    392, :507-541, :569-574, :640-665) have no Horn spelling (the
+%    CU-083 record); the own-input identity checks
+%    payment_input_reference == own_reference (:241, :337, :520, :651)
+%    have no relation tying a TxOutRef to an input entry.
+% 4. The ServiceDatum read (validation.ak:120-128, :259, :352, :541,
+%    :672) is unreachable: it lives behind the gapped index lookups, so
+%    is_active?, the fee/penalty fields, num_intervals, and
+%    interval_length are all unreachable with it; the negations
+%    !is_active (:555, :673) and the unsubscribe disjunction
+%    (:555) are unattested forms (CLG-15).
+% 5. Installment-list algebra has no construct: the foldr chains of
+%    validate_initial_payment_against_service (utils.ak:21-35) and
+%    validate_extension_datum (utils.ak:79-95), the
+%    take/drop/length algebra of merchant_withdraw (:415-423) and
+%    extend, and the per-installment time gate claimable_at <
+%    current_time (:424-434) - enumeration over a datum-carried list
+%    has no imported relation and self-defined recursion is excluded
+%    (the CU-061 ruling); the fee-delta arithmetic (:287-292, :399-411)
+%    and the subscription_end extension (:64-74) have no attested
+%    arithmetic relation.
+% 6. The source's time fences read the validity bounds directly
+%    (tx_time_upperbound/lowerbound with expect Finite, :24-32; a
+%    non-finite bound fails the helper) - the lower-bound fences would
+%    be tx_validity_start/2 comparisons, but each lives inside a gapped
+%    leg, so no fence is spelled here (CLG-16 maps pinned time helpers;
+%    this source reads raw bounds and no leg survives to carry one).
+% Those six classes are the whole body of all six legs, so no clause
+% carries any policy.
+%
+% Posture (CLG-17): every leg of a real acceptance relation is
+% inexpressible and accepting its tag alone would authorize unverified
+% state transitions - token burns, datum rotations, and unsubscribes
+% with no subscriber, fee, or penalty check (the CU-061/CU-025
+% reasoning) - so each leg takes ladder rung (b) fail-closed: its tag
+% fact is kept but no clause selects it, and the exported entry
+% payment_spend/1 carries no satisfying clause at all (zero solutions
+% reject every admissible context, LD-D1; the CU-061 structure). Net
+% acceptance relation (CLG-17): strictly STRONGER than the source -
+% every context the source conditionally accepts (both mint legs; each
+% Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw spend meeting
+% its guards) is rejected here, and nothing the source rejects is
+% accepted.
+%
+% Redeemer dispatch: MintPayment is InitSubscripton = Constr 0,
+% TerminateSubscription = 1 and SpendPayment is Extend = 0,
+% MerchantWithdraw = 1, Unsubscribe = 2, SubscriberWithdraw = 3
+% (declaration order, types.ak:56-63 and :65-90; the CU-061
+% convention). The spend tags ride as the tag-fact ladder below; the
+% mint tags belong to the purpose that has no constructor and get no
+% facts (the CU-061 treatment). The redeemer payloads (the input/
+% output indices, additional_intervals, installments_withdrawn) feed
+% only the gapped lookups, so no head pattern binds them (CLG-15
+% redeemer-payload gap; CU-019/CU-061 precedent). No traversal_bound/2
+% is declared: no clause calls tx_signer/2 - the source authorizes by
+% tokens, not signatories - and an unused bound is a located error
+% (LD-D2, CLG-13).
+%
+% Datum note: the source spends an inline PaymentValidatorDatum
+% (types.ak:51-54), Payment(PaymentDatum) (types.ak:37-44:
+% service_reference_tokenname, subscriber_reference_tokenname,
+% subscription_start, subscription_end, original_subscription_end,
+% installments) or Penalty(PenaltyDatum) (types.ak:46-49), and requires
+% it present (payment-multi-validator.ak:54 expect Some); each Installment
+% carries claimable_at and claimable_amount (types.ak:32-35). Its decode
+% is reachable only through the gapped guards, so the datum module is
+% imported but no head pattern uses it (the CU-019/CU-025/CU-061
+% datum-module treatment). Datum schema modules are named locked-surface
+% imports but not yet resolvable products at the base commit (CLG-15
+% last row).
+%
+% Parameters and constants (CLG-19.3): service_policy_id and
+% account_policy_id (payment-multi-validator.ak:13) are source
+% parameters with no locked construct and no expressible call site
+% (they feed only gapped token checks), so neither is relocated to a
+% datum and neither is fabricated as a literal (CLG-10; the CU-083
+% parameters treatment). The known constant "subscription"
+% (validation.ak:22) feeds only gapped quantity checks; keeping an
+% orphan fact with no consumer would state dead policy surface, so it
+% is recorded here in prose only. The CIP-68 prefixes (cip68.ak:3-9)
+% ride inside the gapped ref-to-user conversion the same way.
+%
+% Skeleton notes (CLG-02): the aiken/builtin, aiken/collection, and
+% cardano/* imports are library plumbing, not policy, and are not
+% translated (the CU-089/CU-083 note). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects the
+% locked fixture surface (style guide read-first item 1, HARNESS.md
+% baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE); the controller
+% verifies the route.
+
+:- module(cu062_payment_subscription, [payment_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(payment_validator_datum_v1).
+
+:- plutus(v3).
+:- export_validator(payment_spend/1).
+
+% Tag predicates are tests over a tag integer: in and semidet (LD-D3),
+% the CU-037/CU-061 spelling. The facts are kept as the CLG-17 tag-fact
+% ladder for the four SpendPayment legs; no clause selects any (see the
+% posture ruling above).
+:- predicate(extend_tag/1).
+:- argument(extend_tag/1, 1, integer, in).
+:- determinism(extend_tag/1, semidet).
+:- predicate(merchant_withdraw_tag/1).
+:- argument(merchant_withdraw_tag/1, 1, integer, in).
+:- determinism(merchant_withdraw_tag/1, semidet).
+:- predicate(unsubscribe_tag/1).
+:- argument(unsubscribe_tag/1, 1, integer, in).
+:- determinism(unsubscribe_tag/1, semidet).
+:- predicate(subscriber_withdraw_tag/1).
+:- argument(subscriber_withdraw_tag/1, 1, integer, in).
+:- determinism(subscriber_withdraw_tag/1, semidet).
+
+extend_tag(0).
+merchant_withdraw_tag(1).
+unsubscribe_tag(2).
+subscriber_withdraw_tag(3).
+
+% No clause is given for payment_spend/1 (CLG-17(b) fail-closed, header
+% posture above): with zero solutions every context - spending or
+% minting - rejects (LD-D1: no solution rejects; semidet holds
+% trivially), matching the source only in its else(_) -> fail arm
+% (payment-multi-validator.ak:146-148). The would-be spending heads for
+% the expressible shape are
+% spending_script(_TxOutRef,
+%                 just(payment(payment_datum(ServiceRefTn,
+%                                           SubscriberRefTn,
+%                                           Start,
+%                                           End,
+%                                           OriginalEnd,
+%                                           Installments))))
+% and
+% spending_script(_TxOutRef,
+%                 just(penalty(penalty_datum(ServiceRefTn,
+%                                            SubscriberRefTn))))
+% - a Nothing datum fails the head, as the source's expect Some
+% requires (payment-multi-validator.ak:54) - with every body guard of
+% every leg unspellable (header expressibility ruling). This
+% locked-form artifact is accepted-pending-route (A6).

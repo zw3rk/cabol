@@ -1,0 +1,10 @@
+{"sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a", "fiveMinuteLoad": 28.7421875, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=30s", "900", "make", "--no-print-directory", "-j1", "test-midnight-cli-tokens"], "startedUtc": "2026-10-04T00:16:51.501455+00:00"}
+Warning: 5 states have shift/reduce conflicts.
+Warning: 6 states have reduce/reduce conflicts.
+Warning: 7 shift/reduce conflicts were arbitrarily resolved.
+Warning: 180 reduce/reduce conflicts were arbitrarily resolved.
+GUARD-FAIL: leg4 baseline midnight compile failed (exit 4)
+GUARD-FAIL: leg6 --midnight-summary-json on midnight target failed (exit 1)
+GUARD RESULT: FAIL (2 failures)
+make: *** [Makefile:405: test-midnight-cli-tokens] Error 1
+{"phase": "terminal", "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a", "exitCode": 2, "controllerFailure": false, "ownedPid": 37662, "ownedPgid": 37662, "ownedGroupAbsent": true, "elapsedSeconds": 136.862}

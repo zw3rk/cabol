@@ -1,0 +1,65 @@
+' RECORDED GAP (lane 99 r24): closed-set + equal-split legs need output-credential scan, input/lovelace folds and fee-payer change correction (payment-splitter.ak:33 tx inputs/outputs/fee destructure, :36-41 closed set, :51-81 folds, :87-94 equal split); the surface refuses the projection below; the surface refuses the projection below.
+' unit-id: CU-025-cardano-foundation-template-payment-spli
+' corpus-row: CC-0025
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: payment-splitter/onchain/aiken/validators/payment-splitter.ak
+' source-sha256: e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-025-adabasic
+' reviewer: queued
+
+' Equal-share payment splitter (Cardano Foundation Aiken template,
+' validator split_payment/spend). The UTxO held at the script
+' address is distributed to a fixed payee set; any payee may
+' trigger settlement. Two policy legs must hold: (1) closed payee
+' set - every distinct output payment credential is one of the
+' payees (no skimming to outside addresses); (2) equal split - each
+' payee's net received (output value minus their own change; the
+' fee-payer's prior balance less the fee is corrected away) is
+' identical across the payees. The payees travel as a validator
+' parameter, so each splitter group gets its own script hash
+' (payment-splitter.ak:10-13,38-94).
+'
+' Neither leg is enforceable on the locked AdaBasic surface: the
+' context exposes no transaction input, output, or value inspection
+' (only Ctx.Signers and Ctx.ValidityStart), and there is no
+' iteration or list operation to fold sums or compare per-payee
+' nets. Accepting without them would authorize arbitrary dispersal
+' of the locked funds, so as written the validator ends in REJECT;
+' the policy each spend owes is stated above and in the lane limitations.
+'
+' Recorded gap (reject-only, r4 A1 label): the unit ships no artifact;
+' check refuses first (see the gap note), so no reject-only posture is
+' deployed and nothing is accepted, rejected, or fail-closed by it; the
+' source accepts spends satisfying both legs stated above.
+' The source takes its datum as an Option and ignores it, and
+' ignores its redeemer. The typed decode below is the recorded home
+' of the relocated payees parameter (no validator-parameter
+' construct exists on this surface) beside the source's own
+' policy-ignored owner hash; its required-datum tightening is moot
+' as written. The SPENDING purpose constraint mirrors the
+' source's else(_) fail catch-all for non-spend purposes.
+
+CONTRACT FamilyPaymentSplit
+TARGET PlutusV3
+USES PaymentSplitterDatumV1
+
+VALIDATOR Split
+    SPENDING CONTEXT Ctx
+    DIM FeeInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 53 above;
+    ' the output-scan and lovelace-fold gaps need a source guard per the
+    ' line-1 comment.
+    DIM SplitDatum AS PaymentSplitterDatum = Ctx.Datum
+
+    ' Both policy legs (closed payee set; equal net share with
+    ' fee-payer change correction) need transaction input/output
+    ' and value access plus iteration - none expressible here.
+    REJECT "payment split cannot be verified"
+END VALIDATOR
+END CONTRACT

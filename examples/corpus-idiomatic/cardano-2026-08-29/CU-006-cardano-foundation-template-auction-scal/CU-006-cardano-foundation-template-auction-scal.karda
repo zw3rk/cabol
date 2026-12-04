@@ -1,0 +1,154 @@
+/ unit-id: CU-006-cardano-foundation-template-auction-scal
+/ corpus-row: CC-0006
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: auction/fullstack/scalus/Auction.scala
+/ source-sha256: 425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-006-karda
+/ reviewer: queued
+
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Bid path below is guard-free on the source's continuing-output
+/ and value checks (the indexed continuing output stays at the auction
+/ address with the bid-reflection datum, the NFT, and at least the bid
+/ in lovelace; the previous bidder is refunded exactly highestBid), so
+/ the pre-gap form REJECTED source-shaped Bid spends the source ACCEPTS
+/ (value-proven: r34 battery CU-006.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no output or value traversal), so the unit refuses instead of
+/ shipping: the honest guard below spells the source Bid check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-006-cardano-foundation-template-auction-scal.prefail (gap proof vs the pre-gap form) and CU-006-cardano-foundation-template-auction-scal.json (refusal, CLAIM-VERIFIED).
+
+
+/ First-price single-item English auction (Cardano Foundation Scalus
+/ template, Rosetta-style; the file's on-chain subject is the
+/ one-shot-parameterized AuctionValidator, the trailing
+/ AuctionFactory and AuctionInstance classes being off-chain
+/ tx-builder host code, not policy), translated onto the locked
+/ Karda surface. The source declares two script purposes: a spending
+/ validator whose Action redeemer dispatches Bid and End (and
+/ refuses Start outright), and a minting policy whose redeemer
+/ dispatches Start (mint the auction NFT) or anything else (burn).
+/ This artifact states the spending half; the minting half has no
+/ locked statement (below). The spending datum (the source's Datum)
+/ carries the seller payment-key hash, the standing highest bidder
+/ as an optional payment-key hash, the standing highest bid in
+/ lovelace, the auction end as a POSIX millisecond time, and the
+/ auctioned item's token name.
+/
+/ Mapping: the spendingValidator combinator owns the spent-input
+/ identification (the source's indexed input.outRef === txOutRef
+/ self-check, Auction.scala:120 and :145) and the required-Just
+/ datum decode (the handler ignores its Option datum argument and
+/ reads the spent input's inline datum, :122-130 and :147-154), and
+/ it passes no redeemer, so the Action dispatch is inexpressible on
+/ this surface (KRD-15-class gap). One body serves both paths, and
+/ a redeemer-blind policy is sound only if it holds for every
+/ redeemer the transaction could carry.
+/
+/ The two paths' time fences contradict: Bid requires the validity
+/ range entirely before the datum auctionEndTime (:175-178), while
+/ End requires it entirely after (:268-271). No validity range
+/ satisfies both, so every transaction is source-rejected under one
+/ of the two redeemers, and whichever fence the policy enforced, an
+/ adversary attaching the other redeemer gets a spend the source
+/ refuses - a bid after close, or an early end - with none of that
+/ path's state checks verified. The Bid fence needs a finite
+/ upper-bound validity projection (only the effective lower bound
+/ tx[`validity;`from] is a documented checked view); the End fence
+/ would spell as a strict > over that lower bound (the helper's own
+/ semantics exclude equality), and the no-bid reclaim's seller
+/ signature is spellable as signatory membership, but enforcing a
+/ fence or a signature without its path's core checks admits
+/ source-rejected spends. Every path's core needs unsanctioned
+/ views: the Bid path's redeemer-carried bidder and amount, the
+/ indexed continuing output's address, bid-reflection datum, NFT
+/ preservation, lovelace floor, and the previous-bidder refund; the
+/ End path's one-NFT-spent input count, the winner output's NFT
+/ accounting, and the seller payout with its scriptHash-tagged
+/ output datum; the reclaim's seller output. The policy fails
+/ closed and never admits (KRD-17(b); the CU-017/CU-040/CU-042
+/ karda posture).
+/
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+/
+/ The source's minting endpoint has no locked statement: the frozen
+/ extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (KRD-15(2)), and registering a
+/ spendingValidator would swap the purpose the source declares, so
+/ no minting entry is stated or exported (the recorded CU-084/CU-201
+/ disposition). Its obligations are kept as contract, not code:
+/ Start mints exactly one token under the policy named with the
+/ datum itemId, quantity 1, only while spending the one-shot UTxO,
+/ with the seller signing, the end time still in the future,
+/ startingBid positive, and exactly one output at the script
+/ address holding the NFT with the initial inline datum (no bidder
+/ yet, highestBid = startingBid); any other redeemer burns,
+/ requiring every token amount under the policy to be negative.
+/
+/ The source parameterizes each auction instance by a one-shot
+/ TxOutRef applied as Data (DataParameterizedValidator) so every
+/ instance gets a unique policyId. The locked combinator takes no
+/ validator parameter, and the KRD-19 default relocation into the
+/ datum record would reshape the datum away from the source's Datum
+/ while the parameter's only consumer - the mint branch's one-shot
+/ spend check (:393-396) - sits in the inexpressible minting half;
+/ the parameter is recorded as a gap, not relocated and not left an
+/ unresolved symbol.
+/
+/ The imported datum module (named for the source's own description,
+/ "Auction datum representing the state of an auction", and distinct
+/ from the Aiken sibling's differently shaped AuctionDatumV1) is
+/ part of the product datum library's implementation contract, in
+/ the EscrowDatumV1 pattern: constructor tag 0 with fields seller,
+/ highestBidder, highestBid, auctionEndTime, itemId in that order.
+/ seller is a 28-byte payment-key hash (the source's PubKeyHash);
+/ highestBid is an arbitrary-precision lovelace integer (the
+/ source's BigInt); auctionEndTime is a POSIX-millisecond time (the
+/ source's PosixTime); itemId is a byte string (the source's
+/ ByteString token name); highestBidder mirrors the source's
+/ Option[PubKeyHash] (Some = Constr 0, None = Constr 1), which has
+/ no single-tag constrType spelling - the module owns that field's
+/ spelling, and the policy reads no datum field (the CU-040 Status
+/ precedent; the gap is recorded).
+
+imports:`PlutusV3`AuctionStateV1;
+
+/ Pure business logic receives checked TxInfo and Datum values.
+auctionLogic:{[tx;datum]
+  / Source obligations per Action redeemer (Auction.scala), none
+  / enforceable soundly on this surface: Bid - validity entirely
+  / before auctionEndTime; bidder signs; bidder is not the seller;
+  / bid above the standing highestBid; the indexed continuing
+  / output stays at the auction address with the bid-reflection
+  / datum, the NFT, and at least the bid in lovelace; any previous
+  / bidder is refunded exactly highestBid. End - validity entirely
+  / after auctionEndTime; exactly one auction NFT spent from the
+  / script; with a winner, the winner output carries exactly this
+  / NFT and the seller is paid at least highestBid through an
+  / output datum tagged with the scriptHash; without a winner, the
+  / seller signs and receives the NFT back. No admissible input can
+  / be verified without the redeemer, so admit nothing.
+  require["bid locks higher bid at auction address (recorded gap: no output traversal)";
+    BidContinuingOutputReflectsHigherBid[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  AuctionStateV1.AuctionState;
+  auctionLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,16 @@
+{
+  "bank": "09",
+  "fixtureId": "bank-09-twin-bank",
+  "pinnedFields": [
+    "scriptContextRedeemer",
+    "scriptContextScriptInfo",
+    "scriptContextTxInfo",
+    "txInfoFee",
+    "txInfoInputs",
+    "txInfoOutputs",
+    "txInfoReferenceInputs"
+  ],
+  "universalLiftPresent": true,
+  "coverage": "lifted",
+  "source": "test/blaster_bank09_deep_pin/PinnedConversion.lean"
+}

@@ -1,0 +1,5 @@
+(test
+ (name test_cardalog_map)
+ (libraries cabol.cardalog cabol.midnight cabol.midnight.frontend unix yojson)
+ (deps ../fixtures/map_balance.clog ../fixtures/map_accounting.clog ../fixtures/boolean_transition.clog ../fixtures/privacy_bulletin_board.clog ../fixtures/map_private_accounting.clog ../fixtures/map_transfer.clog ../fixtures/map_cross_cell_transfer.clog ../fixtures/map_private_transfer.clog ../fixtures/map_private_cross_cell_transfer.clog ../vector_boundary/bounded_vector_working_return.clog)
+ (action (chdir %{workspace_root} (run %{test}))))

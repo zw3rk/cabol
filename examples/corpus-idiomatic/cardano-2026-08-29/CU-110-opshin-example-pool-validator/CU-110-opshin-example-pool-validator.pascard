@@ -1,0 +1,137 @@
+(** Family CU-110 OpShin pool validator: a constant-product AMM pool
+    state machine (pool_validator.py) whose state lives in one
+    continuing pool output. The spending datum is a 6-tuple
+    Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int]
+    (:68-71) - token_a, token_b, pool_nft, lp_token, the accumulated
+    minted_lp_tokens, swap_fee - where AssetClass is a record of
+    PolicyId and TokenName (:6-11). The redeemer is an int with
+    constants DexRedeemerSwap = 0, DexRedeemerDepositLiquidity = 1,
+    DexRedeemerWithdrawLiquidity = 2 (:13-15). The source pins the
+    purpose once: isinstance(purpose, Spending), else assert False
+    "Invalid purpose" (:62-65).
+
+    Expressible subset. The purpose leg becomes the `purpose spending`
+    clause - a non-spending invocation never reaches a purpose-spending
+    program (the CU-112/CU-107 structural form). The redeemer dispatch
+    becomes the three-arm case in source constant order, the shared
+    DexRedeemer prefix of the constants lifted into the type name
+    (PAS-18); an undeclared redeemer matches no arm and rejects, the
+    structural counterpart of the final assert False "Invalid
+    redeemer" (:129-130).
+
+    The whole per-branch policy sits below the expressive subset. The
+    own-input pool-NFT quantity == 1 (:98) and the four reserve
+    readings - quantity_of_asset / quantity_of over the input, output,
+    and mint values (:18-26, :74-80) - need Value and mint dictionary
+    lookups (PAS-15(12); PAS-11 forbids invented mint accessors, and
+    the evidenced MintsExactlyOne/AuthoritySpent would fabricate
+    conditions the source never states - the CU-104/CU-113 precedent)
+    plus integer equality (`=` is evidenced per CU-022/CU-058 precedent;
+    the retired wording claimed only >= (retired form, superseded r32)).
+    find_own_output (:51-56, :73) is an output scan with early return
+    and a partial lookup (PAS-15(6)/(7)/(8)); it carries the
+    NoScriptHash check on the continuing output (:99-100), the
+    inline-datum requirement with its 6-field destructuring (:82-96),
+    and the in/out reserve amounts. The datum-continuity equalities
+    (:101-105) need that output datum plus an equality operator. The
+    AMM arithmetic - the accumulator continuity
+    minted_lp_tokens + new_minted_lp == out_minted_lp_tokens with
+    new_minted_lp > 0 on deposit and < 0 on withdraw (:107-118), the
+    invariant out_minted_lp_tokens^2 <= out_a_amount * out_b_amount
+    (:110-118), and check_swap's fee-denominated constant-product
+    bound with the clamped get_diff (:29-48, fee_den = 1000 :36,
+    applied :119-128) - needs +, -, *, comparisons against computed
+    quantities, and if/then/else (PAS-15(5)/(11)).
+
+    Datum ABI uncarried: the tuple's first three fields are AssetClass
+    records of PolicyId and TokenName, lp_token is a PolicyId, and the
+    evidenced datum field types are PaymentKeyHash and Integer only,
+    with no nested-record form (PAS-04/PAS-15(10)) - and no field
+    would be consumed by any expressible guard - so per the CU-016
+    convention no datum record is declared. The source's
+    resolve_datum_unsafe + 6-field destructure boundary (:68-71),
+    which rejects missing or malformed datums at the binding (the
+    CU-112 reading), therefore has no form here and is dropped with
+    the rest of the policy. No parameter or placeholder constant is
+    fabricated (PAS-21(3)); fee_den is not declared - it feeds only
+    the inexpressible arithmetic.
+
+    Redeemer ABI: the source redeemer is a data Integer, so the wire
+    shape changes to Constr while the source constant order is
+    preserved (Swap = 0 -> Constr 0, DepositLiquidity = 1 -> Constr 1,
+    WithdrawLiquidity = 2 -> Constr 2, PAS-18); a source-ABI Integer
+    redeemer does not decode into the declared enum - a recorded ABI
+    deviation whose fail direction is set by senior review (the
+    CU-107 wording). Assert message strings are dropped (a failed
+    require aborts; no reject channel, PAS-07).
+
+    Posture: bare accept in every branch, documented fail-open
+    (PAS-19(c), the CU-084/CU-104/CU-016 precedents) - a recorded
+    deviation, not a silence; the whole policy is inexpressible, so
+    review sets the posture. Net acceptance relation vs the source:
+    weaker. On the artifact's decodable redeemer domain every
+    source-accepted spending execution is accepted - the artifact adds
+    no value, datum, output, or arithmetic constraint - and
+    source-rejected executions pass here: missing or malformed pool
+    datums, absence or alteration of the continuing pool output, a
+    pool output carrying a reference script, unbacked or mis-sized LP
+    mints and burns, and swaps off the fee-adjusted constant-product
+    invariant. The sibling LP minting policy is corpus row CC-0104 and
+    is not this artifact's subject. The source has no signers,
+    validity interval, deadlines, or payment checks, and none are
+    added.
+
+    unit-id: CU-110-opshin-example-pool-validator
+    corpus-row: CC-0110
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/pool_validator.py
+    source-sha256: 8fa5826aaffb55c75c89bab3c638e48bc0a1c06047630914099054bfe62241c7
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-28
+    lane: w4-cu-0110-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus body is a bare accept on all three
+    arms, fail-open -- every source-rejected pool operation passes
+    (pool_validator.py:98-128 own-output, datum-equality, math and
+    mint-tally legs), so the unit refuses instead of shipping the guardless
+    case: all three arms keep their shape and append the honest gate
+    require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer)) spelling the
+    source's continuing-output plus datum-preservation core (:71, :82-96);
+    the redeemer stands in as a shape placeholder and no key is fabricated
+    (PAS-21(3)). `pascard parse` stays exit 0; `pascard check` and `pascard
+    compile` (default and -O1) refuse with the located [PASC-EP-E008]
+    unknown-predicate diagnostic (127:15, first of the three arm gates) and
+    no artifact is written. Batteries: CU-110.prefail (fail-open proof) and
+    CU-110 (refusal).
+*)
+program OpshinExamplePoolValidator;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer));
+      accept;
+    constr 1:
+      require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer));
+      accept;
+    constr 2:
+      require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer));
+      accept;
+  end;
+end.

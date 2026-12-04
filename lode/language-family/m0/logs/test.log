@@ -1,0 +1,52 @@
+=== START test: make test ===
+Running tests...
+File "src/tools_dump/dune", line 4, characters 10-27:
+4 |  (modules dump_blaster_lean))
+              ^^^^^^^^^^^^^^^^^
+Error: Module Dump_blaster_lean doesn't exist.
+File "test/dune", line 58, characters 7-27:
+58 |  (name test_blaster_theorem)
+            ^^^^^^^^^^^^^^^^^^^^
+..........................................................................F..............................................................................................................................................................................................................F...............................................F...............................................................................................................................................
+==============================================================================
+Error: Blaster theorem annotations:330:generated_bounded_script_hash_datum_fields_split_datums.
+
+File "/Users/angerman/Projects/zw3rk/cabol/_build/default/test/oUnit-Blaster theorem annotations-MacBook-Air.local#01.log", line 431, characters 1-1:
+Error: Blaster theorem annotations:330:generated_bounded_script_hash_datum_fields_split_datums (in the log).
+
+File "test/test_blaster_theorem.ml", line 20782, characters 1-1:
+Error: Blaster theorem annotations:330:generated_bounded_script_hash_datum_fields_split_datums (in the code).
+
+expected generated text to contain: cases outputDatum <;>
+------------------------------------------------------------------------------
+==============================================================================
+Error: Blaster theorem annotations:282:generated_current_spending_utxo_input_index.
+
+File "/Users/angerman/Projects/zw3rk/cabol/_build/default/test/oUnit-Blaster theorem annotations-MacBook-Air.local#01.log", line 353, characters 1-1:
+Error: Blaster theorem annotations:282:generated_current_spending_utxo_input_index (in the log).
+
+Raised at OUnitAssert.assert_failure in file "src/lib/ounit2/advanced/oUnitAssert.ml", line 45, characters 2-27
+Called from Dune__exe__Test_blaster_theorem.test_generated_current_spending_utxo_input_index in file "test/test_blaster_theorem.ml", lines 19689-19690, characters 2-53
+Called from OUnitRunner.run_one_test.(fun) in file "src/lib/ounit2/advanced/oUnitRunner.ml", line 83, characters 13-26
+
+expected generated text to contain: cases scriptInfo <;>
+    simp at hValidContext
+------------------------------------------------------------------------------
+==============================================================================
+Error: Blaster theorem annotations:75:generated_ctf06_theorem_has_singleton_context_splits.
+
+File "/Users/angerman/Projects/zw3rk/cabol/_build/default/test/oUnit-Blaster theorem annotations-MacBook-Air.local#02.log", line 149, characters 1-1:
+Error: Blaster theorem annotations:75:generated_ctf06_theorem_has_singleton_context_splits (in the log).
+
+Raised at OUnitAssert.assert_failure in file "src/lib/ounit2/advanced/oUnitAssert.ml", line 45, characters 2-27
+Called from Dune__exe__Test_blaster_theorem.test_generated_ctf06_theorem_has_singleton_conte in file "test/test_blaster_theorem.ml", lines 15648-15649, characters 2-257
+Called from OUnitRunner.run_one_test.(fun) in file "src/lib/ounit2/advanced/oUnitRunner.ml", line 83, characters 13-26
+
+expected generated text to contain: cases scriptInfo <;>
+    simp at hValidContext7 hValidContext9 hValidContext10 hValidContext11 hValidContext16 hValidContext19 hValidContext20 hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq ⊢
+  rename_i ownTxOutRef ownDatum
+------------------------------------------------------------------------------
+Ran: 473 tests in: 4.09 seconds.
+FAILED: Cases: 473 Tried: 473 Errors: 0 Failures: 3 Skip:  0 Todo: 0 Timeouts: 0.
+make: *** [Makefile:30: test] Error 1
+RESULT test FAIL rc=2 dur=5s

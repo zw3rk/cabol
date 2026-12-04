@@ -1,0 +1,74 @@
+/ unit-id: CU-111-opshin-example-simple-script
+/ corpus-row: CC-0111
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/simple_script.py
+/ source-sha256: 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-111-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ PARTIAL (lane 90 r36): the RequireSignature leaf (simple_script.py:60-61)
+/ and the RequireAfter fence (simple_script.py:93-99) on the source's
+/ original wire shape, with explicit redeemer-blind datum dispatch.
+/ RequireAllOf/RequireAnyOf/RequireMOf need a recursive interpreter over
+/ List[Datum] children (no recursion, no list-typed datum fields);
+/ RequireBefore needs the validity upper bound (no upper-bound view);
+/ the minting-purpose, datum-absent, and extra-field source-accepts need
+/ purpose-agnostic reads the Spending narrow and the exact-arity decode
+/ cannot give. All are disclosed in LIMITATIONS; the parameter-to-datum
+/ relocation (KRD-19(3)) stays disclosed with them. Battery
+/ r36-batteries/CU-111-opshin-example-simple-script.log proves the rows
+/ at default and -O1 (pinned pluc).
+
+/ Simple script emulation (OpShin example smart contract), translated
+/ onto the locked Karda surface. The source defines a six-variant
+/ Script tree -- RequireSignature, RequireAllOf, RequireAnyOf,
+/ RequireMOf, RequireBefore, RequireAfter (CONSTR_ID 0..5,
+/ simple_script.py:5-51) -- and a recursive interpreter validate_script
+/ over it; validator(script, context) asserts that the tree holds
+/ against the transaction's signatories and validity range. As written
+/ the tree is the contract's build-time parameter (the source comment:
+/ compile with --force-three-params to pass it per spend); on this
+/ surface the tree relocates to the spending datum (KRD-19(3)), so a
+/ spend additionally requires that datum on the spent UTxO.
+
+/ Mapping: the anyValidator policy narrows the V3 ScriptInfo to the
+/ spending purpose (Spending $ ...: contexts of other purposes reject
+/ fail-closed), peels the required-Just datum cell to the raw tree,
+/ and dispatches on its Constr tag. The Sig arm binds vkeyhash and
+/ states validate_script's RequireSignature arm (script.vkeyhash in
+/ signatories, simple_script.py:60-61), keeping the source's single
+/ assert message. The After arm binds the timestamp t and states the
+/ RequireAfter arm over the effective finite lower bound
+/ tx[`validity;`from] (closed t -> t, open t -> t+1, infinite bounds
+/ reject on access): exact on closed finite lower bounds and whenever
+/ the range reaches finite time; one tick permissive on the
+/ ledger-unreachable open-lower-bound shape (disclosed). All other
+/ constructors and malformed shapes fall to other: reject -- the
+/ source's assert False, "Invalid simple script passed"
+/ (simple_script.py:106-107), carried as the dispatch miss.
+/ Battery: 21 original-shaped rows, 8 MATCH + 13 disclosed DIFFs
+/ (10 fail-closed + 3 wrong-accepts: relocation + 2 ledger-unreachable
+/ open-bound ticks). Claim: PARTIAL.
+
+imports:`PlutusV3;
+p:{[ctx]
+  / Datum-relocated Script variants (simple_script.py:5-51): the two
+  / rendered constructors keep the source's CONSTR_IDs.
+  Sig: Constr 0 [vkeyhash: ByteString];
+  After: Constr 5 [t: Integer];
+  s: Spending $ ctx`scriptInfo;
+  raw: s`datum;
+  inner: first[constrFields[raw]];
+  on[inner;
+     Sig: [require["Simple Script validation failed!";vkeyhash in ctx`tx`signatories];];
+     After: [require["Simple Script validation failed!";ctx`tx[`validity;`from]>=t];];
+     other: reject "unsupported simple script constructor"];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

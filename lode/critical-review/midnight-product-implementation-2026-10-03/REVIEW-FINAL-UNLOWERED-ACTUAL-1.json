@@ -1,0 +1,221 @@
+{
+  "format": "cabol-midnight-independent-evidence-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "reviewedUtc": "2026-10-04T09:24:58.990820+00:00",
+  "verdict": "ACCEPT",
+  "evidenceIntegrityVerdict": "ACCEPT",
+  "fullLegacyGuardVerdict": "ACCEPT",
+  "scope": "Actual completed full21 legacy source-producer and fresh-artifact retired-token guard at source130. This accepts only that source guard, not compiler trust, proof, installation, product composition, live operations or readiness.",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "forkTurns": "none",
+    "authorOfReviewedImplementationOrEvidence": false,
+    "nestedAgents": false,
+    "provenance": "Explicit review dispatch model and effort specified by controller."
+  },
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "controllerEvidenceCommit": "fe02b5576dcc219294ef93866b16e74d04a3f08e",
+  "sourceRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+  "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+  "laterSourceHeadObserved": "0658ea07d09765223710ef8566ba1141732f1408",
+  "instructionsRead": [
+    "Supplied global and project instructions; applicable root AGENTS.md. No CONTEXT.md found on the root-to-dossier path or in tracked inventory.",
+    "lode/STATE.md current Midnight product integration and historical S7 scope; lode/GAPS.md current Midnight findings; relevant lode/ROADMAP.md Midnight and property sections.",
+    "Exact execution grant and prior REVIEW-FINAL-AFFECTED-SOURCE-ACTUAL-1.json static guard review and claim boundaries."
+  ],
+  "independentProcessAbsence": {
+    "pid": 11968,
+    "pgid": 11968,
+    "probes": [
+      "os.kill(11968, 0)",
+      "os.killpg(11968, 0)"
+    ],
+    "results": "Both raised ProcessLookupError (ESRCH). These were the first review probes and preceded reading either preserved or external raw execution evidence.",
+    "beforeRawEvidenceRead": true,
+    "nonzeroSignalSent": false,
+    "transportSession": 51270,
+    "transportSessionTerminalExit": "Controller-reported 0; reviewer independently checked process absence and terminal qualification, not the tool session itself."
+  },
+  "grant": {
+    "path": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
+    "bytes": 6018,
+    "sha256": "babfad4a8894d4c5dcab94024547d587e1212e79f5708e7fdcb3c0b38d22adfc"
+  },
+  "driver": {
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-source-control/unlowered-driver.py",
+    "bytes": 4891,
+    "sha256": "bb9583b74eb1507e0fdae7429550af473960a436dda3657c65aea8fb88450697",
+    "delta": "Literal grant pathname only versus c0dd accepted lifecycle; commands unchanged existing all21 target."
+  },
+  "publicExternalEvidenceRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-composed-unlowered-first",
+  "preservedEvidence": {
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-all21-unlowered.stdout": {
+      "bytes": 1567,
+      "sha256": "b26a6509f858d26e5363cf153314175a6ce5e63384852e884d7ea1cf64dde560"
+    },
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-all21-unlowered.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-transport-qualification.json": {
+      "bytes": 4479,
+      "sha256": "ec82ea6801369d1e4333c764c92bc001fa637c4c2696b95d12402c023df581f8"
+    },
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-qualification.json": {
+      "bytes": 5046,
+      "sha256": "fe1f18d369e3cb386bc8f61b0e147486de39f0ef69e3e9468e113b8784ef7c69"
+    }
+  },
+  "actualRun": {
+    "name": "all21-unlowered",
+    "argv": [
+      "timeout",
+      "--kill-after=30s",
+      "900",
+      "make",
+      "--no-print-directory",
+      "-j1",
+      "test-midnight-unlowered-guard"
+    ],
+    "exitCode": 0,
+    "controllerFailure": null,
+    "seconds": 498.811813,
+    "ownedPid": 11968,
+    "ownedGroupAbsent": true,
+    "independentGroupAbsent": true,
+    "observedPythonMethodCounts": [],
+    "observedNodeCounts": {
+      "tests": [],
+      "pass": [],
+      "fail": [],
+      "cancelled": [],
+      "skipped": [],
+      "todo": []
+    },
+    "publicFiles": {
+      "all21-unlowered.stdout": {
+        "bytes": 1567,
+        "sha256": "b26a6509f858d26e5363cf153314175a6ce5e63384852e884d7ea1cf64dde560"
+      },
+      "all21-unlowered.stderr": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "checks": [
+    {
+      "check": "Grant, command and terminal record",
+      "result": "PASS",
+      "evidence": "Grant SHA-256 babfad4a8894d4c5dcab94024547d587e1212e79f5708e7fdcb3c0b38d22adfc equals transport and derived grantSha256. Exactly one all21-unlowered command appears, with argv exactly matching the grant: timeout --kill-after=30s 900 make --no-print-directory -j1 test-midnight-unlowered-guard. Controller bound remains940. Exit0, controllerFailure null, both recorded absence fields true, PID11968, elapsed498.811813s."
+    },
+    {
+      "check": "Exact public raw and preserved evidence",
+      "result": "PASS",
+      "evidence": "Both stdout/stderr copies and transport-qualification.json are byte-identical to the exact authorized external counterparts. All four preserved files were independently sized and SHA-256 hashed. The derived qualification equals the raw transport JSON after removing only controllerVerification. All26 publicPins declarations match between grant and both qualifications."
+    },
+    {
+      "check": "Source binding",
+      "result": "PASS",
+      "evidence": "All24 repository pins were independently SHA-256 verified against git show source130:path blobs. The two absolute Nix metadata pins were compared as declarations only; their terminal content verification remains explicitly attributed to the controller. The controller acceptance helper read by the driver also matches the granted source hash. No mutable build executable was inspected."
+    },
+    {
+      "check": "Owned and bounded driver",
+      "result": "PASS",
+      "evidence": "Exact authorized PUBLIC unlowered-driver.py is4891 bytes with SHA-256 bb9583b74eb1507e0fdae7429550af473960a436dda3657c65aea8fb88450697. Static review confirms source HEAD/tracked-clean/pin assertions before launch, five-minute load admission below40, restricted environment, exclusive no-follow output creation, start_new_session=True, command controller bound940, owned cleanup, and independent killpg(...,0) absence before output parsing. No driver or test was executed by this reviewer."
+    },
+    {
+      "check": "Full unchanged corpus accounting",
+      "result": "PASS",
+      "evidence": "source130 Git inventory and the unchanged collect_sources globs identify6 example files and15 golden files. All21 logged basenames match that exact ordered list, including intentional duplicate basenames across examples and goldens. No additional probe invocation appears; no tracked probes exist. No unknown untracked probe content was read. This counts21 source invocations, not21 distinct basenames."
+    },
+    {
+      "check": "Fresh artifacts, permitted nonzero exits and guard outcome",
+      "result": "PASS",
+      "evidence": "stdout records21 compile invocations, each exit1, followed by compiled21/emitted21 and GUARD RESULT: PASS (21 sources swept, no producers, no retired tokens). stderr is empty. Pinned guard uses a new mktemp root, numbered per-source output paths, requires a nonempty contract.midnight-ir.json for every source, sweeps fresh outputs for retired tokens, and fails if any producer/token/IR check increments failures. Exit1 is deliberately tolerated by this legacy artifact guard; it is not counted as successful product compilation."
+    },
+    {
+      "check": "Legacy route and retained fuel",
+      "result": "PASS",
+      "evidence": "Guard line66 invokes compile --midnight-summary-json. source130 src/cabol.ml:219-236 explicitly dispatches this flag to compile_midnight_legacy_command. src/midnight/midnight_ir.ml:2685 fixes max_perform_unroll=512; its static/dynamic loop call sites continue to use this bound. The guard and driver contain no reduced-fuel override. Makefile:418-421 retains the same build-dir compiler and unchanged guard."
+    },
+    {
+      "check": "Later source checkout change does not alter this guard",
+      "result": "PASS",
+      "evidence": "Read-only HEAD metadata identifies0658ea07d09765223710ef8566ba1141732f1408. Full git diff source130..0658 shows only dossier/status/work-order records and the separately approved two-line scripts/test/family/test_common_findlib_link.sh correction (remove ast_printer from interface inventory; use Ast_pp.show_contract). No production code, Make/package inputs, guard, corpus or fuel change occurs. This review remains bound to the actual source130 run; it does not qualify the separate installed-common execution."
+    }
+  ],
+  "corpus": {
+    "exampleCount": 6,
+    "goldenCount": 15,
+    "observedProbeInvocations": 0,
+    "sourceInvocations": 21,
+    "compileExitCodes": {
+      "1": 21
+    },
+    "guardReportedFreshIrArtifacts": 21,
+    "sources": [
+      "examples/midnight/privacy_bulletin_board.cabol",
+      "examples/midnight/r7_dyn_if_defer.cabol",
+      "examples/midnight/r7_dyn_until.cabol",
+      "examples/midnight/r7_dyn_varying.cabol",
+      "examples/midnight/r7_inspect_replacing.cabol",
+      "examples/midnight/r7_inspect_tally.cabol",
+      "test/golden/midnight/disclosed_scalar_ledger_write/disclosed_scalar_ledger_write.cabol",
+      "test/golden/midnight/field_public_return/field_public_return.cabol",
+      "test/golden/midnight/fu1_zero_churn/circuit.cabol",
+      "test/golden/midnight/ledger_group_leaf_read/ledger_group_leaf_read.cabol",
+      "test/golden/midnight/ledger_read_abi/ledger_read_abi.cabol",
+      "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+      "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+      "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol",
+      "test/golden/midnight/r7_dyn_if_defer/r7_dyn_if_defer.cabol",
+      "test/golden/midnight/r7_dyn_until/r7_dyn_until.cabol",
+      "test/golden/midnight/r7_dyn_varying/r7_dyn_varying.cabol",
+      "test/golden/midnight/r7_inspect_replacing/r7_inspect_replacing.cabol",
+      "test/golden/midnight/r7_inspect_tally/r7_inspect_tally.cabol",
+      "test/golden/midnight/scalar_public_return/scalar_public_return.cabol",
+      "test/golden/midnight/vector_boundary/vector_boundary.cabol"
+    ]
+  },
+  "temporaryArtifactBoundary": {
+    "physicallyInspectedAfterRun": false,
+    "perSourceCompilerDiagnosticsAvailable": false,
+    "cleanup": "Pinned guard line45 removes its entire temporary workdir on EXIT. Compiler logs and emitted artifacts were deliberately deleted by this unchanged cleanup.",
+    "acceptedEvidence": "Fresh-IR and retired-token results are the preserved guard observations supported by the inspected guard source, not a later independent physical inspection. Detailed per-source failure causes cannot be reconstructed from the retained stdout; this review does not claim them."
+  },
+  "findings": [],
+  "relationshipToEarlierEvidence": "Closes only the unattempted all21 guard item F2 in REVIEW-FINAL-AFFECTED-SOURCE-ACTUAL-1.json with this separately released terminal execution. Earlier failed or incomplete attempts remain unchanged historical evidence. No installed-consumer gate or final programme completion is accepted here.",
+  "validation": {
+    "commands": [
+      "python3 static-only heredocs: initial os.kill(11968,0)/os.killpg(11968,0); exact-path SHA-256 and byte comparisons; JSON equality and argv assertions; ordered corpus/log comparison.",
+      "git show 130c839348d8bff1dd97a79fced30b4c258b095f:<each of24 granted repository paths>",
+      "git ls-tree -r --name-only 130c839348d8bff1dd97a79fced30b4c258b095f",
+      "git grep -n for max_perform_unroll and legacy CLI dispatch in source130",
+      "git diff 130c839348d8bff1dd97a79fced30b4c258b095f 0658ea07d09765223710ef8566ba1141732f1408 -- src scripts test examples Makefile dune-project cabol.opam flake.nix flake.lock",
+      "git diff --name-status 130c839348d8bff1dd97a79fced30b4c258b095f 0658ea07d09765223710ef8566ba1141732f1408",
+      "git rev-parse HEAD in final-composition checkout; git rev-parse fe02b5576 in controller; git status --short --untracked-files=no in controller"
+    ],
+    "outcomes": "All integrity, source-pin, argv, corpus-count and process-absence assertions passed. An initial diff using the message shorthand ff065 returned bad revision; reading the exact source HEAD supplied0658ea07d, and the corrected full-hash diff passed. No build or test was run; this is a review of completed evidence."
+  },
+  "restrictions": {
+    "buildsOrTestsRun": false,
+    "nixNetworkOrDockerInvoked": false,
+    "nixStoreContentRead": false,
+    "privateCacheOrUnknownUntrackedDataRead": false,
+    "mutableBuildBinaryRead": false,
+    "activeCommonSession90921Group65655ReadOrSignalled": false,
+    "onlyWrittenPath": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-UNLOWERED-ACTUAL-1.json",
+    "gitWriteScope": "Controller explicitly released its Git slot for an exact-path commit of this report only. No push."
+  },
+  "limits": [
+    "Guard scope is legacy artifact producer/token checking, including source inventory exclusion of lowerer_shape_inventory.ml and retained SITE-1 draft producer with its emitted token prohibited. It is not a new generic producer completeness proof.",
+    "The all26 terminal-pin verification and tracked-clean assertion in controllerVerification are controller observations. Reviewer independently verified24 source Git pins and compared the two absolute metadata declarations without reading Nix outputs.",
+    "Compiler byte identity is not independently rehashed here. No mutable executable or live-job output was read.",
+    "Elapsed498.811813s is an observed completion duration under the retained bound, not a comparative performance qualification.",
+    "No compiler trust gate, native/install, checked product bundle, real proof, live devnet/preprod, wallet readiness, platform readiness or final integration claim is established by this report."
+  ]
+}

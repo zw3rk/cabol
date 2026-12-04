@@ -1,0 +1,13 @@
+(include_subdirs unqualified)
+
+(library
+ (name host_evidence)
+ (modules wire identity trusted_inputs pattern_bindings syntax_index generate source_coverage source_bindings)
+ (libraries compiler-libs.common yojson digestif unix)
+ (flags (:standard -w @A -warn-error -A+8+11)))
+
+(executable
+ (name host_evidence_main)
+ (modules host_evidence_main)
+ (libraries host_evidence compiler-libs.common yojson digestif unix)
+ (flags (:standard -w @A -warn-error -A+8+11)))

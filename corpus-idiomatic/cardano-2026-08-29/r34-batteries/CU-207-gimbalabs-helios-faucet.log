@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-207-gimbalabs-helios-faucet.log
+unit: CU-207-gimbalabs-helios-faucet  corpus-row: CC-0207
+oracle: {"blob_sha": "07b2cbf8241b915e33f630b7ac444c6ff18101e4", "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd", "note": "spending Withdraw over SPV1-SPV4 + shape checks (faucet.hl:24-57); every check needs output traversal keyed by validator hash/sender key, per-asset-class value reads, inline-datum inspection; PARTIAL subset: rejection only (fail-closed 0b, KRD-17(b)); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-207-gimbalabs-helios-faucet.prefail.karda", "path": "contracts/faucet.hl", "repo": "gimbalabs/ppbl-2024-helios-examples", "sha256": "aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 110, column 5-line 110, column 31: unknown function `FaucetWithdrawalPaysAmount`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 110, column 5-line 110, column 31: unknown function `FaucetWithdrawalPaysAmount`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

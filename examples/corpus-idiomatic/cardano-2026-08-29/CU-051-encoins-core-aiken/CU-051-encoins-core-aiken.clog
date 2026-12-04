@@ -1,0 +1,155 @@
+% unit-id: CU-051-encoins-core-aiken
+% corpus-row: CC-0051
+% source-repo: encryptedcoins/encoins-core-aiken
+% source-commit: 76f05275cf4bf9aae78916ce74a4f9826acabe0a
+% source-path: validators/encoins.ak
+% source-sha256: a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0051-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% CU-051 - ENCOINS core (encryptedcoins/encoins-core-aiken,
+% validators/encoins.ak) as one CardaLog Horn program under the locked
+% surface. The source file carries two validators. (1) The ENCOINS minting
+% policy encoinsPolicyCheck (lines 65-165), applied at deployment with
+% par: EncoinsPolicyParams = (beacon: Value, verifierPKH: ByteArray)
+% (lines 21-22), runs under `expect Mint(encoinsSymb) = context.purpose`
+% (line 73; encoinsSymb is the policy's own symbol, bound from the
+% purpose) over the four-slot redeemer EncoinsRedeemerOnChain = (TxParams,
+% EncoinsInputOnChain, ProofHash, ProofSignature) (lines 24-38) with
+% TxParams = (ledgerAddr, changeAddr, feesWithSign) (lines 24-26) and
+% EncoinsInputOnChain = (v, inputs), inputs a list of (ByteArray, Int)
+% deposits (lines 28-29). Its conditions, conjoined at line 164: cond0
+% the minted token list under the policy's own symbol equals the
+% redeemer's declared deposit list and no other policy mints (lines
+% 84-85); cond1 an offline verifier's ed25519 signature over
+% sha2_256(serialise_data((params, input, proofHash))) verifies (lines
+% 40-43, 88; fees = abs(feesWithSign), line 76); cond2 some reference
+% input at ledgerAddr holds at least the beacon value (lines 91-100);
+% cond3 Wallet mode - values produced at the ledger address (outputs
+% there with InlineDatum(Void), lines 117-124) equal the values spent
+% from it (inputs there retaining at least minAdaTxOutInLedger = 4000000
+% beyond the minimum, lines 16, 103-115) plus the redeemer lovelace
+% v * 1000000 (lines 77, 127); cond4 Ledger mode - the same balance plus
+% the minted value plus per-deposit deposits * 4000000 (lines 79-80,
+% 130); cond5 the produced ledger values keep the first at >=
+% minMaxAdaTxOutInLedger = 1000000000 lovelace and <= 2 assets and every
+% later one at exactly 4000000 lovelace and exactly 2 assets (lines
+% 18, 45-63, 132); cond6 the protocol skim val + fees + (Ledger mode ?
+% deposits : 0) has nonnegative lovelace or is covered by an output to
+% changeAddr (lines 134-151); cond7 every minted or burnt quantity has
+% abs == 1 (lines 154-161). (2) The Ledger spending validator
+% ledgerValidatorCheck (lines 172-184), applied with
+% EncoinsLedgerValidatorParams { policyId } (lines 168-170), ignores its
+% Void datum and redeemer and accepts exactly when the transaction's
+% redeemers include one for the Mint purpose under that policy id
+% (has_key, lines 178-182). The helper module
+% encoins_core_aiken/value_extra (isNonnegativeValue, line 14) is outside
+% the pinned source path; it tests value non-negativity after merge/
+% negate/add and is covered where its checks are recorded as gaps below.
+%
+% Locked-surface expressibility (CLG-15): not one conjunct of either
+% validator body survives. The tx mint field, the tx redeemers list and
+% reference inputs have no attested relation; input values, output values
+% at script addresses, Value merge/negate/flatten and lovelace_of have no
+% relation (the pre-lock tx_output/2 enumeration reaches only lovelace
+% amounts of outputs sent to a payment-KEY credential - the ledger
+% address is the script's own script-credential address, and no ENCOINS
+% condition is a lovelace-to-key output check); ed25519 verification,
+% sha2_256 over serialised data, bytestring/list shaping (tail_list,
+% flatten) and integer multiplication/abs are unattested (only the
+% pre-lock sha256_eq/2 preimage form exists - a different shape, the
+% CU-047 disposition); and every amount (v, feesWithSign, the deposit
+% list) rides in the redeemer payload, which no head can bind
+% (redeemer-pattern heads unattested, CLG-09/CLG-15). The minting purpose
+% itself has no head constructor (a would-be minting_script/1 - the
+% CU-201/CU-005/CU-084 recorded gap), so even that policy's boundary
+% cannot be narrowed. The source states no validity-interval constraint
+% and none is added.
+%
+% Posture (CLG-17 ladder): with every body conjunct inexpressible and
+% acceptance authorizing unverified mints/burns and ledger-UTxO spends,
+% both legs take rung (b) fail-closed (the pinned default direction,
+% pilot S-2 "fail-closed where none does"; the CU-047 Buy / CU-017
+% RecipientDeposit / CU-048 Sell-Buy posture). The exported entry is the
+% spending validator's boundary, the expressible half of the file: the
+% spending_script head with the ignored Void datum and redeemer as named
+% schema-checked ignores (CLG-04/CLG-05, LD-D1). Its sole body conjunct
+% is named as the declared relation ledger_mint_redeemer_present/1,
+% which intentionally has NO clauses: its defining condition
+% has_key(info.redeemers, Mint(policyId)) (lines 178-182) has no locked
+% spelling (the head exposes only THIS script's redeemer and
+% tx_redeemer_constr/1 yields this script's own tag, not a
+% transaction-level purpose - the CU-084 recorded gap), so the goal fails
+% for every TxInfo and no context satisfies the entry: no solution
+% rejects (LD-D1). A declared relation with no clauses is ordinary Prolog
+% failure; no new syntax is introduced. The minting policy keeps no
+% clause at all: a spending_script head would swap its purpose and invert
+% the gate (forbidden, CU-201), and a bare _ScriptInfo head alone would
+% accept every purpose unconditionally - so that leg is carried by this
+% header, the CU-084/CU-005 minting-leg disposition.
+%
+% Net acceptance relation against the source (CLG-17): strictly STRONGER
+% than the source. The entry accepts nothing; the source conditionally
+% accepts verifier-signed, correctly balanced ENCOINS operations and
+% their paired ledger spends. No transaction is accepted here that the
+% source would reject.
+%
+% Validator parameters (CLG-19.3): beacon: Value and verifierPKH:
+% ByteArray (an ed25519 verification key, not a 28-byte PKH, so pkh/1
+% cannot carry it) and policyId: PolicyId have no locked-surface
+% parameter form; their only policy uses live inside the gapped
+% conditions, so they are recorded here - not relocated to a datum, not
+% instantiated, with no deployment facts and no value or policy literals
+% fabricated (the CU-048 protocol_key/royalty_token, CU-149 no-call-site
+% convention).
+%
+% Skeleton notes (CLG-02): no datum module is imported - the spending
+% validator's datum is the empty type Void and the source ignores it (the
+% CU-084 datum-agnostic convention); no traversal_bound is declared
+% because no clause enumerates signatories and unused bounds are located
+% errors (LD-D2, CLG-13). The local helper carries the LD-D3 Prolog-shaped
+% directive forms (CLG-12: authority-sanctioned supplemental, not
+% fixture-attested). Locked-form artifact: accepted-pending-route per A6
+% (the locked fixture itself fails today's check route; HARNESS.md
+% baseline 2026-09-22); per the work order this lane ran no builds,
+% parsers, or compilers - the controller verifies.
+
+:- module(cu051_encoins_core_aiken, [encoins_ledger_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(encoins_ledger_spend/1).
+
+% The ledger spend's single body conjunct - the co-run ENCOINS mint
+% redeemer (source lines 178-182) - has no locked-surface spelling. The
+% relation is declared (LD-D3: consumes the transaction, in and semidet,
+% the required_signer shape) and defined by NO clauses, so the goal fails
+% for every TxInfo and the entry rejects every context: the CLG-17(b)
+% fail-closed posture with the missing condition carried by name.
+:- predicate(ledger_mint_redeemer_present/1).
+:- argument(ledger_mint_redeemer_present/1, 1, tx_info, in).
+:- determinism(ledger_mint_redeemer_present/1, semidet).
+
+% The head exposes the complete outer V3 path of the source's Ledger
+% spending validator: the spent output reference, the ignored Void
+% redeemer, and the ignored Void datum are named schema-checked ignores -
+% each position is validated completely by its enclosing schema (LD-D1,
+% CLG-04, CLG-05); a non-Spending purpose fails the head match, ordinary
+% clause failure being the rejection path (CLG-03, LD-D1). The minting
+% policy (validator 1) has no clause here; see the header.
+encoins_ledger_spend(
+    script_context(TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef, _Datum))
+) :-
+    ledger_mint_redeemer_present(TxInfo).
+
+% LANE 94 r29 SHARD-2 REWRITE: fail-closed stubs (CLG-17 rung b) for helper
+% relations with no locked-surface spelling, mirroring the compiling
+% CU-125 precedent (claim_increment/2 :- 1 = 0). Each stubbed leg rejects;
+% legs with an expressible core keep their verdicts (see battery header).
+ledger_mint_redeemer_present(_) :- 1 = 0.

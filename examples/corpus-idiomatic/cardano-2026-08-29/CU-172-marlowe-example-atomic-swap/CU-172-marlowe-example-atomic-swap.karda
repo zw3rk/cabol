@@ -1,0 +1,216 @@
+/ unit-id: CU-172-marlowe-example-atomic-swap
+/ corpus-row: CC-0172
+/ source-repo: marlowe-lang/marlowe-cardano
+/ source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+/ source-path: marlowe-cli/test/inline/role-based/cli/swap-of-ada-for-ada.yaml
+/ source-sha256: 01153ef6a1215633de66b4bc5c4b7d87e4ad8261e759afb805e9d2fb6382095b
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w6-cu-172-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): input dispatch, contradicting time fences and role-token authorization are inexpressible on the locked surface, so the pre-gap form rejected every source-shaped input including the exact opening deposit the source accepts (value-proven: r34 battery CU-172-marlowe-example-atomic-swap.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no input dispatch, no upper-bound view), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-172-marlowe-example-atomic-swap.prefail (gap proof vs
+/ the pre-gap form) and CU-172-marlowe-example-atomic-swap.json (refusal, CLAIM-VERIFIED).
+
+/ Marlowe example atomic swap (marlowe-cli inline role-based test
+/ scenario, testName "Swap of ADA for ADA", yaml:1), translated onto the
+/ locked Karda surface. The row is a driver script of off-chain CLI
+/ operations - wallet creation (Ada provider 50 ADA yaml:7-11, Other
+/ provider 40 ADA yaml:15-19), the role-token mint (issuer Ada provider,
+/ one token each to the Other provider and the Ada provider,
+/ yaml:21-27), Initialize with the inline contract source (yaml:31-89),
+/ then AutoRun/Prepare/CheckBalance/Withdraw steps (yaml:91-185) - plus
+/ the one on-chain subject: the Marlowe atomic-swap contract AST
+/ embedded in Initialize (yaml:35-89) and applied by the pinned Marlowe
+/ core semantics (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs).
+/ The Ada provider deposits the 30 ADA swap leg (30000000 lovelace =
+/ multiply 1000000 x times 30, yaml:40-42; the ada token is spelled as
+/ the empty currency symbol and empty token name, yaml:43-45, 56-58,
+/ 65-67, 77-79; Token CurrencySymbol TokenName, Types.hs:170), the
+/ Other provider deposits the 25 ADA counter-leg (25000000 lovelace,
+/ yaml:53-55), the settlement then pays the 30 ADA from the Ada
+/ provider's account to the Other provider's role (yaml:62-72) and the
+/ 25 ADA from the Other provider's account to the Ada provider's role
+/ (yaml:74-84) before closing (yaml:85), and both whens close on their
+/ timeouts (yaml:86-89). Each deposit goes into the depositor's own
+/ role account (into_account role_token ..., yaml:46-47, 59-60). Every
+/ party is a role token, not a payment key (party role_token ...,
+/ yaml:38-39, 51-52, 70-72, 82-84; Party = Address | Role TokenName,
+/ Types.hs:122-126).
+
+/ The pinned repo copy carries the applied semantics. The spent datum
+/ is MarloweData, "a content of a contract's /Datum/" (Semantics.hs:
+/ 420-425) - a single-constructor record of marloweParams, marloweState
+/ and marloweContract (ToData tag 0, Semantics.hs:1039) - so the
+/ contract AST itself travels in the datum and the swap's amounts,
+/ roles and timeouts are datum configuration in the source deployment.
+/ The interpreter applies one input to the current When: a deposit
+/ case matches only on exact account, party, token and amount equality
+/ (applyAction, Semantics.hs:683-694), the first matching case wins
+/ (applyCases, Semantics.hs:720-733), and only a When accepts inputs
+/ at all (Semantics.hs:737-738, ApplyNoMatchError otherwise). The When
+/ reduces on time: a case is choosable only while the tx interval
+/ certainly ends before the timeout (endTime < timeout,
+/ Semantics.hs:623), the timeout continuation applies once the
+/ interval certainly starts at/after the timeout (timeout <= startTime,
+/ Semantics.hs:627), and an interval straddling the timeout is the
+/ ambiguity error (Semantics.hs:629-630). Deposits by Role r are
+/ authorized by role-token presence: the required roles are collected
+/ from the inputs (inputsRequiredRoles, Safety/Transaction.hs:241-246)
+/ and the transaction must carry those tokens of the roles currency
+/ (Safety/Transaction.hs:167-170). Payments to Party (Role r) become
+/ role-payout outputs that the scenario's Withdraw steps redeem
+/ (Safety/Transaction.hs:147-153; yaml:165, 177), and a Close refunds
+/ the remaining accounts to their parties (refundOne,
+/ Semantics.hs:527-539, applied by the Close branch at
+/ Semantics.hs:594).
+
+/ Source arms. The Ada provider deposit (outer When case, yaml:37-47):
+/ an IDeposit of 30000000 ada by Role "Ada provider" into the Ada
+/ provider role account, choosable only before timeout 1929587625000
+/ (yaml:88), then the inner when (yaml:48-87). The Other provider
+/ deposit (inner When case, yaml:50-60): an IDeposit of 25000000 ada
+/ by Role "Other provider" into the Other provider role account,
+/ choosable only before timeout 1961123625000 (yaml:86), then the
+/ settlement (yaml:61-85): the pay of 30000000 ada from the Ada
+/ provider account to Party (Role "Other provider") (yaml:62-72), the
+/ pay of 25000000 ada from the Other provider account to Party (Role
+/ "Ada provider") (yaml:74-84), and Close (yaml:85). Timeout closes:
+/ the inner When closes at/after 1961123625000 (yaml:86-87), the outer
+/ one at/after 1929587625000 (yaml:88-89), refunding any remaining
+/ accounts.
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just decode
+/ of the spent datum - the Marlowe untyped wrapper, the State and
+/ Contract Data decoding, and the input-application pipeline
+/ (reduceContractUntilQuiescent, Semantics.hs:657-658) are boundary
+/ machinery the combinator replaces. The source's datum is required
+/ content of the script output (Semantics.hs:420), so the required-Just
+/ decode adds no requirement the source does not make. No redeemer
+/ reaches the locked policy (KRD-15(4); the
+/ CU-135/CU-138/CU-142/CU-145/CU-169/CU-170 same-family precedent) -
+/ the IDeposit/IChoice/INotify input dispatch (Types.hs:337-340, ToData
+/ tags Types.hs:1118) has no carrier here, so one body serves all
+/ arms, and a redeemer-blind policy is sound only if it holds for
+/ every input the transaction could carry (the CU-138 soundness rule).
+
+/ Inexpressible legs, recorded not silenced. The time fences contradict
+/ across arms: the two deposit arms are choosable only while the whole
+/ interval certainly ends before their timeouts (upper-bound fences,
+/ Semantics.hs:623), while the close arms apply only once the interval
+/ certainly starts at/after them (inclusive lower-bound fences,
+/ Semantics.hs:627 - the KRD-16 inclusive >= reading if spelled), and
+/ an interval straddling a timeout is the ambiguity error
+/ (Semantics.hs:629-630). Whichever fence the policy enforced, an
+/ adversary attaching the other input gets a spend the source refuses -
+/ a deposit after its timeout, or a close before it (the CU-135/CU-145
+/ contradicting-fences pattern). The deposit fences are additionally
+/ upper-bound fences, and only the effective lower bound
+/ tx[`validity;`from] is a documented checked view (KRD-15(5),
+/ KRD-15(6)). Both timeouts sit inside the datum's contract AST
+/ (yaml:86, 88; the marloweContract field) - datum-carried in the
+/ source, with no policy carrier here. Role authorization reads the
+/ transaction's value and mint (Safety/Transaction.hs:167-170,
+/ 241-246) - unsanctioned traversal (KRD-15(5), KRD-15(6)). The
+/ deposits' exact-match equality, account updates, the two cross-
+/ account swap payments, role-payout outputs and continuation re-lock
+/ (Semantics.hs:683-694; Safety/Transaction.hs:147-153) and the
+/ settlement's dependency on both deposits having happened - the state
+/ threading across the two whens - are interpreter machinery over the
+/ datum AST and the outputs, also unsanctioned. The source states no
+/ signature anywhere - parties are role tokens (Types.hs:122-126), not
+/ payment keys - so no signer leg exists to state and no expressible
+/ guard is sound redeemer-blind (the CU-135 no-signature finding; no
+/ CU-212-style partial body exists; relocating the role names into
+/ signature-bearing datum fields would replace the role-token
+/ possession test itself - a policy change, not a spelling, and not
+/ taken). Posture (KRD-17(b)): fail closed.
+
+/ Net acceptance relation against the source: strictly stronger - this
+/ artifact rejects every transaction; it accepts nothing the source
+/ accepts and nothing it rejects.
+
+/ Datum module: MarloweDataV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named
+/ for the source's own datum type) declares MarloweData as constrType
+/ tag 0 - the source's own ToData tag (Semantics.hs:1039) - with the
+/ fields marloweParams, marloweState, marloweContract in the source
+/ field order (Semantics.hs:422-424). The source datum is itself a
+/ single-constructor record, so the mirror is faithful in shape
+/ (unlike the CU-135/CU-145 sum dispositions). marloweParams carries
+/ the roles-currency CurrencySymbol (a 28-byte currency symbol, an
+/ identity with no sanctioned constant-literal spelling, KRD-12,
+/ KRD-15(1)); marloweState mirrors the State record of accounts,
+/ choices, boundValues and minTime (Types.hs:311-315); marloweContract
+/ mirrors the Contract AST of Close, Pay, If, When, Let and Assert
+/ (Types.hs:298-304). None of the three field types has an attested
+/ locked spelling (only PubKeyHash and POSIXTime are attested, the
+/ CU-145 note); the field types are the product datum library's
+/ implementation contract, and the gaps are recorded. The policy reads
+/ no datum field.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ In the source deployment the Marlowe spending validator is
+/ parameterized by the roles currency (MarloweParams, Semantics.hs:430)
+/ - a CurrencySymbol identity literal with no locked construct. The
+/ datum mirror already carries the same record as its marloweParams
+/ field (Semantics.hs:422), exactly as the source's datum does, so
+/ nothing is relocated; the validator-parameter application itself has
+/ no locked spelling and buys no enforceable check (every role-token
+/ leg is unverifiable here regardless), so it is a recorded gap - not
+/ relocated and not left an unresolved symbol.
+
+/ The scenario's driver operations have no on-chain representation on
+/ this surface: wallet creation and the balance assertions are CLI
+/ host steps (yaml:7-19, 95-99, 130-134, 157-161, 169-173, 181-185);
+/ the role-token mint is a minting purpose and no minting combinator
+/ exists on the locked surface (KRD-15(2); the CU-084/CU-201 posture);
+/ the Prepare inputs and AutoRuns are off-chain transaction builders
+/ (yaml:91, 111-124, 126, 138-151, 153); and the Withdraw steps redeem
+/ Marlowe's separate role-payout validator, generic machinery outside
+/ the row's policy (yaml:165, 177). The locked surface expresses
+/ on-chain validators only, so the row's on-chain subset - the
+/ atomic-swap contract - is what is translated, in the
+/ CU-138/CU-142/CU-145/CU-169/CU-170 sense.
+
+imports:`PlutusV3`MarloweDataV1;
+
+/ Pure business logic receives checked TxInfo and MarloweData values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+atomicSwapLogic:{[tx;datum]
+  / Ada provider deposit - 30000000 ada by Role "Ada provider" into
+  / the Ada provider role account, before timeout 1929587625000. Other
+  / provider deposit - 25000000 ada by Role "Other provider" into the
+  / Other provider role account, before timeout 1961123625000. The
+  / settlement pays 30000000 ada from the Ada provider account to
+  / Role "Other provider" and 25000000 ada from the Other provider
+  / account to Role "Ada provider", then closes; the timeout closes
+  / refund the remaining accounts. Input dispatch, the contradicting
+  / time fences, the upper-bound view, role-token presence, the state
+  / threading across the two whens, and the interpreter's equality,
+  / payout and re-lock machinery are all outside the sanctioned
+  / surface - fail closed.
+  require["the opening swap deposit matches the contract exactly (recorded gap: no input dispatch)";
+    SwapDepositMatchesExactly[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  MarloweDataV1.MarloweData;
+  atomicSwapLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

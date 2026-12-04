@@ -1,0 +1,29 @@
+# SHA256SUMS — W2 round-1 senior review, cell CU-008-cardano-foundation-template-bet-scalus x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; dispatch date 2026-09-22 (session ran 2026-09-26 host time)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 908fdbacc72c54f25a4438a6d71754546eabaf98
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl is pinned as READ ONLY (audited for header<->ledger consistency per ABA-24(2) and the W1-r1/W2-r1 precedent); integration may rewrite it after this review (expected drift).
+#
+# --- artifact under review (verdict REVISE; corrections are comment-line-only on lines 10-11, so a corrected re-gate will change this hash) ---
+f98330ab0bb737101423f784cf93b4ef6bdaf771b2255f41a3a201c7f6cc0733  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md) ---
+1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/bet/fullstack/scalus/BettingValidator.scala
+# --- pinned Scalus library files cited for boundary grounding (READ ONLY; never executed) ---
+1ed25168a00144de8307c0aea573cf0078036be3f050e338d573491198c40db2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala
+4a55e6c746833adcb03f9df57bbd17911be3fae66c1d7f84e50189f84c8a7726  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v3/Contexts.scala
+# --- unit companions as reviewed ---
+8980672abeb9841547ea5b79a0cb703bd6fa997fcd00d3122d87fd45b9e06c4b  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/SOURCE.md
+d77b933446b0afda96403125e7f17a6b0af72efa2e9f0758a0fec1649de7651f  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/LIMITATIONS.md
+54d9c93e0b32f60501631f23eee6f3cf13fe14009361901931bb373cde52ba63  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited (CU-007 same-template sibling, W2-r1 reviewed; CU-041 IF/ELSE-OR pattern, t17-r3 ACCEPT) ---
+88d745d80007087cc9272a184d213660f5d04eb295b3aadac7b75c0e1858366c  examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.abas
+94d4293608e1901a9ee3e307e90f0eca1a88f749ffa6e590f7505ce5d3b9de03  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.abas
+# --- campaign ledger as read (READ ONLY) ---
+e4607637cc8852781a7d4c8aa258a78e29d6bad5fbb494fe57d56358bfdb953e  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+# --- this dossier ---
+5d1ef034c685cca40dc0cdb8f0148b10db9296f9de2e1ef09a464c4ae92ff936  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-008-cardano-foundation-template-bet-scalus-adabasic/REVIEW.md

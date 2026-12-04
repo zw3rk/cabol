@@ -1,0 +1,65 @@
+% unit-id: CU-029-cardano-foundation-template-simple-trans
+% corpus-row: CC-0029
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: simple-transfer/onchain/aiken/validators/simple-transfer.ak
+% source-sha256: 63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cu-029-cardalog
+% reviewer: queued
+%
+% CU-029 simple transfer (Cardano Foundation Aiken template, spend
+% validator) as one CardaLog Horn program. Source policy (source lines
+% 5-12): minimal "send funds, only X can spend" — the spending purpose
+% succeeds iff the receiver's VerificationKeyHash is among the
+% transaction's extra signatories, key_signed(self.extra_signatories,
+% receiver); no datum, no time-locks.
+%
+% The receiver is a validator parameter baked into the script hash, and
+% no literal for it exists anywhere in the source (the template's
+% offchain code resolves it from a wallet at runtime), so the pkh/1
+% fact below is a 56-zero instantiation placeholder, not a value taken
+% from the source; each real deployment instantiates a distinct program
+% (LD-D4 typed constant, CLG-10).
+%
+% The source ignores the datum entirely (spend's _datum_opt is an
+% Option<Data>), so the datum slot of spending_script/2 is a named
+% ignored variable that matches a present or absent datum alike; the
+% schema still checks that position, the same mechanism as the
+% fixture's _TxOutRef (LD-D1, CLG-05). The redeemer and output
+% reference are likewise named ignores. No validity relation is used:
+% the source has no time-lock. No datum module is imported: the source
+% defines no datum schema.
+%
+% The head exposes the complete outer V3 path used by this validator.
+% key_signed over extra signatories is the imported tx_signer/2
+% membership relation (CLG-06); the receiver flows from the parameter
+% fact into it, the LD-D4 allow/2 shape.
+
+:- module(cu029_cardano_foundation_template_simple_trans, [simple_transfer/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(simple_transfer/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Validator parameter receiver: VerificationKeyHash. Instantiation
+% placeholder, not a source literal — see header note.
+:- predicate(receiver/1).
+:- argument(receiver/1, 1, payment_key_hash, out).
+:- determinism(receiver/1, semidet).
+
+receiver(
+    pkh('00000000000000000000000000000000000000000000000000000000')
+).
+
+simple_transfer(
+    script_context(TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef, _DatumOpt))
+) :-
+    receiver(Receiver),
+    tx_signer(TxInfo, Receiver).

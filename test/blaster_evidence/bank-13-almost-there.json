@@ -1,0 +1,12 @@
+{
+  "id": "bank-13-almost-there",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_13_almost_there_cheque_id_defect.cabol",
+  "cabolHash": "d664bc882e9b07f4aeb7639c4e0b1e5b1e4b1a536edc48a3c04f8f990bc50670",
+  "wallClockSeconds": 2715.0,
+  "logDigest": "94d754b68155a84b2941281c950e08ff2f1f9fc12ef9f950599c123a638829a9",
+  "digest": "94d754b68155a84b2941281c950e08ff2f1f9fc12ef9f950599c123a638829a9",
+  "recordedAt": "2026-07-30T12:46:21Z",
+  "note": "3600s lake cap; product Valid after long Theorems SMT 2026-07-30",
+  "formalMethodsOnly": true
+}

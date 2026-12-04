@@ -1,0 +1,4 @@
+% W9-003 vault Stage S3 residual SC cancel path.
+% Custodian tx_signed_by; stamp [RESIDUAL-SC]
+tx_signed_by(cust).
+:- residual_sc.

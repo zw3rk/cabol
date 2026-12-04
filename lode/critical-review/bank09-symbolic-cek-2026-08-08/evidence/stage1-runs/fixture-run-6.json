@@ -1,0 +1,35 @@
+{
+  "command": [
+    "sh",
+    "-c",
+    "\"/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean\" CabolBlaster/Wave10/Stage1A/SyntheticBaseline.lean -o .lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/SyntheticBaseline.olean && \"/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean\" CabolBlaster/Wave10/Stage1A/NegativeFixtures.lean -o .lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/NegativeFixtures.olean && \"/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean\" CabolBlaster/Wave10/Stage1A/PositiveAndNegatives.lean -o .lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/PositiveAndNegatives.olean"
+  ],
+  "command_text": "sh -c \"\\\"/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean\\\" CabolBlaster/Wave10/Stage1A/SyntheticBaseline.lean -o .lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/SyntheticBaseline.olean && \\\"/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean\\\" CabolBlaster/Wave10/Stage1A/NegativeFixtures.lean -o .lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/NegativeFixtures.olean && \\\"/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean\\\" CabolBlaster/Wave10/Stage1A/PositiveAndNegatives.lean -o .lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/PositiveAndNegatives.olean\"",
+  "crossing_rss_bytes": null,
+  "elapsed_seconds": 1.4625228331424296,
+  "escaped_pids": [],
+  "max_live_processes": 2,
+  "max_rss_bytes": 923189248,
+  "outcome": "command_failure",
+  "peak_members": [
+    {
+      "command": "bash",
+      "pid": 20097,
+      "rss_bytes": 7061504
+    },
+    {
+      "command": "lean",
+      "pid": 20127,
+      "rss_bytes": 908951552
+    }
+  ],
+  "peak_pids": [
+    20097,
+    20098,
+    20127
+  ],
+  "root_pid": 20097,
+  "rss_bytes": 1073741824,
+  "status": 1,
+  "wall_seconds": 180.0
+}

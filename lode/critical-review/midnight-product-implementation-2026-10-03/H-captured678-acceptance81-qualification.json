@@ -1,0 +1,20 @@
+{
+  "format": "cabol-midnight-full-acceptance-qualification",
+  "version": 1,
+  "status": "pass",
+  "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+  "terminalExecSession": 9744,
+  "exitCode": 0,
+  "methods": 81,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "elapsedSeconds": 140.321,
+  "startFiveMinuteLoad": 36.34033203125,
+  "boundSeconds": 180,
+  "killGraceSeconds": 5,
+  "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -s test/midnight_product/acceptance -p test_*.py -v",
+  "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-acceptance81-first-pass.log",
+  "sha256": "65173e122bd139515f2c7c25727a362c8e6cbdc75cb5a14510b306f6e29eee22",
+  "scope": "Complete mock subprocess orchestration,publication,PID/signal/deadline cleanup,SDK/compat result validation and Make transport suite. Zero actual SDK/chain qualification is inferred from its marked mocks. Real installed/proof/devnet gates are separate records."
+}

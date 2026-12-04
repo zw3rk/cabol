@@ -1,0 +1,96 @@
+(** OpShin micropayments channel (examples/smart_contracts/micropayments.py)
+    under the locked PasCard surface, spending purpose. PARTIAL:
+    TearDown arm (micropayments.py:85-107) near-exact (13 of 16 rows
+    agree: acc-teardown-distinct-alice-signed,
+    acc-teardown-bob-signed-split-outputs,
+    acc-teardown-samekey-bob-zero,
+    acc-teardown-alice-output-with-token, rej-teardown-bob-underpaid,
+    rej-teardown-neither-signed, rej-teardown-samekey-bob-positive,
+    rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field,
+    rej-datum-wrong-arity, rej-mint-purpose-twin, rej-teardown-datum-nonce-bytes,
+    rej-teardown-datum-nonce-bytes-neginf;
+    FAILCLOSED-teardown-negative-bob-balance and
+    FAILCLOSED-teardown-script-cred-output fail closed) with the source's
+    if/elif per-key crediting: alice != bob -> both payout floors,
+    alice = bob -> every output credits alice and bob receives 0, so
+    balance_bob <= 0 is required — spelled `if D.alice = D.bob then
+    ... else ...` (bytes equality is on the surface; the retired r27
+    claim that key inequality has no surface form was false). The
+    either-party authorization (alice OR bob, :87-90) is the `or`
+    disjunction the retired form claimed inexpressible — likewise
+    false. The Micropayments arm (micropayments.py:85-133: ed25519
+    over str(amount)+str(nonce), list iteration, continuing output)
+    is dropped fail-closed: no constr-0 branch, so every payment
+    batch rejects. Datum PaymentChannel keeps the source field order
+    (micropayments.py:14-22); redeemer ABI keeps source constructor
+    order (Micropayments, TearDown) = wire positions 0/1.
+
+    unit-id: CU-106-opshin-example-micropayments
+    corpus-row: CC-0106
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/micropayments.py
+    source-sha256: 907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-24
+    lane: w2-cu-106-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
+    ADDENDUM 16) — TearDown near-exact incl the same-key case via
+    if D.alice = D.bob (rows acc-teardown-distinct-alice-signed,
+    acc-teardown-samekey-bob-zero, acc-teardown-alice-output-with-token,
+    acc-teardown-bob-signed-split-outputs, rej-teardown-bob-underpaid,
+    rej-teardown-neither-signed, rej-teardown-samekey-bob-positive,
+    rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field
+    agree; FAILCLOSED-teardown-negative-bob-balance,
+    FAILCLOSED-teardown-script-cred-output fail closed);
+    Micropayments arm dropped fail-closed (row
+    FAILCLOSED-micropayments-empty-list)
+    (r32-batteries/CU-106.json, pinned pluc, default and -O1).
+*)
+program OpshinExampleMicropayments;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  PaymentChannel = record
+    balanceAlice: Integer;
+    alice: Bytes;
+    balanceBob: Integer;
+    bob: Bytes;
+    nonce: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: PaymentChannel;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as PaymentChannel;
+  case ctx.Redeemer of
+    constr 1:
+      (* Shape gate for the source's check_integrity(datum)
+         (micropayments.py:76): forces the Integer decode of the
+         PaymentChannel nonce field (micropayments.py:21), so a
+         malformed bytes nonce rejects exactly as the original.
+         True for every well-typed nonce; no well-formed verdict moves. *)
+      require(D.nonce = D.nonce);
+      require(SignedBy(ctx.TxInfo, D.alice) or SignedBy(ctx.TxInfo, D.bob));
+      if D.alice = D.bob then
+        require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and (D.balanceBob <= 0));
+      else
+        require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and ValuePaidToAtLeast(ctx.TxInfo, D.bob, D.balanceBob));
+      accept;
+  end;
+end.

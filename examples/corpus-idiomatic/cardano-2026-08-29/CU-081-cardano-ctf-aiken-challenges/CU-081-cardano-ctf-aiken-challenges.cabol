@@ -1,0 +1,436 @@
+      * unit-id: CU-081-cardano-ctf-aiken-challenges
+      * corpus-row: CC-0081
+      * source-repo: https://github.com/Invariant-0/cardano-ctf
+      * source-commit: 43de1e4186674f10563f30b29cc2bc1f743cf30d
+      * source-path: bank_10_transfer/validators/bank.ak
+      * source-sha256: 682a8305b27be887940bf44fc5f36f1623ffb4f92858f0d4af433ac0938dea76
+      * license: GPL-3.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0081-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-081-BANK.
+       AUTHOR. "W7-CU-0081-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the Invariant-0 cardano-ctf bank
+      * validator (bank_10_transfer/validators/bank.ak, spend
+      * endpoint 15-162; the else(_) arm 164-166 fails every other
+      * purpose). The bank is a UTxO holding all bank funds that
+      * authorises, against a config reference UTxO: account
+      * opening + deposit (no account input), deposit/withdraw
+      * (one account input, the balance moves by the bank fund
+      * difference), and account-to-account transfer (two account
+      * inputs, balances conserved, bank funds unchanged).
+      *
+      * Same-commit support modules (read, not rendered):
+      * types.ak — ConfigDatum = Constr 0 [bank_script_credential,
+      * account_script_credential] (3-6; only field 1 is used),
+      * AccountDatum = Constr 0 [balance, owner] (9-14; only the
+      * balance is read, owner is never consulted),
+      * account_token_name = "A" = x"41" (22), config_token_name
+      * = "CONFIG" (25). utils.ak — get_config_datum (12-26)
+      * finds the reference input carrying quantity 1 of (config
+      * policy id, "CONFIG") and reads its inline datum;
+      * get_account_datum (6-10) reads an inline AccountDatum.
+      *
+      * Purpose (A9/CBL-04): the source carries only the spend
+      * endpoint, so the locked TAG 1 SPENDING-INFO boundary is
+      * the one purpose declaration (LD-C3; no SCRIPT-PURPOSE on
+      * the tagged LINKAGE); minting and every other non-spending
+      * purpose reject at the boundary decode — the surface's
+      * spelling of the source else(_) fail arm. The bank's own
+      * datum (_datum: Option<Data>, 16) and redeemer (_redeemer:
+      * Void, 17) are unused by the source and are declared
+      * opaque. The source checks no signature and no deadline;
+      * none is added (A2).
+      *
+      * Relocated parameters (CBL-30(3), the CU-084 r2 / CU-007 /
+      * CU-088 disclosed-placeholder spelling): config_policy_id
+      * (14) has no validator-parameter construct on the locked
+      * surface and the bank's datum/redeemer carry nothing, so
+      * WS-CONFIG-POLICY-ID PIC X(28) VALUE SPACES defers
+      * initialization to deployment; own_credential — the Script
+      * payment credential of the spent own input (27) — is this
+      * validator's own hash, likewise WS-BANK-HASH. Unresolved
+      * placeholders make the censuses read 0 and every path
+      * reject (fail closed).
+      *
+      * Expressible legs (the shipped V3 probe table,
+      * src/cps/transform.ml 3609-3649 at the base pin;
+      * CBL-28(a) expressible-subset default):
+      *   - config read (utils.ak 16-25): CALL
+      *     "read-reference-input-datum-field-bytes"
+      *     (WS-CONFIG-POLICY-ID, 1) fails closed on a missing
+      *     reference input or a non-inline datum — the source's
+      *     expect chain.
+      *   - the own-input legs (25-27: output_reference ==
+      *     own_ref, expect Script(own_credential)) and the
+      *     exactly-one bank input/output census (30-35) are
+      *     spelled by count-tx-inputs-at-script /
+      *     count-tx-outputs-at-script == 1 at WS-BANK-HASH (the
+      *     probes count ScriptCredential matches only). Under
+      *     those censuses the sum-input/output-value-at-script
+      *     lovelace form (empty policy/name operands, CU-040
+      *     idiom) IS lovelace_of(own_input.output.value) /
+      *     lovelace_of(bank_output.value) (37-38), so
+      *     fund_difference (63) is exact.
+      *   - account outputs exist; accounts are never closed
+      *     (50-58): count-tx-outputs-at-script >= 1 plus the
+      *     per-flow exact counts (74, 115, 139).
+      *   - account-input dispatch 0/1/2 with more-than-two
+      *     failing (71-155): count-tx-inputs-at-script at
+      *     WS-ACCOUNT-CRED and an IF ladder; the source's
+      *     line-154 message is carried verbatim.
+      *   - the mint laws (82, 117, 135-142): INSPECT ... TALLYING
+      *     ... FOR ANY ASSET OF WS-ACCOUNT-CRED is the minted
+      *     token-entry census (the CU-020/CU-088/CU-092 idiom):
+      *     empty in the transfer and deposit/withdraw flows
+      *     (serializers emit no empty token maps, CU-084 note);
+      *     exactly one entry in the open flow, and with
+      *     value-of-mint-asset("A") == 1 that single entry is
+      *     exactly ("A", 1) — the source's
+      *     expect [Pair(minted_token_name, minted_quantity)].
+      *   - account-token presence (84-104, 119-129, 144-148):
+      *     credential-keyed sums sum-input/output-value-at-script
+      *     (WS-ACCOUNT-CRED, WS-ACCOUNT-CRED, x"41") — the
+      *     account token's policy id IS the account script
+      *     credential (quantity_of's policy argument, 85-148).
+      *   - balance laws (106, 131, 151, 159-161):
+      *     read-output-datum-field-int and
+      *     read-input-datum-field-int field 0 (the inline
+      *     AccountDatum balance), exact at the one-output /
+      *     one-input censuses.
+      *
+      * Recorded surface limits (CBL-26/CBL-28; disclosed, not
+      * silenced):
+      *   - config selection key: the source finds the reference
+      *     input by token presence — quantity 1 of (config
+      *     policy id, "CONFIG") (utils.ak 20); the probe selects
+      *     the FIRST reference input at the config script
+      *     address. Identical while the config UTxO is the only
+      *     reference input at that address; divergent otherwise.
+      *   - per-UTxO token presence (84-104): the sums aggregate
+      *     the credential's inputs/outputs. Exact at the
+      *     one-input/one-output censuses; in the two-account
+      *     transfer flow an aggregate > 0 accepts where the
+      *     source's per-UTxO quantity_of > 0 rejects a tokenless
+      *     participant (fail-open there).
+      *   - transfer-flow balance conservation b1 + b2 = o1 + o2
+      *     (106): the read probes return the FIRST datum at the
+      *     credential only, so the second account input/output
+      *     datums are unreachable and the conservation leg is
+      *     not restated (fail-open); the flow's
+      *     fund_difference == 0 leg (108) is exact.
+      *   - datum shape validation: the Aiken expect decodes the
+      *     full ConfigDatum/AccountDatum; the probes assert the
+      *     inline datum and the one read field, so malformed
+      *     trailing fields are not re-asserted (fail-open).
+      *
+      * Net acceptance relation (CBL-28): WEAKER than the source —
+      * accepts, where the source rejects, transactions exploiting
+      * the disclosed fail-open legs above; and, only where
+      * several reference inputs share the config address, the
+      * first-match config read can reject a transaction the
+      * source accepts (the one strengthening direction).
+      * Exact on the bank and account censuses, the lovelace legs,
+      * the flow dispatch, the mint laws, the open-flow
+      * ("A", 1)/deposit/balance legs, the deposit/withdraw
+      * balance law, account-output existence, and the final
+      * balance >= 0 tail (159-161). Stronger unconditionally only
+      * in the placeholder-unresolved deployment corner, where
+      * every path rejects (the CU-020 banner formula). No
+      * signature, deadline, or amount policy is added (A2).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    The config reference UTxO's policy id — the source
+      *    validator parameter config_policy_id (bank.ak 14).
+      *    Disclosed placeholder (CBL-30(3)); VALUE SPACES defers
+      *    initialization to deployment (the compiler rejects a
+      *    VALUE literal narrower than the PIC X(28) width,
+      *    CU-084 round-1 #151).
+       01 WS-CONFIG-SCRIPT.
+          05 WS-CONFIG-POLICY-ID PIC X(28) VALUE SPACES.
+      *
+      *    This validator's own script hash — the Script payment
+      *    credential of the spent own input (bank.ak 27). Same
+      *    disclosed placeholder posture (CBL-30(3)).
+       01 WS-BANK-SCRIPT.
+          05 WS-BANK-HASH       PIC X(28) VALUE SPACES.
+      *
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *
+      *    account_token_name = "A" (types.ak 22), one byte.
+       01 WS-ACCOUNT-TOKEN.
+          05 WS-TOKEN-A         PIC X(1) VALUE x"41".
+      *
+      *    Censuses: bank input/output, account input/output,
+      *    minted token entries under the account policy.
+       01 WS-CENSUS.
+          05 WS-BANK-IN-N       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BANK-OUT-N      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACCT-IN-N       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACCT-OUT-N      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-ENTRIES    PIC 9(2) VALUE 0.
+      *
+      *    Bank lovelace and fund difference (bank.ak 37-38, 63);
+      *    account-token sums and the minted quantity probe.
+       01 WS-VALUE.
+          05 WS-BANK-IN-ADA     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BANK-OUT-ADA    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FUND-DIFF       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACCT-TOK-IN     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACCT-TOK-OUT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The account script credential read from the config
+      *    datum field 1 (types.ak 5), and the account balances
+      *    read from the inline AccountDatum field 0 (types.ak
+      *    11): the continuing output in every flow, the spent
+      *    input in the one-input flow, and the expected-balance
+      *    scratch.
+       01 WS-ACCOUNT-STATE.
+          05 WS-ACCOUNT-CRED    PIC X(28).
+          05 WS-ACCT-OUT-BAL    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACCT-IN-BAL     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-BAL    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census/sum probes)
+             03 FILLER         USAGE DATA. *> reference inputs (config)
+             03 FILLER         USAGE DATA. *> outputs (census/datums)
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    policy id to the per-asset token map of that policy.
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer = Void (bank.ak 17) — unused by the source
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> Maybe Datum (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-BANK.
+      *
+      *    1. The config datum: the reference input carrying the
+      *       config token's inline ConfigDatum (utils.ak 12-26);
+      *       account_script_credential is field 1 (types.ak 5).
+      *       The probe fails closed on a missing reference input
+      *       or a non-inline datum — the source's expect chain.
+      *
+           CALL "read-reference-input-datum-field-bytes"
+              USING WS-CONFIG-POLICY-ID 1
+                 RETURNING WS-ACCOUNT-CRED
+      *
+      *    2. Exactly one bank input and one bank output at the
+      *       own credential (bank.ak 25-35); under those censuses
+      *       the sums are the own input/output's lovelace
+      *       (bank.ak 37-38) and fund_difference is exact (63).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-BANK-HASH RETURNING WS-BANK-IN-N
+           IF WS-BANK-IN-N IS NOT EQUAL TO 1
+               REJECT BECAUSE "BANK INPUT MUST BE UNIQUE"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-BANK-HASH RETURNING WS-BANK-OUT-N
+           IF WS-BANK-OUT-N IS NOT EQUAL TO 1
+               REJECT BECAUSE "BANK OUTPUT MUST BE UNIQUE"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-BANK-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-BANK-IN-ADA
+           CALL "sum-output-value-at-script"
+              USING WS-BANK-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-BANK-OUT-ADA
+           COMPUTE WS-FUND-DIFF = WS-BANK-OUT-ADA - WS-BANK-IN-ADA
+      *>
+      *>    3. An account output always exists — accounts are
+      *>       never closed (bank.ak 50-58); its inline datum's
+      *>       balance is field 0 (types.ak 11). The read probe
+      *>       fails closed on a missing output or non-inline
+      *>       datum.
+      *>
+           CALL "count-tx-outputs-at-script"
+              USING WS-ACCOUNT-CRED RETURNING WS-ACCT-OUT-N
+           IF WS-ACCT-OUT-N IS LESS THAN 1
+               REJECT BECAUSE "ACCOUNT OUTPUT IS REQUIRED"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-ACCOUNT-CRED 0
+                 RETURNING WS-ACCT-OUT-BAL
+      *
+      *    4. Dispatch on the account-input census (bank.ak
+      *       71-155): two inputs = transfer, one = deposit or
+      *       withdraw, none = account opening; more than two is
+      *       unsupported for safety (bank.ak 154, message
+      *       verbatim).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-ACCOUNT-CRED RETURNING WS-ACCT-IN-N
+           IF WS-ACCT-IN-N IS GREATER THAN 2
+               REJECT BECAUSE
+                 "MORE THAN TWO ACCOUNT INPUTS NOT SUPPORTED FOR SAFETY"
+           END-IF
+           IF WS-ACCT-IN-N IS EQUAL TO 2
+               PERFORM VALIDATE-TRANSFER
+           ELSE
+               IF WS-ACCT-IN-N IS EQUAL TO 1
+                   PERFORM VALIDATE-DEPOSIT-WITHDRAW
+               ELSE
+                   PERFORM VALIDATE-OPENING
+               END-IF
+           END-IF
+      *
+      *    5. In every flow the account balance cannot go below 0
+      *       (bank.ak 159-161).
+      *
+           IF WS-ACCT-OUT-BAL IS LESS THAN 0
+               REJECT BECAUSE "ACCOUNT BALANCE CANNOT GO BELOW ZERO"
+           END-IF
+           ACCEPT.
+      *
+       VALIDATE-TRANSFER.
+      *
+      *    Two account inputs, exactly two account outputs (74),
+      *    no account tokens minted (81-82), both sides carry the
+      *    account token (84-104, aggregate spelling), and bank
+      *    funds are unchanged (108). The balance-conservation
+      *    leg (106) is the recorded gap (banner).
+      *
+           IF WS-ACCT-OUT-N IS NOT EQUAL TO 2
+               REJECT BECAUSE "TRANSFER MUST KEEP TWO ACCOUNT OUTPUTS"
+           END-IF
+           INSPECT MINT-VALUE
+               TALLYING WS-MINT-ENTRIES FOR ANY ASSET
+                   OF WS-ACCOUNT-CRED.
+           IF WS-MINT-ENTRIES IS GREATER THAN 0
+               REJECT BECAUSE "NO ACCOUNT TOKENS MAY BE MINTED"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-ACCOUNT-CRED WS-ACCOUNT-CRED WS-TOKEN-A
+                 RETURNING WS-ACCT-TOK-IN
+           IF WS-ACCT-TOK-IN IS LESS THAN 1
+               REJECT BECAUSE
+                  "ACCOUNT INPUTS MUST CARRY THE ACCOUNT TOKEN"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-ACCOUNT-CRED WS-ACCOUNT-CRED WS-TOKEN-A
+                 RETURNING WS-ACCT-TOK-OUT
+           IF WS-ACCT-TOK-OUT IS LESS THAN 1
+               REJECT BECAUSE
+                  "ACCOUNT OUTPUTS MUST CARRY THE ACCOUNT TOKEN"
+           END-IF
+           IF WS-FUND-DIFF IS NOT EQUAL TO 0
+               REJECT BECAUSE "TRANSFER MUST NOT CHANGE BANK FUNDS"
+           END-IF.
+      *
+       VALIDATE-DEPOSIT-WITHDRAW.
+      *
+      *    One account input, exactly one account output (115),
+      *    nothing minted (117), the token on both sides
+      *    (119-129, exact at this census), and the output
+      *    balance is the input balance moved by the fund
+      *    difference (131).
+      *
+           IF WS-ACCT-OUT-N IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXACTLY ONE ACCOUNT OUTPUT IS REQUIRED"
+           END-IF
+           INSPECT MINT-VALUE
+               TALLYING WS-MINT-ENTRIES FOR ANY ASSET
+                   OF WS-ACCOUNT-CRED.
+           IF WS-MINT-ENTRIES IS GREATER THAN 0
+               REJECT BECAUSE "NO ACCOUNT TOKENS MAY BE MINTED"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-ACCOUNT-CRED WS-ACCOUNT-CRED WS-TOKEN-A
+                 RETURNING WS-ACCT-TOK-IN
+           IF WS-ACCT-TOK-IN IS LESS THAN 1
+               REJECT BECAUSE
+                  "ACCOUNT INPUT MUST CARRY THE ACCOUNT TOKEN"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-ACCOUNT-CRED WS-ACCOUNT-CRED WS-TOKEN-A
+                 RETURNING WS-ACCT-TOK-OUT
+           IF WS-ACCT-TOK-OUT IS LESS THAN 1
+               REJECT BECAUSE
+                  "ACCOUNT OUTPUT MUST CARRY THE ACCOUNT TOKEN"
+           END-IF
+           CALL "read-input-datum-field-int"
+              USING WS-ACCOUNT-CRED 0
+                 RETURNING WS-ACCT-IN-BAL
+           COMPUTE WS-EXPECTED-BAL = WS-ACCT-IN-BAL + WS-FUND-DIFF
+           IF WS-ACCT-OUT-BAL IS NOT EQUAL TO WS-EXPECTED-BAL
+               REJECT BECAUSE
+                  "ACCOUNT BALANCE NOT UPDATED BY FUND DIFFERENCE"
+           END-IF.
+      *
+       VALIDATE-OPENING.
+      *
+      *    No account input: exactly one account output (139),
+      *    exactly one account token minted — the entry census
+      *    and the ("A", 1) pair (135-142, the CU-020
+      *    conjunction) — carried by the account output (144-148),
+      *    deposit only (150), and the opened balance is the
+      *    deposit (151).
+      *
+           IF WS-ACCT-OUT-N IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXACTLY ONE ACCOUNT OUTPUT IS REQUIRED"
+           END-IF
+           INSPECT MINT-VALUE
+               TALLYING WS-MINT-ENTRIES FOR ANY ASSET
+                   OF WS-ACCOUNT-CRED.
+           IF WS-MINT-ENTRIES IS NOT EQUAL TO 1
+               REJECT BECAUSE "EXACTLY ONE ACCOUNT TOKEN MUST BE MINTED"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING WS-ACCOUNT-CRED WS-TOKEN-A
+                 RETURNING WS-MINT-QTY
+           IF WS-MINT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "ACCOUNT TOKEN MUST MINT EXACTLY ONE UNIT"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-ACCOUNT-CRED WS-ACCOUNT-CRED WS-TOKEN-A
+                 RETURNING WS-ACCT-TOK-OUT
+           IF WS-ACCT-TOK-OUT IS LESS THAN 1
+               REJECT BECAUSE
+                  "ACCOUNT OUTPUT MUST CARRY THE ACCOUNT TOKEN"
+           END-IF
+           IF WS-FUND-DIFF IS LESS THAN 0
+               REJECT BECAUSE "OPENING CANNOT WITHDRAW FROM THE BANK"
+           END-IF
+           IF WS-ACCT-OUT-BAL IS NOT EQUAL TO WS-FUND-DIFF
+               REJECT BECAUSE "OPENED BALANCE MUST EQUAL THE DEPOSIT"
+           END-IF.
+      *
+       END CONTRACT CU-081-BANK.

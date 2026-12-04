@@ -1,0 +1,32 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-acceptance-signals",
+  "taskBaseCommit": "20c27a678",
+  "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-acceptance-signals-20261003",
+  "branch": "midnight/product-acceptance-signals-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "scripts/test/midnight_product_acceptance.py",
+    "scripts/test/midnight_product_sdk.py",
+    "test/midnight_product/acceptance/test_driver_signals.py",
+    "lode/midnight-product-work-orders/H-acceptance-signals-result.json"
+  ],
+  "finding": "GATES-FINAL-01",
+  "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-1.json",
+  "rawReviewSha256": "0e668aa90e8a782361e4c971f5ae37f62cbb9579f84b54817fc9dcf409832332",
+  "objective": "Prevent external SIGTERM/SIGINT from bypassing acceptance-driver owned-child registration or bounded cleanup, while retaining failed reports, operation IDs and existing deadlines.",
+  "constraints": [
+    "Read applicable context and the exact preserved raw review before source edits. Task worktree predates the new raw dossier; read it at the absolute controller path. No nested agents/providers/fallback.",
+    "Add meaningful paired tests in a new standalone test_driver_signals.py before or with the fix. Reproduce negative leaks before changing source; normal/external TERM/INT, repeated cleanup signals, outer timeout and handler-restoration controls must prove exact owned group absence, unrelated mock survival, failure-only interrupted reports and operation-ID retention.",
+    "Keep implementation small and direct. Reuse the existing nonthrowing scoped guard if sensible; narrow SDK edit is allowed only to share its existing guard implementation/API without circular imports. No duplication of result or package validators. Preserve all report v2 rules, stdout/operation-ID retention, cleanup grace, output cap, and command/total/test deadlines.",
+    "Do not change any existing test, protected assertion, fixture expectation or Make deadline. Existing59 tests must run unchanged with180-second outer bound. New tests may add bounded coverage; report counts and any failures precisely.",
+    "Only signal captured owned fixture process groups. Child env minimal, no actual secrets/env dump/private logs. Mark mock/source evidence. No Nix/Dune/native builds, real SDK/wallet/keygen/prover/services/chain/network/downloads/container actions or push. Controller native build may run concurrently; lightweight source/mock work only.",
+    "Commit source/tests and handoff separately. Record exact commands, timings, raw evidence hashes, failures, source hashes and limits. No claim of installed/SDK/proof/live qualification. Independent fresh review required."
+  ],
+  "chronology": "Created before this dispatch after raw final-gates REVISE preserved verbatim. TaskBase20c differs from later controller documentation commits; relevant source bytes equal."
+}

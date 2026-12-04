@@ -1,0 +1,234 @@
+      * unit-id: CU-014-cardano-foundation-template-decentralize
+      * corpus-row: CC-0014
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: decentralized-identity/fullstack/DecentralizedIdentityValidator.scala
+      * source-sha256: 8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57
+      * license: MIT
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0014-cabol
+      * reviewer: queued
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-014-DECENTRALIZED-IDENTITY.
+       AUTHOR. "W3-CU-0014-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus
+      * decentralized-identity template
+      * (DecentralizedIdentityValidator.scala). One compiled
+      * script serves as both minting policy and spending
+      * validator for a self-sovereign identity scheme
+      * (DataParameterizedValidator, parameterized by a seed
+      * TxOutRef). Token names under the policy distinguish the
+      * three token kinds (source 51-61):
+      *   - identity:   "i" ++ uniqueId (29 bytes, computed
+      *                 off-chain)
+      *   - delegation: "d" ++ blake2b_224(identityTn ++
+      *                 delegatePkh) (29 bytes)
+      *   - attribute:  "a" ++ blake2b_224(identityTn ++ key)
+      *                 (29 bytes)
+      * Identity tokens carry the owner and are transferable by
+      * dual signature; delegation and attribute tokens are
+      * non-transferable (remain at the script address or burn).
+      *
+      * Datums (all Constr 0; source 15-34):
+      *   IdentityDatum   = Constr 0 [ownerPkh]
+      *   DelegationDatum = Constr 0 [identityTokenName,
+      *                     delegatePkh, validFrom, validUntil,
+      *                     delegateType]
+      *   AttributeDatum  = Constr 0 [identityTokenName, key,
+      *                     value]
+      * The spent output's datum is one of the three, selected
+      * by the redeemer; the LINKAGE therefore keeps the
+      * OPTIONAL payload opaque (tags above) and dispatches per
+      * arm with EVALUATE MATCHING (CU-006 sub-field precedent).
+      *
+      * Redeemers (source 38-49):
+      *   MintAction  = CreateIdentity Constr 0 [idx, idx] |
+      *                 AddDelegate Constr 1 [idx, idx] |
+      *                 PublishAttribute Constr 2 [idx, idx] |
+      *                 Burn Constr 3 []
+      *   SpendAction = TransferOwnership Constr 0
+      *                 [newOwnerPkh, idx] |
+      *                 RevokeDelegate Constr 1 [] |
+      *                 RevokeAttribute Constr 2 []
+      *
+      * Mint policy (source 84-253) — not restated here: one
+      * LINKAGE boundary declares exactly one ScriptInfo
+      * constructor (LD-C3: TAG 1 is the one purpose
+      * declaration), so minting invocations reject at the
+      * boundary decode. Dropped checks: CreateIdentity must
+      * spend the parameterized seed UTXO and mint exactly one
+      * identity token to the script address under a fresh
+      * inline datum; AddDelegate requires the identity as a
+      * reference input, the owner's signature, and a
+      * script-address delegation output carrying exactly the
+      * derived "d" token; PublishAttribute requires the
+      * delegation ref input to hold its delegation token
+      * (anti-forgery, source 186-196), the delegate's
+      * signature, the whole validity range inside
+      * [validFrom, validUntil], and a script-address attribute
+      * output carrying the derived "a" token; Burn requires
+      * every quantity under the policy negative. Self-
+      * delegation (owner equals delegate) is intentionally
+      * allowed
+      * so the owner can publish attributes (source 152-155).
+      *
+      * Spending validator (source 257-346) — expressed subset:
+      * the datum is required in every arm (getOrFail "Datum
+      * required") and the redeemer dispatches three arms.
+      * TRANSFER-OWNERSHIP expresses the authorization core:
+      * the signature of the current owner (from the identity
+      * datum) and of the new owner (from the redeemer). The
+      * REVOKE arms are fail-closed (CBL-28b): the revocation
+      * authority is the identity owner, reachable only by
+      * scanning reference inputs for the identity token
+      * (findIdentityOwner, source 370-384) — no attested
+      * construct — so the arm rejects rather than accept an
+      * unverified revocation.
+      *
+      * Capability gaps on the locked surface (per CBL-26):
+      *   - the policyId derived from the spent input's script
+      *     credential (source 264-268) — no address or
+      *     credential introspection;
+      *   - value/token introspection: the findTokenWithPrefix
+      *     prefix scan (source 353-367), the identity-token
+      *     return quantity (source 298-301), the mint
+      *     quantity checks (quantityOf 1 / -1,
+      *     tokens(policyId).size = 1, forall qty < 0);
+      *   - reference-input scans (identity and delegation ref
+      *     inputs; findIdentityOwner);
+      *   - output addressing (ScriptCredential = policyId) and
+      *     output inline-datum access (the new datum must name
+      *     the new owner, source 303-307);
+      *   - the one-shot seed TxOutRef parameter (source 88-91)
+      *     — no validator-parameter construct; unused by the
+      *     spending arm;
+      *   - blake2b_224 token-name derivation (mint-side only).
+      *
+      * Net acceptance relation (CBL-28): TRANSFER-OWNERSHIP is
+      * weaker than source (both signature gates hold, but the
+      * token-continuity and new-datum legs are unexpressed);
+      * the two REVOKE arms are stronger (reject-all where the
+      * source accepts owner-authorized revocations); minting
+      * invocations never reach this entry.
+      *
+      * Time mapping (CBL-27, for the record): the delegation
+      * validity window is checked only in the dropped
+      * PublishAttribute arm, so no VALIDATE TIME-RANGE appears.
+      * Pinned readings, had it been expressible: source 205-206
+      * reads the raw lower bound (getValidityStartTime,
+      * scalus Contexts.scala v3 1175-1177; the ledger builds
+      * it closed, 1109-1117) and compares >= — the inclusive
+      * family, IS AT OR AFTER; source 208-211 reads the raw
+      * finite upper bound and requires <= — arithmetically
+      * scalus isEntirelyBefore on the ledger's open upper
+      * bound (Contexts.scala v1 264-268) — IS BEFORE (CU-006
+      * pin).
+      *
+      * Surface compositions flagged for review: OPTIONAL on a
+      * plain USAGE DATA item without TAG (LD-C3: OPTIONAL is
+      * an independent clause; the three-way datum payload
+      * stays opaque); EVALUATE MATCHING on that OPTIONAL item
+      * under IS NOT OMITTED dominance; EVALUATE MATCHING with
+      * a subset bind list (FC05 43-45). No new tokens.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind targets (FC05 43-45: each WHEN CONSTR
+      *    clause rebinds the subset it uses).
+       01 WS-BIND-SPEND-ACTION.
+          05 WS-NEW-OWNER       PIC X(28).
+       01 WS-BIND-IDENTITY-DATUM.
+          05 WS-CURRENT-OWNER   PIC X(28).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (token scan; gap)
+             03 FILLER         USAGE DATA. *> reference inputs (gap)
+             03 FILLER         USAGE DATA. *> outputs (continuity; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (burn checks; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer = SpendAction constr dispatch; tags in banner.
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just Data; the payload is one of
+      * the three datums in the banner, selected by the
+      * redeemer.
+             03 SPEND-DATUM    USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-IDENTITY-SPEND.
+      *
+      *    Every spending arm requires the spent output to
+      *    carry an inline datum; the redeemer then selects
+      *    the arm.
+      *
+           IF SPEND-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                  WHEN CONSTR 0 (WS-NEW-OWNER)
+      *             TRANSFER-OWNERSHIP. Source also requires:
+      *             the spent input to hold the "i" identity
+      *             token, the token returned to the script
+      *             address with quantity 1, and the new inline
+      *             datum to name the new owner — output/value
+      *             access gaps (see banner). Expressed: the
+      *             dual-signature authorization core.
+                     EVALUATE MATCHING SPEND-DATUM
+                        WHEN CONSTR 0 (WS-CURRENT-OWNER)
+                           VALIDATE SIGNATURE OF WS-CURRENT-OWNER
+                           VALIDATE SIGNATURE OF WS-NEW-OWNER
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "IDENTITY DATUM SHAPE NOT RECOGNISED"
+                     END-EVALUATE
+                  WHEN CONSTR 1 ()
+      *             REVOKE-DELEGATE. Fail-closed: the authority
+      *             is the identity owner, found only by
+      *             scanning reference inputs for the identity
+      *             token, and the delegation token must burn
+      *             -1 — neither expressible; accepting would
+      *             authorize an unverified revocation.
+                     REJECT BECAUSE
+                         "DELEGATION REVOCATION NOT AUTHORIZABLE"
+                  WHEN CONSTR 2 ()
+      *             REVOKE-ATTRIBUTE. Fail-closed for the same
+      *             reason (owner authority via a
+      *             reference-input scan; the attribute token
+      *             must burn -1).
+                     REJECT BECAUSE
+                         "ATTRIBUTE REVOCATION NOT AUTHORIZABLE"
+                  WHEN OTHER
+                     REJECT BECAUSE "UNRECOGNISED SPEND ACTION"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-014-DECENTRALIZED-IDENTITY.

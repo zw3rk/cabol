@@ -1,0 +1,288 @@
+% unit-id: CU-149-plutus-apps-use-case-sealed-bid-auction
+% corpus-row: CC-0149
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs
+% source-sha256: db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-149-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% plutus-apps sealed-bid auction (source SealedBidAuction.hs): a
+% commit/reveal auction run as a state machine. AuctionParams (source lines
+% 80-88, lifted at deployment, 90) carries the owner address (apOwner, 82 -
+% where the auction proceeds are sent), the auctioned asset value (apAsset,
+% 83), the bidding deadline (apEndTime, 84) and the reveal deadline
+% (apPayoutTime, 85). The state datum (AuctionState, 117-121;
+% unstableMakeIsData, 124) is Ongoing [SealedBid] (declaration order:
+% Constr 0), AwaitingPayout RevealedBid [SealedBid] (Constr 1) or Finished
+% (Constr 2); SealedBid (93-99) is a sha2_256 seal of the bid integer plus
+% the bidder address, RevealedBid (106-112) the bid integer plus the bidder
+% address. The redeemer (AuctionInput, 131-136; unstableMakeIsData, 138) is
+% PlaceBid SealedBid = Constr 0, RevealBid RevealedBid = Constr 1 or Payout
+% = Constr 2. The whole on-chain policy is the state-machine transition
+% function auctionTransition (170-240) compiled through SM.mkValidator
+% (250-252) into a V2 spending validator over the single state UTXO
+% (mkStateMachine, 245; typedValidator, 256-259).
+%
+% purpose: spending - the only on-chain script this file defines is the
+% state machine's mkValidator (250-252, V2.ValidatorType AuctionMachine),
+% which validates spending of the state UTXO; a grep of this session over
+% the source for mint/mintingPolicy returned nothing (the disclaimer note
+% at 53-64 discusses bid brute-forcing, not minting), and the off-chain
+% endpoints startAuction/bid/reveal/payout (283-302) are contract clients,
+% not scripts. Any other script purpose is ordinary clause failure of the
+% spending_script head (LD-D1, CLG-03).
+%
+% PlaceBid leg (178-187), CLG-17(b) fail-closed, the CU-135 Bid-leg / CU-011
+% DONATE posture: place_bid_tag(0) keeps its tag fact but no clause selects
+% it and no policy clause exists. Everything the leg carries is
+% inexpressible: the once-per-bidder guard sealedBidBidder bid `notElem`
+% map sealedBidBidder bids (179 - a negation over the datum's opaque bid
+% list, CLG-15), the sealed hash riding the redeemer payload (the seal is
+% hashInteger = sha2_256 . packInteger, 152-154, applied at 162; no hash
+% relation exists on the locked surface, the FC06 sha256_eq being pre-lock
+% only), the upper-bound fence Interval.lessThan (apEndTime - 1) (180 -
+% only tx_validity_start/2 is attested, CLG-07; the upper-bound gap
+% recorded at CU-005's BID and CU-135's Bid), and the unchanged-value
+% continuation (182-186 - the source keeps the locked asset in the state
+% value). Head+tag-only acceptance would authorize spending the
+% asset-bearing state UTXO with no continuation constraint - a drain.
+%
+% RevealBid-from-Ongoing leg (190-199), the first reveal, CLG-17(b)
+% fail-closed via the CU-123/CU-135 carrier: the expressible subset is
+% spelled in full (the reveal tag, the ongoing-state head, and the
+% inclusive lower half of the fence Interval.interval apEndTime apPayoutTime
+% (192) - Plutus `interval` is a closed range, so the lower half is the
+% inclusive family, spelled From >= EndTime over tx_validity_start/2, the
+% CU-112 contains(make_from(d), r) precedent verified at that artifact's
+% lines 92-93 this session and applied to the same plutus Interval family
+% at CU-135's payout leg). The leg's essence is the seal proof
+% sealBid bid `elem` bids (191): sha2_256 over the sign-prefixed
+% little-endian packing of the revealed integer (packInteger 145-150,
+% sealBid 160-162) must equal a seal in the datum's bid list - no hash
+% relation, no list membership, and no redeemer-payload decode exists on
+% the locked surface (CLG-15). The bid deposit stateValue <> valueOfBid
+% bid (197), the AwaitingPayout continuation (196) and the inclusive
+% upper half apPayoutTime (192) are equally gapped. reveal_seal_proven/1
+% carries all of that: declared, no defining clauses, so the clause
+% matches no admissible context.
+%
+% RevealBid-from-AwaitingPayout leg (214-225), CLG-17(b) fail-closed with
+% no clause: the strictly-higher test revealedBid bid > revealedBid
+% highestBid (215) compares the redeemer payload against a datum field,
+% both unreachable (no redeemer-pattern clause head, CLG-15), the seal
+% membership guard (216) is the same gapped seal proof, the fence
+% Interval.lessThan (1 + apPayoutTime) (217) is upper-bound, and the
+% previous-bidder refund (219) plus the three-way value rebalance (223)
+% have no attested output/value relations. A head+tag-only clause would
+% authorize spending the escrowed bid and asset with none of those checks
+% - a drain (the CU-135 Bid-leg reasoning). reveal_bid_tag(1) is selected
+% only by the Ongoing clause below, so a reveal against an awaiting-payout
+% state fails by finding no matching clause (ordinary clause failure,
+% LD-D1).
+%
+% Payout-from-Ongoing leg (202-210 - nobody has revealed), expressible
+% subset spelled, settlement carried: the fence Interval.from apPayoutTime
+% (203) is a closed lower bound (the inclusive family, CLG-16 chain
+% above), spelled From >= PayoutTime. The owner payment
+% mustPayToAddress apOwner apAsset (204) is an exact-amount output-shape
+% check with no attested relation, and a partial spelling would not carry
+% the source's exact-amount semantics (the CU-123 declined-partial
+% precedent), so it is carried by owner_asset_refund_honoured/1 - declared,
+% no defining clauses (CLG-17 b).
+%
+% Payout-from-AwaitingPayout leg (228-237 - the settlement), same fence
+% (229, From >= PayoutTime) with two gapped payments: the owner receives
+% the winning bid (230) and the winner the asset (231), carried by
+% winner_settlement_honoured/1 (declared, no clauses). The state moves to
+% Finished (232-236), which isFinal (247-248) ends the machine; Finished
+% has no on-chain UTXO representation (empty continuation value, 209/235).
+%
+% Validator parameters (CLG-19.3): the locked surface has no
+% validator-parameter syntax (the machine is parameterised over
+% AuctionParams via makeLift, 90, and mkTypedValidatorParam, 256-259 -
+% each auction instance deploys its own program). Datum relocation is
+% declined: the state datum's three constructors carry no time fields, so
+% added parameter fields would be rewritable by every transition, changing
+% the fixed-at-deployment policy (the CU-011/CU-135 rationale). apEndTime
+% and apPayoutTime become the clauseless deployment relations
+% auction_end_time/1 and auction_payout_time/1 - values fixed at
+% deployment, no literals fabricated, no solutions today (the CU-019/CU-011
+% posture). apOwner and apAsset feed only the gapped settlement payments
+% and have no call site here (the CU-019 no-call-site convention).
+%
+% No signature exists anywhere in the source policy: a grep of this
+% session for sign/mustBeSigned over SealedBidAuction.hs matched only the
+% packInteger sign-byte comment (144), and the constraint inventory is
+% exactly mustValidateInTimeRange (181/193/203/218/229) plus mustPayToAddress
+% (204/219/230/231) - the bidder is authenticated by seal possession, not
+% by signing. No tx_signer/2 goal exists, so the fixture's
+% traversal_bound/2 line is omitted - an unused bound is a located error
+% (LD-D2; the CU-135/CU-123 precedent).
+%
+% The imported datum module sealed_bid_auction_state_v1 mirrors the
+% source's state type: auction_state_ongoing/1 = Constr 0 (its single
+% field is the variable-length [SealedBid] list, which has no datum field
+% form on the locked surface - the CU-011/CU-025 variable-length-list
+% record - so it stays an opaque schema-checked position),
+% auction_state_awaiting_payout/2 = Constr 1 (revealed_bid(Amount, Bidder)
+% mirrors RevealedBid in source field order, the list again opaque), and
+% auction_state_finished/0 = Constr 2 - declared for type faithfulness,
+% never matched by a head (final state, no UTXO). The module shape is
+% lane-declared pending resolvable schema products (A6, CLG-15); its name
+% is deliberately distinct from sibling auction_datum_v1/auction_state_v1
+% modules (different datums; this is the sealed-bid three-state machine).
+% The heads bind every policy-bearing field they cannot consume as named
+% ignores (CLG-05): the schema still validates those positions completely
+% (LD-D1).
+%
+% Off-chain scope: the disclaimer note (53-64), the SecretArgument
+% bid-sealing plumbing (66, 156-158, 289-293) and the PAB endpoints and
+% clients (277-310) have no on-chain locked-surface counterpart (the
+% CU-135/CU-148 convention); the clauses below are the complete on-chain
+% translation. Note 53-64 is source commentary, not policy, and adds
+% nothing to translate.
+%
+% Net acceptance relation against the source (CLG-17): stronger than the
+% source - every admissible context is rejected here, including every
+% context the source accepts (time-valid PlaceBids, reveals and payouts
+% alike). The three spelled clauses always fail on their no-clause
+% carriers, and the two fail-closed legs have no clause at all.
+%
+% Skeleton notes (CLG-02): redeemer tag dispatch follows the FC05/FC06
+% pre-lock idiom (CLG-08, CLG-09) over tx_redeemer_constr/1 - pending-route
+% on the locked surface. Local helper declarations use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested); deployment relations yield exactly
+% one deployment value each, not enumerations (the CU-011 producer
+% spelling, out and semidet). Locked-form artifact: accepted-pending-route
+% per A6 - today's check route still rejects the locked fixture surface
+% (style guide read-first item 1, HARNESS.md baseline 2026-09-22); per the
+% work order this lane ran no builds, parsers, or compilers - the
+% controller verifies.
+
+:- module(cu149_plutus_apps_use_case_sealed_bid_auction, [sealed_bid_auction_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(sealed_bid_auction_state_v1).
+
+:- plutus(v3).
+:- export_validator(sealed_bid_auction_spend/1).
+
+% Redeemer tags for the three AuctionInput constructors in source
+% declaration order (unstableMakeIsData, source line 138): PlaceBid = 0,
+% RevealBid = 1, Payout = 2. place_bid_tag/1 is kept for the fail-closed
+% PlaceBid leg - no clause selects it (the CU-007 join_tag / CU-011
+% donate_tag precedent); reveal_bid_tag/1 selects only the Ongoing reveal
+% clause, so a reveal against an awaiting-payout state finds no clause.
+% Tag tests consume a tag: in and semidet; the selectors produce the
+% redeemer's constructor tag: out and semidet (LD-D3). The deployment
+% relations are clauseless placeholders: values fixed at deployment, no
+% literals fabricated (CLG-19.3, the CU-019/CU-011 posture); each yields
+% exactly one deployment value, not an enumeration (out and semidet, the
+% CU-011 producer spelling). The three carriers stand for the gapped
+% output/hash/value checks recorded in the header; they consume the tx
+% info (in) and have no defining clauses, so they yield no solutions (the
+% CU-123/CU-135 carrier, CLG-17 b).
+:- predicate(place_bid_tag/1).
+:- argument(place_bid_tag/1, 1, integer, in).
+:- determinism(place_bid_tag/1, semidet).
+:- predicate(reveal_bid_tag/1).
+:- argument(reveal_bid_tag/1, 1, integer, in).
+:- determinism(reveal_bid_tag/1, semidet).
+:- predicate(payout_tag/1).
+:- argument(payout_tag/1, 1, integer, in).
+:- determinism(payout_tag/1, semidet).
+:- predicate(selected_reveal/1).
+:- argument(selected_reveal/1, 1, integer, out).
+:- determinism(selected_reveal/1, semidet).
+:- predicate(selected_payout/1).
+:- argument(selected_payout/1, 1, integer, out).
+:- determinism(selected_payout/1, semidet).
+:- param(auction_end_time/1).
+:- argument(auction_end_time/1, 1, integer, out).
+:- param(auction_payout_time/1).
+:- argument(auction_payout_time/1, 1, integer, out).
+:- predicate(reveal_seal_proven/1).
+:- argument(reveal_seal_proven/1, 1, tx_info, in).
+:- determinism(reveal_seal_proven/1, semidet).
+:- predicate(owner_asset_refund_honoured/1).
+:- argument(owner_asset_refund_honoured/1, 1, tx_info, in).
+:- determinism(owner_asset_refund_honoured/1, semidet).
+:- predicate(winner_settlement_honoured/1).
+:- argument(winner_settlement_honoured/1, 1, tx_info, in).
+:- determinism(winner_settlement_honoured/1, semidet).
+
+place_bid_tag(0).
+reveal_bid_tag(1).
+payout_tag(2).
+
+selected_reveal(Action) :-
+    tx_redeemer_constr(Action),
+    reveal_bid_tag(Action).
+
+selected_payout(Action) :-
+    tx_redeemer_constr(Action),
+    payout_tag(Action).
+
+% RevealBid from Ongoing (source lines 190-199), the first reveal:
+% expressible subset only - the reveal tag, the ongoing state, and the
+% inclusive lower half of Interval.interval apEndTime apPayoutTime (192).
+% The seal proof (191), the bid deposit (197), the awaiting-payout
+% continuation (196) and the fence's upper half ride the no-clause
+% carrier, so this clause matches no admissible context (see header).
+% The head exposes the complete outer V3 path used by this validator; the
+% opaque _SealedBids position is schema-checked completely (LD-D1).
+sealed_bid_auction_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(auction_state_ongoing(_SealedBids))))
+) :-
+    selected_reveal(Action),
+    tx_validity_start(TxInfo, From),
+    auction_end_time(EndTime),
+    From >= EndTime,
+    reveal_seal_proven(TxInfo).
+
+% Payout from Ongoing (source lines 202-210): nobody has revealed, the
+% owner takes the asset back after the reveal deadline. Expressible
+% subset: the payout tag, the ongoing state, and the closed lower bound
+% Interval.from apPayoutTime (203). The owner payment (204) rides the
+% no-clause carrier (see header).
+sealed_bid_auction_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(auction_state_ongoing(_SealedBids))))
+) :-
+    selected_payout(Action),
+    tx_validity_start(TxInfo, From),
+    auction_payout_time(PayoutTime),
+    From >= PayoutTime,
+    owner_asset_refund_honoured(TxInfo).
+
+% Payout from AwaitingPayout (source lines 228-237): the settlement. Same
+% fence (229); the owner-paid-winning-bid and winner-paid-asset outputs
+% (230-231) ride the no-clause carrier. The awaiting-payout head matches
+% only this state: a Finished-state payout fails the head match, and the
+% Finished constructor has no head (see header).
+sealed_bid_auction_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(auction_state_awaiting_payout(
+                                 revealed_bid(_WinningBid, _Winner),
+                                 _SealedBids))))
+) :-
+    selected_payout(Action),
+    tx_validity_start(TxInfo, From),
+    auction_payout_time(PayoutTime),
+    From >= PayoutTime,
+    winner_settlement_honoured(TxInfo).

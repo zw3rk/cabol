@@ -1,0 +1,189 @@
+% unit-id: CU-157-anastasia-yield-farming
+% corpus-row: CC-0157
+% source-repo: Anastasia-Labs/yieldfarming
+% source-commit: ec10ce6bbf1c20338c6b786555319aa51fb042e4
+% source-path: src/YieldFarming.hs
+% source-sha256: e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0157-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Anastasia-Labs yield farming (source YieldFarming.hs): a Liqwid-style
+% yield-farming spending validator pvalidateYieldFarmW (source lines
+% 183-189), parameterized by a batcher currency symbol and token name,
+% over the datum YieldFarmingDatum [owner Address, lpCS CurrencySymbol,
+% lpTN TokenName] (49-53; Constr 0 at 56) and the three-variant redeemer
+% YieldFarmRedeemer Terminate | HarvestRewards ownIndex | AddRewards
+% ownIndex authIndex (80-91), with the source's explicit wire indices
+% Terminate 0, HarvestRewards 1, AddRewards 2 (makeIsDataIndexed,
+% 86-91). Both policy branches that inspect the purpose match PSpending
+% (142, 166); the spending_script head below is that gate and no
+% purpose is swapped. The wrapper's punsafeCoerce of the datum and
+% redeemer arguments (186-188) is absorbed into the typed head decode:
+% a Nothing or malformed datum fails the just(...) head match (CLG-03).
+%
+% Terminate leg (129-134): the owner address's credential must be a
+% pubkey credential whose key hash is in txInfo.signatories (133-134);
+% a script credential is perror (133). The datum module types owner as
+% a payment key hash - the CU-017 Address-coarsening convention, where
+% an address field the policy reduces to its pubkey credential is
+% carried as the key hash - so every datum the head admits is
+% pubkey-credentialed and the signature semantics coincide; the
+% script-credential perror leg has no separate carrier on this surface.
+%
+% HarvestRewards leg (136-154), CLG-17(b) fail-closed (r35): the
+% whole leg is DROPPED - no clause selects harvest_tag(1), so every
+% Harvest context rejects (LD-D1). The r34 tx_output_datum/2 coupling
+% both over-accepted (a pubkey output to the owner carrying an inline
+% tag-0 datum with no continuation at the script address accepted here
+% while the source's whole-address equality at 153 rejects) and
+% under-accepted (the honest continuation at the script address with
+% the byte-identical datum rejected: tx_output_datum/2 enumerates
+% pubkey outputs only). The ownIndex selection (145) and the
+% byte-equality of the datum (153) are inexpressible - no attested
+% relation reads tx inputs at an index or exposes script outputs or
+% output datums (the CU-103 census, gaps 2/3/8; redeemer payload is
+% unreachable without a redeemer-pattern head, CLG-15) - so no guard
+% closes the gap. Fail-closed is a disclosed liveness loss for
+% harvests; owner-signed closes still go through Terminate (129-134).
+%
+% AddRewards leg (156-175), CLG-17(b) fail-closed: every conjunct is
+% gapped - correctIdx, the spending input sitting at ownIndex with its
+% outRef equal to the purpose's ref (164, 171; no input-by-index read,
+% no TxOutRef equality form); hasAuth, the input at authTokenIndex
+% holding exactly one (batcherCS, batcherTN) token (173; no value
+% lookup); datum and address equality, strict whole-Value growth
+% ownInput.value #< ownOutput.value, and pcountOfUniqueTokens <= 5
+% (172; 37-47 sums per-symbol token-name counts over the value's map -
+% no value algebra and no aggregate over value internals exists;
+% count/2 is pre-lock and walks helper relations only, CLG-11 caveat).
+% The branch is load-bearing - the source states no signer here, the
+% batcher token is the whole authorization - so head+tag-only
+% acceptance would let any transaction consume the farm UTxO un-
+% verified (the CU-142 drain reasoning); fail-open is barred and the
+% leg fails closed behind two no-clause carriers (the CU-138/CU-142
+% carrier framing): batcher_authorization_present/1 carries the auth
+% half (171, 173) and reward_topup_invariants_honoured/1 carries the
+% continuation half (172). Both are declared with no defining clauses,
+% so the clause yields no solutions and every AddRewards context
+% rejects (LD-D1).
+%
+% Validator parameters (CLG-19.3): batcherCS/batcherTN (the wrapper's
+% PAsData PCurrencySymbol/PTokenName arguments, 183-184) have no
+% locked-surface construct. Their only consumer is the AddRewards
+% auth-token conjunct (173), which rides a no-clause carrier, so no
+% clause consumes them: none is relocated into the datum (it would
+% change the datum contract the source byte-compares at 153 and 172,
+% and the consuming leg is gapped regardless - the CU-142 no-consumer
+% posture) and no deployment relation is declared; no hex literal is
+% fabricated (CLG-10). The datum fields lpCS/lpTN are never
+% dereferenced on-chain (field-bound at 146, never read); they stay
+% named ignores in the head and shape-only fields in the datum module
+% (CLG-05).
+%
+% Net acceptance relation against the source (CLG-17), r35:
+% Terminate is equal on the surface's datum domain; HarvestRewards and
+% AddRewards are strictly stronger - every Harvest/AddRewards context
+% rejects while the source admits owner-signed harvests carrying the
+% continuing output and batcher-authorized, value-growing top-ups, a
+% disclosed liveness loss for harvests and deposits. A redeemer
+% outside the three constructors matches no tag fact and rejects, as
+% the source's redeemer pmatch fails (178-182). The artifact accepts
+% nothing the source rejects (zero over-accepts by construction: the
+% only accepting clause is the source-equal Terminate).
+%
+% ptryOwnInput (109-117) and pcountOfUniqueTokens (37-47) are helper
+% plumbing whose every call site sits in a gapped leg; pheadSingleton
+% (124-127) is defined but never called - dead source code. The
+% txInfo binding of referenceInputs and validRange (161) is never
+% read: the source states no validity fence and none is invented (no
+% tx_validity_start/2 goal exists, so CLG-16 pins nothing here). The
+% source has no deadlines, no mint field read, no hash or identity
+% literals, and none is added.
+%
+% Skeleton notes (CLG-02): the datum module yield_farming_datum_v1
+% carries the three source fields in source order (owner, lpCS, lpTN)
+% as the lane-declared stand-in pending resolvable schema products
+% (A6, CLG-15). Redeemer tag dispatch follows the FC05/FC06 pre-lock
+% idiom (CLG-08, CLG-09) over tx_redeemer_constr/1 - pending-route on
+% the locked surface (CLG-15). Local helpers use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested). traversal_bound/2 is declared
+% because the surviving clause enumerates signatories (CLG-13). Locked-form
+% artifact: accepted-pending-route per A6 - today's check route still
+% rejects the locked fixture surface (style guide read-first item 1,
+% HARNESS.md baseline 2026-09-22); per the work order this lane ran no
+% builds, parsers, or compilers - the controller verifies.
+
+:- module(cu157_anastasia_yield_farming, [yield_farm/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(yield_farming_datum_v1).
+
+:- plutus(v3).
+:- export_validator(yield_farm/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Redeemer tag facts carry the source's explicit wire indices
+% (makeIsDataIndexed, source lines 86-91): Terminate 0, HarvestRewards
+% 1, AddRewards 2. Tag tests consume a tag: in and semidet; the
+% selector produces the redeemer's constructor tag: out and semidet
+% (LD-D3, the CU-017/CU-142 pattern). harvest_tag(1) and
+% add_rewards_tag(2) have no selecting clause (both legs fail closed,
+% r35 and r29); they document the wire indices only.
+:- predicate(terminate_tag/1).
+:- argument(terminate_tag/1, 1, integer, in).
+:- determinism(terminate_tag/1, semidet).
+:- predicate(harvest_tag/1).
+:- argument(harvest_tag/1, 1, integer, in).
+:- determinism(harvest_tag/1, semidet).
+:- predicate(add_rewards_tag/1).
+:- argument(add_rewards_tag/1, 1, integer, in).
+:- determinism(add_rewards_tag/1, semidet).
+:- predicate(selected_terminate/1).
+:- argument(selected_terminate/1, 1, integer, out).
+:- determinism(selected_terminate/1, semidet).
+terminate_tag(0).
+harvest_tag(1).
+add_rewards_tag(2).
+
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
+% harvest_tag(1) and add_rewards_tag(2) document the source's explicit
+% wire indices but no clause selects them (both legs fail closed).
+selected_terminate(Action) :-
+    tx_redeemer_constr(Action),
+    terminate_tag(Action).
+
+% Terminate (source lines 129-134): the farm closes when the owner's
+% key signs; nothing else is consulted. The head exposes the complete
+% outer V3 path used by this validator; lpCS/lpTN and the spent output
+% reference are named ignores, checked completely by their enclosing
+% schemas (CLG-04, CLG-05).
+yield_farm(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(yield_farming_datum(Owner, _LpCs, _LpTn))))
+) :-
+    selected_terminate(Action),
+    tx_signer(TxInfo, Owner).
+
+% HarvestRewards (source lines 136-154): NO entry clause (r35 drop).
+% Fail-closed, CLG-17(b): the r34 tx_output_datum/2 clause both
+% over-accepted (pubkey output to the owner, no continuation) and
+% under-accepted (honest script-address continuation), and the
+% ownIndex/datum-equality conjuncts are inexpressible (header), so no
+% clause selects harvest_tag(1); every Harvest context rejects
+% (LD-D1) - identical shape to the AddRewards drop below.
+
+% AddRewards (source lines 156-175): NO entry clause (r29 rewrite). The
+% repo form guarded this leg with clauseless carriers (fail-closed,
+% CLG-17 b); the locked checker refuses called-but-clauseless helpers
+% (CLOG-E3013), so the leg is carried by clause absence instead: no clause
+% selects add_rewards_tag/2's fact, AddRewards contexts match nothing and
+% reject (LD-D1) - identical verdicts, no silent change. Recorded gaps
+% unchanged: batcher authorization, datum/address continuation equality,
+% strict value growth, five-unique-token bound.

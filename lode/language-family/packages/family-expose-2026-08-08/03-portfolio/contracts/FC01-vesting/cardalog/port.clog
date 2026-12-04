@@ -1,0 +1,4 @@
+% FC01 vesting residual SC
+tx_signed_by(ben).
+tx_lower_bound(1000).
+:- residual_sc.

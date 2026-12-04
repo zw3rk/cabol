@@ -1,0 +1,53 @@
+# SHA256SUMS — CU-164-plinth-plutarch-comparison-vesting-spend × pascard, W1 senior review round 2 (FINAL re-review)
+# reviewer: GLM-5.3-Flash (Z.AI individual coding plan, the session model), fresh context — interim
+#   review provider per the user's 2026-09-23 directive (qwen3.8-max quota exhausted, resets 2026-10-04)
+# date: 2026-09-22 (review date per dispatch ask; host clock 2026-09-24 +0900 at session time)
+# campaign base commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: fccd5ef18fd99835c4a56497da0551b9ca217d13 (W1 revise round 1)  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (round-1 corrections applied exactly; six classes pass); a6_confirmed: true; parse reproduced exit 0
+# recordable state: accepted (parse clean — NOT accepted-pending-route, pilot-t17 F-4)
+# This dossier previously held a completed round-2 ACCEPT by qwen3.8-max; the controller re-dispatched
+#   this review to the same path and this review replaces it. Outgoing files (overwritten):
+#   2d1b88cd5d3e34575462b01c8435ceaf2ebe606ead1b50bb751a326244937b2a  (old) REVIEW.md
+#   (old SHA256SUMS self-recorded the same hash at its :13)
+# All hashes computed this session with: shasum -a 256 <path>
+# integrity cross-checks passed: locked fixture pascard digest = campaign.lock.json locked_fixture_digests (3a8ae2ce…);
+#   Phase 8 digest = campaign.lock.json phase8_authority_digest (454ed2ab…)
+#
+# this review
+aec26aa290d088638907f3d2f8de8cea4e0b4076c938f0a3edb13c218c315e68  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-164-plinth-plutarch-comparison-vesting-spend-pascard/REVIEW.md
+#
+# artifact under review (revised bytes) + unit companions (as reviewed, unmodified)
+cc4a2bf515dd6528ea448a055a2b097096b0df9b9166f1bfed2bd5bc14433c95  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.pascard
+2e261bae08b1855f6723f4c1ddf58189929e8abf210147acc625e89d57500b33  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/SOURCE.md
+1173c292f799985262d5440f5ab846282329a33d3c75ff808667b31e40d5a4e6  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/LIMITATIONS.md
+8209a8c29d50e6facacf405463610b9db04e017fde6f4643b054a019a8ef94c0  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/VERIFICATION.md
+#
+# round-1 dossier cited (its pre-revision artifact pin a3ddaf5f01eb… re-derived from authoring commit 6697c680e)
+bc5b9b9aa707018c05e678d45a699058393e62483bd6631e39e73907e2e9a2ca  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-164-plinth-plutarch-comparison-vesting-spend-pascard/REVIEW.md
+#
+# corpus sources of record (READ ONLY; never executed) — pinned row source + sibling types file + Plinth twin (F-2 identity evidence)
+ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/Vesting.hs
+9d1a79aad655becb80876f45f77982226974267664a8ef50a60c16752d15ec59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Types/VestingState.hs
+04bbf5228ac90d2ca29cbba0b58f63b049921574fb3a69f2330e65f5cf6ecacc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/VestingPlinth.hs
+#
+# style authorities and precedents cited
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+81d00a6632944f288d3b96dc8196961912795a251c3ad0fb3a183fdd5924eb06  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70  examples/family/contracts/FC07-gift-simple/pascard/port.pascard
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+#
+# precedent sibling artifacts (idiom side-by-side + comparative-claim cross-checks)
+d7dda8f01f7ff4cba9fa75a157751ce7b2b106ae8d88d2e40b69375de3ab6b50  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard
+1470492a12262db4103b2f89279c09c26656e57788e075833d7c945a906d11fb  examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.pascard
+#
+# campaign ledgers READ (never written) this session
+fa9f552078ff707a16a59324041331f901e5b21d3f41a77bd6ed7f9165c3cf40  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+28627765bd73b11b5302d3392724e9c3d13c6bcff8bb8aff36fd1654532a769a  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json

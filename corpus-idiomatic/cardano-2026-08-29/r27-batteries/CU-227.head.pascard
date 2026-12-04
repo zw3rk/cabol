@@ -1,0 +1,86 @@
+(** Family CU-227 Scalus starter Hello Cardano: parameterized Scalus
+    minting policy (DataParameterizedValidator.mint) under the locked
+    PasCard surface. The source bakes a MintingConfig(adminPubKeyHash,
+    tokenName) into the script at deployment and states four rules:
+    (1) the transaction carries exactly one token entry under this
+    policy's own id, tx.mint.tokens(ownPolicyId) matched against
+    Cons((tokName, amount), Nil) (:81-94); (2) that entry's name equals
+    the configured tokenName (:87); (3) a mint (amount > 0) requires a
+    finite validity-interval upper bound at or before mintDeadline
+    1893456000000 ms = 2030-01-01T00:00:00Z (:90-92), a burn (negative
+    amount) staying allowed at any time; and (4) the transaction is
+    signed by the admin key (:97). The redeemer is unused (:114-122).
+
+    Translation: rule 1 maps to the canonical own-policy singleton guard
+    Context.Tx.MintsExactlyOne(); rule 4 maps to
+    Context.Tx.SignedBy(admin). Rule 2 is below the expressive subset:
+    the mint-entry name has no access or byte-string comparison form on
+    this surface (PAS-11 forbids invented mint accessors; only >= is
+    evidenced, PAS-15(11)) and TokenName has no declarable type
+    (PAS-15(10)), so the configured token name is dropped; its only use
+    was the dropped leg (the CU-048/CU-051 recorded-constant posture).
+    Rule 3 is below the expressive subset twice over: the only evidenced
+    validity views are the lower-bound StartsAtOrAfter/StartsAfter
+    (PAS-10; no upper-bound Ends* spelling exists in any pascard
+    artifact, grep-verified 2026-09-27), and the mint-only split needs
+    amount-sign inspection and if/then (PAS-15(5)), so mintDeadline
+    1893456000000 is recorded here, not instantiated.
+
+    adminPubKeyHash is a deployment parameter with no literal in the
+    source, so the const below is a 56-zero instantiation placeholder,
+    not a value taken from the source; instantiation moves admin
+    selection from deployment-parameter configuration to artifact-level
+    placeholder configuration (the CU-019/CU-051 disclosure). The
+    minting purpose has no datum; none is declared. The redeemer is
+    unused, so no redeemer declaration or dispatch is emitted and
+    acceptance is identical for every redeemer value (the
+    CU-019/CU-020/CU-201 posture). The source's error strings are
+    dropped: a failed require aborts silently (no reject channel,
+    PAS-07).
+
+    Net acceptance relation vs the source policy: neither weaker nor
+    stronger. Weaker corners: a mint after 2030-01-01 (or with an
+    unbounded validity upper bound) and a mint of a token name other
+    than the configured one pass the artifact without the source's
+    checks. Stronger corners: MintsExactlyOne pins the single entry's
+    quantity to exactly +1 (the CU-020/CU-051 attestation), so every
+    source-valid burn (negative amount, allowed at any time) and every
+    multi-quantity mint is rejected: a liveness loss, disclosed.
+
+    unit-id: CU-227-scalus-starter-hello-cardano
+    corpus-row: CC-0227
+    source-repo: scalus3/scalus-starter
+    source-commit: 8b2a87ea971a12155c55b54ef99d6a785b64e420
+    source-path: src/main/scala/starter/MintingPolicy.scala
+    source-sha256: 73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a
+    license: unknown
+    purpose: minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0227-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+*)
+program ScalusStarterHelloCardano;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  admin: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  require(SignedBy(ctx.TxInfo, admin));
+  accept;
+end.

@@ -1,0 +1,18 @@
+' Control twin for capability probe ABA-20/param-select (lane 99 r33 B3).
+' The probe without its PARAMETER leg: every other binding is valid, so
+' this twin MUST COMPILE. If it refuses, the param-select probe result is
+' inconclusive (a side reason, not the PARAMETER placement).
+CONTRACT ProbeParamSelectControl
+TARGET PlutusV3
+TYPE ExecuteTx AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    SELECT CASE REDEEMER
+        CASE ExecuteTx
+            ACCEPT
+        CASE ELSE
+            REJECT "no"
+    END SELECT
+END VALIDATOR
+END CONTRACT

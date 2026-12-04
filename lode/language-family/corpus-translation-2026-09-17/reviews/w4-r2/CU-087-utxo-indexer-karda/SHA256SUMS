@@ -1,0 +1,15 @@
+e733fc83479646e926c5f2c478192b184feec028c68fc23e3f51c16f379abed1  lode/language-family/corpus-translation-2026-09-17/reviews/w4-r2/CU-087-utxo-indexer-karda/REVIEW.md
+110da74bd17e7e03204ed32529cceaa5ac45fd5a4add889357b8192dd69991c7  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.karda
+225603ec6084b804a89f0ac707636e9d9877708c8b2fb1254e33edafa9666b11  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/SOURCE.md
+f314d8a9b6820ff992a2579cb809e4db5a2c708bf8b8f43c1136696c551cf329  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/LIMITATIONS.md
+ed5371ab5d3df2cb42ef84ac9702954605f1c74417402b6ed5441227ff5282c8  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/VERIFICATION.md
+1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/multi-utxo-indexer.ak
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+e26127303c3102d1f18c2e610a8c1a1fe80784cfbf273b460077962a702c084b  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda
+ff607fc8fae578bd10947e04c90e4e8c1722f7da7cdce93fdbfff810ce0a3cac  examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+90ab0fafe98a2db773f259b48300b9514ca00f247d26b64a9fd0bb6b879e9b32  lode/language-family/corpus-translation-2026-09-17/reviews/w4-r1/CU-087-utxo-indexer-karda/REVIEW.md
+# Reviewer: GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context, reasoning max — fourth review-provider substitution (2026-09-28, CLAUDE.md).
+# W4 review round 2 (FINAL, plan L-5), session 2026-09-29. Artifact under review at commit 2059ebb15 (W4 revise round 1); campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f (ancestor of HEAD, verified).

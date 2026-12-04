@@ -1,0 +1,28 @@
+(** Public Narrowing facade (FL-W2 option A).
+
+    Semantics live once in {!Narrowing_impl} (private). This module seals the
+    historical public API: [split] returns [Error Typed.error]; [compile]
+    raises [Invalid_argument]. No [Structured_refuse.Controlled] escapes. *)
+
+include Narrowing_impl
+
+module SR = Typed_schema.Structured_refuse
+
+let typed_of_controlled (r : SR.t) : Typed.error =
+  let span = Option.value r.legacy_span ~default:r.span in
+  {
+    Typed.code = r.code;
+    span =
+      {
+        Syntax.start_pos =
+          { Syntax.line = span.start_pos.line; column = span.start_pos.column };
+        end_pos =
+          { Syntax.line = span.end_pos.line; column = span.end_pos.column };
+      };
+    message = r.message;
+  }
+
+let split (src : string) : (split option, Typed.error) result =
+  try Narrowing_impl.split src with
+  | SR.Controlled r -> Error (typed_of_controlled r)
+

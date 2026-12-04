@@ -1,0 +1,116 @@
+/ unit-id: CU-113-opshin-example-wrapped-token
+/ corpus-row: CC-0113
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/wrapped_token.py
+/ source-sha256: e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268
+/ license: MIT
+/ purpose: spending and minting (dual-purpose script; source build command declares spending)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-113-karda
+/ reviewer: queued
+
+/ Wrapped-token vault (OpShin example smart contract, validator, lines
+/ 67-98), translated onto the locked Karda surface. One parameterized
+/ script serves two purposes from the same compiled bytes: under
+/ Minting it authorizes minting and burning the wrapped token; under
+/ Spending it guards the vault that holds the underlying token. The
+/ script learns its own policy id and address on either path, so the
+/ minting policy and the spending validator are one and the same
+/ script. A single invariant ties the two purposes together.
+/
+/ Mapping (lane 90 r18): the minting half now has a locked host --
+/ anyValidator with the Minting purpose cast (the R3-MK combinator wave
+/ retired the KRD-15(2) blocker for the minting path), and the own policy
+/ id derives from the ScriptInfo (m`currencySymbol, FAM-2). A spending
+/ host is still declined as unfaithful: the combinator fixes a
+/ required-Just datum type, and this contract has no declarable one
+/ (the source's spending entry reads no datum; datum-less spending is
+/ unattested, KRD-15(3)) -- and one script serving two purposes needs
+/ purpose-branching the surface does not sanction (no dyadic or).
+/ Relocating the three compile-time parameters into a datum module
+/ (the KRD-19(3) default) is declined because it would change the
+/ policy: the parameters are baked into one script shared by BOTH
+/ deployments, while per-output data would let each transaction pick
+/ its own wrapped token and factor. They remain named contract
+/ parameters only, with no placeholder literals (KRD-12, KRD-19(3)).
+/ The policy's decisions are stated as code as far as the locked views
+/ reach; the checker stops at the first whole-list view the
+/ DUAL-PURPOSE leg needs (KARD-E2827 below), and no weaker surrogate
+/ is written in their place:
+/
+/ DUAL-PURPOSE (source lines 73-84): under Minting, own_pid is the
+/   purpose's policy_id and own_addr is Address(ScriptCredential(
+/   own_pid), NoStakingCredential()) (line 76, own_address lines
+/   42-43); under Spending, own_utxo is the input whose out_ref
+/   equals purpose.tx_out_ref (own_spent_utxo, lines 24-30 -- no
+/   match is an unbound-name reject), own_pid is own_utxo's payment
+/   credential hash when that credential is a ScriptCredential
+/   (own_policy_id, lines 33-39 -- otherwise an unbound-name reject),
+/   and own_addr is own_utxo's address; any other purpose rejects
+/   ("Incorrect purpose given"). Needs purpose discrimination beyond
+/   spending, the current-policy hash, input traversal by out_ref,
+/   credential inspection, and address construction; none is a
+/   sanctioned locked view (KRD-15(2),(5),(6)).
+/
+/ COUNT-LOCKED (source lines 46-57): all_locked is the sum over all
+/   outputs at own_addr of value[token.policy_id][token.token_name],
+/   where token = Token(token_policy_id, token_name) (line 85;
+/   missing value entries count as 0), and every output at own_addr
+/   must carry the inline empty datum SomeOutputDatum(b"") ("Does
+/   not attach correct datum to script output, got ... but expected
+/   b''"). Needs output traversal, address comparison, a two-level
+/   value lookup keyed by the parameter policy id, and output-datum
+/   inspection (KRD-15(5)).
+/
+/ COUNT-UNLOCKED (source lines 11-21, "generally always iterate over
+/   all inputs to avoid double spending"): all_unlocked is the same
+/   sum over all inputs resolved at own_addr, missing entries again
+/   counting as 0. Needs input traversal and the same value lookup
+/   (KRD-15(5)).
+/
+/ MINT-INVARIANT (source lines 92-98): all_minted is
+/   tx.mint[own_pid]["w" + token_name] (default 0; the wrapped name
+/   is the byte concatenation "w" + token_name), and the transaction
+/   rejects unless (all_locked - all_unlocked) * wrapping_factor ==
+/   all_minted ("Wrong amount of tokens minted, difference: ...").
+/   One equation covers both directions: underlying tokens entering
+/   the vault mint wrapped tokens, underlying tokens leaving burn
+/   them. Needs the tx mint view keyed by the current policy, byte
+/   concatenation, and the two counts above (KRD-15(6); no
+/   byte-concatenation form is attested on this surface).
+/
+/ The three parameters come from the compile command (source lines
+/ 60-66, e.g. policy id ae8107...1099, name MILK, wrapping factor
+/ 1000000 for six decimal places). At the pinned opshin commit the
+/ on-chain entry takes exactly the ScriptContext and the three
+/ parameters are applied as compile-time applications
+/ (opshin/__main__.py:217-236,394-399); the source comment's
+/ --force-three-params flag no longer exists at this commit. The
+/ locked surface has no compile-time parameter construct.
+/
+/ Net acceptance relation (lane 90 r18): the checker refuses this
+/ module, so it deploys nothing and accepts nothing -- strictly
+/ stronger than the source, which admits exactly the
+/ invariant-satisfying dual-purpose transactions. Under the locked
+/ guard idiom these decisions would become separate require guards
+/ with distinct messages carrying the source's own assert texts; that
+/ idiom is reachable for the legs whose views land (purpose cast,
+/ scalar mint views, censuses, signatory membership, byte views).
+/ MINT-INVARIANT as code: unstated -- the wrapped name is the byte
+/ concatenation "w" + token_name with a deployment-parameter token
+/ name, so no literal slot can key it (a computed slot refuses
+/ KARD-E2801); the leg is contract prose below.
+imports:`PlutusV3;
+wrappedToken:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own_pid: m`currencySymbol;
+  own_utxo: ctx`tx[`inputs;`out_ref];
+  vault_outputs: ctx`tx`outputs;
+  ok: own_utxo = vault_anchor;
+  require["wrapped token: dual invariant"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[wrappedToken];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

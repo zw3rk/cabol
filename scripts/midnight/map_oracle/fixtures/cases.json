@@ -1,0 +1,20 @@
+{
+  "format": "map-oracle-case-matrix",
+  "note": "Outcome classes only. fieldsHex/operation vectors are filled by real harness execution; this file pins WHICH cases must exist and which outcome class each must produce, never the byte values. Negative expectErr pins the exact upstream error variant observed at pinned revision b355195 (see actual 12-case capture); any other variant is a defect, not a verdict.",
+  "requiredCases": [
+    { "name": "c1-insert-ascending-max", "expectOk": true, "note": "positive insert; threads state S0 -> S1" },
+    { "name": "c1-read-ascending-max", "expectOk": true, "note": "positive present read vs S1" },
+    { "name": "c1-second-insert-descending-171205", "expectOk": true, "note": "second pair populates S2" },
+    { "name": "c1-read-descending-171205", "expectOk": true, "note": "positive present read of second pair" },
+    { "name": "c1-reread-ascending-max", "expectOk": true, "note": "repeated-insert coexistence" },
+    { "name": "c1-read-wrong-claim-43-for-42", "expectOk": false, "expectErr": "ReadMismatch", "note": "popeq lie; pinned variant ReadMismatch" },
+    { "name": "c1-read-vs-wrong-value-state", "expectOk": false, "expectErr": "ReadMismatch", "note": "honest claim vs k=43 state; pinned variant ReadMismatch" },
+    { "name": "c1-read-vs-absent-key-state", "expectOk": false, "expectErr": "ExpectedCell", "note": "absent key yields Null, never claimed cell; pinned variant ExpectedCell" },
+    { "name": "c1-read-wrong-cell-index-1", "expectOk": false, "expectErr": "TypeError", "note": "out-of-range cell; pinned variant TypeError, never Ok" },
+    { "name": "c1-read-wrong-op-order", "expectOk": false, "expectErr": "Decode", "note": "swapped index order; pinned variant Decode, never Ok" },
+    { "name": "gas-reread-measured-limit", "expectOk": true, "gasControl": "measured-limit", "note": "same present-read program with gas_limit Some(measured) accepts identically" },
+    { "name": "gas-tiny-limit-out-of-gas", "expectOk": false, "expectErr": "OutOfGas", "gasControl": "tiny-limit", "note": "resource control: tiny limit yields OutOfGas, distinct from semantic rejections" }
+  ],
+  "errorTaxonomy": ["ReadMismatch", "ExpectedCell", "TypeError", "Decode", "OutOfGas"],
+  "rule": "OutOfGas in an unbounded (gas_limit None) run is a harness defect, not a semantic verdict; resource failure and semantic rejection must stay distinct. Only the exact gas-tiny-limit-out-of-gas row (expectOk false, gasControl tiny-limit) may report err:OutOfGas."
+}

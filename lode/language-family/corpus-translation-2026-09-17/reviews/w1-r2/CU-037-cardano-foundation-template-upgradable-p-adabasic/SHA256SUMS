@@ -1,0 +1,7 @@
+5746e59c07fb0c3811759f08d50fa840e6d3fa6333fe2e43b90d506499b525c5  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.abas (artifact under review, revised)
+bd9162158f43ccf7f5c994dc498f76dae7ee5f5072e70438f0d9f3d87d922490  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/SOURCE.md
+31b806a96a14e86c70146b112cad439cf74db80230646171b6e7f3b61f5a9bc3  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/LIMITATIONS.md
+c7515b99dc3ec9ce94b965dba7977be9f6d282cfee97b3abd0fc3fb939690ab3  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/VERIFICATION.md
+5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a  …/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/upgradable-proxy/onchain/aiken/validators/proxy.ak (corpus source of record)
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas (locked fixture)
+65e7e3615626e5b602ddff0e759888c93fc524d0dbeb766beea77ed40c69b297  round-1 artifact bytes (git 6697c680e) — pinned baseline diffed against

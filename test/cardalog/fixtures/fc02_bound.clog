@@ -1,0 +1,9 @@
+% Test-local FC02: typed unary PKH fact, then variables — not tx_signed_by(owner).
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_redeemer_message(string::out) is semidet.
+pred owner(payment_key_hash::in) is semidet.
+pred hello_owner(payment_key_hash::out) is semidet.
+
+owner("0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898").
+
+hello_owner(Key) :- owner(Key), tx_signatory(Key), tx_redeemer_message("Hello, World!").

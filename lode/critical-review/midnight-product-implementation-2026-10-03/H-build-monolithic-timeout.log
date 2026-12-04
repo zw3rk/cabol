@@ -1,0 +1,52 @@
+Running phase: unpackPhase
+@nix { "action": "setPhase", "phase": "unpackPhase" }
+unpacking source archive /nix/store/9mvyn0xb2y12nb4igcpv9fgvrnnl33jv-midnight
+source root is midnight
+Running phase: patchPhase
+@nix { "action": "setPhase", "phase": "patchPhase" }
+Executing npmConfigHook
+Configuring npm
+Validating consistency between /nix/var/nix/builds/nix-29427-2208088337/midnight/package-lock.json and /nix/store/33gbgfvzm9mp1ikxwxl41prj420d58wh-cabol-midnight-runtime-1.0.0-npm-deps/package-lock.json
+Setting npm_config_cache to /nix/store/33gbgfvzm9mp1ikxwxl41prj420d58wh-cabol-midnight-runtime-1.0.0-npm-deps
+Installing dependencies
+[1mnpm[22m [33mwarn[39m [94mUnknown env config "nodedir". This will stop working in the next major version of npm.[39m
+[1mnpm[22m [33mwarn[39m [94mUnknown env config "platform". This will stop working in the next major version of npm.[39m
+[1mnpm[22m [33mwarn[39m [94mUnknown env config "arch". This will stop working in the next major version of npm.[39m
+[1mnpm[22m [33mwarn[39m [94mdeprecated[39m node-domexception@1.0.0: Use your platform's native DOMException instead
+[1mnpm[22m [33mwarn[39m [94mdeprecated[39m @substrate/connect@0.8.11: versions below 1.x are no longer maintained
+
+added 179 packages, and audited 180 packages in 40s
+
+21 packages are looking for funding
+  run `npm fund` for details
+
+found [32m[1m0[22m[39m vulnerabilities
+patching script interpreter paths in node_modules
+node_modules/node-gyp-build/bin.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+node_modules/node-gyp-build/build-test.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+node_modules/node-gyp-build/optional.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+node_modules/loose-envify/cli.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+node_modules/nan/tools/1to2.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+node_modules/msgpackr-extract/bin/download-prebuilds.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+node_modules/node-gyp-build-optional-packages/bin.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+node_modules/node-gyp-build-optional-packages/build-test.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+node_modules/node-gyp-build-optional-packages/optional.js: interpreter directive changed from "#!/usr/bin/env node" to "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node"
+node_modules/fetch-retry/.husky/pre-commit: interpreter directive changed from "#!/bin/sh" to "/nix/store/8ivrpmp3arvxbr6imdwm2d28q9cjsqvi-bash-5.2p37/bin/sh"
+[1mnpm[22m [33mwarn[39m [94mUnknown cli config "--build-from-source". This will stop working in the next major version of npm.[39m
+[1mnpm[22m [33mwarn[39m [94mUnknown env config "nodedir". This will stop working in the next major version of npm.[39m
+[1mnpm[22m [33mwarn[39m [94mUnknown env config "platform". This will stop working in the next major version of npm.[39m
+[1mnpm[22m [33mwarn[39m [94mUnknown env config "arch". This will stop working in the next major version of npm.[39m
+rebuilt dependencies successfully
+patching script interpreter paths in node_modules
+Finished npmConfigHook
+patchPhase completed in 53 seconds
+Running phase: updateAutotoolsGnuConfigScriptsPhase
+@nix { "action": "setPhase", "phase": "updateAutotoolsGnuConfigScriptsPhase" }
+Running phase: configurePhase
+@nix { "action": "setPhase", "phase": "configurePhase" }
+no configure script, doing nothing
+[1mnpm[22m [33mwarn[39m [94m"fs-ext" is being parsed as a normal command line argument.[39m
+[1mnpm[22m [33mwarn[39m [94mUnknown cli config "--build-from-source". This will stop working in the next major version of npm.[39m
+[1mnpm[22m [33mwarn[39m [94mUnknown env config "nodedir". This will stop working in the next major version of npm.[39m
+[1mnpm[22m [33mwarn[39m [94mUnknown env config "platform". This will stop working in the next major version of npm.[39m
+[1mnpm[22m [33mwarn[39m [94mUnknown env config "arch". This will stop working in the next major version of npm.[39m

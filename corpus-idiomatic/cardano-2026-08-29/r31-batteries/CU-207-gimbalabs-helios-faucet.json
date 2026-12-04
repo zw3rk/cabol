@@ -1,0 +1,16 @@
+{
+ "unit": "CU-207-gimbalabs-helios-faucet",
+ "corpus_row": "CC-0207",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.karda",
+ "oracle": {
+  "repo": "gimbalabs/ppbl-2024-helios-examples",
+  "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd",
+  "path": "contracts/faucet.hl",
+  "note": "spending Withdraw over SPV1-SPV4 + shape checks (faucet.hl:24-57); every check needs output traversal keyed by validator hash/sender key, per-asset-class value reads, inline-datum inspection; PARTIAL subset: rejection only (fail-closed 0b, KRD-17(b)); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-207-gimbalabs-helios-faucet.prefail.karda"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .FaucetWithdrawalPaysAmount.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

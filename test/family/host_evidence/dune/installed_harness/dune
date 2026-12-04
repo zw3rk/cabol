@@ -1,0 +1,4 @@
+(rule
+ (targets client.cmo)
+ (deps client.ml)
+ (action (run ocamlc -c %{deps})))

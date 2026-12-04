@@ -1,0 +1,168 @@
+      * unit-id: CU-031-cardano-foundation-template-simple-walle
+      * corpus-row: CC-0031
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: simple-wallet/onchain/aiken/validators/funds.ak
+      * source-sha256: 1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-031-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-031-SIMPLE-WALLET.
+       AUTHOR. "W1-CU-0031-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken
+      * simple-wallet template (funds.ak, validator funds): a
+      * lovelace vault paired with the template's intent and
+      * wallet scripts. Two redeemer paths: ExecuteTx (Constr 0)
+      * consumes exactly one intent UTxO carrying the wallet's
+      * INTENT_MARKER, pays the intent's recipient exactly the
+      * intent's lovelace amount, and burns the marker so the
+      * intent cannot be replayed; Withdraw (Constr 1) is an
+      * unconditional owner-only sweep. The redeemer encoding
+      * (Constr 0 ExecuteTx, Constr 1 Withdraw) is the pinned
+      * template's own off-chain driver
+      * (offchain/pycardano/simple_wallet.py lines 171-178).
+      *
+      * Validator parameters (CBL-30(3)). The source validator is
+      * parameterised by owner: VerificationKeyHash and
+      * wallet_script_hash: ScriptHash (funds.ak line 20); the
+      * locked surface has no validator-parameter construct. The
+      * spending datum cannot carry them: the source leaves it
+      * unshaped and unread (Option<Data>, funds.ak line 22), so
+      * datum relocation would add a shape constraint the source
+      * lacks and move owner selection to whoever creates the
+      * output. Both take the CU-084 VALUE SPACES placeholder
+      * spelling instead: VALUE SPACES defers initialisation to
+      * deployment (the compiler rejects a VALUE literal narrower
+      * than the PIC X(28) width), and the deployer substitutes
+      * the applied parameter values. An unfilled SPACES hash
+      * matches no real signatory, so an unconfigured deployment
+      * fails closed.
+      *
+      * Locked-surface mapping. Purpose: spending (SPENDING-INFO
+      * TAG 1 is the one purpose declaration; no SCRIPT-PURPOSE
+      * on the tagged LINKAGE, CBL-04). The spending-datum
+      * position stays an opaque FILLER: the source binds
+      * _datum_opt and never reads it, and any typed or OPTIONAL
+      * view would reject datum shapes the source accepts. The
+      * redeemer dispatches via EVALUATE MATCHING (CBL-15); WHEN
+      * OTHER covers the shapes Aiken's else(_) fail rejects
+      * (funds.ak lines 79-81). key_signed (vodka 0.1.23,
+      * cocktail/vodka_extra_signatories.ak: list.has over
+      * tx.extra_signatories) is membership of the owner hash in
+      * TxInfo signatories field 8, which is exactly the locked
+      * VALIDATE SIGNATURE ... USING TX-INFO OF SCRIPT-CONTEXT
+      * form (CBL-17).
+      *
+      * Capability gaps and fail-closed posture (CBL-26,
+      * CBL-28(b)). The ExecuteTx arm's continuation legs need
+      * input, output, value, and mint introspection the locked
+      * boundary does not construct (those TxInfo positions stay
+      * FILLER; there is no Input, TxOut, Address, Value, or
+      * asset typed view): the exactly-one marked intent input
+      * (funds.ak lines 35-36; vodka inputs_with filters on a
+      * marker quantity of exactly 1 and the expect demands a
+      * single element), its inline PaymentIntent decode
+      * (lines 37-38),
+      * the marker re-bind under the parameterised wallet policy
+      * (lines 41-48), the exact lovelace payout to the
+      * recipient, exact equality rather than a floor (lines
+      * 49-67), and the marker
+      * burn at quantity -1 (token_minted, lines 62-63).
+      * Accepting without these legs would authorise draining
+      * the vault with no verified payout or burn, so the arm
+      * ends in a fail-closed REJECT after its one expressible
+      * leg, the owner co-signature (line 67).
+      *
+      * Net acceptance relation (CBL-28): strictly stronger than
+      * the source. The Withdraw arm equals the source's Withdraw
+      * leg (only an owner-signed sweep passes); the ExecuteTx
+      * arm accepts nothing where the source accepts correctly
+      * executed intents, so the artifact accepts a strict
+      * subset of the source's language.
+      *
+      * Recorded surface limits (not silenced). TxInfo field 7
+      * keeps the locked anchor's typed TIME-RANGE view, but no
+      * policy references it (the source performs no time
+      * check). The intent datum's opaque data: ByteArray field
+      * drops with the rest of the PaymentIntent decode (gap
+      * above).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-VAULT-PARAMS.
+      *    funds.ak line 20 parameters; deployment fills both
+      *    placeholders (see banner).
+          05 WS-OWNER             PIC X(28) VALUE SPACES.
+          05 WS-WALLET-SCRIPT-HASH
+             PIC X(28) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (intent leg; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (payout; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (burn; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * Redeemer Action = Constr 0 ExecuteTx | Constr 1 Withdraw
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      *    source datum is Option<Data>, bound and never read.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> datum (ignored)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VAULT.
+      *
+      *    The redeemer selects the path; each arm runs its
+      *    expressible legs in source order (see banner).
+      *
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 ()
+      *    ExecuteTx. Owner co-authorisation is the one
+      *    expressible leg; the payout/burn continuation fails
+      *    closed (see banner).
+                       VALIDATE SIGNATURE OF WS-OWNER
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       REJECT BECAUSE
+                           "EXECUTE CONTINUATION CANNOT BE VERIFIED"
+               WHEN CONSTR 1 ()
+      *    Withdraw - unconditional owner-only sweep (line 75).
+                       VALIDATE SIGNATURE OF WS-OWNER
+                           USING TX-INFO OF SCRIPT-CONTEXT
+               WHEN OTHER
+                       REJECT BECAUSE "UNRECOGNISED VAULT ACTION"
+           END-EVALUATE.
+      *
+           ACCEPT.
+       END CONTRACT CU-031-SIMPLE-WALLET.

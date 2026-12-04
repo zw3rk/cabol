@@ -1,0 +1,80 @@
+(** Family CU-148 pay-to-pubkey: a signature-gated spending output rendered
+    as a Plutus contract (plutus-apps use case, PubKey) under the locked
+    PasCard surface, route-register forms. The source validator is
+    mkValidator pk' _ _ p = txSignedBy (scriptContextTxInfo p)
+    (unPaymentPubKeyHash pk') (PubKey.hs:38-39): the spend is admitted iff
+    the transaction is signed by the validator's PaymentPubKeyHash
+    parameter; datum and redeemer are both () (PubKey.hs:44-45). That
+    single policy renders here as Context.Tx.SignedBy(owner) with the
+    source parameter carried as a typed script parameter (PAS-26
+    `params ... owner: PaymentKeyHash`, valued per instance from the
+    deployment sidecar): key selection stays at script configuration,
+    exactly like the source's mkTypedValidatorParam instantiation
+    (PubKey.hs:47-52); no owner key hash is invented and no key moves
+    into the datum. The source unit datum () is carried as the empty
+    record UnitDatum (tag 0, exactly zero fields): the typed decode
+    rejects every non-unit datum. Decided strictness difference
+    (review r31 B2(a)): the source's plutus-tx () decoder checks only
+    the constructor index and ignores fields, so it ACCEPTS
+    Constr 0 [I 1] where the artifact rejects (battery row
+    reject-malformed-datum-field). The unit redeemer stays unconstrained (no case
+    dispatch): any redeemer is accepted here while the source's V2 ()
+    decoder rejects non-unit redeemers — a disclosed difference (the
+    review-r30 N3 any-redeemer rows). The source is a Plutus V2 typed
+    validator; the artifact runs the V3 context. The off-chain
+    pubKeyContract driver (lock funds via
+    mustPayToTheScriptWithDatumInTx, adjust and submit the tx,
+    awaitTxConfirmed, script-output-ref selection over the produced
+    outputs, and the awaitChainIndexSlot chain-index sync loop) and the
+    PubKeyError variants (ScriptOutputMissing, MultipleScriptOutputs,
+    PKContractError) are wallet/PAB host effects and client error plumbing,
+    not on-chain policy: none is translated (no procedures-as-effects or
+    I/O on this surface). The source has no validity-interval, value,
+    output, or mint constraint; none is added.
+
+    unit-id: CU-148-plutus-apps-use-case-pubkey
+    corpus-row: CC-0148
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/PubKey.hs
+    source-sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cu-148-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-148-plutus-apps-use-case-pubkey
+    (pinned pluc, default and -O1).
+    lane l88 r31 (2026-11-25): the relocated datum parameter is carried as
+    the typed script parameter it is (PAS-26 `owner: PaymentKeyHash`,
+    review r30 B1); the source () datum is the empty record UnitDatum.
+    r31 battery r31-batteries/CU-148.json rebuilds every row in the
+    original's wire shape (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCasePubKey;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; owner: PaymentKeyHash;
+
+type
+  UnitDatum = record
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: UnitDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as UnitDatum;
+
+  require(SignedBy(ctx.TxInfo, owner));
+  accept
+end.

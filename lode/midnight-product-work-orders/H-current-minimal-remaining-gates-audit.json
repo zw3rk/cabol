@@ -1,0 +1,44 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-current-minimal-remaining-gates-audit",
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "sourcePin": "a9d78c21a2066f405529a1117b771b433c087eb6",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "role": "Fresh independent read-only requirement/evidence auditor; no implementation or execution",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+    "lode/STATE.md",
+    "lode/GAPS.md",
+    "lode/ROADMAP.md",
+    "Makefile",
+    "USAGE.md",
+    "flake.nix",
+    "flake.lock",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/*.json",
+    "lode/midnight-product-work-orders/H-*.json",
+    "runtime/midnight/*",
+    "src/midnight/*",
+    "src/cabol.ml",
+    "scripts/test/midnight_product_acceptance.py",
+    "nix/midnight-runtime.nix",
+    "test/midnight_product/**",
+    "scripts/test/midnight_product_installed.sh"
+  ],
+  "requirements": [
+    "Map original user workflow and plan requirements to exact existing source and qualification evidence. Distinguish current source from older compiler/runtime qualifications; no claim from mock/static to live. Identify concrete remaining functional changes, exact smallest required gates/commands and prerequisites. Review whether fresh runtime-only evidence stays valid when runtime inputs are unchanged, without promoting changed compiler outputs. Do not repeatedly require untouched full suites when a smaller valid check is sufficient.",
+    "Check conditional scope for preprod/mainnet/visual review and final safe integration. No completion verdict until required evidence exists. Include ACCEPT|REVISE|REJECT with precise findings and requirement IDs; current runtime capability is static only. Existing sourceguard900/all21 and profiler qualification remain pending; no budget/assertion/source-test changes.",
+    "Only NEW assigned JSON may be written; root may advance with controller docs while you read. Pin exact source/public blobs used, record any moving-file limitation. No tests/builds/Node/inspector/network/wallet/proof/private profiles/seeds/state/nativewalletstderr/rawcaptures/cache access. Do not read untracked original files. No nested agents/provider fallback/push/signals. Commit only assigned JSON.",
+    "Identify exact preprod qualification requirements: devnet sufficiency versus separately mandatory preprod live gate. Optional allocation investigation must not silently become a CLI release prerequisite. Expanded read ACL is tracked PUBLIC source only, never installed SDK/private inputs."
+  ]
+}

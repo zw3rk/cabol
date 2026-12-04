@@ -1,0 +1,81 @@
+' unit-id: CU-097-mesh-swap
+' corpus-row: CC-0097
+' source-repo: MeshJS/mesh
+' source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+' source-path: packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak
+' source-sha256: 054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-097-adabasic
+' reviewer: queued
+
+' Mesh peer-to-peer swap validator (validator swap/spend, spending
+' purpose). The spent UTxO carries a SwapDatum naming the initiator
+' and two multi-asset bundles: to_provide (what the script input
+' holds) and to_receive (what the initiator asks in return). The
+' redeemer has two variants, declared Cancel then Swap (Cancel is
+' constructor 0, Swap constructor 1); arms below follow the
+' source's match order and select by name per the locked surface's
+' bare-REDEEMER SELECT CASE.
+'
+' Cancel owes: extract the initiator's public-key hash from the
+' datum Address (address_pub_key with expect-Some, so
+' script-address initiators fail) and require it among the
+' transaction signatories (key_signed over extra_signatories).
+' Rendered as typed membership of the datum key in Ctx.Signers;
+' the datum field is typed PaymentKeyHash, narrowing the source's
+' full Address exactly along the source's own expect-Some
+' restriction (only pub-key-address initiators can ever pass
+' Cancel).
+'
+' Swap owes three conditions the locked surface cannot inspect:
+' exactly one input at the script address (the source's
+' double-satisfaction guard), the value supplied by the script
+' inputs at least datum.to_provide, and the value paid to the
+' initiator in the outputs at least datum.to_receive. No
+' transaction input/output or value inspection, no list scan, and
+' no multi-asset value algebra exists on this surface
+' (ABA-08/ABA-13/ABA-20), so an unverified swap must not accept
+' and the arm fails closed.
+'
+' The source catch-all else(_) fail is covered by the SPENDING
+' purpose constraint and by CASE ELSE below. Net acceptance
+' relation: strictly stronger than the source -- Cancel accepts
+' exactly the source's pub-key-initiator signed cancels; every
+' source-acceptable Swap is rejected here. The CASE ELSE arm is
+' unreachable in the source, whose two-variant match is total;
+' kept for explicit totality.
+
+CONTRACT FamilyMeshSwap
+TARGET PlutusV3
+USES SwapDatumV1
+
+VALIDATOR Swap
+    SPENDING CONTEXT Ctx
+    ' The source requires its typed datum before either redeemer
+    ' branch (expect Some(datum)); a missing or malformed datum
+    ' rejects at the DIM before any policy statement runs.
+    DIM SwapOffer AS SwapDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Swap
+            ' Every condition the source Swap arm owes (see header)
+            ' is inexpressible on this surface; fail closed rather (probe ABA-08-ctx-outputs.abas)
+            ' than authorize an unverified swap.
+            REJECT "swap cannot be verified"
+        CASE Cancel
+            ' Source: the initiator key from address_pub_key must be
+            ' in tx.extra_signatories (key_signed). Typed membership
+            ' in Ctx.Signers is the locked-surface spelling; the
+            ' PaymentKeyHash datum field matches the source's own
+            ' expect-Some restriction to pub-key addresses.
+            REQUIRE SwapOffer.Initiator IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' Unreachable in the source; kept for explicit totality.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

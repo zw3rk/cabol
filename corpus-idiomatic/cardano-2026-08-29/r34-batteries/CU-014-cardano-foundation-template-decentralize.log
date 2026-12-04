@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-014-cardano-foundation-template-decentralize.log
+unit: CU-014-cardano-foundation-template-decentralize  corpus-row: CC-0014
+oracle: {"blob_sha": "0a1be8fa45554ec6cf892539ea3cac81751b38dd", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend TransferOwnership/RevokeDelegate/RevokeAttribute (DecentralizedIdentityValidator.scala:257-344); owner-signature, reference-input and burn legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-014-cardano-foundation-template-decentralize.prefail.karda", "path": "decentralized-identity/fullstack/DecentralizedIdentityValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 150, column 5-line 150, column 37: unknown function `TransferOwnershipRotatesIdentity`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 150, column 5-line 150, column 37: unknown function `TransferOwnershipRotatesIdentity`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

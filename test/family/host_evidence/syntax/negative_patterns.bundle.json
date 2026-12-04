@@ -1,0 +1,375 @@
+{
+  "schema": "host-evidence-bundle-v1",
+  "hosts": [
+    {
+      "schema": "host-evidence-v1",
+      "source": {
+        "repo_path": "test/family/host_evidence/syntax/negative_patterns.ml",
+        "git_mode": "100644",
+        "git_oid": "7581c057331acbd8bcada24075af3098b3072abe",
+        "sha256": "681a7dfe1f63916895cd5e1be318a714df436aacfbff2813c8f147b801fb5d3a",
+        "bytes": 24
+      },
+      "host_id": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+      "nodes": [
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [],
+            "constructor": "implementation",
+            "span": { "start_byte": 0, "end_byte": 24, "ghost": false }
+          },
+          "children": [
+            {
+              "edge": { "kind": "element", "name": "structure", "index": 0 },
+              "child": "9add67cc91dfc7aae2b8f84e0bfca0c666e1c1353c66378a857d3399060fb21a"
+            }
+          ]
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 }
+            ],
+            "constructor": "structure_item",
+            "span": { "start_byte": 0, "end_byte": 23, "ghost": false }
+          },
+          "children": [
+            {
+              "edge": { "kind": "element", "name": "binding", "index": 0 },
+              "child": "29a9eeee1df80f5eef7bc5c8c752ca1c3746cc0b49a054dc1d763aa4692b4ef5"
+            }
+          ]
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 }
+            ],
+            "constructor": "value_binding",
+            "span": { "start_byte": 0, "end_byte": 23, "ghost": false }
+          },
+          "children": [
+            {
+              "edge": { "kind": "field", "name": "pattern" },
+              "child": "79dfe6f7e41e1e928ec4825e877bf21f549c26d8ba52274ffc7659cc404f6aed"
+            },
+            {
+              "edge": { "kind": "field", "name": "rhs" },
+              "child": "5ba0bf5dbed9cf06f81bd2435fd95a1c0f2cdfd36cfc26c3fb85d9bbb49a34bb"
+            }
+          ]
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "pattern" }
+            ],
+            "constructor": "Ppat_var",
+            "span": { "start_byte": 4, "end_byte": 7, "ghost": false }
+          },
+          "children": [
+            {
+              "edge": { "kind": "field", "name": "name" },
+              "child": "33c90c78f97a5510663f95b57fc94a54a2ccdacd06ad4830a889a6d20c07c636"
+            }
+          ]
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "pattern" },
+              { "kind": "field", "name": "name" }
+            ],
+            "constructor": "identifier",
+            "span": { "start_byte": 4, "end_byte": 7, "ghost": false }
+          },
+          "children": []
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "rhs" }
+            ],
+            "constructor": "Pexp_function",
+            "span": { "start_byte": 8, "end_byte": 23, "ghost": true }
+          },
+          "children": [
+            {
+              "edge": { "kind": "element", "name": "parameter", "index": 0 },
+              "child": "99008141310e43faa9e5e1d0392076092f50d9de992bfb6cf6660079be3ce843"
+            },
+            {
+              "edge": { "kind": "field", "name": "body" },
+              "child": "57c0ccbda2c04f704c2220efe883a36fc4d4dbbe6cd312a6ac0c366c53ee1744"
+            }
+          ]
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "rhs" },
+              { "kind": "element", "name": "parameter", "index": 0 }
+            ],
+            "constructor": "function_param",
+            "span": { "start_byte": 8, "end_byte": 19, "ghost": false }
+          },
+          "children": [
+            {
+              "edge": { "kind": "field", "name": "pattern" },
+              "child": "948ddade6cfeb5893ab68052ea2292554cc00be6af09b736f6631de72d8e61ec"
+            }
+          ]
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "rhs" },
+              { "kind": "element", "name": "parameter", "index": 0 },
+              { "kind": "field", "name": "pattern" }
+            ],
+            "constructor": "Ppat_or",
+            "span": { "start_byte": 8, "end_byte": 19, "ghost": false }
+          },
+          "children": [
+            {
+              "edge": { "kind": "field", "name": "left" },
+              "child": "2070a9a0c2da1f2b2b14c0c50a2f6e6f948eeb4ad5ef47f89f6e8d01222b2588"
+            },
+            {
+              "edge": { "kind": "field", "name": "right" },
+              "child": "1729463f1363fd2e25c8746e901b1064023538cf921be13b8c34739e949af40b"
+            }
+          ]
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "rhs" },
+              { "kind": "element", "name": "parameter", "index": 0 },
+              { "kind": "field", "name": "pattern" },
+              { "kind": "field", "name": "left" }
+            ],
+            "constructor": "Ppat_variant",
+            "span": { "start_byte": 9, "end_byte": 13, "ghost": false }
+          },
+          "children": [
+            {
+              "edge": { "kind": "field", "name": "argument" },
+              "child": "038fdc3dadac478bb61171512885f41985783db01904ffc7b82ea6ef851a1974"
+            }
+          ]
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "rhs" },
+              { "kind": "element", "name": "parameter", "index": 0 },
+              { "kind": "field", "name": "pattern" },
+              { "kind": "field", "name": "left" },
+              { "kind": "field", "name": "argument" }
+            ],
+            "constructor": "Ppat_var",
+            "span": { "start_byte": 12, "end_byte": 13, "ghost": false }
+          },
+          "children": [
+            {
+              "edge": { "kind": "field", "name": "name" },
+              "child": "e98f8968eea9493a1e7242672247eab65cf2b9941a7b7f3b2260db4f5936247b"
+            }
+          ]
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "rhs" },
+              { "kind": "element", "name": "parameter", "index": 0 },
+              { "kind": "field", "name": "pattern" },
+              { "kind": "field", "name": "left" },
+              { "kind": "field", "name": "argument" },
+              { "kind": "field", "name": "name" }
+            ],
+            "constructor": "identifier",
+            "span": { "start_byte": 12, "end_byte": 13, "ghost": false }
+          },
+          "children": []
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "rhs" },
+              { "kind": "element", "name": "parameter", "index": 0 },
+              { "kind": "field", "name": "pattern" },
+              { "kind": "field", "name": "right" }
+            ],
+            "constructor": "Ppat_variant",
+            "span": { "start_byte": 16, "end_byte": 18, "ghost": false }
+          },
+          "children": []
+        },
+        {
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "rhs" },
+              { "kind": "field", "name": "body" }
+            ],
+            "constructor": "Pexp_ident",
+            "span": { "start_byte": 22, "end_byte": 23, "ghost": false }
+          },
+          "children": []
+        }
+      ],
+      "pattern_occurrences": [
+        {
+          "id": "b7afae5712cb241faac3d1300674887f1c25643a545212b3a5edde92e83fedc1",
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "rhs" },
+              { "kind": "element", "name": "parameter", "index": 0 },
+              { "kind": "field", "name": "pattern" },
+              { "kind": "field", "name": "left" },
+              { "kind": "field", "name": "argument" },
+              { "kind": "field", "name": "name" }
+            ],
+            "constructor": "identifier",
+            "span": { "start_byte": 12, "end_byte": 13, "ghost": false }
+          },
+          "name": "x",
+          "namespace": "value",
+          "role": "variable",
+          "logical_binding": "0285b3b2cfa67f7a4c11deb34886f30f3226c8019c790c70b102b407575a25f7"
+        },
+        {
+          "id": "bb3c803257dd297d6b85c4c386fa7e5853e281cda41ccb246603fa6eab5e3279",
+          "node": {
+            "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+            "path": [
+              { "kind": "element", "name": "structure", "index": 0 },
+              { "kind": "element", "name": "binding", "index": 0 },
+              { "kind": "field", "name": "pattern" },
+              { "kind": "field", "name": "name" }
+            ],
+            "constructor": "identifier",
+            "span": { "start_byte": 4, "end_byte": 7, "ghost": false }
+          },
+          "name": "bad",
+          "namespace": "value",
+          "role": "variable",
+          "logical_binding": "5ae41a419571a7e006f00d477f331b830008ba1de68a4294ce524654c8bcb271"
+        }
+      ],
+      "declarations": [
+        {
+          "id": "0285b3b2cfa67f7a4c11deb34886f30f3226c8019c790c70b102b407575a25f7",
+          "namespace": "value",
+          "name": "x",
+          "origin": {
+            "kind": "source",
+            "owner_node": {
+              "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+              "path": [
+                { "kind": "element", "name": "structure", "index": 0 },
+                { "kind": "element", "name": "binding", "index": 0 },
+                { "kind": "field", "name": "rhs" },
+                { "kind": "element", "name": "parameter", "index": 0 },
+                { "kind": "field", "name": "pattern" }
+              ],
+              "constructor": "Ppat_or",
+              "span": { "start_byte": 8, "end_byte": 19, "ghost": false }
+            },
+            "name_occurrences": [
+              {
+                "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+                "path": [
+                  { "kind": "element", "name": "structure", "index": 0 },
+                  { "kind": "element", "name": "binding", "index": 0 },
+                  { "kind": "field", "name": "rhs" },
+                  { "kind": "element", "name": "parameter", "index": 0 },
+                  { "kind": "field", "name": "pattern" },
+                  { "kind": "field", "name": "left" },
+                  { "kind": "field", "name": "argument" },
+                  { "kind": "field", "name": "name" }
+                ],
+                "constructor": "identifier",
+                "span": { "start_byte": 12, "end_byte": 13, "ghost": false }
+              }
+            ]
+          },
+          "binding_group": "cc2b7ee821de5a3d93551541e3fb446e3ee75522c384d94acbf356131a7409a9",
+          "declared_type": null
+        },
+        {
+          "id": "5ae41a419571a7e006f00d477f331b830008ba1de68a4294ce524654c8bcb271",
+          "namespace": "value",
+          "name": "bad",
+          "origin": {
+            "kind": "source",
+            "owner_node": {
+              "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+              "path": [
+                { "kind": "element", "name": "structure", "index": 0 },
+                { "kind": "element", "name": "binding", "index": 0 },
+                { "kind": "field", "name": "pattern" }
+              ],
+              "constructor": "Ppat_var",
+              "span": { "start_byte": 4, "end_byte": 7, "ghost": false }
+            },
+            "name_occurrences": [
+              {
+                "host": "64fe7444337e6049e3d99ee337310fed250459cb9821c852fa096eacd3c058eb",
+                "path": [
+                  { "kind": "element", "name": "structure", "index": 0 },
+                  { "kind": "element", "name": "binding", "index": 0 },
+                  { "kind": "field", "name": "pattern" },
+                  { "kind": "field", "name": "name" }
+                ],
+                "constructor": "identifier",
+                "span": { "start_byte": 4, "end_byte": 7, "ghost": false }
+              }
+            ]
+          },
+          "binding_group": "9ec751d6184b95b7768e2d8529143b6e4912ec06d168c7ccb7252347149d8db4",
+          "declared_type": null
+        }
+      ],
+      "applications": [],
+      "obligations": []
+    }
+  ]
+}

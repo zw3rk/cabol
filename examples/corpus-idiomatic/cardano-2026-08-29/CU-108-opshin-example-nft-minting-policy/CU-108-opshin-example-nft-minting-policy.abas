@@ -1,0 +1,63 @@
+' unit-id: CU-108-opshin-example-nft-minting-policy
+' corpus-row: CC-0108
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/nft_minting_policy.py
+' source-sha256: 32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3
+' license: MIT
+' purpose: minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0108-adabasic
+' reviewer: queued
+CONTRACT FamilyOpshinNftMinting
+TARGET PlutusV3
+
+VALIDATOR MintNft
+    SPENDING CONTEXT Ctx
+
+    ' One-shot UTxO-bound NFT minting policy (OpShin example
+    ' nft_minting_policy.py). The redeemer is the TxOutRef of the
+    ' initial UTxO (initial_spend). The source asserts a Minting
+    ' purpose and takes own_symbol = purpose.policy_id from it,
+    ' failing with "Invalid purpose" otherwise. It then requires:
+    ' - the mint under own_symbol carries exactly one token-name
+    '   entry (len(mint[own_symbol].items()) == 1);
+    ' - that entry's amount is exactly 1;
+    ' - the minted token name equals derive_nft_name(initial_spend)
+    '   = ref.id + bytes([ref.idx]), the tx-id bytes followed by the
+    '   output index as one byte (ref.idx < 256 asserted); and
+    ' - initial_spend is spent by this transaction (it equals some
+    '   input's out_ref), which binds the NFT to consuming that
+    '   UTxO and gives the policy its one-shot lifetime.
+    '
+    ' None of that policy is expressible on this surface. Only the
+    ' SPENDING CONTEXT boundary exists here; the minting purpose is
+    ' the first gap (recorded, not shipped). There is no
+    ' mint-value or transaction-input access, no policy-id
+    ' projection from the script purpose, no redeemer binding
+    ' (only a variant SELECT CASE REDEEMER is sanctioned, and the
+    ' redeemer here is a raw TxOutRef), no TxOutRef field access (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, field reads do not)
+    ' or equality comparison, no bytestring concatenation or
+    ' index-to-byte construction, no quantity comparison, no
+    ' helper functions, and no iteration over minted names or (probe ABA-13-foreach.abas)
+    ' inputs. The source carries no datum schema, so there is no
+    ' USES and no DIM; the redeemer is not relocated into a datum
+    ' because using it would still need the missing mint, input,
+    ' and bytestring machinery (recorded gaps, not shipped behavior).
+    ' The source accepts a mint only when exactly one NFT is minted under
+    ' its own symbol, its name derived from the initial UTxO, and that
+    ' UTxO spent in the same transaction (recorded source policy).
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2218] at line 60. Needs
+    ' source guard per the in-body RECORDED GAP comment (lines 56-59):
+    ' the exactly-one-token mint gate stays unproven, so no mint is
+    ' authorized. The REQUIRE below names it (MintEntryCount) and is refused.
+    ' RECORDED GAP (lane 99 r24): the source mints exactly one token
+    ' under its own policy id, named derive_nft_name(initial_spend),
+    ' only while initial_spend is spent (nft_minting_policy.py:18-30).
+    ' No mint, input, or bytestring projection exists on this surface.
+    REQUIRE Ctx.MintEntryCount >= 1
+    REJECT "nft mint policy cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

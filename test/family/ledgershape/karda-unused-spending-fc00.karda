@@ -1,0 +1,23 @@
+/ karda-unused-spending-fc00 — locked Karda module form.
+/ (Lane 90 r2 item 4 rewrite of the bare
+/ `require_always_accept["unused"]` Spending-default source,
+/ byte-identical UPLC to the FC00 always-accept base.)
+/
+/ Policy: no condition of its own. The Spending narrow keeps the S-02
+/ purpose gate (a non-Spending ScriptInfo rejects); every Spending
+/ context with a well-formed datum node is accepted unconditionally,
+/ including the datum-less spend (a well-formed Nothing). The narrow
+/ validates the unread Maybe node as on the older route (ruling 18
+/ ledger-context class, dropped under --unchecked=ledger-context):
+/ malformed maybe-datum nodes are a named reject, as on the retired
+/ residual. Verdict twin (base residual vs locked rewrite, default and
+/ -O1): the full survey mutant space agrees verdict-for-verdict.
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,51 @@
+/ unit-id: CU-144-plutus-apps-use-case-multisig
+/ corpus-row: CC-0144
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+/ source-sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 68f46c5423621eff4dce67e15aab2fcb68cb4faa
+/ lane: r39
+/ reviewer: queued
+/
+/ Route: constrTag redeemer gate. The redeemer check is
+/ constrTag[ctx`redeemer]=0 (constructor index only), matching the
+/ source's TH-derived () decode which checks index == 0 only and never
+/ inspects the field list (plutus-tx IsData/TH.hs:102-119 via
+/ mkUntypedValidator, MultiSig.hs:74-76). A Constr 0 carrying extra
+/ fields is therefore accepted here, exactly as the source accepts it;
+/ the unit artifact's exact Constr 0 [] arm rejected those rows.
+/ Non-Constr redeemers (I, List, Map, B) and nonzero tags fail the
+/ constrTag comparison and reject, as the source's unsafeDataAsConstr
+/ decode fails them (TH.hs:114,118).
+/
+/ Datum and threshold policy are unchanged from the unit artifact: the
+/ MultiSig parameter (signatories, minNumSignatures) travels as the two
+/ fields of the decoded spending datum (KRD-19(3) relocation), and the
+/ N-of-M count idiom holds the present-signature count against the
+/ threshold with the source's verbatim >= and message
+/ (MultiSig.hs:62-65).
+/
+/ Claim: PARTIAL. The threshold gate and the constrTag redeemer gate
+/ coincide with the source on every row except the disclosed datum-side
+/ classes: (a) extra-field datum shapes the source's () decode accepts
+/ but this form's MultiSigDatum shape gate rejects (fail-closed), (b)
+/ the source's own () datum, which the shape gate also rejects
+/ (fail-closed), and (c) KRD-19(3) relocation rows where the signer set
+/ / threshold is read from the spent output datum instead of the script
+/ instance (trust-model change, wrong-accept vs the instance-matched
+/ source).
+imports:`PlutusV3`MultiSigDatumV1;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  d: MultiSigDatumV1.MultiSigDatum $ s`datum;
+  require["bad redeemer";constrTag[ctx`redeemer]=0];
+  signed:(d`signatories) in ctx`tx`signatories;
+  count:+/signed;
+  require["not enough signatures";count>=d`minNumSignatures];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

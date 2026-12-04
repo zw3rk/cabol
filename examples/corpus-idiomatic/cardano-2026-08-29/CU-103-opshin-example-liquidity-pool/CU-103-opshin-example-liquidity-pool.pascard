@@ -1,0 +1,190 @@
+(**
+   OpShin example liquidity pool (examples/smart_contracts/liquidity_pool.py)
+   under the locked PasCard surface, spending purpose, shell 2 of
+   style-guide PAS-17 (params before purpose, no era clause; the
+   CU-106/CU-107 opshin sibling shape: const + action enum + case
+   dispatch). The source is a constant-product AMM pool spend validator
+   whose datum PoolState [im_pool_params, up_pool_params,
+   global_liquidity_tokens, spent_for] (liquidity_pool.py:181-187)
+   carries the immutable token quadruple, the upgradeable fee/auth/
+   license parameters, the LP supply, and the spent-for reference; the
+   redeemer PoolAction (:323) dispatches four state transitions:
+   SwapAsset, AddLiquidity, RemoveLiquidity, PoolUpgrade. The source's
+   own docstring pins it as an upgradeability demo, not production code
+   (:1-4, :613); that framing is preserved, not judged.
+
+   Purpose: get_spending_purpose asserts isinstance-Spending
+   (:604-607, called :615); the declared `purpose spending` clause is
+   this surface's structural form of that leg - a non-spending
+   invocation never reaches a purpose-spending program. The dead
+   get_minting_purpose helper (:598-601) is defined but never called;
+   the source's only reachable purpose is spending, and none is
+   swapped. The own-input/purpose match
+   (own_input_info.out_ref == purpose.tx_out_ref, :620-623) is the
+   spending boundary's own-input reading, structural on this surface
+   (the CU-112 own_spent_utxo reading); pool_output_index (:625)
+   selects the continuing output no evidenced accessor reaches.
+
+   Redeemer ABI: the source pins explicit CONSTR_IDs - SwapAsset = 1
+   (:289), AddLiquidity = 2 (:299), RemoveLiquidity = 3 (:308),
+   PoolUpgrade = 4 (:317) - and the source has no Constr 0 redeemer.
+   The enum keeps the source CONSTR_ID order,
+   (SwapAsset, AddLiquidity, RemoveLiquidity, PoolUpgrade), but this
+   surface binds the first declared constructor to Constr 0 (PAS-18),
+   so every constructor shifts down one wire position. Every
+   mismatched landing is fail-closed (below): a source
+   SwapAsset(1)/AddLiquidity(2)/RemoveLiquidity(3) redeemer lands on
+   the neighboring fail-closed branch and rejects, and a source
+   PoolUpgrade(4) matches no branch and rejects, mirroring the
+   source's own unknown-redeemer `assert False` (:642-643); the
+   shift therefore cannot loosen any class. The per-field redeemer
+   payloads (input/output indices, amounts, swap token) have no
+   constructor-payload form (PAS-15(3); PAS-13) and carry no operands
+   into the policy.
+
+   Datum ABI: PoolState is not declared. Its nested
+   ImmutablePoolParams/UpgradeablePoolParams records hold Token
+   quadruples, a Fraction fee, a PolicyId, and a Union[TxOutRef,
+   Nothing] (:163-178) - no declarable field types on this surface
+   (PAS-15(3)/(8)/(10)) - and its two Integer-typed fields
+   (global_liquidity_tokens; last_applied_proposal_id, nested) feed
+   only inexpressible legs, so no field is fabricated or relocated
+   (PAS-21(3); the CU-104/CU-113 no-landing-place wording). The
+   source's own_datum_unsafe + check_integrity datum resolution
+   (:618-619) rejects a missing or malformed datum; that rejection is
+   not carried (no datum binding is declared). check_integrity on the
+   redeemer (:617) is absorbed into the typed enum binding.
+
+   Recorded capability gaps, not silences - every policy leg of all
+   four branches is below the expressive subset. The license gate
+   check_valid_license_present (:333-345), applied to the three
+   liquidity/swap branches but not the upgrade branch (:626-641),
+   reads the expiry from the license token name's bytes 16:32 decoded
+   big-endian (license_validity_from_name, :326-330) out of an
+   index-addressed input and demands the validity range strictly
+   before it (before_ext, :264-269): no input-by-index access, no
+   byte slicing, no big-endian decode, and no upper-bound validity
+   predicate is evidenced on this surface (PAS-10). The x-y-k
+   liquidity math with its LP mint/burn quantities
+   (check_change_liquidity, :348-437), the fee-charged
+   constant-product swap pricing (check_swap, :440-511), and the
+   upgrade tally leg (check_upgrade, :527-592) need fractions and
+   arithmetic beyond the evidenced comparison (PAS-15(11): comparison
+   covers >= and =, CU-022/CU-058) and the multi-asset
+   Value algebra check_greater_or_equal_value/add_value with their
+   merge helpers (:24-32, :58-134) (PAS-15(12)). The mint-field
+   checks check_mint_exactly_n_with_name / check_mint_exactly_nothing
+   (:35-55) need mint-value lookup and quantity comparison - PAS-11
+   bars invented mint accessors, and the evidenced
+   MintsExactlyOne/AuthoritySpent guards are deliberately not reused:
+   they would fabricate quantity and reference conditions the source
+   never states (the CU-104/CU-113 wording). The upgrade leg's
+   continuing-datum reconstruction with Option dispatch over
+   old_pool_nft/new_pool_params/new_pool_address (:555-592) needs
+   datum construction and Option forms (PAS-15(3)/(8));
+   winning_tally_result (:203-221) is itself the source's documented
+   dummy ("replace with actual tally logic") returning the no-op
+   proposal, and its tally-input read and integrity check die with
+   the same gaps. The helper algebra (subtract_value/add_value,
+   fractions, interval comparisons, merge_without_duplicates,
+   EMPTY_* constants) is library plumbing whose every use sits in the
+   dropped legs (PAS-15(7)); the opshin imports (:6-9) are plumbing,
+   not policy. Assert message strings are dropped (a failed require
+   aborts; no reject channel, PAS-07/PAS-15(4)). Source quirk
+   recorded: at :593-595 the missing `assert` removes only the outer
+   message wrapper - the call is live, and
+   check_greater_or_equal_value's internal per-token asserts
+   (source :30-32) enforce output-value >= input-value on the
+   upgrade leg (had `assert` been present, the call's None result
+   would make the upgrade always fail). The check remains
+   inexpressible here (PAS-15(12)) and the branch still fails
+   closed, so the artifact is unchanged.
+
+   Posture: every branch is load-bearing - each authorizes pool-value
+   movement (swap, deposit, withdraw) or a governed parameter rewrite
+   - so documented fail-open (PAS-19(c)) is barred; each branch fails
+   closed per PAS-19(b) with the CU-106 mechanism: it requires the
+   signature of the 56-zero const nobody (PAS-21(3) instantiation
+   placeholder, not a source value), which no real key satisfies.
+   The source pins no signer, deadline, or literal; none is added
+   beyond the placeholder.
+
+   Net acceptance relation against the source: strictly stronger.
+   The artifact accepts nothing - every well-formed redeemer lands on
+   a fail-closed branch or matches no branch - while the source
+   accepts correctly licensed, correctly priced pool operations;
+   source-rejected transactions are rejected here too, so no class is
+   loosened. The disclosed cost is the pool's entire liveness: the
+   fee-charged swap, deposit, withdraw, and governed-upgrade paths
+   are all unreachable on this artifact.
+
+   unit-id: CU-103-opshin-example-liquidity-pool
+   corpus-row: CC-0103
+   source-repo: OpShin/opshin
+   source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+   source-path: examples/smart_contracts/liquidity_pool.py
+   source-sha256: 5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0103-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus form is vacuous fail-closed
+    (SignedBy of the 56-zero key in all four arms rejects every pool
+    operation the source accepts) while every policy leg of all four
+    branches is below the surface (license gate, x-y-k math, fee pricing,
+    upgrade tally), so the unit refuses instead of shipping the vacuous
+    case: all four arms keep their corpus legs byte-identical and append an
+    honest gate per arm spelling that arm's inexpressible core leg --
+    require(SwapPricedCorrectly(ctx.TxInfo, ctx.Redeemer)) for SwapAsset
+    (check_swap, liquidity_pool.py:440-511),
+    require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer)) for
+    Add/RemoveLiquidity (check_change_liquidity, :348-437), and
+    require(PoolUpgradeTallied(ctx.TxInfo, ctx.Redeemer)) for PoolUpgrade
+    (check_upgrade, :527-592); the redeemer stands in as a shape placeholder
+    and no key is fabricated (PAS-21(3)). `pascard parse` stays exit 0;
+    `pascard check` and `pascard compile` (default and -O1) refuse with the
+    located [PASC-EP-E008] unknown-predicate diagnostic (174:15, first of
+    the four arm gates) and no artifact is written. Batteries:
+    CU-103.prefail (fail-closed proof) and CU-103 (refusal).
+*)
+program OpshinExampleLiquidityPool;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      require(SwapPricedCorrectly(ctx.TxInfo, ctx.Redeemer));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      require(LiquidityChangePriced(ctx.TxInfo, ctx.Redeemer));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, nobody));
+      require(PoolUpgradeTallied(ctx.TxInfo, ctx.Redeemer));
+      accept;
+  end;
+end.

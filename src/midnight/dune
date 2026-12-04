@@ -1,0 +1,65 @@
+(library
+ (name cabol_midnight)
+ (public_name cabol.midnight)
+ (libraries cabol.common cabol.parser cabol.validation yojson unix zarith digestif)
+(private_modules checked_input_lower privacy_input_lower map_input_lower map_privacy_input_lower bounded_vector_input_lower)
+ (modules
+  checked_input
+  checked_input_lower
+  privacy_input
+  privacy_input_lower
+  map_input
+  map_input_lower
+  map_privacy_input
+  map_privacy_input_lower
+  bounded_vector_input
+  bounded_vector_input_lower
+  cabol_map_adapter
+  cabol_map_privacy_adapter
+  cabol_boolean_adapter
+  cabol_privacy_adapter
+  product_service
+  phase_timings
+  midnight_ir
+  compact_gen
+  official_external_contract
+  field_policy
+  direct_zkir_plan
+  direct_zkir_boundary
+  direct_zkir_draft
+  direct_zkir_wire_program
+  direct_zkir_encoder_input
+  direct_zkir_emit
+  zkir_binary_emit
+  direct_toolchain
+  direct_executor_template
+  midnight_map_policy
+  direct_package_check
+  direct_lifecycle
+  midnight_js_package
+  direct_zkir_raw_preview
+  direct_zkir_raw_encoder
+  direct_zkir_raw_text
+  direct_zkir_raw_artifact
+  direct_zkir_comparison
+  exec_ir_emit
+  backend
+  input_adapter
+  replay_file
+  transcript_repr
+  lowerer_shape_inventory
+  failure_surface_inventory
+  mzkp_gap_inventory
+  mzkr_readiness_inventory
+  cli_summary))
+
+; M51/M52: fake-tool lifecycle constructors and shared fake official-tool
+; scripts/pins for the Midnight test suites. Workspace-private (no
+; public_name) and unwrapped like adabasic_test_support: the installed
+; cabol.midnight interface must not advertise the fake-tool machinery, and
+; production code must never link this library.
+(library
+ (name midnight_test_support)
+ (wrapped false)
+ (modules midnight_test_support)
+ (libraries cabol.midnight))

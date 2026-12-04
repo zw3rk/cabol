@@ -1,0 +1,130 @@
+/ unit-id: CU-141-plutus-apps-use-case-game
+/ corpus-row: CC-0141
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs
+/ source-sha256: 7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0141-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the isGoodGuess digest equality over the redeemer-carried guess (Game/Alonzo.hs:123-125) is inexpressible on the locked
+/ surface (redeemer carriage and the sha2_256 primitive), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-good-guess row the source ACCEPTS (source accepts: sha2_256 of the ClearString guess equals the HashedString datum digest, the whole policy isGoodGuess (Game/Alonzo.hs:119-125))
+/ (value-proven: r34 battery CU-141-plutus-apps-use-case-game.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-141-plutus-apps-use-case-game.prefail (gap proof vs the pre-gap form) and CU-141-plutus-apps-use-case-game.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ plutus-apps use-case guessing game, the Alonzo version (module
+/ docstring :21-29), spending side. The file's only on-chain subject
+/ is the guessing validator mkValidator (:119-121), deployed through
+/ the typed instance gameInstance (:109-113) whose wrap binds datum
+/ HashedString and redeemer ClearString (:113, ValidatorTypes
+/ :96-99). The whole policy is isGoodGuess (:123-125): accept iff
+/ sha2_256 of the ClearString guess equals the HashedString digest;
+/ both types are bare newtypes over BuiltinByteString (:82-88).
+/ GameParam (gameParamPayeePkh :73, gameParamStartTime :75) is not
+/ used in the validation - the source says so itself (:117-118): it
+/ parameterizes only the script address (gameAddress :101-103).
+
+/ The lock and guess endpoints (lock :165-171 paying
+/ hashString secret (:135-136) as the datum together with the locked
+/ value; guess :173-186 waiting for a >= 1 lovelace UTxO at the
+/ script address (:178) and spending it with clearString secret
+/ (:140-141) as the redeemer), the datum-secret lookup helpers
+/ findSecretWordValue/secretWordValue (:188-197), the recursive
+/ selectList driver contract (:199-202), and the covIdx coverage
+/ helper (:127-131) are off-chain Contract-monad host code, not
+/ policy - translated onto the locked Karda surface in the
+/ CU-138/CU-149 sense: the on-chain validator subset is what is
+/ translated.
+
+/ Mapping: the spendingValidator combinator owns the spending
+/ purpose (stated at the call site), the raw ScriptContextV2 decode,
+/ and the required-Just datum handling - the Data unwrapping and
+/ untyped-wrapper plumbing (Scripts.mkUntypedValidator :113,
+/ V2.mkTypedValidatorParam :110) are boundary machinery the
+/ combinator replaces. No redeemer reaches the locked policy
+/ (KRD-15(4), KRD-15(6); the CU-135/CU-138/CU-149 same-family
+/ precedent), so the guess - the redeemer payload the entire policy
+/ consumes - has no carrier here, and one body serves every
+/ redeemer the transaction could carry.
+
+/ Inexpressible legs, recorded not silenced: the single acceptance
+/ leg needs both the redeemer-carried guess and the sha2_256
+/ primitive over it, compared for equality against the datum digest;
+/ the hashing has no sanctioned locked spelling (the pre-lock
+/ route's sha256' is retired, KRD-15(5); the CU-023 blake2b_256 and
+/ CU-149 sha2_256 siblings), so the leg is doubly out of reach.
+/ Unlike the CU-022/CU-023 siblings there is no second arm to hold
+/ instead: the source states no signer, validity, value, output, or
+/ mint condition anywhere - mkValidator ignores the context entirely
+/ (:121) - so a redeemer-blind policy has no expressible conjunct.
+/ Accepting unconditionally would let any transaction win the game
+/ and drain the locked funds without a guess, a class the source
+/ rejects in full (every redeemer but the preimage fails
+/ isGoodGuess). Posture (KRD-17(b)): fail closed - the body admits
+/ nothing.
+
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Datum module: the source's spent datum is a bare byte string -
+/ HashedString is a newtype over BuiltinByteString (:82-83) - and
+/ the locked combinator always requires a Just datum of a stated
+/ constrType type (KRD-15(3)). The CU-138 bare-datum relocation
+/ applies: GameDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1; named for
+/ the unit like the pascard sibling's GameDatum) declares GameDatum
+/ as constrType tag 0 with the single field secretHash carrying the
+/ digest byte string. No byte-string field spelling is attested on
+/ the locked contract - only PubKeyHash and POSIXTime are (the
+/ CU-023 convention) - so the module record owns the byte-string
+/ spelling and the gap is recorded. A spend here additionally
+/ requires a constructor-wrapped datum where the source carried a
+/ bare bytestring - a recorded deviation forced by the combinator
+/ boundary; the body reads no datum field.
+
+/ Validator parameters: the locked combinator takes none
+/ (KRD-19(3)). GameParam has no locked construct - a
+/ PaymentPubKeyHash identity and a POSIXTime - and the source's own
+/ note (:115-118) makes it script-address parameterization only,
+/ unused in validation; it stays at the boundary, not relocated
+/ into the datum (which would add fields the source's datum does
+/ not carry) and not left an unresolved symbol (the CU-021/CU-023
+/ unused-argument precedent). No identity or time literal is
+/ fabricated (KRD-12).
+
+imports:`PlutusV3`GameDatumV1;
+
+/ Pure business logic receives checked TxInfo and GameDatum values.
+/ The source's single leg - the datum digest equals sha2_256 of the
+/ clear-string guess - is stated in the mapping comments above;
+/ nothing of it is enforceable on this surface, so the body admits
+/ nothing.
+gameLogic:{[tx;datum]
+  / isGoodGuess (:123-125): sha2_256 of the ClearString redeemer
+  / equals the HashedString datum. The redeemer never reaches this
+  / policy and no hash primitive or byte-string comparison is
+  / sanctioned (recorded gaps) - fail closed (KRD-17(b)).
+  require["sha2_256 of the redeemer guess equals the datum digest (recorded gap: no redeemer carrier, no hash primitive)"; GuessHashMatchesDigest[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  GameDatumV1.GameDatum;
+  gameLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

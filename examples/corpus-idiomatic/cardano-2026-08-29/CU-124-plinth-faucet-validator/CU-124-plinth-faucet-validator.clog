@@ -1,0 +1,136 @@
+% unit-id: CU-124-plinth-faucet-validator
+% corpus-row: CC-0124
+% source-repo: lley154/cardano-plinth-examples
+% source-commit: 3ee4607dc51bd63524238d81b42c38cb1d513dbe
+% source-path: src/FaucetValidator.hs
+% source-sha256: 1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0124-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Plinth faucet validator, spend leg (source FaucetValidator.hs): a UTxO
+% at the validator holds a stock of faucet tokens and is spent against
+% the two-field FaucetDatum (withdrawalAmount Integer, faucetTokenName
+% TokenName; FaucetValidator.hs:92-95) with the two-field FaucetRedeemer
+% (senderPkh PubKeyHash, accessTokenName TokenName; :105-108); the
+% CurrencySymbol parameters accessTokenSymbol and faucetTokenSymbol
+% (:82-85) are applied at deployment by unsafeApplyCode (:194-197).
+% faucetTypedValidator (:117-175) accepts the spend iff five conjuncts
+% hold: (1) the total value spent includes the access-token currency
+% (symbols of valueSpent, elem, :122-126); (2) the value paid to the
+% redeemer's senderPkh carries at least 1 access token of the
+% redeemer's accessTokenName (valuePaidTo, valueOf >= 1, :128-132);
+% (3) the same payee carries at least the datum's withdrawalAmount of
+% the datum's faucetTokenName under the faucet-token symbol
+% (:134-135); (4) the contract keeps its stock: exactly one continuing
+% output (:143-146) whose faucet-token balance equals the spent input's
+% balance minus the withdrawal (:148-157); and (5) the continuing
+% output's inline datum decodes and equals the input datum (:159-169).
+% The untyped wrapper (:178-190) decodes the spending datum from
+% SpendingScript _ (Just (Datum d)) - traceError "No datum found"
+% otherwise - and the redeemer from the context; check (:179-180) maps
+% the five-conjunct verdict to accept/reject. The source states no
+% signer and no validity-range constraint.
+%
+% Mapping: the Spending purpose and the present spending datum are the
+% spending_script(_TxOutRef, just(...)) head - a Nothing datum or a
+% non-Spending purpose fails the head match, which is exactly the
+% source's "No datum found"/purpose rejection (CLG-03, LD-D1); the
+% schema checks the ignored _TxOutRef completely (CLG-04, CLG-05). The
+% datum fields bind in source field order through the imported datum
+% module faucet_datum_v1 (constructor faucet_datum/2, the sibling
+% <datum>_v1 convention); datum schema modules are not yet resolvable
+% products at the base commit (accepted-pending-route, A6, CLG-15).
+%
+% Locked-surface expressibility (CLG-15) - every policy conjunct rides
+% on unattested forms. (1) inputHasAccessToken: no attested relation
+% reads tx inputs at all (the repo-wide census, the CU-026 header and
+% CU-113 recording), and the currency-symbol projection of the spent
+% value plus its membership need the value algebra, which has no form
+% (the CU-050/CU-026/CU-113 sweeps). (2)/(3) the valuePaidTo legs: the
+% redeemer payload (senderPkh, accessTokenName) cannot be bound - a
+% redeemer-pattern clause head is unattested (CLG-09/CLG-15; the
+% locked fixture ignores the redeemer) - and a payee-key token-quantity
+% read has no attested relation: the pre-lock tx_output/2 yields only a
+% payment-key-hash payee and a lovelace integer (FC05 dispatch.clog:22
+% idiom; CU-205's disclosed semantics), outside the (symbol, name)
+% quantity shape. (4) the continuing-output uniqueness and
+% remaining-stock equation: continuing outputs (outputs at the
+% script's own address excluding the spent input) have no attested
+% enumeration, and input-minus-output token arithmetic is arithmetic
+% construction beyond ground comparisons (the CU-025/CU-026/CU-205
+% wave census; the CU-164 recorded sweep). (5) checkDatum: the
+% continuing output's inline datum has no attested read (the CU-107
+% inline-datum gap), so the datum-equality check has no operand. No
+% traversal_bound is declared because no clause enumerates signatories
+% (unused bounds are located errors, LD-D2, CLG-13).
+%
+% Posture (CLG-17): rung (b), fail-closed. All five conjuncts are
+% carried by faucet_distribution_honoured/1, declared with no defining
+% clauses, so the single clause matches no admissible context and the
+% validator rejects every transaction (LD-D1; the CU-164 sibling
+% posture - the same Plinth spending-validator shape with gapped value
+% legs). Expressing only the head (rung (a)) would accept any spend of
+% the faucet UTxO with any present, well-formed datum - authorizing
+% exactly the unverified stock drainage the five conjuncts exist to
+% prevent - so the fail-open reading is not taken (the CU-113/CU-154
+% precedent; rung (c) is reserved for no-op-ish source accepts, which
+% this policy is not). Net acceptance relation (CLG-17): stronger than
+% the source - every context is rejected, including every context the
+% source accepts; nothing is accepted where the source rejects.
+%
+% Parameters (CLG-19.3): accessTokenSymbol and faucetTokenSymbol are
+% deployment-applied parameters (unsafeApplyCode, :194-197); every leg
+% that would consume them is a recorded gap, so they have no cardalog
+% call site here - values are fixed at deployment and no hex literal is
+% fabricated (CLG-10; the CU-019/CU-095/CU-104/CU-113 parameter
+% disposition). Relocating them to the datum would change the policy
+% (the faucet operator, not the spender, fixes the two currencies), so
+% the datum-relocation default is not taken.
+%
+% The redeemer is a named ignore _Redeemer and the datum fields named
+% ignores _WithdrawalAmount, _FaucetTokenName (CLG-05); the schema
+% still checks their positions completely (LD-D1). The traceIfFalse
+% messages (:171-175) and traceError strings (:139, :146, :186) are
+% error text with no on-chain counterpart beyond rejection; here,
+% head mismatch and carrier failure are the rejection path (LD-D1).
+% Locked-form artifact: accepted-pending-route per A6 - today's check
+% route still rejects the locked fixture surface (style guide
+% read-first item 1, HARNESS.md baseline 2026-09-22); per the work
+% order this lane ran no builds, parsers, or compilers - the
+% controller verifies.
+
+:- module(cu124_plinth_faucet_validator, [faucet_withdraw/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(faucet_datum_v1).
+
+:- plutus(v3).
+:- export_validator(faucet_withdraw/1).
+
+% Fail-closed carrier of the five gapped conjuncts (source
+% FaucetValidator.hs:122-169): declared, with no defining clauses - see
+% the header posture note (CLG-17 b). semidet is consistent with a
+% relation that yields no solutions.
+:- predicate(faucet_distribution_honoured/1).
+:- argument(faucet_distribution_honoured/1, 1, tx_info, in).
+:- determinism(faucet_distribution_honoured/1, semidet).
+
+% The head exposes the complete outer V3 path used by this validator
+% (locked fixture:10-17): Spending purpose, present FaucetDatum. The
+% body spells the source's acceptance condition - the five token
+% bookkeeping conjuncts; the single goal has no defining clauses, so no
+% admissible context matches this clause and the validator rejects
+% every transaction (LD-D1; CLG-17 b; net relation stated in the
+% header).
+faucet_withdraw(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(faucet_datum(_WithdrawalAmount,
+                                          _FaucetTokenName))))
+) :-
+    faucet_distribution_honoured(TxInfo).

@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/batteries/CU-141.json
+unit: CU-141-plutus-apps-use-case-game  corpus-row: CC-0141
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs", "note": "r26 recorded gap; r27 re-verifies the refusal"}
+claim: RECORDED-GAP
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseGame
+check exit=1
+  fail: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.pascard
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.pascard:48:6: error: [PASC-EP-E005] unknown type 'Bytes': the locked surface knows PaymentKeyHash and PosixTime
+compile default exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.pascard:48:6: error: [PASC-EP-E005] unknown type 'Bytes': the locked surface knows PaymentKeyHash and PosixTime
+compile -O1 exit=1
+  ./examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.pascard:48:6: error: [PASC-EP-E005] unknown type 'Bytes': the locked surface knows PaymentKeyHash and PosixTime
+rows_tested=0 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-VERIFIED RECORDED-GAP

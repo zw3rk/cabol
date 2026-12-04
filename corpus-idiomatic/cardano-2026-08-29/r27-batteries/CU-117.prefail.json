@@ -1,0 +1,71 @@
+{
+ "unit": "CU-117-vesting-permissioned-oracle",
+ "corpus_row": "CC-0117",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.pascard",
+ "artifact_sha256": "dff46ab4d4164a1000da433cd04e894fd82ca1fab25dc8142853d5ebd03a44bc",
+ "oracle": {
+  "repo": "cardano-apexpool/opshin-smart-contract-examples",
+  "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce",
+  "path": "vesting_oracle_fee/vesting/contract.py",
+  "note": "spend Claim(beneficiary sig :61-63 + deadline fence contains(make_from) :64-66 + fee output scan :70-78 + oracle ref-input info>limit :82-91)/Refund(source sig :92-93)/else assert False (:94-95)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-claim-full",
+   "expect": "accept",
+   "why": "source accepts: beneficiary-signed, deadline passed (lower 1000, closed), fee 1500000 found and covered, oracle ref input info 100 > limit 42 (contract.py:61-91)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #66666666666666666666666666666666666666666666666666666666, I 1500000, I 1000, I 42]]]]))"
+  },
+  {
+   "name": "accept-claim-varied-keys",
+   "expect": "accept",
+   "why": "source accepts: second key set, beneficiary-signed, fence and fee and oracle leg satisfied (contract.py:61-91)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb, B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #66666666666666666666666666666666666666666666666666666666, I 500000, I 2000, I 7]]]]))"
+  },
+  {
+   "name": "accept-refund-source-signed",
+   "expect": "accept",
+   "why": "source accepts: source-signed refund, no other check (contract.py:92-93)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #66666666666666666666666666666666666666666666666666666666, I 1500000, I 1000, I 42]]]]))"
+  },
+  {
+   "name": "reject-claim-no-oracle",
+   "expect": "reject",
+   "why": "PROBE fail-open: beneficiary-signed, deadline-passed, fee-paid claim with NO oracle reference input; source rejects (dc leg contract.py:82-91); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #66666666666666666666666666666666666666666666666666666666, I 1500000, I 1000, I 42]]]]))"
+  },
+  {
+   "name": "reject-claim-wrongsig",
+   "expect": "reject",
+   "why": "source rejects: beneficiary signature missing (contract.py:61-63); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #66666666666666666666666666666666666666666666666666666666, I 1500000, I 1000, I 42]]]]))"
+  },
+  {
+   "name": "reject-claim-early",
+   "expect": "reject",
+   "why": "source rejects: valid_range below deadline (contract.py:64-66); artifact rejects: StartsAtOrAfter fails (lower 500 < 1000)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #66666666666666666666666666666666666666666666666666666666, I 1500000, I 1000, I 42]]]]))"
+  },
+  {
+   "name": "reject-claim-unpaid-fee",
+   "expect": "reject",
+   "why": "source rejects: fee too small (contract.py:75-76); artifact rejects: ValuePaidToAtLeast fails (1000 < 1500000)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7272727272727272727272727272727272727272727272727272727272727272, I 0], Constr 0 [Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #66666666666666666666666666666666666666666666666666666666, I 1500000, I 1000, I 42]]]]))"
+  },
+  {
+   "name": "reject-refund-wrongsig",
+   "expect": "reject",
+   "why": "source rejects: source signature missing (contract.py:92-93); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #66666666666666666666666666666666666666666666666666666666, I 1500000, I 1000, I 42]]]]))"
+  },
+  {
+   "name": "reject-wrong-redeemer-tag",
+   "expect": "reject",
+   "why": "source rejects: wrong redeemer (assert False contract.py:94-95); artifact rejects: no arm matches Constr 4",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3, B #36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15, B #66666666666666666666666666666666666666666666666666666666, I 1500000, I 1000, I 42]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

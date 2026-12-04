@@ -1,0 +1,10 @@
+8a0fabe45bef45e07c0e5e8b8e59d47eed77e806796eb889131c116da25d3558  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/CU-053-cip-113-programmable-tokens-platform.cabol
+703a04a0a61901acb8853e23cf99c9d3ddb10171c7fce43d27c82b4b9babedc3  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/SOURCE.md
+e2c779ba7515e4554931445a498a47742ab2476d6ae10a71b8fca188dda05705  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/LIMITATIONS.md
+7c48954b28f6db6990c56395a5d732a2af8994c5481285c1fd2d9252880ba757  examples/corpus-idiomatic/cardano-2026-08-29/CU-053-cip-113-programmable-tokens-platform/VERIFICATION.md
+77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327  corpus/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+74072e533a6d836e7ac85d81ec827fe507c4d9998b0445af70299359489b1c3e  corpus/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/lib/linked_list.ak
+7b57ba6eb775c46635686e0a590857611be7aa0d94600893b4fee78b9fd1f3a9  corpus/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/lib/types.ak
+ba918de69a4c60785ca444f4881e6808349ad353f268952ce8eee48830ebe342  corpus/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/lib/utils.ak
+f15fb7865148cfa9deb8da6a443d5c0ab2344c72e1b83ffaf4fab1bebb4c07a1  corpus/repositories/cardano-foundation/cip113-programmable-tokens-platform/e63fa0af433e/src/substandards/freeze-and-seize/validators/blacklist_spend.ak
+(corpus/ = /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/ — read-only corpus root; the pinned-commit checkout directory on disk is the 12-char prefix e63fa0af433e of commit e63fa0af433ee39b2069521c2dd7579e1c919f89)

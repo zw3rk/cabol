@@ -1,0 +1,9 @@
+CONTRACT Probe16Control
+TARGET PlutusV3
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    CONST Custodian AS PaymentKeyHash = PaymentKeyHash("08b1ca5b08b1ca5b08b1ca5b08b1ca5b08b1ca5b08b1ca5b08b1ca5b")
+    REQUIRE Custodian IN Ctx.Signers
+    ACCEPT
+END VALIDATOR
+END CONTRACT

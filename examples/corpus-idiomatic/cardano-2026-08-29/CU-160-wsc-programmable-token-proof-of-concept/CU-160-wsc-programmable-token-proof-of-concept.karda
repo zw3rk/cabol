@@ -1,0 +1,245 @@
+/ unit-id: CU-160-wsc-programmable-token-proof-of-concept
+/ corpus-row: CC-0160
+/ source-repo: input-output-hk/wsc-poc
+/ source-commit: 2e815a1c034b33d7e06123fe2422e004d395fd28
+/ source-path: src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs
+/ source-sha256: 99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e
+/ license: unknown
+/ purpose: spending/rewarding (base spending validator plus two withdraw-zero stake validators; no locked combinator for rewarding -- no entry registered)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0160-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ WSC programmable-token proof of concept (input-output-hk/wsc-poc,
+/ src/programmable-tokens-onchain/lib/SmartTokens/
+/ ProgrammableLogicBase.hs), translated onto the locked Karda surface
+/ (locked FC01 fixture layer: slash comments and q-shaped bindings).
+/ The module hosts three validators of the mini-ledger security model.
+/ mkProgrammableLogicBase (lines 754-821) is the SPENDING validator at
+/ the shared programmable-token payment credential: it forces every
+/ spend of a mini-ledger UTxO to be accompanied by one of two stake
+/ validators through the withdraw-zero pattern (docstring lines
+/ 756-767), and its whole decision is the delegation witness (below).
+/ mkProgrammableLogicGlobal (lines 1273-1389) and mkProgrammableSeize
+/ (lines 1391-1446) are REWARDING (withdraw-zero stake) validators:
+/ the transfer path (TransferAct) and the third-party clawback path
+/ (SeizeAct) respectively.
+/
+/ Mapping: no entry is stated and nothing is exported -- the recorded
+/ CU-052/CU-053/CU-115 no-export disposition. Three grounds. (1) Two of
+/ the three endpoints are rewarding purpose; the frozen extension list
+/ is exactly module, imports:, constrType, cast, spendingValidator,
+/ exportValidator (PHASE8 authority, "Karda" freeze paragraph;
+/ KRD-15(2)), so the global and seize validators are unstatable, and a
+/ spending-only registration would misrepresent a module whose base
+/ spend is defined BY its delegation to the unstated stake side.
+/ (2) The base spend is datum-blind in the source -- it reads no datum
+/ field and names no datum type anywhere in the pinned file -- while
+/ the locked combinator always fixes a required-Just datum type
+/ (KRD-15(3)); declaring a datum module would fabricate a datum
+/ presence and shape the source does not state (the CU-115 ground that
+/ a registration is "unfaithful, not merely unhelpful"). (3) The base
+/ spend's single policy leg needs the withdrawals view and redeemer-tag
+/ dispatch, both unsanctioned (below), so no honest body exists; an
+/ accepting body would be the forbidden fail-open posture on a pure
+/ security gate, since the delegation check is a real check (KRD-17).
+/
+/ Redeemer unions are in-policy constructor dispatch, pre-lock route
+/ only (KRD-15(4)): BaseSpendRedeemer SpendViaGlobal=0 /
+/ SpendViaSeize=1 with the withdrawal index (lines 786-791);
+/ ProgrammableLogicGlobalRedeemer TransferAct=0 / SeizeAct=1 with the
+/ proof/witness index lists (lines 1142-1172); MintProof Member=0 /
+/ NonMember=1 (lines 1133-1140). No redeemer reaches a locked policy
+/ (KRD-15(6)), so the dispatch is boundary-invisible; the family idiom
+/ of separate artifacts per decision path is superseded here by the
+/ no-export posture, and the cross-arm rejections (a SeizeAct redeemer
+/ routed to the global validator, line 1388-1389; a TransferAct
+/ redeemer routed to the seize validator, line 1413) are recorded, not
+/ rendered.
+/
+/ Validator parameters have no locked home: the base spend's two stake
+/ credentials globalCred and seizeCred (line 793) and the stake
+/ validators' protocol-params state-token currency symbol
+/ protocolParamsCS (lines 1283, 1405) are compile-time parameters. No
+/ identity literal spelling exists (KRD-12) and no datum module exists
+/ to relocate them into on this no-export path (KRD-19(3)); they remain
+/ named contract parameters only (the CU-104/CU-060 disposition). In
+/ the deployed protocol the two credentials are fields 3 and 4 of the
+/ ProgrammableLogicGlobalParams reference datum (Types/ProtocolParams.hs:61-66,
+/ sibling file cited for facts only, off-surface), which the stake
+/ validators themselves resolve at the redeemer-supplied paramsRefIdx
+/ and authenticate by the state token (pparamsAtRefIdx, lines 912-926).
+/
+/ Policy decisions kept as contract, not as code (each needs views or
+/ forms outside the locked set, and is recorded, never silenced):
+/
+/ 1. Transfer accounting (mkProgrammableLogicGlobal TransferAct, lines
+/    1297-1375): aggregate the non-Ada input value at the programmable
+/    credential with per-input owner witnessing (pvalueFromCred, lines
+/    374-519 -- a pubkey owner signs, lines 442-447; a script owner is
+/    witnessed by the withdrawal entry at the redeemer-supplied index,
+/    lines 448-472; the hybrid phase/builtin accumulation is cost
+/    engineering with no policy content), filter the policies through
+/    directory-node proofs with cached transfer-script witnesses
+/    (pcheckTransferLogicAndGetProgrammableValue, lines 947-1039), add
+/    the validated mint/burn delta (Member proofs self-penalize by
+/    counting toward the base expectation; NonMember proofs must be
+/    covered, lines 1092-1116; pcheckMintLogicAndGetProgrammableValue,
+/    lines 1073-1123), and require the outputs at the base credential
+/    to contain the expected value (poutputsContainExpectedValueAtCred,
+/    lines 597-752, with its single-asset, wholesale-move, and builtin
+/    containment fast paths). Needs the inputs, outputs,
+/    reference-inputs, withdrawals, mint, signatories-of-context,
+/    script-info, and value-map views end to end (KRD-15(5),(6)), plus
+/    Value union/difference builtins with no locked counterpart.
+/ 2. State-token authentication (phasCSH, lines 840-843;
+/    phasCSHOrFalse, lines 860-866): the first non-Ada policy of a
+/    directory or params UTxO must equal the expected currency symbol.
+/    The first-non-Ada extraction is value traversal (KRD-15(5)); the
+/    final equality is rendered inside the kernels' fetch conditions
+/    below only as far as operands arrive by parameter.
+/ 3. Seize clawback (mkProgrammableSeize, lines 1405-1446; and
+/    processThirdPartyTransfer, lines 1628-1689): walk every input,
+/    pair each base-credential input with the next continuing output,
+/    require address, datum, and reference script preserved
+/    (pcheckCorrespondingThirdPartyTransferInputsAndOutputs, lines
+/    1555-1611), allow only the seized policy to differ and return its
+/    signed delta (pvalueEqualsDeltaCurrencySymbol, lines 1832-1947 --
+/    builtin canonical difference; the ada top-up arm, lines 1881-1888,
+/    needs the empty-byte-string literal with no frozen spelling,
+/    KRD-12), accumulate delta plus minted tokens for the seized policy
+/    (ptokensForCurrencyPairs, lines 1470-1488), and require the
+/    remaining base-credential outputs to contain it (ptokenPairsContain,
+/    lines 1505-1537). All ledger traversal (KRD-15(5),(6)) and the
+/    sorted token-pair merges (ptokenPairsUnionFast, lines 207-245;
+/    pcurrencyPairsUnionFast, lines 261-306; pvalueUnionFast, lines
+/    319-324) are outside the locked contract.
+/ 4. Rewarding-purpose self-checks: both stake validators require
+/    pisRewardingScript (lines 1374, 1436); script-info inspection is
+/    unsanctioned (KRD-15(6)).
+/ 5. Off-chain redeemer constructors (absoluteToRelativeInputIdxs,
+/    lines 1186-1196, with its strict-increase rejections;
+/    mkSeizeActRedeemerFromRelativeInputIdxs / ...FromAbsoluteInputIdxs,
+/    lines 1208-1237): host-side witness packaging whose deltas need
+/    scalar subtraction, outside the attested arithmetic (the CU-105
+/    record); kept as contract, not rendered.
+/ 6. pisScriptInvokedEntries (lines 346-358) is dead in the source
+/    ("NOTE: no validator calls this any more", line 339 -- a retained
+/    benchmark scan baseline) and has no policy content to translate.
+/ 7. The worked example of corresponding and remaining outputs (comment
+/    block, lines 1691-1757) is prose spec, not policy, and is not
+/    translated (the CU-083 docstring precedent).
+/
+/ What the locked surface does express are six decision kernels,
+/ rendered as pure Boolean lambdas over relocated parameters (the
+/ CU-083/CU-115 device): each states its decision conditionally on the
+/ caller having performed the fetch or dispatch the surface cannot
+/ spell; equality, membership, comparisons, the scalar & conjunction,
+/ and the +/ threshold-count reduction are the attested idiom.
+
+/ delegationWitnessMatch: the base spending validator's whole decision
+/ (lines 818-821): the withdrawal entry at the redeemer-witnessed index
+/ must carry the credential the redeemer tag claims -- SpendViaGlobal
+/ names globalCred, SpendViaSeize names seizeCred (line 818; the tag
+/ dispatch is KRD-15(4)). The already-fetched entry credential and the
+/ tag-resolved claimed credential arrive by parameter, in
+/ already-comparable spellings; both halves of the source's witness are
+/ self-validating (a wrong index resolves to another credential and a
+/ wrong arm names the other validator, docstring lines 769-774). 1b:
+/ the delegation is witnessed; 0b: it is not.
+delegationWitnessMatch:{[witnessedCredential;claimedCredential]
+  match:witnessedCredential=claimedCredential;
+  match
+ };
+
+/ pubkeyOwnerWitnessed: the transfer path's pubkey-owner arm (lines
+/ 442-447): a mini-ledger input owned by a public-key credential
+/ contributes only when its owner key is among the transaction
+/ signatories -- the decision of psignedByInline (lines 95-113), whose
+/ first-two unrolling over a pelem fallback is cost engineering around
+/ plain membership. The owner key is read from the input address's
+/ staking credential (lines 432-434), a ledger traversal the surface
+/ cannot spell (KRD-15(5)), so the key and the signatory list arrive by
+/ parameter; membership is the sanctioned form (KRD-10). 1b: the owner
+/ witnessed; 0b: not.
+pubkeyOwnerWitnessed:{[ownerPkh;signatories]
+  witnessed:ownerPkh in signatories;
+  witnessed
+ };
+
+/ transferLogicInvoked: the transfer path's positive-proof script
+/ witness (lines 1009-1015): a policy's directory node authorizes the
+/ policy only when its transfer-logic script is invoked -- satisfied
+/ when the script equals the cached witness of an adjacent identical
+/ script, else when the withdrawal entry at the proof's witnessed index
+/ carries it. The node script and the two already-fetched invocation
+/ candidates (cached witness, witnessed withdrawal credential) arrive
+/ by parameter; at-least-one over the candidates reproduces the
+/ source's cache-then-witness disjunction exactly, and a miss on both
+/ rejects. 1b: the transfer logic witnessed; 0b: not.
+transferLogicInvoked:{[nodeTransferScript;invocationCandidates]
+  hits:+/nodeTransferScript=invocationCandidates;
+  invoked:hits>=1;
+  invoked
+ };
+
+/ negProofNodeCovers: the escape-critical covering-interval check
+/ shared by the transfer path's negative proof (the nodeKey<currCS
+/ dispatch at line 990-991 with currCS<nodeNext at line 994) and the
+/ mint path's NonMember proof (lines 1108-1112, both inequalities
+/ checked): a directory node may exclude a policy from the programmable
+/ set only when its authenticated (key, next) interval strictly
+/ contains the policy's currency symbol. Operands arrive by parameter
+/ from the node datum the surface cannot fetch or decode. 1b: covered;
+/ 0b: not covered.
+negProofNodeCovers:{[nodeKey;policyCS;nodeNext]
+  belowCovered:nodeKey<policyCS;
+  aboveCovered:policyCS<nodeNext;
+  covers:belowCovered&aboveCovered;
+  covers
+ };
+
+/ posProofKeyMatches: the transfer path's positive-proof key identity
+/ (line 1016, "directory proof mismatch"): a directory node claims a
+/ policy only when the node's key equals the policy's currency symbol;
+/ the negative direction is negProofNodeCovers above, and the node is
+/ in either case authenticated by the state token (lines 995, 1017,
+/ 1111 -- the phasCSH extraction of item 2). 1b: the node claims the
+/ policy; 0b: it does not.
+posProofKeyMatches:{[nodeKey;policyCS]
+  matches:nodeKey=policyCS;
+  matches
+ };
+
+/ issuerScriptInvoked: the seize path's issuer witness (lines
+/ 1441-1443): the seized policy's directory node names an issuer-logic
+/ script, and the seizure is valid only when the withdrawal entry at
+/ the redeemer-witnessed index carries that script's credential (the
+/ positional fetch is the recorded gap). 1b: the issuer logic
+/ witnessed; 0b: not.
+issuerScriptInvoked:{[issuerScript;witnessedCredential]
+  invoked:issuerScript=witnessedCredential;
+  invoked
+ };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ deploys nothing -- it accepts nothing and rejects nothing on-chain.
+/ Against the source the relation is strictly stronger, never weaker:
+/ the source admits delegated base spends and the transfer and seize
+/ transactions satisfying the invariants enumerated above, and this
+/ artifact authorizes no transaction; the six kernels are contract
+/ records, not entries, and the source's own rejects (undelegated
+/ spends, unprovoked policies, uncovered NonMember mints, escaping
+/ mini-ledger value, unverified seizures) are subsumed by the same
+/ absence. The unexpressible residue is of traversal and dispatch
+/ machinery (withdrawal, input, output, reference-input, mint,
+/ script-info, and value-map views; constructor dispatch; value
+/ arithmetic; identity literals), not of an expressible policy leg
+/ left silent.
+/
+/ Locked-form artifact: accepted-pending-route per A6 (the locked
+/ fixture itself fails the campaign-base check route; style-guide
+/ verification note 2026-09-22); this lane ran no route check (the work
+/ order forbids running the compiler), and the controller verifies the
+/ route at the integration gate.

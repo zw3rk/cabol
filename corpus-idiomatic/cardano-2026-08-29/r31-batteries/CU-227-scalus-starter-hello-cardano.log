@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-04/CU-227-scalus-starter-hello-cardano.json
+unit: CU-227-scalus-starter-hello-cardano  corpus-row: CC-0227
+oracle: {"repo": "scalus3/scalus-starter", "commit": "8b2a87ea971a12155c55b64e420", "path": "src/main/scala/starter/MintingPolicy.scala", "note": "mint view does not spell the expected token-name string (standing refusal, no overlay change)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2801 line 88, column 42-line 88, column 52: expected the token name string in the mint view, as in tx[`mint;`asset(`script;"6e6674")]
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

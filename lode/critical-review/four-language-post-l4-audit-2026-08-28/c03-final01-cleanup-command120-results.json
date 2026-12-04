@@ -1,0 +1,32 @@
+[
+  {
+    "head": "25ffc22723715f003a73d6d9fb0b64dc4a07c0a6",
+    "command": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "/bin/bash",
+      "scripts/test/family/test_glm_test_process_cleanup.sh"
+    ],
+    "exit": 0,
+    "elapsed": 12.730751041788608,
+    "recorded_at": "2026-09-08T02:31:25.193575+00:00",
+    "log": "/private/tmp/cabol-completion-20260908/c03-final01-cleanup-command120-bash3.log",
+    "scope": "Ad-hoc outer command bound only; script internal poll deadlines, all assertions and approved source suite budgets unchanged."
+  },
+  {
+    "head": "25ffc22723715f003a73d6d9fb0b64dc4a07c0a6",
+    "command": [
+      "timeout",
+      "--kill-after=5s",
+      "120s",
+      "bash",
+      "scripts/test/family/test_glm_test_process_cleanup.sh"
+    ],
+    "exit": 0,
+    "elapsed": 13.019806082826108,
+    "recorded_at": "2026-09-08T02:31:38.216922+00:00",
+    "log": "/private/tmp/cabol-completion-20260908/c03-final01-cleanup-command120-bash5.log",
+    "scope": "Ad-hoc outer command bound only; script internal poll deadlines, all assertions and approved source suite budgets unchanged."
+  }
+]

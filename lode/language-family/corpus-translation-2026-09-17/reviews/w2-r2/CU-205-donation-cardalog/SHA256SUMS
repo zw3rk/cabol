@@ -1,0 +1,14 @@
+# reviewer: moonshot-kimi/k3 (moonshot-kimi provider), fresh context, reasoning max
+# review provider per the user's 2026-09-24 third substitution (CLAUDE.md)
+# W2 RE-REVIEW round 2 (campaign plan L-5, revise round 1 of <=2 — final round); dossier date 2026-09-26
+# base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+47990439d9cb0aed9c33f870f84aa533523786cdcd0722bccf0b0f8f8b0bb751  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r2/CU-205-donation-cardalog/REVIEW.md
+80fa1c2ed00a84da88ff21ecf380148779d195260d590273d74d4d36d9c24573  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.clog
+61f5bfc501b80e9ce6edf723d855ea2b9a4ba403aa7a18119a3dd9e0ad190462  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/SOURCE.md
+daaa29b8d99aac8e7b900785d84ec02517342bad4ad304d5c48a6cf568dbcfca  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/LIMITATIONS.md
+ee386cfd8a94ff83acc7cf5a1c368c942dd10e0b91efce1329931fc1990d0737  examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/donation/contracts/donation.hl
+8661eada61a2e6b1183a2777a9a027c8062f1af565465704737d3ac42c68330c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/donation/src/helios.js
+bbffabf6b13a96a5fef64df73d793738d7e6d1ecf64fcd8ca8213343cfcd882b  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-205-donation-cardalog/REVIEW.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md

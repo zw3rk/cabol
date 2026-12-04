@@ -1,0 +1,51 @@
+; Test-only retired host-IR surface (parse + lower + residual compile).
+; No public_name: not installed, no product caller. In-tree tests link
+; this library; none of its parser/compiler modules appear in the
+; cabol.pascard install tree.
+;
+; Lane 88 r26: the retired host-IR units (Menhir chain, Ast/Lower,
+; Pretty, host eval/codec, Bound_coll, Assign, Script_record) moved here
+; from src/pascard (ADDENDUM 12(3)(7) dedicated deletion lane), so the
+; installed library can no longer parse or lower an older-surface
+; program. The Menhir units are first-class members now (the r22
+; build-time copies are gone); Parse_diag.Error identity is preserved
+; trivially — there is no product Parser left to confuse it with.
+; Lane 88 r22: surface_bridge/surface_resolve are vendored copies of the
+; retired product modules (same content as src/pascard at removal) so the
+; sealed FC05 recovery path keeps its error vocabulary and resolve step;
+; the product units are gone from cabol.pascard.
+
+(ocamllex lexer)
+
+(menhir
+ (modules parser))
+
+(copy_files# ../../../src/pascard/measurement_tools.ml)
+(copy_files# ../../../src/pascard/flagship_process.ml)
+
+(library
+ (name pascard_legacy_regression)
+ (wrapped true)
+ ; Lane 88 r22: the vendored surface_bridge/surface_resolve name the
+ ; private product Gov_boundary unit, whose CMI is not installed — resolve
+ ; it through the library objs dir like the rb01 private-core stanza.
+ ; Rebuild when a private interface changes (src/pascard/dune,
+ ; private_cmi.stamp).
+ (flags
+  (:standard -open Cabol_pascard -open Cabol_pascard.Pascard -I
+   src/pascard/.cabol_pascard.objs/byte))
+ (preprocess
+  (action
+   (progn
+    (echo "(* private interfaces: ")
+    (cat %{dep:../../../src/pascard/private_cmi.stamp})
+    (echo " *)\n# 1 \"%{input-file}\"\n")
+    (cat %{input-file}))))
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.cps cabol.common
+   cabol.uplc zarith unix)
+ (modules lexer parser parse surface_bridge surface_resolve parse_checked
+   legacy_parse_checked parse_rd parse_rd_core parse_rd_diag parse_diag
+   parse_type_meta subrange_typing nongoal flagship_process measurement_tools
+   residual_sc_surface smoke vesting_portfolio recovery_vault pascard_legacy
+   ast lower pretty host_eval host_codec assign bound_coll script_record
+   datum_bound host_ir_compile))

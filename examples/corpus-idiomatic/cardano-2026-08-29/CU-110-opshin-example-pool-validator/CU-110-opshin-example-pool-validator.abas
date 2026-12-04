@@ -1,0 +1,110 @@
+' unit-id: CU-110-opshin-example-pool-validator
+' corpus-row: CC-0110
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/pool_validator.py
+' source-sha256: 8fa5826aaffb55c75c89bab3c638e48bc0a1c06047630914099054bfe62241c7
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0110-adabasic
+' reviewer: queued
+
+' Single-UTxO liquidity-pool validator (OpShin example
+' pool_validator.py, spending). The pool lives in one UTxO anchored
+' by a pool NFT: the spent input must hold exactly one pool NFT
+' (:98) and the continuing pool output is the first transaction
+' output holding exactly one pool NFT (find_own_output, :51-56).
+' The spent datum is a 6-tuple: token_a, token_b, pool_nft (each an
+' AssetClass: policy id + token name, :6-11), lp_token (policy id),
+' minted_lp_tokens and swap_fee (:67-71); LP tokens move under
+' policy lp_token with token name pool_nft.name (:74). The raw-int
+' redeemer selects Swap=0, DepositLiquidity=1, WithdrawLiquidity=2
+' (:13-15). Every leg re-reads the continuing output's inline datum
+' (same six fields, :82-96) and pins token_a/token_b/pool_nft/
+' lp_token/swap_fee unchanged (:101-105) plus: the output carries no
+' reference script (:99-100), and the leg invariant holds --
+' deposit: out supply = datum supply + minted delta, delta > 0, and
+' out_lp^2 <= out_a*out_b (:107-112); withdraw: same supply equation
+' with delta < 0 and the same inequality (:113-118); swap: datum
+' supply and minted delta unchanged (:120-121) and the fee invariant
+' fee_den^2*old_a*old_b <= (new_a*fee_den - diff_a*fee_num) *
+' (new_b*fee_den - diff_b*fee_num), fee_den=1000, diff =
+' max(0, new-old) charged on the injected side only (:29-48,
+' :119-128).
+'
+' The expressible shell is the purpose boundary, the input-datum
+' decode and the redeemer dispatch. The source asserts a Spending
+' purpose over own_spent_utxo(tx.inputs, purpose) and resolves the
+' spent datum with resolve_datum_unsafe (:62-70); the SPENDING
+' CONTEXT line and the typed DIM below enforce both -- a
+' non-Spending purpose rejects at the boundary (the source's
+' "Invalid purpose" assert, :64-65), a missing or malformed datum at
+' the DIM. The source redeemer is a raw int; the CASE labels below
+' stand for its symbolic constants 0/1/2, and no integer CASE label
+' or redeemer-value comparison exists on this surface (ABA-20).
+'
+' Every policy leg is inexpressible. There is no transaction-output (probe ABA-08-ctx-outputs.abas)
+' access or iteration to run find_own_output (:51-56, :73; ABA-08,
+' ABA-13), no output inline-datum read (:82-96), no value quantity
+' lookup on the input or output value (quantity_of_asset /
+' quantity_of, :18-26, :76-80), no mint census beyond per-asset exact pins (probe ABA-20-spend-mint-watch.abas) for the LP
+' delta (:74), no reference-script projection (:99-100), no datum
+' equality for the five unchanged fields is unprovable here (output datum refuses per probe ABA-08-ctx-outputs.abas), as is arithmetic for the
+' leg invariants -- every operand comes from the unreadable values
+' above. Each arm therefore fails closed (ABA-22 rung b): accepting
+' would authorize an unverified pool-state transition.
+'
+' Net relation: this validator accepts nothing. The source accepts a
+' spending execution exactly when its pool-UTxO continuity checks
+' pass and the selected leg's invariant holds. Fail-closed rather
+' than manufacture an accept; this validator must not be deployed in
+' the source's place.
+'
+' Schema note: USES PoolDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base), named for the source's anonymous 6-field pool datum
+' tuple -- fields TokenA, TokenB, PoolNft, LpToken, MintedLpTokens,
+' SwapFee (source token_a, token_b, pool_nft, lp_token,
+' minted_lp_tokens, swap_fee); each AssetClass field is the source's
+' (PolicyId symbol, TokenName name) pair (:6-11).
+
+CONTRACT FamilyOpshinPool
+TARGET PlutusV3
+USES PoolDatumV1
+
+VALIDATOR Pool
+    SPENDING CONTEXT Ctx
+    ' Decode the spent pool datum once; mirrors the source's
+    ' resolve_datum_unsafe over its own spent UTxO (:67-71). A
+    ' missing or malformed datum rejects here, in every action.
+    DIM PoolState AS PoolDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE DexRedeemerSwap
+            ' Swap (int 0): LP supply and the minted delta must be
+            ' unchanged (:120-121) and check_swap's fee invariant
+            ' must hold over the four value quantities (:122-128).
+            ' Output, value and arithmetic access is missing (see
+            ' above), so the swap cannot be verified.
+            REJECT "swap cannot be verified"
+        CASE DexRedeemerDepositLiquidity
+            ' Deposit liquidity (int 1): out supply = datum supply +
+            ' minted delta, delta > 0, and out_lp^2 <= out_a*out_b
+            ' (:107-112). Mint, output, value and arithmetic access
+            ' is missing, so the deposit cannot be verified.
+            REJECT "deposit liquidity cannot be verified"
+        CASE DexRedeemerWithdrawLiquidity
+            ' Withdraw liquidity (int 2): the same supply equation
+            ' with delta < 0 and the same inequality (:113-118).
+            ' Missing the same machinery, so the withdrawal cannot
+            ' be verified.
+            REJECT "withdraw liquidity cannot be verified"
+        CASE ELSE
+            ' The source's totality arm: assert False "Invalid
+            ' redeemer" (:129-130).
+            REJECT "invalid redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

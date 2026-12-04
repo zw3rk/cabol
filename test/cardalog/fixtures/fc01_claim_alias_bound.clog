@@ -1,0 +1,9 @@
+% Same FC01 claim shape with a different fact and head — no fc01_claim/beneficiary tokens.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_validity_lower(integer::out) is semidet.
+pred payee(payment_key_hash::in) is semidet.
+pred unlocked(integer::out) is semidet.
+
+payee("82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b").
+
+unlocked(Lower) :- payee(Key), tx_signatory(Key), tx_validity_lower(Lower), Lower >= 1000.

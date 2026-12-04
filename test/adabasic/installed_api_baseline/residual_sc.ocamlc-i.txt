@@ -1,0 +1,52 @@
+module R = Cabol_backend.Residual_sc_pred
+module Arts = Cabol_backend.Backend_artifacts
+module Eval = Cabol_backend.Eval_reference
+val language_id : string
+val eval_signer_member :
+  pkh:string ->
+  Cabol_uplc.Uplc_ast.data -> Cabol_backend.Compile.compile_outcome * Eval.t
+val eval_has_signer :
+  pkh:string ->
+  Cabol_uplc.Uplc_ast.data -> Cabol_backend.Compile.compile_outcome * Eval.t
+val eval_validity_lower_ok :
+  deadline:int ->
+  Cabol_uplc.Uplc_ast.data -> Cabol_backend.Compile.compile_outcome * Eval.t
+val eval_tx_lower_bound :
+  deadline:int ->
+  Cabol_uplc.Uplc_ast.data -> Cabol_backend.Compile.compile_outcome * Eval.t
+val eval_value_paid_to_ge :
+  addr:string ->
+  need:int ->
+  Cabol_uplc.Uplc_ast.data -> Cabol_backend.Compile.compile_outcome * Eval.t
+val eval_value_paid_to :
+  addr:string ->
+  need:int ->
+  Cabol_uplc.Uplc_ast.data -> Cabol_backend.Compile.compile_outcome * Eval.t
+val eval_vault_s3_claim :
+  beneficiary:string ->
+  deadline:int ->
+  min_payout:int ->
+  ?addr:string -> Cabol_uplc.Uplc_ast.data -> R.vault_s3_claim_legs
+val vault_s3_claim_ok : R.vault_s3_claim_legs -> bool
+val compile_vault_s3_claim :
+  ?residual_mode:Arts.residual_mode ->
+  beneficiary:string ->
+  deadline:int ->
+  min_payout:int ->
+  ?addr:string -> unit -> Cabol_backend.Compile.compile_outcome
+val eval_vault_s3_claim_composite :
+  beneficiary:string ->
+  deadline:int ->
+  min_payout:int ->
+  ?addr:string ->
+  Cabol_uplc.Uplc_ast.data -> Cabol_backend.Compile.compile_outcome * Eval.t
+val compile_vault_s3_cancel :
+  ?residual_mode:Arts.residual_mode ->
+  custodian:string -> unit -> Cabol_backend.Compile.compile_outcome
+val eval_vault_s3_cancel :
+  custodian:string ->
+  Cabol_uplc.Uplc_ast.data -> Cabol_backend.Compile.compile_outcome * Eval.t
+val residual_sc_stamp : Cabol_backend.Compile.compile_outcome -> string
+val cli_stamp_of_outcome : Cabol_backend.Compile.compile_outcome -> string
+val is_unit_success : Eval.t -> bool
+val is_failure : Eval.t -> bool

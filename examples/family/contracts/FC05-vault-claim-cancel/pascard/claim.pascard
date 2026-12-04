@@ -1,0 +1,25 @@
+# FC05 claim stem (r13: Spending cast per ADDENDUM 8(1); ben is the
+# family's frozen ben
+# credential (test/family/test_portfolio.ml frozen_ben), declared per
+# FAM-2 (user decision 2026-11-03) — corpus artifacts name every signer
+# via a declared const (PAS-08).
+program VaultS3ResidualSc;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  ben: PaymentKeyHash = PaymentKeyHash('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, ben));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
+  accept
+end.

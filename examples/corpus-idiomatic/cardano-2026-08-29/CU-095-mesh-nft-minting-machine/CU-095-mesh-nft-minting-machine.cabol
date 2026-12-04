@@ -1,0 +1,187 @@
+      * unit-id: CU-095-mesh-nft-minting-machine
+      * corpus-row: CC-0095
+      * source-repo: MeshJS/mesh
+      * source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+      * source-path: packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak
+      * source-sha256: b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021
+      * license: Apache-2.0
+      * purpose: minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0095-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-095-MESH-NFT-MINTING-MACHINE.
+       AUTHOR. "W3-CU-0095-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the MeshJS plutus-NFT minting
+      * machine (plutus_nft.ak, validator plutus_nft/mint, 18-41):
+      * an oracle-serial NFT minter. The oracle state UTxO (a
+      * different script, oracle.ak 32-72) sits at the oracle
+      * script address carrying the one-shot oracle NFT (minted by
+      * oracle_nft.ak) and an inline OracleDatum {count,
+      * lovelace_price, fee_address} (oracle.ak 21-25); each
+      * RMint spends it and this policy issues the next collection
+      * NFT named collection_name ++ " (" ++ decimal-ascii(count)
+      * ++ ")", exactly one token of the whole mint value; RBurn
+      * requires every mint entry under the policy to be negative.
+      *
+      * Helper semantics, pinned by the workspace aiken.lock
+      * (sidan-lab/vodka 0.1.1-beta, the pin this source ships):
+      * inputs_with_policy filters inputs whose output value
+      * carries ANY token of the policy — name-agnostic — and the
+      * expect [auth_input] demands exactly one (23);
+      * only_minted_token requires the entire flattened mint value
+      * to be exactly [(policy, name, quantity)] — any second
+      * entry fails, even under another policy (31; the source's
+      * own fail_mint_with_mix, 89-111); check_policy_only_burn
+      * requires every entry under the policy to carry a negative
+      * quantity, other policies unconstrained (34; the source's
+      * success_burn_with_other_minting 125-135 and
+      * fail_burn_with_mix 149-160); convert_int_to_bytes is
+      * decimal-ASCII of the integer ("123"), not binary encoding
+      * (26-30).
+      *
+      * Redeemer (plutus_nft.ak 13-16; plutus.json
+      * plutus_nft/MintPolarity): RMint = Constr 0, RBurn = Constr
+      * 1, both nullary — declaration order; dispatches via
+      * EVALUATE MATCHING (CBL-15, the FC05 idiom; nullary WHEN
+      * CONSTR n () binds, the CU-005/CU-008 precedent). A
+      * non-mint purpose fails the source's else(_) (38-40): on
+      * this LINKAGE the ScriptPurpose Mint = Constr 0 [PolicyId]
+      * tag is the one purpose declaration (LD-C3; no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-4), so a
+      * non-mint invocation rejects at the boundary decode.
+      *
+      * Recorded gaps (CBL-26; every policy leg beyond the
+      * boundary is inexpressible, CBL-25). The V3 ScriptContext
+      * probe CALL table (src/cps/transform.ml dispatch table at
+      * the base pin) has no route for any of them:
+      *   - Oracle-input census (23): inputs_with_policy scans
+      *     inputs by policy alone; the input probes are
+      *     per-(policy, name) with a compile-time literal index
+      *     (value-of-input-asset) or aggregate per-name sums
+      *     (value-spent-of-asset). The deployed oracle NFT's ""
+      *     name is a test convention, not policy — oracle_nft's
+      *     RMint pins only the spent UTxO reference, not the
+      *     minted name or quantity (oracle_nft.ak 18-30) — so
+      *     spelling a name would fabricate a source value
+      *     (CBL-30(3)). Not restated.
+      *   - Inline-datum read (24-25): the auth input is the
+      *     oracle spending validator's UTxO, credentialed by a
+      *     different script (oracle.ak) than the oracle NFT
+      *     policy the validator is parameterised on (the policy
+      *     id is oracle_nft.ak's hash); the read probes
+      *     (read-input-datum-field-*) find the first input at a
+      *     script-hash credential, which the parameter does not
+      *     name. OracleDatum {count} is unreachable. Not
+      *     restated.
+      *   - Asset-name construction (26-30): collection_name is a
+      *     ByteArray validator parameter with no datum to
+      *     relocate it to (CBL-30(3)) and the serial needs
+      *     decimal-ASCII of count; the byte primitives encode
+      *     binary (integer-to-bytestring) or prepend single
+      *     bytes (cons-bytestring) — no concatenation of a
+      *     parameter with a computed decimal serial. Not
+      *     restated.
+      *   - Mint exactness (31): only_minted_token needs the
+      *     constructed name and forbids ANY other entry in the
+      *     whole mint value; value-of-mint-asset is a per-name
+      *     lookup and no probe enumerates or totals a mint map
+      *     per name or per policy. Not restated.
+      *   - Burn-only polarity (34): check_policy_only_burn
+      *     quantifies over every name under the policy; with no
+      *     mint enumeration the quantifier has no carrier. Not
+      *     restated.
+      *
+      * Validator parameters (CBL-30(3)): collection_name and
+      * oracle_nft have no locked construct; a minting policy has
+      * no datum to relocate them to, and every consumer of each
+      * is itself a recorded gap above (the CU-051/CU-048/CU-052
+      * precedent), so declaring them would fabricate unused
+      * deployment values. policy_id is bound by the LINKAGE:
+      * MINTING-INFO TAG 0 carries the policy's own currency
+      * symbol; its consumers (only_minted_token,
+      * check_policy_only_burn) are the gaps above.
+      *
+      * Net acceptance relation (CBL-28): the artifact accepts
+      * nothing — strictly stronger than the source, which
+      * accepts oracle-serial collection mints and policy-scoped
+      * burns; every such transaction rejects here (reject-all
+      * posture, CBL-28(b), the CU-052 shape). Fail-closed:
+      * accepting after only the redeemer-polarity check would
+      * authorise unverified minting and burning under this
+      * policy — the exact transitions the source policy exists
+      * to gate.
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (oracle census; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (exactness; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    MintPolarity (plutus_nft.ak 13-16): RMint = Constr 0,
+      *    RBurn = Constr 1, both nullary. Kept opaque; the
+      *    constructor dispatch happens in the procedure below
+      *    (CBL-15).
+          02 REDEEMER          USAGE DATA.
+      *
+      * ScriptPurpose Mint = Constr 0 [PolicyId]; the tag on this
+      * group is the one purpose declaration (LD-C3) and binds the
+      * policy's own currency symbol — the source's policy_id.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-NFT-MINT.
+      *
+      *    The polarity drives the source's two arms (20-34).
+      *    Both arms reject: every leg they run — the oracle-input
+      *    census, the inline OracleDatum read, the serialised
+      *    asset name, the mint exactness, and the burn-only
+      *    quantifier — has no locked spelling (banner gaps), and
+      *    the entry fails closed rather than authorise unverified
+      *    mints or burns (CBL-28(b)). No ACCEPT path exists by
+      *    policy.
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 ()
+      *    RMint: the oracle-serial mint (21-32) — census, datum
+      *    read, name construction and mint exactness are all
+      *    recorded gaps.
+                 REJECT BECAUSE
+                    "ORACLE-SERIAL MINT PROOF NOT VERIFIABLE HERE"
+              WHEN CONSTR 1 ()
+      *    RBurn: the policy-scoped burn-only check (34) — the
+      *    all-names-negative quantifier is a recorded gap.
+                 REJECT BECAUSE
+                    "POLICY BURN-ONLY PROOF NOT VERIFIABLE HERE"
+              WHEN OTHER
+                 REJECT BECAUSE
+                    "MINT POLARITY SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       END CONTRACT CU-095-MESH-NFT-MINTING-MACHINE.

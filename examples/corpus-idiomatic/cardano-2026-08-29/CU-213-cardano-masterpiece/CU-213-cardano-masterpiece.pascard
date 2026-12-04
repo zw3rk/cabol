@@ -1,0 +1,101 @@
+(** Family CU-213 Cardano Masterpiece: the collaborative on-chain bitmap
+    canvas (HarmonicLabs Pebble contract). Code constants N_LEAFS=84,
+    ROWS_PER_LEAF=12, LINE_LENGTH=1008 give a 1008x1008 8-bit canvas in 84
+    leaf chunks of 12096 bytes. const N_LEAFS 84 LINE_LENGTH 1008
+    ROWS_PER_LEAF 12 CHUNK_SIZE bytes leaf (masterpiece.pebble:43-46);
+    the file's own
+    header comments still describe a superseded 1024x1024 / 128-leaf /
+    8192-byte layout - this artifact follows the code constants. One
+    script carries four entries: mint init (one-shot genesis), spend
+    commit on the RootNft CIP-68 reference NFT (Constr 0 [metadata,
+    version, extra], deliberately the first-declared state), spend edit
+    on a LeafNode chunk, and spend hatch on the Nursery. The rendered
+    entry is the minting genesis - the source's only access-control
+    decision this surface can express - declared `purpose minting`; the
+    purpose is never swapped. Because the program carries the minting
+    purpose, every spending invocation of this script rejects
+    structurally, so the three untranslated spending entries are
+    fail-closed here where the source accepts their valid transactions
+    (net relation below).
+
+    Rendered subset, init (masterpiece.pebble:99-161): the source pins
+    the genesis spend with assert tx.inputs[genesisUtxoIdx].ref ==
+    this.genesisUtxo against the deployer parameter genesisUtxo: TxOutRef
+    (:108). The evidenced pinned-input form on this surface is
+    Context.Tx.AuthoritySpent(txid, index) (FC04 port; CU-201
+    precedent), so the parameter relocates to the disclosed 64-zero-TxId
+    / index-0 placeholder literal - an instantiation placeholder, not a
+    source value (PAS-21(3); a minting endpoint carries no datum to
+    relocate to) - and deployment must substitute the real genesis
+    reference. The exact mint (84 unnamed leaf markers + (100)masterpiece
+    + (222)masterpiece under the own policy, :113-117) has no form: Value
+    construction and comparison are PAS-15(12) and PAS-11 forbids an
+    expected-mint comparison; MintsExactlyOne() is deliberately NOT
+    reused because the source mints 86 units, so the guard would reject
+    the genesis transaction the source accepts (CU-104 precedent). The
+    genesis output checks (nursery datum Nursery{nextIdx:0} holding all
+    84 markers; root output with the CIP-68 RootNft datum: 3-key metadata
+    name/image/mediaType, version 1, leafsCids = 84 x all-white-chunk
+    CID, rawCid = whole-image CID) are below the subset: no output scan
+    (PAS-12), no Option/map lookup (PAS-15(8)), no byte hashing or
+    concat (cidV1Raw, cidToIpfsUri, wholeImageCid, replicateByte -
+    PAS-15(6),(7),(12); helper modules outside the pinned path). The
+    redeemer field genesisUtxoIdx has no binding form; the redeemer
+    stays unconstrained.
+
+    Untranslated entries (capability gaps, not silences): commit
+    (:176-249) permissionlessly syncs referenced leaf CIDs through a
+    reference-input cursor walk, recomputes the whole-image CID and pins
+    the CIP-68 image URI - no reference-input, list, or loop forms;
+    edit (:264-336) requires each named rect's Stewardship NFT (policy =
+    parameter stewardshipContractHash) to sit in a reference input whose
+    pub-key holder signed, then checks that every row's bytes outside the
+    owned half-open rects are unchanged - no ref-input, credential,
+    signer-membership, byte-slice, list, or loop forms (PAS-15(6),(8),
+    (11)); the parameter is unconsumed and nothing is fabricated;
+    hatch (:345-391) enforces index-ordered one-leaf-per-tx marker
+    conservation - no output-scan or list forms. Token-name byte
+    literals (CIP-67 labeled (100)/(222) names, the empty leaf name,
+    metadata keys) have no const form on this surface. Net acceptance
+    relation vs the source: neither weaker nor stronger - the minting
+    leg is weaker (a genesis-reference-spending tx with wrong mint shape
+    or datums is accepted here), the spending legs are stronger (every
+    commit/edit/hatch invocation rejects; the source accepts its valid
+    ones). No host-language code, expected-answer tables, or embedded
+    UPLC.
+
+    unit-id: CU-213-cardano-masterpiece
+    corpus-row: CC-0213
+    source-repo: HarmonicLabs/the-cardano-masterpiece
+    source-commit: 9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab
+    source-path: src/masterpiece.pebble
+    source-sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c
+    license: unknown
+    purpose: minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0213-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the init entry accepts without the 86-unit genesis mint shape, the locking genesis-UTxO spend pin, and the nursery/root output datums (masterpiece.pebble:99-161); value-proven fail-open at default and -O1 (r27 battery CU-213.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-213.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-213.json (refusal, CLAIM-VERIFIED).
+
+*)
+program CardanoMasterpiece;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
+  require(InitMintsEightySixUnitsToRootAndNursery(ctx.TxInfo));
+  accept;
+end.

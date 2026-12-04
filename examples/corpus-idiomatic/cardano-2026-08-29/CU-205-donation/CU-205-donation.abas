@@ -1,0 +1,105 @@
+' unit-id: CU-205-donation
+' corpus-row: CC-0205
+' source-repo: lley154/helios-examples
+' source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+' source-path: donation/contracts/donation.hl
+' source-sha256: 51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-205-adabasic
+' reviewer: queued
+
+' Helios donation split (lley154/helios-examples, spending script
+' `vesting`, donation.hl:1). An order of orderAmount lovelace is
+' split into a merchant payout and a charitable donation: the
+' donation is (100 - SPLIT)% of the order with SPLIT = 90, floored
+' at minAda = 1000000 (getDonationAmt, donation.hl:39-47). The
+' Spend arm pays the merchant orderAmount minus the donation and
+' the donor the donation itself (donation.hl:53-66); the Refund
+' arm returns the full orderAmount to the refund party
+' (donation.hl:67-74). Every arm requires the admin's signature
+' (donation.hl:63,72).
+'
+' The locked AdaBasic surface exposes no transaction output or
+' value inspection, so the three exact-payout legs (the head
+' output sent to a party equals an exact lovelace-only value,
+' donation.hl:58-65,69-73) cannot be spelled beyond the attested threshold predicates (ABA-20-value-predicate.abas; asset predicates spell
+' but not exact pins, probe ABA-20-value-predicate.abas); the split helper
+' (donation.hl:31-47) spells its bindings (named FUNCTIONs, key-hash
+' CONSTs and Int arithmetic compile -- probes ABA-20-function-ok.abas,
+' ABA-20-keyhash-eq.abas, ABA-20-let-arith.abas) but has spelled bindings with no expressible consumer;
+' key-hash CONST literals spell (probe
+' ABA-20-keyhash-eq.abas), but baking instance keys into them is a
+' trust-model change (ABA-16, FAM-2), and the consuming payout legs
+' are inexpressible beyond the threshold predicates that spell per probe ABA-20-value-predicate.abas (which pins the
+' asset-predicate boundary; exact pins stay missing). The one expressible
+' leg, the admin signature, is kept: the baked admin key hash
+' (donation.hl:27-28) travels in the decoded datum (ABA-24(3)
+' relocation, CU-029 pattern) and is checked against Ctx.Signers.
+' Each arm then fails closed (REJECT) after its REQUIRE, because
+' accepting on the signature alone would release the order value
+' without its payout legs. Net acceptance relation (unreached: refuses
+' with [ABAS-E2288] at :74:26, so no artifact ships): as written, the text
+' would accept nothing at all; it is strictly stronger than the
+' source, which accepts admin-signed transactions that pay the
+' exact amounts. The REQUIRE lines record the source's expressible
+' leg in the source's order; the REJECT after each keeps the arm
+' fail-closed.
+'
+' Schema note: USES DonationDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). Shape: OrderAmount Int, OrderId
+' ByteArray, AdaUsdPrce ByteArray -- the source's three-field
+' struct Datum (donation.hl:3-7; `adaUsdPrce` is the source's own
+' field spelling, kept, and the source's policy reads neither
+' OrderId nor AdaUsdPrce) -- plus AdminPkh PaymentKeyHash, the
+' relocated admin constant: a recorded trust-model change, the
+' admin identity is chosen by whoever creates the output datum
+' instead of being baked into the script. The merchant, donor,
+' and refund key hashes (donation.hl:15-24) are not carried: they
+' appear only in payout legs this surface cannot express, so
+' relocating them would suggest an enforcement the artifact
+' cannot perform.
+
+CONTRACT FamilyHeliosDonation
+TARGET PlutusV3
+USES DonationDatumV1
+
+VALIDATOR Donation
+    SPENDING CONTEXT Ctx
+    ' Decode the spent datum once; a missing or malformed datum
+    ' rejects here, before any policy statement runs.
+    DIM DonationState AS DonationDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Spend
+            ' The admin must sign (donation.hl:63, trace DN1).
+            REQUIRE DonationState.AdminPkh IN Ctx.Signers
+            ' The arm owes the first output sent to the merchant
+            ' carrying exactly orderAmount minus the floored
+            ' donation and the first output sent to the donor
+            ' carrying exactly that donation (donation.hl:55-65,
+            ' DN2/DN3), the donation being
+            ' max(orderAmount * (100 - SPLIT) / 100, minAda)
+            ' (donation.hl:39-47). Output and value access is not
+            ' exposed on the locked surface, so the split cannot
+            ' be verified; fail closed.
+            REJECT "payment split cannot be verified"
+        CASE Refund
+            ' The admin must sign (donation.hl:72, trace DN4).
+            REQUIRE DonationState.AdminPkh IN Ctx.Signers
+            ' The arm owes the first output sent to the refund
+            ' party carrying exactly orderAmount
+            ' (donation.hl:68-73, DN5). Output and value access is
+            ' not exposed on the locked surface, so the refund
+            ' cannot be verified; fail closed.
+            REJECT "refund cannot be verified"
+        CASE ELSE
+            ' Source Redeemer has exactly two variants
+            ' (donation.hl:9-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

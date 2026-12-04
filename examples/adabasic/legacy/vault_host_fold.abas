@@ -1,0 +1,26 @@
+' vault_host_fold.abas — AdaBasic host-fold vault TEACHING STUB.
+'
+' This is the ABAS-0 host-folded path: the accept/reject verdict is decided
+' by the COMPILER (Basic_ir folds the constants), NOT by an on-chain
+' decision. Because there is nothing left for the validator to compute, the
+' emitted UPLC bakes the verdict in — see README.md "Honesty: residual sugar,
+' not a host loop". This is a teaching shape of a vault gate, not a real
+' on-chain vault (which would inspect a residual ScriptContext).
+'
+' It showcases two Wave-6 idiom features:
+'   * W6-022 — optional LET assign sugar:   LET threshold = 100
+'     binds `threshold` as an INT exactly like `DIM threshold AS INT = 100`.
+'   * W6-020 history — END IF was once optional. The omitted form is now
+'     retired, so this archived example uses the mandatory terminator.
+'
+' The "vault" check: the locked amount must meet the threshold. With amount
+' = 150 and threshold = 100, the IF host-folds to the ACCEPT branch.
+
+PROGRAM VaultHostFold
+LET amount = 150
+LET threshold = 100
+IF amount >= threshold THEN
+ACCEPT
+ELSE
+REJECT below threshold
+END IF

@@ -1,0 +1,146 @@
+/ unit-id: CU-211-pebble-linear-vesting
+/ corpus-row: CC-0211
+/ source-repo: HarmonicLabs/pebble
+/ source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
+/ source-path: examples/linear-vesting/src/index.pebble
+/ source-sha256: 8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-23
+/ lane: w1-cu-211-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the clamped linear entitlement, amount asserts and continuation schedule (index.pebble:55-101) is inexpressible on the locked
+/ surface (redeemer amount carriage and output/continuation traversal), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-vested-claim row the source ACCEPTS (source accepts a beneficiary-signed claim with the certain validity lower bound strictly after start (index.pebble:45-52), the entitlement preconditio)
+/ (value-proven: r34 battery CU-211-pebble-linear-vesting.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-211-pebble-linear-vesting.prefail (gap proof vs the pre-gap form) and CU-211-pebble-linear-vesting.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ Pebble linear vesting (HarmonicLabs pebble examples, contract
+/ LinearVesting, index.pebble:32, spending purpose), translated onto
+/ the locked Karda surface. Funds vest CONTINUOUSLY between the
+/ schedule's start and end rather than unlocking at one deadline: at
+/ time t the beneficiary is entitled to total * (t - start) /
+/ (end - start), clamped to [0, total] (index.pebble:8, 55-59), and
+/ may withdraw vested(t) - claimed (index.pebble:61). A withdrawal
+/ that leaves anything unvested must return the remainder to the
+/ script under the same schedule with claimed advanced by exactly
+/ the amount taken (index.pebble:77-101), so the schedule survives
+/ across partial claims; when nothing is left the UTxO is simply
+/ consumed (index.pebble:77-80). Integer division truncates,
+/ rounding vesting down in favour of the contract (index.pebble:28-30).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just
+/ decode of the spent state datum -- the source's Vesting state is
+/ the datum the script reads (index.pebble:34-43), so the decode adds
+/ no requirement the source does not make. The locked policy
+/ receives only the checked TxInfo and the decoded Vesting state
+/ (the imported VestingV1 record's vesting constructor). The
+/ source's withdrawal amount is a redeemer parameter of the claim
+/ handler (index.pebble:42-43); no redeemer reaches the locked
+/ policy (KRD-15(4); the CU-204/CU-207 precedent), so the amount
+/ parameter and both of its asserts -- amount > 0 (index.pebble:46)
+/ and amount <= vested - claimed (index.pebble:61) -- are unspellable.
+
+/ Time mapping: the source destructures the validity lower bound as
+/ Finite to read how much time has certainly passed (index.pebble:48-52),
+/ and the locked tx[`validity;`from] view is the documented checked
+/ reading of that bound (closed t -> t, open t -> t+1 ms, infinite or
+/ malformed bounds reject on access). The stated fence is strict `>`
+/ because the source's own arithmetic pins it (KRD-16: the source
+/ decides, not a helper default): a claim needs amount > 0 and
+/ amount <= vested - claimed, so under the schedule's own invariant
+/ (claimed >= 0) every claimable state has vested > claimed, hence
+/ elapsed > 0 -- the certain lower bound lies strictly after start.
+/ Deviation: the source's comment states its destructure also rejects
+/ an OPEN lower bound (index.pebble:49-51); the locked view instead
+/ normalizes an open bound to t+1, reading the transaction at its
+/ effective earliest time -- a class the source rejects and this leg
+/ would read. Moot under the fail-closed posture below; recorded.
+
+/ Inexpressible legs, recorded not silenced: the clamped linear
+/ entitlement total * elapsed / duration (index.pebble:55-59) needs
+/ scalar multiplication, integer division, and a two-way clamp this
+/ surface cannot branch on (control flow is guard-clause require,
+/ KRD-07; neither operation is in the sanctioned locked set, KRD-15);
+/ the own-input lookup and its lovelace read (index.pebble:64-66);
+/ the single-script-input guard by payment credential against double
+/ satisfaction (index.pebble:68-73); and the whole continuation
+/ contract -- finding the continuing output, its lovelace covering
+/ the remainder, the inline-datum decode, the five field equalities
+/ with claimed advanced by exactly amount, and the
+/ no-second-continuation count (index.pebble:81-101) -- needs input,
+/ output, value, and inline-datum views this surface does not
+/ sanction (KRD-15(5)-(6); the CU-207/CU-154 precedent). No regime
+/ leaves these legs vacuous: even after end a partial withdrawal
+/ must still carry the schedule forward with claimed advanced, so
+/ expressing only the two legs above would admit spends of unvested
+/ funds -- exactly the state transition the source exists to
+/ prevent.
+
+/ Posture (KRD-17(b)): fail closed. The two expressible legs are
+/ stated below; the 0b result rejects every spend. Net acceptance
+/ relation against the source: strictly stronger -- this artifact
+/ rejects every transaction; it accepts nothing the source accepts
+/ and nothing it rejects.
+
+/ VestingV1 (the locked module form, resolved from the installed
+/ module set) declares the vesting state as constrType tag 0 with
+/ the fields beneficiary, start, end, total, claimed, in the source
+/ field order (index.pebble:35-39): beneficiary of type PubKeyHash;
+/ start, end, total and claimed typed integer in the installed
+/ record (mined from this unit's own clog sibling record, which
+/ carries this contract's Vesting state). The source's start and
+/ end are POSIX-millisecond schedule bounds and total and claimed
+/ are lovelace quantities -- integers on this surface -- so the
+/ start fence below compares integer widths against the PosixTime
+/ validity view, the sanctioned integer-family ordering. The
+/ fixture module form attests only the PubKeyHash and POSIXTime
+/ field spellings, so the concrete integer field spellings are the
+/ product datum library's implementation contract, as with the
+/ CU-207 amount field and the CU-144 bare-integer record; the gap
+/ is recorded. (R1 K4 alignment: the artifact previously imported
+/ the two-field fixture module VestingDatumV1 -- whose record
+/ declares only beneficiary and deadline -- while naming this
+/ contract's five-field state; the import now names the installed
+/ record that declares it.)
+
+imports:`PlutusV3`VestingV1;
+
+/ Pure business logic receives checked TxInfo and Vesting state
+/ values.
+/ The two requires are the source's expressible subset; the amount
+/ and continuation obligations live in the mapping comments above,
+/ and the 0b below fails closed on every spend.
+vestingLogic:{[tx;datum]
+  / index.pebble:45 -- the beneficiary signs (complete checked
+  / signatory list).
+  require["unauthorized";(datum`beneficiary) in tx`signatories];
+  / index.pebble:48-52, 55-57 -- a certain finite lower bound
+  / strictly after start, the entitlement's precondition (strict
+  / `>` per the time mapping above).
+  require["claim before vesting start";tx[`validity;`from]>datum`start];
+  / index.pebble:46, 55-61, 64-101 -- the withdrawal amount and the
+  / continuation schedule are unspellable on this surface; tx and
+  / datum carry the combinator's checked types. Fail closed: a 0b
+  / result rejects every spend of the vesting UTxO.
+  require["withdrawal amount within vested-minus-claimed and schedule continuation (recorded gap: no amount carrier, no output traversal)"; VestingScheduleContinues[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VestingV1.vesting;
+  vestingLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

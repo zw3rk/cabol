@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-04/CU-094-mesh-marketplace.prefail.json
+unit: CU-094-mesh-marketplace  corpus-row: CC-0094
+oracle: {"repo": "MeshJS/mesh", "commit": "bb18f6138413b75a575ab71928e32afc2dd334dc", "path": "packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak", "note": "spend Close (seller key signs, marketplace.ak:53-56); Buy proceeds/fee legs (:32-52) dropped, Close guard applies redeemer-blind; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_110_14355
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-buy-unpaid-seller-signed  expect=reject
+  why: PROBE fail-open: artifact ACCEPTS (seller signs, Close guard); source Buy REJECTS: teaching outputs pay 5 lovelace to bb, not seller proceeds >= price + spent lovelace (marketplace.ak:41-45) nor owner fee (marketplace.ak:46-50)
+  default=accept o1=accept MISMATCH
+row reject-buy-unpaid-unsigned  expect=reject
+  why: source Buy rejects (no proceeds/fee) and Close rejects (no seller signature, marketplace.ak:53-56); artifact rejects: seller not in signatories
+  default=reject o1=reject OK
+row reject-buy-unpaid-wrong-signer  expect=reject
+  why: source Buy rejects (no proceeds/fee) and Close rejects (signer is not the seller key, marketplace.ak:54-56); artifact rejects: seller not in signatories
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-buy-unpaid-seller-signed mismatch (default=accept o1=accept)

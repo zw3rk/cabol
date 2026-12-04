@@ -1,0 +1,665 @@
+(** A4g-S2b checked-source live-context residual compiler. *)
+
+module Core = Basic_core
+module Fragment = Cabol_backend.Residual_sc_fragment
+module Enrolled = Cabol_backend.Enrolled_sc_fragment
+module Builder = Cabol_backend.Cps_builder
+module Input = Cabol_backend.Backend_input
+module Config = Cabol_backend.Backend_config
+module Artifacts = Cabol_backend.Backend_artifacts
+module Compile = Cabol_backend.Compile
+module Eval_reference = Cabol_backend.Eval_reference
+module Runtime = Basic_signer_runtime
+module Common_ast = Cabol_common.Ast
+
+type validator = Claim | Cancel
+type error = Syntax.error
+type availability = Available of int | Unavailable of string
+type measured_cost = { cpu : int; memory : int }
+type execution_cost = Measured of measured_cost | Cost_unavailable of string
+type output_artifacts = {
+  pretty_uplc : string;
+  compact_uplc : string;
+  source_map : string;
+  flat : bytes option;
+  double_cbor_hex : string option;
+  build_fingerprint : string;
+  policy_identity : string;
+  validator_name : string;
+  residual_stamp : string;
+}
+type runtime_verdict =
+  | Unit_success
+  | Real_failure of string
+  | Unsupported of string
+type site = { name : string; span : Syntax.span }
+type sizes = {
+  pretty_uplc_bytes : int;
+  compact_uplc_bytes : availability;
+  source_map_bytes : availability;
+  flat_uplc_bytes : availability;
+  double_cbor_bytes : availability;
+}
+type evidence = {
+  validator_name : string;
+  purpose : string;
+  residual_mode : string;
+  runtime_parameters : string list;
+  configured_parameters : string list;
+  source_bound : Z.t option;
+  semantic_sites : site list;
+  unemitted_sites : site list;
+  generated_names : string list;
+  generated_locations : site list;
+  generated_use_names : string list;
+  generated_use_locations : site list;
+  policy_identity : string;
+  source_filename : string;
+  source_content : string;
+  fingerprint : string;
+  cps_text : string;
+  uplc_text : string;
+  compact_uplc_text : string;
+  source_map : string option;
+  sizes : sizes;
+}
+type evaluation = Eval_reference.t
+
+let backend_failure = "ABAS-A4G-FC05-BACKEND"
+let malformed_core = "ABAS-A4G-FC05-CORE"
+let parameter_error = "ABAS-A4G-FC05-PARAMETERS"
+
+(* Lane 89 r3: the canonical-envelope predicate lives in
+   [Basic_purpose_read] (shared with the LD-A2 factory-hint check);
+   these alias the single definitions. *)
+let unsupported_validator = Basic_purpose_read.fc05_unsupported_validator
+
+let canonical_envelope = Basic_purpose_read.fc05_canonical_envelope
+let error_to_string = Syntax.error_to_string
+let key = String.lowercase_ascii
+let ( let* ) = Result.bind
+
+type claim_policy = { beneficiary : bytes; deadline : Z.t; minimum : Z.t }
+type cancel_policy = { custodian : bytes }
+type claim_sites = {
+  bound : Z.t option; loop : Syntax.span; projection : Syntax.span;
+  filter : Syntax.span; sum : Syntax.span; accumulator_use : Syntax.span;
+  threshold : Syntax.span; overflow : Syntax.span; signer : Syntax.span;
+  validity : Syntax.span; accept : Syntax.span;
+}
+type plan = {
+  kind : validator; contract : Core.contract; selected : Core.validator;
+  filename : string; source : string; claim_policy : claim_policy option;
+  cancel_policy : cancel_policy option; sites : claim_sites option;
+  cancel_sites : (Syntax.span * Syntax.span) option;
+}
+type compiled = {
+  plan : plan;
+  artifacts : Artifacts.t;
+  cps_text : string;
+  locs : Input.source_map_locs;
+}
+type measurement = {
+  evidence : evidence;
+  runtime_verdict : runtime_verdict;
+  execution_cost : execution_cost;
+  sizes : sizes;
+}
+
+let error_at span code message = Error { Syntax.code; message; span }
+
+let safe span f =
+  try f () with
+  | exn ->
+      error_at span backend_failure
+        (Printf.sprintf "A4g FC05 backend exception: %s" (Printexc.to_string exn))
+
+let rec same_type left right =
+  match left, right with
+  | Core.Integer, Core.Integer | Core.Boolean, Core.Boolean
+  | Core.ByteString, Core.ByteString | Core.PosixTime, Core.PosixTime
+  | Core.Lovelace, Core.Lovelace | Core.PaymentKeyHash, Core.PaymentKeyHash
+  | Core.Credential, Core.Credential | Core.TxOutput, Core.TxOutput -> true
+  | Core.Enum l, Core.Enum r | Core.Record l, Core.Record r ->
+      String.equal (key l.Core.name) (key r.Core.name)
+  | Core.List (lr, le, lm), Core.List (rr, re, rm) ->
+      String.equal (key lr.Core.name) (key rr.Core.name)
+      && Z.equal lm rm && same_type le re
+  | _ -> false
+
+let same_binding (left : Core.binding) (right : Core.binding) =
+  String.equal (key left.declared_name) (key right.declared_name)
+  && left.kind = right.kind && same_type left.typ right.typ
+  && left.span = right.span
+
+let parameter_at validator index name typ =
+  match List.nth_opt validator.Core.parameters index with
+  | Some parameter
+    when String.equal (key parameter.declared_name) (key name)
+         && parameter.kind = Core.Parameter && same_type parameter.typ typ ->
+      Ok parameter
+  | Some parameter ->
+      error_at parameter.span parameter_error
+        (Printf.sprintf "parameter %S is not canonical %S"
+           parameter.declared_name name)
+  | None ->
+      error_at validator.span parameter_error
+        "FC05 validator parameter arity is not canonical"
+
+let exact_parameters kind validator =
+  let expected =
+    match kind with
+    | Claim ->
+        [ "Beneficiary", Core.PaymentKeyHash; "Deadline", Core.PosixTime;
+          "MinimumPaid", Core.Lovelace ]
+    | Cancel -> [ "Custodian", Core.PaymentKeyHash ]
+  in
+  if List.length validator.Core.parameters <> List.length expected then
+    error_at validator.span parameter_error
+      "FC05 validator parameter arity is not canonical"
+  else
+    let rec loop index = function
+      | [] -> Ok []
+      | (name, typ) :: rest ->
+          let* parameter = parameter_at validator index name typ in
+          let* tail = loop (index + 1) rest in
+          Ok (parameter :: tail)
+    in
+    loop 0 expected
+
+(* Lane 89 r3: the envelope shape check lives in [Basic_purpose_read]. *)
+let check_canonical_envelope = Basic_purpose_read.fc05_check_canonical_envelope
+
+let find_validator kind (contract : Core.contract) =
+  let requested = match kind with Claim -> "Claim" | Cancel -> "Cancel" in
+  match List.find_opt
+          (fun (candidate : Core.validator) ->
+             String.equal (key candidate.name) (key requested))
+          contract.validators with
+  | None ->
+      error_at contract.span unsupported_validator
+        (Printf.sprintf "FC05 source has no %s validator" requested)
+  | Some validator when validator.purpose <> Some Core.Spending ->
+      error_at validator.span unsupported_validator
+        "FC05 validators must have SPENDING purpose"
+  | Some validator -> Ok validator
+
+let name_is (expression : Core.expr) (binding : Core.binding) =
+  match expression.Core.node with
+  | Core.Name actual when same_binding actual binding -> Ok ()
+  | Core.Name _ ->
+      error_at expression.span malformed_core
+        "FC05 intrinsic operand binding is not canonical"
+  | _ ->
+      error_at expression.span malformed_core
+        "FC05 intrinsic operand must be a visible name"
+
+let exact_field_projection (expression : Core.expr) (output_binding : Core.binding) =
+  match expression.Core.node with
+  | Core.Field_projection (receiver, field)
+    when String.equal (key field.field_name) "lovelace"
+         && field.typ = Core.Lovelace ->
+      (match receiver.Core.node with
+       | Core.Name actual when same_binding actual output_binding -> Ok ()
+       | _ ->
+           error_at expression.span malformed_core
+             "FC05 Lovelace projection receiver is not the loop binding")
+  | _ ->
+      error_at expression.span malformed_core
+        "FC05 contribution is not the exact Lovelace projection"
+
+let claim_shape validator parameters =
+  match validator.Core.body, parameters with
+  | [ { node = Core.Declare paid; _ };
+      { node = Core.Reduce_transaction_outputs reduction; _ };
+      { node = Core.Require signer; span = signer_span; _ };
+      { node = Core.Require validity; span = validity_span; _ };
+      { node = Core.Require threshold; span = threshold_span; _ };
+      { node = Core.Accept; span = accept_span; _ } ],
+    [ beneficiary; deadline; minimum ] ->
+      if paid.kind <> Core.Dim || paid.typ <> Core.Lovelace
+         || not (same_binding paid reduction.accumulator) then
+        error_at reduction.sum_span malformed_core
+          "FC05 Paid is not the single unassigned Lovelace DIM target"
+      else
+        let* () = exact_field_projection reduction.contribution reduction.output in
+        (match reduction.predicate.Core.node with
+         | Core.Output_paid_to { output; beneficiary = actual_beneficiary } ->
+             let* () = name_is output reduction.output in
+             let* () = name_is actual_beneficiary beneficiary in
+             (match signer.Core.node, validity.Core.node, threshold.Core.node with
+              | Core.Transaction_signed_by { signer = actual_signer },
+                Core.Transaction_validity_starts_at_or_after
+                  { deadline = actual_deadline },
+                Core.Binary (Core.Greater_equal, actual_paid, actual_minimum) ->
+                  let* () = name_is actual_signer beneficiary in
+                  let* () = name_is actual_deadline deadline in
+                  let* () = name_is actual_paid paid in
+                  let* () = name_is actual_minimum minimum in
+                  Ok { bound = reduction.max_outputs; loop = reduction.loop_span;
+                       projection = reduction.contribution.span;
+                       filter = reduction.predicate.span; sum = reduction.sum_span;
+                       accumulator_use = reduction.accumulator_use_span;
+                       threshold = threshold_span; overflow = reduction.bound_span;
+                       signer = signer_span; validity = validity_span;
+                       accept = accept_span }
+              | _ ->
+                  error_at validator.span malformed_core
+                    "FC05 Claim REQUIRE shape is not canonical: the three \
+                     REQUIREs must be exactly TRANSACTION_SIGNED_BY(Beneficiary), \
+                     then TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline), \
+                     then Paid >= MinimumPaid, in that order (reordering is \
+                     not supported by this route)")
+         | _ ->
+             error_at reduction.predicate.span malformed_core
+               "FC05 filter is not OUTPUT_PAID_TO(Output, Beneficiary)")
+  | _ ->
+      error_at validator.span malformed_core
+        "FC05 Claim body must be exactly DIM Paid, the FOR EACH Output \
+         reduction, three REQUIREs, then ACCEPT (canonical loop shape; \
+         reordering or restructuring the walk is not supported by this \
+         route)"
+
+let cancel_shape validator parameter =
+  match validator.Core.body with
+  | [ { node = Core.Require expression; span = signer_span; _ };
+      { node = Core.Accept; span = accept; _ } ] ->
+      (match expression.Core.node with
+       | Core.Transaction_signed_by { signer } ->
+           let* () = name_is signer parameter in Ok (signer_span, accept)
+       | _ ->
+           error_at expression.span malformed_core
+             "FC05 Cancel requires TRANSACTION_SIGNED_BY(Custodian)")
+  | _ ->
+      error_at validator.span malformed_core
+        "FC05 Cancel body must be REQUIRE signer followed by ACCEPT"
+
+let checked_plan kind ~filename ~source contract policy =
+  let* () = check_canonical_envelope contract in
+  let* selected = find_validator kind contract in
+  let* parameters = exact_parameters kind selected in
+  match kind, parameters, policy with
+  | Claim, [ beneficiary; deadline; minimum ],
+    `Claim (beneficiary_bytes, deadline_z, minimum_z) ->
+      let* sites = claim_shape selected [ beneficiary; deadline; minimum ] in
+      Ok { kind; contract; selected; filename; source;
+           claim_policy = Some { beneficiary = Bytes.copy beneficiary_bytes;
+                                 deadline = deadline_z; minimum = minimum_z };
+           cancel_policy = None; sites = Some sites; cancel_sites = None }
+  | Cancel, [ custodian ], `Cancel custodian_bytes ->
+      let* signer_span, accept_span = cancel_shape selected custodian in
+      Ok { kind; contract; selected; filename; source; claim_policy = None;
+           cancel_policy = Some { custodian = Bytes.copy custodian_bytes };
+           sites = None; cancel_sites = Some (signer_span, accept_span) }
+  | _ ->
+      error_at selected.span parameter_error
+        "FC05 configured policy does not match the selected validator"
+
+let checked_int span label value =
+  if Z.sign value < 0 || not (Z.fits_int value) then
+    error_at span parameter_error
+      (Printf.sprintf "%s must be a bounded non-negative integer" label)
+  else Ok (Z.to_int value)
+
+let fragment_site name span : Fragment.site =
+  { stable_name = name; loc = Runtime.backend_loc span }
+
+let fragment_result span result =
+  Result.map_error
+    (fun e ->
+      { Syntax.code = backend_failure; span;
+        message = Fragment.error_code e ^ ": " ^ Fragment.error_message e })
+    result
+
+let lower ?(d2_checks = false) plan =
+  let scope_name =
+    match plan.kind with
+    | Claim -> "adabasic-a4g-fc05-claim"
+    | Cancel -> "adabasic-a4g-fc05-cancel"
+  in
+  let* scope = fragment_result plan.selected.span (Fragment.make_scope scope_name) in
+  let accept_span =
+    match List.rev plan.selected.body with
+    | { span; _ } :: _ -> span
+    | [] -> plan.selected.span
+  in
+  let* success = fragment_result accept_span
+    (Fragment.unit_success ~scope ~site:(fragment_site "accept" accept_span)) in
+  match plan.kind, plan.claim_policy, plan.cancel_policy, plan.sites,
+        plan.cancel_sites with
+  | Cancel, None, Some policy, None, Some (signer_span, _) ->
+      let* parameters = exact_parameters Cancel plan.selected in
+      let parameter =
+        match parameters with
+        | [ parameter ] -> Ok parameter
+        | _ -> error_at plan.selected.span parameter_error
+            "FC05 Cancel parameter association is incomplete"
+      in
+      let* parameter = parameter in
+      let* _, _ = cancel_shape plan.selected parameter in
+      let* fragment = fragment_result signer_span
+        (Enrolled.signer_present_d2 ~bounds:Enrolled.bounds ~scope ~context_var:"ctx" ~d2_checks
+           ~overflow_site:(fragment_site "signer-overflow" signer_span)
+           ~overflow_reject:
+             "AdaBasic Cancel signatory list exceeds approved MAX 8"
+           ~pkh:policy.custodian ~site:(fragment_site "signer" signer_span)
+           ~reject:"AdaBasic Cancel signer REQUIRE failed" ~success) in
+      Ok (Builder.program ~name:"RecoveryVault-fc05-cancel" ~params:["ctx"]
+            ~body:(Basic_spent_ref.guard ~d2_checks ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
+  | Claim, Some policy, None, Some sites, None ->
+      let* deadline = checked_int sites.validity "Deadline" policy.deadline in
+      let* minimum = checked_int sites.threshold "MinimumPaid" policy.minimum in
+      let* fragment = fragment_result sites.signer
+        (Fragment.with_decoded_context_d2 ~purpose:Fragment.Guard_spending ~scope ~context_var:"ctx" ~d2_checks
+           ~decoder_use_site:(fragment_site "signer" sites.signer)
+           ~stable_projection_site:None
+           ~reject:"AdaBasic Claim signer REQUIRE failed"
+           ~body:(fun context ->
+             let* paid =
+               Fragment.bounded_value_paid_to_at_least_in_context_d2 ~context
+                 ~beneficiary_credential:policy.beneficiary ~minimum
+                 ?max_outputs:sites.bound
+                 ~loop_site:(fragment_site "loop" sites.loop)
+                 ~projection_site:(fragment_site "projection" sites.projection)
+                 ~filter_site:(fragment_site "filter" sites.filter)
+                 ~sum_site:(fragment_site "sum" sites.sum)
+                 ~threshold_site:(fragment_site "threshold" sites.threshold)
+                 ~overflow_site:(fragment_site "overflow" sites.overflow)
+                 ~reject:"AdaBasic Claim paid REQUIRE failed"
+                 ~overflow_reject:"AdaBasic Claim transaction output overflow"
+                 ~d2_checks ~success in
+             let* valid =
+               Fragment.validity_starts_at_or_after_in_context_d2 ~context
+                 ~deadline ~site:(fragment_site "validity" sites.validity)
+                 ~reject:"AdaBasic Claim validity REQUIRE failed"
+                 ~d2_checks ~success:paid in
+             Enrolled.signer_present_in_context_d2 ~bounds:Enrolled.bounds ~d2_checks
+               ~overflow_site:(fragment_site "signer-overflow" sites.signer)
+               ~overflow_reject:
+                 "AdaBasic Claim signatory list exceeds approved MAX 8"
+               ~context
+               ~pkh:policy.beneficiary
+               ~site:(fragment_site "signer" sites.signer)
+               ~reject:"AdaBasic Claim signer REQUIRE failed" ~success:valid ())) in
+      Ok (Builder.program ~name:"RecoveryVault-fc05-claim" ~params:["ctx"]
+            ~body:(Basic_spent_ref.guard ~d2_checks ~context_var:"ctx" (Fragment.term fragment)) (), fragment)
+  | _ -> error_at plan.selected.span malformed_core "FC05 plan association is incomplete"
+
+let backend_input plan program locs =
+  { Input.program; source_files = [{ path = plan.filename; content = Some plan.source }];
+    field_strategy = Input.No_fields; language_id = "adabasic";
+    language_version = "a4g-fc05-s2b";
+    purpose = Some Cabol_kernel.Script_context.Spending;
+    source_map_locs = Some locs }
+
+let backend_config () =
+  let c = Config.default () in
+  { c with language_id = "adabasic"; language_version = "a4g-fc05-s2b";
+    compiler_version = "adabasic-a4g-fc05-s2b";
+    deterministic_seed = "adabasic-a4g-fc05-s2b";
+    emit_source_map = true; residual_mode = Some Artifacts.Residual }
+
+let compile_plan ?requested_optimization plan =
+  (* D2 (user decision 2026-11-05): the decided kind checks ride the
+     level, like the policy's D2 bit. *)
+  let d2_checks =
+    Cabol_common.Check_policy.d2_checks_wanted requested_optimization
+  in
+  let* program, fragment = lower ~d2_checks plan in
+  let* explicit = fragment_result plan.selected.span
+    (Fragment.to_source_map_locs ~output_file:(plan.filename ^ ".uplc") fragment) in
+  let program, locs =
+    Runtime.Cps_spans.attach_program
+      ~program_loc:(Runtime.Cps_spans.loc_of_span plan.selected.span)
+      ~explicit ~filename:plan.filename ~source:plan.source program
+  in
+  let outcome = Compile.compile_from_cps ?requested_optimization (backend_config ())
+    (backend_input plan program locs) in
+  match outcome.artifacts with
+  | Some artifacts ->
+      Ok { plan; artifacts; cps_text = Cabol_cps.Cps_pp.program_to_string program;
+           locs }
+  | None ->
+      let detail = String.concat "\n"
+        (List.map Cabol_backend.Diagnostic.to_string outcome.diagnostics) in
+      error_at plan.selected.span backend_failure
+        (if detail = "" then "FC05 backend produced no artifact"
+         else "FC05 backend produced no artifact: " ^ detail)
+
+let compile ?requested_optimization kind ~filename ~source policy =
+  let span = { Syntax.start = { filename; line = 1; column = 0 };
+               stop = { filename; line = 1; column = 0 } } in
+  safe span (fun () ->
+    let* contract = Basic_check.check_source ~skip_single_validator_rule:true ~filename source in
+    let* plan = checked_plan kind ~filename ~source contract policy in
+    compile_plan ?requested_optimization plan)
+
+let compile_claim_source_with ~requested_optimization ~filename ~source ~beneficiary ~deadline ~minimum =
+  compile ?requested_optimization Claim ~filename ~source
+    (`Claim (Bytes.copy beneficiary, deadline, minimum))
+
+let compile_claim_source ~filename ~source ~beneficiary ~deadline ~minimum =
+  compile_claim_source_with ~requested_optimization:None ~filename ~source ~beneficiary ~deadline ~minimum
+
+let compile_cancel_source_with ~requested_optimization ~filename ~source ~custodian =
+  compile ?requested_optimization Cancel ~filename ~source (`Cancel (Bytes.copy custodian))
+
+let compile_cancel_source ~filename ~source ~custodian =
+  compile_cancel_source_with ~requested_optimization:None ~filename ~source ~custodian
+
+let availability_of_option f = function
+  | Some value -> Available (f value)
+  | None -> Unavailable "backend did not emit this artifact"
+
+let span_of_backend_loc (loc : Common_ast.loc) : Syntax.span =
+  { Syntax.start =
+      { filename = loc.filename; line = loc.line_start; column = loc.col_start };
+    stop =
+      { filename = loc.filename; line = loc.line_end; column = loc.col_end } }
+
+let span_key (span : Syntax.span) =
+  Printf.sprintf "%s:%d:%d-%d:%d" span.start.filename span.start.line
+    span.start.column span.stop.line span.stop.column
+
+let claim_site_key (sites : claim_sites) =
+  let bound_text =
+    match sites.bound with
+    | Some bound -> Z.to_string bound
+    | None -> "none"
+  in
+  [ "bound=" ^ bound_text;
+    "loop=" ^ span_key sites.loop;
+    "projection=" ^ span_key sites.projection;
+    "filter=" ^ span_key sites.filter;
+    "sum=" ^ span_key sites.sum;
+    "accumulator-use=" ^ span_key sites.accumulator_use;
+    "threshold=" ^ span_key sites.threshold;
+    "overflow=" ^ span_key sites.overflow;
+    "signer=" ^ span_key sites.signer;
+    "validity=" ^ span_key sites.validity;
+    "accept=" ^ span_key sites.accept ]
+
+let policy_identity plan =
+  let selected_parameters =
+    List.map
+      (fun (parameter : Core.binding) ->
+        String.concat ":"
+          [ parameter.declared_name; Core.typ_name parameter.typ;
+            span_key parameter.span ])
+      plan.selected.parameters
+  in
+  let checked_sites =
+    match plan.sites with
+    | Some sites -> claim_site_key sites
+    | None ->
+        (match plan.cancel_sites with
+         | Some (signer, accept) ->
+             [ "signer=" ^ span_key signer; "accept=" ^ span_key accept ]
+         | None -> [])
+  in
+  let configured =
+    match plan.claim_policy, plan.cancel_policy with
+    | Some policy, None ->
+        [ "beneficiary=" ^
+            Digest.to_hex (Digest.string (Bytes.to_string policy.beneficiary));
+          "deadline=" ^ Z.to_string policy.deadline;
+          "minimum=" ^ Z.to_string policy.minimum ]
+    | None, Some policy ->
+        [ "custodian=" ^
+            Digest.to_hex (Digest.string (Bytes.to_string policy.custodian)) ]
+    | _ -> []
+  in
+  Digest.to_hex
+    (Digest.string
+       (String.concat "|"
+          ([ "fc05-s2b"; plan.filename; plan.source; plan.contract.name;
+             (match plan.selected.purpose with
+             | Some purpose -> Core.purpose_name purpose
+             | None -> "NONE");
+             plan.selected.name ]
+           @ selected_parameters @ checked_sites @ configured)))
+
+let artifact_evidence compiled =
+  let artifacts = compiled.artifacts in
+  let compact = Option.value ~default:artifacts.uplc_text artifacts.uplc_compact_text in
+  let semantic_sites =
+    match compiled.plan.sites, compiled.plan.cancel_sites with
+    | None, Some (signer, accept) ->
+        [ { name = "signer"; span = signer };
+          { name = "accept"; span = accept } ]
+    | Some s, None ->
+        [ { name = "loop"; span = s.loop }; { name = "projection"; span = s.projection };
+          { name = "filter"; span = s.filter }; { name = "sum"; span = s.sum };
+          { name = "accumulator-use"; span = s.accumulator_use };
+          { name = "threshold"; span = s.threshold };
+          { name = "overflow"; span = s.overflow };
+          { name = "signer"; span = s.signer };
+          { name = "validity"; span = s.validity };
+          { name = "accept"; span = s.accept } ]
+    | _ -> []
+  in
+  let all_sites =
+    match compiled.plan.sites, compiled.plan.cancel_sites with
+    | Some s, None ->
+        [ { name = "loop"; span = s.loop }; { name = "projection"; span = s.projection };
+          { name = "filter"; span = s.filter }; { name = "sum"; span = s.sum };
+          { name = "accumulator-use"; span = s.accumulator_use };
+          { name = "threshold"; span = s.threshold }; { name = "overflow"; span = s.overflow };
+          { name = "signer"; span = s.signer }; { name = "validity"; span = s.validity };
+          { name = "accept"; span = s.accept } ]
+    | _ -> semantic_sites
+  in
+  let generated_names, generated_locations =
+    Basic_source_map_evidence.project ~source_map:compiled.artifacts.source_map_v3
+      ~use_site_names:compiled.locs.use_site_names ~loc_map:compiled.locs.loc_map
+  in
+  let generated_locations =
+    List.map
+      (fun (name, loc) -> { name; span = span_of_backend_loc loc })
+      generated_locations
+  in
+  let generated_use_names = compiled.locs.use_site_names in
+  let generated_use_locations =
+    List.map
+      (fun (name, loc) -> { name; span = span_of_backend_loc loc })
+      compiled.locs.use_locs
+  in
+  let unemitted_sites =
+    match compiled.plan.sites with
+    | Some sites -> [ { name = "accumulator-use"; span = sites.accumulator_use } ]
+    | None -> []
+  in
+  let configured_parameters =
+    match compiled.plan.kind with
+    | Claim -> [ "Beneficiary"; "Deadline"; "MinimumPaid" ]
+    | Cancel -> [ "Custodian" ]
+  in
+  { validator_name = compiled.plan.selected.name; purpose = "Spending";
+    residual_mode = "Residual"; runtime_parameters = ["ctx"];
+    configured_parameters;
+    source_bound = Option.bind compiled.plan.sites (fun sites -> sites.bound);
+    semantic_sites = all_sites; unemitted_sites; generated_names;
+    generated_locations; generated_use_names; generated_use_locations;
+    policy_identity = policy_identity compiled.plan;
+    source_filename = compiled.plan.filename;
+    source_content = compiled.plan.source; fingerprint = artifacts.build_fingerprint;
+    cps_text = compiled.cps_text; uplc_text = artifacts.uplc_text;
+    compact_uplc_text = compact; source_map = artifacts.source_map_v3;
+    sizes = {
+      pretty_uplc_bytes = String.length artifacts.uplc_text;
+      compact_uplc_bytes = availability_of_option String.length artifacts.uplc_compact_text;
+      source_map_bytes = availability_of_option String.length artifacts.source_map_v3;
+      flat_uplc_bytes = Unavailable "PluC flat measurement is an external effect";
+      double_cbor_bytes = Unavailable "flat UPLC unavailable";
+    } }
+
+let evaluate_data compiled data =
+  safe compiled.plan.selected.span (fun () ->
+    Ok (Eval_reference.evaluate_validator_with_data compiled.artifacts data))
+
+let validator_kind compiled = compiled.plan.kind
+
+let flat_measure = Basic_pluc_measurement.flat_measure
+
+let output_artifacts ?(emit_flat = false) compiled =
+  let artifacts = compiled.artifacts in
+  let compact = artifacts.uplc_compact_text in
+  let source_map = artifacts.source_map_v3 in
+  match compact, source_map with
+  | None, _ -> Error "backend did not emit compact UPLC"
+  | _, None -> Error "backend did not emit a V3 source map"
+  | Some _compact_uplc, Some source_map when source_map = "" ->
+      Error "backend emitted an empty V3 source map"
+  | Some compact_uplc, Some source_map ->
+      let finish flat double_cbor_hex =
+        Ok { pretty_uplc = artifacts.uplc_text; compact_uplc; source_map;
+             flat; double_cbor_hex; build_fingerprint = artifacts.build_fingerprint;
+             policy_identity = policy_identity compiled.plan;
+             validator_name = compiled.plan.selected.name;
+             residual_stamp =
+               Cabol_backend.Backend_artifacts.cli_stamp_of_option
+                 artifacts.residual_mode }
+      in
+      if not emit_flat then finish None None
+      else
+        match flat_measure artifacts.uplc_text with
+        | Error reason -> Error reason
+        | Ok flat ->
+            let double_cbor_hex =
+              Cabol_common.Cip57.double_cbor_wrap_hex flat
+            in
+            finish (Some flat) (Some double_cbor_hex)
+
+let measure_data compiled data =
+  safe compiled.plan.selected.span (fun () ->
+    let evidence = artifact_evidence compiled in
+    let outcome = Eval_reference.evaluate_validator_with_data compiled.artifacts data in
+    let runtime_verdict =
+      match outcome with
+      | Eval_reference.Success (Eval_reference.VConst Cabol_uplc.Uplc_ast.Unit) ->
+          Unit_success
+      | Eval_reference.Success _ -> Unsupported "reference evaluator returned non-unit success"
+      | Eval_reference.Failure message -> Real_failure message
+      | Eval_reference.Unsupported message -> Unsupported message
+    in
+    let flat_uplc_bytes, double_cbor_bytes =
+      match flat_measure compiled.artifacts.uplc_text with
+      | Error reason -> Unavailable reason, Unavailable reason
+      | Ok bytes ->
+          let wrapped = Cabol_common.Cip57.double_cbor_wrap_hex bytes in
+          Available (Bytes.length bytes), Available (String.length wrapped / 2)
+    in
+    let sizes = { evidence.sizes with flat_uplc_bytes; double_cbor_bytes } in
+    let execution_cost =
+      match runtime_verdict with
+      | Unit_success ->
+          (match Basic_pluc_measurement.cost_measure compiled.artifacts.uplc_text data with
+           | Basic_pluc_measurement.Measured { cpu; memory } -> Measured { cpu; memory }
+           | Basic_pluc_measurement.Cost_unavailable reason -> Cost_unavailable reason)
+      | Real_failure _ -> Cost_unavailable "accepting cost only; runtime was Failure"
+      | Unsupported _ -> Cost_unavailable "accepting cost only; runtime was Unsupported"
+    in
+    Ok { evidence; runtime_verdict; execution_cost; sizes })
+
+let compile_outcome compiled =
+  { Compile.artifacts = Some compiled.artifacts; diagnostics = [] }

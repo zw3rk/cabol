@@ -1,0 +1,34 @@
+{
+ "unit": "CU-024-cardano-foundation-template-lottery-scal",
+ "corpus_row": "CC-0024",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "lottery/fullstack/scalus/LotteryValidator.scala",
+  "note": "spend Action dispatch RevealPlayerOne/RevealPlayerTwo/Lose/Timeout; Empty+Reveal checks sha2_256(preimage) and needs exactly one continuation output with the advanced State (:86-128); Timeout needs validity entirely after the deadline (:221-237); PRE-GAP battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-empty-reveal",
+   "expect": "accept",
+   "why": "source accepts: Empty-state RevealPlayerOne with a preimage whose sha2_256 equals the committed secret, one continuation output at the script address carrying the advanced PlayerOneRevealed(32, revealer) state with secrets and deadline unchanged (:86-128, banner :20-24); artifact rejects (fail-closed 0b), proving the gap",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 2 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 1 [(I 32), (B #11111111111111111111111111111111111111111111111111111111)])])]), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(B #70312d707265696d6167652d303030303030303030303030303030303031)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 0 [])])])])]))"
+  },
+  {
+   "name": "reject-lose-in-empty",
+   "expect": "reject",
+   "why": "source rejects: every non-reveal Action fails in Empty state (:174-175); artifact rejects: 0b",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Constr 2 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 1 [(I 32), (B #11111111111111111111111111111111111111111111111111111111)])])]), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 2 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 0 [])])])])]))"
+  },
+  {
+   "name": "reject-early-timeout",
+   "expect": "reject",
+   "why": "source rejects: Timeout from a revealed state needs validity entirely after the deadline (:227-230), here the range closes before it; artifact rejects: 0b",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])])]), (List [(B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 3 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #b48aac413fdd246244f389ef083c05e47ea5b165ba3e41c0d6393789c57be02d), (B #abababababababababababababababababababababababababababababababab), (I 9000000), (Constr 1 [(I 32), (B #11111111111111111111111111111111111111111111111111111111)])])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as gap-conversion evidence (artifact rejects a source-accepted scenario and/or accepts a source-rejected one)"
+}

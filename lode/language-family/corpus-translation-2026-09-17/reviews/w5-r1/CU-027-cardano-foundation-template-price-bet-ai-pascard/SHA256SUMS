@@ -1,0 +1,11 @@
+# Hashes of every file read and relied on for this review (sha256, measured this session).
+# Repo-root-relative for cabol paths; corpus-root-relative for corpus paths
+# (corpus root: /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29).
+55279c9fb97af57fbfed43474d5a0a0e21fd0bdb81a7c77be0d494423b09a3a9  examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard
+fb21a94611d1aacaca01d168bcf7efdecb8c0029152f9146bbdee2359050a775  examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/SOURCE.md
+11d766447af278b31b85001500fbb3f32389e9be5fb4f3cf969d73a7745b4282  examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/LIMITATIONS.md
+6c124e595d6f13882cbe93bdab0ee85555c66b70d4786079d2f881f826c881ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/VERIFICATION.md
+f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3  repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/pricebet/onchain/aiken/validators/bet.ak
+de5f7bd6613226e5561b6072e27e5c42b13d1b774b7546953e5c2a01c581053c  repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/pricebet/onchain/aiken/lib/price_bet.ak
+c41560125fc414d8062bea938072a9143fb7184609567585ac9072c31a7d86d2  repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/pricebet/onchain/aiken/lib/oracle_datum.ak
+5dc66163f3e1a88d338c310a34b9609e7f9e083f5f1bc0e8c668c47cb322e571  repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/pricebet/onchain/aiken/validators/price_bet_test.ak

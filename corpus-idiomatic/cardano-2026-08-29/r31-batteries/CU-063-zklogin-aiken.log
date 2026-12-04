@@ -1,0 +1,10 @@
+battery: conv-00/CU-063-zklogin-aiken.json
+unit: CU-063-zklogin-aiken  corpus-row: CC-0063
+oracle: {"repo": "eryxcoop/zklogin-aiken", "commit": "315893c64eb782634906992d4eb0166f1d", "path": "backend/validators/zk_login.ak", "note": "fail closed: every conjunct inexpressible (redeemer-carried Groth16/ephemeral/validity legs, header :62-94); body admits nothing (header :96-107); converted form refuses instead of shipping the reject-all policy"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 154, column 5-line 154, column 27: unknown function `ZkGroth16ProofVerifies`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

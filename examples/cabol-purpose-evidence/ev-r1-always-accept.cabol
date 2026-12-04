@@ -1,0 +1,22 @@
+      * Lane 86 r31 per-purpose evidence: R1 (no purpose).
+      *
+      * The R1 shape (ADDENDUM 13(6)): no SCRIPT-PURPOSE, no LINKAGE,
+      * no USING; PROCEDURE DIVISION with ACCEPT. Compiling prints the
+      * located CBL-W87 warning on stderr and still exits 0 with a
+      * byte-identical artifact; the script accepts every
+      * well-formed transaction (evaluated here on a spending
+      * context). The evidence script pins the warning text and the
+      * accept. Only the reject mutant is meaningful for R1 (the
+      * accept mutant is the program itself).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EV-R1-ALWAYS-ACCEPT.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-N PIC 9(4) VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           ACCEPT.
+       END CONTRACT EV-R1-ALWAYS-ACCEPT.

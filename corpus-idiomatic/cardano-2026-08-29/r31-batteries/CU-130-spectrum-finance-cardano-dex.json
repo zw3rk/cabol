@@ -1,0 +1,16 @@
+{
+ "unit": "CU-130-spectrum-finance-cardano-dex",
+ "corpus_row": "CC-0130",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-130-spectrum-finance-cardano-dex/CU-130-spectrum-finance-cardano-dex.karda",
+ "oracle": {
+  "repo": "spectrum-finance/cardano-dex-contracts",
+  "commit": "c25c8ab7daf52871d29efd00d3dac236cc9d6a36",
+  "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs",
+  "note": "spend pool arms SELF-ID/DESTROY/SWAP/STAKE-CHANGE/DEPOSIT/REDEEM (PPool.hs); input/output/value/mint traversals inexpressible, policy fails closed (0b); converted form refuses instead of shipping the reject-all path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .PoolDestroyMeetsLiquidityBound.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

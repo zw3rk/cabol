@@ -1,0 +1,24 @@
+/ karda-unused-certifying-always — locked Karda fragment form.
+/ (Lane 90 r3 item 4 rewrite of `purpose: certifying` +
+/ `require_always_accept["unused"]`.)
+/
+/ Policy: no condition of its own. The Certifying narrow keeps the
+/ purpose gate (a non-Certifying ScriptInfo rejects); every Certifying
+/ context with a well-formed certificate cell is accepted
+/ unconditionally. The narrow validates the unread subject cells as on
+/ the older route (ruling 18 ledger-context class, dropped under
+/ --unchecked=ledger-context): the script node has exact arity 2; the
+/ index is an integer; the certificate is a constructor with tag < 11
+/ (TxCert 0..10, as the older route; deeper certificate fields stay
+/ raw). Verdict twin (base residual
+/ vs locked rewrite, default and -O1): verdicts agree on every survey
+/ row; rejection kinds agree at -O1 and on every default row but the 12
+/ envelope-kind rows, which are named at -O1 and fault at default (D2).
+imports:`PlutusV3;
+p:{[ctx]
+  c: Certifying $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

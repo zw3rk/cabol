@@ -1,0 +1,273 @@
+{
+  "format": "cabol-midnight-independent-final-original-integration-metadata-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "writtenAtUtc": "2026-10-04T09:57:17.090101+00:00",
+  "verdict": "REVISE",
+  "summary": "The original branch advanced nine commits after b7. Both audited candidates omit 14 of its 15 later path updates. Preserve captured original720 through a controller-first merge and verify the exact metadata union before considering the original update. The sole common changed path is already mode/blob-identical. No compiler, runtime, public test, Make or Nix input changes are needed by this union.",
+  "verdictScope": "REVISE completeness of current candidate for original-checkout integration. ACCEPT the pinned metadata findings and bounded controller-first union plan below. This is not approval to execute a merge, update the original checkout, run any campaign automation, or claim final product qualification.",
+  "reviewer": {
+    "agent": "/root/audit_final_original_integration_metadata",
+    "provider": "gpt-6-astra",
+    "reasoningEffort": "xhigh",
+    "independent": true,
+    "authorOfReviewedImplementation": false,
+    "freshReviewAssignment": true,
+    "provenance": "Dispatch identity supplied by the controller: gpt-6-astra xhigh. No provider fallback or nested agent was used; independent backend attestation is unavailable.",
+    "nestedAgents": 0
+  },
+  "pins": {
+    "priorOriginalBase": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "capturedOriginal": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "observedOriginal": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "initialController": "9d785d643c93c0dff945a53e5a92df78792caf63",
+    "refreshedController": "0da74f8e477172d3dc05987b98a2981979a395af",
+    "qualifiedSource": "0658ea07d09765223710ef8566ba1141732f1408"
+  },
+  "instructionsAndContext": {
+    "read": "User-supplied global/project instructions; committed AGENTS.md adapter and CLAUDE.md; relevant STATE.md product section, GAPS.md leading Midnight items and ROADMAP.md status; prior ORIGINAL-INTEGRATION-OVERLAP, DIGESTIF-RETRY-AND-COMPOSITION and SOURCE-MERGE-AND-PHASE-GLUE reviews.",
+    "contextInventory": "Committed inventories contain no CONTEXT.md or deeper applicable AGENTS.md/CLAUDE.md along the report path.",
+    "stateCaution": "STATE product prose still describes earlier gates. This review uses pinned Git metadata and does not reinterpret older status prose as a new execution verdict."
+  },
+  "originalObservation": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol",
+    "head": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "branch": "integration/corpus-idiomatic-translation-20260917",
+    "changedSinceCapturedHead": true,
+    "commitsSinceCaptured": 9,
+    "trackedStatusClean": true,
+    "trackedStatusLines": [],
+    "indexEntryCount": 9827,
+    "indexHeadModeBlobMismatches": [],
+    "unmergedEntries": [],
+    "nonstandardIndexFlags": [],
+    "indexSinceCapture": "The current logical index equals observed720, and therefore reflects the 15 committed path changes from b7. No historical raw index-byte snapshot was supplied, so raw index byte or timestamp equality is not claimed.",
+    "untrackedNames": [
+      ".zcodeignore",
+      "72---",
+      "72-count---",
+      "lode/language-family/gap-closure-2026-10-03/sweep-w2-ds-merge.jsonl"
+    ],
+    "untrackedContentsOrHashesRead": false,
+    "ignoredContentsOrNamesInventoried": false,
+    "raceBoundary": "This is a metadata snapshot, not a lease. Recheck head, branch, tracked/index status and untracked-name collisions immediately before any original update; stop on new work."
+  },
+  "ancestry": {
+    "capturedOriginalIsAncestorOfObservedOriginal": true,
+    "capturedOriginalIsAncestorOfBothCandidates": true,
+    "observedOriginalIsAncestorOfEitherCandidate": false,
+    "qualifiedSourceIsAncestorOfBothControllerPins": true,
+    "mergeBaseOriginalController": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "mergeBaseOriginalQualified": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "directFastForwardToCurrentCandidate": "Not possible: original720 and both controller pins diverge at b7. Do not reset, force, cherry-pick away or replace original work."
+  },
+  "pathUnion": {
+    "originalPostCaptureChangedPaths": 15,
+    "initialControllerChangedPaths": 631,
+    "refreshedControllerChangedPaths": 636,
+    "qualifiedChangedPaths": 601,
+    "sharedChangedPaths": [
+      {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-EXPLICIT-RUNTIME-PATH-ACTUAL-1.json",
+        "entry": "100644 blob 96a50949e00ab240a3d78493c07edf344e33e52f"
+      }
+    ],
+    "conflictingModeBlobOverlaps": [],
+    "directoryFileDeltaCollisions": [],
+    "requiredAdditionalPaths": [
+      {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-EXPLICIT-RUNTIME-PATH-1.json",
+        "operation": "add",
+        "originalEntry": "100644 blob 224f7d2bbada8ba812576b7faedc62792aae19de",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      },
+      {
+        "path": "lode/language-family/FAMILY-CONTRACT-COVERAGE.md",
+        "operation": "modify",
+        "originalEntry": "100644 blob 179e758df41a41b2e6a380e2c9eb0b510a06e7a6",
+        "controllerEntry": "100644 blob d4f48d5356636de833b69c77e86d71afc94fba8f",
+        "qualifiedEntry": "100644 blob d4f48d5356636de833b69c77e86d71afc94fba8f"
+      },
+      {
+        "path": "lode/language-family/GAP-CLOSURE-STATUS.md",
+        "operation": "modify",
+        "originalEntry": "100644 blob 901ad4d6352630ff21eec53c113256367c4dbe06",
+        "controllerEntry": "100644 blob 3f11e08cdb1ab4ec40eaa91bd8d1ab6e0f260f3c",
+        "qualifiedEntry": "100644 blob 3f11e08cdb1ab4ec40eaa91bd8d1ab6e0f260f3c"
+      },
+      {
+        "path": "lode/language-family/LANGUAGE-READINESS.md",
+        "operation": "modify",
+        "originalEntry": "100644 blob 2e72bacad2d205a63409718eb5f8ce63b5a0bcd7",
+        "controllerEntry": "100644 blob 0a3f9bd60bb46e917fa7744f5f8929f7431d9427",
+        "qualifiedEntry": "100644 blob 0a3f9bd60bb46e917fa7744f5f8929f7431d9427"
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/census-w2-boundary.json",
+        "operation": "add",
+        "originalEntry": "100644 blob 656cfbb132e40d521b8837f86a0601c05fefa101",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/lane-merge.sh",
+        "operation": "modify",
+        "originalEntry": "100644 blob 24ce420b2501b964131334962fed913c14bc8add",
+        "controllerEntry": "100644 blob c8b7a85050e4eb932e700736275ae7d281c58c50",
+        "qualifiedEntry": "100644 blob c8b7a85050e4eb932e700736275ae7d281c58c50"
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/sweep-w2-boundary.jsonl",
+        "operation": "add",
+        "originalEntry": "100644 blob b615d92e3b4c951cd28808cdf70b7be054e94d51",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-adabasic.md",
+        "operation": "add",
+        "originalEntry": "100644 blob adc790386b70612d9f2d4a3713747ad3210c01be",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-cabol.md",
+        "operation": "add",
+        "originalEntry": "100644 blob 36f88273e716b06dd6bc2737570232f18fe60b1c",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-cardalog.md",
+        "operation": "add",
+        "originalEntry": "100644 blob 859e08dae22c19a6c71ab92077a7460f42ad101a",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-karda.md",
+        "operation": "add",
+        "originalEntry": "100644 blob 8ceed1e77a09ceb47b5eff3d260665444a75d4c5",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-pascard.md",
+        "operation": "add",
+        "originalEntry": "100644 blob e95011e882169f462c75851b2a98b89f5bee6e9a",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/work-orders/gen-w3qr.py",
+        "operation": "add",
+        "originalEntry": "100644 blob 6968134110d1beace5d577e945f797e90fa7c4cc",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      },
+      {
+        "path": "lode/language-family/gap-closure-2026-10-03/workflows/qr-authoring.dwf.ts",
+        "operation": "add",
+        "originalEntry": "100644 blob a80949bc7d7942971164e357bd6df9dd23144c32",
+        "controllerEntry": null,
+        "qualifiedEntry": null
+      }
+    ],
+    "initialControllerUnionTrackedCount": 10429,
+    "refreshedControllerUnionTrackedCount": 10434,
+    "allOriginalPostCaptureDeltaEntriesPreserved": true,
+    "allControllerDeltaEntriesPreserved": true,
+    "unexpectedChangesAllowed": false,
+    "unknownPathExactPrefixAndNormalizedCasefoldCollisions": [],
+    "historicalOriginalChangedPathCount": 477,
+    "historicalOriginalChangedEntriesPreservedExactlyExceptApprovedCases": 475,
+    "approvedExceptions": {
+      "test/adabasic/dune": "Candidate mode/blob100644/4d93faf9ea4c89ceb2f040953ed47400f4b9dd63 exactly matches the accepted composition resolution retaining all original stanzas and comments.",
+      "test/family_datums/dune": "Candidate blobaf0f77282e3560c9707756e03bb6ca2c751848a8 exactly matches approved ea141030d. Diff against b7 adds only (modules test_family_datums) and (modules test_datum_schema_hook). No assertion or test body changes."
+    }
+  },
+  "productionInputPreservation": {
+    "method": "Complete recursive path/mode/type/object maps, including deletions; not just pathname classification. b7 to720 changes only 15 lode paths. qualified065 to each controller pin changes only lode paths. Applying the 14 outstanding original entries to the controller leaves every non-lode entry exact.",
+    "protectedInputPrefixesAndFiles": [
+      "src",
+      "test",
+      "scripts",
+      "runtime",
+      "nix",
+      "Makefile",
+      "dune",
+      "dune-project",
+      "dune-workspace",
+      "cabol.opam",
+      "flake.nix",
+      "flake.lock"
+    ],
+    "originalPostCaptureChangesInProtectedInputs": [],
+    "qualifiedToControllerChangesInProtectedInputs": [],
+    "plannedUnionChangesOutsideLode": [],
+    "sourceTree": "dddb6be00e45ccb201c99f15bad6c17c835eb429",
+    "runtimeTree": "eb9557c64197971d8dbe38279bac2a5a1c95de80",
+    "duneProjectBlob": "c764da44f8c3028a13eb2db08c6f920eb9f856db",
+    "cabolOpamBlob": "9510749c9145a94985fb31a0641a02bf08f42f21",
+    "nixCabolBlob": "929d95364f5404e25351d42399f6267b095cf830",
+    "flakeBlob": "60d5a37cfdbe19ecb3e251ed74a8128251614576",
+    "flakeLockBlob": "1cb5920f39c97062d434fb363871461c2282ab46",
+    "makefileBlob": "8a8a4925f67b23fcc9a65ba50c9f424d3e8376c7",
+    "compilerFileset": "Public nix/cabol.nix explicitly includes only src, dune-project and cabol.opam. Those complete inputs are unchanged by the proposed union. Public nix/midnight-runtime.nix takes runtime/midnight and its manifest/lock; both source and Nix definitions are unchanged. No Nix evaluation or build was run.",
+    "notPureProse": "Original changes include lane-merge.sh, work-orders/gen-w3qr.py and workflows/qr-authoring.dwf.ts. They are campaign automation, not qualified compiler/runtime inputs. Preserve their exact modes/blobs; this audit neither validates nor executes them.",
+    "carryForwardBoundary": "Input identity permits the controller to retain existing evidence at its exact compiler/runtime/source pins after verifying the actual merge union. It does not prove a new runtime pass, transfer evidence to changed inputs, or qualify unrelated campaign automation. No new build/test requirement follows solely from this metadata-only union."
+  },
+  "controllerObservation": {
+    "initialPin": "9d785d643c93c0dff945a53e5a92df78792caf63",
+    "laterPin": "0da74f8e477172d3dc05987b98a2981979a395af",
+    "laterDelta": "Seven lode paths only: existing workflow status and remaining-gates metadata updated; five devnet evidence paths added. Those evidence contents were not read.",
+    "stagedPathAtLaterObservation": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-WALKTHROUGH-CLOSEOUT-1.json",
+    "condition": "Controller must finish its own staged work and bind a clean final controller pin before any merge. Do not reset or absorb unrelated staged work. Recompute the overlap/union if that pin differs from the audited pins."
+  },
+  "safeIntegrationPlan": [
+    "Finish and commit the controller-owned pending review/status work without altering source or tests. Capture the final exact controller HEAD and require its tracked/index state clean with no merge/rebase/cherry-pick in progress. Audit its delta from0da as metadata only and repeat the original720 delta intersection check.",
+    "Keep original720 captured by its full immutable hash. In the controller checkout, or a new isolated integration worktree at the frozen controller pin, merge720 with --no-ff --no-commit, --no-overwrite-ignore and --no-autostash. Disable hooks for this bounded metadata merge. This preserves ancestry and does not require changing the original checkout.",
+    "Before committing, compare the entire staged path/mode/blob map against the complete expected union: controller entries plus exactly the14 original updates, preserving the identical common review once. Require all original720 delta entries retained, all controller delta entries retained, zero unmerged paths, and exact source/runtime/test/Make/Nix/input preservation. If Git conflicts or anything differs, stop and review; do not choose a whole-file side.",
+    "Commit only that verified merge with both captured parents and no attribution trailers. An independent static check must accept its actual full tree union and exact production-input identities. Controller-owned final status/evidence reconciliation and any separately required gate review must finish before the original update.",
+    "At the final original update, recheck the original branch, HEAD720, clean tracked/index state, no in-progress Git operation and all unknown names. Verify original HEAD is an ancestor of the reviewed final candidate. Repeat exact/prefix/casefold collision checks against that candidate, preserving all four unknowns without reading, hashing, stashing, deleting, staging or moving them. Any new original commit or dirt requires a refreshed capture and preservation review.",
+    "Only when the root controller is ready under the session authorization, update the original branch using --ff-only --no-overwrite-ignore --no-autostash with hooks disabled. Those options refuse divergent history and ignored-file overwrite; do not use overwrite-ignore, clean, stash, reset or force as a workaround. Verify final HEAD/index tree and unchanged unknown names. This review itself grants no mutation."
+  ],
+  "futureCommandAlternatives": {
+    "controllerFirstPreferred": "git -C /Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003 -c core.hooksPath=/dev/null -c merge.autostash=false merge --no-ff --no-commit --no-overwrite-ignore --no-autostash 72038faa75f93dec2097ceb8f50521ab790bc123",
+    "isolatedAlternative": "Create a new task-qualified integration worktree/branch from the final frozen controller pin, then run the same bounded no-commit merge there. Verify the full union before committing. Do not use the active qualified execution checkout.",
+    "eventualOriginalFastForward": "git -C /Users/angerman/Projects/zw3rk/cabol -c core.hooksPath=/dev/null -c merge.autostash=false merge --ff-only --no-overwrite-ignore --no-autostash <independently-reviewed-final-descendant-of-72038>",
+    "status": "All command alternatives are unexecuted and conditional. The final placeholder must be replaced by the exact reviewed descendant pin; neither9d nor0da qualifies as that descendant."
+  },
+  "checksAndOutcomes": [
+    {
+      "command": "git [--no-optional-locks] rev-parse HEAD; git branch --show-current; git status --porcelain=v2 --untracked-files=all (original)",
+      "outcome": "Original720 observed repeatedly; same branch; tracked clean; exact four unknown names."
+    },
+    {
+      "command": "git --no-optional-locks log --format=%H,%P,%s b7..720; git diff --name-status b7 720",
+      "outcome": "Nine commits,15 tracked path deltas, all lode. No source/test/runtime/build-input delta."
+    },
+    {
+      "command": "git --no-optional-locks ls-files --stage -z; git ls-files -v -z; git diff --cached --name-status HEAD; git diff --name-status; git ls-files -u",
+      "outcome": "9827 staged entries equal HEAD mode/blob; no dirty/unmerged entries or nonstandard skip/assume flags."
+    },
+    {
+      "command": "git --no-optional-locks merge-base [--is-ancestor]; git ls-tree -rz at pinned revisions; in-memory Python metadata union and collision comparisons",
+      "outcome": "Only one identical overlap; exact expected union preserves both deltas; zero path/prefix/casefold collisions; no Git object or index written."
+    },
+    {
+      "command": "git --no-optional-locks show selected pinned public instructions/reviews/Nix definitions; git diff b7 9d -- test/family_datums/dune; git rev-parse selected accepted blobs",
+      "outcome": "Prior composition and the two approved Dune exceptions match exact committed evidence. Compiler/runtime fileset scope inspected without evaluation."
+    }
+  ],
+  "auditLimits": {
+    "firstStatusOptionalLocks": "The first status call used Git default optional-lock behavior. It may refresh index stat metadata. No raw index-byte immutability claim is made; all later Git calls disabled optional locks. No add, write-tree, checkout, reset, merge, commit or push was executed.",
+    "liveEvidence": "No live job files, mutable binary, private/profile/cache/witness/scenario contents or external service was read. The controller reported terminal devnet success separately; it is not independently qualified here.",
+    "rawEvidence": "Raw tracked logs and campaign evidence were compared only as object metadata; no such content was inspected.",
+    "writes": "Only this new ACL review JSON. No Git mutations.",
+    "buildsTestsNixDockerNetworkOrCampaignExecution": false,
+    "sourceOrExistingTestEdits": false,
+    "untrackedContentAccess": false
+  }
+}

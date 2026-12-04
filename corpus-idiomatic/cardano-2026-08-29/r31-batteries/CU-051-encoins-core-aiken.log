@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-01/CU-051-encoins-core-aiken.json
+unit: CU-051-encoins-core-aiken  corpus-row: CC-0051
+oracle: {"repo": "encryptedcoins/encoins-core-aiken", "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0", "path": "validators/encoins.ak", "note": "standing refusal at check; source at pinned path (see oracle)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2827 line 138, column 17-line 138, column 22: unknown TxInfo view `tx`mint`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.index, 
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

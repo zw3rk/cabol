@@ -1,0 +1,19 @@
+' Capability probe ABA-20/recursion: recursive FUNCTION calls are
+' rejected ([ABAS-E2230]). Named non-recursive functions EXIST on the
+' locked surface (single RETURN expression, called from the validator);
+' what is missing is recursion. Must refuse; if it ever compiles, every
+' recursion-gap claim is false.
+CONTRACT ProbeRecursion
+TARGET PlutusV3
+FUNCTION Loop(n AS Int) AS Int
+    RETURN Loop(n)
+END FUNCTION
+VALIDATOR Probe
+    SPENDING CONTEXT Ctx
+    IF Loop(0) = 0 THEN
+        REJECT "no"
+    ELSE
+        REJECT "no"
+    END IF
+END VALIDATOR
+END CONTRACT

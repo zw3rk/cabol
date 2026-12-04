@@ -1,0 +1,16 @@
+{
+ "unit": "CU-038-cardano-foundation-template-upgradable-p",
+ "corpus_row": "CC-038",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala",
+  "note": "spend entry (Call/Upgrade) only; source needs withdrawal observation plus continuation value/datum checks (UpgradeableProxyValidator.scala:56-92); fail-open proven by CU-038.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*redeemer field 'newLogicHash' takes type Bytes or Integer, not 'ValidatorHash'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "Upgrade arm is fail-open: owner-signed upgrades accepted without continuation checks (withdrawal observation and continuing-output datum reads inexpressible); located refusal, no artifact ships"
+}

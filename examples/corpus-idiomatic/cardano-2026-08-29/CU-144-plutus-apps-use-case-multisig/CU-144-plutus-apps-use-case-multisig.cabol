@@ -1,0 +1,139 @@
+      * unit-id: CU-144-plutus-apps-use-case-multisig
+      * corpus-row: CC-0144
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+      * source-sha256: 648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-144-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the plutus-apps MultiSig use case
+      * (Plutus/Contracts/MultiSig.hs): an n-out-of-m multisig
+      * contract. The on-chain validator `validate` counts how many
+      * of the configured signatories (MultiSig.signatories) appear
+      * in the transaction's signatory list (V2.txSignedBy over
+      * scriptContextTxInfo) and accepts iff the count is at least
+      * MultiSig.minNumSignatures, tracing "not enough signatures"
+      * otherwise. The source's datum and redeemer are unit and
+      * carry no policy; the `lock`/`unlock` endpoints are
+      * off-chain wallet tx assembly.
+      *
+      * Recorded surface limits (per CBL-26, not silenced):
+      *    1. MultiSig{signatories, minNumSignatures} is a
+      *       makeLift validator parameter; the locked entry
+      *       consumes one raw ScriptContext argument (LD-C3) and
+      *       has no validator-parameter construct, so the
+      *       parameters are carried in the spending datum (FC03
+      *       canonical multisig shape). Instance/trust-model
+      *       change per CBL-30(3): parameter selection moves to
+      *       output-datum configuration.
+      *    2. No list/occurs-length intrinsic exists (CBL-25), so
+      *       the signatory table is declared OCCURS 5 TIMES and
+      *       the counting loop runs to the matching literal bound
+      *       5 (FC03's canonical bound); the source allows any m.
+      *       Under-counting can only reduce the present count, so
+      *       on this account the artifact accepts a subset of the
+      *       source's spends (fail-closed direction).
+      *    3. The off-chain endpoints (mustPayToTheScriptWithDatumInTx,
+      *       spendUtxosFromTheScript, mustBeSignedBy, submit) have
+      *       no on-chain expression; only validate is translated.
+      *    4. TxInfo field 7 keeps the locked anchor's typed
+      *       TIME-RANGE view, but no policy references it (the
+      *       source performs no time check).
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-144-MULTISIG.
+       AUTHOR. "W1-CU-0144-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-PRESENT       PIC 9(2) VALUE 0.
+          05 WS-IDX           PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe MultiSig datum: Nothing rejects; Just = Constr 0
+      *   [signatory pkh (n entries), minimum signature count]
+             03 MULTISIG-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 MULTISIG-SIGNATORY
+                   PIC X(28) USAGE PAYMENT-KEY-HASH
+                   OCCURS 5 TIMES.
+                04 MIN-NUM-SIGNATURES USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       AUTHORIZE-SPEND.
+      *
+      *    1. A spending datum carrying the multisig parameters is
+      *       required (see banner: the source fixes them as
+      *       validator parameters).
+      *    2. At least MIN-NUM-SIGNATURES of the configured
+      *       signatories must have signed the transaction
+      *       (validate: present >= minNumSignatures).
+      *
+           IF MULTISIG-DATUM IS NOT OMITTED
+               PERFORM COUNT-PRESENT-SIGNATURES
+               PERFORM CHECK-THRESHOLD
+           ELSE
+               REJECT BECAUSE "MULTISIG DATUM IS REQUIRED"
+           END-IF.
+      *
+       COUNT-PRESENT-SIGNATURES.
+      *
+      *    Count how many of the configured signatories signed
+      *    (validate: length (filter (txSignedBy txInfo)
+      *    signatories); FC03 canonical N-of-M pattern).
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 5
+              IF SIGNATORY CONTAINS
+                      MULTISIG-SIGNATORY(WS-IDX)
+                 ADD 1 TO WS-PRESENT
+              END-IF
+           END-PERFORM.
+      *
+       CHECK-THRESHOLD.
+      *
+      *    Verify the minimum-signature count; otherwise refuse the
+      *    spend (validate: traceIfFalse "not enough signatures").
+           IF WS-PRESENT IS LESS THAN MIN-NUM-SIGNATURES
+              REJECT BECAUSE "not enough signatures"
+           END-IF.
+           ACCEPT.
+      *
+       END CONTRACT CU-144-MULTISIG.

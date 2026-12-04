@@ -1,0 +1,96 @@
+' unit-id: CU-039-cardano-foundation-template-vault-aiken
+' corpus-row: CC-0039
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: vault/onchain/aiken/validators/vault.ak
+' source-sha256: 7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-039-adabasic
+' reviewer: queued
+
+' Time-locked vault with a two-step withdrawal (Cardano Foundation
+' Aiken template, validator vault/spend). The validator is
+' parameterised by (owner: VerificationKeyHash, waitTime: Int), so
+' every vault has a known cool-down baked into its address.
+' Lifecycle (redeemers WITHDRAW / FINALIZE / CANCEL): WITHDRAW
+' schedules a withdrawal by re-locking the funds to the vault (the
+' lovelace returning to the vault address must equal what was
+' spent, and each datum-bearing continuing output stamps a
+' lock_time the tx must already start strictly after); FINALIZE
+' collects once the tx starts strictly after lock_time + waitTime;
+' CANCEL aborts a scheduled withdrawal under the WITHDRAW
+' conservation rule, so the next withdrawal restarts the clock.
+'
+' The locked AdaBasic surface exposes no transaction output,
+' address, or value inspection and no general input/output fold (bounded FOR EACH reduction spells, probe ABA-13-foreach-ok.abas; general scans refuse, probe ABA-13-foreach.abas), so the
+' WITHDRAW conservation and stamp checks, the CANCEL conservation
+' rule, and the FINALIZE cool-down sum lock_time + waitTime (no
+' arithmetic spelling exists on this surface) cannot be enforced;
+' as written every redeemer path that cannot be fully enforced ends
+' in REJECT. The source policy each arm owes is stated in its
+' comments and in the lane limitations.
+'
+' The script parameters relocate to the decoded datum as fields
+' Owner and WaitTime beside the source's own LockTime (the locked
+' surface pins no deployment-time parameters (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas); parameter selection moves to
+' output-datum configuration). Requiring and decoding the datum
+' mirrors the source's typed decode of Option<WithdrawDatum>; the
+' datum-less state the source's WITHDRAW and CANCEL accept is unreached
+' here — check refuses first (see the gap note), and nothing is accepted, rejected, or fail-closed by it.
+
+CONTRACT FamilyVault
+TARGET PlutusV3
+USES WithdrawDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU (Action:
+' WITHDRAW = Constr 0, FINALIZE = Constr 1, CANCEL = Constr 2, Aiken
+' declaration order). Arm bodies unchanged.
+TYPE Withdraw AS CONSTR 0 ()
+TYPE Finalize AS CONSTR 1 ()
+TYPE Cancel AS CONSTR 2 ()
+
+VALIDATOR Vault
+    SPENDING CONTEXT Ctx
+    ' A missing or malformed datum ends in REJECT as written here (the
+    ' spend datum is an Option<WithdrawDatum>; FINALIZE expects Some).
+    DIM VaultState AS WithdrawDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Withdraw
+            ' Resolving the spent input is the Spending boundary
+            ' itself (Aiken: expect Some(spent_utxo) =
+            ' find_input(inputs, utxo)). The arm owes: lovelace
+            ' conservation across all outputs back to the vault
+            ' address; for every datum-bearing one, an inline
+            ' WithdrawDatum whose lock_time the tx starts strictly
+            ' after (vodka valid_after, strict at the aiken.lock
+            ' 0.1.23 pin); and the owner signature. Output scanning
+            ' is not expressible here, and accepting on the
+            ' signature alone would let the vault drain unchecked.
+            REJECT "withdraw cannot be verified"
+        CASE Finalize
+            ' RECORDED GAP (lane 99 r24): the arm owes valid_after
+            ' (validity_range, waitTime + lock_time) (vault.ak:74-80).
+            REQUIRE VaultState.Owner IN Ctx.Signers
+            REQUIRE Ctx.ValidityStart > VaultState.WaitTime + VaultState.LockTime
+            ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact.
+            ' Check and compile (default and -O1) refuse with [ABAS-E2207]
+            ' at line 78 above; the FINALIZE cool-down-sum gap needs a
+            ' source guard per the arm-level RECORDED GAP comment above.
+            REJECT "finalize cannot be verified"
+        CASE Cancel
+            ' The arm owes the WITHDRAW lovelace conservation rule
+            ' plus the owner signature; without output inspection,
+            ' acceptance would let the funds leave under the cancel
+            ' redeemer.
+            REJECT "cancel cannot be verified"
+        CASE ELSE
+            ' The source's catch-all else(_) fail; as written non-spend
+            ' purposes end in REJECT at the SPENDING purpose constraint.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

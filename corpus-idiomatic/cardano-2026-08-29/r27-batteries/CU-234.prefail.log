@@ -1,0 +1,35 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-234.prefail.json
+unit: CU-234-hebi-example-contracts  corpus-row: CC-0234
+oracle: {"repo": "OpShin/hebi", "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac", "path": "examples/smart_contracts/marketplace.py", "note": "fetch failed (pinned commit absent upstream 2026-11-24); oracle from SOURCE.md + header + w6-r1 senior review (source read in full 69 lines, sha-verified at review time): Buy needs vendor payment >= price (:29-36, :63), Unlist needs owner sig (:51-52, :65), both need exactly-one own-address input (:39-48, :61)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: HebiExampleContracts
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-234.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x44 (post-opt x29, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-buy-two-own-inputs                  expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (two own-address inputs, count == 1 fails, marketplace.py:39-48); artifact accepts (inputs unread, ValuePaidToAtLeast passes)
+  default exit=0 tail: ({cpu: 14932439 | mem: 64553})
+  o1 exit=0 tail: ({cpu: 55846956 | mem: 222562})
+row reject-unlist-zero-own-inputs              expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (no own-address input, count == 1 fails); artifact accepts (SignedBy passes, inputs unread)
+  default exit=0 tail: ({cpu: 7851623 | mem: 37264})
+  o1 exit=0 tail: ({cpu: 40164837 | mem: 160581})
+row accept-buy-valid                           expect=accept default=accept o1=accept OK
+  why: source accepts: one own-address input, vendor paid >= price, buyer path (marketplace.py:61-63); artifact accepts
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-buy-two-own-inputs mismatch (default=accept o1=accept)
+  - row reject-unlist-zero-own-inputs mismatch (default=accept o1=accept)

@@ -1,0 +1,19 @@
+{"t":"2026-09-30T07:03:44.271Z","step":"wallet-build","network":"preprod"}
+{"t":"2026-09-30T07:03:44.279Z","step":"wallet-restore","restored":["shielded","dust"]}
+{"t":"2026-09-30T07:03:58.156Z","step":"wallet-synced","addr":"mn_addr_preprod12mekyplhc3s8k6z762mjv2jvcslkn7exhw43twgcu6d03j2zgwms2g8hu7"}
+{"t":"2026-09-30T07:03:58.231Z","step":"funded","night":"5000000000","dust":"0"}
+{"t":"2026-09-30T07:04:00.062Z","step":"fatal","message":"SubmissionError: Transaction submission error\n    at file:///Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/@midnight-ntwrk/wallet-sdk-capabilities/dist/submission/submissionService.js:31:279\n    at file:///Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/effect/dist/esm/internal/core.js:520:33\n    at file:///Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/effect/dist/esm/internal/fiberRuntime.js:945:41"}
+{"t":"2026-09-30T07:52:21.797Z","step":"wallet-build","network":"preprod"}
+{"t":"2026-09-30T07:52:21.808Z","step":"wallet-restore","restored":["shielded","dust"]}
+{"t":"2026-09-30T07:52:30.511Z","step":"wallet-synced","addr":"mn_addr_preprod12mekyplhc3s8k6z762mjv2jvcslkn7exhw43twgcu6d03j2zgwms2g8hu7"}
+{"t":"2026-09-30T07:52:30.557Z","step":"funded","night":"5000000000","dust":"123756989999999999"}
+{"t":"2026-09-30T07:52:30.569Z","step":"dust","registered":0,"waited":false}
+{"t":"2026-09-30T07:52:57.305Z","step":"deploy","contractAddress":"24aa6df29100ef5d5cacb07f17ca4f66dd3127dca476db677b9209a7866ac13f","txId":"003ac3f91951404c5fc7c4767ac53633484a9df6e738048353440135abc7ebf662","blockHeight":2772845}
+{"t":"2026-09-30T07:52:57.582Z","step":"readback-initial","board_status":"0","current_message":"","current_message_raw":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","author_public_key":"0000000000000000000000000000000000000000000000000000000000000000"}
+{"t":"2026-09-30T07:53:22.784Z","step":"post-tx","txId":"0098ba45914593a66da899d82848be78c05e689a019b073a400f1d600577a0a455","blockHeight":2772849}
+{"t":"2026-09-30T07:53:23.054Z","step":"readback-post","board_status":"1","current_message":"HELLO FROM CABOL","current_message_raw":"48454c4c4f2046524f4d204341424f4c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","author_public_key":"3c748f9c7c567a204754efa438759e97fdfa789afc95b59b558c317b9754a8a7"}
+{"t":"2026-09-30T07:53:23.338Z","step":"negative-post","failed":true,"error":{"name":"Error","message":"Unexpected error executing scoped transaction '<unnamed>': Error: failed assert: BB-POST-001: BOARD IS OCCUPIED"}}
+{"t":"2026-09-30T07:53:23.605Z","step":"readback-after-negative","board_status":"1","current_message":"HELLO FROM CABOL","current_message_raw":"48454c4c4f2046524f4d204341424f4c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","author_public_key":"3c748f9c7c567a204754efa438759e97fdfa789afc95b59b558c317b9754a8a7"}
+{"t":"2026-09-30T07:53:44.500Z","step":"clear-tx","txId":"00922f6ac9970c085d351afa12524166517cba9c8624b2a9fbb3ceee353cf3dfc5","blockHeight":2772853}
+{"t":"2026-09-30T07:53:44.768Z","step":"readback-clear","board_status":"0","current_message":"","current_message_raw":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000","author_public_key":"0000000000000000000000000000000000000000000000000000000000000000"}
+{"t":"2026-09-30T07:53:44.768Z","step":"done","elapsedMs":82971}

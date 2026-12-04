@@ -1,0 +1,155 @@
+      * unit-id: CU-022-cardano-foundation-template-htlc-scalus
+      * corpus-row: CC-0022
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: htlc/fullstack/scalus/HtlcValidator.scala
+      * source-sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-022-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-022-HTLC.
+       AUTHOR. "W1-CU-0022-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus HTLC
+      * template (HtlcValidator.scala, spending validator; scalus
+      * 0.18.2 per the source build.sbt): a hash time-locked
+      * contract. The datum Config commits committer, receiver,
+      * image (SHA3-256 digest), and timeout; the redeemer Action
+      * selects:
+      *
+      *   Constr 0 TIMEOUT (no fields): the committer reclaims; the
+      *     transaction validity range must start at or after the
+      *     timeout and the committer must have signed
+      *     (HtlcValidator.scala 57-60; the source compares the
+      *     inclusive lower endpoint, "validFrom is inclusive, hence
+      *     10 <= 10 is correct", so IS AT OR AFTER per STYLE-GUIDE
+      *     CBL-27, the LOCK FC01 spelling; this source is not the
+      *     vodka valid_after STRICT helper that CU-021 spelled
+      *     IS AFTER).
+      *   Constr 1 REVEAL (field 0 preimage, byte array): the
+      *     receiver claims; the validity range must end by the
+      *     timeout, the receiver must have signed, and
+      *     SHA3-256(preimage) must equal the committed image
+      *     (HtlcValidator.scala 62-66).
+      *
+      * Time-fence mapping: the REVEAL arm requires the validity
+      * range's effective inclusive upper endpoint to be strictly
+      * before the timeout (VALIDATE TIME-RANGE OF TX-INFO IS
+      * BEFORE TIMEOUT-AT, the checked view), exactly matching the
+      * source's validTo <= timeout fence (line 64) under the
+      * ledger's always-exclusive finite upper bounds ("Always
+      * exclusive", Scalus Interop.scala 490-492; the source's own
+      * comment, line 63, "validTo is exclusive"); an unbounded
+      * upper bound rejects when the checked view is evaluated,
+      * the source's finiteOrFail ("ValidTo must be set", line 72).
+      *
+      * Non-spending purposes reject at the tagged LINKAGE boundary
+      * (SPENDING-INFO TAG 1), the locked surface's spelling of the
+      * source else(_) fail arm ("Must be a spending script"). Datum
+      * absence rejects in the ELSE branch (source getOrFail,
+      * "Invalid Datum"); malformed datum or redeemer shapes reject
+      * at the boundary or in WHEN OTHER.
+      *
+      * Recorded surface limits (unit limitations, not silenced): the
+      * REVEAL preimage binds to PIC X(32) (FC05/FC06 bind convention;
+      * the locked surface has no variable-length byte-array leaf),
+      * where the source accepts arbitrary-length preimages.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-HASH PIC X(32) VALUE SPACES.
+      *    Per-arm bind targets (FC05 pattern).
+       01 WS-BIND-REVEAL.
+          05 RL-PREIMAGE        PIC X(32).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe Config = Nothing | Just; the payload is the source
+      * Config datum (committer, receiver, image, timeout) in
+      * source order.
+             03 CONFIG-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 COMMITTER-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 RECEIVER-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 IMAGE      PIC X(32) USAGE BYTE-STRING.
+                04 TIMEOUT-AT USAGE POSIX-TIME.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-HTLC.
+      *
+      *    1. A spending datum is required: it carries the committed
+      *       Config (source getOrFail, "Invalid Datum").
+      *    2. TIMEOUT (Constr 0): the validity range must start at
+      *       or after the timeout (line 59) and the committer must
+      *       have signed (line 60).
+      *    3. REVEAL (Constr 1): the validity range must end by the
+      *       timeout (line 64), the receiver must have signed
+      *       (line 65), and SHA3-256(preimage) must equal the
+      *       committed image (line 66).
+      *
+           IF CONFIG-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS AT OR AFTER TIMEOUT-AT OF CONFIG-DATUM
+                       VALIDATE SIGNATURE OF COMMITTER-PKH
+                           OF CONFIG-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                   WHEN CONSTR 1 (RL-PREIMAGE)
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                           IS BEFORE TIMEOUT-AT OF CONFIG-DATUM
+                       VALIDATE SIGNATURE OF RECEIVER-PKH
+                           OF CONFIG-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       CALL "sha3_256" USING RL-PREIMAGE
+                           RETURNING WS-HASH
+                       IF WS-HASH IS NOT EQUAL TO IMAGE
+                               OF CONFIG-DATUM
+                           REJECT BECAUSE "INVALID PREIMAGE"
+                       END-IF
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "HTLC ACTION NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "INVALID DATUM"
+           END-IF.
+       END CONTRACT CU-022-HTLC.

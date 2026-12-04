@@ -1,0 +1,170 @@
+{
+  "format": "cabol-independent-lane-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "modelProvenance": "Controller confirmed explicit spawn model gpt-6-astra, reasoning_effort xhigh, fork_turns none.",
+    "agentTask": "/root/review_walkthrough_second",
+    "independent": true,
+    "author": false,
+    "freshContext": true
+  },
+  "reviewedSnapshot": "e41915b33ebf30c066f92265a81601c322d474a0",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "scope": {
+    "lane": "G",
+    "previousReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-1.json",
+    "ownedSlice": [
+      "USAGE.md Midnight product reference and legacy route precedence",
+      "examples/midnight/privacy_bulletin_board.cabol presentation and comments",
+      "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html explanatory, naming, privacy and static-accessibility changes",
+      "scripts/test/midnight_product_walkthrough.py"
+    ],
+    "historicalPreservationOnly": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/REPORT.html",
+    "authority": [
+      "Supplied global and project AGENTS.md instructions",
+      "CLAUDE.md at the reviewed snapshot; AGENTS.md points to CLAUDE.md",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md:440",
+      "lode/midnight-product-work-orders/G-walkthrough.json"
+    ],
+    "context": "No applicable CONTEXT.md was found in the repository snapshot or parent paths.",
+    "pinDiscipline": "All implementation/documentation reads used git show/git grep at the pinned commit. Tests ran from a temporary git archive of that commit. Concurrent working-tree changes were not reviewed. The prior raw review was read from the controller worktree as requested."
+  },
+  "verdict": "ACCEPT",
+  "summary": "G-01 and G-02 are closed. The owned documentation slice accurately distinguishes product selection, the historical manual recipe and pending installed/live acceptance. The source listing, naming/default explanations, privacy boundaries and static accessibility checks remain sound. This accepts the slice, not the full Lane G exit or the product workflow goal.",
+  "findings": [],
+  "resolvedFindings": [
+    {
+      "id": "G-01",
+      "status": "CLOSED",
+      "title": "Product selection takes precedence over ambient legacy replay configuration",
+      "evidence": "USAGE now limits ambient legacy runner/replay selection to the absence of product selection, enumerates the exact common options and canonical/default/state-directory environment selectors, includes an active profile file, and separately states that --midnight-summary-json explicitly selects frozen audit even with product selection. This matches the pinned direct-backend branch. The prose correctly says environment variables being set, matching presence rather than nonempty-value checks for product selectors.",
+      "references": [
+        "USAGE.md:229",
+        "USAGE.md:231",
+        "USAGE.md:236",
+        "src/cabol.ml:214",
+        "src/cabol.ml:218",
+        "src/cabol.ml:225",
+        "src/cabol.ml:228",
+        "scripts/test/midnight_product_cli.py:56",
+        "scripts/test/midnight_product_walkthrough.py:124"
+      ],
+      "validationLimit": "The existing explicit-product-plus-missing-legacy-runner regression was inspected, not executed. No key-tool or compile lifecycle test was run in this documentation review."
+    },
+    {
+      "id": "G-02",
+      "status": "CLOSED",
+      "title": "Historical deployment recipe no longer claims CABOL lacks deploy",
+      "evidence": "The deployment section dates the manual recipe to 2026-10-02, states cabol deploy is implemented, and retains the manual flow pending installed-package and fresh live acceptance. The introductory qualifier and USAGE reference agree. The pinned CLI parser exposes Deploy and its dispatch branch exists. The static regression excludes the former present-tense no-deploy claim.",
+      "references": [
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:57",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:404",
+        "USAGE.md:52",
+        "USAGE.md:67",
+        "src/midnight_product_cli.ml:12",
+        "src/midnight_product_cli.ml:20",
+        "scripts/test/midnight_product_walkthrough.py:124"
+      ]
+    }
+  ],
+  "acceptedEvidence": [
+    {
+      "topic": "Complete source listing, level 88 and byte defaults",
+      "assessment": "The extracted highlighted listing exactly matches the source, including its final newline, and parses with the existing compiler. An independent comparison with ed9fb3d85^ preserves all 229 contract tokens. Proper *> comments and alignment introduce no semantic changes. Level-88 conditions share BOARD-STATUS and add no storage. Initial status 0, 64 zero message bytes and 32 zero author-key bytes match parser/lowering behavior. The page explicitly distinguishes current Midnight SPACES behavior from ordinary COBOL and identifies the manual client's empty-string display.",
+      "references": [
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:108",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:113",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:120",
+        "src/midnight/midnight_ir.ml:556",
+        "src/parser/parser.mly:600",
+        "src/midnight/exec_ir_emit.ml:401",
+        "src/midnight/exec_ir_emit.ml:409",
+        "src/midnight/exec_ir_emit.ml:436"
+      ],
+      "sourceSha256": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+      "tokenSha256": "9e7910ad5a914e610eeae19763acf8f6a55f963e2a7c8990fb042168e827a100"
+    },
+    {
+      "topic": "Exact naming and witness callback contract",
+      "assessment": "GET-LOCAL-WITNESS -> get_local_witness and POST-MESSAGE -> post_message match the compiler. The complete ASCII rule, dropped characters, unnamed fallback, x_ prefix and exact 16-keyword list agree with midnight_ir.ml. The page correctly distinguishes exact JavaScript property lookup from ABI source/Compact aliases and storage qualification. The executor uses compactTarget, and the runtime validates exact compactName callback keys and synchronous [nextPrivateState, value] returns. The documented non-secret state-field configuration passes positive initialization/reuse checks and rejects the hyphenated callback key.",
+      "references": [
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:217",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:226",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:231",
+        "src/midnight/midnight_ir.ml:397",
+        "src/midnight/midnight_ir.ml:421",
+        "src/midnight/midnight_js_package.ml:307",
+        "runtime/midnight/witnesses.mjs:69",
+        "runtime/midnight/witnesses.mjs:133",
+        "scripts/test/midnight_product_walkthrough.py:149"
+      ]
+    },
+    {
+      "topic": "Privacy boundaries, prover visibility and public history",
+      "assessment": "The self-contained SVG and prose place author secret, decrypted client state, witness, fixed-domain hash and local prover within the local secret boundary. They show database/password, separate wallet seed/signing keys, signed transaction/proof, chain verification and indexer. Message, board status, derived author key and contract/transaction metadata are public. The prover sees secret inputs; a remote prover would receive them too. Hashing is not encryption, fixed-domain secret reuse links posts across boards, CLEAR leaves history/copies, and no network anonymity is promised. Database encryption does not encrypt a separate plaintext backup. Public snippets use secret-file references and do not embed wallet seeds, author secrets, passwords or endpoint tokens.",
+      "references": [
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:243",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:293",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:296",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:301",
+        "USAGE.md:128",
+        "USAGE.md:173"
+      ]
+    },
+    {
+      "topic": "Current devnet/SDK identity distinction",
+      "assessment": "USAGE and WALKTHROUGH accurately state devnet -> undeployed and preprod -> preprod while preserving product labels for profiles and the registry. The pinned sdkNetworkId implementation has that exact mapping; wallet/provider setup and createProofSession use it, including LedgerState.blank. Documentation requires separate profile acceptance and makes no mainnet compatibility claim. This is source consistency, not a live devnet result.",
+      "references": [
+        "USAGE.md:143",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:705",
+        "runtime/midnight/config.mjs:70",
+        "runtime/midnight/wallet.mjs:81",
+        "runtime/midnight/wallet.mjs:317",
+        "runtime/midnight/prove.mjs:58",
+        "runtime/midnight/prove.mjs:67"
+      ]
+    },
+    {
+      "topic": "Static accessibility and historical preservation",
+      "assessment": "The SVG has role=img with a substantive title/description referenced by aria-labelledby. Its labeled scroll region is focusable. Native details/summary, focus-visible styles, reduced-motion handling, viewport metadata and a mobile media query are present. Local links/fragments resolve, IDs are unique, and no remote renderer/script/stylesheet is required. REPORT.html has the same Git blob as before the G author commit; original receipts, tool names and digests remain historical evidence.",
+      "references": [
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:5",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:11",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:47",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:242",
+        "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/WALKTHROUGH.html:717"
+      ],
+      "reportGitBlob": "c1ca16518b48cbf606f68e81528dd937fe9f5fa3"
+    }
+  ],
+  "verification": [
+    {
+      "command": "env -i PATH=/etc/profiles/per-user/angerman/bin:/usr/bin:/bin /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 scripts/test/midnight_product_walkthrough.py --compiler /Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe -v",
+      "cwd": "Temporary git archive of e41915b33ebf30c066f92265a81601c322d474a0, containing the test, USAGE, source, WALKTHROUGH, REPORT and runtime/midnight.",
+      "outcome": "PASS: 12 tests, no skips, 1.331 seconds, exit 0.",
+      "bounds": "Serial suite child timeout 60 seconds; parser child timeout 30 seconds; shell/JavaScript/config children timeout 10 seconds; archive/read subprocesses timeout 20 seconds.",
+      "boundary": "Minimal PATH-only environment. Only the deterministic test-byte witness mapping executed in Node; other documented JavaScript and shell blocks received syntax checks only. No SDK, provider, wallet, keygen or network startup."
+    },
+    {
+      "command": "Bounded Python comparison using git show ed9fb3d85^:examples/midnight/privacy_bulletin_board.cabol and git rev-parse for the baseline and pinned REPORT.html blobs",
+      "outcome": "PASS: 229 contract tokens identical; pinned source SHA-256 matches the HTML guard; REPORT.html blobs identical.",
+      "bounds": "Each git subprocess timeout 20 seconds. Temporary archive was removed after checking."
+    }
+  ],
+  "limits": [
+    "Full Lane G exit and the product workflow goal remain pending. The four-step installed CLI replacement must wait for installed-package, real-proof and fresh live acceptance. The retained manual flow is explicitly historical.",
+    "Desktop/mobile visual QA remains unavailable because the prior authorized preview was blocked. No CUA retry, alternate renderer, screenshot attempt or bypass occurred.",
+    "Static SVG/CSS/DOM checks do not establish rendered text fit, actual keyboard behavior or screen-reader behavior.",
+    "The parser check used an existing compiler executable, not a binary rebuilt at the pinned commit. Implementation consistency claims are based on pinned source reads.",
+    "No Nix build, native/heavy build, key generation, wallet operation, proof execution, chain submission, network fetch, private-file read or subagent dispatch occurred.",
+    "External links were not fetched. REPORT.html was checked for byte preservation, not treated as fresh installed-product or live execution evidence.",
+    "Runtime implementation beyond the documented contracts and network identity rule was not independently re-reviewed by this G pass. Concurrent controller changes are outside this verdict.",
+    "Mainnet compatibility remains unclaimed and unverified."
+  ],
+  "fullLaneGExit": "PENDING",
+  "visualQA": "UNAVAILABLE",
+  "nextUsefulCheck": "After the controller records installed-package, real-proof and fresh live acceptance, complete the supported four-step CLI walkthrough and review its executed evidence. Run desktop/mobile visual and assistive-technology checks only when an authorized preview is available."
+}

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-047-jpg-store-contracts-v3",
+ "corpus_row": "CC-0047",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.karda",
+ "oracle": {
+  "repo": "jpg-store/contracts-v3",
+  "commit": "de7365cb3f06421002cb692b1f86631c9e6c1a9e",
+  "path": "validators/ask.ak",
+  "note": "WithdrawOrUpdate owner-signature path (ask.ak:91-93); Buy payout legs (payout_outputs_offset :27, find_payout_outputs utils.ak:23-44, check_payouts utils.ak:198-280, datum-tag :45-50, fee :76) unmodeled; converted form refuses instead of shipping owner-signed unverified payouts"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .PayoutOutputsMatchDatum.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open payment path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

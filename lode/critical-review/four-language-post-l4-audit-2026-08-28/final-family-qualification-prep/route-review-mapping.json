@@ -1,0 +1,1308 @@
+{
+  "schema": "cabol.family.qualification-prep/1",
+  "candidate_head": "33e070788278e87b6b47f7fd66416b512d15ea4b",
+  "authority": "planning metadata only; no source or artifact acceptance",
+  "implementation_count": 40,
+  "rows": [
+    {
+      "implementation_key": [
+        "FC00",
+        "PasCard",
+        "always-accept"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-039",
+          "path": "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC00",
+            "PasCard",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC00-always-accept/pascard/port.pascard",
+          "current_source_sha256": "32932fbc0bfa162b4e94116070db9f011f2299edacfe312e036a60a817deaf0f",
+          "current_domain_source_root": "ff7bdd696e004a35532d423169cc10a5bf66a750dc4b93ee07da6b3b7c7440f9",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC00",
+        "AdaBasic",
+        "always-accept"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-036",
+          "path": "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC00",
+            "AdaBasic",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC00-always-accept/adabasic/port.abas",
+          "current_source_sha256": "d0811d5d296e3773205a3b6ea461c1974bf0705821ef684be783310ba8583a90",
+          "current_domain_source_root": "45be9220c429b4e7d3ec49022fb8d48a418a92709eb9d2c7c765d8f864ba48fe",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC00",
+        "Karda",
+        "always-accept"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-038",
+          "path": "examples/family/contracts/FC00-always-accept/karda/port.karda",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC00",
+            "Karda",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC00-always-accept/karda/port.karda",
+          "current_source_sha256": "89b4487a8cabafd5df7bc1b7ede56789dbd8baaee3b4e2528bb07329b882a08a",
+          "current_domain_source_root": "c448166cf8e5ccfe6f57beaebce5058f7653b676c6259f6612bba9b75d090910",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC00",
+        "CardaLog",
+        "always-accept"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-037",
+          "path": "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC00",
+            "CardaLog",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC00-always-accept/cardalog/port.clog",
+          "current_source_sha256": "9c7d47bca7304262043c45726bf9469b25b09385b83adc6445b22baf3612d0f0",
+          "current_domain_source_root": "d205fd87730cdfeb7debc99c13e07233e1d36f4b97cd6639204f74f5488aea78",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "PasCard",
+        "claim"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-050",
+          "path": "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
+          "role": "claim"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "PasCard",
+            "claim"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/pascard/claim.pascard",
+          "current_source_sha256": "65274b0bd36d548ad0778c93e4c0a0518451f335c71784cf3b62ac02497b9a3b",
+          "current_domain_source_root": "44d094e0bc8110b6f2004b5e1664461d4e624f3dd7ddc7010de8fb2913535ccc",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "PasCard",
+        "port"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-051",
+          "path": "examples/family/contracts/FC01-vesting/pascard/port.pascard",
+          "role": "port"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "PasCard",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/pascard/port.pascard",
+          "current_source_sha256": "46e3d02eee1064171abdc30a4561efafbec7c5ad5dc22dc1e34821d32174488a",
+          "current_domain_source_root": "2d1dacee09e16f5559f9a94d5d35dc2f855f714357ba2a2219cd5bf511641423",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "PasCard",
+        "refund"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-052",
+          "path": "examples/family/contracts/FC01-vesting/pascard/refund.pascard",
+          "role": "refund"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "PasCard",
+            "refund"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/pascard/refund.pascard",
+          "current_source_sha256": "6969b2753e51e0ec9da89ee5f4f04fc06b3fffced3ec7568170ea3ac3cd2bfaf",
+          "current_domain_source_root": "373d2f0d77346b7ca3fbaa902d4c920df5e0bbb712c6c093ab602ae9094aac22",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "AdaBasic",
+        "claim"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-041",
+          "path": "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
+          "role": "claim"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "AdaBasic",
+            "claim"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/adabasic/claim.abas",
+          "current_source_sha256": "28dadb4db49cba01c71f8f07cfc404afc19d9770ceb62b14903977787250d8ac",
+          "current_domain_source_root": "79a8a77fcfbe147b958afbeff8a923e8077c91ad558337bde24cbfa11df2d4fb",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "AdaBasic",
+        "port"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-042",
+          "path": "examples/family/contracts/FC01-vesting/adabasic/port.abas",
+          "role": "port"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "AdaBasic",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/adabasic/port.abas",
+          "current_source_sha256": "09e5ba5a6b1172c653060421053143113392f0b6d5d1e45f0ef10a85237448f2",
+          "current_domain_source_root": "a41c212657aa005db50630df3ad32129b533c5648def1608181655c34f7cb7e2",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "AdaBasic",
+        "refund"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-043",
+          "path": "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
+          "role": "refund"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "AdaBasic",
+            "refund"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/adabasic/refund.abas",
+          "current_source_sha256": "80bd55d60401dace2da7c4fabc9a368eb0b9de599fc7ab3b25a7cb8261a243ef",
+          "current_domain_source_root": "99d84b2fdbffcf3cb25b9027846bb976c98ab24110bdff4ed5c35d111efdc054",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "Karda",
+        "claim"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-047",
+          "path": "examples/family/contracts/FC01-vesting/karda/claim.karda",
+          "role": "claim"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "Karda",
+            "claim"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/karda/claim.karda",
+          "current_source_sha256": "d8e2988eb576760e6cd709750c8a6e91afbf52e14ba055143ca8281d39c53b20",
+          "current_domain_source_root": "49566bc432fda89d2fca91bb5f355b3082777ba0964840f5631e96034c265c1f",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "Karda",
+        "port"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-048",
+          "path": "examples/family/contracts/FC01-vesting/karda/port.karda",
+          "role": "port"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "Karda",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/karda/port.karda",
+          "current_source_sha256": "4eb26ee8d0667108a683ecd5dc90641f32cb8f6706dc23a98f787e6e4aaacbce",
+          "current_domain_source_root": "fe4380741ffce30be6287bc069a8561ab9a9cd319568750a95cf2cc715e86104",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "Karda",
+        "refund"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-049",
+          "path": "examples/family/contracts/FC01-vesting/karda/refund.karda",
+          "role": "refund"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "Karda",
+            "refund"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/karda/refund.karda",
+          "current_source_sha256": "27d7031d12696dea89b931178d88600738773aec512531094d17bf7dfc01607a",
+          "current_domain_source_root": "e7af23be96cff2bd634c773fef203ad0daf8a2c20545db6c3bf9a7083fc27b5a",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "CardaLog",
+        "claim"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-044",
+          "path": "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
+          "role": "claim"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "CardaLog",
+            "claim"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/cardalog/claim.clog",
+          "current_source_sha256": "c0e3063fb645828f1cc92423a65d73f55ca5d43b35a672c988133936afdd2fe6",
+          "current_domain_source_root": "47413b12391f0cfd96cbe1e50a46595198b726dcca291cc130bac75f0405dca0",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "CardaLog",
+        "port"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-045",
+          "path": "examples/family/contracts/FC01-vesting/cardalog/port.clog",
+          "role": "port"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "CardaLog",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/cardalog/port.clog",
+          "current_source_sha256": "dc6aa06d1ae247465d2391170ff646caef2aade5ca68fde91d776b2dbf3b3759",
+          "current_domain_source_root": "ad30be541ba5bd58a11eae79bf7b0dcef9c7c9c433f36bb8117c7b5787055d07",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC01",
+        "CardaLog",
+        "refund"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-046",
+          "path": "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
+          "role": "refund"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC01",
+            "CardaLog",
+            "refund"
+          ],
+          "source_path": "examples/family/contracts/FC01-vesting/cardalog/refund.clog",
+          "current_source_sha256": "92260f3794a93beb8d637d297c5ede4612ce411812c2caacc0f8c7b25733f1bb",
+          "current_domain_source_root": "4acfd9d8f7c703e23d874b17a3a2ddf1ac93a9f7627e1b9710e701613878f765",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC02",
+        "PasCard",
+        "hello-owner"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-057",
+          "path": "examples/family/contracts/FC02-hello-owner/pascard/port.pascard",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC02",
+            "PasCard",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC02-hello-owner/pascard/port.pascard",
+          "current_source_sha256": "5f6d79a0ae45bbba9f175eee84cacf7b8c6e81f26446de46e3108366d739fffd",
+          "current_domain_source_root": "cd9a45e2b0bfdbddc14a9d4040c58508c30551d573efafda1cad82bf9fde3c4f",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC02",
+        "AdaBasic",
+        "hello-owner"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-054",
+          "path": "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC02",
+            "AdaBasic",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC02-hello-owner/adabasic/port.abas",
+          "current_source_sha256": "a942c0ff8350da7a3e1df977f7e5008468744d40734e61d2949a894f4f2fab05",
+          "current_domain_source_root": "3640378f1cd23cfee5cfcb0b8512abc7ba9b9674d9afa43842a5bcb7371baf8a",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC02",
+        "Karda",
+        "hello-owner"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-056",
+          "path": "examples/family/contracts/FC02-hello-owner/karda/port.karda",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC02",
+            "Karda",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC02-hello-owner/karda/port.karda",
+          "current_source_sha256": "e1aa573451a2852630a52e045a6120365076afd58977104906c3f20a57753850",
+          "current_domain_source_root": "0a0fa1977fbdf6c1cdc021f3b9e74b8e61ece30a796d8d82090580376cde2626",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC02",
+        "CardaLog",
+        "hello-owner"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-055",
+          "path": "examples/family/contracts/FC02-hello-owner/cardalog/port.clog",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC02",
+            "CardaLog",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC02-hello-owner/cardalog/port.clog",
+          "current_source_sha256": "77063d48b22d1b191b7cbe330a59e803f7c8dcaa4c372fe8135cde13de16db25",
+          "current_domain_source_root": "2f932ab6039dff57f6d60a9de4cba9413a6680bcaaa42d733553056cabc51831",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC03",
+        "PasCard",
+        "multisig-threshold"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-062",
+          "path": "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC03",
+            "PasCard",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard",
+          "current_source_sha256": "80ff71031341a3f6dcf305b3c31c406efe47a7666b5e5727335b0fbd7443d780",
+          "current_domain_source_root": "db047f6512e10cf288f66baca8f78ea7b1090a5de228d033c6f78500c911bc81",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC03",
+        "AdaBasic",
+        "multisig-threshold"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-059",
+          "path": "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC03",
+            "AdaBasic",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC03-multisig-threshold/adabasic/port.abas",
+          "current_source_sha256": "61a0875dbbecc2af0ea902aed23837804cd51f706204004bf6ef53b7acf5286e",
+          "current_domain_source_root": "82e4e4e76479537f9c4f65258c6cbdba1d23f2a5c7842b52cf67d46ef835000c",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC03",
+        "Karda",
+        "multisig-threshold"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-061",
+          "path": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC03",
+            "Karda",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC03-multisig-threshold/karda/port.karda",
+          "current_source_sha256": "6f90cb2f2949f1171dc85ef6273b2af9e2cd2ea3dc8bc5ef923ef5c4c67fcb9f",
+          "current_domain_source_root": "5e6755171c6187880cb1c73eaa775d2dfdccb8eb8a067261be1d4e044f1cb124",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC03",
+        "CardaLog",
+        "multisig-threshold"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-060",
+          "path": "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC03",
+            "CardaLog",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog",
+          "current_source_sha256": "c13006f40e596eed631af88883e6879aa74294bfc41b247f3b7712b8f2c89385",
+          "current_domain_source_root": "194cecd5277ba5a653867bd077617e1524084c7309abe7c43cb330e5fdfc0f00",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC04",
+        "PasCard",
+        "nft-mint-one-shot"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-067",
+          "path": "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC04",
+            "PasCard",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard",
+          "current_source_sha256": "2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208",
+          "current_domain_source_root": "166232a4eca835c9d2d5246f5c0cff50689254396ec73bc052c5b5fbdfd048d8",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC04",
+        "AdaBasic",
+        "nft-mint-one-shot"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-064",
+          "path": "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC04",
+            "AdaBasic",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas",
+          "current_source_sha256": "670a11835cc83971e08a73332770c76f432f726fb9c90082841461037468b38e",
+          "current_domain_source_root": "934ce697ec2082050ccf58986eb3ee9b3b7026d47212a6f757be9a98de1bab5b",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC04",
+        "Karda",
+        "nft-mint-one-shot"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-066",
+          "path": "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC04",
+            "Karda",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda",
+          "current_source_sha256": "74a4edc3224bdd81e3166eb0030676817d0eabe0bf754d3c3b766a4f04cb003d",
+          "current_domain_source_root": "7c439dc7a63763d40307df5760f7db5175fe5dc4869ee3afce926ac481bd763f",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC04",
+        "CardaLog",
+        "nft-mint-one-shot"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-065",
+          "path": "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC04",
+            "CardaLog",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog",
+          "current_source_sha256": "d7b2c10e187d52f7b4d4821b99d4c17458dc089218e8fa67e76f514163231beb",
+          "current_domain_source_root": "43b30354f35d212a8eb5b719020f947eced66aabf0e9fda0ab31b633132e3521",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC05",
+        "PasCard",
+        "vault-claim-cancel"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-078",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
+          "role": "cancel-support"
+        },
+        {
+          "source_id": "source-079",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
+          "role": "claim-support"
+        },
+        {
+          "source_id": "source-080",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard",
+          "role": "action-dispatch"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC05",
+            "PasCard",
+            "vault"
+          ],
+          "source_path": "examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard",
+          "current_source_sha256": "85e042f5e93caa5f3f4dd35061db01a57f01b41021abf388375ec2d1b549cfaf",
+          "current_domain_source_root": "51581cb946abeee6ba269b8909b88ee0a447f67775a4b1d72d11bf0b9bcee222",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC05",
+        "AdaBasic",
+        "vault-claim-cancel"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-069",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/cancel.abas",
+          "role": "cancel-support"
+        },
+        {
+          "source_id": "source-070",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/claim.abas",
+          "role": "claim-support"
+        },
+        {
+          "source_id": "source-071",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas",
+          "role": "action-dispatch"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC05",
+            "AdaBasic",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC05-vault-claim-cancel/adabasic/port.abas",
+          "current_source_sha256": "ed0daba48b7a66337b4e51622c06698ae98fdc7586b2b7bdf36a381c7f9c4edc",
+          "current_domain_source_root": "2bf00f8e97c5dc7b43839c7b4e29779aaad1959d360adf41e618af06c44f4e08",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC05",
+        "Karda",
+        "vault-claim-cancel"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-075",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda",
+          "role": "cancel-support"
+        },
+        {
+          "source_id": "source-076",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda",
+          "role": "claim-support"
+        },
+        {
+          "source_id": "source-077",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda",
+          "role": "action-dispatch"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC05",
+            "Karda",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda",
+          "current_source_sha256": "c219b180931cecec19992e347c9d5f8f086c73180ed92e48b479495e343e92bc",
+          "current_domain_source_root": "8d067225a9825b665227fd3494ac0a5147b82423183275462780975104327408",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC05",
+        "CardaLog",
+        "vault-claim-cancel"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-072",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog",
+          "role": "cancel-support"
+        },
+        {
+          "source_id": "source-073",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog",
+          "role": "claim-support"
+        },
+        {
+          "source_id": "source-074",
+          "path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog",
+          "role": "action-dispatch"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC05",
+            "CardaLog",
+            "dispatch"
+          ],
+          "source_path": "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog",
+          "current_source_sha256": "192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae",
+          "current_domain_source_root": "470900cd79aa6ac3d85ac5c1244d9edb5480c6fc24f3f6a9ef0a6d5c74f81ec7",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC06",
+        "PasCard",
+        "htlc-hashlock"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-090",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
+          "role": "action-dispatch"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC06",
+            "PasCard",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard",
+          "current_source_sha256": "36b9f4c598ff2204daa4e697e41f9419286c950788636373499c0e98a50faa75",
+          "current_domain_source_root": "eef412a753661f6c17d5ed90ae24555f7a3904b68ad1a9315302e31a5f5c4b30",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC06",
+        "AdaBasic",
+        "htlc-hashlock"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-082",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
+          "role": "action-dispatch"
+        },
+        {
+          "source_id": "source-083",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/adabasic/refund.abas",
+          "role": "refund-support"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC06",
+            "AdaBasic",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas",
+          "current_source_sha256": "68744941fb4d6fb2e820a750f9e853eb89d59240ebac8e21a457858f235c2251",
+          "current_domain_source_root": "929841a994d869c8b75500eed3ff276a7beba1d5d19b9f417bdb3fe9bd86525e",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC06",
+        "Karda",
+        "htlc-hashlock"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-088",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+          "role": "action-dispatch"
+        },
+        {
+          "source_id": "source-089",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/karda/refund.karda",
+          "role": "refund-support"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC06",
+            "Karda",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda",
+          "current_source_sha256": "e781a887ec439b8bbbd4308f087b4ecce8871141731a52a8148c87da26c5780c",
+          "current_domain_source_root": "f3724c81c3fed342e607ba8e50ae35eddf83bc15dd7a47ebe84639ba122d610c",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC06",
+        "CardaLog",
+        "htlc-hashlock"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-086",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog",
+          "role": "claim-support"
+        },
+        {
+          "source_id": "source-087",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog",
+          "role": "refund-support"
+        },
+        {
+          "source_id": "source-085",
+          "path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+          "role": "action-dispatch"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC06",
+            "CardaLog",
+            "dispatch"
+          ],
+          "source_path": "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+          "current_source_sha256": "be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6",
+          "current_domain_source_root": "34450df9b1d0182db57038c4b6868a95f6c27e41f18a184444b2a48a6b88f341",
+          "legacy_review_present": false,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": null
+        }
+      ],
+      "status": "no accepted source review"
+    },
+    {
+      "implementation_key": [
+        "FC07",
+        "PasCard",
+        "gift-simple"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-095",
+          "path": "examples/family/contracts/FC07-gift-simple/pascard/port.pascard",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC07",
+            "PasCard",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC07-gift-simple/pascard/port.pascard",
+          "current_source_sha256": "e4ee846c5ea2f6e45e5911c89ddea203f765901e08665d469568ef142429eb70",
+          "current_domain_source_root": "a755c41f04088d57b29aa17be64f9fad03e79ee5da33ca870bb74947ce953052",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC07",
+        "AdaBasic",
+        "gift-simple"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-092",
+          "path": "examples/family/contracts/FC07-gift-simple/adabasic/port.abas",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC07",
+            "AdaBasic",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC07-gift-simple/adabasic/port.abas",
+          "current_source_sha256": "f69347600da2ee88a6f75f23ae1d1637edab50efd9592759cf078d536103b3d2",
+          "current_domain_source_root": "34283a6324c6b9c2e0d429ae108065f2abb706c981282d2910e49cc6e4ee5af1",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC07",
+        "Karda",
+        "gift-simple"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-094",
+          "path": "examples/family/contracts/FC07-gift-simple/karda/port.karda",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC07",
+            "Karda",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC07-gift-simple/karda/port.karda",
+          "current_source_sha256": "368e667f45b1435fe94df24eb4ac7e3e472728b5e1074c75afb3ce3d73c118e4",
+          "current_domain_source_root": "afaefc6fa36ca25cac278f2fe3c4a3621b7727adb5614381369e6dcd41561df3",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    },
+    {
+      "implementation_key": [
+        "FC07",
+        "CardaLog",
+        "gift-simple"
+      ],
+      "bindings": [
+        {
+          "source_id": "source-093",
+          "path": "examples/family/contracts/FC07-gift-simple/cardalog/port.clog",
+          "role": "primary"
+        }
+      ],
+      "selected_source_review_keys": [
+        {
+          "review_key": [
+            "FC07",
+            "CardaLog",
+            "port"
+          ],
+          "source_path": "examples/family/contracts/FC07-gift-simple/cardalog/port.clog",
+          "current_source_sha256": "0af7e8189a47e1a1fd75d238f19969eb829294629ddb1eed66c953d0cfcc3a25",
+          "current_domain_source_root": "0f405d6f573ac52f9fd60018184e27931c14a251a015159f372276aedcd328de",
+          "legacy_review_present": true,
+          "legacy_review_roots_match_old_evidence": false,
+          "legacy_has_semantic_review": false,
+          "legacy_reviewer": "ox-alpha"
+        }
+      ],
+      "status": "legacy review; final roots unaccepted"
+    }
+  ]
+}

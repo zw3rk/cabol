@@ -1,0 +1,1619 @@
+diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
+index ddbaa30..ebe6ed2 100644
+--- a/PlutusCore/UPLC/PreProcess.lean
++++ b/PlutusCore/UPLC/PreProcess.lean
+@@ -33,0 +34,1598 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
++def cabolPrepCheckpointChunk : Nat := 50
++
++def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
++  runSteps default sigma n
++
++def cabolRunStepsCheckpoint (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
++  match n, sigma with
++  | _, PlutusCore.UPLC.CekMachine.State.Halt _ => sigma
++  | _, PlutusCore.UPLC.CekMachine.State.Error => sigma
++  | 0, _ => sigma
++  | Nat.succ remaining, _ => cabolRunStepsCheckpoint (step default sigma) remaining
++
++def cabolInitialProgramState (p : UPLC.Term.Program) (params : List UPLC.Term.Term) : PlutusCore.UPLC.CekMachine.State :=
++  match p with
++  | UPLC.Term.Program.Program _ body =>
++      initialState (applyParams body params)
++
++def cabolValidFunType (t : Expr) : TermElabM Bool := do
++  Meta.forallTelescope t fun _ ret =>
++    match ret with
++    | Expr.app (Expr.const ``List _) (Expr.const ``UPLC.Term.Term _) => return true
++    | _ => return false
++
++def cabolValidConversionFun (f : Syntax) : TermElabM (Option Expr) := do
++  match f.getOptional? with
++  | none => return none
++  | some f' =>
++     let some conv ← resolveId? f' |
++       throwErrorAt f' m!"unknown constant '{.ofConstName f'.getId}'"
++     let ConstantInfo.defnInfo info ← getConstInfo conv.constName! |
++       throwErrorAt f' m!"unknown definition '{.ofConstName f'.getId}'"
++     if !(← cabolValidFunType info.type) then
++       throwErrorAt f' m!"invalid input conversion fun type '{info.type}'"
++     return conv
++
++def cabolMkUplcApplyWithFuel (stx : Syntax) (plutusScript : Expr) (unit : Nat) : TermElabM Expr := do
++  let cekExec := Lean.mkConst ``cekExecuteProgram
++  let termType := Lean.mkConst ``UPLC.Term.Term
++  let uplcProg := mkProj ``PlutusScript 1 plutusScript
++  match (← cabolValidConversionFun stx[3]) with
++  | none => return mkApp3 cekExec uplcProg (mkApp (Lean.mkConst ``List.nil) termType) (mkNatLit unit)
++  | some f =>
++       Meta.lambdaTelescope (← Meta.etaExpand f) fun xs _ =>
++         mkLambdaFVars xs (mkApp3 cekExec uplcProg (mkAppN f xs) (mkNatLit unit))
++
++def cabolMkInitialCekState (stx : Syntax) (plutusScript : Expr) : TermElabM Expr := do
++  let termType := Lean.mkConst ``UPLC.Term.Term
++  let uplcProg := mkProj ``PlutusScript 1 plutusScript
++  let initial := Lean.mkConst ``cabolInitialProgramState
++  match (← cabolValidConversionFun stx[3]) with
++  | none => return mkApp2 initial uplcProg (mkApp (Lean.mkConst ``List.nil) termType)
++  | some f =>
++       Meta.lambdaTelescope (← Meta.etaExpand f) fun xs _ =>
++         mkLambdaFVars xs (mkApp2 initial uplcProg (mkAppN f xs))
++
++def cabolWrapRunStepsOverResult (e : Expr) (unit : Nat) : TermElabM Expr := do
++  let t ← inferType e
++  match t with
++  | Expr.forallE .. =>
++      Meta.lambdaTelescope (← Meta.etaExpand e) fun xs body => do
++        mkLambdaFVars xs (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) body (mkNatLit unit))
++  | _ =>
++      return mkApp2 (Lean.mkConst ``cabolRunStepsDefault) e (mkNatLit unit)
++
++def cabolWrapCheckpointRunStepsOverResult (e : Expr) (unit : Nat) : TermElabM Expr := do
++  let t ← inferType e
++  match t with
++  | Expr.forallE .. =>
++      Meta.lambdaTelescope (← Meta.etaExpand e) fun xs body => do
++        mkLambdaFVars xs (mkApp2 (Lean.mkConst ``cabolRunStepsCheckpoint) body (mkNatLit unit))
++  | _ =>
++      return mkApp2 (Lean.mkConst ``cabolRunStepsCheckpoint) e (mkNatLit unit)
++
++def cabolResetPrepChunkEnv (env : TranslateEnv) : TranslateEnv :=
++  { smtEnv := default,
++    optEnv := { env.optEnv with
++      localRewriteCache := Std.HashMap.emptyWithCapacity,
++      hypothesisContext := default,
++      matchInContext := Std.HashMap.emptyWithCapacity,
++      recFunCache := Std.HashSet.emptyWithCapacity,
++      options := default,
++      restart := false,
++      ctx := default } }
++
++def cabolExprHead? (e : Expr) : Option Name :=
++  match e.getAppFn with
++  | Expr.const n _ => some n
++  | _ => none
++
++def cabolExprArgs (e : Expr) : Array Expr :=
++  e.getAppArgs
++
++def cabolIsHead (e : Expr) (n : Name) : Bool :=
++  cabolExprHead? e == some n
++
++def cabolArg! (e : Expr) (idx : Nat) : TermElabM Expr := do
++  match (cabolExprArgs e)[idx]? with
++  | some arg => return arg
++  | none => throwError "expected argument {idx} in expression {reprStr e}"
++
++def cabolNatLit? : Expr → Option Nat
++  | Expr.lit (Literal.natVal n) => some n
++  | _ => none
++
++def cabolStringLit? : Expr → Option String
++  | Expr.lit (Literal.strVal s) => some s
++  | _ => none
++
++def cabolBoolLit? (e : Expr) : Option Bool :=
++  if cabolIsHead e ``Bool.true then some true
++  else if cabolIsHead e ``Bool.false then some false
++  else none
++
++partial def cabolInstantiateLambdaArgs? (fn : Expr) : List Expr → Option Expr
++  | [] => some fn
++  | arg :: rest =>
++      match fn with
++      | .lam _ _ body _ => cabolInstantiateLambdaArgs? (body.instantiate1 arg) rest
++      | _ => none
++
++partial def cabolLambdaBody? (fn : Expr) : Nat → Option Expr
++  | 0 => some fn
++  | Nat.succ remaining =>
++      match fn with
++      | .lam _ _ body _ => cabolLambdaBody? body remaining
++      | _ => none
++
++def cabolMkListNil (α : Expr) : Expr :=
++  mkApp (mkConst ``List.nil [levelZero]) α
++
++def cabolMkListCons (α h t : Expr) : Expr :=
++  mkApp3 (mkConst ``List.cons [levelZero]) α h t
++
++def cabolMkListType (α : Expr) : Expr :=
++  mkApp (mkConst ``List [levelZero]) α
++
++def cabolDataPairType : Expr :=
++  mkApp2 (mkConst ``Prod [levelZero, levelZero]) (mkConst ``PlutusCore.Data.Data) (mkConst ``PlutusCore.Data.Data)
++
++inductive cabolListView where
++  | nil
++  | cons (head tail : Expr)
++  | unknown (expr : Expr)
++
++def cabolListViewOf (e : Expr) : TermElabM cabolListView := do
++  let e ← whnf e
++  if cabolIsHead e ``List.nil then
++    return .nil
++  else if cabolIsHead e ``List.cons then
++    return .cons (← cabolArg! e 1) (← cabolArg! e 2)
++  else
++    return .unknown e
++
++partial def cabolListToArray (e : Expr) : TermElabM (Option (Array Expr)) := do
++  let rec loop (acc : Array Expr) (cur : Expr) : TermElabM (Option (Array Expr)) := do
++    match (← cabolListViewOf cur) with
++    | .nil => return some acc
++    | .cons h t => loop (acc.push h) t
++    | .unknown _ => return none
++  loop #[] e
++
++def cabolListGet? (xs : Expr) (idx : Nat) : TermElabM (Option Expr) := do
++  match (← cabolListToArray xs) with
++  | some arr => return arr[idx]?
++  | none => return none
++
++def cabolMkStackCons (frame stack : Expr) : Expr :=
++  cabolMkListCons (mkConst ``PlutusCore.UPLC.CekMachine.Frame) frame stack
++
++def cabolMkValueListNil : Expr :=
++  cabolMkListNil (mkConst ``PlutusCore.UPLC.CekValue.CekValue)
++
++def cabolMkValueListCons (value values : Expr) : Expr :=
++  cabolMkListCons (mkConst ``PlutusCore.UPLC.CekValue.CekValue) value values
++
++def cabolMkTermListNil : Expr :=
++  cabolMkListNil (mkConst ``PlutusCore.UPLC.Term.Term)
++
++def cabolMkStateEval (stack env term : Expr) : Expr :=
++  mkApp3 (mkConst ``PlutusCore.UPLC.CekMachine.State.Eval) stack env term
++
++def cabolMkStateReturn (stack value : Expr) : Expr :=
++  mkApp2 (mkConst ``PlutusCore.UPLC.CekMachine.State.Return) stack value
++
++def cabolMkStateHalt (value : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.CekMachine.State.Halt) value
++
++def cabolMkStateError : Expr :=
++  mkConst ``PlutusCore.UPLC.CekMachine.State.Error
++
++def cabolMkEnvCons (env name value : Expr) : Expr :=
++  mkApp3 (mkConst ``PlutusCore.UPLC.CekValue.Environment.NonEmptyEnvironment) env name value
++
++def cabolMkVCon (c : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.CekValue.CekValue.VCon) c
++
++def cabolMkVDelay (term env : Expr) : Expr :=
++  mkApp2 (mkConst ``PlutusCore.UPLC.CekValue.CekValue.VDelay) term env
++
++def cabolMkVLam (name term env : Expr) : Expr :=
++  mkApp3 (mkConst ``PlutusCore.UPLC.CekValue.CekValue.VLam) name term env
++
++def cabolMkVConstr (tag values : Expr) : Expr :=
++  mkApp2 (mkConst ``PlutusCore.UPLC.CekValue.CekValue.VConstr) tag values
++
++def cabolMkVBuiltin (b values eta : Expr) : Expr :=
++  mkApp3 (mkConst ``PlutusCore.UPLC.CekValue.CekValue.VBuiltin) b values eta
++
++def cabolMkConstInteger (i : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.Term.Const.Integer) i
++
++def cabolMkConstByteString (b : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.Term.Const.ByteString) b
++
++def cabolMkConstBool (b : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.Term.Const.Bool) b
++
++def cabolMkConstUnit : Expr :=
++  mkConst ``PlutusCore.UPLC.Term.Const.Unit
++
++def cabolMkConstData (d : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.Term.Const.Data) d
++
++def cabolMkConstList (xs : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.Term.Const.ConstList) xs
++
++def cabolMkConstDataList (xs : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.Term.Const.ConstDataList) xs
++
++def cabolMkConstPairDataList (xs : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.Term.Const.ConstPairDataList) xs
++
++def cabolMkConstPair (p : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.Term.Const.Pair) p
++
++def cabolMkConstPairData (p : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.UPLC.Term.Const.PairData) p
++
++def cabolMkProd (α β a b : Expr) : Expr :=
++  mkApp4 (mkConst ``Prod.mk [levelZero, levelZero]) α β a b
++
++def cabolMkDataPair (a b : Expr) : Expr :=
++  cabolMkProd (mkConst ``PlutusCore.Data.Data) (mkConst ``PlutusCore.Data.Data) a b
++
++def cabolMkProdFst (α β p : Expr) : Expr :=
++  mkApp3 (mkConst ``Prod.fst [levelZero, levelZero]) α β p
++
++def cabolMkProdSnd (α β p : Expr) : Expr :=
++  mkApp3 (mkConst ``Prod.snd [levelZero, levelZero]) α β p
++
++def cabolProdFst (α β p : Expr) : TermElabM Expr := do
++  let p ← whnf p
++  if cabolIsHead p ``Prod.mk then
++    cabolArg! p 2
++  else
++    return cabolMkProdFst α β p
++
++def cabolProdSnd (α β p : Expr) : TermElabM Expr := do
++  let p ← whnf p
++  if cabolIsHead p ``Prod.mk then
++    cabolArg! p 3
++  else
++    return cabolMkProdSnd α β p
++
++def cabolMkDataConstr (i xs : Expr) : Expr :=
++  mkApp2 (mkConst ``PlutusCore.Data.Data.Constr) i xs
++
++def cabolMkDataMap (xs : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.Data.Data.Map) xs
++
++def cabolMkDataList (xs : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.Data.Data.List) xs
++
++def cabolMkDataI (i : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.Data.Data.I) i
++
++def cabolMkDataB (b : Expr) : Expr :=
++  mkApp (mkConst ``PlutusCore.Data.Data.B) b
++
++def cabolMkBoolIte (α cond t e : Expr) : Expr :=
++  mkApp4 (mkConst ``PlutusCore.Bool.ifThenElse [levelOne]) α cond t e
++
++def cabolMkStateIte (cond t e : Expr) : Expr :=
++  cabolMkBoolIte (mkConst ``PlutusCore.UPLC.CekMachine.State) cond t e
++
++def cabolIte? (e : Expr) : Option (Expr × Expr × Expr) :=
++  if cabolIsHead e ``PlutusCore.Bool.ifThenElse then
++    let args := cabolExprArgs e
++    match args[1]?, args[2]?, args[3]? with
++    | some cond, some t, some f => some (cond, t, f)
++    | _, _, _ => none
++  else
++    none
++
++def cabolDataCaseState
++    (d : PlutusCore.Data.Data)
++    (onConstr : PlutusCore.Integer.Integer → List PlutusCore.Data.Data → CekMachine.State)
++    (onMap : List (PlutusCore.Data.Data × PlutusCore.Data.Data) → CekMachine.State)
++    (onList : List PlutusCore.Data.Data → CekMachine.State)
++    (onI : PlutusCore.Integer.Integer → CekMachine.State)
++    (onB : PlutusCore.ByteString.ByteString → CekMachine.State) :
++    CekMachine.State :=
++  match d with
++  | .Constr i xs => onConstr i xs
++  | .Map xs => onMap xs
++  | .List xs => onList xs
++  | .I i => onI i
++  | .B b => onB b
++
++def cabolDataListCaseState
++    (xs : List PlutusCore.Data.Data)
++    (onCons : PlutusCore.Data.Data → List PlutusCore.Data.Data → CekMachine.State)
++    (onNil : CekMachine.State) :
++    CekMachine.State :=
++  match xs with
++  | x :: rest => onCons x rest
++  | [] => onNil
++
++def cabolPairDataListCaseState
++    (xs : List (PlutusCore.Data.Data × PlutusCore.Data.Data))
++    (onCons : (PlutusCore.Data.Data × PlutusCore.Data.Data) → List (PlutusCore.Data.Data × PlutusCore.Data.Data) → CekMachine.State)
++    (onNil : CekMachine.State) :
++    CekMachine.State :=
++  match xs with
++  | x :: rest => onCons x rest
++  | [] => onNil
++
++def cabolConstListCaseState
++    (xs : List UPLC.Term.Const)
++    (onCons : UPLC.Term.Const → List UPLC.Term.Const → CekMachine.State)
++    (onNil : CekMachine.State) :
++    CekMachine.State :=
++  match xs with
++  | x :: rest => onCons x rest
++  | [] => onNil
++
++@[irreducible] def cabolContinueValue (remaining : Nat) (stack : CekMachine.Stack) (value : CekValue.CekValue) : CekMachine.State :=
++  runSteps default (CekMachine.State.Return stack value) remaining
++
++@[irreducible] def cabolRunSymbolicIf
++    (remaining : Nat) (stack : CekMachine.Stack) (cond : Bool)
++    (trueValue falseValue : CekValue.CekValue) : CekMachine.State :=
++  if cond then
++    cabolContinueValue remaining stack trueValue
++  else
++    cabolContinueValue remaining stack falseValue
++
++@[irreducible] def cabolRunUnConstrDataResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (d : PlutusCore.Data.Data) : CekMachine.State :=
++  match d with
++  | .Constr i xs =>
++      cabolContinueValue remaining stack
++        (CekValue.CekValue.VCon (UPLC.Term.Const.Pair (UPLC.Term.Const.Integer i, UPLC.Term.Const.ConstDataList xs)))
++  | _ => CekMachine.State.Error
++
++@[irreducible] def cabolRunUnMapDataResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (d : PlutusCore.Data.Data) : CekMachine.State :=
++  match d with
++  | .Map xs => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.ConstPairDataList xs))
++  | _ => CekMachine.State.Error
++
++@[irreducible] def cabolRunUnListDataResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (d : PlutusCore.Data.Data) : CekMachine.State :=
++  match d with
++  | .List xs => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.ConstDataList xs))
++  | _ => CekMachine.State.Error
++
++@[irreducible] def cabolRunUnIDataResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (d : PlutusCore.Data.Data) : CekMachine.State :=
++  match d with
++  | .I i => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.Integer i))
++  | _ => CekMachine.State.Error
++
++@[irreducible] def cabolRunUnBDataResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (d : PlutusCore.Data.Data) : CekMachine.State :=
++  match d with
++  | .B b => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.ByteString b))
++  | _ => CekMachine.State.Error
++
++@[irreducible] def cabolRunChooseDataResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (d : PlutusCore.Data.Data)
++    (constrCase mapCase listCase iCase bCase : CekValue.CekValue) : CekMachine.State :=
++  match d with
++  | .Constr .. => cabolContinueValue remaining stack constrCase
++  | .Map .. => cabolContinueValue remaining stack mapCase
++  | .List .. => cabolContinueValue remaining stack listCase
++  | .I .. => cabolContinueValue remaining stack iCase
++  | .B .. => cabolContinueValue remaining stack bCase
++
++@[irreducible] def cabolRunChooseDataListResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (xs : List PlutusCore.Data.Data)
++    (nullCase listCase : CekValue.CekValue) : CekMachine.State :=
++  match xs with
++  | [] => cabolContinueValue remaining stack nullCase
++  | _ :: _ => cabolContinueValue remaining stack listCase
++
++@[irreducible] def cabolRunChoosePairDataListResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (xs : List (PlutusCore.Data.Data × PlutusCore.Data.Data))
++    (nullCase listCase : CekValue.CekValue) : CekMachine.State :=
++  match xs with
++  | [] => cabolContinueValue remaining stack nullCase
++  | _ :: _ => cabolContinueValue remaining stack listCase
++
++@[irreducible] def cabolRunChooseConstListResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (xs : List UPLC.Term.Const)
++    (nullCase listCase : CekValue.CekValue) : CekMachine.State :=
++  match xs with
++  | [] => cabolContinueValue remaining stack nullCase
++  | _ :: _ => cabolContinueValue remaining stack listCase
++
++@[irreducible] def cabolRunDataListOpResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (op : Nat) (xs : List PlutusCore.Data.Data) : CekMachine.State :=
++  match op, xs with
++  | 0, x :: _ => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.Data x))
++  | 1, _ :: rest => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.ConstDataList rest))
++  | 2, [] => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.Bool true))
++  | 2, _ :: _ => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.Bool false))
++  | _, _ => CekMachine.State.Error
++
++@[irreducible] def cabolRunPairDataListOpResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (op : Nat) (xs : List (PlutusCore.Data.Data × PlutusCore.Data.Data)) : CekMachine.State :=
++  match op, xs with
++  | 0, x :: _ => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.PairData x))
++  | 1, _ :: rest => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.ConstPairDataList rest))
++  | 2, [] => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.Bool true))
++  | 2, _ :: _ => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.Bool false))
++  | _, _ => CekMachine.State.Error
++
++@[irreducible] def cabolRunConstListOpResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (op : Nat) (xs : List UPLC.Term.Const) : CekMachine.State :=
++  match op, xs with
++  | 0, x :: _ => cabolContinueValue remaining stack (CekValue.CekValue.VCon x)
++  | 1, _ :: rest => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.ConstList rest))
++  | 2, [] => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.Bool true))
++  | 2, _ :: _ => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.Bool false))
++  | _, _ => CekMachine.State.Error
++
++@[irreducible] def cabolRunSerializeDataResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (d : PlutusCore.Data.Data) : CekMachine.State :=
++  match PlutusCore.Cbor.encodeData d with
++  | some bytes =>
++      cabolContinueValue remaining stack
++        (CekValue.CekValue.VCon
++          (UPLC.Term.Const.ByteString ({ data := bytes } : PlutusCore.ByteString.ByteString)))
++  | none => CekMachine.State.Error
++
++@[irreducible] def cabolRunVerifyEd25519SignatureResidual
++    (remaining : Nat) (stack : CekMachine.Stack)
++    (publicKey message signature : PlutusCore.ByteString.ByteString) :
++    CekMachine.State :=
++  match PlutusCore.Crypto.Ed25519.verifyEd25519Signature publicKey message signature with
++  | .ok result =>
++      cabolContinueValue remaining stack
++        (CekValue.CekValue.VCon (UPLC.Term.Const.Bool result))
++  | .error _ => CekMachine.State.Error
++
++@[irreducible] def cabolRunBlake2b224Residual
++    (remaining : Nat) (stack : CekMachine.Stack)
++    (bytes : PlutusCore.ByteString.ByteString) : CekMachine.State :=
++  cabolContinueValue remaining stack
++    (CekValue.CekValue.VCon
++      (UPLC.Term.Const.ByteString (PlutusCore.Crypto.Hash.blake2b_224 bytes)))
++
++def cabolMkDataCaseState
++    (d onConstr onMap onList onI onB : Expr) : Expr :=
++  mkApp6 (mkConst ``cabolDataCaseState) d onConstr onMap onList onI onB
++
++def cabolMkDataListCaseState (xs onCons onNil : Expr) : Expr :=
++  mkApp3 (mkConst ``cabolDataListCaseState) xs onCons onNil
++
++def cabolMkPairDataListCaseState (xs onCons onNil : Expr) : Expr :=
++  mkApp3 (mkConst ``cabolPairDataListCaseState) xs onCons onNil
++
++def cabolMkConstListCaseState (xs onCons onNil : Expr) : Expr :=
++  mkApp3 (mkConst ``cabolConstListCaseState) xs onCons onNil
++
++def cabolMkRunSymbolicIf (remaining : Nat) (stack cond trueValue falseValue : Expr) : Expr :=
++  mkApp5 (mkConst ``cabolRunSymbolicIf) (mkNatLit remaining) stack cond trueValue falseValue
++
++def cabolMkResidual3 (name : Name) (remaining : Nat) (stack a : Expr) : Expr :=
++  mkApp3 (mkConst name) (mkNatLit remaining) stack a
++
++def cabolMkResidual5 (name : Name) (remaining : Nat) (stack a b c : Expr) : Expr :=
++  mkApp5 (mkConst name) (mkNatLit remaining) stack a b c
++
++def cabolMkResidualOp (name : Name) (remaining : Nat) (stack : Expr) (op : Nat) (xs : Expr) : Expr :=
++  mkApp4 (mkConst name) (mkNatLit remaining) stack (mkNatLit op) xs
++
++def cabolMkRunSerializeDataResidual (remaining : Nat) (stack d : Expr) : Expr :=
++  mkApp3 (mkConst ``cabolRunSerializeDataResidual) (mkNatLit remaining) stack d
++
++def cabolMkRunVerifyEd25519SignatureResidual
++    (remaining : Nat) (stack publicKey message signature : Expr) : Expr :=
++  mkApp5 (mkConst ``cabolRunVerifyEd25519SignatureResidual)
++    (mkNatLit remaining) stack publicKey message signature
++
++def cabolMkRunBlake2b224Residual (remaining : Nat) (stack bytes : Expr) : Expr :=
++  mkApp3 (mkConst ``cabolRunBlake2b224Residual) (mkNatLit remaining) stack bytes
++
++def cabolMkRunChooseDataResidual
++    (remaining : Nat) (stack d constrCase mapCase listCase iCase bCase : Expr) : Expr :=
++  mkAppN (mkConst ``cabolRunChooseDataResidual)
++    #[mkNatLit remaining, stack, d, constrCase, mapCase, listCase, iCase, bCase]
++
++def cabolListOpCode? (op : String) : Option Nat :=
++  if op == "head" then
++    some 0
++  else if op == "tail" then
++    some 1
++  else if op == "null" then
++    some 2
++  else
++    none
++
++partial def cabolMkApplyParams (body params : Expr) : TermElabM Expr := do
++  match (← cabolListViewOf params) with
++  | .nil => return body
++  | .cons h t => cabolMkApplyParams (mkApp2 (mkConst ``PlutusCore.UPLC.Term.Term.Apply) body h) t
++  | .unknown params =>
++      return mkApp2 (mkConst ``applyParams) body params
++
++def cabolMkInitialCekStateSpecialized (stx : Syntax) (plutusScript : Expr) : TermElabM Expr := do
++  let uplcProg ← whnf (mkProj ``PlutusScript 1 plutusScript)
++  let body ←
++    if cabolIsHead uplcProg ``UPLC.Term.Program.Program then
++      cabolArg! uplcProg 1
++    else
++      throwError "expected concrete UPLC program in #prep_uplc"
++  match (← cabolValidConversionFun stx[3]) with
++  | none =>
++      return cabolMkStateEval (cabolMkListNil (mkConst ``PlutusCore.UPLC.CekMachine.Frame))
++        (mkConst ``PlutusCore.UPLC.CekValue.Environment.EmptyEnvironment) body
++  | some f =>
++      Meta.lambdaTelescope (← Meta.etaExpand f) fun xs _ => do
++        let params ← whnf (mkAppN f xs)
++        let applied ← cabolMkApplyParams body params
++        mkLambdaFVars xs (cabolMkStateEval (cabolMkListNil (mkConst ``PlutusCore.UPLC.CekMachine.Frame))
++          (mkConst ``PlutusCore.UPLC.CekValue.Environment.EmptyEnvironment) applied)
++
++inductive cabolCekAction where
++  | done (result : Expr)
++  | next (remaining : Nat) (state : Expr)
++  | branch (condition : Expr) (onTrue onFalse : cabolCekAction)
++
++inductive cabolCekWork where
++  | run (action : cabolCekAction)
++  | join (condition : Expr)
++
++def cabolCekNext (remaining : Nat) (state : Expr) : TermElabM cabolCekAction :=
++  return .next remaining state
++
++def cabolUnsupportedFallback (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do
++  logInfo s!"[cabol-prep-cek] fallback to generic optimizer remaining={remaining} head={cabolExprHead? sigma} depth={sigma.approxDepth.toNat}"
++  throwError "unsupported specialized CEK state at remaining={remaining}: {sigma}"
++  let app := mkApp2 (mkConst ``cabolRunStepsDefault) sigma (mkNatLit remaining)
++  let (e, _) ← Optimize.main app|>.run default
++  return .done e
++
++def cabolSelectedError (_remaining : Nat) (_reason : String) (_context : Expr) : TermElabM cabolCekAction := do
++  return .done cabolMkStateError
++
++mutual
++partial def cabolRunCekStep (remaining : Nat) (sigma : Expr) : TermElabM cabolCekAction := do
++  let sigma ← whnf sigma
++  match cabolIte? sigma with
++  | some (cond, t, f) =>
++      return .branch cond (.next remaining t) (.next remaining f)
++  | none =>
++      if cabolIsHead sigma ``PlutusCore.UPLC.CekMachine.State.Halt ||
++         cabolIsHead sigma ``PlutusCore.UPLC.CekMachine.State.Error then
++        return .done sigma
++      else if remaining == 0 then
++        cabolSelectedError remaining "fuel exhausted" sigma
++      else if cabolIsHead sigma ``PlutusCore.UPLC.CekMachine.State.Eval then
++        cabolRunEval (remaining - 1) (← cabolArg! sigma 0) (← cabolArg! sigma 1) (← cabolArg! sigma 2)
++      else if cabolIsHead sigma ``PlutusCore.UPLC.CekMachine.State.Return then
++        cabolRunReturn (remaining - 1) (← cabolArg! sigma 0) (← cabolArg! sigma 1)
++      else
++        cabolUnsupportedFallback remaining sigma
++
++partial def cabolRunCek (remaining : Nat) (state : Expr) : TermElabM Expr := do
++  let mut work : List cabolCekWork := [.run (.next remaining state)]
++  let mut results : List Expr := []
++  while !work.isEmpty do
++    match work with
++    | [] => pure ()
++    | item :: rest =>
++        work := rest
++        match item with
++        | .run (.done result) =>
++            results := result :: results
++        | .run (.next nextRemaining nextState) =>
++            let action ← cabolRunCekStep nextRemaining nextState
++            work := .run action :: work
++        | .run (.branch condition onTrue onFalse) =>
++            work := .run onTrue :: .run onFalse :: .join condition :: work
++        | .join condition =>
++            match results with
++            | onFalse :: onTrue :: remainingResults =>
++                results := cabolMkStateIte condition onTrue onFalse :: remainingResults
++            | _ =>
++                throwError "specialized CEK worklist join missing branch results"
++  match results with
++  | [result] => return result
++  | _ => throwError "specialized CEK worklist finished with {results.length} results"
++
++partial def cabolRunEval (remaining : Nat) (stack env term : Expr) : TermElabM cabolCekAction := do
++  let term ← whnf term
++  match cabolIte? term with
++  | some (cond, t, f) =>
++      let t' ← cabolCekNext remaining (cabolMkStateEval stack env t)
++      let f' ← cabolCekNext remaining (cabolMkStateEval stack env f)
++      return .branch cond t' f'
++  | none =>
++      if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Var then
++        cabolCekNext remaining (← cabolLookupVar stack env (← cabolArg! term 0))
++      else if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Const then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (← cabolArg! term 0)))
++      else if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Lam then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVLam (← cabolArg! term 0) (← cabolArg! term 1) env))
++      else if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Delay then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVDelay (← cabolArg! term 0) env))
++      else if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Force then
++        let frame := Lean.mkConst ``PlutusCore.UPLC.CekMachine.Frame.ForceFrame
++        cabolCekNext remaining (cabolMkStateEval (cabolMkStackCons frame stack) env (← cabolArg! term 0))
++      else if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Apply then
++        let frame := mkApp2 (mkConst ``PlutusCore.UPLC.CekMachine.Frame.LeftApplicationToTerm) (← cabolArg! term 1) env
++        cabolCekNext remaining (cabolMkStateEval (cabolMkStackCons frame stack) env (← cabolArg! term 0))
++      else if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Constr then
++        let tag ← cabolArg! term 0
++        let terms ← cabolArg! term 1
++        match (← cabolListViewOf terms) with
++        | .nil => cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVConstr tag cabolMkValueListNil))
++        | .cons first rest =>
++            let frame := mkApp4 (mkConst ``PlutusCore.UPLC.CekMachine.Frame.ConstructorArgument) tag cabolMkValueListNil rest env
++            cabolCekNext remaining (cabolMkStateEval (cabolMkStackCons frame stack) env first)
++        | .unknown _ => cabolUnsupportedFallback remaining (cabolMkStateEval stack env term)
++      else if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Case then
++        let frame := mkApp2 (mkConst ``PlutusCore.UPLC.CekMachine.Frame.CaseScrutinee) (← cabolArg! term 1) env
++        cabolCekNext remaining (cabolMkStateEval (cabolMkStackCons frame stack) env (← cabolArg! term 0))
++      else if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Builtin then
++        let b ← cabolArg! term 0
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVBuiltin b cabolMkValueListNil (mkApp (mkConst ``PlutusCore.UPLC.Builtins.expectedArgs) b)))
++      else if cabolIsHead term ``PlutusCore.UPLC.Term.Term.Error then
++        cabolSelectedError remaining "term error" (cabolMkStateEval stack env term)
++      else
++        cabolUnsupportedFallback remaining (cabolMkStateEval stack env term)
++
++partial def cabolLookupVar (stack env name : Expr) : TermElabM Expr := do
++  let env ← whnf env
++  if cabolIsHead env ``PlutusCore.UPLC.CekValue.Environment.EmptyEnvironment then
++    throwError "[cabol-prep-cek] selected CEK error reason=unbound variable name={name}"
++  else if cabolIsHead env ``PlutusCore.UPLC.CekValue.Environment.NonEmptyEnvironment then
++    let tail ← cabolArg! env 0
++    let boundName ← cabolArg! env 1
++    let value ← cabolArg! env 2
++    if name == boundName then
++      return cabolMkStateReturn stack value
++    else
++      cabolLookupVar stack tail name
++  else
++    throwError "[cabol-prep-cek] selected CEK error reason=unknown environment name={name} env={env}"
++
++partial def cabolRunReturn (remaining : Nat) (stack value : Expr) : TermElabM cabolCekAction := do
++  let value ← whnf value
++  match cabolIte? value with
++  | some (cond, t, f) =>
++      let t' ← cabolCekNext remaining (cabolMkStateReturn stack t)
++      let f' ← cabolCekNext remaining (cabolMkStateReturn stack f)
++      return .branch cond t' f'
++  | none =>
++      match (← cabolListViewOf stack) with
++      | .nil => cabolCekNext remaining (cabolMkStateHalt value)
++      | .unknown _ => cabolUnsupportedFallback remaining (cabolMkStateReturn stack value)
++      | .cons frame rest =>
++          let frame ← whnf frame
++          if cabolIsHead frame ``PlutusCore.UPLC.CekMachine.Frame.ForceFrame then
++            cabolRunForceFrame remaining rest value
++          else if cabolIsHead frame ``PlutusCore.UPLC.CekMachine.Frame.LeftApplicationToTerm then
++            let nextFrame := mkApp (mkConst ``PlutusCore.UPLC.CekMachine.Frame.RightApplicationOfValue) value
++            cabolCekNext remaining (cabolMkStateEval (cabolMkStackCons nextFrame rest) (← cabolArg! frame 1) (← cabolArg! frame 0))
++          else if cabolIsHead frame ``PlutusCore.UPLC.CekMachine.Frame.RightApplicationOfValue then
++            cabolRunRightApplication remaining rest (← cabolArg! frame 0) value
++          else if cabolIsHead frame ``PlutusCore.UPLC.CekMachine.Frame.LeftApplicationToValue then
++            cabolRunLeftApplication remaining rest (← cabolArg! frame 0) value
++          else if cabolIsHead frame ``PlutusCore.UPLC.CekMachine.Frame.ConstructorArgument then
++            cabolRunConstructorArgument remaining rest frame value
++          else if cabolIsHead frame ``PlutusCore.UPLC.CekMachine.Frame.CaseScrutinee then
++            cabolRunCaseScrutinee remaining rest (← cabolArg! frame 0) (← cabolArg! frame 1) value
++          else
++            cabolUnsupportedFallback remaining (cabolMkStateReturn stack value)
++
++partial def cabolRunForceFrame (remaining : Nat) (stack value : Expr) : TermElabM cabolCekAction := do
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VDelay then
++    cabolCekNext remaining (cabolMkStateEval stack (← cabolArg! value 1) (← cabolArg! value 0))
++  else if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VBuiltin then
++    let b ← cabolArg! value 0
++    let values ← cabolArg! value 1
++    let eta ← whnf (← cabolArg! value 2)
++    if cabolIsHead eta ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.More &&
++       cabolIsHead (← cabolArg! eta 0) ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArg.ArgQ then
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVBuiltin b values (← cabolArg! eta 1)))
++    else if cabolIsHead eta ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.One &&
++       cabolIsHead (← cabolArg! eta 0) ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArg.ArgQ then
++      cabolEvalBuiltinAndRun remaining stack b values
++    else
++      cabolSelectedError remaining "force expected delayed builtin quote" (cabolMkStateReturn stack value)
++  else
++    cabolSelectedError remaining "force non-delay non-builtin" (cabolMkStateReturn stack value)
++
++partial def cabolRunRightApplication (remaining : Nat) (stack fn value : Expr) : TermElabM cabolCekAction := do
++  let fn ← whnf fn
++  match cabolIte? fn with
++  | some (cond, t, f) =>
++      let t' ← cabolRunRightApplication remaining stack t value
++      let f' ← cabolRunRightApplication remaining stack f value
++      return .branch cond t' f'
++  | none =>
++      if cabolIsHead fn ``PlutusCore.UPLC.CekValue.CekValue.VLam then
++        cabolCekNext remaining (cabolMkStateEval stack (cabolMkEnvCons (← cabolArg! fn 2) (← cabolArg! fn 0) value) (← cabolArg! fn 1))
++      else if cabolIsHead fn ``PlutusCore.UPLC.CekValue.CekValue.VBuiltin then
++        cabolApplyBuiltinValue remaining stack fn value
++      else
++        cabolSelectedError remaining "apply non-function" (cabolMkStateReturn stack fn)
++
++partial def cabolRunLeftApplication (remaining : Nat) (stack argValue fnValue : Expr) : TermElabM cabolCekAction := do
++  cabolRunRightApplication remaining stack fnValue argValue
++
++partial def cabolApplyBuiltinValue (remaining : Nat) (stack builtinValue value : Expr) : TermElabM cabolCekAction := do
++  let b ← cabolArg! builtinValue 0
++  let values ← cabolArg! builtinValue 1
++  let eta ← whnf (← cabolArg! builtinValue 2)
++  if cabolIsHead eta ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.More &&
++     cabolIsHead (← cabolArg! eta 0) ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArg.ArgV then
++    cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVBuiltin b (cabolMkValueListCons value values) (← cabolArg! eta 1)))
++  else if cabolIsHead eta ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.One &&
++     cabolIsHead (← cabolArg! eta 0) ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArg.ArgV then
++    cabolEvalBuiltinAndRun remaining stack b (cabolMkValueListCons value values)
++  else
++    cabolSelectedError remaining "builtin argument kind mismatch" (cabolMkStateReturn stack builtinValue)
++
++partial def cabolRunConstructorArgument (remaining : Nat) (stack frame value : Expr) : TermElabM cabolCekAction := do
++  let tag ← cabolArg! frame 0
++  let values ← cabolArg! frame 1
++  let terms ← cabolArg! frame 2
++  let env ← cabolArg! frame 3
++  match (← cabolListViewOf terms) with
++  | .cons next rest =>
++      let nextFrame := mkApp4 (mkConst ``PlutusCore.UPLC.CekMachine.Frame.ConstructorArgument) tag (cabolMkValueListCons value values) rest env
++      cabolCekNext remaining (cabolMkStateEval (cabolMkStackCons nextFrame stack) env next)
++  | .nil =>
++      let arr? ← cabolListToArray (cabolMkValueListCons value values)
++      match arr? with
++      | none => cabolUnsupportedFallback remaining (cabolMkStateReturn (cabolMkStackCons frame stack) value)
++      | some arr =>
++          let reversed := arr.foldl (fun acc v => cabolMkValueListCons v acc) cabolMkValueListNil
++          cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVConstr tag reversed))
++  | .unknown _ => cabolUnsupportedFallback remaining (cabolMkStateReturn (cabolMkStackCons frame stack) value)
++
++partial def cabolRunCaseScrutinee (remaining : Nat) (stack branches env value : Expr) : TermElabM cabolCekAction := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VConstr then
++    let tag ← cabolArg! value 0
++    let values ← cabolArg! value 1
++    match cabolNatLit? tag with
++    | none => cabolUnsupportedFallback remaining (cabolMkStateReturn (cabolMkStackCons (mkApp2 (mkConst ``PlutusCore.UPLC.CekMachine.Frame.CaseScrutinee) branches env) stack) value)
++    | some idx =>
++        match (← cabolListGet? branches idx) with
++        | none => cabolSelectedError remaining "constructor case missing branch" (cabolMkStateReturn stack value)
++        | some branch =>
++            let folded ← cabolFoldValuesIntoStack values stack
++            cabolCekNext remaining (cabolMkStateEval folded env branch)
++  else if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    cabolRunConstantCase remaining stack branches env (← cabolArg! value 0)
++  else
++    cabolSelectedError remaining "case scrutinee non-constructor" (cabolMkStateReturn stack value)
++
++partial def cabolFoldValuesIntoStack (values stack : Expr) : TermElabM Expr := do
++  match (← cabolListViewOf values) with
++  | .nil => return stack
++  | .cons v rest =>
++      let frame := mkApp (mkConst ``PlutusCore.UPLC.CekMachine.Frame.LeftApplicationToValue) v
++      cabolFoldValuesIntoStack rest (cabolMkStackCons frame stack)
++  | .unknown _ => return stack
++
++partial def cabolRunConstantCase (remaining : Nat) (stack branches env constValue : Expr) : TermElabM cabolCekAction := do
++  let constValue ← whnf constValue
++  if cabolIsHead constValue ``PlutusCore.UPLC.Term.Const.Integer then
++    match cabolNatLit? (← cabolArg! constValue 0) with
++    | some idx =>
++        match (← cabolListGet? branches idx) with
++        | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
++        | none => cabolSelectedError remaining "integer case branch index out of range" (cabolMkStateReturn stack (cabolMkVCon constValue))
++    | none => cabolSelectedError remaining "integer case expected literal non-negative index" (cabolMkStateReturn stack (cabolMkVCon constValue))
++  else if cabolIsHead constValue ``PlutusCore.UPLC.Term.Const.Bool then
++    let b ← cabolArg! constValue 0
++    match cabolBoolLit? b with
++    | some false =>
++        match (← cabolListGet? branches 0) with
++        | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
++        | none => cabolSelectedError remaining "false case branch missing" (cabolMkStateReturn stack (cabolMkVCon constValue))
++    | some true =>
++        match (← cabolListGet? branches 1) with
++        | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
++        | none => cabolSelectedError remaining "true case branch missing" (cabolMkStateReturn stack (cabolMkVCon constValue))
++    | none =>
++        let falseState ←
++          match (← cabolListGet? branches 0) with
++          | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
++          | none => pure (.done cabolMkStateError)
++        let trueState ←
++          match (← cabolListGet? branches 1) with
++          | some branch => cabolCekNext remaining (cabolMkStateEval stack env branch)
++          | none => pure (.done cabolMkStateError)
++        return .branch b trueState falseState
++  else
++    cabolUnsupportedFallback remaining (cabolMkStateReturn stack (cabolMkVCon constValue))
++
++partial def cabolEvalBuiltinAndRun (remaining : Nat) (stack b values : Expr) : TermElabM cabolCekAction := do
++  let b ← whnf b
++  let args? ← cabolListToArray values
++  match args? with
++  | none => cabolUnsupportedFallback remaining (cabolMkStateReturn stack (cabolMkVBuiltin b values (mkConst ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.One)))
++  | some args =>
++      cabolEvalBuiltinArgsAndRun remaining stack b args
++
++partial def cabolEvalBuiltinArgsAndRun (remaining : Nat) (stack b : Expr) (args : Array Expr) : TermElabM cabolCekAction := do
++  if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.IfThenElse && args.size == 3 then
++    match (← cabolConstBoolOfValue? args[2]!) with
++    | some cond =>
++        let cond ← if !cond.hasFVar && !cond.hasMVar && !cond.hasLooseBVars then whnf cond else pure cond
++        match cabolBoolLit? cond with
++        | some true => cabolCekNext remaining (cabolMkStateReturn stack args[1]!)
++        | some false => cabolCekNext remaining (cabolMkStateReturn stack args[0]!)
++        | none =>
++            let trueState ← cabolCekNext remaining (cabolMkStateReturn stack args[1]!)
++            let falseState ← cabolCekNext remaining (cabolMkStateReturn stack args[0]!)
++            return .branch cond trueState falseState
++    | none => return .done cabolMkStateError
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.EqualsData && args.size == 2 then
++    match (← cabolConstDataOfValue? args[1]!), (← cabolConstDataOfValue? args[0]!) with
++    | some d1, some d2 =>
++        let cond := mkApp2 (mkConst ``PlutusCore.Data.equalsData) d1 d2
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool cond)))
++    | _, _ => cabolSelectedError remaining "equalsData expected two Data args" (cabolMkStateReturn stack (cabolMkVBuiltin b (args.foldr cabolMkValueListCons cabolMkValueListNil) (mkConst ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.One)))
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.ChooseUnit && args.size == 2 then
++    match (← cabolConstUnitOfValue? args[1]!) with
++    | some _ => cabolCekNext remaining (cabolMkStateReturn stack args[0]!)
++    | none => cabolSelectedError remaining "chooseUnit expected Unit" (cabolMkStateReturn stack args[1]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.Trace && args.size == 2 then
++    match (← cabolConstStringOfValue? args[1]!) with
++    | some _ => cabolCekNext remaining (cabolMkStateReturn stack args[0]!)
++    | none => cabolSelectedError remaining "trace expected String" (cabolMkStateReturn stack args[1]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.ChooseData && args.size == 6 then
++    match (← cabolConstDataOfValue? args[5]!) with
++    | some d => cabolRunChooseData remaining stack d args[4]! args[3]! args[2]! args[1]! args[0]!
++    | none => cabolSelectedError remaining "chooseData expected Data" (cabolMkStateReturn stack args[5]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.ConstrData && args.size == 2 then
++    match (← cabolConstIntegerOfValue? args[1]!), (← cabolConstDataListOfValue? args[0]!) with
++    | some i, some xs =>
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData (cabolMkDataConstr i xs))))
++    | _, _ => cabolSelectedError remaining "constrData expected Integer and Data list" (cabolMkStateReturn stack (cabolMkVBuiltin b (args.foldr cabolMkValueListCons cabolMkValueListNil) (mkConst ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.One)))
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.MapData && args.size == 1 then
++    match (← cabolConstPairDataListOfValue? args[0]!) with
++    | some xs => cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData (cabolMkDataMap xs))))
++    | none => cabolSelectedError remaining "mapData expected PairData list" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.ListData && args.size == 1 then
++    match (← cabolConstDataListOfValue? args[0]!) with
++    | some xs => cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData (cabolMkDataList xs))))
++    | none => cabolSelectedError remaining "listData expected Data list" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.IData && args.size == 1 then
++    match (← cabolConstIntegerOfValue? args[0]!) with
++    | some i => cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData (cabolMkDataI i))))
++    | none => cabolSelectedError remaining "iData expected Integer" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.BData && args.size == 1 then
++    match (← cabolConstByteStringOfValue? args[0]!) with
++    | some bs => cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData (cabolMkDataB bs))))
++    | none => cabolSelectedError remaining "bData expected ByteString" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.UnConstrData && args.size == 1 then
++    match (← cabolConstDataOfValue? args[0]!) with
++    | some d => cabolRunUnConstrData remaining stack d
++    | none => cabolSelectedError remaining "unConstrData expected Data" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.UnMapData && args.size == 1 then
++    match (← cabolConstDataOfValue? args[0]!) with
++    | some d => cabolRunDataProject remaining stack d "map"
++    | none => cabolSelectedError remaining "unMapData expected Data" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.UnListData && args.size == 1 then
++    match (← cabolConstDataOfValue? args[0]!) with
++    | some d => cabolRunDataProject remaining stack d "list"
++    | none => cabolSelectedError remaining "unListData expected Data" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.UnIData && args.size == 1 then
++    match (← cabolConstDataOfValue? args[0]!) with
++    | some d => cabolRunDataProject remaining stack d "integer"
++    | none => cabolSelectedError remaining "unIData expected Data" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.UnBData && args.size == 1 then
++    match (← cabolConstDataOfValue? args[0]!) with
++    | some d => cabolRunDataProject remaining stack d "bytes"
++    | none => cabolSelectedError remaining "unBData expected Data" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.FstPair && args.size == 1 then
++    cabolRunFstPair remaining stack args[0]!
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.SndPair && args.size == 1 then
++    cabolRunSndPair remaining stack args[0]!
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.ChooseList && args.size == 3 then
++    cabolRunChooseList remaining stack args[2]! args[1]! args[0]!
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.MkCons && args.size == 2 then
++    cabolRunMkCons remaining stack args[1]! args[0]!
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.HeadList && args.size == 1 then
++    cabolRunHeadList remaining stack args[0]!
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.TailList && args.size == 1 then
++    cabolRunTailList remaining stack args[0]!
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.NullList && args.size == 1 then
++    cabolRunNullList remaining stack args[0]!
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.AddInteger && args.size == 2 then
++    cabolRunInteger2 remaining stack args[1]! args[0]! ``PlutusCore.Integer.addInteger false
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.SubtractInteger && args.size == 2 then
++    cabolRunInteger2 remaining stack args[1]! args[0]! ``PlutusCore.Integer.subtractInteger false
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.MultiplyInteger && args.size == 2 then
++    cabolRunInteger2 remaining stack args[1]! args[0]! ``PlutusCore.Integer.multiplyInteger false
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.EqualsInteger && args.size == 2 then
++    cabolRunInteger2 remaining stack args[1]! args[0]! ``PlutusCore.Integer.equalsInteger true
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.LessThanInteger && args.size == 2 then
++    cabolRunInteger2 remaining stack args[1]! args[0]! ``PlutusCore.Integer.lessThanInteger true
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.LessThanEqualsInteger && args.size == 2 then
++    cabolRunInteger2 remaining stack args[1]! args[0]! ``PlutusCore.Integer.lessThanEqualsInteger true
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.EqualsByteString && args.size == 2 then
++    cabolRunByteString2 remaining stack args[1]! args[0]! ``PlutusCore.ByteString.equalsByteString true
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.Blake2b_224 && args.size == 1 then
++    match (← cabolConstByteStringOfValue? args[0]!) with
++    | some bytes => cabolRunBlake2b224 remaining stack bytes
++    | none => cabolSelectedError remaining "blake2b_224 expected ByteString" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.SerializeData && args.size == 1 then
++    match (← cabolConstDataOfValue? args[0]!) with
++    | some d => cabolRunSerializeData remaining stack d
++    | none => cabolSelectedError remaining "serializeData expected Data" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.VerifyEd25519Signature && args.size == 3 then
++    match (← cabolConstByteStringOfValue? args[2]!), (← cabolConstByteStringOfValue? args[1]!), (← cabolConstByteStringOfValue? args[0]!) with
++    | some publicKey, some message, some signature =>
++        cabolRunVerifyEd25519Signature remaining stack publicKey message signature
++    | _, _, _ =>
++        cabolSelectedError remaining "verifyEd25519Signature expected ByteString args" (cabolMkStateReturn stack (cabolMkVBuiltin b (args.foldr cabolMkValueListCons cabolMkValueListNil) (mkConst ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.One)))
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.MkPairData && args.size == 2 then
++    match (← cabolConstDataOfValue? args[1]!), (← cabolConstDataOfValue? args[0]!) with
++    | some f, some s =>
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData (cabolMkDataPair f s))))
++    | _, _ => cabolSelectedError remaining "mkPairData expected two Data args" (cabolMkStateReturn stack (cabolMkVBuiltin b (args.foldr cabolMkValueListCons cabolMkValueListNil) (mkConst ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.One)))
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.MkNilData && args.size == 1 then
++    match (← cabolConstUnitOfValue? args[0]!) with
++    | some _ => cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList (cabolMkListNil (mkConst ``PlutusCore.Data.Data)))))
++    | none => cabolSelectedError remaining "mkNilData expected Unit" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.MkNilPairData && args.size == 1 then
++    match (← cabolConstUnitOfValue? args[0]!) with
++    | some _ => cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList (cabolMkListNil cabolDataPairType))))
++    | none => cabolSelectedError remaining "mkNilPairData expected Unit" (cabolMkStateReturn stack args[0]!)
++  else
++    cabolUnsupportedFallback remaining (cabolMkStateReturn stack (cabolMkVBuiltin b (args.foldr cabolMkValueListCons cabolMkValueListNil) (mkConst ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.One)))
++
++partial def cabolConstDataOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.Data then
++      return some (← cabolArg! c 0)
++    else
++      return none
++  else
++    return none
++
++partial def cabolConstOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    return some (← cabolArg! value 0)
++  else
++    return none
++
++partial def cabolConstBoolOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.Bool then
++      return some (← cabolArg! c 0)
++    else
++      return none
++  else
++    return none
++
++partial def cabolConstUnitOfValue? (value : Expr) : TermElabM (Option Unit) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.Unit then
++      return some ()
++    else
++      return none
++  else
++    return none
++
++partial def cabolConstStringOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.String then
++      return some (← cabolArg! c 0)
++    else
++      return none
++  else
++    return none
++
++partial def cabolConstIntegerOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.Integer then
++      return some (← cabolArg! c 0)
++    else
++      return none
++  else
++    return none
++
++partial def cabolConstByteStringOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ByteString then
++      return some (← cabolArg! c 0)
++    else
++      return none
++  else
++    return none
++
++partial def cabolConstDataListOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstDataList then
++      return some (← cabolArg! c 0)
++    else
++      return none
++  else
++    return none
++
++partial def cabolConstPairDataListOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstPairDataList then
++      return some (← cabolArg! c 0)
++    else
++      return none
++  else
++    return none
++
++partial def cabolConstListOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstList then
++      return some (← cabolArg! c 0)
++    else
++      return none
++  else
++    return none
++
++partial def cabolConstPairDataOfValue? (value : Expr) : TermElabM (Option Expr) := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.PairData then
++      return some (← cabolArg! c 0)
++    else
++      return none
++  else
++    return none
++
++partial def cabolRunInteger2 (remaining : Nat) (stack v1 v2 : Expr) (fn : Name) (returnsBool : Bool) : TermElabM cabolCekAction := do
++  match (← cabolConstIntegerOfValue? v1), (← cabolConstIntegerOfValue? v2) with
++  | some a, some b =>
++      let r := mkApp2 (mkConst fn) a b
++      let c := if returnsBool then cabolMkConstBool r else cabolMkConstInteger r
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon c))
++  | _, _ => cabolSelectedError remaining s!"integer builtin expected Integer args for {fn}" (cabolMkStateReturn stack v1)
++
++partial def cabolRunByteString2 (remaining : Nat) (stack v1 v2 : Expr) (fn : Name) (returnsBool : Bool) : TermElabM cabolCekAction := do
++  match (← cabolConstByteStringOfValue? v1), (← cabolConstByteStringOfValue? v2) with
++  | some a, some b =>
++      let r := mkApp2 (mkConst fn) a b
++      let c := if returnsBool then cabolMkConstBool r else cabolMkConstByteString r
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon c))
++  | _, _ => cabolSelectedError remaining s!"bytestring builtin expected ByteString args for {fn}" (cabolMkStateReturn stack v1)
++
++partial def cabolRunBlake2b224 (remaining : Nat) (stack bytes : Expr) : TermElabM cabolCekAction := do
++  return .done (cabolMkRunBlake2b224Residual remaining stack (← whnf bytes))
++
++partial def cabolRunSerializeData (remaining : Nat) (stack d : Expr) : TermElabM cabolCekAction := do
++  return .done (cabolMkRunSerializeDataResidual remaining stack (← whnf d))
++
++partial def cabolRunVerifyEd25519Signature
++    (remaining : Nat) (stack publicKey message signature : Expr) : TermElabM cabolCekAction := do
++  return .done (cabolMkRunVerifyEd25519SignatureResidual remaining stack
++    (← whnf publicKey) (← whnf message) (← whnf signature))
++
++partial def cabolRunUnConstrData (remaining : Nat) (stack d : Expr) : TermElabM cabolCekAction := do
++  let dWhnf ← whnf d
++  if cabolIsHead dWhnf ``PlutusCore.Data.Data.Constr then
++    let pair := cabolMkProd (mkConst ``PlutusCore.UPLC.Term.Const) (mkConst ``PlutusCore.UPLC.Term.Const)
++      (cabolMkConstInteger (← cabolArg! dWhnf 0))
++      (cabolMkConstDataList (← cabolArg! dWhnf 1))
++    cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++  else if cabolIsHead dWhnf ``PlutusCore.Data.Data.Map ||
++          cabolIsHead dWhnf ``PlutusCore.Data.Data.List ||
++          cabolIsHead dWhnf ``PlutusCore.Data.Data.I ||
++          cabolIsHead dWhnf ``PlutusCore.Data.Data.B then
++    cabolSelectedError remaining "unConstrData on non-Constr data" dWhnf
++  else
++    let distributeMatch? : TermElabM (Option Expr) := do
++      let fn := dWhnf.getAppFn
++      let some fnName := fn.constName? | return none
++      let some matcherInfo ← getMatcherInfo? fnName | return none
++      let args := dWhnf.getAppArgs
++      if args.size != matcherInfo.arity then
++        return none
++      let mut needsNil := false
++      let mut needsSingleton := false
++      let mut needsDoubleton := false
++      let mut needsMultiple := false
++      for altOffset in [:matcherInfo.numAlts] do
++        let altPos := matcherInfo.getFirstAltPos + altOffset
++        let shape? ← Meta.lambdaTelescope (← Meta.etaExpand args[altPos]!) fun _ body => do
++          let body ← whnf body
++          if !cabolIsHead body ``PlutusCore.Data.Data.Constr then
++            return none
++          match ← cabolListViewOf (← cabolArg! body 1) with
++          | .nil => return some 0
++          | .cons _ fields =>
++              match ← cabolListViewOf fields with
++              | .nil => return some 1
++              | .cons _ rest =>
++                  match ← cabolListViewOf rest with
++                  | .nil => return some 2
++                  | .cons _ _ => return some 3
++                  | .unknown _ => return none
++              | .unknown _ => return none
++          | .unknown _ => return none
++        match shape? with
++        | some 0 => needsNil := true
++        | some 1 => needsSingleton := true
++        | some 2 => needsDoubleton := true
++        | some 3 => needsMultiple := true
++        | _ => return none
++      -- Share the prepared CEK tail by list shape instead of copying it into
++      -- every matcher alternative. This keeps large ScriptInfo matches small.
++      let integerType := Lean.mkConst ``PlutusCore.Integer.Integer
++      let dataType := Lean.mkConst ``PlutusCore.Data.Data
++      let dataListType := cabolMkListType dataType
++      let constType := Lean.mkConst ``PlutusCore.UPLC.Term.Const
++      let nilContinuation ← Meta.withLocalDeclD `i integerType fun i => do
++        let result ← if needsNil then do
++          let fields := cabolMkListNil dataType
++          let pair := cabolMkProd constType constType
++            (cabolMkConstInteger i) (cabolMkConstDataList fields)
++          cabolRunCek remaining
++            (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++        else
++          pure cabolMkStateError
++        mkLambdaFVars #[i] result
++      let singletonContinuation ← Meta.withLocalDeclD `i integerType fun i =>
++        Meta.withLocalDeclD `field dataType fun field =>
++          do
++            let result ← if needsSingleton then do
++              let pair := cabolMkProd constType constType
++                (cabolMkConstInteger i)
++                (cabolMkConstDataList
++                  (cabolMkListCons dataType field (cabolMkListNil dataType)))
++              cabolRunCek remaining
++                (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++            else
++              pure cabolMkStateError
++            mkLambdaFVars #[i, field] result
++      let doubletonContinuation ← Meta.withLocalDeclD `i integerType fun i =>
++        Meta.withLocalDeclD `first dataType fun first =>
++          Meta.withLocalDeclD `second dataType fun second => do
++            let result ← if needsDoubleton then do
++              let values := cabolMkListCons dataType first
++                (cabolMkListCons dataType second (cabolMkListNil dataType))
++              let pair := cabolMkProd constType constType
++                (cabolMkConstInteger i) (cabolMkConstDataList values)
++              cabolRunCek remaining
++                (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++            else
++              pure cabolMkStateError
++            mkLambdaFVars #[i, first, second] result
++      let multipleContinuation ← Meta.withLocalDeclD `i integerType fun i =>
++        Meta.withLocalDeclD `first dataType fun first =>
++          Meta.withLocalDeclD `second dataType fun second =>
++            Meta.withLocalDeclD `third dataType fun third =>
++              Meta.withLocalDeclD `fields dataListType fun fields => do
++                let result ← if needsMultiple then do
++                  let values := cabolMkListCons dataType first
++                    (cabolMkListCons dataType second
++                      (cabolMkListCons dataType third fields))
++                  let pair := cabolMkProd constType constType
++                    (cabolMkConstInteger i) (cabolMkConstDataList values)
++                  cabolRunCek remaining
++                    (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++                else
++                  pure cabolMkStateError
++                mkLambdaFVars #[i, first, second, third, fields] result
++      let nilType ← inferType nilContinuation
++      let singletonType ← inferType singletonContinuation
++      let doubletonType ← inferType doubletonContinuation
++      let multipleType ← inferType multipleContinuation
++      let runKnownPair (tag fields : Expr) : TermElabM Expr := do
++        let pair := cabolMkProd constType constType
++          (cabolMkConstInteger tag) (cabolMkConstDataList fields)
++        cabolRunCek remaining
++          (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++      let specializeGuardedAlternative?
++          (continuation : Expr) (arguments : Array Expr)
++          (tag fields : Expr) : TermElabM (Option Expr) := do
++        let some openBody := cabolLambdaBody? continuation arguments.size
++          | return none
++        if (cabolIte? openBody).isNone then
++          return none
++        let some selected := cabolInstantiateLambdaArgs? continuation arguments.toList
++          | return none
++        let selected ←
++          match cabolIte? selected with
++          | none => pure selected
++          | some (condition, onTrue, onFalse) => do
++              if condition.hasFVar || condition.hasMVar || condition.hasLooseBVars then
++                return none
++              let condition ← whnf condition
++              let some decision := cabolBoolLit? condition | return none
++              pure (if decision then onTrue else onFalse)
++        let selected ← whnf selected
++        if selected == cabolMkStateError then
++          return some selected
++        return some (← runKnownPair tag fields)
++      Meta.withLetDecl `continueNil nilType nilContinuation fun continueNil =>
++        Meta.withLetDecl `continueSingleton singletonType singletonContinuation fun continueSingleton =>
++          Meta.withLetDecl `continueDoubleton doubletonType doubletonContinuation fun continueDoubleton =>
++            Meta.withLetDecl `continueMultiple multipleType multipleContinuation fun continueMultiple => do
++              let motivePos := matcherInfo.getMotivePos
++              let motive ← Meta.lambdaTelescope (← Meta.etaExpand args[motivePos]!) fun xs _ =>
++                mkLambdaFVars xs (mkConst ``PlutusCore.UPLC.CekMachine.State)
++              let mut transformed := args.set! motivePos motive
++              for altOffset in [:matcherInfo.numAlts] do
++                let altPos := matcherInfo.getFirstAltPos + altOffset
++                let alt? ← Meta.lambdaTelescope (← Meta.etaExpand args[altPos]!) fun xs body => do
++                  let body ← whnf body
++                  if !cabolIsHead body ``PlutusCore.Data.Data.Constr then
++                    return none
++                  let tag ← cabolArg! body 0
++                  match ← cabolListViewOf (← cabolArg! body 1) with
++                  | .nil =>
++                      let fields := cabolMkListNil dataType
++                      let specialized? ← specializeGuardedAlternative? nilContinuation
++                        #[tag] tag fields
++                      let result := specialized?.getD (mkApp continueNil tag)
++                      return some (← mkLambdaFVars xs result)
++                  | .cons field fields =>
++                      match ← cabolListViewOf fields with
++                      | .nil =>
++                          let fields := cabolMkListCons dataType field
++                            (cabolMkListNil dataType)
++                          let specialized? ← specializeGuardedAlternative?
++                            singletonContinuation #[tag, field] tag fields
++                          let result := specialized?.getD
++                            (mkApp2 continueSingleton tag field)
++                          return some (← mkLambdaFVars xs result)
++                      | .cons second rest =>
++                          match ← cabolListViewOf rest with
++                          | .nil =>
++                              let fields := cabolMkListCons dataType field
++                                (cabolMkListCons dataType second
++                                  (cabolMkListNil dataType))
++                              let specialized? ← specializeGuardedAlternative?
++                                doubletonContinuation #[tag, field, second] tag fields
++                              let result := specialized?.getD
++                                (mkApp3 continueDoubleton tag field second)
++                              return some (← mkLambdaFVars xs result)
++                          | .cons third remainingFields =>
++                              let fields := cabolMkListCons dataType field
++                                (cabolMkListCons dataType second
++                                  (cabolMkListCons dataType third remainingFields))
++                              let specialized? ← specializeGuardedAlternative?
++                                multipleContinuation
++                                  #[tag, field, second, third, remainingFields]
++                                  tag fields
++                              let result := specialized?.getD
++                                (mkApp5 continueMultiple tag field second third remainingFields)
++                              return some (← mkLambdaFVars xs result)
++                          | .unknown _ => return none
++                      | .unknown _ => return none
++                  | .unknown _ => return none
++                let some alt := alt? | return none
++                transformed := transformed.set! altPos alt
++              let matched := mkAppN fn transformed
++              let mut usedContinuations := #[]
++              for continuation in
++                  #[continueNil, continueSingleton, continueDoubleton, continueMultiple] do
++                if (matched.find? fun e => e == continuation).isSome then
++                  usedContinuations := usedContinuations.push continuation
++              return some (← mkLetFVars usedContinuations matched)
++    match ← distributeMatch? with
++    | some result => return .done result
++    | none => pure ()
++    let onConstr ← Meta.withLocalDeclD `i (mkConst ``PlutusCore.Integer.Integer) fun i =>
++      Meta.withLocalDeclD `xs (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun xs => do
++        let pair := cabolMkProd (mkConst ``PlutusCore.UPLC.Term.Const) (mkConst ``PlutusCore.UPLC.Term.Const)
++          (cabolMkConstInteger i)
++          (cabolMkConstDataList xs)
++        let body ← cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPair pair)))
++        mkLambdaFVars #[i, xs] body
++    let err1 ← Meta.withLocalDeclD `xs (cabolMkListType cabolDataPairType) fun xs => mkLambdaFVars #[xs] cabolMkStateError
++    let err2 ← Meta.withLocalDeclD `xs (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun xs => mkLambdaFVars #[xs] cabolMkStateError
++    let err3 ← Meta.withLocalDeclD `i (mkConst ``PlutusCore.Integer.Integer) fun i => mkLambdaFVars #[i] cabolMkStateError
++    let err4 ← Meta.withLocalDeclD `b (mkConst ``PlutusCore.ByteString.ByteString) fun b => mkLambdaFVars #[b] cabolMkStateError
++    return .done (cabolMkDataCaseState dWhnf onConstr err1 err2 err3 err4)
++
++partial def cabolRunDataProject (remaining : Nat) (stack d : Expr) (kind : String) : TermElabM cabolCekAction := do
++  let dWhnf ← whnf d
++  if cabolIsHead dWhnf ``PlutusCore.Data.Data.Constr then
++    cabolSelectedError remaining s!"un{kind}Data on Constr data" dWhnf
++  else if cabolIsHead dWhnf ``PlutusCore.Data.Data.Map then
++    if kind == "map" then
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList (← cabolArg! dWhnf 0))))
++    else
++      cabolSelectedError remaining s!"un{kind}Data on Map data" dWhnf
++  else if cabolIsHead dWhnf ``PlutusCore.Data.Data.List then
++    if kind == "list" then
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList (← cabolArg! dWhnf 0))))
++    else
++      cabolSelectedError remaining s!"un{kind}Data on List data" dWhnf
++  else if cabolIsHead dWhnf ``PlutusCore.Data.Data.I then
++    if kind == "integer" then
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstInteger (← cabolArg! dWhnf 0))))
++    else
++      cabolSelectedError remaining s!"un{kind}Data on I data" dWhnf
++  else if cabolIsHead dWhnf ``PlutusCore.Data.Data.B then
++    if kind == "bytes" then
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstByteString (← cabolArg! dWhnf 0))))
++    else
++      cabolSelectedError remaining s!"un{kind}Data on B data" dWhnf
++  else
++    let onConstrBody (_i _xs : Expr) : TermElabM Expr := do
++      return cabolMkStateError
++    let onMapBody (xs : Expr) : TermElabM Expr := do
++      if kind == "map" then
++        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
++      else
++        return cabolMkStateError
++    let onListBody (xs : Expr) : TermElabM Expr := do
++      if kind == "list" then
++        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
++      else
++        return cabolMkStateError
++    let onIBody (i : Expr) : TermElabM Expr := do
++      if kind == "integer" then
++        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstInteger i)))
++      else
++        return cabolMkStateError
++    let onBBody (b : Expr) : TermElabM Expr := do
++      if kind == "bytes" then
++        cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstByteString b)))
++      else
++        return cabolMkStateError
++    let onConstr ← Meta.withLocalDeclD `i (mkConst ``PlutusCore.Integer.Integer) fun i =>
++      Meta.withLocalDeclD `xs (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun xs => do
++        let body ← onConstrBody i xs
++        mkLambdaFVars #[i, xs] body
++    let onMap ← Meta.withLocalDeclD `xs (cabolMkListType cabolDataPairType) fun xs => do
++      let body ← onMapBody xs
++      mkLambdaFVars #[xs] body
++    let onList ← Meta.withLocalDeclD `xs (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun xs => do
++      let body ← onListBody xs
++      mkLambdaFVars #[xs] body
++    let onI ← Meta.withLocalDeclD `i (mkConst ``PlutusCore.Integer.Integer) fun i => do
++      let body ← onIBody i
++      mkLambdaFVars #[i] body
++    let onB ← Meta.withLocalDeclD `b (mkConst ``PlutusCore.ByteString.ByteString) fun b => do
++      let body ← onBBody b
++      mkLambdaFVars #[b] body
++    return .done (cabolMkDataCaseState dWhnf onConstr onMap onList onI onB)
++
++partial def cabolRunFstPair (remaining : Nat) (stack value : Expr) : TermElabM cabolCekAction := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.PairData then
++      let p ← whnf (← cabolArg! c 0)
++      let fst ← cabolProdFst (mkConst ``PlutusCore.Data.Data) (mkConst ``PlutusCore.Data.Data) p
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData fst)))
++    else if cabolIsHead c ``PlutusCore.UPLC.Term.Const.Pair then
++      let p ← whnf (← cabolArg! c 0)
++      let fst ← cabolProdFst (mkConst ``PlutusCore.UPLC.Term.Const) (mkConst ``PlutusCore.UPLC.Term.Const) p
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon fst))
++    else
++      cabolSelectedError remaining "fstPair expected Pair or PairData" (cabolMkStateReturn stack value)
++  else
++    cabolSelectedError remaining "fstPair expected constant value" (cabolMkStateReturn stack value)
++
++partial def cabolRunSndPair (remaining : Nat) (stack value : Expr) : TermElabM cabolCekAction := do
++  let value ← whnf value
++  if cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.PairData then
++      let p ← whnf (← cabolArg! c 0)
++      let snd ← cabolProdSnd (mkConst ``PlutusCore.Data.Data) (mkConst ``PlutusCore.Data.Data) p
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData snd)))
++    else if cabolIsHead c ``PlutusCore.UPLC.Term.Const.Pair then
++      let p ← whnf (← cabolArg! c 0)
++      let snd ← cabolProdSnd (mkConst ``PlutusCore.UPLC.Term.Const) (mkConst ``PlutusCore.UPLC.Term.Const) p
++      cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon snd))
++    else
++      cabolSelectedError remaining "sndPair expected Pair or PairData" (cabolMkStateReturn stack value)
++  else
++    cabolSelectedError remaining "sndPair expected constant value" (cabolMkStateReturn stack value)
++
++partial def cabolRunChooseData (remaining : Nat) (stack d constrCase mapCase listCase iCase bCase : Expr) : TermElabM cabolCekAction := do
++  let returnCase (v : Expr) := cabolCekNext remaining (cabolMkStateReturn stack v)
++  let dWhnf ← whnf d
++  if cabolIsHead dWhnf ``PlutusCore.Data.Data.Constr then
++    returnCase constrCase
++  else if cabolIsHead dWhnf ``PlutusCore.Data.Data.Map then
++    returnCase mapCase
++  else if cabolIsHead dWhnf ``PlutusCore.Data.Data.List then
++    returnCase listCase
++  else if cabolIsHead dWhnf ``PlutusCore.Data.Data.I then
++    returnCase iCase
++  else if cabolIsHead dWhnf ``PlutusCore.Data.Data.B then
++    returnCase bCase
++  else
++    return .done (cabolMkRunChooseDataResidual remaining stack dWhnf constrCase mapCase listCase iCase bCase)
++
++partial def cabolRunChooseDataList (remaining : Nat) (stack xs nullCase listCase : Expr) : TermElabM cabolCekAction := do
++  let returnNull := cabolCekNext remaining (cabolMkStateReturn stack nullCase)
++  let returnList := cabolCekNext remaining (cabolMkStateReturn stack listCase)
++  match (← cabolListViewOf xs) with
++  | .cons _ _ => returnList
++  | .nil => returnNull
++  | .unknown xs =>
++      return .done (cabolMkResidual5 ``cabolRunChooseDataListResidual remaining stack xs nullCase listCase)
++
++partial def cabolRunChoosePairDataList (remaining : Nat) (stack xs nullCase listCase : Expr) : TermElabM cabolCekAction := do
++  let returnNull := cabolCekNext remaining (cabolMkStateReturn stack nullCase)
++  let returnList := cabolCekNext remaining (cabolMkStateReturn stack listCase)
++  match (← cabolListViewOf xs) with
++  | .cons _ _ => returnList
++  | .nil => returnNull
++  | .unknown xs =>
++      return .done (cabolMkResidual5 ``cabolRunChoosePairDataListResidual remaining stack xs nullCase listCase)
++
++partial def cabolRunChooseConstList (remaining : Nat) (stack xs nullCase listCase : Expr) : TermElabM cabolCekAction := do
++  let returnNull := cabolCekNext remaining (cabolMkStateReturn stack nullCase)
++  let returnList := cabolCekNext remaining (cabolMkStateReturn stack listCase)
++  match (← cabolListViewOf xs) with
++  | .cons _ _ => returnList
++  | .nil => returnNull
++  | .unknown xs =>
++      return .done (cabolMkResidual5 ``cabolRunChooseConstListResidual remaining stack xs nullCase listCase)
++
++partial def cabolRunChooseList (remaining : Nat) (stack listValue nullCase listCase : Expr) : TermElabM cabolCekAction := do
++  let listValue ← whnf listValue
++  if !cabolIsHead listValue ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    cabolSelectedError remaining "chooseList expected constant list" (cabolMkStateReturn stack listValue)
++  else
++    let c ← whnf (← cabolArg! listValue 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstDataList then
++      cabolRunChooseDataList remaining stack (← cabolArg! c 0) nullCase listCase
++    else if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstPairDataList then
++      cabolRunChoosePairDataList remaining stack (← cabolArg! c 0) nullCase listCase
++    else if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstList then
++      cabolRunChooseConstList remaining stack (← cabolArg! c 0) nullCase listCase
++    else
++      cabolSelectedError remaining "chooseList expected list constant" (cabolMkStateReturn stack listValue)
++
++partial def cabolRunMkCons (remaining : Nat) (stack item listValue : Expr) : TermElabM cabolCekAction := do
++  let listValue ← whnf listValue
++  if !cabolIsHead listValue ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    cabolSelectedError remaining "mkCons expected list constant" (cabolMkStateReturn stack listValue)
++  else
++    let c ← whnf (← cabolArg! listValue 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstDataList then
++      match (← cabolConstDataOfValue? item) with
++      | some d =>
++          cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList (cabolMkListCons (mkConst ``PlutusCore.Data.Data) d (← cabolArg! c 0)))))
++      | none => cabolSelectedError remaining "mkCons expected Data item" (cabolMkStateReturn stack item)
++    else if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstPairDataList then
++      match (← cabolConstPairDataOfValue? item) with
++      | some p =>
++          cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList (cabolMkListCons cabolDataPairType p (← cabolArg! c 0)))))
++      | none => cabolSelectedError remaining "mkCons expected PairData item" (cabolMkStateReturn stack item)
++    else if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstList then
++      match (← cabolConstOfValue? item) with
++      | some x =>
++          cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstList (cabolMkListCons (mkConst ``PlutusCore.UPLC.Term.Const) x (← cabolArg! c 0)))))
++      | none => cabolSelectedError remaining "mkCons expected constant item" (cabolMkStateReturn stack item)
++    else
++      cabolSelectedError remaining "mkCons expected list constant tail" (cabolMkStateReturn stack listValue)
++
++partial def cabolRunHeadList (remaining : Nat) (stack value : Expr) : TermElabM cabolCekAction := do
++  cabolRunListOp remaining stack value "head"
++
++partial def cabolRunTailList (remaining : Nat) (stack value : Expr) : TermElabM cabolCekAction := do
++  cabolRunListOp remaining stack value "tail"
++
++partial def cabolRunNullList (remaining : Nat) (stack value : Expr) : TermElabM cabolCekAction := do
++  cabolRunListOp remaining stack value "null"
++
++partial def cabolRunListOp (remaining : Nat) (stack value : Expr) (op : String) : TermElabM cabolCekAction := do
++  let value ← whnf value
++  if !cabolIsHead value ``PlutusCore.UPLC.CekValue.CekValue.VCon then
++    cabolSelectedError remaining s!"{op}List expected list constant" (cabolMkStateReturn stack value)
++  else
++    let c ← whnf (← cabolArg! value 0)
++    if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstDataList then
++      cabolRunDataListOp remaining stack (← cabolArg! c 0) op
++    else if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstPairDataList then
++      cabolRunPairDataListOp remaining stack (← cabolArg! c 0) op
++    else if cabolIsHead c ``PlutusCore.UPLC.Term.Const.ConstList then
++      cabolRunConstListOp remaining stack (← cabolArg! c 0) op
++    else
++      cabolSelectedError remaining s!"{op}List expected list constant; constHead={cabolExprHead? c}; const={c}" (cabolMkStateReturn stack value)
++
++partial def cabolRunConstListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM cabolCekAction := do
++  match (← cabolListViewOf xs) with
++  | .cons h t =>
++      if op == "head" then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon h))
++      else if op == "tail" then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstList t)))
++      else
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
++  | .nil =>
++      if op == "null" then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
++      else
++        cabolSelectedError remaining s!"{op}List on empty ConstList" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstList xs)))
++  | .unknown xs =>
++      let some opCode := cabolListOpCode? op
++        | cabolSelectedError remaining s!"unsupported ConstList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstList xs)))
++      return .done (cabolMkResidualOp ``cabolRunConstListOpResidual remaining stack opCode xs)
++
++partial def cabolRunDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM cabolCekAction := do
++  match (← cabolListViewOf xs) with
++  | .cons h t =>
++      if op == "head" then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData h)))
++      else if op == "tail" then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList t)))
++      else
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
++  | .nil =>
++      if op == "null" then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
++      else
++        return .done cabolMkStateError
++  | .unknown xs =>
++      let some opCode := cabolListOpCode? op
++        | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
++      return .done (cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs)
++
++partial def cabolRunPairDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM cabolCekAction := do
++  match (← cabolListViewOf xs) with
++  | .cons h t =>
++      if op == "head" then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData h)))
++      else if op == "tail" then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList t)))
++      else
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
++  | .nil =>
++      if op == "null" then
++        cabolCekNext remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
++      else
++        return .done cabolMkStateError
++  | .unknown xs =>
++      let some opCode := cabolListOpCode? op
++        | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
++      return .done (cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs)
++end
++
++partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
++  logInfo s!"[cabol-prep-cek] specialized fuel={totalFuel}"
++  let initial ← cabolMkInitialCekStateSpecialized stx plutusScript
++  let result ← do
++    let t ← inferType initial
++    match t with
++    | Expr.forallE .. =>
++        Meta.lambdaTelescope (← Meta.etaExpand initial) fun xs body => do
++          let result ← cabolRunCek totalFuel body
++          mkLambdaFVars xs result
++    | _ => cabolRunCek totalFuel initial
++  return result
++
++def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
++  cabolOptimizePrepSpecialized stx plutusScript totalFuel
++
+@@ -40 +1637,2 @@ def preprocessImp : CommandElab := fun stx => do
+-        let (e, _) ← Optimize.main app|>.run default
++        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
++        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
+@@ -144,10 +1742 @@ def preprocessImp : CommandElab := fun stx => do
+-      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
+-      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
+-      let cekExec := Lean.mkConst ``cekExecuteProgram
+-      let termType := Lean.mkConst ``UPLC.Term.Term
+-      let uplcProg := mkProj ``PlutusScript 1 plutusScript
+-      match (← validConversionFun stx[3]) with
+-      | none => return mkApp3 cekExec uplcProg (mkApp (Lean.mkConst ``List.nil) termType) (mkNatLit unit)
+-      | some f =>
+-           Meta.lambdaTelescope (← Meta.etaExpand f) fun xs _ =>
+-             mkLambdaFVars xs (mkApp3 cekExec uplcProg (mkAppN f xs) (mkNatLit unit))
++      cabolMkUplcApplyWithFuel stx plutusScript unit

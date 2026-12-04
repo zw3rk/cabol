@@ -1,0 +1,133 @@
+{
+  "format": "cabol-midnight-independent-evidence-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "actualFirstBatchVerdict": "ACCEPT",
+  "staticContinuationVerdict": "ACCEPT",
+  "scope": "Exact first composed source build and its seven recorded commands at a40dcfb428b25e4840104241f54dc82ba1143b4a; static controls for the ten-command affected-source continuation at 130c839348d8bff1dd97a79fced30b4c258b095f. No continuation execution outcome is reviewed or qualified.",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "freshContext": true,
+    "authorOfReviewedImplementationOrEvidence": false,
+    "nestedAgents": false
+  },
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "controllerHeadObserved": "39136e2124e54e35be46193f929d81bd0fb704f6",
+  "candidateRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+  "candidateHeadObserved": "130c839348d8bff1dd97a79fced30b4c258b095f",
+  "instructions": {
+    "read": "Supplied global instructions and root AGENTS.md/CLAUDE.md. Tracked instruction inventory contains only those two root files; no applicable CONTEXT.md or nested instruction file was found.",
+    "restriction": "Read-only Git objects, approved public files, first-batch public outputs and static driver inspection. No build, test, reviewed-module import, provider dispatch, private data, unknown untracked/cache read, active continuation output, or _build binary read. Only this new report is written."
+  },
+  "evidence": {
+    "firstGrant": {
+      "path": "lode/midnight-product-work-orders/H-final-source-execution.json",
+      "commit": "5249f7ebf",
+      "sha256": "cbcaccc35f054c17ab12cea36e606258f95f8acd5020308e3d29ef833c9fa2a8"
+    },
+    "qualification": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-source-first-qualification.json",
+      "commit": "130c839348d8bff1dd97a79fced30b4c258b095f",
+      "sha256": "51a41e6eb808df604072940988bac180d0863f5a0b43d83e34bb9e1a4d869ad3"
+    },
+    "transport": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-source-first-transport-qualification.json",
+      "sha256": "9da027b010ede79d81d88fec688b7fec507e319d4cfdbc78c4608625a15eb900",
+      "rawRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-composed-source-first"
+    },
+    "acceptedControlsCommit": "c0dd092b39b4752aecd6208e648d5ab5d674337f",
+    "affectedGrant": {
+      "path": "lode/midnight-product-work-orders/H-final-affected-source-execution.json",
+      "commit": "39136e2124e54e35be46193f929d81bd0fb704f6",
+      "sha256": "9a45ea1e099cd3274ad37d569e8c13909cea35b05d15b04da6adb14b5e88b793"
+    }
+  },
+  "checks": [
+    {
+      "check": "Exact first-batch grant and raw evidence identity",
+      "result": "PASS",
+      "evidence": "The first grant equals its committed 5249f7ebf bytes and its SHA-256 equals both qualification records. All seven run names and argv arrays exactly equal the released grant. The committed transport record equals raw qualification.json. Removing only verification from the derived qualification reproduces the transport object. All 14 command stdout/stderr files and all four public metadata files are byte-identical to their named raw first-batch counterparts and match every recorded size and SHA-256."
+    },
+    {
+      "check": "Source and public input binding",
+      "result": "PASS",
+      "evidence": "All 18 first-batch public pins match Git objects at a40dcfb428b25e4840104241f54dc82ba1143b4a and the frozen candidate's current public files. All 24 continuation pins match Git objects at 130c839348d8bff1dd97a79fced30b4c258b095f and those current files. The first 18 pins are identical in both grants. The first grant's src, dune-project and cabol.opam Git identities match its source commit. The controller-imported midnight_product_acceptance.py also matches the pinned helper bytes."
+    },
+    {
+      "check": "Actual outcomes and observed counts",
+      "result": "PASS",
+      "evidence": "All seven transport rows record exitCode 0, controllerFailure null and both group-absence checks true. Actual OUnit output contains exactly 3, 19, 12, 17 and 10 dots respectively, matching each Ran count and final OK: 61 observed leaves total. The canonical digest stdout contains exactly two characterization PASS lines, reached after the native and bytecode Make recipe executions. No failure, error or skip result occurs in these outputs. The source build retains four parser-conflict warnings; schema-hook stderr retains its ordinary three-substitution diagnostic."
+    },
+    {
+      "check": "Real digest execution and captured C linkage",
+      "result": "PASS",
+      "evidence": "The canonical Make target builds both modes, executes the native target, then ocamlrun with the explicit candidate common-stub directory. Its standalone program prints PASS only after digest API vectors, altered-input rejection, other hashes, and file/status positive and negative cases. Captured bytecode-object-info names dlldigestif_c_stubs under Used DLLs. Captured native nm output defines text symbols including _caml_digestif_sha256_st_init, _caml_digestif_sha256_st_update, _caml_digestif_sha256_st_finalize, _digestif_sha256_init, _caml_digestif_sha3_256_st_init, _caml_digestif_keccak_256_st_finalize and _caml_digestif_blake2b_st_init_with_outlen_and_key. These are actual captured linkage observations, beyond a dependency declaration."
+    },
+    {
+      "check": "Lifecycle provenance and parse order",
+      "result": "PASS",
+      "evidence": "The hash-verified accepted driver uses exclusive no-follow logs, a new owned session, bounded waits, stop_owned_process, descriptor closure and an independent killpg absence probe before reading or hashing each command's output. The controller supplied physical session 91296 terminal exit 0 and independent absence of groups 76581, 84508, 84634, 84674, 84706, 84738 and 84773 before its log/hash parsing. This reviewer independently verified the resulting raw record and unchanged lifecycle code; it did not observe or rerun those historical process probes."
+    },
+    {
+      "check": "Approved corrections and evidence preservation",
+      "result": "PASS",
+      "evidence": "ea141030d adds only the two approved family Dune module declarations; 7c0f25f08 changes only the three approved installed-provider expectation/mutation lines. Between source a40 and candidate 130 the only non-document/evidence change is approved 81a7d6131: adding -j1 to the installed-consumer @install build. It changes no test assertion or timeout. The original installed Make bound 600 and command bound 300 remain. The recorded optional native-symbol verifier correction agrees with the captured defined symbol names. Distinct transport and derived qualification filenames preserve both records; the derived verification adds information without rewriting transport outcomes."
+    },
+    {
+      "check": "Static continuation driver and grant",
+      "result": "PASS",
+      "evidence": "The original driver is 4881 bytes, SHA-256 646d32508f62905fc4279435c3f9a3c617fea74d0de47c81dffd272e995a8758. affected-driver.py is 4890 bytes, SHA-256 dce27ba6e56c3a6834982b28961c4e746b9800b1ee22026d6c0adbd7caec2088. Its exact textual delta is solely H-final-source-execution.json to H-final-affected-source-execution.json. Thus source/pin preflight, load admission below 40, public environment, serial loop, owned-group cleanup, parse ordering and failure stops remain unchanged. The committed continuation grant contains ten exact serial Make commands, each timeout 900, kill-after 30 and controller bound 940, with make -j1. Target inspection confirms bounded recipes; property outputs are directed to the declared new public continuation root."
+    }
+  ],
+  "observedFirstBatch": {
+    "commands": 7,
+    "exitCodes": [0, 0, 0, 0, 0, 0, 0],
+    "buildSeconds": 72.704526,
+    "canonicalDigestMakeSeconds": 1.590455,
+    "ounit": {
+      "unchanged-sha256": 3,
+      "family-datums": 19,
+      "family-datum-schema-hook": 12,
+      "C07-existing-characterization": 17,
+      "OX-D03-existing-characterization": 10
+    },
+    "ounitTotal": 61,
+    "standaloneDigestPasses": 2,
+    "controllerRecordedCompiler": {
+      "bytes": 17563992,
+      "sha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a",
+      "provenance": "Controller's post-terminal first-batch verification. No immutable executable copy is claimed, and this reviewer did not rehash an active continuation's shared build outputs."
+    }
+  },
+  "staticContinuationCommands": [
+    "phase-timings",
+    "phase-cli",
+    "product-ocaml",
+    "compatibility",
+    "cli-tokens",
+    "properties",
+    "schema",
+    "walkthrough",
+    "installed-common-native-byte",
+    "all21-unlowered"
+  ],
+  "materialFindings": [],
+  "validation": {
+    "commands": [
+      "git ls-files '*CONTEXT.md' '*AGENTS.md' '*CLAUDE.md'",
+      "git show and git diff for the exact grants, source range, controls review and approved correction commits",
+      "diff -u /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-source-control/driver.py /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-source-control/affected-driver.py",
+      "python3 -B heredocs using only static JSON/byte reads, hashlib, regular expressions and read-only git show/rev-parse calls",
+      "rg and sed over the named committed raw metadata, Makefile, digest guard, public environment wrapper and lifecycle/installed-consumer helpers"
+    ],
+    "outcomes": "All identity, pin, exact-argv, count and defined-symbol assertions passed. diff exited 1 for the sole expected grant-path substitution. No build or test was run under this read-only review order.",
+    "nextUsefulCheck": "After the controller independently establishes terminal cleanup for the already-active affected batch, review its exact new outcomes. No affected-session output was read here."
+  },
+  "limits": [
+    "Session 42045 was active at dispatch. Its logs and output were excluded, and static continuation ACCEPT supplies no execution result.",
+    "Later all21 and installed-common consumer results remain unqualified by this report. Native Nix compiler, installed compiler, proof, live operation, performance and general platform/readiness claims remain unqualified.",
+    "Raw hash equality establishes consistency with the supplied controller-held records. Historical physical termination and compiler binary hashing are attributed to the controller, not misrepresented as independently repeated reviewer observations.",
+    "The two digest PASS lines are two standalone program runs; they are not added to the 61 OUnit leaf count."
+  ]
+}

@@ -1,0 +1,93 @@
+% unit-id: CU-032-cardano-foundation-template-simple-walle
+% corpus-row: CC-0032
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+% source-sha256: 689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cu-032-cardalog
+% reviewer: queued
+%
+% CU-032 Cardano Foundation simple wallet (Scalus fullstack module). The
+% source defines no Plutus validator: the plain wallet is a pubkey address
+% whose owner signature authorizes every spend ("No Plutus contract is
+% required", source lines 11-13), and transfer/withdrawAll are off-chain
+% TxBuilder compositions. The module's one on-chain artifact is the
+% MultiSigWallet native script (source lines 49-88): Timelock.MOf(required,
+% owners.map(Timelock.Signature)) attached as the spending witness
+% (NativeScriptWitness.attached, source line 82) for the script-hash
+% wallet address. This translation renders that spending policy as a
+% CardaLog validator.
+%
+% Policy: at least `required` of `owners` must sign. A native MOf counts
+% satisfied Signature sub-scripts, so the cardalog form counts solutions
+% of owner_signed/2 - wallet_owner facts meeting the imported tx_signer/2
+% membership relation (CLG-06) - against the threshold (FC03 count idiom,
+% CLG-11). count/2 is route-carried on the locked check route since the
+% L2A aggregate landing (residual-closure 2026-10-05); lowering remains
+% accepted-pending-route (A6).
+%
+% owners/required are MultiSigWallet constructor parameters with no
+% literal anywhere in the source, so the three pkh/1 facts and the
+% signature_threshold(2) fact are instantiation placeholders, not source
+% values (LD-D4 typed constants, CLG-10); each real deployment
+% instantiates its own owners/required. Placeholders are pairwise
+% distinct so the count tracks owner facts the way MOf counts sub-scripts.
+%
+% The redeemer and output reference are named ignores and the datum slot
+% is the `nothing` head pattern: a native-script witness carries no
+% redeemer and no datum (source lines 11-13, "No Plutus contract is
+% required"), so a datum-carrying context fails the head match exactly
+% as the source has no datum slot to carry it (CLG-03; r32 rewrite of
+% the r31 datum-slot looseness over-accept). The schema still checks
+% each position (LD-D1, CLG-05). No datum module is imported: the
+% source defines no datum schema.
+
+:- module(cu032_cardano_foundation_template_simple_walle, [multisig_wallet_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(multisig_wallet_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Instantiated MultiSigWallet parameters (required :: Int, owners :: Seq
+% of AddrKeyHash) - placeholders, see header note.
+:- predicate(signature_threshold/1).
+:- argument(signature_threshold/1, 1, integer, out).
+:- determinism(signature_threshold/1, semidet).
+:- predicate(wallet_owner/1).
+:- argument(wallet_owner/1, 1, payment_key_hash, out).
+:- determinism(wallet_owner/1, nondet).
+:- predicate(owner_signed/2).
+:- argument(owner_signed/2, 1, tx_info, in).
+:- argument(owner_signed/2, 2, payment_key_hash, out).
+:- determinism(owner_signed/2, nondet).
+:- predicate(signature_threshold_met/1).
+:- argument(signature_threshold_met/1, 1, tx_info, in).
+:- determinism(signature_threshold_met/1, semidet).
+
+signature_threshold(2).
+
+wallet_owner(pkh('00000000000000000000000000000000000000000000000000000001')).
+wallet_owner(pkh('00000000000000000000000000000000000000000000000000000002')).
+wallet_owner(pkh('00000000000000000000000000000000000000000000000000000003')).
+
+owner_signed(TxInfo, Owner) :-
+    wallet_owner(Owner),
+    tx_signer(TxInfo, Owner).
+
+signature_threshold_met(TxInfo) :-
+    signature_threshold(Required),
+    count(owner_signed(TxInfo, _), Count),
+    Required <= Count.
+
+% The head exposes the complete outer V3 path used by this validator.
+multisig_wallet_spend(
+    script_context(TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef, nothing))
+) :-
+    signature_threshold_met(TxInfo).

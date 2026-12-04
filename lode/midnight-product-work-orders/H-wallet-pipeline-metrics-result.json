@@ -1,0 +1,102 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "H-wallet-pipeline-metrics",
+  "date": "2026-10-03",
+  "status": "Instrumentation implemented and source/mock gates pass; independent review required before actual measurement. No optimization or measurement performed.",
+  "proposalBase": "377b23cdb",
+  "writerBase": "09c789eada2c8bc4e22b495200a491fcef41d50a",
+  "baseProvenance": "The WO taskBaseCommit is the proposal base. Controller explicitly instructed the writer to branch from 09c789ead, which includes the committed WO and verified H-wallet-sync-measurement-analysis-result.json. No claim that implementation branched from 377b23cdb.",
+  "sourceCommit": "2906119986befee1a7bc1e8133e3fe73b577e584",
+  "branch": "midnight/product-wallet-pipeline-metrics-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-pipeline-metrics-20261003",
+  "requestedProvider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high",
+    "nestedAgents": 0,
+    "fallbacksDispatched": 0
+  },
+  "files": [
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-pipeline-metrics-result.json"
+  ],
+  "implementation": [
+    "Explicit trailing --pipeline-metrics ABSOLUTE_NEW_FILE requires --metrics ABSOLUTE_NEW_FILE. Absent flag never imports the pipeline module, registers its hook, opens its sink or adds its probes. Existing base behavior and existing tests are unchanged.",
+    "Before wallet/profile construction: require exact installed runtime root, validate all three analyst-pinned source SHA256 values and unique anchors, then register a load hook for exactly the canonical three URLs. Transformed source exists in memory only. Other imports delegate unchanged.",
+    "Guarded preparation imports the three public SDK modules and requires all three injected load probes; missing probes, including an already-cached uninstrumented module, fail before createWalletContext. The pinned loader resolver and original module URLs are retained.",
+    "Preparation elapsed span is a separate pipeline-prepared record. The operation clock is anchored before preparation, so SDK preloading consumes the unchanged 180-second budget. The required all-three readiness and outer 210+10 scheduling remain controller-owned and unchanged.",
+    "The existing two-second base pulse calls the independent bounded scalar pipeline sink. There is no second timer. baseElapsedMs explicitly aligns paired samples; elapsedMs remains relative to pipeline-recorder creation. A final aggregate sample may have baseElapsedMs null.",
+    "Static GraphQL operation names map locally to numeric lanes. Received successful data callbacks and offer calls are counted before the original void emit.single(data.data). Synchronous throws are counted and the exact error is rethrown. No promise reaction is attached.",
+    "Exact synchronous schema decode counts success, Either.Left and throw, plus total/max elapsed time. Exact synchronous apply counts input updates, completed input updates, failed calls and elapsed time; empty/progress-only/replay batches remain distinct. Replay event inputs are not distinct blockchain-event counts.",
+    "Numeric epochs are allocated at actual Stream.async registration. Two fixed scalar lane records track epochs and active/closed counts. Any close, retry, overlap, orphan work, decode/apply failure or inconsistent subtraction permanently invalidates derived occupancy for that lane. No per-epoch history or object identity map is kept.",
+    "First unique active valid epoch: pendingDecodeInputs = receivedPayloads - decodeStarted; pendingApplyInputs = decodeSucceeded - applyInputStarted. Otherwise both are null. Neither is Effect Queue.size or proof of an allocation source.",
+    "Probe failures reject a fixed measurement failure, participate in runner cancellation/cleanup, and prevent a known failed pipeline from emitting a base completion record. Hooks, the scalar observer slot and sinks are disposed on success/error/cancel; late contexts retain the existing close handling."
+  ],
+  "privacyAndBounds": {
+    "sink": "Reuses existing openMetricsSink: canonical same-uid private parent, exclusive 0600 new file, bounded 1024 records/2 MiB/8192 bytes per line, synchronous writes, partial write rollback. No additional sink queue.",
+    "sourceObserverArguments": "Only numeric op/lane/epoch/count/duration/status values. Documents, variables, payloads, states, keys, errors, returned results and dynamic strings never cross the observer boundary.",
+    "storage": "Two fixed scalar lane records, one bounded epoch counter (maximum 1,000,000), one observed-call bound (1,000,000,000), fixed three-source map, one scalar active recorder. No promise set, payload map, per-event rows/history or profiler.",
+    "schema": "Fixed record labels, fixed source hashes, numeric counters/times, fixed lane labels and null unavailable fields. No raw byte length or payload projection was added."
+  },
+  "limitations": [
+    "offerPending, offerSettled and offerRejected are null; offerSettlementAvailable is 0. Adding .then to the SDK's previously ignored promise could alter unhandled rejection semantics. The paired child-process test confirms the original rejection remains unhandled. Only offer calls and synchronous throws are measured.",
+    "Actual bounded queue occupancy, offer settlement latency, raw/decoded byte sizes, allocation ownership, GC and retained object ownership remain unmeasured. Received-minus-decode includes any queued or pending producer work, not just the bounded queue.",
+    "Consumer epoch association cannot be proved across retry/cancellation from the three allowed files without identity retention or extra source scope. Occupancy is therefore permanently unavailable after the first epoch changes or becomes ambiguous; lifetime counts and timings continue. No cross-epoch drain claim is made.",
+    "Preparation imports SDKs before the base recorder starts. Existing base import-phase timing is consequently not comparable to the first run's import envelope; pipeline-prepared reports the moved import span. The operation deadline still includes this preparation.",
+    "observerTotalMs measures time inside the scalar observer only. Decode/apply spans include some probe and clock overhead; source wrapper dispatch, timing calls, loader work and sample serialization are not fully included in observerTotalMs. This is instrumented elapsed work, not CPU attribution or an additive whole-process cost split.",
+    "Only shielded and DUST deep boundaries are instrumented. Unshielded still uses ordinary construction and existing lifecycle/progress measurements.",
+    "The writer executed exact-source excerpts with mocked dependencies and full-source syntax checks, not the installed SDK graph, network or wallet. Production preload/load-hook behavior still needs independent review and the controller-scheduled measurement.",
+    "The existing partial-write rollback implementation was reused unchanged. New tests cover sink errors/exhaustion behavior through mocked sink failures; they do not inject a real filesystem partial write."
+  ],
+  "verification": {
+    "nodeVersion": {
+      "command": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --version",
+      "outcome": "v24.1.0; exit 0"
+    },
+    "red": [
+      {
+        "command": "timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+        "outcome": "exit 1; 0/4 passed before implementation (flag rejected and new module absent)."
+      },
+      {
+        "command": "timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+        "outcome": "exit 1; 10/12 passed; new receiver/argument preservation and single original getter-access regressions failed before their fixes."
+      },
+      {
+        "command": "timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+        "outcome": "exit 1; 15/16 passed; new pipeline-failure-during-close regression observed an incorrect base terminal before assertHealthy integration."
+      }
+    ],
+    "green": {
+      "command": "timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+      "outcome": "exit 0; 44/44 passed (19 new, 25 existing unchanged); test-runner duration 2539.897458 ms; outer command wall time 3.107 s."
+    },
+    "sourceChecks": [
+      {
+        "command": "git diff --check",
+        "outcome": "exit 0; no whitespace errors"
+      },
+      {
+        "command": "git diff 09c789eada2c8bc4e22b495200a491fcef41d50a -- test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+        "outcome": "exit 0; empty diff: existing 25 tests unchanged"
+      }
+    ],
+    "deadlineRegression": "Mocked CLI loader substitutes config/wallet/pipeline modules, forbids SDK imports, adds 80 ms preparation, and requires at least 30 ms to have been consumed from the unchanged 180-second deadline. An after-preparation clock reset fails the assertion.",
+    "notRun": "No native/Dune/Nix/build, real SDK import, network, wallet, proof, signing, submission, service, profile/env/private file read, optimization or push."
+  },
+  "reviewInstructions": {
+    "provider": "Fresh non-author gpt-6-astra xhigh; verdict ACCEPT | REVISE | REJECT with evidence.",
+    "diff": "git diff 09c789eada2c8bc4e22b495200a491fcef41d50a..2906119986befee1a7bc1e8133e3fe73b577e584 -- scripts/test/midnight_wallet_sync_metrics.mjs scripts/test/midnight_wallet_pipeline_metrics.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs",
+    "offlineGate": "timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-sync-metrics.test.mjs",
+    "focus": [
+      "All3 source and anchor guards before any wallet construction; exact load-hook ACL and cache-probe failure.",
+      "Default-off import absence, effective180s clock before preload, paired sample alignment, cleanup/failure propagation and unchanged25 tests.",
+      "No observer payload/state/error retention, no additional promise handlers, no queue-size or allocation claim.",
+      "First-epoch-only occupancy validity and permanently unavailable retry/closed/overlap association.",
+      "Decode/apply original return/error/receiver/order and grouping/scheduling preservation, plus honest timing overhead."
+    ],
+    "nextStep": "Only after ACCEPT may the controller integrate and run the separately authorized bounded fresh preprod measurement. Keep default heap, all-three strict readiness, 180 operation / 210 outer +10 kill grace; preserve partial evidence if incomplete. No performance fix is justified by this instrumentation commit."
+  }
+}

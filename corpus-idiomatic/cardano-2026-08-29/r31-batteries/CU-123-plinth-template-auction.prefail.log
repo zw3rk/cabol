@@ -1,0 +1,24 @@
+battery: conv-00/CU-123-plinth-template-auction.prefail.json
+unit: CU-123-plinth-template-auction  corpus-row: CC-0123
+oracle: {"repo": "IntersectMBO/plinth-template", "commit": "af68a89b968f597875804bda855ba57553f447", "path": "template/src/AuctionValidator.hs", "note": "fail closed: both fences parameter-relative, redeemer dispatch and output/value legs inexpressible (header :61-88); body admits nothing, strictly stronger (header :90-99); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_109_13809
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-late-bid  expect=reject
+  why: NewBid with validity opening at 99999999, past endTime: the within-to endTime fence rejects (source :136-137); artifact rejects
+  default=reject o1=reject OK
+row reject-bid-without-refund  expect=reject
+  why: NewBid over a standing bid while teaching outputs pay nobody the previous bidder: the refund leg rejects (source :138-149); artifact rejects
+  default=reject o1=reject OK
+row reject-payout-without-seller-payment  expect=reject
+  why: Payout with no standing bid while teaching outputs pay 5 lovelace to bb, not the seller: the seller-payment leg rejects (source :188-199); artifact rejects
+  default=reject o1=reject OK
+row accept-new-bid  expect=accept
+  why: source accepts a NewBid topping the standing bid (100 by 22..22) while validity stays within to endTime 1000 (source :132-137) and refunds the previous bidder exactly (source :138-149); the arg carries the within-fence validity plus the refund output; artifact rejects: fail-closed 0b
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-new-bid mismatch (default=reject o1=reject)

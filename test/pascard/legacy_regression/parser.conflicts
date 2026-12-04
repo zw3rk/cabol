@@ -1,0 +1,499 @@
+
+** Conflict (shift/reduce) in state 485.
+** Token involved: ELSE
+** This state is reached from main after reading:
+
+PROGRAM IDENT nl program_prep IF_NE operand operand nl IF wirth_expr THEN opt_sep stmt
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+program EOF 
+PROGRAM IDENT nl program_prep body_items 
+                              body_item nl body_items 
+                              stmt 
+                              (?)
+
+** In state 485, looking ahead at ELSE, shifting is permitted
+** because of the following sub-derivation:
+
+IF_NE operand operand nl arm_body ELSE nl arm_body END_IF 
+                         arm_items 
+                         arm_item NEWLINE arm_items 
+                         stmt 
+                         IF wirth_expr THEN opt_sep stmt . ELSE opt_sep stmt 
+
+** In state 485, looking ahead at ELSE, reducing production
+** stmt -> IF wirth_expr THEN opt_sep stmt
+** is permitted because of the following sub-derivation:
+
+IF_NE operand operand nl arm_body ELSE nl arm_body END_IF // lookahead token appears
+                         arm_items // lookahead token is inherited
+                         arm_item // lookahead token is inherited
+                         stmt // lookahead token is inherited
+                         IF wirth_expr THEN opt_sep stmt . 
+
+** Conflict (shift/reduce) in state 467.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT nl program_prep CASE wirth_expr OF opt_sep of_arms
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+program EOF 
+PROGRAM IDENT nl program_prep body_items 
+                              body_item nl body_items 
+                              stmt 
+                              (?)
+
+** In state 467, looking ahead at SEMI, reducing production
+** opt_sep ->
+** is permitted because of the following sub-derivation:
+
+CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because of_else_opt can vanish and opt_sep can begin with SEMI
+                                   . 
+
+** In state 467, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
+                                   sep 
+                                   . SEMI 
+
+** Conflict (shift/reduce) in state 465.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT nl program_prep CASE wirth_expr OF
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+program EOF 
+PROGRAM IDENT nl program_prep body_items 
+                              body_item nl body_items 
+                              stmt 
+                              (?)
+
+** In state 465, looking ahead at SEMI, reducing production
+** opt_sep ->
+** is permitted because of the following sub-derivation:
+
+CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because of_arms can vanish and opt_sep can begin with SEMI
+                   . 
+
+** In state 465, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
+                   sep 
+                   . SEMI 
+
+** Conflict (shift/reduce) in state 460.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT nl program_prep CASE wirth_expr OF opt_sep of_arm
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+program EOF 
+PROGRAM IDENT nl program_prep body_items 
+                              body_item nl body_items 
+                              stmt 
+                              (?)
+
+** In state 460, looking ahead at SEMI, reducing production
+** of_arms -> of_arm
+** is permitted because of the following sub-derivation:
+
+CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because opt_sep can begin with SEMI
+                           of_arm . 
+
+** In state 460, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
+                           of_arm seps of_arms 
+                                  sep 
+                                  . SEMI 
+
+** Conflict (shift/reduce) in state 451.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT nl program_prep CASE IDENT DOT REDEEMER OF opt_sep of_arms
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+program EOF 
+PROGRAM IDENT nl program_prep body_items 
+                              body_item nl body_items 
+                              stmt 
+                              (?)
+
+** In state 451, looking ahead at SEMI, reducing production
+** opt_sep ->
+** is permitted because of the following sub-derivation:
+
+CASE IDENT DOT REDEEMER OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because of_else_opt can vanish and opt_sep can begin with SEMI
+                                           . 
+
+** In state 451, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+CASE IDENT DOT REDEEMER OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
+                                           sep 
+                                           . SEMI 
+
+** Conflict (shift/reduce) in state 446.
+** Token involved: NEWLINE
+** This state is reached from main after reading:
+
+PROGRAM IDENT nl program_prep CASE wirth_expr OF opt_sep when_pat COLON arm_item
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+program EOF 
+PROGRAM IDENT nl program_prep body_items 
+                              body_item nl body_items 
+                              stmt 
+                              CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
+                                                         (?)
+
+** In state 446, looking ahead at NEWLINE, shifting is permitted
+** because of the following sub-derivation:
+
+of_arm seps of_arms 
+when_pat COLON arm_body 
+               arm_items 
+               arm_item . NEWLINE arm_items 
+
+** In state 446, looking ahead at NEWLINE, reducing production
+** arm_items -> arm_item
+** is permitted because of the following sub-derivation:
+
+of_arm seps of_arms // lookahead token appears because seps can begin with NEWLINE
+when_pat COLON arm_body // lookahead token is inherited
+               arm_items // lookahead token is inherited
+               arm_item . 
+
+** Conflict (shift/reduce) in state 442.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT nl program_prep CASE wirth_expr OF opt_sep of_arm sep
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+program EOF 
+PROGRAM IDENT nl program_prep body_items 
+                              body_item nl body_items 
+                              stmt 
+                              (?)
+
+** In state 442, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
+                           of_arm seps of_arms 
+                                  sep seps 
+                                      sep 
+                                      . SEMI 
+
+** In state 442, looking ahead at SEMI, reducing production
+** seps -> sep
+** is permitted because of the following sub-derivation:
+
+CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because opt_sep can begin with SEMI
+                           of_arm seps of_arms // lookahead token is inherited because of_arms can vanish
+                                  sep . 
+
+** Conflict (shift/reduce) in state 385.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT nl program_prep CASE IDENT DOT REDEEMER OF
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+program EOF 
+PROGRAM IDENT nl program_prep body_items 
+                              body_item nl body_items 
+                              stmt 
+                              (?)
+
+** In state 385, looking ahead at SEMI, reducing production
+** opt_sep ->
+** is permitted because of the following sub-derivation:
+
+CASE IDENT DOT REDEEMER OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears because of_arms can vanish and opt_sep can begin with SEMI
+                           . 
+
+** In state 385, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+CASE IDENT DOT REDEEMER OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
+                           sep 
+                           . SEMI 
+
+** Conflict (shift/reduce) in state 384.
+** Token involved: OF
+** This state is reached from main after reading:
+
+PROGRAM IDENT nl program_prep CASE IDENT DOT REDEEMER
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+program EOF 
+PROGRAM IDENT nl program_prep body_items 
+                              body_item nl body_items 
+                              stmt 
+                              (?)
+
+** In state 384, looking ahead at OF, shifting is permitted
+** because of the following sub-derivation:
+
+CASE IDENT DOT REDEEMER . OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW 
+
+** In state 384, looking ahead at OF, reducing production
+** wirth_primary -> IDENT DOT REDEEMER
+** is permitted because of the following sub-derivation:
+
+CASE wirth_expr OF opt_sep of_arms opt_sep of_else_opt opt_sep END_KW // lookahead token appears
+     wirth_comparison // lookahead token is inherited
+     wirth_not_expr // lookahead token is inherited
+     wirth_additive // lookahead token is inherited
+     wirth_signed_primary // lookahead token is inherited
+     wirth_primary // lookahead token is inherited
+     IDENT DOT REDEEMER . 
+
+** Conflict (shift/reduce) in state 171.
+** Token involved: SEMI
+** This state is reached from main after reading:
+
+PROGRAM IDENT opt_semi nl
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+wirth_program EOF 
+(?)
+
+** In state 171, looking ahead at SEMI, reducing production
+** sep -> nl
+** is permitted because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT // lookahead token appears because program_prep wirth_declarations wirth_var_decl_opt can vanish and opt_sep can begin with SEMI
+                       sep // lookahead token is inherited
+                       nl . 
+
+** In state 171, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
+                       sep 
+                       nl . SEMI 
+
+** Conflict (shift/reduce) in state 169.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations VAR_KW var_decl sep var_decl
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+wirth_program EOF 
+(?)
+
+** In state 169, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
+                                                               VAR_KW var_decl wirth_var_decl_tail 
+                                                                               sep wirth_var_decl_after_sep 
+                                                                                   var_decl wirth_var_decl_tail 
+                                                                                            sep wirth_var_decl_after_sep 
+                                                                                            . SEMI 
+
+** In state 169, looking ahead at SEMI, reducing production
+** wirth_var_decl_tail ->
+** is permitted because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT // lookahead token appears because opt_sep can begin with SEMI
+                                                               VAR_KW var_decl wirth_var_decl_tail // lookahead token is inherited
+                                                                               sep wirth_var_decl_after_sep // lookahead token is inherited
+                                                                                   var_decl wirth_var_decl_tail // lookahead token is inherited
+                                                                                            . 
+
+** Conflict (shift/reduce) in state 165.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations VAR_KW var_decl
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+wirth_program EOF 
+(?)
+
+** In state 165, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
+                                                               VAR_KW var_decl wirth_var_decl_tail 
+                                                                               sep wirth_var_decl_after_sep 
+                                                                               . SEMI 
+
+** In state 165, looking ahead at SEMI, reducing production
+** wirth_var_decl_tail ->
+** is permitted because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT // lookahead token appears because opt_sep can begin with SEMI
+                                                               VAR_KW var_decl wirth_var_decl_tail // lookahead token is inherited
+                                                                               . 
+
+** Conflict (shift/reduce) in state 7.
+** Token involved: NEWLINE
+** This state is reached from main after reading:
+
+PROGRAM IDENT opt_semi SEMI
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+wirth_program EOF 
+(?)
+
+** In state 7, looking ahead at NEWLINE, shifting is permitted
+** because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
+                       sep 
+                       SEMI nl 
+                            . NEWLINE 
+
+** In state 7, looking ahead at NEWLINE, reducing production
+** sep -> SEMI
+** is permitted because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT // lookahead token appears because program_prep wirth_declarations wirth_var_decl_opt can vanish and opt_sep can begin with NEWLINE
+                       sep // lookahead token is inherited
+                       SEMI . 
+
+** Conflict (shift/reduce) in state 6.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT opt_semi
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+wirth_program EOF 
+(?)
+
+** In state 6, looking ahead at SEMI, reducing production
+** opt_sep ->
+** is permitted because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT // lookahead token appears because program_prep wirth_declarations wirth_var_decl_opt can vanish and opt_sep can begin with SEMI
+                       . 
+
+** In state 6, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
+                       sep 
+                       . SEMI 
+
+** Conflict (shift/reduce) in state 4.
+** Token involved: NEWLINE
+** This state is reached from main after reading:
+
+PROGRAM IDENT opt_semi NEWLINE
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+wirth_program EOF 
+(?)
+
+** In state 4, looking ahead at NEWLINE, shifting is permitted
+** because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
+                       sep 
+                       nl 
+                       NEWLINE nl 
+                               . NEWLINE 
+
+** In state 4, looking ahead at NEWLINE, reducing production
+** nl -> NEWLINE
+** is permitted because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT // lookahead token appears because program_prep wirth_declarations wirth_var_decl_opt can vanish and opt_sep can begin with NEWLINE
+                       sep // lookahead token is inherited
+                       nl // lookahead token is inherited
+                       NEWLINE . 
+
+** Conflict (shift/reduce) in state 2.
+** Tokens involved: SEMI NEWLINE
+** The following explanations concentrate on token SEMI.
+** This state is reached from main after reading:
+
+PROGRAM IDENT
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+main 
+wirth_program EOF 
+(?)
+
+** In state 2, looking ahead at SEMI, reducing production
+** opt_semi ->
+** is permitted because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT // lookahead token appears because opt_sep can begin with SEMI
+              . 
+
+** In state 2, looking ahead at SEMI, shifting is permitted
+** because of the following sub-derivation:
+
+PROGRAM IDENT opt_semi opt_sep program_prep wirth_declarations wirth_var_decl_opt opt_sep BEGIN_KW opt_sep semi_body_items END_KW DOT 
+              . SEMI 

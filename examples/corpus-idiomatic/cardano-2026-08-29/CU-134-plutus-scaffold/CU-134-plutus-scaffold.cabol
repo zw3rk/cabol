@@ -1,0 +1,194 @@
+      * unit-id: CU-134-plutus-scaffold
+      * corpus-row: CC-0134
+      * source-repo: https://github.com/mlabs-haskell/the-plutus-scaffold
+      * source-commit: 26ff37dca7a529f3370b7a109f6bde8975d2ee7e
+      * source-path: onchain/src/Plutarch/ExampleContracts.hs
+      * source-sha256: 82215416c4005e45f6628d0c6c32338e1b1c53814da48be428bd052a8892ae9b
+      * license: unknown
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0134-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-134-NFT-MP.
+       AUTHOR. "W7-CU-0134-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * License caveat: the corpus licence record for this row is
+      * empty (the pinned scaffold snapshot carries no licence file
+      * and no cabal licence field), and the row was promoted into
+      * W7 by user ruling 2026-09-30; the licence is recorded as
+      * unknown above, exactly as the catalogue states — never
+      * invented or upgraded.
+      *
+      * CABOL implementation of the mlabs-haskell/the-plutus-scaffold
+      * example-contracts module (onchain/src/Plutarch/
+      * ExampleContracts.hs), rendering the module's NFT one-shot
+      * minting policy nftMp (20-32). The policy is parameterized by
+      * a leading PScriptHash bound as _ and unused in the body
+      * (21) — the policy identity is never checked against it, so
+      * no such check is added here (A2); a PTxOutRef ref, the
+      * one-shot authorising UTxO; and a PTokenName tn. Guards
+      * (pguardC, 89-90): the ref must be consumed — pany over
+      * txInfo.inputs comparing each input's outRef to ref (27-29,
+      * "UTxO not consumed"); and exactly one unit of (ownSymbol,
+      * tn) must be minted — pvalueOf txInfo.mint ownSymbol tn == 1
+      * (30-31, "Wrong NFT mint amount"), where ownSymbol is the
+      * MintingScript payload's CurrencySymbol (24-25), spelled
+      * CURRENT-POLICY-ID (compiler-bound from the MintingScript
+      * payload Constr 0 [CurrencySymbol]; the CU-092/CU-201
+      * idiom).
+      *
+      * Subject choice (CBL-29; the W7 multi-validator disclosure
+      * rule, as for CC-0226): the module defines four on-chain
+      * scripts — alwaysSucceeds (17-18, the FC00 always-accept
+      * spending validator), nftMp (20-32),
+      * mkSimpleMP/pmkSimpleMP (41-59, a redeemer-dispatched
+      * mint/burn policy: PMintTokens Constr 0 requires
+      * mint[ownSymbol][tn] > 0, PBurnTokens Constr 1 requires
+      * < 0, with the ptryFrom wrapper at 57-59) and
+      * mkPasswordValidator/pmkPasswordValidator (66-85, a
+      * spending validator checking psha3_256 pw == pwHash over a
+      * plaintext password redeemer, which the source itself flags
+      * 61-65 as never safe to deploy). One LINKAGE boundary
+      * declares exactly one ScriptInfo constructor (LD-C3:
+      * MINTING-INFO TAG 0 is the one purpose declaration; no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04), so
+      * one artifact renders one entry. nftMp is the strongest
+      * policy the module carries — a consumption-authorised,
+      * quantity-pinned one-shot NFT policy, vs mkSimpleMP's
+      * sign-only bounds, the password validator's single
+      * self-flagged anti-pattern leg, and alwaysSucceeds' empty
+      * policy — and is the row's subject; the other three are
+      * the dropped alternatives, recorded here not silenced. A
+      * spending invocation rejects at the boundary decode,
+      * realizing the source's incomplete PMinting match, which
+      * fails for every non-minting purpose (24).
+      *
+      * Validator parameters (CBL-30(3)): ref resolves in the
+      * SELECT literal at deployment (CBL-38 FC04 tally). The
+      * source carries no fixed value (a pure PTxOutRef
+      * parameter, ExampleContracts.hs 20), so the template
+      * pins the all-zero txid + index 0 — the disclosed
+      * instantiation stand-in, same value as the unit's
+      * pascard artifact. Deployment re-pins; unfilled it
+      * matches no spent input (fail-closed). tn is
+      * variable-length bytes with no
+      * variable-length PIC on this surface (CBL-25), so it takes
+      * the WS-TOKEN-NAME disclosed placeholder at the canonical
+      * token-name width (FC04 SCR-MINTED-NAME PIC X(32)); VALUE
+      * SPACES defers initialization to deployment, and
+      * unresolved, the mint-asset probe reads 0 so every arm
+      * rejects (the CU-023/CU-040 fail-closed posture). The
+      * redeemer argument is bound _ and unused (21), so REDEEMER
+      * stays an opaque LINKAGE item and any redeemer is accepted
+      * exactly as in the source (the CU-201 posture).
+      *
+      * Net acceptance relation (CBL-28): with both placeholders
+      * resolved at deployment, neither weaker nor stronger than
+      * the source policy — the artifact accepts exactly the
+      * minting invocations consuming ref and minting exactly one
+      * unit of (ownSymbol, tn), with any redeemer; while a
+      * placeholder is unresolved, every arm rejects
+      * (fail-closed, stronger).
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+      *    The single UTxO whose consumption authorises the mint
+      *    (the source's ref parameter, ExampleContracts.hs 20,
+      *    27-29). Disclosed instantiation template (banner):
+      *    the all-zero txid + index 0 stand-in; deployment
+      *    re-pins its own authorising UTxO here, as
+      *    FC04/CU-201/CU-092 pin theirs.
+           SELECT MINT-AUTH-UTXO ASSIGN TO
+               UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#0".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    The NFT's token name (the source's tn parameter,
+      *    ExampleContracts.hs 20): variable-length bytes; no
+      *    variable-length PIC exists (CBL-25), so the name takes
+      *    the disclosed placeholder (CBL-30(3)); VALUE SPACES
+      *    defers initialization to deployment.
+       01 WS-NFT.
+          05 WS-TOKEN-NAME        PIC X(32) VALUE SPACES.
+      *    Mint-asset probe result (ExampleContracts.hs 30-31).
+       01 WS-MINT.
+          05 WS-MINT-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Consumption census (ExampleContracts.hs 27-29).
+       01 WS-CENSUS.
+          05 WS-AUTH-COUNT        PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 TX-INPUTS      FIELD-INDEX INPUTS USAGE DATA
+                               OCCURS DYNAMIC. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    policy id to the per-asset token map of that policy;
+      *    read through the value-of-mint-asset probe.
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *    The policy's redeemer argument is unused in the source
+      *    (ExampleContracts.hs 21, bound _); any redeemer is
+      *    accepted exactly as in the source.
+          02 REDEEMER          USAGE DATA.
+      *
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on this
+      * group is the one purpose declaration (LD-C3) and binds the
+      * policy's own currency symbol as CURRENT-POLICY-ID — the
+      * source's ownSymbol (ExampleContracts.hs 24-25), supplied
+      * by Plutus as the minting policy's own hash.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-NFT-MINT.
+      *
+      *    1. The authorising UTxO must be among the spent inputs
+      *       (ExampleContracts.hs 27-29: pany over txInfo.inputs,
+      *       at least one input whose outRef equals the ref
+      *       parameter; the tally projects each input's outRef
+      *       for the comparison, the CU-201 idiom).
+           INSPECT TX-INPUTS
+               TALLYING WS-AUTH-COUNT FOR MINT-AUTH-UTXO.
+           IF WS-AUTH-COUNT IS LESS THAN 1
+              REJECT BECAUSE "UTXO NOT CONSUMED"
+           END-IF.
+      *
+      *    2. Exactly one unit of the parameterized token name
+      *       must be minted under this policy
+      *       (ExampleContracts.hs 30-31: pvalueOf txInfo.mint
+      *       ownSymbol tn == 1); a different name, or an
+      *       unresolved placeholder, reads 0 and rejects.
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-TOKEN-NAME
+                 RETURNING WS-MINT-QTY.
+           IF WS-MINT-QTY IS NOT EQUAL TO 1
+              REJECT BECAUSE "WRONG NFT MINT AMOUNT"
+           END-IF.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-134-NFT-MP.

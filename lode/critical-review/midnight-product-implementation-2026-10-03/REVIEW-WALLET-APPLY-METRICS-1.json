@@ -1,0 +1,124 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "H-wallet-apply-metrics",
+  "verdict": "REVISE",
+  "summary": "The new source-only helper instrumentation passes the preserved gates and independent callback checks. One narrow blocking defect remains: the final apply-terminal elapsedMs bypasses the duration validator and does not invalidate disposal when it is non-finite, negative or above Number.MAX_SAFE_INTEGER. No live measurement or performance conclusion is approved.",
+  "pins": {
+    "reviewedHead": "d2bb3dd757a0430581cdcca79bf57c785fc4fd15",
+    "sourceCommit": "30ad1a00f0a2c7120849a8158c921e7581d3ba95",
+    "base": "96b7bc64f51ad40a67918b333d1755553f836347",
+    "reviewBranch": "midnight/wallet-apply-metrics-review-20261003",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-review-20261003",
+    "workOrder": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/midnight-product-work-orders/H-wallet-apply-metrics.json",
+    "workOrderSha256": "24d2a2f913f62a8dd495b3807edc39f61d533e3ce5e7c47045d777fde7924070",
+    "authorResult": "lode/midnight-product-work-orders/H-wallet-apply-metrics-result.json",
+    "authorResultSha256": "06cc133672a884eefbb0143dc4c876e6864ed242bebc07062ff2b37017602bb3",
+    "sourceSha256": {
+      "scripts/test/midnight_wallet_apply_metrics.mjs": "765c0501471782b18f2b1b65bff7803088b47f1164d01216e84ca6a304c30128",
+      "scripts/test/midnight_wallet_pipeline_metrics.mjs": "c7a4bc2863ebcc05faf6d55befaa3371d19b2936a260868f2d2f27b17ddc26ba",
+      "scripts/test/midnight_wallet_sync_metrics.mjs": "aa4128260cc7caf8cc6f6b3337e7be1810ff206526dd33695cc2687ee6c59efc",
+      "test/midnight_product/metrics/wallet-apply-metrics.test.mjs": "99c14739f6361ce24b5adc738adc040bf27a2c7e0e1188eafe949a18e4772736"
+    }
+  },
+  "reviewer": {
+    "role": "Fresh author-independent review agent",
+    "requestedDispatch": {"model": "gpt-6-astra", "reasoning": "xhigh", "fork_turns": "none"},
+    "provenanceLimit": "The controller supplied this spawn metadata. It records the requested dispatch, not independently observable backend model attestation.",
+    "implementationAuthored": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "writes": ["lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-1.json"]
+  },
+  "context": {
+    "rules": "Read the supplied global/project rules and worktree CLAUDE.md. No applicable CONTEXT.md or additional AGENTS.md was found in the worktree paths or existing parent paths inspected.",
+    "state": "Read the live wallet measurement section of lode/STATE.md. Earlier measurements leave wallet sync incomplete and do not establish helper CPU or allocation ownership.",
+    "scope": "Three instrumentation modules, the new 13-method test file, author result, original test/fixture and Makefile preservation, and public installed source text. Root Make glue and a new private capture wrapper are outside this pin and receive no approval here."
+  },
+  "findings": [
+    {
+      "id": "APPLY-METRICS-R1-F1",
+      "severity": "MEDIUM",
+      "blocking": true,
+      "path": "scripts/test/midnight_wallet_apply_metrics.mjs",
+      "line": 65,
+      "title": "Terminal clock values bypass the bounded numeric validator",
+      "evidence": "dispose({complete:true}) first calls sample(), which validates its elapsedMs, then reads now() again for apply-terminal and sends that new elapsedMs directly to write(). Each of the four invalid values is therefore neither checked nor recorded as failure. The explicit now seam reproduces the defect without any SDK execution.",
+      "reproduction": {
+        "commandPrefix": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --input-type=module",
+        "stdin": "import assert from 'node:assert/strict';\nimport {createApplyRecorder} from './scripts/test/midnight_wallet_apply_metrics.mjs';\nconst evidence=[];\nfor (const [name,terminal] of [['valid',2],['nan',NaN],['infinity',Infinity],['negative',-1],['unsafe',Number.MAX_SAFE_INTEGER+1]]) {\n const rows=[];let clockReads=0,closes=0,rejected=false;\n const r=createApplyRecorder({sink:{write:row=>rows.push(row),close:()=>closes++},sourceHashes:[],now:()=>++clockReads===3?terminal:0});\n r.failure.catch(()=>{rejected=true;});\n r.dispose({complete:true});r.assertHealthy();await Promise.resolve();\n assert.equal(closes,1);assert.equal(rejected,false);assert.equal(rows.at(-1).type,'apply-terminal');\n assert.ok(Object.is(rows.at(-1).elapsedMs,terminal));\n const serialized=JSON.parse(JSON.stringify(rows.at(-1)));\n if(name==='valid')assert.equal(serialized.elapsedMs,2);\n evidence.push({name,clockReads,closes,rejected,healthy:true,terminal:serialized});\n}\nconsole.log(JSON.stringify(evidence));\n",
+        "exit": 0,
+        "results": [
+          {"input": "2", "serializedTerminalElapsedMs": 2, "healthy": true, "failureRejected": false, "closeCalls": 1, "control": "valid positive"},
+          {"input": "NaN", "serializedTerminalElapsedMs": null, "healthy": true, "failureRejected": false, "closeCalls": 1},
+          {"input": "Infinity", "serializedTerminalElapsedMs": null, "healthy": true, "failureRejected": false, "closeCalls": 1},
+          {"input": "-1", "serializedTerminalElapsedMs": -1, "healthy": true, "failureRejected": false, "closeCalls": 1},
+          {"input": "Number.MAX_SAFE_INTEGER + 1", "serializedTerminalElapsedMs": 9007199254740992, "healthy": true, "failureRejected": false, "closeCalls": 1}
+        ]
+      },
+      "impact": "The new stream can violate its promised finite, nonnegative, bounded numeric schema while its recorder remains healthy. Code inspection shows that the existing completion path has no later validator for this terminal field, so this failure is not propagated to the CLI completion authority.",
+      "limit": "This is a fault-seam characterization, not evidence that the production performance.now clock has returned corrupt values. No live clock, wallet, performance, network or allocation claim follows.",
+      "requiredRevision": "Validate the terminal elapsedMs before writing it, using the same duration bound. Invalid values must reject the recorder failure promise and disposal, close the sink once, and prevent CLI completion. Add paired valid/invalid final-clock tests without modifying the preserved 62 methods or fixtures; include a fresh mock CLI control that demonstrates the finalization failure cannot produce COMPLETE."
+    }
+  ],
+  "verified": [
+    "All three original full-source SHA256 guards still run before hook registration or SDK module import. The optional helper transformer runs inside that composition and requires exactly one original helper expression per Sync module. Changed source, missing/duplicate anchors, cached modules, preparation ownership and setup failures fail closed in the passing guards.",
+    "The new helper probe is default-off. Absent --apply-metrics does not import its module or add its option/result key. Enabled paths require the base and pipeline paths, absolute normalized distinct paths, and the existing exclusive private bounded sink. Existing base/pipeline schemas and source pins are unchanged.",
+    "Original CoreWallet.updateProgress property resolution remains outside and before the inner IIFE. Inside it, the helper receiver/property are captured once before the original arguments, then Reflect.apply retains receiver and return/throw identity. Independent whole-callback comparisons also cover conversion hooks, dust filter faults, distinct helper and outer return objects, and every exercised mock exception identity.",
+    "Argument preparation precedes the inner start clock. The helper observer receives only lane, success bit and elapsed duration; it never receives the receiver, key, event, state, return value or original thrown value. Fixed two-lane scalar storage has no new timer, event history or queue.",
+    "The shared base callback pairs baseElapsedMs across streams. Independent first-epoch and retry windows preserve helper/replay reconciliation while the pipeline's epoch invalidation still makes occupancy unavailable after closure/retry. Retired sampling and observer calls are inert after disposal.",
+    "Existing and new mock CLI tests establish one fresh fixed completion diagnostic after sinks, hooks and importer cleanup. Sample/terminal/write/close/cache/context/hook/SIGTERM failures produce MEASUREMENT_FAILED and provisional stream terminals. The final-clock finding is a missing case in those passing tests.",
+    "No batching, scheduling, SDK store, cryptographic, heap, strict readiness or timeout change is present in the reviewed diff. Root Makefile, original 49 Node methods, original 13 Make methods and all files below the existing runtime/acceptance test trees are byte-identical to the base."
+  ],
+  "verification": [
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --version",
+      "exit": 0,
+      "outcome": "v24.1.0"
+    },
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --test --test-concurrency=1 test/midnight_product/runtime/wallet-sync-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs test/midnight_product/runtime/wallet-pipeline-order.test.mjs test/midnight_product/metrics/wallet-apply-metrics.test.mjs",
+      "exit": 0,
+      "outcome": "62/62 passed, zero failed/cancelled/skipped/todo; duration_ms 10333.26. Includes 49 preserved methods and 13 new methods. Public installed source reads and mock imports only."
+    },
+    {
+      "command": "env -i PATH=/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin timeout --kill-after=10s 90 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py' -v",
+      "exit": 0,
+      "outcome": "13/13 passed in 11.307s. Existing mock Make guards only; does not qualify future apply Make glue."
+    },
+    {
+      "command": "env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 90 /nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node --input-type=module < reviewer inline mock probe",
+      "exit": 0,
+      "outcome": {"wholeCallbackPairs": 38, "sharedEpochWindows": 2, "retiredNoOp": 1, "result": "PASS"},
+      "method": "For each lane, evaluate the original and composed callback text in a mock Function scope. Compare success plus faults at updates, key, length, at, id/id conversion, maxId/max conversion, progress/appliedIndex, outer getter, helper getter, map, event, dust filter, timestamp, helper call and outer call. Distinct helper/outer return objects expose accidental result substitution. Assert receiver, arguments, original error object, ordering and exact inner 7ms. Some fault sites are lane-specific; unreachable names remain positive controls. Separately drive real scalar recorders with mock imports through first-epoch and retry windows. No SDK module executes."
+    },
+    {
+      "command": "git diff --exit-code 96b7bc64f -- Makefile test/midnight_product/runtime test/midnight_product/acceptance",
+      "exit": 0,
+      "outcome": "Empty diff: old tests, fixtures and Makefile preserved."
+    },
+    {
+      "command": "git diff --check 96b7bc64f..HEAD",
+      "exit": 0,
+      "outcome": "No whitespace errors in reviewed author changes."
+    }
+  ],
+  "preservationSha256": {
+    "Makefile": "6f15e02d92ce1351a03cd0e5d2bb3239c57dd8255e98ec70c8f4228c81ef3231",
+    "test/midnight_product/runtime/wallet-sync-metrics.test.mjs": "d9df5cc71680e061c20bec279628e586a3137bfcdfe43e085c56d0ffb53ba72d",
+    "test/midnight_product/runtime/wallet-pipeline-metrics.test.mjs": "f8d311bba99ad3c15c44f2c7dc3309bbf7341b894bad1232ca2e87c2aecd096a",
+    "test/midnight_product/runtime/wallet-pipeline-finalization.test.mjs": "30699495174ef94bdd55f7698179cd88665df49dc88327ea8000d19c1a9a2924",
+    "test/midnight_product/runtime/wallet-pipeline-order.test.mjs": "0122790a77a31df555ae68698032b0e81565b57c3ad008a353f4b040c375ffe8",
+    "test/midnight_product/acceptance/test_make_targets.py": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+    "test/midnight_product/acceptance/test_make_wallet_metrics.py": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+    "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f"
+  },
+  "interpretationLimits": [
+    "The inner elapsed spans exclude helper argument preparation and are nested inside outer apply spans. Never add the two as exclusive time or treat either as CPU/allocation ownership. Clock and Reflect dispatch, scheduling and GC may contribute to elapsed spans.",
+    "A later measurement must select matching nonnull baseElapsedMs endpoints, validate finite monotonic deltas and the pipeline epoch, and reconcile helperCalls with successful replayBatches. Empty and progress-only outer calls do not invoke the helper. Invalid or unreconciled windows cannot support the 80% hypothesis.",
+    "Incomplete observations may describe a valid sampled window only. They cannot prove full synchronization, funding, preprod acceptance, stationary throughput, memory ownership or a performance improvement.",
+    "No actual SDK module import/execution, wallet, network, profile/private input, native stderr capture, environment dump, Nix/Dune/heavy build, service, other-worktree write, nested agent, provider fallback or push occurred. Test-created temporary mock files were cleaned by the tests."
+  ],
+  "nextGate": "Route F1 to the implementation owner for the minimal helper fix and additive paired tests, then obtain fresh author-independent review on the new pin. Root Make glue/private wrapper qualification remains separate and mandatory before any live measurement."
+}

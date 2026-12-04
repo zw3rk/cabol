@@ -1,0 +1,862 @@
+      * unit-id: CU-225-hydrozoa
+      * corpus-row: CC-0225
+      * source-repo: cardano-hydrozoa/hydrozoa
+      * source-commit: c75b9d7c06272020edd5bc61e95e7de64da0456d
+      * source-path: cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala
+      * source-sha256: ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0225-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-225-HYDROZOA.
+       AUTHOR. "W4-CU-0225-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the Hydrozoa rule-based dispute
+      * resolution spending validator (DisputeResolutionValidator,
+      * source 26-672): the L1 ballot-box state machine of the
+      * Hydrozoa layer-2 state channel. One dispute mints one
+      * linked list of ballot-box UTxOs at this script address,
+      * each carrying (headMp, disputeId) and a VoteDatum; the
+      * validator gates the four redeemer arms Vote / Tally /
+      * Resolve / Abstain (DisputeRedeemer, source 30-34). The
+      * paired RuleBasedTreasuryValidator
+      * (RuleBasedTreasuryScript.scala) is a separate script and
+      * a separate corpus subject; its treasury and regime UTxOs
+      * appear here only as reference/spent inputs the source
+      * locates by token.
+      *
+      * Wire shapes (makeIsData-style derived ToData, declaration
+      * order; Some = Constr 0 [value] | None = Constr 1 [] is
+      * the V3 Option encoding throughout):
+      *   VoteDatum = Constr 0 [key: int, link: int,
+      *             voteStatus] (VoteState.scala 53-59).
+      *   VoteStatus = AwaitingVote Constr 0 [peer: pkh] |
+      *             Voted Constr 1 [commitment: 48-byte KZG G1,
+      *             versionMinor: int] | Abstain Constr 2 []
+      *             (VoteState.scala 84-87, 97-98).
+      *   DisputeRedeemer = Vote Constr 0 [VoteRedeemer] |
+      *             Tally Constr 1 [TallyRedeemer] |
+      *             Resolve Constr 2 [] | Abstain Constr 3 []
+      *             (source 30-56); VoteRedeemer = Constr 0
+      *             [sec, headMultisig, coilMultisig]
+      *             (source 39-43); TallyRedeemer = Continuing
+      *             Constr 0 [] | Removed Constr 1 [] (source
+      *             51-53).
+      *   StandaloneEvacuationCommitmentOnchain (SEC) = Constr 0
+      *             [headId: token name, versionMajor: int,
+      *             versionMinor: int, commitment: bytes]
+      *             (VoteState.scala 112-117).
+      *   RuleBasedTreasuryDatum = Unresolved Constr 0 [headMp,
+      *             deadlineVoting: posix ms, versionMajor: int]
+      *             | Resolved Constr 1 [headMp,
+      *             evacuationActive, version] (TreasuryState
+      *             .scala 28-37).
+      *   RuleBasedRegimeDatum = Constr 0 [disputeId: token name,
+      *             headPeers, headPeersN, coilPeers, coilQuorum,
+      *             setupG2Ladder] (RegimeState.scala 21-28).
+      *
+      * Rendered policy. Shared: the spending datum must decode
+      * as VoteDatum (DatumIsMissing, source 59/161-163; a
+      * malformed shape rejects). Vote (source 166-376): the
+      * ballot-box phase ladder — AwaitingVote(p) needs p to
+      * sign (191), Voted(_, v) needs sec.versionMinor > v
+      * (192-198), Abstain needs sec.versionMinor > 0 (199-205);
+      * the one-box bound — no other spent input may carry a
+      * headMp token (178-186); the treasury reference input,
+      * required Unresolved, whose headMp and versionMajor must
+      * match the box's head and the SEC (214-252, 336-339);
+      * tx.validRange.to bounded by deadlineVoting (261-265);
+      * the regime datum's disputeId must equal the box's token
+      * name (256-257); exactly one continuing output
+      * preserving the box value, no reference script, with
+      * voteStatus Voted matching the SEC commitment and
+      * versionMinor and key/link preserved (343-376). Tally
+      * (378-548): exactly two voting inputs at the address
+      * (405-413), no other input carrying the head policy
+      * (448-456), the Unresolved treasury reference and regime
+      * identity legs (468-496), and validity start at or after
+      * deadlineVoting (498-505). Resolve (550-584): the
+      * treasury must be spent, its datum Unresolved and its
+      * headMp matching the vote input (558-584). Abstain
+      * (586-631): one-box bound, AwaitingVote-only, peer
+      * signature, one continuing output preserving the value
+      * with voteStatus Abstain and key/link preserved and no
+      * reference script.
+      *
+      * Expressibility basis (the CU-040/CU-142/CU-150 ruling):
+      * the shipped V3 ScriptContext probe CALL table
+      * (src/cps/transform.ml dispatch table at the base pin).
+      * Used here: count-tx-inputs-at-script (3616) — the
+      * address census that replaces the source's
+      * same-address/token filters; count-tx-outputs-at-script
+      * (3618); sum-input/sum-output-value-at-script (3617/3625,
+      * (policy, name)-keyed; the ADA class as empty bytes, the
+      * CU-040/CU-011 x"" idiom); value-spent-of-asset (3612,
+      * tx-wide (policy, name) total); read-input-datum-field-*,
+      * read-reference-input-datum-field-* (3629-3634) — keyed
+      * by the HOLDER script hash, reading the first input at
+      * that hash carrying an inline datum, positional field
+      * index; read-output-datum-field-* (3626-3628);
+      * data-constr-field-int/bytes (3641-3642) on the opaque
+      * redeemer binds; tx-valid-from/tx-valid-to (3614-3615) —
+      * the EFFECTIVE endpoints (transform_v3_helpers.ml
+      * 2144-2214: an open bound is shifted one millisecond
+      * inward; a non-finite bound aborts, which is the
+      * fail-closed direction of the source's Finite-bound
+      * matches at 261-265 and 498-505); FUNCTION EQUALS-BYTES
+      * (the CU-142/CU-150 spelling).
+      *
+      * Disclosed substitutions of token-keyed finds (the
+      * read-*-datum-field probes cannot scan VALUES, and the
+      * source locates the treasury/regime UTxOs by beacon
+      * tokens, source 214-227/256 and RuleBasedTreasuryScript
+      * .scala 135-160):
+      *   - The treasury reference input is the first reference
+      *     input at the treasury script address carrying an
+      *     inline datum; its Unresolved requirement is spelled
+      *     by reading deadlineVoting (field 1) through the int
+      *     unwrap — on a Resolved datum field 1 is the
+      *     evacuationActive bytes and the unwrap aborts
+      *     (fail-closed; same encoding for the Resolve input
+      *     read, source 575-579).
+      *   - The regime datum is read at the head multisig
+      *     (native script) address, where the fallback parks it
+      *     (RuleBasedRegimeUtxo.scala 18-19, 79); the source
+      *     instead trusts the headMp-minted HRWT token.
+      *   - disputeId is keyed from the regime datum and the box
+      *     is required to carry it (value-spent-of-asset >= 1),
+      *     inverting the source's extraction of the name from
+      *     the box value (onlyNonAdaAsset, source 174) — an
+      *     input-asset-name read does not exist on this
+      *     surface. Quantity-agnostic: consolidated post-tally
+      *     boxes ratchet unchanged.
+      *
+      * Instantiations (CBL-30(3)): one compiled Hydrozoa script
+      * set is deployed per head; the runtime-discovered values
+      * take the disclosed deployment placeholders, VALUE SPACES
+      * deferring initialization (the compiler rejects a VALUE
+      * literal narrower than the PIC width; the CU-084 idiom):
+      * WS-OWN-HASH (this dispute validator's own script hash,
+      * the CU-084/CU-040 continuation-census spelling),
+      * WS-HEAD-POLICY (the head minting policy id — the source
+      * reads it off the box value at runtime, source 174;
+      * unresolved, every keyed probe reads 0 and all arms
+      * reject, fail-closed), WS-TREASURY-SCRIPT (the rule-based
+      * treasury validator's script hash) and WS-HEAD-MULTISIG-
+      * SCRIPT (the head multisig native script hash, the
+      * regime UTxO holder). Fixed-width disclosures: WS-SEC-
+      * HEAD-ID PIC X(32) at the canonical token-name width and
+      * WS-OUT-COMMIT/WS-SEC-COMMIT PIC X(48) at the compressed
+      * G1 width (VoteState.scala 97-98); a longer name or a
+      * padded shorter commitment rejects (fail-closed, the
+      * CU-092/CU-203 caveat).
+      *
+      * Keyed fail-closed legs (CBL-28(b)), after the full
+      * expressible prefix, per arm:
+      *   - Vote: the SEC multisig authentication (source
+      *     267-333) — headMultisig must equal regimeDatum
+      *     .headPeers in length with every pair verified by
+      *     verifyEd25519Signature over serialiseData(sec), and
+      *     coilMultisig must verify at least coilQuorum
+      *     position-aligned Some signatures with every Some
+      *     valid — needs list-length equality, pairwise list
+      *     walks and the serialise-data builtin, none of which
+      *     the locked surface ships (CBL-25; the redeemer lists
+      *     bind opaque, the CU-088 opaque-payload convention).
+      *     Ratcheting without it would let any party forge a
+      *     commitment, so the arm closes with an unconditional
+      *     REJECT after the expressible prefix (the CU-150
+      *     arm-ending form).
+      *   - Tally: the linked-list contraction (source 430-548)
+      *     attributes key/link/voteStatus/ADA to each of the
+      *     two voting inputs — removed.key > continuing.key =
+      *     removed.link, maxVote (source 633-650), the
+      *     residualAda = max(0, removed.ADA - fee) output
+      *     floor (512-526), and the continuing output datum —
+      *     but read-input-datum-field-* reaches only the FIRST
+      *     input at a hash, so per-input attribution is
+      *     impossible; the merge leg cannot be stated and the
+      *     arm closes with an unconditional REJECT (the CU-011
+      *     RECLAIM form).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - The reference-script rejections on the continuing
+      *     outputs (source 353-355, 530-532, 621-623): no probe
+      *     reads a UTxO's reference script; the artifact is
+      *     weaker on those legs.
+      *   - The beacon VALUE scans on the treasury (single
+      *     headMp entry, 4-byte CIP-67 prefix 01349900,
+      *     quantity 1, full name == sec.headId, source
+      *     229-243/558-572): reference/spent-input value scans
+      *     do not exist; the address census plus the datum
+      *     reads carry the identity instead, and sec.headId is
+      *     still used for the beacon-must-not-be-spent census
+      *     (Vote).
+      *   - The one-box bound is spelled per NAME: co-spent
+      *     ballot boxes are excluded by the own-address census
+      *     (== 1, stronger than the source's token filter,
+      *     which would admit a foreign-head box), the treasury
+      *     (beacon name) and the regime UTxO (head multisig
+      *     address) by dedicated censuses, but a co-spent
+      *     input carrying some OTHER headMp-named token
+      *     (e.g. an evacuee payout) is missed.
+      *   - Abstain's continuing-output token preservation
+      *     (source 614-616) is unkeyable — Abstain carries no
+      *     regime reference and no SEC, so the box's token
+      *     name is unknowable; only the ADA equality is
+      *     spelled (weaker on the token leg).
+      *   - Vote's beacon name == sec.headId leg (source 242)
+      *     and the raw-bound comparisons: the effective
+      *     endpoints accept an open upper bound one
+      *     millisecond past deadlineVoting (Vote) and an open
+      *     lower bound one millisecond before it (Tally) — a
+      *     one-tick divergence against the raw scalus reads
+      *     (source 261-265, 498-505; the CU-040 caveat).
+      *   - The first-at-script datum reads accept a foreign
+      *     inline-datum UTxO parked ahead of the treasury/
+      *     regime UTxO at those addresses where the source's
+      *     token-keyed find would reject it (narrowing both
+      *     ways is impossible without value scans).
+      *   - voteDatum fields are read positionally without a
+      *     constr-tag check (read-output-datum-field-*, the
+      *     CU-142 continuation-tag gap class); VoteDatum is
+      *     single-constructor (Constr 0), and the voteStatus
+      *     sub-shapes ARE tag-checked by the EVALUATE MATCHING
+      *     arms.
+      *
+      * Net acceptance relation (CBL-28): Vote and Tally
+      * enforce their full expressible prefixes decision-
+      * for-decision and then reject unconditionally on the
+      * keyed gaps — the artifact accepts nothing where the
+      * source conditionally accepts, strictly stronger. Resolve
+      * is exact on its three legs under the disclosed
+      * substitution (stronger when several treasury UTxOs are
+      * spent, weaker under the first-at-script substitution).
+      * Abstain is exact on the phase, signature, census, ADA
+      * and datum legs, weaker on the recorded gaps above and
+      * stronger on the == 1 continuing-output census (the
+      * source's find admits extra different-valued outputs at
+      * the address). Datum-less or malformed datums and
+      * redeemer shapes reject in every arm, as in the source;
+      * non-spending purposes reject at the TAG 1 boundary
+      * (LD-C3; no SCRIPT-PURPOSE on the locked tagged LINKAGE,
+      * CBL-04). With any deployment placeholder unresolved the
+      * affected legs reject (fail-closed).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-head deployment placeholders (CBL-30(3), banner);
+      *    VALUE SPACES defers initialization to deployment.
+       01 WS-DEPLOY-PARAMETERS.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+          05 WS-HEAD-POLICY     PIC X(28) VALUE SPACES.
+          05 WS-TREASURY-SCRIPT PIC X(28) VALUE SPACES.
+          05 WS-HEAD-MULTISIG-SCRIPT
+             PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (the CU-040/CU-011 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    VoteDatum decode targets (the FC05/CU-150 bind
+      *    spelling); the voteStatus stays opaque Data for the
+      *    per-arm tag dispatch.
+       01 WS-BIND-DATUM.
+          05 WS-KEY             PIC S9(18) USAGE COMP-5.
+          05 WS-LINK            PIC S9(18) USAGE COMP-5.
+          05 WS-STATUS          USAGE DATA.
+      *    Redeemer decode targets (the CU-150 spelling). The
+      *    two multisig lists bind opaque: no list walk exists
+      *    (CBL-25; banner, Keyed fail-closed legs).
+       01 WS-BIND-REDEEMER.
+          05 WS-VOTE-REDEEMER   USAGE DATA.
+          05 WS-TALLY-REDEEMER  USAGE DATA.
+       01 WS-VOTE-REDEEMER-BINDS.
+          05 WS-SEC             USAGE DATA.
+          05 WS-HEAD-SIGS       USAGE DATA.
+          05 WS-COIL-SIGS       USAGE DATA.
+      *    SEC fields (Constr 0: headId, versionMajor,
+      *    versionMinor, commitment).
+       01 WS-SEC-FIELDS.
+          05 WS-SEC-HEAD-ID     PIC X(32).
+          05 WS-SEC-MAJOR       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEC-MINOR       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SEC-COMMIT      PIC X(48).
+      *    VoteStatus sub-shape binds.
+       01 WS-STATUS-BINDS.
+          05 WS-VOTE-PEER       PIC X(28).
+          05 WS-VOTED-COMMIT    USAGE DATA.
+          05 WS-PREV-MINOR      PIC S9(18) USAGE COMP-5.
+      *    Treasury reference/input datum reads (Unresolved =
+      *    Constr 0 [headMp, deadlineVoting, versionMajor]).
+       01 WS-TREASURY-CHECK.
+          05 WS-TREASURY-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TREASURY-HEADMP PIC X(28).
+          05 WS-TREASURY-DEADLINE
+             PIC S9(18) USAGE COMP-5.
+          05 WS-TREASURY-MAJOR  PIC S9(18) USAGE COMP-5.
+      *    Regime identity and the keyed asset censuses.
+       01 WS-IDENTITY-CHECK.
+          05 WS-DISPUTE-ID      PIC X(32).
+          05 WS-DISPUTE-QTY     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BEACON-QTY      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Effective validity endpoints (transform_v3_helpers.ml
+      *    2144-2214; non-finite bounds abort, fail-closed).
+       01 WS-TIME-CHECK.
+          05 WS-VALID-FROM      PIC S9(18) USAGE COMP-5.
+          05 WS-VALID-TO        PIC S9(18) USAGE COMP-5.
+      *    Box censuses and continuation value conservation.
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE-CHECK.
+          05 WS-TOKEN-IN        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOKEN-OUT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-IN          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-OUT         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Continuing-output datum reads (VoteDatum fields 0-2)
+      *    and the Voted sub-shape binds.
+       01 WS-OUTPUT-CHECK.
+          05 WS-OUT-STATUS      USAGE DATA.
+          05 WS-OUT-KEY         PIC S9(18) USAGE COMP-5.
+          05 WS-OUT-LINK        PIC S9(18) USAGE COMP-5.
+          05 WS-OUT-COMMIT      PIC X(48).
+          05 WS-OUT-MINOR       PIC S9(18) USAGE COMP-5.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+      *    Inputs, reference inputs and outputs are reached
+      *    through the script-hash-keyed probe CALLs (banner,
+      *    Expressibility basis); the raw lists stay FILLER —
+      *    no dynamic-count walk exists (CBL-25).
+             03 FILLER         USAGE DATA. *> inputs (probes)
+             03 FILLER         USAGE DATA. *> reference inputs (probes)
+             03 FILLER         USAGE DATA. *> outputs (probes)
+             03 FILLER         USAGE DATA. *> fee (residual-ada gap)
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+      *    Validity range: the deadline legs run through the
+      *    tx-valid-from/tx-valid-to effective-endpoint probes
+      *    (banner), not the verb.
+             03 FILLER         USAGE DATA. *> validity range (probes)
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * DisputeRedeemer = Vote Constr 0 [VoteRedeemer] |
+      * Tally Constr 1 [TallyRedeemer] | Resolve Constr 2 [] |
+      * Abstain Constr 3 [] (source 30-34); shapes are
+      * dispatched by tag below.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just VoteDatum; the payload is
+      * VoteDatum = Constr 0 [key, link, voteStatus]
+      * (VoteState.scala 53-59), bound opaque and dispatched by
+      * tag (the CU-017/CU-135 spelling, CU-150 note).
+             03 VOTE-DATUM     USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-DISPUTE-SPEND.
+      *
+      *    The ballot box must carry a decodable VoteDatum
+      *    (DatumIsMissing, source 161-163).
+           IF VOTE-DATUM IS NOT OMITTED
+               EVALUATE MATCHING VOTE-DATUM
+                   WHEN CONSTR 0 (WS-KEY, WS-LINK, WS-STATUS)
+                       EVALUATE MATCHING REDEEMER
+                           WHEN CONSTR 0 (WS-VOTE-REDEEMER)
+                               PERFORM VALIDATE-VOTE
+                           WHEN CONSTR 1 (WS-TALLY-REDEEMER)
+                               PERFORM VALIDATE-TALLY
+                           WHEN CONSTR 2 ()
+                               PERFORM VALIDATE-RESOLVE
+                           WHEN CONSTR 3 ()
+                               PERFORM VALIDATE-ABSTAIN
+                           WHEN OTHER
+                               REJECT BECAUSE
+                                  "DISPUTE REDEEMER NOT RECOGNISED"
+                       END-EVALUATE
+                   WHEN OTHER
+                       REJECT BECAUSE
+                          "VOTE DATUM NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "VOTE DATUM SHOULD BE PRESENT"
+           END-IF.
+      *
+       VALIDATE-VOTE.
+      *
+      *    DisputeRedeemer.Vote(voteRedeemer) (source 166-376).
+      *    The VoteRedeemer is Constr 0 [sec, headMultisig,
+      *    coilMultisig]; the multisig lists bind opaque (banner,
+      *    Keyed fail-closed legs).
+           EVALUATE MATCHING WS-VOTE-REDEEMER
+               WHEN CONSTR 0 (WS-SEC, WS-HEAD-SIGS, WS-COIL-SIGS)
+      *
+      *    Extract the SEC fields (VoteState.scala 112-117) the
+      *    expressible legs consume: headId (field 0),
+      *    versionMajor (1), versionMinor (2), commitment (3,
+      *    read at the continuation below).
+                   CALL "data-constr-field-bytes"
+                      USING WS-SEC 0
+                         RETURNING WS-SEC-HEAD-ID
+                   CALL "data-constr-field-int"
+                      USING WS-SEC 1
+                         RETURNING WS-SEC-MAJOR
+                   CALL "data-constr-field-int"
+                      USING WS-SEC 2
+                         RETURNING WS-SEC-MINOR
+                   PERFORM VALIDATE-VOTE-PHASE-LADDER
+                   PERFORM VALIDATE-VOTE-ONE-BOX-BOUND
+                   PERFORM VALIDATE-VOTE-TREASURY
+                   PERFORM VALIDATE-VOTE-IDENTITY
+                   PERFORM VALIDATE-VOTE-CONTINUATION
+      *
+      *    Keyed fail-closed leg (CBL-28(b), banner): the SEC
+      *    multisig authentication (source 267-333) — the head
+      *    peers' pairwise ed25519 verification over
+      *    serialiseData(sec) under a length-equality gate, and
+      *    the coil sparse quorum — is
+      *    inexpressible; ratcheting without it would authorize
+      *    forged commitments.
+                   REJECT BECAUSE
+                      "SEC MULTISIG VERIFICATION NOT EXPRESSIBLE"
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "VOTE REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-VOTE-PHASE-LADDER.
+      *
+      *    The ballot-box phase ladder (source 188-206).
+      *    Reserved phase (AwaitingVote, source 191): only the
+      *    named peer can transition this box. Open phase
+      *    (source 192-205): any multisigned SEC ratchets, but
+      *    only with strictly higher versionMinor — from Voted
+      *    over the recorded previous minor, from Abstain over
+      *    the implicit zero.
+           EVALUATE MATCHING WS-STATUS
+               WHEN CONSTR 0 (WS-VOTE-PEER)
+                   VALIDATE SIGNATURE OF WS-VOTE-PEER
+                       USING TX-INFO OF SCRIPT-CONTEXT
+               WHEN CONSTR 1 (WS-VOTED-COMMIT, WS-PREV-MINOR)
+                   IF WS-SEC-MINOR IS NOT GREATER THAN WS-PREV-MINOR
+                       REJECT BECAUSE
+                          "RATCHET MUST STRICTLY INCREASE VERSION MINOR"
+                   END-IF
+               WHEN CONSTR 2 ()
+                   IF WS-SEC-MINOR IS NOT GREATER THAN 0
+                       REJECT BECAUSE
+                          "RATCHET MUST STRICTLY INCREASE VERSION MINOR"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE "VOTE STATUS NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-VOTE-ONE-BOX-BOUND.
+      *
+      *    VoteOnlyOneVoteUtxoIsSpent (source 178-186): bound the
+      *    transaction to a single ballot box. The address
+      *    census rejects every co-spent box (banner, Recorded
+      *    gaps); the beacon and regime censuses cover the
+      *    treasury and the HRWT holder.
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH
+                 RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ONLY ONE VOTE UTXO CAN BE SPENT"
+           END-IF
+           CALL "value-spent-of-asset"
+              USING WS-HEAD-POLICY WS-SEC-HEAD-ID
+                 RETURNING WS-BEACON-QTY
+           IF WS-BEACON-QTY IS NOT EQUAL TO 0
+               REJECT BECAUSE "ONLY ONE VOTE UTXO CAN BE SPENT"
+           END-IF
+           CALL "count-tx-inputs-at-script"
+              USING WS-TREASURY-SCRIPT
+                 RETURNING WS-TREASURY-COUNT
+           IF WS-TREASURY-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "ONLY ONE VOTE UTXO CAN BE SPENT"
+           END-IF
+           CALL "count-tx-inputs-at-script"
+              USING WS-HEAD-MULTISIG-SCRIPT
+                 RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "ONLY ONE VOTE UTXO CAN BE SPENT"
+           END-IF.
+      *
+       VALIDATE-VOTE-TREASURY.
+      *
+      *    The treasury reference input (source 214-227) is the
+      *    first reference input at the treasury script carrying
+      *    an inline datum (banner substitution); its absence
+      *    aborts the read — the source's VoteOneRefInputTreasury
+      *    direction. Its datum must be Unresolved (spelled by
+      *    the int unwrap of deadlineVoting, field 1 — a
+      *    Resolved datum carries bytes there and aborts;
+      *    source 246-252) and must match the head policy
+      *    (VoteTreasuryDatumHeadMp, source 252) and the SEC's
+      *    versionMajor (VoteMajorVersionCheck, source 336-339).
+           CALL "read-reference-input-datum-field-bytes"
+              USING WS-TREASURY-SCRIPT 0
+                 RETURNING WS-TREASURY-HEADMP
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-TREASURY-HEADMP, WS-HEAD-POLICY)
+               REJECT BECAUSE
+                  "TREASURY DATUM HEAD POLICY MISMATCH"
+           END-IF
+           CALL "read-reference-input-datum-field-int"
+              USING WS-TREASURY-SCRIPT 1
+                 RETURNING WS-TREASURY-DEADLINE
+           CALL "read-reference-input-datum-field-int"
+              USING WS-TREASURY-SCRIPT 2
+                 RETURNING WS-TREASURY-MAJOR
+           IF WS-TREASURY-MAJOR IS NOT EQUAL TO WS-SEC-MAJOR
+               REJECT BECAUSE
+                  "VERSION MAJOR MUST MATCH THE TREASURY"
+           END-IF
+      *
+      *    VoteTimeValidityCheck (source 261-265): the validity
+      *    upper bound must not exceed deadlineVoting. The
+      *    effective endpoint shifts an open bound one
+      *    millisecond inward (banner); a non-finite bound
+      *    aborts, the source's non-Finite fail direction.
+           CALL "tx-valid-to"
+              RETURNING WS-VALID-TO
+           IF WS-VALID-TO IS GREATER THAN WS-TREASURY-DEADLINE
+               REJECT BECAUSE
+                  "VALIDITY END MUST NOT EXCEED VOTING DEADLINE"
+           END-IF.
+      *
+       VALIDATE-VOTE-IDENTITY.
+      *
+      *    VoteRegimeDatumDisputeId (source 256-257), keyed from
+      *    the regime datum (banner substitution): the box must
+      *    carry the regime dispute token; quantity-agnostic.
+           CALL "read-reference-input-datum-field-bytes"
+              USING WS-HEAD-MULTISIG-SCRIPT 0
+                 RETURNING WS-DISPUTE-ID
+           CALL "value-spent-of-asset"
+              USING WS-HEAD-POLICY WS-DISPUTE-ID
+                 RETURNING WS-DISPUTE-QTY
+           IF WS-DISPUTE-QTY IS LESS THAN 1
+               REJECT BECAUSE
+                  "BALLOT BOX MUST CARRY THE REGIME DISPUTE TOKEN"
+           END-IF.
+      *
+       VALIDATE-VOTE-CONTINUATION.
+      *
+      *    VoteVoteOutputExists (source 343-349): exactly one
+      *    continuing output at the script (== 1 is stronger
+      *    than the source's equal-value find — banner). The
+      *    box value (token + ADA) is preserved
+      *    (source 343, the (policy, disputeId) sums keyed from
+      *    the regime read; the ADA class as empty bytes).
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH
+                 RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "EXACTLY ONE CONTINUING VOTE OUTPUT"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-HEAD-POLICY WS-DISPUTE-ID
+                 RETURNING WS-TOKEN-IN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-HEAD-POLICY WS-DISPUTE-ID
+                 RETURNING WS-TOKEN-OUT
+           IF WS-TOKEN-IN IS NOT EQUAL TO WS-TOKEN-OUT
+               REJECT BECAUSE
+                  "CONTINUING OUTPUT MUST PRESERVE THE VOTE VALUE"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-ADA-IN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-ADA-OUT
+           IF WS-ADA-IN IS NOT EQUAL TO WS-ADA-OUT
+               REJECT BECAUSE
+                  "CONTINUING OUTPUT MUST PRESERVE THE VOTE VALUE"
+           END-IF
+      *
+      *    VoteOutputDatumCheck (source 359-372): the continuing
+      *    voteStatus must be Voted matching the SEC on
+      *    commitment and versionMinor.
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2
+                 RETURNING WS-OUT-STATUS
+           EVALUATE MATCHING WS-OUT-STATUS
+               WHEN CONSTR 1 (WS-OUT-COMMIT, WS-OUT-MINOR)
+                   IF WS-OUT-MINOR IS NOT EQUAL TO WS-SEC-MINOR
+                       REJECT BECAUSE
+                          "CONTINUING VOTE MUST MATCH THE SEC"
+                   END-IF
+                   CALL "data-constr-field-bytes"
+                      USING WS-SEC 3
+                         RETURNING WS-SEC-COMMIT
+                   IF NOT FUNCTION EQUALS-BYTES(
+                          WS-OUT-COMMIT, WS-SEC-COMMIT)
+                       REJECT BECAUSE
+                          "CONTINUING VOTE MUST MATCH THE SEC"
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "CONTINUING VOTE MUST MATCH THE SEC"
+           END-EVALUATE
+      *
+      *    VoteOutputDatumAdditionalChecks (source 375-376):
+      *    key and link are preserved.
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0
+                 RETURNING WS-OUT-KEY
+           IF WS-OUT-KEY IS NOT EQUAL TO WS-KEY
+               REJECT BECAUSE
+                  "OUTPUT KEY AND LINK MUST MATCH THE INPUT"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 1
+                 RETURNING WS-OUT-LINK
+           IF WS-OUT-LINK IS NOT EQUAL TO WS-LINK
+               REJECT BECAUSE
+                  "OUTPUT KEY AND LINK MUST MATCH THE INPUT"
+           END-IF.
+      *
+       VALIDATE-TALLY.
+      *
+      *    DisputeRedeemer.Tally(tallyRedeemer) (source 378-548).
+      *    TallyRedeemer = Continuing Constr 0 [] | Removed
+      *    Constr 1 [] (source 51-53) selects which of the two
+      *    voting inputs survives; the role distinction matters
+      *    only for the per-input contraction legs, which are
+      *    the keyed gap (banner), so both roles run the same
+      *    expressible prefix.
+           EVALUATE MATCHING WS-TALLY-REDEEMER
+               WHEN CONSTR 0 ()
+                   PERFORM VALIDATE-TALLY-CHECKS
+               WHEN CONSTR 1 ()
+                   PERFORM VALIDATE-TALLY-CHECKS
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "TALLY REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-TALLY-CHECKS.
+      *
+      *    TwoVotingInputsExpected (source 405-413): exactly two
+      *    inputs at the ballot-box address (the source filters
+      *    on the same address too).
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH
+                 RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 2
+               REJECT BECAUSE "EXACTLY TWO VOTING INPUTS EXPECTED"
+           END-IF
+      *
+      *    NoOtherInputs (source 448-456), the addressable
+      *    subset: the treasury must not be co-spent (banner,
+      *    Recorded gaps for other headMp names).
+           CALL "count-tx-inputs-at-script"
+              USING WS-TREASURY-SCRIPT
+                 RETURNING WS-TREASURY-COUNT
+           IF WS-TREASURY-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "NO OTHER HEAD INPUT MAY BE SPENT"
+           END-IF
+      *
+      *    The Unresolved treasury reference (source 468-490)
+      *    and its headMp leg (source 492), via the shared
+      *    substitution; then the regime identity (source
+      *    493-496) and the deadline (TallyValidityStartRequired
+      *    / TallyOnlyAfterVotingDeadline, source 498-505 —
+      *    validity start at or after deadlineVoting; non-finite
+      *    lower bounds abort).
+           CALL "read-reference-input-datum-field-bytes"
+              USING WS-TREASURY-SCRIPT 0
+                 RETURNING WS-TREASURY-HEADMP
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-TREASURY-HEADMP, WS-HEAD-POLICY)
+               REJECT BECAUSE
+                  "TREASURY DATUM MUST MATCH VOTING HEAD POLICY"
+           END-IF
+           CALL "read-reference-input-datum-field-int"
+              USING WS-TREASURY-SCRIPT 1
+                 RETURNING WS-TREASURY-DEADLINE
+           CALL "read-reference-input-datum-field-bytes"
+              USING WS-HEAD-MULTISIG-SCRIPT 0
+                 RETURNING WS-DISPUTE-ID
+           CALL "value-spent-of-asset"
+              USING WS-HEAD-POLICY WS-DISPUTE-ID
+                 RETURNING WS-DISPUTE-QTY
+           IF WS-DISPUTE-QTY IS LESS THAN 1
+               REJECT BECAUSE
+                  "VOTING INPUTS MUST MATCH REGIME DISPUTE"
+           END-IF
+           CALL "tx-valid-from"
+              RETURNING WS-VALID-FROM
+           IF WS-TREASURY-DEADLINE IS GREATER THAN WS-VALID-FROM
+               REJECT BECAUSE
+                  "TALLY MAY ONLY FIRE AFTER THE VOTING DEADLINE"
+           END-IF
+      *
+      *    Keyed fail-closed leg (CBL-28(b), banner): the
+      *    linked-list contraction — per-input key/link
+      *    ordering, maxVote, the residual-ADA floor and the
+      *    continuing output datum — attributes fields to each
+      *    of the two inputs; only the first input at a hash is
+      *    readable, so the merge leg cannot be stated.
+           REJECT BECAUSE
+              "TALLY CONTRACTION NOT EXPRESSIBLE".
+      *
+       VALIDATE-RESOLVE.
+      *
+      *    DisputeRedeemer.Resolve (source 550-584). The
+      *    treasury holding the head beacon must be SPENT
+      *    (ResolveTreasurySpent, source 558-572; the address
+      *    census == 1 is the disclosed substitute for the
+      *    beacon-value find). Its datum must be Unresolved
+      *    (ResolveDatumIsUnresolved, source 575-579 — spelled
+      *    by the int unwrap of field 1) and its headMp must
+      *    match the vote input's (ResolveTreasuryVoteMatch,
+      *    source 584). Fully expressible.
+           CALL "count-tx-inputs-at-script"
+              USING WS-TREASURY-SCRIPT
+                 RETURNING WS-TREASURY-COUNT
+           IF WS-TREASURY-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "TREASURY HOLDING THE HEAD BEACON MUST BE SPENT"
+           END-IF
+           CALL "read-input-datum-field-int"
+              USING WS-TREASURY-SCRIPT 1
+                 RETURNING WS-TREASURY-DEADLINE
+           CALL "read-input-datum-field-bytes"
+              USING WS-TREASURY-SCRIPT 0
+                 RETURNING WS-TREASURY-HEADMP
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-TREASURY-HEADMP, WS-HEAD-POLICY)
+               REJECT BECAUSE
+                  "TREASURY DATUM MUST MATCH VOTE HEAD POLICY"
+           END-IF.
+      *
+       VALIDATE-ABSTAIN.
+      *
+      *    DisputeRedeemer.Abstain (source 586-631).
+      *    1. AbstainOnlyOneVoteUtxoIsSpent (source 591-601):
+      *       the addressable one-box bound (banner, Recorded
+      *       gaps).
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH
+                 RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ONLY ONE VOTE UTXO CAN BE SPENT"
+           END-IF
+           CALL "count-tx-inputs-at-script"
+              USING WS-TREASURY-SCRIPT
+                 RETURNING WS-TREASURY-COUNT
+           IF WS-TREASURY-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "ONLY ONE VOTE UTXO CAN BE SPENT"
+           END-IF
+           CALL "count-tx-inputs-at-script"
+              USING WS-HEAD-MULTISIG-SCRIPT
+                 RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "ONLY ONE VOTE UTXO CAN BE SPENT"
+           END-IF
+      *
+      *    2./3. AbstainOnlyFromAwaitingVote + the peer whose
+      *    UTxO this is must sign (source 604-610).
+           EVALUATE MATCHING WS-STATUS
+               WHEN CONSTR 0 (WS-VOTE-PEER)
+                   VALIDATE SIGNATURE OF WS-VOTE-PEER
+                       USING TX-INFO OF SCRIPT-CONTEXT
+                   PERFORM VALIDATE-ABSTAIN-CONTINUATION
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "ABSTAIN IS ONLY VALID FROM AWAITING VOTE"
+           END-EVALUATE.
+      *
+       VALIDATE-ABSTAIN-CONTINUATION.
+      *
+      *    4. AbstainVoteOutputExists (source 614-617): one
+      *    continuing output preserving the value at the
+      *    address. == 1 is stronger than the source's
+      *    equal-value find (banner); the ADA equality is
+      *    spelled, the box-token leg is the recorded gap (no
+      *    regime reference and no SEC to key the name from).
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH
+                 RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "CONTINUING VOTE OUTPUT NOT FOUND"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-ADA-IN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-ADA-OUT
+           IF WS-ADA-IN IS NOT EQUAL TO WS-ADA-OUT
+               REJECT BECAUSE
+                  "CONTINUING OUTPUT MUST PRESERVE THE VOTE VALUE"
+           END-IF
+      *
+      *    AbstainOutputDatumCheck (source 626-629): the
+      *    continuing voteStatus must be Abstain (Constr 2).
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 2
+                 RETURNING WS-OUT-STATUS
+           EVALUATE MATCHING WS-OUT-STATUS
+               WHEN CONSTR 2 ()
+                   PERFORM VALIDATE-ABSTAIN-DATUM
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "ABSTAIN OUTPUT MUST CARRY THE ABSTAIN STATUS"
+           END-EVALUATE.
+      *
+       VALIDATE-ABSTAIN-DATUM.
+      *
+      *    AbstainOutputDatumAdditionalChecks (source 630-631):
+      *    key and link preserved.
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0
+                 RETURNING WS-OUT-KEY
+           IF WS-OUT-KEY IS NOT EQUAL TO WS-KEY
+               REJECT BECAUSE
+                  "OUTPUT KEY AND LINK MUST MATCH THE INPUT"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 1
+                 RETURNING WS-OUT-LINK
+           IF WS-OUT-LINK IS NOT EQUAL TO WS-LINK
+               REJECT BECAUSE
+                  "OUTPUT KEY AND LINK MUST MATCH THE INPUT"
+           END-IF.
+      *
+       END CONTRACT CU-225-HYDROZOA.

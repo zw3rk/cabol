@@ -1,0 +1,41 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-022.json
+unit: CU-022-cardano-foundation-template-htlc-scalus  corpus-row: CC-0022
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/fullstack/scalus/HtlcValidator.scala", "note": "fetched at pinned commit 2026-11-24; spend(): Timeout arm 56-60, Reveal arm 61-65", "fetched_blob_sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateHtlcScalus
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x55 (post-opt x32, pre-opt x23); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-timeout-at-bound                    expect=accept default=accept o1=accept OK
+  why: source accepts: 1000<=from(1000), committer sig (HtlcValidator.scala:56-60)
+row reject-timeout-early                       expect=reject default=reject o1=reject OK
+  why: source rejects: from(999)<1000 InvalidCommitterTimePoint
+row reject-timeout-nosig                       expect=reject default=reject o1=reject OK
+  why: source rejects: UnsignedCommitterTransaction
+row reject-reveal-late                         expect=reject default=reject o1=reject OK
+  why: source rejects: validTo(1001)>1000 InvalidReceiverTimePoint; unit EndsBefore rejects
+row reject-reveal-nosig                        expect=reject default=reject o1=reject OK
+  why: source rejects: UnsignedReceiverTransaction (fence ok)
+row reject-reveal-badhash                      expect=reject default=reject o1=reject OK
+  why: source rejects: InvalidReceiverPreimage; unit Sha256Of rejects (fence ok)
+row reject-reveal-unbounded                    expect=reject default=reject o1=reject OK
+  why: source rejects: finiteOrFail ValidRangeMustBeBound; unit infinite-upper fails closed
+row reject-minting-purpose                     expect=reject default=reject o1=reject OK
+  why: source rejects: MustBeSpending; unit Spending cast fails
+row reject-bad-redeemer-tag                    expect=reject default=reject o1=reject OK
+  why: source rejects: Action decode fails on Constr 5; unit case matches no arm
+rows_tested=9 accepts_matched=1 rejects_matched=8
+
+RESULT: CLAIM-VERIFIED PARTIAL

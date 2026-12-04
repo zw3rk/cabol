@@ -1,0 +1,27 @@
+% FC06 refund — locked module (FAM-1 rewrite of the Mercury typed source).
+% The seller key is enrolled (frozen c32.credential:seller); refund accepts
+% iff the seller signed and the validity lower bound clears the 2000
+% deadline, as in the original. No datum or hashlock check.
+:- module(fc06_htlc_refund, [refund/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(refund/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(seller/1).
+:- argument(seller/1, 1, payment_key_hash, out).
+:- determinism(seller/1, semidet).
+
+seller(pkh('a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6')).
+
+refund(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum)
+    )
+) :-
+    seller(Key),
+    tx_signer(TxInfo, Key),
+    tx_validity_start(TxInfo, From),
+    From >= 2000.

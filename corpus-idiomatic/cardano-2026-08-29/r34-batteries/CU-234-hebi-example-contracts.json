@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-234-hebi-example-contracts/CU-234-hebi-example-contracts.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0234",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "b79de4ddf0a1498191be009d483f330aea659e23",
+  "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac",
+  "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-234-hebi-example-contracts.prefail.karda",
+  "path": "examples/smart_contracts/marketplace.py",
+  "repo": "OpShin/hebi",
+  "sha256": "ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe"
+ },
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .MarketplaceSalePaysVendor.",
+ "rows": [],
+ "unit": "CU-234-hebi-example-contracts"
+}

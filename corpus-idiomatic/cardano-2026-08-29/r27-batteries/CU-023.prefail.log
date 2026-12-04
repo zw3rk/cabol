@@ -1,0 +1,47 @@
+battery: /tmp/CU-023.prefail.json
+unit: CU-023-cardano-foundation-template-lottery-aike  corpus-row: CC-0023
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "lottery/onchain/aiken/validators/lottery.ak", "note": "spend Reveal1/Reveal2/Timeout1/Timeout2/Settle (lottery.ak:81-144); commits are blake2b_256 hashes"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateLottery
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-023.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x34 (post-opt x31, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 16 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-reveal1-valid                       expect=accept default=accept o1=accept OK
+  why: source accepts: P1-signed first reveal, hash matches commit1, state continues (lottery.ak:81-84)
+row reject-reveal1-nohash                      expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: P1-signed reveal with no preimage; source rejects (blake2b check, lottery.ak:82); artifact constr-0 sig-only arm accepts
+  default exit=0 tail: ({cpu: 8007290 | mem: 38563})
+  o1 exit=0 tail: ({cpu: 40348600 | mem: 161144})
+row reject-settle-unrevealed-noburn            expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: both-signed Settle with nothing revealed and no burn; source rejects (both_revealed, winner sig, consumed, burn, lottery.ak:124-142); artifact accepts
+  default exit=0 tail: ({cpu: 12792240 | mem: 59195})
+  o1 exit=0 tail: ({cpu: 53554370 | mem: 219525})
+row reject-timeout1-noburn-nopot               expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: P2-signed Timeout1 with no burn and no pot routing; source rejects (consumed, only_minted_token burn, lottery.ak:97-105); artifact accepts
+  default exit=0 tail: ({cpu: 10631007 | mem: 50459})
+  o1 exit=0 tail: ({cpu: 56235053 | mem: 224961})
+row reject-reveal2-grind                       expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: P2 reveal before P1 revealed (grinding); source rejects (n1 != "" ordering, lottery.ak:90); artifact accepts
+  default exit=0 tail: ({cpu: 8155623 | mem: 39164})
+  o1 exit=0 tail: ({cpu: 40732982 | mem: 162746})
+row reject-timeout2-early                      expect=reject default=reject o1=reject OK
+  why: source rejects: Timeout2 needs strictly after end_reveal+delta (lottery.ak:111); artifact rejects: StartsAfter fails (lower 500 <= 800)
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-reveal1-nohash mismatch (default=accept o1=accept)
+  - row reject-settle-unrevealed-noburn mismatch (default=accept o1=accept)
+  - row reject-timeout1-noburn-nopot mismatch (default=accept o1=accept)
+  - row reject-reveal2-grind mismatch (default=accept o1=accept)

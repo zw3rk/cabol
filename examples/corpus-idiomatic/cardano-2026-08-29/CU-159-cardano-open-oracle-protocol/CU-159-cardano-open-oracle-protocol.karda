@@ -1,0 +1,155 @@
+/ unit-id: CU-159-cardano-open-oracle-protocol
+/ corpus-row: CC-0159
+/ source-repo: mlabs-haskell/cardano-open-oracle-protocol
+/ source-commit: 5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf
+/ source-path: coop-plutus/src/Coop/Plutus.hs
+/ source-sha256: 48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0159-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the burn sinkhole needs own-input, value and mint views with no locked form, so the pre-gap form rejected every source-shaped input including the six singleton-burn spends the source accepts (value-proven: r34 battery CU-159-cardano-open-oracle-protocol.prefail, 13 original-shaped rows, CLAIM-NOT-VERIFIED, default and -O1; r38 rebuild). The leg cannot be restored on the locked surface (no input/value/mint traversal), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-159-cardano-open-oracle-protocol.prefail (gap proof vs
+/ the pre-gap form) and CU-159-cardano-open-oracle-protocol.json (refusal, CLAIM-VERIFIED).
+
+/ Cardano Open Oracle Protocol (mlabs-haskell COOP, coop-plutus
+/ src/Coop/Plutus.hs), translated onto the locked Karda surface. The
+/ file ships six on-chain endpoints in two trust layers. Oracle core:
+/ the @FsV spending validator (:39-43) that holds $FS fact-statement
+/ tokens, and the $FS minting policy mkFsMp (:46-53) whose fsMpBurn
+/ (:66-97) validates each spent $FS input against its FsDatum
+/ (submitter signature :82, gcAfter time :85) and forces the burn
+/ (:96), and whose fsMpMint (:105-139) authenticates $FS outputs
+/ against spent $AUTH inputs proven by $CERT reference inputs
+/ (validateAuthInputs :233-263, parseInputWithAuth :270-309,
+/ parseCertReferences :311-331, parseRefWithCert :339-368,
+/ fsMintParseOutputWithFs :148-206, phashInput blake2b_256 :212-220).
+/ Certificate layer: the @CertV spending validator (:396-400), the
+/ $CERT policy mkCertMp (:403-410) with certMpBurn (:423-470) and
+/ certMpMint (:482-504), the $AUTH policy mkAuthMp (:507-514) with
+/ authMpMint (:522-536) and authMpBurn (:542-555), and the $AA
+/ authority accumulator pmustSpendAtLeastAa (:562-592). Plus the
+/ example consumer validator (:608-682) that authenticates a
+/ referenced fact statement.
+
+/ Subject selection (KRD-18): the row's six endpoints share one
+/ exported entry here, and the single entry is the spending half of
+/ @FsV -- the oracle UTxO holder the protocol exists to protect
+/ (FsMpParams carries fmp'fsVAddress, Types.hs:81; category Oracle).
+/ Dropped alternatives, disclosed not silenced: @CertV (:396-400) is
+/ a spending validator with the byte-identical authored body
+/ (pmustBurnOwnSingletonValue, :399) and carries no additional
+/ expressible rule; exampleConsumer (:608-610) ignores its datum and
+/ redeemer arguments outright, so exporting it would need the
+/ datum-less spending shape this surface does not attest (KRD-15(3))
+/ and a locked home for its trustedCs parameter (KRD-19(3)), while
+/ its authored core -- the reference-inputs view, reference-datum
+/ decode, and fact-statement map lookups (:612-678) -- is outside the
+/ sanctioned TxInfo views anyway (KRD-15(5)/(6)). The three minting
+/ policies (mkFsMp/mkCertMp/mkAuthMp) have no locked combinator at
+/ all (KRD-15(2)): no entry is stated for them (the CU-084/CU-142/
+/ CU-201 no-export posture); their records live in this header, and
+/ their spend-side counterparts are covered through the @FsV/@CertV
+/ spending record.
+
+/ Mapping: the spending purpose, the raw ScriptContext decode, the
+/ required-Just datum handling, and the Boolean-to-Unit conversion
+/ are boundary work the spendingValidator combinator owns (purpose
+/ stated at the call site). fsV's authored body is exactly one
+/ obligation -- pmustBurnOwnSingletonValue (:42, Aux.hs:419-453): the
+/ spent own input must carry a single non-ADA asset class and single
+/ token, and its quantity must equal the negated mint under the same
+/ asset class (Aux.hs:447) -- the sinkhole that makes oracle UTxOs
+/ consumable only by burning them. Enforcing it needs the own-input
+/ resolution, the value-to-token-map traversal, the tx mint view,
+/ and the own-script-purpose currency symbol, none of which is a
+/ sanctioned locked-surface view (KRD-15(5)/(6)); the source itself
+/ documents the theft class the check refuses (Aux.hs:409-417).
+
+/ Spellable but not enforced, recorded not silenced: fsMpBurn's
+/ submitter-signature gate (membership over the complete checked
+/ signatory list, :82) and its gcAfter time gate (:85) are
+/ individually spellable, but they belong to the $FS minting policy
+/ (fsV delegates spending validation to it, :64 NOTE), not to the
+/ spending validator translated here; asserting them in fsLogic
+/ would state a rule the source's fsV does not carry, and without
+/ the burn core they would admit source-rejected spends (a signature-
+/ valid, time-open spend that keeps the $FS token alive instead of
+/ burning it, refused by the source at Aux.hs:447-449). The gcAfter
+/ helper's reading is pinned for the record (KRD-16, the source
+/ helper decides): pmustValidateAfter (Aux.hs:258-268) contains the
+/ whole validity range in [gcAfter, +inf) built with an OPEN lower
+/ bound (plowerBound's closed flag False, Aux.hs:290), so every
+/ finite arm reduces to the effective lower bound strictly after the
+/ datum time -- tx[`validity;`from] > datum`gcAfter over the
+/ documented effective view (closed t -> t, open t -> t+1 ms,
+/ KRD-09); a NegInf transaction bound fails the containment exactly
+/ as the effective view rejects non-finite bounds. The datum's own
+/ gcAfter is an Extended POSIXTime (Types.hs:51) whose non-finite
+/ arms have no locked spelling (below).
+
+/ Posture (KRD-17(b)): fail closed. The policy body admits nothing:
+/ dropping the burn gate would let any transaction consume an oracle
+/ UTxO and keep the $FS token alive -- the exact class fsV's
+/ sinkhole refuses -- so no expressible sub-guard is enforced and
+/ the body returns the constant 0b.
+
+/ Net acceptance relation against the source: strictly stronger --
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts (the source's fsV admits only burn-verified sinkhole
+/ spends, :41-43) and nothing it rejects.
+
+/ Datum module: FsDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1; named for
+/ the source's own FsDatum, Types.hs:44-55) declares FsDatum as
+/ constrType tag 0 with the fields in source order: fd'fs (the raw
+/ fact-statement Data payload, Types.hs:49), fd'fsId (a byte string,
+/ :50), fd'gcAfter (POSIXTime, :51 -- owning the source's
+/ PExtended PPOSIXTime sum whose NegInf/PosInf arms are
+/ unrepresentable here), fd'submitter (PlutusV3.PubKeyHash, :52, the
+/ attested spelling). Only PubKeyHash and POSIXTime are attested
+/ constrType field types on the locked contract (the CU-023/CU-142
+/ convention): the module record owns the Data, byte-string, and
+/ Extended spellings, and the policy reads no datum field (its only
+/ consuming gates are fail-closed), so no unattested spelling enters
+/ artifact code. A spend here additionally requires the declared
+/ constructor-wrapped FsDatum where the source's fsV ignores its
+/ datum entirely -- a recorded deviation forced by the locked
+/ combinator's always-required-Just datum boundary (KRD-15(3));
+/ it can only narrow acceptance, and the body admits nothing anyway.
+/ The sibling datum and parameter types -- PCertDatum
+/ (Types.hs:112-122), PFsMpParams (:75-87), PAuthParams (:94-104),
+/ PAuthMpParams (:131-142), PCertMpParams (:160-172), and the three
+/ Burn/Mint policy redeemers (:64-73, :149-158, :179-187) -- have no
+/ locked home: parameters and redeemers stay at the raw boundary.
+
+imports:`PlutusV3`FsDatumV1;
+
+/ Pure business logic receives checked TxInfo and FsDatum values.
+/ fsV's authored obligation -- the spent own $FS singleton is
+/ entirely burned (Aux.hs:419-453) -- has no sanctioned view on this
+/ surface, and the minting policy's signature/time gates are not
+/ fsV's rules (Plutus.hs:64), so the body admits nothing.
+fsLogic:{[tx;datum]
+  require["the singleton burn quantity equals the negated mint (recorded gap: no mint/value views)";
+    SingletonBurnQuantityMatchesMint[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's datum-ignoring FsV shell becomes a
+/ required-Just FsDatum decode at the boundary (recorded above).
+compiledValidator:PlutusV3.spendingValidator[
+  FsDatumV1.FsDatum;
+  fsLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

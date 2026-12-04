@@ -1,0 +1,576 @@
+      * unit-id: CU-145-plutus-apps-use-case-multisig-state-mach
+      * corpus-row: CC-0145
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs
+      * source-sha256: 880bd40f879da21d39881f5ff9152ff61f2f462a7ed75d74673b54a9e6c76b85
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0145-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-145-MULTISIG-STATE-MACHINE.
+       AUTHOR. "W4-CU-0145-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the plutus-apps multisig state
+      * machine (MultiSigStateMachine.hs): an n-out-of-m multisig
+      * written as a state machine, "a proposal system that allows
+      * participants to propose payments and attach their
+      * signatures to proposals over a period of time, using
+      * separate transactions. All contract state is kept on the
+      * chain so there is no need for off-chain communication"
+      * (62-68). The on-chain subject is the state-machine
+      * validator (mkValidator 248-250 = the framework's
+      * SM.mkValidator over the machine, machine 242-246, built
+      * with NO thread token: mkStateMachine Nothing, 244). The
+      * spent input's value is the machine's state value
+      * (plutus-contract StateMachine/OnChain.hs 118, 122-126;
+      * with smThreadToken = Nothing the thread-token check is
+      * the always-true pass-through, ThreadToken.hs 99), the
+      * datum is the MSState and the redeemer the Input
+      * (ValidatorTypes instance, OnChain.hs 98-100). The
+      * framework's smCheck hook is the always-true default
+      * (mkStateMachine, OnChain.hs 94), so the module's
+      * proposalExpired (167-171), valuePreserved (181-186) and
+      * valuePaid (188-192) helpers are NOT in the on-chain path
+      * (absent from the export list 20-30 and unused by
+      * transition 194-238) and yield no policy legs. The schema,
+      * client and contract endpoints (propose-payment /
+      * add-signature / cancel-payment / pay / lock; 144-149,
+      * 262-275) are wallet drivers with no on-chain form;
+      * dropped per the campaign's on-chain subject rule.
+      *
+      * Datums and redeemers (unstableMakeIsData declaration
+      * order, 277-283). Payment (71-78):
+      *   Constr 0 [amount Value, recipient Address, deadline
+      *   POSIXTime]
+      * Spending datum payload = MSState (95-103):
+      *   Constr 0 Holding []
+      *   Constr 1 CollectingSignatures [payment Payment,
+      *                collected pkh list]
+      *   Constr 2 Finished []
+      * Redeemer = Input (114-129):
+      *   Constr 0 ProposePayment [payment Payment]
+      *   Constr 1 AddSignature  [pkh]
+      *   Constr 2 Cancel []
+      *   Constr 3 Pay []
+      * Addresses are full nested records (Constr 0 [credential,
+      * Maybe staking]; PubKeyCredential = Constr 0 [pkh],
+      * ScriptCredential = Constr 1 [sh]), bound opaque (no
+      * address-typed field exists, CBL-25; the CU-135/CU-142
+      * opaque-Address note).
+      *
+      * Machine policy (transition 194-238). The Params parameter
+      * (signatories, requiredSigs; 87-92) gates the guards; only
+      * four (state, input) pairs step the machine, every other
+      * pair is Nothing (238) and rejects (OnChain.hs S6, 140):
+      *   (Holding, ProposePayment pmt) when isValidProposal
+      *     currentValue pmt (161-165: amount leq currentValue)
+      *     (197-204): continuation CollectingSignatures pmt []
+      *     with the value unchanged.
+      *   (CollectingSignatures pmt pks, AddSignature pk) when
+      *     isSignatory pk params (151-154) and not
+      *     containsPk pk pks (156-159) (205-213): constraint
+      *     mustBeSignedBy pk (207); continuation
+      *     CollectingSignatures pmt (pk:pks), value unchanged.
+      *   (CollectingSignatures payment _, Cancel) (214-221):
+      *     constraint mustValidateInTimeRange (from
+      *     (paymentDeadline payment)) (215); continuation
+      *     Holding, value unchanged. No guard.
+      *   (CollectingSignatures payment _, Pay) when
+      *     proposalAccepted params collected (173-179: length
+      *     (filter (`containsPk` collected) signatories) >=
+      *     requiredSigs) (222-237): constraints
+      *     mustValidateInTimeRange (lessThan (paymentDeadline -
+      *     1)) (225) and mustPayToAddress paymentRecipient
+      *     paymentAmount (228); newValue = currentValue -
+      *     paymentAmount (229); the next state is Finished when
+      *     the ada-only projection of newValue is zero
+      *     (232-234, Ada.fromValue/toValue), else Holding.
+      * Framework tails (OnChain.hs mkValidator 114-141): S3 a
+      * final state's whole value must be zero (129-130), S5 a
+      * non-final continuation output at the script restating
+      * the new state as its inline datum and locking at least
+      * the new value (132-139), and S4/L-checks over the user
+      * constraints (131 with V2.hs 45-51).
+      *
+      * Constraint semantics (plutus-tx-constraints
+      * OnChain/V2.hs at the pin). L3 MustValidateInTimeRange is
+      * containment: toPlutusInterval interval `contains`
+      * txInfoValidRange (82-84; Interval.hs contains 399-404,
+      * the second interval entirely contains the first).
+      * ValidityInterval.from d is the closed-low [d,+inf]
+      * half-open form and lessThan u the open-high [-inf,u)
+      * form (ValidityInterval.hs 72-82), lowered to a closed
+      * Finite lower / open Finite upper (98-106, 108-110).
+      * Hence: the Cancel fence is "the validity range's
+      * effective lower bound is at or after d" - the locked
+      * inclusive IS AT OR AFTER spelling (CU-138 refund-fence
+      * precedent); the Pay fence is "the effective upper bound
+      * is before d - 1" - MOVE/SUBTRACT into the operand and
+      * the IS BEFORE spelling (CU-008 idiom). Both verbs read
+      * only the bound they check and honor its closure boolean,
+      * so the moods align with the containment exactly;
+      * an infinite bound on the read side errors the verb
+      * (reject) where the source's containment also rejects
+      * (the CU-089 forced-tightening note). L4 MustBeSignedBy
+      * is txSignedBy (85-87): the locked VALIDATE SIGNATURE
+      * verb, WS operand supported (the transform lifts a
+      * non-linkage operand with PBData). La MustPayToAddress is
+      * valuePaidTo >= amount plus an inline-datum restatement
+      * check over the outputs (109-125, with the own-output L1
+      * form at 63-74 used by S5).
+      *
+      * Deployment placeholders (CBL-30(3); CU-138 convention).
+      * Params (87-92) is makeLift'd (281) - a compile-time
+      * validator parameter with no per-instance construct on
+      * this surface, and relocating it into the datum would
+      * change every state's encoding (the datum IS the machine
+      * state), so the signatory table moves to WORKING-STORAGE
+      * deployment constants: WS-SIGNATORY, capacity 5 (FC03's
+      * canonical bound; the source admits any m - a disclosed
+      * deployment-scope narrowing; WS-SIGNATORY-COUNT above 5
+      * is a deployment error, rejected fail-closed), and
+      * WS-SIGNATORY-COUNT, the deployed slot count (0 as
+      * shipped makes the signer scan vacuous and every
+      * count-guarded leg reject). Params.mspRequiredSigs (90-91)
+      * has no declared placeholder: its only consumer,
+      * proposalAccepted (173-179), is the recorded list-scan
+      * gap below, and a placeholder needs a consumer (CU-138's
+      * no-consumer law). WS-OWN-HASH is this validator's own
+      * script hash: a spending validator has no self-hash
+      * binding, so the CU-084/CU-040 disclosed-placeholder
+      * spelling (VALUE SPACES defers initialization because the
+      * compiler rejects a VALUE literal narrower than the PIC
+      * width) defers to deployment; if unresolved, the censuses
+      * read 0 and every arm rejects.
+      *
+      * Keyed fail-closed legs (CBL-28(b)), each after the arm's
+      * full expressible prefix:
+      *   - Runtime-Value decomposition: paymentAmount is a
+      *     Value borne by the redeemer (ProposePayment) or the
+      *     datum (the state's Payment), and no probe
+      *     decomposes a runtime Value. This silences
+      *     isValidProposal (164-165), the La payment leg
+      *     (V2.hs 124 against the datum-borne amount) and the
+      *     Finished-vs-Holding selection (232-234, ada
+      *     component of currentValue - amount), whose S3/S5
+      *     tails ride on it (OnChain.hs 129-139; the CU-142
+      *     Guess-arm takenOut gap, the CU-137
+      *     map-decomposition gap class).
+      *   - Datum-borne list scan: the collected-signature list
+      *     is a runtime Data list with no length, element or
+      *     construction primitive (CBL-25; CONTAINS is
+      *     attested only over the tx signatory view). This
+      *     silences the double-sign guard not (containsPk pk
+      *     pks) (206) and the Pay threshold proposalAccepted
+      *     (176-179). The tx's own signatories are NOT a
+      *     substitute: the source's Pay trusts the accumulated
+      *     datum list, not fresh tx signatures.
+      *   - Continuation payload equality: S5's whole-datum
+      *     equality (V2.hs 119-120, dv == d) has no positive
+      *     probe for a continuation's own Constr tag (the
+      *     CU-142 continuation-tag gap), cannot assert the
+      *     empty/extended list fields ([] at 201, pk:pks at
+      *     210), and cannot match a field-less Holding payload
+      *     (218). Payload legs are checked field-wise where
+      *     expressible (the Payment component via data-equals)
+      *     and the arm then rejects keyed to the residual.
+      *   - Non-ada value components: the state-value legs are
+      *     enforced on the lovelace component only (the CU-040
+      *     ADA-only gap class).
+      *
+      * Recorded strengthenings / narrowings (CBL-26, disclosed,
+      * none silent):
+      *   - The == 1 input census scopes the sum probes to a
+      *     single state UTxO where the source reads findOwnInput
+      *     per validation (OnChain.hs 118; the CU-040/CU-142
+      *     census note).
+      *   - read-output-datum-field-* reads the FIRST output at
+      *     the script; the source accepts the inline-datum
+      *     restatement at ANY output to the script address
+      *     (V2.hs 119-120 with 63-74).
+      *   - The Pay arm still enforces its decision-exact time
+      *     fence before failing closed on the threshold gap
+      *     (a fence-violating Pay is rejected by the source's
+      *     S4 too, so no acceptance is widened by the ordering).
+      *
+      * Surface compositions flagged for review: WORKING-STORAGE
+      * -level OCCURS deployment tables with VALUE initialisers
+      * (the CU-138 composition; the corpus attests OCCURS only
+      * at LINKAGE level in FC03); a positive IF FUNCTION
+      * EQUALS-BYTES match inside the signer scan (prior
+      * artifacts attest only the negated reject-guard form);
+      * VALIDATE SIGNATURE OF on a WORKING-STORAGE bind target
+      * with the qualified USING tail; chained data-constr-field
+      * -int on an EVALUATE MATCHING bind target (the CU-088
+      * chaining shape); and USAGE DATA bind targets for the
+      * arbitrary Payment, collected-list and proposed-Payment
+      * fields (the CU-142 spelling).
+      *
+      * Net acceptance relation (CBL-28): every arm enforces its
+      * full expressible prefix decision-for-decision and then
+      * rejects on the keyed gaps, so the artifact accepts
+      * nothing where the source conditionally accepts -
+      * strictly stronger. Non-spending purposes reject at the
+      * TAG 1 boundary decode (LD-C3; no SCRIPT-PURPOSE on the
+      * locked tagged LINKAGE, CBL-04; purpose recorded above).
+      *
+
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    WS-OWN-HASH is this validator's own script hash: the
+      *    deployer substitutes the 28-byte hash for the FC04-
+      *    style TO_BE_FILLED_BY_COMPILER placeholder at
+      *    deployment (CBL-30(3); banner note).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    Deployment placeholders for Params (banner). Capacity
+      *    5: FC03's canonical bound (CBL-25 no-list-length gap).
+       01 WS-MULTISIG-PARAMS.
+          05 WS-SIGNATORY-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIGNATORY       PIC X(28)
+                                OCCURS 5 TIMES VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040/CU-135 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-SCRATCH.
+          05 WS-IDX             PIC 9(2) VALUE 0.
+          05 WS-PRESENT         PIC 9(2) VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Deadline scratch: the state Payment's deadline (field
+      *    2 of Payment, POSIX ms) and the Pay fence operand
+      *    deadline - 1 (225).
+       01 WS-DEADLINE.
+          05 WS-PMT-DEADLINE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAY-BY          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05 pattern). WS-PMT binds the
+      *    state's whole Payment constructor Data, WS-COLLECTED
+      *    the collected-signature list (opaque Data; no list
+      *    iteration primitive exists, CBL-25 - banner), and
+      *    WS-PROPOSED the redeemer's proposed Payment; WS-PK is
+      *    the AddSignature pkh; WS-CONT-PMT receives the
+      *    continuation's Payment field.
+       01 WS-BIND-STATE.
+          05 WS-PMT             USAGE DATA.
+          05 WS-COLLECTED       USAGE DATA.
+       01 WS-BIND-REDEEMER.
+          05 WS-PROPOSED        USAGE DATA.
+          05 WS-PK              PIC X(28).
+       01 WS-CONT-SCRATCH.
+          05 WS-CONT-PMT        USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (state UTxO)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Input = Constr 0 ProposePayment [Payment] |
+      *         Constr 1 AddSignature [pkh] |
+      *         Constr 2 Cancel [] |
+      *         Constr 3 Pay []
+      * (unstableMakeIsData order, 114-129, 282-283).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just MSState; the payload is itself
+      * a sum (Holding | CollectingSignatures | Finished), so no
+      * TAG is stated here and EVALUATE MATCHING dispatches the
+      * arm (CU-017/CU-135/CU-142 spelling).
+             03 MULTISIG-STATE USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-MULTISIG-MACHINE.
+      *
+      *    The machine state is required (the typed validator
+      *    decodes the spending datum before policy). The (state,
+      *    input) pair selects the transition; every pair the
+      *    source's transition function leaves undefined rejects
+      *    (transition _, 238; OnChain.hs S6, 140).
+      *
+           IF MULTISIG-STATE IS NOT OMITTED
+               EVALUATE MATCHING MULTISIG-STATE
+                  WHEN CONSTR 0 ()
+      *    Holding (96-98): only ProposePayment steps the
+      *    machine (197-204).
+                     EVALUATE MATCHING REDEEMER
+                        WHEN CONSTR 0 (WS-PROPOSED)
+                           PERFORM VALIDATE-PROPOSE
+                        WHEN CONSTR 1 (WS-PK)
+                           REJECT BECAUSE
+                               "ADD-SIGNATURE FROM HOLDING NOT A TRANSITION"
+                        WHEN CONSTR 2 ()
+                           REJECT BECAUSE
+                               "CANCEL FROM HOLDING NOT A TRANSITION"
+                        WHEN CONSTR 3 ()
+                           REJECT BECAUSE
+                               "PAY FROM HOLDING NOT A TRANSITION"
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "UNRECOGNISED ACTION FROM HOLDING"
+                     END-EVALUATE
+                  WHEN CONSTR 1 (WS-PMT, WS-COLLECTED)
+      *    CollectingSignatures (100-101): AddSignature,
+      *    Cancel and Pay step the machine (205-237).
+                     EVALUATE MATCHING REDEEMER
+                        WHEN CONSTR 0 (WS-PROPOSED)
+                           REJECT BECAUSE
+                               "RE-PROPOSAL WHILE COLLECTING NOT A TRANSITION"
+                        WHEN CONSTR 1 (WS-PK)
+                           PERFORM VALIDATE-ADD-SIGNATURE
+                        WHEN CONSTR 2 ()
+                           PERFORM VALIDATE-CANCEL
+                        WHEN CONSTR 3 ()
+                           PERFORM VALIDATE-PAY
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "UNRECOGNISED ACTION WHILE COLLECTING"
+                     END-EVALUATE
+                  WHEN CONSTR 2 ()
+      *    Finished (102-103): the final state (isFinal
+      *    245-246); no input continues it (238, S6), and the
+      *    transition into it required the whole remainder zero
+      *    (S3, OnChain.hs 129-130).
+                     REJECT BECAUSE
+                         "MULTISIG PAYMENT IS ALREADY FINISHED"
+                  WHEN OTHER
+                     REJECT BECAUSE "MULTISIG STATE NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-PROPOSE.
+      *
+      *    (Holding, ProposePayment pmt), source 197-204. The
+      *    expressible prefix, each leg decision-exact:
+      *    1. Census: the state UTxO is the single input at this
+      *       script (OnChain.hs 118 reads findOwnInput's own
+      *       value; the == 1 census scopes the sum probes - a
+      *       recorded strengthening, CU-040 note).
+      *    2. S5 continuation presence and Payment payload
+      *       (OnChain.hs 132-139 with V2.hs 109-125, 63-74): an
+      *       output at the script restates exactly the
+      *       redeemer's proposed Payment as the continuation's
+      *       field 0 (data-equals against the bound WS-PROPOSED).
+      *    3. The lovelace state value is carried to the
+      *       continuation (stateValue unchanged, 202; the La >=
+      *       form).
+      *    The arm then fails closed keyed to the two
+      *    inexpressible legs (banner): isValidProposal (164-165)
+      *    compares the redeemer-borne amount Value, which no
+      *    probe can decompose, and the continuation's collected
+      *    list must be [] (201), which no probe can assert.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-CONT-PMT
+           CALL "data-equals"
+              USING WS-CONT-PMT WS-PROPOSED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION PAYMENT CHANGED"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
+               REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
+           END-IF
+           REJECT BECAUSE
+               "PROPOSAL AMOUNT AND EMPTY SIG-LIST NOT EXPRESSIBLE".
+      *
+       VALIDATE-ADD-SIGNATURE.
+      *
+      *    (CollectingSignatures pmt pks, AddSignature pk),
+      *    source 205-213. The expressible prefix, each leg
+      *    decision-exact:
+      *    1. isSignatory (151-154): the pk must be a deployed
+      *       signatory (WS table scan, the FC03 counted-PERFORM
+      *       pattern; capacity and count semantics in banner).
+      *    2. L4 mustBeSignedBy (207; V2.hs 85-87): txSignedBy pk.
+      *    3. S5 continuation presence and Payment payload
+      *       (OnChain.hs 132-139): the continuation keeps the
+      *       same Payment (data-equals against the state's
+      *       bound WS-PMT).
+      *    4. The lovelace state value is carried to the
+      *       continuation (stateValue unchanged, 211).
+      *    The arm then fails closed keyed to the two
+      *    inexpressible legs (banner): the double-sign guard
+      *    not (containsPk pk pks) (206) scans the datum's
+      *    collected list, and the continuation's list field is
+      *    pk:pks (210) - list Data has no scan or construction
+      *    primitive (CBL-25).
+      *
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > WS-SIGNATORY-COUNT
+              IF FUNCTION EQUALS-BYTES(
+                     WS-SIGNATORY (WS-IDX), WS-PK)
+                 ADD 1 TO WS-PRESENT
+              END-IF
+           END-PERFORM
+           IF WS-PRESENT IS LESS THAN 1
+               REJECT BECAUSE "SIGNER IS NOT A MULTISIG SIGNATORY"
+           END-IF
+           VALIDATE SIGNATURE OF WS-PK
+               USING TX-INFO OF SCRIPT-CONTEXT
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-CONT-PMT
+           CALL "data-equals"
+              USING WS-CONT-PMT WS-PMT RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "CONTINUATION PAYMENT CHANGED"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
+               REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
+           END-IF
+           REJECT BECAUSE
+               "DOUBLE-SIGN GUARD AND SIG-LIST UPDATE NOT EXPRESSIBLE".
+      *
+       VALIDATE-CANCEL.
+      *
+      *    (CollectingSignatures payment _, Cancel), source
+      *    214-221. The expressible prefix, each leg
+      *    decision-exact:
+      *    1. Census (the sum-probe scoping; CU-040 note).
+      *    2. The deadline is materialized from the state's
+      *       Payment (field 2 of Payment, 71-78) - a malformed
+      *       state Payment errors the probe (fail closed).
+      *    3. L3 time fence (215; V2.hs 82-84): the constraint
+      *       interval is from (paymentDeadline) = the closed-
+      *       low [d,+inf] half-open form (ValidityInterval.hs
+      *       72-76, 108-110), so containment (Interval.hs
+      *       399-404) reads "the validity range's effective
+      *       lower bound is at or after d" - the locked
+      *       inclusive spelling (CU-138 refund-fence
+      *       precedent).
+      *    4. S5 continuation presence (OnChain.hs 132-139).
+      *    5. The lovelace state value is carried to the
+      *       continuation (stateValue unchanged, 219).
+      *    The arm then fails closed keyed to the inexpressible
+      *    payload leg (banner): the continuation datum must be
+      *    exactly Holding = Constr 0 [] (218), but a field-less
+      *    constructor has no readable field and the
+      *    continuation's own tag is not probeable (the CU-142
+      *    continuation-tag gap), so no positive check exists.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-PMT 2 RETURNING WS-PMT-DEADLINE
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER WS-PMT-DEADLINE
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
+               REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
+           END-IF
+           REJECT BECAUSE
+               "HOLDING CONTINUATION PAYLOAD NOT EXPRESSIBLE".
+      *
+       VALIDATE-PAY.
+      *
+      *    (CollectingSignatures payment pkh, Pay), source
+      *    222-237. The expressible prefix, each leg
+      *    decision-exact:
+      *    1. The deadline is materialized from the state's
+      *       Payment (field 2).
+      *    2. L3 time fence (225; V2.hs 82-84): the constraint
+      *       interval is lessThan (paymentDeadline - 1) = the
+      *       open-high [-inf,d-1) form (ValidityInterval.hs
+      *       78-82, 108-110), so containment reads "the
+      *       validity range's effective upper bound is before
+      *       d - 1"; MOVE/SUBTRACT build the operand and IS
+      *       BEFORE spells the check (CU-008 idiom).
+      *    The arm then fails closed keyed to the three
+      *    inexpressible legs (banner): proposalAccepted
+      *    (176-179) counts the deployed signatories inside the
+      *    datum's collected list (no list scan, CBL-25); the
+      *    La payment leg (228; V2.hs 109-125) compares against
+      *    the datum-borne amount Value (no decomposition); and
+      *    the Finished-vs-Holding selection (232-234) turns on
+      *    the ada component of currentValue - amount, with the
+      *    branch-specific S3/S5 tails riding on it (OnChain.hs
+      *    129-139; the CU-142 Guess-arm gap).
+      *
+           CALL "data-constr-field-int"
+              USING WS-PMT 2 RETURNING WS-PMT-DEADLINE
+           MOVE WS-PMT-DEADLINE TO WS-PAY-BY
+           SUBTRACT 1 FROM WS-PAY-BY
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE WS-PAY-BY
+           REJECT BECAUSE
+               "SIGNATURE THRESHOLD AND PAYMENT VALUE NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-145-MULTISIG-STATE-MACHINE.

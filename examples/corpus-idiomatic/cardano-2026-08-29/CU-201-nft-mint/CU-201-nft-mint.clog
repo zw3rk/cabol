@@ -1,0 +1,86 @@
+% unit-id: CU-201-nft-mint
+% corpus-row: CC-0201
+% source-repo: lley154/helios-examples
+% source-commit: 186166e1a8dff66b1ddc6a064bc28f322e57150d
+% source-path: nft/contracts/nft.hl
+% source-sha256: aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3
+% license: MIT
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: l94-r29-b8-cu-201-cardalog (batch-8 rewrite of the pilot artifact)
+% reviewer: queued
+%
+% One-shot NFT mint (source nft.hl, `minting nft`, lines 1-28): the
+% policy accepts when the transaction mints exactly Value((this
+% policy's own hash, ""), 1) - one token of the asset class built from
+% the current minting policy hash and the empty token name TN (source
+% lines 15-23) - AND one of the transaction inputs spends the fixed
+% output reference TX_ID#0, with TX_ID = #abc123 and TX_IDX = 0
+% (source lines 7-10, 24-27). No signer, deadline, or spent datum is
+% read. The single-constructor Redeemer enum Init is ignored by main
+% (source line 13 `_`), so the redeemer rides as the named ignore
+% _Redeemer (CLG-05).
+%
+% r29 batch-8 rewrite of the repo artifact (byte changes): the pilot's
+% mint-field, own-policy-identity and input-membership claims are
+% re-verified against the current locked surface -
+% - minting_script/1 head, tx_info_mint/2, mint_policy_id/1,
+%   mints_exactly_one/2 (G8) and tx_mint_asset/3 now attest, so the
+%   "no tx mint field / no MintingScript constructor" claims are FALSE
+%   as stated: the mint leg is rewritten with existing features;
+% - the input leg is spelled with deployment parameters (r32,
+%   ADDENDUM 16): TX_ID is the 3-byte #abc123, and txid literals take
+%   only 64-hex (ADDENDUM 12(8), CLOG-E3014) - so the authority constant
+%   rides `:- param` relations bound from the battery sidecar (SUB-PARAM-1;
+%   the source's own placeholder constant as deployment configuration,
+%   never a source literal), consumed by input_authority_spent/3 over
+%   tx_info_inputs/2. Spelled, never silenced.
+%
+% The rewritten clause pins the whole-Value equality (source lines
+% 22-23): the own entry holds exactly the single empty-named token with
+% quantity one (mints_exactly_one/2 plus the tx_mint_asset/3 keyed read),
+% AND the total mint-entry count is at most one, so foreign-policy mint
+% entries reject exactly as the source's Value == rejects them (r31:
+% count(tx_mint/3) census closes the r29 foreign-entry gap). The authority
+% leg pins the spent input (source lines 24-27) via the deployed
+% parameters (r32).
+%
+% Net acceptance relation (CLG-17): exact on every reachable context - all
+% rows match. Residual: input_authority_spent/3 succeeds on exactly one
+% matching input while the source asks for some input; two inputs spending
+% the same outref (a ledger-impossible double-spend) would under-accept
+% here. The entry is the complete on-chain translation.
+
+:- module(cu201_nft_mint, [nft_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(nft_mint/1).
+
+% The whole on-chain policy: the minting head binds the running
+% policy (G8 via mint_policy_id/1); the mint carries exactly the
+% single empty-named token of the own policy with quantity one
+% (source lines 15-23); the spent-input leg (source lines 24-27) pins
+% the deployed authority outref (r32 params below). The ignored Init
+% redeemer (source line 13 `_`) and the absent datum (a minting policy
+% receives no spent datum) ride as named ignores.
+:- param(authority_txid/1).
+:- argument(authority_txid/1, 1, tx_out_id, out).
+:- param(authority_idx/1).
+:- argument(authority_idx/1, 1, integer, out).
+nft_mint(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        minting_script(Policy))
+) :-
+    tx_info_mint(TxInfo, Mint),
+    mints_exactly_one(Policy, Mint),
+    tx_mint_asset(Policy, "", 1),
+    count(tx_mint(_, _, _), Entries),
+    Entries <= 1,
+    tx_info_inputs(TxInfo, Ins),
+    authority_txid(Txid),
+    authority_idx(Idx),
+    input_authority_spent(Ins, Txid, Idx).

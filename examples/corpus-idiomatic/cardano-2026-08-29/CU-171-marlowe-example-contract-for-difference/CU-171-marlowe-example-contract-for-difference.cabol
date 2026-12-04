@@ -1,0 +1,1124 @@
+      * unit-id: CU-171-marlowe-example-contract-for-difference
+      * corpus-row: CC-0171
+      * source-repo: marlowe-lang/marlowe-cardano
+      * source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+      * source-path: marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml
+      * source-sha256: d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w6-cu-0171-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-171-MARLOWE-CONTRACT-FOR-DIFFERENCE.
+       AUTHOR. "W6-CU-0171-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL model translation of the Marlowe contract for
+      * differences (marlowe-cli/test/inline/role-based/cli/
+      * contract-for-differences.yaml): the party stakes a 20 ADA
+      * margin (20000000 lovelace, yaml 45) into their own role
+      * account and the counterparty a 30 ADA margin (30000000
+      * lovelace, yaml 56) into theirs; the oracle then reports a
+      * price in each of two windows - "Price in first window"
+      * (yaml 72) and "Price in second window" (yaml 85), both
+      * bounded [0, 1000000000] (yaml 68-70, 81-83) - and at the
+      * second report the difference settles: a falling price
+      * (first greater than second) pays min(first - second,
+      * 30000000) lovelace from the counterparty's account to the
+      * party's (yaml 88-130), a rising price pays min(second -
+      * first, 20000000) from the party's account to the
+      * counterparty's (yaml 131-173), and equal prices close with
+      * the margins refunded (yaml 174). The contract tree (yaml
+      * 41-182) is
+      *   When [Case (Deposit (Role "PartyRoleToken")
+      *              (Role "PartyRoleToken") (Token "" "") 20000000)
+      *          (When [Case (Deposit (Role "CounterpartyRoleToken")
+      *                             (Role "CounterpartyRoleToken")
+      *                             (Token "" "") 30000000)
+      *                      (When [] 1645590825000
+      *                            (When [Case (Choice (ChoiceId
+      *                                 "Price in first window")
+      *                                 (Role "OracleRoleToken"))
+      *                                 [Bound 0 1000000000])
+      *                                  (When [] 1645590885000
+      *                                        (When [Case (Choice
+      *                                             (ChoiceId
+      *                                 "Price in second window")
+      *                                 (Role "OracleRoleToken"))
+      *                                        [Bound 0 1000000000])
+      *                                              <settlement
+      *                                               let/if/pay tree,
+      *                                               yaml 88-174>)]
+      *                                        2087267625000 Close)]
+      *                                 2024195625000 Close))]
+      *                 1961123625000 Close)]
+      *        1929587625000
+      *        Close
+      * (the two case-less Whens are the pure waits that open each
+      * price window; 1645590885000 is window one's close, so the
+      * second price can only be reported after the first window
+      * has shut).
+      *
+      * On-chain subject (A9): the spending validator that plays
+      * this Marlowe contract - the validator carrying the
+      * MarloweData state output (Semantics.hs:421-427). The
+      * compiled marlowe-semantics validator ships as a precompiled
+      * blob in this snapshot (Scripts.hs:9-10), so its policy is
+      * rendered here from the pinned reference semantics module
+      * (marlowe/src/Language/Marlowe/Core/V1/Semantics.hs and its
+      * Semantics/Types.hs, both read in this session at the row
+      * pin), which this row's own CLI test drives. Non-spending
+      * invocations reject at the TAG 1 boundary decode (LD-C3; no
+      * SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04).
+      *
+      * Off-chain scope note: the CreateWallet/Mint/Initialize/
+      * AutoRun/Prepare/CheckBalance/Withdraw operations (yaml 3-
+      * 335) are marlowe-cli scenario plumbing over wallets, the
+      * role-token mint (yaml 25-32), and the role-payout address;
+      * only the contract embedded under `Initialize`'s `source:`
+      * (yaml 41-182) is the on-chain subject, as with the CU-169
+      * sibling row.
+      *
+      * Model encodings (disclosed; the Marlowe state is richer
+      * than the four positions this contract can reach):
+      *   datum     MarloweData state, pinned per reachable
+      *             position:
+      *             Constr 0 [minTime] = awaiting the party margin
+      *             (accounts empty);
+      *             Constr 1 [minTime] = awaiting the counterparty
+      *             margin (accounts: party 20000000 ada);
+      *             Constr 2 [minTime] = awaiting the first price
+      *             (accounts: both margins);
+      *             Constr 3 [minTime, firstPrice] = awaiting the
+      *             second price (accounts: both margins; choices:
+      *             the first price). minTime is State.minTime
+      *             (Types.hs:311-316); the value legs below pin
+      *             the accounts instead of carrying them (the
+      *             CU-169 pin) - the script's own lovelace is the
+      *             account state - while the first price is the
+      *             one state entry no UTxO value probe can
+      *             recover, so state Constr 3 carries it.
+      *   redeemer  the model's Marlowe inputs: Constr 0 = the
+      *             party margin IDeposit (Role "PartyRoleToken")
+      *             (Role "PartyRoleToken") (Token "" "") 20000000;
+      *             Constr 1 = the counterparty margin IDeposit
+      *             with 30000000; Constr 2 = IChoice (ChoiceId
+      *             "Price in first window"
+      *             (Role "OracleRoleToken")) num; Constr 3 = the
+      *             second-window IChoice; Constr 4 = the timeout
+      *             close. Marlowe has no close input: the tag
+      *             encodes the empty-input reduction (applyAllInputs
+      *             with [], Semantics.hs:758-790); the tag
+      *             numbering is this model's, not the source's -
+      *             the wire Input adds the NormalInput wrapper
+      *             (Types.hs:376-377, 1120) and numbers
+      *             IDeposit/IChoice/INotify 0/1/2 (Types.hs:1118),
+      *             flattened here one level like CU-169.
+      *   Nested Role/Token/ChoiceId datas are dispatched per arm
+      *   like CU-142's Address records and CU-169's Role/Token
+      *   dispatches (Party = Address Constr 0 | Role Constr 1,
+      *   Types.hs:122-127, 1058; Token = Constr 0
+      *   [currencySymbol, tokenName], Types.hs:170, 1062;
+      *   ChoiceId = Constr 0 [ChoiceName, Party],
+      *   Types.hs:162, 1060). The Marlowe input list
+      *   (Semantics.hs:758-790) is collapsed to one input per
+      *   transaction - see the net acceptance relation.
+      *
+      * Timing-fence mapping (CBL-27, pinned by the semantics
+      * module itself): the Marlowe TimeInterval is "inclusive of
+      * both endpoints" (Types.hs:154-155), so the locked surface's
+      * effective endpoints (closed t -> t, open t -> t-1 below and
+      * t+1 above) are exactly Marlowe's endTime/startTime - the
+      * fences are decision-exact with no one-millisecond caveat.
+      * fixInterval (Semantics.hs:447-463) trims the interval to
+      * startTime = max(low, minTime) and errors the whole
+      * transaction when endTime < minTime (IntervalInPastError);
+      * the probes error at runtime on an infinite bound
+      * (transform.ml:2733-2741), which the source's total
+      * (POSIXTime, POSIXTime) interval cannot produce.
+      *   input fences - a When arm applies only while the When
+      *     stands: endTime < timeout, STRICT (Semantics.hs:620-630:
+      *     endTime < timeout -> NotReduced, inputs applicable;
+      *     timeout <= startTime -> the timeout continuation;
+      *     inside the span -> AmbiguousTimeIntervalReductionError).
+      *     Spelled IS NOT LESS THAN on CALL "tx-valid-to" (the
+      *     CU-169/CU-089/CU-136 deadline idiom); in the ambiguous
+      *     span both fences reject, matching the error.
+      *   wait fences - the two case-less Whens (yaml 63-64,
+      *     76-77) reduce only when their timeout <= startTime, so
+      *     a price input applies only from startTime >= the window
+      *     opening; IS LESS THAN on CALL "tx-valid-from" rejects
+      *     the pre-window span, where the choice would find no
+      *     matching case (TEApplyNoMatchError, Semantics.hs:830).
+      *   close fences - the timeout reduces to close when
+      *     timeout <= startTime with the trimmed startTime: two IS
+      *     LESS THAN legs, one on CALL "tx-valid-from" and one on
+      *     the datum's minTime (the max(), fixInterval). A
+      *     pre-timeout close is the useless-transaction error
+      *     (Semantics.hs:821-822) and rejects here.
+      *
+      * Deposit/choice mapping: an IDeposit applies only when the
+      * input's account, party, token and quantity equal the
+      * case's and the quantity equals the evaluated value
+      * (applyAction, Semantics.hs:683-693) - the equality legs of
+      * each margin paragraph (AccountId = Party, Types.hs:140).
+      * An IChoice applies only when the input's choice id equals
+      * the case's and the chosen number is in bounds (applyAction,
+      * Semantics.hs:694-704; inBounds num = any (Bound l u) ->
+      * num >= l && num <= u, Types.hs:494-495) - the name, owner
+      * and bounds legs of each price paragraph. ChoiceName is a
+      * BuiltinByteString (Types.hs:149), so the choice names
+      * compare as bytes with the CU-169 nominal-PIC widths. A
+      * Role party is authorized by its role token of the role
+      * currency being spent with the transaction: the pinned CLI
+      * extracts "the roles needed to authorize the inputs"
+      * (IDeposit party and IChoice owner alike, Run.hs:1069-1076)
+      * and outputs singleton(rolesCurrency, role, 1) for each
+      * (Run.hs:1090-1093). The authorization leg probes
+      * CALL "value-spent-of-asset" (folds txInfo.inputs,
+      * transform.ml:2758-2775).
+      *
+      * Settlement mapping: after the second choice the same
+      * transaction reduces the let/if/pay/close tree (yaml
+      * 88-174; applyAllInputs reduces until quiescent between
+      * inputs, Semantics.hs:758-790): the difference folds to a
+      * constant (SubValue of the two bound choices, evalValue
+      * Semantics.hs:465-473), the Pay pays min(amount, account
+      * balance) out of the loser's account (Semantics.hs:599-616),
+      * a Party payee's payment leaves the accounts as a
+      * ReduceWithPayment effect (giveMoney, Semantics.hs:576-581),
+      * and Close refunds the remaining margins one account at a
+      * time to their parties (Semantics.hs:594-598). The pinned
+      * CLI settles such payments at the role-payout validator with
+      * datum (rolesCurrency, role) (Run.hs:1045-1047, 775-781).
+      * No probe reads an output at a non-own script address or its
+      * datum (the CU-142/CU-169 output-probe gap), so every
+      * value-delivery leg - the settlement payment and the funded
+      * closes' refunds - is keyed fail-closed below.
+      *
+      * Deployment placeholders (CBL-30(3), CU-084/CU-169/CU-142
+      * convention; VALUE SPACES defers initialisation because the
+      * compiler rejects a VALUE literal narrower than the PIC
+      * width):
+      *   WS-ROLE-CURRENCY - MarloweParams{rolesCurrency}
+      *     (Semantics.hs:430), minted by the scenario's Mint
+      *     step (yaml 25-32); as shipped (28 space bytes) the role
+      *     probes read 0 and every margin/price arm rejects
+      *     fail-closed.
+      *   WS-OWN-HASH - this validator's own script credential
+      *     hash; no self-hash binding on this surface (the
+      *     CU-040/CU-169 spelling); as shipped the censuses read
+      *     0, so the advancing arms reject "STATE INPUT NOT FOUND"
+      *     while the S0 close's count == 0 leg reads 0 and passes
+      *     - the S0 close is decision-exact even as shipped.
+      *
+      * Keyed fail-closed legs (CBL-28(b)), after the full
+      * expressible prefix:
+      *   party-margin arm - the continuation state tag: Constr 0,
+      *     Constr 1 and Constr 2 share the [minTime] shape and no
+      *     probe returns an output's whole inline datum for
+      *     data-constr-tag (the CU-142/CU-169 gap), so a forged
+      *     skip-ahead continuation (state Constr 2 carrying only
+      *     the party margin) passes the minTime restatement read.
+      *     Accepting would authorize an unverified state
+      *     transition, so the arm rejects.
+      *   counterparty-margin arm - the same continuation-tag gap.
+      *   first-price arm - the same continuation-tag gap (a forged
+      *     differently-tagged 2-field continuation would strand
+      *     the state - no arm accepts an unrecognised state - but
+      *     the transition itself would still be unverified).
+      *   second-price arm - the settlement payout pin: the
+      *     settlement payment and the refunds must sit at the
+      *     role-payout validator (see the settlement mapping);
+      *     without the pin the settling transaction could route
+      *     both margins anywhere, so the arm rejects after its
+      *     expressible prefix.
+      *   S1/S2/S3 closes - the refund pin: each of these closes
+      *     refunds funded margins (20 or 50 ADA) to the role
+      *     payouts (refundOne, Semantics.hs:594-598); the delivery
+      *     is unreadable, so each rejects after its expressible
+      *     prefix. The S0 close refunds nothing (the accounts are
+      *     empty in that state) and is decision-exact.
+      *   Recorded narrowing (disclosed, not silent): the
+      *     count/read-output probes are instance-blind over
+      *     outputs at this script (the CU-142 first-output
+      *     narrowing); a == 1 output census scopes each advancing
+      *     arm's continuation reads.
+      *
+      * Multi-input disclosure: a Marlowe transaction carries a
+      * list of inputs (Semantics.hs:758-790); any source-accepted
+      * multi-input transaction for this contract must include at
+      * least one margin deposit or price choice, so it lands in
+      * an arm that rejects on its keyed leg - the model's
+      * one-redeemer-per-transaction pinning does not weaken the
+      * relation below.
+      *
+      * ADA-only value note: the conservation and margin probes
+      * read the lovelace component (the CU-040 ADA-only gap
+      * class); this contract moves Token "" "" only (yaml 46-49,
+      * 57-60, 122-124, 165-167).
+      *
+      * Net acceptance relation (CBL-28): the S0 close is
+      * decision-exact against the semantics - fences exact per
+      * Types.hs:154-155 + Semantics.hs:620-630, the ambiguous
+      * span and the pre-timeout useless-transaction error
+      * (Semantics.hs:821-822) both rejecting, and the accounts
+      * empty so no refund pin exists - neither weaker nor
+      * stronger. Every other arm enforces its expressible prefix
+      * decision-for-decision and then rejects on its keyed leg,
+      * so with the deployment constants substituted the artifact
+      * is strictly stronger than the source: it accepts nothing
+      * the source conditionally accepts, and never accepts a
+      * transaction the source rejects. As shipped (placeholder
+      * values) the advancing arms and the funded closes reject
+      * fail-closed and the S0 close stays exact. In every
+      * configuration the artifact is never weaker than the
+      * source: a present-but-malformed state or redeemer
+      * additionally rejects at the LINKAGE boundary (LD-C3 atomic
+      * decode) where Marlowe's decoder would fail the transaction
+      * equivalently.
+      *
+      * Surface compositions flagged for review: EVALUATE MATCHING
+      * nested inside WHEN branches and applied to the REDEEMER
+      * and to WORKING-STORAGE bind targets, including the per-arm
+      * Role/Token/ChoiceId dispatches (the CU-142/CU-169
+      * spelling); nested IFs in the close fences and the
+      * continuation-minTime restatement; COMPUTE with + for the
+      * conservation legs; USAGE DATA bind targets for the
+      * arbitrary Role/Token/ChoiceId datas; nominal PIC X(14)/
+      * X(21)/X(15) role-name and X(21)/X(22) choice-name widths
+      * (the unwrap keeps the full bytestring; the PIC selects the
+      * unwrap only - transform semantics at the base pin).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Contract constants (yaml 41-182): the two margins
+      *    (yaml 45, 56), the shared choice bounds (yaml 68-70,
+      *    81-83) and the six fences (yaml 64, 77, 177, 175, 179,
+      *    181).
+       01 WS-CFD-TERMS.
+          05 WS-PARTY-MARGIN    PIC S9(18) USAGE COMP-5 VALUE 20000000.
+          05 WS-CP-MARGIN       PIC S9(18) USAGE COMP-5 VALUE 30000000.
+          05 WS-PRICE-MIN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-MAX       PIC S9(18) USAGE COMP-5 VALUE 1000000000.
+          05 WS-DEPOSIT-BY      PIC S9(18) USAGE COMP-5 VALUE 1929587625000.
+          05 WS-CP-DEPOSIT-BY   PIC S9(18) USAGE COMP-5 VALUE 1961123625000.
+          05 WS-WINDOW-1-OPEN   PIC S9(18) USAGE COMP-5 VALUE 1645590825000.
+          05 WS-FIRST-BY        PIC S9(18) USAGE COMP-5 VALUE 2024195625000.
+          05 WS-WINDOW-2-OPEN   PIC S9(18) USAGE COMP-5 VALUE 1645590885000.
+          05 WS-SECOND-BY       PIC S9(18) USAGE COMP-5 VALUE 2087267625000.
+      *    Role names (yaml 44, 55, 74: role_token parties) and
+      *    choice names (yaml 72, 85; ChoiceName is a byte string,
+      *    Types.hs:149).
+       01 WS-ROLES.
+          05 WS-PARTY-ROLE      PIC X(14) VALUE "PartyRoleToken".
+          05 WS-CP-ROLE         PIC X(21) VALUE "CounterpartyRoleToken".
+          05 WS-ORACLE-ROLE     PIC X(15) VALUE "OracleRoleToken".
+       01 WS-CHOICE-NAMES.
+          05 WS-FIRST-NAME      PIC X(21) VALUE "Price in first window".
+          05 WS-SECOND-NAME     PIC X(22) VALUE "Price in second window".
+      *    Deployment placeholders (CBL-30(3)); see banner.
+       01 WS-CFD-PARAMS.
+          05 WS-ROLE-CURRENCY   PIC X(28) VALUE SPACES.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: the source's own
+      *    Token "" "" is ada (yaml 46-49, 57-60, 122-124,
+      *    165-167).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Probe receivers (CBL-21).
+       01 WS-PROBES.
+          05 WS-FROM            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TO              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ROLE-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MARGIN-TOTAL    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05/CU-169 pattern): the state
+      *    binds minTime (and the first price in state Constr 3)
+      *    plus the continuation reads; the redeemer's Role/Token/
+      *    ChoiceId datas bind opaque and are dispatched in the
+      *    paragraphs; the DISCARDs receive Address shapes before
+      *    they reject.
+       01 WS-BIND-STATE.
+          05 WS-MIN-TIME        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FIRST-PRICE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-MIN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-PRICE       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-DEP-A.
+          05 WS-A-ACC           USAGE DATA.
+          05 WS-A-PARTY         USAGE DATA.
+          05 WS-A-TOKEN         USAGE DATA.
+          05 WS-A-QTY           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-A-ROLE          PIC X(14).
+          05 WS-A-POL           PIC X(1).
+          05 WS-A-NAME          PIC X(1).
+          05 WS-A-DISCARD       USAGE DATA.
+       01 WS-BIND-DEP-C.
+          05 WS-C-ACC           USAGE DATA.
+          05 WS-C-PARTY         USAGE DATA.
+          05 WS-C-TOKEN         USAGE DATA.
+          05 WS-C-QTY           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-C-ROLE          PIC X(21).
+          05 WS-C-POL           PIC X(1).
+          05 WS-C-NAME          PIC X(1).
+          05 WS-C-DISCARD       USAGE DATA.
+       01 WS-BIND-PRICE-1.
+          05 WS-P1-CHOICE       USAGE DATA.
+          05 WS-P1-NUM          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-P1-NAME         PIC X(21).
+          05 WS-P1-OWNER        USAGE DATA.
+          05 WS-P1-ROLE         PIC X(15).
+          05 WS-P1-DISCARD      USAGE DATA.
+       01 WS-BIND-PRICE-2.
+          05 WS-P2-CHOICE       USAGE DATA.
+          05 WS-P2-NUM          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-P2-NAME         PIC X(22).
+          05 WS-P2-OWNER        USAGE DATA.
+          05 WS-P2-ROLE         PIC X(15).
+          05 WS-P2-DISCARD      USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own-input census)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation probe)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories; role parties
+      *                                           authorize by role tokens
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer = the model's Marlowe input (see banner):
+      *   Constr 0 party margin IDeposit | Constr 1 counterparty
+      *   margin IDeposit | Constr 2 first-window IChoice |
+      *   Constr 3 second-window IChoice | Constr 4 the
+      *   empty-input timeout close
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just the Marlowe state; the state is a
+      * sum (Constr 0..3, see banner), so no TAG is stated here and
+      * EVALUATE MATCHING dispatches the arm (CU-017/CU-142
+      * spelling).
+             03 CFD-STATE      USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-CFD.
+      *
+      *    The spending datum carries the machine state (LD-C3
+      *    atomic decode: a present-but-malformed state rejects
+      *    here before any paragraph).
+      *
+           IF CFD-STATE IS OMITTED
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+      *
+      *    The validity-range endpoints (the probes return the
+      *    effective bounds; the Marlowe TimeInterval is inclusive
+      *    of both endpoints, Types.hs:154-155).
+      *
+           CALL "tx-valid-from" RETURNING WS-FROM
+           CALL "tx-valid-to" RETURNING WS-TO
+           EVALUATE MATCHING CFD-STATE
+              WHEN CONSTR 0 (WS-MIN-TIME)
+      *    Awaiting the party margin.
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 0 (WS-A-ACC, WS-A-PARTY,
+                            WS-A-TOKEN, WS-A-QTY)
+                       PERFORM CHECK-PARTY-DEPOSIT
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S0-CLOSE
+                    WHEN CONSTR 1 (WS-C-ACC, WS-C-PARTY,
+                            WS-C-TOKEN, WS-C-QTY)
+                       REJECT BECAUSE
+                           "COUNTERPARTY MARGIN BEFORE THE PARTY MARGIN"
+                    WHEN CONSTR 2 (WS-P1-CHOICE, WS-P1-NUM)
+                       REJECT BECAUSE
+                           "FIRST PRICE BEFORE THE MARGINS ARE FUNDED"
+                    WHEN CONSTR 3 (WS-P2-CHOICE, WS-P2-NUM)
+                       REJECT BECAUSE
+                           "SECOND PRICE BEFORE THE MARGINS ARE FUNDED"
+                    WHEN OTHER
+                       REJECT BECAUSE "UNRECOGNISED MARLOWE INPUT"
+                 END-EVALUATE
+              WHEN CONSTR 1 (WS-MIN-TIME)
+      *    Awaiting the counterparty margin.
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 1 (WS-C-ACC, WS-C-PARTY,
+                            WS-C-TOKEN, WS-C-QTY)
+                       PERFORM CHECK-COUNTERPARTY-DEPOSIT
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S1-CLOSE
+                    WHEN CONSTR 0 (WS-A-ACC, WS-A-PARTY,
+                            WS-A-TOKEN, WS-A-QTY)
+                       REJECT BECAUSE
+                           "PARTY MARGIN RE-DEPOSIT IS NOT A TRANSITION"
+                    WHEN CONSTR 2 (WS-P1-CHOICE, WS-P1-NUM)
+                       REJECT BECAUSE
+                           "FIRST PRICE BEFORE THE COUNTERPARTY MARGIN"
+                    WHEN CONSTR 3 (WS-P2-CHOICE, WS-P2-NUM)
+                       REJECT BECAUSE
+                           "SECOND PRICE BEFORE THE COUNTERPARTY MARGIN"
+                    WHEN OTHER
+                       REJECT BECAUSE "UNRECOGNISED MARLOWE INPUT"
+                 END-EVALUATE
+              WHEN CONSTR 2 (WS-MIN-TIME)
+      *    Awaiting the first price.
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 2 (WS-P1-CHOICE, WS-P1-NUM)
+                       PERFORM CHECK-FIRST-PRICE
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S2-CLOSE
+                    WHEN CONSTR 0 (WS-A-ACC, WS-A-PARTY,
+                            WS-A-TOKEN, WS-A-QTY)
+                       REJECT BECAUSE
+                           "DEPOSIT AFTER THE MARGINS IS NOT A TRANSITION"
+                    WHEN CONSTR 1 (WS-C-ACC, WS-C-PARTY,
+                            WS-C-TOKEN, WS-C-QTY)
+                       REJECT BECAUSE
+                           "COUNTERPARTY RE-DEPOSIT IS NOT A TRANSITION"
+                    WHEN CONSTR 3 (WS-P2-CHOICE, WS-P2-NUM)
+                       REJECT BECAUSE
+                           "SECOND PRICE OUT OF SEQUENCE IN THIS STATE"
+                    WHEN OTHER
+                       REJECT BECAUSE "UNRECOGNISED MARLOWE INPUT"
+                 END-EVALUATE
+              WHEN CONSTR 3 (WS-MIN-TIME, WS-FIRST-PRICE)
+      *    Awaiting the second price; the state carries the first
+      *    (see banner).
+                 IF WS-TO IS LESS THAN WS-MIN-TIME
+                     REJECT BECAUSE
+                         "INTERVAL ENDS BEFORE THE STATE MINIMUM TIME"
+                 END-IF
+                 EVALUATE MATCHING REDEEMER
+                    WHEN CONSTR 3 (WS-P2-CHOICE, WS-P2-NUM)
+                       PERFORM CHECK-SECOND-PRICE
+                    WHEN CONSTR 4 ()
+                       PERFORM CHECK-S3-CLOSE
+                    WHEN CONSTR 0 (WS-A-ACC, WS-A-PARTY,
+                            WS-A-TOKEN, WS-A-QTY)
+                       REJECT BECAUSE
+                           "DEPOSIT AFTER THE MARGINS IS NOT A TRANSITION"
+                    WHEN CONSTR 1 (WS-C-ACC, WS-C-PARTY,
+                            WS-C-TOKEN, WS-C-QTY)
+                       REJECT BECAUSE
+                           "COUNTERPARTY RE-DEPOSIT IS NOT A TRANSITION"
+                    WHEN CONSTR 2 (WS-P1-CHOICE, WS-P1-NUM)
+                       REJECT BECAUSE
+                           "FIRST PRICE RE-REPORT IS NOT A TRANSITION"
+                    WHEN OTHER
+                       REJECT BECAUSE "UNRECOGNISED MARLOWE INPUT"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE "CFD STATE NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       CHECK-PARTY-DEPOSIT.
+      *
+      *    Arm 0 (yaml 41-52) played per the semantics, legs in
+      *    source order.
+      *
+      *    1. The input window: the When must still stand - the
+      *    effective interval end is strictly before the party
+      *    margin timeout (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-DEPOSIT-BY
+               REJECT BECAUSE "PARTY MARGIN TIMEOUT HAS PASSED"
+           END-IF
+      *
+      *    2. The deposit equality (applyAction,
+      *    Semantics.hs:683-693): the input's account, party, token
+      *    and quantity must equal the case's (Role
+      *    "PartyRoleToken", Role "PartyRoleToken", Token "" "",
+      *    20000000; AccountId = Party, Types.hs:140).
+      *
+           EVALUATE MATCHING WS-A-ACC
+              WHEN CONSTR 1 (WS-A-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-A-ROLE, WS-PARTY-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSIT ACCOUNT IS NOT THE PARTY ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-A-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "ACCOUNT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-A-PARTY
+              WHEN CONSTR 1 (WS-A-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-A-ROLE, WS-PARTY-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSITING PARTY IS NOT THE PARTY ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-A-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-A-TOKEN
+              WHEN CONSTR 0 (WS-A-POL, WS-A-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-A-POL, WS-ADA-POL)
+                     REJECT BECAUSE "DEPOSIT TOKEN POLICY IS NOT ADA"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-A-NAME, WS-ADA-NAME)
+                     REJECT BECAUSE "DEPOSIT TOKEN NAME IS NOT ADA"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-A-QTY IS NOT EQUAL TO WS-PARTY-MARGIN
+               REJECT BECAUSE "DEPOSIT IS NOT THE 20 ADA PARTY MARGIN"
+           END-IF
+      *
+      *    3. Role authorization: the party role token of the role
+      *    currency is spent with the transaction (Run.hs:1069-1076,
+      *    1090-1093; see banner).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-PARTY-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "PARTY ROLE TOKEN NOT PRESENT IN TX INPUTS"
+           END-IF
+      *
+      *    4. Exactly one state input scopes the output probes (the
+      *    CU-142 census narrowing).
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+      *
+      *    5. The continuation output restates the counterparty
+      *    state (Constr 1 [minTime]) with minTime = max(from,
+      *    minTime) (fixInterval, Semantics.hs:447-463).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MARGIN CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-MIN
+           IF WS-MIN-TIME IS LESS THAN WS-FROM
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-FROM
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT RESTATED"
+               END-IF
+           ELSE
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-MIN-TIME
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT RESTATED"
+               END-IF
+           END-IF
+      *
+      *    6. Conservation: the deposit adds exactly the margin to
+      *    the party's contract account (addMoneyToAccount,
+      *    Semantics.hs:566-572), which lives in the script's own
+      *    value.
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           COMPUTE WS-EXPECTED = WS-IN-LOVELACE + WS-PARTY-MARGIN
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-EXPECTED
+               REJECT BECAUSE "MARGIN DEPOSIT NOT CARRIED BY THE SCRIPT"
+           END-IF
+      *
+      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    continuation state tag.
+      *
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-COUNTERPARTY-DEPOSIT.
+      *
+      *    Arm 1 (yaml 53-62) played per the semantics, legs in
+      *    source order.
+      *
+      *    1. The input window: strictly before the counterparty
+      *    margin timeout (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-CP-DEPOSIT-BY
+               REJECT BECAUSE "COUNTERPARTY MARGIN TIMEOUT HAS PASSED"
+           END-IF
+      *
+      *    2. The deposit equality (applyAction,
+      *    Semantics.hs:683-693): the case's quantity is 30000000.
+      *
+           EVALUATE MATCHING WS-C-ACC
+              WHEN CONSTR 1 (WS-C-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-C-ROLE, WS-CP-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSIT ACCOUNT IS NOT THE COUNTERPARTY ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-C-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS ACCOUNT CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "ACCOUNT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-C-PARTY
+              WHEN CONSTR 1 (WS-C-ROLE)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-C-ROLE, WS-CP-ROLE)
+                     REJECT BECAUSE
+                         "DEPOSITING PARTY IS NOT THE COUNTERPARTY ROLE"
+                 END-IF
+              WHEN CONSTR 0 (WS-C-DISCARD)
+                 REJECT BECAUSE
+                     "ADDRESS PARTY CANNOT MATCH A ROLE CASE"
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT PARTY SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-C-TOKEN
+              WHEN CONSTR 0 (WS-C-POL, WS-C-NAME)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-C-POL, WS-ADA-POL)
+                     REJECT BECAUSE "DEPOSIT TOKEN POLICY IS NOT ADA"
+                 END-IF
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-C-NAME, WS-ADA-NAME)
+                     REJECT BECAUSE "DEPOSIT TOKEN NAME IS NOT ADA"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "DEPOSIT TOKEN SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-C-QTY IS NOT EQUAL TO WS-CP-MARGIN
+               REJECT BECAUSE
+                   "DEPOSIT IS NOT THE 30 ADA COUNTERPARTY MARGIN"
+           END-IF
+      *
+      *    3. Role authorization: the counterparty role token of
+      *    the role currency is spent with the transaction
+      *    (Run.hs:1069-1076, 1090-1093).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-CP-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE
+                   "COUNTERPARTY ROLE TOKEN NOT PRESENT IN TX INPUTS"
+           END-IF
+      *
+      *    4. Exactly one state input scopes the output probes.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+      *
+      *    5. The continuation output restates the first-price
+      *    state (Constr 2 [minTime]) with minTime = max(from,
+      *    minTime) (fixInterval, Semantics.hs:447-463).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MARGIN CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-MIN
+           IF WS-MIN-TIME IS LESS THAN WS-FROM
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-FROM
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT RESTATED"
+               END-IF
+           ELSE
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-MIN-TIME
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT RESTATED"
+               END-IF
+           END-IF
+      *
+      *    6. Conservation: the deposit adds exactly the
+      *    counterparty margin (addMoneyToAccount,
+      *    Semantics.hs:566-572).
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           COMPUTE WS-EXPECTED = WS-IN-LOVELACE + WS-CP-MARGIN
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-EXPECTED
+               REJECT BECAUSE "MARGIN DEPOSIT NOT CARRIED BY THE SCRIPT"
+           END-IF
+      *
+      *    7. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    continuation state tag.
+      *
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-FIRST-PRICE.
+      *
+      *    Arm 2 (yaml 65-75), legs in source order.
+      *
+      *    1. The pure wait (yaml 63-64) must have timed out: the
+      *    case-less When reduces only when its timeout <=
+      *    startTime (Semantics.hs:620-630), so a choice presented
+      *    earlier finds no matching case
+      *    (TEApplyNoMatchError, Semantics.hs:830).
+      *
+           IF WS-FROM IS LESS THAN WS-WINDOW-1-OPEN
+               REJECT BECAUSE "FIRST PRICE WINDOW NOT OPEN"
+           END-IF
+      *
+      *    2. The input window: the choice When must still stand
+      *    (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-FIRST-BY
+               REJECT BECAUSE "FIRST PRICE DEADLINE HAS PASSED"
+           END-IF
+      *
+      *    3. The choice equality (applyAction,
+      *    Semantics.hs:694-704): the input's choice id must equal
+      *    the case's ("Price in first window" by Role
+      *    "OracleRoleToken"; ChoiceId = ChoiceId
+      *    BuiltinByteString Party, Types.hs:162) and the
+      *    chosen number must be in bounds (inBounds,
+      *    Types.hs:494-495; the case's Bound 0 1000000000,
+      *    yaml 68-70).
+      *
+           EVALUATE MATCHING WS-P1-CHOICE
+              WHEN CONSTR 0 (WS-P1-NAME, WS-P1-OWNER)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-P1-NAME, WS-FIRST-NAME)
+                     REJECT BECAUSE "CHOICE IS NOT THE FIRST WINDOW PRICE"
+                 END-IF
+                 EVALUATE MATCHING WS-P1-OWNER
+                    WHEN CONSTR 1 (WS-P1-ROLE)
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-P1-ROLE, WS-ORACLE-ROLE)
+                           REJECT BECAUSE
+                               "CHOICE OWNER IS NOT THE ORACLE ROLE"
+                       END-IF
+                    WHEN CONSTR 0 (WS-P1-DISCARD)
+                       REJECT BECAUSE
+                           "ADDRESS OWNER CANNOT MATCH A ROLE CHOICE"
+                    WHEN OTHER
+                       REJECT BECAUSE "CHOICE OWNER SHAPE NOT RECOGNISED"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE "CHOICE ID SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-P1-NUM IS LESS THAN WS-PRICE-MIN
+               REJECT BECAUSE "PRICE BELOW THE CHOICE LOWER BOUND"
+           END-IF
+           IF WS-P1-NUM IS GREATER THAN WS-PRICE-MAX
+               REJECT BECAUSE "PRICE ABOVE THE CHOICE UPPER BOUND"
+           END-IF
+      *
+      *    4. Role authorization: the oracle role token of the
+      *    role currency is spent with the transaction
+      *    (Run.hs:1069-1076, 1090-1093).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-ORACLE-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "ORACLE ROLE TOKEN NOT PRESENT IN TX INPUTS"
+           END-IF
+      *
+      *    5. Exactly one state input scopes the output probes.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+      *
+      *    6. The continuation output restates the second-price
+      *    state (Constr 3 [minTime, firstPrice]) with minTime =
+      *    max(from, minTime) (fixInterval, Semantics.hs:447-463)
+      *    and firstPrice = the chosen number (the state choices
+      *    insert, Semantics.hs:694-704).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "PRICE CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-MIN
+           IF WS-MIN-TIME IS LESS THAN WS-FROM
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-FROM
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT RESTATED"
+               END-IF
+           ELSE
+               IF WS-OUT-MIN IS NOT EQUAL TO WS-MIN-TIME
+                   REJECT BECAUSE
+                       "CONTINUATION MINIMUM TIME NOT RESTATED"
+               END-IF
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 1 RETURNING WS-OUT-PRICE
+           IF WS-OUT-PRICE IS NOT EQUAL TO WS-P1-NUM
+               REJECT BECAUSE "CHOICE NOT RESTATED IN THE CONTINUATION"
+           END-IF
+      *
+      *    7. Conservation: a choice applies no value (the state
+      *    choices insert only, Semantics.hs:694-704).
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-IN-LOVELACE
+               REJECT BECAUSE "CHOICE MUST NOT MOVE CONTRACT VALUE"
+           END-IF
+      *
+      *    8. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    continuation state tag.
+      *
+           REJECT BECAUSE "CONTINUATION STATE TAG NOT EXPRESSIBLE".
+      *
+       CHECK-SECOND-PRICE.
+      *
+      *    Arm 3 (yaml 79-87 with the settlement tree yaml 88-174),
+      *    legs in source order.
+      *
+      *    1. The pure wait (yaml 76-77) must have timed out: the
+      *    second window opens only after the first window has
+      *    shut (1645590885000).
+      *
+           IF WS-FROM IS LESS THAN WS-WINDOW-2-OPEN
+               REJECT BECAUSE "SECOND PRICE WINDOW NOT OPEN"
+           END-IF
+      *
+      *    2. The input window: the second-choice When must still
+      *    stand (Semantics.hs:620-630).
+      *
+           IF WS-TO IS NOT LESS THAN WS-SECOND-BY
+               REJECT BECAUSE "SECOND PRICE DEADLINE HAS PASSED"
+           END-IF
+      *
+      *    3. The choice equality and bounds (as CHECK-FIRST-PRICE
+      *    step 3; "Price in second window", yaml 81-87).
+      *
+           EVALUATE MATCHING WS-P2-CHOICE
+              WHEN CONSTR 0 (WS-P2-NAME, WS-P2-OWNER)
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-P2-NAME, WS-SECOND-NAME)
+                     REJECT BECAUSE "CHOICE IS NOT THE SECOND WINDOW PRICE"
+                 END-IF
+                 EVALUATE MATCHING WS-P2-OWNER
+                    WHEN CONSTR 1 (WS-P2-ROLE)
+                       IF NOT FUNCTION EQUALS-BYTES(
+                              WS-P2-ROLE, WS-ORACLE-ROLE)
+                           REJECT BECAUSE
+                               "CHOICE OWNER IS NOT THE ORACLE ROLE"
+                       END-IF
+                    WHEN CONSTR 0 (WS-P2-DISCARD)
+                       REJECT BECAUSE
+                           "ADDRESS OWNER CANNOT MATCH A ROLE CHOICE"
+                    WHEN OTHER
+                       REJECT BECAUSE "CHOICE OWNER SHAPE NOT RECOGNISED"
+                 END-EVALUATE
+              WHEN OTHER
+                 REJECT BECAUSE "CHOICE ID SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           IF WS-P2-NUM IS LESS THAN WS-PRICE-MIN
+               REJECT BECAUSE "PRICE BELOW THE CHOICE LOWER BOUND"
+           END-IF
+           IF WS-P2-NUM IS GREATER THAN WS-PRICE-MAX
+               REJECT BECAUSE "PRICE ABOVE THE CHOICE UPPER BOUND"
+           END-IF
+      *
+      *    4. Role authorization: the oracle role token (Run.hs:
+      *    1069-1076, 1090-1093).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-ROLE-CURRENCY WS-ORACLE-ROLE
+                 RETURNING WS-ROLE-QTY
+           IF WS-ROLE-QTY IS LESS THAN 1
+               REJECT BECAUSE "ORACLE ROLE TOKEN NOT PRESENT IN TX INPUTS"
+           END-IF
+      *
+      *    5. Exactly one state input scopes the output probes.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+      *
+      *    6. The state must hold both margins: the settlement
+      *    pays out of the loser's account and Close refunds both
+      *    (Semantics.hs:599-616, 594-598), all from the script's
+      *    own value.
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           COMPUTE WS-MARGIN-TOTAL = WS-PARTY-MARGIN + WS-CP-MARGIN
+           IF WS-IN-LOVELACE IS LESS THAN WS-MARGIN-TOTAL
+               REJECT BECAUSE "MARGINS NOT HELD BY THE CONTRACT"
+           END-IF
+      *
+      *    7. The settlement and close are final: the same
+      *    transaction reduces the let/if/pay tree (yaml 88-174)
+      *    and the Close (yaml 174, 176) leaves no continuation
+      *    output at this script.
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+      *
+      *    8. Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    settlement payout pin - the pay (the difference capped
+      *    by the loser's margin, Semantics.hs:599-616) and the
+      *    refunds must sit at the role-payout validator
+      *    (Run.hs:1045-1047, 775-781) and no probe reads a
+      *    non-own script output.
+      *
+           REJECT BECAUSE "SETTLEMENT PAYOUT DELIVERY NOT EXPRESSIBLE".
+      *
+       CHECK-S0-CLOSE.
+      *
+      *    The empty-input reduction of the outer When (yaml
+      *    181-182): timeout <= startTime with the trimmed
+      *    startTime = max(from, minTime) (Semantics.hs:620-630 +
+      *    447-463); inside the span Marlowe errors the transaction
+      *    as ambiguous, so both legs must hold. A pre-timeout
+      *    close is the useless-transaction error
+      *    (Semantics.hs:821-822) and rejects here.
+      *
+           IF WS-FROM IS LESS THAN WS-DEPOSIT-BY
+               IF WS-MIN-TIME IS LESS THAN WS-DEPOSIT-BY
+                   REJECT BECAUSE "PARTY MARGIN TIMEOUT NOT REACHED"
+               END-IF
+           END-IF
+      *
+      *    The accounts are empty in this state, so Close refunds
+      *    nothing and the final contract leaves no continuation
+      *    output at this script (Semantics.hs:594-598).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF.
+      *
+       CHECK-S1-CLOSE.
+      *
+      *    The empty-input reduction of the counterparty When (yaml
+      *    179-180): the same two-leg close fence.
+      *
+           IF WS-FROM IS LESS THAN WS-CP-DEPOSIT-BY
+               IF WS-MIN-TIME IS LESS THAN WS-CP-DEPOSIT-BY
+                   REJECT BECAUSE "COUNTERPARTY MARGIN TIMEOUT NOT REACHED"
+               END-IF
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+      *
+      *    Keyed fail-closed leg (CBL-28(b)); see banner: the
+      *    refund pin - this close refunds the party's 20 ADA
+      *    margin to the role payout (refundOne,
+      *    Semantics.hs:594-598) and the delivery is unreadable.
+      *
+           REJECT BECAUSE "REFUND DELIVERY NOT EXPRESSIBLE".
+      *
+       CHECK-S2-CLOSE.
+      *
+      *    The empty-input reduction of the first-price When (yaml
+      *    177-178): the same two-leg close fence.
+      *
+           IF WS-FROM IS LESS THAN WS-FIRST-BY
+               IF WS-MIN-TIME IS LESS THAN WS-FIRST-BY
+                   REJECT BECAUSE "FIRST PRICE TIMEOUT NOT REACHED"
+               END-IF
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+      *
+      *    Keyed fail-closed leg (CBL-28(b)): the refund pin -
+      *    this close refunds both margins (50 ADA) to the role
+      *    payouts and the delivery is unreadable.
+      *
+           REJECT BECAUSE "REFUND DELIVERY NOT EXPRESSIBLE".
+      *
+       CHECK-S3-CLOSE.
+      *
+      *    The empty-input reduction of the second-price When (yaml
+      *    175-176): the same two-leg close fence.
+      *
+           IF WS-FROM IS LESS THAN WS-SECOND-BY
+               IF WS-MIN-TIME IS LESS THAN WS-SECOND-BY
+                   REJECT BECAUSE "SECOND PRICE TIMEOUT NOT REACHED"
+               END-IF
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 0
+               REJECT BECAUSE "CLOSE MUST NOT LEAVE A CONTINUATION"
+           END-IF
+      *
+      *    Keyed fail-closed leg (CBL-28(b)): the refund pin -
+      *    this close refunds both margins (50 ADA) to the role
+      *    payouts and the delivery is unreadable.
+      *
+           REJECT BECAUSE "REFUND DELIVERY NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-171-MARLOWE-CONTRACT-FOR-DIFFERENCE.

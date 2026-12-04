@@ -1,0 +1,68 @@
+(** Family CU-152 TokenAccount: "an account that can be unlocked with
+    a token" (TokenAccount.hs:13-14). The on-chain subject is the
+    parameterized spending validator validate account _ _ ptx =
+    valueSpent (scriptContextTxInfo ptx) `geq` accountToken account
+    (TokenAccount.hs:128-129, accountToken = assetClassValue currency 1,
+    :124-125): the value spent by the transaction must hold at least one
+    unit of the account token. The account currency symbol is carried as
+    the typed script parameter it is (PAS-26 `cur: PaymentKeyHash`,
+    valued per instance from the deployment sidecar
+    r32-batteries/CU-152.params.json); the token-name slot takes no
+    script parameter (a Data param refuses [PASC-EP-E008] in that slot),
+    so the instance token name is a quoted hex literal
+    ('6163636f756e74' = "account"). A sum of non-negative input
+    quantities holds >= 1 of one asset exactly when some input holds
+    >= 1, so SpendsAssetAtLeast(ctx.TxInfo, cur, tok, 1) renders the leg
+    exactly. Source datum DatumType TokenAccount (TokenAccount.hs:77-78),
+    strictly decoded; the () redeemer is left unread (disclosed decode
+    difference: the source's typed () redeemer rejects non-unit, this
+    form accepts (battery row DISCLOSED-nonunit-redeemer).
+
+    unit-id: CU-152-plutus-apps-use-case-token-account
+    corpus-row: CC-0152
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
+    source-sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-26
+    lane: w4-cu-152-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    to the ep_* locked surface: uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts. Verdict battery
+    pairs-2.json CU-152-plutus-apps-use-case-token-account (pinned pluc,
+    default and -O1).
+    lane l88 r27 (batch E2, RECORDED GAP, superseded r32): the whole
+    policy was claimed inexpressible and the unit refused — honest guard
+    SpendCoversParamAccountToken, located [PASC-EP-E008], no artifact.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
+    16) — SpendsAssetAtLeast over the PaymentKeyHash currency parameter
+    plus the per-instance token literal renders the gate; the r27
+    "no surface form" premise was false (probe/CU-152, 9 rows OK).
+    Battery r32-batteries/CU-152.json; disclosed: per-instance token
+    literal, () redeemer unread.
+*)
+program PlutusAppsUseCaseTokenAccount;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; cur: PaymentKeyHash;
+
+type
+  UnitDatum = record
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: UnitDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    SpendScript.Datum as UnitDatum;
+  require(SpendsAssetAtLeast(ctx.TxInfo, cur, '6163636f756e74', 1));
+  accept
+end.

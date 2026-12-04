@@ -1,0 +1,156 @@
+(**
+   unit-id: CU-043-sundaeswap-v3-contracts
+   corpus-row: CC-0043
+   source-repo: https://github.com/SundaeSwap-finance/sundae-contracts
+   source-commit: be33466b7dbe0f8e6c0e0f46ff23737897f45835
+   source-path: validators/pool.ak
+   source-sha256: ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a
+   license: unknown
+   purpose: spending/minting (pool.ak is a dual spend/mint multivalidator plus a withdraw-0 manage stake validator; the spending entry is rendered here per the row subject, the mint entry and the manage validator are disclosed above and not rendered per PAS-01; never swapped)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0043-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Family CU-043 SundaeSwap v3 contracts: the core pooled-AMM multivalidator
+   (validators/pool.ak) under the locked PasCard surface, spending purpose,
+   shell 2 of style-guide PAS-17 (params before purpose, no era clause; the
+   CU-128/CU-103 AMM-pool sibling shape: const + datum record + action enum +
+   case dispatch). The Aiken validator pool(manage_stake_script_hash,
+   settings_policy_id) is dual-purpose: its spend entry dispatches
+   PoolRedeemer = PoolScoop | Manage and its mint entry dispatches
+   PoolMintRedeemer = MintLP | CreatePool | BurnPool (lib/types/pool.ak:37-61,
+   :64-88, cited for ABI facts only - off the pinned path and hash); a second
+   validator in the same file, manage (pool.ak:703-871), is a withdraw-0
+   stake script.
+
+   Subject choice (PAS-20/CU-165): the spending entry is rendered here - the
+   row's core pooled-AMM policy ("guarding access to the pools assets",
+   pool.ak:30-31), and the only sibling-AMM precedent rendering (CU-103,
+   CU-110, CU-128 are spending-pool artifacts). The mint entry and the
+   manage validator are disclosed below and not rendered (PAS-01 one
+   program per file; the manage entry is additionally a rewarding-purpose
+   script, PAS-15(13), unexercised on this surface). Never swapped.
+
+   Expressible subset. One leg of PoolScoop: the market-open fence
+   `expect interval.is_entirely_after(validity_range, datum.market_open)`
+   (pool.ak:261). The pinned dependency aiken-lang/stdlib v2 (aiken.lock)
+   grounds the helper - a vendored v2.1.0 copy of the same major pin in
+   this corpus reads: closed bound low demands point < low, open bound
+   demands point <= low, non-finite is False (interval.ak:389-399) - every
+   finite arm reduces to the effective lower bound being strictly after
+   the point, so per PAS-16 it spells StartsAfter, not StartsAtOrAfter.
+   market_open is a datum Int (lib/types/pool.ak:26, UNIX milliseconds),
+   kept as an Integer field under the CU-041 convention (no PosixTime type
+   on this surface, no unit conversion). Datum ABI: PoolDatum is declared
+   as its consumed subset - market_open only (the CU-032/CU-107
+   records-when-fields-feed-guards convention); the other seven fields
+   (identifier ByteArray, the assets pair, circulating_lp, bid/ask fees,
+   the fee_manager Option, protocol_fees) are non-declarable types
+   (PAS-15(3)/(8)/(10)) or feed only the dropped legs, so the artifact's
+   datum decode is weaker than the source's full PoolDatum expect
+   (pool.ak:61) - recorded, not silenced; the source's
+   `expect Some(datum) = datum` datum-presence demand is the surface's
+   structural spending-datum binding. Redeemer ABI is an exact wire match:
+   PoolScoop = Constr 0, Manage = Constr 1 (lib/types/pool.ak:37-61); the
+   payloads (signatory_index, scooper_index, input_order) have no
+   constructor-payload form (PAS-15(3); PAS-13) and the scooper-skip legs
+   die with them. An undeclared redeemer matches no arm and rejects - the
+   structural counterpart of the source's else(_) { fail } catch-all
+   (pool.ak:558-560).
+
+   Everything else sits below the expressive subset. PoolScoop: the
+   authorized-scooper check (pool.ak:243-255) reads the settings datum out
+   of the reference inputs (no reference-input accessor, PAS-15(6)/(8);
+   the CU-165 recording) and indexes two lists by redeemer payloads
+   (PAS-15(6)) - the FC03 const-set form is barred, it would need
+   fabricated key hashes (A7/PAS-21(3)); the scoop execution itself is
+   process_orders recursion over the ordered inputs, outputs, datums and
+   withdrawals (pool.ak:166-217, lib/calculation) - loops and recursion
+   (PAS-15(6)/(7)); the fee arithmetic (amortized base fee ceiling
+   division pool.ak:137-140, expected_fees_collected :226-227, the
+   protocol-fee equalities :230-231 and :290-292) is below the evidenced
+   >= (PAS-15(11)); the mint check minted_correct_pool_tokens (:577-599)
+   needs mint-token dict operations (PAS-11 bars invented mint accessors;
+   the evidenced MintsExactlyOne/AuthoritySpent guards are deliberately
+   not reused - they would fabricate quantity and reference conditions
+   the source never states, the CU-104/CU-113 wording); the value census
+   has_expected_pool_value (:603-681) needs value flatten/fold/quantity
+   algebra (PAS-15(6)/(11)/(12)); the continuing-output checks (pool
+   payment-credential equality :117-118, the field-unchanged datum
+   conjunction and stake-credential equality :295-303, the circulating_lp
+   equality :288) need output and output-datum reads (PAS-15(8) family).
+   Manage: the fold over transaction.redeemers hunting the manage-stake
+   withdrawal (:305-333) needs a redeemers enumeration, a script-purpose
+   pattern match and the ManageRedeemer payloads (PAS-15(3)/(6)/(8)) plus
+   an own-input-index equality no accessor reaches. The validator
+   parameters manage_stake_script_hash and settings_policy_id have no
+   form on this surface and feed only dropped legs; nothing is fabricated
+   (PAS-21(3)).
+
+   Posture (PAS-19): both branches are load-bearing - PoolScoop authorizes
+   pool asset movement (swaps, deposits, withdrawals, fee accrual) and
+   Manage authorizes fee-withdrawal and fee-update governance - so
+   documented fail-open (PAS-19(c)) is barred; each branch fails closed
+   per PAS-19(b) with the CU-106/CU-103/CU-128 mechanism (the
+   review-endorsed accepted line, w4-r1 CU-103-pascard review class 3,
+   followed by the W7 CU-114/CU-062 siblings): it requires the signature
+   of the 56-zero const nobody (PAS-21(3) instantiation placeholder, not
+   a source value), which no real key satisfies. The market-open fence
+   stays live ahead of it in source guard order (scooper authorization,
+   pool.ak:243-255, precedes the fence, :261); the branch still accepts
+   nothing. The source pins no literal key hash, deadline, or amount
+   usable here; none is added beyond the placeholder.
+
+   Net acceptance relation against the source's spending entry: strictly
+   stronger. The artifact accepts nothing - every well-formed redeemer
+   lands on a fail-closed branch or matches no arm - while the source
+   accepts authorized, correctly priced, post-market-open scoops and
+   manage invocations; source-rejected transactions are rejected here
+   too, so no class is loosened. The disclosed cost is the pool's entire
+   liveness: scoops and manage actions are unreachable on this artifact,
+   and the unrendered mint entry and manage validator are unaddressed by
+   it (PAS-01).
+
+   License: the corpus record for this row is empty; the work order pins
+   license: unknown and the value is recorded exactly as given (W7
+   user-ruling promotion, disclosed in the lane record).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program SundaeswapV3Contracts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  PoolDatum = record
+    market_open: Integer;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: PoolDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as PoolDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      require(StartsAfter(ctx.TxInfo.Validity, D.market_open));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
+end.

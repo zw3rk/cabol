@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0094",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "04880bed815dff3e53d36eaa410110b4c3d10ad9",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "note": "converted form refuses instead of shipping the guard-free Buy path (redeemer-blind Close guard fail-open, marketplace.ak:32-56)",
+  "path": "packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak",
+  "repo": "MeshJS/mesh",
+  "sha256": "b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8"
+ },
+ "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .SellerProceedsAndOwnerFeePaid.",
+ "rows": [],
+ "unit": "CU-094-mesh-marketplace"
+}

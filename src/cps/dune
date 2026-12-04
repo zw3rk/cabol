@@ -1,0 +1,32 @@
+(library
+ (name cabol_cps)
+ (public_name cabol.cps)
+ (libraries cabol.common cabol.validation cabol.family_datums cabol.parser str zarith)
+ (modules
+  cps_ast
+  cps_pp
+  datum_schema
+  desugar
+  transform
+  transform_context
+  transform_expr
+  transform_validate
+  transform_perform
+  transform_evaluate
+  transform_utils
+  transform_perf
+  transform_error
+  transform_v3_helpers
+  cps_validator
+  optimize
+  field_analysis
+  field_resolver
+  add_locations_enhanced
+  redefines_types
+  redefines_utils
+  transform_si_walker))
+
+(executable
+ (name test_cps)
+ (modules test_cps)
+ (libraries cabol.parser cabol.cps))

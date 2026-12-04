@@ -1,0 +1,71 @@
+(** Family CU-041 vesting: time-locked payment with owner clawback
+    (Cardano Foundation Aiken template, spend validator) in the PasCard
+    route register (FC01-claim record/body shape, FC04 params/purpose
+    order, FC06 strict StartsAfter). The source spend arm
+    accepts key_signed(owner) OR (key_signed(beneficiary) AND
+    valid_after(lock_until)) with the redeemer ignored; this surface
+    has no disjunction or conditional branch that could keep both paths
+    in one unconstrained-redeemer artifact, so the expressible subset
+    translated here is the beneficiary claim path — SignedBy(beneficiary)
+    and a validity lower bound strictly after lockUntil — and the owner
+    clawback path is dropped fail-closed as a recorded capability gap
+    (battery row reject-owner-clawback-dropped), not a silence. Strictness follows the pinned dependency
+    sidan-lab/vodka 0.1.23 valid_after: with the inclusive lower bound
+    that wallets emit, only a bound beyond lock_until passes (the
+    template's own test unlocks at lock_until + 1 ms; "once lock_until
+    passes"), so StartsAfter, not StartsAtOrAfter. lockUntil keeps the
+    source's POSIX-milliseconds convention in an Integer field (no
+    PosixTime type on this surface; no unit conversion). owner and
+    beneficiary are the source key_signed ByteArrays as PaymentKeyHash;
+    owner is declared in source field order to preserve the datum shape
+    but is unread here — its only use was the dropped clawback path.
+    The ignored redeemer stays unconstrained (no case dispatch). The
+    source's expect Some(datum) and else(_) { fail } become, on this
+    surface, the datum binding and the purpose spending clause. The
+    source has no value, output, or mint constraint; none is added.
+    The five Aiken test blocks and the mocktail harness are not
+    translated (no host-language code).
+
+    unit-id: CU-041-cardano-foundation-template-vesting-aike
+    corpus-row: CC-0041
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: vesting/onchain/aiken/validators/vesting.ak
+    source-sha256: 88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cu-041-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateVesting;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VestingDatum = record
+    lockUntil: Integer;
+    owner: PaymentKeyHash;
+    beneficiary: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VestingDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VestingDatum;
+  require(SignedBy(ctx.TxInfo, D.beneficiary));
+  require(StartsAfter(ctx.TxInfo.Validity, D.lockUntil));
+  accept;
+end.

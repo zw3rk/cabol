@@ -1,0 +1,107 @@
+{
+  "format": "cabol-midnight-lane-h-handoff",
+  "version": 1,
+  "date": "2026-10-03",
+  "sourceHead": "59c24e65b",
+  "status": "Source implemented; final split installed closure verification pending controller scheduling and independent review.",
+  "commits": [
+    "f6ffb1f0d",
+    "a2fcd540a",
+    "67d0e94cc",
+    "a1a6c4d76",
+    "238ad740e",
+    "c27ea7c34",
+    "59c24e65b"
+  ],
+  "pins": {
+    "node": "24.1.0",
+    "compact-runtime": "0.16.0",
+    "compact-js": "2.5.0",
+    "midnight-js": "4.0.4",
+    "ledger-v8": "8.1.2",
+    "wallet-sdk-facade": "3.0.0",
+    "fs-ext": "2.1.1",
+    "npmDepsHash": "sha256-EYLNLcg/gdWLt/pO5FVClogTQ3qaW1SMxwIwiBc5qJ8="
+  },
+  "builds": [
+    {
+      "kind": "monolithic-first-native",
+      "timeoutSeconds": 900,
+      "outcome": "timeout",
+      "observations": [
+        "First-time Node source/header prerequisites occupied approximately eight minutes (wall observation, not a benchmark).",
+        "npm patch phase completed in 53 seconds (raw log).",
+        "Native Classic Level compile remained active at timeout."
+      ]
+    },
+    {
+      "kind": "monolithic-cached",
+      "timeoutSeconds": 900,
+      "outcome": "pass",
+      "output": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0",
+      "observations": [
+        "npm installed 179 packages in 9 seconds.",
+        "Native configure/rebuild completed in 4 minutes 56 seconds.",
+        "Fixup completed in 1 minute 6 seconds.",
+        "Install check passed fs-ext import and ClassicLevel put/get/close; UUID wrapper passed.",
+        "Darwin audit emitted patchelf-not-found diagnostics for bundled foreign prebuilds; final split removes those ClassicLevel prebuilds after the source build."
+      ]
+    },
+    {
+      "kind": "split-dependencies",
+      "timeoutSeconds": 900,
+      "outcome": "timeout-inconclusive-under-contention",
+      "derivation": "/nix/store/6kb7j9rm8x30cvcpm7n0klrxb521773h-cabol-midnight-runtime-dependencies-1.0.0.drv",
+      "observations": [
+        "Live tool output recorded 179 packages installed in 10 seconds and entry into native rebuild.",
+        "At 11:02:33 local host load was 92.80/88.05/64.90; swap used 20677.12MiB of 21504MiB.",
+        "At 11:05:15 host load was 83.02/80.68/65.44.",
+        "At timeout, owned build child processes were confirmed gone. No unrelated process was signalled.",
+        "The retained Nix daemon log is empty; no raw log has been invented. Live output remains in this session tool transcript."
+      ]
+    }
+  ],
+  "completedChecks": [
+    {
+      "command": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --test test/midnight_product/installed/*.test.mjs",
+      "outcome": "10/10 pass at238ad740e"
+    },
+    {
+      "command": "/nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --test test/midnight_product/installed/loader.test.mjs",
+      "outcome": "3/3 pass after59c24e65b ordering change"
+    },
+    {
+      "command": "/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight/node test/midnight_product/installed/sdk-smoke.mjs /nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+      "outcome": "Installed singleton module identity and actual pinned SDK HTTP polling cleanup PASS (return and deadline branches). Local HTTP fixture only; SDK readiness handshake excludes cold import from the polling deadline."
+    },
+    {
+      "command": "env -i PATH=/usr/bin:/bin CABOL_MIDNIGHT_SDK_ROOT=/nix/store/661pjv7k4gkhjh9z4kvg1l7wrkw86r63-cabol-midnight-runtime-1.0.0/share/cabol/midnight CABOL_MIDNIGHT_SCALAR_BUNDLE=/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-pkg CABOL_MIDNIGHT_SCALAR_ASSETS=/Users/angerman/Projects/zw3rk/cabol/build/midnight-gateb-parity2/direct-zkconfig CABOL_MIDNIGHT_BOARD_BUNDLE=/Users/angerman/Projects/zw3rk/cabol/build/midnight-direct/parity/direct-pkg /nix/store/2q5an9rpdq4vhc5ag04ajxnzxxqsqchq-nodejs-24.1.0/bin/node --test test/midnight_product/contract-ops/sdk-offline.test.mjs",
+      "cwd": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-contract-ops-20261003",
+      "outcome": "2/2 pass, no skipped tests, using immutable candidate SDK closure; public fixtures only, no wallet/proof/network requests."
+    }
+  ],
+  "remaining": [
+    "Controller-scheduled native dependency split build under a wall-clock bound after host contention drops.",
+    "Rebuild lightweight runtime with final assembled D/E/F/H source.",
+    "Run scripts/test/midnight_product_installed.sh <final-output>.",
+    "Independent source review and final composed snapshot-provider integration checks.",
+    "Live devnet/preprod and Linux builds remain outside this bounded slice; no claim of their acceptance."
+  ],
+  "integration": {
+    "runnerEnvironment": "CABOL_MIDNIGHT_RUNTIME_RUNNER=<out>/bin/cabol-midnight-runtime",
+    "runtimeRoot": "<out>/share/cabol/midnight",
+    "node": "<runtimeRoot>/node",
+    "dependencies": "Nix passthru.dependencies; immutable store node_modules link only, no checkout/spike links.",
+    "loader": "loadCheckedContract({validatedBundle}) returns frozen {module,abi,root,packageDigest,circuits,zkConfigProvider}. Provider snapshots getProverKey/getVerifierKey/getZKIR/get/getVerifierKeys/asKeyMaterialProvider return isolated copies. E/F/D must consume it rather than reread assets.",
+    "argumentsFile": "Recognized but rejected for raw bridge requests; product CLI strictly decodes --args before sending typed arguments.",
+    "request": "one bounded JSON stdin request; one versioned JSON stdout result; sanitized stderr; --new-operation-id returns UUIDv4 newline only."
+  },
+  "limits": [
+    "Successful monolithic candidate predates final asset snapshot provider; its native and SDK closure checks do not imply final assembled product acceptance.",
+    "No actual wallet seed access, proof service requests, native key generation, chain transactions, or pushes occurred.",
+    "Controller explicitly requested no further native retry under current contention and owns next scheduled heavyweight build."
+  ],
+  "logProvenance": "H-build-log-provenance.json",
+  "buildCommand": "nix build -L --impure --no-link --print-out-paths --max-jobs 1 --cores 1 --expr 'let pkgs = import /nix/store/nj4pscwrcbmm7ib6zwpgsv47rnd9jrq2-source {}; in pkgs.callPackage ./nix/midnight-runtime.nix {}'",
+  "timeoutEnforcement": "Python subprocess.run(argv, timeout=900); TimeoutExpired exits with Nix build exceeded 900 seconds. Owned child cleanup verified after split timeout."
+}

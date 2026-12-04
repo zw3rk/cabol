@@ -1,0 +1,288 @@
+/ unit-id: CU-045-minswap-stableswap
+/ corpus-row: CC-0045
+/ source-repo: https://github.com/minswap/minswap-stableswap
+/ source-commit: 0f093d57f158572437f7fb02b967672508867a19
+/ source-path: validators/pool_validator.ak
+/ source-sha256: 3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc
+/ license: GPL-3.0-only
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0045-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Minswap StableSwap pool validator (minswap/minswap-stableswap,
+/ validators/pool_validator.ak), translated onto the locked Karda
+/ surface (locked FC01 fixture layer: slash comments and q-shaped
+/ bindings). One parameterized validator,
+/ validator(params: PoolParams) (pool_validator.ak:19-60), guards
+/ the pool UTxO of a stableswap AMM: it asserts a Spending purpose
+/ (line 27), resolves the spent input by that purpose's own
+/ reference (line 28), and dispatches on a three-variant
+/ PoolRedeemer (lib/stableswap/types.ak:52-56). The spent datum is
+/ a PoolDatum (types.ak:45-50): balances (one integer per pool
+/ asset), total_liquidity, amp, order_hash. The pool configuration
+/ lives in the validator parameter PoolParams (types.ak:58-69):
+/ nft_asset, lp_asset, license_symbol, admin_asset,
+/ maximum_deadline_range, assets, multiples, fee, admin_fee,
+/ fee_denominator.
+/
+/ Purpose mapping: the source is a single-purpose spending
+/ validator, so the spending combinator applies and the entry below
+/ is stated -- purpose fixed at the call site (LD-K3; the CU-043/
+/ CU-164 posture). The redeemer dispatch (ApplyPool, lines 30-40;
+/ WithdrawAdminFee, 41-49; UpdateAmpOrStakeCredential, 50-57) is
+/ in-policy constructor dispatch, pre-lock route only (KRD-15(4));
+/ no redeemer reaches a locked policy, and the family idiom of
+/ separate artifacts per decision path (FC06 refund shape) cannot
+/ be applied either -- the locked combinator passes no redeemer to
+/ any policy -- so one exported policy carries all three arms'
+/ fate, and it fails closed (below).
+/
+/ Datum module: PoolDatumV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1) is
+/ the campaign datum-module stand-in named for the source's
+/ PoolDatum record (types.ak:45-50; the same stand-in the unit's
+/ AdaBasic artifact names), declaring PoolDatum as constrType tag 0
+/ with the four source fields in order. The fixture module form
+/ attests only the PubKeyHash and POSIXTime field types (authority
+/ lines 947-959), so the List<Int> balances and the ValidatorHash
+/ order_hash field spellings are the product datum library's
+/ implementation contract (the CU-164/CU-165 datum note); the gap
+/ is recorded. The source's entry datum is itself required and
+/ typed (pool_validator.ak:21), so the combinator's required-Just
+/ decode mirrors the source boundary -- a datum-less or mistyped
+/ spend aborts before any policy, in both.
+/
+/ Validator parameters (KRD-19(3)): the ten PoolParams fields are
+/ deploy-time constants of the script bytes. Relocating them into
+/ the datum module's constrType record would change the trust model
+/ -- the spend datum is rewritten by every ApplyPool transaction,
+/ while the source pins nft_asset, lp_asset, license_symbol,
+/ admin_asset, maximum_deadline_range, assets, multiples, fee,
+/ admin_fee and fee_denominator at deployment -- and this surface
+/ has no sanctioned identity-literal spelling for the byte-string
+/ policy ids and asset names (KRD-12; KRD-15(1)), so no datum
+/ relocation exists (the unit's AdaBasic ruling, kept consistent):
+/ they remain named contract parameters only, consumed by the
+/ kernels below, and the parameter selection is a recorded gap.
+/
+/ Time mapping: the only time fence is ApplyPool's license window
+/ (lines 162-165). find_posix_time_range (1163-1167) reads both
+/ validity bounds, and the deadline is the license token's name
+/ read as an integer (find_license_deadline, 1191-1198; utils.ak
+/ bytearray_to_int:36): it must be >= the validity upper bound and
+/ <= the lower bound + maximum_deadline_range. The validity upper
+/ bound is not a documented checked view -- only the effective
+/ finite lower bound tx[`validity;`from] is sanctioned (authority
+/ lines 977-981; KRD-15(6)) -- and the fence additionally needs
+/ interval arithmetic (lower + maximum_deadline_range), the
+/ value.tokens/dict.to_list walk and the byte-array-to-int read.
+/ No KRD-16 helper pin arises: the fence is the validator's own
+/ two-sided comparison over its own deadline decode, not a pinned
+/ dependency helper; both comparisons are carried by the
+/ licenseWindow kernel below with the upper bound and the summed
+/ bound arriving already computed.
+/
+/ Inexpressible legs, recorded not silenced:
+/
+/ APPLYPOOL (lines 63-256): the pool-output fetch -- exactly one
+/   output at the pool's full address (95-102) -- needs the outputs
+/   and address views; the single-pool-input count by payment
+/   credential (107-116) needs the inputs and credential views; the
+/   pool-output datum decode, inline or from the transaction datum
+/   map (118-135; utils.ak must_find_script_datum:382), needs the
+/   datum-map read; the pool-NFT quantity checks, the pool-value
+/   well-formedness (check_pool_value, 1171-1189: value.flatten
+/   length == stable-asset count + 2) and the mint reconciliation
+/   (value.from_minted_value(mint) == the LP delta, 241-255) need
+/   the value quantity/flatten/minted views -- all unsanctioned
+/   (KRD-15(5),(6)); the amp and order_hash continuity comparisons
+/   (148-149) are carried by fieldUnchanged. The batcher input at
+/   the redeemer's license_index (151-154; utils.ak
+/   list_at_index:214) and its license token read are unreachable
+/   (inputs view + token walk, above). The order inputs -- the
+/   inputs paid to a script credential equal to the datum's
+/   order_hash (166-178) -- their reordering by the redeemer's
+/   reversed input_indexes (184-189), the user outputs at neither
+/   the pool nor batcher address (190-197), and the index
+/   uniqueness and list-length alignments (199-209; utils.ak
+/   is_list_unique:357, compare_list_length:301) need the inputs/
+/   outputs/credential views and list machinery (filter, fold,
+/   push, length); the per-asset balance maps (210-225) need the
+/   value quantity view. apply_orders (454-616) then walks the
+/   (order input, order output) pairs by recursion: each order
+/   datum decodes inline or from the datum map (487-491), the
+/   receiver-address, positive batcher_fee/output_ada and
+/   receiver-datum-hash coupling must hold (500-514), and each
+/   OrderStep (types.ak:23-29) applies one stableswap transition --
+/   Exchange (517-534, 810-918), Deposit (535-551, 618-740),
+/   Withdraw (552-563, 742-808), WithdrawImbalance (564-580,
+/   920-1043), WithdrawOneCoin (581-598, 1045-1161) -- computing
+/   new datum balances, value balances and liquidity with the
+/   convergent invariant math of lib/stableswap/pool_utils.ak
+/   (get_d 29-38, get_d_mem 40-43, get_y 61-94, get_y_d 108-128)
+/   under the configured multiples, fee, admin_fee and
+/   fee_denominator. Recursion, the list walks, the Option
+/   destructuring of receiver_datum_hash (500-507) and integer
+/   arithmetic throughout (zip_with, abs, verify_positive_ints,
+/   verify_non_negative_amounts, every + - * / in the fee, LP and
+/   balance formulas -- the CU-105/CU-164 scalar-arithmetic record)
+/   are all outside the locked contract. No partial posture
+/   overstates any of this: only the minimum-acceptance,
+/   positivity and equality decision cores are rendered, as
+/   kernels below.
+/
+/ WITHDRAWADMINFEE (lines 259-352): the single-script-run check
+/   (dict.size(redeemers) == 1, 310) needs the redeemers map view
+/   (KRD-15(6)); the pool-output fetch and datum decode (275-284)
+/   and the NFT and value checks (312-315) replay the ApplyPool
+/   fetches above; the whole-datum-unchanged requirement (317) is
+/   a full-datum equality this surface does not spell (only
+/   per-field scalar cores are carried, by fieldUnchanged); the
+/   withdrawable fee per asset is the pool value minus the datum
+/   balance (324-329, a zip_with subtraction), the output at
+/   fee_to_index must receive exactly those amounts (330-340) and
+/   the input at admin_index must hold the admin asset at quantity
+/   1 (341-348) -- indexed input/output fetches plus value reads;
+/   nothing may be minted (350, value.is_zero over the minted
+/   view). The per-asset exact-amount, admin-presence and no-mint
+/   decision cores are carried by exactQuantity.
+/
+/ UPDATEAMPORSTAKECREDENTIAL (lines 355-452): the same fetches
+/   (single output by payment credential 374-382, datum decode
+/   386-390, redeemers map 412, NFT and value checks 414-417);
+/   only amp may change -- balances, total_liquidity and order_hash
+/   unchanged (420-422) and the value balances unchanged (441) --
+/   the admin asset at admin_index (442-448) and no mint (450).
+/   The unchanged-field and admin/no-mint cores are carried by
+/   fieldUnchanged and exactQuantity.
+/
+/ What the surface does express: the decision cores above,
+/ rendered as pure Boolean kernels over relocated operands (the
+/ CU-165 wave convention; the CU-083 device -- every operand
+/ arrives in an already-comparable spelling by parameter, because
+/ this surface fetches none of them from wire data). The kernels
+/ are contract records, not entries: the exported policy below is
+/ self-contained and touches only its checked tx and datum.
+
+imports:`PlutusV3`PoolDatumV1;
+
+/ licenseWindow: the ApplyPool license fence (pool_validator.ak
+/ 162-165, with find_license_deadline 1191-1198 and
+/ find_posix_time_range 1163-1167): the batcher's license deadline
+/ must be at least the validity upper bound and at most the lower
+/ bound plus maximum_deadline_range -- a license valid now and not
+/ expiring within the parameterized window. Both comparisons keep
+/ the source's own directions and operand order; the deadline
+/ (the license token name read as an integer), the upper bound and
+/ the summed lower bound arrive by parameter (the validity upper
+/ bound is an unsanctioned view and the sum is arithmetic,
+/ KRD-15(6)). 1b: the license covers the transaction's window;
+/ 0b: it does not.
+licenseWindow:{[deadline;validityUpper;validityLowerPlusMaxRange]
+  notExpired:deadline>=validityUpper;
+  withinWindow:deadline<=validityLowerPlusMaxRange;
+  ok:notExpired&withinWindow;
+  ok };
+
+/ fieldUnchanged: the continuity cores shared by the three arms --
+/ ApplyPool's amp and order_hash (148-149), WithdrawAdminFee's
+/ unchanged pool datum (317, stated per field), UpdateAmp's
+/ unchanged balances, total_liquidity and order_hash (420-422) and
+/ unchanged value balances (441): the before and after operands
+/ arrive by parameter in already-comparable spellings (the output
+/ side of each comparison sits in the pool output's datum or value,
+/ unfetchable, KRD-15(5),(6)); the equality is the attested idiom.
+/ 1b: the field is unchanged; 0b: it moved.
+fieldUnchanged:{[before;after]
+  same:before=after;
+  same };
+
+/ orderMinMet: the minimum-acceptance comparisons of the five
+/ order steps -- Exchange's amount_out >= minimum_asset_out (913),
+/ Deposit's lp_amount >= minimum_lp (735), Withdraw's per-asset
+/ actual >= expected (compare_list_with, 765-770),
+/ WithdrawImbalance's withdrawal_lp_amount >= necessary_lp_amount
+/ (985) and WithdrawOneCoin's amount_out >= minimum_amount_out
+/ (1127): each pair arrives by parameter (the quantities are
+/ computed by the invariant math recorded above, unspellable);
+/ the source's own >= is kept. 1b: the step met its minimum;
+/ 0b: it did not.
+orderMinMet:{[actual;minimum]
+  met:actual>=minimum;
+  met };
+
+/ aboveFloor: the positivity guards -- batcher_fee > 0 (511),
+/ output_ada > 0 (512), minimum_asset_out > 0 (518), minimum_lp >
+/ 0 (536), amount_in > 0 (911), amount_lp_in > 0 (1114) and
+/ WithdrawImbalance's necessary_lp_amount > 1 (984): the floor
+/ arrives by parameter (0 for the positivity guards, 1 for the
+/ strictly-positive-LP guard) so both spell with the source's own
+/ strict >. 1b: the quantity is above the floor; 0b: it is not.
+aboveFloor:{[quantity;floor]
+  ok:floor<quantity;
+  ok };
+
+/ exactQuantity: the reconciliation equalities -- the pool NFT at
+/ quantity 1 in both pool values (142-143, 312-313, 414-415), the
+/ minted value equal to exactly the LP delta (254) or zero for the
+/ no-mint arms (350, 450), the fee output's per-asset amounts
+/ equal to the accumulated admin fee (324-340), the admin asset at
+/ quantity 1 (348, 448), the ada-out coupling amount_ada_out ==
+/ output_ada (786, 1007), the change-LP identity (1008, the
+/ withdrawal-minus-necessary difference arriving computed), the
+/ receiver-address and receiver-datum-hash couplings (500-514) as
+/ relocated equalities, and the count identities (exactly one pool
+/ output 95-102, exactly one pool input 107-116, exactly one
+/ redeemer 310 and 412, check_pool_value's flatten length ==
+/ stable count + 2 at 1188, the withdraw output-length checks 802
+/ and 1028-1037, and the length alignments 199-209). Every
+/ actual/expected pair arrives by parameter. 1b: the quantities
+/ agree; 0b: they do not.
+exactQuantity:{[actual;expected]
+  agree:actual=expected;
+  agree };
+
+/ Pure business logic receives checked TxInfo and PoolDatum values.
+/ No acceptance leg of any redeemer relates only the checked tx and
+/ the spent datum: every leg correlates the pool datum with wire
+/ data this surface cannot fetch -- the pool output, the sibling
+/ inputs and outputs, the values, the mint, the redeemers map --
+/ and the redeemer dispatch itself has no carrier (KRD-15(4)).
+/ There is no signer, deadline or datum-carried condition to
+/ restate (the license deadline rides a token name, not the
+/ datum), and a surrogate condition would state a rule the source
+/ does not make. Fail closed, as the CU-033 shape: the policy is a
+/ guard no admissible input satisfies.
+poolLogic:{[tx;datum]
+  / pool_validator.ak lines 29-58 -- the three redeemer arms and
+  / every acceptance leg recorded above are unspellable on this
+  / surface; tx and datum carry the combinator's checked types.
+  / Fail closed: a 0b result rejects every spend of the pool UTxO.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type -- the required-Just decode mirrors the source's
+/ own typed entry datum (pool_validator.ak:21).
+compiledValidator:PlutusV3.spendingValidator[
+  PoolDatumV1.PoolDatum;
+  poolLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+
+/ Net acceptance relation: the spending entry rejects every spend --
+/ strictly stronger than the source, which admits the batched
+/ order applications, admin-fee withdrawals and amp/stake-credential
+/ updates passing all the legs recorded above (the source's own
+/ line-27 expect already rejects every non-spending purpose, so the
+/ artifact covers the source's whole on-chain surface and is never
+/ weaker). The five kernels are contract records, not entries.
+/ Locked-form artifact: accepted-pending-route per A6 (the locked
+/ fixture itself fails the campaign-base check route; style-guide
+/ verification note 2026-09-22); this lane ran no route check (the
+/ work order forbids running the compiler), and the controller
+/ verifies the route at the integration gate.

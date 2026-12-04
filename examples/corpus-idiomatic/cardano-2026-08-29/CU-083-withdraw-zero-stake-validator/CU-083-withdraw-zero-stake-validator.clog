@@ -1,0 +1,146 @@
+% unit-id: CU-083-withdraw-zero-stake-validator
+% corpus-row: CC-0083
+% source-repo: Anastasia-Labs/aiken-design-patterns
+% source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+% source-path: lib/aiken-design-patterns/stake-validator.ak
+% source-sha256: 964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a
+% license: MIT
+% purpose: spending/withdrawal
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0083-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Withdraw-zero / stake validator (source stake-validator.ak): a
+% design-pattern LIBRARY, not a validator - three helper functions for the
+% so-called "withdraw zero trick", "most effective for validators that
+% need to go over multiple inputs" (source :1-10): a minimal spending
+% logic runs per UTxO and delegates to an arbitrary withdrawal logic that
+% runs only once. validate_withdraw/4 (:27-39) fetches the transaction
+% redeemer pair at withdraw_redeemer_index through
+% get_withdraw_scripts_redeemer_at (utils.ak:18-26: expect Some over
+% list.at, :23; expect Withdraw(Script(withdraw_script_hash)) purpose
+% equality, :24) and applies the withdraw_redeemer_validator callback to
+% the fetched redeemer (:38). validate_withdraw_with_amount/6 (:44-64)
+% adds the withdrawals-field read: it builds Script(withdraw_script_hash)
+% as a Credential (:52), re-checks the redeemer purpose equality
+% (:54-57), takes the withdrawal pair at withdrawal_index (:59), requires
+% its credential equal (:61), and applies the two-argument callback with
+% the redeemer and the withdrawn Lovelace (:63). validate_withdraw_minimal/3
+% (:69-77) checks only that the withdrawal at withdrawal_index carries
+% credential Script(withdraw_script_hash) (:74-76). No concrete hash,
+% amount, signer, deadline, or mint logic exists in the source -
+% withdraw_script_hash, the two indices, and the validator callbacks are
+% parameters; none is fabricated here.
+%
+% purpose is spending+withdrawal because the pattern IS the coupling of
+% both endpoints: the docstring delegates the spending requirements to
+% "the given withdrawal validator" (:19-20) and the helpers construct and
+% match the Withdraw(Script(hash)) script purpose (:52, :57; utils.ak:24;
+% the Phase 8 wire facts give RewardingScript = Constr 2 [Credential], as
+% the CU-085 header recorded), while every helper is documented "for
+% implementing validation for spending UTxOs" (:19). The exported entry
+% below carries the spending half, the library's documented primary use
+% (the CU-084 practice); the withdrawal half has no attested purpose
+% constructor to carry it (a would-be withdraw_script/1, the CU-085
+% record). The pinned snapshot's example instantiates the pair as a spend
+% validator plus a withdraw validator (validators/examples/
+% stake-validator.ak:15-47 and :52-66, ExampleSpendRedeemer at :8-11) -
+% sibling files are cited for facts only, off-surface (the CU-055
+% sibling-citation practice).
+%
+% Locked-surface expressibility (CLG-15) - every body construct of all
+% three functions is gapped:
+% 1. The transaction-level redeemers lookup (Pairs<ScriptPurpose,
+%    Redeemer>, list.at at withdraw_redeemer_index, source :33 and
+%    utils.ak:23) has no attested relation - the context head exposes
+%    only THIS script's redeemer, and tx_redeemer_constr/1 (pre-lock
+%    FC05/FC06) yields the current script's own tag, never a
+%    transaction-level purpose (the CU-084/CU-085 record).
+% 2. The Withdraw(Script(hash)) purpose equality (:57, utils.ak:24) has
+%    no vocabulary: no withdrawal/rewarding purpose constructor is
+%    attested in the locked head schema (a would-be withdraw_script/1).
+% 3. The transaction withdrawals field (Pairs<Credential, Lovelace>,
+%    :48, :59, :71-76) has no attested relation (the sweep CU-084
+%    recorded: only signer/validity/output/redeemer-tag relations are
+%    attested in use across the corpus .clog artifacts). No surrogate
+%    (e.g. the output relation tx_output/2) was substituted - it would
+%    state a rule the source does not.
+% 4. The credential construction and equality Script(withdraw_script_hash)
+%    (:52, :57, :61, :76) has no form: no self-script-hash accessor
+%    exists, and the hash is a caller parameter that must not be
+%    fabricated as a literal (CLG-10, FAM-2).
+% 5. Positional list.at indexing with expect-Some option binding
+%    (:54-55, :59, :74) has no Horn spelling.
+% 6. The withdraw_redeemer_validator callbacks (one-argument :31-32,
+%    two-argument :50) are higher-order - no Horn spelling (call/1
+%    excluded, CLG-15) - so the delegated per-call policy is
+%    unrepresented.
+% Those six are the whole body of all three functions, so no clause
+% carries an expressible subset: any spending-purpose boundary head with
+% the datum left polymorphic (the former CU-084/CU-085 entry shape) would
+% accept every well-formed spending-purpose context, including the bare
+% spends every gate rejects for the missing Withdraw coupling.
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all — the source
+% module defines no acceptance relation of its own - it is an interface
+% instantiated by a caller's parameters and callbacks (the
+% CU-084/CU-085/CU-086 library disposition, same pinned repo and
+% commit) - and every gate additionally required a Withdraw-purpose
+% redeemer at the given index for the given staking validator hash
+% (validate_withdraw), the matching withdrawal credential and the
+% withdrawn amount fed to the callback (validate_withdraw_with_amount),
+% or the staking credential's presence in the withdrawals
+% (validate_withdraw_minimal). A spending-shell clause is refused: it
+% would accept the bare spending contexts the gates reject, while the
+% withdrawal half is not rendered at all, since no attested purpose
+% constructor carries it (the CU-010/CU-016 whole-policy precedents).
+% Net acceptance relation (CLG-17): strictly stronger than the source
+% gates — every context rejects where a coupled spend would be
+% accepted, and nothing is accepted where the gates reject. The
+% narrowing is fail-closed against the inexpressible coupling
+% (CLG-15), never a silent drop (A2).
+%
+% Parameters (CLG-19.3): withdraw_script_hash (ScriptHash, :28/:45/:70),
+% withdraw_redeemer_index (:30/:47), withdrawal_index (:49/:72), and the
+% withdraw_redeemer_validator callbacks (:31-32/:50) are source
+% parameters with no locked construct and, in this unit, no expressible
+% call site at all (they feed only gapped checks), so none is relocated
+% to a datum (the CLG-19.3 default applies where a call site exists) and
+% no constant is fabricated (CLG-10); all are recorded parameters of this
+% unit, exactly as CU-084/CU-085/CU-086 recorded theirs. In the pinned
+% example the two indices ride in the spend redeemer payload
+% (ExampleSpendRedeemer, validators/examples/stake-validator.ak:8-11,
+% used at :30/:32) - a payload this surface cannot read.
+%
+% Skeleton notes (CLG-02): no datum module is imported because the
+% library is datum-agnostic - _Datum is a named ignore at the option
+% position and matches both just(...) and nothing while its enclosing
+% schema still checks the position completely (LD-D1, CLG-04, CLG-05),
+% mirroring CU-084/CU-085; no traversal_bound is declared because no
+% clause enumerates signatories, and unused bounds are located errors
+% (LD-D2, CLG-13); no tag facts are kept because the source declares no
+% multi-variant type at all (the CU-085 note). The 4-, 6-, and
+% 3-argument source functions map onto the one ground context argument
+% of export_validator/1 (LD-D1); the arity change is nominal, not
+% semantic. The aiken/collection, aiken/crypto,
+% aiken_design_patterns/utils, cardano/address, cardano/assets, and
+% cardano/transaction imports are library plumbing, not policy, and are
+% not translated (the CU-089 note). Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22; the controller verifies
+% the route).
+
+:- module(cu083_withdraw_zero_stake_validator, [validate_withdraw/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(validate_withdraw/1).
+
+% No clause is given for validate_withdraw/1: the spending half is
+% fail-closed (see header) — the Withdraw coupling every gate requires
+% has no locked-surface spelling — so the entry must have no solution
+% for any context (LD-D1: no solution rejects; the CU-010/CU-016
+% clauseless reject-all form). A clause here would be a policy change:
+% even a spending-purpose boundary head alone would accept the bare
+% spends the source gates reject for the missing coupling.

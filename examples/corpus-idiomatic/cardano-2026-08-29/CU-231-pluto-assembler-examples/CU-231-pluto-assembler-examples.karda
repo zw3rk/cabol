@@ -1,0 +1,59 @@
+/ unit-id: CU-231-pluto-assembler-examples
+/ corpus-row: CC-0231
+/ source-repo: Plutonomicon/pluto
+/ source-commit: e0b3263702329be09a636a16b64251b15f5e1590
+/ source-path: examples/contracts/sample/validator.pluto
+/ source-sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-24
+/ lane: w6-cu-231-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Pluto assembler sample validator (the repo's sample gift contract),
+/ translated onto the locked Karda surface. The term binds the datum
+/ position as the beneficiary key and ignores the redeemer, then accepts
+/ iff the datum-carried key is among the transaction signatories: txInfo
+/ is read off the context (validator.pluto:53), the signatory list off
+/ the TxInfo (validator.pluto:55), isBeneficiary is the hasElem walk
+/ (validator.pluto:56, defined validator.pluto:27-35), and the decision
+/ keeps the source's own failure message (validator.pluto:58). The
+/ same-commit Haskell twin pins the on-chain roles: the first argument
+/ decodes as the key (Haskell.hs:23-24), the second is ignored
+/ (Haskell.hs:25), and the check is txSignedBy (Haskell.hs:27).
+
+/ Mapping (lane 90 r36 fix): the spendingValidator combinator's datum
+/ decode rejects the bare key-hash bytes the source carries as its datum
+/ (validator.pluto:50 binds the datum position directly, with no
+/ wrapper), so the prior form wrongly rejected every original-shaped
+/ spend. This form uses the purpose-agnostic combinator instead:
+/ PlutusV3.anyValidator with an explicit Spending cast of ctx`scriptInfo
+/ (non-spend purposes fail the cast -- the same boundary the source's
+/ spending validator owns), and peels the Maybe datum cell once: the
+/ inner cell is the datum exactly as the source binds it. No redeemer
+/ gate exists here because the source has none: both twins ignore the
+/ redeemer (validator.pluto:50, Haskell.hs:25), so any redeemer shape --
+/ including I 0 -- is accepted exactly as the source accepts it. The
+/ membership check is the source's own hasElem walk: the peeled datum
+/ against the checked TxInfo signatory list, with the source's message.
+/ A non-bytes datum (e.g. Constr 0 [B #aa..]) matches no signatory under
+/ the source's EqualsData walk (validator.pluto:33) and matches none
+/ here; a missing datum fails the peel here exactly as the missing
+/ datum position fails there (validator.pluto:50).
+
+/ Net acceptance relation: on spends of any redeemer shape, the decision
+/ is the source's own -- the beneficiary membership over the bare-bytes
+/ datum coincides, redeemer-blind on both sides. No undisclosed path
+/ remains. Claim: FAITHFUL.
+
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  md: s`datum;
+  beneficiary:first constrFields md;
+  require["beneficiary's sig missing";beneficiary in ctx`tx`signatories];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

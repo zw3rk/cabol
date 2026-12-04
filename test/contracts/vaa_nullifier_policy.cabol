@@ -1,0 +1,56 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. VAA-NULLIFIER-POLICY.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Phase 4 v1 — VAA replay-prevention nullifier policy.
+      *
+      * Mints a single NFT whose asset name equals the VAA's
+      * PAYLOAD-DIGEST. Companion to vaa_consumer.cabol which
+      * asserts this mint happened. Replay protection comes from
+      * the asset-name = digest uniqueness — once a wallet/index
+      * has recorded the NFT, off-chain code refuses to submit
+      * a tx with the same digest.
+      *
+      * The policy enforces only the mint shape (qty=1, asset
+      * name = redeemer-supplied digest). Cross-script gating is
+      * the vaa_consumer's job — this side trusts that a real
+      * VAA was attested before reaching here.
+      *
+      * Like vote_receipt_policy and the iUSD policy, this is a
+      * cross-script "shape-only" minting policy that doesn't
+      * inspect the spending validator's state directly.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-MINT.
+           05 WS-MINTED   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VRN-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 VRN-REDEEMER.
+           10 NULLIFIER       PIC X(32).
+       05 SCRIPT-INFO.
+
+       10 VRN-DATUM.
+           15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VALIDATE-NULLIFIER.
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID NULLIFIER
+              RETURNING WS-MINTED.
+           IF WS-MINTED IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "exactly 1 nullifier NFT must be minted"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT VAA-NULLIFIER-POLICY.

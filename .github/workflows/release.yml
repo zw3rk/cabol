@@ -1,0 +1,95 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: static ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-linux
+            runner: ubuntu-latest
+          - target: aarch64-linux
+            runner: ubuntu-24.04-arm
+          - target: aarch64-darwin
+            runner: macos-15
+          - target: x86_64-darwin
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      # Hermetic: the no-pluc stub means public runners and forks without
+      # pluc-private SSH access can build the standalone release binaries.
+      # Explicit -o links keep the two build outputs deterministic.
+      - name: Build standalone static binaries
+        run: nix build --override-input pluc path:./nix/no-pluc .#cabol-static -o static-bin -L
+
+      - name: Build release tarball
+        run: nix build --override-input pluc path:./nix/no-pluc .#release-tarball -o release-tb -L
+
+      # Test what we ship: extract the tarball, then verify and smoke-test
+      # the extracted binaries (same bits the release publishes).
+      - name: Stage tarball contents
+        run: |
+          mkdir -p stage dist
+          tar -xzf release-tb/cabol-static-*.tar.gz -C stage
+          ls -R stage
+          test -x stage/bin/cabol
+          test -x stage/bin/pascard
+          test -x stage/bin/karda
+          test -x stage/bin/cardalog
+          test -x stage/bin/adabasic
+
+      - name: Verify zero /nix/store runtime deps
+        run: bash scripts/check_static_release.sh stage/bin
+
+      - name: Smoke-test all five binaries
+        run: bash scripts/smoke_static_release.sh stage/bin
+
+      - name: Rename tarball and checksum
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          SRC="$(echo release-tb/cabol-static-*.tar.gz)"
+          NAME="cabol-${TAG}-${{ matrix.target }}.tar.gz"
+          cp "$SRC" "dist/${NAME}"
+          (cd dist && shasum -a 256 "${NAME}" > "${NAME}.sha256")
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cabol-${{ matrix.target }}
+          path: dist/
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Assemble SHA256SUMS
+        run: |
+          (cd assets && shasum -a 256 cabol-*.tar.gz > SHA256SUMS)
+          cat assets/SHA256SUMS
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            assets/cabol-*.tar.gz
+            assets/SHA256SUMS

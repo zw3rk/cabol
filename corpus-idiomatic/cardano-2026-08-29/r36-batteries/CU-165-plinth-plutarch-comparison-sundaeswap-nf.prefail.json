@@ -1,0 +1,42 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0165",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "d4e74e2f8e41bae2b4956cc9b1a9e6d13800f127",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "note": "spend settings (Settings/Contracts/Settings.hs): signature-core, unchanged-field, value, no-mint and redeemer legs inexpressible, policy fails closed (0b); PRE-GAP form battery",
+  "path": "src/Settings/Contracts/Settings.hs",
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "sha256": "b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as reject-all conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #746e), (I 1))]))]), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Constr 0 [(I 0), (I 0)]), (Constr 1 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (List [])])])])]))",
+   "expect": "reject",
+   "name": "reject-mint-present",
+   "why": "source rejects: settings spend carries mint where the no-mint leg requires none (Settings/Contracts/Settings.hs); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Constr 0 [(I 0), (I 0)]), (Constr 1 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (List [])])])])]))",
+   "expect": "reject",
+   "name": "reject-no-settings-output",
+   "why": "source rejects: unchanged-field/continuation legs fail; no output carries the settings datum (Settings/Contracts/Settings.hs); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Constr 0 [(I 0), (I 0)]), (Constr 1 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (List [])])])])]))",
+   "expect": "reject",
+   "name": "reject-unsigned",
+   "why": "source rejects: no settingsAdmin/metadataAdmin/treasuryAdmin or authorized-scooper signature (Settings/Contracts/Settings.hs); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111), (B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Constr 0 [(I 0), (I 0)]), (Constr 1 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 0 []), (List [])])])])]))",
+   "expect": "accept",
+   "name": "accept-settings-admin",
+   "why": "source SettingsAdminUpdate accepts an admin-multisig-signed spend that continues the settings UTxO with value unchanged outside lovelace and no mint (Settings/Contracts/Settings.hs:294-323, admin multisig :218, carry-forward :219-225); teaching ctx models signatory presence plus the no-mint leg, the continuation-output/unchanged-field/multisig-tree legs are beyond teaching shape (disclosed); artifact rejects: 0b fail-closed body"
+  }
+ ],
+ "unit": "CU-165-plinth-plutarch-comparison-sundaeswap-nf"
+}

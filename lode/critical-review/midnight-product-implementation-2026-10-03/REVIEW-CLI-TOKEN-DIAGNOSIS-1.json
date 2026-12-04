@@ -1,0 +1,208 @@
+{
+  "format": "cabol-midnight-cli-token-diagnosis-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "verdict": "ACCEPT",
+  "reviewer": {
+    "agent": "/root/review_cli_token_diagnosis",
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "context": "fresh; fork_turns none; provider confirmed by controller",
+    "independentOfAuthor": true
+  },
+  "reviewedHead": "f18ed377f1f291618dd52f9ad2d3679783e16459",
+  "authorCommits": [
+    "dae622c684c14438198bdcb94cb8788eda5b64f6",
+    "f18ed377f1f291618dd52f9ad2d3679783e16459"
+  ],
+  "reproductionSourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+  "scope": "Independent review of the diagnosis and two unapplied test-contract proposals. Acceptance is limited to factual diagnosis, static proposal behavior, and suitability for explicit human review. No test correction was applied or executed. No compiler, build, SDK, network, wallet, or proof gate was run by this reviewer.",
+  "blockingFindings": [],
+  "decision": "The observed failures are correctly separated into a missing public product environment and an explicitly selected, unconfigured frozen legacy trust gate. The proposals preserve navigation and retired-token coverage while making their negative and emission requirements explicit. They do not weaken the backend trust conjunction or qualify runtime acceptance. Applying either existing-test change still requires explicit human approval.",
+  "reviewedArtifacts": [
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-diagnosis.json",
+      "sha256": "5eca05e95996a3af96035d5defeaed808efca25ccd2c36b5e5c13b662ab01d2a"
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+      "sha256": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9"
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
+      "sha256": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6"
+    }
+  ],
+  "verifiedFindings": [
+    {
+      "id": "CLI-DIAG-01",
+      "conclusion": "Leg 4 baseline failure has a verified public-state configuration cause.",
+      "evidence": [
+        "scripts/test/midnight_ocaml_env.sh:12",
+        "scripts/test/midnight_ocaml_env.sh:35",
+        "scripts/test/midnight_cli_machine_tokens.sh:68",
+        "src/cabol.ml:216",
+        "src/midnight_product_config.ml:23",
+        "src/midnight_product_config.ml:39",
+        "src/midnight_product_commands.ml:213",
+        "src/midnight_product_bridge.ml:8"
+      ],
+      "reason": "The public wrapper uses env -i without HOME, XDG_STATE_HOME, or CABOL_MIDNIGHT_STATE_DIR. With no explicit legacy flags/setup, ordinary direct compile selects the product route. Config load resolves state_directory before selecting a profile. No state root yields ENVIRONMENT/exit 4, matching the baseline log. Installed profile/tool defaults alone do not supply that root.",
+      "observations": [
+        {
+          "case": "baseline",
+          "exitCode": 4,
+          "elapsedSeconds": 0.186
+        },
+        {
+          "case": "public state/profile/tools, no explicit cache",
+          "exitCode": 4,
+          "elapsedSeconds": 5.573
+        },
+        {
+          "case": "public state/profile/tools plus existing public cache",
+          "exitCode": 0,
+          "elapsedSeconds": 22.018,
+          "diagnostic": "MIDNIGHT-COMPILE-READY",
+          "proofVerification": "not-requested"
+        }
+      ],
+      "limits": "The configured no-cache run advanced to the tool/key-generation phase. Its redacted native error body was not inspected; the internal failure cause is unknown. The changed outcome with a cache reference is observed, not a verified internal root cause. Automatic binary/key generation is product compilation, not proof verification."
+    },
+    {
+      "id": "CLI-DIAG-02",
+      "conclusion": "Leg 6 correctly fails closed on its forced frozen legacy route.",
+      "evidence": [
+        "src/cabol.ml:167",
+        "src/cabol.ml:233",
+        "src/cli_args.ml:144",
+        "src/midnight/backend.ml:15588",
+        "src/midnight/backend.ml:16756",
+        "src/midnight_audit/proof_adapter/src/lib.rs:277"
+      ],
+      "reason": "--midnight-summary-json unconditionally selects compile_midnight_legacy_command even when product state/profile variables exist. Official direct success still requires serializer promotion, successful proof-tool/key lifecycle, trusted prove-and-verify replay, no runner failures, and complete digest binding. The captured unconfigured run exits1 with MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED and still emits candidate/navigation metadata.",
+      "observedSummary": {
+        "serializerPinProvided": false,
+        "serializerPinValidationStatus": "no-pin-provided",
+        "officialDirectAvailable": false,
+        "officialZkir": false,
+        "officialSerializerPinStatus": "blocked-no-public-official-zkir-contract",
+        "officialTextStatus": "official-text-candidate-ready",
+        "proofRunnerStatus": "blocked-before-proof-artifacts",
+        "proofRunnerSuccessTrusted": false,
+        "officialSuccessPromotionStatus": "blocked-before-binary-key-lifecycle"
+      },
+      "limits": "All listed values were matched against the public reproduction summary. Missing official key/ZKIR files are represented as present:false. The repository Rust replay adapter accepts only PURE-HASH-COMMITMENT/commit; selecting it cannot establish board POST/CLEAR replay. No generic compatible board legacy replay setup was verified."
+    },
+    {
+      "id": "CLI-PROPOSAL-01",
+      "conclusion": "The leg 6 proposal is a coherent negative trust gate and positive navigation check.",
+      "evidence": [
+        "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+        "src/midnight/backend.ml:37",
+        "src/midnight/backend.ml:73",
+        "src/midnight/direct_zkir_emit.ml:495",
+        "src/cli_args.ml:144"
+      ],
+      "preserved": "Legs 1-5 are byte-unchanged. All 11 original navigation literals/checks remain. The compiler path, source, direct backend selection, and backend success logic are not replaced. All 15 unset variables are real inputs consumed by current source; together they clear the canonical/legacy serializer pins and serializer/proof-tool/proof-runner/replay setup for this subprocess.",
+      "newAssertions": "Exit 0 is an explicit failure; exit must equal 1 and stderr must contain MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED. Navigation assertions execute regardless of compile outcome. The unsets occur in a subshell and do not remove product configuration needed by leg 4.",
+      "officialQualification": "The proposal does not directly assert each JSON false trust flag. At this reviewed source, the exact failure diagnostic is emitted only when official_direct_success is false, and the captured summary independently has officialZkir:false and proofRunnerSuccessTrusted:false. This supports its narrow CLI failure/navigation purpose; it is not a complete JSON trust-schema regression test.",
+      "coverageChange": "The prior unconditional exit 0 assertion on legacy board compilation is removed. Successful legacy board proof/replay coverage is therefore not preserved by this replacement. It remains a separate unqualified responsibility requiring compatible serializer/key/replay contracts and real bound proof evidence. Product-route proofs or devnet transactions must not be attributed to this legacy route."
+    },
+    {
+      "id": "UNLOWERED-PROPOSAL-01",
+      "conclusion": "The unlowered proposal prevents empty artifact coverage and basename reuse without changing the backend.",
+      "evidence": [
+        "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
+        "scripts/test/midnight_unlowered_guard.sh:48",
+        "src/cabol.ml:363",
+        "src/midnight/backend.ml:16401",
+        "src/midnight/backend.ml:16791",
+        "src/midnight/backend.ml:16919"
+      ],
+      "reason": "The explicit summary flag chooses the frozen artifact-emitting legacy route while retaining the official direct backend. Every collected source receives a distinct numeric-prefix directory beneath a new mktemp tree. Each must emit a nonempty contract.midnight-ir.json, and an empty source corpus fails. No previous output can satisfy a later source with the same basename. The source-producer checks and complete retired-token sweep are byte-preserved.",
+      "negativeSemantics": "Compiler nonzero exits remain tolerated when fresh IR exists, preserving artifact sweeps for emitter diagnostics and the legacy proof gate. A parser/core-type rejection occurs before the emitter and fails the new guard. No blanket exemption silently discards such cases; any future intended frontend-negative source requires a separately reviewed per-source diagnostic contract.",
+      "corpus": {
+        "total": 21,
+        "examples": 6,
+        "goldens": 15,
+        "localProbes": 0,
+        "uniqueProposedOutputDirectories": 21,
+        "duplicatedBasenames": [
+          "privacy_bulletin_board",
+          "r7_dyn_if_defer",
+          "r7_dyn_until",
+          "r7_dyn_varying",
+          "r7_inspect_replacing",
+          "r7_inspect_tally"
+        ]
+      },
+      "evidenceLimit": "Five R7 examples exactly match golden source bytes; all 15 golden source directories contain contract goldens. These are static support, not 21 fresh CLI executions. The full proposed guard was not run. A future failure must remain visible and be investigated, not reclassified to force PASS."
+    },
+    {
+      "id": "CORPUS-CURRENT-SOURCE",
+      "conclusion": "The historical map_insert_abi frontend-negative concern does not hold at the reviewed source.",
+      "evidence": [
+        "lode/GAPS.md:1",
+        "src/validation/type_checker.ml:76",
+        "test/golden/midnight/map_insert_abi/map_insert_abi.cabol:11",
+        "test/golden/midnight/map_insert_abi/map_insert_abi.cabol:20"
+      ],
+      "reason": "GAPS.md records the older TYPE004 failure, but the current type checker already classifies MapInteger destinations as Numeric. The controller independently reran the unmodified source compiler at 04b with --midnight-summary-json in a fresh public output directory. The public log shows exit 1 in 0.377 seconds, only the legacy trust error, officialZkir:false, and a fresh nonempty IR of 4796 bytes. The reviewer checked that public log and artifact size. This resolves the one identified concern without inventing a frontend-negative exemption.",
+      "log": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-captured678-map-insert-04b-frontend-repro.log",
+      "logSha256": "2b381edce39b8a2401fa434a611bc9571d51d7c2e553d1535db4acefe418fb56",
+      "limits": "The historical GAPS entry needs reconciliation in its owning documentation work. This single source reproduction does not establish all 21 sources or full guard acceptance."
+    }
+  ],
+  "pureChecks": [
+    {
+      "command": "python3 JSON parse and source/log assertions",
+      "outcome": "PASS; diagnosis JSON valid; all recorded leg 6 observedSummary values found in public reproduction JSON; all 4 reproduction log hashes match the controller record."
+    },
+    {
+      "command": "git apply --check lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+      "exitCode": 0
+    },
+    {
+      "command": "git apply --check lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
+      "exitCode": 0
+    },
+    {
+      "command": "bash -n (stdin: complete proposed script reconstructed in Python memory, with every patch context line verified)",
+      "outcome": "PASS for both proposals; no proposed file written/applied/executed."
+    },
+    {
+      "command": "python3 byte/hash and structural guards",
+      "outcome": "PASS; canonical CLI proposal exactly equals historical partial and required SHA256 16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9; all 4 environment assignments precede timeout; legs 1-5 unchanged; all 11 navigation literals retained; all 15 unset names consumed; producer/sweep blocks unchanged; 21 source outputs unique; every-source IR and nonempty-corpus guards present."
+    },
+    {
+      "command": "git diff --exit-code 04b03ed07dc5ad5960d809d00f74ff4453d9f09a -- src scripts/test test examples/midnight",
+      "exitCode": 0,
+      "outcome": "Reviewed code, existing tests, and corpus match the recorded reproduction source."
+    }
+  ],
+  "preservation": {
+    "existingTests": [
+      {
+        "path": "scripts/test/midnight_cli_machine_tokens.sh",
+        "sha256": "c120873351a0a8bd9870294de66f11ac4f6568f333440897b9117364135d5670"
+      },
+      {
+        "path": "scripts/test/midnight_unlowered_guard.sh",
+        "sha256": "8eebc3d779ee59d99d7c5a9d95dfb4b41612c6b4b602c210afe1383b76af49e7"
+      }
+    ],
+    "historicalPartial": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-proposed.patch remains preserved from dae622c68. The canonical work-order proposal is an exact byte copy. Neither is applied.",
+    "sourceAndExistingTestsChanged": false,
+    "reportAcl": "Only lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CLI-TOKEN-DIAGNOSIS-1.json is written by this reviewer."
+  },
+  "publicEvidenceRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-tokens-04b-diagnostic-reproductions.json",
+  "approvalBoundary": {
+    "humanApprovalRequiredToApply": true,
+    "approvalGrantedByReview": false,
+    "runtimeQualification": false,
+    "existingSixLegGateStatus": "Original failure remains preserved; the full six-leg gate is not qualified by this review.",
+    "smallestNextUsefulChecks": "After explicit human approval, controller applies the exact approved corrections and runs the CLI token and unlowered guards serially under a wall-clock limit with public inputs, fresh output/state, and process-group cleanup. Preserve any failure. Successful legacy board replay remains a separate evidence obligation."
+  },
+  "privacy": "Only public source, reports, logs, and the public map IR file size were inspected. No private seed, wallet profile, native capture body, cache contents, or replay secret was inspected, copied, or hashed."
+}

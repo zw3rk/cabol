@@ -1,0 +1,123 @@
+(**
+    unit-id: CU-165-plinth-plutarch-comparison-sundaeswap-nf
+    corpus-row: CC-0165
+    source-repo: https://github.com/seungheonoh/plinth-plutarch-comparison
+    source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+    source-path: src/Settings/Contracts/Settings.hs
+    source-sha256: b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34
+    license: BSD-3-Clause
+    purpose: spending/minting (mkSettingsValidator :408-422 dispatches on ScriptInfo - PMintingScript to psettingsMintValidator :382-402, the authorizing-NFT mint rendered here per the row subject; PSpendingScript to psettingsValidator :294-323, the settings admin-update spending validator, disclosed below and not rendered per PAS-01 one-program-per-file; never swapped)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0165-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+
+Family CU-165 SundaeSwap NFT - the Plinth-Plutarch comparison's Settings
+    contracts (seungheonoh/plinth-plutarch-comparison
+    src/Settings/Contracts/Settings.hs, the Plutarch half; the pinned
+    snapshot README.md maps "./src/Settings" as "SundaeSwap NFT - Minting -
+    SundaeSwap-finance/sundae-contracts - Minting of authorizing NFT") under
+    the locked PasCard surface, params-before-purpose route-register shell
+    (PAS-17(2)), CU-137 posture.
+
+    Subject choice (PAS-20): the pinned file's single entry point
+    mkSettingsValidator :: PTxOutRef :--> PScriptContext :--> PUnit
+    (:408-422) is DUAL-PURPOSE, dispatching on ScriptInfo:
+    PMintingScript ownPolicyId -> psettingsMintValidator (:419-421);
+    PSpendingScript with an inline datum -> psettingsValidator (:412-418).
+    One program per file (PAS-01) plus the row subject - the corpus README
+    and the T-27 fragment-only review pin this row to the authorizing-NFT
+    MINT - render the minting entry as this artifact's policy; the spending
+    entry (the settings admin-update validator) is disclosed below and never
+    swapped in.
+
+    Mint policy (psettingsMintValidator :382-402), three conjuncts:
+    (1) pmintsExactlyOneToken (:329-358) - the mint value carries exactly
+    one currency-symbol entry, equal to the script's own policy id, holding
+    exactly one token entry "settings" -> 1 (:387), and nothing else is
+    minted; (2) spendsBootUtxo (:389-396) - some transaction input spends
+    the validator's bootUtxo :: PTxOutRef parameter (the one-shot boot
+    reference); (3) paysToSettingsScript (:397-398, via pfindSettingsOutput
+    :360-380) - some output pays to the script credential equal to the own
+    policy id carrying an inline output datum.
+
+    Mapping: conjunct (1) is spelled Context.Tx.MintsExactlyOne() (the FC04
+    idiom, PAS-11) - the source's own guard is a one-token-total mint, so
+    the one-shot form is faithful modulo the token-name pin and whole-mint
+    exclusivity (the form itself pins the own policy from ScriptInfo and
+    quantity 1). Conjunct (2) is spelled
+    Context.Tx.AuthoritySpent over an all-zero 64-hex placeholder TxId and
+    index 0 - the CU-137 spelling of a parameterized one-shot boot
+    reference, an instantiation template, not a source value: the source
+    fixes no output-reference literal (A7; none is invented, PAS-21(3)). A
+    deployment must substitute its actual boot reference; on the placeholder
+    instance every mint rejects because no transaction spends the
+    placeholder output (fail-closed on the placeholder instance). Conjunct
+    (3) is wholly below the expressive subset (no output-scan or
+    script-credential vocabulary; gaps 6/8) and is recorded, never silenced.
+
+    Unrendered spending entry (psettingsValidator :294-323 with
+    pcheckSettingsAdminUpdate :198-225 and pcheckTreasuryAdminUpdate
+    :231-288): the settings UTXO must continue - the first transaction
+    output pays back to its own address (:299-313) - with value unchanged
+    except lovelace (:308, pvalueWithoutLovelace :160-171) and a zero mint
+    (:309-310); the redeemer then picks SettingsAdminUpdate or
+    TreasuryAdminUpdate, each demanding that the DATUM-HELD admin
+    MultisigScript be satisfied against the transaction's signatories,
+    validity range and withdrawals, under a field-freeze discipline - the
+    settings-admin update freezes staking keys, treasury address and
+    allowance (:218-221); the treasury-admin update freezes the
+    settings/metadata/treasury admins, scoopers, all four fees and
+    extensions (:269-278). Not one leg of this entry is expressible on this
+    surface: the continuing-output and noMint checks have no accessor forms
+    (gaps 6/8), the value comparison is gap 12, the admin authority is a
+    recursive datum-held MultisigScript tree (Signature / AllOf / AnyOf /
+    AtLeast / Before / After / ScriptWit; sibling types file
+    src/Settings/Types/SettingsState.hs:27-46, cited for ABI facts only -
+    off the pinned path and hash) whose interpreter needs recursive data,
+    list walks and functions (gaps 3/6/7/9; the CU-144 analysis bars a
+    datum-held signer set, and the FC03 const-set form would need
+    fabricated key hashes, A7/PAS-21(3)), the Before/After arms compare
+    tree-held times against the validity interval and the ScriptWit arm
+    scans the withdrawal list (gaps 6/10/11), and the freeze conjuncts
+    compare the output datum against the input datum (no output-datum read,
+    gap 8). The entry is therefore disclosed, not rendered - no spending
+    transaction is evaluated by this artifact; its redeemer ABI
+    (SettingsAdminUpdate = Constr 0 / TreasuryAdminUpdate = Constr 1,
+    SettingsState.hs:75-84) is likewise not declared here, so no
+    wire-position shift exists.
+
+    Posture (PAS-19): conjunct (1) is the rung-(a) expressive subset;
+    conjunct (2) pins the placeholder instance and so fails closed until a
+    deployment substitutes the real boot reference. Net acceptance relation
+    against the source's mint-policy family: neither weaker nor stronger -
+    the unpinned token name and the unrenderable conjunct (3) weaken it,
+    the placeholder-pinned boot-reference leg strengthens it (on the
+    placeholder instance the artifact rejects every transaction while the
+    source accepts the authorized boot spend). The pcheck condition
+    folding, punsafeCoerce data plumbing and hoisted fixpoint helpers are
+    host machinery, not policy (A7). No datum is declared: the mint entry
+    consumes no datum and reads none; its redeemer argument is unconstrained
+    on this surface. The source states no concrete signer, deadline,
+    amount, or hash literal; none is added (A7).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+*)
+program PlinthPlutarchComparisonSundaeswapNf;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
+  accept;
+end.

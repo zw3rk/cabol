@@ -1,0 +1,64 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. WIDE-INTEGER-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Verifies that COBOL-side PIC S9(36) round-trips through CABOL
+      * -> CPS -> UPLC arithmetic correctly. AMM constant-product math
+      * (reserve_A * reserve_B) overflows 64 bits when both reserves
+      * are S9(18); the product needs S9(36) precision.
+      *
+      * UPLC integers are arbitrary-precision, so this test reduces to
+      * "does the compiler emit + propagate values wider than 64 bits
+      * without truncation or sign-flipping?"
+      *
+      * We can't write the expected 36-digit product as a literal
+      * (CABOL's integer-literal parser is bounded by OCaml's native
+      * int, which is 2^62 - 1 ≈ 4.6e18). Instead the test uses a
+      * round-trip property: compute P = A * B, then verify
+      * P / B = A. If the wide multiply truncates anywhere along the
+      * pipeline the round-trip recovers the wrong value.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      * Two S9(18) operands, both at the maximum positive value
+      * representable in 18 digits. Squared, the product needs
+      * ~120 bits; comfortably above 64. The literals 10^18 - 1 each
+      * fit just under 2^60 and thus survive the lexer's int_of_string.
+       01 WS-RESERVE-A   PIC S9(18) USAGE COMP-5
+                         VALUE 999999999999999999.
+       01 WS-RESERVE-B   PIC S9(18) USAGE COMP-5
+                         VALUE 999999999999999999.
+       01 WS-PRODUCT     PIC S9(36) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 D-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 D-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 D-DATUM.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    Wide multiply: P = A * B; product fits in S9(36) but not
+      *    in any 64-bit slot along the way.
+           COMPUTE WS-PRODUCT = WS-RESERVE-A * WS-RESERVE-B.
+      *    Round-trip: divide back by B; should recover A exactly if
+      *    P preserves precision.
+           COMPUTE WS-CHECK = WS-PRODUCT / WS-RESERVE-B.
+           IF WS-CHECK IS NOT EQUAL TO WS-RESERVE-A
+              REJECT BECAUSE "wide-integer round-trip failed"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT WIDE-INTEGER-TEST.

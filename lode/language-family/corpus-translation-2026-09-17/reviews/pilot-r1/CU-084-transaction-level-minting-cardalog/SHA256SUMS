@@ -1,0 +1,9 @@
+18cc898983b1f0da8a849f34902955f0d2da23f846d35ef3a4187cfe472b21c7  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.clog
+b038f31c7ac349cc5fb006d1536d70a329b9ca751e56d2484b2ffe7d4ac86aa3  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/SOURCE.md
+627cc6219dc4835937a932304008e435f10e63fff0ff51a8cba337111a6dac7b  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/LIMITATIONS.md
+3e1ec8e7951da6382d41bd4608db869c6de2f29b39baba6d9facce68d57db8cb  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+e3a8dcdd2edbab9465b067a83bf706cbfc2eb529e5a236fb869af0ef743194d6  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+1b3626b2b130ad4117074b89b74e2a713a580b06e060cdb4744a87399a81dc91  lode/language-family/locked-surface-migration-2026-09-14/plutus-v3-abi-pin.json
+b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/tx-level-minter.ak

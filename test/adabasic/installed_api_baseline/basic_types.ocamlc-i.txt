@@ -1,0 +1,19 @@
+type surface = Int | Bool | Enum of string
+type host_kind = KInt | KBool | KEnum_tag of string
+type enum_decl = { name : string; tags : string list; }
+type type_table = { enums : enum_decl list; }
+val empty_table : type_table
+val surface_to_string : surface -> string
+val host_kind_to_string : host_kind -> string
+val declare_enum :
+  type_table ->
+  name:string -> tags:string list -> (type_table, string) result
+val lookup_enum : type_table -> string -> enum_decl option
+val map_surface : type_table -> surface -> (host_kind, string) result
+val int_to_kernel_lovelace : int -> Cabol_kernel.Types.Lovelace.t
+val lovelace_to_int : Cabol_kernel.Types.Lovelace.t -> int
+val enum_tag_ok : type_table -> enum_name:string -> tag:string -> bool
+val check_init :
+  type_table ->
+  surface:surface -> init_kind:host_kind -> (unit, string) result
+val fixture_status_enum : unit -> type_table

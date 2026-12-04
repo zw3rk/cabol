@@ -1,0 +1,181 @@
+      * unit-id: CU-030-cardano-foundation-template-simple-trans
+      * corpus-row: CC-0030
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: simple-transfer/fullstack/scalus/SimpleTransferValidator.scala
+      * source-sha256: 69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-030-cabol
+      * reviewer: queued (a senior review is pending; self-accept barred)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-030-SIMPLE-TRANSFER.
+       AUTHOR. "W1-CU-0030-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus
+      * simple-transfer template (SimpleTransferValidator.scala,
+      * spending validator): an escrow UTxO that the owner funds by
+      * deposit and the named recipient drains by withdraw. The
+      * datum Parties is Constr 0 with two payment-key hashes,
+      * owner then recipient (SimpleTransferValidator.scala 12-16);
+      * the redeemer Action is Constr 0 Deposit(amount) or Constr 1
+      * Withdraw(amount), each carrying a Value (lines 19-21). The
+      * spend entry (lines 42-99) requires the spending datum
+      * (getOrFail "Datum not found", line 48), enumerates the
+      * script credential's own inputs and outputs (lines 50-53),
+      * and requires exactly one own input and at most one own
+      * output up front to eliminate double satisfaction (lines
+      * 56-61). Deposit (lines 64-78): the owner must have signed,
+      * the amount must be positive, and there must be exactly one
+      * own output whose value equals the contract balance plus the
+      * amount, carrying the unchanged output datum. Withdraw
+      * (lines 79-98): the recipient must have signed and the
+      * amount must be positive; a withdraw equal to the balance
+      * must leave no own output, a smaller withdraw must leave
+      * exactly one own output carrying balance minus the amount
+      * with the unchanged output datum, and anything larger fails
+      * ("Withdraw exceeds balance").
+      *
+      * Locked-surface mapping. The datum decodes through the
+      * tagged LINKAGE boundary (SPENDING-INFO TAG 1; OPTIONAL
+      * TAG 0 payload with typed PAYMENT-KEY-HASH fields): datum
+      * absence rejects in the ELSE branch (source line 48);
+      * malformed datum or redeemer shapes reject at the boundary
+      * decode or in WHEN OTHER. The redeemer dispatches via
+      * EVALUATE MATCHING with per-arm bind targets (FC05
+      * pattern), and each arm runs its expressible legs in source
+      * order: VALIDATE SIGNATURE (lines 65, 80) and the positivity
+      * guard (lines 66, 81), spelled IS LESS THAN OR EQUAL TO 0
+      * (the grammar has no sign condition).
+      *
+      * Capability gaps and fail-closed posture (CBL-26, CBL-28(b)).
+      * Each arm's continuation legs are inexpressible on this
+      * surface. Own-input and own-output enumeration by script
+      * credential (lines 50-53) needs TxInfo inputs/outputs
+      * introspection the locked boundary does not construct (the
+      * positions stay FILLER; there is no TxOut, address or Value
+      * typed view), so the one-own-input and own-output count
+      * requirements (lines 56-61, 68-71, 84, 87-90) cannot be
+      * stated; value conservation (output value = balance plus or
+      * minus amount, lines 73-76, 91-95) needs whole-Value
+      * equality and arithmetic (CBL-25); output-datum preservation
+      * (lines 77-78, 96-97) needs output introspection plus
+      * whole-Data equality; and the full/partial/exceeds-balance
+      * case split (lines 82-98) compares the amount against the
+      * balance, which is itself unbindable. Accepting without
+      * these legs would authorize spending the contract UTxO with
+      * no verified continuation, so each arm ends in a fail-closed
+      * REJECT after its expressible legs.
+      * Net acceptance relation (CBL-28): reject-all - the
+      * artifact accepts no invocation; the source accepts
+      * well-formed deposits and partial or full withdrawals.
+      * Strictly stronger (accepts nothing); no source acceptance
+      * is preserved.
+      *
+      * Recorded surface limits (not silenced). The redeemer
+      * amount is a Value (a multi-asset map) in the source; it
+      * binds to PIC S9(18) USAGE COMP-5 (FC05 bind convention;
+      * lovelace-quantity reading), so a map-valued redeemer
+      * amount rejects at the bind where the source accepts it.
+      * TxInfo field 7 keeps the locked anchor's typed TIME-RANGE
+      * view, but no policy references it (the source performs no
+      * time check).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm redeemer bind targets (FC05 pattern); the
+      *    source amount is a Value, see banner surface limits.
+       01 WS-BIND-DEPOSIT.
+          05 DEPOSIT-AMOUNT    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-BIND-WITHDRAW.
+          05 WITHDRAW-AMOUNT   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own-input; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (own-output; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * Redeemer Action = Constr 0 Deposit(Value) | Constr 1
+      *    Withdraw(Value)
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      *    source resolves ownRef to locate the contract UTxO
+      *    (line 50), which this boundary cannot introspect.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe Parties = Nothing | Just; the payload is the source
+      *    Parties datum (owner, recipient) in source order.
+             03 PARTIES-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 OWNER-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 RECIPIENT-PKH
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-TRANSFER.
+      *
+      *    1. A spending datum is required; it must decode as the
+      *       Parties pair (source getOrFail, line 48).
+      *    2. Deposit (Constr 0): the owner must have signed and
+      *       the amount must be positive (lines 65-66); the
+      *       continuation legs fail closed (see banner).
+      *    3. Withdraw (Constr 1): the recipient must have signed
+      *       and the amount must be positive (lines 80-81); the
+      *       continuation legs fail closed (see banner).
+      *
+           IF PARTIES-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (DEPOSIT-AMOUNT)
+                       VALIDATE SIGNATURE OF OWNER-PKH
+                           OF PARTIES-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       IF DEPOSIT-AMOUNT IS LESS THAN OR EQUAL TO 0
+                           REJECT BECAUSE "NEGATIVE DEPOSIT AMOUNT"
+                       END-IF
+                       REJECT BECAUSE
+                           "DEPOSIT CONTINUATION CANNOT BE VERIFIED"
+                   WHEN CONSTR 1 (WITHDRAW-AMOUNT)
+                       VALIDATE SIGNATURE OF RECIPIENT-PKH
+                           OF PARTIES-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                       IF WITHDRAW-AMOUNT IS LESS THAN OR EQUAL TO 0
+                           REJECT BECAUSE "NEGATIVE WITHDRAW AMOUNT"
+                       END-IF
+                       REJECT BECAUSE
+                           "WITHDRAW CONTINUATION CANNOT BE VERIFIED"
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "TRANSFER ACTION NOT RECOGNISED"
+               END-EVALUATE
+           ELSE
+               REJECT BECAUSE "DATUM NOT FOUND"
+           END-IF.
+       END CONTRACT CU-030-SIMPLE-TRANSFER.

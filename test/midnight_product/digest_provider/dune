@@ -1,0 +1,4 @@
+(test
+ (name test_digest_provider)
+ (modes byte exe)
+ (libraries cabol.common cabol.midnight unix yojson))

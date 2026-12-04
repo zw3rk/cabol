@@ -1,0 +1,48 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-152.json
+unit: CU-152-plutus-apps-use-case-token-account  corpus-row: CC-0152
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs", "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseTokenAccount
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-152.params.json
+params sha256: 31d4dd16e8d05a90f41cb9a1228c41d536777eeff0004efeabd6e03e74bcc27a
+params body: {"params": [{"name": "cur", "data": "581c77777777777777777777777777777777777777777777777777777777"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x12 (post-opt x9, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x102 (post-opt x51, pre-opt x51); rerun with --verbose for the full list
+row acc-token-in-second-input                expect=accept default=accept o1=accept OK
+  why: original=accept (valueSpent includes the account token (TokenAccount.hs:129)); artifact=accept
+row acc-token-in-own-input                   expect=accept default=accept o1=accept OK
+  why: original=accept (own input holds the token; valueSpent geq (:129)); artifact=accept
+row acc-token-qty-3                          expect=accept default=accept o1=accept OK
+  why: original=accept (geq: 3 >= 1 (:129)); artifact=accept
+row rej-no-token                             expect=reject default=reject o1=reject OK
+  why: original=reject (valueSpent lacks the token (:129)); artifact=reject
+row rej-wrong-token-name                     expect=reject default=reject o1=reject OK
+  why: original=reject (other name under the currency does not satisfy geq (:125,129)); artifact=reject
+row rej-wrong-currency                       expect=reject default=reject o1=reject OK
+  why: original=reject (same name, other policy (:125,129)); artifact=reject
+row rej-token-only-minted                    expect=reject default=reject o1=reject OK
+  why: original=reject (valueSpent counts inputs only, a mint of the token does not count (:129)); artifact=reject
+row rej-nonunit-datum                        expect=reject default=reject o1=reject OK
+  why: original=reject (() datum decode (TokenAccount.hs:78, V2 typed wrapper :136)); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (spending typed validator only (:131-136)); artifact=reject
+row DISCLOSED-nonunit-redeemer               expect=accept default=accept o1=accept DISCLOSED-DIFF
+  why: original=reject (source V2 () redeemer decode rejects I 3 (:77); probe leaves redeemer unread); artifact=accept
+
+rows_tested=10 accepts_matched=3 rejects_matched=6
+
+RESULT: CLAIM-VERIFIED PARTIAL

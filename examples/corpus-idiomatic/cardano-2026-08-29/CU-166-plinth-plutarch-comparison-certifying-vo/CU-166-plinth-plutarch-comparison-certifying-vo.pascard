@@ -1,0 +1,62 @@
+(** Plinth-Plutarch comparison certifying / vote delegation
+    (seungheonoh/plinth-plutarch-comparison
+    src/Certifying/Contracts/Certifying.hs). mkCertifyingValidator takes
+    the sunset integer (expirationData) plus the script context, narrows
+    scriptInfo to PCertifyingScript (any other ScriptInfo perrors,
+    :88-90), and dispatches the carried certificate: index 0 (registration)
+    accepts outright (:66); index 1 (deregistration class) requires the tx
+    validity range to lie entirely after the expiration (pisEntirelyAfter,
+    :30-40); indexes 2/3 (delegation classes) require a vote delegation to
+    the abstain DRep (pisDelegateToAbstain) — dropped fail-closed here (battery
+    row FAILCLOSED-deleg-abstain; no
+    delegatee read on this surface); every other index fails (:77). The
+    expiration is carried as the typed script parameter it is (PAS-26
+    `expiration: Integer`, valued per instance from the deployment sidecar
+    r32-batteries/CU-166.params.json). The shipped legs are the
+    CertifyingScript cast plus CertKindIs(ctx.TxInfo, 0) or (CertKindIs 1
+    and StartsAfter(expiration)).
+
+    unit-id: CU-166-plinth-plutarch-comparison-certifying-vo
+    corpus-row: CC-0166
+    source-repo: seungheonoh/plinth-plutarch-comparison
+    source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+    source-path: src/Certifying/Contracts/Certifying.hs
+    source-sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026
+    license: BSD-3-Clause
+    purpose: certifying
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: w5-cu-0166-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Verdict battery pairs-2d.json
+    CU-166-plinth-plutarch-comparison-certifying-vo (pinned pluc, default
+    and -O1).
+    lane l88 r27 (batch E3, RECORDED GAP, superseded r32): fail-closed
+    placeholder-signer posture (vacuous); honest guard
+    CertifyingScriptAuthorizesCertificate, located refusal, no artifact.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
+    16) — the CertifyingScript cast plus CertKindIs/CertCredIs ship and
+    the expiration rides a typed Integer parameter; the r27 "no
+    certifying clause / no carrier" premises were false (probe/CU-166).
+    Dropped fail-closed: delegation classes 2/3 (abstain delegatee).
+    Battery r32-batteries/CU-166.json; disclosed: other cert kinds
+    dropped.
+*)
+program PlinthPlutarchComparisonCertifyingVo;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; expiration: Integer;
+
+var
+  Si: PlutusV3.CertifyingScript;
+
+begin
+  Si :=
+    ctx.ScriptInfo as PlutusV3.CertifyingScript;
+  require(CertKindIs(ctx.TxInfo, 0) or
+          (CertKindIs(ctx.TxInfo, 1) and StartsAfter(ctx.TxInfo.Validity, expiration)));
+  accept
+end.

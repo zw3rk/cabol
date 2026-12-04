@@ -1,0 +1,3 @@
+AI SDK Warning System: To turn off warning logging, set the AI_SDK_LOG_WARNINGS global to false.
+AI SDK Warning (anthropic.messages / glm-5.2): The feature "cacheControl breakpoint limit" is not supported. Maximum 4 cache breakpoints exceeded (found 5). This breakpoint will be ignored.
+Error: Turn was cancelled. (traceId: ef623b71-032e-4d3e-99d1-f04354d78db3)

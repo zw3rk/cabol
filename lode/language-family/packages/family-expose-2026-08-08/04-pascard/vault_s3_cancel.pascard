@@ -1,0 +1,5 @@
+# W9-003 vault Stage S3 residual SC cancel path.
+# Custodian signature membership; stamp [RESIDUAL-SC]
+program VaultS3Cancel
+require-tx-signed-by cust
+accept

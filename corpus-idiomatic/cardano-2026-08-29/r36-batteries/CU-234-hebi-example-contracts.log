@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-234-hebi-example-contracts.log
+unit: CU-234-hebi-example-contracts  corpus-row: CC-0234
+oracle: {"blob_sha": "b79de4ddf0a1498191be009d483f330aea659e23", "commit": "c598196f2d20b5a053d1a0dedd7e551d74299cac", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-234-hebi-example-contracts.prefail.karda", "path": "examples/smart_contracts/marketplace.py", "repo": "OpShin/hebi", "sha256": "ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 120, column 5-line 120, column 30: unknown function `MarketplaceSalePaysVendor`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 120, column 5-line 120, column 30: unknown function `MarketplaceSalePaysVendor`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

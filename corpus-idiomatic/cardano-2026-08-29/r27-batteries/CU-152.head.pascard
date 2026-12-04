@@ -1,0 +1,70 @@
+(** Family CU-152 TokenAccount: "an account that can be unlocked with a token.
+    Whoever owns the token can spend the outputs locked by the contract"
+    (TokenAccount.hs:13-14). The on-chain subject is the parameterized spending
+    validator
+    validate account _ _ ptx = valueSpent (scriptContextTxInfo ptx) `geq`
+    accountToken account (:128-129): the total value spent by the spending
+    transaction must contain at least one unit of the account token
+    (accountToken = assetClassValue currency 1, :124-125); datum and redeemer
+    are both unit and both arguments are ignored (:76-78). The whole policy is
+    below the expressive subset: (a) the single leg is a Value-containment
+    check on the spent inputs — no input-value or token-membership predicate
+    exists on this surface (the evidenced require forms are SignedBy,
+    ValuePaidToAtLeast, validity StartsAfter/StartsAtOrAfter, and the
+    minting-only MintsExactlyOne/AuthoritySpent, plus FC03's CountUnique
+    threshold), Value operations are PAS-15(12) and the only evidenced
+    comparison is FC03's CountUnique(…) >= 2 (PAS-15(11)); (b) the Account
+    parameter (newtype over AssetClass, :69, compiled in via
+    mkTypedValidatorParam, :131-136) has no form here — no parameterized
+    validator exists in either evidence register, and PAS-21(3) datum
+    relocation is impossible because no asset-class or byte-string datum
+    field type is declarable (evidenced field types are PaymentKeyHash and
+    Integer only, PAS-15(10)); per PAS-21(3) it is neither fabricated as a
+    hex literal nor misrepresented as a PaymentKeyHash placeholder — it is
+    dropped, recorded here and in the unit limitations. The off-chain
+    Contract endpoints (pay :152-167, redeem/redeemTx :170-203,
+    balance :207-214, and the newAccount Currency mint :217-228) are
+    tx-builder effects (PAS-15(14)) outside the on-chain subject; the
+    newAccount mint is not swapped into a minting policy — the purpose stays
+    spending. The expressible subset is the spending program shell alone;
+    its bare accept fails OPEN where the source rejects any spending
+    transaction that does not consume at least one unit of the account
+    token — a recorded deviation, not a silence; the artifact's acceptance
+    relation is strictly weaker than the source's (PAS-19). Unconstrained
+    datum and redeemer lose nothing at the validator level: the source
+    ignores both. FC04's mint forms are not reused (no minting leg in this
+    validator); the source has no signers, deadlines, or outputs; none is
+    added.
+
+    unit-id: CU-152-plutus-apps-use-case-token-account
+    corpus-row: CC-0152
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs
+    source-sha256: 36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-24
+    lane: w2-cu-152-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-152-plutus-apps-use-case-token-account
+    (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseTokenAccount;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

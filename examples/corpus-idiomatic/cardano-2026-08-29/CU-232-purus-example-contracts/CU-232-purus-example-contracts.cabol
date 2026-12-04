@@ -1,0 +1,186 @@
+      * unit-id: CU-232-purus-example-contracts
+      * corpus-row: CC-0232
+      * source-repo: mlabs-haskell/purus
+      * source-commit: f4d50126ecccb92cf4d939f0c0a18dc5294c4692
+      * source-path: tests/purus/passing/CoreFn/Validator/Validator.purs
+      * source-sha256: c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d
+      * license: BSD-3-Clause
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w6-cu-0232-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-232-PURUS-SIGNED-BY.
+       AUTHOR. "W6-CU-0232-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the Purus example validator
+      * (tests/purus/passing/CoreFn/Validator/Validator.purs):
+      * a minimal "signed by a fixed key" spending validator.
+      * Live source (39-53): equalsPKH unwraps two PubKeyHash
+      * values and compares the payload bytes with
+      * Builtin.equalsByteString (39-40); validateIfSignedBy
+      * deserialises the script context and tests the fixed key
+      * against txInfo.signatories with anyList (42-48); validate
+      * applies it to the authoring-time constant pkh = PubKeyHash
+      * (Builtin.encodeUtf8 "woop") (50-53). The datum and
+      * redeemer parameters are "_" and never read (42). Lines
+      * 6-38 of the file are commented-out experiments (not, foo,
+      * aTest, go) — dead source, not translated.
+      *
+      * Purpose (A9): spending. The file carries no explicit
+      * purpose marker; validate's three-argument
+      * datum/redeemer/context shape is the Plutus Validator
+      * (spending) type, and the module lives under
+      * CoreFn/Validator (the CU-111 purpose-inference
+      * precedent). On the locked tagged LINKAGE the SPENDING-INFO
+      * TAG 1 declaration is the one purpose declaration; no
+      * SCRIPT-PURPOSE here (CBL-04, LD-C3).
+      *
+      * Leg mapping:
+      *   - the anyList (equalsPKH pkh) signatories scan (43)
+      *     = VALIDATE SIGNATURE OF WS-PKH USING TX-INFO OF
+      *     SCRIPT-CONTEXT (CBL-17). Phase 8 (LD-C3) states the
+      *     verb "tests whether the full beneficiary key hash is
+      *     in that signatory list" — the exact membership test
+      *     the source hand-rolls; the helpers collapse into the
+      *     verb because the surface has no user-defined
+      *     functions (CBL-25), and hand-rolling the scan is
+      *     barred where one VALIDATE applies (CBL-17).
+      *   - deserializeScriptContext and the record destructuring
+      *     (45-48) = the tagged LINKAGE boundary (LD-C3): the
+      *     compiler decodes the V3 ScriptContext against the
+      *     declaration before the first paragraph runs.
+      *   - the redeemer is opaque USAGE DATA and the
+      *     SPENDING-INFO datum slot stays an opaque FILLER:
+      *     the source binds both as "_" and never reads them
+      *     (42), so any datum shape and any redeemer are
+      *     accepted exactly as in the source (the CU-031:49-52,
+      *     141 idiom).
+      *
+      * The fixed key (CBL-30(3), banner + LIMITATIONS). The
+      * source constant is 4 bytes: encodeUtf8 "woop" =
+      * x"776F6F70" (53). The locked key-hash leaf is the
+      * 28-byte representation (LD-C3: USAGE PAYMENT-KEY-HASH
+      * "checks the 28-byte representation"), and the compiler
+      * rejects a VALUE literal narrower than the PIC X(28)
+      * width (VALUE-width check #151; CU-084:44-47). A
+      * right-padded 28-byte literal would compare a different
+      * bytestring than the source's equalsByteString — a
+      * fabricated constant (CBL-30) — and is not used. WS-PKH
+      * therefore takes the CU-084:50 / CU-031:105 VALUE SPACES
+      * deployment placeholder: deployment substitutes the
+      * authorised key. That is a disclosed instance/trust-model
+      * change — the source fixes the key at authoring time; the
+      * artifact defers it to deployment. Datum relocation was
+      * rejected: the source never reads the datum, and moving
+      * key selection into output-datum configuration would let
+      * whoever creates the UTxO pick the authorised key
+      * (CU-031:35-39 reasoning).
+      *
+      * Boundary strengthening (not silenced): SIGNATORY is
+      * PIC X(28) USAGE PAYMENT-KEY-HASH OCCURS DYNAMIC, so the
+      * boundary bind checks every signatory's 28-byte
+      * representation (LD-C3). The source scans a raw
+      * BuiltinData list (47-48) with no length discipline.
+      *
+      * Net acceptance relation (CBL-28): as shipped (SPACES
+      * unfilled) the artifact is neither weaker nor stronger
+      * than the source. On real-ledger inputs both accept
+      * nothing: a real signatory key hash is 28 bytes and never
+      * equals the 4-byte "woop", and the all-space placeholder
+      * matches no real signatory (unconfigured deployment fails
+      * closed, the CU-031:43-45 sentence). In the hand-built
+      * Data domain the accept sets are disjoint: the source
+      * accepts a context whose signatories include the 4-byte
+      * "woop" (rejected here at the 28-byte bind), and this
+      * artifact would accept a 28-space signatory (rejected by
+      * the source's comparison against "woop"). Filled with a
+      * real deployment key K, the artifact is weaker than the
+      * source on real-ledger inputs (K-signed transactions pass
+      * here; nothing passes the source).
+      *
+      * Recorded surface limits (not silenced). TX-INFO field 7
+      * keeps the locked anchor's typed TIME-RANGE view, but no
+      * policy references it (the source performs no time
+      * check) — the CU-031:89-92 note idiom. A 4-byte
+      * "woop"-valued constant is not spellable against any
+      * attested signatory view (the locked SIGNATORY leaf is
+      * PAYMENT-KEY-HASH; no BYTE-STRING-typed signatory view is
+      * attested), so the constant-width mismatch is recorded as
+      * a gap, not improvised (CBL-25/26).
+      *
+      * Surface flags for review: VALIDATE SIGNATURE OF with an
+      * unqualified WS operand (CU-031:154, CU-227:240); VALUE
+      * SPACES on a plain WS PIC X(28) (CU-031:105, CU-227:145);
+      * SPENDING-INFO datum FILLER (CU-031:141). Locked-surface
+      * forms are expected to be rejected by today's pre-lock
+      * route (style-guide A6); this lane ran no parser or build
+      * (lane interlock) — the controller verifies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-SIGNER-KEY.
+      *    validate (50-53): pkh = PubKeyHash
+      *    (Builtin.encodeUtf8 "woop") — a 4-byte constant, not
+      *    spellable in the 28-byte key-hash leaf (see banner);
+      *    deployment fills the placeholder (CBL-30(3)).
+          05 WS-PKH             PIC X(28) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * The redeemer is unused by the source validator (42: "_");
+      * it stays opaque, so any redeemer is accepted as in the
+      * source.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * source never reads the datum (42), so the Maybe slot
+      * stays an opaque FILLER (CU-031:141).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> datum (ignored)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-IF-SIGNED-BY.
+      *
+      *    The fixed key must be among the transaction
+      *    signatories: anyList (equalsPKH pkh) signatories
+      *    (42-48) spelled as the locked verb (CBL-17).
+      *
+           VALIDATE SIGNATURE OF WS-PKH
+               USING TX-INFO OF SCRIPT-CONTEXT.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-232-PURUS-SIGNED-BY.

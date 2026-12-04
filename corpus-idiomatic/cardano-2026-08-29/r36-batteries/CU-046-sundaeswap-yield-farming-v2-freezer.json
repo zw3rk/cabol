@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0046",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "1d7ccd885961fbc78f1a3fa8fb94765bad0b00d5",
+  "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4",
+  "note": "can_unlock over the datum-carried MultisigScript tree (21-33) with recursive dispatch, upper-bound Before/After leaves and a withdrawals Script leaf, none expressible on the locked surface; converted form refuses instead of shipping the gap",
+  "path": "contracts/freezer/validators/freezer.ak",
+  "repo": "SundaeSwap-finance/sundae-yield-v2",
+  "sha256": "572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d"
+ },
+ "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .MultisigTreeSatisfied.",
+ "rows": [],
+ "unit": "CU-046-sundaeswap-yield-farming-v2-freezer"
+}

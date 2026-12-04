@@ -1,0 +1,35 @@
+{
+ "unit": "CU-052-cip-113-programmable-tokens-core",
+ "corpus_row": "CC-0052",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.pascard",
+ "artifact_sha256": "23d2269102519985167bb2575b6df88bb9776f078d52600f8ca576e8c589cec0",
+ "oracle": {
+  "repo": "cardano-foundation/cip113-programmable-tokens",
+  "commit": "9db7e0629a1509cc9d41d069f0ef0ed251601173",
+  "path": "validators/issuance_mint.ak",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; OutputIndex arm verifies registry node output + no_escape custody (issuance_mint.ak:88-106,157-180), RefInput arm verifies reference node + delegate cover (issuance_mint.ak:107-155)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-outputindex-genuine",
+   "expect": "accept",
+   "why": "PROBE for mismatch: source accepts OutputIndex mints whose node output verifies with custody held (issuance_mint.ak:88-106); artifact rejects (zero-key)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6b6579, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "accept-refinput-delegated",
+   "expect": "accept",
+   "why": "PROBE for mismatch: source accepts RefInput mints covered by a delegate (issuance_mint.ak:107-155); artifact rejects (zero-key)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6b6579, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  },
+  {
+   "name": "reject-no-mint",
+   "expect": "reject",
+   "why": "source rejects: empty mint satisfies no arm; artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (zero-key witness rejects source-accepted issuance)"
+}

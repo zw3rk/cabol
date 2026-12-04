@@ -1,0 +1,245 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PERMISSIONED-TOKEN-CONTROL.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-31".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * USDC/Paxos-style permissioned token — control UTxO
+      * spending validator. One control UTxO at this script
+      * carries the per-issuance state: who's authorised to do
+      * what, the current minter's lovelace quota, and a global
+      * pause flag.
+      *
+      * Three-tier role hierarchy:
+      *
+      *   ISSUER         — top of the chain. Can pause / unpause
+      *                    the entire issuance and rotate the
+      *                    master minter. Maps to "Owner" in the
+      *                    USDC FiatToken contract.
+      *
+      *   MASTER-MINTER  — operational lieutenant. Can configure
+      *                    or replace the minter, top up the
+      *                    minter's quota, and increase it.
+      *                    Maps to "MasterMinter" in USDC.
+      *
+      *   MINTER         — the actual mint-call signer. Drains
+      *                    MINTER-QUOTA on each mint. Can be
+      *                    rotated by the master minter.
+      *                    Maps to "Minter" (USDC supports many;
+      *                    this demo carries one and the master
+      *                    minter rotates as needed).
+      *
+      * Six redeemer actions cover the full control lifecycle:
+      *
+      *   MINT-CYCLE (0):
+      *     MINTER signs, PAUSED must be 0, mint delta in
+      *     txInfo.mint for (TOKEN-POLICY, TOKEN-NAME) equals
+      *     DELTA, DELTA ≤ MINTER-QUOTA. Continuing UTxO carries
+      *     MINTER-QUOTA - DELTA, every other field unchanged.
+      *
+      *   CONFIGURE-MINTER (1):
+      *     MASTER-MINTER signs. Continuing UTxO carries
+      *     NEW-PKH as MINTER-PKH and DELTA as the new
+      *     MINTER-QUOTA. (Use INCREASE-QUOTA to top up the same
+      *     minter without rotation.)
+      *
+      *   INCREASE-QUOTA (2):
+      *     MASTER-MINTER signs. Continuing UTxO carries
+      *     MINTER-QUOTA + DELTA.
+      *
+      *   PAUSE (3):
+      *     ISSUER signs. Continuing UTxO carries PAUSED = 1.
+      *
+      *   UNPAUSE (4):
+      *     ISSUER signs. Continuing UTxO carries PAUSED = 0.
+      *
+      *   ROTATE-MASTER-MINTER (5):
+      *     ISSUER signs. Continuing UTxO carries NEW-PKH as
+      *     MASTER-MINTER-PKH.
+      *
+      * Companion minting policy
+      * (`permissioned_token_mint.cabol`) gates positive mints
+      * on this control UTxO being spent (i.e. the mint-cycle
+      * goes through the control validator). Negative mints
+      * (burns) are unconditionally allowed — any holder may
+      * always destroy their own tokens. That matches the USDC
+      * model: minting is gated, burning is permissionless.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT CONTROL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafe66666666".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-NEW.
+          05 WS-NEW-ISSUER-PKH       PIC X(28) VALUE
+              x"00000000000000000000000000000000000000000000000000000000".
+          05 WS-NEW-MASTER-PKH       PIC X(28) VALUE
+              x"00000000000000000000000000000000000000000000000000000000".
+          05 WS-NEW-MINTER-PKH       PIC X(28) VALUE
+              x"00000000000000000000000000000000000000000000000000000000".
+          05 WS-NEW-MINTER-QUOTA     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-PAUSED           PIC 9(1) VALUE 0.
+          05 WS-EXPECTED-MINT        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-MINT          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 CONTROL-DATUM.
+          05 ISSUER-PKH              PIC X(28).
+          05 MASTER-MINTER-PKH       PIC X(28).
+          05 MINTER-PKH              PIC X(28).
+          05 MINTER-QUOTA            PIC S9(18) USAGE COMP-5.
+          05 PAUSED                  PIC 9(1).
+             88 IS-PAUSED            VALUE 1.
+          05 TOKEN-POLICY            PIC X(28).
+          05 TOKEN-NAME              PIC X(2).
+      *
+       01 CONTROL-REDEEMER.
+          05 ACTION                  PIC 9(1).
+             88 ACT-MINT-CYCLE       VALUE 0.
+             88 ACT-CONFIGURE-MINTER VALUE 1.
+             88 ACT-INCREASE-QUOTA   VALUE 2.
+             88 ACT-PAUSE            VALUE 3.
+             88 ACT-UNPAUSE          VALUE 4.
+             88 ACT-ROTATE-MASTER    VALUE 5.
+          05 DELTA                   PIC S9(18) USAGE COMP-5.
+          05 NEW-PKH                 PIC X(28).
+      *
+       01 CONTROL-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-CONTROL.
+           EVALUATE TRUE
+              WHEN ACT-MINT-CYCLE
+                 PERFORM HANDLE-MINT-CYCLE
+              WHEN ACT-CONFIGURE-MINTER
+                 PERFORM HANDLE-CONFIGURE-MINTER
+              WHEN ACT-INCREASE-QUOTA
+                 PERFORM HANDLE-INCREASE-QUOTA
+              WHEN ACT-PAUSE
+                 PERFORM HANDLE-PAUSE
+              WHEN ACT-UNPAUSE
+                 PERFORM HANDLE-UNPAUSE
+              WHEN ACT-ROTATE-MASTER
+                 PERFORM HANDLE-ROTATE-MASTER
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT GATE ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING CONTROL-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing control output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH CONTROL-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM CONTROL-DATUM
+              REPLACING ISSUER-PKH BY WS-NEW-ISSUER-PKH
+                        MASTER-MINTER-PKH BY WS-NEW-MASTER-PKH
+                        MINTER-PKH BY WS-NEW-MINTER-PKH
+                        MINTER-QUOTA BY WS-NEW-MINTER-QUOTA
+                        PAUSED BY WS-NEW-PAUSED.
+      *
+      *    Verify the mint delta in txInfo.mint matches the
+      *    action's expectation (DELTA on mint-cycle, 0 on every
+      *    governance action).
+           CALL "value-of-mint-asset"
+              USING TOKEN-POLICY TOKEN-NAME
+              RETURNING WS-ACTUAL-MINT.
+           IF WS-ACTUAL-MINT IS NOT EQUAL TO WS-EXPECTED-MINT
+              REJECT BECAUSE
+                 "mint delta does not match action's expectation"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ================== MINT-CYCLE ==================
+       HANDLE-MINT-CYCLE.
+           VALIDATE SIGNATURE OF MINTER-PKH.
+           IF IS-PAUSED
+              REJECT BECAUSE "issuance is paused"
+           END-IF.
+           IF DELTA <= 0
+              REJECT BECAUSE "MINT-CYCLE delta must be positive"
+           END-IF.
+           IF DELTA > MINTER-QUOTA
+              REJECT BECAUSE "MINT-CYCLE exceeds minter quota"
+           END-IF.
+      *    All fields unchanged except MINTER-QUOTA decreases.
+           MOVE ISSUER-PKH        TO WS-NEW-ISSUER-PKH.
+           MOVE MASTER-MINTER-PKH TO WS-NEW-MASTER-PKH.
+           MOVE MINTER-PKH        TO WS-NEW-MINTER-PKH.
+           COMPUTE WS-NEW-MINTER-QUOTA = MINTER-QUOTA - DELTA.
+           MOVE PAUSED            TO WS-NEW-PAUSED.
+           MOVE DELTA             TO WS-EXPECTED-MINT.
+      *
+      *    ================ CONFIGURE-MINTER ================
+       HANDLE-CONFIGURE-MINTER.
+           VALIDATE SIGNATURE OF MASTER-MINTER-PKH.
+           IF DELTA < 0
+              REJECT BECAUSE "CONFIGURE-MINTER quota must be ≥ 0"
+           END-IF.
+           MOVE ISSUER-PKH        TO WS-NEW-ISSUER-PKH.
+           MOVE MASTER-MINTER-PKH TO WS-NEW-MASTER-PKH.
+           MOVE NEW-PKH           TO WS-NEW-MINTER-PKH.
+           MOVE DELTA             TO WS-NEW-MINTER-QUOTA.
+           MOVE PAUSED            TO WS-NEW-PAUSED.
+           MOVE 0                 TO WS-EXPECTED-MINT.
+      *
+      *    ================ INCREASE-QUOTA ==================
+       HANDLE-INCREASE-QUOTA.
+           VALIDATE SIGNATURE OF MASTER-MINTER-PKH.
+           IF DELTA <= 0
+              REJECT BECAUSE "INCREASE-QUOTA delta must be positive"
+           END-IF.
+           MOVE ISSUER-PKH        TO WS-NEW-ISSUER-PKH.
+           MOVE MASTER-MINTER-PKH TO WS-NEW-MASTER-PKH.
+           MOVE MINTER-PKH        TO WS-NEW-MINTER-PKH.
+           COMPUTE WS-NEW-MINTER-QUOTA = MINTER-QUOTA + DELTA.
+           MOVE PAUSED            TO WS-NEW-PAUSED.
+           MOVE 0                 TO WS-EXPECTED-MINT.
+      *
+      *    ===================== PAUSE ======================
+       HANDLE-PAUSE.
+           VALIDATE SIGNATURE OF ISSUER-PKH.
+           MOVE ISSUER-PKH        TO WS-NEW-ISSUER-PKH.
+           MOVE MASTER-MINTER-PKH TO WS-NEW-MASTER-PKH.
+           MOVE MINTER-PKH        TO WS-NEW-MINTER-PKH.
+           MOVE MINTER-QUOTA      TO WS-NEW-MINTER-QUOTA.
+           MOVE 1                 TO WS-NEW-PAUSED.
+           MOVE 0                 TO WS-EXPECTED-MINT.
+      *
+      *    =================== UNPAUSE ======================
+       HANDLE-UNPAUSE.
+           VALIDATE SIGNATURE OF ISSUER-PKH.
+           MOVE ISSUER-PKH        TO WS-NEW-ISSUER-PKH.
+           MOVE MASTER-MINTER-PKH TO WS-NEW-MASTER-PKH.
+           MOVE MINTER-PKH        TO WS-NEW-MINTER-PKH.
+           MOVE MINTER-QUOTA      TO WS-NEW-MINTER-QUOTA.
+           MOVE 0                 TO WS-NEW-PAUSED.
+           MOVE 0                 TO WS-EXPECTED-MINT.
+      *
+      *    ============== ROTATE-MASTER-MINTER ==============
+       HANDLE-ROTATE-MASTER.
+           VALIDATE SIGNATURE OF ISSUER-PKH.
+           MOVE ISSUER-PKH        TO WS-NEW-ISSUER-PKH.
+           MOVE NEW-PKH           TO WS-NEW-MASTER-PKH.
+           MOVE MINTER-PKH        TO WS-NEW-MINTER-PKH.
+           MOVE MINTER-QUOTA      TO WS-NEW-MINTER-QUOTA.
+           MOVE PAUSED            TO WS-NEW-PAUSED.
+           MOVE 0                 TO WS-EXPECTED-MINT.
+      *
+       END CONTRACT PERMISSIONED-TOKEN-CONTROL.

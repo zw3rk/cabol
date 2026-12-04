@@ -1,0 +1,4 @@
+(test
+ (name test_midnight_syntax)
+ (modules test_midnight_syntax)
+ (libraries cabol.pascard cabol.midnight str))

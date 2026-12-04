@@ -1,0 +1,253 @@
+/ unit-id: CU-134-plutus-scaffold
+/ corpus-row: CC-0134
+/ source-repo: https://github.com/mlabs-haskell/the-plutus-scaffold
+/ source-commit: 26ff37dca7a529f3370b7a109f6bde8975d2ee7e
+/ source-path: onchain/src/Plutarch/ExampleContracts.hs
+/ source-sha256: 82215416c4005e45f6628d0c6c32338e1b1c53814da48be428bd052a8892ae9b
+/ license: unknown
+/ purpose: spending/minting (four-export scaffold module: two spending validators -- an always-accept smoke test and a SHA3-256 password gate -- and two minting policies; only spending has a locked combinator, the rendered subject is mkPasswordValidator, and the two minting policies record the gap and register no entry)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0134-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the whole password gate consumes the redeemer, so the pre-gap form rejected every source-shaped input including the correct-preimage spend the source accepts (value-proven: r34 battery CU-134-plutus-scaffold.prefail, CLAIM-NOT-VERIFIED, default and -O1). The gate cannot be restored on the locked surface (no redeemer reach, no hash primitive), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-134-plutus-scaffold.prefail (gap proof vs
+/ the pre-gap form) and CU-134-plutus-scaffold.json (refusal, CLAIM-VERIFIED).
+
+/ Licence caveat: the corpus licence record for this row is empty --
+/ the pinned snapshot ships no licence file (the snapshot's own
+/ .corpus-provenance.json records license_files: [], and a find over
+/ the snapshot tree returns none) and neither cabal file declares a
+/ licence field -- and the row was promoted into W7 makeup by user
+/ ruling 2026-09-30. The licence is recorded above as unknown,
+/ exactly as given: never invented, upgraded, or omitted.
+
+/ The plutus-scaffold example-contract module (mlabs-haskell/
+/ the-plutus-scaffold, onchain/src/Plutarch/ExampleContracts.hs),
+/ translated onto the locked Karda surface (locked FC01 fixture
+/ layer: slash comments and q-shaped bindings). The module exports
+/ four scripts (:6): alwaysSucceeds (:17-18), a spending validator
+/ that is exactly plam \_ _ _ -> popaque (pconstant ()) -- it
+/ decodes nothing and admits every spend; the one-shot NFT minting
+/ policy nftMp (:20-32); the mint/burn token policy mkSimpleMP
+/ (:41-59, with its PMintRedeemer = PMintTokens | PBurnTokens
+/ redeemer, :34-39); and the password-protected spending validator
+/ mkPasswordValidator (:80-85, inner pmkPasswordValidator :66-78) --
+/ the source's own comment :61-65 warns NEVER to deploy it (an
+/ attacker holding the serialized script can brute-force the
+/ password against the embedded hash) and keeps it because "it
+/ makes a good nontrivial example".
+
+/ Subject selection (disclosed): only the spending purpose has a
+/ locked combinator -- the frozen extension list is exactly module,
+/ imports:, constrType, cast, spendingValidator, exportValidator
+/ (PHASE8 authority lines 1266-1270; KRD-15(2)) -- so the subject is
+/ one of the two spending validators. alwaysSucceeds would render as
+/ a bare accept: the constant-Boolean entry combination is not
+/ attested in any locked source (KRD-15(8)), datum-less spending is
+/ unattested (KRD-15(3)), and entry selection is exactly one
+/ registration (KRD-05) -- registering the accept-all smoke test
+/ would leave the file's substantive policy unrendered. The rendered
+/ subject is therefore mkPasswordValidator, the file's only
+/ policy-bearing spending entry (the w7-cu-0134-adabasic sibling
+/ disposition; the pascard and cabol siblings, whose surfaces
+/ sanction minting, rendered nftMp instead -- the per-surface split
+/ is disclosed for controller reconciliation). The two minting
+/ policies record the purpose gap and register no entry (the
+/ CU-201/CU-084 disposition); their decision cores are stated below
+/ as kernels over relocated operands (the CU-043 wave device).
+/ alwaysSucceeds is recorded as its contract, not as code.
+
+/ Mapping: the spendingValidator combinator owns the spending
+/ purpose (stated at the call site, LD-K3), the raw ABI, the
+/ required-Just decode of the spent datum, and the Boolean-to-Unit
+/ conversion. No redeemer reaches a locked policy (the adapter's
+/ result:userFunc[ctx`tx;typedDatum], authority line 922;
+/ KRD-15(4)), and the source's whole gate consumes the redeemer.
+/ The shared helpers are boundary or spelling machinery: pguardC
+/ (:89-90) aborts with a trace message on false -- its four source
+/ messages are recorded in the comments below, since this surface
+/ has no trace facility and no require carrier for an inexpressible
+/ leg; the pletC, pmatchC and pletFieldsC helpers (:92-99) are
+/ TermCont plumbing the combinator replaces; and the #> helper
+/ (:101-103, pnot of <=) is strict greater-than, which is how the
+/ MintTokens arm's sign comparison is spelled below.
+
+/ Datum module: PasswordDatumV1 (the locked module form, resolved
+/ from the installed module set like the fixture's VestingDatumV1;
+/ named for the rendered subject) declares PasswordDatum as
+/ constrType tag 0 with the single field pwHash. The module is a
+/ fabricated stand-in: both source spending wrappers decode no
+/ datum -- alwaysSucceeds binds \_ _ _ (:17-18), and
+/ mkPasswordValidator binds the incoming datum as _ and never
+/ decodes it, feeding the inner PUnit slot a constructed unit
+/ instead (:81, :85) -- so a spend here requires a Just datum
+/ decoding to PasswordDatum that the source never demanded
+/ (KRD-15(3); the CU-081 deviation wording). The relocation is
+/ acceptance-moot: the entry below rejects every input, so the
+/ datum type never changes an acceptance decision (the CU-063/
+/ CU-133 note). Validator parameter (KRD-19(3)): pwHash -- the gate
+/ constant sha3_256 of the pwstr parameter, computed once at
+/ parameterization and embedded in the compiled script (:82) --
+/ relocates into the datum record: an instance/trust-model change,
+/ the hash chosen per UTxO through the spent output's datum instead
+/ of at script parameterization (the CU-081 relocation). The
+/ relocated field is unread: the check it would feed is the
+/ inexpressible gate (the CU-081/CU-149/CU-152 unread-field
+/ precedent). The module owns the field's concrete spelling: pwHash
+/ is a 32-byte SHA3-256 digest bytestring and the fixture module
+/ form attests only the PubKeyHash and POSIXTime field types, so no
+/ sanctioned byte-string constrType field spelling exists (KRD-12,
+/ KRD-15(1); the CU-081 PolicyId record); the gap is recorded. The
+/ plaintext parameter pwstr itself is NOT relocated: it is consumed
+/ at parameterization time (:82), and moving the secret into
+/ spender-visible output data would worsen exactly the exposure the
+/ source's own :61-65 note warns about.
+
+/ The gate itself (pmkPasswordValidator :75-78, wrapper :80-85): a
+/ spend is admitted exactly when the SHA3-256 digest of the
+/ redeemer-carried password bytestring (pw, decoded from its data
+/ by pasByteStr, :83) equals the embedded hash, tracing "Incorrect
+/ password" on failure (:76-77). Nothing of it is expressible here:
+/ no redeemer reaches a locked policy (KRD-15(4)), and no SHA3-256
+/ or any crypto intrinsic is sanctioned (KRD-15; the CU-043
+/ blake2b_256 record). The digest and the expected hash therefore
+/ arrive by parameter in already-comparable spellings and the kernel
+/ below keeps the source's own equality -- the sqrtInRange device
+/ (derived operands precomputed by parameter where the intrinsic is
+/ unspellable, CU-043). No expressible guard admits a spend, so the
+/ exported policy fails closed (KRD-17(b); the CU-133 math-bounty
+/ disposition -- the same redeemer-consuming-single-leg shape).
+
+/ Companion scripts, recorded not silenced. alwaysSucceeds (:17-18)
+/ decodes neither datum, redeemer, nor context and returns unit: its
+/ contract is to admit every spend on its boundary; no entry renders
+/ it here (the subject-selection paragraph above). nftMp (:20-32) is
+/ parameterized by a TxOutRef ref and a TokenName tn (its leading
+/ PScriptHash is bound _ and unused, :21) and requires, under its
+/ Minting purpose, some input whose out reference equals ref ("UTxO
+/ not consumed", :27-29) and mint valueOf(ownSym, tn) == 1 ("Wrong
+/ NFT mint amount", :30-31), with ownSym taken from the Minting
+/ purpose itself (:24-25) -- the one-shot UTxO-anchored NFT pattern
+/ (the opshin sibling CU-108). Its two guards have no carrier: no
+/ minting combinator exists (KRD-15(2)), the inputs and mint views
+/ are unsanctioned (KRD-15(5)-(6); the CU-084 mint-view gap), and
+/ the TxOutRef and TokenName parameters have no literal spelling
+/ (KRD-12, KRD-15(1)) -- they remain named contract parameters only
+/ (the CU-043 disposition) and the kernels below take their
+/ operands by parameter. mkSimpleMP (:41-59) is parameterized by a
+/ TokenName tn (the :57-59 wrapper ptryFroms the redeemer data),
+/ dispatches its PMintTokens | PBurnTokens redeemer (:34-39, :48),
+/ and requires mint valueOf(ownSym, tn) > 0 under MintTokens
+/ ("Tokens minted <= 0 with 'MintTokens' redeemer", :50-51; strict
+/ by the #> helper, :101-103) and < 0 under BurnTokens ("Tokens
+/ minted >= 0 with 'BurnTokens' redeemer", :53-54). Constructor
+/ dispatch is inexpressible (KRD-15(4)), so the family idiom of
+/ separate decision paths applies: one kernel per redeemer arm.
+
+imports:`PlutusV3`PasswordDatumV1;
+
+/ The kernels are contract records, not entries: the exported policy
+/ below is self-contained and touches only its checked tx and datum.
+/ Every operand arrives in an already-comparable spelling by
+/ parameter, because this surface fetches none of them from wire
+/ data (the CU-043/CU-083 device).
+
+/ nftRefConsumed: nftMp's "UTxO not consumed" core (:27-29): at
+/ least one spent input's out reference is the pinned reference --
+/ the source's pany of an equality over the inputs, i.e. membership
+/ over the projected out-reference list (at least one, not exactly
+/ once). Both operands arrive by parameter (the inputs view is
+/ unsanctioned, KRD-15(5)-(6); the TxOutRef has no literal
+/ spelling, KRD-12). 1b: the pinned reference is among the spent
+/ inputs; 0b: it is not.
+nftRefConsumed:{[inputRefs;pinnedRef]
+  found:pinnedRef in inputRefs;
+  found };
+
+/ nftMintedOnce: nftMp's "Wrong NFT mint amount" core (:30-31): the
+/ mint value's quantity for the pair (own symbol, parameter token
+/ name) is exactly 1. The quantity arrives by parameter (the mint
+/ view and value traversal are unsanctioned, KRD-15(6); the CU-084
+/ gap). 1b: exactly one unit is minted; 0b: any other quantity,
+/ including none.
+nftMintedOnce:{[qty]
+  once:qty=1;
+  once };
+
+/ mintQuantityPositive: mkSimpleMP's PMintTokens arm (:50-51): the
+/ minted quantity of the parameter token name under the own symbol
+/ is strictly above zero (the source's own #> helper is strict,
+/ :101-103). The quantity arrives by parameter (the mint view is
+/ unsanctioned). 1b: tokens were minted; 0b: zero or burnt.
+mintQuantityPositive:{[qty]
+  minted:qty>0;
+  minted };
+
+/ mintQuantityNegative: mkSimpleMP's PBurnTokens arm (:53-54): the
+/ quantity is strictly below zero. 1b: tokens were burnt; 0b: zero
+/ or minted.
+mintQuantityNegative:{[qty]
+  burnt:qty<0;
+  burnt };
+
+/ passwordDigestMatches: the rendered subject's whole gate (:75-78):
+/ the SHA3-256 digest of the redeemer password equals the
+/ parameterization hash. Both digests arrive by parameter, already
+/ computed (the hash intrinsic is unspellable; the sqrtInRange
+/ device); the kernel keeps the source's own equality. It is a
+/ contract record: the fail-closed entry below exercises nothing.
+/ 1b: the password authenticates; 0b: it does not.
+passwordDigestMatches:{[pwDigest;pwHash]
+  ok:pwDigest=pwHash;
+  ok };
+
+/ Pure business logic receives checked TxInfo and PasswordDatum
+/ values. The source's single gate consumes the redeemer and a
+/ SHA3-256 intrinsic -- neither reaches a locked policy -- so no
+/ expressible guard admits a spend. Fail closed: a 0b result
+/ rejects every spend of a UTxO locked at this entry (KRD-17(b)).
+passwordLogic:{[tx;datum]
+  / :75-78 -- sha3_256 of the redeemer bytestring must equal the
+  / embedded hash ("Incorrect password"); unspellable here, recorded
+  / above with the passwordDigestMatches kernel.
+  require["sha3_256 of the redeemer bytestring equals the datum hash (recorded gap: no hash)";
+    PasswordPreimageMatchesHash[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The two minting policies register no entry (the
+/ purpose-mapping comments above); this spending entry is the one
+/ locked statement the artifact makes on-chain.
+compiledValidator:PlutusV3.spendingValidator[
+  PasswordDatumV1.PasswordDatum;
+  passwordLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+
+/ Net acceptance relation against the source, per entry. The
+/ rendered password validator rejects every spend -- strictly
+/ stronger than the source entry, which admits a spend exactly when
+/ the SHA3-256 of the redeemer bytestring equals the
+/ parameterization hash (:75-85); it accepts nothing the source
+/ accepts and nothing it rejects, and its extra Just-PasswordDatum
+/ demand is acceptance-moot. The two minting policies deploy
+/ nothing: they accept nothing and reject nothing (the CU-043
+/ wording). alwaysSucceeds is not rendered: the artifact states no
+/ accept-all entry and claims none of the spends it admits. Against
+/ the whole source file the artifact is therefore strictly stronger,
+/ never weaker.
+/
+/ Locked-form artifact: accepted-pending-route per A6 (the locked
+/ fixture itself fails the campaign-base check route; style-guide
+/ verification note 2026-09-22); this lane ran no route check (the
+/ work order forbids running the compiler), and the controller
+/ verifies the route at the integration gate.

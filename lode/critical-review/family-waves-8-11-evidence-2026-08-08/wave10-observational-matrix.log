@@ -1,0 +1,13 @@
+# Wave 10 observational matrix
+| Contract | pascard | adabasic | cardalog | karda |
+|----------|---------|----------|----------|-------|
+| FC00 | compile teaching | compile | residual threshold | residual table |
+| FC01 vesting | residual −/+ | residual −/+ | residual + | residual −/+ |
+| FC02 hello | N/A D001 | N/A | N/A | N/A |
+| FC03 multisig | N/A D002 | N/A | N/A | N/A |
+| FC04 mint | N/A D003 | N/A | N/A | N/A |
+| FC05 vault | residual claim/cancel | residual files | residual files | residual files |
+| FC06 HTLC | N/A D004 | N/A | N/A | N/A |
+| FC07 gift | residual −/+ | residual −/+ | residual −/+ | residual −/+ |
+
+Evidence: implementer/SCRATCH/wave10-suite-portfolio.log (8 OK)

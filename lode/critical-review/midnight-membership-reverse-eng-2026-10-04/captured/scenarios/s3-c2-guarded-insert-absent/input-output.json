@@ -1,0 +1,131 @@
+{
+ "guarded_insert": {
+  "input": {
+   "value": [
+    [
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205
+    ],
+    [
+     9
+    ]
+   ],
+   "alignment": [
+    {
+     "tag": "atom",
+     "value": {
+      "tag": "bytes",
+      "length": 32
+     }
+    },
+    {
+     "tag": "atom",
+     "value": {
+      "tag": "bytes",
+      "length": 8
+     }
+    }
+   ]
+  },
+  "output": {
+   "value": [],
+   "alignment": []
+  },
+  "key_location": "guarded_insert"
+ },
+ "guarded_insert-lie-member": {
+  "input": {
+   "value": [
+    [
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205,
+     205
+    ],
+    [
+     9
+    ]
+   ],
+   "alignment": [
+    {
+     "tag": "atom",
+     "value": {
+      "tag": "bytes",
+      "length": 32
+     }
+    },
+    {
+     "tag": "atom",
+     "value": {
+      "tag": "bytes",
+      "length": 8
+     }
+    }
+   ]
+  },
+  "output": {
+   "value": [],
+   "alignment": []
+  },
+  "key_location": "guarded_insert",
+  "note": "doctored: member-check popeq claims TRUE while k2 absent"
+ }
+}

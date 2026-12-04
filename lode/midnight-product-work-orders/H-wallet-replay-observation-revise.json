@@ -1,0 +1,35 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-replay-observation-revise",
+  "date": "2026-10-04",
+  "taskBaseCommit": "cbfdbbe79a8d487057f5f4d17f0db90622a5c512",
+  "sourceBaseCommit": "001eeb5dc98be177ab8a14b14ccc492162f5d80a",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-revise-20261004",
+  "branch": "midnight/wallet-replay-observation-revise-20261004",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "objective": "Resolve four verified diagnostic correctness findings with NEW paired guards; prepare precise one-field existingfixture patch without applying it before user approval. No real measurement or product/SDK behavior change.",
+  "review": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-1.json",
+    "sha256": "9364da98834a4a95d8572455f2553a741fb1a1cbac4d093f036077f17a93449a"
+  },
+  "acl": [
+    "scripts/test/midnight_wallet_replay_observation.py",
+    "test/midnight_product/metrics/test_wallet_replay_corrections.py",
+    "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
+    "lode/midnight-product-work-orders/H-wallet-replay-observation-revise-result.json"
+  ],
+  "requirements": [
+    "Read applicable instructions/CONTEXT, exact raw REVISE report and original WO. Only new taskworktree/ACL. Preserve previous partials, all existing34tests,13Make/3applyMake,81Python/83Node, metrichelpers4 and oldpublicwrapper byte-identical. No existingfixture/test edits; no flake/SDK/native/sourcefrontend/Make change.",
+    "TDD NEW paired regression file first. Implement R1 exactinteger/nonnegative coherent successfulclassification applySucceeded=emptyBatches+progressOnlyBatches+replayBatches; zero failures; helpercalls=helpersuccess=innercalls=innersuccess=replayBatches; reconcile totalapplyCalls correctly, allow valid empty/progressbatchwork. Reject impossibleclass/countmixes and wrongtypes. Do not infer outercalls=helpercalls for everySDKnotification.",
+    "R2 require every adjacent matched interval has monotone consistentcounts and finite nested nonnegative delta inner<=helper<=outer. Overall0.8share only after every interval valid. Positive/falsified validwindows remainadmissible even ifwhole-sync CLI incomplete; whole-walletcompletionauthority unchanged. Add threepoint badmiddle105vs100 regression and goodadjacent control; no CPU/allocation/rootcause/improvementclaim.",
+    "R3 close read_stream owned descriptor exactlyonce on fdopen/fstat/read/parse/contextfailure and normal path. Real synthetic file+injectedfdopen positive/negative guard, no actualprivatecapture reads.",
+    "R4 emit fixed scalar ownedPID/PGID immediately after Popen and bind finalrecord so controller can independently verify exact owned group absence. Preserve no-spawn failure nullidentity, cleanupbindings/Popen start_new_session/stdout4096/controller225/external240,180/210+10 operation, allsix exclusiv0600 paths. No rawstderr/secret/sdkobjects in output.",
+    "Write precise PROPOSED ONLY unifiedpatch that appends replayBatches=count in existingfixture shared pipeline value.update. Do NOT apply that existingfixture patch or change anyoldassertion. Report old tests failures caused by incompatiblefixture honestly; newguards use coherent independentfixture in NEWfile. Root will ask user approval only after concrete code/newguards/proposal ready; a later explicit message will authorize only proposedfixture edit if granted.",
+    "Keep six prior validatorfunctions AST-identical, schema/sourcepin/Make/rawcapture/privateconstraints. No actualSDK/network/profiles/seed/native stderr/envdump/Dune/Nix/heavyjob/services/outsidefiles/otherworktreewrites/nestedagent/providerfallback/push. Publicpriorwrappersource read/hash allowed only exactoriginalWOpath; nevertouch oldmeasurements.",
+    "Run newpureguards+unchanged13Make+3applyMake under env-i/publicPATH60+10; run old34 unchanged once to expose expected fixture failures, do not claimfullgreen. Smallest further runs only justified bynewchanges/failures. Commit source/newguards/proposedpatch, then exactredgreen/preservation/result. Fresh nonauthor Astraxhigh review remains required before integration/measurement. Return commits, counts, fixturetestfailures andcleanstatus."
+  ]
+}

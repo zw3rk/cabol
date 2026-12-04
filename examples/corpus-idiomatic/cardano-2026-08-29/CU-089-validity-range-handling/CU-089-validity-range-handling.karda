@@ -1,0 +1,81 @@
+/ unit-id: CU-089-validity-range-handling
+/ corpus-row: CC-0089
+/ source-repo: Anastasia-Labs/aiken-design-patterns
+/ source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+/ source-path: lib/aiken-design-patterns/validity-range-normalization.ak
+/ source-sha256: 6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9
+/ license: MIT
+/ purpose: none (library module -- no validator or script purpose in source)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-23
+/ lane: w1-cu-089-karda
+/ reviewer: queued
+
+/ Validity-range handling (Anastasia Labs design patterns,
+/ validity-range-normalization), translated onto the locked Karda
+/ surface (locked FC01 fixture layer: slash comments and q-shaped
+/ bindings; the fixture's four-part validator skeleton has no
+/ counterpart here because the source declares no validator entry,
+/ no datum, and no identity literals, so nothing is imported and no
+/ entry is exported). The source is a pattern LIBRARY, not a
+/ validator: it declares NormalizedTimeRange -- five variants in the
+/ declaration order ClosedRange, FromNegInf, ToPosInf, Always,
+/ InvalidRange -- and a total pure classifier normalize_time_range
+/ over a ValidityRange value, with resolve_lower and resolve_upper
+/ making every bound inclusive (an exclusive b becomes b+1 on the
+/ lower end and b-1 on the upper end). No validator, datum,
+/ redeemer, signer, deadline, amount, hash, or mint logic exists in
+/ the source; none is added. A spendingValidator registration would
+/ fabricate an entry and a required-Just datum the source does not
+/ have, and the locked surface sanctions no other combinator
+/ (KRD-15(2)), so the artifact records the gap and registers no
+/ entry (KRD-17 no-export posture, CU-084 precedent). The source
+/ module defines no acceptance relation, so the artifact is neither
+/ stronger nor weaker against the module itself.
+
+/ Mapping: the classifier's dispatch on the two bounds' bound_type
+/ values (NegativeInfinity, Finite, PositiveInfinity; source lines
+/ 40-59) needs pattern matching plus branching, and the locked
+/ surface states neither: control flow is guard-clause require
+/ (KRD-07), and the only documented validity views are
+/ tx[`validity] and tx[`validity;`from] -- the effective finite
+/ lower bound (closed t becomes t, open t becomes t+1 ms, infinite
+/ or malformed rejects on access). No sanctioned view exposes the
+/ upper bound, the bound types, or the inclusivity flags; views
+/ beyond the documented ones are unsanctioned guesses (KRD-06,
+/ KRD-15(6)). The locked view also rejects an infinite bound on
+/ access rather than yielding the source's FromNegInf, ToPosInf,
+/ and Always classes, so the classification domain is not reachable
+/ from a checked TxInfo. NormalizedTimeRange itself cannot be
+/ declared or constructed here: datum types come only from imported
+/ constrType modules (KRD-14), inline type declarations do not
+/ exist, and no value-construction form for user variants is
+/ sanctioned -- the five-variant skeleton is carried by this header
+/ instead. The private helpers resolve_lower and resolve_upper need
+/ a branch on is_inclusive plus the +1/-1 adjustment; integer
+/ arithmetic is not in the locked surface's sanctioned set (KRD-15
+/ list; no locked artifact attests it), so both helpers are
+/ recorded gaps. (For the transaction's own lower bound the surface
+/ bakes the same exclusive-to-inclusive convention into the
+/ tx[`validity;`from] view itself.)
+
+/ What the locked surface does express is the classifier's one
+/ reject-shaped decision, the InvalidRange re-check the source
+/ re-performs even though Cardano's first validation phase already
+/ performs it (source lines 47-55): once both ends are resolved to
+/ inclusive integers, lower >= upper classifies InvalidRange and
+/ lower < upper classifies a non-empty ClosedRange. It is rendered
+/ over already-resolved inclusive bounds -- the resolution itself
+/ is the recorded gap -- as a pure Boolean lambda; the resolved
+/ bounds arrive by parameter, as in CU-084's amounts deviation.
+
+/ closedRangeValid: the source's lower >= upper InvalidRange
+/ re-check as a Boolean projection. Arguments are the resolved
+/ inclusive lower and upper bounds; 1b means the range classifies
+/ as ClosedRange, 0b means InvalidRange (equal bounds included).
+/ The other four NormalizedTimeRange classes have no Boolean
+/ projection here.
+closedRangeValid:{[lower;upper]
+  ordered:lower<upper;
+  ordered
+ };

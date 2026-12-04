@@ -1,0 +1,740 @@
+      * unit-id: CU-132-cardano-options-catalyst-milestone
+      * corpus-row: CC-0132
+      * source-repo: geniusyield/cardano-options-catalyst-m2
+      * source-commit: 5becc49909e32187a59f883ccde5e55d1fd388a5
+      * source-path: aiken/options/validators/option.ak
+      * source-sha256: fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b
+      * license: Apache-2.0
+      * purpose: spending/minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0132-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-132-CARDANO-OPTIONS-CATALYST.
+       AUTHOR. "W4-CU-0132-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the GeniusYield options Catalyst
+      * milestone validator pair (aiken/options/validators/
+      * option.ak): option_spend (option.ak 131-333) — the
+      * spending validator governing Execute / Retrieve /
+      * CancelEarly on the option UTxO — and option_mint
+      * (option.ak 351-429) — the mint/burn policy for the
+      * option tokens. This artifact's subject is option_spend:
+      * one LINKAGE boundary declares exactly one ScriptInfo
+      * constructor (LD-C3: TAG 1 on SPENDING-INFO is the one
+      * purpose declaration; no SCRIPT-PURPOSE on the locked
+      * tagged LINKAGE, CBL-04), so minting invocations reject
+      * at the boundary decode (CU-050/CU-055 convention). The
+      * mint policy is recorded below, not silenced.
+      *
+      * Companion validator (recorded, not rendered):
+      * option_mint(nft_policy_id, spend_hash) keys everything
+      * on expected_token_name(redeemer) =
+      * sha2_256(byte ix || txid) (option.ak 41-47, 354).
+      * Burning is always allowed (361-363); a mint must consume
+      * the redeemer UTxO (381-383), find exactly one deposit
+      * output at Address(Script(spend_hash), no staking)
+      * (365-386), carry an inline deposit datum whose ref ==
+      * the redeemer OutRef and whose token == (own policy,
+      * derived name) (389-396), and hold the NFT plus at least
+      * minted units of the datum's deposit asset after removing
+      * the 3-ADA minimum (399-411).
+      *
+      * Datum. OptionDatum (types.ak 31-52) is a nine-field
+      * struct = Constr 0, decoded on the locked tagged LINKAGE
+      * exactly as LOCK decodes VESTING-DATUM: OPTIONAL TAG 0
+      * with typed children — 0 ref = TxOutRef Constr 0
+      * [tx_id X(32), index], 1 token = AssetClass Constr 0
+      * [policy X(28), name (variable bytes, opaque per the
+      * CU-007 no-variable-length-PIC rule)], 2 start, 3 end,
+      * 4 cancel_cutoff (POSIX ms), 5 deposit and 6 payment
+      * (AssetClass), 7 price = Rational Constr 0 [numerator,
+      * denominator], 8 seller_key X(28) PAYMENT-KEY-HASH.
+      *
+      * Redeemer. OptionRedeemer (types.ak 58-65): Execute
+      * {amount} = Constr 0 [amount], Retrieve = Constr 1 (),
+      * CancelEarly = Constr 2 ().
+      *
+      * Parameters (CBL-30(3)): nft_policy_id (option.ak 131),
+      * fee_config_nft (option.ak 131) and this validator's own
+      * script hash (own_input.output.address, option.ak 159-162;
+      * a spending validator has no self-hash binding, the
+      * CU-007:58-63 precedent) have no locked construct and
+      * take the disclosed-placeholder spelling VALUE SPACES,
+      * deployment-filled: WS-NFT-POLICY, WS-FEE-POL /
+      * WS-FEE-NAME, WS-OWN-HASH.
+      *
+      * Time mapping (CBL-27): the fences are the repo's own
+      * helpers, which compare the RAW bound and ignore the
+      * closure flag: valid_from_at_least (option.ak 55-60,
+      * finite lb >= t, non-finite False) and valid_until_at_most
+      * (option.ak 63-68, finite ub <= t, non-finite False).
+      * Both are INCLUSIVE, so they take the >= family: IS AT OR
+      * AFTER, and ub <= end spelled IS BEFORE end+1
+      * (WS-END-PLUS). The shipped verbs honor the closure flag
+      * the source ignores, so on a strict lower (upper) bound
+      * the artifact is one millisecond weaker; on closed bounds
+      * and on non-finite bounds (both sides reject) it is
+      * exact.
+      *
+      * Expressibility basis (CBL-25): the shipped V3 probe CALL
+      * table (src/cps/transform.ml dispatch table at the base
+      * pin) carries value-of-mint-asset,
+      * count-tx-inputs-at-script, count-tx-outputs-at-script,
+      * sum-input-value-at-script, sum-output-value-at-script,
+      * sum-output-value-at-address, read-output-datum-field-*,
+      * read-reference-input-datum-field-*, data-equals, cons-
+      * bytestring, sha256 and value-paid-to-pubkey; every
+      * source leg with a probe spelling is translated
+      * (CBL-28(a)).
+      *
+      * Recorded surface limits (CBL-26/CBL-28; unit
+      * limitations, not silenced):
+      *   - option_mint (option.ak 351-429) is not rendered:
+      *     minting invocations reject at the TAG 1 boundary;
+      *     its policy is summarized above (the CU-050/CU-055
+      *     convention).
+      *   - Own input by oref (option.ak 159-162) has no
+      *     oref-keyed input probe; the census
+      *     count-tx-inputs-at-script == 1 stands in (the
+      *     CU-007:100-102 convention), making the sum-input
+      *     probes the spent UTxO's value and strengthening the
+      *     two-own-inputs corner the source's per-oref lookup
+      *     tolerates.
+      *   - find_fee_config (option.ak 79-98) selects the
+      *     reference input by fee-NFT membership
+      *     (quantity == 1); the probe
+      *     read-reference-input-datum-field-* keys on the
+      *     input's script credential, so WS-FEE-REF-HASH
+      *     (deployment-filled) names the fee-config UTxO's
+      *     address and the NFT-membership leg is not restated:
+      *     a reference input at that address WITHOUT the NFT
+      *     is read here where the source fails (fail-open
+      *     corner; the fee arithmetic itself stays exact).
+      *   - same_datum (option.ak 187-194) is spelled as nine
+      *     per-field reads of the deposit output's inline
+      *     datum; the input datum's 9-arity is enforced at the
+      *     boundary decode, the output datum's arity beyond
+      *     field 8 is not.
+      *   - funds_to_seller (option.ak 279-288, any output
+      *     whose payment credential is the seller's key) is
+      *     spelled as the proxy
+      *     value-paid-to-pubkey(seller, lovelace) > 0 (the
+      *     CU-007:83-89 proxy): under the ledger's min-UTxO
+      *     invariant every output carries lovelace, so the
+      *     proxy accepts exactly the source's seller-paid
+      *     outputs.
+      *   - has_required_sigs (option.ak 101-119) is dead code
+      *     in the pinned source (no call site) and is not
+      *     rendered.
+      *   - The fee-config datum's signatories and
+      *     req_signatories fields (types.ak 74-77) authorize
+      *     config updates, which this validator never reads;
+      *     the reference-datum probes read only fields 2-4.
+      *   - Fee sentinel (option.ak 33-35, 206-209, 226-228):
+      *     the fees-disabled deployment is WS-FEE-POL and
+      *     WS-FEE-NAME both empty bytestrings, which a PIC X
+      *     VALUE SPACES placeholder cannot represent; until
+      *     deployment fills the fee-config placeholders the
+      *     artifact always takes the fee leg and rejects
+      *     (fail-closed).
+      *   - find_deposit (option.ak 71-76) and the NFT/deposit
+      *     censuses key on the own payment credential; an
+      *     output at the same credential carrying a staking
+      *     credential counts here where the source's full
+      *     address equality excludes it (the CU-113
+      *     address-matching corner).
+      *
+      * Net acceptance relation (CBL-28): on the spending
+      * subject the artifact is exact for single-own-input
+      * transactions with closed validity bounds and a
+      * correctly configured fee leg; weaker on strict validity
+      * bounds (one millisecond), on reference inputs at the
+      * fee address without the fee NFT, on output-datum arity
+      * beyond field 8, and at the staking-credential address
+      * corner; stronger on the two-own-inputs corner (the
+      * input census). Non-spending purposes — including the
+      * whole option_mint policy — reject at the TAG 1 boundary
+      * where the source conditionally accepts.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Redeemer bind target for Execute (types.ak 60; the
+      *    FC05 pattern).
+       01 WS-BIND-EXECUTE.
+          05 EX-AMOUNT          PIC S9(18) USAGE COMP-5.
+      *    This validator's own script hash (option.ak 159-162).
+      *    Disclosed placeholder (CBL-30(3)); VALUE SPACES defers
+      *    initialization to deployment (CU-084 round-1 #151: the
+      *    compiler rejects a VALUE literal narrower than the
+      *    PIC X(28) width). Unresolved, the censuses read 0 and
+      *    every arm rejects.
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    Compile-time parameter nft_policy_id (option.ak 131,
+      *    152-156): the option NFT's minting policy id.
+       01 WS-NFT-PARAM.
+          05 WS-NFT-POLICY      PIC X(28) VALUE SPACES.
+      *    Compile-time parameter fee_config_nft (option.ak 131,
+      *    226-228): the fee-config UTxO's asset class; the
+      *    empty/empty sentinel disables fees.
+       01 WS-FEE-CONFIG-NFT.
+          05 WS-FEE-POL         PIC X(28) VALUE SPACES.
+          05 WS-FEE-NAME        PIC X(32) VALUE SPACES.
+      *    The fee-config reference UTxO's address payment
+      *    credential (find_fee_config stand-in; see banner).
+       01 WS-FEE-REF.
+          05 WS-FEE-REF-HASH    PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (the CU-007/CU-040 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    The source's empty-bytes sentinel (option.ak 33-35),
+      *    as a zero-length bytestring operand for data-equals.
+       01 WS-SENTINEL.
+          05 WS-EMPTY           PIC X(1) VALUE x"".
+      *    Minimum ADA every option UTxO carries
+      *    (option_min_ada, option.ak 30).
+       01 WS-MIN-ADA.
+          05 WS-OPTION-MIN-ADA  PIC S9(18) USAGE COMP-5
+             VALUE 3000000.
+      *    Derived NFT token name: cons-bytestring then sha256
+      *    over the datum's OutRef (option.ak 41-47, 152-156).
+       01 WS-DERIVED.
+          05 WS-PREFIX          PIC X(33).
+          05 WS-NFT-NAME        PIC X(32).
+      *    Censuses and quantity terms.
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOKEN-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NFT-MINT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NFT-DEPOSIT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEP-BEFORE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEP-AFTER       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-BEFORE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-AFTER       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAY-BEFORE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAY-AFTER       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-PAID     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-PAID        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Arithmetic terms.
+       01 WS-ARITH.
+          05 WS-END-PLUS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEG-AMOUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEPOSIT-TAKEN   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-TAKEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-PAYMENT  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-NUM       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-DEN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAY-LHS         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAY-RHS         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-NUM         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-DEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-DUE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REMAINING       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEG-REMAIN      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Classification flags and the fee-config address.
+       01 WS-FLAGS.
+          05 WS-DEP-IS-ADA      PIC 9 VALUE 0.
+          05 WS-PAY-IS-ADA      PIC 9 VALUE 0.
+          05 WS-FEE-ENABLED     PIC 9 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-ADDR        USAGE DATA.
+      *    Same-datum reads of the continuing output's inline
+      *    datum (option.ak 186-194).
+       01 WS-SAME-DATUM.
+          05 WS-SD-REF          USAGE DATA.
+          05 WS-SD-TOKEN        USAGE DATA.
+          05 WS-SD-START        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SD-END          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SD-CUTOFF       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SD-DEPOSIT      USAGE DATA.
+          05 WS-SD-PAYMENT      USAGE DATA.
+          05 WS-SD-PRICE        USAGE DATA.
+          05 WS-SD-SELLER       PIC X(28).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          05 TX-INFO           USAGE DATA TAG 0.
+             10 FILLER         USAGE DATA. *> inputs (own input;
+      *                          no oref-keyed probe, banner)
+             10 FILLER         USAGE DATA. *> reference inputs
+      *                          (fee config; banner)
+             10 FILLER         USAGE DATA. *> outputs (deposit
+      *                          census)
+             10 FILLER         USAGE DATA. *> fee
+             10 FILLER         USAGE DATA. *> mint
+             10 FILLER         USAGE DATA. *> certificates
+             10 FILLER         USAGE DATA. *> withdrawals
+             10 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             10 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             10 FILLER         USAGE DATA. *> redeemers
+             10 FILLER         USAGE DATA. *> datums
+             10 FILLER         USAGE DATA. *> transaction ID
+             10 FILLER         USAGE DATA. *> votes
+             10 FILLER         USAGE DATA. *> proposals
+             10 FILLER         USAGE DATA. *> treasury amount
+             10 FILLER         USAGE DATA. *> treasury donation
+          05 REDEEMER          USAGE DATA.
+      * OptionRedeemer = Constr 0 Execute{amount} |
+      * Constr 1 Retrieve | Constr 2 CancelEarly (types.ak 58-65)
+      * SpendingScript = Constr 1 [TxOutRef, Maybe OptionDatum]
+          05 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             10 SPENDING-REF   USAGE DATA TAG 0.
+                15 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                15 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just OptionDatum; the payload is
+      * OptionDatum = Constr 0 with nine positional fields
+      * (types.ak 31-52).
+             10 OPTIONS-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                15 OD-REF      USAGE DATA TAG 0.
+                   20 OD-REF-TXID
+                      PIC X(32) USAGE BYTE-STRING.
+                   20 OD-REF-TXIDX
+                      USAGE INTEGER.
+                15 OD-TOKEN    USAGE DATA TAG 0.
+                   20 OD-TOKEN-POL
+                      PIC X(28) USAGE BYTE-STRING.
+                   20 OD-TOKEN-NAME
+                      USAGE DATA. *> variable bytes
+                15 OD-START    USAGE POSIX-TIME.
+                15 OD-END      USAGE POSIX-TIME.
+                15 OD-CUTOFF   USAGE POSIX-TIME.
+                15 OD-DEPOSIT  USAGE DATA TAG 0.
+                   20 OD-DEP-POL
+                      PIC X(28) USAGE BYTE-STRING.
+                   20 OD-DEP-NAME
+                      USAGE DATA. *> variable bytes
+                15 OD-PAYMENT  USAGE DATA TAG 0.
+                   20 OD-PAY-POL
+                      PIC X(28) USAGE BYTE-STRING.
+                   20 OD-PAY-NAME
+                      USAGE DATA. *> variable bytes
+                15 OD-PRICE    USAGE DATA TAG 0.
+                   20 OD-PRICE-NUM
+                      USAGE INTEGER.
+                   20 OD-PRICE-DEN
+                      USAGE INTEGER.
+                15 OD-SELLER-KEY
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-OPTION-SPEND.
+      *
+      *    A spending datum is required (Aiken: expect Some(d),
+      *    option.ak 138); the redeemer then picks the action
+      *    (types.ak 58-65).
+      *
+           IF OPTIONS-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 (EX-AMOUNT)
+                       PERFORM EXECUTE-OPTION
+                   WHEN CONSTR 1 ()
+                       PERFORM RETRIEVE-OPTION
+                   WHEN CONSTR 2 ()
+                       PERFORM CANCEL-EARLY-OPTION
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "OPTION REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       EXECUTE-OPTION.
+      *
+      *    Execute{amount} (option.ak 168-264). The seven source
+      *    conjuncts (option.ak 255-263) are spelled in order.
+      *
+      *    1. find_deposit (option.ak 71-76, 169): exactly one
+      *       output at the option address; the census also makes
+      *       the sum-output probes below the deposit output's
+      *       values.
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "EXPECTED EXACTLY ONE DEPOSIT OUTPUT"
+           END-IF
+      *
+      *    2. Own input census (option.ak 159-162 stand-in; the
+      *       sum-input probes below then read the spent UTxO's
+      *       values).
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN OPTION INPUT NOT FOUND"
+           END-IF
+      *
+      *    3. Validity window inside [start, end] (option.ak
+      *       172-177): valid_from_at_least is INCLUSIVE (IS AT
+      *       OR AFTER, CBL-27); valid_until_at_most is ub <= end,
+      *       spelled IS BEFORE end+1.
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER OD-START OF OPTIONS-DATUM
+           MOVE OD-END OF OPTIONS-DATUM TO WS-END-PLUS
+           ADD 1 TO WS-END-PLUS
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE WS-END-PLUS
+      *
+      *    4. Exactly amount option tokens burnt (option.ak
+      *       179-181): mint quantity == -amount.
+           PERFORM DERIVE-NFT-NAME
+           CALL "value-of-mint-asset"
+              USING OD-TOKEN-POL OF OPTIONS-DATUM
+                 OD-TOKEN-NAME OF OPTIONS-DATUM
+                    RETURNING WS-TOKEN-MINT
+           COMPUTE WS-NEG-AMOUNT = 0 - EX-AMOUNT
+           IF WS-TOKEN-MINT IS NOT EQUAL TO WS-NEG-AMOUNT
+               REJECT BECAUSE
+                  "EXECUTE MUST BURN EXACTLY THE AMOUNT"
+           END-IF
+      *
+      *    5. NFT remains in the deposit output (option.ak
+      *       183-184): quantity 1 at the option address.
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-NFT-POLICY WS-NFT-NAME
+                 RETURNING WS-NFT-DEPOSIT
+           IF WS-NFT-DEPOSIT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "NFT MUST REMAIN IN THE DEPOSIT OUTPUT"
+           END-IF
+      *
+      *    6. Datum unchanged (option.ak 186-194).
+           PERFORM CHECK-SAME-DATUM
+      *
+      *    7. Deposit taken must not exceed amount (option.ak
+      *       196-199, 211-212).
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH
+                 OD-DEP-POL OF OPTIONS-DATUM
+                 OD-DEP-NAME OF OPTIONS-DATUM
+                    RETURNING WS-DEP-BEFORE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH
+                 OD-DEP-POL OF OPTIONS-DATUM
+                 OD-DEP-NAME OF OPTIONS-DATUM
+                    RETURNING WS-DEP-AFTER
+           COMPUTE WS-DEPOSIT-TAKEN =
+               WS-DEP-BEFORE - WS-DEP-AFTER
+           IF WS-DEPOSIT-TAKEN IS GREATER THAN EX-AMOUNT
+               REJECT BECAUSE
+                  "DEPOSIT TAKEN EXCEEDS THE AMOUNT"
+           END-IF
+      *
+      *    8. ADA taken only when a side is ADA (option.ak
+      *       201-212): lovelace before/after plus the empty
+      *       asset-class sentinels.
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-ADA-BEFORE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-ADA-AFTER
+           COMPUTE WS-ADA-TAKEN =
+               WS-ADA-BEFORE - WS-ADA-AFTER
+           PERFORM CLASSIFY-ADA-SIDES
+           IF WS-ADA-TAKEN IS GREATER THAN 0
+               IF WS-DEP-IS-ADA IS NOT EQUAL TO 1
+                   IF WS-PAY-IS-ADA IS NOT EQUAL TO 1
+                       REJECT BECAUSE
+                          "ADA TAKEN ONLY WHEN A SIDE IS ADA"
+                   END-IF
+               END-IF
+           END-IF
+      *
+      *    9. Payment >= price * amount (option.ak 214-222):
+      *       cross-multiplied, no division
+      *       (payment_after - payment_before) * denominator >=
+      *       numerator * amount.
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH
+                 OD-PAY-POL OF OPTIONS-DATUM
+                 OD-PAY-NAME OF OPTIONS-DATUM
+                    RETURNING WS-PAY-BEFORE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH
+                 OD-PAY-POL OF OPTIONS-DATUM
+                 OD-PAY-NAME OF OPTIONS-DATUM
+                    RETURNING WS-PAY-AFTER
+           COMPUTE WS-ACTUAL-PAYMENT =
+               WS-PAY-AFTER - WS-PAY-BEFORE
+           MOVE OD-PRICE-NUM OF OPTIONS-DATUM TO WS-PRICE-NUM
+           MOVE OD-PRICE-DEN OF OPTIONS-DATUM TO WS-PRICE-DEN
+           COMPUTE WS-PAY-LHS =
+               WS-ACTUAL-PAYMENT * WS-PRICE-DEN
+           COMPUTE WS-PAY-RHS = WS-PRICE-NUM * EX-AMOUNT
+           IF WS-PAY-LHS IS LESS THAN WS-PAY-RHS
+               REJECT BECAUSE
+                  "PAYMENT INSUFFICIENT FOR THE PRICE"
+           END-IF
+      *
+      *    10. Protocol fee (option.ak 224-253): skipped when the
+      *        fee-config asset class is the empty sentinel;
+      *        otherwise the reference datum's numerator must be
+      *        positive and the payment asset paid to the fee
+      *        address must cover
+      *        actual_payment * numerator / denominator (integer
+      *        division, option.ak 236-237). The reference-datum
+      *        reads fail closed on a missing or non-inline
+      *        config (option.ak 231).
+           MOVE 0 TO WS-FEE-ENABLED
+           IF NOT FUNCTION EQUALS-BYTES(WS-FEE-POL, WS-EMPTY)
+               MOVE 1 TO WS-FEE-ENABLED
+           END-IF
+           IF NOT FUNCTION EQUALS-BYTES(WS-FEE-NAME, WS-EMPTY)
+               MOVE 1 TO WS-FEE-ENABLED
+           END-IF
+           IF WS-FEE-ENABLED IS EQUAL TO 1
+               CALL "read-reference-input-datum-field-int"
+                  USING WS-FEE-REF-HASH 3
+                     RETURNING WS-FEE-NUM
+               CALL "read-reference-input-datum-field-int"
+                  USING WS-FEE-REF-HASH 4
+                     RETURNING WS-FEE-DEN
+               CALL "read-reference-input-datum-field-data"
+                  USING WS-FEE-REF-HASH 2
+                     RETURNING WS-FEE-ADDR
+               IF WS-FEE-NUM IS GREATER THAN 0
+                   COMPUTE WS-FEE-DUE =
+                       WS-ACTUAL-PAYMENT * WS-FEE-NUM /
+                       WS-FEE-DEN
+                   CALL "sum-output-value-at-address"
+                      USING WS-FEE-ADDR
+                         OD-PAY-POL OF OPTIONS-DATUM
+                         OD-PAY-NAME OF OPTIONS-DATUM
+                            RETURNING WS-FEE-PAID
+                   IF WS-FEE-PAID IS LESS THAN WS-FEE-DUE
+                       REJECT BECAUSE
+                          "PROTOCOL FEE NOT PAID"
+                   END-IF
+               END-IF
+           END-IF.
+      *
+       CHECK-SAME-DATUM.
+      *
+      *    option.ak 186-194: the continuing output's inline
+      *    datum must equal the spent datum. Nine field reads;
+      *    the read probes fail closed on a missing output or a
+      *    missing inline datum (the source's `_ -> False`).
+      *
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-SD-REF
+           CALL "data-equals"
+              USING WS-SD-REF OD-REF OF OPTIONS-DATUM
+                 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "DEPOSIT DATUM REF CHANGED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 1 RETURNING WS-SD-TOKEN
+           CALL "data-equals"
+              USING WS-SD-TOKEN OD-TOKEN OF OPTIONS-DATUM
+                 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "DEPOSIT DATUM TOKEN CHANGED"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 2 RETURNING WS-SD-START
+           IF WS-SD-START IS NOT EQUAL TO
+                  OD-START OF OPTIONS-DATUM
+               REJECT BECAUSE "DEPOSIT DATUM START CHANGED"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 3 RETURNING WS-SD-END
+           IF WS-SD-END IS NOT EQUAL TO
+                  OD-END OF OPTIONS-DATUM
+               REJECT BECAUSE "DEPOSIT DATUM END CHANGED"
+           END-IF
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 4 RETURNING WS-SD-CUTOFF
+           IF WS-SD-CUTOFF IS NOT EQUAL TO
+                  OD-CUTOFF OF OPTIONS-DATUM
+               REJECT BECAUSE "DEPOSIT DATUM CUTOFF CHANGED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 5 RETURNING WS-SD-DEPOSIT
+           CALL "data-equals"
+              USING WS-SD-DEPOSIT OD-DEPOSIT OF OPTIONS-DATUM
+                 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "DEPOSIT DATUM ASSET CHANGED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 6 RETURNING WS-SD-PAYMENT
+           CALL "data-equals"
+              USING WS-SD-PAYMENT OD-PAYMENT OF OPTIONS-DATUM
+                 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "DEPOSIT DATUM PAYMENT CHANGED"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 7 RETURNING WS-SD-PRICE
+           CALL "data-equals"
+              USING WS-SD-PRICE OD-PRICE OF OPTIONS-DATUM
+                 RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "DEPOSIT DATUM PRICE CHANGED"
+           END-IF
+           CALL "read-output-datum-field-bytes"
+              USING WS-OWN-HASH 8 RETURNING WS-SD-SELLER
+           IF NOT FUNCTION EQUALS-BYTES(WS-SD-SELLER,
+                  OD-SELLER-KEY OF OPTIONS-DATUM)
+               REJECT BECAUSE "DEPOSIT DATUM SELLER CHANGED"
+           END-IF.
+      *
+       DERIVE-NFT-NAME.
+      *
+      *    expected_token_name (option.ak 41-47):
+      *    sha2_256(consByteString ix tid) — one index byte
+      *    prepended to the datum's OutRef tx id, then SHA-256.
+      *    cons-bytestring takes the byte as an integer
+      *    (ix mod 256 at the UPLC builtin).
+      *
+           CALL "cons-bytestring"
+              USING OD-REF-TXIDX OF OPTIONS-DATUM
+                 OD-REF-TXID OF OPTIONS-DATUM
+                    RETURNING WS-PREFIX
+           CALL "sha256" USING WS-PREFIX RETURNING WS-NFT-NAME.
+      *
+       CLASSIFY-ADA-SIDES.
+      *
+      *    is_ada (option.ak 336-338): an asset class is ADA when
+      *    both its policy and its name are the empty bytestring.
+      *
+           MOVE 0 TO WS-DEP-IS-ADA
+           CALL "data-equals"
+              USING OD-DEP-POL OF OPTIONS-DATUM WS-EMPTY
+                 RETURNING WS-EQ
+           IF WS-EQ IS EQUAL TO 1
+               CALL "data-equals"
+                  USING OD-DEP-NAME OF OPTIONS-DATUM WS-EMPTY
+                     RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   MOVE 1 TO WS-DEP-IS-ADA
+               END-IF
+           END-IF
+           MOVE 0 TO WS-PAY-IS-ADA
+           CALL "data-equals"
+              USING OD-PAY-POL OF OPTIONS-DATUM WS-EMPTY
+                 RETURNING WS-EQ
+           IF WS-EQ IS EQUAL TO 1
+               CALL "data-equals"
+                  USING OD-PAY-NAME OF OPTIONS-DATUM WS-EMPTY
+                     RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   MOVE 1 TO WS-PAY-IS-ADA
+               END-IF
+           END-IF.
+      *
+       RETRIEVE-OPTION.
+      *
+      *    Retrieve (option.ak 269-296): the seller reclaims the
+      *    remaining assets once the option has expired.
+      *
+      *    1. The option NFT is burnt (option.ak 270-271).
+           PERFORM DERIVE-NFT-NAME
+           CALL "value-of-mint-asset"
+              USING WS-NFT-POLICY WS-NFT-NAME
+                 RETURNING WS-NFT-MINT
+           IF WS-NFT-MINT IS NOT EQUAL TO -1
+               REJECT BECAUSE "RETRIEVE MUST BURN THE NFT"
+           END-IF
+      *
+      *    2. Signed by the seller (option.ak 273).
+           VALIDATE SIGNATURE OF OD-SELLER-KEY OF OPTIONS-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+      *
+      *    3. The deadline has passed (option.ak 276):
+      *       valid_from_at_least(end), INCLUSIVE (CBL-27).
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER OD-END OF OPTIONS-DATUM
+      *
+      *    4. Funds reach the seller (option.ak 279-288), as the
+      *       recorded proxy: the seller's payment credential
+      *       receives lovelace (CU-007:83-89).
+           CALL "value-paid-to-pubkey"
+              USING OD-SELLER-KEY OF OPTIONS-DATUM
+                 WS-ADA-POL WS-ADA-NAME
+                    RETURNING WS-SELLER-PAID
+           IF WS-SELLER-PAID IS NOT GREATER THAN 0
+               REJECT BECAUSE
+                  "RETRIEVE MUST PAY THE SELLER"
+           END-IF.
+      *
+       CANCEL-EARLY-OPTION.
+      *
+      *    CancelEarly (option.ak 301-326): the writer cancels
+      *    before the cutoff, burning all outstanding tokens and
+      *    the NFT.
+      *
+      *    1. Signed by the seller (option.ak 302).
+           VALIDATE SIGNATURE OF OD-SELLER-KEY OF OPTIONS-DATUM
+               USING TX-INFO OF SCRIPT-CONTEXT
+      *
+      *    2. Strictly before the cutoff (option.ak 305):
+      *       valid_until_at_most(cancel_cutoff - 1) is
+      *       ub <= cutoff - 1, spelled IS BEFORE cutoff
+      *       (the effective upper bound is at most cutoff - 1).
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE OD-CUTOFF OF OPTIONS-DATUM
+      *
+      *    3. Own input census (option.ak 159-162 stand-in; makes
+      *       the sum-input probe below the spent UTxO's value).
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "OWN OPTION INPUT NOT FOUND"
+           END-IF
+      *
+      *    4. All remaining option tokens burnt (option.ak
+      *       307-315): remaining deposit is lovelace minus the
+      *       3-ADA minimum when the deposit asset is ADA,
+      *       otherwise the deposit quantity in the spent UTxO.
+           PERFORM DERIVE-NFT-NAME
+           PERFORM CLASSIFY-ADA-SIDES
+           IF WS-DEP-IS-ADA IS EQUAL TO 1
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-REMAINING
+               COMPUTE WS-REMAINING =
+                   WS-REMAINING - WS-OPTION-MIN-ADA
+           ELSE
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH
+                     OD-DEP-POL OF OPTIONS-DATUM
+                     OD-DEP-NAME OF OPTIONS-DATUM
+                        RETURNING WS-REMAINING
+           END-IF
+           CALL "value-of-mint-asset"
+              USING OD-TOKEN-POL OF OPTIONS-DATUM
+                 OD-TOKEN-NAME OF OPTIONS-DATUM
+                    RETURNING WS-TOKEN-MINT
+           COMPUTE WS-NEG-REMAIN = 0 - WS-REMAINING
+           IF WS-TOKEN-MINT IS NOT EQUAL TO WS-NEG-REMAIN
+               REJECT BECAUSE
+                  "CANCEL MUST BURN ALL REMAINING TOKENS"
+           END-IF
+      *
+      *    5. The option NFT is burnt (option.ak 317-318).
+           CALL "value-of-mint-asset"
+              USING WS-NFT-POLICY WS-NFT-NAME
+                 RETURNING WS-NFT-MINT
+           IF WS-NFT-MINT IS NOT EQUAL TO -1
+               REJECT BECAUSE "CANCEL MUST BURN THE NFT"
+           END-IF.
+      *
+       END CONTRACT CU-132-CARDANO-OPTIONS-CATALYST.

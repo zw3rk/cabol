@@ -1,0 +1,161 @@
+(**
+   Stablecoin bank (plutus-apps use case, Plutus.Contracts.Stablecoin) under
+   the locked PasCard surface, shell 2 of style-guide PAS-17 (params before
+   purpose, no era clause; the CU-117/CU-137 shape; the spending clause pins
+   the half of the source's dual purpose this artifact renders). The source
+   pairs two on-chain components: a spending state-machine validator
+   (typedValidator, Stablecoin.hs:367-372, wrapping SM.mkValidator over
+   stablecoinStateMachine :361-365) whose transition chain (transition
+   :278-282 -> step :309-314 -> applyInput :288-306) carries the entire
+   policy, and the forwarding minting policy over it (the state's
+   bsMintingPolicyScript = V2.forwardingMintingPolicyHash typedValidator,
+   :149,161) that adds no policy content of its own - the stablecoin's and
+   reservecoin's mint/burn is authorized exactly when the spending validator
+   approves the same tx. The transition policy is what this single-program
+   artifact renders (one program per file, PAS-01; CU-142 same-family
+   precedent), and the source itself evaluates the transition's mint
+   constraints inside the spending validator's own shape.
+
+   Datum: the source state BankState (:144-150) is already a four-field
+   record; the surface record preserves field order and arity: reserves,
+   stablecoins, reservecoins as Integer (the BC/SC/RC newtype wrappers carry
+   no policy; Integer is the evidenced numeric field type, PAS-15(10)) and
+   mintingPolicyScript kept as PaymentKeyHash - the CU-012 donationPolicyId
+   nominal byte-hash coarsening, declared to preserve the source datum shape
+   and never dereferenced (its only use feeds the inexpressible mint leg; no
+   policy-hash literal exists in the source and none is fabricated, A7).
+
+   Redeemer ABI: source Input (:263-268) wraps inpSCAction :: SCAction
+   (MintStablecoin (SC Integer) / MintReserveCoin (RC Integer), :246-249)
+   and inpConversionRate :: SignedMessage (Observation ConversionRate). The
+   surface enum type SCAction = (MintStablecoin, MintReserveCoin) preserves
+   the SCAction declaration order - MintStablecoin binds Constr 0,
+   MintReserveCoin binds Constr 1 (PAS-18). The Input wrapper and both
+   payload channels (the mint amount - positive mints, negative redeems -
+   and the oracle-signed observation with its rate and observation time)
+   have no redeemer-payload form: operands ride only through predicate
+   checks (PAS-13), and no numeric, rational or signed-message predicate is
+   evidenced.
+
+   Expressed subset - the SCAction dispatch itself (Constr 0/1, PAS-18):
+   both branches are bare accept, documented fail-open (PAS-19(c), the
+   CU-010/CU-084 precedent). The source's three state-field nonneg
+   invariants (checkValidState :336-338, applied to every new state by
+   step :313 via isValidState :329-330) - over the CONSUMED state datum,
+   the only state this surface can name (no continuing-output datum
+   access, PAS-12) - are dropped, not approximated: this surface has no
+   comparison-requirement form. The requirement verbs are a closed set
+   (SignedBy, StartsAtOrAfter, StartsAfter, ValuePaidToAtLeast, Message,
+   Sha256, AuthoritySpent, MintsExactlyOne, CountUnique >= threshold) and
+   Datum.field rides them only as an operand (accepted CU-050); the sole
+   evidenced >= is the CountUnique threshold (FC03:6, PAS-15(11)).
+   Sound direction (why the net relation below is unaffected): the source
+   enforces post-state nonneg at every step, so every state on a
+   source-accepted chain is nonneg. W4 r1 correction: the first revision
+   spelled the legs as bare "require Datum.reservecoins >= 0;" requirement
+   forms, citing CU-012:123; the parse gate rejected the invented form
+   [PASC-P5-E010, "unknown v2 requirement"] - CU-012's own record notes
+   its parse gate was never lane-run, so no gated artifact evidences the
+   composition - and the legs move from spelled to dropped, recorded here
+   and in LIMITATIONS, not silenced.
+
+   Recorded capability gaps (never silenced), symmetric on both branches:
+   (1) the oracle leg - verifySignedMessageConstraints scOracle
+   inpConversionRate (:290, :312), an ed25519 signature over the
+   observation message plus tx-inclusion constraints: no signed-message
+   form exists (the only signature form is tx-level SignedBy over
+   signatories), and the oracle PaymentPubKey (:195) is a script parameter
+   with no form (PAS-21(3)) and no datum field; even a datum relocation
+   would spell signatory membership, a different policy - dropped, not
+   approximated. (2) The mint leg - Constraints.mustMintCurrency mph
+   <token name> (+-quantity) (:298, :304): arbitrary-quantity mint/burn
+   under the state machine's own policy with the branch's token name; no
+   quantity form exists (MintsExactlyOne() would fabricate a quantity-1
+   condition and twist the branch - the CU-137/CU-095 decline; no
+   negative-quantity form either), and no token-name or own-policy
+   token-identity form (PAS-11 bars invented mint accessors; PAS-15(12);
+   CU-142 precedent). (3) The fence leg - mustValidateInTimeRange
+   (Interval.from obsTime) (:305), an INCLUSIVE validity lower bound at the
+   observation time: obsTime rides the signed message with no operand
+   channel and no datum field (none invented, A7), so no StartsAtOrAfter
+   spelling exists. (4) The rest of the post-state validity check -
+   beyond the three field nonneg legs dropped per the expressed-subset
+   note, liabilities >= 0 (:339), equity >= 0 (:340) and the min/max
+   reserve band (:342-348, via minReserve/maxReserve :210-225) - binds
+   the NEW state (unreachable, PAS-12) and needs rational Ratio
+   arithmetic (convert :167-169, R.recip :231, min, round; PAS-15(11) -
+   no arithmetic operators) over the Rational parameters
+   scFee/scMinReserveRatio/scMaxReserveRatio (:196-198), which have no
+   surface form (PAS-21(3)). (5) The pricing/fee layer -
+   stablecoinNominalPrice (:237-243), reservecoinNominalPrice (:229-232),
+   calcFees (:255-260) and the reserve updates fees + price (:297, :303) -
+   is rational arithmetic throughout. (6) The state-machine frame -
+   initialState (:155-162), the never-stopping isFinal = False (:361-365)
+   and the machine's thread/input-shape checks - has no terminal-state or
+   input-accessor form (CU-087/CU-088/CU-142 precedent).
+
+   The off-chain half (contract :403-409, checkTransition :413-429, and
+   the schema/error types :382-399) is wallet/PAB host effects, not
+   on-chain policy: not translated (PAS-15(14); no host-language code,
+   A7). The source has no signatory, payment-output, or message-independent
+   deadline constraint; none is added (A7).
+
+   Net acceptance relation against the source, on the artifact's redeemer
+   ABI (updated for the W4 r1 fix): strictly weaker - acceptance is
+   redeemer-label-shaped only; every source-accepted transition starts
+   from a nonneg state (post-state nonneg is enforced at each step) and
+   is accepted, and the artifact additionally accepts transitions without
+   the oracle-signed rate, with arbitrary or zero mint/burn quantities of
+   either name, at any validity interval, and into any post-state,
+   including states the source could never have produced (unbacked
+   issuance and redemption pass). It rejects nothing the source accepts.
+   The unexpressed legs are recorded fail-open absences (PAS-19); posture
+   for the uncovered remainder is set by senior review (CU-142 resolution).
+
+   unit-id: CU-150-plutus-apps-use-case-stablecoin
+   corpus-row: CC-0150
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs
+   source-sha256: 3569f4eb7b4d023dba310f7cf44bd61fca82522f274b9d87ce0d89f89481273c
+   license: Apache-2.0
+   purpose: spending/minting (the source pairs a spending state-machine validator with a forwarding minting policy over it; the transition policy - the source's only on-chain policy - lives in the spending validator rendered by this single-program artifact, and the source evaluates the transition's mint constraints there too; the forwarder adds no policy of its own)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-0150-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program PlutusAppsUseCaseStablecoin;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  BankState = record
+    reserves: Integer;
+    stablecoins: Integer;
+    reservecoins: Integer;
+    mintingPolicyScript: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: BankState;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as BankState;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      accept;
+  end;
+end.

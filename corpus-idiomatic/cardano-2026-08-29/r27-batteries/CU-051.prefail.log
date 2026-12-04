@@ -1,0 +1,37 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-051.prefail.json
+unit: CU-051-encoins-core-aiken  corpus-row: CC-0051
+oracle: {"repo": "encryptedcoins/encoins-core-aiken", "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0a", "path": "validators/encoins.ak", "note": "pinned commit unfetchable from GitHub (404; commit ref gone); logic confirmed against HEAD 2026-11-24 (cond0 list-match :84-85, cond1 ed25519-over-sha2_256(serialise) :88, cond2-7 ledger/beacon/conservation/output-shape/fee/balance rules) + LIMITATIONS.md pascard quotes (encoins.ak:40-43,73,84-100,127-161)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: EncoinsCoreAiken
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-051.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x18 (post-opt x17, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 6 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-valid-single-mint                   expect=accept default=reject o1=reject MISMATCH
+  why: PROBE for mismatch: source accepts a well-formed +1 single mint whose redeemer carries a valid verifier ed25519 sig (cond0-cond7, encoins.ak:65-165); artifact rejects (zero-key witness unsatisfiable)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-051/prog-default.uplc:73:239: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-051/prog-o1.uplc:114:401: Evaluation error: Encountered error term
+row accept-batch-two-tokens                    expect=accept default=reject o1=reject MISMATCH
+  why: PROBE for mismatch: source cond7 batch arm accepts N tokens each |1| (encoins.ak:154-161); artifact rejects (MintsExactlyOne)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-051/prog-default.uplc:61:283: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r31/work/b2-CU-051/prog-o1.uplc:164:428: Evaluation error: Encountered error term
+row reject-empty-mint                          expect=reject default=reject o1=reject OK
+  why: source rejects: no mint violates the policy rule; artifact rejects (MintsExactlyOne fails)
+row reject-wrong-quantity                      expect=reject default=reject o1=reject OK
+  why: source rejects: quantity 2 violates cond7 abs==1 (encoins.ak:154-161); artifact rejects
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-valid-single-mint mismatch (default=reject o1=reject)
+  - row accept-batch-two-tokens mismatch (default=reject o1=reject)

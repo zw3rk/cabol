@@ -1,0 +1,169 @@
+(**
+   unit-id: CU-169-marlowe-example-zero-coupon-bond
+   corpus-row: CC-0169
+   source-repo: marlowe-lang/marlowe-cardano
+   source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+   source-path: marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml
+   source-sha256: f805644888afc632519762767d1f8db6135593b85ca4f26decb4e95132fa7d6a
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w6-cu-169-pascard
+   reviewer: queued
+
+   Marlowe example zero-coupon bond under the locked PasCard surface,
+   shell 2 of style-guide PAS-17 (params before purpose, no era
+   clause; the CU-112 datum-record arrangement, the CU-139/CU-017
+   redeemer dispatch), under subject choice (PAS-20): the pinned file is a
+   marlowe-cli CLI test driver (zero-coupon-bond.yaml:3-215,
+   CreateWallet/Mint/Initialize/Prepare/AutoRun/Withdraw/CheckBalance
+   operations); its only on-chain content is the Marlowe contract
+   embedded in the Initialize source (yaml:33-83), which is what this
+   artifact translates - the lender deposits a 50000000-lovelace loan
+   (yaml:34-43), which is paid onward to the borrower role
+   (yaml:44-54); the borrower deposits 53000000, the source's folded
+   add(50000000, 3000000) principal-plus-interest literal
+   (yaml:60-61,69-70), which is paid to the lender role (yaml:67-79);
+   the deposit arm is fenced by timeout 1929587625000 ms and the
+   repayment arm by timeout 1961123625000 ms, each with
+   timeout_continuation close (yaml:80-83). The driver operations,
+   the role-token Mint operation (yaml:19-25; a second program is not
+   spellable - the CU-092 one-validator-per-file precedent), the
+   wallet funding, the balance assertions and the role-payout
+   Withdraw operations are off-chain scenario machinery and are not
+   translated.
+
+   Source-semantics grounding (same-repo sibling reads, in-session,
+   outside the row-pinned hash): marlowe
+   src/Language/Marlowe/Core/V1/Semantics.hs:684-697 - a Deposit case
+   matches only an IDeposit with an EQUAL amount (exact, not
+   at-least); Semantics.hs:620-630 - a When arm is appliable only
+   while the interval end is strictly before the timeout (an
+   upper-bound requirement spanning the whole validity range), and
+   the timeout continuation takes over once timeout <= interval
+   start; Semantics.hs:600-612 - the pay leg transfers exactly the
+   stated amount capped by the account balance (paidAmount = min
+   balance amountToPay, ReducePartialPay);
+   src/Language/Marlowe/Analysis/Safety/Transaction.hs:167-175 - a
+   role-party input carries one token (rolesCurrency, roleName)
+   among the tx inputs. Role payments settle at the payout address.
+   The payout payoutHash hashScript payoutValidator openRolesValidator
+   (marlowe-cli/src/Language/Marlowe/CLI/Transaction.hs:1221-1222); the
+   payout carries the (rolesCurrency, role) datum.
+   The roles findRole txInputs rolesCurrency
+   (src/Language/Marlowe/Analysis/Safety/Transaction.hs:171).
+
+   Mapping. The two deposit arms become the redeemer enum:
+   LenderDeposit binds Constr 0 and BorrowerRepay binds Constr 1,
+   preserving the when-tree arm order (PAS-18); the contract declares
+   no other input constructor (no IChoice/INotify arms exist to
+   protect). Marlowe role-party authorization has no surface form:
+   roles are token names, the evidenced field types are
+   PaymentKeyHash and Integer only (PAS-15(10) context), and there is
+   no role-possession predicate to spell. Per the PAS-21(3) default
+   the party identities relocate to datum key-hash fields (lender,
+   borrower) and each arm requires Context.Tx.SignedBy on its party -
+   a disclosed trust-model substitution (datum-configured key
+   signatures replace role-token presentation; neither subsumes the
+   other). The pay legs become Context.Tx.ValuePaidToAtLeast on the
+   counterparty (the CU-139/CU-017 idiom); the at-least direction is
+   kept per PAS-12 even though the source's deposit match and pay
+   transfer are exact and balance-capped - a recorded widening, never
+   a silent tighten.
+
+   Recorded capability gaps (never silences): both timeout fences are
+   upper-bound requirements (interval strictly before the deadline)
+   and no upper-bound Validity predicate is evidenced on this surface
+   (the CU-139 notLapsed precedent) - StartsAtOrAfter and StartsAfter
+   would both INVERT the fence direction, so no time guard is
+   rendered; the arms are fail-open in time and the
+   timeout_continuation close consequences are unenforceable. The
+   add(loan, interest) computation is folded to the repaymentDue
+   literal 53000000 (no arithmetic operators, PAS-15(11));
+   interestAmount is carried for datum fidelity and, as in the
+   source's on-chain policy, never read (the CU-139 paying
+   precedent). The ada token pin (currency_symbol "", token_name "")
+   has no token-identity carrier on this surface. The Marlowe state
+   machinery - the datum-carried contract/state hash, account
+   bookkeeping, role-payout outputs, merkleization - is the Marlowe
+   compiler's machinery, not translated; this datum record is a
+   campaign stand-in ABI, not the Marlowe datum (Constr 0 field
+   order [lender, borrower, loanAmount, interestAmount,
+   repaymentDue, depositDeadline, repaymentDeadline]); POSIX
+   millisecond deadlines stay Integer fields by the stale convention
+   (the retired wording denied a PosixTime type (retired form,
+   superseded r32); PosixTime is in the locked vocabulary; the gap
+   rests on the upper-bound When fences and Marlowe state machinery).
+
+   Net acceptance relation vs the source (PAS-19): neither weaker nor
+   stronger. On each arm the artifact is strictly weaker in time
+   (the source applies the deposit/repay legs only with the interval
+   strictly before the deadline and closes at or after it; the
+   retired form accepted at any time (retired form), strictly weaker in arm sequencing
+   (the source reaches the repayment arm only through the outer
+   deposit case - the When-tree nesting makes BorrowerRepay
+   unreachable until a LenderDeposit input has fired - while the
+   redeemer dispatch leaves both arms independently reachable, so a
+   BorrowerRepay spend with no preceding LenderDeposit is accepted
+   here and rejected by the source, which finds no matching case at
+   the outer When), incommensurable on authorization
+   (a party key signature is required where the source demands
+   role-token presentation: a token-bearing tx without the party
+   key's signature is rejected here and accepted there, a signed tx
+   without the token is accepted here and rejected there), and
+   incommensurable on settlement (a direct at-least payment to the
+   counterparty key is required where the source pays the role payout
+   exactly and balance-capped).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on arm sequencing and time at default and -O1 (BorrowerRepay without a prior LenderDeposit becomes an accept). The guard cannot be
+    restored on the locked surface (no Marlowe state threading or upper-bound validity fence on this surface), so the unit refuses instead
+    of shipping it: the honest guards below spell the source check
+    (50M LenderRoleToken into_account case + inner when ordering, zero-coupon-bond.yaml:27-77), but the operands are inexpressible on the locked
+    surface, so `pascard check` and `pascard compile` (default and -O1)
+    refuse with the located unknown-predicate diagnostic and no artifact is
+    written. Battery refs: r27 battery CU-169.prefail (gap proof vs the
+    current form, CLAIM-NOT-VERIFIED) and CU-169.json (refusal,
+    CLAIM-VERIFIED).
+*)
+program MarloweExampleZeroCouponBond;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  ZeroCouponBondDatum = record
+    lender: PaymentKeyHash;
+    borrower: PaymentKeyHash;
+    loanAmount: Integer;
+    interestAmount: Integer;
+    repaymentDue: Integer;
+    depositDeadline: Integer;
+    repaymentDeadline: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: ZeroCouponBondDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as ZeroCouponBondDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(LenderDepositLocksFiftyMillionToScript(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, D.lender));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.borrower, D.loanAmount));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.borrower));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.lender, D.repaymentDue));
+      accept;
+  end;
+end.

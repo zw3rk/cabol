@@ -1,0 +1,1 @@
+:- constructor(swap_datum, 0, swap_datum(bytes, payment_key_hash, bytes, integer, bytes)).

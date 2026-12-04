@@ -1,0 +1,18 @@
+ce3d56726eb9c54fa77774cf0e195f6484071e4cb85c28d541158afe47e89b31  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol
+03ff3ea916d8838e91495c2f7cc4f6862dc035d2a0ef356b6ff955efa8490930  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/SOURCE.md
+bab29ed88e8290e102fc994b1db02dd3c133c1164a3c6087520e95781c539655  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/LIMITATIONS.md
+43eb318658c116e2d70b6b6e0dad438e2f779f10dca448720723c8ce9feae9f8  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/VERIFICATION.md
+d1bef28c6b62ea8a7bb6ddb51945e5e8b52c6cdd1e173964f4d178ec73129e46  ROUND1-PINNED-BYTES (git fccd5ef18^ / 9b33b9e12):examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.cabol
+95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vault/fullstack/VaultValidator.scala
+8e789817006c6ed96b9ab25040a16e2335322bb5f193d3f96a5956a104fb678f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/LICENSE
+bad7fa57437f6c6d72d3e9b360ad36cd4b7673528bddd1bf9b01dd3d6f6a2e58  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/uplc/builtin/ToDataMacros.scala
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+7c2ab9bedfc3e4cb83f33ef235afed201e25af77086d8fd389fcb68b4ca2a98b  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-040-cardano-foundation-template-vault-scalus-cabol/REVIEW.md
+64cd4f159c6a2208e947283df21ffac1cc742f4f8b90a64d0d59907d40d88a73  src/cps/transform.ml
+526e228b45674767fbe8aefafb75f34e8f2a93a0ade945ef23e0644fd94abfde  src/cps/transform_v3_helpers.ml
+676e7a952bd04c6e12efaa5a41ffd3696fd31d1e46b65afb0df8a8dd34097b55  src/parser/parser.mly
+215fbacc40232c1c6bc7ca04b644d2f3b42d14ba91ae3902cae560438fdce312  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-040-cardano-foundation-template-vault-scalus-cabol/REVIEW.qwen3.8-max-stopped-run-preserved.md
+8eeb3314899301b12a4ee19926627b2900bac73136e614642c92f0387af8b3d3  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-040-cardano-foundation-template-vault-scalus-cabol/SHA256SUMS.qwen3.8-max-stopped-run-preserved.txt

@@ -1,0 +1,103 @@
+{
+  "format": "cabol-midnight-work-order-result",
+  "version": 1,
+  "task": "G-qualified-cli-walkthrough",
+  "date": "2026-10-03",
+  "status": "AUTHORED_AWAITING_INDEPENDENT_REVIEW",
+  "branch": "midnight/product-walkthrough-qualified-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-qualified-20261003",
+  "actualBaseCommit": "6fbf47b3365ce315899c87c06e40716d1d5d05e1",
+  "workOrderBaseNote": "WO taskBaseCommit 46c88cca2 is stale; controller explicitly assigned base 6fbf47b33. No files outside the five-path ACL were modified.",
+  "contentCommit": "f035c6cca4b2a2d2862436310f78ed2c57f51f19",
+  "changes": [
+    "Replaced manual serializer, key-copy and SDK-client recipe with four installed CLI steps, retaining the exact highlighted/aligned contract source and privacy diagram.",
+    "Aligned USAGE and DEPLOYMENT command recipes, explicit profile selection, witness initialization, lossless typed reads, state reuse, readiness and operation recovery.",
+    "Added a full non-secret devnet profile template with null ZKIR path/digest resolved by the installed tools manifest; private file references and endpoints remain operator inputs. No token-kind narrowing.",
+    "Added four documentation guards. All 12 pre-existing test methods remain AST-identical, including their assertions and timeouts."
+  ],
+  "capturedEvidence": {
+    "scope": "Captured installed executable and artifacts only; not later combined-source qualification.",
+    "offline": {
+      "file": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-offline-devnet-pass.json",
+      "passedSteps": 12
+    },
+    "replay": {
+      "file": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-replay-devnet-second-pass.json",
+      "passedSteps": 18,
+      "realLocalProofs": true
+    },
+    "live": {
+      "file": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-devnet-first-pass.json",
+      "passedSteps": 42,
+      "confirmedTransactions": 5,
+      "publicReads": 9
+    },
+    "mandatorySdk": {
+      "passedTests": 6,
+      "authority": "Controller-recorded exit 0: 6 passed, 0 failed, 0 skipped on actual checked board/scalar bundles. Exact command is in the status record; no separate raw six-test log was preserved. H-node-unit-final-sdk-pass.log is a separate 146-test suite and was not relabeled.",
+      "file": "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+      "field": "mandatorySdk"
+    }
+  },
+  "verification": [
+    {
+      "command": "timeout --kill-after=10s 60 python3 scripts/test/midnight_product_walkthrough.py -v",
+      "stage": "RED: initial two new guards",
+      "outcome": "Expected FAIL: new installed-command guard failed and new setup guard errored because old manual recipe had no witness-config block. Existing tests passed; parser skipped without --compiler."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 scripts/test/midnight_product_walkthrough.py --compiler /Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe -v",
+      "stage": "GREEN: final four new guards",
+      "outcome": "PASS: 16 tests, no skips, 2.440 seconds, exit 0.",
+      "boundary": "Only static syntax, pure configuration validation and deterministic witness mapping with injected test bytes; parser child timeout 30 seconds, other subprocesses 10 seconds. No SDK/provider startup."
+    },
+    {
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 /nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol check examples/midnight/privacy_bulletin_board.cabol --json",
+      "outcome": "PASS exit 0: sourceChecked true; POST-MESSAGE and CLEAR-MESSAGE provable. compileSucceeded/artifactReady/deploymentReady false; proofVerified and chainOutcome not-requested."
+    },
+    {
+      "command": "Python pathlib/hashlib + bounded git show comparison at 6fbf47b33; ast.parse comparison of all previous test methods; json assertions on captured acceptance reports",
+      "outcome": "PASS: exact source and REPORT bytes preserved; all 12 existing test methods unchanged; captured reports passed 12/18/42 steps with live 5 transactions/9 reads.",
+      "bounds": "git children timeout 10 seconds; no external services."
+    },
+    {
+      "command": "git diff --check",
+      "outcome": "PASS exit 0."
+    }
+  ],
+  "preserved": {
+    "examples/midnight/privacy_bulletin_board.cabol": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+    "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/REPORT.html": "dcbb8abef9d6639ea1b23e8ce6a55313cf47c13caf26bb1b9abae74470ed559f"
+  },
+  "checkExecutables": [
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003/_build/default/src/cabol.exe",
+      "sha256": "deb644d5537c08756d77d570b390776d0417b36ffd68a7ca0926cf67bf9a28bd"
+    },
+    {
+      "path": "/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+      "sha256": "75095773e07ad69604074644bb4a49ce444f0ec7feb2fddd01fd1d4f4925b8d7"
+    }
+  ],
+  "profileContractEvidence": [
+    "src/midnight/direct_toolchain.ml profile_of_json accepts null tool fields; resolve chooses CLI > profile > environment > installed path/hash.",
+    "src/midnight_product_config.ml toolchain reads CABOL_MIDNIGHT_INSTALLED_TOOLS.",
+    "nix/cabol.nix wrapper supplies installed tools metadata.",
+    "test/midnight_product/toolchain/test_toolchain.ml existing installed fallback and precedence tests inspected, not executed.",
+    "New documentation guard executes runtime validateProfile and sdkNetworkId without opening files/providers, with a missing-wallet-reference rejection case. Source-only check does not exercise tool resolution."
+  ],
+  "limits": [
+    "Independent review pending; this result is author verification, not a reviewer verdict.",
+    "Desktop/mobile visual QA unavailable because authorized preview was blocked. No retry, alternate renderer or bypass. Static SVG/DOM checks do not verify rendered layout or assistive technology behavior.",
+    "Parser executable and installed source-check executable were pre-existing; neither was rebuilt at contentCommit. Their tests do not qualify the combined source or rerun the installed flow.",
+    "No native/heavy build, key generation, SDK execution, wallet access, prover request, chain submission, network fetch, private-file read, nested agent, provider fallback or push occurred.",
+    "Fresh preprod synchronization/funding remains unverified after the captured out-of-memory stop. No mainnet compatibility claim.",
+    "Raw historical report and captured qualification bytes were not relabeled or modified."
+  ],
+  "nextSteps": [
+    "Independent nonauthor documentation review at contentCommit.",
+    "Controller qualifies the new combined source separately; do not reuse captured reports as that result.",
+    "Desktop/mobile visual and assistive-technology QA when an authorized preview is available."
+  ],
+  "handoffSupplement": "This handoff commit also adds the precise controller-status citation for the six SDK tests to WALKTHROUGH. The substantive recipe commit remains contentCommit; review both commits."
+}

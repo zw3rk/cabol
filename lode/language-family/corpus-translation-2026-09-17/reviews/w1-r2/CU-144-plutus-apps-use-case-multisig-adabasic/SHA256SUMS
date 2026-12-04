@@ -1,0 +1,33 @@
+# SHA256SUMS — review pins for w1-r2/CU-144-plutus-apps-use-case-multisig-adabasic (reviewer GLM-5.3-Flash, 2026-09-24)
+# artifact and unit companions (current, revised bytes)
+c9ab91b6b6241ec99d403981a7a11cf2831673f299936519f1d7381d95bf17cc  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.abas
+37eb18710ba4a5b0032adccb68ca831d0fc819160487c9bac85fa8c5c983fb2c  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/SOURCE.md
+99f1c72357ba55cd94f99007d51b04c1a0eba4194b3887d38e755951dfc87b66  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/LIMITATIONS.md
+ef39ec177b96960eee29611586014b0f52f55ab782336c952436fca8b4ffb155  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/VERIFICATION.md
+# corpus source of record (never executed)
+648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/MultiSig.hs
+# pinned snapshot LICENSE
+69ce94606a661fa3290eeaca21f3f9ad7d73dc985ffa346a1104704548f72d93  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/LICENSE
+# locked fixture + authorities
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# round-1 dossier (correction source)
+4732ad4902663824ea3f5d292c11216d3f19837da857f8c1c5bf90a5cb81d25e  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-144-plutus-apps-use-case-multisig-adabasic/REVIEW.md
+0ebfa696ff30197010f7a6a59d288f107255b4bedb3b83fb7da9f80dde3312ac  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-144-plutus-apps-use-case-multisig-adabasic/SHA256SUMS
+# sibling round-2 dossiers and CU-154 companion (precedent evidence)
+84dd18c3323daac36e40cc29855deb3ec58130852f3eaf39966e2867b9695f1b  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-030-cardano-foundation-template-simple-trans-adabasic/REVIEW.md
+d4f70e5eefe671d89641f03d8d51c0be0743386b8c389d678c6de548e5f419d4  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-089-validity-range-handling-adabasic/REVIEW.md
+d61f9b43d95e23e1400c493be079f5da308a79d26b23809f15eaaaf69d336e3f  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-154-plutus-apps-use-case-vesting-adabasic/REVIEW.md
+0fc923dd8ee926bdc6d68e479eaac0f4e2eb39a83329a59b9f239ca5fc1549a9  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/LIMITATIONS.md
+# campaign ledgers (read-only parses)
+fa9f552078ff707a16a59324041331f901e5b21d3f41a77bd6ed7f9165c3cf40  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+28627765bd73b11b5302d3392724e9c3d13c6bcff8bb8aff36fd1654532a769a  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+# replaced pre-existing dossier files (hashes captured BEFORE replacement by this review; provenance-quarantined, header-only read)
+5fe9fadad66679019dca096ea52130c14fefc527fdf9df6f21d22e2e013e7400  REPLACED:w1-r2/CU-144-plutus-apps-use-case-multisig-adabasic/REVIEW.md (claimed reviewer qwen3.8-max, session 2026-09-24 — post-exhaustion stamp)
+cced58372bfca67ae211acc23b371a56196f94def7d1f7c4588691cfe019a5bc  REPLACED:w1-r2/CU-144-plutus-apps-use-case-multisig-adabasic/SHA256SUMS
+# this dossier's REVIEW.md
+c655c1521f701fe6e0bb4102506e07b4a752efcbe8343fdaddf9e467f42578a2  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-144-plutus-apps-use-case-multisig-adabasic/REVIEW.md

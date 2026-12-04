@@ -1,0 +1,143 @@
+% unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
+% corpus-row: CC-0164
+% source-repo: seungheonoh/plinth-plutarch-comparison
+% source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+% source-path: src/Vesting/Contracts/Vesting.hs
+% source-sha256: ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5
+% license: BSD-3-Clause
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-23
+% lane: w1-cu-164-cardalog
+% reviewer: queued
+%
+% Plutarch linear vesting, spend leg (source Vesting.hs): a UTxO at the
+% validator carries the four-field VestingDatum (beneficiary PubKeyHash,
+% startTimestamp, duration, amount; VestingState.hs:26-31) and its
+% redeemer Release n declares how much lovelace the beneficiary takes out
+% now (VestingState.hs:42). mkVestingValidator (Vesting.hs:159-251)
+% accepts one spend iff (1) the beneficiary's key signs the transaction
+% (pmustBeSignedBy over the signatories, Vesting.hs:198-199, helper
+% 115-121); (2) the declared amount equals the schedule release
+% declaredAmount == plinearVesting(startTimestamp, duration, amount,
+% txEarliestTime) - released, where released = amount - contractAmount
+% is what has already left and contractAmount is the spent input's
+% lovelace (Vesting.hs:203-220, own-input resolve 203-204, lovelace
+% read 52-64); (3) the beneficiary's net ADA across the transaction is
+% exactly the declared amount minus the fee (beneAdaOut ==
+% declaredAmount + beneAdaIn - fee, Vesting.hs:221-222, 241-246;
+% lovelace folds 67-99, credential test 46-50, fee 212); and (4) either
+% the declared amount equals the whole contract holding (full release,
+% no continuation) or exactly one output at the same address carries a
+% datum equal to the spent output's (checkContractOutput,
+% Vesting.hs:223-238, helpers 101-113, 131-137). plinearVesting
+% (Vesting.hs:143-153) is 0 before start, the full amount after
+% start + duration, and truncating integer division
+% div(amount * (t - start), duration) in between; txEarliestTime is the
+% validity range's finite lower bound, or 0 when that bound is not
+% finite (pgetEarliestTime, Vesting.hs:123-129, `_ -> 0` at 129).
+%
+% Mapping: the Spending purpose with its own output reference and a
+% provided (PDJust) spending datum (Vesting.hs:168-177; PDNothing ->
+% perror at 250, non-Spending -> perror at 251) is the
+% spending_script(_TxOutRef, just(...)) head — a head mismatch is
+% ordinary clause failure (CLG-03, LD-D1). The datum fields bind in
+% source field order through the imported datum module vesting_datum_v1
+% (constructor vesting_datum/4, the CU-041/CU-204 sibling convention);
+% the key-hash beneficiary is typed as a payment key hash — it is only
+% ever compared against signatories, as CU-041/CU-112/CU-204 type their
+% key-hash bytes — and the three integers stay integers. The
+% beneficiary-signature conjunct (Vesting.hs:198-199) is the imported
+% tx_signer/2 relation (CLG-06).
+%
+% Posture (CLG-17): rung (b), fail-closed. Every schedule leg is
+% inexpressible on the locked surface (CLG-15): the Release payload
+% decode (a redeemer-pattern clause head is unattested, CLG-09/CLG-15);
+% the own input's lovelace read (input resolution by reference and
+% value extraction have no attested relation; tx_output/2 is
+% outputs-only and pre-lock, CLG-11); the multiply/divide/subtract
+% arithmetic of the vesting formula and released (the only arithmetic in
+% any canonical or same-wave cardalog artifact is CU-039's single infix
+% +, CU-039 .clog:178); the lovelace folds over outputs and inputs at
+% the beneficiary's pubkey credential; the fee read (no fee relation);
+% and the continuation check (outputs-at-address enumeration, count,
+% output-datum decode, datum equality). They are carried by
+% release_schedule_honoured/1, declared with no defining clauses, so
+% the single clause matches no admissible context and the validator
+% rejects every transaction. Expressing only the signature (rung (a))
+% would accept an arbitrary beneficiary-signed drain of unvested funds
+% — the unverified state transition the vesting schedule exists to
+% prevent — so the fail-open reading is not taken (CU-154 precedent).
+% The source states no independent time conjunct (txEarliestTime feeds
+% only the gapped arithmetic), so no tx_validity_start goal is added:
+% a time gate would reject the source-accepted pre-start zero-release
+% continuations while expressing nothing the source checks (CU-154
+% mapping-note precedent).
+%
+% Net acceptance relation vs the source (CLG-17): stronger than the
+% source — every context is rejected, including every context the
+% source accepts. Recorded for the record: the source can accept
+% beneficiary-signed zero-release continuations at any time (at
+% t <= start with a full lock the schedule yields declaredAmount == 0
+% and checkContractOutput pins one datum-equal continuation output,
+% Vesting.hs:143-153, 223-238), and on a non-finite validity lower
+% bound it computes with txEarliestTime == 0 (Vesting.hs:129) where
+% tx_validity_start/2 fails outright instead (LD-D1); both classes fall
+% under the blanket rejection above.
+%
+% The redeemer is a named ignore _Redeemer and the schedule-only datum
+% fields are named ignores _StartTimestamp, _Duration, _Amount (CLG-05);
+% the schema still checks their positions completely (LD-D1). The datum
+% module vesting_datum_v1 carries the four-field VestingDatum in source
+% field order (VestingState.hs:26-31); datum schema modules are not yet
+% resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15). Locked-form artifact: accepted-pending-route per A6 —
+% today's check route still rejects the locked fixture surface (style
+% guide read-first item 1, HARNESS.md baseline 2026-09-22); per the
+% work order this lane ran no builds, parsers, or compilers — the
+% controller verifies.
+
+:- module(cu164_plinth_plutarch_comparison_vesting_spend,
+          [vesting_release/1]).
+:- use_module(cardano_plutus_v3).
+% REWRITE: dropped unresolvable vesting_datum_v1 import (would-be CLOG-E3102:
+% resolves only to the FC01 2-field schema; this contract needs 4 fields).
+
+:- plutus(v3).
+:- export_validator(vesting_release/1).
+% REWRITE: traversal bound dropped -- no live tx_signer/2 call remains
+% (unused bounds are located errors, LD-D2).
+
+% Fail-closed carrier of the inexpressible schedule legs (source
+% Vesting.hs:203-247): declared, with no defining clauses — see the
+% header posture note (CLG-17 b). semidet is consistent with a relation
+% that yields no solutions.
+:- predicate(release_schedule_honoured/1).
+:- argument(release_schedule_honoured/1, 1, tx_info, in).
+:- determinism(release_schedule_honoured/1, semidet).
+
+% The head exposes the complete outer V3 path used by this validator
+% (locked fixture:10-17): Spending purpose, present VestingDatum. The
+% body spells the source's two-part acceptance condition — the
+% beneficiary signature (Vesting.hs:198-199) and the schedule legs; the
+% second goal has no defining clauses, so no admissible context matches
+% this clause and the validator rejects every transaction (LD-D1;
+% CLG-17 b; net relation stated in the header).
+vesting_release(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(_D)))
+) :-
+% REWRITE: beneficiary-signer conjunct dropped with the schema (datum-sourced
+    % keys cannot flow into tx_signer/2: probe-cap-datum-pkh, CLOG-E3010) and
+    % the release math needs multiply/divide (probe-cap-int-mul, CLOG-E3008):
+    % the leg calls the loud-empty carrier below and stays fail-closed.
+    release_schedule_honoured(TxInfo).
+
+% REWRITE: loud-empty fail-closed carrier (CU-125 precedent; located CLOG-E3013
+% on release_schedule_honoured/1 in the repo artifact).
+release_schedule_honoured(_) :- 1 = 0.

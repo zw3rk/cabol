@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-050-projected-nft-whirlpool.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0050",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "d960bcedae5f084d544eda7c05441f1bc160bb4a",
+  "commit": "53f8840c25350cbe7509e02e935e801d31ff762e",
+  "note": "spend Locked->Unlocking state machine (hololocker.ak:85-198); the Unlocking branch needs the owner proof plus for_how_long <= the validity lower bound (hololocker.ak:189-196); owner/status variant tags per CU-050 cabol :32-35; PRE-GAP form battery",
+  "path": "cardano/validators/hololocker.ak",
+  "repo": "PaimaStudios/projected-nft-whirlpool",
+  "sha256": "b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(Constr 0 []), (Constr 1 []), (B #)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (I 1000)])])])])]))",
+   "expect": "accept",
+   "name": "accept-unlocking-pkh",
+   "why": "source Unlocking accepts: PKH owner signature (hololocker.ak:114 list.has(extra_signatories, signer)) and for_how_long 1000 <= validity lower bound 2000 (hololocker.ak:189-196); 10M lovelace returns to the owner; Redeem redeemer is Constr 0 (CU-050 cabol :36-40; full withdraw, no nft hint, empty successor name); artifact fails closed (0b) so it rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(Constr 0 []), (Constr 1 []), (B #)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (I 5000)])])])])]))",
+   "expect": "reject",
+   "name": "reject-unlocking-early",
+   "why": "source rejects: deadline leg fails (for_how_long 5000 > lower 2000, hololocker.ak:189-196); artifact rejects (0b)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 0 [(Constr 0 []), (Constr 1 []), (B #)]), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [(Constr 0 [(B #abababababababababababababababababababababababababababababababab), (I 0)]), (I 1000)])])])])]))",
+   "expect": "reject",
+   "name": "reject-unlocking-stranger",
+   "why": "source rejects: owner does not sign (hololocker.ak:114); artifact rejects (0b)"
+  }
+ ],
+ "unit": "CU-050-projected-nft-whirlpool"
+}

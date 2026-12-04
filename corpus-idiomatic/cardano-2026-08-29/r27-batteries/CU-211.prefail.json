@@ -1,0 +1,41 @@
+{
+ "unit": "CU-211-pebble-linear-vesting",
+ "corpus_row": "CC-0211",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.pascard",
+ "artifact_sha256": "0903c8e688608edc2a584b04030176ee7d80d1b11cfe9eb11dde16300e0efa18",
+ "oracle": {
+  "repo": "HarmonicLabs/pebble",
+  "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",
+  "path": "examples/linear-vesting/src/index.pebble",
+  "note": "sha256 verified 8e1eee76 vs SOURCE.md; entitlement/continuation claim legs index.pebble:42-101"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-claim-valid",
+   "expect": "accept",
+   "why": "source accepts: beneficiary-signed within-entitlement claim at txEarliest=1500 with correct continuation (index.pebble:45-101); artifact accepts (beneficiary + StartsAfter(start) + nobody-key present)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #76767676767676767676767676767676767676767676767676767676], Constr 1 []], Map [(B #, Map [(B #, I 59000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262, B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 2000, I 60000000, I 0]]]]))"
+  },
+  {
+   "name": "reject-claim-fully-claimed",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects any amount>0 claim when claimed == total (amount <= vested - claimed fails, index.pebble:61); artifact ignores claimed and accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262, B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 2000, I 60000000, I 60000000]]]]))"
+  },
+  {
+   "name": "reject-claim-no-continuation",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects a 1M claim that consumes without the remaining-valued continuation (index.pebble:81-101); artifact accepts (no output checks)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262, B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 2000, I 60000000, I 0]]]]))"
+  },
+  {
+   "name": "reject-claim-nosig",
+   "expect": "reject",
+   "why": "source rejects: claim without beneficiary signature (index.pebble:45); artifact rejects: SignedBy(beneficiary) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000000], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 2000, I 60000000, I 0]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

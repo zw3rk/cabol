@@ -1,0 +1,188 @@
+      * unit-id: CU-052-cip-113-programmable-tokens-core
+      * corpus-row: CC-0052
+      * source-repo: cardano-foundation/cip113-programmable-tokens
+      * source-commit: 9db7e0629a1509cc9d41d069f0ef0ed251601173
+      * source-path: validators/issuance_mint.ak
+      * source-sha256: eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b
+      * license: Apache-2.0
+      * purpose: minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0052-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-052-CIP-113-ISSUANCE-MINT.
+       AUTHOR. "W3-CU-0052-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the CIP-113 programmable-token
+      * issuance minting policy (validators/issuance_mint.ak,
+      * validator issuance_mint, 20-141). The policy gates minting
+      * and burning of registered programmable tokens: it requires
+      * (1) the withdraw-0 minting-logic validator to be invoked
+      * (45-51, 128-135), and (2) a registry proof — redeemer
+      * RefInput (subsequent mint) or OutputIndex (first mint) —
+      * that either names a verified registry node for own_policy
+      * or hands custody to a live delegate validator whose own
+      * redeemer names the same registry node; either way every
+      * minted own_policy unit is pinned at the programmable-logic
+      * base (no_escape, 157-176). Any non-mint purpose fails
+      * (else(_), 138-140).
+      *
+      * Redeemer shape (lib/types.ak 115-118):
+      * MintingRegistryProof is RefInput = Constr 0 { index: Int }
+      * and OutputIndex = Constr 1 { index: Int } — declaration
+      * order, not the validator's match order (87-126 lists
+      * OutputIndex first).
+      *
+      * Translated subset (CBL-28(a)) — the boundary contract:
+      * the LINKAGE decodes ScriptContext = Constr 0 [TxInfo,
+      * Redeemer, ScriptInfo] with MintingScript = Constr 0
+      * [CurrencySymbol] as the one purpose declaration (LD-C3;
+      * no SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04),
+      * so a non-mint invocation rejects at the atomic boundary
+      * decode — the source's else(_) fail (138-140). The
+      * two-constructor redeemer dispatches via EVALUATE MATCHING
+      * (CBL-15, the FC05 idiom); each arm binds the constructor's
+      * single Int index, stating the source's destructuring shape
+      * (the CU-051 shape reasoning); any other shape rejects at
+      * WHEN OTHER, as the source's exhaustive match does.
+      *
+      * Recorded gaps (CBL-26; every policy leg beyond the
+      * boundary is inexpressible, CBL-25):
+      *   - Withdraw-0 invocation proof (45-51, 128-135): the
+      *     scan compares each withdrawal's credential with the
+      *     minting_logic_cred parameter; withdrawals are
+      *     (Credential, Int) pairs and no typed script-credential
+      *     identity usage or whole-Data equality exists. Not
+      *     restated.
+      *   - verify_registry_node (178-198): assets.has_nft_strict
+      *     binds the registry NFT's asset name to own_policy, an
+      *     inline datum decodes to RegistryNode (registry_node.ak
+      *     51), and datum key == own_policy (197). No NFT probe,
+      *     no inline-datum extraction from an output, no Data
+      *     equality. Not restated.
+      *   - no_escape custody (157-176): every output must sit at
+      *     the programmable_logic_base credential with an inline
+      *     stake credential and a seizable shape (no datum hash,
+      *     no reference script — lib/assets.ak 230-236), or
+      *     carry zero own_policy tokens (dict.is_empty of
+      *     tokens(value, own_policy), 172). No address
+      *     introspection, output-shape predicate, or token-map
+      *     emptiness spelling. Not restated.
+      *   - Delegation (107-125, 222-350): locate the coordination
+      *     UTxO among reference inputs by the params_policy NFT
+      *     (params.ak 9 "ProtocolParams"), read the live delegate
+      *     credentials from its datum (transfer_cred field 2,
+      *     third_party_cred field 3 — params.ak 131-141), find
+      *     the delegate's Withdraw redeemer in tx.redeemers, and
+      *     check it names our node (TokenExists(idx) in
+      *     TransferRedeemer.proofs, types.ak 10-15;
+      *     ThirdPartyRedeemer.registry_node_idx, types.ak 53-59).
+      *     No reference-input value probe, no redeemers-map
+      *     lookup, no list-of-constructor membership. Not
+      *     restated.
+      *   - The source never inspects the mint delta itself
+      *     (custody is output-side, via no_escape plus ledger
+      *     value conservation, 143-156); no mint census is added
+      *     here — that would strengthen beyond the source (A2).
+      *
+      * Validator parameters (CBL-30(3)): programmable_logic_base,
+      * registry_node_cs, minting_logic_cred and params_policy
+      * have no locked construct; a minting policy has no datum
+      * to relocate them to, and the disclosed-placeholder route
+      * (CU-084/CU-086 VALUE SPACES) was not taken because every
+      * parameter's only consumer is itself a recorded gap (the
+      * CU-051/CU-048 precedent), so declaring them would
+      * fabricate unused deployment values.
+      *
+      * Net acceptance relation (CBL-28): the artifact accepts
+      * nothing — strictly stronger than the source, which accepts
+      * custody-proven, delegate-covered programmable-token mints;
+      * every such mint rejects here (reject-all posture, the
+      * CU-001 shape). Fail-closed: accepting after only the
+      * redeemer-shape check would authorize unverified issuance
+      * of programmable tokens — the exact transition the source
+      * policy exists to gate.
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind target for the registry-proof index (the
+      *    FC05 pattern); both constructors carry exactly one Int
+      *    field. The bind states the destructuring shape only —
+      *    the indexed list accesses that consume it are the
+      *    recorded gaps.
+       01 WS-BIND-PROOF.
+          05 PROOF-INDEX        PIC S9(18) USAGE COMP-5.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> ref inputs (gap)
+             03 FILLER         USAGE DATA. *> outputs (custody; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (never inspected)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals (proof; gap)
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers (delegate; gap)
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    MintingRegistryProof (lib/types.ak 115-118): RefInput
+      *    = Constr 0 { index: Int }, OutputIndex = Constr 1
+      *    { index: Int }. Kept opaque; the constructor dispatch
+      *    happens in the procedure below (CBL-15).
+          02 REDEEMER          USAGE DATA.
+      *
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on this
+      * group is the one purpose declaration (LD-C3) and binds the
+      * policy's own currency symbol as CURRENT-POLICY-ID — the
+      * source's own_policy, whose consumers (no_escape,
+      * verify_registry_node) are the recorded gaps above.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ISSUANCE-MINT.
+      *
+      *    The registry proof drives the source's two arms
+      *    (87-126). Both arms reject: every leg they run — the
+      *    registry-node verification and the custody/delegation
+      *    decision — has no locked spelling (banner gaps), and
+      *    the entry fails closed rather than authorize an
+      *    unverified mint (CBL-28(b)). No ACCEPT path exists by
+      *    policy.
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (PROOF-INDEX)
+      *    RefInput: subsequent mint — the node is verified at
+      *    reference-input index (109-112), then delegate-covers
+      *    OR local custody (114-124). All legs inexpressible.
+                 REJECT BECAUSE
+                    "REF-INPUT ISSUANCE PROOF NOT VERIFIABLE HERE"
+              WHEN CONSTR 1 (PROOF-INDEX)
+      *    OutputIndex: first mint — the node is verified at
+      *    output index (101-103), then local custody (104). All
+      *    legs inexpressible.
+                 REJECT BECAUSE
+                    "OUTPUT-INDEX ISSUANCE PROOF NOT VERIFIABLE HERE"
+              WHEN OTHER
+                 REJECT BECAUSE
+                    "REGISTRY PROOF SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       END CONTRACT CU-052-CIP-113-ISSUANCE-MINT.

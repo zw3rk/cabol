@@ -1,0 +1,139 @@
+' RECORDED GAP (lane 99 r24): Terminate/Harvest need owner-credential + input/output/datum legs (YieldFarming.hs:129-154); the surface refuses the projection below.
+' unit-id: CU-157-anastasia-yield-farming
+' corpus-row: CC-0157
+' source-repo: Anastasia-Labs/yieldfarming
+' source-commit: ec10ce6bbf1c20338c6b786555319aa51fb042e4
+' source-path: src/YieldFarming.hs
+' source-sha256: e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0157-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 106 (`DIM FarmInputs AS Integer = Ctx.Inputs`);
+' the input-projection legs named there are unspellable per the line-1
+' source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Anastasia-Labs yield farming state cell (spending validator
+' pvalidateYieldFarmW, src/YieldFarming.hs:183-189, parameterized by
+' a batcher currency symbol and token name). One farm UTxO carries
+' the datum YieldFarmingDatum {owner Address, lpCS CurrencySymbol,
+' lpTN TokenName} (:49-53); lpCS/lpTN name the LP token the farm
+' tracks, though no on-chain branch reads them. The three-variant
+' redeemer is Terminate (0), HarvestRewards {ownIndex} (1),
+' AddRewards {ownIndex, authIndex} (2) (:80-91).
+'
+' Terminate (:129-134) closes the farm: the owner address's
+' credential must be a pubkey credential whose key hash is in
+' txInfo.signatories; a script credential fails (perror, :133).
+' HarvestRewards (:136-154) is a no-change spend: the spent input is
+' the one whose outRef equals the spending purpose's ref
+' (ptryOwnInput, :109-117), the continuation output is outputs at
+' the redeemer's ownIndex (:145), and it must sit at the same
+' address carrying a byte-identical datum (:153); the same
+' owner-signature leg applies (:149-152). AddRewards (:156-175)
+' tops up rewards under a batcher token: the input at ownIndex must
+' be the spending input (outRef equality, :171), the input at
+' authTokenIndex must hold exactly one (batcherCS, batcherTN) token
+' (:173), and the output at ownIndex must keep the datum and
+' address while strictly increasing the value and carrying at most
+' five unique tokens (:172; pcountOfUniqueTokens :37-47 sums the
+' per-symbol token-name counts over the value's map).
+
+' The expressible shell is the purpose boundary, the typed datum
+' decode, and the redeemer dispatch. Terminate reads datum.owner
+' (:133) and Harvest decodes all three fields (:146), so for those
+' branches the DIM below is the source's decode boundary: a missing
+' or malformed datum rejects before any policy. AddRewards never
+' receives the datum (:156-157, :180-181); the eager DIM changes
+' nothing there because the arm below is an unconditional REJECT
+' regardless. Every policy leg is inexpressible. There is no (probe ABA-08-ctx-inputs.abas)
+' transaction-input or -output access, no indexing by the redeemer's
+' indices, and no iteration to run ptryOwnInput (ABA-08, ABA-13); no
+' out-ref projection from the script purpose; no value lookup,
+' ordering comparison, or unique-token counting (pvalueOf and #< on
+' the values, the five-token bound, :172-173); no raw-datum equality
+' between input and output; and no address-credential projection for
+' the signer legs -- the owner field is an Address and the source
+' matches PPubKeyCredential over it, failing PScriptCredential
+' (:133, :150-152), so even the membership half has no expressible operand beyond the scalar key-hash equality that spells per probe ABA-20-keyhash-eq.abas;
+' the field is kept Address-typed rather than flattened to
+' a key hash. The redeemer's ownIndex/authIndex payload fields have
+' no binding beyond bare variant selection (ABA-20). The validator
+' parameters batcherCS and batcherTN spell only as inert ByteString CONSTs
+' (ABA-16-const-bytes.abas); they are not relocated into the datum (ABA-24)
+' because every leg that consumes them is inexpressible regardless, (probe ABA-08-ctx-inputs.abas)
+' and no constant-literal spelling exists (ABA-16, FAM-2).
+'
+' Posture (record only; nothing ships -- see the lane-99-r27 note
+' above): each arm is an unshipped REJECT record (ABA-22 rung b).
+'
+' Net relation: the source accepts a spending execution exactly when the
+' selected branch's owner signature, continuation-output shape, batcher
+' authorization, and value invariants above all hold.
+'
+' Schema note: USES YieldFarmingDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base), named for the source's YieldFarmingDatum;
+' fields Owner Address, LpCs CurrencySymbol, LpTn TokenName (source
+' owner, lpCS, lpTN, :49-53). Owner stays Address-typed because the
+' policy inspects the address's credential and fails on a script
+' credential; a key-hash flattening would drop that leg.
+
+CONTRACT FamilyAnastasiaYieldFarming
+TARGET PlutusV3
+USES YieldFarmingDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (YieldFarmRedeemer: Terminate = Constr 0, HarvestRewards =
+' Constr 1, AddRewards = Constr 2). Arm bodies unchanged.
+TYPE Terminate AS CONSTR 0 ()
+TYPE HarvestRewards AS CONSTR 1 ()
+TYPE AddRewards AS CONSTR 2 ()
+
+VALIDATOR YieldFarm
+    SPENDING CONTEXT Ctx
+    ' Decode the farm datum once; Terminate and Harvest decode it in
+    ' the source (:133, :146) and a missing or malformed datum
+    ' rejects here -- for AddRewards (:180-181) this is recorded as a
+    ' tightening, not a source boundary (intended record).
+    DIM FarmState AS YieldFarmingDatum = Ctx.Datum
+    DIM FarmInputs AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE Terminate
+            ' Close the farm. Owed (:129-134): the owner address's
+            ' credential is a pubkey credential and its key hash is
+            ' in Ctx.Signers; a script credential must fail. The
+            ' address-credential projection is missing (see above),
+            ' so termination cannot be verified.
+            REJECT "terminate cannot be verified"
+        CASE HarvestRewards
+            ' No-change harvest. Owed (:136-154): the spent input is
+            ' the purpose's own input, the output at ownIndex keeps
+            ' its address and a byte-identical datum, and the owner
+            ' signs. Input/output access and credential projection
+            ' are missing, so the harvest cannot be verified.
+            REJECT "harvest cannot be verified"
+        CASE AddRewards
+            ' Reward top-up. Owed (:156-175): the input at ownIndex
+            ' is the spending input, the input at authTokenIndex
+            ' holds exactly one batcher token, and the output at
+            ' ownIndex keeps datum and address while strictly
+            ' increasing the value with at most five unique tokens.
+            ' Input/output, value, and counting access are missing,
+            ' so the top-up cannot be verified.
+            REJECT "add rewards cannot be verified"
+        CASE ELSE
+            ' The source's redeemer decode admits exactly its three
+            ' constructors (:86-91); any other payload is not a
+            ' YieldFarmRedeemer.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

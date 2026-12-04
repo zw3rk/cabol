@@ -1,0 +1,104 @@
+(**
+   unit-id: CU-095-mesh-nft-minting-machine
+   corpus-row: CC-0095
+   source-repo: MeshJS/mesh
+   source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+   source-path: packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak
+   source-sha256: b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021
+   license: Apache-2.0
+   purpose: minting
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0095-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Mesh NFT minting machine (MeshJS plutus-nft, Aiken) under the locked
+   PasCard surface, minting purpose preserved from the source mint arm
+   (plutus_nft.ak:19); the source else(_) { fail } arm (plutus_nft.ak:38-40)
+   is the purpose pinning of this artifact (CU-019/CU-092 wording) - a
+   single-purpose program has no other-purpose analogue, and none is
+   invented. Shell 2 of style-guide PAS-17 (params before purpose, no era
+   clause; the FC04 minting clause order, the CU-052/CU-092 minting
+   case-dispatch arrangement).
+
+   Redeemer ABI: type MintPolarity = (RMint, RBurn) preserves the source
+   declaration order (plutus_nft.ak:13-16) - RMint binds Constr 0, RBurn
+   binds Constr 1 (PAS-18).
+
+   Expressed subset - the RMint branch keeps the one expressible source
+   leg: only_minted_token(mint, policy_id, asset_name, 1)
+   (plutus_nft.ak:31) maps to Context.Tx.MintsExactlyOne(), the own-policy
+   singleton quantity-1 guard (the policy is taken from ScriptInfo, never
+   supplied; CU-201/CU-092 precedent for the source policy_id parameter).
+
+   Recorded capability gaps (never silenced): the oracle gate
+   expect [auth_input] = inputs_with_policy(inputs, oracle_nft)
+   (plutus_nft.ak:23) has no input-value/policy-scan accessor - no pinned
+   output reference exists in the source to instantiate AuthoritySpent
+   with, and a fabricated literal is forbidden; the inline-datum leg
+   InlineDatum(input_datum) (plutus_nft.ak:24) and the oracle-datum leg
+   OracleDatum { count } (plutus_nft.ak:25) have no input-datum read or
+   minting-purpose datum channel; the asset-name derivation
+   collection_name ++ " (" ++ convert_int_to_bytes(count) ++ ")"
+   (plutus_nft.ak:26-30) has no byte concatenation or int-to-bytes form
+   (PAS-15(11)/(12) family), so the minted token's name identity is
+   unconstrained. Validator parameters collection_name: ByteArray and
+   oracle_nft: PolicyId have no script-parameter form on this surface
+   (PAS-21(3)) - no ByteArray/PolicyId types, no datum channel under
+   minting purpose - so both are dropped with no placeholder: unlike
+   CU-092's utxo_ref, neither parameter feeds an expressible guard here.
+
+   Both branches carry an unsatisfiable SignedBy(nobody) require and fail
+   closed (PAS-19(b); the CU-063 precedent). On RMint the expressed
+   MintsExactlyOne leg is kept, but the oracle gate (input, inline datum
+   and oracle datum legs above) is inexpressible: without it a bare or
+   singleton-guarded arm would accept non-oracle mints the source
+   rejects, so the arm is closed. On RBurn the source demands
+   check_policy_only_burn(tx.mint, policy_id) (plutus_nft.ak:34) - no
+   positive quantity under the own policy - and no negative-quantity or
+   Value-comparison form exists (PAS-15(12)); MintsExactlyOne would
+   twist, not translate, the branch (CU-092 wording) - a bare accept
+   would let a +1 own-policy mint pass on the RBurn redeemer, so the arm
+   is closed. nobody is the 56-zero instantiation placeholder const
+   (PAS-21(3)), not a source value. The only added legs are the
+   unsatisfiable nobody signatures that close the arms.
+
+   Net acceptance relation vs the source, on the artifact's redeemer ABI:
+   strictly stronger on both branches - on RMint every source-accepted tx
+   (a single quantity-1 named mint gated on the oracle input) is rejected
+   here for want of the oracle gate; on RBurn every source-accepted
+   own-policy-only burn is rejected here. Nothing the artifact accepts
+   does the source reject. The seven
+   mocktail test blocks (plutus_nft.ak:43-160) are off-chain
+   scaffolding, not on-chain policy; they are not translated.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+*)
+program MeshNftMintingMachine;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(MintsExactlyOne(ctx.TxInfo));
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
+end.

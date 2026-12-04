@@ -1,0 +1,24 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-02/CU-016-cardano-foundation-template-editable-nft.prefail.json
+unit: CU-016-cardano-foundation-template-editable-nft  corpus-row: CC-0016
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala", "note": "spend/burn arms of EditableNftValidator (EditableNftValidator.scala); battery covers source-rejected inputs only, no accept path is modeled (KRD-17(b)); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_100_9225
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-sealed-data-change  expect=reject
+  why: source rejects: editing a sealed NFT's data violates SealedNftImmutable (EditableNftValidator.scala:154-160); artifact rejects: 0b fail-closed body
+  default=reject o1=reject OK
+row reject-burn-mint-mismatch  expect=reject
+  why: source Burn rejects: teaching mint is empty, not minus-one of both the reference and user token names (:162-169); artifact rejects
+  default=reject o1=reject OK
+row reject-spend-without-user-token  expect=reject
+  why: source Spend rejects: no input carries the user NFT so ownership is unproven, MustPresentUserToken (:137-141); artifact rejects
+  default=reject o1=reject OK
+row accept-unsealed-edit  expect=accept
+  why: source Spend accepts an unsealed data edit preserving the token id (TokenIdImmutable, EditableNftValidator.scala:154-160); the indexed user-input/user-token and continuation-output legs are beyond teaching shape (disclosed); artifact rejects: 0b fail-closed body
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-unsealed-edit mismatch (default=reject o1=reject)

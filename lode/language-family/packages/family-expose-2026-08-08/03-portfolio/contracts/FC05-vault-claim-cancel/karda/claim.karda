@@ -1,0 +1,7 @@
+% W9-002/003 vault Stage S3 residual SC — multi-leg K/APL vector identity.
+% Compiles via Surface.compile_auto → compile_residual_sc_legs (ONE residual UPLC).
+% SCHEMA/TABLE dual-parse remains. Stamp: [RESIDUAL-SC]
+
+ASSERT "ben" IN SIGNERS
+VALID-LOWER >= 1000
+PAID-TO "ben" >= 40

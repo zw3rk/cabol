@@ -1,0 +1,131 @@
+' unit-id: CU-014-cardano-foundation-template-decentralize
+' corpus-row: CC-0014
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: decentralized-identity/fullstack/DecentralizedIdentityValidator.scala
+' source-sha256: 8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0014-adabasic
+' reviewer: queued
+'
+' Decentralized identity (SSI; Cardano Foundation Scalus template). The
+' source file defines one DataParameterizedValidator with two entries:
+' the minting policy mint() (:84-253) over MintAction (:38-43) and the
+' spending validator spend() (:257-346) over SpendAction (:45-49),
+' plus three datum types: IdentityDatum (:16), DelegationDatum
+' (:19-26) and AttributeDatum (:29-34). Token-name prefixes
+' distinguish the three token classes (:51-61, :68-80): identity
+' "i" ++ uniqueId (computed off-chain), delegation "d" ++
+' blake2b_224(identityTn ++ delegatePkh), attribute "a" ++
+' blake2b_224(identityTn ++ key), all 29 bytes; delegation and
+' attribute tokens are non-transferable -- they must stay at the
+' script address or burn (:58-60).
+'
+' Spending is not the only purpose shell on this surface (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas),
+' but the whole mint entry exceeds those pins, so the artifact renders
+' spend() alone; the whole mint entry is a recorded capability gap:
+' CreateIdentity's one-shot parameterized-seed spend, inline-datum and
+' own-address legs and exactly-one/only-token mint checks (:87-116),
+' AddDelegate's owner-signed delegation mint (:118-171), and
+' PublishAttribute's delegate-signed attribute mint gated on the
+' delegation window (:173-244) -- whose txStartTime >= validFrom and
+' finite txEndTime <= validUntil fences (:204-211) would additionally
+' need the validity upper bound, for which the surface fixes no
+' spelling (ABA-20) -- and Burn's all-quantities-negative rule
+' (:246-251).
+'
+' The spend entry serves three datum shapes at one script address,
+' chosen by which token class the spent UTxO holds: IdentityDatum for
+' TransferOwnership (:273), DelegationDatum for RevokeDelegate
+' (:312), AttributeDatum for RevokeAttribute (:329). The surface
+' exposes one typed decode (LD-A3), so the DIM below spells
+' IdentityDatum; delegation- and attribute-datum runs reject at the
+' DIM before their CASE arms, as in sibling CU-012's donation-run
+' disclosure. Their arms are kept, with their inexpressible legs (probe ABA-08-ctx-inputs.abas)
+' recorded, so the SELECT CASE mirrors the source's SpendAction
+' totality, and each arm fails closed.
+'
+' Boundary groundings: signatories.exists(_ === pkh) (:281, :288,
+' :318, :336) is ordinary list membership -- exactly IN Ctx.Signers
+' (ABA-15). The spend entry carries no time fence; the source's only
+' validity-window comparisons ride the mint entry (above), so no
+' ABA-21 helper mapping arises on this surface. TransferOwnership's
+' second signer leg (:285-289) reads redeemer payload field
+' newOwnerPkh; redeemer binding beyond LD-A4 constructor selection is
+' unattested (ABA-20), so that leg is inexpressible here.
+'
+' Net acceptance relation: the artifact rejects every spend,
+' while the source accepts correctly formed owner- and new-owner-
+' signed identity transfers and owner-signed delegation/attribute
+' revocations with the required reference inputs and exact burns, so
+' the artifact is strictly stronger than the source. The one kept leg
+' (current-owner signature, :280-283) stands behind a fail-closed
+' REJECT; it is retained in source order to document the policy, per
+' the CU-012 precedent (ABA-22 rung b: the dropped legs authorize
+' unverified state transitions -- token movement, output placement
+' and burns need input, output, value, mint, reference-input or
+' iteration access, none sanctioned, ABA-13/ABA-20).
+'
+' Schema note: USES IdentityDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). It names the source's own IdentityDatum
+' (:16) with its single field OwnerPkh PubKeyHash; DelegationDatum
+' (:19-26) and AttributeDatum (:29-34) are named in these comments
+' only, as the surface can spell one decode per validator.
+
+CONTRACT FamilyDecentralizedIdentity
+TARGET PlutusV3
+USES IdentityDatumV1
+
+VALIDATOR Identity
+    SPENDING CONTEXT Ctx
+    ' Decode the spent datum once; the source's
+    ' d.getOrFail("Datum required").to[IdentityDatum] (:273) and its
+    ' inline-datum matches (:303-305) are enforced here: a missing or
+    ' malformed datum rejects at this DIM, as does a delegation- or
+    ' attribute-datum run (see the provenance notes above).
+    DIM IdentityRecord AS IdentityDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE TransferOwnership
+            ' The identity-token lookup on the spent input
+            ' (findTokenWithPrefix, :276-277) is inexpressible: it (probe ABA-13-foreach.abas)
+            ' scans a Value map by prefix (iteration + value access,
+            ' ABA-13/ABA-20).
+            ' Current-owner signature, in source order (:280-283).
+            REQUIRE IdentityRecord.OwnerPkh IN Ctx.Signers
+            ' The remaining legs are inexpressible: the new-owner (probe ABA-20-redeemer-payload.abas)
+            ' signature (:285-289; redeemer payload binding, ABA-20),
+            ' the identity output at index (:292), its own-address
+            ' check (:293-296), the returned-token quantity (:298-301),
+            ' its inline datum (:303-305) and the datum-reflects-new-
+            ' owner match (:307) all need output/value/index access.
+            ' A current-owner-signed spend could still move the
+            ' identity token anywhere, so the arm fails closed
+            ' (ABA-22 rung b).
+            REJECT "transfer cannot be verified"
+        CASE RevokeDelegate
+            ' Every leg is inexpressible even before the DIM wrinkle: (probe ABA-08-ctx-inputs.abas)
+            ' the delegation-token lookup (:311), the owner lookup via
+            ' reference-input scan (:315, :370-384), the owner
+            ' signature it feeds (:317-320) and the exact -1 burn
+            ' (:323-326) need value, reference-input and mint access
+            ' (ABA-13/ABA-20).
+            REJECT "revoke delegate cannot be verified"
+        CASE RevokeAttribute
+            ' Same shape as RevokeDelegate: the attribute-token
+            ' lookup (:330), the reference-input owner scan (:333) and
+' the exact -1 burn (:341-344) need input scans and datum-sourced mint operands (exact pins spell with datum operands, probe ABA-20-spend-mint-watch.abas; TxInputs unknown, probe ABA-08-ctx-inputs.abas).
+            REJECT "revoke attribute cannot be verified"
+        CASE ELSE
+            ' The source's redeemer.to[SpendAction] decode fails on
+            ' any other redeemer data (:270); mint-entry redeemers
+            ' (MintAction, :38-43) land here, as the mint policy is a
+            ' separate script.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

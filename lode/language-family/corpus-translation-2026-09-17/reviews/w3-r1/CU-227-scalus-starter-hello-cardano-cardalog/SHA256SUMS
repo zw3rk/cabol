@@ -1,0 +1,6 @@
+898e1c9331c787cf33128430c4be4f2e668ce3c0a7b0e4b07e8dbcad16628365  examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.clog
+1e351ec4b5806012a6da47510ced885fd83812b31ea1d0dc1300d18c29ef4cd5  examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/SOURCE.md
+29a85ab8183b94f1cbc13c5c7aead04140288622f16e9aaa521dc245764a647b  examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/LIMITATIONS.md
+677d6a25eb6cc4b9fb294fe68eaddae84cd59e5b199879b87b18d3b97c0c9766  examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+73e74ca142ef43855c3b5b342fc723ca6e2566d925686f99bad6fb9b3c64c80a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus-starter/8b2a87ea971a/src/main/scala/starter/MintingPolicy.scala

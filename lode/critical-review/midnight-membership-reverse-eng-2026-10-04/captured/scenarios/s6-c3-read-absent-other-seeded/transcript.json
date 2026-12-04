@@ -1,0 +1,121 @@
+{
+ "seed": [
+  {
+   "idx": {
+    "cached": false,
+    "pushPath": true,
+    "path": [
+     {
+      "tag": "value",
+      "value": {
+       "value": [
+        []
+       ],
+       "alignment": [
+        {
+         "tag": "atom",
+         "value": {
+          "tag": "bytes",
+          "length": 1
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "push": {
+    "storage": false,
+    "value": {
+     "tag": "cell",
+     "content": {
+      "value": [
+       [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13
+       ]
+      ],
+      "alignment": [
+       {
+        "tag": "atom",
+        "value": {
+         "tag": "bytes",
+         "length": 32
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "push": {
+    "storage": true,
+    "value": {
+     "tag": "cell",
+     "content": {
+      "value": [
+       [
+        1
+       ]
+      ],
+      "alignment": [
+       {
+        "tag": "atom",
+        "value": {
+         "tag": "bytes",
+         "length": 8
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "ins": {
+    "cached": false,
+    "n": 1
+   }
+  },
+  {
+   "ins": {
+    "cached": true,
+    "n": 1
+   }
+  }
+ ],
+ "read_absent": "<ABORTED: CompactError: Error: expected a cell, received null — no transcript exists>"
+}

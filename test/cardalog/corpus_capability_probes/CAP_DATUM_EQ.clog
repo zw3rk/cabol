@@ -1,0 +1,12 @@
+:- module(probe_capdatumeq, [probe/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe/1).
+% CAP probe: attempts exactly one locked-missing feature.
+probe(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    datum_equal(_D1, _D2).

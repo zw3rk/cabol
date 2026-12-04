@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-037-cardano-foundation-template-upgradable-p.log
+unit: CU-037-cardano-foundation-template-upgradable-p  corpus-row: CC-0037
+oracle: {"blob_sha": "fbf52b01a7ba9bd62160808d24aeba30ecd99490", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend UPDATE/SPEND (proxy.ak); single UPDATE key_signed conjunct (222-226) as the redeemer-blind policy; continuation/delegation legs unmodeled; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-037-cardano-foundation-template-upgradable-p.prefail.karda", "path": "upgradable-proxy/onchain/aiken/validators/proxy.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 123, column 5-line 123, column 30: unknown function `UpdateRotatesProxyPointer`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 123, column 5-line 123, column 30: unknown function `UpdateRotatesProxyPointer`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

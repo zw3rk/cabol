@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-061-aiken-upgradable-multisig.log
+unit: CU-061-aiken-upgradable-multisig  corpus-row: CC-0061
+oracle: {"blob_sha": "6467bf608d8b0b38338738390a2ce1797df86bc3", "commit": "7cfc472dd01116ad36526ba92ad5d40ff1474458", "note": "spend SIGN/UPDATE/REMOVE state machine (multisig.ak:11-41); arms share only the signed_within_threshold conjunct (utils.ak:76-81), token/continuation-output/spending-limit legs dropped (validation.ak:87-100); spending half strictly weaker (karda LIMITATIONS); converted form refuses instead of shipping the continuity-free threshold path", "path": "validators/multisig.ak", "repo": "Anastasia-Labs/aiken-upgradable-multisig", "sha256": "45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 130, column 5-line 130, column 27: unknown function `MultisigSignContinuity`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 130, column 5-line 130, column 27: unknown function `MultisigSignContinuity`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

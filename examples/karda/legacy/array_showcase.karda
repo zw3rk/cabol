@@ -1,0 +1,38 @@
+/ Karda array showcase — locked Karda module form (lane 90 r2 item 4).
+/
+/ Teaching translation of the retired vector-leg program:
+/
+/   ASSERT "ben" IN SIGNERS
+/   VALID-LOWER >= 1000
+/   PAID-TO "ben" >= 40
+/
+/ Each leg is a whole-array question over the ScriptContext; the three
+/ legs below compose into one locked program whose accept/reject
+/ verdict is decided on-chain. The paid-to leg is the array-language
+/ heart of this example: it sums the lovelace of exactly the outputs
+/ whose payment credential is "ben" and compares once.
+/ "ben" stays ASCII on purpose (FAM-2: a quoted string is bytes, never
+/ a key). On ledger-shaped contexts both the retired vector route and
+/ this form reject short-signatory accepts the same way; contexts with
+/ short teaching signatories are refused by the named KRD-10 key-shape
+/ check (the retired bytewise accepts there were holes, now closed).
+/ The Spending $ narrow keeps the retired `purpose: spending` gate (a
+/ non-Spending ScriptInfo rejects, as on the older envelope).
+imports:`PlutusV3;
+showcaseLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: ["ben"];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  signer_ok: count >= 1;
+  timely: ctx[`tx;`validity;`from] >= 1000;
+  paid_lovelace: ctx`tx[`outputs;`paid_to("ben")];
+  funded: paid_lovelace >= 40;
+  ok: signer_ok & timely & funded;
+  require["array showcase"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[showcaseLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

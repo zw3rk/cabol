@@ -1,0 +1,116 @@
+(** Family CU-037 upgradable proxy: Cardano Foundation Aiken template
+    (validator proxy, proxy.ak) under the locked PasCard surface, spending
+    purpose. The source is one dual-purpose Aiken validator: a mint handler
+    (ProxyMintRedeemer: INIT bootstraps the one-shot state token from the
+    seed utxo_ref parameter and locks the initial ProxyDatum at the script
+    address; MINT issues domain tokens under the delegation discipline) and
+    a spend handler (ProxySpendRedeemer: SPEND withdraws a non-state UTxO,
+    UPDATE rotates the logic pointer and optionally the owner on the state
+    UTxO). Purpose preservation: this single-purpose artifact renders the
+    spending leg — SPEND/UPDATE in source constructor order — and drops the
+    minting leg (INIT/MINT) as the disclosed alternative; the one-artifact
+    lane law (I-6) rules out the FC01/FC05-style role-named sibling split a
+    two-leg source would otherwise take (PAS-01), matching the sibling
+    precedents CU-005 and CU-001.
+
+    What survives of the spend leg: UPDATE's current-owner signature — the
+    source's key_signed(extra_signatories, old_script_owner) over the input
+    datum (proxy.ak:228-231) — spelled
+    Context.Tx.SignedBy(Datum.script_owner). Everything else is below the
+    expressive subset and recorded, not silenced. The state-token identity
+    sha3_256(seed txid ++ output index) is derived from the validator
+    parameter utxo_ref (proxy.ak:53-61, 175-181) and has no form here: no
+    validator-parameter construct exists, and the parameter is deliberately
+    NOT relocated into the datum because that would make the seed reference
+    owner-mutable and change the policy (PAS-21(3); CU-025 precedent); no
+    sha3_256, byte concatenation, int-to-string, or token-name inspection
+    is evidenced (PAS-13 names sha3_256 a gap). UPDATE's state-UTxO anchor
+    (!state_token_still_locked, proxy.ak:229) and its new-owner opt-in
+    (new_script_owner == old or the new owner co-signs, read from the
+    continuing output's inline datum, proxy.ak:231-234) are therefore
+    unenforceable — Update accepts a strict superset of the source's UPDATE
+    acceptance (weaker). SPEND's two conditions — the spent UTxO must NOT
+    carry the state token and a withdrawal from the datum-pointed logic
+    script must be included (proxy.ak:237-274) — are both inexpressible
+    (no token inspection of the spent value, no reference-input access, no
+    withdrawal access), and accepting would authorize unverified extraction
+    of proxy funds, so the branch takes the fail-closed rung (PAS-19(b)):
+    it requires the 56-zero const nobody to have signed, which no real key
+    satisfies, rejecting everything including source-valid delegated spends
+    (strictly stronger on SPEND; a liveness loss, not only strictness).
+    The ProxyDatum record preserves source field order (script_pointer,
+    script_owner, proxy.ak:27-30); ScriptHash is typed PaymentKeyHash — a
+    recorded nominal coarsening; the pointer is never dereferenced on this
+    surface — and VerificationKeyHash maps to PaymentKeyHash (CU-029
+    precedent). Redeemer ABI: type ProxySpendAction = (Spend, Update) keeps
+    source constructor order, so wire positions 0/1 keep their own policies
+    (PAS-18); the mint-side ProxyMintRedeemer (MINT=0, INIT=1) has no
+    rendering with the dropped leg. The source's else(_) { fail } for every
+    other purpose (proxy.ak:278-280) is implicit: a single-purpose spending
+    program never runs at other purposes on this surface. RECORDED GAP
+    (lane 88 r27, ADDENDUM 13(3)): the unit ships no artifact. The r22
+    Update arm is fail-OPEN (an owner-signed UPDATE without the
+    state-token anchor or continuing output is accepted here and rejected
+    by the source; value-proven by r27 battery CU-037.prefail), and the
+    anchor/continuation/opt-in guards are inexpressible on the locked
+    surface. The source's policy genuinely spans both purposes (the mint
+    endpoint INIT/MINT, proxy.ak:38-148, shares the proxy script with the
+    spend endpoint), so one file cannot host it (PAS-01): the unit
+    declares both honest casts and `pascard check` and `pascard compile`
+    (default and -O1) refuse with the located conflicting-purpose
+    diagnostic and no artifact is written.
+
+    unit-id: CU-037-cardano-foundation-template-upgradable-p
+    corpus-row: CC-0037
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: upgradable-proxy/onchain/aiken/validators/proxy.ak
+    source-sha256: 5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a
+    license: MIT
+    purpose: spending/minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-037-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateUpgradableProxy;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  ProxyDatum = record
+    script_pointer: PaymentKeyHash;
+    script_owner: PaymentKeyHash;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  Mint: PlutusV3.MintingScript;
+  D: ProxyDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  D :=
+    Spend.Datum as ProxyDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.script_owner));
+      accept;
+  end;
+end.

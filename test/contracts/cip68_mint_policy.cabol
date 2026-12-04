@@ -1,0 +1,90 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CIP68-MINT-POLICY.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Phase 6 v2 — CIP-68 NFT pair-minting policy.
+      *
+      * CIP-68 (Cardano Improvement Proposal 68) standardises NFT
+      * metadata via a pair of tokens that share an asset-name
+      * suffix:
+      *   - Reference token: prefix 0x000643B0 (label 100); sent
+      *     to a metadata validator UTxO that holds the metadata
+      *     datum and accepts owner-signed updates.
+      *   - User token:      prefix 0x000DE140 (label 222);
+      *     freely transferable; the "NFT" the user sees in
+      *     their wallet.
+      *
+      * Both tokens share the redeemer-supplied SUFFIX so the
+      * pair is correlated and the metadata UTxO is discoverable
+      * from the user token's name. This policy enforces:
+      *   1. Exactly 1 unit of (CURRENT-POLICY-ID, ref-prefix||SUFFIX)
+      *      is minted.
+      *   2. Exactly 1 unit of (CURRENT-POLICY-ID, user-prefix||SUFFIX)
+      *      is minted.
+      *
+      * Production policies also typically gate mints on a one-shot
+      * TxOutRef consume so the same SUFFIX can't be re-minted later.
+      * That's queued as an optional extension; for a demo the
+      * pair-shape check is enough.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-PFX.
+      *    CIP-68 4-byte prefixes — only expressible thanks to the
+      *    x"…" hex literal (#134).
+           05 WS-REF-PREFIX   PIC X(4) VALUE x"000643B0".
+           05 WS-USER-PREFIX  PIC X(4) VALUE x"000DE140".
+       01 WS-NAMES.
+           05 WS-REF-NAME     PIC X(32) VALUE SPACES.
+           05 WS-USER-NAME    PIC X(32) VALUE SPACES.
+       01 WS-MINT.
+           05 WS-REF-AMT      PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-USER-AMT     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 CIP68-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 CIP68-REDEEMER.
+      *    28-byte unique suffix shared by both tokens of the pair.
+           10 NFT-SUFFIX      PIC X(28).
+       05 SCRIPT-INFO.
+
+       10 CIP68-DATUM.
+           15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VALIDATE-PAIR-MINT.
+      *    Construct the two expected asset names. The auto-unwrap
+      *    (#121) lets us pass the LINKAGE PIC X NFT-SUFFIX
+      *    directly into FUNCTION APPEND-BYTESTRING.
+           MOVE FUNCTION APPEND-BYTESTRING(WS-REF-PREFIX, NFT-SUFFIX)
+              TO WS-REF-NAME.
+           MOVE FUNCTION APPEND-BYTESTRING(WS-USER-PREFIX, NFT-SUFFIX)
+              TO WS-USER-NAME.
+      *
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-REF-NAME
+              RETURNING WS-REF-AMT.
+           IF WS-REF-AMT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must mint exactly 1 CIP-68 (100) reference token"
+           END-IF.
+      *
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-USER-NAME
+              RETURNING WS-USER-AMT.
+           IF WS-USER-AMT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must mint exactly 1 CIP-68 (222) user token"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT CIP68-MINT-POLICY.

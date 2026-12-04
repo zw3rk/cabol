@@ -1,0 +1,35 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. ASSERT-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2026-05-13".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-EXPECTED-DATUM PIC X(2) VALUE "ok".
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 D-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 D-REDEEMER.
+          10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 D-DATUM.
+          15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    Exercise the ASSERT codegen path — this just verifies that the
+      *    statement compiles and pluc-parses. Whether it succeeds at
+      *    runtime depends on the ScriptContext, which a coverage test
+      *    doesn't try to fabricate.
+           ASSERT OUTPUT 0 HAS-DATUM WS-EXPECTED-DATUM.
+           ACCEPT.
+
+       END CONTRACT ASSERT-TEST.

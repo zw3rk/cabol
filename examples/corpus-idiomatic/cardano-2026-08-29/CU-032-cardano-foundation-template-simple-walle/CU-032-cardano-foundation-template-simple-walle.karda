@@ -1,0 +1,63 @@
+/ unit-id: CU-032-cardano-foundation-template-simple-walle
+/ corpus-row: CC-0032
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala
+/ source-sha256: 689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cu-032-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Cardano Foundation "simple wallet" template (Scalus route), translated
+/ onto the locked Karda surface. The source defines no on-chain Plutus
+/ contract (SimpleWalletTransactions.scala:11-13): on Cardano a plain
+/ pubkey address holds funds, transfer pays an amount with change to the
+/ owner, and withdrawAll spends every owner UTxO to one recipient -- both
+/ off-chain TxBuilder orchestration whose only authorization is the
+/ owner's signature ("The owner's signature is the only authorization",
+/ SimpleWalletTransactions.scala:35). The only other on-chain script in
+/ the file is the separate MultiSigWallet m-of-n native (Timelock) policy
+/ (SimpleWalletTransactions.scala:47+), not translated here (see the
+/ prior LIMITATIONS record; native-script combinators are out of scope
+/ for this rework).
+
+/ Mapping (lane 90 r36 fix): the spendingValidator combinator always
+/ requires a datum the source never carries, so the prior form rejected
+/ every original-shaped (datum-less) spend. This form is datumless: it
+/ uses PlutusV3.anyValidator with an explicit Spending cast of
+/ ctx`scriptInfo (non-spend ScriptInfo fails the cast), never decodes a
+/ datum, never dispatches on a redeemer (the source has no redeemer
+/ schema; every redeemer shape is accepted, as the source has no gate to
+/ reject one). The artifact's gate is the owner's key hash among the
+/ transaction signatories; the source itself authorizes by vkey witness
+/ (.sign, SimpleWalletTransactions.scala:31,45), which never appears in
+/ txInfo.signatories -- a disclosed deviation (battery row
+/ source-built-no-required-signers).
+
+/ Recorded deviation, forced by the locked surface: the owner travels as
+/ an instance-pinned 0x literal (28 bytes; KARD-E2825 attests the 0x
+/ key-literal spelling, FAM-2), one artifact per owner -- the same
+/ instance/trust-model change as the sibling datum relocations, minus the
+/ datum. The source performs no time check, so no validity view is
+/ referenced here.
+
+/ Net acceptance relation: on datum-less inputs owner-signed spends
+/ accept (whatever redeemer the ScriptContext carries) and all others
+/ reject, except source-built spends: the source authorizes by vkey
+/ witness, so a witness-signed spend with empty required-signers is
+/ source-accepted and rejected here at the owner-in-signatories gate
+/ (battery row source-built-no-required-signers). PARTIAL for the
+/ no-on-chain-original caveat plus this disclosed DIFF. Battery: 8
+/ original-shaped rows (5 original-accept, 3 original-reject), 7 MATCH
+/ + 1 disclosed DIFF, 0 wrong-accepts at default and -O1.
+
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require["unauthorized";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

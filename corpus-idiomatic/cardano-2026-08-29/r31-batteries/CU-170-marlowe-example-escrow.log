@@ -1,0 +1,10 @@
+battery: conv-00/CU-170-marlowe-example-escrow.json
+unit: CU-170-marlowe-example-escrow  corpus-row: CC-0170
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9db7fa54de15943b49f0", "path": "marlowe-cli/test/inline/role-based/cli/escrow.yaml", "note": "fail closed: role-token authorization, exact deposit matching and timeout reduction need input/value/time views with no locked form (header :36-64); body admits nothing; converted form refuses instead of shipping the reject-all policy"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 226, column 5-line 226, column 32: unknown function `EscrowDepositMatchesExactly`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

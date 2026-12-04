@@ -1,0 +1,3 @@
+% FC01 vesting residual SC vector
+ASSERT "ben" IN SIGNERS
+VALID-LOWER >= 1000

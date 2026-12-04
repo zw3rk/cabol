@@ -1,0 +1,29 @@
+' Capability probe ABA-20/crypto: no SHA3-256 predicate on the locked
+' surface (only pre-lock FC06 SHA2_256_EQ, a different hash). Mirrors
+' the attested sha2 shape (redeemer preimage, datum digest) with the
+' sha3 name, so every binding is valid and the only refusal is the
+' missing predicate. Must refuse; if it ever compiles, the CU-022
+' sha3 gap claim is false.
+CONTRACT ProbeCrypto
+TARGET PlutusV3
+TYPE Claim AS CONSTR 0 (preimage AS ByteString)
+TYPE LockDatum AS RECORD
+  buyer AS PaymentKeyHash
+  image AS ByteString
+END TYPE
+VALIDATOR V SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS LockDatum
+    MATCH Ctx.REDEEMER
+      WHEN AS Claim
+        REQUIRE SHA3_256_EQ(preimage, image)
+        REQUIRE TRANSACTION_SIGNED_BY(buyer)
+        ACCEPT
+      WHEN OTHER
+        REJECT "no"
+    END MATCH
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT

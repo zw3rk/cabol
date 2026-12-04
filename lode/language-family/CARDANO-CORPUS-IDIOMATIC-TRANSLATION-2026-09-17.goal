@@ -1,0 +1,107 @@
+Execute the Cardano corpus idiomatic five-language translation campaign.
+
+Authority: CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.plan (same directory).
+Target languages: CABOL, PasCard, AdaBasic, Karda, CardaLog.
+
+Set CORPUS_ROOT to:
+/Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29
+
+MISSION AND COMPLETION BOUNDARY
+
+Translate independently specified on-chain contracts selected from the corpus
+into idiomatic source in each of the five languages, under the locked language
+surfaces, using many concurrent worker lanes and independent senior review.
+Every catalogue row ends selected-and-translated or with an explicit reviewed
+disposition. A translation counts only when its artifact passes the per-artifact
+acceptance checklist (plan §8), is parse-verified or honestly recorded as
+`accepted-pending-route`, and carries an accepted fresh-context senior review.
+Do not stop after the pilot, after sources exist, or after one wave. The
+campaign ends only on explicit user acceptance of the close package (plan T-33).
+
+THIS IS NOT THE PORTING PROGRAMME
+
+This campaign makes no semantic-equivalence claims, promotes no L-level, and
+touches nothing owned by the locked-surface migration (whose Stage 0 is red and
+whose R19 fixture-repair approval remains with the user — do not wait on it and
+do not act on it). Interlocks I-1..I-6 in plan §2.3 are hard law: write only
+under `examples/corpus-idiomatic/`, `corpus-idiomatic/`, and
+`lode/language-family/corpus-translation-2026-09-17/`; never edit `src/**`,
+`Makefile`, `test/family/**`, any `write-acl.json` path, or anything under
+`locked-surface-migration-2026-09-14/` (its `migration-ledger.json` is dirty
+and protected — never stage or commit it). Never execute corpus code.
+(Historical note, 2026-11-03, lane 48: kept as written for the
+translation campaign; later compiler lanes compile tracked corpus
+sources and execute the compiled UPLC under the pinned evaluator in
+their own scope — see the plan I-5 note.)
+
+READ FIRST
+
+- global agent instructions and CLAUDE.md;
+- CARDANO-CORPUS-IDIOMATIC-TRANSLATION-2026-09-17.plan (the authority — every
+  stage, checklist item, and law below traces to it);
+- test/family/locked_fc01/manifest.json and the five locked fixtures — these
+  define the locked surface and the idiomatic anchor per language;
+- lode/language-family/corpus-translation-2026-09-17/ artifacts as they are
+  created (STYLE-GUIDE.md, HARNESS.md, WORK-ORDER-TEMPLATE.md, REVIEW-RUBRIC.md);
+- $CORPUS_ROOT/STATUS.md and manifest/ (contracts.jsonl,
+  contract-source-map.jsonl, deduplication.jsonl, pins.lock.json,
+  bundle-state.json, contract-file-summary.json);
+- lode/language-family/dossier/06–11 for per-language roles and idioms;
+- examples/family/contracts/FC00…FC07 per-language canonical examples.
+
+FROZEN STARTING BOUNDARY
+
+Recompute, then treat as fixed (plan §5): the five corpus SHA-256 digests, the
+five locked fixture digests, the Phase 8 authority digest
+(454ed2ab…f9bf4), and the campaign base commit on
+`integration/four-language-completion-20260908`. Stage 0 fails on any digest
+mismatch — never silently rebaseline; stop and prepare a reviewed plan revision.
+
+Corpus facts: 240 catalogue rows; 15,447 selected files is NOT the contract
+count; dedupe by content hash; every row resolves to selected / deferred /
+excluded with a recorded reason — none silently dropped.
+
+AGENT MODEL
+
+- Controller = this session: owns selection, registries, dispatch, mechanical
+  verification, integration, commits. Only the controller writes campaign
+  ledgers.
+- Translation lanes = `worker` subagents (glm-5.3-flash), ONE FRESH CONTEXT PER
+  (CONTRACT × LANGUAGE). The work order contains exactly: unit id, source
+  excerpt with provenance, the language's locked fixture, style-guide extract,
+  output path, header template, and the non-goals. Lanes do not see each
+  other's outputs, do not run builds, and never write registries. Cap 8
+  concurrent lanes (tune after the pilot).
+- Review = `senior-reviewer` subagents (GLM-5.3), ONE FRESH CONTEXT PER
+  ARTIFACT, verdict ACCEPT | REVISE | REJECT with evidence. REVISE goes to a
+  NEW worker with the notes attached; never resume the authoring lane. Max 2
+  revise rounds, then REJECT and escalate to the user. One worker can never
+  accept its own work.
+
+OPERATING LOOP
+
+STATUS → FREEZE (Stage 0 digests) → SELECT (units, waves) → DISPATCH (worker
+lanes) → VERIFY (mechanical gates: header, parse, registry) → REVIEW (senior,
+independent) → REVISE (≤ 2 rounds) → INTEGRATE (atomic per-unit commits,
+`corpus-idiomatic(<unit>): accept <lang> translation`) → STATUS → CONTINUE.
+
+Wave gates: per-wave integration re-runs parse on all `accepted-pending-route`
+rows and re-verifies fixture digests; wave exit includes a 10% senior
+spot-audit; the user gets a report per wave and a go/no-go after the pilot.
+
+CLAIM LAW
+
+- Idiomatic translation, not semantic proof: fidelity is traceability of policy
+  decisions plus honest `LIMITATIONS.md` entries — never silent simplification,
+  never invented syntax, never a purpose swap (Spending stays Spending).
+- An unsupported feature is a recorded capability gap, not a reason to distort
+  the source or the language.
+- Parse-gate failures against today's routes are evidence to record
+  (`accepted-pending-route`), never cause to weaken the artifact.
+- No L-level claims, no coverage-registry edits outside the campaign, no
+  interference with the locked-surface migration, no pushing or deploying.
+- Every verdict, artifact hash, and state change lands in the campaign ledgers
+  the moment it happens.
+
+First action: execute Stage 0 of the plan (T-01…T-11) and report its exit
+review before dispatching any pilot lane.

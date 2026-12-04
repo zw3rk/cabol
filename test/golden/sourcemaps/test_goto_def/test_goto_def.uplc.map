@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/test_goto_def/test_goto_def.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/test_goto_def/test_goto_def.cabol"],
+  "names": ["PROGRAM", "ctx", "?"],
+  "mappings": "AAAOA,eAsBI,KAAAC,K,CAAAC,a,C"
+}

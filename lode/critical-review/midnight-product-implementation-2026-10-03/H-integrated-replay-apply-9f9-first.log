@@ -1,0 +1,54 @@
+{"sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211", "fiveMinuteLoad": 25.98828125, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=10s", "180", "make", "--no-print-directory", "-j1", "test-midnight-wallet-replay-observation", "test-midnight-wallet-apply-metrics", "MIDNIGHT_RUNTIME_OUTPUT=/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0"], "startedUtc": "2026-10-04T01:42:51.814590+00:00"}
+...............................................................
+----------------------------------------------------------------------
+Ran 63 tests in 5.204s
+
+OK
+✔ apply flag requires all three distinct absolute sinks and preserves absent option shape (3.904417ms)
+✔ all source pins compose; changed, missing and duplicate helper expressions fail before hook registration (12.806417ms)
+✔ whole callback preserves every original getter/argument/receiver/return/throw step and excludes argument work (13.125875ms)
+✔ fixed scalar recorder has paired samples, bounded counters and only provisional completion (1.781292ms)
+✔ composed preparation fails closed on source, cache, import, registration and header failures and releases ownership (13.751ms)
+✔ one base pulse pairs all streams; cleanup and late hooks are inert (3.053667ms)
+✔ sink/close/deregister failure and abort invalidate run; late contexts are closed (14.2085ms)
+✔ concurrent preparation cannot replace a live owner and pipeline header failure closes each sink once (5.29925ms)
+✔ inner timer is nested in outer apply; empty and progress-only batches never invoke it (1.345416ms)
+✔ direct disposal failure has no unhandled rejection and retired callbacks cannot poison the next owner (2.69925ms)
+✔ burst probes keep fixed storage; unsafe cumulative timing and final clock failures invalidate the stream (2.616084ms)
+✔ full composed sources parse and keep batching and scheduling unchanged (313.25625ms)
+✔ CLI triple-stream success and all final sink/hook/SIGTERM failures have one fixed authority; SDK imports denied (2609.311125ms)
+✔ final-only zero clock preserves numeric schema and exact-once cleanup (2.275125ms)
+✔ final-only positive clock preserves numeric schema and exact-once cleanup (0.261542ms)
+✔ final-only bounded maximum clock preserves numeric schema and exact-once cleanup (0.1415ms)
+✔ final-only NaN clock preserves numeric schema and exact-once cleanup (1.430125ms)
+✔ final-only Infinity clock preserves numeric schema and exact-once cleanup (0.52075ms)
+✔ final-only negative clock preserves numeric schema and exact-once cleanup (0.195833ms)
+✔ final-only unsafe clock preserves numeric schema and exact-once cleanup (0.142042ms)
+✔ final-only thrown clock preserves numeric schema and exact-once cleanup (0.11825ms)
+✔ mock CLI commits only valid final clocks after closing the apply sink exactly once (1204.832166ms)
+✔ replay requires four distinct normalized absolute paths; absent option preserves parsed shapes (7.454083ms)
+✔ both complete original hashes and unique anchors are mandatory; full sources parse without execution (166.040291ms)
+✔ whole original methods preserve getter, receiver, argument, call, spread, return and throw identity; clocks exclude preparation and TTLs (7.829583ms)
+✔ fixed scalar replay-v1 records pair counts and elapsed with five exact hashes and provisional terminal (4.437458ms)
+✔ invalid observations, overflow and sampled/final clocks fail closed with fixed diagnostics (1.963333ms)
+✔ constructor origin and header failures close exactly once without exposing errors (0.503208ms)
+✔ all five sources validate before registration/import; setup failures close all sinks and release owners (26.566875ms)
+✔ one base pulse pairs four streams and first-epoch counts; retired owners cannot poison successors (4.842458ms)
+✔ sink, close, deregister and abort failures invalidate run and preserve exactly-once cleanup (18.573541ms)
+✔ clock faults preserve exact original result/error; owner registration and duplicate loads fail closed (3.815959ms)
+✔ concurrent preparation admits one owner; replay cannot run without apply; every sink closes once (1.705166ms)
+✔ CLI four-stream success, all final failures and cancellation have one authority; disabled replay never imports; actual SDK imports denied (3691.765666ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8640.31125
+......
+----------------------------------------------------------------------
+Ran 6 tests in 6.414s
+
+OK
+{"phase": "terminal", "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211", "exitCode": 0, "controllerFailure": false, "ownedPid": 62703, "ownedPgid": 62703, "ownedGroupAbsent": true, "elapsedSeconds": 21.623}

@@ -1,0 +1,53 @@
+{
+ "unit": "CU-018-cardano-foundation-template-escrow-scalu",
+ "corpus_row": "CC-0018",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.pascard",
+ "artifact_sha256": "8f9d8220551336022eb140b0e695c2ae82cb6dc68fa438e48c3ccabec40736ad",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "escrow/fullstack/scalus/EscrowValidator.scala",
+  "note": "spend Deposit/Pay/Refund (EscrowValidator.scala:59-184)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-deposit-valid",
+   "expect": "accept",
+   "why": "source accepts: buyer-signed, exactly one contract output with preserved datum, balances exact (EscrowValidator.scala:69-110)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 1 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 5000, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #39393939393939393939393939393939393939393939393939393939], Constr 1 []], Map [(B #, Map [(B #, I 2000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #39393939393939393939393939393939393939393939393939393939], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 5000, I 1000]]]]))"
+  },
+  {
+   "name": "reject-deposit-no-contract-output",
+   "expect": "reject",
+   "why": "PROBE fail-open: buyer-signed deposit with no contract output; source rejects (Expected exactly one contract output, EscrowValidator.scala:85); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #39393939393939393939393939393939393939393939393939393939], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 5000, I 1000]]]]))"
+  },
+  {
+   "name": "accept-pay-valid",
+   "expect": "accept",
+   "why": "source accepts: fully funded, buyer-signed, seller gets escrow+init (EscrowValidator.scala:112-148)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 1 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 5000, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #39393939393939393939393939393939393939393939393939393939], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #39393939393939393939393939393939393939393939393939393939], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 5000, I 1000]]]]))"
+  },
+  {
+   "name": "reject-pay-unfunded-diverted",
+   "expect": "reject",
+   "why": "PROBE fail-open: buyer-signed Pay with no seller output and no funding; source rejects (funding 118, seller outputs 127); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #39393939393939393939393939393939393939393939393939393939], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 5000, I 1000]]]]))"
+  },
+  {
+   "name": "reject-refund-overpay",
+   "expect": "reject",
+   "why": "PROBE fail-open: seller-signed refund overpaying the buyer; source rejects (exact escrow amount, EscrowValidator.scala:181); artifact ValuePaidToAtLeast accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #39393939393939393939393939393939393939393939393939393939], Constr 1 []], Map [(B #, Map [(B #, I 6000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 5000, I 1000]]]]))"
+  },
+  {
+   "name": "reject-refund-unsigned",
+   "expect": "reject",
+   "why": "source rejects: seller sig required isSignedBy (EscrowValidator.scala:176); artifact rejects: SignedBy fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #39393939393939393939393939393939393939393939393939393939], Constr 1 []], Map [(B #, Map [(B #, I 5000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 5000, I 1000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

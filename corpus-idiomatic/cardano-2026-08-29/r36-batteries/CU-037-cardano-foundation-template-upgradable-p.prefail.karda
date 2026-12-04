@@ -1,0 +1,117 @@
+/ unit-id: CU-037-cardano-foundation-template-upgradable-p
+/ corpus-row: CC-0037
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: upgradable-proxy/onchain/aiken/validators/proxy.ak
+/ source-sha256: 5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-037-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Upgradable proxy (Cardano Foundation Aiken template, validator proxy
+/ with mint and spend handlers), translated onto the locked Karda
+/ surface. One state UTxO carries a unique state token -- its name is
+/ sha3_256 over the seed utxo_ref, so the token (and hence the script
+/ hash) is one of a kind because the seed can only be spent once --
+/ and its inline ProxyDatum points at the CURRENT logic script.
+/ Business logic runs only as a withdrawal from the pointed script;
+/ UPDATE rotates the pointer and owner; SPEND withdraws ordinary
+/ asset UTxOs under the same delegation rule (proxy.ak:15-20).
+
+/ Mapping, spending half. The locked spendingValidator hands the
+/ policy only the checked TxInfo and the decoded spent datum: no
+/ redeemer reaches the policy (KRD-15(4)), so the SPEND/UPDATE arms
+/ cannot be dispatched, and no sanctioned TxInfo view exposes inputs,
+/ outputs, reference inputs, values, or withdrawals (KRD-15(5)/(6)).
+/ The state-token discipline is therefore inexpressible end to end:
+/ the token name needs sha3_256 over the seed reference (no hash
+/ primitive on this surface, proxy.ak:55-61, 175-181), and every
+/ token-presence leg needs value traversal. The delegation leg needs
+/ withdrawal inspection plus Script(script_pointer) construction
+/ (proxy.ak:137, 141-145, 265-273). Of the source's spend guards
+/ exactly one conjunct is expressible: UPDATE's
+/ key_signed(extra_signatories, old_script_owner), read from the
+/ spent UTxO's inline ProxyDatum, which the source itself expects
+/ (proxy.ak:222-226). It is rendered as the policy's single require.
+/ The source's expect Script(policy_id) payment-credential check
+/ (proxy.ak:166) -- the spent input is locked by this very script --
+/ is pinned by the combinator boundary itself, and the source's
+/ else(_) { fail } (proxy.ak:278-280) is the same boundary's purpose
+/ pinning.
+/
+/ Recorded deviations, spending half. (1) The source's spend handler
+/ ignores its datum parameter (_datum: Option<Data>, proxy.ak:151)
+/ and constrains an inline ProxyDatum only on the UPDATE arm; the
+/ locked combinator requires a Just ProxyDatum on every spend, so
+/ SPEND calls gain a datum requirement the source does not make.
+/ (2) Because the redeemer is unreachable, the UPDATE signature leg
+/ fires on SPEND calls too, where the source demands only the
+/ delegation withdrawal on a non-state UTxO. Net acceptance relation
+/ (KRD-17): neither weaker nor stronger -- on UPDATE calls the
+/ artifact is weaker (the signature and inline-datum demands are the
+/ source's own; the state-token continuation, inline continuation
+/ datum, and owner-rotation opt-in legs, proxy.ak:194-235, are
+/ dropped), on SPEND calls it is incomparable (it adds signature and
+/ datum, it drops the non-state-UTxO and delegation legs), and no
+/ acceptance here is provably a source acceptance.
+
+/ Mapping, minting half. No minting combinator is sanctioned on the
+/ locked surface (KRD-15(2)), so no minting endpoint is compiled and
+/ no entry is registered for INIT or MINT: both actions reject at the
+/ boundary -- strictly stronger than the source on the minting half.
+/ The obligations the dropped endpoint owed, for the record:
+/ INIT -- consume the seed utxo_ref (one-shot), require the datum's
+/ script_owner to sign (proxy.ak:98), mint exactly one token under
+/ the script's own policy id named sha3_256 over the seed's
+/ transaction id and output index, and lock it back at the script
+/ address as the single script output carrying an inline ProxyDatum
+/ (proxy.ak:67-100). MINT -- never mint another state token (that
+/ would clone the proxy, proxy.ak:140), and include a withdrawal from
+/ the script_pointer recorded in the state UTxO's datum, read from a
+/ reference input (proxy.ak:105-146).
+
+/ Parameters. The surface has no validator-parameter form
+/ (KRD-19(3)) and no frozen identity-literal spelling (KRD-12).
+/ script_pointer and script_owner already travel in the source's own
+/ ProxyDatum, so no relocation is needed for them. utxo_ref
+/ (OutputReference) and policy_id (the script's own hash: the V3 mint
+/ ABI's policy argument, pinned in spend by proxy.ak:166) have no
+/ relocation either: their only consumers -- the sha3_256 token-name
+/ derivation and the address/token-family checks -- are inexpressible
+/ regardless, so both parameters are unrepresented here, recorded
+/ gaps, not unresolved symbols (CU-021 sibling precedent).
+
+/ ProxyDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares ProxyDatum as
+/ constrType tag 0 with the fields script_pointer (ScriptHash) and
+/ script_owner (VerificationKeyHash, the 28-byte payment-key hash the
+/ PlutusV3 surface names PubKeyHash), in the source field order. The
+/ locked contract attests no ScriptHash constrType spelling (only
+/ PubKeyHash and POSIXTime are attested); the module record relies on
+/ the family's script-hash type, an open spelling recorded in the
+/ lane limitations.
+
+imports:`PlutusV3`ProxyDatumV1;
+
+/ Pure business logic receives checked TxInfo and ProxyDatum values.
+/ The single guard states the UPDATE arm's signature conjunct; no
+/ SPEND/UPDATE dispatch exists on this surface.
+proxyLogic:{[tx;datum]
+  / UPDATE conjunct: key_signed -- the current owner signs.
+  require["proxy owner must sign";(datum`script_owner) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's mint handler has no counterpart here:
+/ the minting half is recorded above, not re-rendered as a spend.
+compiledValidator:PlutusV3.spendingValidator[
+  ProxyDatumV1.ProxyDatum;
+  proxyLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

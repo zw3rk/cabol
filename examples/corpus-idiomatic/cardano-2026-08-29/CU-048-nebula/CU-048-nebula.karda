@@ -1,0 +1,89 @@
+/ unit-id: CU-048-nebula
+/ corpus-row: CC-0048
+/ source-repo: spacebudz/nebula
+/ source-commit: 4226eae252f35288e2f082ebff72e1573f72f7e1
+/ source-path: contract/src/nebula/validators/nebula.ak
+/ source-sha256: 090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0048-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ PARTIAL (lane 90 r36 artifact, lane 90 r37 record): the Cancel decision
+/ path on the source's true wire shape with explicit redeemer dispatch.
+/ Sell/Buy dispatch to fail-closed arms (their payment legs -- paid_fee,
+/ paid_protocol, paid_buyer, paid_seller over output/reference-input/value
+/ traversals -- have no locked form, KRD-15(5)); the script-credential
+/ Cancel arm (an input from the same script hash, utils.ak:47-66) is
+/ dropped fail-closed. The artifact accepts exactly verification-key-owner
+/ Cancels the source admits via nebula.ak:48-54, except the old-Aiken
+/ decoder-leniency shapes (Constr-3/extra-field redeemers, tag-2/over-arity
+/ datums) the source accepts and this form rejects (disclosed, fail-closed).
+/ Battery r36-batteries/CU-048-nebula.log pins 15 rows at default and -O1
+/ (pinned pluc): 9 original accepts, 6 original rejects, 7 disclosed DIFFs
+/ (script-credential owner Cancel dropped + Constr-3/extra-field redeemers
+/ + tag-2/over-arity datums, source accepts, fail-closed); dropped legs
+/ and leniency corners are disclosed in LIMITATIONS.
+
+/ Nebula NFT marketplace escrow (spacebudz/nebula, validator spend,
+/ nebula.ak:10-57), translated onto the locked Karda surface. The
+/ script output escrows a sale; the datum is the source's TradeDatum --
+/ Listing(ListingDetails{owner, requested_lovelace, private_listing})
+/ (types.ak:16-20,71-74) or Bid(BiddingDetails{owner, requested_option})
+/ (types.ak:22-25,71-74) -- and the redeemer is TradeAction
+/ (Sell/Buy/Cancel, types.ak:76-80). Cancel (nebula.ak:48-54) admits
+/ the datum owner's signature, whichever variant the datum carries.
+/ Sell (nebula.ak:21-31) and Buy (nebula.ak:32-47) additionally demand
+/ royalty-fee, protocol and counterparty payments. Every payment leg
+/ tags its payee output with a PaymentDatum carrying the spent input's
+/ output reference (nebula.ak:16-18, utils.ak:91-107).
+
+/ Mapping: the anyValidator policy narrows the V3 ScriptInfo to the
+/ spending purpose (Spending $ ...: other purposes reject fail-closed,
+/ the source names only spend), peels the required-Just datum cell to
+/ the raw datum, and dispatches on the redeemer Constr (Sell 0, Buy 1,
+/ Cancel 2, types.ak:76-80). Sell/Buy arms reject (dropped payment
+/ legs); the Cancel arm walks the true datum encoding with the
+/ Constr data-cell views -- tag/arity gates over Listing/Bid, the
+/ owner Address, its payment credential, and the key-hash bytes --
+/ and states the source's verification-key arm
+/ tx_signed_by_address(tx, owner) (nebula.ak:48-53, utils.ak:44-46)
+/ as membership of the extracted key hash in tx.extra_signatories.
+/ The script-credential arm (utils.ak:47,51-66, an inputs traversal)
+/ is dropped fail-closed. Validator parameters protocol_key and
+/ royalty_token have no locked construct and their only consumers sit
+/ in the dropped legs, so they are recorded, not relocated (KRD-19(3)
+/ default; the CU-020/CU-016 disposition).
+
+imports:`PlutusV3;
+p:{[ctx]
+  / TradeAction redeemer variants (types.ak:76-80, declaration order).
+  Sell: Constr 0 [];
+  Buy: Constr 1 [];
+  Cancel: Constr 2 [];
+  s: Spending $ ctx`scriptInfo;
+  raw: s`datum;
+  inner: first[constrFields[raw]];
+  on[ctx`redeemer;
+     Sell: [require["sell payment legs have no locked-surface form";0b];];
+     Buy: [require["buy payment legs have no locked-surface form";0b];];
+     Cancel: [dtag: constrTag[inner];
+              l1: field[inner; 0];
+              l1arity: count[constrFields[l1]];
+              shaped: ((dtag=0)&(l1arity=3))|((dtag=1)&(l1arity=2));
+              l2: field[l1; 0];
+              l2arity: count[constrFields[l2]];
+              l3: field[l2; 0];
+              ctag: constrTag[l3];
+              vk: ctag=0;
+              l4: field[l3; 0];
+              signed: l4 in ctx`tx`signatories;
+              ok: shaped&(l2arity=2)&vk&signed;
+              require["only the listing or bid owner may cancel";ok];];
+     other: reject "unknown trade action"];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

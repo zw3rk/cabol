@@ -1,0 +1,87 @@
+{
+  "format": "cabol-midnight-map-read-direct-evidence",
+  "version": 1,
+  "candidate": "f25c369696d7b4b777e45e2ed96dcb5e67620c07",
+  "summary": {
+    "artifactsVerified": true,
+    "bindingSource": "sdk-check-body",
+    "circuit": "read_balance",
+    "communicationsPreserved": true,
+    "contract": "MAP-READ-JS",
+    "format": "cabol-midnight-map-run-summary",
+    "piSkips": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "profile": "c1-bytes32-uint64-v1",
+    "proofDigestSha256": "b46f7653286ae72a967bc3d5b5c9456c4f3e088e6aace933a1a85040503feb65",
+    "replayGasCost": {
+      "bytesDeleted": 0,
+      "bytesWritten": 0,
+      "computeTime": 264495116,
+      "readTime": 255000000
+    },
+    "statementDigestSha256": "d97d6c032b89054a01dab5f4be5f578be9f8e9973774d3b17c4bffbf8fda0b82",
+    "verified": true,
+    "version": 1,
+    "zkirTextSha256": "22854f90447f787c9793adc7ada8b792fe95d4ca4d221c4fbb682bc06c0d770a"
+  },
+  "verification": {
+    "circuit": "read_balance",
+    "contract": "MAP-READ-JS",
+    "profile": "c1-bytes32-uint64-v1",
+    "verified": true
+  },
+  "returnValue": {
+    "value": {
+      "bytesHex": "c59c020000000000"
+    }
+  },
+  "controls": {
+    "format": "cabol-midnight-map-read-direct-controls",
+    "version": 1,
+    "candidate": "f25c369696d7b4b777e45e2ed96dcb5e67620c07",
+    "binarySha256": "7ae689a2e4d1e547507d33172772fa090681e7eb129ecd5be6c8c9e7b5e0f78a",
+    "cases": [
+      {
+        "case": "read-wrong-claim",
+        "code": "map-program-mismatch",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "read-changed-target-state",
+        "code": "map-replay-failed",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "read-absent-state",
+        "code": "map-replay-failed",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "read-wrong-key",
+        "code": "map-program-mismatch",
+        "proofCreated": false,
+        "verificationCreated": false
+      }
+    ],
+    "limits": {
+      "scope": "enrolled read_balance audit CLI",
+      "fullLedgerAuthentication": "not-claimed",
+      "publicMapAdmission": "refused",
+      "chainSubmission": "not-requested"
+    }
+  },
+  "limits": {
+    "bindingSource": "original SDK check body",
+    "sdkFinalBindingParity": "different override observed; implementation underway",
+    "profile8_0_3Qualified": false,
+    "publicMapAdmission": "refused",
+    "chainSubmission": "not-requested"
+  }
+}

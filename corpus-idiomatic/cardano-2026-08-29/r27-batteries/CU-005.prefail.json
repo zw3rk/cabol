@@ -1,0 +1,53 @@
+{
+ "unit": "CU-005-cardano-foundation-template-auction-aike",
+ "corpus_row": "CC-0005",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard",
+ "artifact_sha256": "b9a3288352635204905329fb344fd133ef7fd09233ec6ad70ddbf4e425cd7b9b",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "auction/onchain/aiken/validators/auction.ak",
+  "note": "spend BID/WITHDRAW/END (auction.ak:108-240); tests should_accept_higher_bid/should_settle_auction"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-settle-won-valid",
+   "expect": "accept",
+   "why": "source accepts: won auction, late, item to winner, seller paid >= bid, extra seller sig harmless (auction.ak:216-238; cf should_settle_auction with no sigs)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 1 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #39393939393939393939393939393939393939393939393939393939], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]]]]))"
+  },
+  {
+   "name": "accept-settle-seller-unsigned",
+   "expect": "accept",
+   "why": "PROBE fail-closed: source ACCEPTS seller-unsigned won settlement (should_settle_auction extra_signatories=[]); artifact rejects (requires seller sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 1 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #39393939393939393939393939393939393939393939393939393939], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]]]]))"
+  },
+  {
+   "name": "reject-bid-unsigned-low",
+   "expect": "reject",
+   "why": "PROBE fail-open: artifact Bid arm bare-accepts; source rejects: no bidder sig (auction.ak:162), not higher (auction.ak:161), upper-bound fence (auction.ak:160)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]]]]))"
+  },
+  {
+   "name": "reject-withdraw-always",
+   "expect": "reject",
+   "why": "PROBE fail-open: artifact Withdraw arm bare-accepts; WITHDRAW will fail (auction.ak:179)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]]]]))"
+  },
+  {
+   "name": "reject-settle-early",
+   "expect": "reject",
+   "why": "source rejects: valid_after fence (auction.ak:210); artifact rejects: StartsAfter fails (lower 100 <= 500)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #39393939393939393939393939393939393939393939393939393939], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]]]]))"
+  },
+  {
+   "name": "reject-settle-underpaid",
+   "expect": "reject",
+   "why": "source rejects: seller payment < highest_bid (auction.ak:228); artifact rejects: ValuePaidToAtLeast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #39393939393939393939393939393939393939393939393939393939], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #73737373737373737373737373737373737373737373737373737373], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #73737373737373737373737373737373737373737373737373737373, B #39393939393939393939393939393939393939393939393939393939, I 6000000, I 500]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

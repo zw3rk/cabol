@@ -1,0 +1,21 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-056-cardano-swaps.prefail.log
+unit: CU-056-cardano-swaps  corpus-row: CC-0056
+oracle: {"blob_sha": "d2f0651341335b954928294310266e67806bd26f", "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9", "note": "spending swap_script over SpendWithMint/SpendWithStake/TakeAsset1/TakeAsset2 (two_way_swap.ak:18-198) + beacon_script faces (no minting/certifying/rewarding combinator, no entry); every arm needs staking-approval subject, mint/withdrawal views, output/value traversal, price arithmetic; PARTIAL subset: rejection only (fail-closed 0b); PRE-GAP form battery", "path": "aiken/validators/two_way_swap.ak", "repo": "fallen-icarus/cardano-swaps", "sha256": "f3e6965eb4817d44d2ba2055c4f5d5c4e7c5344f9fa22f5374b1edcbf553c9f8"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_127_17109
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-take-price-satisfying  expect=accept
+  why: source TakeAsset1 accepts a price-satisfying take settling both beacons to the same-address continuation with prev_input set (two_way_swap.ak:18-198; valid_swap in two_way_swap/utils.ak); this spend carries the swap datum on the take arm; the continuation-output, staking-approval and price-arithmetic legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-take-no-continuation  expect=reject
+  why: source TakeAsset1 rejects: no same-address continuation output carrying the beacons with prev_input set (two_way_swap/utils.ak valid_swap); artifact 0b rejects
+  default=reject o1=reject OK
+row reject-mint-no-staking-approval  expect=reject
+  why: source SpendWithMint rejects: spent output's staking credential does not approve (common/utils.ak:31-34); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-take-price-satisfying mismatch (default=reject o1=reject)

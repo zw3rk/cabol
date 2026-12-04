@@ -1,0 +1,20 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-05/CU-112-opshin-example-vesting.json
+unit: CU-112-opshin-example-vesting  corpus-row: CC-0112
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/vesting.py", "note": "spend valid iff beneficiary signed + whole validity range at/after deadline (vesting.py is_after/contains); PARTIAL subset: closed finite lower bounds (open bound at exactly deadline-1 is one tick permissive, disclosed)"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_213_23295
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-vested  expect=accept
+  why: source accepts: beneficiary signs and [2000,inf) is contained in make_from(1000); artifact guards pass
+  default=accept o1=accept OK
+row reject-early  expect=reject
+  why: source rejects: range [500,inf) not contained in make_from(1000); artifact rejects: from >= deadline fails
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: beneficiary signature missing; artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

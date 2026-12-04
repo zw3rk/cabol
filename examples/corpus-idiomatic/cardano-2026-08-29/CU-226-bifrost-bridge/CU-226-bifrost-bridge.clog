@@ -1,0 +1,310 @@
+% unit-id: CU-226-bifrost-bridge
+% corpus-row: CC-0226
+% source-repo: FluidTokens/ft-bifrost-bridge
+% source-commit: 3a6f29eb7c3458a73b67df632d263d2be902760e
+% source-path: onchain/validators/bitcoin/peg-in.ak
+% source-sha256: 68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6
+% license: unknown
+% purpose: minting/withdrawal/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0226-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Bifrost bridge peg-in validator (source peg-in.ak, hash-verified with
+% `shasum -a 256` this session): ONE Aiken multi-purpose validator,
+% peg_in_validator(oracle_policy_id, config_nft_policy_id) (source
+% :95-98), declaring three handlers plus else(_) { False } (:521-523):
+% mint (:99-212) mints a PegInRequest NFT bound to a block-confirmed
+% Bitcoin deposit; withdraw (:214-497) closes permanently dead requests
+% or completes them into the bridged token; spend (:499-519) forces every
+% spend of a PegInRequest UTxO through the withdrawal handler (the
+% withdraw-zero coupling). Documented trust assumptions (source :79-94):
+% the Config UTxO named by config_nft_policy_id / "BIFCFG" is the root of
+% trust for the bridged-token, CPI-trie and bridge-state policy ids,
+% which are read from Config at runtime ([PAR-1] — deliberately no
+% singleton-policy parameter); the singleton's spi_root is
+% quorum-attested at TM Confirm — this validator re-verifies the
+% membership proof, never the sweep itself.
+%
+% Mint handler (:99-212): the minted asset name must be the hash of the
+% redeemer's spent input reference (utils.hash_output_ref, :100;
+% utils.ak:12-14); exactly one positive token may be minted
+% (:105-116, :210); the Binocular oracle reference input carrying
+% ChainState.confirmed_blocks_root is located by oracle-policy quantity
+% (:118-125; types/general.ak:35-38); the PIR output must sit at the
+% script's own credential carrying that unique NFT and the redeemer's
+% expected inline datum (:127-130, :142-150); amount > 0 (:134-136);
+% the block header must be a member of the oracle's confirmed-blocks
+% trie (:152-159); the deposit tx must merkle-prove into the block
+% header (:160-169); the datum must bind the deposit's outpoint /
+% amount / depositor key into the raw tx (bitcoin.deposit_binding_ok,
+% :179-186; bitcoin.ak:285); and `created` is pinned to the finite
+% validity UPPER bound ([CLR-7], :194-197). Burn-only mints (no positive
+% token) pass without deposit checks (:110-115), resting on the
+% withdraw-side burn gates ([CPI-8]/[CLR-10]).
+%
+% Withdraw handler (:214-497): reads the Config datum positionally off
+% the NFT-authenticated reference input at the redeemer's index
+% (:219-231; utils.ak:29; constants.ak:17) and locates the PIR input by
+% payment credential (:232-235). Close (:237-337) is owner-authorized
+% via authorize_action(create_auth(...)) over the datum's owner_auth and
+% five transaction fields (:243-252; authorizer.ak:16,42) and proven by
+% two mutually exclusive MPF branches: NeverSwept — validity ENTIRELY
+% after created + peg_in_close_timeout_ms (2_592_000_000 ms = 30 days,
+% :34-36) and mpf.miss of peg_in_utxo_id in the singleton's spi_root
+% (:258-283) — or Duplicate — mpf.has of (peg_in_utxo_id -> the
+% sweeping TM's input-0 outpoint) in the NFT-authenticated CPI trie,
+% with NO timeout ([CLR-8], :284-310); plus the PIR NFT present on the
+% input and burnt (:313-324) and no bridged-token mint or burn
+% ([CLR-11], :328-329). CompletePegIn (:338-495) requires exactly one
+% PIR NFT under the script's own policy, burnt ([CPI-8], :362-367);
+% the singleton's spi_root membership of the deposit (read_bridge_state,
+% :50-77, applied :373-389; [CPI-9]/[CPI-10]/[LIB-1]/[LIB-2]);
+% depositor authorization by BIP-322 keypath signature over
+% sha2_256(mint_tag || peg_in_utxo_id || serialise_data(recipient)) with
+% mint_tag bytes "BFR-mint-v1" ([CPI-3], :29-32, :400-414); the fBTC
+% output paying recipient exactly peg_in_amount (:417-423); the CPI-trie
+% insert of (peg_in_utxo_id -> tm_input_0) with prior exclusion, value
+% preservation and address continuity (:427-475); and total fBTC minted
+% == peg_in_amount ([CPI-6], :478-482).
+%
+% purpose is minting+withdrawal+spending, in the source's handler
+% declaration order (mint :99, withdraw :214, spend :499); preserved,
+% never swapped. No purpose constructor is instantiated in this
+% artifact: the locked head schema attests only spending_script (sweep
+% over all 138 campaign .clog artifacts, comment lines stripped, this
+% session: 197/197 purpose-bearing code lines are spending_script;
+% minting_script(/rewarding_script( appear only inside comments — the
+% CU-084 "would-be minting_script/1" and CU-083 "would-be
+% withdraw_script/1" records), and with no clause there is no head,
+% hence no purpose-bearing construct at all (the CU-229 record).
+%
+% Locked-surface expressibility (CLG-15): every policy leg of all three
+% handlers is gapped. Sweep evidence (all 138 campaign .clog artifacts,
+% comment lines stripped, this session): the only relations attested in
+% code positions are tx_signer/2, tx_validity_start/2,
+% tx_redeemer_constr/1, tx_output/2 and tx_validity_strict_after/1; the
+% pre-lock views tx_validity_lower/1, tx_signatory/1,
+% tx_redeemer_message/1, tx_signed_by/1 (with tx_redeemer_sha256/1) are
+% attested only in comment records and in the FC00-FC07 pre-lock example
+% code, never in campaign code positions; zero hash/crypto/merkle
+% invocations (only module atoms containing "merkle"), zero mint /
+% reference-input / withdrawals / input-indexing relations, zero
+% arithmetic operators in code lines, and comparisons occur only over
+% ground relation outputs. Against that surface:
+% 1. Trie proofs: mpf.has / mpf.miss / mpf.insert / mpf.from_root
+%    (:154-159, :277-281, :304-309, :384-389, :458-463, :471-475) have
+%    no Horn spelling (the CU-229 whole-module record).
+% 2. Cryptography: crypto.sha2_256 (:404), bip322.verify_keypath
+%    (:410-414; bip322.ak:125), bip322.hex_lower (:408; bip322.ak:143)
+%    and utils.bitcoin_hash's double-SHA256 (:152, :160; utils.ak:107) —
+%    the sweep's zero-hash-tokens record; the only hash-flavored views
+%    anywhere are the pre-lock redeemer-preimage tx_redeemer_sha256/1
+%    and tx_signed_by/1, which read a redeemer preimage, never arbitrary
+%    bytes (the CU-229 sweep wording).
+% 3. Reference inputs: the oracle (:118-125), the bridge-state singleton
+%    (:269-274, :373-378), the Config (:219-223) and the CPI trie
+%    (:294-297) are located by index/quantity scans over
+%    self.reference_inputs — no attested reference-input relation (the
+%    CU-161 gap-4 sweep).
+% 4. Mint-field reads: tokens/dict.to_pairs and quantity_of over
+%    self.mint (:105-108, :313-324, :328-329, :362-367, :478-482) — no
+%    attested mint relation (the CU-084 record).
+% 5. Asset-level value accounting: quantity_of over input/output values
+%    (:142-146, :298-303, :419-423, :432-451) and the without_lovelace
+%    value-preservation equality (:465-467) — tx_output/2 reads a
+%    beneficiary's lovelace, not asset quantities, and is not a
+%    surrogate (the CU-083 no-surrogate rule).
+% 6. Transaction input/output discovery: find_input (:101-103),
+%    credential-filtered list.filter over inputs and outputs (:127-130,
+%    :232-235) and positional safe_list_at reads (:294-297, :417,
+%    :427-430, :441-444; utils.ak:16) — no Horn spelling (the CU-083
+%    gap-5 record).
+% 7. Arbitrary output datum equality: the minted PIR output's datum must
+%    equal the redeemer's expected_datum (:148-150) — the head exposes
+%    only the SPENT output's datum, and only under the spending purpose
+%    (CLG-04).
+% 8. The withdrawals scan (:510-518) — the spend handler's whole gate —
+%    has no attested relation (the CU-083 gap-3 record).
+% 9. Self-script-hash decode: Script(own_script_hash) from the own
+%    input's payment credential (:509) — no own-credential accessor
+%    exists (the CU-083 gap-4 record).
+% 10. Redeemer payloads: PegInMintRedeemer / PegInWithdrawRedeemer carry
+%     input_ref, the full PegInRequest (block header, two inclusion
+%     proofs, expected datum), recipient, signature, five indices, the
+%     TM outpoint and three MPF proofs (types/peg-in.ak:25-40, :46-117)
+%     — redeemer-pattern clause heads are unattested and
+%     tx_redeemer_constr/1 yields only the current script's own tag (the
+%     CU-161 gap-3 record).
+% 11. Validity UPPER bound: interval.Finite(upper) (:194-195) — only
+%     lower-bound views are attested (tx_validity_start/2 locked;
+%     tx_validity_lower/1 pre-lock), so the [CLR-7] created pin has no
+%     spelling.
+% 12. Time-fence helper (CLG-16): the Close NeverSwept gate
+%     interval.is_entirely_after (:262-265) would map to
+%     tx_validity_strict_after/1 (pending-route, pre-lock FC06
+%     dispatch.clog:24; it is an aiken/interval helper, not a
+%     vodka/opshin boundary helper, so no CLG-16 pin binds), but its
+%     operand datum.created + peg_in_close_timeout_ms is unreachable
+%     through gaps 6 and 10, so the mapping is recorded here and never
+%     instantiated.
+% 13. Owner authorization: authorize_action(create_auth(...)) (:243-252;
+%     authorizer.ak:16,42) spans inputs, reference inputs, withdrawals,
+%     extra_signatories and mint, dispatching on the datum's
+%     AuthorizationMethod (types/general.ak:6-12) — no Horn spelling;
+%     tx_signer/2 alone is not this combinator and was not substituted
+%     (the CU-083 no-surrogate rule).
+% 14. ByteArray/serialisation and address equality: bytearray.concat
+%     (:401-408), builtin.serialise_data (:403), builtin.un_i_data
+%     (:134-136), fbtc_output.address == recipient (:418) and the
+%     address == Script(policy) output filters (:129, :234) — no forms
+%     (the CU-229 sweep; no address relation).
+% Zero expressible conjuncts across all three handlers; nothing is
+% dropped silently (A2).
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all — export_validator
+% declares the entry, the withdrawal redeemer's tag ladder is kept, and
+% NO clause is given, so no admissible context matches (a solution
+% accepts, no solution rejects, LD-D1). A boundary shell — a
+% context-shape head alone, succeeding (the CU-083/CU-084 library
+% disposition) — is refused on the CU-161/CU-229 rationale: the source
+% is no parameterless library but a concrete bridge gate (deadlines,
+% exact amounts, hash bindings, trie proofs, BIP-322 authorization), and
+% a succeeding spending head would accept every well-formed spending
+% context while the source's spend handler accepts only
+% withdrawal-coupled transactions and its mint/withdraw handlers accept
+% only proven deposits and completions — precisely the unverified
+% mint-authority transitions the validator exists to veto. Rung (c)
+% documented fail-open is reserved for no-op-ish source accepts. The
+% source's own else(_) { False } (:521-523) already rejects every
+% unhandled purpose; ordinary clause failure preserves that direction
+% for every purpose here. No-export is permitted (CLG-17) but refused:
+% 138/138 campaign cardalog artifacts export an entry (sweep, this
+% session), and exporting renders the gate as a deployable fail-closed
+% endpoint (the CU-229 record).
+%
+% Net acceptance relation (CLG-17): strictly STRONGER than the source —
+% the artifact's acceptance set is empty; every context rejects,
+% including every context the source conditionally accepts (a mint whose
+% oracle proofs, deposit binding, created pin and NFT+datum output all
+% hold, :198-208; a Close whose authorization, MPF branch, burn and
+% no-fBTC checks all hold, :330-336; a CompletePegIn whose burn, sweep
+% proof, BIP-322 signature, recipient binding, CPI bookkeeping and exact
+% mint all hold, :483-494; a withdrawal-coupled spend, :510-518) — and
+% nothing is accepted where the source rejects. This artifact must not
+% be deployed in the source's place.
+%
+% Subject selection (CLG-18/CLG-09): the row's on-chain subject is the
+% whole three-handler validator; the locked skeleton carries one export
+% per module (the CU-083/CU-161 practice), and the single entry
+% peg_in_gate/1 stands for the whole gate family (entry selection is
+% independent of the atom, authority boundary gate). No leg is rendered
+% in code; every handler is disclosed above with its line spans — the
+% mint/withdraw halves additionally have no spellable purpose head (the
+% CU-084/CU-083 records), and the spend half's only leg is gap 8.
+%
+% Tag facts (CLG-08/CLG-17, the CU-161 reject-all shape): the withdrawal
+% redeemer dispatches ActionType (types/peg-in.ak:70-111: Close declared
+% first, CompletePegIn second) and Close dispatches ClosePegInProof
+% (types/peg-in.ak:46-68: NeverSwept first, Duplicate second); Aiken
+% assigns constructor tags in declaration order (the CU-089 precedent),
+% so Close = 0, CompletePegIn = 1, NeverSwept = 0, Duplicate = 1. The
+% four tag facts carry LD-D3 directives and record that dispatch
+% structure; NO clause selects any of them (the reject-all posture).
+% They are attributed to the withdrawal handler, whose purpose has no
+% spellable head: the spending-side redeemer is untyped Data ignored by
+% the source (:500-501), and PegInMintRedeemer (types/peg-in.ak:35-40)
+% is a single-constructor record with no dispatch (the CU-229 no-tag
+% note for records).
+%
+% Parameters (CLG-19.3): oracle_policy_id and config_nft_policy_id
+% (:95-98) are deployment-applied validator parameters with no locked
+% construct and, every consuming leg being a recorded gap, no call site
+% — none is relocated to a datum (this artifact consumes no datum
+% module) and no hex literal is fabricated (CLG-10, CLG-19.3; the
+% CU-083/CU-161 disposition). Protocol constants are recorded, not
+% instantiated (no expressible consumer): mint_tag bytes "BFR-mint-v1"
+% (:29-32), peg_in_close_timeout_ms = 2_592_000_000 (:34-36), the Config
+% NFT name "BIFCFG" (constants.ak:17), the completed-peg-ins root name
+% "CPI" (constants.ak:24), the bridge-state singleton NFT name "BSS"
+% (constants.ak:31) and the bridged-token name "fSAT" (constants.ak:35,
+% "one token is one satoshi").
+%
+% Skeleton notes (CLG-02): no datum module is imported because no clause
+% consumes a datum or redeemer schema (the CU-161/CU-084 precedent); no
+% traversal_bound is declared because no clause enumerates signatories —
+% unused bounds are located errors (LD-D2, CLG-13). The three-handler
+% Aiken validator maps onto the one ground context argument of
+% export_validator/1 (LD-D1); the arity collapse is nominal, not
+% semantic. The aiken and bifrost library imports are library plumbing
+% or gapped-policy carriers, not expressible policy, and are not
+% translated (the CU-089 note). The pinned source's Aiken test module
+% (:526-1333) is off-surface: no test surface exists on the locked
+% cardalog skeleton (the CU-229 record).
+%
+% Verification: source sha256 recomputed this session with `shasum -a
+% 256` and matches the pinned value above (the controller
+% pre-verified). Sibling files cited for facts only, read off the pinned
+% snapshot this session (the CU-055 sibling-citation practice):
+% lib/bifrost/types/peg-in.ak sha256
+% 0b920adecfcadd2e0b75a7318e52c4140d42ea0460369fe17290ab760b18beaa,
+% lib/bifrost/constants.ak sha256
+% d0f31ac5dca93c88f93033819540803130a279d08cb1438b8b964423e5f7a7f3,
+% lib/bifrost/utils.ak sha256
+% a370e2ee21f299bbb40ab7b7b8526c9eac8294e4aba98303b6542492067c7c54,
+% lib/bifrost/authorizer.ak sha256
+% 89212bed77428913bbb8784507a224364716a6bb885c592658349b62786cf542,
+% lib/bifrost/bip322.ak sha256
+% 9e44cbd810b4d1d82c4b66349b861eb047dc60acf47e68506164338253820ffa,
+% lib/bifrost/bitcoin.ak sha256
+% b0264573f24273923ee42f662de443738da98bc3e54e5105b8994a61bebe8ee6.
+% Sibling-language artifacts of this unit (pascard, karda, abas; same
+% directory, written this session) were observed to take fail-closed
+% postures with the purpose carried in their headers only; token and
+% posture reconciliation is controller business (the CU-229 disclosure
+% practice). License is recorded exactly as given by the campaign row
+% ("unknown") — never invented or upgraded. Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22; the controller verifies
+% the route; per the work order this lane ran no builds, parsers, or
+% compilers).
+
+:- module(cu226_bifrost_bridge, [peg_in_gate/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(peg_in_gate/1).
+
+% ActionType constructor tags follow declaration order
+% (lib/bifrost/types/peg-in.ak:70-111): Close = Constr 0, CompletePegIn
+% = Constr 1. ClosePegInProof (lib/bifrost/types/peg-in.ak:46-68):
+% NeverSwept = Constr 0, Duplicate = Constr 1. The tag facts are kept
+% per the CLG-17 reject-all posture; no clause selects any of them.
+:- predicate(close_action_tag/1).
+:- argument(close_action_tag/1, 1, integer, in).
+:- determinism(close_action_tag/1, semidet).
+:- predicate(complete_peg_in_action_tag/1).
+:- argument(complete_peg_in_action_tag/1, 1, integer, in).
+:- determinism(complete_peg_in_action_tag/1, semidet).
+:- predicate(never_swept_proof_tag/1).
+:- argument(never_swept_proof_tag/1, 1, integer, in).
+:- determinism(never_swept_proof_tag/1, semidet).
+:- predicate(duplicate_proof_tag/1).
+:- argument(duplicate_proof_tag/1, 1, integer, in).
+:- determinism(duplicate_proof_tag/1, semidet).
+
+close_action_tag(0).
+complete_peg_in_action_tag(1).
+never_swept_proof_tag(0).
+duplicate_proof_tag(1).
+
+% Reject-all posture (see header): peg_in_gate/1 is intentionally given
+% no clause - the exported entry has no solution in any context, and no
+% solution rejects (LD-D1). Nothing is invented to close the gapped legs
+% (CLG-15): the MPF membership/exclusion/insert proofs, the sha2_256 /
+% BIP-322 / double-SHA256 cryptography, the reference-input and
+% mint-field reads, the asset-level value accounting, the input/output
+% discovery and output-datum equality, the withdrawals coupling, the
+% validity upper bound, and the owner-authorization combinator are
+% recorded capability gaps, never silent drops (A2).

@@ -1,0 +1,1 @@
+{"complete_h1": false, "mode": "contracts", "registered_counts": {"adapters": 16, "classified_product_gaps": 0, "positives": 2, "registered_decisions": 2, "schema_negative_cases": 18, "semantic_negatives": 2, "transport_plans": 3}, "stage": 1, "success": true, "test_methods_run": 50}

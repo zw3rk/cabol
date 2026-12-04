@@ -1,0 +1,25 @@
+/ karda-unused-proposing-always — locked Karda fragment form.
+/ (Lane 90 r3 item 4 rewrite of `purpose: proposing` +
+/ `require_always_accept["unused"]`.)
+/
+/ Policy: no condition of its own. The Proposing narrow keeps the
+/ purpose gate (a non-Proposing ScriptInfo rejects); every Proposing
+/ context with a well-formed procedure cell is accepted unconditionally.
+/ The narrow validates the unread subject cells as on the older route
+/ (ruling 18 ledger-context class, dropped under
+/ --unchecked=ledger-context): the script node has exact arity 2; the
+/ index is an integer; the procedure is Constr tag 0 with exact arity 3
+/ (integer deposit, Constr exact-arity-1 credential with tag in {0,1}
+/ and a bytes key hash, Constr action with tag < 7); deeper action
+/ fields stay raw. Verdict twin (base residual vs locked rewrite,
+/ default and -O1): verdicts agree on every survey row; rejection kinds
+/ agree at -O1 and on every default row but the 12 envelope-kind rows,
+/ which are named at -O1 and fault at default (D2).
+imports:`PlutusV3;
+p:{[ctx]
+  c: Proposing $ ctx`scriptInfo;
+  require["always accept"; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

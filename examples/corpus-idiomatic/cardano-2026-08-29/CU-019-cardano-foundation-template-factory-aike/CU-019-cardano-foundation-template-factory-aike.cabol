@@ -1,0 +1,138 @@
+      * unit-id: CU-019-cardano-foundation-template-factory-aike
+      * corpus-row: CC-0019
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: factory/onchain/aiken/validators/factory.ak
+      * source-sha256: da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: pilot-cu-019-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-019-FACTORY.
+       AUTHOR. "PILOT-CU-0019-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken factory
+      * template (factory.ak, validator factory/spend). A stateful
+      * factory: the script UTxO holds a FACTORY_MARKER NFT and its
+      * datum lists the product policy ids the factory has authorised.
+      * CreateProduct is the only transition: the owner signs, the
+      * marker carries over to exactly one new UTxO at the same
+      * address, the product token is minted exactly once, and the
+      * continuing output's inline FactoryDatum grows by one entry
+      * (factory.ak 10-15, 34-62).
+      *
+      * Datum: the spent UTxO's Option<FactoryDatum> is accepted in
+      * any state (the source's _datum_opt parameter is unused, and
+      * the factory state is read from the CONTINUING output, not
+      * from the spent one; factory.ak 23, 54-55).
+      * Redeemer: CreateProduct = Constr 0 [product_policy_id,
+      * product_id]; every other shape fails the source's pattern
+      * match (factory.ak 17-19, 30).
+      *
+      * Capability gaps on the locked surface (per CBL-26), recorded
+      * not silenced. Lane 53 takes the fail-closed rung (CBL-28
+      * rung b) for the only transition: accepting on the
+      * redeemer-shape discipline alone would authorize unverified
+      * product authorization, so the CreateProduct arm rejects.
+      * Net acceptance relation (CBL-28, lane 53): strictly
+      * STRONGER than the source — the artifact accepts no spends,
+      * so every source-valid product authorization rejects:
+      *   - owner (VerificationKeyHash) and factory_marker_policy
+      *     (PolicyId) are validator parameters barred by FAM-2
+      *     (CBL-41 parameters carry Data config only, never
+      *     policy/key/script identity, which arrives only from
+      *     the script context) and appear nowhere in the
+      *     context, so key_signed(extra_signatories, owner)
+      *     (factory.ak 62) is not restated.
+      *   - has_nft_strict (factory.ak 37-42) and
+      *     only_minted_token (factory.ak 51-52) have attested
+      *     single-point constructs (value-of-nth-input-asset,
+      *     value-of-mint-asset + count-mint-assets) but the arm
+      *     is blocked elsewhere; outputs_at + outputs_with
+      *     selecting the single continuing output carrying the
+      *     marker (factory.ak 46-49) needs the barred marker
+      *     policy and is not restated.
+      *   - The continuing output's inline FactoryDatum reads have
+      *     attested constructs, and the list.has(products,
+      *     product_policy_id) update check (factory.ak 54-60)
+      *     has an attested membership spelling (NULL-LIST /
+      *     HEAD-LIST / TAIL-LIST plus data-equals walks, including
+      *     late hits — demonstrated by the lane 53 r3 focused
+      *     review's closed_docs probes); the Update arm stays
+      *     rung (b) on the FAM-2/CBL-41 validator-param
+      *     identity bar.
+      *   - find_input(inputs, oref) (factory.ak 32) is structural
+      *     here: the spending entry point is bound to the referenced
+      *     output by construction.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind targets (FC05 pattern); the checks that would
+      *    consume the bound fields are the recorded gaps above.
+       01 WS-BIND-CREATE.
+          05 PRODUCT-POLICY-ID    PIC X(28).
+          05 PRODUCT-ID           USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own-input value; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuing scan; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (exactness; gap)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe FactoryDatum (any state accepted); the source never
+      * reads the spent datum, so the payload stays opaque.
+             03 FACTORY-DATUM  USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       CREATE-PRODUCT.
+      *
+      *    CreateProduct is the only transition; any other redeemer
+      *    shape fails the source's pattern match and fails here.
+      *
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (PRODUCT-POLICY-ID, PRODUCT-ID)
+      *    CreateProduct (lane 53 fail-closed, CBL-28 rung b).
+      *    The owner signature, marker continuity on the spent
+      *    and continuing outputs, product-mint exactness, and
+      *    the datum's product-list update (factory.ak 32-61)
+      *    need input/output/mint/value introspection with no
+      *    attested locked construct (CBL-25). Accepting on the
+      *    redeemer shape alone would authorize unverified
+      *    product authorization, so the arm rejects.
+                       REJECT BECAUSE
+                           "CREATE-PRODUCT CHECKS CANNOT BE VERIFIED"
+               WHEN OTHER
+                   REJECT BECAUSE "UNRECOGNISED FACTORY REDEEMER"
+           END-EVALUATE.
+       END CONTRACT CU-019-FACTORY.

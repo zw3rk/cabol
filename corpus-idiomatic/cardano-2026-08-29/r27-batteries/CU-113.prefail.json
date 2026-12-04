@@ -1,0 +1,29 @@
+{
+ "unit": "CU-113-opshin-example-wrapped-token",
+ "corpus_row": "CC-0113",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard",
+ "artifact_sha256": "ae6bc41eac97c0948955673fda7316e573d3ad865222f5d0183bc1a220bad676",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/wrapped_token.py",
+  "note": "spending leg: (locked-unlocked)*factor==minted over own_addr values; bare-accept unit ignores all of it"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-mint-without-lock",
+   "expect": "reject",
+   "why": "source rejects: (0-0)*f=0 != minted 5 (wrong amount minted)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #50505050505050505050505050505050505050505050505050505050], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #774d494c4b, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #53535353535353535353535353535353535353535353535353535353], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-lock-wrong-datum",
+   "expect": "reject",
+   "why": "source rejects: locked output lacks SomeOutputDatum(b'') (assert in all_tokens_locked_at_contract_address)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #50505050505050505050505050505050505050505050505050505050], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #50505050505050505050505050505050505050505050505050505050], Constr 1 []], Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #4d494c4b, I 10)]), (B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #53535353535353535353535353535353535353535353535353535353], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open"
+}

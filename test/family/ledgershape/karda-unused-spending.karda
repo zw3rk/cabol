@@ -1,0 +1,4 @@
+imports:`PlutusV3`VestingDatumV1;
+logic:{[tx;datum] 1b };
+compiledValidator:PlutusV3.spendingValidator[VestingDatumV1.VestingDatum; logic];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

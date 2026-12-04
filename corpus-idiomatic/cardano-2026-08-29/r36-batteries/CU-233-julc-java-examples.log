@@ -1,0 +1,75 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-233-julc-java-examples.log
+unit: CU-233-julc-java-examples  corpus-row: CC-0233
+oracle: {"blob_sha": "15016ca7ec3a7db95c94478e01a8609336004860", "commit": "4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "julc-playground/src/main/resources/examples/VestingValidator.java", "repo": "bloxbean/julc", "sha256": "8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5", "source_lines": {"VestingValidator.java": 17}}
+claim: PARTIAL
+compile default exit=0
+  diag: 43 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 150 backend warnings [BE-UPLC-STRUCT-W]
+row beneficiary-signs  expect=accept artifact=accept
+  why: signedBy(txInfo, datum.beneficiary()) true; VestingValidator.java:13-15
+  arg-sha: e1cd0c222fea8f42b809b1b9bb78bb17a9151a6deb40d46edf5a75f5f7dad364
+  default=accept o1=accept OK
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row beneficiary-signs-after-deadline  expect=accept artifact=accept
+  why: no deadline leg (isPastDeadline VestingValidator.java:7-9 is dead); VestingValidator.java:15
+  arg-sha: 9d0002b1bea84f31aa81b523ba8ee85d8a935eda4b74203b8dbdd39ba88c31bc
+  default=accept o1=accept OK
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row stranger-signs  expect=reject artifact=reject
+  why: beneficiary absent from signatories; VestingValidator.java:15, ContextsLib.java:107-117
+  arg-sha: 907291efbd825f41d572505de67f394f19c2fa67f7bbf9f20bfd1997a7d7d27d
+  default=reject o1=reject OK
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row no-signers  expect=reject artifact=reject
+  why: empty signatories, found=false; ContextsLib.java:107-117; signedBy VestingValidator.java:13-15
+  arg-sha: 0d253701e73d29200354053775fc6982d98e679730dc81c01f30ce26cecad524
+  default=reject o1=reject OK
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row deadline-field-is-bytes  expect=accept artifact=reject
+  why: deadline is PlutusData (VestingValidator.java:5): the boundary check is tag 0 + arity 2 with no field constraint (StrictBoundaryGenerator.java:166); beneficiary signs; VestingValidator.java:15 Artifact rejects (POSIXTime role-typing); source-accept disclosed (fail-closed).
+  arg-sha: 2ab3ad09f1b0e3c592586d9f63bc85f8fcf7942a40d92e30cf551d0e5a075402
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((B_#6e6f742d612d74696d65))_failed:_expected_I_(integer),_got_major_type_2_(bytestring)
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row deadline-field-is-constr  expect=accept artifact=reject
+  why: deadline is PlutusData (VestingValidator.java:5), unread; beneficiary signs; VestingValidator.java:15 Artifact rejects (POSIXTime role-typing); source-accept disclosed (fail-closed).
+  arg-sha: d30f32058bc61f70a48c7b5c233c1e80741b3071b672c5efcd36d979c061b9f4
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((Constr_0_[]))_failed:_expected_I_(integer),_got_major_type_6_(tagged)
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row datum-tag-1  expect=reject artifact=reject
+  why: record root tag must be 0 (StrictBoundaryGenerator.java:93-99); record VestingValidator.java:5
+  arg-sha: 688153cc4c6984690c9c6312574f2459389c1bebb89ec3cadbfdc1f8d8c199fa
+  default=reject o1=reject OK
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; record boundary tag+arity per StrictBoundaryGenerator.java:93-99,166 (reviewer-provided); def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row datum-three-fields  expect=reject artifact=reject
+  why: record root exact arity (NullList of remaining fields, StrictBoundaryGenerator.java:94); record VestingValidator.java:5
+  arg-sha: c05040b50de8452bdb23d0a31f434adf45ff738e39f1af00a87840992dcda7ad
+  default=reject o1=reject OK
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; record boundary tag+arity per StrictBoundaryGenerator.java:93-99,166 (reviewer-provided); def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row no-datum  expect=reject artifact=reject
+  why: 3-param wrapper force-unwraps Optional: HeadList of Nothing's fields fails (ValidatorWrapper.java:126-128); datum entry VestingValidator.java:11
+  arg-sha: 34fb9ea5ac8f1d21aee7e8822494f7f6ecb12e0a0bae24b5a1887a67a8fd3897
+  default=reject o1=reject OK
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row beneficiary-field-is-int  expect=reject artifact=reject
+  why: UnBData on I fails at the signedBy coercion (LibraryMethodRegistry.java:170-175); signedBy VestingValidator.java:13-15
+  arg-sha: f4a901185e60509f32cfa57761be2fca1705c8dd5b82706c740c023a0b5901e8
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unBData((I_7))_failed:_expected_B_(bytestring),_got_major_type_0_(integer)
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; signedBy Data coercion per LibraryMethodRegistry.java:170-175, ContextsLib.java:107-117 (reviewer-provided); def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row minting-purpose  expect=reject artifact=reject
+  why: wrapper reads ScriptInfo field 1; Minting has one field -> HeadList [] fails (ValidatorWrapper.java:132-187); @SpendingValidator VestingValidator.java:3
+  arg-sha: a8f97c9b2bafeaa6bd931ef570d8995081d26d70984d2677fe09f73a148e4f90
+  default=reject o1=reject OK
+  encode: VestingDatum(PlutusData beneficiary, PlutusData deadline): record tag 0, exact arity 2, PlutusData fields, VestingValidator.java:5; def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+row deadline-field-is-list  expect=accept artifact=reject
+  why: deadline field that is a List: source accepts (PlutusData fields carry no guard, StrictBoundaryGenerator.java:166); artifact POSIXTime gate rejects — disclosed wrong-reject (fail-closed)
+  arg-sha: e01ac1bcefd359ef55fc83fe97d2ecac3c44990a5c5f2660efc30d1dfb99223f
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unIData((List_[I_1]))_failed:_expected_I_(integer),_got_major_type_4_(array)
+  encode: datum with List deadline (VestingValidator.java:5; StrictBoundaryGenerator.java:166-170); this row uses a List deadline; def: VestingDatum { beneficiary: PubKeyHash, deadline: Integer } (VestingValidator.java); datum Optional force-unwrapped (ValidatorWrapper.java:151-153); PlutusData fields carry no guard, checkConstructor record boundary (StrictBoundaryGenerator.java:166-170)
+rows_tested=12 accepts_matched=5 rejects_matched=7
+
+RESULT: CLAIM-VERIFIED

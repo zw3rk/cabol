@@ -1,0 +1,213 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. COMPLIANCE-REGISTRY.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * ERC-3643 / Tokeny-style on-chain compliance registry.
+      * Permissioned token issuance is gated by membership in a
+      * Merkle-rooted set of approved holders. The registry UTxO
+      * carries the current root; the redeemer carries a holder
+      * PKH and a Merkle proof of inclusion that the validator
+      * verifies in pure CABOL via SHA-256 + APPEND-BYTESTRING.
+      *
+      * Why Merkle instead of an N-UTxO whitelist? Real Tokeny
+      * deployments commonly support tens of thousands of
+      * holders. Storing one UTxO per holder doesn't scale —
+      * Cardano UTxO selection plus the per-UTxO min-ADA cost
+      * both push against it. Merkle proofs trade ~one log2(N)
+      * proof per transfer for O(1) on-chain state, which is
+      * exactly what an institutional tokeniser wants.
+      *
+      * Tree shape (this demo): fixed depth = 4, leaves =
+      * SHA-256(holder_pkh). For a production-scale deployment
+      * the depth would parameterise (e.g. 16 levels for 65 536
+      * holders); the validator template is structurally the
+      * same — just more PROOF-PATH-N entries in the redeemer.
+      *
+      * Two redeemer actions:
+      *
+      *   ATTEST-AND-MINT (0):
+      *     HOLDER-PKH signs the tx and supplies (SIBLING-0,
+      *     DIR-0) … (SIBLING-3, DIR-3). Validator computes
+      *
+      *        current_0 = SHA-256(HOLDER-PKH)
+      *        for k in 0..3:
+      *          current_{k+1} = SHA-256(
+      *            if DIR-k = 0: current_k || SIBLING-k
+      *            else:         SIBLING-k || current_k)
+      *
+      *     and requires current_4 == APPROVED-ROOT. If the proof
+      *     verifies, AMOUNT tokens of (TOKEN-POLICY, TOKEN-NAME)
+      *     must be minted in this tx. Continuing registry UTxO
+      *     has unchanged datum.
+      *
+      *   UPDATE-ROOT (1):
+      *     ISSUER signs. Continuing registry UTxO carries
+      *     NEW-ROOT as APPROVED-ROOT; every other datum field
+      *     unchanged. No mint allowed.
+      *
+      * The companion minting policy
+      * (`compliance_registry_mint.cabol`) gates positive mint
+      * on the registry UTxO being spent (so this validator runs
+      * and verifies the proof). Burn is unconditional, matching
+      * the USDC pattern.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT REGISTRY-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafe88888888".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-HASH.
+      *    Merkle-walk scratch: rolling current hash + per-level
+      *    concatenation buffer.
+          05 WS-CURRENT          PIC X(32) VALUE
+              x"0000000000000000000000000000000000000000000000000000000000000000".
+          05 WS-CONCAT           PIC X(64) VALUE
+              x"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000".
+       01 WS-NEW.
+          05 WS-NEW-ROOT         PIC X(32) VALUE
+              x"0000000000000000000000000000000000000000000000000000000000000000".
+          05 WS-EXPECTED-MINT    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 REGISTRY-DATUM.
+          05 ISSUER-PKH          PIC X(28).
+          05 APPROVED-ROOT       PIC X(32).
+          05 TOKEN-POLICY        PIC X(28).
+          05 TOKEN-NAME          PIC X(2).
+      *
+       01 REGISTRY-REDEEMER.
+          05 ACTION              PIC 9(1).
+             88 ACT-ATTEST-MINT  VALUE 0.
+             88 ACT-UPDATE-ROOT  VALUE 1.
+          05 HOLDER-PKH          PIC X(28).
+          05 SIBLING-0           PIC X(32).
+          05 DIR-0               PIC 9(1).
+          05 SIBLING-1           PIC X(32).
+          05 DIR-1               PIC 9(1).
+          05 SIBLING-2           PIC X(32).
+          05 DIR-2               PIC 9(1).
+          05 SIBLING-3           PIC X(32).
+          05 DIR-3               PIC 9(1).
+          05 AMOUNT              PIC S9(18) USAGE COMP-5.
+          05 NEW-ROOT            PIC X(32).
+      *
+       01 REGISTRY-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-REGISTRY.
+           EVALUATE TRUE
+              WHEN ACT-ATTEST-MINT
+                 PERFORM HANDLE-ATTEST-AND-MINT
+              WHEN ACT-UPDATE-ROOT
+                 PERFORM HANDLE-UPDATE-ROOT
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT GATE ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING REGISTRY-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing registry output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH REGISTRY-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM REGISTRY-DATUM
+              REPLACING APPROVED-ROOT BY WS-NEW-ROOT.
+      *
+      *    Mint delta in the tx must match the action's
+      *    expectation (AMOUNT on ATTEST-AND-MINT, 0 on
+      *    UPDATE-ROOT).
+           CALL "value-of-mint-asset"
+              USING TOKEN-POLICY TOKEN-NAME
+              RETURNING WS-ACTUAL-MINT.
+           IF WS-ACTUAL-MINT IS NOT EQUAL TO WS-EXPECTED-MINT
+              REJECT BECAUSE
+                 "mint delta does not match action's expectation"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ============ ATTEST-AND-MINT (Merkle walk) ===========
+       HANDLE-ATTEST-AND-MINT.
+           VALIDATE SIGNATURE OF HOLDER-PKH.
+           IF AMOUNT <= 0
+              REJECT BECAUSE "ATTEST-AND-MINT amount must be positive"
+           END-IF.
+      *
+      *    Leaf: SHA-256 of the holder's PKH.
+           MOVE FUNCTION SHA-256(HOLDER-PKH) TO WS-CURRENT.
+      *
+      *    Level 0 step.
+           IF DIR-0 = 0
+              MOVE FUNCTION APPEND-BYTESTRING(WS-CURRENT, SIBLING-0)
+                 TO WS-CONCAT
+           ELSE
+              MOVE FUNCTION APPEND-BYTESTRING(SIBLING-0, WS-CURRENT)
+                 TO WS-CONCAT
+           END-IF.
+           MOVE FUNCTION SHA-256(WS-CONCAT) TO WS-CURRENT.
+      *
+      *    Level 1 step.
+           IF DIR-1 = 0
+              MOVE FUNCTION APPEND-BYTESTRING(WS-CURRENT, SIBLING-1)
+                 TO WS-CONCAT
+           ELSE
+              MOVE FUNCTION APPEND-BYTESTRING(SIBLING-1, WS-CURRENT)
+                 TO WS-CONCAT
+           END-IF.
+           MOVE FUNCTION SHA-256(WS-CONCAT) TO WS-CURRENT.
+      *
+      *    Level 2 step.
+           IF DIR-2 = 0
+              MOVE FUNCTION APPEND-BYTESTRING(WS-CURRENT, SIBLING-2)
+                 TO WS-CONCAT
+           ELSE
+              MOVE FUNCTION APPEND-BYTESTRING(SIBLING-2, WS-CURRENT)
+                 TO WS-CONCAT
+           END-IF.
+           MOVE FUNCTION SHA-256(WS-CONCAT) TO WS-CURRENT.
+      *
+      *    Level 3 step.
+           IF DIR-3 = 0
+              MOVE FUNCTION APPEND-BYTESTRING(WS-CURRENT, SIBLING-3)
+                 TO WS-CONCAT
+           ELSE
+              MOVE FUNCTION APPEND-BYTESTRING(SIBLING-3, WS-CURRENT)
+                 TO WS-CONCAT
+           END-IF.
+           MOVE FUNCTION SHA-256(WS-CONCAT) TO WS-CURRENT.
+      *
+      *    Verified iff computed root matches the registered root.
+           IF WS-CURRENT IS NOT EQUAL TO APPROVED-ROOT
+              REJECT BECAUSE
+                 "Merkle proof does not verify against root"
+           END-IF.
+      *
+      *    Datum carries through unchanged on a mint cycle.
+           MOVE APPROVED-ROOT TO WS-NEW-ROOT.
+           MOVE AMOUNT        TO WS-EXPECTED-MINT.
+      *
+      *    ================== UPDATE-ROOT ==================
+       HANDLE-UPDATE-ROOT.
+           VALIDATE SIGNATURE OF ISSUER-PKH.
+           MOVE NEW-ROOT TO WS-NEW-ROOT.
+           MOVE 0        TO WS-EXPECTED-MINT.
+      *
+       END CONTRACT COMPLIANCE-REGISTRY.

@@ -1,0 +1,5 @@
+# purpose after params (headers any order); minting stamp only
+program PurposeMintingParamsFirst
+params ctx
+purpose minting
+accept

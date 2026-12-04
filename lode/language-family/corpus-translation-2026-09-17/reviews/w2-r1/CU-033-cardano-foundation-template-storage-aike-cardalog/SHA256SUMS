@@ -1,0 +1,24 @@
+# SHA256SUMS — W2 round-1 senior review: CU-033-cardano-foundation-template-storage-aike x cardalog
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max
+# identity date 2026-09-22 (per dispatch); review session executed 2026-09-26
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+# repo HEAD at review time: 908fdbacc72c54f25a4438a6d71754546eabaf98  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (record as accepted-pending-route; a6_confirmed=true) — REVIEW.md §9
+# All hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+f8ed9d498a4457447e2de00fb4c639c28f2ab084837592ff25c11258b4f61fbc  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-033-cardano-foundation-template-storage-aike-cardalog/REVIEW.md
+# artifact under review (matches ask)
+c1a10f392d5148eaea9a46950dcd2b8de00e8746eab2fdbccce8d58a52b826a6  examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.clog
+# unit companions as reviewed (controller-assembled claims; audited, not credited as proof)
+23bef025edfda55a138c929ca5b8f03247d114fef9fe0ff94b9c9e248db034e6  examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/SOURCE.md
+3c106af349087df1f09b86a6c88d2c5a1e719c5f6eeb431f3ff5075cf88d0440  examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/LIMITATIONS.md
+3e4cf733c41dbb38b9fe924cf68386971e6f7b8156555e31a0171cffb63f0f1a  examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/VERIFICATION.md
+# corpus source of record (matches pinned sha256; read-only, never executed)
+b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/storage/onchain/aiken/validators/storage.ak
+# style authorities consulted
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+# cited precedent (W1-accepted zero-clause-entry sibling)
+3152fcaf98b57c87115219a7379c4def665684474c6f07a35870e36c117c1f03  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.clog

@@ -1,0 +1,60 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-058.json
+unit: CU-058-adasouls-cardano-evm-bridge  corpus-row: CC-0058
+oracle: {"repo": "AdaSouls/cardano-evm-bridge", "commit": "ade81ee7a9215f7aa09b32a56c8e934ff16eed98", "path": "validators/bridge.ak", "note": "r32 FAITHFUL rewrite in the ORIGINAL wire shape: datum BridgeDatum { owner } = Constr 0 [B owner]; redeemer SpendRedeemer { provided_owner_hash } = Constr 0 [B]; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "866dd6153829c1b608ca96b30268579107555d754fcca2f6563b2362fdea0d80"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: AdasoulsCardanoEvmBridge
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-058-adasouls-cardano-evm-bridge/CU-058-adasouls-cardano-evm-bridge.pascard
+params: none (no script parameters beyond ctx)
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x21, pre-opt x6); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x176 (post-opt x86, pre-opt x90); rerun with --verbose for the full list
+params: none (no script parameters beyond ctx)
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x21, pre-opt x6); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 4 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x176 (post-opt x86, pre-opt x90); rerun with --verbose for the full list
+row acc-owner-signed-matching                expect=accept default=accept o1=accept OK
+  why: original=accept (provided==owner && list.has(extra_signatories, owner) (bridge.ak:20,28-30)); artifact=accept
+row acc-owner-among-signers                  expect=accept default=accept o1=accept OK
+  why: original=accept (list.has VK membership (bridge.ak:29)); artifact=accept
+row rej-cosigned-mismatch                    expect=reject default=reject o1=reject OK
+  why: original=reject (provided_owner_hash X != owner O (bridge.ak:20) even though both sign); artifact=reject
+row rej-unsigned                             expect=reject default=reject o1=reject OK
+  why: original=reject (owner signature missing (bridge.ak:17,20)); artifact=reject
+row rej-wrong-signer                         expect=reject default=reject o1=reject OK
+  why: original=reject (signer X is not owner (bridge.ak:17)); artifact=reject
+row rej-attacker-redeemer-and-signer         expect=reject default=reject o1=reject OK
+  why: original=reject (redeemer X + signer X, datum owner O (bridge.ak:20)); artifact=reject
+row rej-no-datum                             expect=reject default=reject o1=reject OK
+  why: original=reject (expect Some(BridgeDatum) fails on None (bridge.ak:13)); artifact=reject
+row rej-datum-int-field                      expect=reject default=reject o1=reject OK
+  why: original=reject (BridgeDatum decode needs ByteArray owner (types.ak:4)); artifact=reject
+row rej-mint-purpose-twin                    expect=reject default=reject o1=reject OK
+  why: original=reject (else(_) { fail } (bridge.ak:23-25)); artifact=reject
+row rej-redeemer-tag1                        expect=reject default=reject o1=reject OK
+  why: original=reject (SpendRedeemer is single-constructor (types.ak:8-10); aiken typed-argument decode checks constr index 0); artifact=reject
+row rej-redeemer-int-field                   expect=reject default=reject o1=reject OK
+  why: original=reject (provided_owner_hash must decode as ByteArray (types.ak:9)); artifact=reject
+
+rows_tested=11 accepts_matched=2 rejects_matched=9
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -1,0 +1,146 @@
+% unit-id: CU-116-muesliswap-on-chain-token-verification
+% corpus-row: CC-0116
+% source-repo: MuesliSwapTeam/onchain-token-verification
+% source-commit: 2714c9955eff7b6f08110949bbdf08b142bffeb7
+% source-path: onchain_token_verification/contracts/token_trust.py
+% source-sha256: cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf
+% license: unknown
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0116-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% CU-116 - MuesliSwap on-chain token verification (source token_trust.py):
+% one DUAL-PURPOSE validator guarding a "trusted"-token trust registry.
+% Datum: Registration(subject: Token, signer: PubKeyHash,
+% metadata: Union[CIP68Datum, Nothing]) (source lines 5-9; the metadata
+% field, typed via the cip68 import, is never read by the validator
+% body). Token constant TOKENNAME = b"trusted" (source line 12). The
+% helper calls own_address, resolve_spent_utxo and
+% policy_id_from_address live in onchain_token_verification/contracts/
+% util.py, OUTSIDE the pinned source path; they are recorded here at
+% face value from their use sites and are never re-implemented (the
+% CU-051 helper-module disclosure convention).
+%
+% Purpose dispatch (source lines 16-27): under Minting, own_addr =
+% own_address(purpose.policy_id) and pid = purpose.policy_id (lines
+% 18-19); under Spending, the designated datum signer must be a
+% transaction signatory (lines 21-23, "Designated signer is not present
+% in signatories"), own_addr is the spent utxo's address
+% (resolve_spent_utxo, line 24) and pid = policy_id_from_address(own_addr)
+% (line 25); any other purpose hits assert False, "Wrong purpose" (lines
+% 26-27).
+%
+% Outputs loop (source lines 28-48), run under BOTH purposes: every
+% output whose value holds a positive (pid, "trusted") quantity must go
+% to own_addr (lines 32-33, "Sending tokens to wrong address") - the
+% source's own comment (lines 29-31) explains that minted and existing
+% tokens are sent to the correct contract, and since the contract re-runs
+% this check when spending, tokens not sent to the contract must be
+% burned; every output AT own_addr must carry a datum - inline
+% (SomeOutputDatum, lines 42-43) or resolved by hash from
+% ctx.tx_info.data (lines 37-41, a missing hash resolving to Nothing) -
+% else the output fails ("Outputs to contract address need a datum",
+% lines 44-45), and that datum's signer must be a transaction signatory
+% OR a policy id minting in this transaction (lines 46-48, "Designated
+% signer is not present in signatories or minting scripts").
+%
+% purpose is minting+spending (the CU-084/CU-050/CU-113 header
+% convention) and is preserved: both endpoints are recorded here, and
+% neither is swapped.
+%
+% Locked-surface expressibility (CLG-15). Expressible: the spending
+% endpoint's designated-signer assert (source lines 21-23) - exactly the
+% locked fixture's tx_signer/2 idiom over the signatory collection
+% (family_vesting_claim.clog:18), with the Registration datum exposed in
+% the clause head. Gapped: 1. the minting endpoint's boundary - no
+% minting-purpose head constructor is attested (a would-be
+% minting_script/1; the CU-201/CU-084/CU-113 recorded disposition), so
+% own_address(purpose.policy_id) is unreachable; 2. the spending
+% endpoint's own_addr/pid derivation - resolve_spent_utxo walks the tx
+% inputs (no attested relation reads inputs at all; the CU-113/CU-026
+% census) and policy_id_from_address derives a script hash from an
+% address (addresses/credentials have no attested relations; the
+% CU-018/CU-050 sweeps); 3. the outputs loop - per-output ADDRESS
+% filtering, the (policy_id, token_name) TOKEN QUANTITY of the output
+% value, output-datum presence/hash resolution and the ctx.tx_info.data
+% lookup have no attested relation (the pre-lock tx_output/2 yields only
+% a payment-key-hash payee and a lovelace integer - FC05 dispatch.clog:22
+% idiom - so a script-address payee, a native-token quantity and output
+% datums are all outside its shape; the CU-113/CU-051 recorded sweeps);
+% 4. the final assert's mint membership (out_datum.signer in
+% ctx.tx_info.mint.keys(), source lines 46-48) - the tx mint field is
+% unexposed (the CU-084/CU-050 recorded disposition) - and its
+% disjunction has no locked spelling (CLG-08 excludes `;`, and two
+% alternative clauses cannot split a disjunct inside a quantified loop
+% that is itself gapped).
+%
+% Posture (CLG-17 ladder). Spending endpoint: rung (a), the default -
+% the expressible subset is translated faithfully as the guarded clause
+% below (designated-signer authorization; the CU-017 kept-leg
+% precedent). Minting endpoint: rung (b) fail-closed - the boundary
+% itself is inexpressible and no minting-shaped clause exists, so every
+% minting context fails the head match (ordinary clause failure is the
+% rejection path, CLG-03/LD-D1); a spending-shell clause for it is
+% refused because it would swap the purpose (forbidden, CU-201/CU-113).
+%
+% Net acceptance relation against the source (CLG-17): neither weaker
+% nor stronger - the minting endpoint rejects here where the source
+% conditionally accepts a conforming mint, while designated-signer
+% spends that violate the inexpressible outputs checks (trusted-token
+% destination, output-datum presence and signer-or-mint authorization)
+% are accepted here where the source rejects them. Every accepted
+% context does carry the designated signer among the transaction
+% signatories, the one conjunct this surface can check.
+%
+% Constants and parameters (CLG-19.3): TOKENNAME b"trusted" has its only
+% uses inside the gapped outputs loop, so it has no cardalog call site -
+% recorded here, with no byte literal fabricated (CLG-10). The validator
+% takes no compile-time parameters (the policy id is derived from the
+% purpose or the spent address at runtime), so there is nothing to
+% relocate to a datum or deployment fact.
+%
+% Skeleton notes (CLG-02): the datum module registration_datum_v1
+% carries the source Registration dataclass as registration_datum/3
+% (subject: the source Token policy-id/name pair; signer: PubKeyHash;
+% metadata: the source Union[CIP68Datum, Nothing] carried opaquely - it
+% is never read by the validator body and no union schema form exists on
+% the locked surface, dossier 09 section 6 being draft); datum schemas
+% come only from imported modules (CLG-15), so the module is a
+% locked-surface import and A6 accepted-pending-route applies. The
+% traversal_bound is declared because the clause enumerates signatories
+% (fixture:7, CLG-13); no LD-D3 directives are needed - the body's only
+% relation is the imported tx_signer/2, whose checked contract the
+% schema module carries (CLG-06, LD-D3). The source states no
+% validity-interval constraint; none is added. Locked-form artifact:
+% accepted-pending-route per A6 (the locked fixture itself fails today's
+% check route; HARNESS.md baseline 2026-09-22); per the work order this
+% lane ran no builds, parsers, or compilers - the controller verifies.
+
+:- module(cu116_muesliswap_on_chain_token_verification, [token_trust/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(registration_datum_v1).
+
+:- plutus(v3).
+:- export_validator(token_trust/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the spending endpoint's complete outer V3 path (the
+% locked fixture:10-17 pattern): the spent output reference and the
+% source's ignored NoRedeemer (_r) are named schema-checked ignores
+% (CLG-05), and the Registration datum fields bind in the head (CLG-04)
+% - _Subject and _Metadata are never read (the source body reads only
+% datum.signer), Signer is the designated signer of source lines 21-23.
+% A non-Spending purpose fails the head match, ordinary clause failure
+% being the rejection path (CLG-03, LD-D1); the minting endpoint
+% therefore has no accepting clause here (see header).
+token_trust(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(registration_datum(_Subject, Signer, _Metadata)))
+    )
+) :-
+    tx_signer(TxInfo, Signer).

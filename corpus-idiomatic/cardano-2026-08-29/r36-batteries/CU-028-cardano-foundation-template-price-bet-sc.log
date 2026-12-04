@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-028-cardano-foundation-template-price-bet-sc.log
+unit: CU-028-cardano-foundation-template-price-bet-sc  corpus-row: CC-0028
+oracle: {"blob_sha": "fd50ae26d565171ae56af23bfd56fb81b8effea0", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the gapped policy (Join/Win/Timeout dispatch, PricebetValidator.scala:39-42); pre-gap bytes saved as CU-028-cardano-foundation-template-price-bet-sc.prefail.karda", "path": "pricebet/fullstack/scalus/PricebetValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 193, column 5-line 193, column 32: unknown function `PricebetJoinLocksDoubledPot`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 193, column 5-line 193, column 32: unknown function `PricebetJoinLocksDoubledPot`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

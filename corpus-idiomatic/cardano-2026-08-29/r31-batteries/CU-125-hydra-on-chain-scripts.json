@@ -1,0 +1,16 @@
+{
+ "unit": "CU-125-hydra-on-chain-scripts",
+ "corpus_row": "CC-0125",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.karda",
+ "oracle": {
+  "repo": "cardano-scaling/hydra",
+  "commit": "59737ae56946d1acb57e3c1aa536e1ff3395285d",
+  "path": "hydra-plutus/validators/deposit.ak",
+  "note": "spending datum module DepositDatumV1 not declared anywhere (standing refusal, no overlay change)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2810.*unknown datum module .DepositDatumV1",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal; no artifact ships at check/compile default/-O1"
+}

@@ -1,0 +1,151 @@
+' unit-id: CU-024-cardano-foundation-template-lottery-scal
+' corpus-row: CC-0024
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: lottery/fullstack/scalus/LotteryValidator.scala
+' source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-024-adabasic
+' reviewer: queued
+
+' Commit-reveal two-player lottery (Cardano Foundation Scalus
+' template). The datum State (LotteryValidator.scala:15-21)
+' carries playerOneSecret and playerTwoSecret (sha2_256 digests
+' of the players hidden preimages), revealDeadline PosixTime,
+' and a lotteryState enum Empty | PlayerOneRevealed(length,
+' pubKeyHash) | PlayerTwoRevealed(length, pubKeyHash) (:23-26).
+' The redeemer Action (:29-33) carries RevealPlayerOne(
+' preimage), RevealPlayerTwo(preimage), Lose(preimage,
+' winnerOutputIdx), and Timeout(preimage). Lifecycle: a
+' multisig open commits both bets with lotteryState Empty;
+' either player then reveals first (:84-176), storing the
+' revealed length and the revealer pkh in one continuation
+' output with an inline datum; after that any action ends the
+' lottery (:186-294). The second reveal claims victory when
+' the summed preimage lengths are even (:200-201, :256-257)
+' and must land entirely before the deadline (:196-199,
+' :252-255); Lose concedes the pot to the revealed opponent
+' through an indexed output (:203-219, :259-274); Timeout
+' after the deadline pays the revealer (:221-237, :276-293).
+' The spend entry sizes the pot from its own input lovelace
+' (:76-77) and takes no validator parameters, so no parameter
+' relocation arises (ABA-24(3)).
+'
+' Fail-closed posture (ABA-22(b)). Every leg is built on
+' constructs this surface cannot spell. The commit-reveal
+' core, sha2_256(preimage) compared against the committed
+' secret (:88, :132, :192, :206, :224, :247, :262, :279), has
+' no crypto predicate and no bytestring equality (ABA-20);
+' the redeemer payload fields (preimage, winnerOutputIdx) are
+' unreadable beyond bare SELECT CASE constructor selection
+' (ABA-20, LD-A4); the datum lotteryState enum cannot be
+' decoded, so the Empty-vs-revealed gating that selects each
+' leg policy (:84, :186, :241) has no spelling; and every (probe ABA-08-ctx-outputs.abas)
+' continuation or payout check leans on output inspection the
+' context does not expose (continuation outputs and their
+' inline datum :91-103, :136-147; the indexed winner output
+' and its credential :210-215, :265-270; the paysAtLeast scan
+' :299-305) plus integer arithmetic (preimage lengths and the
+' mod-2 parity pick :108, :200-201, :256-257; lovelace
+' comparisons :217-219, :271-273). The Timeout deadline fence
+' is the one expressible conjunct: source isEntirelyAfter is
+' strict, so it would spell Ctx.ValidityStart >
+' GameState.RevealDeadline (ABA-21; pinned copy scalus3/scalus
+' ea3f939bdc3b, v1 Contexts.scala:253-259, verified this
+' lane). But the preimage hash is that leg only player
+' authentication (no signer is required, :231-233) and
+' paysAtLeast is its only pot pinning, so the deadline subset
+' alone would let any third party drain the pot after the
+' deadline, in every datum state including Empty, where the
+' source fails Timeout outright (:174-175). Accepting it
+' would authorize unverified state transitions, so all four
+' legs fail closed with one REJECT message per leg.
+'
+' Net acceptance relation: every leg fails closed, so this
+' artifact accepts strictly fewer spends than the source (it
+' accepts none). The source own decode failures map onto this
+' ladder: redeemer.to[Action] (:79) rejects other redeemer
+' data at CASE ELSE, and datum.getOrFail ("Datum not found",
+' :80) is the typed DIM below, which rejects a missing or
+' malformed datum before any policy statement runs. The
+' surface SPENDING CONTEXT binds the spent input the source
+' resolves via findOwnInputOrFail (:76); the isEntirelyBefore
+' upper-bound tests (:197, :253) spell as ValidityEnd fences (probe ABA-21-validity-end-fence.abas); the Reveal legs fail on preimage and payout co-legs (the lower-bound-only note spanning this
+' surface at all (only the ValidityStart lower bound is
+' exposed).
+'
+' Schema note: USES StateV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema
+' products resolve at this base). It names the source own
+' datum type State (:15-21); the Scalus datum shape is
+' PlayerOneSecret ByteString, PlayerTwoSecret ByteString,
+' RevealDeadline PosixTime, and the LotteryState enum,
+' deliberately distinct from sibling CU-023 LotteryDatumV1
+' (the aiken lottery shape).
+
+CONTRACT FamilyLottery
+TARGET PlutusV3
+USES StateV1
+
+VALIDATOR Lottery
+    SPENDING CONTEXT Ctx
+    ' Decode the spent lottery datum once; a missing or
+    ' malformed datum rejects here, as the source
+    ' datum.getOrFail(...).to[State] does (:80). The
+    ' lotteryState enum field is not decodable on this
+    ' surface, so the state gating each leg needs cannot be
+    ' spelled.
+    DIM GameState AS State = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE RevealPlayerOne
+            ' Player one reveals: first reveal from Empty
+            ' (:86-128), the already-revealed fail (:188-189),
+            ' or the winning second reveal from
+            ' PlayerTwoRevealed (:245-257). The leg core is
+            ' the preimage hashing to the committed secret;
+            ' the first reveal additionally stores the length
+            ' and signer pkh in a continuation output inline
+            ' datum (:91-128) and the second reveal adds the
+            ' upper-bound fence and parity pick (:246-257).
+' All unverifiable together; accepting would record an
+            ' unproven reveal.
+            REJECT "reveal player one cannot be verified"
+        CASE RevealPlayerTwo
+            ' Mirror of the above for player two: first
+            ' reveal from Empty (:130-172), the
+            ' already-revealed fail (:243-244), or the winning
+            ' second reveal from PlayerOneRevealed
+' (:190-201). Same commitment core, missing its preimage operands (redeemer record access unattested, probe ABA-08-redeemer-key-view.abas);
+            ' fails closed.
+            REJECT "reveal player two cannot be verified"
+        CASE Lose
+            ' The revealed opponent concedes, giving the pot
+            ' to the other player: the preimage must hash to
+            ' their secret and the indexed winner output must
+            ' be a pubkey output of that player holding at
+            ' least the pot (:203-219, :259-274). The hash
+            ' proof, the index, and the output inspection are
+            ' all inexpressible; the concession alone would (probe ABA-08-ctx-outputs.abas)
+            ' let anyone redirect the pot, so it fails closed.
+            REJECT "lose cannot be verified"
+        CASE Timeout
+            ' Claim after the deadline when the opponent never
+            ' revealed: the preimage hash substitutes for a
+            ' signature (:223-225, :278-280), the fence is
+            ' strict-after the deadline (:227-230, :283-286),
+            ' and paysAtLeast pins the pot to the revealer
+            ' (:234-237, :290-293, helper :299-305). Only the
+            ' fence is expressible and it is not self-standing
+            ' (see header); fails closed.
+            REJECT "timeout cannot be verified"
+        CASE ELSE
+            ' The source redeemer.to[Action] decode fails on
+            ' any other redeemer data (:79).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

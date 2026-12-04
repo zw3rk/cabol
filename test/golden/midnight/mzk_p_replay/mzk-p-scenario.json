@@ -1,0 +1,94 @@
+{
+  "format": "cabol-generated-invalid-profile-replay",
+  "version": 1,
+  "requiresRandomGenerator": false,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "backendMode": "official-direct-zkir",
+  "family": "scenario",
+  "payloadKind": "scenario",
+  "replayKind": "input-adapter",
+  "expectedFailure": {
+    "failureId": "mzk-p:failure:MIDNIGHT-SIZE-001",
+    "phase": "input-adapter",
+    "code": "MIDNIGHT-SIZE-001",
+    "sourceConstruct": "entryArguments.account_key",
+    "privateDataMustBeRedacted": false
+  },
+  "diagnosticRoundtrip": {
+    "schema": "stable-machine-diagnostic-v1",
+    "status": "captured",
+    "assertionSurface": "phase-code-location",
+    "humanMessageAsserted": false,
+    "observedDiagnosticCount": 1
+  },
+  "redaction": {
+    "privateDataMustBeRedacted": true,
+    "privatePayloadsRedacted": true
+  },
+  "boundaryPayloads": [
+    {
+      "inputId": "mzk-p:input:account-key",
+      "compactName": "account_key",
+      "declarationId": "mzk-p:decl:account-key",
+      "kind": "bytesHex",
+      "bytesHex": "00000000",
+      "byteLength": 4
+    }
+  ],
+  "machineDiagnostics": [
+    {
+      "phase": "input-adapter",
+      "layer": "input-adapter",
+      "code": "MIDNIGHT-SIZE-001",
+      "locationKind": "abi-boundary",
+      "location": {
+        "kind": "abi-boundary",
+        "scenarioId": "mzk-p:scenario:short-key",
+        "adapterKind": "entry-arguments",
+        "abiFixture": "ledger-map-lookup",
+        "entryName": "lookup_balance",
+        "callbackName": null,
+        "inputCompactNames": [ "account_key" ]
+      },
+      "sourceConstruct": "entryArguments.account_key",
+      "sourceConstructPresent": false
+    }
+  ],
+  "payload": {
+    "scenarioId": "mzk-p:scenario:short-key",
+    "scenarioName": "mzk-p-short-key",
+    "entryPoint": "LOOKUP-BALANCE",
+    "adapter": {
+      "abiFixture": "ledger-map-lookup",
+      "adapterKind": "entry-arguments",
+      "entryName": "lookup_balance",
+      "callbackName": null
+    },
+    "inputs": [
+      {
+        "compactName": "account_key",
+        "value": {
+          "kind": "bytesHex",
+          "bytesHex": "00000000",
+          "byteLength": 4
+        }
+      }
+    ]
+  },
+  "artifactDigests": {
+    "replayPayload": {
+      "name": "replay-payload",
+      "byteLength": 336,
+      "nonEmpty": true,
+      "contentDigest": "b7b2b69c5ba36eca847fc5b496a762df005c9890cdbd5aa235ef218f2ca34877",
+      "digestAlgorithm": "sha256"
+    },
+    "scenarioPayload": {
+      "name": "scenario",
+      "byteLength": 336,
+      "nonEmpty": true,
+      "contentDigest": "b7b2b69c5ba36eca847fc5b496a762df005c9890cdbd5aa235ef218f2ca34877",
+      "digestAlgorithm": "sha256"
+    }
+  }
+}

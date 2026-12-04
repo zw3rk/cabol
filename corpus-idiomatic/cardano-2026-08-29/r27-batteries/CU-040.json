@@ -1,0 +1,16 @@
+{
+ "unit": "CU-040-cardano-foundation-template-vault-scalus",
+ "corpus_row": "CC-040",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "vault/fullstack/VaultValidator.scala",
+  "note": "spend entry over Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel; source Deposit needs ADA-only conservation plus datum equalities (VaultValidator.scala deposit); fail-open proven by CU-040.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'SpendsLovelaceAtLeast'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "Deposit arm bare-accepts: unstructured spends accepted where the source demands ADA-only conservation plus datum equalities (value inspection and state-machine legs inexpressible); located refusal, no artifact ships"
+}

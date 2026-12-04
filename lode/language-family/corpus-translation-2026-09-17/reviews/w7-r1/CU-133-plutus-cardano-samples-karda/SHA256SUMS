@@ -1,0 +1,10 @@
+# Hashes of every file materially reviewed in this dossier.
+# Repo files are relative to /Users/angerman/Projects/zw3rk/cabol (campaign base
+# commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f); the corpus source is given
+# absolute (READ-ONLY corpus root outside the repo).
+c3c325611ccfdfacab87196de197141301ecab917a1f1a692b0db2d749baf19e  examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/CU-133-plutus-cardano-samples.karda
+380fdcc77821c5065b519e8daec75cdc16a42e9182e4500a9f3fb6a406816261  examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/SOURCE.md
+d1dda80d5b090e77bd46eb7b069893dc7c6e30b54e0ed60679a54101b4102f6e  examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/LIMITATIONS.md
+e93d2cb1c2292a2d7fbb6619e448d9b59f33e965a4f22f4be8d99e6002000ac8  examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/ernius/plutus-cardano-samples/3b5476e45725/src/MathBounty.hs

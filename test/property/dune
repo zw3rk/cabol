@@ -1,0 +1,35 @@
+; Property-based tests covering the compilation pipeline against the
+; existing test/contracts/ corpus. Run via [dune build @runtest].
+
+(test
+ (name test_compiler_properties)
+ (libraries
+  cabol.parser
+  cabol.common
+  cabol.cps
+  cabol.uplc
+  qcheck-core
+  qcheck-core.runner
+  qcheck-ounit
+  ounit2
+  unix
+  str)
+ (modules test_compiler_properties))
+
+; Deterministic generated-property harness. This is separate from the
+; corpus property executable so generated model/replay failures can grow
+; their own command surface without changing corpus determinism checks.
+
+; Lane 66: Midnight-only seeded properties; the family gate may skip them
+; with CABOL_GATE_SKIP_MIDNIGHT=1 (wrapper prints one SKIPPED line, exit 0).
+(test
+ (name test_generated_properties)
+ (libraries cabol.parser cabol.common cabol.midnight midnight_test_support
+   yojson unix)
+ (modules generated_model generated_renderer test_generated_properties)
+ (deps
+  (env_var CABOL_GATE_SKIP_MIDNIGHT)
+  ../../scripts/test/skip_unless.sh)
+ (action
+  (run %{dep:../../scripts/test/skip_unless.sh} test_generated_properties
+   %{test})))

@@ -1,0 +1,48 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTARCH-VESTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of Plutarch vesting
+      * Efficient time-locked vesting
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 SIGNATORIES FIELD-INDEX SIGNATORIES
+                         PIC X(28) OCCURS 10 TIMES.
+      *
+       05 VESTING-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — V3 signatories at field 8.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Vesting data record (PKH is 28 raw bytes).
+       10 VESTING-DATUM.
+          15 BENEFICIARY      PIC X(28).
+          15 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Unit
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+      * Check beneficiary signed
+           IF NOT SIGNATORIES CONTAINS BENEFICIARY
+              REJECT BECAUSE "beneficiary signature missing"
+           END-IF.
+      *
+      * Check deadline reached via VALIDATE TIME-RANGE (CABOL
+      * primitive — pulls validRange from V3 txInfo field 7).
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+           ACCEPT.
+
+       END CONTRACT PLUTARCH-VESTING.

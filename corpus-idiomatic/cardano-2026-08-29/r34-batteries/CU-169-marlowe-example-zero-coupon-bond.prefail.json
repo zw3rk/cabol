@@ -1,0 +1,30 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-169-marlowe-example-zero-coupon-bond.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0169",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "b29e8fe7685a2462f1df6662189e0618210fdb68",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "note": "lender deposit 50000000 ada before timeout 1929587625000, borrower repay 53000000, timeout-close refunds (zero-coupon-bond.yaml:29-83); PRE-GAP form battery",
+  "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml",
+  "repo": "marlowe-lang/marlowe-cardano",
+  "sha256": "f805644888afc632519762767d1f8db6135593b85ca4f26decb4e95132fa7d6a"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1929587626000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #69696969696969696969696969696969696969696969696969696969)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #01010101010101010101010101010101010101010101010101010101), (Constr 0 []), (Constr 0 [])])])])]))",
+   "expect": "accept",
+   "name": "accept-timeout-close-projection",
+   "why": "source Timeout-close accepts (projection): empty-input Close past timeout 1929587625000 (zero-coupon-bond.yaml:80-83) refunds remaining accounts; validity start 1929587626000 past timeout, lender LL signs; accounts/assets interpreter legs assumed; artifact 0b rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000000000000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #69696969696969696969696969696969696969696969696969696969)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (List []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #01010101010101010101010101010101010101010101010101010101), (Constr 0 []), (Constr 0 [])])])])]))",
+   "expect": "reject",
+   "name": "reject-early-close",
+   "why": "source rejects: Close before timeout 1929587625000 with teaching state (zero-coupon-bond.yaml:80-83); artifact 0b rejects"
+  }
+ ],
+ "unit": "CU-169-marlowe-example-zero-coupon-bond"
+}

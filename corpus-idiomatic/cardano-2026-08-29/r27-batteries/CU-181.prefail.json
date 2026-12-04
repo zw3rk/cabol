@@ -1,0 +1,41 @@
+{
+ "unit": "CU-181-marlowe-example",
+ "corpus_row": "CC-0181",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-181-marlowe-example/CU-181-marlowe-example.pascard",
+ "artifact_sha256": "1e20f3c503ba817659126cd005dbdc89177140ff637b6ab9cb7f56f042122e84",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-contracts/src/Marlowe/Contracts/StructuredProducts.hs",
+  "note": "sha256 verified 3b510887 vs SOURCE.md; reverseConvertible = zcb both short put (:94-117), grounded via ZeroCouponBond.hs:60-68 and Options.hs:88-155"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-issue-deposit-valid",
+   "expect": "accept",
+   "why": "source accepts: investor issue application with onward payout within fixing fence (ZeroCouponBond.hs:60-68; Options.hs:148-155 depositAndPay); artifact arm0 accepts (investor sig + >= issuePrice to bondProvider)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #69696969696969696969696969696969696969696969696969696969], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #69696969696969696969696969696969696969696969696969696969, B #66666666666666666666666666666666666666666666666666666666, B #65656565656565656565656565656565656565656565656565656565, I 100, I 110, I 10, I 5000]]]]))"
+  },
+  {
+   "name": "reject-face-deposit-no-amount",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects face application with no EQUAL strike deposit into investor account (ZeroCouponBond.hs:62-68; Semantics.hs:684-694); artifact arm1 (bondProvider sig only) accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #66666666666666666666666666666666666666666666666666666666], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #69696969696969696969696969696969696969696969696969696969, B #66666666666666666666666666666666666666666666666666666666, B #65656565656565656565656565656565656565656565656565656565, I 100, I 110, I 10, I 5000]]]]))"
+  },
+  {
+   "name": "reject-exercise-past-settlement",
+   "expect": "reject",
+   "why": "PROBE fail-open: source rejects exercise past the settlement fence (upper-bound fences dropped, header gap 1); artifact arm2 (optionCounterparty sig + StartsAtOrAfter(maturity)) accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999999999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #65656565656565656565656565656565656565656565656565656565], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #69696969696969696969696969696969696969696969696969696969, B #66666666666666666666666666666666666666666666666666666666, B #65656565656565656565656565656565656565656565656565656565, I 100, I 110, I 10, I 5000]]]]))"
+  },
+  {
+   "name": "reject-issue-arm-wrongparty",
+   "expect": "reject",
+   "why": "source accepts the investor-owned issue leg (ZeroCouponBond.hs:60-61 transfer investor issuer); the put depositAndPay leg (Options.hs:148-155) moves buyer funds; artifact rejects: SignedBy(investor) fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #66666666666666666666666666666666666666666666666666666666], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #69696969696969696969696969696969696969696969696969696969, B #66666666666666666666666666666666666666666666666666666666, B #65656565656565656565656565656565656565656565656565656565, I 100, I 110, I 10, I 5000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+}

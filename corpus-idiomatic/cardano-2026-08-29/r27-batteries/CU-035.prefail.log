@@ -1,0 +1,35 @@
+battery: /tmp/CU-035.prefail.json
+unit: CU-035-cardano-foundation-template-token-transf  corpus-row: CC-035
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "token-transfer/onchain/aiken/validators/token-transfer.ak", "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateTokenTransfer
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-035.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x23 (post-opt x21, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-receiver-claim                      expect=accept default=reject o1=reject MISMATCH
+  why: source accepts: target asset present, receiver-signed, no foreign departures (token-transfer.ak:40-68); artifact demands the zero key and rejects
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-035.prefail/prog-default.uplc:88:208: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-035.prefail/prog-o1.uplc:253:433: Evaluation error: Encountered error term
+row accept-dust-escape                         expect=accept default=reject o1=reject MISMATCH
+  why: source accepts: no target asset, liberal escape hatch open to anyone (token-transfer.ak:70-73); artifact rejects
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-035.prefail/prog-default.uplc:88:208: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-035.prefail/prog-o1.uplc:253:433: Evaluation error: Encountered error term
+row reject-unsigned-claim                      expect=reject default=reject o1=reject OK
+  why: source rejects: asset-present leg needs the receiver signature (token-transfer.ak:67); artifact rejects
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-receiver-claim mismatch (default=reject o1=reject)
+  - row accept-dust-escape mismatch (default=reject o1=reject)

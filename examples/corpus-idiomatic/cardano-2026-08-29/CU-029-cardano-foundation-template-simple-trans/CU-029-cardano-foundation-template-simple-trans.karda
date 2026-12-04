@@ -1,0 +1,67 @@
+/ unit-id: CU-029-cardano-foundation-template-simple-trans
+/ corpus-row: CC-0029
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: simple-transfer/onchain/aiken/validators/simple-transfer.ak
+/ source-sha256: 63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: pilot-cu-029-karda
+/ reviewer: queued (a senior review is pending; self-accept barred)
+
+/ Minimal signature-gated transfer (Cardano Foundation Aiken template,
+/ validator simpleTransfer/spend), translated onto the locked Karda
+/ surface. The source bakes the receiver's payment-key hash into the
+/ script as a validator parameter, so each receiver deploys a distinct
+/ script address; a spend is authorised exactly when that receiver is
+/ among the transaction's extra signatories (Aiken key_signed over
+/ self.extra_signatories, the non-vendored sidan-lab/vodka helper).
+/ No datum is required, no time-lock applies, and the redeemer is
+/ ignored.
+/
+/ The locked Karda surface has no validator-parameter form and no
+/ frozen identity-literal spelling (an open decision), while the
+/ spendingValidator combinator always requires a Just datum of a
+/ stated type. The receiver therefore travels as the single PubKeyHash
+/ field of the decoded spending datum instead of a script parameter.
+/ SimpleTransferDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ SimpleTransferDatum as constrType tag 0 with the single field
+/ receiver of type PlutusV3.PubKeyHash. A spend here additionally
+/ requires that datum on the spent UTxO, where the source required
+/ none -- a recorded deviation forced by the surface. The per-receiver
+/ distinct-address deployment property does not survive this
+/ relocation.
+/
+/ The signature gate itself is preserved exactly: membership over the
+/ checked TxInfo signatory list. The redeemer and the spent output
+/ reference stay at the combinator boundary (the source ignores both),
+/ and no validity view is referenced because the source performs no
+/ time check.
+
+imports:`PlutusV3`SimpleTransferDatumV1;
+
+/ Pure business logic receives checked TxInfo and SimpleTransferDatum
+/ values.
+simpleTransferLogic:{[tx;datum]
+  / Signature gate (Aiken: key_signed over self.extra_signatories):
+  / the receiver's key hash must be among the transaction signatories.
+  require["unauthorized";(datum`receiver) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence, and
+/ datum type. The source's spend handler ignores the spent datum
+/ (_datum_opt), but the locked combinator always requires a Just datum
+/ of the stated type, so a spend here must carry a decodable
+/ SimpleTransferDatum on the spent UTxO -- a recorded deviation forced
+/ by the surface.
+compiledValidator:PlutusV3.spendingValidator[
+  SimpleTransferDatumV1.SimpleTransferDatum;
+  simpleTransferLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

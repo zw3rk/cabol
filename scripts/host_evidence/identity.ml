@@ -1,0 +1,9 @@
+let sha256 s = Digestif.SHA256.(to_hex (digest_string s))
+let enc s = string_of_int (String.length s)^":"^s
+let hash domain parts = sha256 (enc "host-evidence-v1"^enc domain^String.concat "" (List.map enc parts))
+let host_id (s:Wire.source_ref) = hash "host" [s.repo_path;s.git_mode;s.git_oid;s.sha256;string_of_int s.bytes]
+let node_id ~host path ~constructor (span:Wire.span) = hash "node" [host;Wire.path_to_string path;constructor;string_of_int span.Wire.start_byte;string_of_int span.Wire.end_byte;string_of_bool span.Wire.ghost]
+let binding_group owner = hash "binding-group" [owner]
+let declaration_id ~host ns ~(owner:Wire.node_ref) ~role ~name_occurrences = hash "declaration" [host;Wire.namespace_to_string ns;Wire.path_to_string owner.Wire.path;role;String.concat "|" (List.map (fun (n:Wire.node_ref)->Wire.path_to_string n.Wire.path) name_occurrences)]
+let occurrence_id ~host node ~name ~role = hash "occurrence" [host;Wire.path_to_string node.Wire.path;name;role]
+let obligation_id ~host node ~kind = hash "obligation" [host;Wire.path_to_string node.Wire.path;kind]

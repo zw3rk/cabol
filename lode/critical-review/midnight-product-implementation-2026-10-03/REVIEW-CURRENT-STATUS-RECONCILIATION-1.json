@@ -1,0 +1,122 @@
+{
+  "format": "cabol-midnight-independent-status-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-current-status-reconciliation-review",
+  "verdict": "REVISE",
+  "status": "ONE_CURRENT_SCHEDULING_CORRECTION_REQUIRED",
+  "summary": "The pinned correction accurately separates historical compiler qualification, accepted source checks, unchanged runtime evidence and pending current-compiler/live gates. Archived evidence is unchanged. MRG-03 is mostly corrected but remains open: the current schedule labels required validation of integrated Make/helper changes as optional alongside the separate native profiler investigation.",
+  "reviewer": {
+    "agent": "/root/review_current_status_reconciliation",
+    "independent": true,
+    "authorOfReviewedCorrection": false,
+    "freshContext": true,
+    "controllerSelectedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning_effort": "xhigh",
+      "fork_turns": "none"
+    },
+    "provenance": "Controller-selected configuration supplied in the assignment; no independent backend attestation is available or claimed.",
+    "nestedAgents": 0,
+    "fallbackDispatches": 0
+  },
+  "scope": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+    "workOrder": "lode/midnight-product-work-orders/H-current-status-reconciliation-review.json",
+    "reviewedCommit": "317f81df0d14b622bb2dd75d12bd142f7b251146",
+    "priorAudit": "3dba59c65d7c2bf203bb14eb29bdd5dbc41ec8aa",
+    "method": "Pinned Git reads of the three-file correction, frozen plan, prior audit and relevant allowed public JSON dossiers. Root AGENTS/CLAUDE read; no CONTEXT.md or deeper instructions found along the working paths.",
+    "readExpansion": "Controller explicitly authorized static reads of H-current-focused-make-execution.json and H-wallet-allocation-runtime-capability-execution.json. Both were read at 317f81df0. No execution grant was requested or used.",
+    "movingHead": "Controller HEAD advanced to 92ec6b008ad3529d38a6a0e38e67d0340ddf1dd6 during review. This verdict remains against exact 317f81df0 bytes; later edits/results are outside it.",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-STATUS-RECONCILIATION-1.json"
+    ]
+  },
+  "findings": [
+    {
+      "id": "CSR-01",
+      "severity": "MEDIUM",
+      "parentFinding": "MRG-03",
+      "kind": "REQUIRED_CHANGED_INPUT_VALIDATION_MARKED_OPTIONAL",
+      "locations": [
+        "lode/midnight-product-work-orders/H-remaining-gates-current.json#/optionalSeparateGates/1",
+        "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json#/next/4"
+      ],
+      "evidence": "The current schedule puts H-current-focused-make-execution.json under optionalSeparateGates; STATUS.next[4] groups focused changed Make/metrics gates with optional native capability. The focused WO actually schedules test-midnight-product-phase-cli, test-midnight-wallet-allocation-metrics and test-midnight-wallet-apply-metrics at candidate 66, including the changed Make transport and affected metrics coverage. Audit 3dba runtimeCarryForward.acceptance81 requires affected-input validation for changed Make/helper inputs and does not carry the old 81 aggregate as current. In this review the controller explicitly confirmed that these focused checks validate integrated changes and are required; actual native profiler investigation is optional.",
+      "impact": "A consumer following the current schedule can omit outstanding validation of integrated changes while believing only optional profiler work remains. Keeping profiler work optional does not make checks for already integrated changes optional.",
+      "correction": "Move H-current-focused-make-execution.json into an explicit required pending-gates list and split STATUS.next[4] into required focused validation and optional native capability/investigation. Keep H-wallet-allocation-runtime-capability-execution.json optional for the core workflow. Preserve accepted source-test counts and their pins; do not imply a new full 81 / Node 195 rerun or any runtime/profiler execution from this documentation correction. Leave MRG-03 open until the corrected schedule receives independent acceptance."
+    }
+  ],
+  "acceptedAssessments": [
+    {
+      "topic": "Candidate and source checks",
+      "evidence": "STATE and currentQualificationCandidate identify 66fdb775d, capture b5 and phase source fb14. They distinguish combined 123a newly executed 46 OUnit leaves plus 4 phase checks from fb14 primary/independent 5 methods. The corresponding public qualification JSON and REVIEW-LEGACY-SUMMARY-DIGEST-TIMERS-2 support those limited scopes. Full 21 at 900 seconds remains incomplete after 3 source invocations; no aggregate, optimization or installed qualification is inferred. Candidate identity/integration is inherited from the pinned audit and dossiers, not newly source-attested here."
+    },
+    {
+      "topic": "Historical compiler and runtime carry-forward",
+      "evidence": "The correction keeps wq/a83 offline 12, SDK 6, replay 18 / 3 proofs and devnet 42 / 5 transactions historical. A new compiler-bound chain remains pending. Runtime 195 and installed 11/singleton evidence carries only at unchanged inputs and exact vi0 closure binding, as accepted in audit 3dba; fresh-bundle SDK 6 remains required. This review does not re-attest installed bytes or execute those gates."
+    },
+    {
+      "topic": "Conditional and optional scope",
+      "evidence": "The full-plan preprod gate remains incomplete pending separate live scope, all-three readiness and spendable funding. The 260-row native-OOM observation supports neither cause nor readiness; earlier 271-row helper findings retain their limited scope. Mock 19 ACCEPT and native capability static ACCEPT remain separate. Mainnet stays rejected/unqualified and visual QA remains unavailable/conditional, consistent with the frozen plan and REVIEW-G-QUALIFIED-2. Profiling itself is correctly optional, subject to CSR-01's validation distinction."
+    },
+    {
+      "topic": "History and raw evidence preservation",
+      "evidence": "git show --format= --numstat 317f81df0 identifies only STATE, STATUS and H-remaining-gates-current. The entire review/evidence subtree has identical Git tree 95f427ed80d920b2f9dd88673662f0e9b10633a5 before and after 317. The frozen plan blob is unchanged. STATUS changes only controller, gates, next, sourceHead, walletAllocationDesign and the two new current-summary objects; prior execution records remain unchanged. STATE's removed narrative remains in Git history."
+    }
+  ],
+  "reviewedPins": [
+    {
+      "path": "lode/STATE.md",
+      "sha256": "09ab11e082bedd0260ddb0492a6603e9af1b8ff3f96c734207a2706010b79529"
+    },
+    {
+      "path": "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json",
+      "sha256": "e618cb75102fef59297cb10ed768c0c9c99af8b932cb3accd887271055df5aa9"
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-remaining-gates-current.json",
+      "sha256": "41497c617bcfc4843bf9a0f9798d22700f5ce1695773e2dc084cf789429e147a"
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-current-focused-make-execution.json",
+      "sha256": "9572db98acef8c2aaf4aa631d39a4d3df357c0ba8c3950c27fd1d27534f73462"
+    },
+    {
+      "path": "lode/midnight-product-work-orders/H-wallet-allocation-runtime-capability-execution.json",
+      "sha256": "9dae0cdc368af0eb4587b996ebee5843841fafe87edeb6e790235f3d63282945"
+    },
+    {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+      "sha256": "6f707446da825dedc09c861bb6786b6d30fad9d50a874ad60e150ec1325816b0"
+    }
+  ],
+  "verification": {
+    "staticOnly": true,
+    "commands": [
+      "git show --format= --no-ext-diff 317f81df0 -- lode/STATE.md lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json lode/midnight-product-work-orders/H-remaining-gates-current.json",
+      "git show 3dba59c65:lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+      "git rev-parse 317f81df0^:lode/critical-review/midnight-product-implementation-2026-10-03 317f81df0:lode/critical-review/midnight-product-implementation-2026-10-03"
+    ],
+    "outcome": "Static Git/JSON/hash checks succeeded. An initial guessed OCaml qualification filename was absent; Git filename enumeration located the actual allowed JSON, which was then read. No application or test module was imported.",
+    "testsRun": 0,
+    "buildsRun": 0,
+    "runtimeExecutions": 0,
+    "networkCalls": 0,
+    "signals": 0,
+    "excluded": "No original worktree, installed SDK, profiler, wallet, private profile/seed/state, native-wallet stderr, raw capture or cache contents were read. Tests/builds were excluded by the static-only work order. The next useful check is independent review of the narrow corrected schedule."
+  },
+  "promotion": {
+    "MRG03Closed": false,
+    "otherAuditFindingsRemainOpen": ["MRG-01", "MRG-02", "MRG-04"],
+    "goalComplete": false,
+    "currentCompilerQualified": false,
+    "fullSourceGuardPassed": false,
+    "profilerApiQualified": false,
+    "preprodQualified": false,
+    "mainnetQualified": false,
+    "visualQaPassed": false,
+    "liveExecutionAuthorizedByThisReview": false,
+    "pushAuthorized": false
+  }
+}

@@ -1,0 +1,235 @@
+      * unit-id: CU-162-plinth-plutarch-comparison-guardrail-pro
+      * corpus-row: CC-0162
+      * source-repo: seungheonoh/plinth-plutarch-comparison
+      * source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+      * source-path: src/Constitution/Contracts/ConstitutionSorted.hs
+      * source-sha256: ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc
+      * license: BSD-3-Clause
+      * purpose: proposing
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-0162-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Plinth-Plutarch comparison
+      * constitution guardrail validator (mkConstitutionValidator,
+      * ConstitutionSorted.hs 272-276, proposing purpose): the
+      * validator takes the guardrail config as its first Data
+      * argument (273-275) and acts only on ProposingScript
+      * contexts (247-248; every other script info errors, 266).
+      * From the proposal procedure it reads the governance
+      * action (249), decodes it as a raw constr (250-252), and
+      * dispatches on the action tag (pcond 253-265): tag 0
+      * (ParameterChange) runs the sorted rule join over the
+      * changed params carried at action field 1 (256-261); tag
+      * 2 (TreasuryWithdrawals) passes unconditionally (263);
+      * any other tag errors (265; the repo's neg12 test names
+      * that class, test/Constitution/Test/ConstitutionSorted.hs
+      * 213).
+      *
+      * The rule join (prunRules 197-232) is a sorted merge of
+      * config entries (paramId, ParamValue) against the changed
+      * params: equal ids validate the new value against the
+      * entry's predicates and advance both sides; a changed id
+      * above the config's skips a config entry (222-225); a
+      * changed id below the config's fails (a change no config
+      * entry covers, 225); changes remaining at config
+      * exhaustion fail (231) and changes exhausted pass (228).
+      * Value validation (pvalidateParamValue 156-187):
+      * ParamInteger checks every (PredKey, [Integer]) entry
+      * (MinValue <=, MaxValue >=, NotEqual !=;
+      * pintPredAllExpected 50-66); ParamRational reads the new
+      * value as [num, den] (163-165) and compares by cross-
+      * multiplication (103-121); ParamList recurses pairwise
+      * over equal lengths (169-186); ParamAny passes (187).
+      *
+      * Variant record: the repo's Plinth twin
+      * src/Constitution/Contracts/ConstitutionSortedPlinth.hs
+      * (same commit) is the unselected variant; this artifact
+      * translates only the row-pinned Plutarch source. Config
+      * wire shapes are pinned by the sibling types module
+      * src/Constitution/Types/ConstitutionConfig.hs (same repo
+      * and commit, read this session, sha256 77615f26..., so
+      * outside the row-pinned hash): PredKey
+      * MinValue/MaxValue/NotEqual = tags 0/1/2
+      * (makeIsDataIndexed 27-29); ParamValue ParamInteger/
+      * ParamRational/ParamList/ParamAny = tags 0/1/2/3
+      * (42-48); ConfigEntry = a two-field (paramId, value)
+      * record (158-164). The repo's own test builders pin the
+      * context payload shapes (test/Constitution/Test/
+      * ConstitutionSorted.hs 33-43, same repo and commit, read
+      * this session: ProposalProcedure deposit returnAddr
+      * govAction; ParameterChange Nothing changedParams Nothing;
+      * pos5 = TreasuryWithdrawals Map.empty Nothing, the
+      * always-accepted arm, 108-110).
+      *
+      * Wire shapes. ScriptContext = Constr 0 [TxInfo, Redeemer,
+      * ScriptInfo]; ProposingScript = Constr 5 [ProposalIndex,
+      * ProposalProcedure] (PHASE8 wire facts).
+      * ProposalProcedure = Constr 0 [deposit, returnAddr,
+      * governanceAction]. GovernanceAction ParameterChange =
+      * Constr 0 [Maybe previousGovActionId, changedParams,
+      * Maybe guardrail scriptHash] - the source reads the
+      * changed params at field 1 through pasConstr + head/tail
+      * (250-261) - and TreasuryWithdrawals = Constr 2 [Map
+      * Credential Lovelace, Maybe scriptHash]. The source reads
+      * no TxInfo field: the whole transaction record is carried
+      * opaque, as is the unused redeemer position.
+      *
+      * Expressed policy, in source order: only proposing
+      * contexts decode (the TAG 5 LINKAGE boundary; non-
+      * proposing purposes reject there, realizing the source's
+      * `_ -> perror` 266); the governance action's constructor
+      * tag is dispatched (EVALUATE MATCHING, the FC05 shape):
+      * tag 2 accepts unconditionally - the source's own
+      * pconstant True (263; test pos5) - and every other tag
+      * rejects (265).
+      *
+      * Keyed fail-closed leg (CBL-28(b)): the tag-0
+      * ParameterChange arm. Its guardrail join has no spelling
+      * on this surface: the changed params are a Data map read
+      * by pasMap + punsafeCoerce (260) and no map read or
+      * lookup primitive exists (the CU-137/CU-143 map gap);
+      * the join is a pfix merge over two dynamic lists and
+      * neither a list length nor a user-defined recursion
+      * exists (CBL-25). The config side is the validator's
+      * first Data argument (273-275): the locked one-argument
+      * USING boundary carries no second parameter (LD-C3, LOCK
+      * 45); datum relocation is unavailable because a
+      * ProposingScript carries no script datum (PHASE8 wire
+      * facts); and no placeholder has an expressible consumer
+      * (the CU-143/CU-145/CU-063 law) - the config has no
+      * carrier. The int/rat predicate loops and their cross-
+      * multiplied comparisons (50-66, 103-121) live inside that
+      * join, so no COMPUTE is emitted - a dead arithmetic would
+      * misstate the policy as enforced (the CU-164 law).
+      * Accepting a ParameterChange would authorize unverified
+      * protocol-parameter changes - the exact transition the
+      * source's join prevents - so every ParameterChange
+      * proposal rejects, including proposals the source
+      * accepts.
+      *
+      * Net acceptance relation (CBL-28): the artifact is
+      * decision-exact on every leg it expresses (the tag-2
+      * accept, the other-tag and non-proposing rejects) and
+      * fails closed on the one gapped leg, so it is strictly
+      * stronger than the source: it accepts exactly the
+      * TreasuryWithdrawals proposals the source accepts and
+      * rejects every ParameterChange proposal, including the
+      * compliant ones the source conditionally accepts. No
+      * input is accepted that the source would reject.
+      *
+      * Locked-form artifact: accepted-pending-route per A6 -
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran
+      * no builds, parsers, or compilers - the controller
+      * verifies.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-162-CONSTITUTION.
+       AUTHOR. "W5-CU-0162-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+       SCRIPT-PURPOSE. PROPOSING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Per-arm bind targets (FC05 pattern; the CU-086
+      *    spelling). ParameterChange = Constr 0 [Maybe previous
+      *    gov action id, changed-params map, Maybe guardrail
+      *    script hash]; the binds state the arm's wire shape
+      *    and arity and are deliberately unconsumed - their
+      *    consuming leg is the gapped join (banner).
+       01 WS-GOVERNANCE-BINDS.
+          05 WS-GOV-PREV       USAGE DATA.
+          05 WS-CHANGED        USAGE DATA.
+          05 WS-POLICY-HASH    USAGE DATA.
+      *
+      *    TreasuryWithdrawals = Constr 2 [Map Credential
+      *    Lovelace, Maybe script hash]; the source passes this
+      *    arm unconditionally (263) and ignores the payload.
+          05 WS-TREASURY-MAP   USAGE DATA.
+          05 WS-TREASURY-HASH  USAGE DATA.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      *
+      * ProposingScript = Constr 5 [ProposalIndex,
+      * ProposalProcedure] (PHASE8 wire facts); the source
+      * ignores the proposal index (the `PProposingScript _ pp`
+      * pattern, ConstitutionSorted.hs 248).
+          02 PROPOSING-INFO    USAGE DATA TAG PROPOSING.
+             03 FILLER         USAGE DATA. *> proposal index
+             03 PROPOSAL       USAGE DATA TAG 0.
+                04 FILLER      USAGE DATA. *> deposit (lovelace)
+                04 FILLER      USAGE DATA. *> return address
+                04 GOV-ACTION  USAGE DATA. *> dispatched by tag
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-PROPOSAL.
+      *
+      *    Expressed policy, in source order (see banner): the
+      *    proposing-purpose boundary is the TAG 5 LINKAGE
+      *    decode; the governance action's constructor tag is
+      *    dispatched; the TreasuryWithdrawals arm accepts as
+      *    the source's own pconstant True does; every other
+      *    action tag rejects.
+      *
+           EVALUATE MATCHING GOV-ACTION
+              WHEN CONSTR 0 (WS-GOV-PREV, WS-CHANGED, WS-POLICY-HASH)
+      *    ParameterChange (ConstitutionSorted.hs 255-262). The
+      *    guardrail join (prunRules 197-232 over
+      *    pvalidateParamValue 156-187) has no spelling on this
+      *    surface (banner): the changed params are a Data map
+      *    read at 260 with no map primitive (the CU-137/CU-143
+      *    map gap), the join is pfix recursion over two dynamic
+      *    lists (no list length or recursion, CBL-25), and the
+      *    config argument has no carrier on the one-parameter
+      *    locked boundary (LD-C3). Keyed fail-closed leg
+      *    (CBL-28(b)): accepting would authorize unverified
+      *    protocol-parameter changes, so every ParameterChange
+      *    proposal rejects, including proposals the source
+      *    accepts.
+                  REJECT BECAUSE
+                      "GUARDRAIL PARAMETER CHECK NOT EXPRESSIBLE"
+              WHEN CONSTR 2 (WS-TREASURY-MAP, WS-TREASURY-HASH)
+      *    TreasuryWithdrawals (ConstitutionSorted.hs 263): the
+      *    source's own pconstant True - the arm accepts
+      *    unconditionally; the binds state the arm's wire
+      *    shape and are deliberately unconsumed.
+                  ACCEPT
+              WHEN OTHER
+      *    Every other governance action tag errors in the
+      *    source (the pcond fall-through, 265; the repo's
+      *    neg12 test names the class,
+      *    Test/ConstitutionSorted.hs 213).
+                  REJECT BECAUSE
+                      "GOVERNANCE ACTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       END CONTRACT CU-162-CONSTITUTION.

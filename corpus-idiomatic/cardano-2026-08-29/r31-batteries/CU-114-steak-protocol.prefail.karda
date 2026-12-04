@@ -1,0 +1,249 @@
+/ unit-id: CU-114-steak-protocol
+/ corpus-row: CC-0114
+/ source-repo: STEAKProtocol/STEAKProtocol
+/ source-commit: aee5976e2fd2301854dfeac1c910e897de3df17d
+/ source-path: steak_protocol/onchain/stakechain/stakechain_v1.py
+/ source-sha256: 31b9aaabf08d4847dad92a9e94d1a389c4f81ade488e70c0b9a7bb7cc998fdd5
+/ license: unknown
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0114-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ STEAK Protocol stake chain (steak_protocol/onchain/stakechain/
+/ stakechain_v1.py), translated onto the locked Karda surface
+/ (locked FC01 fixture layer: slash comments and q-shaped bindings).
+/ One thread UTxO carries the StakeChainV1State datum (types.py:
+/ 140-150, sibling file cited for facts only, off-surface):
+/ immutable protocol params (StakeChainV1Params, types.py:35-60,
+/ twelve fields -- stakeholder_address, stakeholder_auth_nft,
+/ slot_length, stake_coin, fraction_per_block, auth_nft,
+/ genesis_time, register_fee, upgrade_approval, num_slot_leaders,
+/ max_holders, slot_leader_interval), the holder registry
+/ (StakeHolderRegistrations, types.py:64-69, parallel integer
+/ weight and byte-string id lists), the chain head (CoreChainState,
+/ types.py:73-86, block_number, block_hash, slot_number), the
+/ producer state (ProducerState, types.py:89-101, producer
+/ signature, auxiliary output datum, previous producer-state hash),
+/ the skip_holders count, and spent_for. The validator (533-731)
+/ resolves the spent thread input by redeemer index with the
+/ out_ref assert (546-548; resolve_linear_input, util.py:78-92,
+/ which also asserts a single input from the contract address),
+/ resolves the continuing output by index with the address-
+/ preservation and single-output asserts (551-553;
+/ resolve_linear_output, util.py:94-108), decodes its datum
+/ (554-556), and size-checks the output at 15000 bytes (558;
+/ check_output_reasonably_sized, util.py:133-139). It dispatches a
+/ five-constructor StateRedeemer union (61-67): RegisterStake
+/ (CONSTR_ID 2), DeregisterStake (3), UpdateStake (4),
+/ MineBlockUpdateStake (5), and UpgradeProtocol (6).
+/
+/ Purpose: spending -- the source's only entry fetches the Spending
+/ purpose (543, get_spending_purpose) and every arm resolves the
+/ spent input through it; the auth-NFT minting policy is a separate
+/ script (stakechain_auth_nft.py, sibling, off-surface) and this
+/ validator only inspects the transaction's mint field.
+/
+/ Arm obligations, stated here because none is expressible below.
+/ UpgradeProtocol (538-541): only check_owner_signed_tx of
+/ params.upgrade_approval (util.py:166-168 over owner_signed_tx
+/ 143-150: a PubKeyCredential owner must have signed the
+/ transaction; a ScriptCredential owner must appear among the
+/ withdrawal credentials); no other check.
+/ RegisterStake (560-603): the holder output at new_stake_index
+/ carries a resolved StakeHolderState (564-567); the holder count
+/ stays within max_holders (570-573); the new state prepends the
+/ holder's weight (the stake_coin amount of the holder output) and
+/ id to the registry, requires the id absent and at most 5 bytes,
+/ bumps skip_holders, and pins spent_for to the spent input ref
+/ (314-343); the holder owner signed, the holder output carries
+/ exactly one stakeholder_auth_nft, its chain_auth_nft equals the
+/ chain's, and its address equals params.stakeholder_address
+/ (111-132); at least 5 committed hashes, each 32 bytes (589-595);
+/ the thread value grows by exactly register_fee of stake_coin,
+/ ADA excepted (287-302); no holder input is spent (494-497); and
+/ exactly one stakeholder_auth_nft is minted under its policy
+/ (517-525; check_mint_exactly_n_with_name, util.py:20-30).
+/ DeregisterStake (604-631): the holder input at old_stake_index is
+/ resolved (606-610); the state removes the holder at
+/ stake_index_in_holder_list -- id verified at that index,
+/ skip_holders decremented when the removed index was skipped --
+/ or, for a negative index, requires the id absent and leaves the
+/ registry unchanged (346-384); the holder checks and the
+/ register-fee value growth apply unchanged (622-629; the source
+/ reuses check_correct_register_value_update, so deregistration
+/ also pays the fee); exactly one holder input is spent (630); and
+/ exactly one stakeholder_auth_nft is burned (506-514).
+/ UpdateStake (632-669): both holder states resolved (634-642); the
+/ state replaces the weight at stake_index_in_holder_list, ids
+/ untouched (387-421); both holder states valid and
+/ params-identical (656-664); thread and holder values preserved,
+/ ADA excepted (305-311, 667); one holder input spent (668); no
+/ auth NFT minted under the policy (528-530, 669).
+/ MineBlockUpdateStake (670-728): both holder states resolved
+/ (672-680); the weight update as for UpdateStake (424-452); the
+/ attached aux datum serializes under 100 bytes (455-456); the new
+/ chain head (135-182) requires the whole validity range inside the
+/ exclusive interval from genesis_time + slot_length *
+/ new_slot_number up to + slot_length * slot_leader_interval
+/ (83-108; make_ex_range sets both bounds exclusive, 77-80), a
+/ strictly increasing slot number that is a multiple of
+/ slot_leader_interval (163-169), block_number + 1 (171), and the
+/ block hash sha2_256 over the elected leader number, the previous
+/ chain head CBOR, and the previous producer signature (176-180);
+/ the new producer state carries the slot leader signature, the aux
+/ datum, and sha2_256 of the previous producer state (463-467);
+/ skip_holders resets to 0 (474); the producing holder is resolved
+/ from the reference input at producing_holder_ref_utxo_index
+/ (228-234) and must be the weighted-sample election over
+/ weights[skip_holders:] seeded with the elected leader number, the
+/ chain hash, and the slot number (185-211; weighted_sample,
+/ utils/random.py:21-35), holding the elected stakechain_id and
+/ within num_slot_leaders (247-253); the commit-reveal signature
+/ verifies as sha2_256(secret) == committed_hashes[0] and
+/ sha2_256(chain head CBOR + secret) == slot_leader_sig (256-263;
+/ verify_commited_signature, util.py:181-186); the committed hashes
+/ rotate by one (713-717) with a 32-byte new tail (718-720); the
+/ thread value shrinks by exactly floor(previous stake_coin
+/ reserve * fraction_per_block) (266-284); no auth NFT minted
+/ (727); one holder input spent (728).
+/
+/ Mapping: the spendingValidator combinator owns the boundary --
+/ the spending purpose, the spent-input identity (the source
+/ recovers it by redeemer index plus the out_ref assert 546-548),
+/ and the required-Just datum decode of StakeChainV1State, which
+/ matches the source's resolve_datum_unsafe (554-556). The redeemer
+/ is boundary-invisible: no redeemer reaches the policy
+/ (KRD-15(4), (6)), so the five arms are unreachable, and a
+/ redeemer-blind policy is sound only if it holds for every
+/ redeemer the transaction could carry. The arms have disjoint
+/ obligations. Even the one datum-reachable leg -- the
+/ UpgradeProtocol arm's upgrade-approval signer check (538-541) --
+/ holds only under that one arm, so stating it redeemer-blind would
+/ demand the upgrade key's signature from ordinary register,
+/ update, and mine spends the source admits without it. Every arm
+/ additionally needs unsanctioned views end to end: input, output,
+/ and reference-input traversal with resolved datums and output
+/ sizes (KRD-15(5)), the mint field and the withdrawal-credential
+/ view behind ScriptCredential owner checks (KRD-15(6);
+/ util.py:148-149), whole-validity-range containment against an
+/ exclusive interval -- the only sanctioned time view is the
+/ effective finite lower bound tx[`validity;`from] (the CU-089/
+/ CU-103 precedent) -- sha2_256, CBOR serialization, and byte
+/ concatenation (no locked counterpart; the sha256' view is
+/ pre-lock route only), list surgery over the registry (remove,
+/ slice-concat, prepend, rotate) with list-typed datum fields,
+/ weighted-sample recursion, and the scalar *, %, and floor
+/ arithmetic behind the fee, reward, and slot-alignment legs
+/ (outside the attested set, as in CU-110's scalar-arithmetic
+/ record). The datum-side fraction and list arithmetic is
+/ q-expressible in principle, but no arm's decisive operands (the
+/ next state datum, the holder outputs, the values, the mint field,
+/ the reference inputs) are reachable from [tx;datum]. Per the
+/ KRD-17 ladder the policy therefore states no rule and fails
+/ closed: a 0b result rejects every spend (the CU-103/CU-110
+/ posture). The obligation each arm owes is stated in the policy
+/ comments below and in the lane limitations, not approximated by a
+/ surrogate.
+/
+/ Net acceptance relation: strictly stronger than the source -- the
+/ artifact admits no spend, while the source admits well-formed
+/ register, deregister, update, mine-block, and upgrade transitions
+/ over the stake-chain thread UTxO.
+/
+/ StakeChainStateV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ StakeChainV1State as constrType tag 0 with the six source fields
+/ in source order (types.py:140-150): params (the nested
+/ StakeChainV1Params record, types.py:35-60, the twelve fields
+/ listed above), holder_state (StakeHolderRegistrations,
+/ types.py:64-69), chain_state (CoreChainState, types.py:73-86),
+/ producer_state (ProducerState, types.py:89-101), skip_holders
+/ (integer), and spent_for (optional output reference). Only
+/ PubKeyHash and POSIXTime field spellings are attested on the
+/ locked contract, and StakeChainV1State carries neither at top
+/ level: the address, token-pair, fraction, owner-union, list,
+/ option, and nested-record spellings are owned by the module
+/ record and the gaps are recorded in the lane limitations (the
+/ adjudicated CU-011/CU-019/CU-144 module convention, the CU-103/
+/ CU-110 siblings). No expressible leg reads any field, so they are
+/ declared for datum-shape fidelity only.
+
+imports:`PlutusV3`StakeChainStateV1;
+
+/ Pure business logic receives checked TxInfo and StakeChainV1State
+/ values. The source's five redeemer arms have disjoint obligations
+/ with no common conjunct, so no rule is stated and every spend
+/ rejects.
+stakechainLogic:{[tx;datum]
+  / UpgradeProtocol (538-541): params.upgrade_approval signed --
+  / pubkey owners by signatory membership, script owners by the
+  / withdrawal view (util.py:143-150); no other check.
+  / RegisterStake (560-603): holder output well-formed (564-567);
+  / holders within max_holders (570-573); registry prepends the
+  / holder's stake_coin weight and unique at-most-5-byte id,
+  / skip_holders + 1, spent_for pinned to the spent input ref
+  / (314-343); holder owner signed, exactly one
+  / stakeholder_auth_nft on the holder output, chain_auth_nft and
+  / address match (111-132); at least 5 committed 32-byte hashes
+  / (589-595); thread value + register_fee of stake_coin, ADA
+  / excepted (287-302); no holder input spent (494-497); exactly
+  / one auth NFT minted (517-525).
+  / DeregisterStake (604-631): holder input resolved (606-610);
+  / registry removes the holder at the given index -- id verified,
+  / skip_holders decremented when it was skipped -- or, negative
+  / index, the id must be absent and nothing changes (346-384);
+  / holder checks and the register-fee value growth apply unchanged
+  / (622-629; deregistration also pays the fee); one holder input
+  / spent (630); exactly one auth NFT burned (506-514).
+  / UpdateStake (632-669): both holder states resolved (634-642);
+  / weight at stake_index_in_holder_list replaced, ids untouched
+  / (387-421); both holders valid and params-identical (656-664);
+  / values preserved, ADA excepted (305-311); one holder spent
+  / (668); no auth NFT minted (528-530).
+  / MineBlockUpdateStake (670-728): weight update as for
+  / UpdateStake (424-452); aux datum under 100 serialized bytes
+  / (455-456); new chain head: validity inside the exclusive slot
+  / interval (83-108), slot strictly increasing and a multiple of
+  / slot_leader_interval (163-169), block_number + 1 (171), hash =
+  / sha2_256(elected leader number, previous head CBOR, previous
+  / producer signature) (176-180); producer state = signature, aux,
+  / sha2_256(previous producer state) (463-467); skip_holders = 0
+  / (474); producer resolved from the reference input (228-234) is
+  / the weighted-sample election (185-211) holding the elected id
+  / within num_slot_leaders (247-253); commit-reveal verifies as
+  / sha2_256(secret) == committed_hashes[0] and sha2_256(head CBOR
+  / + secret) == slot_leader_sig (256-263, util.py:181-186);
+  / committed hashes rotate (713-717) with a 32-byte tail (718-720);
+  / thread value shrinks by floor(reserve * fraction_per_block)
+  / (266-284); no auth NFT minted (727); one holder spent (728).
+  / The redeemer itself, the mint and withdrawal views, the input/
+  / output/reference-input traversals, the output-datum and
+  / output-size reads, the whole-range validity containment,
+  / sha2_256 and CBOR serialization, byte concatenation, the
+  / registry list surgery, the weighted-sample recursion, and the
+  / fee, reward, and slot-alignment arithmetic are all outside the
+  / locked contract (recorded gaps); a surrogate condition would
+  / state a rule the source does not make, so the policy states
+  / none.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's resolve_datum_unsafe (554-556)
+/ matches the required-Just decode; the spent-input identity the
+/ source recovers by index with the out_ref assert (546-548) is
+/ boundary work.
+compiledValidator:PlutusV3.spendingValidator[
+  StakeChainStateV1.StakeChainV1State;
+  stakechainLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+
+/ Locked-form artifact: accepted-pending-route per A6 (the locked
+/ fixture itself fails the campaign-base check route; style-guide
+/ verification note 2026-09-22); the controller verifies the route
+/ at the integration gate.

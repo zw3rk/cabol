@@ -1,0 +1,16 @@
+{
+ "unit": "CU-097-mesh-swap",
+ "corpus_row": "CC-0097",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.karda",
+ "oracle": {
+  "repo": "MeshJS/mesh",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "path": "packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak",
+  "note": "spend swap.ak v2 Cancel/Swap; artifact reads datum key initiator the declared SwapDatum does not declare (KRD-06), check refuses located"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2826.*initiator",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal: karda check/compile refuses with a located diagnostic and no artifact ships"
+}

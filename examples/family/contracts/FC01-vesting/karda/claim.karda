@@ -1,0 +1,40 @@
+/ FC01 vesting claim — locked rewrite (lane 90 r2 item 4, subset read).
+/
+/ Policy: the spending datum's beneficiary must have signed AND the
+/ validity range must start at or after the datum deadline. One
+/ artifact serves every agreement. There is no paid leg (the battery
+/ pins "unpaid accepts"; the frozen corpus pins payment
+/ noninterference).
+/ The retired legs (quoted verbatim from the array route):
+/   signed: datum`beneficiary in tx`signatories
+/   unlocked: tx`validity`from >= datum`deadline
+/   ok: signed & unlocked
+/   require["vesting claim failed"] ok
+/ The locked form spells the same legs with shipped prims plus the 3G
+/ subset projection. The retired ambient reads take field 0 and field
+/ 1 of the datum Constr of any tag and any arity >= 2 (measured: tag-1
+/ accepts, one-field faults, three-field accepts); the locked form
+/ spells exactly that read with the shipped Maybe unwrap (Just tag 0,
+/ arity 1, named checks) plus `field[datum; 0]`/`field[datum; 1]`
+/ (positional, any tag, faulting out-of-range exactly like the older
+/ route's per-field reads). An exact whole-datum cast cannot serve
+/ here: it pins tag 0 and 28-byte key width, rejecting the short
+/ teaching labels the retired route accepts.
+imports:`PlutusV3;
+claimLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  rawDatum: s`datum;
+  require["datum must be present"; 0 = constrTag[rawDatum]];
+  maybeFields: constrFields[rawDatum];
+  require["datum must be present"; 1 = count[maybeFields]];
+  datum: first[maybeFields];
+  beneficiary: field[datum; 0];
+  deadline: field[datum; 1];
+  signed: beneficiary in ctx`tx`signatories;
+  unlocked: ctx`tx[`validity;`from] >= deadline;
+  ok: signed & unlocked;
+  require["vesting claim failed"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[claimLogic];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

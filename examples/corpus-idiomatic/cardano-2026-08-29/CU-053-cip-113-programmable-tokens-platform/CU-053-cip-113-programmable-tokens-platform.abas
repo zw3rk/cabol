@@ -1,0 +1,152 @@
+' RECORDED GAP (lane 99 r24): blacklist init/insert/remove need input/output scans, mint quantities + datum decodes (blacklist_mint.ak:27-139); the surface refuses the projection below.
+' unit-id: CU-053-cip-113-programmable-tokens-platform
+' corpus-row: CC-0053
+' source-repo: cardano-foundation/cip113-programmable-tokens-platform
+' source-commit: e63fa0af433ee39b2069521c2dd7579e1c919f89
+' source-path: src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+' source-sha256: 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327
+' license: Apache-2.0
+' purpose: minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0053-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' CIP-113 programmable tokens - freeze-and-seize blacklist minting
+' policy (cardano-foundation/cip113-programmable-tokens-platform,
+' src/substandards/freeze-and-seize/validators/blacklist_mint.ak,
+' validator blacklist_mint, lines 21-146). The policy owns the linked
+' list of sanctioned public-key hashes behind CIP-113 freeze-and-seize
+' tokens; only its authorized manager may extend or shrink the list.
+' The validator is parameterized by utxo_ref: OutputReference and
+' manager_pkh: ByteArray (line 21) and runs on the Mint purpose
+' (line 22) over the three-variant redeemer BlacklistRedeemer =
+' BlacklistInit | BlacklistInsert { key } | BlacklistRemove { key }
+' (lib/types.ak:99-106). Every branch first runs collect_node_ios
+' (line 24; lib/linked_list.ak:77-108): the node inputs and node
+' outputs are the transaction inputs and outputs that carry any token
+' of this policy, and when some node input exists every node output
+' must sit at the first node input's address. The checks lean on
+' lib/linked_list.ak, lib/types.ak, and lib/utils.ak of the same
+' commit; those files sit outside the pinned source path and were read
+' for fidelity only.
+'
+' Per redeemer variant:
+' - BlacklistInit (lines 27-35): one-shot binding - some transaction
+'   input must spend utxo_ref (lines 28-32); then
+'   validate_blacklist_init (lib/linked_list.ak:136-155): no node
+'   inputs; exactly one node output, which must validate as a
+'   blacklist node (validate_blacklist_node_output,
+'   lib/linked_list.ak:47-74: value of exactly two unique tokens;
+'   exactly one node token of this policy, quantity 1, named the node
+'   key or the empty origin name; inline datum decoding as
+'   BlacklistNode { key, next }; key < next by bytearray_lt,
+'   lib/utils.ak:103-105); the node is the origin (key empty,
+'   lib/types.ak:8; next the 30-byte all-ff sentinel,
+'   lib/linked_list.ak:150-151); and the mint mints exactly the origin
+'   token (has_nft, lib/linked_list.ak:153).
+' - BlacklistInsert { key } (lines 37-88): the manager must sign
+'   (manager_pkh in extra_signatories, lines 39-43); exactly one node
+'   input, the covering node, carrying an inline BlacklistNode datum
+'   (lines 46-48); the mint mints exactly one node token named key
+'   (has_nft, line 51); every node output validates as a blacklist
+'   node (lines 54-58); one output is the updated covering node
+'   (covering.key -> key, lines 62-66; lib/linked_list.ak:204-210) and
+'   one is the inserted node (key -> covering.next, lines 68-74;
+'   lib/linked_list.ak:195-201); conjoined (lines 75-87): key is
+'   28 bytes (line 77); manager signed; single mint; the insert is
+'   bracketed by the covering node, covering.key < key < covering.next
+'   (lines 81-82); exactly two node outputs (line 84); both shapes
+'   present.
+' - BlacklistRemove { key } (lines 90-139): the manager must sign; the
+'   node inputs decode to exactly two inline BlacklistNode datums
+'   (lines 98-108); exactly one node output, itself a valid node
+'   (lines 111-113); the mint burns exactly one token named key
+'   (quantity_of == -1, lines 116-117); the surviving output must
+'   merge the pair - node_a removed: output { key = node_b.key,
+'   next = node_a.next } and node_b.next == key; node_b removed:
+'   output { key = node_a.key, next = node_b.next } and
+'   node_a.next == key; otherwise fail "Neither input matches the key
+'   to remove" (lines 120-130); conjoined with manager signed, single
+'   burn, and exactly two node inputs (lines 132-138).
+' - Any non-Mint purpose fails (else(_), lines 143-145); CASE ELSE
+'   below carries that totality.
+'
+' Expressibility: the minting purpose exceeds MINTING CONTEXT pins (probe ABA-20-minting-own.abas spells the boundary, not the node legs) on this locked
+' surface - MINTING CONTEXT validators spell and evaluate here, and re-heading the
+' policy as a spending validator would swap its purpose - so the policy
+' body is not rendered by this file, and this validator is an unreached record of (probe ABA-20-minting-own.abas)
+' the owed policy, not a deployable replacement. Beyond the
+' purpose, none of the legs' conditions is spellable: there is no
+' transaction input/output access or output-reference equality (the
+' one-shot utxo_ref check), no minted-value census beyond own-policy pins (probe ABA-20-minting-own.abas spells those) and no
+' token-quantity predicate (has_nft, quantity_of == -1), no
+' list-length or exactly-N destructuring over node inputs and outputs,
+' no inline-datum read or BlacklistNode decode on other UTxOs, no
+' bytestring literal, length, or ordering (bytearray_lt, the 28-byte
+' key check, the origin and sentinel names), and the insert/remove
+' redeemer field key cannot be bound (only the LD-A4 bare
+' SELECT CASE REDEEMER shape is sanctioned here). The validator
+' parameters utxo_ref and manager_pkh have no locked parameter form beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas;
+' they are recorded here, not relocated to a datum (a mint policy has
+' no spending datum, and moving the manager into transaction-
+' controlled data would change the trust model), and no key hash or
+' output-reference literal is fabricated.
+'
+' Posture note: each leg authorizes a real state transition -
+' initializing, extending, or shrinking the sanction list - so spelling
+' an accept without the owed verification would authorize unverified
+' mints, burns, and list rewiring. Every leg keeps its REJECT below
+' (unreached — check refuses at line 119; the unit ships nothing, so no
+' posture is deployed and nothing is accepted, rejected, or fail-closed
+' by it). The source conditionally accepts the one-shot init and the
+' manager-signed, correctly ordered insert and remove operations that
+' keep the blacklist linked list well-formed.
+
+CONTRACT FamilyBlacklistMint
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (types.ak:99-106: BlacklistInit = Constr 0, BlacklistInsert =
+' Constr 1, BlacklistRemove = Constr 2). The source is minting;
+' this shell is spending (see header). Arm bodies unchanged.
+TYPE BlacklistInit AS CONSTR 0 ()
+TYPE BlacklistInsert AS CONSTR 1 ()
+TYPE BlacklistRemove AS CONSTR 2 ()
+
+VALIDATOR BlacklistMint
+    SPENDING CONTEXT Ctx
+    DIM BlacklistInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 119 above;
+    ' the input/output-scan, mint-quantity and datum-decode gaps need a
+    ' source guard per the line-1 comment.
+
+    SELECT CASE REDEEMER
+        CASE BlacklistInit
+            ' One-shot origin mint: spend the policy's utxo_ref, mint
+            ' exactly the origin node token, and emit the single
+            ' well-formed origin node (empty key, all-ff next). No
+            ' input, output, value, or bytestring access exists on
+            ' this surface.
+            REJECT "blacklist init cannot be verified"
+        CASE BlacklistInsert
+            ' Manager-signed ordered insert. The redeemer's key field
+            ' cannot be bound here, and the manager signature, 28-byte
+            ' key length, single mint, covering-node ordering
+            ' (covering.key < key < covering.next), and the two
+            ' well-formed node outputs (updated covering node plus
+            ' inserted node) have no spelling on this surface. (probe ABA-08-ctx-outputs.abas)
+            REJECT "blacklist insert cannot be verified"
+        CASE BlacklistRemove
+            ' Manager-signed ordered remove: burn exactly the removed
+            ' key's token and merge its two node inputs into one
+            ' output node. The redeemer's key field, the signer test,
+            ' the burn quantity, and the merge equalities are all
+            ' unverifiable here.
+            REJECT "blacklist remove cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

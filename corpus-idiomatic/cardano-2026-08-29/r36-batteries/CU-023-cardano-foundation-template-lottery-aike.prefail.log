@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-023-cardano-foundation-template-lottery-aike.prefail.log
+unit: CU-023-cardano-foundation-template-lottery-aike  corpus-row: CC-0023
+oracle: {"blob_sha": "4d5e08f480d8a2e3da86a3766db4b368578aed45", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Timeout1/Settle; pre-gap form battery", "path": "lottery/onchain/aiken/validators/lottery.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_234_32573
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row probe-timeout1-revealed-no-burn  expect=reject
+  why: PROBE fail-open: artifact guards (from 2000>1000, player2 signs) pass so artifact ACCEPTS; source REJECTS: P1 already revealed (n1 set) so Timeout1's unrevealed sentinel fails and Settle pays the parity winner, and the LOTTERY_TOKEN burn plus no-continuing-output legs are absent (lottery.ak:97-105, :127-135)
+  default=accept o1=accept MISMATCH
+  encode: 
+row reject-timeout1-early  expect=reject
+  why: source rejects: valid_after(end_reveal) fails (lottery.ak:97-99); artifact rejects: from > endReveal fails
+  default=reject o1=reject OK
+  encode: 
+row reject-timeout1-unsigned  expect=reject
+  why: source rejects: key_signed(player2) fails (lottery.ak:97-99); artifact rejects: player2 membership fails
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row probe-timeout1-revealed-no-burn mismatch (default=accept o1=accept)

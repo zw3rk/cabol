@@ -1,0 +1,207 @@
+' RECORDED GAP (lane 99 r24): guarantee/fund/coupon/repay stages need deposit scan Ctx.Inputs (coupon-bond-guaranteed.yaml:38-177); the surface refuses the projection below.
+' unit-id: CU-175-marlowe-example-guaranteed-coupon-bond
+' corpus-row: CC-0175
+' source-repo: marlowe-lang/marlowe-cardano
+' source-commit: 99f432d8ef9dbd1b52b7fa089254de15913b490f
+' source-path: marlowe-cli/test/inline/role-based/cli/coupon-bond-guaranteed.yaml
+' source-sha256: 4ee19fab42b15681e85e2164d5d3d13c66bb9f9891ec1732403edc86eb3b05d7
+' license: Apache-2.0
+' purpose: Marlowe contract (input application is the Marlowe spending boundary; built as spending; the role-payout redemption boundary is a second spending validator (the role-payout script) and the role-token mint is minting -- both recorded gaps)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w6-cu-0175-adabasic
+' reviewer: queued
+
+' Marlowe guaranteed coupon bond (marlowe-cli inline role-based CLI
+' test, testName "Coupon Bond Guaranteed", coupon-bond-guaranteed.yaml
+' :1). The YAML embeds the full Marlowe contract (:31-177) and drives a
+' lifecycle around it: the guarantor mints the three role tokens
+' (:17-24) and creates the contract, posts the 62 ADA guarantee
+' (:199-212), the lender funds the 50 ADA loan (:222-235), the borrower
+' withdraws it (:245), pays two 4 ADA coupons (:253-266, :276-289) and
+' the 54 ADA principal-plus-interest repayment (:299-313), and the
+' lender and guarantor redeem their role payouts (:328, :336). Wallet
+' creation (:5-15), the balance checks (:181-197, :216-343), and the
+' AutoRuns (:179, :214, :237, :268, :291, :314) are marlowe-cli
+' scenario plumbing with no on-chain counterpart. Ada is spelled as the
+' empty token (currency_symbol and token_name both "", e.g. :48-50).
+'
+' Contract shape (:31-177; the same five-When skeleton as the golden
+' reference data coupon-bond-guaranteed.contract, which scales the
+' constants to principal 100000000, coupon 5000000, timeouts
+' 300000..1500000): let Principal = 50000000 (:31-32) and let Interest
+' = 4000000 (:34-35), then five nested When stages whose fences sit
+' exactly 31536000000 ms (one year) apart -- 1929587625000, 1961123625000,
+' 1992659625000, 2024195625000, 2055731625000 (:176, :158, :156, :154,
+' :152). Stage 1: the guarantor role deposits Principal + 3 x Interest
+' = 62000000 into the lender's role account (:38-52); timeout close
+' (:176-177). Stage 2: the lender role deposits Principal = 50000000
+' into the borrower's role account (:55-64), which immediately pays
+' the principal to the borrower role (:66-75); on timeout the unused
+' guarantee refunds -- Principal + 3 x Interest paid from the lender's
+' account to the guarantor role, then close (:158-175). Stage 3: the
+' borrower role deposits Interest into the lender's account (:78-87)
+' and the account pays it to the guarantor role (:89-98); timeout
+' close (:156-157). Stage 4: the same coupon again (:101-110,
+' :112-121); timeout close (:154-155). Stage 5: the borrower role
+' deposits Principal + Interest = 54000000 into the lender's account
+' (:124-136) and the account pays it to the guarantor role (:138-150),
+' then close (:151); timeout close (:152-153).
+'
+' W6 model-translation track: the source is a Marlowe contract
+' definition, not a hand-written Plutus validator. The artifact renders
+' the contract's on-chain policy as a locked-surface spending stand-in:
+' Marlowe applies inputs by spending the contract UTxO, so the artifact
+' is built spending. The role-payout redemptions (the test's Withdraw
+' operations, :245, :328, :336) run on the separate role-payout spending
+' validator (role token required in valueSpent; withdrawn by spending the
+' payout UTxO -- per Run.hs withdrawFunds) and are a recorded second-script
+' gap (ABA-20: no value access, no pair-datum schema), while the role-token
+' mint (:17-24) is the one minting-purpose gap.
+'
+' No USES and no DIM: the on-chain datum of a Marlowe instance is the
+' Marlowe state -- accounts, bound values, choices, minTime -- plus the
+' merkleized remaining contract; no locked-surface schema or in-file
+' record can carry a continuation contract; every leg below is REJECT,
+' so nothing reads a typed datum (CU-142 precedent). The
+' policy constants (Principal 50000000, Interest 4000000, and the five
+' fences) therefore stay source literals documented here instead of
+' relocating into a datum (ABA-24(3) not triggered: no leg reads a
+' datum).
+'
+' All four input classes are unshipped REJECT records (posture ladder rung b,
+' ABA-22; CU-017/CU-142 posture, CU-212 accept arm). What each Marlowe input
+' owes, per the pinned V1 semantics: the deposit applies only on an
+' exact account/party/token/amount match (Semantics.hs:684-696); every
+' party in this contract is a role token whose holding authorizes the
+' input, and the surface has no role construct -- its nearest spellable legs are signer-membership OR/AND (probe ABA-20-or-and.abas),
+' but signer membership (ABA-15) is not rendered: a Ctx.Signers gate would
+' swap the source's role authorization for signatures and require an
+' invented identity (FAM-2, ABA-16; CU-146 rule). The stage that
+' selects each leg lives in the Marlowe state (accounts and the
+' merkleized remaining contract), so stage discrimination is
+' unobservable without the datum; redeemer payload binding beyond
+' LD-A4's bare REDEEMER selection is unattested (ABA-20), and the
+' deposit party, account, token, and amount all ride the payload. Each
+' stage's pay -- the funding payout to the borrower role (:66-75), the
+' three pass-throughs from the lender's account to the guarantor role
+' (:89-98, :112-121, :138-150), and the timeout refund (:159-175) --
+' moves value out of an account to a role payout (Semantics.hs:599-616,
+' giveMoney :575-582), which needs output/value access the surface does
+' not expose (ABA-08, ABA-20). The five fences are the one expressible
+' family: the V1 semantics keeps a When case live only while the
+' validity lower bound is strictly before the timeout -- timeout <=
+' startTime already reduces to the timeout continuation
+' (Semantics.hs:620-630), i.e. REQUIRE Ctx.ValidityStart < Deadline,
+' strictly -- but only Ctx.ValidityStart is exposed (LD-A3), the full
+' validity interval has no locked spelling (ABA-20), and no sanctioned
+' constant-literal spelling exists for the fence constants (ABA-16/
+' FAM-2 open decision; no corpus artifact compares ValidityStart
+' against a literal), so the fences are recorded gaps, not rendered
+' guards: rendering the signer and timeout gates anyway would accept
+' the state transition with none of its substance verified (CU-169
+' posture). The redeemer's list-and-merkleization wrapper (MarloweInput
+' with MarloweTxInput = Input InputContent | MerkleizedTxInput
+' InputContent BuiltinByteString, marlowe/src/Language/Marlowe/Scripts/
+' Types.hs:85-90, beyond the scalar key view (ABA-08-redeemer-key-view.abas)) has no spelling here; the arms below discriminate the
+' InputContent algebra (Semantics/Types.hs:338-341), the level the
+' contract's own case arms match.
+'
+' Redeemer stand-in naming: Marlowe inputs are IDeposit records, not
+' named actions; the four CASE labels name the four deposit classes of
+' this contract's when arms, distinguished by party, account, and
+' amount (PascalCase per house style; CU-212 endpoint-renaming
+' precedent). The coupon class covers two stages -- the first and
+' second interest payments have identical input content, so only the
+' contract's own stage, never the redeemer, tells them apart. CASE ELSE
+' covers every other input class: IChoice and INotify match no arm of
+' this deposit-only contract (applyCases exhausts to ApplyNoMatchError,
+' Semantics.hs:720-733, wrapped as ApplyAllNoMatchError at :793), and
+' the timeout-close refunds (:152-157, :175-177; Semantics.hs:594-598
+' refundOne on Close) are value movements this surface cannot verify.
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 152
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM CouponDeposits AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, the (probe ABA-03-bare-datum.abas)
+' guarantee/fund/coupon/repay stages still need the deposit scan;
+' the source guard stands. The source conditionally accepts the
+' five deposit classes in their live windows plus the timeout
+' continuations; no acceptance is claimed here. The off-chain
+' lifecycle around the contract (wallet creation, mint,
+' prepare/autorun, balance checks, withdrawals,
+' coupon-bond-guaranteed.yaml:3-343) is driver and test content
+' with no on-chain counterpart on this surface.
+
+CONTRACT FamilyMarloweGuaranteedCouponBond
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0 guarantor IDeposit, Constr 1
+' borrower IDeposit, Constr 2 coupon IDeposit, Constr 3 repay
+' IDeposit); the CASE labels name the four deposit classes (see
+' header). Arm bodies unchanged.
+TYPE Guarantee AS CONSTR 0 ()
+TYPE Fund AS CONSTR 1 ()
+TYPE Coupon AS CONSTR 2 ()
+TYPE Repay AS CONSTR 3 ()
+
+VALIDATOR GuaranteedCouponBond
+    SPENDING CONTEXT Ctx
+    DIM CouponDeposits AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE Guarantee
+            ' The guarantor's collateral posting
+            ' (coupon-bond-guaranteed.yaml:38-52): Principal + 3 x
+            ' Interest = 62000000 by role GuarantorRoleToken into the
+            ' lender's role account, live only while the validity lower
+            ' bound is strictly before 1929587625000 (:176). The source
+            ' owes this arm the exact account/party/token/amount match
+            ' (Semantics.hs:684-696), the role authorization, and the
+            ' credit into the lender's account; none is spellable here
+            ' (see the provenance notes).
+            REJECT "guarantee deposit cannot be verified"
+        CASE Fund
+            ' The lender's disbursement (:55-64): Principal = 50000000
+            ' by role LenderRoleToken into the borrower's role account,
+            ' strictly before 1961123625000 (:158), then the account
+            ' pays the principal to the borrower role (:66-75), and on
+            ' timeout the unused guarantee refunds to the guarantor role
+            ' (:159-175). The match, the role authorization, the payout,
+            ' and the refund are all unverifiable here (see the
+            ' provenance notes).
+            REJECT "loan deposit cannot be verified"
+        CASE Coupon
+            ' The borrower's interest payments (:78-87, :101-110):
+            ' Interest = 4000000 by role BorrowerRoleToken into the
+            ' lender's role account, first while strictly before
+            ' 1992659625000 (:156), then while strictly before
+            ' 2024195625000 (:154); each stage pays the coupon from the
+            ' lender's account to the guarantor role (:89-98, :112-121).
+            ' Both stages share one input content, so the redeemer
+            ' cannot tell them apart; the stage check, the role
+            ' authorization, and the pass-through payout are all
+            ' unverifiable here (see the provenance notes).
+            REJECT "coupon payment cannot be verified"
+        CASE Repay
+            ' The borrower's maturity payment (:124-136): Principal +
+            ' Interest = 54000000 by role BorrowerRoleToken into the
+            ' lender's role account, while strictly before
+            ' 2055731625000 (:152), then the account pays principal
+            ' plus interest to the guarantor role (:138-150) and the
+            ' contract closes (:151). The match, the role
+            ' authorization, and the pass-through payout are all
+            ' unverifiable here (see the provenance notes).
+            REJECT "loan repayment cannot be verified"
+        CASE ELSE
+            ' IChoice and INotify match no arm of this deposit-only
+            ' contract (Semantics.hs:720-733 applyCases exhausting to
+            ' ApplyNoMatchError, wrapped at :793), and the timeout-close
+            ' refunds (:152-157, :175-177; Semantics.hs:594-598) are
+            ' value movements this surface cannot verify.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

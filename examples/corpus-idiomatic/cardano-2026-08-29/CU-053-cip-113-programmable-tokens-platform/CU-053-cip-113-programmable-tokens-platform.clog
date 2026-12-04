@@ -1,0 +1,121 @@
+% unit-id: CU-053-cip-113-programmable-tokens-platform
+% corpus-row: CC-0053
+% source-repo: cardano-foundation/cip113-programmable-tokens-platform
+% source-commit: e63fa0af433ee39b2069521c2dd7579e1c919f89
+% source-path: src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+% source-sha256: 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327
+% license: Apache-2.0
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0053-cardalog
+% reviewer: queued
+%
+% CIP-113 programmable tokens — blacklist minting policy (source
+% blacklist_mint.ak): the mint-purpose validator (source lines 21-22,
+% parameters utxo_ref: OutputReference and manager_pkh: ByteArray) that
+% manages the linked list of sanctioned addresses as node UTxOs. Every
+% branch first splits node inputs/outputs with collect_node_ios
+% (source line 24; linked_list.ak:77-108: keep inputs/outputs whose value
+% carries the policy's node token; all node outputs must sit at the first
+% node input's address). Policy decisions carried by this record:
+% (1) BlacklistInit (Constr 0) — the one-shot gate requires some tx input
+% to spend the deployment-applied utxo_ref (source lines 28-32), then
+% validate_blacklist_init (linked_list.ak:136-155): no node inputs, exactly
+% one node output whose shape validate_blacklist_node_output enforces
+% (linked_list.ak:47-74: exactly two unique tokens, exactly one node token
+% of this policy, inline BlacklistNode datum, key < next, token name equals
+% the node key or the origin name, quantity 1), the origin node with empty
+% key (linked_list.ak:150) and the 30-byte all-ff next bound
+% (linked_list.ak:151), minting exactly one origin token
+% (linked_list.ak:153); (2) BlacklistInsert{key} (Constr 1) — the manager
+% must sign (source lines 39-43), exactly one covering node input with an
+% inline BlacklistNode datum (source lines 46-48), exactly one token minted
+% under the redeemer key (assets.has_nft, source line 51), exactly two node
+% outputs (source line 84) split into the updated covering node
+% (key unchanged, next -> key; linked_list.ak:204-210) and the inserted
+% node (key -> key, next = old next; linked_list.ak:195-201), the new key
+% 28 bytes (source line 77) and strictly ordered between covering.key and
+% covering.next (bytearray_lt, source lines 79-81; utils.ak:103-105);
+% (3) BlacklistRemove{key} (Constr 2) — the manager must sign (source lines
+% 92-96), exactly two node inputs with inline datums (source lines 98-108,
+% 136), exactly one node output (source lines 111-113), exactly one token
+% burned under the redeemer key (quantity_of == -1, source lines 116-117),
+% and the merge: whichever input node carries the key is removed while the
+% other covers, the merged output taking the coverer's key and the
+% removed node's next (source lines 120-130; fail otherwise, source line
+% 129). Any other script purpose fails (source lines 143-145).
+%
+% purpose is minting and is preserved. The locked head schema has no
+% minting purpose constructor (a would-be minting_script/1 — the CU-005/
+% CU-084/CU-052 recorded disposition), and giving the entry a
+% spending_script head would swap the purpose and fail-open under a
+% purpose this validator never runs.
+%
+% Locked-surface expressibility: every branch carries indispensable
+% conjuncts with no attested locked form — the one-shot input scan for
+% utxo_ref, the tx mint field (assets.has_nft / assets.quantity_of, TxInfo
+% mint field 4), the collect_node_ios input/output value scans with their
+% same-address pinning, the inline BlacklistNode datum decode of arbitrary
+% node outputs (types.ak:36-40), bytearray length and lexicographic
+% bytearray_lt ordering, the list length/destructuring of the
+% exactly-one/exactly-two node shapes, and the redeemer payload itself
+% (BlacklistInsert/BlacklistRemove carry key — unattested redeemer-pattern
+% heads, CLG-15). The manager-signature membership (tx_signer/2) is
+% expressible in isolation but no clause can reach it: its branch is not
+% selectable. The expressible subset is therefore the entry declaration
+% plus the redeemer tag ladder, exactly the CU-052 sibling disposition in
+% this repository.
+%
+% Posture (CLG-17, whole-policy rung): reject-all — export_validator
+% declares the entry, the three tag facts are kept, and NO clause selects
+% any tag (the CU-017 inexpressible-leg pattern, taken whole; the
+% CU-052 sibling posture); a solution accepts, no solution rejects
+% (LD-D1). Net acceptance relation (CLG-17): strictly stronger than the
+% source — every context rejects where the source conditionally accepts a
+% well-formed origin/insert/remove list operation behind the one-shot,
+% manager, mint, ordering and node-shape gates, and nothing is accepted
+% where the source rejects. Fail-closed is the faithful posture:
+% accepting without those gates would authorize unverified mutation of
+% the sanctioned-address list.
+%
+% Parameters (CLG-19.3): utxo_ref (OutputReference) and manager_pkh
+% (ByteArray) are deployment-applied validator parameters; every leg that
+% would consume them is gapped or unreachable (the manager leg is
+% expressible in isolation but its branch is unselectable, so no dead
+% helper is fabricated), giving them no cardalog call site here — values
+% are fixed at deployment and no hex literal is fabricated (CLG-10,
+% CLG-19.3).
+%
+% No datum module is imported because no clause consumes a datum or
+% redeemer schema (CU-084/CU-052 precedent); BlacklistNode rides only in
+% gapped output decodes. No traversal_bound is declared because no clause
+% enumerates signatories — unused bounds are located errors (LD-D2,
+% CLG-13). The source states no validity-interval constraint; none is
+% added. Locked-form artifact: accepted-pending-route per A6 (the locked
+% fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22).
+
+:- module(cu053_cip_113_programmable_tokens_platform, [blacklist_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(blacklist_mint/1).
+
+% BlacklistRedeemer constructor tags follow declaration order
+% (types.ak:99-105): BlacklistInit = Constr 0, BlacklistInsert{key} =
+% Constr 1, BlacklistRemove{key} = Constr 2. The tag facts are kept per
+% the CLG-17 reject-all posture; no clause selects any of them.
+:- predicate(blacklist_init_tag/1).
+:- argument(blacklist_init_tag/1, 1, integer, in).
+:- determinism(blacklist_init_tag/1, semidet).
+:- predicate(blacklist_insert_tag/1).
+:- argument(blacklist_insert_tag/1, 1, integer, in).
+:- determinism(blacklist_insert_tag/1, semidet).
+:- predicate(blacklist_remove_tag/1).
+:- argument(blacklist_remove_tag/1, 1, integer, in).
+:- determinism(blacklist_remove_tag/1, semidet).
+
+blacklist_init_tag(0).
+blacklist_insert_tag(1).
+blacklist_remove_tag(2).

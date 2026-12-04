@@ -1,0 +1,9 @@
+87315f3e4443753cacc46e3b1f9588bad833c2b0795cc702e56c679139f4c3bb  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.clog
+18058b766af1e55651b2b87140d9f100cf4142350bf9b4fbb086d051669b5275  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/SOURCE.md
+2189e6925f3ba29aae59d584ec874b6a453cecbbb4c45e3a9ff7a376a54cabe7  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/LIMITATIONS.md
+af2a53bfaa56bba85a136a8ef09c2a710f82599a9fdc7431397030b2be28a1ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+1b3626b2b130ad4117074b89b74e2a713a580b06e060cdb4744a87399a81dc91  lode/language-family/locked-surface-migration-2026-09-14/plutus-v3-abi-pin.json
+5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/parameter-validation.ak

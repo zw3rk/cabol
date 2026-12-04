@@ -1,0 +1,8 @@
+28cf66304e43bb100404b13dabb33035dff53405641a314d8494826a4ccab5fa  examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.clog
+73fea662bb211da8bb03e8123ad1244d0508afe319510ee91b9bf54f4e23fe44  examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/SOURCE.md
+646ef2e59cf909f03b0a052955ab8b4c4a5edb1a54120f4b2af117247a617d74  examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/LIMITATIONS.md
+9a97e5f83bad873be22788f4ece186044d3970b6e2607e1086b4ef6fbd319062  examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/VERIFICATION.md
+ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Voting/Contracts/Voting.hs
+755961a8e7dd134442db73da457efc0d9432fddf8fcfcfce01bc7c9594f38bb7  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Voting/Contracts/VotingPlinth.hs
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md

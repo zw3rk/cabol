@@ -1,0 +1,536 @@
+      * unit-id: CU-110-opshin-example-pool-validator
+      * corpus-row: CC-0110
+      * source-repo: OpShin/opshin
+      * source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+      * source-path: examples/smart_contracts/pool_validator.py
+      * source-sha256: 8fa5826aaffb55c75c89bab3c638e48bc0a1c06047630914099054bfe62241c7
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0110-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-110-POOL-VALIDATOR.
+       AUTHOR. "W4-CU-0110-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the OpShin pool validator
+      * (examples/smart_contracts/pool_validator.py): the state
+      * machine of a constant-product AMM pool. One pool UTxO —
+      * locked at this script, holding exactly one pool NFT —
+      * continues through every transition; the redeemer picks
+      * Swap, DepositLiquidity or WithdrawLiquidity and the
+      * validator checks the continued state against the spent
+      * state. It is the spending counterpart of the LP minting
+      * policy translated as CC-0104: the LP asset is identified
+      * by (lp_token, pool_nft.name), the same name match that
+      * policy gates.
+      *
+      * Datum PoolDatum = Tuple[AssetClass, AssetClass,
+      * AssetClass, PolicyId, int, int] (68-71), decoded from
+      * the INLINE spending datum:
+      *   0 token_a    AssetClass sold/bought by the pool
+      *   1 token_b    AssetClass on the other side
+      *   2 pool_nft   AssetClass of the singleton pool NFT
+      *   3 lp_token   PolicyId of the LP token policy
+      *   4 minted_lp_tokens  current LP supply (the state)
+      *   5 swap_fee   numerator over fee_den = 1000 (36)
+      * AssetClass = Constr 0 [PolicyId, TokenName] (6-11).
+      * Redeemer (int, 13-15): Swap = 0 | DepositLiquidity = 1 |
+      * WithdrawLiquidity = 2; other values assert "Invalid
+      * redeemer" (129-130).
+      *
+      * Source policy (validator, 59-130): the purpose must be
+      * Spending (62-65; own_input = own_spent_utxo, 63); the
+      * input datum is resolved with resolve_datum_unsafe
+      * (68-71); the own output is the FIRST output holding
+      * exactly one pool NFT (find_own_output 51-56, 73, missing
+      * output asserts); new_minted_lp is the mint quantity of
+      * (lp_token, pool_nft.name), 0 when absent (quantity_of,
+      * 22-26, 74); in/out token quantities come off the own
+      * input and own output values (quantity_of_asset 18-19,
+      * 76-80); the output datum must be SomeOutputDatum (82-88)
+      * and yields the new state (89-96); the input holds
+      * exactly one pool NFT (98); the own output carries no
+      * reference script (99-100); the pool configuration is
+      * immutable (101-105: token_a, token_b, pool_nft,
+      * lp_token, swap_fee preserved; only minted_lp_tokens
+      * moves). Legs: DepositLiquidity (107-112) requires the
+      * LP supply to move by exactly the minted amount, a
+      * positive mint, and out_minted^2 <= out_a * out_b;
+      * WithdrawLiquidity (113-118) the same with a negative
+      * mint; Swap (119-128) freezes the LP supply, requires
+      * new_minted_lp == 0 and check_swap (39-48) with
+      * get_diff (29-33) = max(new - old, 0), fee_den = 1000
+      * (36) and fee_num = swap_fee.
+      *
+      * Surface mapping. The Spending assert is the TAG 1
+      * purpose declaration (LD-C3; SCRIPT-PURPOSE cannot
+      * accompany a tagged LINKAGE, CBL-04). The int redeemer is
+      * typed USAGE INTEGER and dispatched with EVALUATE ...
+      * WHEN OTHER (CBL-14; the CU-107 shape). AssetClass datum
+      * fields stay opaque Data and are destructured with
+      * data-constr-field-bytes; the immutability legs compare
+      * whole Data with data-equals (exact Constr equality) and
+      * the raw PolicyId with EQUALS-BYTES (the CU-106 idiom).
+      * Probe discipline is the CU-213/CU-088 census-then-probe
+      * idiom: count-tx-inputs-at-script == 1 and
+      * count-tx-outputs-at-script == 1 pin the custody folds
+      * (sum-input/sum-output-value-at-script) and the
+      * first-at-script datum reads to the source's own_input
+      * and own output. value-of-mint-asset is exactly
+      * quantity_of (0 when absent, negative on burn).
+      * check_swap becomes the CHECK-SWAP paragraph (CBL-16);
+      * get_diff is inlined twice (no parameterized subroutines,
+      * CBL-25).
+      *
+      * Instantiation (CBL-30(3)): WS-OWN-HASH is this
+      * validator's own script hash — the payment credential of
+      * the pool address. A spending validator has no self-hash
+      * binding, so the deployer substitutes the 28-byte hash
+      * at deployment (the CU-106/CU-088 spelling); VALUE SPACES
+      * defers initialization. Unresolved, both censuses read 0
+      * and every transaction rejects (fail-closed).
+      *
+      * Recorded gaps and disclosed deviations (CBL-26/CBL-28):
+      *   - Own-output identification (51-56, 73): the source
+      *     scans ALL outputs for the first holding exactly one
+      *     pool NFT; the artifact requires exactly one output
+      *     at the pool credential AND that output to hold the
+      *     NFT (census + custody fold). A pool state parked at
+      *     another address is found by the source and rejected
+      *     here; multi-pool-output transactions reject here
+      *     where the source takes the first NFT holder
+      *     (stronger).
+      *   - Own-input identification (63): the source keys the
+      *     input by the purpose's TxOutRef; the artifact pins
+      *     it by the input census. A donation UTxO parked at
+      *     the pool address would corrupt the custody sums
+      *     without the census, so extra script inputs reject
+      *     (stronger; the CU-106 fail-closed direction).
+      *   - Input-datum resolution (68-70): resolve_datum_unsafe
+      *     also accepts witness (hash) datums; the LINKAGE
+      *     OPTIONAL decode covers the INLINE datum only, so
+      *     hash-datum pools reject (weaker).
+      *   - Reference-script rejection (99-100): the shipped
+      *     CALL table has no output reference-script probe; the
+      *     leg is not restated (fail-open corner).
+      *   - Missing-asset corners: quantity_of_asset (18-19)
+      *     indexes value[symbol][name] and raises on a missing
+      *     entry — the source then rejects; the custody folds
+      *     read 0 and the legs continue (fail-open in
+      *     degenerate states).
+      *   - Arithmetic width: the legs declare S9(18) COMP-5
+      *     (CBL-22); fee_den^2 * a * b and out_minted^2 exceed
+      *     18 digits on large pools where the source's
+      *     unbounded ints stay exact — beyond-ceiling behavior
+      *     is out-of-spec for the surface (recorded).
+      *   - LP-TOKEN decodes as PIC X(28): PolicyId is a
+      *     28-byte ScriptHash on V3, and the decode enforces
+      *     exactly 28 bytes (the CU-106 disclosure shape).
+      *   - Malformed AssetClass pairs fail the destructure
+      *     probe (UnConstrData evaluation error) and reject
+      *     (fail-closed decode).
+      *
+      * Net acceptance relation (CBL-28): with WS-OWN-HASH
+      * resolved, the artifact is exact on the rendered legs
+      * (the two censuses, the NFT custody 1 -> 1, the custody
+      * folds, the inline continuation-datum decode, the five
+      * immutable configuration fields, and the three redeemer
+      * arms' arithmetic); weaker than the source on the
+      * witness-datum, reference-script and missing-asset
+      * corners above; stronger on the census == 1 pinnings and
+      * the 28-byte LP-token decode; and total (reject) while
+      * WS-OWN-HASH is unresolved. Neither uniformly weaker nor
+      * stronger than the source.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Probe key: this validator's own script hash (banner,
+      *    Instantiation). Disclosed placeholder; VALUE SPACES
+      *    defers initialization to deployment.
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *
+      *    Source constant fee_den = 1000 (36); its square is
+      *    check_swap's LHS factor (46).
+       01 WS-FEE.
+          05 WS-FEE-DEN         PIC S9(18) USAGE COMP-5 VALUE 1000.
+          05 WS-FEE-DEN-SQ      PIC S9(18) USAGE COMP-5 VALUE 1000000.
+      *
+      *    AssetClass destructures (data-constr-field-bytes on
+      *    the datum fields; symbol = field 0, name = field 1 of
+      *    the Constr 0 pair, 6-11).
+       01 WS-CLASSES.
+          05 WS-A-SYM           PIC X(28).
+          05 WS-A-NAME          PIC X(32).
+          05 WS-B-SYM           PIC X(28).
+          05 WS-B-NAME          PIC X(32).
+          05 WS-NFT-SYM         PIC X(28).
+          05 WS-NFT-NAME        PIC X(32).
+      *
+      *    Census counters (count-tx-inputs/-outputs-at-script).
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Custody and mint probe reads.
+       01 WS-PROBES.
+          05 WS-NEW-MINTED      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-A            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-B            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NFT-IN          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NFT-OUT         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Spent-state scalars, moved out of LINKAGE for the
+      *    arithmetic (LP-TOKEN is the raw PolicyId bytestring;
+      *    MINTED-LP and SWAP-FEE are the state integers).
+       01 WS-IN-STATE.
+          05 WS-IN-LP-TOKEN     PIC X(28).
+          05 WS-IN-MINTED-LP    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-SWAP-FEE     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Continuation-datum reads (read-output-datum-field-* on
+      *    WS-OWN-HASH; the source's SomeOutputDatum decode
+      *    requires the inline wrapper, 82-96).
+       01 WS-OUT-DATUM.
+          05 WS-OUT-TOKEN-A     USAGE DATA.
+          05 WS-OUT-TOKEN-B     USAGE DATA.
+          05 WS-OUT-POOL-NFT    USAGE DATA.
+          05 WS-OUT-LP-TOKEN    PIC X(28).
+          05 WS-OUT-MINTED-LP   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-SWAP-FEE    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Immutability terms (data-equals returns 1/0; the
+      *    lp-token leg runs FUNCTION EQUALS-BYTES directly).
+       01 WS-EQUALITY.
+          05 WS-EQ-TOKEN-A      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ-TOKEN-B      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ-POOL-NFT     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Liquidity-leg arithmetic (107-118).
+       01 WS-LP-ARITH.
+          05 WS-EXPECTED-LP     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LP-LHS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LP-RHS          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    check_swap arithmetic (39-48; get_diff 29-33 inlined
+      *    twice, banner).
+       01 WS-SWAP-ARITH.
+          05 WS-DIFF-A          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DIFF-B          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SWAP-LHS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TERM-A          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUB-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEG-A           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TERM-B          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SUB-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEG-B           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SWAP-RHS        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census, folds)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (census, probes)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (value-of-mint-asset)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    int redeemer (67): Swap = 0 | DepositLiquidity = 1 |
+      *    WithdrawLiquidity = 2 (13-15); other values reject
+      *    ("Invalid redeemer", 129-130).
+          02 REDEEMER          USAGE INTEGER.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * tag on this group is the one purpose declaration (LD-C3)
+      * and the banner carries the purpose (CBL-04).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      *    PoolDatum (68-71). OPTIONAL = Nothing | Just
+      *    (Constr 0) — the inline spending datum. AssetClass
+      *    fields stay opaque Data and are destructured in the
+      *    procedure; LP-TOKEN is the raw PolicyId bytestring;
+      *    MINTED-LP and SWAP-FEE are the state integers.
+             03 SPENDING-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 TOKEN-A     USAGE DATA.
+                04 TOKEN-B     USAGE DATA.
+                04 POOL-NFT    USAGE DATA.
+                04 LP-TOKEN    PIC X(28) USAGE BYTE-STRING.
+                04 MINTED-LP   USAGE INTEGER.
+                04 SWAP-FEE    USAGE INTEGER.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-POOL.
+      *
+      *    1. A spending datum is required: it carries the pool
+      *       configuration and state (resolve_datum_unsafe
+      *       raises when the datum cannot be resolved, 68-71).
+      *       The LINKAGE decode covers the INLINE datum only
+      *       (recorded deviation, banner).
+      *
+           IF SPENDING-DATUM IS NOT OMITTED
+      *
+      *    2. Destructure the three AssetClass pairs (Constr 0
+      *       [PolicyId, TokenName], 6-11) and lift the state
+      *       scalars. A malformed pair fails the destructure
+      *       probe and rejects (fail-closed, banner).
+      *
+               CALL "data-constr-field-bytes"
+                  USING TOKEN-A OF SPENDING-DATUM 0
+                     RETURNING WS-A-SYM
+               CALL "data-constr-field-bytes"
+                  USING TOKEN-A OF SPENDING-DATUM 1
+                     RETURNING WS-A-NAME
+               CALL "data-constr-field-bytes"
+                  USING TOKEN-B OF SPENDING-DATUM 0
+                     RETURNING WS-B-SYM
+               CALL "data-constr-field-bytes"
+                  USING TOKEN-B OF SPENDING-DATUM 1
+                     RETURNING WS-B-NAME
+               CALL "data-constr-field-bytes"
+                  USING POOL-NFT OF SPENDING-DATUM 0
+                     RETURNING WS-NFT-SYM
+               CALL "data-constr-field-bytes"
+                  USING POOL-NFT OF SPENDING-DATUM 1
+                     RETURNING WS-NFT-NAME
+               MOVE LP-TOKEN OF SPENDING-DATUM TO WS-IN-LP-TOKEN
+               MOVE MINTED-LP OF SPENDING-DATUM TO WS-IN-MINTED-LP
+               MOVE SWAP-FEE OF SPENDING-DATUM TO WS-IN-SWAP-FEE
+      *
+      *    3. Census pinning (the CU-213/CU-088 idiom): exactly
+      *       one input and one output at the pool credential,
+      *       so the custody folds and the first-at-script datum
+      *       reads below address the source's own_input (63)
+      *       and find_own_output (51-56, 73; its missing-output
+      *       assert). Address keying vs the source's NFT scan
+      *       is the recorded deviation (banner).
+      *
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE "POOL INPUT NOT ISOLATED"
+               END-IF
+               CALL "count-tx-outputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+               IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                  REJECT BECAUSE "OWN OUTPUT NOT FOUND"
+               END-IF
+      *
+      *    4. new_minted_lp (74): the mint quantity of
+      *       (lp_token, pool_nft.name) — the LP asset the
+      *       paired CC-0104 mint policy gates; 0 when absent,
+      *       negative on burn (quantity_of, 22-26).
+      *
+               CALL "value-of-mint-asset"
+                  USING LP-TOKEN OF SPENDING-DATUM WS-NFT-NAME
+                     RETURNING WS-NEW-MINTED
+      *
+      *    5. Token custody (76-80): the pool's token_a /
+      *       token_b quantities in the own input and the own
+      *       output (exact under the census pinning).
+      *
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-A-SYM WS-A-NAME
+                     RETURNING WS-IN-A
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-B-SYM WS-B-NAME
+                     RETURNING WS-IN-B
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-A-SYM WS-A-NAME
+                     RETURNING WS-OUT-A
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-B-SYM WS-B-NAME
+                     RETURNING WS-OUT-B
+      *
+      *    6. The continuation datum must be INLINE (82-88: only
+      *       SomeOutputDatum decodes; the probe enforces the
+      *       wrapper) and yields the new state (89-96).
+      *
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 0 RETURNING WS-OUT-TOKEN-A
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 1 RETURNING WS-OUT-TOKEN-B
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 2 RETURNING WS-OUT-POOL-NFT
+               CALL "read-output-datum-field-bytes"
+                  USING WS-OWN-HASH 3 RETURNING WS-OUT-LP-TOKEN
+               CALL "read-output-datum-field-int"
+                  USING WS-OWN-HASH 4 RETURNING WS-OUT-MINTED-LP
+               CALL "read-output-datum-field-int"
+                  USING WS-OWN-HASH 5 RETURNING WS-OUT-SWAP-FEE
+      *
+      *    7. The pool NFT stays at quantity 1 across the
+      *       transition (98: the input holds exactly one; 51-56:
+      *       the own output is identified by holding exactly
+      *       one).
+      *
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-NFT-SYM WS-NFT-NAME
+                     RETURNING WS-NFT-IN
+               IF WS-NFT-IN IS NOT EQUAL TO 1
+                  REJECT BECAUSE "POOL NFT MISSING FROM INPUT"
+               END-IF
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-NFT-SYM WS-NFT-NAME
+                     RETURNING WS-NFT-OUT
+               IF WS-NFT-OUT IS NOT EQUAL TO 1
+                  REJECT BECAUSE "POOL NFT MISSING FROM OUTPUT"
+               END-IF
+      *
+      *    8. The pool configuration is immutable (101-105):
+      *       token_a, token_b, pool_nft, lp_token and swap_fee
+      *       are preserved; only minted_lp_tokens (the state)
+      *       may move. The reference-script leg (99-100) is the
+      *       recorded gap (banner).
+      *
+               CALL "data-equals"
+                  USING TOKEN-A OF SPENDING-DATUM WS-OUT-TOKEN-A
+                     RETURNING WS-EQ-TOKEN-A
+               IF WS-EQ-TOKEN-A IS NOT EQUAL TO 1
+                  REJECT BECAUSE "TOKEN A CHANGED"
+               END-IF
+               CALL "data-equals"
+                  USING TOKEN-B OF SPENDING-DATUM WS-OUT-TOKEN-B
+                     RETURNING WS-EQ-TOKEN-B
+               IF WS-EQ-TOKEN-B IS NOT EQUAL TO 1
+                  REJECT BECAUSE "TOKEN B CHANGED"
+               END-IF
+               CALL "data-equals"
+                  USING POOL-NFT OF SPENDING-DATUM WS-OUT-POOL-NFT
+                     RETURNING WS-EQ-POOL-NFT
+               IF WS-EQ-POOL-NFT IS NOT EQUAL TO 1
+                  REJECT BECAUSE "POOL NFT CLASS CHANGED"
+               END-IF
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-LP-TOKEN, WS-IN-LP-TOKEN)
+                  REJECT BECAUSE "LP POLICY CHANGED"
+               END-IF
+               IF WS-OUT-SWAP-FEE IS NOT EQUAL TO WS-IN-SWAP-FEE
+                  REJECT BECAUSE "SWAP FEE CHANGED"
+               END-IF
+      *
+      *    9. The redeemer selects the transition (107-130);
+      *       each arm spells its source legs in order.
+      *
+               EVALUATE REDEEMER
+                  WHEN 1
+      *    DepositLiquidity (107-112): the LP supply moves by
+      *    exactly the minted amount (108), the mint is positive
+      *    (109), and the continued pool satisfies the bound
+      *    out_minted^2 <= out_a * out_b (110-112).
+                     PERFORM CHECK-LP-CONTINUITY
+                     IF WS-NEW-MINTED IS LESS THAN OR EQUAL TO 0
+                        REJECT BECAUSE
+                           "DEPOSIT MUST MINT LP TOKENS"
+                     END-IF
+                     PERFORM CHECK-PRODUCT-BOUND
+                  WHEN 2
+      *    WithdrawLiquidity (113-118): the same continuity
+      *    (114), a negative mint (115), the same bound
+      *    (116-118).
+                     PERFORM CHECK-LP-CONTINUITY
+                     IF WS-NEW-MINTED IS GREATER THAN OR EQUAL TO 0
+                        REJECT BECAUSE
+                           "WITHDRAW MUST BURN LP TOKENS"
+                     END-IF
+                     PERFORM CHECK-PRODUCT-BOUND
+                  WHEN 0
+      *    Swap (119-128): the LP supply is frozen (120),
+      *    nothing is minted (121), and check_swap (39-48)
+      *    holds with fee_num = swap_fee and fee_den = 1000
+      *    (36).
+                     IF WS-OUT-MINTED-LP IS NOT EQUAL TO
+                            WS-IN-MINTED-LP
+                        REJECT BECAUSE
+                           "SWAP MUST NOT MOVE LP SUPPLY"
+                     END-IF
+                     IF WS-NEW-MINTED IS NOT EQUAL TO 0
+                        REJECT BECAUSE
+                           "SWAP MUST NOT MINT LP TOKENS"
+                     END-IF
+                     PERFORM CHECK-SWAP
+                  WHEN OTHER
+      *    The source asserts "Invalid redeemer" (129-130).
+                     REJECT BECAUSE "INVALID REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CHECK-LP-CONTINUITY.
+      *
+      *    minted_lp_tokens + new_minted_lp == out_minted_lp
+      *    (108, 114).
+           COMPUTE WS-EXPECTED-LP =
+               WS-IN-MINTED-LP + WS-NEW-MINTED
+           IF WS-EXPECTED-LP IS NOT EQUAL TO WS-OUT-MINTED-LP
+               REJECT BECAUSE "LP SUPPLY DOES NOT CONTINUE"
+           END-IF.
+      *
+       CHECK-PRODUCT-BOUND.
+      *
+      *    out_minted_lp^2 <= out_a * out_b (110-112, 116-118).
+           COMPUTE WS-LP-LHS = WS-OUT-MINTED-LP * WS-OUT-MINTED-LP
+           COMPUTE WS-LP-RHS = WS-OUT-A * WS-OUT-B
+           IF WS-LP-LHS IS GREATER THAN WS-LP-RHS
+               REJECT BECAUSE "LP SUPPLY EXCEEDS POOL RESERVES"
+           END-IF.
+      *
+       CHECK-SWAP.
+      *
+      *    check_swap (39-48) with fee_den = 1000 (36) and
+      *    fee_num = swap_fee:
+      *      fee_den^2 * old_a * old_b <=
+      *        (new_a*fee_den - get_diff(new_a,old_a)*fee_num) *
+      *        (new_b*fee_den - get_diff(new_b,old_b)*fee_num)
+      *    get_diff (29-33) is max(new - old, 0), inlined twice
+      *    (no parameterized subroutines, CBL-25).
+           IF WS-OUT-A IS GREATER THAN WS-IN-A
+               COMPUTE WS-DIFF-A = WS-OUT-A - WS-IN-A
+           ELSE
+               MOVE 0 TO WS-DIFF-A
+           END-IF
+           IF WS-OUT-B IS GREATER THAN WS-IN-B
+               COMPUTE WS-DIFF-B = WS-OUT-B - WS-IN-B
+           ELSE
+               MOVE 0 TO WS-DIFF-B
+           END-IF
+           COMPUTE WS-SWAP-LHS =
+               WS-FEE-DEN-SQ * WS-IN-A * WS-IN-B
+           COMPUTE WS-TERM-A = WS-OUT-A * WS-FEE-DEN
+           COMPUTE WS-SUB-A = WS-DIFF-A * WS-IN-SWAP-FEE
+           COMPUTE WS-LEG-A = WS-TERM-A - WS-SUB-A
+           COMPUTE WS-TERM-B = WS-OUT-B * WS-FEE-DEN
+           COMPUTE WS-SUB-B = WS-DIFF-B * WS-IN-SWAP-FEE
+           COMPUTE WS-LEG-B = WS-TERM-B - WS-SUB-B
+           COMPUTE WS-SWAP-RHS = WS-LEG-A * WS-LEG-B
+           IF WS-SWAP-LHS IS GREATER THAN WS-SWAP-RHS
+               REJECT BECAUSE "SWAP VIOLATES PRODUCT INVARIANT"
+           END-IF.
+      *
+       END CONTRACT CU-110-POOL-VALIDATOR.

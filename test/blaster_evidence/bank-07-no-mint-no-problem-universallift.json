@@ -1,0 +1,14 @@
+{
+  "id": "bank-07-no-mint-no-problem",
+  "target": "CabolBlaster.UniversalLift",
+  "result": "Build completed",
+  "workdir": "/tmp/cabol-ul-rebuild/bank-07-no-mint-no-problem.blaster",
+  "logPath": "/tmp/cabol-ul-rebuild/oleans/bank-07-no-mint-no-problem-universallift.log",
+  "logDigest": "5f50e3675ebc09a2fdc8610aadad62295955f25c1251b2774eaed5ed62e7c292",
+  "olean": "/tmp/cabol-ul-rebuild/oleans/bank-07-no-mint-no-problem.UniversalLift.olean",
+  "oleanPresent": true,
+  "oleanSha256": "c22fff43a1531efc56710e6da7fa1b036a610c2714558527a12710d98dd0417b",
+  "recordedAt": "2026-08-07T07:19:37Z",
+  "formalMethodsOnly": true,
+  "note": "Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + nix deps lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
+}

@@ -1,0 +1,42 @@
+battery: /tmp/CU-010.prefail.json
+unit: CU-010-cardano-foundation-template-constant-pro  corpus-row: CC-0010
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala", "note": "spend Deposit/Redeem/Swap with datum-arithmetic + reserve binding (AmmValidator.scala:87-124)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateConstantPro
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-010.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x33 (post-opt x30, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-deposit-valid                       expect=accept default=accept o1=accept OK
+  why: source accepts: positive amounts, ratio kept, datum updated to newDatum, reserves bound (AmmValidator.scala:126-152,113-123)
+row reject-swap-draining                       expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: swap draining the pool; source rejects (slippage/invariant AmmValidator.scala:203-204, reserve binding 116-123); artifact bare-accepts
+  default exit=0 tail: ({cpu: 5622090 | mem: 26717})
+  o1 exit=0 tail: ({cpu: 34316537 | mem: 134364})
+row reject-deposit-zero                        expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: zero-amount deposit; source rejects (amounts must be positive, AmmValidator.scala:133); artifact bare-accepts
+  default exit=0 tail: ({cpu: 5325424 | mem: 25515})
+  o1 exit=0 tail: ({cpu: 33547773 | mem: 131160})
+row reject-redeem-over-supply                  expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: redeem lp exceeding supply; source rejects (AmmValidator.scala:164-165); artifact bare-accepts
+  default exit=0 tail: ({cpu: 5473757 | mem: 26116})
+  o1 exit=0 tail: ({cpu: 33932155 | mem: 132762})
+row reject-malformed-datum-tag                 expect=reject default=reject o1=reject OK
+  why: source rejects: AmmDatum decode fails on tag-1 datum (AmmValidator.scala:100); artifact rejects: record decode fails
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-swap-draining mismatch (default=accept o1=accept)
+  - row reject-deposit-zero mismatch (default=accept o1=accept)
+  - row reject-redeem-over-supply mismatch (default=accept o1=accept)

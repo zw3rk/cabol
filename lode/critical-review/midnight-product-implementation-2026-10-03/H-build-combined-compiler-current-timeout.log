@@ -1,0 +1,20 @@
+this derivation will be built:
+  /nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv
+building '/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv'...
+ocaml5.3.0-cabol> Running phase: unpackPhase
+ocaml5.3.0-cabol> unpacking source archive /nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source
+ocaml5.3.0-cabol> source root is source
+ocaml5.3.0-cabol> Running phase: patchPhase
+ocaml5.3.0-cabol> Running phase: updateAutotoolsGnuConfigScriptsPhase
+ocaml5.3.0-cabol> Running phase: configurePhase
+ocaml5.3.0-cabol> no configure script, doing nothing
+ocaml5.3.0-cabol> Running phase: buildPhase
+ocaml5.3.0-cabol> Warning: Cache directories could not be created: Read-only file system;
+ocaml5.3.0-cabol> disabling cache
+ocaml5.3.0-cabol> Hint: Make sure the directory /homeless-shelter/.cache/dune/db/temp can be
+ocaml5.3.0-cabol> created
+ocaml5.3.0-cabol> Warning: 5 states have shift/reduce conflicts.
+ocaml5.3.0-cabol> Warning: 6 states have reduce/reduce conflicts.
+ocaml5.3.0-cabol> Warning: 7 shift/reduce conflicts were arbitrarily resolved.
+ocaml5.3.0-cabol> Warning: 180 reduce/reduce conflicts were arbitrarily resolved.
+shutting down[Kerror: interrupted by the user

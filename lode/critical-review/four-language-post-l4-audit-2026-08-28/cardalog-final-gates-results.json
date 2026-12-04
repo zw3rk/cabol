@@ -1,0 +1,41 @@
+{
+  "head": "ee3f54085858f0ad95faec7b2d816faba3499837",
+  "environment": {
+    "OUNIT_RUNNER": "sequential"
+  },
+  "status": "finished",
+  "runs": [
+    {
+      "name": "install",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900s",
+        "dune",
+        "build",
+        "-j1",
+        "@install"
+      ],
+      "log": "/private/tmp/cabol-completion-20260908/cardalog-final-install.log",
+      "started_at": "2026-09-08T03:33:57.115190+00:00",
+      "exit": 0,
+      "elapsed": 34.33111379109323,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "full",
+      "command": [
+        "timeout",
+        "--kill-after=30s",
+        "900s",
+        "make",
+        "test-cardalog"
+      ],
+      "log": "/private/tmp/cabol-completion-20260908/cardalog-final-full.log",
+      "started_at": "2026-09-08T03:34:31.447612+00:00",
+      "exit": 0,
+      "elapsed": 113.15008845878765,
+      "sha256": "3572658725cf76878d7fa707de36e4703a3d99f2c9b6a564df413f68e14988c6"
+    }
+  ]
+}

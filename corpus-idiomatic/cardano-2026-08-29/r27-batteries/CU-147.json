@@ -1,0 +1,17 @@
+{
+ "unit": "CU-147-plutus-apps-use-case-prism",
+ "corpus_row": "CC-0147",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending state-machine validator over (Active|Revoked) x (PresentCredential|RevokeCredential) (Prism/StateMachine.hs:64-77); Present demands owner sig (66-70), Revoke demands authority sig + token burn (71-75)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'PresentKeepsActiveCredentialState'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (sig-only arms admit revoked-state spends and burn-less revokes); state + mint gates inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-147.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

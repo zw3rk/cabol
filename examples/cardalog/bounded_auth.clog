@@ -1,0 +1,38 @@
+% bounded_auth.clog — locked module rewrite (lane 94 r25) of the retired
+% typed bounded-auth source (examples/cardalog/bounded_auth.clog).
+%
+% Policy: allow-list minus deny-list over tx signatories. The validator
+% accepts iff a signatory is present that is allow-listed and not blocked:
+% alice accepts; bob is blocked so rejects; mallory is unlisted so rejects.
+% Keys are 28-byte printable names (short name padded with '_'), spelled
+% as 56-hex inside pkh/1, so the same bytes cross the signatory boundary.
+% The negated variable Key is bound by tx_signer/2 and allow_member/1
+% before the negation.
+:- module(bounded_auth, [authorized_now/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(authorized_now/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(allow_member/1).
+:- argument(allow_member/1, 1, payment_key_hash, out).
+:- determinism(allow_member/1, semidet).
+:- predicate(blocked_member/1).
+:- argument(blocked_member/1, 1, payment_key_hash, out).
+:- determinism(blocked_member/1, semidet).
+
+allow_member(pkh('616c6963655f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f')).
+allow_member(pkh('626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f')).
+allow_member(pkh('6361726f6c5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f')).
+blocked_member(pkh('626f625f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f')).
+
+authorized_now(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_, _)
+    )
+) :-
+    tx_signer(TxInfo, Key),
+    allow_member(Key),
+    not(blocked_member(Key)).

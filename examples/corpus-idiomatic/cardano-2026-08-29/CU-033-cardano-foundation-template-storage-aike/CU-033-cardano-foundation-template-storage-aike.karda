@@ -1,0 +1,63 @@
+/ unit-id: CU-033-cardano-foundation-template-storage-aike
+/ corpus-row: CC-0033
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: storage/onchain/aiken/validators/storage.ak
+/ source-sha256: b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-033-karda
+/ reviewer: queued
+
+/ Append-only audit registry (Cardano Foundation Aiken template,
+/ validator storage/spend), translated onto the locked Karda surface.
+/ The source's whole design is a hard-coded failure: the spend handler
+/ ignores its datum, redeemer, output reference, and transaction and
+/ fails with "Storage UTxOs are immutable and cannot be spent", so no
+/ UTxO created at the mint policy can ever leave the script and every
+/ published snapshot stays a permanent on-chain record. The datum's
+/ content is whatever the minting policy validated at creation; the
+/ storage side never inspects it. The else arm fails every
+/ non-spending purpose with "Invalid purpose for storage validator".
+/
+/ Unlike sibling rows where a rejection hides an inexpressible
+/ obligation, the source itself states no accept path, so the
+/ translation is exact on spending: the policy is a guard no
+/ admissible input satisfies -- the fail-closed posture of the
+/ campaign ladder -- and net acceptance matches the source (both
+/ accept nothing; neither weaker nor stronger on spending). Two
+/ boundaries differ, both recorded: the locked combinator always
+/ requires a Just datum of the stated type, where the source takes
+/ Option<RegistryDatum>, so a datum-less spend aborts at the boundary
+/ instead of at the policy -- still a rejection, so the net relation
+/ is unchanged; and no non-spending combinator is sanctioned, so the
+/ else arm's explicit failure has no counterpart -- this artifact
+/ registers only the spending entry. The surface cannot name a
+/ rejection message in the fail-closed posture, so both source
+/ messages are preserved verbatim in these comments.
+imports:`PlutusV3`RegistryDatumV1;
+
+/ Pure business logic receives checked TxInfo and RegistryDatum values.
+/ The source's spend handler admits no transaction: there is no
+/ signer, deadline, amount, or state condition to restate, and a
+/ surrogate condition would state a rule the source does not make.
+/ Fail closed, as the source does.
+storageLogic:{[tx;datum]
+  0b
+ };
+
+/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
+/ The source's spend handler takes Option<RegistryDatum> and ignores it
+/ (_datum), but the locked combinator always requires a Just datum of
+/ the stated type -- a recorded deviation forced by the surface; since
+/ the policy rejects every input, the named type never changes an
+/ acceptance decision.
+compiledValidator:PlutusV3.spendingValidator[
+  RegistryDatumV1.RegistryDatum;
+  storageLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

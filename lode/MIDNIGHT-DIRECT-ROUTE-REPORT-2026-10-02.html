@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CABOL Midnight direct-ZKIR route — flip report, performance numbers, and the two upstream holes (2026-10-02)</title>
+<style>
+  :root {
+    --ink: #1b1f24;
+    --muted: #57606a;
+    --rule: #d0d7de;
+    --bg: #ffffff;
+    --panel: #f6f8fa;
+    --code-bg: #f0f2f5;
+    --accent: #0b5394;
+    --warn-bg: #fff8e6;
+    --warn-border: #d4a72c;
+    --ok: #1a7f37;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.6; font-size: 16px;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 .25rem; }
+  h2 { font-size: 1.3rem; margin: 2.4rem 0 .6rem; padding-top: .8rem; border-top: 2px solid var(--rule); }
+  h3 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; }
+  p { margin: .55rem 0; }
+  a { color: var(--accent); }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: .85em; }
+  code { background: var(--code-bg); padding: .1em .3em; border-radius: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px; padding: .8rem 1rem; overflow-x: auto; line-height: 1.45; }
+  pre code { background: none; padding: 0; }
+  /* syntax highlighting (self-contained, spans only — no JS) */
+  pre .tok-k { color: #cf222e; font-weight: 600; }   /* keyword */
+  pre .tok-s { color: #0a3069; }                     /* string */
+  pre .tok-c { color: #6e7781; font-style: italic; } /* comment */
+  pre .tok-n { color: #0550ae; }                     /* number / literal */
+  pre .tok-d { color: #8250df; }                     /* defined name / JSON key / flag */
+  pre .an    { color: #1a7f37; font-style: italic; } /* report-only annotation, NOT source */
+  table { border-collapse: collapse; width: 100%; margin: .8rem 0 1.2rem; font-size: .92rem; }
+  th, td { border: 1px solid var(--rule); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  td.wrap, th.wrap { word-break: break-all; }
+  .meta { color: var(--muted); font-size: .95rem; margin-bottom: 1.2rem; }
+  .okbox { background: #eaf6ec; border: 1px solid var(--ok); border-radius: 6px; padding: .7rem 1rem; margin: 1rem 0; }
+  .warnbox { background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 6px; padding: .7rem 1rem; margin: 1rem 0; }
+  .toc li { margin: .15rem 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>CABOL Midnight direct-ZKIR route — flip report, performance numbers, and the two upstream holes</h1>
+<p class="meta">
+  2026-10-02 · branch <code>integration/corpus-idiomatic-translation-20260917</code> · HEAD at writing <code>996f95a1f</code><br>
+  Author: campaign controller (kimi) · Implementation lanes: mus (mus-spark), every lane hard-verified by the controller before commit ·
+  Companion pieces: <a href="../lode/critical-review/midnight-testnet-deploy-2026-09-30/REPORT.html">2026-09-30 preprod deploy walkthrough</a>,
+  <a href="../lode/CURRENT-LIMITATIONS.md">CURRENT-LIMITATIONS.md</a>, <a href="../lode/STATE.md">STATE.md</a>
+</p>
+
+<div class="okbox">
+  <strong>Bottom line.</strong> On 2026-10-02 the user directed the <strong>flip</strong>: the CABOL compiler's
+  default Midnight backend becomes <code>official-direct-zkir</code> — the compactc-free native route —
+  replacing <code>compact-managed-zkir</code> (which remains selectable). The flip is backed by a nine-gate
+  evidence chain ending in a fully on-chain preprod lifecycle for the direct route (G5) and IrSource-Ready
+  status for all three 512-unrolled R7 loop families. Six follow-up lanes were dispatched with it:
+  the flip itself, a post-flip parity confirmation, an on-chain demo compactc cannot reproduce, and three
+  gap closures (lexer, DIVIDE, property harness). This report is the durable record: what the routes are,
+  why the flip is justified, every performance number we hold, and honest explainers for the two remaining
+  upstream holes (the compactc depth wall and map membership proofs).
+</div>
+
+<h2>Contents</h2>
+<ul class="toc">
+  <li><a href="#s1">1 · The two routes</a></li>
+  <li><a href="#s2">2 · Evidence chain behind the flip</a></li>
+  <li><a href="#s3">3 · Performance numbers (what we have, what we don't)</a></li>
+  <li><a href="#s4">4 · Explainer: the upstream compactc depth wall</a></li>
+  <li><a href="#s5">5 · Explainer: the map membership proof hole</a></li>
+  <li><a href="#s6">6 · The six-lane queue dispatched with the flip</a></li>
+  <li><a href="#s7">7 · Commit record</a></li>
+  <li><a href="#s8">8 · Open items (honest list)</a></li>
+</ul>
+
+<h2 id="s1">1 · The two routes</h2>
+<p>CABOL compiles <code>COMPILER-TARGET MIDNIGHT-ZKIR-V1</code> contracts through one of two backends,
+selectable per compile with <code>--midnight-backend</code>:</p>
+
+<pre><code><span class="an">;; managed route (old default) — CABOL emits Compact source; upstream's compactc compiles it</span>
+CABOL source → parser → Midnight IR → <span class="tok-d">compact-managed-zkir</span> → contract.compact
+             → <span class="tok-k">compactc 0.31.1</span> (upstream, pinned) → zkir/keys → proof-server → chain
+
+<span class="an">;; direct route (new default) — CABOL emits ZKIR IrSource directly; no compactc anywhere</span>
+CABOL source → parser → Midnight IR → <span class="tok-d">official-direct-zkir</span> (direct_zkir_emit.ml)
+             → IrSource JSON (v2.1 candidate) → official <span class="tok-k">zkir 2.1.0</span> tool → .bzkir/.prover/.verifier
+             → proof-server 8.0.3 → chain</code></pre>
+
+<p>Both routes end at the same official artifacts (binary ZKIR, prover/verifier keys, real proofs) and the
+same chain. The difference is the middle: the managed route depends on upstream's Compact compiler; the
+direct route depends only on our emitter plus the official <code>zkir</code> serializer/compiler, which
+sits <em>below</em> compactc in upstream's own stack. The direct route is fail-closed: any source shape it
+cannot lower faithfully is refused with a named blocker — it never emits a best-effort program.</p>
+
+<h2 id="s2">2 · Evidence chain behind the flip</h2>
+<p>Every row was gated by the controller independently of the implementing agent (artifact audits,
+re-runs, on-chain verification against the indexer — never the agent's word alone):</p>
+
+<table>
+  <tr><th>Gate</th><th>Commit</th><th>What it proved</th></tr>
+  <tr><td>Lane S</td><td class="wrap"><code>2a4e131b5</code></td><td>Direct-emitter circuit shapes conform to proof-server 8.0.3 — per-circuit proving of layout-v2 key material. CURRENT-LIMITATIONS §7 RESOLVED.</td></tr>
+  <tr><td>G4</td><td class="wrap"><code>3c6f8ea71</code></td><td>Compactc-free full <em>devnet</em> cycle with real on-chain proofs (deploy + post + clear).</td></tr>
+  <tr><td>Lane X</td><td class="wrap"><code>b9562d6b8</code></td><td>OCaml bzkir serializer; consumable package emission; <code>official-direct-zkir</code> selectable (default kept managed at the time).</td></tr>
+  <tr><td>Lane V</td><td class="wrap"><code>34a72438e</code></td><td><strong>Parity</strong>: same source through both routes on one devnet — 6/6 txs, identical state transitions and reject shape, byte-identical derived author key, fees exact-match on deploy+post (clear delta 0.012% vs 3.3% same-route noise).</td></tr>
+  <tr><td>G5</td><td class="wrap"><code>c17b9c1a5</code></td><td><strong>Preprod</strong> full cycle for the direct route with real proofs — deploy, post, negative post (client-side assert, zero server contact), clear; all legs controller-verified on the preprod indexer.</td></tr>
+  <tr><td>R7</td><td class="wrap"><code>d87cf8601</code></td><td>512-unrolled PERFORM loop non-convergence fixed exec-side; 9/9 convergence matrix.</td></tr>
+  <tr><td>FU2</td><td class="wrap"><code>a307891d7</code></td><td>Checked <code>as Uint&lt;64&gt;</code> casts in <code>.compact</code> emission (exact-or-abort); 10/10 non-loop families compactc-accept.</td></tr>
+  <tr><td>FU1</td><td class="wrap"><code>08a5262dd</code></td><td>SSA value-versioning (<code>name@v&lt;N&gt;</code>) for reassigned Working names; caught a silent miscompile pre-fix (now refuses loudly).</td></tr>
+  <tr><td>R7-on-direct</td><td class="wrap"><code>170908eb4</code></td><td>Guard-trap promotes to genuine <code>Assert(!cond)</code> (never elided); Uint <code>+</code>/<code>*</code> pinned exact-or-abort with adjacent <code>constrain_bits</code>; <strong>all three R7 loop families IrSource Ready, zero blockers</strong>; official <code>zkir compile</code> accepts all three (controller re-ran it → byte-identical keys).</td></tr>
+</table>
+
+<h3>The G5 preprod record (independently indexer-verified)</h3>
+<table>
+  <tr><th>Leg</th><th>Block</th><th>Indexer observation</th></tr>
+  <tr><td>deploy</td><td>2796106</td><td><code>ContractDeploy</code> of contract <code class="wrap">6b7b1b6db92851625fa33b4968196a56aca9ffd084b0e15d9460231a5b6e46cf</code></td></tr>
+  <tr><td>post_message</td><td>2796110</td><td><code>ContractCall</code> <code>post_message</code> on the same address; readback shows <code>HELLO FROM CABOL</code> + author key</td></tr>
+  <tr><td>clear_message</td><td>2796114</td><td><code>ContractCall</code> <code>clear_message</code> (latest action on the contract); state readback zeroed</td></tr>
+</table>
+<div class="warnbox">
+  <strong>Verification caveat (also explains earlier 404s).</strong> The wallet SDK's <em>txId</em> and the
+  indexer's <em>transaction hash</em> are different representations of the same transaction — links built
+  from SDK txIds 404 on the explorer. Verify by <strong>block height + contract address</strong> instead;
+  that is how every leg above was confirmed.
+</div>
+
+<h2 id="s3">3 · Performance numbers (what we have, what we don't)</h2>
+
+<h3>3.1 On-chain fees — direct vs managed (Lane V, devnet)</h3>
+<table>
+  <tr><th>Leg</th><th>Direct vs managed</th></tr>
+  <tr><td>deploy</td><td><strong>exact match</strong></td></tr>
+  <tr><td>post</td><td><strong>exact match</strong></td></tr>
+  <tr><td>clear</td><td>delta 0.012% — analyzed and dwarfed by demonstrated <em>same-route</em> noise (3.3%)</td></tr>
+</table>
+<p>Preprod (G5) cannot give exact fee numbers: Midnight's NIGHT holdings continuously generate the dust
+that pays fees, and accrual during the run exceeded the fees themselves — balance deltas are an
+<em>upper bound</em> on spend, not a measurement. That is a property of the fee model, not of our tooling.</p>
+
+<h3>3.2 Circuit metrics (direct route, official <code>zkir compile</code>)</h3>
+<table>
+  <tr><th>Family</th><th>bzkir size</th><th>k</th><th>circuit rows</th><th>notes</th></tr>
+  <tr><td><code>r7_dyn_until</code> (512-unrolled)</td><td>25,103 B</td><td>16</td><td>48,229</td><td>keys in seconds; controller re-ran <code>zkir compile</code> → byte-identical verifier</td></tr>
+  <tr><td><code>r7_dyn_varying</code> (512-unrolled)</td><td>45,106 B</td><td>17</td><td>84,786</td><td>1,024 adds, each with adjacent 64-bit <code>constrain_bits</code></td></tr>
+  <tr><td><code>r7_dyn_if_defer</code> (512-unrolled)</td><td>66,064 B</td><td>17</td><td>96,804</td><td>1,022 adds, same adjacency</td></tr>
+  <tr><td><code>r7_inspect_tally</code></td><td>333 B</td><td>10</td><td>830</td><td>flipped Ready as a bonus of the range-policy pin</td></tr>
+</table>
+<p>Two independent serializer implementations agree byte-for-byte on all three loop families (our OCaml
+serializer via <code>jsonIrToBinary</code> vs the official <code>zkir</code> tool's own output).</p>
+
+<h3>3.3 End-to-end and compiler wall-clock</h3>
+<table>
+  <tr><th>Measurement</th><th>Value</th></tr>
+  <tr><td>G5 preprod full cycle (deploy + 3 calls + readbacks)</td><td>83 s wall</td></tr>
+  <tr><td>Proof blobs (post/clear)</td><td>4,508 B each, <code>midnight:proof-versioned</code></td></tr>
+  <tr><td>Midnight OUnit suite (750 tests, sequential)</td><td>1,856 s default config / 3,174 s <code>CABOL_MIDNIGHT_IR_MINOR=0</code> (controller: 1,858 s)</td></tr>
+  <tr><td>Single-family direct compile</td><td>seconds</td></tr>
+</table>
+
+<h3>3.4 What we do <em>not</em> have (and why)</h3>
+<ul>
+  <li><strong>No execution-unit benchmarking</strong> comparable to <code>pluc</code> on the UPLC side —
+    Midnight does not expose the same CPU/memory-unit model to us; cost shows up as circuit rows (§3.2)
+    and dust fees (§3.1), both reported.</li>
+  <li><strong>No proof-time differential vs the managed route</strong> for the interesting circuits: the
+    managed route cannot compile them at all (§4), so there is nothing to time against. For the families
+    both routes compile, Lane V showed behavioral and fee equivalence; proof-time parity is measurable
+    in principle and is a candidate follow-up lane.</li>
+</ul>
+
+<h2 id="s4">4 · Explainer: the upstream compactc depth wall</h2>
+<p>The R7 loop families unroll CABOL <code>PERFORM</code> loops <strong>512 deep</strong>. The emitted
+<code>.compact</code> for such a family contains long chains of dependent constant/type resolutions —
+each iteration's arithmetic depends on the previous one's result. Measured on the pinned toolchain
+(compactc 0.31.1, language 0.23.0):</p>
+
+<table>
+  <tr><th>Chain depth</th><th>compactc 0.31.1</th></tr>
+  <tr><td>N = 10</td><td>0.3 s (controller control: exit 0 in 1.2 s)</td></tr>
+  <tr><td>N = 20</td><td><strong>never finishes</strong> (timeouts at 45 s / 60 s / 90 s across runs)</td></tr>
+  <tr><td>N = 512 (the R7 families)</td><td>unreachable</td></tr>
+</table>
+
+<p>The cost grows <strong>exponentially in chain depth</strong> — it is the toolchain's own checker/
+lowerer doing super-polynomial work, not anything about our emitted typing. The decisive control: a
+<em>cast-free, type-correct</em> chain (no CABOL-specific constructs at all) spins identically. The
+controller re-confirmed every load-bearing row independently (chain-10 exit 0, chain-20 timeout,
+bulletin-board golden exit 0, R7-until-512 timeout, cast-free control timeout).</p>
+
+<h3>Why it is route-symmetric — and why the direct route is immune</h3>
+<p>The managed route compiles exactly the <code>.compact</code> our emitter produces, so the wall blocks
+<em>both</em> routes' ZKIR-side comparison evidence equally. That is precisely why it is <strong>not a
+differential parity risk for the flip</strong>: it cannot make one route look better than the other.
+But the direct route never touches compactc — it hands IrSource straight to the official
+<code>zkir</code> tool, which compiles the same 512-unrolled circuits in seconds (§3.2). The practical
+consequence: <strong>the 512-unrolled R7 families are compilable only via the native route</strong>.
+The on-chain demo lane (§6, lane 3) deploys exactly such a circuit to preprod as the capability proof.</p>
+
+<h3>What would clear it</h3>
+<p>An upstream toolchain fix (checker complexity on deep chains), or an upstream-blessed idiom for
+bounded loops that doesn't require full unrolling. Our rehearsal harness
+(<code>build/midnight-direct/r7/ladder/r7-rehearse.mjs</code>) stands ready for a toolchain that clears
+the wall; we will not reduce the 512 guard — that would be a product semantic change.</p>
+
+<h2 id="s5">5 · Explainer: the map membership proof hole</h2>
+<p>CABOL has full <code>MAP-OF</code> support (declaration, lookup, iteration, insert). The hole is
+narrow and specific: proving <em>in-circuit</em> that a looked-up <code>(key, value)</code> pair is
+actually a <strong>member</strong> of the on-ledger map — a membership-witness (Merkle-style inclusion
+proof) the circuit can assert on.</p>
+
+<p>That requires a circuit-level instruction/idiom that <strong>does not exist in any pinned upstream
+tree</strong> (ledger-8 <code>b355195</code>, zkir 2.1.0). Upstream's own Compact compiler services maps
+through runtime/ledger interactions, not through an emittable membership gadget — there is nothing for
+us to lower to. This is a genuine upstream feature hole, not a CABOL defect.</p>
+
+<h3>Our posture: fail-closed everywhere</h3>
+<ul>
+  <li>Map-lookup-selected-value membership: <code>ABSENT</code> (MZK-K) — recorded, not faked.</li>
+  <li>Map read-modify output promotion: refused as
+    <code>blocked-map-output-semantics-not-lowered</code>.</li>
+  <li><code>map_insert_abi</code> stays in the exec-crosscheck skip set — pinned, so any new skip fails
+    loudly.</li>
+  <li>Nothing unprovable is ever emitted: a circuit that would need the membership witness is refused
+    with a named blocker instead.</li>
+</ul>
+<p>Everything else about maps works and is golden-tested — the hole is exactly the membership-proof
+semantics, and it closes the day upstream ships the instruction (or documents an idiom we can
+faithfully lower to).</p>
+
+<h2 id="s6">6 · The six-lane queue dispatched with the flip</h2>
+<p>All six are work orders to the implementation agent (mus), executed sequentially, each hard-verified
+by the controller before commit. Work-order commit <code>996f95a1f</code>; dossiers under
+<code>lode/critical-review/</code>.</p>
+
+<table>
+  <tr><th>#</th><th>Lane</th><th>Dossier</th><th>What it does</th><th>Status at writing</th></tr>
+  <tr><td>1</td><td><strong>FLIP</strong></td><td><code>midnight-flip-default-direct-2026-10-02/</code></td><td><code>default_backend_mode</code> → <code>Official_direct_zkir</code> (<code>src/midnight/backend.ml:87</code>); compact-managed stays selectable; fail-closed gate unchanged; honest expectation flips only; suite green both configs + property harness; digest-proof that an unflagged compile now equals the flagged direct compile.</td><td>dispatched, running</td></tr>
+  <tr><td>2</td><td>Gate-b parity</td><td><code>midnight-gateb-parity2-2026-10-02/</code></td><td>Second family (≠ bulletin board) through both routes on one devnet, Lane V bars — the post-flip "verify/confirm". The direct leg compiles with <em>no</em> <code>--midnight-backend</code> flag, exercising the new default.</td><td>queued</td></tr>
+  <tr><td>3</td><td>On-chain R7 demo</td><td><code>midnight-onchain-r7-native-2026-10-02/</code></td><td>Deploy <code>r7_dyn_until</code> (512-unrolled, k=16) to <strong>preprod</strong> via the native route with real proofs — the deployment compactc cannot reproduce (§4). Controller-verified keys already exist.</td><td>queued</td></tr>
+  <tr><td>4</td><td>Lexer <code>*</code> quirk</td><td><code>lexer-star-comment-fix-2026-10-02/</code></td><td>HIGH, shared substrate: <code>*</code> starts a comment <em>only</em> as the first non-whitespace character of a line; after any token it is always multiply, at any column. Today <code>COMPUTE C = A * B</code> at an early column silently becomes <code>COMPUTE C = A</code>.</td><td>queued</td></tr>
+  <tr><td>5</td><td>DIVIDE <code>/</code></td><td><code>midnight-divide-fail-closed-2026-10-02/</code></td><td>The compact emitter renders <code>Divide</code> as <code>/</code>, which Compact 0.23 cannot parse. Cited idiom check first; failing that, a loud fail-closed refusal — never unparseable output.</td><td>queued</td></tr>
+  <tr><td>6</td><td>Property renderers</td><td><code>property-renderers-rootcause-2026-10-02/</code></td><td>Root-cause the <code>generated-model-positive-renderers</code> property failure (seed 51888): commit-level drift bisect, fix the side the evidence convicts (stale expectation vs renderer regression), regression pin.</td><td>queued</td></tr>
+</table>
+
+<h2 id="s7">7 · Commit record</h2>
+<p>One scoped commit per lane, named paths only, author always the project owner, no attribution
+trailers. Dispatch commits pair with result commits; every result commit cross-references its dossier.</p>
+
+<table>
+  <tr><th>Commit</th><th>Record</th></tr>
+  <tr><td class="wrap"><code>996f95a1f</code></td><td>dispatch: flip + gate-b parity + on-chain R7 demo + lexer/divide/renderers WOs</td></tr>
+  <tr><td class="wrap"><code>170908eb4</code></td><td>R7-on-direct — guard-trap IrSource promotion + Uint exact-or-abort range policy</td></tr>
+  <tr><td class="wrap"><code>58b9b89a4</code></td><td>STATE.md — record G5 preprod direct-route PASS (controller-verified)</td></tr>
+  <tr><td class="wrap"><code>c17b9c1a5</code></td><td>G5 preprod DIRECT-route full cycle — deploy + post + negative + clear confirmed on-chain</td></tr>
+  <tr><td class="wrap"><code>c45461eae</code></td><td>dispatch: G5 + R7-on-direct work orders</td></tr>
+  <tr><td class="wrap"><code>08a5262dd</code></td><td>R7-FOLLOWUP — SSA value-versioning for reassigned Working names</td></tr>
+  <tr><td class="wrap"><code>a307891d7</code></td><td>R7-FOLLOWUP-2 — checked Uint arithmetic casts in .compact emission</td></tr>
+  <tr><td class="wrap"><code>d87cf8601</code></td><td>fix R7 unrolled PERFORM loop non-convergence (exec-side)</td></tr>
+  <tr><td class="wrap"><code>34a72438e</code></td><td>Lane V — parity holds between direct and compactc-managed routes</td></tr>
+  <tr><td class="wrap"><code>b9562d6b8</code></td><td>Lane X — OCaml bzkir serializer, package emission, official-direct-zkir selectable</td></tr>
+  <tr><td class="wrap"><code>3c6f8ea71</code></td><td>gate G4 — compactc-free full devnet cycle with real on-chain proofs</td></tr>
+  <tr><td class="wrap"><code>2a4e131b5</code></td><td>Lane S — direct emitter binds to proof-server 8.0.3 (§7 resolved)</td></tr>
+</table>
+
+<h2 id="s8">8 · Open items (honest list)</h2>
+<table>
+  <tr><th>Item</th><th>Owner</th><th>State</th></tr>
+  <tr><td>compactc depth wall (§4)</td><td>upstream</td><td>OPEN — not fixable by us; route-symmetric, not a flip risk; direct route is immune</td></tr>
+  <tr><td>Map membership proofs (§5)</td><td>upstream</td><td>OPEN — instruction does not exist in pinned trees; we fail closed everywhere</td></tr>
+  <tr><td>Lexer <code>*</code>-before-column-20 quirk</td><td>lane 4</td><td>WO dispatched</td></tr>
+  <tr><td>DIVIDE → unparseable <code>/</code></td><td>lane 5</td><td>WO dispatched</td></tr>
+  <tr><td><code>generated-model-positive-renderers</code> property failure</td><td>lane 6</td><td>WO dispatched (pre-existing; root cause unassigned until lane lands)</td></tr>
+  <tr><td>Product gate <code>blocked-no-public-official-zkir-contract</code></td><td>process</td><td>Provenance/status label: our IrSource <em>candidates</em> are accepted by the official tools; promotion to "trusted official ZKIR product" is a policy call, not code</td></tr>
+  <tr><td>Older defect-remediation items (L55, L26, M3 deferrals, design actions, 2026-09-13)</td><td>other campaign</td><td>Owned by the defect-remediation ledger; out of this report's scope</td></tr>
+</table>
+
+<h2>Appendix A — what "exact-or-abort" looks like in the emitted IrSource</h2>
+<p>Every dynamic Uint add in the R7 loop families is emitted as a field <code>add</code> immediately
+followed by a 64-bit <code>constrain_bits</code> on its own output — in-range values compute exactly;
+overflow aborts the circuit (preprocess bails <code>Bit bound failed</code>; synthesis asserts the
+bound). 1,024 / 511 / 1,022 adds audited per family, zero exceptions, controller-verified:</p>
+
+<pre><code>{ <span class="tok-d">"op"</span>: <span class="tok-s">"add"</span>, <span class="tok-d">"a"</span>: <span class="tok-n">4211</span>, <span class="tok-d">"b"</span>: <span class="tok-n">3090</span> },        <span class="an">// field add — exact while no wrap is possible</span>
+{ <span class="tok-d">"op"</span>: <span class="tok-s">"constrain_bits"</span>, <span class="tok-d">"var"</span>: <span class="tok-n">7302</span>, <span class="tok-d">"bits"</span>: <span class="tok-n">64</span> },  <span class="an">// abort unless the result fits Uint&lt;64&gt;</span></code></pre>
+
+<p>And every loop-overflow guard trap is present as a genuine conditional assert with an inverted
+condition — never elided — provenance-mapped to the guard's <code>wire.branch</code> instruction:</p>
+
+<pre><code>{ <span class="tok-d">"op"</span>: <span class="tok-s">"not"</span>, <span class="tok-d">"a"</span>: <span class="tok-n">9752</span> },          <span class="an">// invert "overflow occurred"</span>
+{ <span class="tok-d">"op"</span>: <span class="tok-s">"assert"</span>, <span class="tok-d">"cond"</span>: <span class="tok-n">9753</span> },   <span class="an">// circuit aborts if the loop ran past 512</span></code></pre>
+
+<p>The upstream semantics behind both idioms, from the pinned trees (ledger-8 <code>b355195</code>,
+zkir 2.1.0):</p>
+
+<pre><code><span class="tok-c">// zkir/src/ir.rs:204-211 — the only abort idiom; there is no Abort opcode</span>
+<span class="tok-k">Assert</span> { cond: Index }  <span class="tok-c">// "Assert that index has value 1. UB if not 0 or 1."</span>
+
+<span class="tok-c">// zkir/src/ir_vm.rs:323-327 — violated assert bails in preprocess (fails /check AND /prove)</span>
+I::Assert { cond } =&gt; { <span class="tok-k">if</span> !idx_bool(&amp;memory, *cond)? { bail!(<span class="tok-s">"Failed direct assertion"</span>); } }
+
+<span class="tok-c">// zkir/src/ir_vm.rs:630-635 — ConstrainBits becomes a real circuit constraint</span>
+I::ConstrainBits { var, bits } =&gt; std.assert_lower_than_fixed(layouter, idx(&amp;memory, *var)?, &amp;bound)</code></pre>
+
+<h2>Appendix B — independent verification commands (reproducible)</h2>
+<pre><code><span class="an"># confirm a contract's latest on-chain action (preprod indexer; verify by address + height,</span>
+<span class="an"># NOT by SDK txId — the representations differ and txId-keyed explorer links 404)</span>
+curl -s -X POST <span class="tok-s">'https://indexer.preprod.midnight.network/api/v4/graphql'</span> \
+  -H <span class="tok-s">'Content-Type: application/json'</span> \
+  -d <span class="tok-s">'{"query":"{ contractAction(address: \"&lt;contract-addr&gt;\") { __typename ... on ContractCall { entryPoint } transaction { block { height } } } }"}'</span>
+
+<span class="an"># re-compile a direct-route circuit with the official tool (keys are deterministic)</span>
+build/midnight-tools/compact-0.31.1/zkir compile circuit.bzkir out.prover out.verifier</code></pre>
+
+<p class="meta">
+  Provenance: controller-authored report. Implementation lanes by mus under bounded work orders; every
+  load-bearing claim in §§2–5 was verified by the controller independently (artifact audits, suite
+  re-runs, official-tool re-execution, on-chain indexer queries) before the corresponding commit.
+  Suite state at writing: 750/750 both configs (controller full run 1,858 s).
+</p>
+
+</main>
+</body>
+</html>

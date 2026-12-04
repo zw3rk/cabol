@@ -1,0 +1,8 @@
+8c15e34225b331d8a8dff89da35ca82f80797967ff9fea29afa63f54859b34c7  examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.cabol
+56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs
+818cbf3bd57566f211005ca41eb64e040e876ec4386672bf1eb23b61d4a67244  examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/SOURCE.md
+4a9d8d169410d4adb415e6511d0e0c0e0c5294f07e4c5b70c2e5b8fe3d94b062  examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/LIMITATIONS.md
+e469ffe3dbde4eb35c552e502bb57c42aef0e3d4166b35908c6e27e491d73512  examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/VERIFICATION.md
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html

@@ -1,0 +1,16 @@
+' Capability probe (lane 99 r34): REQUIRE with integer
+' multiplication and equality over a datum Int field. Compiles at
+' default and -O1; pinned by check_capability_positive (static cite)
+' + live compile in --reverify. Multiplication evaluates:
+' withdrawalAmount 10 -> ACCEPT, 9 -> REJECT (evaluated with pluc on
+' both routes).
+CONTRACT ArithMul
+TARGET PlutusV3
+USES FaucetDatumV1
+VALIDATOR V
+    SPENDING CONTEXT Ctx
+    DIM F AS FaucetDatum = Ctx.Datum
+    REQUIRE F.withdrawalAmount * F.withdrawalAmount = 100
+    ACCEPT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,281 @@
+{
+  "format": "cabol-midnight-final-source-qualification",
+  "version": 1,
+  "status": "failed",
+  "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+  "startedUtc": "2026-10-04T08:47:23.444310+00:00",
+  "grantSha256": "ce9370a6cd13f23e71501388deffad0ba71417f8c6d7e87972cd24aa3689627c",
+  "runs": [
+    {
+      "name": "cli-tokens-configured",
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "env",
+        "CABOL_MIDNIGHT_STATE_DIR=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-cli-public-state",
+        "CABOL_MIDNIGHT_DEFAULT_PROFILE=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/profiles/preprod.json",
+        "CABOL_MIDNIGHT_INSTALLED_TOOLS=/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/tools.json",
+        "XDG_CACHE_HOME=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-tool-cache",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-cli-tokens"
+      ],
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 5.255182,
+      "ownedPid": 92157,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "observedPythonMethodCounts": [],
+      "observedNodeCounts": {
+        "tests": [],
+        "pass": [],
+        "fail": [],
+        "cancelled": [],
+        "skipped": [],
+        "todo": []
+      },
+      "publicFiles": {
+        "cli-tokens-configured.stdout": {
+          "bytes": 148,
+          "sha256": "ab20473f1ad12caf500ea53c44c4b265b7d184ea054947ff6e722cb1b8797973"
+        },
+        "cli-tokens-configured.stderr": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "name": "properties",
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-property-midnight",
+        "PROPERTY_REPLAY_DIR=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-final-composed-configured-first/generated-property"
+      ],
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 342.907841,
+      "ownedPid": 92677,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "observedPythonMethodCounts": [],
+      "observedNodeCounts": {
+        "tests": [],
+        "pass": [],
+        "fail": [],
+        "cancelled": [],
+        "skipped": [],
+        "todo": []
+      },
+      "publicFiles": {
+        "properties.stdout": {
+          "bytes": 135858,
+          "sha256": "50b4a8b10ac7ca7a807143e3aea7739397c127f0265736bab74943487eb5b092"
+        },
+        "properties.stderr": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "name": "schema",
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-schema"
+      ],
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 1.699575,
+      "ownedPid": 25519,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "observedPythonMethodCounts": [],
+      "observedNodeCounts": {
+        "tests": [
+          30
+        ],
+        "pass": [
+          30
+        ],
+        "fail": [
+          0
+        ],
+        "cancelled": [
+          0
+        ],
+        "skipped": [
+          0
+        ],
+        "todo": [
+          0
+        ]
+      },
+      "publicFiles": {
+        "schema.stdout": {
+          "bytes": 2750,
+          "sha256": "5f8ed9578e40a5c6cf2c47650057a7e1cb66b043bc66926373d999096b9330c8"
+        },
+        "schema.stderr": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    {
+      "name": "walkthrough",
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-midnight-product-walkthrough"
+      ],
+      "exitCode": 0,
+      "controllerFailure": null,
+      "seconds": 1.502627,
+      "ownedPid": 25629,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "observedPythonMethodCounts": [
+        17
+      ],
+      "observedNodeCounts": {
+        "tests": [],
+        "pass": [],
+        "fail": [],
+        "cancelled": [],
+        "skipped": [],
+        "todo": []
+      },
+      "publicFiles": {
+        "walkthrough.stdout": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "walkthrough.stderr": {
+          "bytes": 116,
+          "sha256": "baec47df1e65c7d49ae66941eb7fdc7c2689cd1cde49c36408c5f6a3e1c41882"
+        }
+      }
+    },
+    {
+      "name": "installed-common-native-byte",
+      "argv": [
+        "timeout",
+        "--kill-after=30s",
+        "900",
+        "make",
+        "--no-print-directory",
+        "-j1",
+        "test-common-findlib-link"
+      ],
+      "exitCode": 2,
+      "controllerFailure": null,
+      "seconds": 262.504231,
+      "ownedPid": 25755,
+      "ownedGroupAbsent": true,
+      "independentGroupAbsent": true,
+      "observedPythonMethodCounts": [],
+      "observedNodeCounts": {
+        "tests": [],
+        "pass": [],
+        "fail": [],
+        "cancelled": [],
+        "skipped": [],
+        "todo": []
+      },
+      "publicFiles": {
+        "installed-common-native-byte.stdout": {
+          "bytes": 184,
+          "sha256": "6238dff07d946d736da990888d024a05cf5591552ce209ccc06c1220385342c9"
+        },
+        "installed-common-native-byte.stderr": {
+          "bytes": 1104,
+          "sha256": "9c50b9234f5553c04af8c8ef5dd008da3bd80c44712b8b97a3de3e7a65a2cc34"
+        }
+      }
+    }
+  ],
+  "publicPins": {
+    "Makefile": "72d7617d9c4560c19c2f67fcbe7ffce558f17dec7d9998f932db67813f1f3021",
+    "dune-project": "9a6558f53bc4714e3427d6df4a6b0e80cb635bf3013df665463ae07a56344526",
+    "cabol.opam": "8bc9441c926895c6355087f7a702132264c027dbe287aec7aa1a1bfd397df0d9",
+    "src/common/dune": "dd91aec3e92ca2a2742ead4f3200053ecb5b5e7032ebd0493f4263cb75145e5a",
+    "src/cps/datum_schema.ml": "aa6af502042f09899e26b057ce4b8915521054a2bfdd81739e4e03ebf5c569e4",
+    "src/cps/datum_schema.mli": "d22fa2eb81b71fc1c5fbf0c29e9363be5ed4b476146c317b6b5b6401f58435f5",
+    "src/cps/dune": "481f44451c28cd92584b3923aefcef64bf297511a21493fb937f0e546ef04a6d",
+    "src/family_datums/dune": "dc1cd5622fba2a959a9bc558bc8e3178fc0466d5a56545464b32575104a5d6d7",
+    "scripts/test/midnight_ocaml_env.sh": "05772ac3183259708d5b82d44e620a8bf259e9a89fbfd5bf4a8f41d52bff7a6e",
+    "scripts/test/midnight_product_acceptance.py": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+    "test/midnight_product/digest_provider/dune": "1650a2f78d2cf504a04edc2b22f61c57444a4eca42ce693668ddd362455b3338",
+    "test/midnight_product/digest_provider/test_digest_provider.ml": "2313b676c1d8221dfe3b3b5384be238f17bd80de8edd56dbc78eb938a1386467",
+    "test/family_datums/dune": "e4f41e6a34c00293cfd2627d1d33066d5b16314c86ab0f4a5ec2a3ad636783a0",
+    "test/family_datums/test_family_datums.ml": "e27cb423aa038b7edf72bfb9c4d815d8a42c74b81f753b5be230dd87167f0199",
+    "test/family_datums/test_datum_schema_hook.ml": "0aed4bf003e5ce1ce083b7676944ea5ff0a18646b577d4111b94f1faa95f5429",
+    "test/reg_C07_lexer_columns.ml": "7b6530e4302efa5dd5cc4feae49d6ae6c993bae82fb815524f09a5006d2c0ce3",
+    "test/test_ox_d03_type_errors.ml": "7db09fc807978c511396fbc452fbbd2b5228bac548dd71b96e5b7ebc52f59122",
+    "test/test_sha256.ml": "4f50278d982e85691f119c4a59eff7a976ed5ce6e850212e3cd533e3ba160ac7",
+    "scripts/test/family/test_common_findlib_link.sh": "c51064f36706933d528be61b7f449fb245a9dc1df86cb404f902ef8dfa29932f",
+    "scripts/test/midnight_product_cli.py": "ab484a53de5001b0c5d595ca3cab13e6a8c7fa59f83fb2491ea189c6cebd7254",
+    "scripts/test/midnight_product_compatibility.py": "7f6c8bed9dd05c9af59decde3fd29ae8750f5df80f2d5f143cc3ce56e3ec9f25",
+    "scripts/test/midnight_product_walkthrough.py": "8c0d242926a034e1c3f54a0d10f327098c5869236fedd8e44d5b88851db49934",
+    "scripts/test/midnight_unlowered_guard.sh": "06651a5b33967ed51b59c516855af10918302372964d1e542d934f13f5434548",
+    "scripts/test/midnight_cli_machine_tokens.sh": "8526fad1f586c46cfacc1e601ba82adc2ad666e6dc81e699e558d87b3dae01bc",
+    "/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/profiles/preprod.json": "7b255eb8d89c112164205d6b99e8d8c701414892747508c5b6cf4a99391e2a54",
+    "/nix/store/2i04nz7xwgfsgfavi1jy5qrbsx5ihngs-cabol-midnight-tools-2.1.0-compact-0.31.1/share/cabol/midnight/tools.json": "d9b2bd5846c58a142f3a8ec365ea5b11074c0e1bfc88f402f63df96f9a065e85"
+  },
+  "scope": "Exact frozen composed source build and listed source gates only. Cached methods counted zero if not observed. No installed compiler/proof/live/readiness or performance qualification.",
+  "controllerVerification": {
+    "allFiveGroupsIndependentlyAbsentBeforeParse": true,
+    "all26PublicPinsMatchedAtTerminal": true,
+    "sourceTrackedClean": true,
+    "cliLegs": 6,
+    "propertyExactReplayCounts": [
+      120,
+      18,
+      122
+    ],
+    "propertyInvalidSkippedUnsupported": [
+      0,
+      0,
+      0
+    ],
+    "propertyPhases": 9,
+    "nodeSchemaPass": 30,
+    "pythonWalkthroughPass": 17,
+    "installedCommon": {
+      "status": "failed",
+      "exitCode": 2,
+      "stage": "external-bytecode-consumer-compile",
+      "diagnostic": "Error: Unbound module \"Cabol_common.Ast_printer\"",
+      "notReached": [
+        "bytecode-run",
+        "native-compile-and-run",
+        "missing-provider-control"
+      ]
+    },
+    "all21": "not-attempted",
+    "compilerAtTerminal": {
+      "path": "_build/default/src/cabol.exe",
+      "bytes": 17563992,
+      "sha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a"
+    },
+    "scope": "Only four completed passing source gates. Installed-common failure preserved; all21/nativeNix/current-installed/proof/live/readiness remain unqualified."
+  }
+}

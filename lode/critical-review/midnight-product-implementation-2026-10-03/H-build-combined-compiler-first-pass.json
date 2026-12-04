@@ -1,0 +1,17 @@
+{
+  "format": "cabol-midnight-combined-compiler-build",
+  "version": 1,
+  "status": "pass",
+  "sourceCommit": "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+  "capturedTarget": "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+  "productMerged": "1aad28899",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+  "output": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "exitCode": 0,
+  "scope": "Native compiler build only. Original target has since advanced; no installed/offline/replay/live combined-source acceptance yet. Old native acceptance remains bound to its original compiler.",
+  "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-build-logs/combined-compiler-first.log",
+  "log": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-first-pass.log",
+    "sha256": "dc51607dfb39a427b2dc15b56388dd65aa9957d7632749d00a92e25dafcdda13"
+  }
+}

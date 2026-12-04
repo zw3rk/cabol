@@ -1,0 +1,18 @@
+== s4-c2-guarded-insert-present: C2 guarded_insert(k2=0xcd*32, 9) on a state that already holds k2 ==
+initial state: Array(1) [Map {}]
+seeded state (guarded_insert(k2,9) succeeded): Array(1) [Map {<[cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd]: b32>: <[09]: b8>}]
+now calling guarded_insert(k2,9) AGAIN — expecting the member-guard assert to abort the gather:
+file:///Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/@midnight-ntwrk/compact-runtime/dist/error.js:32
+        throw new CompactError(msg);
+              ^
+
+CompactError: failed assert: key exists
+    at Module.assert (file:///Users/angerman/Projects/zw3rk/cabol/build/midnight-testnet-spike/dapp/node_modules/@midnight-ntwrk/compact-runtime/dist/error.js:32:15)
+    at Contract._guarded_insert_0 (file:///Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/contract/index.js:154:22)
+    at Object.guarded_insert (file:///Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/contract/index.js:98:31)
+    at file:///Users/angerman/Projects/zw3rk/cabol/SCRATCH/midnight-membership-re-2026-10-04/scenarios/s4-c2-guarded-insert-present/driver.mjs:23:32
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.21.0

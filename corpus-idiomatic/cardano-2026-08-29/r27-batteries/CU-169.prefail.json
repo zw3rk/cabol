@@ -1,0 +1,35 @@
+{
+ "unit": "CU-169-marlowe-example-zero-coupon-bond",
+ "corpus_row": "CC-0169",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.pascard",
+ "artifact_sha256": "993321a0f209d8ac01537ed1059c52d1f519498f22fea58cbc2de1664b2ae67e",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml",
+  "note": "spend LenderDeposit/BorrowerRepay (50M deposit, 53M repay, timeouts 1929587625000/1961123625000)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-repay-without-deposit",
+   "expect": "reject",
+   "why": "PROBE fail-open: source outer when has no LenderRoleToken-deposit case match, so BorrowerRoleToken repay with no prior deposit is rejected (zero-coupon-bond.yaml:29-56); artifact arm 1 accepts on borrower sig + 53M payment",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 53000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 50000000, I 3000000, I 53000000, I 1929587625000, I 1961123625000]]]]))"
+  },
+  {
+   "name": "accept-repay-past-timeout",
+   "expect": "reject",
+   "why": "PROBE fail-open: source inner timeout 1961123625000 closes the contract (yaml:77); the artifact has no upper-bound fence and accepts past it",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 53000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1961123625001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 50000000, I 3000000, I 53000000, I 1929587625000, I 1961123625000]]]]))"
+  },
+  {
+   "name": "reject-deposit-unsigned",
+   "expect": "reject",
+   "why": "both reject an unsigned deposit (source: lender role-token presentation; artifact: lender sig)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161, B #62626262626262626262626262626262626262626262626262626262, I 50000000, I 3000000, I 53000000, I 1929587625000, I 1961123625000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal"
+}

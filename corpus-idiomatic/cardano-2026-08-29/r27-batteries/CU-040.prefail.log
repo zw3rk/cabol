@@ -1,0 +1,36 @@
+battery: /tmp/CU-040.prefail.json
+unit: CU-040-cardano-foundation-template-vault-scalus  corpus-row: CC-040
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vault/fullstack/VaultValidator.scala", "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateVaultScalus
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-040.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x64 (post-opt x37, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 11 substitutions
+  CPS optimizations: 12 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-Deposit-garbage                     expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: empty spend violates the Deposit policy (ADA-only, conservation, datum equalities); artifact Deposit arm bare-accepts
+  default exit=0 tail: ({cpu: 5885424 | mem: 29015})
+  o1 exit=0 tail: ({cpu: 35300208 | mem: 137955})
+row reject-Initiate-unsigned                   expect=reject default=reject o1=reject OK
+  why: source rejects: InitiateWithdrawal without owner signature; artifact rejects
+row reject-Initiate-unstructured               expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: no Idle status lock, no single vault output, no derived deadline; artifact accepts owner-signed
+  default exit=0 tail: ({cpu: 8315623 | mem: 40164})
+  o1 exit=0 tail: ({cpu: 41917272 | mem: 167376})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-Deposit-garbage mismatch (default=accept o1=accept)
+  - row reject-Initiate-unstructured mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

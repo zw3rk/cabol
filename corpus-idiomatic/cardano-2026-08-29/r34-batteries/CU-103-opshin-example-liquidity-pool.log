@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-103-opshin-example-liquidity-pool.log
+unit: CU-103-opshin-example-liquidity-pool  corpus-row: CC-0103
+oracle: {"blob_sha": "efa48c39e1b27d506e35807bed3897faab03d4d5", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "AMM over PoolState with four redeemer arms (liquidity_pool.py:348-595); mint-view, input/output/value traversal and upper-bound fences are outside the locked surface, so no spend is admittable; converted form refuses instead of shipping the gap", "path": "examples/smart_contracts/liquidity_pool.py", "repo": "OpShin/opshin", "sha256": "5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 178, column 5-line 178, column 33: unknown function `LiquidityPoolTransitionValid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 178, column 5-line 178, column 33: unknown function `LiquidityPoolTransitionValid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

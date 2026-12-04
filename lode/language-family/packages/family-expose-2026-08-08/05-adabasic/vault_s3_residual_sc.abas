@@ -1,0 +1,9 @@
+' W9-002 vault Stage S3 residual SC composite claim (product residual).
+' Multi-leg: HAS_SIGNER + TX_LOWER_BOUND + VALUE_PAID_TO → ONE residual UPLC.
+' CLI stamp: [RESIDUAL-SC]
+
+PROGRAM VaultS3ResidualSc
+REQUIRE HAS_SIGNER ben
+REQUIRE TX_LOWER_BOUND >= 1000
+REQUIRE VALUE_PAID_TO ben >= 40
+ACCEPT

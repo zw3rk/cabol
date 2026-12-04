@@ -1,0 +1,2 @@
+:- constructor(attack_box, 0, box(integer, integer, closure)).
+:- constructor(attack_datum, 0, attack_datum(attack_box)).

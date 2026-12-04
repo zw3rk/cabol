@@ -1,0 +1,132 @@
+      * unit-id: CU-233-julc-java-examples
+      * corpus-row: CC-0233
+      * source-repo: bloxbean/julc
+      * source-commit: 4401b1a81e67e9e01e6f32c3a3fd5d08802d7db6
+      * source-path: julc-playground/src/main/resources/examples/VestingValidator.java
+      * source-sha256: 8e95f696d3ac5b7d76862c42ce1304b2931c9577be7f578a4cebf6dfb3f74fb5
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w6-cu-0233-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-233-JULC-VESTING.
+       AUTHOR. "W6-CU-0233-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the bloxbean JuLC playground
+      * vesting example. The pinned file is the row's whole
+      * subject: a @SpendingValidator class (java:3-4) whose
+      * VestingDatum record carries beneficiary and deadline
+      * (java:5) and whose entrypoint is one signer leg. validate
+      * (java:11-16) reads the tx info out of the script context
+      * (java:13; ContextsLib.getTxInfo = ctx.txInfo(),
+      * julc-stdlib ContextsLib.java:39-41), takes the beneficiary
+      * key hash from the datum (java:14) and admits when
+      * ContextsLib.signedBy(txInfo, pkh) holds (java:15) -
+      * membership of the key in the transaction's signatories by
+      * byte equality (ContextsLib.java:107-118). On the locked
+      * surface that leg is VALIDATE SIGNATURE OF ... USING
+      * TX-INFO (CBL-17); no membership scan is hand-rolled.
+      *
+      * Context encoding, grounded in the pinned repo and
+      * byte-matching the locked LINKAGE below: ScriptContext =
+      * Constr 0 [txInfo, redeemer, scriptInfo]
+      * (julc-ledger-api ScriptContext.java:10-19);
+      * SpendingScript = Constr 1 [txOutRef, optional datum]
+      * (ScriptInfo.java:21-31); TxInfo carries the sixteen V3
+      * fields with validRange at position 7 and signatories at
+      * position 8 (TxInfo.java:14-30), so the locked USAGE DATA
+      * TAG layout needs no adaptation.
+      *
+      * Dead-code disclosure: isPastDeadline (java:7-9) is never
+      * invoked from the entrypoint - the datum deadline is
+      * declared but unenforced and the source's whole policy is
+      * the signer leg. The helper is not rendered: parameterized
+      * subroutines do not exist on this surface (CBL-25), and
+      * rendering dead code could not change acceptance. No
+      * capability gap: had the fence been live, its strict
+      * comparison is expressible as VALIDATE TIME-RANGE ... IS
+      * AFTER (CBL-27 strict family). DEADLINE stays in the decode
+      * because position is the encoding (CBL-09); no
+      * VALIDATE TIME-RANGE leg is added - that would strengthen
+      * the policy beyond the source (A2).
+      *
+      * Net acceptance relation (CBL-28): neither weaker nor
+      * stronger on datums whose fields conform to the intended
+      * types (28-byte beneficiary bytestring, integer deadline);
+      * stronger - rejects at decode - on datums whose unread
+      * deadline field is not integer data. The artifact accepts
+      * iff the spending datum is present, decodes as Constr 0
+      * [28-byte payment-key hash, POSIX time] and the beneficiary
+      * key signed; the source accepts iff the typed VestingDatum
+      * decodes and signedBy matches datum.beneficiary against the
+      * signatories. The 28-byte typed pin cannot flip a decision
+      * (equality with a 28-byte signatory hash implies equal
+      * length; a malformed beneficiary rejects in both) and the
+      * OPTIONAL envelope matches the typed datum parameter (a
+      * missing spending datum rejects in both).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       LINKAGE SECTION.
+
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+
+          02 REDEEMER          USAGE DATA.
+
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+
+      * OPTIONAL = Nothing | Just VestingDatum
+             03 VESTING-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 DEADLINE    USAGE POSIX-TIME.
+
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-VESTING.
+      *
+      *    1. A spending datum is required: the entrypoint takes a
+      *       typed VestingDatum (java:12), so the source's decode
+      *       fails on a missing spending datum and OMITTED
+      *       rejects here.
+      *    2. The beneficiary must have signed the transaction
+      *       (java:14-15): signedBy(txInfo, datum.beneficiary)
+      *       admits only when the beneficiary's payment-key hash
+      *       is among the tx signatories (ContextsLib.java:107-118).
+      *
+           IF VESTING-DATUM IS NOT OMITTED
+               VALIDATE SIGNATURE OF BENEFICIARY OF VESTING-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-233-JULC-VESTING.

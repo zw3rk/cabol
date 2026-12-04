@@ -1,0 +1,407 @@
+      * unit-id: CU-230-scalus-bilinear-accumulators
+      * corpus-row: CC-0230
+      * source-repo: scalus3/scalus
+      * source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+      * source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
+      * source-sha256: ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8
+      * license: Apache-2.0
+      * purpose: none (pure library; spending boundary disclosed)
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-0230-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-230-SCALUS-BILINEAR-ACCUMULATORS.
+       AUTHOR. "W5-CU-230-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+      * CABOL implementation of the Scalus on-chain bilinear
+      * accumulator with the accumulator value on G1 (scalus-core/
+      * shared/src/main/scala/scalus/cardano/onchain/plutus/
+      * crypto/accumulator/G1Accumulator.scala). The source is a
+      * library, not a validator: object G1Accumulator exports two
+      * verification gates. verifyMembership (35-45) checks
+      * e(acc, g2) == e(proof, Poly.getG2Commitment(setup, subset))
+      * with g2 = setup !! 0, the tau-zero G2 power (41).
+      * verifyNonMembership (65-78) checks e(acc, S) . e(T,
+      * getG2Commitment(setup, disjointSet)) == e(g1, g2), with
+      * the extended-GCD non-membership proof pair (S on G2, T on
+      * G1) (docstring 47-63); both gates answer with
+      * bls12_381_finalVerify (44, 77).
+      *
+      * Same-package dependency (disclosed, rendered inline): the
+      * pinned file's Poly.getG2Commitment -- same commit, scalus-
+      * core/shared/src/main/scala/scalus/cardano/onchain/plutus/
+      * crypto/accumulator/Poly.scala 62-71, sha256
+      * 2714df4822c75e93c17207bcf2f7816f4fd5f3b6c0bdbfc32a1e5a7bcf8404a3 --
+      * commits the product polynomial: getFinalPoly (26-31) folds
+      * the ascending coefficients [c0..cn] of prod(x + a_i) from
+      * [1], then List.map2 scalar-multiplies each coefficient
+      * against its setup power and a G2 add-fold sums the terms.
+      * The prelude facts the fold relies on, hashed at the same
+      * commit: List.scala sha256
+      * 910cb1e432bb560a5830abe24ce4b38133642b44241d4dbec8c6bfc444f2ac3d
+      * (map2 219-228 truncates at the shorter list; at 467-478
+      * throws on out-of-range, so setup !! 0 on an empty setup
+      * throws) and bls12_381/G2.scala sha256
+      * 128d061dc61941218da4acd09a8e731bf66be4b4fe1bcb174241e9cdcea64dcc
+      * (29: zero is itself the uncompress of the compressed
+      * identity, not a surface constant).
+      *
+      * Subject choice (CBL-29): the row defines no validator and
+      * no script purpose, so the artifact renders the strongest
+      * on-chain policy it contains -- both exported verification
+      * gates -- on a spending boundary (the CU-085/CU-087/CU-228
+      * same-repo library disposition). The redeemer's VERIFY-MODE
+      * field selects the gate (0 = verifyMembership, 1 =
+      * verifyNonMembership), mirroring the two exports. Nothing
+      * is dropped: the row's whole surface is these two gates
+      * plus their shared helper, and all three are rendered.
+      *
+      * Instantiation (disclosed; the CU-087/CU-228 relocation
+      * precedent): the library takes every input as a caller
+      * argument and defines no carrier type, so the redeemer
+      * carries them one-for-one as Constr 0 [verify-mode, setup,
+      * acc, g1, proven-count, scalars, proof-A, proof-B], decoded
+      * by the CU-085 typed TAG-0 redeemer children. No
+      * CBL-30(3) deployment placeholder arises: the pinned file
+      * bakes in no constants -- the CRS, accumulator and proofs
+      * are per-call arguments, and pinning them stays the
+      * integrator's concern exactly as it is the source caller's.
+      * No curve-point USAGE exists on this surface, so points
+      * cross as compressed curve-point bytestrings (G1 48-byte,
+      * G2 96-byte nominal widths) and are uncompressed on-chain --
+      * the UPLC bridge the source's typed G1Element/G2Element API
+      * itself sits on; a malformed encoding faults the uncompress
+      * where the source's type system makes it unrepresentable
+      * (boundary verdict: reject).
+      *
+      * Flagged for review (the CU-086/CU-087/CU-228 spelling-note
+      * pattern; none of these forms is exercised by LOCK, the
+      * canonical FC set, or a prior corpus artifact):
+      *   (1) FUNCTION BLS12-381-* spellings are outside the
+      *       GRAMMAR section-6 catalogue; they are compiler-
+      *       attested in the FUNCTION table (src/cps/
+      *       transform_expr.ml 1344-1378) and the CALL registry
+      *       (src/cps/transform.ml 3573-3587).
+      *   (2) MOVE into a variable-subscript table element
+      *       (WS-STAGED (WS-J), WS-COEFF (WS-J)): compiler-
+      *       attested update_at_dynamic_index (src/cps/
+      *       transform.ml 2075-2100); the corpus attests dynamic
+      *       subscripts only on reads (CU-085:237 CALL USING,
+      *       CU-138 banner).
+      *   (3) Typed OCCURS DYNAMIC children: LOCK's SIGNATORY
+      *       (LOCK:20-22) composes PIC + USAGE + OCCURS DYNAMIC;
+      *       the exact combinations here (PIC X USAGE BYTE-STRING
+      *       OCCURS DYNAMIC; USAGE INTEGER OCCURS DYNAMIC) are
+      *       new.
+      *   (4) MlResult / G1 / G2 values held in nominal PIC X(1)
+      *       carriers -- the CU-228 WS-ELEMENT convention extended
+      *       to non-bytestring builtin values (the width check
+      *       binds only VALUE literals, src/cps/transform.ml
+      *       4155-4170).
+      *   (5) IF NOT FUNCTION -- the negated branch of the #123
+      *       bare-function condition sugar (src/parser/parser.mly
+      *       2110-2127), attested with EQUALS-BYTES (CU-007:236),
+      *       here applied to FINALVERIFY.
+      *   (6) PERFORM <paragraph> inside a PERFORM VARYING body
+      *       (the CU-138 banner) chains the fold; nested inline
+      *       VARYING loops are avoided.
+      *
+      * Recorded corners and gaps on the locked surface (CBL-26;
+      * never silenced):
+      *   - List length (CBL-25): no list-length intrinsic exists,
+      *     so the carrier declares PROVEN-COUNT. An honest count
+      *     reproduces the source exactly; a short count narrows
+      *     the proven set to the declared prefix -- a claim the
+      *     source itself proves when called with that prefix, so
+      *     the claim space is unchanged; a long count faults the
+      *     subscript (fail closed).
+      *   - Capacity: the coefficient tables are OCCURS 32 (the
+      *     CU-138 WS-table convention), so proven sets beyond 31
+      *     elements reject where the source's lists are unbounded
+      *     (disclosed bound; CBL-28(b) at the bound).
+      *   - Short setup: the source's map2 truncation (List.scala
+      *     219-228) drops the missing high terms and the pairing
+      *     check then fails generically; the artifact faults the
+      *     subscript at the first missing power -- same reject
+      *     verdict.
+      *   - Empty setup: setup !! 0 throws in the source
+      *     (List.scala 467-478) and faults the subscript here --
+      *     same reject verdict. Empty subset: getFinalPoly([])
+      *     = [1] (Poly.scala 26-31), so both sides commit
+      *     setup !! 0 alone -- identical.
+      *   - No G2-zero constant exists on this surface; the
+      *     source's foldLeft(G2.zero) starts from the identity
+      *     while map2 always yields at least one term once
+      *     setup !! 0 succeeded, so folding from the first term
+      *     is value-identical.
+      *   - Arity: mode 0 leaves GEN1-POINT and PROOF-B
+      *     unexamined (the membership signature has no g1 or T
+      *     argument) and trailing redeemer positions pass the
+      *     TAG 0 decode (the CU-085 arity disclosure).
+      *
+      * Net acceptance relation (CBL-28): against the source
+      * library called with the same arguments, the artifact is
+      * neither weaker nor stronger on honest, in-capacity
+      * carriers -- the coefficient fold, the truncation bound,
+      * both pairing equations and the final-verify verdicts are
+      * reproduced exactly; it is weaker (fails closed) at the
+      * capacity bound and on long declared counts, where the
+      * source proceeds; and the prefix-count corner shifts the
+      * proven claim to the declared prefix, a claim within the
+      * source's own acceptance set. As shipped, acceptance always
+      * requires the pairing equations to hold on-chain -- no
+      * placeholder constant weakens them.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Gate dispatch copy (CBL-21): the redeemer's verify-mode
+      *    selector, copied for the EVALUATE subject.
+       01 WS-ACCUMULATOR-DISPATCH.
+          05 WS-VERIFY-MODE    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The ascending coefficients of prod(x + a_i)
+      *    (Poly.scala 26-31) and the factor double buffer.
+      *    Capacity 32 = proven sets up to 31 elements (see
+      *    banner). PIC S9(18) is nominal: UPLC integers are
+      *    unbounded and computed values flow whole (the width
+      *    check binds only VALUE literals, transform.ml 4155-
+      *    4170), so the raw-field-element scalars and their
+      *    unreduced products are carried exactly.
+       01 WS-ACCUMULATOR-POLY.
+          05 WS-COEFF          PIC S9(18) USAGE COMP-5
+                               OCCURS 32 TIMES VALUE 0.
+          05 WS-STAGED         PIC S9(18) USAGE COMP-5
+                               OCCURS 32 TIMES VALUE 0.
+      *
+      *    Fold state: the live degree WS-K, the next degree
+      *    WS-DEG, loop indices WS-I / WS-J / WS-JM1, the current
+      *    subset scalar WS-A and the staged product WS-NEWVAL.
+       01 WS-FOLD-STATE.
+          05 WS-K              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-I              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-J              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-JM1            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-A              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEWVAL         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Curve terms in nominal PIC X(1) carriers (see banner,
+      *    flag (4)): the uncompressed G2 generator, G1 points and
+      *    G2 commitment terms, and the MlResult Miller-loop
+      *    products.
+       01 WS-CURVE-TERMS.
+          05 WS-G2-GEN         PIC X(1).
+          05 WS-ACC-PT         PIC X(1).
+          05 WS-G1-GEN         PIC X(1).
+          05 WS-PROOF-PT       PIC X(1).
+          05 WS-PROOF-S        PIC X(1).
+          05 WS-PROOF-T        PIC X(1).
+          05 WS-G2-TERM        PIC X(1).
+          05 WS-G2-SCALED      PIC X(1).
+          05 WS-COMMIT         PIC X(1).
+          05 WS-ML-LHS1        PIC X(1).
+          05 WS-ML-LHS2        PIC X(1).
+          05 WS-ML-LHS         PIC X(1).
+          05 WS-ML-RHS         PIC X(1).
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 FILLER         USAGE DATA. *> signatories (unused)
+             03 FILLER         USAGE DATA. *> redeemers (unused)
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The relocated caller inputs (see banner): Constr 0
+      *    [verify-mode, setup, acc, g1, proven-count, scalars,
+      *    proof-A, proof-B]. VERIFY-MODE 0 renders
+      *    verifyMembership, 1 verifyNonMembership. PROOF-A is the
+      *    G1 membership proof under mode 0 and S on G2 under mode
+      *    1; PROOF-B is T on G1 (mode 1 only).
+          02 REDEEMER          USAGE DATA TAG 0.
+             03 VERIFY-MODE    USAGE INTEGER.
+             03 G2-POWER
+                PIC X(96) USAGE BYTE-STRING
+                OCCURS DYNAMIC. *> setup: tau^0.G2, tau^1.G2, ...
+             03 ACC-POINT      PIC X(48) USAGE BYTE-STRING. *> acc (G1)
+             03 GEN1-POINT     PIC X(48) USAGE BYTE-STRING. *> g1
+             03 PROVEN-COUNT   USAGE INTEGER. *> declared scalar count
+             03 PROVEN-SCALAR
+                USAGE INTEGER
+                OCCURS DYNAMIC. *> subset / disjointSet
+             03 PROOF-A        PIC X(96) USAGE BYTE-STRING.
+             03 PROOF-B        PIC X(48) USAGE BYTE-STRING.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> Maybe Datum (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VERIFY-ACCUMULATOR.
+      *
+      *    1. The declared set length must land inside the
+      *       coefficient tables (negative counts are malformed
+      *       carriers; counts beyond 31 overflow the disclosed
+      *       OCCURS 32 capacity -- both fail closed, see banner).
+           IF PROVEN-COUNT OF REDEEMER IS LESS THAN ZERO
+               REJECT BECAUSE "PROVEN SET COUNT IS NEGATIVE"
+           END-IF
+           IF PROVEN-COUNT OF REDEEMER IS GREATER THAN 31
+               REJECT BECAUSE
+                   "PROVEN SET EXCEEDS THE COEFFICIENT TABLE CAPACITY"
+           END-IF
+      *
+      *    2. The gate selector dispatches the two exports (the
+      *       CU-130 dispatch shape); other modes are policy
+      *       failures.
+           MOVE VERIFY-MODE OF REDEEMER TO WS-VERIFY-MODE
+           EVALUATE WS-VERIFY-MODE
+              WHEN 0
+                 PERFORM VERIFY-MEMBERSHIP
+              WHEN 1
+                 PERFORM VERIFY-NON-MEMBERSHIP
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "ACCUMULATOR VERIFY MODE NOT RECOGNISED"
+           END-EVALUATE
+      *
+           ACCEPT.
+      *
+      *    verifyMembership (G1Accumulator.scala 35-45): the g2
+      *    generator is setup !! 0 -- an empty setup faults the
+      *    subscript exactly where the source's List.at throws
+      *    (List.scala 467-478) -- then
+      *    e(acc, g2) == e(proof, commit(setup, subset)).
+       VERIFY-MEMBERSHIP.
+           MOVE FUNCTION BLS12-381-G2-UNCOMPRESS (G2-POWER (1))
+               TO WS-G2-GEN
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS
+               (ACC-POINT OF REDEEMER) TO WS-ACC-PT
+           PERFORM COMMIT-PROVEN-SET
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS (PROOF-A OF REDEEMER)
+               TO WS-PROOF-PT
+           MOVE FUNCTION BLS12-381-MILLERLOOP (WS-ACC-PT, WS-G2-GEN)
+               TO WS-ML-LHS
+           MOVE FUNCTION BLS12-381-MILLERLOOP (WS-PROOF-PT, WS-COMMIT)
+               TO WS-ML-RHS
+           IF NOT FUNCTION BLS12-381-FINALVERIFY (WS-ML-LHS, WS-ML-RHS)
+               REJECT BECAUSE "BILINEAR ACCUMULATOR: NOT A MEMBER"
+           END-IF.
+      *
+      *    verifyNonMembership (G1Accumulator.scala 65-78):
+      *    e(acc, S) . e(T, commit(setup, disjointSet)) ==
+      *    e(g1, g2) with the extended-GCD proof pair (S on G2,
+      *    T on G1) (docstring 47-63); the Miller-loop products
+      *    multiply (75) before the final verify.
+       VERIFY-NON-MEMBERSHIP.
+           MOVE FUNCTION BLS12-381-G2-UNCOMPRESS (G2-POWER (1))
+               TO WS-G2-GEN
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS
+               (ACC-POINT OF REDEEMER) TO WS-ACC-PT
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS
+               (GEN1-POINT OF REDEEMER) TO WS-G1-GEN
+           MOVE FUNCTION BLS12-381-G2-UNCOMPRESS (PROOF-A OF REDEEMER)
+               TO WS-PROOF-S
+           MOVE FUNCTION BLS12-381-G1-UNCOMPRESS (PROOF-B OF REDEEMER)
+               TO WS-PROOF-T
+           PERFORM COMMIT-PROVEN-SET
+           MOVE FUNCTION BLS12-381-MILLERLOOP (WS-ACC-PT, WS-PROOF-S)
+               TO WS-ML-LHS1
+           MOVE FUNCTION BLS12-381-MILLERLOOP (WS-PROOF-T, WS-COMMIT)
+               TO WS-ML-LHS2
+           MOVE FUNCTION BLS12-381-MULMLRESULT (WS-ML-LHS1, WS-ML-LHS2)
+               TO WS-ML-LHS
+           MOVE FUNCTION BLS12-381-MILLERLOOP (WS-G1-GEN, WS-G2-GEN)
+               TO WS-ML-RHS
+           IF NOT FUNCTION BLS12-381-FINALVERIFY (WS-ML-LHS, WS-ML-RHS)
+               REJECT BECAUSE "BILINEAR ACCUMULATOR: SETS NOT DISJOINT"
+           END-IF.
+      *
+      *    Poly.getG2Commitment (Poly.scala 62-71) rendered
+      *    inline. Coefficient fold: getFinalPoly (26-31) builds
+      *    the ascending coefficients of prod(x + a_i) from [1].
+      *    The commitment is sum_j c_j . setup_j over the map2
+      *    terms (List.scala 219-228; the fold from the first
+      *    term stands in for foldLeft(G2.zero) -- see banner). A
+      *    setup shorter than the coefficient list faults the
+      *    subscript at the first missing power, where the
+      *    source's truncated fold loses the high terms and the
+      *    pairing check fails generically (same reject verdict).
+       COMMIT-PROVEN-SET.
+           MOVE 1 TO WS-COEFF (1)
+           MOVE 1 TO WS-K
+           PERFORM VARYING WS-I FROM 1 BY 1
+                   UNTIL WS-I IS GREATER THAN PROVEN-COUNT OF REDEEMER
+              MOVE PROVEN-SCALAR (WS-I) TO WS-A
+              COMPUTE WS-DEG = WS-K + 1
+              PERFORM POLY-FACTOR
+              MOVE WS-DEG TO WS-K
+           END-PERFORM
+      *
+      *    The term sum: c_1 . setup_1 seeds the running
+      *    commitment; each further coefficient scales its setup
+      *    power (BLS12-381-G2-SCALARMUL) and accumulates
+      *    (BLS12-381-G2-ADD).
+           MOVE FUNCTION BLS12-381-G2-SCALARMUL
+               (WS-COEFF (1), WS-G2-GEN) TO WS-COMMIT
+           PERFORM VARYING WS-J FROM 2 BY 1
+                   UNTIL WS-J IS GREATER THAN WS-K
+              MOVE FUNCTION BLS12-381-G2-UNCOMPRESS (G2-POWER (WS-J))
+                  TO WS-G2-TERM
+              MOVE FUNCTION BLS12-381-G2-SCALARMUL
+                  (WS-COEFF (WS-J), WS-G2-TERM)
+                  TO WS-G2-SCALED
+              MOVE FUNCTION BLS12-381-G2-ADD
+                  (WS-G2-SCALED, WS-COMMIT) TO WS-COMMIT
+           END-PERFORM.
+      *
+      *    One (x + a) factor (Poly.scala 27-30): newC(1) =
+      *    c_1 . a (c_0 = 0) and newC(j) = c_(j-1) + c_j . a --
+      *    the element-wise sum of the shifted copy and the
+      *    term-multiplied copy. The double buffer stands in for
+      *    the source's prepend/append/zip on a growing list (no
+      *    list construction exists on this surface, CBL-25);
+      *    positions above the live degree are still zero, so the
+      *    top term reads 0 exactly as the source's appended 0
+      *    does.
+       POLY-FACTOR.
+           COMPUTE WS-NEWVAL = WS-COEFF (1) * WS-A
+           MOVE WS-NEWVAL TO WS-STAGED (1)
+           PERFORM VARYING WS-J FROM 2 BY 1
+                   UNTIL WS-J IS GREATER THAN WS-DEG
+              COMPUTE WS-JM1 = WS-J - 1
+              COMPUTE WS-NEWVAL =
+                  WS-COEFF (WS-JM1) + WS-COEFF (WS-J) * WS-A
+              MOVE WS-NEWVAL TO WS-STAGED (WS-J)
+           END-PERFORM
+           PERFORM VARYING WS-J FROM 1 BY 1
+                   UNTIL WS-J IS GREATER THAN WS-DEG
+              MOVE WS-STAGED (WS-J) TO WS-COEFF (WS-J)
+           END-PERFORM.
+      *
+       END CONTRACT CU-230-SCALUS-BILINEAR-ACCUMULATORS.

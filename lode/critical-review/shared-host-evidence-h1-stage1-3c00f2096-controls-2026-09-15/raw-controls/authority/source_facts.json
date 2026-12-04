@@ -1,0 +1,1024 @@
+{
+  "scope": "Stage 1 only; three complete singleton binding records and one direct use",
+  "parse": [
+    {
+      "index": 0,
+      "structure": [
+        0,
+        14,
+        false
+      ],
+      "pattern": [
+        4,
+        10,
+        false
+      ],
+      "name": "direct",
+      "name_span": [
+        4,
+        10,
+        false
+      ],
+      "rhs": [
+        13,
+        14,
+        false
+      ],
+      "constructor": "Pexp_constant",
+      "text": "1",
+      "token": [
+        13,
+        14,
+        false
+      ]
+    },
+    {
+      "index": 1,
+      "structure": [
+        15,
+        28,
+        false
+      ],
+      "pattern": [
+        19,
+        24,
+        false
+      ],
+      "name": "other",
+      "name_span": [
+        19,
+        24,
+        false
+      ],
+      "rhs": [
+        27,
+        28,
+        false
+      ],
+      "constructor": "Pexp_constant",
+      "text": "2",
+      "token": [
+        27,
+        28,
+        false
+      ]
+    },
+    {
+      "index": 2,
+      "structure": [
+        29,
+        50,
+        false
+      ],
+      "pattern": [
+        33,
+        41,
+        false
+      ],
+      "name": "selected",
+      "name_span": [
+        33,
+        41,
+        false
+      ],
+      "rhs": [
+        44,
+        50,
+        false
+      ],
+      "constructor": "Pexp_ident",
+      "text": "direct",
+      "token": [
+        44,
+        50,
+        false
+      ]
+    }
+  ],
+  "typed": {
+    "name": "direct",
+    "target": "direct",
+    "token": [
+      44,
+      50,
+      false
+    ],
+    "declaration": [
+      4,
+      10,
+      false
+    ],
+    "environment": [
+      {
+        "name": "direct",
+        "declaration": [
+          4,
+          10,
+          false
+        ]
+      },
+      {
+        "name": "other",
+        "declaration": [
+          19,
+          24,
+          false
+        ]
+      }
+    ]
+  },
+  "inventory": {
+    "hosts": [
+      {
+        "source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "kind": "implementation"
+      }
+    ],
+    "nodes": [
+      {
+        "path": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "pattern"
+          }
+        ],
+        "constructor": "Ppat_var",
+        "span": {
+          "start_byte": 4,
+          "end_byte": 10,
+          "ghost": false
+        },
+        "host_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "children": []
+      },
+      {
+        "path": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "rhs"
+          }
+        ],
+        "constructor": "Pexp_constant",
+        "span": {
+          "start_byte": 13,
+          "end_byte": 14,
+          "ghost": false
+        },
+        "host_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "children": []
+      },
+      {
+        "path": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "constructor": "Pstr_value",
+        "span": {
+          "start_byte": 0,
+          "end_byte": 14,
+          "ghost": false
+        },
+        "host_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "children": [
+          {
+            "edge_path": [
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ],
+            "target": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 0
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ]
+          },
+          {
+            "edge_path": [
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "rhs"
+              }
+            ],
+            "target": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 0
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "rhs"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 1
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "pattern"
+          }
+        ],
+        "constructor": "Ppat_var",
+        "span": {
+          "start_byte": 19,
+          "end_byte": 24,
+          "ghost": false
+        },
+        "host_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "children": []
+      },
+      {
+        "path": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 1
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "rhs"
+          }
+        ],
+        "constructor": "Pexp_constant",
+        "span": {
+          "start_byte": 27,
+          "end_byte": 28,
+          "ghost": false
+        },
+        "host_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "children": []
+      },
+      {
+        "path": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 1
+          }
+        ],
+        "constructor": "Pstr_value",
+        "span": {
+          "start_byte": 15,
+          "end_byte": 28,
+          "ghost": false
+        },
+        "host_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "children": [
+          {
+            "edge_path": [
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ],
+            "target": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 1
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ]
+          },
+          {
+            "edge_path": [
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "rhs"
+              }
+            ],
+            "target": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 1
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "rhs"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 2
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "pattern"
+          }
+        ],
+        "constructor": "Ppat_var",
+        "span": {
+          "start_byte": 33,
+          "end_byte": 41,
+          "ghost": false
+        },
+        "host_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "children": []
+      },
+      {
+        "path": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 2
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "rhs"
+          }
+        ],
+        "constructor": "Pexp_ident",
+        "span": {
+          "start_byte": 44,
+          "end_byte": 50,
+          "ghost": false
+        },
+        "host_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "children": []
+      },
+      {
+        "path": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 2
+          }
+        ],
+        "constructor": "Pstr_value",
+        "span": {
+          "start_byte": 29,
+          "end_byte": 50,
+          "ghost": false
+        },
+        "host_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "children": [
+          {
+            "edge_path": [
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ],
+            "target": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 2
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ]
+          },
+          {
+            "edge_path": [
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "rhs"
+              }
+            ],
+            "target": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 2
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "rhs"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "declarations": [
+      {
+        "name": "direct",
+        "namespace": "value",
+        "owner": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "pattern"
+          }
+        ],
+        "names": [
+          {
+            "owner": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 0
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ],
+            "field_path": [
+              {
+                "kind": "Field",
+                "name": "name"
+              }
+            ],
+            "span": {
+              "start_byte": 4,
+              "end_byte": 10,
+              "ghost": false
+            },
+            "decoded_name": "direct"
+          }
+        ],
+        "group": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "role": "let",
+        "declared_type": {
+          "kind": "Int"
+        }
+      },
+      {
+        "name": "other",
+        "namespace": "value",
+        "owner": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 1
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "pattern"
+          }
+        ],
+        "names": [
+          {
+            "owner": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 1
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ],
+            "field_path": [
+              {
+                "kind": "Field",
+                "name": "name"
+              }
+            ],
+            "span": {
+              "start_byte": 19,
+              "end_byte": 24,
+              "ghost": false
+            },
+            "decoded_name": "other"
+          }
+        ],
+        "group": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 1
+          }
+        ],
+        "role": "let",
+        "declared_type": {
+          "kind": "Int"
+        }
+      },
+      {
+        "name": "selected",
+        "namespace": "value",
+        "owner": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 2
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "pattern"
+          }
+        ],
+        "names": [
+          {
+            "owner": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 2
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ],
+            "field_path": [
+              {
+                "kind": "Field",
+                "name": "name"
+              }
+            ],
+            "span": {
+              "start_byte": 33,
+              "end_byte": 41,
+              "ghost": false
+            },
+            "decoded_name": "selected"
+          }
+        ],
+        "group": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 2
+          }
+        ],
+        "role": "let",
+        "declared_type": {
+          "kind": "Int"
+        }
+      }
+    ],
+    "groups": [
+      {
+        "owner": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "recursive": false,
+        "members": [
+          [
+            {
+              "kind": "Element",
+              "name": "structure",
+              "index": 0
+            },
+            {
+              "kind": "Element",
+              "name": "binding",
+              "index": 0
+            },
+            {
+              "kind": "Field",
+              "name": "pattern"
+            }
+          ]
+        ]
+      },
+      {
+        "owner": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 1
+          }
+        ],
+        "recursive": false,
+        "members": [
+          [
+            {
+              "kind": "Element",
+              "name": "structure",
+              "index": 1
+            },
+            {
+              "kind": "Element",
+              "name": "binding",
+              "index": 0
+            },
+            {
+              "kind": "Field",
+              "name": "pattern"
+            }
+          ]
+        ]
+      },
+      {
+        "owner": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 2
+          }
+        ],
+        "recursive": false,
+        "members": [
+          [
+            {
+              "kind": "Element",
+              "name": "structure",
+              "index": 2
+            },
+            {
+              "kind": "Element",
+              "name": "binding",
+              "index": 0
+            },
+            {
+              "kind": "Field",
+              "name": "pattern"
+            }
+          ]
+        ]
+      }
+    ],
+    "scopes": [
+      {
+        "kind": "compilation_unit",
+        "parent": "Root",
+        "introducer": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "region": {
+          "entry_node": [
+            {
+              "kind": "Element",
+              "name": "structure",
+              "index": 0
+            }
+          ],
+          "child_role": [],
+          "exit_node": [
+            {
+              "kind": "Element",
+              "name": "structure",
+              "index": 2
+            }
+          ]
+        }
+      }
+    ],
+    "events": [
+      {
+        "node": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "scope": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "ordinal": 0,
+        "group": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ]
+      },
+      {
+        "node": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 1
+          }
+        ],
+        "scope": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "ordinal": 1,
+        "group": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 1
+          }
+        ]
+      },
+      {
+        "node": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 2
+          }
+        ],
+        "scope": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "ordinal": 2,
+        "group": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 2
+          }
+        ]
+      }
+    ],
+    "environments": [
+      {
+        "context_source": "test/family/host_evidence/h1_contract/syntax/stage1_direct.ml",
+        "scope": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "events": [
+          0,
+          1
+        ]
+      }
+    ],
+    "references": [
+      {
+        "occurrence": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 2
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "rhs"
+          }
+        ],
+        "field": [
+          {
+            "kind": "Field",
+            "name": "identifier"
+          }
+        ],
+        "span": {
+          "start_byte": 44,
+          "end_byte": 50,
+          "ghost": false
+        },
+        "longident": {
+          "kind": "Lident",
+          "name": "direct"
+        },
+        "namespace": "value",
+        "scope": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          }
+        ],
+        "environment_events": [
+          0,
+          1
+        ],
+        "target": [
+          {
+            "kind": "Element",
+            "name": "structure",
+            "index": 0
+          },
+          {
+            "kind": "Element",
+            "name": "binding",
+            "index": 0
+          },
+          {
+            "kind": "Field",
+            "name": "pattern"
+          }
+        ],
+        "proof": [
+          {
+            "kind": "LexicalBinding",
+            "event": 0,
+            "declaration": [
+              {
+                "kind": "Element",
+                "name": "structure",
+                "index": 0
+              },
+              {
+                "kind": "Element",
+                "name": "binding",
+                "index": 0
+              },
+              {
+                "kind": "Field",
+                "name": "pattern"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "reference": {
+      "target": [
+        {
+          "kind": "Element",
+          "name": "structure",
+          "index": 0
+        },
+        {
+          "kind": "Element",
+          "name": "binding",
+          "index": 0
+        },
+        {
+          "kind": "Field",
+          "name": "pattern"
+        }
+      ]
+    }
+  }
+}

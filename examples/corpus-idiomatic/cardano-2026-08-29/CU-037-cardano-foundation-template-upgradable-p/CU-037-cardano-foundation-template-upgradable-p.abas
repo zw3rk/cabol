@@ -1,0 +1,88 @@
+' unit-id: CU-037-cardano-foundation-template-upgradable-p
+' corpus-row: CC-0037
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: upgradable-proxy/onchain/aiken/validators/proxy.ak
+' source-sha256: 5e48a45e893c52eb60b3981f3cbc75f3089615aad415b17c6095a085e6b3771a
+' license: MIT
+' purpose: spending/minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-037-adabasic
+' reviewer: queued
+
+' Upgradable proxy (Cardano Foundation Aiken template, validator
+' proxy, parameterised by the seed utxo_ref). The state UTxO holds
+' a unique state token -- name = sha3_256(seed tx id ++ decimal
+' output index), so the script hash is one of a kind -- and its
+' inline datum points at the current logic script: {script_pointer,
+' script_owner}. Business logic runs only as a withdrawal from the
+' pointed script; UPDATE rotates the pointer (and may rotate the
+' owner, the new owner co-signing to opt in); SPEND drains a
+' non-state UTxO under the same withdrawal delegation. The mint
+' side bootstraps the proxy (INIT: consume the seed once, mint the
+' single derived-name state token, lock it at the proxy address
+' with the initial inline datum, owner signs) or issues domain
+' tokens (MINT: never re-minting the state token, withdrawal from
+' the pointed logic script required).
+'
+' Only the spending half has a boundary on this surface: SPENDING CONTEXT stands alongside the other purpose shells
+' (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas), but the
+' INIT/MINT policy is not expressible as a full leg here (the seed-consumption leg needs ABA-08-ctx-inputs.abas access). The seed
+' parameter needs seed-UTxO consumption and sha3_256 derivation (probes ABA-08-ctx-inputs.abas, ABA-20-crypto-sha3.abas), and relocating it into
+' the datum would let the datum holder redefine the state-token
+' identity, so the derivation is recorded as a gap, not moved.
+' The spending side keeps the boundary decode and fails closed
+' per leg:
+'
+' - UPDATE owes: the spent input carrying the derived state
+'   token; at least one continuing output at the proxy address
+'   carrying it too, with an inline ProxyDatum whose pointer is
+'   free to rotate (both decodes bind script_pointer unused); the
+'   old owner signing; and the new owner equal to the old or
+'   co-signing. Token inspection on inputs
+'   and outputs, output-datum inspection (new owner; the pointer
+'   is unconstrained -- rotating it is the arm's purpose), and
+'   disjunction are all unavailable, so the
+'   rotation cannot be verified. The one conjunct this surface
+'   could spell -- the old owner's signature, readable from the
+'   decoded datum -- is not kept as a live REQUIRE, because
+'   accepting a rotation on a partial check would be fail-open;
+'   the leg fails closed instead.
+' - SPEND owes: the spent UTxO NOT carrying the state token; a
+'   reference input at the proxy address carrying it, with an
+'   inline ProxyDatum; and a withdrawal from the pointed logic
+'   script. Reference inputs, token inspection, and withdrawal
+'   inspection are unavailable, so the delegation cannot be
+'   verified; draining a UTxO without the live logic's approval
+'   would defeat the proxy entirely, so the leg fails closed.
+'
+' The source spend entry receives the spent UTxO's datum typed
+' Option<Data> and deliberately ignores it (_datum), reading the
+' input datum back from the found spent input; the decode here
+' pins the proxy datum shape and fails closed where the source
+' would tolerate a missing or malformed datum.
+
+CONTRACT FamilyUpgradableProxy
+TARGET PlutusV3
+USES ProxyDatumV1
+
+VALIDATOR Proxy
+    SPENDING CONTEXT Ctx
+    DIM ProxyState AS ProxyDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Update
+            ' Mirrors the source's UPDATE rotation arm: state-token
+            ' continuity, old-owner signature, new-owner opt-in.
+            REJECT "update cannot be verified"
+        CASE Spend
+            ' Mirrors the source's SPEND arm: non-state UTxO,
+            ' withdrawal through the pointed logic script.
+            REJECT "spend cannot be verified"
+        CASE ELSE
+            ' Mirrors the source validator's else(_) fail arm.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,109 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. HTLC-SWAP.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Hash-locked time-locked contract (HTLC) — the classic
+      * cross-chain atomic-swap primitive.
+      *
+      * The SENDER locks lovelace into a UTxO whose datum carries
+      * (RECEIVER-PKH, HASH-LOCK, DEADLINE). Two redemption paths:
+      *
+      *   CLAIM (0):
+      *     RECEIVER signs and supplies a 32-byte PREIMAGE.
+      *     Validator requires SHA-256(PREIMAGE) = HASH-LOCK and
+      *     the transaction validity range to end strictly before
+      *     DEADLINE (tx-valid-to < DEADLINE) so the deadline
+      *     hasn't passed.
+      *
+      *   REFUND (1):
+      *     SENDER signs. Validator requires the transaction
+      *     validity range to start at or after DEADLINE
+      *     (tx-valid-from >= DEADLINE) so the receiver no longer
+      *     has a window in which to reveal the preimage.
+      *
+      * The receiver's "claim" reveals the preimage on chain. In
+      * a real two-chain swap the same preimage is then used to
+      * unlock the counter-chain HTLC, giving both parties a
+      * trust-minimised exchange.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-NOW                 PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COMPUTED-HASH       PIC X(32) VALUE
+              x"0000000000000000000000000000000000000000000000000000000000000000".
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 HTLC-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 HTLC-REDEEMER.
+          10 ACTION                 PIC 9(1).
+             88 ACT-CLAIM           VALUE 0.
+             88 ACT-REFUND          VALUE 1.
+          10 PREIMAGE               PIC X(32).
+      *
+       05 SCRIPT-INFO.
+
+       10 HTLC-DATUM.
+          15 SENDER-PKH             PIC X(28).
+          15 RECEIVER-PKH           PIC X(28).
+          15 HASH-LOCK              PIC X(32).
+          15 DEADLINE               PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-HTLC.
+           EVALUATE TRUE
+              WHEN ACT-CLAIM
+                 PERFORM HANDLE-CLAIM
+              WHEN ACT-REFUND
+                 PERFORM HANDLE-REFUND
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      *    =================== CLAIM ===================
+       HANDLE-CLAIM.
+           VALIDATE SIGNATURE OF RECEIVER-PKH.
+      *
+      *    Preimage check: SHA-256(PREIMAGE) must equal HASH-LOCK.
+           MOVE FUNCTION SHA-256(PREIMAGE) TO WS-COMPUTED-HASH.
+           IF WS-COMPUTED-HASH IS NOT EQUAL TO HASH-LOCK
+              REJECT BECAUSE
+                 "preimage does not match hash lock"
+           END-IF.
+      *
+      *    Time check: tx must end strictly before the deadline
+      *    so the claim window hasn't expired. Using tx-valid-to
+      *    is the conservative choice (a tx with a wide validity
+      *    range that extends past DEADLINE is rejected).
+           CALL "tx-valid-to" RETURNING WS-NOW.
+           IF WS-NOW >= DEADLINE
+              REJECT BECAUSE
+                 "claim window has expired (tx-valid-to >= DEADLINE)"
+           END-IF.
+      *
+      *    =================== REFUND ===================
+       HANDLE-REFUND.
+           VALIDATE SIGNATURE OF SENDER-PKH.
+      *
+      *    Time check: tx must start at or after DEADLINE so the
+      *    receiver has had the entire window to reveal a
+      *    preimage. Using tx-valid-from is the conservative
+      *    choice (a tx with a wide validity range starting before
+      *    DEADLINE is rejected).
+           CALL "tx-valid-from" RETURNING WS-NOW.
+           IF WS-NOW < DEADLINE
+              REJECT BECAUSE
+                 "deadline not yet reached (tx-valid-from < DEADLINE)"
+           END-IF.
+      *
+       END CONTRACT HTLC-SWAP.

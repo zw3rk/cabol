@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-017-cardano-foundation-template-escrow-aiken.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0017",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "89cbddf53ed625f429030f26a9bec7b08ed90719",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend RecipientDeposit/CancelTrade/CompleteTrade; CancelTrade on an Initiation datum needs the initiator signature alone, ActiveEscrow unwind repays both sides (escrow.ak:101-103, escrow.ak:106-131; karda header mapping); PRE-GAP form battery",
+  "path": "escrow/onchain/aiken/validators/escrow.ak",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))])])])])]))",
+   "expect": "accept",
+   "name": "accept-cancel-initiation",
+   "why": "source CancelTrade on an Initiation datum accepts on the initiator signature alone (karda header :42-44 mapping escrow.ak:29-33; CancelTrade redeemer Constr 1 no fields, CU-017 cabol header :42-43; initiator-signature leg escrow.ak:101-103); initiator signs here; artifact fails closed (0b) so it rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))])])])])]))",
+   "expect": "reject",
+   "name": "reject-cancel-stranger",
+   "why": "source rejects: stranger is not the initiator and the teaching outputs repay nothing (CancelTrade needs initiator on Initiation (escrow.ak:101-103), both-side repay on ActiveEscrow (escrow.ak:106-131)); artifact rejects (0b)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 0 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 0 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #696e5f7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (Constr 1 []), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 1 [(Constr 0 [(Constr 0 [(B #11111111111111111111111111111111111111111111111111111111)]), (Constr 1 [])]), (Constr 0 [(Constr 0 [(B #22222222222222222222222222222222222222222222222222222222)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5000000))]))]), (Map [((B #), (Map [((B #), (I 3000000))]))])])])])]))",
+   "expect": "reject",
+   "name": "reject-active-unpaid",
+   "why": "source rejects: ActiveEscrow unwind without repaying both sides (karda header :44-48; both-side repay escrow.ak:106-131); teaching outputs pay 5 lovelace to bb, not the parties; artifact rejects (0b)"
+  }
+ ],
+ "unit": "CU-017-cardano-foundation-template-escrow-aiken"
+}

@@ -1,0 +1,9 @@
+% CAP-TX-REDEEMERS: the transaction redeemer map (TxInfo field 9) has no
+% locked accessor; only the current script's own tag is readable
+% (tx_redeemer_constr/1). Attempting the map read refuses (CLOG-E3008).
+:- module(cap_tx_redeemers, [m/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(m/1).
+m(script_context(TxInfo, _, spending_script(_, _))) :-
+    tx_redeemers(TxInfo, _R).

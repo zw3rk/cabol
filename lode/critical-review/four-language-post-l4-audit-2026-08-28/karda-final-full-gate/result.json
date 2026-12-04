@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "timeout",
+    "--kill-after=30s",
+    "900s",
+    "make",
+    "test-karda"
+  ],
+  "cwd": "/Users/angerman/Projects/zw3rk/cabol-karda-astra-completion-20260908",
+  "head": "c74fed19dcd48ad145ebf5783a1280f3206d5692",
+  "exit_code": 0,
+  "seconds": 62.743503958918154,
+  "final_head": "c74fed19dcd48ad145ebf5783a1280f3206d5692",
+  "final_status": ""
+}

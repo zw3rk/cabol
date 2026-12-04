@@ -1,0 +1,17 @@
+% FC04 one-shot mint — locked module (FAM-1 rewrite of the residual port).
+% The authority outref is the exact 64-hex TxId (32 bytes of 0x11) at
+% index 0 (G3 literal, G4 exactly-once check); the mint leg checks the
+% policy mints exactly one token (G8: policy from the minting head,
+% mint from tx_info_mint — there is no nullary clause since import
+% resolution is by name). Minting purpose is explicit in the head — no
+% implied-purpose boundary remains.
+:- module(fc04_nft_mint_one_shot_port, [nft_mint_one_shot/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(nft_mint_one_shot/1).
+
+nft_mint_one_shot(script_context(Tx, _, minting_script(Policy))) :-
+    authority_spent("1111111111111111111111111111111111111111111111111111111111111111", 0),
+    tx_info_mint(Tx, Mint),
+    mints_exactly_one(Policy, Mint).

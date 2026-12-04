@@ -1,0 +1,36 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-059-charli3-pull-oracle-contracts.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0059",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "482b509f15b47dbb1931266cd5125ddbacb2d67d",
+  "commit": "b5e1ecdefc6e3aae324d59898884bcab7d6e0335",
+  "note": "spend oracle_manager (validators/oracle.ak:209-541) over (redeemer, datum) arms (:250-535); all legs inexpressible, policy fails closed (0b); PRE-GAP form battery",
+  "path": "validators/oracle.ak",
+  "repo": "Charli3-Official/charli3-pull-oracle-contracts",
+  "sha256": "4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(List [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222)]), (I 2), (I 3600), (I 300), (I 300), (I 100), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 1 [])])])])]))",
+   "expect": "accept",
+   "name": "accept-node-multisig-valid",
+   "why": "source accepts a node-multisig-signed valid (OracleRedeemer, datum) arm meeting required_node_signatures_count 2 with the platform auth NFT roundtrip and continuing aggstate/manager outputs (validators/oracle.ak:250-535, :65-107); nodes 11 and 22 both sign here (2-of-2) on a shaped arm; the NFT-roundtrip and value-conservation legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(List [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222)]), (I 2), (I 3600), (I 300), (I 300), (I 100), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 1 [])])])])]))",
+   "expect": "reject",
+   "name": "reject-unmatched-pair",
+   "why": "source E3 rejects: bare-int redeemer matches no (OracleRedeemer, in_datum) arm (validators/oracle.ak:534); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(List [(B #11111111111111111111111111111111111111111111111111111111), (B #22222222222222222222222222222222222222222222222222222222)]), (I 2), (I 3600), (I 300), (I 300), (I 100), (Constr 0 []), (Constr 0 []), (Constr 0 []), (Constr 1 [])])])])]))",
+   "expect": "reject",
+   "name": "reject-no-signer",
+   "why": "source rejects: no signer for the node multisig (required_node_signatures_count) and no platform auth NFT roundtrip for ManageSettings (validators/oracle.ak:250-535); artifact rejects: fail-closed 0b body admits no spend (locked combinator additionally pins datum decode)"
+  }
+ ],
+ "unit": "CU-059-charli3-pull-oracle-contracts"
+}

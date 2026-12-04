@@ -1,0 +1,20 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-032-cardano-foundation-template-simple-walle.log
+unit: CU-032-cardano-foundation-template-simple-walle  corpus-row: CC-0032
+oracle: {"blob_sha": "3a83e6ce5df2dff0f1f98340266cf6162fdb6744", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "no on-chain contract: owner's signature is the only authorization (transfer/withdrawAll are off-chain TxBuilder orchestration, SimpleWalletTransactions.scala:21-46; auth note SimpleWalletTransactions.scala:34-36); MultiSigWallet native m-of-n script is a separate credential, untranslated (SimpleWalletTransactions.scala:55-59); PARTIAL subset: the single-owner authorization decision", "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-owner  expect=accept
+  why: source authorizes: owner's signature present, the only authorization (SimpleWalletTransactions.scala:34-36); artifact guard passes
+  default=accept o1=accept OK
+row reject-stranger  expect=reject
+  why: source never authorizes: owner signature absent, no TxBuilder flow signs (SimpleWalletTransactions.scala:21-46); artifact rejects: owner not in signatories
+  default=reject o1=reject OK
+row reject-nosig  expect=reject
+  why: source never authorizes: empty signatory set carries no owner signature (SimpleWalletTransactions.scala:34-36); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

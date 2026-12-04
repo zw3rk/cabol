@@ -1,0 +1,15 @@
+dafa34dee89fcc3ef179a0e0b5e258bb070492bcc8ba31b55297d0b00f9263eb  examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/CU-103-opshin-example-liquidity-pool.pascard
+2032082e1a0edb84af4ab506612af9405307d1f0ed80a947a518054b11a4dbb2  examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/SOURCE.md
+4d8382c17195f76182e8bc28fd1c0dcd9301b38ceefb338eaa533049bdaa13bf  examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/LIMITATIONS.md
+1649c1bbefb7953c43720b920b9dfe5541fab080dc247102688550e024aff7af  examples/corpus-idiomatic/cardano-2026-08-29/CU-103-opshin-example-liquidity-pool/VERIFICATION.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+984a314b753b3be28dbee3279df1336ab6a7e774f3c02bd68b8b685d4b5ab947  examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.pascard
+38e99ac0e9416255d61232d295758df382e5c8942b56cb4866e1bcf8db3fccdc  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+4fe252be8c7fb6336f92302b8d5ce2f748dcc2d87286f03ad605ca5c0af19337  lode/language-family/corpus-translation-2026-09-17/waves/W4-selection.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+5cb8cace8abdb348f3c780f8d097a161506d152a3432e2f5720ac0693e6be8a9  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/examples/smart_contracts/liquidity_pool.py
+85ab9e9e0cf3b2b1238e5ac4ed0374be865d123510958878375445dbcc99291f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/OpShin/opshin/870817746fec/LICENSE.txt
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl

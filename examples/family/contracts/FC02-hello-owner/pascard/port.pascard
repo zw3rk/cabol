@@ -1,0 +1,19 @@
+program FamilyHelloOwner;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  owner: PaymentKeyHash = PaymentKeyHash('0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(ctx.Redeemer = 'Hello, World!');
+  require(SignedBy(ctx.TxInfo, owner));
+  accept
+end.

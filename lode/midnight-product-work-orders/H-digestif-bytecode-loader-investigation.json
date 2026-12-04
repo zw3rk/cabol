@@ -1,0 +1,94 @@
+{
+  "format": "cabol-midnight-public-loader-investigation",
+  "version": 1,
+  "date": "2026-10-04",
+  "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+  "authorHeadBeforeRecord": "81a068f057a5c46a3c98903a057e5a28197dd046",
+  "baselinePin": "66fdb775def74bce79610316ca3c4f20b3287e95",
+  "status": "READ_ONLY_FINDINGS_WITH_UNEXECUTED_RUNNER_PROPOSAL",
+  "observed": {
+    "baselineLocalStub": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/src/common/dllcabol_common_stubs.so",
+      "present": true,
+      "bytes": 58152,
+      "mode": "0555",
+      "symlink": false
+    },
+    "baselineInstallStub": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/install/default/lib/stublibs/dllcabol_common_stubs.so",
+      "present": false
+    },
+    "baselineStaticArchive": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/src/common/libcabol_common_stubs.a",
+      "bytes": 78400,
+      "mode": "0444"
+    },
+    "candidateArtifacts": "Candidate guard and both known common stub locations remain absent because no candidate build was admitted/executed.",
+    "bytecodeMetadata": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc",
+      "bytes": 15142563,
+      "mode": "0555",
+      "magic": "Caml1999X035",
+      "DLPTSectionBytes": 0,
+      "DLLSSectionBytes": 57,
+      "usedDlls": [
+        "dllunixbyt",
+        "dllcabol_common_stubs",
+        "dllcamlstrbyt",
+        "dllzarith"
+      ]
+    },
+    "actualByteLink": "Preserved second-attempt baseline-build.stderr final ocamlc link selects digestif_ocaml.cma and cabol_common.cma, with -I src/common for link-time access but no -dllpath option. The bytecode DLPT section independently confirms no embedded runtime DLL search directory.",
+    "wrapper": "scripts/test/midnight_ocaml_env.sh carries inherited CAML_LD_LIBRARY_PATH through its explicit public environment; it does not add this build-local common directory.",
+    "runtimeFailure": "Both direct bytecode and Dune exec --no-build failed to load dllcabol_common_stubs before assertions. The printed lookup list does not include the known build-local directory."
+  },
+  "primaryLocalMetadataCommands": [
+    {
+      "command": "timeout --kill-after=2s 10 /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlobjinfo <known baseline .bc>",
+      "exitCode": 0,
+      "finding": "Static metadata identifies the four used DLLs; no bytecode program was executed."
+    },
+    {
+      "command": "timeout --kill-after=2s 10 /nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlrun -help",
+      "exitCode": 0,
+      "exactRelevantHelp": "-I <dir>  Add <dir> to the list of DLL search directories"
+    },
+    {
+      "command": "sanitized wrapper timeout --kill-after=2s 10 /nix/store/yvyyzsqcbf74aw1bmrmbq4ls1nhsdhg3-dune-3.18.2/bin/dune exec --help=plain",
+      "exitCode": 0,
+      "finding": "Dune describes exec as an install-like environment, not a promise to add every library build directory."
+    },
+    {
+      "command": "Python stdlib lstat on exact known public common-stub/archive/guard paths and bytecode trailer metadata parsing",
+      "finding": "Confirmed actual local shared stub exists, install-layout stub absent, DLPT empty. No unrelated directory enumeration, cache/config/core/private read or guard/build execution."
+    }
+  ],
+  "interpretation": "This bytecode requires the common shared stub, which exists only at the observed local build path; it has no embedded DLL search path. The reviewed Dune exec invocation did not make that library discoverable. The absent installed-layout stub is consistent with the documented install-like execution environment. No claim about Dune internals or unrelated library resolution is made without further evidence.",
+  "hypothesis": "Passing the command-specific build-local common directory explicitly through the pinned runtime -I option will resolve this observed missing-common-stub lookup. Runtime success and any other required library resolution remain untested.",
+  "proposedByteInvocation": [
+    "/bin/bash",
+    "-p",
+    "<cwd>/scripts/test/midnight_ocaml_env.sh",
+    "/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout",
+    "--kill-after=10s",
+    "120",
+    "/nix/store/g33vax2gr1mai9vlrg2zigd17xzvz4h7-ocaml-5.3.0/bin/ocamlrun",
+    "-I",
+    "<cwd>/_build/default/src/common",
+    "<cwd>/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc"
+  ],
+  "proposedMakeByteRecipe": "timeout --kill-after=10s 120 ocamlrun -I \"$(CURDIR)/_build/default/src/common\" \"$(CURDIR)/_build/default/test/midnight_product/digest_provider/test_digest_provider.bc\"",
+  "makeScope": "Only replace the NEW target bytecode run recipe; preserve the bounded serial cache/config-disabled build and native run, existing tests and assertions. Root owns the Make change.",
+  "execution": "No new guard, build, provider import or runtime program executed; only explicitly authorized metadata/help commands.",
+  "limits": [
+    "The Dune-exec-only runner hypothesis remains retracted.",
+    "The explicit -I proposal is not yet a successful fix or an execution grant.",
+    "Paired/C/bytecode/SHA/production compiler gates remain pending.",
+    "No performance, platform, installed-consumer, all21 or readiness claim."
+  ],
+  "provenance": {
+    "selectedModel": "gpt-6-astra",
+    "selectedReasoning": "high",
+    "backendAttestation": "unavailable"
+  }
+}

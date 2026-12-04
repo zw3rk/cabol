@@ -1,0 +1,35 @@
+battery: /tmp/CU-085.prefail.json
+unit: CU-085-merkleized-validator  corpus-row: CC-0085
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/merkelized-validator.ak", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 249ba161. consumer side delegated_compute (:53-77, input-identity :73) and delegated_validation (:81-99, equality :98); withdrawal side computation_withdrawal_wrapper (:104-111, result == computed_result :110) and validation_withdrawal_wrapper (:116-121)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MerkleizedValidator
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-085.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-delegated-result                    expect=accept default=accept o1=accept OK
+  why: consumer-level: delegation shape present (Withdraw-purpose redeemer, withdrawals entry) and the claimed result equals the computed result, so computation_withdrawal_wrapper passes (merkelized-validator.ak:104-111); artifact accepts every spend
+row reject-no-delegation                       expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: no withdrawals entry, so get_withdraw_scripts_redeemer_at fails and no delegation check runs (merkelized-validator.ak:53-77); artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-key-credential-side                 expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: withdrawals entry carries a key credential, failing the Withdraw(Script(staking_validator)) purpose match (merkelized-validator.ak, via utils.ak:24); artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-no-delegation mismatch (default=accept o1=accept)
+  - row reject-key-credential-side mismatch (default=accept o1=accept)

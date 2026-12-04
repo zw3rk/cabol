@@ -1,0 +1,75 @@
+% unit-id: CU-084-transaction-level-minting
+% corpus-row: CC-0084
+% source-repo: Anastasia-Labs/aiken-design-patterns
+% source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+% source-path: lib/aiken-design-patterns/tx-level-minter.ak
+% source-sha256: b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cu-084-cardalog
+% reviewer: queued
+%
+% Transaction-level minting (source tx-level-minter.ak): a design-pattern
+% LIBRARY, not a validator — it couples the spend and mint endpoints so a
+% spend costs minimally in exchange for one execution of the minting
+% endpoint (source lines 1-11). validate_mint/5 (source lines 24-40) is the
+% spend-side gate, "primarily meant to be used in your spending validator"
+% (source lines 18-19): the redeemer pair at mint_redeemer_index must exist
+% (expect Some, source line 33), carry script purpose Mint(mint_script_hash)
+% (expect equality, source line 35), and the INJECTED mint_validator
+% callback decides over that redeemer and the tokens minted/burnt under the
+% policy (assets.tokens, source lines 37-39). validate_mint_minimal/2
+% (source lines 45-47) is the same gate reduced to non-emptiness of the
+% policy's token map in the mint field. The source has no concrete policy
+% hash, datum, redeemer payload, signer, or deadline — mint_script_hash and
+% mint_validator are parameters — so no constant is fabricated here.
+%
+% purpose is minting+spending because the pattern IS the coupling of both
+% endpoints (source lines 1-8); the exported entry below carries the
+% spending half, the library's documented primary use. The minting half has
+% no attested purpose constructor in the locked head schema (a would-be
+% minting_script/1), mirroring CU-005's recorded disposition.
+%
+% Locked-surface expressibility: the tx-level redeemers list (list.at index,
+% source line 33) with its ScriptPurpose equality (source line 35) has no
+% attested relation — the context head exposes only THIS script's redeemer,
+% and tx_redeemer_constr/1 (pre-lock FC05/FC06) yields the current script's
+% own tag, not a transaction-level purpose; assets.tokens and dict.is_empty
+% have no attested relation either (the tx mint field is unexposed; a
+% repo-wide .clog sweep shows only signer/validity/output relations in use);
+% and the higher-order mint_validator callback has no Horn spelling (call/1
+% excluded, CLG-15). Those three are the whole body of both source
+% functions, so the spend gate is DROPPED r32 (was the expressible subset:
+% the spending-purpose boundary head with the datum left polymorphic).
+% The r31 subset clause accepted every spending-purpose context, strictly
+% wider than the source, which additionally required the paired mint to
+% execute — 3 over-accept rows (rows 2-4: no redeemer entry, empty policy
+% tokens, purpose mismatch). The dropped leg is a recorded capability gap
+% (CLG-15), never a silent drop.
+%
+% Skeleton notes (CLG-02): no datum module is imported because the library
+% is datum-agnostic — _Datum is a named ignore at the option position and
+% matches both just(...) and nothing while its enclosing schema still checks
+% it (LD-D1, CLG-04, CLG-05); no traversal_bound is declared because no
+% clause enumerates signatories here, and unused bounds are located errors
+% (LD-D2, CLG-13). The 5-argument source function maps onto the one ground
+% context argument of export_validator/1 (LD-D1): redeemers and mint ride in
+% the context, mint_script_hash and mint_validator remain documented
+% parameters, and the arity change is nominal, not semantic. Locked-form
+% artifact: accepted-pending-route per A6 (the locked fixture itself fails
+% today's check route; HARNESS.md baseline 2026-09-22).
+
+:- module(cu084_transaction_level_minting, [validate_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(validate_mint/1).
+
+% No clause is given for validate_mint/1 (CLG-17(b) reject-all): the whole
+% body of both source functions is inexpressible (paragraph above), and an
+% unconstrained spending clause accepts spends the source rejects. With
+% zero clauses the entry has no solution for any context, so every spend
+% rejects fail-closed (LD-D1: no solution rejects). Non-spending purposes
+% reject in both source and artifact.

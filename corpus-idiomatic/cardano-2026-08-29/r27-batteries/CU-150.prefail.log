@@ -1,0 +1,44 @@
+battery: /tmp/CU-150.prefail.json
+unit: CU-150-plutus-apps-use-case-stablecoin  corpus-row: CC-0150
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Stablecoin.hs", "note": "fetched at pinned commit 2026-11-24; spending state-machine validator + forwarding minting policy; transition on MintStablecoin/MintReserveCoin with oracle-signed rate (278-310); isValidState reserve checks (317-335)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseStablecoin
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-150.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x32 (post-opt x29, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-mint-stablecoin                     expect=accept default=accept o1=accept OK
+  why: source accepts: oracle-signed rate + valid state, MintStablecoin mints + date fence (Stablecoin.hs:293-298,305); artifact accepts (bare arm)
+row accept-mint-reservecoin                    expect=accept default=accept o1=accept OK
+  why: source accepts: oracle-signed rate + valid state, MintReserveCoin (Stablecoin.hs:299-304); artifact accepts
+row reject-mint-stable-no-oracle               expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: verifySignedMessageConstraints fails with no oracle-signed rate (:283-290); artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 5389424 | mem: 25915})
+  o1 exit=0 tail: ({cpu: 34115918 | mem: 133325})
+row reject-mint-reserve-no-oracle              expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: no oracle-signed rate; artifact ACCEPTS (FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 5537757 | mem: 26516})
+  o1 exit=0 tail: ({cpu: 34500300 | mem: 134927})
+row reject-mint-invalid-state                  expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: isValidState fails on negative equity/reserves (:317-335); artifact ACCEPTS (reserve math dropped, FAIL-OPEN row)
+  default exit=0 tail: ({cpu: 5389424 | mem: 25915})
+  o1 exit=0 tail: ({cpu: 34115918 | mem: 133325})
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source transition is spending-rendered; minting entry unrendered; artifact cast fails
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-mint-stable-no-oracle mismatch (default=accept o1=accept)
+  - row reject-mint-reserve-no-oracle mismatch (default=accept o1=accept)
+  - row reject-mint-invalid-state mismatch (default=accept o1=accept)

@@ -1,0 +1,93 @@
+' RECORDED GAP (lane 99 r24): spend needs config reference, bank/account input counts + balance conservation (bank.ak:23-161); the surface refuses the projection below.
+' unit-id: CU-081-cardano-ctf-aiken-challenges
+' corpus-row: CC-0081
+' source-repo: https://github.com/Invariant-0/cardano-ctf
+' source-commit: 43de1e4186674f10563f30b29cc2bc1f743cf30d
+' source-path: bank_10_transfer/validators/bank.ak
+' source-sha256: 682a8305b27be887940bf44fc5f36f1623ffb4f92858f0d4af433ac0938dea76
+' license: GPL-3.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0081-adabasic
+' reviewer: queued
+
+' Cardano CTF bank_10_transfer: the bank spending validator
+' (Invariant-0/cardano-ctf bank.ak, Plutus V3 era). The bank is a
+' single UTxO holding all bank funds, parameterized by
+' config_policy_id (bank.ak:14); its spend leg ignores its own datum
+' and redeemer (_datum: Option<Data>, _redeemer: Void, bank.ak:15-19)
+' and enforces, with no signer and no deadline checks: the account
+' script credential is read from a ConfigDatum found on a reference
+' input carrying one config token under config_policy_id
+' (bank.ak:23-24, utils.ak:12-26, types.ak:25); exactly one bank
+' script input and one bank script output must exist (bank.ak:29-35);
+' account UTxOs are filtered by that credential (bank.ak:40-58) and
+' dispatched by count -- two account inputs: transfer flow (no
+' account tokens minted, both sides carry the "A" account token,
+' summed balance conservation, fund_difference == 0, bank.ak:72-110);
+' one: deposit or withdraw (no account tokens minted, both sides
+' carry the token, output balance == input balance + fund_difference,
+' bank.ak:111-133); zero: account opening (exactly one "A" token
+' minted under the account policy, fund_difference >= 0, opening
+' balance == fund_difference, bank.ak:134-153); more than two account
+' inputs fail (bank.ak:154); finally the account balance can never go
+' below 0 (bank.ak:157-161). Every other purpose fails
+' (bank.ak:164-166) -- that is this artifact's purpose pinning.
+
+' None of that policy is expressible on this surface. Only
+' Ctx.Signers and Ctx.ValidityStart are sanctioned context
+' projections (ABA-08): there is no reference-input access to find
+' the config datum, no input/output list access or scanning to (probe ABA-08-ctx-inputs.abas)
+' single out and count the bank and account UTxOs, no value or mint
+' inspection behind lovelace_of/quantity_of/tokens beyond per-asset predicates (probe ABA-20-value-predicate.abas spells those), no access to
+' another output's datum (output projections refuse per probe ABA-08-ctx-outputs.abas), and arithmetic over unreadable operands cannot form fund_difference
+' or the balance sums (ABA-20 value/payment predicates, ABA-13
+' iteration). Dispatch is on transaction shape (the account-input
+' count), not on the redeemer, and the source redeemer is Void, so
+' there is no SELECT CASE REDEEMER to write either: casing would
+' fabricate a redeemer ABI the source does not have (ABA-20; the
+' CU-081 pascard sibling records the same decision). No USES module
+' is declared: the bank's own datum is ignored in the source
+' (bank.ak:16), and the ConfigDatum/AccountDatum schemas sit on a
+' reference input and on other outputs this surface cannot reach --
+' a stand-in datum module would fabricate a decode with no
+' own-datum counterpart (ABA-03; CU-083/CU-152 precedent). The
+' validator parameter config_policy_id is deliberately NOT
+' relocated into a datum: its only consumer is the inexpressible (probe ABA-08-ctx-inputs.abas)
+' reference-input lookup, the artifact never reads it, and a datum
+' field would be dead payload (ABA-24(3); CU-152 precedent); with
+' policy-id literal spelling either (ByteString CONSTs spell per probe ABA-16-const-bytes.abas), the parameter is
+' dropped and the loss recorded. The source constants
+' account_token_name = "A" and config_token_name = "CONFIG"
+' (types.ak:22,25) have no expressible use and are not fabricated into checks (ByteString CONST literals spell per probe ABA-16-const-bytes.abas);
+' but no check here consumes them.
+
+' The source's checks are expect-based: they fail the transaction when
+' any accounting invariant does not hold (recorded source policy, not
+' shipped behavior).
+' The source accepts a spend exactly when the transaction presents the
+' config reference input, exactly one bank input and output, a legal
+' account-input count with the token, mint and balance conservation
+' invariants above, and a non-negative resulting account balance
+' (recorded source policy, not shipped behavior).
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2279] at line 85. Needs
+' source guard per line-1 comment: config reference, bank/account input
+' counts, and balance conservation remain unproven here, so no spend is
+' authorized. The REJECT below is unreached; check refuses first.
+
+CONTRACT FamilyCardanoCtfBank
+TARGET PlutusV3
+
+VALIDATOR Bank
+    SPENDING CONTEXT Ctx
+    DIM BankInputs AS Integer = Ctx.Inputs
+
+    ' The whole bank accounting policy (deposits, withdrawals,
+    ' transfers, account opening) is below the expressive subset. The
+    ' REJECT below is unreached (check refuses at line 85); the unit
+    ' ships nothing, so no fail-closed posture is deployed by it.
+    REJECT "bank fund accounting cannot be verified"
+END VALIDATOR
+END CONTRACT

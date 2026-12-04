@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0162",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "df507da29ef4b8b6e6d370e617e40400681f8954",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "note": "no purpose combinator applies: library/module shape outside the locked module form (E2832)",
+  "path": "src/Constitution/Contracts/ConstitutionSorted.hs",
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "sha256": "ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc"
+ },
+ "reason": "standing located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2832.*locked module form",
+ "rows": [],
+ "unit": "CU-162-plinth-plutarch-comparison-guardrail-pro"
+}

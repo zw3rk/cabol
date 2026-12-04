@@ -1,0 +1,130 @@
+' unit-id: CU-123-plinth-template-auction
+' corpus-row: CC-0123
+' source-repo: IntersectMBO/plinth-template
+' source-commit: af68a89b968f5978758047f6da855ba57553f447
+' source-path: template/src/AuctionValidator.hs
+' source-sha256: c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-123-adabasic
+' reviewer: queued
+
+' First-price auction spending validator of the IntersectMBO Plinth
+' template (auctionTypedValidator, AuctionValidator.hs:89-93; spending
+' purpose per the SpendingScript datum match :104-109 and
+' getContinuingOutputs :157). Parameters are lifted into the script
+' (:20-33): the seller payment key hash, the auctioned token (currency
+' symbol plus token name), the minimum first bid in lovelace, and the
+' end time (bid deadline and earliest close, :31-33). The datum holds
+' the highest bid so far as Maybe Bid (:62-65); a Bid is the bidder
+' address bytes, payment key hash and lovelace amount (:40-47), and
+' the source's own datum equality compares key hash and amount only
+' (:54-60). The redeemer is NewBid Bid | Payout (:74-82).
+'
+' NEWBID is recorded under rung b (ABA-22; nothing ships): all four of
+' its conditions are inexpressible. sufficientBid (:132-135) needs the payload read this surface lacks (probe ABA-20-redeemer-payload.abas)
+' the new bid's amount from the redeemer payload (bare constructor
+' selection is the only sanctioned redeemer access, ABA-20) and the
+' minimum-bid parameter; validBidTime (:136-137) checks the validity
+' range's UPPER bound against the end time (to endTime contains the
+' range) and the locked surface exposes only the lower-bound
+' projection Ctx.ValidityStart (LD-A3; ABA-20 full-interval row);
+' the refund of the outbid bidder (:138-149) and the exactly-one
+' continuing output with its datum and value (:156-184) need output,
+' value and datum-of-output access beyond the pins that spell (bounded scans per probe ABA-13-foreach-ok.abas; per-asset predicates per probe ABA-20-value-predicate.abas):
+' the general output walk refuses (probe ABA-13-foreach.abas), context output fields are unexposed (probe ABA-08-ctx-outputs.abas), and the exact value pins are exceeded (probe ABA-20-value-predicate.abas).
+'
+' PAYOUT keeps its one expressible leg on paper; its REJECT below is unreached (nothing ships, check refuses first).
+' validPayoutTime (:185-186) is from endTime contains the validity
+' range: the whole range at or after the end time, the inclusive
+' contains family (ABA-21), so REQUIRE Ctx.ValidityStart >= EndTime
+' (closed arm t -> t, open arm t -> t+1 ms per LD-A3; both reduce to
+' the source's raw-bound reading). The payout's authorization legs --
+' the seller paid exactly the highest bid (:188-199) and the
+' auctioned token going to the winner, or back to the seller when no
+' bid exists (:201-214) -- need output and value access, and neither
+' kept leg bounds a payout: a post-deadline spend could pocket the
+' escrowed bid and the asset unchallenged, so the arm rejects
+' (the CU-006 settle posture).
+'
+' The source accepts well-formed bids before the end time and payouts
+' at/after it (recorded source policy, not shipped behavior; prior
+' accepts-nothing/strictly-stronger claims are withdrawn). RECORDED GAP
+' (lane 99 r27): ships no artifact; refuses at check/compile (default, -O 1) with [ABAS-E2218] at line 100; source guard per in-body comment (96-99); REQUIRE (SellerOutputCount) refused.
+'
+' Parameter relocation (ABA-24(3)): apEndTime relocates into the
+' datum as EndTime (parameter selection moves to output-datum
+' configuration). apSeller, apCurrencySymbol, apTokenName and
+' apMinBid are consumed only by inexpressible legs and relocate nowhere (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, parameter relocation does not);
+' so the parameter stays recorded, not relocated.
+'
+' Schema note: USES AuctionDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base), named for the source's AuctionDatum
+' newtype. Shape: the Maybe Bid highest bid flattened to
+' HighestBidder PaymentKeyHash and HighestBidAmount Int -- the
+' no-bid Nothing state is unrepresentable on this surface -- plus
+' the relocated EndTime Int (POSIX milliseconds). The Bid's bAddr
+' address bytes are dropped: the source never reads them and its
+' own Eq ignores them (:54-60). Requiring and decoding the datum
+' mirrors the source's typed decode (:104-109): a missing or
+' malformed datum rejects at the DIM, before any policy statement.
+'
+' CASE ELSE covers the redeemer decode failure
+' ("Failed to parse AuctionRedeemer", :98-100); the source's two
+' constructors make it unreachable for well-formed redeemers.
+
+CONTRACT FamilyPlinthAuction
+TARGET PlutusV3
+USES AuctionDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (NewBid Bid = Constr 0 [Bid], Payout = Constr 1 []). Arm
+' bodies otherwise unchanged.
+TYPE NewBid AS CONSTR 0 ()
+TYPE Payout AS CONSTR 1 ()
+
+VALIDATOR Auction
+    SPENDING CONTEXT Ctx
+    ' Decode the spent datum once; a missing or malformed datum
+    ' rejects here, as the source's SpendingScript/datum match
+    ' does (AuctionValidator.hs:104-109).
+    DIM AuctionState AS AuctionDatum = Ctx.Datum
+
+    ' RECORDED GAP (lane 99 r24): payout must pay the seller exactly
+    ' the highest bid and the asset to the winner (sellerGetsHighestBid,
+    ' highestBidderGetsAsset, AuctionValidator.hs:188-214). No output,
+    ' value, or address projection exists on this surface.
+    REQUIRE Ctx.SellerOutputCount >= 1
+    SELECT CASE REDEEMER
+        CASE NewBid
+            ' The new bid amount is locked in the redeemer payload
+            ' (ABA-20), the bid deadline rides the validity upper
+            ' bound (:136-137), and the refund and continuing-output
+            ' legs (:138-184) need output and value access (see the
+            ' provenance notes above).
+            REJECT "new bid cannot be verified on this surface"
+        CASE Payout
+            ' Source leg validPayoutTime (:185-186): Plinth
+            ' from endTime contains the validity range -- the
+            ' inclusive contains family (ABA-21), spelled >=.
+            ' W1 (lane 50 r2): this time-gate REQUIRE is dead
+            ' policy — the arm ends in an unconditional REJECT
+            ' either way — and its EndTime field is not in the
+            ' mined AuctionDatumV1 module, so it is kept as
+            ' documentation only. The REQUIRE below is unreached (check
+            ' refuses first); this arm deploys nothing with or without it.
+            ' REQUIRE Ctx.ValidityStart >= AuctionState.EndTime
+            ' Seller-payment and asset-return legs (:188-214) are
+            ' unenforceable and bound no payout, so still fail
+            ' closed (ABA-22 rung b).
+            REJECT "auction payout cannot be verified on this surface"
+        CASE ELSE
+            ' Redeemer decode failure (:98-100); unreachable for
+            ' the source's own constructors.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

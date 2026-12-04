@@ -1,0 +1,49 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-111.json
+unit: CU-111-opshin-example-simple-script  corpus-row: CC-0111
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/simple_script.py", "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)", "fetched_blob_sha256": "768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleSimpleScript
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-111.params.json
+params sha256: c9862565d32cc21f8ceb0bfb1de1b7b6568c65d89e9b659a12b132778f79df0b
+params body: {"params": [{"name": "a", "data": "581c11111111111111111111111111111111111111111111111111111111"}, {"name": "b", "data": "581c22222222222222222222222222222222222222222222222222222222"}, {"name": "c", "data": "581c33333333333333333333333333333333333333333333333333333333"}, {"name": "d", "data": "581c44444444444444444444444444444444444444444444444444444444"}, {"name": "t", "data": "1903e8"}]}
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x43 (post-opt x41, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 53 substitutions
+  CPS optimizations: 95 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1420 (post-opt x710, pre-opt x710); rerun with --verbose for the full list
+row acc-ab-after-t                           expect=accept default=accept o1=accept OK
+  why: original=accept (MOf 2 (a,b) :70-79; After closed lower 1000 >= 1000 (:96-99)); artifact=accept
+row acc-bc-signed-d-lower-500                expect=accept default=accept o1=accept OK
+  why: original=accept (MOf 2 (b,c); After false (500 < 1000) but AnyOf via Sig d (:66-69)); artifact=accept
+row bc-signed-d-neginf-lower                 expect=accept default=accept o1=accept OK
+  why: original=accept (RequireAfter res False on NegInf (:104-105), AnyOf via Sig d accepts; SURFACE r33: StartsAtOrAfter on a NegInf lower bound is leg-false, composes in 'or'); artifact=accept
+row acc-ac-after-bounded                     expect=accept default=accept o1=accept OK
+  why: original=accept (MOf 2 (a,c); lower 5000 >= 1000 (:99)); artifact=accept
+row rej-ab-before-t                          expect=reject default=reject o1=reject OK
+  why: original=reject (After false: lower 999 < 1000 (:99), d unsigned (:61)); artifact=reject
+row rej-ab-neginf                            expect=reject default=reject o1=reject OK
+  why: original=reject (After false on NegInf lower (:104-105)); artifact=reject
+row rej-only-a-after                         expect=reject default=reject o1=reject OK
+  why: original=reject (MOf 2 not met: 1 of 3 (:78)); artifact=reject
+row rej-d-only                               expect=reject default=reject o1=reject OK
+  why: original=reject (MOf 2 not met (:78)); artifact=reject
+row rej-foreign                              expect=reject default=reject o1=reject OK
+  why: original=reject (no leaf key signs); artifact=reject
+row FAILCLOSED-mint-purpose                  expect=reject default=reject o1=reject FAIL-CLOSED
+  why: original=accept (opshin V3 validator(script, context) runs for every purpose (:113-116); probe casts Spending); artifact=reject
+
+rows_tested=10 accepts_matched=4 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED PARTIAL

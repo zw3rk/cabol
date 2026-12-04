@@ -1,0 +1,10 @@
+(tests
+ (names test_neg_cell_claim test_neg_program_shape test_neg_absent_wide)
+ (libraries cabol.parser cabol.common cabol.midnight ounit2 yojson zarith str unix)
+ (deps
+  ../golden/midnight/map_read_js/map_read_js.cabol
+  (source_tree ../../lode/critical-review/midnight-membership-reverse-eng-2026-10-04/captured))
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

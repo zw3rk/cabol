@@ -1,0 +1,94 @@
+/ unit-id: CU-125-hydra-on-chain-scripts
+/ corpus-row: CC-0125
+/ source-repo: cardano-scaling/hydra
+/ source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
+/ source-path: hydra-plutus/validators/deposit.ak
+/ source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-125-karda
+/ reviewer: queued
+/
+/ Hydra deposit (deposit.ak), lane 90 r18. Locked-module gap record:
+/ the module below is stated on the locked spendingValidator host with
+/ the Hydra datum module import; karda check refuses it at the import
+/ (the located KARD-E2810). The refusal is the posture, not a route
+/ bug. Nothing is exported and 0b is not evaluated here.
+/
+/ 0b is the sanctioned rejection result of a typed policy
+/ (KRD-07, KRD-12, KRD-17). It is not a trick. It is not used
+/ in this artifact. The typed spending boundary needs a datum
+/ module, and no installed module is the three-field Hydra
+/ datum (head_id, deadline, commits). VestingDatumV1 is a
+/ different ABI and is not imported. The q-surface `if` is not
+/ a function, so a policy lambda on that surface has no branch;
+/ that statement is about the q surface only. KRD-15(4) also
+/ sanctions a constr-case `on Claim:` route. Its minimal
+/ register example checks. It does not supply this datum, the
+/ input-value view, the redeemer map, or the hash, so it is
+/ not selected here and is not mixed into a q module.
+/
+/ Source obligations kept as the contract, not as code:
+/
+/ Spending only (deposit.ak:80-82). A missing datum fails
+/ (deposit.ak:65). Claim is constructor 0 with no fields.
+/ Recover is constructor 1 with one integer n (deposit.ak:25-28).
+/ Any other redeemer fails.
+/
+/ Claim: the upper bound must be finite and its raw payload
+/ <= deadline (deposit.ak:170-175). The closure flag is not
+/ read. A non-finite upper bound is D02; the outer failure
+/ is D01. Then the first input whose value holds quantity
+/ exactly 1 of (datum.head_id, HydraHeadV2) must exist (D06).
+/ HydraHeadV2 is the bytes 4879647261486561645632 (util.ak:3).
+/ That input's spend redeemer must exist (D07), be constructor
+/ tag 0 (D08), and wrap exactly one field (deposit.ak:135).
+/ That field's constructor fields must have at least three,
+/ with the claimed output reference at position 2 equal to
+/ the output being spent (D09). Later inner fields are
+/ allowed. The signature and the snapshot number are not
+/ inspected.
+/
+/ Recover: the lower bound must be finite and its raw payload
+/ must be strictly greater than the deadline (deposit.ak:177-182).
+/ A non-finite lower bound is D03; the outer failure is D04.
+/ The spent output reference must be an input. Exactly one
+/ input may carry that input's payment credential (D10).
+/ The stake part is not compared (deposit.ak:156-159). n is
+/ field 0 of Recover. It is the list.take count of the first
+/ n outputs (deposit.ak:184-199), not a later field. Those
+/ outputs are serialised, concatenated, and hashed with
+/ SHA-256. The commits are sorted by output reference, their
+/ preSerializedOutput bytes are concatenated, and that hash
+/ must equal the output hash (D05). The bytes are not parsed.
+/
+/ Blocking forms, named exactly: no three-field Hydra datum
+/ module; no input-value view and no redeemer-map view; no
+/ payment-credential census; no sorted commit/output hash
+/ computation. first, constrFields, and count can read a data
+/ list, including Recover's field 0, and that raw Data is not
+/ a checked integer, not list.take, and not the hash.
+/ Claim's nullary shape and Recover's one-integer shape are
+/ not decoded by this comment-only file.
+/
+/ Net relation (lane 90 r18): the checker refuses this module, so the
+/ artifact deploys nothing. It accepts no spend and rejects no spend
+/ at runtime. The source does both. Neither weaker nor stronger as an
+/ executed policy; the recorded gap stays a gap. The Claim legs are
+/ stated as code as far as the locked views reach (validity bound via
+/ the datum deadline, head-token input scan); the Recover legs, the
+/ datum itself, the redeemer dispatch, the input-value and
+/ redeemer-map views and the sort-and-hash computation ride behind
+/ the import refusal.
+imports:`PlutusV3`DepositDatumV1;
+depositPolicy:{[tx;datum]
+  finite_upper: tx[`validity;`to] <= datum`deadline;
+  head_held: (+/ int[tx[`inputs;`txid] = claim_input]) >= 1;
+  ok: finite_upper & head_held;
+  require["hydra deposit claim: D01 D06"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.spendingValidator[DepositDatumV1.DepositDatum; depositPolicy];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

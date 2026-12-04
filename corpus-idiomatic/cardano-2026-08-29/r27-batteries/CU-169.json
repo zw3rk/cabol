@@ -1,0 +1,16 @@
+{
+ "unit": "CU-169-marlowe-example-zero-coupon-bond",
+ "corpus_row": "CC-0169",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-169-marlowe-example-zero-coupon-bond/CU-169-marlowe-example-zero-coupon-bond.pascard",
+ "oracle": {
+  "repo": "marlowe-lang/marlowe-cardano",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "path": "marlowe-cli/test/inline/role-based/cli/zero-coupon-bond.yaml",
+  "note": "spend LenderDeposit/BorrowerRepay (50M deposit, 53M repay, timeouts 1929587625000/1961123625000)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'LenderDepositLocksFiftyMillionToScript'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships"
+}

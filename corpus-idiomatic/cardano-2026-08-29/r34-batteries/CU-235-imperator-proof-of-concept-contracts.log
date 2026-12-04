@@ -1,0 +1,20 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-235-imperator-proof-of-concept-contracts.log
+unit: CU-235-imperator-proof-of-concept-contracts  corpus-row: CC-0235
+oracle: {"blob_sha": "2eabd2520c7840f3add29e6e6ec23ad21386348f", "commit": "d9e7464b39f5cd9dec57b680ad29d1f57b31a8c2", "note": "whole policy is one beneficiary-signature gate: valid_sigs counts signatories data-equal to pkh, rejects when < 1 (validator.pluto:1, header :22-27)", "path": "examples/validator/validator.pluto", "repo": "OpShin/imperator", "sha256": "177b2b48945ea3649f895f96fb1c6e4f3ae7fedb7f9a7d85d2e9715da8787073"}
+claim: FAITHFUL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_9092
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-beneficiary-signs  expect=accept
+  why: source accepts: beneficiary key occurs among signatories so valid_sigs >= 1 (validator.pluto:1); artifact membership passes
+  default=accept o1=accept OK
+row reject-other-signs  expect=reject
+  why: source rejects: no signatory data-equals pkh so valid_sigs = 0 (validator.pluto:1); artifact membership fails
+  default=reject o1=reject OK
+row reject-unsigned  expect=reject
+  why: source rejects: empty signatory list (validator.pluto:1); artifact membership fails
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

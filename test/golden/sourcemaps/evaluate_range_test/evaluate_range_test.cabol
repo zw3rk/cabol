@@ -1,0 +1,40 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EVALUATE-RANGE-TEST.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 RESULT PIC S9(18) USAGE IS COMP-5.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 TEST-DATUM.
+          15 SCORE PIC S9(18) USAGE IS COMP-5.
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    EVALUATE SCORE IN RANGES.
+           EVALUATE SCORE
+               WHEN 0 THRU 49
+                   MOVE 0 TO RESULT
+               WHEN 50 THRU 79
+                   MOVE 1 TO RESULT
+               WHEN 80 THRU 100
+                   MOVE 2 TO RESULT
+               WHEN OTHER
+                   MOVE 3 TO RESULT
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+       END CONTRACT EVALUATE-RANGE-TEST.

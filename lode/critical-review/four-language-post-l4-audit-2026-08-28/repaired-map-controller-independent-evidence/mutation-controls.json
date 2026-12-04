@@ -1,0 +1,506 @@
+[
+  {
+    "case": "array_assign_test-O1-compact",
+    "control": "array MOVE producer",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      14,
+      10,
+      "EXPECTED"
+    ]
+  },
+  {
+    "case": "array_assign_test-O1-compact",
+    "control": "distinct comparison use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      31,
+      11,
+      "42"
+    ]
+  },
+  {
+    "case": "array_assign_test-O1-compact",
+    "control": "array producer/comparison ownership",
+    "mutation": "swap equal-value source tuples, provenance multiset unchanged",
+    "rejected": true
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-compact",
+    "control": "array MOVE producer",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      15,
+      10,
+      "WS-EXPECTED"
+    ]
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-compact",
+    "control": "distinct comparison use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      33,
+      11,
+      "99"
+    ]
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-compact",
+    "control": "array producer/comparison ownership",
+    "mutation": "swap equal-value source tuples, provenance multiset unchanged",
+    "rejected": true
+  },
+  {
+    "case": "inspect_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      38,
+      14,
+      "5"
+    ]
+  },
+  {
+    "case": "inspect_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      38,
+      14,
+      "11"
+    ]
+  },
+  {
+    "case": "search_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      37,
+      20,
+      "20"
+    ]
+  },
+  {
+    "case": "search_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      37,
+      20,
+      "10"
+    ]
+  },
+  {
+    "case": "search_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      37,
+      20,
+      "5"
+    ]
+  },
+  {
+    "case": "search_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      36,
+      20,
+      "17"
+    ]
+  },
+  {
+    "case": "search_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      36,
+      20,
+      "11"
+    ]
+  },
+  {
+    "case": "search_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      36,
+      20,
+      "7"
+    ]
+  },
+  {
+    "case": "size_error_test-O1-compact",
+    "control": "protocol zero versus WS declaration",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      15,
+      10,
+      "WS-OVERFLOW-FLAG"
+    ]
+  },
+  {
+    "case": "size_error_test-O1-compact",
+    "control": "protocol zero versus WS declaration",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      15,
+      10,
+      "WS-OVERFLOW-FLAG"
+    ]
+  },
+  {
+    "case": "size_error_test-O1-compact",
+    "control": "protocol zero versus WS declaration",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      15,
+      10,
+      "WS-OVERFLOW-FLAG"
+    ]
+  },
+  {
+    "case": "test_replace_directive-O1-compact",
+    "control": "comparison retained WS use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      32,
+      7,
+      "12345"
+    ]
+  },
+  {
+    "case": "test_replace_directive-O1-compact",
+    "control": "comparison authored RHS",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      32,
+      7,
+      "12345"
+    ]
+  },
+  {
+    "case": "array_assign_test-O1-pretty",
+    "control": "array MOVE producer",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      14,
+      10,
+      "EXPECTED"
+    ]
+  },
+  {
+    "case": "array_assign_test-O1-pretty",
+    "control": "distinct comparison use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      31,
+      11,
+      "42"
+    ]
+  },
+  {
+    "case": "array_assign_test-O1-pretty",
+    "control": "array producer/comparison ownership",
+    "mutation": "swap equal-value source tuples, provenance multiset unchanged",
+    "rejected": true
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-pretty",
+    "control": "array MOVE producer",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      15,
+      10,
+      "WS-EXPECTED"
+    ]
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-pretty",
+    "control": "distinct comparison use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      33,
+      11,
+      "99"
+    ]
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-pretty",
+    "control": "array producer/comparison ownership",
+    "mutation": "swap equal-value source tuples, provenance multiset unchanged",
+    "rejected": true
+  },
+  {
+    "case": "inspect_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      38,
+      14,
+      "5"
+    ]
+  },
+  {
+    "case": "inspect_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      38,
+      14,
+      "11"
+    ]
+  },
+  {
+    "case": "search_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      37,
+      20,
+      "20"
+    ]
+  },
+  {
+    "case": "search_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      37,
+      20,
+      "10"
+    ]
+  },
+  {
+    "case": "search_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      37,
+      20,
+      "5"
+    ]
+  },
+  {
+    "case": "search_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      36,
+      20,
+      "17"
+    ]
+  },
+  {
+    "case": "search_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      36,
+      20,
+      "11"
+    ]
+  },
+  {
+    "case": "search_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      36,
+      20,
+      "7"
+    ]
+  },
+  {
+    "case": "size_error_test-O1-pretty",
+    "control": "protocol zero versus WS declaration",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      15,
+      10,
+      "WS-OVERFLOW-FLAG"
+    ]
+  },
+  {
+    "case": "size_error_test-O1-pretty",
+    "control": "protocol zero versus WS declaration",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      15,
+      10,
+      "WS-OVERFLOW-FLAG"
+    ]
+  },
+  {
+    "case": "size_error_test-O1-pretty",
+    "control": "protocol zero versus WS declaration",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      15,
+      10,
+      "WS-OVERFLOW-FLAG"
+    ]
+  },
+  {
+    "case": "test_replace_directive-O1-pretty",
+    "control": "comparison retained WS use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      32,
+      7,
+      "12345"
+    ]
+  },
+  {
+    "case": "test_replace_directive-O1-pretty",
+    "control": "comparison authored RHS",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      32,
+      7,
+      "12345"
+    ]
+  },
+  {
+    "case": "always_accept-O1-compact",
+    "control": "variable declaration precedence",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "CONTRACT_TRANSACTION"
+    ]
+  },
+  {
+    "case": "always_accept-O1-compact",
+    "control": "variable preamble use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      12,
+      10,
+      "CONTRACT_TRANSACTION"
+    ]
+  },
+  {
+    "case": "always_accept-O1-compact",
+    "control": "SCRIPT_INFO preamble use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      17,
+      10,
+      "SCRIPT_INFO"
+    ]
+  },
+  {
+    "case": "always_accept-O1-pretty",
+    "control": "variable declaration precedence",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "CONTRACT_TRANSACTION"
+    ]
+  },
+  {
+    "case": "always_accept-O1-pretty",
+    "control": "variable preamble use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      12,
+      10,
+      "CONTRACT_TRANSACTION"
+    ]
+  },
+  {
+    "case": "always_accept-O1-pretty",
+    "control": "SCRIPT_INFO preamble use",
+    "mutation": "wrong source tuple",
+    "rejected": true,
+    "candidate": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      17,
+      10,
+      "SCRIPT_INFO"
+    ]
+  }
+]

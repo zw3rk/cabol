@@ -1,0 +1,99 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BANK-02-MUTUAL-EXCLUSION-INCREASE-BRANCH-DEFECT.
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Representative CABOL transcription of
+      * Invariant-0/cardano-ctf
+      * bank_02_mutual_exclusion/validators/account.ak.
+      *
+      * Bank 02 preserves the account owner in the account script, but
+      * the transaction author still chooses the account redeemer. The
+      * bank script interprets a negative bank value delta as a
+      * withdrawal, while the account script accepts the IncreaseBalance
+      * redeemer branch without requiring the owner signature. A
+      * transaction can therefore withdraw from the victim account while
+      * spending that same account with the no-signature increase branch.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT ACCOUNT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "12345612345612345612345612345612345612345612345612345652".
+           SELECT BANK-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef52".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       77 WS-ACCOUNT-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+       77 WS-OUTPUT-BALANCE  PIC S9(18) USAGE LOVELACE VALUE 0.
+       77 WS-OUTPUT-OWNER    PIC X(28) USAGE PKH.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 ACCOUNT-TRANSACTION.
+          10 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+          10 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+      *
+       05 ACCOUNT-REDEEMER.
+          10 ATTACKER-ADDRESS        USAGE DATA.
+          10 BANK-LOVELACE-AFTER     PIC S9(18) USAGE LOVELACE.
+          10 WITHDRAWN-LOVELACE      PIC S9(18) USAGE LOVELACE.
+          10 ACCOUNT-BALANCE-AFTER   PIC S9(18) USAGE LOVELACE.
+       05 SCRIPT-INFO.
+
+       10 ACCOUNT-DATUM.
+          15 ACCOUNT-BALANCE PIC S9(18) USAGE LOVELACE.
+          15 OWNER-PKH       PIC X(28) USAGE PKH.
+       VERIFICATION DIVISION.
+       BLASTER SECTION.
+       THEOREM INCREASE-BRANCH-CAN-SPEND-WITHDRAWAL.
+          FOR SPENDING.
+          ASSUME VALID LEDGER CONTEXT.
+          IF CURRENT-REDEEMER CONSTR-TAG IS 0
+             AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
+             AND CURRENT-DATUM DATA-FIELD 1 EQUAL TO
+                 OWNER-PKH OF ACCOUNT-DATUM
+             AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT
+             AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 0 EQUAL TO
+                     ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER
+             AND OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM
+             AND OUTPUT 1 AT SCRIPT-HASH BANK-SCRIPT
+                WITH LOVELACE TOTAL-QUANTITY
+                     BANK-LOVELACE-AFTER OF ACCOUNT-REDEEMER
+             AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF ACCOUNT-REDEEMER
+                WITH LOVELACE AT LEAST
+                     WITHDRAWN-LOVELACE OF ACCOUNT-REDEEMER
+             THEN SCRIPT ACCEPTS.
+       END-THEOREM.
+      *
+       PROCEDURE DIVISION.
+       MAIN.
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS < 1
+              REJECT BECAUSE "expected preserved account continuation"
+           END-IF.
+
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-OUTPUT-BALANCE.
+           IF WS-OUTPUT-BALANCE IS NOT EQUAL TO ACCOUNT-BALANCE-AFTER
+              REJECT BECAUSE "account balance continuation mismatch"
+           END-IF.
+
+           CALL "read-output-datum-field-bytes"
+                USING ACCOUNT-SCRIPT 1
+                RETURNING WS-OUTPUT-OWNER.
+           IF WS-OUTPUT-OWNER IS NOT EQUAL TO OWNER-PKH
+              REJECT BECAUSE "account owner not preserved"
+           END-IF.
+
+           ACCEPT.
+
+       END CONTRACT BANK-02-MUTUAL-EXCLUSION-INCREASE-BRANCH-DEFECT.

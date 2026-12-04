@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CABOL on Midnight: compile, deploy, post, and read</title>
+<style>
+:root { --ink:#202830; --muted:#586575; --rule:#d7dfe7; --panel:#f5f7fa; --blue:#185b91; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+:focus-visible { outline:3px solid var(--blue); outline-offset:4px; }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+figure { margin:24px 0; }
+.graph-scroll { overflow:auto; border:1px solid var(--rule); border-radius:8px; }
+.privacy-graph { display:block; width:100%; min-width:760px; height:auto; font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+.privacy-graph .box { fill:#fff; stroke:#586575; }
+.privacy-graph .arrow { stroke:#586575; stroke-width:2; fill:none; marker-end:url(#arrow); }
+body { margin:0; color:var(--ink); background:#fff; font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+main { max-width:1060px; margin:auto; padding:48px 24px 64px; }
+h1 { font-size:2.3rem; line-height:1.18; margin:0 0 16px; letter-spacing:-.025em; }
+h2 { font-size:1.55rem; line-height:1.3; margin:48px 0 16px; padding-top:24px; border-top:1px solid var(--rule); }
+h3 { font-size:1.12rem; margin:28px 0 10px; }
+p { margin:12px 0; }
+a { color:var(--blue); text-underline-offset:3px; }
+.eyebrow { color:var(--blue); font-size:.82rem; font-weight:650; letter-spacing:.09em; text-transform:uppercase; }
+.lead { font-size:1.12rem; max-width:820px; }
+.caption,footer { color:var(--muted); font-size:.88rem; }
+nav { background:var(--panel); padding:14px 24px; border:1px solid var(--rule); border-radius:10px; margin:26px 0; }
+nav ol { display:grid; grid-template-columns:1fr 1fr; gap:6px 32px; padding-left:22px; margin:0; }
+.note { border-left:3px solid var(--blue); background:#f0f6fb; padding:12px 18px; margin:20px 0; }
+.ready { background:var(--panel); border:1px solid var(--rule); border-radius:10px; padding:14px 22px; }
+.ready ul { margin:8px 0; padding-left:22px; }
+code,pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+code { background:var(--panel); font-size:.88em; padding:.15em .25em; border-radius:3px; }
+pre { background:var(--panel); border:1px solid var(--rule); border-radius:8px; padding:18px; overflow:auto; font-size:13px; line-height:1.6; tab-size:4; }
+pre code { font-size:inherit; padding:0; background:none; }
+.tok-k { color:#a31530; font-weight:600; } .tok-d { color:#7446a1; }
+.tok-s { color:#0a3069; } .tok-n { color:#0550ae; } .tok-c { color:#3d6d4a; }
+table { width:100%; border-collapse:collapse; margin:20px 0; font-size:.94rem; }
+th,td { text-align:left; border:1px solid var(--rule); padding:10px 14px; vertical-align:top; }
+th { background:var(--panel); } td code { overflow-wrap:anywhere; }
+details { border:1px solid var(--rule); border-radius:8px; padding:14px 18px; margin:20px 0; }
+summary { color:var(--blue); font-weight:600; cursor:pointer; }
+.flow { padding:12px 18px; background:var(--panel); border-radius:8px; }
+footer { margin-top:40px; padding-top:20px; border-top:1px solid var(--rule); }
+:target { scroll-margin-top:20px; }
+@media(max-width:700px) { main { padding:28px 16px 44px; } h1 { font-size:1.85rem; } nav ol { grid-template-columns:1fr; } pre { font-size:12px; padding:12px; } th,td { padding:8px; } }
+@media print { main { max-width:none; padding:0; } nav { display:none; } pre { white-space:pre-wrap; overflow-wrap:anywhere; } h2,h3 { break-after:avoid; } }
+</style>
+</head>
+<body><main>
+<p class="eyebrow">CABOL · Midnight devnet · installed CLI · 2026-10-03</p>
+<h1>A bulletin board, from source to chain</h1>
+<p class="lead">Compile a CABOL contract, deploy it to a configured Midnight devnet, post a public
+message, read it back, and clear it with the same private author secret.</p>
+<p>Use the installed <code>cabol</code> command and the repository example. Run the shell blocks in
+one Bash session from the repository root. Keep the bundle and encrypted private state for later calls.</p>
+<nav aria-label="Walkthrough"><ol>
+<li><a href="#contract">Understand the contract</a></li>
+<li><a href="#compile">Compile and check</a></li>
+<li><a href="#deploy">Deploy and save the address</a></li>
+<li><a href="#interact">Post, read, and clear</a></li>
+</ol></nav>
+<div class="ready"><strong>Before you start</strong>
+<p>Have the installed CABOL product on <code>PATH</code>, a configured devnet with an indexer,
+a matching local proof server, and a synced wallet with spendable DUST. Prepare the profile and
+non-secret witness configuration below. CABOL uses the SDK to prove, balance, sign, submit, and
+query; the commands below are the user interface.</p></div>
+<details id="setup"><summary>One-time setup: installed product, profile, and witness configuration</summary>
+<p>Build the installed product with <code>make build-midnight-product</code>; it is written to
+<code>build/midnight-product-cabol/bin/cabol</code>. Add that directory to <code>PATH</code>.
+The equivalent Nix package is <code>nix build .#cabol</code>. Its wrapper supplies the runtime and
+pinned tools. It does not fund a wallet or start a network or proof server.</p>
+<p>Save a prepared profile as <code>board-profile.json</code>. This complete field-layout template
+needs your private file paths and your network's endpoints. Leave the two ZKIR fields null
+to use the installed wrapper's pinned tool path and SHA-256 (with no development tool overrides). The loopback endpoints are examples; match your running services.
+Do not put seed, password, or endpoint-token contents in
+this file. The wallet seed file contains the raw SDK hexadecimal seed, not a recovery phrase.</p>
+<pre data-language="json" id="profile-template"><code>{
+  &quot;format&quot;: &quot;cabol-midnight-profile&quot;,
+  &quot;version&quot;: 1,
+  &quot;name&quot;: &quot;board-devnet&quot;,
+  &quot;networkId&quot;: &quot;devnet&quot;,
+  &quot;irMinor&quot;: 0,
+  &quot;zkir&quot;: {
+    &quot;path&quot;: null,
+    &quot;version&quot;: &quot;2.1.0&quot;,
+    &quot;sha256&quot;: null
+  },
+  &quot;serializer&quot;: {
+    &quot;kind&quot;: &quot;cabol-ocaml&quot;,
+    &quot;format&quot;: &quot;ir-source-v2&quot;,
+    &quot;major&quot;: 2,
+    &quot;minor&quot;: 0
+  },
+  &quot;runtime&quot;: {
+    &quot;nodeMajor&quot;: 24,
+    &quot;compactRuntime&quot;: &quot;0.16.0&quot;,
+    &quot;compactJs&quot;: &quot;2.5.0&quot;,
+    &quot;midnightJs&quot;: &quot;4.0.4&quot;,
+    &quot;walletFacade&quot;: &quot;3.0.0&quot;,
+    &quot;proofServer&quot;: &quot;8.0.3&quot;
+  },
+  &quot;endpoints&quot;: {
+    &quot;rpc&quot;: &quot;ws://127.0.0.1:9944&quot;,
+    &quot;indexer&quot;: &quot;http://127.0.0.1:8088/api/v4/graphql&quot;,
+    &quot;indexerWS&quot;: &quot;ws://127.0.0.1:8088/api/v4/graphql/ws&quot;,
+    &quot;proofServer&quot;: &quot;http://127.0.0.1:6300&quot;
+  },
+  &quot;wallet&quot;: {
+    &quot;seedFile&quot;: &quot;/absolute/private/path/wallet-seed.hex&quot;,
+    &quot;passwordFile&quot;: &quot;/absolute/private/path/storage-password.txt&quot;
+  },
+  &quot;credentials&quot;: {},
+  &quot;timeouts&quot;: {
+    &quot;toolSeconds&quot;: 600,
+    &quot;walletSyncSeconds&quot;: 1200,
+    &quot;transactionSeconds&quot;: 1800
+  }
+}
+</code></pre>
+<p>Keep the version pins shown here. The local proof server must match <code>8.0.3</code>.
+The wallet must complete synchronization and have spendable DUST before writes. Protect both secret
+files and keep the same storage password for later sessions. The password must meet the installed
+private-state provider's strength requirements. Do not use a different network's wallet or assume
+that an address identifies a network. The installed fallback profile is preprod; this recipe explicitly
+selects your devnet profile on every network operation.</p>
+<p>Save this non-secret mapping as <code>board-witnesses.json</code>:</p>
+<pre data-language="json" id="witness-config"><code>{
+  &quot;format&quot;: &quot;cabol-midnight-witness-config&quot;,
+  &quot;version&quot;: 1,
+  &quot;callbacks&quot;: {
+    &quot;get_local_witness&quot;: {
+      &quot;kind&quot;: &quot;state-field&quot;,
+      &quot;path&quot;: [
+        &quot;secretKey&quot;
+      ],
+      &quot;type&quot;: {
+        &quot;kind&quot;: &quot;bytes&quot;,
+        &quot;length&quot;: 32
+      },
+      &quot;initialize&quot;: {
+        &quot;kind&quot;: &quot;random-bytes&quot;,
+        &quot;length&quot;: 32
+      }
+    }
+  }
+}
+</code></pre>
+<p>The runtime initializes a missing <code>secretKey</code> with 32 cryptographically random bytes.
+It reuses existing encrypted private state on later CLI processes. The generated author secret is
+separate from the wallet seed. Keep the state directory, password, wallet identity, and bundle;
+creating a new secret will not authorize CLEAR of an existing post.</p>
+<p>Choose a bundle directory for build output and a separate persistent state directory:</p>
+<pre data-language="bash" id="setup-commands"><code>export BOARD_BUNDLE=&quot;$PWD/build/bulletin-board&quot;
+export CABOL_MIDNIGHT_STATE_DIR=&quot;$HOME/.local/state/cabol/board-devnet&quot;
+</code></pre>
+<p>Keep the same <code>CABOL_MIDNIGHT_STATE_DIR</code> in later sessions. An explicit
+<code>--state-dir</code> can select it instead. See <a href="../../../USAGE.md">USAGE</a> for profile
+precedence, credential references, argument types, and development overrides.</p>
+</details>
+
+<h2 id="contract">1. Understand the contract</h2>
+<p>The board stores one public message and a derived author key. Anyone can post while it is vacant.
+Only someone who supplies the same private author secret can clear it.</p>
+<table>
+<tr><th>Field</th><th>Initial value in this Midnight build</th></tr>
+<tr><td><code>BOARD-STATUS</code></td><td>Unsigned integer <code>0</code>: vacant.</td></tr>
+<tr><td><code>CURRENT-MESSAGE</code></td><td>64 zero bytes. The CLI preserves them as hexadecimal bytes.</td></tr>
+<tr><td><code>AUTHOR-PUBLIC-KEY</code></td><td>32 zero bytes.</td></tr>
+</table>
+<p><code>01</code> starts a record and <code>05</code> defines its fields. Level <code>88</code> gives a name
+to a condition on the preceding field: <code>STATUS-VACANT</code> tests whether <code>BOARD-STATUS = 0</code>;
+<code>STATUS-OCCUPIED</code> tests whether it equals <code>1</code>. Both predicates share that parent value. They are not separate booleans and add no ledger storage.</p>
+<p class="caption">Current CABOL behavior: <code>SPACES</code> becomes an empty byte value padded with zeros.
+Ordinary COBOL uses space characters. The comments below describe the Midnight output actually tested.</p>
+<p>Compile <a href="../../../examples/midnight/privacy_bulletin_board.cabol">the repository source</a>.
+The complete listing below matches that file exactly. Its comment about <code>""</code> describes the historical text client; the installed CLI returns lossless byte JSON. Comments start with <code>*&gt;</code>; declaration clauses are aligned.</p>
+<pre data-language="cobol" id="contract-src"><code>       <span class="tok-c">*&gt; Name the contract.</span>
+       <span class="tok-k">IDENTIFICATION</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONTRACT-ID</span>.                <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+
+       <span class="tok-c">*&gt; Select the Midnight zero-knowledge backend.</span>
+       <span class="tok-k">ENVIRONMENT</span> <span class="tok-k">DIVISION</span>.
+       <span class="tok-k">CONFIGURATION</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-k">COMPILER-TARGET</span>.            <span class="tok-d">MIDNIGHT-ZKIR-V1</span>.
+
+       <span class="tok-k">DATA</span> <span class="tok-k">DIVISION</span>.
+
+       <span class="tok-c">*&gt; Scope the author-key hash with a fixed domain tag.</span>
+       <span class="tok-k">WORKING-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">DOMAIN-SEPARATOR</span>         <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">10</span>
+                                    <span class="tok-k">VALUE</span> <span class="tok-s">&quot;bboard:pk:&quot;</span>.
+
+       <span class="tok-c">*&gt; Public state: board status, message, and derived author key.</span>
+       <span class="tok-k">LEDGER-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">BOARD-PUBLIC-STATE</span>.
+       <span class="tok-c">*&gt; Start at 0: vacant is true, occupied is false.</span>
+           <span class="tok-n">05</span>  <span class="tok-d">BOARD-STATUS</span>         <span class="tok-k">PIC</span> <span class="tok-n">9</span> <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+       <span class="tok-c">*&gt; Level 88 names tests of BOARD-STATUS; no extra storage.</span>
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-VACANT</span>    <span class="tok-k">VALUE</span> <span class="tok-n">0</span>.
+               <span class="tok-n">88</span>  <span class="tok-d">STATUS-OCCUPIED</span>  <span class="tok-k">VALUE</span> <span class="tok-n">1</span>.
+       <span class="tok-c">*&gt; Current Midnight representation: 64 zero bytes; shown as &quot;&quot;.</span>
+           <span class="tok-n">05</span>  <span class="tok-d">CURRENT-MESSAGE</span>      <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>) <span class="tok-k">VALUE</span> <span class="tok-k">SPACES</span>.
+       <span class="tok-c">*&gt; Start with 32 zero bytes: no author has posted.</span>
+           <span class="tok-n">05</span>  <span class="tok-d">AUTHOR-PUBLIC-KEY</span>    <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span> <span class="tok-k">VALUE</span> <span class="tok-k">LOW-VALUES</span>.
+
+       <span class="tok-c">*&gt; Witness working values; DERIVED-KEY is later made public.</span>
+       <span class="tok-k">WITNESS-STORAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">LOCAL-USER-SECRETS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">SECRET-KEY</span>           <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">DERIVED-KEY</span>          <span class="tok-k">OCTET-VECTOR</span> <span class="tok-k">LENGTH</span> <span class="tok-n">32</span>.
+
+       <span class="tok-c">*&gt; The caller supplies a message of up to 64 bytes.</span>
+       <span class="tok-k">LINKAGE</span> <span class="tok-k">SECTION</span>.
+       <span class="tok-n">01</span>  <span class="tok-d">POST-INPUTS</span>.
+           <span class="tok-n">05</span>  <span class="tok-d">PASSING-MESSAGE</span>      <span class="tok-k">PIC</span> <span class="tok-k">X</span>(<span class="tok-n">64</span>).
+
+       <span class="tok-k">PROCEDURE</span> <span class="tok-k">DIVISION</span>.
+
+       <span class="tok-c">*&gt; Post only when the board is vacant.</span>
+       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">POST-MESSAGE</span> <span class="tok-k">USING</span> <span class="tok-d">PASSING-MESSAGE</span>.
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-VACANT</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">&quot;BOARD IS OCCUPIED&quot;</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">&quot;BB-POST-001&quot;</span>
+           <span class="tok-k">END-IF</span>.
+
+       <span class="tok-c">*&gt; Ask the local JavaScript callback for the author secret.</span>
+           <span class="tok-k">CALL</span> <span class="tok-s">&quot;GET-LOCAL-WITNESS&quot;</span>
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
+
+       <span class="tok-c">*&gt; Hash the domain and secret; the local prover sees the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
+
+       <span class="tok-c">*&gt; Publish the message, occupied status, and derived author key.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">1</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">PASSING-MESSAGE</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+
+           <span class="tok-k">EXIT-CIRCUIT</span>.
+
+       <span class="tok-c">*&gt; Clear only when the board is occupied.</span>
+       <span class="tok-k">ENTRY-POINT</span> <span class="tok-d">CLEAR-MESSAGE</span>.
+           <span class="tok-k">IF</span> <span class="tok-k">NOT</span> <span class="tok-d">STATUS-OCCUPIED</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">&quot;BOARD IS VACANT&quot;</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">&quot;BB-CLEAR-001&quot;</span>
+           <span class="tok-k">END-IF</span>.
+
+       <span class="tok-c">*&gt; Ask the local JavaScript callback for the author secret.</span>
+           <span class="tok-k">CALL</span> <span class="tok-s">&quot;GET-LOCAL-WITNESS&quot;</span>
+               <span class="tok-k">RETURNING</span> <span class="tok-d">SECRET-KEY</span>.
+
+       <span class="tok-c">*&gt; Hash the domain and secret; the local prover sees the secret.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-k">FUNCTION</span> <span class="tok-k">PERSISTENT-HASH</span>(<span class="tok-d">DOMAIN-SEPARATOR</span>, <span class="tok-d">SECRET-KEY</span>)
+               <span class="tok-k">TO</span> <span class="tok-d">DERIVED-KEY</span>.
+
+       <span class="tok-c">*&gt; Require the same derived key as the original author.</span>
+           <span class="tok-k">IF</span> <span class="tok-d">DERIVED-KEY</span> <span class="tok-k">NOT</span> <span class="tok-k">EQUAL</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span>
+               <span class="tok-k">REJECT-TRANSACTION</span>
+                   <span class="tok-k">BECAUSE</span> <span class="tok-s">&quot;NOT THE AUTHOR&quot;</span>
+                   <span class="tok-k">CODE</span> <span class="tok-s">&quot;BB-AUTH-001&quot;</span>
+           <span class="tok-k">END-IF</span>.
+
+       <span class="tok-c">*&gt; Reset the public board to its initial state.</span>
+           <span class="tok-k">MOVE</span> <span class="tok-n">0</span> <span class="tok-k">TO</span> <span class="tok-d">BOARD-STATUS</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">SPACES</span> <span class="tok-k">TO</span> <span class="tok-d">CURRENT-MESSAGE</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+           <span class="tok-k">MOVE</span> <span class="tok-k">LOW-VALUES</span> <span class="tok-k">TO</span> <span class="tok-d">AUTHOR-PUBLIC-KEY</span> <span class="tok-k">WITH</span> <span class="tok-k">DISCLOSURE</span>.
+
+           <span class="tok-k">EXIT-CIRCUIT</span>.
+
+       <span class="tok-k">END</span> <span class="tok-k">CONTRACT</span> <span class="tok-d">PRIVACY-BULLETIN-BOARD</span>.
+</code></pre>
+<h3>Where the private secret comes from</h3>
+<p><code>CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY</code> invokes the application's local
+JavaScript callback <code>get_local_witness</code>. It returns the next private state and the 32-byte secret as a <code>Uint8Array</code>. The declarative mapping in setup supplies this callback; you do not need to write a JavaScript client. Its behavior is:</p>
+<pre data-language="javascript" id="witness-example"><code><span class="tok-k">const</span> witnesses = {
+  get_local_witness: ({ privateState }) =&gt; [
+    privateState, privateState.secretKey,
+  ],
+};
+</code></pre>
+<p>CABOL maps <code>GET-LOCAL-WITNESS</code> to <code>get_local_witness</code> and
+<code>POST-MESSAGE</code> to <code>post_message</code>. The generated executor requests the exact
+<code>compactName</code> recorded in the ABI. JavaScript itself does not rename properties:
+<code>"GET-LOCAL-WITNESS"</code> is a legal quoted property, but it does not satisfy this callback lookup.
+The product CLI accepts the ABI's source or Compact entrypoint alias, ignoring ASCII letter case.</p>
+<details id="naming"><summary>Complete Compact name rule</summary>
+<p>ASCII uppercase letters become lowercase. Lowercase letters, digits, and underscores stay unchanged.
+Hyphens and spaces become underscores. Other characters are dropped. An empty result becomes
+<code>unnamed</code>. An initial character other than a lowercase letter or underscore gets the prefix
+<code>x_</code>. Compiler-listed Compact keywords get a trailing underscore:</p>
+<p><code>as assert circuit const constructor disclose else export false for if import ledger return true witness</code>.</p>
+<p>The compiler can qualify storage fields to distinguish repeated field names. Always use emitted ABI
+names for runtime lookup; do not reconstruct them in JavaScript. Ambiguous entrypoint aliases are rejected.</p>
+</details>
+<h3 id="privacy">Which data stays local, and which becomes public?</h3>
+<figure>
+<div class="graph-scroll" tabindex="0" role="region" aria-label="Privacy diagram; scroll horizontally on small screens">
+<svg class="privacy-graph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 690" role="img" aria-labelledby="privacy-title privacy-description">
+<title id="privacy-title">Bulletin board privacy boundaries</title>
+<desc id="privacy-description">The storage password unlocks encrypted local state containing the author secret.
+The witness returns the secret to the client circuit and local prover. The circuit hashes it with a fixed domain.
+Separate wallet seed and keys sign the transaction. The chain verifies the proof and publishes the message,
+board status, derived author key and metadata. The indexer exposes public state and history. The chain does
+not receive the author secret, but the local prover does.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#586575"/></marker></defs>
+<rect x="12" y="12" width="616" height="660" rx="12" fill="#f0f6fb" stroke="#185b91"/>
+<rect x="650" y="12" width="318" height="660" rx="12" fill="#f5f7fa" stroke="#586575"/>
+<text x="32" y="43" font-weight="700">LOCAL — client and trusted local services</text>
+<text x="670" y="43" font-weight="700">PUBLIC — network and ledger</text>
+<rect class="box" x="32" y="66" width="248" height="64" rx="6"/>
+<text x="48" y="92">Storage password</text><text x="48" y="115">Unlocks the database</text>
+<rect class="box" x="342" y="66" width="266" height="64" rx="6"/>
+<text x="358" y="92">Encrypted local database</text><text x="358" y="115">Private state at rest</text>
+<path class="arrow" d="M280 98 H340"/>
+<rect class="box" x="342" y="167" width="266" height="72" rx="6"/>
+<text x="358" y="194">Decrypted client state</text><text x="358" y="219">32-byte author secret</text>
+<path class="arrow" d="M475 130 V165"/>
+<rect class="box" x="32" y="167" width="248" height="72" rx="6"/>
+<text x="48" y="194">Local witness callback</text><text x="48" y="219">get_local_witness</text>
+<path class="arrow" d="M342 203 H282"/>
+<rect class="box" x="32" y="279" width="576" height="82" rx="6"/>
+<text x="48" y="306">Client circuit: hash(fixed domain, author secret)</text>
+<text x="48" y="333">POST publishes derived key; CLEAR checks the same key</text>
+<path class="arrow" d="M156 239 V277"/>
+<rect class="box" x="32" y="404" width="266" height="76" rx="6"/>
+<text x="48" y="432">Local prover</text><text x="48" y="458">Processes secret → creates proof</text>
+<path class="arrow" d="M165 361 V402"/>
+<rect class="box" x="342" y="404" width="266" height="76" rx="6"/>
+<text x="358" y="432">Wallet seed / signing keys</text><text x="358" y="458">Separate from author secret</text>
+<rect class="box" x="162" y="526" width="356" height="66" rx="6"/>
+<text x="178" y="553">Signed transaction + proof</text><text x="178" y="577">Public outputs; no author secret</text>
+<path class="arrow" d="M165 480 V504 H250 V524"/>
+<path class="arrow" d="M475 480 V504 H425 V524"/>
+<rect class="box" x="670" y="84" width="278" height="170" rx="6"/>
+<text x="686" y="112" font-weight="700">Chain proof verification</text>
+<text x="686" y="142">Public message</text><text x="686" y="167">Public board status</text>
+<text x="686" y="192">Public derived author key</text><text x="686" y="223">Contract / transaction metadata</text>
+<path class="arrow" d="M518 559 H639 V169 H668"/>
+<rect class="box" x="670" y="312" width="278" height="104" rx="6"/>
+<text x="686" y="340" font-weight="700">Indexer / readers</text>
+<text x="686" y="369">Public state and transaction history</text><text x="686" y="396">Messages can be copied</text>
+<path class="arrow" d="M809 254 V310"/>
+<text x="32" y="630">DB encryption does not encrypt a plaintext secret backup.</text>
+<text x="670" y="469">CLEAR resets current state.</text>
+<text x="670" y="494">History and copies remain.</text>
+</svg>
+</div>
+<figcaption class="caption">The local prover is inside the secret boundary. Sending proving inputs to another
+proof service gives that service the same access. The chain verifies the proof without receiving the author secret.</figcaption>
+</figure>
+<p>POST makes the message, occupied status, and derived author key public. A hash is not encryption:
+it derives an identifier, not a hidden message. Reusing the same secret with this fixed domain produces
+the same key, so those posts can be linked, including across boards using this domain.</p>
+<p>CLEAR resets current state. It cannot erase transaction history or copies of the message.
+Contract and transaction metadata remain public. This design promises no network anonymity.</p>
+<p>The password protects the local database at rest. The running client and local prover handle decrypted
+secret material. A separately retained plaintext author-secret backup remains plaintext. The wallet seed
+controls the wallet; it is a separate secret and is not the board's author secret.</p>
+
+<h2 id="compile">2. Compile and check</h2>
+<p>Check the source, compile the installed product bundle, then check the bundle's integrity:</p>
+<pre data-language="bash" id="compile-command"><code>cabol check examples/midnight/privacy_bulletin_board.cabol
+cabol compile examples/midnight/privacy_bulletin_board.cabol \
+  -o &quot;$BOARD_BUNDLE&quot; --profile board-profile.json
+cabol check &quot;$BOARD_BUNDLE&quot;
+</code></pre>
+<p>Source check validates syntax, types, and the supported target surface. Compile emits the executor,
+ABI, circuits, proving and verifier keys, and deterministic manifest. Bundle check validates those
+files offline. The checks do not unlock a wallet or run a prover. Successful compilation and package
+integrity do not establish a valid proof or chain acceptance.</p>
+
+<h2 id="deploy">3. Deploy and save the address</h2>
+<p><code>cabol deploy</code> is now implemented in the installed product. It prints only the confirmed
+contract address to stdout; progress and the recovery operation ID go to stderr. Save that address:</p>
+<pre data-language="bash" id="deploy-command"><code>BOARD_ADDRESS=$(cabol deploy &quot;$BOARD_BUNDLE&quot; --profile board-profile.json \
+  --witness-config board-witnesses.json --timeout 1800) || exit $?
+printf &#x27;%s\n&#x27; &quot;$BOARD_ADDRESS&quot;
+</code></pre>
+<p>Use the address only after the command succeeds. CABOL records the network, address, bundle, package
+digest, and receipt in the local registry. It stores private state and recovery material encrypted,
+separately from the build output. Deployment initializes the contract, balances and signs a wallet
+transaction, submits it, and waits for confirmation. Wallet balancing can need proofs; deployment
+itself has no POST/CLEAR circuit proof.</p>
+<p>You can inspect the ABI without opening private providers:</p>
+<pre data-language="bash" id="describe-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; --describe --package &quot;$BOARD_BUNDLE&quot; --profile board-profile.json
+</code></pre>
+<p>Description is offline and does not require a wallet, witnesses, or prover. The native CLI still
+selects a profile and checks that its network matches the bundle. Pass the same
+<code>board-profile.json</code>; compile and deploy do not make that profile active for later commands.
+A supplied package is also required when the address has no local registry binding. Keep the original
+bundle: its digest and verifier keys must match the deployed contract.</p>
+
+<h2 id="interact">4. Post, read, and clear</h2>
+<p>Use the same profile, wallet, state directory, and witness configuration for every write.
+Each command starts a new process and reuses the saved encrypted private state.</p>
+<h3>Read the vacant board</h3>
+<pre data-language="bash" id="read-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; --read --profile board-profile.json
+</code></pre>
+<p>The result contains a <code>ledger</code> array. Each row has <code>sourceName</code>,
+<code>compactName</code>, and a typed <code>value</code>. <code>board_status</code> is
+<code>{"kind":"uint","decimal":"0"}</code>; <code>current_message</code> and
+<code>author_public_key</code> are byte values with <code>hex</code> strings of 128 and 64 zero
+characters. This lossless JSON preserves zeros and large integers. There is no built-in text view.</p>
+<p>Read queries the indexer, checks the deployed verifier keys, and decodes public ledger fields.
+It does not open private providers, unlock a wallet, invoke witnesses, or request a proof.</p>
+<h3>Post a message and read it back</h3>
+<pre data-language="bash" id="post-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; POST-MESSAGE &quot;HELLO FROM CABOL&quot; \
+  --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
+cabol contract &quot;$BOARD_ADDRESS&quot; --read --profile board-profile.json
+</code></pre>
+<p>After confirmed success, expect status <code>"1"</code>, message bytes beginning
+<code>48454c4c4f2046524f4d204341424f4c</code> and padded to 64 bytes, and a 32-byte derived author key.
+<code>PIC X(64)</code> accepts at most 64 UTF-8 bytes and pads shorter text with zero bytes.
+Longer text is rejected, never truncated. The SDK executes the circuit and witness locally,
+requests the contract proof, then balances, signs, submits, and waits for chain confirmation.</p>
+<h3>Clear as the author and read again</h3>
+<pre data-language="bash" id="clear-command"><code>cabol contract &quot;$BOARD_ADDRESS&quot; CLEAR-MESSAGE \
+  --profile board-profile.json --witness-config board-witnesses.json --timeout 1800
+cabol contract &quot;$BOARD_ADDRESS&quot; --read --profile board-profile.json
+</code></pre>
+<p>After confirmed success, the ledger returns to its initial values. CLEAR derives the author key
+from the saved secret and checks it against the public key. A different secret cannot clear the post.
+POST while occupied and CLEAR while vacant are contract rejections (exit 5,
+<code>MIDNIGHT-PRODUCT-REJECT</code>); the CLI redacts the underlying SDK diagnostic.
+Use CABOL commands for writes and decoded reads. A raw HTTP request does not replace the proof,
+witness, wallet-signing, and submission pipeline.</p>
+<details id="troubleshooting"><summary>Recovery and failed steps</summary>
+<p><strong>Timeout or interruption:</strong> the transaction can still be pending. Save the operation ID
+printed on stderr; <code>--json</code> also exposes it in structured results. Reconcile that operation
+before another write. Replace the example value with your saved ID:</p>
+<pre data-language="bash" id="recovery-commands"><code>OPERATION_ID=&#x27;replace-with-the-saved-operation-id&#x27;
+cabol transaction &quot;$OPERATION_ID&quot; status --profile board-profile.json
+cabol transaction &quot;$OPERATION_ID&quot; resume --profile board-profile.json
+</code></pre>
+<p>Resume observes and reconciles the existing submission; it never submits it again. Unresolved
+operations reserve dependent private state and return exit 7. Public reads remain available. A local
+check or a timeout is not evidence of chain failure.</p>
+<p><strong>Profile or funding failure:</strong> check the selected network, endpoints, tool pins,
+matching local prover, wallet synchronization, and spendable DUST. An invalid explicit profile fails
+without falling back to another network. This walkthrough assumes these services are prepared.</p>
+<p><strong>Invalid package:</strong> run <code>cabol check</code> on the original bundle. Do not replace
+individual key files. The registry and deployed verifier keys must match that bundle.</p>
+<p><strong>Lost state:</strong> restore the same encrypted state directory, storage password, wallet
+identity, and bundle from your protected backups. The address or wallet seed alone cannot recover
+the board author secret. Losing that secret can prevent clearing a posted message. Public reads
+still work with the correct package and network. Keep decrypted backups private.</p>
+</details>
+<details id="qualification"><summary>Captured qualification and its limits</summary>
+<p><strong>Current qualification — 2026-10-04.</strong> Source
+<code>0658ea07d09765223710ef8566ba1141732f1408</code> and installed compiler
+<code>1bgvirg8x4k4hzcndj6j7rb54k9lq8bk</code> passed 11 installed runtime tests,
+12 offline steps, six SDK composition checks and 18 replay steps with three verified local proofs.
+The fresh local devnet cycle passed 42 steps with five confirmed transactions, nine public reads
+and three later status/resume checks. The board contributed deploy, POST and CLEAR; the scalar
+contract contributed deploy and a state change. These results qualify local devnet.</p>
+<p>Current evidence:
+<a href="../midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-qualification.json">installed, offline, SDK and proof qualification</a>;
+<a href="../midnight-product-implementation-2026-10-03/H-final-devnet-first-qualification.json">devnet qualification</a>.
+The current SDK helper records its six-test summary; it does not preserve the underlying TAP log.
+Preprod, mainnet and desktop/mobile visual QA remain unqualified.</p>
+<p><strong>Historical captured qualification.</strong> The following records retain their original
+compiler and package identities.</p>
+<p>The captured installed product passed <strong>12 offline</strong> checks, <strong>18 replay</strong>
+checks with real local proofs, and <strong>42 live</strong> devnet checks. The live run recorded
+<strong>five confirmed</strong> transactions and <strong>nine public reads</strong> across this board
+and a separate scalar contract. Those five transactions are not five board transactions: the board
+contributed deploy, POST, and CLEAR; the scalar contract contributed deploy and a state change.
+The <a href="../../MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json">controller status record</a>
+also records <strong>6 mandatory SDK</strong> tests passing; a separate raw log for those six tests
+was not preserved. This is distinct from the runtime unit-test suite.</p>
+<p>This is captured installed-product evidence, not a fresh run of the combined source currently
+being integrated. The reports bind their own source, tool, package, and executable identities.
+Do not relabel them as qualification of a later build. The exact listing above retains the captured
+board source bytes; static checks alone do not qualify a rebuilt product.</p>
+<p>Fresh preprod wallet synchronization ran out of memory; full synchronization and funding remains unverified.
+That attempt did not submit transactions or request proofs. The earlier
+<a href="REPORT.html">historical preprod report</a> remains unchanged and does not qualify this
+installed product on preprod. There is no mainnet compatibility claim.</p>
+<p>Raw evidence:
+<a href="../midnight-product-implementation-2026-10-03/H-installed-offline-devnet-pass.json">offline checks</a>;
+<a href="../midnight-product-implementation-2026-10-03/H-installed-replay-devnet-second-pass.json">real proof replay</a>;
+<a href="../midnight-product-implementation-2026-10-03/H-installed-devnet-first-pass.json">devnet transactions and reads</a>;
+<a href="../midnight-product-implementation-2026-10-03/H-preprod-funding-first-inconclusive.json">preprod limitation</a>.</p>
+</details>
+<details id="versions"><summary>Network identity, version pins, and reference</summary>
+<p>The product profile label <code>devnet</code> maps to the SDK local-ledger identity
+<code>undeployed</code>; <code>preprod</code> maps to <code>preprod</code>. The product labels remain
+the profile and registry network IDs. Each profile requires separate acceptance.</p>
+<p>The profile pins Node major <code>24</code>, ZKIR <code>2.1.0</code>, Compact runtime
+<code>0.16.0</code>, Compact JS <code>2.5.0</code>, Midnight.js <code>4.0.4</code>, wallet facade
+<code>3.0.0</code>, and proof server <code>8.0.3</code>. CABOL handles serialization and tool identity
+checks. See <a href="../../../USAGE.md">the command reference</a> and
+<a href="../../../docs/DEPLOYMENT.md">deployment guide</a>.</p>
+</details>
+<footer>End-user walkthrough · <a href="REPORT.html">Historical evidence report</a></footer>
+<p class="caption" id="verification-note">Static checks compare the full listing with the source,
+preserve its contract tokens, parse it with an existing CABOL executable, and check shell syntax,
+local links, witness mapping, and graph accessibility. That executable was not rebuilt at this
+documentation commit. These checks do not execute the recipe or establish new live acceptance.
+Desktop/mobile visual QA is unavailable because the authorized preview was blocked; no alternate
+preview was attempted. External links were not fetched.</p>
+</main></body></html>

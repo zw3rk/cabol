@@ -1,0 +1,1477 @@
+{
+  "head": "ce2abd6464e05cd323ea4ed2dad70ff5b766c5f2",
+  "source_status": "",
+  "full_install_log": "/private/tmp/pascard-astra-completion-20260908/final-composed-install.log",
+  "public_count": 21,
+  "private_count": 11,
+  "extra": [],
+  "missing": [],
+  "installed": {
+    "cabol_pascard__Flagship_process.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Flagship_process.cmi",
+      "relative": ".private/cabol_pascard__Flagship_process.cmi",
+      "unit": "Cabol_pascard__Flagship_process",
+      "imports": {
+        "Cabol_pascard__Flagship_process": "dd520e6b1001d1e3e05e6fd691d724f7",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19"
+      },
+      "sha256": "c2c7558c1d4f859d8adc1bd7645416b005fb1dab4ec3f6a893053c392b03fa69"
+    },
+    "cabol_pascard__Lexer.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Lexer.cmi",
+      "relative": ".private/cabol_pascard__Lexer.cmi",
+      "unit": "Cabol_pascard__Lexer",
+      "imports": {
+        "Cabol_pascard__Lexer": "ec1b43ed155757376a787967ff879c1f",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__String": "e140441d17625cb1f59a2f3dc599670d",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Printf": "48aae94bed7b9364737dec491dd5504f",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__List": "62b12b20e0101fe44dd372044890f162",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Hashtbl": "8b2941132fa07eeee6a35cb1e915fa7f",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Parser": "177993090cfedf0f8921ed5140f72d7b",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "d1e0598e77663f6224f20378d341247d88aa53a45302e7b77f86c3ba29fd1b82"
+    },
+    "cabol_pascard__Measurement_tools.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Measurement_tools.cmi",
+      "relative": ".private/cabol_pascard__Measurement_tools.cmi",
+      "unit": "Cabol_pascard__Measurement_tools",
+      "imports": {
+        "Cabol_pascard__Measurement_tools": "ae6a2131ed91c77742ce5900df07232d",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19"
+      },
+      "sha256": "5ed7da7a7cc5b5aafb197deb70e03695ddc9e77d6248df7e1805c84c363ca748"
+    },
+    "cabol_pascard__Nongoal.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Nongoal.cmi",
+      "relative": ".private/cabol_pascard__Nongoal.cmi",
+      "unit": "Cabol_pascard__Nongoal",
+      "imports": {
+        "Cabol_pascard__Nongoal": "75581c6367a0e10933b24b70cef07f1a",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "c6d61a8922af0fd6ee91fc649b62c6de3ded04ce886a609493a1f420de04c700"
+    },
+    "cabol_pascard__Parse_checked.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Parse_checked.cmi",
+      "relative": ".private/cabol_pascard__Parse_checked.cmi",
+      "unit": "Cabol_pascard__Parse_checked",
+      "imports": {
+        "Cabol_pascard__Parse_checked": "e6dc57400a348dbed2b75fbf4e6ca44b",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Parse_type_meta": "5fee3e1d5a91d9a791454916f6f7d24e",
+        "Cabol_pascard__Parse_diag": "999f18c95bd7c9db1224d13a84683e32",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "2378810464839a9f01b9a021eb93d7b47f63deeed5371f7495051b0fcd70723c"
+    },
+    "cabol_pascard__Parse_diag.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Parse_diag.cmi",
+      "relative": ".private/cabol_pascard__Parse_diag.cmi",
+      "unit": "Cabol_pascard__Parse_diag",
+      "imports": {
+        "Cabol_pascard__Parse_diag": "999f18c95bd7c9db1224d13a84683e32",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "a2b65cc8d0e3a5714ebd20cd2a3f67c23b687d471e823c9ab64cf9fcfdc38e6a"
+    },
+    "cabol_pascard__Parse_type_meta.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Parse_type_meta.cmi",
+      "relative": ".private/cabol_pascard__Parse_type_meta.cmi",
+      "unit": "Cabol_pascard__Parse_type_meta",
+      "imports": {
+        "Cabol_pascard__Parse_type_meta": "5fee3e1d5a91d9a791454916f6f7d24e",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "6ede592cc37b5e3a9e16938a9e2fe379642d5d8bd0a30a46d8530e6d9309530d"
+    },
+    "cabol_pascard__Parser.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Parser.cmi",
+      "relative": ".private/cabol_pascard__Parser.cmi",
+      "unit": "Cabol_pascard__Parser",
+      "imports": {
+        "Cabol_pascard__Parser": "177993090cfedf0f8921ed5140f72d7b",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "85af8df7f27c32853ee0fd5391ba3e5bf6e1e8dcd535657aedbc1c884f42d5eb"
+    },
+    "cabol_pascard__Product_compile.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Product_compile.cmi",
+      "relative": ".private/cabol_pascard__Product_compile.cmi",
+      "unit": "Cabol_pascard__Product_compile",
+      "imports": {
+        "Cabol_pascard__Product_compile": "051c8ef9f412f32e6a77873f530bd58f",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Unix": "03e897aee435213573adf13c80fcb505",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Sys": "37ffc17421e2ae344263e703f9b97a7f",
+        "Stdlib__String": "e140441d17625cb1f59a2f3dc599670d",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Result": "bdc9ca5dd0368d153a806a37fcb62ce8",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Printf": "48aae94bed7b9364737dec491dd5504f",
+        "Stdlib__Option": "c4940f0c0f7c0ffde977eab99a08b5e1",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__List": "62b12b20e0101fe44dd372044890f162",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__In_channel": "897790ac1ae9b7a1a93ada8facc66a89",
+        "Stdlib__Hashtbl": "8b2941132fa07eeee6a35cb1e915fa7f",
+        "Stdlib__Fun": "181ce39eef286a761c2f753a560bb3d6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Filename": "8fb363356e64d0f50c28dffd1c6e60ef",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Complex": "d3484881d7abcc6fad213e2616c0406e",
+        "Stdlib__Char": "bead476d007b4bc486044fd5d34f5bbe",
+        "Stdlib__Bytes": "3103574f16ea1b93ae564f2941cf2409",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib__Bigarray": "5bd8a0c0af94a79b082f9c2fdd62d630",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_pp": "721c9f9f5c58d094ec5a685863469f4f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard__Surface_bridge": "cccb474bea8a15b423e51365169cf088",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard__Subrange_typing": "ddf2eafe977c5b3b8caea5f2991f75df",
+        "Cabol_pascard__Script_record": "917669378c19987c829e7009bf0d22e7",
+        "Cabol_pascard__Pascore": "f545b36eeff73a2c63cc12b784350e97",
+        "Cabol_pascard__Parser": "177993090cfedf0f8921ed5140f72d7b",
+        "Cabol_pascard__Parse_type_meta": "5fee3e1d5a91d9a791454916f6f7d24e",
+        "Cabol_pascard__Parse_diag": "999f18c95bd7c9db1224d13a84683e32",
+        "Cabol_pascard__Parse_checked": "e6dc57400a348dbed2b75fbf4e6ca44b",
+        "Cabol_pascard__Nongoal": "75581c6367a0e10933b24b70cef07f1a",
+        "Cabol_pascard__Lower": "b77c16ebed4391b52a2b7e254b2893ee",
+        "Cabol_pascard__Lexer": "ec1b43ed155757376a787967ff879c1f",
+        "Cabol_pascard__Host_codec": "bfe86e69c9a73667e06222c33e1b555e",
+        "Cabol_pascard__Datum_bound": "422d18b6e123a2e2f47d7edde1088a4a",
+        "Cabol_pascard__Canonical_v2": "2dff9d68c838c8dc5e2159ed7fd03a10",
+        "Cabol_pascard__Bound_coll": "b83e15329ea72d91cfd52b76ae7cbf52",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Schema": "423b5aaf5aa69e7eeb6d98c0a8be8eae",
+        "Cabol_kernel__Sc_fixture": "7fa28ee678dff035aa4ad1b428572639",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel__Purpose_view": "738e1456010511f1dde536cb77e11086",
+        "Cabol_kernel__Data_project": "58f78686be48e9ee07df33221c9d64d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Plutus_v3": "4cfd64c86c7a779102f9281aad745c25",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Cip57": "f1f92242105627605aab8834b4947afe",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Residual_sc_pred": "9eadfdfe8679820d1f9838a01d6dbbb1",
+        "Cabol_backend__Residual_sc_fragment": "fc97e70df19a25a60d637a87d1924f04",
+        "Cabol_backend__Residual_line_dsl": "e34605707206977395d92f0b721a6882",
+        "Cabol_backend__Eval_reference": "304cbeb962fbc1fe5e082d498a4c5cf6",
+        "Cabol_backend__Enrolled_sc_fragment": "e636ac1d46fc5f0f41ba627c3a9cfa79",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend__Cps_builder": "4063dbcdb21b8931787e499f175185df",
+        "Cabol_backend__Compile": "0b5651eabe3a23facc00db213759905c",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend__Backend_config": "ffb2be006cb49ed406c68efb36748029",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "685d1e7fa53d3d80233ba58b1d6e3e46a804bb4ae913fc5767bea061bb014b60"
+    },
+    "cabol_pascard__Route_capability.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Route_capability.cmi",
+      "relative": ".private/cabol_pascard__Route_capability.cmi",
+      "unit": "Cabol_pascard__Route_capability",
+      "imports": {
+        "Cabol_pascard__Route_capability": "1f18c3cbeb070e249640187c1416eecd",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "ad1283ba4ab1b078369a4e43340da8b959b5604e5fed011e8af6e5ff4a131051"
+    },
+    "cabol_pascard__Subrange_typing.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/.private/cabol_pascard__Subrange_typing.cmi",
+      "relative": ".private/cabol_pascard__Subrange_typing.cmi",
+      "unit": "Cabol_pascard__Subrange_typing",
+      "imports": {
+        "Cabol_pascard__Subrange_typing": "ddf2eafe977c5b3b8caea5f2991f75df",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__String": "e140441d17625cb1f59a2f3dc599670d",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Printf": "48aae94bed7b9364737dec491dd5504f",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__List": "62b12b20e0101fe44dd372044890f162",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Hashtbl": "8b2941132fa07eeee6a35cb1e915fa7f",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Parse_type_meta": "5fee3e1d5a91d9a791454916f6f7d24e",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "841f5ea259c526da43521d20bfd58469aa7d2a81659e41bb17cf04e124a7c489"
+    },
+    "cabol_pascard.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard.cmi",
+      "relative": "cabol_pascard.cmi",
+      "unit": "Cabol_pascard",
+      "imports": {
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19"
+      },
+      "sha256": "29626a2a9d42353941918f2237238292c1d84d1c21650d1d7f3382b903527c4e"
+    },
+    "cabol_pascard__Assign.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Assign.cmi",
+      "relative": "cabol_pascard__Assign.cmi",
+      "unit": "Cabol_pascard__Assign",
+      "imports": {
+        "Cabol_pascard__Assign": "71486cdd6e83aef81436814c15947e2c",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__String": "e140441d17625cb1f59a2f3dc599670d",
+        "Stdlib__Set": "d579d6a56cdb8f6fb5c29eb3d2d29d7c",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Printf": "48aae94bed7b9364737dec491dd5504f",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__List": "62b12b20e0101fe44dd372044890f162",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "33c67b1319d2db8263dae3d26658aba9b9912c3c2fabfdf5df53034514ba77c3"
+    },
+    "cabol_pascard__Ast.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Ast.cmi",
+      "relative": "cabol_pascard__Ast.cmi",
+      "unit": "Cabol_pascard__Ast",
+      "imports": {
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "9fdec82e889f1f7bdf72a56ecf53f421fc732a5b30a5ca89d24b1dcc245b5f66"
+    },
+    "cabol_pascard__Bound_coll.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Bound_coll.cmi",
+      "relative": "cabol_pascard__Bound_coll.cmi",
+      "unit": "Cabol_pascard__Bound_coll",
+      "imports": {
+        "Cabol_pascard__Bound_coll": "b83e15329ea72d91cfd52b76ae7cbf52",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend__Compile": "0b5651eabe3a23facc00db213759905c",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend__Backend_config": "ffb2be006cb49ed406c68efb36748029",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "a7376a4a064e79166d0879d1888961bc7a8cbbf2ed0fb8ec6d8a8840f6c8fa46"
+    },
+    "cabol_pascard__Canonical_v2.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Canonical_v2.cmi",
+      "relative": "cabol_pascard__Canonical_v2.cmi",
+      "unit": "Cabol_pascard__Canonical_v2",
+      "imports": {
+        "Cabol_pascard__Canonical_v2": "2dff9d68c838c8dc5e2159ed7fd03a10",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard__Surface_bridge": "cccb474bea8a15b423e51365169cf088",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard__Pascore": "f545b36eeff73a2c63cc12b784350e97",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend__Compile": "0b5651eabe3a23facc00db213759905c",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend__Backend_config": "ffb2be006cb49ed406c68efb36748029",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "8d8b57f68568c00e9d487f51b4c58c48a6ab61f79c3dd60786439a36a011fa83"
+    },
+    "cabol_pascard__Datum_bound.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Datum_bound.cmi",
+      "relative": "cabol_pascard__Datum_bound.cmi",
+      "unit": "Cabol_pascard__Datum_bound",
+      "imports": {
+        "Cabol_pascard__Datum_bound": "422d18b6e123a2e2f47d7edde1088a4a",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend__Compile": "0b5651eabe3a23facc00db213759905c",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend__Backend_config": "ffb2be006cb49ed406c68efb36748029",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "04b33119553edb5ba3e1a4d8b50d761c6551001a51d586077c2682645a8ce771"
+    },
+    "cabol_pascard__Family_fc_residual.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Family_fc_residual.cmi",
+      "relative": "cabol_pascard__Family_fc_residual.cmi",
+      "unit": "Cabol_pascard__Family_fc_residual",
+      "imports": {
+        "Cabol_pascard__Family_fc_residual": "7d113341a4a4fb149c9127bc8846ff7c",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Residual_sc_fragment": "fc97e70df19a25a60d637a87d1924f04",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "22219b86ec345d5a6ea97d91fcf3c5ba5226b6acf43368325acde720cf377523"
+    },
+    "cabol_pascard__Flagship_envelope.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Flagship_envelope.cmi",
+      "relative": "cabol_pascard__Flagship_envelope.cmi",
+      "unit": "Cabol_pascard__Flagship_envelope",
+      "imports": {
+        "Cabol_pascard__Flagship_envelope": "3fbce087b4d5d9ba0fec564602921257",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "494c15d497106a29fbeb9f5ee8348489bfbd6447f8a91f8107f84debc59e2f5e"
+    },
+    "cabol_pascard__Host_codec.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Host_codec.cmi",
+      "relative": "cabol_pascard__Host_codec.cmi",
+      "unit": "Cabol_pascard__Host_codec",
+      "imports": {
+        "Cabol_pascard__Host_codec": "bfe86e69c9a73667e06222c33e1b555e",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d"
+      },
+      "sha256": "94638439362912cdc79436f603f19cd3ccc4be913e95d365ad8e323e51fd2809"
+    },
+    "cabol_pascard__Host_eval.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Host_eval.cmi",
+      "relative": "cabol_pascard__Host_eval.cmi",
+      "unit": "Cabol_pascard__Host_eval",
+      "imports": {
+        "Cabol_pascard__Host_eval": "409e2a9d0f434911f0af67074031462c",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__String": "e140441d17625cb1f59a2f3dc599670d",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Printf": "48aae94bed7b9364737dec491dd5504f",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__List": "62b12b20e0101fe44dd372044890f162",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "ce1791a9a611c9189295e4dab86b494fd3da49ca0ddeaa5a383147a58a4dc7ff"
+    },
+    "cabol_pascard__Lower.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Lower.cmi",
+      "relative": "cabol_pascard__Lower.cmi",
+      "unit": "Cabol_pascard__Lower",
+      "imports": {
+        "Cabol_pascard__Lower": "b77c16ebed4391b52a2b7e254b2893ee",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d"
+      },
+      "sha256": "dc678f389bdc437d46b7500432165882d35f3aa81cddf63aeb06bdf99925cb5b"
+    },
+    "cabol_pascard__Pascard.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Pascard.cmi",
+      "relative": "cabol_pascard__Pascard.cmi",
+      "unit": "Cabol_pascard__Pascard",
+      "imports": {
+        "Cabol_pascard__Pascard": "374cc50e0d31225fd8e8cfbef6d318ef",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard__Surface_bridge": "cccb474bea8a15b423e51365169cf088",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard__Pascore": "f545b36eeff73a2c63cc12b784350e97",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Schema": "423b5aaf5aa69e7eeb6d98c0a8be8eae",
+        "Cabol_kernel__Sc_fixture": "7fa28ee678dff035aa4ad1b428572639",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel__Purpose_view": "738e1456010511f1dde536cb77e11086",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Eval_reference": "304cbeb962fbc1fe5e082d498a4c5cf6",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend__Compile": "0b5651eabe3a23facc00db213759905c",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend__Backend_config": "ffb2be006cb49ed406c68efb36748029",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "1c610cb3f582b019c229d799e2a3b7fbe4023c18ae7b80245bc0f635561b1486"
+    },
+    "cabol_pascard__Pascore.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Pascore.cmi",
+      "relative": "cabol_pascard__Pascore.cmi",
+      "unit": "Cabol_pascard__Pascore",
+      "imports": {
+        "Cabol_pascard__Pascore": "f545b36eeff73a2c63cc12b784350e97",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "82a13b28316eea68f22b8ef3b45081c1927e2445b685968ebc946806e8386f4f"
+    },
+    "cabol_pascard__Pretty.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Pretty.cmi",
+      "relative": "cabol_pascard__Pretty.cmi",
+      "unit": "Cabol_pascard__Pretty",
+      "imports": {
+        "Cabol_pascard__Pretty": "80c092fba584ee532b51597f9e70e21d",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__String": "e140441d17625cb1f59a2f3dc599670d",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Printf": "48aae94bed7b9364737dec491dd5504f",
+        "Stdlib__Option": "c4940f0c0f7c0ffde977eab99a08b5e1",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__List": "62b12b20e0101fe44dd372044890f162",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Hashtbl": "8b2941132fa07eeee6a35cb1e915fa7f",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Parser": "177993090cfedf0f8921ed5140f72d7b",
+        "Cabol_pascard__Parse_type_meta": "5fee3e1d5a91d9a791454916f6f7d24e",
+        "Cabol_pascard__Parse_diag": "999f18c95bd7c9db1224d13a84683e32",
+        "Cabol_pascard__Parse_checked": "e6dc57400a348dbed2b75fbf4e6ca44b",
+        "Cabol_pascard__Lexer": "ec1b43ed155757376a787967ff879c1f",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "e412fd7a1ecdc8dcc0324338afe0506fad489de611a2f085f5e3b5d796f9c215"
+    },
+    "cabol_pascard__Recovery_vault.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Recovery_vault.cmi",
+      "relative": "cabol_pascard__Recovery_vault.cmi",
+      "unit": "Cabol_pascard__Recovery_vault",
+      "imports": {
+        "Cabol_pascard__Recovery_vault": "d703532305c0cb876348c9145551e5e9",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard__Surface_bridge": "cccb474bea8a15b423e51365169cf088",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard__Pascore": "f545b36eeff73a2c63cc12b784350e97",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Eval_reference": "304cbeb962fbc1fe5e082d498a4c5cf6",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "b53cb0420f1afcd181a64d519b894979b3f291efd94f0550408c768edcfcc241"
+    },
+    "cabol_pascard__Residual_sc.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Residual_sc.cmi",
+      "relative": "cabol_pascard__Residual_sc.cmi",
+      "unit": "Cabol_pascard__Residual_sc",
+      "imports": {
+        "Cabol_pascard__Residual_sc": "3abb4f65464ad4c19f814b4cb106e8d9",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Residual_sc_pred": "9eadfdfe8679820d1f9838a01d6dbbb1",
+        "Cabol_backend__Eval_reference": "304cbeb962fbc1fe5e082d498a4c5cf6",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend__Compile": "0b5651eabe3a23facc00db213759905c",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend__Backend_config": "ffb2be006cb49ed406c68efb36748029",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "edbc8be6a7ff177fde0f64dc9eb40138c53af65e1ea8d4592632730e3032c919"
+    },
+    "cabol_pascard__Script_record.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Script_record.cmi",
+      "relative": "cabol_pascard__Script_record.cmi",
+      "unit": "Cabol_pascard__Script_record",
+      "imports": {
+        "Cabol_pascard__Script_record": "917669378c19987c829e7009bf0d22e7",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Lexing": "79bfb1f841143482726839838f8b6560",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard__Lower": "b77c16ebed4391b52a2b7e254b2893ee",
+        "Cabol_pascard__Ast": "48993bdc4b282621cf12cdbb849f7df2",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Value": "8fe9b00925c66a3a3406e163c5293cac",
+        "Cabol_kernel__Types": "856373d7cf3ceeb8302cf196cbf51283",
+        "Cabol_kernel__Spending": "d6efa7fff336ee58470c8ddd4b75411b",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel__Rejection": "80ca1671dadb242f55516963c6718388",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend__Compile": "0b5651eabe3a23facc00db213759905c",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend__Backend_config": "ffb2be006cb49ed406c68efb36748029",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "7d344998a0deea6cd42bc9b1f9ed05cd92e4d7e922817c91417dd315f6437854"
+    },
+    "cabol_pascard__Surface_ast.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Surface_ast.cmi",
+      "relative": "cabol_pascard__Surface_ast.cmi",
+      "unit": "Cabol_pascard__Surface_ast",
+      "imports": {
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "ad8bfd2e9463e1c85d5f1af416ab5f25f76c8b3e2357a90b9ef3c8c8e575ab6e"
+    },
+    "cabol_pascard__Surface_bridge.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Surface_bridge.cmi",
+      "relative": "cabol_pascard__Surface_bridge.cmi",
+      "unit": "Cabol_pascard__Surface_bridge",
+      "imports": {
+        "Cabol_pascard__Surface_bridge": "cccb474bea8a15b423e51365169cf088",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "7fb15478e7cca86c1b5e96de7bf099b5e4ca853cc35bc9dc3c7ca87168bb78e3"
+    },
+    "cabol_pascard__Surface_resolve.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__Surface_resolve.cmi",
+      "relative": "cabol_pascard__Surface_resolve.cmi",
+      "unit": "Cabol_pascard__Surface_resolve",
+      "imports": {
+        "Cabol_pascard__Surface_resolve": "81754e7748edb70a17857c1463748f70",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard__Pascore": "f545b36eeff73a2c63cc12b784350e97",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "sha256": "e401af162a584762705098b2fe3a52729014dab0c60ab7fc2d88adbf561c8d64"
+    },
+    "cabol_pascard__V2_teaching.cmi": {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/lib/cabol/pascard/cabol_pascard__V2_teaching.cmi",
+      "relative": "cabol_pascard__V2_teaching.cmi",
+      "unit": "Cabol_pascard__V2_teaching",
+      "imports": {
+        "Cabol_pascard__V2_teaching": "62a9e5e26cbda29812b393c94b135b38",
+        "Z": "5fdbafd4cc3683864e91da34a53d75ba",
+        "Stdlib__Uchar": "e99839b765b60b06e594103d43eb2fc3",
+        "Stdlib__Seq": "22ab37e5d785c94907a48029f32d8e8b",
+        "Stdlib__Random": "3ddc1d150ae97f1c7478665b25df7480",
+        "Stdlib__Nativeint": "b49619798fc33d8e9aebb5fdb5dcfc50",
+        "Stdlib__Int64": "44ff2e18f43720176c631575de643dcc",
+        "Stdlib__Int32": "0a5b97a0ea72ded298b090febebe65a6",
+        "Stdlib__Format": "41f1535996cca328bb845b07f8302854",
+        "Stdlib__Either": "46032d55ce31c121a36c0c831eb303d0",
+        "Stdlib__Domain": "22513dfb5b42771d934b5ab03c3e52e2",
+        "Stdlib__Buffer": "fb4e94053b07bc3831961cf2dd4bfa5f",
+        "Stdlib": "b7726274865ffd07290ef11351fb84fe",
+        "CamlinternalFormatBasics": "863a7f5288599b181f046f0f55277b0f",
+        "Cabol_uplc__Uplc_ast": "a7fc03e80c12eac76a3ad44d8c65f27e",
+        "Cabol_uplc": "ef1e07ddf9e659ecd1ec6bc1a7caae86",
+        "Cabol_pascard__Surface_ast": "f87daaafc0ea949a52a7cf4446329034",
+        "Cabol_pascard__Pascore": "f545b36eeff73a2c63cc12b784350e97",
+        "Cabol_pascard": "67f25ecd9c4c294601aeea81ff056f19",
+        "Cabol_kernel__Script_context": "105e7b1dd300650199c7c7048c83f3d2",
+        "Cabol_kernel": "28fdb7f949d93353869482eb42ca32db",
+        "Cabol_cps__Field_analysis": "6d923aa887af169f4cc36ee3bfbf3324",
+        "Cabol_cps__Cps_ast": "e059a739b521b701bc457e1c7a5490a7",
+        "Cabol_cps": "985921435fb8a7dfcf1e5deb22be5182",
+        "Cabol_common__Optimization_level": "1205a3fb0069cddf88149ea6b66f6b0c",
+        "Cabol_common__Ast": "2eeae51e8419f5a471e33d98a60a4b2a",
+        "Cabol_common": "8b697738464cadb40a1ac80ee0f05f3d",
+        "Cabol_backend__Diagnostic": "bd898b21ce0ce9fd9667a00206a737ad",
+        "Cabol_backend__Compile": "0b5651eabe3a23facc00db213759905c",
+        "Cabol_backend__Backend_input": "f26581feccbb87c1b61e7d39bbf762f3",
+        "Cabol_backend__Backend_config": "ffb2be006cb49ed406c68efb36748029",
+        "Cabol_backend__Backend_artifacts": "44bba1bbe6b1d12c4f2c722f7b192fb7",
+        "Cabol_backend": "897c9961941bbade4a5eacfa434ad766"
+      },
+      "sha256": "eadce960184c43cf2f79f0c2dd000beeb3268e033988464ec2ed352bd0ccfd3e"
+    }
+  },
+  "import_deltas": {
+    "cabol_pascard__Parse_checked.cmi": {
+      "Cabol_pascard__Parse_checked": {
+        "old": "b51e05fdc4e234800863bdb8c0b415b4",
+        "new": "e6dc57400a348dbed2b75fbf4e6ca44b"
+      },
+      "Cabol_pascard__Parse_type_meta": {
+        "old": null,
+        "new": "5fee3e1d5a91d9a791454916f6f7d24e"
+      }
+    },
+    "cabol_pascard__Parse_type_meta.cmi": {
+      "Cabol_kernel": {
+        "old": null,
+        "new": "28fdb7f949d93353869482eb42ca32db"
+      },
+      "Cabol_kernel__Rejection": {
+        "old": null,
+        "new": "80ca1671dadb242f55516963c6718388"
+      },
+      "Cabol_kernel__Script_context": {
+        "old": null,
+        "new": "105e7b1dd300650199c7c7048c83f3d2"
+      },
+      "Cabol_kernel__Spending": {
+        "old": null,
+        "new": "d6efa7fff336ee58470c8ddd4b75411b"
+      },
+      "Cabol_kernel__Types": {
+        "old": null,
+        "new": "856373d7cf3ceeb8302cf196cbf51283"
+      },
+      "Cabol_kernel__Value": {
+        "old": null,
+        "new": "8fe9b00925c66a3a3406e163c5293cac"
+      },
+      "Cabol_pascard__Ast": {
+        "old": null,
+        "new": "48993bdc4b282621cf12cdbb849f7df2"
+      },
+      "Cabol_pascard__Parse_type_meta": {
+        "old": "2ba125919f5b0694cc3db3951f99feac",
+        "new": "5fee3e1d5a91d9a791454916f6f7d24e"
+      },
+      "Stdlib__Buffer": {
+        "old": null,
+        "new": "fb4e94053b07bc3831961cf2dd4bfa5f"
+      },
+      "Stdlib__Domain": {
+        "old": null,
+        "new": "22513dfb5b42771d934b5ab03c3e52e2"
+      },
+      "Stdlib__Either": {
+        "old": null,
+        "new": "46032d55ce31c121a36c0c831eb303d0"
+      },
+      "Stdlib__Format": {
+        "old": null,
+        "new": "41f1535996cca328bb845b07f8302854"
+      },
+      "Stdlib__Int32": {
+        "old": null,
+        "new": "0a5b97a0ea72ded298b090febebe65a6"
+      },
+      "Stdlib__Int64": {
+        "old": null,
+        "new": "44ff2e18f43720176c631575de643dcc"
+      },
+      "Stdlib__Nativeint": {
+        "old": null,
+        "new": "b49619798fc33d8e9aebb5fdb5dcfc50"
+      },
+      "Stdlib__Random": {
+        "old": null,
+        "new": "3ddc1d150ae97f1c7478665b25df7480"
+      },
+      "Stdlib__Seq": {
+        "old": null,
+        "new": "22ab37e5d785c94907a48029f32d8e8b"
+      },
+      "Stdlib__Uchar": {
+        "old": null,
+        "new": "e99839b765b60b06e594103d43eb2fc3"
+      },
+      "Z": {
+        "old": null,
+        "new": "5fdbafd4cc3683864e91da34a53d75ba"
+      }
+    },
+    "cabol_pascard__Product_compile.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_backend__Cps_builder": {
+        "old": "cecd98ed34dad718b884cb1f953e7fcd",
+        "new": "4063dbcdb21b8931787e499f175185df"
+      },
+      "Cabol_backend__Enrolled_sc_fragment": {
+        "old": null,
+        "new": "e636ac1d46fc5f0f41ba627c3a9cfa79"
+      },
+      "Cabol_backend__Residual_sc_fragment": {
+        "old": null,
+        "new": "fc97e70df19a25a60d637a87d1924f04"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      },
+      "Cabol_pascard__Bound_coll": {
+        "old": "b2320ad11556e543559204c206305f29",
+        "new": "b83e15329ea72d91cfd52b76ae7cbf52"
+      },
+      "Cabol_pascard__Lower": {
+        "old": "9d920dda7db20ea0e21f211deb8771a2",
+        "new": "b77c16ebed4391b52a2b7e254b2893ee"
+      },
+      "Cabol_pascard__Parse_checked": {
+        "old": "b51e05fdc4e234800863bdb8c0b415b4",
+        "new": "e6dc57400a348dbed2b75fbf4e6ca44b"
+      },
+      "Cabol_pascard__Parse_type_meta": {
+        "old": "2ba125919f5b0694cc3db3951f99feac",
+        "new": "5fee3e1d5a91d9a791454916f6f7d24e"
+      },
+      "Cabol_pascard__Product_compile": {
+        "old": "a2c5eeecc5098b137dbe14ab950b743d",
+        "new": "051c8ef9f412f32e6a77873f530bd58f"
+      },
+      "Cabol_pascard__Subrange_typing": {
+        "old": "09419f32208e87f428bbff0f4decb80d",
+        "new": "ddf2eafe977c5b3b8caea5f2991f75df"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      },
+      "Stdlib__Result": {
+        "old": null,
+        "new": "bdc9ca5dd0368d153a806a37fcb62ce8"
+      },
+      "Unix": {
+        "old": null,
+        "new": "03e897aee435213573adf13c80fcb505"
+      }
+    },
+    "cabol_pascard__Subrange_typing.cmi": {
+      "Cabol_pascard__Parse_type_meta": {
+        "old": "2ba125919f5b0694cc3db3951f99feac",
+        "new": "5fee3e1d5a91d9a791454916f6f7d24e"
+      },
+      "Cabol_pascard__Subrange_typing": {
+        "old": "09419f32208e87f428bbff0f4decb80d",
+        "new": "ddf2eafe977c5b3b8caea5f2991f75df"
+      }
+    },
+    "cabol_pascard__Bound_coll.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      },
+      "Cabol_pascard__Bound_coll": {
+        "old": "b2320ad11556e543559204c206305f29",
+        "new": "b83e15329ea72d91cfd52b76ae7cbf52"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    },
+    "cabol_pascard__Canonical_v2.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    },
+    "cabol_pascard__Datum_bound.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    },
+    "cabol_pascard__Family_fc_residual.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_backend__Residual_sc_fragment": {
+        "old": "796277376c12ba97a6c415f781985000",
+        "new": "fc97e70df19a25a60d637a87d1924f04"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      }
+    },
+    "cabol_pascard__Flagship_envelope.cmi": {
+      "Cabol_common__Ast": {
+        "old": null,
+        "new": "2eeae51e8419f5a471e33d98a60a4b2a"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    },
+    "cabol_pascard__Host_codec.cmi": {
+      "Cabol_common": {
+        "old": null,
+        "new": "8b697738464cadb40a1ac80ee0f05f3d"
+      },
+      "Cabol_common__Ast": {
+        "old": null,
+        "new": "2eeae51e8419f5a471e33d98a60a4b2a"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    },
+    "cabol_pascard__Lower.cmi": {
+      "Cabol_common": {
+        "old": null,
+        "new": "8b697738464cadb40a1ac80ee0f05f3d"
+      },
+      "Cabol_common__Ast": {
+        "old": null,
+        "new": "2eeae51e8419f5a471e33d98a60a4b2a"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_pascard__Lower": {
+        "old": "9d920dda7db20ea0e21f211deb8771a2",
+        "new": "b77c16ebed4391b52a2b7e254b2893ee"
+      }
+    },
+    "cabol_pascard__Pascard.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      },
+      "Cabol_pascard__Pascard": {
+        "old": "0649482300059d2b94f4bef6123b79a2",
+        "new": "374cc50e0d31225fd8e8cfbef6d318ef"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    },
+    "cabol_pascard__Pretty.cmi": {
+      "Cabol_pascard__Parse_checked": {
+        "old": "b51e05fdc4e234800863bdb8c0b415b4",
+        "new": "e6dc57400a348dbed2b75fbf4e6ca44b"
+      },
+      "Cabol_pascard__Parse_type_meta": {
+        "old": null,
+        "new": "5fee3e1d5a91d9a791454916f6f7d24e"
+      },
+      "Cabol_pascard__Pretty": {
+        "old": "9f27577757c194d8332f4790dfb82f4f",
+        "new": "80c092fba584ee532b51597f9e70e21d"
+      }
+    },
+    "cabol_pascard__Recovery_vault.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    },
+    "cabol_pascard__Residual_sc.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    },
+    "cabol_pascard__Script_record.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      },
+      "Cabol_pascard__Lower": {
+        "old": "9d920dda7db20ea0e21f211deb8771a2",
+        "new": "b77c16ebed4391b52a2b7e254b2893ee"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    },
+    "cabol_pascard__V2_teaching.cmi": {
+      "Cabol_backend__Backend_input": {
+        "old": "9f25b8f3d40319bb161f0b1c9eedd363",
+        "new": "f26581feccbb87c1b61e7d39bbf762f3"
+      },
+      "Cabol_cps__Cps_ast": {
+        "old": "4d6d88e2d31eb14222f0ca52d89c6ebf",
+        "new": "e059a739b521b701bc457e1c7a5490a7"
+      },
+      "Cabol_cps__Field_analysis": {
+        "old": "1955dfc0b96d387a81115f8b36008d06",
+        "new": "6d923aa887af169f4cc36ee3bfbf3324"
+      },
+      "Cabol_uplc__Uplc_ast": {
+        "old": "f9f511b42b5bd5fdb60165cdc41e2222",
+        "new": "a7fc03e80c12eac76a3ad44d8c65f27e"
+      }
+    }
+  }
+}

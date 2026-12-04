@@ -1,0 +1,162 @@
+% unit-id: CU-154-plutus-apps-use-case-vesting
+% corpus-row: CC-0154
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/Vesting.hs
+% source-sha256: fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-154-cardalog
+% reviewer: queued
+%
+% Two-tranche vesting (source Vesting.hs): money locked by the script is
+% released in two tranches, each a date plus an amount (VestingTranche,
+% source lines 84-87); validate (source lines 130-147) accepts a spending
+% transaction iff the value still locked by the script after it
+% (valueLockedBy txInfo (ownHash ctx), line 134) is at least the
+% not-yet-released remainder of both tranches over the transaction's
+% validity range (remainingFrom tranche1 range + remainingFrom tranche2
+% range, lines 136-138, Value.geq at line 140), AND the vesting owner
+% signed the transaction (txSignedBy, line 145). remainingFrom (lines
+% 124-128) subtracts the tranche's availableFrom share; availableFrom
+% (lines 107-116) yields the full tranche amount iff Interval.from d
+% contains the validity range, else zero. Per the source's own comment
+% (lines 141-147) the policy is "vestingOwner can do with the funds what
+% they want" — constrained only by how much may leave before vesting.
+%
+% purpose: spending — the parameterised validator is paid to with
+% mustPayToTheScriptWithDatumInTx (lines 183-184, used at 192) and spent
+% via spendUtxosFromTheScript (line 224); any other script purpose is
+% ordinary clause failure of the spending_script head (CLG-03, LD-D1).
+%
+% Datum and redeemer are both () and both ignored (ValidatorTypes lines
+% 79-82; validate ... () () ctx, line 132), so both slots are named
+% ignored variables that match a present or absent datum alike; the
+% schema still checks those positions (LD-D1, CLG-05). No datum module
+% is imported: the source defines no datum schema.
+%
+% Validator parameters: VestingParams { vestingTranche1, vestingTranche2,
+% vestingOwner } (lines 93-99) is applied at instantiation
+% (mkTypedValidatorParam, lines 152-155); the locked surface has no
+% validator-parameter syntax, and relocating the parameters into the
+% decoded datum would change the policy — the source datum is () and is
+% never read. The CU-019/CU-144 deployment-relation disposition applies
+% (CLG-19.3): vesting_owner/1 is declared with values fixed at
+% deployment and no key literal fabricated. The tranche parameters
+% (dates and Value amounts, lines 84-99) feed only the gapped
+% value-preservation conjunct, so they have no cardalog call site here
+% (the CU-019 marker-policy precedent); they are recorded gaps, not
+% silent drops.
+%
+% The value-preservation conjunct (lines 134-140) is inexpressible on
+% the locked surface, three times over (CLG-15): (a) valueLockedBy at
+% the script's own address needs the transaction's outputs and the
+% validator's own hash — no tx-output or own-address relation is
+% attested (tx_output/2 is pre-lock FC05 only); (b) the comparison and
+% the remainingFrom/availableFrom arithmetic are multi-asset Value
+% algebra (geq, +, -, zero) — the surface has no Value type, and
+% count/2, sum/3 are attested only pre-lock (CLG-11); (c) tranche
+% amounts are Values with no literal form even as deployment facts.
+%
+% The pinned time-fence mapping, for the record: availableFrom's
+% Interval.from d `contains` range holds iff d is at or before the
+% range's effective lower point — from s is the closed [s, +inf)
+% (pinned IntersectMBO/plutus plutus-ledger-api V1 Interval.hs:355-356
+% and :298-299; contains is l1 <= l2 && h2 <= h1 against the PosInf
+% upper, :402-410), and the LowerBound Ord compares inclusiveLowerBound
+% values, closed t -> t and open finite t -> t+1 (Interval.hs:277-279
+% and :230) — exactly the tx_validity_start/2 normalization (LD-D1). It
+% therefore spells as the >= family: tx_validity_start(TxInfo, From),
+% From >= TrancheDate (CLG-16) — exact for both closed and open finite
+% lower bounds; an infinite or malformed lower bound fails the relation
+% where the source treats the tranche as not yet available, and an empty
+% validity range is contained in anything (Interval.hs:404) while the
+% checked view has no emptiness notion — both immaterial under the
+% fail-closed entry below. The mapping is deliberately NOT a clause
+% goal: the source states no independent time conjunct, and
+% From >= Date goals would both reject source-accepted early spends
+% that leave enough value behind and accept source-rejected drains
+% after the dates.
+%
+% Posture (CLG-17): rung (b), fail-closed. The expressible conjunct
+% txSignedBy is spelled in full (owner_signed/1, CLG-06); the gapped
+% conjunct is carried by unvested_value_preserved/1, declared with no
+% defining clauses, so the entry clause matches no admissible context
+% and the validator rejects everything. Accepting an owner-signed spend
+% without the preservation check would authorize withdrawing unvested
+% funds — the unverified state transition this contract exists to
+% prevent — so the fail-open reading is not taken. This is not the
+% CU-144 parameter-starved case: supplying deployment facts would not
+% complete the policy, because the comparison itself has no surface
+% spelling; only new surface constructs could. Net acceptance relation:
+% stronger than the source — every context is rejected, including every
+% context the source accepts.
+%
+% The remainder of the source is off-chain PAB logic with no on-chain
+% locked-surface counterpart: the endpoint schema (lines 73-75), the
+% contract endpoint loop (lines 173-181), the off-chain availableAt
+% check with InsufficientFundsError (lines 118-122, 213-218), the vest
+% and retrieve transaction builders (lines 186-194, 198-234), the
+% contract address helper (lines 159-160), and the error type (lines
+% 162-171). The off-chain driver's mustBeSignedBy (vestingOwner) (line
+% 227) mirrors the expressed conjunct; mustValidateInTimeRange (line
+% 226) constrains the client transaction only, not the on-chain policy.
+%
+% Locked-form artifact: accepted-pending-route per A6 — today's check
+% route still rejects the locked fixture surface (style guide read-first
+% item 1, HARNESS.md baseline 2026-09-22).
+
+:- module(cu154_plutus_apps_use_case_vesting, [vesting_spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(vesting_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Deployment relation for the applied vestingOwner parameter (source
+% lines 93-99, 152-155); values are fixed at deployment and no key
+% literal is fabricated here (CLG-19.3). It consumes a key, so in and
+% semidet (LD-D3).
+:- param(vesting_owner/1).
+:- argument(vesting_owner/1, 1, payment_key_hash, in).
+
+% r9 (lane 91, :- param): the vesting owner key is fixed off-chain
+% (mustBeSignedBy, see the header); its value arrives from the deployment
+% sidecar (SUB-PARAM-1) — no literal is fabricated in source (CLG-19.3).
+% The guarded leg enforces the applied key.
+
+% The expressible conjunct: the deployed owner's key signs the spending
+% transaction (source line 145). The signer enumeration is the imported,
+% bounded tx_signer/2 walk (CLG-06); vesting_owner/1 then tests the key.
+:- predicate(owner_signed/1).
+:- argument(owner_signed/1, 1, tx_info, in).
+:- determinism(owner_signed/1, semidet).
+
+% Fail-closed carrier of the inexpressible value-preservation conjunct
+% (source lines 134-140): declared, with no defining clauses — see the
+% header posture note (CLG-17 b). semidet is consistent with a relation
+% that yields no solutions.
+:- predicate(unvested_value_preserved/1).
+:- argument(unvested_value_preserved/1, 1, tx_info, in).
+:- determinism(unvested_value_preserved/1, semidet).
+
+owner_signed(TxInfo) :-
+    tx_signer(TxInfo, Owner),
+    vesting_owner(Owner).
+
+% The head exposes the complete outer V3 path used by this validator.
+% The body spells the source's two-conjunct acceptance condition; the
+% second goal has no defining clauses, so no admissible context matches
+% this clause and the validator rejects every transaction (LD-D1;
+% CLG-17 b; net relation stated in the header).
+vesting_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum)
+    )
+) :-
+    owner_signed(TxInfo),
+    unvested_value_preserved(TxInfo).

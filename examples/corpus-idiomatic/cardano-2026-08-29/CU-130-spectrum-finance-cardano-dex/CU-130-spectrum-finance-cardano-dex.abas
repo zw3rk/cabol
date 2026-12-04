@@ -1,0 +1,154 @@
+' unit-id: CU-130-spectrum-finance-cardano-dex
+' corpus-row: CC-0130
+' source-repo: spectrum-finance/cardano-dex-contracts
+' source-commit: c25c8ab7daf52871d29efd00d3dac236cc9d6a36
+' source-path: cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs
+' source-sha256: d938ba79bff5c4fde578b48f73fbaf72f66757b85ead18d7ff69064b28a63391
+' license: CC0-1.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0130-adabasic
+' reviewer: queued
+
+' Spectrum Finance Cardano DEX AMM pool validator
+' (ErgoDex/PContracts/PPool.hs, spending). The pool UTxO's datum is
+' the PoolConfig record (:34-48) -- poolNft, poolX, poolY, poolLq
+' (asset classes), feeNum, stakeAdminPolicy (a list of currency
+' symbols), lqBound -- and the redeemer is action + selfIx
+' (:91-100), with action Deposit=0, Redeem=1, Swap=2, Destroy=3,
+' ChangeStakingPool=4 (:60, :71-75). Pool state is derived from the
+' spent output's VALUE, not the datum (readPoolState, :141-162):
+' reservesX/reservesY are the poolX/poolY quantities and liquidity
+' is maxLqCap (0x7fffffffffffffff, Contracts/Pool.hs:68) minus the
+' poolLq quantity -- the pool holds its LQ negatively. Every action
+' first requires the purpose's spent ref to equal the selfIx-th
+' input's ref (:188-206) and reads state s0 from that input.
+' Destroy (:214-215) allows closing once liquidity is at most
+' burnLqInitial (1000, Contracts/Pool.hs:72). Every other leg runs a
+' shared preamble that forces a successor output holding exactly one
+' pool NFT (findPoolOutput, :165-175, :221; error-traced) and
+' hash-carried output datums on both sides (:238-239); Swap and
+' Deposit/Redeem additionally require the config datum preserved
+' (:235-246), the script address (:258-261) and the value token count
+' (:249-256), with the lqBound <= reservesX * 2 floor for swaps only
+' (:247). ChangeStakingPool's only result conjunct is the mint check
+' (:275) -- migration is its purpose. Swap then requires dlq = 0 and
+' the fee'd constant-product invariant, with feeNum from the config
+' and feeDen = 1000 (PApi.hs:42): for 0 < dx it demands
+' -dy*(rx0*feeDen+dxf) <= ry0*dxf, otherwise
+' -dx*(ry0*feeDen+dyf) <= rx0*dyf, with dxf = dx*feeNum and
+' dyf = dy*feeNum (:263-274). ChangeStakingPool (:275) requires the
+' mint to carry exactly one token under the head of stakeAdminPolicy
+' with the fixed token name "746e" (PConstants.hs:32-39;
+' poolCheckStakeChange, :177-184). Deposit/Redeem (the default arm,
+' :276-279) require dlq*rx0 <= dx*lq0 and dlq*ry0 <= dy*lq0 --
+' reserves moved in proportion to the liquidity supply.
+'
+' Expressible shell, mapped: the source is a three-argument spending
+' validator whose first argument (PoolConfig) occupies the spent
+' UTxO's datum slot, so the SPENDING CONTEXT boundary plus the typed
+' DIM below enforce the purpose and decode the config once -- a
+' non-Spending purpose rejects at the boundary, a missing or
+' malformed config at the DIM. The redeemer's action ladder
+' (:214, :262-279) is the SELECT CASE below; the CASE labels stand
+' for the source's integer constants, since no integer CASE label or
+' redeemer-value comparison exists on this surface (ABA-20). Two
+' shell deviations, disclosed: (1) the redeemer's selfIx field and
+' the pelemAt input selection (:188-206) have no locked-surface (probe ABA-08-ctx-inputs.abas)
+' form -- no redeemer field access beyond variant selection (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, field reads do not)
+' (ABA-12, ABA-20) and no transaction-input access (ABA-08) -- so
+' the SPENDING CONTEXT line binds the actually-spent UTxO instead;
+' (2) the source's action match is total, dispatching any integer
+' outside 0..3 to ChangeStakingPool (:77-89), whereas CASE ELSE here
+' rejects outright; since every leg below fails closed, the net
+' acceptance is unchanged.
+'
+' Every policy leg is inexpressible (ABA-22 rung b): readPoolState
+' needs a value lookup by asset class on the spent output
+' (:153-156); Destroy needs the resulting liquidity against
+' burnLqInitial (:214-215); the continuity checks need an output
+' scan for the NFT (:165-175), output-datum equality (:235-246),
+' script-address equality (:258-261), value token-count equality
+' (:249-256) and the lqBound <= reservesX * 2 floor (:247); Swap
+' needs the fee'd constant-product arithmetic (:263-274);
+' ChangeStakingPool needs mint-value access and head-of-list
+' (:177-184); Deposit/Redeem need the two proportional-share
+' inequalities (:276-279). There is no input, output, value or mint
+' access (ABA-08), no general iteration (ABA-13-foreach.abas), and no datum or value comparison over
+' value maps; value-typed arithmetic and list access are missing, though integer
+' arithmetic and boolean conjunctions spell (ABA-20-let-arith.abas, ABA-20-or-and.abas).
+' every operand comes from the unreadable machinery above. Each arm
+' therefore rejects rather than authorize an unverified pool-state
+' transition.
+'
+' Net relation: this validator accepts nothing. The source accepts a
+' spending execution exactly when the self-identity check, the
+' successor continuity checks and the selected leg's invariant all
+' hold (for ChangeStakingPool, only the forced successor scan and
+' the mint check). Fail-closed rather than manufacture an accept;
+' this validator must not be deployed in the source's place.
+'
+' Schema note: USES PoolConfigDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base), named for the source's PoolConfig, which
+' occupies the spent datum slot of the pool UTxO -- no parameter
+' relocation is needed. Fields mirror the source record (:34-48):
+' PoolNft, PoolX, PoolY, PoolLq, FeeNum, StakeAdminPolicy, LqBound
+' (source poolNft, poolX, poolY, poolLq, feeNum, stakeAdminPolicy,
+' lqBound); the asset-class fields are (currency symbol, token name)
+' pairs and StakeAdminPolicy is a list of currency symbols. None is
+' read here: their only consumers are the fail-closed legs.
+
+CONTRACT FamilySpectrumPool
+TARGET PlutusV3
+USES PoolConfigDatumV1
+
+VALIDATOR Pool
+    SPENDING CONTEXT Ctx
+    ' Decode the spent pool config once; mirrors the source's first
+    ' validator argument (PoolConfig, :186-188), the pool UTxO's
+    ' datum. A missing or malformed config rejects here, in every
+    ' action.
+    DIM PoolConfig AS PoolConfigDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Deposit
+            ' Deposit (int 0): successor continuity plus the
+            ' proportional-share inequalities dlq*rx0 <= dx*lq0 and
+            ' dlq*ry0 <= dy*lq0 (:276-279). Value, output and
+            ' arithmetic access is missing (see above), so the
+            ' deposit cannot be verified.
+            REJECT "deposit cannot be verified"
+        CASE Redeem
+            ' Redeem (int 1): the same successor continuity checks
+            ' and the same proportional-share inequalities
+            ' (:276-279); missing the same machinery, so the
+            ' redemption cannot be verified.
+            REJECT "redeem cannot be verified"
+        CASE Swap
+            ' Swap (int 2): dlq = 0, the lqBound <= reservesX * 2
+            ' floor (:247) and the fee'd constant-product invariant
+            ' with feeDen = 1000 (:263-274); missing the same
+            ' machinery, so the swap cannot be verified.
+            REJECT "swap cannot be verified"
+        CASE Destroy
+            ' Destroy (int 3): close once liquidity (maxLqCap minus
+            ' the pool's negative LQ holding, :153-156) is at most
+            ' burnLqInitial = 1000 (:214-215). The liquidity read is
+            ' a value lookup, so the destruction cannot be verified.
+            REJECT "destroy cannot be verified"
+        CASE ChangeStakingPool
+            ' Change staking pool (int 4): the mint must carry
+            ' exactly one token under head(stakeAdminPolicy) with
+            ' token name "746e" (:177-184, :275). No mint or list
+            ' access, so the stake change cannot be verified.
+            REJECT "change staking pool cannot be verified"
+        CASE ELSE
+            ' The source dispatches any other action integer to
+            ' ChangeStakingPool (:77-89); that leg fails closed
+            ' above, so unknown actions reject here too.
+            REJECT "unsupported redeemer action"
+    END SELECT
+END VALIDATOR
+END CONTRACT

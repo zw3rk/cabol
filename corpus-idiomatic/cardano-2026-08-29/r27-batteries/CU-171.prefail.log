@@ -1,0 +1,36 @@
+battery: /tmp/CU-171.prefail.json
+unit: CU-171-marlowe-example-contract-for-difference  corpus-row: CC-0171
+oracle: {"repo": "marlowe-lang/marlowe-cardano", "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f", "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml", "note": "spend 4-arm CFD (20M/30M margins, oracle windows 1645590825000/1645590885000)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MarloweExampleContractForDifference
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-171.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x36 (post-opt x33, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 16 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-oracle-report-unfunded              expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source oracle Choice needs both margins deposited first (contract-for-differences.yaml:44-64); artifact arm 2 accepts on oracle sig + window gate
+  default exit=0 tail: ({cpu: 10112810 | mem: 47327})
+  o1 exit=0 tail: ({cpu: 54602804 | mem: 218098})
+row accept-settle-unordered                    expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source settlement needs ordered price reports and balance checks (yaml:69-172); artifact arm 3 accepts on oracle sig + window gate
+  default exit=0 tail: ({cpu: 10261143 | mem: 47928})
+  o1 exit=0 tail: ({cpu: 54987186 | mem: 219700})
+row reject-party-deposit-unsigned              expect=reject default=reject o1=reject OK
+  why: both reject an unsigned margin (source: party role-token presentation; artifact: party sig)
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-oracle-report-unfunded mismatch (default=accept o1=accept)
+  - row accept-settle-unordered mismatch (default=accept o1=accept)
+  - FAITHFUL needs >=1 accept and >=1 reject row

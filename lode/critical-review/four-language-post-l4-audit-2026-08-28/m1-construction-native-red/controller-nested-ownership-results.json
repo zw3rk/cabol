@@ -1,0 +1,245 @@
+{
+  "status": "NATIVE_RED_CHARACTERIZED",
+  "compiler_calls": 6,
+  "compiler_exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "three_upcl_pairs_equal": true,
+  "c57_wrong_initializer_occurrences": 3,
+  "cases": [
+    {
+      "case": "original",
+      "exact_uplc_equal": true,
+      "runs": [
+        {
+          "version": "6cd",
+          "segment_indices": [
+            267,
+            269
+          ],
+          "loop_binding": "loop_1_1916",
+          "pairs": [
+            {
+              "expected": [
+                26,
+                11
+              ],
+              "actual": [
+                26,
+                11
+              ],
+              "correct": true,
+              "wrong_other_owner_rejected": true
+            },
+            {
+              "expected": [
+                27,
+                11
+              ],
+              "actual": [
+                27,
+                11
+              ],
+              "correct": true,
+              "wrong_other_owner_rejected": true
+            }
+          ],
+          "uplc_sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+        },
+        {
+          "version": "c57",
+          "segment_indices": [
+            267,
+            269
+          ],
+          "loop_binding": "loop_1_1916",
+          "pairs": [
+            {
+              "expected": [
+                26,
+                11
+              ],
+              "actual": [
+                26,
+                11
+              ],
+              "correct": true,
+              "wrong_other_owner_rejected": true
+            },
+            {
+              "expected": [
+                27,
+                11
+              ],
+              "actual": [
+                27,
+                11
+              ],
+              "correct": true,
+              "wrong_other_owner_rejected": true
+            }
+          ],
+          "uplc_sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+        }
+      ]
+    },
+    {
+      "case": "terminal-loop",
+      "exact_uplc_equal": true,
+      "runs": [
+        {
+          "version": "6cd",
+          "segment_indices": [
+            267,
+            269
+          ],
+          "loop_binding": "loop_1_1916",
+          "pairs": [
+            {
+              "expected": [
+                26,
+                11
+              ],
+              "actual": [
+                26,
+                11
+              ],
+              "correct": true,
+              "wrong_other_owner_rejected": true
+            },
+            {
+              "expected": [
+                27,
+                11
+              ],
+              "actual": [
+                27,
+                11
+              ],
+              "correct": true,
+              "wrong_other_owner_rejected": true
+            }
+          ],
+          "uplc_sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+        },
+        {
+          "version": "c57",
+          "segment_indices": [
+            267,
+            269
+          ],
+          "loop_binding": "loop_1_1916",
+          "pairs": [
+            {
+              "expected": [
+                26,
+                11
+              ],
+              "actual": [
+                30,
+                11
+              ],
+              "correct": false,
+              "wrong_other_owner_rejected": true
+            },
+            {
+              "expected": [
+                27,
+                11
+              ],
+              "actual": [
+                30,
+                11
+              ],
+              "correct": false,
+              "wrong_other_owner_rejected": true
+            }
+          ],
+          "uplc_sha256": "12dc2400edda8af6fed6db70e82b21ced10db2d787e5669d6c460a92aa07317d"
+        }
+      ]
+    },
+    {
+      "case": "nested-if",
+      "exact_uplc_equal": true,
+      "runs": [
+        {
+          "version": "6cd",
+          "segment_indices": [
+            320,
+            322
+          ],
+          "loop_binding": "loop_7_2063",
+          "pairs": [
+            {
+              "expected": [
+                27,
+                11
+              ],
+              "actual": [
+                27,
+                11
+              ],
+              "correct": true,
+              "wrong_other_owner_rejected": true
+            },
+            {
+              "expected": [
+                28,
+                11
+              ],
+              "actual": [
+                28,
+                11
+              ],
+              "correct": true,
+              "wrong_other_owner_rejected": true
+            }
+          ],
+          "uplc_sha256": "8b3220b805825b141287028833d26a0c563c7d7e8faf3bf1e3630aa5025d8836"
+        },
+        {
+          "version": "c57",
+          "segment_indices": [
+            320,
+            322
+          ],
+          "loop_binding": "loop_7_2063",
+          "pairs": [
+            {
+              "expected": [
+                27,
+                11
+              ],
+              "actual": [
+                28,
+                11
+              ],
+              "correct": false,
+              "wrong_other_owner_rejected": false
+            },
+            {
+              "expected": [
+                28,
+                11
+              ],
+              "actual": [
+                28,
+                11
+              ],
+              "correct": true,
+              "wrong_other_owner_rejected": true
+            }
+          ],
+          "uplc_sha256": "8b3220b805825b141287028833d26a0c563c7d7e8faf3bf1e3630aa5025d8836"
+        }
+      ]
+    }
+  ],
+  "scope": "O1 compact only; actual unique loop lambda and ordered initializer operands, not all equal-valued constants. No source edit or build."
+}

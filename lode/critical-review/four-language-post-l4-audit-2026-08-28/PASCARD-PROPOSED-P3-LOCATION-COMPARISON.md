@@ -1,0 +1,5 @@
+Proposed only; NOT applied. Source tree remains clean at d36bdcfaa.
+
+The existing p3 reordered-source comparison fails only at raw UPLC AST equality. Exact independently reviewable investigation is in fc01-reordered-probe-result.json and fc01-reordered-evidence/. Nominal/reordered erased terms, version, pretty bytes, compact bytes, fingerprint, structural report, residual mode and optimization are equal. Actual source coordinates/maps differ. A payment40-to41 mutation changes the erased term, both serializations and fingerprint, and changes the original success to rejection. Bad-signer/early/underpayment controls reject all three.
+
+The proposed patch compares complete UPLC programs after removing only TLocated wrappers, preserves every exact byte/fingerprint/structural/residual assertion, preserves separate map validity checks, and adds the semantic payment mutation as a permanent negative guard with a paired original/reordered success control. The identical-source artifact_equal helper remains untouched. No production source or golden changes.

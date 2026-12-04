@@ -1,0 +1,64 @@
+(**
+   unit-id: CU-153-plutus-apps-use-case-uniswap
+   corpus-row: CC-0153
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
+   source-sha256: 4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2
+   license: Apache-2.0
+   purpose: spending/minting
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-28
+   lane: w4-cu-153-pascard
+   reviewer: queued
+
+ CU-153 plutus-apps Uniswap AMM (Plutus.Contracts.Uniswap.OnChain) under
+    the locked PasCard surface, shell 2 of style-guide PAS-17 (params before
+    purpose, no era clause; the CU-110/CU-150 shape). The source file defines
+    two on-chain entries: the spending validator mkUniswapValidator
+    (OnChain.hs:290-303) - the state-machine policy carrier, dispatching the
+    datum UniswapDatum x redeemer UniswapAction to six policy legs
+    (validateCreate :98-136, validateSwap :45-84, validateCloseFactory
+    :138-172, validateClosePool :174-185, validateRemove :187-231,
+    validateAdd :233-280) - and a second entry, the pool-state-token minting
+    policy validateLiquidityMinting (:305-318). This single-(**
+   RECORDED GAP (lane 88 r27 batch E2): all five arms are bare accepts over a truncated ABI (five constr arms vs the six source (datum, action) pairs plus the catch-all False, OnChain.hs:297-303): they admit invalid swaps, pool-draining removes and factory-less closes that the source validateSwap/validateCreate/validateCloseFactory/validateClosePool/validateRemove/validateAdd legs reject (:42-263), and the pool-state-token minting policy validateLiquidityMinting (:305+) is unrendered. The honest guards spell the per-arm constant-product/liquidity math plus continuing-datum checks, which have no surface form (no Value math, no output scan, no input-count gate).
+   Value-proven fail-open on every arm on source-shaped scenarios at default and -O1
+   (r27 battery CU-153.prefail vs the current compiling form, runner reports
+   CLAIM-NOT-VERIFIED). The guard cannot be restored on the locked surface, so the
+   unit refuses instead of shipping it: the honest guard below spells the source
+   check, but the operand is inexpressible on the locked surface, so `pascard check`
+   and `pascard compile` (default and -O1) refuse with the located unknown-predicate
+   diagnostic and no artifact is written. `pascard parse` still exits 0.
+   Battery refs: r27 battery CU-153.prefail (gap proof, CLAIM-NOT-VERIFIED) and
+   CU-153.json (refusal, CLAIM-VERIFIED).
+*)
+program PlutusAppsUseCaseUniswap;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(CreateInitialisesPoolWithFactoryDatum(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(SwapPreservesConstantProduct(ctx.TxInfo));
+      accept;
+    constr 2:
+      require(CloseFactoryReturnsAllLiquidity(ctx.TxInfo));
+      accept;
+    constr 3:
+      require(ClosePoolBurnsLiquidityTokens(ctx.TxInfo));
+      accept;
+    constr 4:
+      require(RemoveOrAddUpdatesLiquidityExactly(ctx.TxInfo));
+      accept;
+  end;
+end.

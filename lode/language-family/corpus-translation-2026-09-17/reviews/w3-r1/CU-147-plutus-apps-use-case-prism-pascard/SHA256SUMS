@@ -1,0 +1,11 @@
+8ef6083ece86dba29352e459fd0abdb203d0867e401dd1a9155570cf2ffc8770  examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard
+818cbf3bd57566f211005ca41eb64e040e876ec4386672bf1eb23b61d4a67244  examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/SOURCE.md
+4a9d8d169410d4adb415e6511d0e0c0e0c5294f07e4c5b70c2e5b8fe3d94b062  examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/LIMITATIONS.md
+e469ffe3dbde4eb35c552e502bb57c42aef0e3d4166b35908c6e27e491d73512  examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/VERIFICATION.md
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+3a57f3ec6af0e9a7b5d425531f404810ef726ebce4452fe01b685702bc0333a5  lode/language-family/corpus-translation-2026-09-17/waves/W3-selection.md
+56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs
+fc3ae13dbdf601a4859a2ad785ebbd356ffb58b538a9d599ec0ddac4093b9f17  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs
+11949c454085d91dac687dd2cd127ed471400469db9b22c3ccebfb6a4317ec7d  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-contract/src/Plutus/Contract/StateMachine/ThreadToken.hs
+1b640aaf1e8f689f2066e7cf84390ba7a4eafb6cf0336beb1c30157154876cb1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Prism/Credential.hs

@@ -1,0 +1,136 @@
+% unit-id: CU-016-cardano-foundation-template-editable-nft
+% corpus-row: CC-0016
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: editable-nft/fullstack/scalus/EditableNftValidator.scala
+% source-sha256: bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0016-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% CIP-68 style editable NFT (Cardano Foundation Scalus template,
+% EditableNftValidator.scala): one DataParameterizedValidator (source line
+% 49) serves two script purposes. The minting endpoint (source lines
+% 51-112) creates the paired tokens - under Mint(seedIndex, refNftOutIndex)
+% the input at seedIndex must be exactly the parameterized seed UTxO (the
+% one-shot guarantee, failing closed on a wrong index, source line 67), the
+% indexed reference output must carry an inline ReferenceNftDatum at a
+% script address whose credential hash equals the policy id and hold
+% exactly one reference NFT (source lines 70-88), and the mint must carry
+% exactly one reference NFT and one user NFT under the token names derived
+% from the datum token id (source lines 91-100); under Burn no token amount
+% under the policy may be positive (source lines 101-110), the side-door
+% guard against minting fresh pairs under the Burn redeemer - while the
+% both-tokens-burned check itself lives in the spend validator, which runs
+% because the reference NFT is spent from the script (source comment, lines
+% 101-106). The spending endpoint (source lines 114-173) enforces
+% edit-until-sealed on the reference NFT: editing and sealing can only be
+% done by the owner, and ownership is proven by presenting the paired user
+% NFT, never by a signature (source doc, lines 39-47).
+%
+% Purpose coverage (CU-037/CU-084/CU-201 disposition): export_validator/1
+% selects one entry and the locked head schema attests only spending_script
+% (fixture family_vesting_claim.clog:14), so this translation states the
+% spending endpoint. The minting endpoint has no attested purpose
+% constructor (a would-be minting_script/1 is unattested in every canonical
+% .clog), and no clause accepts any minting-purpose context - fail-closed
+% where the source conditionally accepts (CLG-17(b)); its obligations are
+% kept as contract in this header, not as code.
+%
+% The spending endpoint requires and decodes the spent datum before
+% redeemer dispatch (d.getOrFail + to[ReferenceNftDatum], source line 125);
+% the ReferenceNftDatum fields (tokenId, data, isSealed, source lines
+% 13-18) ride in reference_nft_datum_v1 in source field order.
+% SpendRedeemer is payload-bearing (Spend(userNftInputIndex,
+% refNftOutputIndex) = Constr 0, Burn(userNftInputIndex) = Constr 1, source
+% declaration order, lines 34-37); its payloads feed only indexed
+% input/output lookups that have no locked relation, so no head pattern
+% binds them (CU-019 redeemer-payload precedent, CLG-15), and the legs are
+% discriminated only by the tag facts below, in the FC05/FC06 idiom's
+% shape (CLG-08, CLG-09) - which no clause here consumes.
+%
+% Every obligation of both SpendRedeemer legs is inexpressible on the
+% locked surface (CLG-15): the Spend leg needs the indexed user input to
+% hold exactly one user token (tx.inputs.at + value quantityOf, source
+% lines 137-141, MustPresentUserToken), the indexed continuation output to
+% return exactly one reference NFT to the script address (source lines
+% 143-148, MustReturnRefNft) with an inline datum (source lines 150-152,
+% ContinuationMustHaveInlineDatum) wholly unchanged when the spent datum is
+% sealed (source lines 154-157, SealedNftImmutable) or keeping the token id
+% otherwise (source lines 158-160, TokenIdImmutable); the Burn leg needs
+% the tx mint field at exactly minus one of both token names (source lines
+% 162-169, MustBurnRefNft/MustBurnUserNft). The tx inputs, outputs,
+% output-datum and mint fields have no attested relations (the CU-201 and
+% CU-084 recorded sweeps), and the token names prepend the CIP-67/68 labels
+% 000643b0 (reference) and 000de140 (user) to the datum token id (source
+% lines 176-180) - byte-string concatenation has no locked operation.
+% Accepting either bare tag would authorize unverified state transitions
+% (an edit that changes a sealed NFT's data, or a reference NFT released
+% without the burn), so both legs fail closed (CLG-17(b); the CU-017
+% RecipientDeposit / CU-037 SPEND posture): the entry is exported and
+% carries NO clause, so it has no solution for any context (LD-D1: no
+% solution rejects; semidet holds trivially; the CU-033 clauseless
+% reject-all form). Net acceptance relation (CLG-17): strictly stronger
+% than the source - this artifact accepts nothing; it accepts nothing the
+% source accepts and nothing it rejects, and every context the source
+% conditionally accepts (a one-shot mint, an owner edit before sealing, a
+% paired burn) is rejected here.
+%
+% Validator parameter: the validator pair is parameterized by a seed
+% TxOutRef applied as Data (DataParameterizedValidator, source line 49).
+% The spend endpoint's param copy is never read (source lines 118-124) and
+% the parameter's only consumer is the Mint branch's seed binding (source
+% line 67), inside the inexpressible minting half, so it has no cardalog
+% call site here, is not relocated into the datum (that would reshape
+% ReferenceNftDatum and change the policy), and no deployment fact is
+% fabricated for it (CLG-19.3; the CU-037/CU-019 precedent; the unit's
+% karda artifact records the same disposition).
+%
+% Skeleton notes (CLG-02): no traversal_bound/2 is declared - the source
+% states no signature, deadline, or time fence, tx_signer/2 is never
+% called, and an unused bound is a located error (LD-D2, CLG-13). The fail
+% messages (source lines 183-197) are diagnostics with no representation on
+% this surface; rejection is message-less ordinary failure - a presentation
+% deviation only, not a policy one. The source states no validity-interval
+% constraint; none is added. Datum schema modules are not yet resolvable
+% products at the campaign base commit and the locked forms themselves fail
+% today's check route - accepted-pending-route (A6, CLG-15; HARNESS.md
+% baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
+
+:- module(cu016_cardano_foundation_template_editable_nft, [editable_nft_spend/1]).
+:- use_module(cardano_plutus_v3).
+% reference_nft_datum_v1 carries the source ReferenceNftDatum (tokenId,
+% data, isSealed) in source field order; the spending endpoint decodes it
+% before redeemer dispatch (source line 125), but the fail-closed posture
+% below gives the entry no clause, so no head pattern binds it here.
+% SHARD-2 REWRITE: phantom reference_nft_datum_v1 import dropped (no schema product; no clause references it).
+
+:- plutus(v3).
+:- export_validator(editable_nft_spend/1).
+
+% SpendRedeemer tags in source declaration order (source lines 34-37):
+% Spend = Constr 0, Burn = Constr 1. Tag predicates are tests over a tag
+% integer: in and semidet (LD-D3). The facts are kept as this unit's
+% redeemer-contract record; no clause selects either leg, so no
+% selected_*/1 relation is declared (the CU-017 deposit_tag precedent).
+:- predicate(spend_tag/1).
+:- argument(spend_tag/1, 1, integer, in).
+:- determinism(spend_tag/1, semidet).
+:- predicate(burn_tag/1).
+:- argument(burn_tag/1, 1, integer, in).
+:- determinism(burn_tag/1, semidet).
+
+spend_tag(0).
+burn_tag(1).
+
+% No clause is given for editable_nft_spend/1: both SpendRedeemer legs are
+% fail-closed (see header) - every one of their obligations needs the
+% unexposed tx inputs, outputs, output-datum or mint fields, or byte-string
+% concatenation - so the entry must have no solution for any context
+% (LD-D1: no solution rejects). A clause here would be a policy change:
+% even a datum-decode head alone (just(reference_nft_datum(...))) would
+% accept the unverified edits and unburned releases the source's
+% user-NFT ownership proof forbids.

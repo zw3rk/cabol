@@ -1,0 +1,16 @@
+{
+ "unit": "CU-050-projected-nft-whirlpool",
+ "corpus_row": "CC-0050",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.karda",
+ "oracle": {
+  "repo": "PaimaStudios/projected-nft-whirlpool",
+  "commit": "53f8840c25350cbe7509e02e935e801d31ff762e",
+  "path": "cardano/validators/hololocker.ak",
+  "note": "spend Locked->Unlocking state machine (hololocker.ak:85-198); the Unlocking branch needs the owner proof plus for_how_long <= the validity lower bound (hololocker.ak:189-196); owner/status variant tags per CU-050 cabol :32-35; converted form refuses instead of shipping the reject-all locker"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function `HoloLockerUnlockingChecks."
+}

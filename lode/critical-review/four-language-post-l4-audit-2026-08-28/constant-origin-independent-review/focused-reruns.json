@@ -1,0 +1,30 @@
+[
+  {
+    "argv": [
+      "timeout",
+      "--kill-after=15s",
+      "120s",
+      "../../_build/default/test/backend/test_constant_provenance.exe",
+      "-runner",
+      "sequential"
+    ],
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/test/backend",
+    "exit": 0,
+    "stdout": "..........\nRan: 10 tests in: 0.16 seconds.\nOK\n",
+    "stderr": "CPS optimizations: 6 substitutions\nCPS optimizations: 6 substitutions\nCPS optimizations: 6 substitutions\nCPS optimizations: 6 substitutions\nCPS optimizations: 11 substitutions\nCPS optimizations: 11 substitutions\nCPS optimizations: 11 substitutions\nCPS optimizations: 11 substitutions\nCPS optimizations: 16 substitutions\nCPS optimizations: 16 substitutions\nCPS optimizations: 45 substitutions\nCPS optimizations: 45 substitutions\nCPS optimizations: 45 substitutions\nCPS optimizations: 45 substitutions\nCPS optimizations: 10 substitutions\nCPS optimizations: 10 substitutions\nCPS optimizations: 7 substitutions\nCPS optimizations: 7 substitutions\n"
+  },
+  {
+    "argv": [
+      "timeout",
+      "--kill-after=15s",
+      "120s",
+      "../../_build/default/test/backend/test_uplc_provenance.exe",
+      "-runner",
+      "sequential"
+    ],
+    "cwd": "/Users/angerman/Projects/zw3rk/cabol-constant-origin-repair-20260908/test/backend",
+    "exit": 0,
+    "stdout": "..........\nRan: 10 tests in: 0.01 seconds.\nOK\n",
+    "stderr": ""
+  }
+]

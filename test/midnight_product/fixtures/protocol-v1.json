@@ -1,0 +1,438 @@
+{
+  "format": "cabol-midnight-product-interface-freeze",
+  "version": 1,
+  "authorization": "User directed full implementation of MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md; readiness split and canonical names accepted for implementation; proof-success criteria remain unchanged.",
+  "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+  "backend": {
+    "canonical": "direct-zkir",
+    "legacySelectors": [
+      "official-direct-zkir"
+    ],
+    "serializerFlag": "--midnight-serializer-pin",
+    "legacySerializerFlags": [
+      "--midnight-official-serializer-pin"
+    ]
+  },
+  "circuits": {
+    "classes": [
+      "provable",
+      "pure",
+      "witness-runtime",
+      "unsupported"
+    ],
+    "proofAssetsRequired": [
+      "provable"
+    ],
+    "chainCallsAllowed": [
+      "provable"
+    ],
+    "runtimeKinds": [
+      "uint",
+      "bytes",
+      "boolean",
+      "field"
+    ],
+    "unitReturnAllowed": true,
+    "compositeValuesAllowed": false
+  },
+  "typedValues": {
+    "uint": {
+      "kind": "uint",
+      "decimal": "18446744073709551615"
+    },
+    "field": {
+      "kind": "field",
+      "decimal": "42"
+    },
+    "bytes": {
+      "kind": "bytes",
+      "hex": "00ff"
+    },
+    "boolean": {
+      "kind": "boolean",
+      "value": true
+    },
+    "bytesCli": {
+      "text": "UTF-8 with zero padding only for PIC X max byte policy",
+      "hex": "hex: prefix or typed JSON; exact length for OCTET-VECTOR",
+      "truncate": false
+    }
+  },
+  "bridge": {
+    "format": "cabol-midnight-product-request",
+    "version": 1,
+    "transport": "one JSON request stdin, one JSON result stdout; sanitized progress stderr",
+    "required": [
+      "format",
+      "version",
+      "operation",
+      "stateDirectory",
+      "deadlineEpochMs"
+    ],
+    "operations": [
+      "deploy",
+      "call",
+      "read",
+      "describe",
+      "prove",
+      "transaction-status",
+      "transaction-resume"
+    ],
+    "optional": [
+      "profilePath",
+      "network",
+      "validatedBundle",
+      "address",
+      "entrypoint",
+      "arguments",
+      "argumentsFile",
+      "scenariosFile",
+      "witnessConfigPath",
+      "operationId"
+    ],
+    "success": {
+      "format": "cabol-midnight-product-result",
+      "version": 1,
+      "ok": true,
+      "operation": "read",
+      "result": {}
+    },
+    "error": {
+      "format": "cabol-midnight-product-result",
+      "version": 1,
+      "ok": false,
+      "error": {
+        "code": "MIDNIGHT-PRODUCT-INPUT",
+        "message": "Invalid input",
+        "exitCode": 2
+      }
+    },
+    "reconciliationResultRules": [
+      "transaction-status and transaction-resume preserve all documented result exitCode values 0 through 7; process exit must match and operationId must equal the requested operation",
+      "optional localOutcome contains only sanitized local failure provenance; it is not a chain receipt"
+    ]
+  },
+  "errors": {
+    "internal": 1,
+    "input": 2,
+    "package": 3,
+    "environment": 4,
+    "contract-reject": 5,
+    "chain-failure": 6,
+    "pending": 7,
+    "codesPrefix": "MIDNIGHT-PRODUCT-"
+  },
+  "profile": {
+    "format": "cabol-midnight-profile",
+    "version": 1,
+    "name": "preprod",
+    "networkId": "preprod",
+    "irMinor": 0,
+    "zkir": {
+      "path": null,
+      "version": "2.1.0",
+      "sha256": null
+    },
+    "serializer": {
+      "kind": "cabol-ocaml",
+      "format": "ir-source-v2",
+      "major": 2,
+      "minor": 0
+    },
+    "runtime": {
+      "nodeMajor": 24,
+      "compactRuntime": "0.16.0",
+      "compactJs": "2.5.0",
+      "midnightJs": "4.0.4",
+      "walletFacade": "3.0.0",
+      "proofServer": "8.0.3"
+    },
+    "endpoints": {
+      "rpc": "https://rpc.preprod.midnight.network",
+      "indexer": "https://indexer.preprod.midnight.network/api/v4/graphql",
+      "indexerWS": "wss://indexer.preprod.midnight.network/api/v4/graphql/ws",
+      "proofServer": "http://127.0.0.1:6300"
+    },
+    "wallet": {
+      "seedFile": null,
+      "passwordFile": null
+    },
+    "credentials": {},
+    "timeouts": {
+      "toolSeconds": 600,
+      "walletSyncSeconds": 1200,
+      "transactionSeconds": 1800
+    }
+  },
+  "profileRules": [
+    "CLI explicit profile before active profile before new canonical environment fallback before legacy fallback",
+    "explicit invalid profile is fatal",
+    "null tool/seed/password paths in fixtures are unresolved references, never accepted ready configuration",
+    "development override tools need validated identity/version; installed profile pins immutable tool path and digest",
+    "mainnet profile must be independently tested; no automatic preprod compatibility assumption",
+    "SDK closure must force coherent single runtime module instance despite upstream nested package versions"
+  ],
+  "sdkNetworkIds": {
+    "devnet": "undeployed",
+    "preprod": "preprod"
+  },
+  "sdkNetworkPolicy": "These supported profile labels remain the registry and receipt networkId. SDK wallet, transaction, and isolated ledger construction use the mapped ledger network ID. Unsupported networks fail closed.",
+  "manifest": {
+    "format": "cabol-midnight-product-manifest",
+    "version": 1,
+    "filename": "manifest.json",
+    "required": [
+      "format",
+      "version",
+      "target",
+      "contract",
+      "backendMode",
+      "compiler",
+      "executor",
+      "profile",
+      "sourceDigestSha256",
+      "circuits",
+      "files"
+    ],
+    "filesRecord": [
+      "path",
+      "sha256",
+      "size"
+    ],
+    "circuitRecord": [
+      "sourceName",
+      "compactName",
+      "class",
+      "requiredAssets"
+    ],
+    "identity": "SHA256 of exact deterministic manifest.json bytes; no package digest field inside manifest; no mutable runtime evidence included",
+    "semanticFiles": [
+      "contract/index.js",
+      "contract.midnight-abi.json",
+      "contract.midnight-exec.json",
+      "compiler/contract-info.json",
+      "zkir/<provable>.bzkir",
+      "keys/<provable>.prover",
+      "keys/<provable>.verifier"
+    ],
+    "evidence": "separate stateDirectory/evidence record bound to package digest; private scenario binding encrypted, public record opaque reference"
+  },
+  "validatedBundle": {
+    "format": "cabol-midnight-validated-bundle",
+    "version": 1,
+    "required": [
+      "format",
+      "version",
+      "root",
+      "packageDigest",
+      "manifest",
+      "files",
+      "circuits"
+    ],
+    "filesRecord": [
+      "path",
+      "sha256",
+      "size"
+    ],
+    "authority": "OCaml Direct_package_check validates schemas, ABI/exec/type/circuit consistency, required assets and regenerated executor bytes WITHOUT importing JS; Node rechecks bound bytes before use, no second acceptance policy"
+  },
+  "registry": {
+    "format": "cabol-midnight-deployment",
+    "version": 1,
+    "key": [
+      "networkId",
+      "contractAddress"
+    ],
+    "required": [
+      "networkId",
+      "contractAddress",
+      "packageDigest",
+      "bundleRoot",
+      "operationId",
+      "privateStateId",
+      "accountId",
+      "receipt"
+    ],
+    "optional": {
+      "bindingKind": "attached"
+    },
+    "attachmentPolicy": "An attached record binds a checked package to deployed verifier keys. It has no fabricated deployment receipt. Durable encrypted bootstrap state remains separate from committed application state until a complete-success write.",
+    "privateFieldsForbidden": [
+      "seed",
+      "secretKey",
+      "password",
+      "maintenanceKey",
+      "token"
+    ]
+  },
+  "witness": {
+    "format": "cabol-midnight-witness-config",
+    "version": 1,
+    "callbacks": {
+      "get_local_witness": {
+        "kind": "state-field",
+        "path": [
+          "secretKey"
+        ],
+        "type": {
+          "kind": "bytes",
+          "length": 32
+        },
+        "initialize": {
+          "kind": "random-bytes",
+          "length": 32
+        }
+      }
+    },
+    "rules": [
+      "mapping keyed by exact ABI compactName",
+      "declarative state-field only for zero-arg callbacks",
+      "computed callbacks from explicitly configured local versioned module",
+      "callback synchronous tuple [nextPrivateState,result]",
+      "validate result before applying private state; errors redact values",
+      "initialization is explicit runtime configuration; compiler never invents replay secrets"
+    ]
+  },
+  "journal": {
+    "format": "cabol-midnight-operation",
+    "version": 1,
+    "phases": [
+      "prepared",
+      "signed",
+      "submitting",
+      "pending",
+      "confirmed-success",
+      "confirmed-failure",
+      "unknown",
+      "reconciled"
+    ],
+    "required": [
+      "operationId",
+      "kind",
+      "networkId",
+      "packageDigest",
+      "accountId",
+      "privateStateId",
+      "phase",
+      "expectedStateRevision",
+      "privateRecoveryRef",
+      "reservationIds",
+      "createdAt"
+    ],
+    "optional": [
+      "contractAddress",
+      "txId",
+      "serializedTransactionRef",
+      "receipt",
+      "committedRevision",
+      "localOutcome"
+    ],
+    "localOutcome": {
+      "error": { "kind": "error", "code": "MIDNIGHT-PRODUCT-ENVIRONMENT" },
+      "cancelled": { "kind": "cancelled" }
+    },
+    "rules": [
+      "encrypted maintenance key and prospective private state persisted before send",
+      "durable reservations for wallet/account + contract/private state across restarts",
+      "pending/unknown blocks dependent mutation but public reads allowed",
+      "resume only observes/reconciles existing tx, never blindly resubmits",
+      "revision CAS and operation commit marker prevent stale/double state application",
+      "partial chain success retains reservations until reconciliation",
+      "public journal and receipt contain references, not secrets",
+      "an unsent prepared or signed operation may reconcile directly with optional localOutcome; it has no fabricated chain receipt and releases its reservations",
+      "localOutcome error preserves a known sanitized MIDNIGHT-PRODUCT code except CHAIN; cancellation returns environment exit 4",
+      "chain-failure exit 6 requires an observed failure receipt whose txId matches the operation; an older ambiguous reconciled failure without this provenance returns environment exit 4"
+    ]
+  },
+  "runtimeModules": {
+    "abi.mjs": [
+      "loadAbi",
+      "resolveEntry",
+      "describeAbi"
+    ],
+    "values.mjs": [
+      "parseArguments",
+      "toRuntimeValue",
+      "encodeValue",
+      "decodeValue"
+    ],
+    "config.mjs": [
+      "loadProfile",
+      "redactError"
+    ],
+    "wallet.mjs": [
+      "createWalletContext"
+    ],
+    "witnesses.mjs": [
+      "prepareWitnesses"
+    ],
+    "private-state.mjs": [
+      "createPrivateStore"
+    ],
+    "registry.mjs": [
+      "resolveDeployment",
+      "registerDeployment",
+      "cacheBundle"
+    ],
+    "journal.mjs": [
+      "createOperation",
+      "loadOperation",
+      "updateOperation",
+      "reserveOperation",
+      "releaseOperation"
+    ],
+    "transactions.mjs": [
+      "runTransaction"
+    ],
+    "note": "exports accept named object options; workers must document concrete signatures early and agree with consuming lane, without changing wire schemas"
+  },
+  "negativeExamples": [
+    {
+      "case": "unsafe integer number",
+      "value": {
+        "kind": "uint",
+        "decimal": 18446744073709551615
+      }
+    },
+    {
+      "case": "unknown bridge version",
+      "value": {
+        "format": "cabol-midnight-product-request",
+        "version": 2
+      }
+    },
+    {
+      "case": "composite unsupported",
+      "value": {
+        "kind": "vector",
+        "elements": []
+      }
+    }
+  ],
+  "proofScenarios": {
+    "format": "cabol-midnight-proof-scenarios",
+    "version": 1,
+    "scenarios": [
+      {
+        "privateState": {},
+        "calls": [
+          {
+            "entrypoint": "POST-MESSAGE",
+            "arguments": [
+              {
+                "kind": "bytes",
+                "hex": "00"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "rules": [
+      "Nonempty scenarios and calls; each scenario starts with checked contract constructor and executes calls sequentially in isolated memory",
+      "Private state recursively uses typed scalars, objects and arrays; input values and proof bytes stay encrypted in a separate evidence namespace",
+      "All calls must prove and pass ledger wellFormed with contract proof verification enabled; dry proof disables balancing and signature checks only",
+      "Public attestation contains packageDigest, circuit names/count and opaque UUID evidenceRef; no application private state commit and no guessed-input digests"
+    ]
+  }
+}

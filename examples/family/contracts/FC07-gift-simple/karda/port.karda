@@ -1,0 +1,15 @@
+/ FC07 simple gift — locked Karda module form (FAM-1 forward surface).
+/ Policy: the gift datum's beneficiary must have signed. The gift datum
+/ is a one-field record (GiftDatumV1); no deadline applies.
+/ Pure business logic receives checked TxInfo and GiftDatum values.
+imports:`PlutusV3`GiftDatumV1;
+giftLogic:{[tx;datum]
+  require["gift failed";(datum`beneficiary) in tx`signatories];
+  1b
+ };
+compiledValidator:PlutusV3.spendingValidator[
+  GiftDatumV1.GiftDatum;
+  giftLogic
+ ];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

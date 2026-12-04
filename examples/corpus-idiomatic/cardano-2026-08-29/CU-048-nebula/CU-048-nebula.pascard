@@ -1,0 +1,146 @@
+(**
+   unit-id: CU-048-nebula
+   corpus-row: CC-0048
+   source-repo: spacebudz/nebula
+   source-commit: 4226eae252f35288e2f082ebff72e1573f72f7e1
+   source-path: contract/src/nebula/validators/nebula.ak
+   source-sha256: 090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0048-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Nebula NFT marketplace bid/listing spend validator (SpaceBudz, Aiken;
+   policy spans validators/nebula.ak plus lib/nebula/{types,utils,validation,
+   constants}.ak) under the locked PasCard surface, spending purpose, shell 2
+   of style-guide PAS-17 (params before purpose, no era clause; CU-105/CU-112
+   shape) with the FC05 case dispatch and the CU-005/CU-047 marketplace
+   precedent. Source policy: a three-way TradeAction dispatch Sell/Buy/Cancel
+   over a two-variant TradeDatum (Listing | Bid). Sell (accept a bid) expects
+   the Bid datum, takes the accepted lovelace from the spent output's own
+   value, and demands the royalty fee trail (paid_fee: a reference input
+   holding exactly one royalty token, its datum decoded to RoyaltyInfo, then
+   per-recipient fees of accepted_lovelace * 10 / fee clamped to min/max and
+   each recipient paid via a unique output carrying the inline payment
+   datum), the optional protocol payment, and the bidder's requested value
+   (paid_buyer: exact value-without-lovelace equality, or a same-policy asset
+   under CIP-68 label/type/trait constraints checked against a metadata
+   reference input). Buy (accept a listing) expects the Listing datum, runs
+   the same fee trail over the requested_lovelace, keeps the remaining
+   lovelace, demands the private-listing owner's signature when
+   private_listing is set, the optional protocol payment, and pays the
+   listing owner at least the remaining lovelace (paid_seller). Cancel
+   demands the signature of the datum owner, where tx_signed_by_address
+   accepts either a key-hash owner via extra signatories or a script owner
+   via an input from the same script (nebula.ak:20-55; types.ak:16-25,57-84;
+   utils.ak:14-66,91-107; validation.ak:18-55,76-102,168-258,332-341;
+   constants.ak:1-25).
+
+   Expressed subset: Buy keeps the seller-payment leg as
+   ValuePaidToAtLeast(Datum.owner, Datum.requested_lovelace) - the source's
+   >= kept (PAS-12, no exact-equality tightening) with the amount substituted
+   remaining_lovelace (accepted minus fees) -> requested_lovelace, strictly
+   stronger on that leg because the fee subtraction is uncomputable here (no
+   arithmetic, PAS-15(11)); Cancel keeps the owner-signature leg as
+   SignedBy(Datum.owner), matching the source's VerificationKeyCredential arm
+   (list.has checks keyhash over extra_signatories, utils.ak:46). Sell keeps
+   no policy leg and
+   accepts - every Sell condition sits below the surface (the own-input value
+   read, the royalty fee trail, the protocol-output scan, the buyer value
+   checks), so it is recorded fail-open exactly like CU-047's Buy - adding
+   any require would change, not translate, the policy. The dropped Buy
+   conjuncts are the fee trail (reference-input scan, dict/Option decode,
+   recipient-list recursion, the * 10 / fee formula with min/max clamping,
+   per-recipient output scans - PAS-15(6)/(8)/(9)/(11)), the private_listing
+   check (an Option<Address> datum field with no form, PAS-15(8), whose
+   script-owner arm is an input scan and whose arms cannot be split without
+   if/else, PAS-15(5)/(6)), and paid_protocol (an Option<PublicKeyHash>
+   validator parameter over an output scan, PAS-15(6)/(8)). The
+   payment-datum tagging is dropped on every paid leg: the source pays only
+   outputs that carry the inline PaymentDatum { output_reference of the
+   spent input } and are the unique such output for the address. The own
+   input payment_datum output_reference (nebula.ak:16-18, utils.ak:91-107);
+   ValuePaidToAtLeast checks address and amount only.
+
+   Datum ABI: the two-variant TradeDatum flattens to one record (variant
+   payloads are PAS-15(3)); it keeps owner (field 0 in both source variants)
+   and requested_lovelace (Listing field 1) in source field order, and drops
+   private_listing and requested_option. owner is the source Address spelled
+   as the surface's PaymentKeyHash (no Address field type, PAS-15(10);
+   CU-105/CU-007 recorded nominal coarsening): full-address equality becomes
+   payment-credential matching through the predicates. Against the
+   byte-exact source wire schema (Address structs at field 0) no datum
+   decodes, so the acceptance relation is stated on the artifact's
+   re-spelled ABI; on that ABI the Buy branch's requested_lovelace read at
+   field 1 echoes the source's expect Listing - a source-shaped Bid datum
+   (a Constr payload at field 1) fails the decode.
+
+   Redeemer ABI preserved in source constructor order Sell/Buy/Cancel =
+   Constr 0/1/2 (types.ak:76-80, PAS-18); the source enum is payload-free
+   and stays so. Validator parameters protocol_key: Option<PublicKeyHash>
+   and royalty_token: RoyaltyToken have no form on this surface (no
+   generics/params, PAS-21(3)); their only policy uses live inside dropped
+   legs, so they are recorded here, not relocated or instantiated - no key
+   hash or policy-id literal is fabricated (CU-047 precedent). The
+   CIP-0067/0068 constants the dropped buyer checks would use are recorded,
+   not instantiated: label_length 4, label_100 000643b0, label_500 001f4d70,
+   label_600 00258a50, type_key 74797065, traits_key 747261697473
+   (constants.ak:1-25). Net acceptance relation vs the source, on the
+   artifact's re-spelled ABI: Sell strictly weaker (accepts unconditionally);
+   Buy neither weaker nor stronger (strictly stronger on the seller amount,
+   strictly weaker on every dropped conjunct); Cancel matches the source's
+   key-credential arm (signed_with_input), and is strictly stronger over the source's full owner
+   domain, which additionally admits script owners through the
+   same-script-input mechanism (utils.ak:51-66) that a key-hash-typed owner
+   field cannot represent. The source states no validity-interval or mint
+   constraint and none is added. The Aiken test blocks in utils.ak and
+   validation.ak, the fixture module, and the sibling oneshot.ak validator
+   (outside this unit's pinned source-path) are off-surface or out of scope
+   (no host-language code).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): Sell accepts unconditionally and Buy drops the fee-trail/private-listing/protocol conjuncts (fail-open on guarded paths). The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(NebulaTradeSettlementComplete) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic naming 'NebulaTradeSettlementComplete' (measured line:col recorded
+   in CU-048.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-048.json (refusal) + CU-048.prefail.json (conversion evidence).
+*)
+program Nebula;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  TradeDatum = record
+    owner: PaymentKeyHash;
+    requested_lovelace: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: TradeDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as TradeDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(NebulaTradeSettlementComplete(ctx.TxInfo));
+      accept;
+    constr 1:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.requested_lovelace));
+      require(NebulaTradeSettlementComplete(ctx.TxInfo));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+  end;
+end.

@@ -1,0 +1,209 @@
+/ PlutusV3.q — the Plutus V3 standard-library adapter.
+/
+/ The unwrapJust text and the spendingValidator wrapper below are the
+/ locked design's (AUTH:909-928). spendingValidatorApply is that text
+/ plus the spent-output-reference cast: every spending program checks
+/ the TxOutRef (constructor tag 0, exactly two fields, bytes then
+/ integer) before the datum. The other five named pairs and validator /
+/ anyValidator follow the same style; the design gives no text for those
+/ seven, so theirs is provisional (WO-EP-KARDA M4).
+/
+/ These lambdas RUN: the compiler inlines the combinator's lambda over the
+/ declared type and the program's policy, then over the script's one
+/ argument. Every check, cast and rejection of a purpose comes from the
+/ text here; editing it changes the compiled script. The `combinator`
+/ lines are metadata only (backend purpose stamp, subject noun for
+/ diagnostics, policy arity).
+/
+/ The context-type, view and combinator declarations are provisional: the
+/ design says views are "declared generically by the resolved type
+/ interface" (AUTH:973-977) but gives no syntax.
+module PlutusV3;
+
+ScriptContext:PlutusV3.constrType[
+  0;
+  `tx`redeemer`scriptInfo!(
+    PlutusV3.TxInfo;
+    PlutusV3.Data;
+    PlutusV3.ScriptInfo
+   )
+ ];
+TxInfo:PlutusV3.constrType[0; 16];
+TxOutRef:PlutusV3.constrType[
+  0;
+  `id`idx!(
+    PlutusV3.Bytes;
+    PlutusV3.Integer
+   )
+ ];
+SpendingScript:PlutusV3.constrType[
+  1;
+  `txOutRef`maybeDatum!(
+    PlutusV3.Data;
+    PlutusV3.Data
+   )
+ ];
+RewardingScript:PlutusV3.constrType[
+  2;
+  `credential!(
+    PlutusV3.Data
+   )
+ ];
+MintingScript:PlutusV3.constrType[
+  0;
+  `currencySymbol!(
+    PlutusV3.Data
+   )
+ ];
+CertifyingScript:PlutusV3.constrType[
+  3;
+  `index`certificate!(
+    PlutusV3.Integer;
+    PlutusV3.Data
+   )
+ ];
+VotingScript:PlutusV3.constrType[
+  4;
+  `voter!(
+    PlutusV3.Data
+   )
+ ];
+ProposingScript:PlutusV3.constrType[
+  5;
+  `index`procedure!(
+    PlutusV3.Integer;
+    PlutusV3.Data
+   )
+ ];
+ScriptInfo:PlutusV3.opaqueType;
+
+view TxInfo.signatories;
+view TxInfo.validity.from;
+view TxInfo.validity.to;
+view TxInfo.mint.asset;
+view ScriptContext.mint.asset = TxInfo.mint.asset;
+view TxInfo.mint.count_at;
+view ScriptContext.mint.count_at = TxInfo.mint.count_at;
+view TxInfo.mint.count;
+view ScriptContext.mint.count = TxInfo.mint.count;
+view TxInfo.outputs.paid_to;
+view TxInfo.inputs.txid;
+view TxInfo.inputs.index;
+view TxInfo.mint.policy;
+view TxInfo.mint.quantity;
+
+combinator spendingValidator[spending; datum; 2];
+combinator rewardingValidator[rewarding; credential; 2];
+combinator mintingValidator[minting; policy; 2];
+combinator certifyingValidator[certifying; certificate; 2];
+combinator votingValidator[voting; voter; 2];
+combinator proposingValidator[proposing; proposal; 2];
+combinator validator[none; datum; 0];
+combinator anyValidator[none; context; 1];
+
+unwrapJust:{[maybeData;expectedType]
+  require["Expected Just";0=constrTag maybeData];
+  fields:constrFields maybeData;
+  require["Expected exactly one Just field";1=count fields];
+  cast[expectedType;first fields]
+ };
+
+spendingValidatorApply:{[datumType;userFunc;rawCtx]
+  ctx:cast[ScriptContext;rawCtx];
+  scriptInfo:ctx`scriptInfo;
+  require["Not a spending script";1=constrTag scriptInfo];
+  spending:cast[SpendingScript;scriptInfo];
+  outRef:cast[TxOutRef;spending`txOutRef];
+  typedDatum:unwrapJust[spending`maybeDatum;datumType];
+  result:userFunc[ctx`tx;typedDatum];
+  require["validator returned false";result]
+ };
+
+spendingValidator:{[datumType;userFunc]
+  spendingValidatorApply[datumType;userFunc;]
+ };
+
+rewardingValidatorApply:{[credType;userFunc;rawCtx]
+  ctx:cast[ScriptContext;rawCtx];
+  scriptInfo:ctx`scriptInfo;
+  require["Not a rewarding script";2=constrTag scriptInfo];
+  rewarding:cast[RewardingScript;scriptInfo];
+  cred:cast[credType;rewarding`credential];
+  result:userFunc[ctx`tx;cred];
+  require["validator returned false";result]
+ };
+
+rewardingValidator:{[credType;userFunc]
+  rewardingValidatorApply[credType;userFunc;]
+ };
+
+mintingValidatorApply:{[policyType;userFunc;rawCtx]
+  ctx:cast[ScriptContext;rawCtx];
+  scriptInfo:ctx`scriptInfo;
+  require["Not a minting script";0=constrTag scriptInfo];
+  minting:cast[MintingScript;scriptInfo];
+  policy:cast[policyType;scriptInfo];
+  result:userFunc[ctx`tx;policy];
+  require["validator returned false";result]
+ };
+
+mintingValidator:{[policyType;userFunc]
+  mintingValidatorApply[policyType;userFunc;]
+ };
+
+certifyingValidatorApply:{[certType;userFunc;rawCtx]
+  ctx:cast[ScriptContext;rawCtx];
+  scriptInfo:ctx`scriptInfo;
+  require["Not a certifying script";3=constrTag scriptInfo];
+  certifying:cast[CertifyingScript;scriptInfo];
+  cert:cast[certType;certifying`certificate];
+  result:userFunc[ctx`tx;cert];
+  require["validator returned false";result]
+ };
+
+certifyingValidator:{[certType;userFunc]
+  certifyingValidatorApply[certType;userFunc;]
+ };
+
+votingValidatorApply:{[voterType;userFunc;rawCtx]
+  ctx:cast[ScriptContext;rawCtx];
+  scriptInfo:ctx`scriptInfo;
+  require["Not a voting script";4=constrTag scriptInfo];
+  voting:cast[VotingScript;scriptInfo];
+  voter:cast[voterType;voting`voter];
+  result:userFunc[ctx`tx;voter];
+  require["validator returned false";result]
+ };
+
+votingValidator:{[voterType;userFunc]
+  votingValidatorApply[voterType;userFunc;]
+ };
+
+proposingValidatorApply:{[procType;userFunc;rawCtx]
+  ctx:cast[ScriptContext;rawCtx];
+  scriptInfo:ctx`scriptInfo;
+  require["Not a proposing script";5=constrTag scriptInfo];
+  proposing:cast[ProposingScript;scriptInfo];
+  proc:cast[procType;proposing`procedure];
+  result:userFunc[ctx`tx;proc];
+  require["validator returned false";result]
+ };
+
+proposingValidator:{[procType;userFunc]
+  proposingValidatorApply[procType;userFunc;]
+ };
+
+validator:{[f]
+  result:f[];
+  require["validator returned false";result]
+ };
+
+anyValidatorApply:{[f;rawCtx]
+  ctx:cast[ScriptContext;rawCtx];
+  result:f[ctx];
+  require["validator returned false";result]
+ };
+
+anyValidator:{[f]
+  anyValidatorApply[f;]
+ };

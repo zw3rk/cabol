@@ -1,0 +1,214 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. OPYN-COVERED-CALL.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-31".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Opyn-style covered call option position. One position UTxO
+      * at this script holds the writer's locked UNDERLYING asset
+      * plus per-position metadata. oTokens (the option contracts)
+      * are minted by a thin companion policy that delegates to
+      * this validator; each oToken outstanding represents the
+      * right to buy 1 UNDERLYING at STRIKE-PRICE before EXPIRY.
+      *
+      * Three redeemer actions cover the full lifecycle:
+      *
+      *   WRITE (0):     pre-expiry, writer signs, deposits DELTA
+      *                  UNDERLYING and the position mints DELTA
+      *                  oTokens 1:1. Datum's UNDERLYING-LOCKED
+      *                  and OTOKEN-SUPPLY both grow by DELTA.
+      *
+      *   EXERCISE (1):  pre-expiry, anyone holding DELTA oTokens
+      *                  may exercise: pay STRIKE-PRICE × DELTA
+      *                  in the STRIKE asset to WRITER-PKH, burn
+      *                  DELTA oTokens, receive DELTA UNDERLYING.
+      *                  Datum's UNDERLYING-LOCKED and OTOKEN-
+      *                  SUPPLY both shrink by DELTA.
+      *
+      *   REDEEM-EXPIRED (2): post-expiry, writer signs and
+      *                       reclaims the remaining UNDERLYING-
+      *                       LOCKED. Position closes (no
+      *                       continuing output required); any
+      *                       outstanding oTokens become
+      *                       worthless.
+      *
+      * Continuing-output gate for WRITE and EXERCISE is the same
+      * canonical skeleton used by the AMM / DJED / Curve / lending
+      * contracts: count-tx-outputs-at-script == 1 + ASSERT OUTPUT
+      * 0 AT script + HAS-DATUM FROM + sum-output-value-at-script
+      * for the underlying balance + value-of-mint-asset for the
+      * oToken delta.
+      *
+      * REDEEM-EXPIRED skips the continuing-output gate because
+      * the position terminates; the validator only asserts the
+      * writer receives the full UNDERLYING-LOCKED balance via
+      * value-paid-to-pubkey.
+      *
+      * Lovelace identification uses empty-bytestring policy +
+      * name; same `VALUE x""` pattern that the auction +
+      * marketplace contracts use. STRIKE currency is configured
+      * per position in the datum (allowing ADA, a stablecoin, or
+      * any native token as the settlement currency).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT POSITION-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafe55555555".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CALC.
+          05 WS-STRIKE-OWED      PIC S9(36) USAGE COMP-5 VALUE 0.
+       01 WS-NEW.
+          05 WS-NEW-UNDERLYING   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-SUPPLY       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-MINT    PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-UNDERLYING-AT-OUT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WRITER-RECV-STRIKE PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WRITER-RECV-UNDERL PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 POSITION-DATUM.
+          05 WRITER-PKH          PIC X(28).
+          05 UNDERLYING-POLICY   PIC X(28).
+          05 UNDERLYING-NAME     PIC X(2).
+          05 STRIKE-POLICY       PIC X(28).
+          05 STRIKE-NAME         PIC X(2).
+          05 STRIKE-PRICE        PIC S9(18) USAGE COMP-5.
+          05 EXPIRY-TIME         PIC S9(18) USAGE COMP-5.
+          05 UNDERLYING-LOCKED   PIC S9(18) USAGE COMP-5.
+          05 OTOKEN-POLICY       PIC X(28).
+          05 OTOKEN-NAME         PIC X(2).
+          05 OTOKEN-SUPPLY       PIC S9(18) USAGE COMP-5.
+      *
+       01 POSITION-REDEEMER.
+          05 ACTION              PIC 9(1).
+             88 ACT-WRITE        VALUE 0.
+             88 ACT-EXERCISE     VALUE 1.
+             88 ACT-REDEEM-EXP   VALUE 2.
+          05 DELTA               PIC S9(18) USAGE COMP-5.
+          05 EXERCISER-PKH       PIC X(28).
+      *
+       01 POSITION-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-POSITION.
+           EVALUATE TRUE
+              WHEN ACT-WRITE
+                 PERFORM HANDLE-WRITE
+                 PERFORM CONTINUING-OUTPUT-GATE
+              WHEN ACT-EXERCISE
+                 PERFORM HANDLE-EXERCISE
+                 PERFORM CONTINUING-OUTPUT-GATE
+              WHEN ACT-REDEEM-EXP
+                 PERFORM HANDLE-REDEEM-EXPIRED
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      *    ============= CONTINUING-OUTPUT GATE ==============
+       CONTINUING-OUTPUT-GATE.
+           CALL "count-tx-outputs-at-script"
+              USING POSITION-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing position"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH POSITION-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM POSITION-DATUM
+              REPLACING UNDERLYING-LOCKED BY WS-NEW-UNDERLYING
+                        OTOKEN-SUPPLY BY WS-NEW-SUPPLY.
+      *
+           CALL "sum-output-value-at-script"
+              USING POSITION-SCRIPT
+                    UNDERLYING-POLICY UNDERLYING-NAME
+              RETURNING WS-UNDERLYING-AT-OUT.
+           IF WS-UNDERLYING-AT-OUT IS NOT EQUAL TO
+                 WS-NEW-UNDERLYING
+              REJECT BECAUSE
+                 "continuing UTxO underlying does not match datum"
+           END-IF.
+      *
+           CALL "value-of-mint-asset"
+              USING OTOKEN-POLICY OTOKEN-NAME
+              RETURNING WS-ACTUAL-MINT.
+           IF WS-ACTUAL-MINT IS NOT EQUAL TO WS-EXPECTED-MINT
+              REJECT BECAUSE "oToken mint delta mismatch"
+           END-IF.
+      *
+      *    ===================== WRITE =====================
+       HANDLE-WRITE.
+           IF DELTA <= 0
+              REJECT BECAUSE "WRITE delta must be positive"
+           END-IF.
+           VALIDATE TIME-RANGE IS BEFORE EXPIRY-TIME.
+           VALIDATE SIGNATURE OF WRITER-PKH.
+           COMPUTE WS-NEW-UNDERLYING = UNDERLYING-LOCKED + DELTA.
+           COMPUTE WS-NEW-SUPPLY     = OTOKEN-SUPPLY + DELTA.
+           MOVE DELTA TO WS-EXPECTED-MINT.
+      *
+      *    =================== EXERCISE ====================
+       HANDLE-EXERCISE.
+           IF DELTA <= 0
+              REJECT BECAUSE "EXERCISE delta must be positive"
+           END-IF.
+           IF DELTA > OTOKEN-SUPPLY
+              REJECT BECAUSE "EXERCISE exceeds oToken supply"
+           END-IF.
+           IF DELTA > UNDERLYING-LOCKED
+              REJECT BECAUSE "EXERCISE exceeds locked underlying"
+           END-IF.
+           VALIDATE TIME-RANGE IS BEFORE EXPIRY-TIME.
+      *
+      *    Writer receives DELTA × STRIKE-PRICE in the STRIKE
+      *    currency.
+           COMPUTE WS-STRIKE-OWED = DELTA * STRIKE-PRICE.
+           CALL "value-paid-to-pubkey"
+              USING WRITER-PKH STRIKE-POLICY STRIKE-NAME
+              RETURNING WS-WRITER-RECV-STRIKE.
+           IF WS-WRITER-RECV-STRIKE < WS-STRIKE-OWED
+              REJECT BECAUSE "writer not paid the strike"
+           END-IF.
+      *
+      *    Exerciser receives DELTA UNDERLYING.
+           CALL "value-paid-to-pubkey"
+              USING EXERCISER-PKH
+                    UNDERLYING-POLICY UNDERLYING-NAME
+              RETURNING WS-WRITER-RECV-UNDERL.
+           IF WS-WRITER-RECV-UNDERL < DELTA
+              REJECT BECAUSE "exerciser not paid the underlying"
+           END-IF.
+      *
+           COMPUTE WS-NEW-UNDERLYING = UNDERLYING-LOCKED - DELTA.
+           COMPUTE WS-NEW-SUPPLY     = OTOKEN-SUPPLY - DELTA.
+           COMPUTE WS-EXPECTED-MINT  = 0 - DELTA.
+      *
+      *    ================= REDEEM-EXPIRED =================
+       HANDLE-REDEEM-EXPIRED.
+           VALIDATE TIME-RANGE IS AFTER EXPIRY-TIME.
+           VALIDATE SIGNATURE OF WRITER-PKH.
+      *    Writer must receive all remaining UNDERLYING-LOCKED.
+           CALL "value-paid-to-pubkey"
+              USING WRITER-PKH
+                    UNDERLYING-POLICY UNDERLYING-NAME
+              RETURNING WS-WRITER-RECV-UNDERL.
+           IF WS-WRITER-RECV-UNDERL < UNDERLYING-LOCKED
+              REJECT BECAUSE
+                 "writer not paid the remaining underlying"
+           END-IF.
+      *    Outstanding oTokens become worthless after this;
+      *    position UTxO is consumed and not continued.
+      *
+       END CONTRACT OPYN-COVERED-CALL.

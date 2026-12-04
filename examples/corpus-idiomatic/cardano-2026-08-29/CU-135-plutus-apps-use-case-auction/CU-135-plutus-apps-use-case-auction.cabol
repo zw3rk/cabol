@@ -1,0 +1,368 @@
+      * unit-id: CU-135-plutus-apps-use-case-auction
+      * corpus-row: CC-0135
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/Auction.hs
+      * source-sha256: 3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-135-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-135-PLUTUS-AUCTION.
+       AUTHOR. "W2-CU-135-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the plutus-apps use-case auction
+      * (Auction.hs): a first-price English auction run as a
+      * Plutus state machine (StateMachine AuctionState
+      * AuctionInput, source 119, 157-167). The compiled validator
+      * is parameterized per instance by (ThreadToken,
+      * AuctionParams = apOwner address, apAsset value, apEndTime
+      * POSIX time) baked in by mkTypedValidatorParam (166-174);
+      * the state UTxO is authenticated by the thread token minted
+      * at initialisation (SM.getThreadToken, a separate one-shot
+      * policy off this file's surface). The datum carries the
+      * machine state, the redeemer the machine input:
+      *
+      * Spending datum (Just payload = AuctionState):
+      *   Constr 0 ONGOING  [HighestBid] - bids may be submitted
+      *   Constr 1 FINISHED [HighestBid] - auction settled
+      *   HighestBid = Constr 0 [highestBid lovelace Integer,
+      *                           highestBidder Address]
+      * Redeemer (AuctionInput, unstableMakeIsData order):
+      *   Constr 0 BID    [newBid lovelace Integer, newBidder
+      *                    Address]
+      *   Constr 1 PAYOUT []
+      * Addresses are full Plutus Address datums (nested
+      * constructor records), so the bidder fields are bound
+      * opaque (no address-typed field exists, CBL-25).
+      *
+      * Initial state (105-106): Ongoing with highestBid 0 and
+      * highestBidder = the seller, so an unsold auction's asset
+      * returns to the seller at payout.
+      *
+      * On-chain basis (pinned repo, this commit): mkValidator
+      * (plutus-contract StateMachine/OnChain.hs 114-141) checks
+      * S2 that the spent input carries the thread token
+      * (ThreadToken.hs 94-101: exactly quantity 1 of (deployment
+      * currency, own validator hash) under the thread-token
+      * policy), rejects undefined transitions (S6), requires a
+      * final state to compute a zero value with its constraints
+      * checked on-chain (S3/S4), and otherwise requires the
+      * continuation constraint - an output at the script with
+      * the new inline datum and the computed value - plus the
+      * transition's remaining constraints (S5). checkScriptContext
+      * (plutus-tx-constraints OnChain/V2.hs) checks
+      * MustValidateInTimeRange as interval containment (82-84)
+      * and MustPayToAddress as valuePaidTo >= required (109-125).
+      *
+      * Expressibility basis (accepted CU-040 round-1 F-1 ruling):
+      * the shipped V3 ScriptContext probes are documented CALL
+      * spellings inside CBL-25's catalogue, so every expressible
+      * leg is translated (CBL-28(a)); legs that remain
+      * inexpressible and value-bearing fail their arm closed
+      * keyed to exactly that gap (CBL-28(b), the CU-040 DEPOSIT
+      * pattern), after the full expressible prefix.
+      *
+      * Deployment placeholders (CBL-30(3), CU-084/CU-086/CU-040
+      * convention; VALUE SPACES defers initialisation because
+      * the compiler rejects a narrower VALUE literal):
+      *   WS-OWN-HASH - this validator's own hash (no self-hash
+      *     binding); also the thread token's NAME, which the
+      *     source defines as the validator hash itself
+      *     (ThreadToken.hs 76).
+      *   WS-TT-POLICY - the thread-token currency, minted at
+      *     initialisation (deployment constant).
+      *   WS-OWNER-PKH - apOwner narrowed to its payment-key
+      *     hash (CU-017 Address-as-pkh reading; disclosed).
+      *   WS-ASSET-POL/WS-ASSET-NAME - apAsset narrowed to a
+      *     single (policy, name) asset; the source type is an
+      *     arbitrary Value (disclosed narrowing; the corpus
+      *     usage locks one NFT).
+      *   WS-AUCTION-END - apEndTime as a numeric constant.
+      *     Flagged: no SPACES trick exists for numerics, so as
+      *     shipped the bid fence rejects all finite upper bounds
+      *     and the payout fence admits all finite lower bounds;
+      *     with the deployment constant substituted both are
+      *     exact.
+      *
+      * Time-helper mapping (CBL-27, pinned by the helper): the
+      * bid window is mustValidateInTimeRange (Interval.lessThan
+      * (apEndTime + 1)) (134) = effective finite upper bound <=
+      * apEndTime (closed u, open u - 1 ms), spelled with the
+      * CALL "tx-valid-to" probe and IS GREATER THAN (CU-089
+      * idiom); IS BEFORE would strengthen the fence by one
+      * millisecond. The payout window is
+      * mustValidateInTimeRange (Interval.from apEndTime) (146),
+      * an inclusive lower fence: IS AT OR AFTER (CBL-18).
+      *
+      * Keyed fail-closed legs (CBL-28(b)), each keyed to its gap
+      * after the expressible prefix:
+      *   BID - the continuation output's inline datum must equal
+      *     Ongoing(newBid, newBidder) (OnChain.hs 137): the
+      *     state datum's payload is nested two constructors deep
+      *     and no probe reads a nested datum field or builds a
+      *     Data value; and the refund of the outbid bidder
+      *     (132-134, highestBid /= 0 branch) pays a runtime
+      *     Address no probe accepts (opaque bind).
+      *   PAYOUT - the asset delivery to the highest bidder
+      *     (148) pays a runtime Address. The owner payment
+      *     (147) IS expressed: value-paid-to-pubkey >= bid.
+      *   Tail: checkThreadTokenInner also requires no other
+      *     token under the thread-token policy; probes read one
+      *     asset class, so that tail is unexpressed.
+      *
+      * Net acceptance relation (CBL-28): against the source's
+      * on-chain relation this artifact is strictly stronger -
+      * both arms enforce their full expressible prefix
+      * decision-for-decision (S2 token quantity, S6 bid
+      * increase and state/redeemer shape discipline, S5
+      * continuation lovelace and thread-token return, asset
+      * retention, L3 time fences, La owner payout) and then
+      * reject on the keyed gaps, so nothing is accepted where
+      * the source conditionally accepts. As shipped (placeholder
+      * values) the probes read zero and every invocation
+      * rejects as well. The refund and asset-delivery legs are
+      * wallet-client guarantees of the source too; their
+      * inexpressibility here is recorded, not silently dropped.
+      *
+      * Surface compositions flagged for review: EVALUATE MATCHING
+      * applied to a WORKING-STORAGE bind target (WS-STATE-PAYLOAD;
+      * the datum payload is nested, so the second dispatch level
+      * runs on the rebound Data), EVALUATE MATCHING nested inside
+      * WHEN branches (CU-006 precedent), and WORKING-STORAGE-level
+      * USAGE INTEGER bind targets for the arbitrary-precision bid
+      * amounts (LINKAGE-level precedent CU-005/CU-006/CU-012).
+      *
+      * Off-chain scope note: auctionSeller/auctionBuyer, the
+      * endpoint schemas, and the buyer event loop are wallet
+      * driver code and are not part of this on-chain translation.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Deployment placeholders (CBL-30(3)); see banner.
+       01 WS-INSTANCE.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+          05 WS-TT-POLICY       PIC X(28) VALUE SPACES.
+          05 WS-OWNER-PKH       PIC X(28) VALUE SPACES.
+          05 WS-ASSET-POL       PIC X(28) VALUE SPACES.
+          05 WS-ASSET-NAME      PIC X(32) VALUE SPACES.
+          05 WS-AUCTION-END     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040 flash-loan-pool idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Probe receivers (CBL-21).
+       01 WS-PROBES.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TT-QTY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TT-OUT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASSET-QTY       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TO              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05 pattern). The bid amounts
+      *    keep the datum's arbitrary-precision USAGE INTEGER
+      *    type (CU-005/CU-006 LINKAGE precedent; flagged at WS
+      *    level); the Address fields bind opaque.
+       01 WS-BIND-STATE.
+          05 WS-STATE-PAYLOAD   USAGE DATA.
+          05 WS-HIGHEST-BID     USAGE INTEGER.
+          05 WS-HIGHEST-BIDDER  USAGE DATA.
+       01 WS-BIND-BID.
+          05 WS-NEW-BID         USAGE INTEGER.
+          05 WS-NEW-BIDDER      USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (state UTxO)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (init token)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories (unused)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * AuctionInput = Constr 0 Bid [newBid, newBidder] |
+      * Constr 1 Payout []
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just AuctionState; the payload is
+      * itself a sum (Ongoing | Finished), so no TAG is stated
+      * here and EVALUATE MATCHING dispatches the arm (CU-017
+      * spelling).
+             03 AUCTION-STATE  USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-AUCTION.
+      *
+      *    The machine state is required (the typed validator
+      *    decodes the spending datum before policy). The (state,
+      *    input) pair then selects the transition; any pair the
+      *    source's transition function leaves undefined rejects
+      *    (OnChain.hs S6).
+      *
+           IF AUCTION-STATE IS NOT OMITTED
+               EVALUATE MATCHING AUCTION-STATE
+                  WHEN CONSTR 0 (WS-STATE-PAYLOAD)
+      *    Ongoing: decode HighestBid = Constr 0 [bid, bidder].
+                     EVALUATE MATCHING WS-STATE-PAYLOAD
+                        WHEN CONSTR 0 (WS-HIGHEST-BID,
+                                WS-HIGHEST-BIDDER)
+                           EVALUATE MATCHING REDEEMER
+                              WHEN CONSTR 0 (WS-NEW-BID,
+                                      WS-NEW-BIDDER)
+                                  PERFORM VALIDATE-BID
+                              WHEN CONSTR 1 ()
+                                  PERFORM VALIDATE-PAYOUT
+                              WHEN OTHER
+                                 REJECT BECAUSE
+                                     "AUCTION ACTION NOT RECOGNISED"
+                           END-EVALUATE
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "HIGHEST-BID SHAPE NOT RECOGNISED"
+                     END-EVALUATE
+                  WHEN CONSTR 1 (WS-STATE-PAYLOAD)
+      *    Finished: no input is valid from the settled state
+      *    (source transition: any other combination is Nothing).
+                     REJECT BECAUSE
+                         "AUCTION STATE IS ALREADY FINISHED"
+                  WHEN OTHER
+                     REJECT BECAUSE "AUCTION STATE NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CHECK-STATE-INPUT.
+      *
+      *    S2 (OnChain.hs 121): the spent input must carry the
+      *    thread token, quantity exactly 1 of (deployment
+      *    currency, own validator hash). The script census
+      *    scopes the value probes to the single state UTxO (a
+      *    recorded strengthening, CU-040 note). The source's
+      *    "no other token under this policy" tail is unexpressed.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-TT-POLICY WS-OWN-HASH
+                 RETURNING WS-TT-QTY
+           IF WS-TT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "THREAD TOKEN NOT FOUND"
+           END-IF.
+      *
+       VALIDATE-BID.
+      *
+      *    (Ongoing h, Bid n), source 131-142. The expressible
+      *    prefix, each leg decision-exact:
+      *    1. S6 guard: the new bid must strictly exceed the
+      *       highest bid.
+      *    2. L3 time fence: validity must end at or before the
+      *       auction end (Interval.lessThan (apEndTime + 1);
+      *       see banner mapping).
+      *    3. S5 continuation value: the script must receive at
+      *       least in - highestBid + newBid lovelace
+      *       (stateValue, 138-140; MustPayToAddress >=) and the
+      *       thread token must return with it (OnChain.hs
+      *       134-137).
+      *    4. Asset retention: noAdaValue(old) carries the
+      *       auctioned asset into the continuation (single-
+      *       asset narrowing, placeholders).
+      *    The arm then fails closed keyed to the two
+      *    inexpressible value-bearing legs (banner): the
+      *    continuation inline datum equals
+      *    Ongoing(newBid, newBidder), and the refund of the
+      *    outbid bidder (highestBid /= 0 branch).
+      *
+           PERFORM CHECK-STATE-INPUT
+           IF WS-NEW-BID IS NOT GREATER THAN WS-HIGHEST-BID
+               REJECT BECAUSE
+                   "NEW BID DOES NOT EXCEED HIGHEST BID"
+           END-IF
+           CALL "tx-valid-to" RETURNING WS-TO
+           IF WS-TO IS GREATER THAN WS-AUCTION-END
+               REJECT BECAUSE "BID RECEIVED AFTER AUCTION END"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           COMPUTE WS-EXPECT = WS-IN-LOVELACE - WS-HIGHEST-BID
+              + WS-NEW-BID
+           IF WS-OUT-LOVELACE IS LESS THAN WS-EXPECT
+               REJECT BECAUSE
+                   "CONTINUATION MUST LOCK THE NEW BID"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-TT-POLICY WS-OWN-HASH
+                 RETURNING WS-TT-OUT
+           IF WS-TT-OUT IS LESS THAN 1
+               REJECT BECAUSE "THREAD TOKEN MUST CONTINUE"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ASSET-POL WS-ASSET-NAME
+                 RETURNING WS-ASSET-QTY
+           IF WS-ASSET-QTY IS LESS THAN 1
+               REJECT BECAUSE "AUCTIONED ASSET MUST STAY LOCKED"
+           END-IF
+           REJECT BECAUSE
+               "CONTINUATION DATUM AND REFUND NOT EXPRESSIBLE".
+      *
+       VALIDATE-PAYOUT.
+      *
+      *    (Ongoing h, Payout), source 144-150. The expressible
+      *    prefix:
+      *    1. L3 time fence: validity must start at or after the
+      *       auction end (Interval.from apEndTime, inclusive).
+      *    2. La owner payment: value paid to the owner's key is
+      *       at least the highest bid (147).
+      *    The arm then fails closed keyed to the inexpressible
+      *    asset delivery to the highest bidder (148; runtime
+      *    Address; see banner).
+      *
+           PERFORM CHECK-STATE-INPUT
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER WS-AUCTION-END
+           CALL "value-paid-to-pubkey"
+              USING WS-OWNER-PKH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-HIGHEST-BID
+               REJECT BECAUSE "OWNER PAYMENT BELOW HIGHEST BID"
+           END-IF
+           REJECT BECAUSE
+               "ASSET DELIVERY TO WINNER NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-135-PLUTUS-AUCTION.

@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-083-withdraw-zero-stake-validator.log
+unit: CU-083-withdraw-zero-stake-validator  corpus-row: CC-0083
+oracle: {"blob_sha": "fdc4a1e0a829da86988922143fe231966520454b", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "note": "REWARDING withdraw-zero pattern; locked module form applies a purpose combinator with no sanctioned rewarding entry (KRD-03), check refuses located", "path": "lib/aiken-design-patterns/stake-validator.ak", "repo": "Anastasia-Labs/aiken-design-patterns", "sha256": "964a8ce3a73e457fc600700a835ca71cbb02d2292e9f62a5354987a70f352b1a"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2832 line 1, column 1-line 1, column 1: the locked module form applies a purpose combinator (KRD-03): name:PlutusV3.spendingValidator[Module.Type; policy]; or name:PlutusV3.rewardingValidator[Module.Type; policy]; or name:PlutusV3.mintingValidator[Module.Type; policy]; or name:PlutusV3.certify
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

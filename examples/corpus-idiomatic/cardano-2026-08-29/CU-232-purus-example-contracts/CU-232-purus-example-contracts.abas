@@ -1,0 +1,80 @@
+' RECORDED GAP (lane 99 r24): pinned 4-byte woop key unnameable beyond the attested 28-byte PaymentKeyHash CONSTs that spell per probe ABA-20-keyhash-eq.abas (FAM-2) and rejected by the 28-byte pkh DIM; byte-equality scan needs raw signatories (Validator.purs:39-48); the surface refuses the projection below.
+' unit-id: CU-232-purus-example-contracts
+' corpus-row: CC-0232
+' source-repo: mlabs-haskell/purus
+' source-commit: f4d50126ecccb92cf4d939f0c0a18dc5294c4692
+' source-path: tests/purus/passing/CoreFn/Validator/Validator.purs
+' source-sha256: c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d
+' license: BSD-3-Clause
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w6-cu-0232-adabasic
+' reviewer: queued
+
+' Purus signature validator (mlabs-haskell/purus at f4d50126, CoreFn
+' passing-test Validator.purs:1-53). Purus is a PureScript-to-Plutus
+' compiler; this pinned test module is the row's whole subject -- the
+' directory holds only Validator.purs beside its build output. The
+' active code is a three-argument entry validate (Validator.purs:50-51:
+' datum, redeemer, script context), so the boundary is a spending
+' validator, applied to the module-level key pkh =
+' PubKeyHash (Builtin.encodeUtf8 "woop") (:53). Its policy is
+' validateIfSignedBy (:42-48): deserialize the script context (:45),
+' read the transaction signatories (:46-48), and accept when any
+' signatory equals pkh (anyList (equalsPKH pkh) signatories, :43),
+' where equalsPKH (:39-40) compares two PubKeyHash by their
+' bytestrings.
+'
+' Rendering: Ctx.Signers is the locked surface's declared projection of
+' TxInfo.signatories with type LIST OF PaymentKeyHash (LD-A3), and IN
+' is the ordinary typed membership operator (LD-A3; ABA-15), so the
+' anyList/equalsPKH bytestring comparison (:39-43) is exactly
+' membership of the configured key in Ctx.Signers, and the
+' deserialize/destructure where-chain (:45-48) is the SPENDING CONTEXT
+' binding itself.
+'
+' Key relocation (ABA-24(3), CU-148 pubkey precedent): the source pins
+' the required key in the module (:53) -- a validator parameter applied
+' at the entry point -- and this surface offers no sanctioned key spelling beyond 28-byte PaymentKeyHash CONSTs (ABA-20-keyhash-eq.abas);
+' constant-literal key spelling (FAM-2 leaves the AdaBasic spelling an
+' open decision; the compiler never hashes a label to invent an
+' identity), so the key travels in the decoded datum instead: field
+' RequiredSigner AS PaymentKeyHash. Trust-model disclosure: key
+' selection moves from validator configuration to output-datum
+' configuration. RECORDED GAP (lane 99 r27): this unit ships no
+' artifact. Check and compile (default and -O1) refuse with
+' [ABAS-E2206] at line 69 ("no implicit coercion"): DIM RawSigners
+' declares Integer but the initializer has the context signer-view
+' type. Per the line-1 guard, the pinned 4-byte woop key stays
+' unnameable and the byte-equality scan still needs raw
+' signatories; the source guard stands. (The source's key is the
+' 4-byte UTF-8 encoding of "woop" -- example content, not a
+' well-formed 28-byte key hash; no key hash is fabricated here.)
+'
+' The source ignores its datum and redeemer (wildcards, :42), so no
+' SELECT CASE is needed (CU-148 precedent); the artifact's datum exists
+' solely to carry the relocated key. The commented-out source block
+' (:6-38: not, foo/go, and the aTest/go CoreFn list-map and map-map
+' helpers) is inactive source commentary with no on-chain counterpart;
+' not translated. The Purus module/import scaffolding (:1-3) is
+' language plumbing, not policy.
+
+CONTRACT FamilyPurusSignatureValidator
+TARGET PlutusV3
+USES SignerDatumV1
+
+VALIDATOR SignedSpend
+    SPENDING CONTEXT Ctx
+    DIM RawSigners AS Integer = Ctx.Signers
+    DIM SpendDatum AS SignerDatum = Ctx.Datum
+
+    ' The source requires the spend signed by the key the datum names
+    ' (the source pins it in the module; see the provenance notes) —
+    ' unreached intent (the DIM at line 69 refuses with [ABAS-E2206],
+    ' so no artifact ships); intended record, unshipped.
+    REQUIRE SpendDatum.RequiredSigner IN Ctx.Signers
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

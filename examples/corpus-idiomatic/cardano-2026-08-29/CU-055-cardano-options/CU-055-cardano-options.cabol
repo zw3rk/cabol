@@ -1,0 +1,415 @@
+      * unit-id: CU-055-cardano-options
+      * corpus-row: CC-0055
+      * source-repo: fallen-icarus/cardano-options
+      * source-commit: b69127fd6db0bc48d49aa1f7ab278fc4095b68a8
+      * source-path: aiken/validators/cardano-options.ak
+      * source-sha256: 0b8be87670b2eb40b15b2ab7f2fae7c809502e82a193c4443239598e906867ab
+      * license: Apache-2.0
+      * purpose: spending/rewarding/certifying/minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0055-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-055-CARDANO-OPTIONS.
+       AUTHOR. "W4-CU-0055-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the fallen-icarus cardano-options
+      * validator set (aiken/validators/cardano-options.ak). The
+      * pinned file carries FOUR validators: the options_script
+      * spending validator (33-226) — the payment credential for
+      * every options address, which delegates all owner actions
+      * to the address's own staking credential; the
+      * address_observer_script rewarding validator (238-293); the
+      * active_beacon_script minting validator (316-521); and the
+      * proposal_beacon_script minting-or-rewarding validator
+      * (541-654). This artifact's subject is the options_script
+      * spending validator: one LINKAGE boundary declares exactly
+      * one ScriptInfo constructor (LD-C3: SPENDING-INFO TAG 1 is
+      * the one purpose declaration; no SCRIPT-PURPOSE on the
+      * locked tagged LINKAGE, CBL-04), so invocations for the
+      * three companion endpoints reject at the boundary decode
+      * (CU-050 convention). Their policies are recorded below,
+      * not silenced.
+      *
+      * Companion validators (recorded, not rendered): the
+      * address_observer_script allows only registration
+      * (RegisterAddressObserverScript, 241-247) and oversees
+      * writer address updates from a rewarding execution
+      * (ObserveAddressUpdate, 249-291), delegating to
+      * valid_address_update (address_update_validation.ak
+      * 256-272): options inputs are matched against their spend
+      * redeemers in lexicographical order, and each
+      * UpdatePaymentAddress input needs an ActiveDatum,
+      * deposit_increase >= 0, a valid new payment address, and a
+      * corresponding output at the writer's address carrying the
+      * old value plus the deposit and the updated datum. The
+      * active_beacon_script serves PurchaseExecuteOrCloseExpired
+      * (319-498) — the composed purchase/execute/close-expired
+      * discipline of purchase_execute_or_close_expired_validation.ak
+      * (1275-1344: per-input required contract, premium and
+      * execution payment outputs, exact beacon mint/burn
+      * accounting, expiry bounds against the validity range) —
+      * and BurnActiveBeacons (500-518, burn-only). The
+      * proposal_beacon_script serves CreateCloseOrUpdateProposals
+      * (544-623; proposal_beacons_destination_check,
+      * proposal_validation.ak 259-302: beacons only at options
+      * addresses with a staking credential, exactly four beacons
+      * per output, and a fully validated ProposalDatum),
+      * BurnProposalBeacons (625-643, burn-only) and
+      * RegisterProposalScript (645-651, registration only).
+      *
+      * Datum. OptionsDatum is a sum type (datums.ak 12-76),
+      * decoded OPTIONAL; the payload is itself a sum, so no TAG
+      * is stated here and EVALUATE MATCHING dispatches the arm
+      * (CU-048 precedent). Declaration order:
+      *   ProposalDatum = Constr 0, thirteen positional fields
+      *     (datums.ak 14-41): 0 proposal_beacon_policy_id,
+      *     1 active_beacon_policy_id, 2 offer_asset (policy,name),
+      *     3 offer_quantity, 4 ask_asset, 5 trading_pair_beacon,
+      *     6 offer_asset_beacon, 7 ask_asset_beacon, 8
+      *     premium_asset, 9 premium_asset_beacon,
+      *     10 contract_deposit, 11 payment_address, 12
+      *     possible_terms (Terms{premium, strike_price, expiration}
+      *     list).
+      *   ActiveDatum = Constr 1, fourteen positional fields
+      *     (datums.ak 45-75): 0 proposal_beacon_policy_id,
+      *     1 active_beacon_policy_id, 2 address_observer_hash,
+      *     3 offer_asset, 4 offer_quantity, 5 ask_asset, 6
+      *     trading_pair_beacon, 7 offer_asset_beacon, 8
+      *     ask_asset_beacon, 9 strike_price (numerator,denominator),
+      *     10 expiration (PosixTime), 11 contract_deposit, 12
+      *     payment_address, 13 contract_id.
+      *
+      * Redeemer. OptionsRedeemer (redeemers.ak 4-20), declaration
+      * order: CloseOrUpdateProposal = Constr 0;
+      * PurchaseContract{desired_terms_index} = Constr 1;
+      * ExecuteContract = Constr 2; CloseExpiredContract =
+      * Constr 3; UpdatePaymentAddress{new_address,
+      * deposit_increase} = Constr 4.
+      *
+      * Source policy, arm by arm (cardano-options.ak). Every arm
+      * first gates on the datum shape — ProposalDatum for arms 0-1
+      * (56-59, 93-97), ActiveDatum for arms 2-4 (129-133, 163-167,
+      * 204-207); the source's own error text is kept.
+      * CloseOrUpdateProposal (36-81): the writer's staking
+      * credential must approve (63-67; utils.ak 60-77 — a pubkey
+      * staking credential must have signed the tx; a script
+      * staking credential must appear in the withdrawals map; an
+      * address with no staking credential approves
+      * automatically), and if the spent UTxO carries proposal
+      * beacons the proposal beacon script must have been executed
+      * with CreateCloseOrUpdateProposals (69-79; utils.ak
+      * 126-141). PurchaseContract (83-109) and ExecuteContract
+      * (111-144): the active beacon script must have been
+      * executed as a minting purpose on the datum's
+      * active_beacon_policy_id with redeemer
+      * PurchaseExecuteOrCloseExpired(proposal_beacon_policy_id) —
+      * a redeemers-map equality (99-108, 135-143). 
+      * CloseExpiredContract (146-186): staking approval plus,
+      * when the UTxO carries active beacons, the same
+      * redeemers-map check (171-184). UpdatePaymentAddress
+      * (188-223): staking approval plus the address update
+      * observer script executed as a rewarding script (218-221;
+      * utils.ak 145-150).
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: the spending-datum gate, the
+      * five-way redeemer dispatch, and every arm's datum-shape
+      * expect. All approving legs are inexpressible:
+      *   - The approval key is the spent input's address staking
+      *     credential (52, 160, 200, tx.find_input): no input
+      *     traversal, address or credential introspection exists
+      *     (CBL-25), so even the pubkey branch's signatory
+      *     membership test has no key to name — VALIDATE SIGNATURE
+      *     cannot bind a key that lives on the input address.
+      *   - The script-staking approval branch scans the
+      *     withdrawals map for the credential (utils.ak 75), and
+      *     observer_script_executed is a withdrawals dict lookup
+      *     (utils.ak 145-150): withdrawals are (Credential, Int)
+      *     entries with no typed scan or lookup (CU-052
+      *     precedent).
+      *   - The beacon-script checks read the tx redeemers map and
+      *     compare whole redeemer values (utils.ak 126-141; 99-108,
+      *     135-143, 169-184), gated on value.tokens emptiness
+      *     (69-79, 177-184): no redeemers-map introspection,
+      *     whole-Data equality, or value-map probe exists (CBL-25).
+      *   - The three companion validators' disciplines (above)
+      *     sit behind script-hash parameters and cross-script
+      *     purposes this boundary cannot host; only their
+      *     triggering redeemer-equality checks even touch this
+      *     validator.
+      *   - Validator parameters (CBL-30(3)): the spending
+      *     validator itself takes none; the companions take
+      *     proxy_hash, options_script_hash and active_beacon_id —
+      *     not declared: they belong to endpoints this boundary
+      *     cannot host, and datum relocation would change the
+      *     datum encoding and trust model (CU-052/CU-094
+      *     precedent).
+      *   - Posture (CBL-28): all five arms fail closed behind
+      *     their expressible datum-shape expects; there is no
+      *     ACCEPT path (the CU-052 reject-all shape). Net
+      *     acceptance relation: the artifact is strictly stronger
+      *     than the source — every transaction the source's
+      *     options_script accepts (writer-approved closes and
+      *     updates, beacon-checked purchases, executions and
+      *     address updates, including the source's automatic
+      *     approval for addresses without a staking credential,
+      *     utils.ak 67-69) rejects here, and no transaction the
+      *     source rejects is accepted.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-arm bind targets (the FC05 pattern). Int fields
+      *    bind typed to state the destructuring shape only
+      *    (CU-052); fields whose policy legs fail closed bind
+      *    opaque (CU-048).
+       01 WS-BIND-PURCHASE.
+          05 PC-TERMS-INDEX         PIC S9(18) USAGE COMP-5.
+       01 WS-BIND-ADDRESS-UPDATE.
+          05 UP-NEW-ADDRESS         USAGE DATA.
+          05 UP-DEPOSIT-INCREASE    PIC S9(18) USAGE COMP-5.
+       01 WS-BIND-PROPOSAL-DATUM.
+          05 PD-PROPOSAL-BEACON-POLICY  USAGE DATA.
+          05 PD-ACTIVE-BEACON-POLICY    USAGE DATA.
+          05 PD-OFFER-ASSET             USAGE DATA.
+          05 PD-OFFER-QUANTITY          USAGE DATA.
+          05 PD-ASK-ASSET               USAGE DATA.
+          05 PD-TRADING-PAIR-BEACON     USAGE DATA.
+          05 PD-OFFER-ASSET-BEACON      USAGE DATA.
+          05 PD-ASK-ASSET-BEACON        USAGE DATA.
+          05 PD-PREMIUM-ASSET           USAGE DATA.
+          05 PD-PREMIUM-ASSET-BEACON    USAGE DATA.
+          05 PD-CONTRACT-DEPOSIT        USAGE DATA.
+          05 PD-PAYMENT-ADDRESS         USAGE DATA.
+          05 PD-POSSIBLE-TERMS          USAGE DATA.
+       01 WS-BIND-ACTIVE-DATUM.
+          05 AD-PROPOSAL-BEACON-POLICY  USAGE DATA.
+          05 AD-ACTIVE-BEACON-POLICY    USAGE DATA.
+          05 AD-ADDRESS-OBSERVER-HASH   USAGE DATA.
+          05 AD-OFFER-ASSET             USAGE DATA.
+          05 AD-OFFER-QUANTITY          USAGE DATA.
+          05 AD-ASK-ASSET               USAGE DATA.
+          05 AD-TRADING-PAIR-BEACON     USAGE DATA.
+          05 AD-OFFER-ASSET-BEACON      USAGE DATA.
+          05 AD-ASK-ASSET-BEACON        USAGE DATA.
+          05 AD-STRIKE-PRICE            USAGE DATA.
+          05 AD-EXPIRATION              USAGE DATA.
+          05 AD-CONTRACT-DEPOSIT        USAGE DATA.
+          05 AD-PAYMENT-ADDRESS         USAGE DATA.
+          05 AD-CONTRACT-ID             USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own input; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (companions; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals (approval; gap)
+             03 FILLER         USAGE DATA. *> validity range (no time
+      *                          policy in this validator)
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers map (gap)
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * OptionsRedeemer = Constr 0 CloseOrUpdateProposal |
+      * Constr 1 PurchaseContract{desired_terms_index} |
+      * Constr 2 ExecuteContract | Constr 3 CloseExpiredContract |
+      * Constr 4 UpdatePaymentAddress{new_address, deposit_increase}
+      * SpendingScript = Constr 1 [TxOutRef, Maybe OptionsDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just OptionsDatum; the payload is a
+      * sum type (PROPOSAL = Constr 0 | ACTIVE = Constr 1), so no
+      * TAG is stated here and EVALUATE MATCHING dispatches the
+      * arm (CU-048 precedent).
+             03 OPTIONS-DATUM  USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-OPTIONS-SCRIPT.
+      *
+      *    A spending datum is required (Aiken: fn
+      *    options_script(datum, redeemer, ctx),
+      *    cardano-options.ak 34); the redeemer then picks the
+      *    action (redeemers.ak 4-20).
+      *
+           IF OPTIONS-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+                       PERFORM CLOSE-OR-UPDATE-PROPOSAL
+                   WHEN CONSTR 1 (PC-TERMS-INDEX)
+                       PERFORM PURCHASE-CONTRACT
+                   WHEN CONSTR 2 ()
+                       PERFORM EXECUTE-CONTRACT
+                   WHEN CONSTR 3 ()
+                       PERFORM CLOSE-EXPIRED-CONTRACT
+                   WHEN CONSTR 4 (UP-NEW-ADDRESS,
+                           UP-DEPOSIT-INCREASE)
+                       PERFORM UPDATE-PAYMENT-ADDRESS
+                   WHEN OTHER
+                       REJECT BECAUSE
+                           "OPTIONS REDEEMER NOT RECOGNISED"
+               END-EVALUATE
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CLOSE-OR-UPDATE-PROPOSAL.
+      *
+      *    CloseOrUpdateProposal (cardano-options.ak 36-81). The
+      *    datum must be a ProposalDatum (56-59). The writer's
+      *    staking credential must approve (63-67; utils.ak
+      *    60-77), and if the UTxO carries proposal beacons the
+      *    proposal beacon script must have been executed with
+      *    CreateCloseOrUpdateProposals (69-79; utils.ak 126-141).
+      *    Those legs need the input address staking credential,
+      *    a withdrawals scan and a redeemers-map lookup — all
+      *    gaps (banner); accepting on the datum shape alone
+      *    would authorize unverified closes and updates, so the
+      *    arm fails closed (CBL-28(b)).
+      *
+           EVALUATE MATCHING OPTIONS-DATUM
+               WHEN CONSTR 0 (PD-PROPOSAL-BEACON-POLICY,
+                       PD-ACTIVE-BEACON-POLICY, PD-OFFER-ASSET,
+                       PD-OFFER-QUANTITY, PD-ASK-ASSET,
+                       PD-TRADING-PAIR-BEACON,
+                       PD-OFFER-ASSET-BEACON, PD-ASK-ASSET-BEACON,
+                       PD-PREMIUM-ASSET, PD-PREMIUM-ASSET-BEACON,
+                       PD-CONTRACT-DEPOSIT, PD-PAYMENT-ADDRESS,
+                       PD-POSSIBLE-TERMS)
+                   REJECT BECAUSE
+                       "PROPOSAL APPROVAL NOT EXPRESSIBLE"
+               WHEN OTHER
+                   REJECT BECAUSE "UTXO IS NOT A PROPOSAL UTXO"
+           END-EVALUATE.
+      *
+       PURCHASE-CONTRACT.
+      *
+      *    PurchaseContract (cardano-options.ak 83-109). The
+      *    datum must be a ProposalDatum (93-97); the active
+      *    beacon script must then have been executed as a
+      *    minting purpose on the datum's active_beacon_policy_id
+      *    with redeemer
+      *    PurchaseExecuteOrCloseExpired(proposal_beacon_policy_id)
+      *    (99-108) — a redeemers-map equality, a gap (banner);
+      *    the arm fails closed (CBL-28(b)). The redeemer's
+      *    desired_terms_index selects the terms inside the
+      *    beacon script's discipline, not here.
+      *
+           EVALUATE MATCHING OPTIONS-DATUM
+               WHEN CONSTR 0 (PD-PROPOSAL-BEACON-POLICY,
+                       PD-ACTIVE-BEACON-POLICY, PD-OFFER-ASSET,
+                       PD-OFFER-QUANTITY, PD-ASK-ASSET,
+                       PD-TRADING-PAIR-BEACON,
+                       PD-OFFER-ASSET-BEACON, PD-ASK-ASSET-BEACON,
+                       PD-PREMIUM-ASSET, PD-PREMIUM-ASSET-BEACON,
+                       PD-CONTRACT-DEPOSIT, PD-PAYMENT-ADDRESS,
+                       PD-POSSIBLE-TERMS)
+                   REJECT BECAUSE
+                       "ACTIVE BEACON REDEEMER CHECK NOT EXPRESSIBLE"
+               WHEN OTHER
+                   REJECT BECAUSE "UTXO IS NOT A PROPOSAL UTXO"
+           END-EVALUATE.
+      *
+       EXECUTE-CONTRACT.
+      *
+      *    ExecuteContract (cardano-options.ak 111-144). The
+      *    datum must be an ActiveDatum (129-133); the active
+      *    beacon script must then have been executed with
+      *    PurchaseExecuteOrCloseExpired(proposal_beacon_policy_id)
+      *    as a minting purpose (135-143) — a redeemers-map
+      *    equality, a gap (banner); the arm fails closed
+      *    (CBL-28(b)). Expiry and Key-NFT burning are the beacon
+      *    script's checks.
+      *
+           EVALUATE MATCHING OPTIONS-DATUM
+               WHEN CONSTR 1 (AD-PROPOSAL-BEACON-POLICY,
+                       AD-ACTIVE-BEACON-POLICY,
+                       AD-ADDRESS-OBSERVER-HASH, AD-OFFER-ASSET,
+                       AD-OFFER-QUANTITY, AD-ASK-ASSET,
+                       AD-TRADING-PAIR-BEACON,
+                       AD-OFFER-ASSET-BEACON, AD-ASK-ASSET-BEACON,
+                       AD-STRIKE-PRICE, AD-EXPIRATION,
+                       AD-CONTRACT-DEPOSIT, AD-PAYMENT-ADDRESS,
+                       AD-CONTRACT-ID)
+                   REJECT BECAUSE
+                       "ACTIVE BEACON REDEEMER CHECK NOT EXPRESSIBLE"
+               WHEN OTHER
+                   REJECT BECAUSE "UTXO IS NOT AN ACTIVE UTXO"
+           END-EVALUATE.
+      *
+       CLOSE-EXPIRED-CONTRACT.
+      *
+      *    CloseExpiredContract (cardano-options.ak 146-186). The
+      *    datum must be an ActiveDatum (163-167); the writer's
+      *    staking credential must approve (171-175) and, when
+      *    the UTxO carries active beacons, the active beacon
+      *    script must have been executed with
+      *    PurchaseExecuteOrCloseExpired(proposal_beacon_policy_id)
+      *    (177-184) — input-address approval and redeemers-map
+      *    gaps (banner); the arm fails closed (CBL-28(b)).
+      *
+           EVALUATE MATCHING OPTIONS-DATUM
+               WHEN CONSTR 1 (AD-PROPOSAL-BEACON-POLICY,
+                       AD-ACTIVE-BEACON-POLICY,
+                       AD-ADDRESS-OBSERVER-HASH, AD-OFFER-ASSET,
+                       AD-OFFER-QUANTITY, AD-ASK-ASSET,
+                       AD-TRADING-PAIR-BEACON,
+                       AD-OFFER-ASSET-BEACON, AD-ASK-ASSET-BEACON,
+                       AD-STRIKE-PRICE, AD-EXPIRATION,
+                       AD-CONTRACT-DEPOSIT, AD-PAYMENT-ADDRESS,
+                       AD-CONTRACT-ID)
+                   REJECT BECAUSE
+                       "ACTIVE CLOSE APPROVAL NOT EXPRESSIBLE"
+               WHEN OTHER
+                   REJECT BECAUSE "UTXO IS NOT AN ACTIVE UTXO"
+           END-EVALUATE.
+      *
+       UPDATE-PAYMENT-ADDRESS.
+      *
+      *    UpdatePaymentAddress (cardano-options.ak 188-223). The
+      *    datum must be an ActiveDatum (204-207); the writer's
+      *    staking credential must approve (209-213) and the
+      *    address update observer script must have been executed
+      *    as a rewarding script (218-221; utils.ak 145-150) —
+      *    input-address approval and withdrawals-lookup gaps
+      *    (banner); the arm fails closed (CBL-28(b)). The
+      *    redeemer's new_address and deposit_increase feed the
+      *    observer's output discipline, not this validator.
+      *
+           EVALUATE MATCHING OPTIONS-DATUM
+               WHEN CONSTR 1 (AD-PROPOSAL-BEACON-POLICY,
+                       AD-ACTIVE-BEACON-POLICY,
+                       AD-ADDRESS-OBSERVER-HASH, AD-OFFER-ASSET,
+                       AD-OFFER-QUANTITY, AD-ASK-ASSET,
+                       AD-TRADING-PAIR-BEACON,
+                       AD-OFFER-ASSET-BEACON, AD-ASK-ASSET-BEACON,
+                       AD-STRIKE-PRICE, AD-EXPIRATION,
+                       AD-CONTRACT-DEPOSIT, AD-PAYMENT-ADDRESS,
+                       AD-CONTRACT-ID)
+                   REJECT BECAUSE
+                       "ADDRESS UPDATE APPROVAL NOT EXPRESSIBLE"
+               WHEN OTHER
+                   REJECT BECAUSE "UTXO IS NOT AN ACTIVE UTXO"
+           END-EVALUATE.
+      *
+       END CONTRACT CU-055-CARDANO-OPTIONS.

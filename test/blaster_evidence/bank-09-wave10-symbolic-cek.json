@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "bank-09-wave10-symbolic-cek",
+  "date": "2026-08-08",
+  "classification": "DEFERRED",
+  "valid": false,
+  "falsified": false,
+  "newValidOrFalsifiedClaim": false,
+  "controllerBranch": "audit/2026-06-17-findings",
+  "goalBase": "8ef92f55464169db818ca57c8eb092d2bfcc4d4c",
+  "stage0": {
+    "evidenceStatus": {
+      "specializedBuildArtifactsAndLakeTracesPreserved": true,
+      "ordinaryTimeoutTranscriptPreserved": false,
+      "anchorInspectionTranscriptPreserved": false,
+      "observationalFactsAreControllerReportedWhereTranscriptIsAbsent": true
+    },
+    "staleCachedPreparedRejected": true,
+    "ordinaryCleanPreparedBuild": {
+      "wallClockCapSeconds": 300,
+      "outcome": "controller-observed timeout"
+    },
+    "specializedIndependentAnchor": {
+      "status": "PASS",
+      "declaration": "CabolBlaster.Prepared.applied_bank_09_twin_bank_double_satisfaction_defect.prop",
+      "type": "CardanoLedgerApi.V3.ScriptContext → PlutusCore.UPLC.CekMachine.State",
+      "treeSize": 13645,
+      "approximateDepth": 146,
+      "bodyRepresentationBytes": 4456457,
+      "bodyRepresentationSha256": "5b9034e68bee672fbb71030e8b4e6afc5878cdb8c8c9875b0dc2d0063ab35917",
+      "preparedOleanSha256": "9385d35f3abef00429e19e6b52075c8f0953c6d2ee8734794e0bb2df1ba76005",
+      "anchorAxioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "witnessAxioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "baselineAxiomAllowlist": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "isNamedRootEquality": false,
+      "isProductClosure": false
+    },
+    "pins": {
+      "plutusCore": "0cc9b4604afc33eb3df9c1d44faeeadf63044869",
+      "blaster": "402f6d22c1fc42e6e26255faac77e15b2450e4ab",
+      "cardanoLedgerApi": "577e3eb03b5be09354cfdb1c0d0c12e9e16541a0",
+      "lean": "4.24.0"
+    }
+  },
+  "luna": {
+    "primary": {
+      "adapter": "copilot",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "exitCode": 1,
+      "outcome": "monthly-quota-exhausted"
+    },
+    "fallback": {
+      "adapter": "codex",
+      "model": "gpt-5.6-luna",
+      "mode": "impl",
+      "effort": "high",
+      "exitCode": 0,
+      "selfVerdict": "PARTIAL/FAIL",
+      "commitCreated": false
+    }
+  },
+  "stage1A": {
+    "status": "FAIL",
+    "acceptedFiles": [],
+    "commitCreated": false,
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-w10-symcek-core",
+    "branch": "blaster/harden-w10-symbolic-cek-core",
+    "resourceWrapper": {
+      "escapedProcessGroupTestPresent": false,
+      "postLaunchInternalFailureCleanupTestPresent": false,
+      "escapedProcessGroupContainmentEstablished": false,
+      "postLaunchInternalFailureCleanupEstablished": false,
+      "failClosed": false
+    },
+    "commandBudget": {
+      "cap": 6,
+      "wrapperLedgerRecords": 8,
+      "literalHeavyweightCommands": 10,
+      "actualLakeOrLeanCommands": 9,
+      "preLaunchFailures": 1,
+      "recordedWrapperElapsedSeconds": 6.795200542,
+      "aggregateWallClockCapSeconds": 900,
+      "capPassed": false
+    },
+    "leanAcceptance": {
+      "freshOleanForFinalSource": false,
+      "kernelEquality": false,
+      "fixedRootNegatives": false,
+      "rootDependencyProof": false,
+      "provenanceAudit": false,
+      "alphaAndReorderingDeterminism": false,
+      "authoritativeCollectAxioms": false,
+      "completeDependency": false
+    },
+    "disposition": "all generated source quarantined as failed evidence; nothing merged"
+  },
+  "hypotheses": {
+    "H1": {
+      "status": "DEFERRED",
+      "falsified": false,
+      "reason": "Stage 1A resource and acceptance prerequisites failed before bank-09 hypothesis testing",
+      "bank09NamedRootEquality": false,
+      "exactThreeByTwoTheorem": false
+    },
+    "H2": {
+      "status": "SKIPPED",
+      "reason": "fail-fast law requires accepted H1 first",
+      "symbolicCekSoundness": false
+    }
+  },
+  "artifacts": {
+    "acceptedSymbolicCekEngine": null,
+    "propExecBridge": null,
+    "bank09NamedRootEquality": null,
+    "exactThreeByTwoTheorem": null,
+    "freshAcceptedOlean": null
+  },
+  "evidenceRoot": "lode/critical-review/bank09-symbolic-cek-2026-08-08/evidence",
+  "evidenceDigests": "lode/critical-review/bank09-symbolic-cek-2026-08-08/evidence/DIGESTS.txt",
+  "claimBoundary": {
+    "productClosed": "24/24 unchanged",
+    "universalLiftRebuild": "6/7 unchanged",
+    "bank09UniversalLift": "trusted-digest-only",
+    "freeLeaf": "hard-deferred-by-proof",
+    "symbolicCekEngine": "toy-only; no accepted engine",
+    "propExecBridge": "absent",
+    "newValidOrFalsifiedClaim": false
+  },
+  "conclusion": "H1 DEFERRED: the route was not falsified, but Stage 1A failed resource containment, command-budget, fixture, equality, negative, determinism, dependency, and axiom gates. H2 was skipped."
+}

@@ -1,0 +1,25 @@
+% FC01 refund — locked module (FAM-1 rewrite of the Mercury typed source).
+% The custodian key is enrolled (frozen c32.credential:cust); refund accepts
+% iff the custodian signed. No datum or validity check, as in the original:
+% the head binds any spending datum.
+:- module(fc01_vesting_refund, [refund/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(refund/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(custodian/1).
+:- argument(custodian/1, 1, payment_key_hash, out).
+:- determinism(custodian/1, semidet).
+
+custodian(pkh('08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4')).
+
+refund(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum)
+    )
+) :-
+    custodian(Key),
+    tx_signer(TxInfo, Key).

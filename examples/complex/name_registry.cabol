@@ -1,0 +1,196 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. NAME-REGISTRY.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-30".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * ENS-style name registry validator. Each registered name
+      * lives in its own UTxO at this script. The name binds an
+      * OWNER (the authority that can transfer or repoint) to a
+      * RESOLVED PKH (the address the name currently resolves to;
+      * may differ from OWNER, supporting custodial setups). A
+      * registration has an EXPIRY POSIX time; once past, the name
+      * is open to anyone who pays the renewal fee.
+      *
+      * Four redeemer actions:
+      *
+      *   RENEW (0): anyone may pay ANNUAL-FEE lovelace to the
+      *              REGISTRY-AUTHORITY in exchange for extending
+      *              the name's EXPIRY by exactly ONE-YEAR. Useful
+      *              as a public good — third parties can keep
+      *              meaningful names alive on behalf of their
+      *              owners. Tx must be BEFORE current EXPIRY (use
+      *              RECLAIM after expiry).
+      *
+      *   TRANSFER (1): OWNER signs, the name's OWNER becomes
+      *                 NEW-OWNER-PKH and RESOLVED-PKH becomes
+      *                 NEW-RESOLVED-PKH (new owner sets the
+      *                 initial resolution). EXPIRY unchanged.
+      *                 Must be BEFORE EXPIRY.
+      *
+      *   UPDATE-RESOLVED (2): OWNER signs, only RESOLVED-PKH
+      *                        changes. EXPIRY unchanged. Must be
+      *                        BEFORE EXPIRY.
+      *
+      *   RECLAIM (3): tx must be AFTER EXPIRY. NEW-OWNER-PKH may
+      *                seize the name by paying ANNUAL-FEE to the
+      *                REGISTRY-AUTHORITY; the new EXPIRY is
+      *                tx-valid-from + ONE-YEAR (validator-
+      *                computed; redeemer can't game it). OWNER
+      *                and RESOLVED reset to redeemer-supplied
+      *                values.
+      *
+      * Continuing output threading mirrors the AMM / Djed shape:
+      * exactly-one output at the script, datum carries forward
+      * the immutable bits (NAME, REGISTRY-AUTHORITY-PKH,
+      * ANNUAL-FEE, ONE-YEAR) plus the action's mutable updates.
+      *
+      * Initial registration (creating the first UTxO for a name)
+      * is an admin tx outside the validator's reach. This script
+      * gates state changes on EXISTING name UTxOs only.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT REGISTRY-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "ababababababababababababababababababababababcafe11111111".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-CALC.
+          05 WS-NOW              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-EXPIRY       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-OWNER        PIC X(28) VALUE
+              x"00000000000000000000000000000000000000000000000000000000".
+          05 WS-NEW-RESOLVED     PIC X(28) VALUE
+              x"00000000000000000000000000000000000000000000000000000000".
+       01 WS-CHECK.
+          05 WS-FEE-PAID         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 NAME-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 NAME-REDEEMER.
+          10 ACTION                  PIC 9(1).
+             88 ACT-RENEW            VALUE 0.
+             88 ACT-TRANSFER         VALUE 1.
+             88 ACT-UPDATE-RESOLVED  VALUE 2.
+             88 ACT-RECLAIM          VALUE 3.
+          10 NEW-OWNER-PKH           PIC X(28).
+          10 NEW-RESOLVED-PKH        PIC X(28).
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 NAME-DATUM.
+          15 NAME-LABEL              PIC X(8).
+          15 OWNER-PKH               PIC X(28).
+          15 EXPIRY                  PIC S9(18) USAGE COMP-5.
+          15 RESOLVED-PKH            PIC X(28).
+          15 REGISTRY-AUTHORITY-PKH  PIC X(28).
+          15 ANNUAL-FEE              PIC S9(18) USAGE COMP-5.
+          15 ONE-YEAR                PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-NAME.
+           EVALUATE TRUE
+              WHEN ACT-RENEW
+                 PERFORM HANDLE-RENEW
+              WHEN ACT-TRANSFER
+                 PERFORM HANDLE-TRANSFER
+              WHEN ACT-UPDATE-RESOLVED
+                 PERFORM HANDLE-UPDATE-RESOLVED
+              WHEN ACT-RECLAIM
+                 PERFORM HANDLE-RECLAIM
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT CHECKS ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING REGISTRY-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing name UTxO"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH REGISTRY-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM NAME-DATUM
+              REPLACING OWNER-PKH BY WS-NEW-OWNER
+                        EXPIRY BY WS-NEW-EXPIRY
+                        RESOLVED-PKH BY WS-NEW-RESOLVED.
+      *
+           ACCEPT.
+      *
+      *    ===================== RENEW =====================
+       HANDLE-RENEW.
+      *    Must be still within the current EXPIRY window. Past
+      *    expiry, RECLAIM is the right action.
+           VALIDATE TIME-RANGE IS BEFORE EXPIRY.
+      *
+      *    Annual fee paid to the registry authority.
+           CALL "value-paid-to-pubkey"
+              USING REGISTRY-AUTHORITY-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-FEE-PAID.
+           IF WS-FEE-PAID < ANNUAL-FEE
+              REJECT BECAUSE "renewal fee underpaid"
+           END-IF.
+      *
+      *    Compute new state: EXPIRY += ONE-YEAR; ownership /
+      *    resolution unchanged.
+           COMPUTE WS-NEW-EXPIRY = EXPIRY + ONE-YEAR.
+           MOVE OWNER-PKH TO WS-NEW-OWNER.
+           MOVE RESOLVED-PKH TO WS-NEW-RESOLVED.
+      *
+      *    ==================== TRANSFER ===================
+       HANDLE-TRANSFER.
+           VALIDATE TIME-RANGE IS BEFORE EXPIRY.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+      *
+      *    OWNER and RESOLVED change; EXPIRY untouched.
+           MOVE EXPIRY TO WS-NEW-EXPIRY.
+           MOVE NEW-OWNER-PKH TO WS-NEW-OWNER.
+           MOVE NEW-RESOLVED-PKH TO WS-NEW-RESOLVED.
+      *
+      *    ================ UPDATE-RESOLVED ================
+       HANDLE-UPDATE-RESOLVED.
+           VALIDATE TIME-RANGE IS BEFORE EXPIRY.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+      *
+      *    Only RESOLVED changes; OWNER + EXPIRY untouched.
+           MOVE EXPIRY TO WS-NEW-EXPIRY.
+           MOVE OWNER-PKH TO WS-NEW-OWNER.
+           MOVE NEW-RESOLVED-PKH TO WS-NEW-RESOLVED.
+      *
+      *    =================== RECLAIM =====================
+       HANDLE-RECLAIM.
+      *    Only after expiry.
+           VALIDATE TIME-RANGE IS AFTER EXPIRY.
+      *
+      *    Annual fee paid to the registry authority.
+           CALL "value-paid-to-pubkey"
+              USING REGISTRY-AUTHORITY-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-FEE-PAID.
+           IF WS-FEE-PAID < ANNUAL-FEE
+              REJECT BECAUSE "reclaim fee underpaid"
+           END-IF.
+      *
+      *    Validator computes NEW-EXPIRY from tx-valid-from so the
+      *    redeemer can't extend ownership without paying for it.
+           CALL "tx-valid-from" RETURNING WS-NOW.
+           COMPUTE WS-NEW-EXPIRY = WS-NOW + ONE-YEAR.
+           MOVE NEW-OWNER-PKH TO WS-NEW-OWNER.
+           MOVE NEW-RESOLVED-PKH TO WS-NEW-RESOLVED.
+      *
+       END CONTRACT NAME-REGISTRY.

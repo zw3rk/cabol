@@ -1,0 +1,61 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIMPLE-MULTISIG.
+       AUTHOR. "CABOL-TEST-SUITE".
+       DATE-WRITTEN. "2025-11-10".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 CONTEXT.
+          10 TX-SIGNER-1 PIC X(56).
+          10 TX-SIGNER-2 PIC X(56).
+          10 TX-SIGNER-3 PIC X(56).
+      *
+       05 ACTION.
+          10 FILLER PIC X(1).
+      *
+       05 SCRIPT-INFO.
+
+       10 SIGNERS.
+          15 SIGNER-1 PIC X(56).
+          15 SIGNER-2 PIC X(56).
+          15 SIGNER-3 PIC X(56).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    COUNT SIGNATURES BY CHECKING EACH SIGNER EXPLICITLY.
+      *    CHECK IF AT LEAST 2 OF THE 3 SIGNERS HAVE SIGNED.
+      *
+           IF SIGNER-1 = TX-SIGNER-1
+               OR SIGNER-1 = TX-SIGNER-2
+               OR SIGNER-1 = TX-SIGNER-3
+               IF SIGNER-2 = TX-SIGNER-1
+                   OR SIGNER-2 = TX-SIGNER-2
+                   OR SIGNER-2 = TX-SIGNER-3
+                   ACCEPT
+               END-IF
+               IF SIGNER-3 = TX-SIGNER-1
+                   OR SIGNER-3 = TX-SIGNER-2
+                   OR SIGNER-3 = TX-SIGNER-3
+                   ACCEPT
+               END-IF
+           END-IF.
+      *
+           IF SIGNER-2 = TX-SIGNER-1
+               OR SIGNER-2 = TX-SIGNER-2
+               OR SIGNER-2 = TX-SIGNER-3
+               IF SIGNER-3 = TX-SIGNER-1
+                   OR SIGNER-3 = TX-SIGNER-2
+                   OR SIGNER-3 = TX-SIGNER-3
+                   ACCEPT
+               END-IF
+           END-IF.
+      *
+           REJECT BECAUSE "NEED AT LEAST 2 SIGNATURES".
+      *
+       END CONTRACT SIMPLE-MULTISIG.

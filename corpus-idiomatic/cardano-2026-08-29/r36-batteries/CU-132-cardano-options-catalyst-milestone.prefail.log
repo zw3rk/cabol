@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-132-cardano-options-catalyst-milestone.prefail.log
+unit: CU-132-cardano-options-catalyst-milestone  corpus-row: CC-0132
+oracle: {"blob_sha": "ec6e42f2f72ecd505fd813fc9f15f5fdaa4a7d2a", "commit": "5becc49909e32187a59f883ccde5e55d1fd388a5", "note": "spend Execute/Retrieve/CancelEarly (option.ak:131-333); Retrieve needs the derived NFT burnt once (option.ak:270-271, name recipe option.ak:44-47), the seller signature (273), validity lower bound >= end (276), and an output paying a seller-key credential (279-288); Retrieve redeemer is Constr 1 (types.ak:58-65); datum fields per CU-132 cabol :46-53; PRE-GAP form battery", "path": "aiken/options/validators/option.ak", "repo": "geniusyield/cardano-options-catalyst-m2", "sha256": "fd2a8709ea08b739f701849fb6f2481b5747d279778ec2f82d596f98688db25b"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_115_16191
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-retrieve  expect=accept
+  why: source Retrieve accepts: burn of -1 under the probe instantiation of the unrecorded nft_policy_id parameter (option.ak:131; karda header parameter-gap note) with the derived name sha256(0x00 || spent-txid) per option.ak:44-47, seller signs (273), lower 2000 >= end 1000 (276), 5M lovelace pays the seller key (279-288); datum asset-class positions carried as 0 (artifact decode takes integers there; Retrieve legs option.ak:269-296 do not consult them); artifact fails closed (0b) so it rejects
+  default=reject o1=reject MISMATCH
+  encode: 
+row reject-retrieve-early  expect=reject
+  why: source rejects: validity lower bound 500 < end 1000 (option.ak:276); artifact rejects (0b)
+  default=reject o1=reject OK
+  encode: 
+row reject-retrieve-unsigned  expect=reject
+  why: source rejects: seller key does not sign (option.ak:273); artifact rejects (0b)
+  default=reject o1=reject OK
+  encode: 
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-retrieve mismatch (default=reject o1=reject)

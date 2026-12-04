@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/contracts/arithmetic_proper_span.uplc",
+  "sourceRoot": "",
+  "sources": ["test/contracts/arithmetic_proper.cabol"],
+  "names": ["addInteger"],
+  "mappings": "8TAoBIA"
+}

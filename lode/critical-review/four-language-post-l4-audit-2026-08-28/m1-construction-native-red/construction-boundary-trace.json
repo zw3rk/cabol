@@ -1,0 +1,576 @@
+{
+  "source_pins": {
+    "src/cps/transform.ml": "c33a2ed5eebba43b924dfee19f6b20604adbaaf9102ada679b5c04c2dbb43377",
+    "src/cps/transform_utils.ml": "9020ae92dd9b5024f73bd67f68b96c3d73c6d8bf00aed0a9aca8b3ca1bbfb0d9",
+    "src/cps/transform_perform.ml": "7e9864d2e544dbeaf60421fe5eb56ab720edbab03f866092bfe6c3fa22034122",
+    "src/cps/optimize.ml": "79571c8453a69d637b307c68c6d4cc55f903e5d1efd09c7ebce9d9fa209fbcd0"
+  },
+  "kind": "Python construction/sequence characterization only; native controls pending",
+  "cases": [
+    {
+      "case": "top-level PERFORM with rest bypasses transform_stmt",
+      "constructed": [
+        "Located",
+        {
+          "filename": "boundary.cabol",
+          "line_start": 10,
+          "col_start": 2,
+          "line_end": 10,
+          "col_end": 20
+        },
+        [
+          "Let",
+          "x",
+          [
+            "Value",
+            0
+          ],
+          [
+            "Located",
+            {
+              "filename": "boundary.cabol",
+              "line_start": 20,
+              "col_start": 2,
+              "line_end": 20,
+              "col_end": 20
+            },
+            [
+              "Let",
+              "y",
+              [
+                "Value",
+                0
+              ],
+              [
+                "Let",
+                "loop",
+                [
+                  "App",
+                  [
+                    "Value",
+                    "builtin:fix"
+                  ],
+                  [
+                    [
+                      "App",
+                      [
+                        "Value",
+                        "builtin:lambda"
+                      ],
+                      [
+                        [
+                          "Var",
+                          "self"
+                        ],
+                        [
+                          "App",
+                          [
+                            "Value",
+                            "builtin:lambda"
+                          ],
+                          [
+                            [
+                              "Var",
+                              "x"
+                            ],
+                            [
+                              "App",
+                              [
+                                "Value",
+                                "builtin:lambda"
+                              ],
+                              [
+                                [
+                                  "Var",
+                                  "y"
+                                ],
+                                [
+                                  "Value",
+                                  "unit"
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ],
+                [
+                  "App",
+                  [
+                    "Var",
+                    "loop"
+                  ],
+                  [
+                    [
+                      "Var",
+                      "x"
+                    ],
+                    [
+                      "Var",
+                      "y"
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "initializer_explicit_leaf_origins": [
+        [
+          "x",
+          null
+        ],
+        [
+          "y",
+          null
+        ]
+      ],
+      "intended_fallbacks": [
+        [
+          "x",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 10,
+            "col_start": 2,
+            "line_end": 10,
+            "col_end": 20
+          }
+        ],
+        [
+          "y",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 20,
+            "col_start": 2,
+            "line_end": 20,
+            "col_end": 20
+          }
+        ]
+      ],
+      "correct_producer_fallback_still_available": true
+    },
+    {
+      "case": "final PERFORM passes through transform_stmt",
+      "constructed": [
+        "Located",
+        {
+          "filename": "boundary.cabol",
+          "line_start": 10,
+          "col_start": 2,
+          "line_end": 10,
+          "col_end": 20
+        },
+        [
+          "Let",
+          "x",
+          [
+            "Value",
+            0
+          ],
+          [
+            "Located",
+            {
+              "filename": "boundary.cabol",
+              "line_start": 20,
+              "col_start": 2,
+              "line_end": 20,
+              "col_end": 20
+            },
+            [
+              "Let",
+              "y",
+              [
+                "Value",
+                0
+              ],
+              [
+                "Located",
+                {
+                  "filename": "boundary.cabol",
+                  "line_start": 30,
+                  "col_start": 2,
+                  "line_end": 30,
+                  "col_end": 20
+                },
+                [
+                  "Let",
+                  "loop",
+                  [
+                    "App",
+                    [
+                      "Value",
+                      "builtin:fix"
+                    ],
+                    [
+                      [
+                        "App",
+                        [
+                          "Value",
+                          "builtin:lambda"
+                        ],
+                        [
+                          [
+                            "Var",
+                            "self"
+                          ],
+                          [
+                            "App",
+                            [
+                              "Value",
+                              "builtin:lambda"
+                            ],
+                            [
+                              [
+                                "Var",
+                                "x"
+                              ],
+                              [
+                                "App",
+                                [
+                                  "Value",
+                                  "builtin:lambda"
+                                ],
+                                [
+                                  [
+                                    "Var",
+                                    "y"
+                                  ],
+                                  [
+                                    "Value",
+                                    "unit"
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  ],
+                  [
+                    "App",
+                    [
+                      "Located",
+                      {
+                        "filename": "boundary.cabol",
+                        "line_start": 30,
+                        "col_start": 2,
+                        "line_end": 30,
+                        "col_end": 20
+                      },
+                      [
+                        "Var",
+                        "loop"
+                      ]
+                    ],
+                    [
+                      [
+                        "Located",
+                        {
+                          "filename": "boundary.cabol",
+                          "line_start": 30,
+                          "col_start": 2,
+                          "line_end": 30,
+                          "col_end": 20
+                        },
+                        [
+                          "Var",
+                          "x"
+                        ]
+                      ],
+                      [
+                        "Located",
+                        {
+                          "filename": "boundary.cabol",
+                          "line_start": 30,
+                          "col_start": 2,
+                          "line_end": 30,
+                          "col_end": 20
+                        },
+                        [
+                          "Var",
+                          "y"
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "initializer_explicit_leaf_origins": [
+        [
+          "x",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 30,
+            "col_start": 2,
+            "line_end": 30,
+            "col_end": 20
+          }
+        ],
+        [
+          "y",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 30,
+            "col_start": 2,
+            "line_end": 30,
+            "col_end": 20
+          }
+        ]
+      ],
+      "intended_fallbacks": [
+        [
+          "x",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 10,
+            "col_start": 2,
+            "line_end": 10,
+            "col_end": 20
+          }
+        ],
+        [
+          "y",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 20,
+            "col_start": 2,
+            "line_end": 20,
+            "col_end": 20
+          }
+        ]
+      ],
+      "correct_producer_fallback_still_available": false
+    },
+    {
+      "case": "enclosing IF rewalks already-sequenced child statements",
+      "constructed": [
+        "Located",
+        {
+          "filename": "boundary.cabol",
+          "line_start": 40,
+          "col_start": 2,
+          "line_end": 40,
+          "col_end": 20
+        },
+        [
+          "If",
+          [
+            "Located",
+            {
+              "filename": "boundary.cabol",
+              "line_start": 40,
+              "col_start": 2,
+              "line_end": 40,
+              "col_end": 20
+            },
+            [
+              "Var",
+              "condition"
+            ]
+          ],
+          [
+            "Located",
+            {
+              "filename": "boundary.cabol",
+              "line_start": 10,
+              "col_start": 2,
+              "line_end": 10,
+              "col_end": 20
+            },
+            [
+              "Let",
+              "x",
+              [
+                "Value",
+                0
+              ],
+              [
+                "Located",
+                {
+                  "filename": "boundary.cabol",
+                  "line_start": 20,
+                  "col_start": 2,
+                  "line_end": 20,
+                  "col_end": 20
+                },
+                [
+                  "Let",
+                  "y",
+                  [
+                    "Value",
+                    0
+                  ],
+                  [
+                    "Let",
+                    "loop",
+                    [
+                      "App",
+                      [
+                        "Value",
+                        "builtin:fix"
+                      ],
+                      [
+                        [
+                          "App",
+                          [
+                            "Value",
+                            "builtin:lambda"
+                          ],
+                          [
+                            [
+                              "Var",
+                              "self"
+                            ],
+                            [
+                              "App",
+                              [
+                                "Value",
+                                "builtin:lambda"
+                              ],
+                              [
+                                [
+                                  "Var",
+                                  "x"
+                                ],
+                                [
+                                  "App",
+                                  [
+                                    "Value",
+                                    "builtin:lambda"
+                                  ],
+                                  [
+                                    [
+                                      "Var",
+                                      "y"
+                                    ],
+                                    [
+                                      "Value",
+                                      "unit"
+                                    ]
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ],
+                    [
+                      "App",
+                      [
+                        "Located",
+                        {
+                          "filename": "boundary.cabol",
+                          "line_start": 20,
+                          "col_start": 2,
+                          "line_end": 20,
+                          "col_end": 20
+                        },
+                        [
+                          "Var",
+                          "loop"
+                        ]
+                      ],
+                      [
+                        [
+                          "Located",
+                          {
+                            "filename": "boundary.cabol",
+                            "line_start": 20,
+                            "col_start": 2,
+                            "line_end": 20,
+                            "col_end": 20
+                          },
+                          [
+                            "Var",
+                            "x"
+                          ]
+                        ],
+                        [
+                          "Located",
+                          {
+                            "filename": "boundary.cabol",
+                            "line_start": 20,
+                            "col_start": 2,
+                            "line_end": 20,
+                            "col_end": 20
+                          },
+                          [
+                            "Var",
+                            "y"
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          [
+            "Error",
+            "no"
+          ]
+        ]
+      ],
+      "initializer_explicit_leaf_origins": [
+        [
+          "x",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 20,
+            "col_start": 2,
+            "line_end": 20,
+            "col_end": 20
+          }
+        ],
+        [
+          "y",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 20,
+            "col_start": 2,
+            "line_end": 20,
+            "col_end": 20
+          }
+        ]
+      ],
+      "intended_fallbacks": [
+        [
+          "x",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 10,
+            "col_start": 2,
+            "line_end": 10,
+            "col_end": 20
+          }
+        ],
+        [
+          "y",
+          {
+            "filename": "boundary.cabol",
+            "line_start": 20,
+            "col_start": 2,
+            "line_end": 20,
+            "col_end": 20
+          }
+        ]
+      ],
+      "correct_producer_fallback_still_available": false
+    }
+  ],
+  "raw_alias_preserved": true,
+  "existing_explicit_alias_origin_preserved": true,
+  "wrapped_lambda_binder_preserved": true,
+  "internal_continuation_use_pinned": true,
+  "nearest_real_span_survives_dummy": true
+}

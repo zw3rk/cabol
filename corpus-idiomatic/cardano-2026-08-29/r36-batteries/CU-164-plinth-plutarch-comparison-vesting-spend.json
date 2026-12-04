@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0164",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "9deadefccac70c49a6a52f7b79003bb2cf21302f",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "note": "linear-vesting release (143-153, 211-238) with input/output ADA scans and continuation-output equality, none expressible on the locked surface; converted form refuses instead of shipping the gap",
+  "path": "src/Vesting/Contracts/Vesting.hs",
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "sha256": "ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5"
+ },
+ "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .VestingScheduleSatisfied.",
+ "rows": [],
+ "unit": "CU-164-plinth-plutarch-comparison-vesting-spend"
+}

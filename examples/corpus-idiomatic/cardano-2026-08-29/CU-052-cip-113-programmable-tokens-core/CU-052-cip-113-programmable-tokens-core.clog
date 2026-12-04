@@ -1,0 +1,102 @@
+% unit-id: CU-052-cip-113-programmable-tokens-core
+% corpus-row: CC-0052
+% source-repo: cardano-foundation/cip113-programmable-tokens
+% source-commit: 9db7e0629a1509cc9d41d069f0ef0ed251601173
+% source-path: validators/issuance_mint.ak
+% source-sha256: eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b
+% license: Apache-2.0
+% purpose: minting
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0052-cardalog
+% reviewer: queued
+%
+% CIP-113 programmable tokens — issuance minting policy (source
+% issuance_mint.ak): a mint-purpose validator with four parameters that
+% gates minting and burning of registered programmable tokens behind a
+% registry proof and a PLB custody rule. Policy decisions carried by this
+% record: (1) proof of instance — some withdrawal in tx.withdrawals must
+% carry the minting_logic_cred parameter (source lines 45-51, 128-135);
+% (2) the redeemer MintingRegistryProof (types.ak:115-117) selects the
+% custody proof mode: OutputIndex{index} (Constr 1) requires the registry
+% node as an OUTPUT at index — verify_registry_node binds its strict NFT
+% under registry_node_cs with asset name own_policy, an inline RegistryNode
+% datum whose key equals own_policy (source lines 88-105, 178-198) — and
+% then local custody; RefInput{index} (Constr 0) requires the node as a
+% REFERENCE input at index (source lines 107-124) and then accepts EITHER
+% a delegate cover OR local custody (source lines 114-124): the delegate
+% cover locates the coordination UTxO among reference inputs by the
+% params NFT asset name "ProtocolParams" (params.ak:9), reads the LIVE
+% delegate credentials from its datum fields 2 and 3 (issuance_mint.ak
+% lines 28-33), and is satisfied when the transfer validator's proofs
+% carry TokenExists{node_idx == index} (source lines 343-350) or the
+% third_party redeemer names registry_node_idx == index (source lines
+% 273-283, 288-329); (3) local custody no_escape (source lines 157-176):
+% every output either pays to the programmable_logic_base credential with
+% an inline stake credential and a seizable output shape, or carries zero
+% own_policy tokens; (4) accept iff the withdrawal proof AND the selected
+% custody mode both hold (source lines 128-135); any other script purpose
+% fails (source lines 138-140).
+%
+% purpose is minting and is preserved. The locked head schema has no
+% minting purpose constructor (a would-be minting_script/1 — the CU-005/
+% CU-084 recorded disposition), and giving the entry a spending_script
+% head would swap the purpose and fail-open under a purpose this validator
+% never runs.
+%
+% Locked-surface expressibility: the whole mint body rides on context
+% relations with no attested locked form — the withdrawals scan for the
+% minting-logic proof, the outputs scan of no_escape (per-output payment
+% credential test, own_policy token emptiness, inline stake credential,
+% seizable shape), the reference-input scan and tx.redeemers lookup of the
+% delegate cover, list.at indexing by the redeemer payload index, the
+% strict-NFT and inline-datum checks of verify_registry_node, and the
+% redeemer payload pattern itself (unattested redeemer-pattern heads,
+% CLG-15). The expressible subset is the entry declaration plus the
+% redeemer tag ladder.
+%
+% Posture (CLG-17, whole-policy rung): reject-all — export_validator
+% declares the entry, the two tag facts are kept, and NO clause selects
+% either tag (the CU-017 inexpressible-leg pattern); a solution accepts,
+% no solution rejects (LD-D1). Net acceptance relation (CLG-17): strictly
+% stronger than the source — every context rejects where the source
+% conditionally accepts a custody-proven mint, and nothing is accepted
+% where the source rejects. Fail-closed is the faithful posture: accepting
+% without the gapped custody and proof checks would authorize unverified
+% token issuance.
+%
+% Parameters (CLG-19.3): programmable_logic_base (Credential),
+% registry_node_cs (PolicyId), minting_logic_cred (Credential) and
+% params_policy (PolicyId) are deployment-applied validator parameters;
+% every leg that would consume them is a recorded gap, so they have no
+% cardalog call site here — values are fixed at deployment and no hex
+% literal is fabricated (CLG-10, CLG-19.3).
+%
+% No datum module is imported because no clause consumes a datum or
+% redeemer schema (CU-084 precedent), and no traversal_bound is declared
+% because no clause enumerates signatories — unused bounds are located
+% errors (LD-D2, CLG-13). The source has no signer or validity-interval
+% constraint (the proof of instance is a withdrawal invocation, not a
+% signature); none is added. Locked-form artifact: accepted-pending-route
+% per A6 (the locked fixture itself fails today's check route; HARNESS.md
+% baseline 2026-09-22).
+
+:- module(cu052_cip_113_programmable_tokens_core, [issuance_mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(issuance_mint/1).
+
+% MintingRegistryProof constructor tags follow declaration order
+% (types.ak:115-117): RefInput = Constr 0, OutputIndex = Constr 1. The
+% tag facts are kept per the CLG-17 reject-all posture; no clause selects
+% either.
+:- predicate(ref_input_tag/1).
+:- argument(ref_input_tag/1, 1, integer, in).
+:- determinism(ref_input_tag/1, semidet).
+:- predicate(output_index_tag/1).
+:- argument(output_index_tag/1, 1, integer, in).
+:- determinism(output_index_tag/1, semidet).
+
+ref_input_tag(0).
+output_index_tag(1).

@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-01/CU-056-cardano-swaps.json
+unit: CU-056-cardano-swaps  corpus-row: CC-0056
+oracle: {"repo": "fallen-icarus/cardano-swaps", "commit": "5657d09c2f85dec74b28f57ec6e71cfd283620e9", "path": "aiken/validators/two_way_swap.ak", "note": "spending swap_script over SpendWithMint/SpendWithStake/TakeAsset1/TakeAsset2 (two_way_swap.ak:18-198) + beacon_script faces (no minting/certifying/rewarding combinator, no entry); every arm needs staking-approval subject, mint/withdrawal views, output/value traversal, price arithmetic; PARTIAL subset: rejection only (fail-closed 0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-056-cardano-swaps.prefail.karda"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 170, column 5-line 170, column 42: unknown function `TakeAssetSettlesBeaconsToContinuation`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

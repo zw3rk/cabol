@@ -1,0 +1,57 @@
+{
+  "schema": "cabol-midnight-cleanup-code-review-v1",
+  "reviewer": "gpt-6-astra",
+  "date": "2026-10-13",
+  "verdict": "ACCEPT",
+  "plan_sha256": "5efc55219363c2b34370e793dbe9039bb4576af8469346010d47f77a9bdff25b",
+  "input_sha256": "cf64b7f37bb7bdf494b79716207fb4e608c581d46f7f26ff02b6b63f31f83eb9",
+  "workflow_sha256": "c73c28d409144474ed62570f082b73b65ec7c63c5544b6456f188c8c5999ce24",
+  "scope": "Narrow re-review of W1-W5 fixes, opaque-cache-preservation/process-inventory plan amendments, and the follow-up missing-source resume fix. Original REVISE evidence remains historical.",
+  "findings": [],
+  "verifiedfixes": [
+    {
+      "id": "W1",
+      "status": "resolved",
+      "detail": "Cache directories are preserved opaquely by same-filesystem rename into a private sibling archive. Source roots must be actual directories; symlink parents, target collisions and cross-device moves fail. Intent precedes rename and original device/inode is verified at destination. Final Git removal permits only the five exact reviewed output links as remaining ignored entries. Unknown cache contents are preserved rather than classified as disposable."
+    },
+    {
+      "id": "W2",
+      "status": "resolved",
+      "detail": "Bounded system lsof now covers cwd, executable and open-file names. Nonzero exit, malformed inventory and unexpected stderr fail. The single exact SMB warning is allowed only when its mount path excludes all candidates and both decimal/hexadecimal device interpretations differ from candidate devices. A live read-only probe returned exit0, three recognized warning lines and15922 absolute-name records; all98 candidate devices were16777231 and excluded from the warning under both interpretations. No private path or open-file listing is reproduced in this receipt."
+    },
+    {
+      "id": "W3",
+      "status": "resolved",
+      "detail": "Recovery manifest digest is sealed; committed destination size/hash and historical source blobs are rechecked. An intentionally missing filesystem source is accepted only through an exact INPUT-bound verified unlink or persisted unlink intent, plus the sealed manifest. The final verification no longer requires deliberately retired sources. In-memory crash-after-unlink probe now records verified disposition; unrecorded and unsealed missing-source controls both fail. Pending reconciliation updates expected file state even when the precondition pass already recorded the unlink."
+    },
+    {
+      "id": "W4",
+      "status": "resolved",
+      "detail": "Destructive entry loads a hash-bound ACCEPT receipt for exact plan/input/driver, checks saved plan/input and review hashes, completed snapshot, archive records and sealed recovery. Candidate archive guards precede cache moves, source unlinks and worktree removal. Branch deletion rejects symbolic/unreadable refs, checks archive equality, and uses --no-deref expected-OID deletion. Three legacy refs remain excluded. Recorded intents support conservative reconciliation after interrupted removals."
+    },
+    {
+      "id": "W5",
+      "status": "resolved",
+      "detail": "Driver safety assertions have been replaced by explicit require calls. AST inspection found zero assert nodes. An optimize=2 in-memory load retained the failing require guard."
+    }
+  ],
+  "plan_amendment_assessment": "ACCEPT. The unchanged98-worktree/103-branch scope now explicitly preserves cache space rather than reclaiming it, records source-to-archive restore mappings, avoids reading/publishing opaque contents, and limits the process-warning exception to demonstrated noncandidate coverage. No compiler, release, network or publication scope was added.",
+  "additional_probes": [
+    "Read the entire patched driver and exact plan diff; rechecked final SHA-256 values.",
+    "In-memory process probes reject nonzero exit and unexpected warnings, and detect an open file below a candidate even without a candidate cwd.",
+    "In-memory recovery probes exercise saved-intent/completed-unlink recovery and fail-closed missing-source controls.",
+    "Read existing RESULT: snapshot complete with zero retired worktrees, retired branches, verified unlinks or cache preservations at the review observation; sibling cache archive absent then."
+  ],
+  "execution_notes": [
+    "Before retirement, controller must install this exact receipt, append the amended-plan acceptance provenance and migrate RESULT review bindings only after verifying no destructive actions occurred under the old acceptance. Rerun the driver recovery verification to seal its manifest with those bindings.",
+    "The driver intentionally retains conflicting, active, unknown or failed candidates. An unperformed cache rename intent whose original source still exists may need bounded controller reconciliation; it does not authorize overwriting an archive or discarding source data.",
+    "The driver contains no integration commit/cherry-pick implementation. Controller serial integration still owns foreign-index checks, named commit paths and respect for another task Git operation.",
+    "Keep original REVISE receipts and the exact cache-restore mappings. Any modified driver, plan or input needs a matching review binding before the guarded destructive phase."
+  ],
+  "limits": [
+    "No destructive driver phase, cache rename, source unlink, branch deletion or worktree removal was executed by this reviewer.",
+    "No end-to-end filesystem mutation/crash test was performed; rename and deletion paths were inspected, while discriminating failure/resume probes ran in memory.",
+    "Process and filesystem checks are point-in-time and do not provide an atomic lock against a new external writer. Execution must honor fail-closed guards and retain observed conflicts.",
+    "No broad compiler suite, build, network request, deployment or current release qualification. Acceptance applies only to the exact bounded cleanup plan and driver hashes above."
+  ]
+}

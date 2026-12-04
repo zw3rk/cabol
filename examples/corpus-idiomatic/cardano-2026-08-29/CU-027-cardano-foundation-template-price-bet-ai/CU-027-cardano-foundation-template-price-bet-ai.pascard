@@ -1,0 +1,177 @@
+(**
+   unit-id: CU-027-cardano-foundation-template-price-bet-ai
+   corpus-row: CC-0027
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: pricebet/onchain/aiken/validators/bet.ak
+   source-sha256: f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-29
+   lane: w5-cu-0027-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   Family CU-027 price bet: oracle-resolved price wager (Cardano
+   Foundation Aiken template, validators/bet.ak thin spend entry over
+   lib/price_bet.ak) under the locked PasCard surface, route-register
+   shell 2 of style-guide PAS-17 (the CU-007/CU-008 sibling shape). The
+   source project is single-purpose: bet.ak is the only validator
+   (validators/price_bet_test.ak holds Aiken test blocks, not policy),
+   so unlike the CU-007/CU-008 bet twins there is no minting leg to
+   drop. Source lifecycle (price_bet.ak:49-166): Join - a player
+   matches the owner's stake before the deadline and the script UTxO
+   datum is rewritten with player set (53-84); Win - the joined player
+   claims the pot when a REFERENCED, not consumed, oracle UTxO - pinned
+   by its script hash in the datum - reports price >= target_rate with
+   a fresh-enough price (91-138); Timeout - the owner reclaims after
+   the deadline (143-165). All three constructors are kept in source
+   declaration order, wire positions 0/1/2 (PAS-18).
+
+   Win's expressible subset: the joined player's signature
+   list.has(extra_signatories, player) (price_bet.ak:92-94) spelled
+   Context.Tx.SignedBy(Datum.player). player: Option<VerificationKeyHash>
+   (price_bet.ak:21). The source datum field is that player field; Option
+   has no surface form (PAS-15(8)), so the record flattens it to a plain
+   field with
+   the 56-zero hash as the unjoined sentinel - an instantiation
+   convention, not a source value (PAS-21(3)): a joined bet
+   (source Some(p)) names the real player and the guard is exact; an
+   unjoined bet (source None -> sentinel) requires the zero key to sign
+   and fails closed, matching the source's expect Some(player)
+   rejection. This slot's datum ABI differs from the source wire datum
+   (Constr Some/None there, plain key hash here) - a disclosed
+   datum-shape change. Dropped legs on this branch: discovery of the
+   oracle UTxO among REFERENCE inputs by script payment credential ==
+   datum.oracle_vkh (96-106) - this surface has no reference-input
+   access at all, a gap beyond the PAS-15 register; the oracle inline
+   datum decode and price-map read get_oracle_price (109-112;
+   oracle_datum.ak:32-41) - no other-output datum access, no map
+   traversal; the settlement condition current_price >= target_rate
+   (130) - no price value exists to compare; the oracle-freshness check
+   is_oracle_valid(oracle, tx_upper) (124-127; oracle_datum.ak:78-80) -
+   needs the upper-bound endpoint and the oracle datum, both absent;
+   the payout floor to from_verification_key(player) covering the whole
+   pot (114-122) - no output scan (PAS-12, PAS-15(6)) and the pot is
+   the spent value, not a datum field, so ValuePaidToAtLeast has
+   nothing to name (the CU-007/CU-008 record); and the pre-deadline
+   fence tx_upper <= deadline (133-136) - this surface evidences only
+   lower-bound validity spellings (StartsAfter/StartsAtOrAfter), no
+   upper-bound endpoint method: a capability gap beyond the PAS-15
+   register (the CU-007/CU-008 upper-fence record). Net acceptance
+   relation for this branch: strictly weaker than the source - any
+   joined-player-signed Win is accepted regardless of price,
+   freshness, deadline, or payout routing; non-player-signed Wins
+   reject; nothing the source accepts is rejected.
+
+   Join has no expressible leg and its policy is load-bearing (it
+   authorizes the pot-doubling datum rewrite), so documented fail-open
+   is barred and the branch fails closed (PAS-19(b); CU-007 Join
+   precedent): it requires the 56-zero const nobody to have signed
+   (PAS-21(3) instantiation placeholder, not a source value), which no
+   real key satisfies. Inexpressible legs: the joined-state guard
+   datum.player == None (54) - no Option (PAS-15(8)); the single
+   continuing script output with inline updated datum (56-64) - no
+   output scan or continuing-output datum access (PAS-12,
+   PAS-15(6)/(8)); the joiner's signature, which reads the CONTINUING
+   output's datum option.or_else(updated_datum.player, ...) (66-70) -
+   SignedBy of the spent datum's field would name the pre-join sentinel
+   and is not a guard (the CU-007 adjudication); the unchanged-field
+   checks owner / oracle_vkh / target_rate / deadline / bet_amount
+   (71-75) - the new datum is inaccessible; the pot doubling
+   lovelace_of >= 2 * bet_amount (76) - no value arithmetic or
+   aggregation (PAS-15(11)/(12)); and the pre-deadline fence
+   tx_upper <= deadline (79-82) - the upper-bound spelling ships
+   (EndsBefore, CU-136, above); the arm stays dropped on its
+   oracle/price legs, so the fence is not instantiated. Net acceptance relation for this branch: strictly stronger
+   than the source - it rejects everything, including source-valid
+   joins (a liveness loss, disclosed).
+
+   Timeout keeps the expressible subset: the post-deadline fence
+   tx_lower > deadline on a finite lower bound, non-finite -> False
+   (144-148), spelled Context.Validity.StartsAfter(Datum.deadline) -
+   STRICT; the surface validity view evaluates the effective finite
+   lower bound (closed t -> t, open t -> t + 1 ms, infinite/malformed
+   reject; PHASE8-DESIGN-ACTIONS), so the closed and no-lower-bound
+   arms are exact and the open-bound arm is one tick weaker than the
+   source's raw-bound comparison. The reclaim authorization
+   list.has(extra_signatories, datum.owner) (150) is spelled
+   Context.Tx.SignedBy(Datum.owner). Dropped leg: the payout floor to
+   from_verification_key(datum.owner) covering the whole pot (152-158)
+   - as on Win, no output scan and no spent-value operand. Net
+   acceptance relation for this branch: strictly weaker than the
+   source - an owner-signed post-deadline reclaim that routes the pot
+   anywhere is accepted; unsigned or pre-deadline reclaims reject.
+   Across the whole spend entry the artifact is neither weaker nor
+   stronger than the source (Join strictly stronger; Win and Timeout
+   strictly weaker).
+
+   The PriceBetDatum record preserves source field order (owner,
+   player, oracle_vkh, target_rate, deadline, bet_amount,
+   price_bet.ak:19-26); multiword fields are camelCased
+   oracleVkh/targetRate/betAmount (PAS-14 snake_case ban; the
+   CU-031/CU-038/CU-132/CU-210 rename precedent); VerificationKeyHash
+   and ScriptHash both map to PaymentKeyHash, the only evidenced
+   key-hash field type (recorded nominal coarsening; the
+   CU-007/CU-008/CU-029/CU-037 precedent). oracleVkh is declared but
+   never dereferenced here (its only source use is the inexpressible
+   reference-input credential match), as are targetRate and betAmount
+   (their only uses are the inexpressible settlement and doubling
+   checks). The source's expect Some(datum) = datum entry unwrap
+   (bet.ak:15) becomes the surface's typed datum decode: a missing or
+   malformed datum rejects. The source's implicit failure paths
+   (expect aborts, the when _ -> False arms) stay fail-closed here: a
+   failed require aborts silently (no reject channel, PAS-07). The
+   oracle library's PriceData/GenericData price-map structure
+   (oracle_datum.ak:6-17) is unrendered - its getters are the
+   inexpressible oracle-read legs recorded above. The Aiken test
+   blocks (validators/price_bet_test.ak create_oracle_datum blocks, oracle_datum.ak:117-195) are
+   host-side harness code, not policy; not translated (A7).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplatePriceBet;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  PriceBetDatum = record
+    owner: PaymentKeyHash;
+    player: PaymentKeyHash;
+    oracleVkh: PaymentKeyHash;
+    targetRate: Integer;
+    deadline: Integer;
+    betAmount: Integer;
+    price_map: Pairs;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: PriceBetDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as PriceBetDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.player));
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, D.deadline));
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+  end;
+end.

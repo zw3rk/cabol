@@ -1,0 +1,399 @@
+[1;33mskip product Optimize landings; Blaster package not present:[0m /Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/.lake/packages/Blaster
+[1;33mskip residual bridges; packages not present:[0m /Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/.lake/packages
+CABOL_BLASTER_PROVENANCE_V1 {"artifacts":{"flat":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.flat","sha256":"d03931bcba1fb9acf28092123194424d28b8a959e39498d6cd8296f200f94e25"},"singleCborHex":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.single-cbor.hex","sha256":"edef5c747ff1650a60aaf3ac28de33b9030992d894a4114fc7c3c140ed4be1fa"},"uplc":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.uplc","sha256":"2a6f4f52fe468988d2e867bd5893aa1b6c6dbb34b470f388da68bbe50d8cd106"}},"buildInputs":{"lakeManifest":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/lake-manifest.json","sha256":"7dde29d39d9d783694e000fdbcf3675945e87c66007037cb47ea0b07469ab192"},"lakefile":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/lakefile.lean","sha256":"0a768e21b6248259f44c6474f9e34eac146ab2024c351ae53ca51a29d3596f7b"},"leanToolchain":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/lean-toolchain","sha256":"42779d67b81608af8a12aa4328d2ab47ca201925b3b2bd68369587b5340bb434"}},"dependencies":{"declared":{"CardanoLedgerApiBlaster":{"rev":"577e3eb03b5be09354cfdb1c0d0c12e9e16541a0","url":"https://github.com/input-output-hk/CardanoLedgerApiBlaster"},"Lean-blaster":{"rev":"402f6d22c1fc42e6e26255faac77e15b2450e4ab","url":"https://github.com/input-output-hk/Lean-blaster"},"PlutusCoreBlaster":{"rev":"0cc9b4604afc33eb3df9c1d44faeeadf63044869","url":"https://github.com/input-output-hk/PlutusCoreBlaster"}},"declaredDigest":"014219611214a5f2b3854b002e54614fe4ac45eb2be5cdb70e69e892f381f662","treePolicy":{"excludedDirectories":[".build",".cache",".direnv",".git",".lake","__pycache__","_build","build","dist","result"],"excludedSuffixes":[".olean",".ilean",".o",".a",".so",".dylib",".dll",".trace",".pyc"],"schema":"cabol.blaster.dependency-tree/v1","symlinks":"reject"},"treeSetDigest":"cbf3d000eede1f7abde61f1609d2be1132ae301045c3464a1106c3021f129d8d","trees":[{"byteCount":1839905,"declaredName":"Lean-blaster","fileCount":214,"lockType":"path","name":"Blaster","path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/vendor/Blaster","rev":"402f6d22c1fc42e6e26255faac77e15b2450e4ab","sha256":"09aa60ae9bbbe401935810cfaa940a5c9e0e1e216267ad3d75cd97a93f48230e","url":"https://github.com/input-output-hk/Lean-blaster"},{"byteCount":289390,"declaredName":"CardanoLedgerApiBlaster","fileCount":53,"lockType":"path","name":"CardanoLedgerApi","path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/vendor/CardanoLedgerApi","rev":"577e3eb03b5be09354cfdb1c0d0c12e9e16541a0","sha256":"ebeeaaddc5b5b0a73e8099466f7848fc19425d5843da9c8134814ec6d8bbad7a","url":"https://github.com/input-output-hk/CardanoLedgerApiBlaster"},{"byteCount":2588612,"declaredName":"PlutusCoreBlaster","fileCount":1187,"lockType":"path","name":"PlutusCore","path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/vendor/PlutusCore","rev":"0cc9b4604afc33eb3df9c1d44faeeadf63044869","sha256":"4f9a5bd036d654db82ae43bb0d4339dc3d487169264d9ac0291c1843b4781e53","url":"https://github.com/input-output-hk/PlutusCoreBlaster"}]},"leanSources":{"diagnostics":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/CabolBlaster/Diagnostics.lean","sha256":"1184dfc75ffd32e4355ef1433443ae5eb98f2ee2d6da42e07cbc3ba0c5be1e7d"},"obligations":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/CabolBlaster/Obligations.lean","sha256":"6e6e75896b98a3d69ccbea26366723d9154c766afe667e16800136acb78a085b"},"optimize":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/CabolBlaster/Optimize.lean","sha256":"f6d8938d022425ad08e17042571ac18bb608561782fd08dd6187dfc814d4dba8"},"prepared":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/CabolBlaster/Prepared.lean","sha256":"ddf1f4db4b63d6bd0548706fb014341e3cb7ac4a692ecfee20e2a1a48a62f0b0"},"root":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/CabolBlaster.lean","sha256":"314f2a26e53af6bdb72388157d9cee7b32ba6a220f129da32c232839c2219709"},"spec":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/CabolBlaster/Spec.lean","sha256":"d6ad82e11ecf39b68de064ebf00e042fa0d30d97b9887311b4dbb51d53c0e1b8"},"theorems":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/CabolBlaster/Theorems.lean","sha256":"eb5d0b49721c90388831bd7a1659bd07ace324548ecb776458fe32979b2f18e8"}},"phase":"post-generation-post-patch","prepCekPatch":{"state":"absent"},"projectManifest":{"path":"/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/manifest.json","sha256":"0d9945e41a8c146be5ee22a87cccf979b47195fb7541073b63ed09da520b3768"},"proofTool":{"authority":"nix-flake","flakeLock":{"path":"/Users/angerman/Projects/zw3rk/cabol-btriage/flake.lock","sha256":"0f5118a27982a6ee2c7f62bede25aba74e1592096c819e936104d6748bacd7f7"},"flakeNix":{"path":"/Users/angerman/Projects/zw3rk/cabol-btriage/flake.nix","sha256":"ee5769caf5d45d41c9baa5491f85dfb3dcd7445a492fe3a75caa3de5d5ec5545"},"lakePath":"/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools/bin/lake","lakeResolvedPath":"/nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lake","lakeSha256":"e31f24a67f16a10b9f1a296831e73426d27bc482bc411e13d2e8849be749729d","proofToolsPath":"/nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools"},"schema":"cabol.blaster.provenance/v1","source":{"path":"test/contracts/blaster_threshold_signatures_predicate_accepts_theorem_test.cabol","sha256":"5c97819640bd4c854bdd1b8ccad9ce21889992fd22d7d909abdab128c98132c4"},"toolIdentity":{"generator":{"path":"/Users/angerman/Projects/zw3rk/cabol-btriage/_build/default/src/cabol.exe","sha256":"b724fa72cbd79966ed44286fc0a1dbf8e8873dfac07e768a0abeb6a8aa7130e0"},"generatorRevision":{"dirty":false,"gitRevision":"b71fa12b84902a890b94b8fd592ba19e7dbbc6c6"},"provenance":{"path":"scripts/blaster_provenance.py","sha256":"902f7076d4ff40475549694b5f323709664b6be15575a5dfce53fb14ff439f00"},"runner":{"path":"scripts/run_blaster_manifest.sh","sha256":"80277e5b0441f27019d72f681bb18647b2b79e9e2a2d997e272df1a858bcde29"}}}
+⚠ [268/302] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+✔ [301/302] Built CabolBlaster.Spec (15s)
+ℹ [302/302] Built CabolBlaster.Prepared (29s)
+info: CabolBlaster/Prepared.lean:16:0: Successfully decoded single CBOR hex 'artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.single-cbor.hex'
+Build completed successfully (302 jobs).
+⚠ [104/302] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+✔ [302/302] Built CabolBlaster.Obligations (1.8s)
+Build completed successfully (302 jobs).
+⚠ [259/305] Replayed PlutusCore.UPLC.CekMachine
+warning: PlutusCore/UPLC/CekMachine.lean:312:4: declaration uses 'sorry'
+ℹ [303/305] Replayed CabolBlaster.Prepared
+info: CabolBlaster/Prepared.lean:16:0: Successfully decoded single CBOR hex 'artifacts/blaster_threshold_signatures_predicate_accepts_theorem_test.single-cbor.hex'
+✖ [305/305] Building CabolBlaster.Theorems (7.2s)
+trace: .> LEAN_PATH=/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/vendor/Blaster/.lake/build/lib/lean:/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/vendor/PlutusCore/.lake/build/lib/lean:/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/vendor/CardanoLedgerApi/.lake/build/lib/lean:/Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/.lake/build/lib/lean /nix/store/qarsig4d3j17yidjqa8rnigvkijr131z-lean/bin/lean /Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/CabolBlaster/Theorems.lean -o /Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/.lake/build/lib/lean/CabolBlaster/Theorems.olean -i /Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/.lake/build/lib/lean/CabolBlaster/Theorems.ilean -c /Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/.lake/build/ir/CabolBlaster/Theorems.c --setup /Users/angerman/.cache/cabol-blaster/ws-cd9867767aaa013b/.lake/build/ir/CabolBlaster/Theorems.setup.json --json
+error: CabolBlaster/Theorems.lean:51:186: unsolved goals
+ctx : ScriptContext
+⊢ (match ctx.3 with
+    | Contexts.ScriptInfo.SpendingScript a a_1 => True
+    | x => False) →
+    some ctx.2 =
+        CardanoLedgerApi.V3.Contexts.findRedeemer.go✝
+          (match ctx.3 with
+          | Contexts.ScriptInfo.MintingScript cs => Contexts.ScriptPurpose.Minting cs
+          | Contexts.ScriptInfo.SpendingScript tref a => Contexts.ScriptPurpose.Spending tref
+          | Contexts.ScriptInfo.RewardingScript cred => Contexts.ScriptPurpose.Rewarding cred
+          | Contexts.ScriptInfo.CertifyingScript n cert => Contexts.ScriptPurpose.Certifying n cert
+          | Contexts.ScriptInfo.VotingScript v => Contexts.ScriptPurpose.Voting v
+          | Contexts.ScriptInfo.ProposingScript n p => Contexts.ScriptPurpose.Proposing n p)
+          ctx.1.10 →
+      (match ctx.1.1 with
+        | head :: tail => True
+        | [] => False) →
+        Int.ofNat 0 < ctx.1.4 →
+          (match ctx.3 with
+            | Contexts.ScriptInfo.SpendingScript ownTxOutRef datum =>
+              match CardanoLedgerApi.V3.Contexts.resolveInput.go✝ ownTxOutRef ctx.1.1 with
+              | some tin =>
+                match datum, tin.2.3 with
+                | none, CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum a => False
+                | none, CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatumHash dh =>
+                  none = CardanoLedgerApi.V2.Contexts.findDatum.go✝ dh ctx.1.11
+                | none, CardanoLedgerApi.V2.Tx.OutputDatum.NoOutputDatum => True
+                | some datum, CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum' => datum = datum'
+                | some val, x => False
+              | none => False
+            | x => False) →
+            (match
+                match ctx.3 with
+                | Contexts.ScriptInfo.SpendingScript ownTxOutRef a =>
+                  CardanoLedgerApi.V3.Contexts.resolveInput.go✝ ownTxOutRef ctx.1.1
+                | x => none with
+              | some val => True
+              | none => False) →
+              (match ctx.1.11 with
+                | [] => True
+                | x :: xs => true = CardanoLedgerApi.V1.Contexts.validDatumMap.visit xs x.1) →
+                (match ctx.1.1 with
+                  | [] => False
+                  | x :: xs =>
+                    true =
+                      (Contexts.validInputs.visit xs x.1 &&
+                        match x.2.2 with
+                        | (Data.B { data := "" }, Data.Map [(Data.B { data := "" }, Data.I n)]) :: xs =>
+                          Blaster.decide'
+                            (true = CardanoLedgerApi.V1.Contexts.validTxOutValue.validCurrencySymbol xs { data := "" } ∧
+                              Int.ofNat 0 < n)
+                        | x => false)) →
+                  true = Contexts.validMintValue.validCurrencySymbol ctx.1.5 { data := "" } →
+                    true = CardanoLedgerApi.V3.Contexts.validOutputs.go✝ ctx.1.3 →
+                      (match ctx.1.10 with
+                        | [] => True
+                        | x :: xs => true = Contexts.validRedeemerMap.visit xs x.1) →
+                        (match ctx.1.2 with
+                          | [] => True
+                          | x :: xs =>
+                            true =
+                              (Contexts.validInputs.visit xs x.1 &&
+                                match x.2.2 with
+                                | (Data.B { data := "" }, Data.Map [(Data.B { data := "" }, Data.I n)]) :: xs =>
+                                  Blaster.decide'
+                                    (true =
+                                        CardanoLedgerApi.V1.Contexts.validTxOutValue.validCurrencySymbol xs
+                                          { data := "" } ∧
+                                      Int.ofNat 0 < n)
+                                | x => false)) →
+                          true =
+                              (CardanoLedgerApi.V3.Contexts.findRedeemer.go✝
+                                    (match ctx.3 with
+                                    | Contexts.ScriptInfo.MintingScript cs => Contexts.ScriptPurpose.Minting cs
+                                    | Contexts.ScriptInfo.SpendingScript tref a => Contexts.ScriptPurpose.Spending tref
+                                    | Contexts.ScriptInfo.RewardingScript cred => Contexts.ScriptPurpose.Rewarding cred
+                                    | Contexts.ScriptInfo.CertifyingScript n cert =>
+                                      Contexts.ScriptPurpose.Certifying n cert
+                                    | Contexts.ScriptInfo.VotingScript v => Contexts.ScriptPurpose.Voting v
+                                    | Contexts.ScriptInfo.ProposingScript n p => Contexts.ScriptPurpose.Proposing n p)
+                                    ctx.1.10 ==
+                                  some ctx.2 &&
+                                match ctx.3 with
+                                | Contexts.ScriptInfo.SpendingScript ownTxOutRef datum =>
+                                  match CardanoLedgerApi.V3.Contexts.resolveInput.go✝ ownTxOutRef ctx.1.1 with
+                                  | some tin =>
+                                    (match tin.2.1.1 with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false) &&
+                                      match datum, tin.2.3 with
+                                      | none, CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum a => false
+                                      | none, CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatumHash dh =>
+                                        none == CardanoLedgerApi.V2.Contexts.findDatum.go✝ dh ctx.1.11
+                                      | none, CardanoLedgerApi.V2.Tx.OutputDatum.NoOutputDatum => true
+                                      | some datum, CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum' =>
+                                        datum == datum'
+                                      | some val, x => false
+                                  | x => false
+                                | Contexts.ScriptInfo.MintingScript cs => hasCurrencySymbol cs ctx.1.5
+                                | Contexts.ScriptInfo.RewardingScript cred =>
+                                  CardanoLedgerApi.V3.Contexts.credentialInWithdrawals.go✝ cred ctx.1.7 &&
+                                    match cred with
+                                    | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                    | x => false
+                                | Contexts.ScriptInfo.CertifyingScript idx cert =>
+                                  (Blaster.dite' (idx < Int.ofNat 0) (fun x => false) fun x =>
+                                      match ctx.1.6.get?Internal (Int.toNat idx) with
+                                      | some x => cert == x
+                                      | none => false) &&
+                                    match cert with
+                                    | TxCert.TxCert.TxCertRegStaking cred (some val) =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | TxCert.TxCert.TxCertUnRegStaking cred a =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | TxCert.TxCert.TxCertDelegStaking cred a =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | TxCert.TxCert.TxCertRegDeleg cred a a_1 =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | TxCert.TxCert.TxCertRegDRep cred a =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | TxCert.TxCert.TxCertUpdateDRep cred =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | TxCert.TxCert.TxCertUnRegDRep cred a =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | TxCert.TxCert.TxCertAuthHotCommittee cred a =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | TxCert.TxCert.TxCertResignColdCommittee cred =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | x => false
+                                | Contexts.ScriptInfo.VotingScript v =>
+                                  CardanoLedgerApi.V3.Contexts.isKnownVoter.go✝ v ctx.1.13 &&
+                                    match v with
+                                    | Governance.Voter.CommitteeVoter cred =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | Governance.Voter.DRepVoter cred =>
+                                      match cred with
+                                      | CardanoLedgerApi.V1.Credential.Credential.ScriptCredential a => true
+                                      | x => false
+                                    | x => false
+                                | Contexts.ScriptInfo.ProposingScript idx proposal =>
+                                  (Blaster.dite' (idx < Int.ofNat 0) (fun x => false) fun x =>
+                                      match ctx.1.14.get?Internal (Int.toNat idx) with
+                                      | some x => proposal == x
+                                      | none => false) &&
+                                    match proposal.3 with
+                                    | Data.Constr 0 [_action, _changedParams, r_hash] =>
+                                      match r_hash with
+                                      | Data.B tid => true
+                                      | x => false
+                                    | Data.Constr 2 [_credMap, r_hash] =>
+                                      match r_hash with
+                                      | Data.B tid => true
+                                      | x => false
+                                    | x => false) →
+                            (match ctx.1.9 with
+                              | [] => True
+                              | x :: xs => true = CardanoLedgerApi.V1.Contexts.validSigners.visit xs x) →
+                              (match ctx.1.15 with
+                                | Data.I x => Int.ofNat 0 < x
+                                | x => True) →
+                                (match ctx.1.16 with
+                                  | Data.I x => Int.ofNat 0 < x
+                                  | x => True) →
+                                  (match ctx.1.8 with
+                                    | Data.Constr 0 [r_from, r_to] =>
+                                      match r_from with
+                                      | Data.Constr 0 [r_e, r_c] =>
+                                        match r_c with
+                                        | Data.Constr n [] =>
+                                          (¬Int.ofNat 0 = n →
+                                              ((¬Data.Constr (Int.ofNat 0) [] = r_e →
+                                                    (¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                        match r_e, true with
+                                                        | Data.Constr 1 [r_f], c =>
+                                                          match r_f with
+                                                          | Data.I x =>
+                                                            match r_to with
+                                                            | Data.Constr 0 [r_e, r_c] =>
+                                                              match r_c with
+                                                              | Data.Constr n [] =>
+                                                                (¬Int.ofNat 0 = n →
+                                                                    (¬Data.Constr (Int.ofNat 0) [] = r_e ∧
+                                                                        (¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                                          match r_e, true with
+                                                                          | Data.Constr 1 [r_f], c =>
+                                                                            match r_f with
+                                                                            | Data.I x_3 => ¬x_3 < x
+                                                                            | x => False
+                                                                          | x, c => False)) ∧
+                                                                      Int.ofNat 1 = n) ∧
+                                                                  (Int.ofNat 0 = n →
+                                                                    ¬Data.Constr (Int.ofNat 0) [] = r_e ∧
+                                                                      (¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                                        match r_e, false with
+                                                                        | Data.Constr 1 [r_f], c =>
+                                                                          match r_f with
+                                                                          | Data.I x_3 =>
+                                                                            ¬(true =
+                                                                                  (x == x_3 ||
+                                                                                    x == (Int.negSucc 0).add x_3) ∨
+                                                                                x_3 < x)
+                                                                          | x => False
+                                                                        | x, c => False))
+                                                              | x => False
+                                                            | x => False
+                                                          | x => False
+                                                        | x, c => False) ∧
+                                                      (Data.Constr (Int.ofNat 2) [] = r_e →
+                                                        match r_to with
+                                                        | Data.Constr 0 [r_e, r_c] =>
+                                                          match r_c with
+                                                          | Data.Constr n [] =>
+                                                            (¬Int.ofNat 0 = n →
+                                                                (¬Data.Constr (Int.ofNat 0) [] = r_e ∧
+                                                                    Data.Constr (Int.ofNat 2) [] = r_e) ∧
+                                                                  Int.ofNat 1 = n) ∧
+                                                              (Int.ofNat 0 = n →
+                                                                ¬Data.Constr (Int.ofNat 0) [] = r_e ∧
+                                                                  Data.Constr (Int.ofNat 2) [] = r_e)
+                                                          | x => False
+                                                        | x => False)) ∧
+                                                  (Data.Constr (Int.ofNat 0) [] = r_e →
+                                                    match r_to with
+                                                    | Data.Constr 0 [r_e, r_c] =>
+                                                      match r_c with
+                                                      | Data.Constr n [] =>
+                                                        (¬Int.ofNat 0 = n →
+                                                            Int.ofNat 1 = n ∧
+                                                              (¬Data.Constr (Int.ofNat 0) [] = r_e →
+                                                                ¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                                  match r_e, true with
+                                                                  | Data.Constr 1 [r_f], c =>
+                                                                    match r_f with
+                                                                    | Data.I x => True
+                                                                    | x => False
+                                                                  | x, c => False)) ∧
+                                                          (Int.ofNat 0 = n →
+                                                            ¬Data.Constr (Int.ofNat 0) [] = r_e →
+                                                              ¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                                match r_e, false with
+                                                                | Data.Constr 1 [r_f], c =>
+                                                                  match r_f with
+                                                                  | Data.I x => True
+                                                                  | x => False
+                                                                | x, c => False)
+                                                      | x => False
+                                                    | x => False)) ∧
+                                                Int.ofNat 1 = n) ∧
+                                            (Int.ofNat 0 = n →
+                                              (¬Data.Constr (Int.ofNat 0) [] = r_e →
+                                                  (¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                      match r_e, false with
+                                                      | Data.Constr 1 [r_f], c =>
+                                                        match r_f with
+                                                        | Data.I x =>
+                                                          match r_to with
+                                                          | Data.Constr 0 [r_e, r_c] =>
+                                                            match r_c with
+                                                            | Data.Constr n [] =>
+                                                              (¬Int.ofNat 0 = n →
+                                                                  (¬Data.Constr (Int.ofNat 0) [] = r_e ∧
+                                                                      (¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                                        match r_e, true with
+                                                                        | Data.Constr 1 [r_f], c =>
+                                                                          match r_f with
+                                                                          | Data.I x_3 =>
+                                                                            ¬(true =
+                                                                                  (x == x_3 ||
+                                                                                    x == (Int.negSucc 0).add x_3) ∨
+                                                                                x_3 < x)
+                                                                          | x => False
+                                                                        | x, c => False)) ∧
+                                                                    Int.ofNat 1 = n) ∧
+                                                                (Int.ofNat 0 = n →
+                                                                  ¬Data.Constr (Int.ofNat 0) [] = r_e ∧
+                                                                    (¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                                      match r_e, false with
+                                                                      | Data.Constr 1 [r_f], c =>
+                                                                        match r_f with
+                                                                        | Data.I x_3 =>
+                                                                          ¬(true =
+                                                                                (x == x_3 ||
+                                                                                  x == (Int.negSucc 0).add x_3) ∨
+                                                                              x_3 < x)
+                                                                        | x => False
+                                                                      | x, c => False))
+                                                            | x => False
+                                                          | x => False
+                                                        | x => False
+                                                      | x, c => False) ∧
+                                                    (Data.Constr (Int.ofNat 2) [] = r_e →
+                                                      match r_to with
+                                                      | Data.Constr 0 [r_e, r_c] =>
+                                                        match r_c with
+                                                        | Data.Constr n [] =>
+                                                          (¬Int.ofNat 0 = n →
+                                                              (¬Data.Constr (Int.ofNat 0) [] = r_e ∧
+                                                                  Data.Constr (Int.ofNat 2) [] = r_e) ∧
+                                                                Int.ofNat 1 = n) ∧
+                                                            (Int.ofNat 0 = n →
+                                                              ¬Data.Constr (Int.ofNat 0) [] = r_e ∧
+                                                                Data.Constr (Int.ofNat 2) [] = r_e)
+                                                        | x => False
+                                                      | x => False)) ∧
+                                                (Data.Constr (Int.ofNat 0) [] = r_e →
+                                                  match r_to with
+                                                  | Data.Constr 0 [r_e, r_c] =>
+                                                    match r_c with
+                                                    | Data.Constr n [] =>
+                                                      (¬Int.ofNat 0 = n →
+                                                          Int.ofNat 1 = n ∧
+                                                            (¬Data.Constr (Int.ofNat 0) [] = r_e →
+                                                              ¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                                match r_e, true with
+                                                                | Data.Constr 1 [r_f], c =>
+                                                                  match r_f with
+                                                                  | Data.I x => True
+                                                                  | x => False
+                                                                | x, c => False)) ∧
+                                                        (Int.ofNat 0 = n →
+                                                          ¬Data.Constr (Int.ofNat 0) [] = r_e →
+                                                            ¬Data.Constr (Int.ofNat 2) [] = r_e →
+                                                              match r_e, false with
+                                                              | Data.Constr 1 [r_f], c =>
+                                                                match r_f with
+                                                                | Data.I x => True
+                                                                | x => False
+                                                              | x, c => False)
+                                                    | x => False
+                                                  | x => False))
+                                        | x => False
+                                      | x => False
+                                    | x => False) →
+                                    (match ctx.1.13 with
+                                      | [] => True
+                                      | x :: xs => true = Contexts.validVoterMap.visit xs x.1) →
+                                      (match ctx.1.7 with
+                                        | [] => True
+                                        | x :: xs => true = Contexts.validWithdrawals.visit xs x.1) →
+                                        ¬cabolTransactionSignedByCount
+                                                [{ data := "«Íï«Íï«Íï«Íï«Íï«Íï«Íï«Íï«Íï\x01" },
+                                                  { data := "«Íï«Íï«Íï«Íï«Íï«Íï«Íï«Íï«Íï\x02" },
+                                                  { data := "«Íï«Íï«Íï«Íï«Íï«Íï«Íï«Íï«Íï\x03" }]
+                                                ctx.1 <
+                                              Int.ofNat 2 →
+                                          match ctx.3 with
+                                          | Contexts.ScriptInfo.MintingScript cs => False
+                                          | Contexts.ScriptInfo.SpendingScript ref dat =>
+                                            match dat with
+                                            | none => False
+                                            | some x => True
+                                          | Contexts.ScriptInfo.RewardingScript cred => False
+                                          | Contexts.ScriptInfo.CertifyingScript n cert => False
+                                          | Contexts.ScriptInfo.VotingScript v => False
+                                          | Contexts.ScriptInfo.ProposingScript n p => False
+error: Lean exited with code 1
+Some required targets logged failures:
+- CabolBlaster.Theorems
+error: build failed

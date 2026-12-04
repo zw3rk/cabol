@@ -1,0 +1,111 @@
+(** Family CU-228 Scalus Merkle tree: plain static-membership Merkle tree
+    library (scalus3/scalus, @Compile object MerkleTree) under the locked
+    PasCard surface. The source ships one public function and one private
+    recursion helper, and no script of its own. verifyMembership(root,
+    element, proof) (:30-36) hashes the element with blake2b_256 (:31),
+    takes the proof's byte length (:32), requires that length be a
+    multiple of 33 - modInteger(proofLen, 33) == BigInt(0), (:33) - then
+    walks leaf-to-root (:34) and requires the computed root equal the
+    expected root (:35). merkleUp (:42-55) is the private walk: at each
+    of the D = proofLen/33 levels it reads the direction byte at offset
+    (indexByteString, :50) and the 32-byte sibling at offset + 1
+    (sliceByteString, :51), forms the parent as blake2b_256(hash ++
+    sibling) when direction = 0 else blake2b_256(sibling ++ hash)
+    (:52-54), and recurses at offset + 33 (:55); the if offset ==
+    endOffset base case is :48. Proofs are D repetitions of
+    direction[1] + sibling[32] (the IMT interleaved format, :13-14 and
+    :40); the tree is built off-chain from a static set - no
+    insert/delete/append exists - and the doc's "D + 1 blake2b_256 calls
+    for depth D" (:16) is costing prose, not policy. The Scalus
+    require(condition, message) calls carry the message strings
+    "MerkleTree: malformed proof length" (:33) and "MerkleTree: not a
+    member" (:35) and abort on failure.
+
+    Subject choice for a library row (PAS-20): the source is a compiled
+    library object, not a validator - it declares no script purpose, no
+    datum, and no redeemer, and its single export is purpose-agnostic
+    (usable from a spending validator, a minting policy, or any other
+    script), so no purpose clause is written: clauseless shell 1, the
+    CU-085/CU-089 cross-repo (Anastasia-Labs/aiken-design-patterns)
+    disposition for purpose-less library rows - no pre-W5 same-repo
+    (scalus) precedent exists; the only same-repo pascard sibling,
+    CU-227, has a minting source (CU-084/CU-086 took purpose spending
+    only where the source itself named spending validators, which
+    MerkleTree does not). The artifact
+    is the one entry-program skeleton alone. The alternative reading -
+    instantiating a spending validator with root/element/proof relocated
+    to datum and redeemer (PAS-21(3)) - was dropped: relocation is for
+    parameters whose policy survives the move, and here every leg of the
+    membership check is below the expressive subset regardless of where
+    the operands live, so the instantiation would fabricate an
+    acceptance relation the subset cannot enforce. Sibling-language
+    lanes pick their own subject; the controller reconciles per unit.
+
+    Every policy leg is below the locked surface's expressive subset:
+    the leaf hash blake2b_256 (:31) is outside the one evidenced hash
+    family (PAS-13: only Context.Redeemer.Sha256 is evidenced; grep over
+    all prior-wave pascard artifacts shows blake appears only in header
+    prose, never in a require); the malformed-proof check
+    modInteger(proofLen, 33) == BigInt(0) (:33) needs mod arithmetic and
+    equality (PAS-15(11): only comparison >= is evidenced); the walk is
+    recursion with an if/then/else base case (merkleUp :42-55;
+    PAS-15(7), PAS-15(5)) and its per-level byte reads
+    indexByteString/sliceByteString and appendByteString concatenation
+    (:50-54) have no ByteString type or byte-builtin form on this
+    surface (PAS-15(10): evidenced field types are PaymentKeyHash and
+    Integer only; the CU-086 ByteArray-const precedent), as does
+    lengthOfByteString (:32); the final root equality computedRoot ==
+    root (:35) needs the equality operator (PAS-15(11)); and the
+    Scalus require message channel (:33, :35) has no message form - a
+    failed require aborts silently here (PAS-07; the CU-227
+    error-string-drop precedent). No leg survives, so the whole policy
+    is inexpressible; per PAS-19 this record says so and review sets the
+    posture: this r27 artifact carried the accepted cross-repo pascard
+    precedent (CU-085/CU-089), bare accept, documented fail-open
+    (PAS-19(c)) - a recorded deviation, not a silence. Net acceptance relation: the source module defines no
+    acceptance relation of its own (it is a function library, never a
+    transaction gate), so the artifact was neither stronger nor weaker
+    against the module itself, and strictly weaker (accepted a strict
+    superset) against any validator that would call verifyMembership,
+    whose membership transactions passed here with no check at all. The
+    source has no signers, deadlines, amounts, hash literals, or mint
+    logic - the 32-byte root, the element, and the D * 33-byte proof are
+    function parameters with no literal values in the source, recorded
+    here and not instantiated (A7; no ByteString or 64-hex root-literal
+    form exists on this surface, the CU-086 ByteArray-const-in-prose
+    precedent).
+
+    unit-id: CU-228-scalus-merkle-tree
+    corpus-row: CC-0228
+    source-repo: scalus3/scalus
+    source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+    source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala
+    source-sha256: 8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5
+    license: Apache-2.0
+    purpose: none (library module - no validator or script purpose declared in source; the single export verifyMembership is purpose-agnostic, so no purpose clause is written)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: wave-cu-0228-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-228-scalus-merkle-tree
+    (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E5): the artifact bare-accepted every well-formed spending context while the source aborts on malformed proof length (MerkleTree.scala:33) and on root mismatch (:35); value-proven fail-open at default and -O1 (r27 battery CU-228.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-228.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-228.json (refusal, CLAIM-VERIFIED).
+
+*)
+program ScalusMerkleTree;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(MerkleProofVerifiesAgainstRoot(ctx.TxInfo));
+  accept
+end.

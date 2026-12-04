@@ -1,0 +1,61 @@
+[run_lake_timeout] wall=120s cmd: lake build Bank09DecisionDag
+info: decision_dag: no previous manifest, creating one from scratch
+info: toolchain not updated; already up-to-date
+ℹ [2/4] Built Bank09DecisionDag.Core (1.9s)
+info: Bank09DecisionDag/Core.lean:969:0: 'Bank09DecisionDag.checked_evaluator_agrees' depends on axioms: [propext, Quot.sound]
+info: Bank09DecisionDag/Core.lean:970:0: 'Bank09DecisionDag.tableNode_matches_referenceNode' depends on axioms: [propext, Quot.sound]
+info: Bank09DecisionDag/Core.lean:971:0: 'Bank09DecisionDag.synthetic_certificate_valid' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:972:0: 'Bank09DecisionDag.synthetic_bad_root_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:973:0: 'Bank09DecisionDag.synthetic_bad_schema_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:974:0: 'Bank09DecisionDag.synthetic_bad_scope_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:975:0: 'Bank09DecisionDag.synthetic_bad_payload_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:976:0: 'Bank09DecisionDag.synthetic_stale_root_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:977:0: 'Bank09DecisionDag.synthetic_observation_boundary_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:978:0: 'Bank09DecisionDag.synthetic_topology_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:979:0: 'Bank09DecisionDag.synthetic_duplicate_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:980:0: 'Bank09DecisionDag.synthetic_ceiling_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:981:0: 'Bank09DecisionDag.synthetic_two_node_certificate_valid' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:982:0: 'Bank09DecisionDag.synthetic_two_node_stale_root_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:983:0: 'Bank09DecisionDag.synthetic_shared_child_certificate_valid' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:984:0: 'Bank09DecisionDag.synthetic_ill_typed_operation_rejected' does not depend on any axioms
+info: Bank09DecisionDag/Core.lean:985:0: 'Bank09DecisionDag.synthetic_integer_predicate_rejected' does not depend on any axioms
+✔ [3/4] Built Bank09DecisionDag (148ms)
+Build completed successfully (4 jobs).
+[run_lake_timeout] wall=120s cmd: lake env lean Bank09DecisionDag/Controls.lean
+"VALID"
+"some success"
+"INVALID CERTIFICATE: root identity"
+"INVALID CERTIFICATE: schema version (actual 2)"
+"INVALID CERTIFICATE: scope"
+"INVALID CERTIFICATE: node identity at index 0"
+"INVALID CERTIFICATE: root identity"
+"INVALID CERTIFICATE: observation boundary"
+"INVALID CERTIFICATE: topology at node index 0"
+"INVALID CERTIFICATE: binding duplicate id at index 14"
+"INVALID CERTIFICATE: binding ceiling (129 > 128)"
+"VALID"
+"INVALID CERTIFICATE: root identity"
+"VALID"
+"INVALID CERTIFICATE: canonical node order at index 1"
+"INVALID CERTIFICATE: ill-typed binding at index 14"
+"INVALID CERTIFICATE: branch predicate is not Boolean at node index 0"
+"VALID"
+[run_lake_timeout] wall=120s cmd: lake env lean Bank09DecisionDag/Axioms.lean
+'Bank09DecisionDag.checked_evaluator_agrees' depends on axioms: [propext, Quot.sound]
+'Bank09DecisionDag.tableNode_matches_referenceNode' depends on axioms: [propext, Quot.sound]
+'Bank09DecisionDag.synthetic_certificate_valid' does not depend on any axioms
+'Bank09DecisionDag.synthetic_bad_root_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_bad_schema_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_bad_scope_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_bad_payload_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_stale_root_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_observation_boundary_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_topology_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_duplicate_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_ceiling_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_two_node_certificate_valid' does not depend on any axioms
+'Bank09DecisionDag.synthetic_two_node_stale_root_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_shared_child_certificate_valid' does not depend on any axioms
+'Bank09DecisionDag.synthetic_ill_typed_operation_rejected' does not depend on any axioms
+'Bank09DecisionDag.synthetic_integer_predicate_rejected' does not depend on any axioms
+ok: synthetic positive, negative diagnostics, banned-token, and axiom controls

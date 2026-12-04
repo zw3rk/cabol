@@ -1,0 +1,20 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-127-muesliswap-order-book-contracts.log
+unit: CU-127-muesliswap-order-book-contracts  corpus-row: CC-0127
+oracle: {"blob_sha": "65167e2bc03af6337d05ff6e61fd7840b9fc7441", "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9", "note": "spend CancelOrder/FullMatch (OrderValidator.hs:86-91); CancelOrder arm is exactly creator-signature (OrderValidator.hs:87-88, checkSig OrderValidator.hs:148-149); FullMatch needs output/value traversal (getsValue OrderValidator.hs:113-118, inputValueFromScript OrderValidator.hs:131-136, twoParties OrderValidator.hs:151-156), unstated; PARTIAL subset: the CancelOrder arm (artifact strictly stronger, match path liveness loss)", "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs", "repo": "https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts", "sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748"}
+claim: PARTIAL
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_104_11709
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row accept-cancel  expect=accept
+  why: source CancelOrder arm accepts: datum creator signs (OrderValidator.hs:87-88, checkSig OrderValidator.hs:148-149); artifact guard passes
+  default=accept o1=accept OK
+row reject-stranger  expect=reject
+  why: source rejects: CancelOrder needs creator sig (absent) (OrderValidator.hs:87-88); FullMatch needs outputs paying the creator the ordered value (OrderValidator.hs:141-146) (teaching outputs pay bb); artifact rejects
+  default=reject o1=reject OK
+row reject-nosig  expect=reject
+  why: source rejects: no signature for CancelOrder (OrderValidator.hs:148-149) and no creator-paid outputs for FullMatch (OrderValidator.hs:141-146); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=1 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED

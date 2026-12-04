@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0006",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "b079f78ab25e857ee71e0b60283f20a576c376c5",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-006-cardano-foundation-template-auction-scal.prefail.karda",
+  "path": "auction/fullstack/scalus/Auction.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc"
+ },
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .BidContinuingOutputReflectsHigherBid.",
+ "rows": [],
+ "unit": "CU-006-cardano-foundation-template-auction-scal"
+}

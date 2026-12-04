@@ -1,0 +1,50 @@
+{
+  "format": "cabol-midnight-final-original-controller-union-qualification",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "pass",
+  "scope": "Controller-first preservation merge only; original checkout unchanged. No new compiler/runtime/campaign qualification.",
+  "controllerParent": "5a09d2e36937023b7c138db968c31f7c105e4a9c",
+  "capturedOriginal": "72038faa75f93dec2097ceb8f50521ab790bc123",
+  "base": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+  "merge": "3ffb48abbacccfbea7971b4ba0a7125098249a0a",
+  "tree": "046bdc8ae66bec57a201201f72da2d90822af614",
+  "parents": [
+    "5a09d2e36937023b7c138db968c31f7c105e4a9c",
+    "72038faa75f93dec2097ceb8f50521ab790bc123"
+  ],
+  "originalPostCaptureChangedPaths": 15,
+  "identicalSharedChangedPaths": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-EXPLICIT-RUNTIME-PATH-ACTUAL-1.json"
+  ],
+  "additionalPaths": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-EXPLICIT-RUNTIME-PATH-1.json",
+    "lode/language-family/FAMILY-CONTRACT-COVERAGE.md",
+    "lode/language-family/GAP-CLOSURE-STATUS.md",
+    "lode/language-family/LANGUAGE-READINESS.md",
+    "lode/language-family/gap-closure-2026-10-03/census-w2-boundary.json",
+    "lode/language-family/gap-closure-2026-10-03/lane-merge.sh",
+    "lode/language-family/gap-closure-2026-10-03/sweep-w2-boundary.jsonl",
+    "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-adabasic.md",
+    "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-cabol.md",
+    "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-cardalog.md",
+    "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-karda.md",
+    "lode/language-family/gap-closure-2026-10-03/work-orders/WO-QR-pascard.md",
+    "lode/language-family/gap-closure-2026-10-03/work-orders/gen-w3qr.py",
+    "lode/language-family/gap-closure-2026-10-03/workflows/qr-authoring.dwf.ts"
+  ],
+  "completeExpectedUnionEntries": 10436,
+  "fullStagedAndCommittedModeBlobUnionVerified": true,
+  "productionInputsUnchanged": true,
+  "protectedScope": "Every non-lode mode/type/blob; source runtime tests scripts Make and Nix remain exact",
+  "originalTrackedIndexClean": true,
+  "unknownNamesPreservedWithoutContentAccess": [
+    ".zcodeignore",
+    "72---",
+    "72-count---",
+    "lode/language-family/gap-closure-2026-10-03/sweep-w2-ds-merge.jsonl"
+  ],
+  "normalizedPrefixCollisions": [],
+  "testsBuildsNetworkCampaignExecution": false,
+  "push": false
+}

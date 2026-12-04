@@ -1,0 +1,283 @@
+/ unit-id: CU-153-plutus-apps-use-case-uniswap
+/ corpus-row: CC-0153
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/Uniswap/OnChain.hs
+/ source-sha256: 4a4094f84f27b44395e676acb385c078f92c37312d79d3721229e04be26df6b2
+/ license: Apache-2.0
+/ purpose: spending/minting (only the spending endpoint renders)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0153-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the Create/Swap/Close/Remove/Add output and reserve legs (OnChain.hs, Pool.hs) is inexpressible on the locked
+/ surface (output/value traversal), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-create-pool row the source ACCEPTS (source Create accepts a continuing pool output with outA>0 and outB>0 (OnChain.hs:115-116) under the fee invariant (Pool.hs:64-90))
+/ (value-proven: r34 battery CU-153-plutus-apps-use-case-uniswap.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-153-plutus-apps-use-case-uniswap.prefail (gap proof vs the pre-gap form) and CU-153-plutus-apps-use-case-uniswap.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ plutus-apps use-case Uniswap (Plutus/Contracts/Uniswap/OnChain.hs;
+/ line refs below are to that file unless another module is named),
+/ translated onto the locked Karda surface. The pinned file declares
+/ two scripts. mkUniswapValidator (290-303) is the spending
+/ validator: it pairs a two-constructor datum UniswapDatum -
+/ Factory [LiquidityPool] tag 0 or Pool LiquidityPool (Amount
+/ Liquidity) tag 1 (Types.hs:136-143) - with a five-constructor
+/ action UniswapAction - Create LiquidityPool, Close, Swap, Remove,
+/ Add (Types.hs:126-133) - and dispatches six legs (Create, Swap,
+/ Close-on-Factory, Close-on-Pool, Remove, Add, 297-302); every
+/ unmatched datum/action pair falls to False (303). Only Create
+/ carries a redeemer payload (the new pool's coin pair, 297);
+/ Swap/Remove/Add take lp and a from the spent datum's Pool arm and
+/ CloseFactory takes lps from the Factory datum (298-302). The
+/ instance is parameterized by us :: Uniswap - whose single field
+/ usCoin (Types.hs:104-110) is the factory token's asset class -
+/ and c :: Coin PoolState, the pool-state NFT's asset class; a
+/ LiquidityPool is a Coin pair (Types.hs:112-118), a Coin wraps an
+/ AssetClass (Types.hs:66-72), an Amount is an Integer
+/ (Types.hs:74-82). validateLiquidityMinting (305-318) is the
+/ minting policy authorizing pool-state and LP token moves.
+/ Pool.hs carries the math: calculateInitialLiquidity (19-28),
+/ calculateAdditionalLiquidity (30-48), calculateRemoval (50-62),
+/ checkSwap (64-90), and the lpTicker name derivation (92-108).
+
+/ Purpose: spending/minting - the spending validator is the file's
+/ headline entry and renders below; the minting policy is carried
+/ as contract, not as code, with no entry exported (only the
+/ spending endpoint renders, the CU-132 convention).
+
+/ Mapping for the stated spending entry: the spendingValidator
+/ combinator owns the spending purpose every leg demands, the raw
+/ ABI, and the decode of the spent output's datum into the declared
+/ type (the V2 datum argument at 293). The source's auxiliary
+/ by-hash datum decodes - findPoolDatum (282-288), used by
+/ CloseFactory (166), Remove (218), and Add (261) to decode OTHER
+/ inputs'/outputs' datums - are traversal the boundary does not
+/ sanction. The redeemer is boundary-invisible: no redeemer reaches
+/ the policy (KRD-15(4), (6)), so the five actions are unreachable
+/ and a redeemer-blind policy is sound only if it holds for every
+/ action the transaction could carry. The legs have disjoint
+/ obligations with no common conjunct the boundary does not already
+/ own: the source has no signer check and no validity-range check
+/ on any leg (no signatories or Interval reference exists in the
+/ file), and the datum's pool list, pool pair, and liquidity amount
+/ are only ever compared against value-derived quantities or the
+/ redeemer-carried Create pair. Every leg additionally needs
+/ unsanctioned views end to end: input/output value composition
+/ with per-asset-class amounts (amountOf/isUnity/unitValue,
+/ Types.hs:84-98) and total value spent (184, KRD-15(5)); the tx
+/ mint field and its symbol enumeration (78-84, KRD-15(6));
+/ continuing-output enumeration, own-output datum-hash matching
+/ (59-64), output-datum reads, and the mustPayToTheScriptWithDatum-
+/ InTx output statements applied via checkScriptContext (106-110,
+/ 117-121, 144-150, KRD-15(5)); the redeemer-carried Create pool
+/ pair itself (KRD-15(4)); and, inside the Pool.hs math, integer
+/ square roots (isqrt/rsqrt) and the sha2_256 ticker derivation
+/ (pre-lock sha256' vocabulary only, the CU-132 record). The
+/ comparison and integer arithmetic of the x-y-k invariants is
+/ q-expressible in principle, but no leg's decisive operands - the
+/ reserves, minted quantities, output values, and the Create pair -
+/ are reachable from [tx;datum] (the CU-103 record). Per the
+/ KRD-17 ladder the policy therefore states no rule and fails
+/ closed: a 0b result rejects every spend (the
+/ CU-103/CU-132/CU-135 posture).
+
+/ Arm obligations of mkUniswapValidator, kept as their contract,
+/ not as code (source line refs; lp/a/lps arrive as dispatched at
+/ 297-302):
+/ Create lp, on a Factory lps datum (validateCreate, 86-136): the
+/   spent input carries exactly one factory token (105); a script
+/   output pays the factory the unit factory token under datum
+/   Factory (lp:lps) (106-110); lp's two coins differ (111); lp is
+/   not already in lps - pool identity compares the coin pair
+/   order-insensitively (112, Types.hs:120-124); exactly one
+/   pool-state token c is minted (113); the LP token minted - same
+/   symbol as c, token name lpTicker lp - equals the initial
+/   liquidity ceil(sqrt(outA*outB)) (isqrt Exactly l -> l,
+/   Approximately l -> l+1, else "insufficient liquidity"; 114,
+/   130, 136, Pool.hs:19-28); the unique continuing output
+/   carrying exactly one c (124-126) holds outA > 0 and outB > 0
+/   of lp's coins (115-116, 128-129); and that output pays lp's
+/   coins in amounts outA/outB plus the unit c under datum Pool lp
+/   liquidity (117-121).
+/ Swap, on a Pool lp _ datum (validateSwap, 42-84): checkSwap holds
+/   between the input reserves oldA/oldB and output reserves
+/   newA/newB of lp's coins (47, 66-69) - all four positive, and
+/   ((newA*1000 - inA*3) * (newB*1000 - inB*3)) >=
+/   1000*1000*oldA*oldB with inA = max 0 (newA-oldA) and
+/   inB = max 0 (newB-oldB), the 0.3% fee as 3/1000 (Pool.hs:64-90);
+/   the input carries exactly one c (48); the unique continuing
+/   output carrying the spent input's own datum hash (59-64,
+/   "expected exactly one output to the same liquidity pool")
+/   carries exactly one c (49); and nothing is minted under c's
+/   symbol - it is absent from the mint's symbols (78-84).
+/ Close, on a Factory lps datum (validateCloseFactory, 138-172):
+/   the spent input carries exactly one factory token (142); the
+/   pool input - the unique input carrying exactly one c (155-161)
+/   - decodes to Pool lp a by inline datum or by hash (163-169,
+/   282-288); the mint burns exactly the unit c and the whole
+/   recorded liquidity a of the LP token named lpTicker lp (143,
+/   171-172); and a script output pays the unit factory token
+/   under datum Factory (lps without lp) (144-150).
+/ Close, on a Pool _ _ datum (validateClosePool, 174-185): the
+/   total value spent carries exactly one factory token (182-185).
+/ Remove, on a Pool lp a datum (validateRemove, 187-231): the
+/   removal diff = a - a' (a' the output datum's recorded amount,
+/   215-221) is positive (191) and strictly below a (192, "removal
+/   of too much liquidity"); the input carries exactly one c (193);
+/   the unique continuing output (206-209) decodes to Pool lp' a'
+/   with lp' == lp - order-insensitive pair equality (194) - and
+/   carries exactly one c (195); the mint burns exactly diff of
+/   the LP token named lpTicker lp (196, 223-224); outA > 0 and
+/   outB > 0 (197); and the output's remaining amounts outA'/outB'
+/   equal calculateRemoval inA inB a diff, inX - floor(inX*diff/a)
+/   for X in A,B (198, 226-231, Pool.hs:50-62).
+/ Add, on a Pool lp a datum (validateAdd, 233-280): the input
+/   carries exactly one c (237); the unique continuing output
+/   carrying exactly one c (251-256) decodes to Pool lp' a' with
+/   lp' == lp (238, 258-264); the deposit deltas delA/delB (output
+/   minus input of lp's coins, 272-273) are non-negative (239);
+/   the liquidity delta delL = a' - a is non-negative (240, 274);
+/   delL equals calculateAdditionalLiquidity oldA oldB a delA delB
+/   = rsqrt(a*a*newProd/oldProd) - a with newProd =
+/   (oldA+delA)*(oldB+delB), oldProd = oldA*oldB, Imaginary ->
+/   "insufficient liquidity" (241, Pool.hs:30-48); and the mint
+/   mints exactly delL of that LP token (242, 279-280).
+/ Any datum/action pair outside the six dispatched rows rejects
+/ (303); the combinator fixes the purpose instead (LD-K3).
+
+/ validateLiquidityMinting disposition (the minting face, 305-318):
+/ no minting combinator exists on the locked surface - the frozen
+/ extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (KRD-15(2)) - and registering
+/ a spendingValidator would swap the policy's purpose. It is
+/ carried as contract, not as code, and no entry is exported for
+/ it (KRD-17 no-export posture; the CU-084/CU-201/CU-104/CU-132
+/ precedent): counting the inputs whose value carries exactly one
+/ factory token or exactly one own LP coin - the own LP coin is
+/ mkCoin (ownCurrencySymbol ctx) tn under the policy's own symbol
+/ with the parameter token name tn (317-318) - the policy accepts
+/ when exactly one or exactly two such inputs exist (312-314) and
+/ errors "pool state minting without Uniswap input" otherwise
+/ (315). Needs the minting purpose, the current-policy hash, input
+/ traversal, and per-asset-class value amounts - none sanctioned
+/ (KRD-15(5),(6)). Its parameters (us, tn) drop with the face: no
+/ entry means no KRD-19(3) relocation target and no identity-
+/ literal spelling exists to pin them (KRD-12).
+
+/ Validator parameters of the spending face (us :: Uniswap and
+/ c :: Coin PoolState): the locked combinator takes none
+/ (KRD-19(3)), and both parameters' consumers sit in the
+/ inexpressible legs above (every isUnity probe), so the parameter
+/ pair is a recorded gap - not relocated into the datum record
+/ (relocation would reshape the source's two-arm UniswapDatum and
+/ move instance selection to output-datum configuration while
+/ buying no enforceable check, the CU-006/CU-123/CU-132
+/ disposition) and not left an unresolved symbol; no placeholder-
+/ literal alternative exists (KRD-12, KRD-19).
+
+/ Soundness and net acceptance relation: on the spending face the
+/ artifact is strictly stronger than the source - it rejects every
+/ spend, accepting nothing the source accepts and nothing it
+/ rejects; holding any single leg's guard redeemer-blind would
+/ either admit source-rejected spends of the other actions or
+/ reject source-admitted ones (a neither-weaker-nor-stronger mix).
+/ On the minting face the artifact states nothing, so no
+/ acceptance relation exists there.
+
+/ UniswapDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ the source's two-constructor sum itself (Types.hs:136-142):
+/ uniswap_factory tag 0 carrying the pool list, uniswap_pool tag 1
+/ carrying liquidity_pool and liquidity in source order -- no
+/ single-tag constrType spelling exists for the sum, so the module
+/ owns the Factory/Pool tag distinction and the combinator pins the
+/ uniswap_pool record, the Pool arm the spending face's dispatched
+/ rows read (the CU-135/CU-040
+/ precedent). No expressible leg reads any field, so the record is
+/ declared for datum-shape fidelity only. Only PubKeyHash and
+/ POSIXTime field spellings are attested on the locked contract;
+/ the asset-class spellings are owned by the module record and the
+/ gaps are recorded in the lane limitations (the adjudicated
+/ CU-011/CU-019/CU-144 module convention). The combinator's single
+/ declared datum type is itself a disclosed structural mismatch:
+/ the source serves Factory and Pool datums at one script address,
+/ while a fail-closed policy reads no field, so acceptance is
+/ unaffected.
+
+imports:`PlutusV3`UniswapDatumV1;
+
+/ Pure business logic receives checked TxInfo and UniswapDatum
+/ values. The source's dispatched legs have disjoint obligations
+/ with no common conjunct, so no rule is stated and every spend
+/ rejects.
+uniswapLogic:{[tx;datum]
+  / Create (86-136): unit factory token in the spent input (105);
+  /   the factory output (Factory (lp:lps)) pays the unit factory
+  /   token (106-110); lp's coins differ (111); lp not in lps
+  /   (112); exactly one c minted (113); the LP minted = ceil
+  /   sqrt(outA*outB) under symbol(c) named lpTicker lp (114,
+  /   130, 136, Pool.hs:19-28, 92-108); the unique continuing
+  /   output with exactly one c (124-126) has outA>0 and outB>0
+  /   (115-116) and pays Pool lp liquidity with lp's coins in
+  /   outA/outB plus the unit c (117-121). lp arrives on the
+  /   redeemer (297).
+  / Swap (42-84): checkSwap oldA oldB newA newB over the reserves
+  /   of lp's coins - all positive, and (newA*1000-inA*3)*
+  /   (newB*1000-inB*3) >= 1000*1000*oldA*oldB with inX = max 0
+  /   (newX-oldX) (47, Pool.hs:64-90); exactly one c in the input
+  /   (48) and in the continuing output carrying the same datum
+  /   hash (49, 59-64); c's symbol absent from the mint's symbols
+  /   (78-84).
+  / Close on Factory (138-172): unit factory token in the spent
+  /   input (142); the unique c-carrying input decodes to Pool
+  /   lp a by datum or hash (155-169, 282-288); the mint burns
+  /   the unit c and the whole a of the LP named lpTicker lp
+  /   (143); the factory output pays the unit factory token under
+  /   Factory (lps without lp) (144-150).
+  / Close on Pool (174-185): the total value spent carries the
+  /   unit factory token (182-185).
+  / Remove (187-231): 0 < a - a' < a against the output datum's
+  /   recorded amount (191-192, 215-221); exactly one c in the
+  /   input (193) and in the unique continuing output (195,
+  /   206-209); that output's datum is Pool lp' a' with lp' == lp
+  /   (194); the mint burns exactly a - a' of the LP named
+  /   lpTicker lp (196); outA>0 and outB>0 (197); and outA'/outB'
+  /   equal inX - floor(inX*(a-a')/a) (198, Pool.hs:50-62).
+  / Add (233-280): exactly one c in the input (237) and in the
+  /   unique c-carrying continuing output (251-256); that
+  /   output's datum is Pool lp' a' with lp' == lp (238);
+  /   delA >= 0 and delB >= 0 (239); delL = a' - a >= 0 (240);
+  /   delL equals rsqrt(a*a*newProd/oldProd) - a (241,
+  /   Pool.hs:30-48); the mint mints exactly delL of the LP named
+  /   lpTicker lp (242).
+  / The redeemer and its Create pair, the input/output/value
+  / traversals with per-asset-class amounts, the total value
+  / spent, the mint view and its symbol enumeration, the
+  / continuing-output and datum-hash matching, the by-hash datum
+  / decodes, the output statements, the integer square roots, and
+  / the sha2_256 ticker derivation are all outside the locked
+  / contract (recorded gaps); a surrogate condition would state a
+  / rule the source does not make, so the policy states none.
+  require["create/swap/remove pool invariant over reserves (recorded gap: no output/value traversal)"; PoolInvariantHolds[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The V2 datum argument (293) matches the
+/ required-Just decode; the auxiliary by-hash decodes
+/ (findPoolDatum, 282-288) are traversal the boundary does not
+/ sanction.
+compiledValidator:PlutusV3.spendingValidator[
+  UniswapDatumV1.uniswap_pool;
+  uniswapLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,40 @@
+      * Lane 86 r31 per-purpose evidence: REWARDING.
+      *
+      * Real condition: the withdrawal credential is the expected
+      * script credential: tag 1 (ScriptCredential) with hash
+      * r*28. Accept context: RewardingScript over Constr 1 [r*28].
+      * Reject context: PubKeyCredential over the same hash (tag 0).
+      * Returns the credential tag (1).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EV-REWARDING-CRED.
+       SCRIPT-PURPOSE. REWARDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-N PIC 9(4) VALUE 0.
+       01 WS-TAG PIC 9(4) VALUE 0.
+       01 WS-HASH PIC X(28).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      * EVIDENCE-CONDITION-BEGIN
+           CALL "data-constr-tag"
+              USING CURRENT-STAKE-CRED
+              RETURNING WS-TAG.
+           CALL "data-constr-field-bytes"
+              USING CURRENT-STAKE-CRED 0
+              RETURNING WS-HASH.
+           IF WS-TAG IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected script stake credential"
+           END-IF.
+           IF WS-HASH IS NOT EQUAL TO x"72727272727272727272727272727272727272727272727272727272"
+              REJECT BECAUSE "unexpected stake credential hash"
+           END-IF.
+      * EVIDENCE-CONDITION-END
+           MOVE WS-TAG TO WS-N.
+           GOBACK RETURNING WS-N.
+       END CONTRACT EV-REWARDING-CRED.

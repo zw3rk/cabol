@@ -1,0 +1,125 @@
+/ unit-id: CU-053-cip-113-programmable-tokens-platform
+/ corpus-row: CC-0053
+/ source-repo: cardano-foundation/cip113-programmable-tokens-platform
+/ source-commit: e63fa0af433ee39b2069521c2dd7579e1c919f89
+/ source-path: src/substandards/freeze-and-seize/validators/blacklist_mint.ak
+/ source-sha256: 77bcafff80d2eac221cd3fe97abc7ff568cb340611f48149bb255b7e0c056327
+/ license: Apache-2.0
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-053-karda
+/ reviewer: queued
+
+/ CIP-113 freeze-and-seize blacklist minting policy (cardano-foundation
+/ cip113-programmable-tokens-platform, src/substandards/freeze-and-seize/
+/ validators/blacklist_mint.ak), translated onto the locked Karda surface.
+/ The source is a minting policy: an Aiken validator (source lines 21-146)
+/ whose only live endpoint is the mint arm (line 22, redeemer
+/ BlacklistRedeemer over this policy's own policy_id and transaction) and
+/ whose every other purpose fails (lines 143-145). The locked surface's
+/ frozen extension list sanctions only the spendingValidator combinator,
+/ but lane 90 r18 restates this policy on the locked host -- anyValidator
+/ with the Minting purpose cast (the R3-MK combinator wave retired the
+/ KRD-15(2) blocker), and the own policy id derives from the ScriptInfo
+/ (m`currencySymbol, FAM-2). The policy's decisions are stated as code as
+/ far as the locked views reach; the checker stops at the first
+/ whole-list view the prelude needs (KARD-E2827 below), and no weaker
+/ surrogate is written in their place. The surface now expresses some of
+/ their prerequisites (the inputs txid/index walk, the scalar mint views
+/ and censuses, signatory membership, the byte views).
+/
+/ The two validator parameters have no locked home either: the one-shot
+/ guard output reference utxo_ref and the blacklist manager's public key
+/ hash manager_pkh (both line 21) are compile-time parameters of the
+/ unstated minting entry. This surface has no frozen identity-literal
+/ spelling (KRD-12) and no stated entry or datum module to relocate them
+/ into (KRD-19(3)); they are kept below as their contract, not as
+/ unresolved symbols or placeholder literals.
+/
+/ Shared prelude (source line 24, linked_list.ak:77-108): before the
+/ redeemer dispatch, the transaction's inputs and outputs are filtered to
+/ those carrying any token under policy_id, and -- whenever at least one
+/ such node input exists -- every node output must sit at the same address
+/ as the first node input. Input/output filtering by token ownership and
+/ per-output address access are ledger traversal views, attested only on
+/ the pre-lock route (KRD-15(5)).
+/
+/ Policy decisions kept as contract, not as code (each needs views or
+/ forms outside the locked set, and is recorded, never silenced):
+/
+/ 1. BlacklistInit (source lines 27-35): the parameter utxo_ref must
+/    appear among the spent inputs -- list.any, i.e. at-least-one, not
+/    exactly-once (lines 28-32); consuming that UTxO makes the whole
+/    blacklist unrepeatable. validate_blacklist_init
+/    (linked_list.ak:136-155) then requires zero node inputs, exactly one
+/    node output, and that output to be a valid blacklist node output
+/    (item 4 below) whose key is the empty byte string and whose next is
+/    the 30-byte all-0xff sentinel; the mint must carry exactly one token
+/    of the empty origin name (assets.has_nft, i.e. quantity 1 of that
+/    asset name). Needs the inputs/output-reference view, value-token
+/    counting, inline-datum extraction, datum decoding, and byte-array
+/    literals and comparison.
+/ 2. BlacklistInsert (source lines 37-88): only the authorized manager may
+/    insert -- some extra signatory equals manager_pkh (lines 39-43). The
+/    node inputs must be exactly one, the covering node, with an inline
+/    datum decoding to BlacklistNode {key, next} (lines 46-48,
+/    types.ak:36-41). The mint must carry exactly one token named key
+/    (assets.has_nft, line 51). Every node output must validate as a node
+/    output (item 4); exactly two node outputs are required (line 84): one
+/    the updated covering node -- key unchanged, next advanced to the
+/    inserted key (lines 62-66, linked_list.ak:204-210) -- one the
+/    inserted node -- key equal to the inserted key, next equal to the
+/    covering node's old next (lines 68-74, linked_list.ak:195-201). The
+/    key must be a 28-byte public key hash (builtin.length_of_bytearray,
+/    line 77), and the insertion point must order strictly between the
+/    covering node's key and next -- bytearray_lt(covering_node.key, key)
+/    and bytearray_lt(key, covering_node.next) (lines 81-82),
+/    lexicographic comparison via builtin.less_than_bytearray
+/    (utils.ak:103-105).
+/ 3. BlacklistRemove (source lines 90-138): manager-signed as in item 2;
+/    exactly two node inputs, both decoded from inline datums (lines
+/    98-108); exactly one node output, validated as a node output (lines
+/    111-113); the mint must burn exactly one token named key
+/    (assets.quantity_of == -1, lines 116-117). The merge relation (lines
+/    120-130) dispatches on which input is the removed node: if
+/    node_a.key == key, the merged output carries node_b's key and
+/    node_a's next, and node_b.next == key; else if node_b.key == key, the
+/    mirrored relation with node_a as the surviving covering node; else
+/    the policy fails with "Neither input matches the key to remove". The
+/    three-way dispatch is in-policy branching, pre-lock route only
+/    (KRD-15(4)), and its legs need byte-array equality.
+/ 4. Blacklist node output shape (linked_list.ak:47-74; applied by items
+/    1-3): exactly two unique tokens in the output value -- Ada plus the
+/    one node token (count_unique_tokens, utils.ak:45-49); exactly one
+/    token under policy_id; an inline datum (utils.ak:12-15) decoding to
+/    BlacklistNode; node.key < node.next lexicographically; and the single
+/    node token has quantity 1 and is named node.key or the empty origin
+/    name. Needs output-value token views, inline-datum extraction, datum
+/    decoding, and byte-array comparison -- unsanctioned.
+/
+/ No leg of this policy reduces to a pure kernel over attested locked
+/ operations: every leg turns on byte-array comparison or equality, ledger
+/ traversal, mint or value inspection, inline-datum extraction, or
+/ constructor dispatch. Lane 90 r18 states the reachable shapes as code:
+/ the manager-signature leg (membership over tx`signatories, KRD-10) with
+/ the parameter subject symbolic, the one-shot input walk with the
+/ parameter ref symbolic, and the ordering comparison symbolic -- all
+/ riding unchecked behind the located KARD-E2827 on the prelude's
+/ whole-list read. Under the locked guard idiom each conjunct above
+/ becomes a separate require guard with a distinct message; that idiom
+/ is reachable for the legs whose views land.
+imports:`PlutusV3;
+blacklistMint:{[ctx]
+  m: Minting $ ctx`scriptInfo;
+  own: m`currencySymbol;
+  node_inputs: ctx`tx`inputs;
+  init_present: (+/ int[ctx`tx[`inputs;`txid] = utxo_ref]) >= 1;
+  manager_ok: manager_pkh in ctx`tx`signatories;
+  ordered: covering_key < inserted_key;
+  ok: init_present & manager_ok & ordered;
+  require["blacklist mint: Init Insert Remove"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[blacklistMint];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,77 @@
+{
+  "format": "cabol-generated-invalid-profile-replay",
+  "version": 1,
+  "requiresRandomGenerator": false,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "backendMode": "official-direct-zkir",
+  "family": "program",
+  "payloadKind": "source",
+  "replayKind": "parser",
+  "expectedFailure": {
+    "failureId": "mzk-p:failure:CABOL-SYNTAX-ERROR",
+    "phase": "compile",
+    "code": "CABOL-SYNTAX-ERROR",
+    "sourceConstruct": "NOT CABOL",
+    "privateDataMustBeRedacted": false
+  },
+  "diagnosticRoundtrip": {
+    "schema": "stable-machine-diagnostic-v1",
+    "status": "captured",
+    "assertionSurface": "phase-code-location",
+    "humanMessageAsserted": false,
+    "observedDiagnosticCount": 1
+  },
+  "redaction": {
+    "privateDataMustBeRedacted": true,
+    "privatePayloadsRedacted": true
+  },
+  "boundaryPayloads": [],
+  "machineDiagnostics": [
+    {
+      "phase": "compile",
+      "layer": "parser",
+      "code": "CABOL-SYNTAX-ERROR",
+      "locationKind": "source-span",
+      "location": {
+        "kind": "parse-error",
+        "filename": "MZK-P-SOURCE-PARSER.invalid.generated.cabol",
+        "lineStart": 1,
+        "lineEnd": 1,
+        "columnStart": 4,
+        "columnEnd": 5,
+        "diagnosticCode": "CABOL-SYNTAX-ERROR"
+      },
+      "sourceSpan": {
+        "kind": "parse-error",
+        "filename": "MZK-P-SOURCE-PARSER.invalid.generated.cabol",
+        "lineStart": 1,
+        "lineEnd": 1,
+        "columnStart": 4,
+        "columnEnd": 5,
+        "diagnosticCode": "CABOL-SYNTAX-ERROR"
+      },
+      "sourceConstruct": "NOT CABOL",
+      "sourceConstructPresent": true
+    }
+  ],
+  "payload": {
+    "contractName": "MZK-P-SOURCE-PARSER",
+    "source": "THIS IS NOT CABOL\n"
+  },
+  "artifactDigests": {
+    "replayPayload": {
+      "name": "replay-payload",
+      "byteLength": 69,
+      "nonEmpty": true,
+      "contentDigest": "8ca2e1210ea417498158eb9d1f9301687afb06f510baf7b6b9ed602a47ce9aa3",
+      "digestAlgorithm": "sha256"
+    },
+    "source": {
+      "name": "MZK-P-SOURCE-PARSER.invalid.generated.cabol",
+      "byteLength": 18,
+      "nonEmpty": true,
+      "contentDigest": "f4d00adb9c1fdd529d9871fb67cdb9376f9f27cb0aecfdfba20ae9145ab2ae88",
+      "digestAlgorithm": "sha256"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/conv-01/CU-082-wingriders-parsing-comparison.prefail.json
+unit: CU-082-wingriders-parsing-comparison  corpus-row: CC-0082
+oracle: {"repo": "https://github.com/WingRiders/parsing-education", "commit": "017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f", "path": "aiken/validators/pool.ak", "note": "spending pool Evolve over redeemer request_indices (pool.ak:19-94); every conjunct needs request indexing, output-tail traversal, oil-floor quantity reads, datums-dict resolution, credential inspection, sha3_256 naming, validity-end fence; PARTIAL subset: rejection only (fail-closed 0b); PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_109_11772
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-evolve-valid-batch  expect=accept
+  why: source Evolve accepts a batch with unique request indices (!contains_duplicate, pool.ak:60), at least one parsed request (:88-93) and validity end within the request deadline fence (:165-184); this spend carries the pool datum on the Evolve arm with a unique-index request shape; the request-index, output-tail and datums-dict legs are beyond the teaching ctx (the recorded gap); artifact 0b rejects
+  default=reject o1=reject MISMATCH
+row reject-dup-index  expect=reject
+  why: source Evolve rejects: duplicated request index (!contains_duplicate, pool.ak:60); artifact 0b rejects
+  default=reject o1=reject OK
+row reject-no-request  expect=reject
+  why: source Evolve rejects: no request parsed, at-least-one conjunct fails (pool.ak:88-93); artifact rejects
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-evolve-valid-batch mismatch (default=reject o1=reject)

@@ -1,0 +1,27 @@
+{
+  "command": [
+    "/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean",
+    "CabolBlaster/Wave10/Stage1A/PositiveAndNegatives.lean"
+  ],
+  "command_text": "/Users/angerman/.elan/toolchains/leanprover--lean4---v4.24.0/bin/lean CabolBlaster/Wave10/Stage1A/PositiveAndNegatives.lean",
+  "crossing_rss_bytes": null,
+  "elapsed_seconds": 0.29043779196217656,
+  "escaped_pids": [],
+  "max_live_processes": 1,
+  "max_rss_bytes": 73072640,
+  "outcome": "command_failure",
+  "peak_members": [
+    {
+      "command": "lean",
+      "pid": 12332,
+      "rss_bytes": 73072640
+    }
+  ],
+  "peak_pids": [
+    12332
+  ],
+  "root_pid": 12332,
+  "rss_bytes": 1073741824,
+  "status": 1,
+  "wall_seconds": 180.0
+}

@@ -1,0 +1,783 @@
+; Karda package smoke (Gate 4): compile_from_cps under No_fields.
+; Dep on karda_main.exe so K4 CLI binary tests do not Skip (mirrors cardalog).
+
+(tests
+(names test_datum_bound test_family_policy test_fc05_datum_envelope test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_params_spelling test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_fc01_scalar test_fc01_residual test_fc01_live test_pluc_value_battery test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing test_gen1_family_structure test_gen2_datum_records test_gen3_aliases_control test_gen5_nested_mint test_gen6_hashlock test_gen7_purposes test_kar_m36 test_kar_m37 test_kar_l42 test_kar_m38 test_kar_m39 test_kar_m40 test_kar_m41 test_kar_m42 test_karda_rk_payload test_value_views test_ik_own_script test_datum_views test_karda_validity_upper test_kar_arith_mk test_karda_locked_route test_karda_rewarding_route test_karda_mint_view_route test_karda_minting_route test_karda_certifying_route test_karda_voting_route test_karda_proposing_route
+  test_karda_byte_views_route test_karda_count_route)
+(modules test_datum_bound test_family_policy test_fc05_datum_envelope test_fc05_dispatch test_fc0304_exact_bindings test_array_live test_karda test_params_spelling test_karda_migration test_reference test_array_ir test_compatibility test_fc03_residual test_fc03_live test_fc05_residual test_fc05_live test_output_mask test_fc01_scalar test_fc01_residual test_fc01_live test_pluc_value_battery test_flagship_envelope test_audit_plan test_tooling_cli test_k1f_fc05_cli test_k1a_serializer_core test_k1b_semantic_specialization test_script_argument test_narrowing test_gen1_family_structure test_gen2_datum_records test_gen3_aliases_control test_gen5_nested_mint test_gen6_hashlock test_gen7_purposes test_kar_m36 test_kar_m37 test_kar_l42 test_kar_m38 test_kar_m39 test_kar_m40 test_kar_m41 test_kar_m42 test_karda_rk_payload test_value_views test_ik_own_script test_datum_views test_karda_validity_upper test_kar_arith_mk test_karda_locked_route test_karda_rewarding_route test_karda_mint_view_route test_karda_minting_route test_karda_certifying_route test_karda_voting_route test_karda_proposing_route
+  test_karda_byte_views_route test_karda_count_route)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2 unix)
+ (deps
+  ../../src/karda/karda_main.exe
+  ;; The FC05 dispatch and FC06 refund tests read the SHIPPED family port
+  ;; bytes, so a port that drifts from what these vectors prove fails here
+  ;; rather than passing on an inline copy. Without the source_tree dep dune
+  ;; never copies them into the build directory and the suite reports missing
+  ;; files under `dune test`.
+  (source_tree ../../examples/family/contracts/FC01-vesting)
+  (source_tree ../../examples/family/contracts/FC03-multisig-threshold)
+  (source_tree ../../examples/family/contracts/FC04-nft-mint-one-shot)
+  (source_tree ../../examples/family/contracts/FC05-vault-claim-cancel)
+  (source_tree ../../examples/family/contracts/FC06-htlc-hashlock)
+  (source_tree ../../examples/karda)
+  audit_fc01.json.golden
+  audit_fc01.text.golden
+  audit_fc03.json.golden
+  audit_fc03.text.golden
+  audit_fc05.json.golden
+  audit_fc05.text.golden)
+ (package cabol))
+
+;; Lane 90 r40 (work order item (0)): the reviewer-probe regression
+;; suite. Two modules form one OUnit exe: the GENERATED rows
+;; (test_karda_reviewer_probe_rows.ml, 1552 probes r22..r39 with
+;; expected check/default/-O1 outcomes) and the hand-written runner
+;; with the live accept/reject sample
+;; (test_karda_reviewer_probes.ml).
+(test
+ (name test_karda_reviewer_probes)
+ (modules test_karda_reviewer_probes test_karda_reviewer_probe_rows)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2 unix)
+ (package cabol))
+
+(copy_files# ../family/family_frozen_data.ml)
+(copy_files# ../family/family_strict_json.ml)
+
+(library
+ (name karda_family_frozen_data)
+ (wrapped false)
+ (modules family_frozen_data family_strict_json)
+ (libraries yojson cabol.backend cabol.common cabol.uplc))
+
+; FC07: one public-route artifact must enforce the declared GiftDatum shape.
+(test
+ (name test_fc07_datum_arity)
+ (modules test_fc07_datum_arity)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 yojson karda_family_frozen_data)
+ (deps ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv KARDA_FROZEN_SEMANTIC
+   %{dep:../../test/family/frozen_semantic_cases.json}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; WO-POSTL4 FC05/FC06 frozen vectors + anti-spec (red-first).
+(test
+ (name test_contract_context_fc0506)
+ (modules test_contract_context_fc0506)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2 yojson karda_family_frozen_data)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda
+  ../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda
+  ../../test/family/frozen_semantic_cases.json)
+ (package cabol)
+ (action
+  (setenv KARDA_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda}
+   (setenv KARDA_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda}
+    (setenv KARDA_FROZEN_SEMANTIC
+     %{dep:../../test/family/frozen_semantic_cases.json}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+; Build-graph deps for `dune exec` from a clean archive (action-only deps
+; are not enough — they apply to runtest, not to building the .exe).
+(rule
+ (target ox_cli_path_source_truth.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(rule
+ (target ox_cli_path_overflow.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(rule
+ (target ox_install_ready.ml)
+ (deps (package cabol))
+ (action
+  (with-stdout-to %{target}
+   (progn
+    (echo "(* Auto-generated: forces package cabol install into dune-exec. *)")
+    (echo "let ready = ()")))))
+
+; OX-B05 CPS source spans: reject fabricated fusion maps, locate real CPS.
+(test
+ (name test_ox_cps_spans)
+ (modules test_ox_cps_spans)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.cps
+   cabol.uplc digestif ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; OX source-truth P0: specialization must not bake datum-read operands.
+(test
+ (name test_ox_source_truth_p0)
+ (modules test_ox_source_truth_p0 ox_cli_path_source_truth)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../examples/karda/shared_signer.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_SHARED_SIGNER %{dep:../../examples/karda/shared_signer.karda}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; OX source-truth P0 retained test 5: host-domain integer conversions.
+(test
+ (name test_ox_owned_overflow_p0)
+ (modules test_ox_owned_overflow_p0 ox_cli_path_overflow)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Atomic two-output publication: map-symlink→directory with UPLC below.
+(rule
+ (target ox_cli_path_review_blockers.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+(test
+ (name test_ox_review_blockers_p0)
+ (modules test_ox_review_blockers_p0 ox_cli_path_review_blockers)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; OX source-truth P0 retained test 7: installed public signatures.
+(test
+ (name test_installed_source_truth_client)
+ (modules test_installed_source_truth_client ox_install_ready)
+ (libraries unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Lane 90 r30 B3: installed entry-point table over every public entry.
+(test
+ (name test_installed_entry_points)
+ (modules test_installed_entry_points)
+ (libraries unix ounit2)
+ (deps clients/ox_entry_point_table_client.ml)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Final-review: refusal boundary + CLI honesty Z-safety.
+(test
+ (name test_karda_cli_honesty)
+ (modules test_karda_cli_honesty)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; L39: single-route self-test as a plain lane member. Binds cabol.karda's
+; private CMIs in-tree via the library objs include path (PAS M27 pattern,
+; cf. pascard_main/Product_compile); installed consumers cannot resolve
+; them, and cabol.karda ships without the self-test.
+(test
+ (name test_ox_single_route_internal)
+ (modules test_ox_single_route_internal)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.cps
+   cabol.uplc unix)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
+ (package cabol)
+ (action
+  (run %{test})))
+
+; Review-blocker regressions for Constr-case (red then green).
+(test
+ (name test_constr_case_review)
+ (modules test_constr_case_review)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif str ounit2)
+ (deps
+  ../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda
+  ../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_FC05_PORT
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda}
+   (setenv KARDA_FC06_PORT
+    %{dep:../../examples/family/contracts/FC06-htlc-hashlock/karda/port.karda}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; FL-W2-01/02/05/07 native compile_located diagnostics.
+(test
+ (name test_fl_w2_compile_located)
+ (modules test_fl_w2_compile_located)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+(test
+ (name test_fl_w2_installed_client)
+ (modules test_fl_w2_installed_client)
+ (libraries ounit2 unix str yojson)
+ (deps
+  clients/ox_fl_w2_compile_located_client.ml
+  clients/ox_fl_w2_api_compat_client.ml
+  clients/ox_b05_fc05_cps_api_client.ml
+  installed_api_baseline.json
+  (glob_files fl_w2_api_baseline/*.mli))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Shared public compile-profile suite (helpers + suite; no run_test_tt_main).
+(library
+ (name karda_public_compile_profile_suite)
+ (wrapped false)
+ (modules public_compile_profile_suite)
+ (libraries unix ounit2 yojson cabol.backend cabol.karda cabol.kernel
+   cabol.common cabol.uplc karda_family_frozen_data))
+
+; RB-01: enrolled bounds and purpose matrix over the ten census routes.
+; Every verdict is pluc executing the installed pretty UPLC bytes.
+(test
+ (name test_enrolled_bounds_purpose)
+ (modules test_enrolled_bounds_purpose)
+ (libraries karda_public_compile_profile_suite
+   cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2 yojson zarith karda_family_frozen_data)
+ (locks karda_public_compile_profile)
+ (deps
+  (package cabol)
+  ../../test/family/family_contract_coverage.json
+  ../../test/family/frozen_semantic_cases.json
+  (glob_files ../../examples/family/contracts/*/karda/*.karda))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Installed executable contract for the exact family public compile profile.
+(test
+ (name test_public_compile_profile)
+ (modules test_public_compile_profile)
+ (libraries ounit2 karda_public_compile_profile_suite)
+ (locks karda_public_compile_profile)
+ (deps
+  (package cabol)
+  ../../test/family/family_contract_coverage.json
+  ../../test/family/frozen_semantic_cases.json
+  (glob_files ../../examples/family/contracts/*/karda/*.karda))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; WO-named alias of the same public compile-profile suite.
+(test
+ (name test_l4_public_compile)
+ (modules test_l4_public_compile)
+ (libraries ounit2 karda_public_compile_profile_suite)
+ (locks karda_public_compile_profile)
+ (deps
+  (package cabol)
+  ../../test/family/family_contract_coverage.json
+  ../../test/family/frozen_semantic_cases.json
+  (glob_files ../../examples/family/contracts/*/karda/*.karda))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Direct assertion that the WO-named executable exists and passes.
+(test
+ (name test_l4_public_compile_gate)
+ (modules test_l4_public_compile_gate)
+ (libraries unix ounit2)
+ (locks karda_public_compile_profile)
+ (deps
+  test_l4_public_compile.exe
+  (package cabol)
+  ../../test/family/family_contract_coverage.json
+  ../../test/family/frozen_semantic_cases.json
+  (glob_files ../../examples/family/contracts/*/karda/*.karda))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Library For_test seam for public-profile publication rollback stages 2–5.
+(test
+ (name test_public_compile_publish)
+ (modules test_public_compile_publish)
+ (libraries unix ounit2 cabol_karda_public_publish)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; GEN-4: public `karda compile FILE` owns the product path. Dedicated stanza
+; so KARDA_GEN4_CLI is set (do not rely on bare `dune exec` env).
+(test
+ (name test_gen4_helpers_compile)
+ (modules test_gen4_helpers_compile)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv KARDA_GEN4_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; GEN-8: --flagship compile uses compile_auto even with factory flags.
+(test
+ (name test_gen8_flagship_general)
+ (modules test_gen8_flagship_general)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv KARDA_GEN8_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; GEN-9: CLI honesty — catalogs are not advertised as compile owners.
+(test
+ (name test_gen9_cli_honesty)
+ (modules test_gen9_cli_honesty)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv KARDA_GEN9_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; GEN-10: one-line purpose: header gates always-accept (compile_auto).
+(test
+ (name test_gen10_context_purpose)
+ (modules test_gen10_context_purpose)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Bake the CLI path so `dune exec test/karda/test_gen11_bounded_horn.exe`
+; still builds src/karda/karda_main.exe (action-only deps are runtest-only).
+(rule
+ (target gen11_cli_path.ml)
+ (deps ../../src/karda/karda_main.exe)
+ (action
+  (with-stdout-to %{target}
+   (bash
+    "printf '(* Auto-generated: forces karda_main.exe into the dune-exec graph. *)\\nlet path = \"%s\"\\n' \"$(realpath %{exe:../../src/karda/karda_main.exe})\""))))
+
+; GEN-11: named helper DAG around sha256-only (or honest KARD-E2216).
+(test
+ (name test_gen11_bounded_horn)
+ (modules test_gen11_bounded_horn gen11_cli_path)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   unix ounit2)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; RT-K1/RT-K2/LD-K4/L40 regression carrier: needs the workspace-root cwd
+; (fixtures + CLI) and must run before the shared lock contention.
+(test
+ (name test_kar_rt_ld_k)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   digestif ounit2 unix)
+ (modules test_kar_rt_ld_k)
+ (deps
+  ../../src/karda/karda_main.exe
+  (source_tree ../../examples/karda))
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; WO-J defect-remediation regressions (DEF-REMEDIATION-PACKET-2026-09-27):
+; J-03 reads the private narrowing_impl / script_argument_impl CMIs via the
+; in-tree include path (the L39/test_ox_single_route_internal pattern).
+(test
+ (name test_wo_j_remediation)
+ (modules test_wo_j_remediation)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith unix ounit2)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; RESIDUAL-CLOSURE R1 lane K1: pin the 17 KARD-E2832 no-export postures.
+; Each artifact is a dune dep, so a rewrite that flips a row's refusal
+; reruns this test and forces the disposition to be re-recorded (KRD-17:
+; the no-export posture records a gap, it does not check green).
+(test
+ (name test_k1_no_export_postures)
+ (modules test_k1_no_export_postures)
+ (libraries cabol.karda ounit2)
+ (deps
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.karda
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.karda)
+ (package cabol)
+ (action
+  (setenv K1_RES_01
+   %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.karda}
+   (setenv K1_RES_02
+    %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.karda}
+    (setenv K1_RES_03
+     %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-083-withdraw-zero-stake-validator/CU-083-withdraw-zero-stake-validator.karda}
+     (setenv K1_RES_04
+      %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda}
+      (setenv K1_RES_05
+       %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-085-merkleized-validator/CU-085-merkleized-validator.karda}
+       (setenv K1_RES_06
+        %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.karda}
+        (setenv K1_RES_07
+         %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.karda}
+         (setenv K1_RES_08
+          %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.karda}
+          (setenv K1_RES_09
+           %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.karda}
+           (setenv K1_RES_10
+            %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-160-wsc-programmable-token-proof-of-concept/CU-160-wsc-programmable-token-proof-of-concept.karda}
+            (setenv K1_RES_11
+             %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-161-plinth-plutarch-comparison-smart-tokens-/CU-161-plinth-plutarch-comparison-smart-tokens-.karda}
+             (setenv K1_RES_12
+              %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.karda}
+              (setenv K1_RES_13
+               %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.karda}
+               (setenv K1_RES_14
+                %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.karda}
+                (setenv K1_RES_15
+                 %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-226-bifrost-bridge/CU-226-bifrost-bridge.karda}
+                 (setenv K1_RES_16
+                  %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-228-scalus-merkle-tree/CU-228-scalus-merkle-tree.karda}
+                  (setenv K1_RES_17
+                   %{dep:../../examples/corpus-idiomatic/cardano-2026-08-29/CU-229-scalus-merkle-patricia-forestry/CU-229-scalus-merkle-patricia-forestry.karda}
+                   (setenv OUNIT_RUNNER sequential
+                    (run %{test})))))))))))))))))))))
+
+; EP-KARDA M1: the six-purpose matrix contexts (test helper, unwrapped) and
+; the M1 suite (needs the CLI for the eval end-to-end tests).
+(library
+ (name ep_karda_purpose)
+ (wrapped false)
+ (modules ep_karda_purpose)
+ (libraries cabol.common cabol.uplc cabol.kernel))
+
+; ADDENDUM 12(4) release evidence: one tracked examples/karda/ program per
+; Plutus V3 purpose plus the R1 always-accept row, compiled with the CLI
+; (no CABOL_DEBUG_* vars) at default and -O1 and evaluated with the pinned
+; pluc on real ScriptContext fixtures (accept = (con unit ()), reject =
+; evaluation failure). Runs in the full gate via dune test.
+(test
+ (name test_karda_purpose_evidence)
+ (modules test_karda_purpose_evidence)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (deps ../../src/karda/karda_main.exe
+   ../../examples/karda/shared_signer.karda
+   ../../examples/karda/purpose_mint.karda
+   ../../examples/karda/purpose_certify.karda
+   ../../examples/karda/purpose_reward.karda
+   ../../examples/karda/purpose_vote.karda
+   ../../examples/karda/purpose_propose.karda
+   ../../examples/karda/always_accept.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_PURPOSE_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv KARDA_PURPOSE_SRC_SHARED_SIGNER %{dep:../../examples/karda/shared_signer.karda}
+    (setenv KARDA_PURPOSE_SRC_MINT %{dep:../../examples/karda/purpose_mint.karda}
+     (setenv KARDA_PURPOSE_SRC_CERTIFY %{dep:../../examples/karda/purpose_certify.karda}
+      (setenv KARDA_PURPOSE_SRC_REWARD %{dep:../../examples/karda/purpose_reward.karda}
+       (setenv KARDA_PURPOSE_SRC_VOTE %{dep:../../examples/karda/purpose_vote.karda}
+        (setenv KARDA_PURPOSE_SRC_PROPOSE %{dep:../../examples/karda/purpose_propose.karda}
+         (setenv KARDA_PURPOSE_SRC_ALWAYS_ACCEPT %{dep:../../examples/karda/always_accept.karda}
+          (setenv OUNIT_RUNNER sequential
+           (run %{test}))))))))))))
+
+(test
+ (name test_ep_karda_m1)
+ (modules test_ep_karda_m1)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv KARDA_EP_M1_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; EP-KARDA M2: callable lambdas (static inlining).
+(test
+ (name test_ep_karda_m2)
+ (modules test_ep_karda_m2)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 ep_karda_purpose)
+ (package cabol))
+
+; EP-KARDA M3: source modules and constrType.
+(test
+ (name test_ep_karda_m3)
+ (modules test_ep_karda_m3)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (package cabol))
+
+; EP-KARDA M4: strictness, then the PlutusV3 adapter in Karda.
+; Reads cabol.karda's private Locked_lib CMI in-tree (the
+; test_ox_single_route_internal pattern) for library unit tests.
+(test
+ (name test_ep_karda_m4)
+ (modules test_ep_karda_m4)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
+ (package cabol))
+
+; EP-KARDA fix-up: R-2 (minting purpose from the library) and R-1 probes.
+(test
+ (name test_ep_karda_fixup)
+ (modules test_ep_karda_fixup)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
+ (package cabol))
+
+; Unchecked-list +/ and &/ : the walker binds the head, then evaluates.
+(test
+ (name test_karda_reduce_unchecked)
+ (modules test_karda_reduce_unchecked)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Locked-surface checker refusals for forms that passed checking and died
+; in code generation with a raw internal message (DEBT-RC-KARDA-RAW-INTERNAL).
+(test
+ (name test_karda_locked_internal_refusals)
+ (modules test_karda_locked_internal_refusals)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2 unix)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; &/ over a membership vector is the all-hold fold; +/ stays the count.
+(test
+ (name test_karda_reduce_membership)
+ (modules test_karda_reduce_membership)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Spending combinator: the spent output reference has TxOutRef's shape.
+(test
+ (name test_karda_txoutref_strict)
+ (modules test_karda_txoutref_strict)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Locked spending boundary: declared types and the read validity bound.
+(test
+ (name test_karda_boundary_strict)
+ (modules test_karda_boundary_strict)
+ (libraries cabol.karda cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Upper extended point: a non-constructor is the script error.
+; Constructor 0 is an infinite fence. Constructor 2 is probed outside
+; this suite, because the pinned evaluator misclassifies that tag.
+(test
+ (name test_karda_upper_kind)
+ (modules test_karda_upper_kind)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Membership's element contract follows the list's declaration.
+; A declared list Bytes and a raw Data list accept any byte width.
+; Signatories and a declared list PubKeyHash require 28 bytes.
+(test
+ (name test_karda_membership_elem)
+ (modules test_karda_membership_elem)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Two reads of one bound, and an upper fence before a cast, compile.
+; Openings stay in the continuation that binds them. Positive infinity
+; is a probe: the pinned evaluator misclassifies constructor tag 2.
+(test
+ (name test_karda_opening_scope)
+ (modules test_karda_opening_scope)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Library calls resolve in the library's scope. A program helper whose
+; name is a primitive does not capture those calls. The program's own
+; call still may.
+(test
+ (name test_karda_lib_scope)
+ (modules test_karda_lib_scope)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   zarith ounit2 unix)
+ (flags (:standard -I src/karda/.cabol_karda.objs/byte))
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; -O LEVEL / --no-optimize on `karda compile` (CLI option test).
+(test
+ (name test_optflag_cli)
+ (modules test_optflag_cli)
+ (libraries ounit2 unix)
+ (deps ../../src/karda/karda_main.exe
+       ../../test/family/locked_fc01/family_vesting_claim.karda
+       ../../test/family/locked_fc01/family_vesting_claim.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_OPTFLAG_CLI %{dep:../../src/karda/karda_main.exe}
+   (setenv KARDA_OPTFLAG_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.karda}
+    (setenv KARDA_OPTFLAG_PUBLIC_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.karda}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
+
+; Check-class directives on the locked route.
+(test
+ (name test_check_policy)
+ (modules test_check_policy)
+ (libraries cabol.karda cabol.common cabol.backend ounit2)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; Guard-flags evaluator regressions: every verdict is pluc on compiled bytes.
+(test
+ (name test_guard_flags_eval)
+ (modules test_guard_flags_eval)
+ (libraries cabol.karda cabol.common cabol.backend unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Guard-flags CLI regression (F9): located route refusals.
+(test
+ (name test_guard_refusal)
+ (modules test_guard_refusal)
+ (libraries ounit2 unix)
+ (deps ../../src/karda/karda_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Lane 61: ledger-shape payload regressions (value level, real pluc).
+(test
+ (name test_ledgershape_payload)
+ (modules test_ledgershape_payload)
+ (libraries cabol.karda cabol.common cabol.backend unix ounit2)
+ (deps ../../examples/family/contracts/FC01-vesting/karda/port.karda
+       ../../examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_FC01_PORT
+    %{dep:../../examples/family/contracts/FC01-vesting/karda/port.karda}
+   (setenv KARDA_FC04_PORT
+     %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 90 r28 (ADDENDUM 13(6)): R1 always-accept warning KARD-W001.
+(test
+ (name test_karda_r1_warning)
+ (modules test_karda_r1_warning)
+ (libraries cabol.karda cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 unix ep_karda_purpose)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

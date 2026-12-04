@@ -1,0 +1,196 @@
+      * unit-id: CU-035-cardano-foundation-template-token-transf
+      * corpus-row: CC-0035
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: token-transfer/onchain/aiken/validators/token-transfer.ak
+      * source-sha256: b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0035-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-035-TOKEN-TRANSFER.
+       AUTHOR. "W3-CU-0035-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+      *
+      * CABOL implementation of the Cardano Foundation Aiken
+      * token-transfer template (token-transfer.ak, validator
+      * token_transfer, spend arm): a single-asset receiver
+      * script parameterised on (receiver, policy, assetName) so
+      * each script address corresponds to one specific token
+      * (15-19). A spend of a UTxO holding the target asset
+      * requires the receiver's signature and forbids routing
+      * any foreign token away from the script in the same
+      * transaction (anti-batching, 37-39); UTxOs that lack the
+      * target asset are spendable unconditionally (the liberal
+      * escape hatch, 70-73), so dust or unrelated tokens
+      * accidentally sent to the address never lock.
+      *
+      * Validator parameters (CBL-30(3)): the three Aiken
+      * parameters have no locked construct. Relocation to the
+      * spending datum was rejected because it would change the
+      * policy, not merely the trust model: the source binds
+      * _datum_opt and never consults it (26), and its escape
+      * hatch keeps datumless UTxOs spendable by anyone, while
+      * a datum-carried configuration would force datum
+      * presence and key branch selection on datum shape. The
+      * disclosed-placeholder alternative (CU-084 r2 spelling,
+      * CBL-30(3)) keeps the source's instance model: the
+      * deployer substitutes the per-address receiver key hash,
+      * policy id (both PIC X(28), CBL-22) and asset name at
+      * deployment; VALUE SPACES defers initialization (the
+      * compiler rejects a VALUE literal narrower than the PIC
+      * width, #151). WS-ASSET-NAME caps at 32 bytes; the
+      * source ByteArray is unbounded, so longer asset names
+      * cannot be configured on this surface (recorded
+      * limitation).
+      *
+      * Expressibility basis (CBL-25; the CU-016/CU-152 probe
+      * idiom): the shipped V3 ScriptContext probe CALL table
+      * (src/cps/transform.ml dispatch table, entry at :3569 at
+      * the base pin) is the expressible side; every source leg
+      * with a probe spelling is translated (CBL-28(a)).
+      *
+      * Leg map (source spend body 30-74):
+      *   - find_input(inputs, utxo) (32): no probe resolves
+      *     the spending input by its TxOutRef (no own-input
+      *     spelling in the probe table; the same gap CU-026
+      *     records), so the branch test folds over every
+      *     spent input.
+      *   - policies(spent.value) contains policy (33-36) and
+      *     dict.has_key(expected_tokens, assetName) (66):
+      *     approximated by CALL "value-spent-of-asset" — the
+      *     (policy, assetName) total across ALL spent inputs
+      *     (src/cps/transform.ml:2715-2732). Disclosed corners
+      *     in the net relation below.
+      *   - expected_policy == policy (65): subsumed — the
+      *     probe tests exactly the configured policy.
+      *   - key_signed(extra_signatories, receiver) (67):
+      *     VALIDATE SIGNATURE OF WS-RECEIVER USING TX-INFO OF
+      *     SCRIPT-CONTEXT (CBL-17; LOCK 48-49 form).
+      *   - Anti-batching (41-62): for every output whose
+      *     address differs from the spent UTxO's address, no
+      *     policy other than the expected one may appear in
+      *     its non-lovelace value (without_lovelace, 46) and
+      *     no token name other than assetName may appear
+      *     under the expected policy; outputs returning to
+      *     the script address are exempt (re-locking is fine,
+      *     37-39). This leg is INEXPRESSIBLE (CBL-26): the
+      *     probe table has no output policy-set or name-set
+      *     enumeration, no output-address-equality probe
+      *     (CU-008 record via CU-016), and no probe over a
+      *     departure's whole value; a rogue token attached to
+      *     a departing output is unobservable per-asset. Not
+      *     restated, not silenced — the net relation below
+      *     carries it.
+      *   - None branch (73) -> True: the fall-through ACCEPT.
+      *
+      * Net acceptance relation (CBL-28): neither weaker nor
+      * stronger uniformly. Weaker than the source on two
+      * corners: (1) the anti-batching leg is unenforced, so a
+      * receiver-signed spend may route arbitrary additional
+      * tokens to any address, which the source rejects; (2) a
+      * script UTxO holding a DIFFERENT name under the
+      * expected policy is locked unconditionally by the
+      * source (Some branch + failed has_key, even when
+      * signed), while this artifact accepts it by anyone when
+      * no spent input carries (policy, assetName). Stronger
+      * than the source on one corner: a transaction whose
+      * OTHER spent inputs carry the target asset takes the
+      * guarded branch (signature demanded) where the source's
+      * None branch accepts unconditionally. Exact on: the
+      * script UTxO holding the target asset (signature
+      * required, both), the escape hatch when no spent input
+      * carries the target asset (anyone spends, both), datum
+      * and redeemer irrelevance (the source binds both unused;
+      * the datum slot is skipped opaquely, CBL-09 FILLER), and
+      * the spend-purpose boundary itself (LD-C3: SPENDING-INFO
+      * TAG 1 is the one purpose declaration; no SCRIPT-PURPOSE
+      * on the locked tagged LINKAGE, CBL-04; the source's
+      * else(_) fail rejects every other purpose at the
+      * boundary decode).
+      *
+      * The Aiken test blocks (84-218) are property tests, not
+      * on-chain policy, and are not translated.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Per-address configuration (CBL-30(3) placeholders;
+      *    banner): deployment fills the receiver key hash,
+      *    the policy id and the asset name.
+       01 WS-TOKEN-CONFIG.
+          05 WS-RECEIVER         PIC X(28) VALUE SPACES.
+          05 WS-POLICY-ID        PIC X(28) VALUE SPACES.
+          05 WS-ASSET-NAME       PIC X(32) VALUE SPACES.
+       01 WS-TOKEN-CHECK.
+          05 WS-TARGET-SPENT     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own-input resolution; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (anti-batching; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeemer unused (source _redeemer, 27)
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe Datum skipped opaquely: the source binds
+      * _datum_opt and never consults it (26); a TAG-pinned
+      * OPTIONAL would constrain datum shapes the source
+      * accepts (CBL-09 FILLER skip; banner).
+             03 FILLER         USAGE DATA. *> spending datum (Maybe Data; unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-TOKEN-TRANSFER.
+      *
+      *    1. Branch selection (34-36 + 66, folded
+      *       approximation — banner): the guarded branch
+      *       applies when the target asset moves in this
+      *       transaction at all.
+           CALL "value-spent-of-asset"
+              USING WS-POLICY-ID
+                 WS-ASSET-NAME
+                 RETURNING WS-TARGET-SPENT
+           IF WS-TARGET-SPENT IS GREATER THAN 0
+      *>
+      *>    2. Asset present: only the configured receiver may
+      *>       spend (key_signed, 67).
+               VALIDATE SIGNATURE OF WS-RECEIVER
+                   USING TX-INFO OF SCRIPT-CONTEXT
+      *
+      *    3. The anti-batching leg (41-62) is inexpressible
+      *       on this surface (banner; CBL-26) — recorded,
+      *       not restated.
+           END-IF.
+      *
+      *    4. Escape hatch (70-73): a spend carrying none of
+      *       the target asset needs no signature at all.
+           ACCEPT.
+       END CONTRACT CU-035-TOKEN-TRANSFER.

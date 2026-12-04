@@ -1,0 +1,57 @@
+# SHA256SUMS — W1 round-2 (FINAL) senior re-review: CU-030-cardano-foundation-template-simple-trans × cardalog
+# reviewer: GLM-5.3-Flash (account:zai-individual-coding-plan/GLM-5.3-Flash), fresh context
+# interim round-2 reviewer per the user's 2026-09-23 directive (qwen3.8-max quota exhausted, resets 2026-10-04)
+# identity date (ask-pinned): 2026-09-22; session executed 2026-09-24 local
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f (campaign.lock.json:7)
+# repo HEAD at review time: fccd5ef18fd99835c4a56497da0551b9ca217d13  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (round-1 corrections R-1/R-2 applied byte-exactly; six classes pass) — a6_confirmed: true
+#   -> controller records accepted-pending-route (route exit 1, parse-rejected-route-prelock, reproduced)
+# All hashes computed this session with: shasum -a 256 <path>
+#
+# this review (this file's own hash is not self-recordable)
+# see REVIEW.md §0/N-4: the orphaned, never-integrated qwen3.8-max round-2 draft that
+# previously occupied this path was hashed BEFORE overwrite:
+#   REVIEW.md    b33599005f9c0065b535b5bea92f7db620be84ac77269e471f229dd9e4a53806
+#   SHA256SUMS   7c59e2becce2231a0642d325ec04003af0abf7e1f11d8845d18fa46cd936f382
+#
+# the revised artifact under review (sha matches the ask and the updated coverage.jsonl row)
+c0f607195e75cdfcc29cf1bccbd19c5814cfd615f39efe94cd89a142f273ca59  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.clog
+#
+# round-1 bytes recovered from git at the round-1 review HEAD (match round-1 SHA256SUMS pins — the correction baseline)
+936bd47a52181a876c88341a29b494fbc8e6adc365b4bf76e9f3bca2aa00f75f  git:6697c680e:examples/corpus-idiomatic/cardano-2026-08-29/CU-030-…-cardalog/CU-030-…-cardalog.clog
+c851ef7ae6f64986c2af0c7bcf311714d0f2f39d202ed819beb4f60a926fbc0f  git:6697c680e:examples/corpus-idiomatic/cardano-2026-08-29/CU-030-…/LIMITATIONS.md
+419f92eae308d61fe682c336e09879b6c5310af9e709085678532645d43f82d1  git:6697c680e:examples/corpus-idiomatic/cardano-2026-08-29/CU-030-…/VERIFICATION.md
+#
+# the unit docs audited (controller-assembled; none credited as proof)
+#   SOURCE.md unchanged since round 1 (ae88d16d… = round-1 pin); LIMITATIONS/VERIFICATION revised
+ae88d16d483f17aaaed2bb3b8e87eaa92b58a65796479a32fdd4b8d67863aa53  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/SOURCE.md
+643e7aa6993d3ee6aae8e75ee1bfb4ddf6b9570361cb11857111201d98aa7899  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/LIMITATIONS.md
+75e1d0a55b88823f8551b3d99792cab6bb31853de79b475a77e1df455ac54810  examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/VERIFICATION.md
+#
+# corpus source of record (READ ONLY, never executed, never written)
+69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/simple-transfer/fullstack/scalus/SimpleTransferValidator.scala
+#
+# style authorities and locked fixture
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# N-3: round-1 dossier recorded FC05 as …2de9b37464f98…; actual (recomputed this session) is …2de9b33464f98… (file unmutated)
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+be6e0bd4289ed2d65245a205df736d304b1b0948b60f82fd5b73c51f522eebb6  examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog
+#
+# round-1 dossier for this cell (verdict source for the correction check; REVIEW.md hash matches its own SHA256SUMS record — unmutated)
+096f28bc90d94a99bc7dd0dffef5bf828dd4a81c827342f806691234a24cd7bc  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-030-cardano-foundation-template-simple-trans-cardalog/REVIEW.md
+dd2ed90d2d7f6644b6d25edde446614bb821df602217f2648da232418185834b  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-030-cardano-foundation-template-simple-trans-cardalog/SHA256SUMS
+#
+# precedent artifacts cited (CU-017/CU-112 = round-1 pins, unmutated; CU-022 legitimately revised in fccd5ef18 — cited structures re-verified in the revised bytes)
+a6b71a009e4ebd29962d71942061efac085f37894d785933485bba15064ed723  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.clog
+3616bdc592bc7d4ddff28bcbc80a82fd77fb53c80e0c44a441036bd5bc726501  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.clog
+0016601003f8d325dfae64236e1997426de32390083d42c9e701dabb84fd4d21  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.clog (post-revise)
+#
+# campaign ledgers (read, never written by this review; coverage.jsonl legitimately updated by the revise gate re-run; review-log had 0 w1-r2 rows at review time)
+fa9f552078ff707a16a59324041331f901e5b21d3f41a77bd6ed7f9165c3cf40  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+0e1c40da15a1a64079e93b2f69f80c1749f17c84eb666e64e5ec6b22392b2c7e  corpus-idiomatic/cardano-2026-08-29/campaign.lock.json
+28627765bd73b11b5302d3392724e9c3d13c6bcff8bb8aff36fd1654532a769a  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl

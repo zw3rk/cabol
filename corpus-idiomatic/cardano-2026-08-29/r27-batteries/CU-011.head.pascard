@@ -1,0 +1,115 @@
+(**
+   unit-id: CU-011-cardano-foundation-template-crowdfund-ai
+   corpus-row: CC-0011
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: crowdfund/onchain/aiken/validators/crowdfund.ak
+   source-sha256: a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-011-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   All-or-nothing crowdfund (Cardano Foundation template, Aiken) under the
+   locked PasCard surface, spending purpose, shell 2 of style-guide PAS-17
+   (CU-019 typed const, CU-039 const + case shape). Donors accumulate ada
+   into one script UTxO whose datum is a per-donor ledger
+   (wallets: Pairs<VerificationKeyHash, Int>); the campaign parameters
+   beneficiary/goal/deadline are validator parameters that fix the campaign
+   at script-hash time (crowdfund.ak:15). Redeemer ABI preserved in source
+   constructor order (Donate, Withdraw, Reclaim) so wire positions 0/1/2
+   keep their own policies (PAS-18).
+
+   Expressed: Withdraw's validity lower bound strictly after the deadline
+   and its beneficiary signature (source valid_after + key_signed,
+   crowdfund.ak:47,49), and Reclaim's shared valid_after(deadline) leg
+   (both source sub-arms carry it, crowdfund.ak:66,90). Strictness follows
+   the pinned sidan-lab/vodka 0.1.23 valid_after (STRICT; the validator
+   imports cocktail/vodka_validity_range, pinned in
+   crowdfund/onchain/aiken/aiken.lock): spelled StartsAfter, not
+   StartsAtOrAfter (PAS-16; CU-005/CU-039/CU-041 precedent).
+
+   The three validator parameters have no form on this surface.
+   beneficiary is the typed 56-zero instantiation placeholder const and
+   deadline a typed Integer 0 placeholder const (PAS-21(3); CU-019
+   precedent) — not values taken from the source — and they are
+   deliberately NOT relocated into the datum: the Donate arm authorizes
+   the donating tx to rebuild the continuing output's datum, so
+   datum-resident campaign parameters would become donor-settable,
+   contradicting the source's script-hash-time pinning (CU-039 reasoning).
+   goal is dropped outright: its only use is assets.lovelace_of(value)
+   comparisons, and no lovelace accessor or Value operation exists on this
+   surface (PAS-15(11)/(12); CU-039 waitTime precedent). No datum record
+   is declared: the ledger's map-of-pairs field has no surface type
+   (PAS-15(9)); evidenced field types are PaymentKeyHash and Integer only
+   (PAS-04), and every artifact arm would leave the record unread.
+
+   Dropped as capability gaps: the per-donor ledger datum and every read
+   of it; the continuing-output requirements (get_output_by_address at
+   the script's own address, the InlineDatum ledger rebuild with the
+   reclaiming signers removed, the anti-replay donors_removed check);
+   all lovelace conservation and inequality legs (>= goal, <= goal,
+   < goal, ledger-sum == balance, lovelace_in < lovelace_out); and
+   Reclaim's signer-must-be-a-donor ledger filter. Donate's every source
+   leg lives in the continuing output and its balances, none expressible,
+   so that branch carries an unsatisfiable SignedBy(nobody) require and
+   fails closed (PAS-19(b); the CU-063 precedent) — anyone could otherwise
+   spend the pot with the Donate redeemer. The same unsatisfiable require
+   closes Withdraw (the goal gate assets.lovelace_of(spent) >= goal,
+   crowdfund.ak:48, is inexpressible — no spent-output lovelace view in
+   case arms — so the expressed signer-plus-deadline subset would admit
+   below-goal drains once instantiated) and Reclaim (donor-filtered
+   ledger arithmetic, drain/partial split, anti-replay rebuild all
+   inexpressible). The source's None -> True (datum-less spents accept
+   unconditionally, crowdfund.ak:121) is subsumed: every arm rejects, so
+   datum-less and datumed spends alike reject (fail-closed direction).
+   nobody is the 56-zero instantiation placeholder const (PAS-21(3);
+   CU-063 precedent), not a source value; no real key satisfies it, so
+   the arms fail closed as written AND as instantiated with real
+   campaign values.
+
+   Net acceptance relation against the source: strictly stronger on
+   every arm — each arm rejects transactions the source accepts, and
+   nothing the artifact accepts does the source reject. The source's
+   else(_) { fail } is implicit here: the purpose clause pins spending
+   and the exhaustive case covers all three declared constructors.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program CardanoFoundationTemplateCrowdfund;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  beneficiary: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(StartsAfter(ctx.TxInfo.Validity, 0));
+      require(SignedBy(ctx.TxInfo, beneficiary));
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(StartsAfter(ctx.TxInfo.Validity, 0));
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+  end;
+end.

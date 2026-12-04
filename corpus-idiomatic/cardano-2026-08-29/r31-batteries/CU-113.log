@@ -1,0 +1,10 @@
+battery: /tmp/r31-batch-06/corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-113.json
+unit: CU-113-opshin-example-wrapped-token  corpus-row: CC-0113
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/wrapped_token.py", "note": "mint+spend wrap/unwrap; artifact reads TxInfo view inputs/out_ref outside the sanctioned view list, check refuses located"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2827 line 109, column 19-line 109, column 37: unknown TxInfo view `tx[`inputs;`out_ref]`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.i
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

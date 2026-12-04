@@ -1,0 +1,63 @@
+# Verification — CU-146-plutus-apps-use-case-ping-pong
+
+- date: 2026-09-28
+- surface-baseline pin: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+- mechanical parse state law: nonzero exit on locked-surface forms is recorded evidence (A5/A6);
+  accepted-pending-route is conferred only by senior review; parsed-clean artifacts are recorded
+  parsed-clean and their A3 sanction is the reviewer's call
+
+## cabol
+
+- command: `dune exec cabol -- parse <artifact>` (executed via _build/install/default/bin/cabol)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: Successfully parsed: examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.cabol | Contract: CU-146-PING-PONG | Author: W4-CU-0146-CABOL
+
+## pascard
+
+- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: name: PlutusAppsUseCasePingPong | params: [Context] | body: [case]
+- controller r1 gate fix (2026-09-28): fresh fix lane repaired the grammar defect flagged by this gate
+  (CU-146: second enum removed — the grammar admits one action type; CU-150: invented bare
+  `require Datum.x >= 0` requirements removed — their posture admitted every input, since removed; CU-153: reserved-word
+  constructor `Add` renamed `AddLiquidity`, wire tag unchanged). Controller re-gated: exit 0 parsed-clean.
+  Recorded here and in the coverage row; senior reviewers re-review the final bytes.
+- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- verdict battery pairs-3.json CU-146: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
+- (retired form, superseded r32) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-146.prefail value-proves the pre-r27 form fail-open (bare accepts admit wrong-state turns and malformed-datum spends); state gates inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (118:15), no artifact. R27 battery CU-146.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (MAIN worktree CLI, artifacts to /tmp). Battery r32-batteries/CU-146.json: 9 spec rows; probe run log shows 7 OK, 2 FAIL-CLOSED (stop-from-ponged, pong-from-pinged) at default and -O1.
+
+## adabasic
+
+- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: contract: FamilyPlutusAppsPingPong | target: PlutusV3 | validators: 1 | validator 1: PingPong (purpose: SPENDING, body items: 1)
+
+## karda
+
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
+- exit: 1 (check), 1 (compile default), 1 (compile -O1)
+- mechanical state: refused-located-gap
+- diagnostic: KARD-E2905 line 154, column 5-line 154, column 31: unknown function `PingPongTurnPreservesValue`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+
+## cardalog
+
+- command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)
+- exit: 0
+- mechanical state: parsed-clean
+- diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: ping_pong_state_machine_spend/1 | clauses: 11
+
+## R1 K3 provenance
+
+- CU-146-plutus-apps-use-case-ping-pong.karda: combinator datum reference retargeted PingPongStateV1.PingPongState -> PingPongStateV1.pinged (the module's declared tag-0 record of the source's three-constructor nullary sum; no single-tag spelling exists for the sum); policy reads no datum field and admits nothing, so the decode narrowing never changes acceptance; combinator comment updated; karda check now exits 0 (was KARD-E2830 at line 144).
+
+## R4-P2 R4P2C provenance
+
+- 2026-10-13 (lane R4P2C, residual-closure R4-P2): cabol LIMITATIONS bullet sharpened ("WS-OWN-HASH uses the CBL-30(3) VALUE SPACES deployment placeholder; if...") — appended the R4-P2 terminal note naming the new parameter form (CBL-41 SCRIPT-PARAMETERS SECTION + compile-time sidecar) and/or the named residual (own-identity FAM-2 / placeholder-in-literal shape); artifact bytes untouched (accepted row, goal §0.7); LIMITATIONS.md is the only file changed in this unit.
+
+## RC N-1 provenance
+
+- 2026-10-13 (lane RC, residual-closure RC N-1): re-baselined the mechanical command/exit/mechanical state/diagnostic bullets of the cabol, pascard, adabasic, karda, cardalog blocks from the route result (scripts/test/family/verification_rebaseline.py; ledger parse_state/parse_exit agree); artifact bytes and all other sections untouched.

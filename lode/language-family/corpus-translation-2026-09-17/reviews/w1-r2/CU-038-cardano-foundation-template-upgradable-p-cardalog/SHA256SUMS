@@ -1,0 +1,17 @@
+f6777ac416073f9cf6f050d19dfc06711aa23a58ed90817d7ccf5e16b2e6540a  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.clog
+4ed6fec4a19535bd89394211908db6af1c5b9f551758376034e3c9a1d0ff5161  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/SOURCE.md
+25ca34b21d24634f2272fe83a2d297b748b5280c874c48632a2978e63403f0e0  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/LIMITATIONS.md
+8b4a1077bcb8f3491198a762a461c53617237a45b251b3638539984ab03e5c02  examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/VERIFICATION.md
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+192c3b9f404f18802de9b33464f98cbe79ead2d6a5b0fdb42320f2e87314b4ae  examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+a6b71a009e4ebd29962d71942061efac085f37894d785933485bba15064ed723  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.clog
+3f6cc53712d008f48906d2402a75e5679c5106fab5ae42245a2e773efd5cff9f  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/LIMITATIONS.md
+0016601003f8d325dfae64236e1997426de32390083d42c9e701dabb84fd4d21  examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.clog
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+f1a90c6ba75cfc1082bcd9b159b37f45e9715143d7c4fc3dbb587eb0686719a7  lode/language-family/corpus-translation-2026-09-17/sections/cardalog.md
+aaa1f2b349d83e2eb06da5cb877ffa2be9b8241f28737428991a2d3c5c595c5d  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-038-cardano-foundation-template-upgradable-p-cardalog/REVIEW.md
+3b6cfccb191dbb3a6889f0b9518f07fbf194bd2dc23b423297f0b173acd8b0fc  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-038-cardano-foundation-template-upgradable-p-cardalog/SHA256SUMS
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+fa9f552078ff707a16a59324041331f901e5b21d3f41a77bd6ed7f9165c3cf40  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala

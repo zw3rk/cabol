@@ -1,0 +1,63 @@
+(include_subdirs no)
+
+(library
+ (name cabol_blaster)
+ (public_name cabol.blaster)
+ (modules
+  blaster_model_internal
+  blaster_operand_internal
+  blaster_theorem_model_internal
+  blaster_validation_internal
+  blaster_spec_internal
+  blaster_predicate_internal
+  blaster_theorem_internal
+  blaster_scaffold_internal
+  blaster_gen)
+ (private_modules
+  blaster_model_internal
+  blaster_operand_internal
+  blaster_theorem_model_internal
+  blaster_validation_internal
+  blaster_spec_internal
+  blaster_predicate_internal
+  blaster_theorem_internal
+  blaster_scaffold_internal)
+ (libraries cabol.common yojson))
+
+(executable
+ (public_name cabol)
+ (name cabol)
+ (modules cabol cli_args cli_support batch_compile r1_warning
+  midnight_product_cli midnight_product_values midnight_product_json
+  midnight_product_bridge midnight_product_config midnight_product_commands)
+ (libraries
+  cabol.parser
+  cabol.common
+  cabol.cps
+  cabol.uplc
+  cabol.backend
+  cabol.validation
+  cabol.blaster
+  cabol.midnight
+  yojson zarith digestif
+  unix))
+
+(executable
+ (name test_cps_transform)
+ (modules test_cps_transform)
+ (libraries cabol.parser cabol.common cabol.cps))
+
+(executable
+ (name test_field_paths)
+ (modules test_field_paths)
+ (libraries cabol.parser cabol.common cabol.cps))
+
+(executable
+ (name test_move_parse)
+ (modules test_move_parse)
+ (libraries cabol.parser cabol.common))
+
+(executable
+ (name test_set_debug)
+ (modules test_set_debug)
+ (libraries cabol.parser cabol.common))

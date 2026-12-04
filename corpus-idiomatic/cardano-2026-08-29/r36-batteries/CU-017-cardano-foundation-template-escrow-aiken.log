@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-017-cardano-foundation-template-escrow-aiken.log
+unit: CU-017-cardano-foundation-template-escrow-aiken  corpus-row: CC-0017
+oracle: {"blob_sha": "89cbddf53ed625f429030f26a9bec7b08ed90719", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend RecipientDeposit/CancelTrade/CompleteTrade; CancelTrade on an Initiation datum needs the initiator signature alone, ActiveEscrow unwind repays both sides (escrow.ak:101-103, escrow.ak:106-131; karda header mapping); converted form refuses instead of shipping the reject-all escrow", "path": "escrow/onchain/aiken/validators/escrow.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 68, column 5-line 68, column 32: unknown function `EscrowCancelRepaysBothSides`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 68, column 5-line 68, column 32: unknown function `EscrowCancelRepaysBothSides`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

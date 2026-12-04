@@ -1,0 +1,19 @@
+' Capability probe ABA-13/foreach-inputs (lane 99 r34): FOR EACH
+' over TRANSACTION INPUTS has no lowering. The bounded output-scan
+' twin (probe ABA-13-foreach-ok.abas) is the only sanctioned loop
+' shape; every other loop target is refused. Must refuse; if it ever
+' compiles, every input-iteration gap claim is false.
+CONTRACT Probe13Inputs
+TARGET PlutusV3
+VALIDATOR Claim SPENDING
+PARAMETER Beneficiary AS PaymentKeyHash
+DIM Paid AS Lovelace
+FOR EACH Input IN TRANSACTION INPUTS
+  IF OUTPUT_PAID_TO(Input, Beneficiary) THEN
+    SUM Input.Lovelace INTO Paid
+  END IF
+NEXT Input
+REQUIRE Paid >= 1
+ACCEPT
+END VALIDATOR
+END CONTRACT

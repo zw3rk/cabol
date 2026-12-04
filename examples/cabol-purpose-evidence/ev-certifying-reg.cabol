@@ -1,0 +1,36 @@
+      * Lane 86 r31 per-purpose evidence: CERTIFYING.
+      *
+      * Real condition: the certificate is a stake registration
+      * (RegStaking, Constr tag 0) at certificate index 7. Accept
+      * context: CertifyingScript [7, RegStaking(script-cred,
+      * Just deposit)]. Reject context: same index with an
+      * UnRegStaking certificate (tag 1). Returns the index (7).
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. EV-CERTIFYING-REG.
+       SCRIPT-PURPOSE. CERTIFYING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-N PIC 9(4) VALUE 0.
+       01 WS-TAG PIC 9(4) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      * EVIDENCE-CONDITION-BEGIN
+           CALL "data-constr-tag"
+              USING CURRENT-CERTIFICATE
+              RETURNING WS-TAG.
+           IF WS-TAG IS NOT EQUAL TO 0
+              REJECT BECAUSE "expected RegStaking certificate"
+           END-IF.
+           IF CURRENT-CERT-INDEX IS NOT EQUAL TO 7
+              REJECT BECAUSE "expected certificate index 7"
+           END-IF.
+      * EVIDENCE-CONDITION-END
+           MOVE CURRENT-CERT-INDEX TO WS-N.
+           GOBACK RETURNING WS-N.
+       END CONTRACT EV-CERTIFYING-REG.

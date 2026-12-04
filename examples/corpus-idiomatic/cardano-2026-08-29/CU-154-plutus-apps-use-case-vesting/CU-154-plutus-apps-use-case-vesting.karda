@@ -1,0 +1,122 @@
+/ unit-id: CU-154-plutus-apps-use-case-vesting
+/ corpus-row: CC-0154
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/Vesting.hs
+/ source-sha256: fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-154-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Two-tranche vesting (plutus-apps use case Vesting, on-chain
+/ validator validate, spending purpose), translated onto the locked
+/ Karda surface. The parameter VestingParams carries two tranches
+/ (release date plus amount) and the vesting owner. validate admits
+/ a spend of the script funds iff the value the transaction leaves
+/ locked at the script's own address covers the not-yet-released
+/ remainder (Vesting.hs:134-140) and the owner signed the
+/ transaction (Vesting.hs:145). The owner may spend any amount up
+/ to the released total and may pay the funds anywhere; the
+/ signature is the access control (source comment, Vesting.hs:141-147).
+
+/ Mapping: the raw ScriptContext decode, the required-Just datum
+/ handling, and the Boolean-to-Unit conversion are boundary work
+/ the spendingValidator combinator owns (purpose stated at the
+/ call site). The owner signature is the KRD-10 membership idiom
+/ over the checked TxInfo signatory list.
+
+/ Time mapping: availableFrom releases a tranche iff
+/ Interval.from d contains txInfoValidRange (Vesting.hs:109-116),
+/ i.e. the whole validity range lies at or after the tranche date,
+/ inclusive at the fence. Over the documented tx[`validity;`from]
+/ checked view (effective finite lower bound: closed t becomes t,
+/ open t becomes t+1, infinite bounds reject on access) that
+/ containment is verdict-equivalent to the inclusive
+/ tx[`validity;`from] >= d -- the KRD-16 opshin-contains family
+/ (CU-112 r1 ACCEPT), not the vodka strict family.
+
+/ Inexpressible leg, recorded not silenced: remainingActual is
+/ valueLockedBy txInfo (ownHash ctx) (Vesting.hs:134);
+/ remainingExpected sums remainingFrom over both tranches against
+/ the validity range (Vesting.hs:136-138); the comparison is
+/ Value.geq (Vesting.hs:140). The script's own-hash view, the
+/ output/value traversal it needs, and multi-asset Value
+/ arithmetic all have no locked-surface spelling (traversal views
+/ are pre-lock route only, KRD-15(5); no TxInfo output/value view
+/ is documented, KRD-15(6); no Value type exists), so the leg
+/ cannot be spelled.
+
+/ Posture (KRD-17): where BOTH tranche gates pass, the validity
+/ start is at or after both release dates (the two explicit gates
+/ need no tranche-order assumption), so remainingExpected reduces
+/ to zero, remainingActual is never below the empty Value, and the
+/ source's value leg is vacuous -- there the artifact's accepts
+/ coincide with the source's (owner-signed releases in the
+/ fully-vested regime). In the partially-released regime the value leg is
+/ load-bearing and unspellable, and accepting without it would
+/ authorize spending unvested funds, so the artifact fails closed:
+/ the tranche gates reject every spend there, including partial
+/ retrievals the source admits. Net acceptance relation against
+/ the source: strictly stronger -- the artifact never accepts a
+/ spend the source rejects, and rejects the source-admissible
+/ owner-signed partial retrievals before both tranches have
+/ released. The source checks the value leg before the signature;
+/ the artifact sequences the signature gate first -- the
+/ conjunction is order-insensitive, so only diagnostics move.
+
+/ Parameter relocation (KRD-19(3)): VestingParams has no locked
+/ validator-parameter form, so the parameter travels as the
+/ decoded spending datum VestingDatumV1.VestingDatum (the locked
+/ module form, resolved from the installed module set like the
+/ fixture's VestingDatumV1): constrType tag 0 with fields
+/ tranche1Date and tranche2Date (PlutusV3.POSIXTime) and owner
+/ (PlutusV3.PubKeyHash), in the source field order with each
+/ tranche flattened date first (Vesting.hs:84-97). Both used
+/ spellings are attested on the locked contract. The tranche
+/ amounts are Values and have no locked-surface type; no
+/ multi-asset Value spelling exists and a bare lovelace integer
+/ would silently narrow the source, so the record omits them and
+/ the gap is recorded -- amount selection is not configurable on
+/ this surface. Acceptance is unaffected: amounts are consulted
+/ only by the fail-closed leg above. Relocation is the disclosed
+/ instance/trust-model change: tranche and owner selection move to
+/ output-datum configuration, and the per-parameter script address
+/ of typedValidator (Vesting.hs:149-160) does not survive.
+
+/ A spend here additionally requires a decodable VestingDatum on
+/ the spent UTxO, where the source carried a () datum and a ()
+/ redeemer (Vesting.hs:79-81) -- the datum requirement is forced
+/ by the combinator boundary (KRD-15(3)); the () redeemer never
+/ reaches the policy (KRD-15(4)) and the source ignores it, so no
+/ acceptance changes thereby.
+
+/ The module also ships client code -- the vest funds and retrieve
+/ funds endpoints with their Liveness loop and
+/ InsufficientFundsError, the totalAmount and availableAt helpers,
+/ and the testnet contractAddress (Vesting.hs:101-122, 159-234).
+/ The locked surface expresses on-chain validators only, so that
+/ machinery has no representation here; the on-chain validator
+/ subset is translated faithfully.
+
+imports:`PlutusV3`VestingDatumV1;
+
+/ Pure business logic receives checked TxInfo and VestingDatum values.
+vestingLogic:{[tx;datum]
+  require["vesting owner did not sign";(datum`owner) in tx`signatories];
+  require["tranche 1 not fully released, remaining-value check not expressible, failing closed";tx[`validity;`from]>=datum`tranche1Date];
+  require["tranche 2 not fully released, remaining-value check not expressible, failing closed";tx[`validity;`from]>=datum`tranche2Date];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source's () redeemer stays at the boundary.
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  vestingLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,135 @@
+' unit-id: CU-027-cardano-foundation-template-price-bet-ai
+' corpus-row: CC-0027
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: pricebet/onchain/aiken/validators/bet.ak
+' source-sha256: f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-027-adabasic
+' reviewer: queued
+
+' Oracle-resolved price bet (Cardano Foundation Aiken template).
+' The pinned entry-point pricebet/onchain/aiken/validators/bet.ak
+' (:8-17) is a thin spend wrapper - a missing datum is rejected
+' there (:15) - and the policy lives in lib/price_bet.ak, with the
+' oracle datum type in lib/oracle_datum.ak (both at the same pinned
+' commit). The owner stakes bet_amount lovelace against a target
+' rate before a deadline; a player joins by matching the stake
+' (redeemer Join); at settlement the transaction carries the pinned
+' oracle UTxO as a reference input (redeemer Win: if the oracle
+' price clears target_rate the player takes the pot), or the owner
+' reclaims once the deadline strictly passes (redeemer Timeout).
+' The oracle is pinned per bet by its script hash in the datum.
+'
+' The datum (lib/price_bet.ak:19-26) carries owner, player
+' (Option<VerificationKeyHash>), oracle_vkh (ScriptHash),
+' target_rate, deadline, bet_amount. The schema stand-in flattens
+' player to a plain key hash: no Option spelling exists on this (probe ABA-03-option-field.abas)
+' surface, so the None "not yet joined" state is unrepresentable
+' and Join's player == None precondition (:54) is a recorded gap.
+' Key-hash members are spelled with the campaign's evidenced
+' PaymentKeyHash type; the oracle_vkh member is never read by an
+' expressible leg. The Win signature leg reads the consumed
+' datum's player field, which at a source-valid win is Some
+' (lib/price_bet.ak:92), so the flattened member carries exactly
+' the signing key the source checks (:94).
+'
+' Surface posture (ABA-20/ABA-22): the locked surface exposes no
+' reference-input enumeration, no transaction-output or value
+' inspection, no address-to-key resolution, no Option operations,
+' and no output/reference-input views (the validity upper-bound
+' fence itself is a sanctioned spelling since, ABA-46, but the
+' Join/Win deadline legs needing it stay unverifiable with their
+' output/reference co-legs). Therefore:
+' - Join owes its entire leg to the continuing output's updated
+'   inline datum, the doubled pot, and the tx upper bound
+'   (lib/price_bet.ak:53-84); zero legs are expressible and the
+'   arm fails closed (CU-007 JOIN posture).
+' - Win's core condition - the oracle price clearing target_rate -
+'   needs the reference-input search by script credential
+'   (:96-106), the referenced output's inline datum decode
+'   (:108-110; no USES schema provides the oracle datum -- in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no schema module carries the price map), the price-map read
+'   (lib/oracle_datum.ak:32-41), and the price >= target check
+'   (:130). Accepting a win without it would pay the whole pot on
+'   an unverified price, so Win renders its one expressible leg
+'   (the player signature, :94) and then rejects (CU-117
+'   claim-arm posture, ABA-22(b)).
+' - Timeout keeps its two expressible legs: the strict lower-bound
+'   deadline (tx_lower > deadline, :144-148) and the owner
+'   signature (:150). The source reads the interval bound
+'   directly - this template uses no valid_after/valid_before
+'   helper - so the strict > is the source's own comparison, and
+'   a closed lower bound t yields t under LD-A3. Its payout
+'   routing leg (full pot back to the owner's key address,
+'   :155-158) needs output scanning, address resolution, and
+'   lovelace accounting; following the accepted CU-005 Settle /
+'   CU-007 AnnounceWinner posture (ABA-22(a)) the payout leg is dropped and
+'   the arm keeps its two expressible legs.
+' Source constructor labels Join/Win/Timeout carry over unchanged;
+' the Aiken when-match is statically exhaustive, so CASE ELSE is
+' defensive totality only (LD-A4).
+' Net acceptance relation: Join and Win accept nothing where the
+' source conditionally accepts (strictly stronger arms); Timeout
+' keeps its timing and signature legs exact on closed lower
+' bounds and one tick (1 ms) wider on open lower bounds - where
+' the effective view (t+1 > deadline) accepts what the source's
+' raw bound (t > deadline, price_bet.ak:146) rejects; non-finite
+' bounds reject on both (_ -> False vs LD-A3 evaluation reject).
+' In short: for a finite open lower bound, which the ledger does
+' not produce, this translation reads t+1 per LD-A3 where the
+' source reads t; for every ledger-built (closed) lower bound the
+' fences agree. Timeout also drops payout routing, so it accepts
+' owner-signed post-deadline spends the source rejects (weaker
+' arm); overall the artifact is neither weaker nor stronger than
+' the source spend validator.
+
+CONTRACT FamilyPriceBet
+TARGET PlutusV3
+USES PriceBetDatumV1
+
+VALIDATOR Bet
+    SPENDING CONTEXT Ctx
+    ' The source wrapper rejects a missing datum before any policy
+    ' runs (bet.ak:15); the typed DIM rejects a missing or
+    ' malformed PriceBetDatum here the same way.
+    DIM PriceBetState AS PriceBetDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Join
+            ' lib/price_bet.ak:53-84: the joiner matches the stake
+            ' and the script rebuilds its single UTxO with player
+            ' set in an updated inline datum, every other field
+            ' unchanged, the joining player's own signature, pot at
+            ' least double bet_amount, and the tx upper bound at or
+            ' before the deadline. Output, inline-datum, Option,
+            ' value, and upper-bound access is not exposed on this
+            ' surface, so the join cannot be verified.
+            REJECT "join cannot be verified"
+        CASE Win
+            ' The player signs (lib/price_bet.ak:92-94).
+            REQUIRE PriceBetState.Player IN Ctx.Signers
+            ' The price-vs-target leg (lib/price_bet.ak:96-137)
+            ' cannot be verified here; a win pays the whole pot, so
+            ' the arm rejects rather than pay out on an unverified
+            ' price.
+            REJECT "win cannot be verified"
+        CASE Timeout
+            ' Owner reclaim strictly past the deadline
+            ' (lib/price_bet.ak:144-148) and the owner's signature
+            ' (lib/price_bet.ak:150).
+            REQUIRE Ctx.ValidityStart > PriceBetState.Deadline
+            REQUIRE PriceBetState.Owner IN Ctx.Signers
+            ' Payout routing (pot to the owner's key address,
+            ' lib/price_bet.ak:155-158) is a recorded gap; as written
+            ' (unreached — the E2288 refusal at line 98 ships
+            ' nothing) this arm is weaker than the source;
+            ' intended record, unshipped.
+            ACCEPT
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

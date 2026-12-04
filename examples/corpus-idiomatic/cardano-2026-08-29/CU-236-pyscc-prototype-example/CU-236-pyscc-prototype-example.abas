@@ -1,0 +1,77 @@
+' unit-id: CU-236-pyscc-prototype-example
+' corpus-row: CC-0236
+' source-repo: OpShin/pyscc
+' source-commit: 252a1e091b03785ac0d8240fabcdf6bee8020246
+' source-path: examples/real_sc.py
+' source-sha256: 117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2
+' license: unknown
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0236-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' PySCC prototype cancel validator (OpShin/pyscc examples/real_sc.py).
+' PySCC is a proof-of-concept python-to-UPLC compiler ("prototypical
+' implementation of smart contracts for Cardano", "a PoC and not ready
+' for use", README.md:1-9), and this file is one of its tutorial
+' examples. The whole contract (real_sc.py:1-14): a datum class
+' CancelDatum (CONSTR_ID 0) carrying one bytes field pubkeyhash
+' (:4-6), an empty redeemer class CancelRedeemer (CONSTR_ID 0)
+' (:9-10), and a datum-redeemer-context validator whose entire policy
+' is any(datum.pubkeyhash == s.value for s in
+' context.tx_info.signatories) (:13-14).
+'
+' Purpose basis: the datum-bearing three-parameter signature is the
+' spending-validator shape (a minting policy takes no datum), so the
+' example is a spending validator. The prelude types the signatories
+' the policy scans as List[PubKeyHash], each PubKeyHash wrapping
+' value: bytes (pyscc/prelude.py:14-15, :185) -- the policy compares
+' the datum's raw key-hash bytes against each signatory's key-hash
+' bytes.
+'
+' Mapping. The any(...) scan is exactly typed membership of the
+' datum's key hash among the transaction's signatories, the locked
+' surface's REQUIRE ... IN Ctx.Signers (ABA-15; the CU-148 precedent
+' maps the same check); the identity lives in the decoded datum, no
+' identity literal is embedded (ABA-16). CancelDatum maps to the
+' stand-in schema module CancelDatumV1 and the decoded local
+' SpendDatum (ABA-07); in-file datum declarations cannot feed a DIM
+' (probe ABA-03-constr-tag.abas → [ABAS-E2279]), so the stand-in
+' module carries the record and its tag fidelity, and the source's
+' raw-bytes equality is typed membership on the locked surface.
+'
+' The source policy never inspects the redeemer, so the empty
+' redeemer needs no SELECT CASE (the CU-148 unit-redeemer precedent).
+' The artifact therefore constrains no redeemer shape, matching the
+' source: the policy never inspects the redeemer (real_sc.py:13-14
+' checks only the signer), so the source accepts any redeemer shape.
+' The decided unread-data allowance is disclosed here and in battery
+' rows 4-5 (`I 0` source-ACCEPT annotation-only, `Constr 1` source
+' ACCEPT intent with no dynamic check).
+'
+' Net acceptance relation: neither weaker nor stronger -- both accept
+' a spend exactly when the datum's pubkey hash is among the
+' transaction's signatories, except for the datum tag/arity class
+' this surface cannot spell (DECIDED ADDENDUM 2 -- a Constr-1 datum or
+' two-field Constr-0 datum the source intent accepts rejects here).
+' Redeemer shape is not an exception: both sides accept any shape
+' (noted above).
+' Non-spend (minting) purposes reject at the SPENDING CONTEXT
+' boundary.
+
+CONTRACT FamilyPysccCancel
+TARGET PlutusV3
+USES CancelDatumV1
+
+VALIDATOR Cancel
+    SPENDING CONTEXT Ctx
+    DIM SpendDatum AS CancelDatum = Ctx.Datum
+
+    ' The source's whole policy (real_sc.py:14): the key named in
+    ' the datum must have signed the spending transaction.
+    REQUIRE SpendDatum.PubKeyHash IN Ctx.Signers
+
+    ACCEPT
+END VALIDATOR
+END CONTRACT

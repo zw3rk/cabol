@@ -1,0 +1,90 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PERMISSIONED-TOKEN-MINT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-31".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Permissioned-token minting policy paired with
+      * examples/complex/permissioned_token_control. The control
+      * spending validator enforces the per-action mint-delta
+      * matches MINTER-QUOTA + PAUSED + signer rules — this
+      * policy is thin.
+      *
+      * Mint-side gating mirrors the USDC FiatToken model:
+      *
+      *   - POSITIVE mint (issuance):
+      *       requires the control UTxO at CONTROL-SCRIPT to be
+      *       spent in this tx, which puts the MINT-CYCLE branch
+      *       of the control validator on the hook for verifying
+      *       signer, pause state, and quota draw-down.
+      *
+      *   - NEGATIVE mint (burn):
+      *       unconditionally allowed. Any holder may burn their
+      *       own tokens at any time without going through the
+      *       control validator. This matches USDC's permission-
+      *       less burn (the issuer never controls whether you
+      *       can destroy your own balance).
+      *
+      *   - Zero mint:
+      *       trivially accepted.
+      *
+      * Counting the mint amount uses value-of-mint-asset against
+      * the policy's own CURRENT-POLICY-ID + TOKEN-NAME (the V3
+      * preamble binds the policy id into ScriptInfo).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT CONTROL-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "ababababababababababababababababababababababcafe66666666".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+      *    The token name this policy minds; aligned with the
+      *    TOKEN-NAME stored in the control datum.
+          05 WS-TOKEN-NAME           PIC X(2) VALUE "TK".
+       01 WS-CHECK.
+          05 WS-MINT-AMOUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONTROL-INPUTS       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 PT-TRANSACTION.
+          10 FILLER             PIC X(1).
+      *
+       05 PT-REDEEMER.
+          10 FILLER             PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 PT-DATUM.
+          15 FILLER             PIC X(1).
+       PROCEDURE DIVISION.
+       VALIDATE-PT-MINT.
+      *    How much is being minted under this policy?
+           COMPUTE WS-MINT-AMOUNT =
+              FUNCTION VALUE-OF-MINT-ASSET(CURRENT-POLICY-ID,
+                                           WS-TOKEN-NAME).
+      *
+           IF WS-MINT-AMOUNT > 0
+      *>       Issuance: control UTxO must be spent so the control
+      *>       validator runs and enforces the per-action rules
+      *>       (signer, pause, quota).
+              CALL "count-tx-inputs-at-script"
+                 USING CONTROL-SCRIPT
+                 RETURNING WS-CONTROL-INPUTS
+              IF WS-CONTROL-INPUTS < 1
+                 REJECT BECAUSE
+                    "mint requires control UTxO spend"
+              END-IF
+           END-IF.
+      *
+      *    Burns (mint < 0) and zero mints are unconditionally
+      *    accepted.
+           ACCEPT.
+
+       END CONTRACT PERMISSIONED-TOKEN-MINT.

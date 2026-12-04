@@ -1,0 +1,296 @@
+      * unit-id: CU-214-reward-governance-votes
+      * corpus-row: CC-0214
+      * source-repo: HarmonicLabs/reward-gov-votes
+      * source-commit: 84b7c677d4c7e31f06b0f7010519b2c656addcb2
+      * source-path: src/index.pebble
+      * source-sha256: 6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: wave-cu-214-reward-governance-votes-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-214-REWARD-VOTES.
+       AUTHOR. "WAVE-CU-214-REWARD-GOVERNANCE-VOTES-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+      * CABOL implementation of the HarmonicLabs reward-gov-votes
+      * contract (src/index.pebble, contract RewardVotes): ADA is
+      * locked at the script address with a datum naming the
+      * expected voter, as a reward for that voter casting a vote
+      * on one specific governance action (README 3); the claim
+      * endpoint checks the vote is present in the spending
+      * transaction, and after the expiry the owner recovers the
+      * locked ADA in a single output to the owner's address.
+      *
+      * Validator parameters (index.pebble 4-6), applied to the
+      * compiled UPLC at deployment (getAppliedValidator.ts 20-31,
+      * 58-62): govActionId a TxOutRef (constants.ts 3-6), expiry
+      * a POSIX-ms int (constants.ts 8), ownerPkh a payment key
+      * hash (constants.ts 10). Disposition (CBL-30(3); the
+      * CU-143/CU-145 convention): datum relocation is rejected
+      * for all three because the datum's wire shape is pinned by
+      * the repo's own drivers - the funding and emulated
+      * transactions attach datum = the bare Voter value
+      * (sendToScript.ts 45-48, emulated/rewardVote.ts 40) - so
+      * adding parameter fields would change the pinned
+      * interface, not translate it. govActionId has no declared
+      * placeholder: its only consumer is the gapped vote lookup
+      * (below), and a placeholder needs an expressible consumer
+      * (the CU-143/CU-145/CU-063 law). expiry and ownerPkh feed
+      * expressible legs, so each is a disclosed deployment
+      * placeholder: WS-EXPIRY VALUE 0 is the numeric spelling of
+      * the TO_BE_FILLED_BY_COMPILER idiom (no SPACES form exists
+      * for COMP-5 numerics), and WS-OWNER-PKH is the CU-084
+      * VALUE SPACES spelling (the empty literal defers
+      * initialization; an unresolved pkh never matches a real
+      * payment credential, so the leg it feeds rejects -
+      * fail-closed if unsubstituted). The placeholders'
+      * unresolved states only choose which diagnostic reject
+      * fires; the arm-level terminal rejects below dominate
+      * every state of them.
+      *
+      * Wire shapes. Redeemer = the spend endpoint number
+      * (endpoints numbered per state in declaration order,
+      * README 49-50): rewardVote = Constr 0 [], recoverExpired =
+      * Constr 1 [], pinned by the repo's emulated drivers
+      * (emulated/rewardVote.ts 59, emulated/recoverExpired.ts
+      * 59). Spending datum = the expected voter as a Voter
+      * (index.pebble 11; the drivers above); the Voter constr
+      * binds opaque because its kind-tag/hash layout has no
+      * consumer on this surface - its only use is the gapped
+      * votes lookup - so no TAG is stated and no inner field is
+      * typed (the CU-143 GOV-STATE spelling); the buildooor
+      * Voter type is not vendored in the corpus snapshot, so its
+      * constr indices are not pinned here and none are invented.
+      *
+      * Expressed policy, in source order:
+      *   rewardVote (index.pebble 8-16) - the expected-voter
+      *   datum is required (the Some destructure, 11), then the
+      *   claim requires tx.votes[expectedVoter][govActionId] to
+      *   exist (14-15, else "missing vote").
+      *   recoverExpired (index.pebble 18-24) - the validity
+      *   range's lower bound must be finite and strictly after
+      *   the expiry (21, else "not expired yet"); exactly one
+      *   output (22, else "wrong output len"); that output's
+      *   payment credential must equal ownerPkh (23, else "not
+      *   owner").
+      *
+      * Keyed fail-closed legs (CBL-28(b)), each after the arm's
+      * full expressible prefix:
+      *   REWARD-VOTE - the vote-presence lookup (14-15) has no
+      *   spelling: the TxInfo votes field has no probe in the
+      *   shipped CALL catalogue (the transform.ml dispatch
+      *   table 3608-3646, read at the base pin; LOCK 26 carries
+      *   the same field as FILLER), no map read or lookup
+      *   primitive exists (the CU-137/CU-143 map gap), and
+      *   keying the map by the datum's Voter needs whole-record
+      *   equality (CBL-25). Accepting would pay a reward with
+      *   no on-chain vote evidence, so every claim rejects -
+      *   including claims the source accepts (the
+      *   wrongUserVote.ts 64, 70 failure is this lookup's miss).
+      *   RECOVER-EXPIRED - exactly-one-total-output (22) has no
+      *   spelling: the catalogue counts outputs only at the
+      *   script or at a complete Address (transform.ml
+      *   3617-3620; the address variant compares full Address
+      *   data, transform_v3_helpers.ml 3224-3229, and no
+      *   Address can be constructed from the bare ownerPkh,
+      *   CBL-25), and no list length exists. Without the count,
+      *   the owner-payment leg below would admit split outputs
+      *   (a token to the owner, the remainder elsewhere) - an
+      *   unverified transition - so every recovery rejects.
+      *
+      * Expressed recoverExpired legs, decision-traceable: the
+      * fence is VALIDATE TIME-RANGE ... IS AFTER WS-EXPIRY - the
+      * source's own > on the lower bound is the strict family
+      * CBL-27 spells IS AFTER (the CU-005/CU-041 precedent); the
+      * verb reads the lower bound only, honors the closure
+      * boolean, and faults on a non-Finite bound - the source's
+      * finite() arm rejects the same input
+      * (transform_validate.ml 360-399; the CU-089 note). One-
+      * tick divergence: an OPEN Finite lower bound l compares
+      * l + 1 > expiry here where the source compares l > expiry;
+      * the pinned recovery driver sets invalidBefore =
+      * posixToSlot(now), a closed bound (recoverExpired.ts 63),
+      * so the pinned instance does not hit the corner. The
+      * destination leg uses value-paid-to-pubkey, which matches
+      * outputs whose payment credential is a PubKeyCredential
+      * with the given hash - exactly the source's comparison
+      * target (address.payment.hash, index.pebble 23;
+      * transform.ml 2777-2783, transform_v3_helpers.ml 1014) -
+      * with the empty policy/name selecting lovelace (the
+      * CU-040/CU-135 idiom) and the at-least-1 bound implied by
+      * the source's own conjunction (the single output carries
+      * the locked value, at least the min-UTxO lovelace); it
+      * folds over all outputs rather than output[0], a
+      * weakening dominated by the count gap's terminal reject.
+      *
+      * Net acceptance relation (CBL-28): every arm enforces its
+      * full expressible prefix decision-for-decision and then
+      * rejects on its keyed gap, so the artifact accepts
+      * nothing where the source conditionally accepts reward
+      * claims and owner recoveries - strictly stronger; the
+      * acceptance set is empty. No ACCEPT sentence exists: the
+      * dispatch has no outer IF to hang one on and every arm
+      * terminates in a keyed REJECT (the CU-063 accept-nothing
+      * spelling; CU-143/CU-145 keep a vestigial ACCEPT inside
+      * their datum-required IF, a shape this contract's
+      * recoverExpired leg forbids because the source does not
+      * require the datum there). Per-leg fail-open corners
+      * (the unresolved WS-EXPIRY placeholder, the open-lower-
+      * bound normalization tick) are dominated by the terminal
+      * rejects. Non-spending purposes reject at the TAG 1
+      * boundary decode (LD-C3; no SCRIPT-PURPOSE on the locked
+      * tagged LINKAGE, CBL-04; the source declares spend
+      * endpoints only, README 45-50).
+      *
+      * Off-chain scope dropped per the campaign's on-chain
+      * subject rule, disclosed not silenced: the emulated test
+      * drivers (src/offchain/emulated/*.ts), the funding and
+      * deployment scripts (sendToScript.ts, fundContract.ts,
+      * deployRefScript.ts), the blockfrost provider and
+      * protocol-parameter adapters (src/offchain/provider/*),
+      * and the DRep registry snapshot (dreps_mainnet.json) are
+      * wallet tooling with no on-chain form.
+      *
+      * Locked-form artifact: accepted-pending-route per A6 -
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran
+      * no builds, parsers, or compilers - the controller
+      * verifies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Deployment placeholders for the validator parameters
+      *    (CBL-30(3); banner). WS-EXPIRY is the numeric spelling
+      *    of the TO_BE_FILLED_BY_COMPILER idiom (no SPACES form
+      *    exists for COMP-5 numerics); WS-OWNER-PKH is the
+      *    CU-084 VALUE SPACES spelling (the empty literal
+      *    defers initialization; an unresolved pkh never
+      *    matches a real payment credential, so its leg
+      *    rejects).
+       01 WS-REWARD-PARAMS.
+          05 WS-EXPIRY          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWNER-PKH       PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probe: empty bytestrings
+      *    select lovelace (CU-040/CU-135 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Scratch for the owner-payment probe.
+       01 WS-RECOVERY.
+          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes (claim check; gap)
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * Redeemer = the spend endpoint number (README 49-50;
+      * emulated/rewardVote.ts 59 = Constr 0 [],
+      * emulated/recoverExpired.ts 59 = Constr 1 []).
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      * OPTIONAL = Nothing | the expected voter. The payload is
+      * the Voter value itself (index.pebble 11; sendToScript.ts
+      * 45-48 and emulated/rewardVote.ts 40 attach datum =
+      * voter.toData()); it binds opaque - no TAG is stated and
+      * no inner field is typed - because its only consumer is
+      * the gapped vote lookup (banner; the CU-143 GOV-STATE
+      * spelling).
+             03 EXPECTED-VOTER USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-REWARD-VOTES.
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 ()
+      *    REWARD-VOTE (index.pebble 8-16). The funding UTxO's
+      *    datum names the expected voter; the claim pays only
+      *    when that voter's vote on the parameterized governance
+      *    action is among the transaction's votes.
+      *
+      *    1. The expected-voter datum is required (the source's
+      *       Some destructure, index.pebble 11).
+                  IF EXPECTED-VOTER IS OMITTED
+                      REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+                  END-IF
+      *    2. The vote-presence lookup (index.pebble 14-15:
+      *       tx.votes[expectedVoter][govActionId], else "missing
+      *       vote") has no spelling on this surface (banner).
+      *       Keyed fail-closed leg (CBL-28(b)): accepting would
+      *       pay a reward with no on-chain vote evidence, so
+      *       every claim rejects, including claims the source
+      *       accepts.
+                  REJECT BECAUSE
+                      "GOVERNANCE VOTE LOOKUP NOT EXPRESSIBLE"
+              WHEN CONSTR 1 ()
+      *    RECOVER-EXPIRED (index.pebble 18-24). After the
+      *    expiry the owner takes the locked ADA back in a
+      *    single-output transaction paying the owner.
+      *
+      *    1. The validity range's lower bound must be finite
+      *       and strictly after the expiry (index.pebble 21,
+      *       else "not expired yet"); the verb reads the lower
+      *       bound only and faults on a non-Finite bound (the
+      *       source's finite() arm; banner).
+                  VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                      IS AFTER WS-EXPIRY
+      *    2. The locked ADA must reach the owner's payment
+      *       credential (index.pebble 23, else "not owner";
+      *       outputs[0].address.payment.hash). The probe
+      *       matches PubKeyCredential payment hashes exactly
+      *       (the source's comparison target) and the empty
+      *       policy/name select lovelace; at least 1 lovelace
+      *       is implied by the source's own conjunction (the
+      *       single output carries the locked value).
+                  CALL "value-paid-to-pubkey"
+                     USING WS-OWNER-PKH WS-ADA-POL WS-ADA-NAME
+                        RETURNING WS-PAID
+                  IF WS-PAID IS LESS THAN 1
+                      REJECT BECAUSE
+                          "RECOVERY OUTPUT NOT PAID TO THE OWNER"
+                  END-IF
+      *    3. Exactly one output in total (index.pebble 22, else
+      *       "wrong output len") has no spelling on this
+      *       surface (banner). Keyed fail-closed leg
+      *       (CBL-28(b)): without the count, leg 2 would admit
+      *       split outputs, so every recovery rejects,
+      *       including recoveries the source accepts.
+                  REJECT BECAUSE
+                      "SINGLE RECOVERY OUTPUT NOT EXPRESSIBLE"
+              WHEN OTHER
+                  REJECT BECAUSE
+                      "REWARD VOTE REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+       END CONTRACT CU-214-REWARD-VOTES.

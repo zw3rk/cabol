@@ -1,0 +1,35 @@
+battery: /tmp/CU-083.prefail.json
+unit: CU-083-withdraw-zero-stake-validator  corpus-row: CC-0083
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/stake-validator.ak", "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 964a8ce3. helpers: validate_withdraw (:27-39) delegates to withdrawal validator on Withdraw-purpose redeemer; validate_withdraw_with_amount (:44-64) adds Script-credential + amount checks; validate_withdraw_minimal (:69-77) requires withdrawals entry at index to carry Script(withdraw_script_hash)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: WithdrawZeroStakeValidator
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-083.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-withdraw-delegation                 expect=accept default=accept o1=accept OK
+  why: consumer-level: tx carries a withdrawals entry for a script credential, so a consumer built on validate_withdraw_minimal passes (stake-validator.ak:69-77); artifact accepts every spend
+row reject-no-withdrawals                      expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: empty withdrawals map fails expect Some(withdrawal_pair) (stake-validator.ak:74), so the consumer rejects; artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-key-credential-withdrawal           expect=reject default=accept o1=accept MISMATCH
+  why: consumer-level: withdrawals entry carries a key credential, failing withdrawal_pair.1st == Script(withdraw_script_hash) (stake-validator.ak:76); artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-no-withdrawals mismatch (default=accept o1=accept)
+  - row reject-key-credential-withdrawal mismatch (default=accept o1=accept)

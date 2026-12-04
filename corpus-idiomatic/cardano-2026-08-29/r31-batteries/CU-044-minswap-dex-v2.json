@@ -1,0 +1,16 @@
+{
+ "unit": "CU-044-minswap-dex-v2",
+ "corpus_row": "CC-0044",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.karda",
+ "oracle": {
+  "repo": "https://github.com/minswap/minswap-dex-v2",
+  "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6",
+  "path": "validators/pool_validator.ak",
+  "note": "spending validate_pool over Batching/UpdatePoolParameters/WithdrawFeeSharing (pool_validator.ak:22-138) + withdrawing validate_pool_batching (no locked combinator, no entry); every leg needs withdrawals/mint/input/output traversal, unsanctioned; PARTIAL subset: rejection only (fail-closed 0b, strictly stronger, liveness loss); converted form refuses instead of shipping the reject-all policy"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .BatchingWithdrawalAndValuePreserved.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

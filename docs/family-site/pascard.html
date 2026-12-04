@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PasCard — CABOL Family</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html">CABOL <span>λ</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="index.html">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="pascard.html" class="active">PasCard</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Product track · pre-release.</strong> Examples from <code>examples/pascard/</code> and <code>test/pascard/fixtures/</code>. No FE LSP.
+  </section>
+
+  <section class="page-hero">
+    <h1>PasCard <span class="badge product">Product track</span></h1>
+    <p class="tagline">Pascal-shaped locked surface → UPLC via shared backend. One forward form (<code>uses PlutusV3</code>, checked <code>as</code> casts), two policy calls (<code>SignedBy</code>, <code>StartsAtOrAfter</code>), six purposes, CLI with blueprint and pluc costs.</p>
+    <nav class="lang-subnav" aria-label="Languages">
+      <a href="pascard.html" class="active">PasCard</a>
+      <a href="adabasic.html">AdaBasic</a>
+      <a href="karda.html">Karda</a>
+      <a href="cardalog.html">CardaLog</a>
+    </nav>
+  </section>
+
+  <section class="section">
+    <h2>CLI</h2>
+    <div class="cli-box">
+      pascard compile FILE.pascard [-o OUT.uplc] [--source-map] [--cost-report] [--blueprint]<br>
+      pascard check FILE.pascard<br>
+      pascard parse FILE.pascard<br>
+      pascard version
+    </div>
+    <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">
+      Build: <code>make pascard</code> · examples: <code>make examples-pascard</code> · suite: <code>make test-pascard</code>
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Surface highlights</h2>
+    <ul class="fact-list">
+      <li>✅ locked <code>ep_*</code> surface · <code>uses PlutusV3</code> + checked <code>as</code> casts · require chains</li>
+      <li>✅ <code>PaymentKeyHash('hex')</code> key constructor · single const/type/var section sets · subranges</li>
+      <li>✅ twelve locked capabilities: redeemer <code>case</code> dispatch · bytes equality · <code>ValuePaidToAtLeast</code> · mint views (<code>MintsExactlyOne</code>, <code>AuthoritySpent</code>) · redeemer <code>Sha256</code> · <code>StartsAtOrAfter</code>/<code>SignedBy</code> · integer datum reads · <code>OutputDatum</code> reads · <code>RewardCredIs</code> (payload bytes only) · redeemer-field reads · raw <code>Bytes</code> datum fields · explicit-preimage <code>Sha256Of</code></li>
+      <li>✅ boolean connectives compose legs (<code>and</code>/<code>or</code>/<code>not</code>/<code>if</code>); key slots refuse quoted strings (<code>PASC-P5-E005</code>); no-cast programs are R2 — only <code>ValuePaidToAtLeast</code>, <code>Sha256</code>, <code>Sha256Of</code> and comparisons keep it, every other leg needs a purpose cast (any cast satisfies; the error names the <code>Spending</code> cast as the usual fix); Minting-cast value programs are documented capability (see USAGE); the policy-id slot takes a declared <code>PaymentKeyHash('&lt;56 hex&gt;')</code> constant or a <code>PaymentKeyHash</code> parameter</li>
+      <li>✅ datum records by checked cast</li>
+      <li>✅ six purposes parse+compile · blueprint / pluc when present</li>
+      <li>✅ legacy line DSL refuses located (<code>PASC-CLI-LEGACY-RETIRE</code>); the older-route retirement is disarmed for FAM-1 — older routes compile again until every capability has a locked twin</li>
+      <li>⬜ FE LSP · some residuals honest <code>source_map_v3=None</code></li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Example contracts</h2>
+    <div class="example-stack">
+      <div>
+        <div class="example-caption">examples/pascard/canonical_claim_v2.pascard</div>
+        <pre><code class="language-pascard"># canonical_claim_v2: ben is the family&#x27;s frozen ben credential
+# (test/family/test_portfolio.ml frozen_ben), declared per FAM-2
+# (user decision 2026-11-03) and PAS-08.
+# r2 locked-surface rewrite (lane 88, item 4): same checks, locked
+# spelling (uses PlutusV3, SpendingScript cast).
+program CanonicalClaimV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  ben: PaymentKeyHash =
+    PaymentKeyHash(&#x27;82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b&#x27;);
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(SignedBy(ctx.TxInfo, ben));
+  require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+  require(ValuePaidToAtLeast(ctx.TxInfo, ben, 40));
+  accept;
+end.</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">examples/pascard/canonical_threshold_v2.pascard</div>
+        <pre><code class="language-pascard"># canonical_threshold_v2: a1/a2/a3 are the family&#x27;s frozen FC03
+# authorizer credentials (test/family/test_portfolio.ml fc03_a1/a2/a3,
+# the FC03 port&#x27;s quoted set members), declared per FAM-2
+# (user decision 2026-11-03) and PAS-08.
+program CanonicalThresholdV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  a1: PaymentKeyHash =
+    PaymentKeyHash(&#x27;070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3&#x27;);
+  a2: PaymentKeyHash =
+    PaymentKeyHash(&#x27;36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15&#x27;);
+  a3: PaymentKeyHash =
+    PaymentKeyHash(&#x27;92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb&#x27;);
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require((SignedBy(ctx.TxInfo, a1) and SignedBy(ctx.TxInfo, a2))
+       or (SignedBy(ctx.TxInfo, a1) and SignedBy(ctx.TxInfo, a3))
+       or (SignedBy(ctx.TxInfo, a2) and SignedBy(ctx.TxInfo, a3)));
+  accept
+end.</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">examples/pascard/canonical_recovery_vault.pascard</div>
+        <pre><code class="language-pascard"># canonical_recovery_vault: beneficiary/custodian are the family&#x27;s
+# frozen ben/cust credentials (test/family/test_portfolio.ml
+# frozen_ben/frozen_cust), declared per FAM-2 (user decision
+# 2026-11-03) and PAS-08.
+#
+# r4 locked-surface rewrite (lane 88, cap-12): the older route&#x27;s
+# integer-tag Claim/Cancel dispatch (Claim=0, Cancel=1, frozen FC05
+# path) is now expressible as locked integer-tag case arms
+# (capability 12); legs are the same checks with the same operands
+# (beneficiary/custodian consts, deadline 1000, minimum 40).
+program CanonicalRecoveryVaultV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+const
+  beneficiary: PaymentKeyHash = PaymentKeyHash(&#x27;82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b&#x27;);
+  custodian: PaymentKeyHash = PaymentKeyHash(&#x27;08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4&#x27;);
+var
+  Spend: PlutusV3.SpendingScript;
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    0:
+      require(SignedBy(ctx.TxInfo, beneficiary));
+      require(StartsAtOrAfter(ctx.TxInfo.Validity, 1000));
+      require(ValuePaidToAtLeast(ctx.TxInfo, beneficiary, 40));
+      accept;
+    1:
+      require(SignedBy(ctx.TxInfo, custodian));
+      accept;
+  end;
+end.</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Honesty</h2>
+    <p class="tagline">Locked reads go through checked casts — a purpose gate plus the declared datum record. Ledger fields (mint, outputs, redeemer payloads, hashes) are read through the locked legs (<code>MintsAssetAtLeast</code>, <code>OutputPaysAssetAtLeast</code>, <code>Sha256</code>/<code>Sha256Of</code>, redeemer-field reads); the legacy line DSL refuses located (<code>PASC-CLI-LEGACY-RETIRE</code>).</p>
+    <p><a class="button" href="matrix.html">Feature matrix →</a></p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>PasCard · CABOL language family · residual product-hard bar 2026-08-07</p>
+  </div>
+</footer>
+</body>
+</html>

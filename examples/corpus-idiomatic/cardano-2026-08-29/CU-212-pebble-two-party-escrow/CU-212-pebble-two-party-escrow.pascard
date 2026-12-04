@@ -1,0 +1,80 @@
+(** Pebble two-party escrow (HarmonicLabs/pebble examples/two-party-escrow)
+    under the locked PasCard surface, spending purpose. The source is a
+    parametric spending validator: params buyer, seller, price
+    (index.pebble:33-35) carried here as the typed script parameters they
+    are (PAS-26 `buyer, seller: PaymentKeyHash; price: Integer`, valued
+    per instance from the deployment sidecar r32-batteries/CU-212.params.json)
+    — the r27 "parameters relocate into the datum (PAS-21(3))" premise was
+    false and the datum relocation (which made source-shaped one-field
+    datums malformed) is retired. The datum is the one-state Escrow =
+    Constr 0 [deadline] (index.pebble:37-39), whose kept arms in source order are:
+    refund (constr 1, index.pebble:73-82: buyer signs, validity strictly
+    after the deadline) and settle (constr 2, :85-89: buyer and seller
+    sign). Dropped fail-closed: the accept arm (constr 0, :41-70 — no
+    exactly-one-input count, no inline-datum TxOutRef pin expressible).
+    The recover fallback (:95) is unreachable: the typed decode rejects
+    malformed datums (1 FC recover row).
+
+    unit-id: CU-212-pebble-two-party-escrow
+    corpus-row: CC-0212
+    source-repo: HarmonicLabs/pebble
+    source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
+    source-path: examples/two-party-escrow/src/index.pebble
+    source-sha256: 01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-24
+    lane: w2-cu-212-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Verdict battery pairs-4.json CU-212
+    agrees (pinned pluc, default and -O1).
+    lane l88 r27 (batch E5, RECORDED GAP, superseded r32): located
+    refusal, no artifact — honest guards AcceptSpendsExactlyOneInput and
+    AcceptPinsSellerPaymentToSpentRef plus the EndsBefore upper fence.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
+    16) — buyer/seller/price ride typed script parameters and the datum
+    is the source-shaped one-field Escrow; refund + settle kept exact
+    (rows acc-refund-after-deadline, acc-refund-after-deadline-openub,
+    acc-settle-both, rej-refund-at-deadline, rej-refund-neginf,
+    rej-refund-datum-wrong-tag, rej-refund-seller-signed,
+    rej-settle-buyer-only, rej-settle-wrong-pair, rej-redeemer-constr3,
+    rej-mint-purpose-twin — all agreeing with the source); accept arm dropped
+    fail-closed (rows FAILCLOSED-accept-arm-dropped,
+    FAILCLOSED-recover-malformed-datum-constr0). Battery
+    r32-batteries/CU-212.json (13 rows); disclosed: accept arm dropped; Pebble
+    redeemer tag order assumed (header caveat).
+*)
+program PebbleTwoPartyEscrow;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; buyer: PaymentKeyHash; seller: PaymentKeyHash; price: Integer;
+
+type
+  Escrow = record
+    deadline: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: Escrow;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as Escrow;
+  case ctx.Redeemer of
+    constr 1:
+      require(SignedBy(ctx.TxInfo, buyer));
+      require(StartsAfter(ctx.TxInfo.Validity, D.deadline));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, buyer));
+      require(SignedBy(ctx.TxInfo, seller));
+      accept;
+  end;
+end.

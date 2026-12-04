@@ -1,0 +1,60 @@
+(** Family CU-167 committee voting, hot committee credential
+    (seungheonoh/plinth-plutarch-comparison
+    src/Voting/Contracts/Voting.hs). mkVotingValidator (Voting.hs:89-95)
+    takes csData, tnData, ctx; the body runs only when ScriptInfo matches
+    PVotingScript (:93-94), failing every other purpose with perror (:95).
+    pvotingValidator authorizes the vote iff some transaction input
+    carries exactly one unit of the (cs, tn) committee credential NFT
+    (panyInputHasNFT / pfindTNEntry == 1, Voting.hs:64-74, :46-56). The
+    currency symbol is carried as the typed script parameter it is
+    (PAS-26 `cs: PaymentKeyHash`, valued per instance from the deployment
+    sidecar r32-batteries/CU-167.params.json); the token name has no Bytes
+    parameter form, so the instance token name is a quoted hex literal
+    ('4e4654' = "NFT"). The == 1 per-input read is narrowed to "the spent
+    sum of (cs, tn) over all inputs is exactly 1" (>= 1 and not >= 2):
+    every accepted transaction holds an input with exactly 1
+    (fail-closed narrowing — the two-inputs-1-and-5 class accepts at the
+    source and rejects here, 1 FC row).
+
+    unit-id: CU-167-plinth-plutarch-comparison-voting-hot-co
+    corpus-row: CC-0167
+    source-repo: seungheonoh/plinth-plutarch-comparison
+    source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+    source-path: src/Voting/Contracts/Voting.hs
+    source-sha256: ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed
+    license: BSD-3-Clause
+    purpose: voting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: w5-cu-0167-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Verdict battery pairs-2d.json
+    CU-167-plinth-plutarch-comparison-voting-hot-co (pinned pluc, default
+    and -O1).
+    lane l88 r27 (batch E3, RECORDED GAP, superseded r32): fail-closed
+    placeholder-signer posture (vacuous); honest guard
+    VotingScriptSeesProviderNftInInputs, located refusal, no artifact.
+    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
+    16) — the VotingScript cast ships and SpendsAssetAtLeast walks the
+    inputs; the r27 "no voting clause / no input walk" premises were
+    false (probe/CU-167). Battery r32-batteries/CU-167.json; disclosed:
+    qty-2+ narrowing, token-name literal.
+*)
+program PlinthPlutarchComparisonVotingHotCo;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext; cs: PaymentKeyHash;
+
+var
+  Si: PlutusV3.VotingScript;
+
+begin
+  Si :=
+    ctx.ScriptInfo as PlutusV3.VotingScript;
+  require(SpendsAssetAtLeast(ctx.TxInfo, cs, '4e4654', 1));
+  require(not SpendsAssetAtLeast(ctx.TxInfo, cs, '4e4654', 2));
+  accept
+end.

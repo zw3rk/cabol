@@ -1,0 +1,16 @@
+{
+ "unit": "CU-044-minswap-dex-v2",
+ "corpus_row": "CC-0044",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-044-minswap-dex-v2/CU-044-minswap-dex-v2.pascard",
+ "oracle": {
+  "repo": "minswap/minswap-dex-v2",
+  "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6",
+  "path": "validators/pool_validator.ak",
+  "note": "fetched at pinned commit 2026-11-24; Batching withdrawals probe (:34-38), UpdatePoolParameters authorizer conjunction (:39-93), WithdrawFeeSharing (:94-136)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'PoolBatchingWithdrawalPresent'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (bare-accept arms admit source-rejected transitions); per-arm authorization legs inexpressible; located refusal, no artifact ships"
+}

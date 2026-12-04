@@ -1,0 +1,108 @@
+% unit-id: CU-005-cardano-foundation-template-auction-aike
+% corpus-row: CC-0005
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: auction/onchain/aiken/validators/auction.ak
+% source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: pilot-cu-005-cardalog
+% reviewer: queued
+%
+% English auction (source auction.ak): the auctioned NFT is locked at the
+% script address next to the current best bid in lovelace. mint = START mints
+% the auction identity token and creates the initial auction UTxO; spend then
+% drives BID (strictly higher bid, previous bidder refunded inline, seller,
+% asset and expiration unchanged), WITHDRAW (always fail - refunds happen
+% inline in BID), and END (settle strictly after expiration: asset to the
+% winner, or back to the seller when nobody bid, seller paid the highest bid).
+% Any other script purpose fails (source else(_) -> fail); here that is the
+% ordinary clause failure of the spending_script head (LD-D1).
+%
+% This locked-surface translation covers the spending validator. The minting
+% START leg has no attested purpose constructor in the head schema, and the
+% transaction-output shape checks (continuing output, new-datum comparisons,
+% bidder refunds, asset-presence in values, lovelace amounts, validity upper
+% bound) have no attested relations; they are recorded capability gaps
+% (CLG-15), never silent drops.
+
+:- module(cu005_cardano_foundation_template_auction_aike, [auction_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(auction_datum_v1).
+
+:- plutus(v3).
+:- export_validator(auction_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag-only Action redeemer: BID = Constr 0, WITHDRAW = Constr 1, END =
+% Constr 2. Dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09) over
+% the tx_redeemer_constr relation; pending-route on the locked surface.
+:- predicate(bid_tag/1).
+:- argument(bid_tag/1, 1, integer, in).
+:- determinism(bid_tag/1, semidet).
+:- predicate(withdraw_tag/1).
+:- argument(withdraw_tag/1, 1, integer, in).
+:- determinism(withdraw_tag/1, semidet).
+:- predicate(end_tag/1).
+:- argument(end_tag/1, 1, integer, in).
+:- determinism(end_tag/1, semidet).
+:- predicate(selected_bid/1).
+:- argument(selected_bid/1, 1, integer, out).
+:- determinism(selected_bid/1, semidet).
+:- predicate(selected_end/1).
+:- argument(selected_end/1, 1, integer, out).
+:- determinism(selected_end/1, semidet).
+
+bid_tag(0).
+withdraw_tag(1).
+end_tag(2).
+
+selected_bid(Action) :- tx_redeemer_constr(Action), bid_tag(Action).
+selected_end(Action) :- tx_redeemer_constr(Action), end_tag(Action).
+
+% The head exposes the complete outer V3 path used by this validator: spending
+% purpose, just-present inline datum, and the full six-field AuctionDatum in
+% source order (seller, highest_bidder, highest_bid, expiration, asset_policy,
+% asset_name). The imported datum schema checks the constructor and every
+% field position completely (LD-D1); a wrong datum shape is clause failure.
+
+% BID: the source rebuilds the auction UTxO with a strictly higher bid, the
+% asset still present, the previous bidder refunded their stake, unchanged
+% seller/asset/expiration, and non-decreasing lovelace. All of those are
+% output-shape checks with no locked-surface spelling, so this clause carries
+% the expressible subset: the datum-shape head plus the BID redeemer
+% selection. WITHDRAW (Constr 1) is always-fail: it has its tag fact but no
+% clause selects it - no solution rejects (LD-D1), matching source
+% WITHDRAW -> fail.
+auction_spend(
+    script_context(_TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef,
+                                   just(auction_datum(_Seller, _HighestBidder,
+                                                      _HighestBid, _Expiration,
+                                                      _AssetPolicy, _AssetName))))
+) :-
+    selected_bid(Action).
+
+% END (source auction.ak:184-238): settle strictly after expiration. The source
+% splits on the empty-bytes sentinel highest_bidder == "" (ak:203) and requires
+% the seller signature only on the no-bid branch (ak:214); the sentinel test and
+% its negation are both inexpressible (no bytestring literal for a
+% PaymentKeyHash position per FAM-2/LD-D4, no negation per CLG-15), so the two
+% sub-branches collapse into one clause that requires the seller signature
+% unconditionally - a recorded fail-closed tightening, not a silent drop. The
+% item routing, seller payment, single-asset-output and no-continuing-output
+% checks remain recorded output-shape gaps (ak:184-238).
+auction_spend(
+    script_context(TxInfo,
+                   _Redeemer,
+                   spending_script(_TxOutRef,
+                                   just(auction_datum(Seller, _HighestBidder,
+                                                      _HighestBid, Expiration,
+                                                      _AssetPolicy, _AssetName))))
+) :-
+    selected_end(Action),
+    tx_validity_strict_after(Expiration),
+    tx_signer(TxInfo, Seller).

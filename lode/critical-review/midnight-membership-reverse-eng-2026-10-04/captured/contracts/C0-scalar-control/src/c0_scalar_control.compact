@@ -1,0 +1,16 @@
+pragma language_version 0.23;
+
+import CompactStandardLibrary;
+
+export ledger value: Uint<64>;
+
+constructor() {
+}
+
+export circuit write(v: Uint<64>): [] {
+  value = disclose(v);
+}
+
+export circuit read(): Uint<64> {
+  return value;
+}

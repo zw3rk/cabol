@@ -1,0 +1,61 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. OPSHIN-MULTISIG.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of an OpShin-style N-of-7 multisig.
+      * Datum carries up to 7 authorized PKHs + threshold; the
+      * contract accepts iff at least THRESHOLD of the authorized
+      * signers appear in txInfo.signatories. Modernised to use
+      * CONTAINS over a FIELD-INDEX'd SIGNATORIES list (#159).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-COUNTERS.
+          05 WS-VALID-SIGS    PIC 9(2) VALUE 0.
+          05 WS-IDX           PIC 9(2) VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 MULTISIG-TRANSACTION.
+          10 TX-SIGNATORY FIELD-INDEX SIGNATORIES
+                          PIC X(28) OCCURS 10 TIMES.
+      *
+       05 MULTISIG-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — V3 signatories at txInfo field 8.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: authorized signer PKHs + threshold.
+       10 MULTISIG-DATUM.
+          15 SIGNATORY        PIC X(28) OCCURS 7 TIMES.
+          15 THRESHOLD        PIC S9(18) USAGE COMP-5.
+      *
+      * REDEEMER: unused.
+       PROCEDURE DIVISION.
+       VALIDATE-MULTISIG.
+      *
+      *    Count how many authorized signers signed.
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > 7
+              IF TX-SIGNATORY CONTAINS SIGNATORY(WS-IDX)
+                 ADD 1 TO WS-VALID-SIGS
+              END-IF
+           END-PERFORM.
+      *
+           PERFORM CHECK-THRESHOLD.
+      *
+       CHECK-THRESHOLD.
+           IF WS-VALID-SIGS IS LESS THAN THRESHOLD
+              REJECT BECAUSE "Need more signatures"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT OPSHIN-MULTISIG.

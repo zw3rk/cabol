@@ -1,0 +1,17 @@
+[
+  {
+    "case": "original",
+    "path": "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/original.cabol",
+    "sha256": "3267a13c2923627f243486758d20df067efe73345bb162d1d2f2b2bbbdffe317"
+  },
+  {
+    "case": "terminal-loop",
+    "path": "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/terminal-loop.cabol",
+    "sha256": "17c866e42bd517c0c3d20e9135593756319bb269e6bf1c8a3433e66e277c6fe4"
+  },
+  {
+    "case": "nested-if",
+    "path": "/private/tmp/cabol-completion-20260908/m1-authored-use-construction-independent-evidence/nested-if.cabol",
+    "sha256": "6f65fa76ca1ad2c4a02f762bde209240cb6bc91b37ab5dccc792f32b2036256b"
+  }
+]

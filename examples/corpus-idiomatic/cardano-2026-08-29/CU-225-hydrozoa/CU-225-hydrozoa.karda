@@ -1,0 +1,235 @@
+/ unit-id: CU-225-hydrozoa
+/ corpus-row: CC-0225
+/ source-repo: cardano-hydrozoa/hydrozoa
+/ source-commit: c75b9d7c06272020edd5bc61e95e7de64da0456d
+/ source-path: cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala
+/ source-sha256: ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0225-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the vote/tally/resolve/abstain arms need reference inputs, multisig verification and output preservation with no locked form, so the pre-gap form rejected every source-shaped input including the peer-signed Abstain the source accepts (value-proven: r34 battery CU-225-hydrozoa.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no reference-input, crypto or output views), so the unit
+/ refuses instead of shipping: the honest guard below spells the
+/ source check, but
+/ the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located
+/ KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-225-hydrozoa.prefail (gap proof vs
+/ the pre-gap form) and CU-225-hydrozoa.json (refusal, CLAIM-VERIFIED).
+
+/ Hydrozoa rule-based ledger dispute resolution (cardano-hydrozoa,
+/ DisputeResolutionValidator), translated onto the locked Karda
+/ surface (locked FC01 fixture layer: slash comments and q-shaped
+/ bindings). The source is a PlutusV3 spending validator over a
+/ "ballot box" linked list - one UTxO per peer per dispute, each
+/ holding exactly one vote token under the head's minting policy
+/ headMp with the dispute id as asset name. The spent datum is
+/ VoteDatum {key; link; voteStatus} (VoteState.scala:53-59); the
+/ redeemer is DisputeRedeemer with four constructors (source
+/ :30-34): Vote(voteRedeemer), Tally(tallyRedeemer), Resolve,
+/ Abstain, dispatched at :165-166. The entry is the spending entry
+/ spend(datum, redeemer, tx, ownRef) (:151-156); the companion
+/ object compiles it (:654-671).
+
+/ Source policy, per arm.
+/ VOTE (:166-376): identify the spent ballot box by ownRef (:170);
+/ (headMp, disputeId) are the policy id and asset name of its only
+/ non-ADA asset (:174). Only one ballot box may be spent: no other
+/ input may carry headMp (:178-186). Phase ladder on the input
+/ status (:188-206): AwaitingVote(pkh) demands the named peer's
+/ signature (:191); Voted(_, prevVersionMinor) demands a strictly
+/ increasing minor version (the open-phase ratchet, :192-198);
+/ Abstain demands versionMinor > 0 (:199-205). A reference input
+/ must hold exactly one headMp token with the CIP-67 beacon prefix
+/ 01349900 and amount 1 (:214-227; cip67BeaconTokenPrefix,
+/ RuleBasedTreasuryScript.scala:135); that token name must be the
+/ only headMp token in the treasury and must equal the SEC's headId
+/ (:232-243). The treasury's inline datum must be
+/ RuleBasedTreasuryDatum.Unresolved{headMp; deadlineVoting;
+/ versionMajor} (TreasuryState.scala:28-32) with headMp matching
+/ (:246-252); the regime reference datum (located via the HRWT
+/ token, prefix 012be4e0, findRegimeReference,
+/ RuleBasedTreasuryScript.scala:145-160) must carry the same
+/ disputeId (:256-257). The validity upper bound must be finite and
+/ <= deadlineVoting (:261-265). The SEC
+/ (StandaloneEvacuationCommitmentOnchain{headId; versionMajor;
+/ versionMinor; commitment}, VoteState.scala:112-117) is serialised
+/ to Data and its ed25519 multisig verified: headMultisig must be
+/ as long as the regime datum's headPeers and pairwise
+/ verifyEd25519Signature(peer, msg, sig) must hold for every peer
+/ (:270-289); the sparse, position-aligned coilMultisig must yield
+/ exactly coilQuorum valid signatures, with every Some slot
+/ verified (:301-333). sec.versionMajor must equal the treasury's
+/ (:336-339). Exactly one output must preserve the ballot box's
+/ value and address and carry no reference script (:343-355), and
+/ its datum must be Voted(sec.commitment, sec.versionMinor) with
+/ key and link preserved (:361-376).
+/ TALLY (:378-548): contracts the ballot-box list pairwise - the
+/ Continuing|Removed tally redeemer picks which of the two
+/ same-address ballot inputs survives (:405-428). Both inputs must
+/ carry the same single non-ADA asset (:432-434); the removed box's
+/ key must be greater than the continuing box's key and equal to
+/ its link (:438-443); no other input may carry that policy
+/ (:448-456). The same treasury reference beacon, Unresolved datum,
+/ headMp match and regime disputeId match are re-checked
+/ (:468-496); the validity LOWER bound must be finite and
+/ >= deadlineVoting (:498-505). Exactly one output must reuse the
+/ continuing box's address, combine both boxes' non-ADA assets, and
+/ hold at least the continuing ADA plus residualAda = max(0,
+/ removed ADA - tx.fee) (:512-526), with no reference script
+/ (:530-532); its datum must carry maxVote of the two input
+/ statuses (:535-542), the removed box's link (:545) and the
+/ continuing box's key (:548). maxVote (:633-650) prefers Voted
+/ over AwaitingVote over Abstain, and among two Voted statuses the
+/ higher minor version.
+/ RESOLVE (:550-584): the treasury itself - a SPENT input holding
+/ exactly one headMp beacon token (:558-572) - must carry an
+/ Unresolved datum (:575-579; the source notes the treasury
+/ validator re-checks this, :574) with headMp matching (:584).
+/ ABSTAIN (:586-631): only one ballot box spent (:591-601); the
+/ input status must be AwaitingVote (:604-607) and its peer signs
+/ (:610); exactly one output preserves value and address with no
+/ reference script (:614-623), datum status Abstain (:626-629),
+/ key and link preserved (:630-631).
+
+/ Mapping: the spendingValidator combinator owns the spending
+/ purpose (stated at the call site), the raw ABI, and the
+/ required-Just decode of the spent datum - the source's own
+/ missing-datum fail (:161-163) is preserved, not added. The locked
+/ policy receives only the checked TxInfo and the decoded datum; no
+/ redeemer reaches it, so the four-arm dispatch and every
+/ redeemer-carried payload (the SEC and its multisig lists, the
+/ Continuing|Removed choice) have no carrier here (KRD-15(4),
+/ KRD-15(6)). One body serves all four inputs, and a redeemer-blind
+/ policy is sound only if it holds for every redeemer the
+/ transaction could carry.
+
+/ The arms contradict outright, recorded not silenced: Vote's
+/ single-ballot-box leg (:178-186) forbids any other spent input
+/ carrying headMp, yet Tally requires a second same-address ballot
+/ input holding the same token (:405-434) and Resolve requires the
+/ treasury SPENT - itself a headMp-bearing input (:558-572) - so
+/ Vote's leg refuses spends the source admits, while dropping it
+/ admits co-spends the source refuses. Vote demands the output
+/ datum Voted to the SEC's commitment (:361-372) while Abstain
+/ demands Abstain (:626-629) over the same one-continuing-output
+/ shape. Vote fences the range to end at or before deadlineVoting
+/ (:261-265) while Tally fences it to start at or after the same
+/ deadline (:498-505) - no non-empty validity range satisfies both
+/ fences. Abstain demands the AwaitingVote peer's signature
+/ (:604-610) while Vote-from-Voted admits any multisigned SEC with
+/ no tx signatory at all (:192-198) - no common signer predicate
+/ exists. No body serves all four arms.
+
+/ Inexpressible legs, recorded not silenced: input, reference-input
+/ and output traversal with ownRef identification, address matches
+/ and uniqueness counts (:170, :178-186, :343-355, :405-428,
+/ :448-456, :512-532, :558-572, :591-623) sit outside the
+/ documented TxInfo views (only the effective finite lower validity
+/ bound and signatory membership are documented; KRD-15(5)-(6); the
+/ CU-135/CU-145 upper-bound pin). Whole-Value algebra
+/ (onlyNonAdaAsset, containsCurrencySymbol, getLovelace, value
+/ sums and equality) and the reference-script-absent checks are
+/ unsanctioned views (KRD-15(5)). The ed25519 verification over
+/ the serialised SEC - serialiseData plus verifyEd25519Signature,
+/ head multisig and coil quorum alike (:270-333) - has no locked
+/ spelling (no hashing or crypto primitive; the CU-142 sha2_256
+/ sibling). The CIP-67 beacon and regime prefixes (01349900,
+/ 012be4e0) and the token-name take(4) prefix tests (:221, :239,
+/ :475, :567) need byte-string literals and take, neither attested
+/ (KRD-12). The validity UPPER bound is not a documented view, so
+/ Vote's finite <= deadlineVoting fence (:261-265) cannot be
+/ stated; Tally's own comparison is inclusive
+/ (deadlineVoting <= fromTime, :498-505) and would spell >= over
+/ the lower-bound view, but its deadline lives in the treasury
+/ reference datum, unreachable from the checked TxInfo. Inline
+/ datum decodes of OTHER utxos (treasury and regime, :246-257,
+/ :438-443, :485-496, :575-584, :625) have no carrier. Integer
+/ arithmetic (residualAda and tx.fee, :512-515) is unattested (the
+/ CU-089 note). Constructor dispatch on VoteStatus and
+/ RuleBasedTreasuryDatum - the phase ladder, the Unresolved checks
+/ and maxVote's precedence (:188-206, :535-542, :633-650) - is
+/ in-policy dispatch, pre-lock route only (KRD-15(4)), and
+/ branching itself is not sanctioned (KRD-07).
+
+/ Expressible in form only: the AwaitingVote signer membership
+/ (:191, :610) would spell as the KRD-10 membership idiom, but the
+/ peer key is a VoteStatus constructor payload with no module
+/ carrier and the leg is arm-specific - spelled alone it is
+/ unsound, the CU-145 AddSignature finding. The ratchet
+/ comparisons (:192-205) are redeemer-carried. Posture
+/ (KRD-17(b)): fail closed.
+
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Datum module: VoteDatumV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named
+/ for the source's own datum type) declares VoteDatum as constrType
+/ tag 0 with the fields key, link and voteStatus in the source
+/ field order (VoteState.scala:53-59). key and link mirror the
+/ source's Key/Link BigInt aliases (:93-95) as arbitrary-precision
+/ integers; voteStatus mirrors the three-constructor sum
+/ AwaitingVote(peer) / Voted(commitment, versionMinor) / Abstain
+/ (declaration order :84-87) - no nested constrType spelling
+/ exists, the module owns the tag distinction, and the policy reads
+/ no datum field (the CU-142/CU-145 precedent). The locked contract
+/ attests no bare-integer or nested-sum field spelling (only
+/ PubKeyHash and POSIXTime are attested); the record owns both
+/ spellings and the gaps are recorded (the CU-144 convention).
+
+/ Redeemer and parameters: VoteRedeemer(sec, headMultisig,
+/ coilMultisig) (:39-43), TallyRedeemer Continuing|Removed
+/ (:51-54) and the SEC record (VoteState.scala:112-117) are
+/ redeemer-carried structures with no locked carrier (KRD-15(4),
+/ KRD-15(6)); their obligations are kept as contract above, not
+/ weakened into surrogates. The validator object takes no
+/ constructor parameters, so the KRD-19(3) relocation default has
+/ no parameter to relocate and nothing is fabricated. The beacon
+/ and regime prefix constants (RuleBasedTreasuryScript.scala:135,
+/ :138) are byte strings with no frozen literal spelling (KRD-12).
+
+/ The source's log traces (:158, :167, :379, :551, :587) carry no
+/ policy content; the companion object (:654-671) compiles the
+/ program and derives script addresses - build and deployment
+/ machinery the combinator and export registration replace. Neither
+/ is translated as policy.
+
+imports:`PlutusV3`VoteDatumV1;
+
+/ Pure business logic receives checked TxInfo and VoteDatum values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+disputeResolutionLogic:{[tx;datum]
+  / Vote - peer signature on the reserved box or a strictly
+  / increasing SEC ratchet, the treasury and regime beacons and
+  / their datums, the ed25519 head multisig and coil quorum, the
+  / deadline upper fence, and the one continuing output carrying
+  / Voted(commitment, versionMinor). Tally - the two same-address
+  / ballot inputs, the key/link contraction, the deadline lower
+  / fence, the combined-value output carrying maxVote and the
+  / grafted link. Resolve - the spent treasury beacon with an
+  / Unresolved datum. Abstain - the AwaitingVote peer's signature
+  / and the Abstain output. Redeemer dispatch, constructor
+  / dispatch, list and value and output traversal, crypto, the
+  / upper validity bound, and byte-prefix tests are all outside
+  / the sanctioned surface, and the four arms contradict
+  / redeemer-blind - fail closed.
+  require["the awaiting peer signed and the abstain output is preserved (recorded gap: no reference-input/output views)";
+    AbstainPeerSignedAndOutputPreserved[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  VoteDatumV1.VoteDatum;
+  disputeResolutionLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

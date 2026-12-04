@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karda — CABOL Family</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html">CABOL <span>λ</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="index.html">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="karda.html" class="active">Karda</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Locked module surface.</strong> The forward surface is the locked module form: an <code>imports:</code> header, a policy lambda over checked values, the purpose combinator, and a <code>PlutusV3.exportValidator</code> entry. Narrowing, constr-case, script-argument, vector, and canonical routes are retired since lane 90 r19: they refuse located (<code>KARD-SURFACE-RETIRED</code>, naming the retired shape and the locked rewrite direction) and write no artifact. No FE LSP.
+  </section>
+
+  <section class="page-hero">
+    <h1>Karda <span class="badge lib">Locked module</span></h1>
+    <p class="tagline">APL/K-inspired policy language over ScriptContext: membership in <code>tx.signatories</code>, validity bounds, and datum checks inside a locked module. Pure business logic receives checked <code>TxInfo</code> and datum values; the combinator fixes the purpose.</p>
+    <nav class="lang-subnav">
+      <a href="pascard.html">PasCard</a>
+      <a href="adabasic.html">AdaBasic</a>
+      <a href="karda.html" class="active">Karda</a>
+      <a href="cardalog.html">CardaLog</a>
+    </nav>
+  </section>
+
+  <section class="section">
+    <h2>CLI</h2>
+    <div class="cli-box">
+      karda version<br>
+      karda compile FILE [-o OUT.uplc]<br>
+      karda eval FILE<br>
+      karda cost FILE
+    </div>
+    <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">
+      Suite ~156 OK · <code>cost</code> uses pluc when on PATH (optional)
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Surface highlights</h2>
+    <ul class="fact-list">
+      <li>✅ locked module form: <code>imports:</code> header, <code>{[tx;datum] …}</code> policy lambda, purpose combinator, <code>exportValidator</code></li>
+      <li>✅ <code>(datum`beneficiary) in tx`signatories</code> membership + validity fences</li>
+      <li>✅ arity-exact datum modules (<code>VestingDatumV1.VestingDatum</code>), byte and mint views</li>
+      <li>✅ <code>0x</code> + 56 hex key literals (28 bytes); strings/symbols never keys</li>
+      <li>⬜ narrowing, constr-case, script-argument, vector, canonical routes — retired: located <code>KARD-SURFACE-RETIRED</code>, no artifact; do not teach them</li>
+      <li>⬜ retired TABLE/ROW/THRESHOLD dialect — do not teach it</li>
+      <li>⬜ prefix <code>|</code> (reverse) is a named refusal; the supported q/K subset is published in <code>examples/karda/README.md</code></li>
+      <li>⬜ FE LSP · thin examples/karda/</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Example contracts</h2>
+    <div class="example-stack">
+      <div>
+        <div class="example-caption">examples/family/contracts/FC03-multisig-threshold/karda/port.karda</div>
+        <pre><code class="language-karda">/ FC03 multisig threshold — locked rewrite (lane 90 r2 item 4).
+/
+/ Policy: at least 2 of the three authorized keys must have signed.
+/ Exact 56-hex payment-key-hash literals decode to 28 bytes (FAM-2
+/ key discipline: no label hashing, no ASCII teaching constants as
+/ qualifying keys).
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: [0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3; 0x36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15; 0x92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  enough: count &gt;= 2;
+  require[&quot;at least two of the three authorized signers&quot;; enough];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">examples/karda/vault_s3_cancel.karda</div>
+        <pre><code class="language-karda">/ vault_s3_cancel — locked rewrite (lane 90 r2 item 4).
+/
+/ Teaching fragment, kept exactly: the custodian &quot;cust&quot; must have
+/ signed; nothing else is required. The retired legs (quoted verbatim
+/ from the array route):
+/   authorized: [&quot;cust&quot;]
+/   signed: authorized in tx`signatories
+/   flags: int&#x27; signed
+/   count: +/ flags
+/   enough: count &gt;= 1
+/   require[&quot;the custodian must sign&quot;] enough
+/ The locked form spells the same legs with shipped prims: the &quot;cust&quot;
+/ string list stays bytes (FAM-2: never a key). No datum read: the
+/ leg reads the transaction, and the Spending narrow keeps the retired
+/ envelope&#x27;s S-02 purpose gate (a non-Spending context rejects).
+imports:`PlutusV3;
+cancelLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: [&quot;cust&quot;];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  enough: count &gt;= 1;
+  require[&quot;the custodian must sign&quot;; enough];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[cancelLogic];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">examples/family/contracts/FC00-always-accept/karda/port.karda</div>
+        <pre><code class="language-karda">/ FC00 always accept — locked rewrite (lane 90 r2 item 4).
+/
+/ Policy: no condition of its own. The Spending narrow keeps the S-02
+/ purpose gate (a non-Spending ScriptInfo rejects); every Spending
+/ context is accepted unconditionally.
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require[&quot;always accept&quot;; 1b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Honesty</h2>
+    <p class="tagline">The public surface is the locked module form, parsed and checked through <code>Locked_lex</code>, <code>Locked_parse</code>, and <code>Locked_check</code>. Retired routes refuse located before any lowering; nothing retired produces an artifact.</p>
+    <p class="tagline">Retired-route refusal (FAM-1, lane 90 r19; exit 1, same on check/compile, default and -O1) for any non-locked source — narrowing, constr-case, script-argument, vector, or canonical. Exact compiler output for a retired canonical array source (lane 90 r20): <code>KARD-SURFACE-RETIRED … uses the retired canonical array route (bindings, projections, reductions, require guards).</code> Rewrite the policy on the locked surface, keeping the accept/reject verdicts; a payment key hash spells <code>0x</code> followed by 56 hex characters (FAM-2). The supported q/K subset — operators, arities, key/datum bounds — is published in <code>examples/karda/README.md</code>; a prefix <code>|</code> (reverse) is a named <code>KARD-E2801</code> refusal.</p>
+    <p><a class="button" href="matrix.html">Feature matrix →</a></p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>Karda · CABOL language family · residual product-hard bar 2026-08-07</p>
+  </div>
+</footer>
+</body>
+</html>

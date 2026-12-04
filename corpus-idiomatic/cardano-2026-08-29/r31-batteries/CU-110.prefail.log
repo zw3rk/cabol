@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-110.prefail.json
+unit: CU-110-opshin-example-pool-validator  corpus-row: CC-0110
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/pool_validator.py", "note": "pool spend Swap/Deposit/Withdraw (pool_validator.py); redeemer, mint, input/output/value traversals inexpressible; fail-closed 0b; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_109_11772
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-valid-swap  expect=accept
+  why: source accepts: Swap satisfying check_swap with the pool NFT preserved (pool_validator.py:119-128, 51-56); artifact rejects: fail-closed 0b
+  default=reject o1=reject MISMATCH
+row reject-broken-pool  expect=reject
+  why: source rejects: pool output missing the pool NFT (pool_validator.py:51-56 Missing own output); artifact rejects: 0b rejects every spend
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-valid-swap mismatch (default=reject o1=reject)

@@ -1,0 +1,16 @@
+e9e42bbaa1d2bb30bc31ed474c51f8b9e466fb0acafe1d5fc2c6a10c7b52e8bd  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.karda
+28c16b310b3cd6eb0828c203bd8717de71bdc35465f907dfdfcad11753bb3a80  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/SOURCE.md
+1645aaea172b1bb909fa5a8211e8707ce099103500f752b51c512d5543f71d0c  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/LIMITATIONS.md
+060e28a8798c4b811a210e4b7d2b17a0b073533d2098fce41cc23c75a377dbfb  examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/VERIFICATION.md
+d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-apexpool/opshin-smart-contract-examples/686fa1a8fa2b/vesting_oracle_fee/vesting/contract.py
+a8fb487696d93a09caa88f9362ec1c6718017f1a453987ced55dbeab0f23d5d1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-apexpool/opshin-smart-contract-examples/686fa1a8fa2b/vesting_oracle_fee/vesting/claim.py
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+8f67ceedc0f4d864810f7cbf548d923e65512a99f29f629712f2a53e172aa610  examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.karda
+e8431ef544bd432e408c4af9319244020e59ee78a275239b462022754e0509a7  examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.karda
+f0cf048d4ba19784970e5fa8aa18b1a0b719ce9a035f81641c645fd0356de4c4  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.karda
+74f5bdd03b736b4c44ead8dfbb31b6f101281dcb562286f06e62f04a8aeec4c7  examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.karda
+99ad1126f11ea59be8701df92438127ea4ab0377e501bc5580a2b8a25f15383d  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.karda

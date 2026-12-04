@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AdaBasic — CABOL Family</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/highlight.js" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="index.html">CABOL <span>λ</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="index.html">Languages</a>
+      <a href="matrix.html">Matrix</a>
+      <a href="adabasic.html" class="active">AdaBasic</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <section class="disclaimer-banner" role="note">
+    <strong>Locked surface: canonical CONTRACT.</strong> Product samples in <code>examples/adabasic/</code>; parameterized validators via the enrolled <code>adabasic contract compile --validator …</code> route. Older routes refuse with <code>ABAS-SURFACE-RETIRED</code>. No FE LSP.
+  </section>
+
+  <section class="page-hero">
+    <h1>AdaBasic <span class="badge proto">Prototype→product</span></h1>
+    <p class="tagline">Ada-inspired bounded teaching dialect: canonical <code>CONTRACT … END CONTRACT</code> sources, enrolled contract compile for parameterized validators, CIP-57 blueprint when pluc is on PATH.</p>
+    <nav class="lang-subnav">
+      <a href="pascard.html">PasCard</a>
+      <a href="adabasic.html" class="active">AdaBasic</a>
+      <a href="karda.html">Karda</a>
+      <a href="cardalog.html">CardaLog</a>
+    </nav>
+  </section>
+
+  <section class="section">
+    <h2>CLI</h2>
+    <div class="cli-box">
+      adabasic compile FILE.abas [-o OUT.uplc] [--source-map] [--blueprint]<br>
+      adabasic eval FILE.abas<br>
+      adabasic cost FILE.abas<br>
+      adabasic check FILE.abas<br>
+      adabasic parse FILE.abas<br>
+      adabasic explain FILE.abas<br>
+      adabasic format FILE.abas<br>
+      adabasic version
+    </div>
+    <p class="small" style="margin-top:0.75rem;color:var(--text-dim)">Suite ~158 OK · language_id=adabasic</p>
+  </section>
+
+  <section class="section">
+    <h2>Surface highlights</h2>
+    <ul class="fact-list">
+      <li>✅ canonical <code>CONTRACT … END CONTRACT</code> route (<code>Syntax_parser</code> + <code>Basic_check</code>)</li>
+      <li>✅ enrolled <code>adabasic contract compile --validator …</code> for parameterized validators (FC ports under <code>identity/</code>)</li>
+      <li>✅ six purposes (<code>SPENDING</code> | <code>MINTING</code> | <code>CERTIFYING</code> | <code>REWARDING</code> | <code>VOTING</code> | <code>PROPOSING</code>); FAM-2 key discipline</li>
+      <li>✅ older routes refuse located (<code>ABAS-SURFACE-RETIRED</code>): narrowing, <code>WITH</code> record, legs, bare <code>PROGRAM</code></li>
+      <li>🟡 blueprint non-stub when pluc present; stub when absent</li>
+      <li>⬜ FE LSP</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Example contracts</h2>
+    <div class="example-stack">
+      <div>
+        <div class="example-caption">examples/adabasic/identity/vesting_fc01.abas</div>
+        <pre><code class="language-adabasic">CONTRACT Fc01Vesting
+TARGET Cardano.PlutusV3
+TYPE Signers AS LIST OF PaymentKeyHash MAX 8
+VALIDATOR Claim SPENDING
+PARAMETER TxSigners AS Signers
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER TxValidityLower AS PosixTime
+PARAMETER Deadline AS PosixTime
+REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)
+REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">examples/adabasic/identity/multisig_fc03.abas</div>
+        <pre><code class="language-adabasic">CONTRACT MultisigThreshold
+TARGET Cardano.PlutusV3
+VALIDATOR Authorize SPENDING
+PARAMETER SignerA AS PaymentKeyHash
+PARAMETER SignerB AS PaymentKeyHash
+PARAMETER SignerC AS PaymentKeyHash
+REQUIRE (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerB)) OR (TRANSACTION_SIGNED_BY(SignerA) AND TRANSACTION_SIGNED_BY(SignerC)) OR (TRANSACTION_SIGNED_BY(SignerB) AND TRANSACTION_SIGNED_BY(SignerC))
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+      </div>
+
+      <div>
+        <div class="example-caption">examples/adabasic/identity/recovery_vault_fc05.abas</div>
+        <pre><code class="language-adabasic">CONTRACT RecoveryVault
+TARGET Cardano.PlutusV3
+VALIDATOR Claim SPENDING
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER Deadline AS PosixTime
+PARAMETER MinimumPaid AS Lovelace
+DIM Paid AS Lovelace
+FOR EACH Output IN TRANSACTION OUTPUTS
+  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
+    SUM Output.Lovelace INTO Paid
+  END IF
+NEXT Output
+REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
+REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)
+REQUIRE Paid &gt;= MinimumPaid
+ACCEPT
+END VALIDATOR
+VALIDATOR Cancel SPENDING
+PARAMETER Custodian AS PaymentKeyHash
+REQUIRE TRANSACTION_SIGNED_BY(Custodian)
+ACCEPT
+END VALIDATOR
+END CONTRACT</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Honesty</h2>
+    <p class="tagline">The forward surface is the canonical <code>CONTRACT</code> route plus the enrolled <code>adabasic contract compile</code> route; older routes refuse located before any lowering. Bodies own the semantics: filenames never claim a policy the validator does not enforce.</p>
+    <p><a class="button" href="matrix.html">Feature matrix →</a></p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>AdaBasic · CABOL language family · residual product-hard bar 2026-08-07</p>
+  </div>
+</footer>
+</body>
+</html>

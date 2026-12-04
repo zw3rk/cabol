@@ -1,0 +1,16 @@
+{
+ "unit": "CU-017-cardano-foundation-template-escrow-aiken",
+ "corpus_row": "CC-0017",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "escrow/onchain/aiken/validators/escrow.ak",
+  "note": "spend RecipientDeposit/CancelTrade/CompleteTrade; continuation/datum/bundle checks dropped (escrow.ak:50-162)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'DepositContinuesSingleScriptOutputWithActiveEscrow'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (minimum-only arms accept uncrossed/continuing trades); located refusal, no artifact ships"
+}

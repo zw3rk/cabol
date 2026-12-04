@@ -1,0 +1,350 @@
+/ unit-id: CU-165-plinth-plutarch-comparison-sundaeswap-nf
+/ corpus-row: CC-0165
+/ source-repo: https://github.com/seungheonoh/plinth-plutarch-comparison
+/ source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+/ source-path: src/Settings/Contracts/Settings.hs
+/ source-sha256: b99020a6d45abd1c1330602d1822e06848607a8218dcfe4cc59db288d26a2e34
+/ license: BSD-3-Clause
+/ purpose: spending/minting (dual-purpose script: the spending endpoint guards the settings-state admin updates, the minting endpoint one-shot bootstraps the settings NFT; only the spending endpoint has a locked combinator -- the mint endpoint records the gap and registers no entry)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0165-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the admin-multisig, unchanged-field, value, no-mint and redeemer legs (Settings.hs:294-323) is inexpressible on the locked
+/ surface (output/ledger traversal and redeemer dispatch), so the pre-gap form fails closed on every source-shaped input --
+/ it REJECTS the source-accept-shaped accept-settings-admin row the source ACCEPTS (source SettingsAdminUpdate accepts an admin-multisig-signed spend that continues the settings UTxO with value unchanged outside lovelace and no mint ()
+/ (value-proven: r34 battery CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail, CLAIM-NOT-VERIFIED, default and -O1,
+/ pinned pluc). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail (gap proof vs the pre-gap form) and CU-165-plinth-plutarch-comparison-sundaeswap-nf.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ Plinth-Plutarch comparison -- the protocol settings contract (the
+/ corpus row's SundaeSwap subject: a scooping-protocol parameter
+/ state sealed by a one-shot settings NFT; the Plutarch side of the
+/ pair), translated onto the locked Karda surface (locked FC01
+/ fixture layer: slash comments and q-shaped bindings). One
+/ parameter, the boot-UTxO reference, parameterizes the whole
+/ script. mkSettingsValidator (:408-422) dispatches on the script
+/ info: PSpendingScript with a required-Just datum runs the settings
+/ spending validator (:412-418); PMintingScript with the own policy
+/ id runs the settings mint validator (:419-421); any other shape
+/ errors (:422).
+/
+/ Spending endpoint (psettingsValidator :294-323): the spent
+/ settings UTxO must be continued -- an output at the same address
+/ (:298-305, :312), the value unchanged outside lovelace
+/ (:160-171, :306-308), nothing minted (:181-184, :309-310) -- and
+/ the redeemer names the admin path (SettingsRedeemer,
+/ SettingsState.hs:75-84): SettingsAdminUpdate (:319-320) requires
+/ the settings-admin multisig (:218) while the staking keys,
+/ treasury address and treasury allowance are carried forward
+/ unchanged (:219-221, :222-225); TreasuryAdminUpdate (:321-322)
+/ requires the treasury-admin multisig (:269) while the other nine
+/ fields are carried forward unchanged (:270-278, :279-288).
+/
+/ Mint endpoint (psettingsMintValidator :382-402): the one-shot
+/ bootstrap that creates the settings state -- mint exactly one
+/ "settings" token under the own policy id at quantity 1
+/ (:329-358, :387), consume the boot UTxO (:389-396), and pay an
+/ output to the settings script itself carrying an inline datum
+/ (:360-380, :397-398): spending the boot reference makes the mint
+/ unrepeatable, and the output seeds the spending endpoint's datum.
+/
+/ Purpose mapping: the frozen locked extension list is exactly
+/ module, imports:, namespace resolution, constrType, cast,
+/ spendingValidator, exportValidator (PHASE8 authority lines
+/ 1266-1270; KRD-15(2)) -- no minting combinator exists, and
+/ registering a spendingValidator for the mint endpoint would swap
+/ that endpoint's purpose while fabricating a required-Just spent
+/ datum it does not have (the CU-161 wording). The artifact
+/ therefore takes the two accepted dispositions together: the
+/ spending endpoint takes the spendingValidator entry, purpose
+/ stated at the call site (the CU-164 posture); the mint endpoint
+/ records the gap and registers no entry, its decision cores stated
+/ as kernels only (the CU-201/CU-084/CU-161 disposition). The
+/ ScriptInfo dispatch (:411-421), the PDJust/PDNothing required-Just
+/ decode (:413-418), the punsafeCoerce data casts (:415-416, :128,
+/ :157, :168, :372) and pcheck's Boolean-to-Unit conversion (:30-31;
+/ LD-K3) are boundary and host machinery the combinator and adapter
+/ own.
+/
+/ Inexpressible legs of the spending endpoint, recorded not
+/ silenced: every acceptance leg needs ledger access beyond the
+/ documented checked views (only the signatories and the effective
+/ validity lower bound are documented; KRD-06, KRD-15(5)-(6)) --
+/ the own input (:135-150), the head output (:174-179, :304), the
+/ addresses (:299-300, :305), the lovelace-stripped value equality
+/ (:160-171, :308), the zero-mint test (:181-184, :309-310) and the
+/ output datum (:152-158, :307); the redeemer dispatch (:316-323)
+/ is in-policy constructor dispatch over a value the surface cannot
+/ reach (KRD-15(4)); and both admin paths evaluate the datum's
+/ MultisigScript tree (pmultisigSatisfied :80-129) -- pfix
+/ recursion with constructor dispatch over the Signature, AllOf,
+/ AnyOf, AtLeast, Before, After and ScriptWit leaves (tags 0-6,
+/ SettingsState.hs:37-46) -- plus the withdrawals view (:127-129)
+/ and the validity upper bound (:107-116), neither sanctioned
+/ (KRD-15(6)).
+/
+/ Posture (KRD-17(b)): fail closed. Unlike the CU-164 sibling there
+/ is no directly expressible leg to state as a require: even the
+/ signature cores' key hashes sit inside the datum's multisig tree,
+/ unreachable without constructor dispatch, and a signature-only
+/ stand-in would admit settings rewrites and treasury movements
+/ with neither the multisig's approval nor the unchanged-field
+/ guarantees -- exactly the transitions the source exists to
+/ prevent. The exported policy below therefore rejects every spend.
+/ Net acceptance relation against the source, spending endpoint:
+/ strictly stronger -- this artifact accepts nothing, and rejects
+/ everything the source accepts as well as everything it rejects.
+/
+/ SettingsDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) declares
+/ SettingsDatum as constrType tag 0 with the twelve source fields in
+/ order (the source datum type at SettingsState.hs:52-65 and
+/ :181-194, sha256
+/ cfe2642dd2a7a85a782445c531ad16cbc35b4109b4cb63fac0e07f0d8592a3ca,
+/ same pinned commit): settingsAdmin, metadataAdmin, treasuryAdmin,
+/ treasuryAddress, treasuryAllowance, authorizedScoopers,
+/ authorizedStakingKeys, baseFee, simpleFee, strategyFee,
+/ poolCreationFee, extensions. settingsAdmin and treasuryAdmin
+/ carry the MultisigScript constructor tree (seven constructors,
+/ tags 0-6); metadataAdmin and treasuryAddress are addresses;
+/ treasuryAllowance is an integer pair; authorizedScoopers an
+/ optional pubkey-hash list; authorizedStakingKeys a credential
+/ list; the four fees integers; extensions raw Data. The fixture
+/ module form attests only the PubKeyHash and POSIXTime field
+/ types, so the remaining concrete field spellings are the product
+/ datum library's implementation contract (the CU-164 note; the
+/ CU-207 amount-field and CU-144 bare-integer precedents); the gap
+/ is recorded. The redeemer (SettingsAdminUpdate tag 0,
+/ TreasuryAdminUpdate tag 1, SettingsState.hs:75-84) has no carrier:
+/ no redeemer reaches a locked policy (KRD-15(4); the CU-164
+/ precedent).
+/
+/ Validator parameter (KRD-19(3)): the boot-UTxO reference
+/ (:408-409) is consumed only by the mint endpoint. Relocating it
+/ into the datum module's constrType record would change the policy
+/ -- the settings datum is created by the very bootstrap
+/ transaction the mint endpoint gates, so a datum-carried boot
+/ reference is circular -- and the surface has no identity-literal
+/ spelling to inline it (KRD-12; KRD-15(1), a 32-byte tx id plus an
+/ index), nor does the locked combinator take a parameter.
+/ bootUtxo therefore remains a named contract parameter only,
+/ consumed by the bootRefSpent kernel below; the gap is recorded.
+/
+/ Time mapping: the source states no validity-interval helper of
+/ its own -- the only time constructs are the multisig tree's
+/ Before and After leaves (SettingsState.hs:32-33;
+/ Settings.hs:107-126), datum-carried fences evaluated inside the
+/ tree walk -- so the KRD-16 helper pins do not arise; the two
+/ comparisons are carried by the beforeHolds and afterHolds kernels
+/ below.
+/
+/ Variant record: the repo's Plinth twin
+/ src/Settings/Contracts/SettingsPlinth.hs (same commit, sha256
+/ 51ddf81480f717450ee4be763dcaed0609920f468c56461afdf8ecac148400ea,
+/ plinthSettingsScript :339-341) is the unselected side of the
+/ comparison -- the same two validators in typed Plinth form. It
+/ pins the semantics this record cites: the multisig tree walk
+/ (multisigSatisfied :76-99, with the Before/After inclusivity arms
+/ at :92 and :96), the two admin-update field holds
+/ (checkSettingsAdminUpdate :131-159, checkTreasuryAdminUpdate
+/ :165-216), the continuation checks (settingsValidator :222-252),
+/ the exactly-one mint walk (mintsExactlyOneToken :258-288) and the
+/ boot-UTxO / settings-output conjuncts (settingsMintValidator
+/ :302-314). Only the row-pinned Plutarch source is translated.
+/
+/ Arrangement disclosure for review: no accepted karda artifact to
+/ date combines kernel records with an exported entry; this
+/ composition follows the CU-161 kernel convention and the CU-164
+/ export posture because the source itself pairs a spending
+/ endpoint (exportable) with a minting endpoint (not statable on
+/ this surface). The kernels are sanctioned q bindings (KRD-15
+/ preamble); the datum import, the policy lambda, the combinator
+/ and the export keep the fixture's four-part order (KRD-03), with
+/ the export the file's last form (KRD-01).
+
+imports:`PlutusV3`SettingsDatumV1;
+
+/ What the surface does express: the decision cores of both
+/ endpoints, rendered as pure Boolean kernels over relocated
+/ operands (the CU-161 wave convention; the CU-083 device -- every
+/ operand arrives in an already-comparable spelling by parameter,
+/ because this surface constructs none of them from wire data).
+/ The kernels are contract records, not the exported policy: the
+/ settingsLogic below is self-contained and touches only its
+/ checked tx and datum.
+
+/ keySigns: pmultisigSatisfied's Signature arm (:91-92; plistElem
+/ :37-42): a leaf key hash is among the transaction's signatories
+/ -- the head-then-tail walk flattens to membership over the
+/ complete checked signatory list (KRD-10). The key arrives by
+/ parameter because it sits inside the datum's MultisigScript tree,
+/ unreachable without constructor dispatch. 1b: the key signed;
+/ 0b: it did not.
+keySigns:{[key;signatories]
+  signed:key in signatories;
+  signed };
+
+/ allHold: the AllOf arm (:93-96; plistAll :44-50): every
+/ sub-policy holds -- a universal over the already-resolved
+/ sub-satisfaction flags (&/, the CU-162 minValueHolds shape). The
+/ source's empty-list base is True (:49); the behavior of &/ on an
+/ empty vector is unattested on this surface, so the empty case is
+/ recorded, not claimed.
+allHold:{[subSatisfied]
+  hold:&/subSatisfied;
+  hold };
+
+/ anyHold: the AnyOf arm (:97-100; plistAny :52-58): at least one
+/ sub-policy holds, counted with the threshold reduction idiom (the
+/ CU-084 validateMintMinimal shape; KRD-08). An empty vector counts
+/ 0 and rejects, matching the source's empty base False (:57).
+anyHold:{[subSatisfied]
+  count:+/subSatisfied;
+  found:count>=1;
+  found };
+
+/ countSatisfies: the AtLeast arm (:101-106; plistCount :60-68):
+/ the required count is at most the number of satisfied
+/ sub-policies, in the source's own operand order required <=
+/ count. The tree walk producing the flags is the recorded
+/ recursion gap above.
+countSatisfies:{[required;flags]
+  count:+/flags;
+  enough:required<=count;
+  enough };
+
+/ beforeHolds: the Before arm (:107-116): the validity interval's
+/ finite upper bound does not pass the datum's time fence. The
+/ inclusive arm is spelled below (hi <= time, :114); the exclusive
+/ arm (:115) is the same decision under <; a non-finite bound is
+/ False in the source (:116) and cannot arise here because the
+/ bound arrives resolved by parameter. No sanctioned TxInfo view
+/ exposes the validity upper bound (KRD-15(6); only the effective
+/ finite lower bound is documented), and the source reads the raw
+/ finite bound ignoring closure -- the raw-bound deviation the
+/ CU-164 time mapping records for the locked view.
+beforeHolds:{[finiteUpper;timeLimit]
+  before:finiteUpper<=timeLimit;
+  before };
+
+/ afterHolds: the After arm (:117-126): the datum's time fence does
+/ not pass the validity interval's finite lower bound. The
+/ inclusive arm is spelled below (time <= lo, :124); the exclusive
+/ arm (:125) is the same decision under <. Same raw-bound caveat:
+/ the documented tx[`validity;`from] view normalizes an open bound
+/ to t + 1 ms, a reading the source's raw destructure does not
+/ perform (the CU-164 deviation note).
+afterHolds:{[timeLimit;finiteLower]
+  after:timeLimit<=finiteLower;
+  after };
+
+/ credInWithdrawals: the ScriptWit arm (:127-129; ppairsHasKey
+/ :70-78): the leaf's script hash -- rebuilt into a script
+/ credential by boundary machinery (:128) -- appears among the
+/ transaction's withdrawal credentials. The withdrawals list is a
+/ recorded gap (KRD-15(6)), so the credential and the resolved
+/ withdrawal-credential vector arrive by parameter (the CU-161
+/ kernel of the same name, shape and justification). 1b: the
+/ script was invoked by a withdrawal; 0b: it was not.
+credInWithdrawals:{[scriptCred;withdrawalCreds]
+  present:scriptCred in withdrawalCreds;
+  present };
+
+/ fieldUnchanged: the unchanged-leg equality shared by both admin
+/ paths. Each leg compares the output datum's field to the input
+/ datum's field, output on the left as in the source: the settings
+/ path holds the staking keys, treasury address and treasury
+/ allowance (:219-221) under the settings-admin multisig (:218,
+/ :222-225); the treasury path holds the settings admin, metadata
+/ admin, treasury admin, authorized scoopers, base fee, simple
+/ fee, strategy fee, pool creation fee and extensions (:270-278)
+/ under the treasury-admin multisig (:269, :279-288). The output
+/ datum itself is a recorded gap (pgetOutputDatum :152-158;
+/ KRD-15(5)), so both operands arrive by parameter. 1b: the field
+/ is carried forward; 0b: it moved.
+fieldUnchanged:{[outField;inField]
+  unchanged:outField=inField;
+  unchanged };
+
+/ entryIsSettingsToken: pmintsExactlyOneToken's per-entry decision
+/ (:329-358): the minted entry is the expected policy id and the
+/ expected token name at quantity exactly 1 (:345-348), conjoined
+/ with the attested scalar & (the CU-161 intervalBrackets shape).
+/ The structural exactly-one walk around it -- a single currency
+/ entry (:333-336) carrying a single token entry (:341-344), any
+/ extra entry False (:335, :344) and an empty mint False (:352,
+/ :357-358) -- is list walking and length counting with no
+/ sanctioned intrinsic (the CU-162 INTEGERS note via CU-161), so
+/ the resolved single entry arrives by parameter. The expected
+/ token name is the source's TokenName "settings" literal (:387);
+/ byte-array literals have no frozen locked spelling (KRD-12; the
+/ CU-201 record), so it too arrives by parameter. 1b: the entry is
+/ the settings token at quantity 1; 0b: it is not.
+entryIsSettingsToken:{[entryCs;entryTn;entryQty;expectedCs;expectedTn]
+  csMatches:entryCs=expectedCs;
+  tnMatches:entryTn=expectedTn;
+  qtyIsOne:entryQty=1;
+  csTn:csMatches&tnMatches;
+  isSettings:csTn&qtyIsOne;
+  isSettings };
+
+/ bootRefSpent: the mint validator's spendsBootUtxo conjunct
+/ (:389-396; plistAnyInput :186-192): at least one transaction
+/ input's out reference equals the boot-UTxO parameter -- the
+/ any-input walk flattens to membership over the resolved input
+/ references (the CU-161 flattening device). The inputs view is a
+/ recorded gap (KRD-15(6)) and TxOutRef literals -- a 32-byte tx id
+/ plus an index -- have no frozen spelling (KRD-15(1)), so both
+/ operands arrive by parameter. 1b: the boot UTxO is consumed;
+/ 0b: it is not.
+bootRefSpent:{[inputRefs;bootRef]
+  spent:bootRef in inputRefs;
+  spent };
+
+/ outputIsSettings: pfindSettingsOutput's decision (:360-380): an
+/ output whose script credential equals the minting policy's own id
+/ (:367-369) carrying an inline output datum (:370-375). The
+/ outputs walk is a recorded gap (KRD-15(5)-(6)) and the
+/ POutputDatum-presence leg is constructor inspection (KRD-15(4)),
+/ so the resolved script credential arrives by parameter and the
+/ kernel records the credential-equality core; the punsafeCoerce of
+/ the datum payload (:372) is unchecked boundary machinery this
+/ surface never states. 1b: the output pays to the settings
+/ script; 0b: it does not.
+outputIsSettings:{[outScriptCred;ownPolicyId]
+  isSettings:outScriptCred=ownPolicyId;
+  isSettings };
+
+/ Pure business logic receives checked TxInfo and SettingsDatum
+/ values. Every acceptance leg of the spending endpoint is beyond
+/ this surface (the mapping comments above), so -- unlike the
+/ CU-164 sibling -- there is no directly expressible leg to state
+/ as a require: the signature cores' key hashes sit inside the
+/ datum's MultisigScript tree, and the unchanged-field, value,
+/ no-mint and redeemer legs have no sanctioned views. The policy
+/ fails closed (KRD-17(b)): 0b rejects every spend of the settings
+/ UTxO.
+settingsLogic:{[tx;datum]
+  require["settings-admin multisig plus unchanged-field continuation (recorded gap: no output/ledger traversal, no redeemer dispatch)"; SettingsAdminUpdateHolds[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type -- the source's PSpendingScript narrowing and
+/ PDJust/PDNothing branch (:412-418) are boundary machinery the
+/ combinator owns. The mint endpoint of the dual-purpose script
+/ registers no entry (the purpose-mapping comment above); this
+/ spending entry is the one locked statement the artifact makes.
+compiledValidator:PlutusV3.spendingValidator[
+  SettingsDatumV1.SettingsDatum;
+  settingsLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

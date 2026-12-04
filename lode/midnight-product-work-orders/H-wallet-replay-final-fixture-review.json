@@ -1,0 +1,22 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Fresh independent approvedfinalfixture and63gate qualification beforeglueintegration",
+  "agent": "/root/review_final_replay_fixture",
+  "provider": "gpt-6-astra",
+  "reasoning": "xhigh",
+  "freshContext": true,
+  "base": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-final-fixture-review-20261004",
+  "branch": "midnight/wallet-replay-final-fixture-review-20261004",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-FINAL-FIXTURE-1.json"
+  ],
+  "rules": [
+    "Verifyexactapproved1field,all63green,assertions/allother43files/sourcehash/prior6validatorAST preserved. Prior6c source independentACCEPT remainsboundunchanged.",
+    "One controllergranted serial purefull63 gate underfresh below40/60+10/-j1: independentlyPASS7.909seconds/exit0/0errorsskip; no furthergateparallelwithroot.",
+    "Noactualmeasurement/SDK/wallet/privateprofiles/seed/captures; reportprecisescope andverdict. NoeditsoutsideNEWreport/no push."
+  ],
+  "trace": "Exactsource/model/ACL/scheduling atdispatch; durable record during staticreviewafter gate terminal. No implementationdispatch."
+}

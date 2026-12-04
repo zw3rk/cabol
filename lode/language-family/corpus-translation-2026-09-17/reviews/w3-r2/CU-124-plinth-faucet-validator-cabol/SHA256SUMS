@@ -1,0 +1,12 @@
+# SHA256SUMS — CU-124-plinth-faucet-validator x cabol, W3 r2 FINAL review (GLM-5.3)
+08145706580ce6676dcd0b7667edc0ffb169fe45e585f417a11732f30d746466  CU-124-plinth-faucet-validator.cabol
+07ab1e30d0803737b4e0e36e620d88a0455451377b99cfc977fcdb517be4d45f  SOURCE.md
+059070574eca088d0bada3fea481ccab93ccd9b7acb217c173fb568734f527c5  LIMITATIONS.md
+a2aa23e8199795fb147916c3727285eaeabfff44009774529be3659b7a01f3de  VERIFICATION.md
+1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229  FaucetValidator.hs (corpus source of record, read-only)
+# Artifact + companions hashed in examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/;
+# corpus source at /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/cardano-plinth-examples/3ee4607dc51b/src/FaucetValidator.hs
+# (on-disk pin dir is the 12-char prefix of commit 3ee4607dc51bd63524238d81b42c38cb1d513dbe).
+# Artifact sha256 matches the ask and is unchanged from round 1; LIMITATIONS.md and VERIFICATION.md
+# differ from round 1's hashes (the two applied corrections + re-gate note) — expected.
+# Round-1 comparison hashes: LIMITATIONS.md 5a4298c9…, VERIFICATION.md 6e16fc70… (r1 SHA256SUMS).

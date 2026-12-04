@@ -1,0 +1,282 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CDP-VAULT.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-22".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 2 — Collateralised Debt Position vault.
+      *
+      * Per-user vault UTxO holding ADA collateral; user mints
+      * synthetic stablecoin (iUSD, denominated in micro-USD)
+      * against it. The oracle (Phase 1 feed) provides ADA→USD
+      * conversion via reference input. A minimum collateralisation
+      * ratio (default 150%) is enforced on every state change
+      * that could *worsen* it (WITHDRAW or MINT).
+      *
+      * Six redeemer paths:
+      *   0 — DEPOSIT amount  : add ADA collateral, owner-signed.
+      *   1 — WITHDRAW amount : remove collateral, owner-signed;
+      *                         post-state ratio ≥ MIN-RATIO.
+      *   2 — MINT amount     : increase debt, owner-signed;
+      *                         post-state ratio ≥ MIN-RATIO.
+      *   3 — BURN amount     : decrease debt; anyone-callable
+      *                         (only helpful to the vault).
+      *   4 — LIQUIDATE       : pre-state ratio < LIQ-RATIO; vault
+      *                         closes with no continuation, the
+      *                         liquidator collects via tx outputs.
+      *   5 — CLOSE           : owner-signed close, no continuation.
+      *
+      * The vault validator does NOT (yet) check that output 0's
+      * lovelace value matches the new datum's COLLATERAL field —
+      * v1 trusts the datum. v2 will add value-of-output-asset
+      * enforcement for lovelace; this is a known anti-pattern.
+      *
+      * Math: ratio is computed as
+      *   collateral × price × 10000  ≥  MIN-RATIO-BPS × debt × 10^6
+      * (rearranged from collateral·price ≥ MIN_RATIO · debt with
+      *  price in micro-USD-per-ADA and ratio in BPS).
+      * Both sides fit in S9(36).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    This contract's own hash — used to assert the
+      *    continuation UTxO stays at the vault script.
+           SELECT VAULT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead".
+      *    iUSD synthetic-asset minting policy hash. Used as the
+      *    currency-symbol key when verifying the actual mint
+      *    amount in tx_info.mint against each action's expected
+      *    debt delta (Phase 2 v4 coordination).
+           SELECT IUSD-POLICY ASSIGN TO
+               SCRIPT-HASH
+               "feedfacefeedfacefeedfacefeedfacefeedfacefeedfacefeedface".
+       REFERENCE-INPUT-CONTROL.
+      *    Oracle feed UTxO — Phase 1 oracle_feed contract.
+           SELECT PRICE-FEED ASSIGN TO REFERENCE-INPUT
+               AT SCRIPT-HASH
+               "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+           05 WS-MIN-RATIO-BPS  PIC S9(18) USAGE COMP-5 VALUE 15000.
+           05 WS-LIQ-RATIO-BPS  PIC S9(18) USAGE COMP-5 VALUE 13000.
+           05 WS-BPS-DENOM      PIC S9(18) USAGE COMP-5 VALUE 10000.
+           05 WS-USD-MICRO      PIC S9(18) USAGE COMP-5 VALUE 1000000.
+       01 WS-CUR.
+           05 WS-CUR-COLL       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-CUR-DEBT       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-CUR-PRICE      PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-NEW.
+           05 WS-NEW-COLL       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-NEW-DEBT       PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-AMOUNT         PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-RATIO.
+           05 WS-LHS            PIC S9(36) USAGE COMP-5 VALUE 0.
+           05 WS-RHS            PIC S9(36) USAGE COMP-5 VALUE 0.
+       01 WS-IUSD.
+           05 WS-IUSD-NAME      PIC X(4) VALUE "iUSD".
+           05 WS-IUSD-MINT      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VAULT-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 VAULT-REDEEMER.
+           10 ACTION-TAG        PIC 9(1).
+              88 ACTION-DEPOSIT     VALUE 0.
+              88 ACTION-WITHDRAW    VALUE 1.
+              88 ACTION-MINT        VALUE 2.
+              88 ACTION-BURN        VALUE 3.
+              88 ACTION-LIQUIDATE   VALUE 4.
+              88 ACTION-CLOSE       VALUE 5.
+           10 ACTION-AMOUNT     PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+       10 VAULT-DATUM.
+           15 OWNER-PKH         PIC X(28).
+           15 COLLATERAL        PIC S9(18) USAGE COMP-5.
+           15 DEBT              PIC S9(18) USAGE COMP-5.
+           15 OPENED-AT         PIC S9(18) USAGE COMP-5.
+      *
+       01 PRICE-FEED.
+           05 ROUND-ID          PIC S9(18) USAGE COMP-5.
+           05 PRICE             PIC S9(18) USAGE COMP-5.
+           05 PUBLISHED-AT      PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       DISPATCH-ACTION.
+      *    Cache LINKAGE reads as native integers up front so the
+      *    handler paragraphs operate on WS scalars (the auto-unwrap
+      *    fires in MOVE based on each source's PIC clause).
+           MOVE COLLATERAL    TO WS-CUR-COLL.
+           MOVE DEBT          TO WS-CUR-DEBT.
+           MOVE PRICE         TO WS-CUR-PRICE.
+           MOVE ACTION-AMOUNT TO WS-AMOUNT.
+      *
+           EVALUATE TRUE
+              WHEN ACTION-DEPOSIT    PERFORM HANDLE-DEPOSIT
+              WHEN ACTION-WITHDRAW   PERFORM HANDLE-WITHDRAW
+              WHEN ACTION-MINT       PERFORM HANDLE-MINT
+              WHEN ACTION-BURN       PERFORM HANDLE-BURN
+              WHEN ACTION-LIQUIDATE  PERFORM HANDLE-LIQUIDATE
+              WHEN ACTION-CLOSE      PERFORM HANDLE-CLOSE
+              WHEN OTHER REJECT BECAUSE "unknown CDP action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      * --- DEPOSIT ---------------------------------------------------
+       HANDLE-DEPOSIT.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "deposit amount must be positive"
+           END-IF.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT IS NOT EQUAL TO 0
+              REJECT BECAUSE "DEPOSIT must not mint or burn iUSD"
+           END-IF.
+           COMPUTE WS-NEW-COLL = WS-CUR-COLL + WS-AMOUNT.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING COLLATERAL BY WS-NEW-COLL
+                        DEBT BY WS-CUR-DEBT.
+      *
+      * --- WITHDRAW --------------------------------------------------
+       HANDLE-WITHDRAW.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "withdraw amount must be positive"
+           END-IF.
+           IF WS-AMOUNT IS GREATER THAN WS-CUR-COLL
+              REJECT BECAUSE "withdraw exceeds collateral"
+           END-IF.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT IS NOT EQUAL TO 0
+              REJECT BECAUSE "WITHDRAW must not mint or burn iUSD"
+           END-IF.
+           COMPUTE WS-NEW-COLL = WS-CUR-COLL - WS-AMOUNT.
+      *    Post-state ratio: new-coll × price × 10000 ≥ MIN × debt × 10^6
+           COMPUTE WS-LHS = WS-NEW-COLL * WS-CUR-PRICE * WS-BPS-DENOM.
+           COMPUTE WS-RHS =
+              WS-MIN-RATIO-BPS * WS-CUR-DEBT * WS-USD-MICRO.
+           IF WS-LHS IS LESS THAN WS-RHS
+              REJECT BECAUSE "withdraw breaks minimum ratio"
+           END-IF.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING COLLATERAL BY WS-NEW-COLL
+                        DEBT BY WS-CUR-DEBT.
+      *
+      * --- MINT ------------------------------------------------------
+       HANDLE-MINT.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "mint amount must be positive"
+           END-IF.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT IS NOT EQUAL TO WS-AMOUNT
+              REJECT BECAUSE
+                 "MINT iUSD mint amount must equal action amount"
+           END-IF.
+           COMPUTE WS-NEW-DEBT = WS-CUR-DEBT + WS-AMOUNT.
+      *    Post-state ratio: coll × price × 10000 ≥ MIN × new-debt × 10^6
+           COMPUTE WS-LHS = WS-CUR-COLL * WS-CUR-PRICE * WS-BPS-DENOM.
+           COMPUTE WS-RHS =
+              WS-MIN-RATIO-BPS * WS-NEW-DEBT * WS-USD-MICRO.
+           IF WS-LHS IS LESS THAN WS-RHS
+              REJECT BECAUSE "mint breaks minimum ratio"
+           END-IF.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING COLLATERAL BY WS-CUR-COLL
+                        DEBT BY WS-NEW-DEBT.
+      *
+      * --- BURN ------------------------------------------------------
+      * Anyone may decrement the vault's debt. In a real CDP this
+      * must be paired with the iUSD policy burning the corresponding
+      * synthetic tokens — that coordination lands with task #125
+      * (iUSD policy). With virtual debt the action is safe in the
+      * "only reduces debt" sense but allows decoupled bookkeeping.
+       HANDLE-BURN.
+           IF WS-AMOUNT IS NOT GREATER THAN 0
+              REJECT BECAUSE "burn amount must be positive"
+           END-IF.
+           IF WS-AMOUNT IS GREATER THAN WS-CUR-DEBT
+              REJECT BECAUSE "burn exceeds outstanding debt"
+           END-IF.
+      *    Expected iUSD mint = -WS-AMOUNT (a burn appears as a
+      *    negative entry in tx_info.mint). The constraint
+      *    WS-IUSD-MINT + WS-AMOUNT = 0 sidesteps unary-minus.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT + WS-AMOUNT IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "BURN iUSD burn amount must equal action amount"
+           END-IF.
+           COMPUTE WS-NEW-DEBT = WS-CUR-DEBT - WS-AMOUNT.
+           ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING COLLATERAL BY WS-CUR-COLL
+                        DEBT BY WS-NEW-DEBT.
+      *
+      * --- LIQUIDATE -------------------------------------------------
+      * Anyone may liquidate IF the vault is under-collateralised at
+      * the current oracle price: ratio < LIQ-RATIO-BPS (130%). The
+      * vault UTxO is consumed without a continuation; the liquidator
+      * receives the collateral via tx outputs they construct off-
+      * chain. In a real CDP the validator would assert the
+      * liquidator pays at least debt × price-feed (and the iUSD
+      * policy would burn the corresponding tokens) — deferred to
+      * task #125.
+       HANDLE-LIQUIDATE.
+           COMPUTE WS-LHS =
+              WS-CUR-COLL * WS-CUR-PRICE * WS-BPS-DENOM.
+           COMPUTE WS-RHS =
+              WS-LIQ-RATIO-BPS * WS-CUR-DEBT * WS-USD-MICRO.
+           IF WS-LHS IS NOT LESS THAN WS-RHS
+              REJECT BECAUSE "vault not under-collateralised"
+           END-IF.
+      *    Liquidator burns ALL outstanding debt: mint = -WS-CUR-DEBT.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT + WS-CUR-DEBT IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "LIQUIDATE must burn all outstanding iUSD debt"
+           END-IF.
+      *
+      * --- CLOSE -----------------------------------------------------
+      * Owner-signed close: vault disappears with no continuation.
+      * Owner reclaims the collateral via the tx outputs they
+      * construct. A safe close in a real CDP would also require
+      * WS-CUR-DEBT = 0 (no outstanding debt) — without iUSD
+      * coordination we can't enforce the debt-was-actually-burned
+      * invariant, so v1 trusts the owner.
+       HANDLE-CLOSE.
+           VALIDATE SIGNATURE OF OWNER-PKH.
+      *    Close burns ALL remaining debt: mint = -WS-CUR-DEBT.
+      *    For a debt-free close (WS-CUR-DEBT = 0), expected mint
+      *    is 0 — the constraint still holds and no iUSD activity
+      *    is required.
+           CALL "value-of-mint-asset"
+              USING IUSD-POLICY WS-IUSD-NAME
+              RETURNING WS-IUSD-MINT.
+           IF WS-IUSD-MINT + WS-CUR-DEBT IS NOT EQUAL TO 0
+              REJECT BECAUSE
+                 "CLOSE must burn all remaining iUSD debt"
+           END-IF.
+
+       END CONTRACT CDP-VAULT.

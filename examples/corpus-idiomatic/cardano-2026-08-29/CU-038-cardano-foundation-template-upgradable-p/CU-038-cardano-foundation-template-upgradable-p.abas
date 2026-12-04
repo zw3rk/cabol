@@ -1,0 +1,112 @@
+' unit-id: CU-038-cardano-foundation-template-upgradable-p
+' corpus-row: CC-0038
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala
+' source-sha256: 6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-23
+' lane: w1-cu-038-adabasic
+' reviewer: queued
+
+' Upgradeable proxy pattern (Cardano Foundation Scalus template,
+' validator ProxyValidator, UpgradeableProxyValidator.scala:41-105).
+' The spent UTxO's datum carries the active logic script hash and an
+' owner (ProxyDatum, :26); the redeemer is Call or
+' Upgrade(newLogicHash) (ProxyRedeemer, :28-31). Every spend must
+' decode the datum (:49), carry exactly one proxy input by credential
+' (:51,56-59), find a continuation output at the proxy address
+' (:61-65) holding an inline ProxyDatum (:67-69), and preserve the
+' input value exactly (:71-74). Call then requires a withdrawal from
+' the logic script credential (:77-80) and an unchanged continuation
+' datum (:83-84); Upgrade requires the owner's signature (:88) and a
+' continuation datum carrying the new logic hash under the same
+' owner (:91-92).
+'
+' The validator takes no parameters beyond the datum, so no
+' ABA-24(3) parameter relocation applies.
+'
+' Posture (ABA-22): both arms fail closed. The locked surface
+' exposes no transaction input, output, withdrawal, address, value,
+' or output-datum access (the sanctioned context members are
+' Ctx.Signers and Ctx.ValidityStart, ABA-08), so the
+' single-proxy-input guard, the continuation output, the
+' inline-datum requirement, value preservation, and the
+' logic-invocation withdrawal are all unsanctioned (ABA-20 gaps);
+' and no redeemer payload binding exists beyond bare SELECT CASE,
+' so Upgrade's newLogicHash (:31) cannot be read back either (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, field reads do not).
+'
+' Call: its authorization root is the withdrawal ceremony itself --
+' forced script composition -- not a signature, so no conjunct of
+' the arm is expressible; accepting a call would spend the proxy
+' without the live logic's approval, so the leg fails closed.
+'
+' Upgrade: the owner signature alone IS expressible (Scalus
+' isSignedBy is signatories.contains; pinned library copy scalus3/
+' scalus ea3f939b, v3 Contexts.scala:1093-1094, so
+' REQUIRE Owner IN Ctx.Signers would be exact), but the source
+' forbids even the owner from moving value without an equal-valued
+' continuation (ValueMustBePreserved, :71-74) or changing the owner
+' (OwnerChanged, :92); accepting on the signature alone would let
+' the owner sweep the proxy with no continuation, so the arm fails
+' closed (ABA-22 rung b) rather than authorize an unverified state
+' transition. The signature conjunct is not kept as a dead REQUIRE
+' ahead of an unconditional REJECT (sibling CU-037's recorded
+' choice for the same template).
+'
+' Net acceptance relation: the artifact is strictly stronger than
+' the source -- it accepts no spend at all, where the source
+' accepts well-formed Call spends and owner-signed value-preserving
+' Upgrades.
+'
+' Schema note: USES ProxyDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base). Shape: LogicHash (the source's ValidatorHash), Owner
+' PaymentKeyHash (the source's PubKeyHash) -- ProxyDatum, :26,
+' fields PascalCased per house style. The module name matches
+' sibling CU-037's (same proxy template, same two-field datum
+' shape); this lane spells the DIM type ProxyDatum, per the
+' fixture's USES X...V1 / AS X pattern.
+
+CONTRACT FamilyUpgradableProxy
+TARGET PlutusV3
+USES ProxyDatumV1
+
+VALIDATOR Proxy
+    SPENDING CONTEXT Ctx
+    ' Decode the spent datum once; a missing or malformed datum
+    ' rejects here, as the source's getOrFail(MissingDatum) and
+    ' to[ProxyDatum] do (UpgradeableProxyValidator.scala:49).
+    DIM ProxyState AS ProxyDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Call
+            ' Invoke the pointed logic and continue unchanged.
+            ' Source: a withdrawal from ScriptCredential(LogicHash)
+            ' (:79-80), then the continuation datum keeps LogicHash
+            ' and Owner (:83-84), on top of the shared single-input,
+            ' continuation-output, inline-datum, and value guards
+            ' (:56-74). Withdrawal, output, and output-datum access
+            ' are unsanctioned on the locked surface (ABA-20), so
+            ' the invocation cannot be verified; it fails closed
+            ' (ABA-22 rung b) rather than authorize a spend without
+            ' the logic's approval.
+            REJECT "call cannot be verified"
+        CASE Upgrade
+            ' Owner rotates the logic hash. Source: isSignedBy(
+            ' Owner) (:88), then the continuation output preserves
+            ' the value (:71-74) and carries the new logic hash
+            ' with the owner unchanged (:91-92). The value and
+            ' continuation-datum legs are inexpressible, and (probe ABA-08-ctx-outputs.abas)
+            ' accepting on the signature alone would let the owner
+            ' sweep the proxy, so the arm fails closed (ABA-22
+            ' rung b).
+            REJECT "upgrade cannot be verified"
+        CASE ELSE
+            ' ProxyRedeemer has exactly two variants (:28-31).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

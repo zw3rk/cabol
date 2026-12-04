@@ -1,0 +1,110 @@
+(**
+   unit-id: CU-047-jpg-store-contracts-v3
+   corpus-row: CC-0047
+   source-repo: jpg-store/contracts-v3
+   source-commit: de7365cb3f06421002cb692b1f86631c9e6c1a9e
+   source-path: validators/ask.ak
+   source-sha256: e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-047-pascard
+   reviewer: queued
+
+   JPG Store v3 NFT marketplace ask/listing validator (Aiken spend
+   validator whose policy spans three modules: validators/ask.ak,
+   lib/jpg/constants.ak, lib/jpg/utils.ak) under the locked PasCard
+   surface, spending purpose, clauseless route shell with case dispatch
+   (CU-005/CU-023 precedent). Source policy: Buy must pay every datum
+   payout, in order, to consecutive outputs, the blake2b_256 tag of
+   the spent output reference landing only on the first checked
+   output's datum (utils.ak:207), the rest carrying NoDatum
+   (utils.ak:247), and in the non-discount fee path the tag sitting on
+   the marketplace output instead (ask.ak:46-55, utils.ak:198-280,
+   ask.ak:80-84), with
+   either a marketplace-authorizer signature skipping the fee check
+   (ask.ak:59-66) or, without one, a first marketplace output holding
+   the fee approximated as payouts_sum * 50 / 49 / 50 at the hardcoded
+   marketplace script address with a single ADA asset (ask.ak:70-84,
+   utils.ak:81-108, constants.ak:4-22); WithdrawOrUpdate needs only the
+   datum owner's signature (ask.ak:91-93).
+
+   Expressible subset: the WithdrawOrUpdate leg is fail-closed on
+   source-shaped datums, not faithful — SignedBy(Datum.owner) renders
+   the source's list.has(extra_signatories, datum.owner), but with the
+   leading payouts datum field dropped, owner binds at declared record
+   field 0 (this route binds datum fields by 0-based declared
+   position), so on a source-shaped datum Constr 0 [payouts, owner]
+   the signer read hits the payouts List and errors — the leg rejects
+   every source-shaped datum, including owner-signed ones.
+   The Buy branch keeps its
+   constructor and wire position but accepts unconditionally: every Buy
+   condition lives below the expressive subset — the datum_tag (blake2b_256
+   over serialise_data of the spent output reference; the sole evidenced
+   hash form on this surface is the redeemer Sha256 predicate), the
+   redeemer-offset output-list slicing (find_payout_outputs; collection
+   iteration), the per-payout output address/datum/ADA-quantity checks
+   and their sum (manual output scans, Value operations, arithmetic),
+   the authorizer-signature discount branch (no if/else, no disjunction;
+   adding a require would change, not translate, the policy), and the
+   fee formula. Buy is recorded fail-open; net acceptance relation
+   vs the source: neither weaker nor stronger — Buy accepts anything
+   the redeemer names (strictly weaker on Buy), WithdrawOrUpdate
+   rejects all source-shaped datums (fail-closed / strictly stronger
+   on that leg against the source wire schema). The source has no
+   validity-interval constraint and none is
+   added.
+
+   Redeemer ABI preserved in source constructor order (Buy = Constr 0,
+   WithdrawOrUpdate = Constr 1); the Buy payload
+   payout_outputs_offset: Int has no payload form on this surface and
+   its slicing policy is inexpressible, so the constructor stays bare.
+   The datum record keeps the source's owner field (source
+   VerificationKeyHash spelled as the surface's PaymentKeyHash); the
+   payouts: List<Payout> field is dropped — no list, pair, or Address
+   field type is evidenced (Payout pairs an Address with an Integer
+   amount). Source constants are recorded here, not instantiated: the
+   two authorizer key hashes
+   15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb and
+   53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4 and the
+   marketplace payment script hash
+   84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab with stake
+   script hash 2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d
+   have no expressible policy use, and no key, address, or fee literal
+   is fabricated (no marketplace_pct/min_payout use appears in this
+   validator). The twelve Aiken test blocks in utils.ak and the e2e
+   harness are off-surface (no host-language code).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program JpgStoreContractsV3;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  AskDatum = record
+    owner: PaymentKeyHash;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: AskDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as AskDatum;
+  case ctx.Redeemer of
+    constr 0:
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.owner));
+      accept;
+  end;
+end.

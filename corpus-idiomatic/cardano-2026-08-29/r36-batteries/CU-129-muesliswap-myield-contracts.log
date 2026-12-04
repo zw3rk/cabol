@@ -1,0 +1,116 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-129-muesliswap-myield-contracts.log
+unit: CU-129-muesliswap-myield-contracts  corpus-row: CC-0129
+oracle: {"blob_sha": "999fcc0df621db66a1b625f9941c2028963d4013", "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "src/MuesliSwapMYield/Minting.hs", "repo": "MuesliSwapTeam/muesliswap-myield-contracts", "sha256": "0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616", "source_lines": {"Minting.hs": 105}}
+claim: FAITHFUL
+compile default exit=0
+  diag: 88 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 236 backend warnings [BE-UPLC-STRUCT-W]
+row burn-owner-post-deadline  expect=accept artifact=accept
+  why: n<0 and owner signed; Minting.hs:86
+  arg-sha: 7bc23f9fc6bb585ad9c64584394cc7f0378c8bf97c7d0026cc987ccea44d1cc4
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row burn-unsigned  expect=reject artifact=reject
+  why: n<0, signedByOwner false -> error; Minting.hs:86
+  arg-sha: bd9c91c123cb97b5be2ee981fe178f645340e7d1f37a59d8acde9fd8d5f4a6e0
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-owner-pre-deadline  expect=accept artifact=accept
+  why: n>=0, signed, upper D-1000 open < D; Minting.hs:88
+  arg-sha: 921fa885e6bb44b82cd118d3625c434f11691bbb792ef550bf999d15b1224b68
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-owner-upper-D-open  expect=accept artifact=accept
+  why: UpperBound(Finite D,True) > UpperBound(Finite D,False) (open < closed at equal value); Minting.hs:88
+  arg-sha: 45e6aad86c72f8f0f1654f71d30211791fd3138a28dcfd800e768102123fc1f4
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-owner-upper-D-closed  expect=reject artifact=reject
+  why: UpperBound(Finite D,True) > UpperBound(Finite D,True) is False; Minting.hs:88
+  arg-sha: 0644d3b641d25b4215c9ab398d2bcccbc764123f8eb3d5e0b3546dfa33d70864
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-owner-upper-D-1-closed  expect=accept artifact=accept
+  why: D > D-1 closed; Minting.hs:88
+  arg-sha: a441846d1c7b2d924b8e6b20a7a9cf49fafe60952281c0b41f4e7e394453b86c
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-owner-upper-D+1-open  expect=reject artifact=reject
+  why: D > D+1 false; Minting.hs:88
+  arg-sha: af3caadcf44ed3d7e75264e0ca49d332ce90aa300d7ed1fabb7c9b9053a2f55b
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-owner-post-deadline  expect=reject artifact=reject
+  why: after D fails; Minting.hs:88
+  arg-sha: c9bc6d1c43273ce5bd330f6ebfe3b519cfd0a84d51996aac50ecf959546c55fd
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-owner-upper-posinf  expect=reject artifact=reject
+  why: Finite D > PosInf false; Minting.hs:88
+  arg-sha: 48592727125321e064e0dce4ba5e7ea6bd14eec40b6830bfd5808d5100e3384a
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-owner-lower-neginf-upper-pre  expect=accept artifact=accept
+  why: only the upper end matters; Minting.hs:88
+  arg-sha: 5b46b7c71c0f06c1f9472bf44ae4fe41de2d028a0fca378377db63c6460f6174
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-unsigned-pre-deadline  expect=reject artifact=reject
+  why: signedByOwner false; Minting.hs:88
+  arg-sha: 0e4130d10a8de85983e458125482a0fb5209caf41ebcff9123d0f6550d92f6fb
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-owner-among-signers  expect=accept artifact=accept
+  why: txSignedBy membership; Minting.hs:88,105
+  arg-sha: 18e0d26f1a30dabe71875f169501dd9bf8227f227d39485f3a695e7abf513935
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-MY+extra-name  expect=reject artifact=reject
+  why: own map != singleton {MYIELD->n} -> error; Minting.hs:99-100
+  arg-sha: b6c3be21e059aa35831b0770f46b096ce7c40ddc1bd48b491f862782ae2fea22
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-foreign-name-only  expect=reject artifact=reject
+  why: own map {OTHER->100} != {MYIELD->0}; Minting.hs:99-100
+  arg-sha: eb59d90a849e397b798c3a4cbafca055ddbcced42d83bf7cafe7adf99ddbc860
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row burn-MY+extra-burn-name  expect=reject artifact=reject
+  why: own map not singleton; Minting.hs:99-100
+  arg-sha: b4727a58298472e3eb99fa058523aabd4fc1f9cb3da37e986b7dcb919cb3a2ab
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-MY-plus-other-policy  expect=accept artifact=accept
+  why: Map.lookup ownSymbol only sees own entry; other policies invisible; Minting.hs:99,88
+  arg-sha: 2cddd688c6b56c6c0080b4ec68b260ef98087c5f3b4c0f7525ffc4877ea0bc4b
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row burn-MY-plus-other-policy-mint  expect=accept artifact=accept
+  why: own entry {MY:-5}, signed; Minting.hs:86,99
+  arg-sha: 57f58dee7ca2771d0b7b731c3d1f62fb9d992eac5d09341e4e963d2659e21e98
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-MY-under-other-policy-only  expect=reject artifact=reject
+  why: own symbol absent: Map.lookup -> Nothing /= Just .. -> error; Minting.hs:99-100
+  arg-sha: d73897aead2ea4c7b2b7958728a497ec56e4699e076522e6a22ef799807a8394
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-zero-MY-owner-pre  expect=accept artifact=accept
+  why: n=0 -> otherwise arm, signed & pre-deadline; Minting.hs:87-88
+  arg-sha: 5900d6084213bcb1b247c194e4d4e9e8f781d6c37f3b49e8e81777788c43f698
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row mint-arbitrary-redeemer  expect=accept artifact=accept
+  why: redeemer discarded `_`; Minting.hs:85
+  arg-sha: c58f1861fb1534fb1acf04d3300df9e4a1282c90e203b5d9325d7b0d4d078f40
+  default=accept o1=accept OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+row spending-purpose  expect=reject artifact=reject
+  why: ownCurrencySymbol errors for a non-Minting purpose (Minting.hs:94)
+  arg-sha: 333bc7309e16b4e6dd0b27cf06bbe1f51dd9323e02a27bf6db1cad343871ac13
+  default=reject o1=reject OK
+  encode: MintingParams makeIsDataIndexed tag 0, Minting.hs:52-54; validateMint takes BuiltinData args, Minting.hs:84-85; own-policy map must equal exactly {MYIELD->n}, Minting.hs:97-102; mint entries are ledger Value maps; def: def: MYIELD mint/burn policy record (Minting.hs)
+rows_tested=21 accepts_matched=10 rejects_matched=11
+
+RESULT: CLAIM-VERIFIED

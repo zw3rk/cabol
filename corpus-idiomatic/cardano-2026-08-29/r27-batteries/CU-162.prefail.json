@@ -1,0 +1,35 @@
+{
+ "unit": "CU-162-plinth-plutarch-comparison-guardrail-pro",
+ "corpus_row": "CC-0162",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.pascard",
+ "artifact_sha256": "fea630f5fd27cebeaea7ec31aa493696bd4b2805e2402ec6766f81f2adfa492d",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Constitution/Contracts/ConstitutionSorted.hs",
+  "note": "proposing ConstitutionSorted validator (PProposingScript match + ParameterChange/Treasury rules :246-265)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-parameter-change",
+   "expect": "accept",
+   "why": "PROBE vacuous: source accepts a proven ParameterChange governance action at the proposing purpose (govIdx 0 runs rules, ConstitutionSorted.hs:250-265); artifact rejects every tx (zero-key signer)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "accept-treasury-withdrawal",
+   "expect": "accept",
+   "why": "PROBE vacuous: source accepts TreasuryWithdrawals outright (govIdx 2 -> pconstant True, :263); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-wrong-purpose-spend",
+   "expect": "reject",
+   "why": "source errors on any non-proposing ScriptInfo (`_ -> perror`, :265); artifact rejects too",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal"
+}

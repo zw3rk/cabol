@@ -1,0 +1,41 @@
+{
+ "unit": "CU-017-cardano-foundation-template-escrow-aiken",
+ "corpus_row": "CC-0017",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.pascard",
+ "artifact_sha256": "9b179a983283e0248e2dab12387b8fb86003adcd07c6e350bd0dcb547a989164",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "escrow/onchain/aiken/validators/escrow.ak",
+  "note": "spend RecipientDeposit/CancelTrade/CompleteTrade (escrow.ak:50-162); artifact renders 2 flat arms (deposit/complete)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-complete-valid",
+   "expect": "accept",
+   "why": "source accepts: ActiveEscrow, both signed, bundles crossed, no script outputs continue (escrow.ak:138-162); artifact constr-1 minimums hold",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #657363, I 5)])], Constr 1 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000, B #32323232323232323232323232323232323232323232323232323232, I 2000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 2500)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #657363, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #32323232323232323232323232323232323232323232323232323232], Constr 1 []], Map [(B #, Map [(B #, I 1500)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131, B #32323232323232323232323232323232323232323232323232323232], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000, B #32323232323232323232323232323232323232323232323232323232, I 2000]]]]))"
+  },
+  {
+   "name": "reject-complete-bundles-uncrossed",
+   "expect": "reject",
+   "why": "PROBE fail-open: both-signed, lovelace minimums met, but the escrow token bundle stays locked uncrossed; source rejects (bundle routing value_geq, escrow.ak:148-153); artifact ValuePaidToAtLeast ignores tokens and accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #657363, I 5)])], Constr 1 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000, B #32323232323232323232323232323232323232323232323232323232, I 2000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 2500)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #32323232323232323232323232323232323232323232323232323232], Constr 1 []], Map [(B #, Map [(B #, I 1500)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131, B #32323232323232323232323232323232323232323232323232323232], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000, B #32323232323232323232323232323232323232323232323232323232, I 2000]]]]))"
+  },
+  {
+   "name": "accept-deposit-valid-unsigned",
+   "expect": "accept",
+   "why": "Source RecipientDeposit arm with recipient deposit (escrow.ak:50). PROBE fail-closed: it needs no signature (anyone may deposit); artifact constr-0 requires both sigs and rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #657363, I 5)])], Constr 1 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000, B #32323232323232323232323232323232323232323232323232323232, I 2000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 1500)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #32323232323232323232323232323232323232323232323232323232], Constr 1 []], Map [(B #, Map [(B #, I 2500)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000, B #32323232323232323232323232323232323232323232323232323232, I 2000]]]]))"
+  },
+  {
+   "name": "reject-deposit-nosig-nofunds",
+   "expect": "reject",
+   "why": "source rejects: deposit with no funds routed and no datum rewrite (escrow.ak:51-86); artifact rejects: sigs+minimums fail",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131, I 1000, B #32323232323232323232323232323232323232323232323232323232, I 2000]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

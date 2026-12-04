@@ -1,0 +1,59 @@
+{
+ "unit": "CU-130-spectrum-finance-cardano-dex",
+ "corpus_row": "CC-130",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-130-spectrum-finance-cardano-dex/CU-130-spectrum-finance-cardano-dex.pascard",
+ "artifact_sha256": "84ebeb4865ef047efeff573eb7b82416d132fe5f4ee02202d1f312521a5b9905",
+ "oracle": {
+  "repo": "spectrum-finance/cardano-dex-contracts",
+  "commit": "c25c8ab7daf52871d29efd00d3dac236cc9d6a36",
+  "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs",
+  "note": "spend Deposit/Redeem/Swap/Destroy/ChangeStakingPool (PPool.hs:60-75, :214-279); successor scan :165-175; selfIdentity :198-206 verified at pinned commit this session"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-deposit-valid",
+   "expect": "accept",
+   "why": "source accepts: self spend purpose PSpending selfIn selfRef (PPool.hs:198-206). successorOut findPoolOutput nft outputs successor datum address value (PPool.hs:221-223). confPreserved selfD succD config preserved (PPool.hs:246). noMoreTokens selfValueLength succesorValueLength token length (PPool.hs:256). scriptPreserved succAddr selfAddr validator staking preserved (PPool.hs:261). validDepositRedeem dlq rx0 dx lq0 proportional reserves noMoreTokens confPreserved scriptPreserved deposit redeem (PPool.hs:276-279).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, Map [(B #706f6f6c6e6674, I 1)]), (B #, Map [(B #, I 3000000)])], Constr 2 [B #636667], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-deposit-no-successor",
+   "expect": "reject",
+   "why": "source rejects: findPoolOutput finds no pool-NFT output (PPool.hs:165-175, :221); artifact bare-accepts arm 0",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-swap-unbalanced",
+   "expect": "reject",
+   "why": "source rejects: no successor, fee-adjusted constant-product legs fail (PPool.hs:263-274); artifact bare-accepts arm 2",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-destroy-high-liquidity",
+   "expect": "reject",
+   "why": "source rejects: outstanding liquidity above burnLqInitial with no successor burn (PPool.hs:214-215); artifact bare-accepts arm 3",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e, Map [(B #706f6f6c6e6674, I 1)]), (B #, Map [(B #, I 3000000)])], Constr 2 [B #636667], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-stakechange-no-mint",
+   "expect": "reject",
+   "why": "source rejects: ChangeStakingPool without the single head-policy phead mint that poolCheckStakeChange enforces (PPool.hs:177-184, :275); artifact bare-accepts arm 4",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-undeclared-redeemer",
+   "expect": "reject",
+   "why": "source rejects: outside 0..3 defaults to ChangeStakingPool Deposit Redeem Swap Destroy (PPool.hs:77-89) whose mint check fails; artifact rejects: no arm matches Constr 9",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 9 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-wrong-purpose",
+   "expect": "reject",
+   "why": "source rejects: spending validator never fires at minting; artifact rejects: SpendingScript cast fails on a minting program",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence"
+}

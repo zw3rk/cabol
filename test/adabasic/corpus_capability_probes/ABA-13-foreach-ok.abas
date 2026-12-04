@@ -1,0 +1,22 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n06-fc05-foreach-outputs.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. PARAMETER + bounded FOR EACH output scan (paid-to + SUM) compiles; only general per-output decomposition is missing.
+CONTRACT FamilyVaultClaim
+TARGET Cardano.PlutusV3
+VALIDATOR Claim SPENDING
+PARAMETER Beneficiary AS PaymentKeyHash
+PARAMETER Deadline AS PosixTime
+PARAMETER MinimumPaid AS Lovelace
+DIM Paid AS Lovelace
+FOR EACH Output IN TRANSACTION OUTPUTS
+  IF OUTPUT_PAID_TO(Output, Beneficiary) THEN
+    SUM Output.Lovelace INTO Paid
+  END IF
+NEXT Output
+REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
+REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(Deadline)
+REQUIRE Paid >= MinimumPaid
+ACCEPT
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,457 @@
+      * unit-id: CU-062-payment-subscription
+      * corpus-row: CC-0062
+      * source-repo: Anastasia-Labs/payment-subscription
+      * source-commit: b3bbba982d20610189c58cdddd39ef6e3554ee47
+      * source-path: validators/payment-multi-validator.ak
+      * source-sha256: af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15
+      * license: Apache-2.0
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0062-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-062-PAYMENT-SUBSCRIPTION.
+       AUTHOR. "W7-CU-0062-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the Anastasia-Labs payment-
+      * subscription payment validator (validators/payment-multi-
+      * validator.ak, validator payment, with its same-commit
+      * support modules lib/payment-subscription/common/{types,
+      * utils,cip68}.ak and lib/payment-subscription/payment-multi-
+      * validator/{validation,utils}.ak). A subscription state
+      * machine: minting the singleton "subscription" token opens
+      * a subscription against a service UTxO (read as a reference
+      * input); the payment UTxO — locked by this same script and
+      * carrying the token, the prepaid installments and an inline
+      * PaymentDatum — is extended, drawn down by the merchant, or
+      * closed (penalty or burn) through the spending arms.
+      *
+      * Datum shapes (types.ak). ServiceDatum (read from the
+      * service reference input; Constr 0, nine positional fields,
+      * types.ak 94-104): 0 service_fee_policyid, 1
+      * service_fee_assetname, 2 service_fee, 3
+      * penalty_fee_policyid, 4 penalty_fee_assetname, 5
+      * penalty_fee, 6 interval_length, 7 num_intervals, 8
+      * is_active. PaymentDatum (inline on the payment output;
+      * Constr 0, six positional fields, types.ak 37-44): 0
+      * service_reference_tokenname, 1
+      * subscriber_reference_tokenname, 2 subscription_start, 3
+      * subscription_end, 4 original_subscription_end, 5
+      * installments (a list of Installment = Constr 0
+      * [claimable_at, claimable_amount], types.ak 32-35).
+      * PaymentValidatorDatum: Payment = Constr 0, Penalty =
+      * Constr 1 (types.ak 51-54).
+      *
+      * Mint redeemer (MintPayment, types.ak 56-63):
+      * InitSubscripton (the source's spelling) = Constr 0
+      * {service_ref_input_index, subscriber_input_index,
+      * payment_output_index}; TerminateSubscription = Constr 1 [].
+      *
+      * Subject choice (LD-C3; CBL-04; the CU-092 dual-purpose
+      * rule): the source validator carries both purposes (mint =
+      * Init/Terminate, payment-multi-validator.ak 14-46; spend =
+      * Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw,
+      * 48-144). One LINKAGE boundary declares exactly one
+      * ScriptInfo constructor, so this artifact renders the
+      * MINTING entry (MINTING-INFO TAG 0 is the one purpose
+      * declaration; no SCRIPT-PURPOSE on the locked tagged
+      * LINKAGE) and a spending invocation rejects at the boundary
+      * decode, as does every other non-minting purpose (the
+      * source's else(_) fail, payment-multi-validator.ak 146-148).
+      * The spending side is the dropped alternative, recorded
+      * here not silenced: all four spend arms are gated by legs
+      * with no locked spelling — the party tokens' asset names
+      * are runtime-derived CIP-68 prefix swaps of the datum token
+      * names (common/utils.ak 4-18, cip68.ak 4-8; the registry
+      * has no bytestring drop/concat and no name-free value
+      * probe), the service token's presence in the reference
+      * input's value has no reference-input value probe, and the
+      * installment schedule legs need list traversal the surface
+      * lacks — so a spending render would fail closed in every
+      * arm (the CU-064 shape), while the minting render still
+      * decides the termination leg exactly and carries the
+      * initial-mint census core. Extend (validation.ak 223-312),
+      * MerchantWithdraw (315-480), Unsubscribe (483-604) and
+      * SubscriberWithdraw (607-686) are therefore unrendered with
+      * the dropped side.
+      *
+      * Validator parameters (payment-multi-validator.ak 13):
+      * service_policy_id and account_policy_id have no validator-
+      * parameter construct; relocation to the datum would put the
+      * trust anchors in attacker-reachable data, so the disclosed-
+      * placeholder spelling applies (CBL-30(3), the CU-084/CU-086
+      * convention): WS-SERVICE-HASH keys the service reference-
+      * input reads (the CU-064 WS-ORACLE-REF-HASH role) and
+      * WS-ACCOUNT-HASH is declared for provenance — its single
+      * source use is the dropped subscriber-token leg, so it is
+      * not consumed in the procedure. The source's own_policy is
+      * twofold here: the compiler-bound CURRENT-POLICY-ID keys
+      * every (policy, name) probe (the CU-092/CU-020 idiom; the
+      * minted token's policy id IS this script's own hash), and
+      * WS-OWN-HASH stands in for the same hash as the at-script
+      * address key (a minting entry carries no self-hash binding;
+      * the CU-007/CU-064 convention) — unresolved, the probes
+      * read 0 or fail closed and the Init arm and every non-minting invocation reject (the Terminate arm is exact as shipped) (the
+      * CU-023/CU-040 posture).
+      *
+      * Expressibility basis (CBL-25; the CU-007 probe idiom): the
+      * shipped V3 ScriptContext probe CALL registry (src/cps/
+      * transform.ml dispatch table, cited at the authoring tree
+      * HEAD 0851e64b7) is the expressible side; every source leg
+      * with a probe spelling is translated (CBL-28(a)):
+      * count-tx-outputs-at-script
+      * (transform.ml 3082-3097), read-output-datum-field-int
+      * (3273-3297), read-reference-input-datum-field-bytes/int/
+      * data (3299-3378), data-constr-tag (2893-2910) for the
+      * is_active boolean (the CU-016 seal-tag idiom), tx-valid-to
+      * (2733-2757) for the source's tx_time_upperbound
+      * (validation.ak 24-27; the CU-089 probe basis),
+      * sum-output-value-at-script (3233-3271) for the payment-
+      * output value legs, value-of-mint-asset (2715-2731) and the
+      * INSPECT TALLYING mint census (the CU-092 idiom) for the
+      * mint legs. TIME-RANGE (TxInfo field 7) is the time probe's
+      * bound source; MINT-VALUE (field 4) is the census operand.
+      *
+      * Recorded surface limits (CBL-26/CBL-28; unit limitations,
+      * not silenced):
+      *   - Init arm, subscriber token (validation.ak 130-139):
+      *     the subscriber's user token name is the CIP-68 prefix
+      *     swap of the datum's subscriber_reference_tokenname —
+      *     runtime bytestring surgery with no locked spelling
+      *     (above). The leg gates the mint authorization, so the
+      *     Init arm FAILS CLOSED after the expressible prefix
+      *     (rung b; the CU-064/CU-117 shape): accepting without
+      *     it would authorize minting a subscription for an
+      *     unverified party.
+      *   - Init arm, installment schedule (payment-multi-
+      *     validator/utils.ak 21-35): the installments fold needs
+      *     list traversal and length; no list intrinsic exists
+      *     (CBL-25). Accepting without it would authorize
+      *     arbitrary future claimables; covered by the same
+      *     rung-b reject.
+      *   - Init arm, service token membership (validation.ak
+      *     141-146): quantity_of over the reference input's value
+      *     has no probe (no reference-input value reader in the
+      *     registry); covered by the same rung-b reject.
+      *   - Init arm, output-value enumeration (validation.ak
+      *     167-197): the source's fold also pins the output
+      *     value's asset set (fee policy + own token + ada,
+      *     nothing else); the amount legs are expressed below,
+      *     the enumeration half has no spelling (the CU-116
+      *     banner finding) and is covered by the rung-b reject.
+      *   - Time tick: tx-valid-to returns the normalized finite
+      *     upper bound (closed u, open u - 1; the CU-089 basis)
+      *     while the source's tx_time_upperbound takes the raw
+      *     Finite bound (validation.ak 24-27): exact on closed
+      *     bounds, one tick weaker on open upper bounds; infinite
+      *     bounds reject in both (the probe's runtime error is
+      *     the source's expect Finite).
+      *   - Byte widths: datum byte fields are read into the
+      *     canonical PIC X(28) policy / X(32) name widths (the
+      *     CU-092/CU-010 convention); longer runtime bytes are
+      *     outside the declared widths (recorded, CBL-22).
+      *   - The Init redeemer's selection indexes are bound and
+      *     documented only; the consuming probes are address-
+      *     keyed stand-ins (the CU-061 bind pattern), and the
+      *     count == 1 output census is stronger than the source's
+      *     indexed selection where a second script output exists
+      *     (the CU-064/CU-007 stronger corner).
+      *   - The Aiken test module (lib/payment-subscription/
+      *     tests/) is test harness, not on-chain policy; not
+      *     translated.
+      *
+      * Net acceptance relation (CBL-28): with the placeholders
+      * resolved at deployment, the Terminate arm is exact — the
+      * mint census plus the -1 quantity-and-name probe reproduce
+      * validation.ak 218-219 decision for decision (exactly one
+      * entry under the policy, named "subscription", amount -1);
+      * the Init arm is strictly stronger than the source — it
+      * runs the expressible prefix (output census, service datum
+      * reads, is_active, time fence, span and fee arithmetic,
+      * mint census and +1 quantity) and then rejects every
+      * initial mint, where the source accepts well-formed ones;
+      * spending invocations reject at the boundary decode (the
+      * dropped alternative above). The artifact never accepts a
+      * transaction the source would reject. As shipped
+      * (placeholders unfilled) the Init arm and every non-minting
+      * invocation reject (fail-closed); the Terminate arm
+      * consumes no placeholder and remains exact.
+      *
+
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Validator parameter service_policy_id (payment-multi-
+      *    validator.ak 13): the service validator's script hash,
+      *    keying the service reference-input reads. Disclosed
+      *    placeholder (CBL-30(3); the CU-064 spelling).
+       01 WS-PARAMETERS.
+          05 WS-SERVICE-HASH    PIC X(28) VALUE SPACES.
+      *    Validator parameter account_policy_id (line 13):
+      *    declared for provenance; its single source use is the
+      *    dropped subscriber-token leg (see banner).
+          05 WS-ACCOUNT-HASH    PIC X(28) VALUE SPACES.
+      *    This validator's own script hash as the at-script
+      *    address key (the CU-007/CU-064 convention); the
+      *    (policy, name) probes use the compiler-bound
+      *    CURRENT-POLICY-ID instead.
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    The source's payment_tokenname constant (validation.ak
+      *    22): exactly these 12 ASCII bytes.
+       01 WS-PAYMENT-TOKEN.
+          05 WS-PAYMENT-TN      PIC X(12) VALUE "subscription".
+      *    Output census and mint census counters.
+       01 WS-COUNTERS.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASSET-COUNT     PIC 9(2) VALUE 0.
+      *    ServiceDatum reads (fields 0-2, 6-8; types.ak 94-104).
+       01 WS-SERVICE-READS.
+          05 WS-FEE-POLICY      PIC X(28).
+          05 WS-FEE-NAME        PIC X(32).
+          05 WS-SERVICE-FEE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-INTERVAL-LENGTH PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NUM-INTERVALS   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTIVE-DATA     USAGE DATA.
+          05 WS-ACTIVE-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    PaymentDatum reads (fields 2-4; types.ak 37-44).
+       01 WS-PAYMENT-READS.
+          05 WS-PAY-START       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAY-END         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAY-ORIG-END    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Validity-range probe (validation.ak 24-27, 150).
+       01 WS-RANGE-PROBE.
+          05 WS-NOW-UPPER       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Value probes (validation.ak 173-179, 199; 218).
+       01 WS-VALUE-PROBES.
+          05 WS-FEE-HELD        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOKEN-HELD      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Span and fee arithmetic (utils.ak 17-19; validation.ak
+      *    175).
+       01 WS-ARITH.
+          05 WS-EXPECTED-SPAN   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACTUAL-SPAN     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-TOTAL       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05 pattern); the Init
+      *    redeemer's selection indexes document the shape only
+      *    (banner; the CU-061 bind pattern).
+       01 WS-BIND-INIT.
+          05 INIT-SVC-REF-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 INIT-SUB-IDX       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 INIT-PAY-OUT-IDX   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (probe-read)
+             03 FILLER         USAGE DATA. *> fee
+      *    TxInfo mint (position 4) — a Plutus Value: a map from
+      *    policy id to the per-asset token map of that policy
+      *    (validation.ak 199, 218).
+             03 MINT-VALUE     USAGE DATA MAP-OF BYTESTRING TO DATA.
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *    The redeemer (MintPayment) drives the two mint arms.
+          02 REDEEMER          USAGE DATA.
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on
+      * this group is the one purpose declaration (LD-C3) and
+      * binds the policy's own currency symbol as
+      * CURRENT-POLICY-ID — the source's own_policy
+      * (payment-multi-validator.ak 14, 31; the CU-092 idiom).
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-PAYMENT-MINT.
+      *
+      *    Mint redeemer dispatch (payment-multi-validator.ak
+      *    24-45); other shapes are policy failures.
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (INIT-SVC-REF-IDX, INIT-SUB-IDX,
+                             INIT-PAY-OUT-IDX)
+                 PERFORM VALIDATE-INITIAL-SUBSCRIPTION
+              WHEN CONSTR 1 ()
+                 PERFORM VALIDATE-TERMINATE-SUBSCRIPTION
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED PAYMENT MINT REDEEMER"
+           END-EVALUATE
+      *
+           ACCEPT.
+      *
+       VALIDATE-INITIAL-SUBSCRIPTION.
+      *
+      *    validate_initial_subscription (validation.ak 96-211),
+      *    in source order. The payment output is located by its
+      *    script address: exactly one output at this script's
+      *    credential (payment_at_correct_address, validation.ak
+      *    148-149, plus the indexed-output selection stand-in).
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "PAYMENT OUTPUT NOT AT SCRIPT ADDRESS"
+           END-IF
+      *
+      *    The payment output's inline PaymentDatum fields 2-4
+      *    (validation.ak 112-118; the probe fails closed on a
+      *    missing output or a non-inline datum).
+      *
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 2 RETURNING WS-PAY-START
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 3 RETURNING WS-PAY-END
+           CALL "read-output-datum-field-int"
+              USING WS-OWN-HASH 4 RETURNING WS-PAY-ORIG-END
+      *
+      *    The service reference input's inline ServiceDatum
+      *    (validation.ak 120-128; the address-keyed reference
+      *    read, the CU-064 convention).
+      *
+           CALL "read-reference-input-datum-field-bytes"
+              USING WS-SERVICE-HASH 0 RETURNING WS-FEE-POLICY
+           CALL "read-reference-input-datum-field-bytes"
+              USING WS-SERVICE-HASH 1 RETURNING WS-FEE-NAME
+           CALL "read-reference-input-datum-field-int"
+              USING WS-SERVICE-HASH 2 RETURNING WS-SERVICE-FEE
+           CALL "read-reference-input-datum-field-int"
+              USING WS-SERVICE-HASH 6 RETURNING WS-INTERVAL-LENGTH
+           CALL "read-reference-input-datum-field-int"
+              USING WS-SERVICE-HASH 7 RETURNING WS-NUM-INTERVALS
+      *
+      *    is_active (validation.ak 163, 205): a boolean Data —
+      *    Constr 1 is true (the CU-016 seal-tag idiom).
+      *
+           CALL "read-reference-input-datum-field-data"
+              USING WS-SERVICE-HASH 8 RETURNING WS-ACTIVE-DATA
+           CALL "data-constr-tag"
+              USING WS-ACTIVE-DATA RETURNING WS-ACTIVE-TAG
+           IF WS-ACTIVE-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "SERVICE IS NOT ACTIVE"
+           END-IF
+      *
+      *    start_correct (utils.ak 17): the subscription must not
+      *    start before the tx's upper time bound (the source's
+      *    current_time_estimate, validation.ak 150).
+      *
+           CALL "tx-valid-to" RETURNING WS-NOW-UPPER
+           IF WS-PAY-START IS LESS THAN WS-NOW-UPPER
+               REJECT BECAUSE "SUBSCRIPTION STARTS BEFORE TIME BOUND"
+           END-IF
+      *
+      *    end_correct (utils.ak 18-19): the span equals
+      *    num_intervals * interval_length.
+      *
+           COMPUTE WS-EXPECTED-SPAN =
+                   WS-NUM-INTERVALS * WS-INTERVAL-LENGTH
+           COMPUTE WS-ACTUAL-SPAN =
+                   WS-PAY-END - WS-PAY-START
+           IF WS-ACTUAL-SPAN IS NOT EQUAL TO WS-EXPECTED-SPAN
+               REJECT BECAUSE "SUBSCRIPTION SPAN MISMATCHES SERVICE"
+           END-IF
+      *
+      *    original_end_correct (utils.ak 20).
+      *
+           IF WS-PAY-ORIG-END IS NOT EQUAL TO WS-PAY-END
+               REJECT BECAUSE "ORIGINAL SUBSCRIPTION END MISMATCH"
+           END-IF
+      *
+      *    The service-fee amount in the payment output equals
+      *    num_intervals * service_fee (validation.ak 173-176);
+      *    the census above makes the aggregate the single
+      *    output's amount. An ada service fee reads lovelace via
+      *    the empty-policy bytes (the CU-040/CU-007 idiom;
+      *    validation.ak 191-197's ada branch).
+      *
+           COMPUTE WS-FEE-TOTAL =
+                   WS-NUM-INTERVALS * WS-SERVICE-FEE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-FEE-POLICY
+                 WS-FEE-NAME RETURNING WS-FEE-HELD
+           IF WS-FEE-HELD IS NOT EQUAL TO WS-FEE-TOTAL
+               REJECT BECAUSE "PAYMENT OUTPUT FEE AMOUNT MISMATCH"
+           END-IF
+      *
+      *    The payment output carries exactly one subscription
+      *    token under the own policy (validation.ak 177-179).
+      *
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH CURRENT-POLICY-ID
+                 WS-PAYMENT-TN RETURNING WS-TOKEN-HELD
+           IF WS-TOKEN-HELD IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                   "OUTPUT MUST HOLD ONE SUBSCRIPTION TOKEN"
+           END-IF
+      *
+      *    The mint under this policy carries exactly one entry
+      *    (validation.ak 199), named "subscription" at +1
+      *    (validation.ak 199-200; the CU-092 census idiom).
+      *
+           MOVE ZERO TO WS-ASSET-COUNT
+           INSPECT MINT-VALUE
+               TALLYING WS-ASSET-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID
+           IF WS-ASSET-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "INITIAL MINT MUST CARRY ONE ENTRY"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-PAYMENT-TN
+                 RETURNING WS-MINT-QTY
+           IF WS-MINT-QTY IS NOT EQUAL TO 1
+               REJECT BECAUSE "INITIAL MINT MUST CREATE ONE TOKEN"
+           END-IF
+      *
+      *    Gated legs with no locked spelling (banner): the
+      *    subscriber's CIP-68 user token at the redeemer-named
+      *    input (validation.ak 130-139), the service token in
+      *    the reference input's value (validation.ak 141-146),
+      *    and the installment schedule fold (utils.ak 21-35).
+      *    They gate the mint authorization and the subscription
+      *    content, so the arm fails closed (CBL-28 rung b).
+      *
+           REJECT BECAUSE
+               "INITIAL SUBSCRIPTION CANNOT BE FULLY VERIFIED".
+      *
+       VALIDATE-TERMINATE-SUBSCRIPTION.
+      *
+      *    validate_terminate_subscription (validation.ak 214-220):
+      *    exactly one entry under this policy, the "subscription"
+      *    token at -1 — decision for decision.
+      *
+           MOVE ZERO TO WS-ASSET-COUNT
+           INSPECT MINT-VALUE
+               TALLYING WS-ASSET-COUNT FOR ANY ASSET
+               OF CURRENT-POLICY-ID
+           IF WS-ASSET-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                   "TERMINATION MUST BURN EXACTLY ONE ENTRY"
+           END-IF
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-PAYMENT-TN
+                 RETURNING WS-MINT-QTY
+           IF WS-MINT-QTY IS NOT EQUAL TO -1
+               REJECT BECAUSE
+                   "TERMINATION MUST BURN ONE SUBSCRIPTION"
+           END-IF.
+      *
+       END CONTRACT CU-062-PAYMENT-SUBSCRIPTION.

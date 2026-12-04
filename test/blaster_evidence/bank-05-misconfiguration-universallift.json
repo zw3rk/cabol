@@ -1,0 +1,14 @@
+{
+  "id": "bank-05-misconfiguration",
+  "target": "CabolBlaster.UniversalLift",
+  "result": "Build completed",
+  "workdir": "/tmp/cabol-ul-rebuild/bank-05-misconfiguration.blaster",
+  "logPath": "/tmp/cabol-ul-rebuild/oleans/bank-05-misconfiguration-universallift.log",
+  "logDigest": "3f64f632238d6fc2f1068006d039be3b47a25f64ad5ead27f82be88a130a6749",
+  "olean": "/tmp/cabol-ul-rebuild/oleans/bank-05-misconfiguration.UniversalLift.olean",
+  "oleanPresent": true,
+  "oleanSha256": "119d530f3bdeb94a2269123fd9ecfea40a8ac3eb0337803d86b2ea37a9d8f4f6",
+  "recordedAt": "2026-08-07T07:14:47Z",
+  "formalMethodsOnly": true,
+  "note": "Durable U1 rebuild: clean-checkout cabol compile + committed deep_pin + nix deps lake build of CabolBlaster.UniversalLift. Olean reproduced from HEAD (no SCRATCH dependency)."
+}

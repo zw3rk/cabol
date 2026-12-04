@@ -1,0 +1,19 @@
+/ FC03 multisig threshold — locked rewrite (lane 90 r2 item 4).
+/
+/ Policy: at least 2 of the three authorized keys must have signed.
+/ Exact 56-hex payment-key-hash literals decode to 28 bytes (FAM-2
+/ key discipline: no label hashing, no ASCII teaching constants as
+/ qualifying keys).
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: [0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3; 0x36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15; 0x92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  enough: count >= 2;
+  require["at least two of the three authorized signers"; enough];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

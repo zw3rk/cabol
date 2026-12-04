@@ -1,0 +1,360 @@
+{
+  "meta": {
+    "lane": "PERF",
+    "date": "2026-10-03",
+    "host": "Darwin MacBook-Air.local 25.5.0 arm64",
+    "binaries": {
+      "3ef691da": "bboard 5/5 + until runs 1,4,5",
+      "a71d5a48": "FIX1; until runs 6,7",
+      "e4c481b3": "FIX1+2+3; varying/if_defer/tally/replacing 20/20"
+    },
+    "gate": "batch 5-min load < 40 at fire; per-cell load1 < 40 to bank",
+    "csv": "SCRATCH/midnight-perf-2026-10-03/phase1-direct-clean.csv"
+  },
+  "phase1_direct_compile": {
+    "privacy_bulletin_board": {
+      "provenance": "fresh",
+      "command": "_build/default/src/cabol.exe compile examples/midnight/privacy_bulletin_board.cabol -o <dir>",
+      "route": "official-direct-zkir (default; fail-closed exit 1, gate tools absent)",
+      "cells": [
+        {
+          "run": 1,
+          "exit": 1,
+          "wall_s": 2.158,
+          "load1": 23.24
+        },
+        {
+          "run": 2,
+          "exit": 1,
+          "wall_s": 1.708,
+          "load1": 24.26
+        },
+        {
+          "run": 3,
+          "exit": 1,
+          "wall_s": 1.597,
+          "load1": 24.26
+        },
+        {
+          "run": 4,
+          "exit": 1,
+          "wall_s": 1.398,
+          "load1": 25.6
+        },
+        {
+          "run": 5,
+          "exit": 1,
+          "wall_s": 0.841,
+          "load1": 25.6
+        }
+      ],
+      "stats": {
+        "n": 5,
+        "min_s": 0.841,
+        "median_s": 1.597,
+        "max_s": 2.158,
+        "load1_min": 23.24,
+        "load1_max": 25.6
+      }
+    },
+    "r7_dyn_if_defer": {
+      "provenance": "fresh",
+      "command": "_build/default/src/cabol.exe compile examples/midnight/r7_dyn_if_defer.cabol -o <dir>",
+      "route": "official-direct-zkir (default; fail-closed exit 1, gate tools absent)",
+      "cells": [
+        {
+          "run": 1,
+          "exit": 1,
+          "wall_s": 379.962,
+          "load1": 31.55
+        },
+        {
+          "run": 6,
+          "exit": 1,
+          "wall_s": 465.218,
+          "load1": 29.9
+        },
+        {
+          "run": 10,
+          "exit": 1,
+          "wall_s": 345.68,
+          "load1": 33.19
+        },
+        {
+          "run": 11,
+          "exit": 1,
+          "wall_s": 319.58,
+          "load1": 32.58
+        },
+        {
+          "run": 12,
+          "exit": 1,
+          "wall_s": 411.21,
+          "load1": 26.63
+        }
+      ],
+      "stats": {
+        "n": 5,
+        "min_s": 319.58,
+        "median_s": 379.962,
+        "max_s": 465.218,
+        "load1_min": 26.63,
+        "load1_max": 33.19
+      }
+    },
+    "r7_dyn_until": {
+      "provenance": "fresh",
+      "command": "_build/default/src/cabol.exe compile examples/midnight/r7_dyn_until.cabol -o <dir>",
+      "route": "official-direct-zkir (default; fail-closed exit 1, gate tools absent)",
+      "cells": [
+        {
+          "run": 1,
+          "exit": 1,
+          "wall_s": 99.515,
+          "load1": 25.6
+        },
+        {
+          "run": 4,
+          "exit": 1,
+          "wall_s": 103.629,
+          "load1": 35.56
+        },
+        {
+          "run": 5,
+          "exit": 1,
+          "wall_s": 157.982,
+          "load1": 39.06
+        },
+        {
+          "run": 6,
+          "exit": 1,
+          "wall_s": 72.865,
+          "load1": 18.22
+        },
+        {
+          "run": 7,
+          "exit": 1,
+          "wall_s": 73.86,
+          "load1": 18.29
+        }
+      ],
+      "stats": {
+        "n": 5,
+        "min_s": 72.865,
+        "median_s": 99.515,
+        "max_s": 157.982,
+        "load1_min": 18.22,
+        "load1_max": 39.06
+      }
+    },
+    "r7_dyn_varying": {
+      "provenance": "fresh",
+      "command": "_build/default/src/cabol.exe compile examples/midnight/r7_dyn_varying.cabol -o <dir>",
+      "route": "official-direct-zkir (default; fail-closed exit 1, gate tools absent)",
+      "cells": [
+        {
+          "run": 1,
+          "exit": 1,
+          "wall_s": 203.752,
+          "load1": 33.17
+        },
+        {
+          "run": 2,
+          "exit": 1,
+          "wall_s": 226.515,
+          "load1": 32.02
+        },
+        {
+          "run": 4,
+          "exit": 1,
+          "wall_s": 289.802,
+          "load1": 24.16
+        },
+        {
+          "run": 5,
+          "exit": 1,
+          "wall_s": 185.409,
+          "load1": 39.09
+        },
+        {
+          "run": 6,
+          "exit": 1,
+          "wall_s": 184.951,
+          "load1": 20.34
+        }
+      ],
+      "stats": {
+        "n": 5,
+        "min_s": 184.951,
+        "median_s": 203.752,
+        "max_s": 289.802,
+        "load1_min": 20.34,
+        "load1_max": 39.09
+      }
+    },
+    "r7_inspect_replacing": {
+      "provenance": "fresh",
+      "command": "_build/default/src/cabol.exe compile examples/midnight/r7_inspect_replacing.cabol -o <dir>",
+      "route": "official-direct-zkir (default; fail-closed exit 1, gate tools absent)",
+      "cells": [
+        {
+          "run": 1,
+          "exit": 1,
+          "wall_s": 1.616,
+          "load1": 28.15
+        },
+        {
+          "run": 2,
+          "exit": 1,
+          "wall_s": 1.265,
+          "load1": 28.15
+        },
+        {
+          "run": 3,
+          "exit": 1,
+          "wall_s": 1.275,
+          "load1": 28.15
+        },
+        {
+          "run": 4,
+          "exit": 1,
+          "wall_s": 1.5,
+          "load1": 26.77
+        },
+        {
+          "run": 5,
+          "exit": 1,
+          "wall_s": 1.347,
+          "load1": 26.77
+        }
+      ],
+      "stats": {
+        "n": 5,
+        "min_s": 1.265,
+        "median_s": 1.347,
+        "max_s": 1.616,
+        "load1_min": 26.77,
+        "load1_max": 28.15
+      }
+    },
+    "r7_inspect_tally": {
+      "provenance": "fresh",
+      "command": "_build/default/src/cabol.exe compile examples/midnight/r7_inspect_tally.cabol -o <dir>",
+      "route": "official-direct-zkir (default; fail-closed exit 1, gate tools absent)",
+      "cells": [
+        {
+          "run": 1,
+          "exit": 1,
+          "wall_s": 2.257,
+          "load1": 27.32
+        },
+        {
+          "run": 2,
+          "exit": 1,
+          "wall_s": 1.578,
+          "load1": 27.32
+        },
+        {
+          "run": 3,
+          "exit": 1,
+          "wall_s": 1.146,
+          "load1": 27.32
+        },
+        {
+          "run": 4,
+          "exit": 1,
+          "wall_s": 1.135,
+          "load1": 26.74
+        },
+        {
+          "run": 5,
+          "exit": 1,
+          "wall_s": 1.243,
+          "load1": 26.74
+        }
+      ],
+      "stats": {
+        "n": 5,
+        "min_s": 1.135,
+        "median_s": 1.243,
+        "max_s": 2.257,
+        "load1_min": 26.74,
+        "load1_max": 27.32
+      }
+    }
+  },
+  "managed_probe": {
+    "provenance": "fresh",
+    "command": "_build/default/src/cabol.exe compile examples/midnight/privacy_bulletin_board.cabol --midnight-backend compact-managed-zkir -o <dir>",
+    "exit": 0,
+    "wall_s": 0.567,
+    "verdict": "compactc absent; IR+Compact emission only, not a managed compile"
+  },
+  "managed_compactc_cited": {
+    "provenance": "cited:lode/critical-review/midnight-r7-followup2-compact-typing-2026-10-01/EVIDENCE.md \u00a74c+\u00a75",
+    "note": "compactc 0.31.1 --skip-zk, other host/date (2026-10-01)",
+    "cells": [
+      {
+        "input": "10 non-loop corpus families",
+        "result": "exit 0",
+        "wall_s_each": 0.25
+      },
+      {
+        "input": "R7 512-unrolled (3 families)",
+        "result": "timeout",
+        "wall_s": 120.0
+      },
+      {
+        "input": "until-pattern N=10",
+        "result": "exit 0",
+        "wall_s": 0.31
+      },
+      {
+        "input": "until-pattern N=20/30/50",
+        "result": "timeout",
+        "wall_s": "60-300"
+      },
+      {
+        "input": "varying-pattern N=10",
+        "result": "exit 0",
+        "wall_s": 63.0
+      }
+    ]
+  },
+  "artifacts_cited": {
+    "provenance": "cited:build/ trees re-measured 2026-10-03, see EVIDENCE \u00a72 + phase2-inventory.tsv (420 rows)",
+    "proof_bytes_all_routes": 4508,
+    "bboard": {
+      "prover_B": [
+        2817680,
+        2817421,
+        2817872,
+        2817749
+      ],
+      "verifier_B": 2119
+    },
+    "r7_until": {
+      "bzkir_B": 25103,
+      "prover_B": 16914526,
+      "verifier_B": 1351
+    }
+  },
+  "proof_server_cited": {
+    "provenance": "cited:EVIDENCE \u00a73 (server down 2026-10-03)",
+    "check_ms": [
+      10,
+      30
+    ],
+    "prove_ms": [
+      1992,
+      2552
+    ],
+    "prove_compact_s": 4.0
+  },
+  "onchain_cited": {
+    "provenance": "cited:EVIDENCE \u00a74 (indexer down; no new submissions)",
+    "legs_per_bboard_cycle": 3,
+    "fees_recorded": false,
+    "tx_bytes_recorded": false
+  }
+}

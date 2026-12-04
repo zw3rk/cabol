@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-045-minswap-stableswap/CU-045-minswap-stableswap.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0045",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "02a02f405ed55d30a4c25666eb0f32b79869850d",
+  "commit": "0f093d57f158572437f7fb02b967672508867a19",
+  "note": "spend ApplyPool/WithdrawAdminFee/UpdateAmp; all arms fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-045-minswap-stableswap.prefail.karda",
+  "path": "validators/pool_validator.ak",
+  "repo": "minswap/minswap-stableswap",
+  "sha256": "3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc"
+ },
+ "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .ApplyPoolKeepsPoolOutput.",
+ "rows": [],
+ "unit": "CU-045-minswap-stableswap"
+}

@@ -1,0 +1,112 @@
+/ unit-id: CU-038-cardano-foundation-template-upgradable-p
+/ corpus-row: CC-0038
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala
+/ source-sha256: 6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-038-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Upgradable proxy (Cardano Foundation Scalus template, spending
+/ validator), translated onto the locked Karda surface. The proxy
+/ UTxO stores the CURRENT logic script hash in its datum next to an
+/ owner key. Business logic runs only as a withdrawal from that
+/ logic script: the spending validator demands a withdrawal from a
+/ script credential over the stored hash, so a transaction can
+/ continue the proxy only by actually invoking the pointed stake
+/ script (forced script composition,
+/ UpgradeableProxyValidator.scala:10-24). Call keeps the state
+/ (same logic hash and owner in the continuation datum);
+/ Upgrade lets the owner rotate the logic hash while the value is
+/ preserved (UpgradeableProxyValidator.scala:76-92).
+
+/ Mapping. The locked spendingValidator hands the policy only the
+/ checked TxInfo and the decoded spent datum: no redeemer reaches
+/ the policy (KRD-15(4)), so the Call and Upgrade arms cannot be
+/ dispatched, and no sanctioned TxInfo view exposes inputs,
+/ outputs, values, or withdrawals (KRD-15(5)/(6)). Of the source's
+/ guards exactly one conjunct is expressible: the Upgrade arm's
+/ tx.isSignedBy(owner)
+/ (UpgradeableProxyValidator.scala:88), read from the spent UTxO's
+/ decoded ProxyDatum and rendered as the policy's single require.
+/ The datum-present demand
+/ (UpgradeableProxyValidator.scala:49) is pinned by the combinator
+/ boundary itself: the locked form fixes a required-Just datum of
+/ the declared type on every spend, which is also the source's own
+/ demand on both arms.
+
+/ Recorded deviations. The policy cannot reach the continuation
+/ output the source compares against (its address-filtered first
+/ output, UpgradeableProxyValidator.scala:61-69), so the
+/ value-preservation leg (ValueMustBePreserved, :71-74), the
+/ inline-datum leg (ContinuationMustHaveInlineDatum, :67-69), the
+/ continuation-existence leg (MissingContinuation, :61-65), and
+/ every continuation-datum equality -- LogicHashChanged and
+/ OwnerChanged on Call (:83-84), LogicHashMismatch and OwnerChanged
+/ on Upgrade (:91-92) -- are inexpressible and dropped. The
+/ logic-invocation withdrawal leg (LogicNotInvoked, :79-80) needs
+/ withdrawal inspection plus ScriptCredential construction: also
+/ inexpressible. The single-proxy-input double-satisfaction guard
+/ (MultipleProxyInputs, :56-59) needs input traversal by
+/ credential: inexpressible. All drops are posture rung KRD-17(a),
+/ expressible-subset faithful translation. Because the redeemer is
+/ unreachable, the owner-signature leg fires on Call spends too,
+/ where the source demands no owner signature. Net acceptance
+/ relation (KRD-17): neither weaker nor stronger -- every source
+/ Upgrade acceptance is accepted here (the signature and
+/ datum-present legs are the source's own; the structural legs are
+/ dropped), so the artifact is weaker on the Upgrade half; on the
+/ Call half the relation is incomparable (the artifact adds the
+/ owner signature the source does not demand and drops the
+/ invocation, continuation, and value legs), and a source Call
+/ acceptance without the owner signature is rejected here.
+
+/ ProxyRedeemer (Call, Upgrade(newLogicHash),
+/ UpgradeableProxyValidator.scala:28-31) has no counterpart on
+/ this surface: the locked form passes no redeemer to the policy
+/ and needs no redeemer type, so the enum is not translated and
+/ the arm obligations it carries are recorded above.
+
+/ ProxyDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1)
+/ declares ProxyDatum as constrType tag 0 with the fields
+/ script_pointer (the family's script-hash type, the source's
+/ ValidatorHash) and script_owner (PubKeyHash, the 28-byte
+/ payment-key hash the PlutusV3 surface names PubKeyHash), in the
+/ source field order (UpgradeableProxyValidator.scala:26; the
+/ installed record is the mined CU-037 canonical, whose recorded
+/ alternate names the same two positions logicHash and owner --
+/ this artifact reads the owner position by its declared name,
+/ R1 K4 alignment). The locked
+/ contract attests no ScriptHash constrType spelling (only
+/ PubKeyHash and POSIXTime are attested); the module record
+/ relies on the family's script-hash type, an open spelling
+/ recorded in the lane limitations.
+
+imports:`PlutusV3`ProxyDatumV1;
+
+/ Pure business logic receives checked TxInfo and ProxyDatum values.
+/ The single guard states the Upgrade arm's signature conjunct; no
+/ Call/Upgrade dispatch exists on this surface.
+proxyLogic:{[tx;datum]
+  / Upgrade conjunct: tx.isSignedBy -- the current owner signs.
+  require["Transaction must be signed by the proxy owner";(datum`script_owner) in tx`signatories];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type. The source is spending-only: it declares exactly
+/ one handler, the spend override
+/ (UpgradeableProxyValidator.scala:43), so the spending purpose of
+/ the combinator preserves the source purpose without swap.
+compiledValidator:PlutusV3.spendingValidator[
+  ProxyDatumV1.ProxyDatum;
+  proxyLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

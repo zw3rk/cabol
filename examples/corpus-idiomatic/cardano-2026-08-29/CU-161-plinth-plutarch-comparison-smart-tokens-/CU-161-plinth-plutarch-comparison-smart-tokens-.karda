@@ -1,0 +1,325 @@
+/ unit-id: CU-161-plinth-plutarch-comparison-smart-tokens-
+/ corpus-row: CC-0161
+/ source-repo: seungheonoh/plinth-plutarch-comparison
+/ source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+/ source-path: src/SmartTokens/Contracts/ProgrammableLogicBase.hs
+/ source-sha256: 3720864b9d9365504baab5e9c40d5dadb6bd7d03df059811a951343f3a91d6a0
+/ license: BSD-3-Clause
+/ purpose: rewarding (both source endpoints are rewarding validators; no locked combinator -- no entry registered)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-30
+/ lane: w7-cu-0161-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Plinth-Plutarch comparison -- smart tokens programmable-logic base
+/ (src/SmartTokens/Contracts/ProgrammableLogicBase.hs, the Plutarch
+/ side of the pair; the module's exports, :17-25), translated onto
+/ the locked Karda surface (locked FC01 fixture layer: slash
+/ comments and q-shaped bindings). The file carries two on-chain
+/ endpoints, both rewarding validators, plus the shared value and
+/ credential machinery they run on.
+/
+/ mkProgrammableLogicBase (:1037-1058) takes the programmable
+/ token's stake credential as its parameter and in the source accepts
+/ exactly when
+/ that credential appears among the transaction's withdrawal entries
+/ (hasCred :1045-1057: the first withdrawal's credential compared,
+/ then a recursion over the tail -- head-or-rest, i.e. membership;
+/ validateConditions [hasCred] :1058).
+/
+/ mkProgrammableLogicGlobal (:1064-1161) takes the protocol-params
+/ currency symbol as its parameter, finds the reference input whose
+/ first non-Ada policy matches it (findReferenceInputByCS :650-667)
+/ and reads the ProgrammableLogicGlobalParams record {directoryNodeCS,
+/ progLogicCred} from its inline datum (ProtocolParams.hs:65-72),
+/ then dispatches on the redeemer (PTransferAct / PSeizeAct,
+/ ProgrammableLogicGlobal.hs:70-80).
+/
+/ TransferAct (:1089-1130): the cached transfer script is the first
+/ withdrawal credential (:1090); the inputs' non-Ada value at the
+/ programmable credential is aggregated with per-input staking
+/ authorization (valueFromCred :486-532: a pubkey-credential staking
+/ owner must have signed, :513-517; a script-credential owner must
+/ be invoked in the withdrawals, :518-523); the value's currency
+/ entries are walked against per-entry proof indices into the
+/ reference inputs (checkTransferLogicAndGetProgrammableValue
+/ :673-744), each proof's directory node (DirectorySetNode,
+/ PTokenDirectory.hs:196-206) either bracketing the entry's CS from
+/ below (nodeKey < currCS < nodeNext, :703-709) or matching it with
+/ the transfer-logic credential cached or withdrawal-invoked
+/ (:720-736); a non-empty mint is walked the same way
+/ (checkMintLogicAndGetProgrammableValue :750-811: nodeKey == currCS
+/ with the transfer-logic script invoked, :783-793, or the bracket
+/ arm, :794-804; leftover proofs error, :806, :809) and unioned in
+/ (:1107-1122); the branch validates that the script info is the
+/ rewarding purpose (isRewardingScriptInfo :453-455) and that the
+/ outputs at the programmable credential cover the expected value
+/ (outputsContainExpectedValueAtCred :562-644, per-asset accumulated
+/ quantity >= required quantity, :571-572, :587).
+/
+/ SeizeAct (:1131-1161): the directory node at the redeemer's index
+/ (:1135) pins the programmable CS and the issuer-logic script
+/ (:1139-1143); the third-party mini-ledger transformation is
+/ validated (processThirdPartyTransfer :938-1011 -- corresponding
+/ input/output pairs at the programmable credential checked
+/ pair-wise with equal addresses, datums and remaining fields
+/ (:917-921), the seized policy's delta accumulated
+/ (valueEqualsDeltaCurrencySymbol :817-875), and the accumulated
+/ outputs required to contain the delta plus the seized mint,
+/ checkBalanceInvariant :949-958 with tokenPairsContain :376-407),
+/ the issuer-logic script must be withdrawal-invoked (:1156), the
+/ node value must carry the directory-node CS first non-Ada
+/ (:1157), the redeemer map must end in exactly one trailing spend
+/ redeemer (enforceNSpendRedeemers :1017-1031), and the input-index
+/ list length must equal the declared length (:1159).
+
+/ Purpose mapping: both endpoints are rewarding validators --
+/ mkProgrammableLogicBase gates the token's staking credential on
+/ its own withdrawal, and mkProgrammableLogicGlobal's TransferAct
+/ branch requires the rewarding script info (isRewardingScriptInfo
+/ :453-455, the ScriptInfo constr index 2; the twin's typed form,
+/ ProgrammableLogicBasePlinth.hs:211-213). The frozen locked
+/ extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (PHASE8 authority, "Karda"
+/ freeze paragraph; KRD-15(2)); no rewarding combinator exists, and
+/ registering a spendingValidator would swap the source's purpose
+/ while fabricating a required-Just spent datum the source does not
+/ have. The artifact therefore records the gap and registers no
+/ entry (KRD-17 no-export posture; the
+/ CU-201/CU-084/CU-060/CU-162/CU-166 disposition for non-spending
+/ endpoint logic). No datum module exists to import on a
+/ non-spending path, so nothing is imported and no entry is exported
+/ (the CU-162/CU-166 arrangement). The source's punsafeCoerce casts
+/ and pasConstr raw-wire field reads (:44-57, :498-506, :544-548,
+/ :900-911), the pfix/phoistAcyclic recursion plumbing (throughout),
+/ the pmatch destructurings, and the validateConditions Unit
+/ wrapper (:64-65; Boolean-to-Unit conversion is combinator-owned,
+/ LD-K3) are boundary and host machinery, not policy. The exported
+/ value helpers consumed by other modules (:17-25: valueFromCred,
+/ valueToCred, outputsContainExpectedValueAtCred,
+/ isScriptInvokedEntries, pscriptContextTxInfo) are that machinery's
+/ public face; the on-chain subjects are the two validators.
+
+/ Inexpressible legs, recorded not silenced:
+/
+/ CONTEXT-VIEWS: the global validator reads inputs, reference
+/ inputs, outputs, signatories, the withdrawals (ptxInfo'wdrl
+/ :1040-1041), the mint (:1108, :1145), the redeemer (:1079) and
+/ the redeemers map (:1158); the base validator reads the
+/ withdrawals. The only documented checked TxInfo views are the
+/ signatories and the validity lower bound (KRD-06, KRD-15(5),(6));
+/ withdrawals, mint, reference inputs, outputs and the redeemers
+/ map have no sanctioned view, and ScriptInfo (:1125) is not a
+/ TxInfo view at all.
+/
+/ REDEEMER-DISPATCH (:1088-1131): the PTransferAct / PSeizeAct
+/ dispatch is in-policy constructor dispatch over a value the
+/ surface cannot reach (KRD-15(4)); the family idiom is separate
+/ artifacts per decision path (KRD-15(4)), but each path's
+/ extraction -- proof lists, positional reference-input indexing by
+/ dropFast/phead (:692, :771, :1134-1135) -- is itself beyond the
+/ surface.
+/
+/ RECURSION-ALGEBRA: the sorted value algebra -- tokenPairsUnion
+/ (:140-176), currencyPairsUnion (:178-220), valueUnion (:222-232),
+/ negateTokens (:308-325), subtractTokens (:327-374),
+/ valueEqualsDeltaCurrencySymbol (:817-875), the dropFast/dropR/
+/ tailsN fast-drop family (:71-97) and builtinListLengthFast
+/ (:108-120) -- is pfix recursion over builtin lists with cons
+/ construction and three-way ordering branches. The sanctioned set
+/ has no recursion, no list walking and no list construction
+/ (KRD-15; the CU-162 JOIN class).
+/
+/ TRAVERSALS: valueFromCred (:486-532), valueToCred (:534-556),
+/ outputsContainExpectedValueAtCred (:562-644), assetQtyInValue
+/ (:234-276), tokensForCurrencySymbol (:278-306),
+/ findReferenceInputByCS (:650-667),
+/ checkTransferLogicAndGetProgrammableValue (:673-744),
+/ checkMintLogicAndGetProgrammableValue (:750-811),
+/ checkCorrespondingThirdPartyTransferInputsAndOutputs (:881-935),
+/ processThirdPartyTransfer (:938-1011) and enforceNSpendRedeemers
+/ (:1017-1031) walk ledger lists with positional indexing
+/ (dropFast, phead/ptail), value-map reads and pair construction
+/ (KRD-15(5),(6), plus the recursion gap).
+/
+/ CONSTR-DECODE: isRewardingScriptInfo (:453-455) and
+/ enforceNSpendRedeemers' spend/non-spend tag tests (:1020-1029;
+/ the ScriptPurpose constr index 1) are raw-wire constructor
+/ inspections (KRD-15(4)). The input-index length gate
+/ (builtinListLengthFast # inputIdxsLen #== inputIdxsLen, :1159;
+/ twin DList.length == plgrLengthInputIdxs,
+/ ProgrammableLogicBasePlinth.hs:700) has no length intrinsic on
+/ this surface (the CU-162 INTEGERS note).
+/
+/ WD-DISJUNCTION (checkTransfer :722-723; twin :409-412): the
+/ transferScriptOk disjunction -- the node's transfer-logic
+/ credential equals the cached script OR is withdrawal-invoked --
+/ needs the scalar disjunction; the attested family idiom is the
+/ scalar & conjunction over short per-leg bindings, and no accepted
+/ karda artifact spells scalar | (the CU-088/CU-060/CU-115 note).
+/ The invoked arm is credInWithdrawals below; the cached-equality
+/ arm is transferScriptMatches below; the disjunction itself stays
+/ contract.
+/
+/ What the locked surface does express are the eight decision cores
+/ with policy content, rendered as pure Boolean kernels over
+/ relocated values (the CU-084 amounts / CU-085 inputs / CU-089
+/ resolved-bounds / CU-060 window device): membership, equality,
+/ the < >= comparisons, the scalar & conjunction and the &/
+/ universal over already-resolved vectors are the attested idiom
+/ (fixture:4; CU-115 withdrawalInvoked; CU-166; CU-060; CU-162
+/ minValueHolds). Every kernel's operands arrive in
+/ already-comparable spellings by parameter (the CU-083 device):
+/ the source compares currency symbols, credentials and quantities,
+/ none of which this surface constructs from wire data.
+
+/ credInWithdrawals: the withdrawal-invocation decision shared by
+/ five use sites -- isScriptInvokedEntries (:433-451, the helper's
+/ own comment "Check whether a credential appears in withdrawals.",
+/ :432) driving valueFromCred's script-credential staking arm
+/ (:521), checkTransfer's transfer-logic leg (:723), checkMint's
+/ match arm (:786) and SeizeAct's issuer-logic leg (:1156) -- and
+/ mkProgrammableLogicBase's whole decision (:1045-1058; the twin is
+/ literally DMap.member stakeCred wdrl,
+/ ProgrammableLogicBasePlinth.hs:604-613): the head-then-tail walk
+/ (:1044-1057) flattens to membership over the withdrawal
+/ credentials. The withdrawals list itself is a recorded gap
+/ (CONTEXT-VIEWS), so the credential and the already-fetched
+/ withdrawal-credential vector arrive by parameter, in
+/ already-comparable spellings (the CU-083 device; the CU-115
+/ withdrawalInvoked shape). 1b: the credential is invoked/present;
+/ 0b: it is not.
+credInWithdrawals:{[cred;withdrawalCreds]
+  present:cred in withdrawalCreds;
+  present };
+
+/ signedByOwner: valueFromCred's pubkey-credential staking arm
+/ (:513-517; twin :250-255): an input owned by the programmable
+/ credential whose staking hash is a pubkey credential counts
+/ toward the aggregated value only if that key signed the
+/ transaction (txSignedByPkh :457-459 is pelem over the
+/ signatories). The signatories are a documented checked TxInfo
+/ view (KRD-06, KRD-10), so the kernel takes the checked TxInfo and
+/ the resolved owner key; the input walk that resolves the owner is
+/ TRAVERSALS above. Disclosure for review: combinator policies and
+/ the CU-166 entirelyAfter kernel are the attested tx-taking
+/ lambdas on this surface. 1b: the owner signed; 0b: it did not.
+signedByOwner:{[tx;ownerPkh]
+  signed:(ownerPkh) in tx`signatories;
+  signed };
+
+/ transferScriptMatches: the left disjunct of checkTransfer's
+/ transferScriptOk (:722; twin dirNodeTransferLogic ==
+/ cachedTransferScript, ProgrammableLogicBasePlinth.hs:409-411):
+/ the proof's directory node carries the cached transfer-logic
+/ script. 1b: it does; 0b: it does not; the OR with the invoked arm
+/ (credInWithdrawals above) stays contract (WD-DISJUNCTION above).
+transferScriptMatches:{[transferScript;cachedScript]
+  matches:transferScript=cachedScript;
+  matches };
+
+/ nodeMatchesKey: checkTransfer's keyMatch leg (:724) and
+/ checkMint's match-arm key test (:783; twin keyMatch :413 and
+/ nodeKey == mintCs :455): the directory node's key equals the
+/ walked entry's currency symbol. 1b: the node governs the entry;
+/ 0b: it does not.
+nodeMatchesKey:{[nodeKey;currentCs]
+  matches:nodeKey=currentCs;
+  matches };
+
+/ firstNonAdaIsCs: hasCsFirstNonAda's decision (:465-470; twin
+/ :219-231), the directory-node sanity leg shared by checkTransfer
+/ (:708, :725), checkMint (:787, :798) and SeizeAct (:1157): the
+/ value's first non-Ada currency symbol equals the protocol-params
+/ directory-node CS. The ptail traversal that isolates the first
+/ non-Ada entry (:469-470) is TRAVERSALS above, so the resolved
+/ first non-Ada CS arrives by parameter. 1b: the node value is the
+/ protocol's; 0b: it is not.
+firstNonAdaIsCs:{[firstNonAdaCs;directoryNodeCs]
+  matches:firstNonAdaCs=directoryNodeCs;
+  matches };
+
+/ intervalBrackets: the sorted-directory bracket decision --
+/ checkTransfer's skip arm (:703-707) and checkMint's interval arm
+/ (:794-798; twin coverLower/coverUpper :463-464): the node's key
+/ lies below the entry's CS and the entry's CS lies below the
+/ node's next pointer, so a node strictly between directory
+/ entries governs the entry. Both orderings keep the source's
+/ operand order; the conjunction is the attested scalar & (CU-166,
+/ CU-060). 1b: the entry is bracketed; 0b: it is not; the arms'
+/ conjoinment with the firstNonAdaIsCs conjunct stays with the
+/ traversal that sequences them.
+intervalBrackets:{[nodeKey;currentCs;nodeNext]
+  below:nodeKey<currentCs;
+  above:currentCs<nodeNext;
+  bracket:below&above;
+  bracket };
+
+/ qtysCovered: tokenPairsContain's per-pair decision (:376-407;
+/ twin biTokenPairsContain :185-205) as a universal over
+/ already-resolved (actual, required) quantity vectors: every
+/ required quantity is covered by the corresponding actual
+/ quantity, in the source's own operand order actual >= required
+/ (:396). The sorted walk with its early exits, skip arms and
+/ negative-required handling (:397-403) is TRAVERSALS above; the
+/ reduction's behavior on an empty vector is unattested on this
+/ surface (the CU-162 minValueHolds note) -- recorded, not claimed.
+/ Consumed by SeizeAct's balance invariant (checkBalanceInvariant
+/ :949-958). 1b: the actuals cover the requirements; 0b: they do
+/ not.
+qtysCovered:{[actualQtys;requiredQtys]
+  covered:&/actualQtys>=requiredQtys;
+  covered };
+
+/ qtySufficient: hasAtLeastAssetInProgOutputs' terminal decision
+/ (:569-589: the accumulated quantity at the programmable
+/ credential has reached the required quantity, :571-572 and the
+/ exhausted-list base :587; twin :311-323), the per-asset leg of
+/ outputsContainExpectedValueAtCred. actualQty is the accumulated
+/ quantity; the output walk that accumulates it is TRAVERSALS
+/ above. 1b: the required quantity is present; 0b: it is not.
+qtySufficient:{[actualQty;requiredQty]
+  sufficient:actualQty>=requiredQty;
+  sufficient };
+
+/ Validator parameters: the base validator's stake credential
+/ (:1037-1038) and the global validator's protocol-params currency
+/ symbol (:1064-1065) have no locked destination. The locked
+/ combinator takes none (KRD-19(3)) and the datum-module relocation
+/ default has no datum module to live in on a non-spending path
+/ (the CU-060/CU-162/CU-166 disposition); no identity literals are
+/ involved, so no placeholder question arises (KRD-12). Both remain
+/ named contract parameters only, consumed by the kernels above.
+
+/ Time mapping: the source states no validity or time fence
+/ anywhere (searched this session: no validity-interval or POSIX
+/ construct occurs in the pinned file) -- the KRD-16 helper pins do
+/ not arise.
+
+/ Variant record: the repo's Plinth twin
+/ src/SmartTokens/Contracts/ProgrammableLogicBasePlinth.hs (same
+/ commit, sha256
+/ e6df97298c04fe63f3b8ef3a06c3e39bc6a01e8c2ec6a0123fee0e3a9cd51161,
+/ plinthProgrammableLogicBaseScript :705-707 and
+/ plinthProgrammableLogicGlobalScript :709-711) is the unselected
+/ side of the comparison -- the same two validators in typed form.
+/ It pins the semantics this record cites: the base validator's
+/ membership (:604-613), the transfer arm's transferScriptOk /
+/ keyMatch / validDirNode conjunction (:403-417), the mint arm's
+/ two shapes (:455-468), biTokenPairsContain (:185-205),
+/ enforceNSpendRedeemers with isSpendingPurpose (:584-597, :215-217)
+/ and the inputIdxLenOk gate (:700). Only the row-pinned Plutarch
+/ source is translated.
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ deploys nothing on-chain -- it accepts nothing and rejects
+/ nothing. Against the source the relation is neither weaker nor
+/ stronger as a policy: the artifact states no endpoint at all, and
+/ the source's endpoints are rewarding validators no locked
+/ combinator can state (KRD-15(2)), so there is no input class on
+/ which both decide. Every decision leg with policy content the
+/ surface can spell is rendered above, and the omissions are ledger
+/ views, redeemer dispatch, recursion algebra, positional
+/ traversals, constructor decoding, the scalar disjunction and the
+/ length gate -- never a weaker surrogate that would accept a
+/ transaction the source rejects.

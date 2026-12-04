@@ -1,0 +1,8 @@
+program CanonicalThresholdB9;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const Authorizers: AuthorizerSet = set(a1, a2, a3);
+begin
+  require CountUnique(Context.Tx.Signatories bounded 9 in Authorizers) >= 2;
+  accept
+end.

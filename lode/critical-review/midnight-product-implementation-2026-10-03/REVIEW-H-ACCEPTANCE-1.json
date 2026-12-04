@@ -1,0 +1,401 @@
+{
+  "format": "cabol-independent-implementation-review",
+  "version": 1,
+  "review": "H acceptance driver and controller Make integration first review",
+  "date": "2026-10-03",
+  "reviewer": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true,
+    "forkTurns": "none",
+    "author": false,
+    "subagents": false,
+    "dispatchProvenance": "Parent explicitly confirmed tool dispatch model=gpt-6-astra, reasoning_effort=xhigh, fork_turns=none; recorded as controller/tool dispatch metadata."
+  },
+  "reviewedCommit": "87bddd35acafbcc5caa45ed6afe9381c958e20c7",
+  "headAtReport": "17f2e86fddb94ef1ee60971beeaecdcd24bbe528",
+  "sourceCommits": [
+    "b9dbedf25",
+    "e6b7da04a"
+  ],
+  "integrationCommits": [
+    "8fde3143f",
+    "7a3e6c6dd",
+    "87bddd35a"
+  ],
+  "verdict": "REVISE",
+  "verdicts": {
+    "acceptanceDriver": "REVISE",
+    "cleanupCorrection": "ACCEPT",
+    "controllerMakeAcceptanceArgumentTransportAndModeWiring": "ACCEPT"
+  },
+  "summary": "All 16 pinned mock tests pass, including separate-session cleanup and literal Make path transport. The prerequisite validator nevertheless admits structurally incomplete or internally inconsistent prior-gate reports. Fix H-ACCEPTANCE-1 before using the driver to authorize progression between real gates. This review is source/mock evidence only; it does not qualify installation, native artifacts, actual proofs or live execution.",
+  "scope": {
+    "authorityRead": [
+      "AGENTS.md (tracked symlink to CLAUDE.md)",
+      "CLAUDE.md",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+      "test/midnight_product/fixtures/protocol-v1.json",
+      "lode/midnight-product-work-orders/H-installed-runtime.json",
+      "lode/midnight-product-work-orders/H-acceptance-driver-result.json",
+      "Relevant Midnight sections of lode/STATE.md, lode/GAPS.md and lode/ROADMAP.md"
+    ],
+    "contextFiles": "No applicable CONTEXT.md found in repository ancestry or the pinned tracked tree.",
+    "files": [
+      "scripts/test/midnight_product_acceptance.py",
+      "test/midnight_product/acceptance/test_driver.py",
+      "test/midnight_product/acceptance/mock_cli.py",
+      "test/midnight_product/acceptance/test_make_targets.py",
+      "Makefile"
+    ],
+    "productionSeamsRead": [
+      "src/midnight_product_commands.ml",
+      "src/midnight_product_bridge.ml",
+      "src/midnight_product_cli.ml",
+      "src/midnight_product_config.ml",
+      "src/midnight/direct_toolchain.ml",
+      "src/midnight/direct_lifecycle.ml",
+      "src/midnight/direct_package_check.ml",
+      "runtime/midnight/prove.mjs",
+      "runtime/midnight/read.mjs",
+      "runtime/midnight/describe.mjs",
+      "runtime/midnight/deploy.mjs",
+      "runtime/midnight/transactions.mjs",
+      "runtime/midnight/journal.mjs",
+      "runtime/midnight/config.mjs",
+      "examples/midnight/privacy_bulletin_board.cabol",
+      "test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol"
+    ],
+    "method": "Read git show/archive of the exact pin; execute only extracted Python/mock Make tests. An empty .git directory was added to the disposable archive solely to retain the public-cache checkout-refusal test condition. No source/test files were changed. Later source and pending shared-schema work are excluded.",
+    "excluded": [
+      "New shared-schema examples and their not-yet-present test/midnight_product/schema suite. The pinned Makefile references this pending suite; this review does not accept its implementation or claim that the full aggregate passes.",
+      "Nix/native/keygen/prover/Docker/live/network/secret/agent/download operations"
+    ]
+  },
+  "sourcePins": [
+    {
+      "path": "scripts/test/midnight_product_acceptance.py",
+      "sha256": "2056998576c8d95fabe03b9c8252fc85d199050f74cac287a2a9cc5b8b97edf1"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_driver.py",
+      "sha256": "159e5c4a38866e7b83aa919bf5b963e6156547e9d045993f3ef5946902d96c45"
+    },
+    {
+      "path": "test/midnight_product/acceptance/mock_cli.py",
+      "sha256": "ca099ca20ce2325f0f3b64d90f8dbdc2c042506747b50f3676f62d48c99eda33"
+    },
+    {
+      "path": "test/midnight_product/acceptance/test_make_targets.py",
+      "sha256": "d4e12fbc2db2c0ffe464024f2a8983de6e7d7004ff606628ade07c2afcfa86e3"
+    },
+    {
+      "path": "Makefile",
+      "sha256": "a60421e94547a5d3b697242b4c77a67016aa61491c5bfea19987ffbec4386c34"
+    }
+  ],
+  "findings": [
+    {
+      "id": "H-ACCEPTANCE-1",
+      "severity": "medium",
+      "priority": "P2",
+      "status": "open",
+      "title": "Prerequisite admission does not enforce the semantics of a completed gate",
+      "location": {
+        "path": "scripts/test/midnight_product_acceptance.py",
+        "startLine": 248,
+        "endLine": 282
+      },
+      "evidence": "prerequisites() checks positive proofCount but omits circuit coverage/scenarioCount and board minimum proof count; it counts reads without unique step/family/address coverage; it does not replay receipt uniqueness/order/address coherence; and its step check trusts each supplied expectedExitCode instead of fixed expected exits. It omits deploy/call/read/describe command labels and accepts duplicate step labels.",
+      "reproduction": "A complete positive synthetic fixture passes. Twelve separate mutations also pass: empty board circuit coverage, zero scenarioCount, one proof for both board circuits, duplicate txId, duplicate txHash, decreasing blockHeight, wrong family address on a transaction, nine duplicate board-initial reads with no scalar reads, wrong read address, missing all live command rows, wrong-secret exitCode=expectedExitCode=0, and duplicate step. Existing mock/source/pins/age/network rejection controls still reject.",
+      "impact": "Replay/devnet/preprod admission can treat incomplete or inconsistent controller-held reports as proof that earlier semantic gates passed. The current driver normally emits stronger reports, but the validator does not enforce that contract when consuming earlier same-version files.",
+      "trustBoundary": "Reports remain trusted controller-local evidence, not authenticated attestations. This finding concerns schema/semantic completeness and consistency only. It does not ask for signatures, cryptography, independent provider attestation, or protection against an actor who can fabricate all local evidence.",
+      "requestedChange": "Share a fixed per-mode report validator or equivalent explicit checks. Require exactly one row per mandatory command step and fixed expected/actual exit codes, full unique read coverage bound to the family deployment address/package, complete proof coverage/counts, and coherent unique receipts. Keep installed compiler/source/tool/runtime/network/age and mock-refusal checks. Add paired valid-report and individually corrupted-report regressions before or with the fix.",
+      "requiredValidation": {
+        "prerequisiteModes": {
+          "offline": [],
+          "replay": [
+            "offline on the same network"
+          ],
+          "devnet": [
+            "offline/devnet",
+            "replay/devnet"
+          ],
+          "preprod": [
+            "offline/preprod",
+            "replay/preprod",
+            "devnet/devnet"
+          ]
+        },
+        "expectedStepExitCodes": {
+          "offline": {
+            "board-source-check": 0,
+            "board-compile": 0,
+            "board-recompile": 0,
+            "board-bundle-check": 0,
+            "scalar-source-check": 0,
+            "scalar-compile": 0,
+            "scalar-recompile": 0,
+            "scalar-bundle-check": 0,
+            "scalar-tamper": 3
+          },
+          "replay": {
+            "board-source-check": 0,
+            "board-compile": 0,
+            "board-recompile": 0,
+            "board-bundle-check": 0,
+            "scalar-source-check": 0,
+            "scalar-compile": 0,
+            "scalar-recompile": 0,
+            "scalar-bundle-check": 0,
+            "scalar-tamper": 3,
+            "empty-replay-rejected": 2,
+            "board-prove": 0,
+            "scalar-prove": 0
+          },
+          "devnet": {
+            "board-source-check": 0,
+            "board-compile": 0,
+            "board-recompile": 0,
+            "board-bundle-check": 0,
+            "scalar-source-check": 0,
+            "scalar-compile": 0,
+            "scalar-recompile": 0,
+            "scalar-bundle-check": 0,
+            "scalar-tamper": 3,
+            "empty-replay-rejected": 2,
+            "board-prove": 0,
+            "scalar-prove": 0,
+            "board-deploy": 0,
+            "board-post": 0,
+            "board-clear": 0,
+            "scalar-deploy": 0,
+            "scalar-set": 0,
+            "board-initial": 0,
+            "board-after-vacant-rejection": 0,
+            "board-posted": 0,
+            "board-after-rejections": 0,
+            "board-cleared": 0,
+            "board-after-unknown": 0,
+            "scalar-initial": 0,
+            "scalar-updated": 0,
+            "scalar-after-rejection": 0,
+            "board-describe": 0,
+            "scalar-describe": 0,
+            "board-vacant-clear": 5,
+            "board-occupied-post": 5,
+            "board-wrong-secret": 5,
+            "board-unknown-entry": 2,
+            "scalar-bad-argument": 2
+          },
+          "preprod": {
+            "board-source-check": 0,
+            "board-compile": 0,
+            "board-recompile": 0,
+            "board-bundle-check": 0,
+            "scalar-source-check": 0,
+            "scalar-compile": 0,
+            "scalar-recompile": 0,
+            "scalar-bundle-check": 0,
+            "scalar-tamper": 3,
+            "empty-replay-rejected": 2,
+            "board-prove": 0,
+            "scalar-prove": 0,
+            "board-deploy": 0,
+            "board-post": 0,
+            "board-clear": 0,
+            "scalar-deploy": 0,
+            "scalar-set": 0,
+            "board-initial": 0,
+            "board-after-vacant-rejection": 0,
+            "board-posted": 0,
+            "board-after-rejections": 0,
+            "board-cleared": 0,
+            "board-after-unknown": 0,
+            "scalar-initial": 0,
+            "scalar-updated": 0,
+            "scalar-after-rejection": 0,
+            "board-describe": 0,
+            "scalar-describe": 0,
+            "board-vacant-clear": 5,
+            "board-occupied-post": 5,
+            "board-wrong-secret": 5,
+            "board-unknown-entry": 2,
+            "scalar-bad-argument": 2
+          }
+        },
+        "stepRules": [
+          "Each required step occurs once; reject duplicates. A fixed v1 schema may reject unknown steps as well.",
+          "passed is true; exitCode and expectedExitCode each equal the table value; ownedProcessGroupStopped is true.",
+          "Keep semantic outcome records separate from command exit: a zero exit alone does not prove ledger/proof/receipt correctness."
+        ],
+        "proofRules": {
+          "families": [
+            "board",
+            "scalar"
+          ],
+          "rowsPerFamily": 1,
+          "requiredCircuits": {
+            "board": [
+              "post_message",
+              "clear_message"
+            ],
+            "scalar": [
+              "set_counter"
+            ]
+          },
+          "minimumProofCount": {
+            "board": 2,
+            "scalar": 1
+          },
+          "minimumScenarioCount": 1,
+          "rules": [
+            "Integer count fields; no booleans accepted as counts.",
+            "proofVerified must be true. Package digest must match the report package for that family.",
+            "Require exact unique circuit coverage and a valid opaque evidenceRef. Keep references separate from private evidence."
+          ]
+        },
+        "readStepFamilies": {
+          "board-initial": "board",
+          "board-after-vacant-rejection": "board",
+          "board-posted": "board",
+          "board-after-rejections": "board",
+          "board-cleared": "board",
+          "board-after-unknown": "board",
+          "scalar-initial": "scalar",
+          "scalar-updated": "scalar",
+          "scalar-after-rejection": "scalar"
+        },
+        "readRules": [
+          "Exactly these nine unique read step/family pairs, each once.",
+          "Bind each contractAddress to that family's deployment receipt address and each packageDigest to the same family package.",
+          "Require ledgerAssertionsPassed, verifierKeysCheckedByInstalledRead and privateProvidersUnavailable to be true.",
+          "Do not infer actual provider isolation beyond the unavailable-private-provider black-box check already used."
+        ],
+        "receiptStepFamilies": [
+          {
+            "family": "board",
+            "step": "deploy"
+          },
+          {
+            "family": "board",
+            "step": "post"
+          },
+          {
+            "family": "board",
+            "step": "clear"
+          },
+          {
+            "family": "scalar",
+            "step": "deploy"
+          },
+          {
+            "family": "scalar",
+            "step": "set"
+          }
+        ],
+        "receiptRules": [
+          "Exactly one row for each of the five family/step operations.",
+          "Require status=success, a valid operationId, contractAddress, packageDigest, txId, txHash, blockHash and nonnegative integer blockHeight.",
+          "Require pairwise distinct txId values and pairwise distinct txHash values; do not derive one from the other or require a within-receipt inequality that the protocol does not specify.",
+          "Require coherent operation IDs and each family's call addresses to match its deployment address.",
+          "Enforce nondecreasing blockHeight in the recorded sequential receipt order, allowing equal heights.",
+          "Do not require block hashes to be unique: multiple operations can share a block."
+        ],
+        "networkPackageNote": "Preprod and devnet packages remain separately network-bound. This finding does not require equality of package digests across networks."
+      }
+    }
+  ],
+  "acceptedObservations": [
+    {
+      "area": "Production output schemas",
+      "evidence": "Source/bundle result format and readiness fields agree with src/midnight_product_commands.ml:49-68. Its output() prints response.result, matching the driver's unwrapped proof/read/transaction handling. Proof attestation matches runtime/midnight/prove.mjs:156-158; read matches read.mjs:33-42; operation result matches deploy.mjs:82-96 and separately observed receipt identities."
+    },
+    {
+      "area": "Board and scalar assertions",
+      "evidence": "The driver checks six board and three scalar public reads, exact expected typed values, stable posted nonzero author key across rejection, POST/CLEAR state changes, vacant clear/occupied post/wrong secret/unknown-entry rejection, and Uint64 maximum plus overflow. Source fixture state/reset meanings match these checks. This is reviewed logic plus mock coverage, not observed chain execution."
+    },
+    {
+      "area": "Readonly provider references",
+      "evidence": "Derived profile retains public compatibility and indexer references, changes wallet/password paths to absent run-local paths, passes an absent witness path, removes proof-server credentials and uses loopback port 1. Successful installed read invokes deployed verifier-key verification. This establishes intended black-box unavailability checks; no packet capture or actual read was performed."
+    },
+    {
+      "area": "Cleanup",
+      "evidence": "stop_owned_process() first terminates a still-running CLI, gives its cleanup handlers up to 3 seconds, then signals only its owned CLI process group with SIGKILL, reaps and observes group absence for up to 1 second. Production Direct_toolchain.execute installs SIGTERM/SIGINT handlers and cleans its own separate-session tool/runtime group. Paired mock tests confirm the separate-session handler marker, child stopped state, retained operation ID, and same-group orphan stopped state."
+    },
+    {
+      "area": "Cleanup report scope",
+      "evidence": "ownedProcessGroupStopped records observed absence of the driver-owned CLI group. It does not independently enumerate or prove absence of separate-session descendants. Their cleanup remains the installed compiler/bridge responsibility; the mock handler test verifies that the driver allows that cleanup path to run. Cleanup grace is additional to the command deadline."
+    },
+    {
+      "area": "State and evidence",
+      "evidence": "Fresh persistent run directories remain under the private state path outside checkouts. The driver does not delete application/encrypted evidence/journals or resume/repeat writes automatically. It retains operation IDs parsed from bounded stderr, prints fixed labels, captures but does not publish raw child output, and writes new evidence files exclusively."
+    },
+    {
+      "area": "Secrets and process arguments",
+      "evidence": "Driver reads the public profile, public source, prerequisite reports and generated public manifest; it only checks existence or passes witness/scenario/seed/password/credential references. Child argv is a list with no shell. The child environment is fixed minimal PATH/HOME/TMPDIR/LANG/LC_ALL, plus only an explicit validated external public tool cache reference. Optional cache code does not read/copy/repair contents."
+    },
+    {
+      "area": "Make integration",
+      "evidence": "New acceptance paths are exported and expanded as quoted shell variables. The pinned Make tests confirm literal dollar-parenthesis/backtick paths reach argv without executing, exact replay/devnet/preprod modes/networks, 1/2/3 prerequisites, explicit live flags only for live targets, cache forwarding, and missing-profile/state refusal. Aggregate recipes schedule unit/install/compatibility submakes sequentially; live targets stay explicit. The full aggregate was not executed."
+    }
+  ],
+  "verification": [
+    {
+      "kind": "pinned mock suite",
+      "cwd": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-h-review-87bddd35a-0v6l7zjq",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py' > review-unit.log 2>&1",
+      "exitCode": 0,
+      "result": "16 tests passed in 66.397 seconds (14 driver + 2 Make).",
+      "logSha256": "8e70b505a31345b79a404f9980ea99b8c835d8b6421e8e0cd4a870bc5f085923",
+      "summaryOutput": "Ran 16 tests in 66.397s\n\nOK",
+      "meaning": "Mock orchestration and argument/cleanup coverage only; cannot qualify a real prerequisite."
+    },
+    {
+      "kind": "paired pure prerequisite reproducer",
+      "cwd": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T/midnight-h-review-87bddd35a-0v6l7zjq",
+      "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 20 python3 -B reproduce_prerequisites.py > review-prerequisites.json",
+      "exitCode": 0,
+      "scriptSha256": "663ce1721208a414252f2b4eef517ef86391dd9ee81ffa5d383b5c4789dd84be",
+      "result": {
+        "controls_rejected": {
+          "evidenceKind": true,
+          "finishedEpochSeconds": true,
+          "networkId": true,
+          "pins": true,
+          "sources": true
+        },
+        "invalid_accepted": {
+          "decreasing_block_height": true,
+          "duplicate_initial_reads_no_scalar": true,
+          "duplicate_step": true,
+          "duplicate_transaction_hash": true,
+          "duplicate_transaction_id": true,
+          "empty_board_circuit_coverage": true,
+          "missing_live_command_steps": true,
+          "negative_command_claims_exit_zero": true,
+          "one_proof_for_two_board_circuits": true,
+          "wrong_read_address": true,
+          "wrong_transaction_family_address": true,
+          "zero_scenario_count": true
+        },
+        "valid_complete_reports_accepted": true
+      },
+      "meaning": "Disposable synthetic validator fixtures. prepare()/execute()/run() are never called; no product process, proof, chain, provider or credential input is involved."
+    }
+  ],
+  "reproducer": {
+    "filename": "reproduce_prerequisites.py",
+    "instructions": "Extract the reviewed source pin to a disposable directory, write this exact script there, and run the listed command. Its assert statements reproduce the current defect; after a correct fix, invalid_accepted entries should become false and those defect assertions should fail. Keep this fixture out of real acceptance inputs.",
+    "python": "\"\"\"Synthetic validator-only fixtures: no product, provider, secret, or network.\"\"\"\nimport copy\nimport importlib.util\nimport json\nfrom pathlib import Path\nimport tempfile\nimport time\n\nroot = Path.cwd()\nspec = importlib.util.spec_from_file_location('acceptance', root / 'scripts/test/midnight_product_acceptance.py')\ndriver = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(driver)\nidentities = {'installedCliSha256': 'a' * 64, 'installedCli': '/nix/store/fixture/bin/cabol',\n              'sources': {'board': 'b' * 64, 'scalar': 'c' * 64}, 'pins': {'public': 'fixture'}}\npackages = {'board': 'd' * 64, 'scalar': 'e' * 64}\naddresses = {'board': '1' * 64, 'scalar': '2' * 64}\nreads = {'board-initial': 'board', 'board-after-vacant-rejection': 'board',\n         'board-posted': 'board', 'board-after-rejections': 'board',\n         'board-cleared': 'board', 'board-after-unknown': 'board',\n         'scalar-initial': 'scalar', 'scalar-updated': 'scalar', 'scalar-after-rejection': 'scalar'}\noperations = [('board', 'deploy'), ('board', 'post'), ('board', 'clear'), ('scalar', 'deploy'), ('scalar', 'set')]\nbase_steps = {f + '-' + s: 0 for f in ('board', 'scalar') for s in ('source-check', 'compile', 'recompile', 'bundle-check')}\nbase_steps['scalar-tamper'] = 3\nproof_steps = {'empty-replay-rejected': 2, 'board-prove': 0, 'scalar-prove': 0}\nlive_steps = {**{f + '-' + s: 0 for f, s in operations}, **{s: 0 for s in reads},\n              'board-describe': 0, 'scalar-describe': 0, 'board-vacant-clear': 5,\n              'board-occupied-post': 5, 'board-wrong-secret': 5, 'board-unknown-entry': 2, 'scalar-bad-argument': 2}\n\ndef report(mode, network):\n    steps = dict(base_steps)\n    value = {**identities, 'format': driver.FORMAT, 'version': 1, 'status': 'pass',\n             'evidenceKind': 'installed-product', 'mode': mode, 'networkId': network,\n             'finishedEpochSeconds': int(time.time()), 'packages': packages.copy(),\n             'proofs': [], 'transactions': [], 'reads': []}\n    if mode != 'offline':\n        steps.update(proof_steps)\n        value['proofs'] = [{'family': f, 'proofVerified': True, 'packageDigest': packages[f],\n                           'proofCount': 2 if f == 'board' else 1, 'scenarioCount': 1,\n                           'circuits': ['post_message', 'clear_message'] if f == 'board' else ['set_counter'],\n                           'evidenceRef': str(driver.uuid.uuid4())} for f in packages]\n    if mode == 'devnet':\n        steps.update(live_steps)\n        value['transactions'] = [{'family': f, 'step': s, 'status': 'success', 'blockHeight': i,\n                                  'contractAddress': addresses[f], 'packageDigest': packages[f],\n                                  'operationId': str(driver.uuid.uuid4()), 'txId': f'{i + 1:064x}',\n                                  'txHash': f'{i + 101:064x}', 'blockHash': 'f' * 64}\n                                 for i, (f, s) in enumerate(operations)]\n        value['reads'] = [{'family': f, 'step': s, 'contractAddress': addresses[f], 'packageDigest': packages[f],\n                          'ledgerAssertionsPassed': True, 'verifierKeysCheckedByInstalledRead': True,\n                          'privateProvidersUnavailable': True} for s, f in reads.items()]\n    value['steps'] = [{'step': s, 'passed': True, 'exitCode': code, 'expectedExitCode': code,\n                       'ownedProcessGroupStopped': True} for s, code in steps.items()]\n    return value\n\nfixtures = [report('offline', 'preprod'), report('replay', 'preprod'), report('devnet', 'devnet')]\nwith tempfile.TemporaryDirectory(prefix='midnight-review-validator-only-') as td:\n    paths = [Path(td) / str(i) for i in range(3)]\n    args = driver.parser().parse_args(['--mode', 'preprod', '--live', '--network', 'preprod',\n                                      '--installed-cli', 'unused', '--profile', 'unused', '--state-dir', 'unused',\n                                      '--board-source', 'unused', '--scalar-source', 'unused', '--output', 'unused'])\n    args.prerequisite = [str(p) for p in paths]\n    def accepts(reports):\n        for p, value in zip(paths, reports):\n            p.write_text(json.dumps(value))\n        gate = driver.Acceptance(args, mocked=True)\n        gate.report.update(identities)\n        try:\n            gate.prerequisites()\n            return True\n        except driver.GateError:\n            return False\n    results = {'valid_complete_reports_accepted': accepts(fixtures), 'invalid_accepted': {}, 'controls_rejected': {}}\n    mutations = {\n        'empty_board_circuit_coverage': lambda r: r[1]['proofs'][0].update(circuits=[]),\n        'zero_scenario_count': lambda r: r[1]['proofs'][0].update(scenarioCount=0),\n        'one_proof_for_two_board_circuits': lambda r: r[1]['proofs'][0].update(proofCount=1),\n        'duplicate_transaction_id': lambda r: r[2]['transactions'][1].update(txId=r[2]['transactions'][0]['txId']),\n        'duplicate_transaction_hash': lambda r: r[2]['transactions'][1].update(txHash=r[2]['transactions'][0]['txHash']),\n        'decreasing_block_height': lambda r: r[2]['transactions'][1].update(blockHeight=0),\n        'wrong_transaction_family_address': lambda r: r[2]['transactions'][1].update(contractAddress=addresses['scalar']),\n        'duplicate_initial_reads_no_scalar': lambda r: r[2].update(reads=[copy.deepcopy(r[2]['reads'][0]) for _ in range(9)]),\n        'wrong_read_address': lambda r: r[2]['reads'][0].update(contractAddress=addresses['scalar']),\n        'missing_live_command_steps': lambda r: r[2].update(steps=[s for s in r[2]['steps'] if s['step'] not in {f + '-' + s for f, s in operations} | set(reads) | {'board-describe', 'scalar-describe'}]),\n        'negative_command_claims_exit_zero': lambda r: next(s for s in r[2]['steps'] if s['step'] == 'board-wrong-secret').update(exitCode=0, expectedExitCode=0),\n        'duplicate_step': lambda r: r[0]['steps'].append(copy.deepcopy(r[0]['steps'][0])),\n    }\n    # Heights begin at zero: raise the previous receipt before reversing order.\n    mutations['decreasing_block_height'] = lambda r: r[2]['transactions'][0].update(blockHeight=999)\n    for name, mutate in mutations.items():\n        changed = copy.deepcopy(fixtures); mutate(changed)\n        results['invalid_accepted'][name] = accepts(changed)\n    for key, value in [('evidenceKind', 'mock-orchestration'), ('sources', {}), ('pins', {}),\n                       ('finishedEpochSeconds', 1), ('networkId', 'devnet')]:\n        changed = copy.deepcopy(fixtures); changed[0][key] = value\n        results['controls_rejected'][key] = not accepts(changed)\n    print(json.dumps(results, indent=2, sort_keys=True))\n    assert results['valid_complete_reports_accepted']\n    assert all(results['invalid_accepted'].values())\n    assert all(results['controls_rejected'].values())\n"
+  },
+  "limits": [
+    "No Nix build, native compilation, keygen, prover, Docker, wallet/seed/credential reads, downloads, network requests, live writes, pushes or subagent dispatch occurred.",
+    "Final compiler/runtime closure build, installed CLI execution, native artifact compilation, actual local proof replay, devnet full cycles and separately authorized preprod execution remain pending.",
+    "The new shared schema suite is outside this pin and this review; unit/install/verify aggregates have not been run here.",
+    "No acceptance follows future unreviewed changes. A fresh independent review must inspect the remediation pin and paired regressions."
+  ],
+  "repositoryWrites": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-1.json"
+  ]
+}

@@ -1,0 +1,12 @@
+5550d33589d5f07ded244cb48706dc2ccd9f976e4ce65b0eef5f35cea150d799  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/CU-086-parameter-validation.karda
+18058b766af1e55651b2b87140d9f100cf4142350bf9b4fbb086d051669b5275  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/SOURCE.md
+2189e6925f3ba29aae59d584ec874b6a453cecbbb4c45e3a9ff7a376a54cabe7  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/LIMITATIONS.md
+af2a53bfaa56bba85a136a8ef09c2a710f82599a9fdc7431397030b2be28a1ab  examples/corpus-idiomatic/cardano-2026-08-29/CU-086-parameter-validation/VERIFICATION.md
+829cd4471e6835e13f2ff034d916a62328cab5730a2dac6a946c001b4f073c88  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda
+1979796f73fed558014e049d10dbf85134263ddc18eecd5e99754ae71b983b30  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/parameter-validation.ak
+27e3513485103675d498de779bd779ac90c617d1b80573eb83f7de9bc896e1e4  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/LICENSE

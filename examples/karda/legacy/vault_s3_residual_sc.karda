@@ -1,0 +1,35 @@
+/ W9-002/003 vault Stage S3 residual SC — locked Karda module form.
+/ (Lane 90 r2 item 4 translation of the retired vector program.)
+/
+/ The retired program composed three vector legs into one residual:
+/
+/   ASSERT "ben" IN SIGNERS
+/   VALID-LOWER >= 1000
+/   PAID-TO "ben" >= 40
+/
+/ The locked form keeps the three legs: a teaching-label signer count
+/ ("ben" stays ASCII — FAM-2), the validity lower bound, and the
+/ address-filtered paid fold. The retired vector route's bytewise
+/ accepts on short teaching signatories are refused here by the named
+/ KRD-10 key-shape check (holes, now closed); the Spending $ narrow
+/ keeps the retired `purpose: spending` gate (a non-Spending ScriptInfo
+/ rejects, as on the older envelope). Every ledger-shaped context
+/ agrees verdict-for-verdict (default and -O1).
+imports:`PlutusV3;
+s3Logic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  authorized: ["ben"];
+  signed: authorized in ctx`tx`signatories;
+  flags: int[signed];
+  count: +/ flags;
+  signer_ok: count >= 1;
+  timely: ctx[`tx;`validity;`from] >= 1000;
+  paid_lovelace: ctx`tx[`outputs;`paid_to("ben")];
+  funded: paid_lovelace >= 40;
+  ok: signer_ok & timely & funded;
+  require["vault s3 residual"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[s3Logic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

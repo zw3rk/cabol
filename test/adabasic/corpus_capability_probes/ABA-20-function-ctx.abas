@@ -1,0 +1,19 @@
+' Capability probe (r32 B8): correct-spelling twin for gap-record claims.
+' Origin: review-r31 n/n23-ctx-in-function.abas (body unchanged). Compiles at default and -O1;
+' pinned by check_capability_positive (static cite) + live compile
+' in --reverify. FUNCTION taking the ScriptContext as a parameter compiles.
+' r31 probe: FUNCTION taking the ScriptContext (CU-112 LIM bullet 1 says E2204)
+CONTRACT N23
+TARGET PlutusV3
+FUNCTION SignedBy(C AS ScriptContext, K AS PaymentKeyHash) AS Boolean
+    RETURN K IN C.Signers
+END FUNCTION
+VALIDATOR Vesting
+    SPENDING CONTEXT Ctx
+    IF SignedBy(Ctx, PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")) THEN
+        ACCEPT
+    ELSE
+        REJECT "no"
+    END IF
+END VALIDATOR
+END CONTRACT

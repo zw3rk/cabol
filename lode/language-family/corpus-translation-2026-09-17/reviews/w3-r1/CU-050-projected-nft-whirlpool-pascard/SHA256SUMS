@@ -1,0 +1,12 @@
+8ce19d96093bc2fc0f6c04b5bb0a7f4430fc79d0d076ad2b2a0e0a0cb359a931  examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/CU-050-projected-nft-whirlpool.pascard
+48c41178d3fc7c474d305a7d77be8019ca236c1537e13ce4d2221c4fc8e4378a  examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/SOURCE.md
+45b6069fbb19d14ed583023bb77cce84b1ecd536f8e42959f677a55d62efca54  examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/LIMITATIONS.md
+9b1244a0d912fa95997ebd4a16e09aa0ce4efdd431a6e0ae9b55a3861448ee5d  examples/corpus-idiomatic/cardano-2026-08-29/CU-050-projected-nft-whirlpool/VERIFICATION.md
+b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/PaimaStudios/projected-nft-whirlpool/53f8840c2535/cardano/validators/hololocker.ak
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+6c2777be3ca2e401aeeff93fddcb18cfdce98e7f587599195ecd9a75f94fc754  examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard
+ad5aa22cb62b868bb1155aae31c9e1adbafa5b1b0b88f4299bfd0a2d2dd59c73  examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard

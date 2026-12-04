@@ -1,0 +1,27 @@
+# SHA256SUMS — W2 round-2 senior re-review, cell CU-138-plutus-apps-use-case-escrow x adabasic
+# reviewer: moonshot-kimi/k3 (Kimi K3, moonshot-kimi provider), fresh context, reasoning max; executed 2026-09-26
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 811403f23 (W2 revise-round-1 commit)
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl was read READ ONLY (ledger/verification consistency check); no ledger was modified. Integration may rewrite ledgers after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT — F-1 applied exactly; a6_confirmed true; disposition: accepted-pending-route) ---
+5482b379c4e1c138620c999f7afef98017df1782d6dc358307e2d93c59f85262  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.abas
+# --- unit companions as re-reviewed (audited, not credited as proof) ---
+1acf123b95866c973b3d0583722301cc5a02fac0d3ddd672445beb7efdc15643  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/LIMITATIONS.md
+8aa23a67616c97d461af9fc679bc3f8bd3c49be99cbe087d02a98b3214e4adb6  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/SOURCE.md
+e3bd8dcccf74425036152228aee92c0c3102ae7d1be4b69fbd0aa9b0b0837ff1  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/VERIFICATION.md
+# --- corpus source of record + pinned helper (READ ONLY; never executed; hashes match the round-1 pins) ---
+90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Escrow.hs
+9e3da7bcb27794ea9ae0da12b3922b0ef0c31b3614298f4c812a20b4aab69b35  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs
+# --- style authorities (all match the round-1 pins) ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent bytes cited (CU-017 bare-REJECT ladder pattern; matches the round-1 pin) ---
+c8b8c637288f60ed88a10e18be0019a7b70ab83170eb31cc0e8a51cc92f54892  examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.abas
+# --- round-1 dossier audited (REVIEW.md hash matches its own SHA256SUMS self-pin) ---
+a000e73faf48a878b1f1f376b56f5289ac91d3ac1e69793ada806cd64743dc94  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-138-plutus-apps-use-case-escrow-adabasic/REVIEW.md
+8e4a252099fb20ec63baeea6723a50a6369b43cc1e80c5b37b446b34e09e700b  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-138-plutus-apps-use-case-escrow-adabasic/SHA256SUMS
+# --- campaign file read READ ONLY (updated by the controller after revise round 1; drift vs the round-1 pin e4607637... is the expected post-revise ledger rewrite) ---
+a2c67859f3c6af263f4a4a829c9c01c6c63d2907dded5244e97065da944f98dc  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl

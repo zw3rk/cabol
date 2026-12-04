@@ -1,0 +1,16 @@
+% probe-cap-datum-list-field -- lane 94 r32.
+% Minimal locked module attempting exactly the claimed feature: a
+% positional field read off a List-shaped datum (the CU-131/CU-208 true
+% wire: a Helios multi-field struct lowers to List, not Constr).
+% No such destructure exists: datum_field_integer/3 lowers to
+% data_constr_field, which reads a field off a Constr Data value only,
+% and there is no List counterpart (list_member/2 is membership-only,
+% datum_as_bytes/2 unwraps B only). The goal is undeclared, so check
+% refuses CLOG-E3008.
+
+:- module(probe_cap_datum_list_field, [probe_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(probe_spend/1).
+probe_spend(script_context(_TxInfo, _Redeemer, spending_script(_Ref, just(D)))) :-
+    datum_list_field(D, 0, _X).

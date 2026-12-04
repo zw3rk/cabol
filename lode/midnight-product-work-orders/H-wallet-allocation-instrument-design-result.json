@@ -1,0 +1,346 @@
+{
+  "format": "cabol-midnight-allocation-instrument-design",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-instrument-design",
+  "decision": "DESIGN_ONLY",
+  "summary": "Use Node's established V8 sampling heap profiler with immediate in-process projection to fixed numeric categories, starting with synthetic mocks. Export restrictions do not themselves prohibit transient profiler metadata inside the executor. The Node 24 reference implementation forces GC at retrieval and provides no hard internal profile-memory limit or dropped-sample count; these limits must remain explicit. The exact installed patch is not qualified here. This design authorizes no implementation or live run, and the accepted OOM-disturbed observation supports no cause or optimization claim.",
+  "author": {
+    "agent": "/root/design_wallet_allocation_instrument",
+    "role": "Design author; not an independent implementation reviewer",
+    "controllerSpecifiedModel": "gpt-6-astra",
+    "controllerSpecifiedReasoning": "xhigh",
+    "provenance": "The work order and parent task specify Astra xhigh. No provider fallback or nested dispatch occurred. Backend identity is not independently attested by an available tool.",
+    "actualBackendAttestationAvailable": false,
+    "nestedAgents": 0
+  },
+  "scope": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-design-20261004",
+    "branch": "midnight/wallet-allocation-design-20261004",
+    "observedCleanBase": "977428c4a375f7a6613cd4b60c4d7619eaaab559",
+    "workOrderBaseField": "ed967ffda",
+    "baseResolution": "The parent explicitly assigned clean base 977428c4a. The checked-out branch and clean HEAD match that assignment. The older base field in the work order is recorded, not silently treated as HEAD.",
+    "onlyWrite": "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json",
+    "instructions": "Read the exact work order first. Read applicable root AGENTS.md and CLAUDE.md; no CONTEXT.md or deeper instruction file was present at the checked root, lode, or work-order directory levels. Public content reads stayed within the work-order allowlist, with primary Node/V8 web documentation for profiler facts.",
+    "notPerformed": [
+      "No source, test, fixture, Make, Nix or existing dossier edit.",
+      "No installed runtime or SDK content access, SDK import, Node execution, wallet operation, network service operation, heap snapshot or live profiler session.",
+      "No private profile, seed, native stderr, raw stream, old capture or cache-content read, hash, copy or publication.",
+      "No heavy build, project test gate, nested agent, process signal or push."
+    ]
+  },
+  "acceptedEvidence": {
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-MEASUREMENT-1.json",
+    "reviewVerdict": "ACCEPT",
+    "observation": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-numeric-observation.json",
+    "qualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-qualification.json",
+    "independentlyChecked": {
+      "duplicateKeysRejected": true,
+      "recordCounts": { "base": 82, "pipeline": 60, "apply": 59, "replay": 59 },
+      "totalRows": 260,
+      "sameIncreasingSampleKeysPerStream": 58,
+      "terminalRows": 0,
+      "publicObservationDigestMatchesQualification": true,
+      "fourPublicHelperDigestsMatchObservation": true,
+      "makeExitCode": 2,
+      "executorExitCode": 0,
+      "elapsedSeconds": 173.822,
+      "nativeOomSignature": true,
+      "complete": false,
+      "timingRatios": [null, null],
+      "timingVerdicts": ["inconclusive", "inconclusive"]
+    },
+    "validationLimit": "This design independently checked the public record agreement, hashes, counts and pairing. It relies on the accepted review for full closed-row validator and arithmetic evidence; it did not rerun an unavailable observer source or read original streams.",
+    "meaning": "Executor exit zero means the public observation was published. Make exit two and the native OOM signature prevent timing or completion claims. An earlier prefix of this run is not a new qualified measurement. Nested elapsed timers, pending-input counter differences and memory totals do not identify a retaining owner, CPU bottleneck or native cause."
+  },
+  "profilerChoice": {
+    "api": "Callback-based node:inspector Session, connected in-process; HeapProfiler.startSampling followed by one HeapProfiler.stopSampling response",
+    "declaredNode": "nix/midnight-runtime.nix selects nodejs_24 for the runtime and its native dependencies.",
+    "pinLimit": "The allowlisted declaration establishes Node major 24, not the exact Node patch or bundled V8 revision. No installed executable or store content was inspected. References below use immutable Node v24.0.0 sources to establish the candidate API; later pinned-runtime capability and provenance checks are mandatory.",
+    "startParameters": {
+      "samplingInterval": 524288,
+      "includeObjectsCollectedByMajorGC": false,
+      "includeObjectsCollectedByMinorGC": false
+    },
+    "lifetimeAllocationAlternative": {
+      "parameters": { "includeObjectsCollectedByMajorGC": true, "includeObjectsCollectedByMinorGC": true },
+      "capability": "Both flags retain samples for allocations subsequently collected, so the same established API can estimate JS allocation traffic over its active lifetime instead of only surviving allocations. The reference V8 implementation resets collected objects' weak handles while retaining their sample metadata. Native allocation remains outside scope.",
+      "tradeoff": "This does not remove profile-collection GC or provide a memory cap. Retaining collected samples can increase profiler storage. It answers a different question from the accepted review's live-allocation concentration proposal.",
+      "decision": "Keep both flags false for the first registered live-allocation question below. A lifetime-traffic experiment requires its own pre-registration, revised schema literals and resource qualification before any measurement; never mix the two populations or relabel one as the other."
+    },
+    "lifecycle": [
+      "Default off: no dynamic import of the allocation helper or node:inspector, no session, sampler, additional timers or sink unless an explicit fifth-stream option is supplied.",
+      "After separate authorization, use one owned same-isolate session. Do not open a listening inspector port, attach a remote client, enable Debugger or Runtime domains, or subscribe to general inspector notifications.",
+      "Create the session and schedule one start and one stop at the pre-registered offsets. Never change the interval or retry with a different window after seeing results.",
+      "Only enable/start/stop/disable for HeapProfiler are permitted. No getObjectByHeapObjectId, heap-object tracking, snapshot, evaluate, source retrieval, CPU profiler or explicit collectGarbage request.",
+      "Request stop once. Immediately reduce the returned profile in memory to the fixed aggregates. Never stringify, log, hash, persist, transmit or retain the raw profile for later analysis.",
+      "Clear owned timers, disable the profiler and disconnect on every path, including early operation settlement. Cleanup is idempotent; late callbacks discard data. A missing or failed stop is inconclusive, not an empty successful profile."
+    ],
+    "interpretation": {
+      "allocationSite": "The allocating node's own call-frame location groups sampled JS allocations. Never assign descendant bytes to a convenient wallet ancestor. A frame indicates an allocation-site association, not a retaining owner.",
+      "liveEstimate": "With both collection flags false, the population is sampled allocations made after start that remain live at profile collection. It excludes earlier allocations and objects already collected. It is not cumulative allocation traffic or a memory-allocation rate.",
+      "retainingOwner": "No reference graph or retaining path is obtained. The object that keeps memory alive can differ from the allocating code.",
+      "nativeAndWasm": "This API does not profile native allocation ownership. A JS wrapper or a frame near WASM cannot assign its external backing memory to that JS site. WASM linear memory, native allocator growth, stacks and all-isolate totals are outside this experiment.",
+      "memoryCounters": "Existing heapUsed, external, arrayBuffers and RSS remain contextual gauges. arrayBuffers overlaps external; do not sum them. Neither RSS minus heapUsed nor a sampled-byte/heapUsed ratio is an attribution or coverage measure.",
+      "cpu": "Allocation weights are not CPU samples. Existing nested timers do not become exclusive CPU costs because a heap sampler is present.",
+      "weight": "Use each returned samples entry's size once as its profiler-provided estimated byte weight. Do not multiply by the sampling interval. Count entries separately. Do not add node selfSize to sample weights or require equality between these totals: the reference implementation rounds their scaled counts at different aggregation levels.",
+      "isolate": "Only the connected isolate is sampled. No claim covers worker isolates; worker presence is an explicit live qualification question."
+    }
+  },
+  "privacyAndFeasibility": {
+    "assessment": "The proposed in-process projection can meet the stated export boundary and avoids requesting payload or heap-object contents. Actual implementation compliance requires review. Transient metadata is explicitly disclosed; it is not declared public or exported.",
+    "exportBoundaryFeasible": true,
+    "additionalApprovalInferredSolelyFromTransientMetadata": false,
+    "literalRequirements": "The work order requires fixed category labels/numeric aggregates for publication, excludes paths, URLs, names, source/stack strings, objects, events, payloads, dumps and secrets from that publication, and asks for the internal collection boundary to be explained. The accepted review additionally forbids collecting payloads, heap-object contents, secrets or raw heap dumps. Neither explicitly forbids allocation call-frame metadata held solely inside the already isolated executor.",
+    "interpretation": "Treat the profiler adapter and immediate reducer as one internal collection boundary. The only output from that boundary is a new fixed numeric projection. No raw response reaches the model, another agent, a log, a file, a socket or an archival artifact. Do not add an approval requirement merely because public source locations appear transiently in that internal response. Do not assume all runtime names are public; ignore them and never export them.",
+    "internalCollection": "V8 tracks sampled allocations with internal weak object handles, sizes and allocation stacks. The returned profile is a tree with function names, script identifiers, script names/URLs, line/column locations, node identifiers and sample ordinals. It contains metadata beyond the existing scalar observer interface even if the application never prints it. Runtime-derived names and URLs cannot be assumed public.",
+    "notAnObjectDump": "The selected response does not request object values, arguments, wallet events, source text or retaining edges. V8 internally tracks weak object handles, but the JavaScript response contains allocation metadata, not those object values. Keep this distinction explicit in the review; do not call it a heap dump or claim that no metadata is collected.",
+    "redactionLimit": "The protocol has no fixed-category filter before collection or response materialization. Discarding names during aggregation cannot undo collection. Do not describe a live inspector profile as private-data-free.",
+    "retentionLimit": "Dropping references and disconnecting permits cleanup; JavaScript does not guarantee immediate secure erasure of metadata, protocol strings or allocator copies. No raw-profile file or custom encryption is proposed.",
+    "gcLimit": "The Node v24.0.0 inspector adapter sets kSamplingForceGC; its profile retrieval calls CollectAllGarbage. stopSampling retrieves the profile before stopping. The selected protocol exposes no option to disable that flag. Exact pinned behavior must be qualified, and any live approval must acknowledge this perturbation. No manual GC request is needed for this effect.",
+    "memoryLimit": "Neither the candidate start parameters nor its stop response expose a hard byte/node/sample limit for the V8 profile. Post-response guards bound the reducer and export, not V8's accumulated profile, protocol serialization or Node's prior parsing. A fixed duration and mean byte interval are not a hard memory bound. Same-thread timers cannot interrupt synchronous profile collection or GC; lateness gates detect this afterward, while existing external supervisors retain their termination bounds.",
+    "lossLimit": "The protocol supplies no explicit lost-sample counter or total-allocation census. Structural integrity and application drop counters are testable; absence of hidden provider loss is not proved. Gaps in sample ordinals can result from normal GC and must not be reported as lost samples.",
+    "consequence": "Proceed first with a separately scoped mock implementation and fresh review. The already-required later live work order must disclose internal metadata, resource/GC effects and the narrow coverage definition; this is not a new blanket privacy-approval rule. If a binding requirement is later established that forbids even transient metadata or requires a hard internal memory cap or native ownership, this API cannot meet it and the experiment must stop. Scalar process-memory gauges avoid call-frame collection but cannot answer the allocation-site question. No custom native profiler is proposed."
+  },
+  "preRegistration": {
+    "experiment": "WALLET-JS-LIVE-SITE-CONCENTRATION-1",
+    "status": "Candidate registered before any new measurement; parameters cannot change after a run starts. Implementation review, exact-runtime qualification and a separately scoped live work order remain outstanding.",
+    "origin": "A monotonic timestamp taken immediately before invoking runMeasurement, after existing pipeline preparation and base-recorder construction. This is a new explicitly identified origin, not the historical executor or base-record origin. Preparation still counts against the unchanged operation deadline.",
+    "startOffsetMs": 10000,
+    "stopOffsetMs": 30000,
+    "windowMs": 20000,
+    "meanByteInterval": 524288,
+    "profileResponses": 1,
+    "timingGates": {
+      "maxStartRequestLatenessMs": 250,
+      "maxStartAckLatenessMs": 250,
+      "maxStopRequestLatenessMs": 250,
+      "maxStopResponseLatenessMs": 1000,
+      "minimumConservativeActiveSpanMs": 19500,
+      "maxCleanupWaitMs": 1000,
+      "method": "Record monotonic offsets immediately before start/stop posts and on their callbacks. Require ordered finite times and all gates. The conservative active span is stop request minus start acknowledgment. Start/stop backend instants are bracketed, not known exactly. Never move the fixed stop target to compensate for a late start."
+    },
+    "coverageGates": {
+      "minimumSampleEntries": 200,
+      "minimumEffectiveWeightCount": 100,
+      "minimumTotalEstimatedBytesExclusive": 0,
+      "maximumUnknownByteFraction": 0.05,
+      "minimumMatchedFourStreamSamplesInWindow": 8,
+      "maximumMatchedSampleGapMs": 3000,
+      "maximumEndpointGapMs": 3000,
+      "minimumCompletedReplayDeltaPerObservedLane": 1,
+      "effectiveWeightCount": "(sum of positive sample weights)^2 / sum of squared positive sample weights, evaluated with overflow-safe normalization. This is a weight-dispersion gate, not a statistical confidence interval or proof of independence.",
+      "clockJoin": "When constructing the recorder in the future opt-in path, capture its first injected monotonic now value as base origin without changing clock call order. Convert baseElapsedMs to allocation-origin offsets using the recorded scalar origin difference. Do not align streams by sample index or wall-clock guesses.",
+      "streamCoverage": "Use the unchanged four-stream common base keys in the scheduled 10-30 s window. Require keys near both endpoints and no excessive internal gap, one stable active epoch per observed shielded/dust lane, no resets or recorded errors, and positive adjacent completed-replay deltas in both lanes. These show workload observation coverage, not memory completeness.",
+      "profileCoverage": "Require one complete structurally valid response, every sample linked to one unique node, unique positive ordinals, positive finite safe-integer weights, no reducer truncation/drop, and successful owned-session closure. Unknown attribution stays in the denominator. Profile samples are not promised to be exhaustive.",
+      "coverageMeaning": "coverageQualified means the time, sample-count, weight-dispersion, attribution, profile-integrity and four-stream gates above passed. It does not mean an allocation census, all-isolate coverage or known-zero hidden provider loss. Intentional Poisson omissions and GC removal are not data loss. The unavailable provider-loss counter is a reported limitation, not an invented always-failing condition. Evidence of truncation/loss, or unknown required window/attribution coverage, still makes the result inconclusive."
+    },
+    "wholeRunGates": "The observation remains provisional until owned operation exit, four-stream validation and owned-group cleanup are independently qualified. Any native OOM signature anywhere in the run, controller failure, timeout, early termination, missing tail, sink failure or cleanup uncertainty makes concentration inconclusive, even if the early aggregate survived. Do not salvage an earlier window after a disturbed run.",
+    "threshold": 0.5,
+    "candidateCategories": ["indexer_site", "shielded_sync_site", "dust_sync_site", "shielded_core_site", "dust_core_site"],
+    "question": "Does one of these five pre-registered wallet-module allocation-site categories exceed half of the returned profile's estimated live JS allocation bytes in the registered window?",
+    "calculation": "T is the sum of all eight category weights, including observer_site, other and unknown. M is the largest weight among the five candidate categories. U is unknown weight. Compute ratios only when all approved gates pass and T is positive.",
+    "supported": "M/T > 0.5 supports concentration in one pre-registered category for this instrumented sampled live-JS window only.",
+    "falsified": "If M/T <= 0.5 and (M+U)/T <= 0.5, the narrow registered category-concentration hypothesis is falsified for this sample even if all unknown weight were assigned to the leading candidate. Equality is not support.",
+    "inconclusive": "Any failed gate, zero/insufficient samples, excessive unknown attribution, missing required coverage evidence, or M/T <= 0.5 with (M+U)/T > 0.5 is inconclusive. Observer or other dominance does not identify a wallet allocation site.",
+    "claimLimit": "The criterion is descriptive, not a population confidence test. It cannot establish all-heap dominance, a leak, retaining ownership, native OOM cause, an exclusive CPU cost or an optimization. No comparison is made with the earlier disturbed run. Overhead remains unmeasured; mock equality cannot measure runtime overhead."
+  },
+  "classification": {
+    "rule": "Classify only the sample's own node by exact callFrame URL equality to a frozen trusted location registry. Use no source text, function-name heuristic, substring search, ancestor attribution or data-dependent label. Names and URLs never reach the aggregate sink.",
+    "registry": [
+      { "category": "indexer_site", "source": "SOURCE_PINS[0] from midnight_wallet_pipeline_metrics.mjs" },
+      { "category": "shielded_sync_site", "source": "SOURCE_PINS[1] from midnight_wallet_pipeline_metrics.mjs" },
+      { "category": "dust_sync_site", "source": "SOURCE_PINS[2] from midnight_wallet_pipeline_metrics.mjs" },
+      { "category": "shielded_core_site", "source": "REPLAY_SOURCE_PINS[0] from midnight_wallet_replay_metrics.mjs" },
+      { "category": "dust_core_site", "source": "REPLAY_SOURCE_PINS[1] from midnight_wallet_replay_metrics.mjs" },
+      { "category": "observer_site", "source": "Exact canonical URLs of the four existing metrics helpers and the new allocation helper, frozen with the reviewed source revision" },
+      { "category": "other", "source": "Only the literal Node script URLs node:internal/timers, node:internal/process/task_queues, node:events and node:buffer; availability and identity need pinned-runtime qualification" },
+      { "category": "unknown", "source": "Every absent, ambiguous, unverified, root, native, WASM, eval, unrecognized or unmatched leaf location" }
+    ],
+    "identity": "Resolve and validate only the same five public SDK modules already pinned by preparation, after a future explicit read authorization. The loaded transformed module still uses that validated module URL. No installed module was resolved or read for this design. A hash/URL mismatch must prevent a named classification; never adapt the registry from a private profile.",
+    "coarseness": "Categories identify modules, not functions. Allocations introduced by existing injected source probes share the instrumented SDK module URL and cannot all be separated into observer_site. Report this observer contamination; observer_site alone is not total instrumentation overhead.",
+    "unknownPolicy": "Do not silently relabel unrecognized sites as other. If coverage fails, publish an inconclusive aggregate and propose a separate public-source registry revision before another authorized run. No retrospective rebucketing from retained raw profiles is possible or permitted."
+  },
+  "aggregateSchema": {
+    "transport": "A separate fifth bounded JSONL sink. Exactly one fixed header and at most one aggregate row; no interim profiles, arbitrary strings, timestamps, IDs, version strings or path fields. Existing four-stream schemas and sinks stay unchanged.",
+    "headerExactKeys": {
+      "schema": "integer literal 1",
+      "row": "integer literal 0",
+      "window": "integer literal 1",
+      "startOffsetMs": "integer literal 10000",
+      "stopOffsetMs": "integer literal 30000",
+      "samplingIntervalBytes": "integer literal 524288",
+      "includeCollectedMajor": "integer literal 0",
+      "includeCollectedMinor": "integer literal 0",
+      "threshold": "number literal 0.5"
+    },
+    "aggregateExactKeys": {
+      "schema": "integer literal 1",
+      "row": "integer literal 1",
+      "window": "integer literal 1",
+      "profileComplete": "0 or 1",
+      "sessionClosed": "0 or 1",
+      "errorCode": "0 none; 1 startup; 2 clock/window; 3 protocol; 4 profile shape; 5 reducer bound; 6 sink; 7 early operation end; 8 cleanup",
+      "startRequestMs": "nonnegative finite monotonic offset or null if unavailable",
+      "startAckMs": "nonnegative finite monotonic offset or null",
+      "stopRequestMs": "nonnegative finite monotonic offset or null",
+      "stopResponseMs": "nonnegative finite monotonic offset or null",
+      "baseOriginOffsetMs": "finite signed offset: base recorder origin minus allocation origin, or null",
+      "profileNodeCount": "nonnegative safe integer or null",
+      "sampleEntries": "nonnegative safe integer or null",
+      "estimatedLiveBytes": "nonnegative safe integer or null",
+      "effectiveWeightCount": "finite nonnegative number or null",
+      "reducerDroppedEntries": "nonnegative safe integer; any positive value invalidates the profile",
+      "providerLossKnown": "integer literal 0 for this API",
+      "gcAtCollectionPossible": "integer literal 1 until exact pinned implementation evidence permits a reviewed revision",
+      "reductionMs": "nonnegative finite elapsed duration or null; not whole-profiler overhead",
+      "categories": "object with exactly the eight fixed keys below, each containing only entries and estimatedLiveBytes",
+      "provisional": "integer literal 1"
+    },
+    "categoryKeysInOrder": ["indexer_site", "shielded_sync_site", "dust_sync_site", "shielded_core_site", "dust_core_site", "observer_site", "other", "unknown"],
+    "categoryFields": { "entries": "nonnegative safe integer or null", "estimatedLiveBytes": "nonnegative safe integer or null" },
+    "numericRules": "Reject duplicate/unknown keys, booleans in numeric positions, NaN, infinities, unsafe integers, negative counts and inconsistent sums. Only complete profiles may carry category numbers; incomplete profiles use null for all categories/totals instead of forged zeros. Category counts and bytes sum exactly to profile counts/bytes. No raw application or profiler object may be serialized as a record; the JSON containers above are newly constructed fixed numeric projections.",
+    "exportLimits": { "maxRecords": 2, "maxLineBytes": 8192, "maxTotalBytes": 16384 },
+    "sink": "Reuse openMetricsSink ownership checks, exclusive creation, canonical private directory, mode 0600 and complete-line rollback. Require a fifth canonical path distinct from every existing sink. No stdout/stderr fallback and no raw error message/cause serialization.",
+    "reducerAdmissionLimits": { "maxNodes": 4096, "maxSampleEntries": 32768, "maxTreeDepth": 129, "maxMetadataStringCodeUnits": 4096, "maxTotalMetadataCodeUnits": 1048576 },
+    "reducerRules": "Use bounded iterative traversal and numeric node-to-category lookup. Reject cycles, duplicate IDs, missing sample nodes and malformed metadata without logging it. Clear maps/profile references before any sink write. These checks occur after response materialization and cannot guarantee a hard memory bound.",
+    "qualificationProjection": "A separate pure qualifier may export only the numeric fields schema, qualified, verdictCode, coverageQualified, disturbed, streamPairingValid, operationExitCode, ownedGroupAbsent, candidateShare and upperCandidateShare. Verdict 0 is inconclusive, 1 supported, 2 falsified. Shares are null unless qualified. It consumes fixed aggregates and separately validated whole-run facts; it cannot turn provisional:1 into wallet completion. Exact whole-run transport requires a separately reviewed controller work order."
+  },
+  "pairedMockGuards": [
+    {
+      "case": "Default off and opt-in transport",
+      "positive": "Explicit fifth sink with all four prerequisite sinks creates one owned fake session and two owned one-shot timers; exact Make argument transport and frozen interval/window are asserted.",
+      "negative": "Absent allocation option performs no helper/inspector import, session creation, clock calls, extra timers or sink opens. Missing prerequisites, aliases, duplicate paths, relative/symlinked paths and ambient NODE_OPTIONS fail safely before wallet startup. Deterministic existing four-stream bytes equal the pre-change fixture."
+    },
+    {
+      "case": "Normal results and SDK errors",
+      "positive": "Run identical mock wallet work with sampler off/on. Assert receiver, argument evaluation order, exact returned value/promise identity, callbacks, close count and existing four-stream bytes with injected clocks.",
+      "negative": "Throw a unique sentinel and reject a unique promise at each relevant operation seam. Assert the original identity and timing of the SDK result/error are preserved at that seam; the sampler never replaces it, adds a retry or observes its payload. The existing outer fixed diagnostic remains the outer contract."
+    },
+    {
+      "case": "Classification and privacy",
+      "positive": "A synthetic tree with every named module and permitted other location maps leaf weights exactly once. Distinct fake secret strings placed in function names, URLs and error messages never appear in serialized output or a logger call.",
+      "negative": "A familiar wallet ancestor with an unknown leaf stays unknown. URL-prefix lookalikes, query suffixes, empty/eval/WASM frames, source-pin mismatch and unrecognized sites never become named or other categories. Missing nodes, duplicate IDs/ordinals and unsafe weights invalidate the result."
+    },
+    {
+      "case": "Observer and cleanup failures",
+      "positive": "Successful fake start/stop reduction writes only the fixed summary and disconnects once; wallet work proceeds within its existing deadlines.",
+      "negative": "Inject start throw/rejection, stop failure, no callback, clock throw/backward jump, oversized tree, sink partial-write/close failure, disconnect failure and late callback after disposal. Qualification remains false and no raw diagnostic escapes. Observer failures do not alter an SDK call return/error; bounded harness cleanup still owns termination."
+    },
+    {
+      "case": "Coverage, sample loss and OOM",
+      "positive": "A complete mock profile meeting time/count/effective-weight/known-site gates plus undisturbed mock whole-run evidence passes the explicitly limited coverage definition. providerLossKnown:0 stays visible. Noncontiguous ordinals caused by simulated GC remain valid.",
+      "negative": "Short windows, insufficient samples, skewed weights, missing profile, reducer drop, excessive unknown bytes, missing matched samples, reset/epoch change, simulated OOM or a missing terminal publication fail qualification. An OOM after a valid early aggregate still invalidates the whole run. Never provoke a real OOM or infer lost samples just from ordinal gaps."
+    },
+    {
+      "case": "Threshold boundaries and denominator",
+      "positive": "Synthetic known candidate share above 0.5 supports only the registered sample claim after all registered gates; all candidate upper shares below or equal to 0.5 falsify it.",
+      "negative": "Exactly 0.5 does not support. Include observer, other and unknown in T. Unknown mass that could cross the threshold makes the result inconclusive. Dominant other/observer never masquerades as a wallet site. Empty totals, NaN and duplicated sample/tree accounting fail."
+    },
+    {
+      "case": "Timing perturbation and existing bounds",
+      "positive": "A fake monotonic clock verifies fixed scheduled offsets, all acknowledgment brackets, no shifted retry window, original signal handling and unchanged operation/outer/controller deadlines.",
+      "negative": "Delayed callbacks or simulated GC pauses exceeding the fixed gates invalidate the experiment. Static guards reject added heap limits, forced-GC commands, batch/filter/TTL changes or extra SDK hooks. Mock byte equality does not assert real profiler overhead is zero."
+    }
+  ],
+  "futureImplementation": {
+    "authorization": "Proposal only. The current work order permits solely this design result. Fresh scoped implementation and independent review are required.",
+    "smallestFirstWorkOrder": {
+      "mode": "Synthetic mock-only helper and tests; no live wiring or installed runtime/SDK access",
+      "writeAcl": [
+        "scripts/test/midnight_wallet_allocation_metrics.mjs",
+        "test/midnight_product/metrics/allocation-metrics.test.mjs"
+      ],
+      "seams": "Inject session factory, monotonic clock, timers, sink, frozen URL registry and whole-run qualification facts. Keep reducer/classifier/qualifier pure apart from the explicit injected transport. Provide no live entrypoint in this mock-only work order."
+    },
+    "laterOptInIntegration": {
+      "condition": "After fresh helper review and exact-runtime qualification of metadata projection, GC effects, resource behavior and the registered coverage gates",
+      "writeAcl": [
+        "scripts/test/midnight_wallet_sync_metrics.mjs",
+        "test/midnight_product/metrics/allocation-integration.test.mjs",
+        "test/midnight_product/metrics/test_make_wallet_allocation.py"
+      ],
+      "controllerOnlyWriteAcl": ["Makefile", "USAGE.md"],
+      "editLimits": "Add one final --allocation-metrics private-sink option after replay, its strict prerequisite/path handling, default-off lifecycle wiring and deterministic clock-origin capture. Add MIDNIGHT_WALLET_ALLOCATION_METRICS_FILE transport and a self-documenting serial mock target in Make; document only this developer option in USAGE. No existing fixture rewrite or SDK transform change.",
+      "fourStreamPreservation": "Keep existing stream schemas, serializers, field order, destinations and semantics unchanged. Off-path deterministic bytes must be identical; on-path mock bytes must also be identical under controlled clocks. Literal equal live metric values cannot be promised: profiling and collection GC change observed time/memory. If identical measured live bytes are a hard requirement, this sampler is infeasible.",
+      "readAclExtensionRequired": "The next work order must explicitly authorize exact existing metrics tests and any needed controller observer source before reading them; those files were not inspected for this design. Installed public pin qualification, if later authorized, is limited to the five already pinned modules and public Node/V8 identity."
+    },
+    "preservedBounds": { "operationSeconds": 180, "outerSeconds": 210, "outerKillAfterSeconds": 10, "controllerSeconds": 225, "externalSeconds": 240 },
+    "notInAcl": "No runtime/midnight, SDK, native dependency, source pin, existing pipeline/apply/replay helper, heap setting, operation deadline, batch size, filter, TTL, readiness, cryptographic code, proof/submission path or shared fixture change.",
+    "verificationPlan": "After implementation authorization, use paired offline mocks through controller-owned Make targets, serial Node test concurrency 1 and existing bounded Python Make mocks. Do not run heavy installed/product/live gates as a substitute for the focused seam tests. Commit instrumentation before any measurement. Exact test commands must be recorded against the implemented Make target, not invented as already available."
+  },
+  "freshReviewAndLivePrerequisites": [
+    "A fresh nonauthor Astra xhigh review must accept this design or request changes, with evidence and actual requested reviewer provenance. This author does not grant ACCEPT to its own design.",
+    "The reviewer must check the literal boundary against the implementation: transient URL/name/call-frame metadata and V8 weak handles remain inside the executor; only fixed numeric aggregates leave it; payload/object contents are never requested. Do not invent a new approval requirement solely for transient metadata, and do not claim the response contains only public names. A separately scoped live run remains required by the original work order and accepted review.",
+    "Qualify exact installed Node patch/V8 identity through a separate public-only, bounded mock capability work order. Verify the chosen commands/parameters, profiler exclusivity, stop/GC behavior and frozen module mapping. No new Nix build or installed-source scan is implied by this design.",
+    "Confirm that the runtime and collector can meet the registered operational/export bounds. Record the missing internal profile-memory cap and provider-loss counter without claiming either exists. If an applicable requirement actually demands them, reject this API instead of weakening that requirement. Freeze the limited statistical/profile-coverage definition before measurement.",
+    "Review the committed helper, default-off integration, paired guards and sink/privacy behavior in fresh context. Keep author and reviewer distinct. All focused gates must pass with exact commands/results and no weakened existing assertions.",
+    "A separate controller-owned live-observation work order must name the exact executor, fifth-stream aggregate reader/validator, public qualification artifact, new private sinks, installed source/runtime pins and controller serial slot. Preserve all existing process ownership, whole-run disturbance and cleanup rules. No new authorization to read raw captures, native stderr, seeds or private profiles is given to an agent.",
+    "Freeze the parameters above before the first new measurement. The executor alone may handle authorized private wallet inputs under its existing boundary and the reviewed in-process profiler projection. No raw profile or data-bearing diagnostic reaches an agent. Export only the validated closed aggregate and fixed whole-run qualification facts.",
+    "Because current evidence includes an OOM disturbance, do not claim the profiler will fit. Measure actual instrumentation overhead and resource behavior in authorized mock/load work before a private run; any approved live run remains bounded and serial. Never compare a warming run with a settled run or infer overhead from reducer duration alone.",
+    "Interpret the new run in a fresh review. Only then form a focused hypothesis and, if authorized, implement a separate change. Re-measure under comparable conditions and state whether the hypothesis survived. No tuning or root-cause claim belongs to this design."
+  ],
+  "primarySources": [
+    {
+      "id": "node24-inspector",
+      "url": "https://nodejs.org/download/release/v24.0.0/docs/api/inspector.html",
+      "evidence": "Node 24 documents the callback Session interface, connection, post and disconnection, and supports V8-declared protocol domains. Its documentation warns that console objects can remain retained while using a Session. The candidate uses no console logging or listening inspector server."
+    },
+    {
+      "id": "node24-protocol",
+      "url": "https://raw.githubusercontent.com/nodejs/node/v24.0.0/deps/v8/include/js_protocol.pdl",
+      "evidence": "HeapProfiler.startSampling declares an average byte interval and two include-collected flags. Its profile contains a call-frame tree and samples with size/nodeId/ordinal. Runtime.CallFrame includes name, script ID, URL and location. The declared parameters have no collection-category filter, profile-size limit or dropped-sample counter."
+    },
+    {
+      "id": "node24-v8-api",
+      "url": "https://raw.githubusercontent.com/nodejs/node/v24.0.0/deps/v8/include/v8-profiler.h",
+      "evidence": "The sampling API describes randomized allocation sampling, excludes pre-start allocations and explicitly lacks native-allocation support. GetAllocationProfile describes the sampled live population. These are scope limits, not claims that every allocation is observed."
+    },
+    {
+      "id": "node24-inspector-adapter",
+      "url": "https://raw.githubusercontent.com/nodejs/node/v24.0.0/deps/v8/src/inspector/v8-heap-profiler-agent-impl.cc",
+      "evidence": "The reference adapter sets kSamplingForceGC and stack depth 128. stopSampling retrieves before stopping. Serialization includes call-frame metadata. selfSize sums allocation size times count, while each sample size is sample size times count. This source is a reference, not attestation of the uninspected installed runtime."
+    },
+    {
+      "id": "node24-sampling-implementation",
+      "url": "https://raw.githubusercontent.com/nodejs/node/v24.0.0/deps/v8/src/profiler/sampling-heap-profiler.cc",
+      "evidence": "The reference implementation scales and rounds estimated sample counts, uses weak handles, removes collected samples by default and calls CollectAllGarbage during retrieval when kSamplingForceGC is set. Profile construction itself can allocate. This motivates the GC, loss-observability, rounding and pre-materialization limits."
+    },
+    {
+      "id": "node24-memory",
+      "url": "https://nodejs.org/docs/latest-v24.x/api/process.html#processmemoryusage",
+      "evidence": "The Node 24 memoryUsage documentation distinguishes V8 heap, external and RSS; arrayBuffers is included in external. Except RSS, worker measurements refer to the current thread. These gauges cannot be added as disjoint allocation categories."
+    }
+  ],
+  "verification": [
+    {
+      "command": "git status --short --branch && git rev-parse HEAD && git log -1 --oneline",
+      "exit": 0,
+      "outcome": "Clean assigned branch at 977428c4a375f7a6613cd4b60c4d7619eaaab559 before this result was written."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Read only the three allowlisted public review/observation/qualification JSON files with duplicate-key rejection; compare outcome fields; count rows; compare all four increasing 58-key sample lists; check zero terminal rows, null/inconclusive hypotheses and the public observation/four helper hashes.",
+      "exit": 0,
+      "outcome": "All assertions passed: 260 public rows, 58 paired samples per stream, Make 2, executor 0, native OOM true, completion false. No private input or raw capture accessed."
+    },
+    {
+      "command": "python3 -B -",
+      "input": "Static design-document consistency check: reject duplicate JSON keys; check the result-only scope, eight category mappings, interval/window/threshold agreement, seven paired mock guard groups, distinct lifetime flags and all unperformed/unqualified limits.",
+      "exit": 0,
+      "outcome": "Passed. An earlier temporary validation script expected eight guard groups; the design has seven groups covering all requested cases. Corrected that validation count; no requirement or guard was removed. No project tests, runtime or profiler was executed."
+    }
+  ],
+  "finalLimits": {
+    "implementationPerformed": false,
+    "liveRunPerformed": false,
+    "liveCollectionAuthorized": false,
+    "implementationPrivacyComplianceVerified": false,
+    "hardProfilerMemoryBoundAvailable": false,
+    "providerLossCounterAvailable": false,
+    "overheadMeasured": false,
+    "rootCauseKnown": false,
+    "optimizationJustified": false,
+    "walletReadinessEstablished": false
+  }
+}

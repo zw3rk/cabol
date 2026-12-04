@@ -1,0 +1,16 @@
+f28cb23ecc335c462044e2bc6a8c01a98619f6b9d99cfbbc91d1aa1803a3f26d  examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.pascard
+1e2c69d04ff9f6b1563fbf9d82502ee05b3d77049c15e9591f1ec2d399fc01ed  examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/SOURCE.md
+634a59e2cf4f5e8bb41de752fdd99ce6010eff1b41206f056bdb078f8c8b219e  examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/LIMITATIONS.md
+3d9e4e64141271b579489c3504d7fcb5e08ba505a94bed12ecc23a0c57aba69f  examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/VERIFICATION.md
+e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/jpg-store/contracts-v3/de7365cb3f06/validators/ask.ak
+d567616aea7aca6cb215298a5d7bd84be09135874a8e7e8869a1361518c3f8f4  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/jpg-store/contracts-v3/de7365cb3f06/lib/jpg/constants.ak
+9b79d230f42962ddd674fdf35a6f9a93731c3d39ac923b1ca8ae2908c3360d42  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/jpg-store/contracts-v3/de7365cb3f06/lib/jpg/utils.ak
+a939ec4816464f7f49f0a5c16e97e9e26459de20049592700cd0e1976bd26409  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/jpg-store/contracts-v3/de7365cb3f06/lib/jpg/types.ak
+adb848ac66b8b08626ad4b05987988d502900eb3746a9ed191a65fe1afb8f068  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/jpg-store/contracts-v3/de7365cb3f06/LICENSE
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+56b4947c65de052a8b68ae9c2958433c001586249c3d6df3c6773227ad9a52fc  examples/family/contracts/FC01-vesting/pascard/claim.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+e64df3d7b5ce03379990dcf40a279d361a2975eb8705e22555d9e894208f7014  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-047-jpg-store-contracts-v3-pascard/REVIEW.md
+9c9a5183163f865c38d16d802cf69872fa8de8e08017e0512da39a5c82a607f4  lode/language-family/corpus-translation-2026-09-17/reviews/w2-r1/CU-047-jpg-store-contracts-v3-pascard/SHA256SUMS

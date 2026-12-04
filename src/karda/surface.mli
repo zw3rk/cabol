@@ -1,0 +1,204 @@
+(** Karda surface — the public array-language source route.
+
+    Canonical array syntax ({!Syntax.parse}) and vector-leg sugar share one
+    compile entry point ({!compile_auto}).  The retired tabular dialect is
+    rejected at {!Migration} before any parser runs.  The unguarded vector
+    leg parser is internal to this module and is not part of the installed
+    API. *)
+
+type vector_sc =
+  | Vec_signer of string
+  | Vec_paid of string * int
+  | Vec_valid of int
+  | Vec_signer_count of { threshold : int; authorized : string list }
+
+type vector_sc_legs = {
+  signers : string list;
+  valid : int option;
+  paid : (string * int) option;
+  signer_count : (int * string list) option;
+  redeemer_message : string option;
+  redeemer_sha256 : string option;
+  valid_from_datum : bool;
+  mint_one : (int * string) option;
+  authority : (int * string * string * int) option;
+  vacuous : bool;
+  mode : (Cabol_backend.Backend_artifacts.residual_mode * int) option;
+}
+
+val public_fc03_guard_id : string
+val public_fc03_default_path : string
+val public_fc01_guard_id : string
+val public_fc05_output_guard_id : string
+val public_fc05_signer_guard_id : string
+
+val parse_vector_sc_legs : string -> (vector_sc_legs, string) result
+val parse_vector_sc : string -> (vector_sc, string) result
+
+(** FAM-1 retirement (ADDENDUM 12(3)(7), lane 90 r26): the older routes are
+    deleted. Narrowing, constr-case, script-argument, vector and canonical
+    routes (including [purpose:] headers) never produce an artifact and no
+    switch, env var, flag or test hook can re-enable them: every non-locked
+    source reports the located KARD-SURFACE-RETIRED diagnostic naming the
+    locked forward form. *)
+
+val compile_auto :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?params_sidecar:string * string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_auto] with an explicit optimization request for this call. *)
+val compile_auto_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?params_sidecar:string * string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+(** Established installed entry: controlled refusals raise [Invalid_argument].
+    Deprecated for new diagnostic consumers — use {!compile_located}.
+    [params_sidecar ~(path, text)] (KRD-29) values the source's declared
+    script parameters from that deployment sidecar through the R4-P0
+    substrate (applied instance, hash-after-apply); without it a parameter
+    block compiles as the declared-unvalued AUDIT form (curried, warning,
+    not deployable). Sidecar law violations surface as BE-PARAM-* diagnostics
+    with no artifacts. *)
+
+val compile_located :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_located] with an explicit optimization request for this call. *)
+val compile_located_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+(** Additive structured compile: native codes, filename, half-open spans, and
+    honest Parser/Typing/Lowering origins. Does not call {!compile_auto} for
+    controlled rejection and does not parse exception text. *)
+
+(** Narrow additive entry for the installed public compile profile: same
+    structured diagnostics as {!compile_located}, but stamps owning Source Map
+    v3 [file] to the exact pretty UPLC destination. Does not extend the
+    established {!compile_auto} / {!compile_located} /
+    {!compile_without_header} signatures. *)
+val compile_located_for_output :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  output_file:string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_located_for_output] with an explicit optimization request for this call. *)
+val compile_located_for_output_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  output_file:string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+type expected_route = [ `Fc01 | `Fc03 | `Fc05 ]
+
+(** Additive flagship entry (FAM-1 retired): the flagship expected route
+    refuses every non-locked source with the located KARD-SURFACE-RETIRED
+    diagnostic, like {!compile_auto}. Tabular sources still report the
+    migration diagnostic first. [expected_route] and the specializations
+    are accepted by the installed signature and ignored. *)
+val compile_expected_route :
+  expected_route:expected_route ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_expected_route] with an explicit optimization request for this call. *)
+val compile_expected_route_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  expected_route:expected_route ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+type canonical_route =
+  [ `Fc01 | `Fc03 | `Fc05 | `Array_live | `Value_view | `Unsupported ]
+
+val canonical_route : Syntax.program -> canonical_route
+
+val decode_hex : string -> bytes option
+
+val vector_shape_error : string
+
+val compile_without_header :
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?params_sidecar:string * string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** [compile_without_header] with an explicit optimization request for this call. *)
+val compile_without_header_with :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?name:string ->
+  ?path:string ->
+  ?fc01_specialization:Fc01_live.specialization ->
+  ?fc05_specialization:Fc05_live.specialization ->
+  ?residual_mode:Cabol_backend.Backend_artifacts.residual_mode ->
+  ?params_sidecar:string * string ->
+  string ->
+  Cabol_backend.Compile.compile_outcome
+
+(** Whether the source declares a KRD-29 parameter block (the honesty gate the
+    CLI verbs that cannot value parameters run: [eval] / [cost] / the public
+    compile profile refuse such sources rather than mis-reporting an audit
+    form). A parse failure is [false] — the source's own error surfaces on
+    its normal route. *)
+val source_declares_params : string -> bool
+
+(** Scan ``unchecked:`` and merge it with the command line. [Error] is a
+    located unknown-class diagnostic. [Some message] is another route
+    refusing a class that stays off. *)
+val resolve_check_policy :
+  filename:string ->
+  string ->
+  Cabol_common.Check_policy.cli ->
+  (Cabol_common.Check_policy.t * string option, string) result
+
+(** The product CLI warns once, then offers that policy to compile. *)
+val with_check_policy : Cabol_common.Check_policy.t -> (unit -> 'a) -> 'a
+
+(** The route refusal as the CLI prints it: [file:line:col: KARD-E2840:
+    message], pointing at the source directive that suppresses a class,
+    or at the input file point for a command-line-only suppression. *)
+val refusal_text :
+  filename:string -> Cabol_common.Check_policy.t -> string -> string

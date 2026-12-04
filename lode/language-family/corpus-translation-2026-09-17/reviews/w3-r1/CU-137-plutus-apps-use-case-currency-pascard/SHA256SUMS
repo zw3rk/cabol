@@ -1,0 +1,17 @@
+9f6216e03a08a66de8f5cffa5a0eddde5031f886220907969cb675007aafe755  examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.pascard
+a613c6911ea24ca2b623197ef856782aef5a31ab1a2408c0cf8ec53b41e1f0f8  examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/SOURCE.md
+64061eab777cfbb39459ae33ce32f952a0a62ed33c5e10449205ad1fdeb54f6b  examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/LIMITATIONS.md
+130cf4dd570059093f110df09cb2d3683fe79dd8fb14536b37772e9e4e0ef8d8  examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/VERIFICATION.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+3a57f3ec6af0e9a7b5d425531f404810ef726ebce4452fe01b685702bc0333a5  lode/language-family/corpus-translation-2026-09-17/waves/W3-selection.md
+3a8ae2ce608285e078186f722703d84af5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+2a92352c875910e83f17c1f08839e681eab3323084c249db358b835bf35d3208  examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard
+42514132df0615ec4460f7330f90c861ec3a79007a09ed5cc7e95d8ea93ae5e5  examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.pascard
+64fb39ddc5903cf2c03823031a5ab0479e61d0794925eb473c803a088ce0df5d  examples/corpus-idiomatic/cardano-2026-08-29/CU-051-encoins-core-aiken/CU-051-encoins-core-aiken.pascard
+634d86ee4e8aee9b4dd2e7ad095b5b7473e755046900b6a2f4d9fb3111a842b8  examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.pascard
+29f24702aa242362ce4e0808106f26d42d8d643e2482242b2281cce148ca2a49  examples/corpus-idiomatic/cardano-2026-08-29/CU-227-scalus-starter-hello-cardano/CU-227-scalus-starter-hello-cardano.pascard
+f74644ff19f0664c2139ed1ed80f78ffc05bb3820c153852db9d34d6bc496aa8  examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard
+8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Currency.hs
+69ce94606a661fa3290eeaca21f3f9ad7d73dc985ffa346a1104704548f72d93  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/LICENSE
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl

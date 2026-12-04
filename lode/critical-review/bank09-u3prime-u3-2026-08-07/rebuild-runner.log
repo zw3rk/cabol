@@ -1,0 +1,25 @@
+== UniversalLift durable rebuild (U1) ==
+workdir: /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-ul-rebuild
+lake timeout: 1500s   skip-lake: 0
+nix deps: /nix/store/1agwazg9ib5dsi0qwicjwq6irn506qk9-cabol-blaster-lean-deps-v4.24.0
+proof tools: /nix/store/9yqfk4j4ax9npy258c7sf0jmwipz36dv-cabol-blaster-proof-tools
+
+skip bank-01-deposit (not in allowlist)
+skip bank-04-lifecycle (not in allowlist)
+skip bank-05-misconfiguration (not in allowlist)
+skip bank-07-no-mint-no-problem (not in allowlist)
+skip bank-08-self-collision (not in allowlist)
+── bank-09-twin-bank (bank-09) ──
+CPS O3 optimizations: 91 substitutions, 0 constants folded, 0 field accesses, 0 array accesses
+Wrote /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-ul-rebuild/bank-09-twin-bank.uplc
+Wrote Blaster project /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-ul-rebuild/bank-09-twin-bank.blaster
+  building CabolBlaster.UniversalLift…
+deferred: bank-09-twin-bank outcome=timeout (canonical receipt untouched)
+[1;33mwarn:[0m bank-09-twin-bank deferred: timeout (see /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-ul-rebuild/bank-09-twin-bank-universallift.log)
+skip bank-10-transfer (not in allowlist)
+
+== U1 rebuild summary ==
+rebuilt:  0
+deferred: 1
+  deferred banks: bank-09-twin-bank(timeout)
+deferred manifest: /var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-ul-rebuild/u1-deferred.json

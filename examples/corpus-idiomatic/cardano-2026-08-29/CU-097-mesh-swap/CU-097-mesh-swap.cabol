@@ -1,0 +1,153 @@
+      * unit-id: CU-097-mesh-swap
+      * corpus-row: CC-0097
+      * source-repo: MeshJS/mesh
+      * source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+      * source-path: packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak
+      * source-sha256: 054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-097-cabol
+      * reviewer: queued (a senior review is pending)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-097-MESH-SWAP.
+       AUTHOR. "W2-CU-097-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the MeshJS mesh swap validator
+      * (swap.ak, validator swap/spend): a peer-to-peer atomic
+      * swap. The initiator locks to_provide under a SwapDatum at
+      * the script address; a counterparty completes the trade
+      * with the Swap redeemer, or the initiator unwinds the
+      * locked value with Cancel.
+      *
+      * Datum (Just payload, Constr 0, three positional fields):
+      *   0 initiator  Address of the party that locked the
+      *                provided value
+      *   1 to_provide MValue = list of (PolicyId, list of
+      *                (AssetName, Int)) the initiator locks
+      *   2 to_receive MValue the initiator demands in return
+      * Redeemer: Cancel = Constr 0, Swap = Constr 1.
+      *
+      * Source policy, Swap (swap.ak 38-55): the spent reference
+      * must resolve among the inputs and the transaction must
+      * carry exactly one input at the script address
+      * (is_only_one_input_from_script); the value of those
+      * script inputs must cover datum.to_provide
+      * (is_token_unlocked, get_all_value_from + value_geq); and
+      * the outputs must pay the initiator at least
+      * datum.to_receive (is_proceed_paid, get_all_value_to +
+      * value_geq).
+      * Source policy, Cancel (swap.ak 56-59): the initiator
+      * address must carry a payment-key credential
+      * (address_pub_key, expect Some) and that key must be among
+      * the transaction signatories (key_signed over
+      * extra_signatories, TxInfo field 8).
+      *
+      * Capability gaps on the locked surface (per CBL-26). The
+      * translated subset keeps: spending datum required, redeemer
+      * dispatch, and the signed-initiator Cancel leg.
+      *   - Transaction inputs (TxInfo field 0) stay opaque: no
+      *     input-address resolution, no address equality, and no
+      *     dynamic list-length count (CBL-25), so find_input,
+      *     inputs_at and is_only_one_input_from_script cannot be
+      *     restated.
+      *   - Transaction outputs (TxInfo field 2) stay opaque: no
+      *     spelling for a dynamic list of structured output
+      *     records, and no multi-asset value aggregation or
+      *     value-map introspection (CBL-25), so is_proceed_paid
+      *     and is_token_unlocked cannot be restated; the datum's
+      *     MValue fields are carried opaque for the same reason.
+      *   - Instance model: source parties are full Addresses;
+      *     the artifact declares the initiator as a payment-key
+      *     hash, address_pub_key's only success path. A script
+      *     credential rejects the Cancel leg at decode exactly as
+      *     the source's expect rejects it.
+      *   - Posture (CBL-28): the Swap leg cannot be expressed and
+      *     accepting it would let any transaction consume the
+      *     escrowed swap funds unverified, so Swap fails closed.
+      *     Net acceptance relation: strictly stronger than the
+      *     source. Cancel accepts exactly when a payment-key
+      *     initiator signed (the source's only Cancel success
+      *     path); every Swap the source accepts is rejected
+      *     here, and no transaction the source rejects is
+      *     accepted.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (address scan; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (proceeds; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * Redeemer: Cancel = Constr 0, Swap = Constr 1
+      * SpendingScript = Constr 1 [TxOutRef, Maybe SwapDatum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just SwapDatum (Constr 0, three
+      * fields); initiator modeled as its payment-key hash
+             03 SWAP-DATUM     USAGE DATA TAG 0 OPTIONAL.
+                04 SW-INITIATOR
+                   PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 SW-TO-PROVIDE
+                   USAGE DATA. *> MValue (value map; gap)
+                04 SW-TO-RECEIVE
+                   USAGE DATA. *> MValue (value map; gap)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-SWAP.
+      *
+      *    A spending datum is required (Aiken: expect Some(datum)
+      *    = datum_opt). The redeemer constructor then picks the
+      *    action.
+      *
+           IF SWAP-DATUM IS NOT OMITTED
+               EVALUATE MATCHING REDEEMER
+                   WHEN CONSTR 0 ()
+      *    Cancel. The initiator's payment key must have signed
+      *    (key_signed over extra_signatories).
+                       VALIDATE SIGNATURE OF SW-INITIATOR
+                           OF SWAP-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
+                   WHEN CONSTR 1 ()
+      *    Swap. Source checks the single script input, the value
+      *    leaving the script and the proceeds paid to the
+      *    initiator; input, output and value scans are gaps (see
+      *    banner), and accepting this leg unverified would let
+      *    anyone consume the escrowed funds, so Swap fails
+      *    closed.
+                       REJECT BECAUSE
+                          "SWAP VALUE VERIFICATION NOT EXPRESSIBLE"
+                   WHEN OTHER
+                       REJECT BECAUSE "UNRECOGNISED SWAP REDEEMER"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-097-MESH-SWAP.

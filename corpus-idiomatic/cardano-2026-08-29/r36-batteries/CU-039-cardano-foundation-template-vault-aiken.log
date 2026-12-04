@@ -1,0 +1,82 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-039-cardano-foundation-template-vault-aiken.log
+unit: CU-039-cardano-foundation-template-vault-aiken  corpus-row: CC-0039
+oracle: {"blob_sha": "f6196f0754dd960649ca0aa02e22da7ac3192cd3", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "vault/onchain/aiken/validators/vault.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba", "source_lines": {"vault.ak": 104}}
+claim: PARTIAL
+compile default exit=0
+  diag: 65 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 292 backend warnings [BE-UPLC-STRUCT-W]
+row accept-finalize-late-owner  expect=accept artifact=accept
+  why: key_signed + valid_after lock+wait (vault.ak:76-78)
+  arg-sha: 5d74268e8b8c138856c8c97dc9018d577b58a25e70aa0922917366c3a0128184
+  default=accept o1=accept OK
+  encode: Action FINALIZE=Constr 1 [], vault.ak:20-23; WithdrawDatum lock_time, vault.ak:26-28; instance params in artifact WithdrawDatum Constr 0 [owner,waitTime,lockTime]; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
+row reject-finalize-exact-boundary  expect=reject artifact=reject
+  why: strict fence: from == sum fails valid_after (vault.ak:78)
+  arg-sha: 87e9616fa8ce90a26daa1879c10dfed8b8ba44baded62eaee8591bfd463244f4
+  default=reject o1=reject OK
+  encode: Action FINALIZE=Constr 1 [], vault.ak:20-23; cool-down sum waitTime+lockTime, vault.ak:78; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
+row accept-finalize-open-boundary  expect=accept artifact=accept
+  why: open lower == sum reads effective sum+1 (tick); valid_after holds (vault.ak:78)
+  arg-sha: 489f12d82554ce05e742fd98efb33313a36398e9d61a1cfb4ff84aa48c48ae3b
+  default=accept o1=accept OK
+  encode: Action FINALIZE=Constr 1 [], vault.ak:20-23; cool-down sum waitTime+lockTime, vault.ak:78; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
+row reject-finalize-stranger  expect=reject artifact=reject
+  why: key_signed fails for stranger (vault.ak:77)
+  arg-sha: 59148694dcbb2759c8d46ccbebb1691cb2e86d2b1c7f31876a96af3684864d5b
+  default=reject o1=reject OK
+  encode: Action FINALIZE=Constr 1 [], vault.ak:20-23; owner key_signed, vault.ak:77; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
+row reject-finalize-none-datum  expect=reject artifact=reject
+  why: expect Some fails on None datum (vault.ak:75)
+  arg-sha: 758a815f99304ba92466fbdfa4dfd6b70913c8a93f3adf99364234000735baaa
+  default=reject o1=reject OK
+  encode: datum Option<WithdrawDatum> None=Constr 1 [], vault.ak:26-28,32; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
+row reject-finalize-no-datum  expect=reject artifact=reject
+  why: missing spent datum fails expect Some (vault.ak:75)
+  arg-sha: 907b25ac2abd6071ca70174ad575d531b775899feac0aaf671b07fb681a298d3
+  default=reject o1=reject OK
+  encode: datum Option<WithdrawDatum> (spent-output datum); expect Some, vault.ak:75; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
+row disclosed-withdraw-conserving-owner  expect=accept artifact=reject
+  why: DISCLOSED DROP (original-shaped, r38 rebuild): source accepts the conserving WITHDRAW (past locks + owner, vault.ak:45-67); the WITHDRAW arm fails closed (no output traversal, KRD-15(5),(6)) — artifact rejects. Rebuilt without the Some-wrap the original refuses (vault.ak:60-61).
+  arg-sha: 0df1bdef951477ed7f1f0ffbe01e5d8a71290ce927d33d94b43d4a85819c150a
+  default=reject o1=reject OK
+  encode: Action WITHDRAW=Constr 0 [], vault.ak:20-23; continuing output carries bare lock_time already past, vault.ak:60-62; def: WithdrawDatum record { lock_time } (vault.ak:26-28); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
+row disclosed-cancel-conserving-owner  expect=accept artifact=reject
+  why: DISCLOSED DROP: source accepts (conservation + owner, vault.ak:85-96); arm fails closed (KRD-15(5)) Artifact rejects (CANCEL arm fails closed); source-accept disclosed.
+  arg-sha: ce26e963cd554d67739db166906536f7a5aa1a6fe8487266859ea9a9f5aa8bd3
+  default=reject o1=reject OK
+  encode: Action CANCEL=Constr 2 [], vault.ak:20-23; conservation leg, vault.ak:85-96; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
+row reject-junk-redeemer  expect=reject artifact=reject
+  why: no Action arm for Constr 3 (vault.ak:20-23)
+  arg-sha: 988882e0d0c551e9421f1e04ad1d718eae9c7a8464c4e32ec833ab839ee6268f
+  default=reject o1=reject OK
+  encode: Action has 3 nullary constructors, vault.ak:20-23; this row uses Constr 3 []; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
+row reject-redeemer-I0  expect=reject artifact=reject
+  why: `when redeemer is` cannot match a non-Constr redeemer (vault.ak:38)
+  arg-sha: 05db93ca4f3cf0b4a56d40b5e85950db8d19dab858c6e1264ac3c28d0b85d256
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: non-Constr redeemer matches no Action arm (spend sig takes redeemer: Action, vault.ak:32-33); constructors vault.ak:20-23; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
+row reject-minting-purpose  expect=reject artifact=reject
+  why: spending validator vault/spend (vault.ak:30-31); Minting ScriptInfo fails the Spending cast (else fail, vault.ak:101-103)
+  arg-sha: 0e7efdab0e244f700dfe434f8ca617cb80802c6e88d706699270a35e682fe8d7
+  default=reject o1=reject OK
+  encode: ScriptInfo Spending=Constr 1 / Minting=Constr 0 (PlutusV3 ledger) Purpose gate: else-fail on non-spend, vault.ak:101-103.; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
+row extra-datum-extra-field  expect=accept artifact=reject
+  why: FINALIZE arm reads only lock_time + owner (vault.ak:74-80); extra field never read, source accepts; artifact exact-shape gate rejects — disclosed wrong-reject (fail-closed)
+  arg-sha: 6fae4aa69ae8a5916468a28097a78d7b5a53137d6f4c71c13814163753a2b9b0
+  default=reject o1=reject OK
+  encode: datum Constr 0 [I lock, B owner, X extra] (vault.ak); this row uses extra-field datum; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
+row extra-datum-tag1  expect=accept artifact=reject
+  why: FINALIZE arm reads only fields (tag never checked, vault.ak:74-80); source accepts tag-1 datum; artifact tag-0 gate rejects — disclosed wrong-reject (fail-closed)
+  arg-sha: 924d252f18b85972e9a920fb3308c5330b0e164ab771f8ddd040e061ab5f7381
+  default=reject o1=reject OK
+  encode: datum Constr 1 [I lock, B owner] tag-1 (vault.ak); this row uses tag-1 datum; def: WithdrawDatum record { lock_time: Int, owner: ByteArray } (vault.ak); FINALIZE arm reads only lock_time + owner (vault.ak:74-80); WithdrawDatum lock_time, vault.ak:26-28
+row extra-datum-tag2  expect=accept artifact=reject
+  why: FINALIZE arm reads only fields (tag never checked, vault.ak:74-80); the executed original accepts tag-2 (any tag); the artifact tag-0 gate rejects — disclosed wrong-reject (fail-closed)
+  arg-sha: 9aafeb30d8dd6457296b682d6af1048b672c80c502900f3ecb53550f5d401fef
+  default=reject o1=reject OK
+  encode: datum Constr 2 tag-2 (vault.ak:26-28); the executed original accepts any tag; def: WithdrawDatum record { lock_time } (vault.ak:26-28); FINALIZE arm reads only lock_time + owner (vault.ak:74-80)
+rows_tested=14 accepts_matched=7 rejects_matched=7
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,2 @@
+10 COPY-DATA.
+   15 COPY-N PIC 9(4).

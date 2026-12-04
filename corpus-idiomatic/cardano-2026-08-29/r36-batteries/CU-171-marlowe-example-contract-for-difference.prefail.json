@@ -1,0 +1,30 @@
+{
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-171-marlowe-example-contract-for-difference.prefail.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0171",
+ "expect_compiles": true,
+ "oracle": {
+  "blob_sha": "eb4ea8948d9c3c725c3a75ea350443e451df67a5",
+  "commit": "99f432d8ef9dbd1b52b7fa089254de15913b490f",
+  "note": "contract-for-difference margins/payouts (contract-for-differences.yaml:41-64); input dispatch, time fences, interpreter inexpressible; fail-closed 0b; PRE-GAP form battery",
+  "path": "marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml",
+  "repo": "marlowe-lang/marlowe-cardano",
+  "sha256": "d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b"
+ },
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open/fail-closed conversion evidence",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Constr 0 []), (Constr 0 [])])])])]))",
+   "expect": "accept",
+   "name": "accept-party-margin",
+   "why": "source accepts: Party margin of 20000000 ada by Role PartyRoleToken before timeout 1929587625000 (contract-for-differences.yaml:42-50); artifact rejects: fail-closed 0b"
+  },
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Constr 0 []), (Constr 0 [])])])])]))",
+   "expect": "reject",
+   "name": "reject-late-margin",
+   "why": "source rejects: margin deposited after its timeout closes (contract-for-differences.yaml:179-182 timeout close); artifact rejects: 0b rejects every spend"
+  }
+ ],
+ "unit": "CU-171-marlowe-example-contract-for-difference"
+}

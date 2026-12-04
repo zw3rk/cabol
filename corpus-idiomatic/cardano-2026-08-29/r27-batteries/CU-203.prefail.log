@@ -1,0 +1,37 @@
+battery: /tmp/CU-203.prefail.json
+unit: CU-203-nft-multisig  corpus-row: CC-0203
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "nft-multisig/pages/index.tsx", "note": "sha256 verified a5df812a vs SOURCE.md; NFT1..NFT5 policy index.tsx:185-195"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: NftMultisig
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-203.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x17 (post-opt x16, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 13 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-single-unit-instantiated            expect=accept default=accept o1=accept OK
+  why: source accepts under instantiation (policy,q/name,token): exactly one unit of the instantiated asset class, pinned input, 3-of-3 sigs (NFT1..NFT5 index.tsx:190-195); artifact accepts
+row reject-wrong-token-name                    expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (NFT1: minted != AssetClass(mph,name),1); artifact MintsExactlyOne does not pin the name and accepts
+  default exit=0 tail: ({cpu: 18955807 | mem: 79054})
+  o1 exit=0 tail: ({cpu: 53524430 | mem: 223440})
+row reject-wrong-policy                        expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: source rejects (NFT1: minted under another policy); artifact accepts (policy identity inexpressible, PAS-15(12))
+  default exit=0 tail: ({cpu: 18955807 | mem: 79054})
+  o1 exit=0 tail: ({cpu: 53524430 | mem: 223440})
+row reject-missing-admin-sig                   expect=reject default=reject o1=reject OK
+  why: source rejects: admin signature required (NFT5 index.tsx:194); artifact rejects: SignedBy(admin) fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-wrong-token-name mismatch (default=accept o1=accept)
+  - row reject-wrong-policy mismatch (default=accept o1=accept)

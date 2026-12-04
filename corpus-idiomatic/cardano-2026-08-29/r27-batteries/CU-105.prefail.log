@@ -1,0 +1,36 @@
+battery: /tmp/CU-105.prefail.json
+unit: CU-105-opshin-example-marketplace  corpus-row: CC-0105
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/marketplace.py", "note": "fetched at pinned commit 2026-11-24, sha256 match; check_single_utxo_spent :41-47, Buy :70-71, Unlist :72-73"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleMarketplace
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-105.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x44 (post-opt x29, pre-opt x15); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row buy-double                                 expect=reject default=accept o1=accept MISMATCH
+  why: source REJECTS double-satisfaction Buy (check_single_utxo_spent :41-47,68); artifact ACCEPTS the vendor floor -- fail-open
+  default exit=0 tail: ({cpu: 14932439 | mem: 64553})
+  o1 exit=0 tail: ({cpu: 55846956 | mem: 222562})
+row buy-single                                 expect=accept default=accept o1=accept OK
+  why: source ACCEPTS single-UTxO Buy with vendor paid (check_paid :32-38); artifact accepts
+row unlist-signed                              expect=accept default=accept o1=accept OK
+  why: source ACCEPTS owner-signed Unlist (check_owner_signed :50-53); artifact accepts
+row unlist-unsigned                            expect=reject default=reject o1=reject OK
+  why: source REJECTS unsigned Unlist (:50-53); artifact rejects
+row buy-unpaid                                 expect=reject default=reject o1=reject OK
+  why: source REJECTS unpaid Buy (check_paid :32-38); artifact rejects
+rows_tested=5 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row buy-double mismatch (default=accept o1=accept)

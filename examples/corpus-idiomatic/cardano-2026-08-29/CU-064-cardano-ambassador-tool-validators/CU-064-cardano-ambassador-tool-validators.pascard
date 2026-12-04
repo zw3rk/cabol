@@ -1,0 +1,116 @@
+   (** Family CU-064 ambassador-tool proposal spend: the Cardano Foundation
+   ambassador tool's proposal-token burn gate (on-chain/validators/
+   proposal/spend.ak:1-29, the unit's recorded representative main source
+   among its eight validator pairs). A parameterized Aiken spending validator,
+   `validator proposal(oracle_nft: PolicyId)` (spend.ak:7), whose single spend
+   arm ignores both its datum and its redeemer (`_datum:
+   Option<ProposalDatum>`, `_`, spend.ak:9-12) and implements exactly the
+   spec's sole user action, "Approve Sign-off Proposal - "Approve Sign-off
+   Proposal - `Proposal` token in own input is burnt"
+   (spec/5_proposal/spend.md:16-18). In source trace order: the transaction's
+   reference inputs must contain the oracle UTxO - the one holding quantity 1
+   of the oracle_nft policy - carrying its datum inline, decoded as
+   OracleDatum (pinned lib/utils.ak:13-33 get_oracle_nft_datum, the `""`
+   asset-name quantity_of test at utils.ak:21); `proposal_token: PolicyId` is
+   read out of that oracle datum. the spent own input is located by its output
+   (spend.ak:19 find_input); its value is scanned for the proposal_token
+   policy to recover the concrete (policy_id, asset_name) (spend.ak:21-22
+   value_policy_info); and the mint field must burn exactly -1 of that token
+   and nothing else under any other policy (spend.ak:23
+   policy_only_minted_token), with the explicit rejection arm `else(_) { fail
+   }` at spend.ak:23-28. Purpose stays spending and is not swapped (A9); the
+   unit's sibling mint policies lie outside the pinned path.
+
+    Unspellable parameter (PAS-21(3)): `oracle_nft: PolicyId` is a
+    validator parameter with no form on this surface. Datum relocation
+    would change the trust model - the oracle identity is contract
+    configuration, not output-datum data - and the policy has no
+    expressible guard left to parameterize, so no placeholder const is
+    fabricated (the CU-087 posture; the source contains no hash literal
+    and none is invented, A7).
+
+    Datum and redeemer: the source spends against `Option<ProposalDatum>`
+    and an unconstrained redeemer and reads neither, so no datum record or
+    redeemer enum is declared. ProposalDatum itself (fund_requested: Int,
+    receiver: Address, member: Int, metadata: Data, lib/types.ak:102-107)
+    is not declarable here - Address and Data sit outside the evidenced
+    field types PaymentKeyHash/Integer (PAS-04, PAS-15(10)) and the Option
+    envelope is unspellable (PAS-15(8)) - and a typed-datum shell would
+    add a Just-and-well-formed rejection the source does not make. No
+    redeemer enum exists in the source, so PAS-18 has no constructor order
+    to preserve.
+
+    Every policy leg is below the locked surface's expressive subset: the
+    oracle leg needs reference-input access with a find-with-predicate
+    scan and Option handling (no evidenced reference-input accessor;
+    PAS-15(6), (8)), a Value quantity lookup (PAS-15(12)), and an
+    inline-datum decode; the own-input lookup is an inputs scan with
+    Option handling (PAS-15(6), (8)); the (policy_id, asset_name)
+    recovery is a Value operation (PAS-15(12)); and the burn check reads
+    the mint field, for which no accessor is evidenced (PAS-11 bars
+    invented mint accessors; PAS-15(11), (12); the negative quantity -1
+    and the no-other-policy confinement have no spelling). FC04's
+    MintsExactlyOne/AuthoritySpent are minting-purpose forms that would
+    express neither the -1 burn, the oracle-carried token identity, nor
+    the only-policy confinement, and are not reused under spending (the
+    CU-084 twin disposition). Dependency disclosure: the `cocktail`
+    helpers (value_policy_info, policy_only_minted_token) are not vendored
+    in the pinned snapshot (aiken.lock lists only aiken-lang/stdlib v2.2.0
+    and sidan-lab/vodka 0.1.13; the corpus row records the same
+    non-vendoring) and are characterized from their use sites and the repo
+    spec only - which does not move the posture, since every leg is
+    inexpressible on either reading. The pinned lib/utils.ak and
+    lib/types.ak sources ARE in the snapshot and are cited from it.
+
+    Posture: the whole policy is inexpressible, so the expressible subset
+    is the spending program shell alone (PAS-17 shell 4, the
+    CU-084/CU-086/CU-087 form); its bare accept failed OPEN (retired form) where the
+    source rejects every transaction lacking the oracle reference input,
+    the token-bearing own input, or the exact burn (every source leg is
+    fail-closed via expect/fail). Net acceptance relation against the
+    source: strictly weaker - the retired form accepted a strict superset
+    (every spending transaction) and no leg is stronger. A recorded
+    deviation, not a silence (PAS-19(c)); the source has no signers,
+    deadlines, or hash literals, and none is added (A7).
+
+    unit-id: CU-064-cardano-ambassador-tool-validators
+    corpus-row: CC-0064
+    source-repo: cardano-foundation/cardano-ambassador-tool
+    source-commit: 77297436704b93ba53887a0284203a4b264e64ad
+    source-path: on-chain/validators/proposal/spend.ak
+    source-sha256: ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: w5-cu-064-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-064-cardano-ambassador-tool-validators
+    (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27, ADDENDUM 13(3)): the unit ships no
+    artifact. The r22 bare-accept shell is fail-OPEN (accepts spends
+    lacking the oracle reference input or the exact burn, both rejected
+    by the source; value-proven by r27 battery CU-064.prefail). The burn
+    guard cannot be restored on the locked surface, so the unit declares
+    the honest burn predicate and `pascard check` and `pascard compile`
+    (default and -O1) refuse with the located unknown-predicate
+    diagnostic and no artifact is written; `pascard parse` still
+    exits 0.
+*)
+program CardanoAmbassadorToolValidators;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(ProposalTokenBurnt(ctx.TxInfo, ctx.Redeemer));
+  accept
+end.

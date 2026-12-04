@@ -1,0 +1,118 @@
+' unit-id: CU-042-cardano-foundation-template-vesting-scal
+' corpus-row: CC-0042
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: vesting/fullstack/scalus/VestingValidator.scala
+' source-sha256: 3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-23
+' lane: w1-cu-042-adabasic
+' reviewer: queued
+
+' Linear vesting with partial withdrawals (Cardano Foundation Scalus
+' template, VestingValidator.spend, VestingValidator.scala:41-122).
+' The spent datum Config (:14-20) carries Beneficiary PubKeyHash,
+' StartTimestamp PosixTime, Duration PosixTime and InitialAmount
+' Lovelace; the redeemer Action (:23) carries the requested Lovelace
+' amount. The beneficiary may withdraw, across one or more spends,
+' at most the linearVesting amount at the validity start minus what
+' was already released (:70-72); linearVesting (:124-131) is zero
+' before StartTimestamp, the full InitialAmount at or after
+' StartTimestamp + Duration, else the prorated product of the
+' elapsed share of Duration.
+'
+' The locked AdaBasic surface exposes no redeemer payload binding
+' (only constructor selection, ABA-20), no transaction input,
+' output, address, value or fee access, no list length, and no
+' arithmetic, so the amount policy — requestedAmount > 0 (:51),
+' the single-vesting-input double-satisfaction guard (:59-62), the
+' released/vested bound (:64-72, :78-81), and the beneficiary
+' conservation (:85-97) — and the continuing-output legs (:99-121:
+' exactly one output, address pinned, whole value preserved, datum
+' preserved) are all inexpressible. Only the datum decode (:47-48, (probe ABA-08-ctx-outputs.abas)
+' carried by the DIM below) and the beneficiary signature (:74-77)
+' are expressible, and neither bounds a withdrawal. The withdrawal keeps
+' its REJECT below (unreached — check refuses at line 90); the source
+' accepts correctly-formed withdrawals within the vested amount, while
+' this unit ships nothing, so no fail-closed posture is deployed and
+' nothing is accepted, rejected, or fail-closed by it. No unverified
+' payout is authorized by it.
+'
+' Boundary groundings (pinned library copy scalus3/scalus
+' ea3f939bdc3b): isSignedBy is signatories.contains (v3
+' Contexts.scala:1093-1094), so the beneficiary leg is exactly
+' IN Ctx.Signers. getValidityStartTime (v3 Contexts.scala:1175-1178)
+' feeds linearVesting and maps a missing lower bound to BigInt(0),
+' while as written the surface's Ctx.ValidityStart ends in REJECT on an
+' infinite or malformed lower bound instead (LD-A3) — the surface is
+' stronger on that class. No standalone time REQUIRE exists to translate:
+' in the source, time enters only through the prorated arithmetic
+' above. The source decodes its redeemer to Action before any
+' policy statement (:49); the SELECT CASE below carries that
+' constructor discrimination in order, and its CASE ELSE ends in REJECT
+' on every other redeemer as the decode failure does. The redeemer's
+' amount field is not readable on this surface, so the
+' non-positive-amount leg (:51) rides in the rejected remainder.
+' As written non-spend purposes end in REJECT at the SPENDING constraint.
+'
+' Schema note: USES ConfigV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base). It is deliberately distinct from sibling CU-041's
+' VestingDatumV1 (the aiken vesting shape): the Scalus datum shape
+' is Beneficiary PaymentKeyHash, StartTimestamp PosixTime,
+' Duration PosixTime, InitialAmount Lovelace (:14-20).
+
+CONTRACT FamilyVesting
+TARGET PlutusV3
+USES ConfigV1
+
+' Redeemer tag mined from the CABOL translation of this CU
+' (Action = Constr 0). Arm bodies otherwise unchanged.
+TYPE Action AS CONSTR 0 ()
+
+VALIDATOR Vesting
+    SPENDING CONTEXT Ctx
+    ' Decode the spent datum once; as written a missing or malformed datum
+    ' ends in REJECT here, as the source's getOrFail(DatumNotFound) plus
+    ' to[Config] does (VestingValidator.scala:47-48).
+    DIM VestingConfig AS Config = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Action
+            ' RECORDED GAP (lane 99 r24): the arm owes the requested
+            ' amount bound (VestingValidator.scala:51,78-81), but the
+            ' redeemer payload Action(amount) (:23, decoded :49) cannot
+            ' be bound on this surface (ABA-20). This binding attempt
+            ' is the honest guard the source needs and the surface
+            ' refuses.
+            DIM Requested AS Integer = Ctx.Redeemer
+            ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact.
+            ' Check and compile (default and -O1) refuse with [ABAS-E2206]
+            ' at line 90 above; the redeemer-payload-binding gap needs a
+            ' source guard per the arm-level RECORDED GAP comment above.
+            ' The beneficiary signature is the one expressible
+            ' policy leg (VestingValidator.scala:74-77); it is
+            ' spelled in source order. The requested amount is
+            ' unreadable (payload binding unattested, ABA-20), so
+            ' requestedAmount > 0 (:51) and the vested-amount
+            ' bound (:78-81) cannot be enforced; neither the
+            ' signature nor any time check bounds a payout, and a
+            ' signature alone would let the beneficiary drain the
+            ' contract ahead of its vesting schedule.
+            ' W1 (lane 50 r2): the beneficiary-signature REQUIRE
+            ' below is dead policy — the arm ends in an
+            ' unconditional REJECT either way — and its field is
+            ' not in the mined ConfigV1 module, so it is kept as
+            ' documentation only. Policy unchanged as written: this arm
+            ' would accept nothing with or without it.
+            ' REQUIRE VestingConfig.Beneficiary IN Ctx.Signers
+            REJECT "withdrawal cannot be verified"
+        CASE ELSE
+            ' The source's Action decode fails on any other
+            ' redeemer data (VestingValidator.scala:49).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

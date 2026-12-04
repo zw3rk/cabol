@@ -1,0 +1,1400 @@
+      * unit-id: CU-059-charli3-pull-oracle-contracts
+      * corpus-row: CC-0059
+      * source-repo: https://github.com/Charli3-Official/charli3-pull-oracle-contracts
+      * source-commit: b5e1ecdefc6e3aae324d59898884bcab7d6e0335
+      * source-path: validators/oracle.ak
+      * source-sha256: 4fe95cace59ca26e733ada3aa3b5fb5db01efe8c6abb7bef8f6b2425b8985470
+      * license: AGPL-3.0-only
+      * purpose: spending/minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0059-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-059-CHARLI3-PULL-ORACLE.
+       AUTHOR. "W7-CU-0059-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the Charli3 pull-oracle validators
+      * (validators/oracle.ak). The pinned file ships TWO
+      * validators with DIFFERENT purposes: oracle_nfts (51-207;
+      * Mint purpose, parameterized by NftsConfiguration) is the
+      * one-time mint/scaling/burn policy for the oracle's
+      * protocol NFTs, and oracle_manager (209-541; Spend
+      * purpose, parameterized by OracleConfiguration) is "main
+      * oracle validator, see OracleRedeemer for list of allowed
+      * actions" (4). License is recorded AGPL-3.0-only exactly
+      * as the work order directs (this is a user-ruling W7
+      * promotion; the controller owns the license record — note
+      * the repo's own aiken.toml header says Apache-2.0; the
+      * work order's value stands).
+      *
+      * Subject choice (CBL-29; LD-C3): one LINKAGE boundary
+      * declares exactly one ScriptInfo constructor, so only one
+      * purpose can be rendered. The declared subject is the
+      * SPENDING boundary (SPENDING-INFO TAG 1, plutus_v3.ml) —
+      * oracle_manager, the file's main validator: its six
+      * redeemer arms carry the protocol's on-chain trust logic
+      * (aggregation, rewards, lifecycle), and the branch every
+      * downstream DApp reading the AggState price trusts. The
+      * dropped alternative, recorded not rendered: oracle_nfts
+      * (51-207), whose three arms lean on the core/checks
+      * helpers (returns_empty_account_outputs 96-122,
+      * returns_empty_aggstate_outputs 124-142,
+      * auth_by_nft, validate_settings_form,
+      * spends_protocol_nft_inputs, spends_one_script_utxo_with_nft)
+      * with the same gap classes recorded for the manager below,
+      * and whose parameters (NftsConfiguration.utxo_ref /
+      * oracle_script_hash) are deployment values with no datum
+      * to relocate them to. The minting subject is total (reject)
+      * here via the boundary decode. System consequence: no
+      * oracle instance can be created, scaled or destroyed under
+      * this artifact alone — the minting policy is unrendered.
+      *
+      * Project config (aiken.toml [config.default], the `use
+      * config` module): aggstate_token_name = "C3AS" (x"43334153"),
+      * core_settings_token_name = "C3CS" (x"43433353"),
+      * reward_account_token_name = "C3RA" (x"43335241").
+      *
+      * Source shapes (lib/core/datum.ak and lib/core/redeemer.ak
+      * read at the same pinned commit for type shapes and helper
+      * bodies — the CU-048/CU-142 convention; Aiken declaration
+      * order pins the constructor tags; only validators/oracle.ak
+      * is hash-pinned):
+      *   - OracleDatum (55-59): AggState = Constr 0 [PriceData],
+      *     OracleSettings = Constr 1 [OracleSettingsDatum],
+      *     RewardAccount = Constr 2 [RewardAccountDatum].
+      *   - PriceData (23-27): SharedData = Constr 0,
+      *     ExtendedData = Constr 1, GenericData = Constr 2
+      *     [price_map]; price_map is Pairs<Int,Int>, a Plutus
+      *     list of Pair = Constr 0 [key, value]
+      *     (create_price_data 36-44: pairs 0/1/2 = price /
+      *     creation time / expiration time).
+      *   - OracleSettingsDatum (98-123), Constr 0 with 10
+      *     fields: nodes (0), required_node_signatures_count (1),
+      *     fee_info (2), aggregation_liveness_period (3),
+      *     time_uncertainty_aggregation (4),
+      *     time_uncertainty_platform (5), iqr_fence_multiplier
+      *     (6), median_divergency_factor (7),
+      *     utxo_size_safety_buffer (8), pause_period_started_at
+      *     (9, Option<PosixTime>; Some = Constr 0, None = Constr 1).
+      *   - RewardAccountDatum (126-133), Constr 0:
+      *     nodes_to_rewards (0, Pairs<FeedVkh,Int>),
+      *     last_update_time (1).
+      *   - OracleRedeemer (redeemer.ak 21-29): OdvAggregate =
+      *     Constr 0 [AggregateMessage], OdvAggregateMsg = Constr 1,
+      *     RedeemRewards = Constr 2 [collector, corresponding_out_ix],
+      *     ManageSettings = Constr 3 [action], ScaleDown = Constr 4,
+      *     DismissRewards = Constr 5.
+      *   - SettingsRedeemer (redeemer.ak 11-19): UpdateSettings 0,
+      *     AddNodes 1, DelNodes 2, PauseOracle 3, ResumeOracle 4,
+      *     RemoveOracle 5. RewardRedeemer (33-36): NodeCollect 0,
+      *     PlatformCollect 1.
+      *   - AggregateMessage (94): Pairs<FeedVkh, NodeFeed> — a
+      *     list of Pair(VerificationKeyHash, Int), sorted
+      *     ascending by NodeFeed.
+      *
+      * Helper groundings (CBL-27, pinned by the helper):
+      *   - get_current_time (services/time.ak 16-26): expects
+      *     BOTH validity bounds Finite (an infinite bound errors —
+      *     exactly CALL "tx-valid-from"/"tx-valid-to", which
+      *     error at runtime on NegInf/PosInf, transform.ml
+      *     2733-2756), expects end - start <= accuracy, returns
+      *     (end + start) / 2 — the midpoint, spelled with
+      *     FUNCTION QUOTIENT-INTEGER (the CU-229 Aiken-division
+      *     spelling; positive-domain exact).
+      *   - interval.is_entirely_after(range, t): the whole tx
+      *     range strictly after t — the effective lower bound F
+      *     must satisfy F > t; spelled IS AFTER (the CBL-27
+      *     strict family; CU-005:142-143). is_aggstate_expired
+      *     (checks.ak 349-357) applies it to price-map key 2 and
+      *     is vacuously TRUE when key 2 is absent
+      *     (option.or_else(True)).
+      *   - validate_dismissing_period (checks.ak 826-837):
+      *     is_entirely_after(range, last_update_time +
+      *     reward_dismissing_period_length) — same strict fence.
+      *   - find_own_protocol_policy_id (services/protocol_token.ak
+      *     8-19): the flattened input value filtered to entries
+      *     whose name is the datum-selected token name must be
+      *     exactly [(policy_id, name, 1)] — quantity exactly 1.
+      *   - find_script_inputs_by_token (protocol_token.ak 22-42):
+      *     inputs filtered by address == script(hash) AND
+      *     carrying the protocol token.
+      *   - conserves_utxo_value_strict (checks.ak 447-450):
+      *     whole-value equality in == out.
+      *   - conserves_utxo_value (checks.ak 452-462): token maps
+      *     equal and lovelace in <= out.
+      *   - validate_message_and_count_nodes (checks.ak 557-583):
+      *     list length of the message, failing (trace E5) when
+      *     feed values are not ascending (prev <= curr).
+      *   - check_nodes_multisig (core/multisig.ak 7-72): every
+      *     message key must be a tx signatory, keys consumed
+      *     from the datum's nodes list at most once each, and
+      *     processed count >= required_node_signatures_count.
+      *   - is_oracle_paused (datum.ak 152-154):
+      *     pause_period_started_at is Some.
+      *
+      * Translated subset (CBL-28(a)), arm by arm in source
+      * order, dispatched datum-first then by redeemer (the
+      * source dispatches the (redeemer, in_datum) pair;
+      * oracle.ak:534 `_other -> fail @"E3"` is each role's
+      * WHEN OTHER).
+      *
+      * Common preamble (216-248): the own datum is required
+      * (expect Some(in_datum)); token_name is selected by the
+      * datum constructor (234-239); the own NFT policy id comes
+      * from find_own_protocol_policy_id — restated as the
+      * spent-quantity-exactly-1 probe under the relocated policy
+      * placeholder (banner; the "exactly one value entry with
+      * that name" half is not enumerable — gap below).
+      *
+      * Arm 1 — (OdvAggregateMsg, AggState) (252-265): the single
+      * aggstate output (find_out_datum_and_value 144-161)
+      * restated as the census-then-probe idiom — out census == 1
+      * (stronger than the token-filtered expect; a second output
+      * at the hash without the NFT rejects here), aggstate NFT
+      * quantity == 1 on the outputs, inline out-datum field 0
+      * decode; the account-input leg (spends_one_account_utxo_
+      * for_aggregation 79-94) leg (a) restated as input census
+      * == 1 plus reward-NFT spent quantity == 1 (weaker than the
+      * joint address+NFT filter — the break recorded below), leg
+      * (b) the Spend-redeemer-equality fold dropped (the
+      * ScriptPurpose key shape is not pinned by any in-repo
+      * authority — the CU-083 gap); is_aggstate_expired on the
+      * IN price map (GenericData gate, get-first key-2 scan,
+      * absent key vacuous); conserves_utxo_value_strict restated
+      * per-name (aggstate NFT + lovelace in == out at the
+      * census-pinned UTxOs; junk assets fail open).
+      *
+      * Arm 2 — (OdvAggregate(message), RewardAccount) (266-353),
+      * in source order: the core settings reference datum
+      * (find_referenced_datum 193-210) read through the
+      * first-at-hash reference probes (first-at-hash is the
+      * probe's own rule, exercised by the accepted CU-044
+      * settings reads; the NFT gate and uniqueness legs are the
+      * recorded fail-open gap); the single account output
+      * (find_out_datum_and_value_with_allowing_asset 163-191)
+      * restated as out census == 1 + reward-NFT quantity == 1
+      * (the allowing-asset junk filter is the CU-044 gap class);
+      * validate_message_and_count_nodes walked under the
+      * declared bound WS-MAX-FEEDS (exceeding it rejects, never
+      * truncates — the CU-060 bound idiom; the bound is this
+      * artifact's, the source list is unbounded): Pair-tag gate,
+      * ascending feed values, count; per-key signatory legs via
+      * count-signatures-in (the CU-116 spelling), then count >=
+      * required_node_signatures_count (the multisig's countable
+      * legs); consensus.median NOT computed (gap below);
+      * get_current_time exact (Finite bounds, size <= field 4,
+      * midpoint); convert_reward_prices (checks.ak 363-404):
+      * rate_nft None (tag 1) uses the datum's RewardPrices
+      * (fee_info field 1: node_fee 0, platform_fee 1), Some
+      * (tag 0) rejects — the rate-NFT reference find keys on a
+      * value entry, no such probe exists (fail-closed corner);
+      * is_oracle_paused |> not (field 9 tag == 1); the fee floor
+      * (317-321) restated as fee-asset net change at the script
+      * UTxOs >= node_fee * feeds + platform_fee (fee_token None
+      * = ada via the empty-selector probes, the CU-044 spelling;
+      * the net change is census-weakened — in_value/out_value in
+      * the source are the account UTxO's own values, the probe
+      * sums every script UTxO; the aggstate UTxO conserves
+      * strictly, so the aggregate delta is the account's up to
+      * extra script UTxOs — fail-open corner); the safety buffer
+      * (329-332) as out lovelace >= field 8 (same
+      * census-weakening); must_have_correct_datum (285-305):
+      * the out aggstate decoded GenericData, positional pair
+      * extraction keys 0/1/2 (pattern-exact, 287-293), then
+      * current == time_creation, current == out account
+      * last_update_time, time_expiration == current +
+      * aggregation_liveness_period; the median == price tie is
+      * the recorded gap; the aggstate-input leg (344-350)
+      * redeemer-equality dropped (CU-083), restated as aggstate
+      * NFT spent quantity == 1; check_reward_distribution
+      * (475-542) NOT rendered (gap below).
+      *
+      * Arm 3 — (RedeemRewards, RewardAccount) (355-397): the
+      * collector tag dispatch is exact (NodeCollect 0 /
+      * PlatformCollect 1, other rejects — the source enum); the
+      * substance is dropped: check_reward_accounts_in_to_out_
+      * mapping (261-304) folds the redeemers map (CU-083 gap),
+      * the indexed output read list.at(outputs, corresponding_
+      * out_ix) needs a runtime index (value-of-output-asset N is
+      * a compile-time literal, transform.ml 2645-2679), and
+      * check_node_received_reward / check_platform_received_
+      * reward (663-750) are dict-accounting folds over
+      * nodes_to_rewards with find_node_by_signature's
+      * first-signatory read (634-641; no signatory-index probe).
+      *
+      * Arm 4 — (ManageSettings, OracleSettings) (399-473), by
+      * action: RemoveOracle (401-418): the pause-window fence is
+      * exact — field 9 Some (tag 0) projects the start, REJECT
+      * on None (the option.map/or_else chain leaves
+      * is_time_to_be_removed False), VALIDATE TIME-RANGE IS
+      * AFTER start + pause_period_length (the relocated
+      * parameter); does_not_produce_own_nft_outputs (334-347) is
+      * a policy-keyed output scan with no probe (gap). The
+      * Update/Add/Del/_pause arms (419-472): out census == 1 and
+      * the out settings record read through the probe; Update/
+      * Add/Del conserves_utxo_value restated per-name (core NFT
+      * equal, lovelace in <= out); Pause/Resume conserves_utxo_
+      * value_strict per-name; check_pause_does_not_change_
+      * settings (625-632) restated per-field over fields 0-8
+      * (data-equals for nodes/fee_info, integer equality for the
+      * rest); Pause: in not paused, out pause tag == 0 and its
+      * value == get_current_time(field 5) — exact; Resume: in
+      * paused, out not paused; check_settings_sanity /
+      * validate_settings_form / check_nodes_update (585-623,
+      * 752-786) recorded not rendered (below). The whole arm's
+      * authorizer, auth_by_nft, is the recorded gap.
+      *
+      * Arm 5 — (ScaleDown, RewardAccount | AggState) (476-501):
+      * the account arm's empty-or-expired gate (480-489)
+      * rendered exactly (nodes_to_rewards emptiness by the
+      * serialised nil-tag sentinel — byte 0 = 128 pins emptiness
+      * without a length intrinsic, CBL-25; else the
+      * validate_dismissing_period fence); the aggstate arm
+      * re-runs the arm-1 expiration fence on the IN price map.
+      *
+      * Arm 6 — (DismissRewards, RewardAccount) (503-532): the
+      * dismissing fence exact (last_update_time +
+      * reward_dismissing_period_length, IS AFTER); the out
+      * emptiness leg of returns_empty_account_outputs rendered
+      * as out census == 1 + out account nodes_to_rewards empty;
+      * count_dismissed_reward_accounts (235-259) is a
+      * redeemers-map fold (CU-083 gap), so the in/out count tie
+      * is dropped.
+      *
+      * Parameters and introduced keys (CBL-30(3)):
+      *   - WS-OWN-HASH relocates the runtime own_hash (229-230:
+      *     the spending input's payment credential): the locked
+      *     surface cannot read the spending input's address
+      *     (inputs are output references; the CU-044
+      *     WS-POOL-SCRIPT-HASH convention) — the deployer
+      *     substitutes this validator's own script hash.
+      *   - WS-PROTOCOL-POLICY-ID relocates the oracle instance's
+      *     NFT policy id: the source derives it from the input
+      *     value (241), no policy-derivation probe exists. As
+      *     shipped (SPACES) the common quantity probe reads 0
+      *     and every arm rejects (fail closed).
+      *   - WS-PAUSE-PERIOD / WS-DISMISS-PERIOD relocate
+      *     oracle_conf.pause_period_length /
+      *     reward_dismissing_period_length (an instance/trust
+      *     change disclosed: parameter selection moves to
+      *     deployment).
+      *   - WS-FEE-TOKEN-TAG/POLICY/NAME relocate
+      *     oracle_conf.fee_token (Option<Asset>; tag 1 = None =
+      *     ada, the shipped default; tag 0 = Some with the
+      *     policy/name below).
+      *   - oracle_conf.platform_auth_nft has its only consumer
+      *     in the gapped auth_by_nft leg, so it is not relocated
+      *     at all (the CU-060 pyth_id convention; no policy-id
+      *     literal is fabricated). NftsConfiguration is dropped
+      *     with the minting subject.
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - auth_by_nft (services/nft_based_auth.ak 7-27) — the
+      *     PLATFORM AUTHORITY leg gating ManageSettings,
+      *     ScaleDown, DismissRewards, RemoveOracle and the
+      *     minting subject: "some input carries a token under
+      *     the platform NFT policy" and "some output" have no
+      *     per-input/policy-existence probes, the
+      *     input-address == output-address tie has no address
+      *     reads, and the token-dict equality has no
+      *     decomposition. Every arm it gates fails closed here.
+      *   - consensus.median (core/consensus.ak 10-27): sorting +
+      *     rational quantile with round_even — no sort exists
+      *     (CBL-25; the CU-044/CU-128 gap class). The median ==
+      *     price tie (303) and the IQR/Tukey reward fences of
+      *     check_reward_distribution (475-542,
+      *     consensus_by_iqr_and_divergency) are uncomputable:
+      *     the published price content and the reward fairness
+      *     are unverifiable on this surface.
+      *   - the redeemers-map folds — spends_one_account_utxo_
+      *     for_aggregation leg (b), spends_one_script_utxo_
+      *     with_nft's equality leg, spends_protocol_nft_inputs,
+      *     count_dismissed_reward_accounts,
+      *     check_reward_accounts_in_to_out_mapping (the
+      *     ScriptPurpose key shape is not pinned by any in-repo
+      *     authority — the CU-083 gap, the same-wave CU-043
+      *     Manage disposition).
+      *   - find_script_inputs_by_token's joint address+NFT
+      *     filter: the census pins the input COUNT at the hash
+      *     and the probe pins the spent quantity, but not that
+      *     the counted input carries the token — the arm-1
+      *     account-input leg is weaker than the source and
+      *     breaks the two-arm interlock (252-265 with 266-353:
+      *     in the source an OdvAggregateMsg rotation forces the
+      *     account UTxO into the tx, whose own arm pins the out
+      *     aggstate content; here the reward NFT could ride a
+      *     wallet input, arm 2 would never fire, and a stale-
+      *     expired aggstate could rotate to attacker-chosen
+      *     content — fail-open).
+      *   - does_not_produce_own_nft_outputs (334-347): no
+      *     policy-keyed output scan.
+      *   - check_reward_accounts_in_to_out_mapping /
+      *     check_node_received_reward /
+      *     check_platform_received_reward dict-accounting folds
+      *     (261-304, 663-750); find_node_by_signature's
+      *     first-signatory read (634-641).
+      *   - convert_reward_prices' rate-NFT arm (373-401): the
+      *     reference find keys on a value entry (asset (policy,
+      *     name, 1)), no value-keyed reference probe exists; the
+      *     rational ceil conversion has no surface. Rejects
+      *     (fail-closed corner) where the source converts.
+      *   - check_settings_sanity / validate_settings_form /
+      *     check_nodes_update (585-623, 752-786): exact
+      *     integer/list-shape laws (sorted nodes list, count <=
+      *     length, time-precision ordering, fence bounds, price
+      *     signs) — recorded not rendered; the list-shape legs
+      *     need the missing length intrinsic, and the arm
+      *     verdict is closed by the auth gap regardless.
+      *   - the settings/reference-input NFT gates (find_
+      *     referenced_datum 193-210): the first-at-hash probe
+      *     substitutes the token-keyed find; a forged settings
+      *     UTxO parked at the own hash authenticates here
+      *     (fail-open; the CU-044 settings-NFT note).
+      *   - whole-value equality (447-462) restated per-name;
+      *     junk assets pass (the CU-044 leg-6 idiom). Whole-
+      *     datum decode arity beyond the read fields is not
+      *     re-asserted (the CU-010/CU-128 corner).
+      *   - arithmetic width: S9(18) COMP-5 legs (CBL-22);
+      *     quantities beyond 18 digits are out-of-spec for the
+      *     surface where Aiken's unbounded Int stays exact.
+      *
+      * Net acceptance relation (CBL-28): the artifact accepts
+      * nothing — on the spending subject strictly stronger than
+      * the source, which conditionally accepts all six arms;
+      * every arm terminates in REJECT because its acceptance
+      * gate runs through at least one load-bearing gapped leg
+      * (CBL-28(b)): arm 1 through the account-input interlock
+      * (accepting would authorize attacker-priced rotations),
+      * arm 2 through the median/reward-distribution/nodes-
+      * membership core (accepting would publish attacker-chosen
+      * prices under any signers), arm 3 through the redeemers-
+      * map accounting, arms 4-6 through the platform authority.
+      * The rendered legs are exact on their own subjects — the
+      * time fences, censuses, conservation ties and pause laws
+      * reject the same transactions the source rejects — but
+      * cannot loosen the verdict because no ACCEPT path exists
+      * by policy (the CU-060 shape). On the minting subject the
+      * artifact is total (reject) via the boundary decode.
+      *
+      * Flagged for review (unexercised compositions of attested
+      * forms): EVALUATE MATCHING on the locked OPTIONAL boundary
+      * group (LOCK's IS-NOT-OMITTED guard composed with the
+      * CBL-15 dispatch — the payload is a 3-way sum, so no
+      * typed leaves are declared under the OPTIONAL group);
+      * a second EVALUATE MATCHING on REDEEMER inside per-datum
+      * role paragraphs; PERFORM-paragraph walks of datum-borne
+      * lists (data-constr-field-data carriers under
+      * HEAD-LIST/TAIL-LIST, the CU-060 redeemer-list walk
+      * generalized); VALIDATE TIME-RANGE against a WS fence
+      * computed from datum fields; count-signatures-in on
+      * redeemer-bound WS keys.
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide read-first item 1, HARNESS.md
+      * baseline 2026-09-22); per the work order this lane ran
+      * no builds, parsers, or compilers — the controller
+      * verifies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Deployment placeholders (CBL-30(3), banner): the own
+      *    script hash, the oracle instance NFT policy, the
+      *    platform pause/dismiss periods and the fee token.
+      *    VALUE SPACES defers initialization to deployment; as
+      *    shipped every arm rejects at the common quantity
+      *    probe (fail closed).
+       01 WS-DEPLOY-PARAMETERS.
+          05 WS-OWN-HASH         PIC X(28) VALUE SPACES.
+          05 WS-PROTOCOL-POLICY-ID PIC X(28) VALUE SPACES.
+          05 WS-PAUSE-PERIOD     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DISMISS-PERIOD   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-TOKEN-TAG    PIC S9(18) USAGE COMP-5 VALUE 1.
+          05 WS-FEE-TOKEN-POLICY PIC X(28) VALUE SPACES.
+          05 WS-FEE-TOKEN-NAME   PIC X(32) VALUE SPACES.
+      *
+      *    Project config token names (aiken.toml; banner).
+       01 WS-SOURCE-CONSTANTS.
+          05 WS-CORE-NAME        PIC X(4) VALUE x"43433353".
+          05 WS-REWARD-NAME      PIC X(4) VALUE x"43335241".
+          05 WS-AGG-NAME         PIC X(4) VALUE x"43334153".
+          05 WS-TOKEN-NAME       PIC X(4).
+      *    The ada selectors (the CU-044:324 empty-bytes
+      *    spelling, originating CU-008:146) for the lovelace
+      *    probes.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+      *
+      *    Datum and redeemer bind targets (banner shapes),
+      *    decoded by EVALUATE MATCHING in the procedure.
+       01 WS-DATUM-BINDS.
+          05 WS-PRICE-DATA       USAGE DATA.
+          05 WS-PRICE-MAP        USAGE DATA.
+          05 WS-CORE-RECORD      USAGE DATA.
+          05 WS-ACCOUNT-DATUM    USAGE DATA.
+          05 WS-MESSAGE          USAGE DATA.
+          05 WS-ACTION           USAGE DATA.
+          05 WS-COLLECTOR        USAGE DATA.
+          05 WS-OUT-IX           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DIST-LIST        USAGE DATA.
+      *
+      *    The core settings fields (arm 2 reference probes and
+      *    the arm 4 in-datum binds; OracleSettingsDatum fields
+      *    0-9, banner).
+       01 WS-CORE-FIELDS.
+          05 WS-REF-CORE-RECORD  USAGE DATA.
+          05 WS-CORE-NODES       USAGE DATA.
+          05 WS-CORE-REQ         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-INFO         USAGE DATA.
+          05 WS-CORE-LIVENESS    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CORE-UNCERT-AGG  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CORE-UNCERT-PLAT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CORE-IQR         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CORE-DIV         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CORE-BUFFER      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CORE-PAUSE-OPT   USAGE DATA.
+          05 WS-CORE-PAUSE-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CORE-PAUSE-START PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RATE-NFT         USAGE DATA.
+          05 WS-RATE-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICES           USAGE DATA.
+          05 WS-NODE-FEE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PLATFORM-FEE     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    Output-side probes (censuses, decodes, and the arm 4
+      *    out-settings fields).
+       01 WS-OUT-PROBES.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-COUNT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-RECORD       USAGE DATA.
+          05 WS-OUT-TAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-PRICE-DATA   USAGE DATA.
+          05 WS-OUT-NODES        USAGE DATA.
+          05 WS-OUT-REQ          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-FEE-INFO     USAGE DATA.
+          05 WS-OUT-LIVENESS     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-UNCERT-AGG   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-UNCERT-PLAT  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-IQR          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-DIV          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-BUFFER       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-PAUSE-OPT    USAGE DATA.
+          05 WS-OUT-PAUSE-TAG    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-PAUSE-START  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LAST-UPDATE  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ-FLAG          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    get_current_time machinery (time.ak 16-26) and the
+      *    fence carriers.
+       01 WS-TIME.
+          05 WS-VALID-FROM       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VALID-TO         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RANGE-SIZE       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TIME-SUM         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CURRENT-TIME     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FENCE            PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The aggregate message walk (arm 2; bounded — exceeding
+      *    the bound rejects, never truncates).
+       01 WS-FEED-WALK.
+          05 WS-FEED-EL          USAGE DATA.
+          05 WS-FEED-KEY         PIC X(28).
+          05 WS-FEED-VAL         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEED-PREV        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEED-STARTED     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEED-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEED-SIGS        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MAX-FEEDS        PIC S9(18) USAGE COMP-5 VALUE 32.
+          05 WS-FEED-STEP        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SER              PIC X(2).
+          05 WS-SER-B0           PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The price-map walks (GenericData pairs; the arm 1/5b
+      *    get-first key-2 expiration scan and the arm 2
+      *    positional keys 0/1/2 extraction).
+       01 WS-PRICE-WALK.
+          05 WS-WALK-CARRIER     USAGE DATA.
+          05 WS-PAIR-EL          USAGE DATA.
+          05 WS-PAIR-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAIR-KEY         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAIR-VAL         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND-TE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TE-FOUND         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TIME-CREATE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TIME-EXPIRE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PRICE-STEP       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MAX-PAIRS        PIC S9(18) USAGE COMP-5 VALUE 16.
+      *
+      *    Per-name value probes (census-pinned; banner).
+       01 WS-VALUE-PROBES.
+          05 WS-QTY-CORE-IN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-CORE-OUT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-AGG-IN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-AGG-OUT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-REWARD-OUT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-REWARD-SPENT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-AGG-SPENT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-ADA-IN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-ADA-OUT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-FEE-IN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY-FEE-OUT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FEE-DELTA        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MIN-FEE          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (probe census)
+             03 FILLER         USAGE DATA. *> reference inputs (settings probes)
+             03 FILLER         USAGE DATA. *> outputs (probes)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories (count-signatures-in)
+             03 FILLER         USAGE DATA. *> redeemers (the CU-083 gap)
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The manager redeemer (OracleRedeemer, banner shapes):
+      *    OdvAggregate 0 [message], OdvAggregateMsg 1,
+      *    RedeemRewards 2 [collector, ix], ManageSettings 3
+      *    [action], ScaleDown 4, DismissRewards 5; dispatched by
+      *    tag inside the datum-role paragraphs.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * tag on this group is the one purpose declaration (LD-C3);
+      * the source's else fail (538-540) is this boundary's
+      * decode. The own datum is required (216: expect Some).
+      * OracleDatum is a 3-way sum (banner shapes), so no typed
+      * leaves are declared under the OPTIONAL group — the
+      * payload is dispatched by EVALUATE MATCHING (flagged
+      * composition).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 ORACLE-DATUM   USAGE DATA TAG 0 OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ORACLE.
+      *
+      *    The own datum must decode (216); dispatch by datum
+      *    constructor and select the token name (234-239). Any
+      *    other shape rejects (CBL-14 WHEN OTHER).
+      *
+           IF ORACLE-DATUM IS NOT OMITTED
+               EVALUATE MATCHING ORACLE-DATUM
+                   WHEN CONSTR 0 (WS-PRICE-DATA)
+                       MOVE WS-AGG-NAME TO WS-TOKEN-NAME
+                       PERFORM VALIDATE-AGGSTATE
+                   WHEN CONSTR 1 (WS-CORE-RECORD)
+                       MOVE WS-CORE-NAME TO WS-TOKEN-NAME
+                       PERFORM VALIDATE-CORE-SETTINGS
+                   WHEN CONSTR 2 (WS-ACCOUNT-DATUM)
+                       MOVE WS-REWARD-NAME TO WS-TOKEN-NAME
+                       PERFORM VALIDATE-REWARD-ACCOUNT
+                   WHEN OTHER
+                       REJECT BECAUSE
+                          "ORACLE DATUM SHAPE NOT RECOGNISED"
+               END-EVALUATE
+           ELSE
+               REJECT BECAUSE "ORACLE DATUM IS REQUIRED"
+           END-IF
+      *
+      *    The verdict. Every arm's acceptance gate runs through
+      *    a load-bearing leg this surface cannot render (banner
+      *    net acceptance relation): the platform authority
+      *    (auth_by_nft), the node consensus core (median and
+      *    reward distribution) or the redeemers-map
+      *    interlock. No ACCEPT path exists by policy (the
+      *    CU-060 shape).
+      *
+           REJECT BECAUSE
+              "ORACLE AUTHORITY AND CONSENSUS CORE CANNOT BE VERIFIED".
+      *
+       CHECK-OWN-TOKEN.
+      *
+      *    find_own_protocol_policy_id (protocol_token.ak 8-19)
+      *    restated under the relocated policy placeholder: the
+      *    spent quantity of (policy, datum-selected name) must
+      *    be exactly 1. As shipped the probe reads 0 and every
+      *    arm rejects (banner). The "exactly one value entry
+      *    with that name" half is not enumerable (gap).
+      *
+           CALL "value-spent-of-asset"
+              USING WS-PROTOCOL-POLICY-ID WS-TOKEN-NAME
+                 RETURNING WS-QTY-REWARD-SPENT
+           IF WS-QTY-REWARD-SPENT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE NFT NOT UNIQUELY SPENT"
+           END-IF.
+      *
+       VALIDATE-AGGSTATE.
+      *
+      *    The AggState role: OdvAggregateMsg rotation (252-265)
+      *    or ScaleDown (497-501).
+      *
+           PERFORM CHECK-OWN-TOKEN
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 1 ()
+                   PERFORM CHECK-AGG-ROTATION
+               WHEN CONSTR 4 ()
+                   PERFORM CHECK-AGG-EXPIRED
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "REDEEMER NOT VALID FOR AGGSTATE"
+           END-EVALUATE.
+      *
+       CHECK-AGG-ROTATION.
+      *
+      *    Arm 1 (252-265), in source order: the single aggstate
+      *    output, the account-input leg, the expiration fence
+      *    and the strict conservation.
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "AGGSTATE OUTPUT IS NOT UNIQUE"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-PROTOCOL-POLICY-ID
+                 WS-AGG-NAME RETURNING WS-QTY-AGG-OUT
+           IF WS-QTY-AGG-OUT IS NOT EQUAL TO 1
+               REJECT BECAUSE "AGGSTATE NFT NOT ON THE OUTPUT"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-PRICE-DATA
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "SCRIPT INPUT CENSUS EXCEEDED"
+           END-IF
+           CALL "value-spent-of-asset"
+              USING WS-PROTOCOL-POLICY-ID WS-REWARD-NAME
+                 RETURNING WS-QTY-REWARD-SPENT
+           IF WS-QTY-REWARD-SPENT IS NOT EQUAL TO 1
+               REJECT BECAUSE "REWARD ACCOUNT NFT NOT SPENT"
+           END-IF
+           PERFORM CHECK-AGG-EXPIRED
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-PROTOCOL-POLICY-ID
+                 WS-AGG-NAME RETURNING WS-QTY-AGG-IN
+           IF WS-QTY-AGG-IN IS NOT EQUAL TO WS-QTY-AGG-OUT
+               REJECT BECAUSE "AGGSTATE NFT NOT CONSERVED"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL
+                 WS-ADA-NAME RETURNING WS-QTY-ADA-IN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL
+                 WS-ADA-NAME RETURNING WS-QTY-ADA-OUT
+           IF WS-QTY-ADA-IN IS NOT EQUAL TO WS-QTY-ADA-OUT
+               REJECT BECAUSE "AGGSTATE VALUE NOT CONSERVED"
+           END-IF.
+      *
+       CHECK-AGG-EXPIRED.
+      *
+      *    is_aggstate_expired (checks.ak 349-357) on the IN
+      *    price data: the GenericData gate (get_price_data's
+      *    expect), the get-first key-2 scan (vacuous when key 2
+      *    is absent), then the strict fence — the whole validity
+      *    range entirely after expiration (IS AFTER, CBL-27).
+      *
+           EVALUATE MATCHING WS-PRICE-DATA
+               WHEN CONSTR 2 (WS-PRICE-MAP)
+                   PERFORM SCAN-PRICE-KEY-2
+                   IF WS-TE-FOUND IS EQUAL TO 1
+                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                          IS AFTER WS-FOUND-TE
+                   END-IF
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "AGGSTATE PRICE DATA IS NOT GENERIC"
+           END-EVALUATE.
+      *
+       SCAN-PRICE-KEY-2.
+      *
+      *    pairs.get_first(price_map, 2) (datum.ak 30-33): the
+      *    first pair whose key is 2, under the declared bound;
+      *    exhausting the list leaves the fence vacuous
+      *    (option.or_else(True)).
+      *
+           MOVE WS-PRICE-MAP TO WS-WALK-CARRIER
+           MOVE 0 TO WS-TE-FOUND
+           PERFORM VARYING WS-PRICE-STEP FROM 1 BY 1
+                   UNTIL WS-PRICE-STEP IS GREATER THAN
+                   WS-MAX-PAIRS
+               MOVE FUNCTION SERIALISE-DATA(WS-WALK-CARRIER)
+                  TO WS-SER
+               COMPUTE WS-SER-B0 =
+                  FUNCTION INDEX-BYTES(WS-SER, 0)
+               IF WS-SER-B0 IS NOT EQUAL TO 128
+                   MOVE FUNCTION HEAD-LIST(WS-WALK-CARRIER)
+                      TO WS-PAIR-EL
+                   CALL "data-constr-tag" USING WS-PAIR-EL
+                      RETURNING WS-PAIR-TAG
+                   CALL "data-constr-field-int"
+                      USING WS-PAIR-EL 0 RETURNING WS-PAIR-KEY
+                   IF WS-PAIR-TAG IS EQUAL TO 0
+                      AND WS-PAIR-KEY IS EQUAL TO 2
+                       CALL "data-constr-field-int"
+                          USING WS-PAIR-EL 1 RETURNING WS-FOUND-TE
+                       MOVE 1 TO WS-TE-FOUND
+                       EXIT PERFORM
+                   END-IF
+                   MOVE FUNCTION TAIL-LIST(WS-WALK-CARRIER)
+                      TO WS-WALK-CARRIER
+               END-IF
+           END-PERFORM
+           IF WS-TE-FOUND IS NOT EQUAL TO 1
+               MOVE FUNCTION SERIALISE-DATA(WS-WALK-CARRIER)
+                  TO WS-SER
+               COMPUTE WS-SER-B0 =
+                  FUNCTION INDEX-BYTES(WS-SER, 0)
+               IF WS-SER-B0 IS NOT EQUAL TO 128
+                   REJECT BECAUSE
+                      "PRICE MAP LONGER THAN THE DECLARED BOUND"
+               END-IF
+           END-IF.
+      *
+       VALIDATE-CORE-SETTINGS.
+      *
+      *    The OracleSettings role: ManageSettings only (399).
+      *
+           PERFORM CHECK-OWN-TOKEN
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 3 (WS-ACTION)
+                   PERFORM CHECK-MANAGE-SETTINGS
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "REDEEMER NOT VALID FOR SETTINGS"
+           END-EVALUATE.
+      *
+       CHECK-MANAGE-SETTINGS.
+      *
+      *    Arm 4 (399-473) by SettingsRedeemer action (banner
+      *    tags). The authorizer (auth_by_nft) is the recorded
+      *    gap; the exact legs render, the arm terminates in the
+      *    main verdict.
+      *
+           EVALUATE MATCHING WS-ACTION
+               WHEN CONSTR 5 ()
+                   PERFORM CHECK-REMOVE-ORACLE
+               WHEN CONSTR 3 ()
+                   PERFORM CHECK-PAUSE-ORACLE
+               WHEN CONSTR 4 ()
+                   PERFORM CHECK-RESUME-ORACLE
+               WHEN CONSTR 0 ()
+                   PERFORM CHECK-SETTINGS-UPDATE
+               WHEN CONSTR 1 ()
+                   PERFORM CHECK-SETTINGS-UPDATE
+               WHEN CONSTR 2 ()
+                   PERFORM CHECK-SETTINGS-UPDATE
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "SETTINGS ACTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       CHECK-REMOVE-ORACLE.
+      *
+      *    RemoveOracle (401-418): the pause window must have
+      *    elapsed — pause_period_started_at Some (tag 0)
+      *    projects the start, None leaves is_time_to_be_removed
+      *    False (the source's option.or_else(False), 412); the
+      *    fence is start + pause_period_length, strictly before
+      *    the whole validity range.
+      *
+           CALL "data-constr-field-data"
+              USING WS-CORE-RECORD 9 RETURNING WS-CORE-PAUSE-OPT
+           CALL "data-constr-tag" USING WS-CORE-PAUSE-OPT
+              RETURNING WS-CORE-PAUSE-TAG
+           IF WS-CORE-PAUSE-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "ORACLE NOT ELIGIBLE FOR REMOVAL"
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-CORE-PAUSE-OPT 0 RETURNING WS-CORE-PAUSE-START
+           COMPUTE WS-FENCE =
+               WS-CORE-PAUSE-START + WS-PAUSE-PERIOD
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+              IS AFTER WS-FENCE.
+      *
+       CHECK-PAUSE-ORACLE.
+      *
+      *    PauseOracle (445-459): single out settings (419-421
+      *    via the census); strict conservation; the settings
+      *    fields frozen (625-632, per-field); the oracle not
+      *    already paused; the out pause stamp is
+      *    Some(get_current_time(time_uncertainty_platform), 453-458).
+      *
+           PERFORM LOAD-OUT-SETTINGS
+           PERFORM CHECK-SETTINGS-CONSERVED-STRICT
+           PERFORM CHECK-SETTINGS-FROZEN
+           CALL "data-constr-tag" USING WS-CORE-PAUSE-OPT
+              RETURNING WS-CORE-PAUSE-TAG
+           IF WS-CORE-PAUSE-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE IS ALREADY PAUSED"
+           END-IF
+           CALL "data-constr-tag" USING WS-OUT-PAUSE-OPT
+              RETURNING WS-OUT-PAUSE-TAG
+           IF WS-OUT-PAUSE-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "PAUSE STAMP NOT RECORDED"
+           END-IF
+           PERFORM COMPUTE-CURRENT-TIME-PLATFORM
+           CALL "data-constr-field-int"
+              USING WS-OUT-PAUSE-OPT 0 RETURNING WS-OUT-PAUSE-START
+           IF WS-OUT-PAUSE-START IS NOT EQUAL TO WS-CURRENT-TIME
+               REJECT BECAUSE "PAUSE STAMP IS NOT THE CURRENT TIME"
+           END-IF.
+      *
+       CHECK-RESUME-ORACLE.
+      *
+      *    ResumeOracle (460-469): the same frame with the pause
+      *    directions inverted (in paused, out unpaused).
+      *
+           PERFORM LOAD-OUT-SETTINGS
+           PERFORM CHECK-SETTINGS-CONSERVED-STRICT
+           PERFORM CHECK-SETTINGS-FROZEN
+           CALL "data-constr-tag" USING WS-CORE-PAUSE-OPT
+              RETURNING WS-CORE-PAUSE-TAG
+           IF WS-CORE-PAUSE-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "ORACLE IS NOT PAUSED"
+           END-IF
+           CALL "data-constr-tag" USING WS-OUT-PAUSE-OPT
+              RETURNING WS-OUT-PAUSE-TAG
+           IF WS-OUT-PAUSE-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE STILL PAUSED"
+           END-IF.
+      *
+       CHECK-SETTINGS-UPDATE.
+      *
+      *    UpdateSettings / AddNodes / DelNodes (425-444): single
+      *    out settings; conserves_utxo_value restated per-name
+      *    (core NFT equal, lovelace in <= out; junk assets fail
+      *    open). The sanity helpers are recorded not rendered
+      *    (banner).
+      *
+           PERFORM LOAD-OUT-SETTINGS
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-PROTOCOL-POLICY-ID
+                 WS-CORE-NAME RETURNING WS-QTY-CORE-IN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-PROTOCOL-POLICY-ID
+                 WS-CORE-NAME RETURNING WS-QTY-CORE-OUT
+           IF WS-QTY-CORE-IN IS NOT EQUAL TO WS-QTY-CORE-OUT
+               REJECT BECAUSE "SETTINGS NFT NOT CONSERVED"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL
+                 WS-ADA-NAME RETURNING WS-QTY-ADA-IN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL
+                 WS-ADA-NAME RETURNING WS-QTY-ADA-OUT
+           IF WS-QTY-ADA-IN IS GREATER THAN WS-QTY-ADA-OUT
+               REJECT BECAUSE "SETTINGS LOVELACE DECREASED"
+           END-IF.
+      *
+       LOAD-OUT-SETTINGS.
+      *
+      *    The single out settings record (419-421 expect [_]),
+      *    census-pinned, inline-only, then its fields 0-9.
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "SETTINGS OUTPUT IS NOT UNIQUE"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-RECORD
+           CALL "data-constr-field-data"
+              USING WS-CORE-RECORD 0 RETURNING WS-CORE-NODES
+           CALL "data-constr-field-int"
+              USING WS-CORE-RECORD 1 RETURNING WS-CORE-REQ
+           CALL "data-constr-field-data"
+              USING WS-CORE-RECORD 2 RETURNING WS-FEE-INFO
+           CALL "data-constr-field-int"
+              USING WS-CORE-RECORD 3 RETURNING WS-CORE-LIVENESS
+           CALL "data-constr-field-int"
+              USING WS-CORE-RECORD 4 RETURNING WS-CORE-UNCERT-AGG
+           CALL "data-constr-field-int"
+              USING WS-CORE-RECORD 5 RETURNING WS-CORE-UNCERT-PLAT
+           CALL "data-constr-field-int"
+              USING WS-CORE-RECORD 6 RETURNING WS-CORE-IQR
+           CALL "data-constr-field-int"
+              USING WS-CORE-RECORD 7 RETURNING WS-CORE-DIV
+           CALL "data-constr-field-int"
+              USING WS-CORE-RECORD 8 RETURNING WS-CORE-BUFFER
+           CALL "data-constr-field-data"
+              USING WS-CORE-RECORD 9 RETURNING WS-CORE-PAUSE-OPT
+           CALL "data-constr-field-data"
+              USING WS-OUT-RECORD 0 RETURNING WS-OUT-NODES
+           CALL "data-constr-field-int"
+              USING WS-OUT-RECORD 1 RETURNING WS-OUT-REQ
+           CALL "data-constr-field-data"
+              USING WS-OUT-RECORD 2 RETURNING WS-OUT-FEE-INFO
+           CALL "data-constr-field-int"
+              USING WS-OUT-RECORD 3 RETURNING WS-OUT-LIVENESS
+           CALL "data-constr-field-int"
+              USING WS-OUT-RECORD 4 RETURNING WS-OUT-UNCERT-AGG
+           CALL "data-constr-field-int"
+              USING WS-OUT-RECORD 5 RETURNING WS-OUT-UNCERT-PLAT
+           CALL "data-constr-field-int"
+              USING WS-OUT-RECORD 6 RETURNING WS-OUT-IQR
+           CALL "data-constr-field-int"
+              USING WS-OUT-RECORD 7 RETURNING WS-OUT-DIV
+           CALL "data-constr-field-int"
+              USING WS-OUT-RECORD 8 RETURNING WS-OUT-BUFFER
+           CALL "data-constr-field-data"
+              USING WS-OUT-RECORD 9 RETURNING WS-OUT-PAUSE-OPT.
+      *
+       CHECK-SETTINGS-CONSERVED-STRICT.
+      *
+      *    conserves_utxo_value_strict (447-450) restated
+      *    per-name: the core NFT and lovelace in == out.
+      *
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-PROTOCOL-POLICY-ID
+                 WS-CORE-NAME RETURNING WS-QTY-CORE-IN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-PROTOCOL-POLICY-ID
+                 WS-CORE-NAME RETURNING WS-QTY-CORE-OUT
+           IF WS-QTY-CORE-IN IS NOT EQUAL TO WS-QTY-CORE-OUT
+               REJECT BECAUSE "SETTINGS NFT NOT CONSERVED"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL
+                 WS-ADA-NAME RETURNING WS-QTY-ADA-IN
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL
+                 WS-ADA-NAME RETURNING WS-QTY-ADA-OUT
+           IF WS-QTY-ADA-IN IS NOT EQUAL TO WS-QTY-ADA-OUT
+               REJECT BECAUSE "SETTINGS VALUE NOT CONSERVED"
+           END-IF.
+      *
+       CHECK-SETTINGS-FROZEN.
+      *
+      *    check_pause_does_not_change_settings (checks.ak
+      *    625-632): fields 0-8 equal, per-field (data-equals for
+      *    the nodes and fee_info records).
+      *
+           CALL "data-equals"
+              USING WS-CORE-NODES WS-OUT-NODES RETURNING WS-EQ-FLAG
+           IF WS-EQ-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "NODES CHANGED DURING PAUSE"
+           END-IF
+           IF WS-CORE-REQ IS NOT EQUAL TO WS-OUT-REQ
+               REJECT BECAUSE "SIGNATURE COUNT CHANGED DURING PAUSE"
+           END-IF
+           CALL "data-equals"
+              USING WS-FEE-INFO WS-OUT-FEE-INFO RETURNING WS-EQ-FLAG
+           IF WS-EQ-FLAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "FEE INFO CHANGED DURING PAUSE"
+           END-IF
+           IF WS-CORE-LIVENESS IS NOT EQUAL TO WS-OUT-LIVENESS
+               REJECT BECAUSE "LIVENESS CHANGED DURING PAUSE"
+           END-IF
+           IF WS-CORE-UNCERT-AGG IS NOT EQUAL TO WS-OUT-UNCERT-AGG
+               REJECT BECAUSE "TIME UNCERTAINTY CHANGED DURING PAUSE"
+           END-IF
+           IF WS-CORE-UNCERT-PLAT IS NOT EQUAL TO WS-OUT-UNCERT-PLAT
+               REJECT BECAUSE "PLATFORM UNCERTAINTY CHANGED DURING PAUSE"
+           END-IF
+           IF WS-CORE-IQR IS NOT EQUAL TO WS-OUT-IQR
+               REJECT BECAUSE "IQR MULTIPLIER CHANGED DURING PAUSE"
+           END-IF
+           IF WS-CORE-DIV IS NOT EQUAL TO WS-OUT-DIV
+               REJECT BECAUSE "DIVERGENCY FACTOR CHANGED DURING PAUSE"
+           END-IF
+           IF WS-CORE-BUFFER IS NOT EQUAL TO WS-OUT-BUFFER
+               REJECT BECAUSE "SAFETY BUFFER CHANGED DURING PAUSE"
+           END-IF.
+      *
+       COMPUTE-CURRENT-TIME-PLATFORM.
+      *
+      *    get_current_time (time.ak 16-26) against
+      *    time_uncertainty_platform (field 5): Finite bounds
+      *    (the probes error on infinite bounds, matching the
+      *    source's expects), size <= accuracy, midpoint.
+      *
+           CALL "tx-valid-from" RETURNING WS-VALID-FROM
+           CALL "tx-valid-to" RETURNING WS-VALID-TO
+           COMPUTE WS-RANGE-SIZE =
+               WS-VALID-TO - WS-VALID-FROM
+           IF WS-RANGE-SIZE IS GREATER THAN WS-CORE-UNCERT-PLAT
+               REJECT BECAUSE "VALIDITY RANGE EXCEEDS PLATFORM UNCERTAINTY"
+           END-IF
+           COMPUTE WS-TIME-SUM =
+               WS-VALID-FROM + WS-VALID-TO
+           MOVE FUNCTION QUOTIENT-INTEGER(WS-TIME-SUM, 2)
+              TO WS-CURRENT-TIME.
+      *
+       VALIDATE-REWARD-ACCOUNT.
+      *
+      *    The RewardAccount role: OdvAggregate aggregation
+      *    (266-353), RedeemRewards (355-397), ScaleDown
+      *    (476-496), DismissRewards (503-532).
+      *
+           PERFORM CHECK-OWN-TOKEN
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (WS-MESSAGE)
+                   PERFORM CHECK-ODV-AGGREGATE
+               WHEN CONSTR 2 (WS-COLLECTOR, WS-OUT-IX)
+                   PERFORM CHECK-REDEEM-REWARDS
+               WHEN CONSTR 4 ()
+                   PERFORM CHECK-ACCOUNT-SCALEDOWN
+               WHEN CONSTR 5 ()
+                   PERFORM CHECK-DISMISS-REWARDS
+               WHEN OTHER
+                   REJECT BECAUSE
+                      "REDEEMER NOT VALID FOR REWARD ACCOUNT"
+           END-EVALUATE.
+      *
+       CHECK-ODV-AGGREGATE.
+      *
+      *    Arm 2 (266-353) in source order. The exact legs render
+      *    (freshness ties, message shape, signatories, fee
+      *    floor, buffer); the consensus core is the recorded
+      *    gap and the arm terminates in the main verdict.
+      *
+      *    1. The core settings reference datum (267-268), read
+      *       through the first-at-hash probes; the consumed
+      *       fields (0, 1, 2, 3, 4, 8, 9).
+      *
+           CALL "read-reference-input-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-REF-CORE-RECORD
+           CALL "data-constr-tag" USING WS-REF-CORE-RECORD
+              RETURNING WS-OUT-TAG
+           IF WS-OUT-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "SETTINGS REFERENCE NOT A SETTINGS RECORD"
+           END-IF
+           CALL "data-constr-field-data"
+              USING WS-REF-CORE-RECORD 0 RETURNING WS-CORE-NODES
+           CALL "data-constr-field-int"
+              USING WS-REF-CORE-RECORD 1 RETURNING WS-CORE-REQ
+           CALL "data-constr-field-data"
+              USING WS-REF-CORE-RECORD 2 RETURNING WS-FEE-INFO
+           CALL "data-constr-field-int"
+              USING WS-REF-CORE-RECORD 3 RETURNING WS-CORE-LIVENESS
+           CALL "data-constr-field-int"
+              USING WS-REF-CORE-RECORD 4 RETURNING WS-CORE-UNCERT-AGG
+           CALL "data-constr-field-int"
+              USING WS-REF-CORE-RECORD 8 RETURNING WS-CORE-BUFFER
+           CALL "data-constr-field-data"
+              USING WS-REF-CORE-RECORD 9 RETURNING WS-CORE-PAUSE-OPT
+      *
+      *    2. The single account output (270-276): census-pinned,
+      *       reward NFT on the outputs, inline record decode.
+      *
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ACCOUNT OUTPUT IS NOT UNIQUE"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-PROTOCOL-POLICY-ID
+                 WS-REWARD-NAME RETURNING WS-QTY-REWARD-OUT
+           IF WS-QTY-REWARD-OUT IS NOT EQUAL TO 1
+               REJECT BECAUSE "REWARD NFT NOT ON THE OUTPUT"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-RECORD
+      *
+      *    3. The message walk (278-282): Pair-tag gate,
+      *       ascending feed values, count; then the signatory
+      *       legs and the count floor (322-328).
+      *
+           MOVE 0 TO WS-FEED-COUNT
+           MOVE 0 TO WS-FEED-STARTED
+           PERFORM VARYING WS-FEED-STEP FROM 1 BY 1
+                   UNTIL WS-FEED-STEP IS GREATER THAN
+                   WS-MAX-FEEDS
+               MOVE FUNCTION SERIALISE-DATA(WS-MESSAGE)
+                  TO WS-SER
+               COMPUTE WS-SER-B0 =
+                  FUNCTION INDEX-BYTES(WS-SER, 0)
+               IF WS-SER-B0 IS NOT EQUAL TO 128
+                   MOVE FUNCTION HEAD-LIST(WS-MESSAGE)
+                      TO WS-FEED-EL
+                   CALL "data-constr-tag" USING WS-FEED-EL
+                      RETURNING WS-PAIR-TAG
+                   IF WS-PAIR-TAG IS NOT EQUAL TO 0
+                       REJECT BECAUSE "MESSAGE ENTRY IS NOT A PAIR"
+                   END-IF
+                   CALL "data-constr-field-bytes"
+                      USING WS-FEED-EL 0 RETURNING WS-FEED-KEY
+                   CALL "data-constr-field-int"
+                      USING WS-FEED-EL 1 RETURNING WS-FEED-VAL
+                   IF WS-FEED-STARTED IS EQUAL TO 1
+                      AND WS-FEED-VAL IS LESS THAN WS-FEED-PREV
+                       REJECT BECAUSE "NODE FEEDS NOT SORTED"
+                   END-IF
+                   MOVE WS-FEED-VAL TO WS-FEED-PREV
+                   MOVE 1 TO WS-FEED-STARTED
+                   CALL "count-signatures-in"
+                      USING 1 WS-FEED-KEY RETURNING WS-FEED-SIGS
+                   IF WS-FEED-SIGS IS LESS THAN 1
+                       REJECT BECAUSE
+                          "MESSAGE KEY IS NOT A TRANSACTION SIGNATORY"
+                   END-IF
+                   ADD 1 TO WS-FEED-COUNT
+                   MOVE FUNCTION TAIL-LIST(WS-MESSAGE)
+                      TO WS-MESSAGE
+               END-IF
+           END-PERFORM
+           MOVE FUNCTION SERIALISE-DATA(WS-MESSAGE)
+              TO WS-SER
+           COMPUTE WS-SER-B0 =
+              FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS NOT EQUAL TO 128
+               REJECT BECAUSE
+                  "MORE MESSAGE ENTRIES THAN THE DECLARED BOUND"
+           END-IF
+           IF WS-FEED-COUNT IS LESS THAN WS-CORE-REQ
+               REJECT BECAUSE "INSUFFICIENT NODE SIGNATURES"
+           END-IF
+      *
+      *    4. get_current_time (294-298) against
+      *       time_uncertainty_aggregation (field 4).
+      *
+           CALL "tx-valid-from" RETURNING WS-VALID-FROM
+           CALL "tx-valid-to" RETURNING WS-VALID-TO
+           COMPUTE WS-RANGE-SIZE =
+               WS-VALID-TO - WS-VALID-FROM
+           IF WS-RANGE-SIZE IS GREATER THAN WS-CORE-UNCERT-AGG
+               REJECT BECAUSE "VALIDITY RANGE EXCEEDS TIME UNCERTAINTY"
+           END-IF
+           COMPUTE WS-TIME-SUM =
+               WS-VALID-FROM + WS-VALID-TO
+           MOVE FUNCTION QUOTIENT-INTEGER(WS-TIME-SUM, 2)
+              TO WS-CURRENT-TIME
+      *
+      *    5. convert_reward_prices (307-313): the None arm uses
+      *       the datum's prices; the rate-NFT arm rejects
+      *       (fail-closed corner, banner).
+      *
+           CALL "data-constr-field-data"
+              USING WS-FEE-INFO 0 RETURNING WS-RATE-NFT
+           CALL "data-constr-tag" USING WS-RATE-NFT
+              RETURNING WS-RATE-TAG
+           IF WS-RATE-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "RATE NFT PRICE CONVERSION NOT VERIFIABLE"
+           END-IF
+           CALL "data-constr-field-data"
+              USING WS-FEE-INFO 1 RETURNING WS-PRICES
+           CALL "data-constr-field-int"
+              USING WS-PRICES 0 RETURNING WS-NODE-FEE
+           CALL "data-constr-field-int"
+              USING WS-PRICES 1 RETURNING WS-PLATFORM-FEE
+      *
+      *    6. The oracle must not be paused (316).
+      *
+           CALL "data-constr-tag" USING WS-CORE-PAUSE-OPT
+              RETURNING WS-CORE-PAUSE-TAG
+           IF WS-CORE-PAUSE-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "ORACLE IS PAUSED"
+           END-IF
+      *
+      *    7. The fee floor (317-321) and the safety buffer
+      *       (329-332), census-weakened (banner).
+      *
+           IF WS-FEE-TOKEN-TAG IS EQUAL TO 1
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL
+                     WS-ADA-NAME RETURNING WS-QTY-FEE-IN
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL
+                     WS-ADA-NAME RETURNING WS-QTY-FEE-OUT
+           ELSE
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-FEE-TOKEN-POLICY
+                     WS-FEE-TOKEN-NAME RETURNING WS-QTY-FEE-IN
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-FEE-TOKEN-POLICY
+                     WS-FEE-TOKEN-NAME RETURNING WS-QTY-FEE-OUT
+           END-IF
+           COMPUTE WS-FEE-DELTA =
+               WS-QTY-FEE-OUT - WS-QTY-FEE-IN
+           COMPUTE WS-MIN-FEE =
+               WS-NODE-FEE * WS-FEED-COUNT + WS-PLATFORM-FEE
+           IF WS-FEE-DELTA IS LESS THAN WS-MIN-FEE
+               REJECT BECAUSE "FEE FLOOR NOT MET"
+           END-IF
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL
+                 WS-ADA-NAME RETURNING WS-QTY-ADA-OUT
+           IF WS-QTY-ADA-OUT IS LESS THAN WS-CORE-BUFFER
+               REJECT BECAUSE "SAFETY BUFFER NOT MET"
+           END-IF
+      *
+      *    8. must_have_correct_datum (285-305): the out aggstate
+      *       decoded GenericData, positional pairs 0/1/2, then
+      *       the time ties. The median == price tie (303) is the
+      *       recorded gap.
+      *
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-PRICE-DATA
+           CALL "data-constr-tag" USING WS-OUT-PRICE-DATA
+              RETURNING WS-OUT-TAG
+           IF WS-OUT-TAG IS NOT EQUAL TO 2
+               REJECT BECAUSE "OUTPUT AGGSTATE IS NOT GENERIC DATA"
+           END-IF
+           CALL "data-constr-field-data"
+              USING WS-OUT-PRICE-DATA 0 RETURNING WS-PRICE-MAP
+           PERFORM EXTRACT-PRICE-PAIRS
+           IF WS-CURRENT-TIME IS NOT EQUAL TO WS-TIME-CREATE
+               REJECT BECAUSE "PRICE CREATION TIME IS NOT CURRENT"
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-OUT-RECORD 1 RETURNING WS-OUT-LAST-UPDATE
+           IF WS-CURRENT-TIME IS NOT EQUAL TO WS-OUT-LAST-UPDATE
+               REJECT BECAUSE "ACCOUNT LAST UPDATE IS NOT CURRENT"
+           END-IF
+           COMPUTE WS-FENCE =
+               WS-CURRENT-TIME + WS-CORE-LIVENESS
+           IF WS-TIME-EXPIRE IS NOT EQUAL TO WS-FENCE
+               REJECT BECAUSE "PRICE EXPIRATION NOT LIVENESS-BOUND"
+           END-IF
+      *
+      *    9. The aggstate-input leg (344-350): the redeemer
+      *       equality is the CU-083 gap; the NFT quantity
+      *       restated.
+      *
+           CALL "value-spent-of-asset"
+              USING WS-PROTOCOL-POLICY-ID WS-AGG-NAME
+                 RETURNING WS-QTY-AGG-SPENT
+           IF WS-QTY-AGG-SPENT IS NOT EQUAL TO 1
+               REJECT BECAUSE "AGGSTATE NFT NOT SPENT"
+           END-IF.
+      *
+       EXTRACT-PRICE-PAIRS.
+      *
+      *    The source's positional pattern (287-293): pairs with
+      *    keys 0, 1, 2 in order carry price, creation time and
+      *    expiration time. A shorter list fails the match.
+      *
+           PERFORM TAKE-PRICE-PAIR
+           IF WS-PAIR-KEY IS NOT EQUAL TO 0
+               REJECT BECAUSE "PRICE PAIR KEY NOT ZERO"
+           END-IF
+           MOVE WS-PAIR-VAL TO WS-PRICE
+           PERFORM TAKE-PRICE-PAIR
+           IF WS-PAIR-KEY IS NOT EQUAL TO 1
+               REJECT BECAUSE "CREATION PAIR KEY NOT ONE"
+           END-IF
+           MOVE WS-PAIR-VAL TO WS-TIME-CREATE
+           PERFORM TAKE-PRICE-PAIR
+           IF WS-PAIR-KEY IS NOT EQUAL TO 2
+               REJECT BECAUSE "EXPIRATION PAIR KEY NOT TWO"
+           END-IF
+           MOVE WS-PAIR-VAL TO WS-TIME-EXPIRE.
+      *
+       TAKE-PRICE-PAIR.
+      *
+      *    One positional extraction from WS-PRICE-MAP; an empty
+      *    list fails the source's pattern.
+      *
+           MOVE FUNCTION SERIALISE-DATA(WS-PRICE-MAP)
+              TO WS-SER
+           COMPUTE WS-SER-B0 =
+              FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS EQUAL TO 128
+               REJECT BECAUSE "PRICE MAP MISSING REQUIRED PAIRS"
+           END-IF
+           MOVE FUNCTION HEAD-LIST(WS-PRICE-MAP)
+              TO WS-PAIR-EL
+           CALL "data-constr-tag" USING WS-PAIR-EL
+              RETURNING WS-PAIR-TAG
+           IF WS-PAIR-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "PRICE MAP ENTRY IS NOT A PAIR"
+           END-IF
+           CALL "data-constr-field-int"
+              USING WS-PAIR-EL 0 RETURNING WS-PAIR-KEY
+           CALL "data-constr-field-int"
+              USING WS-PAIR-EL 1 RETURNING WS-PAIR-VAL
+           MOVE FUNCTION TAIL-LIST(WS-PRICE-MAP)
+              TO WS-PRICE-MAP.
+      *
+       CHECK-REDEEM-REWARDS.
+      *
+      *    Arm 3 (355-397): the collector enum is exact (33-36);
+      *    the mapping fold, the indexed output read and the
+      *    reward accounting are the recorded gaps.
+      *
+           CALL "data-constr-tag" USING WS-COLLECTOR
+              RETURNING WS-PAIR-TAG
+           IF WS-PAIR-TAG IS NOT EQUAL TO 0
+              AND WS-PAIR-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REWARD COLLECTOR NOT RECOGNISED"
+           END-IF.
+      *
+       CHECK-ACCOUNT-SCALEDOWN.
+      *
+      *    (ScaleDown, RewardAccount) (476-496): the account must
+      *    be empty or past its dismissing period (480-489);
+      *    emptiness by the serialised nil-tag sentinel, else the
+      *    strict fence on last_update_time + the relocated
+      *    period.
+      *
+           CALL "data-constr-field-data"
+              USING WS-ACCOUNT-DATUM 0 RETURNING WS-DIST-LIST
+           MOVE FUNCTION SERIALISE-DATA(WS-DIST-LIST)
+              TO WS-SER
+           COMPUTE WS-SER-B0 =
+              FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS NOT EQUAL TO 128
+               CALL "data-constr-field-int"
+                  USING WS-ACCOUNT-DATUM 1 RETURNING WS-OUT-LAST-UPDATE
+               COMPUTE WS-FENCE =
+                   WS-OUT-LAST-UPDATE + WS-DISMISS-PERIOD
+               VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                  IS AFTER WS-FENCE
+           END-IF.
+      *
+       CHECK-DISMISS-REWARDS.
+      *
+      *    Arm 6 (503-532): the dismissing fence exact (526-530);
+      *    the out emptiness leg of returns_empty_account_outputs
+      *    rendered as the census plus the empty out distribution;
+      *    the count fold is the CU-083 gap.
+      *
+           CALL "data-constr-field-int"
+              USING WS-ACCOUNT-DATUM 1 RETURNING WS-OUT-LAST-UPDATE
+           COMPUTE WS-FENCE =
+               WS-OUT-LAST-UPDATE + WS-DISMISS-PERIOD
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+              IS AFTER WS-FENCE
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "ACCOUNT OUTPUT IS NOT UNIQUE"
+           END-IF
+           CALL "read-output-datum-field-data"
+              USING WS-OWN-HASH 0 RETURNING WS-OUT-RECORD
+           CALL "data-constr-field-data"
+              USING WS-OUT-RECORD 0 RETURNING WS-OUT-NODES
+           MOVE FUNCTION SERIALISE-DATA(WS-OUT-NODES)
+              TO WS-SER
+           COMPUTE WS-SER-B0 =
+              FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS NOT EQUAL TO 128
+               REJECT BECAUSE "DISMISSED ACCOUNT NOT EMPTY"
+           END-IF.
+      *
+       END CONTRACT CU-059-CHARLI3-PULL-ORACLE.

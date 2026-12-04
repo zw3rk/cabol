@@ -1,0 +1,12 @@
+{"sourceHead": "123a3d35bd4250c66d3305d18e423a643e07b73f", "fiveMinuteLoad": 17.02294921875, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=30s", "900", "make", "--no-print-directory", "-j1", "test-midnight-unlowered-guard"], "startedUtc": "2026-10-04T02:41:34.047555+00:00"}
+Warning: 5 states have shift/reduce conflicts.
+Warning: 6 states have reduce/reduce conflicts.
+Warning: 7 shift/reduce conflicts were arbitrarily resolved.
+Warning: 180 reduce/reduce conflicts were arbitrarily resolved.
+--- producer check ---
+--- corpus compile ---
+compiled privacy_bulletin_board (exit 1, partial artifacts swept too)
+compiled r7_dyn_if_defer (exit 1, partial artifacts swept too)
+compiled r7_dyn_until (exit 1, partial artifacts swept too)
+make: *** [Makefile:411: test-midnight-unlowered-guard] Terminated: 15
+{"phase": "terminal", "sourceHead": "123a3d35bd4250c66d3305d18e423a643e07b73f", "exitCode": 124, "controllerFailure": true, "ownedPid": 5538, "ownedPgid": 5538, "ownedGroupAbsent": false, "elapsedSeconds": 900.066}

@@ -1,0 +1,80 @@
+(** Family CU-043 SundaeSwap v3 contracts: the core pooled-AMM
+   multivalidator (validators/pool.ak) under the locked PasCard surface,
+   spending purpose, shell 2 of style-guide PAS-17. The Aiken validator
+   pool dispatches PoolRedeemer = PoolScoop | Manage (lib/types/pool.ak)
+   and its mint entry plus the manage withdraw-0 stake validator are
+   disclosed and not rendered (PAS-01). Datum ABI: PoolDatum is declared
+   as its consumed subset - market_open only (Integer, UNIX
+   milliseconds); the other seven fields are non-declarable or feed only
+   dropped legs. Redeemer ABI is an exact wire match: PoolScoop =
+   Constr 0, Manage = Constr 1. Expressible subset: the market-open
+   fence `expect interval.is_entirely_after(validity_range,
+   datum.market_open)` (pool.ak:261) spells StartsAfter. RECORDED GAP
+   (lane 88 r27): the unit ships no artifact. The r22 form carried the
+   market-open fence plus require(SignedBy(nobody)) in both arms, which
+   is VACUOUS: it rejects every source-shaped transaction, including the
+   source-accepted authorized, correctly priced, post-market_open scoops
+   and manage invocations (pool.ak:243-255,261,305-333 — value-proven on
+   source-shaped data at default and -O1, r27 battery CU-043.prefail;
+   the pinned pool.ak fetch returns 404 this round, so the oracle is
+   derived from the SOURCE.md pin plus the LIMITATIONS.md line quotes).
+   The guards cannot be restored on the locked surface — the
+   authorized-scooper check reads the settings datum out of reference
+   inputs (no accessor) and indexes two lists by redeemer payloads, and
+   the scoop execution, fee arithmetic, mint census, value census and
+   continuing-output legs need recursion and value algebra — so the
+   unit refuses instead of shipping the vacuous compile: the honest
+   guards below spell the source's authorized-scooper leg
+   (pool.ak:243-255) and the manage-stake authorization leg
+   (pool.ak:305-333), but neither has a surface predicate, so `pascard
+   check` and `pascard compile` (default and -O1) refuse with the
+   located unknown-predicate diagnostic and no artifact is written (the
+   redeemer stands in as a shape placeholder; the refusal is the unknown
+   predicate itself, independent of the operands).
+
+   unit-id: CU-043-sundaeswap-v3-contracts
+   corpus-row: CC-0043
+   source-repo: https://github.com/SundaeSwap-finance/sundae-contracts
+   source-commit: be33466b7dbe0f8e6c0e0f46ff23737897f45835
+   source-path: validators/pool.ak
+   source-sha256: ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a
+   license: unknown
+   purpose: spending/minting (the spending entry is rendered here; the mint entry and the manage validator are disclosed and not rendered per PAS-01; never swapped)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0043-pascard
+   reviewer: queued
+   r27 lane-88-b4 refusal: replaced the vacuous nobody-key fail-closed
+   body with the honest authorization guards; parse stays exit 0,
+   check/compile refuse located PASC-EP-E008, no artifact ships;
+   batteries CU-043.prefail (vacuous proof) and CU-043 (refusal).
+*)
+program SundaeswapV3Contracts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  PoolDatum = record
+    market_open: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: PoolDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as PoolDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(StartsAfter(ctx.TxInfo.Validity, D.market_open));
+      require(AuthorizedScooperPresent(ctx.TxInfo, ctx.Redeemer));
+      accept;
+    constr 1:
+      require(ManageStakeAuthorized(ctx.TxInfo, ctx.Redeemer));
+      accept;
+  end;
+end.

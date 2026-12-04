@@ -1,0 +1,55 @@
+' RECORDED GAP (lane 99 r24): reveal needs own-input lookup, single-token value check, signer scan + blake2b_256 of pkh||nonce (anonymous-data.ak:40-62); the surface refuses the projection below.
+' unit-id: CU-001-cardano-foundation-template-anonymous-da
+' corpus-row: CC-0001
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: anonymous-data/onchain/aiken/validators/anonymous-data.ak
+' source-sha256: 289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09
+' license: MIT
+' purpose: spending/minting
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-001-adabasic
+' reviewer: queued
+
+' Commit-reveal of an off-chain identifier without binding it to a
+' pkh on-chain (Cardano Foundation Aiken template, validator
+' anonymous_data). Commit (mint): mint a singleton marker token
+' whose asset name is the commitment id and lock it at an output
+' that carries an inline datum; the datum payload stays opaque,
+' only its presence is checked, and no signature is required --
+' anonymity comes from the commitment hash hiding which pkh made
+' it. Reveal (spend): the spent input must hold exactly one
+' non-ada token of quantity 1, and some transaction signer must
+' reconstruct the committed asset name as blake2b_256 of their
+' pkh concatenated with the nonce redeemer; the datum is ignored.
+'
+' Only the spending (reveal) half has a boundary on this surface:
+' SPENDING CONTEXT is one of several sanctioned purpose shells (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas), but the
+' mint/commit policy is not expressible as a full leg here (the commit output/datum pins need ABA-08-ctx-outputs.abas access).
+
+CONTRACT FamilyAnonymousData
+TARGET PlutusV3
+
+VALIDATOR Reveal
+    SPENDING CONTEXT Ctx
+    DIM RevealInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 36 above;
+    ' the reveal-projection gap needs a source guard per the line-1 comment.
+    ' The reveal policy owes: (1) own-input lookup by output
+    ' reference; (2) the spent input's value holding exactly one
+    ' non-ada token of quantity 1, whose asset name is taken as the
+    ' committed id (the source leaves the token's policy id
+    ' unchecked); (3) the byte-array nonce redeemer; and (4) some
+    ' signer pkh with blake2b_256(pkh || nonce) equal to the
+    ' committed id, scanned over the transaction's signatories.
+    ' None is expressible here: no own-input or value/token
+' projection and no typed redeemer binding (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, but record-field binding does not); no signer-set iteration over
+    ' Ctx.Signers, no byte concatenation, and no blake2b-256
+    ' hashing. As written the reveal path ends in REJECT, but the unit
+    ' ships nothing (see the gap note at the DIM above), so no fail-closed
+    ' posture is deployed.
+    REJECT "anonymous-data reveal cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

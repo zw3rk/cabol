@@ -1,0 +1,178 @@
+% unit-id: CU-039-cardano-foundation-template-vault-aiken
+% corpus-row: CC-0039
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: vault/onchain/aiken/validators/vault.ak
+% source-sha256: 7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-039-cardalog
+% reviewer: queued
+%
+% Time-locked vault with a two-step withdrawal (source vault.ak, spend
+% validator, vault.ak:30-31). Lifecycle over the redeemer Action (Aiken
+% enum, Constr tags in declaration order, vault.ak:20-24): WITHDRAW
+% (Constr 0) schedules a withdrawal by stamping the UTxO with a lock_time
+% (vault.ak:45-69); FINALIZE (Constr 1) collects the funds once the full
+% cool-down has passed (vault.ak:74-80); CANCEL (Constr 2) aborts a
+% scheduled withdrawal (vault.ak:85-97). All three require the owner's
+% signature.
+%
+% Validator parameters (owner: VerificationKeyHash, waitTime: Int,
+% vault.ak:30) are applied at deployment (offchain/pycardano/vault.py:244-249
+% "Apply (owner: VerificationKeyHash, waitTime: Int)"). R4-P2 re-expression
+% (CLG-28/SUB-PARAM-1): waitTime is now the declared deployment fact
+% :- param(vault_wait_time/1). — its integer value binds at compile from the
+% deployment sidecar next to this artifact; owner stays the clauseless
+% deployment relation vault_owner/1 (CU-019 factory_owner/1 precedent)
+% because its value is a key hash and SUB-PARAM-1/FAM-2 forbid identity
+% literals in source AND sidecars (the checked key still arrives only from
+% the script context, via tx_signer/2). No fabricated literals. Datum
+% relocation was rejected for waitTime because the source bakes the
+% cool-down into the script address (vault.ak:17-18); moving it into the
+% datum would let each WITHDRAW re-stamp shorten it and change the policy.
+%
+% Boundary semantics: the timing checks call
+% cocktail/vodka_validity_range.valid_after (vault.ak:8; sidan-lab/vodka
+% 0.1.23 pinned at vault/onchain/aiken/aiken.toml:19-20), which is STRICT
+% on the effective lower bound (CLG-16, CU-041 precedent).
+% tx_validity_start/2 yields the closed lower bound t (LD-D1), so FINALIZE's
+% valid_after(range, waitTime + lock_time) (vault.ak:78) is spelled
+% From > WaitTime + LockTime. The repo's own driver states the same in
+% terms: "FINALIZE — collect the funds once tip > lock_time + waitTime ...
+% The validator's check is valid_after(range, lock_time + waitTime)"
+% (offchain/pycardano/vault.py:428-430), scheduling
+% validity_start = finalize_after_slot + 1 (vault.py:466); the WITHDRAW
+% stamp is likewise "lock_time must be < validity_start" (vault.py:392).
+%
+% key_signed(tx.extra_signatories, owner) is pure list membership
+% (cocktail/vodka_extra_signatories, vault.ak:7,67,77,95) and becomes the
+% imported tx_signer/2 relation (CLG-06), as in CU-041.
+%
+% Expressible subset (CLG-17 rung (a), CU-019 posture): the FINALIZE
+% redeemer tag selection, the owner-signature test, FINALIZE's Some-datum
+% head requirement (expect Some(withdraw_datum) = datum, vault.ak:75,
+% spelled as the just(vault_datum(...)) head; Nothing fails the head
+% match, CLG-03), and the strict FINALIZE clock. The FINALIZE clause
+% carries the not(redeemer_field_value(Redeemer, 0, _)) arity gate (the
+% source casts the redeemer to Action, vault.ak:20-24; the r31 B1
+% exact-shape idiom, test_locked_claim_preimage).
+%
+% r32 DROPPED legs (CU-214 precedent). WITHDRAW (Constr 0) and CANCEL
+% (Constr 2) have no clause: their owner-signature halves were
+% expressible but the conservation check (find_input resolution
+% vault.ak:46,86; own-address output filter and lovelace sum
+% vault.ak:47-51,88-92; equality vault.ak:66,94) and WITHDRAW's
+% continuing-output lock_time-already-past checks (vault.ak:52-64) have no
+% attested relations (CU-019 recorded the same find_input/own-output
+% gap) and no guard on the locked surface can close them (CLG-15), so the
+% legs are dropped, not approximated: the r31 clauses accepted
+% conservation-breaking and continuing-output-violating spends the source
+% rejects (five over-accept rows). The honest WITHDRAW/CANCEL accepts the
+% source grants are disclosed under-accepts.
+%
+% Net acceptance relation (CLG-17): with deployment values bound, nothing
+% is accepted where the source rejects. FINALIZE is neither weaker nor
+% stronger than the source (the source states no output checks on
+% FINALIZE either, vault.ak:71-73). As written — the placeholder
+% deployment relations unsatisfied — the artifact accepts nothing
+% (reject-all pending deployment instantiation, the CU-019 posture). Any
+% other script purpose fails (source else(_) -> fail, vault.ak:101-103);
+% here that is ordinary clause failure of the spending_script head
+% (LD-D1).
+%
+% The imported datum module cu039_vault_datum_v1 carries the source WithdrawDatum
+% {lock_time: Int} (vault.ak:26-28) as vault_datum/1 under the
+% <contract>_datum_v1 sibling convention (CU-041); schema modules are not
+% yet resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15). The infix sum in From > WaitTime + LockTime extends the
+% fixture-attested ground comparison (CLG-07) with +; no canonical or
+% accepted cardalog artifact uses infix arithmetic (repo grep this
+% session), so the form is recorded pending-route. Tag dispatch follows the
+% FC05/FC06 pre-lock idiom (CLG-08, CLG-09), pending-route on the locked
+% surface.
+
+:- module(cu039_cardano_foundation_template_vault_aiken, [vault/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(cu039_vault_datum_v1).
+
+:- plutus(v3).
+:- export_validator(vault/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Redeemer tag facts and dispatch (CLG-08); vault_owner/1 is a signer test
+% over the deployment-applied owner keys, so it consumes a key: in and
+% semidet (LD-D3). vault_wait_time/1 is the CLG-28 declared deployment fact
+% (R4-P2 re-expression): exactly one deployment value, not an enumeration —
+% the same single-value cool-down producer the out/semidet LD-D3 triple
+% declared before; type-by-use pins it integer at the FINALIZE comparison.
+:- predicate(finalize_tag/1).
+:- argument(finalize_tag/1, 1, integer, in).
+:- determinism(finalize_tag/1, semidet).
+:- predicate(selected_finalize/1).
+:- argument(selected_finalize/1, 1, integer, out).
+:- determinism(selected_finalize/1, semidet).
+% r29 rewrite: the owner key hash is identity (SUB-PARAM-1 forbids it in
+% source AND sidecars), so vault_owner/1 is the disclosed LD-D4
+% placeholder fact (CU-029 precedent), not a clauseless carrier.
+:- predicate(vault_owner/1).
+:- argument(vault_owner/1, 1, payment_key_hash, out).
+:- determinism(vault_owner/1, semidet).
+% R4-P2 (CLG-28): declared deployment fact — the cool-down integer binds
+% from the deployment sidecar at compile (SUB-PARAM-1); replaces the
+% predicate/argument/determinism out/semidet triple (same single-value
+% producer semantics, type-by-use at the comparison).
+:- param(vault_wait_time/1).
+:- argument(vault_wait_time/1, 1, integer, out).
+
+% Action = WITHDRAW | FINALIZE | CANCEL — Constr 0/1/2 in declaration
+% order (vault.ak:20-24); only FINALIZE (Constr 1) is dispatched here,
+% WITHDRAW and CANCEL having no clause (r32 drop, see header). Neither
+% deployment home carries a fabricated value: vault_owner/1 is the
+% clauseless relation (CLG-19.3, CU-019 posture) and vault_wait_time/1
+% the CLG-28 param whose value rides the deployment sidecar (SUB-PARAM-1).
+finalize_tag(1).
+
+selected_finalize(Action) :-
+    tx_redeemer_constr(Action),
+    finalize_tag(Action).
+
+% Disclosed deployment placeholder (CU-029 LD-D4 convention): the source
+% fixes no owner key (vault.py:244-249 applies waitTime per deployment;
+% the owner is a runtime wallet key); SUB-PARAM-1 keeps identity out of
+% source and sidecars.
+vault_owner(
+    pkh('00000000000000000000000000000000000000000000000000000000')
+).
+
+% r32 (CU-214 precedent): WITHDRAW (Constr 0) has no clause - the leg
+% is dropped, see header. Owner-signed scheduling spends reject here;
+% the honest WITHDRAW accepts are disclosed under-accepts.
+%
+% FINALIZE (Constr 1) — the owner collects after the full cool-down. The
+% head requires the Some WithdrawDatum the source expects (vault.ak:75);
+% Nothing fails the head match (CLG-03). The comparison is vodka
+% valid_after strict (CLG-16; see header): the transaction must start
+% strictly after waitTime + lock_time.
+vault(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef,
+                        just(vault_datum(LockTime)))
+    )
+) :-
+    selected_finalize(Action),
+    not(redeemer_field_value(Redeemer, 0, _)),
+    tx_signer(TxInfo, Owner),
+    vault_owner(Owner),
+    vault_wait_time(WaitTime),
+    tx_validity_start(TxInfo, From),
+    int_add(WaitTime, LockTime, CoolEnd),
+    From > CoolEnd.
+
+% r32 (CU-214 precedent): CANCEL (Constr 2) has no clause - the leg is
+% dropped, see header. Owner-signed abort spends reject here; the honest
+% CANCEL accepts are disclosed under-accepts.

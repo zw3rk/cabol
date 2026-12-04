@@ -1,0 +1,19 @@
+% FC07 gift — locked module (FAM-1 rewrite of the m8 narrowing source).
+% spending just-datum, one-field gift_datum; the datum beneficiary signs.
+:- module(fc07_gift_simple, [gift/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(gift_datum_v1).
+
+:- plutus(v3).
+:- export_validator(gift/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+gift(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(gift_datum(Beneficiary)))
+    )
+) :-
+    tx_signer(TxInfo, Beneficiary).

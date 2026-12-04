@@ -1,0 +1,242 @@
+{
+  "artifacts": {
+    "board": {
+      "compilerName": "CABOL",
+      "compilerVersion": "cabol-0.1.0",
+      "executorName": "cabol-compact-executor",
+      "executorSha256": "7faf22d535c619d66ccd113990947ab03a1662efc50a378b81283531a7748769",
+      "executorVersion": "0.1.0",
+      "publicProfileSha256": "3cf46cfb08ef14e939a33e7d18b224dc8b90e08b4cd4b0f109b6fe5c7ff8b6d0"
+    },
+    "scalar": {
+      "compilerName": "CABOL",
+      "compilerVersion": "cabol-0.1.0",
+      "executorName": "cabol-compact-executor",
+      "executorSha256": "7faf22d535c619d66ccd113990947ab03a1662efc50a378b81283531a7748769",
+      "executorVersion": "0.1.0",
+      "publicProfileSha256": "3cf46cfb08ef14e939a33e7d18b224dc8b90e08b4cd4b0f109b6fe5c7ff8b6d0"
+    }
+  },
+  "elapsedSeconds": 40.45,
+  "evidenceKind": "installed-product",
+  "existingPublicToolCache": true,
+  "finishedEpochSeconds": 1791035114,
+  "format": "cabol-midnight-product-acceptance",
+  "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+  "installedCliSha256": "7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638",
+  "mode": "replay",
+  "networkId": "devnet",
+  "observations": [],
+  "packages": {
+    "board": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+    "scalar": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc"
+  },
+  "pins": {
+    "irMinor": 0,
+    "runtime": {
+      "compactJs": "2.5.0",
+      "compactRuntime": "0.16.0",
+      "midnightJs": "4.0.4",
+      "nodeMajor": 24,
+      "proofServer": "8.0.3",
+      "walletFacade": "3.0.0"
+    },
+    "serializer": {
+      "format": "ir-source-v2",
+      "kind": "cabol-ocaml",
+      "major": 2,
+      "minor": 0,
+      "revision": "b3551952593f44e82308ca4802bfb849453ea199"
+    },
+    "zkirSha256": "38977b5859daba242c23630548828176167035a251540166c59cb56b96388db5",
+    "zkirVersion": "2.1.0"
+  },
+  "prerequisites": [
+    {
+      "mode": "offline",
+      "networkId": "devnet",
+      "sha256": "ddebb1c237c7ec6f0a587a35f690678b6f89457f51a5f97f7b1614d4e486d8f3"
+    }
+  ],
+  "proofs": [
+    {
+      "circuits": [
+        "clear_message",
+        "post_message"
+      ],
+      "evidenceRef": "35e69d89-8c6f-4f9e-8283-835dabe2d1c8",
+      "family": "board",
+      "packageDigest": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+      "proofCount": 2,
+      "proofVerified": true,
+      "scenarioCount": 1
+    },
+    {
+      "circuits": [
+        "set_counter"
+      ],
+      "evidenceRef": "98a1eaba-fcce-4105-84c4-7fb9ce7454ce",
+      "family": "scalar",
+      "packageDigest": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc",
+      "proofCount": 1,
+      "proofVerified": true,
+      "scenarioCount": 1
+    }
+  ],
+  "reads": [],
+  "runId": "aa4c445a-e94c-4945-bca5-054267587ba8",
+  "sources": {
+    "board": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+    "scalar": "0bdabe57c1fd9597ec47e7cc621766c721a07a77a630fd60c279e3d25b2256dc"
+  },
+  "startedEpochSeconds": 1791035074,
+  "status": "pass",
+  "steps": [
+    {
+      "elapsedSeconds": 0.148,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "board-source-check"
+    },
+    {
+      "elapsedSeconds": 10.65,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "board-compile"
+    },
+    {
+      "elapsedSeconds": 10.912,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "board-recompile"
+    },
+    {
+      "elapsedSeconds": 0.778,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "board-bundle-check"
+    },
+    {
+      "elapsedSeconds": 0.042,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-source-check"
+    },
+    {
+      "elapsedSeconds": 0.956,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-compile"
+    },
+    {
+      "elapsedSeconds": 1.033,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-recompile"
+    },
+    {
+      "elapsedSeconds": 0.083,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-bundle-check"
+    },
+    {
+      "elapsedSeconds": 0.037,
+      "exitCode": 2,
+      "expectedExitCode": 2,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-failed-rebuild"
+    },
+    {
+      "elapsedSeconds": 0.07,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-preserved-check"
+    },
+    {
+      "elapsedSeconds": 0.075,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-relocated-check"
+    },
+    {
+      "elapsedSeconds": 0.504,
+      "exitCode": 2,
+      "expectedExitCode": 2,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "empty-replay-rejected"
+    },
+    {
+      "elapsedSeconds": 2.94,
+      "exitCode": 5,
+      "expectedExitCode": 5,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "board-vacant-replay-rejected"
+    },
+    {
+      "elapsedSeconds": 7.995,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "board-prove"
+    },
+    {
+      "elapsedSeconds": 0.798,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "board-post-proof-check"
+    },
+    {
+      "elapsedSeconds": 3.293,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-prove"
+    },
+    {
+      "elapsedSeconds": 0.046,
+      "exitCode": 0,
+      "expectedExitCode": 0,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-post-proof-check"
+    },
+    {
+      "elapsedSeconds": 0.033,
+      "exitCode": 3,
+      "expectedExitCode": 3,
+      "ownedProcessGroupStopped": true,
+      "passed": true,
+      "step": "scalar-tamper"
+    }
+  ],
+  "transactions": [],
+  "version": 2
+}

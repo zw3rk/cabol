@@ -1,0 +1,56 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. BRIDGE-MINT.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-01".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Bridged-asset mint policy companion to bridge_attest.
+      * Positive mints require the bridge UTxO to be spent — so
+      * the bridge validator runs in the same tx and enforces a
+      * threshold of guardian attestations. Burns are
+      * unconditional (anyone redeeming the bridged asset for the
+      * underlying foreign-chain asset must rely on the off-chain
+      * redemption flow; the burn itself is permissionless).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT BRIDGE-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafebbbbbbbb".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS.
+          05 WS-BRIDGE-INS         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-AMOUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOKEN-NAME         PIC X(2) VALUE "BT".
+      *
+       LINKAGE SECTION.
+       01 BM-DATUM.
+          05 FILLER PIC X(1).
+       01 BM-REDEEMER.
+          05 FILLER PIC X(1).
+       01 BM-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-BRIDGE-MINT.
+           COMPUTE WS-MINT-AMOUNT =
+              FUNCTION VALUE-OF-MINT-ASSET(CURRENT-POLICY-ID,
+                                           WS-TOKEN-NAME).
+           IF WS-MINT-AMOUNT > 0
+              CALL "count-tx-inputs-at-script"
+                 USING BRIDGE-SCRIPT
+                 RETURNING WS-BRIDGE-INS
+              IF WS-BRIDGE-INS < 1
+                 REJECT BECAUSE
+                    "bridged-asset mint requires bridge UTxO spend"
+              END-IF
+           END-IF.
+           ACCEPT.
+      *
+       END CONTRACT BRIDGE-MINT.

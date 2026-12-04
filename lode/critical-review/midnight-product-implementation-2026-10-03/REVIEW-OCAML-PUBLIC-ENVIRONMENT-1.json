@@ -1,0 +1,254 @@
+{
+  "format": "cabol-midnight-author-independent-review",
+  "version": 1,
+  "task": "H-ocaml-public-environment",
+  "date": "2026-10-04",
+  "timezone": "Asia/Seoul",
+  "verdict": "ACCEPT",
+  "summary": "The reviewed change preserves the narrow public OCaml/Nix environment and exec behavior within the approved four Dune recipes. New paired tests, unchanged Make guards, and independent pure probes pass. No revision is required within this bounded transport review.",
+  "reviewer": {
+    "actualModel": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "agent": "/root/review_ocaml_public_environment",
+    "identityProvenance": "Fresh controller-dispatched review agent; requested and assigned gpt-6-astra/xhigh. No fallback or nested provider dispatch.",
+    "authorIndependent": true,
+    "authorModel": "gpt-6-astra",
+    "authorReasoning": "high",
+    "freshContext": true
+  },
+  "scope": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-ocaml-public-env-review-20261003",
+    "branch": "midnight/ocaml-public-env-review-20261003",
+    "base": "881b9271397ea71ca29f2153d9f141de6178df14",
+    "reviewedHead": "854e56b31cd759a385f5872b5c4a505e44a29b4c",
+    "commits": [
+      "d117c27a99b49ea8a2f004bdf61586c2e717e0ec",
+      "2616a99da65077dc3fbada3f99cf12998f4b3df4",
+      "854e56b31cd759a385f5872b5c4a505e44a29b4c"
+    ],
+    "workOrder": "lode/midnight-product-work-orders/H-ocaml-public-environment.json",
+    "authorResult": "lode/midnight-product-work-orders/H-ocaml-public-environment-result.json",
+    "writeAcl": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-OCAML-PUBLIC-ENVIRONMENT-1.json"
+    ],
+    "instructionFilesRead": [
+      "/Users/angerman/.config/ai/AGENTS.md",
+      "AGENTS.md",
+      "CLAUDE.md"
+    ],
+    "contextFiles": "No CONTEXT.md found on the applicable repository paths. Checked root and ancestors of the wrapper, tests, work order, and review destination."
+  },
+  "findings": [],
+  "assessment": [
+    {
+      "topic": "Explicit public allowlist",
+      "evidence": "scripts/test/midnight_ocaml_env.sh:11-18 constructs only PATH, OCAMLPATH, CAML_LD_LIBRARY_PATH, OUNIT_RUNNER=sequential, NIX_LDFLAGS and NIX_CFLAGS_COMPILE. No ambient NIX prefix passthrough. Missing public strings become empty strings; tests and independent minimal-input probe pass."
+    },
+    {
+      "topic": "Role marker filtering",
+      "evidence": "scripts/test/midnight_ocaml_env.sh:23-27 enumerates only NIX_CC_WRAPPER_TARGET_ names, validates anchored (BUILD|HOST|TARGET) and underscore-mangled platform grammar, then reads only matching values and includes them only if exactly 1. Tests cover three roles, several platform spellings, absent values, malformed names, and non-1 values. Independent probes add bracket/dot/newline names, arbitrary NIX key, and shell-looking marker values."
+    },
+    {
+      "topic": "Literal values and argv",
+      "evidence": "Quoted Bash arrays, quoted indirection and \"$@\" preserve argument boundaries, empty arguments, spaces, quotes, dollars, backticks and newlines without eval. New tests include literal flags through actual Make mock execution. All synthetic marker files remain absent."
+    },
+    {
+      "topic": "Bash compatibility and startup controls",
+      "evidence": "Host /bin/bash reports GNU bash 3.2.57(1)-release (arm64-apple-darwin25). All wrapper tests execute /bin/bash -p. Each of the four Make calls explicitly uses /bin/bash -p; Bash syntax probe passes. Independent probes verify BASH_ENV, ENV, imported env functions in legacy/current encodings, SHELLOPTS=xtrace:errexit, and BASHOPTS=extdebug cannot run the fixture hook or leak into the child."
+    },
+    {
+      "topic": "Exec and failure behavior",
+      "evidence": "Wrapper ends in exec env -i. New tests verify same PID, nonzero exit 23, SIGTERM status, and missing-command usage exit 64. Independent probe verifies missing executable exit 127 and sends external SIGTERM to the exact child PID after confirming it matches the wrapper PID; return status remains -SIGTERM. Only owned pure probe processes receive signals."
+    },
+    {
+      "topic": "Make scope, sequencing and bounds",
+      "evidence": "Independent full-text transformation audit proves only four approved prefix replacements, new .PHONY declaration, documented bounded pure target, and its first serialized unit-driver row. All four original Dune suffixes, -j1, ordering, timeout values, kill grace, and 68 existing Python-containing Make rows remain byte-identical. Actual Make mocks verify exact argv and stop on first failed Dune command. New target uses 60 seconds plus 10-second kill grace, independent of the product timeout override."
+    },
+    {
+      "topic": "Test and artifact preservation",
+      "evidence": "All 10 existing acceptance files and their 81 test methods are byte-identical to base; included 13 Make guards pass. Commit sequence establishes 13 new methods before the wrapper implementation. Only the four approved changed paths differ from base. Author result hashes exactly match independently computed hashes."
+    }
+  ],
+  "verification": [
+    {
+      "name": "New paired pure tests",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin:/usr/sbin:/sbin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/toolchain -p 'test_ocaml_environment.py'",
+      "exitCode": 0,
+      "testMethods": 13,
+      "seconds": 5.375,
+      "limits": "Outer timeout 60s, kill grace 10s; individual mock subprocess limits 10s/15s.",
+      "outcome": "PASS: Ran 13 tests; OK."
+    },
+    {
+      "name": "Unchanged Make guards",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin:/usr/sbin:/sbin timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/acceptance -p 'test_make*.py'",
+      "exitCode": 0,
+      "testMethods": 13,
+      "seconds": 8.613,
+      "limits": "Outer timeout 60s, kill grace 10s.",
+      "outcome": "PASS: Ran 13 tests; OK."
+    },
+    {
+      "name": "New central Make target",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin:/usr/sbin:/sbin timeout --kill-after=10s 60 make --no-print-directory test-midnight-product-ocaml-environment",
+      "exitCode": 0,
+      "testMethods": 13,
+      "seconds": 7.182,
+      "limits": "Outer 60s+10s; recipe independently applies inner 60s+10s.",
+      "outcome": "PASS: Ran 13 tests; OK."
+    },
+    {
+      "name": "Independent static preservation audit",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin:/usr/sbin:/sbin timeout --kill-after=10s 60 python3 -B - <<'PY'\nimport ast, hashlib, json, subprocess\nfrom pathlib import Path\nbase='881b9271397ea71ca29f2153d9f141de6178df14'\nhead='854e56b31cd759a385f5872b5c4a505e44a29b4c'\nred='d117c27a99b49ea8a2f004bdf61586c2e717e0ec'\nfix='2616a99da65077dc3fbada3f99cf12998f4b3df4'\ndef git(*args): return subprocess.check_output(['git',*args])\ndef digest(data): return hashlib.sha256(data).hexdigest()\nchecks=[]\ndef check(name,value):\n    assert value,name\n    checks.append(name)\ncheck('head-pin',git('rev-parse','HEAD').decode().strip()==head)\nchanged=git('diff','--name-only',base,head).decode().splitlines()\napproved=['Makefile','lode/midnight-product-work-orders/H-ocaml-public-environment-result.json','scripts/test/midnight_ocaml_env.sh','test/midnight_product/toolchain/test_ocaml_environment.py']\ncheck('exact-four-changed-paths',changed==approved)\nfiles=git('ls-tree','-r','--name-only',base,'test/midnight_product/acceptance').decode().splitlines()\ncheck('ten-acceptance-files',len(files)==10)\npreserved=[]\nfor name in files:\n    before=git('show',base+':'+name); after=Path(name).read_bytes()\n    check('byte-identical:'+name,before==after)\n    methods=sum(isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name.startswith('test_') for n in ast.walk(ast.parse(after)))\n    preserved.append({'path':name,'sha256':digest(after),'testMethods':methods})\ncheck('81-preserved-methods',sum(f['testMethods'] for f in preserved)==81)\ncheck('13-preserved-make-methods',sum(f['testMethods'] for f in preserved if Path(f['path']).name.startswith('test_make'))==13)\nbefore=git('show',base+':Makefile').decode()\nafter=Path('Makefile').read_text()\nprefix='@env -i PATH=\"$$PATH\" OCAMLPATH=\"$$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential '\nnewprefix='@/bin/bash -p scripts/test/midnight_ocaml_env.sh '\ncheck('exact-four-old-prefixes',before.count(prefix)==4)\nexpected=before.replace(prefix,newprefix)\nexpected=expected.replace('.PHONY: test-midnight-product-compatibility\\n','.PHONY: test-midnight-product-compatibility\\n.PHONY: test-midnight-product-ocaml-environment\\n',1)\naddition=\"test-midnight-product-ocaml-environment: ## Check public OCaml environment isolation with bounded offline mocks\\n\\t@env -i PATH=\\\"$$PATH\\\" timeout --kill-after=10s 60 python3 -B -m unittest discover -s test/midnight_product/toolchain -p 'test_ocaml_environment.py'\\n\\n\"\nexpected=expected.replace('test-midnight-product-node: ##',addition+'test-midnight-product-node: ##',1)\nneedle='test-midnight-product-unit: ## Run serialized compiler, CLI, runtime and documentation unit checks\\n'\nexpected=expected.replace(needle,needle+'\\t@$(MAKE) --no-print-directory test-midnight-product-ocaml-environment\\n',1)\ncheck('make-equals-only-approved-transformations',expected==after)\nsuffixes=[line.split(prefix,1)[1] for line in before.splitlines() if prefix in line]\ncheck('four-dune-suffixes-identical',suffixes==[line.split(newprefix,1)[1] for line in after.splitlines() if newprefix in line])\nbefore_python=[line for line in before.splitlines() if 'python3' in line]\nafter_python=[line for line in after.splitlines() if 'python3' in line and \"-p 'test_ocaml_environment.py'\" not in line]\ncheck('all-old-python-rows-byte-identical',before_python==after_python)\ncheck('new-wrapper-not-in-red',subprocess.run(['git','cat-file','-e',red+':scripts/test/midnight_ocaml_env.sh'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0)\ntestpath='test/midnight_product/toolchain/test_ocaml_environment.py'\nredtest=git('show',red+':'+testpath)\ncount=lambda data:sum(isinstance(n,ast.FunctionDef) and n.name.startswith('test_') for n in ast.walk(ast.parse(data)))\ncheck('new-13-methods-before-wrapper',count(redtest)==13)\ncheck('new-13-methods-at-head',count(Path(testpath).read_bytes())==13)\ncheck('red-only-new-test-file',git('diff','--name-only',base,red).decode().splitlines()==[testpath])\ncheck('tests-then-fix-then-evidence',git('rev-list','--reverse',base+'..'+head).decode().splitlines()==[red,fix,head])\nresult=json.loads(Path('lode/midnight-product-work-orders/H-ocaml-public-environment-result.json').read_text())\ncheck('author-preservation-evidence-matches',result['preservation']['acceptanceFiles']==preserved)\nhashes={name:digest(Path(name).read_bytes()) for name in changed}\nprint(json.dumps({'status':'PASS','checks':checks,'checkCount':len(checks),'acceptanceFiles':preserved,'duneSuffixes':suffixes,'oldPythonRows':len(before_python),'reviewedSha256':hashes},sort_keys=True,indent=2))\nPY",
+      "exitCode": 0,
+      "checkCount": 25,
+      "limits": "Outer timeout 60s, kill grace 10s.",
+      "outcome": "PASS",
+      "checks": [
+        "head-pin",
+        "exact-four-changed-paths",
+        "ten-acceptance-files",
+        "byte-identical:test/midnight_product/acceptance/mock_cli.py",
+        "byte-identical:test/midnight_product/acceptance/test_compatibility_gate.py",
+        "byte-identical:test/midnight_product/acceptance/test_driver.py",
+        "byte-identical:test/midnight_product/acceptance/test_driver_publication.py",
+        "byte-identical:test/midnight_product/acceptance/test_driver_signals.py",
+        "byte-identical:test/midnight_product/acceptance/test_make_targets.py",
+        "byte-identical:test/midnight_product/acceptance/test_make_wallet_metrics.py",
+        "byte-identical:test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+        "byte-identical:test/midnight_product/acceptance/test_pid_publication.py",
+        "byte-identical:test/midnight_product/acceptance/test_sdk_gate.py",
+        "81-preserved-methods",
+        "13-preserved-make-methods",
+        "exact-four-old-prefixes",
+        "make-equals-only-approved-transformations",
+        "four-dune-suffixes-identical",
+        "all-old-python-rows-byte-identical",
+        "new-wrapper-not-in-red",
+        "new-13-methods-before-wrapper",
+        "new-13-methods-at-head",
+        "red-only-new-test-file",
+        "tests-then-fix-then-evidence",
+        "author-preservation-evidence-matches"
+      ]
+    },
+    {
+      "name": "Independent public-only behavioral probes",
+      "command": "env -i PATH=/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin:/nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin:/nix/store/wkq7f52a2xq4n24f545wy2fidm4z14f2-gnumake-4.4.1/bin:/usr/bin:/bin:/usr/sbin:/sbin timeout --kill-after=10s 60 python3 -B - <<'PY'\nimport json, os, signal, subprocess, sys, tempfile\nfrom pathlib import Path\nwrapper=Path('scripts/test/midnight_ocaml_env.sh').resolve()\nchecks=[]\ndef check(name,value):\n    assert value,name\n    checks.append(name)\nwith tempfile.TemporaryDirectory(prefix='cabol-public-env-review-') as directory:\n    marker=Path(directory)/'must-not-exist'\n    hook=Path(directory)/'startup.sh'\n    hook.write_text(\"touch '\"+str(marker)+\"'\\n\")\n    public={'PATH':'/usr/bin:/bin'}\n    def invoke(code,extras=None):\n        return subprocess.run(['/bin/bash','-p',str(wrapper),sys.executable,'-B','-c',code],env=public | (extras or {}),capture_output=True,text=True,timeout=10)\n    syntax=subprocess.run(['/bin/bash','-p','-n',str(wrapper)],env=public,capture_output=True,text=True,timeout=10)\n    check('bash32-syntax',syntax.returncode==0 and syntax.stdout=='' and syntax.stderr=='')\n    minimal=invoke(\"import os; assert all(os.environ.get(k)=='' for k in ['OCAMLPATH','CAML_LD_LIBRARY_PATH','NIX_LDFLAGS','NIX_CFLAGS_COMPILE']); assert os.environ['OUNIT_RUNNER']=='sequential'; assert os.environ.get('NIX_CC_WRAPPER_TARGET_HOST_arm64_apple_darwin') is None; print('MINIMAL_OK')\")\n    check('missing-public-values-and-no-markers',minimal.returncode==0 and minimal.stdout=='MINIMAL_OK\\n' and minimal.stderr=='')\n    function=\"() { touch '\"+str(marker)+\"'; exit 74; }\"\n    controls={'BASH_ENV':str(hook),'ENV':str(hook),'SHELLOPTS':'xtrace:errexit','BASHOPTS':'extdebug','env':function,'BASH_FUNC_env%%':function}\n    escaped=invoke(\"import os; assert all(os.environ.get(k) is None for k in ['BASH_ENV','ENV','SHELLOPTS','BASHOPTS','env','BASH_FUNC_env%%']); print('HOOKS_IGNORED')\",controls)\n    check('privileged-shell-ignores-startup-functions-options',escaped.returncode==0 and escaped.stdout=='HOOKS_IGNORED\\n' and escaped.stderr=='')\n    check('no-startup-marker',not marker.exists())\n    names=['NIX_OTHER_PUBLIC_LOOKING_FLAG','NIX_CC_WRAPPER_TARGET_HOST_arm64_apple_darwin','NIX_CC_WRAPPER_TARGET_HOST_good_os_DEBUG','NIX_CC_WRAPPER_TARGET_BUILD_other_thing','NIX_CC_WRAPPER_TARGET_HOST_x[0]_linux','NIX_CC_WRAPPER_TARGET_HOST_x_linux\\n','NIX_CC_WRAPPER_TARGET_HOST_x_linux.EXTRA']\n    extras=dict.fromkeys(names,\"$(touch '\"+str(marker)+\"')\")\n    extras.update({'NIX_CC_WRAPPER_TARGET_TARGET_powerpc64le_unknown_linux_gnu':'1','NIX_LDFLAGS':' -L\"public path\" $LITERAL '+function})\n    code=\"import os; assert all(os.environ.get(k) is None for k in \"+repr(names)+\"); assert os.environ['NIX_CC_WRAPPER_TARGET_TARGET_powerpc64le_unknown_linux_gnu']=='1'; assert os.environ['NIX_LDFLAGS']==\"+repr(extras['NIX_LDFLAGS'])+\"; print('FILTERED')\"\n    filtered=invoke(code,extras)\n    check('additional-marker-value-name-and-arbitrary-nix-negatives',filtered.returncode==0 and filtered.stdout=='FILTERED\\n' and filtered.stderr=='')\n    check('no-literal-evaluation-marker',not marker.exists())\n    absent=subprocess.run(['/bin/bash','-p',str(wrapper),'cabol-review-no-such-command-20261004'],env=public,capture_output=True,text=True,timeout=10)\n    check('missing-executable-exit127',absent.returncode==127 and absent.stdout=='')\n    proc=subprocess.Popen(['/bin/bash','-p',str(wrapper),sys.executable,'-B','-c','import os,sys,time; print(os.getpid(),flush=True); time.sleep(8)'],env=public,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)\n    try:\n        line=proc.stdout.readline()\n        check('external-signal-target-has-wrapper-pid',int(line.strip())==proc.pid)\n        proc.send_signal(signal.SIGTERM)\n        out,err=proc.communicate(timeout=10)\n        check('external-sigterm-keeps-signal-status',proc.returncode==-signal.SIGTERM and out=='' and err=='')\n    finally:\n        if proc.poll() is None:\n            proc.kill()\n            proc.wait(timeout=10)\nprint(json.dumps({'status':'PASS','probeCount':len(checks),'checks':checks},sort_keys=True))\nPY",
+      "exitCode": 0,
+      "probeCount": 9,
+      "limits": "Outer timeout 60s, kill grace 10s; subprocess limits 10s and owned signal probe lifetime 8s.",
+      "outcome": "PASS",
+      "checks": [
+        "bash32-syntax",
+        "missing-public-values-and-no-markers",
+        "privileged-shell-ignores-startup-functions-options",
+        "no-startup-marker",
+        "additional-marker-value-name-and-arbitrary-nix-negatives",
+        "no-literal-evaluation-marker",
+        "missing-executable-exit127",
+        "external-signal-target-has-wrapper-pid",
+        "external-sigterm-keeps-signal-status"
+      ]
+    }
+  ],
+  "preservation": {
+    "acceptanceFiles": [
+      {
+        "path": "test/midnight_product/acceptance/mock_cli.py",
+        "sha256": "8131fe7f4a347e9396101653ca55f6fd2033c72e2ccaaabeaed4694d2db2c444",
+        "testMethods": 0
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_compatibility_gate.py",
+        "sha256": "193d18ffa6e8277a744b22f26377820f8fb04e56cd06c72b9ea94fc149b25c42",
+        "testMethods": 19
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_driver.py",
+        "sha256": "71e45ca36f86e24bc22b5072286cc229822ebb07e825e50ae6a015336610a81a",
+        "testMethods": 22
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_driver_publication.py",
+        "sha256": "7e075cd85a3a2a32374afad19641b34971c9a6ef60f2557eb5bcbbd7ea25f166",
+        "testMethods": 4
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_driver_signals.py",
+        "sha256": "0f84325f73016bf7911d84460c7f3cd5b3a03fab866b25c01e0480cd487b6a8c",
+        "testMethods": 8
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_make_targets.py",
+        "sha256": "07f7624ea589666cbf4562f10c64faf7a81fea49363eb5e87aaf88f90306d4f6",
+        "testMethods": 6
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_make_wallet_metrics.py",
+        "sha256": "d30d3f4c0a9c3759888ffa8b095e194762751a5e9dc020dc2c1b00b53090baff",
+        "testMethods": 4
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_make_wallet_pipeline_metrics.py",
+        "sha256": "903284b7e883d66ec2146eaf0ed91f0fdf8d38c856307fe563bebb1f20707f2f",
+        "testMethods": 3
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_pid_publication.py",
+        "sha256": "856cfe53635fc69b66da310b6a2b2efa8860d27ef8d4c6575ad4dcf6ea311363",
+        "testMethods": 2
+      },
+      {
+        "path": "test/midnight_product/acceptance/test_sdk_gate.py",
+        "sha256": "01ee05a15c97b1fd7ea9d19439a60bceba5874504db7140519651b10e36b082d",
+        "testMethods": 13
+      }
+    ],
+    "acceptanceTestMethods": 81,
+    "makeGuardMethods": 13,
+    "byteIdentical": true,
+    "duneCommandSuffixes": [
+      "timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune build -j1 src/cabol.exe",
+      "timeout --kill-after=10s $(MIDNIGHT_TEST_TIMEOUT_SECONDS) dune runtest -j1 test/midnight_product/cli test/midnight_product/abi test/midnight_product/toolchain test/midnight_product/lifecycle",
+      "timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) dune build -j1 test/test_midnight.exe",
+      "timeout --kill-after=30s \"$$MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS\" dune runtest -j1 --force test/integration test/lsp"
+    ],
+    "duneCommandSuffixesIdentical": true,
+    "existingPythonRows": 68,
+    "existingPythonRowsByteIdentical": true,
+    "makeChangesExactlyApproved": true,
+    "reviewedSha256": {
+      "Makefile": "35702a4562463a10cd7ab777ec0217dab78cadec66c50e81d6a67f75f6a36ebe",
+      "lode/midnight-product-work-orders/H-ocaml-public-environment-result.json": "0f2f3eb13bcee246a27275f52f5c7d984bd566a73784c813e22c39d4f024c7e5",
+      "scripts/test/midnight_ocaml_env.sh": "05772ac3183259708d5b82d44e620a8bf259e9a89fbfd5bf4a8f41d52bff7a6e",
+      "test/midnight_product/toolchain/test_ocaml_environment.py": "f07d51eaaeaf825aa3efdffa6606e63db2e90f59ccb68b6cf0249e96430d622d"
+    }
+  },
+  "tddEvidence": {
+    "verifiedCommitOrder": "d117c27a99b49ea8a2f004bdf61586c2e717e0ec contains only the new 13-method test file; wrapper is absent. 2616a99da65077dc3fbada3f99cf12998f4b3df4 adds implementation and a literal Make regression assertion. 854e56b31cd759a385f5872b5c4a505e44a29b4c adds author evidence.",
+    "authorReportedRed": {
+      "exitCode": 1,
+      "testMethods": 13,
+      "failureEntries": 13,
+      "failingMethods": 12,
+      "passingMethods": 1
+    },
+    "redRerunByReviewer": false,
+    "redLimit": "Historical red results were read from author evidence, not independently re-executed. Current green results and test-before-implementation commit order were independently verified."
+  },
+  "limitations": [
+    "Acceptance is limited to the reviewed source hashes and pure environment/Make transport behavior.",
+    "No actual Dune, Nix, native compiler/link, SDK, network, wallet, private-data read, environment dump, heavyweight build, nested agent, or push was performed.",
+    "The controller reports a separate actual linked C07/OX source PASS after the flags-and-role correction. That report is not independent evidence produced by this review and is not used to claim compiler/link qualification.",
+    "This review does not qualify future compatibility gates, full product acceptance, other platforms' native toolchains, new Nix wrapper versions, or future public environment requirements.",
+    "Role names are checked against a portable syntactic platform grammar; the review does not claim every accepted spelling corresponds to an installed target.",
+    "The remaining 68 acceptance methods were preserved and counted, but only the specified 13 Make guards were executed in this review."
+  ],
+  "cleanState": {
+    "beforeReport": "git status --porcelain=v1 returned no output at the reviewed HEAD.",
+    "reviewMutation": "Only this review JSON is written as a tracked change; source, tests, and author evidence are not modified.",
+    "afterCommit": "Verified separately and returned with the exact review commit and report SHA-256."
+  },
+  "pushPerformed": false
+}

@@ -1,0 +1,280 @@
+      * unit-id: CU-228-scalus-merkle-tree
+      * corpus-row: CC-0228
+      * source-repo: scalus3/scalus
+      * source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+      * source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/tree/MerkleTree.scala
+      * source-sha256: 8c0f9b16895eb9b3cd560f6c09c1ab70470337cb3a4908df93a854a9244edbf5
+      * license: Apache-2.0
+      * purpose: none (pure library; spending boundary disclosed)
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-29
+      * lane: w5-cu-0228-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-228-SCALUS-MERKLE-TREE.
+       AUTHOR. "W5-CU-228-CABOL".
+       DATE-WRITTEN. "2026-09-29".
+      *
+      * CABOL implementation of the Scalus plain Merkle tree
+      * library (scalus-core/shared/src/main/scala/scalus/
+      * cardano/onchain/plutus/crypto/tree/MerkleTree.scala).
+      * The source is a library, not a validator: object
+      * MerkleTree exports one policy gate, verifyMembership
+      * (lines 30-36) — hash the element (blake2b_256), require
+      * the proof length to be a multiple of 33 ("malformed
+      * proof length"), walk the interleaved proof from the
+      * leaf to the root, and require the computed root to
+      * equal the expected root ("not a member"). Its private
+      * fold merkleUp (lines 42-55) consumes one level per
+      * iteration: direction = proof[offset] (one byte),
+      * sibling = proof[offset+1 .. offset+32] (32 bytes),
+      * parent = blake2b_256(hash ++ sibling) when direction
+      * == 0 and blake2b_256(sibling ++ hash) otherwise. The
+      * depth is derived from the proof length (docstring
+      * 8-17: D * 33 bytes, D + 1 blake2b_256 calls for depth
+      * D), so no depth parameter exists; an empty proof
+      * returns the bare leaf hash (the offset == endOffset
+      * base case).
+      *
+      * Subject choice (CBL-29): the row defines no validator
+      * and no script purpose, so the artifact renders the
+      * strongest on-chain policy it contains — the
+      * verifyMembership membership gate — on a spending
+      * boundary (the CU-085/CU-087 same-repo library
+      * disposition). Nothing is dropped: the row's whole
+      * surface is this one gate plus its private fold, and
+      * both are rendered.
+      *
+      * Instantiations on the locked surface (CBL-30(3)):
+      *   - root (the expected 32-byte tree root) is the
+      *     baked-in constant of a deployment. Relocating it
+      *     to the datum would let the datum owner retarget
+      *     the accepted set (a trust-model change; the
+      *     CU-085 argument), so the disclosed-placeholder
+      *     spelling applies: WS-ROOT-HASH PIC X(32) VALUE
+      *     SPACES defers initialization to deployment (the
+      *     compiler rejects a VALUE literal narrower than the
+      *     PIC width, #151). The deployer substitutes the
+      *     tree root; until then the entry rejects all but a
+      *     computationally infeasible blake2b_256 collision
+      *     with 32 space bytes (fail closed).
+      *   - element and proof (the caller's runtime inputs)
+      *     relocate to the REDEEMER (the CU-087 indices
+      *     precedent). The source defines no redeemer type
+      *     (the library takes three explicit arguments), so
+      *     the carrier shape is a disclosed instantiation:
+      *     Constr 0 [element, proof], both Data ByteStrings,
+      *     decoded by the EVALUATE MATCHING binds (typed PIC
+      *     X binds unwrap the field via UnBData, transform.ml
+      *     3964-3982; the CU-024 E1-PREIMAGE bind precedent).
+      *     Extra redeemer fields beyond the two bound
+      *     positions pass the decode — no deviation, since
+      *     the source states no carrier shape to diverge
+      *     from; short or non-bytestring fields fault the
+      *     binds at run time, the same reject verdict as the
+      *     source's typed unlift (the CU-085 failure-mode
+      *     note).
+      *
+      * Rendered policy (expressible-subset default,
+      * CBL-28(a)): the full gate. Every source operation has
+      * a sanctioned spelling: blake2b_256 = FUNCTION
+      * BLAKE2B-256, lengthOfByteString = FUNCTION
+      * LENGTH-BYTES, modInteger = FUNCTION MOD-INTEGER,
+      * indexByteString = FUNCTION INDEX-BYTES, sliceByte
+      * String = FUNCTION SLICE-BYTES, appendByteString =
+      * FUNCTION APPEND-BYTES (GRAMMAR section 6 catalogue
+      * for BLAKE2B-256/LENGTH-BYTES/SLICE-BYTES/
+      * APPEND-BYTES/MOD-INTEGER/QUOTIENT-INTEGER;
+      * INDEX-BYTES is implementation-catalogued
+      * (transform_expr) and precedent-attested — append
+      * CU-213:499, length CU-024:312, mod CU-024:450,
+      * slice CU-060:293, index CU-087:233, quotient
+      * CU-153:873). The recursive merkleUp renders as
+      * the bounded PERFORM VARYING walk in MERKLE-UP
+      * (recursion is a CBL-25 construct gap); the level
+      * count derives from LENGTH-BYTES / QUOTIENT-INTEGER
+      * exactly as the source derives depth from proof
+      * length, so no bound is invented.
+      *
+      * Flagged for review (the CU-086/CU-087 spelling-note
+      * pattern): (1) the PERFORM VARYING bound WS-LEVELS is
+      * a variable — grammar ("UNTIL <condition>", GRAMMAR
+      * section 5) and exercised by accepted CU-087:229 /
+      * CU-145:452, but not by the canonical FC set or LOCK.
+      * (2) FUNCTION BLAKE2B-256 is grammar-catalogued and
+      * exercised by the repo fixtures
+      * test/contracts/blaster_append_bytestring_function_
+      * theorem_test.cabol:36, not by the FC set or LOCK.
+      * (3) INDEX-BYTES with a variable index and SLICE-BYTES
+      * with a variable start (attested forms use literal
+      * indices — CU-087:233, CU-060:275 — and a variable
+      * length, CU-060:295).
+      *
+      * Carrier note: WS-ELEMENT / WS-PROOF are nominal-width
+      * carriers (the CU-087 WS-SER PIC X(2) convention):
+      * UPLC stores the whole bytestring value regardless of
+      * the PIC width (the #151 VALUE-width check,
+      * transform.ml 4159-4170, binds only VALUE literals),
+      * so an arbitrary-length element and a D * 33-byte
+      * proof flow whole; no variable-length PIC exists on
+      * this surface (CBL-25, the CU-086 record).
+      *
+      * Recorded gaps on the locked surface (CBL-26; never
+      * silenced): none beyond the relocation/instantiation
+      * notes above — every leg of verifyMembership and
+      * merkleUp is expressed. Failure modes differ only
+      * where the source traps and this surface faults
+      * (malformed redeemer fields, above).
+      *
+      * Net acceptance relation (CBL-28): against the source
+      * library instantiated with the same root, the artifact
+      * is neither weaker nor stronger — the mod-33 hygiene,
+      * the direction fold (byte 0 = left, else right), the
+      * D + 1 blake2b_256 calls and the root equality are
+      * reproduced exactly, and an empty proof computes the
+      * bare leaf hash exactly as merkleUp's base case does.
+      * As shipped (WS-ROOT-HASH = SPACES) it accepts nothing
+      * (fail closed) until the deployer substitutes the
+      * root.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    The expected 32-byte tree root (source root
+      *    parameter). Deployment placeholder per CBL-30(3):
+      *    VALUE SPACES defers initialization (#151
+      *    VALUE-width check); the deployer substitutes the
+      *    tree root at deployment.
+       01 WS-MERKLE-ROOT.
+          05 WS-ROOT-HASH      PIC X(32) VALUE SPACES.
+      *
+      *    Redeemer bind targets (see banner): Constr 0
+      *    [element, proof]. Nominal-width byte carriers (the
+      *    CU-087 WS-SER convention) — typed X binds unwrap
+      *    the field's ByteString whole at run time.
+       01 WS-MERKLE-DECODE.
+          05 WS-ELEMENT        PIC X(1).
+          05 WS-PROOF          PIC X(1).
+      *
+      *    Proof-walk state: merkleUp's hash (WS-NODE) /
+      *    offset / endOffset and the per-level direction +
+      *    sibling.
+       01 WS-MERKLE-WALK.
+          05 WS-PROOF-LEN      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PROOF-MOD      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEVELS         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STEP           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OFFSET         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OFF-1          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DIRECTION      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIBLING        PIC X(32).
+          05 WS-NODE           PIC X(32).
+          05 WS-COMBINED       PIC X(64).
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 FILLER         USAGE DATA. *> signatories (unused)
+             03 FILLER         USAGE DATA. *> redeemers (unused)
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The relocated caller inputs (see banner): Constr 0
+      *    [element, proof], destructured by the EVALUATE
+      *    MATCHING binds.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> Maybe Datum (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VERIFY-MEMBERSHIP.
+      *
+      *    verifyMembership (MerkleTree.scala 30-36) on the
+      *    disclosed Constr 0 [element, proof] redeemer:
+      *    1. decode; non-conforming carriers fault the typed
+      *       binds (the source's typed-unlift verdict).
+      *    2. leaf hash; the proof length must be a multiple
+      *       of 33 (source require, line 33); the level
+      *       count is the exact quotient (the source derives
+      *       depth from the proof length, docstring 13-14).
+      *    3. walk the proof leaf-to-root (PERFORM MERKLE-UP).
+      *    4. the computed root must equal the deployment
+      *       root (source require, line 35).
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (WS-ELEMENT, WS-PROOF)
+                 MOVE FUNCTION BLAKE2B-256(WS-ELEMENT)
+                     TO WS-NODE
+                 MOVE FUNCTION LENGTH-BYTESTRING(WS-PROOF)
+                     TO WS-PROOF-LEN
+                 COMPUTE WS-PROOF-MOD =
+                     FUNCTION MOD-INTEGER(WS-PROOF-LEN, 33)
+                 IF WS-PROOF-MOD IS NOT EQUAL TO 0
+                     REJECT BECAUSE
+                         "MERKLE TREE: MALFORMED PROOF LENGTH"
+                 END-IF
+                 COMPUTE WS-LEVELS =
+                     FUNCTION QUOTIENT-INTEGER(WS-PROOF-LEN, 33)
+                 PERFORM MERKLE-UP
+                 IF WS-NODE IS NOT EQUAL TO WS-ROOT-HASH
+                     REJECT BECAUSE "MERKLE TREE: NOT A MEMBER"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "MERKLE PROOF REDEEMER NOT RECOGNISED"
+           END-EVALUATE.
+      *
+           ACCEPT.
+      *
+      *    merkleUp (MerkleTree.scala 42-55) as a bounded
+      *    walk: per level, direction = proof[offset] (one
+      *    byte), sibling = proof[offset+1 .. offset+32],
+      *    parent = blake2b_256(hash ++ sibling) on direction
+      *    0, else blake2b_256(sibling ++ hash); the offset
+      *    advances by 33. The 32-byte slice and the in-range
+      *    index are guaranteed by the exact level count.
+       MERKLE-UP.
+           PERFORM VARYING WS-STEP FROM 1 BY 1
+                   UNTIL WS-STEP IS GREATER THAN WS-LEVELS
+              COMPUTE WS-OFFSET = WS-STEP * 33 - 33
+              COMPUTE WS-DIRECTION =
+                  FUNCTION INDEX-BYTES(WS-PROOF, WS-OFFSET)
+              COMPUTE WS-OFF-1 = WS-OFFSET + 1
+              MOVE FUNCTION SLICE-BYTES(WS-OFF-1, 32, WS-PROOF)
+                  TO WS-SIBLING
+              IF WS-DIRECTION IS EQUAL TO 0
+                  MOVE FUNCTION APPEND-BYTESTRING(WS-NODE, WS-SIBLING)
+                      TO WS-COMBINED
+              ELSE
+                  MOVE FUNCTION APPEND-BYTESTRING(WS-SIBLING, WS-NODE)
+                      TO WS-COMBINED
+              END-IF
+              MOVE FUNCTION BLAKE2B-256(WS-COMBINED)
+                  TO WS-NODE
+           END-PERFORM.
+      *
+       END CONTRACT CU-228-SCALUS-MERKLE-TREE.

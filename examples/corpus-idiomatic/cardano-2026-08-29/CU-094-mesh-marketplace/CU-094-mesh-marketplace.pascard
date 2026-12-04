@@ -1,0 +1,112 @@
+(**
+   unit-id: CU-094-mesh-marketplace
+   corpus-row: CC-0094
+   source-repo: MeshJS/mesh
+   source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+   source-path: packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak
+   source-sha256: b710742b2a48904eb6ff8c9777b9ee015774329e64e8a35dddedca2b25bba2a8
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-24
+   lane: w2-cu-094-pascard
+   reviewer: queued
+
+   MeshJS mesh marketplace validator (Aiken spend validator, workspace
+   v2) under the locked PasCard surface, spending purpose, clauseless
+   route shell with case dispatch (CU-005/CU-047 precedent). Source
+   policy: redeemer Buy/Close over datum MarketplaceDatum [seller:
+   Address, price: Int, policy: ByteArray, tokenName: ByteArray]; Buy
+   demands exactly one transaction input at the script's own address
+   (marketplace.ak:32-39), proceeds to the seller of at least price
+   plus the lovelace held by the spent script input
+   (marketplace.ak:41-45), and a fee to the validator-parameter owner
+   of at least price * fee_percentage_basis_point / 10000
+   (marketplace.ak:46-50); Close requires the seller's signature via
+   address_pub_key + key_signed (marketplace.ak:53-56). The Aiken
+   else(_) { fail } arm is the purpose pinning of this artifact.
+
+   Expressible subset: the Close leg is faithful —
+   SignedBy(Datum.seller) for the source's
+   key_signed(extra_signatories, address_pub_key(seller)); the source
+   expect Some(pub_key) means only payment-pubkey seller addresses can
+   close, which the PaymentKeyHash field spelling makes structural.
+   Buy keeps its constructor and wire position and carries the
+   strongest expressible leg, ValuePaidToAtLeast(Datum.seller,
+   Datum.price) for the source's
+   get_all_value_to(tx.outputs, seller) >= from_lovelace(price + ...).
+
+   Recorded capability gaps, not silences: the own-input Lovelace
+   step-up of the proceeds floor needs the spent script input's value
+   (find_input, an own-input lookup in the FindOutput family, plus
+   Lovelace extraction) — no such access on this surface; the
+   exactly-one-script-input condition needs input enumeration and
+   counting; the fee leg needs integer multiplication and division
+   plus the owner validator parameter, which has no script-parameter
+   form here (CU-029 precedent) and whose only policy use is that
+   inexpressible leg, so owner and fee_percentage_basis_point are
+   recorded here and not instantiated — no key hash or fee literal is
+   fabricated (CU-047 precedent). The datum's policy and tokenName
+   ByteArray fields are dropped: no ByteArray field type is evidenced
+   and the source validator never reads them (no behavioral impact).
+   seller and owner are Addresses in the source, spelled as the
+   surface's PaymentKeyHash.
+
+   Net acceptance relation: Close matches the source leg exactly on
+   expressible datums; Buy is strictly WEAKER than the source — its
+   proceeds floor is Datum.price where the source demands Datum.price
+   plus the spent input's Lovelace, and it drops the
+   one-script-input condition and the whole owner fee. A missing
+   datum still rejects at the binding (the source's expect
+   Some(datum) likewise rejects). The source has no validity-interval
+   constraint and none is added. Redeemer ABI preserved in source
+   constructor order (Buy = Constr 0, Close = Constr 1).
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus Buy arm is fail-open (drops the
+    one-script-input condition, the proceeds step-up over the spent input's
+    Lovelace, and the owner fee leg, marketplace.ak:32-50; a fee-less
+    double-spend Buy the source rejects is accepted, value-proven by r27
+    battery CU-094.prefail), so the unit refuses instead of shipping the
+    weakened Buy: the arm keeps its corpus ValuePaidToAtLeast floor and
+    appends the honest gate
+    require(MarketplaceBuyFullyPaid(ctx.TxInfo, D.seller, D.price)) spelling
+    the source's full Buy proceeds-plus-fee check. The faithful Close arm is
+    untouched. `pascard parse` stays exit 0; `pascard check` and `pascard
+    compile` (default and -O1) refuse with the located [PASC-EP-E008]
+    unknown-predicate diagnostic (106:15) and no artifact is written.
+    Batteries: CU-094.prefail (fail-open proof) and CU-094 (refusal).
+*)
+program MeshMarketplace;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  MarketplaceDatum = record
+    seller: PaymentKeyHash;
+    price: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: MarketplaceDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as MarketplaceDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.price));
+      require(MarketplaceBuyFullyPaid(ctx.TxInfo, D.seller, D.price));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.seller));
+      accept;
+  end;
+end.

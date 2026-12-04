@@ -1,0 +1,18 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-03/CU-124.prefail.json
+unit: CU-124-plinth-faucet-validator  corpus-row: CC-0124
+oracle: {"repo": "lley154/cardano-plinth-examples", "commit": "3ee4607dc51bd635238d81b42c38cb1d513dbe", "path": "src/FaucetValidator.hs", "note": "faucet spend (FaucetValidator.hs:118-175); access-token values, receiver payout, continuing output inexpressible; fail-closed 0b; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_97_8394
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-faucet-withdraw  expect=accept
+  why: source accepts: access-token-held spend paying receiver >= withdrawalAmount with the faucet stock conserved (FaucetValidator.hs:118-175); artifact rejects: fail-closed 0b
+  default=reject o1=reject MISMATCH
+row reject-no-access-token  expect=reject
+  why: source rejects: no access token among spent values (FaucetValidator.hs:118-175); artifact rejects: 0b rejects every spend
+  default=reject o1=reject OK
+rows_tested=2 accepts_matched=0 rejects_matched=1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-faucet-withdraw mismatch (default=reject o1=reject)

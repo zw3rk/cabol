@@ -1,0 +1,7 @@
+Done. Wrote `lode/language-family/m3/glm-wave7/NEXT-IR-SPIKES.md` with the three concrete next IR spikes (each with its test name):
+
+1. **Host Spending fields** — `test_spending_tx_out_ref_read`
+2. **Redeemer tag enum** — `test_redeemer_tag_dispatch`
+3. **Multi-stmt blocks** — `test_multi_stmt_seq_body`
+
+Committed as `a722c645` on `audit/2026-06-17-findings`. Stopping here.

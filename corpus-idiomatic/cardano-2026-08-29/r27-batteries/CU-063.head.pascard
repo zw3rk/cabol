@@ -1,0 +1,169 @@
+(** Family CU-063 zkLogin (eryxcoop/zklogin-aiken, validator zk_login,
+    backend/validators/zk_login.ak) under the locked PasCard surface,
+    params-before-purpose shell 2 of style-guide PAS-17 (the
+    CU-027/CU-061 W1/W5 sibling shape), spending purpose (source spend
+    handler, zk_login.ak:16-35). The source is one parameterized
+    spending validator zk_login(zk_login_id: Int) (zk_login.ak:15) that
+    authenticates a zkLogin spend: it splits the redeemer's 32-byte
+    ephemeral Ed25519 public key into two 16-byte big-endian field
+    elements (:22-26), demands the transaction be signed by the
+    blake2b_224 of that key (ephemeral_auth.ak:6-9), demands the tx
+    validity range equal entirely_before(max_epoch) - unbounded lower,
+    upper strictly before the redeemer's max_epoch (:30) - and demands
+    a Groth16 proof verify against a hardcoded 4-public-input
+    verification key over [eph_pk_high, eph_pk_low, zk_login_id,
+    max_epoch] (:32, zk_verify_or_fail :43-84); the conjunction of the
+    two boolean legs gates the spend (:34). The redeemer
+    ZK<ZkLoginRedeemer> (:10-13) is a single-constructor generic record
+    { redeemer: { max_epoch: Int, ephemeral_public_key: VerificationKey }
+    (types.ak:3-6), proofs: List<Proof> } - no action enum, so no
+    constructor order exists to preserve (PAS-18 untriggered) and no
+    case dispatch is written; its payload operands ride in this
+    surface's datum per the FC06 convention (PAS-13).
+
+    Relocations (PAS-21(3), disclosed): the validator parameter
+    zk_login_id (:15) has no parameter form on this surface and moves
+    to the datum as zkLoginId - an instance/trust-model change
+    (application identity moves from deploy-time script configuration
+    to output-datum configuration); the redeemer payload moves to the
+    datum as maxEpoch/ephemeralKeyHash - the source spend datum is
+    Option<Data>, unused (_datum, zk_login.ak:17), so the datum record
+    here is the relocation home, not a rendering of the source datum (a
+    datum-shape change). Multiword fields are camelCased maxEpoch /
+    ephemeralKeyHash (PAS-14 snake_case ban; the CU-031/CU-038/CU-132/
+    CU-210 rename precedent); ephemeral_public_key's 32-byte
+    VerificationKey is coarsened to a 28-byte PaymentKeyHash datum
+    field - a recorded nominal coarsening (only PaymentKeyHash and
+    Integer are evidenced field types, PAS-15(10); the CU-027
+    VerificationKeyHash precedent).
+
+    The expressible subset: the signer-membership half of the
+    ephemeral-auth leg, spelled Context.Tx.SignedBy(
+    Datum.ephemeralKeyHash) - the source checks
+    list.has(tx.extra_signatories, blake2b_224(
+    redeemer.ephemeral_public_key)) (ephemeral_auth.ak:7-8); the
+    blake2b_224 derivation itself has no evidenced hash form (PAS-13
+    names blake2b as a gap; only Context.Redeemer.Sha256 is evidenced;
+    the CU-001 record) and the key has no surface type, so the derived
+    hash is carried as the datum field instead - the binding of that
+    hash to the proof-committed ephemeral key is lost with the proof
+    (below), and signer selection moves to output-datum configuration.
+
+    The Groth16 gate - the contract's sole authentication of the OIDC
+    credential - is wholly below the expressive subset and load-bearing
+    (without it any datum could authorize a spend), so documented
+    fail-open is barred and the artifact fails closed (PAS-19(b); the
+    CU-061 per-branch and CU-027 Join precedents): it additionally
+    requires the 56-zero const nobody to have signed (PAS-21(3)
+    instantiation placeholder, not a source value), which no real key
+    satisfies. Inexpressible legs of that gate: the proof-verification
+    call groth_verify(vk, proof, flattened_public_inputs) (zk_login.ak:75)
+    - no zk/SNARK primitive exists on this surface and no
+    proof-or-vkey type is declarable (the redeemer predicate vocabulary
+    is Sha256/Message only, PAS-13; a capability gap beyond the PAS-15
+    register); the hardcoded SnarkVerificationKey constants nPublic 4,
+    vkAlpha/vkBeta/vkGamma/vkDelta/vkIC (:48-63) - source constants
+    with no literal form and none fabricated (A7); the public-input
+    construction [Single(eph_pk_high), Single(eph_pk_low),
+    Single(zk_login_id), Single(max_epoch)] with the ZKInputType
+    Single/Many variant and list.flat_map flattening (:32, :38-41,
+    :67-72) - no variant-with-payload types (PAS-15(3)), no functions
+    (PAS-15(7)), no list mapping (PAS-15(9)); the expect Some(proof) =
+    list.head(zk_redeemer.proofs) at-least-one-proof demand (:65) -
+    Option/Some partial lookups (PAS-15(8)); the byte-split field
+    elements take/drop(pubkey, 16) and to_int_big_endian (:22-26) - no
+    bytestring slicing or big-endian decode (beyond the PAS-15
+    register; also moot under the key-hash coarsening); the negation
+    !groth_verify and the explicit fail (:75-81) - no negation
+    (PAS-15(11)) and no reject channel (PAS-15(4); a failed require
+    aborts, which is the surface's only fail path); the trace
+    statements (:73, :76) - no I/O (PAS-15(14)); and the zk_verify_or_fail
+    helper itself (:43-84) - no function declarations (PAS-15(7)).
+
+    The max_epoch validity fence self.validity_range ==
+    entirely_before(redeemer.redeemer.max_epoch) (:30) has no
+    expressible subset either: whole-interval equality needs interval
+    construction and comparison, and even the upper-bound half reads
+    the validity UPPER endpoint, for which this surface evidences no
+    method - only the lower-bound spellings StartsAfter /
+    StartsAtOrAfter exist (PAS-10's evidenced vocabulary; the
+    CU-007/CU-008/CU-027/CU-028 upper-fence record), a capability gap
+    beyond the PAS-15 register. The source shape - unbounded lower, upper strictly before
+    max_epoch (aiken/interval entirely_before) - is recorded here; the
+    fence contributes no guard, and the artifact's fail-closed
+    direction is carried by leg 1's nobody stand-in alone. maxEpoch is
+    declared but never dereferenced on this surface, as are zkLoginId
+    and the proof-carrying half of the redeemer (the CU-037
+    script_pointer / CU-027 oracleVkh unused-field pattern); the
+    proofs: List<Proof> field and the generic ZK<...> wrapper
+    (generics barred, PAS-04) are unrendered. The Aiken test block
+    test_example / test_proof_is_valid (:86-126) is host-side harness
+    code, not policy; not translated (A7; the CU-027 precedent). The
+    external ak_381/groth16 dependency and the in-repo siblings
+    types.ak
+    (sha256 e3be04b586967c68e3f67c5e8e7f02f964cff6cecbc0ad6b9686592c66831fa8)
+    and ephemeral_auth.ak
+    (sha256 c12db5dd0d5f59faed8b84f6e741dab2a9fda18a5ef294891e6123109860bca3)
+    were read at the pinned commit for this record; the groth16 package
+    itself lies outside the pinned source path and is not translated.
+    The source's implicit failure paths (expect aborts, the if-fail
+    arm) stay fail-closed here: a failed require aborts silently
+    (PAS-07).
+
+    Net acceptance relation vs the source spend entry: strictly
+    stronger - the artifact rejects every transaction, including all
+    source-valid zkLogin spends (a liveness loss, disclosed); nothing
+    the source rejects is accepted. Posture: PAS-19(b) fail-closed;
+    rung (a) is applied per-leg where expressible (the signer-
+    membership half of the ephemeral-auth leg); rung (c) documented
+    fail-open is barred because the proof gate is load-bearing.
+
+    unit-id: CU-063-zklogin-aiken
+    corpus-row: CC-0063
+    source-repo: eryxcoop/zklogin-aiken
+    source-commit: 315893c64eb782634906992d47191489eb0f01c8
+    source-path: backend/validators/zk_login.ak
+    source-sha256: 78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: w5-cu-063-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-063-zklogin-aiken
+    (pinned pluc, default and -O1).
+*)
+program ZkLoginAiken;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  ZkLoginDatum = record
+    maxEpoch: PosixTime;
+    ephemeralKeyHash: PaymentKeyHash;
+    zkLoginId: PosixTime;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  D: ZkLoginDatum;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  D :=
+    SpendScript.Datum as ZkLoginDatum;
+
+  require(SignedBy(ctx.TxInfo, D.ephemeralKeyHash));
+  require(SignedBy(ctx.TxInfo, nobody));
+  accept
+end.

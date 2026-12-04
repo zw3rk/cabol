@@ -1,0 +1,28 @@
+' Control twin for capability probe ABA-20-crypto-sha3 (lane 99 r32 B7).
+' The attested sha2 shape (redeemer preimage, datum digest) with the
+' sanctioned SHA2_256_EQ predicate: every binding is valid, so this
+' twin MUST COMPILE. If it refuses, the sha3 probe result is
+' inconclusive (a side reason, not the missing predicate).
+CONTRACT ProbeCrypto
+TARGET PlutusV3
+TYPE Claim AS CONSTR 0 (preimage AS ByteString)
+TYPE LockDatum AS RECORD
+  buyer AS PaymentKeyHash
+  image AS ByteString
+END TYPE
+VALIDATOR V SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS LockDatum
+    MATCH Ctx.REDEEMER
+      WHEN AS Claim
+        REQUIRE SHA2_256_EQ(preimage, image)
+        REQUIRE TRANSACTION_SIGNED_BY(buyer)
+        ACCEPT
+      WHEN OTHER
+        REJECT "no"
+    END MATCH
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT

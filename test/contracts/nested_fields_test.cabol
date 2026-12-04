@@ -1,0 +1,48 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. NESTED-FIELD-TEST.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Demonstrates qualified field access via the OF keyword for
+      * disambiguating subordinate names that appear under more than
+      * one parent group.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-RESULT PIC 9(1) VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 NESTED-DATUM.
+          15 PRIMARY.
+             20 AMOUNT      PIC S9(18) USAGE COMP-5.
+             20 RECIPIENT   PIC X(28).
+          15 BACKUP.
+             20 AMOUNT      PIC S9(18) USAGE COMP-5.
+             20 RECIPIENT   PIC X(28).
+          15 LIMITS.
+             20 MIN-VALUE   PIC S9(18) USAGE COMP-5.
+             20 MAX-VALUE   PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    Qualified OF references disambiguate AMOUNT between PRIMARY
+      *    and BACKUP groups. Both routes are tested here.
+           IF AMOUNT OF PRIMARY < MIN-VALUE OF LIMITS
+              REJECT BECAUSE "Primary amount below floor"
+           END-IF.
+           IF AMOUNT OF BACKUP > MAX-VALUE OF LIMITS
+              REJECT BECAUSE "Backup amount above ceiling"
+           END-IF.
+           ACCEPT.
+      *
+       END CONTRACT NESTED-FIELD-TEST.

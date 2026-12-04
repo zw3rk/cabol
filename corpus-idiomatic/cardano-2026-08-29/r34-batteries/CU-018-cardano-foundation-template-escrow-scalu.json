@@ -1,0 +1,18 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.karda",
+ "claim": "RECORDED-GAP",
+ "corpus_row": "CC-0018",
+ "expect_compiles": false,
+ "oracle": {
+  "blob_sha": "36f669c97c4c5874f12a1bd4f38af21a3b7b0ff1",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-018-cardano-foundation-template-escrow-scalu.prefail.karda",
+  "path": "escrow/fullstack/scalus/EscrowValidator.scala",
+  "repo": "cardano-foundation/cardano-templates",
+  "sha256": "0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a"
+ },
+ "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "refusal_re": "KARD-E2905.*unknown function .EscrowPaysSellerFullBalance.",
+ "rows": [],
+ "unit": "CU-018-cardano-foundation-template-escrow-scalu"
+}

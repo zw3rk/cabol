@@ -1,0 +1,192 @@
+/ unit-id: CU-142-plutus-apps-use-case-game-state-machine
+/ corpus-row: CC-0142
+/ source-repo: IntersectMBO/plutus-apps
+/ source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+/ source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
+/ source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-28
+/ lane: w4-cu-0142-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ plutus-apps use-case guessing-game state machine (module docstring
+/ :19-23: a state machine keeps the current secret word, a token keeps
+/ who is allowed to make a guess), spending side. The file's only
+/ authored on-chain subject is the state machine transition
+/ (:191-219), compiled into the spending validator mkValidator
+/ (:229-231) through machine (:223-227) and deployed by typedValidator
+/ (:233-238); the lock and guess endpoints (lock :247-252, guess
+/ :255-263), the state-machine client (:243-244), the recursive
+/ selectList driver contract (:145-146) and covIdx (:265-266) are
+/ off-chain Contract-monad host code, not policy - translated onto
+/ the locked Karda surface in the CU-138/CU-149 sense: the on-chain
+/ validator subset is what is translated.
+
+/ The instance is parameterized by GameParam (:72-77): gameParamPayeePkh
+/ (:73, a full Address - "payment address of the wallet locking some
+/ funds", :74) and gameParamStartTime (:75, a POSIXTime). The module's
+/ own note (:189-190) says the parameter is not used in the validation
+/ - transition discards it (:197, the leading `_`) - it
+/ parameterizes the script address only. machine builds
+/ SM.mkStateMachine Nothing (:225): the machinery's thread-token
+/ parameter is Nothing (StateMachine/OnChain.hs:85-91, whose
+/ threadTokenValueInner :62-63 is empty for Nothing), so the
+/ machinery adds no thread token of its own - the game's "guess"
+/ token is authored inside the transition constraints, under the
+/ forwarding minting policy hash sym (forwardingMintingPolicyHash
+/ :250) with the fixed token name "guess" (:251). The spent datum is
+/ GameState (:156-165): Initialised mph tn hashedSecret / Locked mph
+/ tn hashedSecret / Finished; the redeemer is GameInput (:180-186) =
+/ MintToken | Guess Address ClearString HashedString Value. The lock
+/ endpoint seeds the initial state Initialised sym "guess" secret
+/ (:251) where secret is the escape_sha2_256 digest of the extracted
+/ SecretArgument (:54, :249).
+
+/ Source transitions, transition (:197-219); every other state and
+/ input combination is rejected (:219, `_ -> Nothing`):
+/ MintToken, only from Initialised (:198-205): the machine must mint
+/   exactly 1 of the mph/"guess" token (mustMintCurrency mph tn 1,
+/   :199); the state becomes Locked under the same secret (:202) and
+/   the machine value is unchanged (:203).
+/ Guess recipient theGuess nextSecret takenOut, only from Locked and
+/   only when checkGuess currentSecret theGuess holds (:206-207;
+/   checkGuess :176-177 - the datum digest equals sha2_256 of the
+/   ClearString guess): the transaction must pay the one-unit guess
+/   token (token mph tn - Value.singleton mpsSymbol tn 1, :152-153)
+/   to the recipient (:208) and mint exactly 0 of it (:209 - the
+/   token moves, it is never re-minted); the machine value drops
+/   takenOut (:210); the next state is Finished when the remaining
+/   value's Ada part is zero (Value.isZero over Ada.toValue .
+/   Ada.fromValue, :213-215) and Locked under nextSecret otherwise;
+/   Finished is the machine's final state (isFinal :226-227).
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ABI, and the required-Just
+/ decode of the spent datum - the state machine's Data unwrapping,
+/ its transition-constraint enforcement (the library re-locks the
+/ next state at the script address with mustPayToTheScriptWithInline
+/ Datum and runs checkScriptContext over the transition's
+/ constraints, StateMachine/OnChain.hs:117-145), and the
+/ untyped-wrapper plumbing (Scripts.mkUntypedValidator :238,
+/ V2.mkTypedValidatorParam :234) are boundary machinery the
+/ combinator replaces. The locked policy receives only the checked
+/ TxInfo and the decoded datum; no redeemer reaches it, so the
+/ MintToken/Guess dispatch and the redeemer-carried recipient, guess,
+/ next secret, and taken-out value have no carrier here (KRD-15(4),
+/ KRD-15(6); the CU-135/CU-138/CU-149 same-family precedent). One
+/ body serves both inputs, and a redeemer-blind policy is sound only
+/ if it holds for every redeemer the transaction could carry.
+
+/ Inexpressible legs, recorded not silenced: the two arms contradict
+/ outright - MintToken requires exactly 1 token minted under the
+/ policy (:199) while Guess requires exactly 0 (:209) - so whichever
+/ mint obligation a redeemer-blind policy enforced, it would admit
+/ the other arm's refused spends, and the tx mint view itself is not
+/ a sanctioned locked surface view (KRD-15(6)). The guessing core -
+/ sha2_256 over the redeemer-carried ClearString compared for
+/ equality against the datum digest (:176-177) - is doubly out of
+/ reach: the redeemer never arrives, and the hashing has no
+/ sanctioned locked spelling (the pre-lock route's sha256' is
+/ retired, KRD-15(5); the CU-141/CU-149 sha2_256 siblings). The token
+/ payment to the recipient (:208), the taken-out subtraction (:210),
+/ and the Ada-zero final-state test (:213-215) need output,
+/ value-traversal and whole-Value views this surface does not
+/ sanction (KRD-15(5)), and the recipient and takenOut are
+/ redeemer-carried besides. The Initialised/Locked discrimination is
+/ state+redeemer dispatch (no in-policy dispatch, KRD-15(4)). The
+/ source states no signer or validity condition anywhere - the
+/ transition touches neither the signatories nor the validity range
+/ (:197-219, verified by search) - so there is not even a spellable
+/ signer guard to hold redeemer-blind (the CU-149 finding). Posture
+/ (KRD-17(b)): fail closed - an unconditional accept would let any
+/ transaction spend the machine's UTxO and mint arbitrary tokens
+/ under the forwarding policy without a guess, a class the source
+/ refuses under every input but a correct preimage.
+
+/ Net acceptance relation against the source: strictly stronger -
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts and nothing it rejects.
+
+/ Minting side (dual-purpose disclosure): the file also ships
+/ mintingPolicy (:240-241) = Scripts.forwardingMintingPolicy of the
+/ same typed validator - a forwarder whose on-chain body is library
+/ machinery built from the validator's hash
+/ (Ledger/Typed/Scripts.hs:27-29), carrying no authored conjunct in
+/ this file; every authored policy leg above is checked at spending,
+/ so the file's actual script purpose stays spending and no purpose
+/ is swapped here (the CU-084 disposition). The locked surface
+/ sanctions no minting combinator (KRD-15(2)), and the forwarder has
+/ no authored conjunct to record, so no entry is stated for it (the
+/ CU-201/CU-084 no-export posture); its effect is covered by the
+/ spending-side record, because the minting endpoint validates
+/ through the very validator translated above.
+
+/ Datum module: GameStateV1 (the locked module form, resolved from
+/ the installed module set like the fixture's VestingDatumV1; named
+/ for the source's own datum type) declares GameState as constrType
+/ tag 0 with the single field secretHash, mirroring the machine's
+/ seed state Initialised sym "guess" secret (:251) whose HashedString
+/ payload is the digest byte string (a newtype over BuiltinByteString,
+/ :82-83). The module owns the source's three-way Initialised/Locked/
+/ Finished tag distinction (declaration order, :156-165), whose
+/ constructors carry different payloads (mph, tn, secret) and have no
+/ single-tag constrType spelling, and the policy reads no datum field
+/ (the CU-149/CU-141 precedent). No byte-string field spelling is
+/ attested on the locked contract - only PubKeyHash and POSIXTime are
+/ (the CU-023 convention) - so the module record owns the byte-string
+/ spelling and the gap is recorded. A spend here additionally
+/ requires the declared constructor-wrapped record where the source's
+/ datum was a three-constructor sum - a recorded deviation forced by
+/ the module boundary, not the body's.
+
+/ Validator parameters: the locked combinator takes none (KRD-19(3)).
+/ GameParam has no locked construct - a full Address (:73) and a
+/ POSIXTime (:75) - and the source's own note (:189-190) makes it
+/ script-address parameterization only, unused in validation; it
+/ stays at the boundary, not relocated into the datum (which would
+/ add fields the source's GameState does not carry - the CU-149
+/ disposition) and not left an unresolved symbol (the CU-141
+/ unused-argument precedent). No identity or time literal is
+/ fabricated (KRD-12).
+
+/ The source module also ships the client machinery - the lock
+/ endpoint's SecretArgument extraction and escape_sha2_256 sealing
+/ (:54, :249), the guess endpoint's ClearString construction and
+/ new-secret sealing (:258-259), the token helper (:152-153), the
+/ state-machine client (:243-244), the recursive selectList driver
+/ contract (:145-146) and covIdx (:265-266). The locked surface
+/ expresses on-chain validators only, so that machinery has no
+/ representation here; the on-chain validator subset is translated
+/ faithfully.
+
+imports:`PlutusV3`GameStateV1;
+
+/ Pure business logic receives checked TxInfo and GameState values.
+/ Every source obligation is stated in the mapping comments above;
+/ none is enforceable soundly on this surface, so the body admits
+/ nothing.
+gameLogic:{[tx;datum]
+  / MintToken from Initialised - mint exactly one "guess" token under
+  / the forwarding policy hash, relock the same secret as Locked.
+  / Guess from Locked - sha2_256 of the clear guess equals the datum
+  / digest, the one-unit token pays to the recipient with zero
+  / re-minted, the machine value drops the taken amount, and the
+  / state finishes when the remaining Ada is zero or relocks under
+  / the new secret. Redeemer dispatch, redeemer-carried guess,
+  / recipient, secret and value, the mint and output views, hashing,
+  / and value arithmetic are all outside the sanctioned surface -
+  / fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  GameStateV1.GameState;
+  gameLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

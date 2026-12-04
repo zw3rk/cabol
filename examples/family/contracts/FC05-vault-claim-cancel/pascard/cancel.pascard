@@ -1,0 +1,23 @@
+# FC05 cancel stem (stage-3 residual): cust is the family's frozen cust
+# credential (test/family/test_portfolio.ml frozen_cust), declared per
+# FAM-2 (user decision 2026-11-03) — corpus artifacts name every signer
+# via a declared const (PAS-08).
+program VaultS3Cancel;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+const
+  cust: PaymentKeyHash =
+    PaymentKeyHash('08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4');
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(SignedBy(ctx.TxInfo, cust));
+  accept
+end.

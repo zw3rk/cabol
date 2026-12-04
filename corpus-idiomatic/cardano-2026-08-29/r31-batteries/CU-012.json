@@ -1,0 +1,16 @@
+{
+ "unit": "CU-012-cardano-foundation-template-crowdfund-sc",
+ "corpus_row": "CC-0012",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.karda",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "crowdfund/fullstack/scalus/Crowdfunding.scala",
+  "note": "spend Withdraw settlement path; converted form refuses instead of shipping the guard-free Withdraw settlement path"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function `RecipientPayoutCoversWithdrawTotal`",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open Withdraw settlement path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+}

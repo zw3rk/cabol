@@ -1,0 +1,45 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SCALUS-VESTING.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2025-01-21".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * CABOL implementation of Scalus VestingValidator
+      * Time-locked funds with beneficiary
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 VESTING-REDEEMER.
+          10 FILLER           PIC X(1).
+      *
+      * SCRIPT CONTEXT — VALIDATE primitives consult txInfo via
+      * the V3 preamble.
+       05 SCRIPT-INFO.
+
+      *
+      * DATUM: Vesting configuration
+       10 VESTING-DATUM.
+          15 BENEFICIARY      PIC X(28).
+          15 DEADLINE         PIC S9(18) COMP-5.
+      *
+      * REDEEMER: Not used
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+      *
+      * Check beneficiary signature
+           VALIDATE SIGNATURE OF BENEFICIARY.
+      *
+      * Check deadline has passed via canonical primitive.
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      *
+           ACCEPT.
+
+       END CONTRACT SCALUS-VESTING.

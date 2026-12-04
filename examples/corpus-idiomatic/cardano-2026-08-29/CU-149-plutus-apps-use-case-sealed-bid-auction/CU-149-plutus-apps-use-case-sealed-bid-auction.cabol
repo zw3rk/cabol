@@ -1,0 +1,517 @@
+      * unit-id: CU-149-plutus-apps-use-case-sealed-bid-auction
+      * corpus-row: CC-0149
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/SealedBidAuction.hs
+      * source-sha256: db7c36638b779eafee5f79f582670ba1c2dbb327fa9c973344f2efa055b71319
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-24
+      * lane: w2-cu-149-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-149-SEALED-BID-AUCTION.
+       AUTHOR. "W2-CU-149-CABOL".
+       DATE-WRITTEN. "2026-09-24".
+      *
+      * CABOL implementation of the plutus-apps use-case sealed-bid
+      * auction (SealedBidAuction.hs): a two-phase auction run as a
+      * Plutus state machine (StateMachine AuctionState AuctionInput;
+      * transition 170-240, machine 242-248, mkValidator 250-252).
+      * Bids are committed as hashes in phase one and revealed in
+      * phase two; the highest revealed bid wins the asset.
+      *
+      * The compiled validator is parameterized per instance by
+      * AuctionParams (apOwner Address, apAsset Value, apEndTime and
+      * apPayoutTime POSIX time) baked in by mkTypedValidatorParam
+      * (256-259). The spending datum is the machine state and the
+      * redeemer the machine input:
+      *
+      * Spending datum (Just payload = AuctionState, 116-124,
+      * unstableMakeIsData declaration order):
+      *   Constr 0 ONGOING         [list of SealedBid]
+      *   Constr 1 AWAITING-PAYOUT [RevealedBid, list of SealedBid]
+      *   Constr 2 FINISHED        []
+      *   SealedBid   = Constr 0 [digest BuiltinByteString,
+      *                            bidder Address]        (93-101)
+      *   RevealedBid = Constr 0 [bid Integer,
+      *                            bidder Address]        (106-114)
+      * Redeemer (AuctionInput, 130-138, same declaration order):
+      *   Constr 0 PLACE-BID  [SealedBid]
+      *   Constr 1 REVEAL-BID [RevealedBid]
+      *   Constr 2 PAYOUT     []
+      * Addresses are full Plutus Address datums (nested constructor
+      * records), so every bidder field binds opaque (no
+      * address-typed field exists, CBL-25).
+      *
+      * No thread token: the machine is created by
+      * SM.mkStateMachine Nothing ... (245), so the state-machine
+      * S2 token gate is vacuous for this source (OnChain.hs 121
+      * with checkThreadToken Nothing = True, ThreadToken.hs) and
+      * the hidden-token adjustment (OnChain.hs 125) is empty - the
+      * state value is the spent output's full value. This artifact
+      * adds no token authentication the source does not have.
+      *
+      * On-chain basis (pinned repo, this commit): mkValidator
+      * (plutus-contract StateMachine/OnChain.hs 114-141) - S1 is
+      * vacuous (mkStateMachine default check, 94); a final state
+      * (Finished, 247-248) must compute a zero value with the
+      * transition's constraints checked on-chain (S3/S4, 129-131);
+      * otherwise the continuation constraint - an output at the
+      * script whose inline datum equals the new state and whose
+      * value covers the new state value (S5, 132-139,
+      * mustPayToTheScriptWithInlineDatum 137) - plus the
+      * transition's own constraints must hold; a (state, input)
+      * pair the transition function leaves undefined rejects (S6,
+      * source 240 with OnChain.hs 140). checkScriptContext
+      * (plutus-tx-constraints OnChain/V2.hs) checks
+      * MustValidateInTimeRange as interval containment (L3, 82-84)
+      * and MustPayToAddress as valuePaidTo >= required (La,
+      * 109-125).
+      *
+      * Initial state (126-128, 287): Ongoing with no sealed bids
+      * and value apAsset - the asset alone is locked until the
+      * first reveal. The source performs no signature checks
+      * anywhere: bid authentication is the seal hash alone and the
+      * payout transitions are permissionless but payment-
+      * constrained, so this artifact rightly contains no VALIDATE
+      * SIGNATURE leg.
+      *
+      * Deployment placeholders (CBL-30(3), CU-084/CU-135/CU-138
+      * convention; VALUE SPACES/VALUE 0 defer initialisation
+      * because the compiler rejects a narrower VALUE literal):
+      *   WS-OWN-HASH - this validator's own hash, the probe scope
+      *     for the state-thread value checks (no self-hash
+      *     binding exists).
+      *   WS-OWNER-PKH - apOwner narrowed to its payment-key hash
+      *     (CU-017 Address-as-pkh reading; disclosed).
+      *   WS-ASSET-POL/WS-ASSET-NAME/WS-ASSET-QTY - apAsset
+      *     narrowed to a single (policy, name) asset of the
+      *     deployed quantity; the source type is an arbitrary
+      *     Value (disclosed narrowing; CU-135/CU-138).
+      *   WS-BID-END - apEndTime as a numeric constant.
+      *   WS-PAYOUT-TIME - apPayoutTime as a numeric constant.
+      *     Flagged: no SPACES trick exists for numerics, so as
+      *     shipped the exclusive-top fences reject all finite
+      *     validity ends, the inclusive-bottom fences admit all
+      *     finite starts, and the payment probes read zero - the
+      *     no-bid payout arm as shipped admits any transaction;
+      *     with the deployment constants substituted all fences
+      *     and payment legs are exact. Every other arm ends at
+      *     its keyed reject regardless of the placeholders.
+      *
+      * Time-helper mapping (CBL-27, pinned by the helper at the
+      * pinned checkout: plutus-tx-constraints ValidityInterval.hs
+      * is half-open - closed bottom, open top (53); interval s s'
+      * renders bottom Closed / top Open (66-70, 98-110); from s is
+      * bottom only (75-76); lessThan s is top only (78-82)).
+      * Fences, decision-exact under both bound moods:
+      *   PlaceBid (180): lessThan (apEndTime - 1) - accept iff the
+      *     normalized validity upper bound (closed u, open u - 1
+      *     ms; CALL "tx-valid-to", CU-089/CU-138 idiom) is below
+      *     apEndTime - 1; reject guard IS NOT LESS THAN the
+      *     WS-BID-FENCE computation. The probe errors on a PosInf
+      *     bound where the containment also fails.
+      *   First reveal (192): interval apEndTime apPayoutTime -
+      *     inclusive bottom spelled IS AT OR AFTER WS-BID-END
+      *     (CBL-18/CBL-27); exclusive top: accept iff the
+      *     normalized upper bound is below WS-PAYOUT-TIME.
+      *   No-bid payout (203) / winning payout (229): from
+      *     apPayoutTime - inclusive bottom, IS AT OR AFTER
+      *     WS-PAYOUT-TIME.
+      *   Outbid reveal (217): lessThan (1 + apPayoutTime) - accept
+      *     iff the normalized upper bound is at or before
+      *     WS-PAYOUT-TIME; reject guard IS GREATER THAN (CU-135
+      *     idiom).
+      *
+      * Probe scope note: the value probes sum all UTxOs at the
+      * script address while the source reads the spent validation
+      * input only (findOwnInput, OnChain.hs 118) - a recorded
+      * strengthening where more than one state UTxO exists at the
+      * address (CU-040/CU-135 note).
+      *
+      * Keyed fail-closed legs (CBL-28(b)), each after the full
+      * expressible prefix:
+      *   PLACE-BID / both reveal arms - the continuation inline
+      *     datum must equal the new machine state (OnChain.hs
+      *     137): the new payloads nest lists and constructor
+      *     records (Ongoing (bid:bids); AwaitingPayout bid
+      *     (filtered)) and no probe builds a Data value or reads
+      *     a nested datum (CU-135 gap).
+      *   PLACE-BID - the bidder-once guard (179): membership of a
+      *     runtime Address among the sealed list's bidder
+      *     addresses; the list payload binds opaque (CBL-25).
+      *   Both reveal arms - the seal check (191, 216): the
+      *     committed digest is sha2_256 (packInteger n) (145-154,
+      *     161-162); no builtin packs an arbitrary-precision
+      *     integer into its sign-byte little-endian bytes (CBL-25;
+      *     the sha256 builtin hashes byte strings, FC06), and the
+      *     digest membership scan over the bound opaque list is
+      *     unexpressible with it. hashSecretInteger /
+      *     escape_sha2_256 (156-158) is off-chain Secret plumbing
+      *     only.
+      *   OUTBID-REVEAL - the refund of the outbid bidder (219)
+      *     pays a runtime Address no probe accepts (opaque bind;
+      *     CU-135 gap).
+      *   WINNING-PAYOUT - the asset delivery to the winning
+      *     bidder (231): same runtime-Address gap. The owner's
+      *     lovelace payout (230) IS expressed.
+      *
+      * Net acceptance relation (CBL-28): with the deployment
+      * constants substituted, the no-bid payout arm is
+      * decision-exact leg for leg (fence + seller asset payment)
+      * modulo the disclosed narrowings and accepts; the other four
+      * arms run their full expressible prefix decision-exactly and
+      * then reject keyed to the gaps above, so the artifact is
+      * strictly stronger than the source on every bid placement,
+      * reveal, and winning payout, and neither weaker nor stronger
+      * on the no-bid payout. As shipped (placeholder values) the
+      * no-bid payout arm admits any transaction while every other
+      * invocation rejects at its keyed leg. The source's own note
+      * on brute-forceable integer bids (53-64) concerns the
+      * off-chain seal and is context, not policy.
+      *
+      * Surface compositions flagged for review: EVALUATE MATCHING
+      * on a WORKING-STORAGE bind target at paragraph level
+      * (WS-INPUT-PAYLOAD), with the AwaitingPayout path nesting
+      * state, payload, and input dispatch three deep (CU-006
+      * nesting precedent); one bind name reused across arms for
+      * differently shaped payloads (WS-STATE-PAYLOAD holds the
+      * Ongoing list and the AwaitingPayout RevealedBid;
+      * WS-INPUT-PAYLOAD holds SealedBid and RevealedBid; CU-135
+      * precedent); WORKING-STORAGE-level USAGE INTEGER bind
+      * targets for the arbitrary-precision bid amounts mixed with
+      * COMP-5 probe receivers in COMPUTE/IF (CU-135 flagged
+      * composition); opaque binds for the sealed list and all
+      * Address/digest fields (CBL-25).
+      *
+      * Off-chain scope note: startAuction/bid/reveal/payout and
+      * the seller/bidder contract loops (283-310), the
+      * SecretArgument bid-hiding mechanism (66, 290-293), and the
+      * emulator disclaimer (53-64) are wallet-driver or
+      * documentation code with no on-chain expression and are not
+      * part of this translation.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Deployment placeholders (CBL-30(3)); see banner.
+       01 WS-INSTANCE.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+          05 WS-OWNER-PKH       PIC X(28) VALUE SPACES.
+          05 WS-ASSET-POL       PIC X(28) VALUE SPACES.
+          05 WS-ASSET-NAME      PIC X(32) VALUE SPACES.
+          05 WS-ASSET-QTY       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BID-END         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAYOUT-TIME     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040 flash-loan-pool idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Probe receivers and fence scratch (CBL-21).
+       01 WS-PROBES.
+          05 WS-VALID-TO        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ASSET-OUT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BID-FENCE       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Per-arm bind targets (FC05 pattern). The bid amounts
+      *    keep the datum's arbitrary-precision USAGE INTEGER type
+      *    (CU-005/CU-006/CU-135 precedent, flagged at WS level);
+      *    Address and digest fields bind opaque.
+       01 WS-BIND-STATE.
+          05 WS-STATE-PAYLOAD   USAGE DATA.
+          05 WS-HIGHEST-BID     USAGE INTEGER.
+          05 WS-HIGHEST-BIDDER  USAGE DATA.
+       01 WS-BIND-INPUT.
+          05 WS-INPUT-PAYLOAD   USAGE DATA.
+          05 WS-SEALED-BID      USAGE DATA.
+          05 WS-SEALED-BIDDER   USAGE DATA.
+          05 WS-REVEALED-BID    USAGE INTEGER.
+          05 WS-REVEALED-BIDDER USAGE DATA.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 FILLER         USAGE DATA. *> signatories (unused)
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * AuctionInput = Constr 0 PlaceBid [SealedBid] | Constr 1
+      * RevealBid [RevealedBid] | Constr 2 Payout []
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just AuctionState; the payload is
+      * itself a three-way sum (Ongoing | AwaitingPayout |
+      * Finished), so no TAG is stated here and EVALUATE MATCHING
+      * dispatches the arm (CU-017/CU-135 spelling).
+             03 AUCTION-STATE  USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-AUCTION.
+      *
+      *    The machine state is required (the typed validator
+      *    decodes the spending datum before policy). The (state,
+      *    input) pair then selects the transition; any pair the
+      *    source's transition function leaves undefined rejects
+      *    (OnChain.hs S6).
+      *
+           IF AUCTION-STATE IS NOT OMITTED
+               EVALUATE MATCHING AUCTION-STATE
+                  WHEN CONSTR 0 (WS-STATE-PAYLOAD)
+      *    Ongoing: bids may be placed, the first bid revealed,
+      *    or the unsold asset returned to the seller.
+                     EVALUATE MATCHING REDEEMER
+                        WHEN CONSTR 0 (WS-INPUT-PAYLOAD)
+                           PERFORM VALIDATE-PLACE-BID
+                        WHEN CONSTR 1 (WS-INPUT-PAYLOAD)
+                           PERFORM VALIDATE-FIRST-REVEAL
+                        WHEN CONSTR 2 ()
+                           PERFORM VALIDATE-NO-BID-PAYOUT
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "AUCTION ACTION NOT RECOGNISED"
+                     END-EVALUATE
+                  WHEN CONSTR 1 (WS-STATE-PAYLOAD)
+      *    AwaitingPayout: the standing highest bid is decoded,
+      *    then further reveals or the settlement.
+                     EVALUATE MATCHING WS-STATE-PAYLOAD
+                        WHEN CONSTR 0 (WS-HIGHEST-BID,
+                                WS-HIGHEST-BIDDER)
+                           EVALUATE MATCHING REDEEMER
+                              WHEN CONSTR 0 (WS-INPUT-PAYLOAD)
+                                 REJECT BECAUSE
+                                     "NO BIDS AFTER REVEAL BEGINS"
+                              WHEN CONSTR 1 (WS-INPUT-PAYLOAD)
+                                 PERFORM VALIDATE-OUTBID-REVEAL
+                              WHEN CONSTR 2 ()
+                                 PERFORM VALIDATE-WINNING-PAYOUT
+                              WHEN OTHER
+                                 REJECT BECAUSE
+                                     "ACTION INVALID FROM AWAITING"
+                           END-EVALUATE
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "HIGHEST-BID SHAPE NOT RECOGNISED"
+                     END-EVALUATE
+                  WHEN CONSTR 2 ()
+      *    Finished: no input is valid from the settled state
+      *    (source transition: any other combination is Nothing).
+                     REJECT BECAUSE
+                         "AUCTION STATE IS ALREADY FINISHED"
+                  WHEN OTHER
+                     REJECT BECAUSE "AUCTION STATE NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-PLACE-BID.
+      *
+      *    (Ongoing bids, PlaceBid bid), source 178-187. The
+      *    expressible prefix, each leg decision-exact:
+      *    1. L3 time fence: the validity range must end strictly
+      *       before apEndTime - 1 (lessThan; see banner mapping).
+      *    2. S5 continuation value: the state value continues
+      *       unchanged (a PlaceBid locks no funds) and the
+      *       auctioned asset stays locked.
+      *    The arm then fails closed keyed to the inexpressible
+      *    legs (banner): the bidder-once guard and the
+      *    continuation datum (list prepending).
+      *
+           EVALUATE MATCHING WS-INPUT-PAYLOAD
+              WHEN CONSTR 0 (WS-SEALED-BID, WS-SEALED-BIDDER)
+                 CALL "tx-valid-to" RETURNING WS-VALID-TO
+                 COMPUTE WS-BID-FENCE = WS-BID-END - 1
+                 IF WS-VALID-TO IS NOT LESS THAN WS-BID-FENCE
+                     REJECT BECAUSE "BID RECEIVED AFTER BID END"
+                 END-IF
+                 CALL "sum-input-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                       RETURNING WS-IN-LOVELACE
+                 CALL "sum-output-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                       RETURNING WS-OUT-LOVELACE
+                 IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
+                     REJECT BECAUSE
+                         "STATE VALUE MUST CONTINUE UNCHANGED"
+                 END-IF
+                 CALL "sum-output-value-at-script"
+                    USING WS-OWN-HASH WS-ASSET-POL WS-ASSET-NAME
+                       RETURNING WS-ASSET-OUT
+                 IF WS-ASSET-OUT IS LESS THAN WS-ASSET-QTY
+                     REJECT BECAUSE "AUCTIONED ASSET MUST STAY LOCKED"
+                 END-IF
+                 REJECT BECAUSE
+                     "PLACE-BID CONTINUATION NOT EXPRESSIBLE"
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "SEALED-BID SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-FIRST-REVEAL.
+      *
+      *    (Ongoing bids, RevealBid bid), source 189-199. The
+      *    expressible prefix:
+      *    1. L3 fences: the validity range must lie inside
+      *       [apEndTime, apPayoutTime) - inclusive bottom,
+      *       exclusive top (see banner mapping).
+      *    2. S5 continuation value: the state must lock the
+      *       revealed bid on top of the prior state value, and
+      *       the asset stays locked.
+      *    The arm then fails closed keyed to the seal check and
+      *    the continuation datum (banner).
+      *
+           EVALUATE MATCHING WS-INPUT-PAYLOAD
+              WHEN CONSTR 0 (WS-REVEALED-BID, WS-REVEALED-BIDDER)
+                 VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                     IS AT OR AFTER WS-BID-END
+                 CALL "tx-valid-to" RETURNING WS-VALID-TO
+                 IF WS-VALID-TO IS NOT LESS THAN WS-PAYOUT-TIME
+                     REJECT BECAUSE "REVEAL AFTER PAYOUT WINDOW"
+                 END-IF
+                 CALL "sum-input-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                       RETURNING WS-IN-LOVELACE
+                 CALL "sum-output-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                       RETURNING WS-OUT-LOVELACE
+                 COMPUTE WS-EXPECT =
+                    WS-IN-LOVELACE + WS-REVEALED-BID
+                 IF WS-OUT-LOVELACE IS LESS THAN WS-EXPECT
+                     REJECT BECAUSE
+                         "CONTINUATION MUST LOCK THE REVEALED BID"
+                 END-IF
+                 CALL "sum-output-value-at-script"
+                    USING WS-OWN-HASH WS-ASSET-POL WS-ASSET-NAME
+                       RETURNING WS-ASSET-OUT
+                 IF WS-ASSET-OUT IS LESS THAN WS-ASSET-QTY
+                     REJECT BECAUSE "AUCTIONED ASSET MUST STAY LOCKED"
+                 END-IF
+                 REJECT BECAUSE
+                     "SEAL VERIFICATION NOT EXPRESSIBLE"
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "REVEALED-BID SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-NO-BID-PAYOUT.
+      *
+      *    (Ongoing _, Payout), source 201-210. Decision-exact:
+      *    1. L3 time fence: validity must start at or after the
+      *       payout time (Interval.from, inclusive).
+      *    2. La seller payment: the owner receives the auctioned
+      *       asset (valuePaidTo >= apAsset; single-asset
+      *       narrowing). This arm's expressible legs are
+      *       complete, so it accepts.
+      *
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER WS-PAYOUT-TIME
+           CALL "value-paid-to-pubkey"
+              USING WS-OWNER-PKH WS-ASSET-POL WS-ASSET-NAME
+                 RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-ASSET-QTY
+               REJECT BECAUSE "SELLER MUST RECEIVE THE ASSET"
+           END-IF.
+      *
+       VALIDATE-OUTBID-REVEAL.
+      *
+      *    (AwaitingPayout highest sealed, RevealBid bid), source
+      *    214-225. The expressible prefix:
+      *    1. The revealed bid must strictly exceed the standing
+      *       highest bid (215).
+      *    2. L3 time fence: the validity range must end at or
+      *       before the payout time (lessThan (1 + apPayoutTime);
+      *       see banner mapping).
+      *    3. S5 continuation value: the lovelace rebalances from
+      *       the standing bid to the new one (223) and the asset
+      *       stays locked.
+      *    The arm then fails closed keyed to the outbid refund
+      *    (runtime Address), the seal check, and the continuation
+      *    datum (banner).
+      *
+           EVALUATE MATCHING WS-INPUT-PAYLOAD
+              WHEN CONSTR 0 (WS-REVEALED-BID, WS-REVEALED-BIDDER)
+                 IF WS-REVEALED-BID IS NOT GREATER THAN
+                     WS-HIGHEST-BID
+                     REJECT BECAUSE
+                         "NEW BID DOES NOT EXCEED HIGHEST BID"
+                 END-IF
+                 CALL "tx-valid-to" RETURNING WS-VALID-TO
+                 IF WS-VALID-TO IS GREATER THAN WS-PAYOUT-TIME
+                     REJECT BECAUSE "OUTBID REVEAL PAST PAYOUT TIME"
+                 END-IF
+                 CALL "sum-input-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                       RETURNING WS-IN-LOVELACE
+                 CALL "sum-output-value-at-script"
+                    USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                       RETURNING WS-OUT-LOVELACE
+                 COMPUTE WS-EXPECT = WS-IN-LOVELACE
+                    - WS-HIGHEST-BID + WS-REVEALED-BID
+                 IF WS-OUT-LOVELACE IS LESS THAN WS-EXPECT
+                     REJECT BECAUSE
+                         "CONTINUATION MUST LOCK THE NEW BID"
+                 END-IF
+                 CALL "sum-output-value-at-script"
+                    USING WS-OWN-HASH WS-ASSET-POL WS-ASSET-NAME
+                       RETURNING WS-ASSET-OUT
+                 IF WS-ASSET-OUT IS LESS THAN WS-ASSET-QTY
+                     REJECT BECAUSE "AUCTIONED ASSET MUST STAY LOCKED"
+                 END-IF
+                 REJECT BECAUSE
+                     "OUTBID REFUND NOT EXPRESSIBLE"
+              WHEN OTHER
+                 REJECT BECAUSE
+                     "REVEAL PAYLOAD SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-WINNING-PAYOUT.
+      *
+      *    (AwaitingPayout highest _, Payout), source 228-237. The
+      *    expressible prefix:
+      *    1. L3 time fence: validity must start at or after the
+      *       payout time (Interval.from, inclusive).
+      *    2. La owner payment: the seller receives the winning
+      *       bid's lovelace (230; valuePaidTo >= highest).
+      *    The arm then fails closed keyed to the asset delivery
+      *    to the winning bidder (231; runtime Address; banner).
+      *
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER WS-PAYOUT-TIME
+           CALL "value-paid-to-pubkey"
+              USING WS-OWNER-PKH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-HIGHEST-BID
+               REJECT BECAUSE "SELLER PAYOUT BELOW HIGHEST BID"
+           END-IF
+           REJECT BECAUSE
+               "ASSET DELIVERY TO WINNER NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-149-SEALED-BID-AUCTION.

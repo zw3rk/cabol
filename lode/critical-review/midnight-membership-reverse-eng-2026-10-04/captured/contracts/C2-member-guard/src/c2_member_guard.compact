@@ -1,0 +1,13 @@
+pragma language_version 0.23;
+
+import CompactStandardLibrary;
+
+export ledger m: Map<Bytes<32>, Uint<64>>;
+
+constructor() {
+}
+
+export circuit guarded_insert(k: Bytes<32>, v: Uint<64>): [] {
+  assert(!m.member(disclose(k)), "key exists");
+  m.insert(disclose(k), disclose(v));
+}

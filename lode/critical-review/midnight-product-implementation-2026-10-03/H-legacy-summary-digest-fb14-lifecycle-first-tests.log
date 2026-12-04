@@ -1,0 +1,7 @@
+{"sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3", "fiveMinuteLoad": 30.98876953125, "argv": ["/bin/bash", "-p", "scripts/test/midnight_ocaml_env.sh", "timeout", "--kill-after=10s", "60", "python3", "-B", "test/midnight_product/phase_cli/test_legacy_phase_cli.py", "unused-public-compiler", "unused-public-fixture", "LegacyPhaseCliLifecycle"], "startedUtc": "2026-10-04T03:53:53.313728+00:00"}
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.030s
+
+OK
+{"phase": "terminal", "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3", "exitCode": 0, "controllerFailure": false, "ownedPid": 19350, "ownedPgid": 19350, "ownedGroupAbsent": true, "elapsedSeconds": 0.182}

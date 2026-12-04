@@ -1,0 +1,16 @@
+{
+ "unit": "CU-114-steak-protocol",
+ "corpus_row": "CC-0114",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-114-steak-protocol/CU-114-steak-protocol.pascard",
+ "oracle": {
+  "repo": "STEAKProtocol/STEAKProtocol",
+  "commit": "aee5976e2fd2301854dfeac1c910e897de3df17d",
+  "path": "steak_protocol/onchain/stakechain/stakechain_v1.py",
+  "note": "spend UpgradeProtocol(owner-signed only, :538-541) + Register/Deregister/Update/Mine stake legs (:546-730); UpgradeProtocol is the only spending arm without linear state thread"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'UpgradeApprovalPinnedByLinearStateThread'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (UpgradeProtocol accepts forged flattened datums naming attacker key; source pins datum via state thread); located refusal, no artifact ships"
+}

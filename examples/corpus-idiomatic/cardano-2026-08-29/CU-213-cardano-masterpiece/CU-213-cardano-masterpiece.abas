@@ -1,0 +1,180 @@
+' RECORDED GAP (lane 99 r24): commit/edit/hatch need own-input, marker/value and output-datum legs (masterpiece.pebble:176-249,264-336,345-391); the surface refuses the projection below.
+' unit-id: CU-213-cardano-masterpiece
+' corpus-row: CC-0213
+' source-repo: HarmonicLabs/the-cardano-masterpiece
+' source-commit: 9b10fa17dd0fbb3cd3e71fe7fcdf7b1351a4fcab
+' source-path: src/masterpiece.pebble
+' source-sha256: c752827bbcfd6fddb1b64904477e9c8a931a52e0301323aa482353f9c7e6f81c
+' license: unknown
+' purpose: minting/spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-27
+' lane: w3-cu-0213-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' Cardano Masterpiece (HarmonicLabs/the-cardano-masterpiece,
+' src/masterpiece.pebble, contract Masterpiece, lines 91-393): a
+' collaborative pixel-canvas NFT. One contract mints and maintains a
+' canvas held as 84 leaf UTxOs of pixel chunks plus a CIP-68 root.
+' The pinned constants (lines 43-46) fix the geometry: N_LEAFS=84,
+' LINE_LENGTH=1008, ROWS_PER_LEAF=12, CHUNK_SIZE=12096 bytes -- a
+' 1008x1008 top-down 8-bit BMP whose rows are split into 84
+' 12-row chunks. The file's prose header (lines 1-38) still
+' describes an older 128-leaf 8192-byte 1024x1024 layout; the
+' constants govern every check. Helper imports (lines 40-41:
+' cidV1Raw, cidToIpfsUri, wholeImageCid, Coordinates, rectName)
+' sit in lib/ipfs.pebble and lib/rect.pebble, outside the pinned
+' path. Three contract parameters (lines 93-95):
+' stewardshipContractHash (the Stewardship NFT policy),
+' genesisUtxo (the one-shot genesis input), bmpHeader (the
+' constant ~1078-byte BMP header + palette). RootState (lines
+' 62-65) carries the 84 leaf CIDs and the 36-byte whole-image
+' dag-pb CID.
+'
+' Tokens under the contract's own policy (lines 48-52): 84
+' empty-named leaf markers, one (100)masterpiece CIP-68 reference
+' NFT, one (222)masterpiece CIP-68 user token. CIP-68 metadata is
+' pinned to exactly three keys (lines 55-59): name = "The Cardano
+' Masterpiece", image = the IPFS URI of the recomputed whole-image
+' CID, mediaType = "image/bmp".
+'
+' Four entries:
+' - mint init (lines 103-161), one-shot genesis: consumes exactly
+'   the param genesisUtxo (line 108); mints exactly 84 leaf
+'   markers + 1 + 1 root tokens and nothing else (lines 113-117);
+'   requires a Nursery output holding all 84 markers at the script
+'   address with nextIdx = 0 (lines 125-130) and the root output
+'   holding the (100) NFT (lines 135-137) whose inline datum
+'   decodes as RootNft (lines 139-140); genesis honesty requires
+'   every entry of leafsCids to equal the all-white chunk CID
+'   (chunk = two 6048-byte halves of 0xFF, lines 69-72, 146-149),
+'   the whole-image CID over [header, chunks...] to match rawCid
+'   (lines 76-89, 151-152), version = 1, and the three metadata
+'   keys pinned (lines 154-158). The (222) token may go anywhere
+'   (line 160).
+' - spend commit(commitRefIdxs) on state RootNft (lines 176-249):
+'   own input carries the (100) NFT (line 186); exactly one
+'   continuing root output (lines 189-197); walking positions
+'   0..83 against a cursor over commitRefIdxs, strictly ascending,
+'   no duplicates or reorders (lines 204-235): each committed leaf
+'   must be a REFERENCE input at the script address carrying its
+'   marker (lines 216-218) and decoding as LeafNode (lines
+'   219-221); the new CID list must keep the old CID everywhere
+'   except committed positions, which take the leaves' current
+'   CIDs (line 230), and every committed leaf must have matched
+'   (line 235); then the whole-image CID is recomputed and rawCid
+'   must match (lines 237-238), version stays 1, name and
+'   mediaType stay unchanged, and image tracks the new CID (lines
+'   244-248).
+' - spend edit(stewardRects) on state LeafNode (lines 264-336):
+'   own input carries its marker (line 274); exactly one
+'   continuing leaf output with unchanged idx, chunk length
+'   12096, and rawCid = cidV1Raw(chunk) (lines 278-289);
+'   stewardship: every named rect is formatted into its asset
+'   name "masterpiece-x0-y0-x1-y1" (lines 258-263, 300), some
+'   reference input must carry that NFT under
+'   stewardshipContractHash (lines 301-303), and its holder's
+'   pub-key hash must be a required signer -- script-held
+'   stewardship cannot edit (lines 304-305); pixel integrity:
+'   per row, bytes outside the covered half-open rects
+'   [x0,x1)x[y0,y1) must be byte-identical between old and new
+'   chunk (lines 314-335).
+' - spend hatch() on state Nursery (lines 345-391): the nursery
+'   holds exactly the undistributed markers, 84 - nextIdx (lines
+'   355-356); the first marker-bearing output hatches leaf
+'   nextIdx with the all-white chunk and its CID (lines 372-378),
+'   and while nextIdx < 83 a second output continues the nursery
+'   at nextIdx + 1 with the remaining markers, else exactly one
+'   output remains (lines 380-390).
+'
+' Expressibility: none of this policy is expressible on the
+' locked AdaBasic surface. Only the SPENDING vehicle is rendered here
+' (LD-A3), so the minting init leg has no boundary here beyond the attested MINTING CONTEXT inspection that spells per probe ABA-20-minting-own.abas --
+' re-heading it as a spending validator would swap its purpose --
+' and it is carried by this header. The three spending legs
+' render as one validator whose SELECT CASE mirrors the source
+' entry names; per-leg redeemer payloads (commit's List<int> ref
+' indices, edit's List<Coordinates> rects, hatch's unit) cannot
+' be bound -- only the bare REDEEMER selection exists (ABA-20).
+' The three state datums have three distinct in-file shapes
+' (RootNft, LeafNode, Nursery); in-file type declarations are a
+' locked-surface gap and no single campaign datum module can
+' stand for all three, so no USES/DIM is declared and the datum
+' decode is recorded as a gap. The parameters have no parameter construct beyond the bounded-scan PARAMETERs that spell per probe ABA-13-foreach-ok.abas
+' and no decoded datum to relocate into (ABA-24(3)),
+' and this surface fixes no constant-literal spelling (ABA-16,
+' FAM-2), so stewardshipContractHash, genesisUtxo, and bmpHeader
+' are recorded here -- not instantiated, no policy id or key hash
+' fabricated. The context exposes only Ctx.Signers and
+' Ctx.ValidityStart (ABA-08); the source needs transaction
+' inputs/outputs/reference inputs, the mint value, output datums,
+' and requiredSigners, none of which exist here, and its sole
+' signer check (edit) derives the required key from a reference
+' input's address credential, which is also unexposed. The source
+' states no time constraint. There is no iteration (ABA-13) for
+' the commit CID cursor walk and the row/rect walks, and no list,
+' map, or bytes operations (cidV1Raw, cidToIpfsUri, wholeImageCid,
+' bytes slice/concat/length, replicateByte, LinearMap.lookup) and
+' no bytestring literals on this surface.
+'
+' Record (rung b, ABA-22): every leg below is a REJECT record; accepting a
+' commit, edit, or hatch without the owed checks would authorize
+' unverified state transitions -- CID rewrites, uncovered pixel
+' edits, marker hatches.
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 149
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Inputs projection (DIM OwnInputs AS Integer = Ctx.Inputs)
+' has no checked lowering. Per the line-1 guard, commit/edit/hatch (probe ABA-03-bare-datum.abas)
+' still need own-input, marker/value, and output-datum legs; the
+' source guard stands. The source conditionally accepts the genesis
+' mint, stewardship-covered leaf edits, commits, and hatches; no
+' acceptance is claimed here.
+
+CONTRACT FamilyCardanoMasterpiece
+TARGET PlutusV3
+
+' Redeemer tag mined from the CABOL translation of this CU: on the
+' wire the STATE datum's tag selects the entry, not a redeemer tag
+' (commit = edit = hatch = Constr 0; contracts.ts 217-229). The
+' sibling translation keeps a single WHEN CONSTR 0 arm branching on
+' the datum; tag dispatch here likewise admits exactly one arm, so
+' the three entry classes fold into the single CASE Commit arm
+' below — all three rejected, policy unchanged.
+TYPE Commit AS CONSTR 0 ()
+
+VALIDATOR Masterpiece
+    SPENDING CONTEXT Ctx
+    DIM OwnInputs AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE Commit
+            ' Source spend commit(commitRefIdxs) on RootNft
+            ' (masterpiece.pebble:176-249): sync the referenced
+            ' leaves' current CIDs into the root list in strictly
+            ' ascending leaf order, recompute the whole-image CID,
+            ' and pin the CIP-68 metadata. Needs input, output,
+            ' and reference-input inspection, marker and (100)
+            ' token value checks, the root datum decode, list
+            ' cursor walking, and CID recomputation -- none of
+            ' which this surface exposes.
+            ' Folded into this arm: source spend edit(stewardRects)
+            ' on LeafNode (masterpiece.pebble:264-336) — chunk
+            ' integrity plus stewardship-signed coverage of every
+            ' changed pixel — and source spend hatch() on Nursery
+            ' (masterpiece.pebble:345-391) — peel one all-white
+            ' leaf off the nursery in index order with strict
+            ' marker conservation. All three share wire tag Constr
+            ' 0 (the state datum selects the entry), so tag dispatch
+            ' cannot name them separately; they rejected here
+            ' exactly as their own arms did.
+            REJECT "masterpiece entry (commit, edit, or hatch) cannot be verified"
+        CASE ELSE
+            ' The source defines exactly three spend entries
+            ' (masterpiece.pebble:176,264,345); CASE ELSE is the
+            ' sanctioned totality spelling (LD-A4).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

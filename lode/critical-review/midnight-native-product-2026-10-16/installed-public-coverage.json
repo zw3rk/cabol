@@ -1,0 +1,318 @@
+{
+  "format": "cabol-midnight-product-installed-coverage",
+  "version": 1,
+  "installedPublicCoverageComplete": true,
+  "overallGoalComplete": false,
+  "unexecutedRequiredOutcome": "Kalxas disposable local lifecycle",
+  "fragments": [
+    {
+      "file": "installed-public-initial.json",
+      "sha256": "0641c19080d0a21b32d3a64820725407afcdc229b6056d7aac03bfbb0307b968",
+      "originalRunComplete": false,
+      "successfulRows": 21
+    },
+    {
+      "file": "installed-public-vector-rest.json",
+      "sha256": "f4831ee578d6c49febeb680af3436f346ff3a2abe866324c7d24163a4763554e",
+      "originalRunComplete": false,
+      "successfulRows": 2
+    },
+    {
+      "file": "installed-public-vector-final.json",
+      "sha256": "b009b2bd078493639e57575fea207866c2390718dee0de50ba8552b26a215872",
+      "originalRunComplete": true,
+      "successfulRows": 2
+    },
+    {
+      "file": "installed-public-private-transfers.json",
+      "sha256": "b62834f9686d5229e4621a86e01cfe7c687cccd4c059b55a53df1fe77f1ec3c9",
+      "originalRunComplete": true,
+      "successfulRows": 10
+    }
+  ],
+  "rows": [
+    {
+      "case": "c2",
+      "frontend": "cabol",
+      "report": "installed-public-initial.json",
+      "packageDigest": "54eadd14a3c563b113576865ee18bc33567d847327e067bc8e5ca43318228022",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c2",
+      "frontend": "adabasic",
+      "report": "installed-public-initial.json",
+      "packageDigest": "ca9fec44550542e41a25c2a15e5a619b0260364236627b0b8ddf738aff33a589",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c2",
+      "frontend": "pascard",
+      "report": "installed-public-initial.json",
+      "packageDigest": "44fd458d894334d23be16819908320c3dddd394547130981c07cc265bfd5e46c",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c2",
+      "frontend": "karda",
+      "report": "installed-public-initial.json",
+      "packageDigest": "ff07a1e387cedfce347e6a3b1c7e342679158bb1261fc88007d5d17df2d20864",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c2",
+      "frontend": "cardalog",
+      "report": "installed-public-initial.json",
+      "packageDigest": "b273f5a46ef9391aacd01ab737385f294d610bd0a2952e69024c20de4e898ec1",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c3",
+      "frontend": "cabol",
+      "report": "installed-public-initial.json",
+      "packageDigest": "420cf880f0862c7714a0e0b239edfc5e563d0cc399e9293fecb9efea9ebd47b1",
+      "nativeVerifiedCalls": 3,
+      "ledgerReadbacks": 1
+    },
+    {
+      "case": "c3",
+      "frontend": "adabasic",
+      "report": "installed-public-initial.json",
+      "packageDigest": "a7d70f8e3028c44d51253db89ebfb3cbf6d32664bbb5fd2e42f5e91f35417eff",
+      "nativeVerifiedCalls": 3,
+      "ledgerReadbacks": 1
+    },
+    {
+      "case": "c3",
+      "frontend": "pascard",
+      "report": "installed-public-initial.json",
+      "packageDigest": "6baf920d60d572e0d686465e66afc80c176c9e4163febbac1a678dcb96a07439",
+      "nativeVerifiedCalls": 3,
+      "ledgerReadbacks": 1
+    },
+    {
+      "case": "c3",
+      "frontend": "karda",
+      "report": "installed-public-initial.json",
+      "packageDigest": "46315ebf72f6017cc26fe5348995766d59a4dd70ac05024fdc586db8758da282",
+      "nativeVerifiedCalls": 3,
+      "ledgerReadbacks": 1
+    },
+    {
+      "case": "c3",
+      "frontend": "cardalog",
+      "report": "installed-public-initial.json",
+      "packageDigest": "ebe6f7f21f85efd03c3982318fe6f1dfba8bddca7c3abf36688a25a419b976c4",
+      "nativeVerifiedCalls": 3,
+      "ledgerReadbacks": 1
+    },
+    {
+      "case": "c4",
+      "frontend": "cabol",
+      "report": "installed-public-initial.json",
+      "packageDigest": "07a9ca71f6d0429adb8602cbbeb60067b3cc4524154562a801da56533d6b3503",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c4",
+      "frontend": "adabasic",
+      "report": "installed-public-initial.json",
+      "packageDigest": "0f7cde5c2fb76c2f5352209f91b4946c9f69b0428efe87fa1764dd5e591d781d",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c4",
+      "frontend": "pascard",
+      "report": "installed-public-initial.json",
+      "packageDigest": "bd27328ab3bebad982a0888c459c2917e78edcef1054627c37fdcc72356e72a9",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c4",
+      "frontend": "karda",
+      "report": "installed-public-initial.json",
+      "packageDigest": "29e94de8eed8290959c64fbd0ee050fc53e1f0c2ffe2a1d7e68eaef9e7542328",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c4",
+      "frontend": "cardalog",
+      "report": "installed-public-initial.json",
+      "packageDigest": "655ac9bcaf358d92be47480d9a41dc28d22619a895635d62581b6d86025f933d",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c5",
+      "frontend": "cabol",
+      "report": "installed-public-initial.json",
+      "packageDigest": "0815207cbf681521e872fde2b3a5d9d25ed12639205a644f4f992440a7f5249b",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c5",
+      "frontend": "adabasic",
+      "report": "installed-public-initial.json",
+      "packageDigest": "dd14c5fc0dd042affaf6cd3dc286328326050de347ce69045ba1c918b87a4608",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c5",
+      "frontend": "pascard",
+      "report": "installed-public-initial.json",
+      "packageDigest": "edcc2be65885cba3c74ec2c6b20a4accb4673c7cf1226a48f1ae79f6fc336a1f",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c5",
+      "frontend": "karda",
+      "report": "installed-public-initial.json",
+      "packageDigest": "47e053cb4fa98f9d771c6e1df4700a457ed91672f6e6c2834fd0927c023fbd72",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c5",
+      "frontend": "cardalog",
+      "report": "installed-public-initial.json",
+      "packageDigest": "7a2b4c6813335d65fda05da83685b5067a59f10b7eacf83d90b93239fd4fab16",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c6",
+      "frontend": "cabol",
+      "report": "installed-public-initial.json",
+      "packageDigest": "4be1ed9918c0a4f06786e71e2c69f91e45f37bb7a3433497809ad1ca100d4c5c",
+      "nativeVerifiedCalls": 13,
+      "ledgerReadbacks": 7
+    },
+    {
+      "case": "c6",
+      "frontend": "adabasic",
+      "report": "installed-public-vector-rest.json",
+      "packageDigest": "5c68b01c4f57fbee1bf16a9242256b161c4f261aa0053481340043428ad42d99",
+      "nativeVerifiedCalls": 13,
+      "ledgerReadbacks": 7
+    },
+    {
+      "case": "c6",
+      "frontend": "pascard",
+      "report": "installed-public-vector-rest.json",
+      "packageDigest": "b99204dd3a817bd273c50f118cdad530da4c65ec1acf87d2eb59f8d8a7e7b1e2",
+      "nativeVerifiedCalls": 13,
+      "ledgerReadbacks": 7
+    },
+    {
+      "case": "c6",
+      "frontend": "karda",
+      "report": "installed-public-vector-final.json",
+      "packageDigest": "e3e9fea0a77440660d730de6e8ce166e0e305ba2f77ea4952291c2610f3ba179",
+      "nativeVerifiedCalls": 13,
+      "ledgerReadbacks": 7
+    },
+    {
+      "case": "c6",
+      "frontend": "cardalog",
+      "report": "installed-public-vector-final.json",
+      "packageDigest": "f400aa8f616eb9f076688744dd53690b636d9b90224fe0c314a4a6065d59d3a1",
+      "nativeVerifiedCalls": 13,
+      "ledgerReadbacks": 7
+    },
+    {
+      "case": "c7",
+      "frontend": "cabol",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "717cba7715fa927b8b5dc23f824c9014369d65e6a104bff86e0aebc5e34cfbbd",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c7",
+      "frontend": "adabasic",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "5e27f2495399ae1756e30fcf8d2a59f6d31b47ea1dcaeb18716ac9c56e68c738",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c7",
+      "frontend": "pascard",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "7d7b3f606aeac0508eefff28e83cc5234aec52ed88e39c0fe71a82aba64eb62f",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c7",
+      "frontend": "karda",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "7bbf5387a265609768c41b7c4054d99ba9d81e24a7b7f96a382413971347f205",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c7",
+      "frontend": "cardalog",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "14593804b6137c21fa0905f01bbd912e1cf29aa6a6743f55416c546e09a6fd47",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c8",
+      "frontend": "cabol",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "ca4422eff29732f163d4fae7bead077fcc180a92bb58947b500af513a3eddeac",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c8",
+      "frontend": "adabasic",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "22f1cc4cb44202764f6aec2888335b563dc93ebdfc9648d3a00cba871c4e9e4a",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c8",
+      "frontend": "pascard",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "eb3554f8f96bcfbcd8711df95fd3d973b18533c355f1e85c1e7fd644171171c6",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c8",
+      "frontend": "karda",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "5c0d523544a5cb74ee5c32b5a6333c178ef832ef749f8864f2a16d246e7ff3ab",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    },
+    {
+      "case": "c8",
+      "frontend": "cardalog",
+      "report": "installed-public-private-transfers.json",
+      "packageDigest": "8dbac69933b91fa597ee677ff4c158e3c6f0c4505a7771dfd2f3b12c483d0f9d",
+      "nativeVerifiedCalls": 5,
+      "ledgerReadbacks": 2
+    }
+  ],
+  "nativeVerifiedCalls": 205,
+  "ledgerReadbacks": 90,
+  "note": "Index of actual successful rows in the unmodified reports. The first two reports retain incomplete status after provenance-expectation failures; later focused runs supply their missing cells. No runtime outputs or proof attestations were reconstructed."
+}

@@ -1,0 +1,149 @@
+% unit-id: CU-040-cardano-foundation-template-vault-scalus
+% corpus-row: CC-0040
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: vault/fullstack/VaultValidator.scala
+% source-sha256: 95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-040-cardalog
+% reviewer: queued
+%
+% Vault (source VaultValidator.scala): a Plutus V3 spending validator
+% (`override def spend`, source lines 66-79) that keeps funds behind a
+% two-key, two-phase withdrawal state machine. The datum State (source lines
+% 14-22) is required (`d.getOrFail(NoDatumExists)`, line 72) and carries, in
+% field order, owner and recoveryKey (payment-key-hash bytestrings — the
+% source wraps both in v1.PubKeyHash, lines 113 and 168), status (enum
+% Status, lines 31-33: Idle = Constr 0, Pending = Constr 1), amount
+% (lovelace), waitTime and finalizationDeadline (POSIX ms). The redeemer
+% Action (source lines 25-29) is a payload-free enum in declaration order:
+% Deposit = Constr 0, InitiateWithdrawal = Constr 1, FinalizeWithdrawal =
+% Constr 2, Cancel = Constr 3.
+%
+% The head exposes the complete outer V3 path used by this validator; a
+% non-spending purpose or a missing datum fails the spending_script/just head
+% match — ordinary clause failure, the source's rejection path (CLG-03). The
+% source's inline error-string constants (lines 219-256) have no message
+% channel on this surface; every rejection is that same ordinary clause
+% failure. The imported datum module vault_datum_v1 carries State's six
+% fields in source
+% order, typing the key-hash bytestrings as payment key hashes (as CU-041
+% does) and the status enum as the two nullary constructors status_idle and
+% status_pending; per-contract datum schema modules are not yet resolvable
+% products at the base commit (accepted-pending-route, A6, CLG-15). The
+% module name coincides with sibling CU-039's vault_datum_v1
+% (vault_datum/1, LockTime-only); the contracts differ in arity and
+% content; controller reconciliation when schema products land.
+%
+% Redeemer dispatch: the four tag facts mirror the Action constructors
+% (CLG-08); tx_redeemer_constr/1 is pre-lock attested (FC05 dispatch.clog)
+% and pending-route. Three of the four legs are fail-closed here (tag fact
+% kept, no clause selects it — the CU-017 posture, CLG-17): every one of
+% their source checks inspects the transaction's outputs — the single vault
+% output found by script credential, its inline datum (owner, recoveryKey,
+% status, waitTime, finalizationDeadline preservation), and lovelace
+% conservation — and the locked surface attests no output-enumeration,
+% output-datum, or value relation, no validity upper-bound relation, and no
+% deadline arithmetic. Accepting those legs on their expressible but
+% policy-insufficient subsets (empty only for Deposit) would authorize
+% unverified state transitions (CLG-17b): an
+% unguarded "deposit" or "cancel" is an open drain on the vault, and an
+% unguarded "initiate" lets the writer set any finalizationDeadline —
+% defeating the wait the upper-bound derivation exists to enforce (source
+% comment, lines 132-135).
+%
+%   - Deposit (source lines 81-103): fail-closed.
+%   - InitiateWithdrawal (source lines 105-144): fail-closed.
+%   - Cancel (source lines 163-184): fail-closed — the recovery key must
+%     sign AND the vault must survive as Idle with amount and waitTime
+%     unchanged (source lines 174-183).
+%   - FinalizeWithdrawal (source lines 146-161): translated on the
+%     expressible subset below.
+%
+% FinalizeWithdrawal mapping: the Pending status binds in the head;
+% validRange.isEntirelyAfter(finalizationDeadline) (line 148) is strict —
+% every valid instant after the deadline — and becomes the strict view
+% tx_validity_strict_after/1 (route-carried on the locked check route;
+% CLG-16 strict family); ownerOutputs.size > 0 (line 157)
+% becomes count(tx_output(Owner, _), OwnerOutputCount), 1 <=
+% OwnerOutputCount; totalToOwner >= datum.amount (lines 158-160) becomes
+% sum(tx_output(Owner, Paid), Paid, TotalToOwner), TotalToOwner >= Amount —
+% the FC03/FC05 aggregate idiom (count/2, sum/3, tx_output/2:
+% route-carried on the locked check route since the L2A aggregate landing,
+% residual-closure 2026-10-05). Omitted for lack of any attested construct: the
+% entire-vault-is-spent check (line 150, own-input lovelace == datum
+% amount) and the no-return-to-vault check (lines 152-153, zero outputs to
+% the script credential). The source's finalize leg requires no signature,
+% so no tx_signer/2 call remains and the fixture's traversal_bound/2 line
+% is omitted — an unused bound is a located error (LD-D2).
+%
+% Net acceptance relation against the source (CLG-17): neither weaker nor
+% stronger — every source-accepted Deposit, InitiateWithdrawal and Cancel
+% is rejected here, and finalize accepts transactions the source would
+% reject (under-drains, returns to the vault), while every finalize
+% acceptance still requires a Pending vault, a validity range entirely
+% after the recorded deadline, and at least one output to the owner
+% carrying at least the recorded amount; a source-accepted finalize
+% satisfies every goal of the clause below.
+% Local helper declarations use the LD-D3 Prolog-shaped directive forms
+% (CLG-12: authority-sanctioned supplemental, not fixture-attested).
+
+:- module(cu040_cardano_foundation_template_vault_scalus, [vault_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vault_datum_v1).
+
+:- plutus(v3).
+:- export_validator(vault_spend/1).
+
+:- predicate(deposit_tag/1).
+:- argument(deposit_tag/1, 1, integer, in).
+:- determinism(deposit_tag/1, semidet).
+:- predicate(initiate_withdrawal_tag/1).
+:- argument(initiate_withdrawal_tag/1, 1, integer, in).
+:- determinism(initiate_withdrawal_tag/1, semidet).
+:- predicate(finalize_withdrawal_tag/1).
+:- argument(finalize_withdrawal_tag/1, 1, integer, in).
+:- determinism(finalize_withdrawal_tag/1, semidet).
+:- predicate(cancel_tag/1).
+:- argument(cancel_tag/1, 1, integer, in).
+:- determinism(cancel_tag/1, semidet).
+:- predicate(selected_finalize_withdrawal/1).
+:- argument(selected_finalize_withdrawal/1, 1, integer, out).
+:- determinism(selected_finalize_withdrawal/1, semidet).
+
+% Action constructor tags, declaration order (source lines 25-29).
+deposit_tag(0).
+initiate_withdrawal_tag(1).
+finalize_withdrawal_tag(2).
+cancel_tag(3).
+
+% Deposit, InitiateWithdrawal and Cancel keep their tag facts but have no
+% selecting clause and no policy clause: fail-closed legs (see header).
+selected_finalize_withdrawal(Action) :-
+    tx_redeemer_constr(Action),
+    finalize_withdrawal_tag(Action).
+
+% FinalizeWithdrawal (source lines 146-161), expressible subset: the vault
+% is Pending, the validity range lies entirely after the recorded deadline,
+% and the owner receives the recorded amount across at least one output.
+vault_spend(
+    script_context(
+        _TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vault_datum(Owner,
+                                         _RecoveryKey,
+                                         status_pending,
+                                         Amount,
+                                         _WaitTime,
+                                         FinalizationDeadline))))
+) :-
+    selected_finalize_withdrawal(Action),
+    tx_validity_strict_after(FinalizationDeadline),
+    count(tx_output(Owner, _), OwnerOutputCount),
+    1 <= OwnerOutputCount,
+    sum(tx_output(Owner, Paid), Paid, TotalToOwner),
+    TotalToOwner >= Amount.

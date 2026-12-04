@@ -1,0 +1,4 @@
+:- constructor(lottery_state, 0, lottery_state(string, string, integer, lottery_status)).
+:- constructor(lottery_status, 0, lottery_empty).
+:- constructor(lottery_status, 1, player_one_revealed(integer, payment_key_hash)).
+:- constructor(lottery_status, 2, player_two_revealed(integer, payment_key_hash)).

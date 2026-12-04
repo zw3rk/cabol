@@ -1,0 +1,21 @@
+# T-31 sample-W1 closure spot-audit — hashes recomputed 2026-09-30 (shasum -a 256)
+# Reviewer: GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context
+
+# Sampled artifacts (both match the ask's recorded values)
+5f19ac53eab2127b704f3f09a2efbf34caa87ee3c399992a9e015dc47fb5c6e4  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.clog
+0f111a1f967fb154b071f58ddb163e48e6d4f06a6a0d571afb3063e7ce224281  examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.karda
+
+# Pinned corpus sources of record (both match the ask's recorded values)
+ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/Vesting.hs
+78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala
+
+# Locked fixtures (match the style-guide pins: CLG header, KRD header)
+a806be07e029c462d1c6e7690651a022642d1d9eb71cdf0636053ea6f3e22ff5  test/family/locked_fc01/family_vesting_claim.clog
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+
+# Doc-cited sibling sources (match CU-164 SOURCE.md twin record and cabol LIMITATIONS)
+04bbf5228ac90d2ca29cbba0b58f63b049921574fb3a69f2330e65f5cf6ecacc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/VestingPlinth.hs
+9d1a79aad655becb80876f45f77982226974267664a8ef50a60c16752d15ec59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Types/VestingState.hs
+
+# This dossier
+	-- REVIEW.md hashed post-write by controller convention; not self-computed here.

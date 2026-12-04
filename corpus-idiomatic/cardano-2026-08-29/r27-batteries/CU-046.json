@@ -1,0 +1,16 @@
+{
+ "unit": "CU-046-sundaeswap-yield-farming-v2-freezer",
+ "corpus_row": "CC-0046",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-046-sundaeswap-yield-farming-v2-freezer/CU-046-sundaeswap-yield-farming-v2-freezer.pascard",
+ "oracle": {
+  "repo": "SundaeSwap-finance/sundae-yield-v2",
+  "commit": "2c17e3005eab4a81a70cc91946f0339e38959eb4",
+  "path": "contracts/freezer/validators/freezer.ak",
+  "note": "fetched at pinned commit 2026-11-24; can_unlock is multisig.satisfied(owner, extra_signatories, validity_range) (freezer.ak:27-31); test scaffold Spend shape (:66)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'MultisigSatisfied'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "vacuous on source-shaped data (B1 arity rejects 2-wide StakeDatum; multisig tree inexpressible); located refusal, no artifact ships"
+}

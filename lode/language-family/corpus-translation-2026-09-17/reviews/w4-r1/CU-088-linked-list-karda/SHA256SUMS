@@ -1,0 +1,21 @@
+# Hashes of every file this review read as evidence (paths relative to repo root;
+# linked-list.ak, singular-utxo-indexer.ak and multi-utxo-indexer.ak relative to
+# the corpus root).
+# Verified 2026-09-28, reviewer GLM-5.3 (W4 review round 1).
+8919ccb6363107a027ed4a8cd68a9389f583572dc237757fdaeeaf63c3383594  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/CU-088-linked-list.karda
+987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095  repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/linked-list.ak
+64f6ba1f1110faaaf5d888ea83e3e5e96b02f927f2540e1ffb5460cdd024ece2  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/SOURCE.md
+16a4e96f506e3f5f5a5927054569dad6f40a40b789e65572230afb546f94fd63  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/LIMITATIONS.md
+319e3b9982822c5e6122dc0a17d07562f31a1b66ab5242feaacc41f644710780  examples/corpus-idiomatic/cardano-2026-08-29/CU-088-linked-list/VERIFICATION.md
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# Cross-unit / cross-module evidence:
+e26127303c3102d1f18c2e610a8c1a1fe80784cfbf273b460077962a702c084b  examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.karda
+cae45deab131547a7f5d271e6f1a61c5ff94081c32d0dd8013e00d9e4a23cd5c  examples/corpus-idiomatic/cardano-2026-08-29/CU-087-utxo-indexer/CU-087-utxo-indexer.karda
+1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420  repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/multi-utxo-indexer.ak
+5ee047e8e9798713d06001109097f43278713b1afe849033ec92d6ada257f9c3  repositories/Anastasia-Labs/aiken-design-patterns/dab059406035/lib/aiken-design-patterns/singular-utxo-indexer.ak
+d8e2988eb576760e6cd709750c8a6e91afbf52e14ba055143ca8281d39c53b20  examples/family/contracts/FC01-vesting/karda/claim.karda
+dd9c8653b8580c2e2777ca17c18fce9edcc9d824089ef25a7c6a8b275047816e  examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda
+e781a887ec439b8bbbd4308f087b4ecce8871141731a52a8148c87da26c5780c  examples/family/contracts/FC06-htlc-hashlock/karda/port.karda
+ff340c1470a47c68b7bc442743618843fa0f791421295633e68cd4a7103566c8  src/karda/syntax.ml

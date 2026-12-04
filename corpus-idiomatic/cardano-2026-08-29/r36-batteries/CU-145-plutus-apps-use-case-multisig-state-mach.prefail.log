@@ -1,0 +1,28 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-145-plutus-apps-use-case-multisig-state-mach.prefail.log
+unit: CU-145-plutus-apps-use-case-multisig-state-mach  corpus-row: CC-0145
+oracle: {"blob_sha": "d4a3f1312349e7daa48a1cfc09f9894a993f7d47", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "fail closed: Cancel/Pay deadline fences contradict over one redeemer-blind body and every arm-specific leg is unsound alone (Cancel/Pay legs MultiSigStateMachine.hs:214-227; header :104-134); body admits nothing, strictly stronger (header :137-139); PRE-GAP form battery", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "880bd40f879da21d39881f5ff9152ff61f2f462a7ed75d74673b54a9e6c76b85"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_103_11199
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-early-cancel  expect=reject
+  why: Cancel with validity opening at 100, before deadline 500: mustValidateInTimeRange from deadline rejects (MultiSigStateMachine.hs:215); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row reject-pay-below-threshold  expect=reject
+  why: Pay with an empty collected list: proposalAccepted threshold unmet (MultiSigStateMachine.hs:176-179); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row reject-propose-over-value  expect=reject
+  why: ProposePayment of 999999999 against the machine value: isValidProposal amount<=value rejects (MultiSigStateMachine.hs:164-165); artifact rejects
+  default=reject o1=reject OK
+  encode: 
+row accept-cancel  expect=accept
+  why: source accepts Cancel once validity opens at/after deadline 500 (mustValidateInTimeRange from deadline, MultiSigStateMachine.hs:215); the arg carries validity from 600; artifact rejects: 0b
+  default=reject o1=reject MISMATCH
+  encode: 
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-cancel mismatch (default=reject o1=reject)

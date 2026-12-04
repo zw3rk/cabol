@@ -1,0 +1,37 @@
+battery: /tmp/CU-013.prefail.json
+unit: CU-013-cardano-foundation-template-decentralize  corpus-row: CC-0013
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "decentralized-identity/onchain/aiken/validators/identity.ak", "note": "spend TransferOwner/AddDelegate/RemoveDelegate, each needing owner sig + exactly-one continuing UTxO with updated datum (identity.ak:72-109)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateDecentralize
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-013.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x25 (post-opt x22, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 6 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-transfer-valid                      expect=accept default=accept o1=accept OK
+  why: source accepts: owner-signed, exactly one continuing UTxO, owner rotated, delegates+value unchanged (identity.ak:75-81)
+row reject-transfer-drain                      expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: owner-signed transfer with no continuing output (value drained); source rejects (expects exactly one continuing UTxO, identity.ak:62); artifact accepts
+  default exit=0 tail: ({cpu: 7655290 | mem: 36363})
+  o1 exit=0 tail: ({cpu: 38644165 | mem: 154649})
+row reject-add-duplicate-delegate              expect=reject default=accept o1=accept MISMATCH
+  why: PROBE fail-open: owner-signed AddDelegate for an already-present delegate; source rejects duplicates (identity.ak:90); artifact accepts
+  default exit=0 tail: ({cpu: 7803623 | mem: 36964})
+  o1 exit=0 tail: ({cpu: 39028547 | mem: 156251})
+row reject-remove-unsigned                     expect=reject default=reject o1=reject OK
+  why: source rejects: owner sig required (identity.ak:101); artifact rejects: SignedBy fails
+rows_tested=4 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-transfer-drain mismatch (default=accept o1=accept)
+  - row reject-add-duplicate-delegate mismatch (default=accept o1=accept)

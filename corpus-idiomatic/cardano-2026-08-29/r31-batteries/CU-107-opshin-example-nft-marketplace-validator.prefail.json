@@ -1,0 +1,46 @@
+{
+ "unit": "CU-107-opshin-example-nft-marketplace-validator",
+ "corpus_row": "CC-0107",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.karda",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/nft_marketplace_validator.py",
+  "note": "Cancel admits a spend iff the cancel key signs (nft_marketplace_validator.py:43-45); Buy needs seller paid exact price with spent-outref inline datum (:41-42,:14-26); else aborts (:46-47); PARTIAL subset = Cancel-redeemer spends; PRE-GAP form battery"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-cancel-signed",
+   "expect": "accept",
+   "why": "source Cancel accepts: integer redeemer 1 selects Cancel (nft_marketplace_validator.py:9) and the cancel key signs (:43-45); artifact cancel-key guard passes",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #77777777777777777777777777777777777777777777777777777777)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 1), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #77777777777777777777777777777777777777777777777777777777)])])])]))"
+  },
+  {
+   "name": "reject-cancel-unsigned",
+   "expect": "reject",
+   "why": "source Cancel rejects: redeemer 1 but cancel key does not sign (:44-45); artifact guard fails",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 1), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #77777777777777777777777777777777777777777777777777777777)])])])]))"
+  },
+  {
+   "name": "reject-buy-unpaid",
+   "expect": "reject",
+   "why": "source Buy rejects: redeemer 0 selects Buy (:8) but no output pays the seller the price (:42, has_valid_payment :14-26); teaching outputs pay 5 lovelace to bb; artifact guard fails (cancel key absent)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #77777777777777777777777777777777777777777777777777777777)])])])]))"
+  },
+  {
+   "name": "reject-invalid-redeemer",
+   "expect": "reject",
+   "why": "source rejects: redeemer 99 matches no constructor, trailing else aborts (:46-47); artifact guard fails (cancel key absent)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List []), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 99), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #77777777777777777777777777777777777777777777777777777777)])])])]))"
+  },
+  {
+   "name": "failopen-buy-signed-no-payment",
+   "expect": "reject",
+   "why": "FAIL-OPEN probe: Buy-redeemer spend (integer redeemer 0 selects Buy, nft_marketplace_validator.py:8) signed by the cancel key (77..77 in signatories, the :43-45 path) with no seller-price output (outputs pay 5 lovelace to bb, not the 10000000 price to seller ff..ff with the spent-outref inline datum); source Buy REJECTS (has_valid_payment :14-26, applied :42); artifact ACCEPTS on the cancel-key signature alone",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 2000)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #77777777777777777777777777777777777777777777777777777777)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Map [((B #), (Map [((B #), (I 10000000))]))]), (Constr 0 [(Constr 0 [(B #66666666666666666666666666666666666666666666666666666666)]), (Constr 1 [])]), (B #77777777777777777777777777777777777777777777777777777777)])])])]))"
+  }
+ ],
+ "claim": "RECORDED-GAP",
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

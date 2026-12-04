@@ -1,0 +1,426 @@
+{
+  "format": "cabol-midnight-implementation-review",
+  "version": 1,
+  "date": "2026-10-03",
+  "task": "captured678-installed-proof-prerequisites",
+  "verdict": "ACCEPT",
+  "summary": "The captured678 installed/proof prerequisite evidence is internally consistent and bound to the exact a83 compiler fileset and wq installed executable. All 641 immutable source files match Git byte for byte; the wrapper and real compiler hashes match. The unchanged production v2 validator accepts the 12-step offline and 18-step replay reports, including three verified local proofs and zero transactions. Public logs support 11 installed runtime checks, singleton/polling cleanup, six SDK composition checks, two source checks and 17 walkthrough checks. A separately authorized appendix accepts the later devnet evidence at b5a6603d; it does not change the prerequisite review pin or qualify any other gate.",
+  "reviewer": {
+    "role": "Fresh author-independent evidence review agent",
+    "agent": "/root/review_captured678_prerequisites",
+    "requestedDispatch": {
+      "model": "gpt-6-astra",
+      "reasoning": "xhigh"
+    },
+    "provenanceLimit": "The controller requested gpt-6-astra at xhigh. This records the requested dispatch, not independently observable backend model attestation.",
+    "implementationAuthored": false,
+    "nestedAgents": 0,
+    "fallbackDispatches": 0,
+    "persistentWrites": [
+      "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CAPTURED678-PREREQUISITES-1.json"
+    ]
+  },
+  "pins": {
+    "reviewedHead": "b3fd8e9d5eb47b9e48847bce737001894fb40c83",
+    "reviewBranch": "midnight/captured678-prerequisites-review-20261003",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-captured678-prerequisites-review-20261003",
+    "compilerFilesetPin": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "previousCapturedOriginal": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+    "candidateAtGateLaunch": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+    "immutableSource": "/nix/store/4x9v8wxnz11bmxw6la9vvvnyiwd0wzlw-source",
+    "output": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "reportedDerivation": "/nix/store/v3wbs1v0q7qq0af8nm0vdmap8kr0pnxb-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "reportedRuntime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "wrapperSha256": "7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638",
+    "realCompilerSha256": "7e32a2829f9a4f7897b5bac253424fabfc741812a8f4d6c1fdaeb2c315cf9c14"
+  },
+  "context": {
+    "rules": "Read the supplied global/project instructions and worktree AGENTS.md/CLAUDE.md. Explicit ancestor and applicable working-path checks found no CONTEXT.md or additional AGENTS.md.",
+    "plan": "Read the workflow plan's required meanings, installed acceptance, release scope and independent-review requirements; inspected the current relevant STATUS fields and STATE narrative. Compiler/SDK/proof/runtime execution was outside this review's authority.",
+    "scopeAtOriginalPin": "At b3fd8e9d5, captured678Devnet records session 61316 as running. The main prerequisite verdict makes no devnet pass claim. The controller later supplied three public devnet artifacts at an explicit separate pin, reviewed only in the appendix.",
+    "sourceRules": "nix/cabol.nix defines the compiler fileset as src, dune-project and cabol.opam, with -j 1 compiler build and doCheck=false. Installed qualification therefore comes from the recorded controller gates, not a Nix check phase."
+  },
+  "findings": [],
+  "verified": [
+    "Enumerated the immutable source file set and compared every byte with Git blobs at a83b9c44c56d29d066a990a78eb09779717add77: 641 paths, 13,038,496 bytes, no missing, extra or different files. The same compiler fileset remains unchanged at the review HEAD.",
+    "All 29 paths changed between captured original 488ce2c7d and 678d6bbb2 match the captured678 compiler-integration pin. This checks preservation of the captured changes; it is not a semantic review of every frontend change.",
+    "Read and hashed only the exact authorized wq wrapper and .cabol-wrapped executable. Both hashes match the native-build and qualification records. The wrapper names that exact real compiler and the recorded vi0 runtime.",
+    "The evaluation and native-build records agree on compiler pin, captured original, immutable source, derivation and output. The build log digest matches. The build record states exit 0 under a 900-second bound, 30-second kill grace and one job/core; it explicitly does not infer total elapsed time.",
+    "The unmodified production validate_gate_report accepts both public v2 reports. Production Acceptance.prerequisites admits the exact offline report for replay using the persisted compiler/source/pin identities and the raw report SHA256. Both public source digests match the tracked board and scalar sources.",
+    "Offline has 12 exact required step outcomes, zero proof records and zero transaction records. Replay has 18 exact required step outcomes, board post_message/clear_message and scalar set_counter proof coverage, three verified proofs, distinct evidence references, bound package digests and zero transaction records. All recorded ownedProcessGroupStopped flags are true.",
+    "The qualification record hashes match both raw reports and all three logs. Each log's completed step order exactly matches its raw report. The copy in captured678InstalledProof is byte-for-byte equivalent as a JSON value to the separate qualification record.",
+    "Installed log reports 11 passes, zero failures/cancellations/skips/todos and the singleton/polling success marker. Static inspection of sdk-smoke.mjs confirms the marker follows module-identity assertions and real SDK localhost polling checks for both normal return and deadline cleanup.",
+    "SDK archive is exactly the four-line production helper stdout, ending with six passed, zero failed and zero skipped. The unchanged helper first validates current installed offline identity and both bundles; it prints success only after strict six-case TAP validation. Six test declarations are present in the three selected SDK fixture files.",
+    "The source-check raw digest and walkthrough log digest match their documentation record. Both source results keep compileSucceeded/artifactReady/deploymentReady false and proof/chain not requested. The retained walkthrough log reports 17 tests in 2.181 seconds, OK; it supplies no visual qualification.",
+    "Historical old09gd offline and replay reports still identify the old installed executable; STATUS keeps their cd9c65c6e/captured488 source scope. The new wq evidence does not relabel those results.",
+    "Twenty production-report mutation controls and four production prerequisite-identity controls reject. Both unchanged positive reports still pass after controls. No repository source, existing test, validator or raw report was edited."
+  ],
+  "sourceIdentityVerification": {
+    "sourceFiles": 641,
+    "sourceBytes": 13038496,
+    "sourceManifestSha256": "d6c2231c0b35d69a567e07c45df425624922cb37292f13730795cab5345603a3",
+    "storeFileSetExact": true,
+    "gitBytesExact": true,
+    "capturedChangedPaths": 29,
+    "capturedChangedPathsExact": true,
+    "compilerFilesetUnchangedAtReviewHead": true,
+    "wrapperSha256": "7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638",
+    "realCompilerSha256": "7e32a2829f9a4f7897b5bac253424fabfc741812a8f4d6c1fdaeb2c315cf9c14",
+    "wrapperExecTargetExact": true,
+    "wrapperRuntimeTargetExact": true,
+    "helperChangesSinceCompilerPin": []
+  },
+  "prerequisiteEvidenceVerification": {
+    "positiveChecks": [
+      "offline-production-v2-validator",
+      "replay-production-v2-validator",
+      "production-prerequisite-admission",
+      "offline-unmodified-positive-control",
+      "replay-unmodified-positive-control",
+      "qualification-report-hashes-counts-identities",
+      "raw-log-step-order",
+      "installed11-singleton-polling",
+      "sdk-helper-stdout6",
+      "source2-readiness-split",
+      "walkthrough17-log",
+      "new-qualification-status-copy",
+      "historical09gd-scope-retained",
+      "devnet61316-still-running-at-review-pin"
+    ],
+    "negativeControls": [
+      {
+        "control": "missing-step",
+        "diagnostic": "Gate evidence row count mismatch"
+      },
+      {
+        "control": "duplicate-step",
+        "diagnostic": "Duplicate gate evidence row"
+      },
+      {
+        "control": "wrong-exit",
+        "diagnostic": "Gate command outcome mismatch"
+      },
+      {
+        "control": "cleanup-false",
+        "diagnostic": "Gate command outcome mismatch"
+      },
+      {
+        "control": "step-false",
+        "diagnostic": "Gate command outcome mismatch"
+      },
+      {
+        "control": "v1-report",
+        "diagnostic": "Report is not a successful supported gate"
+      },
+      {
+        "control": "mock-report",
+        "diagnostic": "Report is not a successful supported gate"
+      },
+      {
+        "control": "malformed-wrapper-digest",
+        "diagnostic": "Invalid installed compiler identity"
+      },
+      {
+        "control": "wrong-runtime-pin",
+        "diagnostic": "Invalid public compatibility pins"
+      },
+      {
+        "control": "missing-source",
+        "diagnostic": "Missing source or package identities"
+      },
+      {
+        "control": "family-executor-mismatch",
+        "diagnostic": "Family compiler, executor or public profile identities differ"
+      },
+      {
+        "control": "transaction-in-replay",
+        "diagnostic": "Gate evidence row count mismatch"
+      },
+      {
+        "control": "missing-prerequisite",
+        "diagnostic": "Gate evidence row count mismatch"
+      },
+      {
+        "control": "malformed-prerequisite-digest",
+        "diagnostic": "Missing prerequisite evidence identity"
+      },
+      {
+        "control": "missing-proof",
+        "diagnostic": "Gate evidence row count mismatch"
+      },
+      {
+        "control": "unverified-proof",
+        "diagnostic": "Incomplete or unbound proof evidence"
+      },
+      {
+        "control": "wrong-proof-package",
+        "diagnostic": "Incomplete or unbound proof evidence"
+      },
+      {
+        "control": "short-proof-count",
+        "diagnostic": "Incomplete or unbound proof evidence"
+      },
+      {
+        "control": "wrong-proof-circuit",
+        "diagnostic": "Incomplete or unbound proof evidence"
+      },
+      {
+        "control": "duplicate-proof-reference",
+        "diagnostic": "Duplicate proof evidence reference"
+      },
+      {
+        "control": "different-installed-wrapper",
+        "diagnostic": "Prerequisite compiler, source or profile pins differ"
+      },
+      {
+        "control": "different-installed-path",
+        "diagnostic": "Prerequisite compiler, source or profile pins differ"
+      },
+      {
+        "control": "different-source",
+        "diagnostic": "Prerequisite compiler, source or profile pins differ"
+      },
+      {
+        "control": "different-zkir-pin",
+        "diagnostic": "Prerequisite compiler, source or profile pins differ"
+      }
+    ],
+    "negativeControlCount": 24,
+    "evidenceSha256": {
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-offline-first-pass.json": "ddebb1c237c7ec6f0a587a35f690678b6f89457f51a5f97f7b1614d4e486d8f3",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-replay-first-pass.json": "6899c85fec57e3047dcd1ba68faca25526307145a4c3108da4072c0acedb5605",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-native-build.json": "afc188d59c2d5cdb6b6dc2745f802b6f9241d058a5f3045535d7e44bc679d84d",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-source-native-evaluation.json": "9016d2cfdfaaa9b66583fa796e87d735cc3d994d5ed49d153a4ff69680e11e60",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-installed-proof-qualification.json": "702db274da21c1d5276ad09c683fe0a6ce968c5c00fe5761349f3b26d60b3c68",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-second.json": "7a237ed46aafa5e737487bd0d53ae9705310d190bfdcd47dd70e4ce19dbfe4b0",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-native-first.log": "734b482ec7583810e6eff222b0ebc01b819a169a1733b184272b94d420dc48c6",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-source-documentation-checks.json": "620f7ace71c903bfc9e82e0a4906566c8fdbc0bde290803cb8c77150b09a69d0",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-source-checks-first.json": "fa2a7488206aedc12bb24a68dcc56425de9fd8090a70ea7581f9580f7f141826",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-walkthrough-first.log": "f6edd7fee3a690a430c34fcf32a06a1054f968d70d1d3c8fb8a979df1126c9b0",
+      "scripts/test/midnight_product_acceptance.py": "c2fdce28030bb4b1ddb348595b4323273ff9839a650ec3198d922a3803d7f201",
+      "scripts/test/midnight_product_sdk.py": "f117d2f6edc54c80095b09e60207a2e34167e111b578391c9a4d51b812ffd8d0",
+      "scripts/test/midnight_product_installed.sh": "9d608a5968357c98ba1e1080a1192f70c0207bb6c0527e52313835496f90fa5b",
+      "test/midnight_product/installed/sdk-smoke.mjs": "70885ae07aac7c64ef6a625c4fbd98c01549a4eda883db79ff9f2bdb1898e491",
+      "nix/cabol.nix": "53e92ab256c96990f4cf18813256c8cc5ca4294c5c5ee64b19416a3a7b0529c7",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json": "dcff2400212159fe88ce77d026cc0f09343105eaa9181ae71fa308808b8374e3",
+      "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md": "ea3e6cb2982d7ff650a1c8b3be240b1c531ef7758a67eb403a4c35e8d63d7355",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-installed-offline-first-pass.log": "caa1e249b50fcd515659adbd4a03b66a206181fde5d406e7c081eb6f3e7716dd",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-sdk-first-pass.log": "587c3b9dda31ba69f5ac7cf250d30bae9d8e179fdde0080a97e6030024e347a9",
+      "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-replay-first-pass.log": "d1843e0ab5571ddf180c86277ab0d8c5a9082517914dca6874e3fd9d568e572f"
+    },
+    "offline": {
+      "steps": 12,
+      "proofs": 0,
+      "transactions": 0
+    },
+    "replay": {
+      "steps": 18,
+      "proofs": 3,
+      "transactions": 0
+    },
+    "sourceDigests": {
+      "board": "73d65ee9b3b5f1876a5fe0bf3b3c4d398a86e09f0cfe536ee2ef66ab1b7f810f",
+      "scalar": "0bdabe57c1fd9597ec47e7cc621766c721a07a77a630fd60c279e3d25b2256dc"
+    },
+    "packageDigests": {
+      "board": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+      "scalar": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc"
+    },
+    "artifactIdentities": {
+      "board": {
+        "compilerName": "CABOL",
+        "compilerVersion": "cabol-0.1.0",
+        "executorName": "cabol-compact-executor",
+        "executorSha256": "7faf22d535c619d66ccd113990947ab03a1662efc50a378b81283531a7748769",
+        "executorVersion": "0.1.0",
+        "publicProfileSha256": "3cf46cfb08ef14e939a33e7d18b224dc8b90e08b4cd4b0f109b6fe5c7ff8b6d0"
+      },
+      "scalar": {
+        "compilerName": "CABOL",
+        "compilerVersion": "cabol-0.1.0",
+        "executorName": "cabol-compact-executor",
+        "executorSha256": "7faf22d535c619d66ccd113990947ab03a1662efc50a378b81283531a7748769",
+        "executorVersion": "0.1.0",
+        "publicProfileSha256": "3cf46cfb08ef14e939a33e7d18b224dc8b90e08b4cd4b0f109b6fe5c7ff8b6d0"
+      }
+    },
+    "pins": {
+      "irMinor": 0,
+      "runtime": {
+        "compactJs": "2.5.0",
+        "compactRuntime": "0.16.0",
+        "midnightJs": "4.0.4",
+        "nodeMajor": 24,
+        "proofServer": "8.0.3",
+        "walletFacade": "3.0.0"
+      },
+      "serializer": {
+        "format": "ir-source-v2",
+        "kind": "cabol-ocaml",
+        "major": 2,
+        "minor": 0,
+        "revision": "b3551952593f44e82308ca4802bfb849453ea199"
+      },
+      "zkirSha256": "38977b5859daba242c23630548828176167035a251540166c59cb56b96388db5",
+      "zkirVersion": "2.1.0"
+    }
+  },
+  "verification": [
+    {
+      "kind": "immutable source and executable read-only comparison",
+      "command": "/usr/bin/env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=10s 60 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 -B - <<'PY'\nimport hashlib,json,pathlib,subprocess\nP=pathlib.Path\nG='/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin/git'\npin='a83b9c44c56d29d066a990a78eb09779717add77'\noriginal='678d6bbb2ff4495ca927bf784960ac5e96821786'\nprevious='488ce2c7daa20e1ac249b168dbc9d178b95a01b0'\nroot=P('/nix/store/4x9v8wxnz11bmxw6la9vvvnyiwd0wzlw-source')\ndef git(*args): return subprocess.run([G,*args],check=True,stdout=subprocess.PIPE,timeout=20).stdout\ndef sha(data): return hashlib.sha256(data).hexdigest()\nrows=[]\nfor raw in git('ls-tree','-rz',pin,'--','src','dune-project','cabol.opam').split(b'\\0'):\n if not raw: continue\n meta,path=raw.split(b'\\t',1);mode,kind,blob=meta.split()\n assert kind==b'blob'\n rows.append((path.decode(),mode.decode(),blob.decode()))\nraw=git('cat-file','--batch') if False else subprocess.run([G,'cat-file','--batch'],input=('\\n'.join(blob for _,_,blob in rows)+'\\n').encode(),stdout=subprocess.PIPE,check=True,timeout=20).stdout\noffset=0;manifest=[];mismatch=[]\nfor path,mode,blob in rows:\n end=raw.index(b'\\n',offset);header=raw[offset:end].split();size=int(header[2]);content=raw[end+1:end+1+size];offset=end+size+2\n actual=(root/path).read_bytes() if mode!='120000' else str((root/path).readlink()).encode()\n if actual!=content:mismatch.append(path)\n manifest.append(path+'\\t'+sha(content))\nstored=sorted(str(p.relative_to(root)) for p in root.rglob('*') if p.is_file() or p.is_symlink())\nassert stored==sorted(p for p,_,_ in rows), 'store file set differs'\nassert len(rows)==641 and not mismatch\nchanged=git('diff','--name-only',previous,original).decode().splitlines()\ncaptured_mismatch=[p for p in changed if git('show',original+':'+p)!=git('show',pin+':'+p)]\nassert len(changed)==29 and not captured_mismatch\nhead_changes=git('diff','--name-only',pin,'HEAD','--','src','dune-project','cabol.opam').decode().splitlines()\nassert not head_changes\nout=P('/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product')\nwrapper=(out/'bin/cabol').read_bytes();real=(out/'bin/.cabol-wrapped').read_bytes()\nwrapper_hash=sha(wrapper);real_hash=sha(real)\nassert wrapper_hash=='7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638'\nassert real_hash=='7e32a2829f9a4f7897b5bac253424fabfc741812a8f4d6c1fdaeb2c315cf9c14'\nassert str(out/'bin/.cabol-wrapped').encode() in wrapper\nassert b'/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0/bin/cabol-midnight-runtime' in wrapper\nprint(json.dumps({'sourceFiles':len(rows),'sourceBytes':sum((root/p).stat().st_size for p,_,_ in rows),'sourceManifestSha256':sha(('\\n'.join(manifest)+'\\n').encode()),'storeFileSetExact':True,'gitBytesExact':True,'capturedChangedPaths':len(changed),'capturedChangedPathsExact':not captured_mismatch,'compilerFilesetUnchangedAtReviewHead':not head_changes,'wrapperSha256':wrapper_hash,'realCompilerSha256':real_hash,'wrapperExecTargetExact':True,'wrapperRuntimeTargetExact':True,'helperChangesSinceCompilerPin':git('diff','--name-only',pin,'HEAD','--','scripts/test/midnight_product_acceptance.py','scripts/test/midnight_product_sdk.py','scripts/test/midnight_product_installed.sh').decode().splitlines()},indent=2))\n\nPY",
+      "exitCode": 0,
+      "elapsedSeconds": 2.651795917
+    },
+    {
+      "kind": "pure production validator, prerequisite admission, public hashes and negative controls",
+      "command": "/usr/bin/env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=5s 30 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 -B - <<'PY'\nimport copy,hashlib,importlib.util,json,pathlib,re,types\nP=pathlib.Path\nd=P('lode/critical-review/midnight-product-implementation-2026-10-03')\ndef digest(p): return hashlib.sha256(P(p).read_bytes()).hexdigest()\nspec=importlib.util.spec_from_file_location('acceptance_review',P('scripts/test/midnight_product_acceptance.py'))\nm=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)\nq=json.loads((d/'H-captured678-installed-proof-qualification.json').read_text())\noff_path=d/'H-captured678-offline-first-pass.json';rep_path=d/'H-captured678-replay-first-pass.json'\noff=m.load_json(off_path);rep=m.load_json(rep_path)\nchecks=[];rejections=[]\nfor report in (off,rep):\n m.validate_gate_report(report);checks.append(report['mode']+'-production-v2-validator')\nfor kind,path in [('offline',off_path),('replay',rep_path)]:\n row=q['reports'][kind];report=off if kind=='offline' else rep\n assert digest(path)==row['sha256']\n assert len(report['steps'])==row['steps']\n assert sum(r['proofCount'] for r in report['proofs'])==row['proofs']\n assert len(report['transactions'])==row['transactions']==0\n assert report['installedCli']==q['installedCli'] and report['installedCliSha256']==q['installedCliSha256']\n assert report['elapsedSeconds']==row['elapsedSeconds']\nfor key in ('installedCli','installedCliSha256','sources','pins','packages','artifacts'):\n assert off[key]==rep[key]\nassert rep['prerequisites']==[{'mode':'offline','networkId':'devnet','sha256':digest(off_path)}]\nfor family,path in {'board':'examples/midnight/privacy_bulletin_board.cabol','scalar':'test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol'}.items():\n assert off['sources'][family]==digest(path)\ndef admit(base):\n gate=m.Acceptance.__new__(m.Acceptance)\n gate.args=types.SimpleNamespace(mode='replay',network='devnet',prerequisite=[str(off_path)],max_evidence_age=86400)\n gate.report=copy.deepcopy(base);gate.report['prerequisites']=[]\n gate.prerequisites()\n return gate.report['prerequisites']\nassert admit(rep)==rep['prerequisites']\nchecks.append('production-prerequisite-admission')\nmutations=[\n ('missing-step',lambda r:r['steps'].pop()),\n ('duplicate-step',lambda r:r['steps'].__setitem__(1,copy.deepcopy(r['steps'][0]))),\n ('wrong-exit',lambda r:r['steps'][0].update(exitCode=2)),\n ('cleanup-false',lambda r:r['steps'][0].update(ownedProcessGroupStopped=False)),\n ('step-false',lambda r:r['steps'][0].update(passed=False)),\n ('v1-report',lambda r:r.update(version=1)),\n ('mock-report',lambda r:r.update(evidenceKind='mock-orchestration')),\n ('malformed-wrapper-digest',lambda r:r.update(installedCliSha256='invalid')),\n ('wrong-runtime-pin',lambda r:r['pins']['runtime'].update(midnightJs='0.0.0')),\n ('missing-source',lambda r:r['sources'].pop('board')),\n ('family-executor-mismatch',lambda r:r['artifacts']['scalar'].update(executorSha256='0'*64)),\n ('transaction-in-replay',lambda r:r['transactions'].append({'family':'board','step':'deploy'})),\n ('missing-prerequisite',lambda r:r['prerequisites'].clear()),\n ('malformed-prerequisite-digest',lambda r:r['prerequisites'][0].update(sha256='invalid')),\n ('missing-proof',lambda r:r['proofs'].pop()),\n ('unverified-proof',lambda r:r['proofs'][0].update(proofVerified=False)),\n ('wrong-proof-package',lambda r:r['proofs'][0].update(packageDigest='0'*64)),\n ('short-proof-count',lambda r:r['proofs'][0].update(proofCount=1)),\n ('wrong-proof-circuit',lambda r:r['proofs'][0].update(circuits=['wrong','post_message'])),\n ('duplicate-proof-reference',lambda r:r['proofs'][1].update(evidenceRef=r['proofs'][0]['evidenceRef']))\n]\nfor name,mutate in mutations:\n bad=copy.deepcopy(rep);mutate(bad)\n try:m.validate_gate_report(bad)\n except m.GateError as e:rejections.append({'control':name,'diagnostic':str(e)})\n else:raise AssertionError('mutation accepted: '+name)\nfor name,mutate in [\n ('different-installed-wrapper',lambda r:r.update(installedCliSha256='0'*64)),\n ('different-installed-path',lambda r:r.update(installedCli='/nix/store/example/bin/cabol')),\n ('different-source',lambda r:r['sources'].update(board='0'*64)),\n ('different-zkir-pin',lambda r:r['pins'].update(zkirSha256='0'*64))]:\n bad=copy.deepcopy(rep);mutate(bad)\n try:admit(bad)\n except m.GateError as e:rejections.append({'control':name,'diagnostic':str(e)})\n else:raise AssertionError('binding mutation accepted: '+name)\nm.validate_gate_report(off);m.validate_gate_report(rep)\nchecks.extend(['offline-unmodified-positive-control','replay-unmodified-positive-control'])\nlogs={}\nfor name,row in q['reports']['logs'].items():\n assert digest(row['record'])==row['sha256']\n logs[name]=P(row['record']).read_text()\nfor name,report in [('installed-offline',off),('replay',rep)]:\n completed=re.findall(r'^acceptance: (\\S+) passed$',logs[name],re.M)\n assert completed==[r['step'] for r in report['steps']]\n assert logs[name].endswith('acceptance: pass\\n')\nassert all(('ℹ '+k+' '+str(n)) in logs['installed-offline'] for k,n in [('tests',11),('pass',11),('fail',0),('skipped',0),('cancelled',0),('todo',0)])\nassert 'Installed singleton runtime and pinned SDK HTTP polling cleanup: PASS' in logs['installed-offline']\nassert logs['sdk'].splitlines()==['SDK gate: checking board bundle','SDK gate: checking scalar bundle','SDK gate: running six composition tests','SDK gate: 6 passed, 0 failed, 0 skipped']\nsource_doc=json.loads((d/'H-captured678-source-documentation-checks.json').read_text())\nsource_raw=json.loads((d/'H-captured678-source-checks-first.json').read_text())\nassert digest(d/'H-captured678-source-checks-first.json')==source_doc['sourceCheckRawSha256']\nassert digest(d/'H-captured678-walkthrough-first.log')==source_doc['walkthrough']['logSha256']\nassert len(source_raw['checks'])==source_doc['sourceChecks']==2\nassert source_raw['installedCli']==source_doc['installedCli']==q['installedCli']\nfor row in source_raw['checks']:\n a=row['diagnostic'];assert row['exitCode']==0 and a['sourceChecked'] and a['kind']=='source'\n assert all(a[x] is False for x in ['compileSucceeded','artifactReady','deploymentReady'])\n assert a['proofVerified']==a['chainOutcome']=='not-requested'\nassert 'Ran 17 tests in 2.181s\\n\\nOK\\n' in (d/'H-captured678-walkthrough-first.log').read_text()\nbuild=json.loads((d/'H-captured678-native-build.json').read_text())\nassert digest(d/build['buildLog'])==build['buildLogSha256']\nstatus=json.loads(P('lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json').read_text())\nassert status['captured678InstalledProof']==q\nassert status['captured678Devnet']['status']=='running' and status['captured678Devnet']['terminalExecSession']==61316\nold=d/'H-current-installed-offline-pass.json'\nold_report=m.load_json(old);old_replay=m.load_json(d/'H-current-installed-replay-first-pass.json')\nassert '/09gd4m95' in old_report['installedCli'] and old_replay['installedCli']==old_report['installedCli']\nassert old_report['installedCli']!=off['installedCli']\nassert status['currentInstalledOffline']['source']=='cd9c65c6e740ba2ced53a6048798161958e4f0cb'\nassert status['currentRealReplay']['candidate']=='cd9c65c6e740ba2ced53a6048798161958e4f0cb'\nchecks.extend(['qualification-report-hashes-counts-identities','raw-log-step-order','installed11-singleton-polling','sdk-helper-stdout6','source2-readiness-split','walkthrough17-log','new-qualification-status-copy','historical09gd-scope-retained','devnet61316-still-running-at-review-pin'])\npaths=[off_path,rep_path,d/'H-captured678-native-build.json',d/'H-captured-source-native-evaluation.json',d/'H-captured678-installed-proof-qualification.json',d/'H-captured-target-refresh-second.json',d/'H-captured678-native-first.log',d/'H-captured678-source-documentation-checks.json',d/'H-captured678-source-checks-first.json',d/'H-captured678-walkthrough-first.log',P('scripts/test/midnight_product_acceptance.py'),P('scripts/test/midnight_product_sdk.py'),P('scripts/test/midnight_product_installed.sh'),P('test/midnight_product/installed/sdk-smoke.mjs'),P('nix/cabol.nix'),P('lode/MIDNIGHT-PRODUCT-WORKFLOW-STATUS.json'),P('lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md')]\npaths += [P(row['record']) for row in q['reports']['logs'].values()]\nprint(json.dumps({'positiveChecks':checks,'negativeControls':rejections,'negativeControlCount':len(rejections),'evidenceSha256':{str(p):digest(p) for p in paths},'offline':{'steps':len(off['steps']),'proofs':0,'transactions':len(off['transactions'])},'replay':{'steps':len(rep['steps']),'proofs':sum(p['proofCount'] for p in rep['proofs']),'transactions':len(rep['transactions'])},'sourceDigests':off['sources'],'packageDigests':off['packages'],'artifactIdentities':off['artifacts'],'pins':off['pins']},indent=2))\n\nPY",
+      "exitCode": 0,
+      "elapsedSeconds": 0.031416416
+    }
+  ],
+  "executionNotes": [
+    "All Python checks used env -i, PATH=/usr/bin:/bin, -B and explicit immutable Python/timeout executables. Static Git reads used an explicit Git executable. Source comparison had a 60-second timeout plus 10-second grace; report controls had 30 seconds plus 5 seconds.",
+    "The initial reviewer report probe exited 1 at its log-order assertion because the reviewer regular expression escaped the backslash twice. Corrected only the in-memory probe expression; the complete rerun passed. Production files and evidence were unchanged. The failed attempt is not counted as passing verification.",
+    "Only pure acceptance validation and prerequisite admission were called. Acceptance.prepare/run, SDK helper execution, actual compiler execution, Node/SDK imports, Nix evaluation/builds, Dune, network, wallet/profile/secret/state reads and private/native-stderr reads were not performed.",
+    "No heavyweight suite was run because this was an explicitly bounded evidence review. The 81-method acceptance aggregate, 195-test Node aggregate, current-source compatibility and preprod/mainnet gates remain separate controller work.",
+    "Public package, executor, ZKIR and profile identities were checked for recorded consistency and exact prerequisite binding. Actual private bundles/profiles/proof records were not opened. The derivation-to-output construction is supported by the controller's public record and immutable artifact identities, not an independent Nix rebuild or derivation reevaluation.",
+    "SDK helper stdout is deterministic and has the same bytes as the historical helper summary. Its fresh-run attribution comes from the new controller qualification record and session 43921, not a unique marker in that log; no raw underlying Node TAP is available.",
+    "Reports are controller-held evidence, not signed attestations. Validator acceptance and mutation rejection check completeness and consistency; they do not independently re-prove cryptography, attest historical execution, or query chain state."
+  ],
+  "limits": [
+    "The primary verdict is the captured678 native/installed/offline/SDK/local-proof prerequisite qualification at the original review pin.",
+    "No preprod or mainnet readiness, funding, compatibility execution, full 81-method acceptance result, full 195-test Node result, visual walkthrough result, or general language-family semantic correctness is accepted here.",
+    "Original devnet session 61316 remains running in the original pinned STATUS. Its later terminal outcome is accepted only in the separately pinned appendix below.",
+    "No push, fallback provider dispatch, nested agent, implementation change, external service call or unrelated-process signal occurred."
+  ],
+  "devnetEvidenceAppendix": {
+    "authorization": "After the prerequisite evidence checks finished, the controller supplied b5a6603d05a2e5b3a19cbd743517bb01adf4b821 and explicitly authorized an evidence-only appendix for H-captured678-devnet-first-pass.json, its log and H-captured678-devnet-qualification.json. These three artifacts were read with git show at that exact pin; the worktree was not rebased.",
+    "verdict": "ACCEPT",
+    "scope": "Retained local devnet captured678/wq terminal gate evidence only. No live execution was performed by this reviewer.",
+    "verification": {
+      "verdict": "ACCEPT",
+      "reviewPin": "b5a6603d05a2e5b3a19cbd743517bb01adf4b821",
+      "productionValidatorUnchanged": true,
+      "productionValidation": "PASS",
+      "productionPrerequisiteAdmission": "PASS",
+      "positiveRestoredControl": "PASS",
+      "evidenceSha256": {
+        "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-devnet-first-pass.json": "56931027583d5eebf7f54acc8688f1f3519d4166aa141a43868d5791d617ea8b",
+        "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-devnet-first-pass.log": "01602f27f227f9323c466a53fefeba0081959621b684e06996c09b58a1e3d0a5",
+        "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-devnet-qualification.json": "18963f6dce0bbdf7b3ef1c18d719237a1a4a4594e460e5ce2248ea6cef1d96f3"
+      },
+      "steps": 42,
+      "proofs": 3,
+      "transactions": 5,
+      "distinctTxIds": 5,
+      "distinctTxHashes": 5,
+      "reads": 9,
+      "observations": 3,
+      "elapsedSeconds": 285.475,
+      "blockHeights": [
+        3825,
+        3832,
+        3842,
+        3848,
+        3853
+      ],
+      "prerequisites": [
+        {
+          "mode": "offline",
+          "networkId": "devnet",
+          "sha256": "ddebb1c237c7ec6f0a587a35f690678b6f89457f51a5f97f7b1614d4e486d8f3"
+        },
+        {
+          "mode": "replay",
+          "networkId": "devnet",
+          "sha256": "6899c85fec57e3047dcd1ba68faca25526307145a4c3108da4072c0acedb5605"
+        }
+      ],
+      "negativeControlCount": 17,
+      "negativeControls": [
+        {
+          "control": "missing-live-step",
+          "diagnostic": "Gate evidence row count mismatch"
+        },
+        {
+          "control": "missing-live-receipt",
+          "diagnostic": "Gate evidence row count mismatch"
+        },
+        {
+          "control": "duplicate-transaction-id",
+          "diagnostic": "Incoherent transaction or operation identity"
+        },
+        {
+          "control": "duplicate-transaction-hash",
+          "diagnostic": "Incoherent transaction or operation identity"
+        },
+        {
+          "control": "unconfirmed-transaction",
+          "diagnostic": "Incomplete confirmed transaction evidence"
+        },
+        {
+          "control": "receipt-package-mismatch",
+          "diagnostic": "Incomplete confirmed transaction evidence"
+        },
+        {
+          "control": "decreasing-height",
+          "diagnostic": "Incomplete confirmed transaction evidence"
+        },
+        {
+          "control": "missing-public-read",
+          "diagnostic": "Gate evidence row count mismatch"
+        },
+        {
+          "control": "unchecked-verifier-keys",
+          "diagnostic": "Incomplete or unbound public read evidence"
+        },
+        {
+          "control": "public-read-private-provider-contact",
+          "diagnostic": "Incomplete or unbound public read evidence"
+        },
+        {
+          "control": "missing-resume-observation",
+          "diagnostic": "Gate evidence row count mismatch"
+        },
+        {
+          "control": "resume-operation-mismatch",
+          "diagnostic": "Deployment observation changed the confirmed operation"
+        },
+        {
+          "control": "resume-receipt-mismatch",
+          "diagnostic": "Deployment observation changed the confirmed operation"
+        },
+        {
+          "control": "live-child-cleanup-false",
+          "diagnostic": "Gate command outcome mismatch"
+        },
+        {
+          "control": "missing-replay-prerequisite",
+          "diagnostic": "Required earlier gate evidence missing"
+        },
+        {
+          "control": "duplicate-offline-prerequisite",
+          "diagnostic": "Unexpected or duplicate prerequisite"
+        },
+        {
+          "control": "different-wrapper-prerequisite",
+          "diagnostic": "Prerequisite compiler, source or profile pins differ"
+        }
+      ]
+    },
+    "assessment": [
+      "The unchanged production v2 validator accepts the raw 42-step devnet report. Its compiler/source/pin/package/artifact identities match the reviewed offline and replay reports.",
+      "Both prerequisite digests equal the exact b3 offline/replay raw files. Production prerequisite admission accepts the pair; absence, duplication and wrapper-identity mutations reject.",
+      "Five confirmed transaction records have distinct txId and txHash values, correct operation/package/address bindings, and monotone block heights 3825, 3832, 3842, 3848 and 3853. Board and scalar deployments have distinct addresses.",
+      "Nine public-read records assert ledger checks, installed verifier-key checks and unavailable private providers. Three status/resume observations retain the original board deployment operation, address and receipt; they do not represent new transactions.",
+      "The public log has the same 42 completed steps as the raw report and ends in acceptance: pass. Raw and log hashes match the qualification record; reported elapsed time is 285.475 seconds. All step cleanup flags are true.",
+      "Fourteen malformed live-report controls and three prerequisite controls reject, followed by an unchanged positive pass."
+    ],
+    "command": "/usr/bin/env -i PATH=/usr/bin:/bin /nix/store/d72z8b7fvvcin2p84x7h5s0abkggplzc-coreutils-9.7/bin/timeout --kill-after=5s 30 /nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3 -B - <<'PY'\nimport copy,hashlib,importlib.util,json,pathlib,re,subprocess,types\nP=pathlib.Path\nG='/nix/store/9pa6rygnkrdp03j4ba0w6yb5qid5x3qb-git-2.49.0/bin/git'\npin='b5a6603d05a2e5b3a19cbd743517bb01adf4b821'\nd='lode/critical-review/midnight-product-implementation-2026-10-03/'\ndef git(*args):return subprocess.run([G,*args],check=True,stdout=subprocess.PIPE,timeout=10).stdout\ndef digest(b):return hashlib.sha256(b).hexdigest()\nnames=['H-captured678-devnet-first-pass.json','H-captured678-devnet-first-pass.log','H-captured678-devnet-qualification.json']\ndata={name:git('show',pin+':'+d+name) for name in names}\nreport=json.loads(data[names[0]]);log=data[names[1]].decode();q=json.loads(data[names[2]])\nspec=importlib.util.spec_from_file_location('acceptance_review',P('scripts/test/midnight_product_acceptance.py'))\nm=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)\nassert git('rev-parse','HEAD:scripts/test/midnight_product_acceptance.py')==git('rev-parse',pin+':scripts/test/midnight_product_acceptance.py')\nm.validate_gate_report(report)\nassert report['mode']==report['networkId']=='devnet' and report['status']==q['status']=='pass'\nassert q['rawSha256']==digest(data[names[0]]) and q['logSha256']==digest(data[names[1]])\nassert q['rawRecord']==d+names[0] and q['rawLog']==d+names[1]\nfor key in ('installedCli','installedCliSha256','elapsedSeconds','transactions','prerequisites','packages'):assert report[key]==q[key]\nassert len(report['steps'])==q['steps']==42 and len(report['transactions'])==5\nassert len(report['reads'])==q['reads']==9 and len(report['observations'])==q['observations']==3\nassert re.findall(r'^acceptance: (\\S+) passed$',log,re.M)==[r['step'] for r in report['steps']]\nassert log.endswith('acceptance: pass\\n')\noff_path=P(d+'H-captured678-offline-first-pass.json')\nreplay_path=P(d+'H-captured678-replay-first-pass.json')\nfor p in [off_path,replay_path]:\n before=m.load_json(p)\n for key in ('installedCli','installedCliSha256','sources','pins','packages','artifacts'):assert before[key]==report[key]\nexpected=[{'mode':mode,'networkId':'devnet','sha256':digest(p.read_bytes())} for mode,p in [('offline',off_path),('replay',replay_path)]]\nassert report['prerequisites']==expected\ndef admit(base,paths):\n gate=m.Acceptance.__new__(m.Acceptance);gate.report=copy.deepcopy(base);gate.report['prerequisites']=[]\n gate.args=types.SimpleNamespace(mode='devnet',network='devnet',prerequisite=[str(p) for p in paths],max_evidence_age=86400)\n gate.prerequisites();return gate.report['prerequisites']\nassert admit(report,[off_path,replay_path])==expected\nmutations=[\n ('missing-live-step',lambda r:r['steps'].pop()),\n ('missing-live-receipt',lambda r:r['transactions'].pop()),\n ('duplicate-transaction-id',lambda r:r['transactions'][1].update(txId=r['transactions'][0]['txId'])),\n ('duplicate-transaction-hash',lambda r:r['transactions'][1].update(txHash=r['transactions'][0]['txHash'])),\n ('unconfirmed-transaction',lambda r:r['transactions'][0].update(status='pending')),\n ('receipt-package-mismatch',lambda r:r['transactions'][0].update(packageDigest='0'*64)),\n ('decreasing-height',lambda r:r['transactions'][1].update(blockHeight=1)),\n ('missing-public-read',lambda r:r['reads'].pop()),\n ('unchecked-verifier-keys',lambda r:r['reads'][0].update(verifierKeysCheckedByInstalledRead=False)),\n ('public-read-private-provider-contact',lambda r:r['reads'][0].update(privateProvidersUnavailable=False)),\n ('missing-resume-observation',lambda r:r['observations'].pop()),\n ('resume-operation-mismatch',lambda r:r['observations'][1].update(operationId=r['transactions'][1]['operationId'])),\n ('resume-receipt-mismatch',lambda r:r['observations'][1]['receipt'].update(txHash='0'*64)),\n ('live-child-cleanup-false',lambda r:r['steps'][0].update(ownedProcessGroupStopped=False))]\nrejected=[]\nfor name,mutate in mutations:\n bad=copy.deepcopy(report);mutate(bad)\n try:m.validate_gate_report(bad)\n except m.GateError as e:rejected.append({'control':name,'diagnostic':str(e)})\n else:raise AssertionError('accepted malformed live report: '+name)\nfor name,paths,changes in [('missing-replay-prerequisite',[off_path],{}),('duplicate-offline-prerequisite',[off_path,off_path],{}),('different-wrapper-prerequisite',[off_path,replay_path],{'installedCliSha256':'0'*64})]:\n bad=copy.deepcopy(report);bad.update(changes)\n try:admit(bad,paths)\n except m.GateError as e:rejected.append({'control':name,'diagnostic':str(e)})\n else:raise AssertionError('accepted bad prerequisite: '+name)\nm.validate_gate_report(report)\nprint(json.dumps({'verdict':'ACCEPT','reviewPin':pin,'productionValidatorUnchanged':True,'productionValidation':'PASS','productionPrerequisiteAdmission':'PASS','positiveRestoredControl':'PASS','evidenceSha256':{d+n:digest(data[n]) for n in names},'steps':42,'proofs':sum(p['proofCount'] for p in report['proofs']),'transactions':5,'distinctTxIds':len({t['txId'] for t in report['transactions']}),'distinctTxHashes':len({t['txHash'] for t in report['transactions']}),'reads':9,'observations':3,'elapsedSeconds':report['elapsedSeconds'],'blockHeights':[t['blockHeight'] for t in report['transactions']],'prerequisites':expected,'negativeControlCount':len(rejected),'negativeControls':rejected},indent=2))\n\nPY",
+    "exitCode": 0,
+    "elapsedSeconds": 1.07448375,
+    "limits": "Evidence validation only, not an independent chain query or SDK/proof rerun. Does not accept preprod/mainnet, full unit/Node aggregates, compatibility, source frontend gates or funding. The original prerequisite pin and its historical running status remain intact."
+  }
+}

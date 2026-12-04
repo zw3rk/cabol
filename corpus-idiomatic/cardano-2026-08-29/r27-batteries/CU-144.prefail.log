@@ -1,0 +1,41 @@
+battery: /tmp/CU-144.prefail.json
+unit: CU-144-plutus-apps-use-case-multisig  corpus-row: CC-0144
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "note": "fetched at pinned commit 2026-11-24; spend only; validate counts param-set signatures >= minNumSignatures (MultiSig.hs:62-69); datum/redeemer ()"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseMultiSig
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-144.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x23 (post-opt x21, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-threshold-met                       expect=accept default=reject o1=reject MISMATCH
+  why: source accepts: 2 of 3 param signatories signed, min 2 (MultiSig.hs:62-65); artifact rejects: zero-key placeholder unsatisfiable (vacuity row)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-144.prefail/prog-default.uplc:88:208: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-144.prefail/prog-o1.uplc:253:433: Evaluation error: Encountered error term
+row accept-exact-threshold                     expect=accept default=reject o1=reject MISMATCH
+  why: source accepts: sole signatory signed, min 1 instance; artifact rejects (vacuity row)
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-144.prefail/prog-default.uplc:88:208: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-144.prefail/prog-o1.uplc:253:433: Evaluation error: Encountered error term
+row reject-unsigned                            expect=reject default=reject o1=reject OK
+  why: source rejects: 0 signatures < min (MultiSig.hs:62-65); artifact rejects
+row reject-below-threshold                     expect=reject default=reject o1=reject OK
+  why: source rejects: 1 signature < min 2; artifact rejects
+row reject-unknown-signer                      expect=reject default=reject o1=reject OK
+  why: source rejects: signer outside param set; artifact rejects
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source has no minting policy; artifact SpendingScript cast fails on minting purpose
+rows_tested=6 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-threshold-met mismatch (default=reject o1=reject)
+  - row accept-exact-threshold mismatch (default=reject o1=reject)

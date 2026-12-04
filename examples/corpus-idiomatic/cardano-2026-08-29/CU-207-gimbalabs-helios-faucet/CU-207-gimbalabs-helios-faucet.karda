@@ -1,0 +1,122 @@
+/ unit-id: CU-207-gimbalabs-helios-faucet
+/ corpus-row: CC-0207
+/ source-repo: gimbalabs/ppbl-2024-helios-examples
+/ source-commit: 59037411336a80e8e48555a0b6173aa5ff55dddd
+/ source-path: contracts/faucet.hl
+/ source-sha256: aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-207-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)):
+/ the Withdraw path below is guard-free on the source's sender-keyed
+/ output checks (the continuation at the validator hash keeping the
+/ spent datum, the recipient output carrying withdrawalAmount faucet
+/ tokens, exactly one access token), so
+/ the pre-gap form REJECTED source-shaped Withdraw spends the source ACCEPTS
+/ (value-proven: r34 battery CU-207-gimbalabs-helios-faucet.prefail, CLAIM-NOT-VERIFIED,
+/ default and -O1). The guard cannot be restored on the locked surface
+/ (no output traversal keyed by validator hash, per-asset value reads or inline-datum inspection), so the unit refuses instead of
+/ shipping: the honest guard below spells the source Withdraw check, but
+/ the operand is inexpressible, so `karda check` and `karda compile`
+/ (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written.
+/ Battery refs: r34 battery CU-207-gimbalabs-helios-faucet.prefail (gap proof vs the pre-gap form) and CU-207-gimbalabs-helios-faucet.json (refusal, CLAIM-VERIFIED).
+
+
+
+/ Gimbalabs PPBL-2024 Helios faucet (contracts/faucet.hl, spending
+/ purpose), translated onto the locked Karda surface. A single faucet
+/ UTxO holds a stock of faucet tokens, and its datum states the
+/ per-withdrawal amount (withdrawalAmount) and the faucet token name
+/ (faucetTokenName). A Withdraw spend -- the redeemer names the
+/ recipient key hash (senderPkh) and the access-token name
+/ (accessTokenName) -- is valid only when the transaction pays the
+/ withdrawalAmount of faucet tokens out of the faucet UTxO to that
+/ recipient, ships exactly one access token to the same recipient,
+/ keeps exactly one continuation output at the script whose inline
+/ datum equals the spent datum, and conserves the faucet stock
+/ accordingly (faucet.hl:38-56).
+
+/ Mapping: the locked spendingValidator owns the raw ABI, the
+/ spending purpose (stated at the call site), and the required-Just
+/ decode of the spent output's datum -- the source's mandatory
+/ datumIn argument. The policy receives checked TxInfo and
+/ FaucetDatum values and no redeemer (KRD-15(4)), and no sanctioned
+/ TxInfo view exposes outputs, output addresses, values,
+/ per-asset-class quantities, output inline datums, or the current
+/ validator hash (KRD-06, KRD-15(5)-(6)); asset-class construction
+/ has no locked construct at all. Every one of the source's checks
+/ therefore needs machinery this surface does not sanction, and each
+/ is stated -- untranslated -- in the policy comments below.
+/ Accepting anything would authorize an unverified faucet drain, so
+/ the policy fails closed and never admits (KRD-17(b); the
+/ CU-017/CU-025/CU-040 karda posture). Net acceptance relation
+/ against the source: strictly stronger -- this artifact rejects
+/ every transaction; it accepts nothing the source accepts and
+/ nothing it rejects.
+
+/ FaucetDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares FaucetDatum
+/ as constrType tag 0 with the fields withdrawalAmount and
+/ faucetTokenName, in source order. The fixture module form attests
+/ only PubKeyHash and POSIXTime field types, so the concrete
+/ spellings of the integer amount field and the byte-array
+/ token-name field are the product datum library's implementation
+/ contract, as with the CU-040 status field; the gap is recorded.
+
+/ The Withdraw redeemer fields have no relocation: they are
+/ per-withdrawal transaction choices, not instance parameters, so
+/ KRD-19(3) datum relocation does not apply, and the locked policy
+/ ABI passes no redeemer regardless. The ACCESS_TOKEN_SYMBOL and
+/ FAUCET_TOKEN_SYMBOL module constants are the empty byte array in
+/ the pinned source (faucet.hl:15-16) and no frozen byte-array
+/ literal spelling exists on this surface (KRD-12); their only
+/ consumers, the MintingPolicyHash::new and AssetClass::new
+/ constructions, are themselves unexpressed constructs, so both
+/ constants are unrepresented here -- recorded gaps, not unresolved
+/ symbols (the CU-021 secret-parameter precedent).
+
+imports:`PlutusV3`FaucetDatumV1;
+
+/ Pure business logic receives checked TxInfo and FaucetDatum values.
+faucetLogic:{[tx;datum]
+  / Source obligations per Withdraw redeemer (faucet.hl:24-57):
+  / shape -- exactly one output locked by this validator's hash and
+  /   at least one output to senderPkh (38-39), else SPV5 rejects
+  /   (56);
+  / SPV1 -- the spent input's faucet-token quantity (22, 41) minus
+  /   the continuation output's (40) equals datum withdrawalAmount
+  /   (44);
+  / SPV2 -- the first output to senderPkh carries exactly
+  /   withdrawalAmount faucet tokens (42, 45);
+  / SPV3 -- that same output also carries exactly 1 access token of
+  /   the redeemer-named asset class (43, 46);
+  / SPV4 -- the continuation output's datum is inline and decodes to
+  /   a FaucetDatum equal to the spent one (47-53);
+  / and the wrong-redeemer arm rejects (59), unreachable with the
+  / source's single Withdraw constructor. Output traversal keyed by
+  / validator hash or sender key, per-asset-class value reads, and
+  / output inline-datum inspection are all outside the sanctioned
+  / surface, and the asset classes themselves cannot be constructed
+  / here. No sanctioned guard expresses any obligation, and a
+  / surrogate condition would state one the source does not make.
+  / tx and datum carry the combinator's checked types. Fail closed:
+  / a 0b result rejects every spend of the faucet UTxO.
+  require["withdrawal pays the recipient and keeps the faucet datum (recorded gap: no output/value traversal)";
+    FaucetWithdrawalPaysAmount[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  FaucetDatumV1.FaucetDatum;
+  faucetLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

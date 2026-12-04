@@ -1,0 +1,155 @@
+      * unit-id: CU-026-cardano-foundation-template-payment-spli
+      * corpus-row: CC-0026
+      * source-repo: cardano-foundation/cardano-templates
+      * source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+      * source-path: payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala
+      * source-sha256: 78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f
+      * license: MIT
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-22
+      * lane: w1-cu-026-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-026-PAYMENT-SPLITTER.
+       AUTHOR. "W1-CU-0026-CABOL".
+       DATE-WRITTEN. "2026-09-22".
+      *
+      * CABOL implementation of the Cardano Foundation Scalus
+      * payment-splitter template (PaymentSplitterValidator.scala,
+      * NaivePaymentSplitterValidator.spend; the file's naive
+      * full-validation variant, not the referenced
+      * OptimizedPaymentSplitterValidator). A pooled set of
+      * contract UTxOs is split equally among a fixed payee list;
+      * one payee funds and submits the payout transaction and
+      * receives their change back alongside their equal share.
+      *
+      * Source policy (the spend entry accepts iff ALL legs hold):
+      *   1. Own input found: the spending input (ownRef) is
+      *      located among tx.inputs (51-52) and its credential is
+      *      the contract credential other contract inputs must
+      *      match.
+      *   2. Input classification (56-73): every input is either
+      *      a payee input — at most one, the fee payer ("Already
+      *      found a fee payer") — or a contract input, which must
+      *      carry lovelace only ("Contract input must contain
+      *      only ADA"); any other input fails ("Input not from
+      *      the contract or payer").
+      *   3. Fee payer present (75-77): "Fee payer not found in
+      *      inputs".
+      *   4. Output scan (79-92): every output pays a public-key
+      *      credential ("Output to script is not allowed") and
+      *      lovelace is summed per receiving credential.
+      *   5. Per-payee legs (94-107): every paid credential is in
+      *      the payee list ("Output must be to a payee"); the
+      *      fee payer's total is the change-carrying output; all
+      *      other payees receive the identical amount ("Payee
+      *      must receive exact split").
+      *   6. Complete payout (109): the number of distinct paid
+      *      payees equals payees.length ("Not all payees were
+      *      paid").
+      *   7. Remainder arithmetic (110-126): with more than one
+      *      payee, contract inputs cover nPayed x split with a
+      *      leftover reminder of 0 or more but less than nPayed
+      *      lovelace ("value to be payed to payees is too low").
+      *
+      * The datum (Option[Data]) and redeemer (Data) are declared
+      * by the source but never consulted; both Nothing and Some
+      * datums are accepted, so neither gates this artifact.
+      *
+      * Capability gaps on the locked surface (per CBL-26, not
+      * silenced). The whole acceptance condition is inexpressible:
+      *   - Input introspection: findOwnInputOrFail's own-input
+      *     lookup, the payee/contract credential classification,
+      *     and the ADA-only value test have no attested construct
+      *     (inputs remain opaque Data; no Address, credential or
+      *     value typing; CBL-25 whole-record introspection gap).
+      *   - Output introspection: scanning tx.outputs, reading
+      *     each output address credential, and the per-payee
+      *     lovelace sums have no locked construct.
+      *   - Value arithmetic: the equal-split comparison, the fee
+      *     payer change carry, and the reminder bounds have no
+      *     value algebra on the locked surface.
+      *   - Payee census: payees.length has no list-length
+      *     intrinsic (CBL-25); OCCURS DYNAMIC is a declared
+      *     shape, not a runtime count.
+      *   - The payees are a validator parameter (payeesData,
+      *     List[ByteString] of key hashes; each splitter group
+      *     instantiates its own script). The locked entry consumes
+      *     one raw ScriptContext argument (LD-C3) and has no
+      *     validator-parameter construct, so the payee list
+      *     relocates into the spending datum (CBL-30(3) default;
+      *     CU-025 precedent) — an instance/trust-model change:
+      *     payee selection moves to output-datum configuration.
+      *     The artifact never consults it (see posture). The
+      *     source's datum payload is untyped Data, so the typed
+      *     PAYEE shape is the relocation's imposed reading
+      *     (disclosed deviation).
+      *
+      * Posture (CBL-28(b), fail-closed): with every leg of the
+      * source's acceptance condition inexpressible, any accept
+      * path would authorize moving the pooled funds under no
+      * verification, so the artifact rejects every spend. Net
+      * acceptance relation: strictly STRONGER than the source —
+      * it accepts nothing where the source conditionally accepts
+      * compliant equal-split payouts, and accepts no input the
+      * source would reject. No signer or time gate is fabricated:
+      * the source requires no signature and no deadline.
+      * Non-spending purposes reject at the TAG 1 boundary (LD-C3).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (own-input; gap)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (scan; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe Data = Nothing | Just; the payload carries the
+      * relocated payees parameter (see banner): a list of payee
+      * key hashes, any number of them.
+             03 SPLIT-DATUM    USAGE DATA TAG 0 OPTIONAL.
+                04 PAYEE
+                   PIC X(28) USAGE PAYMENT-KEY-HASH
+                   OCCURS DYNAMIC.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-SPLIT.
+      *
+      *    The source's seven acceptance legs (banner 1-7) all
+      *    need transaction input/output and value introspection
+      *    with no locked-surface construct (banner; CBL-25).
+      *    The datum and redeemer are unconsulted in the source,
+      *    so nothing else may be gated either. Fail closed
+      *    (CBL-28(b)): every spend of the splitter UTxOs
+      *    rejects.
+      *
+           REJECT BECAUSE
+               "SPLIT POLICY NOT EXPRESSIBLE ON LOCKED SURFACE".
+       END CONTRACT CU-026-PAYMENT-SPLITTER.

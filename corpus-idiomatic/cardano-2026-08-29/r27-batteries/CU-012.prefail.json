@@ -1,0 +1,53 @@
+{
+ "unit": "CU-012-cardano-foundation-template-crowdfund-sc",
+ "corpus_row": "CC-0012",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-012-cardano-foundation-template-crowdfund-sc/CU-012-cardano-foundation-template-crowdfund-sc.pascard",
+ "artifact_sha256": "0aab4e93c5cb655d836f04f4e0ce27ca9433fc5e7c65558b032022e8328420a5",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "crowdfund/fullstack/scalus/Crowdfunding.scala",
+  "note": "spend Create(fail)/Donate/Withdraw/Reclaim (Crowdfunding.scala:255-365); Create only valid for minting"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-withdraw-valid",
+   "expect": "accept",
+   "why": "source accepts: goal met, late, recipient-signed, recipient paid, donations consumed (Crowdfunding.scala:handleWithdrawSpend); artifact constr-2 guards hold",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 20000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d70, I 1)])], Constr 1 [Constr 0 [I 12000, I 10000, B #31313131313131313131313131313131313131313131313131313131, I 8000, I 0, B #70707070707070707070707070707070707070707070707070707070]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #31313131313131313131313131313131313131313131313131313131], Constr 1 []], Map [(B #, Map [(B #, I 12000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 12000, I 10000, B #31313131313131313131313131313131313131313131313131313131, I 8000, I 0, B #70707070707070707070707070707070707070707070707070707070]]]]))"
+  },
+  {
+   "name": "reject-create-on-spend",
+   "expect": "reject",
+   "why": "PROBE fail-open: artifact constr-0 bare-accepts; source fails Create on spend (Crowdfunding.scala:363-364)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 0, I 10000, B #31313131313131313131313131313131313131313131313131313131, I 8000, I 0, B #70707070707070707070707070707070707070707070707070707070]]]]))"
+  },
+  {
+   "name": "reject-donate-nochecks",
+   "expect": "reject",
+   "why": "PROBE fail-open: artifact constr-1 bare-accepts; source Donate needs deadline, datum update, donation token (Crowdfunding.scala:367-425)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 0, I 10000, B #31313131313131313131313131313131313131313131313131313131, I 8000, I 0, B #70707070707070707070707070707070707070707070707070707070]]]]))"
+  },
+  {
+   "name": "reject-withdraw-diverted",
+   "expect": "reject",
+   "why": "PROBE fail-open: goal met, late, recipient-signed but recipient paid nothing; source rejects (recipient must receive funds); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 12000, I 10000, B #31313131313131313131313131313131313131313131313131313131, I 8000, I 0, B #70707070707070707070707070707070707070707070707070707070]]]]))"
+  },
+  {
+   "name": "accept-reclaim-valid",
+   "expect": "accept",
+   "why": "source accepts: goal failed, late reclaim returning donations (Crowdfunding.scala:324-361); artifact constr-3 fence holds",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [Constr 1 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 20000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #63616d70, I 1)])], Constr 1 [Constr 0 [I 5000, I 10000, B #31313131313131313131313131313131313131313131313131313131, I 8000, I 0, B #70707070707070707070707070707070707070707070707070707070]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #32323232323232323232323232323232323232323232323232323232], Constr 1 []], Map [(B #, Map [(B #, I 5000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #32323232323232323232323232323232323232323232323232323232], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 5000, I 10000, B #31313131313131313131313131313131313131313131313131313131, I 8000, I 0, B #70707070707070707070707070707070707070707070707070707070]]]]))"
+  },
+  {
+   "name": "reject-reclaim-early",
+   "expect": "reject",
+   "why": "source rejects: reclaim only after deadline; artifact rejects: StartsAfter fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #32323232323232323232323232323232323232323232323232323232], Constr 1 []], Map [(B #, Map [(B #, I 5000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #32323232323232323232323232323232323232323232323232323232], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 5000, I 10000, B #31313131313131313131313131313131313131313131313131313131, I 8000, I 0, B #70707070707070707070707070707070707070707070707070707070]]]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+}

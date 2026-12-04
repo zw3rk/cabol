@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-045-minswap-stableswap.log
+unit: CU-045-minswap-stableswap  corpus-row: CC-0045
+oracle: {"blob_sha": "02a02f405ed55d30a4c25666eb0f32b79869850d", "commit": "0f093d57f158572437f7fb02b967672508867a19", "note": "spend ApplyPool/WithdrawAdminFee/UpdateAmp; all arms fail closed; converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-045-minswap-stableswap.prefail.karda", "path": "validators/pool_validator.ak", "repo": "minswap/minswap-stableswap", "sha256": "3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 280, column 5-line 280, column 29: unknown function `ApplyPoolKeepsPoolOutput`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 280, column 5-line 280, column 29: unknown function `ApplyPoolKeepsPoolOutput`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

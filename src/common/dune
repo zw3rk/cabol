@@ -1,0 +1,44 @@
+(rule
+ (targets release_profile.ml)
+ (action
+  (with-stdout-to
+   %{targets}
+   (bash "if [ %{profile} = release ]; then printf 'let is_release = true\n'; else printf 'let is_release = false\n'; fi"))))
+
+(library
+ (name cabol_common)
+ (public_name cabol.common)
+ (modules
+  ast
+  ast_pp
+  hex
+  optimization_level
+  check_policy
+  debug_env
+  release_profile
+  type_expansion
+  plutus_v3
+  purpose_payload
+  ledger_v3
+  linkage_role
+  purpose
+  phase_timings
+  cip57
+  cip171
+  sha256
+  secure_os)
+ ; Select the installed C provider first, as required by Digestif's link order.
+ (libraries digestif.c unix)
+ (foreign_stubs
+  (language c)
+  (names secure_os_stubs)
+  (flags (:standard -std=c11 -Werror=vla -pedantic -Wall -Wextra)))
+ ; Keep the operation-parameterized implementation core out of the installed
+ ; module set.  Only the sealed production facade is public.
+ (preprocessor_deps secure_os_core.ml)
+ (preprocess
+  (per_module
+   ((action
+     (bash
+      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Secure_os_core = struct'; cat '%{dep:secure_os_core.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
+    secure_os))))

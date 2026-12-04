@@ -1,0 +1,8 @@
+=== START build: make build ===
+Building CABOL compiler...
+File "src/tools_dump/dune", line 4, characters 10-27:
+4 |  (modules dump_blaster_lean))
+              ^^^^^^^^^^^^^^^^^
+Error: Module Dump_blaster_lean doesn't exist.
+make: *** [Makefile:18: build] Error 1
+RESULT build FAIL rc=2 dur=2s

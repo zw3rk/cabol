@@ -1,0 +1,150 @@
+{
+  "format": "cabol-captured-integration-registration-revision",
+  "version": 1,
+  "date": "2026-10-04",
+  "status": "corrected DA registration and strengthened guard ready for fresh independent review; new9 pass; unchanged historical24 retain2 failures; not integrated or qualified",
+  "provenance": {
+    "base": "026671e678e2969bfc690e812aedf0df66209b68",
+    "originalMerge": "a71e680a1de05e74050f7b8712fb0cb0956dc151",
+    "controllerInput": "c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af",
+    "capturedInput": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "commonAncestor": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-20261004",
+    "branch": "midnight/integration-refresh-third-20261004"
+  },
+  "correction": {
+    "finding": "Initial author conflict-only resolution omitted captured DA outside the conflict. The prior 77-stanza guard and completeness claim were insufficient.",
+    "resolution": "Append exact b5 DA comment and whole stanza, keep exact IA and all 76 protected c12 stanzas. No original source file or old test body edited.",
+    "historicalReport": "Preserved verbatim; this revision supersedes its registry-completeness claim, not its recorded test outcomes.",
+    "expectedStanzas": 78
+  },
+  "wholeInputComparison": {
+    "controllerStanzas": 76,
+    "capturedStanzas": 4,
+    "previousCapturedStanzas": 2,
+    "newRegistrationNames": [
+      "test_ia_own_script_identity",
+      "test_da_continuation_datum"
+    ],
+    "changedExistingCapturedRegistrationNames": [
+      "test_va_value_predicates"
+    ],
+    "changedExistingDisposition": "Keep c12 VA complete stanza including sequential action; captured old VA has no action. RA matches exactly.",
+    "capturedAdditionTokenPins": {
+      "test_ia_own_script_identity": "951fdd544b23a577b4780c9378b9e71a3c0918d775ac783dc3963e527e53f7e5",
+      "test_da_continuation_datum": "ef6c64511b59c9a20ed155c9a70e3506b0676a558a95f4dd67490bb448a7cb48"
+    },
+    "inputWholeFileBlobs": {
+      "678d6bbb2ff4495ca927bf784960ac5e96821786": "7738899561b1827391c9dd9eeaa611d7a38eb8e6",
+      "c12b2bf3d0747c04efa2bd3d4e66fe0ea42884af": "b27560b7d3bb74ad9af824fd2767c7b998ab4426",
+      "b5a533dda2148e7cc16948efbd39b1bcbb1eba97": "3f367137115129f44cb9302fb2777ce58433b766"
+    },
+    "fixtureIdentity": "Both embedded complete prior/captured input source fixtures compared byte-for-byte to their exact Git blobs. No fixture selected solely from conflict text.",
+    "protectedInventoryTokenPins": 76
+  },
+  "unchangedEvidence": {
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third.json": "afa1047bea5796abaf876765daa3ab51eaba4d4d",
+    "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch": "14b5a0e5a5a32e4247fba8ef52a29d28c35a11dc",
+    "test/adabasic/test_dune_registration_inventory.py": "890025994d836cef01814d0ceb295470686f28b4",
+    "test/adabasic/test_dune_registration_additions.py": "203cf162cb6088ac9c7e53eae939ecdcc59b63b0",
+    "test/adabasic/test_dune_registration_quoted_names.py": "606ee644abbddaa4dab23b513299fca462046ca7"
+  },
+  "guard": {
+    "file": "test/adabasic/test_dune_registration_capture_merge.py",
+    "testMethods": 9,
+    "retainedMethods": [
+      "test_complete_union_is_accepted",
+      "test_omitted_ia_is_rejected",
+      "test_each_lost_protected_stanza_is_rejected",
+      "test_changed_ia_fields_are_rejected",
+      "test_exact_and_changed_ia_duplicates_are_rejected"
+    ],
+    "newMethods": [
+      "test_omitted_da_is_rejected",
+      "test_changed_da_fields_are_rejected",
+      "test_exact_and_changed_da_duplicates_are_rejected",
+      "test_captured_addition_inventory_is_complete"
+    ],
+    "pairedCases": "Complete78 union accepted; missing each protected76/IA/DA rejected; IA/DA field mutations and exact/changed/bare/quoted/escaped duplicate names rejected.",
+    "completeness": "Whole captured-minus-prior stanza Counter equals exact DA+IA; merged whole inventory Counter equals protected76 + both additions."
+  },
+  "proposal": {
+    "applied": false,
+    "executed": false,
+    "bytesChanged": false,
+    "gitApplyCheck": "PASS",
+    "scope": "Only two historical exhaustive-test stanza selections; all 24 methods, assertions and 76 pins unchanged. Candidate selection still isolates original76 under78-union; new guard covers DA+IA.",
+    "approvalRequired": true
+  },
+  "checks": {
+    "gitDiffCheck": "PASS",
+    "red": {
+      "fixture": "026671e678e2969bfc690e812aedf0df66209b68:test/adabasic/dune",
+      "tests": 9,
+      "failureRecords": 79,
+      "failedMethodCount": 4,
+      "errors": 0,
+      "skipped": 0,
+      "code": 1,
+      "failedMethods": [
+        "test_captured_addition_inventory_is_complete",
+        "test_complete_union_is_accepted",
+        "test_each_lost_protected_stanza_is_rejected",
+        "test_exact_and_changed_da_duplicates_are_rejected"
+      ],
+      "failureRecordExplanation": "Missing DA fails whole union and captured completeness, all76 historical-deletion subcases also detect missing DA, and adding one exact DA stanza repairs the incomplete fixture instead of duplicating DA."
+    },
+    "green": {
+      "tests": 9,
+      "failureRecords": 0,
+      "errors": 0,
+      "skipped": 0,
+      "code": 0
+    },
+    "unchangedHistoricalSuite": {
+      "tests": 24,
+      "passed": 22,
+      "failureRecords": 2,
+      "errors": 0,
+      "skipped": 0,
+      "code": 1,
+      "failedMethods": [
+        "test_dependency_action_and_helper_mutations_remain_rejected",
+        "test_exhaustive_protected_deletions_and_exact_duplicates"
+      ],
+      "diagnosis": "78 !=76; historical76-pin checker intentionally does not protect the two new DA/IA stanza dependency mutations."
+    },
+    "scheduler": "Single root grant after prior owned group3872 absent; no test rerun.",
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B - (inline unittest wrapper; RED all9 tests use exact git show026:test/adabasic/dune through temporary setUpClass; restored for GREEN)",
+    "wrapperExitCode": 1,
+    "wrapperExitExplanation": "Wrapper anticipated78 RED failure records; actual79 due extra exact-DA-addition case repairing missingDA. GREEN9 all pass; no unexpected test errors. Count-expectation mismatch retained honestly; no rerun.",
+    "elapsedSeconds": 7.723,
+    "pid": 15879,
+    "processGroup": 15876,
+    "terminalVerification": "Both PID and owned group absent by signal0 after terminal exit."
+  },
+  "qualification": "No old wq/proof/devnet qualification transfers to changed source. Fresh independent nonauthor review required before integration or approval packet. Native/product source qualification remains pending.",
+  "boundaries": {
+    "originalWorktreeTouched": false,
+    "builds": false,
+    "SDK": false,
+    "network": false,
+    "privateMaterial": false,
+    "push": false
+  },
+  "sourcePreservation": {
+    "capturedNonOverlapModeAndBlobMatches": 197,
+    "controllerOnlyModeAndBlobMatches": 384,
+    "capturedCompilerSourcePaths": 83,
+    "additionalProgramSourceEdits": 0,
+    "wholeWorktreeDiffFromBase": [
+      "test/adabasic/dune",
+      "test/adabasic/test_dune_registration_capture_merge.py"
+    ],
+    "newRevisionReport": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-third-DA-revise.json",
+    "changedPublicFileBlobs": {
+      "test/adabasic/dune": "3e4052a7920992ecaa6aa80e1e4184934b70a314",
+      "test/adabasic/test_dune_registration_capture_merge.py": "d02bbd7557aaf6cb9d50e65b4bb37ba75c0ea9c7"
+    }
+  }
+}

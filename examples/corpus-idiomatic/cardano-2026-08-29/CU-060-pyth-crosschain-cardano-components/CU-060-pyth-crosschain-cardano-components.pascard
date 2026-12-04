@@ -1,0 +1,142 @@
+(** CU-060 Pyth crosschain — Cardano components (pyth-network/pyth-crosschain
+    Lazer Cardano contract, validator pyth_price) under the locked PasCard
+    surface, clauseless shell 1 of style-guide PAS-17 (no era clause, no
+    purpose clause — the CU-085 precedent for an unspellable purpose).
+
+    Subject and purposes. The pinned file is the Pyth Lazer price-update
+    withdrawal validator, a dual-purpose Aiken validator parameterized over
+    pyth_id: StateId (pyth_price.ak:16; lib/state.ak:14-15 — StateId =
+    PolicyId, the state NFT policy): publish (pyth_price.ak:14-20) is the
+    CERTIFYING leg — a Never redeemer with a certificate argument
+    pattern-matched against RegisterCredential, then True; withdraw
+    (pyth_price.ak:22-40) is the REWARDING leg carrying the data-feed policy;
+    else(_) fail (:42-44). Both source purposes are unexercised on this
+    surface (PAS-15(13): only spending/minting are evidenced), so no purpose
+    clause is written and the purpose: header value carries the disclosure
+    (the CU-085 device for PAS-15(13)). The units.jsonl split note
+    ("multi-script; split at wave selection") makes pyth_price.ak this row's
+    pinned subject; the sibling validators pyth_state.ak and wormhole_state.ak
+    and the lib modules are the disclosed dropped alternatives (the CU-056
+    same-repo wording), all outside the pinned path.
+
+    Every policy leg is below the locked surface's expressive subset.
+    (1) State lookup — state.find(pyth_state.config, pyth_id,
+    self.reference_inputs) (pyth_price.ak:23-24) scans the transaction's
+    reference inputs for the output holding the state NFT
+    (assets.has_nft_strict) at a script address carrying an inline datum
+    (lib/state.ak:17-33); this surface has no reference-input access, no
+    collection iteration or lookup, and no Option/Some plumbing
+    (PAS-15(6), (8)). (2) Withdraw-script currency — expect Script(hash) =
+    credential, is_active_withdraw_script-gated (pyth_price.ak:25-26) plus is_active_withdraw_script (:26,
+    :47-58): accept when the credential hash equals the state's current
+    withdraw_script, or equals a deprecated_withdraw_scripts entry whose
+    recorded validity interval includes the transaction's validity range (the
+    upgrade trail GovernanceAction.UpgradeWithdrawScript leaves behind,
+    lib/pyth/governance.ak:17-24); this needs hash equality (only >= is
+    evidenced, PAS-15(11)), disjunction (PAS-15(11)), list.any over
+    validity/hash pairs (PAS-15(6)), an interval-includes verb (the evidenced
+    interval forms are the Validity endpoint checks, PAS-10), and inspection
+    of the executing withdrawal's own credential (no form). (3) Price-update
+    verification — for each ByteArray update, message.parse_and_verify(update,
+    pyth.trusted_signers, self.validity_range) (pyth_price.ak:27-38) parses
+    and verifies a signed Lazer price message against the state's trusted
+    signers within the validity range; this needs ByteArray decoding (no
+    byte-array type or parsing on this surface — the corpus row's own "VAA
+    byte-parsing budget" flag), list iteration (PAS-15(6)), and a
+    signature-verification verb — the only evidenced cryptographic predicate
+    is the redeemer Sha256 check (PAS-13). The file's own fail-tests pin the
+    intended rejections — outdated signer window (:137-151), wrong signer
+    (:169-188), absent state input (:190-198), missing state NFT (:200-214) —
+    none expressible.
+
+    Snapshot completeness (stated, not papered over): the pinned snapshot's
+    12 Aiken files do not include the validator's pyth (the Pyth state
+    record) or pyth/message (price-message verification) modules — both
+    live in the aiken.lock-pinned external dependency
+    pyth-network/pyth-lazer-cardano (carried by the corpus at
+    repositories/pyth-network/pyth-lazer-cardano/217b5917228b/), so their
+    bodies are known only at their use sites here; pyth_state IS in the
+    snapshot — validators/pyth_state.ak:16-17 defines the imported config
+    (state_nft: "Pyth State", owner_nft: "Pyth Ops"), whose values feed
+    only the already-gapped state.find leg (PAS-15(6), (8));
+    lib/state.ak (StateId, find) and lib/pyth/governance.ak
+    (UpdateTrustedSigner(VerificationKey, Option<ValidityRange>), :18) are
+    present and ground the readings above. The subtree's Wormhole VAA path
+    verify_ecdsa-verifies off-chain-recovered secp256k1 keys via verify_ecdsa_signature (lib/secp256k1.ak:52-59;
+    DESIGN.md "recover keys off-chain"); the price-message signature scheme
+    itself is not evidenced in the snapshot — the file's own tests bind
+    32-byte (64-hex) verification keys with validity windows
+    (pyth_price.ak:84-85, :126). No signature-scheme claim is made beyond
+    that, and on this surface the question would not change expressibility
+    (no signature verb exists, PAS-13).
+
+    Redeemer ABI: the withdraw redeemer is List<ByteArray> and the publish
+    redeemer is Never — neither is an action enum, so no constructor order
+    exists to preserve and PAS-18 has nothing to carry (the CU-085 wording).
+    The validator parameter pyth_id (the state NFT policy id) takes the CU-025
+    treatment: the validator-parameter form ships (declaration plus datum
+    relocation carry parameters, CU-148 precedent); the only
+    consumer (the state lookup) is a recorded gap end-to-end, and the artifact
+    neither instantiates the parameter nor fabricates a policy id (a typed
+    placeholder const would type a PolicyId as a key hash and feed nothing;
+    PAS-21(3)). The Pyth state lives in a reference-input inline datum, not a
+    spending datum, so no datum record is declared; the source adds no
+    signer, deadline, value, or datum field this artifact could carry — none
+    is added (A7).
+
+    Posture: the expressible subset is the program skeleton alone with a bare
+    accept — documented fail-open (PAS-19(c), the CU-084/CU-085/CU-025
+    precedent); a recorded deviation, not a silence. No reject channel exists
+    (PAS-15(4)) and no leg has an expressible guard, so no fail-closed
+    spelling is available; the posture is left for the queued senior review
+    (the CU-085 round-1 review confirmed this same bare-accept posture for
+    its twin shape).
+    Net acceptance relation against the source: strictly WEAKER on the
+    withdraw branch — the retired form accepted a transaction carrying none of
+    the state-NFT, script-currency, or price-authenticity evidence the source
+    demands (pyth_price.ak:23-38) — and identical on the publish branch within
+    its purpose, which returns True for every RegisterCredential certificate
+    (:17-20). Since neither purpose is spellable (PAS-15(13)), the relation is
+    stated branch-wise against the source, not against a surface route. The
+    six Aiken test blocks (:121-214) and their byte fixtures are test
+    scaffolding, off-surface.
+
+    unit-id: CU-060-pyth-crosschain-cardano-components
+    corpus-row: CC-0060
+    source-repo: pyth-network/pyth-crosschain
+    source-commit: 465e8dcb5592c57b4909a6cb933d58d6d6b50a43
+    source-path: lazer/contracts/cardano/validators/pyth_price.ak
+    source-sha256: e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9
+    license: Apache-2.0
+    purpose: certifying/rewarding (dual-purpose source validator — certifying publish + rewarding withdraw; both unexercised on this surface per PAS-15(13), no purpose clause written — the CU-085 device)
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-29
+    lane: w5-cu-060-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-060-pyth-crosschain-cardano-components
+    (pinned pluc, default and -O1).
+   RECORDED GAP (lane 88 r27, C4): the body accepts every spending-shaped input (fail-open: the source has no spend arm) and rejects every gov-shaped input by construction (SpendingScript cast; the source conditionally accepts publish/withdraw). Wormhole sig verification + reference-state reads inexpressible. The prior body is kept except that the
+   inexpressible guard is spelled honestly as require(PythPriceUpdatesVerified) - an unknown predicate,
+   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
+   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
+   in CU-060.verification.md), `pascard parse` still exits 0, and no artifact ships.
+   Batteries: CU-060.json (refusal) + CU-060.prefail.json (conversion evidence).
+*)
+program PythCrosschainCardanoComponents;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(PythPriceUpdatesVerified(ctx.TxInfo));
+  accept
+end.

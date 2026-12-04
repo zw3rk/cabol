@@ -1,0 +1,194 @@
+{
+  "format": "cabol-midnight-map-direct-proof-evidence",
+  "version": 1,
+  "candidate": "af246933150f4e2436374e4408aaae001a1cf56e",
+  "command": "CABOL_MIDNIGHT_SRS_PARAMS=<local parameters> nix develop .#midnight-proof-adapter -c cargo run --locked --manifest-path src/midnight_audit/proof_adapter/Cargo.toml --target-dir <warm target> -- prove-map-and-verify <private request> <audit bundle>/proof_artifacts.json <private proof> <private verification>",
+  "sourceCaptureSha256": "181e6a528dbcf83b3cbf4aea254c45876496b7723129cc45895d106e23ed9f11",
+  "verification": {
+    "circuit": "insert_and_read",
+    "contract": "MAP-READ-JS",
+    "profile": "c1-bytes32-uint64-v1",
+    "verified": true
+  },
+  "returnValue": {
+    "value": {
+      "bytesHex": "0a00000000000000"
+    }
+  },
+  "proofSha256": "0ad0ba42b05d9ebd3b2c8b744dd3a2c0cfbfd5480d3aa8ca906dbf25d3b5ba10",
+  "identity": {
+    "format": "cabol-midnight-map-enrollment-evidence",
+    "version": 1,
+    "contract": "MAP-READ-JS",
+    "profile": "c1-bytes32-uint64-v1",
+    "ledgerCells": [
+      {
+        "cell": 0,
+        "compactName": "balances",
+        "descriptor": "d2"
+      }
+    ],
+    "ledgerLayoutSha256": "4d3cfeb99068b04b1c87440ba9bdd7bcbd93398fd5b719bdd5e5cb1f912e52ae",
+    "source": {
+      "path": "source.cabol",
+      "sha256": "7f42f474d5d53e793920b858209e6eb09fee1c4d80bf43be065aaeebafd4fe65",
+      "md5": "116d7641f2235e2497047d248f439d7c",
+      "byteLength": 631
+    },
+    "abi": {
+      "path": "contract.midnight-abi.json",
+      "sha256": "804d82ddc1768fe5dbd1c42751ecb085f904352f2cc54282c6b022be2d9db80c",
+      "md5": "f1bc8618647908c41abd55f83cd528b7",
+      "byteLength": 47718
+    },
+    "exec": {
+      "path": "contract.midnight-exec.json",
+      "sha256": "130c547497e4e93327e4ec785b12e969e3fb79a9bdb1d9ab80f77f6e901a387c",
+      "md5": "8e16972cf51c3bc48867897a2710e711",
+      "byteLength": 8041
+    },
+    "sdkQualification": {
+      "circuit": "insert_and_read",
+      "checkObserved": true,
+      "proveOk": true,
+      "verifyOk": true,
+      "proofServerObserved": "8.1.0",
+      "profileProofServer": "8.0.3",
+      "profileQualified": false
+    },
+    "circuits": [
+      {
+        "circuit": "insert_and_read",
+        "bzkir": {
+          "path": "zkir/insert_and_read.bzkir",
+          "sha256": "bdd7a7bdf8c3d236199f2880ceb1f54dea469ecb3fd0a4cc043929f79910dc03",
+          "md5": "90adf94287e4465f70cc0af13cc92cec",
+          "byteLength": 207
+        },
+        "proverKey": {
+          "path": "keys/insert_and_read.prover",
+          "sha256": "6f1855b10f120389fbe538e4278780c54cd92c5f75c0e127effb0eef1e4866ba",
+          "md5": "de2e26c231f70b2dbab6ed7b120e7a9a",
+          "byteLength": 147102
+        },
+        "verifierKey": {
+          "path": "keys/insert_and_read.verifier",
+          "sha256": "4d83962f1e9e54bb1f9b7527f662a4858953bad0d446162bc24a434448242973",
+          "md5": "a47520f6ba8707f18d71905866d8b2a8",
+          "byteLength": 1351
+        },
+        "textZkir": {
+          "path": "zkir/insert_and_read.zkir.json",
+          "sha256": "f5fca0ed73005823dc6000af68acd116a88e4ae8d9bbd046e5d62cd574bea77a",
+          "md5": "1f7737d97fe574759ce361a7b82767c1",
+          "byteLength": 3391
+        },
+        "sdkProofObserved": true
+      },
+      {
+        "circuit": "read_balance",
+        "bzkir": {
+          "path": "zkir/read_balance.bzkir",
+          "sha256": "a38ddb3857dbed7c52e44f27a630bace2caa044f1708799954bd4f5350da239d",
+          "md5": "113be075c899a1ebc299f986278fc0ac",
+          "byteLength": 115
+        },
+        "proverKey": {
+          "path": "keys/read_balance.prover",
+          "sha256": "e3abf00ee0655dcd4099193f861e6ca9789fc899178fea3642a6c2a8f4738676",
+          "md5": "4b3148ef89f2c5967021cbce9b7447c7",
+          "byteLength": 146783
+        },
+        "verifierKey": {
+          "path": "keys/read_balance.verifier",
+          "sha256": "c9fb6e02f590106b527efc1f7e4720d8bc03243d1c4668fed50c817285e3fac0",
+          "md5": "96805460ee3a59e7b622bb2c214f07ff",
+          "byteLength": 1351
+        },
+        "textZkir": {
+          "path": "zkir/read_balance.zkir.json",
+          "sha256": "22854f90447f787c9793adc7ada8b792fe95d4ca4d221c4fbb682bc06c0d770a",
+          "md5": "08b2cbaa1f4a0df7540965f7d122f1da",
+          "byteLength": 1731
+        },
+        "sdkProofObserved": false
+      }
+    ]
+  },
+  "controls": {
+    "format": "cabol-midnight-map-direct-controls",
+    "version": 1,
+    "sourceCandidate": "5d6b2bd51c95ed505c14b215267ee9bdb38a1e51",
+    "binarySha256": "f82fc0f676943c371ad470ec623b525955c551b767e615a7bc272466e1cb6b19",
+    "cases": [
+      {
+        "case": "unknown-contract",
+        "exit": 1,
+        "code": "map-enrollment-missing",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "wrong-layout",
+        "exit": 1,
+        "code": "map-ledger-layout-mismatch",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "wrong-flags",
+        "exit": 1,
+        "code": "map-transcript-shape-unsupported",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "wrong-order",
+        "exit": 1,
+        "code": "map-transcript-shape-unsupported",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "wrong-value",
+        "exit": 1,
+        "code": "map-program-mismatch",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "wrong-key",
+        "exit": 1,
+        "code": "map-program-mismatch",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "malformed-body",
+        "exit": 1,
+        "code": "map-checkbody-malformed",
+        "proofCreated": false,
+        "verificationCreated": false
+      },
+      {
+        "case": "tampered-source",
+        "exit": 1,
+        "code": "map-artifact-digest-mismatch",
+        "proofCreated": false,
+        "verificationCreated": false
+      }
+    ],
+    "limits": {
+      "chainSubmission": "not-requested",
+      "publicMapAdmission": "refused",
+      "scope": "enrolled insert_and_read request"
+    }
+  },
+  "limits": {
+    "scope": "explicit enrolled insert_and_read audit CLI",
+    "transactionBindingParity": "pending overwriteBindingInput observation",
+    "publicMapAdmission": "refused",
+    "profile8_0_3Qualified": false,
+    "chainSubmission": "not-requested"
+  }
+}

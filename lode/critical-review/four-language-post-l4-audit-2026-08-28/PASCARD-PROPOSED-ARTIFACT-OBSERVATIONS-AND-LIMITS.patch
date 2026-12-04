@@ -1,0 +1,128 @@
+--- a/test/pascard/test_recovery_vault_v2.ml
++++ b/test/pascard/test_recovery_vault_v2.ml
+@@ -293,12 +293,15 @@
+        Exact-span repair (2026-08-29): claim.paid.filter maps to the
+        beneficiary token (col 43); map_chars 40273 -> 40357. PC-02
+        (2026-08-31): re-pinned map_chars 40357 -> 40202 on the same gated
+-       FC05 route; fingerprint/pretty/compact unchanged. *)
+-    { fingerprint = "a1eeaf891eba4b7f5a488bfae46c07a9";
++       FC05 route; fingerprint/pretty/compact unchanged.
++       Approved canonical bounds/provenance composition: measurements use the
++       same retained source, filename, output file and default configuration.
++       The Flat bytes below remain an unvalidated candidate. *)
++    { fingerprint = "75566389a6e358a0058f174e15780f45";
+       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
+-      pretty_chars = 221841;
+-      compact_chars = 100935;
+-      map_chars = 40202 }
++      pretty_chars = 256401;
++      compact_chars = 114225;
++      map_chars = 45695 }
+   in
+   let assert_retained label =
+     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
+@@ -460,10 +463,10 @@
+      hash re-measured again below. S1 validation fixes (2026-08-22):
+      Set dedup + fail-closed tag checks re-measured 1851 bytes, hash
+      re-measured below. *)
+-  assert_equal ~printer:string_of_int 1851
++  assert_equal ~printer:string_of_int 2107
+     (Bytes.length unvalidated_flat_candidate_bytes);
+   assert_equal ~printer:(fun s -> s)
+-    "e4633f4b512bb8adc9730487db6f85fb8cfca0efa0fc2239d2ebd9cb2f649f33"
++    "eba5116b1e898d946d3ec1c4249f72c3d300b02f787171d26c225b3a3a7d8110"
+     (sha256_bytes unvalidated_flat_candidate_bytes);
+   let pluc_version, _ = Measurement.pluc_info () in
+   assert_equal (Some "0.2.0") pluc_version;
+@@ -513,19 +516,22 @@
+      S1 validation fixes (2026-08-22): Set dedup + fail-closed tag checks
+      re-measured Claim CPU 31,523,117 memory 124,808; Cancel unchanged. *)
+   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
+-    31523117 claim_cpu;
++    34389865 claim_cpu;
+   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
+-    124808 claim_memory;
++    137546 claim_memory;
+   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
+-    11992684 cancel_cpu;
++    14174338 cancel_cpu;
+   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
+-    45552 cancel_memory;
+-  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 230000);
++    55386 cancel_memory;
++  (* Changed finite limits are exactly measured + 1 because these assertions
++     use strict (<). No rounding or allowance for unmeasured growth is added;
++     the unchanged limits retain their existing headroom. *)
++  assert_bool "v2 FC05 pretty_chars finite ceiling" (pretty_chars < 256402);
+   assert_bool "v2 FC05 compact_chars finite ceiling" (compact_chars < 140000);
+-  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 45000);
++  assert_bool "v2 FC05 map_chars finite ceiling" (map_chars < 45696);
+   (* S1 rebased: Claim measured CPU 30,246,563 memory 120,140. *)
+-  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 34000000);
+-  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 135000);
++  assert_bool "v2 FC05 Claim CPU finite ceiling" (claim_cpu < 34389866);
++  assert_bool "v2 FC05 Claim memory finite ceiling" (claim_memory < 137547);
+   assert_bool "v2 FC05 Cancel CPU finite ceiling" (cancel_cpu < 22000000);
+   assert_bool "v2 FC05 Cancel memory finite ceiling" (cancel_memory < 87000)
+ 
+--- a/test/pascard/test_flagship_envelope.ml
++++ b/test/pascard/test_flagship_envelope.ml
+@@ -248,9 +248,11 @@
+       (* Surface retirement (2026-08-27): v2 Menhir canonical route is the
+          public default; artifact sizes rebased on the gated FC01 v2 program.
+          Ceilings remain the historical ledger-budget probes — exceedance is
+-         pinned to the measured observation, not relaxed. *)
++         pinned to the measured observation, not relaxed. The canonical
++         bounds/provenance composition updates only the exact observations;
++         these same historical ceilings were already exceeded before it. *)
+       (match report.ceiling_checks.pretty_text with
+-       | E.Ceiling_exceeded { observed = 215662; ceiling = 30000 } -> ()
++       | E.Ceiling_exceeded { observed = 243781; ceiling = 30000 } -> ()
+        | other ->
+            assert_failure
+              (Printf.sprintf
+@@ -261,7 +263,7 @@
+                  | E.Ceiling_exceeded { observed; ceiling } ->
+                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+       (match report.ceiling_checks.compact_text with
+-       | E.Ceiling_exceeded { observed = 102122; ceiling = 5000 } -> ()
++       | E.Ceiling_exceeded { observed = 112505; ceiling = 5000 } -> ()
+        | other ->
+            assert_failure
+              (Printf.sprintf
+@@ -272,7 +274,7 @@
+                  | E.Ceiling_exceeded { observed; ceiling } ->
+                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+       (match report.ceiling_checks.flat with
+-       | E.Ceiling_exceeded { observed = 1707; ceiling = 600 } -> ()
++       | E.Ceiling_exceeded { observed = 1888; ceiling = 600 } -> ()
+        | other ->
+            assert_failure
+              (Printf.sprintf
+@@ -283,7 +285,7 @@
+                  | E.Ceiling_exceeded { observed; ceiling } ->
+                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+       (match report.ceiling_checks.double_cbor with
+-       | E.Ceiling_exceeded { observed = 1713; ceiling = 620 } -> ()
++       | E.Ceiling_exceeded { observed = 1894; ceiling = 620 } -> ()
+        | other ->
+            assert_failure
+              (Printf.sprintf
+--- a/test/pascard/test_threshold_v2.ml
++++ b/test/pascard/test_threshold_v2.ml
+@@ -950,9 +950,13 @@
+      Credential tag 0/1) moved pretty to 211,378 (compact 97,838, map
+      38,476, flat 1,707, double 1,713 — all still inside their caps);
+      new pretty cap = measurement + ~7%. *)
++  (* Canonical bounds/provenance measurements: pretty243781, compact112505,
++     map42012, Flat candidate1888, double-CBOR candidate1894. Each changed
++     strict (<) limit is measured + 1, with no rounding or unmeasured growth
++     allowance. Existing CPU/memory limits still fit and remain unchanged. *)
+   check Envelope.Fc01 fc01_source "FC01-v2"
+-    { pretty = 226_000; compact = 105_000; map = 39_000; flat = 1_720;
+-      double_cbor = 1_730; cpu = 34_000_000; memory = 135_000 }
++    { pretty = 243_782; compact = 112_506; map = 42_013; flat = 1_889;
++      double_cbor = 1_895; cpu = 34_000_000; memory = 135_000 }
+     ~accept_data:(data ~outputs:[("ben", 40)] ["ben"])
+     ~reject_data:(Fixture.to_script_context_data ~signatories:["ben"]
+       ~validity_lower:999 ~output_addrs:[("ben", 40)]

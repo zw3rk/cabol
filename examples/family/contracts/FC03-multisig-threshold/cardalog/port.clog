@@ -1,0 +1,41 @@
+% FC03 threshold — locked module (FAM-1 rewrite of the Mercury typed
+% source). Three enrolled authorized signers (frozen c32.credentials
+% a1/a2/a3, no teaching atoms); threshold_met accepts iff at least two
+% of the enrolled signers signed.
+% NOTE (lane 91): count over a fact/imported join mis-counts on the
+% locked route, so the threshold is a disjunction of ground pairs.
+:- module(fc03_multisig_threshold, [threshold_met/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(threshold_met/1).
+
+threshold_met(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum)
+    )
+) :-
+    tx_signer(TxInfo, pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')),
+    tx_signer(TxInfo, pkh('36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15')).
+
+threshold_met(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum)
+    )
+) :-
+    tx_signer(TxInfo, pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')),
+    tx_signer(TxInfo, pkh('92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb')).
+
+threshold_met(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum)
+    )
+) :-
+    tx_signer(TxInfo, pkh('36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15')),
+    tx_signer(TxInfo, pkh('92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb')).

@@ -1,0 +1,79 @@
+# SHA256SUMS — W1 round-2 (FINAL) senior re-review, cell CU-040-cardano-foundation-template-vault-scalus x adabasic
+# reviewer: GLM-5.3-Flash (Z.AI individual coding plan / session model), fresh context — INTERIM reviewer
+#   per the user's 2026-09-23 directive (qwen3.8-max quota exhausted 2026-09-23, resets 2026-10-04).
+#   Review-round label per the ask: W1-r2, date 2026-09-22; checks executed and dossier written 2026-09-24.
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f (verified: git cat-file -t -> commit;
+#   merge-base --is-ancestor HEAD -> true; == campaign.lock.json campaign_base_commit, read this session)
+# repo HEAD at review: fccd5ef18 ("corpus-idiomatic: W1 revise round 1 (L-5) — 50 artifacts corrected…"),
+#   branch integration/corpus-idiomatic-translation-20260917; no branch switch, git read-only only.
+# All hashes computed THIS session with `shasum -a 256`. Repo-relative paths resolve from
+# /Users/angerman/Projects/zw3rk/cabol. Ledger files pinned as READ; they drift as reviews land. Corpus-root
+# paths absolute; corpus files READ + HASHED ONLY, never executed.
+#
+# PROVENANCE NOTE — this dossier REPLACED a stale draft: this directory held a REVIEW.md + SHA256SUMS pair
+# (mtimes 2026-09-24 00:07/00:09) attributing itself to qwen3.8-max, i.e. written after the 2026-09-23 quota
+# exhaustion and inside the GLM-interim window, contradicting the reviewer-provenance law ("dossiers from this
+# window name GLM-5.3-Flash, not Qwen"). Per this ask's reviewer assignment the pair was overwritten by this
+# GLM-5.3-Flash dossier; the superseded draft's verdict (ACCEPT, a6_confirmed=true) is recorded here for
+# continuity — my own verdict below was derived independently before that draft was read in full.
+#
+# --- artifact under review (revised) and unit companions (audited, none credited as proof) ---
+d650fe3982ce764bb0f70a05808c1a3aa78d14865b2bf4426bf91bb6e2631639  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.abas
+03ff3ea916d8838e91495c2f7cc4f6862dc035d2a0ef356b6ff955efa8490930  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/SOURCE.md
+bab29ed88e8290e102fc994b1db02dd3c133c1164a3c6087520e95781c539655  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/LIMITATIONS.md
+43eb318658c116e2d70b6b6e0dad438e2f779f10dca448720723c8ce9feae9f8  examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/VERIFICATION.md
+# artifact sha == the ask's pin == coverage.jsonl artifact_sha256 (read this session).
+# LIMITATIONS.md: `git diff f7948f224 HEAD` shows the ## adabasic section UNCHANGED (diff touches only the
+#   cabol/cardalog/karda/pascard sections — other lanes' revise scope); no "same Amount" residue anywhere.
+# parse gate reproduced by me this session:
+#   _build/install/default/bin/adabasic parse <artifact>  ->  EXIT=1
+#   "….abas:67:1: [ABAS-E2101] TARGET requires a dotted target name"  (byte-identical to VERIFICATION.md:14,
+#   coverage.jsonl diagnostic, and the ask's expected line)
+#
+# --- round-1 pre-revision artifact bytes (recovered read-only from git, for the correction diff) ---
+65534e43904544fc2dd176b3f2d4eb6ae3b3cada62aadfe18211835e0f89420e  git:f7948f224:examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.abas
+65534e43904544fc2dd176b3f2d4eb6ae3b3cada62aadfe18211835e0f89420e  git:9b33b9e12:examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.abas
+# == the round-1 dossier's pin (REVIEW.md:12). diff round1 -> revised: ONE hunk (r1 :87-89 -> rev :87-90),
+# the F-1 correction verbatim; no operational line changed; 152 -> 153 lines.
+#
+# --- round-1 dossier (read for the correction to verify; conclusions re-derived, not inherited) ---
+1d8dc9796407107270c84919c66d42a196a79e00035d6937ca0cf56455ff60e6  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-040-cardano-foundation-template-vault-scalus-adabasic/REVIEW.md
+#
+# --- locked surface / language authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas   (== sections/adabasic.md:9 pin, re-verified)
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+e3a265d59c4bfdfb68c7238d8696af4776a49192362209c3d976ec9fbb7aa9be  lode/language-family/locked-surface-migration-2026-09-14/phase8-action-ledger.json
+# HTML spot-checks: id="ld-a3" present; REJECT "refund is unavailable" present; TARGET PlutusV3 x4,
+# SELECT CASE REDEEMER x1. Ledger mirror LD-A3/LD-A4 acceptance_rule texts read in full (python3).
+#
+# --- campaign registries (READ ONLY; expected drift after integration) ---
+fa9f552078ff707a16a59324041331f901e5b21d3f41a77bd6ed7f9165c3cf40  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+28627765bd73b11b5302d3392724e9c3d13c6bcff8bb8aff36fd1654532a769a  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+# coverage CU-040-adabasic row: artifact_sha256 d650fe39… (== my hash == ask pin), parse_exit 1,
+#   parse_state parse-rejected-route-prelock, diagnostic == my run, lane w1-cu-040-adabasic, date 2026-09-23,
+#   state mechanical-gate-passed, review "REVISE (W1 round 1) — corrections applied; round-2 re-review queued",
+#   revision "w1-r1-revise (2026-09-23)", gate_verdict OK.
+# review-log.jsonl (200 rows, read-only): w1-r1-CU-040-…-adabasic -> REVISE, a6 true, reviewer
+#   qwen3.8-max (pre-exhaustion); w1-r1-CU-022-…-adabasic -> ACCEPT, a6 true (resolves round-1 O-1).
+#
+# --- corpus source of record and pinned library copies (read + hashed only, NEVER executed) ---
+95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/vault/fullstack/VaultValidator.scala
+1ed25168a00144de8307c0aea573cf0078036be3f050e338d573491198c40db2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala
+4a55e6c746833adcb03f9df57bbd17911be3fae66c1d7f84e50189f84c8a7726  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v3/Contexts.scala
+# VaultValidator.scala read IN FULL this session (257 lines); sha == artifact header :6 == SOURCE.md:9 ==
+#   units.jsonl == the ask's pin. F-1 correction verified against :88/:91/:92/:94/:95-102 (see REVIEW.md §1).
+# scalus v1 Contexts.scala: :141-145 finiteOrFail; :253-260 isEntirelyAfter (inclusive time < fromTime :256,
+#   exclusive time <= fromTime :257, case _ => false :259). v3: :80 type Lovelace = BigInt;
+#   :1093-1094 isSignedBy = self.signatories.contains(pubKeyHash). All read at the cited lines this session.
+# vault.ak read (grep, not hashed): repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/
+#   vault/onchain/aiken/validators/vault.ak:30 "validator vault(owner: VerificationKeyHash, waitTime: Int)"
+#   — the CU-039-differs claim in the artifact header (:26-28).
+# pinned LICENSE read (head -3): "MIT License / Copyright (c) 2025 Cardano Foundation" — A8 clean.
+#
+# VERDICT: ACCEPT (W1 round 2, FINAL) — a6_confirmed=true; recommended cell state accepted-pending-route.
+# Zero blocking findings in all six rubric classes; round-1 F-1 applied exactly (comment-only, one hunk);
+# S-1 (header lane-token scheme) and O-2 (header date token) carried forward as controller-level wave items.

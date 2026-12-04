@@ -1,0 +1,9 @@
+% htlc_datum_v1 — the datum schema for the locked FC06 HTLC dispatch.
+%
+% Bare directive file: one closed type. Index and field types come from
+% the family's FC06 contract: the HTLC datum is Constr 0 holding the
+% seller key, the buyer key, the sha256 hashlock digest, and the refund
+% deadline (see
+% examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog:
+% Constr 0 [seller bytes, buyer bytes, hashlock bytes, deadline int]).
+:- constructor(htlc_datum, 0, htlc_datum(payment_key_hash, payment_key_hash, string, integer)).

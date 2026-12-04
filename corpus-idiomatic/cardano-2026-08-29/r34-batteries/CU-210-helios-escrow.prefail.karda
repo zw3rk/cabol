@@ -1,0 +1,149 @@
+/ unit-id: CU-210-helios-escrow
+/ corpus-row: CC-0210
+/ source-repo: PiotrNap/escrow-smart-contract
+/ source-commit: e037ac7ea8543eae147bdcb7aedf35d3350062a7
+/ source-path: src/Escrow/helios/EscrowContract.hl
+/ source-sha256: 446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65
+/ license: BSD-3-Clause
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-210-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Helios escrow (PiotrNap/escrow-smart-contract, EscrowContract.hl,
+/ declared "spending escrow_contract" line 1), translated onto the
+/ locked Karda surface (KRD-01). The source states seven requirements
+/ (lines 55-65): cancel by either party before the cancellation
+/ deadline, full funds returned to the benefactor on on-time
+/ cancellation, no collection before the release date, collection
+/ after it by the beneficiary, a treasury service fee when due, and
+/ treasury recycling of UTxOs older than one year. The spent datum
+/ (struct Datum, lines 5-14) carries beneficiaryPkh and benefactorPkh
+/ (PubKeyHash), releaseDate, cancelWindowStart, cancelWindowEnd and
+/ createdAt (Helios Time, POSIX milliseconds), cancelFee (a percentage
+/ Int), and paymentTokens (a String, "JSON schema of event cost").
+/ The redeemer (enum Redeemer, lines 21-30) is Cancel{txId, utxoIdx},
+/ Complete{txOutIds: []TxOutId} (TxOutId lines 16-19), or Recycle.
+
+/ Source paths, main (lines 67-134), with now = tx.time_range.start
+/ (line 70):
+/ Cancel (lines 77-106) - the escrowed output is located by the
+/   redeemer-carried txId and utxoIdx (lines 79-82); a fence leg
+/   cancelWindowEnd > now is traced first (line 84, "1"); inside the
+/   closed window TimeRange::new(cancelWindowStart, cancelWindowEnd)
+/   contains(now) (lines 78, 86): benefactor-signed (line 87) requires
+/   value_sent_to(benefactorPkh) >= the escrowed value (line 91, "2")
+/   plus a cancel fee to the beneficiary - 2_000_000 lovelace when the
+/   computed cFeeLove = escrowed_lovelace * cancelFee / 100 is below
+/   2_000_000, else cFeeLove (lines 88, 93-97, "3"/"4");
+/   beneficiary-signed (line 98) requires only the full refund to the
+/   benefactor (line 99, "5"); unsigned rejects (lines 100-102).
+/   Outside the window - under the line-84 fence, before it opens -
+/   any signer is accepted when the full value is returned to the
+/   benefactor (line 104, "6"): the source's only signature-free path,
+/   guarded solely by the value leg.
+/ Complete (lines 107-127) - redeemerTxOutsValue is the summed value
+/   of the inputs named by the redeemer's TxOutId list (lines 108-115);
+/   serviceFee = getServiceFeeAmnt (lines 41-49): zero when any input
+/   carries the beta-tester token (lines 35-36, 51-53, 71), the
+/   3_000_000 lovelace minimum while lovelacePayout/100 is below it
+/   (lines 44-45), else lovelacePayout * (minServiceFeePercent / 100)
+/   (line 47) - note Helios Int division truncates, so 3/100 is 0 and
+/   the source's regular fee branch computes zero; then
+/   beneficiary-signed (line 118, "7"), now > releaseDate strictly
+/   (line 120, "8"), value_sent_to(beneficiaryPkh) >= the escrowed
+/   value (line 122, "9"), and value_sent_to(treasuryPkh) ==
+/   serviceFee exactly (line 125, "10").
+/ Recycle (lines 128-132) - treasury-signed (line 129, "11") and
+/   now > createdAt + oneYearTime strictly, oneYearTime =
+/   Duration::new(1000 * 60 * 60 * 24 * 365) ms = 31_536_000_000
+/   (lines 72, 131, "12").
+
+/ Mapping: the spendingValidator combinator owns the spending purpose
+/ (stated at the call site), the raw ScriptContext decode, the
+/ required-Just datum decode, and the Boolean-to-Unit conversion
+/ (LD-K3). The time reads are POSIXTime against the documented
+/ effective lower-bound view tx[`validity;`from] (closed t -> t, open
+/ t -> t + 1 ms) standing in for tx.time_range.start; the source's
+/ strictness is fixed in the record: cancelWindowEnd > now strict,
+/ window containment inclusive at both ends, now > releaseDate strict,
+/ now > createdAt + 31_536_000_000 strict (KRD-09: fences read from
+/ the datum, never written into the source). Signature checks against
+/ datum-carried hashes would be the KRD-10 membership idiom over
+/ tx`signatories. The source's .trace labels are diagnostics; require
+/ carries messages on this surface.
+
+/ Inexpressible legs, recorded not silenced:
+/ - Redeemer dispatch: no redeemer reaches the locked policy (KRD-15(4));
+/   the Cancel, Complete and Recycle constructors and the TxOutId
+/   struct (lines 16-30) have no carrier (the CU-135/CU-138 precedent).
+/ - Value legs: tx.value_sent_to, the input find/filter/fold over
+/   txId+index (lines 79-82, 108-115), Value comparisons and
+/   get_lovelace are output and value traversals this surface does not
+/   sanction (KRD-15(5), KRD-15(6); the pre-lock FC05 views are route
+/   attestations only). Every arm's load-bearing obligation is one of
+/   these: the refunds (lines 91, 99, 104), the payout (line 122), and
+/   the treasury fee (line 125).
+/ - Identity constants: TREASURY_PKH (line 32) and BETA_TESTER_MPH
+/   (line 35) have no locked literal spelling (KRD-15(1), KRD-12).
+/   KRD-19(3) relocation to the datum would change the policy: the
+/   treasury is one fixed protocol actor across all escrows and would
+/   become a per-escrow choice made by whoever creates the output, who
+/   could then also sign Recycle; the beta-tester flag additionally
+/   needs the whole-input traversal tx.inputs.any (line 71). Neither
+/   parameter is relocated, and no placeholder literal is fabricated.
+/   The fee constants 3 and 3_000_000 (lines 38-39) have no surviving
+/   leg. No arm survives whole.
+
+/ Posture (KRD-17(b)): fail closed. The expressible residue per arm -
+/ signers and datum fences - cannot be stated soundly redeemer-blind:
+/ whichever arm's guards were spelled, a transaction carrying one of
+/ the other redeemers, or carrying no payment outputs at all, would
+/ satisfy them, so the artifact would admit the unrefunded, unfee'd
+/ spends the source refuses - unverified state transitions. The three
+/ arms' fences also overlap (nothing orders releaseDate against
+/ cancelWindowEnd), so no redeemer-blind conjunction corresponds to
+/ any single source path (the CU-138 disposition). The body admits
+/ nothing. Net acceptance relation against the source: strictly
+/ stronger - this artifact rejects every transaction; it accepts
+/ nothing the source accepts and nothing it rejects.
+
+/ Datum module: HeliosEscrowDatumV1 (the locked module form, resolved
+/ from the installed module set like the fixture's VestingDatumV1; the
+/ source names the struct Datum inside script escrow_contract; named
+/ HeliosEscrowDatumV1, distinct from CU-0138's EscrowDatumV1) declares
+/ HeliosEscrowDatum as constrType tag 0 with the source's eight fields
+/ in source order (lines 5-14): beneficiaryPkh and benefactorPkh of
+/ PlutusV3.PubKeyHash; releaseDate, cancelWindowStart, cancelWindowEnd
+/ and createdAt of PlutusV3.POSIXTime; cancelFee of the bare-integer
+/ spelling and paymentTokens of a byte-string spelling - only
+/ PubKeyHash and POSIXTime field spellings are attested on the locked
+/ contract, so the module record owns the other two (the adjudicated
+/ CU-019/CU-144/CU-012 FactoryDatumV1 convention) and the gaps are
+/ recorded in the lane limitations. The source policy never reads
+/ paymentTokens either; no in-policy leg reads any datum field here
+/ (the body admits nothing).
+
+imports:`PlutusV3`HeliosEscrowDatumV1;
+
+/ Pure business logic receives checked TxInfo and HeliosEscrowDatum
+/ values. Every source obligation is stated in the mapping comments
+/ above; the value-transfer legs that carry them are all outside the
+/ sanctioned surface, so the body admits nothing.
+escrowLogic:{[tx;datum]
+  / Cancel, Complete and Recycle arms - redeemer dispatch, value
+  / traversals, treasury and beta-tester identity constants: all
+  / outside the locked surface - fail closed.
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  HeliosEscrowDatumV1.HeliosEscrowDatum;
+  escrowLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

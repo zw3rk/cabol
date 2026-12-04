@@ -1,0 +1,57 @@
+# SHA256SUMS — W1 round-2 senior RE-REVIEW (FINAL): CU-061-aiken-upgradable-multisig x pascard
+# reviewer: GLM-5.3-Flash (account:zai-individual-coding-plan/GLM-5.3-Flash, Z.AI), fresh context — interim
+#   review provider per the user's 2026-09-23 directive (qwen3.8-max quota exhausted, resets 2026-10-04)
+# reviewer-identity date per ask: 2026-09-22; commands executed host date 2026-09-24 (KST)
+# campaign base commit 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review time: fccd5ef18  branch: integration/corpus-idiomatic-translation-20260917
+# verdict: ACCEPT (parse clean; controller records accepted); a6_confirmed: true (sanction-completeness sense of the ask's formula; the route ACCEPTS, so no accepted-pending-route relief is implied)
+# provenance note: this dossier previously held a REVIEW.md/SHA256SUMS pair from an earlier pass of this
+#   round branding its reviewer qwen3.8-max (host date 2026-09-24 00:34 +0900); both files were replaced by
+#   this review per the ask's GLM-5.3-Flash reviewer identity and the campaign's provenance law. Nothing from
+#   the prior pair was credited as evidence; every fact below was re-verified this session.
+# all hashes computed this session with: shasum -a 256 <path>
+#
+# this review
+8db312621aef506f774f7df7b14b6b9f4256cd333b7b51de3e73a21efe503562  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-061-aiken-upgradable-multisig-pascard/REVIEW.md
+#
+# artifact under review (revised; sha matches the ask and coverage.jsonl)
+95e3c0acd6df456e72f71c18cad1cad292acb1394fa55c0046ffa32b67f688e6  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.pascard
+# round-1 pinned bytes recovered via: git show 6697c680e:<artifact> | shasum -a 256
+d84d1e357a5ea627c21976dfe10811ae73eaaa64f438a10b371213a337421aef  (git 6697c680e) examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.pascard
+#
+# unit docs audited (claims only, credited as nothing)
+a6eea794a676ba926842408bbb9770ba7d1171fb6910ba9c1775aab416462b1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/SOURCE.md
+35e6fd8df841ce62ee847ba0e9d0a9c23752202f6d2de6f62d53516a35071fc0  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/LIMITATIONS.md
+4ab468b78c00b51962490411fc0ece94decb3fca054c0d5296b3e8735ce301df  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/VERIFICATION.md
+#
+# round-1 dossier (correction list + pin; its factual premises independently re-verified this session)
+203d6bf18caef6bb60fdd853aa00c9515b49ab6fc2f8badc44798f5ce9b98151  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-061-aiken-upgradable-multisig-pascard/REVIEW.md
+e6fd34a593e80d391030982eb8c901b0479d195c9a8b9d105394a720858c84fd  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-061-aiken-upgradable-multisig-pascard/SHA256SUMS
+#
+# corpus sources of record (READ ONLY, never executed, never written)
+45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/validators/multisig.ak
+9b6a99de48550549360213c403779484e5fa341e4b10f08a8167747af20e83c2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/lib/upgradable-multisig/types.ak
+d6fcc86f3ddbf65bd3aaaaa8bede7a43406b23d89f68893c0b4a09298a19836a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/lib/upgradable-multisig/multisig/utils.ak
+9b3b1379bff03a75ebfdc5855f51a3701593fc28f124cb3a187cd5ae1aa17fbc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/lib/upgradable-multisig/multisig/validation.ak
+#
+# precedent/control artifacts cited (read-only; CU-037 + FC03 re-parsed exit 0 this session)
+b218e7e42220b25ffb6e8bced6d6c8d3ce72dbae7b36e0fd7f84b50b4efb7167  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard
+2a84d258eda3b7a7762a7c981bc6b76fa513b0f5f9a726cdd4818be9f135caa2  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard
+#
+# locked fixture + canonical examples cited
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+80ff71031341a3f6dcf305b3c31c406efe47a7666b5e5727335b0fbd7443d780  examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard
+3e1a3032dff2dc3479e2a8b229eac2a13c54b1b64adbe0d0b8ec9e504ede962d  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard
+#
+# campaign authority docs consulted
+4f06c16db099de2ffce7e46aee54bc03713670e763fbbe938c211f755731c979  lode/language-family/corpus-translation-2026-09-17/sections/pascard.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+#
+# parser source cited (read-only code evidence)
+f200b17cab917fc187a7ac9855ea21fac35236c13fe03580c41942f3334128cc  src/pascard/lexer.mll
+#
+# campaign ledgers (READ ONLY — never written by this review; hashes are the pre-integration state this review saw)
+fa9f552078ff707a16a59324041331f901e5b21d3f41a77bd6ed7f9165c3cf40  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+28627765bd73b11b5302d3392724e9c3d13c6bcff8bb8aff36fd1654532a769a  corpus-idiomatic/cardano-2026-08-29/review-log.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl

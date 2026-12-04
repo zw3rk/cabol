@@ -1,0 +1,9 @@
+7ebb5ceb92dc726f83a0e0a64bd1cae63896f5901f9d66aa91bfd7b0e427cdb8  examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/CU-047-jpg-store-contracts-v3.cabol
+1e2c69d04ff9f6b1563fbf9d82502ee05b3d77049c15e9591f1ec2d399fc01ed  examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/SOURCE.md
+eabbd3fd530d25b3e1791b4fb44d1af6c1624691326c0f1847ac69b524f6da0f  examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/LIMITATIONS.md
+386fa840d41dda13d1f1a5da329fde106bc42698b1302f4e6fad099005941606  examples/corpus-idiomatic/cardano-2026-08-29/CU-047-jpg-store-contracts-v3/VERIFICATION.md
+e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/jpg-store/contracts-v3/de7365cb3f06/validators/ask.ak
+e04afa5e91d1e66e781e3b6f588be2c016ccb6d3d200a26ff8819cce0e379e3c  test/family/locked_fc01/family_vesting_claim.cabol
+922a07fbd3baf59abd36d62b79f6f1ff5966db67d517439af50746b517a55f9a  examples/family/contracts/FC05-vault-claim-cancel/cabol/ref.cabol
+27ff76ceee02ccba93eb0d3b28580ac7ff775ce69b4d210bddfdec26b5fe8b73  lode/language-family/corpus-translation-2026-09-17/sections/cabol.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md

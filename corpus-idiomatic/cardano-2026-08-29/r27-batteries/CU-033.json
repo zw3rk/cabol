@@ -1,0 +1,43 @@
+{
+ "unit": "CU-033-cardano-foundation-template-storage-aike",
+ "corpus_row": "CC-0033",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-033-cardano-foundation-template-storage-aike/CU-033-cardano-foundation-template-storage-aike.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "storage/onchain/aiken/validators/storage.ak",
+  "note": "spend arm only",
+  "fetched_blob_sha256": "b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "reject-spend-owner-signed",
+   "expect": "reject",
+   "why": "source rejects: spend arm hard-fails, every snapshot is permanent (storage.ak:11-12); artifact rejects: zero-key signature unsatisfiable",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-spend-unsigned",
+   "expect": "reject",
+   "why": "source rejects: spend always fails (storage.ak:11-12); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-spend-attacker-signed",
+   "expect": "reject",
+   "why": "source rejects: spend always fails regardless of signer (storage.ak:11-12); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "disclosure": "unit header + LIMITATIONS.md pascard section: spend arm unconditionally fails in the source; zero-key fail-closed device",
+ "reason": "source spend arm is an unconditional hard fail (storage.ak:11-12: every snapshot permanent; the source accepts nothing at spending, so no accept row can exist); the unit enforces it exactly via the documented fail-closed zero-key device (header + LIMITATIONS.md, senior-review posture); all 3 source-shaped reject rows match at default and -O1",
+ "vacuous_source": true
+}

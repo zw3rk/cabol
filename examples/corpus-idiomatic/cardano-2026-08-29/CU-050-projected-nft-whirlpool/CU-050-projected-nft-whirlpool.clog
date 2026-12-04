@@ -1,0 +1,146 @@
+% unit-id: CU-050-projected-nft-whirlpool
+% corpus-row: CC-0050
+% source-repo: PaimaStudios/projected-nft-whirlpool
+% source-commit: 53f8840c25350cbe7509e02e935e801d31ff762e
+% source-path: cardano/validators/hololocker.ak
+% source-sha256: b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0050-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Projected NFT Whirlpool hololocker (Paima Studios, Aiken) under the locked
+% CardaLog surface. The source is a multi-validator (hololocker.ak:81-84):
+% fn spend runs the lock/unlock state machine ("`spend` is for unlocking
+% and claiming") and fn mint issues/burns the Receipt-owner tokens. Purpose
+% coverage (CU-016/CU-037/CU-084/CU-201 disposition): export_validator/1
+% selects one entry and the locked head schema attests only spending_script
+% (fixture family_vesting_claim.clog:14), so this translation states the
+% spending endpoint; a would-be minting_script/1 is unattested in every
+% canonical .clog, so no clause accepts any minting-purpose context -
+% fail-closed where the source conditionally accepts (CLG-17(b)); the mint
+% obligations are kept as this header's contract, not as code.
+%
+% Datum ABI: the spending datum is State { owner: Owner, status: Status }
+% (hololocker.ak:18-24), so the module hololocker_datum_v1 (contract-based
+% name, the State type being generic - the CU-017 escrow_datum_v1
+% precedent) carries the source's sum types as constructors in source
+% declaration order: state/2; Owner = owner_pkh/1 | owner_nft/2 |
+% owner_receipt/1 (hololocker.ak:44-53, PKH/NFT/Receipt); Status =
+% locked/0 | unlocking/2 (hololocker.ak:28-40; Unlocking { out_ref,
+% for_how_long }). The PKH(ByteArray) key hash is typed a payment key hash:
+% it is only ever compared against signatories (hololocker.ak:113-115), as
+% CU-041/CU-112 type their key-hash bytes. The constructor names prefix
+% owner_ on the PKH/NFT/Receipt arms to avoid colliding with the LD-D4
+% pkh/1 identity constructor; the mapping is one-to-one.
+%
+% Expressed subset - the Owner=PKH + Status=Unlocking leg. The owner
+% dispatch (hololocker.ak:110-158) runs before the status dispatch
+% (hololocker.ak:162-197), and the deep head pattern below selects the one
+% pair whose every conjunct is expressible: the PKH arm's signer check
+% `expect list.has(extra_signatories, signer)` (hololocker.ak:113-115) is
+% the imported tx_signer/2 relation (CLG-06), and the Unlocking arm's claim
+% fence `expect Finite(lower); for_how_long <= lower`
+% (hololocker.ak:189-196) is tx_validity_start/2 with From >= ForHowLong -
+% inclusive, the source's own <= (CLG-07; the finite-bound expectation
+% folds into the relation's bound reading, LD-D1). for_how_long
+% (hololocker.ak:33-39) is an opaque integer compared bound-to-bound
+% exactly as the source does; no unit conversion is added (the source's
+% slot-denomination notes, hololocker.ak:37,74, are its own reading of the
+% interval, and the stored value is written only by the dropped Locked
+% arm).
+%
+% Fail-closed legs (CLG-17(b)) - each needs fields with no locked relation
+% (CLG-15), so no clause carries them and their datum shapes fail the head
+% match (ordinary clause failure, LD-D1):
+% - Owner=PKH + Status=Locked (hololocker.ak:163-187): the finite
+%   upper-bound read, the arithmetic Unlocking-datum construction
+%   `for_how_long: upper + minimum_lock_time` (no arithmetic form), the
+%   recursive find_outputs_offset inline-datum output scan
+%   (hololocker.ak:252-264) and the partial/full-withdraw output-shape,
+%   ADA-conservation and address-equality checks (hololocker.ak:266-358)
+%   need tx outputs, output datums, values, addresses and arithmetic.
+% - Owner=NFT (hololocker.ak:119-132): the redeemer-indexed input lookup
+%   and `quantity_of(nft_input.output.value, policy, token_name) == 1`
+%   need tx inputs and value algebra.
+% - Owner=Receipt (hololocker.ak:134-157): the payment-credential check
+%   `expect ScriptCredential(policy) = payc` and the mint reads of the
+%   burned -1 / minted +1 receipt need credentials and the mint field.
+% The tx inputs, outputs, mint, addresses/credentials and the value
+% algebra (quantity_of, without_lovelace, merge) have no attested
+% relations (the CU-201/CU-084/CU-019 recorded sweeps); accepting any of
+% these legs bare would authorize unverified state transitions.
+%
+% The whole mint validator (hololocker.ak:203-247) needs the minted-value
+% token list, the cbor.serialise(output_reference) base and the
+% blake2b_256(bytearray.push(base, counter)) token names
+% (hololocker.ak:364-435); its MintTokens{total}/BurnTokens redeemers
+% (hololocker.ak:66-69) have no surface spelling. No hash, bytearray, cbor
+% or mint-value form exists on this surface; unmapped entirely.
+%
+% Redeemer: the source Redeem is a record { partial_withdraw: Bool,
+% nft_input_owner: Option<OutputReference>, new_receipt_owner:
+% Option<AssetName> } (hololocker.ak:59-64), not an enum, so there is no
+% constructor order to preserve; its fields feed only the dropped
+% Locked/NFT/Receipt checks, so no head pattern binds it - the named
+% ignore _Redeemer (CU-019 redeemer-payload precedent, CLG-15); the schema
+% still checks the position completely (LD-D1). The spending purpose's own
+% output reference is the checked ignore _TxOutRef; the source's own-input
+% lookup (hololocker.ak:99-100) is structural and its policy consumers
+% (in_address, in_value) live only in dropped legs.
+%
+% Constants: minimum_lock_time = 300000 (hololocker.ak:75) and the empty
+% ada_policy/ada_token_name pair (hololocker.ak:77-79) are recorded, not
+% instantiated - the dropped legs are their only call sites (the unit's
+% pascard artifact records the same disposition).
+%
+% Net acceptance relation (CLG-17): on the Owner=PKH + Status=Unlocking
+% pair the entry matches the source on closed lower bounds and is weaker
+% by exactly the one-tick open-bound slack tx_validity_start/2 carries
+% (an open bound at L normalizes to L+1, so open@(for_how_long-1) is
+% accepted where the source's raw `for_how_long <= lower` rejects it - the
+% CU-112 recorded slack; the locked surface exposes no closed/open
+% distinction, CLG-15). On every other owner/status pair and on the mint
+% purpose the artifact is strictly stronger: it rejects where the source
+% conditionally accepts, and accepts nothing further.
+%
+% Skeleton notes (CLG-02): traversal_bound/2 is declared for the one
+% tx_signer/2 call (CLG-13). No check or compile was run from this lane
+% (the controller verifies): the locked forms themselves fail today's
+% check route per the HARNESS.md baseline 2026-09-22 (exit 1,
+% CLOG-LC2-E-PARSE) and datum schema modules are not yet resolvable
+% products at the campaign base commit - accepted-pending-route (A6,
+% CLG-15).
+
+:- module(cu050_projected_nft_whirlpool, [hololocker_unlock/1]).
+:- use_module(cardano_plutus_v3).
+% hololocker_datum_v1 carries the source State { owner, status } sum types
+% in source declaration order (state/2, owner_pkh/1, owner_nft/2,
+% owner_receipt/1, locked/0, unlocking/2); only the Owner=PKH +
+% Status=Unlocking shape reaches a head pattern here - the fail-closed
+% legs' shapes fail the head match instead.
+:- use_module(hololocker_datum_v1).
+
+:- plutus(v3).
+:- export_validator(hololocker_unlock/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator
+% (locked fixture:10-17): Spending purpose, present State datum, the
+% Owner=PKH + Status=Unlocking pair. A non-Spending purpose, a Nothing or
+% malformed datum, any other Owner variant (owner_nft/2, owner_receipt/1)
+% or the Locked status fails the head match - ordinary clause failure
+% (LD-D1), which is the fail-closed posture recorded in the header.
+hololocker_unlock(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(state(owner_pkh(Signer),
+                                   unlocking(_OutRef, ForHowLong)))))
+) :-
+    tx_signer(TxInfo, Signer),
+    tx_validity_start(TxInfo, From),
+    From >= ForHowLong.

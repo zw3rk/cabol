@@ -1,0 +1,131 @@
+{
+  "format": "cabol-midnight-independent-actual-evidence-review",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-digestif-explicit-runtime-path-actual",
+  "verdict": "ACCEPT",
+  "scope": "Accept the paired local provider guard results, existing SHA results, actual C-provider links and exact candidate compiler identity. Accept the additional source-free warmup driver statically for warmup only. The candidate is fit for controller-authorized matched PUBLIC warmup and subsequent measured benchmarking; no benchmark was executed or released by this review.",
+  "reviewer": {
+    "agent": "/root/audit_final_dune_ownership",
+    "requestedModel": "gpt-6-astra",
+    "requestedReasoning": "xhigh",
+    "backendAttestation": "unavailable",
+    "independentOfImplementationAndRunnerAuthors": true,
+    "contextProvenance": "Continuation of the same independent qualification review episode that produced fc584ed7b71a89b985d228b10a6bd9ce2555d2b2. This is an actual-evidence supplement, not a new cleared-context dispatch.",
+    "nestedAgents": 0,
+    "fallbacks": 0
+  },
+  "pins": {
+    "source": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "candidateBinaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "candidateEvidenceAndBenchmarkHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+    "baselineHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "staticReview": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+    "executionGrant": "c50c4cc7ac1203bfaf5e6bdb0ffe2465bd25c492",
+    "result4": {
+      "commit": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+      "path": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-result-4.json",
+      "bytes": 35784,
+      "sha256": "426049c8b497a1ac3d786c0cd1b52945c1c3e9dd09d6aef07e27054e97fa084a"
+    },
+    "executedDriver": {
+      "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth/driver.py",
+      "bytes": 10140,
+      "sha256": "83ea58e5efddf956f939caece146bdf865a7b4a4d91c42d9a6adff07ab11713e",
+      "onlyChangesFromStaticReviewedDriver": "Replacing REVIEW and GRANT with their exact committed pins reproduces the final driver. Reversing those two replacements reproduces exactly 10105 bytes and SHA256 831193d322e7061fe154e58dc8b5f803c543f7836ff76249a65a938081195b7e."
+    }
+  },
+  "independentEvidenceChecks": {
+    "rawRoot": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-guards-fourth",
+    "ownedGroupsCheckedAbsentBeforeAnyEvidenceRead": [64529, 73125, 75595, 87877, 90285, 94029, 7470],
+    "absenceMethod": "os.killpg(pgid, 0) raised ProcessLookupError for each exact known group; no process was signaled.",
+    "exactRawFilesVerifiedAgainstResult4": 29,
+    "rawScope": "Only overlay.json and each of the seven named steps' started.json, terminal.json, stdout and stderr; no directory enumeration or unknown file reads.",
+    "terminalRowsEqualResult4": 7,
+    "startedMetadataAgreesWithTerminalMetadata": true,
+    "commandHashesRecomputed": 7,
+    "allExitCodesZero": true,
+    "allControllerFailuresNull": true,
+    "allOwnedGroupAbsentFieldsTrue": true,
+    "allAdmissionsFiveMinuteLoadBelow40": true,
+    "allDurationsWithinControllerBounds": true,
+    "stepIntervalsDoNotOverlap": true,
+    "exactBinarySizesAndSha256Reverified": 7,
+    "activeLogReads": 0
+  },
+  "outcomes": [
+    {"step": "baseline-byte", "pgid": 64529, "exitCode": 0, "result": "digest provider characterization: PASS; empty stderr"},
+    {"step": "baseline-sha", "pgid": 73125, "exitCode": 0, "result": "3 tests; OK; empty stderr"},
+    {"step": "candidate-build", "pgid": 75595, "exitCode": 0, "result": "Native and bytecode guards plus existing SHA executable built"},
+    {"step": "candidate-native", "pgid": 87877, "exitCode": 0, "result": "digest provider characterization: PASS; empty stderr"},
+    {"step": "candidate-byte", "pgid": 90285, "exitCode": 0, "result": "digest provider characterization: PASS; empty stderr"},
+    {"step": "candidate-sha", "pgid": 94029, "exitCode": 0, "result": "3 tests; OK; empty stderr"},
+    {"step": "candidate-compiler", "pgid": 7470, "exitCode": 0, "result": "Production compiler built; 87.138543 seconds is scheduling evidence only"}
+  ],
+  "originalNativeCarryForward": {
+    "recordCommit": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "recordPath": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-result-2.json",
+    "bytes": 16935,
+    "sha256": "bd87707e45f65d18ceb7b61041123907b8d9a20dfb69288380c3f37caa75cb9a",
+    "recordByteIdenticalAtResult4": true,
+    "originalNativeByteAndShaBinariesRehashed": true,
+    "scope": "The original native PASS and original native/byte final link lines are preserved earlier evidence, not newly executed gates or freshly reread original raw logs. Both carried final link lines were matched against the unchanged result-2 record."
+  },
+  "providerLinkQualification": {
+    "originalNative": "Carried Running[62] selects digestif_ocaml.cmxa.",
+    "originalByte": "Carried Running[63] selects digestif_ocaml.cma.",
+    "candidateNative": "Fourth candidate-build.stderr Running[296] selects digestif_c.cmxa, with no digestif_ocaml archive in that final command.",
+    "candidateByte": "Fourth candidate-build.stderr Running[297] selects digestif_c.cma, with no digestif_ocaml archive in that final command.",
+    "candidateCompiler": "Fourth candidate-compiler.stderr Running[378] links src/cabol.exe with digestif_c.cmxa, with no digestif_ocaml archive in that final command.",
+    "threeCandidateLinkLinesMatchedExactlyToRawLogs": true,
+    "candidateBytecodeTrailerIndependentlyParsed": {
+      "magic": "Caml1999X035",
+      "DLPTBytes": 0,
+      "requiredDlls": ["dlldigestif_c_stubs", "dllunixbyt", "dllcabol_common_stubs", "dllcamlstrbyt", "dllzarith"]
+    },
+    "finding": "The explicit build-local ocamlrun -I invocation now succeeds for both original and C-provider bytecode. The earlier Dune-exec-only hypothesis remains retracted. Actual C-provider guard execution and final compiler linking are verified locally."
+  },
+  "sourceAndAssertionPreservation": {
+    "candidateTrackedCleanAtEvidenceHead": true,
+    "baselineTrackedCleanAtPinnedHead": true,
+    "candidateDiffFrom603aOnlyFourPublicResultOrDiagnosticJsonRecords": true,
+    "candidateSourceTestScriptsMakeAndEnvironmentDiffEmpty": true,
+    "existingShaTestSourceIdenticalBetweenBaselineAnd603a": true,
+    "newGuardCoverage": "The unchanged guard's main function calls SHA-256, other hashes and file-status characterization before emitting PASS. It covers all seven common hash APIs, positive vectors and negative mutations, input preservation, backend wrappers, and regular/missing/directory/FIFO/dangling/ENOTDIR file cases.",
+    "baselineOverlayEvidence": "The reviewed executed driver checks the frozen 603a overlay bytes. The recorded overlay identities and all three preserved baseline binary identities match result4; this reviewer did not independently read the baseline's untracked overlay source.",
+    "sourceOrAssertionEditsByReviewer": 0
+  },
+  "candidateCompiler": {
+    "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004/_build/default/src/cabol.exe",
+    "bytes": 17207272,
+    "sha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8",
+    "fitForMatchedPublicBenchmark": true,
+    "eligibilityScope": "Exact local candidate for the separately authorized canonical-fixture warmup and settled measurement. Preserve the separate source, binary-build and evidence HEADs and exact compiler hash. Warmup is ineligible for speed comparison."
+  },
+  "additionalWarmupDriverStaticReview": {
+    "verdict": "ACCEPT",
+    "path": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/logs/H-digestif-provider-benchmark-candidate-control/warmup-driver.py",
+    "bytes": 8779,
+    "sha256": "b3f09d63acb60158b4e3c6b952d80e8a5fa11f8491690974d9429eb8fe0049ef",
+    "executedByReviewer": false,
+    "checks": [
+      "Pins the candidate compiler identity, source603a, binary-build HEAD241bbc and candidate evidence HEAD0128 separately; verifies tracked cleanliness and source preservation.",
+      "Keeps the canonical baseline66fdb775 cwd, exact pinned public fixture and canonical output path; checks the known recorded original measured group absent before preserved artifact hashing.",
+      "Checks the expected baseline-only directory inventory, rejects artifact symlinks, and verifies all 33 preserved original artifact sizes and hashes before requiring the canonical output absent.",
+      "Rechecks five-minute load below40 before creating new output logs or starting the candidate process.",
+      "Uses the explicit public environment, /bin/bash -p wrapper, sequential OUnit setting, timeout900 plus kill grace30 and controller940, with the existing owned-process cleanup helper.",
+      "Emits terminal metadata and independently checks the owned group absent before reading command output or hashing produced artifacts. Expected fail-closed exit1 is explicit.",
+      "Retains every valid timing row and the produced artifact inventory, checks finite nonnegative timing values and known labels, and records comparisonEligible=false with benchmarkRole=candidate-warmup."
+    ],
+    "limit": "This warmup driver records observations; it does not itself require exactly220 candidate timing rows or prove candidate/original artifact, stdout and non-timing stderr identity. Check those results and qualify the subsequent measured run before a settled performance comparison.",
+    "release": "Requires a separate explicit controller grant; this static acceptance is not that grant."
+  },
+  "findings": [],
+  "limits": [
+    "Guard/build elapsed values do not establish production speed or a performance improvement.",
+    "Candidate warmup and matched measured compilation, including default-off/on artifact and output identity, remain unexecuted by this reviewer.",
+    "No compiled-artifact equivalence, installed-consumer or untested-platform compatibility claim.",
+    "No all21/900, final-composition, proof/live/funding, readiness or completion qualification.",
+    "No source/test/Make changes, cache/core/private reads, network/proof operations, or duplicate gate runs by this reviewer. Only the assigned review JSON is written and committed."
+  ]
+}

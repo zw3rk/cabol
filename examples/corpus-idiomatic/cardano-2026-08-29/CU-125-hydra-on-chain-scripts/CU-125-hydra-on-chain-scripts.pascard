@@ -1,0 +1,59 @@
+(** unit-id: CU-125-hydra-on-chain-scripts
+    corpus-row: CC-0125
+    source-repo: cardano-scaling/hydra
+    source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
+    source-path: hydra-plutus/validators/deposit.ak
+    source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-10-13
+    lane: rc-cc0125-pascard
+    reviewer: queued
+
+    Whole-policy gap under PAS-19, round 2. deposit.ak is a spending
+    validator. Its datum is head_id bytes, an integer deadline, and a
+    list of commits. This program declares that record and no signer.
+    pascard parse of this file reports only PASC-P5-E010 at
+    commits: List (the ByteArray field is not also reported). An
+    empty body whose only illegal field is ByteArray reports both
+    PASC-P5-E005 and PASC-P5-E012. This body stays empty: no fence
+    and no accept, because a require would be an unclaimed guard
+    and a bare accept would be a fail-open the source is not.
+    The route refuses the file before a validator is checked.
+
+    The canonical route has no reject statement (a six-line canonical
+    reject probe is PASC-P5-E012). A newer locked route can spell
+    reject and can compile it. That route is outside the supplied
+    corpus register (PAS-15(4)) and is not used here. Admitting it
+    would be a register change, not a translation of this file.
+
+    Recover in the source is constructor 1 with one integer. A
+    canonical enum arm is nullary, so it is not that ABI. A richer
+    locked record can declare Bytes, Data, and list-of-Data and still
+    fails the checked datum leg. Parse, check, and compile are
+    separate: this artifact's recorded refusal is the parse of the
+    canonical datum below.
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-125-hydra-on-chain-scripts
+    (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch F1): the bare accept is value-proven fail-open (r27 battery CU-125.prefail: late, boundless and unclaimed deposits and unstructured recoveries are accepted here while the source rejects them - the deadline fences, the head-increment claim proof and the commit-hash output match (deposit.ak:67-199) cannot be spelled on the locked surface). The honest guards above spell those source checks (Claim first, Recover folded into the second: the Recover redeemer payload has no constructor-payload form), but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-125.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-125.json (refusal, rows [], runner reports CLAIM-VERIFIED).
+*)
+program HydraOnChainScripts;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(DepositClaimedByHeadIncrementBeforeDeadline(ctx.TxInfo));
+  require(OnlyOwnDepositSpentAfterDeadlineWithMatchingHash(ctx.TxInfo));
+  accept
+end.

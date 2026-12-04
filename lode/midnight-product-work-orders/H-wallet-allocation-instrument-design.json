@@ -1,0 +1,46 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-wallet-allocation-instrument-design",
+  "date": "2026-10-04",
+  "objective": "Design the smallest safe default-off allocation-sampling experiment after the accepted four-stream numeric interpretation. No optimization, implementation, live run or root-cause claim in this work order.",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-design-20261004",
+  "branch": "midnight/wallet-allocation-design-20261004",
+  "base": "ed967ffda",
+  "acl": [
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-MEASUREMENT-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-numeric-observation.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-qualification.json",
+    "scripts/test/midnight_wallet_sync_metrics.mjs",
+    "scripts/test/midnight_wallet_pipeline_metrics.mjs",
+    "scripts/test/midnight_wallet_apply_metrics.mjs",
+    "scripts/test/midnight_wallet_replay_metrics.mjs",
+    "Makefile",
+    "nix/midnight-runtime.nix"
+  ],
+  "requirements": [
+    "Verify the accepted inconclusive observation, not a root cause; distinguish JS allocation sites, retaining owners, external/native/WASM allocations, CPU and live heap.",
+    "Choose an established profiler API available in the declared pinned Node. Use primary official documentation through browsing if a profiler fact is uncertain. Do not assume V8 sampling measures external/native memory.",
+    "Pre-register a fixed early window, interval, minimum coverage, closed aggregate schema and 0.5 concentration threshold; other and unknown must be explicit.",
+    "Publish only fixed category labels and numeric aggregates. No paths, URLs, names, source strings, stack strings, objects, events, payloads, heap dumps or secrets. Explain what the profiler collects internally and whether that fits the existing private-data boundary.",
+    "Propose paired mock controls for normal results/errors, unrecognized sites, observer failure, sample loss/OOM and default-off behavior; preserve existing four-stream bytes, operation semantics and all bounds.",
+    "List exact small implementation ACL and separate fresh review/live authorization prerequisites. If the API cannot meet the privacy or coverage boundary, report that explicitly instead of inventing an instrument."
+  ],
+  "restrictions": [
+    "No existing source/test/fixture/Make changes. Only the new result JSON may be committed.",
+    "No runtime or SDK execution, wallet/network/service operation, private-profile/seed/native-stderr/raw-capture/cache-content read/hash/copy, or heap snapshot.",
+    "No installed Nix runtime/SDK content access in this design task; public declared source pins and helper code only.",
+    "No heavy build/tests or parallel jobs; no nested agents, no unrelated process signals, no push.",
+    "Do not claim profiler overhead is negligible or optimization justified before actual instrumentation and measurement."
+  ]
+}

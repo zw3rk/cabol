@@ -1,0 +1,16 @@
+{
+ "unit": "CU-210-helios-escrow",
+ "corpus_row": "CC-0210",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-210-helios-escrow/CU-210-helios-escrow.karda",
+ "oracle": {
+  "repo": "PiotrNap/escrow-smart-contract",
+  "commit": "e037ac7ea5433eae147bdcb3d3350062a7",
+  "path": "src/Escrow/helios/EscrowContract.hl",
+  "note": "Cancel/Complete/Recycle paths (77-132) over redeemer-located inputs, value-sent legs and fee/expiry arithmetic, none expressible on the locked surface; converted form refuses instead of shipping the gap"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2905.*unknown function .EscrowPathValueLegsHold.",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1"
+}

@@ -1,0 +1,31 @@
+{
+  "format": "cabol-midnight-captured-source-native-evaluation",
+  "version": 1,
+  "status": "evaluation-pass-build-pending",
+  "candidate": "ef9a403ae2d342856c4a2b7af91cdcf4ad7402a4",
+  "compilerFilesetPin": "a83b9c44c56d29d066a990a78eb09779717add77",
+  "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+  "command": "env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=10s 120 nix --option max-jobs 1 --option cores 1 eval --offline --raw .#cabol.drvPath",
+  "exitCode": 0,
+  "terminalSession": 72550,
+  "derivation": "/nix/store/v3wbs1v0q7qq0af8nm0vdmap8kr0pnxb-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+  "source": "/nix/store/4x9v8wxnz11bmxw6la9vvvnyiwd0wzlw-source",
+  "prospectiveOutput": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product",
+  "sourceFilesVerifiedByteExact": 641,
+  "changedSourcePathsAgainstPriorQualifiedCd9": [
+    "src/adabasic/basic_check.ml",
+    "src/adabasic/basic_context_residual.ml",
+    "src/adabasic/basic_core.ml",
+    "src/adabasic/basic_core.mli",
+    "src/adabasic/syntax_ast.ml",
+    "src/adabasic/syntax_ast.mli",
+    "src/adabasic/syntax_format.ml",
+    "src/adabasic/syntax_parser.ml",
+    "src/karda/constr_case_impl.ml",
+    "src/karda/constr_dispatch.ml",
+    "src/karda/constr_dispatch.mli",
+    "src/parser/parse.ml"
+  ],
+  "metadataExtraction": "First Python extraction expected a legacy top-level map and failed KeyError env; primary Nix metadata uses versioned derivations wrapper. Corrected schema inspection and source/output extraction pass. This was not a build attempt.",
+  "scope": "New native derivation and immutable source identity evaluated only. No new compiler build or installed/offline/SDK/proof/live qualification. Prior09gd results keep their cd9/captured488 scope. Test Dune restoration and guard files are outside this compiler fileset."
+}

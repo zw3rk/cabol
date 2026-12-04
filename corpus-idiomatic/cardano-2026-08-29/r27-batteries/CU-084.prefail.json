@@ -1,0 +1,35 @@
+{
+ "unit": "CU-084-transaction-level-minting",
+ "corpus_row": "CC-0084",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-084-transaction-level-minting/CU-084-transaction-level-minting.pascard",
+ "artifact_sha256": "97cffce4e0e3e2fcd42e369f9967553613c392643c66d059faa9fa0ff8db66bf",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/tx-level-minter.ak",
+  "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md b586a84b. validate_mint (:27-45) demands the Mint-purpose redeemer pair plus callback; validate_mint_minimal (:50-56) demands a non-zero mint/burn under the policy: !(mint |> assets.tokens(mint_script_hash) |> dict.is_empty)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-nonempty-own-mint",
+   "expect": "accept",
+   "why": "consumer-level: mint carries a non-zero amount under the policy, so a consumer built on validate_mint_minimal passes (tx-level-minter.ak:45-47); artifact accepts every spend",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #71717171717171717171717171717171717171717171717171717171, Map [(B #54, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-empty-mint",
+   "expect": "reject",
+   "why": "consumer-level: empty mint makes validate_mint_minimal False (tx-level-minter.ak:45-47), so the consumer rejects; artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "reject-foreign-policy-mint",
+   "expect": "reject",
+   "why": "consumer-level: mint under another policy only leaves tokens(mint_script_hash) empty, so validate_mint_minimal is False (tx-level-minter.ak:45-47); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [(B #54, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept); rows are consumer-level per the module's documented use"
+}

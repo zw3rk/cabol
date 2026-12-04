@@ -1,0 +1,23 @@
+Committed as `885c9ad0`. No push.
+
+## Summary
+
+Wrote `lode/language-family/m3/PASCARD-SKELETON-SPEC.md` — a spec (no OCaml implementation) for the minimal PasCard package that unblocks **Gate 3** of the tmux controller layout.
+
+**What the spec pins down:**
+- **Package:** `cabol.pascard` as a public library name under the existing `cabol` opam package (peer to `cabol.kernel`/`cabol.blaster` — no new opam package needed), via a new `src/pascard/dune`.
+- **Files:** `src/pascard/{dune, pascard.ml, lowering.ml}` + `test/pascard/{dune, smoke.ml}`.
+- **Facade (`pascard.ml`):** `compile_source` assembles a `Backend_input.t` with `field_strategy = No_fields`, `language_id = "pascard"`, `source_files = []`, `source_map_locs = None` → calls `Compile.compile_from_cps`.
+- **Lowering (`lowering.ml`):** Wave-4 fixture = `Cps_builder.c00_accept ()` (THalt unit, TSelect-free, safe under `No_fields`).
+- **Smoke:** dune `runtest` asserting `artifacts = Some _` (BE-006 happy path) and non-empty `uplc_text`; acceptance via `dune build @pascard && dune runtest`.
+- **Write ACL for zcode pane B:** may write `src/pascard/**` + `test/pascard/**` + own notes; must **not** touch `src/backend`, `src/kernel`, `src/cps`, goldens, Blaster, Midnight; must not depend on `cabol.parser` (PasCard is a peer frontend).
+
+**Key constraints honored from the sources:**
+- `Backend_config.default` takes `unit` (spec calls `default ()`).
+- `No_fields` is non-negotiable (ADR-039); `c00_accept` is the blessed fixture per FE-HOWTO §2.
+- `None` for `source_map_locs` is explicitly fine (CPS-span-only map).
+- No `pluc` / FS writes inside the call (effect boundary).
+
+**Deferred (explicitly out of scope):** real parser, real lowering, CLI binary, typed script purpose (Gate 2), source-map loc tables, separate opam package. Three non-blocking open questions flagged for later.
+
+Did **not** implement any OCaml — all code blocks are marked as target shape under "spec", per the task instruction.

@@ -1,0 +1,16 @@
+/ shared_signer.karda — locked Karda module form (FAM-1 forward surface).
+/ Cross-language shared example: the ben key must have signed.
+/ ben is the 28-byte payment key hash 0x070a...f3 (FAM-2: a quoted
+/ string is bytes, never a key). The policy reads no datum, so the
+/ dataless anyValidator carries it; the Spending narrow keeps the
+/ retired envelope's S-02 purpose gate.
+/ The business logic receives the checked ScriptContext.
+imports:`PlutusV3;
+signedLogic:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require["shared signer";0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3 in ctx[`tx;`signatories]];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[signedLogic];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

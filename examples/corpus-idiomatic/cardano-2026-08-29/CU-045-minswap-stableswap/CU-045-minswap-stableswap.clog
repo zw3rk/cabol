@@ -1,0 +1,300 @@
+% unit-id: CU-045-minswap-stableswap
+% r29 batch-5 REWRITE (lane 94 r29): locked-surface port of the repo artifact.
+% Battery-tested copy; the repo artifact is byte-frozen history (goal 0.7).
+% corpus-row: CC-0045
+% source-repo: https://github.com/minswap/minswap-stableswap
+% source-commit: 0f093d57f158572437f7fb02b967672508867a19
+% source-path: validators/pool_validator.ak
+% source-sha256: 3ca2f971829a569cf4a938fb8ea999433083ba910cbfd957d1c1979a127715dc
+% license: GPL-3.0-only
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0045-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Minswap StableSwap pool validator (source pool_validator.ak; (:N)
+% below is that pinned file unless another path is given) as one
+% CardaLog Horn program under the locked surface. The file defines ONE
+% validator, validate_pool (:19-60), a spending validator - expect
+% Spend(pool_ref) = purpose (:27) - parameterized by a ten-field
+% PoolParams (lib/stableswap/types.ak:58-69: nft_asset, lp_asset,
+% license_symbol, admin_asset, maximum_deadline_range, assets,
+% multiples, fee, admin_fee, fee_denominator). It resolves its own
+% input by reference (transaction.find_input, :28) and dispatches three
+% PoolRedeemer legs (lib/stableswap/types.ak:52-56).
+%
+% ApplyPool(input_indexes, license_idx) (:30-40 -> validate_apply_pool
+% :63-256): exactly one pool output shares the pool input's full
+% address (:95-102) and exactly one input shares its payment
+% credential (:107-116); the pool output datum decodes inline or from
+% the tx datums dict (:118-122 over utils.must_find_script_datum,
+% lib/stableswap/utils.ak:382-393); the pool NFT sits once on both
+% pool values, the pool value carries only the minimum ADA + NFT +
+% stable assets (check_pool_value, :1171-1189 over value.flatten), and
+% amp and order_hash are unchanged (:140-150). The batcher input is
+% taken at the redeemer's license_idx (:151-154 over
+% utils.list_at_index, utils.ak:214-234); its value must carry exactly
+% one license token whose NAME decodes as a decimal deadline
+% (find_license_deadline, :1191-1198 over utils.bytearray_to_int,
+% utils.ak:36-64) and that deadline must lie within
+% [end_valid_time_range, start_valid_time_range +
+% maximum_deadline_range] (:156-165 over find_posix_time_range,
+% :1163-1167, which expects Finite on BOTH validity bounds). Order
+% inputs are the script-credential inputs whose script hash equals the
+% datum's order_hash (:166-178), re-ordered by the redeemer's
+% input_indexes (a foldl push walk, :184-189); user outputs are
+% everything that is neither pool nor batcher address (:190-197);
+% input_indexes must be unique, match the user inputs one-for-one, and
+% line up with the user outputs and the assets list (:199-209 over
+% utils.is_list_unique / compare_list_length, utils.ak:301-363). The
+% new pool state is computed by the recursive order engine
+% apply_orders (:226-239 over :454-616) and must equal the actual
+% output datum balances, output value balances and total liquidity
+% (:246-252) with the tx mint exactly the LP delta
+% (value.from_minted_value, :253-254).
+%
+% apply_orders (:454-616) walks user inputs and user outputs pairwise
+% (n-th with n-th) by unrestricted recursion (:467-471, :600-612);
+% each order datum decodes inline or from the datums dict (:487-491),
+% must satisfy receiver == the user output address, positive
+% batcher_fee and output_ada, and receiver_datum_hash agreement with
+% the output datum (:500-514), then dispatches the five OrderStep
+% variants (types.ak:23-29): Exchange -> validate_exchange (:517-534
+% over calculate_exchange :810-869), Deposit -> validate_deposit
+% (:535-551 over calculate_deposit :618-690), Withdraw -> :552-563
+% over validate_withdraw :742-808, WithdrawImbalance -> :564-580 over
+% :920-1043, WithdrawOneCoin -> :581-598 over :1045-1092. Every engine
+% is built on poolutils.get_d / get_d_mem / get_y / get_y_d
+% (lib/stableswap/pool_utils.ak:29-128), 255-loop Newton-Raphson
+% converging recursions (do_d_converging :4-27, do_get_y_converging
+% :45-59) with higher-order folds, closures and per-element
+% multiplication/division chains, and every slippage gate
+% (minimum_asset_out / minimum_lp / minimum_amounts / amounts_out,
+% :518, :536, :553, :565, :582) compares computed amounts.
+%
+% WithdrawAdminFee(admin_index, fee_to_index) (:41-49 ->
+% validate_withdraw_admin_fee :259-352): single pool output at the
+% same full address (:275-276), datum decoded (:280-284), exactly one
+% script redemption (dict.size(redeemers) == 1, :310), pool NFT once
+% on both values (:312-313), pool value shape (:315), the whole pool
+% datum unchanged (:317), and the output value balances equal the
+% datum balances (:319); the withdrawn amounts at the fee_to_index
+% output (:330-338) must equal exactly the accumulated admin fee -
+% value balances minus datum balances elementwise (utils.zip_with,
+% :324-329) (:340); the admin_index input must carry the admin token
+% once (:341-348) and nothing may be minted (:350).
+%
+% UpdateAmpOrStakeCredential(admin_index) (:50-57 ->
+% validate_update_amp_or_update_stake_credential :355-452): single
+% pool output matching the pool's PAYMENT credential (:374-382), datum
+% decoded (:386-390), one redemption (:412), NFT once on both values
+% (:414-415), pool value shape (:417), balances, total_liquidity and
+% order_hash unchanged - only amp (or the output's stake credential)
+% may move (:419-423) - the per-asset value balances unchanged
+% (:424-441), the admin token at the admin_index input (:442-448), and
+% no mint (:450).
+%
+% purpose is spending - the pinned file's only script purpose
+% (Spend, :27) - and is preserved, none swapped. The repo's other
+% validators (validators/lp_minting_policy.ak, minting;
+% validators/order_validator.ak, spending) are different files outside
+% the pinned source-path and are not rendered. export_validator/1
+% selects the one entry and the locked head schema attests
+% spending_script (fixture
+% test/family/locked_fc01/family_vesting_claim.clog:14).
+%
+% Subject selection: the pinned file has exactly one validator, so the
+% CU-043/CU-044 second-validator disclosure does not arise; the repo's
+% sibling validators are out-of-path files, not dropped legs (A2).
+%
+% Locked-surface expressibility (CLG-15) - every body construct of
+% validate_pool is gapped; the expressible subset is the entry
+% declaration and the redeemer tag facts. 1. transaction.find_input
+% (:28) - reference/positional input lookup (the CU-083 gap-5 record;
+% CU-044 gap 3). 2. The redeemer payloads - ApplyPool's
+% input_indexes/license_idx, WithdrawAdminFee's admin_index/
+% fee_to_index, UpdateAmpOrStakeCredential's admin_index
+% (types.ak:52-56) - unreachable without redeemer-pattern clause heads
+% (the CLG-15 row). 3. The pool output/input address and
+% payment-credential filters (:95-116, :374-382) and the
+% script-credential user-input filter against the datum's order_hash
+% (:166-178) - no input/output field or credential relations (the
+% CU-128 leg-5 record; the CU-165 gap-3 record). 4. The inline-or-dict
+% datum decode (:118-122, :280-284, :386-390, :487-491) - the
+% output-datum gap (the CU-018/CU-050 sweeps). 5. The value algebra -
+% value.quantity_of everywhere (:142-143, :210-225, :292-307, :312,
+% :336, :348, :414-415, :753-754, :771-784, :891-892, :979, :987-1002,
+% :1112-1113), value.flatten (:787-802, :1016-1037, :1171-1189),
+% expected-value CONSTRUCTION with value.zero add pipes (:240-244,
+% :729-732, :906-909, :1131-1134) and value.tokens + dict.to_list
+% (:1192-1195) - the value read/construction gap (the CU-050/CU-026/
+% CU-110 records). 6. The tx mint field - from_minted_value equality
+% (:253-254) and value.is_zero (:350, :450) - the mint gap (the
+% CU-084/CU-104/CU-108/CU-113 record). 7. dict.size(redeemers) == 1
+% (:310, :412) - the transaction-level redeemers map (the CU-043
+% leg-12 record). 8. The license-deadline gate (:151-165) -
+% positional input indexing at a redeemer index, single-token value
+% extraction and the ASCII-decimal token-name decode
+% utils.bytearray_to_int (utils.ak:36-64, byte-level conversion with
+% sign and non-digit fail arms), compared against BOTH validity
+% bounds (:1163-1167) - the upper bound has no attested relation (only
+% tx_validity_start/2 is attested, CLG-07), so no CLG-16 time pin is
+% taken. 9. apply_orders (:454-616) - unrestricted recursion over the
+% pairwise order walk (the CLG-15 recursion row). 10. The stableswap
+% math poolutils.get_d/get_d_mem/get_y/get_y_d (pool_utils.ak:29-128)
+% - 255-loop Newton-Raphson converging recursions (do_d_converging
+% :4-27, do_get_y_converging :45-59) - arithmetic construction beyond
+% ground comparisons (the CU-025/CU-026/CU-205 census; CU-128 leg 3).
+% 11. The list helpers - utils.zip_with (:74-93, higher-order),
+% is_list_unique/contains_element (:350-363, recursion),
+% compare_list_length (:301-314, recursion), compare_list_with
+% (:171-188, higher-order recursion), list_at_index/list_at_index_step
+% (:214-234, recursion), verify_positive_ints (:125-127, list.all)
+% and verify_non_negative_amounts (:146-150) - higher-order predicates
+% and all-style aggregates beyond count/2 and sum/3 (the CLG-11/
+% CLG-15 rows). 12. The datum-preservation and field-level equalities
+% (:148-149, :317, :319, :420-423, :441) - their operands are gaps
+% 4 and 5. 13. The authorization is TOKEN-gated (license token
+% :155-165, admin token :341-348, :442-448), not signatory-gated:
+% tx_signer/2 is attested but no signer policy exists in the source,
+% so no tx_signer goal is spelled (an unbound-key goal would only
+% assert non-empty signatories, which is not the source's policy - the
+% CLG-10/LD-D4 never-unify-where-you-mean-to-call rule). No leg is
+% expressible, so there is no expressible subset beyond the entry
+% declaration and the redeemer tag ladder (the CU-044 sentence).
+%
+% Posture (CLG-17, whole-policy rung (b)): reject-all with the
+% tag-fact ladder - export_validator declares the entry, the three
+% PoolRedeemer facts carry the source constructor ids (ApplyPool 0,
+% WithdrawAdminFee 1, UpdateAmpOrStakeCredential 2, types.ak:52-56, in
+% declaration order), and NO clause satisfies the entry, so no
+% admissible context matches (a solution accepts, no solution rejects,
+% LD-D1; the CU-017 RecipientDeposit leg pattern and the CU-110/
+% CU-128/CU-043/CU-044 whole-policy precedents). A clause carrying
+% only the head and a tag would accept pool continuations, admin-fee
+% withdrawals and amp/stake-credential updates with no NFT/value-shape
+% check, no license window, no single-pool-input/output check, no
+% no-mint check and no reserve or LP accounting - precisely the
+% unverified pool transitions the gapped conjuncts exist to veto (the
+% CU-128/CU-043/CU-044 refusal); rung (c) fail-open is reserved for
+% no-op-ish source accepts, which none of the three legs is. Net
+% acceptance relation (CLG-17): strictly STRONGER than the source for
+% the rendered validator - the artifact's acceptance set is empty;
+% every context rejects, including every context the source
+% conditionally accepts (a licensed batcher's order batch
+% :30-40/:63-256, an admin's fee withdrawal :41-49/:259-352, an
+% admin's amp/stake-credential update :50-57/:355-452) - and nothing
+% is accepted where the source rejects (a missing or expired license
+% token, a wrong admin token, a second pool input or foreign script
+% input, reserve drift against the datum, any mint outside the LP
+% delta, any tampered datum field). Fail-closed is the faithful
+% posture; this artifact must not be deployed in the source's place.
+%
+% Parameters (CLG-19.3): the ten PoolParams fields (:19,
+% types.ak:58-69) are deployment-applied policy anchors. Relocation
+% into the datum is declined: they are the fixed anchors the policy
+% runs AGAINST - the pool NFT identifies the pool UTxO value
+% (:142-143), the LP asset names the minted liquidity (:240-244), the
+% license symbol names the batcher's license token (:155-165), the
+% admin asset gates the admin legs (:341-348, :442-448), and
+% assets/multiples/fee/admin_fee/fee_denominator parameterize the
+% pricing math - so moving them into the rewritten PoolDatum would let
+% every transition rewrite its own anchor (the CU-150/CU-142
+% trust-model reasoning via CU-128/CU-043/CU-044), and every consuming
+% leg is gapped anyway, so they have no cardalog call site here - no
+% deployment relation is declared and no policy-id, asset or fee
+% literal is fabricated (CLG-10; policy ids and asset pairs, not key
+% hashes, so no pkh/1 form applies, LD-D4).
+%
+% Datum note: the validator consumes the spent PoolDatum directly (the
+% Aiken head binding :20-24) and reads all four fields. The PoolDatum
+% contract is four fields in source field order (types.ak:45-50):
+% balances (List<Int>), total_liquidity (Int), amp (Int), order_hash
+% (ValidatorHash). The datum module stand-in pool_datum_v1 is imported
+% but no head pattern uses it (the CU-019/CU-025/CU-061 datum-module
+% treatment); the would-be head is spelled in the trailing comment.
+% The OrderDatum contract (six fields, types.ak:31-38: sender,
+% receiver, receiver_datum_hash, step, batcher_fee, output_ada) and
+% the OrderStep ladder (Exchange 0, Deposit 1, Withdraw 2,
+% WithdrawImbalance 3, WithdrawOneCoin 4, types.ak:23-29) ride the
+% gapped per-order decode and are recorded here only (the CU-047
+% authorizer-constants practice). Datum schema modules are named
+% locked-surface imports but not yet resolvable products at the base
+% commit (CLG-15 last row).
+%
+% Skeleton notes (CLG-02): no traversal_bound is declared because no
+% clause calls tx_signer/2 - the source authorizes by tokens, not
+% signatories - and unused bounds are located errors (LD-D2, CLG-13).
+% Only the PoolRedeemer ladder is kept as facts, in declaration order;
+% the OrderStep ladder and the OrderDatum/PoolParams contracts are
+% recorded in this header rather than kept as unused facts. No
+% selected_* relation over the pre-lock tx_redeemer_constr/1 is
+% defined because no leg is expressible (the CU-128 form). The LD-D3
+% predicate/argument/determinism declarations are authority-sanctioned
+% supplemental forms, not fixture-attested (CLG-12). No aggregate,
+% negation, cut, if-then-else, disjunction or recursion appears
+% anywhere in this artifact (CLG-11/CLG-15). The aiken/builtin,
+% aiken/dict, aiken/interval, aiken/list, aiken/transaction*,
+% aiken/transaction/credential, aiken/transaction/value,
+% stableswap/pool_utils, stableswap/types and stableswap/utils imports
+% are library plumbing, not policy, and are not translated (the
+% CU-089 note).
+%
+% Verification: source sha256 recomputed this session with
+% shasum -a 256 and matches the pinned value above (the controller
+% pre-verified). The sibling files cited above
+% (lib/stableswap/types.ak, lib/stableswap/utils.ak,
+% lib/stableswap/pool_utils.ak, aiken.toml, LICENSE.md,
+% .corpus-provenance.json) are same-commit facts read off the pinned
+% snapshot, off-surface (the CU-055/CU-161 sibling-citation practice);
+% LICENSE.md is the GNU GPL "Version 3, 29 June 2007" while
+% aiken.toml:3 declares "Apache-2.0" - inconsistent sibling license
+% facts, recorded as found; the corpus manifest row's license is
+% recorded exactly as the work order pins it (GPL-3.0-only) - this
+% unit is a W7 user-ruling promotion and the token above is never
+% invented, upgraded, or omitted. No CLG-16 time pin is taken (census
+% gap 8). Locked-form artifact: accepted-pending-route per A6 (the
+% locked fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22; the controller verifies the route; per the work order
+% this lane ran no builds, parsers, or compilers).
+
+:- module(cu045_minswap_stableswap, [stableswap_pool/1]).
+:- use_module(cardano_plutus_v3).
+% REWRITE: dropped unresolvable pool_datum_v1 import (located CLOG-E3102).
+% No clause consumed a datum schema (reject-all posture); tag ladder stands.
+
+:- plutus(v3).
+:- export_validator(stableswap_pool/1).
+
+% PoolRedeemer tag-fact ladder (CLG-17 reject-all form; LD-D3
+% declarations in the CU-017/CU-037 spelling). Tags follow declaration
+% order (types.ak:52-56): ApplyPool = Constr 0, WithdrawAdminFee =
+% Constr 1, UpdateAmpOrStakeCredential = Constr 2. The facts are kept
+% per the CLG-17 reject-all posture; no clause selects any (see
+% header).
+:- predicate(pool_apply_tag/1).
+:- argument(pool_apply_tag/1, 1, integer, in).
+:- determinism(pool_apply_tag/1, semidet).
+:- predicate(pool_withdraw_admin_fee_tag/1).
+:- argument(pool_withdraw_admin_fee_tag/1, 1, integer, in).
+:- determinism(pool_withdraw_admin_fee_tag/1, semidet).
+:- predicate(pool_update_amp_or_stake_credential_tag/1).
+:- argument(pool_update_amp_or_stake_credential_tag/1, 1, integer, in).
+:- determinism(pool_update_amp_or_stake_credential_tag/1, semidet).
+
+pool_apply_tag(0).
+pool_withdraw_admin_fee_tag(1).
+pool_update_amp_or_stake_credential_tag(2).
+
+% No clause is given for stableswap_pool/1 (CLG-17(b) fail-closed, the
+% header ruling): with zero solutions every context rejects (LD-D1: no
+% solution rejects; semidet holds trivially). The would-be spending
+% head for the datum shape is
+% spending_script(_TxOutRef,
+%                 just(pool_datum(Balances,
+%                                 TotalLiquidity,
+%                                 Amp,
+%                                 OrderHash))),
+% whose body legs are all gapped (the header census), so no clause is
+% written. This locked-form artifact is accepted-pending-route (A6).

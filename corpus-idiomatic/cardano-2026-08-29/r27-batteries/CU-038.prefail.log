@@ -1,0 +1,35 @@
+battery: /tmp/CU-038.prefail.json
+unit: CU-038-cardano-foundation-template-upgradable-p  corpus-row: CC-038
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala", "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-pascard-l88/_build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateUpgradableProxy
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-038.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x28 (post-opt x25, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reject-Upgrade-no-continuation             expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: no continuation output preserving value and carrying the updated datum via newLogicHash (UpgradeableProxyValidator.scala:56-74,86-92); artifact accepts owner-signed
+  default exit=0 tail: ({cpu: 7627623 | mem: 35864})
+  o1 exit=0 tail: ({cpu: 39596692 | mem: 158416})
+row reject-Upgrade-wrong-signer                expect=reject default=reject o1=reject OK
+  why: source rejects: not signed by the owner (UpgradeableProxyValidator.scala:88); artifact rejects
+row accept-Call-delegated                      expect=accept default=reject o1=reject MISMATCH
+  why: source accepts Call with the logic withdrawal observed and state preserved (UpgradeableProxyValidator.scala:77-84); artifact Call arm demands the zero key and rejects
+  default exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-038.prefail/prog-default.uplc:100:275: Evaluation error: Encountered error term
+  o1 exit=6 tail: /Users/angerman/Projects/zw3rk/cabol/.controller/l88-pascard/r27/logs/CU-038.prefail/prog-o1.uplc:135:491: Evaluation error: Encountered error term
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-Upgrade-no-continuation mismatch (default=accept o1=accept)
+  - row accept-Call-delegated mismatch (default=reject o1=reject)

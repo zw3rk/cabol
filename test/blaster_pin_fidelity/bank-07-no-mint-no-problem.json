@@ -1,0 +1,16 @@
+{
+  "bank": "07",
+  "fixtureId": "bank-07-no-mint-no-problem",
+  "pinnedFields": [
+    "scriptContextRedeemer",
+    "scriptContextScriptInfo",
+    "scriptContextTxInfo",
+    "txInfoFee",
+    "txInfoInputs",
+    "txInfoOutputs",
+    "txInfoReferenceInputs"
+  ],
+  "universalLiftPresent": true,
+  "coverage": "lifted",
+  "source": "test/blaster_bank07_deep_pin/PinnedConversion.lean"
+}

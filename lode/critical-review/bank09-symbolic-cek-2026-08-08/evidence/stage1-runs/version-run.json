@@ -1,0 +1,27 @@
+{
+  "command": [
+    "lake",
+    "--version"
+  ],
+  "command_text": "lake --version",
+  "crossing_rss_bytes": null,
+  "elapsed_seconds": 0.029692000010982156,
+  "escaped_pids": [],
+  "max_live_processes": 1,
+  "max_rss_bytes": 753664,
+  "outcome": "command_failure",
+  "peak_members": [
+    {
+      "command": "elan",
+      "pid": 9809,
+      "rss_bytes": 753664
+    }
+  ],
+  "peak_pids": [
+    9809
+  ],
+  "root_pid": 9809,
+  "rss_bytes": 1073741824,
+  "status": 1,
+  "wall_seconds": 10.0
+}

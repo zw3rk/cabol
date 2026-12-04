@@ -1,0 +1,140 @@
+' RECORDED GAP (lane 99 r30 B3): the source datum nests the order record inside the datum record.
+' unit-id: CU-127-muesliswap-order-book-contracts
+' corpus-row: CC-0127
+' source-repo: https://github.com/MuesliSwapTeam/muesliswap-cardano-contracts
+' source-commit: bdd5b2f344697b3d866d12918e1a03c9009bc3e9
+' source-path: order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs
+' source-sha256: 96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748
+' license: unknown
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0127-adabasic
+' reviewer: queued
+
+' MuesliSwap order-book order validator (MuesliSwapTeam/
+' muesliswap-cardano-contracts, OrderValidator.hs; (:N) below is
+' that pinned file unless another path is given). One spending
+' script escrows a single order UTxO (typed OrderScript, DatumType
+' OrderDatum, RedeemerType OrderAction, :79-82; findOwnInput
+' confirms the spending boundary). The spent datum is OrderDatum
+' wrapping one Order record (:48-53, :72-74): the creator's
+' payment key hash and the requested buy side -- buyCurrency,
+' buyToken, buyAmount. The redeemer OrderAction is CancelOrder or
+' FullMatch (:67); the source match over it is total (:86-91).
+'
+' CancelOrder (:87-88) owes one check: the transaction is signed
+' by the datum's creator -- traceIfFalse "signature does not
+' match creator in datum" checkSig, with checkSig = txSignedBy
+' info (oCreator order) (:148-149). This is fully expressible
+' here as typed membership of the datum key in Ctx.Signers
+' (ABA-15).
+'
+' FullMatch (:89-91) conjuncts correctFull (:141-146) and
+' twoParties (:151-156). correctFull: the outputs paid to the
+' creator must be at least the ordered value plus 1500000
+' lovelace -- getsValue sums txOutValue over outputs whose
+' address projects back to the creator's key hash via
+' toPubKeyHash, failing with traceError "invalid public key
+' hash" otherwise (:108-118), and getsAtLeastValue compares with
+' geq (:138-139) against orderedValue = singleton buyCurrency
+' buyToken buyAmount (:100-102); and the value summed over
+' inputs at the script's own address that carry a datum hash
+' (isOwnScriptInput, :124-129; inputValueFromScript, :131-136)
+' must be at least the ordered value plus the script's own spent
+' value (ownInValue from findOwnInput, :104-106) plus 1500000
+' lovelace (:141-146). twoParties: exactly two own-script inputs
+' (:151-156). Failure traces: "expected creator to get all of
+' what she ordered", "only matches of pairs of orders allowed".
+'
+' Every FullMatch leg needs transaction-output iteration with
+' address projection and per-output value sums, input scanning
+' with datum-presence checks, multi-asset value construction and
+' comparison (singleton, <>, geq), and list counting -- none
+' sanctioned on this surface (ABA-08, ABA-13, ABA-20); the
+' 1500000-lovelace floor additionally needs a value literal,
+' for which no spelling exists (ABA-16). Only the SPENDING
+' boundary, the typed datum decode, the redeemer discrimination
+' and the CancelOrder signature leg are expressible; the
+' FullMatch arm fails closed (ABA-22 rung b) rather than
+' authorize an unverified payout of the escrowed order. The
+' source has no validator-level parameters -- the order data (probe ABA-08-ctx-outputs.abas)
+' already lives in the datum -- so the ABA-24(3) relocation
+' default adds nothing here.
+'
+' Net acceptance relation: RECORDED GAP — this unit ships no
+' artifact and claims no acceptance. The r29 flattened relocation
+' is withdrawn: it decoded flat 4-field datums the source rejects
+' and rejected every nested source-shaped datum. The FullMatch arm
+' below stays fail-closed (unreached); what the CancelOrder arm
+' owes (the datum creator) is stated in its comments and in the
+' lane limitations.
+'
+' Schema note: USES OrderDatumV1 is kept for the datum census
+' (named for the source record OrderDatum); no DIM resolves through
+' it since the deficit is the nested datum shape, not the module.
+' The source nests the order inside the datum (odOrder :: Order,
+' :72-74). The surface has no nested-record spelling: the source- (probe ABA-03-nested-datum.abas)
+' declared nested declaration plus the DIM below are refused with
+' [ABAS-E2279] at the DIM line (the locked decode lowers only USES-
+' module tag-0 Constr records). Do not "fix" this by re-adding the
+' flattened relocation: that decodes flat datums the source rejects
+' and rejects every nested datum the source accepts (lane 99 r29 B3).
+
+CONTRACT FamilyMuesliSwapOrderBook
+TARGET PlutusV3
+USES OrderDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (OrderAction = Constr 0 CancelOrder | Constr 1 FullMatch).
+' Arm bodies kept as the unreached policy attempt.
+TYPE CancelOrder AS CONSTR 0 ()
+TYPE FullMatch AS CONSTR 1 ()
+
+' The source datum nests the order record (OrderValidator.hs:48-53,
+' :72-74): OrderDatum { odOrder :: Order }, Order { oCreator ::
+' PaymentKeyHash, oBuyCurrency, oBuyToken :: ByteString, oBuyAmount
+' :: Integer }. The declaration below is refused (no nested-record
+' spelling); CancelOrder owes the datum creator, FullMatch owes the
+' output/value/counting legs (all unreached).
+TYPE Order AS RECORD
+  oCreator AS PaymentKeyHash
+  oBuyCurrency AS ByteString
+  oBuyToken AS ByteString
+  oBuyAmount AS Integer
+END TYPE
+TYPE OrderDatum AS RECORD
+  odOrder AS Order
+END TYPE
+
+VALIDATOR Order
+    SPENDING CONTEXT Ctx
+    DIM State AS OrderDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE CancelOrder
+            ' CancelOrder (tag 0, :87-88): the transaction must be
+            ' signed by the datum's creator (:148-149), unreached
+            ' (the nested datum declaration above refuses). Typed
+            ' membership in Ctx.Signers is the locked-surface
+            ' spelling (ABA-15); the key owes the decoded datum.
+            REQUIRE OrderState.Creator IN Ctx.Signers
+            ACCEPT
+        CASE FullMatch
+            ' FullMatch (tag 1, :89-91): the creator-payout leg
+            ' and the own-input-value leg of correctFull
+            ' (:141-146) and the exactly-two-own-inputs leg of
+            ' twoParties (:151-156) all need output iteration and
+            ' address projection, input scanning, value algebra
+            ' and counting that this surface does not sanction
+            ' (see header). Fail closed rather than authorize an
+            ' unverified match payout.
+            REJECT "full match cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source, whose two-variant
+            ' OrderAction match is total (:86-91); kept for
+            ' explicit totality (ABA-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

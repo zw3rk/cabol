@@ -1,0 +1,18 @@
+Done. Summary:
+
+## What shipped
+
+**`Script_context.purpose_of_string : string -> purpose option`** — the case-insensitive inverse of `purpose_to_string`.
+
+- **Files**: `src/kernel/script_context.{mli,ml}`, `test/kernel/test_kernel.ml`
+- **Behavior**: Matches the six exact `purpose_to_string` spellings case-insensitively (`"spending"`, `"SPENDING"`, `"Spending"` → `Spending`). Returns `None` on unknown, never raises.
+- **Design choice (documented)**: Only exact `purpose_to_string` outputs are accepted — **no aliases** like `"spend"`/`"mint"`. This keeps `purpose_to_string` and `purpose_of_string` a strict inverse pair, so `purpose_of_string (purpose_to_string p) = Some p` holds for every `p`. The rationale is in the `.mli` docstring.
+- **Tests**: roundtrip over all six purposes, three case variants (lower/UPPER/MiXeD), unknown → `None`, and explicit alias-rejection assertions.
+
+## Verification
+
+`make test-kernel` → **43 tests, OK** (was 42; +1 new).
+
+## Commit
+
+`106a5465 feat(kernel): add Script_context.purpose_of_string` on `audit/2026-06-17-findings`. No push. No Co-authored-by trailer. Stopping here as instructed.

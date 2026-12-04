@@ -1,0 +1,36 @@
+{
+  "format": "cabol-midnight-c4-preflight-regression",
+  "version": 1,
+  "observer": "official SDK QueryContext.prototype.query; original method called unchanged; prototype restored in finally",
+  "probeSha256": "b621a249581bbfa8ed93dfc1c7ad2dcb87176eeed413b0c52a9bde338382b306",
+  "runtimeRoot": "/nix/store/jfjpni7dxj6b0qnw4hi4lv2dsi7264xi-cabol-midnight-runtime-1.0.0/share/cabol/midnight",
+  "runs": [
+    {
+      "candidate": "before",
+      "exitCode": 1,
+      "generatedContractSha256": "247240f43c011983ccf50b2e0263b6484ce72668e0026950aac85b850ffd1dc7",
+      "result": {
+        "format": "cabol-midnight-transfer-preflight-probe",
+        "refused": true,
+        "readQueries": 2,
+        "insertQueries": 1,
+        "callerContextUnchanged": true,
+        "noWriteBeforeRefusal": false
+      }
+    },
+    {
+      "candidate": "after",
+      "exitCode": 0,
+      "generatedContractSha256": "e5927ef14d12be74724a88d8be9712c604cdbd413225974d797ca899a0fa7e93",
+      "result": {
+        "format": "cabol-midnight-transfer-preflight-probe",
+        "refused": true,
+        "readQueries": 2,
+        "insertQueries": 0,
+        "callerContextUnchanged": true,
+        "noWriteBeforeRefusal": true
+      }
+    }
+  ],
+  "chainSubmitted": false
+}

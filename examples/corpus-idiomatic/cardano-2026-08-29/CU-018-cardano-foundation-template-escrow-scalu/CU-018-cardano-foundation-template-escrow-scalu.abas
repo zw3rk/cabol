@@ -1,0 +1,133 @@
+' RECORDED GAP (lane 99 r24): Deposit/Pay/Refund need balance, output-count + datum-preservation legs (EscrowValidator.scala:69-184); the surface refuses the projection below.
+' unit-id: CU-018-cardano-foundation-template-escrow-scalu
+' corpus-row: CC-0018
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: escrow/fullstack/scalus/EscrowValidator.scala
+' source-sha256: 0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-018-adabasic
+' reviewer: queued
+
+' Two-party ada escrow (Cardano Foundation Scalus template,
+' EscrowValidator.spend, EscrowValidator.scala:43-67). The datum
+' Config (:14-20) carries Seller PubKeyHash, Buyer PubKeyHash,
+' EscrowAmount Lovelace, and InitializationAmount Lovelace. The
+' redeemer Action (:28-31) is Deposit, Pay, or Refund. Lifecycle:
+' the seller opens the escrow at the contract address holding the
+' initialization amount; Deposit has the buyer fund it to exactly
+' EscrowAmount + InitializationAmount with the spent datum
+' re-attached inline and unchanged (:69-110); Pay has the buyer
+' release the full balance to the seller (:112-148); Refund has
+' the seller return the escrow amount to the buyer (:150-184).
+'
+' Boundary groundings (pinned library copy scalus3/scalus
+' ea3f939bdc3b): isSignedBy is signatories.contains (v3
+' Contexts.scala:1093-1094), so each signature leg is exactly
+' IN Ctx.Signers; Utils.getAdaFromInputs and getAdaFromOutputs
+' (v3 Contexts.scala:1268-1270, :1242-1244) fold the lovelace of
+' the resolved inputs at the script credential and of the given
+' credential outputs — sums this surface cannot spell.
+'
+' The locked AdaBasic context exposes only Ctx.Datum,
+' Ctx.Signers, and Ctx.ValidityStart (plus bare REDEEMER
+' selection, LD-A4), so there is no transaction input/output,
+' address, or value access, no output-datum or Data equality, no
+' list fold, and no ledger arithmetic (ABA-08, ABA-13, ABA-20).
+' Every balance, output-count, conservation, and
+' datum-preservation leg of all three arms is therefore
+' inexpressible. Each arm's one signature leg is the only (probe ABA-08-ctx-outputs.abas)
+' expressible leg, and alone it would let the signing party
+' consume the escrow and keep the funds the arm must move —
+' deposit lets the buyer pocket the seller's initialization
+' amount, pay lets the buyer skip the seller, refund lets the
+' seller keep the escrow amount — so as written every arm ends in
+' REJECT (ABA-22 rung b) rather than authorize an unverified escrow
+' transition. Net acceptance relation as written: the artifact rejects
+' every spend; the source accepts its three action shapes under
+' their stated preconditions, so the artifact is strictly
+' stronger than the source. As written the source's missing-datum
+' getOrFail("Datum not found") and typed decode (:51-52) are
+' carried by the DIM, and non-spend purposes end in REJECT at the
+' SPENDING purpose constraint.
+'
+' Schema note: USES ConfigV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at
+' this base). It names the source's own datum type Config
+' (:14-20); the Scalus datum shape is Seller PaymentKeyHash,
+' Buyer PaymentKeyHash, EscrowAmount Lovelace,
+' InitializationAmount Lovelace — deliberately distinct from
+' sibling CU-017's EscrowDatumV1 (the aiken escrow datum shape).
+
+CONTRACT FamilyEscrow
+TARGET PlutusV3
+USES ConfigV1
+
+' Redeemer tags mined from the CABOL translation of this CU (Action
+' enum, declaration order: Constr 0 DEPOSIT, Constr 1 PAY,
+' Constr 2 REFUND). Arm bodies unchanged.
+TYPE Deposit AS CONSTR 0 ()
+TYPE Pay AS CONSTR 1 ()
+TYPE Refund AS CONSTR 2 ()
+
+VALIDATOR Escrow
+    SPENDING CONTEXT Ctx
+    ' Decode the spent escrow datum once; as written a missing or malformed
+    ' datum ends in REJECT here, as the source's datum.getOrFail and
+    ' receivedData.to[Config] do (EscrowValidator.scala:51-52).
+    DIM EscrowConfig AS Config = Ctx.Datum
+    DIM EscrowInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 82 above;
+    ' the balance and output-count gaps need a source guard per the line-1
+    ' comment.
+
+    SELECT CASE REDEEMER
+        CASE Deposit
+            ' Buyer funds the escrow (EscrowValidator.scala:69-110).
+            ' The arm owes: the buyer's signature (:76-79,
+            ' expressible as EscrowConfig.Buyer IN Ctx.Signers),
+            ' exactly one contract output and one buyer output
+            ' (:85-88), the contract balance equal to the
+            ' initialization amount alone before the deposit
+            ' (:90-93), the contract output carrying exactly
+            ' EscrowAmount + InitializationAmount (:95-100), and
+            ' that output re-attaching the spent datum inline and
+            ' byte-identical (:102-109). Every leg but the
+            ' signature needs output, value, or output-datum
+            ' inspection, so the arm cannot be verified.
+            REJECT "deposit cannot be verified"
+        CASE Pay
+            ' Buyer releases payment to the seller
+            ' (EscrowValidator.scala:112-148). The arm owes: the
+            ' contract balance equal to EscrowAmount +
+            ' InitializationAmount (:117-120), non-empty seller
+            ' and buyer outputs (:122-135), the buyer's signature
+            ' (:137-140, expressible as EscrowConfig.Buyer IN
+            ' Ctx.Signers), and the seller outputs totalling
+            ' exactly EscrowAmount + InitializationAmount
+            ' (:142-147). The legs that force the payout are all
+            ' output inspections, so the arm cannot be verified.
+            REJECT "payment cannot be verified"
+        CASE Refund
+            ' Seller returns the escrow to the buyer
+            ' (EscrowValidator.scala:150-184). The arm owes: the
+            ' contract balance equal to EscrowAmount +
+            ' InitializationAmount (:155-158), non-empty seller
+            ' and buyer outputs (:160-173), the seller's signature
+            ' (:175-178, expressible as EscrowConfig.Seller IN
+            ' Ctx.Signers), and the buyer outputs totalling
+            ' exactly the escrow amount (:180-183). The legs that
+            ' force the refund are all output inspections, so the
+            ' arm cannot be verified.
+            REJECT "refund cannot be verified"
+        CASE ELSE
+            ' The source's redeemer.to[Action] decode fails on
+            ' any other redeemer data (EscrowValidator.scala:53).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

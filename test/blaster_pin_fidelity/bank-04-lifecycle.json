@@ -1,0 +1,16 @@
+{
+  "bank": "04",
+  "fixtureId": "bank-04-lifecycle",
+  "pinnedFields": [
+    "scriptContextRedeemer",
+    "scriptContextScriptInfo",
+    "scriptContextTxInfo",
+    "txInfoFee",
+    "txInfoInputs",
+    "txInfoOutputs",
+    "txInfoReferenceInputs"
+  ],
+  "universalLiftPresent": true,
+  "coverage": "lifted",
+  "source": "test/blaster_bank04_deep_pin/PinnedConversion.lean"
+}

@@ -1,0 +1,74 @@
+' RECORDED GAP (lane 99 r24): BID needs output scan, refund/value legs + validity upper bound (auction.ak:85-241); WITHDRAW always-fail; the surface refuses the projection below.
+' unit-id: CU-005-cardano-foundation-template-auction-aike
+' corpus-row: CC-0005
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: auction/onchain/aiken/validators/auction.ak
+' source-sha256: eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cu-005-adabasic
+' reviewer: queued
+CONTRACT FamilyAuction
+TARGET PlutusV3
+USES AuctionDatumV1
+
+' Redeemer tags mined from the CABOL translation of this CU (Action:
+' BID = Constr 0, WITHDRAW = Constr 1, END = Constr 2); END is spelled
+' Settle here — see the arm note. As written all three arms end in
+' REJECT (r4 B2); the unit ships no artifact (see the gap note below).
+TYPE Bid AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+TYPE Settle AS CONSTR 2 ()
+
+VALIDATOR Auction
+    SPENDING CONTEXT Ctx
+    DIM AuctionState AS AuctionDatum = Ctx.Datum
+    DIM AuctionInputs AS Integer = Ctx.Inputs
+    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
+    ' compile (default and -O1) refuse with [ABAS-E2279] at line 29 above;
+    ' the output-scan and refund/value-leg gaps need a source guard per
+    ' the line-1 comment.
+
+    ' English auction: the source validator pairs a minting arm
+    ' (START, creates the auction output) with this spending arm
+    ' (BID, then settle after expiration). Only the spending purpose
+    ' is expressible on this surface; the minting arm is a recorded
+    ' capability gap. The source catch-all else(_) fail is covered
+    ' by the SPENDING purpose constraint and by CASE ELSE below.
+    '
+    ' BID needs transaction-output scanning (one continuing auction
+    ' output, refund to the outbid bidder, auction asset in both
+    ' values, lovelace non-decrease) and the validity upper bound;
+    ' no loop, value predicate, or upper-bound spelling exists on
+    ' this surface. WITHDRAW is always-fail in the source (its arm
+    ' below stays a bare REJECT for an unreachable path); the BID arm
+    ' likewise keeps its REJECT statement below (unreached — check
+    ' refuses at line 29 above). The unit ships nothing, so no
+    ' fail-closed posture is deployed and nothing is accepted,
+    ' rejected, or fail-closed by it.
+    SELECT CASE REDEEMER
+        CASE Bid
+            REJECT "bid policy is not enforceable on this surface"
+        CASE Withdraw
+            REJECT "withdraw path is intentionally disabled"
+        CASE Settle
+            ' Source action END, renamed: END collides with the
+            ' case-insensitive structural keywords.
+            ' The source's END settles real value (auction.ak:198,
+            ' :222-228): an asset-bearing output, delivery of the
+            ' asset to the highest bidder, and a seller payment of
+            ' at least the highest bid. Output scanning, asset
+            ' inspection, and lovelace comparison are all
+            ' inexpressible on the locked surface, so as written the arm (probe ABA-08-ctx-outputs.abas)
+            ' ends in REJECT (ABA-22 rung b, r4 B2): time plus the seller
+            ' signature alone would authorize unpaid settlements the
+            ' source rejects.
+            REJECT "settlement legs cannot be verified"
+        CASE ELSE
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

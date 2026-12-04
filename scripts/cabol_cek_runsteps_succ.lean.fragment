@@ -1,0 +1,179 @@
+/-! ## CABOL residual bridges: runSteps peel + IfThenElse eval (all banks) -/
+
+open PlutusCore.UPLC.Builtins
+open PlutusCore.UPLC.Builtins.ExpectedArgNotations
+open PlutusCore.Default (BuiltinSemanticsVariant)
+open PlutusCore.UPLC.BuiltinFunctions.Evaluate
+open PlutusCore.UPLC.BuiltinFunctions.Bool (ifThenElse)
+
+/-- Peel one `runSteps` on `Return`. -/
+theorem cabol_runSteps_return_succ
+    (stack : Stack) (V : CekValue) (n : Nat) :
+    runSteps (default : BuiltinSemanticsVariant) (State.Return stack V) (Nat.succ n) =
+      runSteps (default : BuiltinSemanticsVariant)
+        (step (default : BuiltinSemanticsVariant) (State.Return stack V)) n := by
+  rfl
+
+/-- Peel one `runSteps` on `Eval`. -/
+theorem cabol_runSteps_eval_succ
+    (stack : Stack) (ρ : Environment) (M : Term) (n : Nat) :
+    runSteps (default : BuiltinSemanticsVariant) (State.Eval stack ρ M) (Nat.succ n) =
+      runSteps (default : BuiltinSemanticsVariant)
+        (step (default : BuiltinSemanticsVariant) (State.Eval stack ρ M)) n := by
+  rfl
+
+theorem cabol_runSteps_return_add_one
+    (stack : Stack) (V : CekValue) (n : Nat) :
+    runSteps (default : BuiltinSemanticsVariant) (State.Return stack V) (n + 1) =
+      runSteps (default : BuiltinSemanticsVariant)
+        (step (default : BuiltinSemanticsVariant) (State.Return stack V)) n := by
+  rfl
+
+theorem cabol_runSteps_eval_add_one
+    (stack : Stack) (ρ : Environment) (M : Term) (n : Nat) :
+    runSteps (default : BuiltinSemanticsVariant) (State.Eval stack ρ M) (n + 1) =
+      runSteps (default : BuiltinSemanticsVariant)
+        (step (default : BuiltinSemanticsVariant) (State.Eval stack ρ M)) n := by
+  rfl
+
+/-- IfThenElse args are `[caseFalse, caseTrue, cond]` (reverse accumulation). -/
+theorem cabol_evalBuiltin_ifThenElse_false
+    (s : Stack) (caseFalse caseTrue : CekValue) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.IfThenElse
+      [caseFalse, caseTrue, CekValue.VCon (Const.Bool false)] =
+    State.Return s caseFalse := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, ifThenElse, PlutusCore.Bool.ifThenElse]
+  rw [if_neg Bool.false_ne_true]
+
+theorem cabol_evalBuiltin_ifThenElse_true
+    (s : Stack) (caseFalse caseTrue : CekValue) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.IfThenElse
+      [caseFalse, caseTrue, CekValue.VCon (Const.Bool true)] =
+    State.Return s caseTrue := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, ifThenElse, PlutusCore.Bool.ifThenElse]
+  -- Becomes `if True then caseTrue else caseFalse`
+  exact rfl
+
+/-- Apply first ArgV (often the condition) onto empty IfThenElse remaining args. -/
+theorem cabol_step_return_ifThenElse_push_argv
+    (s : Stack) (η : ExpectedBuiltinArgs) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue
+          (CekValue.VBuiltin BuiltinFun.IfThenElse [] (ExpectedBuiltinArg.ArgV ⊙ η)) :: s)
+        V) =
+    State.Return s (CekValue.VBuiltin BuiltinFun.IfThenElse [V] η) := by
+  simp only [step, ifArgVOtherwiseError]
+
+/-- Final ArgV completes IfThenElse; `cond :: [caseTrue, caseFalse]` is the
+    accumulation order when cond was applied first (NullList→IfThenElse pattern). -/
+theorem cabol_step_return_ifThenElse_final_argv
+    (s : Stack) (caseFalse caseTrue cond : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue
+          (CekValue.VBuiltin BuiltinFun.IfThenElse [caseTrue, caseFalse]
+            (a[ExpectedBuiltinArg.ArgV])) :: s)
+        cond) =
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.IfThenElse
+      [cond, caseTrue, caseFalse] := by
+  simp only [step, ifArgVOtherwiseError]
+
+/-! ## Eight-step IfThenElse branch selection (Codex schematic)
+
+After NullList/cond returns a concrete Bool into a residual of the shape
+  RightApp (IfThenElse [] (ArgV⊙ArgV⊙One ArgV))
+  :: LeftApp (Delay trueTerm) trueEnv
+  :: LeftApp (Delay falseTerm) falseEnv
+  :: ForceFrame :: rest
+the CEK machine forces the selected delayed branch. Fuel drops by 8.
+This is bank-agnostic: every residual pin with a concrete null/cond check
+hits this shape.
+-/
+
+private theorem cabol_nat_add_succ (n k : Nat) :
+    n + Nat.succ k = Nat.succ (n + k) := by
+  omega
+
+/-- Cond = false → evaluate the false delayed branch under `falseEnv`. -/
+theorem cabol_runSteps_ifThenElse_cond_false_select
+    (rest : Stack) (trueTerm falseTerm : Term)
+    (trueEnv falseEnv : Environment) (n : Nat) :
+    runSteps (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue
+            (CekValue.VBuiltin BuiltinFun.IfThenElse []
+              (ExpectedBuiltinArg.ArgV ⊙ ExpectedBuiltinArg.ArgV ⊙
+                ExpectedBuiltinArgs.One ExpectedBuiltinArg.ArgV))
+         :: Frame.LeftApplicationToTerm (Term.Delay trueTerm) trueEnv
+         :: Frame.LeftApplicationToTerm (Term.Delay falseTerm) falseEnv
+         :: Frame.ForceFrame
+         :: rest)
+        (CekValue.VCon (Const.Bool false)))
+      (n + 8) =
+    runSteps (default : BuiltinSemanticsVariant)
+      (State.Eval rest falseEnv falseTerm)
+      n := by
+  -- fuel: n+8 = succ^8 n
+  have h1 : n + 8 = Nat.succ (n + 7) := by omega
+  have h2 : n + 7 = Nat.succ (n + 6) := by omega
+  have h3 : n + 6 = Nat.succ (n + 5) := by omega
+  have h4 : n + 5 = Nat.succ (n + 4) := by omega
+  have h5 : n + 4 = Nat.succ (n + 3) := by omega
+  have h6 : n + 3 = Nat.succ (n + 2) := by omega
+  have h7 : n + 2 = Nat.succ (n + 1) := by omega
+  have h8 : n + 1 = Nat.succ n := by omega
+  -- 1. push cond onto IfThenElse
+  rw [h1, cabol_runSteps_return_succ, cabol_step_return_right_app_builtin_argv_more]
+  -- 2. left-app → eval true branch delay
+  rw [h2, cabol_runSteps_return_succ, cabol_step_return_left_app_term]
+  -- 3. eval Delay → VDelay true
+  rw [h3, cabol_runSteps_eval_succ, cabol_step_eval_delay]
+  -- 4. push true-branch value
+  rw [h4, cabol_runSteps_return_succ, cabol_step_return_right_app_builtin_argv_more]
+  -- 5. left-app → eval false branch delay
+  rw [h5, cabol_runSteps_return_succ, cabol_step_return_left_app_term]
+  -- 6. eval Delay → VDelay false
+  rw [h6, cabol_runSteps_eval_succ, cabol_step_eval_delay]
+  -- 7. final ArgV → evalBuiltin → select false branch value
+  rw [h7, cabol_runSteps_return_succ, cabol_step_return_ifThenElse_final_argv,
+      cabol_evalBuiltin_ifThenElse_false]
+  -- 8. ForceFrame on VDelay → Eval false body
+  rw [h8, cabol_runSteps_return_succ, cabol_step_return_force_delay]
+
+/-- Cond = true → evaluate the true delayed branch under `trueEnv`. -/
+theorem cabol_runSteps_ifThenElse_cond_true_select
+    (rest : Stack) (trueTerm falseTerm : Term)
+    (trueEnv falseEnv : Environment) (n : Nat) :
+    runSteps (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue
+            (CekValue.VBuiltin BuiltinFun.IfThenElse []
+              (ExpectedBuiltinArg.ArgV ⊙ ExpectedBuiltinArg.ArgV ⊙
+                ExpectedBuiltinArgs.One ExpectedBuiltinArg.ArgV))
+         :: Frame.LeftApplicationToTerm (Term.Delay trueTerm) trueEnv
+         :: Frame.LeftApplicationToTerm (Term.Delay falseTerm) falseEnv
+         :: Frame.ForceFrame
+         :: rest)
+        (CekValue.VCon (Const.Bool true)))
+      (n + 8) =
+    runSteps (default : BuiltinSemanticsVariant)
+      (State.Eval rest trueEnv trueTerm)
+      n := by
+  have h1 : n + 8 = Nat.succ (n + 7) := by omega
+  have h2 : n + 7 = Nat.succ (n + 6) := by omega
+  have h3 : n + 6 = Nat.succ (n + 5) := by omega
+  have h4 : n + 5 = Nat.succ (n + 4) := by omega
+  have h5 : n + 4 = Nat.succ (n + 3) := by omega
+  have h6 : n + 3 = Nat.succ (n + 2) := by omega
+  have h7 : n + 2 = Nat.succ (n + 1) := by omega
+  have h8 : n + 1 = Nat.succ n := by omega
+  rw [h1, cabol_runSteps_return_succ, cabol_step_return_right_app_builtin_argv_more]
+  rw [h2, cabol_runSteps_return_succ, cabol_step_return_left_app_term]
+  rw [h3, cabol_runSteps_eval_succ, cabol_step_eval_delay]
+  rw [h4, cabol_runSteps_return_succ, cabol_step_return_right_app_builtin_argv_more]
+  rw [h5, cabol_runSteps_return_succ, cabol_step_return_left_app_term]
+  rw [h6, cabol_runSteps_eval_succ, cabol_step_eval_delay]
+  rw [h7, cabol_runSteps_return_succ, cabol_step_return_ifThenElse_final_argv,
+      cabol_evalBuiltin_ifThenElse_true]
+  rw [h8, cabol_runSteps_return_succ, cabol_step_return_force_delay]

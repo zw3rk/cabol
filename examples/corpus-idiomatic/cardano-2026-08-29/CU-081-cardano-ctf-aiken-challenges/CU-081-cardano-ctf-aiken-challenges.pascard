@@ -1,0 +1,87 @@
+(** Family CU-081 Cardano CTF bank_10_transfer: the bank spending validator
+    (Invariant-0/cardano-ctf bank.ak, Plutus V3 era) under the locked PasCard
+    surface. The source bank is a single UTxO holding all bank funds,
+    parameterized by config_policy_id; its spend leg ignores its own datum and
+    redeemer (bank.ak:15-18) and enforces, with no signer and no deadline
+    checks: the account script credential is read from a ConfigDatum found on
+    a reference input carrying the config policy's CONFIG token
+    (bank.ak:23-24, utils.ak:12-26); exactly one bank script input and one
+    bank script output must exist (bank.ak:29-35); account UTxOs are filtered
+    by that account_script_credential (bank.ak:40-58) and dispatched by count - two account
+    inputs: transfer flow (no account tokens minted, summed balance
+    conservation, fund_difference == 0, bank.ak:72-110); one: deposit or
+    withdraw (no account tokens minted, balance + fund_difference,
+    bank.ak:111-133); zero: account opening (exactly one "A" account token
+    minted under the account policy, fund_difference >= 0, balance ==
+    fund_difference, bank.ak:134-153); more than two account inputs fail
+    (bank.ak:154); finally balance >= 0 (bank.ak:160). The whole policy is
+    below the expressive subset: no reference-input access, token-quantity
+    predicate, or output scanning/counting form exists (PAS-15(6)/(8)/(12);
+    PAS-12 forbids manual output scans); lovelace arithmetic
+    bank_output_value bank_input_value. fund_difference
+    bank_output_value bank_input_value (bank.ak:63), and balance sums have
+    no operator (only the >= comparison is evidenced, PAS-15(11)); the
+    account datums sit on other outputs, so the evidenced own-datum access
+    (PAS-05) cannot read them, and the source ignores the bank's own datum;
+    dispatch is on transaction shape, not the redeemer, and the redeemer is
+    Void - case exists only over Context.Redeemer (PAS-06) and declaring
+    actions would fabricate a redeemer ABI; the mint name/quantity checks
+    under the account policy have no accessor (PAS-11) and
+    Context.Tx.MintsExactlyOne() is deliberately not reused: it would also
+    reject the source-legal deposit, withdraw and transfer flows that mint
+    nothing (the CU-084 recorded non-reuse). The validator parameter
+    config_policy_id is unrepresentable - no consuming form exists under
+    spending, no policy-id literal is fabricated, and datum relocation is
+    impossible (no byte-string datum field type, PAS-15(10)) - dropped and
+    recorded (PAS-21(3); CU-152 precedent). The source constants
+    account_token_name = "A" and config_token_name = "CONFIG" (types.ak:22-26)
+    have no expressible use and are not fabricated into checks. The
+    expressible subset is the spending program shell alone; its bare accept
+    failed OPEN (retired form) where the source rejects every accounting violation - a
+    recorded deviation, not a silence; the artifact's guard is strictly
+    weaker than the source's (its acceptance set strictly contains the
+    source-accepted spending set; PAS-19, no semantic-equivalence claim).
+    The Aiken else(_) fail (bank.ak:164-166) fails every other purpose and is
+    the purpose pinning of this artifact. The source has no signers and no
+    deadlines; none is added.
+
+    unit-id: CU-081-cardano-ctf-aiken-challenges
+    corpus-row: CC-0081
+    source-repo: https://github.com/Invariant-0/cardano-ctf
+    source-commit: 43de1e4186674f10563f30b29cc2bc1f743cf30d
+    source-path: bank_10_transfer/validators/bank.ak
+    source-sha256: 682a8305b27be887940bf44fc5f36f1623ffb4f92858f0d4af433ac0938dea76
+    license: GPL-3.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-30
+    lane: w7-cu-0081-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-081-cardano-ctf-aiken-challenges
+    (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    balance-conservation guard shared by all bank flows (transfer
+    fund_difference == 0 with conserved balances :72-110, deposit/withdraw
+    balance update :111-133, open-account single-A mint :134-153, global
+    balance >= 0 :158-161); no output scan, value arithmetic, or mint
+    predicate exists on the surface. parse stays exit 0, check/compile
+    refuse located PASC-EP-E008, no artifact ships; batteries
+    CU-081.prefail (fail-open proof) and CU-081 (refusal).
+*)
+program CardanoCtfBank;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(BankFundsConserved(ctx.TxInfo, ctx.Redeemer));
+  accept
+end.

@@ -1,0 +1,217 @@
+' unit-id: CU-043-sundaeswap-v3-contracts
+' corpus-row: CC-0043
+' source-repo: https://github.com/SundaeSwap-finance/sundae-contracts
+' source-commit: be33466b7dbe0f8e6c0e0f46ff23737897f45835
+' source-path: validators/pool.ak
+' source-sha256: ceaa909e96d85b99084cf123a42a966cc6a9ce38b01f836e51f7ab7088cc8d5a
+' license: unknown
+' purpose: spending/minting/rewarding (pool is a spend+mint dual-purpose validator and manage is a withdraw-zero rewarding stake script; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0043-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' The SundaeSwap v3 core pooled-AMM contract (SundaeSwap-finance/
+' sundae-contracts, validators/pool.ak; (:N) below is that pinned file
+' unless another path is given). One Aiken file holds a multi-validator:
+' pool (:51-561), parameterized by manage_stake_script_hash and
+' settings_policy_id (:51-54), carries a spend arm (:55-335), a mint arm
+' (:337-556) and a failing default (:558-560); manage (:703-871) is the
+' withdraw-zero staking script the pool's Manage leg delegates to (the
+' spend side accepts only that particular script hash, :700-702). The
+' pool guards the pooled assets on depositors' behalf, executes a
+' scooper's batch of AMM orders, mints the pool NFT and LP tokens,
+' accumulates protocol fees, and lets the treasury withdraw them
+' (:25-37).
+'
+' Types live in same-commit siblings. PoolDatum (lib/types/pool.ak:6-34)
+' carries identifier, assets (an (AssetClass, AssetClass) pair),
+' circulating_lp, bid/ask fees in basis points, an optional fee_manager
+' multisig, the market_open timestamp, and protocol_fees. The spending
+' redeemer PoolRedeemer (lib/types/pool.ak:37-61) is PoolScoop{
+' signatory_index, scooper_index, input_order} or Manage; the minting
+' redeemer PoolMintRedeemer (:64-88) is MintLP, CreatePool or BurnPool;
+' the manage redeemer ManageRedeemer (:91-96) is WithdrawFees or
+' UpdatePoolFees. SettingsDatum (lib/types/settings.ak:11-71) carries the
+' settings/metadata/treasury admins (as multisig scripts), the treasury
+' address and allowance, an optional authorized_scoopers list,
+' authorized_staking_keys, base/simple/strategy/pool_creation fees, and
+' extensions; find_settings_datum (:88-101) takes the first reference
+' input, expects the settings NFT under the parameter policy id, and
+' decodes the inline datum.
+'
+' Spend/PoolScoop (:96-304) conjuncts, in order: the continuation pool
+' output is the FIRST output with an inline PoolDatum (:98-110,
+' find_pool_output :563-573); it pays to the same script credential as
+' the spent input (:117-118); the settings datum rides the reference
+' inputs (:88-89); real_order_count counts script inputs minus one
+' (:132, count_orders lib/shared.ak:144-159); the per-order amortized
+' base fee is the ceiling of base_fee / real_order_count, rounded in the
+' protocol's favor, and non-negative (:137-140); pool_input_to_state
+' threads the initial reserves and the effective bid/ask fees (:148-161);
+' process_orders (lib/calculation/process.ak, called :166-217) folds the
+' scooper-ordered inputs through the AMM order steps to final reserves,
+' final LP and simple/strategy counts; the processed counts must equal
+' real_order_count, so the scooper cannot under-report (:221); the output
+' datum's protocol_fees must grow by exactly amortized_base_fee *
+' real_order_count + simple_count * simple_fee + strategy_count *
+' strategy_fee (:226-231, re-asserted :291-292); the mint under the own
+' policy must be empty when the circulating LP is unchanged, else exactly
+' the LP delta under the CIP-68 (333) LP name (:236-237,
+' minted_correct_pool_tokens :577-599, pool_lp_name lib/shared.ak:227);
+' the extra signatory at the redeemer's signatory_index must equal the
+' authorized scooper at scooper_index, and an absent authorized_scoopers
+' list opens scooping to anyone (:243-255); the validity range must lie
+' entirely after datum.market_open (:261, aiken interval.is_entirely_after);
+' the pool output value must hold exactly the pool NFT, the final
+' reserves, the protocol fees in ADA, and nothing else, collapsing to
+' ADA + NFT when the last liquidity is withdrawn (:269-282,
+' has_expected_pool_value :603-681); the output datum's circulating_lp
+' must equal final_lp (:288); and the input datum's identifier, assets,
+' bid/ask fees and market_open, plus the stake credential, must be
+' unchanged (:295-303).
+'
+' Spend/Manage (:305-333) folds over the transaction's redeemers for a
+' Withdraw purpose of the manage_stake_script_hash script whose
+' ManageRedeemer (UpdatePoolFees or WithdrawFees) names this pool input's
+' own index (:322-324, own_input_index lib/shared.ak:65).
+'
+' Mint arm (:337-556): CreatePool (:343-517) pins the pool output at the
+' redeemer index with an inline datum (:345-349), requires canonical
+' strictly-less asset ordering (:359-361, compare_asset_class :684-692),
+' derives the pool identifier as blake2b_256(first input tx id ++ "#"
+' ++ input index) with 4 bytes dropped (:365-391, int_to_ident
+' :695-698), names the CIP-68 (100)/(222)/(333) reference/NFT/LP tokens
+' (shared.pool_token_names, lib/shared.ak:217-241), re-reads the settings
+' datum (:401-403), takes the reserves from the pool output (:406-409),
+' requires protocol_fees >= pool_creation_fee (:412-413) with the ADA
+' side reduced by the initial fees when coin A is ADA (:417-422), checks
+' the initial LP squares to the reserve product (:424-432, is_sqrt
+' lib/shared.ak:162-164), requires an exact mint of 1 reference token +
+' 1 NFT + initial_lq LP (:434-443), re-uses the pool value shape
+' (:446-459), pays the metadata token to the metadata admin with a Void
+' inline datum (:464-479), and validates the initial datum including
+' fees in [0, 10000] (:481-499, fees_in_legal_range lib/shared.ak:309-314)
+' and payment to the own script under an authorized staking key
+' (:501-508). MintLP (:533-546) requires the first output to hold the
+' pool NFT and the mint to exclude it, deferring to the spend arm;
+' BurnPool (:547-554) requires the mint to be exactly -1 pool NFT.
+'
+' manage (:703-871) decodes a ManageRedeemer (:705). WithdrawFees
+' (:723-815) finds the pool input at the redeemer index with an inline
+' PoolDatum and script credential (:729-733), requires amount <=
+' protocol_fees (:741) under a satisfied treasury_admin multisig
+' (:744-750, sundae/multisig), computes the allowance fraction of the
+' withdrawal (:758-760), pays the remainder to the treasury address with
+' a Void inline datum (:766-775), and either burns the pool NFT with
+' everything when circulating_lp is 0 (:777-785) or requires the pool
+' output to differ exactly by the withdrawn ADA with only protocol_fees
+' decreased and an authorized staking key attached (:787-814).
+' UpdatePoolFees (:817-868) keeps the value and address identical
+' (:864-867), ranges the new fees (:841-842), lets the output datum
+' change only bid/ask fees and the fee manager (:844-851), and requires
+' the CURRENT fee_manager multisig (:854-861).
+'
+' Expressibility. SPENDING is the chosen vehicle -- MINTING and
+' REWARDING CONTEXTs spell (probes ABA-20-minting-own.abas,
+' ABA-20-rewarding.abas) but the mint/manage endpoints' legs stay
+' unreadable -- so the artifact renders the spend arm; the mint arm
+' and the
+' manage validator are recorded purpose gaps, not rewrites (CU-165,
+' CU-052, CU-113 precedent). Within PoolScoop no conjunct is expressible:
+' the envelope needs input lookup by output reference, the outputs list
+' and its head, reference inputs, the mint, withdrawals, datums and extra
+' signatories -- beyond Ctx.Signers/Ctx.ValidityStart the surface reads
+' only datum/redeemer views and fenced bounds (probes
+' ABA-08-redeemer-key-view.abas, ABA-21-validity-end-fence.abas), not the
+' inputs/outputs/mint/withdrawals the envelope needs (ABA-08);
+' count_orders and the process_orders
+' fold are bounded-shape iteration over unreadable operands (ABA-13:
+' bounded scans spell, probe ABA-13-foreach-ok.abas, but the order list
+' and its inputs are not projectable); the fee, reserve and count legs
+' need named intermediates, value flattening and address/credential
+' equality (LET/FUNCTION and asset predicates
+' INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) exist -- probes
+' ABA-20-let-arith.abas, ABA-20-function-ok.abas,
+' ABA-20-value-predicate.abas -- but no flattening or credential-equality
+' operands, ABA-20); the scooper check indexes two lists by redeemer
+' fields, so its
+' identity has no expressible operand (ABA-15; the CU-128
+' batcher-signature posture); and the datum pins compare the input datum
+' against the OUTPUT datum (ABA-08). The market-open check (:261) is the
+' one conjunct Ctx.ValidityStart could carry, but it is one leg of a
+' conjunction whose remaining legs are what authorize the pool-state
+' transition -- rendering it alone would accept any post-open scoop
+' unverified -- so the leg fails closed (ABA-22 rung b), and no boundary
+' reading is spelled: ABA-21 pins only the vodka and opshin helpers, not
+' aiken's interval.is_entirely_after. Spend/Manage folds the redeemers
+' map and compares script purposes -- unexpressible (ABA-08, ABA-13).
+'
+' Parameters manage_stake_script_hash and settings_policy_id are
+' recorded, not relocated: relocation would add fields to the datum DIM
+' record (ABA-24(3) default), but every consumer leg already needs the
+' machinery above, so it would only distort the datum shape and the trust
+' model (the CU-010/CU-113/CU-128 posture).
+'
+' Schema note: USES PoolDatumV1 is a campaign datum-module stand-in
+' (fixture VestingDatumV1 pattern; no schema products resolve at this
+' base), named for the source record PoolDatum -- fields Identifier,
+' Assets, CirculatingLp, BidFeesPer10Thousand, AskFeesPer10Thousand,
+' FeeManager, MarketOpen, ProtocolFees (source identifier, assets,
+' circulating_lp, bid_fees_per_10_thousand, ask_fees_per_10_thousand,
+' fee_manager, market_open, protocol_fees; lib/types/pool.ak:6-34). The
+' typed DIM mirrors the source's expect Some(datum) = datum decode
+' (:61): a missing or malformed datum rejects before any arm, in every
+' action.
+'
+' Net relation (unreached: the file refuses with [ABAS-E2288] at :189:22,
+' so no artifact ships): as written, the text would accept nothing. The
+' source accepts a spending execution when every PoolScoop conjunct above
+' holds, or when
+' the Manage fold finds a manage-script withdrawal redeemer naming this
+' input; it also defines minting (CreatePool/MintLP/BurnPool) and
+' rewarding (WithdrawFees/UpdatePoolFees) endpoints whose legs stay
+' unreadable here. The text is strictly stronger -- it would accept
+' strictly fewer
+' transactions than the source's spend arm -- and the mint and manage
+' endpoints are not exercised at all; it must not be deployed in the
+' source's place.
+
+CONTRACT FamilySundaeSwapPool
+TARGET PlutusV3
+USES PoolDatumV1
+
+VALIDATOR Pool
+    SPENDING CONTEXT Ctx
+    ' Decode the spent pool datum once; mirrors the source's
+    ' expect Some(datum) = datum decode (pool.ak:61). A missing or
+    ' malformed datum rejects here, in every action.
+    DIM PoolState AS PoolDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE PoolScoop
+            ' PoolScoop{signatory_index, scooper_index, input_order}
+            ' (pool.ak:96-304): the batched AMM scoop -- pool output
+            ' continuity and exact value shape, the settings lookup,
+            ' order counting and the process_orders fold, the fee
+            ' accounting, the mint check, the authorized-scooper
+            ' signature, the market-open fence, and the input/output
+            ' datum pins (enumerated in the provenance notes). None of
+            ' it is expressible here, and an unverified scoop must not
+            ' accept (ABA-22).
+            REJECT "pool scoop cannot be verified"
+        CASE Manage
+            ' Manage (pool.ak:305-333): some withdrawal redeemer in the
+            ' transaction must target the manage stake script and name
+            ' this pool input's index. Redeemer-map iteration and
+            ' script-purpose comparison are unspellable here (ABA-08,
+            ' ABA-13), so the delegation cannot be verified.
+            REJECT "pool manage cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source: its match over PoolRedeemer is
+            ' total (lib/types/pool.ak:37-61); kept for explicit
+            ' totality (LD-A4, ABA-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

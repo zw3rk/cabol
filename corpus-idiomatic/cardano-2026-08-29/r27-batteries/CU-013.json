@@ -1,0 +1,16 @@
+{
+ "unit": "CU-013-cardano-foundation-template-decentralize",
+ "corpus_row": "CC-0013",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-013-cardano-foundation-template-decentralize/CU-013-cardano-foundation-template-decentralize.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "decentralized-identity/onchain/aiken/validators/identity.ak",
+  "note": "spend TransferOwner/AddDelegate/RemoveDelegate; each needs exactly-one continuing UTxO with updated datum (identity.ak:62-109)"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'TransferRotatesOwnerInSingleContinuingOutput'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (owner-signed drains/duplicate-delegates accepted); located refusal, no artifact ships"
+}

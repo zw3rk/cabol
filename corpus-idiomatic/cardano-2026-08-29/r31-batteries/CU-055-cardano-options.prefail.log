@@ -1,0 +1,24 @@
+battery: conv-00/CU-055-cardano-options.prefail.json
+unit: CU-055-cardano-options  corpus-row: CC-0055
+oracle: {"repo": "fallen-icarus/cardano-options", "commit": "b69127fd6db0bc48d49aa1f7ab278fc4095b68a8", "path": "aiken/validators/cardano-options.ak", "note": "spending options_script five arms (cardano-options.ak:33-226); writer-approval/beacon/redeemers-map legs inexpressible, policy fails closed (0b); datum is the module-owned two-variant OptionsDatum sum; PRE-GAP form battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: choose_data_case_6729
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-purchase-no-beacon  expect=reject
+  why: source PurchaseContract rejects: redeemers map must pair Mint(active_beacon) with PurchaseExecuteOrCloseExpired (cardano-options.ak:104-108); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+row reject-execute-wrong-credential  expect=reject
+  why: source ExecuteContract rejects: writer staking credential must approve (cardano-options.ak:111-144, utils.staking_credential_approves); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+row reject-close-expired-early  expect=reject
+  why: source CloseExpiredContract rejects before expiry plus writer approval and beacon gates (cardano-options.ak:146-186); artifact rejects: 0b body admits nothing
+  default=reject o1=reject OK
+row accept-purchase  expect=accept
+  why: source accepts PurchaseContract when the redeemers map pairs Mint(active_beacon_policy) with PurchaseExecuteOrCloseExpired(proposal_beacon_policy) (source :104-108); the arg carries that pairing; artifact rejects: 0b
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-purchase mismatch (default=reject o1=reject)

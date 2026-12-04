@@ -1,0 +1,41 @@
+{
+  "head": "ce2abd6464e05cd323ea4ed2dad70ff5b766c5f2",
+  "source_clean": true,
+  "files": [
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/bin/pascard",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/src/pascard/pascard_main.exe",
+      "sha256": "4b0038141080735f15d562db95eade8babcb6a4e02735953a97d997197c8cce2"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_pc03_installed_api.exe",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_pc03_installed_api.exe",
+      "sha256": "3d0ee0044bb922b04ea560b9a1c17fc6b9df25ab54eddbda0f08806b051e87f5"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_installed_elements_client.exe",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_installed_elements_client.exe",
+      "sha256": "a3f025d78b7f56dfc60328b6b447d03b58f7a399cf831785c9416f433cffbb65"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_ox_e10_installed_client.exe",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_ox_e10_installed_client.exe",
+      "sha256": "371b4840cce74766e7c481090474dd6df435b65e58aefe84cee8c4d4c967a41a"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_ox_e01_e03_e09_route_consolidation.exe",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_ox_e01_e03_e09_route_consolidation.exe",
+      "sha256": "88741ba3a3fa352762dbb1780555c5cc4721459c8be715a7c7a6919d643f8c64"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_public_profile_alias.exe",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_public_profile_alias.exe",
+      "sha256": "c813cab3978e11c6e219e5d554428fa4049e3edae6fcb0f6c33bf59fec42e543"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_approved_public_routes.exe",
+      "resolved": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_approved_public_routes.exe",
+      "sha256": "3547d59cfd05b0ab6667f751bae7973dcf55df35cd973527c7ab3af17f2119f6"
+    }
+  ]
+}

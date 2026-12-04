@@ -1,0 +1,75 @@
+(** Family CU-044 Minswap DEX V2: the AMM pool state validator
+   (validators/pool_validator.ak) under the locked PasCard surface,
+   spending purpose, shell 2 of style-guide PAS-17. The pinned Aiken file
+   defines TWO validators: validate_pool (spending, rendered here) and
+   validate_pool_batching (WithdrawFrom/rewarding, disclosed dropped
+   sibling, PAS-01/PAS-15(13); never swapped). Subject policy per redeemer
+   (PoolRedeemer, types.ak:58-62): Batching (:34-38) demands a transaction
+   withdrawal keyed at the datum's pool_batching_stake_credential;
+   UpdatePoolParameters (:39-93) conjunctively demands the licensed
+   authorizer, has_only_pool_and_author, a zero mint, and the continuing
+   pool output's datum re-validation; WithdrawFeeSharing (:94-136) repeats
+   the shape with the fee_sharing_taker authorizer. No datum record is
+   declared (StakeCredential/Asset/Option field types have no surface
+   form); redeemer ABI is preserved bare in source declaration order
+   (Batching = 0, UpdatePoolParameters = 1, WithdrawFeeSharing = 2).
+   RECORDED GAP (lane 88 r27): the unit ships no artifact. The r22 form
+   is bare accept in every arm, which is FAIL-OPEN: every source reject
+   becomes an accept here — a Batching transaction without the
+   pool-batching withdrawal (pool_validator.ak:34-38), an unlicensed or
+   mis-authorized pool-fee, dynamic-fee or stake-credential update, a
+   foreign script input, a non-zero mint, or an altered pool-parameter
+   set (pool_validator.ak:49-93) is accepted by the artifact and rejected
+   by the source — value-proven on source-shaped data at default and
+   -O1, r27 battery CU-044.prefail. The guards cannot be restored on the
+   locked surface — the withdrawals-dict probe, the GlobalSetting
+   reference-input read, the runtime-derived authorizer, the input scan,
+   the zero-mint check and the output/datum re-validations sit below the
+   expressive subset — so the unit refuses instead of shipping the
+   fail-open: the honest guards below spell the source's per-arm
+   authorization legs, but none has a surface predicate, so `pascard
+   check` and `pascard compile` (default and -O1) refuse with the located
+   unknown-predicate diagnostic and no artifact is written (the redeemer
+   stands in as a shape placeholder; the refusal is the unknown predicate
+   itself, independent of the operands).
+
+   unit-id: CU-044-minswap-dex-v2
+   corpus-row: CC-0044
+   source-repo: https://github.com/minswap/minswap-dex-v2
+   source-commit: c3293ad435792ba502f5a2b1691c6736e5f167e6
+   source-path: validators/pool_validator.ak
+   source-sha256: f6a2d12ff5ce1e6f785b5197e349cab86993164224e264b5a440dc6f0bb382b4
+   license: GPL-3.0-only
+   purpose: spending/rewarding (the spending validate_pool is rendered here; validate_pool_batching is the disclosed dropped sibling, unexercised on this surface per PAS-15(13); never swapped)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0044-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+   r27 lane-88-b4 refusal: replaced the fail-open bare-accept body with
+   the honest per-arm authorization guards; parse stays exit 0,
+   check/compile refuse located PASC-EP-E008, no artifact ships;
+   batteries CU-044.prefail (fail-open proof) and CU-044 (refusal).
+*)
+program MinswapDexV2;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Spend: PlutusV3.SpendingScript;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  case ctx.Redeemer of
+    constr 0:
+      require(PoolBatchingWithdrawalPresent(ctx.TxInfo, ctx.Redeemer));
+      accept;
+    constr 1:
+      require(PoolUpdateLicensed(ctx.TxInfo, ctx.Redeemer));
+      accept;
+    constr 2:
+      require(FeeSharingWithdrawalLicensed(ctx.TxInfo, ctx.Redeemer));
+      accept;
+  end;
+end.

@@ -1,0 +1,815 @@
+      * unit-id: CU-163-plinth-plutarch-comparison-crowdfund-spe
+      * corpus-row: CC-0163
+      * source-repo: seungheonoh/plinth-plutarch-comparison
+      * source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+      * source-path: src/Crowdfund/Contracts/Crowdfund.hs
+      * source-sha256: d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f
+      * license: BSD-3-Clause
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0163-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-163-CROWDFUND.
+       AUTHOR. "W7-CU-0163-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the Plinth crowdfund spending
+      * validator (mkCrowdfundValidator, source lines 361-372, with
+      * the main check 322-355 and the three action checks 182-316)
+      * from the Plinth-Plutarch comparison repo. All-or-nothing
+      * crowdfunding over a single contract UTxO: the datum carries
+      * the recipient, the goal, the deadline and a per-donor
+      * wallet ledger (Map PubKeyHash Integer); the redeemer picks
+      * Donate (a donor tops up their entry before the deadline),
+      * Withdraw (the recipient collects once the deadline passed
+      * and the goal was met) or Reclaim (after the deadline a
+      * donor takes back exactly their contribution; the last
+      * contributor closes the contract).
+      *
+      * Purpose (CBL-04/LD-C3): spending. The source dispatches on
+      * PSpendingScript (41, 364-365) and errors otherwise; the
+      * locked SPENDING-INFO TAG 1 boundary below is the one
+      * purpose declaration and non-spending purposes reject at its
+      * decode, so no SCRIPT-PURPOSE sentence accompanies this
+      * linkage.
+      *
+      * Shape pins (cross-file, disclosed): the source file pins
+      * no datum/redeemer tags itself — they come from the
+      * snapshot sibling src/Crowdfund/Types/CrowdfundState.hs
+      * (sha256 ff1a644744d585839b553ff381dcd71ae3777ace3ee4e5ab4
+      * 291cdc9a705225b): CrowdfundDatum = Constr 0 [recipient
+      * PubKeyHash, goal Integer, deadline POSIXTime/Integer,
+      * wallets Map PubKeyHash Integer] (makeIsDataIndexed, 38);
+      * CrowdfundRedeemer Donate = Constr 0 [amount, donor],
+      * Withdraw = Constr 1, Reclaim = Constr 2 (50-55). Wire
+      * pins: ScriptContext = Constr 0 [TxInfo, Redeemer,
+      * ScriptInfo]; SpendingScript = Constr 1 [TxOutRef, Maybe
+      * Datum]; TxInfo 16 fields (inputs 0, outputs 2, signatories
+      * 8) — plutus_v3.ml; TxInInfo = Constr 0 [outRef, resolved],
+      * resolved = field 1 (transform_v3_helpers.ml:2236); TxOut =
+      * Constr 0 [address, value, datum, referenceScript]
+      * (plutus_v3.ml:141-145); OutputDatum inline = tag 2, datum
+      * at field 0 (plutus_v3.ml:147-153); Extended NegInf/Finite/
+      * PosInf = tags 0/1/2 (plutus_v3.ml:126-131).
+      *
+      * Own-input derivation (pfindOwnInput, 37-52): the source
+      * scans txInfo inputs for the entry whose outRef equals the
+      * spending ref and takes the resolved output's address as
+      * the contract address (327-329). Rendered as the counted
+      * sentinel walk below with field-wise equality (tx-id bytes
+      * and index against the boundary SPENDING-REF children, the
+      * LOCK decode); the resolved output's field 0 binds
+      * WS-CONTRACT-ADDR. Walk law (CBL-16): the loop bound is the
+      * declared literal WS-WALK-LIMIT (128) with the serialised
+      * nil-tag sentinel (empty list = first byte 128, the CU-060/
+      * CU-115 idiom); a transaction with more than 128 inputs,
+      * or its contract output beyond the first 128 outputs,
+      * fails the walk and rejects — a disclosed fail-closed
+      * ceiling, not a source policy.
+      *
+      * Address census (CBL-28(a) basis; CU-011 round-1 F-1 probe
+      * basis): the shipped V3 ScriptContext probe CALL table
+      * (compiler sources, src/cps/transform.ml dispatch table) is
+      * the shipped intrinsic catalogue. The contract's value
+      * legs are the address-keyed probes:
+      *   - sum-input-value-at-address / sum-output-value-at-
+      *     address with the x"" empty ADA literals (the CU-040/
+      *     CU-008 lovelace keys) render pgetLovelace (83-95) and
+      *     pgetAdaFromInputs/pgetAdaFromOutputs (97-116) over
+      *     pgetInputsByAddress/pgetOutputsByAddress (54-81) —
+      *     the probes compare the FULL address, the source's
+      *     ptxOut'address == addr exactly.
+      *   - count-tx-outputs-at-address-with-lovelace-at-least
+      *     with minimum 0 counts every output at the address
+      *     (lovelace is never negative) — the plistLength
+      *     contractOutputs census legs (194-196, 289, 316).
+      * Deviation note: pgetLovelace reads the FIRST currency
+      * entry's first token amount (positional); the probes look
+      * up the ("","") lovelace entry (keyed). Identical on
+      * conventional values where lovelace leads; divergent when
+      * a value's first entry is not the lovelace entry.
+      *
+      * Time fences (CBL-27 note): the source helper
+      * pmustStartBeforeTimeout (118-124) is NEITHER of the pinned
+      * vodka/opshin helpers — it compares the raw finite lower
+      * bound t < deadline (strict, closure-agnostic). No
+      * VALIDATE TIME-RANGE spelling reads the lower bound in
+      * that direction (IS AFTER reads deadline < start; IS
+      * BEFORE reads end < deadline), so both fences render with
+      * the tx-valid-from probe (FC05:70 spelling) plus an
+      * integer guard (the CU-136 probe-idiom): the probe returns
+      * the normalized effective lower bound (closed t, open
+      * t+1; it errors on a non-finite bound).
+      *   - Donate (224-226): accept iff start < deadline — the
+      *     IS NOT LESS THAN strict guard. One-millisecond
+      *     fail-closed corner: an OPEN lower bound at deadline-1
+      *     (first valid millisecond = the deadline) normalizes
+      *     to deadline and rejects where the source's raw t <
+      *     deadline accepts.
+      *   - Withdraw/Reclaim (257-258, 285-286): pnot of the same
+      *     helper — accept iff start >= deadline — the IS LESS
+      *     THAN guard. One-millisecond fail-open corner: an OPEN
+      *     bound at deadline-1 normalizes to deadline and
+      *     accepts where the source rejects. A non-finite lower
+      *     bound errors the probe and rejects where the source's
+      *     pnot would accept — fail-closed corner (Donate's
+      *     source verdict on that bound is also reject).
+      *
+      * Rendered legs (CBL-28(a) expressible-subset default), in
+      * source order:
+      *   Main gate (322-339, before dispatch): contractAmount =
+      *   psumWallets (137-144) over the datum wallets; it must
+      *   equal the lovelace locked at the contract address.
+      *   Donate (Constr 0, pcheckDonate 182-242): exactly one
+      *   continuing output at the address; the unique output
+      *   captured by the sentinel walk; its datum envelope must
+      *   be the inline arm (pgetOutputDatum 170-176, the `_
+      *   -> perror` arm = the tag-2 check); recipient, goal and
+      *   deadline preserved; the fence above; the donor signs
+      *   (pmustBeSignedBy 126-135); ADA out equals
+      *   contractAmount + donation (230-233); walletsUnchanged
+      *   (214-216) = pfilterOutKey donor equality (149-168),
+      *   rendered as both-direction remainder walks with the
+      *   donor key skipped; donorAmountCorrect (217-222) =
+      *   plookup donor: present in the continuing wallets, new
+      *   amount = previous + donation, or = donation for a
+      *   first-time donor.
+      *   Withdraw (Constr 1, pcheckWithdraw 248-260): the
+      *   recipient signs; past the deadline; contractAmount >=
+      *   goal.
+      *   Reclaim (Constr 2, pcheckReclaim 266-316): the FIRST
+      *   signatory is the reclaiming donor (281); plookup must
+      *   find their entry (282-283, PNothing -> False) and bind
+      *   withdrawAmount; past the deadline; with mapSize > 1
+      *   (288) the campaign continues: exactly one output, its
+      *   datum fields preserved, ADA out equals ADA in minus
+      *   withdrawAmount (304-305), and the continuing wallets
+      *   equal filterOutKey signer (312-313) — signer absent,
+      *   every other entry value-preserved both ways; with
+      *   mapSize <= 1 the contract closes with NO continuing
+      *   output (316). An empty signatory list errors the
+      *   SIGNATORY(1) read — the same verdict as the source's
+      *   phead of empty.
+      *
+      * Malformed-shape posture: the source decodes the datum and
+      * redeemer by punsafeCoerce (368-369) and reads fields
+      * positionally; this artifact dispatches EVALUATE MATCHING
+      * with WHEN OTHER rejects and checks the inline envelope
+      * tag. Same verdicts on the source's error arms; fail-
+      * closed strengthening where the source's coerce would read
+      * a wrong-shaped payload positionally.
+      *
+      * Recorded gaps (CBL-26), not silenced:
+      *   - the input/output walk ceilings (128) above.
+      *   - the fence corners above (open-bound milliseconds,
+      *     non-finite lower bound).
+      *   - the pgetLovelace positional-vs-keyed reading.
+      *   - the wallet-remainder equality legs (donate
+      *     walletsUnchanged 214-216; reclaim continuing wallets
+      *     312-313) are order-insensitive bidirectional
+      *     containment walks; the source's pdata list equality
+      *     is order-sensitive (pfilterOutKey preserves order),
+      *     so on an adversarially reordered non-donor tail the
+      *     artifact accepts where the source rejects. No
+      *     lockstep ordered comparison is expressible here.
+      * Net acceptance relation (CBL-28): on the shared spending
+      * domain the artifact is exact on every rendered leg except
+      * the wallet-remainder order corner recorded above (same
+      * checks, same sites, full-address census; wallet algebra
+      * exact up to map-entry order); it is STRONGER at the walk
+      * ceilings, the malformed-shape rejects and the Donate
+      * open-bound corner and the Withdraw/Reclaim non-finite
+      * corner, and WEAKER at the Withdraw/Reclaim open-bound
+      * millisecond corner and on an adversarially reordered
+      * non-donor wallet tail (the containment walks accept
+      * where the source's order-sensitive list equality
+      * rejects); on values whose first currency entry is not
+      * lovelace the census reading diverges in either direction.
+      * Neither weaker nor stronger overall is claimed.
+      *
+      * Flagged for review (unexercised compositions of attested
+      * forms): EVALUATE MATCHING binds into a MAP-OF-typed WS
+      * target (WS-WALLETS/WS-OUT-WALLETS — the CU-055 bind list
+      * onto the CU-213 WS map) and into PIC X scalar targets;
+      * CALL RETURNING into a MAP-OF WS item from
+      * data-constr-field-data (CU-213's shape from a different
+      * probe); two-level PERFORM VARYING map walks (the
+      * remainder equalities — accumulator threading is
+      * documented, the nesting unexercised); the minimum-0
+      * census probe; SIGNATORY(1) as a condition operand (the
+      * FC03/CU-063 subscript forms); field-wise tx-id/index
+      * equality against the boundary SPENDING-REF children.
+      *
+      * Locked-form artifact: accepted-pending-route per A6 —
+      * today's check route still rejects the locked fixture
+      * surface (style guide surface-baseline caveat); per the
+      * work order this lane ran no builds, parsers, or compilers
+      * — the controller verifies.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    The datum binds (EVALUATE MATCHING in the procedure).
+      *    WS-WALLETS is the decoded donor ledger; the map key is
+      *    the raw 28-byte payment key hash.
+       01 WS-DATUM-BINDS.
+          05 WS-RECIPIENT       PIC X(28).
+          05 WS-GOAL            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DEADLINE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WALLETS         USAGE DATA MAP-OF BYTESTRING TO INTEGER.
+      *
+      *    The redeemer binds (Donate = Constr 0 [amount, donor]).
+       01 WS-REDEEMER-BINDS.
+          05 WS-DONATE-AMOUNT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DONOR           PIC X(28).
+      *
+      *    The own-input walk (pfindOwnInput): the counted bound,
+      *    the serialised nil-tag sentinel, and the contract
+      *    address decoded from the matching input.
+       01 WS-OWN-INPUT.
+          05 WS-INPUTS          USAGE DATA.
+          05 WS-CUR-IN          USAGE DATA.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32).
+          05 WS-IN-IDX          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-TXOUT        USAGE DATA.
+          05 WS-CONTRACT-ADDR   USAGE DATA.
+          05 WS-OWN-FOUND       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WALK-STEP       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WALK-LIMIT      PIC S9(18) USAGE COMP-5 VALUE 128.
+          05 WS-SER             PIC X(2).
+          05 WS-SER-B0          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The ledger census (wallet sum, wallet count, the
+      *    address-keyed lovelace probes, the normalized validity
+      *    lower bound) with the x"" ADA keys (the CU-040 idiom).
+       01 WS-CENSUS.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+          05 WS-ADA-IN          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ADA-OUT         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONTRACT-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WALLET-COUNT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-VALID-FROM      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+      *    The continuing-output capture walk.
+       01 WS-OUTPUT-CAPTURE.
+          05 WS-OUTPUTS         USAGE DATA.
+          05 WS-CUR-OUT         USAGE DATA.
+          05 WS-CUR-ADDR        USAGE DATA.
+          05 WS-ADDR-EQ         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-FOUND       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONTRACT-OUT    USAGE DATA.
+      *
+      *    The continuing datum decode (pgetOutputDatum).
+       01 WS-OUT-DECODE.
+          05 WS-OUT-ENV         USAGE DATA.
+          05 WS-ENV-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-DATUM       USAGE DATA.
+          05 WS-OUT-RECIPIENT   PIC X(28).
+          05 WS-OUT-GOAL        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-DEADLINE    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-WALLETS     USAGE DATA MAP-OF BYTESTRING TO INTEGER.
+      *
+      *    Wallet lookups: the donor keys (plookup), the outer/
+      *    inner binds of the remainder-equality walks
+      *    (pfilterOutKey), and the reclaim state.
+       01 WS-WALLET-LOOKUP.
+          05 WS-DONOR-KEY       PIC X(28).
+          05 WS-DONOR-AMT       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DONOR-OUT-FOUND PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DONOR-IN-FOUND  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-DONOR-AMT   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PREV-DONOR-AMT  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RK-KEY          PIC X(28).
+          05 WS-RK-VAL          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LK-KEY          PIC X(28).
+          05 WS-LK-VAL          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LK-FOUND        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LK-MATCH-VAL    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-RECLAIM-FOUND   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-WITHDRAW-AMT    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 TX-INPUTS      USAGE DATA. *> inputs (own-input walk)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 TX-OUTPUTS     USAGE DATA. *> outputs (capture walk)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (tx-valid-from)
+      *    Signatories (position 8): the head is the reclaiming
+      *    donor (source line 281).
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    CrowdfundRedeemer: Donate = Constr 0 [amount, donor]
+      *    | Withdraw = Constr 1 | Reclaim = Constr 2, decoded by
+      *    EVALUATE MATCHING in the procedure.
+          02 REDEEMER          USAGE DATA.
+      *
+      *    SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      *    ref children carry the own-input identity (the LOCK
+      *    decode).
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      *    OPTIONAL = Nothing | Just CrowdfundDatum = Constr 0
+      *    [recipient, goal, deadline, wallets] (the CU-055 bare
+      *    OPTIONAL + MATCHING decode).
+             03 CROWDFUND-DATUM USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-CROWDFUND.
+      *
+      *    1. The spending datum is required (the source's
+      *       PDNothing arm errors, 371) and must decode as the
+      *       four-field CrowdfundDatum (any other shape rejects;
+      *       see the banner malformed-shape note).
+      *
+           IF CROWDFUND-DATUM IS OMITTED
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           EVALUATE MATCHING CROWDFUND-DATUM
+              WHEN CONSTR 0
+                 (WS-RECIPIENT, WS-GOAL, WS-DEADLINE, WS-WALLETS)
+                 PERFORM VALIDATE-LEDGER
+              WHEN OTHER
+                 REJECT BECAUSE
+                    "CROWDFUND DATUM SHAPE NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+      *
+       VALIDATE-LEDGER.
+      *
+      *    2. Own input (pfindOwnInput, 37-52): walk the inputs to
+      *       the entry whose outRef equals the boundary
+      *       SPENDING-REF — tx-id bytes and index compared
+      *       field-wise — and bind the contract address from the
+      *       resolved output's field 0. The walk is counted to
+      *       the declared ceiling with the serialised nil-tag
+      *       sentinel (empty list = first byte 128; the CU-060/
+      *       CU-115 idiom). The source errors when the ref is
+      *       absent; an unfound walk rejects — same verdict.
+      *
+           MOVE TX-INPUTS TO WS-INPUTS
+           MOVE 0 TO WS-OWN-FOUND
+           PERFORM VARYING WS-WALK-STEP FROM 1 BY 1
+                   UNTIL WS-WALK-STEP IS GREATER THAN WS-WALK-LIMIT
+              MOVE FUNCTION SERIALISE-DATA(WS-INPUTS) TO WS-SER
+              COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS NOT EQUAL TO 128
+                 MOVE FUNCTION HEAD-LIST(WS-INPUTS) TO WS-CUR-IN
+                 CALL "data-constr-field-data" USING WS-CUR-IN 0
+                    RETURNING WS-IN-REF
+                 CALL "data-constr-field-bytes" USING WS-IN-REF 0
+                    RETURNING WS-IN-TXID
+                 CALL "data-constr-field-int" USING WS-IN-REF 1
+                    RETURNING WS-IN-IDX
+                 IF WS-IN-TXID IS EQUAL TO TX-ID OF SPENDING-REF
+                    IF WS-IN-IDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                       CALL "data-constr-field-data" USING WS-CUR-IN 1
+                          RETURNING WS-IN-TXOUT
+                       CALL "data-constr-field-data" USING WS-IN-TXOUT 0
+                          RETURNING WS-CONTRACT-ADDR
+                       MOVE 1 TO WS-OWN-FOUND
+                    END-IF
+                 END-IF
+                 MOVE FUNCTION TAIL-LIST(WS-INPUTS) TO WS-INPUTS
+              END-IF
+           END-PERFORM
+           IF WS-OWN-FOUND IS LESS THAN 1
+              REJECT BECAUSE "OWN INPUT NOT FOUND"
+           END-IF
+      *
+      *    3. The ledger census (322-335): contractAmount is the
+      *       wallet sum (psumWallets, 137-144); the validity
+      *       lower bound is normalized once for the arm fences.
+      *
+           MOVE 0 TO WS-CONTRACT-AMT
+           MOVE 0 TO WS-WALLET-COUNT
+           PERFORM VARYING WS-RK-KEY, WS-RK-VAL IN WS-WALLETS
+              ADD WS-RK-VAL TO WS-CONTRACT-AMT
+              ADD 1 TO WS-WALLET-COUNT
+           END-PERFORM
+           CALL "sum-input-value-at-address"
+              USING WS-CONTRACT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-ADA-IN
+           CALL "sum-output-value-at-address"
+              USING WS-CONTRACT-ADDR WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-ADA-OUT
+           CALL "tx-valid-from" RETURNING WS-VALID-FROM
+      *
+      *    4. The main gate (336-339, pcheck): the wallet sum
+      *       must equal the lovelace locked at the contract
+      *       address (the x"" keys, the CU-040 lovelace idiom).
+      *
+           IF WS-CONTRACT-AMT IS NOT EQUAL TO WS-ADA-IN
+              REJECT BECAUSE
+                 "WALLET SUM DOES NOT MATCH THE LOCKED LOVELACE"
+           END-IF
+      *
+      *    5. The redeemer selects the action (341-355); any
+      *       other shape rejects.
+      *
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (WS-DONATE-AMOUNT, WS-DONOR)
+                 PERFORM VALIDATE-DONATE
+              WHEN CONSTR 1 ()
+                 PERFORM VALIDATE-WITHDRAW
+              WHEN CONSTR 2 ()
+                 PERFORM VALIDATE-RECLAIM
+              WHEN OTHER
+                 REJECT BECAUSE "CROWDFUND ACTION NOT RECOGNISED"
+           END-EVALUATE.
+      *
+       VALIDATE-DONATE.
+      *
+      *    6. Exactly one continuing output at the contract
+      *       address (194-196). The census probe counts every
+      *       output at the FULL address with lovelace at least
+      *       zero.
+      *
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+              USING WS-CONTRACT-ADDR 0 RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "NOT EXACTLY ONE CONTINUING OUTPUT"
+           END-IF
+      *
+      *    7. Capture it (phead of the filtered outputs, 198) and
+      *       decode the inline datum (pgetOutputDatum, 170-176:
+      *       the envelope must be the inline arm — the source's
+      *       `_ -> perror`).
+      *
+           PERFORM CAPTURE-CONTRACT-OUTPUT
+           IF WS-OUT-FOUND IS LESS THAN 1
+              REJECT BECAUSE "CONTINUING OUTPUT NOT FOUND"
+           END-IF
+           PERFORM DECODE-CONTINUING-DATUM
+      *
+      *    8. The fence (224-226, pmustStartBeforeTimeout
+      *       118-124): the validity lower bound must sit
+      *       strictly before the deadline (see the banner fence
+      *       note; the probe's corners are disclosed there).
+      *
+           IF WS-VALID-FROM IS NOT LESS THAN WS-DEADLINE
+              REJECT BECAUSE "DONATION WINDOW IS CLOSED"
+           END-IF
+      *
+      *    9. The donor signs (227-229, pmustBeSignedBy 126-135).
+      *
+           VALIDATE SIGNATURE OF WS-DONOR
+      *
+      *    10. The pot grows by exactly the donation (230-233).
+      *
+           COMPUTE WS-EXPECTED-AMT =
+              WS-CONTRACT-AMT + WS-DONATE-AMOUNT
+           IF WS-ADA-OUT IS NOT EQUAL TO WS-EXPECTED-AMT
+              REJECT BECAUSE
+                 "CONTRACT POT MUST EQUAL SUM PLUS DONATION"
+           END-IF
+      *
+      *    11. Recipient, goal and deadline preserved
+      *        (234-239).
+      *
+           PERFORM CHECK-DATUM-FIELDS
+      *
+      *    12. Wallets unchanged outside the donor
+      *        (walletsUnchanged, 214-216 = pfilterOutKey donor
+      *        equality, 149-168): every non-donor entry of each
+      *        side must appear with the same value on the other
+      *        side.
+      *
+           PERFORM CHECK-DONATE-REMAINDERS
+      *
+      *    13. donorAmountCorrect (217-222, plookup donor): the
+      *        donor must hold an entry in the continuing
+      *        wallets; it equals the previous contribution plus
+      *        the donation, or exactly the donation for a
+      *        first-time donor.
+      *
+           MOVE 0 TO WS-DONOR-OUT-FOUND
+           PERFORM VARYING WS-DONOR-KEY, WS-DONOR-AMT IN WS-OUT-WALLETS
+              IF WS-DONOR-KEY IS EQUAL TO WS-DONOR
+                 MOVE WS-DONOR-AMT TO WS-OUT-DONOR-AMT
+                 MOVE 1 TO WS-DONOR-OUT-FOUND
+              END-IF
+           END-PERFORM
+           IF WS-DONOR-OUT-FOUND IS LESS THAN 1
+              REJECT BECAUSE
+                 "DONOR ENTRY MISSING FROM CONTINUING WALLETS"
+           END-IF
+           MOVE 0 TO WS-DONOR-IN-FOUND
+           PERFORM VARYING WS-DONOR-KEY, WS-DONOR-AMT IN WS-WALLETS
+              IF WS-DONOR-KEY IS EQUAL TO WS-DONOR
+                 MOVE WS-DONOR-AMT TO WS-PREV-DONOR-AMT
+                 MOVE 1 TO WS-DONOR-IN-FOUND
+              END-IF
+           END-PERFORM
+           IF WS-DONOR-IN-FOUND IS GREATER THAN OR EQUAL TO 1
+              COMPUTE WS-EXPECTED-AMT =
+                 WS-PREV-DONOR-AMT + WS-DONATE-AMOUNT
+              IF WS-OUT-DONOR-AMT IS NOT EQUAL TO WS-EXPECTED-AMT
+                 REJECT BECAUSE
+                    "DONOR BALANCE MUST EQUAL PREVIOUS PLUS DONATION"
+              END-IF
+           ELSE
+              IF WS-OUT-DONOR-AMT IS NOT EQUAL TO WS-DONATE-AMOUNT
+                 REJECT BECAUSE
+                    "NEW DONOR BALANCE MUST EQUAL THE DONATION"
+              END-IF
+           END-IF.
+      *
+       VALIDATE-WITHDRAW.
+      *
+      *    14. The recipient signs (254-256).
+      *
+           VALIDATE SIGNATURE OF WS-RECIPIENT
+      *
+      *    15. Past the deadline (257-258): the source takes pnot
+      *        of pmustStartBeforeTimeout — accept iff the
+      *        validity lower bound is at or after the deadline
+      *        (banner fence note).
+      *
+           IF WS-VALID-FROM IS LESS THAN WS-DEADLINE
+              REJECT BECAUSE "DEADLINE NOT REACHED"
+           END-IF
+      *
+      *    16. The goal was met (259-260).
+      *
+           IF WS-CONTRACT-AMT IS LESS THAN WS-GOAL
+              REJECT BECAUSE "FUNDING GOAL NOT REACHED"
+           END-IF.
+      *
+       VALIDATE-RECLAIM.
+      *
+      *    17. The FIRST signatory is the reclaiming donor (281);
+      *        plookup must find their entry (282-283, PNothing
+      *        -> False) and binds withdrawAmount. An empty
+      *        signatory list errors the read — the source's
+      *        phead of empty, same verdict.
+      *
+           MOVE 0 TO WS-RECLAIM-FOUND
+           PERFORM VARYING WS-DONOR-KEY, WS-DONOR-AMT IN WS-WALLETS
+              IF WS-DONOR-KEY IS EQUAL TO SIGNATORY(1)
+                 MOVE WS-DONOR-AMT TO WS-WITHDRAW-AMT
+                 MOVE 1 TO WS-RECLAIM-FOUND
+              END-IF
+           END-PERFORM
+           IF WS-RECLAIM-FOUND IS LESS THAN 1
+              REJECT BECAUSE
+                 "FIRST SIGNATORY HOLDS NO CONTRIBUTION"
+           END-IF
+      *
+      *    18. Past the deadline (285-286).
+      *
+           IF WS-VALID-FROM IS LESS THAN WS-DEADLINE
+              REJECT BECAUSE "DEADLINE NOT REACHED"
+           END-IF
+      *
+      *    19. More than one wallet: the campaign continues
+      *        without the reclaiming donor (288-315); otherwise
+      *        it closes with no continuing output (316).
+      *
+           IF WS-WALLET-COUNT IS GREATER THAN 1
+              CALL
+                 "count-tx-outputs-at-address-with-lovelace-at-least"
+                 USING WS-CONTRACT-ADDR 0 RETURNING WS-OUT-COUNT
+              IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                 REJECT BECAUSE
+                    "NOT EXACTLY ONE CONTINUING OUTPUT"
+              END-IF
+              PERFORM CAPTURE-CONTRACT-OUTPUT
+              IF WS-OUT-FOUND IS LESS THAN 1
+                 REJECT BECAUSE "CONTINUING OUTPUT NOT FOUND"
+              END-IF
+              PERFORM DECODE-CONTINUING-DATUM
+      *
+      *    The pot shrinks by exactly the reclaim (304-305).
+      *
+              COMPUTE WS-EXPECTED-AMT =
+                 WS-ADA-IN - WS-WITHDRAW-AMT
+              IF WS-ADA-OUT IS NOT EQUAL TO WS-EXPECTED-AMT
+                 REJECT BECAUSE
+                    "RECLAIM MUST TAKE EXACTLY THE CONTRIBUTION"
+              END-IF
+      *
+      *    Recipient, goal and deadline preserved (306-311).
+      *
+              PERFORM CHECK-DATUM-FIELDS
+      *
+      *    Continuing wallets = filterOutKey signer (312-313):
+      *    the signer must be gone, every other entry
+      *    value-preserved both ways.
+      *
+              PERFORM CHECK-RECLAIM-REMAINDERS
+           ELSE
+              CALL
+                 "count-tx-outputs-at-address-with-lovelace-at-least"
+                 USING WS-CONTRACT-ADDR 0 RETURNING WS-OUT-COUNT
+              IF WS-OUT-COUNT IS NOT EQUAL TO 0
+                 REJECT BECAUSE
+                    "CLOSING RECLAIM MUST LEAVE NO CONTINUING OUTPUT"
+              END-IF
+           END-IF.
+      *
+       CAPTURE-CONTRACT-OUTPUT.
+      *
+      *    First output at the contract address, by the counted
+      *    sentinel walk (the CU-060/CU-115 idiom). Under the ==1
+      *    census this is the unique continuing output.
+      *
+           MOVE TX-OUTPUTS TO WS-OUTPUTS
+           MOVE 0 TO WS-OUT-FOUND
+           PERFORM VARYING WS-WALK-STEP FROM 1 BY 1
+                   UNTIL WS-WALK-STEP IS GREATER THAN WS-WALK-LIMIT
+              MOVE FUNCTION SERIALISE-DATA(WS-OUTPUTS) TO WS-SER
+              COMPUTE WS-SER-B0 = FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS NOT EQUAL TO 128
+                 MOVE FUNCTION HEAD-LIST(WS-OUTPUTS) TO WS-CUR-OUT
+                 CALL "data-constr-field-data" USING WS-CUR-OUT 0
+                    RETURNING WS-CUR-ADDR
+                 CALL "data-equals" USING WS-CONTRACT-ADDR WS-CUR-ADDR
+                    RETURNING WS-ADDR-EQ
+                 IF WS-ADDR-EQ IS EQUAL TO 1
+                    IF WS-OUT-FOUND IS LESS THAN 1
+                       MOVE WS-CUR-OUT TO WS-CONTRACT-OUT
+                       MOVE 1 TO WS-OUT-FOUND
+                    END-IF
+                 END-IF
+                 MOVE FUNCTION TAIL-LIST(WS-OUTPUTS) TO WS-OUTPUTS
+              END-IF
+           END-PERFORM.
+      *
+       DECODE-CONTINUING-DATUM.
+      *
+      *    The continuing output's inline datum (pgetOutputDatum,
+      *    170-176): the envelope must be the inline arm (tag 2,
+      *    plutus_v3.ml:147-153 — the source's `_ -> perror`);
+      *    the four CrowdfundDatum fields project positionally,
+      *    as the source's coerce does.
+      *
+           CALL "data-constr-field-data" USING WS-CONTRACT-OUT 2
+              RETURNING WS-OUT-ENV
+           CALL "data-constr-tag" USING WS-OUT-ENV
+              RETURNING WS-ENV-TAG
+           IF WS-ENV-TAG IS NOT EQUAL TO 2
+              REJECT BECAUSE "CONTINUING DATUM NOT INLINE"
+           END-IF
+           CALL "data-constr-field-data" USING WS-OUT-ENV 0
+              RETURNING WS-OUT-DATUM
+           CALL "data-constr-field-bytes" USING WS-OUT-DATUM 0
+              RETURNING WS-OUT-RECIPIENT
+           CALL "data-constr-field-int" USING WS-OUT-DATUM 1
+              RETURNING WS-OUT-GOAL
+           CALL "data-constr-field-int" USING WS-OUT-DATUM 2
+              RETURNING WS-OUT-DEADLINE
+           CALL "data-constr-field-data" USING WS-OUT-DATUM 3
+              RETURNING WS-OUT-WALLETS.
+      *
+       CHECK-DATUM-FIELDS.
+      *
+      *    Recipient, goal and deadline preserved (donate 234-239,
+      *    reclaim 306-311).
+      *
+           IF WS-OUT-RECIPIENT IS NOT EQUAL TO WS-RECIPIENT
+              REJECT BECAUSE "RECIPIENT CHANGED"
+           END-IF
+           IF WS-OUT-GOAL IS NOT EQUAL TO WS-GOAL
+              REJECT BECAUSE "GOAL CHANGED"
+           END-IF
+           IF WS-OUT-DEADLINE IS NOT EQUAL TO WS-DEADLINE
+              REJECT BECAUSE "DEADLINE CHANGED"
+           END-IF.
+      *
+       CHECK-DONATE-REMAINDERS.
+      *
+      *    walletsUnchanged (214-216): pfilterOutKey donor on both
+      *    sides must be equal — every non-donor entry of the
+      *    continuing wallets survives with the same value ...
+      *
+           PERFORM VARYING WS-RK-KEY, WS-RK-VAL IN WS-OUT-WALLETS
+              IF WS-RK-KEY IS NOT EQUAL TO WS-DONOR
+                 MOVE 0 TO WS-LK-FOUND
+                 MOVE 0 TO WS-LK-MATCH-VAL
+                 PERFORM VARYING WS-LK-KEY, WS-LK-VAL IN WS-WALLETS
+                    IF WS-LK-KEY IS EQUAL TO WS-RK-KEY
+                       MOVE WS-LK-VAL TO WS-LK-MATCH-VAL
+                       MOVE 1 TO WS-LK-FOUND
+                    END-IF
+                 END-PERFORM
+                 IF WS-LK-FOUND IS LESS THAN 1
+                    REJECT BECAUSE
+                       "CONTINUING WALLETS GAINED AN UNKNOWN DONOR"
+                 END-IF
+                 IF WS-LK-MATCH-VAL IS NOT EQUAL TO WS-RK-VAL
+                    REJECT BECAUSE
+                       "DONOR BALANCE ALTERED OUTSIDE THE DONATION"
+                 END-IF
+              END-IF
+           END-PERFORM
+      *
+      *    ... and every non-donor entry of the input wallets is
+      *    still present with the same value.
+      *
+           PERFORM VARYING WS-RK-KEY, WS-RK-VAL IN WS-WALLETS
+              IF WS-RK-KEY IS NOT EQUAL TO WS-DONOR
+                 MOVE 0 TO WS-LK-FOUND
+                 MOVE 0 TO WS-LK-MATCH-VAL
+                 PERFORM VARYING WS-LK-KEY, WS-LK-VAL IN WS-OUT-WALLETS
+                    IF WS-LK-KEY IS EQUAL TO WS-RK-KEY
+                       MOVE WS-LK-VAL TO WS-LK-MATCH-VAL
+                       MOVE 1 TO WS-LK-FOUND
+                    END-IF
+                 END-PERFORM
+                 IF WS-LK-FOUND IS LESS THAN 1
+                    REJECT BECAUSE
+                       "EXISTING DONOR DROPPED FROM THE WALLETS"
+                 END-IF
+                 IF WS-LK-MATCH-VAL IS NOT EQUAL TO WS-RK-VAL
+                    REJECT BECAUSE
+                       "DONOR BALANCE ALTERED OUTSIDE THE DONATION"
+                 END-IF
+              END-IF
+           END-PERFORM.
+      *
+       CHECK-RECLAIM-REMAINDERS.
+      *
+      *    Continuing wallets = pfilterOutKey signer (312-313):
+      *    the signer must be gone from the continuing wallets,
+      *    and every surviving entry must match the input wallets
+      *    value for value ...
+      *
+           PERFORM VARYING WS-RK-KEY, WS-RK-VAL IN WS-OUT-WALLETS
+              IF WS-RK-KEY IS EQUAL TO SIGNATORY(1)
+                 REJECT BECAUSE
+                    "RECLAIMING DONOR STILL IN CONTINUING WALLETS"
+              END-IF
+              MOVE 0 TO WS-LK-FOUND
+              MOVE 0 TO WS-LK-MATCH-VAL
+              PERFORM VARYING WS-LK-KEY, WS-LK-VAL IN WS-WALLETS
+                 IF WS-LK-KEY IS EQUAL TO WS-RK-KEY
+                    MOVE WS-LK-VAL TO WS-LK-MATCH-VAL
+                    MOVE 1 TO WS-LK-FOUND
+                 END-IF
+              END-PERFORM
+              IF WS-LK-FOUND IS LESS THAN 1
+                 REJECT BECAUSE
+                    "CONTINUING WALLETS GAINED AN UNKNOWN DONOR"
+              END-IF
+              IF WS-LK-MATCH-VAL IS NOT EQUAL TO WS-RK-VAL
+                 REJECT BECAUSE
+                    "DONOR BALANCE ALTERED BY THE RECLAIM"
+              END-IF
+           END-PERFORM
+      *
+      *    ... and every non-signer entry of the input wallets
+      *    survives into the continuing wallets.
+      *
+           PERFORM VARYING WS-RK-KEY, WS-RK-VAL IN WS-WALLETS
+              IF WS-RK-KEY IS NOT EQUAL TO SIGNATORY(1)
+                 MOVE 0 TO WS-LK-FOUND
+                 MOVE 0 TO WS-LK-MATCH-VAL
+                 PERFORM VARYING WS-LK-KEY, WS-LK-VAL IN WS-OUT-WALLETS
+                    IF WS-LK-KEY IS EQUAL TO WS-RK-KEY
+                       MOVE WS-LK-VAL TO WS-LK-MATCH-VAL
+                       MOVE 1 TO WS-LK-FOUND
+                    END-IF
+                 END-PERFORM
+                 IF WS-LK-FOUND IS LESS THAN 1
+                    REJECT BECAUSE
+                       "EXISTING DONOR DROPPED FROM THE WALLETS"
+                 END-IF
+                 IF WS-LK-MATCH-VAL IS NOT EQUAL TO WS-RK-VAL
+                    REJECT BECAUSE
+                       "DONOR BALANCE ALTERED BY THE RECLAIM"
+                 END-IF
+              END-IF
+           END-PERFORM.
+      *
+       END CONTRACT CU-163-CROWDFUND.

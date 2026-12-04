@@ -1,0 +1,294 @@
+; S-036 observational C01 agreement (PasCard ↔ CABOL family fixtures).
+
+(tests
+ (names test_c01_agreement)
+ (modules test_c01_agreement)
+ (libraries
+  cabol.parser
+  cabol.cps
+  cabol.backend
+  cabol.kernel
+  cabol.pascard
+  pascard_legacy_regression
+  cabol.adabasic
+  ounit2)
+ ; The CABOL fixtures are read from the tree at run time. Without this dep
+ ; dune never copies them into the build directory, so the suite reported
+ ; "No such file or directory" under `dune test` and only passed when run
+ ; from the repository root against a dirty build tree.
+ (deps
+  (source_tree cabol))
+ (package cabol))
+
+; Wave 10 family multi-language portfolio observational harness.
+(tests
+ (names test_portfolio)
+ (modules test_portfolio)
+ (libraries
+  cabol.backend
+  cabol.kernel
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda
+  ounit2
+  unix)
+ ; The family contract sources are read from the tree at run time, so they
+ ; must be declared or dune never copies them into the build directory.
+ ; The four native example dirs are here for the shared-corpus parity tests,
+ ; which read examples/<lang>/shared_*.<ext> directly. Without them the
+ ; parity check reports a missing port under `dune test` while passing under
+ ; `dune exec`, because only `dune test` runs in the sandbox.
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{bin:pascard}
+   (run %{test})))
+ (deps
+  %{bin:pascard}
+  (source_tree ../../examples/family)
+  (source_tree ../../examples/pascard)
+  (source_tree ../../examples/adabasic)
+  (source_tree ../../examples/cardalog)
+  (source_tree ../../examples/karda)
+  (source_tree ../../test/cardalog/fixtures))
+ (package cabol))
+
+; Native four-language identity harness: checked/planned live routes only.
+(executable
+ (name test_native_identity)
+ (libraries
+  cabol.backend
+  cabol.kernel
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda
+  zarith
+  ounit2))
+
+; S-01 exact validity arity must be accepted and evaluated by real PluC.
+(executable
+ (name test_validity_arity_pluc)
+ (libraries
+  cabol.backend
+  cabol.kernel
+  cabol.uplc
+  cabol.pascard
+  cabol.adabasic
+  ounit2
+  unix))
+
+; R1-A0 strict typed receipt identity and production authority boundary.
+(test
+ (name test_receipt_r1)
+ (libraries cabol.family_evidence ounit2)
+ (package cabol))
+
+; R1-A1 test-only source-synchronized seam.  The generated module is never
+; part of the installed library.
+(rule
+ (target cabol_family_evidence_r1a1_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_r1a1)
+ (modules test_receipt_r1a1 cabol_family_evidence_r1a1_testable)
+ (libraries cabol.family_evidence ounit2))
+
+; R2 test-only source-synchronized seam.  It reuses the R1A1 synthetic
+; authority builder without exposing either constructor through @install.
+(rule
+ (target cabol_family_evidence_r2_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc
+  receipt_r2_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} %{dep:receipt_r2_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_r2)
+ (modules test_receipt_r2 cabol_family_evidence_r2_testable)
+ (libraries cabol.family_evidence ounit2))
+
+; R3 test-only source-synchronized seam.  It layers synthetic retained-vector
+; observations on the non-installed R1/R2 authority builders.
+(rule
+ (target cabol_family_evidence_r3_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc
+  receipt_r2_test_seam.ml.inc
+  receipt_r3_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} %{dep:receipt_r2_test_seam.ml.inc} %{dep:receipt_r3_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_r3)
+ (modules test_receipt_r3 cabol_family_evidence_r3_testable)
+ (libraries cabol.family_evidence yojson ounit2))
+
+; R4 test-only source-synchronized seam. It binds typed cost and serialization
+; facts to accepted R3 vectors without exposing test authority through install.
+(rule
+ (target cabol_family_evidence_r4_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc
+  receipt_r2_test_seam.ml.inc
+  receipt_r3_test_seam.ml.inc
+  receipt_r4_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} %{dep:receipt_r2_test_seam.ml.inc} %{dep:receipt_r3_test_seam.ml.inc} %{dep:receipt_r4_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_r4)
+ (modules test_receipt_r4 cabol_family_evidence_r4_testable)
+ (libraries cabol.family_evidence ounit2))
+
+; D3 publication-input test seam. It seals complete R2/R3/R4 facts without
+; exposing synthetic authority or constructors through the installed package.
+(rule
+ (target cabol_family_evidence_d3_input_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc
+  receipt_r2_test_seam.ml.inc
+  receipt_r3_test_seam.ml.inc
+  receipt_r4_test_seam.ml.inc
+  receipt_d3_input_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} %{dep:receipt_r2_test_seam.ml.inc} %{dep:receipt_r3_test_seam.ml.inc} %{dep:receipt_r4_test_seam.ml.inc} %{dep:receipt_d3_input_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_d3_input)
+ (modules test_receipt_d3_input cabol_family_evidence_d3_input_testable)
+ (libraries cabol.family_evidence ounit2))
+
+; R5 reproducibility test seam. It compares two sealed D3 publication inputs
+; from independent same-route runs without exposing synthetic authority.
+(rule
+ (target cabol_family_evidence_r5_testable.ml)
+ (deps
+  ../../src/family_evidence/cabol_family_evidence.ml
+  receipt_r1a1_test_seam.ml.inc
+  receipt_r2_test_seam.ml.inc
+  receipt_r3_test_seam.ml.inc
+  receipt_r4_test_seam.ml.inc
+  receipt_d3_input_test_seam.ml.inc
+  receipt_r5_test_seam.ml.inc)
+ (action
+  (bash
+   "cat %{dep:../../src/family_evidence/cabol_family_evidence.ml} %{dep:receipt_r1a1_test_seam.ml.inc} %{dep:receipt_r2_test_seam.ml.inc} %{dep:receipt_r3_test_seam.ml.inc} %{dep:receipt_r4_test_seam.ml.inc} %{dep:receipt_d3_input_test_seam.ml.inc} %{dep:receipt_r5_test_seam.ml.inc} > %{target}")))
+
+(executable
+ (name test_receipt_r5)
+ (modules test_receipt_r5 cabol_family_evidence_r5_testable)
+ (libraries cabol.family_evidence ounit2))
+
+; Cell evidence emitter: machine facts for the four-level qualification
+; ladder. Deliberately cannot write `reviewer` / `review_verdict`, so
+; running it can never promote a cell on its own.
+(executable
+ (name emit_cell_evidence)
+ (modules emit_cell_evidence family_frozen_data family_strict_json qualification_source_output)
+ (libraries
+  cabol.common
+  cabol.backend
+  cabol.kernel
+  cabol.uplc
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda
+  yojson))
+
+(executable
+ (name test_family_strict_json)
+ (modules test_family_strict_json family_strict_json)
+ (libraries ounit2 yojson))
+
+(executable
+ (name test_family_frozen_data)
+ (modules test_family_frozen_data family_frozen_data family_strict_json)
+ (libraries
+  cabol.common
+  cabol.backend
+  cabol.uplc
+  ounit2
+  unix
+  yojson))
+
+; Strict census-to-production loader for the forty enrolled public routes.
+(executable
+ (name test_l4_public_route_runner)
+ (modules
+  test_l4_public_route_runner
+  l4_public_route_runner
+  family_strict_json)
+ (libraries
+  cabol.common
+  cabol.family_evidence
+  cabol.family_driver
+  ounit2
+  unix
+  yojson))
+
+; L4 facts emitter: publication/reproducibility overlay from cell evidence.
+(executable
+ (name emit_l4_facts)
+ (modules emit_l4_facts)
+ (libraries
+  cabol.common
+  cabol.backend
+  cabol.kernel
+  cabol.family_evidence
+  cabol.pascard
+  cabol.adabasic
+  cabol.cardalog
+  cabol.karda))
+
+; Live D1/D2/D3 composition remains a private, uninstalled test seam.
+(executable
+ (name test_live_d123_composition)
+ (modules test_live_d123_composition live_d123_composition_seam
+          l4_public_route_runner family_frozen_data family_strict_json
+          qualification_candidate_core qualification_execution qualification_candidate_bundle
+          qualification_candidate_inputs qualification_producer)
+ (libraries cabol.common cabol.backend cabol.uplc cabol.family_evidence
+            cabol.family_driver ounit2 unix yojson))
+
+(executable
+ (name test_qualification_source_output)
+ (modules test_qualification_source_output qualification_source_output family_strict_json)
+ (libraries cabol.common cabol.backend cabol.uplc yojson unix ounit2))
+
+(executable
+ (name test_qualification_candidate_inputs)
+ (modules test_qualification_candidate_inputs qualification_candidate_inputs
+          qualification_candidate_core l4_public_route_runner family_frozen_data family_strict_json)
+ (libraries cabol.common cabol.backend cabol.uplc cabol.family_evidence
+            cabol.family_driver ounit2 unix yojson))
+
+; Ruling 25: O3 source-map coverage of the five locked FC01 fixtures.
+(test
+ (name test_o3_sourcemap_coverage)
+ (modules test_o3_sourcemap_coverage)
+ (libraries cabol.backend ounit2 unix)
+ (deps ../../src/cabol.exe
+       ../../src/pascard/pascard_main.exe
+       ../../src/adabasic/adabasic_main.exe
+       ../../src/karda/karda_main.exe
+       ../../src/cardalog/cardalog_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))

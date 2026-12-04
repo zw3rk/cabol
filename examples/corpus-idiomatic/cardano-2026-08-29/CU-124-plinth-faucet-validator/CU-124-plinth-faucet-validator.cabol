@@ -1,0 +1,337 @@
+      * unit-id: CU-124-plinth-faucet-validator
+      * corpus-row: CC-0124
+      * source-repo: lley154/cardano-plinth-examples
+      * source-commit: 3ee4607dc51bd63524238d81b42c38cb1d513dbe
+      * source-path: src/FaucetValidator.hs
+      * source-sha256: 1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0124-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-124-PLINTH-FAUCET-VALIDATOR.
+       AUTHOR. "W3-CU-0124-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+      *
+      * CABOL implementation of the lley154 cardano-plinth-examples
+      * faucet (FaucetValidator.hs, faucetTypedValidator): a spending
+      * validator that dispenses faucet tokens from a contract UTxO to
+      * whoever presents its access token. FaucetParams (82-85) fixes
+      * the access-token and faucet-token currency symbols; the datum
+      * FaucetDatum (92-95) is (withdrawalAmount, faucetTokenName);
+      * the redeemer FaucetRedeemer (105-108) is (senderPkh,
+      * accessTokenName) = Constr 0 [pkh, name].
+      *
+      * The source checks NO signature: senderPkh only names the
+      * payment target (valuePaidTo, 129); the author's own
+      * "What edge cases can you think of?" note (142) flags this.
+      * None is added (A2); the signatories TxInfo field stays an
+      * opaque FILLER.
+      *
+      * Datum relocation (CBL-30(3), the CU-123/CU-154 Plinth
+      * default): the two makeLift FaucetParams currency symbols have
+      * no validator-parameter construct on the locked surface, so
+      * they join the spending datum — Constr 0 [withdrawalAmount,
+      * faucetTokenName, accessTokenSymbol, faucetTokenSymbol] (the
+      * source datum fields keep positions 0-1; the parameters follow
+      * at 2-3). Disclosed instance/trust-model change: parameter
+      * selection moves to output-datum configuration, and the
+      * source-encoded two-field datum rejects at the boundary
+      * decode. checkDatum (159-169) compares the continuing output's
+      * datum to the spending datum field-wise, so the relocated
+      * parameters are sticky per UTxO exactly as the source's
+      * script-immutable parameters are per instance.
+      *
+      * Expressibility basis (CU-040 round 1 F-1; CU-035/CU-123): the
+      * shipped V3 ScriptContext probe CALL table (src/cps/transform.ml
+      * dispatch table at the base pin) is the shipped intrinsic
+      * catalogue; every leg with a probe spelling is translated
+      * (CBL-28(a)).
+      *
+      * Leg map (source conjunction 171-175, in source order):
+      *   - getDatum "No datum found" (182-186): the spending datum
+      *     is required — IF FAUCET-DATUM IS OMITTED rejects (the
+      *     LOCK OMITTED form). A hashed-datum UTxO yields Nothing
+      *     in the source; the LINKAGE OPTIONAL decodes inline data.
+      *   - Redeemer decode (188-190): unsafeFromBuiltinData aborts
+      *     other shapes — EVALUATE MATCHING REDEEMER WHEN CONSTR 0
+      *     (WS-R-PKH, WS-R-NAME) with WHEN OTHER rejecting (FC05
+      *     per-arm binds; CU-123 USAGE-DATA target idiom).
+      *   - inputHasAccessToken (122-126): symbols(valueSpent) must
+      *     contain accessTokenSymbol — ANY name under the symbol.
+      *     Probed pairwise: CALL "value-spent-of-asset" with the
+      *     datum symbol and the redeemer name, >= 1. There is no
+      *     policy-presence probe over spent inputs (the CU-035
+      *     fold), so a transaction whose inputs carry the access
+      *     symbol only under a DIFFERENT name passes this leg in
+      *     the source and rejects here unless the named pair also
+      *     moves. Stronger on that corner; never weaker (a nonzero
+      *     pairwise total implies the symbol is present).
+      *   - outputHasAccessToken (128-132): valuePaidTo(senderPkh)
+      *     holds >= 1 of (accessTokenSymbol, accessTokenName) —
+      *     CALL "value-paid-to-pubkey" totals over PubKeyCredential
+      *     outputs, matching valuePaidTo exactly.
+      *   - outputHasFaucetToken (134-135): valuePaidTo(senderPkh)
+      *     holds >= withdrawalAmount of the faucet token — the
+      *     same probe, exact.
+      *   - findOwnInput "faucet input missing" (137-140): the
+      *     defensive Nothing arm is unreachable for a spending
+      *     validator (the SPENDING-INFO TAG 1 boundary already
+      *     guarantees the own input); not restated.
+      *   - getContinuingOutputs census (143-146): exactly one
+      *     continuing output — CALL "count-tx-outputs-at-script".
+      *     A spending validator has no self-hash binding, so
+      *     WS-OWN-HASH is the CU-084/CU-123 disclosed placeholder
+      *     (CBL-30(3)); unresolved, the census reads 0 and every
+      *     arm rejects (fail-closed narrow gap).
+      *   - faucetContractGetsRemainingTokens (148-157):
+      *     ownInput(faucet) - withdrawalAmount == ownOutput(faucet)
+      *     — CALL "sum-input-value-at-script" / CALL
+      *     "sum-output-value-at-script". Disclosed corners: the
+      *     input side folds over EVERY spent input at the script
+      *     hash while the source resolves exactly the own input
+      *     (findOwnInput), so a second script input carrying the
+      *     faucet token makes the relation neither uniformly
+      *     weaker nor stronger; the output side is exact under
+      *     the census gate (the probes read the first/count
+      *     outputs at the hash).
+      *   - checkDatum (159-169, with the FaucetDatum Eq at 99-101):
+      *     the continuing output's inline datum restates the
+      *     spending datum field-wise — amount via
+      *     read-output-datum-field-int, token name via
+      *     read-output-datum-field-data + "data-equals" (raw Data
+      *     equality; no width cap on the unbounded TokenName),
+      *     both symbols via read-output-datum-field-bytes +
+      *     FUNCTION EQUALS-BYTES (CBL-22 X(28)). A hashed or
+      *     missing inline datum aborts the probes; the source's
+      *     OutputDatum pattern miss rejects via checkDatum False —
+      *     the same fail-closed direction.
+      *
+      * Net acceptance relation (CBL-28): neither weaker nor
+      * stronger. Weaker only on the multi-input conservation
+      * corner above; stronger on the pairwise leg-1 probe, the
+      * WS-OWN-HASH placeholder (unresolved = reject-all), the
+      * probe runtime aborts, and the boundary decode of the
+      * relocated datum shape (the instance change); exact on
+      * legs 2 and 3, the census under a resolved placeholder,
+      * and the field-wise datum equality. Non-spending purposes
+      * reject at the TAG 1 boundary (LD-C3; no SCRIPT-PURPOSE on
+      * the locked tagged LINKAGE, CBL-04).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    The validator's own script hash: no self-hash binding
+      *    exists on this surface, so the deployer substitutes the
+      *    28-byte hash for the FC04-style TO_BE_FILLED_BY_COMPILER
+      *    placeholder at deployment (CBL-30(3)); VALUE SPACES
+      *    defers initialization (the compiler rejects a VALUE
+      *    literal narrower than the PIC width, #151).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    Redeemer bind targets: FaucetRedeemer = Constr 0
+      *    [senderPkh, accessTokenName].
+       01 WS-REDEEMER-BINDS.
+          05 WS-R-PKH           PIC X(28).
+          05 WS-R-NAME          USAGE DATA.
+      *    Probe results.
+       01 WS-VALUE-CHECK.
+          05 WS-ACCESS-SPENT    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ACCESS-PAID     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FAUCET-PAID     PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CONSERVATION.
+          05 WS-WITHDRAWAL      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FAUCET-IN       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FAUCET-OUT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CENSUS.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-OUTPUT-DATUM.
+          05 WS-OUT-AMOUNT      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-NAME        USAGE DATA.
+          05 WS-NAME-EQ         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-ACCESS      PIC X(28) VALUE SPACES.
+          05 WS-OUT-SYMBOL      PIC X(28) VALUE SPACES.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (probe-scanned)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (probe-scanned)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * FaucetRedeemer = Constr 0 [senderPkh, accessTokenName]
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      * OPTIONAL = Nothing | Just the relocated FaucetDatum
+      * (Constr 0, four positional fields; see banner): the two
+      * source datum fields followed by the two FaucetParams
+      * currency symbols.
+             03 FAUCET-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 WITHDRAWAL-AMOUNT USAGE INTEGER.
+                04 FAUCET-TOKEN-NAME
+                   USAGE DATA. *> unbounded TokenName bytes
+                04 ACCESS-TOKEN-SYMBOL
+                   PIC X(28) USAGE BYTE-STRING.
+                04 FAUCET-TOKEN-SYMBOL
+                   PIC X(28) USAGE BYTE-STRING.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-FAUCET.
+      *
+      *    A spending datum is required (source untyped wrapper
+      *    getDatum: traceError "No datum found", 182-186).
+           IF FAUCET-DATUM IS OMITTED
+               REJECT BECAUSE "NO SPENDING DATUM FOUND"
+           END-IF.
+      *
+      *    The redeemer decodes as FaucetRedeemer = Constr 0
+      *    [senderPkh, accessTokenName] (source unsafeFromBuiltinData
+      *    aborts other shapes, 188-190).
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (WS-R-PKH, WS-R-NAME)
+      *
+      *    1. inputHasAccessToken (122-126): the access token moves
+      *       in this transaction (pairwise fold — banner).
+                 CALL "value-spent-of-asset"
+                    USING ACCESS-TOKEN-SYMBOL OF FAUCET-DATUM
+                       WS-R-NAME
+                       RETURNING WS-ACCESS-SPENT
+                 IF WS-ACCESS-SPENT IS LESS THAN 1
+                    REJECT BECAUSE
+                       "INPUT MUST INCLUDE THE ACCESS TOKEN"
+                 END-IF
+      *
+      *    2. outputHasAccessToken (128-132): the sender is paid at
+      *       least one access token (valuePaidTo, total).
+                 CALL "value-paid-to-pubkey"
+                    USING WS-R-PKH
+                       ACCESS-TOKEN-SYMBOL OF FAUCET-DATUM
+                       WS-R-NAME
+                       RETURNING WS-ACCESS-PAID
+                 IF WS-ACCESS-PAID IS LESS THAN 1
+                    REJECT BECAUSE
+                       "MUST SEND THE ACCESS TOKEN BACK TO SENDER"
+                 END-IF
+      *
+      *    3. outputHasFaucetToken (134-135): the sender is paid at
+      *       least the withdrawal amount of the faucet token.
+                 CALL "value-paid-to-pubkey"
+                    USING WS-R-PKH
+                       FAUCET-TOKEN-SYMBOL OF FAUCET-DATUM
+                       FAUCET-TOKEN-NAME OF FAUCET-DATUM
+                       RETURNING WS-FAUCET-PAID
+                 IF WS-FAUCET-PAID IS LESS THAN
+                        WITHDRAWAL-AMOUNT OF FAUCET-DATUM
+                    REJECT BECAUSE
+                       "SENDER MUST RECEIVE THE FAUCET TOKENS"
+                 END-IF
+      *
+      *    4a. Exactly one continuing output (143-146: "expected
+      *        exactly one faucet output"). WS-OWN-HASH is the
+      *        CBL-30(3) disclosed placeholder (banner).
+                 CALL "count-tx-outputs-at-script"
+                    USING WS-OWN-HASH
+                       RETURNING WS-OUT-COUNT
+                 IF WS-OUT-COUNT IS NOT EQUAL TO 1
+                    REJECT BECAUSE
+                       "EXPECTED EXACTLY ONE FAUCET OUTPUT"
+                 END-IF
+      *
+      *    4b. Remaining faucet tokens stay at the contract
+      *        (148-157): spent faucet total minus the withdrawal
+      *        equals the continuing output's faucet total.
+                 CALL "sum-input-value-at-script"
+                    USING WS-OWN-HASH
+                       FAUCET-TOKEN-SYMBOL OF FAUCET-DATUM
+                       FAUCET-TOKEN-NAME OF FAUCET-DATUM
+                       RETURNING WS-FAUCET-IN
+                 CALL "sum-output-value-at-script"
+                    USING WS-OWN-HASH
+                       FAUCET-TOKEN-SYMBOL OF FAUCET-DATUM
+                       FAUCET-TOKEN-NAME OF FAUCET-DATUM
+                       RETURNING WS-FAUCET-OUT
+                 MOVE WITHDRAWAL-AMOUNT OF FAUCET-DATUM
+                    TO WS-WITHDRAWAL
+                 COMPUTE WS-EXPECTED = WS-FAUCET-IN -
+                        WS-WITHDRAWAL
+                 IF WS-EXPECTED IS NOT EQUAL TO WS-FAUCET-OUT
+                    REJECT BECAUSE
+                       "REMAINING TOKENS MUST STAY AT THE CONTRACT"
+                 END-IF
+      *
+      *    5. checkDatum (159-169): the continuing output's inline
+      *       datum restates the spending datum field-wise (the
+      *       source FaucetDatum Eq, 99-101, is field-wise; the
+      *       relocated parameters are restated because they are
+      *       script-immutable in the source).
+                 CALL "read-output-datum-field-int"
+                    USING WS-OWN-HASH 0
+                       RETURNING WS-OUT-AMOUNT
+                 IF WS-OUT-AMOUNT IS NOT EQUAL TO
+                        WITHDRAWAL-AMOUNT OF FAUCET-DATUM
+                    REJECT BECAUSE
+                       "OUTPUT DATUM WITHDRAWAL AMOUNT DOES NOT MATCH"
+                 END-IF
+                 CALL "read-output-datum-field-data"
+                    USING WS-OWN-HASH 1
+                       RETURNING WS-OUT-NAME
+                 CALL "data-equals"
+                    USING WS-OUT-NAME
+                       FAUCET-TOKEN-NAME OF FAUCET-DATUM
+                       RETURNING WS-NAME-EQ
+                 IF WS-NAME-EQ IS NOT EQUAL TO 1
+                    REJECT BECAUSE
+                       "OUTPUT DATUM TOKEN NAME DOES NOT MATCH"
+                 END-IF
+                 CALL "read-output-datum-field-bytes"
+                    USING WS-OWN-HASH 2
+                       RETURNING WS-OUT-ACCESS
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-OUT-ACCESS,
+                        ACCESS-TOKEN-SYMBOL OF FAUCET-DATUM)
+                    REJECT BECAUSE
+                       "OUTPUT DATUM ACCESS SYMBOL DOES NOT MATCH"
+                 END-IF
+                 CALL "read-output-datum-field-bytes"
+                    USING WS-OWN-HASH 3
+                       RETURNING WS-OUT-SYMBOL
+                 IF NOT FUNCTION EQUALS-BYTES(
+                        WS-OUT-SYMBOL,
+                        FAUCET-TOKEN-SYMBOL OF FAUCET-DATUM)
+                    REJECT BECAUSE
+                       "OUTPUT DATUM FAUCET SYMBOL DOES NOT MATCH"
+                 END-IF
+              WHEN OTHER
+                 REJECT BECAUSE "REDEEMER SHAPE NOT RECOGNISED"
+           END-EVALUATE.
+      *
+           ACCEPT.
+       END CONTRACT CU-124-PLINTH-FAUCET-VALIDATOR.

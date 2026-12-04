@@ -1,0 +1,55 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. IUSD-POLICY.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-23".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Phase 2 v3 — iUSD synthetic-stablecoin minting policy.
+      *
+      * Authorises mint/burn of iUSD only when the vault validator
+      * (cdp_vault.cabol) is being invoked in the same transaction.
+      * The vault validator's HANDLE-MINT / HANDLE-BURN paths do the
+      * debt bookkeeping (and now should additionally check that the
+      * actual tx mint amount matches the redeemer claim — that
+      * extension is queued as a vault-side follow-up).
+      *
+      * Cross-script coordination uses the Phase 3 v1 primitive
+      * `ASSERT TX-INPUT AT SCRIPT-HASH ...`. If no vault UTxO is
+      * being consumed, the policy rejects — preventing rogue mints
+      * of iUSD without a corresponding debt record.
+      *
+      * Limitation in this iteration: the policy does NOT verify
+      * that the mint amount equals the vault's debt delta. That
+      * requires walking the vault's input AND output datums and
+      * comparing. Queued for v4 (#129 if/when created). For demo,
+      * the vault validator is trusted to enforce its own debt
+      * accounting and the policy only gates the existence of a
+      * vault transition.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT VAULT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "deaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddeaddead".
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 IUSD-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 IUSD-REDEEMER.
+           10 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 IUSD-DATUM.
+           15 FILLER PIC X(1).
+       PROCEDURE DIVISION.
+       VALIDATE-MINT.
+           ASSERT TX-INPUT AT SCRIPT-HASH VAULT-SCRIPT.
+           ACCEPT.
+
+       END CONTRACT IUSD-POLICY.

@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-001-cardano-foundation-template-anonymous-da.json
+unit: CU-001-cardano-foundation-template-anonymous-da  corpus-row: CC-0001
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak", "note": "standing refusal at check/compile; commit-reveal mint checks the minted marker token name (blake2b_256(pkh||nonce) token in tx mint); the locked TxInfo views expose mint.asset/count but not the raw mint field the policy reads (karda :90)"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2827 line 90, column 20-line 90, column 25: unknown TxInfo view `tx`mint`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.index, Tx
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

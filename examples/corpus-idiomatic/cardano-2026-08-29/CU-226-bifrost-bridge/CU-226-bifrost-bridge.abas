@@ -1,0 +1,195 @@
+' RECORDED GAP (lane 99 r24): withdraw needs bridge-state reference reads, MPF proofs and BIP-322 auth (peg-in.ak:214-495); mint needs oracle proofs (:99-212); the surface refuses the projection below.
+' unit-id: CU-226-bifrost-bridge
+' corpus-row: CC-0226
+' source-repo: FluidTokens/ft-bifrost-bridge
+' source-commit: 3a6f29eb7c3458a73b67df632d263d2be902760e
+' source-path: onchain/validators/bitcoin/peg-in.ak
+' source-sha256: 68a46ce29155f1074b12a138c65ece05b50e79533fa0c57264c82c273ee974c6
+' license: unknown
+' purpose: minting/rewarding/spending (multi-purpose; built as spending)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0226-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+
+' Bifrost bridge peg-in validator (FluidTokens/ft-bifrost-bridge,
+' onchain/validators/bitcoin/peg-in.ak): the Cardano side of the
+' Bitcoin peg-in. One Aiken validator block, peg_in_validator
+' (peg-in.ak:95-98), parameterized by oracle_policy_id and
+' config_nft_policy_id, with three endpoints -- mint (:99, minting
+' purpose), withdraw (:214, the withdrawal/rewarding purpose) and
+' spend (:499, spending purpose) -- plus an else fallback that
+' fails (:521-523). Lifecycle: a permissionless mint creates a
+' PegInRequest (PIR) NFT bound to a block-confirmed Bitcoin
+' deposit; the withdraw endpoint either completes the request into
+' the bridged token (fBTC) once the bridge-state singleton attests
+' the deposit was swept, or closes a dead request (never swept
+' after the grace period, or an already-completed duplicate); the
+' spend endpoint forces every spend of a PIR UTxO through that
+' same withdraw handler.
+'
+' Shared helpers and trust model. read_bridge_state (:50-77) reads
+' the bridge-state singleton from a reference input chosen by
+' redeemer index, requires exactly 1 token under the singleton
+' policy with asset name "BSS" (:40-45, :56-61), and decodes its inline
+' datum as the exact 4-field BridgeState (typed decode :75; the
+' frozen arity is the documented [LIB-1]/[LIB-3] trade). The
+' singleton's spi_root is the trust anchor for both sweep
+' membership ([CPI-9]) and never-swept exclusion ([CLR-6]). Config
+' is read positionally from a reference input authenticated by the
+' Config NFT (config_nft_policy_id, constants.config_nft_asset_name)
+' (:219-223) and yields the bridged-token and completed-peg-ins
+' policy ids at runtime ([PAR-1], :224-231); the asset names are
+' protocol constants, not Config fields ([CFG-1], :226-231). Module
+' constants: mint_tag "BFR-mint-v1" (:29-32) and
+' peg_in_close_timeout_ms = 2_592_000_000, 30 days in ms (:34-36).
+'
+' Mint endpoint (peg-in.ak:99-212). The transaction's positive mint
+' under this policy selects the leg (:105-115): none is a burn-only
+' transaction, permitted unconditionally (:115) because a burned
+' PIR can only be spent via the spend handler, which forces the
+' withdraw handler whose CompletePegIn ([CPI-8]) and Close
+' ([CLR-10]) branches gate the burn; exactly one is the mint leg
+' below; any other shape fails (:210). The mint leg requires: the
+' redeemer's input_ref to be spent in this transaction (:101-103);
+' an oracle reference input holding exactly 1 token under
+' oracle_policy_id (:118-123) whose inline datum decodes as
+' ChainState and yields confirmed_blocks_root (:124-125); exactly
+' one output at this script's address (:127-130) carrying quantity
+' 1 of the minted token (:142-146) with an inline datum equal to
+' the redeemer's expected_datum (:148-150); the minted asset name
+' to equal the hash of input_ref (:100, :139); the request amount
+' to be positive (:134-136); the block header to hash
+' (utils.bitcoin_hash) into confirmed_blocks_root via an MPF
+' inclusion proof (:152-159); the deposit tx to hash and verify
+' against the header's merkle root (:160-169); the datum to bind to
+' that deposit -- outpoint, amount and the OP_RETURN-committed
+' depositor key -- via bitcoin.deposit_binding_ok (:179-186); and
+' the datum's created to equal the transaction's finite validity
+' upper bound ([CLR-7], :194-197).
+'
+' Withdraw endpoint, Close action (peg-in.ak:237-337). The spent
+' input's inline datum decodes as PegInDatum (:239-240), and only
+' its owner_auth may close, via authorize_action over the
+' transaction's inputs, reference inputs, withdrawals, extra
+' signatories and mint ([CLR-9], :243-252). Two mutually exclusive
+' proofs: NeverSwept (:258-283) requires the validity range to lie
+' entirely after created + peg_in_close_timeout_ms ([CLR-5],
+' :262-265) and an MPF exclusion (mpf.miss) of peg_in_utxo_id from
+' the singleton's spi_root ([CLR-6], :277-281); Duplicate
+' (:284-310) requires an NFT-authenticated CPI-trie reference
+' input (:298-303) whose membership proof maps peg_in_utxo_id to
+' the sweeping TM's input-0 outpoint -- no timeout ([CLR-8]). In
+' both branches the spent PIR NFT must be present (:313-317) and
+' burnt (mint == -1, [CLR-10], :320-324), and the bridged token
+' must be neither minted nor burnt ([CLR-11], :328-329).
+'
+' Withdraw endpoint, CompletePegIn action (:338-495). The spent
+' input must carry exactly one PIR NFT under this script's own
+' policy ([CPI-8], :361-363) and mint must burn it (:366-367). The
+' singleton is read (:373-378) and the deposit must be swept: MPF
+' membership of (peg_in_utxo_id -> sweeping_tm_input_0) in spi_root
+' ([CPI-9], :384-389). Depositor authorization is BIP-322 taproot
+' key-path verification over "BFR-mint-v1:" ++ hex(sha2_256(
+' mint_tag ++ peg_in_utxo_id ++ serialise_data(recipient)))
+' ([CPI-3], :400-414). The fBTC output at fbtc_output_index must
+' pay recipient exactly peg_in_amount (:417-423), and the total
+' minted fBTC must equal peg_in_amount ([CPI-6], :478-482). The
+' CPI-trie UTxO (input and output, each NFT-authenticated,
+' :432-451) must gain exactly the insert of (peg_in_utxo_id ->
+' sweeping_tm_input_0) (:458-463), keep its non-ada value
+' (:465-467) and address (:469), and prove the key absent before
+' the insert (:471-475).
+'
+' Spend endpoint (peg-in.ak:499-519): a withdraw-zero-trick-shaped
+' guard. It locates the spent input by its own output reference and
+' requires the transaction to carry a withdrawal of this same
+' script hash -- a PIR can only leave this address through the
+' withdraw handler above. The else fallback (:521-523) fails every
+' other purpose. The source file also carries the validator's Aiken
+' test suite (:526-1333); tests are outside a corpus artifact's
+' subject.
+'
+' Nothing above is expressible on this locked surface. Only the
+' SPENDING CONTEXT boundary is sanctioned (LD-A3/ABA-20), so the
+' minting and withdrawal purposes themselves are the first gap;
+' the shell below records the owed policy (this unit ships no
+' artifact; see the RECORDED GAP note at the end of the header).
+' There is no reference-input, input, output, mint or withdrawals
+' projection; no list indexing or iteration (ABA-13); no value
+' predicates (ABA-20); no crypto -- sha2_256, BIP-322 keypath
+' verification, or the bitcoin double-SHA and merkle helpers; no
+' merkle-patricia-forestry has/miss/insert; named non-recursive FUNCTIONs spell (probe ABA-20-function-ok.abas) but recursion refuses
+' (probe ABA-20-recursion.abas), and the data-derived proof walk cannot be carried; and no
+' constant-literal spelling for mint_tag, the 30-day timeout, or
+' the validator parameters (FAM-2 open decision; ABA-24(3)
+' relocation does not apply -- the parameters would change policy
+' and the shell decodes no datum). The spent datum's schema
+' (PegInDatum) lives in bifrost/types/peg_in.ak, not in this
+' source file, so no USES module resolves and no DIM is written
+' (ABA-03; the CU-083/CU-095/CU-225 no-schema precedent). Even the
+' Close timeout leg reads created from that undecodable datum, and
+' the full validity interval is named but unspelled, so no
+' expressible prefix remains.
+'
+' Record (ABA-22 rung b): every leg below is a REJECT record -- accepting
+' here would authorize unverified bridge state transitions (a PIR
+' mint, an fBTC mint, or a PIR burn) whose entire witness is
+' off-surface.
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and
+' compile (default and -O1) refuse with [ABAS-E2279] at line 168
+' ("initialized DIM has no checked lowering for this shape"): the
+' Ctx.Mint projection (DIM BridgedMint AS Integer = Ctx.Mint) has
+' no checked lowering. Per the line-1 guard, the mint endpoint
+' still needs the oracle proofs and the withdraw endpoint still
+' needs bridge-state reference reads, MPF proofs, and BIP-322
+' auth; the source guard stands. The source accepts a mint whose
+' deposit is block-confirmed and bound, a never-swept/duplicate
+' close, a BIP-322-authorized completion, and same-script
+' withdrawal spends; no acceptance is claimed here.
+
+CONTRACT FamilyBifrostPegIn
+TARGET PlutusV3
+
+' Wire tag (r4 B3): the source's withdraw redeemer is
+' PegInWithdrawRedeemer, outer Constr 0 [config_ref_input_index,
+' action_type] (types/peg-in.ak:113-117; endpoint peg-in.ak:214);
+' Close and CompletePegIn are NESTED ActionType tags
+' (types/peg-in.ak:74, :85), not outer redeemer tags, and this
+' surface cannot dispatch on nested tags -- so no nested label is
+' declared. The mint redeemer (PegInMintRedeemer, outer Constr 0,
+' types/peg-in.ak:35-40) belongs to the minting purpose, which this
+' spending shell never sees; no Mint label is declared either
+' (no invented tags, ABA-12). Every arm rejects.
+TYPE Withdraw AS CONSTR 0 ()
+
+VALIDATOR PegIn
+    SPENDING CONTEXT Ctx
+    DIM BridgedMint AS Integer = Ctx.Mint
+
+    SELECT CASE REDEEMER
+        CASE Withdraw
+            ' The withdraw endpoint (peg-in.ak:214-495), outer tag 0:
+            ' Close (peg-in.ak:237-337) needs owner authorization
+            ' plus a NeverSwept spi exclusion after the 30-day
+            ' timeout or a Duplicate CPI membership proof, with the
+            ' PIR NFT burnt and no bridged-token movement;
+            ' CompletePegIn (peg-in.ak:338-495) needs sweep
+            ' membership in the singleton's spi_root, the
+            ' depositor's BIP-322 signature over the binding
+            ' digest, the exact fBTC mint to the recipient, and the
+            ' CPI-trie insert. Which nested action arrives is
+            ' unknowable here (nested tags unspellable), and every
+            ' leg is in any case unspellable (see the provenance
+            ' notes) -- so the whole outer arm rejects (ABA-22
+            ' rung b, r4 B3).
+            REJECT "peg-in withdrawal cannot be verified"
+        CASE ELSE
+            ' The source's spend endpoint takes an opaque redeemer
+            ' and never selects on it; its same-script-withdrawal
+            ' guard (:499-519) is unconditional, and the validator's
+            ' else fallback (:521-523) fails every other purpose.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

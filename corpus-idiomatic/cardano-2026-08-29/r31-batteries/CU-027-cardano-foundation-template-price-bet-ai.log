@@ -1,0 +1,10 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-00/CU-027-cardano-foundation-template-price-bet-ai.json
+unit: CU-027-cardano-foundation-template-price-bet-ai  corpus-row: CC-0027
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "pricebet/onchain/aiken/validators/bet.ak", "note": "spend Join/Win/Timeout (bet.ak via lib/price_bet.ak validate_bet); Timeout needs validity start past the deadline plus owner signature plus the pot payout to the owner (price_bet.ak:144-158); datum in source declaration order (cabol :30-38); converted form refuses instead of shipping the guard-free Timeout settlement path"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 119, column 5-line 119, column 27: unknown function `BetTimeoutPaysOwnerPot`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

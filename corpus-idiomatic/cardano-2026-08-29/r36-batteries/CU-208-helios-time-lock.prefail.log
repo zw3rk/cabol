@@ -1,0 +1,31 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-208-helios-time-lock.prefail.log
+unit: CU-208-helios-time-lock  corpus-row: CC-0208
+oracle: {"repo": "wowica/helios-time-lock", "commit": "877a24b54b6dc087bcc8487e592090e59d8f8973", "path": "validator.hl", "blob_sha": "02b978b5840713748225e9b2e7d5442a4a2b9636", "sha256": "6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893", "note": "PRE-GAP form battery: Constr-datum beneficiary-arm form; rows are non-original-shaped (Constr datum) inputs the source rejects at validator.hl:20 and the pre-gap form wrong-admitted"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_int_234_25278
+compile o1 exit=0
+  diag: CPS optimizations: 7 substitutions
+row CONSTR/after-closed-ben  expect=reject
+  why: source rejects: datum.lockUntil reads headList(unListData(datum)) at validator.hl:20, so a Constr datum errors; pre-gap Constr form admits (validator.hl:20 datum.lockUntil -> unListData(Constr) error)
+  default=accept o1=accept MISMATCH
+  encode: validator.hl:3-7 struct Datum{lockUntil, owner, beneficiary}; Helios 0.10.6 multi-field structs encode as Data LIST [I lockUntil, B owner, B beneficiary] (StructStatement constr-index -1, use []Data); this row uses the Constr 0 (I,B,B) datum the source rejects
+row CONSTR/after-closed-ben+other  expect=reject
+  why: source rejects: datum.lockUntil reads headList(unListData(datum)) at validator.hl:20, so a Constr datum errors; pre-gap Constr form admits (validator.hl:20 datum.lockUntil -> unListData(Constr) error)
+  default=accept o1=accept MISMATCH
+  encode: validator.hl:3-7 struct Datum{lockUntil, owner, beneficiary}; Helios 0.10.6 multi-field structs encode as Data LIST [I lockUntil, B owner, B beneficiary] (StructStatement constr-index -1, use []Data); this row uses the Constr 0 (I,B,B) datum the source rejects
+row CONSTR/eq+1-closed-ben  expect=reject
+  why: source rejects: datum.lockUntil reads headList(unListData(datum)) at validator.hl:20, so a Constr datum errors; pre-gap Constr form admits (validator.hl:20 datum.lockUntil -> unListData(Constr) error)
+  default=accept o1=accept MISMATCH
+  encode: validator.hl:3-7 struct Datum{lockUntil, owner, beneficiary}; Helios 0.10.6 multi-field structs encode as Data LIST [I lockUntil, B owner, B beneficiary] (StructStatement constr-index -1, use []Data); this row uses the Constr 0 (I,B,B) datum the source rejects
+row CONSTR/eq-open-ben  expect=reject
+  why: source rejects: datum.lockUntil reads headList(unListData(datum)) at validator.hl:20, so a Constr datum errors; pre-gap Constr form admits (validator.hl:20 datum.lockUntil -> unListData(Constr) error)
+  default=accept o1=accept MISMATCH
+  encode: validator.hl:3-7 struct Datum{lockUntil, owner, beneficiary}; Helios 0.10.6 multi-field structs encode as Data LIST [I lockUntil, B owner, B beneficiary] (StructStatement constr-index -1, use []Data); this row uses the Constr 0 (I,B,B) datum the source rejects
+rows_tested=4 accepts_matched=0 rejects_matched=0
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row CONSTR/after-closed-ben mismatch (default=accept o1=accept)
+  - row CONSTR/after-closed-ben+other mismatch (default=accept o1=accept)
+  - row CONSTR/eq+1-closed-ben mismatch (default=accept o1=accept)
+  - row CONSTR/eq-open-ben mismatch (default=accept o1=accept)

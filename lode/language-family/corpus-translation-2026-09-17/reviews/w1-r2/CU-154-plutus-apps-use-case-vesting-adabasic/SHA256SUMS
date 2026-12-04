@@ -1,0 +1,27 @@
+# SHA256SUMS — w1-r2 dossier CU-154-plutus-apps-use-case-vesting-adabasic
+# Reviewer: GLM-5.3-Flash (interim, 2026-09-23 directive). All hashes computed by me this session.
+# Supersedes the prior draft pair in this directory (misattributed to qwen3.8-max); the superseded
+# files' hashes are recorded first for the controller's audit.
+
+d61f9b43d95e23e1400c493be079f5da308a79d26b23809f15eaaaf69d336e3f  SUPERSEDED prior REVIEW.md (contents of this dossier before this re-review)
+2c417fc5b7123fd9ff5d5de2644dbe99d8a5297a077a98b0559ddd0a12c695d8  SUPERSEDED prior SHA256SUMS (contents of this dossier before this re-review)
+
+c4653081fb3a2eae27c8b043f44131d0c060abfca9927cf4529dedfca26ed261  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.abas
+ea4ba57ea7e0b06771bfc8acde6c28fb51cf7c0b5c646d31f4b5acd375fe391b  round-1 pinned bytes (git show 6697c680e:<artifact> | shasum -a 256, my run)
+ca422ac0c29e1860bcd589da0602dfbff8d23b8ec2b9d3113c95374f1bcf3b0d  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/SOURCE.md
+0fc923dd8ee926bdc6d68e479eaac0f4e2eb39a83329a59b9f239ca5fc1549a9  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/LIMITATIONS.md
+8f3282a32c216ab8b089658583d8365bb2cf46c4f0ac2c146856b46c4426672b  examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/VERIFICATION.md
+
+fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/plutus-use-cases/src/Plutus/Contracts/Vesting.hs
+69ce94606a661fa3290eeaca21f3f9ad7d73dc985ffa346a1104704548f72d93  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus-apps/dbafa0ffdc1b/LICENSE
+9e3da7bcb27794ea9ae0da12b3922b0ef0c31b3614298f4c812a20b4aab69b35  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs
+06168acf83fd8f00580a988376decde17216a767c118f34f0b75c78d076bba1a  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/IntersectMBO/plutus/c3077e3665ff/plutus-ledger-api/src/PlutusLedgerApi/V1/Value.hs
+
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+
+5442d56aba6386368902585ca50f1cf2e2cf1eca53aaa9b1197bbe34264b6488  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-154-plutus-apps-use-case-vesting-adabasic/REVIEW.md
+abf616cf0fb165c4625dd6cd2b9df1930f2f066533fdcdee4774b1621fca8ddf  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-154-plutus-apps-use-case-vesting-adabasic/SHA256SUMS
+e6d300e065ef4bf885858772773c4eb31a494975a1a6ea147dfe510a80d19323  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r2/CU-117-vesting-permissioned-oracle-adabasic/REVIEW.md

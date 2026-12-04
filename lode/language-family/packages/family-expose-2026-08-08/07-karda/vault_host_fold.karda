@@ -1,0 +1,6 @@
+# W6-051 teaching host-fold vault (stage S1).
+# Payout table threshold stands in for valuePaidTo(ben) >= min.
+# Not residual SC vault — package CONSTRAINT residual only.
+TABLE beneficiary_payouts
+ROW ben 60
+CONSTRAINT vault_min IS SUM >= 50

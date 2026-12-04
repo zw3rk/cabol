@@ -1,0 +1,32 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "task": "H-gate-signals",
+  "taskBaseCommit": "03f2fbf1f2b1fd10703af6dfc8406d02798b6300",
+  "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-gate-signals-20261003",
+  "branch": "midnight/product-gate-signals-20261003",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "high"
+  },
+  "acl": [
+    "scripts/test/midnight_product_sdk.py",
+    "scripts/test/midnight_product_compatibility.py",
+    "test/midnight_product/acceptance/test_sdk_gate.py",
+    "test/midnight_product/acceptance/test_compatibility_gate.py",
+    "lode/midnight-product-work-orders/H-gate-signals-result.json"
+  ],
+  "finding": "ACCEPTANCE-V2-SDK-01",
+  "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ACCEPTANCE-V2-SDK-1.json",
+  "objective": "Ensure external SIGTERM/SIGINT unwinds owned-child cleanup for mandatory SDK and reused compatibility gates; a same-deadline outer timeout must leave no owned child group.",
+  "constraints": [
+    "Read applicable context/rules. No nested agents/provider fallback; no existing assertion/deadline/result semantics changes, no Make/runtime/CLI/fixtures/docs other than result under ACL edits.",
+    "Fresh raw REVISE has35/35 existing mock pass plus equal10-second outer/internal timeout reproducer: exit124 at10.096s, owned child survives without signal handler. Raw preserved before this WO dispatch.",
+    "Add meaningful new paired external-signal controls before/with fix; reproduce negative child survival before source fix, positive no owned child survives after normal completion and external termination. Apply shared signal-safe guard in both actual helper entry paths, including compatibility path reusing SDK command.",
+    "Keep implementation small and direct. Preserve existing internal deadline/output cap/no-secret policy. Repeated signal must not bypass bounded cleanup. Only signal known owned process groups; restore prior handlers if used as a library.",
+    "Minimal child environment; never actual credentials/seeds, environment dump or private logs. Mark mocks. Bound test runs180 and keep all existing protected deadlines/assertions unchanged.",
+    "No real SDK imports, Nix/Dune/heavy builds, actual test_midnight, keygen, wallet, proving services, chain/network, containers/downloads, commits outside ACL, push.",
+    "Commit source/tests then handoff separately, exactcommands/timings/results/hashes/failures/limits, no acceptance beyond source/mock. Independent fresh review required."
+  ]
+}

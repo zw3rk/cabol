@@ -1,0 +1,18 @@
+# PASC-1 (W15): when Tag(bind) surface — Constr-style tag match with a real
+# residual field projection. The scrutinee [claim] is the program's Data
+# parameter (a Constr blob); the surface [when Claim(amount)] arm binds
+# field 0 of the Claim payload to [amount], and [require-le amount 100]
+# residual-lowers to an on-chain [PLte] via BE-009 [UnConstrData]→
+# [PFstPair] tag dispatch + [PSndPair]→[PHeadList]→[PUnIData] field read.
+program C01PayloadWhen
+params claim
+purpose spending
+type VestingAction variant Claim Refund
+case claim
+when Claim(amount)
+  require-le amount 100
+  require-ne amount 0
+  accept
+when Refund
+  reject refund
+end-case

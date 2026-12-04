@@ -1,0 +1,16 @@
+{
+ "unit": "CU-203-nft-multisig",
+ "corpus_row": "CC-0203",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.karda",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff669b1dc28f322e6d67150d",
+  "path": "nft-multisig/pages/index.tsx",
+  "note": "standing refusal: raw hex literal for the token name where the mint view requires the `script;\"6e6674\"` spelling (KRD surface spelling gap); no overlay change"
+ },
+ "expect_compiles": false,
+ "refusal_re": "KARD-E2801.*token name string",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "karda check/compile refuse with the located diagnostic and ship no artifact"
+}

@@ -1,0 +1,36 @@
+{
+  "format": "cabol-midnight-contract-info",
+  "version": 1,
+  "contractName": "PURE-HASH-COMMITMENT",
+  "compiler": {
+    "name": "CABOL",
+    "version": "cabol-0.1.0",
+    "midnightBackendMode": "official-direct-zkir",
+    "irMinorVersion": 0
+  },
+  "entrypoint": "contract/index.js",
+  "entrypointDigestSha256": "1714cd458b05a1a2eab50facfd90ba9d1c63c06a8b1d81953dff939af09afd8f",
+  "execIrDigestSha256": "26a83eac0bc989e7bc57c97697a6e8a08189e7e5c677a5ca7a42cc4bf7568038",
+  "executor": {
+    "name": "cabol-compact-executor",
+    "version": "0.1.0",
+    "digestSha256": "7faf22d535c619d66ccd113990947ab03a1662efc50a378b81283531a7748769"
+  },
+  "circuits": [
+    {
+      "compactName": "commit",
+      "pure": true,
+      "proof": false,
+      "zkir": { "available": false, "path": null, "digestSha256": null },
+      "proverKey": { "available": false, "path": null, "digestSha256": null },
+      "verifierKey": {
+        "available": false,
+        "path": null,
+        "digestSha256": null
+      },
+      "trustedForCurrentCompile": false
+    }
+  ],
+  "proofBundleAvailable": false,
+  "witnesses": "not-included-dapp-provided"
+}

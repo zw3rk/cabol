@@ -1,0 +1,236 @@
+% unit-id: CU-142-plutus-apps-use-case-game-state-machine
+% corpus-row: CC-0142
+% source-repo: IntersectMBO/plutus-apps
+% source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+% source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
+% source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
+% license: Apache-2.0
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0142-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% plutus-apps use-case guessing game (source GameStateMachine.hs): a
+% secret-word game run as a state machine. GameParam (source lines 72-77,
+% makeLift 80) carries the payee address (gameParamPayeePkh, 73 - payment
+% address of the wallet locking funds) and the game start time
+% (gameParamStartTime, 75); the source's own comment (189-190) records that
+% GameParam "is not used in the validation" - it only parameterizes the
+% script address. The state datum (GameState, 156-165; unstableMakeIsData,
+% 268) is Initialised mph tn secret (declaration order: Constr 0), Locked
+% mph tn secret (Constr 1) or Finished (Constr 2), where mph is the
+% forwarding minting-policy hash of this very validator and tn the token
+% name fixed to "guess" by the lock endpoint (250-251). The redeemer
+% (GameInput, 180-186; unstableMakeIsData, 270) is MintToken = Constr 0 or
+% Guess recipient clearGuess nextSecret takenOut = Constr 1. The whole
+% on-chain policy is the transition function (192-219) compiled through
+% SM.mkValidator (229-231) into a V2 spending validator over the state
+% UTXO (mkStateMachine Nothing, 225 - no thread token; the guess token
+% itself plays the access-control role). HashedString/ClearString (82-94)
+% are bytestring newtypes; checkGuess (176-177) accepts when the datum's
+% hash equals sha2_256 of the guess.
+%
+% purpose is minting+spending and is not swapped: the file defines the
+% spending validator mkValidator/typedValidator (229-238) AND the minting
+% policy mintingPolicy (240-241) = Scripts.forwardingMintingPolicy over
+% the SAME typed validator, whose doc reads "The minting policy that
+% forwards all checks to the instance's validator" (pinned repo
+% plutus-script-utils/src/Plutus/Script/Utils/Typed.hs:128-132, verified
+% this session) - one transition, two purposes. The exported entry carries
+% the spending half, because spending_script/2 is the only attested
+% purpose head and it is where the transition genuinely runs; the spending
+% head is therefore not a swap of the minting half. The minting half (a
+% would-be minting_script/1 forwarding to the same transition) has no
+% attested purpose constructor in the locked head schema - the
+% CU-201/CU-084/CU-095/CU-108/CU-137 recorded disposition - and is never
+% approximated by a spending head or an every-purpose ignore; the
+% forwarding wrapper itself adds no policy beyond the shared transition.
+%
+% MintToken leg (198-205), CLG-17(b) fail-closed via the CU-138 carrier
+% framing: the expressible subset is the Initialised-state head plus the
+% tag-0 dispatch. The leg's one constraint, mustMintCurrency mph tn 1
+% (199 - the one-shot guess-token mint), reads the tx mint field, which
+% exposes no locked relation (the CU-108/CU-084/CU-137 recorded reading),
+% and the unchanged-value continuation (200-205) has no value relation.
+% Head+tag-only acceptance would authorize spending the Initialised state
+% UTXO - the locker's funds - with neither the mint nor any output
+% constraint: a drain (the CU-135 Bid-leg / CU-149 PlaceBid reasoning).
+% guess_token_minted/1 carries the mint check: declared, no defining
+% clauses.
+%
+% Guess leg (206-218), CLG-17(b) fail-closed, same carrier framing: the
+% expressible subset is the Locked-state head plus the tag-1 dispatch; the
+% guarded body is five gapped checks. (1) checkGuess (207, 176-177): the
+% preimage theGuess is redeemer payload and no redeemer-pattern clause
+% head exists (CLG-15) - the pre-lock sha256_eq/2 hashes exactly sha2_256
+% but its preimage argument is unreachable here (the CU-024 record), and
+% it is itself pre-lock FC06 surface only. (2) mustPayToAddress
+% guessTokenRecipient (token mph tn) (208): the singleton guess-token
+% payment is an exact output-shape check with no attested relation (the
+% CU-123/CU-135 declined-partial precedent). (3) mustMintCurrency mph tn 0
+% (209): the guess-token burn - the same mint-field gap. (4) newValue =
+% oldValue - takenOut (210, 216): value subtraction with no value
+% arithmetic. (5) the continuation choice Finished when the ADA component
+% of newValue is zero, else Locked with the next secret (213-215):
+% lovelace-only value inspection, gapped (the CU-026 record). Head+tag-only
+% acceptance would authorize "guessing" without a preimage and draining
+% the contract - a drain. guess_preimage_proven/1 carries check (1) and
+% guess_settlement_honoured/1 carries checks (2)-(5): all declared, no
+% defining clauses.
+%
+% Net acceptance relation against the source (CLG-17): stronger than the
+% source - every admissible context is rejected here, including every
+% context the source accepts (the initial MintToken step from an
+% Initialised state and a correct-guess extraction from a Locked state
+% alike), and nothing is accepted where the source rejects. Fail-closed is
+% the faithful posture: accepting without the preimage proof, the
+% mint/burn constraints and the value accounting would authorize
+% unverified drains of the locked funds.
+%
+% Validator parameters (CLG-19.3): the locked surface has no
+% validator-parameter syntax (the machine is parameterised over GameParam
+% via mkTypedValidatorParam, 233-238). GameParam is not consumed by the
+% transition (the source's own comment, 189-190; the transition's first
+% argument is _, 197), so gameParamPayeePkh and gameParamStartTime have no
+% call site here - none is relocated to the datum (it would add a field
+% every transition must rewrite, with no consumer) and no deployment
+% relation is declared (no leg would consume one; contrast CU-135's
+% auction_end_time/1; the CU-019/CU-137 no-call-site posture). The datum's
+% policy-id field is the forwarding hash of this very validator (the lock
+% endpoint, 250) - a self-reference with no locked construct - and the
+% token-name field is the endpoint-fixed "guess" (251); the guess-token
+% identity checks they would feed ride the gapped mint/payment legs, so
+% both fields stay named ignores (CLG-05; the schema validates them
+% completely, LD-D1).
+%
+% No signature exists anywhere in the source policy: a grep of this
+% session over GameStateMachine.hs for signed/signat matched nothing, and
+% the constraint inventory is exactly mustMintCurrency (199, 209) plus
+% mustPayToAddress (208); the guesser is authenticated by preimage
+% knowledge, not by signing. No tx_signer/2 goal exists, so the fixture's
+% traversal_bound/2 line is omitted - an unused bound is a located error
+% (LD-D2; the CU-135/CU-149 precedent). The source has no validity-range
+% constraint either (no mustValidateIn in the same inventory), so no
+% validity relation goal exists and CLG-16 pins nothing here.
+%
+% The imported datum module game_state_v1 mirrors the source's state type
+% (unstableMakeIsData, 268) in source field order: game_state_initialised
+% (PolicyId, TokenName, Secret) = Constr 0, game_state_locked(PolicyId,
+% TokenName, Secret) = Constr 1 and game_state_finished/0 = Constr 2.
+% Finished is declared for type faithfulness, never matched by a head: no
+% transition rule consumes a Finished state (the catch-all, 219) and the
+% final step keeps newValue (210, 216) whose ADA component is zero, ending
+% the machine (isFinal Finished = True, 226-227; the CU-135/CU-149
+% Finished convention). The module shape is lane-declared pending
+% resolvable schema products (A6, CLG-15); its name is deliberately
+% distinct from the sibling datum modules (different datums: this is the
+% three-state game machine).
+%
+% Off-chain scope: the selectList contract (145-146), LockArgs/GuessArgs
+% (96-122), GameError (130-142), GuessToken/token (149-153), the
+% StateMachineClient (243-244), the lock endpoint with its
+% SecretArgument/escape_sha2_256 plumbing (247-252), the guess endpoint
+% (254-263) and covIdx (265-266) are off-chain PAB/contract-monad logic
+% and coverage bookkeeping with no on-chain locked-surface counterpart
+% (the CU-148 convention, as applied at CU-135/CU-137/CU-138); the two
+% clauses below are the complete on-chain translation.
+%
+% Skeleton notes (CLG-02): redeemer tag dispatch follows the FC05/FC06
+% pre-lock idiom (CLG-08, CLG-09) over tx_redeemer_constr/1 - pending-route
+% on the locked surface. Local helper declarations use the LD-D3
+% Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested); the three carriers consume the tx
+% info (in) and have no defining clauses, so they yield no solutions (the
+% CU-123/CU-135/CU-138 carrier, CLG-17 b). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects the
+% locked fixture surface (style guide read-first item 1, HARNESS.md
+% baseline 2026-09-22); per the work order this lane ran no builds,
+% parsers, or compilers - the controller verifies.
+
+:- module(cu142_plutus_apps_use_case_game_state_machine, [game_state_machine_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(game_state_v1).
+
+:- plutus(v3).
+:- export_validator(game_state_machine_spend/1).
+
+% MintToken = Constr 0, Guess = Constr 1 (unstableMakeIsData declaration
+% order, source line 270); both legs follow the FC05/FC06 tag idiom
+% (CLG-08, CLG-09). Tag tests consume a tag: in and semidet; the selectors
+% produce the redeemer's constructor tag: out and semidet (LD-D3). The
+% three carriers stand for the gapped mint / preimage / payment / burn /
+% value checks recorded in the header; they consume the tx info (in) and
+% have no defining clauses, so they yield no solutions (the CU-138 carrier
+% framing, CLG-17 b).
+:- predicate(mint_token_tag/1).
+:- argument(mint_token_tag/1, 1, integer, in).
+:- determinism(mint_token_tag/1, semidet).
+:- predicate(guess_tag/1).
+:- argument(guess_tag/1, 1, integer, in).
+:- determinism(guess_tag/1, semidet).
+:- predicate(selected_mint_token/1).
+:- argument(selected_mint_token/1, 1, integer, out).
+:- determinism(selected_mint_token/1, semidet).
+:- predicate(selected_guess/1).
+:- argument(selected_guess/1, 1, integer, out).
+:- determinism(selected_guess/1, semidet).
+:- predicate(guess_token_minted/1).
+:- argument(guess_token_minted/1, 1, tx_info, in).
+:- determinism(guess_token_minted/1, semidet).
+:- predicate(guess_preimage_proven/1).
+:- argument(guess_preimage_proven/1, 1, tx_info, in).
+:- determinism(guess_preimage_proven/1, semidet).
+:- predicate(guess_settlement_honoured/1).
+:- argument(guess_settlement_honoured/1, 1, tx_info, in).
+:- determinism(guess_settlement_honoured/1, semidet).
+
+mint_token_tag(0).
+guess_tag(1).
+
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09).
+selected_mint_token(Action) :-
+    tx_redeemer_constr(Action),
+    mint_token_tag(Action).
+
+selected_guess(Action) :-
+    tx_redeemer_constr(Action),
+    guess_tag(Action).
+
+% MintToken (source lines 198-205), fail-closed: the one-shot guess-token
+% mint (199) rides the no-clause carrier, so this clause yields no
+% solutions and the validator rejects every MintToken context (LD-D1; net
+% relation in the header). The head exposes the complete outer V3 path
+% used by this validator; the three datum fields stay named ignores (the
+% schema validates them completely, LD-D1, CLG-05).
+game_state_machine_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(game_state_initialised(_PolicyId,
+                                                    _TokenName,
+                                                    _Secret))))
+) :-
+    selected_mint_token(Action),
+    guess_token_minted(TxInfo).
+
+% Guess (source lines 206-218), fail-closed: the preimage proof (207,
+% 176-177) and the token payment (208), token burn (209), value extraction
+% (210, 216) and Finished/Locked continuation choice (213-215) ride the
+% two no-clause carriers, so this clause yields no solutions (see header).
+% The guarded checkGuess preimage is redeemer payload - unreachable
+% without a redeemer-pattern head (CLG-15) - and the datum's hashed secret
+% stays a named ignore.
+game_state_machine_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(game_state_locked(_PolicyId,
+                                               _TokenName,
+                                               _Secret))))
+) :-
+    selected_guess(Action),
+    guess_preimage_proven(TxInfo),
+    guess_settlement_honoured(TxInfo).

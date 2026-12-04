@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-092-mesh-gift-card.log
+unit: CU-092-mesh-gift-card  corpus-row: CC-0092
+oracle: {"blob_sha": "4089af17ce2a06450cbfe40ad0fe66e7c88f51dd", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "note": "converted form refuses instead of shipping the guard-free path", "path": "packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak", "repo": "MeshJS/mesh", "sha256": "59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 132, column 5-line 132, column 28: unknown function `BurnsExactlyOneGiftCard`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 132, column 5-line 132, column 28: unknown function `BurnsExactlyOneGiftCard`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

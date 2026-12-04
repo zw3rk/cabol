@@ -1,0 +1,131 @@
+% unit-id: CU-030-cardano-foundation-template-simple-trans
+% corpus-row: CC-0030
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: simple-transfer/fullstack/scalus/SimpleTransferValidator.scala
+% source-sha256: 69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-030-cardalog
+% reviewer: queued
+%
+% Simple transfer (source SimpleTransferValidator.scala): the owner
+% deposits native cryptocurrency into a script address and the
+% recipient withdraws arbitrary fractions of the contract balance
+% (source lines 23-38). The datum is Parties(owner: PubKeyHash,
+% recipient: PubKeyHash) (source lines 12-16), carried here by the
+% imported datum module parties_v1 as parties/2 in source field order
+% (owner, recipient) in the sibling <datum>_v1 convention (config_v1,
+% escrow_datum_v1); both fields are typed as payment key hashes because
+% they are only ever compared against signatories, as CU-112/CU-017/
+% CU-022 type their key-hash bytes. Datum schema modules are not yet
+% resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15).
+%
+% The spend override (source lines 42-47) fails unless the purpose is
+% spending; that gate is the spending_script head, and any other
+% purpose is ordinary clause failure (CLG-03). datum.getOrFail (source
+% line 48, "Datum not found") makes a Nothing datum fail the just(...)
+% head the same way. tx.findOwnInputOrFail(ownRef).resolved (source
+% line 50) is the own input this entry is invoked on: the spending head
+% with the _TxOutRef named ignore is that input, checked completely by
+% the schema (LD-D1, CLG-05).
+%
+% The redeemer Action is Deposit(amount: Value) or Withdraw(amount:
+% Value) (source lines 19-21; Scalus derives the Data encoding in
+% declaration order, so Deposit = Constr 0 and Withdraw = Constr 1).
+% The redeemer is payload-bearing, and no locked-surface construct
+% decodes redeemer payload fields - only the constructor tag is
+% readable, through the pre-lock tx_redeemer_constr relation
+% (pending-route, CLG-15 redeemer-pattern row); the tag idiom itself is
+% the FC05/FC06 dispatch form (CLG-08, CLG-09).
+%
+% Common gates (source lines 56-61): exactly one own input and at most
+% one own output by the contract credential (double satisfaction).
+% There is no own-input or own-output enumeration relation on the
+% locked surface (the CU-017 record: the own-input/own-output isolation
+% checks have no locked-surface relation), so both counts, and the
+% own-input balance read they feed (balance = contract.value, source
+% line 54), are recorded capability gaps, never silenced.
+%
+% Deposit leg (source lines 64-78), CLG-17(b) fail-closed. Its only
+% expressible conjuncts are the Constr-0 tag and the owner signature
+% (source line 65); the amount positivity (source line 66), the
+% exactly-one-own-output rule (source lines 68-71), the continuing-
+% output value equality balance + amount (source lines 73-76) and the
+% output-datum preservation (source lines 77-78) are all inexpressible
+% - no own-output, value-arithmetic, or output-datum relation exists.
+% Accepting on the signature alone would authorize the owner to consume
+% the contract input without recreating balance + amount, a state
+% transition the source never allows and one whose affected party (the
+% recipient) signs nothing, so the leg keeps its tag fact but no clause
+% selects it and it always rejects - no solution rejects (LD-D1), the
+% CU-022 Reveal precedent.
+%
+% Withdraw leg (source lines 79-98), CLG-17(a) expressible subset. The
+% recipient signature (source line 80) is the imported tx_signer/2
+% relation (CLG-06); the Constr-1 tag dispatch is selected_withdraw/1.
+% Inexpressible and therefore fail-open on this leg: the payload
+% positivity check (source line 81), the three-way balance split
+% withdraw = balance / balance - withdraw positive / exceeds (source
+% lines 82-98), the continuing-output value equality (source lines
+% 92-95), the datum preservation (source lines 96-97) and the own
+% input/output counts. The fail-open is bounded: the recipient is the
+% source's sole withdraw authority and the intended beneficiary of the
+% entire balance (source lines 36-37), so the dropped conjuncts bound
+% the rate and the bookkeeping of withdrawal, never its destination -
+% no spend of the contract funds to a non-entitled party becomes
+% possible. The source error strings (source lines 57-98) are
+% diagnostics with no on-chain counterpart; in both source and
+% translation the failing check rejects - here, ordinary clause failure
+% (LD-D1).
+%
+% Net acceptance relation: neither weaker nor stronger than the source -
+% stronger on the Deposit leg, which rejects where the source
+% conditionally accepts (fail-closed), and weaker on the Withdraw leg,
+% which accepts a superset of the source's withdraw acceptances
+% (fail-open on the recorded dimensions above). The source has no
+% validity-interval constraint; none is added.
+%
+% The head exposes the complete outer V3 path used by this validator.
+
+:- module(cu030_cardano_foundation_template_simple_trans, [simple_transfer/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(parties_v1).
+
+:- plutus(v3).
+:- export_validator(simple_transfer/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag-only dispatch surface. The Deposit leg keeps its tag fact but has
+% no selected_deposit clause and no entry clause: it always rejects
+% (see the Deposit note above).
+:- predicate(deposit_tag/1).
+:- argument(deposit_tag/1, 1, integer, in).
+:- determinism(deposit_tag/1, semidet).
+:- predicate(withdraw_tag/1).
+:- argument(withdraw_tag/1, 1, integer, in).
+:- determinism(withdraw_tag/1, semidet).
+:- predicate(selected_withdraw/1).
+:- argument(selected_withdraw/1, 1, integer, out).
+:- determinism(selected_withdraw/1, semidet).
+
+deposit_tag(0).
+withdraw_tag(1).
+
+selected_withdraw(Action) :- tx_redeemer_constr(Action), withdraw_tag(Action).
+
+% Withdraw: the recipient signs (source line 80); every value, counting
+% and datum-continuation condition of the source leg is a recorded gap
+% (see header).
+simple_transfer(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(parties(_Owner, Recipient))))
+) :-
+    selected_withdraw(Action),
+    tx_signer(TxInfo, Recipient).

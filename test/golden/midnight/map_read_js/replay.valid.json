@@ -1,0 +1,97 @@
+{
+  "format": "cabol-midnight-replay-input",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract": "MAP-READ-JS",
+  "backendMode": "official-direct-zkir",
+  "circuit": "read_balance",
+  "entryArguments": [
+    {
+      "compactName": "account_key",
+      "value": {
+        "bytesHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+      }
+    }
+  ],
+  "ledgerSnapshots": [
+    {
+      "compactName": "balances",
+      "value": {
+        "mapEntries": [
+          {
+            "key": {
+              "bytesHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+            },
+            "value": { "integer": "10" }
+          },
+          {
+            "key": {
+              "bytesHex": "7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f7f"
+            },
+            "value": { "integer": "11" }
+          }
+        ]
+      }
+    }
+  ],
+  "witnessReturns": [],
+  "transcriptOps": [
+    [
+      { "dup": { "n": 0 } },
+      {
+        "idx": {
+          "cached": false,
+          "pushPath": false,
+          "path": [
+            {
+              "tag": "value",
+              "value": {
+                "value": [ [] ],
+                "alignment": [
+                  { "tag": "atom", "value": { "tag": "bytes", "length": 1 } }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "idx": {
+          "cached": false,
+          "pushPath": false,
+          "path": [
+            {
+              "tag": "value",
+              "value": {
+                "value": [
+                  [
+                    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+                    17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+                    31
+                  ]
+                ],
+                "alignment": [
+                  {
+                    "tag": "atom",
+                    "value": { "tag": "bytes", "length": 32 }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "popeq": {
+          "cached": false,
+          "result": {
+            "value": [ [ 10 ] ],
+            "alignment": [
+              { "tag": "atom", "value": { "tag": "bytes", "length": 8 } }
+            ]
+          }
+        }
+      }
+    ]
+  ]
+}

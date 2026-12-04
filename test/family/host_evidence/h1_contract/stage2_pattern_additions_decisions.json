@@ -1,0 +1,5583 @@
+{
+  "source": "test/family/host_evidence/h1_contract/syntax/pattern_additions.ml",
+  "raw_names": [
+    {
+      "owner": "structure/0/type/0",
+      "field": "name",
+      "namespace": "type",
+      "role": "binding",
+      "name": "pair",
+      "span": [
+        14,
+        18,
+        false
+      ]
+    },
+    {
+      "owner": "structure/0/type/0/constructor/0",
+      "field": "name",
+      "namespace": "constructor",
+      "role": "binding",
+      "name": "Pair",
+      "span": [
+        21,
+        25,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/type/0",
+      "field": "name",
+      "namespace": "type",
+      "role": "binding",
+      "name": "variant",
+      "span": [
+        42,
+        49,
+        false
+      ]
+    },
+    {
+      "owner": "structure/1/type/0/manifest/row/1/argument/0",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "int",
+      "span": [
+        65,
+        68,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/type/0",
+      "field": "name",
+      "namespace": "type",
+      "role": "binding",
+      "name": "packed",
+      "span": [
+        76,
+        82,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/type/0/constructor/0",
+      "field": "name",
+      "namespace": "constructor",
+      "role": "binding",
+      "name": "Pack",
+      "span": [
+        85,
+        89,
+        false
+      ]
+    },
+    {
+      "owner": "structure/2/type/0/constructor/0/result",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "packed",
+      "span": [
+        98,
+        104,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "aliases",
+      "span": [
+        109,
+        116,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "Pair",
+      "span": [
+        118,
+        122,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "x",
+      "span": [
+        124,
+        125,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0",
+      "field": "alias",
+      "namespace": "value",
+      "role": "binding",
+      "name": "first",
+      "span": [
+        129,
+        134,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/1",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "second",
+      "span": [
+        136,
+        142,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+      "field": "alias",
+      "namespace": "value",
+      "role": "binding",
+      "name": "whole",
+      "span": [
+        147,
+        152,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/element/0",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "x",
+      "span": [
+        156,
+        157,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/element/1",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "first",
+      "span": [
+        159,
+        164,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/element/2",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "second",
+      "span": [
+        166,
+        172,
+        false
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/body/element/3",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "whole",
+      "span": [
+        174,
+        179,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "named_variant",
+      "span": [
+        184,
+        197,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/case/0/pattern/pattern",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "variant",
+      "span": [
+        210,
+        217,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/case/0/pattern",
+      "field": "alias",
+      "namespace": "value",
+      "role": "binding",
+      "name": "v",
+      "span": [
+        221,
+        222,
+        false
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/case/0/rhs",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "v",
+      "span": [
+        226,
+        227,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "existential",
+      "span": [
+        232,
+        243,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "Pack",
+      "span": [
+        245,
+        249,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern",
+      "field": "existential/0/name",
+      "namespace": "type",
+      "role": "binding",
+      "name": "a",
+      "span": [
+        256,
+        257,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "x",
+      "span": [
+        260,
+        261,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/type",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "a",
+      "span": [
+        264,
+        265,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/body/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "local",
+      "span": [
+        274,
+        279,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/body/binding/0/constraint/type",
+      "field": "type",
+      "namespace": "type",
+      "role": "use",
+      "name": "a",
+      "span": [
+        282,
+        283,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/body/binding/0/rhs",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "x",
+      "span": [
+        286,
+        287,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/body/body/callee",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "ignore",
+      "span": [
+        291,
+        297,
+        false
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/body/body/argument/0",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "local",
+      "span": [
+        298,
+        303,
+        false
+      ]
+    },
+    {
+      "owner": "structure/6/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "no_binders",
+      "span": [
+        308,
+        318,
+        false
+      ]
+    },
+    {
+      "owner": "structure/6/binding/0/rhs/case/0/rhs",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "true",
+      "span": [
+        335,
+        339,
+        false
+      ]
+    },
+    {
+      "owner": "structure/6/binding/0/rhs/case/1/rhs",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "false",
+      "span": [
+        347,
+        352,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/pattern",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "valid_or",
+      "span": [
+        357,
+        365,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/left",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "Some",
+      "span": [
+        377,
+        381,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/left/argument",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "n",
+      "span": [
+        382,
+        383,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/right",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "Some",
+      "span": [
+        386,
+        390,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/right/argument",
+      "field": "name",
+      "namespace": "value",
+      "role": "binding",
+      "name": "n",
+      "span": [
+        391,
+        392,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/rhs",
+      "field": "identifier",
+      "namespace": "value",
+      "role": "use",
+      "name": "n",
+      "span": [
+        396,
+        397,
+        false
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/1/pattern",
+      "field": "constructor",
+      "namespace": "constructor",
+      "role": "use",
+      "name": "None",
+      "span": [
+        400,
+        404,
+        false
+      ]
+    }
+  ],
+  "raw_groups": [
+    {
+      "owner": "structure/3",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/3/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/3/binding/0/rhs/parameter/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/4",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/4/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/case/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/4/binding/0/rhs/case/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/5",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/5/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/5/binding/0/rhs/parameter/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/body",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/5/binding/0/rhs/body/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/6",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/6/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/6/binding/0/rhs/case/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/6/binding/0/rhs/case/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/6/binding/0/rhs/case/1",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/6/binding/0/rhs/case/1/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/7",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/7/binding/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/7/binding/0/rhs/case/0/pattern"
+      ],
+      "names": []
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/1",
+      "metadata": false,
+      "recursive": false,
+      "patterns": [
+        "structure/7/binding/0/rhs/case/1/pattern"
+      ],
+      "names": []
+    }
+  ],
+  "patterns": [
+    {
+      "owner": "structure/3/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        109,
+        116,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d5",
+          "name": {
+            "owner": "structure/3/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "aliases",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_alias",
+      "span": [
+        117,
+        153,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d6",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              124,
+              125,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0",
+            "field": "alias",
+            "namespace": "value",
+            "role": "binding",
+            "name": "first",
+            "span": [
+              129,
+              134,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d8",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/1",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "second",
+            "span": [
+              136,
+              142,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d9",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+            "field": "alias",
+            "namespace": "value",
+            "role": "binding",
+            "name": "whole",
+            "span": [
+              147,
+              152,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+      "constructor": "Ppat_construct",
+      "span": [
+        118,
+        143,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d6",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              124,
+              125,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0",
+            "field": "alias",
+            "namespace": "value",
+            "role": "binding",
+            "name": "first",
+            "span": [
+              129,
+              134,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d8",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/1",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "second",
+            "span": [
+              136,
+              142,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument",
+      "constructor": "Ppat_tuple",
+      "span": [
+        123,
+        143,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d6",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              124,
+              125,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0",
+            "field": "alias",
+            "namespace": "value",
+            "role": "binding",
+            "name": "first",
+            "span": [
+              129,
+              134,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d8",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/1",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "second",
+            "span": [
+              136,
+              142,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0",
+      "constructor": "Ppat_alias",
+      "span": [
+        124,
+        134,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d6",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              124,
+              125,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d7",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0",
+            "field": "alias",
+            "namespace": "value",
+            "role": "binding",
+            "name": "first",
+            "span": [
+              129,
+              134,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        124,
+        125,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d6",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              124,
+              125,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/1",
+      "constructor": "Ppat_var",
+      "span": [
+        136,
+        142,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d8",
+          "name": {
+            "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/1",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "second",
+            "span": [
+              136,
+              142,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        184,
+        197,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d10",
+          "name": {
+            "owner": "structure/4/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "named_variant",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/case/0/pattern",
+      "constructor": "Ppat_alias",
+      "span": [
+        209,
+        222,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d11",
+          "name": {
+            "owner": "structure/4/binding/0/rhs/case/0/pattern",
+            "field": "alias",
+            "namespace": "value",
+            "role": "binding",
+            "name": "v",
+            "span": [
+              221,
+              222,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/case/0/pattern/pattern",
+      "constructor": "Ppat_type",
+      "span": [
+        209,
+        217,
+        false
+      ],
+      "occurrences": []
+    },
+    {
+      "owner": "structure/5/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        232,
+        243,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d12",
+          "name": {
+            "owner": "structure/5/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "existential",
+            "span": [
+              232,
+              243,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_construct",
+      "span": [
+        244,
+        267,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d13",
+          "name": {
+            "owner": "structure/5/binding/0/rhs/parameter/0/pattern",
+            "field": "existential/0/name",
+            "namespace": "type",
+            "role": "binding",
+            "name": "a",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d14",
+          "name": {
+            "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              260,
+              261,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument",
+      "constructor": "Ppat_constraint",
+      "span": [
+        259,
+        266,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d14",
+          "name": {
+            "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              260,
+              261,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        260,
+        261,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d14",
+          "name": {
+            "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "x",
+            "span": [
+              260,
+              261,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/body/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        274,
+        279,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d15",
+          "name": {
+            "owner": "structure/5/binding/0/rhs/body/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "local",
+            "span": [
+              274,
+              279,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/6/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        308,
+        318,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d16",
+          "name": {
+            "owner": "structure/6/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "no_binders",
+            "span": [
+              308,
+              318,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/6/binding/0/rhs/case/0/pattern",
+      "constructor": "Ppat_constant",
+      "span": [
+        330,
+        331,
+        false
+      ],
+      "occurrences": []
+    },
+    {
+      "owner": "structure/6/binding/0/rhs/case/1/pattern",
+      "constructor": "Ppat_any",
+      "span": [
+        342,
+        343,
+        false
+      ],
+      "occurrences": []
+    },
+    {
+      "owner": "structure/7/binding/0/pattern",
+      "constructor": "Ppat_var",
+      "span": [
+        357,
+        365,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d17",
+          "name": {
+            "owner": "structure/7/binding/0/pattern",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "valid_or",
+            "span": [
+              357,
+              365,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/pattern",
+      "constructor": "Ppat_or",
+      "span": [
+        377,
+        392,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d18",
+          "name": {
+            "owner": "structure/7/binding/0/rhs/case/0/pattern/left/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              382,
+              383,
+              false
+            ]
+          }
+        },
+        {
+          "key": "d18",
+          "name": {
+            "owner": "structure/7/binding/0/rhs/case/0/pattern/right/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              391,
+              392,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/left",
+      "constructor": "Ppat_construct",
+      "span": [
+        377,
+        383,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d18",
+          "name": {
+            "owner": "structure/7/binding/0/rhs/case/0/pattern/left/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              382,
+              383,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/left/argument",
+      "constructor": "Ppat_var",
+      "span": [
+        382,
+        383,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d18",
+          "name": {
+            "owner": "structure/7/binding/0/rhs/case/0/pattern/left/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              382,
+              383,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/right",
+      "constructor": "Ppat_construct",
+      "span": [
+        386,
+        392,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d18",
+          "name": {
+            "owner": "structure/7/binding/0/rhs/case/0/pattern/right/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              391,
+              392,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/right/argument",
+      "constructor": "Ppat_var",
+      "span": [
+        391,
+        392,
+        false
+      ],
+      "occurrences": [
+        {
+          "key": "d18",
+          "name": {
+            "owner": "structure/7/binding/0/rhs/case/0/pattern/right/argument",
+            "field": "name",
+            "namespace": "value",
+            "role": "binding",
+            "name": "n",
+            "span": [
+              391,
+              392,
+              false
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/1/pattern",
+      "constructor": "Ppat_construct",
+      "span": [
+        400,
+        404,
+        false
+      ],
+      "occurrences": []
+    }
+  ],
+  "declarations": [
+    {
+      "key": "d0",
+      "owner": "structure/0/type/0",
+      "names": [
+        {
+          "owner": "structure/0/type/0",
+          "field": "name",
+          "namespace": "type",
+          "role": "binding",
+          "name": "pair",
+          "span": [
+            14,
+            18,
+            false
+          ]
+        }
+      ],
+      "group": "structure/0",
+      "role": "type",
+      "annotation": null
+    },
+    {
+      "key": "d1",
+      "owner": "structure/0/type/0/constructor/0",
+      "names": [
+        {
+          "owner": "structure/0/type/0/constructor/0",
+          "field": "name",
+          "namespace": "constructor",
+          "role": "binding",
+          "name": "Pair",
+          "span": [
+            21,
+            25,
+            false
+          ]
+        }
+      ],
+      "group": "structure/0",
+      "role": "constructor",
+      "annotation": null
+    },
+    {
+      "key": "d2",
+      "owner": "structure/1/type/0",
+      "names": [
+        {
+          "owner": "structure/1/type/0",
+          "field": "name",
+          "namespace": "type",
+          "role": "binding",
+          "name": "variant",
+          "span": [
+            42,
+            49,
+            false
+          ]
+        }
+      ],
+      "group": "structure/1",
+      "role": "type",
+      "annotation": null
+    },
+    {
+      "key": "d3",
+      "owner": "structure/2/type/0",
+      "names": [
+        {
+          "owner": "structure/2/type/0",
+          "field": "name",
+          "namespace": "type",
+          "role": "binding",
+          "name": "packed",
+          "span": [
+            76,
+            82,
+            false
+          ]
+        }
+      ],
+      "group": "structure/2",
+      "role": "type",
+      "annotation": null
+    },
+    {
+      "key": "d4",
+      "owner": "structure/2/type/0/constructor/0",
+      "names": [
+        {
+          "owner": "structure/2/type/0/constructor/0",
+          "field": "name",
+          "namespace": "constructor",
+          "role": "binding",
+          "name": "Pack",
+          "span": [
+            85,
+            89,
+            false
+          ]
+        }
+      ],
+      "group": "structure/2",
+      "role": "constructor",
+      "annotation": null
+    },
+    {
+      "key": "d5",
+      "owner": "structure/3/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "aliases",
+          "span": [
+            109,
+            116,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d6",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "x",
+          "span": [
+            124,
+            125,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": null
+    },
+    {
+      "key": "d7",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0",
+          "field": "alias",
+          "namespace": "value",
+          "role": "binding",
+          "name": "first",
+          "span": [
+            129,
+            134,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": null
+    },
+    {
+      "key": "d8",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/1",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/1",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "second",
+          "span": [
+            136,
+            142,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": null
+    },
+    {
+      "key": "d9",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+      "names": [
+        {
+          "owner": "structure/3/binding/0/rhs/parameter/0/pattern",
+          "field": "alias",
+          "namespace": "value",
+          "role": "binding",
+          "name": "whole",
+          "span": [
+            147,
+            152,
+            false
+          ]
+        }
+      ],
+      "group": "structure/3/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": null
+    },
+    {
+      "key": "d10",
+      "owner": "structure/4/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/4/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "named_variant",
+          "span": [
+            184,
+            197,
+            false
+          ]
+        }
+      ],
+      "group": "structure/4",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d11",
+      "owner": "structure/4/binding/0/rhs/case/0/pattern",
+      "names": [
+        {
+          "owner": "structure/4/binding/0/rhs/case/0/pattern",
+          "field": "alias",
+          "namespace": "value",
+          "role": "binding",
+          "name": "v",
+          "span": [
+            221,
+            222,
+            false
+          ]
+        }
+      ],
+      "group": "structure/4/binding/0/rhs/case/0",
+      "role": "case",
+      "annotation": null
+    },
+    {
+      "key": "d12",
+      "owner": "structure/5/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/5/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "existential",
+          "span": [
+            232,
+            243,
+            false
+          ]
+        }
+      ],
+      "group": "structure/5",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d13",
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern",
+      "names": [
+        {
+          "owner": "structure/5/binding/0/rhs/parameter/0/pattern",
+          "field": "existential/0/name",
+          "namespace": "type",
+          "role": "binding",
+          "name": "a",
+          "span": [
+            256,
+            257,
+            false
+          ]
+        }
+      ],
+      "group": "structure/5/binding/0/rhs/parameter/0/pattern",
+      "role": "existential",
+      "annotation": null
+    },
+    {
+      "key": "d14",
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/pattern",
+      "names": [
+        {
+          "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "x",
+          "span": [
+            260,
+            261,
+            false
+          ]
+        }
+      ],
+      "group": "structure/5/binding/0/rhs/parameter/0",
+      "role": "parameter",
+      "annotation": {
+        "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          264,
+          265,
+          false
+        ]
+      }
+    },
+    {
+      "key": "d15",
+      "owner": "structure/5/binding/0/rhs/body/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/5/binding/0/rhs/body/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "local",
+          "span": [
+            274,
+            279,
+            false
+          ]
+        }
+      ],
+      "group": "structure/5/binding/0/rhs/body",
+      "role": "let",
+      "annotation": {
+        "owner": "structure/5/binding/0/rhs/body/binding/0/constraint/type",
+        "constructor": "Ptyp_constr",
+        "span": [
+          282,
+          283,
+          false
+        ]
+      }
+    },
+    {
+      "key": "d16",
+      "owner": "structure/6/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/6/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "no_binders",
+          "span": [
+            308,
+            318,
+            false
+          ]
+        }
+      ],
+      "group": "structure/6",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d17",
+      "owner": "structure/7/binding/0/pattern",
+      "names": [
+        {
+          "owner": "structure/7/binding/0/pattern",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "valid_or",
+          "span": [
+            357,
+            365,
+            false
+          ]
+        }
+      ],
+      "group": "structure/7",
+      "role": "let",
+      "annotation": null
+    },
+    {
+      "key": "d18",
+      "owner": "structure/7/binding/0/rhs/case/0/pattern",
+      "names": [
+        {
+          "owner": "structure/7/binding/0/rhs/case/0/pattern/left/argument",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "n",
+          "span": [
+            382,
+            383,
+            false
+          ]
+        },
+        {
+          "owner": "structure/7/binding/0/rhs/case/0/pattern/right/argument",
+          "field": "name",
+          "namespace": "value",
+          "role": "binding",
+          "name": "n",
+          "span": [
+            391,
+            392,
+            false
+          ]
+        }
+      ],
+      "group": "structure/7/binding/0/rhs/case/0",
+      "role": "case",
+      "annotation": null
+    }
+  ],
+  "groups": [
+    {
+      "owner": "structure/3",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d5"
+      ]
+    },
+    {
+      "owner": "structure/3/binding/0/rhs/parameter/0",
+      "recursive": false,
+      "scope": "structure/3/binding/0/rhs",
+      "members": [
+        "d6",
+        "d7",
+        "d8",
+        "d9"
+      ]
+    },
+    {
+      "owner": "structure/4",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d10"
+      ]
+    },
+    {
+      "owner": "structure/4/binding/0/rhs/case/0",
+      "recursive": false,
+      "scope": "structure/4/binding/0/rhs/case/0",
+      "members": [
+        "d11"
+      ]
+    },
+    {
+      "owner": "structure/5",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d12"
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0",
+      "recursive": false,
+      "scope": "structure/5/binding/0/rhs",
+      "members": [
+        "d14"
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/body",
+      "recursive": false,
+      "scope": "structure/5/binding/0/rhs/body",
+      "members": [
+        "d15"
+      ]
+    },
+    {
+      "owner": "structure/6",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d16"
+      ]
+    },
+    {
+      "owner": "structure/6/binding/0/rhs/case/0",
+      "recursive": false,
+      "scope": "structure/6/binding/0/rhs/case/0",
+      "members": []
+    },
+    {
+      "owner": "structure/6/binding/0/rhs/case/1",
+      "recursive": false,
+      "scope": "structure/6/binding/0/rhs/case/1",
+      "members": []
+    },
+    {
+      "owner": "structure/7",
+      "recursive": false,
+      "scope": "root",
+      "members": [
+        "d17"
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/0",
+      "recursive": false,
+      "scope": "structure/7/binding/0/rhs/case/0",
+      "members": [
+        "d18"
+      ]
+    },
+    {
+      "owner": "structure/7/binding/0/rhs/case/1",
+      "recursive": false,
+      "scope": "structure/7/binding/0/rhs/case/1",
+      "members": []
+    },
+    {
+      "owner": "structure/0",
+      "recursive": true,
+      "scope": "root",
+      "members": [
+        "d0",
+        "d1"
+      ]
+    },
+    {
+      "owner": "structure/1",
+      "recursive": true,
+      "scope": "root",
+      "members": [
+        "d2"
+      ]
+    },
+    {
+      "owner": "structure/2",
+      "recursive": true,
+      "scope": "root",
+      "members": [
+        "d3",
+        "d4"
+      ]
+    },
+    {
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern",
+      "recursive": false,
+      "scope": "structure/5/binding/0/rhs",
+      "members": [
+        "d13"
+      ]
+    }
+  ],
+  "scopes": [
+    {
+      "key": "root",
+      "kind": "compilation_unit",
+      "owner": "structure/0",
+      "parent": null,
+      "entry": "structure/0",
+      "child_role": "",
+      "exit": "structure/7/binding/0/rhs/case/1/rhs",
+      "covers": ""
+    },
+    {
+      "key": "structure/3/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/3/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/3/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/3/binding/0/rhs",
+      "covers": "structure/3/binding/0/rhs"
+    },
+    {
+      "key": "structure/4/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/4/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/4/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/4/binding/0/rhs",
+      "covers": "structure/4/binding/0/rhs"
+    },
+    {
+      "key": "structure/4/binding/0/rhs/case/0",
+      "kind": "case",
+      "owner": "structure/4/binding/0/rhs/case/0",
+      "parent": "structure/4/binding/0/rhs",
+      "entry": "structure/4/binding/0/rhs/case/0",
+      "child_role": "",
+      "exit": "structure/4/binding/0/rhs/case/0",
+      "covers": "structure/4/binding/0/rhs/case/0"
+    },
+    {
+      "key": "structure/5/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/5/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/5/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/5/binding/0/rhs",
+      "covers": "structure/5/binding/0/rhs"
+    },
+    {
+      "key": "structure/5/binding/0/rhs/body",
+      "kind": "let",
+      "owner": "structure/5/binding/0/rhs/body",
+      "parent": "structure/5/binding/0/rhs",
+      "entry": "structure/5/binding/0/rhs/body/body",
+      "child_role": "body",
+      "exit": "structure/5/binding/0/rhs/body/body",
+      "covers": "structure/5/binding/0/rhs/body/body"
+    },
+    {
+      "key": "structure/6/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/6/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/6/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/6/binding/0/rhs",
+      "covers": "structure/6/binding/0/rhs"
+    },
+    {
+      "key": "structure/6/binding/0/rhs/case/0",
+      "kind": "case",
+      "owner": "structure/6/binding/0/rhs/case/0",
+      "parent": "structure/6/binding/0/rhs",
+      "entry": "structure/6/binding/0/rhs/case/0",
+      "child_role": "",
+      "exit": "structure/6/binding/0/rhs/case/0",
+      "covers": "structure/6/binding/0/rhs/case/0"
+    },
+    {
+      "key": "structure/6/binding/0/rhs/case/1",
+      "kind": "case",
+      "owner": "structure/6/binding/0/rhs/case/1",
+      "parent": "structure/6/binding/0/rhs",
+      "entry": "structure/6/binding/0/rhs/case/1",
+      "child_role": "",
+      "exit": "structure/6/binding/0/rhs/case/1",
+      "covers": "structure/6/binding/0/rhs/case/1"
+    },
+    {
+      "key": "structure/7/binding/0/rhs",
+      "kind": "function",
+      "owner": "structure/7/binding/0/rhs",
+      "parent": "root",
+      "entry": "structure/7/binding/0/rhs",
+      "child_role": "",
+      "exit": "structure/7/binding/0/rhs",
+      "covers": "structure/7/binding/0/rhs"
+    },
+    {
+      "key": "structure/7/binding/0/rhs/case/0",
+      "kind": "case",
+      "owner": "structure/7/binding/0/rhs/case/0",
+      "parent": "structure/7/binding/0/rhs",
+      "entry": "structure/7/binding/0/rhs/case/0",
+      "child_role": "",
+      "exit": "structure/7/binding/0/rhs/case/0",
+      "covers": "structure/7/binding/0/rhs/case/0"
+    },
+    {
+      "key": "structure/7/binding/0/rhs/case/1",
+      "kind": "case",
+      "owner": "structure/7/binding/0/rhs/case/1",
+      "parent": "structure/7/binding/0/rhs",
+      "entry": "structure/7/binding/0/rhs/case/1",
+      "child_role": "",
+      "exit": "structure/7/binding/0/rhs/case/1",
+      "covers": "structure/7/binding/0/rhs/case/1"
+    }
+  ],
+  "opens": [],
+  "references": [
+    {
+      "decision": "use:structure/1/type/0/manifest/row/1/argument/0:type",
+      "owner": "structure/1/type/0/manifest/row/1/argument/0",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        65,
+        68,
+        false
+      ],
+      "name": "int",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "int",
+          "namespace": "type"
+        }
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": true,
+            "name": "int",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": {
+          "name": "int",
+          "namespace": "type"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "int"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/2/type/0/constructor/0/result:type",
+      "owner": "structure/2/type/0/constructor/0/result",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        98,
+        104,
+        false
+      ],
+      "name": "packed",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d3"
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": false,
+            "name": "packed",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 3,
+          "kind": "Item",
+          "unit": "Pattern_additions"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          71,
+          104,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ]
+      ],
+      "scope": "root"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/parameter/0/pattern/pattern:constructor",
+      "owner": "structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        118,
+        122,
+        false
+      ],
+      "name": "Pair",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d1"
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 2,
+          "constants": 0,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": false,
+              "name": "pair",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Block"
+          }
+        },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 0,
+          "kind": "Item",
+          "unit": "Pattern_additions"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 1,
+          "kind": "Item",
+          "unit": "Pattern_additions"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          21,
+          36,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/element/0:identifier",
+      "owner": "structure/3/binding/0/rhs/body/element/0",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        156,
+        157,
+        false
+      ],
+      "name": "x",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d6"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "x",
+          "namespace": "value",
+          "source": "pattern_additions.ml",
+          "span": [
+            124,
+            125,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          124,
+          125,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d6",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_additions.ml",
+            "span": [
+              124,
+              125,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "value",
+            "name": "first",
+            "source": "pattern_additions.ml",
+            "span": [
+              129,
+              134,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "second",
+            "source": "pattern_additions.ml",
+            "span": [
+              136,
+              142,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "value",
+            "name": "whole",
+            "source": "pattern_additions.ml",
+            "span": [
+              147,
+              152,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/element/1:identifier",
+      "owner": "structure/3/binding/0/rhs/body/element/1",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        159,
+        164,
+        false
+      ],
+      "name": "first",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d7"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "first",
+          "namespace": "value",
+          "source": "pattern_additions.ml",
+          "span": [
+            129,
+            134,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          129,
+          134,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d6",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_additions.ml",
+            "span": [
+              124,
+              125,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "value",
+            "name": "first",
+            "source": "pattern_additions.ml",
+            "span": [
+              129,
+              134,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "second",
+            "source": "pattern_additions.ml",
+            "span": [
+              136,
+              142,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "value",
+            "name": "whole",
+            "source": "pattern_additions.ml",
+            "span": [
+              147,
+              152,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/element/2:identifier",
+      "owner": "structure/3/binding/0/rhs/body/element/2",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        166,
+        172,
+        false
+      ],
+      "name": "second",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d8"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "second",
+          "namespace": "value",
+          "source": "pattern_additions.ml",
+          "span": [
+            136,
+            142,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          136,
+          142,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d6",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_additions.ml",
+            "span": [
+              124,
+              125,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "value",
+            "name": "first",
+            "source": "pattern_additions.ml",
+            "span": [
+              129,
+              134,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "second",
+            "source": "pattern_additions.ml",
+            "span": [
+              136,
+              142,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "value",
+            "name": "whole",
+            "source": "pattern_additions.ml",
+            "span": [
+              147,
+              152,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/3/binding/0/rhs/body/element/3:identifier",
+      "owner": "structure/3/binding/0/rhs/body/element/3",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        174,
+        179,
+        false
+      ],
+      "name": "whole",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d9"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "whole",
+          "namespace": "value",
+          "source": "pattern_additions.ml",
+          "span": [
+            147,
+            152,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          147,
+          152,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d6",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_additions.ml",
+            "span": [
+              124,
+              125,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d7",
+          "observation": {
+            "kind": "value",
+            "name": "first",
+            "source": "pattern_additions.ml",
+            "span": [
+              129,
+              134,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d8",
+          "observation": {
+            "kind": "value",
+            "name": "second",
+            "source": "pattern_additions.ml",
+            "span": [
+              136,
+              142,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d9",
+          "observation": {
+            "kind": "value",
+            "name": "whole",
+            "source": "pattern_additions.ml",
+            "span": [
+              147,
+              152,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/3/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/4/binding/0/rhs/case/0/pattern/pattern:type",
+      "owner": "structure/4/binding/0/rhs/case/0/pattern/pattern",
+      "constructor": "Ppat_type",
+      "field": "type",
+      "token": [
+        210,
+        217,
+        false
+      ],
+      "name": "variant",
+      "namespace": "type",
+      "typed_constructor": "Tpat_type",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d2"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          37,
+          70,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ]
+      ],
+      "scope": "structure/4/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/4/binding/0/rhs/case/0/rhs:identifier",
+      "owner": "structure/4/binding/0/rhs/case/0/rhs",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        226,
+        227,
+        false
+      ],
+      "name": "v",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d11"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "v",
+          "namespace": "value",
+          "source": "pattern_additions.ml",
+          "span": [
+            221,
+            222,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          221,
+          222,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d11",
+          "observation": {
+            "kind": "value",
+            "name": "v",
+            "source": "pattern_additions.ml",
+            "span": [
+              221,
+              222,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4/binding/0/rhs/case/0"
+        ]
+      ],
+      "scope": "structure/4/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/5/binding/0/rhs/parameter/0/pattern:constructor",
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        245,
+        249,
+        false
+      ],
+      "name": "Pack",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d4"
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 1,
+          "constants": 0,
+          "generalized": true,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": false,
+              "name": "packed",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Block"
+          }
+        },
+        "parent_uid": {
+          "from": "implementation",
+          "index": 3,
+          "kind": "Item",
+          "unit": "Pattern_additions"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 4,
+          "kind": "Item",
+          "unit": "Pattern_additions"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          85,
+          104,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_additions.ml",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerCopy",
+          "source_entry": 6,
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_additions.ml",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5/binding/0/rhs/parameter/0/pattern"
+        ]
+      ],
+      "scope": "structure/5/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/5/binding/0/rhs/parameter/0/pattern/argument/type:type",
+      "owner": "structure/5/binding/0/rhs/parameter/0/pattern/argument/type",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        264,
+        265,
+        false
+      ],
+      "name": "a",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d13"
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": false,
+            "name": "a",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 13,
+          "kind": "Item",
+          "unit": "Pattern_additions"
+        }
+      },
+      "binding_occurrences": [
+        {
+          "name": "a",
+          "namespace": "type",
+          "source": "pattern_additions.ml",
+          "span": [
+            256,
+            257,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          256,
+          257,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_additions.ml",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5/binding/0/rhs/parameter/0/pattern"
+        ]
+      ],
+      "scope": "structure/5/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/5/binding/0/rhs/body/binding/0/constraint/type:type",
+      "owner": "structure/5/binding/0/rhs/body/binding/0/constraint/type",
+      "constructor": "Ptyp_constr",
+      "field": "type",
+      "token": [
+        282,
+        283,
+        false
+      ],
+      "name": "a",
+      "namespace": "type",
+      "typed_constructor": "Ttyp_constr",
+      "multiplicity": 2,
+      "target": {
+        "kind": "source",
+        "key": "d13"
+      },
+      "typed_identity": {
+        "kind": "Type",
+        "descriptor": {
+          "arity": 0,
+          "form": "Abstract",
+          "kind": "Type"
+        },
+        "path": {
+          "ident": {
+            "is_predef": false,
+            "name": "a",
+            "persistent": false
+          },
+          "kind": "Pident"
+        },
+        "predefined_key": null,
+        "uid": {
+          "from": "implementation",
+          "index": 13,
+          "kind": "Item",
+          "unit": "Pattern_additions"
+        }
+      },
+      "binding_occurrences": [
+        {
+          "name": "a",
+          "namespace": "type",
+          "source": "pattern_additions.ml",
+          "span": [
+            256,
+            257,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          256,
+          257,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_additions.ml",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerCopy",
+          "source_entry": 6,
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_additions.ml",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d14",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_additions.ml",
+            "span": [
+              260,
+              261,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5/binding/0/rhs/parameter/0/pattern"
+        ],
+        [
+          "group",
+          "structure/5/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/5/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/5/binding/0/rhs/body/binding/0/rhs:identifier",
+      "owner": "structure/5/binding/0/rhs/body/binding/0/rhs",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        286,
+        287,
+        false
+      ],
+      "name": "x",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d14"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "x",
+          "namespace": "value",
+          "source": "pattern_additions.ml",
+          "span": [
+            260,
+            261,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          260,
+          261,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_additions.ml",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerCopy",
+          "source_entry": 6,
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_additions.ml",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d14",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_additions.ml",
+            "span": [
+              260,
+              261,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5/binding/0/rhs/parameter/0/pattern"
+        ],
+        [
+          "group",
+          "structure/5/binding/0/rhs/parameter/0"
+        ]
+      ],
+      "scope": "structure/5/binding/0/rhs"
+    },
+    {
+      "decision": "use:structure/5/binding/0/rhs/body/body/argument/0:identifier",
+      "owner": "structure/5/binding/0/rhs/body/body/argument/0",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        298,
+        303,
+        false
+      ],
+      "name": "local",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d15"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "local",
+          "namespace": "value",
+          "source": "pattern_additions.ml",
+          "span": [
+            274,
+            279,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          274,
+          279,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d13",
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_additions.ml",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "CompilerCopy",
+          "source_entry": 6,
+          "observation": {
+            "kind": "type",
+            "name": "a",
+            "source": "pattern_additions.ml",
+            "span": [
+              256,
+              257,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d14",
+          "observation": {
+            "kind": "value",
+            "name": "x",
+            "source": "pattern_additions.ml",
+            "span": [
+              260,
+              261,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d15",
+          "observation": {
+            "kind": "value",
+            "name": "local",
+            "source": "pattern_additions.ml",
+            "span": [
+              274,
+              279,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5/binding/0/rhs/parameter/0/pattern"
+        ],
+        [
+          "group",
+          "structure/5/binding/0/rhs/parameter/0"
+        ],
+        [
+          "group",
+          "structure/5/binding/0/rhs/body"
+        ]
+      ],
+      "scope": "structure/5/binding/0/rhs/body"
+    },
+    {
+      "decision": "use:structure/6/binding/0/rhs/case/0/rhs:constructor",
+      "owner": "structure/6/binding/0/rhs/case/0/rhs",
+      "constructor": "Pexp_construct",
+      "field": "constructor",
+      "token": [
+        335,
+        339,
+        false
+      ],
+      "name": "true",
+      "namespace": "constructor",
+      "typed_constructor": "Texp_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "true",
+          "namespace": "constructor"
+        }
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 0,
+          "constants": 2,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 0,
+          "parent_path": {
+            "ident": {
+              "is_predef": true,
+              "name": "bool",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 1,
+            "kind": "Constant"
+          }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "bool"
+        },
+        "predefined_key": {
+          "name": "true",
+          "namespace": "constructor"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "true"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d12",
+          "observation": {
+            "kind": "value",
+            "name": "existential",
+            "source": "pattern_additions.ml",
+            "span": [
+              232,
+              243,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ]
+      ],
+      "scope": "structure/6/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/6/binding/0/rhs/case/1/rhs:constructor",
+      "owner": "structure/6/binding/0/rhs/case/1/rhs",
+      "constructor": "Pexp_construct",
+      "field": "constructor",
+      "token": [
+        347,
+        352,
+        false
+      ],
+      "name": "false",
+      "namespace": "constructor",
+      "typed_constructor": "Texp_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "false",
+          "namespace": "constructor"
+        }
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 0,
+          "constants": 2,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 0,
+          "parent_path": {
+            "ident": {
+              "is_predef": true,
+              "name": "bool",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Constant"
+          }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "bool"
+        },
+        "predefined_key": {
+          "name": "false",
+          "namespace": "constructor"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "false"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d12",
+          "observation": {
+            "kind": "value",
+            "name": "existential",
+            "source": "pattern_additions.ml",
+            "span": [
+              232,
+              243,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ]
+      ],
+      "scope": "structure/6/binding/0/rhs/case/1"
+    },
+    {
+      "decision": "use:structure/7/binding/0/rhs/case/0/pattern/left:constructor",
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/left",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        377,
+        381,
+        false
+      ],
+      "name": "Some",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "Some",
+          "namespace": "constructor"
+        }
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 1,
+          "constants": 1,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": true,
+              "name": "option",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Block"
+          }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
+        },
+        "predefined_key": {
+          "name": "Some",
+          "namespace": "constructor"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "Some"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d12",
+          "observation": {
+            "kind": "value",
+            "name": "existential",
+            "source": "pattern_additions.ml",
+            "span": [
+              232,
+              243,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d16",
+          "observation": {
+            "kind": "value",
+            "name": "no_binders",
+            "source": "pattern_additions.ml",
+            "span": [
+              308,
+              318,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6"
+        ]
+      ],
+      "scope": "structure/7/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/7/binding/0/rhs/case/0/pattern/right:constructor",
+      "owner": "structure/7/binding/0/rhs/case/0/pattern/right",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        386,
+        390,
+        false
+      ],
+      "name": "Some",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "Some",
+          "namespace": "constructor"
+        }
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 1,
+          "constants": 1,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": true,
+              "name": "option",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Block"
+          }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
+        },
+        "predefined_key": {
+          "name": "Some",
+          "namespace": "constructor"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "Some"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d12",
+          "observation": {
+            "kind": "value",
+            "name": "existential",
+            "source": "pattern_additions.ml",
+            "span": [
+              232,
+              243,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d16",
+          "observation": {
+            "kind": "value",
+            "name": "no_binders",
+            "source": "pattern_additions.ml",
+            "span": [
+              308,
+              318,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6"
+        ]
+      ],
+      "scope": "structure/7/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/7/binding/0/rhs/case/0/rhs:identifier",
+      "owner": "structure/7/binding/0/rhs/case/0/rhs",
+      "constructor": "Pexp_ident",
+      "field": "identifier",
+      "token": [
+        396,
+        397,
+        false
+      ],
+      "name": "n",
+      "namespace": "value",
+      "typed_constructor": "Texp_ident",
+      "multiplicity": 1,
+      "target": {
+        "kind": "source",
+        "key": "d18"
+      },
+      "typed_identity": {
+        "kind": "Unobserved"
+      },
+      "binding_occurrences": [
+        {
+          "name": "n",
+          "namespace": "value",
+          "source": "pattern_additions.ml",
+          "span": [
+            382,
+            383,
+            false
+          ]
+        },
+        {
+          "name": "n",
+          "namespace": "value",
+          "source": "pattern_additions.ml",
+          "span": [
+            391,
+            392,
+            false
+          ]
+        }
+      ],
+      "descriptor": {
+        "source": "pattern_additions.ml",
+        "span": [
+          382,
+          383,
+          false
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d12",
+          "observation": {
+            "kind": "value",
+            "name": "existential",
+            "source": "pattern_additions.ml",
+            "span": [
+              232,
+              243,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d16",
+          "observation": {
+            "kind": "value",
+            "name": "no_binders",
+            "source": "pattern_additions.ml",
+            "span": [
+              308,
+              318,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d18",
+          "observation": {
+            "kind": "value",
+            "name": "n",
+            "source": "pattern_additions.ml",
+            "span": [
+              382,
+              383,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6"
+        ],
+        [
+          "group",
+          "structure/7/binding/0/rhs/case/0"
+        ]
+      ],
+      "scope": "structure/7/binding/0/rhs/case/0"
+    },
+    {
+      "decision": "use:structure/7/binding/0/rhs/case/1/pattern:constructor",
+      "owner": "structure/7/binding/0/rhs/case/1/pattern",
+      "constructor": "Ppat_construct",
+      "field": "constructor",
+      "token": [
+        400,
+        404,
+        false
+      ],
+      "name": "None",
+      "namespace": "constructor",
+      "typed_constructor": "Tpat_construct",
+      "multiplicity": 1,
+      "target": {
+        "kind": "predefined",
+        "key": {
+          "name": "None",
+          "namespace": "constructor"
+        }
+      },
+      "typed_identity": {
+        "kind": "Constructor",
+        "descriptor": {
+          "arity": 0,
+          "constants": 1,
+          "generalized": false,
+          "kind": "Constructor",
+          "nonconstants": 1,
+          "parent_path": {
+            "ident": {
+              "is_predef": true,
+              "name": "option",
+              "persistent": false
+            },
+            "kind": "Pident"
+          },
+          "private": false,
+          "tag": {
+            "index": 0,
+            "kind": "Constant"
+          }
+        },
+        "parent_uid": {
+          "kind": "Predef",
+          "name": "option"
+        },
+        "predefined_key": {
+          "name": "None",
+          "namespace": "constructor"
+        },
+        "uid": {
+          "kind": "Predef",
+          "name": "None"
+        }
+      },
+      "binding_occurrences": [],
+      "descriptor": {
+        "source": "_none_",
+        "span": [
+          -1,
+          -1,
+          true
+        ]
+      },
+      "environment": [
+        {
+          "kind": "ImplicitOpen",
+          "observation": {
+            "kind": "open",
+            "path": "Stdlib"
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d0",
+          "observation": {
+            "kind": "type",
+            "name": "pair",
+            "source": "pattern_additions.ml",
+            "span": [
+              0,
+              36,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d2",
+          "observation": {
+            "kind": "type",
+            "name": "variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              37,
+              70,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d3",
+          "observation": {
+            "kind": "type",
+            "name": "packed",
+            "source": "pattern_additions.ml",
+            "span": [
+              71,
+              104,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d5",
+          "observation": {
+            "kind": "value",
+            "name": "aliases",
+            "source": "pattern_additions.ml",
+            "span": [
+              109,
+              116,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d10",
+          "observation": {
+            "kind": "value",
+            "name": "named_variant",
+            "source": "pattern_additions.ml",
+            "span": [
+              184,
+              197,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d12",
+          "observation": {
+            "kind": "value",
+            "name": "existential",
+            "source": "pattern_additions.ml",
+            "span": [
+              232,
+              243,
+              false
+            ]
+          }
+        },
+        {
+          "kind": "Source",
+          "key": "d16",
+          "observation": {
+            "kind": "value",
+            "name": "no_binders",
+            "source": "pattern_additions.ml",
+            "span": [
+              308,
+              318,
+              false
+            ]
+          }
+        }
+      ],
+      "events": [
+        [
+          "group",
+          "structure/0"
+        ],
+        [
+          "group",
+          "structure/1"
+        ],
+        [
+          "group",
+          "structure/2"
+        ],
+        [
+          "group",
+          "structure/3"
+        ],
+        [
+          "group",
+          "structure/4"
+        ],
+        [
+          "group",
+          "structure/5"
+        ],
+        [
+          "group",
+          "structure/6"
+        ]
+      ],
+      "scope": "structure/7/binding/0/rhs/case/1"
+    }
+  ],
+  "exclusions": [
+    {
+      "occurrence": {
+        "owner": "structure/5/binding/0/rhs/body/body/callee",
+        "field": "identifier",
+        "namespace": "value",
+        "role": "use",
+        "name": "ignore",
+        "span": [
+          291,
+          297,
+          false
+        ]
+      },
+      "reason": "outside_selected_pattern_identity_scope"
+    }
+  ],
+  "decisions": [
+    "inventory",
+    "pattern:structure/3/binding/0/pattern",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern/pattern",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/0/pattern",
+    "pattern:structure/3/binding/0/rhs/parameter/0/pattern/pattern/argument/element/1",
+    "pattern:structure/4/binding/0/pattern",
+    "pattern:structure/4/binding/0/rhs/case/0/pattern",
+    "pattern:structure/4/binding/0/rhs/case/0/pattern/pattern",
+    "pattern:structure/5/binding/0/pattern",
+    "pattern:structure/5/binding/0/rhs/parameter/0/pattern",
+    "pattern:structure/5/binding/0/rhs/parameter/0/pattern/argument",
+    "pattern:structure/5/binding/0/rhs/parameter/0/pattern/argument/pattern",
+    "pattern:structure/5/binding/0/rhs/body/binding/0/pattern",
+    "pattern:structure/6/binding/0/pattern",
+    "pattern:structure/6/binding/0/rhs/case/0/pattern",
+    "pattern:structure/6/binding/0/rhs/case/1/pattern",
+    "pattern:structure/7/binding/0/pattern",
+    "pattern:structure/7/binding/0/rhs/case/0/pattern",
+    "pattern:structure/7/binding/0/rhs/case/0/pattern/left",
+    "pattern:structure/7/binding/0/rhs/case/0/pattern/left/argument",
+    "pattern:structure/7/binding/0/rhs/case/0/pattern/right",
+    "pattern:structure/7/binding/0/rhs/case/0/pattern/right/argument",
+    "pattern:structure/7/binding/0/rhs/case/1/pattern",
+    "use:structure/1/type/0/manifest/row/1/argument/0:type",
+    "use:structure/2/type/0/constructor/0/result:type",
+    "use:structure/3/binding/0/rhs/parameter/0/pattern/pattern:constructor",
+    "use:structure/3/binding/0/rhs/body/element/0:identifier",
+    "use:structure/3/binding/0/rhs/body/element/1:identifier",
+    "use:structure/3/binding/0/rhs/body/element/2:identifier",
+    "use:structure/3/binding/0/rhs/body/element/3:identifier",
+    "use:structure/4/binding/0/rhs/case/0/pattern/pattern:type",
+    "use:structure/4/binding/0/rhs/case/0/rhs:identifier",
+    "use:structure/5/binding/0/rhs/parameter/0/pattern:constructor",
+    "use:structure/5/binding/0/rhs/parameter/0/pattern/argument/type:type",
+    "use:structure/5/binding/0/rhs/body/binding/0/constraint/type:type",
+    "use:structure/5/binding/0/rhs/body/binding/0/rhs:identifier",
+    "use:structure/5/binding/0/rhs/body/body/argument/0:identifier",
+    "use:structure/6/binding/0/rhs/case/0/rhs:constructor",
+    "use:structure/6/binding/0/rhs/case/1/rhs:constructor",
+    "use:structure/7/binding/0/rhs/case/0/pattern/left:constructor",
+    "use:structure/7/binding/0/rhs/case/0/pattern/right:constructor",
+    "use:structure/7/binding/0/rhs/case/0/rhs:identifier",
+    "use:structure/7/binding/0/rhs/case/1/pattern:constructor"
+  ]
+}

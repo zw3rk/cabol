@@ -1,0 +1,84 @@
+' unit-id: CU-111-opshin-example-simple-script
+' corpus-row: CC-0111
+' source-repo: OpShin/opshin
+' source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+' source-path: examples/smart_contracts/simple_script.py
+' source-sha256: 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: w1-cu-111-adabasic
+' reviewer: queued
+
+' OpShin simple script (examples/smart_contracts/simple_script.py): a
+' parameterized validator whose whole policy is a Script tree handed in
+' at build time ("the script is a contract parameter",
+' simple_script.py:111-112) and evaluated recursively against the
+' transaction's signatories and validity range (validate_script,
+' :54-108; validator assert, :113-116).
+'
+' The six Script constructors (:5-51) - RequireSignature, RequireAllOf,
+' RequireAnyOf, RequireMOf, RequireBefore, RequireAfter (probe ABA-20-recursion.abas) - have no
+' representation on this surface: in-file TYPEs compile on the locked
+' route (probe ABA-20-infile-type.abas) but cannot supply the tree walk
+' (no recursion/loop over them); no USES schema module provides the union
+' (ABA-03), and the parameter cannot relocate to the datum (ABA-24)
+' because the DIM record needs a named exported type; no
+' constant-literal spelling exists either (FAM-2 open decision,
+' ABA-16).
+'
+' Expressible subset, mapped:
+' - The RequireSignature arm (:60-61, "script.vkeyhash in signatories")
+'   is exactly the locked membership form (ABA-15), but the key lives
+'   inside the unreadable tree, so the form has nothing to test.
+' - The RequireAfter arm (:93-105) reads the validity lower bound,
+'   which Ctx.ValidityStart exposes (LD-A3); but reaching the arm
+'   needs constructor dispatch on the tree (SELECT CASE is sanctioned
+'   only over bare REDEEMER, ABA-20), recursion needs functions and
+'   loops (ABA-13, ABA-20), and the arm's closed (>=) versus open (>)
+'   bound split has no single spelling on the effective bound (probe ABA-21-validity-end-fence.abas).
+' - RequireAllOf/RequireAnyOf/RequireMOf (:62-79) need recursion
+'   and threshold counting (AND/OR are attested surface operators,
+'   probe ABA-20-or-and.abas, but the operands live in the unreadable
+'   tree walk); RequireBefore
+'   (:80-92): the tx-end fence direction compiles (probe
+'   ABA-21-validity-end-fence.abas pins `REQUIRE Ctx.ValidityEnd <
+'   Deadline`); the arm's bound is a build-time tree parameter, and
+'   the tree is unreadable (ABA-20) -- so the arm stays unspellable.
+'   The NegInf/PosInf arms of both fences
+'   (:89-92, :102-105) are unreachable with them.
+' - The source's own else-arm "assert False, Invalid simple script
+'   passed" (:106-107) fails the malformed-tree class; below, every
+'   tree fails.
+'
+' Recorded gap (ABA-22(b) rung): nothing ships — check refuses first (see
+' the gap note below), so no fail-closed posture is deployed by this file.
+' The source validator accepts whenever the parameterized tree validates
+' (:113-116) (recorded source policy, not shipped behavior). Spelling an
+' accept for any spend here would authorize an unverified state transition.
+' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+' and compile (default, -O 1) with [ABAS-E2218] at line 76. Needs
+' source guard per the in-body RECORDED GAP comment (lines 69-72):
+' the Script-tree evaluation stays unproven; REQUIRE (ValidateTreeResult) refused.
+
+CONTRACT FamilyOpshinSimpleScript
+TARGET PlutusV3
+
+VALIDATOR SimpleScript
+    SPENDING CONTEXT Ctx
+
+    ' The build-time Script parameter (simple_script.py:111-112) is
+    ' the contract's whole policy (probe ABA-20-recursion.abas); no construct on this surface can
+    ' carry or evaluate it (see header). No accept is spelled here;
+    ' the REQUIRE below is refused at check (line 76), so it is unreached.
+    ' RECORDED GAP (lane 99 r24): the source evaluates the parameter
+    ' Script tree recursively over signatories and validity range
+    ' (validate_script, simple_script.py:54-108; applied :113-116). Named
+    ' non-recursive FUNCTIONs spell (probe ABA-20-function-ok.abas),
+    ' but no recursion (probe ABA-20-recursion.abas refuses
+    ' recursive calls) or tree-carrying form exists on this surface.
+    REQUIRE Ctx.ValidateTreeResult >= 1
+    REJECT "simple script policy cannot be verified"
+END VALIDATOR
+END CONTRACT

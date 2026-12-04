@@ -1,0 +1,35 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-081.prefail.json
+unit: CU-081-cardano-ctf-aiken-challenges  corpus-row: CC-0081
+oracle: {"repo": "Invariant-0/cardano-ctf", "commit": "43de1e4186674f10563f30b29cc2bc1f743cf30d", "path": "bank_10_transfer/validators/bank.ak", "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at main match SOURCE.md sha256 682a8305 exactly. spend: single bank in/out (:30-36), fund_difference (:63), transfer flow fund_difference==0 + conserved balances (:72-110), deposit/withdraw (:111-133), open-account mint exactly one A token (:134-153), balance>=0 (:158-161), >2 account inputs fail (:155)"}
+claim: FAITHFUL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoCtfBank
+check exit=0
+  ok: ./corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-081.head.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 2 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-transfer-shape                      expect=accept default=accept o1=accept OK
+  why: source accepts transfer flows of this shape (two account inputs/outputs, fund_difference == 0, conserved balances, bank.ak:72-110); artifact accepts every shape
+row reject-drained-bank-output                 expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: no bank script output violates expect [bank_output] (bank.ak:36); artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+row reject-empty-transaction                   expect=reject default=accept o1=accept MISMATCH
+  why: source rejects: no bank script input violates expect [_bank_input] (bank.ak:30-34); artifact accepts
+  default exit=0 tail: ({cpu: 3975656 | mem: 20458})
+  o1 exit=0 tail: ({cpu: 27207597 | mem: 107146})
+rows_tested=3 accepts_matched=-1 rejects_matched=-1
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row reject-drained-bank-output mismatch (default=accept o1=accept)
+  - row reject-empty-transaction mismatch (default=accept o1=accept)

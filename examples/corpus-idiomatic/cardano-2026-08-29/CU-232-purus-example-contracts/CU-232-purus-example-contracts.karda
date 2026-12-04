@@ -1,0 +1,40 @@
+/ unit-id: CU-232-purus-example-contracts
+/ corpus-row: CC-0232
+/ source-repo: mlabs-haskell/purus
+/ source-commit: f4d50126ecccb92cf4d939f0c0a18dc5294c4692
+/ source-path: tests/purus/passing/CoreFn/Validator/Validator.purs
+/ source-sha256: c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d
+/ license: BSD-3-Clause
+/ purpose: spending
+/ base-commit: 68f46c5423621eff4dce67e15aab2fcb68cb4faa
+/ date: 2026-11-26
+/ lane: r39
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ ROUTE (constant-reject, review r38 group E ADDENDUM 16 probe C): the
+/ source guard (anyList (equalsPKH pkh) signatories over a 4-byte woop
+/ stand-in key, Validator.purs:39-53) is unspellable on the locked
+/ surface (the recorded gap: no 4-byte key constant; the pre-gap
+/ datum-key-membership form wrong-accepts datum-key-signed spends).
+/ This translation takes the constant-reject route: a Spending-purpose
+/ cast of the script context plus require["no 28-byte signatory equals
+/ the 4-byte woop stand-in";0b], so every spend rejects (fail-closed).
+/ On all ledger-reachable inputs the source also rejects (signatories
+/ are 28-byte key hashes that never equal the 4-byte "woop" needle),
+/ so artifact and source agree everywhere the ledger can reach.
+/ CLAIM: PARTIAL - 9/9 ledger-reachable rows MATCH at default and -O1;
+/ the 3 ledger-unreachable rows (4-byte signatory present: source
+/ accepts, artifact rejects fail-closed) are included as disclosed
+/ DIFFs, not silent matches (CU-111/CU-112 disclosed-row precedent).
+/ Reviewer battery: review-r38/corpus/E/CU-232/results.txt
+/ reviewer-battery section (12 rows); probe C logs
+/ probe-C-failclosed.{check,default,o1}.out.
+/ Reviewer probe (review r38 group E, ADDENDUM 16 route check for CU-232).
+imports:`PlutusV3;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  require["no 28-byte signatory equals the 4-byte woop stand-in";0b];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,106 @@
+{
+  "source_head": "f7c6e047e6c42c86daef2795158a3109ce7a8f8e",
+  "status": "unaccepted exact proposal; A/B green; narrow provenance audit failed",
+  "files": [
+    {
+      "path": "PROCEDURE.md",
+      "bytes": 7162,
+      "sha256": "3204dbdc7b43264ab5d390e88d2733aeeb218b8d7302fa2a16aef849dd8d1efb"
+    },
+    {
+      "path": "PROPOSED-PUBLICATION-MAPS.patch",
+      "bytes": 6568884,
+      "sha256": "20ae95d73ba0f6b52aab3272ca27a777494d7da6276eb24d27eb8a5c167a9292"
+    },
+    {
+      "path": "REJECTED-PATCH-SERIALIZATION.patch",
+      "bytes": 6561721,
+      "sha256": "6f92e4d84117e1569b657105f6e8d9a2ed8baad99b898701cc476bd15add7a19"
+    },
+    {
+      "path": "RESULT-AND-EXACT-PROPOSAL.md",
+      "bytes": 5548,
+      "sha256": "a6e8fc18445e1e9393dee3413f02323ecb61904e48b430e941293395db1c6699"
+    },
+    {
+      "path": "all-map-position-checks.json",
+      "bytes": 19481,
+      "sha256": "5c30c3e3db79988bb46d5423a7916484e0f497c7492812beb81eb0673101e0e5"
+    },
+    {
+      "path": "analysis-summary.json",
+      "bytes": 413,
+      "sha256": "387dd7fd0ea7cfea91406d13f06d234db71b4a34b6f40f8f6c80c61f3fac0d32"
+    },
+    {
+      "path": "analyze-delta.py",
+      "bytes": 3512,
+      "sha256": "43587c05d10a519dc36fa830a0810f6060f223be0f7842c87ac8c0ddcbbedf16"
+    },
+    {
+      "path": "delta.json",
+      "bytes": 414726,
+      "sha256": "b3bd36c07fd703f90691c29f55eb68d9c035aa52af1761280febb313b35ad261"
+    },
+    {
+      "path": "generation-a.log",
+      "bytes": 13624,
+      "sha256": "ef3e7701c55024f153a1adc2189b3a33c070d0b20281c7ab20b300457b0dcf66"
+    },
+    {
+      "path": "generation-b.log",
+      "bytes": 13624,
+      "sha256": "ef3e7701c55024f153a1adc2189b3a33c070d0b20281c7ab20b300457b0dcf66"
+    },
+    {
+      "path": "map-origin-analysis.json",
+      "bytes": 6176971,
+      "sha256": "062a1ccd4ce2491647b7b5a316ee88127809a26b7d4f9c932a6fd1f041d12949"
+    },
+    {
+      "path": "patch-apply-check-first-failure.json",
+      "bytes": 387,
+      "sha256": "f40a88e53d4ce6dbbcf71d9581c78a7142b6889717fc3aec27f3fef5c4b2b3e8"
+    },
+    {
+      "path": "patch-apply-check.json",
+      "bytes": 319,
+      "sha256": "dd35bbd3335ac30434386d2a788ebce9f62c71eda63194a8bcd967410a051df7"
+    },
+    {
+      "path": "plan.json",
+      "bytes": 200030,
+      "sha256": "9a23021f59b307fb6888029bf06c7f821c8bf63a1e2a0126f3d76e6c75144b6c"
+    },
+    {
+      "path": "pretty-map-audit.log",
+      "bytes": 206,
+      "sha256": "c563a4db688a6ee20f10cbb78975e6422c0e1a8a0014dcacccb7786a13576fdc"
+    },
+    {
+      "path": "run-candidates.py",
+      "bytes": 2925,
+      "sha256": "814bbd3b1d2071b62f5ba69e19cd70a903454f029687f0cc123dcaa92f8a8059"
+    },
+    {
+      "path": "generation-a/results.json",
+      "bytes": 163962,
+      "sha256": "72bfda1aa77630c88a5799f5b065b98bae5a0955d1b527e88fc42fccf8e155c3"
+    },
+    {
+      "path": "generation-a/cabol",
+      "bytes": 15404664,
+      "sha256": "09848eedddeffedde49b9ee31311ee62a2399105a462cb0a947aa81bf3fba27c"
+    },
+    {
+      "path": "generation-b/results.json",
+      "bytes": 163957,
+      "sha256": "9039eec3af8fe7f2ce6e6bc92b00dd6f29be42e06f6a19690d2a3946d463a9f9"
+    },
+    {
+      "path": "generation-b/cabol",
+      "bytes": 15404664,
+      "sha256": "09848eedddeffedde49b9ee31311ee62a2399105a462cb0a947aa81bf3fba27c"
+    }
+  ]
+}

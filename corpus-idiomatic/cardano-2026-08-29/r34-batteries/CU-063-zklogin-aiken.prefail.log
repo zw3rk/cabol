@@ -1,0 +1,24 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-063-zklogin-aiken.prefail.log
+unit: CU-063-zklogin-aiken  corpus-row: CC-0063
+oracle: {"blob_sha": "ff0969befbac4b0ab8aa6f06622b370b4cf7edff", "commit": "315893c64eb782634906992d47191489eb0f01c8", "note": "fail closed: every conjunct inexpressible (redeemer-carried Groth16/ephemeral/validity legs, zk_login.ak:22-34; header :62-94); body admits nothing (header :96-107); PRE-GAP form battery", "path": "backend/validators/zk_login.ak", "repo": "eryxcoop/zklogin-aiken", "sha256": "78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_94_7572
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row reject-proof-less-spend  expect=reject
+  why: spend carries no Groth16 proof: zk_verify_or_fail fails unless groth_verify succeeds (zk_login.ak:75-78); artifact rejects
+  default=reject o1=reject OK
+row reject-unsigned-ephemeral  expect=reject
+  why: ephemeral-key hash absent from signatories: verifies_ephemeral_signature demands blake2b_224(epk) in signatories (zk_login.ak:28); artifact rejects
+  default=reject o1=reject OK
+row reject-wrong-validity  expect=reject
+  why: validity opens at 99999999, past any max_epoch: max_epoch_is_valid demands the whole range equal entirely_before(max_epoch) (zk_login.ak:30); artifact rejects
+  default=reject o1=reject OK
+row accept-proof-shape-spend  expect=accept
+  why: source accepts the zkLogin spend whose validity lies entirely before max_epoch (zk_login.ak:30), whose extra signatories include blake2b_224(ephemeral_public_key) (zk_login.ak:28; ephemeral_auth.ak:6-8), and whose Groth16 proof verifies over the pinned vk, proof list and public inputs (zk_login.ak:75-78; fixture shape per test_proof_is_valid zk_login.ak:86-126); artifact rejects: fail-closed 0b admits nothing
+  default=reject o1=reject MISMATCH
+rows_tested=4 accepts_matched=0 rejects_matched=3
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-proof-shape-spend mismatch (default=reject o1=reject)

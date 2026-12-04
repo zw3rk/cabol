@@ -1,0 +1,191 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MULTISIG-ROTATION.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-02".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * 3-of-N multi-sig spending vault with signer-set rotation.
+      *
+      * Distinct from the existing treasury contract (which
+      * implements a daily-limit + threshold approval mode but
+      * has a fixed signer set): this contract lets the current
+      * threshold of signers rotate to a new signer set, so
+      * compromised or retired keys can be replaced without
+      * tearing down the entire vault.
+      *
+      * Datum carries three signer PKHs, a configurable
+      * THRESHOLD (≤ 3), a monotonically-increasing NONCE for
+      * rotation ordering, and the POOL-BALANCE.
+      *
+      * Two actions:
+      *
+      *   SPEND (0):
+      *     Redeemer supplies (AMOUNT, RECIPIENT-PKH) plus three
+      *     PRESENT-i flags. For each present flag the validator
+      *     verifies SIGNER-i has signed; the count must reach
+      *     THRESHOLD. RECIPIENT is paid AMOUNT lovelace;
+      *     continuing pool datum keeps the signer set + threshold
+      *     + nonce unchanged and drops POOL-BALANCE by AMOUNT.
+      *
+      *   ROTATE (1):
+      *     Same threshold-of-N signature check on the CURRENT
+      *     signer set. Redeemer supplies (NEW-SIGNER-0,
+      *     NEW-SIGNER-1, NEW-SIGNER-2, NEW-THRESHOLD).
+      *     Continuing pool datum installs the new triple +
+      *     threshold and bumps NONCE by 1. POOL-BALANCE is
+      *     unchanged on a rotation.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT VAULT-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababcafe111111ab17".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL          PIC X(1) VALUE x"".
+          05 WS-ADA-NAME         PIC X(1) VALUE x"".
+       01 WS-NEW.
+          05 WS-VOTES            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-BALANCE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEW-NONCE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-S0      PIC X(28) VALUE
+              x"00000000000000000000000000000000000000000000000000000000".
+          05 WS-EXPECTED-S1      PIC X(28) VALUE
+              x"00000000000000000000000000000000000000000000000000000000".
+          05 WS-EXPECTED-S2      PIC X(28) VALUE
+              x"00000000000000000000000000000000000000000000000000000000".
+          05 WS-EXPECTED-THRESH  PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-OUT-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAID             PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 VAULT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 VAULT-REDEEMER.
+          10 ACTION              PIC 9(1).
+             88 ACT-SPEND        VALUE 0.
+             88 ACT-ROTATE       VALUE 1.
+          10 PRESENT-0           PIC 9(1).
+          10 PRESENT-1           PIC 9(1).
+          10 PRESENT-2           PIC 9(1).
+          10 AMOUNT              PIC S9(18) USAGE COMP-5.
+          10 RECIPIENT-PKH       PIC X(28).
+          10 NEW-SIGNER-0        PIC X(28).
+          10 NEW-SIGNER-1        PIC X(28).
+          10 NEW-SIGNER-2        PIC X(28).
+          10 NEW-THRESHOLD       PIC S9(18) USAGE COMP-5.
+      *
+       05 SCRIPT-INFO.
+
+      *
+       10 VAULT-DATUM.
+          15 SIGNER-0            PIC X(28).
+          15 SIGNER-1            PIC X(28).
+          15 SIGNER-2            PIC X(28).
+          15 THRESHOLD           PIC S9(18) USAGE COMP-5.
+          15 NONCE               PIC S9(18) USAGE COMP-5.
+          15 POOL-BALANCE        PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VAULT.
+      *
+      *    Tally present-flagged signatures up to the threshold.
+           CALL "count-signatures-in"
+              USING PRESENT-0 SIGNER-0
+                    PRESENT-1 SIGNER-1
+                    PRESENT-2 SIGNER-2
+              RETURNING WS-VOTES.
+           IF WS-VOTES < THRESHOLD
+              REJECT BECAUSE
+                 "threshold of signatures not met"
+           END-IF.
+      *
+           EVALUATE TRUE
+              WHEN ACT-SPEND
+                 PERFORM HANDLE-SPEND
+              WHEN ACT-ROTATE
+                 PERFORM HANDLE-ROTATE
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+      *
+      *    ============ COMMON CONTINUING-OUTPUT ============
+      *
+           CALL "count-tx-outputs-at-script"
+              USING VAULT-SCRIPT RETURNING WS-OUT-COUNT.
+           IF WS-OUT-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE
+                 "must produce exactly one continuing vault output"
+           END-IF.
+      *
+           ASSERT OUTPUT 0 AT SCRIPT-HASH VAULT-SCRIPT.
+      *
+           ASSERT OUTPUT 0 HAS-DATUM FROM VAULT-DATUM
+              REPLACING SIGNER-0 BY WS-EXPECTED-S0
+                        SIGNER-1 BY WS-EXPECTED-S1
+                        SIGNER-2 BY WS-EXPECTED-S2
+                        THRESHOLD BY WS-EXPECTED-THRESH
+                        NONCE BY WS-NEW-NONCE
+                        POOL-BALANCE BY WS-NEW-BALANCE.
+      *
+           CALL "sum-output-value-at-script"
+              USING VAULT-SCRIPT WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-OUT-LOVELACE.
+           IF WS-OUT-LOVELACE IS NOT EQUAL TO WS-NEW-BALANCE
+              REJECT BECAUSE
+                 "continuing pool lovelace mismatch"
+           END-IF.
+      *
+           ACCEPT.
+      *
+      *    ===================== SPEND =====================
+       HANDLE-SPEND.
+           IF AMOUNT <= 0
+              REJECT BECAUSE "AMOUNT must be positive"
+           END-IF.
+           IF AMOUNT > POOL-BALANCE
+              REJECT BECAUSE "AMOUNT exceeds POOL-BALANCE"
+           END-IF.
+      *
+           CALL "value-paid-to-pubkey"
+              USING RECIPIENT-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-PAID.
+           IF WS-PAID < AMOUNT
+              REJECT BECAUSE "RECIPIENT underpaid"
+           END-IF.
+      *
+      *    Continuing vault: same signers / threshold / nonce,
+      *    balance decremented.
+           MOVE SIGNER-0 TO WS-EXPECTED-S0.
+           MOVE SIGNER-1 TO WS-EXPECTED-S1.
+           MOVE SIGNER-2 TO WS-EXPECTED-S2.
+           COMPUTE WS-EXPECTED-THRESH = THRESHOLD.
+           COMPUTE WS-NEW-NONCE       = NONCE.
+           COMPUTE WS-NEW-BALANCE     = POOL-BALANCE - AMOUNT.
+      *
+      *    ===================== ROTATE =====================
+       HANDLE-ROTATE.
+           IF NEW-THRESHOLD <= 0
+              REJECT BECAUSE "NEW-THRESHOLD must be positive"
+           END-IF.
+           IF NEW-THRESHOLD > 3
+              REJECT BECAUSE "NEW-THRESHOLD cannot exceed 3 signers"
+           END-IF.
+      *
+           MOVE NEW-SIGNER-0 TO WS-EXPECTED-S0.
+           MOVE NEW-SIGNER-1 TO WS-EXPECTED-S1.
+           MOVE NEW-SIGNER-2 TO WS-EXPECTED-S2.
+           COMPUTE WS-EXPECTED-THRESH = NEW-THRESHOLD.
+           COMPUTE WS-NEW-NONCE       = NONCE + 1.
+           COMPUTE WS-NEW-BALANCE     = POOL-BALANCE.
+      *
+       END CONTRACT MULTISIG-ROTATION.

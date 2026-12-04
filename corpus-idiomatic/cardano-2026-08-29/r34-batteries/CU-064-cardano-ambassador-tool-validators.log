@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-064-cardano-ambassador-tool-validators.log
+unit: CU-064-cardano-ambassador-tool-validators  corpus-row: CC-0064
+oracle: {"blob_sha": "4d1b30df511d642e45e1f13f0b5d6b6aedad7df8", "commit": "77297436704b93ba53887a0284203a4b264e64ad", "note": "converted form refuses instead of shipping the guard-free path", "path": "on-chain/validators/proposal/spend.ak", "repo": "cardano-foundation/cardano-ambassador-tool", "sha256": "ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 135, column 5-line 135, column 28: unknown function `OnlyProposalTokenBurned`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 135, column 5-line 135, column 28: unknown function `OnlyProposalTokenBurned`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

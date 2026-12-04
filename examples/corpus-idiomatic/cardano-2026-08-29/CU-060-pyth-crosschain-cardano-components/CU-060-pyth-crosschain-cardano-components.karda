@@ -1,0 +1,172 @@
+/ unit-id: CU-060-pyth-crosschain-cardano-components
+/ corpus-row: CC-0060
+/ source-repo: pyth-network/pyth-crosschain
+/ source-commit: 465e8dcb5592c57b4909a6cb933d58d6d6b50a43
+/ source-path: lazer/contracts/cardano/validators/pyth_price.ak
+/ source-sha256: e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9
+/ license: Apache-2.0
+/ purpose: certifying/rewarding (publish/withdraw endpoints; no locked combinator for either -- no entry registered)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0060-karda
+/ reviewer: queued
+
+/ Pyth crosschain -- Cardano components: the pyth_price price-feed
+/ validator (Pyth Network pyth-lazer-cardano contracts,
+/ lazer/contracts/cardano/validators/pyth_price.ak), translated onto
+/ the locked Karda surface (locked FC01 fixture layer: slash
+/ comments and q-shaped bindings). One parameterized validator
+/ pyth_price(pyth_id: StateId) (source line 16; StateId = PolicyId,
+/ lib/state.ak:14-15) with two non-spending endpoints and a failing
+/ else arm (42-44). The repo's DESIGN.md (lines 128-147, "Zero-
+/ withdraw trick") explains the shape: the validator is deployed as
+/ a programmable stake-reward address; users withdraw zero from it
+/ to get their transaction's price updates verified, then read the
+/ verified redeemer back out of the transaction.
+/
+/ publish (source lines 17-20): the certificate endpoint. The
+/ redeemer is typed Never (uninhabited, unused). The body demands
+/ the certificate be a RegisterCredential -- the payload credential
+/ is ignored ({ .. }) -- and then returns True: the registration
+/ half of the pair, making the script credential a reward address
+/ that withdraw can later draw from.
+/
+/ withdraw (source lines 22-40): the rewarding endpoint -- the
+/ price-update gate. The redeemer is the withdrawal Credential.
+/ Four ordered demands: (1) the Pyth state datum is found among the
+/ transaction's reference inputs, state.find(pyth_state.config,
+/ pyth_id, self.reference_inputs) (23-24); the finder (lib/state.ak:
+/ 17-33) takes the reference input whose output strictly holds the
+/ state NFT (policy id = pyth_id, asset name = config.state_nft;
+/ config = StateConfig{state_nft: "Pyth State", owner_nft: "Pyth
+/ Ops"}, validators/pyth_state.ak:16-17), demands a script payment
+/ credential and an inline datum, and fails when no input
+/ qualifies. (2) the withdrawal credential is a Script credential
+/ carrying hash (25). (3) is_active_withdraw_script (26): hash is
+/ the state's current withdraw_script, or a deprecated entry whose
+/ validity window contains the transaction's whole validity range
+/ (47-58). (4) every update byte-array parses and verifies --
+/ message.parse_and_verify(update, pyth.trusted_signers,
+/ self.validity_range) under list.for_each with expect-failure
+/ (27-38); only then True. The state record Pyth{governance;
+/ trusted_signers; deprecated_withdraw_scripts; withdraw_script} is
+/ constructed at 103-110; trusted signers carry their own validity
+/ windows (Pair(pubkey, interval.before(t)), test at 126);
+/ deprecated entries are Pair(validity, hash), built on
+/ withdraw-script upgrade (validators/pyth_state.ak:111-122) and
+/ typed Pairs<ValidityRange, ScriptHash> (pyth_state.ak:127-136).
+/
+/ message.parse_and_verify belongs to the aiken.lock-pinned external
+/ dependency pyth-network/pyth-lazer-cardano@main (aiken.lock
+/ dependency block; package etag 5b972db4...), not vendored at this
+/ commit; its contract is taken from the pinned call site (31-38):
+/ parse the signed price-update message and verify its signatures
+/ against the state's trusted signers within the transaction's
+/ validity range, failing on any malformed or untrusted update. The
+/ repo's own Wormhole VAA verifier (lib/wormhole/vaa.ak:45-59) shows
+/ the verification family's machinery: binary parser combinators, a
+/ double keccak_256 digest, secp256k1 public keys, and a quorum walk
+/ over the signature list.
+/
+/ Mapping: the purposes are recorded, not swapped. The frozen locked
+/ extension list is exactly module, imports:, constrType, cast,
+/ spendingValidator, exportValidator (PHASE8 authority, "Karda"
+/ freeze paragraph; KRD-15(2)); no certifying or rewarding
+/ combinator exists, and the validator declares NO spending
+/ endpoint, so a spendingValidator registration would fabricate both
+/ a purpose and a required-Just datum the source does not have (the
+/ CU-084/CU-104 disposition for non-spending endpoint logic). The
+/ artifact records the gap and registers no entry (KRD-17 no-export
+/ posture).
+/
+/ Inexpressible legs, recorded not silenced:
+/
+/ PUBLISH-CERT (17-20): the RegisterCredential discrimination needs
+/ a certificates view and constructor inspection under
+/ expect-failure; no locked view exposes the certificate and there
+/ is no expect (KRD-15(4), KRD-15(5)/(6) family).
+/
+/ WD-STATE (23-24): the state fetch needs the reference-inputs
+/ view, a strict NFT-in-value check, payment-credential resolution,
+/ and an inline-datum decode; no sanctioned TxInfo view exposes
+/ reference inputs, values, addresses, or datums (KRD-15(5)/(6)).
+/
+/ WD-CREDENTIAL (25): Script(hash) discrimination needs
+/ constructor-tag inspection under expect-failure; no expect, no
+/ constructor dispatch on this surface (KRD-15(4)).
+/
+/ WD-UPDATES (27-38): the every-update universal over byte-arrays,
+/ each carrying binary message parsing and signature verification,
+/ needs byte-level decoding and crypto primitives (the keccak /
+/ secp256k1 family; the units.jsonl row's flagged VAA byte-parsing
+/ budget); none is attested on the locked surface. No weaker
+/ surrogate (e.g. a non-empty-updates check) is fabricated -- a
+/ surrogate would state a weaker rule than the source's per-update
+/ verification (the CU-084 lesson).
+/
+/ WD-DISJUNCTION (52): the primary-OR-any-deprecated decision needs
+/ the scalar disjunction and an any-traversal over Pair records;
+/ the attested family idiom is the scalar & conjunction over short
+/ per-leg bindings (CU-088 karda, the attested-family-idiom note),
+/ no accepted karda artifact spells scalar |, and
+/ Pairs<ValidityRange, ScriptHash> have no constrType spelling on a
+/ non-spending path (KRD-14). The disjunction and the traversal
+/ stay contract; their two arm decisions are rendered below.
+/
+/ The parameter pyth_id has no locked destination: the surface has
+/ no frozen identity-literal spelling (KRD-12), the datum-module
+/ relocation default (KRD-19(3)) has no datum module to live in on
+/ a non-spending path, and placeholder key literals are forbidden,
+/ so it remains a named contract parameter only (the CU-104
+/ disposition). The test scaffolding (test_tx, test_signed_price,
+/ test_signer_pubkey, signer_ref_input, the two hash consts, and
+/ the six probe tests, 60-214) is host-side code with no
+/ locked-surface counterpart; not translated.
+/
+/ What the locked surface does express are the two
+/ is_active_withdraw_script arm decisions, rendered as pure Boolean
+/ kernels over relocated parameters -- the state record's script
+/ hashes and the window/range bounds arrive by parameter (the
+/ CU-084 amounts / CU-085 inputs / CU-089 resolved-bounds device);
+/ equality and the >= comparison and the scalar & conjunction are
+/ the attested idiom (KRD-15 list; CU-088).
+
+/ withdrawScriptActive: is_active_withdraw_script's primary disjunct
+/ (source line 52, left arm): the withdrawing script's hash must
+/ equal the state's current withdraw_script. Arguments arrive by
+/ parameter: the state record is fetched from a reference input
+/ (WD-STATE above), a traversal this surface does not sanction.
+/ 1b: the withdrawing script is the current one; 0b: it is not.
+withdrawScriptActive:{[withdrawScript;hash]
+  matches:withdrawScript=hash;
+  matches };
+
+/ deprecatedScriptActive: is_active_withdraw_script's deprecated
+/ disjunct per entry (source lines 54-55, the list.any body):
+/ deprecated == hash && interval.includes(validity, range) -- the
+/ entry's hash matches AND the entry's validity window contains the
+/ transaction's whole validity range. The window and range bounds
+/ arrive already resolved to inclusive integers; the open/closed
+/ flag handling and the infinite-bound classes of interval.includes
+/ are the recorded gap (the CU-089 device). The coverage legs are
+/ spelled with the attested >= comparison; hash matching is
+/ equality. 1b admits the deprecated entry; 0b rejects it. The
+/ list.any traversal over the Pair records and the primary-OR-
+/ deprecated disjunction around this kernel stay contract.
+deprecatedScriptActive:{[deprecatedHash;hash;windowLower;windowUpper;rangeLower;rangeUpper]
+  hashMatches:deprecatedHash=hash;
+  lowerInside:rangeLower>=windowLower;
+  upperInside:windowUpper>=rangeUpper;
+  active:hashMatches&lowerInside&upperInside;
+  active };
+
+/ Net acceptance relation: no entry is registered, so the artifact
+/ deploys nothing -- it accepts nothing and rejects nothing.
+/ Against the source the relation is neither weaker nor stronger as
+/ a policy: the source defines no spending endpoint (its checks
+/ live in a certifying and a rewarding endpoint, which no locked
+/ combinator can state), every decision leg with policy content
+/ that the surface can spell is rendered above, and the omissions
+/ are ledger views, constructor inspection, binary message parsing,
+/ and signature-verification machinery -- never a weaker surrogate
+/ that would accept a transaction the source rejects.

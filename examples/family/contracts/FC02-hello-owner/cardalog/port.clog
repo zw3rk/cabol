@@ -1,0 +1,24 @@
+% FC02 hello-owner — locked module (FAM-1 rewrite of the typed port source).
+% The owner key is a validated pkh fact; the redeemer must be the exact
+% "Hello, World!" message and the owner must sign. Shape (fee-hunt r4):
+% the message is read explicitly with redeemer_as_bytes/2 and compared
+% as a string (G1+G6) rather than head-spelled (G2): the explicit form
+% lowers leaner under -O1 and keeps the older route's rejection kinds
+% on non-bytes redeemers (evaluator failure, as on the typed route).
+% The spending datum stays a wildcard, faithful to the typed source.
+:- module(fc02_hello_owner_port, [hello_owner/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(hello_owner/1).
+
+hello_owner(
+    script_context(
+        TxInfo,
+        Redeemer,
+        spending_script(_TxOutRef, _)
+    )
+) :-
+    redeemer_as_bytes(Redeemer, Msg),
+    Msg = "Hello, World!",
+    tx_signer(TxInfo, pkh('0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898')).

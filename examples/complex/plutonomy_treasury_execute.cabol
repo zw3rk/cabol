@@ -1,0 +1,127 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PLUTONOMY-TREASURY-EXECUTE.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-06-05".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Plutonomy / DAO treasury execution endpoint.
+      *
+      * This spending validator completes the multi-script story:
+      *
+      *   1. `conway_treasury_propose` gates creation of a
+      *      TreasuryWithdrawals governance action.
+      *   2. `conway_dao_voting` gates the DRep vote with a
+      *      controlling governance token.
+      *   3. This treasury validator releases funds only when the
+      *      transaction also consumes the approved proposal UTxO
+      *      and the proposal payload commits to this exact payout.
+      *
+      * The proposal UTxO shape mirrors `proposal_validator.cabol`:
+      * field 0 = PROPOSAL-ID, field 2 = PROP-STATE, field 8 =
+      * PAYLOAD-HASH. The executor expects the proposal input to
+      * still be QUEUED; the proposal validator in the same tx
+      * handles the QUEUED -> EXECUTED transition.
+      *
+      * Payload commitment:
+      *
+      *   sha256(RECIPIENT-PKH || PAY-POLICY || PAY-NAME ||
+      *          integer-to-bytestring(TRUE, 8, AMOUNT))
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT PROP-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "babababababababababababababababababababababababababababa".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-CONST.
+          05 WS-PROP-QUEUED       PIC 9(1) VALUE 1.
+       01 WS-PROP.
+          05 WS-PROP-STATE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PROP-ID           PIC X(28) VALUE SPACES.
+          05 WS-PROP-PAYLOAD      PIC X(32) VALUE SPACES.
+       01 WS-COMMIT.
+          05 WS-AMT-CACHE         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-AMT-BS            PIC X(8) VALUE SPACES.
+          05 WS-CONCAT-1          PIC X(56) VALUE SPACES.
+          05 WS-CONCAT-2          PIC X(58) VALUE SPACES.
+          05 WS-CONCAT-3          PIC X(66) VALUE SPACES.
+          05 WS-EXPECTED-PAYLOAD  PIC X(32) VALUE SPACES.
+       01 WS-PAYOUT.
+          05 WS-PAID-AMT          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TREASURY-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 TREASURY-REDEEMER.
+          10 FILLER PIC X(1).
+      *
+       05 SCRIPT-INFO.
+
+       10 TREASURY-DATUM.
+          15 EXPECTED-PROPOSAL-ID PIC X(28).
+          15 RECIPIENT-PKH        PIC X(28).
+          15 PAY-POLICY           PIC X(28).
+          15 PAY-NAME             PIC X(2).
+          15 AMOUNT               PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       EXECUTE-PAYOUT.
+      *    The tx must consume a proposal UTxO at the expected
+      *    script. The read-input calls below also require an inline
+      *    datum, but this assertion makes the coupling explicit in
+      *    the source.
+           ASSERT TX-INPUT AT SCRIPT-HASH PROP-SCRIPT.
+      *
+           CALL "read-input-datum-field-bytes"
+              USING PROP-SCRIPT 0
+              RETURNING WS-PROP-ID.
+           IF WS-PROP-ID IS NOT EQUAL TO EXPECTED-PROPOSAL-ID
+              REJECT BECAUSE
+                 "treasury payout is coupled to a different proposal"
+           END-IF.
+      *
+           CALL "read-input-datum-field-int"
+              USING PROP-SCRIPT 2
+              RETURNING WS-PROP-STATE.
+           IF WS-PROP-STATE IS NOT EQUAL TO WS-PROP-QUEUED
+              REJECT BECAUSE
+                 "coupled proposal is not queued for execution"
+           END-IF.
+      *
+           CALL "read-input-datum-field-bytes"
+              USING PROP-SCRIPT 8
+              RETURNING WS-PROP-PAYLOAD.
+      *
+           MOVE AMOUNT TO WS-AMT-CACHE.
+           MOVE FUNCTION INTEGER-TO-BYTESTRING(
+                  TRUE, 8, WS-AMT-CACHE) TO WS-AMT-BS.
+           MOVE FUNCTION APPEND-BYTESTRING(
+                  RECIPIENT-PKH, PAY-POLICY) TO WS-CONCAT-1.
+           MOVE FUNCTION APPEND-BYTESTRING(
+                  WS-CONCAT-1, PAY-NAME) TO WS-CONCAT-2.
+           MOVE FUNCTION APPEND-BYTESTRING(
+                  WS-CONCAT-2, WS-AMT-BS) TO WS-CONCAT-3.
+           MOVE FUNCTION SHA-256(WS-CONCAT-3)
+              TO WS-EXPECTED-PAYLOAD.
+           IF WS-PROP-PAYLOAD IS NOT EQUAL TO WS-EXPECTED-PAYLOAD
+              REJECT BECAUSE
+                 "proposal payload does not commit to this payout"
+           END-IF.
+      *
+           CALL "value-paid-to-pubkey"
+              USING RECIPIENT-PKH PAY-POLICY PAY-NAME
+              RETURNING WS-PAID-AMT.
+           IF WS-PAID-AMT IS LESS THAN AMOUNT
+              REJECT BECAUSE "treasury recipient underpaid"
+           END-IF.
+      *
+           ACCEPT.
+      *
+       END CONTRACT PLUTONOMY-TREASURY-EXECUTE.

@@ -1,0 +1,2672 @@
+{
+  "format": "cabol-midnight-product-status",
+  "version": 1,
+  "goal": "fully implement lode/MIDNIGHT-PRODUCT-WORKFLOW-PLAN.md",
+  "status": "core-workflow-implemented-qualified-local-devnet-integrated",
+  "controllerWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "controllerBranch": "midnight/product-controller-20261003",
+  "baseline": "2b6ca1ed034018cd63dcaa8853d4f75d94019529",
+  "previousGoalTurn": {
+    "classification": "progress",
+    "evidence": [
+      "Prior turn: realcurrent09gd replay18PASS and pipeline+controllerwrapperindependentACCEPT, candidate6b merged with unchangedfilesets.",
+      "This turn: sourcecaptured678 integratedasa83 with original29pathsexact; inheritedregistrationloss verified and routedtoisolatedwriter.",
+      "Latest: accepted Dune restoration integrated8b; quoted duplicate guard finding archived and isolated repair dispatched; accepted read-only pipeline observation49885 started below load threshold.",
+      "Actual new preprod pipeline observation finished incomplete but preserved176 valid numeric rows and70 paired samples; independent interpretation and fresh quote-guard review now running. This is new measured progress, not a readiness claim.",
+      "This continuation: final sourceguard independentlyACCEPTED/integrated/rootMake24PASS; new native derivation evaluated641files exact; pipeline numeric interpretation ACCEPTED and narrow inner-timer writer dispatched.",
+      "Fresh captured678 compiler native build80127 terminalPASS, immutablewq output; newMake3 and unchanged13 source guardsPASS. Inner helper review found a final-duration numeric defect; isolated additive repair is running. No current proof/live or wallet completion claim.",
+      "Fresh captured678 installed11/offline12/SDK6/replay18 with3realproofs allPASS; new22Node/3Makecentral targetPASS after independentlyaccepted clock fix integration. Currentnewcompiler devnet61316 nowLIVE.",
+      "Currentcaptured678 exactwq devnet61316 terminalPASS:42steps5distinctconfirmedtransactions9reads3laterstatus/resume; no preprod/mainnet qualification.",
+      "Fresh inner-helper three-stream read-only observation17134 started under reviewedbelow40 preflight at executionHeadb5; currentdevnet and all native prerequisite gates alreadyterminalPASS.",
+      "Actualinner-helper17134 finished numeric observation but walletincomplete;271validrows78paired samples; rootdelta helper shares99.9606%shielded/99.9526%dust in unique activeepochs with matchingcounts; interpretationreviewpending,nooptimizationclaim.",
+      "Currentcandidate770 full81acceptance9744terminalPASS140.321s with0fail/errors/skips under unchanged180+5; all mockfailures are expectednegative controls, not chain/proof claims.",
+      "Full195Node54363terminalPASS90407.817958ms,0fail/cancel/skips; full81acceptancealreadyPASS. Actualpackage SDK dependency seams configured, no skipped-case relabeling.",
+      "Prior goal turn completed currentnative/installed/proof/devnet42 and full81acceptance/full195runtime gates, independent measurement/evidence acceptance, committed all publicraws. This turndispatches exact isolated default-off inner replay instrumentation; source regression commonbuild67527 is confirmedLIVE after below40 preflight.",
+      "Status-request continuation: independent four-stream diagnostic review REVISE with four verified findings; corrections dispatched to new isolated worktree without existing-test edits. Narrow current-summary/scheduling review ACCEPT integrated; heavy load 70.109375 prevents actual compiled or live measurement invocation.",
+      "Diagnostic R1-R4 correction committed156e89353/result6443a5262 with19new paired guards. Precise one-field fixture patch prepared and explicit approval requested, unapplied. Independent Astra xhigh review dispatched at exact source156. Host load52.4423828125 still holds heavy gates; no live measurement.",
+      "Fresh review ebe89b26d independently resolves R1-R4 and verifies new R5 paired phantom-elapsed defect; raw report archived at7e7ee574d. New exact task worktree preserves6443 partial; bounded R5 WO prepared. Current compiled gate preflight exits75 atload59.1582 before log/process/tests.",
+      "R5 source6c/resultb4c committed with10new paired guards; fresh independent report2730 accepts SOURCE ONLY, resolves R1-R5,12edgecontrols and43-file/AST preservation verified. Raw review archiveda26b. Actual63 remains61PASS/2unmodifiedfixtureFAIL; explicit approval pending. Compilerpreflight75 atload47.4775 creates no log/process/tests.",
+      "User resume: host capacity clears23.5669; actual source productOCaml gate4034 PASS69.479s atcandidate04b, observed60OUnit leaves+2Python+standalone/publicCLI checks. Ownedgroup75565 independentlyabsent. Rawpubliclog/qualification archived; fixture approval not inferred.",
+      "Actual current compatibility18895 PASS202.13s at04b:41selectedMidnight,718deselected(notpasses),27Cardano+46LSP forced. Ownedgroup4107 independentlyabsent. Rawpubliclog/exact qualification archived; no private/SDK/proof/chain or diagnostic63 qualification implied.",
+      "Current CLI tokens80267 actualFAIL136.862s at04b:leg4exit4 andleg6exit1; other4guardlegs show no failures. Built source _build_midnight, no installed substitution. Rawfailure archived, ownedgroup37662 independentlyabsent; cause unverified and tests unchanged."
+    ]
+  },
+  "schemaFreeze": "test/midnight_product/fixtures/protocol-v1.json",
+  "laneSnapshotPolicy": "Lane delivery rows below are historical source-review snapshots. Their older install/proof/live/final-recipe pending wording is superseded by current gates, currentQualificationCandidate and final* execution records; source verdicts retain their original scope.",
+  "lanes": {
+    "A": {
+      "status": "review-accepted",
+      "agent": "/root/implement_toolchain",
+      "branch": "midnight/product-toolchain-20261003",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-toolchain-20261003",
+      "workOrder": "lode/midnight-product-work-orders/A-toolchain.json",
+      "evidence": "Astra xhigh ACCEPT; pinned Nix ZKIR installed; bounded resolver/runner tests pass"
+    },
+    "B": {
+      "status": "review-accepted-install-proof-pending",
+      "agent": "/root/implement_lifecycle",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-lifecycle-20261003",
+      "evidence": "REVIEW-B-CONTROLLER-4 ACCEPT at12d6006aa. Four findings closed; independently lifecycle/package/14bridge/PythonCLI/publicOCamlreproducer/embeddedrunner/27CLI cases/legacyreplayfixture pass;22pins match. Fresh realnativecompile/installation/proof qualification pending."
+    },
+    "C": {
+      "status": "review-accepted",
+      "agent": "/root/implement_abi",
+      "branch": "midnight/product-abi-20261003",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-abi-20261003",
+      "workOrder": "lode/midnight-product-work-orders/C-abi.json",
+      "evidence": "Source name collisions rejected; uint width follow-up ACCEPT in REVIEW-D-C2-1; lossless scalar tests pass"
+    },
+    "D": {
+      "status": "review-accepted-install-live-pending",
+      "agent": "/root/implement_runtime",
+      "branch": "midnight/product-runtime-20261003",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-runtime-20261003",
+      "workOrder": "lode/midnight-product-work-orders/D-runtime.json",
+      "evidence": "REVIEW-D-E-F-H-3 ACCEPT at e41915b33, closes SDK devnet network mapping. Independent runtime56 + F48 + E23 + H11 =138 tests, zero skips; actual composed SDK deployment/dry-ledger cross-network controls pass. Native/default closure and live proof/chain gates remain pending.",
+      "followup": "REVIEW-LOCAL-OUTCOME-1 ACCEPT at865ffbd99,93Node/16bridge plus receiptidentity probe,zero skips. All five user-approved test corrections verified; source only."
+    },
+    "E": {
+      "status": "review-accepted-install-live-pending",
+      "agent": "/root/implement_deploy",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-deploy-20261003",
+      "evidence": "Owned deployment and snapshot composition ACCEPT in REVIEW-D-E-F-H-3; independently23/23 plus actual SDK provider/deployment preparation. No fresh real proof/submission qualification yet."
+    },
+    "F": {
+      "status": "review-accepted-install-live-pending",
+      "agent": "/root/implement_contract_ops",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-contract-ops-20261003",
+      "workOrder": "lode/midnight-product-work-orders/F-contract-operations.json",
+      "evidence": "Snapshot provider, authenticated attachment bootstrap and devnet LedgerState mapping ACCEPT in REVIEW-D-E-F-H-3; independently48/48 zero skips, plus actual SDK/provider/ledger composition controls. Real proofs and chain cycles pending."
+    },
+    "G": {
+      "status": "review-accepted-final-recipe-pending",
+      "agent": "/root/implement_walkthrough",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-20261003",
+      "workOrder": "lode/midnight-product-work-orders/G-walkthrough.json",
+      "evidence": "REVIEW-G-2 ACCEPT at e41915b33; G01/G02 closed,12static tests/source229tokens/historicalREPORT unchanged. Four-step replacement waits installed/proof/live acceptance; visual unavailable/no bypass."
+    },
+    "H": {
+      "status": "review-accepted-installed-gates-pending",
+      "agent": "/root/implement_installed",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-installed-20261003",
+      "workOrder": "lode/midnight-product-work-orders/H-installed-runtime.json",
+      "evidence": "Core D/E/F/H composition ACCEPT. REVIEW-H-ACCEPTANCE-2 ACCEPT at2851281b8 closes H-ACCEPTANCE-1: independent 21/21 tests in104.113s; all12 prior malformed reports rejected, complete valid controls pass. Shared v1 validator checks both prerequisite admission and final publication. Author first full-run noisy mock failure remains unexplained; independent full suite passed unchanged. Final native/default closure and actual installed/proof/live gates remain pending.",
+      "followup": "Acceptance-v2/SDK raw REVISE findingACCEPTANCE-V2-SDK-01 at865ffbd99;35/35 unchanged tests pass95.750s,10s outer/internal termination leaves owned child until reviewer cleanup. Source signal fix73b9bd0cb now shares nonthrowing cancellation guard across SDK/compat command/run and restores handlers; author58/58 pass127.686s,32/32 focused guards35.119s. Integrated59 awaits fresh independent review."
+    }
+  },
+  "gates": {
+    "unit": "PASS at exact final source scopes: source61OUnit+2digest modes; affected phase4/CLI Python5/product60OUnit+2Python/compatibility41selected and73forced/CLI6/property replay120,18,122/schema30/walkthrough17. Do not sum overlapping counts. Runtime195 unchanged exactvi0 scoped carry-forward ACCEPT. Source130 all21 legacy guard PASS498.811813s within unchanged900/fuel512; expected fail-closed compile exits1 retained.",
+    "install": "PASS source065/current1bg: fresh native compiler, installed common native/byte plus missing-provider rejection, installed11 runtime, offline12, SDK6. Exact source/runtime/tool/package bindings retained.",
+    "replay": "PASS source065/current1bg/currentvi0:18 fresh replay steps,3 verified local proofs,0 transactions; exact freshoffline prerequisites. Independent ACCEPT9d785d643.",
+    "devnet": "PASS source065/current1bg:42 fresh steps,5 distinct confirmed transactions,9 public reads,3 later status/resume observations. Independent actual-evidence ACCEPT16b62dc7d. Local devnet only; preprod/mainnet unqualified.",
+    "preprod": "Full-plan conditional live gate incomplete. All-three readiness/spendable funding unverified. Latest260-row four-stream observation ended incomplete with nativeOOMsignature;57 adjacentintervals/lane, helper-share hypotheses inconclusive. Earlier271-row helper-only observations retain their limited archived scope; no rootcause/readiness/improvement claim.",
+    "mainnet": "rejected-by-supported-profiles-and-unqualified"
+  },
+  "next": [
+    "The installed-product qualification remains scoped to candidate 0658ea07d and its recorded source/tool pins. Its local-devnet workflow passed; installed-product preprod wallet sync/funding remains incomplete. Native G5 public-preprod deployment is a separate historical result. See lode/MIDNIGHT_NEXT.md for the current MRE map-emission continuation."
+  ],
+  "invariants": [
+    "no completion claim until every plan requirement has current evidence",
+    "no raw secrets in repository or logs",
+    "preserve unrelated dirty root work",
+    "no pushes"
+  ],
+  "controller": {
+    "status": "core-workflow-qualified-reviewed-integrated",
+    "evidence": "All required core source/affected/all21/installed-common/native/installed/offline/SDK/proof/devnet/documentation/guard/preservation scopes passed and independently accepted at exact source065/current1bg/runtimevi0 identities. Reviewed original branch safely fast-forwarded953bf4984; tracked/index clean, four unknowns preserved, no push. Preprod/mainnet/visual remain conditional and unqualified.",
+    "previousEvidence": "REVIEW-SOURCE-ELIGIBILITY-1 ACCEPT:6source tests,publicCLI,15independent commands; REVIEW-LOCAL-OUTCOME-1 ACCEPT:93Node,16bridge and paired receiptidentity probe,zero skips. Both at865ffbd99. New controller compatibility/Make privacy and signal helper changes require fresh combined review; no installed/proof/live qualification."
+  },
+  "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+  "schemaExamples": {
+    "status": "review-accepted",
+    "sourceCommit": "17f2e86fd",
+    "evidence": "REVIEW-SCHEMA-1 ACCEPT at17f2e86fd. Independent full30/30zero failures/skips/cancellations,1.759s; realcanonicalpuremanifest and rehashedarbitraryJSreject/nonexecuting sentinel; allsix schemafamilies validated. Chronologyexplicitpostdispatch."
+  },
+  "workOrderTraceability": {
+    "status": "recorded",
+    "commit": "8b816a71e",
+    "evidence": "Exact A-H taskBaseCommit from branch-creation reflogs, recorded after dispatch with honest provenance. Shared baseline/freeze remain distinct."
+  },
+  "acceptanceTargets": {
+    "status": "compatibility-signal-privacy-followup-review-pending",
+    "commit": "87bddd35a",
+    "evidence": "Six-test SDK postinstall gate, explicit focused compatibility target, -j1 properties/replay and minimal public OCaml env now wired. Source/mock checks only; all actual installed/SDK/proof/live/compatibility gates pending."
+  },
+  "nixEvaluation": {
+    "status": "current-derivations-evaluated-build-pending",
+    "sourcePin": "865ffbd99",
+    "compilerDerivation": "/nix/store/hf1s800kyafinqnx6v54yi42lx8xlfza-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "runtimeDerivation": "/nix/store/2xfghbrlqman0s7cnn5pg760iakd161x-cabol-midnight-runtime-1.0.0.drv",
+    "commands": [
+      "timeout --kill-after=10s 120 nix --option max-jobs 1 --option cores 1 eval --offline --raw .#cabol.drvPath",
+      "timeout --kill-after=10s 120 nix --option max-jobs 1 --option cores 1 eval --offline --raw .#midnight-runtime.drvPath"
+    ],
+    "outcomes": "both exit0; first runtime query cabol.runtime.drvPath returned1 because no such passthru; corrected explicit package query succeeds. No build/install qualification."
+  },
+  "acceptanceSetup": {
+    "status": "prepared-static-checks-pass",
+    "directory": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003",
+    "evidence": "Both outside-checkout seed references resolved0600 and both updated profiles0600 pass source validateProfile(requireWallet:true). Preprod reuses authorized existing material. Devnet derives only the upstream public TEST_MNEMONIC with scure bip39 2.4.0, not custom cryptography. No private seed/password/witness values or hashes logged. Funding/sync/services/proof/submission unverified.",
+    "secrets": "Private values remain outside the repository and are not recorded here.",
+    "walletReferences": {
+      "preprod": "resolved-private-copy-existing-material",
+      "devnet": "resolved-public-test-wallet-derivation-common-bip39-library"
+    },
+    "devnetPublicSource": {
+      "symbol": "TEST_MNEMONIC",
+      "path": "build/midnight-devnet-spike/refs/midnight-js-4.0.4/testkit-js/testkit-js/src/wallet/wallet-seed.ts",
+      "sha256": "bef4cc624bf57b641eda51b0ddd6c69b6c7cc4812aca11d6e6443389b42f2abb",
+      "library": "@scure/bip39",
+      "version": "2.4.0",
+      "scope": "preparation only; final runtime has no dependency on spike source; public test wallet not a mainnet/preprod wallet or funding claim"
+    }
+  },
+  "integrationReview": {
+    "verdict": "REVISE",
+    "sourcePin": "3f4e054dd930ec1de481a0e7f41c9ea00981d316",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-INTEGRATION-1.json",
+    "sha256": "f960ff123bccc72aa8dc04a5454bfeb754203c2560dde4d7e5db04b6db41b811",
+    "findings": [
+      "INTEGRATION-01",
+      "INTEGRATION-02"
+    ],
+    "status": "both source findings independently resolved at865ffbd99; actual qualification gates remain pending",
+    "followups": [
+      {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SOURCE-ELIGIBILITY-1.json",
+        "sha256": "f35b2de44c8aba0cbefc9db2bccfe3eecdb9130271c7cbed78ce8a214762e76c",
+        "verdict": "ACCEPT",
+        "finding": "INTEGRATION-01"
+      },
+      {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LOCAL-OUTCOME-1.json",
+        "sha256": "f46283a7115a785490d5cdfff168d74956b4bcec4696c99b5f71e456f63d956b",
+        "verdict": "ACCEPT",
+        "finding": "INTEGRATION-02"
+      }
+    ]
+  },
+  "checklistAudit2": {
+    "sourcePin": "2851281b8",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-2.json",
+    "sha256": "ee9acacc7dc8752c6a08559fcbeb62e773c890606d0c566fe912dda0ef2d31a9",
+    "counts": {
+      "scopedEvidence": 70,
+      "lateLaneProcess": 2,
+      "requirementsAcrossSevenSourceGaps": 15,
+      "executionOnly": 18,
+      "deferredDocumentation": 2,
+      "conditional": 2
+    },
+    "total": 109,
+    "laterFixesAccepted": false
+  },
+  "verificationFollowup": {
+    "source": {
+      "red": "6 cases,5pass1fail; blocked native source accepted before fix",
+      "green": "6/6 in0.23s with60s outer bound; prior30s attempt timed out without output"
+    },
+    "bridge": {
+      "red": "16cases,15pass1fail in3.01s",
+      "green": "16/16 in2.70s"
+    },
+    "transaction": "83/83,zero skips/failures/cancellations in71.868s; immutable old native SDK closure only scoped source dependency evidence, not final install",
+    "make": "5/5 in7.875s; new negative failed before minimal env (synthetic ambient token inherited); positive retains public OCaml paths,sequential -j1 and excludes token. No real compilation performed by mock tests.",
+    "cli": "Python matrix passed including blocked compile with invalid profile returnsINPUT2 and supported counterpart returnsENVIRONMENT4; no real keys/providers"
+  },
+  "capacityHold": {
+    "status": "heavy-gates-held",
+    "fiveMinuteThreshold": 40,
+    "lastObservedLoad": [
+      39.85009765625,
+      51.53125,
+      56.908203125
+    ],
+    "heavyOwnedExecSession": null,
+    "scope": "Pipeline session49885 terminal and owned group cleaned up. New heavy starts only after immediate5-minute<40 preflight; no unrelated signals."
+  },
+  "sdkSignalReview": {
+    "verdict": "REVISE",
+    "pin": "865ffbd99",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ACCEPTANCE-V2-SDK-1.json",
+    "sha256": "f9c805a95a2dce2512a8975fceb01d338c91092b1988b03a81a4bfb34af1d108",
+    "finding": "ACCEPTANCE-V2-SDK-01",
+    "fixSource": "73b9bd0cb",
+    "status": "independently resolved in finalGatesReview scoped acceptance; acceptance-driver findingGATES-FINAL-01 remains"
+  },
+  "compatibilitySource": {
+    "source": "2b8b04721",
+    "handoff": "f490702bf",
+    "make": "03f2fbf1f",
+    "privacyMake": "49ff900ea",
+    "status": "independent source review accepted; actual execution pending",
+    "authorEvidence": "17new guards; combined52/52 at taskbase865ffbd99 in105.879s. Selected real OUnit cases must report success; deselected cases explicitly not passes. No real test_midnight execution."
+  },
+  "checklistAudit3": {
+    "sourcePin": "20c27a678",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-3.json",
+    "sha256": "4eb8e60036b798b635135007847d7a457dd1c0d2ca635810533c350535604289",
+    "counts": {
+      "scopedEvidence": 75,
+      "lateLaneProcess": 2,
+      "implementedPendingReview": 9,
+      "executionOnly": 19,
+      "deferredDocumentation": 2,
+      "conditional": 2
+    },
+    "total": 109,
+    "newSourceDefects": 0,
+    "laterExecutionAccepted": false
+  },
+  "finalRuntimeBuild": {
+    "status": "pass-native-install-checks",
+    "sourcePin": "a918992b5",
+    "derivation": "/nix/store/2xfghbrlqman0s7cnn5pg760iakd161x-cabol-midnight-runtime-1.0.0.drv",
+    "output": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "dependencies": "/nix/store/hrixkm201w4ykz24lc939fj1rxxmk8ky-cabol-midnight-runtime-dependencies-1.0.0",
+    "command": "env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#midnight-runtime --out-link build/midnight-product-runtime",
+    "exitCode": 0,
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-final-runtime-pass.log",
+    "logSha256": "9a09839568152b7701b7fa47848a58f28cf2699a8d2372aeff7584f72df8e7ed",
+    "checks": [
+      "fs-ext import",
+      "ClassicLevel put/get/close",
+      "runtime UUID wrapper"
+    ],
+    "limits": "Native/runtime build only. Installed compiler, outside-checkout SDK/bundle gates, proofs and chain qualification remain pending. No wall-time benchmark claim."
+  },
+  "finalGatesReview": {
+    "verdict": "REVISE",
+    "sourcePin": "a918992b5",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-1.json",
+    "sha256": "0e668aa90e8a782361e4c971f5ae37f62cbb9579f84b54817fc9dcf409832332",
+    "finding": "GATES-FINAL-01",
+    "scopedAccept": [
+      "SDK/compatibility signal cleanup",
+      "v2 report completeness",
+      "mandatory six-test SDK helper",
+      "actual OUnit2.2.7 parser seam",
+      "Make privacy and compatibility wiring"
+    ],
+    "tests": "59/59 once in163.441s; zero skips; unchanged180s outer",
+    "signalEvidence": "Four paired external TERM/INT mock groups survive acceptance driver spawn/cleanup; reviewer stopped only captured groups and confirmed absence. Matched normal control clean.",
+    "status": "raw preserved; separate bounded author work order dispatched next"
+  },
+  "finalCompilerBuild": {
+    "status": "pass",
+    "sourcePin": "a918992b5",
+    "derivation": "/nix/store/hf1s800kyafinqnx6v54yi42lx8xlfza-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "output": "/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "command": "env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol",
+    "exitCode": 0,
+    "log": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-final-compiler-pass.log",
+      "sha256": "ac037fa24e6689a8d6deb0c3ebe3a67c4deb365df3f9a3b042ff6620c720de13"
+    },
+    "limits": "Installed build only; outside-checkout compile/SDK/proof/live qualification remains pending."
+  },
+  "installedSmoke": {
+    "command": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=build/midnight-product-runtime make --no-print-directory test-midnight-product-installed",
+    "exitCode": 0,
+    "tests": "11/11 zero skips,761.389834ms; installed singleton runtime and pinned SDK HTTP polling cleanup PASS",
+    "sourceComparison": "19 installed runtime/package/lock files exactly match current source; installed module file set equal, Node and node_modules resolve in Nix store",
+    "limits": "No actual bundle keygen/proof/wallet/chain."
+  },
+  "unitExecution": {
+    "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential MIDNIGHT_RUNTIME_OUTPUT=build/midnight-product-runtime timeout --kill-after=30s 900 make --no-print-directory test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-walkthrough",
+    "initial": {
+      "exitCode": 0,
+      "ocamlCliToolchainLifecycle": "pass; raw complete checks retained",
+      "schema": "30/30 zero skips,505.865ms",
+      "walkthrough": "12/12,.984s",
+      "node": "145pass1skip/146,22.203s; SDK snapshot test unconfigured, NOT qualified"
+    },
+    "nodeConfigurationFix": {
+      "source": "a64a1fc54",
+      "red": "new Make guard1test fails1 in1.024s: CABOL_MIDNIGHT_SDK_ROOT absent",
+      "green": "all6Make guards pass5.952s; public physical SDK/lock/root paths retained with spaces, synthetic ambient token excluded",
+      "rerunCommand": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=build/midnight-product-runtime timeout --kill-after=30s 180 make --no-print-directory test-midnight-product-node",
+      "rerun": "146/146 zero failures/skips/cancellations in52.500719s; previously skipped actual SDK snapshot case executes"
+    },
+    "logs": {
+      "compiler-final-a918992b5.log": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-final-compiler-pass.log",
+        "sha256": "ac037fa24e6689a8d6deb0c3ebe3a67c4deb365df3f9a3b042ff6620c720de13"
+      },
+      "unit-final-a918992b5.log": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-unit-final-initial-sdk-skip.log",
+        "sha256": "6dd3508148fbf4b38f0aca5690fa35a3160bc33960e61dc35aa390d9e641e23d"
+      },
+      "node-unit-final-sdk-configured.log": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-node-unit-final-sdk-pass.log",
+        "sha256": "4cc6c0cb05499a00e14298e54dade91c9b927526927262c411be9b6d6ba6b697"
+      }
+    },
+    "limits": "Source/unit plus actual SDK/native dependency seams only. Actual outside-checkout board/scalar bundle, SDK6, proof/live/compatibility gates pending."
+  },
+  "acceptanceDriverSignalFix": {
+    "source": "291b94aeb",
+    "handoff": "7a6d42f9d",
+    "authorSource": "b7f0ddd67",
+    "authorHandoff": "bedc01d55",
+    "workOrder": "lode/midnight-product-work-orders/H-acceptance-signals.json",
+    "finding": "GATES-FINAL-01",
+    "status": "independent-scoped-accept-GATES-FINAL-01; separate GATES-FINAL-02 publication gap",
+    "authorEvidence": "Original59 unchanged pass62.716s; new8tests/20pairedcases pass8.440s; final67pass74.800s unchanged180 outer. Full initial harness errors and RED leaks/handler/publication failures preserved in result JSON. Root adds sixth Make guard after author snapshot, final68 awaits independent review."
+  },
+  "gatesReview2": {
+    "verdict": "REVISE",
+    "sourcePin": "bf9cdf15c",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2.json",
+    "sha256": "d36e9461d27118f46359276b8bcc810ac2f02b9873611c16ec3f566dbfcb8406",
+    "finding": "GATES-FINAL-02",
+    "scopedAccept": [
+      "GATES-FINAL-01 child cleanup/handler restoration",
+      "SDK path Make source controls"
+    ],
+    "fullSuite": "Single68 attempt incomplete at unchanged180+5s outer, -9 after185.073167s; 41completed. Timing cause unknown.",
+    "independent": "21/21 standard signal probes pass,4callback-error controls,2literal/symlink Make controls,outer normal/timeout pass;33captured groups all absent",
+    "failure": "Final-newline ENOSPC after complete json.dump leaves valid pass on no-signal and TERM/INT directrun/main failure; published flag false skips cleanup",
+    "status": "GATES-FINAL-02 fixed and independentlyACCEPT at97be4861e; original full68 timeout remainsinconclusive"
+  },
+  "installedOffline": {
+    "status": "pass-normal-execution",
+    "sourcePin": "bf9cdf15c",
+    "report": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/evidence/devnet/offline.json",
+    "version": 2,
+    "mode": "offline",
+    "networkId": "devnet",
+    "steps": 12,
+    "elapsedSeconds": 121.475,
+    "allStepsPassedAndOwnedGroupsStopped": true,
+    "proofs": 0,
+    "transactions": 0,
+    "evidenceKind": "installed-product",
+    "validation": "shared v2 validator accepts; current full store CLI/source/pins bound",
+    "limits": "No interruption/write error in this actual run. Report publication fault remains a separate source release blocker; no real proof/chain/mainnet qualification."
+  },
+  "mandatorySdk": {
+    "status": "pass",
+    "command": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=build/midnight-product-runtime MIDNIGHT_ACCEPTANCE_INSTALLED_CLI=/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol MIDNIGHT_ACCEPTANCE_STATE_DIR=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/state/devnet MIDNIGHT_ACCEPTANCE_OFFLINE_EVIDENCE=/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/evidence/devnet/offline.json make --no-print-directory test-midnight-product-sdk",
+    "exitCode": 0,
+    "tests": "6passed0failed0skipped, checked actual board/scalar bundles first",
+    "limits": "Actual SDK composition only; no wallet/proof/submission."
+  },
+  "realReplay": {
+    "sourcePin": "97be4861e",
+    "status": "pass",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-replay-devnet-second-pass.json",
+    "steps": 18,
+    "elapsedSeconds": 53.73,
+    "proofs": [
+      {
+        "circuits": [
+          "clear_message",
+          "post_message"
+        ],
+        "evidenceRef": "83245b21-c2af-4bf0-8f47-3a9a74b37616",
+        "family": "board",
+        "packageDigest": "5745a69fd7d6b53bc8f94b2b4f3cea34f10ffbfce45845e7cd49a78921eea8ea",
+        "proofCount": 2,
+        "proofVerified": true,
+        "scenarioCount": 1
+      },
+      {
+        "circuits": [
+          "set_counter"
+        ],
+        "evidenceRef": "42212b8e-f10d-4534-989a-839d274525fc",
+        "family": "scalar",
+        "packageDigest": "31909b87e4664bb78c9ff027a4e7bfac640f3a3fee6ac9486dbf8407e0ef1bea",
+        "proofCount": 1,
+        "proofVerified": true,
+        "scenarioCount": 1
+      }
+    ],
+    "transactions": 0,
+    "limits": "Real local proof verification only; no chain outcome."
+  },
+  "acceptancePasswordCorrection": {
+    "evidence": "First replay failed vacantCLEAR exit4 before providers/witnesses/proving. Safe fixed phase classifier verified official SDK password-character-class-policy. Task-owned outside password references replaced privately using standard secure randomness; encrypted auth/providers/witness/session PASS, vacantprepareREJECT. No runtime bug inferred.",
+    "failureRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-replay-devnet-first-fail.json",
+    "privateValuesLogged": false
+  },
+  "publicationFix": {
+    "source": "f1484b495",
+    "handoff": "97be4861e",
+    "status": "independent-ACCEPT",
+    "tests": "new18casesPASS; author full72 FAILED71+1existingfixtureerror, unchanged affected6subcasesPASS. Raw preserved, no protected edits.",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1.json",
+    "sha256": "a5a52f774ee45a867f7c655a9cd58e733634c139bc9d52560adedaa34b88df68",
+    "independent": "72/72PASS159.476s one attempt unchanged180+5;36paired expectationsPASS;32capturedgroupsabsent"
+  },
+  "pidFixtureCorrection": {
+    "finding": "PUBLICATION-REVIEW-FIXTURE-01",
+    "status": "approved fix integrated168e7e1ab; fresh independent ACCEPT at84d; 74/74 pass under unchanged180+5 cap",
+    "file": "test/midnight_product/acceptance/test_driver_signals.py:68",
+    "proposal": "write owned.tmp, close it, rename to owned; every assertion/deadline unchanged",
+    "evidence": "deterministic producer-open pause causes unchanged existence reader and teardown int(read_text) ValueError empty; atomicallypublished controlparses; no testedityet",
+    "approval": "Explicit 2026-10-03 reply: Approve the PID-file fixture correction",
+    "independentReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PID-FINAL-1.json",
+      "sha256": "e88ea3bf803042fce96d6e3e506ab0a8c386b92a4761973f4c68fcb82c00e798",
+      "verdict": "ACCEPT",
+      "testsPassed": 74,
+      "innerSeconds": 133.306,
+      "outerSeconds": 133.796,
+      "expectations": 8,
+      "ownedGroupsAbsent": 16
+    }
+  },
+  "ownedServices": {
+    "containers": [
+      "cabol-product-20261003-proof-server",
+      "cabol-product-20261003-node",
+      "cabol-product-20261003-indexer"
+    ],
+    "status": "allhealthy",
+    "proverImageId": "sha256:8e6c36c3c175ef6e1b337952155b30470f252af79a20c3f65153a86a983e17ab",
+    "ports": "loopbackonly6301/9945/8089",
+    "noDownloads": true,
+    "cleanup": "ownedservicesstop/remove at closeout; do not affectothers",
+    "freshReadOnlyObservation": {
+      "terminalSession": 43575,
+      "exitCode": 0,
+      "allThreeRunningHealthy": true,
+      "scope": "Status/health only; no current compiler proof/live acceptance."
+    },
+    "numericSnapshot": {
+      "terminalSession": 48657,
+      "exitCode": 0,
+      "cpuPercent": {
+        "proofServer": 0.24,
+        "node": 2.76,
+        "indexer": 0.33
+      },
+      "memoryMiB": {
+        "proofServer": 290.3,
+        "node": 579.6,
+        "indexer": 102.7
+      },
+      "scope": "Single Docker snapshot for three task-owned services only. This does not explain host five-minute load or establish rates."
+    },
+    "healthRecheck": "2026-10-04: exacttaskownedproof-server/node/indexer runninghealthy via bounded readonly Docker inspect; no container mutation."
+  },
+  "actualDevnet": {
+    "status": "pass",
+    "sourcePin": "f151a5cf4",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-installed-devnet-first-pass.json",
+    "steps": 42,
+    "transactions": 5,
+    "laterProcessObservations": 3,
+    "reads": 9,
+    "elapsedSeconds": 368.263,
+    "qualification": "Captured installedCLI abyva.../runtimevi0...; no mainnet/preprod claim and no relabeling as futuremergedsource."
+  },
+  "preprodFundingObservation": {
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-funding-first-inconclusive.json",
+    "status": "inconclusive-OOM",
+    "next": "Source investigation and default-off instrumentation before measured fix; preserve readiness/CLI/test/deadlines."
+  },
+  "integrationPreparation": {
+    "report": "lode/midnight-product-work-orders/H-integration-refresh-result.json",
+    "originalTarget": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+    "candidate": "092113f5654d14648ebf15025e4b826454df4118",
+    "trackedTreeMatchesCapturedCombination": true,
+    "committedPathOverlap": 0,
+    "changedCompilerSourcePaths": 14,
+    "runtimeToolsUnchanged": true,
+    "qualification": "Current captured target changes parser, compact_gen and AdaBasic source fileset. Need new native compiler then exact fresh installed/offline/replay/devnet chain. Original untouched, untracked work preserved.",
+    "currentCandidate": "6b6c1d25bda4286880b56ec2c5be2f426be0d3cc",
+    "controllerMerged": "f1d61ea7a",
+    "currentIdentityGuard": {
+      "compilerRuntimeNixFilesets": "git diff --exit-code cd9c65c6 -- src dune-project cabol.opam nix/cabol.nix flake.nix flake.lock runtime/midnight nix/midnight-runtime.nix: exit0",
+      "replaySdkSources": "git diff --quiet cd9c65c6 -- scripts/test/midnight_product_acceptance.py scripts/test/midnight_product_sdk.py examples/midnight/privacy_bulletin_board.cabol test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol: exit0",
+      "scope": "Reviewed developer helpers, Make and reports merged. Exact09gd compiler/runtime and replay inputs unchanged; current proof/native scope preserved. Original working tree untouched."
+    }
+  },
+  "combinedCompilerBuild": {
+    "format": "cabol-midnight-combined-compiler-build",
+    "version": 1,
+    "status": "pass",
+    "sourceCommit": "28b2a130a8a045452de3be97b02e3d743a7ed5d1",
+    "capturedTarget": "8d4e2a0dd4b3385de283da3795be57b170d72e12",
+    "productMerged": "1aad28899",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "output": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "exitCode": 0,
+    "scope": "Native compiler build only. Original target has since advanced; no installed/offline/replay/live combined-source acceptance yet. Old native acceptance remains bound to its original compiler.",
+    "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-build-logs/combined-compiler-first.log",
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-first-pass.log",
+      "sha256": "dc51607dfb39a427b2dc15b56388dd65aa9957d7632749d00a92e25dafcdda13"
+    }
+  },
+  "combinedEvaluation": {
+    "candidate": "092113f5654d14648ebf15025e4b826454df4118",
+    "command": "env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=5s 30 nix eval --raw .#cabol.outPath",
+    "exitCode": 124,
+    "status": "inconclusive-timeout",
+    "scope": "Evaluation only, no new compiler output or build qualification. Do not infer a source/timeout cause. Further Nix work scheduled after capacity hold."
+  },
+  "walletMetrics": {
+    "source": "aacaab0f4",
+    "handoff": "lode/midnight-product-work-orders/H-wallet-sync-metrics-result.json",
+    "status": "fresh independent ACCEPT at048e827f; captured scope only",
+    "authorTests": "14/14 mock tests; fresh reviewer pinned Node24.1 also14/14; independent probes found defects not covered by those tests",
+    "scope": "Default-off developer instrumentation independently accepted. First actual measurement recorded separately; runtime unchanged, allocation cause unknown.",
+    "independentReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-METRICS-2.json",
+      "sha256": "8d58252096d148f195261a458905c1de9c04b0ec536838d9f3c53f2c37bcef65",
+      "verdict": "ACCEPT"
+    },
+    "reviewedTests": "25/25 pinnedNode24.1;7 preserved +13 fresh independent probes;10 Make guards; no live measurement"
+  },
+  "walletMetricsMake": {
+    "target": "midnight-wallet-sync-metrics",
+    "red": "4/4 new guards failed missing target in0.572s",
+    "green": "4/4 pass5.121s; new4 plus existingMake6 all10 pass15.030s under60+10",
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=10s 60 python3 -m unittest discover -s test/midnight_product/acceptance -p test_make*.py",
+    "outerSeconds": 210,
+    "operationMaxSeconds": 180,
+    "metricsDefault": "off",
+    "scope": "mock argument/env/deadline transport only; no wallet/SDK startup; existing tests untouched"
+  },
+  "qualifiedWalkthrough": {
+    "source": "75e58341d",
+    "handoff": "lode/midnight-product-work-orders/G-qualified-walkthrough-result.json",
+    "authorTests": "16/16 static tests, original12 AST-identical, source/REPORT byte-identical; captured native sourcecheck passes",
+    "status": "fresh independent ACCEPT at048e827f; captured scope only",
+    "visualQA": "unavailable; no bypass",
+    "independentReview": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-G-QUALIFIED-2.json",
+      "sha256": "2e2c52b684b8914f9cd717211f0f0eb928d8f92721597708bfb618a8cc1172a4",
+      "verdict": "ACCEPT"
+    },
+    "reviewedTests": "17/17;3 omitted-profile negative controls; original16methods/source/REPORT preserved; captured12/18/42 raw evidence independently checked"
+  },
+  "combinedCompilerCurrent": {
+    "candidate": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "status": "inconclusive-timeout",
+    "ownedExecSession": null,
+    "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/public-build-logs/combined-compiler-current.log",
+    "derivation": "/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "source": "/nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source",
+    "startedBelowThreshold": "18:25 load20.17/36.36/51.05; no new heavy gate while above40",
+    "qualification": "The900s timeout ended the client. No new compiler output or qualification; cause unknown. Do not restart an apparently live handle: session69587 is authoritatively terminal. Further build only after loadgate, no protected deadline weakening.",
+    "exitCode": 124,
+    "terminalSession": 69587,
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-timeout.log",
+      "sha256": "36b31f2a511959ebcf5e0bdae4cbfc09019107959014898e0e5782c1ee9284d5"
+    },
+    "outputLinkRetained": "/nix/store/f1c15kc4ny140kq4ln823m8467zxwns8-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "retry": {
+      "format": "cabol-midnight-combined-compiler-build",
+      "version": 1,
+      "date": "2026-10-03",
+      "status": "pass",
+      "sourceCommit": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+      "capturedTarget": "488ce2c7daa20e1ac249b168dbc9d178b95a01b0",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "output": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product",
+      "derivation": "/nix/store/pwjxv1z24j2w74jidnh5545vxbw7kr4z-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+      "source": "/nix/store/g8qjfahh30lr35dq1qd5m23mgsg3drks-source",
+      "command": "set -o pipefail; env -i PATH=\"$PATH\" HOME=\"$HOME\" timeout --kill-after=30s 900 nix build -L --max-jobs 1 --cores 1 .#cabol --out-link build/midnight-product-cabol 2>&1 | tee <outside>/public-build-logs/combined-compiler-current-second.log",
+      "exitCode": 0,
+      "terminalExecSession": 53102,
+      "buildPhaseSeconds": 523,
+      "startFiveMinuteLoad": 38.974609375,
+      "binaryFilesSha256": {
+        ".cabol-wrapped": "37d69731a4014730f134496c182ef4dc46335e7402c9fb3a8a1ad7b4ed53b70a",
+        "cabol": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413"
+      },
+      "runtimeSourceFilesExact": 17,
+      "log": {
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-pass.log",
+        "sha256": "ef861a54733014b971ee06a07de5b88c6d950ce752cd616770c7027f352033aa"
+      },
+      "scope": "Current combined-source native compiler build only. Fresh installed/offline/SDK/proof/live and compatibility qualification follows; no reuse or relabeling of old evidence. Prior900s timeout is preserved and its cause remains unknown.",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-build-combined-compiler-current-pass.json",
+      "recordSha256": "a32969c96b929452d1dd9d777de8629d5a72e58121ae7a387dfacde0d39d8dde",
+      "ownedExecSession": null
+    }
+  },
+  "walletSyncMeasurement": {
+    "status": "inconclusive",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-wallet-metrics-first-inconclusive.json",
+    "sha256": "3841807cc7ce7c0f592cdd8992cfadd22a7f50271399a11d0d36fe723657ea7a",
+    "raw": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-preprod-wallet-metrics-first-inconclusive.jsonl",
+      "sha256": "87dbb98cdd4ee33beab52ca16f79c04bee15526c16331f870e6620e95ba276b0"
+    },
+    "source": "aacaab0f4",
+    "complete": false,
+    "makeExitCode": 2,
+    "samples": 60,
+    "elapsedSeconds": 220.967,
+    "scope": "Fresh read-only preprod wallet synchronization. No proof, balance, sign, funding or submission requests; funding remains unverified.",
+    "result": "unshieldedstrict10.811s; shielded/dustnon-strict at181.327s; sampledheap3978127520bytes; no nativeOOMsignature; ownership/receive/decode/apply/backlogunmeasured; ownedgroup38985absent"
+  },
+  "currentInstalledOffline": {
+    "status": "pass",
+    "source": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-offline-sdk-qualification.json",
+    "sha256": "58703054632a8a20320f79117f551ddcb0ffd513c8f71d6b65fbba2ffc42aa76",
+    "steps": 12,
+    "elapsedSeconds": 34.595,
+    "installedCli": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "installedCliSha256": "f4ad5c0e6f4432bc37b8b4941f85a2ef07f5429859618c00bcc0de65949c0413",
+    "runtimeSmoke": "11/11 no skips + singleton/pollPASS",
+    "previousFailedSetupPreserved": true,
+    "raw": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-installed-offline-pass.json",
+      "sha256": "6f0967eda4ce8695adbc8a1c32412a6a76aecf80ea5bcaf3c589faef51d58624"
+    }
+  },
+  "currentMandatorySdk": {
+    "status": "pass",
+    "tests": 6,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0,
+    "terminalSession": 33788,
+    "target": "make --no-print-directory -j1 test-midnight-product-sdk",
+    "outerSeconds": 180,
+    "killGraceSeconds": 10,
+    "log": {
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-mandatory-sdk-helper-pass.log",
+      "sha256": "587c3b9dda31ba69f5ac7cf250d30bae9d8e179fdde0080a97e6030024e347a9"
+    },
+    "scope": "Actual SDK composition after two authoritative currentCLI bundlechecks. Zero wallet/proof/submission. This is raw helper stdout; underlying Node TAP remains privately discarded by the unchanged production helper. A controller-only bounded capture follow-up is prepared but not started because capacity preflight exit75. Do not call this log raw Node TAP."
+  },
+  "walletPipelineMetrics": {
+    "source": "2f0e55931",
+    "authorTests": "44/44 (19new+25existingunchanged) pinnedNode24.1 under90+10; no SDK/network",
+    "makeSource": "e21767751",
+    "makeRed": "3 tests1pass2fail3.013s",
+    "makeGreen": "new3/3 pass2.548s; all13guardsPASS13.111s under60+5",
+    "fullAcceptanceMethods": 81,
+    "fullAcceptanceRun": false,
+    "review": {
+      "verdict": "REVISE",
+      "sourcePin": "e21767751",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-1.json",
+      "sha256": "261c5278ddc24c588595c93e9275b1dca6bef3f3ef20891d4eef8a94d0dd995f",
+      "findings": [
+        "WPM-1",
+        "WPM-2"
+      ],
+      "scope": "Source/mock review only; no actual pipeline SDK/network measurement. Finalization and exactdecoderorder need fixes before rootmeasurement."
+    },
+    "fixWorkOrder": "lode/midnight-product-work-orders/H-wallet-pipeline-revise.json",
+    "fixAgent": "/root/fix_wallet_pipeline_metrics",
+    "fixSource": "fa0c5d4f7",
+    "fixOriginalSource": "ca7213ddc90d4309372e18eb8d573d9f06a8f0f1",
+    "fixHandoff": "lode/midnight-product-work-orders/H-wallet-pipeline-revise-result.json",
+    "fixVerification": "Author RED0/5, GREEN49/49 Node and13/13 unchanged Make guards. Existing44Node/13Make byte-identical. Source/mock scope only; no actual pipeline measurement.",
+    "freshReview": {
+      "status": "independent-ACCEPT",
+      "agent": "/root/review_wallet_pipeline_fixed",
+      "pin": "625ee7b7d6ca28ff12b461dbdcd9381ed760344b",
+      "requestedModel": "gpt-6-astra",
+      "reasoning": "xhigh",
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-2.json",
+      "sha256": "12687c54a4577a6c8acec6c4b8d5f761b5d3d42aeb5f6e8c57b63312daca1f83",
+      "tests": "49/49 Node +13/13 Make;14 source/load guards,12 finalization cases,224 completecallback order comparisons,18 epoch cases",
+      "scope": "Source/mock only; no actual pipeline measurement or measured performance claim."
+    },
+    "completionContract": "Both version2 metric streams are provisional, terminalcomplete0/provisional1/completionAuthoritycli. Same invocation fixed CLI complete:true/code COMPLETE and exit0 only after all cleanup is authoritative. Prior v1 complete1 wrapper must not interpret this new contract.",
+    "next": "Comparable fresh all-three strict preprod180/210+10 read-only measurement after controller wrapper review and capacity preflight. Queue flow/timing only; allocation cause remains unknown.",
+    "actualMeasurement": {
+      "status": "incomplete",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-qualification.json",
+      "rawObservationSha256": "4fda2e6f094afe385d80de9afb27d095ca95ab79ed989af9ffeff704f7342897",
+      "baseRows": 104,
+      "pipelineRows": 72,
+      "samplesPerStream": 70,
+      "heapPeakBytes": 1138531352,
+      "analysisAgent": "/root/review_wallet_pipeline_measurement",
+      "analysisPin": "84d42b10e",
+      "scope": "Incoming-minus-decoded count increases in both lanes; allocation ownership and exact queue occupancy remain unmeasured. No optimization claim.",
+      "analysisStatus": "independent-ACCEPT-interpretation-only",
+      "analysisReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-PIPELINE-MEASUREMENT-1.json",
+      "analysisSha256": "f331399c9086302f8769d2bb9f9306095acce559cf6585d8e309f9f2ca908c9b"
+    }
+  },
+  "checklistAudit4": {
+    "sourcePin": "7d9b60b32",
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-4.json",
+    "sha256": "ef66c28a6137af3c6d0647cf1666f14a407dd515d2f2169fab30e007a55b8e9c",
+    "counts": {
+      "scopedEvidence": 82,
+      "lateProcessDeviations": 2,
+      "executionPendingAtCutoff": 23,
+      "conditional": 2
+    },
+    "scope": "109 exactitems at originalcutoff. Latercurrentoffline12/SDK6/source2/walkthrough17 observations distinct; no retroactive acceptance."
+  },
+  "currentRealReplay": {
+    "status": "pass",
+    "candidate": "cd9c65c6e740ba2ced53a6048798161958e4f0cb",
+    "steps": 18,
+    "elapsedSeconds": 80.243,
+    "terminalSession": 13210,
+    "exitCode": 0,
+    "transactions": 0,
+    "scope": "Real local proof verification for current combined-source compiler. No chain transaction, preprod/mainnet or later source identity qualification.",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-replay-qualification.json",
+    "sha256": "2282716716b98e49e47f9524a19638711a4cffedae85a0ac34fff4876712844c"
+  },
+  "walletPipelineControllerWrapper": {
+    "status": "actual-observation-published-wallet-incomplete",
+    "publicSource": "/Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py",
+    "reviewAgent": "/root/review_pipeline_measurement_wrapper",
+    "pureProbes": "RED2/8 typecoercion failures; corrected GREEN14/14. Private source/reference only, no SDK/network.",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PIPELINE-MEASUREMENT-WRAPPER-1.json",
+    "reviewSha256": "d559eed8129b4dde5c8cd0d98a2a6262d0abc4cde81ae3700d045bfad117ba36",
+    "sourceSha256": "ce5368d899c0bfa6c5075e544a1ce9d141926b01d0e7e4e90e99fc0f7c85785a",
+    "independentChecks": "106 purePython probes +17 static checks; source hash/syntax/JSON rechecked. No SDK/network or private-file reads.",
+    "nextCommand": "env -i PATH=\"$PATH\" timeout --kill-after=10s 240 python3 -B /Users/angerman/.local/share/cabol-midnight-product-acceptance-20261003/diagnostics/run-wallet-pipeline-metrics.py --execute",
+    "controllerEmergencyCapSeconds": 240,
+    "capMeaning": "Make retains210+10 and operation180. Additional controller emergency bound covers output parsing/publication and owned cleanup; it does not extend the wallet deadline.",
+    "ownedExecSession": null,
+    "ownedGroup": 26428,
+    "startFiveMinuteLoad": 37.94,
+    "executionSourceHead": "c0c28027a",
+    "terminalExecSession": 49885,
+    "makeExitCode": 2,
+    "elapsedSeconds": 215.103,
+    "complete": false,
+    "ownedGroupAbsent": true,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-pipeline-first-qualification.json",
+    "recordSha256": "a15372b81c6a44b255702aaaeb0a5c79db7d39912118de99c01c7908893c9e4f",
+    "next": "Independent numeric interpretation running; no performance fix or remeasurement yet."
+  },
+  "currentDevnet": {
+    "status": "not-started-capacity-hold",
+    "prerequisites": "current12offline+18replay pass at exact09gd",
+    "attempt": "read-only preflight exit75 before commands/files; five-minute load43.41455 >=40",
+    "scope": "No new current installed live qualification. Historical42/5 remains old compiler scope.",
+    "executionCandidate": "6b6c1d25bda4286880b56ec2c5be2f426be0d3cc"
+  },
+  "capacityScheduling": {
+    "fiveMinuteThreshold": 40,
+    "latestFiveMinuteLoad": 28.7421875,
+    "heavyRunning": false,
+    "nextHeavy": "TimerauthorrequestsboundedsourceCLI+NEWtestgateafterwriting; allocationreviewerindependent15terminalPASS/group15228absent at03:06:56.",
+    "safeParallel": "Bounded small mock/read-only review only; no unrelated-process signals.",
+    "latestObservationUtc": "2026-10-04T00:16:51.501455+00:00",
+    "ownedSession": null,
+    "ownedGroup": null
+  },
+  "newCapturedIntegration": {
+    "status": "native-installed-offline-sdk-replay-devnet-qualified",
+    "candidate": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "original": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-target-refresh-second.json",
+    "recordSha256": "7a237ed46aafa5e737487bd0d53ae9705310d190bfdcd47dd70e4ce19dbfe4b0",
+    "compilerSourcePathsChanged": 12,
+    "newNativeRequired": false,
+    "runtimeUnchanged": true,
+    "readOnlyAgent": "/root/refresh_integration_source_second",
+    "registrationFixAgent": "/root/fix_adabasic_registration_preservation",
+    "registrationFixScope": "Dune registrations +newpairedguard only; no existing test assertion/source/API edits; fresh review required.",
+    "nativeEvaluation": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured-source-native-evaluation.json",
+      "derivation": "/nix/store/v3wbs1v0q7qq0af8nm0vdmap8kr0pnxb-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+      "source": "/nix/store/4x9v8wxnz11bmxw6la9vvvnyiwd0wzlw-source",
+      "sourceFilesByteExact": 641,
+      "status": "pass-built"
+    },
+    "nativeBuild": {
+      "status": "pass",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-native-build.json",
+      "sha256": "afc188d59c2d5cdb6b6dc2745f802b6f9241d058a5f3045535d7e44bc679d84d",
+      "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+      "installedCliSha256": "7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638",
+      "realCompilerSha256": "7e32a2829f9a4f7897b5bac253424fabfc741812a8f4d6c1fdaeb2c315cf9c14",
+      "terminalSession": 80127,
+      "exitCode": 0,
+      "candidateAtLaunch": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+      "scope": "Current captured source native build only. Fresh installed, offline, SDK, proof, chain and compatibility gates remain pending. Older qualified results keep their prior compiler identity."
+    },
+    "newNativeSatisfiedBy": 80127
+  },
+  "registrationPreservation": {
+    "workOrder": "lode/midnight-product-work-orders/H-adabasic-registration-preservation.json",
+    "source": "0d5fa7dce34501db8edc01cb4f4dbfa8bb8137fa",
+    "sourceIntegration": "Accepted final guard integrated with0d/2f/d394 authored chain; Dune restoration previously8b.",
+    "restoration": "Exact prior848-line Dune +RA855lines;76whole stanzas,68testnames+1executable. VA actionpreserved. All175existingFEfilesunchanged.",
+    "rawReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-1.json",
+    "rawReviewSha256": "bd7057652a6e0204649bbaf995a5480d2990a2dab889461d2f03f4bac93c3eaf",
+    "verdict": "REVISE guard; Dune restoration separately ACCEPT",
+    "finding": "Guard initiallyrejects legitimate unrelatedadditionalstanzas. Lossprotection and restoration sound.",
+    "revision": "2f6171895b3f14e2c39e785b75dfe2944ebfe62e",
+    "revisionAuthorEvidence": "14 sourceguardsGREEN under30+5;6existingmethods/76pins/Dune/175filesunchanged. No fullfamily gate.",
+    "freshReviewAgent": "/root/review_adabasic_registration_quoted",
+    "freshReviewStatus": "Independent ACCEPT atd394a35ef; integratedrootMake24/24PASS11.258s source-only.",
+    "makeGlue": "02eb71375 sourceonlydiscovery; root test/test-adabasic prerequisites. DryrunPASS; actualinvokeafterindependentACCEPT.",
+    "freshReviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ADABASIC-REGISTRATION-PRESERVATION-3.json",
+    "freshReviewSha256": "d6fbab8bfe57314450321c573488de860fd2fa4cb8fcc29c5729ab991b3eddaa",
+    "quotedNameWorkOrder": "lode/midnight-product-work-orders/H-adabasic-registration-quoted-names-revise.json",
+    "quotedNameRepairAgent": "/root/fix_adabasic_registration_preservation",
+    "quotedNameRevision": "d394a35ef3234ba8939a160f0a4fa4927f3b28f0",
+    "quotedNameAuthorEvidence": "24methodsGREEN,14oldmethods/classes and76pins/Dune855/175filesunchanged;276quoted+276escapedduplicatecontrols,76deletion+76exactduplicates,69changedbare+131mutations. Source-only.",
+    "actualRootMake": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-registration-guard-integration.json",
+      "sha256": "da15b12ecf927cc17ea5eaa4b14b01a9a1ea5dfab99932b6e3fe87ce6cbb767a",
+      "terminalSession": 37286,
+      "exitCode": 0,
+      "methods": 24
+    }
+  },
+  "walletApplyMetrics": {
+    "status": "integrated-live-observed-window-interpretation-ACCEPT-wallet-incomplete",
+    "agent": "/root/implement_wallet_apply_metrics",
+    "workOrder": "lode/midnight-product-work-orders/H-wallet-apply-metrics.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
+    "base": "96b7bc64f",
+    "hypothesis": "WALLET-APPLY-HELPER-SHARE-1 supported in accepted observed first-to-last windows: shielded0.9996055411185587,DUST0.9995255536456459. No CPU,allocation,rootcause or improvement claim.",
+    "freshReviewRequired": false,
+    "sourcePin": "d2bb3dd757a0430581cdcca79bf57c785fc4fd15",
+    "review": {
+      "verdict": "REVISE",
+      "finding": "APPLY-METRICS-R1-F1",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-1.json",
+      "sha256": "06d428e44bff2a8f45a99f86e4640156891fb3253a90b0e0a5a987312245eaad",
+      "independentChecks": "62Node/13Make and38 callback comparisons PASS; final-only invalid injected clock duration is not validated. No production clock-corruption claim."
+    },
+    "fixWorkOrder": "lode/midnight-product-work-orders/H-wallet-apply-terminal-clock-revise.json",
+    "makeGlue": {
+      "sourcePin": "d101df49bd2084e4c63a85a1ee75f63e787e07cd",
+      "newGuards": "3/3PASS2.430s",
+      "unchangedGuards": "13/13PASS8.043s",
+      "reviewAgent": "/root/review_wallet_apply_make",
+      "reviewStatus": "ACCEPT",
+      "centralTarget": "test-midnight-wallet-apply-metrics",
+      "scope": "Integrated source/mock targetPASS; no actual wallet measurement.",
+      "reviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MAKE-1.json",
+      "independentChecks": "3new/13unchangedMake;6 orchestration controls;RED3failure events reproduced",
+      "integratedCentralTarget": {
+        "terminalSession": 2827,
+        "exitCode": 0,
+        "nodeTests": 22,
+        "nodeDurationMs": 3798.700125,
+        "pythonTests": 3,
+        "pythonElapsedSeconds": 2.822,
+        "command": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=<pinnedvi0> timeout --kill-after=10s 180 make --no-print-directory -j1 test-midnight-wallet-apply-metrics"
+      }
+    },
+    "integratedHead": "100bae20e",
+    "freshReview": {
+      "verdict": "ACCEPT",
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-METRICS-2.json",
+      "sha256": "29ae8c6b42fbe828e478481eec948d0ba6ef03c6fc3e96bc26fc723fd860f55f",
+      "independentChecks": "71Node/13Make,20 recorder probes,11mockCLI probes; unchanged62 preserved. Final-clock finding resolved."
+    },
+    "controllerWrapper": {
+      "sourceSha256": "5dd177005d240e61c7eefc7a8c020bad76bfc2d403e88b211507deb6ed39a5d3",
+      "pureProbes": 84,
+      "reviewAgent": "/root/review_wallet_apply_wrapper",
+      "status": "independent-ACCEPT-executed-fresh-observation",
+      "actualExecution": true,
+      "reviewReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-WRAPPER-1.json",
+      "reviewSha256": "42ae93ff17648e7e19757bcf5d19512a4d9feb14084668d9b843b9082f936dc5",
+      "independentChecks": 254
+    },
+    "actualMeasurement": {
+      "status": "finished-wallet-incomplete-interpretation-ACCEPT",
+      "executionSourceHead": "b5a6603d05a2e5b3a19cbd743517bb01adf4b821",
+      "ownedExecSession": null,
+      "ownedGroup": 83911,
+      "operationSeconds": 180,
+      "outerSeconds": 210,
+      "controllerEmergencyCapSeconds": 240,
+      "loadPreflight": "New reviewed wrapper enforces five-minute load below40 before file creation/process spawn; exact launch value was not printed or captured.",
+      "scope": "Fresh read-only all-three preprod wallet synchronization with three default-off numeric streams. No proof,balance,sign,funding,submission or performance-fix claim.",
+      "terminalExecSession": 17134,
+      "makeExitCode": 2,
+      "elapsedSeconds": 188.355,
+      "ownedGroupAbsent": true,
+      "complete": false,
+      "pairedSamples": 78,
+      "rows": {
+        "base": 112,
+        "pipeline": 80,
+        "apply": 79
+      },
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-apply-first-qualification.json",
+      "recordSha256": "a450c3c16eb0016ac44e615c0adcf5d604896d457c17d26eef1f2fd479176dc4",
+      "deltaHelperShares": {
+        "shielded": 0.9996055411185587,
+        "dust": 0.9995255536456459
+      },
+      "hypothesisStatus": "Supported within observed matched windows; no CPU,allocation,rootcause or improvement claim",
+      "analysisReport": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-APPLY-MEASUREMENT-1.json",
+      "analysisSha256": "0531909bb610e2a51fbde924d76db6722b773927ef909df80b555e9872e13d79",
+      "analysisControls": "12100 explicitinvariants and39validatorcontrols;271rows78pairs/sourcepins/counts/epochs/delta shares verified",
+      "nextFalsifiableExperiment": "Accepted inner instrumentation and final diagnostic source6c. Existing one-field fixture approval/full63green/final qualification required before integration and actual bounded four-stream read-only measurement. No performance fix or improvement claim."
+    }
+  },
+  "captured678InstalledProof": {
+    "format": "cabol-midnight-captured678-installed-proof-qualification",
+    "version": 1,
+    "status": "pass",
+    "candidate": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+    "compilerFilesetPin": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "installedCliSha256": "7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638",
+    "realCompilerSha256": "7e32a2829f9a4f7897b5bac253424fabfc741812a8f4d6c1fdaeb2c315cf9c14",
+    "installedRuntime": {
+      "tests": 11,
+      "failures": 0,
+      "skips": 0,
+      "singleton": "PASS",
+      "pollingCleanup": "PASS"
+    },
+    "sdk": {
+      "tests": 6,
+      "failed": 0,
+      "skipped": 0,
+      "terminalSession": 43921,
+      "exitCode": 0,
+      "outerSeconds": 180,
+      "killGraceSeconds": 10,
+      "startFiveMinuteLoad": 34.59619140625,
+      "target": "make --no-print-directory -j1 test-midnight-product-sdk",
+      "scope": "Actual SDK composition, no wallet/proof/submission. Archived output is raw helper stdout; unchanged helper discards underlying Node TAP."
+    },
+    "offlineSession": 82220,
+    "offlineExitCode": 0,
+    "offlineStartFiveMinuteLoad": 37.03515625,
+    "replaySession": 46459,
+    "replayExitCode": 0,
+    "replayStartFiveMinuteLoad": 33.4169921875,
+    "outerSeconds": 900,
+    "killGraceSeconds": 30,
+    "reports": {
+      "offline": {
+        "status": "pass",
+        "steps": 12,
+        "elapsedSeconds": 38.358,
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-offline-first-pass.json",
+        "sha256": "ddebb1c237c7ec6f0a587a35f690678b6f89457f51a5f97f7b1614d4e486d8f3",
+        "proofs": 0,
+        "transactions": 0
+      },
+      "replay": {
+        "status": "pass",
+        "steps": 18,
+        "elapsedSeconds": 40.45,
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-replay-first-pass.json",
+        "sha256": "6899c85fec57e3047dcd1ba68faca25526307145a4c3108da4072c0acedb5605",
+        "proofs": 3,
+        "transactions": 0
+      },
+      "logs": {
+        "installed-offline": {
+          "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-installed-offline-first-pass.log",
+          "sha256": "caa1e249b50fcd515659adbd4a03b66a206181fde5d406e7c081eb6f3e7716dd"
+        },
+        "sdk": {
+          "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-sdk-first-pass.log",
+          "sha256": "587c3b9dda31ba69f5ac7cf250d30bae9d8e179fdde0080a97e6030024e347a9"
+        },
+        "replay": {
+          "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-replay-first-pass.log",
+          "sha256": "d1843e0ab5571ddf180c86277ab0d8c5a9082517914dca6874e3fd9d568e572f"
+        }
+      }
+    },
+    "scope": "Current captured native compiler installed/offline/SDK and real local proof qualification. No chain/preprod/mainnet claim. Historical older compiler results remain untouched."
+  },
+  "captured678Devnet": {
+    "format": "cabol-midnight-captured678-devnet-qualification",
+    "version": 1,
+    "status": "pass",
+    "candidate": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+    "compilerFilesetPin": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "capturedOriginal": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "installedCli": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "installedCliSha256": "7d3ad4443096a4323c20394a2669ff5bf9e4d434b521180ad7540175c962c638",
+    "terminalExecSession": 61316,
+    "exitCode": 0,
+    "startFiveMinuteLoad": 31.8759765625,
+    "outerSeconds": 900,
+    "killGraceSeconds": 30,
+    "target": "make --no-print-directory -j1 test-midnight-product-devnet",
+    "steps": 42,
+    "elapsedSeconds": 285.475,
+    "transactions": [
+      {
+        "blockHash": "337cc8794817af974c1593fb54d6b485962e6ecb7efe7038713429ec310841ea",
+        "blockHeight": 3825,
+        "contractAddress": "a0156ab0f26aeed83f844f2a77ce76e43753aa75a76605b6054f6b8dcd107437",
+        "family": "board",
+        "operationId": "566b4e20-860d-4e55-bd3f-449a6ed15528",
+        "packageDigest": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+        "status": "success",
+        "step": "deploy",
+        "txHash": "baaffe9d1eb0206959b6f81f77d5b2cfe8fa3f891804a99e9914d6fd7f8a616d",
+        "txId": "008269c67078a9d4e88399860aa2a1abf5ab53436e5f2de36ea47878153718575c"
+      },
+      {
+        "blockHash": "fd1c4863e02529768179484768844de09adc192ec9782598f90882111ac50385",
+        "blockHeight": 3832,
+        "contractAddress": "a0156ab0f26aeed83f844f2a77ce76e43753aa75a76605b6054f6b8dcd107437",
+        "family": "board",
+        "operationId": "eb8239ee-f12e-49bb-aac8-c1848831ea45",
+        "packageDigest": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+        "status": "success",
+        "step": "post",
+        "txHash": "d534f8165dccc70bc652b74e7fdaa12c15fb16dcc8d8a627ec69dfec634909aa",
+        "txId": "00e9c95f9b70a30e41710c4c5ff6882cb23ad8a8e3c59feb8b7c44f63661e76ae6"
+      },
+      {
+        "blockHash": "c63cf763092dfcffd952bbdabe143353cd42de90fcb8a918f4533ba9c85362d9",
+        "blockHeight": 3842,
+        "contractAddress": "a0156ab0f26aeed83f844f2a77ce76e43753aa75a76605b6054f6b8dcd107437",
+        "family": "board",
+        "operationId": "1acc493a-0ccd-4e54-bcf5-c8bd641f63f2",
+        "packageDigest": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+        "status": "success",
+        "step": "clear",
+        "txHash": "d81944b4640111af0d90e3df4ea2e5e1da1a6ddc28e88581d8aa929851107479",
+        "txId": "004d36fcf4bf5bf87c8376dd951e4a8efb3057e97ea97c62f5faa3dfe830e9c388"
+      },
+      {
+        "blockHash": "9f89796cc424046cf47df6c56466b5373edcd0dd32339f8ee364a0c137c3344a",
+        "blockHeight": 3848,
+        "contractAddress": "7bb51e028c3016ed64e0ff99a5bd40b81b410c3e6bfd8390f3e52f3dc69c6ad9",
+        "family": "scalar",
+        "operationId": "7cf9cd43-70a2-4f53-beb5-44a0a7a39020",
+        "packageDigest": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc",
+        "status": "success",
+        "step": "deploy",
+        "txHash": "c95ed1513d12dbd761176899e46c32b901e7e7563cc73e6842ea6e22118f6033",
+        "txId": "00c6626522aa9b7fe15f2e3a0c62dad42d246de96910679230ab254cce13f7165b"
+      },
+      {
+        "blockHash": "0f5edc6d763b2afdef9257557b6776384a2d225490329528f12362efecfd9022",
+        "blockHeight": 3853,
+        "contractAddress": "7bb51e028c3016ed64e0ff99a5bd40b81b410c3e6bfd8390f3e52f3dc69c6ad9",
+        "family": "scalar",
+        "operationId": "5f49131b-a72e-40a0-aa64-2e65f5b960b3",
+        "packageDigest": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc",
+        "status": "success",
+        "step": "set",
+        "txHash": "a7a5c20ffa52c42d2f89e55d7078ca927b436ea6407ec71e350e13ece4398781",
+        "txId": "00831dc4c2e734da1bebbe6542cc2ef69da8bc0b954c12b1f069d444aaf29c0a68"
+      }
+    ],
+    "reads": 9,
+    "observations": 3,
+    "prerequisites": [
+      {
+        "mode": "offline",
+        "networkId": "devnet",
+        "sha256": "ddebb1c237c7ec6f0a587a35f690678b6f89457f51a5f97f7b1614d4e486d8f3"
+      },
+      {
+        "mode": "replay",
+        "networkId": "devnet",
+        "sha256": "6899c85fec57e3047dcd1ba68faca25526307145a4c3108da4072c0acedb5605"
+      }
+    ],
+    "packages": {
+      "board": "0778a5197347d3d23171240dd5c2babd7b6f99546e80d8501667bf3cbb0f4319",
+      "scalar": "2940539414485a6d0e4677595fc25fa9440e8acc58f8547619583ab31843a8fc"
+    },
+    "rawRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-devnet-first-pass.json",
+    "rawSha256": "56931027583d5eebf7f54acc8688f1f3519d4166aa141a43868d5791d617ea8b",
+    "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-devnet-first-pass.log",
+    "logSha256": "01602f27f227f9323c466a53fefeba0081959621b684e06996c09b58a1e3d0a5",
+    "validation": "Unchanged production v2 gate validator accepts; all steps pass; five distinct confirmed transaction identities, nine reads and three later status/resume observations checked by production validator.",
+    "scope": "Real fresh localdevnet deployment,write/read,rejection,recovery cycles for current captured678/a83 exactwq native compiler. No preprod/mainnet or full compatibility/aggregate qualification."
+  },
+  "captured678EvidenceReview": {
+    "status": "ACCEPT",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CAPTURED678-PREREQUISITES-1.json",
+    "sha256": "cc2809dc3f68e312e066643ca897c25f8e949f55ff8c11d2c54ee5d36cb46c37",
+    "sourceFiles": 641,
+    "prerequisiteNegativeControls": 24,
+    "devnetNegativeControls": 17,
+    "scope": "Exact prerequisiteb3 and separatedevnetb5 publicevidence appendix; no whole81/195/compatibility/preprod claim."
+  },
+  "qualifiedCandidateRefresh": {
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "previous": "d9a560b342931e928188ba52fb27308b25a5bd6f",
+    "compilerFilesByteExactAgainstImmutableSource": 641,
+    "status": "fast-forwarded-source-fileset-identical",
+    "scope": "Reviewed developer helpers/Make and evidence integrated; currentwq compiler qualification scope unchanged."
+  },
+  "fullAcceptance81": {
+    "format": "cabol-midnight-full-acceptance-qualification",
+    "version": 1,
+    "status": "pass",
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "terminalExecSession": 9744,
+    "exitCode": 0,
+    "methods": 81,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "elapsedSeconds": 140.321,
+    "startFiveMinuteLoad": 36.34033203125,
+    "boundSeconds": 180,
+    "killGraceSeconds": 5,
+    "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -s test/midnight_product/acceptance -p test_*.py -v",
+    "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-acceptance81-first-pass.log",
+    "sha256": "65173e122bd139515f2c7c25727a362c8e6cbdc75cb5a14510b306f6e29eee22",
+    "scope": "Complete mock subprocess orchestration,publication,PID/signal/deadline cleanup,SDK/compat result validation and Make transport suite. Zero actual SDK/chain qualification is inferred from its marked mocks. Real installed/proof/devnet gates are separate records."
+  },
+  "fullNode195": {
+    "format": "cabol-midnight-full-runtime-qualification",
+    "version": 1,
+    "status": "pass",
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "terminalExecSession": 54363,
+    "exitCode": 0,
+    "tests": 195,
+    "pass": 195,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "durationMs": 90407.817958,
+    "startFiveMinuteLoad": 38.35009765625,
+    "outerSeconds": 180,
+    "killGraceSeconds": 30,
+    "innerSeconds": 180,
+    "innerKillGraceSeconds": 10,
+    "command": "env -i PATH=\"$PATH\" MIDNIGHT_RUNTIME_OUTPUT=<pinnedvi0> timeout --kill-after=30s 180 make --no-print-directory -j1 test-midnight-product-node",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "rawLog": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-node195-first-pass.log",
+    "sha256": "51e6dd1d65994f3ccdb04be574bce48fdae3913238740a390ab258e4db51e995",
+    "scope": "Full serial195 runtime/ABI/deploy/contract unit cases with pinned SDK/native dependency seams and explicit public SDK/native lock roots. No actual proof/live network qualification inferred. Separate new22inner-timer/3Make gate alreadyPASS; not included in195."
+  },
+  "currentSourceRegressionBuild": {
+    "status": "C07-17-OX-10-PASS-public-env-transport-independent-ACCEPT",
+    "attemptExitCode": 75,
+    "command": "env -i PATH=\"$PATH\" OCAMLPATH=\"$OCAMLPATH\" CAML_LD_LIBRARY_PATH=\"$CAML_LD_LIBRARY_PATH\" OUNIT_RUNNER=sequential timeout --kill-after=30s 900 dune build -j1 src/cabol.exe test/reg_C07_lexer_columns.exe test/test_ox_d03_type_errors.exe",
+    "preflight": "New successful below40 preflight; earlier exit75attempt nevercreatedlog/startedDune. This is the first actualcommonbuild.",
+    "next": "Review bounded public OCaml environment transport; rerun failed link and run C07now17/OX10, CLI/schema/compatibility/legacy/property serially.",
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "terminalExecSession": 67527,
+    "startFiveMinuteLoad": 35.32763671875,
+    "outerSeconds": 900,
+    "killGraceSeconds": 30,
+    "scope": "Fresh candidate commonbuild of sourceCLI and unchangedC07now17/OX10 executables; no test results or installed qualification inferred.",
+    "exitCode": 1,
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-source-C07-OX-build-first-fail.log",
+    "logSha256": "19ff012a91c5c8be731bb99729a08d0207039f73c21e6f7e65bea8db810c63c4",
+    "finding": "Nix clang wrapper consumes unsuffixed NIX_LDFLAGS only with its host-role marker. Sanitized env drops both. Public C link paired controls: flagsOnly FAIL1, roleOnly FAIL1, flagsAndRole PASS0. Exact known -L,LIBRARY_PATH or platform-suffixed flag also PASS0. No compiler source/test assertion defect inferred.",
+    "successfulSession": 5829,
+    "successfulLinkExitCode": 0,
+    "successfulLinkElapsedSeconds": 2.745,
+    "C07": {
+      "tests": 17,
+      "exitCode": 0,
+      "elapsedSeconds": 0.695
+    },
+    "OX": {
+      "tests": 10,
+      "exitCode": 0,
+      "elapsedSeconds": 2.192
+    },
+    "qualificationRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-source-C07-OX-qualification.json"
+  },
+  "walletInnerReplayMetrics": {
+    "status": "independent-ACCEPT-integrated-no-live-measurement",
+    "agent": "/root/implement_wallet_inner_replay_metrics",
+    "workOrder": "lode/midnight-product-work-orders/H-wallet-inner-replay-metrics.json",
+    "taskBaseCommit": "7360613be6878fd62d0a5f6907bab895b7d0c80c",
+    "sourceBaseCommit": "262fe44d7733ffe7a9ba981ab3e9e855c39f5851",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-metrics-20261003",
+    "hypothesis": "WALLET-INNER-REPLAY-SHARE-1:>=80% marginal replay/helper elapsed with matchedcounts/pairedbase/uniqueepoch/positivefinite timing; invalid makesinconclusive,belowthresholdfalsifies. No optimization or actualinnerreplaymeasurement.",
+    "scope": "Five public SDKmodule sources hash-guarded only in memory; no cryptographic,SDK/Nix,batch/filter/TTL/scheduling/heap/deadline/readiness/warmstate/transaction changes. Existing71Node/81Python methods/fixtures preserved; newtestfileonly.",
+    "freshReviewRequired": false,
+    "implementationCommit": "84c5fb65c0c0c82d707f18a397f38d23e253dd6b",
+    "resultCommit": "3d5e1259a7f746a40edc316aea2f7597991e3448",
+    "authorChecks": "83Node=71preserved+12new;13unchangedMake;3unchangedapplyMake PASS. No actual SDK measurement.",
+    "reviewAgent": "/root/review_wallet_inner_replay_metrics",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-review-20261003",
+    "integratedImplementation": "a25152661",
+    "review": {
+      "verdict": "ACCEPT",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-INNER-REPLAY-METRICS-1.json",
+      "sha256": "f3e0348f38a147b51aff33aa24ac9d48f0546ae5eadcfd6a8e96768c3075380b",
+      "checks": "83Node/13Make/3applyMake plus27independentprobes;206baselinefiles and81Pythonmethods preserved",
+      "scope": "Instrumentation only. New fourth-stream Make/wrapper and live observation not qualified."
+    }
+  },
+  "currentCompiledSchema": {
+    "candidate": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "sourcePin": "a83b9c44c56d29d066a990a78eb09779717add77",
+    "startFiveMinuteLoad": 34.64794921875,
+    "command": [
+      "timeout",
+      "--kill-after=10s",
+      "190",
+      "make",
+      "--no-print-directory",
+      "-j1",
+      "test-midnight-product-schema"
+    ],
+    "exitCode": 0,
+    "elapsedSeconds": 1.517,
+    "format": "cabol-midnight-current-source-schema-qualification",
+    "version": 1,
+    "status": "pass",
+    "tests": 30,
+    "passed": 30,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-current-source-schema-first-pass.log",
+    "logSha256": "558722b2a0c64c6cc743a26c9321352211304ae1211b2d2c95f5c62169f3408b",
+    "terminalExecSession": 24844,
+    "scope": "Frozen schema checks through actual current compiled CLI plus native lock seam; no new installed, proof or chain claim."
+  },
+  "ocamlPublicEnvironment": {
+    "status": "independent-ACCEPT-integrated-pure-target-PASS",
+    "workOrder": "lode/midnight-product-work-orders/H-ocaml-public-environment.json",
+    "agent": "/root/implement_ocaml_public_environment",
+    "taskBase": "881b9271397ea71ca29f2153d9f141de6178df14",
+    "freshReviewRequired": false,
+    "scope": "Only four Dune public-env recipes, new small shell transport and paired pure tests; old81 acceptance/13Make untouched; no compiler/runtime/flake change.",
+    "authorHead": "854e56b31cd759a385f5872b5c4a505e44a29b4c",
+    "checks": "NEW13tests and13unchangedMake guards PASS;81oldacceptancemethods byte-preserved",
+    "reviewAgent": "/root/review_ocaml_public_environment",
+    "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-ocaml-public-env-review-20261003",
+    "integratedFix": "71db649e0",
+    "review": {
+      "verdict": "ACCEPT",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-OCAML-PUBLIC-ENVIRONMENT-1.json",
+      "sha256": "d9c885cb7f8ab2ff8d16bc0782cb55b06815a89fecf93f9c3b9adf6b50c7f49d",
+      "checks": "13new+13unchangedMake+13target;25static9behavioral probes. Existing81methods10files preserved;fourDune suffixes unchanged."
+    },
+    "integratedTarget": {
+      "command": "timeout --kill-after=10s 80 env -i PATH=\"$PATH\" make --no-print-directory -j1 test-midnight-product-ocaml-environment",
+      "terminalSession": 95504,
+      "exitCode": 0,
+      "tests": 13,
+      "testSeconds": 5.467,
+      "source": "a11edd20db2f7a847d55be41f8088cd4be0b85f6",
+      "scope": "Pure public transport mocks only; current compiled C0717/OX10 already qualified separately, no broader OCaml/compatibility gate inferred."
+    }
+  },
+  "currentCliTokens": {
+    "status": "pass",
+    "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "target": "test-midnight-cli-tokens",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-cli-tokens-9f9-qualification.json",
+    "sha256": "fc77737d01293ab96349e76f741a304d17ce22237392da3b7d47dc728dcf6b5e",
+    "legs": 6,
+    "terminalExecSession": 31444,
+    "exitCode": 0,
+    "elapsedSeconds": 16.605,
+    "ownedGroupAbsent": true,
+    "scope": "Actual current-source CLI token and fail-closed legacy summary navigation checks. Product compile uses explicit public Nix profile/tools, task-owned empty state, public-cache reference only. Eleven navigation assertions preserved. No legacy proof verification, wallet/SDK/chain or mainnet claim."
+  },
+  "checklistAudit5": {
+    "path": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-5.json",
+    "sha256": "f2b606c155fea0904d8ca7fdf471e4c3ce8c47514af1e3fa756c3ff842f20756",
+    "snapshot": "904de4085ea3c1259c4e592372d28506ef6a37d9",
+    "verdict": "REVISE-goal-incomplete",
+    "checkboxes": 109,
+    "otherRequirements": 84,
+    "dispositions": {
+      "completionProven": 29,
+      "scopedEvidence": 67,
+      "pending": 7,
+      "conditional": 3,
+      "contradiction": 3
+    },
+    "boundary": "Snapshot audit preserved verbatim; post-pin C0717/OX10/schema30 PASS and881docs correction remain separate. Two historical WO timing deviations cannot be retroactively corrected; record transparently. No new product implementation defect established."
+  },
+  "currentSchedulingSupplement": "lode/midnight-product-work-orders/H-remaining-gates-current.json",
+  "walletReplayObservationGlue": {
+    "status": "reviewed-source-and-approved-final-fixture-integrated-no-live-measurement",
+    "agent": "/root/implement_wallet_replay_observation_glue",
+    "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue.json",
+    "taskBase": "e54486a5e2332205275e4d1fca541afeddf92f66",
+    "scope": "New fourstream Make transport/closednumericwrapper plusNEWpairedpuretests only; original3streamwrapper and takenfiles remain untouched. Fresh independentreview then root execution required.",
+    "sourceCommit": "677830aabde536a17c50711e9cc97cd371abee34",
+    "authorChecks": "34newpuretests/13unchangedMake/3applyMake PASS;38existingfiles+4metrichelpers byte-preserved;81oldPythonmethods preserved;6priorvalidatorfunctions AST-identical.",
+    "freshReviewRequired": false,
+    "resultCommit": "001eeb5dc98be177ab8a14b14ccc492162f5d80a",
+    "review": {
+      "verdict": "REVISE",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-1.json",
+      "sha256": "9364da98834a4a95d8572455f2553a741fb1a1cbac4d093f036077f17a93449a",
+      "findings": [
+        "R1 replayclassification/counters",
+        "R2 intermediate nested duration deltas",
+        "R3 stream fdopen descriptor leak",
+        "R4 PID/PGID provenance"
+      ],
+      "checks": "34new+13unchangedMake+3applyMake;69independent schema controls+2synthetic signal probes. All old38files81methods/helper4/priorwrapper preserved."
+    },
+    "fixtureCorrection": {
+      "status": "approved-applied-all63-independent-ACCEPT-integrated",
+      "path": "test/midnight_product/metrics/test_wallet_replay_observation.py",
+      "change": "Append replayBatches=count in shared pipeline fixture; currently0 despite positivehelper/innercalls. Assertions and all other fields unchanged. Explicit user approval required before applying.",
+      "next": "Run affected integrated Make gates, then bounded four-stream observation.",
+      "proposal": "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
+      "proposalCommit": "156e8935314e96168e21e08e7ddd3fe54feb5572",
+      "approvalBoundary": "Only append replayBatches=count; all assertions and other fields unchanged. Earlier five outcome/PID approvals do not cover this fixture.",
+      "proposalSha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
+      "canonicalProposalArchived": true,
+      "appliedCommit": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+      "authorResultCommit": "0ac9043880a257cfb7cdab0b33e9e2842077a851",
+      "authorAll63": {
+        "tests": 63,
+        "exitCode": 0,
+        "errors": 0,
+        "failures": 0,
+        "skips": 0,
+        "seconds": 5.566
+      },
+      "authorRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-final-fixture-result.json",
+      "authorRecordSha256": "7f26c841ad2938d509cef7d5def5986b56b353bd2e1995b8db9d48d2c9c96fed",
+      "reviewAgent": "/root/review_final_replay_fixture",
+      "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-final-fixture-review-20261004",
+      "independentAll63": {
+        "tests": 63,
+        "seconds": 7.909,
+        "exitCode": 0,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "fiveMinuteLoad": 24.5478515625,
+        "freshReviewReportPending": false
+      },
+      "freshReviewSourcePin": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+      "finalReview": {
+        "verdict": "ACCEPT",
+        "sourcePin": "0617fbb8045b921716fc3814d98b842e382bcc7f",
+        "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-FINAL-FIXTURE-1.json",
+        "sha256": "288dd2853c8dc700f40f325af9ca792d3f2818a4bab8a41e23507c3a3396a777",
+        "independentTests": 63,
+        "errors": 0,
+        "failures": 0,
+        "skips": 0,
+        "seconds": 7.909
+      }
+    },
+    "correction": {
+      "status": "R1-R4-resolved-independent-REVISE-R5",
+      "agent": "/root/fix_wallet_replay_observation",
+      "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-observation-revise.json",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-revise-20261004",
+      "base": "cbfdbbe79a8d487057f5f4d17f0db90622a5c512",
+      "scope": "Four source defects with NEW paired guards and proposed one-field fixture patch only. Explicit approval before existing fixture edit; fresh independent review before integration or live measurement.",
+      "sourceCommit": "156e8935314e96168e21e08e7ddd3fe54feb5572",
+      "resultCommit": "6443a5262c36b389381718f56cf2d4f915fe7b75",
+      "sourceSha256": "a11360f1543844f5b649aab5594b3b89706f37d6a546b52f6b9cbfc4054cfae8",
+      "authorChecks": {
+        "newPairedGuards": 19,
+        "unchangedMakeGuards": 13,
+        "unchangedApplyMakeGuards": 3,
+        "combinedReplayTests": 53,
+        "combinedPassed": 51,
+        "combinedFailed": 2
+      },
+      "expectedFixtureFailures": [
+        "test_hypothesis_marginal_window_above_and_below_threshold",
+        "test_incomplete_sync_can_have_an_undisturbed_measured_window"
+      ],
+      "preservation": "Author verified 42 existing files, 81 acceptance methods, 83 Node methods, four metric helpers and six prior validator ASTs unchanged. Independent verification pending.",
+      "reviewAgent": "/root/review_wallet_replay_corrections",
+      "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-revise-review-20261004",
+      "reviewSourcePin": "156e8935314e96168e21e08e7ddd3fe54feb5572",
+      "freshReview": {
+        "verdict": "REVISE",
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-2.json",
+        "sha256": "0b2d940604021b60d44bf5c61480506f3ec400e5c3ca047b06c88f8b5bc173d2",
+        "commit": "ebe89b26dfc1182fc1e52797ce43ff267380f926",
+        "integratedCommit": "7e7ee574d",
+        "resolved": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ],
+        "open": "R5 zero-call delta with positive elapsed delta"
+      }
+    },
+    "additionalCorrection": {
+      "status": "independent-ACCEPT-source-only-existing-fixture-approval-pending",
+      "workOrder": "lode/midnight-product-work-orders/H-wallet-replay-count-elapsed.json",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-count-elapsed-20261004",
+      "branch": "midnight/wallet-replay-count-elapsed-20261004",
+      "base": "6443a5262c36b389381718f56cf2d4f915fe7b75",
+      "scope": "R5 source + NEW paired guard file only. Prior19/old34/fixture/Make unchanged. Original one-field fixture approval remains pending.",
+      "agent": "/root/fix_wallet_replay_observation",
+      "sourceCommit": "6c00cd6b2f6f91ac45ce5ff5ef816d7e00bbdb5e",
+      "resultCommit": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+      "sourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+      "newGuardSha256": "d171d024b139aa7b89094de8d625e722d3635e652bcb324d85b1b80eb8841ff1",
+      "authorChecks": {
+        "newGuards": 10,
+        "combinedTests": 63,
+        "combinedPassed": 61,
+        "combinedFailed": 2,
+        "errors": 0,
+        "makeExitCode": 2
+      },
+      "freshReview": {
+        "verdict": "ACCEPT",
+        "scope": "SOURCE ONLY; full wrapper/gate/live execution unqualified",
+        "agent": "/root/review_wallet_count_elapsed",
+        "sourcePin": "6c00cd6b2f6f91ac45ce5ff5ef816d7e00bbdb5e",
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-OBSERVATION-3.json",
+        "sha256": "4aabfb443d4ce20881028b73199edf25740b0365028fcf062757b7d680f43097",
+        "commit": "2730d27248a550e6da01cd9d42992c4bfeea01f9",
+        "integratedCommit": "a26b81810",
+        "resolved": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ],
+        "newGuards": 10,
+        "independentEdgeProbes": 12,
+        "combinedTests": 63,
+        "combinedPassed": 61,
+        "combinedFailed": 2,
+        "combinedSeconds": 6.188,
+        "makeExitCode": 2,
+        "preservation": "All43 files/original38/revision42 manifests,6validators and allothermoduleAST nodes verified; oldfixture017b unchanged."
+      }
+    },
+    "sourceFreshReviewRequired": false,
+    "completeWrapperQualified": true,
+    "integrationRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-three-corrections-9f9-integration.json",
+    "integrationRecordSha256": "56bee4535ab538d848981e73bbf40a0075611386edf139d2573fca339a07954d",
+    "integratedControllerHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "actualIntegratedGate": {
+      "status": "pass",
+      "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-integrated-replay-apply-9f9-qualification.json",
+      "sha256": "77c1d186667e6e8c816027b6435d39f2348d27d736ff98a84bae8637ed3b98ba",
+      "replayPythonTests": 63,
+      "metricNodeTests": 34,
+      "makePythonTests": 6,
+      "terminalExecSession": 96765,
+      "ownedGroupAbsent": true
+    },
+    "actualExecution": {
+      "status": "incomplete-native-OOM-signature",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-qualification.json",
+      "sha256": "398101d0e2602b0b5e4b86fb17a5c7b7dae5fe78010090d0d65ca6b71288a9c2",
+      "executionSourceHead": "fa99bc3585c6bd439f90ed2de0f95a59609cb819",
+      "executorSourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+      "makeExitCode": 2,
+      "elapsedSeconds": 173.822,
+      "ownedGroupAbsent": true,
+      "nativeOomSignature": true,
+      "complete": false,
+      "hypothesis": {
+        "id": "WALLET-INNER-REPLAY-SHARE-1",
+        "threshold": 0.8,
+        "lanes": [
+          {
+            "lane": "shielded",
+            "ratio": null,
+            "verdict": "inconclusive"
+          },
+          {
+            "lane": "dust",
+            "ratio": null,
+            "verdict": "inconclusive"
+          }
+        ]
+      },
+      "freshIndependentReviewRequired": true
+    }
+  },
+  "candidateRefresh04": {
+    "status": "clean-fast-forward-source-preserved",
+    "candidateWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "previousHead": "77004c545b211da875f5ef7b73ea78f8c1f92062",
+    "head": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "trackedClean": true,
+    "ownedHeavyJobs": 0,
+    "unchangedComparedScopes": [
+      "src",
+      "dune-project",
+      "cabol.opam",
+      "runtime/midnight",
+      "nix/cabol.nix"
+    ],
+    "changes": "Accepted public test environment transport, accepted default-off inner replay diagnostics/newpairedtests, reviews/publicrecords/current scheduling docs. Native compiler/runtime sources byte-preserved; historical gate identities remain exact originalpins.",
+    "next": "Run pending currentOCaml/compatibility/legacy/property in clean candidate below40. Fourthstream glue still isolatedauthor, no actualmeasurement. After final diagnostic/Make source integration, qualify affected combined guards and final aggregate once at exactnewpin."
+  },
+  "currentSummaryReview": {
+    "status": "independent-ACCEPT-integrated-narrow-documentation-scope",
+    "reviewedHead": "540d3bdc1a743b530cbf17fbb99a3520ad2cd3f8",
+    "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-SUMMARY-CORRECTION-1.json",
+    "sha256": "0eb6019bbf52f27981e2dfe233e09522cb338ed99c139158e29473c87248676e",
+    "reviewCommit": "69be3d8ac1595f3ff87bac723349ddbc03e9717e",
+    "integratedCommit": "e692b8820",
+    "closedFindings": [
+      "AUDIT5-DOC-01",
+      "AUDIT5-RUNBOOK-01"
+    ],
+    "scope": "Current summaries and scheduling supplement only. 214 historical hashes and 114 preserved dossier files verified. No full checklist repeat, tests, builds or wallet execution; remaining compiled gates, preprod and final integration stay open."
+  },
+  "currentProductOcamlGate": {
+    "status": "pass",
+    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-ocaml-04b-qualification.json",
+    "recordSha256": "acd58914ac0b791358e98145409fbd056beb3eb7a286aed331ae7dd3f94c0b1d",
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-ocaml-04b-first-pass.log",
+    "logSha256": "98baf6b362c2b5ac07e398775918ffbb452a1cd11823c59f4cefb5bfd9e155c4",
+    "terminalExecSession": 4034,
+    "exitCode": 0,
+    "elapsedSeconds": 69.479,
+    "ounitSuiteCounts": [
+      5,
+      14,
+      8,
+      16,
+      11,
+      6
+    ],
+    "ounitLeaves": 60,
+    "pythonTests": 2,
+    "ownedGroup": 75565,
+    "ownedGroupAbsent": true,
+    "scope": "Actual current candidate Make compiler/CLI/ABI/toolchain/lifecycle gate. Native and public CLI source checks only; no new installed/proof/network/mainnet or diagnostic63 gate qualification. Dune may use its valid content cache; no --force claim."
+  },
+  "goalContinuationAudit": {
+    "previousTurnClassification": "no progress",
+    "currentTurnClassification": "progress",
+    "consecutiveNoProgressTurns": 0,
+    "observedUtc": "2026-10-04T00:03:31.859124+00:00",
+    "blocker": "No approval or capacity hold now; actual gates progress. Preprod strict sync/funding remains unverified.",
+    "evidence": {
+      "fiveMinuteLoad": 67.087890625,
+      "threshold": 40,
+      "runningHeavyJobs": 0,
+      "runningWorkerAgents": 0,
+      "candidateHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+      "controllerHeadAtObservation": "419b515e9f824f60b8b2bca871f6dd9327eed36d",
+      "fixtureApprovalReceived": false
+    },
+    "nextSafeAction": "Complete actual21-source unlowered sweep, affected combined Make gates, then reviewed four-stream measurement.",
+    "goalStatus": "active",
+    "scope": "Administrative hold record is not product progress, a running-job wait, gate success or completion claim.",
+    "observations": [
+      {
+        "turn": 1,
+        "utc": "2026-10-03T16:34:48.603190+00:00",
+        "fiveMinuteLoad": 58.3115234375,
+        "fixtureApprovalReceived": false,
+        "classification": "no progress"
+      },
+      {
+        "turn": 2,
+        "utc": "2026-10-03T16:38:17.694289+00:00",
+        "fiveMinuteLoad": 67.087890625,
+        "fixtureApprovalReceived": false,
+        "classification": "no progress"
+      }
+    ],
+    "resume": "User explicitly resumed; fixture approval remains pending, host capacity cleared. Actual current productOCaml gate passed; prior hold series ended."
+  },
+  "currentProductCompatibilityGate": {
+    "status": "pass",
+    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-compatibility-04b-qualification.json",
+    "recordSha256": "8ed379886ee44c1e3fc2b79fe95bd1e4e84409e62fcb17683e0397620a3a54a2",
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-product-compatibility-04b-first-pass.log",
+    "logSha256": "5e1384a31c50bfd1117c335369b7761e61bc76b1a73f02647a1715859aaab019",
+    "terminalExecSession": 18895,
+    "exitCode": 0,
+    "elapsedSeconds": 202.13,
+    "selectedMidnightCases": 41,
+    "deselectedMidnightCases": 718,
+    "cardanoCases": 27,
+    "lspCases": 46,
+    "ownedGroup": 4107,
+    "ownedGroupAbsent": true,
+    "scope": "Actual focused managed/replay/serializer compatibility and forced Cardano/LSP source gates at current candidate04b. The718 deselected leaves are not passes. No new installed,SDK composition,proof,chain,mainnet or diagnostic63 qualification."
+  },
+  "currentLegacyCliTokenDiagnosis": {
+    "status": "ordinary-compile-configured-pass-legacy-summary-fail-closed",
+    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-cli-tokens-04b-diagnostic-reproductions.json",
+    "recordSha256": "3ce303143b8d4566550198905378a82d0d2a434b63eccefa6d8fe1a6f7fa3b48",
+    "diagnosisAgent": "/root/investigate_cli_token_failure",
+    "diagnosisWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-cli-token-diagnosis-20261004",
+    "ordinaryCompile": "Exit0/22.018s with explicit public state/profile/tools/cache; both keys generated; proof not-requested. Bare scrubbed environment exits4 before profile; defaults without public SRS cache reaches tool but exits4.",
+    "legacySummary": "Exit1 with MIDNIGHT-BACKEND-OFFICIAL-DIRECT-FAILED and public navigation; absent verified chain. Existing success expectation remains unresolved, no test correction applied.",
+    "next": "Candidate023 cleanrefreshed/compilerruntimepreserved. Exact approvedscript/new6guards green. CLIgate held beforelog/process at57.19775>=40. Finalfixture all63independentPASS/reportpending, then integrate sourceglue and qualify affectedcombinedgate/aggregate below40.",
+    "workOrder": "lode/midnight-product-work-orders/H-cli-token-diagnosis.json",
+    "approvalScope": "Earlier outcome/PID fixture approvals do not authorize new CLI/unlowered contract corrections or the pending replay fixture patch.",
+    "diagnosis": {
+      "sourceCommit": "f18ed377f1f291618dd52f9ad2d3679783e16459",
+      "originalCommit": "dae622c684c14438198bdcb94cb8788eda5b64f6",
+      "integratedCommits": [
+        "05be3a4f7",
+        "60e0747f6"
+      ],
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-diagnosis.json",
+      "reportSha256": "5eca05e95996a3af96035d5defeaed808efca25ccd2c36b5e5c13b662ab01d2a",
+      "freshReviewAgent": "/root/review_cli_token_diagnosis",
+      "freshReviewWorkOrder": "lode/midnight-product-work-orders/H-cli-token-diagnosis-review.json",
+      "proposals": [
+        {
+          "path": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+          "sha256": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9"
+        },
+        {
+          "path": "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
+          "sha256": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6"
+        }
+      ],
+      "applied": false,
+      "humanApprovalReceived": true,
+      "scope": "Proposal review only; no corrected test or legacy board real replay qualification. Misplaced original patch retained as historical partial.",
+      "freshReview": {
+        "verdict": "ACCEPT",
+        "sourcePin": "f18ed377f1f291618dd52f9ad2d3679783e16459",
+        "commit": "a28b327508f2decf67ad4ba611158b1a2143b830",
+        "integratedCommit": "6487478df",
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CLI-TOKEN-DIAGNOSIS-1.json",
+        "sha256": "adcc7c8eb18166456d671f9ec60269170de8b075c29e6d76906acdb0df54fb87",
+        "scope": "Static factual diagnosis and unapplied proposals only; no human approval or corrected gate execution. Positive legacy board replay remains unqualified."
+      }
+    },
+    "mapCorpusReproduction": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-map-insert-04b-legacy-emission.json",
+      "sha256": "dcbddbe2bf21e6cac0260ae711bde7c4ecb350db2dc9c30684c04b5ba73bcde8",
+      "exitCode": 1,
+      "freshIrBytes": 4796,
+      "scope": "Actual current source map_insert_abi legacy summary emits fresh IR and correctly exits1 on unconfigured proof chain. It has no frontend rejection. This verifies one corpus identity and disproves the historical GAPS assumption for this route; not21-source gate, product map support, real proof, SDK or transaction qualification. No test/source edits."
+    }
+  },
+  "currentProductPropertyGate": {
+    "status": "pass",
+    "sourceHead": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-property-midnight-04b-qualification.json",
+    "recordSha256": "3a39a5319414ef976c0716b097a1c317a332acb44498697b31142e5150addbda",
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-captured678-property-midnight-04b-first.log",
+    "logSha256": "830fc9d4f1ee434f1575bf51bd66fbef09aa20c293dc6082c251c8beed90f7f9",
+    "exitCode": 0,
+    "elapsedSeconds": 282.848,
+    "generationWindows": [
+      59,
+      9,
+      56
+    ],
+    "phases": 9,
+    "exactReplayCounts": [
+      120,
+      18,
+      122
+    ],
+    "invalidReplayFileCount": 0,
+    "skippedReplayFileCount": 0,
+    "unsupportedReplayFileCount": 0,
+    "ownedGroup": 30081,
+    "ownedGroupAbsent": true,
+    "scope": "Actual current-source Make generated schema, replay-file validation and CLI replay consumers in a previously absent output directory. 59/9/56 generation windows are not test/file counts; first profile also emits static-readiness control. Replays encode success and intended failure outcomes; valid replay records do not claim invalid inputs accepted. No real proof/server/SDK/chain or wallet qualification. Existing tests/assertions unchanged."
+  },
+  "pendingTestCorrectionPacket": {
+    "status": "explicit-three-patches-applied-in-scoped-trees-qualification-proceeding",
+    "scope": "Three exact approved existing-test corrections applied and reviewed; earlier outcome5/PID approvals remain valid. No broader test permission.",
+    "rule": "/Users/angerman/.config/ai/AGENTS.md:111-113; If tests seem wrong, ask first with a clear rationale.",
+    "patches": [
+      {
+        "path": "lode/midnight-product-work-orders/H-wallet-replay-observation-fixture-correction.patch",
+        "sha256": "929a1f0e7d009e389803d464153def17291f7c3d2635b7b69d654e5a161f4980",
+        "change": "Only add replayBatches=count; preserve all assertions/other fields.",
+        "approvalReceived": true,
+        "appliedFixtureCommit": "0617fbb8045b921716fc3814d98b842e382bcc7f"
+      },
+      {
+        "path": "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch",
+        "sha256": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9",
+        "change": "Isolated unconfigured legacy summary requires exit1 and failuretoken; all navigation checks preserved.",
+        "approvalReceived": true,
+        "appliedControllerCommit": "451482d31841d855fe13355da2968a85f5db7b80"
+      },
+      {
+        "path": "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch",
+        "sha256": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6",
+        "change": "Explicit frozen legacy artifact route, unique sourceoutput dirs, require fresh nonempty IR for every source and nonempty corpus. Keep producer/token sweeps and intended nonzero compiler exits.",
+        "approvalReceived": true,
+        "appliedControllerCommit": "451482d31841d855fe13355da2968a85f5db7b80"
+      }
+    ],
+    "newGuards": {
+      "sourceCommit": "b5f5961cf25304d52f2524715ca46852229fe750",
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-cli-token-diagnosis-20261004",
+      "path": "test/midnight_product/acceptance/test_unlowered_emission_coverage.py",
+      "cases": 6,
+      "expectedFailures": 3,
+      "passingControls": 3,
+      "authorSeconds": 2.568,
+      "status": "new-six-guards-integrated-and-actualGREEN-after-approved-script-correction",
+      "reviewAgent": "/root/review_unlowered_new_guards",
+      "reviewWorktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004",
+      "authorRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-diagnosis-with-new-guards.json",
+      "authorRecordSha256": "7613c6af588301cfdc82b6d55d20a30bf4dda7a9315457357e1893195ce34f1e",
+      "characterization": {
+        "status": "expected-red-on-unchanged-guard",
+        "baselineCommit": "f18ed377f1f291618dd52f9ad2d3679783e16459",
+        "testFile": "test/midnight_product/acceptance/test_unlowered_emission_coverage.py",
+        "testFileSha256": "018b5f1a576bd370edf914cbc24493477370fb473e284ba3252f302fcdcaf634",
+        "command": [
+          "/nix/store/36mw05y4716wakn3j9zgbm7wp2bbdly2-python3-3.12.10-env/bin/python3.12",
+          "-I",
+          "test/midnight_product/acceptance/test_unlowered_emission_coverage.py"
+        ],
+        "supervision": "Python subprocess.Popen with start_new_session=True; wait(timeout=60), finally kill only owned process group and wait(timeout=2). Test driver inherits only PATH=/usr/bin:/bin. Each copied-guard subprocess has its own session, communicate(timeout=10), owned process-group cleanup and reap. All mock data is task-owned under /tmp.",
+        "guardHandling": "Each test copies the existing script bytes into its mock repository and asserts byte equality. No corrected script was applied, reconstructed or executed. Compiler is a minimal public Python mock at the existing hardcoded _build_midnight/default/src/cabol.exe path.",
+        "run": {
+          "tests": 6,
+          "failures": 3,
+          "errors": 0,
+          "exitCode": 1,
+          "elapsedSeconds": 2.568
+        },
+        "redCases": [
+          {
+            "test": "test_empty_corpus_is_rejected",
+            "actual": "GUARD RESULT: PASS; exit0; zero sources",
+            "required": "Reject empty corpus."
+          },
+          {
+            "test": "test_missing_all_fresh_ir_is_rejected",
+            "actual": "GUARD RESULT: PASS; exit0; one compile exits1 without emitting IR",
+            "required": "Reject missing emission."
+          },
+          {
+            "test": "test_shared_basename_cannot_cover_a_missing_emission",
+            "actual": "GUARD RESULT: PASS; exit0; first shared source emits, second shared source exits1 without emitting",
+            "required": "Reject missing per-source emission; require separate output directories."
+          }
+        ],
+        "greenControls": [
+          {
+            "test": "test_complete_emission_accepts_intentional_nonzero_exit",
+            "actual": "PASS",
+            "required": "Accept fresh emissions from both sources even when one compiler invocation intentionally exits1."
+          },
+          {
+            "test": "test_retired_emitted_token_is_rejected",
+            "actual": "PASS",
+            "required": "Reject retired token in emitted IR."
+          },
+          {
+            "test": "test_retired_source_producer_is_rejected",
+            "actual": "PASS",
+            "required": "Reject an actual retired parametrized source producer."
+          }
+        ],
+        "publicPinnedBytesPreserved": {
+          "scripts/test/midnight_unlowered_guard.sh": "8eebc3d779ee59d99d7c5a9d95dfb4b41612c6b4b602c210afe1383b76af49e7",
+          "scripts/test/midnight_cli_machine_tokens.sh": "c120873351a0a8bd9870294de66f11ac4f6568f333440897b9117364135d5670",
+          "lode/midnight-product-work-orders/H-cli-token-correction-proposal.patch": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9",
+          "lode/midnight-product-work-orders/H-unlowered-correction-proposal.patch": "214beb844dd5a4c8df9980652f873a1cc8163d63dead287b686380119e50d8c6",
+          "lode/critical-review/midnight-product-implementation-2026-10-03/H-cli-token-proposed.patch": "16bed7895ebce7bd98ee46215bbcd41f3ee1dc16e4fb24fa90b57e56427427d9"
+        },
+        "assertionScope": "Return codes and semantic GUARD RESULT PASS/FAIL markers; no new exact English diagnostic wording. Mock invocation count and temporary output cleanup are checked in every case.",
+        "nextStep": "Fresh independent review of the new regression guards. Execute them against a corrected existing guard only after explicit user approval to change the existing test."
+      },
+      "freshReview": {
+        "verdict": "ACCEPT",
+        "sourcePin": "b5f5961cf25304d52f2524715ca46852229fe750",
+        "commit": "e348c6432693de69c1bfbc7bfcc3c49972f51bcc",
+        "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-UNLOWERED-NEW-GUARDS-1.json",
+        "cases": 6,
+        "expectedFailures": 3,
+        "passingControls": 3,
+        "errors": 0,
+        "exitCode": 1,
+        "seconds": 2.058,
+        "scope": "NEW characterization guards only, expected RED on unchanged script. No approved correction or successful corrected gate.",
+        "sha256": "000d4b467e22d85bd3cca657f6a70571b51b17d28d2ec7c533fa2cfeac738529",
+        "integratedCommit": "1050558d2"
+      },
+      "integratedControllerCommit": "0029ab52b",
+      "greenQualification": {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-approved-unlowered-six-guards-451-qualification.json",
+        "sha256": "68038f8f5714b704e8e77120cb698e52380c7867443a33f1c1a3389c0305fc8c",
+        "sourceHead": "451482d31841d855fe13355da2968a85f5db7b80",
+        "tests": 6,
+        "exitCode": 0,
+        "errors": 0,
+        "skips": 0,
+        "seconds": 4.281,
+        "scope": "Actual paired mock regression guards after exact explicitly approved script correction. Prior3red/3controls nowall6pass; missing artifacts/emptycorpus/basename reuse fail, intendednonzero withfreshIR passes, retiredtokens/producers fail. No actual21-source sweep,SDK/wallet/proof/chain claim."
+      }
+    },
+    "afterApproval": [
+      "Apply exact approved test patches in task worktrees; preserve all other existing tests.",
+      "Run all63 replay-wrapper guards and final independent fixture/source review before diagnostic integration or actual measurement.",
+      "Run corrected six-leg CLI and complete21-source unlowered gates serially with new paired guards and exact source identities.",
+      "Qualify final affected aggregation after reviewed diagnostic/source integration; continue preprod strict-sync/funding/proof/live and safe original integration."
+    ],
+    "approval": {
+      "answer": "Approve all three corrections",
+      "questionItemId": "[\"request_user_input_async\",\"call_tulMSDdqDXyqKz1yn8ZUDw6h\",0]",
+      "scope": "All three exact listed SHA256-pinned patches, no broader existing-test change permission."
+    }
+  },
+  "controllerPreservationSinceResume": {
+    "baseline": "d5a69a41913255933f5f118742cf247fef874ab4",
+    "scope": [
+      "src",
+      "scripts/test",
+      "test",
+      "examples/midnight",
+      "Makefile",
+      "nix/cabol.nix",
+      "runtime/midnight"
+    ],
+    "check": "git diff --exit-code d5a69a41913255933f5f118742cf247fef874ab4 -- src scripts/test test examples/midnight Makefile nix/cabol.nix runtime/midnight",
+    "exitCode": 0,
+    "candidate": "04b03ed07dc5ad5960d809d00f74ff4453d9f09a",
+    "candidateTrackedClean": true,
+    "runningHeavyJobs": 0,
+    "qualification": "Reports, proposals and scoped evidence only; production source and existing tests not changed on this resumed turn. NEW tests remain isolated atb5."
+  },
+  "approvedLegacyGateCapacity": {
+    "candidate": "02386fc736e262bf9895cb227f8901d9bea8fee9",
+    "target": "test-midnight-cli-tokens",
+    "utc": "2026-10-04T01:14:01.439931+00:00",
+    "fiveMinuteLoad": 57.19775390625,
+    "threshold": 40,
+    "exitCode": 75,
+    "terminalExecSession": 88778,
+    "startedProcess": false,
+    "createdLog": false,
+    "qualification": "Admission hold only; no Dune/keygen/test/runtime/wallet started, not a failedtest orpass. Retry after fresh below40 admission; no unrelatedprocesssignals."
+  },
+  "approvedCorrectionsIntegrationReview": {
+    "status": "independent-static-ACCEPT",
+    "reviewedHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-APPROVED-CORRECTIONS-INTEGRATION-1.json",
+    "sha256": "d0b68a23bdd6fa8a04c64e6119729e8025ac0026d3deacdd18f4af95bd7555d0",
+    "reviewCommit": "80422edd409023727ef42fe604ee715587a0361f",
+    "scope": "Exact approved patches, frozen source/helper bytes and Make preservation only; no runtime gates. Reviewer recorded accidental broad archived-capture search; no private profiles/seeds/native stderr/cache reads or copied capture data."
+  },
+  "freshOriginalCapture": {
+    "head": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "prior": "678d6bbb2ff4495ca927bf784960ac5e96821786",
+    "committedChangedPaths": 198,
+    "srcChangedPaths": 83,
+    "controllerOverlaps": [
+      "test/adabasic/dune"
+    ],
+    "trackedDirtyCount": 18,
+    "untrackedEntryCount": 26,
+    "originalUntouched": true,
+    "scope": "Read-only snapshot. Isolated exact committed-source merge preparation underway. New compiler identity requires fresh native/source/install/proof gates before current-target qualification.",
+    "registrationRevision": {
+      "status": "independent-source-and-approved-fixture-ACCEPT; complete78 and33guardsPASS integrated",
+      "sourcePin": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+      "completeUnion": 78,
+      "protected": 76,
+      "capturedAdditional": [
+        "test_ia_own_script_identity",
+        "test_da_continuation_datum"
+      ],
+      "old24Passed": 22,
+      "old24Failures": 2,
+      "existingTestCorrectionApproved": true,
+      "approvedFixturePin": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+      "integratedMerge": "764d30e6b04419e94b81177652e329cde5afc8ca"
+    }
+  },
+  "currentUnloweredGuard": {
+    "status": "pass",
+    "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "grant": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
+    "releaseCommit": "b68580d86",
+    "session": 51270,
+    "ownedPid": 11968,
+    "startedUtc": "2026-10-04T09:07:47.137291+00:00",
+    "fiveMinuteLoad": 7.97509765625,
+    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads.",
+    "seconds": 498.811813,
+    "ownedGroupIndependentlyAbsent": true,
+    "sourceInvocations": 21,
+    "freshIrArtifacts": 21,
+    "observedCompileExitCodes": {
+      "1": 21
+    },
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-qualification.json",
+    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim."
+  },
+  "legacyEmissionPhaseInstrumentation": {
+    "status": "independent-instrumentation-ACCEPT-integrated-fullbackend-typecheck-PASS; actualphase-characterization-next",
+    "workOrder": "lode/midnight-product-work-orders/H-legacy-emission-phase-timers.json",
+    "agent": "/root/instrument_legacy_phase_timers",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-20261004",
+    "scope": "Defaultoffnumericelapsedstderrphases only, existingcrypto/lowering/output/readiness/tests/deadlines preserved. Freshreview+sourcebuild beforemeasurement.",
+    "testAttempts": [
+      {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-phase-timers-662-first-tests-qualification.json",
+        "sha256": "956dc1bca45618829d1de2fbf0ed31cf312d3542ec96293cf8954e6cc2f08470",
+        "sourceHead": "662e41d2bdfd71f279cfae756303946b1f08c531",
+        "status": "failed-before-test-execution",
+        "testsExecuted": 0
+      },
+      {
+        "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-phase-timers-8e2-first-tests-qualification.json",
+        "sha256": "5ff0295befd96dfd4d08f30802e7951052de8faeebb97e9dfd21fe725391aa34",
+        "sourceHead": "8e2dfa3d70bdf4b2fc101a0e243cf73ab21a6d66",
+        "status": "failed-before-test-execution",
+        "testsExecuted": 0
+      }
+    ],
+    "sourcePin": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+    "authorGate": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-phase-timers-8a4-tests-qualification.json",
+      "sha256": "bd65a6d6c0a47d64a4026e9fadf8c7a959cfc1c65d9213635a62dc2d08c8a927",
+      "checks": 4,
+      "seconds": 3.872,
+      "exitCode": 0,
+      "ownedGroupAbsent": true
+    },
+    "review": {
+      "verdict": "ACCEPT",
+      "commit": "62651fd9ee951e4cc5a51a1d1e9aed6747132b7f",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-TIMERS-1.json",
+      "sha256": "a2ae278aaa8e91269b15cd66026c8b251e013dd60c051e045c103e11cc57949d",
+      "scope": "Default-off instrumentation only; no wholecompiler characterization or actual phase measurement."
+    },
+    "independentGate": {
+      "checks": 4,
+      "exitCode": 0,
+      "elapsedSeconds": 13.128,
+      "ownedGroupAbsent": true
+    },
+    "controllerMakeGlue": "ed967ffda",
+    "integrationReviewWorkOrder": "lode/midnight-product-work-orders/H-reviewed-source-merge-and-phase-glue-review.json"
+  },
+  "integratedReplayMetricsQualification": {
+    "status": "pass",
+    "sourceHead": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-integrated-replay-apply-9f9-qualification.json",
+    "sha256": "77c1d186667e6e8c816027b6435d39f2348d27d736ff98a84bae8637ed3b98ba",
+    "replayPythonTests": 63,
+    "metricNodeTests": 34,
+    "makePythonTests": 6,
+    "terminalExecSession": 96765,
+    "ownedGroupAbsent": true
+  },
+  "walletReplayFourStreamMeasurement": {
+    "status": "incomplete-native-OOM-signature",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-replay-first-qualification.json",
+    "sha256": "398101d0e2602b0b5e4b86fb17a5c7b7dae5fe78010090d0d65ca6b71288a9c2",
+    "executionSourceHead": "fa99bc3585c6bd439f90ed2de0f95a59609cb819",
+    "executorSourceSha256": "bc33d251b30b2ecc31697f95daccf6c5d6903d48293ceadd97af820118e68909",
+    "makeExitCode": 2,
+    "elapsedSeconds": 173.822,
+    "ownedGroupAbsent": true,
+    "nativeOomSignature": true,
+    "complete": false,
+    "hypothesis": {
+      "id": "WALLET-INNER-REPLAY-SHARE-1",
+      "threshold": 0.8,
+      "lanes": [
+        {
+          "lane": "shielded",
+          "ratio": null,
+          "verdict": "inconclusive"
+        },
+        {
+          "lane": "dust",
+          "ratio": null,
+          "verdict": "inconclusive"
+        }
+      ]
+    },
+    "freshIndependentReviewRequired": false,
+    "review": {
+      "verdict": "ACCEPT",
+      "scope": "Numericinterpretationonly, notwalletreadiness/nativecause/performance",
+      "commit": "2b93fac1ef24ade40df4877254552c7722212482",
+      "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-REPLAY-MEASUREMENT-1.json",
+      "sha256": "4243396147ae0234172a5d32528d60a2019839ea76b7a59f3df16e584b32e272",
+      "rows": 260,
+      "matchedSamplesPerStream": 58,
+      "adjacentIntervalsPerLane": 57
+    }
+  },
+  "registrationSelectionApproval": {
+    "answer": "Approve the two selection changes",
+    "questionItemId": "[\"request_user_input_async\",\"call_NpSWfPDfOlg5aighlHWIWz7G\",0]",
+    "proposal": "lode/midnight-product-work-orders/H-registration-capture-test-correction-proposal.patch",
+    "sha256": "dc4ba95188c26ddfec388d626fb415fb7d47ee11636ef29cdf9d73a0a95dfb71",
+    "scope": "Exacttwo selections only; unchangedall oldassertions/controlcases/76pins and newIA/DAcoverage.",
+    "status": "approved-exactly-applied-independent33PASS-integrated",
+    "sourcePin": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "authorQualification": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-registration-final-approved-fixture.json",
+      "sha256": "31eb769e101833de57b010d451b8993975c63eb4a2572a1894a21caaaa93ea09",
+      "tests": 33,
+      "errors": 0,
+      "failures": 0,
+      "skips": 0,
+      "seconds": 5.3,
+      "ownedGroupAbsent": true
+    },
+    "integratedSourceMerge": "764d30e6b04419e94b81177652e329cde5afc8ca",
+    "review": {
+      "verdict": "ACCEPT",
+      "commit": "897bf4b564697934016407452d53b91d17455710",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-REGISTRATION-FINAL-APPROVED-FIXTURE-1.json",
+      "sha256": "1310c10edb969f5d24e7d4067745eccb0e1dc3d23f6be6f59a1d8145e6cb867b",
+      "scope": "Registration fixture/source guards only; no compiler/native/proof/live qualification."
+    },
+    "independentGate": {
+      "tests": 33,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "exitCode": 0,
+      "unittestSeconds": 10.749,
+      "wrapperSeconds": 11.112064,
+      "fiveMinuteLoad": 31.03369140625,
+      "ownedGroupAbsent": true
+    }
+  },
+  "reviewedCombinedSource": {
+    "merge": "764d30e6b04419e94b81177652e329cde5afc8ca",
+    "controllerParent": "d6e216bbf",
+    "approvedCaptureParent": "4801eedb8b5100cce7bd884183d15884b7ff3e6f",
+    "controllerChangedPaths": 45,
+    "captureChangedPaths": 203,
+    "identicalReportOverlaps": 2,
+    "modeBlobUnionPass": true,
+    "capturedSourceOutsideMidnightExact": true,
+    "runtimePreserved": true,
+    "originalUntouched": true,
+    "qualification": "Source integration only. New captured83 compiler paths plus reviewed phase instrumentation require fresh backend/native/source/install/proof/live qualification. Older wq evidence stays at recorded identity.",
+    "review": {
+      "verdict": "ACCEPT",
+      "commit": "e3c3841a9be3f49f720fe00d39f1c3783b83f031",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SOURCE-MERGE-AND-PHASE-GLUE-1.json",
+      "scope": "Static complete source union and five Make additions only."
+    }
+  },
+  "currentCombinedSourceGate": {
+    "format": "cabol-midnight-combined-source-gate",
+    "version": 1,
+    "date": "2026-10-04",
+    "status": "pass",
+    "sourceHead": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+    "command": [
+      "/bin/bash",
+      "-p",
+      "scripts/test/midnight_ocaml_env.sh",
+      "timeout",
+      "--kill-after=30s",
+      "900",
+      "make",
+      "--no-print-directory",
+      "-j1",
+      "test-midnight-product-ocaml",
+      "test-midnight-product-phase-timings"
+    ],
+    "startedUtc": "2026-10-04T02:26:47.831650+00:00",
+    "fiveMinuteLoad": 34.91796875,
+    "elapsedSeconds": 152.426,
+    "exitCode": 0,
+    "terminalExecSession": 37102,
+    "ownedPid": 42659,
+    "ownedGroupAbsent": true,
+    "independentKillpgAbsence": true,
+    "freshOunitRuns": [
+      5,
+      8,
+      16,
+      11,
+      6
+    ],
+    "freshOunitTotal": 46,
+    "phaseChecks": 4,
+    "otherOutput": "Source collision/ABI aliases, lifecycle/publication/package/exec-checker negatives and productCLI smoke completed with their expected diagnostics. Existing Dune caching was retained; do not claim old60unit or2Python counts as executed in this run.",
+    "log": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-product-ocaml-first.log",
+    "logSha256": "6436a32196b731d5c13c2b3a99cd2c05dc5b4f352a30dd9191cb92b3883c681b",
+    "scope": "Actual exactcombinedsource full backend build/typecheck plus productOCaml/standalonephase Make gates, with no existingtest changes or skips requested. No installed/native/proof/live/newperformancequalification yet."
+  },
+  "combinedWholeCompilerPhaseCharacterization": {
+    "status": "pass",
+    "sourcePin": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-characterization-qualification.json",
+    "sha256": "420ffd8e0d4c73dfef9816dea40321a18186337eb9c34f86e00e689baa5fbc58",
+    "artifacts": 35,
+    "offTimingRows": 0,
+    "onTimingRows": 56,
+    "exitCodes": [
+      1,
+      1
+    ],
+    "allArtifactsStdoutDiagnosticsIdentical": true,
+    "ownedGroupsAbsent": true,
+    "scope": "Wholecompiler small public offline frozen legacy route only, both expected failclosed. No timing-speed comparison or proof success."
+  },
+  "legacyFirstActualPhaseMeasurement": {
+    "status": "completed-failclosed",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-combined-b5-timers-legacy-phase-measurement.json",
+    "sha256": "b460dfbfed6dca63affde956839963ffb1d85313efca284125250149d7d85245",
+    "sourcePin": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+    "commandSeconds": 289.912389,
+    "compileSeconds": 244.070924,
+    "renderSeconds": 130.929882,
+    "proofIndexSeconds": 48.183306,
+    "packageSeconds": 0.857718,
+    "commandRemainderSeconds": 45.84146500000003,
+    "ownedGroupAbsent": true,
+    "reviewWorkOrder": "lode/midnight-product-work-orders/H-legacy-phase-measurement-review.json",
+    "scope": "Singleelapsedmeasurement only; no CPU/cause/improvement/new21guard qualification.",
+    "review": {
+      "verdict": "ACCEPT",
+      "commit": "0e51dd86f600e67cd8600d8850e6690f6c5724fb",
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
+      "scope": "Characterization andelapsedfacts only; no cause/fix/readiness."
+    }
+  },
+  "walletAllocationDesign": {
+    "status": "mockandchangedMakequalified; PUBLICnativecapability2PASS andfactsACCEPT206c8; optionalinvestigationonly, production/live integration unqualified",
+    "designCommit": "a7a79cb3767f86d20b267e5aa681e6bd6c36ebcd",
+    "reviewCommit": "d985b2822b06f788be6b282e0dd112934ed90e10",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
+    "mockImplementation": "b078da3e0",
+    "mockTests": 15,
+    "mockOwnedGroupAbsent": true,
+    "scope": "No inspector/liveentrypoint, exactruntime/integration/livequalification pending.",
+    "mockSourcePin": "8a54cda869f977677f797f1f1e3d1bde3857738a",
+    "mockReviewWorkOrder": "lode/midnight-product-work-orders/H-wallet-allocation-mock-rereview.json",
+    "independentGate": {
+      "tests": 15,
+      "passes": 15,
+      "failures": 0,
+      "skips": 0,
+      "cancelled": 0,
+      "exitCode": 0,
+      "durationMs": 512.105041,
+      "fiveMinuteLoad": 22.28125,
+      "ownedGroup": 15228,
+      "ownedGroupAbsent": true,
+      "scope": "Synthetic singleNEWfile only; no actualinspector/SDK/profile/livequalification."
+    },
+    "mockReviewCommit": "5cfc423e8ea19b3553fb4b79b44964342d121657",
+    "mockReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json",
+    "mockRequiredCorrection": "AM-1: retain sticky cancellation fault and uncertain timer ownership across successful reduction; add paired guards without changing existing15 assertions.",
+    "mockRevisionPin": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+    "mockRevisionGate": "controller RED16PASS/3expectedFAIL, GREEN19PASS; independent19PASS/ACCEPT5cfc, all known owned groups independently absent",
+    "mockRevisionEvidence": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json",
+    "mockStaticReview": "5cfc423e8 final ACCEPT after independent19/19 gate; earlier inconclusive attempts preserved in dossier",
+    "mockIndependentAttempt": "4ea86fa11 inconclusive wrapper summaryparsing; childlaunch/exit/counts/PGID/absence unknown. Primaryexacttaskargv census04:00:48Z zeromatchingPID; no signals. RenewedTAP19testgate granted, metadata must precede parsing.",
+    "mockIntegratedCommit": "fdfc2284c",
+    "makeGlueCommit": "c4476539e",
+    "runtimeCapabilityAuthorCommit": "60de825a9093c6fd8c0abd32d288f3f622f9f35b",
+    "runtimeCapabilityStatus": "actualPUBLIC2/2 PASS-api-schema-only, freshfactsreviewACCEPT206c8",
+    "runtimeCapabilityReviewCommit": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71",
+    "runtimeCapabilityReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-RUNTIME-CAPABILITY-1.json",
+    "runtimeCapabilityIntegratedCommit": "a9d78c21a",
+    "investigationOptionalForCoreWorkflow": true,
+    "runtimeCapabilityQualification": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-runtime-capability-first-qualification.json",
+      "reviewCommit": "206c8fa096ae6473a2f8f2e1a8cb5f29a2ab3e40",
+      "node": "v24.1.0",
+      "v8": "13.6.233.10-node.16",
+      "tests": 2,
+      "publicSyntheticSamples": 21,
+      "ownedGroupsAbsent": true,
+      "scope": "NativecallbackAPI/numeric schema only. No200samplecoverage/20s/GCflags/hiddenloss/hardmemory/SDK/overhead/liveprivacy/readiness/rootcause qualification."
+    }
+  },
+  "legacySummaryAndDigestInstrumentation": {
+    "status": "instrumentationACCEPT/integrated; exactlargePUBLICmeasurementcompletedfailclosed288.603641s andindependentinterpretationACCEPT95d067; native-provider hypothesisunderinvestigation, nofixqualified",
+    "agent": "/root/instrument_legacy_summary_and_file_digests",
+    "workOrder": "lode/midnight-product-work-orders/H-legacy-summary-and-file-digest-timers.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
+    "scope": "Onlyremainingfixednumericdefaultofftimings/NEWCLItests; nooptimizer/crypto/source/test/budgetsemanticchanges.",
+    "sourceCommit": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+    "qualification": "Primary focused lifecycle3 and source/full5 PASS; independent full5 PASS, group82488 absent; final fresh sourceACCEPTd66. Actual largePUBLICmeasurement completedfailclosed and factsACCEPT95d067. No CPU/cause/improvement/all21/proof qualification.",
+    "gateAdmission": {
+      "utc": "2026-10-04T03:22:09.100942+00:00",
+      "fiveMinuteLoad": 41.79443359375,
+      "limitExclusive": 40,
+      "controllerExit": 75,
+      "processStarted": false,
+      "logCreated": false
+    },
+    "reviewWorkOrder": "lode/midnight-product-work-orders/H-legacy-summary-digest-review.json",
+    "makeGlueCommit": "73bd91da3",
+    "signalCorrectionWorkOrder": "lode/midnight-product-work-orders/H-legacy-phase-cli-signal-ownership.json",
+    "signalCorrectionAgent": "/root/review_legacy_actual_phase_measurement (new author role, cannot review own correction)",
+    "sourceGateEvidence": "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-summary-digest-fb14-source-qualification.json",
+    "staticReviewCommit": "5fc331c63ef5305bf2b6cf6b3c7b1156570bc04a",
+    "reviewCommit": "d66baaf1694f9e8c738a84ff804eb27135be7b91",
+    "integratedCommit": "569538a6739b2bb7aa1d96f28bb632e38a4f6cd5",
+    "measurementWorkOrder": "lode/midnight-product-work-orders/H-legacy-summary-digest-measurement.json",
+    "measurementAdmissionAttempts": [
+      {
+        "utc": "2026-10-04T04:17:52.907139+00:00",
+        "fiveMinuteLoad": 40.5205078125,
+        "exitCode": 75,
+        "processStarted": false,
+        "outputDirectoryCreated": false
+      },
+      {
+        "utc": "2026-10-04T04:21:25.436770+00:00",
+        "fiveMinuteLoad": 52.00537109375,
+        "exitCode": 75,
+        "processStarted": false,
+        "outputDirectoryCreated": false
+      },
+      {
+        "utc": "2026-10-04T04:26:18.571747+00:00",
+        "fiveMinuteLoad": 89.41748046875,
+        "exitCode": 75,
+        "processStarted": false,
+        "outputDirectoryCreated": false
+      }
+    ],
+    "largeMeasurement": {
+      "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-summary-digest-fb14-large-public-measurement.json",
+      "sourceHead": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+      "compilerSha256": "844170dc06deebaa8adcafe438b9ccb64c6a3b5d2c3e70488f796cd3dd7cc13b",
+      "seconds": 288.603641,
+      "compileSeconds": 240.586335,
+      "summarySeconds": 47.448268,
+      "summaryFileShaReadSeconds": 2.224065,
+      "summaryFileShaHashSeconds": 45.186731,
+      "compileFileShaHashSeconds": 0.138346,
+      "artifactMd5Seconds": 12.936485,
+      "rows": 220,
+      "artifacts": 33,
+      "bytes": 782989842,
+      "exitCode": 1,
+      "ownedGroupAbsent": true,
+      "reviewCommit": "95d067debb747de41b9212a8f332f946e3704d9b",
+      "scope": "Inclusive elapsed facts only; no CPU/rootcause/improvement/proof/all21 success."
+    }
+  },
+  "currentQualificationCandidate": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+    "head": "0658ea07d09765223710ef8566ba1141732f1408",
+    "sourceTree": "dddb6be00e45ccb201c99f15bad6c17c835eb429",
+    "compiler": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "sourceScope": "Exact qualification execution pin065; controller preservation merge3ffb48abb adds14lodeupdates and leaves all production/test/Make/Nix inputs unchanged. Documentation updates do not promote historical receipts."
+  },
+  "currentMinimalRequirementAudit": {
+    "verdict": "REVISE",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+    "commit": "3dba59c65",
+    "openFindings": [
+      "MRG-01",
+      "MRG-02",
+      "MRG-04"
+    ],
+    "MRG03": "Schedulingcorrectionac4 independentlyACCEPT95d067; rawREVISEf4b5 preserved."
+  },
+  "requiredFocusedMakeQualification": {
+    "status": "pass",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-current-focused-make-first-qualification.json",
+    "sourceHead": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "observedMethods": {
+      "phaseCli": 5,
+      "allocationMocks": 19,
+      "affectedNodeMetrics": 53,
+      "makeTransport": 6
+    },
+    "allOwnedGroupsAbsent": true,
+    "scope": "ActualchangedMake/source/helper metrics gates; notnativeinstalledcompiler/proof/live/readiness."
+  },
+  "digestifProviderHypothesis": {
+    "id": "MIDNIGHT-DIGESTIF-PROVIDER-1",
+    "status": "Matched local SHA/summary hypothesis accepted55fede531; final composed/source/native/byte/link/artifact/installed qualification passed. Compile reduction remains unattributed.",
+    "workOrder": "lode/midnight-product-work-orders/H-digestif-native-provider.json",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+    "authorPin": "2215b8144cbfed9a8600eb9616875092edacfc29",
+    "facts": "CommonhelperalreadyDigestif; initialidenticallibrarysubstitutionproposalretracted. ExistingcommonDune selectsOCaml provider; nativeC providerexists in sameinstalledDigestif1.3.0, noactualJSconsumerfound. Candidatechanges commonDuneproviderplusNEW7API/fileguards only. Globalcommon scope; outputsemantics/speed stillunvalidated.",
+    "baselineWarmupGrant": "lode/midnight-product-work-orders/H-digestif-provider-baseline-warmup.json",
+    "baselineWarmupSession": 81997,
+    "baselineWarmupPid": 76164,
+    "baselineWarmupComparisonEligible": false,
+    "reviewCommit": "2ab2aeaa392adb1d5831a11c0213ebf5fcc8855e",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-DIGESTIF-NATIVE-PROVIDER-1.json",
+    "baselineWarmupStatus": "completed-failclosed",
+    "baselineWarmupSeconds": 417.202128,
+    "baselineWarmupOwnedGroupAbsent": true,
+    "baselineWarmupRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-baseline-warmup.json",
+    "pairedExecutionGrant": "lode/midnight-product-work-orders/H-digestif-native-provider-execution.json",
+    "measuredBaselineGrant": "lode/midnight-product-work-orders/H-digestif-provider-baseline-measured.json",
+    "baselineMeasuredRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-baseline-measured.json",
+    "baselineMeasuredSeconds": 507.908231,
+    "baselineMeasuredOwnedGroupAbsent": true,
+    "baselineMeasuredArtifactsPreserved": 33,
+    "baselineMeasuredSummaryShaSeconds": 46.946529,
+    "retrySourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+    "firstPairedBuildResultPin": "5ed8ae22ffd6d43f8914d34f2b9eeb4818a99bb4",
+    "firstPairedBuildStatus": "STOP: missing .bc target before test/nativecompile, owned26839 independentlyabsent; prior raw preserved",
+    "pairedSecondResult": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+    "pairedSecondReview": "f3aaf0a8a023fca94fb7fffa4c1c015cbb166972",
+    "pairedSecondScope": "Baselinebuild75.354016s/nativePASS; byte-6 missinglocalstub beforeassertions, all3groupsindependentlyabsent. No Cbinary/link or performancequalification.",
+    "pairedThirdGrant": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-3.json",
+    "pairedThirdDriverSha256": "16bb48108d8c8bda4976e35872b56c04a84f5258a52bce1243edb7aea95c10aa",
+    "makeTarget": "test-digest-provider",
+    "makeSource": "1e1eb86b7",
+    "makeScope": "Bounded new Make target executed in final source qualification; native and byte digest consumers passed, independent ACCEPT96750d87e.",
+    "pairedThirdResult": "81a068f057a5c46a3c98903a057e5a28197dd046",
+    "pairedThirdScope": "The Dune exec attempt also aborted before assertions because dllcabol_common_stubs could not be found. Owned group 50932 was independently absent before parsing. The Dune-exec-only runner hypothesis was retracted.",
+    "publicLoaderInvestigation": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+    "pairedFourthGrant": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-4.json",
+    "pairedFourthReview": "fc584ed7b71a89b985d228b10a6bd9ce2555d2b2",
+    "pairedFourthResult": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+    "pairedFourthActualReview": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "candidateCompiler": {
+      "sourcePin": "603a68c2a0988eb90ebcb56568fd1f6f8dab0491",
+      "binaryBuildHead": "241bbc19ebd469dd68889351a41b466bcaa95a2a",
+      "evidenceHead": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+      "bytes": 17207272,
+      "sha256": "9993a6af8199ca850f37d8fbdd0da6316694effdb35b3d2bc9870e54b10f03d8",
+      "scope": "Isolated native compiler with actual C-provider link; no final composed/installed qualification."
+    },
+    "candidateWarmupGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-warmup.json",
+    "candidateWarmupStatus": "Completed and verified: 220 ordered timing labels/statuses, 33 artifacts/783017571 bytes with full byte equality, stdout and non-timing stderr equal; child exit1 is legacy fail-closed, not compiler/proof success. Owned44226 independently absent before parse/hash. Warmup is ineligible for timing comparison.",
+    "candidateWarmupComparisonEligible": false,
+    "candidateWarmupSeconds": 276.970999,
+    "candidateWarmupRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-candidate-warmup.json",
+    "candidateWarmupRecordSha256": "b877ea9226226996ea69d709a7b2b4f537e780706bc74070f4403bca447baaa9",
+    "candidateMeasuredGrant": "lode/midnight-product-work-orders/H-digestif-provider-candidate-measured.json",
+    "candidateMeasuredGrantCommit": "4cb82825ba04d5ddc8a6f68232a6aca55aa0014a",
+    "candidateMeasuredDriverReview": "0cfe462a1081df4401036f586414ad8ea5224d26",
+    "candidateMeasuredStatus": "Completed and independently ACCEPT55fede531: 220 ordered timing rows,33 regular artifacts783017571bytes fully equal across all3 preserved trees; exact outputs,pins and terminal cleanup verified. Child1 is legacy fail-closed, not trust/proof success.",
+    "candidateMeasuredRecord": "lode/critical-review/midnight-product-implementation-2026-10-03/H-digestif-provider-candidate-measured.json",
+    "candidateMeasuredRecordSha256": "3fe13295f68c7c7153d5138026b0571947f41865068017e673d99f6ecbbce62a",
+    "candidateMeasuredSeconds": 312.843257,
+    "candidateMeasuredReview": "55fede531",
+    "matchedSummaryObservation": {
+      "baselineShaHashSeconds": 46.946529,
+      "candidateShaHashSeconds": 4.891237,
+      "baselineSummarySeconds": 49.228467,
+      "candidateSummarySeconds": 7.697591,
+      "limits": "One matched local pair with different host loads. Compile difference153.424272seconds remains unattributed; no CPU/allocation/general speed claim."
+    },
+    "sourceIntegration": [
+      "ab2daef98",
+      "4159ac374"
+    ],
+    "approvedInstalledTestCorrection": {
+      "approval": "Approve the three-line correction",
+      "commit": "7c0f25f08",
+      "scope": "Only expected digestif.c provider plus two mutation matcher/substitution lines; all other assertions/limits unchanged."
+    },
+    "approvedInstalledSerialBuildCorrection": {
+      "approval": "Approve the one-line scheduling correction",
+      "commit": "81a7d6131",
+      "scope": "Only dune build -j1 @install; existing assertions,300/600/900 bounds and cleanup unchanged. Applied and executed; build completed before separate stale printer consumer failure."
+    }
+  },
+  "finalSourceComposition": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+    "head": "0658ea07d09765223710ef8566ba1141732f1408",
+    "originalPin": "b7bf9cd5a8afdf4d3fc8ee92767f83b25024b4df",
+    "controllerParent": "2a3683642562c1650248946ed99a64cf3109045c",
+    "sourceProviderCandidateIntegrated": true,
+    "status": "source-affected-all21-installed-native-offline-sdk-replay-devnet-pass",
+    "originalChangedPathsPreservedOutsideOverlap": 461,
+    "controllerChangedPathsPreservedOutsideOverlap": 514,
+    "resolvedOverlap": "test/adabasic/dune: conflict markers removed, retain originalcomments and all merged stanzas",
+    "originalOverlapReview": "ca0c33b86ab79922a1b7f72c019795f814a2eab3",
+    "pending": "No required core implementation or integration work remains. Preprod/mainnet/visual qualification remains conditional and unqualified.",
+    "controllerIntegration": "fe0320086",
+    "staticReview": "d0000a0879665ab3d346d7c4fad6dbeaf0083a4d",
+    "pendingTestConfigurationApproval": {
+      "proposal": "lode/midnight-product-work-orders/H-family-datum-dune-module-correction-proposal.patch",
+      "status": "Approved exact two-line change appliedea141030d; final source datum19/schemahook12 gates passed. Assertions and source unchanged.",
+      "finding": "Two existing test/family_datums Dune stanzas each claim both local modules. The independently accepted proposal explicitly assigns one module per stanza and preserves all tests and assertions.",
+      "source": "Original commit 5fa347b169e585573c3a686cfb81f1a1da574fa3; preserved by composition, not introduced by conflict resolution.",
+      "appliedCommit": "ea141030d"
+    },
+    "firstBatchControlsReview": "c0dd092b39b4752aecd6208e648d5ab5d674337f",
+    "firstSourceQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-source-first-qualification.json",
+    "firstSourceActualReview": "96750d87ee99fe18612975e7daa5858704a85210",
+    "firstSourceObserved": {
+      "OUnit": 61,
+      "digestModes": 2
+    },
+    "configuredQualification": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-configured-first-qualification.json",
+    "affectedSourceObserved": {
+      "phaseChecks": 4,
+      "phaseCliPython": 5,
+      "productOUnit": 60,
+      "productPython": 2,
+      "compatibilitySelected": 41,
+      "compatibilityDeselected": 718,
+      "compatibilityForcedOUnit": 73,
+      "cliLegs": 6,
+      "propertyExactReplay": [
+        120,
+        18,
+        122
+      ],
+      "schemaNode": 30,
+      "walkthroughPython": 17
+    },
+    "visualPreview": "CUA returned No browser is available; no desktop/mobile visual qualification.",
+    "affectedActualReview": "be563d69f: eight passing source scopes/evidence integrity ACCEPT; incomplete overallrequiredgates REVISE."
+  },
+  "finalNativeCompilerEvaluation": {
+    "status": "eval-only-build-not-run",
+    "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "derivation": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0"
+  },
+  "finalUnloweredExecution": {
+    "status": "pass",
+    "sourceHead": "130c839348d8bff1dd97a79fced30b4c258b095f",
+    "grant": "lode/midnight-product-work-orders/H-final-unlowered-source-execution.json",
+    "releaseCommit": "b68580d86",
+    "session": 51270,
+    "ownedPid": 11968,
+    "startedUtc": "2026-10-04T09:07:47.137291+00:00",
+    "fiveMinuteLoad": 7.97509765625,
+    "limits": "Unchanged21sources/fuel512/900+30; sourcecompiler/corpus independent of installed consumer; no active log/binary reads.",
+    "seconds": 498.811813,
+    "ownedGroupIndependentlyAbsent": true,
+    "sourceInvocations": 21,
+    "freshIrArtifacts": 21,
+    "observedCompileExitCodes": {
+      "1": 21
+    },
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-unlowered-first-qualification.json",
+    "scope": "Legacy artifact producer/token guard only; all21 intendedfailclosed compileexits1 retained; no prooftrust/installed/liveclaim.",
+    "actualReview": "7b00e6437"
+  },
+  "pendingInstalledPrinterTestCorrection": {
+    "proposal": "lode/midnight-product-work-orders/H-findlib-live-printer-correction-proposal.patch",
+    "proposalCommit": "24628de14",
+    "independentReview": "be563d69f",
+    "status": "explicitly-approved-applied-fresh-gate-passed",
+    "scope": "Only remove orphan ast_printer interface guard and replace removedstub reference with live Ast_pp.show_contract; existingmodulecoverage/digest/native/byte/negativechecks/600/300 bounds otherwise unchanged.",
+    "reason": "Intentional historicdd427 stubremoval; originaldefectplan explicitly required consumer update. No sourcefix justified.",
+    "approval": "Approve the two-line printer correction",
+    "appliedCommit": "0658ea07d09765223710ef8566ba1141732f1408",
+    "afterSha256": "808f674cb537403be01b92a4b00ffc96a6c8c65db666fb8eaefede2798c901c7",
+    "doNotAskAgain": true,
+    "actualReview": "46817c6a6"
+  },
+  "preparedFinalInstalledPlan": {
+    "commit": "c8b5c712d",
+    "path": "lode/midnight-product-work-orders/H-final-installed-execution-plan.json",
+    "status": "static-accepted-1cf096af0-all-five-stages-executed-pass",
+    "scope": "One finalnativecompiler and freshinstalled11/offline12/SDK6/replay18/devnet42; unchangedvi0runtime; no receiptpromotion."
+  },
+  "finalInstalledCommonExecution": {
+    "status": "pass",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-installed-common-source-execution.json",
+    "approvedCorrection": "0658ea07d",
+    "limits": "600Make/300commands/900+30outer/940controller; all assertions and cleanup retained.",
+    "seconds": 290.777049,
+    "ownedGroupIndependentlyAbsent": true,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-composed-installed-common-second-qualification.json",
+    "bytecode": "passed",
+    "native": "passed",
+    "missingProviderNegativeExit": 2,
+    "scope": "Installed sharedlibrary externalclient guard; no productnativecompiler/proof/livequalification.",
+    "actualReview": "46817c6a6"
+  },
+  "finalNativeExecution": {
+    "status": "pass",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-native-source-execution.json",
+    "scope": "One final nativecompiler build only; expected912derivation, unchangedruntimevi0, no installedprooflivepromotion.",
+    "seconds": 192.262795,
+    "ownedPid": 12527,
+    "ownedGroupIndependentlyAbsent": true,
+    "actualDerivation": "/nix/store/912pk20l1g2bm6f1pl5jzjii1f4w6fk8-ocaml5.3.0-cabol-0.1.0-midnight-product.drv",
+    "actualOutput": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-native-130-first-qualification.json",
+    "actualReview": "9d785d643"
+  },
+  "finalInstalledWorkflowExecution": {
+    "status": "pass",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "grant": "lode/midnight-product-work-orders/H-final-installed-offline-replay-execution.json",
+    "stages": [
+      "installed11-offline12",
+      "SDK6",
+      "replay18-threeproofs"
+    ],
+    "currentCli": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product/bin/cabol",
+    "runtime": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0",
+    "scope": "Current1bg compiler/vi0 runtime freshinstalled/offline/SDK/local3proofs qualified. No chain/preprod/mainnet/readiness.",
+    "session": 72524,
+    "ownedPids": [
+      60871,
+      62334,
+      62488
+    ],
+    "allGroupsIndependentlyAbsent": true,
+    "runtimeTests": 11,
+    "offlineSteps": 12,
+    "sdkTests": 6,
+    "sdkFailedSkipped": [
+      0,
+      0
+    ],
+    "replaySteps": 18,
+    "realVerifiedProofs": 3,
+    "transactions": 0,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-installed-offline-replay-first-qualification.json",
+    "packages": {
+      "board": "7e9d20d85c94e107cbafad8628d8ba029e236c7158596fc2e6c56d3e6b09ddcf",
+      "scalar": "d12f1c9ada5afe5da3a7aabc41170641331d107bd763cd6496f66aefc6555067"
+    },
+    "actualReview": "9d785d643"
+  },
+  "finalDevnetExecution": {
+    "status": "pass",
+    "grant": "lode/midnight-product-work-orders/H-final-devnet-execution.json",
+    "scope": "Existinglocaldevnet42step workflow only/current1bg/fresh matchingoffline/replay; no mainnet/preprod.",
+    "staticIndependentReview": "gpt-6-astra xhigh native/offlineactualreviewer ACCEPT controls",
+    "sourceHead": "0658ea07d09765223710ef8566ba1141732f1408",
+    "session": 45098,
+    "ownedPid": 12867,
+    "startedUtc": "2026-10-04T09:45:52.375300+00:00",
+    "fiveMinuteLoad": 5.859375,
+    "limits": "Unchangedexisting42step workflow/900+30outer/940controller; no live log/private/binary reads.",
+    "seconds": 143.31683,
+    "steps": 42,
+    "confirmedTransactions": 5,
+    "reads": 9,
+    "laterObservations": 3,
+    "ownedGroupIndependentlyAbsent": true,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-devnet-first-qualification.json",
+    "rawReportSha256": "891ba3cb782068d35607f51dfa01a23884e3b20a8eed2a58a7efaf1b98fb031c",
+    "actualReview": "16b62dc7ddcae5013084380d2396ff69b484cb16"
+  },
+  "updatedAt": "2026-10-13",
+  "historicalRecordPolicy": "Earlier named capture, candidate, observation, failed-attempt and prepared-plan records retain their original scopes. Current summaries and final* execution records control current qualification; no historical receipt is relabeled.",
+  "historicalQualificationCandidate": {
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+    "head": "66fdb775def74bce79610316ca3c4f20b3287e95",
+    "capturedOriginal": "b5a533dda2148e7cc16948efbd39b1bcbb1eba97",
+    "phaseSource": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+    "sourceScope": "Stable reviewed candidate; later controller documentation does not require automatic source requalification. Original later FE work stays separate until final affected-overlap integration.",
+    "audit": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-CURRENT-MINIMAL-REMAINING-GATES-1.json",
+    "auditCommit": "3dba59c65"
+  },
+  "originalPreservation": {
+    "capturedOriginal": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "controllerMerge": "3ffb48abbacccfbea7971b4ba0a7125098249a0a",
+    "status": "actual-union-independently-accepted-original-integration-passed",
+    "additionalPaths": 14,
+    "productionInputsUnchanged": true,
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-original-controller-union-qualification.json",
+    "independentActualUnionReview": "4c17118a7f65990a83d5874cf2c54b04d2c1815d"
+  },
+  "finalWalkthroughDocExecution": {
+    "status": "pass",
+    "sourceHead": "66c64844c844226289fc7c84ecda3d477c659a52",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-walkthrough-doc-first-qualification.json",
+    "methods": 17,
+    "seconds": 0.397421,
+    "ownedGroupIndependentlyAbsentBeforeRootParse": true,
+    "sourceCompilerSha256": "105077c1d5f42d84d5f3e128afc9cafb49fe9a5888202d8392f5d6ae35f2137a",
+    "allEightPublicPinsMatch": true,
+    "files": {
+      "H-final-walkthrough-doc-first-walkthrough.stdout": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "H-final-walkthrough-doc-first-walkthrough.stderr": {
+        "bytes": 116,
+        "sha256": "14075c2cbaea5efba45bc928f7d82eeae12eb156d3e599270dbd539c17227cd9"
+      },
+      "H-final-walkthrough-doc-first-qualification.json": {
+        "bytes": 2401,
+        "sha256": "40ab568fa343285ba8fcf50d7893109a8c3f08abda9e33393b21ceaccc945a32"
+      }
+    },
+    "scope": "Existing walkthrough/static/compiler-backed listing guard only; no recipe execution, compiler rebuild, chain, proof, private inputs, or rendered visual claim.",
+    "actualReview": "e0b36c60f882665a70c6e820cb3d3f6d35335216"
+  },
+  "finalDocumentationReview": {
+    "status": "ACCEPT",
+    "commit": "e0b36c60f882665a70c6e820cb3d3f6d35335216",
+    "report": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-FINAL-WALKTHROUGH-CLOSEOUT-2.json",
+    "scope": "Current documentation plus preserved17-method guard evidence only; no new recipe/visual/preprod/mainnet claim."
+  },
+  "originalIntegration": {
+    "status": "pass",
+    "worktree": "/Users/angerman/Projects/zw3rk/cabol",
+    "branch": "integration/corpus-idiomatic-translation-20260917",
+    "headBefore": "72038faa75f93dec2097ceb8f50521ab790bc123",
+    "headAfter": "953bf498435f26fa5576f35821ff39c70e4f457a",
+    "record": "lode/critical-review/midnight-product-implementation-2026-10-03/H-final-original-fast-forward-qualification.json",
+    "trackedIndexClean": true,
+    "unknownNamesPreserved": 4,
+    "protectedInputsUnchanged": true,
+    "push": false,
+    "scope": "Actual reviewed original-checkout fast-forward. Follow-up closure metadata does not change tested production inputs."
+  },
+  "currentNativeContinuation": {
+    "handoff": "lode/MIDNIGHT_NEXT.md",
+    "nativeG4": "lode/critical-review/midnight-direct-fullcycle-2026-10-01/EVIDENCE.md",
+    "nativeG5": "lode/critical-review/midnight-g5-preprod-direct-2026-10-02/EVIDENCE.md",
+    "mre": "lode/critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md",
+    "scope": "G4/G5 deployed-source cycles are historical. Candidate 0658ea07d installed-product qualification passed its recorded local-devnet workflow; later installed-product preprod wallet sync/funding is incomplete. MRE M1/M2a/M2b/testable M3 landed; Rust transcript extension, cell-binding investigation, asymmetric-key capture, wide-value builder check, M4 and M5 remain. DATA identity/transcript remains open."
+  }
+}

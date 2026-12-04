@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-146-plutus-apps-use-case-ping-pong.log
+unit: CU-146-plutus-apps-use-case-ping-pong  corpus-row: CC-0146
+oracle: {"blob_sha": "70db6d0c78c82a21f3dce561d80e891a4d20145a", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "converted form refuses instead of shipping the guard-free path (PingPong.hs:89-93 state-machine transition)", "path": "plutus-use-cases/src/Plutus/Contracts/PingPong.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 154, column 5-line 154, column 31: unknown function `PingPongTurnPreservesValue`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 154, column 5-line 154, column 31: unknown function `PingPongTurnPreservesValue`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

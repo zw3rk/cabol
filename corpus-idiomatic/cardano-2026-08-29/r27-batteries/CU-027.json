@@ -1,0 +1,16 @@
+{
+ "unit": "CU-027-cardano-foundation-template-price-bet-ai",
+ "corpus_row": "CC-027",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "pricebet/onchain/aiken/validators/bet.ak",
+  "note": "spend entry over PriceBetDatum/PriceBetRedeemer (Win arm); source Win needs joined player plus oracle price/freshness/payout/deadline (bet.ak thin entry; price_bet.ak:91-138); fail-open proven by CU-027.prefail"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E013.*unknown type 'Pairs'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "Win arm is fail-open: player-signed wins accepted regardless of oracle price, freshness, payout routing, or deadline (reference-input/oracle legs inexpressible); located refusal, no artifact ships"
+}

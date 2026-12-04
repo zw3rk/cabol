@@ -1,0 +1,11 @@
+# PASC-0/3: single-line require chain with [and] (nested Seq of Requires).
+# Standalone host constants; fixture-bound path uses residual Vars.
+program C01RequireAnd
+params ctx
+purpose spending
+let redeemer_tag = 0
+let deadline_ms = 1000
+let lovelace_need = 5
+let lovelace_have = 10
+require-eq redeemer_tag 0 and require-lt 500 deadline_ms and require-le lovelace_need lovelace_have
+accept

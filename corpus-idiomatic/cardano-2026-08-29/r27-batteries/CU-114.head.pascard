@@ -1,0 +1,193 @@
+(**
+   unit-id: CU-114-steak-protocol
+   corpus-row: CC-0114
+   source-repo: STEAKProtocol/STEAKProtocol
+   source-commit: aee5976e2fd2301854dfeac1c910e897de3df17d
+   source-path: steak_protocol/onchain/stakechain/stakechain_v1.py
+   source-sha256: 31b9aaabf08d4847dad92a9e94d1a389c4f81ade488e70c0b9a7bb7cc998fdd5
+   license: unknown
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-30
+   lane: w7-cu-0114-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
+
+   STEAK Protocol stake chain V1 (steak_protocol/onchain/stakechain/stakechain_v1.py,
+   module docstring :1-4) under the locked PasCard surface, spending purpose, shell 2
+   of style-guide PAS-17 (params before purpose, no era clause; the CU-103/CU-112
+   opshin sibling shape: const + datum record + action enum + case dispatch). The
+   source is an opshin proof-of-stake sidechain validator that controls the addition
+   of new blocks and the distribution of miner rewards: registered stake holders are
+   weighted-sampled into a slot leader by a seed drawn from the previous block hash,
+   the slot number and the elected leader number (compute_slot_leader :185-211),
+   blocks extend a sha2_256 hash chain (new_chain_state :135-182), and each miner
+   update distributes floor_fraction(scale_fraction(reserve, fraction_per_block))
+   stake coin out of the state output (check_correct_mine_value_update :266-284).
+
+   Purpose: get_spending_purpose(context) (:543) makes spending the source's only
+   reachable purpose; the declared `purpose spending` clause is this surface's
+   structural form of that leg (the CU-103 reading). The opshin.std.integrity
+   import (:6) is dead in this file - check_integrity is never called - and is
+   library plumbing, not policy (the CU-103 dead-helper reading).
+
+   Datum ABI: the source datum StakeChainV1State (types.py:140-150, read as context
+   at the pinned commit) carries params StakeChainV1Params (:35-62), the holder
+   registration lists, the chain state, the producer state, the skip counter and
+   the spent_for reference. This surface spells datums only as flat records, so the
+   datum is flattened to the one field any expressible guard consumes
+   (the CU-142 flattening): upgrade_approval - the upgrade-gate authority the
+   UpgradeProtocol leg's check_owner_signed_tx consumes (:541). Its source type is
+   Owner = Union[PubKeyCredential, ScriptCredential] (types.py:11-12, field :54),
+   coarsened to PaymentKeyHash: the pubkey arm maps exactly onto SignedBy, the
+   script arm (owner_signed_tx :146-147, StakingHash(owner) in tx_info.wdrl.keys())
+   has no withdrawal-map accessor and drops fail-closed (below). Every other datum
+   field feeds only inexpressible legs, so none is fabricated or relocated
+   (PAS-21(3); the CU-104/CU-113 no-landing-place wording); the flattening is a
+   wire-shape coarsening, and because the surface pins no state-equality or
+   state-thread check, the datum content the upgrade gate reads is whatever the
+   spent output carries (net relation below).
+
+   Redeemer ABI: the source pins explicit CONSTR_IDs - RegisterStake = 2 (:16),
+   DeregisterStake = 3 (:24), UpdateStake = 4 (:33), MineBlockUpdateStake = 5
+   (:43), UpgradeProtocol = 6 (:58) - with wire positions 0 and 1 assigned to no
+   constructor of the StateRedeemer union (:61-67); opshin rejects such redeemer
+   constructors at deserialization (the source's own unknown-redeemer assert False
+   :729-730 covers every non-member). This surface binds the first declared
+   constructor to Constr 0 (PAS-18), so the enum here prepends two filler
+   constructors Reserved0/Reserved1 - names invented by this artifact, not source
+   constructors, each a fail-closed branch - which keep all five source
+   constructors at their exact source wire positions 2..6. Every source
+   constructor's landing: RegisterStake(2)/DeregisterStake(3)/UpdateStake(4)/
+   MineBlockUpdateStake(5) land on fail-closed branches and reject (fail-closed
+   liveness loss, no class loosened); UpgradeProtocol(6) lands on the one
+   expressible branch; Constr 0/1 land on fail-closed fillers and reject, matching
+   the source. The per-constructor redeemer payloads (state/holder indices, elected
+   slot leader, secret, signature, aux output datum) have no constructor-payload
+   form (PAS-15(3); PAS-13) and carry no operands into the policy.
+
+   Expressed subset - one leg: the UpgradeProtocol arm (:538-541) is exactly
+   check_owner_signed_tx(state.params.upgrade_approval, tx_info), i.e. for a
+   PubKeyCredential owner the credential hash must be a transaction signatory
+   (owner_signed_tx :144-145); that arm renders as
+   Context.Tx.SignedBy(Datum.upgrade_approval) (the FC01/CU-112 idiom). The
+   ScriptCredential arm has no surface form and is dropped fail-closed. No deadline
+   or validity guard is expressible anywhere in the source's reach: its only
+   interval use, check_slot_of_tx (:83-108), demands the whole validity range
+   inside the exclusive-bounded window make_ex_range (:70-80, FalseData on both
+   bounds) from genesis_time + slot_length * slot_number to + slot_length *
+   slot_leader_interval - interval arithmetic, a computed lower bound and an
+   upper-bound predicate are all unevidenced (PAS-10, PAS-15(11)).
+
+   Recorded capability gaps, not silences - every remaining policy leg of the four
+   stake branches is below the expressive subset. The linear state thread
+   resolve_linear_input/resolve_linear_output at redeemer-payload indices
+   (:546-556; util.py:78-131), the continuing-output datum resolution (:554-556)
+   and the whole-datum state equalities (:343, :384, :421, :477) have no
+   input/output-by-index accessor and no datum construction or equality form
+   (PAS-12, PAS-15(3)/(11)); check_output_reasonably_sized (:558) has no output
+   size accessor. The slot-number gates (:163-169, strictly increasing and
+   slot_leader_interval-multiple), the block-hash construction
+   sha2_256(bytes_big_from_unsigned_int(elected) + prev_state.to_cbor() +
+   producer_signature) (:172-182) and the producer commit-reveal
+   verify_commited_signature (util.py:181-186: sha2_256(secret) equals the
+   committed hash and sha2_256(message + secret) the revealed signature - a hash
+   commit-reveal, no signature builtin) need byte concatenation, CBOR serialisation
+   and hashing over constructed data; the surface's only hash form is the
+   redeemer-payload Sha256 predicate (PAS-13). The slot-leader election's
+   weighted_sample over the holder weights (:185-211; utils/random) needs loops and
+   arithmetic (PAS-15(6)/(7)/(11)). The value updates - reward distribution
+   (:266-284), register-fee (:287-302), value preservation (:305-311) - need
+   fraction scaling and the multi-asset Value algebra
+   add_value/subtract_value/check_equal_except_ada_increase (PAS-15(11)/(12)). The
+   holder-list surgery (:314-452: prepend, remove-at, update-at, membership `in`,
+   the id-length <= 5, max_holders, >= 5 committed hashes and 32-byte hash length
+   bounds, and the committed-hash deque rotation slice-compare :713-717) has no
+   list type or operators on this surface (PAS-15(9)/(11)). The auth-NFT mint gates
+   check_mint_one_auth_nft/check_burn_one_auth_nft/check_no_auth_nft_mint
+   (:506-530, via check_mint_exactly_n_with_name util.py:20) need mint-map lookup
+   by policy and name - PAS-11 bars invented mint accessors, and the evidenced
+   MintsExactlyOne() (FC04) is deliberately not reused: it is the minting-purpose
+   one-shot form and would fabricate quantity and policy conditions under spending
+   (the CU-103/CU-104/CU-113 wording). The stake-holder spend counters
+   (:481-503) and the holder validity checks (:111-132: owner signature, auth-NFT
+   amount == 1 in the referenced holder, chain-NFT match, address match) scan
+   inputs and outputs for token amounts - no accessor form. The aux-length gate
+   (:455-456) rides a redeemer payload with no channel (PAS-13). Assert message
+   strings are dropped (a failed require aborts; no reject channel,
+   PAS-07/PAS-15(4)).
+
+   Posture: the four stake legs are load-bearing - each authorizes a stake
+   registration, deregistration, stake update or a reward-bearing block addition -
+   so documented fail-open (PAS-19(c)) is barred; each fails closed per PAS-19(b)
+   with the CU-103 mechanism: it requires the signature of the 56-zero const
+   nobody (PAS-21(3) instantiation placeholder, not a source value), which no real
+   key satisfies. The two filler branches fail closed the same way, reproducing the
+   source's rejection of redeemer constructors 0 and 1. The UpgradeProtocol branch
+   is the expressible subset (PAS-19(a)), not a fail-closed stand-in.
+
+   Net acceptance relation against the source, on the artifact's redeemer ABI:
+   neither weaker nor stronger overall, each direction disclosed. Strictly
+   stronger: every RegisterStake/DeregisterStake/UpdateStake/MineBlockUpdateStake
+   redeemer (positions 2-5) is rejected here while the source conditionally
+   accepts, and redeemer positions 0/1 are rejected by both. Strictly weaker: a
+   transaction whose spent output carries a forged flattened datum whose
+   upgrade_approval field names the attacker's own key is accepted by the
+   UpgradeProtocol branch while the source rejects it (the source pins the datum
+   by state equality and the thread checks the artifact cannot spell); against a
+   genuine protocol-state datum with a PubKeyCredential upgrade_approval the
+   branch accepts exactly what the source accepts, and genuine state datums with
+   a ScriptCredential upgrade_approval are rejected here but accepted by the
+   source (dropped arm). All other legs add no acceptance.
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program SteakProtocol;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  StakeChainDatum = record
+    upgrade_approval: PaymentKeyHash;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: StakeChainDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as StakeChainDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 4:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 5:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 6:
+      require(SignedBy(ctx.TxInfo, D.upgrade_approval));
+      accept;
+  end;
+end.

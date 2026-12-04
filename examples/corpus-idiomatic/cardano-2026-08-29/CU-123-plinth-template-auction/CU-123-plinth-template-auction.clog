@@ -1,0 +1,167 @@
+% unit-id: CU-123-plinth-template-auction
+% corpus-row: CC-0123
+% source-repo: IntersectMBO/plinth-template
+% source-commit: af68a89b968f5978758047f6da855ba57553f447
+% source-path: template/src/AuctionValidator.hs
+% source-sha256: c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-26
+% lane: w2-cu-123-cardalog
+% reviewer: queued
+%
+% Plinth template auction (source AuctionValidator.hs): a first-price
+% single-item English auction spending validator. Validator parameters
+% (AuctionParams, lines 20-33, applied at deployment via liftCode, 233):
+% the seller's PubKeyHash, the auctioned token's CurrencySymbol and
+% TokenName, the minimum first bid in lovelace, and the end time (bid
+% deadline and earliest close). The datum (65) is the newtype AuctionDatum
+% over Maybe Bid; Bid (40-47) carries the bidder's address bytes, public
+% key hash, and lovelace amount, in that field order. The redeemer (78-82)
+% is AuctionRedeemer = NewBid Bid | Payout, indexed by
+% makeIsDataSchemaIndexed (82): NewBid = Constr 0, Payout = Constr 1. The
+% validator (89-214) is a List.and of conditions over the spending purpose
+% with a present inline datum (SpendingScript _ (Just (Datum _)), 104-109;
+% any other scriptInfo shape is traceError).
+%
+% NewBid leg (113-123): sufficientBid (132-135) - the first bid must be at
+% least the minimum bid, any later bid strictly higher than the highest;
+% validBidTime (136-137) - `to (apEndTime)` contains the validity range,
+% an UPPER-bound read; refundsPreviousHighestBid (138-149) - when a bid
+% exists, an output to its bidder paying exactly its lovelace;
+% correctOutput (156-184) - exactly one continuing output whose inline
+% datum is AuctionDatum (Just bid') with bid' equal to the redeemer bid
+% (the Eq instance, 54-60, compares pkh and amount only) and whose value
+% pays the bid lovelace and exactly one of the auctioned token. Posture
+% (CLG-17 b, the CU-006 Bid-leg posture): fail-closed. The redeemer
+% payload is unreachable (no redeemer-pattern clause head, CLG-15), the
+% datum's Maybe content has no head spelling (no attested some/none;
+% CU-006), the upper-bound validity read has no attested relation, and
+% the continuing-output / datum-equality / value-shape checks have no
+% attested relations - head+tag-only acceptance would authorize a drain
+% of the escrowed bid and the auctioned asset. new_bid_tag(0) therefore
+% keeps its tag fact with no selecting clause and no policy clause: no
+% solution rejects (LD-D1).
+%
+% Payout leg (124-131): validPayoutTime (185-186) - `from (apEndTime)`
+% contains the validity range; Plutus `from` is a closed lower bound, so
+% the whole range lies at or after the end time - the inclusive family,
+% spelled tx_validity_start(TxInfo, From), From >= EndTime (CLG-16; the
+% CU-112 opshin contains(make_from(d), r) precedent, verified at that
+% artifact's lines 92-93). sellerGetsHighestBid (188-199) - when a bid
+% exists, an output to the seller paying exactly the bid lovelace
+% (Nothing -> True); highestBidderGetsAsset (201-214) - an output to the
+% highest bidder, or to the seller when no bid exists, carrying exactly
+% one of the auctioned token. Both legs branch on the datum's Maybe
+% content (inexpressible) and read output values (no attested
+% lovelace-exact or token-quantity relation); a partial tx_output
+% spelling would not carry the source's exact-amount semantics (the
+% CU-006 declined-partial precedent), so both are carried by
+% payout_settlement_honoured/1, declared with no defining clauses (the
+% CU-164 fail-closed carrier, CLG-17 b).
+%
+% Validator parameters (CLG-19.3): the locked surface has no
+% validator-parameter syntax. Relocating apEndTime into the datum would
+% put the deadline under state control - a policy change - so it is the
+% deployment relation auction_end_time/1 (CLG-10 constant-fact pattern;
+% values fixed at deployment, no fabricated literal; clauseless today,
+% hence no solutions). apSeller, apCurrencySymbol, apTokenName and
+% apMinBid feed only the gapped checks above and have no call site here
+% (the CU-019 no-call-site convention); all five parameters are recorded
+% limitations of this unit.
+%
+% Net acceptance relation against the source (CLG-17): stronger than the
+% source - every admissible context is rejected here, including every
+% context the source accepts (valid NewBids and time-valid, correctly
+% settling Payouts alike).
+%
+% The source's trailing PlutusTx.asData block (235-256) declares
+% duplicate demo types (Bid' without the address field, AuctionRedeemer')
+% that no validator code references - not policy, not carried. The inline
+% traceError/traceIfFalse strings (99, 108-109, 149, 162-172, 181-184,
+% 199, 214) have no message channel on this surface; every rejection is
+% ordinary clause failure (LD-D1). The source checks no signature
+% anywhere (grep over AuctionValidator.hs this session returned nothing),
+% so no tx_signer/2 goal exists and the fixture's traversal_bound/2 line
+% is omitted - an unused bound is a located error (LD-D2; the CU-040
+% precedent). The imported datum module auction_datum_v1 carries
+% AuctionDatum's single field adHighestBid :: Maybe Bid (Constr 0 [Bid]
+% with Bid = [addr bytes, pkh, lovelace], Constr 1 [] = Nothing); no
+% attested head spelling binds an option content, so the field stays a
+% named ignore (CLG-05). The module name coincides with sibling CU-005 /
+% CU-006 auction_datum_v1 (six- and five-field); the contracts differ in
+% arity and content - controller reconciliation when schema products
+% land. Per-contract datum schema modules are not yet resolvable products
+% at the base commit (accepted-pending-route, A6, CLG-15). Redeemer tag
+% dispatch over tx_redeemer_constr/1 is pre-lock attested (FC05/FC06
+% dispatch.clog) and pending-route. Local helper declarations use the
+% LD-D3 Prolog-shaped directive forms (CLG-12: authority-sanctioned
+% supplemental, not fixture-attested). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects the
+% locked fixture surface (style guide read-first item 1, HARNESS.md
+% baseline 2026-09-22); per the work order this lane ran no builds,
+% parsers, or compilers - the controller verifies.
+
+:- module(cu123_plinth_template_auction, [auction_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(auction_datum_v1).
+
+:- plutus(v3).
+:- export_validator(auction_spend/1).
+
+% NewBid = Constr 0, Payout = Constr 1 (makeIsDataSchemaIndexed, source
+% line 82). Payout dispatch follows the FC05/FC06 tag idiom (CLG-08,
+% CLG-09); NewBid is fail-closed and keeps only its tag fact (see
+% header). auction_end_time/1 is a deployment constant supplying the
+% end time value: out and semidet (LD-D3). payout_settlement_honoured/1
+% consumes the tx info (LD-D3). semidet is consistent with a relation
+% that yields no solutions (CU-164).
+:- predicate(new_bid_tag/1).
+:- argument(new_bid_tag/1, 1, integer, in).
+:- determinism(new_bid_tag/1, semidet).
+:- predicate(payout_tag/1).
+:- argument(payout_tag/1, 1, integer, in).
+:- determinism(payout_tag/1, semidet).
+:- predicate(selected_payout/1).
+:- argument(selected_payout/1, 1, integer, out).
+:- determinism(selected_payout/1, semidet).
+:- param(auction_end_time/1).
+:- argument(auction_end_time/1, 1, integer, out).
+:- predicate(payout_settlement_honoured/1).
+:- argument(payout_settlement_honoured/1, 1, tx_info, in).
+:- determinism(payout_settlement_honoured/1, semidet).
+
+new_bid_tag(0).
+payout_tag(1).
+
+% NewBid (Constr 0) has no selecting clause and no policy clause:
+% fail-closed (see header). Payout alone selects a policy clause.
+selected_payout(Action) :-
+    tx_redeemer_constr(Action),
+    payout_tag(Action).
+
+% Payout (source lines 124-131, 185-214), expressible subset: the
+% validity range lies at or after the deployment-fixed end time (CLG-16
+% inclusive family), gated by the two declared carriers - the deployment
+% end-time relation (no facts: no fabricated literal, CLG-19.3) and the
+% settlement carrier for the gapped output-shape legs (no defining
+% clauses, CLG-17 b). Both carriers yield no solutions, so this clause
+% matches no admissible context and the validator rejects every
+% transaction (LD-D1; net relation in the header). The head exposes the
+% complete outer V3 path used by this validator: spending purpose,
+% just-present inline datum, and the one-field AuctionDatum whose
+% Maybe Bid content has no attested head spelling and stays a named
+% ignore (the schema still validates the position completely, LD-D1).
+auction_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(auction_datum(_HighestBid))))
+) :-
+    selected_payout(Action),
+    tx_validity_start(TxInfo, From),
+    auction_end_time(EndTime),
+    From >= EndTime,
+    payout_settlement_honoured(TxInfo).

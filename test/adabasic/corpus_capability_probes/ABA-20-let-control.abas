@@ -1,0 +1,19 @@
+' Control twin for capability probe ABA-20/let (lane 99 r32 B7).
+' The probe without its LET leg: a CONTEXT arm of only REQUIRE legs
+' is the sanctioned shape, so this twin MUST COMPILE. If it refuses,
+' the LET probe result is inconclusive (a side reason, not LET).
+CONTRACT ProbeLet
+TARGET PlutusV3
+TYPE VADatum AS RECORD
+  Beneficiary AS PaymentKeyHash
+END TYPE
+VALIDATOR Claim SPENDING
+CONTEXT Ctx AS SCRIPTCONTEXT
+WITH Ctx.SCRIPT AS SPENDING
+  WITH DATUM AS VADatum
+    REQUIRE TRANSACTION_SIGNED_BY(Beneficiary)
+    ACCEPT
+  END WITH
+END WITH
+END VALIDATOR
+END CONTRACT

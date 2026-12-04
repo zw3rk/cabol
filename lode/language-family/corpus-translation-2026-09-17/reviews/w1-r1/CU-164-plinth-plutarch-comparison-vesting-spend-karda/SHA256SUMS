@@ -1,0 +1,61 @@
+# SHA256SUMS — W1 review round 1, cell CU-164-plinth-plutarch-comparison-vesting-spend x karda
+# reviewer: qwen3.8-max (qwen-alibaba-model-studio-intl), fresh context, xhigh; ask-pinned review date 2026-09-22 (environment clock at run: 2026-09-23)
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: 6697c680e65ac1ad1fc9e07f8cec6a6e74d1aa3b
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# Campaign ledgers (campaign.lock.json, catalogue-map.jsonl, units.jsonl, coverage.jsonl, review-log.jsonl, STATUS.md) were
+# NOT read, NOT hashed, NOT written — the ask's no-touch law; lane-id/date/variant reconciliations (REVIEW.md O-2/O-3, C4) stay with the controller.
+# Parse route reproduced this session: _build/install/default/bin/karda check <artifact> -> exit 1,
+#   karda syntax line 1, column 1-line 1, column 1: unexpected character   (byte-identical to VERIFICATION.md karda entry;
+#   the locked fixture fails identically on the same binary — route-register rejection, A6 evidence)
+#
+# --- artifact and unit companions (this cell; read-only, unmodified) ---
+b0df67a710afd42746bec5b3521dba62c29f93d09c0aa19ab66e6c311f1fcfcc  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.karda
+2e261bae08b1855f6723f4c1ddf58189929e8abf210147acc625e89d57500b33  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/SOURCE.md
+7035d44d9eb0520b525d7de21b73701a0d2f80f2752cc4d25a0773975e53c278  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/LIMITATIONS.md
+bf7626719b0a802471658fe40f65bf93a03b833c759e9b681d88ffeed5f45575  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/VERIFICATION.md
+# artifact sha256 == the review ask's stated pin == artifact-adjacent record
+#
+# --- sibling artifacts of the same unit (other lanes' work; pinned as read for the unit-wide F-1/C4 evidence, not reviewed here) ---
+ad87a6b31ca76c9fdad2f39526a477f52fb48e717d5cbcfb7eefc7db6d048ef8  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.abas
+499620e9fb2f54cddbd66aa097162164a615445fb459102f4b7596e5be89bb9e  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.cabol
+33701712f052df9669c5ff64ee91cdebd79e02fc4e17c7a1945af501aa270821  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.clog
+a3ddaf5f01eba100b53561c1ccddce160520cb9283bbc07f926b7b74c9f3fe1c  examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.pascard
+#
+# --- in-wave precedents cited by the artifact/LIMITATIONS (lines verified at the cited numbers) ---
+bb00ba71d4801465eea614a5a098bccf773d7100ec58a848d0fb9b3c5aad0d4d  examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda
+9a9b81398a5aad2b67103cea3c6473816207ca81c5e491c91ab6db9667ad586f  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.karda
+1750b592230cc0ab2ebd2b4ddfe070405348a2224758037474abaffdf16da881  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.karda
+031a8ca27efc0092ed4f15e9a23b95d100772af208587458360863fb0f0bfaa3  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.karda
+# CU-204 karda:30 / CU-207 karda:31 = "no redeemer reaches the policy (KRD-15(4))"; CU-207 karda:49-52 / CU-144 karda:49-53 = integer-field-spelling gap;
+# CU-211 karda:82-95 + :113 = comment-documented datum record convention + trailing-0b fail-closed precedent
+#
+# --- locked surface / language / campaign authority ---
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+ef424812780911f56869309d700a255fcbae7d3ba3a3ba8b785309d865e7a564  lode/language-family/corpus-translation-2026-09-17/STYLE-GUIDE.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+647d655b23f28a73ab9eb68967ade37d78ddd2094c69d5d8aef6572cffa2a9c8  lode/language-family/corpus-translation-2026-09-17/waves/W1-selection.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# locked fixture hash == the pin recorded in sections/karda.md:5 (fixture unmodified); PHASE8 hash == the 454ed2ab…f9bf4 pin in sections/karda.md:8;
+# assembled STYLE-GUIDE.md karda section proven byte-identical to sections/karda.md this session;
+# W1-selection.md row 12 = the "pick the Plutarch main source, record the Plinth twin as variant" directive behind F-1/F-2/C2
+#
+# --- pre-lock canonical example (naming/layout authority only; the artifact correctly does NOT mimic its percent-comment plan-route form) ---
+d8e2988eb576760e6cd709750c8a6e91afbf52e14ba055143ca8281d39c53b20  examples/family/contracts/FC01-vesting/karda/claim.karda
+#
+# --- parse executable used for the reproduced gate (symlink _build/install/default/bin/karda -> this exe; exe mtime Sep 14 08:45 postdates the newest src/karda commit 2a52e488c 2026-09-13 23:49 and no later commit touches src/karda — current at base pin and HEAD, REVIEW.md O-5) ---
+1aa91aec765e30f63f1cfcce16283dfc49fe614a95d9e4f4ba19e24d07395753  _build/default/src/karda/karda_main.exe
+#
+# --- corpus source of record (read + hashed only, never executed; under the campaign corpus_root) ---
+ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/Vesting.hs
+9d1a79aad655becb80876f45f77982226974267664a8ef50a60c16752d15ec59  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Types/VestingState.hs
+04bbf5228ac90d2ca29cbba0b58f63b049921574fb3a69f2330e65f5cf6ecacc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/src/Vesting/Contracts/VestingPlinth.hs
+07857c7e06ec152f3532c2825c3f118eb10d8a8487bdc5152427e67bde2a6704  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/plinth-plutarch-paper-code.cabal
+9348d8378a5e2ca60b814d4b1c92d4a903624ef8e93c5b03b63c22b66d5cf4bd  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/seungheonoh/plinth-plutarch-comparison/e21532661107/README.md
+7bc565df71151b2484bb9a1fb9561d6368d3ba87446b3b0d03b40cb7c650c842  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/catalogue/tables/contract_catalogue.jsonl
+# Vesting.hs sha256 ed3a77b0... == artifact header :6 == SOURCE.md:9 == the review ask's stated pin (the pinned file is the PLUTARCH implementation — F-1);
+# VestingState.hs 9d1a79aa... == the cabol LIMITATIONS in-session record (datum fields :26-30, Release Integer :42 — artifact claims verified);
+# VestingPlinth.hs 04bbf522... = the Plinth twin the W1 selection ordered recorded as variant (F-2/C2/C3);
+# cabal :5 "license: BSD-3-Clause" = independent license verification; catalogue CC-0164 row = title/use-case/purpose/URL cross-check

@@ -1,0 +1,22 @@
+% CAP-INT-INFIX-PLUS (lane 94 r29 probe): attempts inline infix `+`
+% over integers in a goal (the CU-023 lottery Timeout2 clock
+% `From > EndReveal + Delta`). Expected: CLOG-LC2-E-PARSE
+% (invalid character '+') at check and compile, default and -O1.
+% The capability itself (integer addition) exists as int_add/3, which
+% compiles; only the infix spelling is refused.
+:- module(probe_int_infix_plus, [p/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(p/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+p(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef, _Datum))
+) :-
+    tx_signer(TxInfo, _S),
+    tx_validity_start(TxInfo, From),
+    From > 100 + 8.

@@ -1,0 +1,24 @@
+$ compactc SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/src/c0_scalar_control.compact SCRATCH/midnight-membership-re-2026-10-04/contracts/C0-scalar-control/out/
+[exit 0]
+Compiling 2 circuits:
+
+
+====
+
+$ compactc SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/src/c1_map_rw.compact SCRATCH/midnight-membership-re-2026-10-04/contracts/C1-map-rw/out/
+[exit 0]
+Compiling 2 circuits:
+
+
+====
+
+$ compactc SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/src/c2_member_guard.compact SCRATCH/midnight-membership-re-2026-10-04/contracts/C2-member-guard/out/
+[exit 0]
+Compiling 1 circuits:
+
+
+====
+
+$ compactc SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/src/c3_absent_read.compact SCRATCH/midnight-membership-re-2026-10-04/contracts/C3-absent-read/out/
+[exit 0]
+Compiling 2 circuits:

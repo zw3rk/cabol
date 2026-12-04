@@ -1,0 +1,149 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form REJECTED proposal-token burns the source ACCEPTS (spend.ak:23)
+/ (value-proven: r34 battery CU-064.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-064.prefail (gap proof vs the pre-gap form) and CU-064-cardano-ambassador-tool-validators.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ unit-id: CU-064-cardano-ambassador-tool-validators
+/ corpus-row: CC-0064
+/ source-repo: cardano-foundation/cardano-ambassador-tool
+/ source-commit: 77297436704b93ba53887a0284203a4b264e64ad
+/ source-path: on-chain/validators/proposal/spend.ak
+/ source-sha256: ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-29
+/ lane: w5-cu-0064-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Cardano Ambassador Tool proposal-spend validator
+/ (cardano-foundation/cardano-ambassador-tool,
+/ on-chain/validators/proposal/spend.ak), translated onto the locked
+/ Karda surface (locked FC01 fixture layer: slash comments and
+/ q-shaped bindings). One parameterized spending validator
+/ proposal(oracle_nft: PolicyId) (source line 7) with a single spend
+/ endpoint and a failing else arm (26-28). The endpoint binds its
+/ spending datum as _datum: Option<ProposalDatum> (9) and its
+/ redeemer as _ (10) and never reads either: the policy is one
+/ linear burn gate with no datum decode and no redeemer selection,
+/ guarding consumption of a proposal UTxO behind burning its
+/ proposal token in the same transaction.
+
+/ Source policy, mapped (14-23). (1) Oracle lookup (16-18): the
+/ transaction's reference inputs are scanned for the one input whose
+/ value holds quantity 1 of the parameter-policy token (utils.ak
+/ get_oracle_nft_datum, 13-33: list.find over
+/ quantity_of(ref_input.output.value, oracle_nft, "") == 1 at 21);
+/ that input's datum must be inline (NoDatum fails at 27, DatumHash
+/ fails at 28 with "must be inlined", InlineDatum at 29) and decode
+/ as OracleDatum under a typed expect (31), from which the
+/ proposal_token PolicyId is read (types.ak, OracleDatum at 19-39,
+/ field at 33). (2) Own input (19): find_input must resolve the
+/ spent OutputReference to its Input. (3) Token identification
+/ (21-22): value_policy_info(own_input.output.value, proposal_token)
+/ must yield the policy id and asset name of a token the spent
+/ value carries under the oracle's proposal_token policy. (4) Burn
+/ gate (23): policy_only_minted_token(mint, policy_id, asset_name,
+/ -1) reads, from the call site alone, as the mint field consisting
+/ solely of that one token at quantity -1 -- exactly one proposal
+/ token burned and nothing minted. The cocktail package is not
+/ vendored in the corpus snapshot (the repo's aiken.lock pins only
+/ aiken-lang/stdlib v2.2.0 and sidan-lab/vodka 0.1.13), so the two
+/ cocktail helpers' semantics are taken from their call sites; the
+/ AdaBasic sibling for this unit records the same reading.
+
+/ Mapping, and what is inexpressible (recorded, not silenced):
+/ every leg of the gate consumes ledger state no sanctioned TxInfo
+/ view exposes. The locked policy receives only the checked TxInfo
+/ and the decoded datum; the documented views are the signatory
+/ list and the effective validity lower bound (KRD-06, KRD-09).
+/ The oracle leg needs the reference-inputs view, a value-quantity
+/ lookup, and a second inline-datum decode; the own-input leg needs
+/ the spent input's output value; the identification leg needs a
+/ value-policy lookup; the burn leg needs the mint field.
+/ Reference-input, own-input-value, and mint-field access are not
+/ exposed (the mint inspection family and the ledger traversal
+/ views are pre-lock route only, KRD-15(5), KRD-15(6)); TxInfo
+/ views beyond the documented ones are unsanctioned guesses
+/ (KRD-06); the list.find traversal with a token-quantity predicate
+/ and the expect-failure decodes of intermediate results have no
+/ locked vocabulary (no expect, no constructor dispatch, KRD-15(4);
+/ the attested list operations are membership and the K-reduction
+/ threshold idiom, KRD-08). The source carries no signer or time
+/ condition, so none is added -- a signer or validity gate would
+/ strengthen the source's policy (the CU-013 owner_signed ruling).
+/ No weaker surrogate is fabricated (the CU-084 lesson): a
+/ mint-non-empty or token-presence surrogate would state a weaker
+/ rule than the source's single-token burn at -1.
+
+/ Posture (KRD-17(b)): fail closed. The whole policy is a linear
+/ gate whose every leg is inexpressible; no expressible subset
+/ admits a transaction without authorizing consumption of a
+/ proposal UTxO with its proposal token left alive. The body admits
+/ nothing.
+/
+/ Net acceptance relation against the source: strictly stronger --
+/ this artifact rejects every transaction; it accepts nothing the
+/ source accepts (a proposal-UTxO spend whose reference input
+/ carries quantity 1 of the oracle NFT with an inline OracleDatum,
+/ whose spent value carries a token under the datum's proposal_token
+/ policy, and whose mint is solely that token at -1) and nothing it
+/ rejects.
+
+/ ProposalDatumV1 (the locked module form, resolved from the
+/ installed module set like the fixture's VestingDatumV1) is a
+/ stand-in: the source's spend endpoint takes _datum:
+/ Option<ProposalDatum> (9) and never reads it (types.ak declares
+/ ProposalDatum at 102-107, but this endpoint decodes it nowhere --
+/ a datum may be absent or anything). The locked combinator always
+/ fixes a required-Just datum type (KRD-15(3)), so the module
+/ declares ProposalDatum as constrType tag 0 with the single field
+/ oracle_nft: the validator parameter relocated per the KRD-19(3)
+/ default (an instance and trust-model change -- parameter
+/ selection moves to output-datum configuration). A PolicyId field
+/ has no attested spelling on the locked contract (only PubKeyHash
+/ and POSIXTime field types are attested), so the module record
+/ owns the spelling and the gap is recorded (the CU-094/CU-124
+/ byte-array module convention). Both the required-Just datum and
+/ the relocation are acceptance-moot here: the policy rejects every
+/ input, so the datum type never changes an acceptance decision
+/ (the CU-013/CU-063 note). The AdaBasic sibling for this unit
+/ records the parameter without relocating it and declares no datum
+/ stand-in: its surface spells a datum-less spending context, this
+/ surface's combinator does not (KRD-15(3)). Both artifacts reject
+/ every input; the unit's subject -- the burn-gated proposal spend
+/ -- is rendered consistently.
+
+imports:`PlutusV3`ProposalDatumV1;
+
+/ Pure business logic receives checked TxInfo and ProposalDatum
+/ values. Every source leg reads reference inputs, the spent
+/ input's value, or the mint field -- all outside the policy's
+/ reach -- so the body admits nothing (KRD-17(b)).
+proposalLogic:{[tx;datum]
+  / RECORDED GAP honest guard: the source check "mint consists solely of the proposal token at -1 (recorded gap: no mint view)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["mint consists solely of the proposal token at -1 (recorded gap: no mint view)";
+    OnlyProposalTokenBurned[tx;datum]];
+  0b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the raw context decode including the
+/ spent output reference the source recovers via find_input
+/ (spend.ak:19).
+compiledValidator:PlutusV3.spendingValidator[
+  ProposalDatumV1.ProposalDatum;
+  proposalLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

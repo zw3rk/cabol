@@ -1,0 +1,45 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-112.json
+unit: CU-112-opshin-example-vesting  corpus-row: CC-0112
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/vesting.py", "note": "r31 rebuild in the ORIGINAL wire shape: datum Constr 1441327542 [beneficiary, deadline] (OpShin hash tag, sha256-of-record-type mod 2^32 value-verified against the pinned compiler); validity bounds in the ledger shape; original re-fetched at the pin by review r30 (spot/A/orig + SHA256SUMS manifest), blob sha256 re-verified 2026-11-25", "fetched_blob_sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"}
+claim: PARTIAL
+cli: _build/install/default/bin/pascard
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleVesting
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard
+compile default exit=0
+  stamp=[RESIDUAL-SC] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x24 (post-opt x22, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[RESIDUAL-SC] ok
+  CPS optimizations: 7 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-after-closed                        expect=accept default=accept o1=accept OK
+  why: source accepts: ben signs and [1001,+inf] is at/after deadline 1000 (vesting.py deadline_reached via contains(make_from(1000), range)); artifact accepts // original_verdict=accept (== lane expect)
+row accept-at-deadline                         expect=accept default=accept o1=accept OK
+  why: source accepts: tick-exact closed lower bound at the deadline (make_from closed); artifact StartsAtOrAfter inclusive // original_verdict=accept (== lane expect)
+row accept-open-at-1000                        expect=accept default=accept o1=accept OK
+  why: source accepts: open lower 1000 reads contained (from.lo closed <= valid.lo open); artifact agrees (measured r27, kept) // original_verdict=accept (== lane expect)
+row accept-open-corner-999                     expect=accept default=accept o1=accept OK
+  why: DISCLOSED DIFFERENCE: source rejects open lower 999 (compare_lower_bound tie-break, interval.py:65-76); artifact reads open b as b+1 = 1000 and accepts (r27-measured one-tick corner) // original_verdict=reject (interval.py:71)
+row reject-before                              expect=reject default=reject o1=reject OK
+  why: source rejects: range ends before deadline 1000; artifact rejects // original_verdict=reject (== lane expect)
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source rejects: beneficiary signature missing; artifact rejects // original_verdict=reject (== lane expect)
+row reject-no-datum                            expect=reject default=reject o1=reject OK
+  why: source rejects: resolve_datum_unsafe fails on datum-less output; artifact datum binding fails // original_verdict=reject (== lane expect)
+row reject-tag0-datum                          expect=reject default=reject o1=reject OK
+  why: DISCLOSED STRICTNESS DIFFERENCE (decided datum-shape rule; review r30 N4): source ACCEPTS tag-0 datum (reads fields by index, never checks the tag); artifact rejects (declared hash tag 1441327542) // original_verdict=accept (type_impls.py:3485-3505,596-611)
+row reject-tag1-datum                          expect=reject default=reject o1=reject OK
+  why: DISCLOSED STRICTNESS DIFFERENCE (decided datum-shape rule; review r30 N4): source ACCEPTS tag-1 datum (reads fields by index); artifact rejects // original_verdict=accept (type_impls.py:3485-3505,596-611)
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source has no minting arm (assert isinstance Spending); artifact SpendingScript cast fails // original_verdict=reject (== lane expect)
+row reject-trailing-field-datum              expect=reject default=reject o1=reject OK
+  why: DISCLOSED STRICTNESS DIFFERENCE (decided datum-shape rule; review r31 B2(b)): source ACCEPTS the hash-tag datum with a trailing field (OpShin Any-cast is the identity; fields read by position with no arity check, type_impls.py:596-611, :3485-3505); artifact exact-arity record decode rejects. Row: Constr 1441327542 [B ben, I 1000, I 0], ben signs, [1001, +inf]. // original_verdict=accept (OpShin Any-cast identity, no arity check)
+rows_tested=11 accepts_matched=3 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED PARTIAL

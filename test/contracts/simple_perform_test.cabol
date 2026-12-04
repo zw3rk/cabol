@@ -1,0 +1,43 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. SIMPLE-PERFORM-TEST.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-19".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Demonstrates simple PERFORM <paragraph> dispatch and
+      * PERFORM VARYING ... FROM ... BY ... UNTIL loop accumulation.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 COUNTER PIC 9(5) VALUE 0.
+       01 RESULT  PIC 9(10) VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 INPUT-DATA.
+          15 MAX-COUNT PIC 9(5).
+      *
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+      *    Initialise via paragraph call.
+           PERFORM INIT-VALUES
+      *
+      *    Accumulate COUNTER values into RESULT.
+           PERFORM VARYING COUNTER FROM 1 BY 1 UNTIL COUNTER > MAX-COUNT
+              ADD COUNTER TO RESULT
+           END-PERFORM
+      *
+           ACCEPT.
+      *
+       INIT-VALUES.
+           MOVE 0 TO RESULT.
+      *
+       END CONTRACT SIMPLE-PERFORM-TEST.

@@ -1,0 +1,922 @@
+[
+  {
+    "case": "array_assign_test-O1-compact",
+    "control": "array MOVE producer",
+    "segment": 338,
+    "generated": [
+      0,
+      2235
+    ],
+    "emitted_suffix": "(con integer 42)]]) [(force (builtin tailList)) NUMS_21]]) (delay (err",
+    "old": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      31,
+      11,
+      "lu_acc_24"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      31,
+      11,
+      "42"
+    ],
+    "physical_source": "           MOVE 42 TO NUMS(1)."
+  },
+  {
+    "case": "array_assign_test-O1-compact",
+    "control": "distinct comparison use",
+    "segment": 291,
+    "generated": [
+      0,
+      2018
+    ],
+    "emitted_suffix": "(con integer 42)]) [(builtin unIData) x_28_1629]]) [(force (builtin he",
+    "old": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      31,
+      11,
+      "lu_acc_24"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      32,
+      38,
+      "42"
+    ],
+    "physical_source": "           IF NUMS(1) IS NOT EQUAL TO EXPECTED"
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-compact",
+    "control": "array MOVE producer",
+    "segment": 682,
+    "generated": [
+      0,
+      3802
+    ],
+    "emitted_suffix": "(con integer 99)]]) (delay (error))])) [(force (builtin nullList)) v3_",
+    "old": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      33,
+      11,
+      "upd_newd_24"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      33,
+      11,
+      "99"
+    ],
+    "physical_source": "           MOVE 99 TO NUMS(WS-IDX)."
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-compact",
+    "control": "distinct comparison use",
+    "segment": 295,
+    "generated": [
+      0,
+      2042
+    ],
+    "emitted_suffix": "(con integer 99)]) [(builtin unIData) x_44_3169]]) [(lam idx_find_50_3",
+    "old": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      33,
+      11,
+      "upd_newd_24"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      34,
+      43,
+      "99"
+    ],
+    "physical_source": "           IF NUMS(WS-IDX) IS NOT EQUAL TO WS-EXPECTED"
+  },
+  {
+    "case": "inspect_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "segment": 882,
+    "generated": [
+      0,
+      4954
+    ],
+    "emitted_suffix": "(con integer 5)]]) [(force (builtin tailList)) lu_tail_74_6129]]) [(fo",
+    "old": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      35,
+      11,
+      "lu_acc_77"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      35,
+      11,
+      "5"
+    ],
+    "physical_source": "           MOVE 5  TO NUMS(4)."
+  },
+  {
+    "case": "inspect_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "segment": 1078,
+    "generated": [
+      0,
+      5892
+    ],
+    "emitted_suffix": "(con integer 11)]]) [(force (builtin tailList)) lu_tail_38_6110]]) [(f",
+    "old": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      33,
+      11,
+      "lu_head_37"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      33,
+      11,
+      "11"
+    ],
+    "physical_source": "           MOVE 11 TO NUMS(2)."
+  },
+  {
+    "case": "search_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "segment": 1344,
+    "generated": [
+      0,
+      7238
+    ],
+    "emitted_suffix": "(con integer 20)]]) [(force (builtin tailList)) lu_tail_70_8956]]) [(f",
+    "old": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      35,
+      11,
+      "lst_64"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      35,
+      11,
+      "20"
+    ],
+    "physical_source": "           MOVE 20 TO NUMS(4)."
+  },
+  {
+    "case": "search_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "segment": 1540,
+    "generated": [
+      0,
+      8178
+    ],
+    "emitted_suffix": "(con integer 10)]]) [(force (builtin tailList)) lu_tail_34_8937]]) [(f",
+    "old": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      33,
+      11,
+      "lu_head_33"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      33,
+      11,
+      "10"
+    ],
+    "physical_source": "           MOVE 10 TO NUMS(2)."
+  },
+  {
+    "case": "search_all_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "segment": 1590,
+    "generated": [
+      0,
+      8417
+    ],
+    "emitted_suffix": "(con integer 5)]]) [(force (builtin tailList)) NUMS_28]]) (delay (erro",
+    "old": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      32,
+      11,
+      "lu_newd_27"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      32,
+      11,
+      "5"
+    ],
+    "physical_source": "           MOVE 5  TO NUMS(1)."
+  },
+  {
+    "case": "search_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "segment": 1344,
+    "generated": [
+      0,
+      7238
+    ],
+    "emitted_suffix": "(con integer 17)]]) [(force (builtin tailList)) lu_tail_70_8956]]) [(f",
+    "old": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      34,
+      11,
+      "lst_64"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      34,
+      11,
+      "17"
+    ],
+    "physical_source": "           MOVE 17 TO NUMS(4)."
+  },
+  {
+    "case": "search_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "segment": 1540,
+    "generated": [
+      0,
+      8178
+    ],
+    "emitted_suffix": "(con integer 11)]]) [(force (builtin tailList)) lu_tail_34_8937]]) [(f",
+    "old": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      32,
+      11,
+      "lu_head_33"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      32,
+      11,
+      "11"
+    ],
+    "physical_source": "           MOVE 11 TO NUMS(2)."
+  },
+  {
+    "case": "search_test-O1-compact",
+    "control": "array MOVE versus later condition",
+    "segment": 1590,
+    "generated": [
+      0,
+      8417
+    ],
+    "emitted_suffix": "(con integer 7)]]) [(force (builtin tailList)) NUMS_28]]) (delay (erro",
+    "old": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      31,
+      11,
+      "lu_newd_27"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      31,
+      11,
+      "7"
+    ],
+    "physical_source": "           MOVE 7  TO NUMS(1)."
+  },
+  {
+    "case": "size_error_test-O1-compact",
+    "control": "protocol zero versus WS declaration",
+    "segment": 310,
+    "generated": [
+      0,
+      2075
+    ],
+    "emitted_suffix": "(con integer 0)]]) [(force (force (builtin fstPair))) v3_md_pair_1523]",
+    "old": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      44,
+      31,
+      "WS-TOTAL"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      29,
+      7,
+      "0"
+    ],
+    "physical_source": "       MAIN."
+  },
+  {
+    "case": "size_error_test-O1-compact",
+    "control": "protocol zero versus WS declaration",
+    "segment": 632,
+    "generated": [
+      0,
+      3692
+    ],
+    "emitted_suffix": "(con integer 0)]]) [(force (force (builtin fstPair))) v3_txinfo_pair_1",
+    "old": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      44,
+      31,
+      "WS-TOTAL"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      29,
+      7,
+      "0"
+    ],
+    "physical_source": "       MAIN."
+  },
+  {
+    "case": "size_error_test-O1-compact",
+    "control": "protocol zero versus WS declaration",
+    "segment": 748,
+    "generated": [
+      0,
+      4273
+    ],
+    "emitted_suffix": "(con integer 0)]]) [(force (force (builtin fstPair))) v3_ctx_pair_1482",
+    "old": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      44,
+      31,
+      "WS-TOTAL"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      29,
+      7,
+      "0"
+    ],
+    "physical_source": "       MAIN."
+  },
+  {
+    "case": "test_replace_directive-O1-compact",
+    "control": "comparison retained WS use",
+    "segment": 265,
+    "generated": [
+      0,
+      1878
+    ],
+    "emitted_suffix": "(con integer 12345) (con integer 12345)] (delay (con unit ())) (delay ",
+    "old": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      34,
+      11,
+      "WS-TEST-VALUE"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      35,
+      14,
+      "12345"
+    ],
+    "physical_source": "           IF WS-TEST-VALUE = 12345"
+  },
+  {
+    "case": "test_replace_directive-O1-compact",
+    "control": "comparison authored RHS",
+    "segment": 267,
+    "generated": [
+      0,
+      1898
+    ],
+    "emitted_suffix": "(con integer 12345)] (delay (con unit ())) (delay (error))])) (delay (",
+    "old": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      34,
+      11,
+      "WS-TEST-VALUE"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      35,
+      30,
+      "12345"
+    ],
+    "physical_source": "           IF WS-TEST-VALUE = 12345"
+  },
+  {
+    "case": "array_assign_test-O1-pretty",
+    "control": "array MOVE producer",
+    "segment": 338,
+    "generated": [
+      56,
+      131
+    ],
+    "emitted_suffix": "(con integer 42)]])\n                                                  ",
+    "old": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      31,
+      11,
+      "lu_acc_24"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      31,
+      11,
+      "42"
+    ],
+    "physical_source": "           MOVE 42 TO NUMS(1)."
+  },
+  {
+    "case": "array_assign_test-O1-pretty",
+    "control": "distinct comparison use",
+    "segment": 291,
+    "generated": [
+      52,
+      164
+    ],
+    "emitted_suffix": "(con integer 42)])\n                                                   ",
+    "old": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      31,
+      11,
+      "lu_acc_24"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/array_assign_test/array_assign_test.cabol",
+      32,
+      38,
+      "42"
+    ],
+    "physical_source": "           IF NUMS(1) IS NOT EQUAL TO EXPECTED"
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-pretty",
+    "control": "array MOVE producer",
+    "segment": 682,
+    "generated": [
+      101,
+      129
+    ],
+    "emitted_suffix": "(con integer 99)]]) (delay (error))]))\n                               ",
+    "old": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      33,
+      11,
+      "upd_newd_24"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      33,
+      11,
+      "99"
+    ],
+    "physical_source": "           MOVE 99 TO NUMS(WS-IDX)."
+  },
+  {
+    "case": "array_assign_dynamic_test-O1-pretty",
+    "control": "distinct comparison use",
+    "segment": 295,
+    "generated": [
+      53,
+      166
+    ],
+    "emitted_suffix": "(con integer 99)])\n                                                   ",
+    "old": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      33,
+      11,
+      "upd_newd_24"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/array_assign_dynamic_test/array_assign_dynamic_test.cabol",
+      34,
+      43,
+      "99"
+    ],
+    "physical_source": "           IF NUMS(WS-IDX) IS NOT EQUAL TO WS-EXPECTED"
+  },
+  {
+    "case": "inspect_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "segment": 882,
+    "generated": [
+      138,
+      179
+    ],
+    "emitted_suffix": "(con integer 5)]])\n                                                   ",
+    "old": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      35,
+      11,
+      "lu_acc_77"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      35,
+      11,
+      "5"
+    ],
+    "physical_source": "           MOVE 5  TO NUMS(4)."
+  },
+  {
+    "case": "inspect_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "segment": 1078,
+    "generated": [
+      157,
+      141
+    ],
+    "emitted_suffix": "(con integer 11)]])\n                                                  ",
+    "old": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      33,
+      11,
+      "lu_head_37"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/inspect_all_test/inspect_all_test.cabol",
+      33,
+      11,
+      "11"
+    ],
+    "physical_source": "           MOVE 11 TO NUMS(2)."
+  },
+  {
+    "case": "search_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "segment": 1344,
+    "generated": [
+      178,
+      179
+    ],
+    "emitted_suffix": "(con integer 20)]])\n                                                  ",
+    "old": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      35,
+      11,
+      "lst_64"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      35,
+      11,
+      "20"
+    ],
+    "physical_source": "           MOVE 20 TO NUMS(4)."
+  },
+  {
+    "case": "search_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "segment": 1540,
+    "generated": [
+      197,
+      141
+    ],
+    "emitted_suffix": "(con integer 10)]])\n                                                  ",
+    "old": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      33,
+      11,
+      "lu_head_33"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      33,
+      11,
+      "10"
+    ],
+    "physical_source": "           MOVE 10 TO NUMS(2)."
+  },
+  {
+    "case": "search_all_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "segment": 1590,
+    "generated": [
+      202,
+      131
+    ],
+    "emitted_suffix": "(con integer 5)]])\n                                                   ",
+    "old": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      32,
+      11,
+      "lu_newd_27"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_all_test/search_all_test.cabol",
+      32,
+      11,
+      "5"
+    ],
+    "physical_source": "           MOVE 5  TO NUMS(1)."
+  },
+  {
+    "case": "search_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "segment": 1344,
+    "generated": [
+      178,
+      179
+    ],
+    "emitted_suffix": "(con integer 17)]])\n                                                  ",
+    "old": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      34,
+      11,
+      "lst_64"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      34,
+      11,
+      "17"
+    ],
+    "physical_source": "           MOVE 17 TO NUMS(4)."
+  },
+  {
+    "case": "search_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "segment": 1540,
+    "generated": [
+      197,
+      141
+    ],
+    "emitted_suffix": "(con integer 11)]])\n                                                  ",
+    "old": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      32,
+      11,
+      "lu_head_33"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      32,
+      11,
+      "11"
+    ],
+    "physical_source": "           MOVE 11 TO NUMS(2)."
+  },
+  {
+    "case": "search_test-O1-pretty",
+    "control": "array MOVE versus later condition",
+    "segment": 1590,
+    "generated": [
+      202,
+      131
+    ],
+    "emitted_suffix": "(con integer 7)]])\n                                                   ",
+    "old": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      31,
+      11,
+      "lu_newd_27"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/search_test/search_test.cabol",
+      31,
+      11,
+      "7"
+    ],
+    "physical_source": "           MOVE 7  TO NUMS(1)."
+  },
+  {
+    "case": "size_error_test-O1-pretty",
+    "control": "protocol zero versus WS declaration",
+    "segment": 310,
+    "generated": [
+      50,
+      138
+    ],
+    "emitted_suffix": "(con integer 0)]])\n                                                   ",
+    "old": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      44,
+      31,
+      "WS-TOTAL"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      29,
+      7,
+      "0"
+    ],
+    "physical_source": "       MAIN."
+  },
+  {
+    "case": "size_error_test-O1-pretty",
+    "control": "protocol zero versus WS declaration",
+    "segment": 632,
+    "generated": [
+      79,
+      76
+    ],
+    "emitted_suffix": "(con integer 0)]])\n                              [(force (force (built",
+    "old": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      44,
+      31,
+      "WS-TOTAL"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      29,
+      7,
+      "0"
+    ],
+    "physical_source": "       MAIN."
+  },
+  {
+    "case": "size_error_test-O1-pretty",
+    "control": "protocol zero versus WS declaration",
+    "segment": 748,
+    "generated": [
+      89,
+      49
+    ],
+    "emitted_suffix": "(con integer 0)]])\n      [(force (force (builtin fstPair))) v3_ctx_pai",
+    "old": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      44,
+      31,
+      "WS-TOTAL"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/size_error_test/size_error_test.cabol",
+      29,
+      7,
+      "0"
+    ],
+    "physical_source": "       MAIN."
+  },
+  {
+    "case": "test_replace_directive-O1-pretty",
+    "control": "comparison retained WS use",
+    "segment": 265,
+    "generated": [
+      46,
+      236
+    ],
+    "emitted_suffix": "(con integer 12345) (con integer 12345)] (delay (con unit ())) (delay ",
+    "old": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      34,
+      11,
+      "WS-TEST-VALUE"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      35,
+      14,
+      "12345"
+    ],
+    "physical_source": "           IF WS-TEST-VALUE = 12345"
+  },
+  {
+    "case": "test_replace_directive-O1-pretty",
+    "control": "comparison authored RHS",
+    "segment": 267,
+    "generated": [
+      46,
+      256
+    ],
+    "emitted_suffix": "(con integer 12345)] (delay (con unit ())) (delay (error))])) (delay (",
+    "old": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      34,
+      11,
+      "WS-TEST-VALUE"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/test_replace_directive/test_replace_directive.cabol",
+      35,
+      30,
+      "12345"
+    ],
+    "physical_source": "           IF WS-TEST-VALUE = 12345"
+  },
+  {
+    "case": "always_accept-O1-compact",
+    "control": "variable declaration precedence",
+    "segment": 35,
+    "generated": [
+      0,
+      234
+    ],
+    "emitted_suffix": "CONTRACT_TRANSACTION_1182 [(lam v3_shape_tail_64_1183 [(lam v3_shape_t",
+    "old": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "CONTRACT_TRANSACTION"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      12,
+      10,
+      "CONTRACT_TRANSACTION"
+    ],
+    "physical_source": "       05 CONTRACT-TRANSACTION."
+  },
+  {
+    "case": "always_accept-O1-compact",
+    "control": "variable preamble use",
+    "segment": 652,
+    "generated": [
+      0,
+      3782
+    ],
+    "emitted_suffix": "CONTRACT_TRANSACTION_1182]]) (delay (error))])) [(force (builtin nullL",
+    "old": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "CONTRACT_TRANSACTION"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "CONTRACT_TRANSACTION"
+    ],
+    "physical_source": "       MAIN-LOGIC."
+  },
+  {
+    "case": "always_accept-O1-compact",
+    "control": "SCRIPT_INFO preamble use",
+    "segment": 426,
+    "generated": [
+      0,
+      2620
+    ],
+    "emitted_suffix": "SCRIPT_INFO_1186]]) (delay (error))])) [(force (builtin nullList)) v3_",
+    "old": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      17,
+      10,
+      "SCRIPT_INFO"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "SCRIPT_INFO"
+    ],
+    "physical_source": "       MAIN-LOGIC."
+  },
+  {
+    "case": "always_accept-O1-pretty",
+    "control": "variable declaration precedence",
+    "segment": 35,
+    "generated": [
+      6,
+      20
+    ],
+    "emitted_suffix": "CONTRACT_TRANSACTION_1182\n                [(lam v3_shape_tail_64_1183\n",
+    "old": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "CONTRACT_TRANSACTION"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      12,
+      10,
+      "CONTRACT_TRANSACTION"
+    ],
+    "physical_source": "       05 CONTRACT-TRANSACTION."
+  },
+  {
+    "case": "always_accept-O1-pretty",
+    "control": "variable preamble use",
+    "segment": 652,
+    "generated": [
+      81,
+      52
+    ],
+    "emitted_suffix": "CONTRACT_TRANSACTION_1182]]) (delay (error))]))\n                      ",
+    "old": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "CONTRACT_TRANSACTION"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "CONTRACT_TRANSACTION"
+    ],
+    "physical_source": "       MAIN-LOGIC."
+  },
+  {
+    "case": "always_accept-O1-pretty",
+    "control": "SCRIPT_INFO preamble use",
+    "segment": 426,
+    "generated": [
+      60,
+      98
+    ],
+    "emitted_suffix": "SCRIPT_INFO_1186]]) (delay (error))]))\n                               ",
+    "old": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      17,
+      10,
+      "SCRIPT_INFO"
+    ],
+    "repaired": [
+      "test/golden/sourcemaps/always_accept/always_accept.cabol",
+      22,
+      7,
+      "SCRIPT_INFO"
+    ],
+    "physical_source": "       MAIN-LOGIC."
+  }
+]

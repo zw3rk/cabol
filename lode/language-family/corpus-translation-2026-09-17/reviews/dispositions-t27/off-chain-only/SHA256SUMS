@@ -1,0 +1,15 @@
+f1accc66fe165abd1928fb117c845a753096990fdfeb1c977636c125f57d25f1  lode/language-family/corpus-translation-2026-09-17/reviews/dispositions-t27/off-chain-only/REVIEW.md
+80f7e092d695cfa8172c891807074c363bd13216842e78a816e10a9da267ae51  corpus-idiomatic/cardano-2026-08-29/dispositions.jsonl
+3b6a85353157f6b9857fddbd36a26a97dfaceecddbfc33d0fd51c15a6d1eed66  corpus-idiomatic/cardano-2026-08-29/catalogue-map.jsonl
+02610ca1cd3e11622ada821f03f23364fd3b07f55a1d2667dfc3959dec94763b  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+9c1962b9cf548b56df7ff86f96d398a246f19fbaf4dd1646ed2e0dbb81d27f23  corpus-idiomatic/cardano-2026-08-29/units.jsonl
+3b1e56256b928b4eec6d55bc32ae72f5e2022833e5f5995a9e2306039a2132bc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/manifest/pins.lock.json
+d0d59f65e364a87bf55980e174fa305ffe984d45eac9674b683948f2a8ff8c16  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/manifest/contract-files.jsonl
+2eedee7adcc0c8649066b1b0adda7e7d71ab1daec8850712abd5c7e9e470e3fc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/anonymous-data/fullstack/scalus/AnonymousDataTransactions.scala
+289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/anonymous-data/onchain/aiken/validators/anonymous-data.ak
+5613c2dad9c369f01d5f3c10bde8ac8518fcec82fd7e9e1e8d9261d2a68e08c1  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/atomic-transaction/fullstack/scalus/AtomicTransactions.scala
+0700463cb974148be53beb32be4f14ec2a7ca2fb43d4af47a7c80e09a540bf63  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/atomic-transaction/onchain/aiken/validators/atomic.ak
+716a062b9277b5c89f13bfe8bb9b0eaa6b6384210cac3ebe2b24264621729ecc  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/transfer-ada/scripts/transfer-tx.sh
+4cced438f5a3ef662a1279f1f4a53c8fbc660df00803b2e20b49572c6818c5db  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/events/contracts/donation.hl
+51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/lley154/helios-examples/186166e1a8df/donation/contracts/donation.hl
+c665c01ffe0bad3548045c4b88a7f60b6816f637cbb33f50169e2b51891629fe  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/HarmonicLabs/pluts-emulator/5a40defa6b04/src/Emulator.ts

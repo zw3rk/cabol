@@ -1,0 +1,18 @@
+{
+  "head": "a6ca07392f739c47e35081d5cb082a3babcc58e8",
+  "source_status": "",
+  "files": [
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/install/default/bin/pascard",
+      "sha256": "4b0038141080735f15d562db95eade8babcb6a4e02735953a97d997197c8cce2"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_p3_surface_core.exe",
+      "sha256": "f73086a681a209687a24b4e0fc9b0fe73eaf5c792460abf1426217832b27fa7e"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-pascard-astra-completion-20260908/_build/default/test/pascard/test_pascard.exe",
+      "sha256": "2ba655de1e13f7ee44d5d684337f791ce9712ef65a0e66107146ea458d625164"
+    }
+  ]
+}

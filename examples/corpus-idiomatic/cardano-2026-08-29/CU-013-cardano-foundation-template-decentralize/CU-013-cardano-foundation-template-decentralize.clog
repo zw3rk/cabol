@@ -1,0 +1,134 @@
+% unit-id: CU-013-cardano-foundation-template-decentralize
+% corpus-row: CC-0013
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: decentralized-identity/onchain/aiken/validators/identity.ak
+% source-sha256: 8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-27
+% lane: w3-cu-0013-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Self-sovereign identity UTxO (source identity.ak, spend validator): the
+% datum IdentityDatum[owner, delegates] (identity.ak:25-28) is a state cell
+% the owner mutates through three owner-gated actions - "Value never moves
+% - the UTxO is purely a state cell" (identity.ak:15-18). Any other script
+% purpose fails the source validator; here that is the ordinary clause
+% failure of the spending_script head (LD-D1, CLG-03).
+%
+% Datum: IdentityDatum[owner: VerificationKeyHash, delegates:
+% List<Delegate>] with Delegate[key, expires] (identity.ak:20-28), carried
+% by identity_datum_v1 as identity_datum/2 in source field order; owner is
+% typed as the family's payment key hash (FAM-2/LD-D4). No locked relation
+% enumerates a datum-carried list, so the delegate list stays a named
+% schema-checked ignore (_Delegates, CLG-04/CLG-05) and no delegate/2
+% constructor fact is fabricated for it (CU-201 no-dead-fact rule).
+%
+% Redeemer: Action TransferOwner[new_owner] = Constr 0,
+% AddDelegate[delegate, expires] = Constr 1, RemoveDelegate[delegate] =
+% Constr 2 (declaration order, identity.ak:30-34). Redeemer payloads are
+% unreadable (no redeemer-payload relation, CLG-15; CU-007 winner
+% precedent), so the legs are discriminated by the FC05/FC06 tag idiom
+% (CLG-08, CLG-09) over tx_redeemer_constr; pending-route on the locked
+% surface (CLG-15).
+%
+% Cross-leg structural checks, inexpressible for every leg and recorded,
+% never silent: the exactly-one continuing same-address output
+% (identity.ak:57-63; CU-005 no-continuing-output precedent) and the
+% continuing output's inline IdentityDatum decode into new_state
+% (identity.ak:67-68; no output-shape relation).
+%
+% TransferOwner (identity.ak:75-82) - expressible subset: the owner signs
+% (key_signed(extra_signatories, owner), identity.ak:70, is pure
+% signatory-list membership - vodka_extra_signatories; CU-037/CU-041
+% precedent - and becomes the imported tx_signer/2, CLG-06). Inexpressible,
+% recorded: the rotation new_state.owner == new_owner (identity.ak:78;
+% new_owner rides in the redeemer payload and new_state is unreachable),
+% the delegate carry-over new_state.delegates == delegates
+% (identity.ak:79), and value preservation input_value == output_value
+% (identity.ak:80; no value relation).
+%
+% AddDelegate (identity.ak:86-96) - expressible subset: the owner signs
+% (identity.ak:88). Inexpressible, recorded: owner preservation
+% (identity.ak:89), duplicate refusal not has_delegate(delegates,
+% delegate) (identity.ak:90; negation unattested plus datum-list
+% membership), the added-entry proof has_delegate(new_state.delegates,
+% delegate) (identity.ak:91), the +1 length delta (identity.ak:92; count/2
+% is pre-lock only and both lists are unreachable), self-delegation
+% refusal delegate != owner (identity.ak:93; disequality unattested,
+% CU-007 oracle != player1 precedent), the vodka-pinned strict expiry
+% fence valid_before(validity_range, expires) (identity.ak:94; no
+% upper-bound validity relation - the CLG-16 mirror reading has no
+% spelling - and expires rides in the redeemer payload), and value
+% preservation (identity.ak:95).
+%
+% RemoveDelegate (identity.ak:100-108) - expressible subset: the owner
+% signs (identity.ak:102). Inexpressible, recorded: owner preservation
+% (identity.ak:103), membership in the old list (identity.ak:104), absence
+% in the new list (identity.ak:105), the -1 length delta (identity.ak:106),
+% and value preservation (identity.ak:107).
+%
+% Net acceptance relation (CLG-17): STRICTLY STRONGER than the source -
+% a narrowing, never a widening; nothing is accepted that the source
+% rejects. Lane 94 r34 DEMOTE to CLG-17(b) fail-closed (was weaker): the
+% owner-signature legs accepted spends the source rejects — legs without
+% the continuing state cell (identity.ak:57-63), and the payload-less
+% Constr 0 redeemer the source cannot decode as TransferOwner{new_owner}
+% — and neither gap is guardable (no continuing-output/next-state
+% relation with a locked spelling; redeemer arity has no relation, the
+% decided strict-shape rule). The entry predicate identity/1 therefore
+% has no clause: every spending context rejects (no solution rejects,
+% LD-D1). The source's honest accepts (battery row 7, full valid
+% TransferOwner) are disclosed under-accepts.
+%
+% The source's two test blocks (identity.ak:114-202) and their mocktail
+% helpers (mock_pub_key_hash, mock_policy_id, mock_utxo_ref, mock_interval,
+% identity.ak:11-13) are off-chain test scaffolding, not policy; they are
+% not translated. The source states no validity-interval constraint beyond
+% AddDelegate's gapped expiry fence; none is added. Datum schema modules
+% are not yet resolvable products at the base commit (CLG-15); locked-form
+% artifact, accepted-pending-route per A6 (the locked fixture itself fails
+% today's check route; HARNESS.md baseline 2026-09-22).
+
+:- module(cu013_cardano_foundation_template_decentralize, [identity/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(identity_datum_v1).
+
+:- plutus(v3).
+:- export_validator(identity/1).
+
+% Action tags in source declaration order (identity.ak:30-34): TransferOwner
+% = Constr 0, AddDelegate = Constr 1, RemoveDelegate = Constr 2. Every tag
+% fact is kept for its wire position and no clause selects any of them
+% (the CU-012 posture): the entry predicate identity/1 has no clause, so
+% every spending context rejects (no solution rejects, LD-D1; CLG-17(b)
+% throughout). Tag tests consume a tag: in and semidet (LD-D3). No
+% traversal_bound: no clause enumerates signatories (unused bounds are
+% located errors, LD-D2, CLG-13).
+:- predicate(transfer_owner_tag/1).
+:- argument(transfer_owner_tag/1, 1, integer, in).
+:- determinism(transfer_owner_tag/1, semidet).
+:- predicate(add_delegate_tag/1).
+:- argument(add_delegate_tag/1, 1, integer, in).
+:- determinism(add_delegate_tag/1, semidet).
+:- predicate(remove_delegate_tag/1).
+:- argument(remove_delegate_tag/1, 1, integer, in).
+:- determinism(remove_delegate_tag/1, semidet).
+
+transfer_owner_tag(0).
+add_delegate_tag(1).
+remove_delegate_tag(2).
+
+% No entry clause: TransferOwner, AddDelegate and RemoveDelegate keep
+% their tag facts with no selecting clause. The owner-signature-only
+% legs accepted owner-signed spends the source rejects (dropped or
+% malformed continuing state cell, identity.ak:57-68; delegate-list
+% transitions, identity.ak:89-93,104-106; value preservation,
+% identity.ak:80,95,107; redeemer payloads, CLG-15), and the payload-less
+% Constr 0 redeemer the source cannot decode as TransferOwner{new_owner}
+% has no arity spelling — so every leg always rejects (no solution
+% rejects, LD-D1; CLG-17(b)). The spent-datum schema (identity_datum/2)
+% stays imported for its wire position; the source's honest accepts are
+% disclosed under-accepts.

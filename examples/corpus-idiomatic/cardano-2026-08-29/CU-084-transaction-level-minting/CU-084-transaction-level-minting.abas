@@ -1,0 +1,69 @@
+' RECORDED GAP (lane 99 r24): spend/mint coupling needs tx.mint + redeemer-pair lookup (tx-level-minter.ak:20-36); the surface refuses the projection below.
+' unit-id: CU-084-transaction-level-minting
+' corpus-row: CC-0084
+' source-repo: Anastasia-Labs/aiken-design-patterns
+' source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+' source-path: lib/aiken-design-patterns/tx-level-minter.ak
+' source-sha256: b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-22
+' lane: pilot-cu-084-adabasic
+' reviewer: queued
+
+CONTRACT FamilyTxLevelMinter
+TARGET PlutusV3
+
+VALIDATOR ValidateMint
+    SPENDING CONTEXT Ctx
+    DIM MintedPolicyTokens AS Integer = Ctx.Mint
+
+    ' Transaction-level minting pattern (Anastasia Labs
+    ' aiken-design-patterns). The source is a library, not a validator: it
+    ' couples a spending validator to a minting policy so that spend logic
+    ' only verifies the mint endpoint executes, keeping spend costs minimal
+    ' in exchange for a single execution of the minting endpoint per
+    ' transaction. This validator is that spend-side integration point,
+    ' which the source doc names as the primary use of the library.
+    '
+    ' validate_mint owes: fetch the redeemer pair at mint_redeemer_index
+    ' (expect Some -- the spend fails when the index is out of range);
+    ' expect that pair's script purpose to equal Mint(mint_script_hash),
+    ' the policy of the script itself; project the minted/burnt tokens of
+    ' that policy out of the transaction's mint value; and run the
+    ' caller-supplied mint_validator callback over the pair's redeemer and
+    ' those tokens. validate_mint_minimal is the reduced variant: the mint
+    ' value must hold at least one token under the policy (a non-empty
+    ' token dict, i.e. some mint or burn actually happens).
+    '
+    ' None of that policy is expressible on this surface. There is no mint
+    ' field access, no redeemers list or indexed pair lookup, no
+    ' script-purpose value or equality test (probe ABA-20-minting-own.abas), no spelling for the script's
+    ' own policy id, and no dict/asset token projection. Higher-order
+    ' callbacks do not exist (named FUNCTIONs do, probe
+    ' ABA-20-function-ok.abas, but none take per-policy logic), so the
+    ' arbitrary mint logic the
+    ' pattern delegates to cannot be represented. The minting half of the
+    ' coupling has no boundary either (probe ABA-20-minting-own.abas; a MINTING CONTEXT endpoint spells, but the coupled dispatch has no boundary):
+    ' (probe ABA-20-minting-own.abas compiles MINTING CONTEXT with
+    ' MINTS_OWN_* inspection), but the pattern's mint half needs arbitrary
+    ' per-policy callback logic, which no endpoint shape carries, so the
+    ' mint policy endpoint itself cannot be written here (probe ABA-20-minting-own.abas pins the spelled MINTING boundary, but the arbitrary per-policy logic it needs has none).
+    ' The source
+    ' carries no datum schema, and the pattern is datum-agnostic.
+    '
+    ' The source's spend-side checks are expect-based: they fail the
+    ' transaction when the spend/mint coupling does not hold (recorded
+    ' source policy, not shipped behavior).
+    '
+    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
+    ' and compile (default, -O 1) with [ABAS-E2279] at line 20. Needs
+    ' source guard per line-1 comment: the spend/mint coupling via
+    ' tx.mint and redeemer-pair lookup remains unproven here, so no spend
+    ' is authorized. The REJECT below is unreached; check refuses first.
+    ' Earlier drafts described a compiled artifact that no longer
+    ' ships; those descriptions are withdrawn.
+    REJECT "spend-mint coupling cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

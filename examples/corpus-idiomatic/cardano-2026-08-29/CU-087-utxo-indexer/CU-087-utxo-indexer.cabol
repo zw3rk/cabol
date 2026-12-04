@@ -1,0 +1,272 @@
+      * unit-id: CU-087-utxo-indexer
+      * corpus-row: CC-0087
+      * source-repo: Anastasia-Labs/aiken-design-patterns
+      * source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+      * source-path: lib/aiken-design-patterns/multi-utxo-indexer.ak
+      * source-sha256: 1ff97c8c71c4cba2d5c1064d239aca1d473023e7b7846d47082ab5a63c8b7420
+      * license: MIT
+      * purpose: none (pure library; spending boundary disclosed)
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0087-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-087-UTXO-INDEXER.
+       AUTHOR. "W4-CU-0087-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the Anastasia Labs multi-UTxO
+      * indexer pattern (lib/aiken-design-patterns/
+      * multi-utxo-indexer.ak). The source is a library, not a
+      * validator. one_to_one_no_redeemer (lines 18-56) folds over
+      * the transaction inputs and requires every input spent at
+      * the spending script's credential (line 34) to consume the
+      * next (input-index, output-index) pair in order: the fold
+      * starts from the -1/-1 sentinels (line 31), each consumed
+      * pair must be strictly ascending on both indices (line 38),
+      * the paired output must exist (line 39), the caller's
+      * validation_logic must hold per pair (line 40), and the
+      * pair list must be exactly consumed — a script UTxO with
+      * no pair left is "More UTxOs of the script are spent than
+      * specified" (line 36) and leftover pairs fail the final
+      * expect (line 54). one_to_one_with_redeemer (lines 68-132)
+      * couples the same discipline to a withdraw-0 staking script
+      * by filtering the transaction redeemers to Spend-purpose
+      * entries whose coerced redeemer carries the stake
+      * credential (lines 81-100).
+      *
+      * Subject choice (CBL-29): the row defines no validator and
+      * no script purpose, so the artifact renders the strongest
+      * on-chain policy the row contains — helper
+      * one_to_one_no_redeemer's one-to-one indexing discipline —
+      * on a spending boundary for the script's own UTxOs,
+      * matching the repo's lead consumer
+      * (validators/examples/multi-utxo-indexer.ak, withdraw
+      * clause lines 46-61: indices carried by the redeemer,
+      * spending_script_hash taken from the input's own Script
+      * credential). The dropped alternative — the stake-coupled
+      * one_to_one_with_redeemer — is recorded here, not
+      * rendered: its distinctive legs (Spend-purpose redeemer
+      * filtering by stake credential, the one-qualifying-
+      * redeemer-per-pair count, "Too many indices specified"
+      * line 109, and the inputs[in1] credential expect, lines
+      * 113-116) need transaction-redeemer traversal and
+      * by-index input access, and no shipped probe exposes
+      * either (the CALL registry in src/cps/transform.ml;
+      * CU-061 recorded the same inputs gap).
+      *
+      * Relocated parameter (CBL-30(3)): indices — the caller's
+      * list of (input-index, output-index) pairs — relocates to
+      * the REDEEMER, the action payload of this boundary and the
+      * carrier the repo's own example uses (CU-061's index-
+      * carrying multisig redeemer is the same shape). Aiken
+      * Pairs<Int,Int> is a Plutus list of Pair Constr 0 [in-
+      * dex, out-index]; every element must be a well-formed pair
+      * (source line 37's Pair destructure). spending_script_hash
+      * is this validator's own script hash: a spending validator
+      * has no self-hash binding, so the CU-084 r2 / CU-011
+      * disclosed-placeholder spelling applies (WS-OWN-HASH VALUE
+      * SPACES; the deployer substitutes the instance hash at
+      * deployment). An unresolved placeholder makes the census
+      * read 0: any non-empty index list rejects (fail closed)
+      * and only the degenerate empty-index transaction accepts.
+      *
+      * Rendered discipline (CBL-28(a) expressible-subset
+      * default):
+      *   - pair count == script-input census reproduces the
+      *     source's two-sided count law. count-tx-inputs-at-
+      *     script (USING WS-OWN-HASH) counts exactly the inputs
+      *     whose payment credential is the Script credential of
+      *     that hash (transform.ml 2799-2804) — the source's
+      *     script_spending_credential membership (line 34). The
+      *     pair list is walked under that census bound: a short
+      *     list rejects with the line-36 message, a long list
+      *     fails the line-54 expect.
+      *   - strict ascent in1 > in0 and out1 > out0 from the -1
+      *     sentinels (lines 31, 38, 46): exact, the source's
+      *     single guard restated as its two conjuncts with the
+      *     source's one message literal.
+      *   - the pair shape law (line 37's Pair destructure):
+      *     data-constr-tag must be 0 per element.
+      *     The variable census as the PERFORM VARYING bound is
+      *     grammar ("UNTIL <condition>", GRAMMAR section 5) but
+      *     not yet exercised by the canonical set — flagged for
+      *     review, as is MOVE REDEEMER TO WS-PAIRS (the
+      *     CU-136/CU-040 LINKAGE-to-WS carrier MOVE applied to
+      *     the redeemer name).
+      *
+      * Recorded gaps (CBL-26), not silenced:
+      *   - validation_logic (line 40) is a caller-supplied
+      *     function: a parameter of the library, not policy of
+      *     this row; user-defined functions do not exist on this
+      *     surface (CBL-25; the CU-086 validator_function
+      *     treatment). The artifact's verdict is the indexing
+      *     discipline itself.
+      *   - outputs[out1] existence (line 39) needs by-index
+      *     output access; the shipped probes are census/sum/
+      *     first-match keyed on a hash (CU-061 recorded the same
+      *     gap for its output_index).
+      *   - i == in1 (line 38, the spent input's actual list
+      *     position matching the declared index) needs input
+      *     enumeration; CU-061 recorded the identical gap.
+      *   - one_to_one_with_redeemer (lines 68-132) is not
+      *     rendered — see the subject-choice note above.
+      *
+      * Net acceptance relation (CBL-28): against the source
+      * helper one_to_one_no_redeemer, instantiated with any
+      * caller validation_logic (including always-True), this
+      * artifact is strictly WEAKER — it accepts a strict
+      * superset: the count and ascent laws are reproduced
+      * exactly, so every helper-acceptable transaction is
+      * accepted, and additionally transactions the source
+      * rejects on the three recorded gaps (caller
+      * validation_logic refusal :40, outputs[out1]
+      * non-existence :39, i == in1 position mismatch :38)
+      * are accepted here because those legs are unchecked.
+      * Against the library row as a whole no acceptance
+      * relation exists to compare (pure library; disclosed
+      * subject choice renders helper 1 on a spending
+      * boundary). As shipped (WS-OWN-HASH = SPACES) the
+      * census reads 0, so only the empty-index degenerate
+      * accepts.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    This validator's own script hash (= the rendered
+      *    helper's spending_script_hash). Disclosed placeholder
+      *    (CBL-30(3)): VALUE SPACES defers initialization (the
+      *    compiler rejects a VALUE literal narrower than the
+      *    PIC X(28) width); the deployer substitutes the
+      *    instance hash.
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *
+      *    Census and ascent sentinels: the source fold starts
+      *    in0 = out0 = -1 (multi-utxo-indexer.ak line 31) and
+      *    checks strict ascent against them (line 38).
+       01 WS-INDEX-STATE.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-PREV         PIC S9(18) USAGE COMP-5 VALUE -1.
+          05 WS-OUT-PREV        PIC S9(18) USAGE COMP-5 VALUE -1.
+      *
+      *    The pair-list walk (CU-213 head/tail idiom): the list
+      *    is walked exactly WS-IN-COUNT times; a short list
+      *    rejects inside the loop, a long list after it. The
+      *    serialised nil tag (byte 0 = 128) pins list length
+      *    without a length intrinsic (CBL-25).
+       01 WS-PAIR-WALK.
+          05 WS-PAIRS           USAGE DATA.
+          05 WS-PAIR-EL         USAGE DATA.
+          05 WS-PAIR-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN1             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT1            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PAIR-STEP       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SER             PIC X(2).
+          05 WS-SER-B0          PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census probe)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (existence; gap)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range (unused)
+             03 FILLER         USAGE DATA. *> signatories (unused)
+             03 FILLER         USAGE DATA. *> redeemers (helper-2; gap)
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      *    The relocated indices parameter (see banner): Aiken
+      *    Pairs<Int,Int> is a Plutus list of Pair Constr 0
+      *    [in-index, out-index]; destructured in the procedure
+      *    via the carrier MOVE into WS-PAIRS.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> Maybe Datum (unused)
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-ONE-TO-ONE.
+      *
+      *    1. The census keys the count law: WS-IN-COUNT is the
+      *       number of inputs whose payment credential is the
+      *       Script credential of WS-OWN-HASH (source line 34).
+      *    2. The pair list is walked exactly WS-IN-COUNT times.
+      *       Each pair must be Pair Constr 0 [in1, out1] with
+      *       in1/out1 strictly ascending from -1 (source lines
+      *       37-38, 46; the two conjuncts carry the source's one
+      *       message). A pair missing where the census demands
+      *       one rejects with the source's line-36 message; a
+      *       leftover pair rejects as the source's line-54
+      *       expect.
+      *    3. validation_logic, outputs[out1] existence and the
+      *       i == in1 position match are recorded gaps (see
+      *       the banner).
+      *
+           MOVE REDEEMER TO WS-PAIRS
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           PERFORM VARYING WS-PAIR-STEP FROM 1 BY 1
+                   UNTIL WS-PAIR-STEP IS GREATER THAN WS-IN-COUNT
+              MOVE FUNCTION SERIALISE-DATA(WS-PAIRS)
+                 TO WS-SER
+              COMPUTE WS-SER-B0 =
+                 FUNCTION INDEX-BYTES(WS-SER, 0)
+              IF WS-SER-B0 IS EQUAL TO 128
+                  REJECT BECAUSE
+                     "MORE UTXOS OF THE SCRIPT ARE SPENT THAN SPECIFIED"
+              END-IF
+              MOVE FUNCTION HEAD-LIST(WS-PAIRS)
+                 TO WS-PAIR-EL
+              CALL "data-constr-tag"
+                 USING WS-PAIR-EL RETURNING WS-PAIR-TAG
+              IF WS-PAIR-TAG IS NOT EQUAL TO 0
+                  REJECT BECAUSE "INDEX PAIR SHAPE NOT RECOGNISED"
+              END-IF
+              CALL "data-constr-field-int"
+                 USING WS-PAIR-EL 0 RETURNING WS-IN1
+              CALL "data-constr-field-int"
+                 USING WS-PAIR-EL 1 RETURNING WS-OUT1
+              IF WS-IN1 IS NOT GREATER THAN WS-IN-PREV
+                  REJECT BECAUSE
+                  "INPUT AND OUTPUT INDICES MUST BE IN ASCENDING ORDERS"
+              END-IF
+              IF WS-OUT1 IS NOT GREATER THAN WS-OUT-PREV
+                  REJECT BECAUSE
+                  "INPUT AND OUTPUT INDICES MUST BE IN ASCENDING ORDERS"
+              END-IF
+              MOVE WS-IN1 TO WS-IN-PREV
+              MOVE WS-OUT1 TO WS-OUT-PREV
+              MOVE FUNCTION TAIL-LIST(WS-PAIRS)
+                 TO WS-PAIRS
+           END-PERFORM
+           MOVE FUNCTION SERIALISE-DATA(WS-PAIRS)
+              TO WS-SER
+           COMPUTE WS-SER-B0 =
+              FUNCTION INDEX-BYTES(WS-SER, 0)
+           IF WS-SER-B0 IS NOT EQUAL TO 128
+               REJECT BECAUSE "INDEX PAIRS REMAIN UNCONSUMED"
+           END-IF
+           ACCEPT.
+      *
+       END CONTRACT CU-087-UTXO-INDEXER.

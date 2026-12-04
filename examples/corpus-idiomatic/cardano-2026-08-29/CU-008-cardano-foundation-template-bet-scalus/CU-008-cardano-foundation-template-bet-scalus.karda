@@ -1,0 +1,150 @@
+/ RECORDED GAP (lane 90 r31): the paths below are
+/ guard-free on the source check the honest guard spells, so
+/ the pre-gap form ACCEPTED oracle-signed post-expiry settlements the source REJECTS on payout/burn checks (BettingValidator.scala:176-184,194-199)
+/ (value-proven: r34 battery CU-008.prefail, CLAIM-NOT-VERIFIED, default and
+/ -O1). The guard cannot be restored on the locked surface, so the unit
+/ refuses instead of shipping: the honest guard below spells the source
+/ check, but the operand is inexpressible, so `karda check` and
+/ `karda compile` (default and -O1) refuse with the located KARD-E2905
+/ unknown-function diagnostic and no artifact is written. Battery refs:
+/ r34 battery CU-008.prefail (gap proof vs the pre-gap form) and CU-008-cardano-foundation-template-bet-scalus.json
+/ (refusal, CLAIM-VERIFIED).
+
+/ unit-id: CU-008-cardano-foundation-template-bet-scalus
+/ corpus-row: CC-0008
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: bet/fullstack/scalus/BettingValidator.scala
+/ source-sha256: 1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-008-karda
+/ reviewer: queued
+
+/ Two-player oracle-resolved bet (Cardano Foundation Scalus template,
+/ object BettingValidator carrying the spend and mint handlers),
+/ translated onto the locked Karda surface. Lifecycle: the mint half
+/ creates the bet (player1 stakes), JOIN adds player2 matching the
+/ stake exactly, then ANNOUNCE_WINNER (the oracle picks a side after
+/ expiration) or the Scalus-specific TIMEOUT reclaim (a player
+/ reclaims once the bet has expired and the oracle never announced,
+/ the path the source says would otherwise lock the funds forever).
+/ The minted token is the bet's identity and must travel with the
+/ UTxO until settlement, where it is burned; the datum (the source's
+/ Config) carries player1, player2 (the empty-bytes sentinel until an
+/ opponent joins), oracle, and expiration.
+
+/ Mapping: the spendingValidator combinator owns the spent-input
+/ identification (the source's findOwnInputOrFail(txOutRef), the
+/ script-credential address narrowing, and the inline-datum
+/ requirement "Initial bet datum must be inline", :77-89) and the
+/ required-Just Config decode, and it passes no redeemer, so the
+/ Action dispatch (Join / AnnounceWinner / Timeout) is inexpressible
+/ on this surface (KRD-15-class gap); one body serves all three
+/ paths. This artifact states the expressible guard set of the
+/ ANNOUNCE_WINNER settlement path, in source order: the oracle
+/ signature as membership over the complete signatory list (:185-188),
+/ and the time leg reading expiration from the datum (never written
+/ into the source) as the effective validity start strictly after
+/ expiration in POSIX milliseconds (:189-192). The source's
+/ isEntirelyAfter is the strict entirely-after family - the whole
+/ validity range after the instant - and the fence is the same one
+/ the Aiken sibling spells with vodka valid_after, whose source
+/ comment pins "range.lower_bound > point ... strictly after expiry"
+/ (bet/onchain/aiken/validators/bet.ak); over the documented
+/ effective lower-bound view every finite arm reduces to > (closed
+/ b > expiration, open b >= expiration, KRD-16), so the spelling is
+/ strict >, not >=.
+
+/ Net acceptance relation against the source: neither weaker nor
+/ stronger. Stronger: every source-accepted Join spend rejects here
+/ (the source requires the validity range entirely BEFORE expiration,
+/ :155-158, contradicting the stated after-fence). Every
+/ source-accepted Timeout spend signed only by a player rejects; one
+/ co-signed by the oracle satisfies both stated guards and is
+/ accepted. The checked view's infinite-bound refusal matches the
+/ source's case _ => false on non-finite lower bounds - no acceptance
+/ difference on that class. Weaker: an announce- or timeout-redeemer
+/ spend strictly after expiration carrying the oracle's signature is
+/ accepted here whatever its payout address or amount (:176-184),
+/ bet-token burn (:194-199), or player authorization, where the
+/ source rejects. Source-accepted AnnounceWinner transactions always
+/ satisfy both stated guards.
+
+/ The Scalus-specific TIMEOUT reclaim and the mint half have no
+/ locked statement. The mint purpose has no locked-surface form (the
+/ frozen extension list is exactly module, imports:, constrType,
+/ cast, spendingValidator, exportValidator - KRD-15(2)), and
+/ registering a spendingValidator would swap the purpose the source
+/ declares, so no minting entry is stated or exported (the recorded
+/ CU-084/CU-201 disposition). Its obligations are kept as contract,
+/ not code: exactly one token type under the policy, quantity +1 on
+/ creation or -1 on burn (:266-270); a burn is unconditional in the
+/ policy, authorized by the spending validator's own announce and
+/ timeout burn checks; a mint requires exactly one script-address
+/ output with the inline initial Config, player1's signature, the
+/ empty player2 sentinel, an oracle distinct from player1, and the
+/ validity range entirely before expiration (:280-305).
+
+/ The imported datum module is part of the product datum library's
+/ implementation contract, in the EscrowDatumV1 pattern: constructor
+/ tag 0 with fields player1, player2, oracle, expiration in that
+/ order. player1, player2, and oracle are 28-byte payment-key hashes
+/ (the source's PubKeyHash); player2 doubles as the empty-bytes
+/ sentinel until an opponent joins, the source's flat non-Option
+/ encoding, whose length tests are inexpressible here (below).
+/ expiration is a POSIX-millisecond time (the source's PosixTime).
+
+imports:`PlutusV3`BettingConfigV1;
+
+/ Pure business logic receives checked TxInfo and Config values.
+betLogic:{[tx;datum]
+  / Source obligations per Action redeemer (BettingValidator.scala),
+  / beyond the combinator's spent-input identification and inline
+  / Config decode. Join - exactly one continuing script output at the
+  / script address with the inline new config (:98-108); current
+  / player2 still the empty sentinel (:109-112); bet token present in
+  / the input and output values (:113-121); output address equal to
+  / the input address including staking credential (:122-126); the
+  / joining player signs (:127-130); oracle, player1, and expiration
+  / unchanged and the joiner neither player1 nor oracle (:131-146);
+  / output lovelace exactly double the input's (:147-150); validity
+  / entirely before expiration (:155-158). AnnounceWinner -
+  / payoutOutputIdx non-negative and the indexed output read
+  / (:161-167); winner is player1 or player2 (:168-171); player2 not
+  / the empty sentinel (:172-175); the indexed output pays the
+  / winner's key address at least the bet amount (:176-184); oracle
+  / signs (:185-188); validity entirely after expiration (:189-192);
+  / the bet token burned, quantity -1 (:193-199). Timeout - validity
+  / entirely after expiration (:203-206); player1 or player2 signs
+  / (:208-211); exactly one bet input (:212-218); bet token burned
+  / (:219-225); refunds by address, the whole pot to player1 when
+  / player2 never joined, otherwise half the doubled pot to each
+  / player (:226-242). The dispatch, the ledger traversals, the
+  / empty-sentinel byte-length tests (:110, :173, :226), the indexed
+  / payout output, the burn quantity, and the player1-or-player2
+  / signature disjunction need views and idioms this surface does not
+  / sanction (KRD-15(4)-(6); no disjunction idiom is attested on the
+  / locked surface). Only the two ANNOUNCE_WINNER guards below are
+  / stated, in source order; error strings are the source's own.
+  require["Oracle must sign the transaction";(datum`oracle) in tx`signatories];
+  require["The bet must have been expired (no future bets allowed) before announcing";tx[`validity;`from]>datum`expiration];
+  / RECORDED GAP honest guard: the source check "indexed payout pays the winner at least the bet amount (recorded gap: no payout-output traversal)" needs a view
+  / this surface does not sanction; the operand is inexpressible,
+  / so this require refuses with located KARD-E2905 and no artifact ships.
+  require["indexed payout pays the winner at least the bet amount (recorded gap: no payout-output traversal)";
+    PayoutPaysWinnerBetAmount[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  BettingConfigV1.Config;
+  betLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

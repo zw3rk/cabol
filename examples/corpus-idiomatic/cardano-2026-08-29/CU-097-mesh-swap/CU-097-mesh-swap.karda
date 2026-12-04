@@ -1,0 +1,110 @@
+/ unit-id: CU-097-mesh-swap
+/ corpus-row: CC-0097
+/ source-repo: MeshJS/mesh
+/ source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+/ source-path: packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak
+/ source-sha256: 054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa
+/ license: Apache-2.0
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-097-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Mesh swap spending validator (MeshJS mesh-contract, validator swap/spend,
+/ swap.ak:29-66), translated onto the locked Karda surface. The datum
+/ carries initiator (Address), to_provide (MValue), and to_receive
+/ (MValue), where MValue is Pairs<PolicyId, Pairs<AssetName, Int>>
+/ (swap.ak:17-22); the redeemer picks Swap or Cancel (swap.ak:24-27).
+/ Swap (swap.ak:38-55) requires the script address to contribute
+/ exactly one input (inputs_at over tx.inputs against the spent
+/ output's address, swap.ak:41-46), the script-address inputs to cover
+/ the escrowed to_provide bundle (get_all_value_from over
+/ inputs_from_script value_geq from_asset_list(to_provide),
+/ swap.ak:51-53), and the outputs to pay the initiator at least the
+/ to_receive bundle (get_all_value_to(tx.outputs, datum.initiator)
+/ value_geq from_asset_list(to_receive), swap.ak:48-50), all three
+/ conjoined at swap.ak:54. Cancel (swap.ak:56-59) requires the payment
+/ key of the initiator address to sign the transaction (key_signed
+/ over extra_signatories). The vodka_* helpers the source imports
+/ (vodka_address, vodka_extra_signatories, vodka_inputs, vodka_value)
+/ are outside the corpus snapshot; their semantics are read from the
+/ call sites above.
+
+/ Mapping: the locked spendingValidator hands the policy only the
+/ checked TxInfo and the decoded datum -- no redeemer reaches the
+/ policy (KRD-15(4),(6)), and no sanctioned TxInfo view exposes
+/ transaction inputs, outputs, or values (KRD-15(5)), so this artifact
+/ states the expressible guard set of the Cancel path, the arm whose
+/ signer leg is expressible here: key_signed over the initiator's
+/ payment key becomes membership over the complete signatory list
+/ (swap.ak:57-58, CU-094/CU-011 sibling precedent). The Swap path has
+/ no expressible leg: the one-script-input check, the to_provide
+/ coverage leg, and the to_receive proceeds leg are input, output, and
+/ value traversals outside the locked contract; they are dropped and
+/ recorded, not approximated -- no surrogate condition states an
+/ obligation the source does not make. Because the redeemer is
+/ invisible to the policy, the initiator-signature guard applies to
+/ every spend. Net acceptance relation: neither weaker nor stronger --
+/ the artifact rejects swaps the source accepts (a correctly paying
+/ transaction under a Swap redeemer without the initiator's signature;
+/ the source's Swap arm checks no signer, swap.ak:38-55) and accepts
+/ spends the source rejects under a Swap redeemer (an initiator-signed
+/ spend that neither covers to_provide nor pays to_receive, which the
+/ source admits only as a Cancel).
+
+/ Parameter and field relocation (KRD-19(3)): initiator is a source
+/ datum field and travels in the decoded spending datum, narrowed from
+/ Address to PubKeyHash: the source's own Cancel path admits only
+/ initiators whose address yields a payment key -- expect Some(pub_key)
+/ = address_pub_key(datum.initiator) (swap.ak:57) fails otherwise --
+/ so the datum field carries the 28-byte payment-key hash the signer
+/ check consumes; swaps whose initiator address carries a script
+/ payment credential, which the source can hold and serve via Swap
+/ (its Cancel arm always fails for them), are unrepresentable as
+/ datums here. No in-policy leg reads to_provide or to_receive (their
+/ only reads are the dropped traversal guards); they are declared for
+/ datum-shape fidelity.
+/
+/ SwapDatumV1 (the locked module form, resolved from the installed
+/ module set like the fixture's VestingDatumV1) declares SwapDatum as
+/ constrType tag 0 with the fields initiator of type PubKeyHash and
+/ to_provide and to_receive of nested policy-id -> asset-name ->
+/ integer association types. Only PubKeyHash and POSIXTime field
+/ spellings are attested on the locked contract: the module record
+/ owns the nested association-type spellings, and the gaps are
+/ recorded in the lane limitations (the adjudicated
+/ CU-011/CU-019/CU-144 module convention).
+
+imports:`PlutusV3`SwapDatumV1;
+
+/ Pure business logic receives checked TxInfo and SwapDatum values.
+/ The single guard states the Cancel arm; no Swap arm exists on this
+/ surface.
+swapLogic:{[tx;datum]
+  / Cancel: key_signed(tx.extra_signatories,
+  / address_pub_key(datum.initiator)) -- the initiator's payment key
+  / signs (swap.ak:56-59).
+  require["initiator must sign";(datum`initiator) in tx`signatories];
+  / Swap conjuncts -- exactly one script-address input (swap.ak:41-46),
+  / script inputs covering to_provide (swap.ak:51-53), and outputs
+  / paying the initiator at least to_receive (swap.ak:48-50), conjoined
+  / at swap.ak:54 -- are input, output, and value traversals with no
+  / locked-surface form (recorded gaps); no surrogate stands in.
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type, and owns the raw context decode including the spent
+/ output reference the source recovers via find_input (swap.ak:39).
+/ The source's expect Some(datum) = datum_opt (swap.ak:36) makes the
+/ combinator's required-Just datum match the source, and the source's
+/ non-spend else(_) { fail } (swap.ak:63-65) is the same boundary's
+/ purpose pinning.
+compiledValidator:PlutusV3.spendingValidator[
+  SwapDatumV1.SwapDatum;
+  swapLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

@@ -1,0 +1,52 @@
+# SHA256SUMS — W1-r2 re-review, CU-061-aiken-upgradable-multisig × karda
+# All hashes computed this session (2026-09-24 host time) with `shasum -a 256`.
+# Reviewer: GLM-5.3-Flash (Z.AI individual coding plan, session model), fresh context
+# — interim review provider per the user's 2026-09-23 directive (qwen3.8-max quota
+# exhausted, resets 2026-10-04). A prior file pair at these paths named qwen3.8-max;
+# it was overwritten by this correctly-attributed pair (see REVIEW.md provenance note).
+# VERDICT: ACCEPT; a6_confirmed: true (accepted-pending-route).
+
+# Artifact under review (current bytes = fccd5ef18 blob = ask's expected sha = re-stamped coverage.jsonl row)
+9f602a3579a1d8316ccb2247b4c48befcb71f72060fd6ab193acc41386538c87  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.karda
+# Round-1 pinned bytes of the artifact (git show 6697c680e:<path>; = w1-r1 dossier SHA256SUMS pin)
+26bfdf976888770ce5be5ed87fb8f91a77000935b5123088b1944f89f1d6d53a  git:6697c680e:examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.karda
+
+# Unit companions (audited, credited as proof for nothing)
+a6eea794a676ba926842408bbb9770ba7d1171fb6910ba9c1775aab416462b1f  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/SOURCE.md
+35e6fd8df841ce62ee847ba0e9d0a9c23752202f6d2de6f62d53516a35071fc0  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/LIMITATIONS.md
+4ab468b78c00b51962490411fc0ece94decb3fca054c0d5296b3e8735ce301df  examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/VERIFICATION.md
+
+# Corpus source of record + libraries + provenance files (READ ONLY; absolute paths under
+# /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/Anastasia-Labs/aiken-upgradable-multisig/7cfc472dd011/)
+45810b16375f061ce00149257f167bf5de979e09363ea1ef0709d2edf4667667  validators/multisig.ak
+9b3b1379bff03a75ebfdc5855f51a3701593fc28f124cb3a187cd5ae1aa17fbc  lib/upgradable-multisig/multisig/validation.ak
+d6fcc86f3ddbf65bd3aaaaa8bede7a43406b23d89f68893c0b4a09298a19836a  lib/upgradable-multisig/multisig/utils.ak
+9b6a99de48550549360213c403779484e5fa341e4b10f08a8167747af20e83c2  lib/upgradable-multisig/types.ak
+8ef6e8337ab3127385806f93a2d629619118a498f5a1f07fb08dbd9023229f14  aiken.toml
+3cab267c8db140258322efca34f7bbbf926174582243135dcdd53e251aa6cf48  .corpus-provenance.json
+
+# Style authorities
+ad279f33bf5df5fa4a8fd97e477d08b38c028fd400b7d17f97465d5a5d0b6153  test/family/locked_fc01/family_vesting_claim.karda
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+6f90cb2f2949f1171dc85ef6273b2af9e2cd2ea3dc8bc5ef923ef5c4c67fcb9f  examples/family/contracts/FC03-multisig-threshold/karda/port.karda
+5a09e1eddb4cc1ffdc6863415e18c284cdc33bf7585c6182f27fc693f2960772  lode/language-family/corpus-translation-2026-09-17/sections/karda.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+eb51c94d9d8c4aae14b1e2fc90eb2e099fedcdd70d48a735ca0afa8522ba3629  lode/language-family/corpus-translation-2026-09-17/WORK-ORDER-TEMPLATE.md
+2bed490195d990d7538314d457c3807d7b2e9fba1163ea1514920956e9d6fb52  lode/language-family/corpus-translation-2026-09-17/HARNESS.md
+
+# Round-1 reviewer dossier (reviewer work product, read for the pinned corrections)
+aab875bb8fe2cf178a949726a612fe564b903b5328b5d2e956fb1d66299bb2a7  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-061-aiken-upgradable-multisig-karda/REVIEW.md
+5cf44dce7d308d9115e3cece1a576508425478f54183967ab8bf510fa3ed4af2  lode/language-family/corpus-translation-2026-09-17/reviews/w1-r1/CU-061-aiken-upgradable-multisig-karda/SHA256SUMS
+
+# Sibling record artifacts spot-checked (cited by the artifact as records, not authorities)
+031a8ca27efc0092ed4f15e9a23b95d100772af208587458360863fb0f0bfaa3  examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.karda
+1b28e931cf9f1c828c99d4a7c909e82132758f12a0643f2992b9242b9fa38309  examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda
+f3a6d9fc05d8dca87e6ebd742d0d29fbe2100ac34f66f4592e257224f504460c  examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.karda
+1750b592230cc0ab2ebd2b4ddfe070405348a2224758037474abaffdf16da881  examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.karda
+221a90367741eb80cf94e04583b2d61c13916ec14302f122c115fde73d4d3121  examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.karda
+
+# Parse-gate evidence (commands run this session from /Users/angerman/Projects/zw3rk/cabol):
+#   _build/install/default/bin/karda check examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.karda
+#     -> "karda syntax line 1, column 1-line 1, column 1: unexpected character", EXIT=1
+#   _build/install/default/bin/karda check test/family/locked_fc01/family_vesting_claim.karda
+#     -> identical diagnostic, EXIT=1 (route-prelock attribution)

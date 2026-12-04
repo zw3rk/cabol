@@ -1,0 +1,129 @@
+% unit-id: CU-047-jpg-store-contracts-v3
+% corpus-row: CC-0047
+% source-repo: jpg-store/contracts-v3
+% source-commit: de7365cb3f06421002cb692b1f86631c9e6c1a9e
+% source-path: validators/ask.ak
+% source-sha256: e92f64c7ba6c062dde0a1bb54f01dfb3b23a766179e9ee5170f503c0155b1bc3
+% license: Apache-2.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-24
+% lane: w2-cu-047-cardalog
+% reviewer: queued
+%
+% CU-047 - JPG Store contracts-v3 ask/listing validator (validators/ask.ak,
+% spending purpose) as one CardaLog Horn program. The listing datum is
+% Datum{payouts: List<Payout>, owner: VerificationKeyHash} (ask.ak:13-20);
+% payouts are the royalty and seller payouts and deliberately exclude the
+% marketplace payout (ask.ak:14-15). The redeemer is
+% Buy{payout_outputs_offset} = Constr 0 or WithdrawOrUpdate = Constr 1
+% (declaration order, ask.ak:24-30).
+%
+% WithdrawOrUpdate (ask.ak:88-93) is fully expressible: the owner may cancel
+% or update the listing at any time, guarded only by
+% list.has(extra_signatories, datum.owner) - pure list membership that
+% becomes the imported tx_signer/2 relation (CLG-06), the same
+% key_signed/extra_signatories reading pinned at CU-041.
+%
+% Buy (ask.ak:41-85) is fail-closed here: the tag fact buy_tag(0) is kept
+% but no clause selects it, so a Buy always rejects (no solution rejects,
+% LD-D1; posture ladder CLG-17(b) - every Buy condition is inexpressible on
+% the locked surface and accepting without them would authorize unverified
+% payout state transitions). Specifically:
+% - the double-satisfaction datum tag, blake2b_256(serialise_data(out_ref))
+%   wrapped as InlineDatum (ask.ak:45-50), needs a hash/serialise relation
+%   the locked surface does not have (CLG-15; only the pre-lock sha256_eq/2
+%   preimage form exists, a different shape);
+% - find_payout_outputs (utils.ak:23-44) walks the output list by the
+%   redeemer's payout_outputs_offset (skip-10 recursion); there are no list
+%   drop/tail relations and no recursion on the locked surface (CLG-15), and
+%   the Buy redeemer payload itself is unreadable (redeemer-pattern heads
+%   unattested, CLG-09/CLG-15);
+% - check_payouts (utils.ak:198-280) verifies pairwise, in order, that each
+%   output pays the corresponding datum payout: output address == payout
+%   address, first output datum == the datum tag and the rest NoDatum, a
+%   single ADA-only asset, quantity >= amount_lovelace > 0. No output,
+%   address, value, or output-datum relations exist, and pairwise in-order
+%   list correspondence is beyond the pre-lock sum/3 aggregate
+%   (CLG-11, CLG-15);
+% - the discount branch (ask.ak:59-66): when one of the two marketplace
+%   authorizer keys signed (constants.ak:17-22, pkh
+%   15df89fe62968415bac4de9d8576da39c34db4717f46332572aca3eb and
+%   53391ebae9fa352a1108e2769df9baf0d3efcab0f49404bd6ac56bd4),
+%   check_payouts(...) > 0 suffices. That membership condition alone would
+%   be expressible (fact enumeration + tx_signer), but no expressible
+%   conjunction is sufficient for Buy in the source, so no Buy clause is
+%   written and the authorizer constants are recorded here rather than left
+%   as unused facts;
+% - otherwise (ask.ak:70-84) the first payout output must be the marketplace
+%   payout with the fee approximated as payouts_sum * 50 / 49 / 50
+%   (ask.ak:76) - multiplication/division are unattested (CLG-15) - and
+%   check_marketplace_payout (utils.ak:81-108) further requires the
+%   hardcoded marketplace script-credential address (constants.ak:4-15,
+%   payment 84cc25ea4c29951d40b443b95bbc5676bc425470f96376d1984af9ab, inline
+%   stake 2c967f4bd28944b06462e13c5e3f5d5fa6e03f8567569438cd833e6d), the
+%   datum tag, and an ADA-only quantity >= that fee. No address relation
+%   exists (CLG-15).
+% expect Spend(out_ref) = purpose (ask.ak:43) is the spending_script head:
+% any other script purpose is ordinary clause failure (LD-D1), as is a
+% missing or wrong-shape datum. The source has no validity-interval
+% constraint; none is added.
+%
+% Datum module ask_datum_v1 carries ask_datum/2 in source field order
+% (payouts, owner); payouts is an opaque list position - no per-element
+% payout schema is attested (CLG-15) - and the owner ByteArray key hash is
+% typed a payment key hash (CU-041 precedent). Datum schema modules are not
+% yet resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15). Tag dispatch follows the FC05/FC06 idiom over tx_redeemer_constr
+% (CLG-08/CLG-09), pending-route on the locked surface. The source's
+% utils.ak test blocks are off-chain scaffolding, not on-chain policy, and
+% have no counterpart here; the clause below is the complete expressible
+% translation.
+%
+% Net acceptance relation (CLG-17): strictly stronger than the source. The
+% WithdrawOrUpdate leg matches the source exactly (accepts iff redeemer tag
+% 1 and the owner signed); the Buy leg always rejects where the source
+% conditionally accepts a correctly-paying purchase; no transaction is
+% accepted here that the source would reject.
+
+:- module(cu047_jpg_store_contracts_v3, [ask_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(ask_datum_v1).
+
+:- plutus(v3).
+:- export_validator(ask_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag-only redeemer discrimination (CLG-08/CLG-09, LD-D3 directives).
+% Buy = Constr 0 carries the payload payout_outputs_offset, which no clause
+% reads; WithdrawOrUpdate = Constr 1 is tag-only.
+:- predicate(buy_tag/1).
+:- argument(buy_tag/1, 1, integer, in).
+:- determinism(buy_tag/1, semidet).
+:- predicate(withdraw_tag/1).
+:- argument(withdraw_tag/1, 1, integer, in).
+:- determinism(withdraw_tag/1, semidet).
+:- predicate(selected_withdraw/1).
+:- argument(selected_withdraw/1, 1, integer, out).
+:- determinism(selected_withdraw/1, semidet).
+
+buy_tag(0).
+withdraw_tag(1).
+
+selected_withdraw(Action) :- tx_redeemer_constr(Action), withdraw_tag(Action).
+
+% WithdrawOrUpdate (ask.ak:88-93): the owner's signature alone cancels or
+% updates the listing. Buy (tag 0) has no clause: buy_tag/1 is never
+% selected, so every Buy-shaped spend fails (CLG-17(b), CU-017
+% RecipientDeposit precedent). The head exposes the complete outer V3 path
+% used by this validator; the datum schema checks the ask_datum/2 shape and
+% the ignored payouts position completely (LD-D1).
+ask_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(ask_datum(_Payouts, Owner))))
+) :-
+    selected_withdraw(Action),
+    tx_signer(TxInfo, Owner).

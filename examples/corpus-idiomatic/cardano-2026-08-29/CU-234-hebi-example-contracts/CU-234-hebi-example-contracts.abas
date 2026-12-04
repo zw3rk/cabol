@@ -1,0 +1,114 @@
+' unit-id: CU-234-hebi-example-contracts
+' corpus-row: CC-0234
+' source-repo: OpShin/hebi
+' source-commit: c598196f2d20b5a053d1a0dedd7e551d74299cac
+' source-path: examples/smart_contracts/marketplace.py
+' source-sha256: ebaae625d64a05462eab193a6cfc6c2dac5156aa6e67779dc6625b4c300b4ebe
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w6-cu-0234-adabasic
+' reviewer: queued
+
+' The marketplace example of OpShin/hebi (the successor library to
+' opshin, same author). The row pins this one file -- sha256-verified
+' by this lane against the campaign record; the collection's other
+' smart contracts (always_true.py, assert_sum.py, dual_use.py,
+' gift.py, parameterized.py, simple_script.py, wrapped_token.py) are
+' outside the pinned path and not translated.
+'
+' Datum and redeemer: Listing (marketplace.py:4-11) carries the price
+' in lovelace (:7), the vendor Address (:9), and the owner PubKeyHash
+' (:11); the redeemer union ListingAction (:26) is Buy (:14-17) or
+' Unlist (:20-23).
+'
+' Policy (validator, marketplace.py:55-69): under a Spending purpose
+' (:58) the spent UTxO is resolved (resolve_spent_utxo, :59; hebi
+' prelude.py:60-62 matches the purpose's tx_out_ref) and its address
+' taken (:60); then check_single_utxo_spent (:61, helper :39-48)
+' counts the inputs resolved at the contract's own address and
+' asserts exactly one -- the anti-double-spend guard against
+' unlocking two listings in one transaction. Buy then requires
+' check_paid (:63, helper :29-36): some output pays at least the
+' listed price in lovelace to the vendor address (:33-34). Unlist
+' requires check_owner_signed (:65, helper :51-52): the owner key is
+' among the signatories (:52). Unknown redeemers fail (:66-67
+' "Wrong redeemer"); non-Spending purposes fail (:68-69 "Wrong
+' script purpose"). The datum and redeemer arrive as typed entry
+' parameters (:55) -- unlike the opshin sibling CU-105 translated,
+' this version calls no check_integrity (diff-verified this session
+' against OpShin/opshin 8708177 marketplace.py).
+'
+' Rendering: the Spending-purpose gate and resolve_spent_utxo
+' (:58-59) are the SPENDING CONTEXT line (LD-A3 binds the spent UTxO
+' and rejects a non-Spending purpose there). The typed datum
+' parameter (:55) is the typed DIM (LD-A3 requires the datum's
+' presence and decodes it with the named exported type before any
+' policy statement). The owner-signature leg is sanctioned typed
+' membership (ABA-15): Owner is a PubKeyHash, so no address-to-key
+' resolution is needed (unlike the mesh marketplace's Address-typed
+' seller, CU-094). CASE ELSE mirrors the source's own else-arm
+' (:66-67) for redeemers outside the two-variant union; the source's
+' non-Spending else (:68-69) is the context line's purpose check.
+'
+' Fail-closed leg (ABA-22(b)): check_paid needs output iteration, a
+' lovelace-amount predicate, and vendor-address comparison (ABA-13,
+' ABA-08, ABA-20); none exists on this surface, and accepting an
+' unverified buy would let the listing be consumed without payment,
+' so Buy rejects. check_single_utxo_spent needs input iteration and
+' counting (ABA-13) plus an own-address projection (ABA-08); it is
+' a recorded gap on both legs. The helpers' any/sum comprehensions
+' (:31-36, :41-47) are iteration like the opshin sibling's explicit
+' loops -- same gap, same disposition (CU-105 precedent).
+'
+' Schema note: USES ListingDatumV1 is a campaign datum-module
+' stand-in (fixture VestingDatumV1 pattern; no schema products
+' resolve at this base). Shape mirrors the source datum (Listing,
+' :4-11): Price Int, Vendor Address, Owner PubKeyHash. Price and
+' Vendor stay in the datum type (they are the source's fields) but
+' are never read here: their only consumer, check_paid, is the
+' fail-closed leg.
+'
+' Posture (ABA-22): the Buy leg takes rung (b) fail-closed; the
+' Unlist leg takes rung (a), the expressible subset.
+'
+' Net acceptance relation: neither weaker nor stronger overall. The
+' Buy leg is strictly stronger (the artifact rejects all buys; the
+' source accepts correctly paid ones, :29-36 and :62-63). The Unlist
+' leg cannot ship: the single-contract-UTxO guard (:39-48 and :61)
+' the source enforces is inexpressible, so the Unlist projection (probe ABA-08-ctx-inputs.abas)
+' stays refused; no artifact ships. CASE ELSE matches the
+' source's "Wrong redeemer" assert (:66-67); the SPENDING CONTEXT
+' purpose gate matches the "Wrong script purpose" assert (:68-69).
+
+CONTRACT FamilyHebiMarketplace
+TARGET PlutusV3
+USES ListingDatumV1
+
+VALIDATOR Marketplace
+    SPENDING CONTEXT Ctx
+    ' Requiring and decoding the listing datum mirrors the source's
+    ' typed datum parameter (marketplace.py:55); a missing or
+    ' malformed datum rejects here, before any redeemer arm.
+    DIM Listing AS ListingDatum = Ctx.Datum
+
+    SELECT CASE REDEEMER
+        CASE Buy
+            ' check_paid (:29-36, applied at :63) needs output
+            ' scanning, a lovelace-amount predicate, and
+            ' vendor-address comparison; fail closed rather than
+            ' authorize the unverified sale of the listing.
+            REJECT "buy payment cannot be verified"
+        CASE Unlist
+            ' The owner must sign (check_owner_signed, :51-52,
+            ' applied at :65).
+            REQUIRE Listing.Owner IN Ctx.Signers
+            ACCEPT
+        CASE ELSE
+            ' The source's own else-arm (:66-67) fails unknown
+            ' redeemers.
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

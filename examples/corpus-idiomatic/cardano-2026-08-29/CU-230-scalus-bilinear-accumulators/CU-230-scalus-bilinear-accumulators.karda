@@ -1,0 +1,126 @@
+/ unit-id: CU-230-scalus-bilinear-accumulators
+/ corpus-row: CC-0230
+/ source-repo: scalus3/scalus
+/ source-commit: ea3f939bdc3beb9e7390b4609c46420d3a53c8e6
+/ source-path: scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/crypto/accumulator/G1Accumulator.scala
+/ source-sha256: ea97d820140c78bd1bafdf86a68ca73886af934809f345f2574afedae4495db8
+/ license: Apache-2.0
+/ purpose: none (library module -- no validator or script purpose in source)
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-230-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Bilinear accumulators, G1 variant (Scalus, G1Accumulator.scala),
+/ translated onto the locked Karda surface (locked FC01 fixture
+/ layer: slash comments and q-shaped bindings). The source is a
+/ crypto LIBRARY object, not a validator: one @Compile object
+/ G1Accumulator (source lines 17-18) declaring no validator entry,
+/ no datum, no redeemer, and no script purpose, so the fixture's
+/ four-part validator skeleton has no counterpart here -- nothing
+/ is imported and no entry is exported, the recorded
+/ CU-084/085/086/087 library-row disposition (the CU-228/CU-229
+/ twins from this same repo, commit, and crypto package).
+
+/ The module docstring fixes the pattern (source lines 8-15): an
+/ on-chain bilinear accumulator with the accumulator value on G1,
+/ the setup (CRS) a list of G2 powers of tau, the membership
+/ proofs G1 points; the variant is compatible with Ethereum KZG
+/ ceremonies and hydrozoa (lines 10-12), trading a costlier
+/ on-chain G2 commitment in verification (line 15) for reuse of
+/ existing ceremony data without re-generation (line 14).
+
+/ Row subject: the whole module is on-chain library code for
+/ consumer validators -- subset membership and disjoint-set
+/ non-membership verification against an accumulated set; no
+/ contract-free subject choice arises (no off-chain tx builder,
+/ native script, or wallet leg exists in the source to prefer or
+/ drop).
+
+/ Shape of the source (79 lines, two functions, plus one same-
+/ package companion). verifyMembership (source lines 35-45) takes
+/ the G2 powers of tau, the accumulator, a subset of accumulated
+/ elements, and a G1 proof; it takes g2 = setup !! 0 (line 41,
+/ tau^0 * G2) and resolves the pairing equation e(acc, g2) ==
+/ e(proof, getG2Commitment(setup, subset)) (line 22) as
+/ bls12_381_millerLoop(acc, g2) (line 42) against
+/ bls12_381_millerLoop(proof, Poly.getG2Commitment(setup, subset))
+/ (line 43), decided by bls12_381_finalVerify(lhs, rhs) (line 44).
+/ verifyNonMembership (lines 65-78) adds the G1 generator -- a
+/ parameter, "the G1 generator point" (lines 54, 67) -- and a
+/ proof pair (G2Element, G1Element) "from extended GCD: (S on G2,
+/ T on G1)" (line 61) consumed by ._1/._2 projection (lines
+/ 73-74), and resolves e(acc, proof._1) . e(proof._2, commit) ==
+/ e(g1, g2) (lines 49-50) as bls12_381_mulMlResult of the two loop
+/ results (lines 73-75) against millerLoop(g1, g2) (line 76),
+/ decided by bls12_381_finalVerify (line 77). The commitment comes
+/ from the companion @Compile object Poly of the same package at
+/ the same pinned commit (accumulator/Poly.scala, sha256
+/ 2714df4822c75e93c17207bcf2f7816f4fd5f3b6c0bdbfc32a1e5a7bcf8404a3,
+/ hashed and read this session for the dependency's body only):
+/ getFinalPoly (Poly.scala lines 26-31) folds the product
+/ polynomial Prod(x + a_i) with foldLeft over List.singleton(1),
+/ List.Cons(0, acc), appended(0).map(_ * term), and
+/ List.map2(_ + _); getG2Commitment (lines 62-71) pairs the
+/ coefficients with the setup under bls12_381_G2_scalarMul
+/ (lines 66-68) and folds bls12_381_G2_add from G2.zero
+/ (lines 69-70); its G1 twin getG1Commitment (lines 42-51) is not
+/ consumed by this module.
+
+/ Mapping (lane 90 r18): the membership pairing equation is
+/ stated as code on the locked host -- anyValidator with the
+/ Spending purpose cast (no datum is declared: the library is
+/ generic over consumer datums, and pinning one would fabricate a
+/ constraint the source does not have -- the CU-086 idiom). Each
+/ symbolic stands for the source's own pairing-equation operand:
+/ the two millerLoop calls over (accumulator, tau^0 * G2) and
+/ (proof, G2 commitment) and the finalVerify over their product
+/ (source lines 41-44). The checker stops at the first facility
+/ the surface cannot spell (KARD-E2905 below): no BLS12-381
+/ primitive is sanctioned (millerLoop/finalVerify/mulMlResult,
+/ G2_scalarMul/G2_add with the G2.zero/G1.zero identities -- the
+/ recorded-gap note's crypto class; this wave's crypto-row ruling
+/ (CU-063) and the corpus survey (zero as code after comment
+/ stripping) stand). Behind that refusal stand the CRS head
+/ (setup !! 0, positional list indexing, unsanctioned -- the
+/ sanctioned index-at-depth is a TxInfo checked view, not a list
+/ operation, KRD-06), the non-membership proof pair projection
+/ (no tuple type, CU-084 disposition), the Poly foldLeft/List
+/ traversals (no recursion, loop, or fold, KRD-07/KRD-13), and
+/ the polynomial coefficient arithmetic (beyond the sanctioned
+/ comparisons and +/ and &/ reductions). No weaker surrogate
+/ replaces any of these: the pairing equations are exactly what
+/ make the membership and non-membership decisions sound, so the
+/ unreached legs stay contract prose above (the CU-084/CU-086
+/ wording).
+
+/ No decision kernel is rendered (the row's own finding stands):
+/ the source states no scalar comparison anywhere -- each
+/ function's sole Boolean producer is bls12_381_finalVerify -- so
+/ any expressible spelling would assert a different and unsound
+/ predicate (a weaker surrogate, which campaign law forbids), and
+/ a kernel returning a relocated finalVerify Boolean would be a
+/ shell with no policy content.
+/ Net acceptance relation (lane 90 r18): the checker refuses this
+/ module, so the artifact admits nothing on-chain -- it accepts
+/ nothing and rejects nothing. Against the source the relation is
+/ neither weaker nor stronger as a policy: the source defines no
+/ endpoint of its own, its checks live only inside consumer
+/ validators that call verifyMembership or verifyNonMembership,
+/ and no surrogate predicate replaces them; the omissions are
+/ library machinery (the BLS12-381 miller-loop/final-verify/
+/ multiply primitives, the G2 polynomial-commitment fold, the CRS
+/ list index, and the proof pair projection) -- never a weaker
+/ surrogate that accepts a membership or non-membership claim the
+/ source would reject. The recorded gap stays a gap.
+imports:`PlutusV3;
+g1Membership:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  lhs: bls12_381_millerLoop(member_pair);
+  rhs: bls12_381_millerLoop(commit_pair);
+  ok: bls12_381_finalVerify(loop_product);
+  require["g1 membership"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[g1Membership];
+PlutusV3.exportValidator[`compiledValidator;g1Membership];

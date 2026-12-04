@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-135-plutus-apps-use-case-auction.log
+unit: CU-135-plutus-apps-use-case-auction  corpus-row: CC-0135
+oracle: {"blob_sha": "0dfa558eb939fff1ca411b4a89e4b9fee6dc65b1", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "note": "converted form refuses instead of shipping the guard-free path (Auction.hs:131-148 Bid/Payout transition)", "path": "plutus-use-cases/src/Plutus/Contracts/Auction.hs", "repo": "IntersectMBO/plutus-apps", "sha256": "3fd231d26ef793170828b391f7de14c93e91ced9c4e79d974b75f0d2d3b005ae"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 152, column 5-line 152, column 25: unknown function `PayoutPaysHighestBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 152, column 5-line 152, column 25: unknown function `PayoutPaysHighestBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

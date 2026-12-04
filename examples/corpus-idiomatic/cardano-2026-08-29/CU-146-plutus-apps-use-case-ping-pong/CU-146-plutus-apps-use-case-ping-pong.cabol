@@ -1,0 +1,323 @@
+      * unit-id: CU-146-plutus-apps-use-case-ping-pong
+      * corpus-row: CC-0146
+      * source-repo: IntersectMBO/plutus-apps
+      * source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+      * source-path: plutus-use-cases/src/Plutus/Contracts/PingPong.hs
+      * source-sha256: 8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-28
+      * lane: w4-cu-0146-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-146-PING-PONG.
+       AUTHOR. "W4-CU-0146-CABOL".
+       DATE-WRITTEN. "2026-09-28".
+      *
+      * CABOL implementation of the plutus-apps ping-pong state
+      * machine (PingPong.hs): "a state machine with two states
+      * and two roles that take turns" (17). The on-chain subject
+      * is the state-machine validator (mkValidator 102-104 =
+      * the framework's SM.mkValidator over machine 96-100),
+      * built with NO thread token: mkStateMachine Nothing (98).
+      * isFinal is Stopped (98-100). The module defines no
+      * minting policy; the artifact's purpose is spending (A9;
+      * no SCRIPT-PURPOSE on the locked tagged LINKAGE, CBL-04).
+      *
+      * Framework legs the validator inherits (plutus-contract
+      * StateMachine/OnChain.hs 117-141). S0: the spent input at
+      * this script supplies the state value (118); non-spending
+      * purposes reject at the TAG 1 boundary decode (LD-C3).
+      * S1: the default smCheck is the always-true (OnChain.hs
+      * 94, 119-120). S2: checkThreadToken Nothing is the
+      * pass-through True (ThreadToken.hs 99), so no token leg
+      * exists. The old state value is the spent input's whole
+      * value (stateValue = vl, OnChain.hs 122-126 with the
+      * empty thread-token subtraction at 73-75). The transition
+      * returns mempty constraints on every Just arm
+      * (PingPong.hs 91-93), so:
+      *   - a final-state arm (Stopped, i.e. every Stop) checks
+      *     only S3 isZero of the transition's own empty value
+      *     (129-130) and S4 over the empty constraints (131) -
+      *     both trivially true: Stop accepts with no
+      *     transaction legs;
+      *   - a non-final arm checks S5 (132-139): an output at
+      *     the script must carry the new state as its exact
+      *     inline datum (mustPayToTheScriptWithInlineDatum, 137)
+      *     AND pay at least the whole state value back to the
+      *     script address (La in plutus-tx-constraints
+      *     OnChain/V2.hs 109-125: valuePaidTo >= at 124 plus an
+      *     inline-datum restatement at 119-120, 125).
+      *   S6: every (state, input) pair outside the three Just
+      *   clauses rejects (140).
+      *
+      * Datums and redeemers (unstableMakeIsData declaration
+      * order, 183-186). Spending datum payload = PingPongState
+      * (53-55), all three constructors nullary:
+      *   Constr 0 PINGED / Constr 1 PONGED / Constr 2 STOPPED.
+      * Redeemer = Input (62-64), all nullary:
+      *   Constr 0 PING / Constr 1 PONG / Constr 2 STOP.
+      *
+      * Machine policy (transition 88-94):
+      *   (_, Stop) -> Stopped with an empty value (91) - a Just
+      *     from EVERY state, final, no legs (above);
+      *   (Pinged, Pong) -> Ponged, value unchanged (92);
+      *   (Ponged, Ping) -> Pinged, value unchanged (93);
+      *   every other pair is Nothing (94) and rejects (S6).
+      * The turn-taking exclusions ((Pinged, Ping) and
+      * (Ponged, Pong)) are the module's point: the two roles
+      * alternate.
+      *
+      * Reachability note (the validator is translated as its
+      * transition states it, not as the tutorial intends it):
+      * with no thread token and no on-chain initialisation
+      * check, ANYONE can pay any value with any PingPongState
+      * datum to the script address and later spend it. The
+      * initial 1-lovelace funding (runInitialise, 119-120,
+      * Ada.lovelaceValueOf 1) is off-chain and imposes no
+      * validator leg. A Stopped datum UTxO is creatable the
+      * same way, and Stop from it is a Just, final, leg-free
+      * transition - the artifact accepts it, faithfully (91,
+      * 129-131).
+      *
+      * Expressibility basis (accepted CU-040 round-1 F-1
+      * ruling, as applied by CU-142): the shipped V3
+      * ScriptContext probe CALL table (src/cps/transform.ml
+      * dispatch table at the base pin) is the expressible
+      * catalogue. Under CBL-28(a) every expressible leg is
+      * translated: censuses (count-tx-inputs-at-script /
+      * count-tx-outputs-at-script) and the lovelace projection
+      * of the S5 value leg (sum-input-value-at-script /
+      * sum-output-value-at-script with the empty ADA literals,
+      * the CU-040/CU-142 idiom).
+      *
+      * Keyed fail-closed leg (CBL-28(b)) on each stepping arm,
+      * after the full expressible prefix: the S5 continuation
+      * datum restatement. PINGED/PONGED/STOPPED are NULLARY
+      * constructors, and no probe returns an output's whole
+      * inline datum (read-output-datum-field-* reads a FIELD
+      * of the datum's constr fields - transform_v3_helpers.ml
+      * 4644-4657), so the continuation's state tag cannot be
+      * read: a forged continuation carrying any other nullary
+      * tag would pass every field read. The non-ada components
+      * of the state value are the second keyed gap (no probe
+      * enumerates a Value's asset map; the CU-040 ADA-only gap
+      * class).
+      *
+      * Recorded strengthenings / narrowings (CBL-26, disclosed,
+      * none silent):
+      *   - The == 1 input census scopes the sum probes to a
+      *     single state UTxO where the source reads findOwnInput
+      *     per input (OnChain.hs 118; the CU-040/CU-142 census
+      *     note).
+      *   - count-tx-outputs-at-script >= 1 approximates the
+      *     "some output restates the exact inline datum" half
+      *     of La (V2.hs 125) at presence granularity only; the
+      *     exact-restatement half is the keyed gap above, so
+      *     the arm fails closed rather than accept on the
+      *     approximation.
+      *   - The sum probes read the lovelace projection of
+      *     valuePaidTo's per-address sum; the source's La leg
+      *     covers the whole value (V2.hs 124).
+      *   - WS-OWN-HASH: a spending validator has no self-hash
+      *     binding; the CU-084/CU-040 disclosed-placeholder
+      *     spelling (CBL-30(3); VALUE SPACES defers
+      *     initialization because the compiler rejects a VALUE
+      *     literal narrower than the PIC width) defers to
+      *     deployment; if unresolved, the censuses read 0 and
+      *     every stepping arm rejects (the CU-040 note).
+      *   - Off-chain scope: the schema (66-72), error type
+      *     (73-86), client/typed-validator wiring (106-117),
+      *     the endpoints initialise/ping/pong/stop/wait and the
+      *     run*/combined/simplePingPong* drivers (119-181) are
+      *     wallet driver / tooling code with no on-chain form;
+      *     dropped per the campaign's on-chain subject rule,
+      *     not silenced.
+      *
+      * Net acceptance relation (CBL-28): the Stop path is
+      * decision-identical to the source (accept from every
+      * state, reject Ping/Pong from Stopped and every
+      * unrecognised shape); each stepping path enforces its
+      * full expressible prefix decision-for-decision and then
+      * rejects on the keyed gaps, so the artifact accepts
+      * nothing where the source conditionally accepts -
+      * strictly stronger overall. Non-spending purposes reject
+      * at the TAG 1 boundary (LD-C3).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    WS-OWN-HASH is this validator's own script hash: the
+      *    deployer substitutes the 28-byte hash for the FC04-
+      *    style TO_BE_FILLED_BY_COMPILER placeholder at
+      *    deployment (CBL-30(3); banner note).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-040/CU-135 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-COUNT       PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-IN-LOVELACE     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-LOVELACE    PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (state UTxO)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (continuation)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint; no thread token, unused
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; no signer leg
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Input = Constr 0 Ping [] | Constr 1 Pong [] |
+      *         Constr 2 Stop [] (unstableMakeIsData order, 62-64,
+      *         183-186).
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * OPTIONAL = Nothing | Just PingPongState; the payload is
+      * itself a sum of three NULLARY constructors, so no TAG is
+      * stated here and EVALUATE MATCHING dispatches the arm
+      * (CU-017/CU-135/CU-142 spelling).
+             03 PING-PONG-STATE  USAGE DATA OPTIONAL.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-PING-PONG.
+      *
+      *    The machine state is required (the typed validator
+      *    decodes the spending datum before policy; an
+      *    unrecognised datum shape rejects here exactly as a
+      *    decode failure does in the source). The state selects
+      *    the arm, the redeemer the transition: only
+      *    (Pinged, Pong) and (Ponged, Ping) step the machine
+      *    (92-93); Stop is a Just from EVERY state (91) and
+      *    accepts with no transaction legs (final arm, S3/S4
+      *    trivially true); every other pair rejects (94, S6).
+      *
+           IF PING-PONG-STATE IS NOT OMITTED
+               EVALUATE MATCHING PING-PONG-STATE
+                  WHEN CONSTR 0 ()
+      *    Pinged (53): only Pong steps the machine (92).
+                     EVALUATE MATCHING REDEEMER
+                        WHEN CONSTR 0 ()
+                           REJECT BECAUSE
+                               "PING ON PINGED NOT A TRANSITION"
+                        WHEN CONSTR 1 ()
+                           PERFORM VALIDATE-STEP
+                        WHEN CONSTR 2 ()
+                           ACCEPT
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "UNRECOGNISED INPUT FROM PINGED"
+                     END-EVALUATE
+                  WHEN CONSTR 1 ()
+      *    Ponged (53): only Ping steps the machine (93).
+                     EVALUATE MATCHING REDEEMER
+                        WHEN CONSTR 0 ()
+                           PERFORM VALIDATE-STEP
+                        WHEN CONSTR 1 ()
+                           REJECT BECAUSE
+                               "PONG ON PONGED NOT A TRANSITION"
+                        WHEN CONSTR 2 ()
+                           ACCEPT
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "UNRECOGNISED INPUT FROM PONGED"
+                     END-EVALUATE
+                  WHEN CONSTR 2 ()
+      *    Stopped (53): the final state (99); Stop remains a
+      *    Just from it (91) - a creatable-datum UTxO path the
+      *    banner records - and Ping/Pong are Nothing (94, S6).
+                     EVALUATE MATCHING REDEEMER
+                        WHEN CONSTR 0 ()
+                           REJECT BECAUSE
+                               "PING ON STOPPED NOT A TRANSITION"
+                        WHEN CONSTR 1 ()
+                           REJECT BECAUSE
+                               "PONG ON STOPPED NOT A TRANSITION"
+                        WHEN CONSTR 2 ()
+                           ACCEPT
+                        WHEN OTHER
+                           REJECT BECAUSE
+                               "UNRECOGNISED INPUT FROM STOPPED"
+                     END-EVALUATE
+                  WHEN OTHER
+                     REJECT BECAUSE "PING PONG STATE NOT RECOGNISED"
+               END-EVALUATE
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       VALIDATE-STEP.
+      *
+      *    (Pinged, Pong) -> Ponged (92) and (Ponged, Ping) ->
+      *    Pinged (93) share the step legs: the constraints are
+      *    mempty and valueWithToken = the state value
+      *    (OnChain.hs 134 with 73-75, 122-126), so the S5
+      *    continuation (132-139) lowers to La (V2.hs 109-125):
+      *    an output at the script restates the new state as its
+      *    exact inline datum and pays at least the whole state
+      *    value back to the script address. The expressible
+      *    prefix, each leg decision-exact:
+      *    1. Census: the state UTxO is the single input at this
+      *       script (OnChain.hs 118 reads findOwnInput's own
+      *       value; the == 1 census scopes the sum probes - a
+      *       recorded strengthening, banner).
+      *    2. Continuation presence: an output exists at the
+      *       script (the datum-restatement half of La).
+      *    3. Lovelace continuation: the outputs at the script
+      *       keep at least the input's lovelace (the value half
+      *       of La, ada projection).
+      *    The arm then fails closed keyed to the two
+      *    inexpressible legs (banner): the continuation datum's
+      *    nullary-constr state tag and the non-ada components
+      *    of the state value.
+      *
+           CALL "count-tx-inputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-IN-COUNT
+           IF WS-IN-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "STATE INPUT NOT FOUND"
+           END-IF
+           CALL "count-tx-outputs-at-script"
+              USING WS-OWN-HASH RETURNING WS-OUT-COUNT
+           IF WS-OUT-COUNT IS LESS THAN 1
+               REJECT BECAUSE "CONTINUATION OUTPUT NOT FOUND"
+           END-IF
+           CALL "sum-input-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-IN-LOVELACE
+           CALL "sum-output-value-at-script"
+              USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                 RETURNING WS-OUT-LOVELACE
+           IF WS-OUT-LOVELACE IS LESS THAN WS-IN-LOVELACE
+               REJECT BECAUSE "CONTINUATION MUST KEEP THE LOCKED ADA"
+           END-IF
+           REJECT BECAUSE
+               "CONTINUATION STATE TAG AND FULL VALUE NOT EXPRESSIBLE".
+      *
+       END CONTRACT CU-146-PING-PONG.

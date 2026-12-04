@@ -1,0 +1,135 @@
+% unit-id: CU-038-cardano-foundation-template-upgradable-p
+% corpus-row: CC-0038
+% source-repo: cardano-foundation/cardano-templates
+% source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+% source-path: upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala
+% source-sha256: 6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f
+% license: MIT
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-038-cardalog
+% reviewer: queued
+%
+% Upgradable proxy (source UpgradeableProxyValidator.scala): a spending
+% validator whose datum ProxyDatum(logicHash: ValidatorHash, owner:
+% PubKeyHash) (source line 26) names the trusted logic stake script and
+% its owner. The pattern works by checking that a withdrawal was made
+% from the known trusted script address, which forces the logic validator
+% to run (source docstring, lines 10-24). Call (source lines 77-84)
+% spends only when the logic stake validator was invoked via a withdrawal
+% from its script credential (source lines 79-80) and the continuation
+% output keeps the datum unchanged; Upgrade(newLogicHash) (source lines
+% 86-92) lets the owner rotate the logic hash. Shared guards: exactly one
+% proxy input may be spent (source lines 53-59, double satisfaction), a
+% continuation output to the proxy address must exist (source lines
+% 61-65), carry an inline datum (source lines 67-69), and preserve the
+% input's value (source lines 71-74).
+%
+% Purpose coverage: the source defines only a spending validator (inline
+% override def spend, source lines 43-48) and the locked head schema
+% attests spending_script (fixture family_vesting_claim.clog:14), so the
+% purpose is preserved exactly; any other purpose fails the head match as
+% ordinary clause failure (CLG-03, LD-D1).
+%
+% Redeemer encoding: Scalus derives the Data encoding in declaration
+% order, so Call = Constr 0 and Upgrade(newLogicHash) = Constr 1 (source
+% lines 28-31; CU-022 precedent). Upgrade is payload-bearing, but its
+% payload newLogicHash has no translation call site: its only use - the
+% continuation-datum comparison (source line 91) - is inexpressible, and
+% redeemer-payload clause heads are unattested on the locked surface
+% (CLG-15), so dispatch is tag-only (CLG-08, CLG-09) over the
+% tx_redeemer_constr relation; pending-route on the locked surface
+% (CLG-15).
+%
+% Call leg (source lines 77-84) - fail-closed (CLG-17(b)): every guard is
+% inexpressible. The withdrawal-from-logic-credential proof
+% (tx.withdrawals.getOrFail over ScriptCredential(d.logicHash), source
+% lines 79-80) has no locked or pre-lock relation (CU-037 record), and
+% the continuation-datum equality checks (source lines 83-84) need the
+% inexpressible continuation decode. The leg has no signer requirement -
+% its security IS the withdrawal check - so accepting the bare tag would
+% let anyone spend the proxy UTxO. call_tag(0) is kept but no clause
+% selects it and the leg always rejects (CU-017 RecipientDeposit
+% precedent, LD-D1).
+%
+% Upgrade leg (source lines 86-92) - expressible subset (CLG-17(a), the
+% CU-037 UPDATE posture for the same contract's owner-administration
+% leg): the owner signature (tx.isSignedBy(d.owner), source line 88)
+% becomes the imported tx_signer/2 relation (CLG-06). Dropped guards,
+% all inexpressible: the own-input lookup (source line 51), the
+% single-proxy-input double-satisfaction check (source lines 53-59), the
+% continuation-output lookup with inline datum (source lines 61-69),
+% value preservation (source lines 71-74), and the continuation-datum
+% checks logicHash == newLogicHash and owner unchanged (source lines
+% 91-92). Net on this leg: strictly wider - an owner-signed transaction
+% over a present, well-formed inline ProxyDatum is accepted even without
+% the continuation or value guards.
+%
+% Shared decode: datum.getOrFail (source line 49) makes a Nothing datum
+% fail the just(...) head the same way; the logicHash field is read by
+% the source only on the untranslated guards (lines 79, 83, 91), so the
+% head binds it as a named ignore whose schema position is still checked
+% fully (CLG-04, CLG-05, LD-D1). The source states no validity-interval
+% constraint; none is added. The source error strings (source lines
+% 95-104) are diagnostics with no on-chain counterpart; in both source
+% and translation the failing check rejects - here, ordinary clause
+% failure (LD-D1).
+%
+% Net acceptance relation (CLG-17): neither weaker nor stronger than the
+% source overall - strictly wider on the Upgrade leg (gapped shared and
+% continuation guards), strictly narrower on the Call leg (fail-closed);
+% on every retained check the program rejects exactly where the source
+% rejects.
+%
+% The datum module proxy_datum_v1 carries ProxyDatum in source field
+% order (logic_hash, owner) (source line 26); owner: PubKeyHash is typed
+% as the family's payment key hash and logicHash: ValidatorHash as the
+% family's script hash (CU-037 sibling convention). Datum schema modules
+% are not yet resolvable products at the base commit -
+% accepted-pending-route (A6, CLG-15), like the locked forms themselves
+% (HARNESS.md baseline 2026-09-22, exit 1 CLOG-LC2-E-PARSE).
+
+:- module(cu038_cardano_foundation_template_upgradable_p, [proxy_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(proxy_datum_v1).
+
+:- plutus(v3).
+:- export_validator(proxy_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag-only dispatch surface. The Call leg keeps its tag fact but has no
+% selected_call clause and no entry clause: it always rejects (see the
+% Call note above).
+:- predicate(call_tag/1).
+:- argument(call_tag/1, 1, integer, in).
+:- determinism(call_tag/1, semidet).
+:- predicate(upgrade_tag/1).
+:- argument(upgrade_tag/1, 1, integer, in).
+:- determinism(upgrade_tag/1, semidet).
+:- predicate(selected_upgrade/1).
+:- argument(selected_upgrade/1, 1, integer, out).
+:- determinism(selected_upgrade/1, semidet).
+
+call_tag(0).
+upgrade_tag(1).
+
+selected_upgrade(Action) :-
+    tx_redeemer_constr(Action),
+    upgrade_tag(Action).
+
+% Upgrade: the head exposes the complete outer V3 path used by this leg -
+% spending purpose, just-present inline datum, ProxyDatum fields in
+% source order with the logic hash ignored exactly as the untranslated
+% guards leave it and the owner bound. The redeemer and the spent output
+% reference are named ignores; their enclosing schemas still check them
+% fully (CLG-04, CLG-05).
+proxy_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(proxy_datum(_LogicHash, Owner))))
+) :-
+    selected_upgrade(Action),
+    tx_signer(TxInfo, Owner).

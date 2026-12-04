@@ -1,0 +1,17 @@
+{
+ "unit": "CU-139-plutus-apps-use-case-simple-escrow",
+ "corpus_row": "CC-139",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs",
+  "note": "Redeem notLapsed + paid>=expecting (SimpleEscrow.hs:113-119); Refund payee-signed + lapsed (SimpleEscrow.hs:120-126); verified at pinned commit this session"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'RedeemBeforeDeadline'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "fail-open (late redeem accepts on payment alone); deadline leg inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r32-batteries/CU-139.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+}

@@ -1,0 +1,96 @@
+       *> Name the contract.
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID.                PRIVACY-BULLETIN-BOARD.
+
+       *> Select the Midnight zero-knowledge backend.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET.            MIDNIGHT-ZKIR-V1.
+
+       DATA DIVISION.
+
+       *> Scope the author-key hash with a fixed domain tag.
+       WORKING-STORAGE SECTION.
+       01  DOMAIN-SEPARATOR         OCTET-VECTOR LENGTH 10
+                                    VALUE "bboard:pk:".
+
+       *> Public state: board status, message, and derived author key.
+       LEDGER-STORAGE SECTION.
+       01  BOARD-PUBLIC-STATE.
+       *> Start at 0: vacant is true, occupied is false.
+           05  BOARD-STATUS         PIC 9 VALUE 0.
+       *> Level 88 names tests of BOARD-STATUS; no extra storage.
+               88  STATUS-VACANT    VALUE 0.
+               88  STATUS-OCCUPIED  VALUE 1.
+       *> Current Midnight representation: 64 zero bytes; shown as "".
+           05  CURRENT-MESSAGE      PIC X(64) VALUE SPACES.
+       *> Start with 32 zero bytes: no author has posted.
+           05  AUTHOR-PUBLIC-KEY    OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+       *> Witness working values; DERIVED-KEY is later made public.
+       WITNESS-STORAGE SECTION.
+       01  LOCAL-USER-SECRETS.
+           05  SECRET-KEY           OCTET-VECTOR LENGTH 32.
+           05  DERIVED-KEY          OCTET-VECTOR LENGTH 32.
+
+       *> The caller supplies a message of up to 64 bytes.
+       LINKAGE SECTION.
+       01  POST-INPUTS.
+           05  PASSING-MESSAGE      PIC X(64).
+
+       PROCEDURE DIVISION.
+
+       *> Post only when the board is vacant.
+       ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
+           IF NOT STATUS-VACANT
+               REJECT-TRANSACTION
+                   BECAUSE "BOARD IS OCCUPIED"
+                   CODE "BB-POST-001"
+           END-IF.
+
+       *> Ask the local JavaScript callback for the author secret.
+           CALL "GET-LOCAL-WITNESS"
+               RETURNING SECRET-KEY.
+
+       *> Hash the domain and secret; the local prover sees the secret.
+           MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+               TO DERIVED-KEY.
+
+       *> Publish the message, occupied status, and derived author key.
+           MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.
+           MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+           MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+           EXIT-CIRCUIT.
+
+       *> Clear only when the board is occupied.
+       ENTRY-POINT CLEAR-MESSAGE.
+           IF NOT STATUS-OCCUPIED
+               REJECT-TRANSACTION
+                   BECAUSE "BOARD IS VACANT"
+                   CODE "BB-CLEAR-001"
+           END-IF.
+
+       *> Ask the local JavaScript callback for the author secret.
+           CALL "GET-LOCAL-WITNESS"
+               RETURNING SECRET-KEY.
+
+       *> Hash the domain and secret; the local prover sees the secret.
+           MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+               TO DERIVED-KEY.
+
+       *> Require the same derived key as the original author.
+           IF DERIVED-KEY NOT EQUAL AUTHOR-PUBLIC-KEY
+               REJECT-TRANSACTION
+                   BECAUSE "NOT THE AUTHOR"
+                   CODE "BB-AUTH-001"
+           END-IF.
+
+       *> Reset the public board to its initial state.
+           MOVE 0 TO BOARD-STATUS WITH DISCLOSURE.
+           MOVE SPACES TO CURRENT-MESSAGE WITH DISCLOSURE.
+           MOVE LOW-VALUES TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+           EXIT-CIRCUIT.
+
+       END CONTRACT PRIVACY-BULLETIN-BOARD.

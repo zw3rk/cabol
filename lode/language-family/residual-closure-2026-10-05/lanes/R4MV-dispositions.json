@@ -1,0 +1,72 @@
+[
+  {
+    "unit_id": "CU-016-cardano-foundation-template-editable-nft",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.abas",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal, 2026-10-13): the adabasic Burn arm stays fail-closed. R4MV finding: the exact-quantity mint read landed (MINTS_ASSET_EXACTLY(Policy, TokenName, Quantity), ABA-37 — any sign, an exact -1 a legal burn census, the at-least family's trivially-true-bound law does not apply to an equality target). The arm's standing blockers: the user token's name is an input read at userNftInputIndex (ABA-08) and the own-policy operand — the mint policy is the script's own hash, an identity no honest spending-side operand spelling carries (FAM-2/ABA-26; the ABA-36 PolicyId PARAMETER configures external policies, never own identity). Unblocks when a spending-side own-policy projection lands.",
+    "provenance": "No artifact change — accepted row, byte-frozen (goal §0.7). Route re-run 2026-10-13: `dune exec adabasic -- parse` exit 0. LIMITATIONS.md bullet sharpened (named residual now the own-policy operand + the input-read name); VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  },
+  {
+    "unit_id": "CU-023-cardano-foundation-template-lottery-aike",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.cabol",
+    "disposition": "accepted",
+    "note": "accepted (terminal, unchanged disposition; note refreshed 2026-10-13): the cabol artifact parses (route exit 0) with the -1 burn spelled via value-of-mint-asset. R4MV finding: the 'only' leg (no other minted/burned assets) is now exactly expressible — CALL \"count-mint-assets\" (whole-mint census, CBL-31) = 1 AND CALL \"count-mint-assets-under-policy\" (per-policy census, CBL-42) = 1. The accepted artifact is byte-frozen this wave (goal §0.7), so the exact restatement stays recorded in the bullet, not rendered.",
+    "provenance": "No artifact change — accepted row, byte-frozen (goal §0.7). Route re-run 2026-10-13: `dune exec cabol -- parse` exit 0. LIMITATIONS.md bullet sharpened; VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  },
+  {
+    "unit_id": "CU-043-sundaeswap-v3-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-043-sundaeswap-v3-contracts/CU-043-sundaeswap-v3-contracts.cabol",
+    "disposition": "accepted",
+    "note": "accepted (terminal, unchanged disposition; note refreshed 2026-10-13): the per-name-only mint restatement's fail-open extra-entry corner is closed at the surface level — count-mint-assets-under-policy(own) = 1 ∧ count-mint-assets = 1 states the whole-value mint equality exactly (CBL-42). The accepted artifact is byte-frozen this wave (goal §0.7).",
+    "provenance": "No artifact change — accepted row, byte-frozen (goal §0.7). Route re-run 2026-10-13: `dune exec cabol -- parse` exit 0. LIMITATIONS.md bullet sharpened; VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  },
+  {
+    "unit_id": "CU-056-cardano-swaps",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-056-cardano-swaps/CU-056-cardano-swaps.cabol",
+    "disposition": "accepted",
+    "note": "accepted (terminal, unchanged disposition; note refreshed 2026-10-13): the beacon mint-execution leg's source-exact form is count-mint-assets-under-policy(beacon_id) >= 1 (CBL-42); the accepted artifact keeps the value-of-mint-asset pair-beacon proxy as history (byte-frozen, goal §0.7).",
+    "provenance": "No artifact change — accepted row, byte-frozen (goal §0.7). Route re-run 2026-10-13: `dune exec cabol -- parse` exit 0. LIMITATIONS.md bullet sharpened; VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  },
+  {
+    "unit_id": "CU-062-payment-subscription",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.pascard",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal, 2026-10-13): the artifact's spend branches stay fail-closed (SignedBy placeholder) and the mint arm stays unmapped. R4MV finding: the exact-quantity mint read landed (Context.Tx.MintsAssetExactly(symbol, token, quantity), PAS-27 — any sign, the exact -1 burn included; quoted-hex token spelling sanctioned). Standing blockers: the mint arm is a second purpose (PAS-01 one program one purpose — the terminate/validate_terminate_subscription legs live behind the spending/minting split) and the spend branches' token-possession authorization legs (PAS-15(12)). Unblocks when a pascard per-policy census form and a multi-purpose composition decision land.",
+    "provenance": "No artifact change — accepted row, byte-frozen (goal §0.7). Route re-run 2026-10-13: `dune exec pascard -- parse` exit 0. LIMITATIONS.md bullet sharpened; VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  },
+  {
+    "unit_id": "CU-095-mesh-nft-minting-machine",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.cabol",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal, 2026-10-13): the cabol artifact keeps its reject-all posture. R4MV finding (partial unblock recorded): the whole-mint half of only_minted_token is now expressible — count-mint-assets-under-policy(policy) = 1 ∧ count-mint-assets = 1 (CBL-42); the standing blockers are the constructed asset name (collection_name ++ decimal-ASCII serial — no byte concatenation of a parameter with a computed serial) and the oracle-input census + inline-datum legs. Unblocks at the bytestring-construction class.",
+    "provenance": "No artifact change — accepted row, byte-frozen (goal §0.7). Route re-run 2026-10-13: `dune exec cabol -- parse` exit 0. LIMITATIONS.md bullet sharpened; VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  },
+  {
+    "unit_id": "CU-108-opshin-example-nft-minting-policy",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.abas",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal, 2026-10-13): R4MV finding — the amount==1 equality leg is superseded as a gap (MINTS_ASSET_EXACTLY(Policy, TokenName, Quantity), ABA-37, states it and the exact -1 burn); the unit's standing residual is the sibling census leg (exactly one token-name entry under own_symbol), which needs an adabasic per-policy mint census form. Named residual for a future wave.",
+    "provenance": "No artifact change — accepted row, byte-frozen (goal §0.7). Route re-run 2026-10-13: `dune exec adabasic -- parse` exit 0. LIMITATIONS.md bullet sharpened; VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  },
+  {
+    "unit_id": "CU-108-opshin-example-nft-minting-policy",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.clog",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal, 2026-10-13): R4MV finding — at the checked level len==1 is now mint_policy_asset_count(P, 1) (CLG-29, the per-policy mint census; In-keyed like tx_mint_asset) and amount==1 is tx_mint_asset(P, T, Q), Q = 1; the family's accepted-pending-route (A6) status is unchanged (no public CLI lowering yet).",
+    "provenance": "No artifact change — accepted row, byte-frozen (goal §0.7). Route re-run 2026-10-13: `dune exec cardalog -- check` exit 0. LIMITATIONS.md bullet sharpened; VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  },
+  {
+    "unit_id": "CU-128-muesliswap-pool-contracts",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-128-muesliswap-pool-contracts/CU-128-muesliswap-pool-contracts.cabol",
+    "disposition": "accepted",
+    "note": "accepted (terminal, unchanged disposition; note refreshed 2026-10-13): the exact no-mint form is count-mint-assets = 0 (CBL-31/CBL-42); the accepted artifact keeps the per-asset restatement as history (byte-frozen, goal §0.7).",
+    "provenance": "No artifact change — accepted row, byte-frozen (goal §0.7). Route re-run 2026-10-13: `dune exec cabol -- parse` exit 0. LIMITATIONS.md bullet sharpened; VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  },
+  {
+    "unit_id": "CU-201-nft-mint",
+    "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.karda",
+    "disposition": "recorded-gap",
+    "note": "recorded-gap (terminal, 2026-10-13): the artifact stays refused (comment-only KRD-17 gap recording; karda vector empty at route selection — re-run exit 1, 2026-10-13). R4MV finding: the census half of NFT1 landed — tx[`mint;`count_at(`script)] = 1 with tx[`mint;`asset(`script;\"\")] = 1 states the whole-mint singleton exactly (KRD-30; the R3-MK-deferred 'nothing else minted under the policy' leg; purpose-uniform, serving the spending host). The standing refusal is the artifact's comment-only shape itself, plus the whole-Value equality corners (KRD-12/KRD-15) for the NFT2 legs.",
+    "provenance": "No artifact change — recorded-gap row (comment-only artifact; the refusal IS the recorded posture). Route re-run 2026-10-13: `dune exec karda -- check` exit 1 ('karda vector: empty'). LIMITATIONS.md bullet sharpened; VERIFICATION.md gained the '## R4 R4MV provenance' heading."
+  }
+]

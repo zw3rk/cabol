@@ -1,0 +1,25 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "Investigate actual legacy dynamic-if source compile stall",
+  "base": "9f92b53b97154e348a1a6a6f877d663a9d552211",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-dynamic-if-investigation-20261004",
+  "branch": "midnight/legacy-dynamic-if-investigation-20261004",
+  "provider": "gpt-6-astra",
+  "reasoning": "high",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-legacy-dynamic-if-stall-investigation.json"
+  ],
+  "evidence": [
+    "Current candidate approved21-source artifact gate started2026-10-04T01:24:10.858880+00:00 below40, overall900+30 bound, firstboardexit1 emittedfreshIR.",
+    "Second source examples/midnight/r7_dyn_if_defer.cabol actual source compiler pid81350 group81119 has used CPU for over4minutes. No source/rootcause/performance-fix conclusion yet."
+  ],
+  "rules": [
+    "Read applicable CONTEXT/CLAUDE and public source example/lowering only; do not run tests/builds/compiler/SDK/network/private wallet operations. Root owns activegate.",
+    "ONLY NEW public report may be written/committed. No existing tests or source edits authorized for this investigation.",
+    "No private profile/seed/capture/cache/native stderr reads, no broad dossier searches.",
+    "Investigate source call graph for likely unbounded calculation or violated termination precondition. Separate hypothesis from verified facts. Root will provide stack/output evidence if obtained.",
+    "No optimization from callcounts or intuition. If performance work needed, propose default-off per-phase instrumentation and exact paired tests, isolatedimplementation/freshreview before changes."
+  ]
+}

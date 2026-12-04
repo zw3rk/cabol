@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "test/golden/sourcemaps/tiny/tiny.pretty.uplc",
+  "sourceRoot": "",
+  "sources": ["test/golden/sourcemaps/tiny/tiny.cabol"],
+  "names": ["PROGRAM", "ctx"],
+  "mappings": "AAAOA,eAAA,KAAAC,K;EAAA,O,C"
+}

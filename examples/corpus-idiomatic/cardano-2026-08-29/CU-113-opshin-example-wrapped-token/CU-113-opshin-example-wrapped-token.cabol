@@ -1,0 +1,250 @@
+      * unit-id: CU-113-opshin-example-wrapped-token
+      * corpus-row: CC-0113
+      * source-repo: OpShin/opshin
+      * source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+      * source-path: examples/smart_contracts/wrapped_token.py
+      * source-sha256: e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268
+      * license: MIT
+      * purpose: minting/spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0113-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-113-WRAPPED-TOKEN.
+       AUTHOR. "W3-CU-0113-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+      *
+      * CABOL implementation of the OpShin wrapped-token example
+      * (examples/smart_contracts/wrapped_token.py): a two-sided
+      * wrapper around a base token. A transaction that net-locks
+      * base tokens at the script address must mint exactly
+      * wrapping_factor wrapped tokens per locked unit; a
+      * transaction that net-unlocks must burn proportionally:
+      * (all_locked - all_unlocked) * wrapping_factor ==
+      * all_minted (wrapped_token.py:96-98). Every output at the
+      * script address must carry the inline datum
+      * SomeOutputDatum(b"") (54-56).
+      *
+      * Source shape: one parameterized validator
+      * (token_policy_id, token_name, wrapping_factor, ctx;
+      * 67-72; compile-time parameters per the comment at
+      * 60-66) serving TWO purposes (73-84): under Minting the
+      * own policy id is purpose.policy_id and the own address
+      * is Address(ScriptCredential(own_pid),
+      * NoStakingCredential()) (74-77, 42-43); under Spending
+      * the own UTxO is the input at purpose.tx_out_ref and the
+      * own policy id is that UTxO address's script payment
+      * credential (78-82, 24-30, 33-39); any other purpose
+      * asserts False (83-84). Both branches converge on the
+      * same census and the same assert.
+      *
+      * Subject choice (CBL-29; the CU-020 idiom): one LINKAGE
+      * boundary declares exactly one ScriptInfo constructor
+      * (LD-C3: MINTING-INFO TAG 0 is the one purpose
+      * declaration; SCRIPT-PURPOSE cannot accompany the locked
+      * tagged LINKAGE, CBL-04), so the spending arm cannot
+      * share this entry and is the dropped alternative: a
+      * spending invocation rejects at the boundary decode
+      * (total on the spending subject). The minting side is
+      * the declared subject because its identity is exactly
+      * expressible — CURRENT-POLICY-ID is compiler-bound from
+      * the MintingScript payload — while the spending arm's
+      * own-policy-id derivation (credential extraction from
+      * the spent UTxO's address, 33-39) has no locked spelling
+      * (the CURRENT-SPENDING-UTXO binding belongs to the
+      * pre-lock SCRIPT-PURPOSE preamble, not the locked
+      * surface) and its census runs against the spent UTxO's
+      * full address. The spend-side legs are recorded here,
+      * not silenced.
+      *
+      * Parameters (CBL-30(3)): token_policy_id, token_name and
+      * wrapping_factor are compile-time parameters with no
+      * locked construct. Datum relocation would change the
+      * policy (the source forces the script outputs' inline
+      * datum to b"", 54-56, so the parameters cannot live
+      * there, and the minting arm has no datum at all), so
+      * they take the disclosed-placeholder spelling: VALUE
+      * SPACES defers initialization to deployment (the
+      * compiler rejects a VALUE literal narrower than the PIC
+      * width, CU-084 round-1 #151). Deployment must fill all
+      * three with the exact compiled-in bytes/integer; the
+      * unresolved-zero factor is guarded fail-closed (below).
+      *
+      * Expressibility basis: the shipped V3 ScriptContext
+      * probe CALL table (src/cps/transform.ml dispatch table
+      * at the base pin) carries sum-output-value-at-script,
+      * sum-input-value-at-script, value-of-mint-asset and
+      * cons-bytestring; every restated leg uses shipped
+      * spellings only (CBL-28(a)).
+      *
+      * Recorded gaps on the locked surface (CBL-26; unit
+      * limitations, never silenced):
+      *   - Spending subject (78-82, 24-30, 33-39): dropped per
+      *     the subject choice above; total (reject) on every
+      *     spending invocation via the boundary decode.
+      *   - Address matching: the probes census outputs/inputs
+      *     by script payment credential; the source matches
+      *     the FULL address Address(ScriptCredential(own_pid),
+      *     NoStakingCredential()) (42-43, 17, 51). An output
+      *     or input at the same script credential but
+      *     carrying a staking credential counts here where
+      *     the source excludes it (fail-open corner).
+      *   - Inline-datum enforcement (54-56): inexpressible,
+      *     fail-open — the datum is not enforced at all.
+      *     The source's expected datum SomeOutputDatum(b"")
+      *     carries the RAW empty bytestring as its payload
+      *     (api_v3.py: Datum = BuiltinData; SomeOutputDatum
+      *     CONSTR_ID 2 wraps it), not a Constr. Every
+      *     shipped datum probe (read-*-datum-field-*)
+      *     asserts the inline wrapper then unconstructs the
+      *     PAYLOAD to index a field, so on b"" it
+      *     evaluation-errors: probed here, every correct
+      *     wrap would be rejected (fail closed on the
+      *     source's main flow) while a wrong Constr payload
+      *     with an empty first field would pass. No shipped
+      *     spelling reads an inline datum's raw bytes
+      *     (CBL-25: Data introspection beyond the catalogue
+      *     is a gap), so the leg is removed (CBL-26/
+      *     CBL-28(a)); the source's every-output assertion
+      *     is simply absent here.
+      *   - Zero-factor guard: the artifact rejects whenever
+      *     the wrapping factor placeholder is unresolved
+      *     (zero); the source compiled with factor 0 would
+      *     instead accept any transaction with minted == 0
+      *     (96-98 degenerates). Fail-closed posture for the
+      *     unconfigured artifact (CBL-28(b)); exact for every
+      *     nonzero-factor deployment; a strengthening only in
+      *     that degenerate corner.
+      *   - Unresolved policy-id/name placeholders: unlike
+      *     the factor, they are not runtime-guarded. With
+      *     both unresolved the censuses read 0/0, so the
+      *     expected mint is 0 and any mint of a
+      *     differently-named asset passes the invariant
+      *     (fail-open until deployment fills all three
+      *     placeholders).
+      *   - Diagnostic prints (93-95) dropped: non-policy
+      *     logging.
+      *
+      * Net acceptance relation (CBL-28): on the minting
+      * subject the invariant arithmetic, the wrapped-name
+      * derivation and the identity binding are exact for
+      * same-credential, no-staking-credential censuses;
+      * weaker than the source on the staking-credential
+      * corner above and on the inline-datum enforcement,
+      * which is absent here (it accepts some transactions
+      * the source rejects); stronger in the
+      * unresolved-zero-factor corner. Total (reject-all)
+      * on the spending subject.
+      *
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    Compile-time parameters (60-66, 67-72): which base
+      *    token is wrapped and how many decimal places to add.
+      *    Disclosed placeholders (CBL-30(3)); see banner.
+       01 WS-WRAP-PARAMS.
+          05 WS-TOKEN-POLICY-ID PIC X(28) VALUE SPACES.
+          05 WS-TOKEN-NAME      PIC X(32) VALUE SPACES.
+          05 WS-WRAPPING-FACTOR PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Wrapped asset name: b"w" + token_name (92), built as
+      *    a single-byte prepend (cons-bytestring; 119 is the
+      *    ASCII code of "w").
+       01 WS-WRAPPED.
+          05 WS-WRAPPED-NAME    PIC X(33).
+      *    Census and invariant terms (86-98).
+       01 WS-CENSUS.
+          05 WS-LOCKED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-UNLOCKED        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINTED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NET-LOCKED      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-MINT   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census via probes)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (probe census)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (value-of-mint-asset)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 FILLER         USAGE DATA. *> validity range; unused
+             03 FILLER         USAGE DATA. *> signatories; unused
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *    The redeemer is unconstrained: the source validator
+      *    never inspects it.
+          02 REDEEMER          USAGE DATA.
+      * MintingScript = Constr 0 [CurrencySymbol]; the tag on
+      * this group is the one purpose declaration (LD-C3) and
+      * binds the policy's own currency symbol as
+      * CURRENT-POLICY-ID.
+          02 MINTING-INFO      USAGE DATA TAG MINTING.
+             03 POLICY-SYMBOL  USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-WRAPPED-MINT.
+      *
+      *    0. Deployment guard: the wrapping factor placeholder
+      *       must be configured (nonzero) or the artifact
+      *       fails closed (banner; CBL-28(b)).
+      *
+           IF WS-WRAPPING-FACTOR IS EQUAL TO ZERO
+               REJECT BECAUSE "WRAPPING FACTOR NOT CONFIGURED"
+           END-IF
+      *
+      *    1. The wrapped asset name is b"w" + token_name (92).
+      *
+           CALL "cons-bytestring"
+              USING 119 WS-TOKEN-NAME RETURNING WS-WRAPPED-NAME
+      *
+      *    2. Census of the base token at the script address:
+      *       all_locked (86-88, 46-57) and all_unlocked
+      *       (89-91, 11-21). The probes key on the script
+      *       payment credential == CURRENT-POLICY-ID (banner
+      *       address-matching gap).
+      *
+           CALL "sum-output-value-at-script"
+              USING CURRENT-POLICY-ID WS-TOKEN-POLICY-ID
+                 WS-TOKEN-NAME RETURNING WS-LOCKED
+           CALL "sum-input-value-at-script"
+              USING CURRENT-POLICY-ID WS-TOKEN-POLICY-ID
+                 WS-TOKEN-NAME RETURNING WS-UNLOCKED
+      *
+      *    3. Minted wrapped quantity, negative on burn (92).
+      *
+           CALL "value-of-mint-asset"
+              USING CURRENT-POLICY-ID WS-WRAPPED-NAME
+                 RETURNING WS-MINTED
+      *
+      *    4. The invariant:
+      *       (all_locked - all_unlocked) * wrapping_factor
+      *       == all_minted (96-98).
+      *
+           COMPUTE WS-NET-LOCKED = WS-LOCKED - WS-UNLOCKED
+           COMPUTE WS-EXPECTED-MINT =
+               WS-NET-LOCKED * WS-WRAPPING-FACTOR
+           IF WS-EXPECTED-MINT IS NOT EQUAL TO WS-MINTED
+               REJECT BECAUSE "WRAPPED MINT DOES NOT MATCH NET LOCK"
+           END-IF
+      *
+      *    5. Inline-datum enforcement (54-56): inexpressible
+      *       on this surface — the leg is not evaluated; see
+      *       the banner gap bullet.
+      *
+           ACCEPT.
+      *
+       END CONTRACT CU-113-WRAPPED-TOKEN.

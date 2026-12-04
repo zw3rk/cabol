@@ -1,0 +1,22 @@
+{
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-021-cardano-foundation-template-htlc-aiken/CU-021-cardano-foundation-template-htlc-aiken.karda",
+ "claim": "FAITHFUL",
+ "corpus_row": "CC-0021",
+ "expect_compiles": true,
+ "oracle": {
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "note": "spend WITHDRAW (strict post-expiry fence + owner sig, htlc.ak:30-32); GUESS preimage leg (:26-29) inexpressible, fails closed",
+  "path": "htlc/onchain/aiken/validators/htlc.ak",
+  "repo": "cardano-foundation/cardano-templates"
+ },
+ "reason": "r31 independent spot probe: one new source-rejecting row derived from the original source (htlc.ak:30-32 valid_after STRICT post-expiry + owner key_signed; header :19-33 (KRD-16 >)), byte-distinct from every child battery row",
+ "rows": [
+  {
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 10))]))]), (Constr 0 []), (Constr 1 [])])])]), (List []), (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)]), (Constr 1 [])]), (Map [((B #), (Map [((B #), (I 5))]))]), (Constr 0 []), (Constr 1 [])])]), (I 0), (Map []), (List []), (Map []), (Constr 0 [(Constr 0 [(Constr 1 [(I 500)]), (Constr 1 [])]), (Constr 0 [(Constr 2 []), (Constr 1 [])])]), (List [(B #11111111111111111111111111111111111111111111111111111111)]), (Map []), (Map []), (B #65702d6b617264612d6d61747269782d7478), (Map []), (List []), (Constr 1 []), (Constr 1 [])]), (I 0), (Constr 1 [(Constr 0 [(B #696e5f7478), (I 0)]), (Constr 0 [(Constr 0 [(I 500), (B #11111111111111111111111111111111111111111111111111111111)])])])]))",
+   "expect": "reject",
+   "name": "spot-reject-withdraw-at-expiry-boundary",
+   "why": "source WITHDRAW rejects: valid_after pins tx strictly after expiration, lower bound 500 == exp 500 is not strictly after (htlc.ak:30-32; unit header :34-37 STRICT, KRD-16 >); not among child rows (child tested pre-expiry 100, unsigned, guess-claim-unsigned)"
+  }
+ ],
+ "unit": "CU-021-cardano-foundation-template-htlc-aiken"
+}

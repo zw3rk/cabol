@@ -1,0 +1,134 @@
+{
+  "fc01_boundary": {
+    "argument": "one raw Plutus Data value",
+    "failure": "terminal validator rejection unless the native frontend explicitly models logical failure or optional branching",
+    "purpose_evidence": "the checked ScriptInfo constructor tag; no second purpose value",
+    "redeemer": "opaque Data",
+    "script_context": "Constr 0 [TxInfo, Redeemer, ScriptInfo]",
+    "signatories": "Plutus list; validate every element as a 28-byte PaymentKeyHash before membership",
+    "spending_datum": {
+      "just": "Constr 0 [Datum]",
+      "meaning": "actual datum of the consumed output, whether inline or hash-resolved; never a datum hash",
+      "nothing": "Constr 1 []",
+      "shape": "Maybe Datum"
+    },
+    "spending_script_info": "Constr 1 [TxOutRef, Maybe Datum]",
+    "success": "actual UPLC Unit constant",
+    "tx_info": {
+      "shape": "Constr 0 with exactly 16 fields",
+      "signatories_field": 8,
+      "unused_fields": "opaque Data; position and outer presence still checked",
+      "validity_field": 7
+    },
+    "tx_out_ref": {
+      "index": "arbitrary-precision integer; the locked boundary declares no added host range",
+      "shape": "Constr 0 [TxId, Integer]",
+      "tx_id": "direct byte string of exactly 32 bytes"
+    },
+    "validity": {
+      "closure": {
+        "closed": "True = Constr 1 []",
+        "open": "False = Constr 0 []"
+      },
+      "exact_arities": {
+        "Interval": 2,
+        "LowerBound": 2,
+        "UpperBound": 2
+      },
+      "extended": {
+        "finite": "Constr 1 [Integer]",
+        "negative_infinity": "Constr 0 []",
+        "positive_infinity": "Constr 2 []"
+      },
+      "finite_closed_lower": "t",
+      "finite_open_lower": "t + 1 millisecond using arbitrary-precision arithmetic",
+      "infinite_or_malformed_lower": "reject when the effective lower bound is required",
+      "shape": "Interval = Constr 0 [LowerBound, UpperBound]; Bound = Constr 0 [Extended, Bool]",
+      "validation": "validate both bounds, every constructor tag and exact arity, and both Closure values before projection"
+    },
+    "vesting_datum": "Constr 0 [28-byte PaymentKeyHash, arbitrary-precision Integer deadline]"
+  },
+  "known_stage1_mismatches": [
+    "src/kernel/spending.ml and .mli name the Spending datum maybe_datum_hash",
+    "src/common/ledger_v3.ml models TxOut with two fields although V3 TxOut has four",
+    "host paths that narrow Plutus integers to OCaml int cannot implement this boundary",
+    "current signer membership can return before it validates elements after a match",
+    "current validity projection does not validate both complete interval bounds"
+  ],
+  "layout_constants": {
+    "Interval.Bound.closure_idx": 1,
+    "Interval.Bound.constr_tag": 0,
+    "Interval.Bound.extended_idx": 0,
+    "Interval.Extended.finite_tag": 1,
+    "Interval.Extended.finite_value_idx": 0,
+    "Interval.Extended.neg_inf_tag": 0,
+    "Interval.Extended.pos_inf_tag": 2,
+    "Interval.constr_tag": 0,
+    "Interval.lower_bound_idx": 0,
+    "Interval.upper_bound_idx": 1,
+    "Maybe.just_tag": 0,
+    "Maybe.just_value_idx": 0,
+    "Maybe.nothing_tag": 1,
+    "ScriptContext.constr_tag": 0,
+    "ScriptContext.redeemer_idx": 1,
+    "ScriptContext.script_info_idx": 2,
+    "ScriptContext.txinfo_idx": 0,
+    "ScriptInfo.Certifying.certificate_idx": 1,
+    "ScriptInfo.Certifying.index_idx": 0,
+    "ScriptInfo.Minting.currency_symbol_idx": 0,
+    "ScriptInfo.Proposing.index_idx": 0,
+    "ScriptInfo.Proposing.procedure_idx": 1,
+    "ScriptInfo.Rewarding.credential_idx": 0,
+    "ScriptInfo.Spending.maybe_datum_idx": 1,
+    "ScriptInfo.Spending.tx_out_ref_idx": 0,
+    "ScriptInfo.Voting.voter_idx": 0,
+    "ScriptInfo.certifying_tag": 3,
+    "ScriptInfo.minting_tag": 0,
+    "ScriptInfo.proposing_tag": 5,
+    "ScriptInfo.rewarding_tag": 2,
+    "ScriptInfo.spending_tag": 1,
+    "ScriptInfo.voting_tag": 4,
+    "TxInfo.constr_tag": 0,
+    "TxInfo.current_treasury_amount": 14,
+    "TxInfo.datums": 10,
+    "TxInfo.fee": 3,
+    "TxInfo.inputs": 0,
+    "TxInfo.mint": 4,
+    "TxInfo.outputs": 2,
+    "TxInfo.proposal_procedures": 13,
+    "TxInfo.redeemers": 9,
+    "TxInfo.reference_inputs": 1,
+    "TxInfo.signatories": 8,
+    "TxInfo.treasury_donation": 15,
+    "TxInfo.tx_certs": 5,
+    "TxInfo.tx_id": 11,
+    "TxInfo.valid_range": 7,
+    "TxInfo.votes": 12,
+    "TxInfo.wdrl": 6
+  },
+  "local_authority": {
+    "layout": "src/common/plutus_v3.ml",
+    "layout_sha256": "46229a237fbc78a2d37a8678e145338511e302670e35101258e4d8a8d3566bf8",
+    "official_derivation_evidence": "lode/critical-review/ox-d04-live-chain-conformance-2026-09-02/README.md",
+    "official_derivation_evidence_sha256": "b897632dd21e830196a7b77de0e7ee5c54f0e261383921a1d5a3e12b082d82f6"
+  },
+  "revisions": {
+    "data_representation": {
+      "commit": "e5bec6ae0caa8de4c2d33d518ce2cfd4bdc34cbf",
+      "plutus_ledger_api_version": "1.69.0.0",
+      "source": "IntersectMBO/plutus",
+      "source_files": {
+        "plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs": "9e3da7bcb27794ea9ae0da12b3922b0ef0c31b3614298f4c812a20b4aab69b35",
+        "plutus-ledger-api/src/PlutusLedgerApi/V3/Contexts.hs": "206fe185a66c79df8f095b350b4d23796220001a254ab687a9893ce21b301af4",
+        "plutus-ledger-api/src/PlutusLedgerApi/V3/Tx.hs": "e312e1cb5ab8e2b4bd48402235f2daf6e999d6c205a9a5c823f65fe954239313",
+        "plutus-tx/src/PlutusTx/IsData/Instances.hs": "e29532877143a547b9614fc72ba18824f8abd1869cde22bfd4de250426c9e254"
+      }
+    },
+    "ledger_to_context_derivation": {
+      "commit": "6176e413b2be9880c23cedbdaa899f9752693b22",
+      "entry": "Conway toPlutusV3Args",
+      "source": "IntersectMBO/cardano-ledger"
+    }
+  },
+  "schema": "cabol.plutus-v3-abi-pin.v1"
+}

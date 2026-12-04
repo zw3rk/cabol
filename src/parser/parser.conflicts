@@ -1,0 +1,674 @@
+
+** Conflict (shift/reduce) in state 1192.
+** Token involved: NOT
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) option(verification_division) PROCEDURE DIVISION DOT IDENTIFIER DOT COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression ON SIZE ERROR ADD operand TO operand rounded_opt disclosure_suffix
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                                                 PROCEDURE DIVISION DOT list(procedure_item) 
+                                                                                                                        procedure_item list(procedure_item) 
+                                                                                                                        paragraph 
+                                                                                                                        IDENTIFIER DOT list(sentence) 
+                                                                                                                                       sentence list(sentence) 
+                                                                                                                                       nonempty_list(statement) DOT 
+                                                                                                                                       statement 
+                                                                                                                                       compute_statement 
+                                                                                                                                       COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression size_error_handlers END_COMPUTE 
+                                                                                                                                                                                                          (?)
+
+** In state 1192, looking ahead at NOT, reducing production
+** add_statement -> ADD operand TO operand rounded_opt disclosure_suffix
+** is permitted because of the following sub-derivation:
+
+on_size_error_clause option(not_on_size_error_clause) // lookahead token appears because option(not_on_size_error_clause) can begin with NOT
+ON SIZE ERROR nonempty_list(statement) // lookahead token is inherited
+              statement // lookahead token is inherited
+              add_statement // lookahead token is inherited
+              ADD operand TO operand rounded_opt disclosure_suffix . 
+
+** In state 1192, looking ahead at NOT, shifting is permitted
+** because of the following sub-derivation:
+
+on_size_error_clause option(not_on_size_error_clause) 
+ON SIZE ERROR nonempty_list(statement) 
+              statement 
+              add_statement 
+              ADD operand TO operand rounded_opt disclosure_suffix size_error_handlers END_ADD 
+                                                                   not_on_size_error_clause 
+                                                                   . NOT ON SIZE ERROR nonempty_list(statement) 
+
+** Conflict (shift/reduce) in state 1124.
+** Token involved: NOT
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) option(verification_division) PROCEDURE DIVISION DOT IDENTIFIER DOT COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression ON SIZE ERROR COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                                                 PROCEDURE DIVISION DOT list(procedure_item) 
+                                                                                                                        procedure_item list(procedure_item) 
+                                                                                                                        paragraph 
+                                                                                                                        IDENTIFIER DOT list(sentence) 
+                                                                                                                                       sentence list(sentence) 
+                                                                                                                                       nonempty_list(statement) DOT 
+                                                                                                                                       statement 
+                                                                                                                                       compute_statement 
+                                                                                                                                       COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression size_error_handlers END_COMPUTE 
+                                                                                                                                                                                                          (?)
+
+** In state 1124, looking ahead at NOT, reducing production
+** compute_statement -> COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression
+** is permitted because of the following sub-derivation:
+
+on_size_error_clause option(not_on_size_error_clause) // lookahead token appears because option(not_on_size_error_clause) can begin with NOT
+ON SIZE ERROR nonempty_list(statement) // lookahead token is inherited
+              statement // lookahead token is inherited
+              compute_statement // lookahead token is inherited
+              COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression . 
+
+** In state 1124, looking ahead at NOT, shifting is permitted
+** because of the following sub-derivation:
+
+on_size_error_clause option(not_on_size_error_clause) 
+ON SIZE ERROR nonempty_list(statement) 
+              statement 
+              compute_statement 
+              COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression size_error_handlers END_COMPUTE 
+                                                                                 not_on_size_error_clause 
+                                                                                 . NOT ON SIZE ERROR nonempty_list(statement) 
+
+** Conflict (reduce/reduce) in state 992.
+** Tokens involved: VALIDATE UNSTRING SUBTRACT STRING SET SEARCH RPAREN REJECT_TRANSACTION REJECT PERFORM MOVE INSPECT IF GOBACK FOR EXIT_CIRCUIT EXIT EVALUATE DISPLAY DISCLOSE CONTINUE COMPUTE CALL ASSERT ADD ACCEPT
+** The following explanations concentrate on token RPAREN.
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) option(verification_division) PROCEDURE DIVISION DOT IDENTIFIER DOT IF LPAREN FALSE
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                                                 PROCEDURE DIVISION DOT list(procedure_item) 
+                                                                                                                        procedure_item list(procedure_item) 
+                                                                                                                        paragraph 
+                                                                                                                        IDENTIFIER DOT list(sentence) 
+                                                                                                                                       sentence list(sentence) 
+                                                                                                                                       nonempty_list(statement) DOT 
+                                                                                                                                       statement 
+                                                                                                                                       if_statement 
+                                                                                                                                       IF condition nonempty_list(statement) option(else_clause) END_IF 
+                                                                                                                                          condition_term 
+                                                                                                                                          (?)
+
+** In state 992, looking ahead at RPAREN, reducing production
+** condition_term -> FALSE
+** is permitted because of the following sub-derivation:
+
+LPAREN condition RPAREN // lookahead token appears
+       condition_term // lookahead token is inherited
+       FALSE . 
+
+** In state 992, looking ahead at RPAREN, reducing production
+** operand -> FALSE
+** is permitted because of the following sub-derivation:
+
+arithmetic_expression comparison_op arithmetic_expression 
+LPAREN arithmetic_expression RPAREN // lookahead token appears
+       operand // lookahead token is inherited
+       FALSE . 
+
+** Conflict (reduce/reduce) in state 991.
+** Tokens involved: VALIDATE UNSTRING SUBTRACT STRING SET SEARCH RPAREN REJECT_TRANSACTION REJECT PERFORM MOVE INSPECT IF GOBACK FOR EXIT_CIRCUIT EXIT EVALUATE DISPLAY DISCLOSE CONTINUE COMPUTE CALL ASSERT ADD ACCEPT
+** The following explanations concentrate on token RPAREN.
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) option(verification_division) PROCEDURE DIVISION DOT IDENTIFIER DOT IF LPAREN FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                                                 PROCEDURE DIVISION DOT list(procedure_item) 
+                                                                                                                        procedure_item list(procedure_item) 
+                                                                                                                        paragraph 
+                                                                                                                        IDENTIFIER DOT list(sentence) 
+                                                                                                                                       sentence list(sentence) 
+                                                                                                                                       nonempty_list(statement) DOT 
+                                                                                                                                       statement 
+                                                                                                                                       if_statement 
+                                                                                                                                       IF condition nonempty_list(statement) option(else_clause) END_IF 
+                                                                                                                                          condition_term 
+                                                                                                                                          (?)
+
+** In state 991, looking ahead at RPAREN, reducing production
+** condition_term -> FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN
+** is permitted because of the following sub-derivation:
+
+LPAREN condition RPAREN // lookahead token appears
+       condition_term // lookahead token is inherited
+       FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN . 
+
+** In state 991, looking ahead at RPAREN, reducing production
+** operand -> FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN
+** is permitted because of the following sub-derivation:
+
+arithmetic_expression comparison_op arithmetic_expression 
+LPAREN arithmetic_expression RPAREN // lookahead token appears
+       operand // lookahead token is inherited
+       FUNCTION IDENTIFIER LPAREN loption(separated_nonempty_list(COMMA_DELIM,operand)) RPAREN . 
+
+** Conflict (reduce/reduce) in state 984.
+** Tokens involved: VALIDATE UNSTRING SUBTRACT STRING SET SEARCH RPAREN REJECT_TRANSACTION REJECT PERFORM MOVE INSPECT IF GOBACK FOR EXIT_CIRCUIT EXIT EVALUATE DISPLAY DISCLOSE CONTINUE COMPUTE CALL ASSERT ADD ACCEPT
+** The following explanations concentrate on token RPAREN.
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) option(verification_division) PROCEDURE DIVISION DOT IDENTIFIER DOT IF LPAREN IDENTIFIER
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                                                 PROCEDURE DIVISION DOT list(procedure_item) 
+                                                                                                                        procedure_item list(procedure_item) 
+                                                                                                                        paragraph 
+                                                                                                                        IDENTIFIER DOT list(sentence) 
+                                                                                                                                       sentence list(sentence) 
+                                                                                                                                       nonempty_list(statement) DOT 
+                                                                                                                                       statement 
+                                                                                                                                       if_statement 
+                                                                                                                                       IF condition nonempty_list(statement) option(else_clause) END_IF 
+                                                                                                                                          condition_term 
+                                                                                                                                          (?)
+
+** In state 984, looking ahead at RPAREN, reducing production
+** condition_term -> IDENTIFIER
+** is permitted because of the following sub-derivation:
+
+LPAREN condition RPAREN // lookahead token appears
+       condition_term // lookahead token is inherited
+       IDENTIFIER . 
+
+** In state 984, looking ahead at RPAREN, reducing production
+** operand -> IDENTIFIER
+** is permitted because of the following sub-derivation:
+
+arithmetic_expression comparison_op arithmetic_expression 
+LPAREN arithmetic_expression RPAREN // lookahead token appears
+       operand // lookahead token is inherited
+       IDENTIFIER . 
+
+** Conflict (reduce/reduce) in state 976.
+** Tokens involved: VALIDATE UNSTRING SUBTRACT STRING SET SEARCH RPAREN REJECT_TRANSACTION REJECT PERFORM MOVE INSPECT IF GOBACK FOR EXIT_CIRCUIT EXIT EVALUATE DISPLAY DISCLOSE CONTINUE COMPUTE CALL ASSERT ADD ACCEPT
+** The following explanations concentrate on token RPAREN.
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) option(verification_division) PROCEDURE DIVISION DOT IDENTIFIER DOT IF LPAREN TRUE
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                                                 PROCEDURE DIVISION DOT list(procedure_item) 
+                                                                                                                        procedure_item list(procedure_item) 
+                                                                                                                        paragraph 
+                                                                                                                        IDENTIFIER DOT list(sentence) 
+                                                                                                                                       sentence list(sentence) 
+                                                                                                                                       nonempty_list(statement) DOT 
+                                                                                                                                       statement 
+                                                                                                                                       if_statement 
+                                                                                                                                       IF condition nonempty_list(statement) option(else_clause) END_IF 
+                                                                                                                                          condition_term 
+                                                                                                                                          (?)
+
+** In state 976, looking ahead at RPAREN, reducing production
+** condition_term -> TRUE
+** is permitted because of the following sub-derivation:
+
+LPAREN condition RPAREN // lookahead token appears
+       condition_term // lookahead token is inherited
+       TRUE . 
+
+** In state 976, looking ahead at RPAREN, reducing production
+** operand -> TRUE
+** is permitted because of the following sub-derivation:
+
+arithmetic_expression comparison_op arithmetic_expression 
+LPAREN arithmetic_expression RPAREN // lookahead token appears
+       operand // lookahead token is inherited
+       TRUE . 
+
+** Conflict (reduce/reduce) in state 935.
+** Tokens involved: WHEN VALIDATE UNSTRING SUBTRACT STRING SET SEARCH REJECT_TRANSACTION REJECT PERFORM NOT MOVE INSPECT IF GOBACK FOR EXIT_CIRCUIT EXIT EVALUATE END_SUBTRACT END_SEARCH END_PERFORM END_IF END_FOR END_EVALUATE END_COMPUTE END_ADD ELSIF ELSE DOT DISPLAY DISCLOSE CONTINUE COMPUTE CALL ASSERT ADD ACCEPT
+** The following explanations concentrate on token VALIDATE.
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) option(verification_division) PROCEDURE DIVISION DOT IDENTIFIER DOT SET IDENTIFIER TO FALSE
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                                                 PROCEDURE DIVISION DOT list(procedure_item) 
+                                                                                                                        procedure_item list(procedure_item) 
+                                                                                                                        paragraph 
+                                                                                                                        IDENTIFIER DOT list(sentence) 
+                                                                                                                                       sentence list(sentence) 
+                                                                                                                                       nonempty_list(statement) DOT 
+                                                                                                                                       statement nonempty_list(statement) // lookahead token appears because nonempty_list(statement) can begin with VALIDATE
+                                                                                                                                       set_statement // lookahead token is inherited
+                                                                                                                                       (?)
+
+** In state 935, looking ahead at VALIDATE, reducing production
+** operand -> FALSE
+** is permitted because of the following sub-derivation:
+
+SET IDENTIFIER TO operand // lookahead token is inherited
+                  FALSE . 
+
+** In state 935, looking ahead at VALIDATE, reducing production
+** set_statement -> SET IDENTIFIER TO FALSE
+** is permitted because of the following sub-derivation:
+
+SET IDENTIFIER TO FALSE . 
+
+** Conflict (reduce/reduce) in state 934.
+** Tokens involved: WHEN VALIDATE UNSTRING SUBTRACT STRING SET SEARCH REJECT_TRANSACTION REJECT PERFORM NOT MOVE INSPECT IF GOBACK FOR EXIT_CIRCUIT EXIT EVALUATE END_SUBTRACT END_SEARCH END_PERFORM END_IF END_FOR END_EVALUATE END_COMPUTE END_ADD ELSIF ELSE DOT DISPLAY DISCLOSE CONTINUE COMPUTE CALL ASSERT ADD ACCEPT
+** The following explanations concentrate on token VALIDATE.
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) option(verification_division) PROCEDURE DIVISION DOT IDENTIFIER DOT SET IDENTIFIER TO TRUE
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                                                 PROCEDURE DIVISION DOT list(procedure_item) 
+                                                                                                                        procedure_item list(procedure_item) 
+                                                                                                                        paragraph 
+                                                                                                                        IDENTIFIER DOT list(sentence) 
+                                                                                                                                       sentence list(sentence) 
+                                                                                                                                       nonempty_list(statement) DOT 
+                                                                                                                                       statement nonempty_list(statement) // lookahead token appears because nonempty_list(statement) can begin with VALIDATE
+                                                                                                                                       set_statement // lookahead token is inherited
+                                                                                                                                       (?)
+
+** In state 934, looking ahead at VALIDATE, reducing production
+** operand -> TRUE
+** is permitted because of the following sub-derivation:
+
+SET IDENTIFIER TO operand // lookahead token is inherited
+                  TRUE . 
+
+** In state 934, looking ahead at VALIDATE, reducing production
+** set_statement -> SET IDENTIFIER TO TRUE
+** is permitted because of the following sub-derivation:
+
+SET IDENTIFIER TO TRUE . 
+
+** Conflict (shift/reduce) in state 913.
+** Token involved: NOT
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) option(verification_division) PROCEDURE DIVISION DOT IDENTIFIER DOT COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression ON SIZE ERROR SUBTRACT operand FROM operand rounded_opt disclosure_suffix
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                                                 PROCEDURE DIVISION DOT list(procedure_item) 
+                                                                                                                        procedure_item list(procedure_item) 
+                                                                                                                        paragraph 
+                                                                                                                        IDENTIFIER DOT list(sentence) 
+                                                                                                                                       sentence list(sentence) 
+                                                                                                                                       nonempty_list(statement) DOT 
+                                                                                                                                       statement 
+                                                                                                                                       compute_statement 
+                                                                                                                                       COMPUTE IDENTIFIER compute_extra_dests EQUAL arithmetic_expression size_error_handlers END_COMPUTE 
+                                                                                                                                                                                                          (?)
+
+** In state 913, looking ahead at NOT, shifting is permitted
+** because of the following sub-derivation:
+
+on_size_error_clause option(not_on_size_error_clause) 
+ON SIZE ERROR nonempty_list(statement) 
+              statement 
+              subtract_statement 
+              SUBTRACT operand FROM operand rounded_opt disclosure_suffix size_error_handlers END_SUBTRACT 
+                                                                          not_on_size_error_clause 
+                                                                          . NOT ON SIZE ERROR nonempty_list(statement) 
+
+** In state 913, looking ahead at NOT, reducing production
+** subtract_statement -> SUBTRACT operand FROM operand rounded_opt disclosure_suffix
+** is permitted because of the following sub-derivation:
+
+on_size_error_clause option(not_on_size_error_clause) // lookahead token appears because option(not_on_size_error_clause) can begin with NOT
+ON SIZE ERROR nonempty_list(statement) // lookahead token is inherited
+              statement // lookahead token is inherited
+              subtract_statement // lookahead token is inherited
+              SUBTRACT operand FROM operand rounded_opt disclosure_suffix . 
+
+** Conflict (shift/reduce) in state 466.
+** Token involved: INTEGER_LITERAL
+** This state is reached from program after reading:
+
+identification_division environment_division DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) LINKAGE SECTION DOT INTEGER_LITERAL record_name option(record_tag_clause) DOT
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                             data_division 
+                                             DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) option(linkage_section) 
+                                                                                                                                                                                                linkage_section 
+                                                                                                                                                                                                LINKAGE SECTION DOT list(linkage_record) 
+                                                                                                                                                                                                                    (?)
+
+** In state 466, looking ahead at INTEGER_LITERAL, shifting is permitted
+** because of the following sub-derivation:
+
+linkage_record list(linkage_record) 
+INTEGER_LITERAL record_name option(record_tag_clause) DOT list(data_entry_non_01) 
+                                                          data_entry_non_01 list(data_entry_non_01) 
+                                                          data_description_entry_non_01 
+                                                          level_number_non_01 data_entry_name zk_storage_clause option(occurs_clause) option(value_clause) DOT 
+                                                          . INTEGER_LITERAL 
+
+** In state 466, looking ahead at INTEGER_LITERAL, reducing production
+** list(data_entry_non_01) ->
+** is permitted because of the following sub-derivation:
+
+linkage_record list(linkage_record) // lookahead token appears because list(linkage_record) can begin with INTEGER_LITERAL
+INTEGER_LITERAL record_name option(record_tag_clause) DOT list(data_entry_non_01) // lookahead token is inherited
+                                                          . 
+
+** Conflict (shift/reduce) in state 461.
+** Token involved: INTEGER_LITERAL
+** This state is reached from program after reading:
+
+identification_division environment_division DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) LINKAGE SECTION DOT LEVEL01 record_name option(record_tag_clause) DOT data_entry_non_01
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                             data_division 
+                                             DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) option(linkage_section) 
+                                                                                                                                                                                                linkage_section 
+                                                                                                                                                                                                LINKAGE SECTION DOT list(linkage_record) 
+                                                                                                                                                                                                                    (?)
+
+** In state 461, looking ahead at INTEGER_LITERAL, shifting is permitted
+** because of the following sub-derivation:
+
+linkage_record list(linkage_record) 
+LEVEL01 record_name option(record_tag_clause) DOT list(data_entry_non_01) 
+                                                  data_entry_non_01 list(data_entry_non_01) 
+                                                                    data_entry_non_01 list(data_entry_non_01) 
+                                                                    data_description_entry_non_01 
+                                                                    level_number_non_01 data_entry_name zk_storage_clause option(occurs_clause) option(value_clause) DOT 
+                                                                    . INTEGER_LITERAL 
+
+** In state 461, looking ahead at INTEGER_LITERAL, reducing production
+** list(data_entry_non_01) ->
+** is permitted because of the following sub-derivation:
+
+linkage_record list(linkage_record) // lookahead token appears because list(linkage_record) can begin with INTEGER_LITERAL
+LEVEL01 record_name option(record_tag_clause) DOT list(data_entry_non_01) // lookahead token is inherited
+                                                  data_entry_non_01 list(data_entry_non_01) // lookahead token is inherited
+                                                                    . 
+
+** Conflict (shift/reduce) in state 459.
+** Token involved: INTEGER_LITERAL
+** This state is reached from program after reading:
+
+identification_division environment_division DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) LINKAGE SECTION DOT LEVEL01 record_name option(record_tag_clause) DOT
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                             data_division 
+                                             DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) option(linkage_section) 
+                                                                                                                                                                                                linkage_section 
+                                                                                                                                                                                                LINKAGE SECTION DOT list(linkage_record) 
+                                                                                                                                                                                                                    (?)
+
+** In state 459, looking ahead at INTEGER_LITERAL, shifting is permitted
+** because of the following sub-derivation:
+
+linkage_record list(linkage_record) 
+LEVEL01 record_name option(record_tag_clause) DOT list(data_entry_non_01) 
+                                                  data_entry_non_01 list(data_entry_non_01) 
+                                                  data_description_entry_non_01 
+                                                  level_number_non_01 data_entry_name zk_storage_clause option(occurs_clause) option(value_clause) DOT 
+                                                  . INTEGER_LITERAL 
+
+** In state 459, looking ahead at INTEGER_LITERAL, reducing production
+** list(data_entry_non_01) ->
+** is permitted because of the following sub-derivation:
+
+linkage_record list(linkage_record) // lookahead token appears because list(linkage_record) can begin with INTEGER_LITERAL
+LEVEL01 record_name option(record_tag_clause) DOT list(data_entry_non_01) // lookahead token is inherited
+                                                  . 
+
+** Conflict (shift/reduce) in state 423.
+** Token involved: IDENTIFIER
+** This state is reached from program after reading:
+
+identification_division environment_division DATA DIVISION DOT option(script_parameters_section) WORKING_STORAGE SECTION DOT level_number data_entry_name option(redefines_clause) option(field_index_clause) option(pic_clause)
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                             data_division 
+                                             DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) option(linkage_section) 
+                                                                                                 working_storage_section 
+                                                                                                 WORKING_STORAGE SECTION DOT list(data_entry) 
+                                                                                                                             data_entry list(data_entry) 
+                                                                                                                             data_description_entry 
+                                                                                                                             (?)
+
+** In state 423, looking ahead at IDENTIFIER, reducing production
+** option(usage_clause) ->
+** is permitted because of the following sub-derivation:
+
+level_number data_entry_name option(redefines_clause) option(field_index_clause) option(pic_clause) option(usage_clause) option(tag_and_optional_clause) option(occurs_clause) option(map_of_clause) option(value_clause) DOT // lookahead token appears because option(tag_and_optional_clause) can begin with IDENTIFIER
+                                                                                                    . 
+
+** In state 423, looking ahead at IDENTIFIER, shifting is permitted
+** because of the following sub-derivation:
+
+level_number data_entry_name option(redefines_clause) option(field_index_clause) option(pic_clause) option(usage_clause) option(tag_and_optional_clause) option(occurs_clause) option(map_of_clause) option(value_clause) DOT 
+                                                                                                    usage_clause 
+                                                                                                    usage_type 
+                                                                                                    . IDENTIFIER 
+
+** Conflict (shift/reduce) in state 416.
+** Tokens involved: ZK_FIELD_ELEMENT OCTET_VECTOR
+** The following explanations concentrate on token ZK_FIELD_ELEMENT.
+** This state is reached from program after reading:
+
+identification_division environment_division DATA DIVISION DOT option(script_parameters_section) WORKING_STORAGE SECTION DOT level_number data_entry_name
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                             data_division 
+                                             DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) option(linkage_section) 
+                                                                                                 working_storage_section 
+                                                                                                 WORKING_STORAGE SECTION DOT list(data_entry) 
+                                                                                                                             data_entry list(data_entry) 
+                                                                                                                             data_description_entry 
+                                                                                                                             (?)
+
+** In state 416, looking ahead at ZK_FIELD_ELEMENT, reducing production
+** option(redefines_clause) ->
+** is permitted because of the following sub-derivation:
+
+level_number data_entry_name option(redefines_clause) option(field_index_clause) option(pic_clause) option(usage_clause) option(tag_and_optional_clause) option(occurs_clause) option(map_of_clause) option(value_clause) DOT // lookahead token appears because option(field_index_clause) option(pic_clause) can vanish and option(usage_clause) can begin with ZK_FIELD_ELEMENT
+                             . 
+
+** In state 416, looking ahead at ZK_FIELD_ELEMENT, shifting is permitted
+** because of the following sub-derivation:
+
+level_number data_entry_name zk_storage_clause option(occurs_clause) option(value_clause) DOT 
+                             . ZK_FIELD_ELEMENT option(zk_storage_usage_clause) 
+
+** Conflict (shift/reduce) in state 351.
+** Token involved: IDENTIFIER
+** This state is reached from program after reading:
+
+identification_division environment_division DATA DIVISION DOT IDENTIFIER SECTION DOT level_number_non_01 data_entry_name option(redefines_clause) option(field_index_clause) option(pic_clause)
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                             data_division 
+                                             DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) option(linkage_section) 
+                                                               script_parameters_section 
+                                                               IDENTIFIER SECTION DOT nonempty_list(data_entry_non_01) 
+                                                                                      data_entry_non_01 
+                                                                                      data_description_entry_non_01 
+                                                                                      (?)
+
+** In state 351, looking ahead at IDENTIFIER, reducing production
+** option(usage_clause) ->
+** is permitted because of the following sub-derivation:
+
+level_number_non_01 data_entry_name option(redefines_clause) option(field_index_clause) option(pic_clause) option(usage_clause) option(tag_and_optional_clause) option(occurs_clause) option(map_of_clause) option(value_clause) DOT // lookahead token appears because option(tag_and_optional_clause) can begin with IDENTIFIER
+                                                                                                           . 
+
+** In state 351, looking ahead at IDENTIFIER, shifting is permitted
+** because of the following sub-derivation:
+
+level_number_non_01 data_entry_name option(redefines_clause) option(field_index_clause) option(pic_clause) option(usage_clause) option(tag_and_optional_clause) option(occurs_clause) option(map_of_clause) option(value_clause) DOT 
+                                                                                                           usage_clause 
+                                                                                                           usage_type 
+                                                                                                           . IDENTIFIER 
+
+** Conflict (shift/reduce) in state 273.
+** Tokens involved: ZK_FIELD_ELEMENT OCTET_VECTOR
+** The following explanations concentrate on token ZK_FIELD_ELEMENT.
+** This state is reached from program after reading:
+
+identification_division environment_division DATA DIVISION DOT IDENTIFIER SECTION DOT level_number_non_01 data_entry_name
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                             data_division 
+                                             DATA DIVISION DOT option(script_parameters_section) option(working_storage_section) option(ledger_storage_section) option(witness_storage_section) option(linkage_section) 
+                                                               script_parameters_section 
+                                                               IDENTIFIER SECTION DOT nonempty_list(data_entry_non_01) 
+                                                                                      data_entry_non_01 
+                                                                                      data_description_entry_non_01 
+                                                                                      (?)
+
+** In state 273, looking ahead at ZK_FIELD_ELEMENT, reducing production
+** option(redefines_clause) ->
+** is permitted because of the following sub-derivation:
+
+level_number_non_01 data_entry_name option(redefines_clause) option(field_index_clause) option(pic_clause) option(usage_clause) option(tag_and_optional_clause) option(occurs_clause) option(map_of_clause) option(value_clause) DOT // lookahead token appears because option(field_index_clause) option(pic_clause) can vanish and option(usage_clause) can begin with ZK_FIELD_ELEMENT
+                                    . 
+
+** In state 273, looking ahead at ZK_FIELD_ELEMENT, shifting is permitted
+** because of the following sub-derivation:
+
+level_number_non_01 data_entry_name zk_storage_clause option(occurs_clause) option(value_clause) DOT 
+                                    . ZK_FIELD_ELEMENT option(zk_storage_usage_clause) 
+
+** Conflict (reduce/reduce) in state 154.
+** Tokens involved: ZEROS ZEROES ZERO TRUE STRING_LITERAL SPACES MINUS LPAREN LOW_VALUES LEVEL88 LEVEL77 LEVEL25 LEVEL20 LEVEL15 LEVEL10 LEVEL05 LEVEL01 INTEGER_LITERAL IDENTIFIER FUNCTION FALSE DECIMAL_LITERAL
+** The following explanations concentrate on token ZEROS.
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) VERIFICATION DIVISION DOT BLASTER SECTION DOT THEOREM IDENTIFIER DOT option(blaster_for_clause) option(blaster_assume_clause) list(blaster_parameter_clause) IF IDENTIFIER IS GREATER_THAN
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                   verification_division 
+                                                                   VERIFICATION DIVISION DOT option(blaster_section) 
+                                                                                             blaster_section 
+                                                                                             BLASTER SECTION DOT list(blaster_theorem) 
+                                                                                                                 blaster_theorem list(blaster_theorem) 
+                                                                                                                 THEOREM IDENTIFIER DOT option(blaster_for_clause) option(blaster_assume_clause) list(blaster_parameter_clause) blaster_conclusion END_THEOREM DOT 
+                                                                                                                                                                                                                                IF separated_nonempty_list(AND,blaster_predicate) then_kw script_kw accepts_kw DOT 
+                                                                                                                                                                                                                                   blaster_predicate 
+                                                                                                                                                                                                                                   IDENTIFIER blaster_integer_comparison blaster_int_expr // lookahead token appears because blaster_int_expr can begin with ZEROS
+                                                                                                                                                                                                                                              (?)
+
+** In state 154, looking ahead at ZEROS, reducing production
+** blaster_integer_comparison -> IS GREATER_THAN
+** is permitted because of the following sub-derivation:
+
+IS GREATER_THAN . 
+
+** In state 154, looking ahead at ZEROS, reducing production
+** blaster_integer_comparison -> IS GREATER_THAN
+** is permitted because of the following sub-derivation:
+
+IS GREATER_THAN . 
+
+** Conflict (reduce/reduce) in state 151.
+** Tokens involved: ZEROS ZEROES ZERO TRUE STRING_LITERAL SPACES MINUS LPAREN LOW_VALUES LEVEL88 LEVEL77 LEVEL25 LEVEL20 LEVEL15 LEVEL10 LEVEL05 LEVEL01 INTEGER_LITERAL IDENTIFIER FUNCTION FALSE DECIMAL_LITERAL
+** The following explanations concentrate on token ZEROS.
+** This state is reached from program after reading:
+
+identification_division environment_division option(data_division) VERIFICATION DIVISION DOT BLASTER SECTION DOT THEOREM IDENTIFIER DOT option(blaster_for_clause) option(blaster_assume_clause) list(blaster_parameter_clause) IF IDENTIFIER IS LESS_THAN
+
+** The derivations that appear below have the following common factor:
+** (The question mark symbol (?) represents the spot where the derivations begin to differ.)
+
+program 
+identification_division environment_division option(data_division) option(verification_division) procedure_division option(verification_division) END CONTRACT IDENTIFIER DOT EOF 
+                                                                   verification_division 
+                                                                   VERIFICATION DIVISION DOT option(blaster_section) 
+                                                                                             blaster_section 
+                                                                                             BLASTER SECTION DOT list(blaster_theorem) 
+                                                                                                                 blaster_theorem list(blaster_theorem) 
+                                                                                                                 THEOREM IDENTIFIER DOT option(blaster_for_clause) option(blaster_assume_clause) list(blaster_parameter_clause) blaster_conclusion END_THEOREM DOT 
+                                                                                                                                                                                                                                IF separated_nonempty_list(AND,blaster_predicate) then_kw script_kw accepts_kw DOT 
+                                                                                                                                                                                                                                   blaster_predicate 
+                                                                                                                                                                                                                                   IDENTIFIER blaster_integer_comparison blaster_int_expr // lookahead token appears because blaster_int_expr can begin with ZEROS
+                                                                                                                                                                                                                                              (?)
+
+** In state 151, looking ahead at ZEROS, reducing production
+** blaster_integer_comparison -> IS LESS_THAN
+** is permitted because of the following sub-derivation:
+
+IS LESS_THAN . 
+
+** In state 151, looking ahead at ZEROS, reducing production
+** blaster_integer_comparison -> IS LESS_THAN
+** is permitted because of the following sub-derivation:
+
+IS LESS_THAN . 

@@ -1,0 +1,15 @@
+{
+  "command": [
+    "",
+    "CabolBlaster/Wave10/Stage1A/NamedResidualCore.lean",
+    "-o",
+    ".lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/NamedResidualCore.olean"
+  ],
+  "command_text": "\"\" CabolBlaster/Wave10/Stage1A/NamedResidualCore.lean -o .lake/build/lib/lean/CabolBlaster/Wave10/Stage1A/NamedResidualCore.olean",
+  "elapsed_seconds": 0.0019071251153945923,
+  "error": "[Errno 13] Permission denied: ''",
+  "outcome": "wrapper_internal_failure",
+  "rss_bytes": 1073741824,
+  "status": 126,
+  "wall_seconds": 180.0
+}

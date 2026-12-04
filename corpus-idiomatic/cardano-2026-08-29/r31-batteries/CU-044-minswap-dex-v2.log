@@ -1,0 +1,10 @@
+battery: conv-00/CU-044-minswap-dex-v2.json
+unit: CU-044-minswap-dex-v2  corpus-row: CC-0044
+oracle: {"repo": "https://github.com/minswap/minswap-dex-v2", "commit": "c3293ad435792ba502f5a2b1691c6736e5f167e6", "path": "validators/pool_validator.ak", "note": "spending validate_pool over Batching/UpdatePoolParameters/WithdrawFeeSharing (pool_validator.ak:22-138) + withdrawing validate_pool_batching (no locked combinator, no entry); every leg needs withdrawals/mint/input/output traversal, unsanctioned; PARTIAL subset: rejection only (fail-closed 0b, strictly stronger, liveness loss); converted form refuses instead of shipping the reject-all policy"}
+claim: RECORDED-GAP
+compile exit=1
+  diag: KARD-E2905 line 240, column 5-line 240, column 40: unknown function `BatchingWithdrawalAndValuePreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

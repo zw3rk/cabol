@@ -1,0 +1,162 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. AUCTION-DUTCH.
+       AUTHOR. "Moritz Angermann <moritz@zw3rk.com>".
+       DATE-WRITTEN. "2026-05-30".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Production-grade Dutch (descending-price) auction.
+      *
+      * Price decays linearly from START-PRICE at START-TIME to
+      * END-PRICE at END-TIME. The first buyer to accept the
+      * current price wins.
+      *
+      *   current_price(now) =
+      *     (START-PRICE * (END-TIME - now) +
+      *      END-PRICE   * (now - START-TIME))
+      *     / (END-TIME - START-TIME)
+      *
+      * Integer arithmetic; truncation favours the buyer (validator
+      * computes ≤ the true rational price, requires the bid to
+      * meet that truncated floor).
+      *
+      * Two actions:
+      *
+      *   BUY (0): any buyer during the [START-TIME, END-TIME]
+      *            window pays at least current_price(tx-valid-from)
+      *            and receives the asset. No continuing output —
+      *            auction settles.
+      *
+      *   CANCEL (1): after END-TIME, the seller may reclaim the
+      *               asset (no buyer materialised).
+      *
+      * Note on tx-valid-from semantics: the validator uses the
+      * lower bound of the tx validity range as "now". This is the
+      * conservative direction for a descending-price auction —
+      * buyer is held to the price as of the earliest moment the
+      * tx could be valid, never higher.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT DUTCH-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "abababababababababababababababababababababababababcdef01".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL       PIC X(1) VALUE x"".
+          05 WS-ADA-NAME      PIC X(1) VALUE x"".
+       01 WS-CALC.
+          05 WS-NOW           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-DURATION      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-ELAPSED       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REMAINING     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CURRENT-PRICE PIC S9(36) USAGE COMP-5 VALUE 0.
+          05 WS-NUM           PIC S9(36) USAGE COMP-5 VALUE 0.
+       01 WS-CHECK.
+          05 WS-BUYER-ASSET   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-LOV    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SELLER-ASSET  PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+      *
+       01 DUTCH-DATUM.
+          05 SELLER-PKH       PIC X(28).
+          05 ASSET-POLICY     PIC X(28).
+          05 ASSET-NAME       PIC X(2).
+          05 ASSET-QTY        PIC S9(18) USAGE COMP-5.
+          05 START-TIME       PIC S9(18) USAGE COMP-5.
+          05 END-TIME         PIC S9(18) USAGE COMP-5.
+          05 START-PRICE      PIC S9(18) USAGE COMP-5.
+          05 END-PRICE        PIC S9(18) USAGE COMP-5.
+      *
+       01 DUTCH-REDEEMER.
+          05 ACTION             PIC 9(1).
+             88 ACT-BUY         VALUE 0.
+             88 ACT-CANCEL      VALUE 1.
+          05 BUYER-PKH        PIC X(28).
+          05 BID-AMOUNT       PIC S9(18) USAGE COMP-5.
+      *
+       01 DUTCH-CONTEXT.
+          05 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-DUTCH.
+           EVALUATE TRUE
+              WHEN ACT-BUY
+                 PERFORM HANDLE-BUY
+              WHEN ACT-CANCEL
+                 PERFORM HANDLE-CANCEL
+              WHEN OTHER
+                 REJECT BECAUSE "unknown action"
+           END-EVALUATE.
+           ACCEPT.
+      *
+      *    ====================== BUY =====================
+       HANDLE-BUY.
+      *    1. Read tx-valid-from as NOW.
+           CALL "tx-valid-from" RETURNING WS-NOW.
+      *
+      *    2. NOW must be within [START-TIME, END-TIME].
+           IF WS-NOW < START-TIME
+              REJECT BECAUSE "auction not started"
+           END-IF.
+           IF WS-NOW > END-TIME
+              REJECT BECAUSE "auction expired; use CANCEL"
+           END-IF.
+      *
+      *    3. Linear interpolation of price.
+      *       current_price =
+      *         (START * (END_TIME - NOW) + END * (NOW - START_TIME))
+      *         / (END_TIME - START_TIME)
+           COMPUTE WS-DURATION = END-TIME - START-TIME.
+           COMPUTE WS-REMAINING = END-TIME - WS-NOW.
+           COMPUTE WS-ELAPSED = WS-NOW - START-TIME.
+           COMPUTE WS-NUM =
+              START-PRICE * WS-REMAINING + END-PRICE * WS-ELAPSED.
+           COMPUTE WS-CURRENT-PRICE = WS-NUM / WS-DURATION.
+      *
+      *    4. Bid meets the current price.
+           IF BID-AMOUNT < WS-CURRENT-PRICE
+              REJECT BECAUSE
+                 "bid below current decayed price"
+           END-IF.
+      *
+      *    5. Buyer receives the asset.
+           CALL "value-paid-to-pubkey"
+              USING BUYER-PKH ASSET-POLICY ASSET-NAME
+              RETURNING WS-BUYER-ASSET.
+           IF WS-BUYER-ASSET < ASSET-QTY
+              REJECT BECAUSE "buyer not paid the asset"
+           END-IF.
+      *
+      *    6. Seller receives BID-AMOUNT lovelace (the bid the
+      *       buyer claims to pay; never less than the current
+      *       price by the check above).
+           CALL "value-paid-to-pubkey"
+              USING SELLER-PKH WS-ADA-POL WS-ADA-NAME
+              RETURNING WS-SELLER-LOV.
+           IF WS-SELLER-LOV < BID-AMOUNT
+              REJECT BECAUSE "seller not paid the bid amount"
+           END-IF.
+      *
+      *    ===================== CANCEL ===================
+       HANDLE-CANCEL.
+      *    1. Auction window has expired.
+           VALIDATE TIME-RANGE IS AFTER END-TIME.
+      *
+      *    2. Seller signs.
+           VALIDATE SIGNATURE OF SELLER-PKH.
+      *
+      *    3. Seller receives the asset back.
+           CALL "value-paid-to-pubkey"
+              USING SELLER-PKH ASSET-POLICY ASSET-NAME
+              RETURNING WS-SELLER-ASSET.
+           IF WS-SELLER-ASSET < ASSET-QTY
+              REJECT BECAUSE "seller not returned the asset"
+           END-IF.
+      *
+       END CONTRACT AUCTION-DUTCH.

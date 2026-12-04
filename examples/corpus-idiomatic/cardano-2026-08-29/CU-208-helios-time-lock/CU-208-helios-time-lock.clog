@@ -1,0 +1,140 @@
+% unit-id: CU-208-helios-time-lock
+% corpus-row: CC-0208
+% source-repo: wowica/helios-time-lock
+% source-commit: 877a24b54b6dc087bcc8487e592090e59d8f8973
+% source-path: validator.hl
+% source-sha256: 6c60442980c5836c11c6a4befaa95ea3d910bed908099e2b7f28beaf51c9b893
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-22
+% lane: w1-cu-208-cardalog
+% reviewer: queued
+%
+% Time lock (source validator.hl): a spent output carries the three-field
+% Datum (lockUntil: Time POSIX ms, owner: PubKeyHash, beneficiary:
+% PubKeyHash; source lines 3-7). Before the time lock has passed the
+% owner's signature spends the output; once the transaction's time range
+% is after lockUntil only the beneficiary's signature does (source lines
+% 18-28). The validator is declared `spending` (source line 1); any other
+% script purpose is the ordinary clause failure of the spending_script
+% head (CLG-03). Entry time_lock/1 keeps the source validator's name
+% (validator.hl:1); module name is the unit's snake identifier.
+%
+% Boundary semantics: tx.time_range.is_after(datum.lockUntil) (source
+% line 20) is strict on the interval's effective lower bound. The repo
+% pins @hyperionbt/helios 0.10.6 (package-lock.json:23), whose
+% __helios__timerange__is_after lowers to t < bound on a closed lower
+% bound and t <= bound on an open one (HeliosLang/compiler v0.10.6,
+% src/ir-defs.js:3103-3129; NegInf -> false, PosInf -> true).
+% tx_validity_start/2 yields the closed lower bound t and maps an open
+% bound L to L+1 (LD-D1), so From > LockUntil is exact for both bound
+% kinds — the strict CLG-16/CU-041 spelling, not the fixture's inclusive
+% >=. The source else arm is that predicate's complement, LockUntil >=
+% From, exact as well (finite bounds). Infinite bounds have no endpoint
+% row (lower_endpoint/upper_endpoint fail closed): the -inf lower arm is
+% the lower_is_neginf clause below; a +inf lower bound would take the
+% source's beneficiary leg but no reachable transaction carries one (a
+% +inf lower bound is never satisfiable), so it stays unrendered.
+%
+% Branch mapping: the source if/else (source lines 22-28) becomes two
+% alternative clauses of the entry predicate, the locked-surface branch
+% form (CLG-08). Each arm carries its own time guard — hasTimeLockPassed
+% for the beneficiary clause, its complement for the owner clause — so
+% neither signature alone succeeds in the other arm's range, matching the
+% source's exclusive branches. The redeemer is not read by the source
+% (main takes datum and ctx only); _Redeemer and _TxOutRef are named
+% ignores checked completely by their enclosing schemas (CLG-04, CLG-05).
+%
+% Datum and signer (r32 reclassification, review r31 B1): the original
+% Datum is a Helios 0.10.6 multi-field struct, which the pinned compiler
+% (@hyperionbt/helios 0.10.6, package-lock.json:23) lowers to a plain Data
+% LIST List [I lockUntil, B owner, B beneficiary] (validator.hl:3-7; Helios
+% changelog 2022/11/25: "use []Data instead of ConstrData for structs with
+% more than one field"), NOT Constr 0 [...] as the r31 schema declared.
+% The locked surface has no positional list-datum destructure (no list
+% index/head/tail builtins; list_member/2 is membership-only and
+% datum_as_bytes/2 unwraps B only), so the three fields are unreadable.
+% The decoder is therefore the unwritten list-datum schema module
+% time_lock_list_datum_v1 (CLOG-E3102, route compile): `check` accepts the
+% import by inference and `compile` refuses at both levels. The sibling
+% constructor module time_lock_datum_v1 is retired from the import list
+% (the retired sibling file is deleted; nothing references it) - the
+% r31 Constr-0 schema was the wrong wire shape. No artifact ships;
+% nothing here accepts what the original rejects. A Nothing datum fails
+% the head match (CLG-03, CLG-04). tx.is_signed_by (source lines 24, 27)
+% is the imported tx_signer/2 relation (CLG-06, fixture traversal bound).
+%
+% Elisions with no on-chain policy: traceIfFalse (source lines 9-16)
+% prints a message and returns its test unchanged — instrumentation the
+% locked surface has no construct for; the failing check rejects as
+% ordinary clause failure (LD-D1), the same acceptance as the source. The
+% trailing TIME_LOCK/OWNER/BENEFICIARY/DATUM consts (source lines 31-41)
+% are deployment template placeholders substituted off-chain by
+% validator.js changeParam (validator.js:29-32); they are not validator
+% policy, and no hex literals are fabricated for them (CLG-10, CLG-19) —
+% the schedule rides on the spent output's datum at spend time.
+
+:- module(cu208_helios_time_lock, [time_lock/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(time_lock_list_datum_v1).
+
+:- plutus(v3).
+:- export_validator(time_lock/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% After the time lock: the transaction's time range starts strictly after
+% lockUntil and the beneficiary signs (source lines 22-24). The head
+% exposes the complete outer V3 path used by this validator (locked
+% fixture:10-17).
+time_lock(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(time_lock_datum(LockUntil, _Owner, Beneficiary))))
+) :-
+    tx_validity_start(TxInfo, From),
+    From > LockUntil,
+    tx_signer(TxInfo, Beneficiary).
+
+% Before the time lock: the time range does not start after lockUntil —
+% the exact complement of the strict guard above — and the owner signs
+% (source lines 25-28). Infinite lower bounds have no endpoint row, so
+% the -inf case rides a second clause matching the bound head
+% (lower_endpoint/upper_endpoint fail closed on infinite bounds).
+time_lock(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(time_lock_datum(LockUntil, Owner, _Beneficiary))))
+) :-
+    tx_validity_start(TxInfo, From),
+    LockUntil >= From,
+    tx_signer(TxInfo, Owner).
+
+% Before the time lock with no finite lower bound (source lines 25-28,
+% NegInf -> false arm): the range starts at -inf and the owner signs.
+:- predicate(lower_is_neginf/1).
+:- argument(lower_is_neginf/1, 1, validity_range, in).
+:- determinism(lower_is_neginf/1, semidet).
+lower_is_neginf(interval(bound(neg_inf, _), _)).
+
+% List-datum schema import (CLOG-E3102, route compile): time_lock_list_datum_v1
+% is the unwritten schema module for the Helios 0.10.6 List wire shape
+% List [I lockUntil, B owner, B beneficiary] (validator.hl:3-7) - no file
+% and no embedded copy exist, so `check` accepts it by inference and
+% `compile` refuses at both levels. The constructor heads below keep the
+% intended field binding (source field order) for a future surface with a
+% positional list-datum destructure; they never compile today.
+time_lock(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(time_lock_datum(_LockUntil, Owner, _Beneficiary))))
+) :-
+    tx_info_range(TxInfo, Range),
+    lower_is_neginf(Range),
+    tx_signer(TxInfo, Owner).

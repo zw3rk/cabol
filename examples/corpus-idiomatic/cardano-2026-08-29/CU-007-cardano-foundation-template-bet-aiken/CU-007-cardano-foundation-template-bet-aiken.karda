@@ -1,0 +1,81 @@
+/ unit-id: CU-007-cardano-foundation-template-bet-aiken
+/ corpus-row: CC-0007
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: bet/onchain/aiken/validators/bet.ak
+/ source-sha256: fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998
+/ license: MIT
+/ purpose: spending/minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-24
+/ lane: w2-cu-007-karda
+/ reviewer: queued
+
+/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the settlement path below is
+/ guard-free on the source's payout/output checks (single NoDatum payout
+/ output to the winner's key address, winner in {player1,player2}, joined
+/ bet, bet.ak ANNOUNCE_WINNER; the locked surface has no redeemer, output
+/ or value traversal), so the pre-gap form ACCEPTED source-shaped
+/ settlements the source REJECTS (value-proven: r34 battery CU-007.prefail,
+/ CLAIM-NOT-VERIFIED, default and -O1). The guard cannot be restored on the
+/ locked surface, so the unit refuses instead of shipping: the honest guard
+/ below spells the source check, but the operand is inexpressible, so
+/ `karda check` and `karda compile` (default and -O1) refuse with the
+/ located KARD-E2905 unknown-function diagnostic and no artifact is
+/ written. Battery refs: r34 battery CU-007.prefail (gap proof vs the
+/ pre-gap form) and CU-007-cardano-foundation-template-bet-aiken.json (refusal, CLAIM-VERIFIED).
+
+/ Two-player oracle-resolved bet (Cardano Foundation Aiken template,
+/ validator bet, carrying mint and spend handlers), translated onto
+/ the locked Karda surface. Lifecycle: mint = CREATE (player1 stakes),
+/ JOIN (player2 matches the stake exactly), then ANNOUNCE_WINNER (the
+/ oracle picks a side strictly after expiration). The minted token is
+/ the bet's identity and must travel with the UTxO until settlement;
+/ the datum carries player1, player2 (an empty sentinel until an
+/ opponent joins), oracle, and expiration.
+
+/ Mapping: the combinator owns the required spending datum (every
+/ source spend path opens with expect Some(input_datum)), passes no
+/ redeemer (the JOIN / ANNOUNCE_WINNER dispatch is not expressible),
+/ and checks the spent output reference; the spending purpose is
+/ stated by the spendingValidator call site. This artifact states the
+/ expressible guard set of the ANNOUNCE_WINNER settlement path, whose
+/ checks the source states against the spent input's datum: the
+/ oracle signature is checked by membership over the complete
+/ signatory list, and the time leg reads expiration from the datum
+/ (never written into the source), requiring the effective validity
+/ start strictly after expiration in POSIX milliseconds (pinned
+/ sidan-lab/vodka 0.1.23 valid_after: the effective lower bound is
+/ strictly greater than the required timestamp). The mint purpose has no
+/ locked-surface form (no minting combinator is sanctioned; the
+/ CREATE invariants die with it), and the ledger-traversal guards
+/ have no locked form either: the single-script-output and inline-
+/ datum checks, the bet-token policy identity of the held UTxO,
+/ JOIN's exact-double stake, its new-vs-current datum invariances
+/ (oracle, player1, expiration), its joining-player signature and
+/ conflict checks (all stated on the output datum), the winner-in-
+/ {player1,player2} test and the no-datum payout to the winner's key
+/ address, and the empty-sentinel comparisons whose byte-literal
+/ spelling is an open decision outside the locked fixtures. They are
+/ recorded as campaign limitations, not dropped silently.
+
+imports:`PlutusV3`BetDatumV1;
+
+/ Pure business logic receives checked TxInfo and BetDatum values.
+betSettleLogic:{[tx;datum]
+  require["settlement requires the oracle";(datum`oracle) in tx`signatories];
+  require["too early";tx[`validity;`from]>datum`expiration];
+  require["announce-winner pays the winner (recorded gap: no output traversal)";
+    AnnounceWinnerPaysWinnerNoDatum[tx;datum]];
+  1b
+ };
+
+/ The combinator fixes purpose (spending), raw ABI, datum presence,
+/ and datum type.
+compiledValidator:PlutusV3.spendingValidator[
+  BetDatumV1.BetDatum;
+  betSettleLogic
+ ];
+
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

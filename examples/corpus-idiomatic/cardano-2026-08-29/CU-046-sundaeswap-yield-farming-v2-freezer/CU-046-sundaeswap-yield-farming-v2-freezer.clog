@@ -1,0 +1,124 @@
+% unit-id: CU-046-sundaeswap-yield-farming-v2-freezer
+% corpus-row: CC-0046
+% source-repo: https://github.com/SundaeSwap-finance/sundae-yield-v2
+% source-commit: 2c17e3005eab4a81a70cc91946f0339e38959eb4
+% source-path: contracts/freezer/validators/freezer.ak
+% source-sha256: 572b7c3745ec6985740aca9e10334f2c9a033a2fb9f2f55806737a2d955be56d
+% license: unknown
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0046-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% SundaeSwap Yield Farming v2 freezer (source freezer.ak; (:N) below is
+% that pinned file): the freezer holds frozen yield-farming staking
+% positions, and the file carries exactly one validator,
+% can_unlock(datum: StakeDatum, _r: Void, ctx) (:21-33), whose whole
+% policy is one call - multisig.satisfied(datum.owner,
+% ctx.transaction.extra_signatories, ctx.transaction.validity_range)
+% (:27-31): the owner script carried in the datum, evaluated against the
+% transaction's extra signatories and its validity range. purpose:
+% spending - pinned in-file by the row's own test scaffold,
+% ScriptContext(tx, transaction.Spend(out_ref)) (:66); the purpose is
+% preserved, never swapped, and any other script purpose fails the
+% spending_script head as ordinary clause failure (LD-D1, CLG-03).
+%
+% Datum ABI: StakeDatum {owner: MultisigScript, data: Data} (:9-12). The
+% owner's sundae/multisig module is a dependency, not part of the pinned
+% file (aiken.lock pins SundaeSwap-finance/aicone at "main", no commit
+% hash); the pinned repo's own off-chain mirror types/multisig.go:12-19
+% lists the variant set the freezer walks - Signature/AllOf/AnyOf/
+% AtLeast/Before/After, no withdrawal leg, consistent with the 3-argument
+% satisfied call (:27-31) - and the corpus's same-library SundaeSwap copy
+% grounds the leaf semantics: Signature(kh) is satisfied iff
+% list.has(signatories, key_hash), the validity range unused
+% (extracted-contracts/GH-0147/lib/sundae/multisig.ak:27-28; off the
+% pinned path and hash, cited for ABI facts only - the pascard CU-046
+% sibling cites the same copy). The library pin's unversioned "main" is
+% recorded provenance uncertainty; the composite arms' exact semantics do
+% not affect this artifact, which drops the whole composite class (below).
+%
+% Expressibility ruling (CLG-17). The composite tree legs - AllOf/AnyOf/
+% AtLeast over sub-scripts, Before/After over the validity range - are
+% data-driven script evaluation: no locked construct walks a carried
+% script tree (no recursion, no disjunction, no threshold aggregate over
+% a datum-carried structure; CLG-15; the CU-061 datum-carried-multisig
+% record; the Before arm would also need the range's upper bound,
+% unattested on this surface - the CU-138/CU-135/CU-123 record). The
+% Signature leaf IS the expressible subset: key-hash membership in the
+% transaction's signatories is exactly the imported tx_signer/2 relation
+% (CLG-06; Aiken extra_signatories is the ledger signatories field, the
+% txSignedBy class). So the datum module stake_datum_v1 types owner as a
+% payment key hash - the CU-017/CU-157 datum-coarsening convention - and
+% the single clause below is that membership. A composite-owner datum is
+% never a 28-byte key hash, so it fails the typed datum binding and
+% rejects: fail-closed for that class, a disclosed liveness loss, never a
+% silence; nothing is fabricated to carry the tree (CLG-15, A7).
+%
+% The data field is never read on-chain ("NOTE: Unused", :14) and stays
+% an opaque schema-checked position bound as the named ignore _Data
+% (CLG-05; the CU-143/CU-149 opaque-position convention); nothing is
+% fabricated for it. The Delegation record (program: String, pool_ident:
+% ByteArray, weight: Int, :15-19) is declared-but-unused intended payload
+% for that field - no leg reads it in this file, it is not on-chain
+% policy, and it is not translated. The redeemer is Void and never read
+% (:24): _Redeemer is a named ignore, no tag facts and no dispatch (the
+% CU-144 unused-redeemer precedent). The validator proper states no
+% validity fence of its own - the range is handed to the tree evaluation,
+% and the Signature leaf ignores it - so no validity relation is spelled
+% and none is invented (CLG-07; CLG-16 pins nothing here: the source
+% calls no time-fence helper in the validator body). The commented-out
+% test scaffold and its compiler-bug TODO (:35-69) are not on-chain
+% policy and are not translated. The source pins no key hash, deadline,
+% or amount literal - none is added (CLG-10).
+%
+% Net acceptance relation against the source (CLG-17): on the
+% Signature-leaf datum class the relation is equal - the datum-supplied
+% key must sign the transaction, the same field and membership the source
+% demands, and the leaf consults neither the range nor the redeemer here
+% or there; on every configuration the coarsened datum binding cannot
+% carry (AllOf/AnyOf/AtLeast composites, Before/After-fenced owners) the
+% artifact is strictly stronger - those datums reject at the typed datum
+% binding while the source conditionally accepts them. No transaction is
+% accepted that the source would reject: the artifact is never weaker.
+%
+% License disclosure: the corpus record for this row is empty; the work
+% order pins the value above as "unknown" and it is recorded exactly as
+% given (W7 user-ruling promotion, disclosed in the lane record).
+%
+% Skeleton notes (CLG-02): the datum module stake_datum_v1 mirrors the
+% source record in source field order (owner, data) as the lane-declared
+% stand-in pending resolvable schema products (A6, CLG-15); its name is
+% deliberately distinct from sibling datum modules (CU-145's
+% multisig_state_v1, CU-157's yield_farming_datum_v1 - different
+% datums). traversal_bound/2 is declared because the clause enumerates
+% signatories (CLG-13); the bound is the fixture's structural
+% signatories_of(1), no numeric cap (LD-D1). Locked-form artifact:
+% accepted-pending-route per A6 - today's check route still rejects the
+% locked fixture surface (style guide read-first item 1, HARNESS.md
+% baseline 2026-09-22); per the work order this lane ran no builds,
+% parsers, or compilers - the controller verifies.
+
+:- module(cu046_sundaeswap_yield_farming_v2_freezer, [can_unlock/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(stake_datum_v1).
+
+:- plutus(v3).
+:- export_validator(can_unlock/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% The head exposes the complete outer V3 path used by this validator: the
+% spending purpose, the present datum (a Nothing datum fails the just(...)
+% head match - ordinary clause failure is the rejection path, CLG-03),
+% and the StakeDatum shape with the owner field bound for the signer
+% relation. The output reference, redeemer and data positions are named
+% ignores, checked completely by their enclosing schemas (LD-D1, CLG-05).
+can_unlock(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(stake_datum(Owner, _Data))))
+) :-
+    tx_signer(TxInfo, Owner).

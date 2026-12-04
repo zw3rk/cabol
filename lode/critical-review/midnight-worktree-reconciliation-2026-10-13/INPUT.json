@@ -1,0 +1,1301 @@
+{
+  "schema": "cabol-midnight-cleanup-input-v1",
+  "reviewed_base": "dfd0cb9421368a7e4007d1a9a1ed53c6fcc67767",
+  "repo": "/Users/angerman/Projects/zw3rk/cabol",
+  "branches": [
+    {
+      "name": "midnight/product-controller-20261003",
+      "sha": "9e842b12c55c5f1bcad5380a87d10681f068738c",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-final-composition-20261004",
+      "sha": "66c64844c844226289fc7c84ecda3d477c659a52",
+      "group": "october"
+    },
+    {
+      "name": "midnight/backend-sha256-library-20261004",
+      "sha": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-qualified-integration-20261003",
+      "sha": "66fdb775def74bce79610316ca3c4f20b3287e95",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-allocation-runtime-capability-20261004",
+      "sha": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71",
+      "group": "october"
+    },
+    {
+      "name": "midnight/legacy-summary-digest-final-review-20261004",
+      "sha": "d66baaf1694f9e8c738a84ff804eb27135be7b91",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-allocation-mock-rereview-20261004",
+      "sha": "5cfc423e8ea19b3553fb4b79b44964342d121657",
+      "group": "october"
+    },
+    {
+      "name": "midnight/legacy-summary-digest-timers-20261004",
+      "sha": "fb14e86a0f87a29034f584caa3a26c9785d353f3",
+      "group": "october"
+    },
+    {
+      "name": "midnight/legacy-summary-digest-review-20261004",
+      "sha": "39127c080a223f6254fe2768023ea52dd6350bc7",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-allocation-mock-20261004",
+      "sha": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-allocation-mock-review-20261004",
+      "sha": "116afa3cfa3a2762f0f91c0c0e675477850b7d71",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-allocation-design-review-20261004",
+      "sha": "d985b2822b06f788be6b282e0dd112934ed90e10",
+      "group": "october"
+    },
+    {
+      "name": "midnight/legacy-phase-measurement-review-20261004",
+      "sha": "0e51dd86f600e67cd8600d8850e6690f6c5724fb",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-allocation-design-20261004",
+      "sha": "a7a79cb3767f86d20b267e5aa681e6bd6c36ebcd",
+      "group": "october"
+    },
+    {
+      "name": "midnight/reviewed-source-merge-review-20261004",
+      "sha": "e3c3841a9be3f49f720fe00d39f1c3783b83f031",
+      "group": "october"
+    },
+    {
+      "name": "midnight/registration-final-approved-review-20261004",
+      "sha": "897bf4b564697934016407452d53b91d17455710",
+      "group": "october"
+    },
+    {
+      "name": "midnight/legacy-phase-timers-review-20261004",
+      "sha": "62651fd9ee951e4cc5a51a1d1e9aed6747132b7f",
+      "group": "october"
+    },
+    {
+      "name": "midnight/registration-final-approved-20261004",
+      "sha": "0a06e7dd206178feabe392e1dbd711687bd68945",
+      "group": "october"
+    },
+    {
+      "name": "midnight/integration-refresh-third-DA-review-20261004",
+      "sha": "3123e7f55c6f2ccf7b2f7baea5aa4a8acd6a2631",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-replay-measurement-review-20261004",
+      "sha": "2b93fac1ef24ade40df4877254552c7722212482",
+      "group": "october"
+    },
+    {
+      "name": "midnight/legacy-phase-timers-20261004",
+      "sha": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52",
+      "group": "october"
+    },
+    {
+      "name": "midnight/integration-refresh-third-20261004",
+      "sha": "73790745f25fd8332cfbd6e1931404315c43fe2d",
+      "group": "october"
+    },
+    {
+      "name": "midnight/integration-refresh-third-review-20261004",
+      "sha": "71584d559b1198675da999faad488f0fa551919f",
+      "group": "october"
+    },
+    {
+      "name": "midnight/legacy-dynamic-if-investigation-20261004",
+      "sha": "353141bce3736533a2c52bc3776307f719e71a3e",
+      "group": "october"
+    },
+    {
+      "name": "midnight/approved-integration-review-20261004",
+      "sha": "80422edd409023727ef42fe604ee715587a0361f",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-replay-final-fixture-review-20261004",
+      "sha": "edea8fabbcfd6b83dbabe3f84c5f32d926a02ddc",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-replay-final-fixture-20261004",
+      "sha": "0ac9043880a257cfb7cdab0b33e9e2842077a851",
+      "group": "october"
+    },
+    {
+      "name": "midnight/unlowered-new-guards-review-20261004",
+      "sha": "e348c6432693de69c1bfbc7bfcc3c49972f51bcc",
+      "group": "october"
+    },
+    {
+      "name": "midnight/cli-token-diagnosis-20261004",
+      "sha": "b5f5961cf25304d52f2524715ca46852229fe750",
+      "group": "october"
+    },
+    {
+      "name": "midnight/cli-token-diagnosis-review-20261004",
+      "sha": "a28b327508f2decf67ad4ba611158b1a2143b830",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-replay-count-elapsed-review-20261004",
+      "sha": "2730d27248a550e6da01cd9d42992c4bfeea01f9",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-replay-count-elapsed-20261004",
+      "sha": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-replay-observation-revise-review-20261004",
+      "sha": "ebe89b26dfc1182fc1e52797ce43ff267380f926",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-replay-observation-revise-20261004",
+      "sha": "6443a5262c36b389381718f56cf2d4f915fe7b75",
+      "group": "october"
+    },
+    {
+      "name": "midnight/current-summary-review-20261004",
+      "sha": "69be3d8ac1595f3ff87bac723349ddbc03e9717e",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-replay-observation-review-20261004",
+      "sha": "cbfdbbe79a8d487057f5f4d17f0db90622a5c512",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-replay-observation-20261003",
+      "sha": "001eeb5dc98be177ab8a14b14ccc492162f5d80a",
+      "group": "october"
+    },
+    {
+      "name": "midnight/ocaml-public-env-review-20261003",
+      "sha": "15c743f03654f78023a32a674b50346d564272bc",
+      "group": "october"
+    },
+    {
+      "name": "midnight/ocaml-public-env-20261003",
+      "sha": "854e56b31cd759a385f5872b5c4a505e44a29b4c",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-inner-replay-review-20261003",
+      "sha": "39653081772ae23687855862a1404caa07fe5e4a",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-completion-audit-20261003",
+      "sha": "882d220550cf11f079452c55c3383b5570f826f0",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-inner-replay-metrics-20261003",
+      "sha": "3d5e1259a7f746a40edc316aea2f7597991e3448",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-apply-measurement-review-20261003",
+      "sha": "b80416b1b29ba31053c75220d37d07f1a562cf5f",
+      "group": "october"
+    },
+    {
+      "name": "midnight/captured678-prerequisites-review-20261003",
+      "sha": "e65cb50e32d1795a72065ded858f6c023d6b5ae9",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-apply-wrapper-review-20261003",
+      "sha": "93af61ae0bd115dbe1071337c3bbd70bede4a455",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-apply-clock-review-20261003",
+      "sha": "6afda9097c9230a67731d8838ef50363c404eef8",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-apply-make-review-20261003",
+      "sha": "a470705b1e9c8a42255f0a809d1005ec74972dc1",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-apply-metrics-20261003",
+      "sha": "460635bcc19bb012aa51c2674b5bf10ff4182d66",
+      "group": "october"
+    },
+    {
+      "name": "midnight/wallet-apply-metrics-review-20261003",
+      "sha": "d5b8f88295a51cc5d8e0485e35af512097f0b72e",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-pipeline-measurement-review-20261003",
+      "sha": "52e31cd1923c1871dbf10635376a4e296680998b",
+      "group": "october"
+    },
+    {
+      "name": "family/adabasic-midnight-registration-quoted-review-20261003",
+      "sha": "e2812ca3dc2b922937e757fd5c97ffc45aab5f58",
+      "group": "october"
+    },
+    {
+      "name": "family/adabasic-midnight-registration-preservation-20261003",
+      "sha": "d394a35ef3234ba8939a160f0a4fa4927f3b28f0",
+      "group": "october"
+    },
+    {
+      "name": "family/adabasic-midnight-registration-final-review-20261003",
+      "sha": "39104973ff7da5856f6c9e57e1d997ce0278d6d6",
+      "group": "october"
+    },
+    {
+      "name": "family/adabasic-midnight-registration-review-20261003",
+      "sha": "f2f848f670e929db8f0dc8385987b5f4ac072fe4",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-integration-refresh-second-20261003",
+      "sha": "6177d0c4233eb31c414d79a7970f66dee1434a63",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-pipeline-wrapper-20261003",
+      "sha": "4caa2a5c2cdd37e3716899ea48467a0cdaab2e06",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-wallet-pipeline-fixed-20261003",
+      "sha": "4774e9c5c146a025491bbf540a543cdd218d08ee",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-wallet-pipeline-revise-20261003",
+      "sha": "28899d458c08e31a843f33baf841f33f352badb9",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-wallet-pipeline-20261003",
+      "sha": "6fce7cfbfc8087bca9605546342c77bc114940ba",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-audit-current-20261003",
+      "sha": "69c4e5ad9ce603bf7f28a2fd4540ad1df70648b3",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-wallet-pipeline-metrics-20261003",
+      "sha": "e23b3108e0d9efbecd8cc4c2619a71b4a0d3951c",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-wallet-measurement-analysis-20261003",
+      "sha": "bdabcf105a7a5848aaa316853901b13a7fbc44d2",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-remaining-gates-20261003",
+      "sha": "484f8b570403b4a5a504085811125ed525e35d98",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-walkthrough-final-20261003",
+      "sha": "cdfb181fedd15c93b4fb7b68effd689350137812",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-wallet-metrics-final-20261003",
+      "sha": "56e901b535f5122a474d5abac9762c5cb8cae35e",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-wallet-metrics-revise-20261003",
+      "sha": "d5ede4fff5581a0a4b481bd033e4e8af7c172e90",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-walkthrough-profile-revise-20261003",
+      "sha": "2cea0fb82c948e4e9dff337b8a2638f165354aa6",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-qualified-walkthrough-20261003",
+      "sha": "1e1392596db88836140421093d8f96f878b23165",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-wallet-metrics-20261003",
+      "sha": "cdb417993a4cfc10943eb01b659f0ee52cff7c73",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-walkthrough-qualified-20261003",
+      "sha": "6c1dd7fcc470d784d6f3b4b7d0e173ac5dec0636",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-wallet-metrics-20261003",
+      "sha": "61d36cbf482e8992478a7c1cc5e78e6fdc61276f",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-integration-refresh-20261003",
+      "sha": "1767408e5aaf33fd09069d8150e9985d5c936ee0",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-proof-analysis-20261003",
+      "sha": "cf36f662953fa2182325595424ff77637ae6144d",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-pid-20261003",
+      "sha": "81a01d15b9d947ca54aeaebed73c09805f4c8b2c",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-integration-analysis-20261003",
+      "sha": "33930e4fc3c8a69d1a5092d245f892dea7dc75af",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-pid-publication-20261003",
+      "sha": "040684eb64d5b12f0a3268b428c9d9bcf3eae5f1",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-publication-20261003",
+      "sha": "97be4861ecd003293b2a6c5542d9bbcd171453d9",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-acceptance-publication-20261003",
+      "sha": "489485d446f30ac03907c398dfce5b55ba6e1a67",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-gates-second-20261003",
+      "sha": "bf9cdf15ccbe3985915741ddfc76f74409366b6e",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-acceptance-signals-20261003",
+      "sha": "bedc01d5562be158f0218ab1329c3bd49e7bdee0",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-audit-checklist-third-20261003",
+      "sha": "20c27a6783a12ae0a1ba41ef322f90b6c51154f8",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-gates-final-20261003",
+      "sha": "a918992b51b87c32fa3a3e2c89f49cdec30ffd56",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-gate-signals-20261003",
+      "sha": "5e585fc126263b4c4a34dd836c2ee0316b1d8ea4",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-compatibility-20261003",
+      "sha": "6299709aee7baa20972c8d37088dbf0076e84253",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-acceptance-v2-20261003",
+      "sha": "865ffbd99ea9a70120b731015843c5ab4adb9c59",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-outcome-20261003",
+      "sha": "865ffbd99ea9a70120b731015843c5ab4adb9c59",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-review-source-20261003",
+      "sha": "865ffbd99ea9a70120b731015843c5ab4adb9c59",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-acceptance-driver-20261003",
+      "sha": "f8c024f4eec9d40468585c51a9f466dc49e87cdf",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-local-outcome-20261003",
+      "sha": "54e2b84ef8fae8811d474be3c315093e108fecd5",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-schema-examples-20261003",
+      "sha": "205a3cf6060cd601b4173c861ceb18986bebd650",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-lifecycle-20261003",
+      "sha": "6bd52dac0e55a87b1ab3b1237f53312b2740b473",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-walkthrough-20261003",
+      "sha": "50dbf428333ea8507b60eab5986057e776f7fee3",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-contract-ops-20261003",
+      "sha": "1639089eb1d11cb90181f00685d0feb384258e2b",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-runtime-20261003",
+      "sha": "9667e4b19e14654dfe092236e02df92b69745776",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-installed-20261003",
+      "sha": "c5c5abc93d5f1ed58a2879ba32abfa3559a3e48c",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-deploy-20261003",
+      "sha": "7cda44a754694d6f6ecb4f72b36ecf71a7c11fc7",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-abi-20261003",
+      "sha": "7fc9d8bee9e56145452b4296a1a3cc81d630df7a",
+      "group": "october"
+    },
+    {
+      "name": "midnight/product-toolchain-20261003",
+      "sha": "a47ade4bf86406da1875f9c9c1d2b8488141de94",
+      "group": "october"
+    },
+    {
+      "name": "scratch/midnight-r12-proof-adapter",
+      "sha": "929630cd86215aa6374d917fd147cc3e42cd21e1",
+      "group": "legacy"
+    },
+    {
+      "name": "feature/midnight-zkir-field-vector-index",
+      "sha": "2fc58162acb0472426016b158e0554a5a6a1ddad",
+      "group": "legacy"
+    },
+    {
+      "name": "feature/midnight-zkir-integrated-next",
+      "sha": "dfc325069315d86845d0e75bd1f27be19344138d",
+      "group": "legacy"
+    },
+    {
+      "name": "feature/midnight-zkir-direct-handoff-replay",
+      "sha": "5a6c9ab25aee42e74a0420c9eb330e5e9b20a8a6",
+      "group": "legacy"
+    },
+    {
+      "name": "feature/midnight-zkir-support",
+      "sha": "742fd7429a93bdfa1a4f30ae48daf0c88008aaa8",
+      "group": "legacy"
+    }
+  ],
+  "worktrees": [
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-final-review-20261003",
+      "branch": "family/adabasic-midnight-registration-final-review-20261003",
+      "sha": "39104973ff7da5856f6c9e57e1d997ce0278d6d6"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-preservation-20261003",
+      "branch": "family/adabasic-midnight-registration-preservation-20261003",
+      "sha": "d394a35ef3234ba8939a160f0a4fa4927f3b28f0"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-quoted-review-20261003",
+      "branch": "family/adabasic-midnight-registration-quoted-review-20261003",
+      "sha": "e2812ca3dc2b922937e757fd5c97ffc45aab5f58"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-adabasic-midnight-registration-review-20261003",
+      "branch": "family/adabasic-midnight-registration-review-20261003",
+      "sha": "f2f848f670e929db8f0dc8385987b5f4ac072fe4"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-approved-integration-review-20261004",
+      "branch": "midnight/approved-integration-review-20261004",
+      "sha": "80422edd409023727ef42fe604ee715587a0361f"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-backend-sha256-library-20261004",
+      "branch": "midnight/backend-sha256-library-20261004",
+      "sha": "0128ce2e3a7dd1cc5e9cca6251e9be4731bdfd8c"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-captured678-prerequisites-review-20261003",
+      "branch": "midnight/captured678-prerequisites-review-20261003",
+      "sha": "e65cb50e32d1795a72065ded858f6c023d6b5ae9"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-cli-token-diagnosis-20261004",
+      "branch": "midnight/cli-token-diagnosis-20261004",
+      "sha": "b5f5961cf25304d52f2524715ca46852229fe750"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-cli-token-diagnosis-review-20261004",
+      "branch": "midnight/cli-token-diagnosis-review-20261004",
+      "sha": "a28b327508f2decf67ad4ba611158b1a2143b830"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-current-summary-review-20261004",
+      "branch": "midnight/current-summary-review-20261004",
+      "sha": "69be3d8ac1595f3ff87bac723349ddbc03e9717e"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-20261004",
+      "branch": "midnight/integration-refresh-third-20261004",
+      "sha": "73790745f25fd8332cfbd6e1931404315c43fe2d"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-DA-review-20261004",
+      "branch": "midnight/integration-refresh-third-DA-review-20261004",
+      "sha": "3123e7f55c6f2ccf7b2f7baea5aa4a8acd6a2631"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-integration-refresh-third-review-20261004",
+      "branch": "midnight/integration-refresh-third-review-20261004",
+      "sha": "71584d559b1198675da999faad488f0fa551919f"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-dynamic-if-investigation-20261004",
+      "branch": "midnight/legacy-dynamic-if-investigation-20261004",
+      "sha": "353141bce3736533a2c52bc3776307f719e71a3e"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-measurement-review-20261004",
+      "branch": "midnight/legacy-phase-measurement-review-20261004",
+      "sha": "0e51dd86f600e67cd8600d8850e6690f6c5724fb"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-20261004",
+      "branch": "midnight/legacy-phase-timers-20261004",
+      "sha": "8a4bd4044b6c3ec5fd4c66b5692356d7a6eccc52"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-phase-timers-review-20261004",
+      "branch": "midnight/legacy-phase-timers-review-20261004",
+      "sha": "62651fd9ee951e4cc5a51a1d1e9aed6747132b7f"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-final-review-20261004",
+      "branch": "midnight/legacy-summary-digest-final-review-20261004",
+      "sha": "d66baaf1694f9e8c738a84ff804eb27135be7b91"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-review-20261004",
+      "branch": "midnight/legacy-summary-digest-review-20261004",
+      "sha": "39127c080a223f6254fe2768023ea52dd6350bc7"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-legacy-summary-digest-timers-20261004",
+      "branch": "midnight/legacy-summary-digest-timers-20261004",
+      "sha": "fb14e86a0f87a29034f584caa3a26c9785d353f3"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-ocaml-public-env-20261003",
+      "branch": "midnight/ocaml-public-env-20261003",
+      "sha": "854e56b31cd759a385f5872b5c4a505e44a29b4c"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-ocaml-public-env-review-20261003",
+      "branch": "midnight/ocaml-public-env-review-20261003",
+      "sha": "15c743f03654f78023a32a674b50346d564272bc"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-abi-20261003",
+      "branch": "midnight/product-abi-20261003",
+      "sha": "7fc9d8bee9e56145452b4296a1a3cc81d630df7a"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-acceptance-driver-20261003",
+      "branch": "midnight/product-acceptance-driver-20261003",
+      "sha": "f8c024f4eec9d40468585c51a9f466dc49e87cdf"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-acceptance-publication-20261003",
+      "branch": "midnight/product-acceptance-publication-20261003",
+      "sha": "489485d446f30ac03907c398dfce5b55ba6e1a67"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-acceptance-signals-20261003",
+      "branch": "midnight/product-acceptance-signals-20261003",
+      "sha": "bedc01d5562be158f0218ab1329c3bd49e7bdee0"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-audit-checklist-third-20261003",
+      "branch": "midnight/product-audit-checklist-third-20261003",
+      "sha": "20c27a6783a12ae0a1ba41ef322f90b6c51154f8"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-audit-current-20261003",
+      "branch": "midnight/product-audit-current-20261003",
+      "sha": "69c4e5ad9ce603bf7f28a2fd4540ad1df70648b3"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-compatibility-20261003",
+      "branch": "midnight/product-compatibility-20261003",
+      "sha": "6299709aee7baa20972c8d37088dbf0076e84253"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-completion-audit-20261003",
+      "branch": "midnight/product-completion-audit-20261003",
+      "sha": "882d220550cf11f079452c55c3383b5570f826f0"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-contract-ops-20261003",
+      "branch": "midnight/product-contract-ops-20261003",
+      "sha": "1639089eb1d11cb90181f00685d0feb384258e2b"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+      "branch": "midnight/product-controller-20261003",
+      "sha": "9e842b12c55c5f1bcad5380a87d10681f068738c"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-deploy-20261003",
+      "branch": "midnight/product-deploy-20261003",
+      "sha": "7cda44a754694d6f6ecb4f72b36ecf71a7c11fc7"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+      "branch": "midnight/product-final-composition-20261004",
+      "sha": "66c64844c844226289fc7c84ecda3d477c659a52"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-gate-signals-20261003",
+      "branch": "midnight/product-gate-signals-20261003",
+      "sha": "5e585fc126263b4c4a34dd836c2ee0316b1d8ea4"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-installed-20261003",
+      "branch": "midnight/product-installed-20261003",
+      "sha": "c5c5abc93d5f1ed58a2879ba32abfa3559a3e48c"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-integration-analysis-20261003",
+      "branch": "midnight/product-integration-analysis-20261003",
+      "sha": "33930e4fc3c8a69d1a5092d245f892dea7dc75af"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-integration-refresh-20261003",
+      "branch": "midnight/product-integration-refresh-20261003",
+      "sha": "1767408e5aaf33fd09069d8150e9985d5c936ee0"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-integration-refresh-second-20261003",
+      "branch": "midnight/product-integration-refresh-second-20261003",
+      "sha": "6177d0c4233eb31c414d79a7970f66dee1434a63"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-lifecycle-20261003",
+      "branch": "midnight/product-lifecycle-20261003",
+      "sha": "6bd52dac0e55a87b1ab3b1237f53312b2740b473"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-local-outcome-20261003",
+      "branch": "midnight/product-local-outcome-20261003",
+      "sha": "54e2b84ef8fae8811d474be3c315093e108fecd5"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pid-publication-20261003",
+      "branch": "midnight/product-pid-publication-20261003",
+      "sha": "040684eb64d5b12f0a3268b428c9d9bcf3eae5f1"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-pipeline-measurement-review-20261003",
+      "branch": "midnight/product-pipeline-measurement-review-20261003",
+      "sha": "52e31cd1923c1871dbf10635376a4e296680998b"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-proof-analysis-20261003",
+      "branch": "midnight/product-proof-analysis-20261003",
+      "sha": "cf36f662953fa2182325595424ff77637ae6144d"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "branch": "midnight/product-qualified-integration-20261003",
+      "sha": "66fdb775def74bce79610316ca3c4f20b3287e95"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-remaining-gates-20261003",
+      "branch": "midnight/product-remaining-gates-20261003",
+      "sha": "484f8b570403b4a5a504085811125ed525e35d98"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-acceptance-v2-20261003",
+      "branch": "midnight/product-review-acceptance-v2-20261003",
+      "sha": "865ffbd99ea9a70120b731015843c5ab4adb9c59"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-final-20261003",
+      "branch": "midnight/product-review-gates-final-20261003",
+      "sha": "a918992b51b87c32fa3a3e2c89f49cdec30ffd56"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-second-20261003",
+      "branch": "midnight/product-review-gates-second-20261003",
+      "sha": "bf9cdf15ccbe3985915741ddfc76f74409366b6e"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-outcome-20261003",
+      "branch": "midnight/product-review-outcome-20261003",
+      "sha": "865ffbd99ea9a70120b731015843c5ab4adb9c59"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-pid-20261003",
+      "branch": "midnight/product-review-pid-20261003",
+      "sha": "81a01d15b9d947ca54aeaebed73c09805f4c8b2c"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-pipeline-wrapper-20261003",
+      "branch": "midnight/product-review-pipeline-wrapper-20261003",
+      "sha": "4caa2a5c2cdd37e3716899ea48467a0cdaab2e06"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "sha": "97be4861ecd003293b2a6c5542d9bbcd171453d9"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-qualified-walkthrough-20261003",
+      "branch": "midnight/product-review-qualified-walkthrough-20261003",
+      "sha": "1e1392596db88836140421093d8f96f878b23165"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-source-20261003",
+      "branch": "midnight/product-review-source-20261003",
+      "sha": "865ffbd99ea9a70120b731015843c5ab4adb9c59"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-walkthrough-final-20261003",
+      "branch": "midnight/product-review-walkthrough-final-20261003",
+      "sha": "cdfb181fedd15c93b4fb7b68effd689350137812"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-20261003",
+      "branch": "midnight/product-review-wallet-metrics-20261003",
+      "sha": "cdb417993a4cfc10943eb01b659f0ee52cff7c73"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-metrics-final-20261003",
+      "branch": "midnight/product-review-wallet-metrics-final-20261003",
+      "sha": "56e901b535f5122a474d5abac9762c5cb8cae35e"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-pipeline-20261003",
+      "branch": "midnight/product-review-wallet-pipeline-20261003",
+      "sha": "6fce7cfbfc8087bca9605546342c77bc114940ba"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-wallet-pipeline-fixed-20261003",
+      "branch": "midnight/product-review-wallet-pipeline-fixed-20261003",
+      "sha": "4774e9c5c146a025491bbf540a543cdd218d08ee"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-runtime-20261003",
+      "branch": "midnight/product-runtime-20261003",
+      "sha": "9667e4b19e14654dfe092236e02df92b69745776"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-schema-examples-20261003",
+      "branch": "midnight/product-schema-examples-20261003",
+      "sha": "205a3cf6060cd601b4173c861ceb18986bebd650"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-toolchain-20261003",
+      "branch": "midnight/product-toolchain-20261003",
+      "sha": "a47ade4bf86406da1875f9c9c1d2b8488141de94"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-20261003",
+      "branch": "midnight/product-walkthrough-20261003",
+      "sha": "50dbf428333ea8507b60eab5986057e776f7fee3"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-profile-revise-20261003",
+      "branch": "midnight/product-walkthrough-profile-revise-20261003",
+      "sha": "2cea0fb82c948e4e9dff337b8a2638f165354aa6"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-walkthrough-qualified-20261003",
+      "branch": "midnight/product-walkthrough-qualified-20261003",
+      "sha": "6c1dd7fcc470d784d6f3b4b7d0e173ac5dec0636"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-measurement-analysis-20261003",
+      "branch": "midnight/product-wallet-measurement-analysis-20261003",
+      "sha": "bdabcf105a7a5848aaa316853901b13a7fbc44d2"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-metrics-20261003",
+      "branch": "midnight/product-wallet-metrics-20261003",
+      "sha": "61d36cbf482e8992478a7c1cc5e78e6fdc61276f"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-metrics-revise-20261003",
+      "branch": "midnight/product-wallet-metrics-revise-20261003",
+      "sha": "d5ede4fff5581a0a4b481bd033e4e8af7c172e90"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-pipeline-metrics-20261003",
+      "branch": "midnight/product-wallet-pipeline-metrics-20261003",
+      "sha": "e23b3108e0d9efbecd8cc4c2619a71b4a0d3951c"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-wallet-pipeline-revise-20261003",
+      "branch": "midnight/product-wallet-pipeline-revise-20261003",
+      "sha": "28899d458c08e31a843f33baf841f33f352badb9"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-registration-final-approved-20261004",
+      "branch": "midnight/registration-final-approved-20261004",
+      "sha": "0a06e7dd206178feabe392e1dbd711687bd68945"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-registration-final-approved-review-20261004",
+      "branch": "midnight/registration-final-approved-review-20261004",
+      "sha": "897bf4b564697934016407452d53b91d17455710"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-reviewed-source-merge-review-20261004",
+      "branch": "midnight/reviewed-source-merge-review-20261004",
+      "sha": "e3c3841a9be3f49f720fe00d39f1c3783b83f031"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-unlowered-new-guards-review-20261004",
+      "branch": "midnight/unlowered-new-guards-review-20261004",
+      "sha": "e348c6432693de69c1bfbc7bfcc3c49972f51bcc"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-design-20261004",
+      "branch": "midnight/wallet-allocation-design-20261004",
+      "sha": "a7a79cb3767f86d20b267e5aa681e6bd6c36ebcd"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-design-review-20261004",
+      "branch": "midnight/wallet-allocation-design-review-20261004",
+      "sha": "d985b2822b06f788be6b282e0dd112934ed90e10"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-20261004",
+      "branch": "midnight/wallet-allocation-mock-20261004",
+      "sha": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-rereview-20261004",
+      "branch": "midnight/wallet-allocation-mock-rereview-20261004",
+      "sha": "5cfc423e8ea19b3553fb4b79b44964342d121657"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-review-20261004",
+      "branch": "midnight/wallet-allocation-mock-review-20261004",
+      "sha": "116afa3cfa3a2762f0f91c0c0e675477850b7d71"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-runtime-capability-20261004",
+      "branch": "midnight/wallet-allocation-runtime-capability-20261004",
+      "sha": "4af9add51ad81c250b2eb352e0fdb3a6b9322a71"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-clock-review-20261003",
+      "branch": "midnight/wallet-apply-clock-review-20261003",
+      "sha": "6afda9097c9230a67731d8838ef50363c404eef8"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-make-review-20261003",
+      "branch": "midnight/wallet-apply-make-review-20261003",
+      "sha": "a470705b1e9c8a42255f0a809d1005ec74972dc1"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-measurement-review-20261003",
+      "branch": "midnight/wallet-apply-measurement-review-20261003",
+      "sha": "b80416b1b29ba31053c75220d37d07f1a562cf5f"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-20261003",
+      "branch": "midnight/wallet-apply-metrics-20261003",
+      "sha": "460635bcc19bb012aa51c2674b5bf10ff4182d66"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-metrics-review-20261003",
+      "branch": "midnight/wallet-apply-metrics-review-20261003",
+      "sha": "d5b8f88295a51cc5d8e0485e35af512097f0b72e"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-apply-wrapper-review-20261003",
+      "branch": "midnight/wallet-apply-wrapper-review-20261003",
+      "sha": "93af61ae0bd115dbe1071337c3bbd70bede4a455"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-metrics-20261003",
+      "branch": "midnight/wallet-inner-replay-metrics-20261003",
+      "sha": "3d5e1259a7f746a40edc316aea2f7597991e3448"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-inner-replay-review-20261003",
+      "branch": "midnight/wallet-inner-replay-review-20261003",
+      "sha": "39653081772ae23687855862a1404caa07fe5e4a"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-count-elapsed-20261004",
+      "branch": "midnight/wallet-replay-count-elapsed-20261004",
+      "sha": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-count-elapsed-review-20261004",
+      "branch": "midnight/wallet-replay-count-elapsed-review-20261004",
+      "sha": "2730d27248a550e6da01cd9d42992c4bfeea01f9"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-final-fixture-20261004",
+      "branch": "midnight/wallet-replay-final-fixture-20261004",
+      "sha": "0ac9043880a257cfb7cdab0b33e9e2842077a851"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-final-fixture-review-20261004",
+      "branch": "midnight/wallet-replay-final-fixture-review-20261004",
+      "sha": "edea8fabbcfd6b83dbabe3f84c5f32d926a02ddc"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-measurement-review-20261004",
+      "branch": "midnight/wallet-replay-measurement-review-20261004",
+      "sha": "2b93fac1ef24ade40df4877254552c7722212482"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-20261003",
+      "branch": "midnight/wallet-replay-observation-20261003",
+      "sha": "001eeb5dc98be177ab8a14b14ccc492162f5d80a"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-review-20261004",
+      "branch": "midnight/wallet-replay-observation-review-20261004",
+      "sha": "cbfdbbe79a8d487057f5f4d17f0db90622a5c512"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-revise-20261004",
+      "branch": "midnight/wallet-replay-observation-revise-20261004",
+      "sha": "6443a5262c36b389381718f56cf2d4f915fe7b75"
+    },
+    {
+      "path": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-replay-observation-revise-review-20261004",
+      "branch": "midnight/wallet-replay-observation-revise-review-20261004",
+      "sha": "ebe89b26dfc1182fc1e52797ce43ff267380f926"
+    }
+  ],
+  "excluded_worktrees": [
+    "/Users/angerman/Projects/zw3rk/cabol",
+    "/Users/angerman/Projects/zw3rk/cabol-r4cl-res01"
+  ],
+  "missing_records": [
+    {
+      "commit": "5ed8ae22ffd6d43f8914d34f2b9eeb4818a99bb4",
+      "path": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-result.json",
+      "bytes": 6848,
+      "sha256": "a46f821cc7ef1bc9a68c4f00609fbc4166b99f9f8ce0b33ce8603f3f68e17d4d",
+      "lines": 138,
+      "status": "STOPPED_MISSING_BYTECODE_TARGET"
+    },
+    {
+      "commit": "1eea2d292aa2cafcbc497c3b2b9f037904665fa2",
+      "path": "lode/midnight-product-work-orders/H-digestif-native-provider-execution-result-2.json",
+      "bytes": 16935,
+      "sha256": "bd87707e45f65d18ceb7b61041123907b8d9a20dfb69288380c3f37caa75cb9a",
+      "lines": 287,
+      "status": "STOPPED_BASELINE_BYTECODE_STUB_LOAD_FAILURE"
+    },
+    {
+      "commit": "001eeb5dc98be177ab8a14b14ccc492162f5d80a",
+      "path": "lode/midnight-product-work-orders/H-wallet-replay-observation-glue-result.json",
+      "bytes": 16263,
+      "sha256": "14bb40f3526ce96ea96761afa23fd6420724bf22048244baac39043ba998c4c7",
+      "lines": 289,
+      "status": "implemented-offline-gates-pass-independent-review-required"
+    },
+    {
+      "commit": "6443a5262c36b389381718f56cf2d4f915fe7b75",
+      "path": "lode/midnight-product-work-orders/H-wallet-replay-observation-revise-result.json",
+      "bytes": 19508,
+      "sha256": "a69a5d1f96c73c9bf19eb004294409bd28cc789d239414fca5f680b05aefd409",
+      "lines": 350,
+      "status": "source-corrections-committed-fixture-approval-and-independent-review-pending"
+    },
+    {
+      "commit": "b4c5d9d8db8158388b91b31c5d94fbd6fbf98946",
+      "path": "lode/midnight-product-work-orders/H-wallet-replay-count-elapsed-result.json",
+      "bytes": 17416,
+      "sha256": "e9ab42462fda99dfda8dd51960c67341f0745b30dd8480362bb5ec0f55cc97ae",
+      "lines": 387,
+      "status": "R5-source-correction-committed-independent-review-and-fixture-approval-pending"
+    }
+  ],
+  "untracked_records": [
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-audit-checklist-third-20261003",
+      "branch": "midnight/product-audit-checklist-third-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/CHECKLIST-AUDIT-3.json",
+      "size": 825658,
+      "sha256": "4eb8e60036b798b635135007847d7a457dd1c0d2ca635810533c350535604289",
+      "in_base_checkout": true,
+      "same_bytes": true
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "branch": "midnight/product-qualified-integration-20261003",
+      "path": "test/midnight_product/digest_provider/dune",
+      "size": 107,
+      "sha256": "1650a2f78d2cf504a04edc2b22f61c57444a4eca42ce693668ddd362455b3338",
+      "in_base_checkout": true,
+      "same_bytes": true
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "branch": "midnight/product-qualified-integration-20261003",
+      "path": "test/midnight_product/digest_provider/test_digest_provider.ml",
+      "size": 9629,
+      "sha256": "2313b676c1d8221dfe3b3b5384be238f17bd80de8edd56dbc78eb938a1386467",
+      "in_base_checkout": true,
+      "same_bytes": true
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-acceptance-v2-20261003",
+      "branch": "midnight/product-review-acceptance-v2-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-ACCEPTANCE-V2-SDK-1.json",
+      "size": 67557,
+      "sha256": "f9c805a95a2dce2512a8975fceb01d338c91092b1988b03a81a4bfb34af1d108",
+      "in_base_checkout": true,
+      "same_bytes": true
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-final-20261003",
+      "branch": "midnight/product-review-gates-final-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-1-mocks.log",
+      "size": 33337,
+      "sha256": "33ab1af706b6a86e5bb6e461848bbfda8e54ca3ccefb6af01ff741b77dd1093b",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-final-20261003",
+      "branch": "midnight/product-review-gates-final-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-1.json",
+      "size": 95479,
+      "sha256": "0e668aa90e8a782361e4c971f5ae37f62cbb9579f84b54817fc9dcf409832332",
+      "in_base_checkout": true,
+      "same_bytes": true
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-second-20261003",
+      "branch": "midnight/product-review-gates-second-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2-mocks.log",
+      "size": 30015,
+      "sha256": "3fb1dfec99aacdbe46391bbae351c8a671bc59193e77fe53dc3ce32cb95dd339",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-gates-second-20261003",
+      "branch": "midnight/product-review-gates-second-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-GATES-FINAL-2.json",
+      "size": 516864,
+      "sha256": "d36e9461d27118f46359276b8bcc810ac2f02b9873611c16ec3f566dbfcb8406",
+      "in_base_checkout": true,
+      "same_bytes": true
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-outcome-20261003",
+      "branch": "midnight/product-review-outcome-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LOCAL-OUTCOME-1.json",
+      "size": 36060,
+      "sha256": "f46283a7115a785490d5cdfff168d74956b4bcec4696c99b5f71e456f63d956b",
+      "in_base_checkout": true,
+      "same_bytes": true
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-full72-run.json",
+      "size": 818,
+      "sha256": "aa330a3cfeec27e5a6ac90c253fc1a1304648c3cb9aeb75148e37f83905b9476",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-full72.log",
+      "size": 35164,
+      "sha256": "37d2e7291a9a1e0635376ba774a71af1674c416aa6b5b91ed16d7d01350143d2",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-input.json",
+      "size": 49497,
+      "sha256": "826e458110ac054a4864b95824aa3ff8649e05afed17603a2c2a2dcfa339d815",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-attempt1.json",
+      "size": 5073,
+      "sha256": "d61901802ffe8467416ad0d9b319498dff0ab8678be29e1e2de51b455c56155c",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-probe.json",
+      "size": 1669,
+      "sha256": "87bc7b9efa5da885f842945d64a2f19ad59438748f4db9e432ffe6bc0dd63ef0",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-pid-probe.py",
+      "size": 3843,
+      "sha256": "e9109c15b0708df146624f2dab8dd38500fee51999b89afecfba750b125407ab",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-preservation.json",
+      "size": 665,
+      "sha256": "0e70b87b81088f4747c1cc0cb9a609a3719734745b67572e2db5553a6a471c08",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe-run.json",
+      "size": 629,
+      "sha256": "86fa46ec62845844f48858c4f915da6ae2735273050f2f034176a984b8c68589",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probe.py",
+      "size": 10558,
+      "sha256": "1d07232356253c22faa148ef157a71a469a310438291571245b3fb0c8a0517ec",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probes.json",
+      "size": 59042,
+      "sha256": "25be1e878835eb936c9cba62c42b9db2f82d051d0efa7ed73f8d3a19f6cc6db4",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1-probes.log",
+      "size": 3560,
+      "sha256": "f9be33150362db8792b0099b36a79dcc8a29acd2bb1ad863fb6f32a84981abf2",
+      "in_base_checkout": false,
+      "same_bytes": false,
+      "alternate_copies": []
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-publication-20261003",
+      "branch": "midnight/product-review-publication-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-PUBLICATION-FINAL-1.json",
+      "size": 144014,
+      "sha256": "a5a52f774ee45a867f7c655a9cd58e733634c139bc9d52560adedaa34b88df68",
+      "in_base_checkout": true,
+      "same_bytes": true
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-review-source-20261003",
+      "branch": "midnight/product-review-source-20261003",
+      "path": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-SOURCE-ELIGIBILITY-1.json",
+      "size": 43331,
+      "sha256": "f35b2de44c8aba0cbefc9db2bccfe3eecdb9130271c7cbed78ce8a214762e76c",
+      "in_base_checkout": true,
+      "same_bytes": true
+    }
+  ],
+  "review_source_sha256": "af5b9daf46a4659f23589361bd95c5bac82f625702d19fc463b36738d7b320de",
+  "known_output_links": [
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+      "path": "build/midnight-product-cabol",
+      "target": "/nix/store/abyva6yi8yw9s29b3kkdiazfr6paxciv-ocaml5.3.0-cabol-0.1.0-midnight-product"
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+      "path": "build/midnight-product-runtime",
+      "target": "/nix/store/vi0hnwcn3amisxh8lz8cb2yzhp98qw1k-cabol-midnight-runtime-1.0.0"
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-final-composition-20261004",
+      "path": "build/midnight-product-final-130-first-cabol",
+      "target": "/nix/store/1bgvirg8x4k4hzcndj6j7rb54k9lq8bk-ocaml5.3.0-cabol-0.1.0-midnight-product"
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "path": "build/midnight-product-cabol",
+      "target": "/nix/store/09gd4m95h780nk06rncmzidxa0fz50wy-ocaml5.3.0-cabol-0.1.0-midnight-product"
+    },
+    {
+      "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-qualified-integration-20261003",
+      "path": "build/midnight-product-captured678-cabol",
+      "target": "/nix/store/wq1vhb4khiwjgfbx2nlpz190a74hf6rk-ocaml5.3.0-cabol-0.1.0-midnight-product"
+    }
+  ]
+}

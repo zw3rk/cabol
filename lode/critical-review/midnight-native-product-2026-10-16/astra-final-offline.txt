@@ -1,0 +1,12 @@
+**Accept the bounded offline compiler/runtime milestone.** Reviewer: **gpt-6-astra**, candidate `4909b55f7`.
+
+Independent evidence checks passed:
+
+- Exact **35 unique C2–C8/frontend cells**, totaling **205 native verifications and 90 ledger readbacks**.
+- All four report hashes, source hashes, installed CLI identities, verifier binary identity, package digests, and attestation counts match. Interrupted reports retain their original incomplete status.
+- Exact **10 C7/C8 adversarial runs**, totaling **135 native verifications**. Guard/arithmetic failures preserve state; overflow performs two reads and zero writes; swapped proofs reject natively. Stale proofs verify cryptographically but fail ledger application.
+- No compiler/runtime source changes separate the reviewed installed build from this candidate. Relevant integrated gates passed; the final OCaml gate log confirms completion.
+
+No unresolved consequential compiler/runtime findings remain. This accepts the tested offline native scope, including full Uint64 boundaries and bounded vectors.
+
+**Overall goal remains incomplete:** Kalxas live lifecycle is unexecuted, and probe K1–K3 closure still awaits final review.

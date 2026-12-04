@@ -1,0 +1,77 @@
+(** Family CU-084 transaction-level minting: Anastasia-Labs Aiken design
+    pattern coupling the spend and minting endpoints so spend logic only
+    ensures the minting endpoint executes (a non-zero amount of its own
+    policy's asset getting minted/burnt) while the arbitrary
+    per-transaction logic lives in the minting policy, executed a single
+    time per transaction. The source is a parameterized Aiken library,
+    not a validator: both exports are spending-validator helpers
+    ("primarily meant to be used in your spending validator"), and the
+    minting policy's logic is the mint_validator callback parameter,
+    whose body is not in this file. Purpose therefore stays spending and
+    is not swapped to minting; no policy id exists in the source
+    (mint_script_hash is a parameter) and none is fabricated. Under the
+    locked surface the spend-side checks are wholly below the expressive
+    subset: the mint-field token lookup and its non-emptiness check
+    (validate_mint_minimal's !(mint |> assets.tokens(h) |> dict.is_empty),
+    PAS-15(11) negation and (12) Value operations; PAS-11 forbids invented
+    mint accessors such as Context.Tx.Mint reads), the positional redeemer
+    lookup expect Some(rdmr_pair) = redeemers |> list.at(mint_redeemer_index)
+    (PAS-15(8) Option/Some partial lookups, (6) collection access), the
+    ScriptPurpose construction and equality Mint(mint_script_hash) ==
+    rdmr_pair.1st spell through the purpose cast with = (purpose-cast and
+    CU-022/CU-058 equality precedents); the Mint-purpose leg is not
+    instantiated on this spending arm, and the
+    fn(Redeemer, Dict<AssetName, Int>) -> Bool callback (PAS-15(7)
+    functions; no Dict or generic Pairs types are declarable, PAS-15(9)
+    covers lists only). The expressible subset is the spending program
+    shell alone; its bare accept failed OPEN (retired form) where the source spend
+    validator rejects when the mint check fails — a recorded deviation,
+    not a silence. The mint-adjacent locked forms (FC04's MintsExactlyOne
+    and AuthoritySpent) are evidenced only under the minting purpose and
+    would overconstrain or twist the source (any non-zero mint or burn of
+    the policy's tokens passes; one execution of the minting endpoint is
+    not one token), so they are not reused under spending. The source has
+    no signers, deadlines, outputs, or datum; none is added.
+
+    unit-id: CU-084-transaction-level-minting
+    corpus-row: CC-0084
+    source-repo: Anastasia-Labs/aiken-design-patterns
+    source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+    source-path: lib/aiken-design-patterns/tx-level-minter.ak
+    source-sha256: b586a84bf08958e6316f0e8b756d07d5ee4112c33bb65c8405f5b46544d371e2
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: pilot-cu-084-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-084-transaction-level-minting
+    (pinned pluc, default and -O1).
+    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
+    mint-coupling gate (validate_mint_minimal: a non-zero amount of the
+    policy's asset is minted/burnt, tx-level-minter.ak:45-47; the full
+    validate_mint adds the Mint-purpose redeemer pair and callback
+    :27-45). No mint-field accessor is evidenced and invented accessors
+    are barred (PAS-11); the mint-adjacent MintsExactlyOne form would
+    overconstrain the source (any non-zero mint or burn passes). parse
+    stays exit 0, check/compile refuse located PASC-EP-E008, no artifact
+    ships; batteries CU-084.prefail (fail-open proof, consumer-level) and
+    CU-084 (refusal).
+*)
+program TransactionLevelMinting;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  require(OwnPolicyMintPresent(ctx.TxInfo, ctx.Redeemer));
+  accept
+end.

@@ -1,0 +1,95 @@
+/ unit-id: CU-052-cip-113-programmable-tokens-core
+/ corpus-row: CC-0052
+/ source-repo: cardano-foundation/cip113-programmable-tokens
+/ source-commit: 9db7e0629a1509cc9d41d069f0ef0ed251601173
+/ source-path: validators/issuance_mint.ak
+/ source-sha256: eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b
+/ license: Apache-2.0
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-27
+/ lane: w3-cu-0052-karda
+/ reviewer: queued
+
+/ CIP-113 programmable-token issuance minting policy (cardano-foundation
+/ cip113-programmable-tokens, validators/issuance_mint.ak), translated onto
+/ the locked Karda surface. The source is a minting policy: an Aiken
+/ validator (source lines 20-141) whose only live endpoint is the mint arm
+/ (line 39, redeemer MintingRegistryProof, own_policy, transaction) and
+/ whose every other purpose fails (lines 138-140). The locked surface's
+/ frozen extension list sanctions only the spendingValidator combinator; no
+/ minting combinator exists (style guide KRD-15(2)), so no entry is stated
+/ and nothing is exported here -- registering a spendingValidator would swap
+/ the purpose the source declares. This is the recorded CU-201 disposition
+/ for whole-body minting-endpoint logic (KRD-17 posture: no-export; net
+/ acceptance relation: the artifact admits no transaction, strictly
+/ stronger than the source, which admits a mint when the conditions below
+/ hold).
+/
+/ The four validator parameters have no locked home either: the
+/ programmable-logic-base credential (line 22), the registry-node currency
+/ symbol (line 24), the minting-logic credential (line 26), and the one-shot
+/ protocol-params NFT policy (line 37) are compile-time parameters of the
+/ unstated minting entry. This surface has no frozen identity-literal
+/ spelling (KRD-12) and no stated entry or datum module to relocate them
+/ into (KRD-19(3)); they are kept below as their contract, not as unresolved
+/ symbols or placeholder literals.
+/
+/ Policy decisions kept as contract, not as code (each needs views or forms
+/ outside the locked set, and is recorded, never silenced):
+/
+/ 1. minting_logic_invoked (lines 45-51): the transaction's withdrawals
+/    must include a withdrawal of the minting_logic_cred credential -- the
+/    substandard's proof that its withdraw-0 logic ran. Needs the
+/    withdrawals view; no sanctioned TxInfo view exposes it (KRD-15(6)).
+/ 2. custody_ok and no_escape (lines 58-60, 157-176): NO token of
+/    own_policy may sit at a non-programmable output, and every
+/    programmable output must carry an inline stake credential plus a
+/    seizable output shape (no datum hash, no reference script). A universal
+/    over the transaction outputs with per-output address, credential, and
+/    value-token access -- ledger traversal views attested only on the
+/    pre-lock route (KRD-15(5)).
+/ 3. Redeemer dispatch (lines 87-126): OutputIndex means the policy's
+/    registry node appears among the transaction outputs, found by
+/    positional list.at with expect-Some failure; RefInput means the node is
+/    a reference input and a delegate validator MAY enforce custody instead,
+/    with local custody as the fallback. In-policy constructor dispatch is
+/    pre-lock route only (KRD-15(4)), and both arms live inside the
+/    unstated minting endpoint.
+/ 4. verify_registry_node (lines 178-198): the node output must carry the
+/    registry NFT under registry_node_cs with asset name exactly own_policy
+/    (has_nft_strict), an inline datum decoding to RegistryNode, and a datum
+/    key equal to own_policy. Needs NFT-value inspection, inline-datum
+/    extraction, and datum decoding -- unsanctioned.
+/ 5. delegate_covers_own_registry_node with find_transfer_redeemer,
+/    find_tp_redeemer, and third_party_covers_own_registry_node (lines
+/    222-329): locate the coordination UTxO among the reference inputs by
+/    the params policy's NFT, read the LIVE delegate credentials from its
+/    datum fields 2 and 3, find each delegate's Withdraw redeemer in the
+/    redeemer map by credential, and accept delegation only when that
+/    redeemer names the SAME registry-node index our RefInput redeemer did;
+/    every None case falls back to local custody. Needs the
+/    reference-inputs view, ScriptPurpose construction and matching,
+/    redeemer-map lookup, and raw constructor-field access -- unsanctioned.
+/ 6. The final composition (lines 128-135): minting_logic_invoked AND
+/    valid_minting, so an issuance without the substandard's withdrawal
+/    proof rejects even when custody or delegation holds.
+/
+/ What the locked surface does express, kept as code: the pure decision
+/ kernel of transfer_scope_covers (lines 343-350) -- the transfer delegate's
+/ redeemer covers this mint only if its proofs contain TokenExists naming
+/ the SAME registry-node index our RefInput redeemer did. The source folds
+/ list.any over RegistryProof values against expected_proof
+/ TokenExists(own_registry_node_idx); here the proofs arrive as the node
+/ indices of their TokenExists entries (the extraction is a recorded
+/ deviation, and it is exact: a non-TokenExists proof never equals
+/ TokenExists(idx) in the source's own equality, so filtering it out first
+/ cannot change the verdict). The any is spelled in the threshold-count
+/ reduction idiom (KRD-08), which matches the source on the empty edge:
+/ list.any over an empty proof list is False, and an empty index list
+/ counts zero.
+
+transferScopeCovers:{[proofNodeIndices;ownRegistryNodeIdx]
+  coveredCount:+/ownRegistryNodeIdx=proofNodeIndices;
+  coveredCount>=1
+ };

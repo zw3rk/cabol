@@ -1,0 +1,182 @@
+      * unit-id: CU-231-pluto-assembler-examples
+      * corpus-row: CC-0231
+      * source-repo: Plutonomicon/pluto
+      * source-commit: e0b3263702329be09a636a16b64251b15f5e1590
+      * source-path: examples/contracts/sample/validator.pluto
+      * source-sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74
+      * license: Apache-2.0
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: wave-cu-231-pluto-assembler-examples-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+      *
+      * CABOL implementation of the Plutonomicon/pluto assembler sample
+      * validator (examples/contracts/sample/validator.pluto, the
+      * W6-selected subject of the multi-script CU-231 row): the
+      * "give/grab" gift validator, ported 1:1 from its Haskell twin
+      * (src/Sample/Validator/Haskell.hs mkValidator) and driven by the
+      * emulator endpoints (src/Sample/Offchain.hs, src/Main.hs).
+      *
+      * Source policy (validator.pluto:50-62): the validator is
+      * \pkh _ ctx — the FIRST applied argument carries the
+      * beneficiary PubKeyHash, the second (redeemer) is ignored, the
+      * third is the ScriptContext. txInfo = atProduct 0 ctx
+      * (validator.pluto:53); signatories = UnListData (atProduct 7
+      * txInfo) (validator.pluto:55, V1 TxInfo position 7); the script
+      * succeeds only when hasElem pkh txInfoSignatories
+      * (validator.pluto:56), else it traces "beneficiary's sig
+      * missing" and raises Error () (validator.pluto:58-61). The
+      * driver fixes the argument roles: give pays the beneficiary key
+      * as the output Datum (Offchain.hs:47) and grab spends with a
+      * unit Redeemer (Offchain.hs:61). The pluto file's own header
+      * comment "() -> PubKeyHash -> ScriptContext -> ()"
+      * (validator.pluto:49) contradicts its binder order and both
+      * drivers; the datum carries the key.
+      *
+      * Leg mapping:
+      *   - the hand-rolled signatory scan (fix Y-combinator + atIndex
+      *     + hasElem, validator.pluto:2, 17-36) collapses to the
+      *     locked surface's declarative signatory list (SIGNATORY
+      *     ... OCCURS DYNAMIC, LOCK:20-22) plus VALIDATE SIGNATURE,
+      *     whose defined semantics are exactly the source's
+      *     membership test — it "tests whether the full beneficiary
+      *     key hash is in that signatory list" and performs no new
+      *     cryptographic signature operation (PHASE8 AUTH, LD-C3
+      *     section). CBL-17 forbids hand-rolling a membership scan
+      *     where one VALIDATE applies; the CU-148:78-80 precedent
+      *     maps txSignedBy the same way.
+      *   - context plumbing (compose, fst/snd, products/UnConstrData,
+      *     atIndex, validator.pluto:3, 17-26, 39-47) is subsumed by
+      *     the tagged positional LINKAGE (LD-C3: direct subordinate
+      *     items consume successive fields in source order; missing
+      *     and extra fields reject). The source's atIndex-returns-()
+      *     out-of-bounds quirk (validator.pluto:20-21) is unreachable
+      *     here: malformed contexts reject at the boundary decode.
+      *   - failure arm (validator.pluto:58-61): the source's
+      *     "beneficiary's sig missing" trace cannot attach to the
+      *     VALIDATE statement (no ON-failure phrase exists on the
+      *     locked surface; AUTH forbids borrowing ON INVALID), so the
+      *     literal is preserved here in the banner and the signature
+      *     failure is carried by VALIDATE SIGNATURE itself (the
+      *     LOCK:48 / CU-148:79-80 posture). The datum-absence branch
+      *     takes a distinct reason literal per CBL-07.
+      *   - debug traces (Head/Tail, "hasElem: empty"/"hasElem: eq",
+      *     validator.pluto:14-15, 31-33) are observational only and
+      *     dropped; they have no acceptance effect.
+      *
+      * Parameters (CBL-30(3)): the beneficiary key is a script
+      * parameter with no locked parameterization construct, so it is
+      * relocated to the decoded spending datum (GIFT-DATUM /
+      * BENEFICIARY) — the accepted CU-148:63-66, 78-84 shape and the
+      * same parameter-to-datum move the pilot review recorded for
+      * CU-148 (pilot-t17 REVIEW.md:373). Trust-model note: parameter
+      * selection moves from script instantiation to output-datum
+      * configuration.
+      *
+      * Purpose (A9): spending — give funds a script UTxO, grab spends
+      * it (Offchain.hs:42-65). On the locked tagged LINKAGE,
+      * SPENDING-INFO TAG 1 is the one purpose declaration (LD-C3);
+      * SCRIPT-PURPOSE cannot accompany it (CBL-04).
+      *
+      * Net acceptance relation (CBL-28): neither weaker nor stronger
+      * as a policy relation — accept iff a datum is present and the
+      * beneficiary key it carries is among the transaction
+      * signatories. An absent datum fails closed in both (source: the
+      * empty-list arm of hasElem traces and returns False, so
+      * traceIfFalse fails into Error, validator.pluto:30-31, 58-61;
+      * here: the IS NOT OMITTED guard rejects). One disclosed
+      * encoding delta: the source datum is a bare key-hash bytestring
+      * (toBuiltinData beneficiary, Offchain.hs:47) while the locked
+      * OPTIONAL spells the present arm as Just = Constr 0 [payload]
+      * (PHASE8 AUTH, LD-C3), so deployments must wrap the key; a
+      * bare-bytestring datum that the source accepts rejects at the
+      * boundary decode here — fail-closed at the encoding, not a
+      * policy branch. Era note: the source reads V1 TxInfo position 7
+      * for signatories; the locked LINKAGE declares the V3
+      * sixteen-field layout (LOCK:10-29), the CU-148:37-56 precedent
+      * for reading a V1-era signer check through it.
+      *
+      * Surface flags for review: none beyond LOCK/CU-148 forms —
+      * tagged positional LINKAGE, OPTIONAL with IS NOT OMITTED,
+      * VALIDATE SIGNATURE OF ... USING TX-INFO OF SCRIPT-CONTEXT are
+      * all LOCK:10-51 forms. Locked-surface forms are expected to be
+      * rejected by today's pre-lock route (style-guide A6 caveat);
+      * this lane ran no parser or build (lane interlock) — the
+      * controller verifies.
+      *
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-231-PLUTO-SAMPLE-VALIDATOR.
+       AUTHOR. "WAVE-CU-231-PLUTO-ASSEMBLER-EXAMPLES-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+      *
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * The redeemer is ignored by the source (the second binder of
+      * \pkh _ ctx; grab sends unit, Offchain.hs:61) — it stays
+      * opaque, so any redeemer is accepted exactly as in the source.
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      *
+      * The beneficiary key (source first argument, validator.pluto:50;
+      * paid as the output datum, Offchain.hs:47) relocated to the
+      * decoded datum per CBL-30(3). OPTIONAL = Nothing | Just
+      * GIFT-DATUM; deployments wrap the source's bare key-hash
+      * bytestring as Constr 0 [key hash] (banner, encoding delta).
+             03 GIFT-DATUM     USAGE DATA TAG 0 OPTIONAL.
+                04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       GRAB-GIFT.
+      *
+      *    1. A spending datum carrying the beneficiary key is
+      *       required (the source binds it as the first validator
+      *       argument; a missing datum fails hasElem and Errors,
+      *       validator.pluto:30-31, 58-61).
+      *    2. The transaction must be signed by that beneficiary
+      *       (validator.pluto:55-61: hasElem pkh over the signatory
+      *       list, else "beneficiary's sig missing" + Error (); the
+      *       locked VALIDATE SIGNATURE is defined as the same
+      *       membership test, PHASE8 LD-C3).
+      *
+           IF GIFT-DATUM IS NOT OMITTED
+               VALIDATE SIGNATURE OF BENEFICIARY OF GIFT-DATUM
+                   USING TX-INFO OF SCRIPT-CONTEXT
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "BENEFICIARY KEY DATUM IS REQUIRED"
+           END-IF.
+       END CONTRACT CU-231-PLUTO-SAMPLE-VALIDATOR.

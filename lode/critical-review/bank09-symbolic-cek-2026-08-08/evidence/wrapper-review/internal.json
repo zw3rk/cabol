@@ -1,0 +1,12 @@
+{
+  "command": [
+    "/private/tmp/does-not-exist-w10"
+  ],
+  "command_text": "/private/tmp/does-not-exist-w10",
+  "elapsed_seconds": 0.0007779998704791069,
+  "error": "[Errno 2] No such file or directory: '/private/tmp/does-not-exist-w10'",
+  "outcome": "wrapper_internal_failure",
+  "rss_bytes": 1073741824,
+  "status": 126,
+  "wall_seconds": 5.0
+}

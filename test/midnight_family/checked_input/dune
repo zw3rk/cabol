@@ -1,0 +1,4 @@
+(test
+ (name test_checked_input)
+ (libraries cabol.midnight ounit2 yojson str)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))

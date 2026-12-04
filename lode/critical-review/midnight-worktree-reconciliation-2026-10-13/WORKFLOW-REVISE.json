@@ -1,0 +1,100 @@
+{
+  "schema": "cabol-midnight-cleanup-code-review-v1",
+  "reviewer": "gpt-6-astra",
+  "date": "2026-10-13",
+  "verdict": "REVISE",
+  "path": "/Users/angerman/Projects/zw3rk/cabol/lode/critical-review/midnight-worktree-reconciliation-2026-10-13/workflow.py",
+  "sha256": "83a31c91e329f76844ea2a24f6aeac87685c6c3e9f627d809362d6fb558c0f48",
+  "scope": "Concrete driver only; no repeat plan review. No destructive driver phase executed.",
+  "findings": [
+    {
+      "id": "W1",
+      "priority": "high",
+      "lines": [
+        135,
+        139,
+        274,
+        283,
+        299,
+        303
+      ],
+      "problem": "Ignored-file preservation is reduced to directory names. cache_path accepts every regular file or symlink under _build, _build_midnight, .direnv and node_modules. The final pass skips type checks for these paths. Snapshot/final inventories record names, not content/type dispositions, so an existing ignored path replaced with private/unknown data can still pass. This violates the accepted content-based cache classification rule.",
+      "smallest_fix": "Retain cache-bearing candidates unless each ignored entry has an established cache disposition tied to a no-follow type/content snapshot. The existing controller inventory can supply a reviewed exact manifest; revalidate against it immediately before removal. Recheck every ignored entry type, including cache entries, and do not use the broad directory predicate as independent deletion authority. Unknown/new/changed data or incomplete inspection retains the candidate."
+    },
+    {
+      "id": "W2",
+      "priority": "high",
+      "lines": [
+        142,
+        154,
+        268,
+        305
+      ],
+      "problem": "lsof -d cwd detects only process working directories. A process can have an open file, mapped executable or other live use in a candidate while its cwd is elsewhere. In addition, nonempty partial output with return code 1 and diagnostic stderr is accepted as proof of inactivity.",
+      "smallest_fix": "Add a bounded check for open files/executables under each candidate, alongside cwd use. Treat failed, partial or inconclusive process inspection as retention; do not silently accept return-code-1 diagnostic output because some names were returned. Never signal the processes."
+    },
+    {
+      "id": "W3",
+      "priority": "medium",
+      "lines": [
+        211,
+        227,
+        284,
+        312,
+        342,
+        350
+      ],
+      "problem": "finish calls verify_recovery, which rereads manifest source paths. Any recovery manifest entry naming one of the 13 raw source files in a retired worktree will then fail with FileNotFoundError. The verification routine also rewrites the recovery phase during finish rather than checking an immutable verified receipt.",
+      "smallest_fix": "At pre-retirement verification, persist the exact manifest digest, source/destination hashes and committed integration pin as the recovery receipt. Final verification should recheck committed destination blobs against that receipt and validate recorded source unlink/worktree retirement dispositions, without requiring intentionally retired sources to exist. A still-existing source may be checked separately. Preserve initial verification provenance instead of replacing it with the finish HEAD."
+    },
+    {
+      "id": "W4",
+      "priority": "medium",
+      "lines": [
+        79,
+        88,
+        157,
+        165,
+        242,
+        246,
+        259,
+        309,
+        316,
+        336
+      ],
+      "problem": "retire trusts the persisted recovery phase and does not revalidate the saved plan/input/review bindings or archive refs before removing worktrees. Archive equality is checked only in the later branch-deletion loop. The accepted review hash is recorded at snapshot but never checked on resume. Resume therefore does not prove that its destructive preconditions still hold.",
+      "smallest_fix": "Use a common state loader for each phase that verifies saved plan/input/review hashes and a completed snapshot. Before retirement, validate the immutable recovery receipt and verify each exact candidate archive ref still resolves to its expected tip. Recheck candidate archive and direct branch-ref identity immediately before mutation; retain on mismatch. Continue using atomic archive creation and expected-OID deletion. Require an unchanged regular/direct branch ref or use --no-deref for deletion so a symbolic ref cannot redirect the mutation."
+    },
+    {
+      "id": "W5",
+      "priority": "medium",
+      "lines": [
+        90,
+        94,
+        263,
+        266,
+        310,
+        325,
+        346
+      ],
+      "problem": "Several destructive safety guards use assert. Python removes these checks under -O or PYTHONOPTIMIZE, including exact candidate branch/HEAD and lock checks before worktree removal.",
+      "smallest_fix": "Replace destructive/scope/evidence assertions with explicit conditional checks that raise on failure, or reject optimized Python mode at startup before any mutation. Prefer explicit guards for branch, HEAD, lock, archive and completed-action invariants."
+    }
+  ],
+  "positive_checks": [
+    "Archive creation uses update-ref with zero expected OID, so it cannot overwrite an existing archive.",
+    "Branch deletion verifies reviewed tip and archive OID and uses expected-OID deletion; three legacy refs are excluded.",
+    "Public source unlink checks a regular no-follow file, original SHA and committed destination bytes.",
+    "Candidate registration, working state and Git operations are checked again before normal worktree removal; no force removal exists.",
+    "The script itself has no commit/cherry-pick/integration command and cannot accidentally commit foreign staged files. Actual serial integration and named-path/index preservation remain external controller responsibilities; those commands were not reviewed here."
+  ],
+  "probes": [
+    "Read the entire 377-line driver.",
+    "Loaded definitions by compile/exec with a non-main module name; did not invoke driver phases.",
+    "In-memory cache_path probes returned True for _build/private-seed.json, .direnv/unknown-notes.txt, node_modules/private-wallet.json and scripts/test/__pycache__/unrecognized.pyc.",
+    "In-memory mocked lsof result with returncode=1, partial stdout and error stderr was accepted by active_cwds.",
+    "RECOVERY.json did not yet exist at review time; W3 follows directly from the prescribed recovery paths and driver control flow."
+  ],
+  "resume_note": "A crash after unlink/remove but before save currently retains the candidate or loses its completed-action accounting. This fails conservatively for data, but final reporting should reconcile known successful removals from committed evidence, registry/path absence and recorded intent rather than claim all work completed from a stale phase flag.",
+  "limits": "No all-tree inventory repeated, no network/build/test suite, no Git/filesystem mutation except this requested review JSON. No claim of current compiler or release qualification."
+}

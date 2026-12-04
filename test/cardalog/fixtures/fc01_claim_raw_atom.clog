@@ -1,0 +1,7 @@
+% Test-local raw teaching atom. The atom is ordinary Horn bytes, not a
+% hidden family payment_key_hash.
+pred tx_signatory(payment_key_hash::out) is nondet.
+pred tx_validity_lower(integer::out) is semidet.
+pred fc01_claim(integer::out) is semidet.
+
+fc01_claim(Lower) :- tx_signatory(ben), tx_validity_lower(Lower), Lower >= 1000.

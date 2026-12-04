@@ -1,0 +1,598 @@
+      * unit-id: CU-050-projected-nft-whirlpool
+      * corpus-row: CC-0050
+      * source-repo: PaimaStudios/projected-nft-whirlpool
+      * source-commit: 53f8840c25350cbe7509e02e935e801d31ff762e
+      * source-path: cardano/validators/hololocker.ak
+      * source-sha256: b0189eed56c95664b8a3d73e78a7dc93076cc620fc71b560ba7dc64d6546b813
+      * license: MIT
+      * purpose: spending/minting
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-27
+      * lane: w3-cu-0050-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-050-WHIRLPOOL.
+       AUTHOR. "W3-CU-0050-CABOL".
+       DATE-WRITTEN. "2026-09-27".
+      *
+      * CABOL implementation of the Paima Studios projected-NFT
+      * whirlpool lock (hololocker.ak): a state-machine lock for
+      * arbitrary assets. The UTxO datum is a State {owner, status};
+      * a withdrawal request moves it from Locked to Unlocking with a
+      * wait of validity-upper-bound + minimum_lock_time (300000,
+      * hololocker.ak 75), and the later claim requires for_how_long
+      * <= the validity lower bound (195). Owners authenticate three
+      * ways (Owner, 44-53): a PKH signer, a spent NFT, or a Receipt
+      * token minted by this same script — burned on every transition
+      * and rotated by minting a fresh one while Locked.
+      *
+      * Datum (State, Constr 0, source order 18-24):
+      *   0 owner    Owner sum type (opaque here, see below)
+      *   1 status   Status sum type (opaque here, see below)
+      * Owner (Aiken declaration order): Constr 0 PKH[bytes] |
+      *   Constr 1 NFT[policy, name] | Constr 2 Receipt[name]
+      * Status: Constr 0 Locked |
+      *   Constr 1 Unlocking[out_ref, for_how_long]
+      * Redeem (Constr 0, 59-64): 0 partial_withdraw Bool (False =
+      *   Constr 0, True = Constr 1), 1 nft_input_owner
+      *   Option<OutputReference> (Some = Constr 0, None = Constr 1),
+      *   2 new_receipt_owner Option<AssetName>.
+      * MintRedeemer (66-69): Constr 0 MintTokens{total} | Constr 1
+      *   BurnTokens — belongs to the dropped mint arm (below).
+      *
+      * One LINKAGE boundary declares exactly one ScriptInfo
+      * constructor (LD-C3: SPENDING-INFO TAG 1 is the one purpose
+      * declaration; no SCRIPT-PURPOSE on the locked tagged LINKAGE,
+      * CBL-04), so the source's minting endpoint cannot share this
+      * entry: mint invocations reject at the boundary decode. The
+      * mint arm (203-247) is recorded, not silenced (CU-016
+      * convention): BurnTokens requires every minted amount == -1
+      * (219-226); MintTokens{total} derives the expected receipt
+      * names from blake2b_256(cbor.serialise(first spent input's
+      * output_reference) ++ counter) (228-235, 420-435) and requires
+      * each minted name, at quantity 1, to land on an output
+      * carrying inline datum State{Receipt(name), Locked} at this
+      * script's address (364-416). No cbor-serialise probe, no Data
+      * construction, and no mint-map enumeration exist on this
+      * surface (CBL-25), so the arm has no expressible leg here.
+      * Consequence: receipt-owner flows (a claim burns the receipt,
+      * 142; a rotation burns and mints, 142/150) require mint-policy
+      * executions that this artifact does not render — those
+      * transactions reject at the mint endpoint until a companion
+      * mint entry exists.
+      *
+      * Expressibility basis (CU-013/CU-016 probe idiom): the shipped
+      * V3 ScriptContext probe CALL table (src/cps/transform.ml
+      * dispatch table at the base pin) is the expressible side;
+      * every source leg with a probe spelling is translated
+      * (CBL-28(a)):
+      *   - purpose Spend (88): SPENDING-INFO TAG 1 boundary
+      *   - own input (99-100): count-tx-inputs-at-script == 1
+      *   - PKH owner (113-116): data-constr-field-bytes 0 +
+      *     VALIDATE SIGNATURE OF (CBL-17, locked USING form)
+      *   - NFT owner (119-131): Some-ness of nft_input_owner
+      *     (121-122) checked at tag 0; the per-input quantity leg
+      *     (130) is proxied by value-spent-of-asset == 1 (banner)
+      *   - Receipt owner (134-157): the ScriptCredential leg
+      *     (135-137) pins the receipt policy to this script's own
+      *     credential, spelled WS-OWN-HASH; burn == -1 (142) and
+      *     the Locked rotation mint == +1 (150) via
+      *     value-of-mint-asset; new_receipt_owner Some-ness (145)
+      *     at tag 0; Unlocking keeps the owner (153-155)
+      *   - Locked branch (163-187): tx-valid-to for expect Finite
+      *     upper (164-166 — an infinite upper errors the probe,
+      *     same reject direction); for_how_long := upper + 300000
+      *     spelled MOVE + ADD (FC03 ADD form); the Unlocking
+      *     output identified by the read-output-datum-field-data
+      *     probe (find_outputs_offset 178-179/252-264 proxy: the
+      *     first output at this script's credential, inline-
+      *     asserted, fail closed when absent) with its datum
+      *     pinned field-wise: status tag 1, out_ref tx id + index
+      *     == SPENDING-INFO (the implicit out_ref equality of the
+      *     datum comparison, 259 note), for_how_long == upper +
+      *     300000 (174), owner == next_owner (169-176); the
+      *     full-withdraw ADA leg in <= out (352-353) via
+      *     sum-input/sum-output at the script
+      *   - Unlocking branch (189-196): tx-valid-from for expect
+      *     Finite lower (191-193), then for_how_long <= lower
+      *     (195) — the FC05:70-71 probe + IF spelling, because the
+      *     fence compares a datum-carried wait, not a fixed
+      *     deadline, so VALIDATE TIME-RANGE cannot spell it
+      *   - full-withdraw address leg (357): the read probe only
+      *     matches outputs at WS-OWN-HASH
+      * WS-OWN-HASH is this validator's own script hash (= the
+      * receipt policy id and the lock address credential): a
+      * spending validator has no self-hash binding, so the CU-084
+      * r2 disclosed-placeholder spelling (CBL-30(3)) defers
+      * initialization to deployment; unresolved, the census reads
+      * 0, the read probe errors, and every arm rejects (fail
+      * closed).
+      *
+      * Time fences: the source compares RAW validity bounds
+      * (Finite(upper) + 300000 stored, 164-176; for_how_long <=
+      * RAW lower, 195). The tx-valid-to / tx-valid-from probes
+      * return the EFFECTIVE inclusive endpoints (Phase 8 FC01
+      * shared rule: closed t -> t, open t -> t-1 / t+1), so on OPEN
+      * bounds the stored wait is one tick short and the claim
+      * accepts one tick early — a one-tick fail-open on open bounds,
+      * exact on closed bounds; infinite bounds error the probe =
+      * reject, matching expect Finite. The source's own comments
+      * (37, 74) call the bounds slots; on V3 the range is POSIX
+      * time — the arithmetic is preserved as-is either way.
+      *
+      * Recorded gaps on the locked surface (CBL-25/CBL-26;
+      * disclosed, never silenced):
+      *   - Partial withdraw (181-183, 266-325) is FAIL-CLOSED
+      *     (CBL-28b): the output probes are position-blind
+      *     (read-output-datum-field-* reads only the FIRST script
+      *     output), so the remainder output's legs — the inline
+      *     State datum with status == Locked (283-286), adjacency
+      *     after the Unlocking output (271), and its share of the
+      *     value split (309, 313-322) — cannot be pinned.
+      *     Accepting an unchecked remainder authorizes an
+      *     unverified transition (a remainder stamped
+      *     Unlocking{for_how_long: 0} would claim immediately),
+      *     so the arm rejects.
+      *   - Native-token conservation (full: 355; partial:
+      *     313-322) has no asset-enumeration probe; value pinning
+      *     is lovelace-only (CU-013 idiom). The receipt tokens are
+      *     the exception — their mint quantities are pinned via
+      *     value-of-mint-asset.
+      *   - The source's dict-shape patterns — lovelace as the
+      *     first value entry and the ADA-present expects
+      *     (288-306, 336-348) — are not restated; the sum probes
+      *     return 0 for absent lovelace, so a zero-ADA pair
+      *     passes where the source's patterns reject.
+      *   - Whole-datum equality (output.datum == output_datum,
+      *     259) is spelled as per-field pins (owner, status tag,
+      *     out_ref, for_how_long); extra datum fields beyond
+      *     State's two are not pinned, and the output datum's
+      *     root Constr tag (State = Constr 0) is unpinned — the
+      *     read probe extracts fields without a root-tag check,
+      *     so the tag-0 pin exists only on the input-side
+      *     boundary decode (WHIRLPOOL-DATUM USAGE DATA TAG 0).
+      *   - Owner/status/redeemer payload shapes are opaque Data
+      *     destructured with data-constr-* probes; arity is
+      *     enforced de facto by the field walks (TError on short
+      *     field lists), not by the boundary decode.
+      *   - The mint arm: no expressible leg (see above).
+      * Disclosed proxies / strengthenings:
+      *   - NFT leg: value-spent-of-asset(policy, name) == 1 pins
+      *     the total spent quantity but not WHICH input the
+      *     redeemer names (123-130): weaker on input identity,
+      *     stronger against multi-input spends totalling != 1.
+      *   - Input census == 1 (99-100): rejects txs spending
+      *     several whirlpool cells (the source validates each
+      *     spend separately) — stronger (CU-013 disclosure).
+      *   - Unlocking-output identification: the FIRST
+      *     script-credential output must be the Unlocking one;
+      *     find_outputs_offset accepts it anywhere (252-264) —
+      *     stronger (liveness loss when another script output
+      *     precedes it, e.g. a rotation's State{Receipt, Locked}
+      *     shell output).
+      *   - ADA conservation pools ALL script outputs
+      *     (sum-output-value-at-script) where the source pins the
+      *     Unlocking output alone (352-353) — weaker when extra
+      *     script outputs (the rotation shell) carry lovelace.
+      * Net acceptance relation (CBL-28): weaker than the source on
+      * native-token conservation, on the dict-shape ADA-present
+      * corners, on ADA pooling with extra script outputs, on the
+      * NFT input-identity half, on the stake-credential half of
+      * the full-withdraw address leg, on datum fields beyond
+      * State's two, and by one tick on open validity bounds;
+      * stronger on
+      * the input census and on the Unlocking output's first
+      * position; exact on datum presence (IS OMITTED rejects the
+      * Nothing the typed State decode rejects), on owner-arm
+      * selection and each owner's authentication leg, on the
+      * receipt policy := script credential, on the burn/mint
+      * quantity pins (== -1 / == +1 exactly), on the Unlocking
+      * datum's out_ref/for_how_long/owner pins, on the
+      * payment-credential half of the full-withdraw address leg
+      * and on the ADA leg, and on the claim time
+      * fence modulo the open-bound tick; total on the partial arm
+      * (rejects all; the source accepts well-formed ones) — a
+      * liveness loss taken fail-closed (CBL-28b) because the
+      * arm's uncheckable remainder legs authorize unverified
+      * transitions; and total on the minting purpose (boundary
+      * decode, LD-C3).
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *    This validator's own script hash (= the receipt policy
+      *    id and the lock address credential). Disclosed placeholder
+      *    (CBL-30(3)); VALUE SPACES defers initialization to
+      *    deployment (the compiler rejects a VALUE literal narrower
+      *    than the PIC X(28) width, CU-084 round-1 #151).
+       01 WS-OWN-SCRIPT.
+          05 WS-OWN-HASH        PIC X(28) VALUE SPACES.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-013 idiom; the source's ada_policy /
+      *    ada_token_name constants, 77-79).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-CENSUS.
+          05 WS-IN-COUNT        PIC S9(18) USAGE COMP-5 VALUE 0.
+       01 WS-VALUE.
+          05 WS-IN-ADA          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-ADA         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MINT-QTY        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SPENT-QTY       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NEG-ONE         PIC S9(18) USAGE COMP-5 VALUE -1.
+       01 WS-TIME.
+          05 WS-MIN-LOCK        PIC S9(18) USAGE COMP-5 VALUE 300000.
+          05 WS-UPPER           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOWER           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXPECTED-FHL    PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FHL             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-FHL         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-REF-IDX     PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Constr tags of the destructured shapes (banner).
+       01 WS-TAGS.
+          05 WS-R-TAG           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-R-PARTIAL-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-REF-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NREF-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWNER-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STATUS-TAG      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-STATUS-TAG  PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OUT-OWNER-TAG   PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    The decoded datum's owner/status payloads and the owner
+      *    payloads (variable-length bytes; the PIC widths are
+      *    nominal — probe RETURNING binds raw bytestrings).
+       01 WS-DATUM-FIELDS.
+          05 WS-OWNER           USAGE DATA.
+          05 WS-STATUS          USAGE DATA.
+          05 WS-OWNER-PKH       PIC X(28).
+          05 WS-NFT-POLICY      PIC X(28).
+          05 WS-NFT-NAME        PIC X(32).
+          05 WS-RECEIPT-NAME    PIC X(32).
+          05 WS-NEW-NAME        PIC X(32).
+      *    The decoded redeemer payloads (59-64).
+       01 WS-REDEEMER-FIELDS.
+          05 WS-R-PARTIAL       USAGE DATA.
+          05 WS-R-NFT-REF       USAGE DATA.
+          05 WS-R-NEW-RECEIPT   USAGE DATA.
+      *    The continuing Unlocking output's decoded datum
+      *    (read probe).
+       01 WS-UNLOCK-OUTPUT.
+          05 WS-OUT-OWNER       USAGE DATA.
+          05 WS-OUT-STATUS      USAGE DATA.
+          05 WS-OUT-REF         USAGE DATA.
+          05 WS-OUT-RECEIPT-NAME PIC X(32).
+          05 WS-OUT-REF-TXID    PIC X(32).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs (census + sums)
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs (probe + sums)
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint (receipt quantities)
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      * Redeem = Constr 0 [partial_withdraw Bool, nft_input_owner
+      *   Option<OutputReference>, new_receipt_owner Option<AssetName>]
+          02 REDEEMER          USAGE DATA.
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+      * Maybe State = Nothing | Just; State = Constr 0 [owner,
+      * status]. Owner = Constr 0 PKH | Constr 1 NFT | Constr 2
+      * Receipt; Status = Constr 0 Locked | Constr 1 Unlocking —
+      * both opaque here and destructured with data-constr-* probes
+      * (banner).
+             03 WHIRLPOOL-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 OWNER        USAGE DATA.
+                04 STATUS       USAGE DATA.
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-WHIRLPOOL.
+      *
+      *    1. A spending datum is required: the source's typed
+      *       State argument rejects the Nothing; IS OMITTED is
+      *       true only for a valid Nothing (LD-C3).
+      *    2. Own-input census (99-100), redeemer decode (59-64),
+      *       then owner authentication — the source's next_owner
+      *       computation (110-158).
+      *    3. Status branch: Locked -> unlock request (163-187),
+      *       Unlocking -> claim time fence (189-196).
+      *
+           IF WHIRLPOOL-DATUM IS NOT OMITTED
+               PERFORM CHECK-OWN-INPUT
+               PERFORM DECODE-REDEEMER
+               PERFORM DECODE-STATE
+               PERFORM CHECK-OWNER-AUTHORITY
+               PERFORM CHECK-STATE-TRANSITION
+               ACCEPT
+           ELSE
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF.
+      *
+       CHECK-OWN-INPUT.
+      *
+      *    The whirlpool UTxO is the only script input (99-100).
+      *    Several whirlpool cells in one tx are rejected — see
+      *    banner (the source validates each spend separately).
+               CALL "count-tx-inputs-at-script"
+                  USING WS-OWN-HASH RETURNING WS-IN-COUNT
+               IF WS-IN-COUNT IS NOT EQUAL TO 1
+                   REJECT BECAUSE "OWN INPUT NOT FOUND"
+               END-IF.
+      *
+       DECODE-REDEEMER.
+      *
+      *    Redeem = Constr 0 [partial_withdraw, nft_input_owner,
+      *    new_receipt_owner] (59-64). The typed decode rejects
+      *    wrong shapes; here the tag is checked and the field
+      *    walks enforce arity de facto (banner). partial_withdraw
+      *    is a Bool: False = Constr 0, True = Constr 1.
+               CALL "data-constr-tag"
+                  USING REDEEMER RETURNING WS-R-TAG
+               IF WS-R-TAG IS NOT EQUAL TO 0
+                   REJECT BECAUSE "REDEEMER NOT RECOGNISED"
+               END-IF
+               CALL "data-constr-field-data"
+                  USING REDEEMER 0 RETURNING WS-R-PARTIAL
+               CALL "data-constr-tag"
+                  USING WS-R-PARTIAL RETURNING WS-R-PARTIAL-TAG
+               IF WS-R-PARTIAL-TAG IS GREATER THAN 1
+                   REJECT BECAUSE "PARTIAL FLAG NOT A BOOLEAN"
+               END-IF
+               CALL "data-constr-field-data"
+                  USING REDEEMER 1 RETURNING WS-R-NFT-REF
+               CALL "data-constr-field-data"
+                  USING REDEEMER 2 RETURNING WS-R-NEW-RECEIPT.
+      *
+       DECODE-STATE.
+      *
+      *    State = Constr 0 [owner, status] (18-24); the boundary
+      *    decode pinned the tag and arity, the payloads are
+      *    extracted for the owner dispatch and the status branch.
+               CALL "data-constr-field-data"
+                  USING WHIRLPOOL-DATUM 0 RETURNING WS-OWNER
+               CALL "data-constr-field-data"
+                  USING WHIRLPOOL-DATUM 1 RETURNING WS-STATUS
+               CALL "data-constr-tag"
+                  USING WS-OWNER RETURNING WS-OWNER-TAG
+               CALL "data-constr-tag"
+                  USING WS-STATUS RETURNING WS-STATUS-TAG.
+      *
+       CHECK-OWNER-AUTHORITY.
+      *
+      *    The owner is a PKH signer (113-116), a spent NFT
+      *    (119-131), or a burned receipt (134-157). The status tag
+      *    is read before this paragraph (DECODE-STATE); the
+      *    receipt arm peeks it (143-156) — conjunct reorder only,
+      *    the source decodes the same datum.
+               IF WS-OWNER-TAG IS EQUAL TO 0
+      *>    PKH owner: the datum's key hash must have signed (114).
+                   CALL "data-constr-field-bytes"
+                      USING WS-OWNER 0 RETURNING WS-OWNER-PKH
+                   VALIDATE SIGNATURE OF WS-OWNER-PKH
+                      USING TX-INFO OF SCRIPT-CONTEXT
+               ELSE
+                   IF WS-OWNER-TAG IS EQUAL TO 1
+      *>    NFT owner: the redeemer's input reference must be
+      *>    present (121-122, Some = Constr 0) and the NFT must be
+      *>    spent (123-130; the per-input quantity is proxied by
+      *>    the total spent — banner).
+                       CALL "data-constr-field-bytes"
+                          USING WS-OWNER 0 RETURNING WS-NFT-POLICY
+                       CALL "data-constr-field-bytes"
+                          USING WS-OWNER 1 RETURNING WS-NFT-NAME
+                       CALL "data-constr-tag"
+                          USING WS-R-NFT-REF RETURNING WS-REF-TAG
+                       IF WS-REF-TAG IS NOT EQUAL TO 0
+                           REJECT BECAUSE
+                              "NFT INPUT REFERENCE REQUIRED"
+                       END-IF
+                       CALL "value-spent-of-asset"
+                          USING WS-NFT-POLICY WS-NFT-NAME
+                             RETURNING WS-SPENT-QTY
+                       IF WS-SPENT-QTY IS NOT EQUAL TO 1
+                           REJECT BECAUSE "OWNER NFT MUST BE SPENT"
+                       END-IF
+                   ELSE
+                       IF WS-OWNER-TAG IS EQUAL TO 2
+      *>    Receipt owner (134-157): the receipt policy is this
+      *>    script's own credential (135-137 -> WS-OWN-HASH); the
+      *>    old receipt must be burned exactly once (142).
+                           CALL "data-constr-field-bytes"
+                              USING WS-OWNER 0
+                                 RETURNING WS-RECEIPT-NAME
+                           CALL "value-of-mint-asset"
+                              USING WS-OWN-HASH WS-RECEIPT-NAME
+                                 RETURNING WS-MINT-QTY
+                           IF WS-MINT-QTY IS NOT EQUAL TO WS-NEG-ONE
+                               REJECT BECAUSE
+                                  "RECEIPT MUST BE BURNED"
+                           END-IF
+                           IF WS-STATUS-TAG IS EQUAL TO 0
+      *>    Locked: a fresh receipt is minted (143-152, Some =
+      *>    Constr 0, quantity +1) and becomes the next owner
+      *>    (151); its name feeds the Unlocking-datum owner pin.
+                               CALL "data-constr-tag"
+                                  USING WS-R-NEW-RECEIPT
+                                     RETURNING WS-NREF-TAG
+                               IF WS-NREF-TAG IS NOT EQUAL TO 0
+                                   REJECT BECAUSE
+                                      "NEW RECEIPT NAME REQUIRED"
+                               END-IF
+                               CALL "data-constr-field-bytes"
+                                  USING WS-R-NEW-RECEIPT 0
+                                     RETURNING WS-NEW-NAME
+                               CALL "value-of-mint-asset"
+                                  USING WS-OWN-HASH WS-NEW-NAME
+                                     RETURNING WS-MINT-QTY
+                               IF WS-MINT-QTY IS NOT EQUAL TO 1
+                                   REJECT BECAUSE
+                                      "NEW RECEIPT MUST BE MINTED"
+                               END-IF
+                           ELSE
+      *    Unlocking (153-155): no new receipt, owner kept —
+      *    the burn above is the only receipt leg. Any other
+      *    status tag is not a Status (datum decode).
+                               IF WS-STATUS-TAG IS NOT EQUAL TO 1
+                                   REJECT BECAUSE
+                                      "STATE STATUS NOT RECOGNISED"
+                               END-IF
+                           END-IF
+                       ELSE
+                           REJECT BECAUSE
+                              "STATE OWNER NOT RECOGNISED"
+                       END-IF
+                   END-IF
+               END-IF.
+      *
+       CHECK-STATE-TRANSITION.
+               IF WS-STATUS-TAG IS EQUAL TO 0
+                   PERFORM CHECK-UNLOCK-REQUEST
+               ELSE
+                   IF WS-STATUS-TAG IS EQUAL TO 1
+                       PERFORM CHECK-CLAIM
+                   ELSE
+                       REJECT BECAUSE
+                          "STATE STATUS NOT RECOGNISED"
+                   END-IF
+               END-IF.
+      *
+       CHECK-CLAIM.
+      *
+      *    Unlocking (189-196): the stored wait must have elapsed —
+      *    for_how_long <= lower bound (195). tx-valid-from errors
+      *    on an infinite lower bound = the source's expect Finite
+      *    (191-193); open bounds shift one tick (banner).
+               CALL "data-constr-field-int"
+                  USING WS-STATUS 1 RETURNING WS-FHL
+               CALL "tx-valid-from" RETURNING WS-LOWER
+               IF WS-FHL IS GREATER THAN WS-LOWER
+                   REJECT BECAUSE "WHIRLPOOL STILL LOCKED"
+               END-IF.
+      *
+       CHECK-UNLOCK-REQUEST.
+      *
+      *    Locked -> Unlocking (163-187). The wait is stamped from
+      *    the validity upper bound (164-176): for_how_long =
+      *    upper + minimum_lock_time (75). tx-valid-to errors on
+      *    an infinite upper = expect Finite (164-166); open
+      *    bounds shift one tick (banner).
+               CALL "tx-valid-to" RETURNING WS-UPPER
+               MOVE WS-UPPER TO WS-EXPECTED-FHL
+               ADD WS-MIN-LOCK TO WS-EXPECTED-FHL
+      *
+      *    Partial withdraw (181-183, 266-325) is fail-closed: the
+      *    remainder output's legs are position-blind on this
+      *    surface (banner).
+               IF WS-R-PARTIAL-TAG IS EQUAL TO 1
+                   REJECT BECAUSE
+                      "PARTIAL WITHDRAW CANNOT BE VERIFIED"
+               END-IF
+      *
+      *    The Unlocking output is the first output at this
+      *    script's credential, inline-asserted by the read probe
+      *    (find_outputs_offset 178-179 proxy — banner). The
+      *    full-withdraw address leg (357) is the probe's
+      *    credential match itself.
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 0 RETURNING WS-OUT-OWNER
+               CALL "read-output-datum-field-data"
+                  USING WS-OWN-HASH 1 RETURNING WS-OUT-STATUS
+               CALL "data-constr-tag"
+                  USING WS-OUT-STATUS RETURNING WS-OUT-STATUS-TAG
+               IF WS-OUT-STATUS-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "UNLOCKING OUTPUT REQUIRED"
+               END-IF
+      *
+      *    The new state's owner is the next owner (169-176):
+      *    preserved for PKH/NFT, the fresh receipt for a Receipt
+      *    rotation (151).
+               IF WS-OWNER-TAG IS EQUAL TO 2
+                   CALL "data-constr-tag"
+                      USING WS-OUT-OWNER RETURNING WS-OUT-OWNER-TAG
+                   IF WS-OUT-OWNER-TAG IS NOT EQUAL TO 2
+                       REJECT BECAUSE
+                          "UNLOCKING OWNER MUST BE NEW RECEIPT"
+                   END-IF
+                   CALL "data-constr-field-bytes"
+                      USING WS-OUT-OWNER 0
+                         RETURNING WS-OUT-RECEIPT-NAME
+                   IF NOT FUNCTION EQUALS-BYTES(
+                          WS-OUT-RECEIPT-NAME, WS-NEW-NAME)
+                       REJECT BECAUSE
+                          "UNLOCKING OWNER MUST BE NEW RECEIPT"
+                   END-IF
+               ELSE
+                   CALL "data-equals"
+                      USING WS-OUT-OWNER WS-OWNER RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE
+                          "UNLOCKING OWNER MUST BE PRESERVED"
+                   END-IF
+               END-IF
+      *
+      *    The Unlocking datum carries the own output reference
+      *    (173; the implicit out_ref equality of the whole-datum
+      *    comparison, 259 note).
+               CALL "data-constr-field-data"
+                  USING WS-OUT-STATUS 0 RETURNING WS-OUT-REF
+               CALL "data-constr-field-bytes"
+                  USING WS-OUT-REF 0 RETURNING WS-OUT-REF-TXID
+               CALL "data-constr-field-int"
+                  USING WS-OUT-REF 1 RETURNING WS-OUT-REF-IDX
+               IF NOT FUNCTION EQUALS-BYTES(
+                      WS-OUT-REF-TXID, TX-ID OF SPENDING-INFO)
+                   REJECT BECAUSE
+                      "UNLOCKING REFERENCE MUST BE OWN INPUT"
+               END-IF
+               IF WS-OUT-REF-IDX IS NOT EQUAL TO
+                      TX-INDEX OF SPENDING-INFO
+                   REJECT BECAUSE
+                      "UNLOCKING REFERENCE MUST BE OWN INPUT"
+               END-IF
+      *
+      *    The wait equals upper + minimum_lock_time (174).
+               CALL "data-constr-field-int"
+                  USING WS-OUT-STATUS 1 RETURNING WS-OUT-FHL
+               IF WS-OUT-FHL IS NOT EQUAL TO WS-EXPECTED-FHL
+                   REJECT BECAUSE
+                      "UNLOCK WAIT MUST COVER MINIMUM LOCK TIME"
+               END-IF
+      *
+      *    Full withdraw (327-358): lovelace conserved with the
+      *    min-UTxO slack, in <= out (352-353; pooled over script
+      *    outputs — banner). Native-token conservation (355) is
+      *    a recorded gap (banner).
+               CALL "sum-input-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-IN-ADA
+               CALL "sum-output-value-at-script"
+                  USING WS-OWN-HASH WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-OUT-ADA
+               IF WS-IN-ADA IS GREATER THAN WS-OUT-ADA
+                   REJECT BECAUSE "LOVELACE MUST BE CONSERVED"
+               END-IF.
+      *
+       END CONTRACT CU-050-WHIRLPOOL.

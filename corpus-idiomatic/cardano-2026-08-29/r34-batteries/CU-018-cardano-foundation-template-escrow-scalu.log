@@ -1,0 +1,14 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-018-cardano-foundation-template-escrow-scalu.log
+unit: CU-018-cardano-foundation-template-escrow-scalu  corpus-row: CC-0018
+oracle: {"blob_sha": "36f669c97c4c5874f12a1bd4f38af21a3b7b0ff1", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-018-cardano-foundation-template-escrow-scalu.prefail.karda", "path": "escrow/fullstack/scalus/EscrowValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a"}
+claim: RECORDED-GAP
+compile default exit=1
+  diag: KARD-E2905 line 107, column 5-line 107, column 32: unknown function `EscrowPaysSellerFullBalance`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+compile o1 exit=1
+  diag: KARD-E2905 line 107, column 5-line 107, column 32: unknown function `EscrowPaysSellerFullBalance`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+  artifact ships: False
+  located: True  refusal_re match: True
+
+RESULT: CLAIM-VERIFIED

@@ -1,0 +1,16 @@
+{
+ "unit": "CU-110-opshin-example-pool-validator",
+ "corpus_row": "CC-0110",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-110-opshin-example-pool-validator/CU-110-opshin-example-pool-validator.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/pool_validator.py",
+  "note": "fetched at pinned commit 2026-11-24, sha256 match; own-output and datum legs :71-106, arm math :107-128"
+ },
+ "expect_compiles": false,
+ "refusal_re": "PASC-EP-E008.*unknown predicate 'PoolContinuityPreserved'",
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "bare-accept fail-open on all three arms (continuity, datum, math legs inexpressible); located refusal, no artifact ships"
+}

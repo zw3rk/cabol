@@ -1,0 +1,138 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. TREASURY-WITHDRAWAL.
+       AUTHOR. "CABOL-EXAMPLES".
+       DATE-WRITTEN. "2026-05-24".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Phase 5 v5 — execution-payload coupling.
+      *
+      * Spending validator for a treasury UTxO that releases
+      * a fixed amount of a treasury asset to a fixed
+      * recipient. The release is gated on a coupled
+      * proposal_validator EXECUTE in the same transaction:
+      * the proposal datum must be in the QUEUED state and
+      * its PAYLOAD-HASH must commit to (recipient, amount).
+      *
+      * Demonstrates the new "read-input-datum-field" CALL
+      * primitives that walk txInfo.inputs, find the first
+      * input at a target script-hash, and pull a specific
+      * field out of its inline datum.
+      *
+      * Coupling protocol
+      * -----------------
+      *   off-chain: payload_hash = sha256(
+      *       recipient_pkh ||
+      *       integer-to-bytestring(TRUE, 8, amount))
+      *
+      *   The proposal carries that hash in its datum
+      *   (PROP-DATUM field 8). The treasury UTxO carries
+      *   the (recipient, amount) directly. At EXECUTE time:
+      *
+      *     1. proposal_validator transitions QUEUED →
+      *        EXECUTED (verifies deadlines etc.).
+      *     2. treasury_withdrawal — this script — verifies
+      *        the proposal commitment matches its own datum,
+      *        then asserts the recipient is paid.
+      *
+      * Either side reverting reverts the whole tx, so the
+      * two scripts are atomically coupled.
+      *
+      * Real-world generalisation: rather than baking the
+      * recipient and amount into the treasury UTxO, the
+      * treasury could be a generic "discretionary fund" and
+      * the proposal could carry a full payload-spec (recipient,
+      * amount, target-asset) which the treasury validator
+      * extracts via further read-input-datum-field-* calls.
+      * Demoed here in the minimal form to keep the test
+      * surface tight.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+      *    The proposal_validator script hash (same constant
+      *    as proposal_validator.cabol's PROP-SCRIPT).
+           SELECT PROP-SCRIPT ASSIGN TO
+               SCRIPT-HASH
+               "babababababababababababababababababababababababababababa".
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ASSET.
+           05 WS-POLICY-T   PIC X(28) VALUE
+               x"54525452545254525452545254525452545254525452545254525452".
+           05 WS-NAME-T     PIC X(2) VALUE "TR".
+       01 WS-STATE-CONST.
+      *    Must match proposal_validator's WS-STATE-QUEUED.
+           05 WS-PROP-QUEUED  PIC 9(1) VALUE 1.
+       01 WS-PROP-FIELDS.
+      *    Fields read out of the coupled proposal input.
+           05 WS-PROP-STATE     PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-PROP-PAYLOAD   PIC X(32) VALUE SPACES.
+       01 WS-COMMIT.
+      *    Local computation of the expected payload commit.
+           05 WS-AMT-CACHE      PIC S9(18) USAGE COMP-5 VALUE 0.
+           05 WS-AMT-BS         PIC X(8)  VALUE SPACES.
+           05 WS-CONCAT         PIC X(36) VALUE SPACES.
+           05 WS-EXPECTED       PIC X(32) VALUE SPACES.
+       01 WS-PAY.
+           05 WS-PAID-AMT       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TREASURY-TRANSACTION.
+           10 FILLER PIC X(1).
+      *
+       05 TREASURY-REDEEMER.
+           10 FILLER PIC X(1).
+      *
+       05 SCRIPT-INFO.
+
+       10 TREASURY-DATUM.
+           15 RECIPIENT-PKH    PIC X(28).
+           15 AMOUNT           PIC S9(18) USAGE COMP-5.
+      *
+       PROCEDURE DIVISION.
+       WITHDRAW.
+      *    1. Read the coupled proposal's state. Aborts via
+      *       TError if no input at PROP-SCRIPT or if the
+      *       proposal carries a non-inline datum.
+           CALL "read-input-datum-field-int"
+              USING PROP-SCRIPT 2
+              RETURNING WS-PROP-STATE.
+           IF WS-PROP-STATE IS NOT EQUAL TO WS-PROP-QUEUED
+              REJECT BECAUSE
+                 "coupled proposal not in QUEUED state"
+           END-IF.
+      *
+      *    2. Read the proposal's PAYLOAD-HASH (datum field 8).
+           CALL "read-input-datum-field-bytes"
+              USING PROP-SCRIPT 8
+              RETURNING WS-PROP-PAYLOAD.
+      *
+      *    3. Compute expected commitment:
+      *       sha256(recipient || 8-byte-BE amount)
+           MOVE AMOUNT TO WS-AMT-CACHE.
+           MOVE FUNCTION INTEGER-TO-BYTESTRING(
+                  TRUE, 8, WS-AMT-CACHE) TO WS-AMT-BS.
+           MOVE FUNCTION APPEND-BYTESTRING(
+                  RECIPIENT-PKH, WS-AMT-BS) TO WS-CONCAT.
+           MOVE FUNCTION SHA-256(WS-CONCAT) TO WS-EXPECTED.
+           IF WS-PROP-PAYLOAD IS NOT EQUAL TO WS-EXPECTED
+              REJECT BECAUSE
+                 "proposal payload-hash does not commit to this withdrawal"
+           END-IF.
+      *
+      *    4. Recipient must receive the full AMOUNT of the
+      *       treasury asset.
+           CALL "value-paid-to-pubkey"
+              USING RECIPIENT-PKH WS-POLICY-T WS-NAME-T
+              RETURNING WS-PAID-AMT.
+           IF WS-PAID-AMT IS LESS THAN AMOUNT
+              REJECT BECAUSE "recipient underpaid"
+           END-IF.
+      *
+           ACCEPT.
+
+       END CONTRACT TREASURY-WITHDRAWAL.

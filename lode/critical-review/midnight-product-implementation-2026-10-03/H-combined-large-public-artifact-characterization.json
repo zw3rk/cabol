@@ -1,0 +1,182 @@
+{
+  "format": "cabol-midnight-public-large-artifact-characterization",
+  "version": 1,
+  "date": "2026-10-04",
+  "capturedUtc": "2026-10-04T02:56:54.871369+00:00",
+  "sourcePin": "123a3d35bd4250c66d3305d18e423a643e07b73f",
+  "compilerSha256": "91485f3efef2c2d01cc9a28d6c0d309780fdd181cde5740170352465c907003e",
+  "offArtifacts": {
+    "compiler/contract-info.json": {
+      "bytes": 1124,
+      "sha256": "9ced982fc83283b4045013bf6d3e38c3cd90739cd72afe71354ac42ee5f336e1"
+    },
+    "contract/index.js": {
+      "bytes": 5614699,
+      "sha256": "de02d070128b9b52cc1ec1749126054073f415dcc1a815a6bd31d082e266070d"
+    },
+    "contract.compact": {
+      "bytes": 306509,
+      "sha256": "9082c03f635ecc6803a862c438c27dbe43708e9b29841c3439f769667c210787"
+    },
+    "contract.direct-zkir-boundary.json": {
+      "bytes": 6058,
+      "sha256": "6f315f6ba06eb4fff2d0320f4b8118ccc9f2bb2810318558c6a9e38c0a9e4705"
+    },
+    "contract.direct-zkir-comparison.json": {
+      "bytes": 249696779,
+      "sha256": "43125a437ea8931ee3a3c6c0cbcc98d40b7776528cd084b3103e927132ce3378"
+    },
+    "contract.direct-zkir-draft.json": {
+      "bytes": 42334383,
+      "sha256": "35b2a3a6549ce7d231edd3465026d0375ffd11336ccd004f6c2f91fd6ab9df7f"
+    },
+    "contract.direct-zkir-encoder-input.json": {
+      "bytes": 22438451,
+      "sha256": "65c23b2e0f9cf550fe39e96123e590403c583ee1a835866aee9835de042c72eb"
+    },
+    "contract.direct-zkir-official-emitter.json": {
+      "bytes": 39124531,
+      "sha256": "18ed25ef4a4f81fb96933389da419689092cf4ea30835f7a95ec646dca02cd57"
+    },
+    "contract.direct-zkir-official-emitter.map.json": {
+      "bytes": 15784927,
+      "sha256": "b417c309102cd73e088f9445a46e3e1bed0b134da84efaea0a259340760f8b60"
+    },
+    "contract.direct-zkir-official-text.json": {
+      "bytes": 74819105,
+      "sha256": "78b8d7cd75421763076cf9d616d850461188358bac9140457a66b7a848ffca03"
+    },
+    "contract.direct-zkir-plan.json": {
+      "bytes": 26806893,
+      "sha256": "7fe608e8af04fc59290263067f0b4c3ebcfadeb4b487746e06eff12b69bb96d9"
+    },
+    "contract.direct-zkir-raw-artifact.json": {
+      "bytes": 35642815,
+      "sha256": "46ea11bb5e538fa30cc59e344d78c6fee70fa8ed2b1ba2b81c92c9fda835b76e"
+    },
+    "contract.direct-zkir-raw-encoder.json": {
+      "bytes": 23229648,
+      "sha256": "c70b14454fb2b0c0cff46c54548a33099f85ad9110f5955d2ffbb96eb0faf6f1"
+    },
+    "contract.direct-zkir-raw-preview.json": {
+      "bytes": 25520432,
+      "sha256": "7562eb32103e8c70877e13f85b2c8576b93971506a2b15e44dbb26300f9e2e58"
+    },
+    "contract.direct-zkir-raw-text.json": {
+      "bytes": 26896297,
+      "sha256": "8d55517c21f21e3714dd700ac26664fecb74dd5e4ca6b4527474d85f123b264f"
+    },
+    "contract.direct-zkir-wire-program.json": {
+      "bytes": 43007392,
+      "sha256": "5f61d791c9543ac5a80651442aecda618ecfc2b88bd60e8d1b50774763fc1a37"
+    },
+    "contract.midnight-abi.json": {
+      "bytes": 966424,
+      "sha256": "83d4fdd83ed2c0040ba5f942c788f4a1a27aad78085da5ca2927efc6f171f0d1"
+    },
+    "contract.midnight-artifacts.json": {
+      "bytes": 1232656,
+      "sha256": "4119a673da295228ed7f7daf237163ce48ac01b4ff40154d114e35cd7264d21a"
+    },
+    "contract.midnight-exec.json": {
+      "bytes": 5589860,
+      "sha256": "aa020bad40edfbc74459404adf5cce1e78ac15a75a6f64c55a7361eb2c59d0be"
+    },
+    "contract.midnight-ir.json": {
+      "bytes": 2417232,
+      "sha256": "d47bd21da78f633051c184f3df0d3e5b44a9d6c35cf4748a2ad840ad64262ae5"
+    },
+    "contract.midnight-proof-runner-replay.json": {
+      "bytes": 67757,
+      "sha256": "0c40ab22925c17c71f3604355affbd4b61b1ef353da4b2e3549c37fdf6fa3270"
+    },
+    "contract.proof-artifacts.json": {
+      "bytes": 1199635,
+      "sha256": "b74ae0fac4034f0551ff88de577e7696ff5672412e43fe6c4bf18065b8698134"
+    },
+    "diagnostics.json": {
+      "bytes": 2081,
+      "sha256": "5c48eb06e5a94da610f866b784967bc68cea01a29160c2eff0ba99b5eace363f"
+    },
+    "direct-zkir/official-text/run.zkir.candidate": {
+      "bytes": 2996952,
+      "sha256": "31ff95b0bb0a45b1b2a4768d0ebe1935ad567a8e7b891cd498dc365f415cca50"
+    },
+    "direct-zkir/official-text/run.zkir.candidate.map.json": {
+      "bytes": 23111163,
+      "sha256": "8041ff422fd39ecd001c71e194795b8926374037c1f1ed1853996d34a89a260b"
+    },
+    "direct-zkir/raw-artifact/run.zkir.experimental": {
+      "bytes": 3625963,
+      "sha256": "f31d91b8a43fcdd449884d397b28e60f04a88a76f3bd7eb7983fdea7cfe42ea5"
+    },
+    "direct-zkir/raw-artifact/run.zkir.experimental.map.json": {
+      "bytes": 28935950,
+      "sha256": "b071349875bdda0f49426d82639c25ba507a8dfa992ffea5decbfc71e08802a7"
+    },
+    "direct-zkir/raw-encoder/run.zkir.encoder.json": {
+      "bytes": 21087704,
+      "sha256": "2290c7f0f4e8f06a8f6dda8ebd07b89c53da11ef702e562d7bd2fecca88d339d"
+    },
+    "direct-zkir/raw-preview/run.zkir.preview": {
+      "bytes": 3213970,
+      "sha256": "36dae70fc00f3fbf4586edca63b8180e5db7e261413d3c1cc0886eb61acc122f"
+    },
+    "direct-zkir/raw-preview/run.zkir.preview.map.json": {
+      "bytes": 13161674,
+      "sha256": "3118b97ad4a3b6a0a8e52ce33c33ce2a7ba60205664852830aea36d270db77d0"
+    },
+    "direct-zkir/raw-preview/run.zkir.preview.program.json": {
+      "bytes": 19968954,
+      "sha256": "aa4b522d63468e8409cd42bd9de1f9d881bf27f09f06a562f53edd6ac9aa930f"
+    },
+    "direct-zkir/raw-text/run.zkir.candidate": {
+      "bytes": 3625963,
+      "sha256": "f31d91b8a43fcdd449884d397b28e60f04a88a76f3bd7eb7983fdea7cfe42ea5"
+    },
+    "direct-zkir/raw-text/run.zkir.candidate.map.json": {
+      "bytes": 20583365,
+      "sha256": "e0bf74e179a540a0fa2f496b3dcf6ffce7e88346ce39d4b09048009b10f67cac"
+    }
+  },
+  "onRecord": "H-combined-b5-timers-legacy-phase-measurement.json",
+  "sameModeCompilerBytes": true,
+  "byteIdenticalRelativePaths": [
+    "compiler/contract-info.json",
+    "contract/index.js",
+    "contract.compact",
+    "contract.direct-zkir-boundary.json",
+    "contract.direct-zkir-draft.json",
+    "contract.direct-zkir-encoder-input.json",
+    "contract.direct-zkir-official-emitter.json",
+    "contract.direct-zkir-official-emitter.map.json",
+    "contract.direct-zkir-official-text.json",
+    "contract.direct-zkir-plan.json",
+    "contract.direct-zkir-raw-artifact.json",
+    "contract.direct-zkir-raw-encoder.json",
+    "contract.direct-zkir-raw-preview.json",
+    "contract.direct-zkir-raw-text.json",
+    "contract.direct-zkir-wire-program.json",
+    "contract.midnight-abi.json",
+    "contract.midnight-exec.json",
+    "contract.midnight-ir.json",
+    "contract.midnight-proof-runner-replay.json",
+    "diagnostics.json",
+    "direct-zkir/official-text/run.zkir.candidate",
+    "direct-zkir/official-text/run.zkir.candidate.map.json",
+    "direct-zkir/raw-artifact/run.zkir.experimental",
+    "direct-zkir/raw-artifact/run.zkir.experimental.map.json",
+    "direct-zkir/raw-encoder/run.zkir.encoder.json",
+    "direct-zkir/raw-preview/run.zkir.preview",
+    "direct-zkir/raw-preview/run.zkir.preview.map.json",
+    "direct-zkir/raw-preview/run.zkir.preview.program.json",
+    "direct-zkir/raw-text/run.zkir.candidate",
+    "direct-zkir/raw-text/run.zkir.candidate.map.json"
+  ],
+  "differentRelativePaths": [
+    "contract.direct-zkir-comparison.json",
+    "contract.midnight-artifacts.json",
+    "contract.proof-artifacts.json"
+  ],
+  "scope": "Read-only digests of completed first public r7 example artifacts during ownedfullguard before its trapcleanup. Source/binary identical; different canonicaloutputpaths and timingmode. Do not claim wholeartifactidentity, runtimecause or speedimprovement from mismatchedmetadata."
+}

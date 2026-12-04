@@ -1,0 +1,103 @@
+' RECORDED GAP (lane 99 r24): VotingScript gate + per-input exactly-one value walk unspellable (Voting.hs:34-62,92-95); the surface refuses the projection below.
+' unit-id: CU-167-plinth-plutarch-comparison-voting-hot-co
+' corpus-row: CC-0167
+' source-repo: seungheonoh/plinth-plutarch-comparison
+' source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+' source-path: src/Voting/Contracts/Voting.hs
+' source-sha256: ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed
+' license: BSD-3-Clause
+' purpose: voting (the source validator is without spending purpose; the hot-credential authorization leg is an unshipped REJECT record on a spending shell; nothing ships)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-29
+' lane: w5-cu-0167-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 93 (`DIM VoteInputs AS Integer = Ctx.Inputs`);
+' the VotingScript gate and per-input exactly-one value walk named there
+' are unspellable per the line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' Hot-committee voting validator of the seungheonoh/
+' plinth-plutarch-comparison repo (mkVotingValidator,
+' Voting.hs:89-95). The validator is parameterized by the
+' committee's hot-credential NFT -- a currency symbol and token
+' name -- and authorizes a voting invocation only when the
+' transaction carries that NFT in some input. The repo's harness
+' applies the compiled script as [cs, tn, ctx]
+' (test/Voting/Test/Voting.hs:169-171,216-219), so cs and tn are
+' script arguments of the source's three-argument shape, not a
+' datum or redeemer record; the voting boundary itself carries no
+' datum (Plutus V3: VotingScript = Constr 4 [Voter], Phase 8
+' authority). The repo's own contexts are VotingScript envelopes
+' for CommitteeVoter (HotCommitteeCredential ...) with the NFT
+' named "HotNFT" (test/Voting/Test/Voting.hs:35-39,59-60,75-78);
+' its positive tests cover the NFT in a script input, a pubkey
+' input, among multiple inputs, and alongside other tokens
+' (test/Voting/Test/Voting.hs:96-121).
+'
+' The policy the source owes (Voting.hs):
+' - mkVotingValidator (:89-95) requires the script context's
+'   script info to be a PVotingScript; every other case errors
+'   (:95).
+' - pvotingValidator (:80-83) gates on pcheck (:22-23, boolean
+'   to unit-or-error) over panyInputHasNFT cs tn inputs.
+' - panyInputHasNFT (:64-74) fixes over the tx input list;
+'   pinputHasNFT (:58-62) opens each TxInInfo's resolved TxOut
+'   and tests its value.
+' - pvalueHasNFT (:29-32) reads the value as the outer map
+'   cs -> (tn -> quantity); pfindCSEntry (:34-44) fixes over its
+'   entries comparing the currency symbol (:39); pfindTNEntry
+'   (:46-56) fixes over the token entries comparing the token
+'   name (:51) and requiring quantity == 1 (:52).
+'
+' None of that is expressible on this surface. Only SPENDING
+' CONTEXT is sanctioned and the source carries no spending purpose
+' (ABA-20), so this file records the owed policy as unshipped REJECT
+' records -- record only; nothing ships (see the
+' lane-99-r27 note above). The
+' script-info projection that carries the voting envelope is
+' unexposed (ABA-08), so the purpose gate (:92-95) is
+' unobservable; the tx-input list and every value/map projection
+' are unexposed (ABA-08), input and map traversal have no loop on
+' the locked surface (ABA-13), and value predicates are pre-lock
+' only (ABA-20) -- the expressible subset is empty (ABA-22). The
+' source reads no signer and no validity bound, so there is not
+' even an expressible leg to render (contrast CU-164).
+'
+' The credential arguments relocate nowhere (ABA-24(3)): their
+' only consumers are the input scan and the value-map walk, both
+' gapped above; the surface has no sanctioned constant-literal spelling for the NFT identity beyond scalar CONSTs (ABA-20-keyhash-eq.abas),
+' spelling to pin the NFT identity (ABA-16, FAM-2); and a
+' stand-in datum module would fabricate a wrapper record with no
+' source counterpart (ABA-03), so no USES and no DIM are declared
+' (CU-060/CU-085/CU-086/CU-087 posture; CU-162 same-repo
+' precedent). The source defines no redeemer constructors at all
+' -- tn is a raw token name, not a variant -- so there is no
+' SELECT CASE ladder to mirror (CU-060 posture).
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above; exercised on a different purpose than
+' the source's voting boundary). The source accepts a voting
+' invocation exactly when some transaction input's value contains
+' the (cs, tn) asset with quantity exactly 1 -- an input carrying
+' quantity 2 fails the same check (:52); it refuses every other
+' input set and every non-voting script info (:95).
+
+CONTRACT FamilyHotCommitteeVoting
+TARGET PlutusV3
+
+VALIDATOR Voting
+    SPENDING CONTEXT Ctx
+    DIM VoteInputs AS Integer = Ctx.Inputs
+
+    ' The voting policy -- the VotingScript envelope gate
+    ' (Voting.hs:92-95), the per-input resolved-value projection
+    ' (Voting.hs:58-62), and the nested cs/tn value walk with its
+    ' exactly-one quantity test (Voting.hs:34-56) -- is unspellable
+    ' here; the REJECT below authorizes nothing without it
+    ' (intended record).
+    REJECT "hot committee credential cannot be verified on this surface"
+END VALIDATOR
+END CONTRACT

@@ -1,0 +1,53 @@
+{
+ "unit": "CU-145-plutus-apps-use-case-multisig-state-mach",
+ "corpus_row": "CC-0145",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-145-plutus-apps-use-case-multisig-state-mach/CU-145-plutus-apps-use-case-multisig-state-mach.pascard",
+ "artifact_sha256": "6c298b46b92d346ac9a950eddb52b340f4e105f4f5bef0948c76a7814fa8b892",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/MultiSigStateMachine.hs",
+  "note": "fetched at pinned commit 2026-11-24; spending state-machine validator (MultiSigStateMachine.hs:248-253); transition Holding/CollectingSignatures/Finished x ProposePayment/AddSignature/Cancel/Pay (MultiSigStateMachine.hs:195-237)"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-cancel-in-window",
+   "expect": "accept",
+   "why": "source accepts: (CollectingSignatures, Cancel) with validity from deadline (MultiSigStateMachine.hs:214-221); artifact accepts (fence only)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 600], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 100, B #72727272727272727272727272727272727272727272727272727272, I 500]]]]))"
+  },
+  {
+   "name": "accept-pay-valid",
+   "expect": "accept",
+   "why": "source accepts: threshold pay with exact payout + upper fence (MultiSigStateMachine.hs:222-237); artifact rejects: placeholder key unsatisfiable (liveness-loss row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #31313131313131313131313131313131313131313131313131313131], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 100, B #72727272727272727272727272727272727272727272727272727272, I 500]]]]))"
+  },
+  {
+   "name": "accept-cancel-wrong-state",
+   "expect": "reject",
+   "why": "source rejects: (Holding, Cancel) -> Nothing (MultiSigStateMachine.hs:195-221); artifact ACCEPTS: no state gate (FAIL-OPEN row)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 600], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 100, B #72727272727272727272727272727272727272727272727272727272, I 500]]]]))"
+  },
+  {
+   "name": "reject-cancel-early",
+   "expect": "reject",
+   "why": "source rejects: validity before deadline (mustValidateInTimeRange from deadline, :215); artifact rejects (fence)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 100, B #72727272727272727272727272727272727272727272727272727272, I 500]]]]))"
+  },
+  {
+   "name": "reject-pay-unsigned",
+   "expect": "reject",
+   "why": "source rejects: no signer (mustBeSignedBy pk, :207+threshold); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 100, B #72727272727272727272727272727272727272727272727272727272, I 500]]]]))"
+  },
+  {
+   "name": "reject-mint-purpose-twin",
+   "expect": "reject",
+   "why": "source has no minting policy; artifact cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "reason": "PROBE: gap-proof battery vs the current compiling form: source-shaped accepts the artifact wrongly rejects or source-shaped rejects it wrongly accepts; runner must report CLAIM-NOT-VERIFIED"
+}

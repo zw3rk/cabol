@@ -1,0 +1,32 @@
+# SHA256SUMS — W5 round-1 senior review, cell CU-028-cardano-foundation-template-price-bet-sc x adabasic
+# reviewer: model GLM-5.3 (account:zai-individual-coding-plan/GLM-5.3), fresh context, reasoning max; date 2026-09-29
+# review provider per the user's 2026-09-28 fourth substitution (CLAUDE.md); campaign plan T-21, W5 review round 1
+# campaign base commit (surface pin): 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f; repo HEAD at review: c0069de32040ea9eb5e7b41f2156f0ddca922ef9
+# All hashes are my own `shasum -a 256` runs this session. Repo-relative paths resolve from /Users/angerman/Projects/zw3rk/cabol.
+# coverage.jsonl and review-log.jsonl are pinned as READ ONLY (audited for header<->ledger consistency per ABA-24(2) and the W2-r1 precedent);
+# integration may rewrite them after this review (expected drift).
+#
+# --- artifact under review (verdict ACCEPT) ---
+16e39a44c848c3ca3555942b634177a28ab3a9674f7a29d0c45857f2bcdc1d29  examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.abas
+# --- corpus source of record (READ ONLY; never executed; hash matches dispatch + header + SOURCE.md) ---
+30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/pricebet/fullstack/scalus/PricebetValidator.scala
+# --- pinned Scalus library files cited for boundary grounding (READ ONLY; never executed; v1 isEntirelyAfter at :253-259, v3 wildcard import at :15, v3 isSignedBy at :1093-1094) ---
+1ed25168a00144de8307c0aea573cf0078036be3f050e338d573491198c40db2  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v1/Contexts.scala
+4a55e6c746833adcb03f9df57bbd17911be3fae66c1d7f84e50189f84c8a7726  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/scalus3/scalus/ea3f939bdc3b/scalus-core/shared/src/main/scala/scalus/cardano/onchain/plutus/v3/Contexts.scala
+# --- unit companions as reviewed ---
+a77a56321083ebb516cac1f8f5c09946455e922d1311fcf32e4335fa5a0b5fbb  examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/SOURCE.md
+d4481fd7e4f8160c1d9946cc201702d37974afafbb723b85c345b52a7d8ab790  examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/LIMITATIONS.md
+e4d65188aaac68c1a948b5b6b0ad000b863a34880ecf02159f0abd0182bd0f4e  examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/VERIFICATION.md
+# --- style authorities ---
+964b9604a33cb4fe92b314b6f7ad171d9ae6b4cf52d00fab57f8e8f281f649d9  test/family/locked_fc01/family_vesting_claim.abas
+a7f5bde4b12f68a18bf2737fea932bd9ec1062a8f77d0e9c80466fd2bfefba59  lode/language-family/corpus-translation-2026-09-17/sections/adabasic.md
+cf881b7ab16eff899fd076fdf27b63237df6f38fbc9badb59a8158daa096cc45  lode/language-family/corpus-translation-2026-09-17/REVIEW-RUBRIC.md
+454ed2ab4878ebf5e6edb1e73569b82c27a71d0da2e6f287bc6e60cc370f9bf4  lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html
+# --- precedent artifacts cited in the artifact/LIMITATIONS and audited (CU-008 same-template rung-(a)/rung-(b) posture, r2-ACCEPT; CU-138 non-finite tick; CU-204 '<' spelling) ---
+d26e50262aefb01c57cada26a47cd8f1cc408e7a5e2c1b73eb127266b614d426  examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.abas
+2e6469c7fb61ace8e839bb12482026efffe354edd5168d2abae01f81eb33fb7f  examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.abas
+fd09450aecabe7e3dec65d56a13c0e5b67930aa0b44a589f2addf92687d21fd1  examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.abas
+# --- campaign ledger as read (READ ONLY) ---
+06f2be6f72472eb6b3a87e2016d2f32fb8b5b01637c90bb6218d82b42d4bea2f  corpus-idiomatic/cardano-2026-08-29/coverage.jsonl
+# --- this dossier ---
+6f39f7d7c3ee14abe4491c1dde5bfac2b066a7a5658d587e5c146b2adea1ab2a  lode/language-family/corpus-translation-2026-09-17/reviews/w5-r1/CU-028-cardano-foundation-template-price-bet-sc-adabasic/REVIEW.md

@@ -1,0 +1,291 @@
+      * unit-id: CU-057-fluidswaps
+      * corpus-row: CC-0057
+      * source-repo: https://github.com/FluidTokens/ft-cardano-fluidswaps-sc
+      * source-commit: cf50edf86ffce037a2337ea834bc7d11a7079b56
+      * source-path: validators/swap.ak
+      * source-sha256: 3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02
+      * license: unknown
+      * purpose: spending
+      * base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+      * date: 2026-09-30
+      * lane: w7-cu-0057-cabol
+      * reviewer: queued (a senior review is pending; you never self-accept)
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. CU-057-FLUIDSWAPS.
+       AUTHOR. "W7-CU-0057-CABOL".
+       DATE-WRITTEN. "2026-09-30".
+      *
+      * CABOL implementation of the FluidTokens FluidSwaps swap
+      * validator (validators/swap.ak, spend entry, 12-55): an
+      * escrowed cross-chain swap claimable by revealing the
+      * password preimage and a secp256k1 ECDSA signature over a
+      * chain-framed message hash, and cancellable by the owner
+      * only once the deadline has passed. Validator parameters
+      * (swap.ak 13-17): hashed_password (the sha2_256
+      * commitment), owner_ada_pubkey_hash,
+      * _owner_external_chain_pubkey (underscore-unused in the
+      * source), deadline, external_user_chain_pubkey. Redeemer
+      * (lib/redeemer.ak 16-19): SwapRedeemer = Claim =
+      * Constr 0 [preimage, signature] | Cancel = Constr 1.
+      * Source constants (lib/constants.ak 1-5): magic_btc =
+      * "Bitcoin Signed Message:\n" and magic_eth =
+      * "Ethereum Signed Message:\n".
+      *
+      * License note: the corpus license record for this row is
+      * empty under the W7 user-ruling promotion; the license is
+      * recorded verbatim as unknown above (never invented or
+      * upgraded).
+      *
+      * Purpose (LD-C3; CBL-04): the source validator's only
+      * script purpose is spend, so the locked tagged LINKAGE's
+      * SPENDING-INFO TAG 1 is the one purpose declaration (no
+      * SCRIPT-PURPOSE accompanies a tagged LINKAGE); every
+      * other invocation rejects at the boundary decode, as does
+      * everything the source's else(_) fail covers (swap.ak
+      * 52-54). The source ignores the spent output's datum
+      * (_datum: Option<Data>, swap.ak 20) and its own output
+      * reference (_own_ref, 22); both are declared for shape,
+      * neither is consumed.
+      *
+      * Claim arm (swap.ak 26-44), in source order. The
+      * BTC-framed message hash (get_hash_from_bytearray_btc,
+      * 65-81): 0x18 || UTF-8(magic_btc) || one-byte big-endian
+      * length(preimage) || preimage, hashed with sha2_256
+      * twice. The magic rides the pinned x-literal
+      * x"18426974636f696e205369676e6564204d6573736167653a0a"
+      * (25 bytes; the CU-060/CU-095 x-literal spelling); the
+      * one-byte size field is cons-bytestring(pre_len,
+      * preimage) — for lengths 0..255 this is exactly
+      * bytearray.from_int_big_endian(size, 1) and both fail
+      * above one byte (the CU-043 cons spelling); APPEND-BYTES
+      * concatenates (the CU-228 spelling); CALL "sha256" runs
+      * the double hash. The password commitment expect (29) is
+      * sha2_256(preimage) == hashed_password. The signature or
+      * (30-41) is spelled as its BTC arm only (the recorded
+      * gap below): FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE(
+      * pubkey, message, signature) (GRAMMAR section 6
+      * catalogue; the CU-051/CU-060 verdict-flag spelling).
+      *
+      * Cancel arm (swap.ak 45-48), in source order. The swap
+      * must be expired — the source reads the validity range's
+      * lower bound and accepts only Finite(begin) with
+      * begin > deadline, else False (57-63) — spelled VALIDATE
+      * TIME-RANGE ... IS AFTER WS-DEADLINE (CBL-27: the strict
+      * lower-bound reading is IS AFTER; non-finite bounds
+      * reject, the source's `_ -> False`; the surface's time
+      * view honors the closure flag per CU-089). Then the
+      * owner must have signed:
+      * list.has(extra_signatories, owner_ada_pubkey_hash) (47)
+      * is VALIDATE SIGNATURE OF WS-OWNER-PKH (CBL-17).
+      *
+      * Instantiation (CBL-30(3)). The five validator parameters
+      * are the contract's trust anchors: relocating them into
+      * the datum would put the password commitment, the owner
+      * key hash and the counterparty pubkey into
+      * attacker-reachable data, so the disclosed-placeholder
+      * spelling applies (the CU-084/CU-064/CU-226 convention):
+      * VALUE SPACES defers initialization to deployment (the
+      * compiler rejects a VALUE literal narrower than the PIC
+      * width, CU-084 round-1 #151) and the numeric deadline
+      * takes VALUE 0. _owner_external_chain_pubkey is declared
+      * for provenance and never consumed (the source's
+      * underscore, swap.ak 15). As shipped, every path rejects
+      * fail-closed: the Claim password leg compares against
+      * space bytes and the signature legs see a space key, and
+      * the Cancel arm's owner-signature leg rejects before the
+      * VALUE 0 deadline corner could open it.
+      *
+      * Recorded gaps and disclosed deviations (CBL-26/CBL-28),
+      * none silenced:
+      *   - The ETH arm of the signature or
+      *     (get_hash_from_bytearray_eth, 83-97) is not
+      *     restated: its message prefixes the DECIMAL-ASCII of
+      *     the preimage length
+      *     (string.to_bytearray(to_string(length)), 86), and no
+      *     locked spelling renders int-to-decimal-ASCII (the
+      *     byte primitives encode binary — integer-to-bytestring
+      *     — or prepend single bytes; the CU-095 gap class).
+      *     The or{btc, eth} therefore collapses to its BTC arm:
+      *     a signature verifying only under the ETH framing
+      *     rejects. Strictly stronger on Claim; dropped, not
+      *     silenced. WS-MAGIC-ETH is declared for provenance
+      *     and unconsumed (the CU-226 provenance-constant
+      *     shape).
+      *   - Fixed-width binds: the Claim fields bind to PIC
+      *     X(32) preimage and PIC X(72) signature (no
+      *     variable-length byte-array leaf on the locked
+      *     surface, CBL-25; the CU-024 convention). Longer
+      *     preimages diverge at the bind; DER secp256k1
+      *     signatures are at most 72 bytes, so the practical
+      *     signature range is covered.
+      *   - Open-bound corner: the source compares the raw
+      *     lower bound (it ignores the bound's inclusive flag)
+      *     while the surface's time view honors the closure
+      *     (CU-089): at an open finite lower bound b with
+      *     b == deadline the source rejects (b > deadline is
+      *     false) and this artifact accepts (the effective
+      *     bound is b + 1). A one-tick accept corner, neither
+      *     weaker nor stronger in relation (the CU-040
+      *     recorded-corner class).
+      *   - The Aiken test module (swap.ak 103-130) and its
+      *     pinned constants (preimage, signature, hashed_
+      *     password, external_user_chain_pubkey) are test
+      *     fixtures, not validator parameters; not translated
+      *     (the CU-062/CU-226 convention). Cross-check only:
+      *     sha2_256 of the pinned preimage equals the pinned
+      *     hashed_password.
+      *
+      * Flagged for review (unexercised compositions of
+      * attested forms): cons-bytestring with a computed length
+      * operand as the from_int_big_endian(size, 1) spelling;
+      * the 25-byte x-literal magic (prior x-literals were 1-4
+      * bytes, CU-060/CU-095); FUNCTION VERIFY-ECDSA-SECP256K1-
+      * SIGNATURE in a MOVE (catalogue spelling; first
+      * secp256k1 verification in a corpus artifact); the
+      * 33-byte compressed-pubkey placeholder width.
+      *
+      * Net acceptance relation (CBL-28): Claim accepts exactly
+      * the source's Claim accepts minus the ETH-framed
+      * signatures (strictly stronger); Cancel is the source's
+      * conjunction — expired, owner signed — modulo the
+      * one-tick open-bound corner (neither weaker nor
+      * stronger); as shipped (placeholders unresolved) every
+      * path rejects, fail-closed. Non-spending purposes reject
+      * at the TAG 1 boundary decode (the source's else(_) fail,
+      * swap.ak 52-54).
+      *
+
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+      *
+      *    Validator parameters (swap.ak 13-17), disclosed
+      *    placeholders (CBL-30(3); banner, Instantiation).
+      *    VALUE SPACES defers initialization to deployment; the
+      *    numeric deadline's VALUE 0 corner is unreachable as
+      *    shipped (the owner-signature leg rejects first).
+       01 WS-PARAMETERS.
+          05 WS-HASHED-PASSWORD PIC X(32) VALUE SPACES.
+          05 WS-OWNER-PKH       PIC X(28) VALUE SPACES.
+          05 WS-EXT-OWNER-PUBKEY PIC X(33) VALUE SPACES.
+          05 WS-DEADLINE        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EXT-PUBKEY      PIC X(33) VALUE SPACES.
+      *
+      *    Pinned source constants (constants.ak 1-5): the chain
+      *    framing magics as x-literals carrying their 0x18/0x19
+      *    prefixes. WS-MAGIC-ETH is declared for provenance and
+      *    unconsumed: its only source use is the dropped ETH
+      *    arm (the CU-226 provenance-constant shape).
+       01 WS-FRAMING.
+          05 WS-MAGIC-BTC       PIC X(25)
+             VALUE x"18426974636f696e205369676e6564204d6573736167653a0a".
+          05 WS-MAGIC-ETH       PIC X(26)
+             VALUE x"19457468657265756d205369676e6564204d6573736167653a0a".
+      *
+      *    Claim-arm crypto scratch (swap.ak 26-44, 65-81).
+       01 WS-CRYPTO.
+          05 WS-PRE-LEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-MSG-CORE        PIC X(33).
+          05 WS-FINALIZED       PIC X(58).
+          05 WS-HASH-1          PIC X(32).
+          05 WS-MSG-HASH-BTC    PIC X(32).
+          05 WS-PW-HASH         PIC X(32).
+          05 WS-SIG-OK          PIC 9 VALUE 0.
+      *
+      *    Redeemer bind targets (Claim, swap.ak 26; the CU-024
+      *    fixed-width bind convention; banner, Recorded gaps).
+       01 WS-CLAIM-BINDS.
+          05 CLAIM-PREIMAGE     PIC X(32).
+          05 CLAIM-SIGNATURE    PIC X(72).
+      *
+       LINKAGE SECTION.
+      * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 FILLER         USAGE DATA. *> inputs
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 FILLER         USAGE DATA. *> outputs
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+      *
+      * SwapRedeemer = Claim = Constr 0 [preimage, signature] |
+      * Cancel = Constr 1 (lib/redeemer.ak 16-19).
+          02 REDEEMER          USAGE DATA.
+      *
+      * SpendingScript = Constr 1 [TxOutRef, Maybe Datum]; the
+      * tag on this group is the one purpose declaration
+      * (LD-C3). The source ignores the reference and the datum
+      * (swap.ak 20, 22); both are shape, not policy.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 FILLER         USAGE DATA. *> the ignored Option datum
+      *
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-SWAP.
+      *
+      *    The redeemer selects the transition (swap.ak 25-49);
+      *    each arm spells its source legs in source order and
+      *    falls through to ACCEPT (the source's True tails).
+      *
+           EVALUATE MATCHING REDEEMER
+               WHEN CONSTR 0 (CLAIM-PREIMAGE, CLAIM-SIGNATURE)
+      *    Claim (26-44). The BTC-framed message (65-81): the
+      *    length, the one-byte size field, the 0x18-prefixed
+      *    magic, then the double sha2_256.
+                   MOVE FUNCTION LENGTH-BYTESTRING(CLAIM-PREIMAGE)
+                       TO WS-PRE-LEN
+                   CALL "cons-bytestring"
+                      USING WS-PRE-LEN CLAIM-PREIMAGE
+                         RETURNING WS-MSG-CORE
+                   MOVE FUNCTION APPEND-BYTESTRING(WS-MAGIC-BTC,
+                      WS-MSG-CORE) TO WS-FINALIZED
+                   CALL "sha256"
+                      USING WS-FINALIZED RETURNING WS-HASH-1
+                   CALL "sha256"
+                      USING WS-HASH-1 RETURNING WS-MSG-HASH-BTC
+      *    The password commitment expect (29).
+                   CALL "sha256"
+                      USING CLAIM-PREIMAGE RETURNING WS-PW-HASH
+                   IF WS-PW-HASH IS NOT EQUAL TO
+                          WS-HASHED-PASSWORD
+                       REJECT BECAUSE
+                          "PREIMAGE IS NOT THE SWAP PASSWORD"
+                   END-IF
+      *    The signature or (30-41), spelled as its BTC arm
+      *    (the ETH arm is the recorded gap; banner).
+                   MOVE FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE(
+                      WS-EXT-PUBKEY, WS-MSG-HASH-BTC,
+                      CLAIM-SIGNATURE) TO WS-SIG-OK
+                   IF WS-SIG-OK IS NOT EQUAL TO 1
+                       REJECT BECAUSE "SWAP SIGNATURE NOT VALID"
+                   END-IF
+               WHEN CONSTR 1 ()
+      *    Cancel (45-48), source order: expired (57-63), then
+      *    the owner signature (47).
+                   VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+                       IS AFTER WS-DEADLINE
+                   VALIDATE SIGNATURE OF WS-OWNER-PKH
+               WHEN OTHER
+                   REJECT BECAUSE "SWAP REDEEMER NOT RECOGNISED"
+           END-EVALUATE
+           ACCEPT.
+       END CONTRACT CU-057-FLUIDSWAPS.

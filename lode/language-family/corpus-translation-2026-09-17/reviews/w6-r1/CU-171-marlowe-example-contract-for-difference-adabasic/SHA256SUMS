@@ -1,0 +1,5 @@
+3862c8a9a6818c7b57b58224da0efa8e47ef9dcd6942e72c3ab23739b937a8f1  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/CU-171-marlowe-example-contract-for-difference.abas
+29c6be690d5ff388a36390021f4a80e4e27161e1087b778085243906f2c8b8c0  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/SOURCE.md
+4683338b99a13f67eb3b9336b0b5e5874d76c699651f4c483af64a3ef794fe44  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/LIMITATIONS.md
+fe4dc62cddf39f5dfefc568bfb54013e9901cf507258a8f2183db990d4bbb451  examples/corpus-idiomatic/cardano-2026-08-29/CU-171-marlowe-example-contract-for-difference/VERIFICATION.md
+d0df1d1405886a01bed7b069b1689e46baad366f8f607c105bcdcf5bd36f2e1b  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/marlowe-lang/marlowe-cardano/99f432d8ef9d/marlowe-cli/test/inline/role-based/cli/contract-for-differences.yaml

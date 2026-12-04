@@ -1,0 +1,90 @@
+/ unit-id: CU-108-opshin-example-nft-minting-policy
+/ corpus-row: CC-0108
+/ source-repo: OpShin/opshin
+/ source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+/ source-path: examples/smart_contracts/nft_minting_policy.py
+/ source-sha256: 32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3
+/ license: MIT
+/ purpose: minting
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-11-22
+/ lane: l90-r18-cu-108-karda
+/ reviewer: queued
+
+/ One-shot NFT minting policy (OpShin example, validator, lines 10-30),
+/ translated onto the locked Karda surface. The redeemer is itself a
+/ UTxO reference: initial_spend: TxOutRef = context.redeemer (line 17).
+/ The transaction must mint exactly one token under this policy --
+/ exactly one minted name (lines 18-21) of quantity exactly 1 (line
+/ 23) -- whose name is derived from that reference (lines 5-7 and
+/ 24-26): derive_nft_name asserts the output index is below 256 and
+/ concatenates the 32-byte transaction id with that single index byte.
+/ Finally the referenced UTxO must be consumed (lines 28-30), which
+/ makes the mint unrepeatable: once the UTxO is spent, no later
+/ transaction can satisfy the input check again. Any non-minting
+/ script purpose rejects (lines 12-15, assert False, so the file's
+/ actual script purpose stays minting).
+
+/ Mapping (lane 90 r18): the minting purpose now has a locked host --
+/ the mintingValidator combinator over the declared one-field record
+/ (the minting ScriptInfo's own Constr-0 shape; GiftDatumV1.GiftDatum
+/ carries the policy id here, field 0 = the context-derived own symbol,
+/ FAM-2). The policy's decisions are stated as code as far as the
+/ locked channel reaches; the checker stops at the first name the
+/ channel cannot spell (KARD-E2821 below), and no weaker surrogate is
+/ written in their place. The surface now expresses some of their
+/ prerequisites (lane 90 r18 update): the script purpose and the
+/ current policy hash ARE sanctioned now (the mintingValidator
+/ combinator + the declared Constr-0 record, stated as code above);
+/ the scalar mint views, the censuses, the inputs txid/index walk and
+/ the byte views (concat/slice/len/at/int over declared bytes fields)
+/ have landed since. Still missing: the whole-mint map read, the
+/ per-input out_ref projection, redeemer access in the [tx;policy]
+/ channel (the located KARD-E2821 below), TxOutRef payload projection
+/ to bytes, and byte-array literals beyond the quoted-string form.
+/
+/ PURPOSE (source lines 12-15): the script purpose is Minting and the
+/   policy's own symbol is its policy_id; any other purpose rejects.
+/   Stated as code: the mintingValidator combinator fixes the purpose
+/   (a non-minting ScriptInfo rejects against the declared Constr-0
+/   record) and own reads the context-derived policy id.
+/ MINT-SHAPE (source lines 18-23): the transaction's mint under the
+/   own symbol holds exactly one entry, of quantity exactly 1;
+/   multi-name mints and burning reject. (The source's assert text
+/   "Minted ore than one NFT name" carries a typo, preserved here.)
+/ NAME-DERIVATION (source lines 5-7, 24-26): the minted name equals
+/   ref.id + bytes([ref.idx]) for the redeemer reference, with
+/   ref.idx < 256 asserted -- the name is the 33-byte concatenation.
+/ ONE-SHOT (source lines 28-30): at least one transaction input's
+/   out_ref equals the redeemer reference (any, i.e. at-least-one);
+/   consuming the reference makes the mint unrepeatable.
+/ MINT-SHAPE, NAME-DERIVATION and ONE-SHOT as code: the single-name
+/ census is stated (single_name); the quantity leg has no name to key
+/ it by until the derivation lands. The redeemer read, the TxOutRef
+/ payload projection to bytes and the per-input out_ref comparison
+/ ride behind the located KARD-E2821 on `redeemer' (the [tx;policy]
+/ channel is redeemer-blind; the recorded-gap note's named refusal).
+/ Under anyValidator ctx`redeemer is readable (constrTag checks
+/ green), but the payload projection to bytes fails emission, and the
+/ script info must be narrowed first -- so that route states no more.
+/
+/ Under the locked guard idiom these decisions would become separate
+/ require guards with distinct messages carrying the source's own
+/ assert texts; that idiom is reachable only once the context views
+/ and byte-array forms above are themselves sanctioned. The checker
+/ refuses this module, so the artifact admits no transaction at all
+/ -- strictly stronger than the source, which admits only the
+/ one-shot mint transaction shape. The recorded gap stays a gap.
+imports:`PlutusV3`GiftDatumV1;
+mintNft:{[tx;policy]
+  own: policy`beneficiary;
+  single_name: tx[`mint;`count_at(`script)] = 1;
+  initial_spend: redeemer;
+  derived_name: bytes[`concat(first constrFields initial_spend; 0)];
+  consumed: (+/ int[tx[`inputs;`out_ref] = initial_spend]) >= 1;
+  ok: single_name & consumed;
+  require["one-shot nft minting policy"; ok];
+  1b
+ };
+compiledValidator:PlutusV3.mintingValidator[GiftDatumV1.GiftDatum; mintNft];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

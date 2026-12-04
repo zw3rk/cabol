@@ -1,0 +1,69 @@
+(** Family CU-086 parameter validation: Anastasia-Labs Aiken design pattern for
+    authorization hygiene of parameterized script instances. The source is a
+    lib/ module, not a validator: it ships two helper families. The apply_param
+    family (apply_param, apply_prehashed_param, _2/_3 variants, source lines
+    73-168) derives the ScriptHash of an instance by byte-building
+    integer_to_bytearray(True, 1, version) ++ prefix ++ blake2b_224(param)
+    (inserting the 28-byte CBOR header constant #"004c011e581c" before each
+    further parameter) ++ #"0001", then blake2b_224 of the whole; the wrapper
+    family (wrapper, wrapper_2, wrapper_3, wrapper_no_redeemer/_2/_3, lines
+    179-299) is the on-chain half: expect blake2b_224(serialiser(param)) ==
+    hashed_parameter, then delegate to the validator_function callback. Purpose
+    is recorded spending and is not swapped: the wrapper family wraps
+    parameterized spending validators ("instances of a specific spending
+    script, e.g. parameterized by users' wallets", source lines 5-6), while the
+    apply family serves the dependent minting script named in the source doc
+    (lines 4-6) - the CU-084 twin precedent from this same library. Every
+    policy leg is below the locked surface's expressive subset: the apply
+    family needs function declarations (PAS-15(7)), ByteArray concat and
+    integer_to_bytearray (no byte-builtins evidenced; PAS-15(11) bars the
+    operator surface), and the blake2b_224 family (PAS-13: only
+    Context.Redeemer.Sha256 is evidenced); the wrapper family additionally
+    needs higher-order serializer/validator callbacks and generic type
+    parameters (PAS-15(7), PAS-04), and its generic
+    ParameterizedRedeemer/Parameter records are not declarable (PAS-04) with
+    field types that would be fabricated. The expressible subset is therefore
+    the spending program shell alone; its bare accept fails OPEN where the
+    source wrapper accepts only transactions whose redeemer-carried resolved
+    parameter serialises and blake2b_224-hashes to the wrapper's baked-in
+    parameter hash and whose validator_function passes - the artifact is
+    strictly weaker (accepts a strict superset), a recorded deviation, not a
+    silence. The source has no concrete signers, deadlines, datum, or hash
+    literals beyond the two ByteArray consts (recorded here verbatim:
+    param_header_28_bytes = 004c011e581c, postfix = 0001); nothing is
+    fabricated (A7). The off-chain dummy-instance codegen use of apply_* for
+    obtaining prefix values (source lines 29-32) is off-chain codegen and is
+    not translated (W1-selection row note).
+
+    unit-id: CU-086-parameter-validation
+    corpus-row: CC-0086
+    source-repo: Anastasia-Labs/aiken-design-patterns
+    source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+    source-path: lib/aiken-design-patterns/parameter-validation.ak
+    source-sha256: 5bfa97d4b9918fdd6a916358121046cd2ee4641ed352265f6eba7e43bf591d2b
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-22
+    lane: w1-cu-086-pascard
+    reviewer: queued
+    lane l88 (2026-11-13): ported from the retired route-register shape
+    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
+    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
+    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-086-parameter-validation
+    (pinned pluc, default and -O1).
+*)
+program ParameterValidation;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.

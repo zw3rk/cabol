@@ -1,0 +1,21 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.controller/l90-karda/r31/batch-07/CU-114-steak-protocol.prefail.json
+unit: CU-114-steak-protocol  corpus-row: CC-0114
+oracle: {"repo": "STEAKProtocol/STEAKProtocol", "commit": "aee5976e2fd2301854dfeac1c910e897de3df17d", "path": "steak_protocol/onchain/stakechain/stakechain_v1.py", "note": "spend StakeChainV1State with five StateRedeemer arms; UpgradeProtocol needs only check_owner_signed_tx of params.upgrade_approval (538-541); RegisterStake needs holder checks, fee value growth and exact auth-NFT mint (560-603, 111-132, 287-302, 517-525); PRE-GAP battery"}
+claim: RECORDED-GAP
+compile default exit=0
+  diag: warning: [BE-UPLC-STRUCT-W] [pre-opt] Unused binding: lk_shape_head_109_11772
+compile o1 exit=0
+  diag: CPS optimizations: 6 substitutions
+row accept-upgrade-owner-signed  expect=accept
+  why: source accepts: UpgradeProtocol arm with the upgrade_approval owner signature and nothing else required (538-541, util.py:166-168); datum bytes are the best-effort locked-shape StakeChainV1State; artifact rejects (fail-closed 0b), proving the gap
+  default=reject o1=reject MISMATCH
+row reject-upgrade-unsigned  expect=reject
+  why: source rejects: UpgradeProtocol without the owner signature fails check_owner_signed_tx (538-541); artifact rejects: 0b
+  default=reject o1=reject OK
+row reject-bare-register  expect=reject
+  why: source rejects: RegisterStake redeemer with no holder output, no fee growth and no auth-NFT mint fails the holder checks and register-fee legs (560-603); artifact rejects: 0b
+  default=reject o1=reject OK
+rows_tested=3 accepts_matched=0 rejects_matched=2
+
+RESULT: CLAIM-NOT-VERIFIED
+  - row accept-upgrade-owner-signed mismatch (default=reject o1=reject)

@@ -1,0 +1,253 @@
+% unit-id: CU-159-cardano-open-oracle-protocol
+% corpus-row: CC-0159
+% source-repo: mlabs-haskell/cardano-open-oracle-protocol
+% source-commit: 5f8f97e1b8ba35f60e0dae44d0bd79560c96aacf
+% source-path: coop-plutus/src/Coop/Plutus.hs
+% source-sha256: 48299956a86a7e0ca8df5723c032f6edf5ee794582f88a35761c41e15f4aa344
+% license: Apache-2.0
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-29
+% lane: w5-cu-0159-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Cardano Open Oracle Protocol (COOP), source Coop/Plutus.hs: the whole
+% pinned file is the unit (the units row records "multi-script; split at
+% wave selection (5 validators/policies in Coop/Plutus.hs)"). Six on-chain
+% scripts are exported, in source order: fsV (39-43), the Fact Statement
+% sinkhole spending validator; mkFsMp (46-53), the $FS minting policy with
+% Burn/Mint redeemers; certV (396-400), the $CERT sinkhole spending
+% validator; mkCertMp (403-410), the $CERT minting policy; mkAuthMp
+% (507-514), the $AUTH minting policy; and exampleConsumer (608-682), a
+% spending validator template that authenticates a referenced Fact
+% Statement against a trusted currency symbol. Supporting shapes live in
+% the pinned repo beside the unit file (Coop/Plutus/Types.hs): FsDatum =
+% [fs: Data, fsId: ByteString, gcAfter: Extended POSIXTime, submitter:
+% PubKeyHash] (Types.hs:44-55), CertDatum = [id: ByteString, validity:
+% POSIXTimeRange, redeemerAc: asset class] (112-122), and the redeemer
+% enums FsMpRedeemer = FsMpBurn | FsMpMint (64-66), CertMpRedeemer =
+% CertMpBurn | CertMpMint (179-181), AuthMpRedeemer = AuthMpBurn |
+% AuthMpMint (149-151), each constructor carrying an empty record - so
+% each redeemer is tag-only with Burn=0/Mint=1 in declaration order.
+%
+% purpose is minting+spending and is neither swapped nor narrowed (A9;
+% the CU-014 dual-purpose header, CU-061/CU-084 precedent): three minting
+% policies (mkFsMp, mkCertMp, mkAuthMp) and three spending validators
+% (fsV, certV, exampleConsumer).
+%
+% Component census, in source order:
+% - fsV (39-43): spending; the whole policy is pmustBurnOwnSingletonValue
+%   (42) - the own input's non-ADA value must be a single CS/TN asset and
+%   the mint must burn exactly the spent quantity (Aux.hs:419-453, with
+%   pnegate q #== pvalueOf txInfo.mint cs tn at Aux.hs:447). The datum
+%   and the redeemer are ignored (\_ _ ctx, 41).
+% - fsMpBurn (66-97): folds tx inputs (94); an input holding the own
+%   currency symbol (phasCurrency, 77) must carry an FsDatum on its
+%   resolved output (pdatumFromTxOut, 79) whose submitter signs (82) and
+%   whose gcAfter precedes the validity range (pmustValidateAfter, 85);
+%   the accumulated own quantities (88-89) must equal the burned mint
+%   (pmustMintCurrency, 96).
+% - fsMpMint (105-139): validates $AUTH inputs against $CERT reference
+%   inputs (validateAuthInputs, 108); folds outputs (114-128); each
+%   output holding the own symbol must be paid to fsVAddress (170) with
+%   an FsDatum (164) and exactly one token whose name is
+%   blake2b_256(idx:txId) of an unused $AUTH input (phashInput, 212-220;
+%   fsMintParseOutputWithFs, 148-206); all $AUTH inputs must be used
+%   (restAuths #== pnil, 134); the accumulated tokens must equal the
+%   mint (138).
+% - validateAuthInputs (233-263) + parseInputWithAuth (270-309): a $AUTH
+%   input is validated by finding a parsed CertDatum whose cert'id names
+%   a token the input holds with quantity > 0 (285-299); every validated
+%   $AUTH must burn (262).
+% - parseCertReferences (311-331) + parseRefWithCert (339-368): folds
+%   REFERENCE inputs (pfoldTxRefs, 330) holding the $CERT symbol; each
+%   ref input's CertDatum must have cert'id matching its $CERT token
+%   name (359) and a validity interval containing the tx validity range
+%   (pcontains cert'validity txInfo.validRange, 366).
+% - certV (396-400): spending; pmustBurnOwnSingletonValue (399), the
+%   fsV shape for $CERT.
+% - certMpBurn (423-470): folds inputs holding the own symbol (433); per
+%   input a CertDatum is read (435); the tx must validate after the
+%   cert's validity "to" bound (445-446); at least one $CERT-RDMR token
+%   of the datum's redeemerAc must be spent (pmustSpendAtLeast, 451);
+%   the spent own value must be exactly the datum's singleton (454-460);
+%   the accumulated tokens must burn (468).
+% - certMpMint (482-504): pmustSpendAtLeastAa (489) - fold inputs
+%   (568-587), accumulate the $AA quantities (581), require at least
+%   requiredAtLeastAaQ of them (590), and derive the token name as
+%   blake2b_256 of the concatenated idx:txId bytes (579, 591); exactly
+%   one $CERT of that name is minted (493) and paid to certVAddress with
+%   a CertDatum whose cert'id equals the minted token name (497-503).
+% - authMpMint (522-536): pmustSpendAtLeastAa (530); at least one $AUTH
+%   of the derived name must be minted (534).
+% - authMpBurn (542-555): the own currency's share of the mint must be
+%   entirely negative (ownValue #< mempty, 553).
+% - exampleConsumer (608-682): spending over a trustedCs parameter
+%   (608-610); takes the HEAD of txInfo.referenceInputs (615), requires
+%   it to carry the trusted symbol (phasCurrency, 620), parses its
+%   FsDatum (625), and asserts the embedded fact-statement map: "array"
+%   = [1,2,3] (636), "boolean" = true (641), "null" = Constr 2 []
+%   (645-647), "integer" = 123 (652), "big_integer" = Constr 3
+%   [12300000000000000000000000, 0] (655-659), "real" = Constr 3
+%   [123123, -3] (662-666), "big_real" = Constr 3
+%   [12300000000000000000000000123, -3] (669-673), "string" = "Hello
+%   World" (676-678).
+%
+% Locked-surface expressibility (CLG-15) - every policy leg rides on
+% unattested forms. 1. Input/output/reference-input enumeration and
+% value reads (pfoldTxInputs 94/256/466/587, pfoldTxOutputs 125,
+% pfoldTxRefs 330, phasCurrency 77/117/248/433/573/620, pcurrencyValue
+% 88/174/324/458/550, pvalueOf 294/359/581, pfindOwnInput Aux.hs:425):
+% no attested relation reads tx inputs, outputs, or reference inputs or
+% their values (the repo-wide census; the CU-026/CU-113 records and
+% CU-130 legs 2-3). 2. Datum reads off OTHER outputs (pdatumFromTxOut
+% 79/164/353/435/625 - never the spent datum): input-output datum
+% access and the second datum decode are unexpressible (the CU-117
+% recorded gap); the locked head binds only the spent datum, and fsV/
+% certV/exampleConsumer ignore even that (\_ _ ctx, 41/398/610).
+% 3. The mint field (pmustMintCurrency Aux.hs:246-255,
+% pmustBurnOwnSingletonValue Aux.hs:419-453, authMpBurn 550-553,
+% authMpMint 534): TxInfo field 4 is unexposed (the CU-084/CU-104/
+% CU-108/CU-113/CU-110 leg 3 dispositions). 4. blake2b_256 construction
+% of token names (phashInput 212-220, pmustSpendAtLeastAa 579 and 591):
+% hash construction has no form - the only hash-adjacent form on this
+% surface is the pre-lock sha256_eq/2 equality (FC06), which neither
+% constructs a name nor covers blake2b (the CU-014/CU-130 recorded
+% disposition). 5. Value algebra (accumulation shouldBurn <> inv
+% ownSpent 89, PValue.psingleton 185/454/493, pnormalize 283,
+% passertPositive 328, the singleton equalities 458): unattested (the
+% CU-050/CU-026 records, CU-110 leg 4). 6. Interval containment over a
+% datum-borne range (pcontains cert'validity txInfo.validRange, 366;
+% pmustValidateAfter builds [after,+inf) over the tx range,
+% Aux.hs:258-268): only tx_validity_start/2 is attested and no form
+% reads a full interval from a datum - unlike CU-117's
+% contains(make_from(d), r), which reduced to F >= d because the source
+% interval is [d,+inf), cert'validity is an arbitrary datum interval
+% and admits no reduction to the effective lower bound. 7. Address
+% equality and pay-with-datum (fsVAddress 170-172,
+% pmustPayCurrencyWithDatumTo 497-503): addresses are unexposed (the
+% CU-103/CU-110 leg 7 records). 8. Token-name and AssocMap-key identity
+% (cert'id vs token names 291/359, plookup over the fact statement
+% 631-678): token names and map keys are unexposed as values. 9. The
+% fact-statement assertions themselves (list/integer/boolean/constr/
+% bytestring equalities, 636-678) consume legs 2+8 data and add no
+% expressible comparison of their own.
+%
+% The only attested shape any component could carry is the
+% spending_script head gate (fixture family_vesting_claim.clog:14) -
+% and all three spending components (fsV, certV, exampleConsumer)
+% ignore their datum and redeemer in the source, so a shell clause over
+% the gate alone would accept EVERY well-formed spending context. That
+% shell is refused exactly as CU-103 (:90-95), CU-113 and CU-130
+% refused it: the purpose gate and context shape alone are not a
+% policy. For the three minting policies the purpose itself is
+% unattested (a would-be minting_script/1; V3 MintingScript = Constr 0
+% [CurrencySymbol]; fixture:14 attests only spending_script), and the
+% CU-201 _ScriptInfo stand-in is NOT taken here, for the CU-014 reason:
+% a _ScriptInfo head would match spending contexts too and accept every
+% spending context guard-free - widening the very gate this surface
+% cannot otherwise state. No leg is expressible, so there is no
+% expressible subset beyond the entry declaration.
+%
+% Posture (CLG-17, whole-row rung (b)): reject-all with the tag-fact
+% ladder (the CU-017/CU-103/CU-110/CU-130 whole-policy precedent).
+% export_validator declares the entry, the six facts carry the source's
+% redeemer constructor ids - FsMpBurn=0/FsMpMint=1, CertMpBurn=0/
+% CertMpMint=1, AuthMpBurn=0/AuthMpMint=1 (Types.hs:64-66, 179-181,
+% 149-151; declaration order under PlutusTypeData; each constructor's
+% PDataRecord '[] is an empty payload, so the tag is the whole redeemer
+% shape) - and NO clause satisfies the entry, so no admissible context
+% matches and every context rejects (a solution accepts, no solution
+% rejects, LD-D1). The spending validators' redeemers are ignored in
+% the source and carry no tag facts. Rung (c) fail-open is reserved
+% for no-op-ish source accepts, which none of these six policies is.
+% Net acceptance relation (CLG-17): strictly STRONGER than the source -
+% every context rejects where the source conditionally accepts
+% burn-gated sinkhole spends, AUTH-validated $FS mints, AA-gated
+% $CERT/$AUTH mints, expired-cert collections that spend the $CERT-RDMR
+% token, and trusted-oracle consumer reads, and nothing is accepted
+% where the source rejects.
+%
+% Parameters (CLG-19.3): the deployment-applied policy/validator
+% parameters - PFsMpParams{fmp'coopAc, fmp'fsVAddress, fmp'authParams}
+% (Types.hs:75-85), PAuthParams{ap'authTokenCs, ap'certTokenCs}
+% (Types.hs:94-104), PCertMpParams{cmp'authAuthorityAc,
+% cmp'requiredAtLeastAaQ, cmp'certVAddress} (Types.hs:160-170),
+% PAuthMpParams{amp'authAuthorityAc, amp'requiredAtLeastAaQ}
+% (Types.hs:131-140), and exampleConsumer's trustedCs (608-610) - have
+% no cardalog call site: every leg that would consume them is a
+% recorded gap, values are fixed at deployment, and no hex literal is
+% fabricated (CLG-10; the CU-104 pool_nft_cs and CU-019
+% factory_marker_policy disposition). The datum contracts FsDatum and
+% CertDatum are recorded in this header as the datum contracts and in
+% no datum module (the CU-104/CU-113/CU-130 skeleton precedent - no
+% clause references a datum shape).
+%
+% Time-fence note (CLG-16): the source's only time fences take their
+% bounds from datums on inputs/reference inputs (fd'gcAfter, 85;
+% cert'validity, 445-446) or build a containment over the full
+% validity range (Aux.hs:258-268), so no helper-boundary mapping lands
+% on the surface: tx_validity_start/2 is never called, and the
+% strict-vs-inclusive reading of pmustValidateAfter (pcontains over
+% [after,+inf), bound strictness carried by the datum's Extended
+% constructor) is recorded here, not spelled.
+%
+% Skeleton notes (CLG-02): one module, the schema module import only;
+% no datum module (no clause references a datum shape); no
+% traversal_bound because no clause enumerates signatories - unused
+% bounds are located errors (LD-D2, CLG-13); the source's signer
+% checks (pmustBeSignedBy, 82) live entirely inside gapped legs and no
+% bound is invented for them. The LD-D3 predicate/argument/determinism
+% declarations carry the six tag facts (the CU-017 pattern); they are
+% authority-sanctioned supplemental forms, not fixture-attested
+% (CLG-12). Locked-form artifact: accepted-pending-route per A6 (the
+% locked fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22; the controller verifies the route).
+
+:- module(cu159_cardano_open_oracle_protocol, [coop_validator/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(coop_validator/1).
+
+% Redeemer tag-fact ladder (CLG-17 reject-all form; LD-D3 declarations
+% in the CU-017/CU-130 pattern). The facts carry the three minting
+% policies' redeemer constructor ids in source declaration order -
+% FsMp Burn/Mint, CertMp Burn/Mint, AuthMp Burn/Mint, each Burn=0/
+% Mint=1 (Types.hs:64-66, 179-181, 149-151) - and nothing selects
+% them: no selected_* relation is defined and no entry clause exists.
+:- predicate(fs_mp_burn_tag/1).
+:- argument(fs_mp_burn_tag/1, 1, integer, in).
+:- determinism(fs_mp_burn_tag/1, semidet).
+:- predicate(fs_mp_mint_tag/1).
+:- argument(fs_mp_mint_tag/1, 1, integer, in).
+:- determinism(fs_mp_mint_tag/1, semidet).
+:- predicate(cert_mp_burn_tag/1).
+:- argument(cert_mp_burn_tag/1, 1, integer, in).
+:- determinism(cert_mp_burn_tag/1, semidet).
+:- predicate(cert_mp_mint_tag/1).
+:- argument(cert_mp_mint_tag/1, 1, integer, in).
+:- determinism(cert_mp_mint_tag/1, semidet).
+:- predicate(auth_mp_burn_tag/1).
+:- argument(auth_mp_burn_tag/1, 1, integer, in).
+:- determinism(auth_mp_burn_tag/1, semidet).
+:- predicate(auth_mp_mint_tag/1).
+:- argument(auth_mp_mint_tag/1, 1, integer, in).
+:- determinism(auth_mp_mint_tag/1, semidet).
+
+fs_mp_burn_tag(0).
+fs_mp_mint_tag(1).
+cert_mp_burn_tag(0).
+cert_mp_mint_tag(1).
+auth_mp_burn_tag(0).
+auth_mp_mint_tag(1).
+
+% Reject-all posture (see header): coop_validator/1 is intentionally
+% given no clause - the exported entry has no solution in any context,
+% and no solution rejects (LD-D1). Nothing is invented to close the
+% gapped legs (CLG-15): the input/output/reference-input value scans,
+% the off-spent-datum reads, the mint-field equalities, the blake2b_256
+% token-name derivations, the value algebra, the datum-borne interval
+% containment, the address and pay-with-datum checks, the $AA quantity
+% accumulation, and the fact-statement assertions are recorded
+% capability gaps, never silent drops (A2).

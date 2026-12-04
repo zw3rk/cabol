@@ -1,0 +1,187 @@
+% unit-id: CU-118-smart-contracts-for-ai-inference-payments
+% corpus-row: CC-0118
+% source-repo: https://github.com/unboundedmarket/Smart-Contracts-for-AI
+% source-commit: 85fd9d2bf2632e517fcfc701291a37e3a7c84bf0
+% source-path: onchain/contract.py
+% source-sha256: b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017
+% license: GPL-3.0
+% purpose: spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-30
+% lane: w7-cu-0118-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% AI-inference payment subscriptions (unboundedmarket
+% Smart-Contracts-for-AI; onchain/contract.py, validator at lines 58-179,
+% OpShin). A subscriber locks funds at the script address under a
+% SubscriptionDatum (lines 43-52) naming the subscription owner, the
+% model owner, the next payment date, the payment interval and amount,
+% the payment token, a pause flag and the pause start time; the module
+% helper amount_of_token_in_output (lines 55-56) counts that token in a
+% given output. Three redeemers (lines 8-40) drive the life cycle:
+% UnlockPayment = CONSTR_ID 0 carrying input_index/output_index,
+% UpdateSubscription = CONSTR_ID 1 bare, and PauseResumeSubscription =
+% CONSTR_ID 2 carrying a pause bool. The model owner collects due
+% installments, the subscription owner restructures or consumes the
+% subscription UTxO at will, and the model owner can pause or resume it.
+%
+% assert isinstance(purpose, Spending) (line 66) becomes the
+% spending_script head: any other script purpose is ordinary clause
+% failure (CLG-03). The spent datum decode is the just(...) head: a
+% missing or Nothing datum fails there, as the source's typed datum
+% parameter requires (the CU-112/CU-106 mapping). The purpose's
+% tx_out_ref is the named ignore _TxOutRef, checked completely by the
+% schema (CLG-04, CLG-05).
+%
+% Redeemer dispatch follows the FC05/FC06 tag idiom (CLG-08, CLG-09) in
+% source CONSTR_ID order 0/1/2, pending-route on the locked surface
+% (CLG-15). The redeemer is payload-bearing (the input/output indices,
+% the pause bool) and no locked construct reads a redeemer payload, so
+% no leg reads it beyond its tag (CLG-09, CLG-15; the CU-106 treatment).
+%
+% UpdateSubscription (lines 68-73) is fully expressible and faithful:
+% the whole check is the subscription owner's signature (line 71) - the
+% docstring's "increase subscription payment, cancel subscription, add
+% funds" (lines 23-24) is off-chain freedom, not an on-chain check -
+% rendered as tx_signer/2 over the datum's owner field (CLG-06).
+%
+% UnlockPayment (lines 75-116) keeps its tag fact but no clause (CLG-17
+% rung (b), the CU-017 RecipientDeposit / CU-106 Micropayments posture):
+% the leg authorizes moving subscribed funds, and its constraining
+% guards are inexpressible, so accepting on the expressible subset would
+% admit paused or unlimited withdrawals. That expressible subset - the
+% model-owner signature (lines 82-85) and the matured-subscription fence
+% after_ext(tx_info.valid_range, next_payment_date) (lines 90-92) - is
+% deliberately not rendered as accepting guards (the CU-062 recorded
+% decision, matching this unit's pascard and adabasic siblings); the
+% would-be fence spelling is tx_validity_start(TxInfo, From),
+% From > NextPaymentDate - CLG-16 pins after_ext STRICT, and this
+% session's read of onchain/utils.py:11-20 grounds it: the helper
+% compares an upper bound taken closed at t against the range's lower
+% bound and passes only when the effective lower bound is strictly
+% above t, equal limits failing on a closed lower bound (CU-041
+% spelling; not the opshin contains() inclusive family). The
+% inexpressible guards: the not-paused gate (line 88 - negation over a
+% datum bool, unattested, CLG-15), the indexed own-input/own-output
+% selection inputs[redeemer.input_index] / outputs[redeemer.output_index]
+% (lines 78-79 - positional list access behind a redeemer payload, no
+% Horn spelling, the CU-083 record), the token-counted funds floor
+% output_amount > input_amount - payment_amount (lines 94-100 -
+% amount_of_token_in_output over an indexed output, plus subtraction and
+% strict comparison: no output/value relation, the CU-094/CU-105/CU-106
+% record, and no arithmetic), and the rollover arithmetic payment_time +
+% payment_intervall (line 103).
+%
+% Source-side defect, recorded not repaired: the UnlockPayment branch
+% computes new_subscription_datum (lines 106-115) and resolves
+% output_datum (line 116) but never asserts their equality - the
+% branch's "(5) check" comment (line 105) is dead in the source, unlike
+% the PauseResumeSubscription branch's assert (lines 169-170). Both
+% siblings record the same no-op; nothing is added here.
+%
+% PauseResumeSubscription (lines 118-175) likewise keeps its tag fact
+% and no clause (CLG-17(b)): only the model-owner signature (lines
+% 121-124) is expressible, and alone it would authorize unverified
+% pause/resume datum rotations. Gapped with it: the inputs[0]/
+% outputs[0] single-script-input reads (lines 127-128; the source's
+% "Assuming single script input" remark is commentary, not policy), the
+% current-time read off the validity lower bound (line 131 - the raw
+% bound feeds datum construction here, and on this surface the bound is
+% exposed only as tx_validity_start comparisons), the pause/resume fork
+% on the redeemer bool (lines 133/147 - a payload with no reader), the
+% already-paused / not-paused datum asserts (lines 135, 149 - negation,
+% CLG-15), the pause-duration and date-extension arithmetic (lines
+% 152-155), the continuation-datum construction and the output-datum
+% equality (lines 137-146, 157-166, 169-170 - no datum construction, no
+% output-datum resolution, no structural equality over outputs) and the
+% funds-unchanged token equality (lines 173-175).
+%
+% Any other redeemer rejects in both source and translation: only the
+% 0/1/2 tag facts exist, so no other redeemer selects a clause
+% ("Invalid Redeemer", lines 178-179).
+%
+% Net acceptance relation (CLG-17): strictly STRONGER than the source.
+% The artifact accepts exactly the spending contexts whose redeemer is
+% UpdateSubscription and whose subscription owner signs - the same
+% class the source accepts on that leg - and rejects everything else.
+% The source additionally accepts model-owner-signed unlocks and
+% pause/resumes under their funds and datum gates (on UnlockPayment
+% without any continuation-datum assert at all); every such context is
+% rejected here, and nothing the source rejects is accepted. The
+% disclosed cost is the model owner's installment-withdrawal and
+% pause/resume liveness on this artifact, shared with the siblings.
+%
+% The imported datum module subscription_datum_v1 carries
+% SubscriptionDatum in source field order (lines 44-52) as
+% subscription_datum(Owner, ModelOwner, NextPaymentDate,
+% PaymentIntervall, PaymentAmount, PaymentToken, IsPaused,
+% PauseStartTime): the two key-hash fields type as payment key hashes by
+% their expressible use, the signatory comparisons (lines 71, 83, 122;
+% the CU-112/CU-106 typing precedent); the two times ride as
+% POSIX-millisecond integer positions and the token and bool positions
+% carry no typed reading - those six feed only the gapped guards above.
+% Datum schema modules are named locked-surface imports but not yet
+% resolvable products at the base commit (accepted-pending-route, A6,
+% CLG-15).
+%
+% Skeleton notes (CLG-02): the opshin prelude/builtins imports and the
+% onchain.utils import are library plumbing, not policy, and are not
+% translated. Locked-form artifact: accepted-pending-route per A6 -
+% today's check route still rejects the locked fixture surface (style
+% guide read-first item 1, HARNESS.md baseline 2026-09-22, exit 1
+% CLOG-LC2-E-PARSE); the controller verifies the route.
+
+:- module(cu118_smart_contracts_for_ai_inference_payments,
+          [subscription_spend/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(subscription_datum_v1).
+
+:- plutus(v3).
+:- export_validator(subscription_spend/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% Tag predicates are tests over a tag integer: in and semidet (LD-D3),
+% the CU-037/CU-061 spelling. The unlock_payment (Constr 0) and
+% pause_resume_subscription (Constr 2) facts are kept as the CLG-17
+% tag-fact ladder for their fail-closed legs; no selector is declared
+% for either because no clause selects them (the CU-106 treatment).
+:- predicate(unlock_payment_tag/1).
+:- argument(unlock_payment_tag/1, 1, integer, in).
+:- determinism(unlock_payment_tag/1, semidet).
+:- predicate(update_subscription_tag/1).
+:- argument(update_subscription_tag/1, 1, integer, in).
+:- determinism(update_subscription_tag/1, semidet).
+:- predicate(pause_resume_subscription_tag/1).
+:- argument(pause_resume_subscription_tag/1, 1, integer, in).
+:- determinism(pause_resume_subscription_tag/1, semidet).
+:- predicate(selected_update/1).
+:- argument(selected_update/1, 1, integer, out).
+:- determinism(selected_update/1, semidet).
+
+unlock_payment_tag(0).
+update_subscription_tag(1).
+pause_resume_subscription_tag(2).
+
+selected_update(Action) :- tx_redeemer_constr(Action),
+                           update_subscription_tag(Action).
+
+% The head exposes the complete outer V3 path used by this validator;
+% the surviving clause is UpdateSubscription (source lines 68-73): the
+% subscription owner's signature is the whole check. The UnlockPayment
+% and PauseResumeSubscription tags select no clause (header posture):
+% ordinary clause failure is their rejection path (LD-D1).
+subscription_spend(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(subscription_datum(Owner, _ModelOwner,
+                                                _NextPaymentDate,
+                                                _PaymentIntervall,
+                                                _PaymentAmount,
+                                                _PaymentToken,
+                                                _IsPaused,
+                                                _PauseStartTime))))
+) :-
+    selected_update(Action),
+    tx_signer(TxInfo, Owner).

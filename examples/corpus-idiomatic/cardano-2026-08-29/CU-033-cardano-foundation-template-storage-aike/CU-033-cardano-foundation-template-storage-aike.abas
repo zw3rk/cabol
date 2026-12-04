@@ -1,0 +1,43 @@
+' unit-id: CU-033-cardano-foundation-template-storage-aike
+' corpus-row: CC-0033
+' source-repo: cardano-foundation/cardano-templates
+' source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+' source-path: storage/onchain/aiken/validators/storage.ak
+' source-sha256: b48a15ade7616ae25db08147c2a1c034854dd65fff4a15fc2638587ac501b4f3
+' license: MIT
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-24
+' lane: w2-cu-033-adabasic
+' reviewer: queued
+
+' Append-only audit registry (Cardano Foundation Aiken template,
+' validator storage/spend). Per the source's own design comments
+' (storage.ak:1-4, :9-10): UTxOs created at mint time can never be
+' spent -- the spend arm is a hard-coded fail -- so every published
+' snapshot becomes a permanent on-chain record. The datum is whatever
+' the minting policy validated into it at creation; the source types
+' it Option<RegistryDatum> and discards it (_datum), so this artifact
+' binds no datum schema and decodes nothing.
+'
+' The source also fails every non-spend purpose in its else(_) arm
+' ("Invalid purpose for storage validator"). The locked AdaBasic
+' surface has no multi-purpose dispatch (ABA-20): SPENDING CONTEXT
+' binds this validator to the spending purpose only, and a non-spend
+' invocation rejects at the purpose line, so no non-spend path
+' accepts here either.
+'
+' Net acceptance relation vs the source: identical -- every spending
+' invocation fails on both sides, and no non-spend invocation can
+' accept. This is the source's own policy, not a fallback posture.
+
+CONTRACT FamilyStorageRegistry
+TARGET PlutusV3
+
+VALIDATOR Storage
+    SPENDING CONTEXT Ctx
+    ' Hard-coded fail is the entire design: immutability comes from
+    ' there being no path that lets the UTxO leave the script.
+    REJECT "Storage UTxOs are immutable and cannot be spent"
+END VALIDATOR
+END CONTRACT

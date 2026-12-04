@@ -1,0 +1,16 @@
+{
+ "unit": "CU-051-encoins-core-aiken",
+ "corpus_row": "CC-0051",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-051-encoins-core-aiken/CU-051-encoins-core-aiken.karda",
+ "oracle": {
+  "repo": "encryptedcoins/encoins-core-aiken",
+  "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0",
+  "path": "validators/encoins.ak",
+  "note": "standing refusal at check; source at pinned path (see oracle)"
+ },
+ "expect_compiles": false,
+ "rows": [],
+ "claim": "RECORDED-GAP",
+ "reason": "standing refusal: karda check/compile refuse with a located diagnostic and no artifact ships; nothing to convert",
+ "refusal_re": "KARD-E2827.*unknown TxInfo view .tx.mint."
+}

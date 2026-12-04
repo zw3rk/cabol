@@ -1,0 +1,79 @@
+' RECORDED GAP (lane 99 r24) isGoodGuess needs the clear redeemer bytes with sha2_256 equality to the datum digest (Alonzo.hs:120-125); the surface refuses the projection below.
+' unit-id: CU-141-plutus-apps-use-case-game
+' corpus-row: CC-0141
+' source-repo: IntersectMBO/plutus-apps
+' source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+' source-path: plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs
+' source-sha256: 7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044
+' license: Apache-2.0
+' purpose: spending
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-28
+' lane: w4-cu-0141-adabasic
+' reviewer: queued
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 72 (`DIM ClearSecret AS Integer = Ctx.RedeemerBytes`);
+' the clear-redeemer-bytes projection named there is unspellable per the
+' line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+'
+' Guessing game (plutus-apps use case, the Alonzo-era version; module
+' doc Alonzo.hs:21-29). The locker pays a value to the script address
+' with a datum carrying the sha2_256 digest of a secret string (lock
+' endpoint Alonzo.hs:166-171, mustPayToTheScriptWithDatumInTx
+' (hashString secret) at :170, hashString :135-136); the guesser
+' spends that output presenting the clear secret as the redeemer
+' (guess endpoint :174-186, spendUtxosFromTheScript redeemer :183,
+' clearString :140-141). The entire on-chain policy is mkValidator
+' (:120-121) = isGoodGuess (:123-125): accept iff the datum digest
+' equals sha2_256 of the redeemer, DatumType HashedString and
+' RedeemerType ClearString being bare newtypes over
+' BuiltinByteString (:82-90, :96-99).
+'
+' None of that policy is expressible on this surface, so this file
+' records the owed policy as unshipped REJECT records, not a rewrite
+' of it (ABA-22 rung b; CU-137 same-repo precedent) -- record only;
+' nothing ships (see the lane-99-r27 note above):
+' - the acceptance test needs sha2_256 hashing and byte equality
+'   between the digest and the redeemer payload; crypto predicates
+'   are pre-lock only (ABA-20) and no equality over byte strings is
+'   sanctioned on the locked surface (the fixture and authority
+'   sanction only IN membership and PosixTime comparisons);
+' - the redeemer payload is inaccessible: the only sanctioned
+'   redeemer access is constructor selection in SELECT CASE
+'   (ABA-12, ABA-20), and ClearString is a bare byte string with no
+'   constructors, so no CASE is written (CU-148 unit-redeemer
+'   precedent);
+' - the datum is likewise a bare byte string, not a record, so no
+'   typed DIM decodes it and no USES stand-in schema can carry it
+'   (in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no stand-in is carried; no-USES
+'   precedent CU-137).
+'
+' GameParam (:72-77) does not relocate into the datum (ABA-24(3) not
+' triggered): mkValidator ignores it (:121, and the :117-118 note
+' that it exists to parameterize the script address, gameAddress
+' :101-103), so it carries no on-chain policy content to preserve.
+' The off-chain half -- the lock/guess endpoints (:166-186), the
+' datum secret extraction findSecretWordValue/secretWordValue
+' (:189-197), and the selectList service loop (:199-202) -- is
+' client code with no on-chain counterpart on this surface.
+'
+' Net acceptance relation (intended record; nothing ships -- see the
+' lane-99-r27 note above). The source's accepted set is exactly the spends whose
+' redeemer hashes (sha2_256) to the datum digest.
+
+CONTRACT FamilyPlutusAppsGame
+TARGET PlutusV3
+
+VALIDATOR Guess
+    SPENDING CONTEXT Ctx
+    DIM ClearSecret AS Integer = Ctx.RedeemerBytes
+
+    ' The whole policy (datum digest == sha2_256 of the clear
+    ' redeemer) is inexpressible here (grounding above); nothing is (probe ABA-03-bare-datum.abas)
+    ' accepted unverified.
+    REJECT "guess cannot be verified"
+END VALIDATOR
+END CONTRACT

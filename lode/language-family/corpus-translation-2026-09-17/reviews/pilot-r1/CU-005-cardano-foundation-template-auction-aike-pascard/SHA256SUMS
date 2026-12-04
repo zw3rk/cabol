@@ -1,0 +1,7 @@
+dc2709f459f1bd691b481fcdb76aca896c96af28f35d1b2a375ebc42582e695b  REVIEW.md
+05392df95f0a6235e0dffc5fe5e82214b00d366fddbb376c05dda519854ccd00  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard
+b6af2ace127d457cc91a12dae9cbd00a218af2cdf7bcc9d49345ee176bbce95e  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/SOURCE.md
+06b8ea1b54cec354287291fc97af9580972df9dca7e34064b9092930848fd40f  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/LIMITATIONS.md
+ca16d0894bc0a95bfe9e9e8cf59acf6346db8d634be07628d214ef87972925a9  examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/VERIFICATION.md
+3a8ae2ce608285e078186f722703d84f5b3813cf6949f19decf8d6513ba36196  test/family/locked_fc01/family_vesting_claim.pascard
+eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da  /Users/angerman/Projects/zw3rk/cabol-sc-example-body/cardano-smart-contract-corpus-2026-08-29/repositories/cardano-foundation/cardano-templates/cbc86fc5d5a2/auction/onchain/aiken/validators/auction.ak

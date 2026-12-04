@@ -1,0 +1,171 @@
+' RECORDED GAP (lane 99 r24): withdrawal-index delegation needs withdrawals map + credential legs (ProgrammableLogicBase.hs:802-821); the surface refuses the projection below.
+' unit-id: CU-160-wsc-programmable-token-proof-of-concept
+' corpus-row: CC-0160
+' source-repo: input-output-hk/wsc-poc
+' source-commit: 2e815a1c034b33d7e06123fe2422e004d395fd28
+' source-path: src/programmable-tokens-onchain/lib/SmartTokens/Contracts/ProgrammableLogicBase.hs
+' source-sha256: 99b225e33aeed730dca64c8eb50c632dd50ba2704fda36bca0d720e08b79f51e
+' license: unknown
+' purpose: spending/rewarding (three validators; the global transfer and seize validators are withdraw-zero rewarding, only the base spend renders)
+' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+' date: 2026-09-30
+' lane: w7-cu-0160-adabasic
+' reviewer: queued (a senior review is pending; you never self-accept)
+'
+' RECORDED GAP (lane 99 r27): this unit ships no artifact. `adabasic check`
+' and `adabasic compile` (default and -O 1) refuse this file with
+' [ABAS-E2279] at line 148 (`DIM DelegationInputs AS Integer = Ctx.Inputs`);
+' the withdrawal-delegation legs named there are unspellable per the
+' line-1 source guard. The REJECT arms below are unshipped records;
+' no acceptance is claimed here.
+
+' WSC programmable-token proof of concept (input-output-hk/wsc-poc,
+' src/programmable-tokens-onchain/lib/SmartTokens/Contracts/
+' ProgrammableLogicBase.hs; line refs below are to that file). One
+' Plutarch module hosting the three validators of the
+' programmable-token mini-ledger security model: the shared
+' payment-script base spend plus the two withdraw-zero stake
+' validators it delegates to -- mkProgrammableLogicBase (:793-821,
+' spending), mkProgrammableLogicGlobal (:1283-1389, rewarding) and
+' mkProgrammableSeize (:1405-1446, rewarding; :1391-1403).
+'
+' Base spend (mkProgrammableLogicBase :793-821): every spend of the
+' shared programmable-token payment script must be accompanied by a
+' withdrawal of one of the two designated stake credentials -- the
+' global (transfer) validator or the seize validator (:754-782) --
+' and this validator only enforces that delegation, running once per
+' programmable input. Redeemer BaseSpendRedeemer (:786-791):
+' SpendViaGlobal Integer (tag 0) or SpendViaSeize Integer (tag 1),
+' the Integer naming the claimed validator's entry index in the
+' credential-sorted withdrawal map. The check (:802-821): take the
+' TxInfo withdrawals (field 6, :810), select the claimed credential
+' by redeemer tag (:818), look up the withdrawal entry at the
+' witnessed index (:819), and require its credential to equal the
+' claimed one (:820-821); the indexed Case errors on any tag
+' outside 0..1 (:812-818).
+'
+' Global transfer validator (mkProgrammableLogicGlobal :1283-1389,
+' rewarding), TransferAct (:1297-1375): decode protocol params from
+' the redeemer-indexed reference input, authenticated by the params
+' state token (pparamsAtRefIdx :912-926, phasCSH :840-843);
+' aggregate every input's non-Ada value at the shared base
+' credential under per-input owner witnesses (pvalueFromCred
+' :374-519: a pubkey owner is witnessed by a signature, a script
+' owner by the redeemer-witnessed withdrawal index, and an unstaked
+' or pointer-staked input is unspendable, :426-431); filter the
+' aggregate through per-policy transfer-logic proofs against
+' directory nodes (pcheckTransferLogicAndGetProgrammableValue
+' :947-1039: the node key must match the policy and the policy's
+' transfer-logic script must be invoked at a witnessed withdrawal
+' index); classify every minted or burned policy Member or
+' NonMember against the directory (MintProof :1133-1140,
+' pcheckMintLogicAndGetProgrammableValue :1073-1123: a NonMember
+' must cite a covering node whose (key, next) interval excludes the
+' symbol); union the validated mint delta into the transfer value
+' (:1327-1366); and require outputs at the base credential to
+' contain that expected value (poutputsContainExpectedValueAtCred
+' :597-752) with the script-info rewarding check (:1374). SeizeAct
+' routed here errors (:1388-1389).
+'
+' Seize validator (mkProgrammableSeize :1405-1446, rewarding), the
+' standalone mini-ledger clawback (:1391-1403): SeizeAct owes decode
+' of params at the redeemer-supplied reference index (:1420-1422),
+' the continuing outputs taken from the redeemer-supplied start
+' index (:1424), the directory node decoded at its reference index
+' (:1425-1432), and the seized policy's minted tokens (:1433-1434);
+' then the script-info rewarding check, the mini-ledger walk
+' (processThirdPartyTransfer :1628-1689: every input is walked;
+' base-credential inputs pair in order with continuing outputs that
+' must preserve address, datum and reference script, :1573-1611;
+' only the seized policy may change across a pair,
+' pvalueEqualsDeltaCurrencySymbol :1832-1947, with an unchanged ada
+' top-up tolerated, :1873-1888; the accumulated delta plus the
+' seized policy's minted tokens must be contained in the remaining
+' base-credential outputs, ptokenPairsContain :1505-1537), the
+' issuer-logic script invoked at the witnessed withdrawal index,
+' and the directory node carrying the params state token
+' (:1435-1445). TransferAct routed here errors (:1413).
+'
+' The module's remaining bindings are measured cost-optimization
+' helpers (e.g. psignedByInline :95-113, the sorted-merge and
+' containment value walks) and host-side redeemer constructors
+' (absoluteToRelativeInputIdxs :1186-1196, the mkSeizeAct builders
+' :1208-1237) with no policy of their own; they are accounted for
+' inside the walks above.
+'
+' Expressibility: the base spend is not the only purpose shell on this
+' surface (REWARDING CONTEXT twins spell per probe ABA-20-rewarding.abas); the two
+' rewarding validators stay unrendered in this spending shell (their legs exceed those pins);
+' re-heading them as spending validators would swap their purposes (CU-055 precedent). The base
+' spend's single delegation leg is inexpressible: the locked (probe ABA-08-ctx-inputs.abas)
+' context exposes only Ctx.Signers and Ctx.ValidityStart (ABA-08),
+' so the withdrawals projection is unexposed (probe ABA-08-ctx-withdrawals.abas); indexed list
+' lookup is unattested and general iteration refuses (probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas); redeemer access
+' beyond bare SELECT CASE tag selection is unattested (ABA-20), so
+' the witnessed index payload is unreadable; and there is no
+' spelling for a credential or script-hash value, or its equality
+' test (ABA-16, ABA-20).
+'
+' Parameters: the base spend takes two script parameters,
+' globalCred and seizeCred (:793) -- the deployment-time
+' credentials of the two stake validators, recorded here rather than carried:
+' credential-typed parameters are not spelled in this shell (FAM-2, ABA-16),
+' and relocating them into a spender-supplied datum would move stake-validator
+' selection into transaction data, changing the policy (ABA-24); they are recorded,
+' not relocated (CU-060/CU-227 precedent). The base spend reads no script datum,
+' so there is no DIM to relocate into.
+'
+' No USES module is declared: the rendered endpoint decodes no
+' script datum (its inputs are the two credential parameters and
+' the context; the module's datum decodes are reference-input
+' directory nodes and protocol params, unreachable on this
+' surface), and a stand-in datum module would fabricate a construct
+' with no source counterpart (ABA-03), per the CU-083/CU-052/
+' CU-085/CU-086/CU-087 posture.
+'
+' Posture (record only; nothing ships -- see the lane-99-r27 note
+' above): every arm is an unshipped REJECT record (ABA-22 rung b). The base
+' spend is the linchpin forcing every mini-ledger spend under the global
+' or seize validator (:754-782). Source acceptance (record, not a claim):
+' the source accepts a spend exactly when the withdrawal entry at the
+' redeemer-witnessed index carries the claimed global or seize stake
+' credential, and the two rewarding endpoints are not exercised at all
+' on this boundary.
+
+CONTRACT FamilyProgrammableLogicBase
+TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (SpendViaGlobal = Constr 0 [index], SpendViaSeize = Constr 1
+' [index]). Arm bodies unchanged.
+TYPE SpendViaGlobal AS CONSTR 0 ()
+TYPE SpendViaSeize AS CONSTR 1 ()
+
+VALIDATOR BaseSpend
+    SPENDING CONTEXT Ctx
+    DIM DelegationInputs AS Integer = Ctx.Inputs
+
+    SELECT CASE REDEEMER
+        CASE SpendViaGlobal
+            ' The withdrawal entry at the redeemer's index must
+            ' carry the global transfer validator's credential
+            ' (:810-821). The withdrawals projection, the indexed
+            ' lookup, the credential equality, and the redeemer
+            ' payload itself are all unspellable here (gaps in the
+            ' header), and an unverified delegation must not accept
+            ' (ABA-22).
+            REJECT "global transfer delegation cannot be verified"
+        CASE SpendViaSeize
+            ' The withdrawal entry at the redeemer's index must
+            ' carry the seize validator's credential (:810-821);
+            ' same gaps (intended record; the REJECT below stands).
+            REJECT "seize delegation cannot be verified"
+        CASE ELSE
+            ' Unreachable in the source: its indexed Case over the
+            ' two constructor tags errors on anything outside 0..1
+            ' (:812-818); kept for explicit totality (LD-A4,
+            ' ABA-12).
+            REJECT "unsupported redeemer"
+    END SELECT
+END VALIDATOR
+END CONTRACT

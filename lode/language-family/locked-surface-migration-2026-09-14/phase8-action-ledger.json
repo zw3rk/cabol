@@ -1,0 +1,451 @@
+{
+  "actions": [
+    {
+      "acceptance_rule": "Each language has one public parser and one checked route. Auxiliary parsers may remain only as migration readers that always issue a located retirement diagnostic. They must not compile product artifacts. The caller selects the language. The compiler does not select a route by scanning tokens. Declarations affect meaning only through documented grammar and typing rules. They never select another parser or lowering implementation. Because the family is unreleased, retired sources are rewritten directly. There is no silent compatibility mode and no legacy flag that changes contract meaning. Before a route is retired, its supported semantics, fixtures, examples, CLI behavior, verdicts, and ABI are inventoried. Each supported case receives a locked-surface migration or an expressly approved removal. Migration readers may recognize old syntax only to issue guidance; they never produce an artifact.",
+      "astra_reviews": [],
+      "authority_anchor": "#fam-1",
+      "authority_review": "Approve revised",
+      "corrected_design": "One parser and one forward surface per language; no token-based routing.",
+      "id": "FAM-1",
+      "implementation_commits": [
+        "52b8562386089c4eba2d001e6ed82052a7594693",
+        "775d6dbb3f5324137e4349e21158fb48aa4bfcfb",
+        "894bd8bdd71f85365ef1e4a465346f72f63835de",
+        "9a3c73001111981081a52796ed38daebae6ef2e5",
+        "9edc1f6a06a561897839989df2af10d597abef0a",
+        "a6a0c641b3e5e09b17a2c03bbde3c793d9998b83",
+        "a91a10c4fe8f151685999f1ecc6af64217bb9da7"
+      ],
+      "integration_evidence": [],
+      "language": "all five",
+      "notes": [
+        "AdaBasic lane l89 evidence attached; other languages pending, row stays open."
+      ],
+      "owner": "controller+five-lanes",
+      "status": "active",
+      "tests": [],
+      "work_package": "five route-retirement packages"
+    },
+    {
+      "acceptance_rule": "This table covers supplemental source constants. FC01 reads its beneficiary from the decoded datum and embeds no identity literal. A value used as a payment key hash has static type PaymentKeyHash . A literal contains exactly 28 bytes. A name such as ben can refer to a declared value of that type; the compiler never hashes a label to invent an identity. Language Native design Rejected CABOL 05 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH. in the checked LINKAGE description a data name treated as a key without its declaration PasCard PaymentKeyHash('56 hexadecimal digits') an undeclared Pascal identifier or plain string AdaBasic BENEFICIARY AS PaymentKeyHash and a native explicit constructor for constants an undeclared BASIC name or plain string CardaLog pkh('56 hexadecimal digits') in a typed predicate position a free atom used as a payment key hash Karda a reviewed q-style 28-byte vector literal with explicit PlutusV3.PubKeyHash type a symbol or character vector used as a key Semantic validation is shared. Spelling is not. The exact AdaBasic and Karda constant-literal spellings remain open decisions outside the locked FC01 fixtures.",
+      "astra_reviews": [],
+      "authority_anchor": "#fam-2",
+      "authority_review": "Replace old syntax",
+      "corrected_design": "One typed identity rule, with native syntax in each language.",
+      "id": "FAM-2",
+      "implementation_commits": [
+        "215ff25bb0c848cfbbbc8cde7e4fd7442fefed85",
+        "aa5126ca9b0925fe4966dd3173de94af0f1d93ca",
+        "e7704342a47f4986180109fc6a310fdf4a3612bd"
+      ],
+      "integration_evidence": [
+        {
+          "kind": "verdict-fee-matrix",
+          "path": "T/l89-adabasic/fam2_evidence/fam2_summary.json",
+          "result": "4 rewritten .abas: 8 artifact pairs byte-identical, verdicts agree cell-by-cell; fees equal"
+        }
+      ],
+      "language": "all five",
+      "notes": [
+        "AdaBasic lane l89 evidence attached; other languages pending, row stays open."
+      ],
+      "owner": "controller+five-lanes",
+      "status": "active",
+      "tests": [
+        {
+          "note": "23 test files converted to constructor pins; portfolio census 31/31",
+          "result": "green",
+          "suite": "test/adabasic (full directory)"
+        }
+      ],
+      "work_package": "SUBSTRATE-MODULES-R1 plus five language type packages"
+    },
+    {
+      "acceptance_rule": "Replace the current \u201cstar before column 20\u201d heuristic. In fixed form, columns 1\u20136 are the sequence area, column 7 is the indicator area, columns 8\u201311 are Area A, and columns 12\u201372 are Area B. A fixed-form comment has * in column 7. Multiplication in Area B remains multiplication. The CLI selects fixed or free explicitly; indentation never changes the mode. 123456789012345678901234567890 * This is a fixed-form comment. PROCEDURE DIVISION. MAIN. COMPUTE WS-TOTAL = WS-A * WS-B. GOBACK. A format error reports the selected mode, line, column, and required area. If free form is not implemented in this work order, requesting it fails clearly.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-c1",
+      "authority_review": "Approve revised",
+      "corrected_design": "Explicit fixed/free mode and correct COBOL fixed columns.",
+      "id": "LD-C1",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CABOL",
+      "notes": [],
+      "owner": "cabol",
+      "status": "active",
+      "tests": [],
+      "work_package": "CABOL-SURFACE-R1"
+    },
+    {
+      "acceptance_rule": "Keep COBOL's specialized SET . An INDEXED BY item accepts an integer. An 88-level condition name accepts TRUE or FALSE. Ordinary data uses MOVE or COMPUTE. Target classification comes from the declaration. 01 WS-STATUS PIC X. 88 IS-OK VALUE \"Y\" WHEN SET TO FALSE IS \"N\". 01 ITEM-TABLE. 05 ITEMS OCCURS 10 TIMES INDEXED BY ITEM-INDEX. 10 ITEM-CODE PIC X(10). MOVE 42 TO WS-COUNT. SET ITEM-INDEX TO 3. SET IS-OK TO TRUE. SET IS-OK TO FALSE. SET WS-COUNT TO 42 is rejected. FALSE is accepted only when the condition declaration supplies its false value. The compiler never synthesizes zero or an empty byte string.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-c2",
+      "authority_review": "Approve revised",
+      "corrected_design": "SET target class comes from its declaration; false values are explicit.",
+      "id": "LD-C2",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CABOL",
+      "notes": [],
+      "owner": "cabol",
+      "status": "active",
+      "tests": [],
+      "work_package": "CABOL-TYPING-R1"
+    },
+    {
+      "acceptance_rule": "The locked CABOL fixture is normative. This expanded LINKAGE extract repeats its positional boundary for detailed review. Put the complete projection in LINKAGE SECTION , where a COBOL programmer expects an external parameter description . Use TAG for a Plutus Data constructor alternative, not for its CBOR serialization tag. Direct subordinate items consume successive fields in source order, as an ordinary record does. FILLER consumes one unused position. The contract has no copybook lookup, procedural decoder, or invented exception phrase: * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo] 01 SCRIPT-CONTEXT USAGE DATA TAG 0. 02 TX-INFO USAGE DATA TAG 0. 03 FILLER USAGE DATA. *> inputs 03 FILLER USAGE DATA. *> reference inputs 03 FILLER USAGE DATA. *> outputs 03 FILLER USAGE DATA. *> fee 03 FILLER USAGE DATA. *> mint 03 FILLER USAGE DATA. *> certificates 03 FILLER USAGE DATA. *> withdrawals 03 TIME-RANGE USAGE POSIX-TIME-RANGE. 03 SIGNATORY PIC X(28) USAGE PAYMENT-KEY-HASH OCCURS DYNAMIC. 03 FILLER USAGE DATA. *> redeemers 03 FILLER USAGE DATA. *> datums 03 FILLER USAGE DATA. *> transaction ID 03 FILLER USAGE DATA. *> votes 03 FILLER USAGE DATA. *> proposals 03 FILLER USAGE DATA. *> treasury amount 03 FILLER USAGE DATA. *> treasury donation 02 REDEEMER USAGE DATA. * SpendingScript = Constr 1 [TxOutRef, Maybe Datum] 02 SPENDING-INFO USAGE DATA TAG SPENDING. 03 SPENDING-REF USAGE DATA TAG 0. 04 TX-ID PIC X(32) USAGE BYTE-STRING. 04 TX-INDEX USAGE INTEGER. * OPTIONAL = Nothing | Just VestingDatum 03 VESTING-DATUM USAGE DATA TAG 0 OPTIONAL. 04 BENEFICIARY PIC X(28) USAGE PAYMENT-KEY-HASH. 04 DEADLINE USAGE POSIX-TIME. Plutus V3 TxInfo has sixteen fields . All sixteen positions appear above, including the seven fields after signatories. A repeated FILLER USAGE DATA checks only that one position contains some Plutus Data. It does not recursively validate the skipped ledger value. The direct children of each tagged group also state its exact arity. Missing and extra fields reject. V3 TxId is the byte string in TxOutRef ; it is not another constructor. TAG 0 therefore belongs on SPENDING-REF , while TX-ID is a 32-byte leaf. On VESTING-DATUM , the OPTIONAL clause supplies the outer Maybe representation while TAG 0 independently states the constructor of the present datum. CABOL must accept ordinary COBOL levels 02 through 49 . Levels state nesting. They do not encode field numbers. Within one tagged group, a contract uses either ordered children or explicit FIELD-INDEX clauses, never both. USAGE PAYMENT-KEY-HASH states the ledger role and checks the 28-byte representation; PIC X(28) keeps its size visible. USAGE POSIX-TIME represents the unbounded Plutus integer used by V3. A fixed PIC S9(18) COMP-5 would add a range restriction that FC01 does not require. These usages come from the resolved CABOL registry, never from the names BENEFICIARY or DEADLINE . USAGE POSIX-TIME-RANGE names the complete V3 interval representation. On a LINKAGE item, OCCURS DYNAMIC consumes one parent field, requires a Plutus list, and applies the item's picture and usage to every element. The encoded list supplies its own length, so CABOL does not invent or assign a hidden DEPENDING ON counter. It accepts zero elements, checks every present element, traverses only the decoded length, and adds no policy cap. VALIDATE SIGNATURE tests whether the full beneficiary key hash is in that signatory list. It does not perform a new cryptographic signature operation. IS AT OR AFTER requires the validity interval to start at or after the deadline. Under FC01, finite open and closed bounds use the shared effective-lower-bound rule; infinite or malformed lower bounds reject. OCCURS DYNAMIC is the CABOL spelling for a self-delimiting ledger list. Subscripts remain one-based. A fixed OCCURS n TIMES requires exactly n elements; neither form pads or truncates. OPTIONAL and OCCURS cannot appear on the same entry because their wrapper order would be ambiguous. The Astra grammar gate must define an explicit nested spelling for Maybe(List a) and List(Maybe a) before either composition is implemented. TYPE and TYPEDEF are not the portable baseline here. IBM Enterprise COBOL supports them as vendor extensions ( TYPE , TYPEDEF ). A generic data-description ON INVALID phrase does not exist in standard COBOL. Standard failure phrases attach to specific operations, such as INVALID KEY . CABOL must not borrow that spelling for entry decoding. TAG SPENDING on SPENDING-INFO and the SCRIPT-PURPOSE paragraph state the one purpose. OPTIONAL on VESTING-DATUM accepts exactly Nothing = Constr 1 [] or Just = Constr 0 [payload] . The payload must then match VESTING-DATUM TAG 0 . The compiler does not infer any of these facts from data names. Renaming an item does not change the wire contract. SCRIPT-PURPOSE. SPENDING. accompanies this linkage description. OPTIONAL is an independent CABOL data clause; it does not replace USAGE or TAG . CABOL extends the familiar IBM OMITTED condition from optional procedure arguments to an OPTIONAL LINKAGE item. IS OMITTED is true only for a valid Nothing . Malformed Maybe data rejects before the procedure. Payload fields are available only on paths dominated by IS NOT OMITTED . FC01's ELSE branch rejects absence; another policy may handle or accept absence explicitly. A record name, field name, declaration order, destination type, or body expression never selects a tag or semantic usage. PROCEDURE DIVISION USING supplies one raw ledger argument. Before the first paragraph, CABOL checks it against the declared LINKAGE description. Any constructor, arity, field, or leaf mismatch rejects the validator atomically. No partly populated record reaches the body. The failing source-map span points to the exact clause. Explain output must show the positional match plan.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-c3",
+      "authority_review": "Locked replacement",
+      "corrected_design": "One inline, tagged LINKAGE record with ordered positional fields.",
+      "id": "LD-C3",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CABOL",
+      "notes": [],
+      "owner": "cabol",
+      "status": "active",
+      "tests": [],
+      "work_package": "CABOL-SURFACE-R1 and CABOL-TYPING-R1"
+    },
+    {
+      "acceptance_rule": "Publish one spelling for each builtin in each COBOL invocation form. Recommended SHA-256 forms are: MOVE FUNCTION SHA-256(WS-MESSAGE) TO WS-DIGEST. CALL \"sha256\" USING WS-MESSAGE RETURNING WS-DIGEST. FUNCTION identifiers follow COBOL identifier case rules. CALL strings are exact values. Parser, checker, lowering, and manual consume one registry; they do not normalize hyphens, underscores, or abbreviations into hidden aliases.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-c4",
+      "authority_review": "Approve revised",
+      "corrected_design": "One documented builtin spelling for each COBOL invocation form.",
+      "id": "LD-C4",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CABOL",
+      "notes": [],
+      "owner": "cabol",
+      "status": "active",
+      "tests": [],
+      "work_package": "CABOL-CONTROL-R1"
+    },
+    {
+      "acceptance_rule": "EXIT PERFORM transfers directly to the statement after the innermost enclosing END-PERFORM . Statements later in the same iteration do not run. Outside a PERFORM it is a located error. PERFORM UNTIL WS-DONE IF WS-ABORT EXIT PERFORM END-IF ADD 1 TO WS-STEPS END-PERFORM. Lowering represents the transfer as structured control. A flag checked only at the next iteration boundary is insufficient.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-c5",
+      "authority_review": "Fix semantics",
+      "corrected_design": "EXIT PERFORM transfers immediately out of the innermost loop.",
+      "id": "LD-C5",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CABOL",
+      "notes": [],
+      "owner": "cabol",
+      "status": "active",
+      "tests": [],
+      "work_package": "CABOL-CONTROL-R1"
+    },
+    {
+      "acceptance_rule": "A COPY first searches the directory of the file that contains that COPY. Nested copybooks resolve relative to themselves. Explicit -I and --copy-path directories follow in command-line order. The process working directory is not an implicit search path. A missing COPY diagnostic lists the name and complete ordered search path. Missing and circular COPY failures publish no partial output.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-c7",
+      "authority_review": "Approve",
+      "corrected_design": "COPY resolves from its containing source, then explicit copy paths.",
+      "id": "LD-C7",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CABOL",
+      "notes": [],
+      "owner": "cabol",
+      "status": "active",
+      "tests": [],
+      "work_package": "CABOL-CONTROL-R1"
+    },
+    {
+      "acceptance_rule": "type VestingDatum = record beneficiary: PaymentKeyHash; deadline: PosixTime; end; AttemptCount = 0 .. 100; AuthorizerIndex = 0 .. 2; Authorizers = record count: 0 .. 3; items: array[AuthorizerIndex] of PaymentKeyHash; end; Record, variant, enum, subrange, and array declarations use this section. A declaration changes a type environment only. It does not select another parser or route. Pascal sets remain limited to ordinal element types. A bounded collection of key hashes uses an explicit count and bounded array. Runtime narrowed values use a var declaration and := assignment. const remains a compile-time declaration and cannot bind a ScriptContext projection.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-p2",
+      "authority_review": "Approve revised",
+      "corrected_design": "One Pascal type section; declarations never select a route.",
+      "id": "LD-P2",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "PasCard",
+      "notes": [],
+      "owner": "pascard",
+      "status": "active",
+      "tests": [],
+      "work_package": "PASCARD-TYPES-R1"
+    },
+    {
+      "acceptance_rule": "const Custodian: PaymentKeyHash = PaymentKeyHash('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3'); begin require(SignedBy(ctx.TxInfo, Custodian)); accept end. The constructor validates all 56 hexadecimal digits. An undeclared label and a plain Pascal string are not identities. There is no label-hashing fallback. This fragment uses the params ctx: PlutusV3.ScriptContext entry parameter declared above.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-p3",
+      "authority_review": "Approve revised",
+      "corrected_design": "PaymentKeyHash values use an explicit typed constructor.",
+      "id": "LD-P3",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "PasCard",
+      "notes": [],
+      "owner": "pascard",
+      "status": "active",
+      "tests": [],
+      "work_package": "PASCARD-TYPES-R1"
+    },
+    {
+      "acceptance_rule": "type AttemptCount = 0 .. 100; Bounds are inclusive. Construction and decoding reject values below 0 or above 100. A subrange is a Pascal type rule; it does not imply a ledger role or purpose.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-p4",
+      "authority_review": "Approve revised",
+      "corrected_design": "Inclusive Pascal subranges become canonical.",
+      "id": "LD-P4",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "PasCard",
+      "notes": [],
+      "owner": "pascard",
+      "status": "active",
+      "tests": [],
+      "work_package": "PASCARD-TYPES-R1"
+    },
+    {
+      "acceptance_rule": "If a parsed and typed construct has no supported lowering, the checker rejects it at its source span. Lowering keeps a defensive invariant for internal callers, but it is not the first user-facing refusal. error: [ABAS-E2401] line 11 col 3: SELECT CASE over ChoiceValue has no supported lowering for this body shape. 11 | SELECT CASE ChoiceValue | ^ The message uses AdaBasic terms and explains the supported replacement.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-a2",
+      "authority_review": "Approve",
+      "corrected_design": "Unsupported constructs fail during checking at their source span.",
+      "id": "LD-A2",
+      "implementation_commits": [
+        "6fa7cf3b914f93db1382fe11eb7b1b2a99d5dd7c"
+      ],
+      "integration_evidence": [
+        {
+          "kind": "gap-matrix",
+          "path": "T/l89-adabasic/ld_a2_matrix.py",
+          "result": "104 cells, only the 5 intended SPC CTX-CORE gaps (check-OK/compile-E2401 with real spans)"
+        },
+        {
+          "kind": "lowering-drift",
+          "path": "T/l89-adabasic/bytecompare.py",
+          "result": "32 cells BASE-vs-HEAD at default and -O1: 22 byte-identical, 0 different, 0 new gaps"
+        },
+        {
+          "kind": "verdict-conformance",
+          "path": "T/l89-adabasic/survey-adabasic.json",
+          "result": "28 ledgershape cells identical BASE-vs-HEAD (76 pre-existing holes both sides)"
+        }
+      ],
+      "language": "AdaBasic",
+      "notes": [
+        "AdaBasic lane l89 complete (BUILD). Independent Astra review pending; status stays active until HARDEN."
+      ],
+      "owner": "adabasic",
+      "status": "active",
+      "tests": [
+        {
+          "cases": 17,
+          "covers": "R1/R2/SPENDING-no-CONTEXT parity pins + SPENDING CONTEXT remediation",
+          "file": "test/adabasic/test_ld_a2_check_parity.ml",
+          "result": "green",
+          "suite": "test_ld_a2_check_parity"
+        },
+        {
+          "cases": "94 suites",
+          "log": "T/l89-adabasic/runtest11.log",
+          "result": "green",
+          "suite": "test/adabasic (full directory)"
+        }
+      ],
+      "work_package": "ADABASIC-CHECKED-R1"
+    },
+    {
+      "acceptance_rule": "The locked AdaBasic fixture is the normative spelling for this action. The following table defines its checked meaning. Source declaration Checked meaning TARGET PlutusV3 Select the versioned V3 ABI and standard context interface. USES VestingDatumV1 Resolve one module and its exported types. Missing or ambiguous unqualified names fail checking. VALIDATOR Claim Declare one named entry. The name has no effect on its purpose or ABI. SPENDING CONTEXT Ctx Bind the one raw ledger argument with the target's ScriptContext type and require the Spending ScriptInfo constructor. Renaming Ctx changes no semantics. DIM ClaimDatum AS VestingDatum = Ctx.Datum Declare an ordinary typed local, read the datum from the Spending context, require its presence, and decode it with the named exported type before policy execution. The purpose constraint and typed initialization make the two checks visible in source. A wrong purpose rejects at SPENDING CONTEXT . Nothing, a malformed datum, an unresolved type, or an ambiguous type rejects at the DIM statement. DIM ... AS ... = ... is the general typed-local form; it has no datum-specific name rule. No partly decoded datum reaches the following policy statements. Ctx.Signers is the target-declared projection of TxInfo.signatories . Its type is LIST OF PaymentKeyHash . Generated runtime checks validate the complete list before membership is evaluated, including elements after a match. IN is the ordinary typed membership operator and is not recognized only for this statement shape. Ctx.ValidityStart is a checked PosixTime property of the target interface. A finite closed lower bound t returns t ; a finite open lower bound returns t + 1 millisecond. Infinite and malformed lower bounds reject when the property is evaluated. It never reads wall-clock time, supplies a default, or uses a sentinel integer. Code that handles unbounded ranges uses the separately exposed full validity interval. USES is an AdaBasic module declaration. The grammar accepts one module name per line and has no Pascal comma list or semicolon. AdaBasic comments start with apostrophe or REM; the CABOL *> marker is rejected.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-a3",
+      "authority_review": "Approve revised",
+      "corrected_design": "The boundary uses English-like declarations; policy uses typed BASIC expressions.",
+      "id": "LD-A3",
+      "implementation_commits": [
+        "52b8562386089c4eba2d001e6ed82052a7594693",
+        "9edc1f6a06a561897839989df2af10d597abef0a",
+        "9a3c73001111981081a52796ed38daebae6ef2e5",
+        "a6a0c641b3e5e09b17a2c03bbde3c793d9998b83",
+        "a91a10c4fe8f151685999f1ecc6af64217bb9da7",
+        "894bd8bdd71f85365ef1e4a465346f72f63835de",
+        "775d6dbb3f5324137e4349e21158fb48aa4bfcfb"
+      ],
+      "integration_evidence": [
+        {
+          "kind": "rewrite-verdicts",
+          "result": "6 tracked .abas rewritten to forward CONTRACT surface; portfolio census 31/31"
+        }
+      ],
+      "language": "AdaBasic",
+      "notes": [
+        "AdaBasic lane l89 complete (BUILD). Independent Astra review pending; status stays active until HARDEN."
+      ],
+      "owner": "adabasic",
+      "status": "active",
+      "tests": [
+        {
+          "note": "10 test files converted to retirement pins + forward tests",
+          "result": "green",
+          "suite": "test/adabasic (full directory)"
+        }
+      ],
+      "work_package": "ADABASIC-SURFACE-R1 and ADABASIC-CHECKED-R1"
+    },
+    {
+      "acceptance_rule": "This is a supplemental control-flow example. It is not part of FC01. IF PAID_AMOUNT >= MINIMUM_PAID THEN ACCEPT END IF SELECT CASE REDEEMER CASE Claim ACCEPT CASE Refund REJECT \"refund is unavailable\" CASE ELSE REJECT \"unsupported redeemer\" END SELECT END IF remains mandatory. Omitting ELSE means execution continues after END IF. SELECT CASE keeps an explicit CASE ELSE when totality requires it. The compiler never manufactures a branch.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-a4",
+      "authority_review": "Approve revised",
+      "corrected_design": "ELSE is optional; END IF stays mandatory.",
+      "id": "LD-A4",
+      "implementation_commits": [
+        "c7bfa78b1f7ae176e3f79877648baf7457d5055"
+      ],
+      "integration_evidence": [
+        {
+          "kind": "fee-rows",
+          "path": "T/l89-adabasic/ld_a4_fee_rows.json",
+          "result": "FC05 claim filler vs omitted-ELSE byte-identical (32171 B default, 147137 B -O1); fees equal"
+        },
+        {
+          "kind": "verdicts",
+          "result": "filler vs no-filler live contract eval accept/reject agree"
+        }
+      ],
+      "language": "AdaBasic",
+      "notes": [
+        "AdaBasic lane l89 complete (BUILD). Independent Astra review pending; status stays active until HARDEN."
+      ],
+      "owner": "adabasic",
+      "status": "active",
+      "tests": [
+        {
+          "note": "optional-ELSE parse/check/round-trip/eval pins",
+          "result": "green",
+          "suite": "test_ox_f05_mandatory_end_if"
+        },
+        {
+          "result": "green",
+          "suite": "test/adabasic (full directory)"
+        }
+      ],
+      "work_package": "ADABASIC-CHECKED-R1"
+    },
+    {
+      "acceptance_rule": "Describe CardaLog as a bounded typed policy Horn subset of Prolog. Do not claim unrestricted Prolog or general SLD search. The allowed term forms, negation rule, arithmetic relations, search depth, row bounds, and aggregation bounds are published. The locked CardaLog fixture is the normative entry, module, purpose, datum, and traversal spelling for this action. module/2 controls ordinary Prolog visibility. export_validator/1 separately selects the on-chain entry. It gives the exported predicate one ground V3 context argument, requires semidet behavior, and maps a solution to acceptance and no solution to rejection. It never derives a role from the atom claim . The sole clause head exposes the exact context path used by this policy. Imported CardaLog schemas supply tags, arities, and field types: context tag 0 and arity 3, Spending tag 1 and arity 2, Just tag 0 and arity 1, and vesting datum tag 0 and arity 2. They also check the bound TxInfo tag and 16-field arity and check the ignored output reference completely. The imported relations decode only the TxInfo fields they use; other fields remain opaque Data under the FC01 profile. A head mismatch is ordinary clause failure. Another clause may still succeed if the source contains one. The planner reports each bound's source span and selected finite plan. The structural signer bound ends at the signatory collection in argument 1 and does not cap its length. A numeric bound is a source-visible policy maximum, not an optimization hint. Lists above it fail closed before relation evaluation. In Prolog, _Redeemer and _TxOutRef are named variables whose singleton warnings are suppressed. Repeating either name would share the variable. Bare _ creates an independent anonymous variable each time. None of these forms bypasses validation of its enclosing schema.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-d1",
+      "authority_review": "Approve revised",
+      "corrected_design": "Bounded typed policy Horn subset, written as Prolog.",
+      "id": "LD-D1",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CardaLog",
+      "notes": [],
+      "owner": "cardalog",
+      "status": "active",
+      "tests": [],
+      "work_package": "CARDALOG-SURFACE-R1 and CARDALOG-CHECKED-R1"
+    },
+    {
+      "acceptance_rule": "Module resolution, exported entry selection, clause-head schema checks, modes, determinism, traversal bounds, and the finite relation schedule produce one canonical checked plan. Both cardalog plan and cardalog compile consume that value. Plan output prints exactly the evidence that compilation will lower, together with its source spans. The plan never fabricates a field such as bounds.signatories . It reports a structural signatories_of(1) bound only when that declaration resolves to the imported tx_signer/2 relation. Unknown, duplicate, unused, or contradictory bounds are located errors. This completes the remaining deferred part of LD-D2.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-d2",
+      "authority_review": "Complete deferred work",
+      "corrected_design": "Plan and compile consume one checked canonical plan with real evidence.",
+      "id": "LD-D2",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CardaLog",
+      "notes": [],
+      "owner": "cardalog",
+      "status": "active",
+      "tests": [],
+      "work_package": "CARDALOG-PLAN-R1"
+    },
+    {
+      "acceptance_rule": "These are supplemental declarations for user-defined relations. The locked FC01 entry receives its fixed contract from export_validator/1 , and imported relations receive theirs from the named module. Use Prolog-shaped directives. Do not import Mercury declaration syntax. in and out describe argument instantiation. det , semidet , multi , and nondet describe result count. :- predicate(tx_signer_candidate/2). :- argument(tx_signer_candidate/2, 1, tx_info, in). :- argument(tx_signer_candidate/2, 2, payment_key_hash, out). :- determinism(tx_signer_candidate/2, nondet). :- predicate(required_signer/2). :- argument(required_signer/2, 1, tx_info, in). :- argument(required_signer/2, 2, payment_key_hash, in). :- determinism(required_signer/2, semidet). A signer test consumes a key, so it is in and semidet . A transaction signer enumerator consumes an explicit transaction and produces keys, so the key is out and finite nondet . The checker validates both declarations. It rejects unbound input, unsafe negation, false determinism, or an enumeration without an explicit bound. Relations imported from cardano_plutus_v3 , including tx_signer/2 and tx_validity_start/2 , already carry checked signatures, modes, and determinism in that module. A contract does not repeat them. The export_validator/1 contract likewise supplies the fixed entry mode and semidet requirement for claim/1 . These local directives remain available for user-defined relations.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-d3",
+      "authority_review": "Complete supplemental design",
+      "corrected_design": "Typed Prolog declarations keep modes and determinism separate.",
+      "id": "LD-D3",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CardaLog",
+      "notes": [],
+      "owner": "cardalog",
+      "status": "active",
+      "tests": [],
+      "work_package": "CARDALOG-CHECKED-R1"
+    },
+    {
+      "acceptance_rule": "This is a supplemental source-constant example. FC01 reads its key from vesting_datum/2 . beneficiary( pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3') ). allow(Tx, Key) :- beneficiary(Key), tx_signer(Tx, Key). pkh/1 validates exactly 56 hexadecimal characters and stores the decoded 28-byte value. It does not hash, pad, truncate, or reinterpret text. Variables may carry that type through declared predicate arguments. Only source constants need the constructor. Ordinary Prolog atoms keep ordinary atom meaning. allow(Tx, Key) :- Key = beneficiary, tx_signer(Tx, Key). is wrong: it unifies Key with the atom beneficiary . It does not call beneficiary/1 .",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-d4",
+      "authority_review": "Approve revised",
+      "corrected_design": "Typed pkh/1 term; ordinary Prolog atoms remain atoms.",
+      "id": "LD-D4",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "CardaLog",
+      "notes": [],
+      "owner": "cardalog",
+      "status": "active",
+      "tests": [],
+      "work_package": "CARDALOG-CHECKED-R1"
+    },
+    {
+      "acceptance_rule": "Remove the invented policy , witness , invariant , arrow, and Unicode set syntax from the design. These are not q or K. Publish the exact supported array operations, application rules, projections, reductions, types, bounds, defaults, and failure behavior. Unsupported general k operations receive located refusals. This reduction fragment is supplemental. The locked FC01 fixture uses only the q operations shown in its policy. amounts:outputs[`lovelace]; total:+/amounts; allPositive:&/0<amounts;",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-k1",
+      "authority_review": "Approve revised",
+      "corrected_design": "Document an honest bounded q/K-inspired subset.",
+      "id": "LD-K1",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "Karda",
+      "notes": [],
+      "owner": "karda",
+      "status": "active",
+      "tests": [],
+      "work_package": "KARDA-SURFACE-R1"
+    },
+    {
+      "acceptance_rule": "Remove automatic dispatch to narrowing, vector, script-argument, and constructor-case routes. The public compile entry parses canonical array syntax. A recognized retired shape gets a located KARD-SURFACE-RETIRED diagnostic and rewrite guidance. It does not compile through a hidden parser.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-k2",
+      "authority_review": "Approve revised",
+      "corrected_design": "Canonical array grammar is the only product parser.",
+      "id": "LD-K2",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "Karda",
+      "notes": [],
+      "owner": "karda",
+      "status": "active",
+      "tests": [],
+      "work_package": "KARDA-ROUTES-R1"
+    },
+    {
+      "acceptance_rule": "The locked Karda fixture is the normative policy, composition, and entry-registration spelling. The library and datum-module definitions below are part of its public implementation contract. claimLogic has no raw boundary operations. The checker derives its concrete type from this application, then verifies [TxInfo; VestingDatum] -> Bool . The imported combinator states Spending purpose at the call site and owns context decoding, required-datum handling, and final Boolean-to-Unit conversion. exportValidator explicitly selects exactly one compiled entry. Renaming either binding changes no semantics when the registration is updated. PlutusV3 standard-library adapter / Inside PlutusV3.q module PlutusV3; unwrapJust:{[maybeData;expectedType] require[\"Expected Just\";0=constrTag maybeData]; fields:constrFields maybeData; require[\"Expected exactly one Just field\";1=count fields]; cast[expectedType;first fields] }; spendingValidatorApply:{[datumType;userFunc;rawCtx] ctx:cast[ScriptContext;rawCtx]; scriptInfo:ctx`scriptInfo; require[\"Not a spending script\";1=constrTag scriptInfo]; spending:cast[SpendingScript;scriptInfo]; typedDatum:unwrapJust[spending`maybeDatum;datumType]; result:userFunc[ctx`tx;typedDatum]; require[\"validator returned false\";result] }; spendingValidator:{[datumType;userFunc] spendingValidatorApply[datumType;userFunc;] }; The final empty argument makes a q projection : it fixes the type and policy function and leaves rawCtx open. This avoids lexical capture, which ordinary q lambdas do not provide. cast[ScriptContext;rawCtx] checks context tag 0, its three fields, and TxInfo tag 0 with arity 16. Its declared checked views decode selected TxInfo fields when used. cast[SpendingScript;...] checks tag 1, exact arity 2, and the ignored output reference. The wrapper then requires Just tag 0 with exactly one field and casts that payload with the supplied datum type. cast is a checked Data decode, not q's coercing $ operator. require accepts one scalar Boolean, aborts on false, preserves statement order, and returns ledger Unit on true. A Boolean vector needs an explicit reduction. The adapter statically rejects a policy function with a non-Boolean result. Thus 0b rejects and 1b becomes the required V3 Unit success. Vesting datum module / VestingDatumV1.q module VestingDatumV1; imports:`PlutusV3; VestingDatum:PlutusV3.constrType[ 0; `beneficiary`deadline!( PlutusV3.PubKeyHash; PlutusV3.POSIXTime ) ]; constrType creates a nominal checked Data type. Constructor tag 0 and field order are explicit. The field dictionary must have unique keys and the same number of type values. PubKeyHash is the PlutusV3 name for the family's exact 28-byte payment-key hash type; POSIXTime is an arbitrary-precision integer. Capitalization alone never creates a type. module , top-level imports: , constrType , checked cast , and exportValidator are deliberate Karda module and ledger extensions with fixed grammar and types. All policy expressions remain q-shaped. Imported symbols are resolved statically; a backtick symbol does not load a module or become a type by itself. Ordinary dictionaries remain ordinary dictionaries. Typed record values use q symbol-key indexing. Brackets can be omitted for one key; parentheses disambiguate a bracketless lookup on the left of an infix operator. A semicolon-separated bracket path performs indexing at depth. The compiler does not reinterpret datum.beneficiary as a field access because q reads it as a compound name. Unknown keys fail checking; there is no fallback to a global name. Membership traverses the complete decoded signatory list with its runtime length and no numeric cap. Every element is validated before the membership result is used. Checked views are declared generically by the resolved type interface. A view can retain raw Data and compute a typed value when indexed, which is how validity.from can reject an infinite bound without making the whole validity record eager. Lowering follows resolved view evidence. It never recognizes the text of tx[`validity;`from] as a compiler trigger. tx[`validity;`from] is a documented checked view, not raw V3 field 7. It returns the effective finite lower bound: closed t becomes t , open t becomes t + 1 millisecond, and an infinite or malformed bound rejects when accessed. The complete interval remains available through tx[`validity] . Canonical comments follow q slash-comment rules . Retire percent-sign comments and the separate double-slash comment rule. A slash starts a comment at the beginning of a line or after whitespace, so // text remains valid there. An attached slash, as in +/amounts , remains an iterator.",
+      "astra_reviews": [],
+      "authority_anchor": "#ld-k3",
+      "authority_review": "Approve revised",
+      "corrected_design": "Pure policy logic composes with an explicit typed validator combinator.",
+      "id": "LD-K3",
+      "implementation_commits": [],
+      "integration_evidence": [],
+      "language": "Karda",
+      "notes": [],
+      "owner": "karda",
+      "status": "active",
+      "tests": [],
+      "work_package": "KARDA-FC01-R1"
+    }
+  ],
+  "authority": "lode/critical-review/controller-full-code-review-2026-09-12/PHASE8-DESIGN-ACTIONS.html",
+  "authority_sha256": "4dc356943bc7f7f969b37c6c15145c1b30eb7c564be65bfb08227e7c91aad9f7",
+  "reviewed_base": "15f01615b962c0fb53c20926a8921881294911db",
+  "schema": "cabol.phase8-action-evidence.v1"
+}

@@ -1,0 +1,209 @@
+(** Family CU-225 hydrozoa: Hydrozoa rule-based L1 dispute resolution (Scalus
+    PlutusV3 spending validator) under the locked PasCard surface,
+    params-before-purpose shell (PAS-17(2), the CU-145 arrangement), spending
+    purpose - the source entry is Validator.spend(datum, redeemer, tx,
+    ownRef) (DisputeResolutionScript.scala:151-156). The validator governs a
+    dispute's ballot boxes: one UTxO per peer at the script address, each
+    carrying a single non-ADA token under the head's minting policy headMp
+    whose asset name is the dispute id (the onlyNonAdaAsset identity,
+    :170-174), an inline VoteDatum (key: BigInt list position rooted at
+    key=0; link: BigInt successor pointer; voteStatus variant
+    AwaitingVote(peer) / Voted(commitment, versionMinor) / Abstain -
+    VoteState.scala:53-58, 84-87), and a four-way redeemer DisputeRedeemer =
+    Vote(VoteRedeemer) | Tally(TallyRedeemer) | Resolve | Abstain (:30-34).
+    Vote ratchets one box's status behind a multisigned standalone evacuation
+    commitment (Reserved phase: the named peer's one-shot permissioned
+    transition; Open phase: any multisigned SEC with strictly higher
+    versionMinor); Tally pairwise-contracts the box linked list after the
+    voting deadline, keeping the higher voteStatus; Resolve consumes a box
+    against the spent treasury; Abstain lets a reserved peer opt out.
+
+    Datum: this surface spells datums only as records (PAS-15(3)), so
+    VoteDatum is flattened to the record below - key and link in source
+    field order (VoteState.scala:55-58), then peer lifted from the
+    AwaitingVote payload (VoteState.scala:85); key and link are declared but
+    never dereferenced here (their only source uses are cross-UTxO and
+    output-datum comparisons, below - the CU-007 never-dereferenced
+    precedent). The voteStatus variant is dropped with its payloads:
+    Voted's commitment is a KZG compressed point (a ByteString - no
+    evidenced field type, PAS-15(10)) and its versionMinor an Integer no
+    expressible guard could read; the discriminant itself has no form, so
+    no guard distinguishes a Reserved box from an Open one.
+
+    Redeemer ABI: type DisputeAction = (Vote, Tally, Resolve, Abstain)
+    preserves the source declaration order (:30-34) - Vote binds Constr 0,
+    Tally Constr 1, Resolve Constr 2, Abstain Constr 3 (PAS-18). The
+    constructor payloads have no channel - redeemer operands ride only
+    through predicate checks (PAS-13): VoteRedeemer's sec
+    (StandaloneEvacuationCommitmentOnchain: headId, versionMajor,
+    versionMinor, commitment - VoteState.scala:112-117), headMultisig
+    (List[Signature]) and sparse position-aligned coilMultisig
+    (List[Option[Signature]]) (:39-43) are unreachable; the nested
+    TallyRedeemer = Continuing | Removed (:51-53) is dropped together with
+    its own wire positions (Continuing 0 / Removed 1), which does not shift
+    the outer ABI - the artifact's Tally branch cannot distinguish which of
+    the two voting inputs continues.
+
+    Shared inexpressible evidence (cited once, hit on every branch): the
+    single-box token-identity bound and the other-input policy exclusion
+    scan the transaction's inputs (:178-186, :405-456, :591-601) and the
+    treasury/regime identity rests on reference inputs and their inline
+    datums (:214-257, :468-496, :558-584) - no evidenced accessor reaches
+    inputs, reference inputs, outputs, or another UTxO's datum (PAS-15(6);
+    the CU-087/CU-088 precedent), and the CIP-67 beacon test itself
+    (tokenName.take(4) == hex"01349900", singleton amount 1,
+    RuleBasedTreasuryScript.scala:135) needs byte-slice and Value
+    operations (PAS-15(11)/(12)); the head and coil signature checks run
+    verifyEd25519Signature over serialiseData(sec) through local recursive
+    walkers (:270-289, :301-333) - no signature-primitive predicate, list
+    type, loop, or function form exists on this surface (PAS-15(6)/(7));
+    the Vote-side validity upper bound to <= deadlineVoting (:261-265)
+    needs an upper-bound endpoint method this surface does not evidence
+    (the CU-007 recorded gap - only StartsAfter/StartsAtOrAfter lower
+    fences exist) and the Tally-side lower fence deadlineVoting <= from
+    (:498-505), though in the StartsAtOrAfter family, reads deadlineVoting
+    from the treasury reference datum - cross-UTxO state, not a validator
+    parameter, so PAS-21(3) datum relocation does not reach it (a copied
+    field nothing binds would be client-trusted); and every continuing-
+    output check - value equality/arithmetic with the fee residual, address
+    equality, reference-script absence, the output datum's content
+    (:343-376, :512-532, :614-631) - needs output scans, Value operations,
+    and output-datum reads (PAS-12, PAS-15(11)/(12)).
+
+    Per-branch rendering (PAS-19 rung cited per branch):
+    - Vote: the source's Reserved-phase leg tx.signatories.contains(pkh)
+      (:189-191) renders as Context.Tx.SignedBy(Datum.peer); the source
+      applies it only to AwaitingVote boxes while Open-phase ratchets
+      (:192-205) demand the SEC multisig instead of any tx signer, and that
+      multisig is the branch's load-bearing evidence - a peer-signed vote
+      without SEC verification would set an attacker-chosen commitment, the
+      consensus forgery the validator exists to prevent - so documented
+      fail-open is barred (the CU-061 bar) and the branch fails closed
+      (PAS-19(b), the CU-007 Join / CU-145 ProposePayment-Pay posture): it
+      additionally requires the 56-zero const nobody to have signed (a
+      fail-close device, not a source value - the source fixes no key hash
+      here; no real key satisfies it). Inexpressible legs: ratchet
+      monotonicity versionMinor > prev / > 0 (:192-205, redeemer payload),
+      the single-box bound (:178-186), the treasury beacon identity,
+      Unresolved-datum headMp match, and regime disputeId match
+      (:214-257), the time fences (:261-265), head + coil multisig
+      (:270-333), the versionMajor match (:336-339), and the
+      continuing-output bundle - one unique same-value output, same
+      address, no reference script, output datum Voted with the SEC's
+      commitment and versionMinor, key/link preserved (:343-376).
+    - Tally: no expressible leg - every check reads the second voting
+      input, the other inputs, the treasury/regime reference datums, or
+      the continuing output: the exactly-two-inputs scan (:405-413), the
+      Continuing/Removed selection (:415-428), the asset-class match
+      (:432-434), the linked-list adjacency removed.key > continuing.key =
+      continuing.link (:438-443), the other-input exclusion (:448-456),
+      the treasury and regime matches (:468-496), the deadline fence
+      (:498-505), the residual ADA max(0, removed - fee) (:512-515), the
+      continuing-output bundle (:517-532), and the maxVote inheritance -
+      precedence Voted > AwaitingVote > Abstain, Voted vs Voted by higher
+      versionMinor (:535-548, :633-650; output-datum read plus variant
+      comparison, and > itself is outside the evidenced operator surface,
+      PAS-15(11)). Tally consumes a ballot box, so unguarded acceptance is
+      an unverified state transition: the branch fails closed (PAS-19(b))
+      on nobody.
+    - Resolve: the branch's only checks are cross-UTxO - the treasury must
+      be a spent input holding the single head beacon (:558-572) with an
+      Unresolved datum matching headMp (:575-584). No expressible leg;
+      Resolve consumes the box alongside the treasury, so it fails closed
+      (PAS-19(b)) on nobody.
+    - Abstain: the source's own step evidence is expressible - the box
+      must be AwaitingVote(peer) and that peer must sign (:604-610) -
+      rendered as Context.Tx.SignedBy(Datum.peer), rung (a): the peer gate
+      matches the source demand on the Reserved boxes that are the only
+      boxes the source lets abstain. Residual recorded fail-open (the
+      CU-142 Guess / CU-145 Cancel treatment for a kept expressible leg):
+      the AwaitingVote discrimination is flattened away (an Open box whose
+      peer field signs would pass), and the single-box bound (:591-601)
+      and the continuing-output bundle - same value and address, no
+      reference script, output datum Abstain, key/link preserved
+      (:614-631) - are dropped with it.
+
+    Net acceptance relation against the source, on the artifact's redeemer
+    ABI: neither weaker nor stronger overall - the directions are mixed per
+    branch. Vote, Tally and Resolve are strictly stronger than the source:
+    each rejects every transaction (nobody satisfies no signature), so
+    every source-admitted vote, tally and resolve step is rejected too - a
+    disclosed liveness loss. Abstain is weaker than the source exactly by
+    the flattened status gate and the dropped conservation legs: any
+    Abstain-redeemer transaction whose signer matches the datum's peer
+    field is admitted regardless of the box's real status, the single-box
+    bound, value conservation, or the continuing output; it rejects
+    abstentions lacking the peer signature, as the source does.
+
+    Not translated: the DisputeResolutionScript companion
+    (compiledPlutusV3Program, the script hash, address(n), :654-671) - host
+    compilation and addressing, not on-chain policy (no host-language
+    code, A7; no procedures-as-effects, PAS-15(14)); findRegimeReference
+    and cip67BeaconTokenPrefix (RuleBasedTreasuryScript.scala:135,145) and
+    the RuleBasedTreasuryDatum / RuleBasedRegimeDatum state
+    (TreasuryState.scala:21-32, RegimeState.scala:21-26) are consumed
+    dependencies whose defining validators are sibling units' subjects.
+    The source file fixes no signer key, deadline, amount, or hash literal
+    - every such value is cross-UTxO or redeemer-carried state - and none
+    is fabricated (A7); the only literal the artifact adds is the 56-zero
+    nobody placeholder. Posture choices are for the queued senior review.
+
+    unit-id: CU-225-hydrozoa
+    corpus-row: CC-0225
+    source-repo: cardano-hydrozoa/hydrozoa
+    source-commit: c75b9d7c06272020edd5bc61e95e7de64da0456d
+    source-path: cardano-onchain/src/main/scala/hydrozoa/rulebased/ledger/l1/script/plutus/DisputeResolutionScript.scala
+    source-sha256: ae9623a377f97c7550b55ce78c12bd1597d6b19edbfbe6dd6c63b19643088878
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-28
+    lane: w4-cu-0225-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-3.json agrees (pinned pluc, default and -O1).
+*)
+program HydrozoaDisputeResolution;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  VoteDatum = record
+    key: Integer;
+    link: Integer;
+    peer: PaymentKeyHash;
+  end;
+
+const
+  nobody: PaymentKeyHash =
+    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: VoteDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as VoteDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.peer));
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, nobody));
+      accept;
+    constr 3:
+      require(SignedBy(ctx.TxInfo, D.peer));
+      accept;
+  end;
+end.

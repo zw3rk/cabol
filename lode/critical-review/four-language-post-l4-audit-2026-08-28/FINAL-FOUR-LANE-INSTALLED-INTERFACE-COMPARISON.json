@@ -1,0 +1,885 @@
+{
+  "final_head_before": "33e070788278e87b6b47f7fd66416b512d15ea4b",
+  "final_head_after": "33e070788278e87b6b47f7fd66416b512d15ea4b",
+  "final_status_after": "",
+  "lanes": {
+    "adabasic": {
+      "public_reference_count": 29,
+      "public_final_count": 29,
+      "private_reference_count": 12,
+      "private_final_count": 12,
+      "inventory_removed": [],
+      "inventory_added": [],
+      "cmi_deltas": {},
+      "installed_mli_delta": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "source_deltas": {
+        "src": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        },
+        "test": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        },
+        "examples": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        }
+      },
+      "reference_head": "969d5ef5acd98749e6a06bb28bb5a7566dd8fe94"
+    },
+    "cardalog": {
+      "public_reference_count": 40,
+      "public_final_count": 40,
+      "private_reference_count": 3,
+      "private_final_count": 3,
+      "inventory_removed": [],
+      "inventory_added": [],
+      "cmi_deltas": {},
+      "installed_mli_delta": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "source_deltas": {
+        "src": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        },
+        "test": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        },
+        "examples": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        }
+      },
+      "reference_head": "ee3f54085858f0ad95faec7b2d816faba3499837"
+    },
+    "pascard": {
+      "public_reference_count": 21,
+      "public_final_count": 21,
+      "private_reference_count": 11,
+      "private_final_count": 11,
+      "inventory_removed": [],
+      "inventory_added": [],
+      "cmi_deltas": {},
+      "installed_mli_delta": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "source_deltas": {
+        "src": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        },
+        "test": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        },
+        "examples": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        }
+      },
+      "reference_head": "a6ca07392f739c47e35081d5cb082a3babcc58e8"
+    },
+    "karda": {
+      "public_reference_count": 34,
+      "public_final_count": 34,
+      "private_reference_count": 17,
+      "private_final_count": 17,
+      "inventory_removed": [],
+      "inventory_added": [],
+      "cmi_deltas": {},
+      "installed_mli_delta": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "source_deltas": {
+        "src": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        },
+        "test": {
+          "removed": [],
+          "added": [],
+          "changed": {
+            "test/karda/audit_fc05.json.golden": {
+              "reference": "e31a65ff2465de29a6e56c7fa4c1f7e52d43a7a01a05ef6f7fc4ee65c379f893",
+              "final": "dc7e68dfa73bacb2dce25ad1ca6d088847fb063c5132a1f28bd77fe57e198a85"
+            },
+            "test/karda/audit_fc05.text.golden": {
+              "reference": "d3bf64afa67e176e4206c61bdc99f661368c7a695efa61cb673b771b08e6911c",
+              "final": "a9f237f16b70df2356ddf72a750ac3bada699ca476ed683f35ef53ea3f1cab1c"
+            },
+            "test/karda/public_compile_profile_suite.ml": {
+              "reference": "57ed23a4d71dbb5e1622d63139df4d8cfbe9dd718943092fc06d71ac4b02736e",
+              "final": "21f4ebeb2d7d0c94277481644f49f33897581b714bab8c1f24e2bea1c80df68f"
+            }
+          }
+        },
+        "examples": {
+          "removed": [],
+          "added": [],
+          "changed": {}
+        }
+      },
+      "reference_head": "c74fed19dcd48ad145ebf5783a1280f3206d5692"
+    }
+  },
+  "karda_original_to_candidate": {
+    "public_reference_count": 34,
+    "public_final_count": 34,
+    "private_reference_count": 17,
+    "private_final_count": 17,
+    "inventory_removed": [],
+    "inventory_added": [],
+    "cmi_deltas": {
+      ".private/cabol_karda__Array_live_impl.cmi": {
+        "reference_sha256": "b5074157b971f93c16d281abcd7d9b79730049602b5d419e49c4de1adb06ebca",
+        "final_sha256": "e788df26fa1101d8f0e6d9c25131f3108b06dda4ae8c8ddb8e7b7f4d854b750d",
+        "reference_self_crc": "72db45bc6afd07499dceab30974f0e6c",
+        "final_self_crc": "c9606509f35b7cf6527f60241bb52dfc",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_cps__Optimize",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Array_live_impl": {
+              "reference": "72db45bc6afd07499dceab30974f0e6c",
+              "final": "c9606509f35b7cf6527f60241bb52dfc"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc01_cps.cmi": {
+        "reference_sha256": "cd20df40e7b65a01ea6432f0ab8b42b6c4d92da805e07cd60c1b3c268853e846",
+        "final_sha256": "19f51f16b1fe0ec22e72a2bc26155f8943877c32669ca3bff5a9d4573fe2ad74",
+        "reference_self_crc": "a459e353bb1bee5930d6f537bfabb021",
+        "final_self_crc": "3b4fbcdf1ddf873f38da62fa984eba98",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_karda__Syntax",
+            "Cabol_karda__Typed"
+          ],
+          "changed": {
+            "Cabol_karda__Fc01_cps": {
+              "reference": "a459e353bb1bee5930d6f537bfabb021",
+              "final": "3b4fbcdf1ddf873f38da62fa984eba98"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc01_live_core.cmi": {
+        "reference_sha256": "22cf6ae181ec7188e8925840f2952631e8794adbfbd7c68a38c328baab379492",
+        "final_sha256": "4e4985d47f3f1c3f460a54b4e590ce22e357d61e855e1055571f8b2627e39de9",
+        "reference_self_crc": "186c51203841c3b8b76b81af825a22ef",
+        "final_self_crc": "667221da5cab424b129c085ababaeb1b",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_backend__Residual_line_dsl",
+            "Cabol_cps__Optimize",
+            "Cabol_karda__Array_live_impl",
+            "Cabol_karda__Family_policy",
+            "Cabol_karda__Hex_literal",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Fc01_live_core": {
+              "reference": "186c51203841c3b8b76b81af825a22ef",
+              "final": "667221da5cab424b129c085ababaeb1b"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc03_live_core.cmi": {
+        "reference_sha256": "f38a1d49168b69e4f563a97056d8a3f16c60a244f2fe14ad4f9cd0d31a46af1c",
+        "final_sha256": "d5d8da157df0c59a74d19e735459272f6cd822f783ec0edcf6498c139243c11c",
+        "reference_self_crc": "2656b36a1ef5b96c3b779216eb467b0e",
+        "final_self_crc": "b9e7c0664f81ff11e25ab9156cc1efcc",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_cps__Optimize",
+            "Cabol_karda__Array_live_impl",
+            "Cabol_karda__Family_policy",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Fc03_live_core": {
+              "reference": "2656b36a1ef5b96c3b779216eb467b0e",
+              "final": "b9e7c0664f81ff11e25ab9156cc1efcc"
+            },
+            "Cabol_karda__Fc03_residual_core": {
+              "reference": "2c9a9eea1949a8f1033d6ccb396204bf",
+              "final": "798ca9d4078e3eeca453a91b8bb8bff3"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc03_residual_core.cmi": {
+        "reference_sha256": "aa987ccfa1db758ccb915abf73c0dbde759ffb4f32a273ccb668789f925b6f08",
+        "final_sha256": "917c737424f150ac3a5e0e6ea2110d46dba02c80417157e3cc147ccd5c5e3828",
+        "reference_self_crc": "2c9a9eea1949a8f1033d6ccb396204bf",
+        "final_self_crc": "798ca9d4078e3eeca453a91b8bb8bff3",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_backend__Residual_sc_fragment",
+            "Cabol_cps__Optimize",
+            "Cabol_karda__Array_live_impl",
+            "Cabol_karda__Family_policy",
+            "Stdlib__Bytes",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Fc03_residual_core": {
+              "reference": "2c9a9eea1949a8f1033d6ccb396204bf",
+              "final": "798ca9d4078e3eeca453a91b8bb8bff3"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc05_live_core.cmi": {
+        "reference_sha256": "521f3c04be15c3ec5f662347177e2ca6339209669f14bda0a74d44386f3f4f01",
+        "final_sha256": "afbfe6eb903a4d6ccad0d70a055a6aa5580a3739877d14d3cad9b7876d609021",
+        "reference_self_crc": "7a69ec5360cf4e163208e64ee9c1729c",
+        "final_self_crc": "740b80c37bcd0001666a5c700ae97bb6",
+        "import_delta": {
+          "removed": [],
+          "added": [],
+          "changed": {
+            "Cabol_karda__Fc05_live_core": {
+              "reference": "7a69ec5360cf4e163208e64ee9c1729c",
+              "final": "740b80c37bcd0001666a5c700ae97bb6"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Narrowing_impl.cmi": {
+        "reference_sha256": "57252f7cafcdb9aea06a33159c40f74076c1a98877e8d77875f07ed0179368bf",
+        "final_sha256": "e293a4253b47d53afcadf10d020b53ddbb8f36afdf6875a2040fc233113d8ae9",
+        "reference_self_crc": "a2f1a3a16200f4d8120ee873ccb73ffd",
+        "final_self_crc": "293a97bd72ed723846b5f9ab0defbd43",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment"
+          ],
+          "changed": {
+            "Cabol_karda__Narrowing_impl": {
+              "reference": "a2f1a3a16200f4d8120ee873ccb73ffd",
+              "final": "293a97bd72ed723846b5f9ab0defbd43"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Single_route_internal_test.cmi": {
+        "reference_sha256": "c0d51baa58acdb91ac51402ea75488de83396095c32c95d59d8a1a454e42e7fb",
+        "final_sha256": "2e59d0f16baf7bff25aac569ec4eca35a77546d45f4013e55b3ea7337be52906",
+        "reference_self_crc": "60c9c586de61f4fbfa9adf1fc63a50eb",
+        "final_self_crc": "60c9c586de61f4fbfa9adf1fc63a50eb",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_backend__Residual_line_dsl",
+            "Cabol_cps__Optimize",
+            "Cabol_karda__Array_live_impl",
+            "Cabol_karda__Hex_literal",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Fc01_live_core": {
+              "reference": "186c51203841c3b8b76b81af825a22ef",
+              "final": "667221da5cab424b129c085ababaeb1b"
+            }
+          }
+        }
+      },
+      "cabol_karda__Fc05_cps.cmi": {
+        "reference_sha256": "85b807f85420e20891bb8aee44ca51c7c5c7465c9ac5565473a0ce6aed843362",
+        "final_sha256": "79924dee36600c6f6eb8aa00ae34fe5f707900059a430159385a84079f9271b5",
+        "reference_self_crc": "87ee8251e9d7adb97be0d8be5325e0bf",
+        "final_self_crc": "641d631b29343921087a0047a2f8c267",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_karda__Fc01_cps",
+            "Cabol_karda__Syntax",
+            "Cabol_karda__Typed"
+          ],
+          "changed": {
+            "Cabol_karda__Fc05_cps": {
+              "reference": "87ee8251e9d7adb97be0d8be5325e0bf",
+              "final": "641d631b29343921087a0047a2f8c267"
+            }
+          }
+        }
+      },
+      "cabol_karda__Smoke.cmi": {
+        "reference_sha256": "e30e580539ddd900916a35d4e6ec5e22796d76eb806cd24b003ac6b2db0c99d4",
+        "final_sha256": "947929555f534c5d0eff2b28781cafe86083043023b7e839e20f0dcf8e5e929d",
+        "reference_self_crc": "14dc3d1d4c509916909876bfb5a362ea",
+        "final_self_crc": "61900a4748c1dd1b64b5caf3d340773a",
+        "import_delta": {
+          "removed": [],
+          "added": [],
+          "changed": {
+            "Cabol_karda__Smoke": {
+              "reference": "14dc3d1d4c509916909876bfb5a362ea",
+              "final": "61900a4748c1dd1b64b5caf3d340773a"
+            }
+          }
+        }
+      }
+    },
+    "installed_mli_delta": {
+      "removed": [],
+      "added": [],
+      "changed": {}
+    },
+    "source_deltas": {
+      "src": {
+        "removed": [],
+        "added": [],
+        "changed": {
+          "src/karda/array_core.ml": {
+            "reference": "4ba2c3c5ee3715bc867a0309c4b437ccb786233dd064c2a04b280951cc441de5",
+            "final": "56b851535f292aaeb9336204279e9dee36e5f83f0f7bba92cae81e728613c7bb"
+          },
+          "src/karda/array_live_impl.ml": {
+            "reference": "e3ff13b26bc8f44bb730c523d00a20f87e9d60d70a6088f56792e54194f6d337",
+            "final": "324650fe84798e359448ff7bfebb833b3aa4d98439dcd9e82b140f44ea661632"
+          },
+          "src/karda/constr_dispatch.ml": {
+            "reference": "4c8051c37fe4d0a6b8348cf0321a1134998439770b1346140f1087e67c179f26",
+            "final": "cba83612de41d4fc1fb7fdc6921aedb9b0e1860228f3e56cc1faa6703ae4d8af"
+          },
+          "src/karda/constr_dispatch_impl.ml": {
+            "reference": "d5e8f07d51836ee3ffb571856ebb87c5c1121c34bca52622ba3ffee4350a78c1",
+            "final": "5e1144d1bdfef9916a918e5b34ea3f9123ba97d99d05b76862e14b387cf264b7"
+          },
+          "src/karda/fc01_cps.ml": {
+            "reference": "316c21d30325285b88139946506deaadcc1701ed8305c596039d71772441c2c9",
+            "final": "2a264e90f0d75dd6e5818b40cc28047f0caa07b3b9898b12af4a379b084bb21f"
+          },
+          "src/karda/fc01_live_core.ml": {
+            "reference": "0a9aa3a4c818231924f5501402e058c0d272e398c670940d04e9c20f1972852b",
+            "final": "0bf4e653a22608062c87985f16d493c5f133d29ebf82b4e223c3c89ac30d5506"
+          },
+          "src/karda/fc01_residual.ml": {
+            "reference": "1b7b4b181a1d49470ba53ff7747c65a5b89fcf6989cf25baefc72e7fbc383dcc",
+            "final": "4a9e97aaf6ac5f9809fde26ef49203cec52eec74e5937ebe34ecbd18bdb5a821"
+          },
+          "src/karda/fc03_live_core.ml": {
+            "reference": "4cde54c7ae29430a28fe3519a7c91c7f199ca72d8e0ff9ba2fbf221c15f6fcd6",
+            "final": "8abf8d35fb4a1bd6e07364bf37ef5f12f039369a4dc7707456835c0f0f545303"
+          },
+          "src/karda/fc03_residual_core.ml": {
+            "reference": "ae419118f247c807c250f538b48e7d816b61109fc9fbd21ebd9ba0b5390f7ef2",
+            "final": "4533ae7ea87034f7f825332cb932aa7c9fdced45c8e3b064b08a433f2ce831c9"
+          },
+          "src/karda/fc05_cps.ml": {
+            "reference": "d189fb4e074d590a3f0cfc04d8efd3137b70eb4eba24e7f43d6a5c2818ff44c7",
+            "final": "06ff06730c5ce9667a8b9418fa0e1180a5f6144c0f16a25f5b1e9cd00b22187b"
+          },
+          "src/karda/fc05_live_core.ml": {
+            "reference": "5654f32725d4cf105e2f9160f3c7673bfa021b7e57bf1bc882e02e85019e57ba",
+            "final": "7771831f37d1c7c90cd2a11ed9c4ecacc876efdd95b59e8df2b42ff04c4c0f38"
+          },
+          "src/karda/fc05_residual.ml": {
+            "reference": "91fb17770b763ca69819df2c212c4694c44f9763ed9837571a89f0df4e063c6e",
+            "final": "014a7e2424c7eea9fac107aef1d30732522dff29ca197c42a266cb25e9f0452c"
+          },
+          "src/karda/narrowing_impl.ml": {
+            "reference": "6b63234be9d308a6e32d07cc2a3ca5d359a92a258182d74b78d637cd3055ff7d",
+            "final": "a6280d0beac8d2fa14bbd1b938f89384cb857a062719cf5ac7a64b68d6bda36d"
+          },
+          "src/karda/output_mask_residual.ml": {
+            "reference": "bbce74d8cbcf6f0c35a67603db2b0eabdfba87e009045528f7eb33326cd7b4b3",
+            "final": "4603ecf372316ed6abd1fd5e2d2822a3f509e69d4101dd371eddb2d01e7714af"
+          },
+          "src/karda/smoke.ml": {
+            "reference": "f5f2ec8f4dee6a56655fd4ed46aaaaffb74612b876e2e466955e24f273026911",
+            "final": "59159a63a5a87440bbe47dc0e621cb74399f882b939eb62c4b018300153f121e"
+          },
+          "src/karda/surface.ml": {
+            "reference": "b6e9b632597d3866e0045e233808f30b23bf0f54f126213461174d258f4529b2",
+            "final": "04065d0258777107b9b9af65f1818b21cce97253108e3acba5c077d94774f74d"
+          }
+        }
+      },
+      "test": {
+        "removed": [],
+        "added": [
+          "test/karda/clients/ox_b05_fc05_cps_api_client.ml",
+          "test/karda/test_enrolled_bounds_purpose.ml",
+          "test/karda/test_ox_cps_spans.ml",
+          "test/karda/test_residual_operation_origins.ml"
+        ],
+        "changed": {
+          "test/karda/audit_fc05.json.golden": {
+            "reference": "dc7e68dfa73bacb2dce25ad1ca6d088847fb063c5132a1f28bd77fe57e198a85",
+            "final": "e31a65ff2465de29a6e56c7fa4c1f7e52d43a7a01a05ef6f7fc4ee65c379f893"
+          },
+          "test/karda/audit_fc05.text.golden": {
+            "reference": "a9f237f16b70df2356ddf72a750ac3bada699ca476ed683f35ef53ea3f1cab1c",
+            "final": "d3bf64afa67e176e4206c61bdc99f661368c7a695efa61cb673b771b08e6911c"
+          },
+          "test/karda/dune": {
+            "reference": "00f99ca3683a937786a32ed0535bc3ed7b28cd70a70cb6e3c2740a24a7a8b0ec",
+            "final": "e9bca0b6e122e33185e1939366453ec4f5b465074d5ba64d922e3c3567e0387d"
+          },
+          "test/karda/public_compile_profile_suite.ml": {
+            "reference": "21f4ebeb2d7d0c94277481644f49f33897581b714bab8c1f24e2bea1c80df68f",
+            "final": "57ed23a4d71dbb5e1622d63139df4d8cfbe9dd718943092fc06d71ac4b02736e"
+          },
+          "test/karda/test_fc01_live.ml": {
+            "reference": "817734f0e1edb74369510ddca225a7896a713cb8b9a51410d80e5a3ce7eb0de5",
+            "final": "a0c593f1edbeca42a5414f23897c5b8fd53eb0f97136caa75e39e4e86e955ea4"
+          },
+          "test/karda/test_fc01_residual.ml": {
+            "reference": "f858cce90cca38b0aabd9c95e5318b9add4cb1f8ccff30611e0004696c6bf621",
+            "final": "67ecc4137033550af23e1b7e61c8a178ef0b5a3fb11d7aae19d8677a65cadb1b"
+          },
+          "test/karda/test_fc03_live.ml": {
+            "reference": "1ab34468712ba15ec377886f2c6764ba4ccf866364a85353baea962f328edf8b",
+            "final": "625f84d0505edfc681b67ea3d9f70e4f3a7b4724928520e7a721189e887f3d26"
+          },
+          "test/karda/test_fc05_live.ml": {
+            "reference": "9235177371bef458443deee07ac8448963f3cd7bd1640199454fa9d110a01429",
+            "final": "daeecffb39d2eb7b85f3b57505dd538b095e6931f470a5ba1cd92094fa02106f"
+          },
+          "test/karda/test_fc05_residual.ml": {
+            "reference": "f7ba295a9ad79483604460cd0de4ccac9ee2d0d3ffb7372ffa2e6c151e1e9dcd",
+            "final": "b19f57e80cd39601780c57d8d2ab600265097f0df351d1ef5d33b7bf5cd792cb"
+          },
+          "test/karda/test_fl_w2_installed_client.ml": {
+            "reference": "8afffc0fe4055efcccd3c85aa9a40214a86636705db8414cbb429acb08a5e9e0",
+            "final": "684f74d730f63570cec5218c3ff922c70561ff40025f9d5d1293e0eb6e495bfb"
+          },
+          "test/karda/test_karda.ml": {
+            "reference": "dc38020c6db92876cf031225455e484c6b4ce8faa5c67a96c1b853cdc9dea29f",
+            "final": "4cb7cd984e6675ec48c31207e7c8cdd941ebe976f072617c773a31931c2ab297"
+          },
+          "test/karda/test_output_mask_residual.ml": {
+            "reference": "007407900448946d1110b40e1b8bcf3c8f895a31bb7d2e46c1a74a2f2a98ad05",
+            "final": "43f4f8ad27ffe7d8212150fedf69b9a4609ad8af11ec9f6e2926d5edbd0c952c"
+          },
+          "test/karda/test_tooling_cli.ml": {
+            "reference": "ccca0cdd0f6ea4215db2a9de897a3de9a3bf2383ad3136d3aa6e6e30f621eabb",
+            "final": "ab9b15dd49d8ff7fb6dc56a898e25ddb8093e078cef27b176c278dafe4810b8f"
+          }
+        }
+      },
+      "examples": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      }
+    }
+  },
+  "karda_original_to_final": {
+    "public_reference_count": 34,
+    "public_final_count": 34,
+    "private_reference_count": 17,
+    "private_final_count": 17,
+    "inventory_removed": [],
+    "inventory_added": [],
+    "cmi_deltas": {
+      ".private/cabol_karda__Array_live_impl.cmi": {
+        "reference_sha256": "b5074157b971f93c16d281abcd7d9b79730049602b5d419e49c4de1adb06ebca",
+        "final_sha256": "e788df26fa1101d8f0e6d9c25131f3108b06dda4ae8c8ddb8e7b7f4d854b750d",
+        "reference_self_crc": "72db45bc6afd07499dceab30974f0e6c",
+        "final_self_crc": "c9606509f35b7cf6527f60241bb52dfc",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_cps__Optimize",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Array_live_impl": {
+              "reference": "72db45bc6afd07499dceab30974f0e6c",
+              "final": "c9606509f35b7cf6527f60241bb52dfc"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc01_cps.cmi": {
+        "reference_sha256": "cd20df40e7b65a01ea6432f0ab8b42b6c4d92da805e07cd60c1b3c268853e846",
+        "final_sha256": "19f51f16b1fe0ec22e72a2bc26155f8943877c32669ca3bff5a9d4573fe2ad74",
+        "reference_self_crc": "a459e353bb1bee5930d6f537bfabb021",
+        "final_self_crc": "3b4fbcdf1ddf873f38da62fa984eba98",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_karda__Syntax",
+            "Cabol_karda__Typed"
+          ],
+          "changed": {
+            "Cabol_karda__Fc01_cps": {
+              "reference": "a459e353bb1bee5930d6f537bfabb021",
+              "final": "3b4fbcdf1ddf873f38da62fa984eba98"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc01_live_core.cmi": {
+        "reference_sha256": "22cf6ae181ec7188e8925840f2952631e8794adbfbd7c68a38c328baab379492",
+        "final_sha256": "4e4985d47f3f1c3f460a54b4e590ce22e357d61e855e1055571f8b2627e39de9",
+        "reference_self_crc": "186c51203841c3b8b76b81af825a22ef",
+        "final_self_crc": "667221da5cab424b129c085ababaeb1b",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_backend__Residual_line_dsl",
+            "Cabol_cps__Optimize",
+            "Cabol_karda__Array_live_impl",
+            "Cabol_karda__Family_policy",
+            "Cabol_karda__Hex_literal",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Fc01_live_core": {
+              "reference": "186c51203841c3b8b76b81af825a22ef",
+              "final": "667221da5cab424b129c085ababaeb1b"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc03_live_core.cmi": {
+        "reference_sha256": "f38a1d49168b69e4f563a97056d8a3f16c60a244f2fe14ad4f9cd0d31a46af1c",
+        "final_sha256": "d5d8da157df0c59a74d19e735459272f6cd822f783ec0edcf6498c139243c11c",
+        "reference_self_crc": "2656b36a1ef5b96c3b779216eb467b0e",
+        "final_self_crc": "b9e7c0664f81ff11e25ab9156cc1efcc",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_cps__Optimize",
+            "Cabol_karda__Array_live_impl",
+            "Cabol_karda__Family_policy",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Fc03_live_core": {
+              "reference": "2656b36a1ef5b96c3b779216eb467b0e",
+              "final": "b9e7c0664f81ff11e25ab9156cc1efcc"
+            },
+            "Cabol_karda__Fc03_residual_core": {
+              "reference": "2c9a9eea1949a8f1033d6ccb396204bf",
+              "final": "798ca9d4078e3eeca453a91b8bb8bff3"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc03_residual_core.cmi": {
+        "reference_sha256": "aa987ccfa1db758ccb915abf73c0dbde759ffb4f32a273ccb668789f925b6f08",
+        "final_sha256": "917c737424f150ac3a5e0e6ea2110d46dba02c80417157e3cc147ccd5c5e3828",
+        "reference_self_crc": "2c9a9eea1949a8f1033d6ccb396204bf",
+        "final_self_crc": "798ca9d4078e3eeca453a91b8bb8bff3",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_backend__Residual_sc_fragment",
+            "Cabol_cps__Optimize",
+            "Cabol_karda__Array_live_impl",
+            "Cabol_karda__Family_policy",
+            "Stdlib__Bytes",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Fc03_residual_core": {
+              "reference": "2c9a9eea1949a8f1033d6ccb396204bf",
+              "final": "798ca9d4078e3eeca453a91b8bb8bff3"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Fc05_live_core.cmi": {
+        "reference_sha256": "521f3c04be15c3ec5f662347177e2ca6339209669f14bda0a74d44386f3f4f01",
+        "final_sha256": "afbfe6eb903a4d6ccad0d70a055a6aa5580a3739877d14d3cad9b7876d609021",
+        "reference_self_crc": "7a69ec5360cf4e163208e64ee9c1729c",
+        "final_self_crc": "740b80c37bcd0001666a5c700ae97bb6",
+        "import_delta": {
+          "removed": [],
+          "added": [],
+          "changed": {
+            "Cabol_karda__Fc05_live_core": {
+              "reference": "7a69ec5360cf4e163208e64ee9c1729c",
+              "final": "740b80c37bcd0001666a5c700ae97bb6"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Narrowing_impl.cmi": {
+        "reference_sha256": "57252f7cafcdb9aea06a33159c40f74076c1a98877e8d77875f07ed0179368bf",
+        "final_sha256": "e293a4253b47d53afcadf10d020b53ddbb8f36afdf6875a2040fc233113d8ae9",
+        "reference_self_crc": "a2f1a3a16200f4d8120ee873ccb73ffd",
+        "final_self_crc": "293a97bd72ed723846b5f9ab0defbd43",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment"
+          ],
+          "changed": {
+            "Cabol_karda__Narrowing_impl": {
+              "reference": "a2f1a3a16200f4d8120ee873ccb73ffd",
+              "final": "293a97bd72ed723846b5f9ab0defbd43"
+            }
+          }
+        }
+      },
+      ".private/cabol_karda__Single_route_internal_test.cmi": {
+        "reference_sha256": "c0d51baa58acdb91ac51402ea75488de83396095c32c95d59d8a1a454e42e7fb",
+        "final_sha256": "2e59d0f16baf7bff25aac569ec4eca35a77546d45f4013e55b3ea7337be52906",
+        "reference_self_crc": "60c9c586de61f4fbfa9adf1fc63a50eb",
+        "final_self_crc": "60c9c586de61f4fbfa9adf1fc63a50eb",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_backend__Enrolled_sc_fragment",
+            "Cabol_backend__Residual_line_dsl",
+            "Cabol_cps__Optimize",
+            "Cabol_karda__Array_live_impl",
+            "Cabol_karda__Hex_literal",
+            "Stdlib__Set"
+          ],
+          "changed": {
+            "Cabol_karda__Fc01_live_core": {
+              "reference": "186c51203841c3b8b76b81af825a22ef",
+              "final": "667221da5cab424b129c085ababaeb1b"
+            }
+          }
+        }
+      },
+      "cabol_karda__Fc05_cps.cmi": {
+        "reference_sha256": "85b807f85420e20891bb8aee44ca51c7c5c7465c9ac5565473a0ce6aed843362",
+        "final_sha256": "79924dee36600c6f6eb8aa00ae34fe5f707900059a430159385a84079f9271b5",
+        "reference_self_crc": "87ee8251e9d7adb97be0d8be5325e0bf",
+        "final_self_crc": "641d631b29343921087a0047a2f8c267",
+        "import_delta": {
+          "removed": [],
+          "added": [
+            "Cabol_karda__Fc01_cps",
+            "Cabol_karda__Syntax",
+            "Cabol_karda__Typed"
+          ],
+          "changed": {
+            "Cabol_karda__Fc05_cps": {
+              "reference": "87ee8251e9d7adb97be0d8be5325e0bf",
+              "final": "641d631b29343921087a0047a2f8c267"
+            }
+          }
+        }
+      },
+      "cabol_karda__Smoke.cmi": {
+        "reference_sha256": "e30e580539ddd900916a35d4e6ec5e22796d76eb806cd24b003ac6b2db0c99d4",
+        "final_sha256": "947929555f534c5d0eff2b28781cafe86083043023b7e839e20f0dcf8e5e929d",
+        "reference_self_crc": "14dc3d1d4c509916909876bfb5a362ea",
+        "final_self_crc": "61900a4748c1dd1b64b5caf3d340773a",
+        "import_delta": {
+          "removed": [],
+          "added": [],
+          "changed": {
+            "Cabol_karda__Smoke": {
+              "reference": "14dc3d1d4c509916909876bfb5a362ea",
+              "final": "61900a4748c1dd1b64b5caf3d340773a"
+            }
+          }
+        }
+      }
+    },
+    "installed_mli_delta": {
+      "removed": [],
+      "added": [],
+      "changed": {}
+    },
+    "source_deltas": {
+      "src": {
+        "removed": [],
+        "added": [],
+        "changed": {
+          "src/karda/array_core.ml": {
+            "reference": "4ba2c3c5ee3715bc867a0309c4b437ccb786233dd064c2a04b280951cc441de5",
+            "final": "56b851535f292aaeb9336204279e9dee36e5f83f0f7bba92cae81e728613c7bb"
+          },
+          "src/karda/array_live_impl.ml": {
+            "reference": "e3ff13b26bc8f44bb730c523d00a20f87e9d60d70a6088f56792e54194f6d337",
+            "final": "324650fe84798e359448ff7bfebb833b3aa4d98439dcd9e82b140f44ea661632"
+          },
+          "src/karda/constr_dispatch.ml": {
+            "reference": "4c8051c37fe4d0a6b8348cf0321a1134998439770b1346140f1087e67c179f26",
+            "final": "cba83612de41d4fc1fb7fdc6921aedb9b0e1860228f3e56cc1faa6703ae4d8af"
+          },
+          "src/karda/constr_dispatch_impl.ml": {
+            "reference": "d5e8f07d51836ee3ffb571856ebb87c5c1121c34bca52622ba3ffee4350a78c1",
+            "final": "5e1144d1bdfef9916a918e5b34ea3f9123ba97d99d05b76862e14b387cf264b7"
+          },
+          "src/karda/fc01_cps.ml": {
+            "reference": "316c21d30325285b88139946506deaadcc1701ed8305c596039d71772441c2c9",
+            "final": "2a264e90f0d75dd6e5818b40cc28047f0caa07b3b9898b12af4a379b084bb21f"
+          },
+          "src/karda/fc01_live_core.ml": {
+            "reference": "0a9aa3a4c818231924f5501402e058c0d272e398c670940d04e9c20f1972852b",
+            "final": "0bf4e653a22608062c87985f16d493c5f133d29ebf82b4e223c3c89ac30d5506"
+          },
+          "src/karda/fc01_residual.ml": {
+            "reference": "1b7b4b181a1d49470ba53ff7747c65a5b89fcf6989cf25baefc72e7fbc383dcc",
+            "final": "4a9e97aaf6ac5f9809fde26ef49203cec52eec74e5937ebe34ecbd18bdb5a821"
+          },
+          "src/karda/fc03_live_core.ml": {
+            "reference": "4cde54c7ae29430a28fe3519a7c91c7f199ca72d8e0ff9ba2fbf221c15f6fcd6",
+            "final": "8abf8d35fb4a1bd6e07364bf37ef5f12f039369a4dc7707456835c0f0f545303"
+          },
+          "src/karda/fc03_residual_core.ml": {
+            "reference": "ae419118f247c807c250f538b48e7d816b61109fc9fbd21ebd9ba0b5390f7ef2",
+            "final": "4533ae7ea87034f7f825332cb932aa7c9fdced45c8e3b064b08a433f2ce831c9"
+          },
+          "src/karda/fc05_cps.ml": {
+            "reference": "d189fb4e074d590a3f0cfc04d8efd3137b70eb4eba24e7f43d6a5c2818ff44c7",
+            "final": "06ff06730c5ce9667a8b9418fa0e1180a5f6144c0f16a25f5b1e9cd00b22187b"
+          },
+          "src/karda/fc05_live_core.ml": {
+            "reference": "5654f32725d4cf105e2f9160f3c7673bfa021b7e57bf1bc882e02e85019e57ba",
+            "final": "7771831f37d1c7c90cd2a11ed9c4ecacc876efdd95b59e8df2b42ff04c4c0f38"
+          },
+          "src/karda/fc05_residual.ml": {
+            "reference": "91fb17770b763ca69819df2c212c4694c44f9763ed9837571a89f0df4e063c6e",
+            "final": "014a7e2424c7eea9fac107aef1d30732522dff29ca197c42a266cb25e9f0452c"
+          },
+          "src/karda/narrowing_impl.ml": {
+            "reference": "6b63234be9d308a6e32d07cc2a3ca5d359a92a258182d74b78d637cd3055ff7d",
+            "final": "a6280d0beac8d2fa14bbd1b938f89384cb857a062719cf5ac7a64b68d6bda36d"
+          },
+          "src/karda/output_mask_residual.ml": {
+            "reference": "bbce74d8cbcf6f0c35a67603db2b0eabdfba87e009045528f7eb33326cd7b4b3",
+            "final": "4603ecf372316ed6abd1fd5e2d2822a3f509e69d4101dd371eddb2d01e7714af"
+          },
+          "src/karda/smoke.ml": {
+            "reference": "f5f2ec8f4dee6a56655fd4ed46aaaaffb74612b876e2e466955e24f273026911",
+            "final": "59159a63a5a87440bbe47dc0e621cb74399f882b939eb62c4b018300153f121e"
+          },
+          "src/karda/surface.ml": {
+            "reference": "b6e9b632597d3866e0045e233808f30b23bf0f54f126213461174d258f4529b2",
+            "final": "04065d0258777107b9b9af65f1818b21cce97253108e3acba5c077d94774f74d"
+          }
+        }
+      },
+      "test": {
+        "removed": [],
+        "added": [
+          "test/karda/clients/ox_b05_fc05_cps_api_client.ml",
+          "test/karda/test_enrolled_bounds_purpose.ml",
+          "test/karda/test_ox_cps_spans.ml",
+          "test/karda/test_residual_operation_origins.ml"
+        ],
+        "changed": {
+          "test/karda/dune": {
+            "reference": "00f99ca3683a937786a32ed0535bc3ed7b28cd70a70cb6e3c2740a24a7a8b0ec",
+            "final": "e9bca0b6e122e33185e1939366453ec4f5b465074d5ba64d922e3c3567e0387d"
+          },
+          "test/karda/test_fc01_live.ml": {
+            "reference": "817734f0e1edb74369510ddca225a7896a713cb8b9a51410d80e5a3ce7eb0de5",
+            "final": "a0c593f1edbeca42a5414f23897c5b8fd53eb0f97136caa75e39e4e86e955ea4"
+          },
+          "test/karda/test_fc01_residual.ml": {
+            "reference": "f858cce90cca38b0aabd9c95e5318b9add4cb1f8ccff30611e0004696c6bf621",
+            "final": "67ecc4137033550af23e1b7e61c8a178ef0b5a3fb11d7aae19d8677a65cadb1b"
+          },
+          "test/karda/test_fc03_live.ml": {
+            "reference": "1ab34468712ba15ec377886f2c6764ba4ccf866364a85353baea962f328edf8b",
+            "final": "625f84d0505edfc681b67ea3d9f70e4f3a7b4724928520e7a721189e887f3d26"
+          },
+          "test/karda/test_fc05_live.ml": {
+            "reference": "9235177371bef458443deee07ac8448963f3cd7bd1640199454fa9d110a01429",
+            "final": "daeecffb39d2eb7b85f3b57505dd538b095e6931f470a5ba1cd92094fa02106f"
+          },
+          "test/karda/test_fc05_residual.ml": {
+            "reference": "f7ba295a9ad79483604460cd0de4ccac9ee2d0d3ffb7372ffa2e6c151e1e9dcd",
+            "final": "b19f57e80cd39601780c57d8d2ab600265097f0df351d1ef5d33b7bf5cd792cb"
+          },
+          "test/karda/test_fl_w2_installed_client.ml": {
+            "reference": "8afffc0fe4055efcccd3c85aa9a40214a86636705db8414cbb429acb08a5e9e0",
+            "final": "684f74d730f63570cec5218c3ff922c70561ff40025f9d5d1293e0eb6e495bfb"
+          },
+          "test/karda/test_karda.ml": {
+            "reference": "dc38020c6db92876cf031225455e484c6b4ce8faa5c67a96c1b853cdc9dea29f",
+            "final": "4cb7cd984e6675ec48c31207e7c8cdd941ebe976f072617c773a31931c2ab297"
+          },
+          "test/karda/test_output_mask_residual.ml": {
+            "reference": "007407900448946d1110b40e1b8bcf3c8f895a31bb7d2e46c1a74a2f2a98ad05",
+            "final": "43f4f8ad27ffe7d8212150fedf69b9a4609ad8af11ec9f6e2926d5edbd0c952c"
+          },
+          "test/karda/test_tooling_cli.ml": {
+            "reference": "ccca0cdd0f6ea4215db2a9de897a3de9a3bf2383ad3136d3aa6e6e30f621eabb",
+            "final": "ab9b15dd49d8ff7fb6dc56a898e25ddb8093e078cef27b176c278dafe4810b8f"
+          }
+        }
+      },
+      "examples": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      }
+    }
+  },
+  "pascard_explicit_self_crc_checks": {
+    "Cabol_pascard__Lower": {
+      "expected": "b77c16ebed4391b52a2b7e254b2893ee",
+      "actual": "b77c16ebed4391b52a2b7e254b2893ee"
+    },
+    "Cabol_pascard__Pascard": {
+      "expected": "374cc50e0d31225fd8e8cfbef6d318ef",
+      "actual": "374cc50e0d31225fd8e8cfbef6d318ef"
+    },
+    "Cabol_pascard__Surface_bridge": {
+      "expected": "cccb474bea8a15b423e51365169cf088",
+      "actual": "cccb474bea8a15b423e51365169cf088"
+    }
+  },
+  "post_controller_merge_attestation": {
+    "initial_measured_head": "33e070788278e87b6b47f7fd66416b512d15ea4b",
+    "post_controller_merge_head": "f7c6e047e6c42c86daef2795158a3109ce7a8f8e",
+    "status": "",
+    "all_273_installed_files_rehash_differences": [],
+    "src_tree_diff_from_measured_head": "",
+    "lane_src_test_examples_diffs": {
+      "adabasic": "",
+      "cardalog": "",
+      "pascard": "",
+      "karda": ""
+    }
+  }
+}

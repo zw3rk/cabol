@@ -1,0 +1,45 @@
+{
+  "format": "cabol-midnight-work-order",
+  "version": 1,
+  "date": "2026-10-04",
+  "task": "H-wallet-allocation-mock-rereview",
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning": "xhigh",
+    "freshContext": true
+  },
+  "base": "7d9fd37e2d03bb07226dcf701bcae37bdf1a35ff",
+  "worktree": "/Users/angerman/Projects/zw3rk/cabol-midnight-wallet-allocation-mock-rereview-20261004",
+  "branch": "midnight/wallet-allocation-mock-rereview-20261004",
+  "acl": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-2.json"
+  ],
+  "readAllowlist": [
+    "CLAUDE.md",
+    "scripts/test/midnight_wallet_allocation_metrics.mjs",
+    "test/midnight_product/metrics/allocation-metrics.test.mjs",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock-result.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-design-result.json",
+    "lode/midnight-product-work-orders/H-wallet-allocation-instrument-mock.json"
+  ],
+  "controllerRoot": "/Users/angerman/Projects/zw3rk/cabol-midnight-product-controller-20261003",
+  "additionalControllerReadAllowlist": [
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-MOCK-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-WALLET-ALLOCATION-DESIGN-1.json",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-LEGACY-PHASE-MEASUREMENT-1.json",
+    "scripts/test/midnight_product_acceptance.py",
+    "lode/critical-review/midnight-product-implementation-2026-10-03/H-wallet-allocation-mock-red-green-qualification.json"
+  ],
+  "requirements": [
+    "Fresh independent AM-1 correction review relative original b078da3e0410cf724746938428943802f67125ff + result8a54. Read first independent review exact116afa3c. Sticky observer error must survive successful reducer and final projection; failed cancellation retains ownership and uncertainty, bounded/idempotent cleanup and harmless late callbacks.",
+    "All15 original author tests and assertions remain exact byte prefix. Four new cases appended: normal cancellation and enable/start/stop one-shot cancellation failures. Inspect adequacy, privacy, fixed numeric projection and qualification gate; no raw profile diagnostics/sentinel export.",
+    "No inspector/SDK/installed sources, profiles, seed, private state, native stderr/raw captures/cache, wallet/network/proof/live access. Mock only; no runtime/integration/readiness/overhead/cause claim. Accepted design includes sampled-live-JS limits and unknown provider loss.",
+    "Author/controller RED/GREEN gate awaits serial grant after source timer gate; no executable grant now. Review static first, request exact single-new-file independent60+5 gate after author tests terminal. No tests until controller grant.",
+    "Writes only NEW review JSON; no source/test edits. Reviewer never author, fresh context, verdict ACCEPT | REVISE | REJECT with evidence. Report selected requested model honestly; no unattested backend claim."
+  ],
+  "restrictions": [
+    "No tests/builds before explicit serial grant. Fresh5min<40 immediately before granted process; exactpin/cleantracked preflight, isolated public env, bounded owned group and terminal absence evidence.",
+    "No source/test/Make/Nix/fixture edits, existing assertion correction, threshold/deadline changes, private reads, unrelated process signals, nested agents, model fallback, push."
+  ],
+  "gateGrant": "Renewed exact19-test grant after primary04:00:48.424591Z read-only exactNode/timeout taskargv census foundzeroPID. Originalfailedattempt PGID/exit/countsremainUNKNOWN; notretroactivelyqualified. NewreviewHEAD4ea86fa113ebab8fd86d438c7803bde7aa72f102 source/testsame7d9. Force --test-reporter=tap only, keep60+5budget. Publishpreflight/PID/PGIDimmediately, rawPUBLICmockoutput and terminalexit/cleanupfailure/groupabsence BEFORE summaryparsing. Fresh5min<40; numericloadpoll20s<=120s allowed, no testjob/loguntiladmitted; outer80s acceptedownedcleanup. All exceptionpaths retainterminalmetadata. Oneexecutiononly, thenreport/release."
+}

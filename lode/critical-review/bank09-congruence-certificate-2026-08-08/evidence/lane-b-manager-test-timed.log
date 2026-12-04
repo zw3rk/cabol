@@ -1,0 +1,37 @@
+PASS mutation root: INVALID CERTIFICATE: root must be a decision branch
+PASS mutation node-payload: INVALID CERTIFICATE: canonical node/node identity mismatch at node zero
+PASS mutation terminal: INVALID CERTIFICATE: root identity does not match expected root
+PASS mutation edge: INVALID CERTIFICATE: root identity does not match expected root
+PASS mutation branch-predicate: INVALID CERTIFICATE: branch predicate at node root-decision must be Boolean
+PASS mutation remove-observation: INVALID CERTIFICATE: semantic/scope boundary does not retain all nine observations
+PASS mutation swap-observation: INVALID CERTIFICATE: semantic/scope observation identity mismatch at node observation-0
+PASS mutation cycle: INVALID CERTIFICATE: cycle detected at node root-decision
+PASS mutation dangling: INVALID CERTIFICATE: dangling child reference: missing-node
+PASS mutation unreachable: INVALID CERTIFICATE: unreachable node in trace
+PASS mutation duplicate: INVALID CERTIFICATE: duplicate node ID: observation-0
+PASS mutation malformed: INVALID CERTIFICATE: trace is missing field(s): schemaVersion
+PASS mutation absolute: INVALID CERTIFICATE: provenance artifact path does not match the supplied trace
+PASS mutation spoof: INVALID CERTIFICATE: source digest spoof: caller-provided sourceIdentity is not accepted
+PASS mutation binding-ceiling: INVALID CERTIFICATE: binding ceiling exceeded: more than 128 A-normal bindings
+INVALID CERTIFICATE: node ceiling exceeded: more than 512 unique nodes
+PASS mutation node-ceiling: INVALID CERTIFICATE: node ceiling exceeded: more than 512 unique nodes
+PASS: deterministic double-generation and alpha-renaming/reordering are byte-identical
+PASS: negative controls (mutations: root, node-payload, terminal, edge, branch-predicate, remove-observation, swap-observation, cycle, dangling, unreachable, duplicate, malformed, absolute, spoof, binding-ceiling, node-ceiling)
+        1.04 real         0.73 user         0.24 sys
+            24494080  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              103167  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                  19  signals received
+                 141  voluntary context switches
+                 684  involuntary context switches
+            26268806  instructions retired
+             8002843  cycles elapsed
+             1393024  peak memory footprint

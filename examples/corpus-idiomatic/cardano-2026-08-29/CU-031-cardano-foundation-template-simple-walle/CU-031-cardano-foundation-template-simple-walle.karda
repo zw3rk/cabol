@@ -1,0 +1,78 @@
+/ unit-id: CU-031-cardano-foundation-template-simple-walle
+/ corpus-row: CC-0031
+/ source-repo: cardano-foundation/cardano-templates
+/ source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+/ source-path: simple-wallet/onchain/aiken/validators/funds.ak
+/ source-sha256: 1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019
+/ license: MIT
+/ purpose: spending
+/ base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+/ date: 2026-09-22
+/ lane: w1-cu-031-karda
+/ reviewer: queued (a senior review is pending; you never self-accept)
+
+/ Funds vault (Cardano Foundation Aiken template, validator funds,
+/ funds.ak:11-80), translated onto the locked Karda surface. The source
+/ pairs an intent-driven path with an owner escape hatch under one
+/ spending validator: ExecuteTx consumes the single intent-marker UTxO
+/ held at the parameterised wallet, pays exactly the pending
+/ PaymentIntent's lovelace amount to its recipient, burns the marker, and
+/ requires the owner's signature (funds.ak:34-67); Withdraw is an
+/ unconditional owner-only sweep (funds.ak:75). The source has no time
+/ leg, so no validity view is referenced here. The source ignores the
+/ spent output's datum (_datum_opt: Option<Data>, funds.ak:22).
+
+/ Mapping (lane 90 r36 fix): the spendingValidator combinator passes no
+/ redeemer (KRD-15(4)), so the prior form collapsed both arms to the
+/ shared owner-signature leg and wrong-accepted ExecuteTx/junk-redeemer
+/ spends. This form uses the purpose-agnostic combinator instead:
+/ PlutusV3.anyValidator with an explicit Spending cast of ctx`scriptInfo
+/ (non-spend ScriptInfo fails the cast -- the same boundary as the
+/ source's else(_) { fail } (funds.ak:78-80)), and dispatches on
+/ ctx`redeemer with the source's own two constructors -- ExecuteTx as
+/ Constr 0 [] and Withdraw as Constr 1 [] (funds.ak:15-17) -- plus an
+/ other arm that rejects. A non-Constr redeemer (e.g. I 7) matches no arm
+/ and rejects, exactly as the source's `when redeemer is` (funds.ak:29)
+/ cannot match it. The Withdraw arm states the owner-signature check
+/ (key_signed over extra_signatories, funds.ak:75). The ExecuteTx arm
+/ rejects fail-closed: its legs need input/value traversal
+/ (inputs_with over inputs, another output's inline datum, marker
+/ re-check over the flattened value, funds.ak:35-48), output lovelace
+/ sums (funds.ak:49-60,67), and mint inspection (funds.ak:62-63,67),
+/ none of which the locked surface exposes (KRD-15(5),(6)).
+
+/ Recorded deviations, forced by the locked surface:
+/ 1. ExecuteTx dropped fail-closed (PARTIAL direction): source-accepted
+/    intent spends reject here; no source-rejected spend is accepted.
+/ 2. Owner parameter relocated to the datum (KRD-19(3)): the source
+/    carries owner as a validator parameter (VerificationKeyHash,
+/    funds.ak:20) and ignores the spent datum (funds.ak:22); owner
+/    travels as the single PubKeyHash field `owner of the decoded
+/    spending datum (FundsDatumV1 declares FundsDatum as constrType tag 0
+/    with that one field). A spend here additionally requires that datum
+/    on the spent UTxO (PARTIAL direction).
+/ 3. wallet_script_hash dropped with the ExecuteTx path (its only uses
+/    are in the untranslated machinery, funds.ak:20,35-48,62); no
+/    ScriptHash constrType field spelling exists (KRD-12; KRD-19(3)).
+
+/ Net acceptance relation: PARTIAL. On datum-carrying Withdraw spends the
+/ decision is the source's own; ExecuteTx-shaped and datum-less spends
+/ the source accepts reject here (deviations 1-2, disclosed); junk
+/ redeemers and non-spend purposes reject on both sides. Battery: 10
+/ original-shaped rows, 6 MATCH + 4 disclosed DIFFs (deviations 1-2),
+/ 0 wrong-accepts at default and -O1.
+
+imports:`PlutusV3`FundsDatumV1;
+p:{[ctx]
+  s: Spending $ ctx`scriptInfo;
+  d: FundsDatumV1.FundsDatum $ s`datum;
+  ExecuteTx: Constr 0 [];
+  Withdraw: Constr 1 [];
+  on[ctx`redeemer;
+     ExecuteTx: [require["intent path needs value traversal";0b];];
+     Withdraw: [require["unauthorized";(d`owner) in ctx`tx`signatories];];
+     other: reject "unknown action"];
+  1b
+ };
+compiledValidator:PlutusV3.anyValidator[p];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

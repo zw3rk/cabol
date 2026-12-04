@@ -1,0 +1,158 @@
+% unit-id: CU-088-linked-list
+% corpus-row: CC-0088
+% source-repo: Anastasia-Labs/aiken-design-patterns
+% source-commit: dab059406035ed30a9464211822b1e5520d21cfc
+% source-path: lib/aiken-design-patterns/linked-list.ak
+% source-sha256: 987a68117c7f3d4fe49d0d5127bd18d7f9352529fcb0647111403de8d231f095
+% license: MIT
+% purpose: minting/spending
+% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+% date: 2026-09-28
+% lane: w4-cu-0088-cardalog
+% reviewer: queued (a senior review is pending; you never self-accept)
+%
+% Linked list (source linked-list.ak): a design-pattern LIBRARY, not a
+% validator — an unbounded collection stored as many UTxOs, each element
+% one UTxO holding some ADA, exactly one list NFT, an inline Element
+% datum and a link to its immediate successor (source lines 1-9). The
+% list NFT policy is the authentication boundary: a payment credential
+% alone never proves that a UTxO is a list element (source lines 11-20).
+% Usage guideline: keep every authenticated element under one spend
+% script credential and one list NFT minting policy — structural spends
+% gate on spend_for_adding_or_removing_an_element (source lines
+% 1193-1198: non-empty token map under the policy), non-structural
+% updates on spend_for_updating_elements_data (source lines 1216-1314:
+% one-to-one continuation preserving address, NFT, constructor and
+% link), and the list minting policy admits structural mint/burn only
+% through the matching helpers init (source lines 519-565), deinit
+% (source lines 575-614), insert_ascending / insert_descending (source
+% lines 648-691), append_unordered (source lines 720-804),
+% prepend_unordered (source lines 829-884), remove (source lines
+% 913-1038) and fold_from_root (source lines 1067-1165) — "This
+% spend/mint split is a deliberate budget compromise: the spend-side
+% gate is not a standalone structural proof" (source lines 37-40).
+% Reader helpers get_element_info / get_root_element_info /
+% get_node_element_info (source lines 1343-1458) and finalizers
+% run_element_with / run_root_with / run_node_with (source lines
+% 407-443) round out the public surface; the low-level scanners
+% validate_singular_authentic_input (source lines 1552-1605) and
+% validate_dual_authentic_inputs (source lines 1627-1806) walk the
+% complete transaction inputs in ledger order with an exact-one /
+% exact-two authentic-input state machine over raw builtin decodes.
+%
+% purpose is minting+spending and is not swapped: the pattern IS the
+% spend/mint coupling of guideline items 3-4 (source lines 33-40), the
+% same shape CU-084 recorded for the tx-level minter. The exported
+% entry carries the spending half — the two documented spend-script
+% gates — because spending_script/2 is the only attested purpose head
+% and it is where those two helpers genuinely run; the spending head is
+% therefore not a swap of the minting half. The minting half (a
+% would-be minting_script/1) has no attested purpose constructor in the
+% locked head schema — the CU-201/CU-084/CU-095/CU-108 recorded
+% disposition — and is never approximated by a spending head or a
+% every-purpose ignore.
+%
+% Locked-surface expressibility: every body construct is gapped
+% (CLG-15), never silenced:
+% - the ledger-order transaction-inputs scan with the exact-one /
+%   exact-two authentic-input state machine (source lines 1552-1605,
+%   1627-1806) has no attested relation — the locked surface's imported
+%   relations decode only the TxInfo fields they use, and only
+%   tx_signer/2 and tx_validity_start/2 are attested on it (LD-D1,
+%   CLG-06, CLG-07; the CU-084 repo-wide .clog sweep);
+% - the raw value/datum decodes via aiken/builtin — un_map_data,
+%   un_b_data, un_i_data, i_data, head_list, tail_list, b_data (source
+%   lines 1497-1512, 1557-1604, 1674-1799) — have no relations; the
+%   clause-head datum pattern is the only attested decode (CLG-04);
+% - the tx mint field reads — is_only_mint_under_policy (internal
+%   import, source lines 98-101), assets.tokens + dict.is_empty (source
+%   lines 1197, 1237), and the mint quantity +1/-1 equalities (source
+%   lines 548-554, 594-600, 978-984, 1129-1135, 1989-1995) — are
+%   unexpressible: the tx mint field exposes no locked relation (the
+%   CU-108/CU-084 recorded reading);
+% - output-side authentication of caller-selected outputs
+%   (authenticate_element_utxo_and_get_info, source lines 1473-1489,
+%   including its no-reference-script expect at source line 1484;
+%   consumers at source lines 536, 953, 1110, 1261, 1359, 1407, 1440,
+%   1950, 1962) and the address / payment-credential equalities (source
+%   lines 944, 1098, 1940-1972) read tx outputs and address internals
+%   no attested relation reaches;
+% - bytearray.take/drop node-namespace membership and key_fits_between
+%   ordering (source lines 783, 962-967, 1117-1120, 1850-1888,
+%   1984-1986) have no bytes-slice or bytes-ordering construct;
+% - the option-typed link equalities (source lines 557, 606, 755, 758,
+%   987, 990, 1142, 1145, 1998, 2001) have no Element schema module to
+%   import — the library is generic over raw Data (RootData/NodeData,
+%   source lines 186-195) — and no option relation;
+% - the higher-order callbacks root_validator, additional_validations
+%   and info_validations (source lines 523, 578, 653, 725, 834, 918,
+%   1072, 1223, 1345, 1398, 1429) and the reader-returning closures
+%   ElementEval / RootEval / NodeEval with their run_*_with finalizers
+%   (source lines 219-237, 407-443) have no Horn spelling (call/1
+%   excluded, CLG-15; the CU-086 recorded disposition for
+%   validator_function).
+% Those are the whole bodies of all source helpers, so both spend gates
+% are DROPPED r32 (was the expressible subset: the spending-purpose
+% boundary head with the datum left polymorphic). The r31 subset clause
+% accepted every well-formed spending-purpose context — 2 over-accept rows
+% (row 3: no list-policy token; row 4: non-Element datum). The dropped
+% gates are a recorded capability gap (CLG-15), never a silent drop.
+%
+% Parameters (CLG-19, CLG-10): list_nft_policy_id, root_key,
+% node_key_prefix, node_key_prefix_length, nonce_validated,
+% anchor_input_outref, element_input_index,
+% continued_element_output_index, element_input_outref, tx_mint, inputs,
+% outputs, the caller-selected element outputs and the callbacks are
+% source parameters with no locked construct and, in this unit, no
+% expressible call site at all (they feed only gapped checks), so none
+% is relocated to a datum (the library is datum-agnostic — the CLG-19.3
+% default has nothing to relocate into) and no constant is fabricated
+% (the source pins no concrete policy id, root key or node prefix; its
+% "NODE" / "🔗" consts are docstring illustrations, source lines
+% 160-163, 365-371), exactly as CU-084 recorded mint_script_hash and
+% mint_validator and CU-087 recorded its hashes, indices and callbacks.
+%
+% Entry naming (CLG-14): linked_list/1 is named for the module's own
+% policy; the two spend-side gates are equal-rank (usage guideline item
+% 3, source lines 33-35), so neither is individually exported — the
+% same one-entry shell posture as the same-repo library row CU-084
+% (pilot) and the sibling unit CU-087 (same wave). Selection remains
+% independent of the atom (LD-D1).
+%
+% Skeleton notes (CLG-02): no datum module is imported because the
+% library is datum-agnostic — _Datum is a named ignore at the option
+% position and matches both just(...) and nothing while its enclosing
+% schema still checks the position completely (LD-D1, CLG-04, CLG-05);
+% no traversal_bound is declared because the source reads no
+% signatories anywhere and no clause enumerates any (unused bounds are
+% located errors, LD-D2, CLG-13); no LD-D3 directives are declared
+% because there are no user-defined relations. The 2-9-argument source
+% helpers map onto the one ground context argument of export_validator/1
+% (LD-D1): inputs, outputs, mint and redeemers ride in the context, the
+% policy id, namespace constants, outrefs/indices, selected outputs and
+% callbacks remain documented parameters, and the arity change is
+% nominal, not semantic.
+%
+% Net acceptance relation (CLG-17): against the module itself (library
+% functions, no validator) there is no acceptance relation to compare;
+% against any consumer spending validator wired to the spend gates
+% nothing is accepted where the source rejects. Rows 1-2 (root update
+% with preserved continuation and true callbacks, source ACCEPT) are
+% disclosed under-accepts — the update leg's checks are inexpressible;
+% rows 3-6 reject on both sides.
+% Locked-form artifact: accepted-pending-route per A6 (the locked
+% fixture itself fails today's check route; HARNESS.md baseline
+% 2026-09-22; route not exercised in-lane — the controller verifies).
+
+:- module(cu088_linked_list, [linked_list/1]).
+:- use_module(cardano_plutus_v3).
+
+:- plutus(v3).
+:- export_validator(linked_list/1).
+
+% No clause is given for linked_list/1 (CLG-17(b) reject-all): every
+% body construct of both spend gates is inexpressible (paragraphs above),
+% and an unconstrained spending clause accepts spends the gated library
+% rejects. With zero clauses the entry has no solution for any context,
+% so every spend rejects fail-closed (LD-D1: no solution rejects).
+% Non-spending purposes reject in both source and artifact.

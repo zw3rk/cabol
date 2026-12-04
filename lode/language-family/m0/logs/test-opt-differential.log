@@ -1,0 +1,6 @@
+=== START test-opt-differential: make test-opt-differential ===
+Differential: running the pluc accept/reject suite at -O1 and -O3...
+  -O1: 675 pass / 11 fail
+  -O3: 675 pass / 11 fail
+✅ -O1 and -O3 agree on accept/reject for every fixture.
+RESULT test-opt-differential PASS rc=0 dur=532s

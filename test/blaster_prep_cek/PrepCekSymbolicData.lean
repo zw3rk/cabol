@@ -1,0 +1,318 @@
+import CabolBlaster.PrepCekDifferential
+
+namespace CabolBlaster.PrepCekSymbolicData
+
+open PlutusCore.Data (Data)
+open PlutusCore.UPLC.CekMachine
+open PlutusCore.UPLC.PlutusScript
+open PlutusCore.UPLC.Term
+
+inductive SymbolicFields where
+  | empty
+  | singletonA (field : Data)
+  | singletonB (field : Data)
+  | multipleTwo (first second : Data)
+  | multipleThree (first second third : Data)
+  | multiple (first second third : Data) (rest : List Data)
+
+def symbolicConstrInput (payload : SymbolicFields) : List Term :=
+  [.Const (.Data
+     (match payload with
+     | .empty => .Constr 0 []
+     | .singletonA field => .Constr 1 [field]
+     | .singletonB field => .Constr 2 [field]
+     | .multipleTwo first second => .Constr 3 [first, second]
+     | .multipleThree first second third => .Constr 4 [first, second, third]
+     | .multiple first second third rest =>
+         .Constr 5 (first :: second :: third :: rest)))]
+
+def symbolicMixedInput (payload : Option Data) : List Term :=
+  [.Const (.Data
+    (match payload with
+     | none => .I 0
+     | some field => .Constr 9 [field]))]
+
+def symbolicUnknownFieldsInput (payload : Option (List Data)) : List Term :=
+  [.Const (.Data
+    (match payload with
+    | none => .Constr 8 []
+    | some fields => .Constr 9 fields))]
+
+inductive NestedDatum where
+  | empty
+  | singleton (field : Data)
+  | wrongTag (field : Data)
+
+inductive GuardedOuter where
+  | rejectSingleton
+  | spending (datum : NestedDatum)
+  | rejectDoubleton (field : Data)
+
+def symbolicGuardedNestedInput (payload : GuardedOuter) : List Term :=
+  [.Const (.Data
+    (match payload with
+    | .rejectSingleton => .Constr 0 [.I 17]
+    | .spending datum =>
+        .Constr 1 [.I 23,
+          match datum with
+          | .empty => .Constr 0 []
+          | .singleton field => .Constr 0 [field]
+          | .wrongTag field => .Constr 2 [field]]
+    | .rejectDoubleton field => .Constr 3 [.I 29, field]))]
+
+open Lean Elab Command
+
+private def hasHead (name : Name) (e : Expr) : Bool :=
+  e.getAppFn.constName? == some name
+
+private partial def countLetBinder (wanted : Name) : Expr → Nat
+  | .forallE _ domain body _ | .lam _ domain body _ =>
+      countLetBinder wanted domain + countLetBinder wanted body
+  | .letE name type value body _ =>
+      (if name == wanted then 1 else 0) +
+        countLetBinder wanted type + countLetBinder wanted value +
+        countLetBinder wanted body
+  | .app fn arg => countLetBinder wanted fn + countLetBinder wanted arg
+  | .mdata _ body | .proj _ _ body => countLetBinder wanted body
+  | _ => 0
+
+private partial def countBoundUses (target : Nat) : Expr → Nat
+  | .bvar index => if index == target then 1 else 0
+  | .forallE _ domain body _ | .lam _ domain body _ =>
+      countBoundUses target domain + countBoundUses (target + 1) body
+  | .letE _ type value body _ =>
+      countBoundUses target type + countBoundUses target value +
+        countBoundUses (target + 1) body
+  | .app fn arg => countBoundUses target fn + countBoundUses target arg
+  | .mdata _ body | .proj _ _ body => countBoundUses target body
+  | _ => 0
+
+private partial def letBinderUseCounts (wanted : Name) : Expr → List Nat
+  | .forallE _ domain body _ | .lam _ domain body _ =>
+      letBinderUseCounts wanted domain ++ letBinderUseCounts wanted body
+  | .letE name type value body _ =>
+      let here := if name == wanted then [countBoundUses 0 body] else []
+      here ++ letBinderUseCounts wanted type ++
+        letBinderUseCounts wanted value ++ letBinderUseCounts wanted body
+  | .app fn arg => letBinderUseCounts wanted fn ++ letBinderUseCounts wanted arg
+  | .mdata _ body | .proj _ _ body => letBinderUseCounts wanted body
+  | _ => []
+
+private partial def letBinderRawCopies (wanted : Name) : Expr → List Bool
+  | .forallE _ domain body _ | .lam _ domain body _ =>
+      letBinderRawCopies wanted domain ++ letBinderRawCopies wanted body
+  | .letE name type value body _ =>
+      let here :=
+        if name == wanted then
+          [(body.find? fun candidate => candidate == value).isSome]
+        else []
+      here ++ letBinderRawCopies wanted type ++
+        letBinderRawCopies wanted value ++ letBinderRawCopies wanted body
+  | .app fn arg => letBinderRawCopies wanted fn ++ letBinderRawCopies wanted arg
+  | .mdata _ body | .proj _ _ body => letBinderRawCopies wanted body
+  | _ => []
+
+private def appliedProp (env : Environment) (name : Name) : CommandElabM Expr := do
+  let some info := env.find? name
+    | throwError "unknown declaration {name}"
+  let some value := info.value?
+    | throwError "declaration has no value"
+  let args := value.getAppArgs
+  if args.size != 3 then
+    throwError "expected applied structure constructor, got {args.size} arguments"
+  return args[1]!
+
+elab "#assert_no_symbolic_data_residual" n:ident : command => do
+  let prop ← appliedProp (← getEnv) n.getId
+  for (name, label) in
+      #[(``PlutusCore.UPLC.PreProcess.cabolDataCaseState, "data case"),
+        (``PlutusCore.Integer.equalsInteger, "tag comparison"),
+        (``PlutusCore.UPLC.PreProcess.cabolRunDataListOpResidual,
+          "data-list residual")] do
+    match prop.find? (hasHead name) with
+    | some residual =>
+        throwError "prepared prop retains symbolic {label}: {residual}"
+    | none => pure ()
+
+elab "#assert_shared_shape_continuations" n:ident : command => do
+  let prop ← appliedProp (← getEnv) n.getId
+  for (name, expectedUses) in
+      #[(`continueNil, 1), (`continueSingleton, 2),
+        (`continueDoubleton, 1), (`continueMultiple, 2)] do
+    let count := countLetBinder name prop
+    if count != 1 then
+      throwError "expected one shared {name} binding, got {count}"
+    let uses := letBinderUseCounts name prop
+    if uses != [expectedUses] then
+      throwError "expected {expectedUses} shared {name} uses, got {uses}"
+    let rawCopies := letBinderRawCopies name prop
+    if rawCopies != [false] then
+      throwError "shared {name} continuation was also copied inline: {rawCopies}"
+
+elab "#assert_symbolic_data_fallback" n:ident : command => do
+  let prop ← appliedProp (← getEnv) n.getId
+  match prop.find? (hasHead ``PlutusCore.UPLC.PreProcess.cabolDataCaseState) with
+  | some _ => pure ()
+  | none => throwError "mixed symbolic Data alternatives bypassed the fallback"
+
+#import_uplc programSymbolicUnConstrTail PlutusV3 textual
+  "artifacts/prep_cek_symbolic/unconstr-match-fields-head.uplc"
+#prep_uplc appliedSymbolicUnConstrTail programSymbolicUnConstrTail symbolicConstrInput 128
+#assert_no_symbolic_data_residual appliedSymbolicUnConstrTail
+#assert_shared_shape_continuations appliedSymbolicUnConstrTail
+
+theorem cell_symbolic_unconstr_tail_exec_eq_oracle (payload : SymbolicFields) :
+    appliedSymbolicUnConstrTail.exec payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrTail
+        (symbolicConstrInput payload) 128 := by
+  cases payload <;> rfl
+
+theorem cell_symbolic_unconstr_tail_prop_eq_oracle (payload : SymbolicFields) :
+    appliedSymbolicUnConstrTail.prop payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrTail
+        (symbolicConstrInput payload) 128 := by
+  cases payload <;> rfl
+
+#import_uplc programSymbolicUnConstrPair PlutusV3 textual
+  "artifacts/prep_cek_symbolic/unconstr-match-pair.uplc"
+#prep_uplc appliedSymbolicUnConstrPair programSymbolicUnConstrPair symbolicConstrInput 128
+#assert_no_symbolic_data_residual appliedSymbolicUnConstrPair
+#assert_shared_shape_continuations appliedSymbolicUnConstrPair
+
+theorem cell_symbolic_unconstr_pair_exec_eq_oracle (payload : SymbolicFields) :
+    appliedSymbolicUnConstrPair.exec payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrPair
+        (symbolicConstrInput payload) 128 := by
+  cases payload <;> rfl
+
+theorem cell_symbolic_unconstr_pair_prop_eq_oracle (payload : SymbolicFields) :
+    appliedSymbolicUnConstrPair.prop payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrPair
+        (symbolicConstrInput payload) 128 := by
+  cases payload <;> rfl
+
+#import_uplc programSymbolicUnConstrNullAfterTwo PlutusV3 textual
+  "artifacts/prep_cek_symbolic/unconstr-match-fields-null-after-two.uplc"
+#prep_uplc appliedSymbolicUnConstrNullAfterTwo programSymbolicUnConstrNullAfterTwo
+  symbolicConstrInput 128
+#assert_no_symbolic_data_residual appliedSymbolicUnConstrNullAfterTwo
+#assert_shared_shape_continuations appliedSymbolicUnConstrNullAfterTwo
+
+theorem cell_symbolic_unconstr_null_after_two_exec_eq_oracle
+    (payload : SymbolicFields) :
+    appliedSymbolicUnConstrNullAfterTwo.exec payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrNullAfterTwo
+        (symbolicConstrInput payload) 128 := by
+  cases payload <;> rfl
+
+theorem cell_symbolic_unconstr_null_after_two_prop_eq_oracle
+    (payload : SymbolicFields) :
+    appliedSymbolicUnConstrNullAfterTwo.prop payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrNullAfterTwo
+        (symbolicConstrInput payload) 128 := by
+  cases payload <;> rfl
+
+#import_uplc programSymbolicUnConstrFallback PlutusV3 textual
+  "artifacts/prep_cek_symbolic/unconstr-fallback-head.uplc"
+#prep_uplc appliedSymbolicUnConstrFallback programSymbolicUnConstrFallback symbolicMixedInput 128
+#assert_symbolic_data_fallback appliedSymbolicUnConstrFallback
+
+theorem cell_symbolic_unconstr_fallback_exec_eq_oracle (payload : Option Data) :
+    appliedSymbolicUnConstrFallback.exec payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrFallback
+        (symbolicMixedInput payload) 128 := by
+  cases payload <;> rfl
+
+theorem cell_symbolic_unconstr_fallback_prop_eq_oracle (payload : Option Data) :
+    appliedSymbolicUnConstrFallback.prop payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrFallback
+        (symbolicMixedInput payload) 128 := by
+  cases payload with
+  | none => rfl
+  | some value =>
+      cases value <;>
+        unfold appliedSymbolicUnConstrFallback.prop <;>
+        unfold PlutusCore.UPLC.PreProcess.cabolRunDataListOpResidual <;>
+        unfold PlutusCore.UPLC.PreProcess.cabolContinueValue <;>
+        rfl
+
+#import_uplc programSymbolicUnknownFields PlutusV3 textual
+  "artifacts/prep_cek_symbolic/unconstr-match-fields-head.uplc"
+#prep_uplc appliedSymbolicUnknownFields programSymbolicUnknownFields
+  symbolicUnknownFieldsInput 128
+#assert_symbolic_data_fallback appliedSymbolicUnknownFields
+
+theorem cell_symbolic_unknown_fields_exec_eq_oracle
+    (payload : Option (List Data)) :
+    appliedSymbolicUnknownFields.exec payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnknownFields
+        (symbolicUnknownFieldsInput payload) 128 := by
+  cases payload with
+  | none => rfl
+  | some fields => cases fields <;> rfl
+
+theorem cell_symbolic_unknown_fields_prop_eq_oracle
+    (payload : Option (List Data)) :
+    appliedSymbolicUnknownFields.prop payload =
+      PrepCekDifferential.directRunSteps programSymbolicUnknownFields
+        (symbolicUnknownFieldsInput payload) 128 := by
+  cases payload with
+  | none =>
+      unfold appliedSymbolicUnknownFields.prop
+      unfold PlutusCore.UPLC.PreProcess.cabolRunDataListOpResidual
+      unfold PlutusCore.UPLC.PreProcess.cabolContinueValue
+      rfl
+  | some fields =>
+      cases fields <;>
+        unfold appliedSymbolicUnknownFields.prop <;>
+        unfold PlutusCore.UPLC.PreProcess.cabolRunDataListOpResidual <;>
+        unfold PlutusCore.UPLC.PreProcess.cabolContinueValue <;>
+        rfl
+
+#import_uplc programSymbolicTaggedNested PlutusV3 textual
+  "artifacts/prep_cek_symbolic/unconstr-match-tagged-nested.uplc"
+#prep_uplc appliedSymbolicTaggedNested programSymbolicTaggedNested
+  symbolicGuardedNestedInput 128
+#assert_no_symbolic_data_residual appliedSymbolicTaggedNested
+
+theorem cell_symbolic_tagged_nested_exec_eq_oracle (payload : GuardedOuter) :
+    appliedSymbolicTaggedNested.exec payload =
+      PrepCekDifferential.directRunSteps programSymbolicTaggedNested
+        (symbolicGuardedNestedInput payload) 128 := by
+  cases payload with
+  | rejectSingleton => rfl
+  | spending datum => cases datum <;> rfl
+  | rejectDoubleton field => cases field <;> rfl
+
+set_option maxRecDepth 10000 in
+theorem cell_symbolic_tagged_nested_prop_eq_oracle (payload : GuardedOuter) :
+    appliedSymbolicTaggedNested.prop payload =
+      PrepCekDifferential.directRunSteps programSymbolicTaggedNested
+        (symbolicGuardedNestedInput payload) 128 := by
+  cases payload with
+  | rejectSingleton => rfl
+  | spending datum => cases datum <;> rfl
+  | rejectDoubleton field => cases field <;> rfl
+
+#prep_uplc appliedSymbolicBoundary programSymbolicUnConstrTail symbolicConstrInput 31
+
+theorem cell_symbolic_boundary_exec_eq_oracle :
+    appliedSymbolicBoundary.exec (.multipleTwo (.I 1) (.I 2)) =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrTail
+        (symbolicConstrInput (.multipleTwo (.I 1) (.I 2))) 31 := by
+  rfl
+
+theorem cell_symbolic_boundary_prop_eq_oracle :
+    appliedSymbolicBoundary.prop (.multipleTwo (.I 1) (.I 2)) =
+      PrepCekDifferential.directRunSteps programSymbolicUnConstrTail
+        (symbolicConstrInput (.multipleTwo (.I 1) (.I 2))) 31 := by
+  rfl
+
+theorem cell_symbolic_boundary_is_exact :
+    reprStr (PrepCekDifferential.directRunSteps programSymbolicUnConstrTail
+      (symbolicConstrInput (.multipleTwo (.I 1) (.I 2))) 30) !=
+    reprStr (PrepCekDifferential.directRunSteps programSymbolicUnConstrTail
+      (symbolicConstrInput (.multipleTwo (.I 1) (.I 2))) 31) := by
+  native_decide
+
+end CabolBlaster.PrepCekSymbolicData

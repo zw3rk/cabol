@@ -1,0 +1,1190 @@
+{
+ "generator": "lane 90 r44 + lane 86 r32 B4 d83f4c6e3 (CU-005 4eb43925 refresh, integrated 923081192)",
+ "karda": "_build/install/default/bin/karda",
+ "sources": {
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-005.prefail.karda": {
+   "src_sha256": "6df6603f8f370007e047871c3010dc95b99015f3d45974af17e3df12d101b69c",
+   "uplc_sha256": "4eb4392576b37ec12d4a1b844a0eb5c567cbee1028e6d80cd77598223f168ba2"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-006-cardano-foundation-template-auction-scal.prefail.karda": {
+   "src_sha256": "81d2004bf40e257494492f555f67cea8fbba94a2766002927ac2823da644e72a",
+   "uplc_sha256": "119507a76dbab2454aa59d80074f7a002845e699d4acff75569ef0f5c74c57e9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-007.prefail.karda": {
+   "src_sha256": "739b8c931671c4b909c7cdf567e89cee8e28dea7713ca4b5e6355cd23d76b91b",
+   "uplc_sha256": "50e3431d9cab6ac7545a456f85129f5d0466b2d175d4679c55d5c42aeb70190b"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-008.prefail.karda": {
+   "src_sha256": "c37aa0291c1071b4ab7d6a96e0728ce3e8d09b18af4e91e539febdf6912b9fcc",
+   "uplc_sha256": "50e3431d9cab6ac7545a456f85129f5d0466b2d175d4679c55d5c42aeb70190b"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-010-cardano-foundation-template-constant-pro.prefail.karda": {
+   "src_sha256": "73739fddcd33e4cbbe3df92e482e1d9324385cecf83e3dfb3ff007792c240483",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-011.prefail.karda": {
+   "src_sha256": "1dc0c840b52ce7f303f3a15b9da14c0be660aae090a630343ffb45ea6316a4b4",
+   "uplc_sha256": "1c225e9e856fcffb80120b22ea50b99083843d2f45933bd5fc1424171cf814a8"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-012.prefail.karda": {
+   "src_sha256": "e66fadb435e705e4b342fa3bc240d8cec63aa845c6b52eacdfe1a08283bfc42e",
+   "uplc_sha256": "7183a6df5fd7f8296cb332fdb9dace6bd2cbc7500f551e785a39d503f20be851"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-013-cardano-foundation-template-decentralize.prefail.karda": {
+   "src_sha256": "84b71c4f0f71be7229dd0cdfa8c4e8e2b686edcb3339f935a9197e9a2b03d37a",
+   "uplc_sha256": "be358bc294eca3e17b33a47713bbd04970574a482bf224c0ee6502669c921420"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-014-cardano-foundation-template-decentralize.prefail.karda": {
+   "src_sha256": "58889b81e58e634aa079a9869135b4935f922a86f96fa9e5a3bf1fb283f4df95",
+   "uplc_sha256": "be358bc294eca3e17b33a47713bbd04970574a482bf224c0ee6502669c921420"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-016-cardano-foundation-template-editable-nft.prefail.karda": {
+   "src_sha256": "2f7495c696818416f203e6ea3b7cac72bd1f00d4a6cab32dbee6c83da0abb659",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-017-cardano-foundation-template-escrow-aiken.prefail.karda": {
+   "src_sha256": "9d854dd4ff564abc7dcf81f9134e45af8f6e0cf9bfeaa0a26116049f22773521",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-018-cardano-foundation-template-escrow-scalu.prefail.karda": {
+   "src_sha256": "5bd3361437d6086f48776803a635f88a2347f5cf8b9e751ed2fcb55f33c421e9",
+   "uplc_sha256": "e6d61499fe3310b0f5ec49c7b410326610930a43b96d24c224bb0ff0cf30e8c1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-020.prefail.karda": {
+   "src_sha256": "4c05bc76af4b5e0ab7772c7bdbac94e7159feba91561cebc69222af33ecabfbc",
+   "uplc_sha256": "f089281a43b8f79041ed3c2c5b6dbfdeb574b6ea68a7a31ad57f69047c27e2eb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-023.prefail.karda": {
+   "src_sha256": "c866ffb524ee93a1d13e5db4f1e0ba4bf19ac89e1c30e8bc4ed539b1545239b7",
+   "uplc_sha256": "bade6496a0251e3a55cb447044d180f0f35b139bc53c3dd1e709338e23f319d6"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-024-cardano-foundation-template-lottery-scal.prefail.karda": {
+   "src_sha256": "a6638d2739e8ba9fa3af157327a1a6d5dae8d40d19882fd8a9a88c57ae5f28ea",
+   "uplc_sha256": "0136ec5e3cf00ef962e5dd41120fc74bca3ee8c23853ad9a5108b467f3b36c9f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-025-cardano-foundation-template-payment-spli.prefail.karda": {
+   "src_sha256": "824412c0966eb11033c3c280c85c36e0e8ba27b6e0beee288beb4e4de29cd606",
+   "uplc_sha256": "bffb97de3113a4d7324905a1e966677c8d8ef9679d90565e517f33dc7c305eb1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-026-cardano-foundation-template-payment-spli.prefail.karda": {
+   "src_sha256": "3d05d9da59be285dea11cd9cae15048aa7ebacb6c5326bc54129d945eba978c7",
+   "uplc_sha256": "bffb97de3113a4d7324905a1e966677c8d8ef9679d90565e517f33dc7c305eb1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-027-cardano-foundation-template-price-bet-ai.prefail.karda": {
+   "src_sha256": "d5b8fce87137c78a06a72aaac4d1b683728fc36db62947db987fffaf8c477aba",
+   "uplc_sha256": "da2d41f895c121e052749e53fe268738b7832735cd3ccd6b66611a4c47cda7ff"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-028-cardano-foundation-template-price-bet-sc.prefail.karda": {
+   "src_sha256": "99fe3c04afb3e83130071c01e388feb0ce6a97f93ca3b1c667958c7ca8681c63",
+   "uplc_sha256": "f171e6c8017a562a1f5632c25fdb710aefa15c0070dedc16000a1fe5e9f63c54"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-030.prefail.karda": {
+   "src_sha256": "730cd9b2d5253b197c9e69d53a2796d2b2718288706155df088e81367ed0fa08",
+   "uplc_sha256": "4550d351062bae19a7559a08fc280abb3775f81f24526451aaf2f99bcdeeea27"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-035-cardano-foundation-template-token-transf.prefail.karda": {
+   "src_sha256": "b0291c6c093571431697f26a397cd97c48a3fe0c9e7acb9d5be598a657cc0179",
+   "uplc_sha256": "1a10337ebfd981dd44a1267f3d847b95ffee5380dd77960a98ff305f6800fbcf"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-037-cardano-foundation-template-upgradable-p.prefail.karda": {
+   "src_sha256": "c614ff3e4064fbf8936e7798110eac48812b73f6af41445342857d16157c1bff",
+   "uplc_sha256": "f089281a43b8f79041ed3c2c5b6dbfdeb574b6ea68a7a31ad57f69047c27e2eb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-038.prefail.karda": {
+   "src_sha256": "d35ce6b5daf42302bd29298abf5ce03496768fa371174c95b8a2203a1f26a9be",
+   "uplc_sha256": "f089281a43b8f79041ed3c2c5b6dbfdeb574b6ea68a7a31ad57f69047c27e2eb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-040-cardano-foundation-template-vault-scalus.prefail.karda": {
+   "src_sha256": "20ca7be95f77149253b4ad6059332081ef167e61a4185462b6c6bbd599052227",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-042.prefail.karda": {
+   "src_sha256": "c04ad235c1b4515a55383f30095e439ebf86aa5c920d8fe827d5d6d26a4e9115",
+   "uplc_sha256": "5450d0cef227e839c1f362a25d55c86b028160e87693e1d173a3f1a458350919"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-044-minswap-dex-v2.prefail.karda": {
+   "src_sha256": "2f6c6f0af501f4a0bd6fa3dee07ef9cc4de1ace6311c9b3e1f80d2a976c83e8d",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-045-minswap-stableswap.prefail.karda": {
+   "src_sha256": "77e6102699d453dac0307f0011e19dd0baa1f78958b64faf679e2473b1271b4e",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-046-sundaeswap-yield-farming-v2-freezer.prefail.karda": {
+   "src_sha256": "65fa1ab829c3ad095188433e181e7bee13c95d3a11e9a7efdad994d27eeb353d",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-047-jpg-store-contracts-v3.prefail.karda": {
+   "src_sha256": "f9aeb7da951f267359a6d4b783853847d9d813f98ae3ac7222c8d6672afdd3d4",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-050-projected-nft-whirlpool.prefail.karda": {
+   "src_sha256": "18dc59f585a91f584f5442da5bd3cf5808ece57b9b3cfee033a8e7e70ca76c7a",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-055-cardano-options.prefail.karda": {
+   "src_sha256": "4ba3999c16225fc84612c5ba0cea551e6d6823c33ff85d7438b002a9f07b460d",
+   "uplc_sha256": "d0fb35b294989940a48c2c00f476cd749fb7028fa3655bb86e00d92bbc371f1d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-056-cardano-swaps.prefail.karda": {
+   "src_sha256": "ced844927cc0a7c7b83f4f57893aa2fbea25e9423984bba913ac79f5ba54c6d1",
+   "uplc_sha256": "e82e6a4fee07731c5b8b70fb8af0f65dffbadba6b0a42fefb091ad6bdc606aa4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-058-adasouls-cardano-evm-bridge.prefail.karda": {
+   "src_sha256": "3e907a2812953c44961069ea1d0992886897219c70113e6869a93d9a071c7810",
+   "uplc_sha256": "ef66031ee92837b2932f99f06e98ac401d3c8c7acfa0fbad398deaf958392cc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-059-charli3-pull-oracle-contracts.prefail.karda": {
+   "src_sha256": "4bf03f6a07a1a30c0998763c81af9a718781534e3cb5f97d9aa270710c46803e",
+   "uplc_sha256": "812a74a5ad411f574e273a7e7a719862977069ef12e5fa54d63d867a10e47163"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-061-aiken-upgradable-multisig.prefail.karda": {
+   "src_sha256": "9f602a3579a1d8316ccb2247b4c48befcb71f72060fd6ab193acc41386538c87",
+   "uplc_sha256": "0f4562c5abf6e62d06eb5d553e335ad8c24ab05bdb350c9fbe7dafb5dd4cc5c1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-062-payment-subscription.prefail.karda": {
+   "src_sha256": "bd9438940d7108581306885ff4d1484c14fe73a815163a549240dcb4b8c13483",
+   "uplc_sha256": "72f4ae0d2b7f73aeef43747b35452df09e937fae461ead5264306e4e6f3fb70c"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-063-zklogin-aiken.prefail.karda": {
+   "src_sha256": "870f14fc14fb8c31a536e82a00ffe52ba9d1301199ab55fb8488721d59c6fd82",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-064.prefail.karda": {
+   "src_sha256": "2f7886e44e9bc8a91680214c69428d2ad9442444e74c2d095973eeb984ef9a65",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-081-cardano-ctf-aiken-challenges.prefail.karda": {
+   "src_sha256": "96aeb492653fe4c8f91164498386793c8a919dd43f80bace636e824d09c3766c",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-082-wingriders-parsing-comparison.prefail.karda": {
+   "src_sha256": "e3f4b5232b85602bf780a72e05fdbf96f6e1f5406e4ec4886a39ad16e266d002",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-092.prefail.karda": {
+   "src_sha256": "d427ecc9e61447d1f83997737858e474f646936ca347e1d0bf3cddcb977f0c01",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-094-mesh-marketplace.prefail.karda": {
+   "src_sha256": "0353f4bc6455710e125376f107aeecc6e5b2f6875eae87a29c4ced89eea40786",
+   "uplc_sha256": "850b4f69de63adf66a5ae9ec9aca1a7bb9075bf04f94272efe7b0ce23f80b9fb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-103-opshin-example-liquidity-pool.prefail.karda": {
+   "src_sha256": "d506d5fb944e3c42b3be5b9305282ea0f960448561a593b73e80877bae59869b",
+   "uplc_sha256": "c8b17426dbb7accc79ff2da1da66a7525acb0491075d8fcd3f2414d753bd8d15"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-105.prefail.karda": {
+   "src_sha256": "da165230a9fba676cd7de707458d86f271219874011554e64c2a53cafe3da339",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-106-opshin-example-micropayments.prefail.karda": {
+   "src_sha256": "f1cf3940d0ce2f6f7b5866a6f582b35c612f6a10c7ba59a9c453e6c7c6e5b6fa",
+   "uplc_sha256": "c8b17426dbb7accc79ff2da1da66a7525acb0491075d8fcd3f2414d753bd8d15"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-107-opshin-example-nft-marketplace-validator.prefail.karda": {
+   "src_sha256": "dd542da72bf086b9210af45cbe6fd985449c63f07d5839c9334a25b920397c10",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-110.prefail.karda": {
+   "src_sha256": "0f5369f93839a3a088720d0020ec79df19072388a53e9daf699360e40b2e3774",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-114-steak-protocol.prefail.karda": {
+   "src_sha256": "7248bf9f3fddade2ecdaee5c16540b72cbdf15c41fec3831670c43f04cb99d3c",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-116.prefail.karda": {
+   "src_sha256": "329fa6155be8ed4e20922fc155fe29dadf8c3eb6448ae9f8c183a97604e72543",
+   "uplc_sha256": "0cddf10d5ba06ef3ea3d368279ad9985df872e9b7a1f8062da7e1897cf16ea0c"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-117-vesting-permissioned-oracle.prefail.karda": {
+   "src_sha256": "e5e909638735bf98cc981a13ef5d4dd183685dc71cd937c4e3df371995bc0c9f",
+   "uplc_sha256": "cce97762b305e4d07ec2e8a7205602dc5a1f8a77e12daf60499739ec8386d1db"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-118-smart-contracts-for-ai-inference-payments.prefail.karda": {
+   "src_sha256": "74ec100f93ddba52a3b6063303321b427c5b46f146ca33ec0a45c80da3948691",
+   "uplc_sha256": "74c7f6e420fc9d5c661b7fc5b855bc4b6786aa06583643bd5ee284c841d4c5e7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-123-plinth-template-auction.prefail.karda": {
+   "src_sha256": "038fe9b4c288ec31e87f9bdbd5a72784cc504c110044a329b0d44b2cd2c409c6",
+   "uplc_sha256": "684371652b8a1cf01c2b215c9a945242ecb49fa64fc44ff792bdcd093895263a"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-124.prefail.karda": {
+   "src_sha256": "420efbc3e5f7d417532f139810e5d34dd16608b5094a0f3b13affffdb7908e37",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-128-muesliswap-pool-contracts.prefail.karda": {
+   "src_sha256": "58927cf414ecfe0a2e0e0e27db8d0f60c5451e681e49c2ebec9d81959b590c6b",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-130-spectrum-finance-cardano-dex.prefail.karda": {
+   "src_sha256": "74f4e0558f06e407df0462484c397465716ddc08417767fafab35e32719fa070",
+   "uplc_sha256": "db967905b44b81ed1004d680e6171a0d077e23fffad132be1cca798bbfa7010d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-131-littercoin.prefail.karda": {
+   "src_sha256": "fbeef15a3cb7dd5cd5283150d97c5bd8cc15b133210d7886c96224498b0f7835",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-132-cardano-options-catalyst-milestone.prefail.karda": {
+   "src_sha256": "a25353f660fb35c8a8c3434c7c89b83774eb4840319aa32a6066be54b5b3ca74",
+   "uplc_sha256": "35688c76a969cc537d9a103f1bdaa2b68f88b901fa20c571280ae7cb0689fb89"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-133-plutus-cardano-samples.prefail.karda": {
+   "src_sha256": "c3c325611ccfdfacab87196de197141301ecab917a1f1a692b0db2d749baf19e",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-134-plutus-scaffold.prefail.karda": {
+   "src_sha256": "3d039b9d647fa3d7e0e10d77ecff027bf7e0e30394f4094861da73b62e7ba1f8",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-135.prefail.karda": {
+   "src_sha256": "f854c02f7eeb83b6dbec712138ae91a38b037de7e06ee538aa94ccca0459731a",
+   "uplc_sha256": "119507a76dbab2454aa59d80074f7a002845e699d4acff75569ef0f5c74c57e9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-136-plutus-apps-use-case-crowdfunding.prefail.karda": {
+   "src_sha256": "607b94d7214171aac5b13a63bd7cf8b774d58d81b5ff902bb99f8112e03b9fd4",
+   "uplc_sha256": "c794d44dbda8857602d5fd3b036d1018dcb5c69081fbc70b8f18bfa215976f62"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-138-plutus-apps-use-case-escrow.prefail.karda": {
+   "src_sha256": "f9897bd0c7da08046317b0b37f883778fd85a8098edf33d1914738311c2c5cb9",
+   "uplc_sha256": "bffb97de3113a4d7324905a1e966677c8d8ef9679d90565e517f33dc7c305eb1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-139-plutus-apps-use-case-simple-escrow.prefail.karda": {
+   "src_sha256": "bb6647d64052d015bc813db7dbd508956cc9f501b78f4bd9272bc5e440a27267",
+   "uplc_sha256": "9fdd6e02b71333bda9c78578282f9b4cd868d1f704d20129ce1286857c4e113c"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-141-plutus-apps-use-case-game.prefail.karda": {
+   "src_sha256": "22647ec9d1791477e695993c602dacac3f66186332e4ced998a0010bcbdd1519",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-142-plutus-apps-use-case-game-state-machine.prefail.karda": {
+   "src_sha256": "57320787c451853321759013463157a5a00fc473eb8f47f943a098858839d880",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-143-plutus-apps-use-case-governance.prefail.karda": {
+   "src_sha256": "405b3e9d7bbc958354c2948ba6845ce32587889a17dae7279c185c6f508e6f1b",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-145-plutus-apps-use-case-multisig-state-mach.prefail.karda": {
+   "src_sha256": "208a2973fb05d077a1108792ee1ffb5707cd967c3fb2352d743d8053a6ee3d84",
+   "uplc_sha256": "76e7cad8b85787bd8d25dcb41273a5119e9c3fdba4d71b06aed9c077b02eeaf2"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-146.prefail.karda": {
+   "src_sha256": "b163bbcf1b88088e466168183b87adbfcb46ac0781f06ba865ac282e44e64f66",
+   "uplc_sha256": "d0fb35b294989940a48c2c00f476cd749fb7028fa3655bb86e00d92bbc371f1d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-147-plutus-apps-use-case-prism.prefail.karda": {
+   "src_sha256": "65325376ba107d9ff80430855e6f82f79ef6f043d6853c09e0897f954162ae5c",
+   "uplc_sha256": "4550d351062bae19a7559a08fc280abb3775f81f24526451aaf2f99bcdeeea27"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-149-plutus-apps-use-case-sealed-bid-auction.prefail.karda": {
+   "src_sha256": "a6af3764e9a69a8f50bc3bf4c128b0be4c142d43a1830de8eb2d5dcc0a9a32ca",
+   "uplc_sha256": "119507a76dbab2454aa59d80074f7a002845e699d4acff75569ef0f5c74c57e9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-150-plutus-apps-use-case-stablecoin.prefail.karda": {
+   "src_sha256": "7020b64f0bfb23696f8d42ede3e12dc70965397d791590ce63c07d1e382a6783",
+   "uplc_sha256": "c8b17426dbb7accc79ff2da1da66a7525acb0491075d8fcd3f2414d753bd8d15"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-152-plutus-apps-use-case-token-account.prefail.karda": {
+   "src_sha256": "d6b957d0f40fe51d1ada01bc487c7f970094c787b9485af3c7486e617d492899",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-153-plutus-apps-use-case-uniswap.prefail.karda": {
+   "src_sha256": "5871f4588979d7227fa6b7c81322f25760243758a1dcd755e07a1c71701693f8",
+   "uplc_sha256": "f137ef7634686b0b4310f020780876ac09a5aa6fd7f271e639dab46b3e3c7aa9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-157-anastasia-yield-farming.prefail.karda": {
+   "src_sha256": "de3fe1fd2e232807c100d735b9f5138c22b24b47802ce2031ea6c3d339604925",
+   "uplc_sha256": "ffb6909e5c506d1b2be2aed4fdca5f50bef29d0f7dcff8678c2caf79a415cefd"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-159-cardano-open-oracle-protocol.prefail.karda": {
+   "src_sha256": "ff8eac0872d9651bc2f3c9833e9063c537d94977cdec241b3777b9b5ccf40a68",
+   "uplc_sha256": "8d7d662de93f81d156f40c7a5bba46ad1ea8f17aab46ea81da3aa93fd53c8259"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-163.prefail.karda": {
+   "src_sha256": "191752da518d5b6dc08bbb90581cc56d0c27c5d083cf6a976608fa4d9811c349",
+   "uplc_sha256": "5cde350b3bd6ae30c5db0468da2873af5f9f105cd43486709682108e35d0ce07"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-164-plinth-plutarch-comparison-vesting-spend.prefail.karda": {
+   "src_sha256": "cfbb86da5d0b1008ab663a26c44e2b24c9890a8ec83cc588703935e68fd357f7",
+   "uplc_sha256": "2612fa5fa716ca8bd845f7d074dbce3ba1f7a3c0265e0ad827dd6225b3556442"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail.karda": {
+   "src_sha256": "751b25b0e43b63c9468586b3900474114f07805b89cacd69aed333f7cad494c0",
+   "uplc_sha256": "e82e6a4fee07731c5b8b70fb8af0f65dffbadba6b0a42fefb091ad6bdc606aa4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-169-marlowe-example-zero-coupon-bond.prefail.karda": {
+   "src_sha256": "f92f5c9738418acc68cf8c546ff987e1cffa90689461731e6f1423832c23d79a",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-170-marlowe-example-escrow.prefail.karda": {
+   "src_sha256": "fadf9275ee8430898bcc6f3d85b28a988c83635ef5ee8dd8d08bb24b90e76bb2",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-171.prefail.karda": {
+   "src_sha256": "3c70b3ba426e99c1ebfb3ba6f7dedf445d68f0ef52923724e473685711489a82",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-172-marlowe-example-atomic-swap.prefail.karda": {
+   "src_sha256": "3ba58834501b9d1ef7a2b52cfc2e6e7b49524577f9aff586fa7147b495b033e6",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-174-marlowe-example-escrow-with-collateral.prefail.karda": {
+   "src_sha256": "d7e6e85af0ded71a1e36dda080f31b50d3b372d0c51566a0a4d26f1b676d70b3",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-175-marlowe-example-guaranteed-coupon-bond.prefail.karda": {
+   "src_sha256": "a6ad0ccf0a9788714db95934af79f89eaf5c1a5f12ea498f862f7c9c4e160016",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-176-marlowe-example-cfd-with-oracle.prefail.karda": {
+   "src_sha256": "ce5fa475e5123dbb5ed1c9f04c69136a9a603fa14d65170e020641a96123f0bf",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-181-marlowe-example.prefail.karda": {
+   "src_sha256": "cb73de08e52e50d66d9751a54efa14cb1d9b5c59da78f52709454ca8c3d0b8df",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-182-marlowe-example-financial-swap.prefail.karda": {
+   "src_sha256": "d02a98c536f83cb1f37126cbc66a95cf0714c04d94f982d635bf50432b7d2602",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.prefail.karda": {
+   "src_sha256": "05928e789fc9c28b4ef76450b4a566f3cafd5f2ce1d2ababbfaf3ee013e4c83b",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-204.prefail.karda": {
+   "src_sha256": "f681d5c59ea1c9aac2ee3b52a15d7f006f042632e977db38b801241cd2ebc400",
+   "uplc_sha256": "60fac8eafb9ea9bd007a5b03c4b6e10f70885b94c20177999376b977791709c7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-205-donation.prefail.karda": {
+   "src_sha256": "ede7b96b6df1ef8c57b35a19c4e4674e266c6943b7a9591b9aface7e8fb69657",
+   "uplc_sha256": "65b3aab6ae1239ca0e9faba4e1306a2b3ea919e58afe539d1d8960e3cf2dea04"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-207-gimbalabs-helios-faucet.prefail.karda": {
+   "src_sha256": "c64becaa0ca5296fc93ae5dafe0b36ce75f765dad15bed21d283ca63d057a558",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-210-helios-escrow.prefail.karda": {
+   "src_sha256": "107f954bce39acccc24339cee5324197cccb4e603baad86aefc9b811ab074511",
+   "uplc_sha256": "d071ce98062ed17132436d55281a50c9073556276b01a8ed7290be1a1af603f4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-211-pebble-linear-vesting.prefail.karda": {
+   "src_sha256": "0ccc74392e4bb66355400a27b414f57eddbbe88fb661355618c7092e06d303e0",
+   "uplc_sha256": "568cc51ab46d8aaa6b8f8e162a66a351cec0931d51033e928752e6a5d9f452b4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-213-cardano-masterpiece.prefail.karda": {
+   "src_sha256": "e9603b22e04f7d3bd3fb868c4c2e13dab7404ee7da8b6273a6d79ef51b729022",
+   "uplc_sha256": "66a4c58828fd74daeb4a9b633cd237f118885e6fecea4b0bc313437ab615757d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-214-reward-governance-votes.prefail.karda": {
+   "src_sha256": "7a1ec46cc7d7384d4886438d9dc5f93c1815c2ace3e72e75b8fe8e4a0d388c53",
+   "uplc_sha256": "53c9e6ce6ac3173210fbedf893c3e0cfdfdf6b17490521d65297de89f749fb50"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-225-hydrozoa.prefail.karda": {
+   "src_sha256": "b27f0f81b6b9f75f1faf4d1806d1ec28c621580d523fad470c6355a782cdce2f",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-232.prefail.karda": {
+   "src_sha256": "983448121ea5a8e061714c1ad2ef027edaa55549ff1c2d2b55e0b368adf10045",
+   "uplc_sha256": "ef66031ee92837b2932f99f06e98ac401d3c8c7acfa0fbad398deaf958392cc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-234-hebi-example-contracts.prefail.karda": {
+   "src_sha256": "f7c670862f21a49146cd283298ef9b6bf82c5c97f04734a61ba9d8b6401ee532",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-005-cardano-foundation-template-auction-aike.prefail.karda": {
+   "src_sha256": "6df6603f8f370007e047871c3010dc95b99015f3d45974af17e3df12d101b69c",
+   "uplc_sha256": "4eb4392576b37ec12d4a1b844a0eb5c567cbee1028e6d80cd77598223f168ba2"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-006-cardano-foundation-template-auction-scal.prefail.karda": {
+   "src_sha256": "81d2004bf40e257494492f555f67cea8fbba94a2766002927ac2823da644e72a",
+   "uplc_sha256": "119507a76dbab2454aa59d80074f7a002845e699d4acff75569ef0f5c74c57e9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-007-cardano-foundation-template-bet-aiken.prefail.karda": {
+   "src_sha256": "739b8c931671c4b909c7cdf567e89cee8e28dea7713ca4b5e6355cd23d76b91b",
+   "uplc_sha256": "50e3431d9cab6ac7545a456f85129f5d0466b2d175d4679c55d5c42aeb70190b"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-008-cardano-foundation-template-bet-scalus.prefail.karda": {
+   "src_sha256": "c37aa0291c1071b4ab7d6a96e0728ce3e8d09b18af4e91e539febdf6912b9fcc",
+   "uplc_sha256": "50e3431d9cab6ac7545a456f85129f5d0466b2d175d4679c55d5c42aeb70190b"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-010-cardano-foundation-template-constant-pro.prefail.karda": {
+   "src_sha256": "73739fddcd33e4cbbe3df92e482e1d9324385cecf83e3dfb3ff007792c240483",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-011-cardano-foundation-template-crowdfund-ai.prefail.karda": {
+   "src_sha256": "1dc0c840b52ce7f303f3a15b9da14c0be660aae090a630343ffb45ea6316a4b4",
+   "uplc_sha256": "1c225e9e856fcffb80120b22ea50b99083843d2f45933bd5fc1424171cf814a8"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-012-cardano-foundation-template-crowdfund-sc.prefail.karda": {
+   "src_sha256": "e66fadb435e705e4b342fa3bc240d8cec63aa845c6b52eacdfe1a08283bfc42e",
+   "uplc_sha256": "7183a6df5fd7f8296cb332fdb9dace6bd2cbc7500f551e785a39d503f20be851"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-013-cardano-foundation-template-decentralize.prefail.karda": {
+   "src_sha256": "84b71c4f0f71be7229dd0cdfa8c4e8e2b686edcb3339f935a9197e9a2b03d37a",
+   "uplc_sha256": "be358bc294eca3e17b33a47713bbd04970574a482bf224c0ee6502669c921420"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-014-cardano-foundation-template-decentralize.prefail.karda": {
+   "src_sha256": "58889b81e58e634aa079a9869135b4935f922a86f96fa9e5a3bf1fb283f4df95",
+   "uplc_sha256": "be358bc294eca3e17b33a47713bbd04970574a482bf224c0ee6502669c921420"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-016-cardano-foundation-template-editable-nft.prefail.karda": {
+   "src_sha256": "2f7495c696818416f203e6ea3b7cac72bd1f00d4a6cab32dbee6c83da0abb659",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-017-cardano-foundation-template-escrow-aiken.prefail.karda": {
+   "src_sha256": "9d854dd4ff564abc7dcf81f9134e45af8f6e0cf9bfeaa0a26116049f22773521",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-018-cardano-foundation-template-escrow-scalu.prefail.karda": {
+   "src_sha256": "5bd3361437d6086f48776803a635f88a2347f5cf8b9e751ed2fcb55f33c421e9",
+   "uplc_sha256": "e6d61499fe3310b0f5ec49c7b410326610930a43b96d24c224bb0ff0cf30e8c1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-020-cardano-foundation-template-factory-scal.prefail.karda": {
+   "src_sha256": "4c05bc76af4b5e0ab7772c7bdbac94e7159feba91561cebc69222af33ecabfbc",
+   "uplc_sha256": "f089281a43b8f79041ed3c2c5b6dbfdeb574b6ea68a7a31ad57f69047c27e2eb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-023-cardano-foundation-template-lottery-aike.prefail.karda": {
+   "src_sha256": "c866ffb524ee93a1d13e5db4f1e0ba4bf19ac89e1c30e8bc4ed539b1545239b7",
+   "uplc_sha256": "bade6496a0251e3a55cb447044d180f0f35b139bc53c3dd1e709338e23f319d6"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-024-cardano-foundation-template-lottery-scal.prefail.karda": {
+   "src_sha256": "a6638d2739e8ba9fa3af157327a1a6d5dae8d40d19882fd8a9a88c57ae5f28ea",
+   "uplc_sha256": "0136ec5e3cf00ef962e5dd41120fc74bca3ee8c23853ad9a5108b467f3b36c9f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-025-cardano-foundation-template-payment-spli.prefail.karda": {
+   "src_sha256": "824412c0966eb11033c3c280c85c36e0e8ba27b6e0beee288beb4e4de29cd606",
+   "uplc_sha256": "bffb97de3113a4d7324905a1e966677c8d8ef9679d90565e517f33dc7c305eb1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-026-cardano-foundation-template-payment-spli.prefail.karda": {
+   "src_sha256": "3d05d9da59be285dea11cd9cae15048aa7ebacb6c5326bc54129d945eba978c7",
+   "uplc_sha256": "bffb97de3113a4d7324905a1e966677c8d8ef9679d90565e517f33dc7c305eb1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-027-cardano-foundation-template-price-bet-ai.prefail.karda": {
+   "src_sha256": "d5b8fce87137c78a06a72aaac4d1b683728fc36db62947db987fffaf8c477aba",
+   "uplc_sha256": "da2d41f895c121e052749e53fe268738b7832735cd3ccd6b66611a4c47cda7ff"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-028-cardano-foundation-template-price-bet-sc.prefail.karda": {
+   "src_sha256": "99fe3c04afb3e83130071c01e388feb0ce6a97f93ca3b1c667958c7ca8681c63",
+   "uplc_sha256": "f171e6c8017a562a1f5632c25fdb710aefa15c0070dedc16000a1fe5e9f63c54"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-030-cardano-foundation-template-simple-trans.prefail.karda": {
+   "src_sha256": "730cd9b2d5253b197c9e69d53a2796d2b2718288706155df088e81367ed0fa08",
+   "uplc_sha256": "4550d351062bae19a7559a08fc280abb3775f81f24526451aaf2f99bcdeeea27"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-035-cardano-foundation-template-token-transf.prefail.karda": {
+   "src_sha256": "b0291c6c093571431697f26a397cd97c48a3fe0c9e7acb9d5be598a657cc0179",
+   "uplc_sha256": "1a10337ebfd981dd44a1267f3d847b95ffee5380dd77960a98ff305f6800fbcf"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-037-cardano-foundation-template-upgradable-p.prefail.karda": {
+   "src_sha256": "c614ff3e4064fbf8936e7798110eac48812b73f6af41445342857d16157c1bff",
+   "uplc_sha256": "f089281a43b8f79041ed3c2c5b6dbfdeb574b6ea68a7a31ad57f69047c27e2eb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-038-cardano-foundation-template-upgradable-p.prefail.karda": {
+   "src_sha256": "d35ce6b5daf42302bd29298abf5ce03496768fa371174c95b8a2203a1f26a9be",
+   "uplc_sha256": "f089281a43b8f79041ed3c2c5b6dbfdeb574b6ea68a7a31ad57f69047c27e2eb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-040-cardano-foundation-template-vault-scalus.prefail.karda": {
+   "src_sha256": "20ca7be95f77149253b4ad6059332081ef167e61a4185462b6c6bbd599052227",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-042-cardano-foundation-template-vesting-scal.prefail.karda": {
+   "src_sha256": "c04ad235c1b4515a55383f30095e439ebf86aa5c920d8fe827d5d6d26a4e9115",
+   "uplc_sha256": "5450d0cef227e839c1f362a25d55c86b028160e87693e1d173a3f1a458350919"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-044-minswap-dex-v2.prefail.karda": {
+   "src_sha256": "2f6c6f0af501f4a0bd6fa3dee07ef9cc4de1ace6311c9b3e1f80d2a976c83e8d",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-045-minswap-stableswap.prefail.karda": {
+   "src_sha256": "77e6102699d453dac0307f0011e19dd0baa1f78958b64faf679e2473b1271b4e",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-046-sundaeswap-yield-farming-v2-freezer.prefail.karda": {
+   "src_sha256": "65fa1ab829c3ad095188433e181e7bee13c95d3a11e9a7efdad994d27eeb353d",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-047-jpg-store-contracts-v3.prefail.karda": {
+   "src_sha256": "f9aeb7da951f267359a6d4b783853847d9d813f98ae3ac7222c8d6672afdd3d4",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-050-projected-nft-whirlpool.prefail.karda": {
+   "src_sha256": "18dc59f585a91f584f5442da5bd3cf5808ece57b9b3cfee033a8e7e70ca76c7a",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-055-cardano-options.prefail.karda": {
+   "src_sha256": "4ba3999c16225fc84612c5ba0cea551e6d6823c33ff85d7438b002a9f07b460d",
+   "uplc_sha256": "d0fb35b294989940a48c2c00f476cd749fb7028fa3655bb86e00d92bbc371f1d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-056-cardano-swaps.prefail.karda": {
+   "src_sha256": "ced844927cc0a7c7b83f4f57893aa2fbea25e9423984bba913ac79f5ba54c6d1",
+   "uplc_sha256": "e82e6a4fee07731c5b8b70fb8af0f65dffbadba6b0a42fefb091ad6bdc606aa4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-058-adasouls-cardano-evm-bridge.prefail.karda": {
+   "src_sha256": "3e907a2812953c44961069ea1d0992886897219c70113e6869a93d9a071c7810",
+   "uplc_sha256": "ef66031ee92837b2932f99f06e98ac401d3c8c7acfa0fbad398deaf958392cc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-059-charli3-pull-oracle-contracts.prefail.karda": {
+   "src_sha256": "4bf03f6a07a1a30c0998763c81af9a718781534e3cb5f97d9aa270710c46803e",
+   "uplc_sha256": "812a74a5ad411f574e273a7e7a719862977069ef12e5fa54d63d867a10e47163"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-061-aiken-upgradable-multisig.prefail.karda": {
+   "src_sha256": "9f602a3579a1d8316ccb2247b4c48befcb71f72060fd6ab193acc41386538c87",
+   "uplc_sha256": "0f4562c5abf6e62d06eb5d553e335ad8c24ab05bdb350c9fbe7dafb5dd4cc5c1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-062-payment-subscription.prefail.karda": {
+   "src_sha256": "bd9438940d7108581306885ff4d1484c14fe73a815163a549240dcb4b8c13483",
+   "uplc_sha256": "72f4ae0d2b7f73aeef43747b35452df09e937fae461ead5264306e4e6f3fb70c"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-063-zklogin-aiken.prefail.karda": {
+   "src_sha256": "870f14fc14fb8c31a536e82a00ffe52ba9d1301199ab55fb8488721d59c6fd82",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-064-cardano-ambassador-tool-validators.prefail.karda": {
+   "src_sha256": "2f7886e44e9bc8a91680214c69428d2ad9442444e74c2d095973eeb984ef9a65",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-081-cardano-ctf-aiken-challenges.prefail.karda": {
+   "src_sha256": "96aeb492653fe4c8f91164498386793c8a919dd43f80bace636e824d09c3766c",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-082-wingriders-parsing-comparison.prefail.karda": {
+   "src_sha256": "e3f4b5232b85602bf780a72e05fdbf96f6e1f5406e4ec4886a39ad16e266d002",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-092-mesh-gift-card.prefail.karda": {
+   "src_sha256": "d427ecc9e61447d1f83997737858e474f646936ca347e1d0bf3cddcb977f0c01",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-094-mesh-marketplace.prefail.karda": {
+   "src_sha256": "0353f4bc6455710e125376f107aeecc6e5b2f6875eae87a29c4ced89eea40786",
+   "uplc_sha256": "850b4f69de63adf66a5ae9ec9aca1a7bb9075bf04f94272efe7b0ce23f80b9fb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-103-opshin-example-liquidity-pool.prefail.karda": {
+   "src_sha256": "d506d5fb944e3c42b3be5b9305282ea0f960448561a593b73e80877bae59869b",
+   "uplc_sha256": "c8b17426dbb7accc79ff2da1da66a7525acb0491075d8fcd3f2414d753bd8d15"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-105-opshin-example-marketplace.prefail.karda": {
+   "src_sha256": "da165230a9fba676cd7de707458d86f271219874011554e64c2a53cafe3da339",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-106-opshin-example-micropayments.prefail.karda": {
+   "src_sha256": "f1cf3940d0ce2f6f7b5866a6f582b35c612f6a10c7ba59a9c453e6c7c6e5b6fa",
+   "uplc_sha256": "c8b17426dbb7accc79ff2da1da66a7525acb0491075d8fcd3f2414d753bd8d15"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-107-opshin-example-nft-marketplace-validator.prefail.karda": {
+   "src_sha256": "dd542da72bf086b9210af45cbe6fd985449c63f07d5839c9334a25b920397c10",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-110-opshin-example-pool-validator.prefail.karda": {
+   "src_sha256": "0f5369f93839a3a088720d0020ec79df19072388a53e9daf699360e40b2e3774",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-114-steak-protocol.prefail.karda": {
+   "src_sha256": "7248bf9f3fddade2ecdaee5c16540b72cbdf15c41fec3831670c43f04cb99d3c",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-116-muesliswap-on-chain-token-verification.prefail.karda": {
+   "src_sha256": "329fa6155be8ed4e20922fc155fe29dadf8c3eb6448ae9f8c183a97604e72543",
+   "uplc_sha256": "0cddf10d5ba06ef3ea3d368279ad9985df872e9b7a1f8062da7e1897cf16ea0c"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-117-vesting-permissioned-oracle.prefail.karda": {
+   "src_sha256": "e5e909638735bf98cc981a13ef5d4dd183685dc71cd937c4e3df371995bc0c9f",
+   "uplc_sha256": "cce97762b305e4d07ec2e8a7205602dc5a1f8a77e12daf60499739ec8386d1db"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-118-smart-contracts-for-ai-inference-payments.prefail.karda": {
+   "src_sha256": "74ec100f93ddba52a3b6063303321b427c5b46f146ca33ec0a45c80da3948691",
+   "uplc_sha256": "74c7f6e420fc9d5c661b7fc5b855bc4b6786aa06583643bd5ee284c841d4c5e7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-123-plinth-template-auction.prefail.karda": {
+   "src_sha256": "038fe9b4c288ec31e87f9bdbd5a72784cc504c110044a329b0d44b2cd2c409c6",
+   "uplc_sha256": "684371652b8a1cf01c2b215c9a945242ecb49fa64fc44ff792bdcd093895263a"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-124-plinth-faucet-validator.prefail.karda": {
+   "src_sha256": "420efbc3e5f7d417532f139810e5d34dd16608b5094a0f3b13affffdb7908e37",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-128-muesliswap-pool-contracts.prefail.karda": {
+   "src_sha256": "58927cf414ecfe0a2e0e0e27db8d0f60c5451e681e49c2ebec9d81959b590c6b",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-130-spectrum-finance-cardano-dex.prefail.karda": {
+   "src_sha256": "74f4e0558f06e407df0462484c397465716ddc08417767fafab35e32719fa070",
+   "uplc_sha256": "db967905b44b81ed1004d680e6171a0d077e23fffad132be1cca798bbfa7010d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-131-littercoin.prefail.karda": {
+   "src_sha256": "fbeef15a3cb7dd5cd5283150d97c5bd8cc15b133210d7886c96224498b0f7835",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-132-cardano-options-catalyst-milestone.prefail.karda": {
+   "src_sha256": "a25353f660fb35c8a8c3434c7c89b83774eb4840319aa32a6066be54b5b3ca74",
+   "uplc_sha256": "35688c76a969cc537d9a103f1bdaa2b68f88b901fa20c571280ae7cb0689fb89"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-133-plutus-cardano-samples.prefail.karda": {
+   "src_sha256": "c3c325611ccfdfacab87196de197141301ecab917a1f1a692b0db2d749baf19e",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-134-plutus-scaffold.prefail.karda": {
+   "src_sha256": "3d039b9d647fa3d7e0e10d77ecff027bf7e0e30394f4094861da73b62e7ba1f8",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-135-plutus-apps-use-case-auction.prefail.karda": {
+   "src_sha256": "f854c02f7eeb83b6dbec712138ae91a38b037de7e06ee538aa94ccca0459731a",
+   "uplc_sha256": "119507a76dbab2454aa59d80074f7a002845e699d4acff75569ef0f5c74c57e9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-136-plutus-apps-use-case-crowdfunding.prefail.karda": {
+   "src_sha256": "607b94d7214171aac5b13a63bd7cf8b774d58d81b5ff902bb99f8112e03b9fd4",
+   "uplc_sha256": "c794d44dbda8857602d5fd3b036d1018dcb5c69081fbc70b8f18bfa215976f62"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-138-plutus-apps-use-case-escrow.prefail.karda": {
+   "src_sha256": "f9897bd0c7da08046317b0b37f883778fd85a8098edf33d1914738311c2c5cb9",
+   "uplc_sha256": "bffb97de3113a4d7324905a1e966677c8d8ef9679d90565e517f33dc7c305eb1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-139-plutus-apps-use-case-simple-escrow.prefail.karda": {
+   "src_sha256": "bb6647d64052d015bc813db7dbd508956cc9f501b78f4bd9272bc5e440a27267",
+   "uplc_sha256": "9fdd6e02b71333bda9c78578282f9b4cd868d1f704d20129ce1286857c4e113c"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-141-plutus-apps-use-case-game.prefail.karda": {
+   "src_sha256": "22647ec9d1791477e695993c602dacac3f66186332e4ced998a0010bcbdd1519",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-142-plutus-apps-use-case-game-state-machine.prefail.karda": {
+   "src_sha256": "57320787c451853321759013463157a5a00fc473eb8f47f943a098858839d880",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-143-plutus-apps-use-case-governance.prefail.karda": {
+   "src_sha256": "405b3e9d7bbc958354c2948ba6845ce32587889a17dae7279c185c6f508e6f1b",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-145-plutus-apps-use-case-multisig-state-mach.prefail.karda": {
+   "src_sha256": "208a2973fb05d077a1108792ee1ffb5707cd967c3fb2352d743d8053a6ee3d84",
+   "uplc_sha256": "76e7cad8b85787bd8d25dcb41273a5119e9c3fdba4d71b06aed9c077b02eeaf2"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-146-plutus-apps-use-case-ping-pong.prefail.karda": {
+   "src_sha256": "b163bbcf1b88088e466168183b87adbfcb46ac0781f06ba865ac282e44e64f66",
+   "uplc_sha256": "d0fb35b294989940a48c2c00f476cd749fb7028fa3655bb86e00d92bbc371f1d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-147-plutus-apps-use-case-prism.prefail.karda": {
+   "src_sha256": "65325376ba107d9ff80430855e6f82f79ef6f043d6853c09e0897f954162ae5c",
+   "uplc_sha256": "4550d351062bae19a7559a08fc280abb3775f81f24526451aaf2f99bcdeeea27"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-149-plutus-apps-use-case-sealed-bid-auction.prefail.karda": {
+   "src_sha256": "a6af3764e9a69a8f50bc3bf4c128b0be4c142d43a1830de8eb2d5dcc0a9a32ca",
+   "uplc_sha256": "119507a76dbab2454aa59d80074f7a002845e699d4acff75569ef0f5c74c57e9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-150-plutus-apps-use-case-stablecoin.prefail.karda": {
+   "src_sha256": "7020b64f0bfb23696f8d42ede3e12dc70965397d791590ce63c07d1e382a6783",
+   "uplc_sha256": "c8b17426dbb7accc79ff2da1da66a7525acb0491075d8fcd3f2414d753bd8d15"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-152-plutus-apps-use-case-token-account.prefail.karda": {
+   "src_sha256": "d6b957d0f40fe51d1ada01bc487c7f970094c787b9485af3c7486e617d492899",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-153-plutus-apps-use-case-uniswap.prefail.karda": {
+   "src_sha256": "5871f4588979d7227fa6b7c81322f25760243758a1dcd755e07a1c71701693f8",
+   "uplc_sha256": "f137ef7634686b0b4310f020780876ac09a5aa6fd7f271e639dab46b3e3c7aa9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-157-anastasia-yield-farming.prefail.karda": {
+   "src_sha256": "de3fe1fd2e232807c100d735b9f5138c22b24b47802ce2031ea6c3d339604925",
+   "uplc_sha256": "ffb6909e5c506d1b2be2aed4fdca5f50bef29d0f7dcff8678c2caf79a415cefd"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-159-cardano-open-oracle-protocol.prefail.karda": {
+   "src_sha256": "ff8eac0872d9651bc2f3c9833e9063c537d94977cdec241b3777b9b5ccf40a68",
+   "uplc_sha256": "8d7d662de93f81d156f40c7a5bba46ad1ea8f17aab46ea81da3aa93fd53c8259"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-163-plinth-plutarch-comparison-crowdfund-spe.prefail.karda": {
+   "src_sha256": "191752da518d5b6dc08bbb90581cc56d0c27c5d083cf6a976608fa4d9811c349",
+   "uplc_sha256": "5cde350b3bd6ae30c5db0468da2873af5f9f105cd43486709682108e35d0ce07"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-164-plinth-plutarch-comparison-vesting-spend.prefail.karda": {
+   "src_sha256": "cfbb86da5d0b1008ab663a26c44e2b24c9890a8ec83cc588703935e68fd357f7",
+   "uplc_sha256": "2612fa5fa716ca8bd845f7d074dbce3ba1f7a3c0265e0ad827dd6225b3556442"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail.karda": {
+   "src_sha256": "751b25b0e43b63c9468586b3900474114f07805b89cacd69aed333f7cad494c0",
+   "uplc_sha256": "e82e6a4fee07731c5b8b70fb8af0f65dffbadba6b0a42fefb091ad6bdc606aa4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-169-marlowe-example-zero-coupon-bond.prefail.karda": {
+   "src_sha256": "f92f5c9738418acc68cf8c546ff987e1cffa90689461731e6f1423832c23d79a",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-170-marlowe-example-escrow.prefail.karda": {
+   "src_sha256": "fadf9275ee8430898bcc6f3d85b28a988c83635ef5ee8dd8d08bb24b90e76bb2",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-171-marlowe-example-contract-for-difference.prefail.karda": {
+   "src_sha256": "3c70b3ba426e99c1ebfb3ba6f7dedf445d68f0ef52923724e473685711489a82",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-172-marlowe-example-atomic-swap.prefail.karda": {
+   "src_sha256": "3ba58834501b9d1ef7a2b52cfc2e6e7b49524577f9aff586fa7147b495b033e6",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-174-marlowe-example-escrow-with-collateral.prefail.karda": {
+   "src_sha256": "d7e6e85af0ded71a1e36dda080f31b50d3b372d0c51566a0a4d26f1b676d70b3",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-175-marlowe-example-guaranteed-coupon-bond.prefail.karda": {
+   "src_sha256": "a6ad0ccf0a9788714db95934af79f89eaf5c1a5f12ea498f862f7c9c4e160016",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-176-marlowe-example-cfd-with-oracle.prefail.karda": {
+   "src_sha256": "ce5fa475e5123dbb5ed1c9f04c69136a9a603fa14d65170e020641a96123f0bf",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-181-marlowe-example.prefail.karda": {
+   "src_sha256": "cb73de08e52e50d66d9751a54efa14cb1d9b5c59da78f52709454ca8c3d0b8df",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-182-marlowe-example-financial-swap.prefail.karda": {
+   "src_sha256": "d02a98c536f83cb1f37126cbc66a95cf0714c04d94f982d635bf50432b7d2602",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.prefail.karda": {
+   "src_sha256": "05928e789fc9c28b4ef76450b4a566f3cafd5f2ce1d2ababbfaf3ee013e4c83b",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-204-vesting.prefail.karda": {
+   "src_sha256": "f681d5c59ea1c9aac2ee3b52a15d7f006f042632e977db38b801241cd2ebc400",
+   "uplc_sha256": "60fac8eafb9ea9bd007a5b03c4b6e10f70885b94c20177999376b977791709c7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-205-donation.prefail.karda": {
+   "src_sha256": "ede7b96b6df1ef8c57b35a19c4e4674e266c6943b7a9591b9aface7e8fb69657",
+   "uplc_sha256": "65b3aab6ae1239ca0e9faba4e1306a2b3ea919e58afe539d1d8960e3cf2dea04"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-207-gimbalabs-helios-faucet.prefail.karda": {
+   "src_sha256": "c64becaa0ca5296fc93ae5dafe0b36ce75f765dad15bed21d283ca63d057a558",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-210-helios-escrow.prefail.karda": {
+   "src_sha256": "107f954bce39acccc24339cee5324197cccb4e603baad86aefc9b811ab074511",
+   "uplc_sha256": "d071ce98062ed17132436d55281a50c9073556276b01a8ed7290be1a1af603f4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-211-pebble-linear-vesting.prefail.karda": {
+   "src_sha256": "0ccc74392e4bb66355400a27b414f57eddbbe88fb661355618c7092e06d303e0",
+   "uplc_sha256": "568cc51ab46d8aaa6b8f8e162a66a351cec0931d51033e928752e6a5d9f452b4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-213-cardano-masterpiece.prefail.karda": {
+   "src_sha256": "e9603b22e04f7d3bd3fb868c4c2e13dab7404ee7da8b6273a6d79ef51b729022",
+   "uplc_sha256": "66a4c58828fd74daeb4a9b633cd237f118885e6fecea4b0bc313437ab615757d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-214-reward-governance-votes.prefail.karda": {
+   "src_sha256": "7a1ec46cc7d7384d4886438d9dc5f93c1815c2ace3e72e75b8fe8e4a0d388c53",
+   "uplc_sha256": "53c9e6ce6ac3173210fbedf893c3e0cfdfdf6b17490521d65297de89f749fb50"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-225-hydrozoa.prefail.karda": {
+   "src_sha256": "b27f0f81b6b9f75f1faf4d1806d1ec28c621580d523fad470c6355a782cdce2f",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-232-purus-example-contracts.prefail.karda": {
+   "src_sha256": "983448121ea5a8e061714c1ad2ef027edaa55549ff1c2d2b55e0b368adf10045",
+   "uplc_sha256": "ef66031ee92837b2932f99f06e98ac401d3c8c7acfa0fbad398deaf958392cc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r34-batteries/CU-234-hebi-example-contracts.prefail.karda": {
+   "src_sha256": "f7c670862f21a49146cd283298ef9b6bf82c5c97f04734a61ba9d8b6401ee532",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-005-cardano-foundation-template-auction-aike.prefail.karda": {
+   "src_sha256": "6df6603f8f370007e047871c3010dc95b99015f3d45974af17e3df12d101b69c",
+   "uplc_sha256": "4eb4392576b37ec12d4a1b844a0eb5c567cbee1028e6d80cd77598223f168ba2"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-006-cardano-foundation-template-auction-scal.prefail.karda": {
+   "src_sha256": "81d2004bf40e257494492f555f67cea8fbba94a2766002927ac2823da644e72a",
+   "uplc_sha256": "119507a76dbab2454aa59d80074f7a002845e699d4acff75569ef0f5c74c57e9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-007-cardano-foundation-template-bet-aiken.prefail.karda": {
+   "src_sha256": "739b8c931671c4b909c7cdf567e89cee8e28dea7713ca4b5e6355cd23d76b91b",
+   "uplc_sha256": "50e3431d9cab6ac7545a456f85129f5d0466b2d175d4679c55d5c42aeb70190b"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-008-cardano-foundation-template-bet-scalus.prefail.karda": {
+   "src_sha256": "c37aa0291c1071b4ab7d6a96e0728ce3e8d09b18af4e91e539febdf6912b9fcc",
+   "uplc_sha256": "50e3431d9cab6ac7545a456f85129f5d0466b2d175d4679c55d5c42aeb70190b"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-010-cardano-foundation-template-constant-pro.prefail.karda": {
+   "src_sha256": "73739fddcd33e4cbbe3df92e482e1d9324385cecf83e3dfb3ff007792c240483",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-011-cardano-foundation-template-crowdfund-ai.prefail.karda": {
+   "src_sha256": "1dc0c840b52ce7f303f3a15b9da14c0be660aae090a630343ffb45ea6316a4b4",
+   "uplc_sha256": "1c225e9e856fcffb80120b22ea50b99083843d2f45933bd5fc1424171cf814a8"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-012-cardano-foundation-template-crowdfund-sc.prefail.karda": {
+   "src_sha256": "e66fadb435e705e4b342fa3bc240d8cec63aa845c6b52eacdfe1a08283bfc42e",
+   "uplc_sha256": "7183a6df5fd7f8296cb332fdb9dace6bd2cbc7500f551e785a39d503f20be851"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-013-cardano-foundation-template-decentralize.prefail.karda": {
+   "src_sha256": "84b71c4f0f71be7229dd0cdfa8c4e8e2b686edcb3339f935a9197e9a2b03d37a",
+   "uplc_sha256": "be358bc294eca3e17b33a47713bbd04970574a482bf224c0ee6502669c921420"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-014-cardano-foundation-template-decentralize.prefail.karda": {
+   "src_sha256": "58889b81e58e634aa079a9869135b4935f922a86f96fa9e5a3bf1fb283f4df95",
+   "uplc_sha256": "be358bc294eca3e17b33a47713bbd04970574a482bf224c0ee6502669c921420"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-016-cardano-foundation-template-editable-nft.prefail.karda": {
+   "src_sha256": "2f7495c696818416f203e6ea3b7cac72bd1f00d4a6cab32dbee6c83da0abb659",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-017-cardano-foundation-template-escrow-aiken.prefail.karda": {
+   "src_sha256": "9d854dd4ff564abc7dcf81f9134e45af8f6e0cf9bfeaa0a26116049f22773521",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-018-cardano-foundation-template-escrow-scalu.prefail.karda": {
+   "src_sha256": "5bd3361437d6086f48776803a635f88a2347f5cf8b9e751ed2fcb55f33c421e9",
+   "uplc_sha256": "e6d61499fe3310b0f5ec49c7b410326610930a43b96d24c224bb0ff0cf30e8c1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-020-cardano-foundation-template-factory-scal.prefail.karda": {
+   "src_sha256": "4c05bc76af4b5e0ab7772c7bdbac94e7159feba91561cebc69222af33ecabfbc",
+   "uplc_sha256": "f089281a43b8f79041ed3c2c5b6dbfdeb574b6ea68a7a31ad57f69047c27e2eb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-023-cardano-foundation-template-lottery-aike.prefail.karda": {
+   "src_sha256": "c866ffb524ee93a1d13e5db4f1e0ba4bf19ac89e1c30e8bc4ed539b1545239b7",
+   "uplc_sha256": "bade6496a0251e3a55cb447044d180f0f35b139bc53c3dd1e709338e23f319d6"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-024-cardano-foundation-template-lottery-scal.prefail.karda": {
+   "src_sha256": "a6638d2739e8ba9fa3af157327a1a6d5dae8d40d19882fd8a9a88c57ae5f28ea",
+   "uplc_sha256": "0136ec5e3cf00ef962e5dd41120fc74bca3ee8c23853ad9a5108b467f3b36c9f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-025-cardano-foundation-template-payment-spli.prefail.karda": {
+   "src_sha256": "824412c0966eb11033c3c280c85c36e0e8ba27b6e0beee288beb4e4de29cd606",
+   "uplc_sha256": "bffb97de3113a4d7324905a1e966677c8d8ef9679d90565e517f33dc7c305eb1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-026-cardano-foundation-template-payment-spli.prefail.karda": {
+   "src_sha256": "3d05d9da59be285dea11cd9cae15048aa7ebacb6c5326bc54129d945eba978c7",
+   "uplc_sha256": "bffb97de3113a4d7324905a1e966677c8d8ef9679d90565e517f33dc7c305eb1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-027-cardano-foundation-template-price-bet-ai.prefail.karda": {
+   "src_sha256": "d5b8fce87137c78a06a72aaac4d1b683728fc36db62947db987fffaf8c477aba",
+   "uplc_sha256": "da2d41f895c121e052749e53fe268738b7832735cd3ccd6b66611a4c47cda7ff"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-028-cardano-foundation-template-price-bet-sc.prefail.karda": {
+   "src_sha256": "99fe3c04afb3e83130071c01e388feb0ce6a97f93ca3b1c667958c7ca8681c63",
+   "uplc_sha256": "f171e6c8017a562a1f5632c25fdb710aefa15c0070dedc16000a1fe5e9f63c54"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-030-cardano-foundation-template-simple-trans.prefail.karda": {
+   "src_sha256": "730cd9b2d5253b197c9e69d53a2796d2b2718288706155df088e81367ed0fa08",
+   "uplc_sha256": "4550d351062bae19a7559a08fc280abb3775f81f24526451aaf2f99bcdeeea27"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-035-cardano-foundation-template-token-transf.prefail.karda": {
+   "src_sha256": "b0291c6c093571431697f26a397cd97c48a3fe0c9e7acb9d5be598a657cc0179",
+   "uplc_sha256": "1a10337ebfd981dd44a1267f3d847b95ffee5380dd77960a98ff305f6800fbcf"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-037-cardano-foundation-template-upgradable-p.prefail.karda": {
+   "src_sha256": "c614ff3e4064fbf8936e7798110eac48812b73f6af41445342857d16157c1bff",
+   "uplc_sha256": "f089281a43b8f79041ed3c2c5b6dbfdeb574b6ea68a7a31ad57f69047c27e2eb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-038-cardano-foundation-template-upgradable-p.prefail.karda": {
+   "src_sha256": "d35ce6b5daf42302bd29298abf5ce03496768fa371174c95b8a2203a1f26a9be",
+   "uplc_sha256": "f089281a43b8f79041ed3c2c5b6dbfdeb574b6ea68a7a31ad57f69047c27e2eb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-040-cardano-foundation-template-vault-scalus.prefail.karda": {
+   "src_sha256": "20ca7be95f77149253b4ad6059332081ef167e61a4185462b6c6bbd599052227",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-042-cardano-foundation-template-vesting-scal.prefail.karda": {
+   "src_sha256": "c04ad235c1b4515a55383f30095e439ebf86aa5c920d8fe827d5d6d26a4e9115",
+   "uplc_sha256": "5450d0cef227e839c1f362a25d55c86b028160e87693e1d173a3f1a458350919"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-044-minswap-dex-v2.prefail.karda": {
+   "src_sha256": "2f6c6f0af501f4a0bd6fa3dee07ef9cc4de1ace6311c9b3e1f80d2a976c83e8d",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-045-minswap-stableswap.prefail.karda": {
+   "src_sha256": "77e6102699d453dac0307f0011e19dd0baa1f78958b64faf679e2473b1271b4e",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-046-sundaeswap-yield-farming-v2-freezer.prefail.karda": {
+   "src_sha256": "65fa1ab829c3ad095188433e181e7bee13c95d3a11e9a7efdad994d27eeb353d",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-047-jpg-store-contracts-v3.prefail.karda": {
+   "src_sha256": "f9aeb7da951f267359a6d4b783853847d9d813f98ae3ac7222c8d6672afdd3d4",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-050-projected-nft-whirlpool.prefail.karda": {
+   "src_sha256": "18dc59f585a91f584f5442da5bd3cf5808ece57b9b3cfee033a8e7e70ca76c7a",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-055-cardano-options.prefail.karda": {
+   "src_sha256": "4ba3999c16225fc84612c5ba0cea551e6d6823c33ff85d7438b002a9f07b460d",
+   "uplc_sha256": "d0fb35b294989940a48c2c00f476cd749fb7028fa3655bb86e00d92bbc371f1d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-056-cardano-swaps.prefail.karda": {
+   "src_sha256": "ced844927cc0a7c7b83f4f57893aa2fbea25e9423984bba913ac79f5ba54c6d1",
+   "uplc_sha256": "e82e6a4fee07731c5b8b70fb8af0f65dffbadba6b0a42fefb091ad6bdc606aa4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-058-adasouls-cardano-evm-bridge.prefail.karda": {
+   "src_sha256": "3e907a2812953c44961069ea1d0992886897219c70113e6869a93d9a071c7810",
+   "uplc_sha256": "ef66031ee92837b2932f99f06e98ac401d3c8c7acfa0fbad398deaf958392cc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-059-charli3-pull-oracle-contracts.prefail.karda": {
+   "src_sha256": "4bf03f6a07a1a30c0998763c81af9a718781534e3cb5f97d9aa270710c46803e",
+   "uplc_sha256": "812a74a5ad411f574e273a7e7a719862977069ef12e5fa54d63d867a10e47163"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-061-aiken-upgradable-multisig.prefail.karda": {
+   "src_sha256": "9f602a3579a1d8316ccb2247b4c48befcb71f72060fd6ab193acc41386538c87",
+   "uplc_sha256": "0f4562c5abf6e62d06eb5d553e335ad8c24ab05bdb350c9fbe7dafb5dd4cc5c1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-062-payment-subscription.prefail.karda": {
+   "src_sha256": "bd9438940d7108581306885ff4d1484c14fe73a815163a549240dcb4b8c13483",
+   "uplc_sha256": "72f4ae0d2b7f73aeef43747b35452df09e937fae461ead5264306e4e6f3fb70c"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-063-zklogin-aiken.prefail.karda": {
+   "src_sha256": "870f14fc14fb8c31a536e82a00ffe52ba9d1301199ab55fb8488721d59c6fd82",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-064-cardano-ambassador-tool-validators.prefail.karda": {
+   "src_sha256": "2f7886e44e9bc8a91680214c69428d2ad9442444e74c2d095973eeb984ef9a65",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-081-cardano-ctf-aiken-challenges.prefail.karda": {
+   "src_sha256": "96aeb492653fe4c8f91164498386793c8a919dd43f80bace636e824d09c3766c",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-082-wingriders-parsing-comparison.prefail.karda": {
+   "src_sha256": "e3f4b5232b85602bf780a72e05fdbf96f6e1f5406e4ec4886a39ad16e266d002",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-092-mesh-gift-card.prefail.karda": {
+   "src_sha256": "d427ecc9e61447d1f83997737858e474f646936ca347e1d0bf3cddcb977f0c01",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-094-mesh-marketplace.prefail.karda": {
+   "src_sha256": "0353f4bc6455710e125376f107aeecc6e5b2f6875eae87a29c4ced89eea40786",
+   "uplc_sha256": "850b4f69de63adf66a5ae9ec9aca1a7bb9075bf04f94272efe7b0ce23f80b9fb"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-103-opshin-example-liquidity-pool.prefail.karda": {
+   "src_sha256": "d506d5fb944e3c42b3be5b9305282ea0f960448561a593b73e80877bae59869b",
+   "uplc_sha256": "c8b17426dbb7accc79ff2da1da66a7525acb0491075d8fcd3f2414d753bd8d15"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-105-opshin-example-marketplace.prefail.karda": {
+   "src_sha256": "da165230a9fba676cd7de707458d86f271219874011554e64c2a53cafe3da339",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-106-opshin-example-micropayments.prefail.karda": {
+   "src_sha256": "f1cf3940d0ce2f6f7b5866a6f582b35c612f6a10c7ba59a9c453e6c7c6e5b6fa",
+   "uplc_sha256": "c8b17426dbb7accc79ff2da1da66a7525acb0491075d8fcd3f2414d753bd8d15"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-107-opshin-example-nft-marketplace-validator.prefail.karda": {
+   "src_sha256": "dd542da72bf086b9210af45cbe6fd985449c63f07d5839c9334a25b920397c10",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-110-opshin-example-pool-validator.prefail.karda": {
+   "src_sha256": "0f5369f93839a3a088720d0020ec79df19072388a53e9daf699360e40b2e3774",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-114-steak-protocol.prefail.karda": {
+   "src_sha256": "7248bf9f3fddade2ecdaee5c16540b72cbdf15c41fec3831670c43f04cb99d3c",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-116-muesliswap-on-chain-token-verification.prefail.karda": {
+   "src_sha256": "329fa6155be8ed4e20922fc155fe29dadf8c3eb6448ae9f8c183a97604e72543",
+   "uplc_sha256": "0cddf10d5ba06ef3ea3d368279ad9985df872e9b7a1f8062da7e1897cf16ea0c"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-117-vesting-permissioned-oracle.prefail.karda": {
+   "src_sha256": "e5e909638735bf98cc981a13ef5d4dd183685dc71cd937c4e3df371995bc0c9f",
+   "uplc_sha256": "cce97762b305e4d07ec2e8a7205602dc5a1f8a77e12daf60499739ec8386d1db"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-118-smart-contracts-for-ai-inference-payments.prefail.karda": {
+   "src_sha256": "74ec100f93ddba52a3b6063303321b427c5b46f146ca33ec0a45c80da3948691",
+   "uplc_sha256": "74c7f6e420fc9d5c661b7fc5b855bc4b6786aa06583643bd5ee284c841d4c5e7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-123-plinth-template-auction.prefail.karda": {
+   "src_sha256": "038fe9b4c288ec31e87f9bdbd5a72784cc504c110044a329b0d44b2cd2c409c6",
+   "uplc_sha256": "684371652b8a1cf01c2b215c9a945242ecb49fa64fc44ff792bdcd093895263a"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-124-plinth-faucet-validator.prefail.karda": {
+   "src_sha256": "420efbc3e5f7d417532f139810e5d34dd16608b5094a0f3b13affffdb7908e37",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-127-muesliswap-order-book-contracts.prefail.karda": {
+   "src_sha256": "42d859e92ddfaadb13cbfd385d4f0f3f7f7be06d5c11625cfeb089aa507161bf",
+   "uplc_sha256": "8cc62ffd94e727e5c64fbd58fd019b040136849fa84f7c8562f9a5734474257f"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-128-muesliswap-pool-contracts.prefail.karda": {
+   "src_sha256": "58927cf414ecfe0a2e0e0e27db8d0f60c5451e681e49c2ebec9d81959b590c6b",
+   "uplc_sha256": "f56b61ae1a53697ac753552ab6fcfd17dc4de0fa32d3c3758b1bdb91102dd6d4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-130-spectrum-finance-cardano-dex.prefail.karda": {
+   "src_sha256": "74f4e0558f06e407df0462484c397465716ddc08417767fafab35e32719fa070",
+   "uplc_sha256": "db967905b44b81ed1004d680e6171a0d077e23fffad132be1cca798bbfa7010d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-131-littercoin.prefail.karda": {
+   "src_sha256": "fbeef15a3cb7dd5cd5283150d97c5bd8cc15b133210d7886c96224498b0f7835",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-132-cardano-options-catalyst-milestone.prefail.karda": {
+   "src_sha256": "a25353f660fb35c8a8c3434c7c89b83774eb4840319aa32a6066be54b5b3ca74",
+   "uplc_sha256": "35688c76a969cc537d9a103f1bdaa2b68f88b901fa20c571280ae7cb0689fb89"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-133-plutus-cardano-samples.prefail.karda": {
+   "src_sha256": "c3c325611ccfdfacab87196de197141301ecab917a1f1a692b0db2d749baf19e",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-134-plutus-scaffold.prefail.karda": {
+   "src_sha256": "3d039b9d647fa3d7e0e10d77ecff027bf7e0e30394f4094861da73b62e7ba1f8",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-135-plutus-apps-use-case-auction.prefail.karda": {
+   "src_sha256": "f854c02f7eeb83b6dbec712138ae91a38b037de7e06ee538aa94ccca0459731a",
+   "uplc_sha256": "119507a76dbab2454aa59d80074f7a002845e699d4acff75569ef0f5c74c57e9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-136-plutus-apps-use-case-crowdfunding.prefail.karda": {
+   "src_sha256": "607b94d7214171aac5b13a63bd7cf8b774d58d81b5ff902bb99f8112e03b9fd4",
+   "uplc_sha256": "c794d44dbda8857602d5fd3b036d1018dcb5c69081fbc70b8f18bfa215976f62"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-138-plutus-apps-use-case-escrow.prefail.karda": {
+   "src_sha256": "f9897bd0c7da08046317b0b37f883778fd85a8098edf33d1914738311c2c5cb9",
+   "uplc_sha256": "bffb97de3113a4d7324905a1e966677c8d8ef9679d90565e517f33dc7c305eb1"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-139-plutus-apps-use-case-simple-escrow.prefail.karda": {
+   "src_sha256": "bb6647d64052d015bc813db7dbd508956cc9f501b78f4bd9272bc5e440a27267",
+   "uplc_sha256": "9fdd6e02b71333bda9c78578282f9b4cd868d1f704d20129ce1286857c4e113c"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-141-plutus-apps-use-case-game.prefail.karda": {
+   "src_sha256": "22647ec9d1791477e695993c602dacac3f66186332e4ced998a0010bcbdd1519",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-142-plutus-apps-use-case-game-state-machine.prefail.karda": {
+   "src_sha256": "57320787c451853321759013463157a5a00fc473eb8f47f943a098858839d880",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-143-plutus-apps-use-case-governance.prefail.karda": {
+   "src_sha256": "405b3e9d7bbc958354c2948ba6845ce32587889a17dae7279c185c6f508e6f1b",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-145-plutus-apps-use-case-multisig-state-mach.prefail.karda": {
+   "src_sha256": "208a2973fb05d077a1108792ee1ffb5707cd967c3fb2352d743d8053a6ee3d84",
+   "uplc_sha256": "76e7cad8b85787bd8d25dcb41273a5119e9c3fdba4d71b06aed9c077b02eeaf2"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-146-plutus-apps-use-case-ping-pong.prefail.karda": {
+   "src_sha256": "b163bbcf1b88088e466168183b87adbfcb46ac0781f06ba865ac282e44e64f66",
+   "uplc_sha256": "d0fb35b294989940a48c2c00f476cd749fb7028fa3655bb86e00d92bbc371f1d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-147-plutus-apps-use-case-prism.prefail.karda": {
+   "src_sha256": "65325376ba107d9ff80430855e6f82f79ef6f043d6853c09e0897f954162ae5c",
+   "uplc_sha256": "4550d351062bae19a7559a08fc280abb3775f81f24526451aaf2f99bcdeeea27"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-149-plutus-apps-use-case-sealed-bid-auction.prefail.karda": {
+   "src_sha256": "a6af3764e9a69a8f50bc3bf4c128b0be4c142d43a1830de8eb2d5dcc0a9a32ca",
+   "uplc_sha256": "119507a76dbab2454aa59d80074f7a002845e699d4acff75569ef0f5c74c57e9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-150-plutus-apps-use-case-stablecoin.prefail.karda": {
+   "src_sha256": "7020b64f0bfb23696f8d42ede3e12dc70965397d791590ce63c07d1e382a6783",
+   "uplc_sha256": "c8b17426dbb7accc79ff2da1da66a7525acb0491075d8fcd3f2414d753bd8d15"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-152-plutus-apps-use-case-token-account.prefail.karda": {
+   "src_sha256": "d6b957d0f40fe51d1ada01bc487c7f970094c787b9485af3c7486e617d492899",
+   "uplc_sha256": "f3f2139a24e44c542e057dc2e2f22669e56d21689288682c7a423ffa1ea64bc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-153-plutus-apps-use-case-uniswap.prefail.karda": {
+   "src_sha256": "5871f4588979d7227fa6b7c81322f25760243758a1dcd755e07a1c71701693f8",
+   "uplc_sha256": "f137ef7634686b0b4310f020780876ac09a5aa6fd7f271e639dab46b3e3c7aa9"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-157-anastasia-yield-farming.prefail.karda": {
+   "src_sha256": "de3fe1fd2e232807c100d735b9f5138c22b24b47802ce2031ea6c3d339604925",
+   "uplc_sha256": "ffb6909e5c506d1b2be2aed4fdca5f50bef29d0f7dcff8678c2caf79a415cefd"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-159-cardano-open-oracle-protocol.prefail.karda": {
+   "src_sha256": "ff8eac0872d9651bc2f3c9833e9063c537d94977cdec241b3777b9b5ccf40a68",
+   "uplc_sha256": "8d7d662de93f81d156f40c7a5bba46ad1ea8f17aab46ea81da3aa93fd53c8259"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-163-plinth-plutarch-comparison-crowdfund-spe.prefail.karda": {
+   "src_sha256": "191752da518d5b6dc08bbb90581cc56d0c27c5d083cf6a976608fa4d9811c349",
+   "uplc_sha256": "5cde350b3bd6ae30c5db0468da2873af5f9f105cd43486709682108e35d0ce07"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-164-plinth-plutarch-comparison-vesting-spend.prefail.karda": {
+   "src_sha256": "cfbb86da5d0b1008ab663a26c44e2b24c9890a8ec83cc588703935e68fd357f7",
+   "uplc_sha256": "2612fa5fa716ca8bd845f7d074dbce3ba1f7a3c0265e0ad827dd6225b3556442"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-165-plinth-plutarch-comparison-sundaeswap-nf.prefail.karda": {
+   "src_sha256": "751b25b0e43b63c9468586b3900474114f07805b89cacd69aed333f7cad494c0",
+   "uplc_sha256": "e82e6a4fee07731c5b8b70fb8af0f65dffbadba6b0a42fefb091ad6bdc606aa4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-169-marlowe-example-zero-coupon-bond.prefail.karda": {
+   "src_sha256": "f92f5c9738418acc68cf8c546ff987e1cffa90689461731e6f1423832c23d79a",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-170-marlowe-example-escrow.prefail.karda": {
+   "src_sha256": "fadf9275ee8430898bcc6f3d85b28a988c83635ef5ee8dd8d08bb24b90e76bb2",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-171-marlowe-example-contract-for-difference.prefail.karda": {
+   "src_sha256": "3c70b3ba426e99c1ebfb3ba6f7dedf445d68f0ef52923724e473685711489a82",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-172-marlowe-example-atomic-swap.prefail.karda": {
+   "src_sha256": "3ba58834501b9d1ef7a2b52cfc2e6e7b49524577f9aff586fa7147b495b033e6",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-174-marlowe-example-escrow-with-collateral.prefail.karda": {
+   "src_sha256": "d7e6e85af0ded71a1e36dda080f31b50d3b372d0c51566a0a4d26f1b676d70b3",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-175-marlowe-example-guaranteed-coupon-bond.prefail.karda": {
+   "src_sha256": "a6ad0ccf0a9788714db95934af79f89eaf5c1a5f12ea498f862f7c9c4e160016",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-176-marlowe-example-cfd-with-oracle.prefail.karda": {
+   "src_sha256": "ce5fa475e5123dbb5ed1c9f04c69136a9a603fa14d65170e020641a96123f0bf",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-181-marlowe-example.prefail.karda": {
+   "src_sha256": "cb73de08e52e50d66d9751a54efa14cb1d9b5c59da78f52709454ca8c3d0b8df",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-182-marlowe-example-financial-swap.prefail.karda": {
+   "src_sha256": "d02a98c536f83cb1f37126cbc66a95cf0714c04d94f982d635bf50432b7d2602",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-183-marlowe-example-zero-coupon-bond-variant.prefail.karda": {
+   "src_sha256": "05928e789fc9c28b4ef76450b4a566f3cafd5f2ce1d2ababbfaf3ee013e4c83b",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-204-vesting.prefail.karda": {
+   "src_sha256": "f681d5c59ea1c9aac2ee3b52a15d7f006f042632e977db38b801241cd2ebc400",
+   "uplc_sha256": "60fac8eafb9ea9bd007a5b03c4b6e10f70885b94c20177999376b977791709c7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-205-donation.prefail.karda": {
+   "src_sha256": "ede7b96b6df1ef8c57b35a19c4e4674e266c6943b7a9591b9aface7e8fb69657",
+   "uplc_sha256": "65b3aab6ae1239ca0e9faba4e1306a2b3ea919e58afe539d1d8960e3cf2dea04"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-207-gimbalabs-helios-faucet.prefail.karda": {
+   "src_sha256": "c64becaa0ca5296fc93ae5dafe0b36ce75f765dad15bed21d283ca63d057a558",
+   "uplc_sha256": "5fc6c1f5b49efb332eae2ba2498960f80a806b6eb2e38698a584dd3e023e91ba"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-208-helios-time-lock.prefail.karda": {
+   "src_sha256": "26e4f4e0bc0106df09a8a414bcfddf0b7d06ebcc99b3a16cd50d6d95d7fb7f60",
+   "uplc_sha256": "304bbc373fdd3bf6a24f7363646aa006a64610c8a015d31c358cf7702ee79409"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-210-helios-escrow.prefail.karda": {
+   "src_sha256": "107f954bce39acccc24339cee5324197cccb4e603baad86aefc9b811ab074511",
+   "uplc_sha256": "d071ce98062ed17132436d55281a50c9073556276b01a8ed7290be1a1af603f4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-211-pebble-linear-vesting.prefail.karda": {
+   "src_sha256": "0ccc74392e4bb66355400a27b414f57eddbbe88fb661355618c7092e06d303e0",
+   "uplc_sha256": "568cc51ab46d8aaa6b8f8e162a66a351cec0931d51033e928752e6a5d9f452b4"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-213-cardano-masterpiece.prefail.karda": {
+   "src_sha256": "e9603b22e04f7d3bd3fb868c4c2e13dab7404ee7da8b6273a6d79ef51b729022",
+   "uplc_sha256": "66a4c58828fd74daeb4a9b633cd237f118885e6fecea4b0bc313437ab615757d"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-214-reward-governance-votes.prefail.karda": {
+   "src_sha256": "7a1ec46cc7d7384d4886438d9dc5f93c1815c2ace3e72e75b8fe8e4a0d388c53",
+   "uplc_sha256": "53c9e6ce6ac3173210fbedf893c3e0cfdfdf6b17490521d65297de89f749fb50"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-225-hydrozoa.prefail.karda": {
+   "src_sha256": "b27f0f81b6b9f75f1faf4d1806d1ec28c621580d523fad470c6355a782cdce2f",
+   "uplc_sha256": "8a6ec63fe9c5189aad9bfe657ab06bcf8f67d9a84f22ab4c528f23a9134f2271"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-232-purus-example-contracts.prefail.karda": {
+   "src_sha256": "983448121ea5a8e061714c1ad2ef027edaa55549ff1c2d2b55e0b368adf10045",
+   "uplc_sha256": "ef66031ee92837b2932f99f06e98ac401d3c8c7acfa0fbad398deaf958392cc7"
+  },
+  "corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-234-hebi-example-contracts.prefail.karda": {
+   "src_sha256": "f7c670862f21a49146cd283298ef9b6bf82c5c97f04734a61ba9d8b6401ee532",
+   "uplc_sha256": "0a54983dc7e0a03bdc9b0aa47e3004fe19018b93a11b27f382553b3643db902f"
+  }
+ }
+}

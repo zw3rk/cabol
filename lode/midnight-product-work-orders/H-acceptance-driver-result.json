@@ -1,0 +1,195 @@
+{
+  "format": "cabol-midnight-acceptance-driver-handoff",
+  "version": 1,
+  "date": "2026-10-03",
+  "status": "HA-01 received scoped independent ACCEPT. Subsequent installed-coverage extension is implemented with 22/22 driver tests passing and requires fresh independent review. The separate mandatory six-test SDK helper is implemented with 9/9 final mock tests passing and also requires independent review. Actual installed/proof/live/SDK execution remains controller-owned.",
+  "base": "e41915b33ebf30c066f92265a81601c322d474a0",
+  "sourceCommits": ["b9dbedf25", "e6b7da04a", "608b385e8", "d55fc5323", "7f2981eff"],
+  "taskBranch": "midnight/product-acceptance-driver-20261003",
+  "files": [
+    "scripts/test/midnight_product_acceptance.py",
+    "test/midnight_product/acceptance/test_driver.py",
+    "test/midnight_product/acceptance/mock_cli.py",
+    "scripts/test/midnight_product_sdk.py",
+    "test/midnight_product/acceptance/test_sdk_gate.py"
+  ],
+  "driver": {
+    "entrypoint": "python3 scripts/test/midnight_product_acceptance.py",
+    "dependencies": "Python standard library and an explicitly supplied installed Nix cabol wrapper; no source or spike runtime imports.",
+    "requiredFlags": ["--mode", "--installed-cli", "--profile", "--network", "--state-dir", "--board-source", "--scalar-source", "--output"],
+    "replayFlags": ["--witness-config", "--scenarios", "--scalar-scenarios"],
+    "liveFlags": ["--live", "--wrong-witness-config"],
+    "optionalFlags": ["--prerequisite (repeatable)", "--command-timeout", "--total-timeout", "--max-evidence-age", "--public-tool-cache"],
+    "deadlineDefaultsSeconds": {"command": 1800, "total": 14400, "maxEvidenceAge": 86400},
+    "cleanup": "SIGTERM the live CLI and wait at most 3 seconds for its owned separate-session tool/runtime cleanup. Then SIGKILL only the driver's own CLI process group, reap the CLI, and observe group absence for at most 1 second. Cleanup grace is additional to the operation deadline. Never enumerate or signal unrelated processes.",
+    "environment": ["PATH=/usr/bin:/bin (the installed Nix wrapper adds its pinned tools)", "HOME=private per-run directory", "TMPDIR=private per-run directory", "LANG=C", "LC_ALL=C", "XDG_CACHE_HOME only when --public-tool-cache was explicitly supplied"],
+    "cache": "An optional existing absolute public tool cache outside all checkouts can supply previously obtained ZKIR SRS. The driver passes only the reference and never reads, copies, repairs or dumps cache contents.",
+    "paths": "Installed cabol resolves under /nix/store; source paths may be in the checkout. State and child cwd must resolve outside any checkout. State directory must be private. Every run creates fresh bundle directories, including literal spaces and shell metacharacters.",
+    "state": "Keep all application state, journals, operation identifiers, encrypted evidence, generated bundles and readonly profiles. Do not auto-resubmit pending writes. A failed run records a sanitized failure and any observed operation ID; controller must inspect/reconcile before retry.",
+    "output": "A new JSON file in an existing directory is required. Existing evidence is never overwritten. Progress contains fixed step labels only. Raw stdout/stderr remain bounded in memory and are never saved or printed. Public evidence contains no witness, scenario, seed, token, private state, or guessed-input digest. Credential files are not read by the driver."
+  },
+  "gates": {
+    "offline": "Source-check board/scalar with unavailable private references; compile both freshly, recompile into each output and require stable identity; authoritative bundle checks bind source/profile/compiler/executor. Reject syntactically invalid scalar rebuild over the last-good output with JSON exit 2, then check that output unchanged. Copy the public scalar bundle to an outside-checkout path containing spaces and literal shell metacharacters and check the same identity. Tamper only a separate public copy and require package rejection. Keep good original and relocated bundles. No transaction or proof command.",
+    "replay": "Require same-network offline evidence; repeat offline preparation; reject empty replay and a nonempty valid board scenario that clears a vacant board. Require verified board POST/CLEAR and scalar proof attestations through explicit local prover scenarios, then authoritative bundle checks prove the immutable manifest/profile/source/artifact bindings remain unchanged. Use the relocated scalar bundle. Never submit a chain transaction.",
+    "devnet": "Require devnet offline/replay evidence and explicit --live. Prove both families again. Deploy board without --json and require exactly 64 hex characters plus newline; bind its stderr operation ID through a separate transaction status command and two resume commands with unavailable private providers and an unchanged full result. Scalar deployment retains JSON output and uses the relocated bundle. Then perform generic describe/read/call/read cycles, with successful board POST using its full 64-byte hex payload. Require five unique confirmed write receipts, three same-operation observations, nine exact typed public reads and deployed-verifier-key checks. Negative calls retain existing vacant/occupied/wrong-secret/unknown/overflow assertions. Rejected calls preserve the exact posted author key and public state.",
+    "preprod": "Require its own preprod offline/replay evidence and devnet full-cycle evidence, then explicit --live. Uses the same generic board/scalar workflow, retaining separate network identities. No mainnet mode exists.",
+    "prerequisites": "The current acceptance report is version 2, deliberately selected before any qualified installed version-1 report existed. One validator serves admission and final publication, requiring exact offline/replay/live step sets (12/18/42), all prior identity/proof/receipt/read rules, and three complete observations bound to the original board deployment ID/address/receipt. Repeated observation IDs are allowed only for these fixed observation steps; new write operation IDs remain unique. Version-1 acceptance reports cannot qualify a version-2 prerequisite. CLI/bridge/manifest/replay-input formats remain version 1. Evidence is trusted controller-local consistency evidence, not cryptographic authentication; cross-network package/profile digests remain distinct.",
+    "readonly": "Read and describe use a private derived profile retaining public compatibility pins and indexer credentials, with missing wallet/password/witness paths and an unavailable loopback prover. Successful ledger reads validate the runtime's deployed verifier-key path. This is black-box dependency-unavailability evidence, not an independent network packet capture.",
+    "tamper": "Public bundle copying is limited to the explicitly authorized relocation and separate negative tamper fixtures, never artifact repair or a deployment workaround. Append a comment only to the separate tamper copy's executor. Original board/scalar outputs and the relocated scalar output remain intact for subsequent SDK checks. Do not alter the registry's immutable bundle or reuse the corrupted copy."
+  },
+  "tests": [
+    {"command": "python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'", "phase": "red", "result": "Failed because the driver did not yet exist."},
+    {"command": "python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'", "phase": "initial green", "result": "10 tests passed in 128.168 seconds."},
+    {"command": "python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'", "phase": "expanded green", "result": "12 tests passed in 106.232 seconds before the final cleanup/cache additions."},
+    {"cwd": "test/midnight_product/acceptance", "command": "python3 -m unittest test_driver.DriverTests.test_timeout_is_bounded_and_records_failure test_driver.DriverTests.test_public_tool_cache_is_explicit_and_outside_checkout", "result": "2 tests passed in 3.110 seconds before the cleanup correction."},
+    {"cwd": "test/midnight_product/acceptance", "command": "python3 -m unittest test_driver.DriverTests.test_timeout_is_bounded_and_records_failure test_driver.DriverTests.test_timeout_also_stops_same_group_orphan test_driver.DriverTests.test_public_tool_cache_is_explicit_and_outside_checkout", "result": "3 tests passed in 6.229 seconds after the cleanup correction. Separate-session handler marker, child termination, same-group orphan termination, operation-ID retention, observed group absence and explicit cache validated."},
+    {"cwd": "test/midnight_product/acceptance", "command": "python3 -m unittest test_driver.DriverTests.test_offline_compiles_repeats_checks_and_tampers_without_deploy", "result": "1 test passed in 3.587 seconds after cleanup correction; successful command cleanup validated."},
+    {"command": "python3 -m py_compile scripts/test/midnight_product_acceptance.py test/midnight_product/acceptance/test_driver.py test/midnight_product/acceptance/mock_cli.py", "result": "Pass."},
+    {"command": "python3 scripts/test/midnight_product_acceptance.py --help", "result": "Pass."},
+    {"command": "git diff --check", "result": "Pass."}
+  ],
+  "testNotes": [
+    "Before HA-01 there were 14 driver tests. reviewRemediation preserves its historical 19-test run. REVIEW-H-ACCEPTANCE-2 independently accepted the unchanged 21-test composition (19 driver plus 2 Make). The later coverageExtension records the current 22/22 driver run; its composed Make/SDK helper integration remains controller-owned.",
+    "Mock subprocesses run the actual driver but cannot qualify an installed/live gate. Validator-only fabricated fixtures remain inside disposable test directories and are never handed off as real acceptance evidence.",
+    "A focused invocation using the dotted test.midnight_product namespace failed because the Python stdlib test package shadows this repository directory. The corrected commands run from test/midnight_product/acceptance and pass.",
+    "No Nix build, Dune build, keygen, prover, Docker, wallet/seed read, chain request, download, push or subagent dispatch occurred in this worktree."
+  ],
+  "controllerMakeRequests": {
+    "unitRecipe": "python3 -m unittest discover -s test/midnight_product/acceptance -p 'test_*.py'",
+    "commonArguments": "--installed-cli <installed-output>/bin/cabol --profile <explicit-profile> --state-dir <private-outside-checkout-state> --network devnet|preprod --board-source <absolute-examples/midnight/privacy_bulletin_board.cabol> --scalar-source <absolute-test/midnight_product/lifecycle/fixtures/scalar-ledger.cabol> --output <new-evidence-json> --command-timeout 1800 --total-timeout 14400",
+    "offlineRecipe": "python3 scripts/test/midnight_product_acceptance.py --mode offline <common-arguments>",
+    "replayRecipe": "python3 scripts/test/midnight_product_acceptance.py --mode replay <common-arguments> --witness-config <board-witness> --scenarios <board-scenarios> --scalar-scenarios <scalar-scenarios> --prerequisite <same-network-offline-json>",
+    "devnetRecipe": "python3 scripts/test/midnight_product_acceptance.py --mode devnet --live <common-and-replay-arguments> --wrong-witness-config <wrong-secret-witness> --prerequisite <devnet-offline-json> --prerequisite <devnet-replay-json>",
+    "preprodRecipe": "python3 scripts/test/midnight_product_acceptance.py --mode preprod --live <common-and-replay-arguments> --wrong-witness-config <wrong-secret-witness> --prerequisite <preprod-offline-json> --prerequisite <preprod-replay-json> --prerequisite <devnet-json>",
+    "cacheArgument": "Optionally add --public-tool-cache <explicit-existing-public-cache> to any recipe. Quote each path independently; avoid untrusted aggregate shell-argument variables.",
+    "scheduling": "Controller owns Make integration and all actual installed/keygen/proof/live gates. Execute serially; the driver has wall-clock bounds and fixed live progress. Make targets must not imply a real gate passed merely because mock unit tests did."
+  },
+  "reviewRemediation": {
+    "id": "HA-01",
+    "finding": "H-ACCEPTANCE-1",
+    "review": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-1.json",
+    "reviewVerdict": "REVISE; cleanup correction and controller Make transport accepted separately",
+    "base": "49294ef59",
+    "sourceCommit": "608b385e8",
+    "changes": [
+      "The same complete v1 validator checks prior reports and the current candidate report before it can receive pass status.",
+      "Fixed per-mode command maps reject missing, duplicate or unknown rows and cannot trust caller-supplied expected exits.",
+      "Proof rows require exact unique board post/clear or scalar set coverage, positive integer scenarios, adequate integer proofs, a bound family package and unique opaque evidence references.",
+      "Receipt rows require the exact five ordered operations, distinct transaction IDs/hashes and operation IDs, command-to-receipt operation binding, family deployment address consistency, successful receipts and nondecreasing safe integer heights. Equal heights and shared block hashes remain valid; no within-receipt transaction-ID/hash inequality is invented.",
+      "Read rows require exactly the nine step/family pairs, the corresponding deployment address/package and all three assertion/provider flags.",
+      "Compiler, executor and public profile artifact identities must be complete and agree across both families within each gate. Cross-network package/profile digests remain distinct.",
+      "Mock subprocesses now emit their operation ID on stderr like the production CLI. Mock prerequisite summaries remain test-only; no fabricated report can enter real gate admission."
+    ],
+    "checks": [
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests", "phase": "RED", "result": "2 tests ran in 0.415 seconds. Valid controls passed; all 12 review mutations were incorrectly accepted, producing the expected 12 regression failures."},
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests", "phase": "GREEN", "result": "5 tests passed in 1.225 seconds: original 12 mutation cases, 35 additional malformed identity/count/mode/binding cases, valid complete modes, allowed equal block heights/shared block hashes, and final-publication guard."},
+      {"command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py' > /tmp/cabol-ha01-unit.log 2>&1", "result": "19 tests ran in 141.034 seconds: 18 passed; test_no_raw_output_or_inherited_environment_in_evidence failed during scalar-updated, before final report validation. Its old assertion omitted the sanitized failure reason, so that cause is not known. All new HA-01 tests passed. No full-suite success is claimed."},
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 60 python3 -B -m unittest test_driver.DriverTests.test_no_raw_output_or_inherited_environment_in_evidence", "result": "1 test passed in 25.298 seconds. Only the assertion diagnostic was improved; 2-second command and 30-second total deadlines and all assertions were unchanged. This does not establish the earlier failure's root cause."},
+      {"command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 20 python3 -B -c 'import ast; from pathlib import Path; paths = [Path(\"scripts/test/midnight_product_acceptance.py\"), Path(\"test/midnight_product/acceptance/test_driver.py\"), Path(\"test/midnight_product/acceptance/mock_cli.py\")]; [ast.parse(path.read_text(), filename=str(path)) for path in paths]; print(\"3 Python syntax checks passed\")'", "result": "3 Python syntax checks passed."},
+      {"command": "git diff --check", "result": "Pass."}
+    ],
+    "limits": [
+      "Only the driver, its own tests and this existing JSON handoff changed. Controller Make/schema fixtures/review dossiers were not changed or cherry-picked.",
+      "The initial full-run failure is preserved as an unresolved observation despite its isolated passing rerun; fresh independent review must rerun the composed suite.",
+      "No Nix/Dune/native/SDK/keygen/proof/live/network/wallet/secret/download/agent activity occurred. No installed or live acceptance follows from these mock tests."
+    ]
+  },
+  "coverageExtension": {
+    "base": "35cae75e2",
+    "sourceCommit": "d55fc5323",
+    "priorScopedReview": "lode/critical-review/midnight-product-implementation-2026-10-03/REVIEW-H-ACCEPTANCE-2.json: ACCEPT at controller 2851281b8, 21/21 tests in 104.113 seconds. HA-01 is not reopened by this distinct coverage task.",
+    "reportVersionDecision": "Controller explicitly directed REPORT_VERSION=2 for the new mandatory installed coverage. No actual qualified installed v1 report exists. Historical v1 review evidence is preserved unchanged and is not interpreted as v2. Only the acceptance-report machine contract changes; product CLI, bridge, manifests and frozen replay inputs retain their existing versions.",
+    "stepCounts": {"offline": 12, "replay": 18, "devnet": 42, "preprod": 42},
+    "observationSteps": ["board-deploy-status", "board-deploy-resume-1", "board-deploy-resume-2"],
+    "newOfflineSteps": ["scalar-failed-rebuild", "scalar-preserved-check", "scalar-relocated-check"],
+    "newReplaySteps": ["board-vacant-replay-rejected", "board-post-proof-check", "scalar-post-proof-check"],
+    "preservedBundlePaths": ["stateDirectory/acceptance/runId/board bundle $ literal", "stateDirectory/acceptance/runId/scalar bundle $ literal"],
+    "fixturePaths": {"relocated": "stateDirectory/acceptance/runId/scalar relocated $(literal) `path`", "tamper": "stateDirectory/acceptance/runId/scalar tamper $(literal) `path`"},
+    "observations": "Three separate CLI invocations observe the same deployment; they never append duplicate writes to the five-transaction list. The initial status binds the bare address and stderr operation ID to a full confirmed result. Both resumes must return the same complete JSON result, with JSON scalar types preserved. Published observation fields are restricted to public receipt identities, phase, exit code and private-provider-unavailability evidence.",
+    "failedRebuildScope": "Syntactic source rejection before publication, followed by a real bundle identity check. No claim about native compiler/keygen interruption is added; existing lifecycle units cover that separately.",
+    "checks": [
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests.test_bare_deployment_output_and_failure_stdout", "phase": "RED", "result": "1 test failed in 0.002 seconds because the required bare-output decoder did not yet exist."},
+      {"cwd": "test/midnight_product/acceptance", "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_driver.PrerequisiteTests", "result": "6 tests passed in 0.664 seconds, including exact address/newline, noise/extra-line/JSON rejection, empty pending/failure stdout, unchanged negative JSON envelopes, complete report modes, observation consistency and historical-v1 rejection."},
+      {"command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p 'test_*.py' > /tmp/cabol-h-coverage-unit.log 2>&1", "result": "22 tests passed in 96.825 seconds. No skips or weakened assertions/deadlines. Mock command deadline remains 2 seconds, gate deadline 30 seconds, and dedicated timeout cases 1 second.", "logSha256": "bf84b0480aa169c388cb4c280f566513607387856434ea0b1a52702bedf06359"},
+      {"command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 20 python3 -B -c 'import ast; from pathlib import Path; paths = [Path(\"scripts/test/midnight_product_acceptance.py\"), Path(\"test/midnight_product/acceptance/test_driver.py\"), Path(\"test/midnight_product/acceptance/mock_cli.py\")]; [ast.parse(path.read_text(), filename=str(path)) for path in paths]; print(\"3 Python syntax checks passed\")'", "result": "Pass: all 3 Python files."},
+      {"command": "git diff --check; git diff --cached --check", "result": "Pass."}
+    ],
+    "limits": [
+      "This is mock/source coverage only. No installed executable, SDK, native tool, keygen, service, proof, wallet, network, live transaction, download or nested agent ran.",
+      "No controller Makefile, shared schema fixture, post-install SDK helper or raw review dossier changed. Fresh independent review and controller integration/execution are required."
+    ]
+  },
+  "remaining": [
+    "Fresh independent review of the installed-coverage extension and composed suite integration; author is not reviewer.",
+    "Controller-owned Make integration and final installed binary build/closure verification.",
+    "Actual offline compilation, local proof replay, devnet full cycles and separately authorized preprod execution with real configured input references.",
+    "Update product readiness only from the resulting real evidence; no live acceptance is claimed here."
+  ],
+  "sdkCompositionGate": {
+    "sourceCommit": "7f2981effec14166a65b3f973d8a74c716741ba1",
+    "entrypoint": "python3 scripts/test/midnight_product_sdk.py --runtime-output RUNTIME_OUTPUT --installed-cli INSTALLED_CLI --state-dir STATE_DIR --offline-evidence OFFLINE_JSON [--timeout 180]",
+    "scope": "Mandatory postinstall SDK composition helper; controller owns Make wiring and all actual installed/SDK execution. Standard library only; reuses acceptance v2 validator and owned-process cleanup. No optional skip can qualify.",
+    "trust": "Controller-local evidence custody, not cryptographic authentication. Complete current v2 offline installed-product report only; mocked/historical/stale/future reports fail admission. Resolved current installed wrapper path and SHA must match evidence.",
+    "preflight": "Require owned private 0700 state outside checkout and contained resolved original good board/scalar bundle roots for the evidence runId. Check manifest byte digests and source identities. Before any Node/SDK import, run separate installed cabol check BUNDLE --json commands outside checkout and require exact evidence package digests, artifactReady/deploymentReady true, and proof/chain not-requested. Reject missing or changed fixtures. Require store-resolved runtime, executable Node, fs-ext JS/native files, and exact current runtime/midnight/*.mjs filename set and bytes.",
+    "sdkTests": [
+      "test/midnight_product/deploy/sdk-prepare.test.mjs",
+      "test/midnight_product/contract-ops/sdk-offline.test.mjs",
+      "test/midnight_product/runtime/sdk-local-outcome.test.mjs"
+    ],
+    "expectedTotals": {
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "processExitCode": 0
+    },
+    "environment": "Minimal PATH=/usr/bin:/bin, private HOME/TMPDIR, LANG/LC_ALL=C, plus explicit public runtime/module/bundle/assets references only. No inherited NODE_PATH/NODE_OPTIONS/wallet/credential variables. Node runs exact declared test argv from current checkout; installed CLI checks run from a private outside-checkout sandbox.",
+    "outputAndCleanup": "Raw bounded child stdout/stderr stay private in memory; only fixed public progress/failure/summary text is emitted. One monotonic total deadline, default 180 seconds; shared cleanup allows at most six additional seconds and observes owned group absence. Good bundles/application state are preserved; only the helper sandbox is removed.",
+    "chronology": "Original task required E1+F4=5 actual SDK tests. While its composed mock suite ran, controller directed the mandatory D local-outcome test, making E1+F4+D1=6. D source was read from its isolated worktree but not copied or modified. Final helper source/test contract is six; historical five-test logs remain unchanged.",
+    "fiveTestPreExtensionHashes": {
+      "scripts/test/midnight_product_sdk.py": "c24e7385c180fec5901f87224175fd9164e8433668609ac774253b146f538dc5",
+      "test/midnight_product/acceptance/test_sdk_gate.py": "b3ee890b1b72563db98fa58b7cb3fb7814a82a6dcf18cf8431c1cf846e5ad19a"
+    },
+    "checks": [
+      {
+        "cwd": "test/midnight_product/acceptance",
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 30 python3 -B -m unittest test_sdk_gate",
+        "phase": "RED",
+        "result": "Expected import failure: helper did not yet exist."
+      },
+      {
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 45 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_sdk_gate.py > /tmp/cabol-h-sdk-unit.log 2>&1",
+        "result": "9 tests in 6.953 seconds: 8 passed, timeout case lacked Node marker because total deadline expired before startup. Refined this new test to target command() directly with unchanged one-second deadline and observed group absence."
+      },
+      {
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 45 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_sdk_gate.py > /tmp/cabol-h-sdk-unit-2.log 2>&1",
+        "result": "Five-SDK-test contract: 9/9 mock helper tests passed in 4.910 seconds."
+      },
+      {
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 180 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_*.py > /tmp/cabol-h-sdk-composed.log 2>&1",
+        "result": "Five-SDK-test pre-extension pin: 31 tests in 139.854 seconds, exit 1; 26 passed and 5 errors. Two unchanged driver timeout tests lacked operationId/owned-child-pid; helper positive hit unchanged 10-second deadline, helper timeout and output-fault cases lacked Node-start markers. Root cause is not established. No full-suite pass claimed and no existing deadlines/assertions weakened."
+      },
+      {
+        "command": "env -i PATH=\"$PATH\" timeout --kill-after=5s 45 python3 -B -m unittest discover -v -s test/midnight_product/acceptance -p test_sdk_gate.py > /tmp/cabol-h-sdk-six-unit.log 2>&1",
+        "result": "FINAL six-SDK-test contract: 9/9 mock helper tests passed in 16.065 seconds. Positive strict argv/minimal-env and zero-skip TAP; negative mock/v1/stale/future/wrong-wrapper evidence, readiness/digest/source/runtime/native/path/private-state checks, skip/fail/overflow/private-output checks and bounded owned-group cleanup."
+      },
+      {
+        "command": "python3 -B -c 'import ast; from pathlib import Path; paths = [Path(\"scripts/test/midnight_product_sdk.py\"), Path(\"test/midnight_product/acceptance/test_sdk_gate.py\")]; [ast.parse(path.read_text(), filename=str(path)) for path in paths]; print(\"2 Python syntax checks passed\")'",
+        "result": "Both Python syntax checks and whitespace check passed."
+      }
+    ],
+    "rawLogSha256": {
+      "/tmp/cabol-h-sdk-unit.log": "e9a5becf5c52ca9bcb33bd0e5fe94e5683a1758f7ec89b00af9a27cb7f7ef38b",
+      "/tmp/cabol-h-sdk-unit-2.log": "59323831f53e542e8c84ed7ce2322165240e9bdcc1e88e162badd1e6180b5950",
+      "/tmp/cabol-h-sdk-composed.log": "4c942adbfdd764322113a718dd2ea528ecea9caaf3c1716ee7df011adc69d460",
+      "/tmp/cabol-h-sdk-six-unit.log": "363069effe2a8b668dd5ff8cae3524c41d04abdf16ec073c8cb1d39733acb61e"
+    },
+    "limits": [
+      "All new tests use executable Python fixtures and temporary fake store/checkout trees; these do not qualify installed or actual SDK evidence. Production has no mocked-admission flag.",
+      "No Nix/Dune/native/SDK/keygen/proof/live/network/wallet/secrets/downloads/provider/subagent/push activity occurred. No shared Make/runtime/test fixture/review files changed.",
+      "Per controller scheduling, the unchanged 22 driver tests were not rerun after the sole five-to-six helper extension. Fresh independent review must run the final integrated composed suite including controller Make tests."
+    ]
+  }
+}
